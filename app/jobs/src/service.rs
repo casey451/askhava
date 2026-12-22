@@ -18,10 +18,10 @@
 //! retries from the job's new status; the caller decides what "moved on" means for it.
 //! `tests/integration/tests/job_races.rs` stages every pair in both orders.
 
-use laftly_core::api::{Claimed, Guarded, HandlerError, NewTask, enqueue};
-use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::{Claimed, Guarded, HandlerError, NewTask, enqueue};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use serde_json::json;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};

@@ -12,6 +12,9 @@
 //! before the screen (a CLOSE, a "<n> YES", a LIST) also gets the consent text and one `sms`
 //! record (D-5893). Fake numbers, IDs and words only.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings, consent_template};
 use laftly_intake::api::{
     ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, Delivery, Handled, IntakeError,
@@ -23,9 +26,6 @@ use laftly_messaging::api::{Language, NewText, Relation, enqueue, render};
 use laftly_ops::api::{Asker, HelpLimits, open_help_request};
 use laftly_portals::api::{ReplyRefusal, send_owner_reply};
 use laftly_privacy::api::Vault;
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

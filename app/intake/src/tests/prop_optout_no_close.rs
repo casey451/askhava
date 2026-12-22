@@ -6,9 +6,9 @@
 //! request as they were and records the event. That no text follows and the CON-028 event are
 //! `tests/integration/tests/optout_job_notice.rs` (TD-CON-21).
 
+use jiff::Timestamp;
 use laftly_jobs::api::current;
 use laftly_messaging::api::{APP_OPT_OUT_WORDS, PROVIDER_OPT_OUT_WORDS, SPANISH_OPT_OUT_WORDS};
-use jiff::Timestamp;
 use proptest::prelude::*;
 use secrecy::SecretString;
 use sqlx::types::Uuid;

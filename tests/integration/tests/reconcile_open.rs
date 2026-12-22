@@ -15,12 +15,12 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
+use jiff::Timestamp;
 use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
 use laftly_payments::api::{
     CHARGE_FAILED_ALERT, MISMATCH_ALERT, OPEN_CHARGE_ALERT, REFUND_FAILED_ALERT, ReconcileReport,
     ReconcileStripe, StripeCharge, StripeRefund, reconcile,
 };
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;

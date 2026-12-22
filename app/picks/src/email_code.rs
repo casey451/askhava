@@ -11,12 +11,12 @@
 //! `picks.code_attempt` rows, counted by vault contact, never the address. [`opted_out_yes`]
 //! picks with no text back, only once the PICK-016 Terms line was sent for that request.
 
-use laftly_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
-use laftly_ops::api::Actor;
-use laftly_privacy::api::read_conversation_for_pick_code;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::Timestamp;
 use jiff::tz::{TimeZone, offset};
+use laftly_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_ops::api::Actor;
+use laftly_privacy::api::read_conversation_for_pick_code;
 use secrecy::{ExposeSecret, SecretString};
 use sha2::Sha256;
 use sqlx::types::Uuid;

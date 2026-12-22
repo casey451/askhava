@@ -49,6 +49,7 @@
 //! is `MovedOn`, before any vault read on a regular job; on an emergency job the refused claim
 //! follows the read but shows and releases nothing.
 
+use jiff::Timestamp;
 use laftly_adapters::api::MaskedPool;
 use laftly_businesses::api::{NoticePurpose, notice_addresses};
 use laftly_calls::api::{Connected, WhosCalling, queue_whos_calling};
@@ -62,7 +63,6 @@ use laftly_privacy::api::{
     ContactDetails, Field, ReleaseBasis, ReleaseProof, Vault, read_for_release,
 };
 use laftly_quotes::api::earliest_visit;
-use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
@@ -700,9 +700,9 @@ mod tests {
     //! itself, refuses a pick whose fraud warning committed its `picks.fraud_hold` row, writing
     //! no release row, and claims the same pick without one. Fake IDs only.
 
+    use jiff::Timestamp;
     use laftly_jobs::api::create;
     use laftly_ops::api::Actor;
-    use jiff::Timestamp;
     use sqlx::types::Uuid;
     use sqlx::{PgConnection, PgPool};
 

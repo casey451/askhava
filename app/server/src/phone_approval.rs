@@ -22,6 +22,13 @@
 use std::net::IpAddr;
 use std::sync::Arc;
 
+use axum::Router;
+use axum::extract::{Extension, FromRef, Request, State};
+use axum::http::header::LOCATION;
+use axum::http::{HeaderValue, StatusCode};
+use axum::middleware::{Next, from_fn, from_fn_with_state};
+use axum::response::{Html, IntoResponse, Response};
+use axum::routing::{get, post};
 use laftly_businesses::api::{
     Acting, TeamError, WaitingPhone, approve_phone, reject_phone, sign_in_lines, waiting_phones,
 };
@@ -34,13 +41,6 @@ use laftly_portals::api::{
     record_security_event, refuse_cross_site, require_step_up, security_event_client, signed_out,
 };
 use laftly_privacy::api::{BusinessContactError, BusinessPurpose, Vault, read_business_mailbox};
-use axum::Router;
-use axum::extract::{Extension, FromRef, Request, State};
-use axum::http::header::LOCATION;
-use axum::http::{HeaderValue, StatusCode};
-use axum::middleware::{Next, from_fn, from_fn_with_state};
-use axum::response::{Html, IntoResponse, Response};
-use axum::routing::{get, post};
 use secrecy::ExposeSecret;
 use sqlx::PgPool;
 

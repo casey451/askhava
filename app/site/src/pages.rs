@@ -45,15 +45,15 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use askama::Template;
-use laftly_businesses::api::{business_texting_on, homeowner_texting_number, trade_count};
-use laftly_catalog::api::{CategoryListing, category_list};
-use laftly_core::api::{Environment, Settings, arizona_time, brand};
-use laftly_payments::api::Tier;
 use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
 use axum::{Extension, Router};
 use jiff::{SignedDuration, Timestamp};
+use laftly_businesses::api::{business_texting_on, homeowner_texting_number, trade_count};
+use laftly_catalog::api::{CategoryListing, category_list};
+use laftly_core::api::{Environment, Settings, arizona_time, brand};
+use laftly_payments::api::Tier;
 use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
@@ -933,10 +933,10 @@ fn plural(n: u32, word: &str) -> String {
 #[cfg(test)]
 mod tests {
     use askama::Template;
+    use jiff::SignedDuration;
     use laftly_catalog::api::CategoryListing;
     use laftly_core::api::brand;
     use laftly_payments::api::Tier;
-    use jiff::SignedDuration;
     use sqlx::types::Uuid;
 
     use super::{

@@ -5,6 +5,7 @@
 
 use std::sync::Mutex;
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{
     AdapterError, Charge, CodeChannel, IdempotencyKey, PaymentIntent, PaymentsAdapter,
     VerifyAdapter,
@@ -17,7 +18,6 @@ use laftly_businesses::api::{
 };
 use laftly_licensing::api::ClassMap;
 use laftly_payments::api::{BusinessId, customer_of};
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

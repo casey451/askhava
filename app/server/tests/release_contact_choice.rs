@@ -11,6 +11,9 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_adapters::api::{MaskedPool, TwilioConfig};
 use laftly_businesses::api::{AccountStatus, add_owner};
 use laftly_core::api::{Guarded, MIGRATOR, ManualClock, Settings};
@@ -23,18 +26,13 @@ use laftly_payments::api::{EntryKind, LedgerEntry, NewEntry, ledger_append, no_f
 use laftly_picks::api::{
     ContactChoice, PagePick, Released, ViewAnswer, page_pick, record_contact_choice, released_view,
 };
-use laftly_privacy::api::{
-    NewContact, Vault, set_name_address, store_contact, store_shared_email,
-};
+use laftly_privacy::api::{NewContact, Vault, set_name_address, store_contact, store_shared_email};
 use laftly_quotes::api::{
     CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, Submitted, parse_quote,
     send_cards, submit_quote,
 };
 use laftly_server::release_sink::{PickReleaser, address_in};
 use laftly_server::session_minter;
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::PgPool;
 use sqlx::types::Uuid;

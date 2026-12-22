@@ -5,6 +5,7 @@
 //! Cancelled; with two open jobs a cancel-intent message gets "Close which?" and closes nothing
 //! until answered; "I had to cancel the plumber" gets the JOB-023 line; an opt-out changes no job.
 
+use jiff::Timestamp;
 use laftly_core::api::brand;
 use laftly_intake::api::rules::{Inbound, Settings};
 use laftly_intake::api::{
@@ -14,7 +15,6 @@ use laftly_intake::api::{
 };
 use laftly_jobs::api::{JobStatus, current, job_number, move_to};
 use laftly_ops::api::Actor;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 

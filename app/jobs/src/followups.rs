@@ -6,9 +6,9 @@
 //! earlier connection, or of a job that moved on, does nothing (D-1812). A PROBLEM raises one
 //! `ops.alert` naming the inbound row, never its words; nothing here touches a fee (D-071).
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{Claimed, Guarded, HandlerError, NewTask, enqueue};
 use laftly_ops::api::{Actor, NewAlert, Severity, raise_alert};
-use jiff::{SignedDuration, Timestamp};
 use serde_json::json;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};

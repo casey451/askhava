@@ -24,11 +24,6 @@
 use std::sync::Arc;
 
 use askama::Template;
-use laftly_core::api::{Clock, LinkToken};
-use laftly_jobs::api::feedback::{MAX_CHARS, given, store};
-use laftly_jobs::api::quote_token::resolve;
-use laftly_jobs::api::{current, job_number};
-use laftly_privacy::api::{CommonWords, Known, NameMemory, scrub};
 use axum::Router;
 use axum::extract::{FromRef, Path, State};
 use axum::http::{HeaderValue, StatusCode};
@@ -37,6 +32,11 @@ use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
 use axum_extra::extract::cookie::CookieJar;
 use jiff::Timestamp;
+use laftly_core::api::{Clock, LinkToken};
+use laftly_jobs::api::feedback::{MAX_CHARS, given, store};
+use laftly_jobs::api::quote_token::resolve;
+use laftly_jobs::api::{current, job_number};
+use laftly_privacy::api::{CommonWords, Known, NameMemory, scrub};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -391,10 +391,10 @@ mod tests {
     //! four reasons and logged, never the owner's, a relative's or a business's. Fake words only.
 
     use askama::Template;
+    use jiff::Timestamp;
     use laftly_jobs::api::feedback::{Author, Removal, Shown, mark_author, remove, shown, store};
     use laftly_jobs::api::{JobStatus, create, move_to};
     use laftly_ops::api::{Actor, EXPORT_PAGE_MAX, export_audit};
-    use jiff::Timestamp;
     use sqlx::PgConnection;
     use sqlx::types::Uuid;
 
@@ -627,8 +627,8 @@ mod brand_tests {
     //! 64-hex token and fake IDs only.
 
     use askama::Template;
-    use laftly_payments::api::{ChargeReceipt, Tier};
     use jiff::Timestamp;
+    use laftly_payments::api::{ChargeReceipt, Tier};
     use sqlx::types::Uuid;
 
     use super::{FeedbackView, share_label};

@@ -10,10 +10,10 @@
 
 use std::time::Duration;
 
+use jiff::Timestamp;
 use laftly_integration::{is_permission_denied, set_app_role};
 use laftly_jobs::api::{FactsError, Recorded, create, job_facts, record_job_facts};
 use laftly_ops::api::Actor;
-use jiff::Timestamp;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
 

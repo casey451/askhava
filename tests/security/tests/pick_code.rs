@@ -8,10 +8,10 @@
 
 use std::sync::Mutex;
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
 use laftly_picks::api::rules::{CodeVia, SendAsk, SendRefused};
 use laftly_picks::api::{CodeCheck, CodeSent, CodeTo, VERIFY_CAP_ALERT, check_code, send_code};
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;

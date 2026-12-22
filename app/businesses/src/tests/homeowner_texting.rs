@@ -2,8 +2,8 @@
 //! before and after the Gate C launch date, an unset date, the switch off, a paused number, an
 //! unset number and the on case. Fake numbers (555-01xx) and fake owner IDs only.
 
-use laftly_messaging::api::{Audience, SendingNumber, record_suspension, switch_off};
 use jiff::{SignedDuration, Timestamp};
+use laftly_messaging::api::{Audience, SendingNumber, record_suspension, switch_off};
 use sqlx::types::Uuid;
 
 use crate::api::homeowner_texting_number;

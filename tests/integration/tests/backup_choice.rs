@@ -8,6 +8,10 @@
 //! no longer pickable, or none named, falls back to PICK-046; the latest bound choice counts; an
 //! unbound choice, another browser's, another quote's or one after the end never counts.
 
+use axum::body::{Body, to_bytes};
+use axum::http::{Request, StatusCode, header};
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_core::api::{Guarded, IdSecret, ManualClock};
 use laftly_jobs::api::quote_token::issue;
 use laftly_jobs::api::{JobStatus, current, move_to, record_job_facts};
@@ -18,10 +22,6 @@ use laftly_picks::api::{
     backup_target, backup_text, bind_backup, choose_backup, lapse, page_pick, refused_at_confirm,
 };
 use laftly_portals::api::{PRE_SESSION_COOKIE, pick_flow_routes};
-use axum::body::{Body, to_bytes};
-use axum::http::{Request, StatusCode, header};
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;

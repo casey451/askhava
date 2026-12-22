@@ -14,10 +14,10 @@
 use std::net::IpAddr;
 use std::sync::LazyLock;
 
-use laftly_core::api::EventKey;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
+use laftly_core::api::EventKey;
 use secrecy::{ExposeSecret, SecretString};
 use serde::Deserialize;
 use sha1::Sha1;

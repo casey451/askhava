@@ -6,6 +6,9 @@
 //! PIN (D-2091, D-2247). Fake numbers (555-01xx and the 500-555 test range), fake names and IDs
 //! only.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_adapters::api::{MaskedPool, TwilioConfig};
 use laftly_calls::api::{
     Answer, Attestation, CallTurn, Connected, IncomingCall, JobPin, Line, PIN_ALERT, Party,
@@ -15,9 +18,6 @@ use laftly_core::api::Settings;
 use laftly_messaging::api::sender_add;
 use laftly_picks::api::{ReleaseFacts, ReleaseStep, plan_release};
 use laftly_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

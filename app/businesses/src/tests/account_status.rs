@@ -7,8 +7,8 @@
 
 use std::collections::BTreeSet;
 
-use laftly_ops::api::Actor;
 use jiff::Timestamp;
+use laftly_ops::api::Actor;
 use sqlx::types::Uuid;
 
 use crate::api::{

@@ -9,10 +9,10 @@
 //! `control_router_absent.rs`, the cases for the other build return early, so both commands pass.
 //! Fake values only.
 
-use laftly_core::api::{Settings, TEST_CONTROL_COMPILED, TestControl, TestControlError};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
+use laftly_core::api::{Settings, TEST_CONTROL_COMPILED, TestControl, TestControlError};
 use serde_json::Value;
 use tower::ServiceExt;
 

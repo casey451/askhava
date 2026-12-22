@@ -2,6 +2,9 @@
 //! CON-021, CON-007, TXT-017, TXT-011; D-5848, D-6038, D-6158. Fake data only.
 //! Real job text, quote update, job opening and numbered CLOSE paths.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_core::api::IdSecret;
 use laftly_intake::api::rules::{Inbound, Settings};
 use laftly_intake::api::{
@@ -16,9 +19,6 @@ use laftly_jobs::api::{
 use laftly_messaging::api::{Language, UpdateChannel, set_update_channel};
 use laftly_ops::api::Actor;
 use laftly_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;

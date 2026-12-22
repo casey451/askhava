@@ -10,6 +10,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{
     AdapterError, IdempotencyKey, SmsAdapter, SmsSentLog, TwilioConfig, TwilioSms, twilio_clients,
 };
@@ -19,7 +20,6 @@ use laftly_messaging::api::{
 };
 use laftly_payments::api::{ChargePage, Rebuilt, StripeCharge};
 use laftly_privacy::api::{NewContact, Vault, store_contact};
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;

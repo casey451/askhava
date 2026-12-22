@@ -37,6 +37,14 @@
 use std::sync::Arc;
 
 use askama::Template;
+use axum::Router;
+use axum::extract::{FromRef, Path, RawQuery, Request, State};
+use axum::http::{HeaderName, HeaderValue, StatusCode};
+use axum::middleware::{Next, from_fn, from_fn_with_state};
+use axum::response::{Html, IntoResponse, Response};
+use axum::routing::{get, post};
+use axum_extra::extract::cookie::CookieJar;
+use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{Clock, IdSecret, LinkToken};
 use laftly_intake::api::{close_from_page, paused_by_homeowner};
 use laftly_jobs::api::quote_token::resolve;
@@ -48,14 +56,6 @@ use laftly_quotes::api::{
     AcceptedQuote, PageQuote, Price, QuotesError, accepted_quote, page_quotes, quoted_prices,
     shown_numbers,
 };
-use axum::Router;
-use axum::extract::{FromRef, Path, RawQuery, Request, State};
-use axum::http::{HeaderName, HeaderValue, StatusCode};
-use axum::middleware::{Next, from_fn, from_fn_with_state};
-use axum::response::{Html, IntoResponse, Response};
-use axum::routing::{get, post};
-use axum_extra::extract::cookie::CookieJar;
-use jiff::{SignedDuration, Timestamp};
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 

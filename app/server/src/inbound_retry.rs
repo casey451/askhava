@@ -28,6 +28,7 @@
 
 use std::sync::Arc;
 
+use jiff::Timestamp;
 use laftly_adapters::api::{MessageBody, SmsBodyRead};
 use laftly_core::api::{Claimed, Clock, HandlerError, Registry};
 use laftly_intake::api::rules::Settings as IntakeSettings;
@@ -36,7 +37,6 @@ use laftly_messaging::api::{
 };
 use laftly_ops::api::{Actor, AuditEntry, Change, alert_open, audit_once, audited};
 use laftly_privacy::api::Vault;
-use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool, Postgres, Transaction};

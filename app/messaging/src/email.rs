@@ -20,6 +20,7 @@
 use std::fmt;
 
 use askama::Template;
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{
     AdapterError, Email, EmailAdapter, IdempotencyKey, VerifiedWebhook, WebhookVendor,
 };
@@ -29,7 +30,6 @@ use laftly_privacy::api::{
     ConversationAddress, Field, Purpose, Reader, Vault, VaultError, read_contact,
     read_conversation_for_send, read_update_address,
 };
-use jiff::{SignedDuration, Timestamp};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool, Postgres, pool::PoolConnection};

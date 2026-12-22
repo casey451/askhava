@@ -40,6 +40,7 @@ use std::io;
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::Arc;
 
+use jiff::Timestamp;
 use laftly_adapters::api::{AdapterMode, MaskedPool, StripePayments, TwilioConfig};
 use laftly_core::api::{
     ClientIpPolicy, Clock, Environment, HandlerError, NewTask, Registry, Settings, SystemClock,
@@ -56,7 +57,6 @@ use laftly_picks::api::{
     Released, Settled, awaiting_address, contact_choice, is_released, release, settle_at,
 };
 use laftly_privacy::api::{ReleaseBasis, Vault};
-use jiff::Timestamp;
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;

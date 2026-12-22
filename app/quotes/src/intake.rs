@@ -7,10 +7,10 @@
 //! D-491). [`submit_quote`] checks the business's own window and the job's status, stores the
 //! quote and schedules the every-window-ended check (`crate::handlers`).
 
-use laftly_core::api::{Clock, Guarded, SystemClock, brand};
-use laftly_licensing::api::{LicenseKind, QuotePrice, QuoteRefusal, QuoteSubmission, check_quote};
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::{Clock, Guarded, SystemClock, brand};
+use laftly_licensing::api::{LicenseKind, QuotePrice, QuoteRefusal, QuoteSubmission, check_quote};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 

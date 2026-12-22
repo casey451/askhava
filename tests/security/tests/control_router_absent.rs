@@ -16,15 +16,15 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use laftly_core::api::{
-    Clock, Lease, NewTask, Settings, SettingsError, SystemClock, TEST_CONTROL_COMPILED,
-    TestControl, TestControlError, WorkerId, claim, enqueue, finish,
-};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::RawQuery;
 use axum::http::{Request, StatusCode};
 use axum::routing::get;
+use laftly_core::api::{
+    Clock, Lease, NewTask, Settings, SettingsError, SystemClock, TEST_CONTROL_COMPILED,
+    TestControl, TestControlError, WorkerId, claim, enqueue, finish,
+};
 use tower::ServiceExt;
 
 const TEST_LIST: &str =
@@ -228,10 +228,7 @@ async fn td_sec_15_clock_advance_reaches_every_process_on_the_file() {
     }
     let file = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("t020-clock-offset");
     let _ = fs::remove_file(&file);
-    let extra = [(
-        "LAFTLY_TEST_CONTROL_CLOCK_FILE",
-        file.display().to_string(),
-    )];
+    let extra = [("LAFTLY_TEST_CONTROL_CLOCK_FILE", file.display().to_string())];
     let web = control("ci", &extra).expect("web starts");
     let worker = control("ci", &extra).expect("worker starts");
     let (status, _) = call(&app(&web), "POST", "/__test/clock/advance", Some(&secret())).await;

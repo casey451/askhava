@@ -6,6 +6,8 @@
 //! the inbound is handled twice; a per-visit price is priced on its stored visit schedule ($160
 //! weekly gives $75, REC-011) and one with no schedule is refused. Fake IDs and wording only.
 
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use laftly_core::api::{Guarded, LinkToken, brand};
 use laftly_intake::api::rules::{Inbound, Settings};
 use laftly_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
@@ -21,8 +23,6 @@ use laftly_picks::api::{
     ChosenTier, PACKAGE_TEMPLATE, PagePick, PicksError, TextPickIn, TierPick, page_pick,
     page_pick_tier, text_pick,
 };
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

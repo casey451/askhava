@@ -14,6 +14,10 @@ use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{
     AdapterError, FetchError, IdempotencyKey, LocalStorage, SmsMediaDelete, TwilioConfig,
     TwilioSms, twilio_clients,
@@ -29,10 +33,6 @@ use laftly_privacy::api::{
     MediaState, PhotoError, PhotoSeal, PhotoTaken, PictureTextMedia, PreparedPicture,
     delete_picture_text, prepare_picture_text, store_prepared_picture,
 };
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::postgres::PgPoolOptions;

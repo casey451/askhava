@@ -2,8 +2,8 @@
 //! (TD-INT-08, TD-INT-14, TD-PICK-33, TD-AI-12: INT-019, INT-021, INT-023, TXT-031). The database
 //! cases are `tests/integration/tests/intake_timeouts.rs`.
 
-use laftly_messaging::api::{Language, render, template_ids};
 use jiff::{SignedDuration, Timestamp};
+use laftly_messaging::api::{Language, render, template_ids};
 
 use crate::api::{
     CALL_BACK_DAYS, CLOSE_AFTER, CLOSED_TEMPLATE, ListAsk, REMIND_AFTER, REMINDER_TEMPLATE,

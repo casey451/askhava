@@ -11,6 +11,10 @@
 //! domain is refused and stores nothing, and only the owner changes them; and that a won
 //! dispute's two rows read as a won dispute on the page and in the CSV. All data are fake.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::civil::{Date, date};
+use jiff::{SignedDuration, Timestamp};
 use laftly_businesses::api::{
     Acting, LinkOpener, LinkRefusal, OpenCardsTimes, ReviewSite, Roles, add_member, add_owner,
     create, review_links,
@@ -29,10 +33,6 @@ use laftly_portals::api::{
     start_session, statement_csv,
 };
 use laftly_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::civil::{Date, date};
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

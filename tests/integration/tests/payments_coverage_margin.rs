@@ -11,12 +11,12 @@
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
+use jiff::Timestamp;
 use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
 use laftly_payments::api::{
     MoneyEventError, REFUND_UNCONFIRMED_ALERT, RefundOutcome, RefundReason, RefundTrigger,
     StripeRefund, refund_in_full, request_refund,
 };
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;

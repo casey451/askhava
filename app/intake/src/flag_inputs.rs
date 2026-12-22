@@ -8,9 +8,9 @@
 
 use std::collections::BTreeMap;
 
-use laftly_picks::api::picked_jobs;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_picks::api::picked_jobs;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 

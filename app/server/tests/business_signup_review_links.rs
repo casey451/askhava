@@ -1,5 +1,11 @@
 //! T916, TD-BIZ-32, BIZ-052, SEC-041, D-6165/D-6167; fake data only.
 //! Feature builds use only the exact synthetic opener; default builds exercise shape refusal.
+use axum::{
+    Router,
+    body::{Body, to_bytes},
+    http::{HeaderMap, Request, StatusCode, header},
+};
+use jiff::civil::date;
 use laftly_adapters::api::{
     AdapterError, CodeChannel, Email, EmailAdapter, IdempotencyKey, VerifyAdapter,
 };
@@ -16,12 +22,6 @@ use laftly_privacy::api::Vault;
 use laftly_server::business_signin::SignInMailer;
 use laftly_server::business_signup::{SIGNUP_COOKIE, ServedSignUp, SignupMail, bound_signup};
 use laftly_server::{RouterParts, build_router};
-use axum::{
-    Router,
-    body::{Body, to_bytes},
-    http::{HeaderMap, Request, StatusCode, header},
-};
-use jiff::civil::date;
 use secrecy::SecretString;
 use sqlx::{PgPool, types::Uuid};
 use std::path::PathBuf;

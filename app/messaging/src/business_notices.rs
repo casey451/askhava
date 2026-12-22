@@ -46,11 +46,11 @@ use std::future::Future;
 use std::sync::Arc;
 
 use askama::Template;
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::IdempotencyKey;
 use laftly_core::api::{
     Claimed, Clock, HandlerError, IdSecret, LinkKind, LinkSalt, NewTask, link_token,
 };
-use jiff::{SignedDuration, Timestamp};
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::Value;
 use sqlx::types::Uuid;

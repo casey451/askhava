@@ -12,10 +12,10 @@
 //! conversion, rounding or suggestion (WORD-011, D-358). The first-quote text carries no amount at
 //! all; the amounts are in the LIST text and on the quote card (D-1191).
 
-use laftly_core::api::brand;
-use laftly_messaging::api::{Language, Text, render};
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::brand;
+use laftly_messaging::api::{Language, Text, render};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 

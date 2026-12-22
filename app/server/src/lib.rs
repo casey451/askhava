@@ -9,6 +9,8 @@
 use std::io;
 use std::sync::{Arc, OnceLock};
 
+use axum::body::Body;
+use axum::{Extension, Router};
 use laftly_adapters::api::{
     LicenseLists, LocalStorage, StorageAdapter, TwilioConfig, TwilioMessageReader, TwilioSms,
     TwilioVerify, twilio_clients,
@@ -27,8 +29,6 @@ use laftly_portals::api::{
 };
 use laftly_privacy::api::{SessionMint, Vault};
 use laftly_recovery::api::{RESTORE_FAILED_ACTION, RESTORE_PASSED_ACTION};
-use axum::body::Body;
-use axum::{Extension, Router};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -555,8 +555,8 @@ fn owner_pages(
         Option<u32>,
     ),
 ) -> Router {
-    let review_days = review_days
-        .unwrap_or(laftly_businesses::api::SignupSettings::default().review_target_days);
+    let review_days =
+        review_days.unwrap_or(laftly_businesses::api::SignupSettings::default().review_target_days);
     let owner = owner_signin::routes(pool.clone())
         .merge(owner_portal::routes(
             pool.clone(),
@@ -1222,19 +1222,13 @@ fn register_intake_asks(registry: &mut Registry, id_secret: &SecretString, clock
         laftly_intake::api::run_no_reply_at(pool, secret.clone(), task, at.now())
     });
     let help_clock = Arc::clone(clock);
-    registry.register(
-        laftly_portals::api::HELP_REQUEST_KIND,
-        move |pool, task| {
-            laftly_intake::api::run_help_request_opened(pool, task, help_clock.now())
-        },
-    );
+    registry.register(laftly_portals::api::HELP_REQUEST_KIND, move |pool, task| {
+        laftly_intake::api::run_help_request_opened(pool, task, help_clock.now())
+    });
     let (asked, at) = (id_secret.clone(), Arc::clone(clock));
-    registry.register(
-        laftly_picks::api::ADDRESS_NEEDED_KIND,
-        move |pool, task| {
-            laftly_intake::api::run_address_needed_at(pool, asked.clone(), task, at.now())
-        },
-    );
+    registry.register(laftly_picks::api::ADDRESS_NEEDED_KIND, move |pool, task| {
+        laftly_intake::api::run_address_needed_at(pool, asked.clone(), task, at.now())
+    });
     registry.register(
         laftly_intake::api::SAFETY_CALL_BACK_KIND,
         laftly_intake::api::run_safety_call_back,
@@ -1424,13 +1418,10 @@ fn register_pick_notices(
 /// Registers `jobs`' hourly request count (`jobs.request_counts`) on the worker clock: it reports
 /// each trade's requests this month to `ops` for the coverage alert (OPS-006, T105, D-3844).
 fn register_request_counts(registry: &mut Registry, clock: Arc<dyn Clock>) {
-    registry.register(
-        laftly_jobs::api::REQUEST_COUNTS_KIND,
-        move |pool, _task| {
-            let now = clock.now();
-            async move { laftly_jobs::api::run_request_counts(&pool, now).await }
-        },
-    );
+    registry.register(laftly_jobs::api::REQUEST_COUNTS_KIND, move |pool, _task| {
+        let now = clock.now();
+        async move { laftly_jobs::api::run_request_counts(&pool, now).await }
+    });
 }
 
 /// Registers `ops`' safe-mode check (`ops.safe_mode_check`) on the worker clock: each minute it
@@ -1519,13 +1510,10 @@ fn register_daily_lists(
         },
     );
     let standing_clock = Arc::clone(&clock);
-    registry.register(
-        laftly_businesses::api::STANDING_KIND,
-        move |pool, _task| {
-            let now = standing_clock.now();
-            async move { laftly_businesses::api::run_standing(&pool, now, lists).await }
-        },
-    );
+    registry.register(laftly_businesses::api::STANDING_KIND, move |pool, _task| {
+        let now = standing_clock.now();
+        async move { laftly_businesses::api::run_standing(&pool, now, lists).await }
+    });
     let source = Arc::new(source);
     registry.register(
         laftly_licensing::api::DAILY_LISTS_KIND,
@@ -1556,9 +1544,7 @@ fn register_record_resume(
     (id_secret, clock): (&SecretString, &Arc<dyn Clock>),
     pairs: Vec<(String, String)>,
 ) -> io::Result<()> {
-    use laftly_businesses::api::{
-        RESUME_KIND, RESUME_ONE_KIND, run_record_resume, run_resume_one,
-    };
+    use laftly_businesses::api::{RESUME_KIND, RESUME_ONE_KIND, run_record_resume, run_resume_one};
     let lists = laftly_licensing::api::DailyListSettings::from_pairs(pairs.clone())
         .map_err(io::Error::other)?;
     let batch = laftly_businesses::api::resume_batch(pairs.clone()).map_err(io::Error::other)?;
@@ -1612,10 +1598,7 @@ fn register_record_resume(
 pub fn worker_registry<I>(
     settings: &Settings,
     stream: offdb_stream::OffDbStream<LocalStorage>,
-    (texts, confirm): (
-        Option<Arc<JobTextKeys>>,
-        laftly_picks::api::ConfirmSettings,
-    ),
+    (texts, confirm): (Option<Arc<JobTextKeys>>, laftly_picks::api::ConfirmSettings),
     pairs: I,
 ) -> io::Result<Registry>
 where
@@ -1776,8 +1759,7 @@ impl laftly_intake::api::PictureSource for ServerPictures {
         &self,
         url: &str,
         min_side: u32,
-    ) -> Result<Option<laftly_privacy::api::PreparedPicture>, laftly_privacy::api::PhotoError>
-    {
+    ) -> Result<Option<laftly_privacy::api::PreparedPicture>, laftly_privacy::api::PhotoError> {
         use laftly_privacy::api::{PreparedPicture, prepare_picture_text};
         let Some(url) = self.url(url) else {
             return Ok(Some(PreparedPicture::declined()));
@@ -1917,9 +1899,7 @@ fn register_paused_safety(registry: &mut Registry) {
     let safety = Arc::new(laftly_messaging::api::SafetySender::call_list_only());
     registry.register(
         laftly_messaging::api::PAUSED_SAFETY_KIND,
-        move |pool, task| {
-            laftly_messaging::api::run_paused_safety(pool, Arc::clone(&safety), task)
-        },
+        move |pool, task| laftly_messaging::api::run_paused_safety(pool, Arc::clone(&safety), task),
     );
 }
 
@@ -1972,12 +1952,9 @@ fn register_consent_sweep(
 ) -> io::Result<()> {
     let vault = vault_from(settings, pairs)?.map(Arc::new);
     let at = Arc::clone(clock);
-    registry.register(
-        laftly_intake::api::CONSENT_SWEEP_KIND,
-        move |pool, task| {
-            laftly_intake::api::run_consent_sweep_at(pool, vault.clone(), task, at.now())
-        },
-    );
+    registry.register(laftly_intake::api::CONSENT_SWEEP_KIND, move |pool, task| {
+        laftly_intake::api::run_consent_sweep_at(pool, vault.clone(), task, at.now())
+    });
     Ok(())
 }
 
@@ -2579,8 +2556,7 @@ fn register_safety_call(
             let parts = Arc::clone(&retry);
             async move {
                 let now = parts.clock.now();
-                laftly_calls::api::run_safety_key_retry(pool, parts.vault.as_ref(), task, now)
-                    .await
+                laftly_calls::api::run_safety_key_retry(pool, parts.vault.as_ref(), task, now).await
             }
         },
     );
@@ -3454,10 +3430,9 @@ fn register_accepted_quote(
         }
         _ => None,
     };
-    registry.register(
-        laftly_picks::api::ACCEPTED_QUOTE_KIND,
-        move |pool, task| laftly_intake::api::run_accepted_quote(pool, sender.clone(), task),
-    );
+    registry.register(laftly_picks::api::ACCEPTED_QUOTE_KIND, move |pool, task| {
+        laftly_intake::api::run_accepted_quote(pool, sender.clone(), task)
+    });
     Ok(())
 }
 
@@ -3496,17 +3471,13 @@ fn register_purge_handlers(registry: &mut Registry, clock: &Arc<dyn Clock>) {
     });
     register_feedback_purge(registry, clock);
     let at = Arc::clone(clock);
-    registry.register(
-        laftly_intake::api::REQUEST_PURGE_KIND,
-        move |pool, task| {
-            let now = at.now();
-            async move {
-                let outcome =
-                    laftly_intake::api::run_request_purge_at(pool.clone(), task.clone(), now);
-                alert_if_last(&pool, &task, outcome.await).await
-            }
-        },
-    );
+    registry.register(laftly_intake::api::REQUEST_PURGE_KIND, move |pool, task| {
+        let now = at.now();
+        async move {
+            let outcome = laftly_intake::api::run_request_purge_at(pool.clone(), task.clone(), now);
+            alert_if_last(&pool, &task, outcome.await).await
+        }
+    });
 }
 
 /// PRIV-007 to PRIV-009, TXT-020, D-2641, D-1840: the daily body cut, the daily cut of kept
@@ -3786,10 +3757,7 @@ mod tests {
         let base = [
             ("LAFTLY_APP_ENV", env),
             ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
-            (
-                "LAFTLY_STORAGE_BASE_URL",
-                "file:///nonexistent/laftly-fake",
-            ),
+            ("LAFTLY_STORAGE_BASE_URL", "file:///nonexistent/laftly-fake"),
         ];
         base.iter()
             .chain(extra)
@@ -3891,10 +3859,7 @@ mod tests {
             let clock = Arc::new(SystemClock);
             let all = pairs(
                 "dev",
-                &[(
-                    "LAFTLY_ID_SECRET",
-                    "test-only-id-secret-not-a-real-key-000",
-                )],
+                &[("LAFTLY_ID_SECRET", "test-only-id-secret-not-a-real-key-000")],
             );
             Arc::new(OffDbStream::from_settings(&dev, all, clock).expect("stream"))
         };
@@ -3914,10 +3879,7 @@ mod tests {
     }
 
     const BASE: (&str, &str) = ("LAFTLY_PUBLIC_BASE_URL", "https://hooks.example.test");
-    const ID: (&str, &str) = (
-        "LAFTLY_ID_SECRET",
-        "test-only-id-secret-not-a-real-key-000",
-    );
+    const ID: (&str, &str) = ("LAFTLY_ID_SECRET", "test-only-id-secret-not-a-real-key-000");
     const TOKEN: (&str, &str) = ("LAFTLY_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token");
     /// Ten distinct fake numbers in the 555-01xx fiction range (CALL-017's pool size).
     const NUMBERS: &str = "+19285550101,+19285550102,+19285550103,+19285550104,+19285550105,\

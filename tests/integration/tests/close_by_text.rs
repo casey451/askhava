@@ -6,6 +6,9 @@
 //! nothing, a mention getting the JOB-023 line on top of the usual handling; "never mind, I smell
 //! gas" keeps its 911 text and closes nothing; a CLOSE text never reaches the name-and-address step.
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_core::api::{Claimed, Guarded};
 use laftly_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings};
 use laftly_intake::api::{
@@ -19,9 +22,6 @@ use laftly_jobs::api::{
 };
 use laftly_ops::api::Actor;
 use laftly_privacy::api::Vault;
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 

@@ -10,8 +10,8 @@
 //! the move: `core.task` keeps a key once its task is done, so a per-job key would drop a later
 //! move's close (a re-pick after a no-show); `close_line` is idempotent, so a repeat is harmless.
 
-use laftly_core::api::{NewTask, enqueue};
 use jiff::Timestamp;
+use laftly_core::api::{NewTask, enqueue};
 use serde_json::json;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

@@ -20,13 +20,13 @@
 //! [`press_photo`] checks and writes in one transaction under `models::lock_homeowner`, and
 //! [`confirmed_photos`] names only photos stored on the job asked about (D-5084).
 
+use jiff::Timestamp;
 use laftly_catalog::api::photo_asks;
 use laftly_core::api::{IdSecret, brand};
 use laftly_jobs::api::job_number;
 use laftly_messaging::api::Language;
 use laftly_privacy::api::{PhotoTaken, delete_photo, issue_link, job_photos, photo_path};
 use laftly_quotes::api::{HomeownerAnswer, LeftOff};
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};

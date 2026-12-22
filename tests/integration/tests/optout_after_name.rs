@@ -8,6 +8,8 @@
 //! depend on `messaging`); the coverage case here fails when messaging's lists gain a word it lacks.
 //! Every name and phone is fictional.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use laftly_integration::set_app_role;
 use laftly_messaging::api::{
     APP_OPT_OUT_WORDS, OPT_OUT_PHRASES, PROVIDER_OPT_OUT_WORDS, RESUBSCRIBE_WORDS,
@@ -17,8 +19,6 @@ use laftly_privacy::api::{
     CommonWords, InboundWords, Known, NEVER_A_NAME, NameMemory, NewContact, Vault,
     read_inbound_for, scrub, store_contact,
 };
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use secrecy::SecretString;
 use sqlx::PgPool;
 

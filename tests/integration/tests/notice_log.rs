@@ -5,17 +5,17 @@
 //! with the "may still be in Spam" line, the "Link first opened" time and the quote and Confirm
 //! times; no call outcome, pixel or redirect; no homeowner detail; another business is refused.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use jiff::civil::date;
+use jiff_sqlx::ToSqlx;
 use laftly_messaging::api::{
     NewNoticeLog, NoticeKind, Sending, mark_sent, notice_log, record_acted, record_first_open,
     record_notice,
 };
 use laftly_portals::api::{NoticeLogPage, notice_log_page};
 use laftly_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
-use jiff::civil::date;
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

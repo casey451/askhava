@@ -15,9 +15,9 @@
 //! PRIV-007, T366); the masked line's queued close after a cancel or a check-in PROBLEM or NO
 //! (CALL-009, CALL-010, T662).
 
+use jiff::Timestamp;
 use laftly_core::api::Guarded;
 use laftly_ops::api::Actor;
-use jiff::Timestamp;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -147,9 +147,9 @@ pub async fn lock_for_quote_change(
 /// [`feedback::shown`] cannot leave feedback out for being negative.
 pub mod feedback {
     pub use crate::feedback_of_job::{GivenFeedback, of_job};
-    use laftly_ops::api::{Actor, AuditEntry, Change, audit};
     use jiff::Timestamp;
     use jiff_sqlx::ToSqlx;
+    use laftly_ops::api::{Actor, AuditEntry, Change, audit};
     use sqlx::types::Uuid;
     use sqlx::{Connection, PgConnection};
 

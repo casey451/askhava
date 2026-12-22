@@ -18,8 +18,8 @@
 //! voice-call trigger, and [`enqueue_safety_call`] queues the one `core.task` event `calls`
 //! handles to place the safety voice call, since intake may not call `calls`.
 
-use laftly_core::api::{NewTask, enqueue};
 use jiff::Timestamp;
+use laftly_core::api::{NewTask, enqueue};
 use serde_json::json;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

@@ -10,6 +10,7 @@
 
 use std::time::Duration;
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{Claimed, Guarded, WorkerId, claim};
 use laftly_jobs::api::rules::timeout;
 use laftly_jobs::api::{
@@ -17,7 +18,6 @@ use laftly_jobs::api::{
 };
 use laftly_ops::api::Actor;
 use laftly_picks::api::run_payment_returned;
-use jiff::{SignedDuration, Timestamp};
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 

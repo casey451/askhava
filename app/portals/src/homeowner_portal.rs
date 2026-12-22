@@ -22,14 +22,14 @@
 use std::fmt;
 
 use askama::Template;
+use axum_extra::extract::cookie::CookieJar;
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
 use laftly_messaging::api::{RevokeChannel, suppress, texts_on};
 use laftly_picks::api::rules::parse_code;
 use laftly_privacy::api::{
     Field, HomeownerSessionProof, UsPhone, Vault, VaultError, find_by_phone, read_own_contact,
 };
-use axum_extra::extract::cookie::CookieJar;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -397,10 +397,10 @@ mod tests {
     //! TD-PRIV-05, TD-CON-28, TD-A11Y-02, TD-SEC-25 (homeowner sign-in): the pages, the switch
     //! and the code-gated sign-in. Fake data only.
 
-    use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
-    use laftly_privacy::api::{NewContact, UsPhone, Vault, store_contact};
     use axum_extra::extract::cookie::CookieJar;
     use jiff::Timestamp;
+    use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
+    use laftly_privacy::api::{NewContact, UsPhone, Vault, store_contact};
     use secrecy::SecretString;
     use sqlx::PgPool;
 

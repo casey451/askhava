@@ -5,6 +5,9 @@
 //! gets `UnknownRequest` and no property, answer, audit or outbox row; finding 9's Spanish ZIP
 //! texts. Fixtures copied from `guarded_direct_callers.rs`. Fake data only.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_intake::api::rules::{Inbound, Settings};
 use laftly_intake::api::{
     ChatError, ChatIn, ChatSettings, Checked, CodeStep, IntakeError, TextIn, ZIP_AGAIN_TEMPLATE,
@@ -14,9 +17,6 @@ use laftly_intake::api::{
 };
 use laftly_messaging::api::Language;
 use laftly_privacy::api::Vault;
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

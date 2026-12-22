@@ -11,6 +11,7 @@
 //! automatic reply, and that a recruiting email opens with the advertisement line and its stop is
 //! honored at once. All IDs and addresses are fake.
 
+use jiff::Timestamp;
 use laftly_businesses::api::{
     AUTO_REPLY_TEMPLATE, Acting, CONSENT_VERSION, Checks, ConsentChannel, ConsentError, Event,
     PHONE_STOPPED_KIND, Roles, WELCOME_KIND, add_member, add_owner, advertisement_line, apply,
@@ -22,7 +23,6 @@ use laftly_core::api::brand;
 use laftly_messaging::api::{Language, MailboxKind, count_segments, render, template_ids};
 use laftly_ops::api::Actor;
 use laftly_portals::api::{DoneFacts, done_lines};
-use jiff::Timestamp;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 

@@ -11,6 +11,10 @@
 
 use std::sync::{Arc, Mutex};
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
 use laftly_core::api::{Clock, Lease, ManualClock, Registry, WorkerId, claim};
 use laftly_integration::set_app_role;
@@ -19,10 +23,6 @@ use laftly_messaging::api::{
     schedule_send_due,
 };
 use laftly_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::types::Uuid;

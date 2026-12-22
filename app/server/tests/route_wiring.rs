@@ -18,12 +18,12 @@
 use std::collections::HashSet;
 use std::path::Path;
 
-use laftly_core::api::{Settings, TestControl};
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode, header};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use laftly_core::api::{Settings, TestControl};
 use sqlx::postgres::PgPoolOptions;
 use tower::ServiceExt;
 

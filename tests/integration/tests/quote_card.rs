@@ -5,6 +5,9 @@
 //! the business's preview equals the homeowner's card character for character, and only a
 //! business that ticked after-hours emergencies gets "Gets emergency requests at night".
 
+use jiff::Timestamp;
+use jiff::civil::date;
+use jiff_sqlx::ToSqlx;
 use laftly_businesses::api::{
     Acting, EMERGENCY_YES_LIFE, add_owner, create as create_business, record_alert_answer,
     send_emergency_test, set_after_hours, set_emergency_emails,
@@ -17,9 +20,6 @@ use laftly_quotes::api::{
     CardSource, DayPart, Format, Parts, Permit, Price, QuoteFacts, QuoteForm, QuoteRules, Spanish,
     Submitted, TripFee, parse_quote, quote_card, submit_quote,
 };
-use jiff::Timestamp;
-use jiff::civil::date;
-use jiff_sqlx::ToSqlx;
 use sqlx::types::Uuid;
 
 type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;

@@ -1224,10 +1224,7 @@ fn owner_flags(raw: &mut HashMap<&'static str, String>) -> Result<OwnerFlagLimit
     let mut key = |k: &'static str, default: u32| above_zero(raw, k, default);
     let limits = OwnerFlagLimits {
         crowded_businesses: key("LAFTLY_FLAG_CROWDED_BUSINESSES", d.crowded_businesses)?,
-        crowded_median_quotes: key(
-            "LAFTLY_FLAG_CROWDED_MEDIAN_QUOTES",
-            d.crowded_median_quotes,
-        )?,
+        crowded_median_quotes: key("LAFTLY_FLAG_CROWDED_MEDIAN_QUOTES", d.crowded_median_quotes)?,
         no_or_other_percent: key("LAFTLY_FLAG_NO_OR_OTHER_PERCENT", d.no_or_other_percent)?,
         no_or_other_months: key("LAFTLY_FLAG_NO_OR_OTHER_MONTHS", d.no_or_other_months)?,
         lapsed_picks: key("LAFTLY_FLAG_LAPSED_PICKS", d.lapsed_picks)?,

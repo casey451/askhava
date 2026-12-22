@@ -46,10 +46,10 @@ impl LinePhones for BusinessTextPhone {
 
 #[cfg(test)]
 mod tests {
-    use laftly_messaging::api::{LinePhones, PhoneUnread};
-    use laftly_privacy::api::{Vault, store_staff_phone};
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
+    use laftly_messaging::api::{LinePhones, PhoneUnread};
+    use laftly_privacy::api::{Vault, store_staff_phone};
     use secrecy::{ExposeSecret, SecretString};
     use sqlx::PgPool;
     use sqlx::types::Uuid;

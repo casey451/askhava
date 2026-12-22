@@ -9,6 +9,7 @@
 
 use std::sync::Mutex;
 
+use jiff::Timestamp;
 use laftly_adapters::api::{
     AdapterError, Charge, IdempotencyKey, IntentMetadata, PaymentIntent, PaymentsAdapter,
 };
@@ -16,7 +17,6 @@ use laftly_payments::api::{
     LATE_KIND, LATE_SUCCESS_ALERT, LateSuccess, MoneyEventError, PickNow, late_success,
     run_charge_check, run_late_refund,
 };
-use jiff::Timestamp;
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::PgPool;

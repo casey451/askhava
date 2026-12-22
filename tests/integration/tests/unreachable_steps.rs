@@ -6,6 +6,11 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use jiff::civil::date;
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
 use laftly_core::api::{Claimed, Guarded};
 use laftly_jobs::api::{JobStatus, current, move_to};
@@ -17,11 +22,6 @@ use laftly_picks::api::{
     run_fraud_warning, run_unreachable_step, schedule_steps,
 };
 use laftly_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
-use jiff::civil::date;
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::PgPool;

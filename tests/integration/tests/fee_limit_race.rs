@@ -14,6 +14,7 @@ use std::collections::VecDeque;
 use std::sync::Mutex;
 use std::time::Duration;
 
+use jiff::Timestamp;
 use laftly_adapters::api::{
     AdapterError, Charge, IdempotencyKey, IntentMetadata, PaymentIntent, PaymentsAdapter,
 };
@@ -21,7 +22,6 @@ use laftly_core::api::arizona;
 use laftly_payments::api::{
     BusinessId, ChargeOutcome, IntentStripe, PickNow, Press, confirm_and_pay, set_fee_limit,
 };
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;

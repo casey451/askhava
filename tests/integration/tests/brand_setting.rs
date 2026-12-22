@@ -15,6 +15,10 @@
 
 use std::sync::{Arc, Once};
 
+use axum::body::{Body, to_bytes};
+use axum::http::{Request, StatusCode, header};
+use jiff::Timestamp;
+use jiff::civil::date;
 use laftly_ai::api::{INTAKE_READING, WriteSources};
 use laftly_calls::api::{greeting_en, greeting_es};
 use laftly_catalog::api::question_bank;
@@ -32,13 +36,7 @@ use laftly_payments::api::{AUTHORIZATION_TEXT, AUTHORIZATION_VERSION, IntentText
 use laftly_picks::api::terms_line;
 use laftly_portals::api::quote_page_routes;
 use laftly_privacy::api::{CommonWords, Known, NameMemory, scrub};
-use laftly_quotes::api::{
-    DayPart, Format, Parts, Permit, QuoteCard, QuoteFacts, Spanish, TripFee,
-};
-use axum::body::{Body, to_bytes};
-use axum::http::{Request, StatusCode, header};
-use jiff::Timestamp;
-use jiff::civil::date;
+use laftly_quotes::api::{DayPart, Format, Parts, Permit, QuoteCard, QuoteFacts, Spanish, TripFee};
 use secrecy::SecretString;
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;

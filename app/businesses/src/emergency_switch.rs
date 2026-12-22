@@ -14,10 +14,10 @@
 //! ([`missed_in_a_row`]) until a new Yes. [`night_count`] is INT-033's narrowed count and
 //! [`night_people`] who gets an emergency email at night. No address or phone is stored here.
 
-use laftly_core::api::{NewTask, brand, enqueue};
-use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::{NewTask, brand, enqueue};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use serde_json::json;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, Postgres, Transaction};

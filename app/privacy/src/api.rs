@@ -385,9 +385,9 @@ async fn gated(
 /// this crate may call `session_mint()`.
 #[cfg(test)]
 mod realm_tests {
-    use laftly_ops::api::export_audit;
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
+    use laftly_ops::api::export_audit;
     use secrecy::{ExposeSecret, SecretString};
     use sqlx::PgPool;
 

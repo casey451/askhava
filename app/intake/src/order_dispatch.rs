@@ -89,6 +89,8 @@
 
 use std::collections::BTreeMap;
 
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_catalog::api::category;
 use laftly_core::api::{Claimed, HandlerError, NewTask, arizona, enqueue as enqueue_task};
 use laftly_jobs::api::{JobStatus, create, current, job_number};
@@ -98,8 +100,6 @@ use laftly_quotes::api::{
     CardFacts, CardParts, Danger, Place as Site, Timing, card_pool, description, pair_coverage,
     purge_job_text,
 };
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::types::Uuid;

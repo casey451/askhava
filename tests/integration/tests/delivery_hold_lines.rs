@@ -4,8 +4,8 @@
 //! that line raises no new one until it is back at 97% of the last 200 texts. Another line's
 //! acknowledged alert never holds it. Fake data only: made-up counts and minutes.
 
-use laftly_ops::api::{Audience, DeliveryCounts, DeliveryOutcome, record_delivery_counts};
 use jiff::{SignedDuration, Timestamp};
+use laftly_ops::api::{Audience, DeliveryCounts, DeliveryOutcome, record_delivery_counts};
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 

@@ -27,13 +27,13 @@
 
 use std::collections::BTreeSet;
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_businesses::api::{
     LargestJob, business, capabilities, job_types, may_get_cards, queue_eligible,
 };
 use laftly_catalog::api::service_area_towns;
 use laftly_core::api::{Claimed, HandlerError};
 use laftly_jobs::api::{job_number, lock_for_quote_change};
-use jiff::{SignedDuration, Timestamp};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
 

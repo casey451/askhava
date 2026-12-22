@@ -8,17 +8,15 @@
 //! inbound SID of hers (the PROBLEM reply's and the "I'm 12" text's) and each outbound SID sent to
 //! her; the consent record stays and another person's words and SIDs are untouched.
 
-use laftly_intake::api::rules::{AgeStop, Inbound, Settings};
-use laftly_intake::api::{
-    JobStart, Opened, RawReply, Reply, TextIn, begin_job, receive_raw_reply,
-};
-use laftly_messaging::api::BODY_DELETE_KIND;
-use laftly_ops::api::{Asker, HelpLimits, HelpOpened, open_help_request};
-use laftly_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_intake::api::rules::{AgeStop, Inbound, Settings};
+use laftly_intake::api::{JobStart, Opened, RawReply, Reply, TextIn, begin_job, receive_raw_reply};
+use laftly_messaging::api::BODY_DELETE_KIND;
+use laftly_ops::api::{Asker, HelpLimits, HelpOpened, open_help_request};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 

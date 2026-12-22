@@ -14,6 +14,13 @@ use std::sync::{Arc, Mutex};
 
 use laftly_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
 
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use hmac::{Hmac, KeyInit, Mac};
+use inbound_text::{INBOUND_PATH, Webhooks, routes};
+use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{Claimed, Environment, ManualClock};
 use laftly_intake::api::SAFETY_CALL_KIND;
 use laftly_intake::api::rules::Settings as IntakeSettings;
@@ -26,13 +33,6 @@ use laftly_messaging::api::{
 };
 use laftly_ops::api::{Actor, Switch, banner_shown, clear_banner, set_switch};
 use laftly_privacy::api::{NewContact, Vault, store_contact};
-use axum::body::Body;
-use axum::http::{Request, StatusCode};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use hmac::{Hmac, KeyInit, Mac};
-use inbound_text::{INBOUND_PATH, Webhooks, routes};
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sha1::Sha1;
 use sqlx::types::Uuid;

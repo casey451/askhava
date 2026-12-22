@@ -12,6 +12,8 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
+use jiff::civil::date;
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{AdapterError, LicenseSource};
 use laftly_integration::set_app_role;
 use laftly_licensing::api::{
@@ -19,8 +21,6 @@ use laftly_licensing::api::{
     end_date_pauses, list_failure_alerts, lookup_at_pick, lookup_while_list_fails,
     roc_check_allows_card, unknown_standing,
 };
-use jiff::civil::date;
-use jiff::{SignedDuration, Timestamp};
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 

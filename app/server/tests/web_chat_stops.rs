@@ -15,6 +15,13 @@
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::extract::ConnectInfo;
+use axum::http::{Request, header};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_core::api::{Environment, MIGRATOR, ManualClock};
 use laftly_intake::api::rules::{
     CONSENT_TEMPLATE, Inbound, SAFETY_TEMPLATE, Settings as IntakeSettings, UNDER_18_TEMPLATE,
@@ -29,13 +36,6 @@ use laftly_messaging::api::{
 use laftly_privacy::api::{PhoneClear, Vault, clear_consent_phone, phone_digests};
 use laftly_server::inbound_text::Webhooks;
 use laftly_server::{RouterParts, build_router};
-use axum::Router;
-use axum::body::{Body, to_bytes};
-use axum::extract::ConnectInfo;
-use axum::http::{Request, header};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::pool::PoolConnection;
 use sqlx::postgres::PgPoolOptions;

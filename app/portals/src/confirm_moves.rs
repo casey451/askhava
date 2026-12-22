@@ -24,6 +24,7 @@
 //! until then. A job that left both statuses rolls the press back, so a free first win recorded
 //! in it is not used, and the pick ends in a new transaction (D-5002).
 
+use jiff::Timestamp;
 use laftly_businesses::api::business;
 use laftly_catalog::api::category;
 use laftly_jobs::api::{current, job_facts};
@@ -34,7 +35,6 @@ use laftly_picks::api::{
     ConfirmMove, PendingEnd, Refusal, StoredFacts, check_at_confirm, confirm_deadline,
     confirm_move, end_pending, refuse_confirm,
 };
-use jiff::Timestamp;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 

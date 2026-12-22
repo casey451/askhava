@@ -4,6 +4,13 @@
 
 use std::sync::{Arc, Mutex};
 
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use hmac::{Hmac, KeyInit, Mac};
+use inbound_text::{INBOUND_PATH, Webhooks, routes};
+use jiff::Timestamp;
 use laftly_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
 use laftly_core::api::{Claimed, Clock, Environment, ManualClock};
 use laftly_intake::api::rules::Settings as IntakeSettings;
@@ -12,19 +19,13 @@ use laftly_messaging::api::{
     run_send_due,
 };
 use laftly_privacy::api::Vault;
-use axum::body::Body;
-use axum::http::{Request, StatusCode};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use hmac::{Hmac, KeyInit, Mac};
-use inbound_text::{INBOUND_PATH, Webhooks, routes};
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sha1::Sha1;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
+use jiff_sqlx::ToSqlx;
 use laftly_businesses::api::{ConsentChannel, add_owner, create, may_text, record_consent};
 use laftly_core::api::IdSecret;
 use laftly_intake::api::{
@@ -45,7 +46,6 @@ use laftly_privacy::api::{
     BusinessPurpose, IndexPurpose, NewContact, normalize_phone, read_staff_phone, store_contact,
     store_staff_phone,
 };
-use jiff_sqlx::ToSqlx;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// The actual server route, as in inbound_first_contact.rs.

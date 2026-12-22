@@ -6,9 +6,9 @@
 //! one alert per call, each event its own alert (TD-FEE-33's two fraud warnings, SEC-048's burst
 //! alert). All data is fake.
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_messaging::api::{WEBHOOKS_SILENT_ALERT, check_webhook_silence};
 use laftly_ops::api::{NewAlert, Severity, raise_alert, raise_alert_once, raise_kind_once};
-use jiff::{SignedDuration, Timestamp};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 

@@ -1,6 +1,9 @@
 //! T906; TD-INT-65, INT-038 (D-6062, D-6087, D-6090, D-6102). Fake data only.
 //! Real concurrent PostgreSQL sessions; observe lock waits, never sleep.
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_intake::api::rules::{AgeStop, Inbound, Settings};
 use laftly_intake::api::{
     JobStart, Opened, RawReply, Reply, TextIn, answer_close, begin_job, receive_raw_reply,
@@ -8,9 +11,6 @@ use laftly_intake::api::{
 };
 use laftly_jobs::api::{JobStatus, current};
 use laftly_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 

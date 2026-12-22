@@ -3,6 +3,15 @@
 //! BLOCKED: full build_router with a fake IntentStripe; RouterParts only accepts the concrete
 //! StripePayments adapter. This is the existing confirm_route.rs generic served-route harness.
 //! Adapter callbacks impose deterministic ordering, with no sleeps or timing assumptions.
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::extract::ConnectInfo;
+use axum::http::{HeaderMap, Method, Request, header};
+use axum::middleware::from_fn;
+use axum::routing::post;
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{
     AdapterError, AdapterMode, Charge, IdempotencyKey, IntentMetadata, MaskedPool, PaymentIntent,
     PaymentsAdapter, StripePayments, TwilioConfig,
@@ -36,15 +45,6 @@ use laftly_quotes::api::{
 };
 use laftly_server::release_sink::PickReleaser;
 use laftly_server::{RouterParts, build_router};
-use axum::Router;
-use axum::body::{Body, to_bytes};
-use axum::extract::ConnectInfo;
-use axum::http::{HeaderMap, Method, Request, header};
-use axum::middleware::from_fn;
-use axum::routing::post;
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

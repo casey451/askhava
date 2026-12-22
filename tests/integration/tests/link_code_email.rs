@@ -10,12 +10,12 @@
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::{Arc, Mutex};
 
+use jiff::Timestamp;
 use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
 use laftly_portals::api::{
     CodeAddress, CodeCheck, CodeFuture, CodeSent, CodeTo, ConfirmCodes, PortalsError,
     check_link_code, send_confirm_code, send_link_code,
 };
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

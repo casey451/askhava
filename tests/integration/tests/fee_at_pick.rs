@@ -6,6 +6,7 @@
 //! The Stripe charge itself is T062's; here its `ch_…` ID is fake. T287 (D-1871): each fixture
 //! stores the fee fixed at its pick before the Confirm. All IDs and amounts are fake.
 
+use jiff::Timestamp;
 use laftly_core::api::Guarded;
 use laftly_jobs::api::rules::{CheckIn, Contact, Reply};
 use laftly_jobs::api::{JobStatus, connected_reply, create, current, move_to};
@@ -16,7 +17,6 @@ use laftly_payments::api::{
     VisitTier, accept_authorization, fee_at_pick, fix_fee_at_pick, may_confirm,
     record_fee_at_confirm,
 };
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

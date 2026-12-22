@@ -1,12 +1,12 @@
 //! T877; TD-PRIV-33, TXT-018, PRIV-001; D-5995, D-5997, D-6037. Fake data only.
 //! Real vault stores, replacement, audit and database source constraint.
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_privacy::api::{
     UpdateAddress, Vault, VaultError, confirm_update_address, mark_update_bounced,
     read_update_address, store_update_address, store_web_chat_address,
 };
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};

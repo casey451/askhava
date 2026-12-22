@@ -157,11 +157,8 @@ fn test_key_in_live_stops_startup() {
 /// TD-SEC-15; SEC-036, SEC-003: a Twilio SID from the test allow-list with `APP_ENV=live` stops startup.
 #[test]
 fn test_twilio_sid_in_live_stops_startup() {
-    let err = Settings::from_pairs(live_pairs(&[(
-        "LAFTLY_TWILIO_ACCOUNT_SID",
-        "ACtestfake01",
-    )]))
-    .unwrap_err();
+    let err = Settings::from_pairs(live_pairs(&[("LAFTLY_TWILIO_ACCOUNT_SID", "ACtestfake01")]))
+        .unwrap_err();
     assert_eq!(
         err,
         SettingsError::ForeignAccount("LAFTLY_TWILIO_ACCOUNT_SID")
@@ -171,8 +168,8 @@ fn test_twilio_sid_in_live_stops_startup() {
 /// TD-SEC-15; SEC-036, SEC-003: a bucket name from the other environment stops startup, both ways.
 #[test]
 fn bucket_from_other_environment_stops_startup() {
-    let err = Settings::from_pairs(live_pairs(&[("LAFTLY_STORAGE_BUCKET", "laftly-test")]))
-        .unwrap_err();
+    let err =
+        Settings::from_pairs(live_pairs(&[("LAFTLY_STORAGE_BUCKET", "laftly-test")])).unwrap_err();
     assert_eq!(err, SettingsError::ForeignAccount("LAFTLY_STORAGE_BUCKET"));
     let extra = [
         ("LAFTLY_ALLOW_LIST_TEST", TEST_LIST),
@@ -192,11 +189,8 @@ fn bucket_from_other_environment_stops_startup() {
 /// SEC-036: an identifier on neither list, a missing identifier in live and a missing own list stop startup.
 #[test]
 fn identifier_off_the_allow_list_stops_startup() {
-    let err = Settings::from_pairs(live_pairs(&[(
-        "LAFTLY_RESEND_DOMAIN",
-        "other.example.com",
-    )]))
-    .unwrap_err();
+    let err = Settings::from_pairs(live_pairs(&[("LAFTLY_RESEND_DOMAIN", "other.example.com")]))
+        .unwrap_err();
     assert_eq!(err, SettingsError::NotAllowed("LAFTLY_RESEND_DOMAIN"));
     let mut missing = live_pairs(&[]);
     missing.retain(|(k, _)| k != "LAFTLY_STRIPE_ACCOUNT_ID");

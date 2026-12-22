@@ -81,6 +81,12 @@
 
 use std::sync::Arc;
 
+use axum::body::Bytes;
+use axum::extract::State;
+use axum::http::{HeaderMap, StatusCode, Uri};
+use axum::routing::post;
+use axum::{Extension, Router};
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{Delivery, VerifiedWebhook, WebhookVendor, refuse, verify_webhook};
 use laftly_businesses::api::{
     AUTO_REPLY_TEMPLATE, BusinessesError, ConsentError, auto_reply_due, phone_standing,
@@ -117,12 +123,6 @@ use laftly_privacy::api::{
     ScrubbedText, Vault, VaultError, find_by_phone, read_inbound, read_inbound_for, store_contact,
 };
 use laftly_quotes::api::{QuotesError, quoted_prices};
-use axum::body::Bytes;
-use axum::extract::State;
-use axum::http::{HeaderMap, StatusCode, Uri};
-use axum::routing::post;
-use axum::{Extension, Router};
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::types::Uuid;

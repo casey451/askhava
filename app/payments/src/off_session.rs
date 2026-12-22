@@ -18,11 +18,11 @@
 
 use std::future::Future;
 
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{
     AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter, StripeRefund,
 };
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

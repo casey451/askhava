@@ -6,6 +6,8 @@
 //! on a Quotes ready job `quotes` hands the counts to `jobs`, which queues the one all-quotes-in
 //! text or closes a job with no choosable quote left.
 
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use laftly_core::api::{Claimed, Guarded};
 use laftly_jobs::api::rules::WindowsEnd;
 use laftly_jobs::api::{JobStatus, create, current, move_to};
@@ -16,8 +18,6 @@ use laftly_quotes::api::{
     confirm_quote, confirm_quote_at, mark_unavailable, parse_quote, run_windows_end, shown_quotes,
     submit_quote, windows_ended,
 };
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 

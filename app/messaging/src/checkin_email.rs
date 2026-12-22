@@ -12,8 +12,8 @@
 //! `send_email` sends it and reads her address from the vault then.
 
 use askama::Template;
-use laftly_adapters::api::IdempotencyKey;
 use jiff::Timestamp;
+use laftly_adapters::api::IdempotencyKey;
 use secrecy::SecretString;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

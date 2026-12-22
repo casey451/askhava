@@ -10,6 +10,8 @@
 
 use std::time::Duration;
 
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use laftly_core::api::{Guarded, brand};
 use laftly_jobs::api::{JobStatus, create, move_to};
 use laftly_licensing::api::LicenseKind;
@@ -20,8 +22,6 @@ use laftly_quotes::api::{
     Saved, Submitted, Withdrawal, check_note, mark_unavailable, parse_quote, save_quote,
     screen_note, shown_quotes, withdraw_quote,
 };
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 

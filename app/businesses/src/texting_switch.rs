@@ -10,8 +10,8 @@
 //! configured, not paused). The switch off, no number, no date or a failed read is off (the
 //! caller logs the read error), so a page never offers a channel nothing can send on.
 
-use laftly_messaging::api::{ModeStateError, SendingNumber, load_lines};
 use jiff::Timestamp;
+use laftly_messaging::api::{ModeStateError, SendingNumber, load_lines};
 use sqlx::PgConnection;
 
 /// TXT-035, BIZ-036, WEB-024, D-3881: whether business texting is on: the stored switch is on

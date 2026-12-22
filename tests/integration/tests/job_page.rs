@@ -6,6 +6,8 @@
 //! and quotes so far; a business with no card for the job gets no page. The photo and concept-image
 //! cases of TD-CARD-12 are T212's (D-491).
 
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use laftly_jobs::api::{JobStatus, create, move_to};
 use laftly_licensing::api::LicenseKind;
 use laftly_ops::api::Actor;
@@ -13,8 +15,6 @@ use laftly_quotes::api::{
     CardParts, DEFAULT_MIN_WORDS, Format, PageParts, Place, Price, QuoteForm, QuoteRules,
     Submitted, Timing, build_card, job_page, parse_quote, submit_quote,
 };
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use sqlx::types::Uuid;
 
 type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;

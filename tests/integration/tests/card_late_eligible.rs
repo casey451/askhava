@@ -9,6 +9,7 @@
 
 use std::collections::BTreeSet;
 
+use jiff::Timestamp;
 use laftly_businesses::api::AccountStatus;
 use laftly_catalog::api::{Catalog, parse};
 use laftly_core::api::{Guarded, brand};
@@ -25,7 +26,6 @@ use laftly_quotes::api::{
     CardBusiness, CardJob, OfferTown, OwnerPauses, Pool, Pooled, coverage, send_job_cards,
     send_late_cards,
 };
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 

@@ -11,6 +11,9 @@
 
 use std::time::Duration;
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_businesses::api::{
     Acting, Checks, ConsentChannel, ConsentError, Event, NoticeChannel, Roles, SenderLink,
     TeamError, add_member, add_owner, apply, change_phone_at, create, link_phone, may_text,
@@ -25,9 +28,6 @@ use laftly_messaging::api::{
 use laftly_ops::api::Actor;
 use laftly_privacy::api::Vault;
 use laftly_quotes::api::{CardNotice, queue_card_notice};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::Value;
 use sqlx::types::Uuid;

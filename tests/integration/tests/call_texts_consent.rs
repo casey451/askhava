@@ -13,6 +13,11 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use jiff::civil::date;
+use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
 use laftly_calls::api::{
     JobLanguage, JobSms, WHOS_CALLING_KIND, WhosCalling, queue_whos_calling,
@@ -32,11 +37,6 @@ use laftly_picks::api::{
     record_contact_choice, run_unreachable_step_consented,
 };
 use laftly_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
-use jiff::civil::date;
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::types::Uuid;
@@ -347,9 +347,7 @@ async fn whos_calling(
     let call = WhosCalling {
         pick: released_pick(&mut db, (job, business, homeowner), az(1, 9, 0)).await,
         job,
-        job_number: laftly_jobs::api::job_number(&mut db, job)
-            .await
-            .expect("n"),
+        job_number: laftly_jobs::api::job_number(&mut db, job).await.expect("n"),
         business,
         homeowner,
         email_contact: false,

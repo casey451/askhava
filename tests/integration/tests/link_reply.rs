@@ -9,15 +9,6 @@
 
 use std::sync::{Arc, Mutex};
 
-use laftly_adapters::api::{MaskedPool, TwilioConfig};
-use laftly_businesses::api::{
-    AUTO_REPLY_TEMPLATE, Acting, SenderLink, TeamError, add_owner, create, link_phone,
-};
-use laftly_calls::api::{Connected, LINK_REQUEST_LIFE, PinWait, assign_number, stored_pin};
-use laftly_core::api::{Environment, ManualClock, Settings};
-use laftly_intake::api::rules::Settings as IntakeSettings;
-use laftly_messaging::api::{OutboxError, sender_add};
-use laftly_privacy::api::{IndexPurpose, NewContact, Vault, normalize_phone, store_contact};
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
 use base64::Engine as _;
@@ -27,6 +18,15 @@ use inbound_text::{INBOUND_PATH, Webhooks};
 use inbound_voice::{VOICE_PATH, VoiceHooks};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{MaskedPool, TwilioConfig};
+use laftly_businesses::api::{
+    AUTO_REPLY_TEMPLATE, Acting, SenderLink, TeamError, add_owner, create, link_phone,
+};
+use laftly_calls::api::{Connected, LINK_REQUEST_LIFE, PinWait, assign_number, stored_pin};
+use laftly_core::api::{Environment, ManualClock, Settings};
+use laftly_intake::api::rules::Settings as IntakeSettings;
+use laftly_messaging::api::{OutboxError, sender_add};
+use laftly_privacy::api::{IndexPurpose, NewContact, Vault, normalize_phone, store_contact};
 use secrecy::{ExposeSecret, SecretString};
 use sha1::Sha1;
 use sqlx::types::Uuid;

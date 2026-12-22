@@ -9,6 +9,8 @@
 //! month; a minutes entry is stored and read back per Arizona week; and the app role can only
 //! read and add rows in both tables.
 
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use laftly_businesses::api::business_statement;
 use laftly_integration::{is_permission_denied, set_app_role};
 use laftly_jobs::api::{JobStatus, create, move_to};
@@ -23,8 +25,6 @@ use laftly_portals::api::{
 use laftly_quotes::api::{
     CardParts, DEFAULT_MIN_WORDS, PageParts, Place, Timing, build_card, job_page,
 };
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 

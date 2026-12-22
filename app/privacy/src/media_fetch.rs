@@ -16,11 +16,11 @@
 use std::future::Future;
 use std::io::Cursor;
 
+use image::{ImageFormat, ImageReader};
+use jiff::Timestamp;
 use laftly_adapters::api::{
     AdapterError, FetchError, FetchPolicy, IdempotencyKey, StorageAdapter, fetch_untrusted,
 };
-use image::{ImageFormat, ImageReader};
-use jiff::Timestamp;
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::types::Uuid;

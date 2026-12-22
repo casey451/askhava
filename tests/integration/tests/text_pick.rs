@@ -7,6 +7,8 @@
 //! second YES replaces a waiting pick and tells the first business, two jobs ask which, nothing
 //! waiting gets the status reply, and a CANCEL pause withdraws the waiting pick and blocks new ones.
 
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use laftly_core::api::Guarded;
 use laftly_intake::api::rules::{Inbound, Settings};
 use laftly_intake::api::{
@@ -20,8 +22,6 @@ use laftly_picks::api::{
     CONFIRMED_TEMPLATE, DONE_TEMPLATE, PICK_MADE_KIND, PICK_WITHDRAWN_KIND, TERMS_TEMPLATE,
     WAITING_TEMPLATE, WHICH_TEMPLATE, terms_line_sent,
 };
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 

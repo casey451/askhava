@@ -15,9 +15,9 @@
 //! entered Payment pending at or after an instant. `picks`' lapse uses it so a pick whose
 //! business pressed Confirm is never recorded `expired` (OPS-034); T670 uses it too.
 
-use laftly_core::api::{Claimed, NewTask, enqueue, task_has_key};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::{Claimed, NewTask, enqueue, task_has_key};
 use serde_json::json;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

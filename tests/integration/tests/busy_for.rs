@@ -8,6 +8,7 @@
 //! resumes the business only while it is still self-paused from that same pause: after a Resume,
 //! a Resume and a new plain pause, or a rule's pause, it changes nothing.
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_businesses::api::{
     Acting, BUSY_END_KIND, BusinessesError, Checks, Event, PauseReason, Roles, add_member,
     add_owner, apply, business, create, pause_for_rule, pause_self, remove_member, resume_self,
@@ -15,7 +16,6 @@ use laftly_businesses::api::{
 };
 use laftly_core::api::Claimed;
 use laftly_ops::api::Actor;
-use jiff::{SignedDuration, Timestamp};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 

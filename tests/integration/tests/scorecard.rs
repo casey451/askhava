@@ -6,6 +6,9 @@
 //! person answered, feeds the weekly minutes form into minutes per paid introduction, shows T622's
 //! panels and the ladder, and writes nothing (D-396).
 
+use hmac::{Hmac, KeyInit, Mac};
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_core::api::Settings;
 use laftly_ops::api::{NotAFit, NotAFitReason, record_not_a_fit};
 use laftly_portals::api::{
@@ -13,9 +16,6 @@ use laftly_portals::api::{
     ScorecardLines, SecondFactor, bootstrap_owner, owner_principal, owner_record_minutes,
     owner_scorecard_page, owner_sign_in,
 };
-use hmac::{Hmac, KeyInit, Mac};
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use sha1::Sha1;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

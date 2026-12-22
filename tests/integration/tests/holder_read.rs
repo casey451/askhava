@@ -8,6 +8,8 @@
 //! agency is refused by the unique index, and each stored license has one audit row naming the
 //! agency, never the number. All names and numbers are fake.
 
+use jiff::Timestamp;
+use jiff::civil::date;
 use laftly_businesses::api::{BusinessesError, Known, create, holding};
 use laftly_integration::set_app_role;
 use laftly_licensing::api::{
@@ -16,8 +18,6 @@ use laftly_licensing::api::{
     record_pest_attestation,
 };
 use laftly_ops::api::Actor;
-use jiff::Timestamp;
-use jiff::civil::date;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 

@@ -8,6 +8,9 @@
 //! The job-text gate reads the job's own request's `sms` record, never another request's of the
 //! same contact. Fake IDs, words and 928-555-01xx numbers only.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_core::api::IdSecret;
 use laftly_intake::api::rules::{Inbound, Settings};
 use laftly_intake::api::{
@@ -26,9 +29,6 @@ use laftly_ops::api::Actor;
 use laftly_privacy::api::Vault;
 use laftly_privacy::api::{NewContact, store_contact};
 use laftly_quotes::api::Coverage;
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use serde_json::Value;
 use sqlx::types::Uuid;

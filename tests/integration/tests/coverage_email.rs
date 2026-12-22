@@ -12,6 +12,7 @@
 
 use std::sync::{Arc, Mutex};
 
+use jiff::Timestamp;
 use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
 use laftly_businesses::api::{
     BAD_COVERAGE_PAYLOAD, CoverageMailer, NO_COVERAGE_SENDER, run_coverage_notice,
@@ -26,7 +27,6 @@ use laftly_intake::api::{
 use laftly_jobs::api::{current, job_number};
 use laftly_messaging::api::{COVERAGE_EMAIL_TEMPLATE, DailyLimit, Language, MailboxKind};
 use laftly_quotes::api::Coverage;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;

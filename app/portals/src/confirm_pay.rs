@@ -62,6 +62,16 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use askama::Template;
+use axum::Extension;
+use axum::Router;
+use axum::extract::{FromRef, Path, State};
+use axum::http::header::{ACCEPT, VARY};
+use axum::http::{HeaderMap, HeaderValue, StatusCode};
+use axum::middleware::{from_fn, from_fn_with_state};
+use axum::response::{Html, IntoResponse, Json, Response};
+use axum::routing::{get, post};
+use axum_extra::extract::CookieJar;
+use jiff::Timestamp;
 use laftly_adapters::api::{
     AdapterError, CardFacts, CardRead, Charge, CodeChannel, ConfirmedIntent, IdempotencyKey,
     PaymentIntent, PaymentsAdapter, SetUpIntent, VerifyAdapter,
@@ -81,16 +91,6 @@ use laftly_payments::api::{
     open_intent, pick_fee, record_card_fingerprint, save_card, saved_cards,
 };
 use laftly_picks::api::{Backup, ChosenTier, cant_take_job, end_for_fee_terms};
-use axum::Extension;
-use axum::Router;
-use axum::extract::{FromRef, Path, State};
-use axum::http::header::{ACCEPT, VARY};
-use axum::http::{HeaderMap, HeaderValue, StatusCode};
-use axum::middleware::{from_fn, from_fn_with_state};
-use axum::response::{Html, IntoResponse, Json, Response};
-use axum::routing::{get, post};
-use axum_extra::extract::CookieJar;
-use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -2862,8 +2862,8 @@ pub(crate) mod real_time_tests {
     //! D-5836: the Confirm route reads its session at `real_now()` under an advanced
     //! test-control clock. Fake values only.
 
-    use laftly_businesses::api::{add_owner, create};
     use jiff::SignedDuration;
+    use laftly_businesses::api::{add_owner, create};
 
     use super::*;
     use crate::business_auth::BUSINESS_SESSION_LIFE;

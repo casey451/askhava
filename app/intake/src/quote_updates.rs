@@ -34,6 +34,7 @@
 
 use std::sync::Arc;
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{Claimed, HandlerError, NewTask, enqueue};
 use laftly_jobs::api::{current, job_number, lock_for_quote_change};
 use laftly_messaging::api::{
@@ -44,7 +45,6 @@ use laftly_quotes::api::{
     COUNT_UPDATE_KIND, Counts, Notice, Reader, Sent, notice_for, sent_count, shown_quotes,
     update_text,
 };
-use jiff::{SignedDuration, Timestamp};
 use serde_json::json;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};

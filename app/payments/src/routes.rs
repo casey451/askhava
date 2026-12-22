@@ -51,6 +51,13 @@ use std::future::Future;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 
+use axum::Router;
+use axum::body::Bytes;
+use axum::extract::{ConnectInfo, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::routing::post;
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{
     AdapterError, AdapterMode, Delivery, PaymentsAdapter, VerifiedWebhook, WebhookVendor,
     check_webhook_source, refuse, verify_webhook,
@@ -59,13 +66,6 @@ use laftly_core::api::{ClientIpPolicy, Clock, NewTask, enqueue};
 use laftly_ops::api::{
     Actor, AuditEntry, Change, NewAlert, Severity, audit_once, raise_alert, raise_alert_once,
 };
-use axum::Router;
-use axum::body::Bytes;
-use axum::extract::{ConnectInfo, State};
-use axum::http::{HeaderMap, StatusCode};
-use axum::routing::post;
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
@@ -745,11 +745,11 @@ mod tests {
     //! `tests/integration/tests/stripe_webhook_dispatch.rs` (TD-FEE-43). Fake data only.
     use std::sync::Mutex;
 
-    use laftly_adapters::api::StripePayments;
-    use laftly_core::api::ManualClock;
     use axum::body::Body;
     use axum::http::Request;
     use hmac::{Hmac, KeyInit, Mac};
+    use laftly_adapters::api::StripePayments;
+    use laftly_core::api::ManualClock;
     use sha2::Sha256;
     use tower::ServiceExt;
 

@@ -9,6 +9,7 @@
 
 use std::collections::BTreeMap;
 
+use jiff::Timestamp;
 use laftly_businesses::api::{
     AccountStatus, BusinessesError, Capability, CapabilityAnswers, JobTypeChoice, LargestJob,
     OfferRow, TradeOffer, capabilities, checklist_offer, create, is_recurring, job_types,
@@ -26,7 +27,6 @@ use laftly_quotes::api::{
     CapabilitySkip, CardBusiness, CardJob, JobFit, OfferTown, OwnerPauses, Pool, Pooled, Price,
     band_floor_cents, capability_skip, capable_pool,
 };
-use jiff::Timestamp;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 

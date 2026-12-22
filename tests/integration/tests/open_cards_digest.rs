@@ -6,12 +6,12 @@
 //! chosen; a waiting pick names the subject and comes first; no marketing word; the windows
 //! are unchanged.
 
+use jiff::civil::date;
+use jiff::{SignedDuration, Timestamp};
 use laftly_businesses::api::{OpenCardsTime, OpenCardsTimes};
 use laftly_core::api::brand;
 use laftly_messaging::api::{DigestFacts, Language, MIN_LEFT, digest_goes, listable, slot_due};
 use laftly_picks::api::{OpenCard, WaitingPick, chosen_minutes, open_cards_email};
-use jiff::civil::date;
-use jiff::{SignedDuration, Timestamp};
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 

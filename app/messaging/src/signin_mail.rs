@@ -9,9 +9,9 @@
 //! template, the mailbox and one ID keyed from the link (so a repeat of one link is one email,
 //! SEC-018), and the link is never logged.
 
+use jiff::Timestamp;
 use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
 use laftly_core::api::brand;
-use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool, Postgres, pool::PoolConnection};

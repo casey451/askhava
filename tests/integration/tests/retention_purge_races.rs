@@ -14,6 +14,9 @@
 //! (`claim`, `Registry::run`) to show that a purge kept back by an unfinished hold-producing task
 //! comes back by itself (D-2153). Every name, phone, email and address is fake.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{
     Claimed, HandlerError, Lease, ManualClock, NewTask, Outcome, Registry, WorkerId, claim, enqueue,
 };
@@ -24,9 +27,6 @@ use laftly_privacy::api::{
     HoldSource, NewContact, PURGE_KIND, Vault, find_by_phone, place_hold, release_hold,
     store_contact,
 };
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::postgres::PgPoolOptions;

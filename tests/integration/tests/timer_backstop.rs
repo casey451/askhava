@@ -12,6 +12,7 @@
 
 use std::sync::Arc;
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{
     Clock, Environment, Guarded, Lease, ManualClock, Outcome, Registry, WorkerId, claim,
 };
@@ -21,7 +22,6 @@ use laftly_jobs::api::{
     sweep_closed,
 };
 use laftly_ops::api::Actor;
-use jiff::{SignedDuration, Timestamp};
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 

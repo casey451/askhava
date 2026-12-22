@@ -6,6 +6,7 @@
 
 use std::sync::{Arc, Mutex};
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
 use laftly_businesses::api::{
     AccountMailer, Capability, CapabilityAnswers, JobTypeChoice, Known, LICENSE_UNKNOWN_KIND,
@@ -22,7 +23,6 @@ use laftly_licensing::api::{
 };
 use laftly_messaging::api::{DailyLimit, MailboxKind};
 use laftly_ops::api::Actor;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use serde_json::Value;
 use sqlx::PgConnection;

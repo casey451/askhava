@@ -10,6 +10,10 @@
 //! keys without the postal line send nothing and still end the step. Every number (555-01xx),
 //! address, name, ID and word is fake.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_core::api::{IdSecret, brand};
 use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
 use laftly_intake::api::{
@@ -24,10 +28,6 @@ use laftly_messaging::api::{
 use laftly_ops::api::Actor;
 use laftly_picks::api::PICK_LAPSED_TEMPLATE;
 use laftly_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::types::Uuid;

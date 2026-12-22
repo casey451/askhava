@@ -53,8 +53,8 @@ async fn main() -> io::Result<()> {
     let clock = control.clock();
     let stream = OffDbStream::from_settings(&settings, std::env::vars(), Arc::clone(&clock))
         .map_err(io::Error::other)?;
-    let texts = laftly_server::job_text_keys(&settings, &stream.id_secret, std::env::vars())?
-        .map(Arc::new);
+    let texts =
+        laftly_server::job_text_keys(&settings, &stream.id_secret, std::env::vars())?.map(Arc::new);
     let confirm = laftly_picks::api::ConfirmSettings::from_pairs(std::env::vars())
         .map_err(io::Error::other)?;
     let lists = laftly_licensing::api::DailyListSettings::from_pairs(std::env::vars())

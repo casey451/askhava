@@ -1,5 +1,8 @@
 //! T874; INT-027, INT-043, INT-038, PRIV-001; D-5989, D-5997, D-6101, D-6146.
 //! No TD row assigned by the task prompt. Fake data only; real verified web sessions and database.
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_intake::api::rules::{
     AgeStop, Inbound, NAME_ADDRESS_TEMPLATE, Settings, UNDER_18_TEMPLATE,
 };
@@ -11,9 +14,6 @@ use laftly_intake::api::{
 };
 use laftly_messaging::api::Language;
 use laftly_privacy::api::Vault;
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

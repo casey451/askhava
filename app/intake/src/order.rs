@@ -21,6 +21,7 @@
 //! day after "By a certain day" (INT-030, D-4831).
 //! No raw words are stored and none go into a log line.
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_ai::api::WriteSources;
 use laftly_catalog::api::question_bank;
 use laftly_jobs::api::{FactsError, Recorded as Facts, record_job_facts};
@@ -30,7 +31,6 @@ use laftly_quotes::api::{
     CardFacts, CardParts, DEFAULT_MIN_WORDS, JobCard, build_card, description, keep_card,
     keep_description,
 };
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
@@ -698,9 +698,9 @@ mod tests {
     //! D-5553 (CARD-023, INT-039): a request's later job stores and replays its trade-question
     //! answers under `bank.<job, 32 hex>.<question ID>`, apart from the first job's. Fake data only.
 
+    use jiff::Timestamp;
     use laftly_jobs::api::create;
     use laftly_ops::api::Actor;
-    use jiff::Timestamp;
     use sqlx::types::Uuid;
     use sqlx::{PgConnection, PgPool};
 

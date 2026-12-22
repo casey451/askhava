@@ -6,6 +6,9 @@
 //! Every other `Screen` step goes through the same `signup_page` with the language the route read,
 //! checked here in both languages. No setting is a real key; all data is fake.
 
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::http::{Request, header};
 use laftly_businesses::api::{ConsentChannel, MaskedContact, consent_box};
 use laftly_catalog::api::{load, parse};
 use laftly_core::api::{MIGRATOR, Settings, TestControl};
@@ -16,9 +19,6 @@ use laftly_portals::api::{
 };
 use laftly_server::business_signup::ServedSignUp;
 use laftly_server::{RouterParts, build_router};
-use axum::Router;
-use axum::body::{Body, to_bytes};
-use axum::http::{Request, header};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;

@@ -155,8 +155,8 @@ async fn seeded(pool: &PgPool) -> World {
     let w = world(pool).await;
     let now = Timestamp::now();
     let date = now.to_zoned(laftly_core::api::arizona()).date();
-    let expense = laftly_payments::api::NewExpense::new(date, VENDOR, 1250, "Software", "")
-        .expect("expense");
+    let expense =
+        laftly_payments::api::NewExpense::new(date, VENDOR, 1250, "Software", "").expect("expense");
     laftly_payments::api::add_expense(pool, &expense, now)
         .await
         .expect("seed expense");

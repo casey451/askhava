@@ -26,9 +26,9 @@
 
 use std::net::IpAddr;
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{RateDecision, ip_bucket, rate_limit_hit, rate_limit_hit_on};
 use laftly_ops::api::{NewAlert, Severity, raise_alert};
-use jiff::{SignedDuration, Timestamp};
 use sqlx::types::Uuid;
 use sqlx::{Acquire, Connection, PgConnection, PgPool, Postgres};
 use thiserror::Error;

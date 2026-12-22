@@ -13,9 +13,9 @@
 //! line, or a refused submit's error with the four reasons again. IDs and codes only.
 
 use askama::Template;
+use jiff::Timestamp;
 use laftly_ops::api::{NotAFit, NotAFitReason, record_not_a_fit};
 use laftly_quotes::api::job_trade;
-use jiff::Timestamp;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 

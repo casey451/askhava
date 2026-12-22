@@ -11,6 +11,14 @@
 
 use std::sync::Arc;
 
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use hmac::{Hmac, KeyInit, Mac};
+use inbound_text::{INBOUND_PATH, Webhooks, routes};
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_core::api::{Claimed, Environment, ManualClock};
 use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
 use laftly_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
@@ -20,14 +28,6 @@ use laftly_picks::api::{ContactChoice, record_contact_choice};
 use laftly_privacy::api::{
     CUT_WORDS_KIND, NewContact, REMOVED, Vault, run_words_cut_at, run_words_purge, store_contact,
 };
-use axum::body::Body;
-use axum::http::{Request, StatusCode};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use hmac::{Hmac, KeyInit, Mac};
-use inbound_text::{INBOUND_PATH, Webhooks, routes};
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use serde_json::json;
 use sha1::Sha1;

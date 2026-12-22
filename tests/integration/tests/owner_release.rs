@@ -9,15 +9,15 @@
 //! the job's newest release is re-sent. PostgreSQL through `#[sqlx::test]`; fake IDs only, and no
 //! contact detail is seeded.
 
+use hmac::{Hmac, KeyInit, Mac};
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_ops::api::Actor;
 use laftly_picks::api::{BUSINESS_NOTICE_KIND, RELEASE_RESEND_ACTION, resend_key};
 use laftly_portals::api::{
     CookieJar, OwnerAuth, OwnerToolError, ReleaseForm, ReleaseScreen, SecondFactor,
     bootstrap_owner, owner_release_resend, owner_sign_in,
 };
-use hmac::{Hmac, KeyInit, Mac};
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use sha1::Sha1;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -82,9 +82,7 @@ async fn job(db: &mut PgConnection) -> (Uuid, i64) {
     let job = laftly_jobs::api::create(db, at(0), false, Actor::System)
         .await
         .expect("job");
-    let number = laftly_jobs::api::job_number(db, job)
-        .await
-        .expect("number");
+    let number = laftly_jobs::api::job_number(db, job).await.expect("number");
     (job, number)
 }
 

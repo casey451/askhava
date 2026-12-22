@@ -9,6 +9,10 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
 use laftly_core::api::IdSecret;
 use laftly_intake::api::rules::{Inbound, Settings};
@@ -23,10 +27,6 @@ use laftly_messaging::api::{
 };
 use laftly_ops::api::Actor;
 use laftly_privacy::api::{NewContact, UpdateAddress, Vault, store_contact, store_update_address};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use serde_json::Value;
 use sqlx::types::Uuid;

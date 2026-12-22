@@ -1,6 +1,9 @@
 //! T927 / M02; TD-PICK-63, PICK-051, PICK-001, FEE-005; D-6225, D-2900, D-2912.
 //! Real quote-link writer and page pick, separate PostgreSQL transactions; fake data only.
 
+use jiff::Timestamp;
+use jiff::civil::date;
+use jiff_sqlx::ToSqlx;
 use laftly_core::api::Guarded;
 use laftly_jobs::api::{JobStatus, create, lock_for_quote_change, move_to, record_job_facts};
 use laftly_licensing::api::LicenseKind;
@@ -10,9 +13,6 @@ use laftly_quotes::api::{
     DayPart, Format, Parts, Permit, Price, Quote, QuoteFacts, QuoteForm, QuoteRules, Spanish,
     Submitted, TripFee, parse_quote, stored_facts, submit_quote_with_facts,
 };
-use jiff::Timestamp;
-use jiff::civil::date;
-use jiff_sqlx::ToSqlx;
 use sqlx::{PgConnection, PgPool, types::Uuid};
 use tokio::task::JoinHandle;
 

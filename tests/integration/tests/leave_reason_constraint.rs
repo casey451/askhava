@@ -1,8 +1,8 @@
 //! TD-BIZ-32, L-1210. Database checks for the optional reason with synthetic data.
 
-use laftly_businesses::api::create;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_businesses::api::create;
 use sqlx::PgPool;
 
 /// BIZ-054, L-1210: the database enforces the optional choice even for

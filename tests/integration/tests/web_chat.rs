@@ -14,6 +14,9 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings, consent_template};
 use laftly_intake::api::{
     BUSINESS_SIGNUP_TEMPLATE, ChatAnswer, ChatError, ChatIn, ChatSettings, ChatStep, Checked,
@@ -25,9 +28,6 @@ use laftly_messaging::api::{
     Audience, Language, RevokeChannel, record_suspension, render, suppress,
 };
 use laftly_privacy::api::Vault;
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sha2::{Digest, Sha256};
 use sqlx::PgConnection;

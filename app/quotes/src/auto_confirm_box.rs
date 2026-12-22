@@ -13,9 +13,9 @@
 //! role are the portals route's), never checks the fresh Verify code (the route's
 //! `require_step_up` first) and never charges anything.
 
-use laftly_core::api::brand;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::brand;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 

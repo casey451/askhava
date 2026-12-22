@@ -15,13 +15,13 @@
 //! suspension, and that is the `switch_on` intake's `enqueue_safety_call` takes (D-491).
 //! [`TollFree`] is CON-033's code rule.
 
+use jiff::Timestamp;
+use jiff::civil::Date;
 use laftly_adapters::api::{SentText, SmsAdapter};
 use laftly_ops::api::{
     AuditEntry, NewAlert, OpsError, Severity, Switch, audit_once, is_paused, raise_alert,
 };
 use laftly_privacy::api::Vault;
-use jiff::Timestamp;
-use jiff::civil::Date;
 use secrecy::SecretString;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

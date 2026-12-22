@@ -7,9 +7,9 @@
 //! hold is released. Ledger rows hold IDs only and are kept 7 years, so this step deletes nothing
 //! (PRIV-010).
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{Claimed, HandlerError};
 use laftly_privacy::api::{HoldSource, PurgeStage, place_hold, purge_target, release_hold};
-use jiff::{SignedDuration, Timestamp};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 

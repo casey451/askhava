@@ -6,13 +6,13 @@
 //! one subject kind, and the digest row with its sent, opened and reminder writers; every result
 //! holds IDs, code names, counts and times only, never a contact detail.
 
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use laftly_ops::api::{
     CoverageCount, CoverageScope, DigestAlert, StatusChangeRow, digest_alerts, digest_opened,
     digest_reminded, digest_sent, latest_digest, record_business_counts, system_status_changes,
     trade_active_counts,
 };
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use sqlx::types::Uuid;
 
 type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;

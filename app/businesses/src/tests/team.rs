@@ -5,8 +5,8 @@
 //! (`messaging::api::sender_add` with the vault) is exercised by
 //! `tests/integration/tests/sender_directory_sync.rs`.
 
-use laftly_ops::api::{EXPORT_PAGE_MAX, export_audit};
 use jiff::Timestamp;
+use laftly_ops::api::{EXPORT_PAGE_MAX, export_audit};
 use secrecy::SecretString;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

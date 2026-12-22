@@ -1,4 +1,7 @@
 //! T873, TD-INT-01/10/13/15/16, D-5989, D-5997, D-6101, D-6145; fake data only.
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings};
 use laftly_intake::api::{
     ChatError, ChatIn, ChatSettings, Checked, CodeStep, PageReply, TextIn, chat_contact,
@@ -6,15 +9,13 @@ use laftly_intake::api::{
 };
 use laftly_messaging::api::Language;
 use laftly_privacy::api::Vault;
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;
 use std::collections::BTreeSet;
 
+use jiff::civil::date;
 use laftly_businesses::api::{
     Acting, Checks, EMERGENCY_YES_LIFE, Event, JobTypeChoice, add_owner, apply, create,
     record_alert_answer, request_welcome, save_business_name, send_emergency_test, set_after_hours,
@@ -24,7 +25,6 @@ use laftly_catalog::api::load_embedded;
 use laftly_integration::set_app_role;
 use laftly_licensing::api::import_city_list;
 use laftly_ops::api::Actor;
-use jiff::civil::date;
 const TOWN: &str = "lake_havasu_city";
 const CITY: &str = "license_number,business_name,trade_name,owner_name,issued_on\n\
 CL-7301,Sample Fixit One LLC,,,2019-03-04\nCL-7302,Sample Fixit Two LLC,,,2019-03-04\n";
@@ -417,10 +417,7 @@ async fn page_night_many(mut db: Db) {
         .iter()
         .position(|t| *t == laftly_intake::api::NIGHT_MANY_TEMPLATE)
         .expect("night count");
-    assert_eq!(
-        codes.get(n + 1),
-        Some(&laftly_intake::api::CHOICE_TEMPLATE)
-    );
+    assert_eq!(codes.get(n + 1), Some(&laftly_intake::api::CHOICE_TEMPLATE));
     assert_eq!(deliveries(&mut db).await, before);
 }
 /// INT-004, INT-005: a 911-list description replayed at the code POST starts one page-warned

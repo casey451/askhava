@@ -4,6 +4,7 @@
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{
     AdapterError, Charge, IdempotencyKey, IntentMetadata, PaymentIntent, PaymentsAdapter,
 };
@@ -16,7 +17,6 @@ use laftly_payments::api::{
     FeeJob, FeeMode, FeeQuote, PeriodJob, RecurringCap, Service, VisitTier, fee_at_pick,
     fix_fee_at_pick,
 };
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use serde_json::Value;
 use sqlx::PgPool;
@@ -529,9 +529,7 @@ async fn owner_money_view_splits_ledger_at_arizona_midnight(pool: PgPool) {
 /// D-2625: exact business-facing labels and signs, excluding the Stripe dispute fee.
 #[test]
 fn statement_csv_dispute_and_reversal_labels() {
-    use laftly_payments::api::{
-        DISPUTE_FEE_CENTS, EntryKind, MoneyView, Statement, StatementLine,
-    };
+    use laftly_payments::api::{DISPUTE_FEE_CENTS, EntryKind, MoneyView, Statement, StatementLine};
     let a = Uuid::from_u128(0x89601);
     let b = Uuid::from_u128(0x89602);
     let lines = vec![

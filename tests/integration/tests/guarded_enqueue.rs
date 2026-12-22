@@ -8,6 +8,9 @@
 //! reply for the page with zero outbox rows and refuses any other request or session. Fake IDs,
 //! fake words and fake 928-555-01xx numbers only.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_intake::api::rules::{AgeStop, Inbound, Settings, UNDER_18_TEMPLATE, consent_template};
 use laftly_intake::api::{
     AUTO_SEND_AFTER, ChatError, ChatIn, ChatSettings, Checked, CodeStep, IntakeError, JobStart,
@@ -18,9 +21,6 @@ use laftly_intake::api::{
 use laftly_messaging::api::Language;
 use laftly_privacy::api::Vault;
 use laftly_quotes::api::{CardParts, DEFAULT_MIN_WORDS, JobCard, Place, Timing, build_card};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

@@ -9,8 +9,8 @@
 //! current status's timer again under the new fence, in the caller's transaction; the daily timer
 //! backstop finds that timer by the same key (T366).
 
-use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use jiff::Timestamp;
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 

@@ -9,10 +9,10 @@
 //! the area code, else the next instant both are open, by `rules::decide` (QH-001, QH-006). A
 //! number outside the area-code table is never texted (QH-003). The phone never leaves this file.
 
+use jiff::Timestamp;
 use laftly_privacy::api::{
     Field, IndexPurpose, Purpose, Reader, Vault, normalize_phone, read_contact,
 };
-use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

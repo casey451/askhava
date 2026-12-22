@@ -9,12 +9,12 @@
 
 use std::sync::Mutex;
 
+use jiff::civil::{Date, date};
 use laftly_privacy::api::{CleanPhoto, clean};
 use laftly_quotes::api::{
     CardPhotoOutcome, HomeownerAnswer, LeftOff, PhotoAiGate, PhotoScreener, ScreenCheck,
     ScreenFailed, ScreenVerdict, card_photo,
 };
-use jiff::civil::{Date, date};
 
 const PNG_HEX: &str = "89504e470d0a1a0a0000000d4948445200000002000000020802000000fdd49a73000000137445\
                        58744750530046414b452d4750532d33342e34384ea7dc82a60000001049444154789c6338a1\

@@ -61,6 +61,7 @@
 
 use std::sync::Arc;
 
+use jiff::Timestamp;
 use laftly_businesses::api::public_names;
 use laftly_core::api::{
     Claimed, Clock, HandlerError, IdSecret, NewTask, SystemClock, brand, enqueue,
@@ -83,7 +84,6 @@ use laftly_picks::api::{
 };
 use laftly_privacy::api::Vault;
 use laftly_quotes::api::{list_lines, page_quotes, shown_numbers};
-use jiff::Timestamp;
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;

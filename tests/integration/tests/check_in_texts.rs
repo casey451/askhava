@@ -8,6 +8,10 @@
 
 use std::collections::BTreeSet;
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
 use laftly_businesses::api::AccountStatus;
 use laftly_calls::api::{AnsweredBy, Caller, LoggedCall};
@@ -34,10 +38,6 @@ use laftly_quotes::api::{
     CardBusiness, CardJob, DayPart, Format, OfferTown, Price, QuoteForm, QuoteRules, Shape,
     Submitted, UPDATE_TEXTS, check, parse_quote, scan, send_cards, submit_quote,
 };
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;

@@ -2,6 +2,9 @@
 //! random PINs unique among a number's open lines, and the stored per-day PIN-try count, on
 //! PostgreSQL. Fake numbers (555-01xx and the 500-555 test range), fake CallSids and IDs only.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_adapters::api::{MaskedPool, TwilioConfig};
 use laftly_calls::api::{
     Attestation, CallsError, Connected, IncomingCall, JobPin, PIN_ALERT, POOL_ALERT, VoiceCall,
@@ -9,9 +12,6 @@ use laftly_calls::api::{
 };
 use laftly_core::api::Settings;
 use laftly_privacy::api::Vault;
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

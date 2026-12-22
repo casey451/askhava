@@ -12,11 +12,11 @@
 use std::any::Any;
 use std::time::Duration;
 
-use laftly_core::api::Settings;
 use axum::extract::{Request, State};
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
+use laftly_core::api::Settings;
 use tower_http::catch_panic::CatchPanicLayer;
 
 /// Seconds a client is asked to wait before retrying a timed-out request (D-1870).

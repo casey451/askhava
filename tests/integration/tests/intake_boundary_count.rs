@@ -9,6 +9,10 @@
 
 use std::collections::BTreeSet;
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use jiff::civil::date;
 use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
     set_job_types, set_towns, welcome_sent,
@@ -28,10 +32,6 @@ use laftly_quotes::api::{
     CardFacts, CardParts, Coverage, DEFAULT_MIN_WORDS, Place, build_card, card_digest, keep_card,
     pair_coverage,
 };
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
-use jiff::civil::date;
 use secrecy::SecretString;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

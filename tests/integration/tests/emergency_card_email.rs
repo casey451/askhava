@@ -5,6 +5,7 @@
 
 use std::collections::BTreeSet;
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_businesses::api::{
     AFTER_HOURS_OFF_KIND, Acting, Checks, EMERGENCY_TEST_KIND, EMERGENCY_YES_LIFE, Event,
     JobTypeChoice, OFF_REMOVED, OFF_SUSPENDED, Roles, SwitchError, VISIT_WITHIN, add_member,
@@ -24,7 +25,6 @@ use laftly_quotes::api::{
     CardNotice, EMERGENCY_FIRST_LINE, emergency_card_subject, queue_card_notice,
     queue_emergency_card,
 };
-use jiff::{SignedDuration, Timestamp};
 use serde_json::Value;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

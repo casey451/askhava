@@ -14,12 +14,6 @@
 use std::sync::Arc;
 
 use askama::Template;
-use laftly_core::api::{Clock, Guarded, LinkToken};
-use laftly_jobs::api::quote_token::resolve;
-use laftly_jobs::api::rules::{CheckIn, Contact};
-use laftly_jobs::api::{Answer, Inbound, answer_check_in, current, job_number};
-use laftly_messaging::api::{Language, answer_label, parse_check_in_code};
-use laftly_ops::api::Actor;
 use axum::Router;
 use axum::extract::{FromRef, Path, State};
 use axum::http::StatusCode;
@@ -27,6 +21,12 @@ use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
 use axum_extra::extract::cookie::CookieJar;
+use laftly_core::api::{Clock, Guarded, LinkToken};
+use laftly_jobs::api::quote_token::resolve;
+use laftly_jobs::api::rules::{CheckIn, Contact};
+use laftly_jobs::api::{Answer, Inbound, answer_check_in, current, job_number};
+use laftly_messaging::api::{Language, answer_label, parse_check_in_code};
+use laftly_ops::api::Actor;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 
@@ -235,15 +235,15 @@ mod tests {
     //! Fake token only.
 
     use askama::Template;
+    use axum::extract::{Path, State};
+    use axum_extra::extract::cookie::CookieJar;
+    use jiff::Timestamp;
     use laftly_core::api::{IdSecret, ManualClock};
     use laftly_jobs::api::quote_token::issue;
     use laftly_jobs::api::rules::CheckIn;
     use laftly_jobs::api::{Answer, JobStatus, create, current, move_to};
     use laftly_messaging::api::{CHECK_IN_ANSWERS, check_in_code};
     use laftly_ops::api::Actor;
-    use axum::extract::{Path, State};
-    use axum_extra::extract::cookie::CookieJar;
-    use jiff::Timestamp;
     use secrecy::SecretString;
     use sqlx::PgPool;
     use std::sync::Arc;

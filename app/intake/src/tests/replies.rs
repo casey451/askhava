@@ -6,8 +6,8 @@
 //! Intake job's 72-hour wait at the reply, then go to `receive_text`; an opt-out or HELP text
 //! restarts nothing. LIST with a quoted job is the integration test's.
 
-use laftly_jobs::api::current;
 use jiff::Timestamp;
+use laftly_jobs::api::current;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 

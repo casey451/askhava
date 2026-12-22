@@ -76,9 +76,9 @@ fn db_err(_: sqlx::Error) -> VaultError {
 /// TD-PRIV-30 (T255, D-3431): fake data only.
 #[cfg(test)]
 mod tests {
-    use laftly_ops::api::export_audit;
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
+    use laftly_ops::api::export_audit;
     use secrecy::{ExposeSecret, SecretString};
     use sqlx::PgPool;
     use sqlx::types::Uuid;

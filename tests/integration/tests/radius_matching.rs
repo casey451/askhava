@@ -10,6 +10,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use jiff::Timestamp;
 use laftly_businesses::api::{
     AccountStatus, Acting, Checks, Event, JobTypeChoice, Roles, ServiceArea, ServiceAreaProblem,
     add_member, add_owner, apply, create, request_welcome, save_service_area, service_area,
@@ -29,7 +30,6 @@ use laftly_quotes::api::{
     Pooled, Reach, card_holders, card_pool, coverage_in_reach, send_job_cards,
     send_job_cards_in_reach,
 };
-use jiff::Timestamp;
 use serde_json::Value;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

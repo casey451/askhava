@@ -31,6 +31,14 @@
 use std::sync::Arc;
 
 use crate::business_portal::not_found;
+use axum::Router;
+use axum::extract::{Extension, FromRef, Path, State};
+use axum::http::StatusCode;
+use axum::http::header::LOCATION;
+use axum::middleware::{from_fn, from_fn_with_state};
+use axum::response::{Html, IntoResponse, Response};
+use axum::routing::{get, post};
+use jiff::Timestamp;
 use laftly_core::api::{Clock, IdSecret, SystemClock};
 use laftly_jobs::api::job_number;
 use laftly_picks::api::accepted_pick;
@@ -47,14 +55,6 @@ use laftly_quotes::api::{
     JobPage, PageParts, QuoteStanding, Withdrawal, carded_job, carded_job_id, job_page,
     quote_standing, sent_card, withdraw_quote,
 };
-use axum::Router;
-use axum::extract::{Extension, FromRef, Path, State};
-use axum::http::StatusCode;
-use axum::http::header::LOCATION;
-use axum::middleware::{from_fn, from_fn_with_state};
-use axum::response::{Html, IntoResponse, Response};
-use axum::routing::{get, post};
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

@@ -5,10 +5,10 @@
 //! refuses a business with no sign-up row and changes no row. State is seeded in SQL; every ID is
 //! fake.
 
+use jiff::Timestamp;
 use laftly_businesses::api::{
     BusinessesError, SignupProgress, Step, add_owner, create, signup_progress,
 };
-use jiff::Timestamp;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 

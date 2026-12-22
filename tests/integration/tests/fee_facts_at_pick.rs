@@ -9,6 +9,8 @@
 //! No Stripe call is made: a fee-free Confirm writes its $0 entry with no charge. Fake numbers,
 //! IDs and wording only.
 
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use laftly_catalog::api::{load, load_embedded, parse};
 use laftly_core::api::Guarded;
 use laftly_intake::api::rules::{Inbound, Settings};
@@ -22,8 +24,6 @@ use laftly_payments::api::{
     fee_at_pick, may_confirm, record_fee_at_confirm, waive_at_confirm,
 };
 use laftly_picks::api::{FEE_FACTS_ALERT, PagePick, PicksError, page_pick};
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

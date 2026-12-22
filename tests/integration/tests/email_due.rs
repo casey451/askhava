@@ -6,6 +6,9 @@ use std::collections::VecDeque;
 use std::fmt::Write as _;
 use std::sync::{Arc, Mutex};
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
 use laftly_businesses::api::{
     Acting, PHONE_STOPPED_EMAIL, Roles, WELCOME_EMAIL, add_member, add_owner, create, leave,
@@ -21,9 +24,6 @@ use laftly_messaging::api::{
     SIGNIN_LINK_TEMPLATE, ensure_email_due, register_email_due, run_email_due, send_email,
 };
 use laftly_privacy::api::{NewContact, Vault, mailbox_for, store_contact};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

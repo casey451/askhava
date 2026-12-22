@@ -9,6 +9,9 @@
 //! never reaches 0 stops at its cap while the real batches at size 2 finish within theirs; no
 //! output holds a planted value. Fake 555-01xx numbers, fake keys and a made-up 2 by 2 PNG.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_adapters::api::LocalStorage;
 use laftly_core::api::Settings;
 use laftly_messaging::api::{
@@ -22,9 +25,6 @@ use laftly_privacy::api::{
     store_update_address,
 };
 use laftly_server::rotate_keys::{BatchStop, run, run_batches};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

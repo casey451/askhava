@@ -16,6 +16,7 @@
 //! so TD-FEE-07 (`tests/security/tests/no_homeowner_charge.rs`) holds for both; the contact the
 //! release binds is passed in. Every ID is fake.
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{
     AdapterError, Charge, IdempotencyKey, MaskedPool, PaymentIntent, PaymentsAdapter, TwilioConfig,
 };
@@ -27,7 +28,6 @@ use laftly_payments::api::{
 };
 use laftly_picks::api::{Released, Settled, release, settle};
 use laftly_privacy::api::Vault;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;

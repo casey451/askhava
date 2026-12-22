@@ -7,6 +7,7 @@
 //! refused and leaves it paused; a found number clears it and the card comes back; a business with
 //! no pest row is untouched and gets no alert. All IDs and numbers are fake.
 
+use jiff::Timestamp;
 use laftly_businesses::api::create;
 use laftly_integration::set_app_role;
 use laftly_licensing::api::{
@@ -15,7 +16,6 @@ use laftly_licensing::api::{
     holder_for, record_pest_attestation, replace_pest_number, report_pest_license_wrong,
 };
 use laftly_ops::api::Actor;
-use jiff::Timestamp;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 

@@ -6,14 +6,14 @@
 
 use std::path::PathBuf;
 
-use laftly_core::api::Settings;
-use laftly_server::request_timeout::RequestTimeout;
-use laftly_server::static_files::{StaticRoot, content_hashed, image_dir};
-use laftly_server::{Hooks, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
 use axum::response::Response;
+use laftly_core::api::Settings;
+use laftly_server::request_timeout::RequestTimeout;
+use laftly_server::static_files::{StaticRoot, content_hashed, image_dir};
+use laftly_server::{Hooks, build_router};
 use sqlx::postgres::PgPoolOptions;
 use tower::ServiceExt;
 

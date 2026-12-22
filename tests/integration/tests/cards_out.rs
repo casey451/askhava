@@ -35,14 +35,14 @@ use laftly_privacy::api::{
 };
 use std::sync::Arc;
 
-use laftly_quotes::api::{
-    CardFacts, CardParts, DEFAULT_MIN_WORDS, JobCard, Place, build_card, card_digest, keep_card,
-    keep_description, sent_card,
-};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use jiff::civil::date;
+use laftly_quotes::api::{
+    CardFacts, CardParts, DEFAULT_MIN_WORDS, JobCard, Place, build_card, card_digest, keep_card,
+    keep_description, sent_card,
+};
 use secrecy::SecretString;
 use serde_json::Value;
 use sqlx::types::Uuid;

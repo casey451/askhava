@@ -1,5 +1,10 @@
 //! T924; TD-PICK-10, TD-PRIV-30, TD-INT-11; D-6194; fake data only.
 //! Real SMS/chat intake, vault address/read-back, verified paid release and request spans.
+use axum::http::Request;
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use hmac::{Hmac, KeyInit, Mac};
+use jiff::Timestamp;
 use laftly_adapters::api::{
     AdapterError, Charge, Delivery, IdempotencyKey, IntentMetadata, MaskedPool, PaymentIntent,
     PaymentsAdapter, TwilioConfig, WebhookVendor, verify_webhook,
@@ -19,11 +24,6 @@ use laftly_privacy::api::{
     Field, NewContact, Purpose, Reader, Vault, grant_for, read_contact, read_for_readback,
     store_contact,
 };
-use axum::http::Request;
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use hmac::{Hmac, KeyInit, Mac};
-use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::json;
 use sha2::Sha256;

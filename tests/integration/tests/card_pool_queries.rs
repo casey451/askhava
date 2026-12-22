@@ -9,6 +9,7 @@
 
 use std::collections::BTreeSet;
 
+use jiff::Timestamp;
 use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, ServiceArea, add_owner, apply, create, request_welcome,
     save_service_area, set_job_types, set_towns, welcome_sent,
@@ -17,7 +18,6 @@ use laftly_catalog::api::load_embedded;
 use laftly_integration::set_app_role;
 use laftly_ops::api::Actor;
 use laftly_quotes::api::{CardFacts, CardPool, card_pool};
-use jiff::Timestamp;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 

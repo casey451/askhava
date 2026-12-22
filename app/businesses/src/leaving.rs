@@ -11,9 +11,9 @@
 //! ([`reason_asked`]). Nothing here or elsewhere reads the answer for routing or fees; the weekly
 //! digest line (OPS-030) is T204's.
 
-use laftly_ops::api::Actor;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_ops::api::Actor;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 

@@ -10,6 +10,8 @@
 //! the planted fake body, subject or card words. Rows are seeded straight into each module's
 //! tables (fake IDs and fake words only); the readers run as the app role.
 
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_ai::api::{AiFigures, ai_figures};
 use laftly_integration::set_app_role;
 use laftly_messaging::api::{
@@ -18,8 +20,6 @@ use laftly_messaging::api::{
 };
 use laftly_payments::api::{PaymentErrors, payment_errors};
 use laftly_quotes::api::{CardFigures, SpotCard, card_figures, spot_check_cards};
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 

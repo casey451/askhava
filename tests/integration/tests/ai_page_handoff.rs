@@ -12,6 +12,14 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use axum::Router;
+use axum::body::Bytes;
+use axum::extract::State;
+use axum::http::{HeaderMap, StatusCode};
+use axum::routing::post;
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_core::api::{Claimed, Environment, Settings};
 use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
 use laftly_intake::api::{
@@ -21,14 +29,6 @@ use laftly_intake::api::{
 };
 use laftly_messaging::api::Language;
 use laftly_privacy::api::Vault;
-use axum::Router;
-use axum::body::Bytes;
-use axum::extract::State;
-use axum::http::{HeaderMap, StatusCode};
-use axum::routing::post;
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::types::Uuid;
@@ -167,10 +167,7 @@ async fn client(pool: &PgPool, relay: &Relay) -> SharedAi {
     let base = format!("http://127.0.0.1:{}/anthropic", relay.port);
     let pairs: Vec<(String, String)> = [
         ("LAFTLY_APP_ENV", "test"),
-        (
-            "LAFTLY_DATABASE_URL",
-            "postgres://fake@db.example.com/fake",
-        ),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@db.example.com/fake"),
         ("LAFTLY_ALLOW_LIST_TEST", list),
         ("LAFTLY_ALLOW_LIST_LIVE", LIVE_LIST),
         ("LAFTLY_TWILIO_ACCOUNT_SID", "ACtestfake"),

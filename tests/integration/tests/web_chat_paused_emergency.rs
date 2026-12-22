@@ -6,6 +6,9 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_calls::api::{AutomatedCall, CallGate, automated_call_gate};
 use laftly_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings};
 use laftly_intake::api::{
@@ -18,9 +21,6 @@ use laftly_messaging::api::{
 };
 use laftly_ops::api::banner_shown;
 use laftly_privacy::api::Vault;
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

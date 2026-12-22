@@ -20,6 +20,8 @@
 use std::future::Future;
 use std::sync::Arc;
 
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use laftly_businesses::api::{
     BusinessesError, OpenCardsTime, TeamMember, away_until, business, busy_until, members,
 };
@@ -30,8 +32,6 @@ use laftly_messaging::api::{
     PostalAddress, Recipient, digest_goes, listable, queue_email, slot_due,
 };
 use laftly_quotes::api::{OpenCardFacts, card_businesses, open_cards};
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::json;
 use sqlx::types::Uuid;

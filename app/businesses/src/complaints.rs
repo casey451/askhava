@@ -13,10 +13,10 @@
 //! owner links a phone or changes its number, one per number set (BIZ-033, D-3081); the text is
 //! T148's (D-493).
 
-use laftly_core::api::{Claimed, HandlerError, NewTask, brand, enqueue};
-use laftly_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::{Claimed, HandlerError, NewTask, brand, enqueue};
+use laftly_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
 use serde_json::json;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};

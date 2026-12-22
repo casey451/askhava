@@ -9,12 +9,12 @@
 
 use std::sync::Mutex;
 
+use jiff::Timestamp;
 use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
 use laftly_payments::api::{
     AUTHORIZATION_TEXT, AUTHORIZATION_VERSION, BusinessId, CUSTOMER_ACTION, CardError, CustomerId,
     Saved, SavedCard, SetupIntentRequest, customer_of, ensure_customer, save_card,
 };
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;

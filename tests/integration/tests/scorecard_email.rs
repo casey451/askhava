@@ -5,13 +5,13 @@
 
 use std::sync::Arc;
 
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_core::api::{Clock, Lease, ManualClock, Outcome, Registry, WorkerId, claim};
 use laftly_messaging::api::{
     DEFERRAL_ALERT, DEFERRAL_CHECK_KIND, EmailDay, WINDOW_DAYS, check_deferrals, email_days,
     register_deferral_check, schedule_deferral_check,
 };
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use sqlx::{PgConnection, PgPool};
 
 const DAY: SignedDuration = SignedDuration::from_hours(24);
