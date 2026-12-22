@@ -773,7 +773,7 @@ Through D-4081. Reader layer over the append-only `docs/decisions.md` (D-3856, D
 - D-488 (code) The recovery test crate is `askhava-recovery-tests`; `sqlx.toml` maps `TIMESTAMPTZ` to jiff; `payments` may call `privacy`; one `release_mint()` per process plus a source scan.
 - D-491 (code) Shared paths: `en.json`/`es.json` (own keys), every `status.rs` and `askama.toml`, `worker.rs`, `kit/prompts/`; `payments` emails only through a `core.task` event; the push app is not built in the pilot.
 - D-493 (code) No task owns a path in `app/<crate>/` before that crate's `Cargo.toml` (V12); `settings.rs` is shared; the AI schema is `schemas/intake_reading.json`; storage stands in as `file://`.
-- D-585 (code) Rust 1.99.0; lints forbid `unsafe_code` and deny missing docs, functions over 50 lines and nesting over 4; crates pinned exactly.
+- D-585, D-7589 (code) Rust 1.100.1; lints forbid `unsafe_code` and deny missing docs, functions over 50 lines and nesting over 4; crates pinned exactly.
 - D-586, D-587 (code) New-library entries for `rustls` and `toml`; see the log.
 - D-590, D-591, D-852 (code) `check_rust_rules.py` fails status-enum catch-alls, imports, comparisons and `matches!` outside the module, and unescaped templates; no `String` status field.
 - D-595 (code) Only `adapters`, `payments` and `server` may name the payments adapter.

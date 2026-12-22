@@ -10,10 +10,10 @@ Moved here verbatim from `docs/architecture.md` (D-6022), whose index lists ever
 
 | Component | Version | How verified | Note |
 |---|---|---|---|
-| Rust | 1.99.0 (2026-10-01), `rust-toolchain.toml` with clippy and rustfmt | Rust release channel; installed and used in this session | 1.99.1 (2026-10-15) is past the cutoff; T009 reads its notes and takes it only for a security fix |
+| Rust | 1.100.1 (2026-11-27), `rust-toolchain.toml` with clippy and rustfmt | Rust release channel (`channel-rust-stable.toml`) | Was 1.99.0 (2026-10-01) until D-7589 |
 | Edition | 2024 | the scratch workspace built with it | |
 | PostgreSQL | 16 (16.15 in the build VM) | `psql --version` | Railway's minor version and the CI service image digest: **verify at T009** |
-| Node | 22 (22.23.4 in the build VM) | `node --version` | Only for `tsc`, eslint and Playwright; never in the production image |
+| Node | 26 LTS (26.15.1 in the Dockerfile browser stage; `node-version: "26"` in the workflows; the build VM still has 22; D-7588) | `node --version` | Only for `tsc`, eslint and Playwright; never in the production image |
 
 **Runtime crates** (each MIT, Apache-2.0, BSD-3-Clause, Unlicense or MPL-2.0; `deny.toml` allows those plus the permissive licenses their dependencies use: MIT-0, ISC, Zlib, Unicode-3.0 and CDLA-Permissive-2.0, and skips the unpublished first-party crates)
 
@@ -66,7 +66,7 @@ Moved here verbatim from `docs/architecture.md` (D-6022), whose index lists ever
 | @axe-core/playwright | 4.13.0 (2026-08-11) | MPL-2.0 | axe in Playwright; 4.14.0 is past the cutoff |
 | eslint / typescript-eslint | 10.12.0 / 8.71.2 | MIT | TypeScript lint |
 | gitleaks | 8.28.0 (pinned with its SHA-256 in `ci.yml` and `backup-runner.yml`, run with `--redact --verbose`, D-582) | MIT | Secret scan |
-| stripe/stripe-mock image, OWASP ZAP image, Docker base image | `rust:1.99.0-slim-trixie`, `debian:trixie-slim` and `node:22.23.4-trixie-slim` (the browser-script stage; digests in `Dockerfile`, D-652, D-1281); stripe-mock `v0.206.0` (digest in `ci.yml`'s `E2e` job, D-1282); the ZAP image **verify at T009** | — | Pinned by digest (SEC-021); the runtime is a Debian slim image with `libssl3t64`, CA certificates and PostgreSQL 16's client tools (`postgresql-client-16` from the PostgreSQL apt repository, its signing key pinned by fingerprint in the `pgdg` stage, `/usr/lib/postgresql/16/bin` first on `PATH`; T109, D-4708) |
+| stripe/stripe-mock image, OWASP ZAP image, Docker base image | `rust:1.100.1-slim-trixie`, `debian:trixie-slim` and `node:26.15.1-trixie-slim` (the browser-script stage; digests in `Dockerfile`, D-652, D-1281); stripe-mock `v0.206.0` (digest in `ci.yml`'s `E2e` job, D-1282); the ZAP image **verify at T009** | — | Pinned by digest (SEC-021); the runtime is a Debian slim image with `libssl3t64`, CA certificates and PostgreSQL 16's client tools (`postgresql-client-16` from the PostgreSQL apt repository, its signing key pinned by fingerprint in the `pgdg` stage, `/usr/lib/postgresql/16/bin` first on `PATH`; T109, D-4708) |
 
 The architecture test's own helpers (a TOML reader, `regex`, `walkdir` or `cargo_metadata`) are pinned by T175 under the new-library rule and added to `kit/allowed_crates.txt` in the same decision (D-481). `Ci`'s caches, profile and jobs are under Build caches in `docs/architecture/harness-checks.md` (D-2782).
 

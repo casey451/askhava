@@ -1,7 +1,7 @@
 //! Every photo id the question bank lists resolves to its English ask, at most 3 per set and in the
 //! bank's order (INT-044, D-432, D-5251). Reads the compiled-in files; fake data only.
 
-use crate::photo_asks::photo_asks;
+use crate::photo_asks::{asks_of, photo_asks};
 use crate::question_bank::QuestionBank;
 
 const BANK: &str = include_str!("../../../../docs/catalog/question_bank.yaml");
@@ -93,12 +93,14 @@ fn an_unknown_set_answers_none() {
 
 #[test]
 fn a_set_without_photos_answers_none() {
-    // In the current bank every set without photos also has no kb_trade, so this is the only path.
-    let bank = bank();
-    let mut none = 0;
-    for (id, _) in bank.sets.iter().filter(|(_, s)| s.photos.is_empty()) {
-        assert!(photo_asks(id).is_empty(), "set {id}");
-        none += 1;
+    // Every set in the current bank lists photos, so the sets here are invented.
+    let invented = "version: 1\nsets:\n  no_brief: {version: 1, questions: []}\n  brief_only: \
+                    {version: 1, kb_trade: plumbing, questions: []}\n";
+    let sets = serde_saphyr::from_str::<QuestionBank>(invented)
+        .expect("invented bank parses")
+        .sets;
+    assert_eq!(sets.len(), 2);
+    for (id, set) in &sets {
+        assert!(asks_of(set).is_empty(), "set {id}");
     }
-    assert!(none > 0);
 }

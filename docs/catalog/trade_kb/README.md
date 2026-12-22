@@ -3,7 +3,7 @@
 **Ask Hava is not a contractor.** Ask Hava asks a homeowner a few questions, builds an anonymous job card, and sends it to opted-in local businesses, which quote in their own words. Ask Hava never diagnoses a problem, prices a job, promises results, suggests or ranks a business, gives repair advice or supervises work. Licensing facts in this package are for routing and wording only; they are not legal advice. Confirm current license status with the Arizona Registrar of Contractors (ROC) or the agency named.
 
 ## What this package is
-- **37 trade files** (`trades/*.yaml`), one per trade, all in the same shape (`foundation/schema.yaml`, v2): 309 job types, 370 test messages.
+- **37 trade files** (`trades/*.yaml`), one per trade, all in the same shape (`foundation/schema.yaml`, v2): 309 job types, 370 test messages. Eight more trade files (car detailing, dog waste pickup, dryer-vent cleaning, holiday lights, home watch, insulation, pressure washing, trash-can cleaning) hold only job types, questions and photo asks (D-7587); the counts and tables here do not include them.
 - **Shared foundation** (`foundation/`): Arizona license master, all-reasons/edge-case playbook, photo playbook, schema, and the numbered source list (S1-S51).
 - **`test_set.csv`**: all 370 test messages in one table (id, message, trade, job_type, emergency, first_question).
 - **`trade_summaries.md`**: the short narrative for each trade.
