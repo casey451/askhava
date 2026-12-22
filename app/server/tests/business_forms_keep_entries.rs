@@ -1,11 +1,11 @@
 //! T588 (A11Y-012, CON-019, BIZ-022, D-4052): a refused business sign-up comes back with every
 //! field she entered. The assembled router with the sign-up part and business texting switched
 //! on serves `GET /b/signup`; a `POST /b/signup/start` refused for a too-long city license number
-//! shows the email, the text phone, the ticked categories, the pest attestation and the E-SIGN box
-//! as posted; a refusal for the unticked E-SIGN box keeps the rest (English and Spanish); the
-//! `CONSENT_AGAIN` refusal keeps the typed values but ticks neither box; a fresh form binds no
-//! value and ticks nothing. Every answer is `no-store` and mints no mailbox. All data is fake; no
-//! setting is a real key.
+//! shows the email, the text phone, the ticked categories, the pest attestation, the pest license
+//! number, the ticked pest classes and the E-SIGN box as posted; a refusal for the unticked E-SIGN
+//! box keeps the rest (English and Spanish); the `CONSENT_AGAIN` refusal keeps the typed values
+//! but ticks neither box; a fresh form binds no value and ticks nothing. Every answer is
+//! `no-store` and mints no mailbox. All data is fake; no setting is a real key.
 
 use askhava_catalog::api::{load, parse};
 use askhava_core::api::{MIGRATOR, Settings, TestControl};
@@ -157,7 +157,27 @@ fn ticked(html: &str, id: &str) -> bool {
     tag(html, &format!("id=\"{id}\"")).contains(" checked")
 }
 
-/// Every field a sign-up types: two categories, both boxes ticked, the text choice and phone.
+/// The pest license number as posted, including HTML-sensitive characters in the escape case.
+const PEST_NUMBER: &str = "FAKE-PEST-0588";
+
+/// A11Y-012, A11Y-030: the refused form shows `number` escaped in the pest license field, the
+/// ticked pest class again, and the class left unticked still unticked.
+fn kept_pest(html: &str, number: &str, wood: bool, weed: bool) {
+    let field = tag(html, "<input type=\"text\" id=\"pest-number\"");
+    if number.is_empty() {
+        assert!(!field.contains("value="), "blank pest number stays unbound");
+    } else {
+        assert!(
+            field.contains(&format!("value=\"{number}\"")),
+            "pest number kept: {field}"
+        );
+    }
+    assert_eq!(ticked(html, "pest-wdo"), wood, "wood-destroying class");
+    assert_eq!(ticked(html, "pest-weed"), weed, "weed-control class");
+}
+
+/// Every field a sign-up types: two categories, both boxes ticked, the text choice and phone,
+/// the pest license number and the wood-destroying class (weed control left unticked).
 fn typed(city: &str) -> Vec<(&str, &str)> {
     vec![
         ("business_name", "Example Pest and Pipes"),
@@ -167,7 +187,8 @@ fn typed(city: &str) -> Vec<(&str, &str)> {
         ("category", "plumbing_repair"),
         ("category", "pest_control"),
         ("pest_license", "yes"),
-        ("pest_number", "FAKE-PEST-0588"),
+        ("pest_number", PEST_NUMBER),
+        ("pest_category", "wood_destroying"),
         ("city_license_number", city),
         ("consent", "yes"),
     ]
@@ -202,6 +223,7 @@ async fn a_bad_license_number_keeps_every_entry_and_both_ticks(pool: PgPool) {
     assert!(tag(&again, "<input type=\"email\"").contains(&format!("value=\"{EMAIL}\"")));
     assert!(tag(&again, "<input type=\"tel\"").contains(&format!("value=\"{PHONE}\"")));
     assert!(ticked(&again, "cat-plumbing_repair") && ticked(&again, "cat-pest_control"));
+    kept_pest(&again, PEST_NUMBER, true, false);
     assert!(
         !ticked(&again, "consent"),
         "CON-019: the wording changed, so never ticked"
@@ -226,6 +248,7 @@ async fn a_bad_license_number_keeps_every_entry_and_both_ticks(pool: PgPool) {
     );
     assert!(ticked(&html, "pest-license"), "ticked in this same post");
     assert!(ticked(&html, "consent"), "ticked in this same post");
+    kept_pest(&html, PEST_NUMBER, true, false);
     no_mailbox(&pool).await;
 }
 
@@ -260,7 +283,52 @@ async fn an_unticked_box_keeps_the_rest(pool: PgPool) {
             ticked(&html, "pest-license"),
             "{lang}: the attestation as posted"
         );
+        kept_pest(&html, PEST_NUMBER, true, false);
         assert!(!ticked(&html, "consent"), "{lang}: not ticked in this post");
+    }
+    no_mailbox(&pool).await;
+}
+
+/// A11Y-012, A11Y-030: an unrelated refusal keeps a pest license number with HTML-sensitive
+/// characters escaped, in English and Spanish, and a later fresh form binds none of it.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn an_unrelated_refusal_escapes_the_kept_pest_number(pool: PgPool) {
+    let app = app(&pool).await;
+    let raw = "FAKE-<PEST>&\"0590\"";
+    // Askama's HTML escape writes the numeric entities, not the named ones.
+    let escaped = "FAKE-&#60;PEST&#62;&#38;&#34;0590&#34;";
+    for (path, lang) in [
+        (SIGNUP_ROUTE.to_owned(), "en"),
+        (format!("{SIGNUP_ROUTE}?lang=es"), "es"),
+    ] {
+        let (pre, form) = open(&app, &path).await;
+        let mut fields = typed("");
+        fields.retain(|(k, _)| !["consent", "notice_channel", "pest_number"].contains(k));
+        fields.push(("notice_channel", "email"));
+        fields.push(("lang", lang));
+        fields.push(("pest_number", raw));
+        fields.push(("pest_category", "weed_control"));
+        let (status, cache, html) = post(&app, (&pre, &form), &fields).await;
+        assert_eq!(
+            (status, cache.as_str()),
+            (StatusCode::OK, "no-store"),
+            "{lang}"
+        );
+        assert!(
+            html.contains("id=\"consent-error\""),
+            "{lang}: the box refused"
+        );
+        kept_pest(&html, escaped, true, true);
+        assert!(
+            !html.contains(&format!("value=\"{raw}\"")),
+            "{lang}: raw pest number is escaped"
+        );
+        let (_, fresh) = open(&app, &path).await;
+        kept_pest(&fresh, "", false, false);
+        assert!(
+            !fresh.contains(escaped) && !fresh.contains(raw),
+            "{lang}: a fresh form holds no earlier pest number"
+        );
     }
     no_mailbox(&pool).await;
 }
@@ -276,6 +344,7 @@ async fn a_fresh_form_binds_nothing(pool: PgPool) {
             "<input type=\"email\" id=\"email\" name=\"email\" autocomplete=\"email\">"
         );
         assert!(!tag(&form, "<input type=\"tel\"").contains("value="));
+        kept_pest(&form, "", false, false);
         for id in [
             "cat-plumbing_repair",
             "cat-pest_control",

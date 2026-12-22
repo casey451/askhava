@@ -101,10 +101,12 @@ impl EmailAdapter for ResendEmail {
     }
 }
 
-/// Whether `address` can be one suppression path segment: one `@` with text on
-/// both sides, so it is never empty, `.` or `..` (BIZ-056, D-728).
+/// Whether `address` can be one suppression path segment: exactly one `@` with
+/// text on both sides, so it is never empty, `.` or `..` (BIZ-056, D-728).
 fn is_address_segment(address: &str) -> bool {
-    address
-        .split_once('@')
-        .is_some_and(|(local, domain)| !local.is_empty() && !domain.is_empty())
+    let mut parts = address.split('@');
+    matches!(
+        (parts.next(), parts.next(), parts.next()),
+        (Some(local), Some(domain), None) if !local.is_empty() && !domain.is_empty()
+    )
 }

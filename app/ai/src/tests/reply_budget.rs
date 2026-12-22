@@ -73,7 +73,7 @@ async fn late_answer_and_retry_are_cut_off() {
             calls: AtomicUsize::new(0),
         };
         let started = Instant::now();
-        let (result, attempts) = send(
+        let (result, attempts, _) = send(
             &transport,
             &config,
             "intake_reading",

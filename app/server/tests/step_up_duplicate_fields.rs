@@ -172,7 +172,8 @@ async fn owner(pool: &PgPool, address: &str) -> CookieJar {
         .route(SIGNIN_ROUTE, post(signin_request::<OneMail>))
         .route(SIGNIN_LINK_ROUTE, post(signin_post::<OneMail>));
     let signin =
-        SignIn::new(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail)).into_router(routes);
+        SignIn::new_link_only_for_tests(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail))
+            .into_router(routes);
     let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
     answer(
         &signin,

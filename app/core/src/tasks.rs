@@ -502,11 +502,14 @@ impl Registry {
         task: Claimed,
         lease: Lease,
     ) -> Result<Outcome, TaskError> {
-        let result = match self.handlers.get(task.kind.as_str()) {
+        // Log only a registered name. Unrecognized queue values can contain arbitrary text.
+        let registered = self.handlers.get_key_value(task.kind.as_str());
+        let kind = registered.map_or("core.unregistered_task", |(name, _)| *name);
+        let result = match registered {
             None => Err(HandlerError(NO_HANDLER)),
             // One deadline covers the handler and every lease read and renewal.
             // Drop both before fenced cleanup, even if a renewal is still waiting.
-            Some(handler) => tokio::select! {
+            Some((_, handler)) => tokio::select! {
                 biased;
                 () = tokio::time::sleep(lease.timeout) => Err(HandlerError(TIMED_OUT)),
                 result = hold_lease(pool, clock, owner, &task, lease, handler) => result?,
@@ -518,7 +521,7 @@ impl Registry {
             Ok(Ran::WaitUntil(until)) => wait(pool, owner, &task, clock.now(), until).await,
             Err(e) => fail(pool, owner, &task, clock.now(), e.0).await,
         };
-        tracing::info!(task = task.id, kind = task.kind, outcome = ?outcome, "task run");
+        tracing::info!(task = task.id, kind, outcome = ?outcome, "task run");
         outcome
     }
 }

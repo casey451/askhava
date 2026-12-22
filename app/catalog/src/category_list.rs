@@ -8,6 +8,7 @@
 use std::collections::BTreeMap;
 
 use sqlx::PgConnection;
+use sqlx::types::Uuid;
 
 use crate::loader;
 use crate::models::{Catalog, CatalogError};
@@ -15,6 +16,8 @@ use crate::models::{Catalog, CatalogError};
 /// One stored category as the site lists it (WEB-015, WEB-023).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CategoryListing {
+    /// The stored category's record ID, the scope of its trade pause (OPS-003).
+    pub id: Uuid,
     /// The code name, such as `plumbing_repair`.
     pub code: String,
     /// The display name, such as `Plumbing repair`.
@@ -67,7 +70,7 @@ pub async fn category_list_from(
         .map(|d| (d.id.as_str(), d.plural.as_str()))
         .collect();
     let rows = db(sqlx::query!(
-        "SELECT c.code, c.name, c.enabled, l.kind AS license_kind \
+        "SELECT c.id, c.code, c.name, c.enabled, l.kind AS license_kind \
          FROM catalog.category c JOIN catalog.license_rule l ON l.category_id = c.id \
          ORDER BY c.code"
     )
@@ -80,6 +83,7 @@ pub async fn category_list_from(
             return Err(CatalogError::Invalid);
         }
         categories.push(CategoryListing {
+            id: r.id,
             plural: plural.to_owned(),
             code: r.code,
             name: r.name,

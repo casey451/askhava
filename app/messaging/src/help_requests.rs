@@ -193,7 +193,7 @@ async fn send_help_notice_on<E: EmailAdapter + Send + Sync>(
     let (subject, lines) = help_lines(notice);
     let keys = (&sender.secret, (sender.postal.0.as_str(), sender.postal.1));
     let ids = [notice.request];
-    let (row, _) = queue_account_email(
+    let (row, created) = queue_account_email(
         connection.db(),
         keys,
         (HELP_EMAIL_TEMPLATE, ALERT_ADDRESS, &ids),
@@ -201,6 +201,18 @@ async fn send_help_notice_on<E: EmailAdapter + Send + Sync>(
         now,
     )
     .await?;
+    if !created {
+        let dropped = sqlx::query_scalar!(
+            r#"SELECT status = 'dropped' AS "dropped!" FROM messaging.email_outbox WHERE id = $1"#,
+            row
+        )
+        .fetch_one(connection.db())
+        .await
+        .map_err(|_| EmailError::Database)?;
+        if dropped {
+            return Err(EmailError::Refused);
+        }
+    }
     let to = EmailTo::Business(sender.address.expose_secret());
     let provider = (&sender.secret, &sender.provider, sender.limit);
     match send_email_on(connection, provider, row, to, now).await? {
@@ -229,7 +241,8 @@ pub fn register_help_notices<E>(
 ///
 /// # Errors
 ///
-/// [`HandlerError`] for a bad payload, a database error or a failed send (the task retries).
+/// [`HandlerError`] for a bad payload, a database error or a retryable delivery failure.
+/// A permanent provider refusal ends this task, including on replay (L-2156).
 pub async fn run_help_notice<E: EmailAdapter + Send + Sync>(
     pool: &PgPool,
     sender: Option<&HelpSender<E>>,
@@ -242,9 +255,12 @@ pub async fn run_help_notice<E: EmailAdapter + Send + Sync>(
         return Ok(Ran::Done);
     };
     let conn = pool.acquire().await.map_err(|_| FAILED)?;
-    send_help_notice_on(EmailConnection::Pooled(pool, conn), sender, &notice, now)
-        .await
-        .map_err(|_| FAILED)
+    let delivery = send_help_notice_on(EmailConnection::Pooled(pool, conn), sender, &notice, now);
+    match delivery.await {
+        Ok(ran) => Ok(ran),
+        Err(EmailError::Refused) => Ok(Ran::Done),
+        Err(_) => Err(FAILED),
+    }
 }
 
 /// OPS-036, OPS-035: emails `notice` to the alert address at once, keyed by its request, so a

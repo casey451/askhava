@@ -19,6 +19,7 @@ use askhava_messaging::api::{
 use askhava_payments::api::{PaymentErrors, payment_errors};
 use askhava_quotes::api::{CardFigures, SpotCard, card_figures, spot_check_cards};
 use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -552,4 +553,106 @@ async fn ai_figures_count_calls_and_errors_but_not_daily_cap_refusals(pool: PgPo
         .await
         .expect("ai");
     assert_eq!(none, AiFigures::default());
+}
+
+/// The production `notice_timing` SQL, read from the messaging source so the plan check tracks it.
+fn notice_timing_sql() -> String {
+    let src = include_str!("../../../app/messaging/src/health_figures.rs");
+    let fn_at = src
+        .find("pub async fn notice_timing")
+        .expect("notice_timing");
+    let start = src[fn_at..].find("r#\"").expect("sql") + fn_at + 3;
+    let end = src[start..].find("\"#").expect("sql end") + start;
+    src[start..end].to_owned()
+}
+
+/// Walks an EXPLAIN JSON plan for the first-send grouping node's input row count.
+fn timing_aggregate_input(plan: &serde_json::Value) -> Option<i64> {
+    let grouped = plan
+        .get("Group Key")
+        .and_then(serde_json::Value::as_array)
+        .is_some_and(|k| {
+            k.iter()
+                .any(|v| v.as_str().is_some_and(|s| s.contains("business_id")))
+        });
+    let filter = plan
+        .get("Filter")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or("");
+    if grouped && filter.contains("sent_at") {
+        return plan["Plans"][0]["Actual Rows"].as_f64().map(|n| n as i64);
+    }
+    plan.get("Plans")
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+        .find_map(timing_aggregate_input)
+}
+
+/// Plants `n` historical-only card groups sent the week before [`week`].
+async fn historical_groups(db: &mut PgConnection, n: i32) {
+    sqlx::query(
+        "INSERT INTO messaging.notice_log (business_id, job_id, kind, mailbox_id, sent_at,
+           first_opened_at, acted_at)
+         SELECT '00000000-0000-4000-8000-000000000001',
+                ('00000000-0000-4000-8000-' || lpad(to_hex(g), 12, '0'))::uuid,
+                'card', gen_random_uuid(),
+                '2026-11-02T17:00:00Z', '2026-11-02T17:01:00Z', '2026-11-02T17:02:00Z'
+           FROM generate_series(1, $1) AS g",
+    )
+    .bind(n)
+    .execute(db)
+    .await
+    .expect("history");
+}
+
+/// Plants the L-2143 window: 40 historical groups, one in-window card with two recipients, and a
+/// pre-window card resent inside the window.
+async fn plant_l_2143_window(db: &mut PgConnection) {
+    historical_groups(db, 40).await;
+    notice(db, ("card", "kept"), ["10T17:00", "10T17:20", "10T18:00"]).await;
+    notice(db, ("card", "kept"), ["10T17:00", "10T17:50", "10T18:00"]).await;
+    notice(db, ("card", "resent"), ["02T17:00", "02T17:05", "02T17:10"]).await;
+    notice(db, ("card", "resent"), ["12T17:00", "12T17:01", "12T17:02"]).await;
+    sqlx::query("ANALYZE messaging.notice_log")
+        .execute(db)
+        .await
+        .expect("analyze");
+}
+
+/// Rows of candidate keys that had a send in `[from, to)`.
+async fn candidate_history_rows(db: &mut PgConnection, from: Timestamp, to: Timestamp) -> i64 {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM messaging.notice_log l
+          WHERE l.kind IN ('card', 'pick') AND l.sent_at IS NOT NULL
+            AND EXISTS (SELECT 1 FROM messaging.notice_log w
+                         WHERE w.business_id = l.business_id AND w.job_id = l.job_id
+                           AND w.kind = l.kind AND w.sent_at IS NOT NULL
+                           AND w.sent_at >= $1 AND w.sent_at < $2)",
+    )
+    .bind(from.to_sqlx())
+    .bind(to.to_sqlx())
+    .fetch_one(&mut *db)
+    .await
+    .expect("history rows")
+}
+
+/// L-2143: unrelated historical groups do not enter `notice_timing`'s first-send aggregate.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l_2143_historical_groups_do_not_expand_aggregate_input(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    plant_l_2143_window(&mut db).await;
+    let (from, to) = week();
+    let history = candidate_history_rows(&mut db, from, to).await;
+    assert_eq!(history, 4);
+    let explain = format!("EXPLAIN (ANALYZE, FORMAT JSON) {}", notice_timing_sql());
+    let plan: serde_json::Value = sqlx::query_scalar(sqlx::AssertSqlSafe(explain.as_str()))
+        .bind(from.to_sqlx())
+        .bind(to.to_sqlx())
+        .bind(SignedDuration::from_hours(6).as_secs_f64())
+        .fetch_one(&mut *db)
+        .await
+        .expect("explain");
+    let input = timing_aggregate_input(&plan[0]["Plan"]).expect("aggregate");
+    assert_eq!(input, history, "aggregate input {input} plan {plan}");
 }

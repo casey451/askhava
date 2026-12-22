@@ -131,25 +131,64 @@ wargames/            the Phase 2 war games (Python, standard library): personas,
 
 Section 2's feature notes are in `docs/architecture/02-adapters.md`, `docs/architecture/02-ai.md`, `docs/architecture/02-businesses.md`, `docs/architecture/02-calls.md`, `docs/architecture/02-core.md`, `docs/architecture/02-intake.md`, `docs/architecture/02-jobs.md`, `docs/architecture/02-messaging.md`, `docs/architecture/02-ops.md`, `docs/architecture/02-payments.md`, `docs/architecture/02-picks.md`, `docs/architecture/02-portals.md`, `docs/architecture/02-quotes.md`, `docs/architecture/02-server.md`, `docs/architecture/02-site.md` (D-6022). New notes go here, below this line, until T885.
 
+- SMS and web chat share the intake business phrase list (L-1645, D-7513). Scheduling questions stay on the homeowner path while provider offers receive the sign-up link.
 - Web chat page AI hand-off (T1006, AI-029, AI-021, AI-004, INT-005, INT-021, PRIV-008, D-7308, D-7459): inside `intake::api::page_handing_off` (a scope of its own; the text path's `handing_off` hands off only texts) step 5's trade answer for the page sink writes the `ai_turn.<message>` marker, holds her scrubbed words and queues an `intake.ai_turn` backstop whose payload carries the chat session, and shows nothing from that step. `read_page(pool, (ai, env), session, &HandOff)` reads through `service::read_message` with `web_chat: Some(session)` (no call for an unverified code or before the consent record and area check; no connection held while the AI answers); `apply_page(tx, (session, vault), &HandOff, (trade, settings))` runs on the caller's connection after `web_chat::lock_chat_page`, takes the homeowner lock, then shows nothing new (`None`) while a 911 text waits for SAFE, for a session gone, age-stopped or no longer this contact's and request's, or a number on the suppression list (`privacy::api::phone_digests`, `messaging::api::listing_key` and `still_unlisted`), or once the marker is taken or superseded; else claims it and runs `trade_check` with the page sink. Held words are purged on every apply outcome. A page backstop only purges the held words and leaves the marker waiting; SAFE's `ai_turn::claim_pending` claims every pending marker, purges its words and asks the trade question once. T1000 calls these three entries.
+- Intake reads all eligible jobs for an opted-out pick reply under the homeowner lock after rechecking the request (L-1926, D-7526).
 - Web chat AI turn (T1000, AI-029, AI-021, AI-028, AI-008, AI-023, INT-021, D-7271, D-7308): `server::chat_codes::ChatParts::rendered_turn` takes the pool (`site::api::ChatKeys::rendered_turn(&PgPool, ...)`; the site holds no connection for it). With the web process's one client (`ChatParts::with_ai`, set by `RouterParts::with_chat_ai` from `main`'s `shared_ai`) phase one runs `lock_chat_page`, the vault scrub and `web_dispatch_rendered_with_number` inside `intake::api::page_handing_off`, commits and releases its connection; `read_page` is awaited with none held; phase two takes a new transaction, `lock_chat_page` again (age stop, session, texting handoff), `apply_page`, commits, then renders both phases' replies. `intake::api::page_retry` makes a retried `POST` whose hand-off waits re-render with no call, apply or step, and an applied retry run with no hand-off. No client: one phase, AI-off, as before.
 
 - Emergency screening (L-1673, INT-002, CALL-022) removes whole equipment phrases in English and Spanish before checking for hazards. A device name at the start of a longer word cannot hide a report of fire.
 - Opt-out recovery (L-2219, L-2506, CON-035, CON-036) belongs to messaging. A carrier refusal ends the send. If the normal opt-out write fails, the help form and carrier handler can store a blind-index hold and enqueue its request ID together. The send gate respects the hold while the worker records the event. A later START preserves the earlier evidence and prevents replay from listing the number again. If neither write succeeds, the service raises an alert. The help receipt always gives STOP instructions without asserting that suppression succeeded.
 
+- Intake holds the job lock from the final version check through email-only enqueue and commit (L-1726, D-7523).
+- Calls (D-7538). The shared voice response formatter replaces XML-invalid characters before inserting text into TwiML.
 - Verified fixes (L-1996, L-0711, L-1778, L-2723, D-7473). Intake records which property completed each request’s ZIP step. Licensing checks the request text separately from candidate labels. Businesses record applied class losses once per list date while rechecking offer eligibility. Payments report unresolved writes separately from differences in totals.
+- Intake (D-7533). A page close locks the homeowner before the request, matching other page turns. It checks the open request and session while holding both locks.
 - Verified fixes (L-1431, L-2168, L-0748, L-0658, D-7474). A payment-return task identifies the waiting job version and timer. Jobs checks older tasks through the core task key after the waiting pick is locked. Payments check refund attempts and timer deadlines again after provider calls. Messaging retains one safety-call allowance across a suspension until switch-on.
+- Intake (D-7534). A held picture task queues one successor per parent task ID. Reclaiming that parent preserves the scheduled check.
 - Safety call screening (D-7476) distinguishes CO compounds before folding punctuation. Locations and battery clues require whole phrases. The emergency text screen continues to check hazard stems.
+- Intake enforces the single ZIP retry by checking request markers under the homeowner lock (L-1944, D-7514). Message arrival order cannot restore a spent retry.
+- Intake (D-7535). The address step returns the cancellation explanation already queued by the close step. Only the close step queues it.
 - Jobs records the first question set used for a job in `jobs.job_question_set` (D-7475). Intake supplies it and portals reads it through the jobs report API. Unrecorded versions remain unknown. Messaging serializes retention with contact activity and defers deletion during sends. Payment recovery verifies gross cents under the intent lock. Cancellation uses the locked job state, and voice callbacks preserve valid keypad symbols on retry.
+- Privacy reads an update address and its status in one database snapshot. It audits the returned row before releasing the address. Messaging checks the row ID against the queued update (D-7512).
 - Messaging (D-7477) separates drain leases from provider admission. A queued row can hold a lease. Sending reserves capacity. The latest uncertain usage survives backoff and drop separately from the first uncertain attempt, which controls the retry deadline. Apply migration 0245 with old workers stopped before starting updated workers. Intake binds consent to queued wording and checks replies across web and text. Licensing resumes from the same daily import.
+- Messaging supplies both Eastern and Central clocks for Indiana 574 (L-2042, D-7516). Phoenix and Eastern still set the ordinary sending window.
+- The HELP worker ends a permanently refused delivery and recognizes dropped email on replay (L-2156, D-7528).
+- Worker alerts (D-7532). Each unregistered task kind can raise its own High alert. A task name outside the alert naming rules gets a fixed label and retains a distinct subject ID.
 - The configured worker checks each minute for a missing email drain (D-7479). Core serializes this check by task kind with active leases and retries counting as scheduled work. A failed stale message settlement leaves the send claimed and delays only settlement. Intake locks the homeowner before the request. Quote admission releases its lookup connection before acquiring a counter connection.
+- Licensing renders the translated agency name and date before inserting the license number verbatim on the card (L-2005, D-7515).
+- Calls (D-7537). The masked dial response checks the callback text against XML 1.0 character rules before writing the attribute.
 - For a caller notice, server supplies a picks release lookup to calls. The worker verifies the current release and locks its assignment until enqueue (D-7478). Businesses serialize emergency answers and first service-area writes. Portals distinguish unavailable verification from an incorrect code. Intake attempts each outstanding media cleanup, and the server alerts on final complaint-event failure.
+- The messaging email drain checks for complete delivery markers within each field when it leases a row (L-2203, D-7517).
+- Messaging (D-7536). The business notice log includes provider send failures when choosing the latest status for each message.
 - Provider calls (D-7480). Sign-in mail returns the pool connection after admission and reacquires it for recording the outcome. Departure commits one opaque recovery task per removed card. The server registers its handler with the same detach configuration. The payment form serializes submissions through bank approval and the final status refresh.
 
+- Payments constructs the nightly reconciliation task for both worker startup and recurring runs. The next 10 UTC determines its due time and daily key (L-0167, D-7521).
+- Payments uses the payment method primary key to settle concurrent saves of the same card. Only the winning authorization persists (L-0777, D-7522).
+- Privacy (D-7531). Stated-name rotation skips concurrent erasures and fills unused batch slots so a deleted name cannot signal completion while others remain.
+- Businesses (D-7542). The daily pick retest worker releases member locks after each batch of up to 64 recipients.
 - Verified fixes (D-7481). Payments reserves automatic evidence submissions and stores progress for open charge retries. Consent cleanup isolates failures by contact. The weekly check uses its scheduled week. Core records outstanding task deaths by day and kind. The worker restores alert checks independently of email delivery.
+- Voice call plans require a callback with a host before Twilio form construction (L-2560, D-7520).
+- Business texting eligibility validates all three filing strings for database-compatible text before beginning the filing transaction (L-2073, D-7527).
+- Site (D-7539). The 404 banner cache uses the latest claim time to order completed reads.
 - Verified fixes (D-7482). Webhook monitoring bounds outstanding writes. Read checks recover missing hours. License sweeps schedule their next day before processing and isolate individual failures. Alert email returns its connection before delivery. Core tracks task-specific alerts so the hourly check can recover missed notifications.
+- Messaging serializes the prior listing check and suppression write with START under the phone lock, including portal requests (L-2216, D-7518).
+- Charge recovery completes rollback on locked no-work results before the caller can wait for another provider page (L-0629, D-7524).
+- Timer recovery classifies and revives each task under one row lock inside the audit transaction (L-2616, D-7529).
+- Core (D-7540). Pool wait snapshots copy the acquisition statistics before inspecting the pool.
+- Calls (D-7545). LINK replies read candidate PINs in the same statement that locks the live requests. The number of statements stays constant as pending lines grow.
+- Server (D-7546). The local request log writer and nightly purge share the storage adapter’s resolved directory.
+- Portals (D-7547). Business departure locks waiting picks first, then all affected jobs in UUID order before moving picks or withdrawing quotes.
+- Portals (D-7548). Confirm always enforces the deadline and account rules. Only categories requiring an ROC license read the stored number and freshness record.
+- Privacy (D-7549). Account deletion batches the authorized job IDs for photo removal and adds homeowner help request IDs only for message removal. Each returned object keeps its own deletion task.
+- Messaging (D-7550). The email worker commits a pre-delivery drop and its required alert together, after verifying the queued lease.
+- Licensing (D-7551). The ROC fallback batch includes prior lookup time and throttle delays when dating each subsequent lookup.
+- Portals (D-7553). Data request link reuse checks the homeowner’s own request IDs against unused, unexpired links in two reads.
+- Messaging (D-7555). The SMS worker retries a failed delay write once while the row is still queued and due, preserving concurrent claims and newer delays.
 - Verified fixes (D-7483). Calls keeps dial evidence separately from audit delivery and commits each safety key with its effects. The chat code check gives back its database connection before provider work. Worker tasks stop at the earlier of their timeout and last confirmed lease expiry.
 
+- Messaging skips the contact lookup for finished texts on retry exhaustion. The transactional write still checks for competing changes (L-2271, D-7519).
+- Settlement uses the operations alert lock to keep one open missing-contact alert per pick during concurrent release retries (L-1540, D-7525).
+- Business departure removes NUL characters from optional feedback before applying the character limit (L-2790, D-7530).
 - Verified fixes (D-7484). Account notices and photo preparation release pooled connections during slow work. License standing checks isolate failures, signup keeps the committed binding and the health worker recovers interrupted observations from shared storage.
 
 - Verified fixes (D-7485). Payments pages open-charge alerts. Messaging counts delivery outcomes by audience and serializes inbound retries with new messages from the same sender. Intake rechecks the first quote fallback and separates equipment terms from hazard descriptions.
@@ -164,6 +203,7 @@ Section 2's feature notes are in `docs/architecture/02-adapters.md`, `docs/archi
 
 - Verified fixes (D-7491). Messaging records pending settlement in messaging.send_cleanup. Payments owns expense submission identity. Businesses resolves the served terms before confirmation. Quote writes share the departure lock.
 
+- Privacy (D-7541). Name detection reuses the end of the visible text when checking multiple sign-offs.
 - Verified fixes (D-7492). Payments checks the current attempt before release. The worker watches the registered SMS chain. Privacy records pending deletion alerts through core task markers.
 
 - Verified fixes (D-7493). Businesses rechecks signup and responder eligibility. Messaging links callbacks and sends under one lock and retries delivery reporting separately. Calls records stop receipts before suppression.
@@ -172,13 +212,25 @@ Section 2's feature notes are in `docs/architecture/02-adapters.md`, `docs/archi
 
 - Verified fixes (D-7495 through D-7497). Catalog locks served choices. Intake ties eligibility to the current request. Portals reads quote state from one snapshot. Businesses rechecks coverage and locks before recording complaints.
 
+- The owner digest reads open help deadlines through the ops API. Portals includes overdue requests in the same list as upcoming deadlines and displays the times in Arizona local time (D-7510).
+
+- Ai (D-7543). The provider adapter passes the request ID through the server client on both success and HTTP failure.
 - Verified fixes (D-7498 through D-7500). Payments checks report ranges and propagates ledger failures. Intake commits notifications and timers with their triggering writes. Messaging checks settlement ownership. Privacy processes local photo listings in pages.
 
+- Portals uses the current phone list and texting availability to target text consent errors. Only a rendered checkbox can receive a summary link. Businesses still owns the consent write (D-7509).
+
+- Intake (D-7544). Withdrawal errors preserve the audit category through both cancellation paths.
 - Verified fixes (D-7501 through D-7503). Businesses and quotes batch historical lookups. Server records admission time separately from business time. Portals retains unsent drafts on repeated reply presses.
+
+- Payments computes net per paid introduction in wide integer cents and narrows only the final quotient. Portals displays the optional figure without recomputing tax or deductions (D-7511).
 
 - Verified fixes (D-7504 through D-7506). T1024 owns the leave reason check. Intake preserves pending job text links and accounts for newly opened requests. Businesses serializes mailbox changes and checks current recipients.
 
 - Verified fixes (D-7507). Quotes supplies confirmed wording and structured price ranges together for the homeowner download. Portals masks free text and formats the recorded amounts. AI validates the terms link at the write boundary and shares that rule with the owner form.
+
+- Verified fix (L-1521, D-7552). Server renders the pilot scorecard on the minutes POST connection after the week is saved or refused.
+- Pilot scorecard pre-launch (L-0530, D-7556; OPS-039): when `now` is before `ScorecardInputs::pilot_start`, `portals::scorecard::owner_scorecard_page` renders a pre-launch state, skips the reversed pilot window and every color, and still shows the weekly minutes form. At the launch instant the page shows week 1.
+- The quote page treats the numeric `choose` hint and the language as independent display inputs. Invalid hints leave the last numeric choice intact. Neither input records a pick (D-7508).
 
 ## 3. Modules, what each owns, and its tables
 

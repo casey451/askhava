@@ -190,3 +190,32 @@ async fn td_lic_22_a_business_with_no_pest_row_is_untouched(pool: sqlx::PgPool) 
     ));
     assert_eq!(cards(&mut conn, id).await, [missing; 2]);
 }
+
+/// L-2008 (LIC-047): a stored separators-only pest number, which migration 0048 still allows, reads
+/// as no pest attestation and never hides the business's other agency license.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l2008_a_stored_separator_number_keeps_other_licenses(pool: sqlx::PgPool) {
+    let mut conn = app(&pool).await;
+    let id = create(&mut conn, false, now()).await.expect("business");
+    for (agency, number, verification) in [
+        ("pest_management", "---", "self_attested"),
+        ("home_inspector", "HI-5512", "agency_record"),
+    ] {
+        sqlx::query(
+            "INSERT INTO licensing.business_license \
+             (business_id, agency, license_number, verification) VALUES ($1, $2, $3, $4)",
+        )
+        .bind(id)
+        .bind(agency)
+        .bind(number)
+        .bind(verification)
+        .execute(&mut *conn)
+        .await
+        .expect("stored license");
+    }
+    let parts = holder_for(&mut conn, id, HolderInputs::default())
+        .await
+        .expect("holder");
+    assert!(parts.holder.pest.is_none(), "no pest attestation");
+    assert_eq!(parts.holder.agencies.len(), 1, "the other license counts");
+}

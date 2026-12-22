@@ -9,6 +9,8 @@
 //! `core.task` or outbox row inserted in the audit row's transaction, or read only below a safe
 //! horizon (D-729).
 
+use std::collections::HashSet;
+
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
@@ -175,6 +177,26 @@ pub async fn is_paused(db: &mut PgConnection, switch: Switch) -> Result<bool, Op
     .await
     .map_err(|_| OpsError::Database)?;
     Ok(paused.unwrap_or(false))
+}
+
+/// The trade IDs among `ids` whose pause switch is on; a trade never set is off (OPS-003).
+///
+/// # Errors
+///
+/// [`OpsError::Database`].
+pub async fn paused_trades(db: &mut PgConnection, ids: &[Uuid]) -> Result<HashSet<Uuid>, OpsError> {
+    if ids.is_empty() {
+        return Ok(HashSet::new());
+    }
+    let rows = sqlx::query_scalar!(
+        r#"SELECT scope_id AS "id!" FROM ops.pause_switch
+           WHERE name = 'trade' AND paused AND scope_id = ANY($1)"#,
+        ids,
+    )
+    .fetch_all(db)
+    .await
+    .map_err(|_| OpsError::Database)?;
+    Ok(rows.into_iter().collect())
 }
 
 /// Turns `switch` on or off and logs the change with its actor in the append-only

@@ -870,15 +870,17 @@ impl Settings {
 }
 
 /// Checks a vendor base URL for its environment (SEC-002, SEC-032; TD-SEC-13):
-/// live accepts only `https://` to a non-local host; elsewhere `http://`,
-/// `https://` and a `file://` stand-in directory are allowed (D-493). In live the
+/// live accepts only `https://` to a non-local host; all environments refuse an
+/// `http://` URL to a non-local host (L-0032). Elsewhere `https://`, a loopback
+/// `http://` stand-in and a `file://` stand-in directory are allowed (D-493). The
 /// host is read as the HTTP client's WHATWG parser reads it (`web_host`), so a
 /// local host in any spelling counts as local (D-690, Hermes L-2649).
 ///
 /// # Errors
 ///
 /// [`SettingsError::StandInInLive`] for a stand-in or local URL in live, and
-/// [`SettingsError::Invalid`] for any other scheme or, in live, a host no client reads.
+/// [`SettingsError::Invalid`] for any other scheme, a remote `http://` elsewhere,
+/// or a host no client reads.
 pub fn check_base_url(
     environment: Environment,
     key: &'static str,
@@ -889,6 +891,13 @@ pub fn check_base_url(
         return Err(SettingsError::Invalid(key));
     }
     if environment != Environment::Live {
+        if scheme == "file" {
+            return Ok(());
+        }
+        let host = web_host(rest).ok_or(SettingsError::Invalid(key))?;
+        if scheme == "http" && !host.is_local() {
+            return Err(SettingsError::Invalid(key));
+        }
         return Ok(());
     }
     let host = web_host(rest).ok_or(SettingsError::Invalid(key))?;

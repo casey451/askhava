@@ -267,3 +267,27 @@ async fn td_call_04_each_finished_call_is_logged_once(db: PgPool) {
         assert!(error.to_string().contains("permission denied"), "{denied}");
     }
 }
+
+/// L-2362. The callback is written directly into an XML 1.0 attribute.
+#[test]
+fn dial_twiml_rejects_xml_forbidden_characters_in_the_callback() {
+    let config = config("http://127.0.0.1:9/twilio");
+    let from = &config.pool().numbers()[0];
+    let phone = SecretString::from(HER_PHONE);
+    for ch in ('\0'..='\u{8}')
+        .chain(['\u{b}', '\u{c}'])
+        .chain('\u{e}'..='\u{1f}')
+        .chain(['\u{fffe}', '\u{ffff}'])
+    {
+        let status = format!("https://hooks.example.test/{ch}/status");
+        assert!(dial_twiml(from, &phone, &status).is_none(), "{ch:?}");
+    }
+    for path in ["status", "café/🛠"] {
+        let status = format!("https://hooks.example.test/{path}");
+        let xml = dial_twiml(from, &phone, &status).expect("valid XML characters");
+        assert!(
+            xml.expose_secret()
+                .contains(&format!("statusCallback=\"{status}\""))
+        );
+    }
+}

@@ -486,7 +486,7 @@ pub struct SecurityEvent<'a> {
 ///
 /// # Errors
 ///
-/// [`PortalsError::Database`] or [`PortalsError::Alert`]; nothing is stored then.
+/// [`PortalsError::Database`] or [`PortalsError::Alert`]; the event is stored even if the alert fails.
 pub async fn record_security_event(
     db: &mut PgConnection,
     event: &SecurityEvent<'_>,
@@ -511,7 +511,41 @@ pub async fn record_security_event(
     .fetch_one(&mut *tx)
     .await
     .map_err(|_| PortalsError::Database)?;
-    let alert = sqlx::query_scalar!(
+    let failed = |_| PortalsError::Database;
+    // L-0550: the row and its alert share a savepoint. A failed alert insert rolls both back and
+    // the row is stored again without the mark, so the next event retries the alert.
+    let mut step = tx.begin().await.map_err(failed)?;
+    let alert = store_event(&mut step, event, now, EVENTS_PER_HOUR_ALERT).await?;
+    if alert && !raise_burst(&mut step, event.kind).await {
+        step.rollback().await.map_err(failed)?;
+        store_event(&mut tx, event, now, i64::MAX).await?;
+        tx.commit().await.map_err(failed)?;
+        return Err(PortalsError::Alert);
+    }
+    step.commit().await.map_err(failed)?;
+    tx.commit().await.map_err(failed)?;
+    Ok(alert)
+}
+
+/// Raises the High burst alert of `kind`; false when its insert failed (SEC-048).
+async fn raise_burst(db: &mut PgConnection, kind: SecurityEventKind) -> bool {
+    let burst = NewAlert {
+        kind: kind.alert_kind(),
+        severity: Severity::High,
+        subject: None,
+    };
+    raise_alert(db, &burst).await.is_ok()
+}
+
+/// Stores the event's row, marked `raised_alert` when it is the hour's `alert_at`th event or later
+/// of its kind and none is marked yet; returns the mark (SEC-048).
+async fn store_event(
+    db: &mut PgConnection,
+    event: &SecurityEvent<'_>,
+    now: Timestamp,
+    alert_at: i64,
+) -> Result<bool, PortalsError> {
+    sqlx::query_scalar!(
         r#"WITH recent AS (
              SELECT count(*) AS events, coalesce(bool_or(raised_alert), false) AS raised
              FROM portals.security_event WHERE kind = $1 AND at > $6)
@@ -525,23 +559,11 @@ pub async fn record_security_event(
         event.actor_ref,
         now.to_sqlx(),
         (now - SignedDuration::from_hours(1)).to_sqlx(),
-        EVENTS_PER_HOUR_ALERT,
+        alert_at,
     )
-    .fetch_one(&mut *tx)
+    .fetch_one(&mut *db)
     .await
-    .map_err(|_| PortalsError::Database)?;
-    if alert {
-        let burst = NewAlert {
-            kind: event.kind.alert_kind(),
-            severity: Severity::High,
-            subject: None,
-        };
-        raise_alert(&mut tx, &burst)
-            .await
-            .map_err(|_| PortalsError::Alert)?;
-    }
-    tx.commit().await.map_err(|_| PortalsError::Database)?;
-    Ok(alert)
+    .map_err(|_| PortalsError::Database)
 }
 
 /// The request ID and client address of a request, for its security events; the address only

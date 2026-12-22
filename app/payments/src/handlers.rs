@@ -405,6 +405,20 @@ fn pick_of(payload: &Value) -> Result<Uuid, HandlerError> {
 }
 
 const DB_FAILED: HandlerError = HandlerError("payments database statement failed");
+const BAD_ROUND: HandlerError = HandlerError("payments check task has a bad round");
+
+/// FEE-019: the next retry round for a check payload; an omitted or null `round` is zero, and a
+/// present value must be a non-negative `i64` whose successor is representable.
+fn next_check_round(payload: &Value) -> Result<i64, HandlerError> {
+    let round = match payload.get("round") {
+        None | Some(Value::Null) => 0,
+        Some(round) => round
+            .as_i64()
+            .filter(|round| *round >= 0)
+            .ok_or(BAD_ROUND)?,
+    };
+    round.checked_add(1).ok_or(BAD_ROUND)
+}
 
 /// The [`CHECK_KIND`] handler (FEE-019, FEE-037): if attempt `try` is still the pick's latest
 /// and undecided, ask Stripe directly; while Stripe is unreachable or the attempt is still
@@ -423,7 +437,7 @@ pub async fn run_charge_check(
 ) -> Result<(), HandlerError> {
     let pick = pick_of(payload)?;
     let try_no = payload["try"].as_i64().and_then(|t| i32::try_from(t).ok());
-    let round = payload["round"].as_i64().unwrap_or(0);
+    let next_round = next_check_round(payload)?;
     let mut conn = pool.acquire().await.map_err(|_| DB_FAILED)?;
     let open = latest(&mut conn, pick).await.map_err(|_| DB_FAILED)?;
     drop(conn);
@@ -438,7 +452,7 @@ pub async fn run_charge_check(
     }
     let mut tx = pool.begin().await.map_err(|_| DB_FAILED)?;
     let next = now.saturating_add(CHECK_AFTER).unwrap_or(now);
-    queue_check(&mut tx, pick, try_no.unwrap_or(0), round + 1, next)
+    queue_check(&mut tx, pick, try_no.unwrap_or(0), next_round, next)
         .await
         .map_err(|_| DB_FAILED)?;
     tx.commit().await.map_err(|_| DB_FAILED)

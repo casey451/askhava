@@ -279,3 +279,65 @@ async fn td_fee_10_longest_card_id_fits_the_table(pool: PgPool) {
     let saved = save_card(&mut db, BUSINESS, &card(&longest), at(9)).await;
     assert_eq!(saved, Ok(Saved::New));
 }
+
+/// L-0777. Hold the winning save uncommitted until the second connection
+/// actually waits on it. Only the winner's acceptance may survive.
+async fn competing_save(pool: &PgPool, contender: BusinessId) -> Result<Saved, CardError> {
+    let stripe = FakeStripe::new(false);
+    for business in [BUSINESS, OTHER] {
+        ensure_customer(pool, &stripe, &secret(), business)
+            .await
+            .expect("customer");
+    }
+    let pm = card("pm_FakeRace");
+    let mut winner = pool.begin().await.expect("winner");
+    assert_eq!(
+        save_card(&mut winner, BUSINESS, &pm, at(5)).await,
+        Ok(Saved::New)
+    );
+    let mut loser = pool.acquire().await.expect("contender");
+    let pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *loser)
+        .await
+        .expect("contender pid");
+    let release = async {
+        while !sqlx::query_scalar::<_, bool>("SELECT pg_backend_pid() = ANY(pg_blocking_pids($1))")
+            .bind(pid)
+            .fetch_one(&mut *winner)
+            .await
+            .expect("blocking pids")
+        {
+            tokio::task::yield_now().await;
+        }
+        winner.commit().await.expect("commit winner");
+    };
+    let (_, result) = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        tokio::join!(release, save_card(&mut loser, contender, &pm, at(6)))
+    })
+    .await
+    .expect("contender waits for winner");
+    assert_eq!(count(pool, CARDS).await, 1);
+    assert_eq!(count(pool, AUTHORIZATIONS).await, 1);
+    let saved: (Uuid, Uuid, i64) = sqlx::query_as(
+        "SELECT m.business_id, a.business_id, extract(epoch FROM a.accepted_at)::bigint \
+         FROM payments.payment_method m JOIN payments.card_authorization a ON a.id = m.authorization_id",
+    )
+    .fetch_one(pool)
+    .await
+    .expect("winning authorization");
+    assert_eq!(saved, (BUSINESS.0, BUSINESS.0, at(5).as_second()));
+    result
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn concurrent_card_save_for_same_business_is_already_saved(pool: PgPool) {
+    assert_eq!(competing_save(&pool, BUSINESS).await, Ok(Saved::Already));
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn concurrent_card_save_for_other_business_is_refused(pool: PgPool) {
+    assert_eq!(
+        competing_save(&pool, OTHER).await,
+        Err(CardError::OtherBusiness)
+    );
+}

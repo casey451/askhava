@@ -11,8 +11,8 @@
 //! Owner sign-in (D-4294): every `POST` admits [`admit_owner_ip`] first; a passkey answer is
 //! checked before the password and only an unverified one is counted in [`OWNER_TRIES_ALL`]
 //! ([`admit_owner_account`]), so junk passwords never lock the passkey path (SEC-040, D-492);
-//! every other `POST` admits [`admit_owner_account`] before any argon2. The step-up and the
-//! passkey challenge have their own limits, keyed by an IPv6 address's /64 (`ip_prefix`).
+//! every other `POST` admits [`admit_owner_account`] before any argon2. Every per-address
+//! owner limit (sign-in included) keys an IPv6 client by its /64 (`ip_prefix`).
 //! Each portal route calls its `admit_*` first and, on a refusal, answers as for any failure.
 
 use std::net::{IpAddr, Ipv6Addr};
@@ -56,10 +56,10 @@ pub const QUOTES_PER_BUSINESS: Limit = Limit::hourly("portals.quotes_per_busines
 pub const QUOTES_PER_IP: Limit = Limit::hourly("portals.quotes_per_ip", 60);
 
 /// The portal Verify sends for everyone per Arizona day; past `threshold` sends stop and a High
-/// alert is raised (PICK-055: the same configured threshold as the page pick's).
+/// alert is raised (PICK-055); a threshold below one counts as one so valid sends are not all refused.
 #[must_use]
 pub const fn verify_all(threshold: i32) -> Limit {
-    Limit::daily("portals.verify_daily_cap", threshold)
+    Limit::daily("portals.verify_daily_cap", at_least_one(threshold))
 }
 
 fn with_business(
@@ -179,7 +179,7 @@ pub async fn admit_owner_password(
     now: Timestamp,
 ) -> Result<Admission, LimitError> {
     let checks = [
-        (OWNER_TRIES_PER_IP, Key::Ip(ip)),
+        (OWNER_TRIES_PER_IP, Key::Ip(ip_prefix(ip))),
         (OWNER_TRIES_ALL, Key::All),
     ];
     admit(pool, &checks, now).await
@@ -196,7 +196,7 @@ pub async fn admit_owner_ip(
     ip: IpAddr,
     now: Timestamp,
 ) -> Result<Admission, LimitError> {
-    admit(pool, &[(OWNER_TRIES_PER_IP, Key::Ip(ip))], now).await
+    admit(pool, &[(OWNER_TRIES_PER_IP, Key::Ip(ip_prefix(ip)))], now).await
 }
 
 /// SEC-020, SEC-040, D-4294: one owner try counted for the account, from any address: every
@@ -291,6 +291,11 @@ pub async fn admit_quote(
     let mut checks = vec![(QUOTES_PER_BUSINESS, Key::Record(business))];
     checks.extend(ip.map(|ip| (QUOTES_PER_IP, Key::Ip(ip))));
     admit(pool, &checks, now).await
+}
+
+/// L-0383: a configured Verify threshold below one is one, never zero or negative.
+const fn at_least_one(threshold: i32) -> i32 {
+    if threshold < 1 { 1 } else { threshold }
 }
 
 #[cfg(test)]

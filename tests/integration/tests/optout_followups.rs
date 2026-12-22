@@ -525,3 +525,83 @@ async fn td_con_33_a_listed_homeowner_with_no_email_is_listed(pool: PgPool) {
                  WHERE kind = 'messaging.opted_out_emergency' AND subject_id = $1";
     assert_eq!(count(&pool, alert, gas).await, 1, "CON-017 alert");
 }
+
+/// A CANCEL for a request with an outstanding pick, optionally after STOP.
+async fn waiting_cancel(pool: &PgPool, repeat: bool) -> (TextIn<'static>, Uuid, Uuid) {
+    let contact = her(pool, false).await;
+    text(pool, 81, LEAK, None).await;
+    let job = quoted_job(pool, contact).await;
+    let first = pick(pool, contact, 10).await;
+    let waiting = pick(pool, contact, 11)
+        .await
+        .or(first)
+        .expect("waiting pick");
+    if repeat {
+        let stopped = at() + jiff::SignedDuration::from_mins(12);
+        text_at(pool, (82, "STOP", Some("STOP")), stopped).await;
+    }
+    let msg = TextIn {
+        inbox_id: Uuid::new_v4(),
+        contact,
+        inbound: Inbound {
+            words: "CANCEL",
+            opt_out: true,
+            help: false,
+            emergency: false,
+            ai_spanish: None,
+        },
+        received_at: at() + jiff::SignedDuration::from_mins(13),
+    };
+    (msg, job, waiting)
+}
+
+/// CON-029, L-1854: fail only the withdrawal, after the pause and its own
+/// audit. Check the caller's rollback before removing each simulated fault.
+async fn cancel_withdrawal_errors(pool: &PgPool, repeat: bool) {
+    use askhava_intake::api::{IntakeError, on_opt_out, pause_on_repeat_cancel};
+
+    let (msg, job, waiting) = waiting_cancel(pool, repeat).await;
+    let mut db = pool.acquire().await.expect("connection");
+    for (add, drop_fault, expected) in [
+        (
+            "ALTER TABLE picks.pick ADD CONSTRAINT fail_withdraw CHECK (end_reason IS DISTINCT FROM 'paused') NOT VALID",
+            "ALTER TABLE picks.pick DROP CONSTRAINT fail_withdraw",
+            IntakeError::Database,
+        ),
+        (
+            "ALTER TABLE ops.audit_log ADD CONSTRAINT fail_withdraw CHECK (action <> 'picks.withdrawn') NOT VALID",
+            "ALTER TABLE ops.audit_log DROP CONSTRAINT fail_withdraw",
+            IntakeError::Audit,
+        ),
+    ] {
+        sqlx::query(add)
+            .execute(&mut *db)
+            .await
+            .expect("inject failure");
+        let result = if repeat {
+            pause_on_repeat_cancel(&mut db, &msg).await
+        } else {
+            on_opt_out(&mut db, &msg).await
+        };
+        let pauses = "SELECT count(*) FROM intake.homeowner_pause WHERE job_id = $1";
+        let pending =
+            "SELECT count(*) FROM picks.pick WHERE id = $1 AND status = 'awaiting_confirm'";
+        assert_eq!(count(pool, pauses, job).await, 0);
+        assert_eq!(count(pool, pending, waiting).await, 1);
+        assert_eq!(result.err(), Some(expected));
+        sqlx::query(drop_fault)
+            .execute(&mut *db)
+            .await
+            .expect("restore writes");
+    }
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn first_cancel_preserves_withdrawal_errors(pool: PgPool) {
+    cancel_withdrawal_errors(&pool, false).await;
+}
+
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn repeat_cancel_preserves_withdrawal_errors(pool: PgPool) {
+    cancel_withdrawal_errors(&pool, true).await;
+}

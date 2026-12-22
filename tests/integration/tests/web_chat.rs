@@ -973,3 +973,80 @@ async fn verify_same_contact(
     .await
     .expect("verify")
 }
+
+/// L-1645, INT-020: offers to work and direct listing requests get the
+/// signup text. Asking about a service appointment opens homeowner intake.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn scheduling_question_by_sms_is_not_a_work_offer(pool: sqlx::PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    for (id, words) in [
+        (0x110, "I want to work for you"),
+        (0x120, "Can I get on your list?"),
+        (0x130, "Sign up my business"),
+    ] {
+        let text = text_in(Uuid::from_u128(id), words);
+        let result = receive_text(&mut db, &secret(), &text, Settings::default())
+            .await
+            .expect("text");
+        assert_eq!(result.conversation, None, "{words}");
+        let templates: Vec<_> = result.texts.iter().map(|q| q.template).collect();
+        assert_eq!(templates, [BUSINESS_SIGNUP_TEMPLATE], "{words}");
+    }
+    let words = "Need a plumber, does Tuesday work for you?";
+    let text = text_in(Uuid::from_u128(0x140), words);
+    let result = receive_text(&mut db, &secret(), &text, Settings::default())
+        .await
+        .expect("text");
+    assert!(result.conversation.is_some(), "{words}");
+    assert!(
+        result
+            .texts
+            .iter()
+            .all(|q| q.template != BUSINESS_SIGNUP_TEMPLATE)
+    );
+}
+
+/// L-1645, INT-020: a scheduling question starts web verification, while a
+/// prospective provider sees the signup link in chat.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn scheduling_question_in_chat_is_not_a_work_offer(pool: sqlx::PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    let body = render(BUSINESS_SIGNUP_TEMPLATE, Language::En, false, &[])
+        .expect("render")
+        .body;
+    let signup = ChatAnswer::Shown(BUSINESS_SIGNUP_TEMPLATE, body);
+    for (id, words, expected) in [
+        (11, "I want to work for you", &signup),
+        (12, "Can I get on your list?", &signup),
+        (13, "Sign up my business", &signup),
+        (
+            14,
+            "Need a plumber, does Tuesday work for you?",
+            &ChatAnswer::AskNumber,
+        ),
+    ] {
+        let session = key(id);
+        start_chat(&mut db, &session, None, at(0))
+            .await
+            .expect("start");
+        let msg = said(u128::from(id), words, 1);
+        let answer = chat_message(&mut db, &secret(), &session, &msg, Settings::default())
+            .await
+            .expect("chat");
+        assert_eq!(&answer, expected, "{words}");
+    }
+}
+
+#[test]
+fn work_offer_phrases_distinguish_appointments_from_providers() {
+    for words in [
+        "Work for you?",
+        "Could we work for you?",
+        "I'd like to work for you",
+    ] {
+        assert!(shows_business_intent(words), "{words}");
+    }
+    for words in ["Would tomorrow work for you?", "Does that work for you?"] {
+        assert!(!shows_business_intent(words), "{words}");
+    }
+}

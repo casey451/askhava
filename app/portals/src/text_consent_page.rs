@@ -141,11 +141,23 @@ pub fn text_consent_page(
             on: l.may_text,
         })
         .collect();
+    // A second tab may have enabled or removed this phone since the form was posted.
+    let (note, said) = match note {
+        TextConsentNote::NotTicked(id)
+            if !texting_on || !lines.iter().any(|l| l.line == *id && !l.may_text) =>
+        {
+            (
+                &TextConsentNote::Nothing,
+                "No changes were saved.".to_owned(),
+            )
+        }
+        _ => (note, said(note)),
+    };
     let view = TextConsentView {
         texting_on,
         phones,
         wording: consent_box(&[ConsentChannel::Text]).wording,
-        said: said(note),
+        said,
         note,
         csrf,
     };
@@ -203,4 +215,51 @@ pub async fn record_text_consent(
         Err(_) => return Err(TextConsentError::Database),
     };
     Ok(TextConsentOutcome::Page(note))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn phone(line: Uuid, may_text: bool) -> MemberTextLine {
+        MemberTextLine {
+            line,
+            number_end: Some("0123".to_owned()),
+            number_version: 1,
+            may_text,
+        }
+    }
+
+    #[test]
+    fn unticked_summary_targets_only_the_current_checkbox() {
+        let line = Uuid::from_u128(1);
+        let note = TextConsentNote::NotTicked(line);
+        let phones = [phone(Uuid::from_u128(2), false), phone(line, false)];
+        let html = text_consent_page(&phones, true, &note, "csrf").expect("page");
+        assert_eq!(html.matches("href=\"#consent-").count(), 1);
+        assert!(html.contains(&format!("href=\"#consent-{line}\"")));
+        assert_eq!(html.matches(&format!("id=\"consent-{line}\"")).count(), 1);
+        assert!(html.contains(&format!("aria-describedby=\"consent-error-{line}\"")));
+        assert!(html.contains("Phone ending in 0123"));
+        assert!(!html.contains(" checked"));
+    }
+
+    #[test]
+    fn unticked_without_a_current_checkbox_reports_status() {
+        let line = Uuid::from_u128(1);
+        let note = TextConsentNote::NotTicked(line);
+        let other = Uuid::from_u128(2);
+        for (phones, on) in [
+            (vec![phone(line, true), phone(other, false)], true),
+            (vec![phone(other, false)], true),
+            (vec![phone(line, false)], false),
+        ] {
+            let html = text_consent_page(&phones, on, &note, "csrf").expect("page");
+            assert!(!html.contains("id=\"error-summary\""));
+            assert!(!html.contains("href=\"#consent-"));
+            assert!(!html.contains(NOT_TICKED));
+            assert!(!html.contains(&format!("id=\"consent-{line}\"")));
+            assert!(html.contains("role=\"status\">No changes were saved.</p>"));
+        }
+    }
 }

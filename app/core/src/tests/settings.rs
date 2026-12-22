@@ -279,6 +279,31 @@ fn stand_in_url_in_live_stops_startup() {
     );
 }
 
+/// L-0032: a remote cleartext base URL is refused outside live; loopback stand-ins and HTTPS
+/// stay allowed.
+#[test]
+fn remote_http_base_url_is_refused_outside_live() {
+    let key = "ASKHAVA_FAKE_BASE_URL";
+    for environment in [Environment::Dev, Environment::Ci, Environment::Test] {
+        assert_eq!(
+            check_base_url(environment, key, "http://evil.example/v1"),
+            Err(SettingsError::Invalid(key))
+        );
+        assert_eq!(
+            check_base_url(environment, key, "http://127.0.0.1:4010"),
+            Ok(())
+        );
+        assert_eq!(
+            check_base_url(environment, key, "https://api.example.com"),
+            Ok(())
+        );
+    }
+    assert_eq!(
+        check_base_url(Environment::Test, key, "file:///tmp/stand_in"),
+        Ok(())
+    );
+}
+
 /// TD-SEC-13; SEC-032, D-690: case, userinfo and other loopback spellings are still refused in live.
 #[test]
 fn disguised_local_url_in_live_stops_startup() {

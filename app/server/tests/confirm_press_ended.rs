@@ -221,7 +221,7 @@ async fn signed_in(pool: &PgPool, to: SignInAddress) -> CookieJar {
     let routes = Router::new()
         .route(SIGNIN_ROUTE, post(signin_request::<OneMail>))
         .route(SIGNIN_LINK_ROUTE, post(signin_post::<OneMail>));
-    let app = SignIn::new(
+    let app = SignIn::new_link_only_for_tests(
         pool.clone(),
         Arc::new(ManualClock::new(now())),
         Arc::clone(&mail),

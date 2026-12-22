@@ -31,7 +31,7 @@ use askhava_portals::api::{
 };
 use askhava_privacy::api::{DELETE_CONFIRMATION, NewContact, Vault, store_contact};
 use askhava_server::homeowner_portal::HomeownerVerify;
-use askhava_server::{RouterParts, build_router, session_minter, webhooks};
+use askhava_server::{Hooks, RouterParts, build_router, session_minter, webhooks};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{HeaderMap, HeaderValue, Request, header};
@@ -167,6 +167,16 @@ fn app(pool: &PgPool, verify: &FakeVerify) -> Router {
     assert!(hooks.is_some(), "the webhooks are configured");
     let parts = RouterParts::from((hooks, None, None, None))
         .with_homeowner_verify(Some(HomeownerVerify::new(verify.clone())));
+    build_router(pool.clone(), control.router(), parts)
+}
+
+/// The assembled router with no Twilio webhooks or vault, and no Verify part.
+fn app_without_hooks(pool: &PgPool) -> Router {
+    let pairs = pairs();
+    let settings = Settings::from_pairs(pairs.clone()).expect("fake settings");
+    let control = TestControl::from_settings(&settings, pairs).expect("test control");
+    let hooks: Hooks = (None, None, None, None);
+    let parts = RouterParts::from(hooks);
     build_router(pool.clone(), control.router(), parts)
 }
 
@@ -810,6 +820,22 @@ async fn td_priv_21_download_my_data_holds_only_her_own_items(pool: PgPool) {
         "only valid timestamp values may contain the phone suffix"
     );
     assert_eq!(verify.sends.load(Ordering::SeqCst), 0);
+}
+
+/// L-0114 (PRIV-031): without the webhook vault, the download still returns her non-vault
+/// records: her requests, consent and held messages, with no vault read.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l0114_download_works_without_the_webhook_vault(pool: PgPool) {
+    let app = app_without_hooks(&pool);
+    let her = contact(&pool, HER).await;
+    held(&pool, her, "Fake note for her").await;
+    let jar = her_jar(&pool, her).await;
+    let file = call(&app, "/h/my-data", &jar, (None, Site::Own)).await;
+    assert_eq!(file.status, 200);
+    let json: serde_json::Value = serde_json::from_str(&file.text).expect("a JSON file");
+    assert_eq!(json["requests"].as_array().map(Vec::len), Some(1));
+    assert_eq!(json["consent"].as_array().map(Vec::len), Some(1));
+    assert!(file.text.contains("Fake note for her"));
 }
 
 /// TD-PRIV-21 (PRIV-031, D-2348): a copy request acts only after its code: a wrong code hands

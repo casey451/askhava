@@ -318,7 +318,8 @@ pub async fn record_pick_alert(
 /// BIZ-042, D-380: for every current person who still gets picks (the owner or a "Confirm and
 /// billing" member) whose Yes is older than `life` (a setting, default [`PICK_ALERT_YES_LIFE`]),
 /// clears the Yes and queues the sample pick again as the re-test email.
-/// Returns how many were queued; safe to run twice.
+/// Returns the total queued. Each batch commits its tasks and clears its answers
+/// together, so a retry after an error skips already committed batches.
 ///
 /// # Errors
 /// [`EmailCheckError::Database`] or `UnknownMember`.
@@ -330,13 +331,29 @@ pub async fn queue_pick_retests(
     let before = now
         .checked_sub(life)
         .map_err(|_| EmailCheckError::Database)?;
+    let mut total = 0;
+    loop {
+        let queued = queue_retest_batch(conn, before, now).await?;
+        if queued == 0 {
+            return Ok(total);
+        }
+        total += queued;
+    }
+}
+
+/// L-2760: release the member locks after at most 64 retests.
+async fn queue_retest_batch(
+    conn: &mut PgConnection,
+    before: Timestamp,
+    now: Timestamp,
+) -> Result<usize, EmailCheckError> {
     // Keep each eligible recipient active through the mailbox read and enqueue.
     // Recheck the timestamp on the target row in case another run cleared it first.
     let q = sqlx::query!(
         "WITH eligible AS (SELECT m.id, m.business_id FROM businesses.team_member m \
          JOIN businesses.email_check e ON e.member_id = m.id AND e.business_id = m.business_id \
          WHERE m.removed_at IS NULL AND m.confirm_and_billing AND e.pick_alert_yes_at <= $1 \
-         ORDER BY m.business_id, m.is_owner DESC, m.id FOR SHARE OF m) \
+         ORDER BY m.business_id, m.is_owner DESC, m.id LIMIT 64 FOR SHARE OF m) \
          UPDATE businesses.email_check c SET pick_alert_yes_at = NULL FROM eligible m \
          WHERE m.id = c.member_id AND m.business_id = c.business_id AND c.pick_alert_yes_at <= $1 \
          RETURNING c.member_id, c.business_id",

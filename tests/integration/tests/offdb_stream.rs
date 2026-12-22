@@ -420,3 +420,40 @@ async fn purge_failure_still_reports_a_confirmed_break_once(pool: PgPool) {
     assert!(!old.exists());
     assert_eq!(count().await.expect("still one open alert"), 1);
 }
+
+/// TD-OPS-19, PRIV-029, L-1505: purge the same decoded directory the writer uses.
+#[tokio::test]
+async fn request_log_purge_uses_the_decoded_storage_directory() {
+    use askhava_adapters::api::{IdempotencyKey, StorageAdapter};
+
+    let root = TempDir::new("encoded-purge");
+    let directory = root.join("stream logs");
+    let base = format!("file://{}/stream%20logs", root.display());
+    let pairs = [
+        ("ASKHAVA_APP_ENV", "dev"),
+        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("ASKHAVA_STORAGE_BASE_URL", base.as_str()),
+        ("ASKHAVA_ID_SECRET", "fake-id-secret-for-tests"),
+    ]
+    .map(|(k, v)| (k.to_owned(), v.to_owned()));
+    let settings = Settings::from_pairs(pairs.clone()).expect("settings");
+    let now: Timestamp = "2026-10-30T12:00:00Z".parse().expect("time");
+    let clock = Arc::new(ManualClock::new(now));
+    let stream = OffDbStream::from_settings(&settings, pairs, clock).expect("stream");
+    let expired = "request/2026-09-29/old.json";
+    let fresh = "request/2026-10-29/new.json";
+    for name in [expired, fresh] {
+        let key = IdempotencyKey::derive(&stream.id_secret, "offdb.put", &[name]);
+        stream
+            .storage
+            .put_object(&key, name, b"{}".to_vec())
+            .await
+            .expect("write");
+        assert!(directory.join(name).is_file());
+    }
+    let purge = stream.purge_root.as_deref().expect("local purge");
+    assert_eq!(purge, directory);
+    assert_eq!(purge_request_log(purge, now).expect("purge"), 1);
+    assert!(!directory.join(expired).exists());
+    assert!(directory.join(fresh).is_file());
+}

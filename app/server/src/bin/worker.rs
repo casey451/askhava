@@ -29,11 +29,13 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use askhava_core::api::{ClaimTick, TestControl, Worker, WorkerId, app_pool};
-use askhava_server::liveness::{LivenessLimit, watch_worker};
+use askhava_server::liveness::{LivenessLimit, run_worker_watched, watch_worker};
 use askhava_server::offdb_stream::{OffDbStream, schedule_verify};
 
 /// How long running handlers get to finish after SIGTERM, inside the host's grace period.
 const DRAIN: Duration = Duration::from_secs(20);
+/// Hard deadline for cleanup after a liveness failure: the drain plus one database acquire timeout.
+const CLEANUP: Duration = Duration::from_secs(25);
 
 #[tokio::main]
 async fn main() -> io::Result<()> {
@@ -73,8 +75,7 @@ async fn main() -> io::Result<()> {
     let watch = watch_worker(worker.pool.clone(), Arc::clone(&tick), limit);
     let (minute, hour) = (Duration::from_secs(60), Duration::from_secs(3600));
     tokio::select! {
-        ran = worker.run_watched(shutdown, DRAIN, &tick) => ran.map(|_| ()).map_err(io::Error::other),
-        failed = watch => Err(failed),
+        ran = run_worker_watched(&worker, shutdown, watch, DRAIN, CLEANUP, &tick) => ran,
         // Alert scheduling is independent of email provider availability.
         never = watch_alert_schedules(&worker, minute) => match never {},
         never = watch_schedule(&worker, minute, askhava_server::watch_checks::READ_CHECK_KIND,

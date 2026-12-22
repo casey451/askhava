@@ -253,3 +253,43 @@ async fn o01_other_realms_and_expired_owner_are_refused(pool: PgPool) {
         .execute(&pool).await.expect("expire session");
     refused(&w, &w.jar).await;
 }
+
+/// L-0163 (SEC-040): a refused owner sign-in try reads no owner factor. With `owner_factor` locked,
+/// the per-address refusal still answers, the same page as a wrong password.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l0163_limiter_refusal_does_not_read_owner_factor(pool: PgPool) {
+    const SIGN_IN: &str = "/owner/sign-in";
+    let w = world(&pool).await;
+    let first = request("GET", SIGN_IN, &Jar::new(), String::new());
+    let response = w.app.clone().oneshot(first).await.expect("sign-in page");
+    let mut jar = Jar::new();
+    for value in response.headers().get_all(header::SET_COOKIE) {
+        let pair = value.to_str().expect("cookie").split(';').next();
+        let (name, value) = pair.expect("pair").split_once('=').expect("name=value");
+        jar.insert(name.to_owned(), value.to_owned());
+    }
+    let line: Vec<String> = jar.iter().map(|(k, v)| format!("{k}={v}")).collect();
+    let mut headers = HeaderMap::new();
+    let value = HeaderValue::from_str(&line.join("; ")).expect("cookie header");
+    headers.insert(header::COOKIE, value);
+    let csrf = askhava_portals::api::csrf_token(&CookieJar::from_headers(&headers)).expect("csrf");
+    let body = format!("csrf={csrf}&password=wrong-password&code=000000");
+    let mut wrong = String::new();
+    for _ in 0..askhava_portals::api::OWNER_TRIES_PER_IP.max {
+        let reply = answer(&w, request("POST", SIGN_IN, &jar, body.clone())).await;
+        assert_eq!(reply.status, 401);
+        wrong = reply.text;
+    }
+    let mut held = pool.begin().await.expect("lock holder");
+    sqlx::query("LOCK TABLE portals.owner_factor IN ACCESS EXCLUSIVE MODE")
+        .execute(&mut *held)
+        .await
+        .expect("lock owner_factor");
+    let refusal = answer(&w, request("POST", SIGN_IN, &jar, body));
+    let refusal = tokio::time::timeout(std::time::Duration::from_secs(5), refusal)
+        .await
+        .expect("the refusal waits for no owner_factor read");
+    assert_eq!(refusal.status, 401);
+    assert_eq!(refusal.text, wrong);
+    held.rollback().await.expect("rollback");
+}

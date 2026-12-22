@@ -27,6 +27,7 @@
 
 use std::net::IpAddr;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::business_portal::see_other;
 use askhava_core::api::{Clock, SystemClock, brand};
@@ -59,6 +60,7 @@ struct Owner {
     clock: Arc<dyn Clock>,
     security: WebSecurity,
     auth: Arc<OwnerAuth>,
+    passkey: Arc<AtomicBool>,
 }
 
 impl FromRef<Owner> for WebSecurity {
@@ -124,16 +126,10 @@ struct Issued {
 }
 
 /// The owner routes `build_router` merges, with the relying party from the brand file's domain
-/// (D-3844). A domain webauthn-rs refuses serves no owner route, logged once.
+/// (D-3844). L-0157: a refused domain still serves sign-out, step-up and password sign-in; its
+/// passkey challenge and answer answer 503.
 pub fn routes(pool: PgPool) -> Router {
-    let domain = brand().domain();
-    match OwnerAuth::new(domain, &format!("https://{domain}")) {
-        Ok(auth) => served(pool, Arc::new(SystemClock), auth),
-        Err(error) => {
-            tracing::error!(%error, "owner sign-in not served");
-            Router::new()
-        }
-    }
+    routes_for_domain(pool, brand().domain())
 }
 
 /// The routes over `pool`, timed by `clock`, behind `no-store` and the cross-site refusal.
@@ -144,6 +140,7 @@ fn served(pool: PgPool, clock: Arc<dyn Clock>, auth: OwnerAuth) -> Router {
         clock,
         security: security.clone(),
         auth: Arc::new(auth),
+        passkey: Arc::new(AtomicBool::new(false)),
     };
     Router::new()
         .route(OWNER_SIGNIN_ROUTE, get(sign_in_page).post(sign_in))
@@ -240,14 +237,32 @@ fn failed(what: &'static str) -> Response {
     StatusCode::INTERNAL_SERVER_ERROR.into_response()
 }
 
-/// The sign-in page for `jar` (with a pre-session cookie for its CSRF token, SEC-042), its
-/// "Use a passkey" button only when a passkey is registered, answering `status`.
-async fn sign_in_answer(owner: &Owner, jar: CookieJar, status: StatusCode) -> Response {
+/// The sign-in page's pre-session cookie and CSRF token for `jar` (SEC-042), or the failure.
+fn sign_in_ready(jar: CookieJar) -> Result<(CookieJar, String), &'static str> {
     let Ok(jar) = ensure_pre_session(jar) else {
-        return failed("pre-session cookie");
+        return Err("pre-session cookie");
     };
     let Some(csrf) = csrf_token(&jar) else {
-        return failed("csrf token");
+        return Err("csrf token");
+    };
+    Ok((jar, csrf))
+}
+
+/// The sign-in page for `jar` (with a pre-session cookie for its CSRF token, SEC-042), its
+/// "Use a passkey" button only when `passkey`, answering `status`.
+fn sign_in_rendered(jar: CookieJar, csrf: &str, status: StatusCode, passkey: bool) -> Response {
+    let failed_try = status != StatusCode::OK;
+    match owner_signin_page(csrf, passkey, failed_try) {
+        Ok(page) => (status, jar, Html(page)).into_response(),
+        Err(_) => failed("sign-in render"),
+    }
+}
+
+/// The sign-in page for `jar`, reading whether a passkey is registered and caching it.
+async fn sign_in_answer(owner: &Owner, jar: CookieJar, status: StatusCode) -> Response {
+    let (jar, csrf) = match sign_in_ready(jar) {
+        Ok(ready) => ready,
+        Err(what) => return failed(what),
     };
     let Ok(mut db) = owner.pool.acquire().await else {
         return failed("database");
@@ -255,11 +270,19 @@ async fn sign_in_answer(owner: &Owner, jar: CookieJar, status: StatusCode) -> Re
     let Ok(passkey) = passkey_registered(&mut db).await else {
         return failed("passkey read");
     };
-    let failed_try = status != StatusCode::OK;
-    match owner_signin_page(&csrf, passkey, failed_try) {
-        Ok(page) => (status, jar, Html(page)).into_response(),
-        Err(_) => failed("sign-in render"),
-    }
+    owner.passkey.store(passkey, Ordering::Relaxed);
+    sign_in_rendered(jar, &csrf, status, passkey)
+}
+
+/// A limiter refusal's 401 page, matching a wrong-password answer without another database
+/// read: it uses the passkey flag cached by the last sign-in page read.
+fn sign_in_limiter_refusal(owner: &Owner, jar: CookieJar) -> Response {
+    let (jar, csrf) = match sign_in_ready(jar) {
+        Ok(ready) => ready,
+        Err(what) => return failed(what),
+    };
+    let passkey = owner.passkey.load(Ordering::Relaxed);
+    sign_in_rendered(jar, &csrf, StatusCode::UNAUTHORIZED, passkey)
 }
 
 /// `GET` [`OWNER_SIGNIN_ROUTE`]: the sign-in form; it stores nothing but the pre-session cookie
@@ -307,7 +330,7 @@ async fn sign_in(
 ) -> Response {
     let now = owner.clock.now();
     if !passed(admit_owner_ip(&owner.pool, site.client, now).await) {
-        return sign_in_answer(&owner, jar, StatusCode::UNAUTHORIZED).await;
+        return sign_in_limiter_refusal(&owner, jar);
     }
     let password = form.password.as_str();
     let signed = match factor_of(&form) {
@@ -315,12 +338,15 @@ async fn sign_in(
             challenge,
             credential,
         } => {
+            if !owner.auth.passkey_available() {
+                return passkey_unavailable();
+            }
             let answer = (password, challenge, credential);
             owner_passkey_sign_in(&owner.pool, jar.clone(), answer, &owner.auth, now).await
         }
         factor => {
             if !passed(admit_owner_account(&owner.pool, now).await) {
-                return sign_in_answer(&owner, jar, StatusCode::UNAUTHORIZED).await;
+                return sign_in_limiter_refusal(&owner, jar);
             }
             let Ok(mut db) = owner.pool.acquire().await else {
                 return failed("database");
@@ -345,6 +371,9 @@ async fn passkey_options(
     CsrfForm(_): CsrfForm<ButtonForm>,
 ) -> Response {
     let now = owner.clock.now();
+    if !owner.auth.passkey_available() {
+        return passkey_unavailable();
+    }
     if !passed(admit_owner_passkey_challenge(&owner.pool, site.client, now).await) {
         return StatusCode::TOO_MANY_REQUESTS.into_response();
     }
@@ -352,12 +381,18 @@ async fn passkey_options(
         return failed("database");
     };
     match passkey_sign_in_options(&mut db, &owner.auth, now).await {
-        Ok(Some((challenge, options))) => Json(Issued {
-            challenge: challenge.to_string(),
-            options,
-        })
-        .into_response(),
-        Ok(None) => StatusCode::NOT_FOUND.into_response(),
+        Ok(Some((challenge, options))) => {
+            owner.passkey.store(true, Ordering::Relaxed);
+            Json(Issued {
+                challenge: challenge.to_string(),
+                options,
+            })
+            .into_response()
+        }
+        Ok(None) => {
+            owner.passkey.store(false, Ordering::Relaxed);
+            StatusCode::NOT_FOUND.into_response()
+        }
         Err(OwnerAuthError::Passkey) => StatusCode::TOO_MANY_REQUESTS.into_response(),
         Err(_) => failed("passkey challenge"),
     }
@@ -470,4 +505,23 @@ async fn sign_out_all(
         Ok(jar) => (jar, see_other(OWNER_SIGNIN_ROUTE)).into_response(),
         Err(_) => failed("owner sign-out"),
     }
+}
+
+/// The owner routes for `domain`, as [`routes`] uses the brand's domain (D-3844, L-0157). When
+/// webauthn-rs refuses `domain`, passkey challenge and answer answer 503, while sign-out, step-up
+/// and password sign-in stay served.
+pub fn routes_for_domain(pool: PgPool, domain: &str) -> Router {
+    let auth = match OwnerAuth::new(domain, &format!("https://{domain}")) {
+        Ok(auth) => auth,
+        Err(error) => {
+            tracing::error!(%error, "owner passkey relying party unavailable");
+            OwnerAuth::unavailable()
+        }
+    };
+    served(pool, Arc::new(SystemClock), auth)
+}
+
+/// L-0157: the 503 a passkey challenge or answer returns when the relying party is unavailable.
+fn passkey_unavailable() -> Response {
+    StatusCode::SERVICE_UNAVAILABLE.into_response()
 }

@@ -47,12 +47,18 @@ impl LedgerTotals {
     /// OPS-039, FEE-046, D-458: net per paid introduction in cents: the fees less the sales-tax
     /// set-aside at `set_aside_basis_points` (`Settings::sales_tax_set_aside_basis_points`, the
     /// set-aside rounded up to the cent), Stripe's fees and refunds, over the paid introductions
-    /// (rounded toward zero); `None` with none.
+    /// (rounded toward zero). Returns `None` without paid introductions or when the
+    /// final per-introduction amount does not fit in signed 64-bit cents.
     #[must_use]
     pub fn net_per_introduction_cents(&self, set_aside_basis_points: u16) -> Option<i64> {
-        let set_aside = (self.fees_cents * i64::from(set_aside_basis_points) + 9_999) / 10_000;
-        let net = self.fees_cents - set_aside - self.stripe_fees_cents - self.refunded_cents;
-        (self.paid_introductions > 0).then(|| net / self.paid_introductions)
+        if self.paid_introductions <= 0 {
+            return None;
+        }
+        let fees = i128::from(self.fees_cents);
+        let set_aside = (fees * i128::from(set_aside_basis_points) + 9_999) / 10_000;
+        let net =
+            fees - set_aside - i128::from(self.stripe_fees_cents) - i128::from(self.refunded_cents);
+        i64::try_from(net / i128::from(self.paid_introductions)).ok()
     }
 }
 

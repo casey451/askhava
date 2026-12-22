@@ -46,9 +46,27 @@ impl AiAdapter for Wire {
         idempotency: &IdempotencyKey,
         request: &serde_json::Value,
     ) -> Result<serde_json::Value, AdapterError> {
+        self.create_message_with_id(idempotency, request, &mut None)
+            .await
+    }
+
+    async fn create_message_with_id(
+        &self,
+        idempotency: &IdempotencyKey,
+        request: &serde_json::Value,
+        request_id: &mut Option<String>,
+    ) -> Result<serde_json::Value, AdapterError> {
         match self {
-            Self::StandIn(client) => client.create_message(idempotency, request).await,
-            Self::Api(client) => client.create_message(idempotency, request).await,
+            Self::StandIn(client) => {
+                client
+                    .create_message_with_id(idempotency, request, request_id)
+                    .await
+            }
+            Self::Api(client) => {
+                client
+                    .create_message_with_id(idempotency, request, request_id)
+                    .await
+            }
         }
     }
 }
@@ -68,7 +86,7 @@ pub async fn ai_from_settings(
 ) -> io::Result<Option<SharedAi>> {
     let endpoint = AiEndpointConfig::from_settings(settings, pairs.iter().cloned())
         .map_err(io::Error::other)?;
-    let config = AiConfig::from_pairs(pairs.iter().cloned()).map_err(io::Error::other)?;
+    // L-3419: AI-only settings wait until a credential enables the client.
     let wire = match endpoint.endpoint().map_err(io::Error::other)? {
         AiEndpoint::StandIn(client) => Wire::StandIn(client),
         AiEndpoint::Api(client) => Wire::Api(client),
@@ -85,6 +103,7 @@ pub async fn ai_from_settings(
         key_missing(pool, ID_SECRET).await;
         return Ok(None);
     };
+    let config = AiConfig::from_pairs(pairs.iter().cloned()).map_err(io::Error::other)?;
     let transport = AdapterTransport::new(wire, secret);
     Ok(Some(
         Arc::new(TurnClient::new(transport, config)) as SharedAi

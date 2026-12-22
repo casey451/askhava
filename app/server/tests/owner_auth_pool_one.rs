@@ -427,3 +427,35 @@ async fn p04_four_totp_step_up(pool: PgPool) {
 }
 // BLOCKED: a deterministic two-request saturation barrier at the first internal acquisition
 // is not exposed by owner_passkey_sign_in or owner step_up. Do not use a sleep race.
+
+/// L-0163: an IP or account limiter refusal answers from the cached passkey flag and
+/// matches the wrong-password page byte for byte. `owner_o01_csv_export.rs` holds the lock case.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l0163_limiter_refusal_matches_the_wrong_password_page(pool: PgPool) {
+    let bounded = small(&pool, 2).await;
+    let w = world(&bounded).await;
+    register_passkey(&w).await;
+    let jar = visitor(&w).await;
+    let wrong = "&password=wrong-password&code=000000";
+    let control = send(&w, ("POST", SIGN_IN), &jar, wrong, v4(1)).await;
+    assert_eq!(control.status, 401);
+    assert!(
+        control.text.contains("Use a passkey"),
+        "the control shows the registered passkey"
+    );
+    let limited = v4(2);
+    for _ in 0..5 {
+        let reply = send(&w, ("POST", SIGN_IN), &jar, wrong, limited).await;
+        assert_eq!(reply.status, 401);
+    }
+    for n in 0..14u8 {
+        let reply = send(&w, ("POST", SIGN_IN), &jar, wrong, v4(3 + n / 4)).await;
+        assert_eq!(reply.status, 401);
+    }
+    let ip_refusal = send(&w, ("POST", SIGN_IN), &jar, wrong, limited).await;
+    assert_eq!(ip_refusal.status, 401);
+    assert_eq!(ip_refusal.text, control.text);
+    let account_refusal = send(&w, ("POST", SIGN_IN), &jar, wrong, v4(9)).await;
+    assert_eq!(account_refusal.status, 401);
+    assert_eq!(account_refusal.text, control.text);
+}

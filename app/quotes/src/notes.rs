@@ -12,7 +12,7 @@
 
 use std::future::Future;
 
-use askhava_core::api::brand;
+use askhava_core::api::{brand, fold_text};
 use askhava_privacy::api::{CommonWords, Known, NameMemory, ScrubbedText, scrub};
 
 use crate::intake::{Bounce, text_bounce};
@@ -105,13 +105,12 @@ impl NoteProblem {
     }
 }
 
-/// The note's words, lowercased, joined by single spaces.
+/// The note's words as `core`'s one normalization reads them (no invisible mark, no fullwidth
+/// form, no accent, lower case: D-7425, L-3009), joined by single spaces.
 fn words(text: &str) -> String {
-    let parts = text.split(|c: char| !c.is_alphanumeric());
-    let kept: Vec<String> = parts
-        .filter(|w| !w.is_empty())
-        .map(str::to_lowercase)
-        .collect();
+    let folded = fold_text(text);
+    let parts = folded.split(|c: char| !c.is_alphanumeric());
+    let kept: Vec<&str> = parts.filter(|w| !w.is_empty()).collect();
     kept.join(" ")
 }
 
@@ -123,7 +122,7 @@ fn off_platform(note: &str) -> bool {
         .iter()
         .copied()
         .chain(std::iter::once(outside.as_str()))
-        .any(|p| padded.contains(&format!(" {p} ")))
+        .any(|p| padded.contains(&format!(" {} ", words(p))))
 }
 
 /// PICK-052, PICK-007, BIZ-022: the code checks on a note; an empty note passes.

@@ -26,9 +26,9 @@
 //! No transaction or pooled connection is held across a Verify call or the link email: the link
 //! cap's count and insert commit under the member's advisory lock first (T272, D-1837, D-2349,
 //! PT-04). Each person signs in as themself
-//! (BIZ-023): the link, the code and the session all name one team member. Without
-//! [`DeviceCodes`] the link alone signs in (T084's behaviour), so the composition must never serve
-//! the routes without [`SignIn::with_device_codes`] (D-1777).
+//! (BIZ-023): the link, the code and the session all name one team member. [`SignIn::into_router`]
+//! refuses state without [`DeviceCodes`]; [`SignIn::new_link_only_for_tests`] is the explicit test
+//! path for T084's link-only behaviour (D-1777, L-0194).
 //!
 //! The release notice's signed link (T269, PICK-024, SEC-004, D-1761): `GET` [`SIGNIN_ROUTE`]
 //! through [`signin_page`] with `p` (the person's mailbox ID), `j` (job number), `e` (expiry, Unix
@@ -365,7 +365,7 @@ pub struct SignIn<M> {
     clock: Arc<dyn Clock>,
     mail: Arc<M>,
     security: WebSecurity,
-    codes: Option<Arc<DeviceCodes>>,
+    codes: SignInCodes,
     notice: Option<Arc<IdSecret>>,
 }
 
@@ -397,17 +397,17 @@ impl<M: SignInMail> SignIn<M> {
             clock,
             mail,
             security,
-            codes: None,
+            codes: SignInCodes::Missing,
             notice: None,
         }
     }
 
-    /// Asks for the new-device code before a link signs a new device in (SEC-004, TXT-038). The
-    /// composition must set it whenever it serves the routes: without it the link alone signs in
-    /// on any device (T084's behaviour, kept for T084's tests, D-1777).
+    /// Asks for the new-device code before a link signs a new device in (SEC-004, TXT-038).
+    /// [`SignIn::into_router`] refuses state without it; link-only tests use
+    /// [`SignIn::new_link_only_for_tests`] (D-1777).
     #[must_use]
     pub fn with_device_codes(mut self, codes: DeviceCodes) -> Self {
-        self.codes = Some(Arc::new(codes));
+        self.codes = SignInCodes::Set(Arc::new(codes));
         self
     }
 
@@ -427,7 +427,7 @@ impl<M: SignInMail> SignIn<M> {
     pub fn into_router(self, routes: Router<Self>) -> Router {
         let security = self.security.clone();
         routes
-            .with_state(self)
+            .with_state(self.assert_servable())
             .layer(from_fn(no_store))
             .layer(from_fn_with_state(security, refuse_cross_site))
     }
@@ -670,7 +670,7 @@ async fn notice_post<M: SignInMail>(
             .await
             .is_err()
         {
-            return failure("link not sent");
+            tracing::warn!("sign-in link was not sent");
         }
     }
     page(jar, "sent", ("", ""), false)
@@ -723,19 +723,19 @@ pub async fn signin_request<M: SignInMail>(
     let Ok(mut db) = state.pool.acquire().await else {
         return failure("database");
     };
-    let now = state.clock.now();
+    let (now, mut deliveries) = (state.clock.now(), Vec::new());
     let Ok(found) = state.mail.addresses(&mut db, email).await else {
         return failure("address lookup");
     };
     drop(db);
     for to in found {
-        if send_one(&state.pool, state.mail.as_ref(), to, (now, None))
-            .await
-            .is_err()
-        {
-            return failure("link not sent");
-        }
+        let (pool, mail) = (state.pool.clone(), Arc::clone(&state.mail));
+        deliveries.push(tokio::spawn(deliver_link(pool, mail, to, (now, None))));
     }
+    wait_for_reply(deliveries).await;
+    // The floor hides whether any address was on file and how slow the mail is.
+    // Sends that outlast the floor finish in the background and log a failure.
+    // The reply is the same page either way (SEC-004, SEC-026).
     page(jar, "sent", ("", ""), false)
 }
 
@@ -875,7 +875,7 @@ pub async fn signin_post<M: SignInMail>(
     let next = next_job(&q);
     let now = state.clock.now();
     let pool = &state.pool;
-    let step = match (&state.codes, well_formed(&token)) {
+    let step = match (state.codes.device_codes(), well_formed(&token)) {
         (_, false) => Ok(Step::Refused),
         (None, true) => Ok(Step::SignIn { remember: false }),
         (Some(codes), true) => device_step(codes, pool, (&jar, &token), &form.code, now).await,
@@ -1307,6 +1307,36 @@ impl<V: VerifyAdapter + Send + Sync + 'static> Codes for V {
     }
 }
 
+/// How long [`signin_request`] takes to reply whether or not the address is on file (SEC-004,
+/// SEC-026, L-0201): all sends start at once, and the reply waits at most this long for them.
+const REPLY_WINDOW: std::time::Duration = std::time::Duration::from_millis(300);
+
+/// Sends one link off the request (L-0201); a failed or slow send never changes the reply.
+async fn deliver_link<M: SignInMail>(
+    pool: PgPool,
+    mail: Arc<M>,
+    to: SignInAddress,
+    timing: (Timestamp, Option<i64>),
+) {
+    if send_one(&pool, mail.as_ref(), to, timing).await.is_err() {
+        tracing::warn!("sign-in link was not sent");
+    }
+}
+
+/// Waits for the started deliveries until the reply window ends; any still running keep going
+/// in the background, and the reply is never sent before the window ends (SEC-004, SEC-026,
+/// L-0201).
+async fn wait_for_reply(deliveries: Vec<tokio::task::JoinHandle<()>>) {
+    let reply_at = tokio::time::Instant::now() + REPLY_WINDOW;
+    let drain = async {
+        for delivery in deliveries {
+            let _ = delivery.await;
+        }
+    };
+    let _ = tokio::time::timeout_at(reply_at, drain).await;
+    tokio::time::sleep_until(reply_at).await;
+}
+
 #[cfg(test)]
 mod session_tests {
     //! The principal's session (SEC-038, D-5314).
@@ -1336,5 +1366,104 @@ mod session_tests {
         let who = who.expect("principal");
         assert_eq!((who.member(), who.business()), (member, business));
         assert_eq!(who.session(), row);
+    }
+}
+
+/// How [`SignIn`] checks new devices on sign-in links (SEC-004, L-0194).
+#[derive(Clone)]
+enum SignInCodes {
+    /// No device codes; [`SignIn::into_router`] refuses this state.
+    Missing,
+    /// Link-only sign-in, allowed only through [`SignIn::new_link_only_for_tests`].
+    LinkOnlyForTests,
+    /// New-device codes are required on sign-in links.
+    Set(Arc<DeviceCodes>),
+}
+
+impl SignInCodes {
+    fn is_servable(&self) -> bool {
+        matches!(self, Self::Set(_) | Self::LinkOnlyForTests)
+    }
+
+    fn device_codes(&self) -> Option<&Arc<DeviceCodes>> {
+        match self {
+            Self::Set(codes) => Some(codes),
+            _ => None,
+        }
+    }
+}
+
+impl<M: SignInMail> SignIn<M> {
+    /// The link-only sign-in state for T084's tests (SEC-004, D-1777): without [`DeviceCodes`] the
+    /// link alone signs in on any device. Never use this in production; only this named test
+    /// constructor lets [`SignIn::into_router`] accept state without device codes.
+    #[must_use]
+    pub fn new_link_only_for_tests(pool: PgPool, clock: Arc<dyn Clock>, mail: Arc<M>) -> Self {
+        let security = WebSecurity::new(pool.clone(), Arc::clone(&clock));
+        Self {
+            pool,
+            clock,
+            mail,
+            security,
+            codes: SignInCodes::LinkOnlyForTests,
+            notice: None,
+        }
+    }
+
+    /// Refuses state built without device codes (SEC-004, L-0194).
+    fn assert_servable(self) -> Self {
+        assert!(
+            self.codes.is_servable(),
+            "SignIn::into_router requires device codes"
+        );
+        self
+    }
+}
+
+#[cfg(test)]
+mod signin_guard_tests {
+    //! Sign-in router construction requires device codes (L-0194, SEC-004).
+
+    use askhava_core::api::ManualClock;
+    use jiff::Timestamp;
+    use secrecy::SecretString;
+    use sqlx::PgConnection;
+
+    use super::*;
+
+    struct NoMail;
+
+    impl SignInMail for NoMail {
+        async fn addresses(
+            &self,
+            _: &mut PgConnection,
+            _: &str,
+        ) -> Result<Vec<SignInAddress>, PortalsError> {
+            Ok(Vec::new())
+        }
+
+        async fn send_link(
+            &self,
+            _: &mut PgConnection,
+            _: SignInAddress,
+            _: &SecretString,
+        ) -> Result<(), PortalsError> {
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn l0194_into_router_refuses_missing_device_codes() {
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .connect_lazy("postgres://askhava@localhost/askhava")
+            .expect("lazy pool");
+        let clock: Arc<dyn Clock> = Arc::new(ManualClock::new(Timestamp::now()));
+        let built = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _ = SignIn::new(pool, clock, Arc::new(NoMail)).into_router(Router::new());
+        }));
+        assert!(
+            built.is_err(),
+            "into_router refuses state without device codes"
+        );
     }
 }

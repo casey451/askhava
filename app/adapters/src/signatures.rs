@@ -206,6 +206,10 @@ pub fn verify_webhook(
     now: i64,
 ) -> Result<VerifiedWebhook, SignatureError> {
     let key = secret.expose_secret();
+    // SEC-039, L-2541: a blank secret or a bare `whsec_` is public knowledge, so it proves nothing.
+    if key.strip_prefix("whsec_").unwrap_or(key).trim().is_empty() {
+        return Err(SignatureError::Forged);
+    }
     let body = delivery.body;
     let event = match vendor {
         WebhookVendor::Twilio => return twilio(key, &delivery),

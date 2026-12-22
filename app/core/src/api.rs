@@ -159,9 +159,9 @@ pub enum Revival {
     Missing,
 }
 
-/// JOB-006, D-2640: revives the dead-lettered task holding `dedupe_key` in one statement on its
-/// row: `dead_at` and `last_error` cleared, attempts back to 0, due at `now`, and the payload's
-/// `revived` count raised by one, unless it has already been revived `most` times. Answers what
+/// JOB-006, D-2640: revives the dead-lettered task holding `dedupe_key` under a row lock.
+/// It clears `dead_at` and `last_error`, resets attempts to 0, sets the task due at `now` and raises
+/// the payload's `revived` count by one unless already revived `most` times. Answers what
 /// it found; the jobs timer backstop (T366) calls it in its audit row's transaction.
 ///
 /// # Errors
@@ -173,35 +173,43 @@ pub async fn revive_dead(
     most: i64,
 ) -> Result<Revival, TaskError> {
     use jiff_sqlx::ToSqlx;
-    let revived = sqlx::query_scalar!(
-        r#"UPDATE core.task SET dead_at = NULL, last_error = NULL, attempts = 0, run_at = $2,
+    use sqlx::Connection as _;
+
+    let mut tx = db.begin().await.map_err(|_| TaskError::Db)?;
+    // Lock even a live timer so a pending final failure is visible before classification.
+    let prior = sqlx::query_scalar!(
+        r#"SELECT CASE WHEN dead_at IS NOT NULL THEN COALESCE((payload->>'revived')::bigint, 0)
+                  END AS "revived?"
+           FROM core.task WHERE dedupe_key = $1 FOR UPDATE"#,
+        dedupe_key,
+    )
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|_| TaskError::Db)?;
+    let result = match prior {
+        None => Revival::Missing,
+        Some(None) => Revival::Alive,
+        Some(Some(times)) if times >= most => Revival::Exhausted,
+        Some(Some(_)) => {
+            let revived = sqlx::query_scalar!(
+                r#"UPDATE core.task SET dead_at = NULL, last_error = NULL, attempts = 0, run_at = $2,
              payload = jsonb_set(payload, '{revived}',
                to_jsonb(COALESCE((payload->>'revived')::bigint, 0) + 1))
            WHERE dedupe_key = $1 AND dead_at IS NOT NULL
              AND COALESCE((payload->>'revived')::bigint, 0) < $3
            RETURNING (payload->>'revived')::bigint AS "revived!""#,
-        dedupe_key,
-        now.to_sqlx() as _,
-        most,
-    )
-    .fetch_optional(&mut *db)
-    .await
-    .map_err(|_| TaskError::Db)?;
-    if let Some(times) = revived {
-        return Ok(Revival::Revived(times));
-    }
-    let dead = sqlx::query_scalar!(
-        r#"SELECT dead_at IS NOT NULL AS "dead!" FROM core.task WHERE dedupe_key = $1"#,
-        dedupe_key,
-    )
-    .fetch_optional(db)
-    .await
-    .map_err(|_| TaskError::Db)?;
-    Ok(match dead {
-        Some(true) => Revival::Exhausted,
-        Some(false) => Revival::Alive,
-        None => Revival::Missing,
-    })
+                dedupe_key,
+                now.to_sqlx() as _,
+                most,
+            )
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(|_| TaskError::Db)?;
+            Revival::Revived(revived)
+        }
+    };
+    tx.commit().await.map_err(|_| TaskError::Db)?;
+    Ok(result)
 }
 
 /// OPS-004, JOB-006: mark a task's specific alert once, in the caller's alert transaction.

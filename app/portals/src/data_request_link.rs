@@ -32,8 +32,8 @@ use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
 use crate::data_download::{
-    Acted, DataRequest, DataRequestKind, RequestError, act_once, open_link_request, received,
-    request_subject, stored,
+    Acted, CONTACT_SUBJECT, DataRequest, DataRequestKind, RequestError, act_once,
+    open_link_request, received, request_subject,
 };
 use crate::homeowner_portal::{HOMEOWNER_SIGNIN_ROUTE, OnFile};
 
@@ -162,23 +162,22 @@ async fn live_link(
     kind: DataRequestKind,
     now: Timestamp,
 ) -> Result<bool, RequestError> {
-    let live = sqlx::query_scalar!(
-        r#"SELECT request_id FROM portals.data_request_link
-           WHERE used_at IS NULL AND sent_at > $1 ORDER BY request_id"#,
-        started(now).to_sqlx(),
+    let ids = askhava_ops::api::AuditRow::homeowner_action_ids(
+        db,
+        kind.actions().0,
+        (CONTACT_SUBJECT, contact),
     )
-    .fetch_all(&mut *db)
     .await
     .map_err(database)?;
-    for id in live {
-        if stored(db, contact, id)
-            .await?
-            .is_some_and(|r| r.kind == kind)
-        {
-            return Ok(true);
-        }
-    }
-    Ok(false)
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM portals.data_request_link
+           WHERE request_id = ANY($1) AND used_at IS NULL AND sent_at > $2) AS "live!""#,
+        &ids,
+        started(now).to_sqlx(),
+    )
+    .fetch_one(db)
+    .await
+    .map_err(database)
 }
 
 /// SEC-037: stores a fresh salt for request `request_id` sent at `now` and returns the link.
@@ -439,5 +438,90 @@ mod tests {
         assert_eq!(same_result(DataRequestKind::Copy), Acted::Copy);
         let deleted = Acted::Deleted(DELETE_CONFIRMATION);
         assert_eq!(same_result(DataRequestKind::Delete), deleted);
+    }
+
+    async fn seed_link(db: &mut PgConnection, contact: Uuid, sent: Timestamp, used: bool) {
+        use askhava_ops::api::{Actor, AuditEntry, Change, audit};
+
+        let row = AuditEntry {
+            actor: Actor::Homeowner(contact),
+            action: "portals.data_copy_requested",
+            subject_kind: "privacy.contact",
+            subject_id: contact,
+            change: Change::Action,
+        };
+        let id = audit(db, &row).await.expect("copy request");
+        sqlx::query!(
+            r#"INSERT INTO portals.data_request_link (request_id, salt, sent_at) VALUES ($1, $2, $3)"#,
+            id,
+            [7_u8; 16].as_slice(),
+            sent.to_sqlx(),
+        )
+        .execute(&mut *db)
+        .await
+        .expect("link");
+        if used {
+            sqlx::query!(
+                r#"UPDATE portals.data_request_link SET used_at = $2
+           WHERE request_id = $1 AND used_at IS NULL AND sent_at > $3"#,
+                id,
+                sent.to_sqlx(),
+                (sent - SignedDuration::from_secs(1)).to_sqlx(),
+            )
+            .execute(&mut *db)
+            .await
+            .expect("used link");
+        }
+    }
+
+    async fn missing_copy_reads(
+        db: &mut PgConnection,
+        metrics: &askhava_core::api::DbMetrics,
+        contact: Uuid,
+        now: Timestamp,
+    ) -> u64 {
+        let before = metrics.snapshot().statements;
+        assert!(
+            !live_link(db, contact, DataRequestKind::Copy, now)
+                .await
+                .expect("no reusable copy")
+        );
+        metrics.snapshot().statements - before
+    }
+
+    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    async fn live_link_is_scoped_and_unrelated_links_do_not_add_reads(pool: PgPool) {
+        use askhava_core::api::{DbMetrics, log_subscriber};
+
+        let mut db = pool.acquire().await.expect("connection");
+        let now = Timestamp::from_second(1_800_000_000).expect("time");
+        let contact = Uuid::new_v4();
+        seed_link(&mut db, contact, now, true).await;
+        seed_link(&mut db, contact, now - DATA_LINK_LIFE, false).await;
+        seed_link(&mut db, Uuid::new_v4(), now, false).await;
+
+        let metrics = std::sync::Arc::new(DbMetrics::new());
+        let subscriber = log_subscriber(tracing::Level::INFO, std::io::sink, &metrics);
+        let _guard = tracing::subscriber::set_default(subscriber);
+        missing_copy_reads(&mut db, &metrics, contact, now).await;
+        tracing::callsite::rebuild_interest_cache();
+        let before = missing_copy_reads(&mut db, &metrics, contact, now).await;
+        assert!(before > 0, "statement counting must be active");
+        for _ in 0..32 {
+            seed_link(&mut db, Uuid::new_v4(), now, false).await;
+        }
+        let after = missing_copy_reads(&mut db, &metrics, contact, now).await;
+        seed_link(&mut db, contact, now, false).await;
+        assert!(
+            live_link(&mut db, contact, DataRequestKind::Copy, now)
+                .await
+                .expect("same kind")
+        );
+        assert!(
+            !live_link(&mut db, contact, DataRequestKind::Delete, now)
+                .await
+                .expect("wrong kind")
+        );
+        assert_eq!(after, before, "unrelated links added statements");
     }
 }

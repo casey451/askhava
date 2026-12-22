@@ -485,3 +485,34 @@ async fn td_con_41_a_start_waiting_on_a_later_stop_lifts_nothing(pool: PgPool) {
     );
     assert_eq!(count(&pool, STARTS).await, 0);
 }
+
+/// L-2216, CON-035: the portal opt-out waits for START to commit, so it creates a fresh
+/// listing even though the previous listing was still visible when the opt-out began.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn portal_opt_out_waiting_on_start_reports_a_new_listing_once(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let her = contact(&mut db, PHONE).await;
+    let first = inbox(&mut db, 0x430, 0).await;
+    text(&mut db, her, ("STOP", first), 0).await;
+    assert!(listed(&pool).await);
+
+    let start = inbox(&mut db, 0x431, 100).await;
+    let mut holder = pool.begin().await.expect("begin");
+    assert_eq!(
+        text(&mut holder, her, ("START", start), 100).await,
+        Outcome::Resubscribed
+    );
+    let holder_pid = pid(&mut holder).await;
+    let mut conn = pool.acquire().await.expect("connection");
+    let portal_pid = pid(&mut conn).await;
+    let portal = (RevokeChannel::Portal, "portal");
+    let waiting =
+        tokio::spawn(async move { suppress(&mut conn, &vault(), PHONE, portal, at(200)).await });
+    blocked_by(&pool, portal_pid, holder_pid).await;
+    holder.commit().await.expect("commit START");
+
+    assert_eq!(finish(waiting).await, Ok(true), "new listing after START");
+    assert!(listed(&pool).await);
+    let repeat = suppress(&mut db, &vault(), PHONE, portal, at(300)).await;
+    assert_eq!(repeat, Ok(false), "already listed");
+}

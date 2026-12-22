@@ -8,10 +8,10 @@
 //! lock, so two checks at once raise one alert, D-2852). In dev and ci it raises nothing, so a
 //! local queue of stand-in tasks never alerts.
 //!
-//! `ops.alert` holds a kind, a severity and a subject only. The alert names the task kind as its
-//! subject kind (a code name the enqueuing code wrote) with an ID derived from the kind
-//! ([`kind_id`]), so one kind is one subject; the count goes on the alert's one error log line,
-//! with the kind and never a payload. Each run first queues the next hour's run under the hour's
+//! Both alert paths use a code name as the subject kind and log label. For malformed names
+//! they use `core.invalid_task_kind` (L-1497). The ID still derives from the original task kind
+//! ([`kind_id`]), so distinct kinds remain distinct. Only the label and count go on the
+//! no-handler alert's error log line. Each run first queues the next hour's run under the hour's
 //! dedupe key, so a restart, a repeat or the worker's start-up seed ([`seed`]) never doubles it.
 //!
 //! Every other dead letter alerts too (T366, D-2640; a job timer, text or check-in that ran out of
@@ -134,7 +134,7 @@ pub async fn run_check(
         };
         // Keep malformed kinds out of logs and subjects, but retain their
         // distinct hashed IDs so they cannot block or collapse valid alerts.
-        let name = intern(&kind).unwrap_or("core.invalid_task_kind");
+        let name = subject_kind(&kind);
         let raised = alert_dead_day(&mut tx, (name, day_id(&kind, day))).await?;
         tx.commit().await.map_err(|_| DB_FAILED)?;
         if raised {
@@ -181,13 +181,10 @@ pub fn day_id(kind: &str, day: i64) -> Uuid {
     kind_id(&format!("{kind}.{day}"))
 }
 
-/// Raises the alert for `kind` unless one is open; logs the kind and `count` when it does.
+/// Raises the alert for `kind` unless one is open, logging the safe subject and count.
 async fn alert_kind(db: &mut PgConnection, kind: &str, count: i64) -> Result<(), HandlerError> {
-    let Some(name) = intern(kind) else {
-        tracing::error!("a dead-lettered task kind is not a code name");
-        return Ok(());
-    };
-    let raised = raise_alert_once(db, ALERT, Severity::High, (name, kind_id(name)))
+    let name = subject_kind(kind);
+    let raised = raise_alert_once(db, ALERT, Severity::High, (name, kind_id(kind)))
         .await
         .map_err(|_| DB_FAILED)?;
     if raised.is_none() {
@@ -211,22 +208,20 @@ pub fn kind_id(kind: &str) -> Uuid {
     Uuid::from_bytes(bytes)
 }
 
-/// A `'static` copy of a code-name `kind`, kept once per process (an alert subject is `'static`).
-/// Only code names (64 characters at most) are kept, so the set is bounded by the kinds the code
-/// queues; anything else is `None`.
-fn intern(kind: &str) -> Option<&'static str> {
+/// Intern each code name once for the static alert subject. Never retain or log malformed names.
+fn subject_kind(kind: &str) -> &'static str {
     static KINDS: OnceLock<Mutex<BTreeSet<&'static str>>> = OnceLock::new();
     if !is_code_name(kind) {
-        return None;
+        return "core.invalid_task_kind";
     }
     let mut kinds = KINDS
         .get_or_init(Mutex::default)
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    if let Some(known) = kinds.get(kind) {
-        return Some(known);
+    if let Some(&known) = kinds.get(kind) {
+        return known;
     }
     let kept: &'static str = Box::leak(kind.to_owned().into_boxed_str());
     kinds.insert(kept);
-    Some(kept)
+    kept
 }

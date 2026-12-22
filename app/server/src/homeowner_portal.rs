@@ -337,24 +337,22 @@ fn passed<E>(admitted: Result<Admission, E>) -> bool {
     matches!(admitted, Ok(Admission::Admitted))
 }
 
-/// The contact holding `phone`, `None` for none or no vault; a failed lookup is logged once,
-/// without the number, and read as none.
-async fn on_file(state: &Portal, phone: &UsPhone) -> Option<Uuid> {
-    let hooks = state.hooks.as_deref()?;
-    let mut db = state.pool.acquire().await.ok()?;
-    match find_by_phone(&mut db, &hooks.vault, phone.e164()).await {
-        Ok(contact) => contact,
-        Err(error) => {
-            tracing::debug!(%error, "homeowner sign-in lookup found no contact");
-            None
-        }
-    }
+/// The contact holding `phone`; `Ok(None)` for none or no vault. A failed lookup is logged once,
+/// without the number, and is `Err`.
+async fn on_file(state: &Portal, phone: &UsPhone) -> Result<Option<Uuid>, ()> {
+    let Some(hooks) = state.hooks.as_deref() else {
+        return Ok(None);
+    };
+    let mut db = state.pool.acquire().await.map_err(lookup_failed)?;
+    find_by_phone(&mut db, &hooks.vault, phone.e164())
+        .await
+        .map_err(lookup_failed)
 }
 
-/// `POST` [`HOMEOWNER_SIGNIN_ROUTE`] (SEC-008, SEC-014): after the per-IP and per-number send
-/// limits, one code to a number on file; every admitted or refused number gets the same code page.
-/// L-0107, D-7402: the typed number is read once ([`UsPhone`]); that `+1` and ten digits find the
-/// contact and are the number Verify texts, while the page shows what she typed.
+/// `POST` [`HOMEOWNER_SIGNIN_ROUTE`] (SEC-008, SEC-014; L-0103): after the per-IP and
+/// per-number send limits, one code to a number on file; every admitted or refused number gets the
+/// same code page. A failed lookup refuses the send (L-0103). L-0107, D-7402: the typed number is
+/// read once ([`UsPhone`]); that `+1` and ten digits find the contact Verify texts.
 async fn send(
     State(state): State<Portal>,
     Extension(ClientIp(ip)): Extension<ClientIp>,
@@ -370,7 +368,9 @@ async fn send(
         return shown(&jar, &screen, StatusCode::BAD_REQUEST);
     };
     let now = state.clock.now();
-    let contact = on_file(&state, &phone).await;
+    let Ok(contact) = on_file(&state, &phone).await else {
+        return code_page(&jar, &form.phone, false);
+    };
     let threshold = i32::try_from(VERIFY_DAILY_THRESHOLD).unwrap_or(i32::MAX);
     let limit = admit_code_send(&state.pool, (ip, contact), (now, threshold)).await;
     let parts = state.hooks.clone().zip(state.verify.clone());
@@ -657,8 +657,8 @@ async fn file_answer(state: &Portal, owner: &DownloadOwner) -> Response {
 
 /// `GET` [`DOWNLOAD_ROUTE`] (PRIV-031, SEC-034, SEC-046): her own file. Changes nothing.
 async fn download(State(state): State<Portal>, jar: CookieJar) -> Response {
-    match her_with_proof(&state, &jar).await {
-        Ok(owner) => file_answer(&state, &owner).await,
+    match download_answer(&state, &jar).await {
+        Ok(answer) => answer,
         Err(answer) => *answer,
     }
 }
@@ -1380,6 +1380,94 @@ async fn photo(State(state): State<Portal>, Path(token): Path<String>) -> Respon
         Err(PhotoError::LinkDead) => not_found(),
         Err(_) => failed("photo"),
     }
+}
+
+/// Logs a failed sign-in lookup once, without the number.
+fn lookup_failed<E: std::fmt::Display>(error: E) {
+    tracing::warn!(%error, "homeowner sign-in lookup failed");
+}
+
+/// SEC-046, L-0114: her session's proof and own contact, else the signed-out answer.
+async fn download_session(
+    state: &Portal,
+    jar: &CookieJar,
+) -> Result<(HomeownerSessionProof, Uuid), Box<Response>> {
+    let Ok(mut db) = state.pool.acquire().await else {
+        return Err(Box::new(failed("connection")));
+    };
+    match current_session(&mut db, jar, state.clock.now()).await {
+        Ok(Some(session)) => {
+            let proof = session
+                .homeowner_proof(crate::session_minter())
+                .ok_or_else(|| Box::new(signed_out()))?;
+            let contact = session
+                .homeowner_contact()
+                .ok_or_else(|| Box::new(signed_out()))?;
+            Ok((proof, contact))
+        }
+        Ok(None) => Err(Box::new(signed_out())),
+        Err(_) => Err(Box::new(failed("session"))),
+    }
+}
+
+/// PRIV-031, L-0114: her "Download my data" file; without hooks it still reads her non-vault
+/// records, from her session's own contact, and skips only the vault conversation-email item.
+async fn download_answer(state: &Portal, jar: &CookieJar) -> Result<Response, Box<Response>> {
+    let (proof, contact) = download_session(state, jar).await?;
+    let owner = match state.hooks.as_deref() {
+        Some(hooks) => {
+            let Ok(mut db) = state.pool.acquire().await else {
+                return Err(Box::new(failed("connection")));
+            };
+            match DownloadOwner::read(&mut db, &hooks.vault, proof).await {
+                Ok(Some(owner)) => Some(owner),
+                Ok(None) => return Err(Box::new(signed_out())),
+                Err(_) => return Err(Box::new(failed("her record"))),
+            }
+        }
+        None => None,
+    };
+    let contact = owner
+        .as_ref()
+        .map_or(contact, |owner| owner.on_file().contact());
+    let Ok(mut db) = state.pool.acquire().await else {
+        return Err(Box::new(failed("connection")));
+    };
+    let mut items = request_items(&mut db, contact)
+        .await
+        .map_err(|what| Box::new(failed(what)))?;
+    if let (Some(hooks), Some(owner)) = (state.hooks.as_deref(), owner.as_ref()) {
+        let own = own_conversation_item(&mut db, &hooks.vault, owner, state.clock.now())
+            .await
+            .map_err(|what| Box::new(failed(what)))?;
+        items.extend(own);
+    }
+    items.extend(
+        quote_items(&mut db, contact)
+            .await
+            .map_err(|what| Box::new(failed(what)))?,
+    );
+    items.extend(
+        more_held_items(&mut db, contact)
+            .await
+            .map_err(|what| Box::new(failed(what)))?,
+    );
+    let held = held_words(&mut db, contact)
+        .await
+        .map_err(|_| Box::new(failed("messages")))?;
+    let messages = held
+        .into_iter()
+        .map(|(at, words)| item(contact, Section::Messages, at, words));
+    items.extend(messages);
+    let file = askhava_portals::api::download_file_for_contact(contact, &items);
+    Ok(json_file(file))
+}
+
+/// Her file as a JSON download.
+fn json_file(file: String) -> Response {
+    let kind = (CONTENT_TYPE, "application/json; charset=utf-8");
+    let saved = (CONTENT_DISPOSITION, "attachment; filename=\"my-data.json\"");
+    (StatusCode::OK, [kind, saved], file).into_response()
 }
 
 #[cfg(test)]

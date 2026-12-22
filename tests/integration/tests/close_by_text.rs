@@ -487,3 +487,67 @@ async fn conditional_and_partial_updates_keep_the_only_job_open(mut db: Db) {
         assert_eq!(status(&mut db, job).await, "cancelled");
     }
 }
+
+/// INT-027: seed the area check and open the real address question.
+async fn address_question(db: &mut Db, contact: u128) -> (Uuid, Uuid) {
+    let (id, jobs) = request(db, contact, &["plumbing"]).await;
+    let msg = text(contact, "ready", 5);
+    sqlx::query(
+        "INSERT INTO intake.property (homeowner_id, contact_id, town, created_at)
+         SELECT homeowner_id, $2, 'lake_havasu_city', opened_at FROM intake.conversation WHERE id = $1",
+    )
+    .bind(id)
+    .bind(msg.contact)
+    .execute(&mut **db)
+    .await
+    .expect("property");
+    let ask = askhava_intake::api::ask_name_address(db, &secret(), &msg, id, false)
+        .await
+        .expect("ask")
+        .expect("question queued");
+    assert!(name_address_open(db, msg.contact).await.expect("open"));
+    (jobs[0].0, ask.outbox_id)
+}
+
+/// JOB-023, INT-027, L-1849: the explanation precedes the address re-ask,
+/// both on a missed answer and when the reply clears a safety hold.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn cancellation_mention_during_address_question(mut db: Db) {
+    use askhava_intake::api::Taken;
+    use askhava_intake::api::rules::NAME_ADDRESS_TEMPLATE;
+    for (contact, safe) in [(0xa703, false), (0xa704, true)] {
+        let (job, first) = address_question(&mut db, contact).await;
+        let words = if safe {
+            let hazard = text(contact, "I smell gas", 6);
+            let warning = handled(reply(&mut db, &hazard).await);
+            assert!(matches!(warning.screened, Screened::Matched(_)));
+            "I am safe. The plumber had to cancel"
+        } else {
+            "The plumber had to cancel"
+        };
+        let msg = text(contact, words, 10);
+        let got = match reply(&mut db, &msg).await {
+            Reply::NameAddress(Taken::Again, h) if !safe => h,
+            Reply::Handled(h) if safe && h.screened == Screened::Safe => h,
+            _ => panic!("expected the open address question to continue"),
+        };
+        assert_eq!(
+            templates(&got),
+            [CLOSE_MENTION_TEMPLATE, NAME_ADDRESS_TEMPLATE]
+        );
+        let rows: Vec<Uuid> = sqlx::query_scalar(
+            "SELECT id FROM messaging.outbox WHERE recipient_id = $1 AND id <> $2
+             AND template_id IN ($3, $4) ORDER BY template_id = $4",
+        )
+        .bind(msg.contact)
+        .bind(first)
+        .bind(CLOSE_MENTION_TEMPLATE)
+        .bind(NAME_ADDRESS_TEMPLATE)
+        .fetch_all(&mut *db)
+        .await
+        .expect("queued explanation and re-ask");
+        assert_eq!(rows, [got.texts[0].outbox_id, got.texts[1].outbox_id]);
+        assert!(name_address_open(&mut db, msg.contact).await.expect("open"));
+        assert_eq!(status(&mut db, job).await, "intake");
+    }
+}
