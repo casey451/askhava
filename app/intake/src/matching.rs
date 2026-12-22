@@ -261,6 +261,12 @@ const RULES: &[Rule] = &[
     rule("local_moving", None, &["mudanza dentro de arizona"], false),
 ];
 
+/// Every rule's trade, job type and license flag, for the recognition tests.
+#[cfg(test)]
+pub(crate) fn rule_table() -> impl Iterator<Item = (&'static str, Option<&'static str>, bool)> {
+    RULES.iter().map(|r| (r.trade, r.job_type, r.boundary))
+}
+
 /// Label words too generic to name one option ("just a small repair" must not pick appliance
 /// repair or roof repair, D-103).
 const GENERIC: &[&str] = &[
