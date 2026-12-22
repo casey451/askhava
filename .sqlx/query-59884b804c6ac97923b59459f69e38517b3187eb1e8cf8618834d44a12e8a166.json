@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT set_config('askhava.vault_probe', 'open', true)",
+  "query": "SELECT set_config('laftly.vault_probe', 'open', true)",
   "describe": {
     "columns": [
       {
@@ -17,5 +17,5 @@
       null
     ]
   },
-  "hash": "4b5929be9394d85e93a98ef21ee2c19adbfc38a6c7febdd6ca830e1f92c9115b"
+  "hash": "59884b804c6ac97923b59459f69e38517b3187eb1e8cf8618834d44a12e8a166"
 }

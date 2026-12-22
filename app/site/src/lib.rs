@@ -1,4 +1,4 @@
-//! The public website (`askhava-site`, layer 8; docs/architecture.md section 3).
+//! The public website (`laftly-site`, layer 8; docs/architecture.md section 3).
 //!
 //! It holds the shared page layout, `templates/base.html`, which every portal page extends through
 //! `app/portals/askama.toml` (T051, D-491, D-492), the site layout `templates/site_layout.html`

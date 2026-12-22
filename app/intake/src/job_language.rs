@@ -7,7 +7,7 @@
 //! switch (`messaging::api::spanish_switch`), and answers Spanish only when both say so. A job no
 //! request holds is English. `portals`' pick review step reads it; T590's texts will too.
 
-use askhava_messaging::api::{Language, spanish_switch};
+use laftly_messaging::api::{Language, spanish_switch};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 

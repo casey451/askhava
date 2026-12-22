@@ -16,20 +16,20 @@
 //! (`server::pick_email`) names the fee Confirm would charge: each stored tier, none for a fee-free
 //! job type, a free first win or a repeat customer, writing nothing (D-6682). Fake data only.
 
-use askhava_businesses::api::{
+use jiff::Timestamp;
+use laftly_businesses::api::{
     Acting, ChannelError, Checks, ConsentChannel, Event, NoticeChannel, NoticePurpose, Roles,
     add_member, add_owner, apply, create, may_text, notice_addresses, notice_mailboxes,
     notice_recipients, record_consent, request_welcome, set_notice_channel, welcome_sent,
 };
-use askhava_core::api::{IdSecret, brand};
-use askhava_messaging::api::{
+use laftly_core::api::{IdSecret, brand};
+use laftly_messaging::api::{
     EmailError, LINK_LIFE, Language, Line, Lines, MailboxKind, NoticeOutcome, NoticeSender,
     NumberState, PickEmail, PickEmailAsk, SendChecks, SendingNumber, business_notice, held_until,
     render, sign_in_link,
 };
-use askhava_ops::api::Actor;
-use askhava_quotes::api::{CardNotice, queue_card_notice, sent_count};
-use jiff::Timestamp;
+use laftly_ops::api::Actor;
+use laftly_quotes::api::{CardNotice, queue_card_notice, sent_count};
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
@@ -43,7 +43,7 @@ const SENTINELS: [&str; 5] = [
     "123 Sentinel St",
     "zelda@example.invalid",
     "Onsite Fakeperson",
-    "https://askhava.com/p/sentinel-photo",
+    "https://laftly.com/p/sentinel-photo",
 ];
 
 /// `text` with the brand file's names in place of its `{brand...}` and `{domain}` tokens, so an
@@ -87,7 +87,7 @@ async fn send(
     (payload, id): (&Value, i64),
     texting: bool,
     now: Timestamp,
-) -> Result<NoticeOutcome, askhava_messaging::api::EmailError> {
+) -> Result<NoticeOutcome, laftly_messaging::api::EmailError> {
     business_notice(db, (&sender(), &Gate, &lines(texting)), (id, payload), now).await
 }
 
@@ -106,10 +106,10 @@ impl SendChecks for Gate {
         conn: &mut PgConnection,
         business: Uuid,
         phone: Uuid,
-    ) -> Result<bool, askhava_messaging::api::EmailError> {
+    ) -> Result<bool, laftly_messaging::api::EmailError> {
         may_text(conn, business, phone)
             .await
-            .map_err(|_| askhava_messaging::api::EmailError::Database)
+            .map_err(|_| laftly_messaging::api::EmailError::Database)
     }
 
     async fn accept_by(
@@ -126,7 +126,7 @@ impl SendChecks for Gate {
         &self,
         _: &mut PgConnection,
         ask: PickEmailAsk,
-    ) -> Result<Option<PickEmail>, askhava_messaging::api::EmailError> {
+    ) -> Result<Option<PickEmail>, laftly_messaging::api::EmailError> {
         Ok(Some(fake_pick_email(&ask, 7500)))
     }
 }
@@ -234,7 +234,7 @@ async fn texted(db: &mut PgConnection, phone: Uuid) -> i64 {
 
 /// TD-BIZ-14, TD-TXT-17 (BIZ-019, BIZ-037, CARD-020, TXT-035): by default a card goes by email to
 /// the owner and the "Cards and quotes" member, never the "Confirm and billing" one, and no text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_14_card_email_to_owner_and_cards_members_only(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (b, [owner, _, _]) = business(&mut db, 0xa0).await;
@@ -263,7 +263,7 @@ async fn td_biz_14_card_email_to_owner_and_cards_members_only(pool: PgPool) {
 
 /// TD-TXT-17 (TXT-035, BIZ-036): text or both is refused while business texting is off, and a
 /// stored choice gives no phone while it is off.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_17_text_refused_while_business_texting_is_off(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (b, [owner, _, _]) = business(&mut db, 0xb0).await;
@@ -284,7 +284,7 @@ async fn td_txt_17_text_refused_while_business_texting_is_off(pool: PgPool) {
 /// TD-TXT-17, TD-BIZ-14 (TXT-035, CON-019, BIZ-019, D-1715, D-1760): with texting on and "both",
 /// the consented phone gets the text; a phone with no ticked box, or any phone once the line is
 /// closed, gets email instead.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_17_text_only_to_a_consented_phone_read_at_send(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (b, [owner, m1, _]) = business(&mut db, 0xc0).await;
@@ -334,7 +334,7 @@ async fn td_txt_17_text_only_to_a_consented_phone_read_at_send(pool: PgPool) {
 
 /// TD-BIZ-14 (QH-005, CARD-020): a card notice due at 21:30 is held as a whole (no email, no text)
 /// and queued again for 08:00 Arizona time, and its 24-hour window counts from 08:00 (D-1828).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_14_notice_at_2130_held_whole_to_0800(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (b, _) = business(&mut db, 0xd0).await;
@@ -370,7 +370,7 @@ async fn td_biz_14_notice_at_2130_held_whole_to_0800(pool: PgPool) {
 
 /// TD-TXT-18 (PICK-024, TXT-036, D-1761): the release email holds only its sentence and each
 /// person's own signed sign-in link, never a sentinel; a card-fix email is signed the same way.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_18_release_email_has_a_signed_link_per_person(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (b, _) = business(&mut db, 0xe0).await;
@@ -442,7 +442,7 @@ fn td_txt_18_no_business_text_template_carries_a_homeowner_detail() {
 
 /// TD-PRIV-12, TD-BIZ-14 (PRIV-027, CARD-020): a card email has the CARD-020 subject, the card, the
 /// WORD-002 statement and exactly one link to the signed-in job page; no image bytes or tags.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_12_card_email_has_no_image_and_one_job_page_link(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (b, _) = business(&mut db, 0xf0).await;
@@ -477,7 +477,7 @@ async fn td_priv_12_card_email_has_no_image_and_one_job_page_link(pool: PgPool) 
 
 /// TD-TXT-22 (CARD-019, D-491): N counts card holders whose card notice the provider accepted;
 /// one whose every card email hard-bounced drops out.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_22_sent_count_leaves_out_a_hard_bounced_business(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let job = Uuid::from_u128(0x110);
@@ -519,7 +519,7 @@ async fn td_txt_22_sent_count_leaves_out_a_hard_bounced_business(pool: PgPool) {
 /// TD-BIZ-14 (BIZ-019, CON-019, D-1760): "both" sends the consented phone a text and its person
 /// the email too; a text box no longer ticked when the notice runs (its row gone, as no revoke
 /// path exists yet) sends the email instead.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_14_both_sends_email_and_text_and_an_unticked_box_gets_email(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (b, [owner, _, _]) = business(&mut db, 0x230).await;
@@ -578,7 +578,7 @@ async fn td_biz_14_both_sends_email_and_text_and_an_unticked_box_gets_email(pool
 /// "Accept by" is set at the send, and a pick that moved on gets nothing; a card-fix notice whose
 /// window is stopped sends its untimed words; a `{link}` notice with no job number fails rather
 /// than send the shared portal address.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_14_times_are_set_at_send_and_a_link_is_never_unsigned(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (b, _) = business(&mut db, 0x240).await;
@@ -635,14 +635,14 @@ async fn td_biz_14_times_are_set_at_send_and_a_link_is_never_unsigned(pool: PgPo
     let run = send(&mut db, (&no_job, 15), false, at(NOON)).await;
     assert!(matches!(
         run,
-        Err(askhava_messaging::api::EmailError::Template)
+        Err(laftly_messaging::api::EmailError::Template)
     ));
 }
 
 /// TD-PICK-43 (PICK-050, PICK-037, TXT-001, D-3024): the pick notice and the emergency pick notice
 /// each carry the "Can't take it" line with the pick's own page address, in the stored plain body
 /// and inside the HTML body's line as text, never as a link (only `{link}` is made one).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_43_pick_notices_carry_the_cant_take_line(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (b, _) = business(&mut db, 0x260).await;
@@ -687,7 +687,7 @@ impl SendChecks for Minting {
         _: &mut PgConnection,
         _: Uuid,
         _: Uuid,
-    ) -> Result<bool, askhava_messaging::api::EmailError> {
+    ) -> Result<bool, laftly_messaging::api::EmailError> {
         Ok(self.texting)
     }
 
@@ -704,7 +704,7 @@ impl SendChecks for Minting {
         &self,
         db: &mut PgConnection,
         ask: PickEmailAsk,
-    ) -> Result<Option<PickEmail>, askhava_messaging::api::EmailError> {
+    ) -> Result<Option<PickEmail>, laftly_messaging::api::EmailError> {
         Ok(minted(db, ask, self.fee_cents).await)
     }
 }
@@ -712,7 +712,7 @@ impl SendChecks for Minting {
 /// The fixture's pick email with a real Confirm link minted for the mailbox's member; none for a
 /// mailbox that is no member's or a refused mint.
 async fn minted(db: &mut PgConnection, ask: PickEmailAsk, fee_cents: u64) -> Option<PickEmail> {
-    use askhava_portals::api::{ActionKind, ActionTarget, mint_action_link};
+    use laftly_portals::api::{ActionKind, ActionTarget, mint_action_link};
     let people = notice_mailboxes(db, ask.business, NoticePurpose::PicksAndRelease).await;
     let member = people
         .ok()?
@@ -820,9 +820,9 @@ impl tracing::Subscriber for Capture {
 /// member each get their own Confirm link, one per email; the member's backup gets the member's;
 /// a link works only for its own person and pick and only before the "Accept by" end; the
 /// "Can't take it" line stays; no log line holds a link or its token.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn t994_each_person_gets_their_own_confirm_link_and_a_backup_its_members(pool: PgPool) {
-    use askhava_portals::api::{ActionKind, open_action_link, use_action_link};
+    use laftly_portals::api::{ActionKind, open_action_link, use_action_link};
     let mut db = pool.acquire().await.expect("connection");
     let (b, [owner, _, bill]) = business(&mut db, 0x300).await;
     backup(&mut db, (b, bill), BACKUP).await;
@@ -886,7 +886,7 @@ async fn t994_each_person_gets_their_own_confirm_link_and_a_backup_its_members(p
 /// T994 (PICK-037, PICK-044): the emergency pick email carries the recipient's own link the same
 /// way, under PICK-037's EMERGENCY subject; a cards-only member's mailbox and a mailbox bound to
 /// no member get no email, since no link is minted for them.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn t994_emergency_carries_the_link_and_no_link_sends_no_email(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (b, _) = business(&mut db, 0x310).await;
@@ -940,7 +940,7 @@ async fn t994_emergency_carries_the_link_and_no_link_sends_no_email(pool: PgPool
 /// T994 (PICK-037, FEE-045, D-478): the body opens with PICK-037's sentence and the introduction
 /// fee by job size for each tier, and "tap Confirm" alone when no fee is due; English in
 /// production, the Spanish templates render each tier and the no-fee one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn t994_the_fee_sentence_shows_each_tier_and_none_when_no_fee_is_due(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (b, _) = business(&mut db, 0x320).await;
@@ -997,7 +997,7 @@ async fn t994_the_fee_sentence_shows_each_tier_and_none_when_no_fee_is_due(pool:
 
 /// T994 (PICK-037, TXT-001): the text path is unchanged: the text keeps T714's words with no
 /// Confirm link, while the other people's emails carry theirs.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn t994_the_text_keeps_its_words_and_gets_no_confirm_link(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (b, [owner, _, _]) = business(&mut db, 0x330).await;
@@ -1036,7 +1036,7 @@ async fn t994_the_text_keeps_its_words_and_gets_no_confirm_link(pool: PgPool) {
 /// T994 (BIZ-043, D-3176): `notice_mailboxes` pairs each mailbox with its member in
 /// `notice_addresses`' order, a backup with its member, a mailbox where it first comes with that
 /// place's member, and `notice_addresses` is its projection for every purpose.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn t994_notice_mailboxes_pairs_each_mailbox_with_its_member(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (b, [owner, cards, bill]) = business(&mut db, 0x340).await;
@@ -1096,7 +1096,7 @@ fn waiver(launch: Option<&str>) -> server::PickWaiver {
 
 /// The shipped catalog stored; its first category's code and name.
 async fn a_category(db: &mut PgConnection) -> (String, String) {
-    askhava_catalog::api::load_embedded(db)
+    laftly_catalog::api::load_embedded(db)
         .await
         .expect("catalog");
     sqlx::query_as("SELECT code, name FROM catalog.category ORDER BY code LIMIT 1")
@@ -1117,7 +1117,7 @@ async fn fee_row(db: &mut PgConnection, (pick, b): (Uuid, Uuid), code: &str, cen
     )
     .bind(Uuid::new_v4())
     .bind(job)
-    .bind(askhava_quotes::api::card_digest(&text))
+    .bind(laftly_quotes::api::card_digest(&text))
     .bind(&text)
     .bind(code)
     .execute(&mut *db)
@@ -1172,7 +1172,7 @@ async fn waiver_rows(db: &mut PgConnection) -> i64 {
 /// T994 (PICK-037, FEE-045, D-6682): the server's own hook reads the stored $25, $75 and $199
 /// rows and a fee-free row of the notice's business, with the sent card's job type and town and
 /// the recipient's Confirm link; a fee row of another business gives no email; nothing written.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn t994_the_real_hook_reads_each_stored_fee_and_its_card(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (code, name) = a_category(&mut db).await;
@@ -1216,7 +1216,7 @@ impl SendChecks for Real {
         _: &mut PgConnection,
         _: Uuid,
         _: Uuid,
-    ) -> Result<bool, askhava_messaging::api::EmailError> {
+    ) -> Result<bool, laftly_messaging::api::EmailError> {
         Ok(false)
     }
 
@@ -1233,7 +1233,7 @@ impl SendChecks for Real {
         &self,
         db: &mut PgConnection,
         ask: PickEmailAsk,
-    ) -> Result<Option<PickEmail>, askhava_messaging::api::EmailError> {
+    ) -> Result<Option<PickEmail>, laftly_messaging::api::EmailError> {
         server::pick_email(db, ask, &self.0).await
     }
 }
@@ -1242,9 +1242,9 @@ impl SendChecks for Real {
 /// gives the owner, the "Confirm and billing" member and that member's backup each a Confirm link
 /// that acts only as their own member of the notice's business, only for its own pick and only
 /// before the "Accept by" end.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn t994_the_real_hook_binds_each_mailbox_to_its_own_member(pool: PgPool) {
-    use askhava_portals::api::{ActionKind, open_action_link, use_action_link};
+    use laftly_portals::api::{ActionKind, open_action_link, use_action_link};
     let mut db = pool.acquire().await.expect("connection");
     let (code, _) = a_category(&mut db).await;
     let (b, [owner, _, bill]) = business(&mut db, 0x3c0).await;
@@ -1283,7 +1283,7 @@ async fn t994_the_real_hook_binds_each_mailbox_to_its_own_member(pool: PgPool) {
 /// T994 (PICK-037, FEE-010 to FEE-012, D-478, D-6682): a $75 pick that is the business's free
 /// first win is emailed "tap Confirm" with no fee, decided as Confirm would and rolled back, so the
 /// win stays unused; with no launch setting there is no win and the email names $75.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn t994_a_free_first_win_is_told_no_fee_and_nothing_is_written(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (code, _) = a_category(&mut db).await;
@@ -1330,13 +1330,13 @@ async fn t994_a_free_first_win_is_told_no_fee_and_nothing_is_written(pool: PgPoo
 
 /// T994 (PICK-037, FEE-013, D-478, D-6682): a $75 pick by a homeowner whose earlier job with the
 /// business was a confirmed introduction is a repeat customer: the real hook names no fee.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn t994_a_repeat_customer_is_told_no_fee(pool: PgPool) {
-    use askhava_payments::api::{
+    use laftly_payments::api::{
         BusinessId, FeeJob, FeeMode, FeeQuote, PeriodJob, RecurringCap, Service, VisitTier,
         fee_at_pick,
     };
-    use askhava_portals::api::{ConfirmedPick, decide_at_confirm};
+    use laftly_portals::api::{ConfirmedPick, decide_at_confirm};
     use sqlx::Connection as _;
     let mut db = pool.acquire().await.expect("connection");
     let (code, _) = a_category(&mut db).await;
@@ -1414,7 +1414,7 @@ async fn consent_table(db: &mut PgConnection, away: bool) {
 /// L-1476, L-2088, D-7412 (CON-019, TXT-035): a consent that cannot be read at the send fails the
 /// notice for the queue to retry; it is never read as an unticked box, so no text is stored and no
 /// one gets the email instead. Once the read works the consented phone gets its text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_unreadable_consent_fails_the_notice_and_swaps_nothing_to_email(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (b, [owner, _, _]) = business(&mut db, 0xd0).await;
@@ -1443,9 +1443,9 @@ async fn an_unreadable_consent_fails_the_notice_and_swaps_nothing_to_email(pool:
 /// it needs fails (here the stored fee's table is away), so the notice task fails and is retried;
 /// a pick with no stored fee is still no email, and the same pick gets its email once the read
 /// works.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_real_hook_fails_on_a_read_error_and_is_none_only_with_no_fee(pool: PgPool) {
-    use askhava_messaging::api::EmailError;
+    use laftly_messaging::api::EmailError;
     let mut db = pool.acquire().await.expect("connection");
     let (code, _) = a_category(&mut db).await;
     let (b, _) = business(&mut db, 0x3e0).await;
@@ -1477,7 +1477,7 @@ async fn the_real_hook_fails_on_a_read_error_and_is_none_only_with_no_fee(pool: 
 }
 
 /// L-2089: both phones are refused, but they share one mailbox.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn refused_phones_count_one_new_fallback_per_mailbox(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let mailbox = Uuid::from_u128(0x610);
@@ -1505,9 +1505,9 @@ async fn refused_phones_count_one_new_fallback_per_mailbox(pool: PgPool) {
 
 /// L-3342, D-7412 (PICK-037, FEE-013): a ledger write that fails during the fee check's dry run is
 /// a failed read of the fee, so the notice task fails for the queue to retry, never "no email".
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn l3342_a_failed_ledger_write_in_the_fee_check_fails_the_pick_email(pool: PgPool) {
-    use askhava_messaging::api::EmailError;
+    use laftly_messaging::api::EmailError;
     let mut db = pool.acquire().await.expect("connection");
     let (code, _) = a_category(&mut db).await;
     let (b, _) = business(&mut db, 0x3f0).await;

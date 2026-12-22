@@ -7,28 +7,28 @@
 //! The old wait then applies nothing, Quotes ready's 3-day close counts from the move, and
 //! `intake`'s sender drops a stale no-quotes-yet text and sends the first-quote text with her link.
 
-use askhava_core::api::{Claimed, Guarded, IdSecret, WorkerId, brand, claim, finish};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
-    JobStart, JobTextKeys, JobTextSkip, JobTextStep, Opened, PublishedTerms, TextIn,
-    answer_text_pick, begin_job, job_text_step, parse_job_text, receive_text,
-};
-use askhava_jobs::api::{
-    JobRow, JobStatus, TEXT_KIND, TIMER_KIND, create, current, move_to, record_job_facts,
-    restart_timer, run_timer,
-};
-use askhava_licensing::api::LicenseKind;
-use askhava_ops::api::Actor;
-use askhava_picks::api::rules::Plan;
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::{
-    Format, Price, Quote, QuoteForm, QuoteRules, Submitted, confirm_quote_at, parse_quote,
-    submit_quote,
-};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::{Claimed, Guarded, IdSecret, WorkerId, brand, claim, finish};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
+    JobStart, JobTextKeys, JobTextSkip, JobTextStep, Opened, PublishedTerms, TextIn,
+    answer_text_pick, begin_job, job_text_step, parse_job_text, receive_text,
+};
+use laftly_jobs::api::{
+    JobRow, JobStatus, TEXT_KIND, TIMER_KIND, create, current, move_to, record_job_facts,
+    restart_timer, run_timer,
+};
+use laftly_licensing::api::LicenseKind;
+use laftly_ops::api::Actor;
+use laftly_picks::api::rules::Plan;
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::{
+    Format, Price, Quote, QuoteForm, QuoteRules, Submitted, confirm_quote_at, parse_quote,
+    submit_quote,
+};
 use secrecy::SecretString;
 use serde_json::Value;
 use sqlx::types::Uuid;
@@ -57,7 +57,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x54), &key(0x64), &url).expect("vault")
 }
 
@@ -171,7 +171,7 @@ async fn fire(pool: &PgPool, now: Timestamp) {
 /// TD-JOB-11 (JOB-009, TXT-016, D-1517): the first confirmed quote moves the Open job to Quotes
 /// ready at the quote's time with one `first_quote` event at the new version; a second quote and an
 /// edit move nothing and queue no second text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_11_the_first_quote_moves_the_job_once_with_one_text(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let id = open_job(&mut db).await;
@@ -191,7 +191,7 @@ async fn td_job_11_the_first_quote_moves_the_job_once_with_one_text(pool: PgPool
 }
 
 /// TD-JOB-11 (JOB-009, D-043): a quote in Awaiting confirm moves nothing and queues no text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_11_a_quote_after_the_pick_moves_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let id = open_job(&mut db).await;
@@ -213,7 +213,7 @@ async fn td_job_11_a_quote_after_the_pick_moves_nothing(pool: PgPool) {
 }
 
 /// TD-JOB-11 (JOB-009, R11): a quote row that fails to insert rolls the move and its text back.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_11_a_failing_quote_insert_rolls_the_move_back(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let id = open_job(&mut db).await;
@@ -239,7 +239,7 @@ async fn td_job_11_a_failing_quote_insert_rolls_the_move_back(pool: PgPool) {
 
 /// TD-JOB-11 (JOB-006, JOB-012, JOB-025): after the move the Open wait applies nothing, and the
 /// 3-day close counts from the move, not from the job's opening.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_11_the_old_wait_applies_nothing_and_three_days_count_from_the_move(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let id = open_job(&mut db).await;
@@ -259,7 +259,7 @@ async fn td_job_11_the_old_wait_applies_nothing_and_three_days_count_from_the_mo
 }
 
 /// TD-JOB-11 (JOB-025, D-807): a wait restarted after the move counts its 3 days from the restart.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_11_a_restarted_wait_moves_the_three_day_close(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let id = open_job(&mut db).await;
@@ -275,7 +275,7 @@ async fn td_job_11_a_restarted_wait_moves_the_three_day_close(pool: PgPool) {
 
 /// TD-JOB-11 (JOB-004, JOB-009): two first quotes at once make one move and one text, run after
 /// run.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_11_two_first_quotes_at_once_move_once(pool: PgPool) {
     for _ in 0..6 {
         let mut db = pool.acquire().await.expect("db");
@@ -298,7 +298,7 @@ async fn td_job_11_two_first_quotes_at_once_move_once(pool: PgPool) {
 
 /// TD-JOB-11 (JOB-009, PICK-006, D-149): an AI-read quote moves nothing until the business
 /// confirms it; the confirm moves the job and queues the one text, and a second confirm adds none.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_11_an_ai_read_quote_moves_the_job_only_on_confirm(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let id = open_job(&mut db).await;
@@ -342,7 +342,7 @@ async fn her_open_job(db: &mut PgConnection, phone: &str, sent: Timestamp) -> (U
     let Ok(Opened::Created(job)) = begin_job(db, &start).await else {
         panic!("a new job");
     };
-    askhava_catalog::api::load_embedded(db)
+    laftly_catalog::api::load_embedded(db)
         .await
         .expect("catalog");
     let types = ["leak repair".to_owned()];
@@ -373,7 +373,7 @@ fn text_in(contact: Uuid, words: &str, at: Timestamp) -> TextIn<'_> {
 
 /// TD-JOB-11 (JOB-011, TXT-016, JOB-006, SEC-037): a No quotes yet job moves on its first quote;
 /// its stale no-quotes-yet text is dropped and the first-quote text goes once, with her link.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_11_a_no_quotes_yet_job_moves_and_its_stale_text_is_dropped(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (her, id) = her_open_job(&mut db, "+19285550151", hours(30)).await;
@@ -419,7 +419,7 @@ async fn td_job_11_a_no_quotes_yet_job_moves_and_its_stale_text_is_dropped(pool:
 
 /// TD-PICK-40's path (PICK-016, D-1517): after two quotes, with no manual move, "2 YES" gets the
 /// Terms line and the repeat picks the second quote.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_40_two_yes_is_taken_after_two_quotes_with_no_manual_move(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (her, id) = her_open_job(&mut db, "+19285550152", ts(DAY)).await;

@@ -9,7 +9,7 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use askhava_core::api::Settings;
+use laftly_core::api::Settings;
 use secrecy::SecretString;
 
 use super::adapter_config::stand_in;
@@ -35,7 +35,7 @@ fn key(action: &str, id: &str) -> IdempotencyKey {
 
 /// A fresh directory for one case.
 fn fresh_dir(case: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("askhava-t275-{case}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("laftly-t275-{case}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -312,17 +312,17 @@ fn stand_in_config(port: u16) -> TwilioConfig {
     let base = format!("http://127.0.0.1:{port}/twilio");
     let numbers: Vec<String> = (0..10).map(|i| format!("+1500555{:04}", 100 + i)).collect();
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "ci"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
-        ("ASKHAVA_TWILIO_ACCOUNT_SID", SID),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_APP_ENV", "ci"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_TWILIO_ACCOUNT_SID", SID),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_NUMBERS", &numbers.join(",")),
-        ("ASKHAVA_TWILIO_BASE_URL", &base),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", &base),
+        ("LAFTLY_MASKED_NUMBERS", &numbers.join(",")),
+        ("LAFTLY_TWILIO_BASE_URL", &base),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", &base),
     ]
     .iter()
     .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))

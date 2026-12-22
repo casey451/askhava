@@ -9,40 +9,6 @@ use std::collections::BTreeSet;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 
-use askhava_adapters::api::{
-    AdapterError, AdapterMode, Charge, IdempotencyKey, IntentMetadata, MaskedPool, PaymentIntent,
-    PaymentsAdapter, TwilioConfig,
-};
-use askhava_businesses::api::{AccountStatus, add_owner};
-use askhava_core::api::{
-    Claimed, ClientIpPolicy, Guarded, MIGRATOR, ManualClock, Settings, WorkerId, claim,
-};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{Answer, TextIn, receive_text, record_answer};
-use askhava_jobs::api::{
-    CHECK_IN_KIND, JobStatus, PAYMENT_RETURNED_KIND, TEXT_KIND, TIMER_KIND, create, current,
-    move_to, record_job_facts, run_timer,
-};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_ops::api::{
-    Actor, NewAlert, Severity, Switch, acknowledge_alert, check_safe_mode, raise_alert,
-    record_push, set_switch,
-};
-use askhava_payments::api::{
-    BusinessId, EntryKind, IntentStripe, LATE_KIND, LedgerEntry, NewEntry, PickNow, Press,
-    STRIPE_WEBHOOK_PATH, StripeAccount, StripeWebhook, confirm_and_pay, ensure_customer,
-    ledger_append, no_fee_release, run_charge_check, stripe_webhook_routes,
-};
-use askhava_picks::api::{
-    BUSINESS_NOTICE_KIND, Backup, ConfirmMove, HELD_LONG_ALERT, HELD_SUCCESS_KIND, PagePick,
-    PendingEnd, Released, Settled, confirm_move, end_pending, is_released, page_pick,
-    payment_returned, run_payment_returned, settle,
-};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::{
-    CardBusiness, CardJob, Format, OfferTown, Price, Quote, QuoteForm, QuoteRules, Submitted,
-    parse_quote, send_cards, submit_quote,
-};
 use axum::body::Body;
 use axum::extract::ConnectInfo;
 use axum::http::{Request, StatusCode};
@@ -51,6 +17,40 @@ use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{
+    AdapterError, AdapterMode, Charge, IdempotencyKey, IntentMetadata, MaskedPool, PaymentIntent,
+    PaymentsAdapter, TwilioConfig,
+};
+use laftly_businesses::api::{AccountStatus, add_owner};
+use laftly_core::api::{
+    Claimed, ClientIpPolicy, Guarded, MIGRATOR, ManualClock, Settings, WorkerId, claim,
+};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{Answer, TextIn, receive_text, record_answer};
+use laftly_jobs::api::{
+    CHECK_IN_KIND, JobStatus, PAYMENT_RETURNED_KIND, TEXT_KIND, TIMER_KIND, create, current,
+    move_to, record_job_facts, run_timer,
+};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_ops::api::{
+    Actor, NewAlert, Severity, Switch, acknowledge_alert, check_safe_mode, raise_alert,
+    record_push, set_switch,
+};
+use laftly_payments::api::{
+    BusinessId, EntryKind, IntentStripe, LATE_KIND, LedgerEntry, NewEntry, PickNow, Press,
+    STRIPE_WEBHOOK_PATH, StripeAccount, StripeWebhook, confirm_and_pay, ensure_customer,
+    ledger_append, no_fee_release, run_charge_check, stripe_webhook_routes,
+};
+use laftly_picks::api::{
+    BUSINESS_NOTICE_KIND, Backup, ConfirmMove, HELD_LONG_ALERT, HELD_SUCCESS_KIND, PagePick,
+    PendingEnd, Released, Settled, confirm_move, end_pending, is_released, page_pick,
+    payment_returned, run_payment_returned, settle,
+};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::{
+    CardBusiness, CardJob, Format, OfferTown, Price, Quote, QuoteForm, QuoteRules, Submitted,
+    parse_quote, send_cards, submit_quote,
+};
 use secrecy::SecretString;
 use serde_json::json;
 use sha2::Sha256;
@@ -89,7 +89,7 @@ fn hours(n: i64) -> Timestamp {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x63), &key(0x66), &url).expect("vault")
 }
 
@@ -101,7 +101,7 @@ fn masked() -> MaskedPool {
         MASKED_NUMBERS=+15005550100"
         .split_whitespace()
         .filter_map(|kv| kv.split_once('='))
-        .map(|(k, v)| (format!("ASKHAVA_{k}"), v.to_owned()))
+        .map(|(k, v)| (format!("LAFTLY_{k}"), v.to_owned()))
         .collect();
     let settings = Settings::from_pairs(pairs.clone()).expect("settings");
     TwilioConfig::from_settings(&settings, pairs)
@@ -244,14 +244,14 @@ fn quote() -> Quote {
 /// in Awaiting confirm: `(business, job, pick)`.
 async fn picked(pool: &PgPool) -> (Uuid, Uuid, Uuid) {
     let mut db = pool.acquire().await.expect("db");
-    let business = askhava_businesses::api::create(&mut db, false, now()).await;
+    let business = laftly_businesses::api::create(&mut db, false, now()).await;
     let business = business.expect("business");
     add_owner(&mut db, business, Uuid::new_v4(), now())
         .await
         .expect("owner");
     let job = create(&mut db, now(), false, Actor::System).await;
     let job = job.expect("job");
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     let types = ["AC not cooling".to_owned()];
@@ -1145,8 +1145,8 @@ async fn payment_handoff_replay_cannot_change_a_restarted_wait(pool: PgPool) {
 /// even on a bare connection where later statements can still succeed.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn unreadable_free_decision_keeps_the_pick_pending(pool: PgPool) {
-    use askhava_payments::api::{ChargeError, PaymentHold, payment_held};
-    use askhava_picks::api::PicksError;
+    use laftly_payments::api::{ChargeError, PaymentHold, payment_held};
+    use laftly_picks::api::PicksError;
     use sqlx::Connection as _;
 
     let (business, job, pick) = picked(&pool).await;

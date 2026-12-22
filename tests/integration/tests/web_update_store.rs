@@ -1,18 +1,18 @@
 //! T892 / INT-050, TXT-018, TXT-034, INT-038; D-5995, D-5997, D-6037, D-6039.
 //! No assigned TD row. PostgreSQL, real verified web session; fake data only.
 //! T892 public state/store API; outbox assertions use the fixture baseline (D-6311).
-use askhava_intake::api::rules::{AgeStop, Inbound, Settings};
-use askhava_intake::api::{
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use laftly_intake::api::rules::{AgeStop, Inbound, Settings};
+use laftly_intake::api::{
     ChatError, ChatIn, ChatSettings, Checked, CodeStep, TextIn, WebUpdateMark as Mark,
     chat_message, check_code, has_web_update_mark, mark_web_update, send_code, start_chat,
     stop_if_under_18_for_page, store_web_update_address,
 };
-use askhava_integration::set_app_role;
-use askhava_messaging::api::{Language, UpdateChannel, update_channel};
-use askhava_privacy::api::{Vault, read_conversation_for_pick_code, read_update_address};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
+use laftly_integration::set_app_role;
+use laftly_messaging::api::{Language, UpdateChannel, update_channel};
+use laftly_privacy::api::{Vault, read_conversation_for_pick_code, read_update_address};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
@@ -39,7 +39,7 @@ fn secret() -> SecretString {
 /// Fake vault keys.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x31), &key(0x32), &url).expect("vault")
 }
 /// Fixture clock.
@@ -249,7 +249,7 @@ async fn opened(db: &mut PgConnection, contact: Uuid, typed: &str) {
     );
 }
 /// Asked and closed are durable, once-only; a later ask cannot reopen 11a.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn asked_and_closed_once_per_request(mut db: Db) {
     let (id, _, contact, baseline) = fixture(&mut db, 81).await;
     once(&mut db, id, Mark::Asked, 1).await;
@@ -265,7 +265,7 @@ async fn asked_and_closed_once_per_request(mut db: Db) {
     assert_eq!(outbox(&mut db, contact).await, baseline);
 }
 /// The Email prompt is distinguished from the Both prompt, and a retry is a no-op.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn email_prompt_for_email_once(mut db: Db) {
     let (id, _, contact, baseline) = fixture(&mut db, 82).await;
     once(&mut db, id, Mark::Asked, 1).await;
@@ -274,7 +274,7 @@ async fn email_prompt_for_email_once(mut db: Db) {
     assert_eq!(outbox(&mut db, contact).await, baseline);
 }
 /// D-6039: the Both prompt is independently persisted and read back.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn email_prompt_for_both_once(mut db: Db) {
     let (id, _, contact, baseline) = fixture(&mut db, 83).await;
     once(&mut db, id, Mark::Asked, 1).await;
@@ -283,7 +283,7 @@ async fn email_prompt_for_both_once(mut db: Db) {
     assert_eq!(outbox(&mut db, contact).await, baseline);
 }
 /// The first bad email is remembered once; it is distinct from the closed state.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn bad_address_marker_once(mut db: Db) {
     let (id, _, contact, baseline) = fixture(&mut db, 84).await;
     once(&mut db, id, Mark::Asked, 1).await;
@@ -293,7 +293,7 @@ async fn bad_address_marker_once(mut db: Db) {
     assert_eq!(outbox(&mut db, contact).await, baseline);
 }
 /// One extra Text-unavailable reply is recorded, not a second reminder or an outbox row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn text_unavailable_marker_once(mut db: Db) {
     let (id, _, contact, baseline) = fixture(&mut db, 85).await;
     once(&mut db, id, Mark::Asked, 1).await;
@@ -302,7 +302,7 @@ async fn text_unavailable_marker_once(mut db: Db) {
     assert_eq!(outbox(&mut db, contact).await, baseline);
 }
 /// A store commits exactly the three required writes; both seals decrypt to the typed address.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn email_store_commits_three_writes(mut db: Db) {
     let (_, _, contact, baseline) = fixture(&mut db, 86).await;
     assert_eq!(rows(&mut db, contact).await, (0, 0, 0));
@@ -314,7 +314,7 @@ async fn email_store_commits_three_writes(mut db: Db) {
     opened(&mut db, contact, ADDRESS).await;
 }
 /// Rolling the caller's transaction back removes all three writes, not merely the addresses.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn caller_rollback_removes_all_three_writes(mut db: Db) {
     let (_, _, contact, baseline) = fixture(&mut db, 87).await;
     let mut tx = db.begin().await.expect("caller transaction");
@@ -325,7 +325,7 @@ async fn caller_rollback_removes_all_three_writes(mut db: Db) {
     assert_eq!(outbox(&mut db, contact).await, baseline);
 }
 /// Invalid shapes must not write even a channel row, before or after caller commit.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn malformed_addresses_store_nothing(mut db: Db) {
     let (_, _, contact, baseline) = fixture(&mut db, 88).await;
     let mut tx = db.begin().await.expect("caller transaction");
@@ -352,7 +352,7 @@ async fn malformed_addresses_store_nothing(mut db: Db) {
     assert_eq!(outbox(&mut db, contact).await, baseline);
 }
 /// Email then Both replaces the address in both tables, with one latest channel per contact.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn latest_explicit_channel_and_address_win(mut db: Db) {
     let (_, _, contact, baseline) = fixture(&mut db, 89).await;
     for (typed, channel, minute) in [
@@ -372,7 +372,7 @@ async fn latest_explicit_channel_and_address_win(mut db: Db) {
     opened(&mut db, contact, REPLACEMENT).await;
 }
 /// Under-13 page age stop deletes both stored addresses without queuing a homeowner text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn under_13_page_stop_purges_both_addresses(mut db: Db) {
     let (request, session, contact, baseline) = fixture(&mut db, 90).await;
     let mut tx = db.begin().await.expect("caller transaction");
@@ -412,7 +412,7 @@ async fn store_audits(db: &mut PgConnection, contact: Uuid) -> i64 {
 }
 
 /// D-6322: reject nonliteral inputs without audit; trim and lowercase a valid literal.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn literal_address_and_text_only(mut db: Db) {
     let (_, _, contact, baseline) = fixture(&mut db, 91).await;
     let before = store_audits(&mut db, contact).await;
@@ -519,7 +519,7 @@ async fn snapshot(
 }
 
 /// K08: an error on the last write must not commit the earlier writes or their audits.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn late_failure_rolls_back_and_retry_succeeds(mut db: Db) {
     let (_, _, contact, baseline) = fixture(&mut db, 92).await;
     let mut tx = db.begin().await.expect("caller transaction");
@@ -540,7 +540,7 @@ async fn late_failure_rolls_back_and_retry_succeeds(mut db: Db) {
     .await;
     assert!(matches!(
         result,
-        Err(askhava_intake::api::IntakeError::Vault)
+        Err(laftly_intake::api::IntakeError::Vault)
     ));
     let landed: Uuid =
         sqlx::query_scalar("SELECT id FROM privacy.update_email WHERE contact_id = $1")
@@ -569,7 +569,7 @@ async fn late_failure_rolls_back_and_retry_succeeds(mut db: Db) {
 }
 
 /// A missing request cannot acquire a marker or create a row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn missing_request_does_not_mark(mut db: Db) {
     let (_, _, contact, baseline) = fixture(&mut db, 93).await;
     let missing = Uuid::from_u128(0x892f_ffff);

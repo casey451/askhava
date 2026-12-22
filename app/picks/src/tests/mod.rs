@@ -1,4 +1,4 @@
-//! In-crate tests for `askhava-picks`.
+//! In-crate tests for `laftly-picks`.
 
 mod confirm;
 mod confirm_hold_away;

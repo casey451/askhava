@@ -3,7 +3,7 @@
 //!
 //! [`routes`] adds two POST routes, [`INBOUND_PATH`] and [`STATUS_PATH`]. Each takes only a
 //! delivery whose `X-Twilio-Signature` passed `adapters::api::verify_webhook` over
-//! `ASKHAVA_PUBLIC_BASE_URL` plus the route path and query (Twilio signs the full public URL it
+//! `LAFTLY_PUBLIC_BASE_URL` plus the route path and query (Twilio signs the full public URL it
 //! posted to); any other gets 403 and one log line (vendor and reason only). A checked delivery
 //! is answered 200 whatever the outcome, except 500 on a database error, so Twilio retries only
 //! then; the whole delivery is one transaction, so a retry finds nothing half done. Any other
@@ -81,25 +81,31 @@
 
 use std::sync::Arc;
 
-use askhava_adapters::api::{Delivery, VerifiedWebhook, WebhookVendor, refuse, verify_webhook};
-use askhava_businesses::api::{
+use axum::body::Bytes;
+use axum::extract::State;
+use axum::http::{HeaderMap, StatusCode, Uri};
+use axum::routing::post;
+use axum::{Extension, Router};
+use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{Delivery, VerifiedWebhook, WebhookVendor, refuse, verify_webhook};
+use laftly_businesses::api::{
     AUTO_REPLY_TEMPLATE, BusinessesError, ConsentError, auto_reply_due, phone_standing,
     phone_stopped, public_names,
 };
-use askhava_calls::api::{CallsError, link_pin, link_reply, safety_switch};
-use askhava_core::api::{Clock, Environment, NewTask, enqueue as enqueue_task};
-use askhava_intake::api::StartResult;
-use askhava_intake::api::rules::{
+use laftly_calls::api::{CallsError, link_pin, link_reply, safety_switch};
+use laftly_core::api::{Clock, Environment, NewTask, enqueue as enqueue_task};
+use laftly_intake::api::StartResult;
+use laftly_intake::api::rules::{
     Check, Inbound, Settings as IntakeSettings, check, safety_call_trigger, wanted_language,
 };
-use askhava_intake::api::{
+use laftly_intake::api::{
     Admission, Handled, IntakeError, LimitError, MAX_PICTURES, RawReply, Reply, SafetyCallAsk,
     SharedAi, TextIn, admit_new_request, answer_opted_out_pick, business_help,
     count_emergency_request, enqueue_safety_call, handing_off, hides_as_address, list_ask,
     name_address_open, note_help, note_picture_text, on_opt_out, on_start, open_request_jobs,
     pause_on_repeat_cancel, queue_picture_text, receive_raw_reply, run_ai_turn,
 };
-use askhava_messaging::api::{
+use laftly_messaging::api::{
     APP_OPT_OUT_WORDS, Detected, EmergencyFacts, FollowUp, HelpSettings, InboundText, InboxError,
     Language, ModeStateError, NewText, OutboxError, Outcome, PROVIDER_OPT_OUT_WORDS,
     ProviderKeyword, RESUBSCRIBE_WORDS, Relation, SendingNumber, detect_opt_out, emergency_plan,
@@ -107,22 +113,16 @@ use askhava_messaging::api::{
     queue_paused_safety, raise_emergency, receive_inbound, receive_status, render, reply_to_help,
     sender_line, spanish_switch,
 };
-use askhava_ops::api::{
+use laftly_ops::api::{
     Actor, AuditEntry, BannerBy, Change, NewAlert, OpsError, Severity, Switch, audit, is_paused,
     raise_alert, show_banner,
 };
-use askhava_picks::api::rules::read_text_pick;
-use askhava_privacy::api::{
+use laftly_picks::api::rules::read_text_pick;
+use laftly_privacy::api::{
     CommonWords, Inbound as Read, InboundWords, Known, NameMemory, NewContact, REMOVED,
     ScrubbedText, Vault, VaultError, find_by_phone, read_inbound, read_inbound_for, store_contact,
 };
-use askhava_quotes::api::{QuotesError, quoted_prices};
-use axum::body::Bytes;
-use axum::extract::State;
-use axum::http::{HeaderMap, StatusCode, Uri};
-use axum::routing::post;
-use axum::{Extension, Router};
-use jiff::{SignedDuration, Timestamp};
+use laftly_quotes::api::{QuotesError, quoted_prices};
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::types::Uuid;
@@ -158,7 +158,7 @@ pub struct Webhooks {
     pub pool: PgPool,
     /// The injected clock (D-863).
     pub clock: Arc<dyn Clock>,
-    /// `ASKHAVA_PUBLIC_BASE_URL`, no trailing slash (`core::api::Settings::public_base_url`).
+    /// `LAFTLY_PUBLIC_BASE_URL`, no trailing slash (`core::api::Settings::public_base_url`).
     pub public_base: String,
     /// The Twilio auth token, the webhook signing secret (SEC-016).
     pub auth_token: SecretString,
@@ -369,7 +369,7 @@ async fn in_transaction(h: &Webhooks, hook: &VerifiedWebhook, kind: Kind) -> Ste
 }
 
 /// The most [`count_emergency`] may add to an emergency delivery's answer, well inside the
-/// 10-second floor of `ASKHAVA_REQUEST_TIMEOUT_SECS`, so a flood's pool or `REQUESTS_ALL` row
+/// 10-second floor of `LAFTLY_REQUEST_TIMEOUT_SECS`, so a flood's pool or `REQUESTS_ALL` row
 /// wait never turns the 911 text's 200 into a timeout (INT-002, D-3615).
 const EMERGENCY_COUNT_LIMIT: std::time::Duration = std::time::Duration::from_secs(2);
 
@@ -1441,10 +1441,10 @@ async fn receive_locked(
     now: Timestamp,
 ) -> Result<Option<Uuid>, InboxError> {
     if let Some(from) = field(hook, "From") {
-        askhava_messaging::api::lock_inbound_sender(
+        laftly_messaging::api::lock_inbound_sender(
             db,
             &h.vault,
-            askhava_messaging::api::InboundDelivery::Webhook,
+            laftly_messaging::api::InboundDelivery::Webhook,
             from,
         )
         .await?;

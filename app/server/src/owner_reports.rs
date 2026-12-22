@@ -15,16 +15,6 @@
 
 use std::sync::Arc;
 
-use askhava_core::api::{Clock, Settings, SystemClock, arizona_time};
-use askhava_portals::api::{
-    CookieJar, CsrfField, CsrfForm, ExpenseAnswer, ExpenseForm, LinesError, MinutesForm,
-    MinutesNotice, OWNER_EXPENSE_ROUTE, OWNER_INTAKE_REPORT_ROUTE, OWNER_MONEY_CSV_ROUTE,
-    OWNER_MONEY_ROUTE, OWNER_SCORECARD_MINUTES_ROUTE, OWNER_SCORECARD_ROUTE, OwnerAction,
-    OwnerAuthError, OwnerToolError, ScorecardInputs, ScorecardLines, StepUpScreen, WebSecurity,
-    csrf_token, intake_report_page, money_view_csv_file, money_view_page, month_start, no_store,
-    owner_record_minutes, owner_scorecard_page, owner_step_up_page, post_expense,
-    refuse_cross_site, require_owner_step_up,
-};
 use axum::Router;
 use axum::extract::{Extension, FromRef, Query, State};
 use axum::http::{StatusCode, header};
@@ -33,6 +23,16 @@ use axum::response::{Html, IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::{Clock, Settings, SystemClock, arizona_time};
+use laftly_portals::api::{
+    CookieJar, CsrfField, CsrfForm, ExpenseAnswer, ExpenseForm, LinesError, MinutesForm,
+    MinutesNotice, OWNER_EXPENSE_ROUTE, OWNER_INTAKE_REPORT_ROUTE, OWNER_MONEY_CSV_ROUTE,
+    OWNER_MONEY_ROUTE, OWNER_SCORECARD_MINUTES_ROUTE, OWNER_SCORECARD_ROUTE, OwnerAction,
+    OwnerAuthError, OwnerToolError, ScorecardInputs, ScorecardLines, StepUpScreen, WebSecurity,
+    csrf_token, intake_report_page, money_view_csv_file, money_view_page, month_start, no_store,
+    owner_record_minutes, owner_scorecard_page, owner_step_up_page, post_expense,
+    refuse_cross_site, require_owner_step_up,
+};
 use serde::Deserialize;
 use sqlx::{PgConnection, PgPool};
 
@@ -55,7 +55,7 @@ impl ReportSettings {
     ///
     /// # Errors
     ///
-    /// [`LinesError`] when the `ASKHAVA_SCORECARD_*` lines do not parse (a swapped pair).
+    /// [`LinesError`] when the `LAFTLY_SCORECARD_*` lines do not parse (a swapped pair).
     pub fn from_settings(settings: &Settings) -> Result<Self, LinesError> {
         Ok(Self {
             set_aside: settings.sales_tax_set_aside_basis_points(),
@@ -87,7 +87,7 @@ impl Default for ReportSettings {
     fn default() -> Self {
         Self {
             set_aside: Settings::DEFAULT_SET_ASIDE_BASIS_POINTS,
-            golden_target: askhava_core::api::DEFAULT_GOLDEN_TARGET_PERCENT,
+            golden_target: laftly_core::api::DEFAULT_GOLDEN_TARGET_PERCENT,
             lines: ScorecardLines::from_pairs(Settings::default_scorecard_lines()).unwrap_or_else(
                 |_| unreachable!("the default lines parse (scorecard_lines tests)"),
             ),

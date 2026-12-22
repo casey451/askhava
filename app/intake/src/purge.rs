@@ -13,7 +13,7 @@
 //! [`REQUEST_PURGE_KIND`] 180 days after it ended (D-1799). Consent records and terms acceptances
 //! are never deleted here (CON-022, PRIV-010, D-492).
 //!
-//! [`PURGE_KIND`]: askhava_privacy::api::PURGE_KIND
+//! [`PURGE_KIND`]: laftly_privacy::api::PURGE_KIND
 //!
 //! Decide and clear are one transaction under the retention lock order (D-1839, second audit B03,
 //! `docs/architecture.md` section 8): (1) the retention advisory key, exclusive
@@ -36,15 +36,15 @@
 //! alert (`alert_if_last`); a dead-lettered complaint hold event does not yet (D-2152), so a
 //! purge it keeps back repeats hourly, keeping the details, until it is cleared.
 
-use askhava_businesses::api::COMPLAINT_HOLD_KIND;
-use askhava_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue, unfinished};
-use askhava_jobs::api::PURGE_DUE_KIND;
-use askhava_privacy::api::{
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
+use laftly_businesses::api::COMPLAINT_HOLD_KIND;
+use laftly_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue, unfinished};
+use laftly_jobs::api::PURGE_DUE_KIND;
+use laftly_privacy::api::{
     PURGE_KIND, PurgeStage, RECHECK_KIND, any_held, lock_retention_for_purge, purge_contact,
     purge_target,
 };
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use serde_json::json;
 use sqlx::types::Uuid;
 use sqlx::{Acquire, PgConnection, PgPool};
@@ -310,7 +310,7 @@ pub async fn jobs_of_contact(
     .map_err(|_| crate::models::IntakeError::Database)
 }
 
-/// The [`PURGE_KIND`](askhava_privacy::api::PURGE_KIND) handler at the wall clock: [`run_purge_at`].
+/// The [`PURGE_KIND`](laftly_privacy::api::PURGE_KIND) handler at the wall clock: [`run_purge_at`].
 ///
 /// # Errors
 /// As [`run_purge_at`].
@@ -318,7 +318,7 @@ pub async fn run_purge(pool: PgPool, task: Claimed) -> Result<(), HandlerError> 
     run_purge_at(pool, task, Timestamp::now()).await
 }
 
-/// PRIV-007, PRIV-008, D-2641: the [`PURGE_KIND`](askhava_privacy::api::PURGE_KIND) handler at
+/// PRIV-007, PRIV-008, D-2641: the [`PURGE_KIND`](laftly_privacy::api::PURGE_KIND) handler at
 /// `now` (the worker's clock); safe to run twice.
 ///
 /// # Errors

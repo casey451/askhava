@@ -10,7 +10,7 @@
 //!   late run or a worker back from downtime checks every hour in turn and skips none (D-4435).
 //!   It raises SEC-047's pushed High spike alert once per reader-purpose and hour (an
 //!   unregistered purpose already alerts at the read itself).
-//! - [`VOLUME_CHECK_KIND`], daily: `ops::api::check_volume` with `ASKHAVA_DB_VOLUME_BYTES`, Low
+//! - [`VOLUME_CHECK_KIND`], daily: `ops::api::check_volume` with `LAFTLY_DB_VOLUME_BYTES`, Low
 //!   alert from 70%, High from 85% (OPS-052). [`register`] refuses a missing volume setting in
 //!   test and live, naming the key; in dev and Ci the check raises nothing.
 //!
@@ -20,11 +20,11 @@
 use std::io;
 use std::sync::Arc;
 
-use askhava_core::api::{
+use jiff::Timestamp;
+use laftly_core::api::{
     Clock, Environment, HandlerError, NewTask, Registry, Settings, TaskError, enqueue,
     has_live_task, missing_task_hour,
 };
-use jiff::Timestamp;
 use serde_json::json;
 use sqlx::{PgConnection, PgPool};
 
@@ -33,7 +33,7 @@ pub const READ_CHECK_KIND: &str = "privacy.read_rate_check";
 /// The `core.task` kind of the daily database-volume check (OPS-052).
 pub const VOLUME_CHECK_KIND: &str = "ops.volume_check";
 /// The setting holding the volume's size in bytes.
-const VOLUME_KEY: &str = "ASKHAVA_DB_VOLUME_BYTES";
+const VOLUME_KEY: &str = "LAFTLY_DB_VOLUME_BYTES";
 /// Seconds in an hour: the read check's period.
 const HOUR: i64 = 3600;
 /// Seconds in a day: the volume check's period.
@@ -48,7 +48,7 @@ const MALFORMED: HandlerError = HandlerError("a read check task holds no hour");
 ///
 /// # Errors
 ///
-/// `ASKHAVA_DB_VOLUME_BYTES` missing in test or live, naming the key only.
+/// `LAFTLY_DB_VOLUME_BYTES` missing in test or live, naming the key only.
 pub fn register(
     registry: &mut Registry,
     settings: &Settings,
@@ -156,7 +156,7 @@ pub async fn run_read_check(pool: &PgPool, hour: i64) -> Result<(), HandlerError
     )
     .await
     .map_err(|_| DB_FAILED)?;
-    askhava_privacy::api::check_read_rates(&mut conn, start(hour)?)
+    laftly_privacy::api::check_read_rates(&mut conn, start(hour)?)
         .await
         .map(|_| ())
         .map_err(|_| DB_FAILED)
@@ -183,7 +183,7 @@ pub async fn run_volume_check(
     let Some(volume) = volume else {
         return Ok(());
     };
-    askhava_ops::api::check_volume(&mut conn, volume)
+    laftly_ops::api::check_volume(&mut conn, volume)
         .await
         .map(|_| ())
         .map_err(|_| DB_FAILED)

@@ -7,19 +7,19 @@
 
 use std::sync::{Mutex, PoisonError};
 
-use askhava_adapters::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{
     AdapterError, Charge, Email, EmailAdapter, IdempotencyKey, PaymentIntent, PaymentsAdapter,
 };
-use askhava_businesses::api::{SignUpForm, add_owner, create, sign_up, signup_mailbox};
-use askhava_core::api::brand;
-use askhava_licensing::api::ClassMap;
-use askhava_messaging::api::{
+use laftly_businesses::api::{SignUpForm, add_owner, create, sign_up, signup_mailbox};
+use laftly_core::api::brand;
+use laftly_licensing::api::ClassMap;
+use laftly_messaging::api::{
     CODE_MARK, DailyLimit, MAILBOX_CODE_TEMPLATE, MailboxCodeSender, MailboxKind,
 };
-use askhava_portals::api::{
+use laftly_portals::api::{
     LINKS_PER_LIFE, PortalsError, SignInAddress, SignInMail, send_sign_in_link,
 };
-use jiff::{SignedDuration, Timestamp};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -90,7 +90,7 @@ async fn stored_links(db: &mut PgConnection) -> i64 {
 }
 
 /// SEC-004, BIZ-040: one stored link on the brand's site goes to the owner's own address.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_link_is_stored_and_sent_to_the_owner(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let owner = owned(&mut db).await;
@@ -111,7 +111,7 @@ async fn a_link_is_stored_and_sent_to_the_owner(pool: PgPool) {
 }
 
 /// SEC-004: a mailbox that is not a current member of the business gets nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn no_link_for_a_mailbox_that_is_not_a_member(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let owner = owned(&mut db).await;
@@ -128,7 +128,7 @@ async fn no_link_for_a_mailbox_that_is_not_a_member(pool: PgPool) {
 }
 
 /// D-1725, D-1837: no more links once `LINKS_PER_LIFE` went in `LINK_LIFE`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn no_link_past_the_cap(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let owner = owned(&mut db).await;
@@ -167,7 +167,7 @@ impl PaymentsAdapter for FakeStripe {
 }
 
 /// BIZ-040: the mailbox `sign_up` stored is the one answered; an unknown business is refused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn signup_mailbox_answers_the_stored_mailbox(pool: PgPool) {
     let map = ClassMap::load("commercial_only: []\nclasses: []\n", CATS).expect("catalog");
     let form = SignUpForm {
@@ -223,7 +223,7 @@ async fn stored_rows(db: &mut PgConnection) -> Vec<String> {
 }
 
 /// BIZ-040, SEC-018: one email holding the code; a repeat of the same send is nothing more.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_code_goes_once_to_the_address(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let mail = RecordingMail::default();
@@ -250,7 +250,7 @@ async fn the_code_goes_once_to_the_address(pool: PgPool) {
 }
 
 /// SEC-026, PRIV-016: a refused send leaves a row holding `CODE_MARK`, never the code.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_refused_send_stores_only_the_mark(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let mail = RecordingMail {

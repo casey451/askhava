@@ -50,7 +50,7 @@ def _fetch(token: str) -> dict:
             "Authorization": f"Bearer {token}",
             "anthropic-beta": "oauth-2025-04-20",
             "Accept": "application/json",
-            "User-Agent": "askhava-runner-pacing/1",
+            "User-Agent": "laftly-runner-pacing/1",
         },
     )
     with urllib.request.urlopen(request, timeout=20) as response:  # noqa: S310 (fixed https URL)

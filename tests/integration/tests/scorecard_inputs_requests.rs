@@ -4,16 +4,16 @@
 //! source, a text request counts as "text", and the readers without a trade count only the job
 //! IDs they are passed. Fake IDs, codes and times only; no contact detail is planted.
 
-use askhava_businesses::api::{
-    SignupRoutes, SignupSource, complaints_for_jobs, create, signup_routes, signups_by_source,
-};
-use askhava_calls::api::{CallsAnswered, calls_answered};
-use askhava_intake::api::{
-    CardApprovals, SourceCount, StopCount, cards_approved, intake_completion, requests_by_source,
-};
-use askhava_jobs::api::{TradeJobs, WeekRequests, jobs_by_trade, requests_per_week};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_businesses::api::{
+    SignupRoutes, SignupSource, complaints_for_jobs, create, signup_routes, signups_by_source,
+};
+use laftly_calls::api::{CallsAnswered, calls_answered};
+use laftly_intake::api::{
+    CardApprovals, SourceCount, StopCount, cards_approved, intake_completion, requests_by_source,
+};
+use laftly_jobs::api::{TradeJobs, WeekRequests, jobs_by_trade, requests_per_week};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -100,7 +100,7 @@ async fn answer(
     .expect("answer");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn ops_039_requests_per_week_and_jobs_by_trade(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let t = from();
@@ -135,7 +135,7 @@ async fn ops_039_requests_per_week_and_jobs_by_trade(pool: PgPool) {
     );
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn int_047_requests_count_by_source_and_completion_by_step(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let t = from();
@@ -181,7 +181,7 @@ async fn int_047_requests_count_by_source_and_completion_by_step(pool: PgPool) {
     assert_eq!(done.stopped_at, vec![stop("zip_asks", 2), stop("none", 1)]);
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn ops_039_cards_approved_without_an_edit_count_only_the_jobs_passed(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let t = from();
@@ -245,7 +245,7 @@ async fn call(db: &mut PgConnection, line: Uuid, answered_by: &str, ended: Times
     .expect("call");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn call_024_counts_the_masked_calls_a_person_answered(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let t = from();
@@ -318,7 +318,7 @@ async fn signup(db: &mut PgConnection, at: Timestamp, s: Signup<'_>) -> Uuid {
     id
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn biz_053_signups_count_by_source_and_route(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let t = from();
@@ -384,7 +384,7 @@ async fn set_trades(db: &mut PgConnection, business: Uuid, trades: &[&str]) {
         .expect("trades");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn biz_053_signups_split_by_their_stored_trades(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let t = from();
@@ -445,7 +445,7 @@ async fn complaint(db: &mut PgConnection, business: Uuid, job: Uuid, at: Timesta
     .expect("complaint");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn ops_039_complaints_count_only_the_jobs_passed_in_the_window(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let t = from();

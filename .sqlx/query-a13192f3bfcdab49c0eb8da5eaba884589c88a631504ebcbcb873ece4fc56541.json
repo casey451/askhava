@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "GRANT USAGE ON SCHEMA privacy TO laftly_migrator",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "a13192f3bfcdab49c0eb8da5eaba884589c88a631504ebcbcb873ece4fc56541"
+}

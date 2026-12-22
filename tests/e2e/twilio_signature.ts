@@ -1,7 +1,7 @@
 /// <reference types="node" />
 // Signs a fake inbound Twilio delivery for the keyed web binary (T536; SEC-016, D-3889, D-3892).
 //
-// `webserver.ts` gives the keyed binary a fake `ASKHAVA_PUBLIC_BASE_URL` and a per-run Twilio auth
+// `webserver.ts` gives the keyed binary a fake `LAFTLY_PUBLIC_BASE_URL` and a per-run Twilio auth
 // token, so it serves the Twilio webhooks; both values reach the test workers through
 // `keyedSecrets()`. Twilio signs the public URL it posted to (the base plus the path and query)
 // followed by each form field's name and value in name order, HMAC-SHA1 under the auth token, in
@@ -18,7 +18,7 @@ export const TWILIO_SMS_PATH = "/webhooks/twilio/sms";
 /** The fake account SID the keyed binary is configured with (`webserver.ts`). */
 const ACCOUNT_SID = `AC${"0".repeat(32)}`;
 
-/** The keyed binary's one masked number (`ASKHAVA_MASKED_NUMBERS` in `webserver.ts`). */
+/** The keyed binary's one masked number (`LAFTLY_MASKED_NUMBERS` in `webserver.ts`). */
 const MASKED_NUMBER = "+15005550100";
 
 /** The `X-Twilio-Signature` Twilio sends for `form` posted to `path` (with any query) on the keyed binary. */

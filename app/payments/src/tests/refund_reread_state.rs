@@ -11,8 +11,8 @@
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
-use askhava_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
 use jiff::Timestamp;
+use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -144,7 +144,7 @@ async fn booked(pool: &PgPool) -> (String, i64) {
 
 /// L-0741 (D-7409): a `succeeded` answer with no amount whose re-read reports the same refund
 /// `failed` is not booked: the try fails, no ledger refund entry is written.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_reread_reporting_failed_is_not_booked_as_refunded(pool: PgPool) {
     charged(&pool).await;
     let stripe = fake(
@@ -165,7 +165,7 @@ async fn a_reread_reporting_failed_is_not_booked_as_refunded(pool: PgPool) {
 }
 
 /// L-0741 (D-7409): the same with a re-read reporting `canceled`: the row is `canceled`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_reread_reporting_canceled_is_not_booked_as_refunded(pool: PgPool) {
     charged(&pool).await;
     let stripe = fake(&[refund("succeeded", None)], &[refund("canceled", None)]);
@@ -183,7 +183,7 @@ async fn a_reread_reporting_canceled_is_not_booked_as_refunded(pool: PgPool) {
 }
 
 /// Control (D-2303): a re-read that still says `succeeded` with the amount books the refund.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_reread_still_succeeded_is_booked(pool: PgPool) {
     charged(&pool).await;
     let stripe = fake(
@@ -206,7 +206,7 @@ async fn a_reread_still_succeeded_is_booked(pool: PgPool) {
 /// L-0742 (D-7409) and its class guard: with the pick's refund stored `succeeded`, a re-read in
 /// every state Stripe can report, for the full charge in `usd`, answers `true` only while it
 /// still says `succeeded`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn refund_in_full_reads_the_state_before_the_amount(pool: PgPool) {
     charged(&pool).await;
     sqlx::query!(

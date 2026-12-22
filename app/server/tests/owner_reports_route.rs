@@ -13,20 +13,20 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_core::api::{MIGRATOR, Settings};
-use askhava_ops::api::minutes_for_week;
-use askhava_portals::api::{
-    CookieJar, OwnerAuth, Realm, SecondFactor, bootstrap_owner, csrf_token, ensure_pre_session,
-    owner_sign_in, start_session,
-};
-use askhava_server::owner_reports::ReportSettings;
-use askhava_server::{RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, HeaderValue, Request, header};
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::{MIGRATOR, Settings};
+use laftly_ops::api::minutes_for_week;
+use laftly_portals::api::{
+    CookieJar, OwnerAuth, Realm, SecondFactor, bootstrap_owner, csrf_token, ensure_pre_session,
+    owner_sign_in, start_session,
+};
+use laftly_server::owner_reports::ReportSettings;
+use laftly_server::{RouterParts, build_router};
 use secrecy::ExposeSecret;
 use sha1::Sha1;
 use sqlx::PgPool;
@@ -34,7 +34,7 @@ use sqlx::types::Uuid;
 use totp_rs::Secret;
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const TOKEN: &str = "fake-t305-bootstrap-token-0123456789";
 const PASSWORD: &str = "fake t305 owner pass phrase";
 const SCORECARD: &str = "/owner/scorecard";
@@ -80,7 +80,7 @@ async fn world(pool: &PgPool) -> World {
     let base32 = enrolment.expect("bootstrap").totp_secret;
     let secret = Secret::try_from_base32(base32.expose_secret()).expect("base32");
     let code = totp_code(secret.as_bytes(), now);
-    let auth = OwnerAuth::new(HOST, "https://askhava.test").expect("party");
+    let auth = OwnerAuth::new(HOST, "https://laftly.test").expect("party");
     let factor = (PASSWORD, SecondFactor::Totp(&code));
     let jar = owner_sign_in(&mut db, CookieJar::new(), factor, &auth, now).await;
     let events = Events::default();
@@ -177,7 +177,7 @@ async fn post(w: &World, path: &str, jar: &Jar, fields: &str) -> Reply {
 
 fn expense_fields() -> String {
     let today = jiff::Zoned::now()
-        .with_time_zone(askhava_core::api::arizona())
+        .with_time_zone(laftly_core::api::arizona())
         .date();
     format!(
         "spent_on={today}&vendor={}&amount=12.50&category=Software&note=",
@@ -220,7 +220,7 @@ async fn counted_pool(pool: &PgPool, checkouts: Arc<AtomicUsize>) -> PgPool {
 /// cannot add a checkout while the minutes `POST` is counted (L-1521).
 async fn reports_world(pool: &PgPool) -> World {
     let mut w = world(pool).await;
-    w.app = askhava_server::owner_reports::routes(pool.clone(), ReportSettings::default());
+    w.app = laftly_server::owner_reports::routes(pool.clone(), ReportSettings::default());
     w
 }
 
@@ -512,20 +512,20 @@ async fn td_sec_48_forged_posts_are_refused_and_logged(pool: PgPool) {
 
 fn settings(extra: &[(&str, &str)]) -> Settings {
     let base = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
     ];
     let pairs = base.iter().chain(extra);
     Settings::from_pairs(pairs.map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))).expect("settings")
 }
 
-/// OPS-047, D-5318: `ASKHAVA_PILOT_PUSHED_TRADES` is comma-separated code names, trimmed, empty
+/// OPS-047, D-5318: `LAFTLY_PILOT_PUSHED_TRADES` is comma-separated code names, trimmed, empty
 /// ones dropped, none by default; the report settings read it beside the scorecard lines, and
 /// their defaults equal the settings with no key set.
 #[test]
 fn the_pushed_trades_and_report_settings_parse() {
     assert!(settings(&[]).pilot_pushed_trades().is_empty());
-    let pushed = settings(&[("ASKHAVA_PILOT_PUSHED_TRADES", " plumbing, ,hvac ")]);
+    let pushed = settings(&[("LAFTLY_PILOT_PUSHED_TRADES", " plumbing, ,hvac ")]);
     assert_eq!(pushed.pilot_pushed_trades(), ["plumbing", "hvac"]);
     assert!(ReportSettings::from_settings(&pushed).is_ok());
     let defaults = format!("{:?}", ReportSettings::default());
@@ -539,11 +539,11 @@ fn the_pushed_trades_and_report_settings_parse() {
     );
 }
 
-/// The assembled router with `ASKHAVA_LAUNCH_DATE` set to `launch`.
+/// The assembled router with `LAFTLY_LAUNCH_DATE` set to `launch`.
 fn app_with_launch(pool: &PgPool, launch: Timestamp) -> Router {
     let stamp = launch.to_string();
     let reports =
-        ReportSettings::from_settings(&settings(&[("ASKHAVA_LAUNCH_DATE", stamp.as_str())]))
+        ReportSettings::from_settings(&settings(&[("LAFTLY_LAUNCH_DATE", stamp.as_str())]))
             .expect("reports");
     let parts = RouterParts::from((None, None, None, None)).with_report_settings(reports);
     build_router(pool.clone(), Router::new(), parts)

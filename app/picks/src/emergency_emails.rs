@@ -9,16 +9,16 @@
 //! ([`emergency_pick_plan`] over `confirm::emergency_plan`: the 60-minute window and its one
 //! reminder 30 minutes after the send). No call is placed (BIZ-039).
 
-use askhava_businesses::api::night_people;
-use askhava_core::api::{brand, is_business_hours};
 use jiff::{SignedDuration, Timestamp};
+use laftly_businesses::api::night_people;
+use laftly_core::api::{brand, is_business_hours};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
 use crate::confirm::{EmergencyPlan, WindowRules, emergency_plan};
 use crate::models::PicksError;
 
-/// PICK-037, D-346: "Ask Hava: EMERGENCY: a homeowner picked your quote for job <n>. Accept by
+/// PICK-037, D-346: "Laftly: EMERGENCY: a homeowner picked your quote for job <n>. Accept by
 /// <time>.", with `time` as the sender writes it (Arizona time).
 #[must_use]
 pub fn emergency_pick_subject(job: i64, time: &str) -> String {

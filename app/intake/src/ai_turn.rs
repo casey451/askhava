@@ -37,15 +37,15 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 
-use askhava_ai::api::{AiConfig, IntakeReading, Transport, open_trades};
-use askhava_core::api::{
-    Claimed, Environment, HandlerError, NewTask, Registry, enqueue as enqueue_task,
-};
-use askhava_messaging::api::{listing_key, still_unlisted};
-use askhava_privacy::api::{CommonWords, Known, NameMemory, REMOVED, Vault, phone_digests, scrub};
-use askhava_quotes::api::{description, purge_job_text};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_ai::api::{AiConfig, IntakeReading, Transport, open_trades};
+use laftly_core::api::{
+    Claimed, Environment, HandlerError, NewTask, Registry, enqueue as enqueue_task,
+};
+use laftly_messaging::api::{listing_key, still_unlisted};
+use laftly_privacy::api::{CommonWords, Known, NameMemory, REMOVED, Vault, phone_digests, scrub};
+use laftly_quotes::api::{description, purge_job_text};
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::types::Uuid;
@@ -611,7 +611,7 @@ pub async fn run_ai_turn_at(
             .map_err(|_| HandlerError(FAILED));
     }
     let mut db = pool.acquire().await.map_err(|_| HandlerError(FAILED))?;
-    let switch = askhava_messaging::api::spanish_switch(&mut db).await;
+    let switch = laftly_messaging::api::spanish_switch(&mut db).await;
     drop(db);
     let settings = Settings {
         spanish_conversations_on: switch.map_err(|_| HandlerError(FAILED))?.is_on(),

@@ -14,7 +14,7 @@
 //! Licensing never calls `businesses`; `businesses::api::holding` supplies the handyman standing
 //! (`kit/layers.json`).
 
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 use thiserror::Error;

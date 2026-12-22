@@ -3,7 +3,7 @@
 //! SEC-008, SEC-026, SEC-042, SEC-009, SEC-012; D-2440, D-736, D-4292, D-4349).
 //!
 //! `tests/security/tests/auth_matrix.rs` gives every route a door; a test crate may not depend on
-//! `askhava-server` (D-736), so the doors whose routes it cannot reach are probed here, through
+//! `laftly-server` (D-736), so the doors whose routes it cannot reach are probed here, through
 //! `build_router` over a real test database, every vendor setting a fake (unreachable base URLs,
 //! fake keys, as `route_wiring.rs`' `router()`), so no probe reaches a vendor. The rows probed are
 //! the `docs/architecture.md` section 13 rows reading `yes` whose path falls under the
@@ -62,32 +62,6 @@ use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_businesses::api::{
-    AccountStatus, NewComplaint, add_owner, create as create_business, record_complaint,
-};
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::{Guarded, IdSecret, Settings, SystemClock, TestControl};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{Answer, TextIn, receive_text, record_answer};
-use askhava_jobs::api::quote_token::issue;
-use askhava_jobs::api::{JobStatus, create, job_number, move_to, record_job_facts};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_ops::api::{Actor as AuditActor, AuditRow, export_audit};
-use askhava_picks::api::{PagePick, ViewAnswer, page_pick, released_view};
-use askhava_portals::api::{
-    ActionKind, ActionTarget, CODE_SEND_ROUTE, CookieJar, EMAIL_CHECK_ROUTE, EMAIL_RESEND_ROUTE,
-    IDENTITY_CHECK_ROUTE, LETTER_ROUTE, NUMBER_OLD_ROUTE, OwnerAuth, PortalsError, Realm,
-    SERVICE_AREA_ROUTE, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SIGNUP_FORM_ROUTE, SIGNUP_ROUTE,
-    SecondFactor, SignIn, SignInAddress, SignInMail, bootstrap_owner, csrf_token, current_session,
-    ensure_pre_session, mint_action_link, open_action_link, owner_principal, owner_sign_in,
-    signin_post, signin_request, start_session,
-};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::{
-    CardBusiness, CardFacts, CardJob, CardParts, DEFAULT_MIN_WORDS, Format, KeptCard, OfferTown,
-    Place, Price, QuoteForm, QuoteRules, build_card, card_digest, keep_card, mark_card_sent,
-    parse_quote, send_cards, submit_quote,
-};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::{Path, State};
@@ -98,6 +72,32 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
+use laftly_businesses::api::{
+    AccountStatus, NewComplaint, add_owner, create as create_business, record_complaint,
+};
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::{Guarded, IdSecret, Settings, SystemClock, TestControl};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{Answer, TextIn, receive_text, record_answer};
+use laftly_jobs::api::quote_token::issue;
+use laftly_jobs::api::{JobStatus, create, job_number, move_to, record_job_facts};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_ops::api::{Actor as AuditActor, AuditRow, export_audit};
+use laftly_picks::api::{PagePick, ViewAnswer, page_pick, released_view};
+use laftly_portals::api::{
+    ActionKind, ActionTarget, CODE_SEND_ROUTE, CookieJar, EMAIL_CHECK_ROUTE, EMAIL_RESEND_ROUTE,
+    IDENTITY_CHECK_ROUTE, LETTER_ROUTE, NUMBER_OLD_ROUTE, OwnerAuth, PortalsError, Realm,
+    SERVICE_AREA_ROUTE, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SIGNUP_FORM_ROUTE, SIGNUP_ROUTE,
+    SecondFactor, SignIn, SignInAddress, SignInMail, bootstrap_owner, csrf_token, current_session,
+    ensure_pre_session, mint_action_link, open_action_link, owner_principal, owner_sign_in,
+    signin_post, signin_request, start_session,
+};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::{
+    CardBusiness, CardFacts, CardJob, CardParts, DEFAULT_MIN_WORDS, Format, KeptCard, OfferTown,
+    Place, Price, QuoteForm, QuoteRules, build_card, card_digest, keep_card, mark_card_sent,
+    parse_quote, send_cards, submit_quote,
+};
 use secrecy::{ExposeSecret, SecretString};
 use sha1::Sha1;
 use sqlx::types::Uuid;
@@ -106,7 +106,7 @@ use totp_rs::Secret;
 use tower::ServiceExt;
 
 /// The fake host every request names, so a same-origin request passes the cross-site refusal.
-const HOST: &str = "askhava.example";
+const HOST: &str = "laftly.example";
 /// The architecture file, whose section 13 is the route table.
 const ARCHITECTURE: &str = include_str!("../../../docs/architecture.md");
 /// The shared path-to-door cases, asserted by `auth_matrix.rs` too (D-2440).
@@ -759,30 +759,30 @@ fn vault_key(byte: u8) -> String {
 /// Dev settings with every optional part configured from fake values, as `route_wiring.rs`'.
 fn pairs() -> Vec<(String, String)> {
     let fixed = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
-        ("ASKHAVA_PUBLIC_BASE_URL", "https://askhava.example"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
+        ("LAFTLY_PUBLIC_BASE_URL", "https://laftly.example"),
         (
-            "ASKHAVA_ID_SECRET",
+            "LAFTLY_ID_SECRET",
             "test-only-id-secret-not-a-real-key-0001",
         ),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
-        ("ASKHAVA_STRIPE_WEBHOOK_SECRET", "whsec_fake_value_0001"),
-        ("ASKHAVA_STRIPE_SECRET_KEY", "sk_test_fake_value_0001"),
-        ("ASKHAVA_STRIPE_ACCOUNT_ID", "acct_testfake"),
-        ("ASKHAVA_STRIPE_BASE_URL", UNREACHABLE),
-        ("ASKHAVA_TWILIO_BASE_URL", UNREACHABLE),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", UNREACHABLE),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_STRIPE_WEBHOOK_SECRET", "whsec_fake_value_0001"),
+        ("LAFTLY_STRIPE_SECRET_KEY", "sk_test_fake_value_0001"),
+        ("LAFTLY_STRIPE_ACCOUNT_ID", "acct_testfake"),
+        ("LAFTLY_STRIPE_BASE_URL", UNREACHABLE),
+        ("LAFTLY_TWILIO_BASE_URL", UNREACHABLE),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", UNREACHABLE),
     ];
     let keys = [
         ("VAULT_KEY", vault_key(0x41)),
@@ -802,27 +802,27 @@ fn router(pool: PgPool) -> Router {
     let pairs = pairs();
     let settings = Settings::from_pairs(pairs.clone()).expect("fake settings");
     let control = TestControl::from_settings(&settings, pairs.clone()).expect("test control");
-    let webhooks = askhava_server::webhooks(&settings, pool.clone(), pairs.clone()).expect("hooks");
-    let voice = askhava_server::voice_hooks(&settings, webhooks.as_ref(), pairs.clone())
+    let webhooks = laftly_server::webhooks(&settings, pool.clone(), pairs.clone()).expect("hooks");
+    let voice = laftly_server::voice_hooks(&settings, webhooks.as_ref(), pairs.clone())
         .expect("voice hooks");
-    let pick_keys = askhava_server::pick_code_keys(&settings, pairs.clone()).expect("pick keys");
+    let pick_keys = laftly_server::pick_code_keys(&settings, pairs.clone()).expect("pick keys");
     let stripe =
-        askhava_server::release_sink::stripe_webhook(&settings, pool.clone(), pairs.clone())
+        laftly_server::release_sink::stripe_webhook(&settings, pool.clone(), pairs.clone())
             .expect("stripe hooks");
     let all = webhooks.is_some() && voice.is_some() && pick_keys.is_some() && stripe.is_some();
     assert!(all, "every optional part of build_router is configured");
-    let signin = askhava_server::business_signin::ServedSignIn::from_settings(
+    let signin = laftly_server::business_signin::ServedSignIn::from_settings(
         &settings,
         pool.clone(),
         pairs.clone(),
     )
     .expect("sign-in part");
-    let signup = askhava_server::business_signup::ServedSignUp::from_settings(pool.clone(), pairs)
+    let signup = laftly_server::business_signup::ServedSignUp::from_settings(pool.clone(), pairs)
         .expect("sign-up part");
-    let parts = askhava_server::RouterParts::from((webhooks, voice, pick_keys, stripe))
+    let parts = laftly_server::RouterParts::from((webhooks, voice, pick_keys, stripe))
         .with_sign_in(signin)
         .with_sign_up(signup);
-    askhava_server::build_router(pool, control.router(), parts)
+    laftly_server::build_router(pool, control.router(), parts)
 }
 
 /// An active, verified R-39 business serving Lake Havasu City that ticked the job type.
@@ -917,7 +917,7 @@ async fn quoted_job(db: &mut PgConnection, business: Uuid, now: Timestamp) -> Uu
 /// what the fixtures store (D-3125).
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(vault_key(b));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x41), &key(0x42), &url).expect("vault")
 }
 
@@ -1031,8 +1031,8 @@ const ROC_LIST: &str = "license_number,class,status,issued_on\nROC900039,R-39,Ac
 /// dated today in Arizona (stored once, however many businesses call this).
 async fn eligible(db: &mut PgConnection, business: Uuid, now: Timestamp) {
     // Imported here: a longer import block at the top would move the lines T643's prompt cites.
-    use askhava_businesses::api::{Checks, Event, apply};
-    use askhava_licensing::api::{DailyCheck, arizona_day, check_license, import_roc_list};
+    use laftly_businesses::api::{Checks, Event, apply};
+    use laftly_licensing::api::{DailyCheck, arizona_day, check_license, import_roc_list};
     let ok = Checks {
         code_done: true,
         match_passed: true,
@@ -1214,7 +1214,7 @@ async fn owner_jar(db: &mut PgConnection, key: &OwnerKey) -> CookieJar {
     let k = key.signins.fetch_add(1, Ordering::SeqCst);
     let at = Timestamp::now() - SignedDuration::from_mins(20) + SignedDuration::from_secs(30 * k);
     let code = totp_code(&key.secret, at);
-    let auth = OwnerAuth::new("askhava.example", "https://askhava.example").expect("party");
+    let auth = OwnerAuth::new("laftly.example", "https://laftly.example").expect("party");
     let factor = (OWNER_PASSWORD, SecondFactor::Totp(&code));
     let jar = owner_sign_in(db, CookieJar::new(), factor, &auth, at).await;
     jar.expect("owner signed in")
@@ -1507,7 +1507,7 @@ async fn owner_again(w: &World) -> CookieJar {
 
 /// TD-SEC-61 (SEC-043, D-5475): 80 sign-ins through [`owner_jar`] each pass `owner_principal`
 /// when used, so the step arithmetic holds well past any probe's count.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_61_eighty_owner_sign_ins_each_pass_when_used(pool: PgPool) {
     let key = bootstrapped_owner(&pool, Timestamp::now()).await;
     let mut db = pool.acquire().await.expect("db");
@@ -1520,13 +1520,13 @@ async fn td_sec_61_eighty_owner_sign_ins_each_pass_when_used(pool: PgPool) {
 
 /// TD-SEC-61 (SEC-043, D-3744, D-5475): [`owner_again`] hands out the same jar while it is live
 /// and a new live one after a probed sign-out.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_61_owner_again_signs_in_afresh_only_after_a_sign_out(pool: PgPool) {
     let w = world(&pool).await;
     let first = owner_again(&w).await;
     let same = owner_again(&w).await;
     let id = |jar: &CookieJar| {
-        jar.get(askhava_portals::api::SESSION_COOKIE)
+        jar.get(laftly_portals::api::SESSION_COOKIE)
             .map(|c| c.value().to_owned())
     };
     assert_eq!(id(&first), id(&same), "a live jar is kept");
@@ -1599,7 +1599,7 @@ async fn probe_row(
 /// route template and client per minute, and every probe is client `0.0.0.0`: a probed `POST`
 /// template gets three refusals from each of the six actors (eighteen) and a skipped one gets one,
 /// so none nears 50 and `configure_security_events` is not called.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_61_every_served_door_row_over_http(pool: PgPool) {
     let events = Events::default();
     let _guard = tracing::subscriber::set_default(events.clone());
@@ -1619,12 +1619,12 @@ async fn td_sec_61_every_served_door_row_over_http(pool: PgPool) {
 /// TD-SEC-61 (SEC-019, PICK-024, D-3106): each side's released pick is shown through
 /// `released_view` to its own business's owner and is the one not-found answer to the other
 /// side's; [`RELEASED_PAGE`] is filled with it and every other `{pick}` with the waiting pick.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_61_each_released_pick_opens_to_its_own_business_only(pool: PgPool) {
     let w = world(&pool).await;
     for side in 0..2 {
         for (viewer, team) in w.teams.iter().enumerate() {
-            let proof = askhava_server::session_minter().business(team.member, team.business);
+            let proof = laftly_server::session_minter().business(team.member, team.business);
             let pick = w.fx.released[side];
             let answer = released_view(&pool, &vault(), &proof, pick).await;
             let answer = answer.expect("view");
@@ -1643,7 +1643,7 @@ async fn td_sec_61_each_released_pick_opens_to_its_own_business_only(pool: PgPoo
 /// TD-SEC-61 (SEC-005, SEC-019, D-3155): the fixture's owner session, made through owner sign-in,
 /// is an owner principal, and a plain owner-realm session without its owner-session row is not,
 /// so the fixture is proved before any owner route is served.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_61_the_owner_actor_is_an_owner_principal(pool: PgPool) {
     let w = world(&pool).await;
     let now = w.owner.now;

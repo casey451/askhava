@@ -5,14 +5,14 @@
 
 use std::sync::Mutex;
 
-use askhava_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
-use askhava_businesses::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_businesses::api::{
     IDENTITY_CODE_TRIES, RecordContacts, RecordSeen, Returned, Step, business, check_code,
     confirm_mailbox, create, episode_letter_code, letter_code, mark_returned, may_get_cards,
     may_get_notices, number_is_old, record_match, request_welcome, resume_on_new_record, send_code,
     send_code_pooled, send_code_seen, start_signup_check, welcome_sent,
 };
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -95,7 +95,7 @@ async fn status(db: &mut PgConnection, id: Uuid) -> &'static str {
 
 /// TD-BIZ-40 (BIZ-026, D-1756): the record phone fails, the list shows a new phone, the code goes
 /// to the new phone under a new key; an identical retry reuses its key.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_40_a_new_record_phone_gets_a_new_key(pool: PgPool) {
     let (v, s, mut db) = (
         FakeVerify::default(),
@@ -142,7 +142,7 @@ async fn td_biz_40_a_new_record_phone_gets_a_new_key(pool: PgPool) {
 }
 
 /// TD-BIZ-40 (BIZ-026, D-1756): a changed record email gets a new key; never a typed contact.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_40_a_new_record_email_gets_a_new_key(pool: PgPool) {
     let (v, s, mut db) = (
         FakeVerify::default(),
@@ -181,7 +181,7 @@ async fn td_biz_40_a_new_record_email_gets_a_new_key(pool: PgPool) {
 
 /// TD-BIZ-40 (BIZ-002, D-1756): a changed record address prints a new letter code; the old one
 /// stops working, and the wrong-code limit counts per episode.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_40_a_new_letter_address_gets_a_new_code(pool: PgPool) {
     let (v, s, mut db) = (
         FakeVerify::default(),
@@ -231,7 +231,7 @@ async fn td_biz_40_a_new_letter_address_gets_a_new_code(pool: PgPool) {
 }
 
 /// TD-BIZ-40 (D-1712, D-1756): two concurrent resumes send once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_40_two_concurrent_resumes_send_once(pool: PgPool) {
     let (v, s) = (FakeVerify::default(), secret());
     let mut db = pool.acquire().await.expect("db");
@@ -268,7 +268,7 @@ async fn td_biz_40_two_concurrent_resumes_send_once(pool: PgPool) {
 
 /// TD-BIZ-13 (BIZ-040, CON-020): the sign-up email must be verified before activation; the
 /// welcome goes before the first card.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_13_the_signup_email_is_verified_before_activation(pool: PgPool) {
     let (v, s, mut db) = (
         FakeVerify::default(),
@@ -329,7 +329,7 @@ async fn td_biz_13_the_signup_email_is_verified_before_activation(pool: PgPool) 
 /// TD-BIZ-13 (BIZ-040, BIZ-055): a hard bounce, or two soft bounces 14 days apart, marks the
 /// address returned and queues one notice to the owner's other addresses and the digest; one soft
 /// bounce, or two 13 days apart, does not.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_13_bounces_mark_the_address_returned(pool: PgPool) {
     let (s, mut db) = (secret(), pool.acquire().await.expect("db"));
     let (hard, soft) = (signed_up(&mut db).await, signed_up(&mut db).await);
@@ -377,7 +377,7 @@ async fn td_biz_13_bounces_mark_the_address_returned(pool: PgPool) {
 
 /// BIZ-040, D-1850: a returned sign-up address is fixed by verifying it again, which clears the
 /// returned mark; wrong codes carry over a resend within 30 minutes, then start afresh.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_13_a_returned_address_is_fixed_and_tries_carry_over_resends(pool: PgPool) {
     let (s, mut db) = (secret(), pool.acquire().await.expect("db"));
     let id = signed_up(&mut db).await;
@@ -417,7 +417,7 @@ async fn td_biz_13_a_returned_address_is_fixed_and_tries_carry_over_resends(pool
 }
 
 /// D-1703, D-1756: parallel wrong guesses never pass the episode's try cap.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_40_parallel_guesses_keep_the_try_cap(pool: PgPool) {
     let (v, s) = (FakeVerify::default(), secret());
     let mut db = pool.acquire().await.expect("db");
@@ -475,7 +475,7 @@ impl VerifyAdapter for PoolVerify {
 /// L-0054 (BIZ-002, AVAIL-01, D-2349, D-3041): the sign-up route's identity code send holds no
 /// pooled connection while Verify sends, so on a pool of one connection the text step is sent and
 /// recorded.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_identity_code_send_holds_no_connection_across_verify(pool: PgPool) {
     let id = signed_up(&mut pool.acquire().await.expect("db")).await;
     let one = sqlx::postgres::PgPoolOptions::new()
@@ -499,7 +499,7 @@ async fn an_identity_code_send_holds_no_connection_across_verify(pool: PgPool) {
 
 /// L-1395, BIZ-040: a shared mailbox can bounce for two businesses at
 /// the same instant. Each owner's other addresses need their own notice.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_13_shared_mailbox_gets_one_returned_notice_per_business(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let s = secret();
@@ -532,7 +532,7 @@ async fn td_biz_13_shared_mailbox_gets_one_returned_notice_per_business(pool: Pg
         "SELECT (payload->>'business')::uuid, (payload->>'mailbox')::uuid \
          FROM core.task WHERE kind = $1 ORDER BY 1",
     )
-    .bind(askhava_businesses::api::RETURNED_KIND)
+    .bind(laftly_businesses::api::RETURNED_KIND)
     .fetch_all(&mut *db)
     .await
     .expect("returned tasks");

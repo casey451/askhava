@@ -10,21 +10,21 @@
 //! readable and findable, a duplicate address skipped, its read still audited and counted, and
 //! reported. The module logs nothing, so no log line can hold a value. All data and keys are fake.
 
-use askhava_integration::set_app_role;
-use askhava_privacy::api::{
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use laftly_integration::set_app_role;
+use laftly_privacy::api::{
     BusinessContactError, BusinessPurpose, Vault, email_index, forget_unused, mailbox_for,
     mailboxes_of, read_business_mailbox, read_staff_phone, rotate_business_batch,
     store_staff_phone,
 };
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::pool::PoolConnection;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool, Postgres};
 
-const DB_URL: &str = "postgres://askhava_app@db.invalid:5432/askhava";
+const DB_URL: &str = "postgres://laftly_app@db.invalid:5432/laftly";
 const ADDRESS: &str = "pat.quill@example.com";
 const PHONE: &str = "(928) 555-0144";
 
@@ -51,7 +51,7 @@ fn v2() -> Vault {
 
 async fn app_conn(pool: &PgPool) -> PoolConnection<Postgres> {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     conn
 }
 
@@ -90,7 +90,7 @@ async fn everything_stored(conn: &mut PgConnection) -> String {
 
 /// TD-PRIV-28: one address is one mailbox however written, found by the business email index,
 /// touched on every call; a value with no `@` stores nothing; nothing holds the address in clear.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_28_one_address_is_one_mailbox_found_by_the_email_index(pool: PgPool) {
     let vault = v1();
     let mut conn = app_conn(&pool).await;
@@ -142,7 +142,7 @@ async fn td_priv_28_one_address_is_one_mailbox_found_by_the_email_index(pool: Pg
 }
 
 /// TD-PRIV-28: two simultaneous calls for a new address make one mailbox row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_28_two_simultaneous_calls_make_one_mailbox(pool: PgPool) {
     let vault = v1();
     for round in 0..5 {
@@ -181,7 +181,7 @@ async fn td_priv_28_two_simultaneous_calls_make_one_mailbox(pool: PgPool) {
 
 /// TD-PRIV-28: a mailbox the sweep deletes while `mailbox_for` is finding it is never returned;
 /// the call mints a new one (D-3516).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_28_a_mailbox_deleted_mid_lookup_is_never_returned(pool: PgPool) {
     let vault = v1();
     let (mut a, mut b) = (app_conn(&pool).await, app_conn(&pool).await);
@@ -234,7 +234,7 @@ async fn rotation_reads(conn: &mut PgConnection, id: Uuid) -> (i64, i64) {
 /// the active key (two servers mid-deploy), the rotation skips it, still findable, moves every
 /// other row, then reports `DuplicateAddress` until one of the pair is removed; each skipped read
 /// keeps its audit row and count (D-3516, D-3517, D-3518).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_28_a_rotation_refuses_a_duplicate_address(pool: PgPool) {
     let mut conn = app_conn(&pool).await;
     let old = mailbox_for(&mut conn, &v1(), ADDRESS).await.expect("mint");
@@ -288,7 +288,7 @@ async fn td_priv_28_a_rotation_refuses_a_duplicate_address(pool: PgPool) {
 }
 
 /// TD-PRIV-28: `store_staff_phone` runs in the caller's transaction and replaces the number.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_28_a_staff_phone_is_replaced_inside_the_callers_transaction(pool: PgPool) {
     let vault = v1();
     let mut conn = app_conn(&pool).await;
@@ -319,7 +319,7 @@ async fn td_priv_28_a_staff_phone_is_replaced_inside_the_callers_transaction(poo
 
 /// TD-PRIV-28: each purpose opens the address with one audit row and one read count; only
 /// `SignInCode` opens the phone; a read inside a transaction is refused with nothing audited.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_28_reads_are_audited_counted_and_refused_by_purpose(pool: PgPool) {
     let vault = v1();
     let mut conn = app_conn(&pool).await;
@@ -368,7 +368,7 @@ async fn td_priv_28_reads_are_audited_counted_and_refused_by_purpose(pool: PgPoo
 }
 
 /// TD-PRIV-28: the sweep forgets only what is unused and old, and a second run changes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_28_forget_unused_keeps_what_is_used_or_recent(pool: PgPool) {
     let vault = v1();
     let mut conn = app_conn(&pool).await;
@@ -422,7 +422,7 @@ async fn td_priv_28_forget_unused_keeps_what_is_used_or_recent(pool: PgPool) {
 
 /// TD-PRIV-28, PRIV-024: v1 rows stay readable and findable while v2 is active, the batch moves
 /// every row to v2 with audited reads, and each value stays readable and findable afterwards.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_28_a_key_rotation_keeps_every_value_readable_and_findable(pool: PgPool) {
     let mut conn = app_conn(&pool).await;
     let mailbox = mailbox_for(&mut conn, &v1(), ADDRESS).await.expect("mint");

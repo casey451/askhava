@@ -2,7 +2,7 @@
 //! TXT-021, CON-009, CON-030; D-558, D-2188, D-2628).
 //!
 //! On fresh databases, the `messaging.send_due` task runs through `core`'s registry as the worker
-//! runs it, as `askhava_app`, on a manual clock: a `caller_missed` row queued at 21:30 Arizona time
+//! runs it, as `laftly_app`, on a manual clock: a `caller_missed` row queued at 21:30 Arizona time
 //! for a 928 number is not sent at 21:31 and is sent at 08:00, and a consent text queued at 14:00
 //! goes at once, both through the Twilio stand-in (`python3 -m stand_ins.server`); a suppressed
 //! number gets only the HELP reply; a row queued while the line was suspended is expired, not
@@ -18,25 +18,25 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use askhava_adapters::api::{
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{
     AdapterError, IdempotencyKey, SentText, SmsAdapter, TwilioConfig, twilio_clients,
 };
-use askhava_core::api::{
+use laftly_core::api::{
     Clock, DEFAULT_MAX_ATTEMPTS, Lease, ManualClock, NewTask, Outcome, Registry, Settings,
     WorkerId, claim, enqueue as enqueue_task,
 };
-use askhava_integration::set_app_role;
-use askhava_messaging::api::{
+use laftly_integration::set_app_role;
+use laftly_messaging::api::{
     Audience, Exemption, MailboxKind, NewText, OutboxSender, PostalAddress, Relation,
     RevokeChannel, SEND_DUE_KIND, SEND_OUTCOME_UNKNOWN_ALERT, SendingNumber, enqueue,
     enqueue_exempt, ensure_send_due, record_restore, record_suspension, register_send_due,
     schedule_send_due, suppress, switch_on,
 };
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::PgPool;
@@ -63,7 +63,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x51), &key(0x61), &url).expect("vault")
 }
 
@@ -125,7 +125,7 @@ impl SmsAdapter for Fake {
     }
 }
 
-/// The worker's pieces: an `askhava_app` pool, the manual clock and the registry.
+/// The worker's pieces: a `laftly_app` pool, the manual clock and the registry.
 struct World {
     app: PgPool,
     clock: Arc<ManualClock>,
@@ -161,8 +161,8 @@ async fn world<C: SmsAdapter + Send + Sync + 'static>(
     let mut registry = Registry::new();
     register_send_due(&mut registry, Arc::new(sender));
     registry.register(
-        askhava_messaging::api::SUPPRESSION_RECOVERY_KIND,
-        askhava_messaging::api::run_suppression_recovery,
+        laftly_messaging::api::SUPPRESSION_RECOVERY_KIND,
+        laftly_messaging::api::run_suppression_recovery,
     );
     let mut db = app.acquire().await.expect("connection");
     let contact = NewContact {
@@ -201,7 +201,7 @@ async fn queue_as(
         subject: &[Uuid::from_u128(job)],
         recipient,
         relation: Relation::OpenRequest,
-        body: "Ask Hava: fake body",
+        body: "Laftly: fake body",
     };
     let mut db = w.app.acquire().await.expect("connection");
     let (id, _) = match exemption {
@@ -260,7 +260,7 @@ async fn count(w: &World, sql: &'static str) -> i64 {
 
 /// TD-QH-05 (QH-001, QH-006): through the Twilio stand-in, a night `caller_missed` row waits for
 /// 08:00 and a consent text queued at 14:00 goes at once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_qh_05_a_night_row_waits_for_eight_and_a_day_consent_text_goes_at_once(pool: PgPool) {
     let stand_in = stand_in();
     let w = world(&pool, texting(stand_in.1), az(15, 14, 0)).await;
@@ -294,7 +294,7 @@ async fn td_qh_05_a_night_row_waits_for_eight_and_a_day_consent_text_goes_at_onc
 
 /// TD-QH-05 (CON-013, CON-035, D-5280): a suppressed number gets nothing but the confirmation, not
 /// even the HELP reply.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_qh_05_a_suppressed_number_gets_no_help(pool: PgPool) {
     let carrier = fake(Mode::Accept);
     let w = world(&pool, carrier.clone(), az(15, 10, 0)).await;
@@ -322,7 +322,7 @@ async fn td_qh_05_a_suppressed_number_gets_no_help(pool: PgPool) {
 
 /// TD-QH-05 (TXT-021, D-2188): a row queued while the line was suspended is expired, with one audit
 /// row, when the line reopens; a row queued after it reopened goes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_qh_05_a_row_queued_while_suspended_is_expired_when_the_line_reopens(pool: PgPool) {
     let carrier = fake(Mode::Accept);
     let w = world(&pool, carrier.clone(), az(15, 9, 0)).await;
@@ -365,7 +365,7 @@ async fn td_qh_05_a_row_queued_while_suspended_is_expired_when_the_line_reopens(
 }
 
 /// TD-QH-05 (CON-009, CON-030): a confirmation goes within 5 minutes or never.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_qh_05_a_confirmation_goes_within_five_minutes_or_never(pool: PgPool) {
     let carrier = fake(Mode::Accept);
     let w = world(&pool, carrier.clone(), az(15, 23, 0)).await;
@@ -424,7 +424,7 @@ async fn exhaust_sms(w: &World, pool: &PgPool, owner: WorkerId) -> Timestamp {
 
 /// L-2228, TXT-011: two live workers notice a dead schedule in different
 /// minutes. One chain resumes, sends once, and schedules one successor.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn exhausted_sms_schedule_recovers_without_restart(pool: PgPool) {
     let carrier = fake(Mode::Accept);
     let w = world(&pool, carrier.clone(), az(15, 10, 0)).await;
@@ -459,7 +459,7 @@ async fn exhausted_sms_schedule_recovers_without_restart(pool: PgPool) {
 
 /// TD-QH-05, TD-TXT-04 (TXT-011, D-558): a worker killed after the carrier accepted leaves one
 /// delivery and, 5 minutes on, the row `unknown`; never a second call.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_qh_05_a_killed_worker_delivers_once_and_the_row_is_unknown_after_five_minutes(
     pool: PgPool,
 ) {
@@ -528,7 +528,7 @@ async fn stale_batch(w: &World, pool: &PgPool) -> Uuid {
 
 /// The next sweep can settle the later text even while the older notices fail.
 /// Retrying settlement never calls the carrier or changes the original claim.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn failed_stale_batch_does_not_starve_a_later_text(pool: PgPool) {
     let carrier = fake(Mode::Accept);
     let w = world(&pool, carrier.clone(), az(15, 10, 0)).await;
@@ -566,7 +566,7 @@ async fn failed_stale_batch_does_not_starve_a_later_text(pool: PgPool) {
 }
 
 /// TD-QH-05 (TXT-011): two workers racing for one row make one carrier call.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_qh_05_two_workers_racing_for_one_row_make_one_carrier_call(pool: PgPool) {
     let carrier = Fake {
         delay: Duration::from_millis(300),
@@ -604,7 +604,7 @@ async fn td_qh_05_two_workers_racing_for_one_row_make_one_carrier_call(pool: PgP
 
 /// TD-QH-05, TD-TXT-04 (TXT-011, TXT-014): a timeout gives `unknown` with no body, the email copy
 /// of an important text, its portal line and one alert; nothing is resent.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_qh_05_a_timeout_gives_unknown_the_email_copy_and_one_alert(pool: PgPool) {
     let carrier = fake(Mode::Timeout);
     let w = world(&pool, carrier.clone(), az(15, 10, 0)).await;
@@ -642,7 +642,7 @@ async fn td_qh_05_a_timeout_gives_unknown_the_email_copy_and_one_alert(pool: PgP
 /// TD-QH-05 (TXT-014, QH-008): a definite refusal puts the row back to `queued` with its retry
 /// 10 minutes on (`not_before`); nothing goes before then, and at 10 minutes the retry is made
 /// (refused again, its next retry 20 minutes from the first failure).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_qh_05_a_refused_send_is_retried_later(pool: PgPool) {
     let stand_in = stand_in();
     let w = world(&pool, texting(stand_in.1), az(15, 10, 0)).await;
@@ -681,7 +681,7 @@ async fn td_qh_05_a_refused_send_is_retried_later(pool: PgPool) {
 
 /// D-3149 (TXT-011): a row whose recipient cannot be read is expired with one audit row, never
 /// left at the head of the queue, and the good row behind it is sent in the same run.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_qh_05_an_unreadable_recipient_is_expired_and_the_next_row_goes(pool: PgPool) {
     let carrier = fake(Mode::Accept);
     let w = world(&pool, carrier.clone(), az(15, 10, 0)).await;
@@ -711,7 +711,7 @@ async fn failed_fallback_hold(pool: &PgPool, persistent: bool) -> (Outcome, Opti
     let good = queue(&w, "first_quote", 14, az(15, 9, 30)).await;
     for ddl in [
         "CREATE SEQUENCE messaging.hold_attempt",
-        "GRANT USAGE ON SEQUENCE messaging.hold_attempt TO askhava_app",
+        "GRANT USAGE ON SEQUENCE messaging.hold_attempt TO laftly_app",
         "ALTER TABLE messaging.outbox ADD CONSTRAINT reject_expiry_and_first_hold CHECK (\
          CASE WHEN status = 'expired' THEN false \
               WHEN status = 'queued' AND not_before IS NOT NULL \
@@ -739,14 +739,14 @@ async fn failed_fallback_hold(pool: &PgPool, persistent: bool) -> (Outcome, Opti
     (outcome, not_before(&w, unreadable).await)
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn failed_fallback_hold_is_retried_for_thirty_minutes(pool: PgPool) {
     let (outcome, held) = failed_fallback_hold(&pool, false).await;
     assert_eq!(held, Some(az(15, 10, 30)));
     assert_eq!(outcome, Outcome::Done);
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn persistent_fallback_hold_failure_retries_the_task_after_the_batch(pool: PgPool) {
     let (outcome, held) = failed_fallback_hold(&pool, true).await;
     assert_eq!(held, None);
@@ -755,7 +755,7 @@ async fn persistent_fallback_hold_failure_retries_the_task_after_the_batch(pool:
 
 /// TD-QH-05 (QH-004, D-3146): a direct reply queued with `enqueue_exempt` goes at night within 15
 /// minutes of her own text, and after 15 minutes it is held to 8 a.m.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_qh_05_a_direct_reply_goes_at_night_within_fifteen_minutes_only(pool: PgPool) {
     let carrier = fake(Mode::Accept);
     let w = world(&pool, carrier.clone(), az(15, 22, 5)).await;
@@ -832,24 +832,24 @@ fn stand_in() -> StandIn {
 }
 
 /// The real Twilio texting client pointed at the stand-in.
-fn texting(port: u16) -> askhava_adapters::api::TwilioSms {
+fn texting(port: u16) -> laftly_adapters::api::TwilioSms {
     let base = format!("http://127.0.0.1:{port}/twilio");
     let numbers: Vec<String> = (0..10).map(|i| format!("+1500555{:04}", 100 + i)).collect();
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "ci"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "ci"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_NUMBERS", &numbers.join(",")),
-        ("ASKHAVA_TWILIO_BASE_URL", &base),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", &base),
+        ("LAFTLY_MASKED_NUMBERS", &numbers.join(",")),
+        ("LAFTLY_TWILIO_BASE_URL", &base),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", &base),
     ]
     .iter()
     .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
@@ -897,7 +897,7 @@ impl SmsAdapter for Refusal {
 
 /// TXT-011, TXT-014: failed release must not turn a refusal into an unknown
 /// delivery or lose the retry deadline. Retrying settlement counts the attempt once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn failed_release_retains_the_refusal_through_stale_sweep(pool: PgPool) {
     let w = world(&pool, Refusal(21211), az(15, 10, 0)).await;
     let id = queue(&w, "first_quote", 2309, az(15, 9, 59)).await;
@@ -944,7 +944,7 @@ async fn failed_release_retains_the_refusal_through_stale_sweep(pool: PgPool) {
 }
 
 /// CON-014: a 21610 with a failed block keeps the suppression hold and is never retried.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn failed_block_recovers_without_retrying_the_text(pool: PgPool) {
     let w = world(&pool, Refusal(21610), az(15, 10, 0)).await;
     let id = queue(&w, "first_quote", 2310, az(15, 9, 59)).await;
@@ -979,7 +979,7 @@ async fn failed_block_recovers_without_retrying_the_text(pool: PgPool) {
 
 /// CON-013: a suppression committed after the first listing check prevents
 /// handoff. Even if the release fails, recovery expires the original claim.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn failed_release_after_suppression_expires_without_delivery(pool: PgPool) {
     let carrier = fake(Mode::Accept);
     let w = world(&pool, carrier.clone(), az(15, 10, 0)).await;
@@ -1052,11 +1052,11 @@ async fn suppress_during_claim(pool: &PgPool, w: &World, id: Uuid) {
 #[derive(Default)]
 struct CopyMail(Mutex<Vec<String>>);
 
-impl askhava_adapters::api::EmailAdapter for CopyMail {
+impl laftly_adapters::api::EmailAdapter for CopyMail {
     async fn send_email(
         &self,
         _: &IdempotencyKey,
-        email: &askhava_adapters::api::Email<'_>,
+        email: &laftly_adapters::api::Email<'_>,
     ) -> Result<String, AdapterError> {
         self.0.lock().expect("calls").push(email.to.to_owned());
         Ok("re_copy".to_owned())
@@ -1068,7 +1068,7 @@ impl askhava_adapters::api::EmailAdapter for CopyMail {
 }
 
 async fn deliver_recovered_copy(w: &World) {
-    use askhava_messaging::api::{DailyLimit, EmailSent, EmailTo, send_email};
+    use laftly_messaging::api::{DailyLimit, EmailSent, EmailTo, send_email};
 
     let mut db = w.app.acquire().await.expect("connection");
     let copies: Vec<Uuid> = sqlx::query_scalar(
@@ -1144,19 +1144,19 @@ async fn unread_copy(pool: PgPool, mode: Mode) {
     deliver_recovered_copy(&w).await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn unread_copy_at_timeout_reaches_the_homeowner_once(pool: PgPool) {
     unread_copy(pool, Mode::Timeout).await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn unread_copy_at_stale_settlement_reaches_the_homeowner_once(pool: PgPool) {
     unread_copy(pool, Mode::DieAfterAccept).await;
 }
 
 /// L-2235, PRIV-004: a confirmed absence needs no retry. A business ID is
 /// never a homeowner lookup, even if the same UUID names a contact.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn no_copy_for_an_absent_address_or_a_business(pool: PgPool) {
     let carrier = fake(Mode::Accept);
     let w = world(&pool, carrier.clone(), az(15, 10, 0)).await;
@@ -1233,7 +1233,7 @@ impl SmsAdapter for LateReceipt<'_> {
 }
 
 async fn late_acceptance(w: &World, carrier: &Fake, replace: bool) -> Uuid {
-    use askhava_messaging::api::{OutboxError, To, send_checked};
+    use laftly_messaging::api::{OutboxError, To, send_checked};
 
     let now = w.clock.now();
     let id = queue(w, "first_quote", 2185, now).await;
@@ -1255,7 +1255,7 @@ async fn late_acceptance(w: &World, carrier: &Fake, replace: bool) -> Uuid {
 
 /// TXT-011, L-2185: a stale send's recovery remains authoritative. Its
 /// unknown-outcome alert stays available for sent-log reconciliation.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn late_receipt_after_unknown_neither_reports_success_nor_resends(pool: PgPool) {
     let carrier = fake(Mode::Accept);
     let w = world(&pool, carrier.clone(), az(15, 10, 0)).await;
@@ -1272,7 +1272,7 @@ async fn late_receipt_after_unknown_neither_reports_success_nor_resends(pool: Pg
 }
 
 /// TXT-011, L-2185: status alone cannot identify the attempt that sent the text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn late_receipt_cannot_finish_a_replacement_claim(pool: PgPool) {
     let carrier = fake(Mode::Accept);
     let w = world(&pool, carrier.clone(), az(15, 10, 0)).await;

@@ -10,11 +10,11 @@
 //! extends `business_layout.html` (Get help link, BIZ-047). Only IDs and last 4 digits are shown.
 
 use askama::Template;
-use askhava_businesses::api::{
+use jiff::Timestamp;
+use laftly_businesses::api::{
     ConsentChannel, ConsentError, MemberTextLine, consent_box, member_text_lines,
     record_consent_for,
 };
-use jiff::Timestamp;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 

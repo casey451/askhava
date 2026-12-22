@@ -27,13 +27,13 @@
 use std::future::Future;
 use std::sync::Arc;
 
-use askhava_adapters::api::EmailAdapter;
-use askhava_core::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::EmailAdapter;
+use laftly_core::api::{
     Claimed, Clock, HandlerError, NewTask, Registry, TaskError, enqueue, enqueue_if_idle,
 };
-use askhava_ops::api::{NewAlert, Severity, raise_alert, raise_kind_once};
-use askhava_privacy::api::Vault;
-use jiff::{SignedDuration, Timestamp};
+use laftly_ops::api::{NewAlert, Severity, raise_alert, raise_kind_once};
+use laftly_privacy::api::Vault;
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::json;
 use sqlx::types::Uuid;

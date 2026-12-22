@@ -6,11 +6,14 @@
 
 use std::sync::Mutex;
 
-use askhava_adapters::api::{
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{
     AdapterError, CallPlan, CallState, IdempotencyKey, MaskedPool, PoolNumber, TwilioConfig,
     VoiceAdapter,
 };
-use askhava_calls::api::{
+use laftly_calls::api::{
     AnsweredBy, Approval, CallGate, Conditions, PIN_PROMPT, Party, PinHeard, PinWait,
     SAFETY_CALL_ACTION, SAFETY_CALL_KIND, SAFETY_CLAIM_ACTION, SAFETY_FAILED_ACTION,
     SAFETY_KEY_ACTION, SAFETY_RESULT_ACTION, SAFETY_STOP_ACTION, SafetyCall, SafetyDialer,
@@ -18,14 +21,11 @@ use askhava_calls::api::{
     owner_bridge_twiml, pin_heard, pin_prompt_twiml, place_safety_call, ring_owner,
     safety_call_answered, safety_call_key, safety_script, safety_twiml,
 };
-use askhava_core::api::{Clock, ManualClock, Settings, brand};
-use askhava_intake::api::rules::{Check, Hazard, check, safety_call_trigger};
-use askhava_intake::api::{SafetyCallAsk, enqueue_safety_call};
-use askhava_ops::api::{ALERT_ACKNOWLEDGED_ACTION, NewAlert, Severity, raise_alert};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::{Clock, ManualClock, Settings, brand};
+use laftly_intake::api::rules::{Check, Hazard, check, safety_call_trigger};
+use laftly_intake::api::{SafetyCallAsk, enqueue_safety_call};
+use laftly_ops::api::{ALERT_ACKNOWLEDGED_ACTION, NewAlert, Severity, raise_alert};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
@@ -43,19 +43,19 @@ fn ts() -> Timestamp {
 /// The one fake pool number.
 fn pool_number() -> PoolNumber {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -70,7 +70,7 @@ fn pool_number() -> PoolNumber {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x5a), &key(0x6a), &url).expect("vault")
 }
 
@@ -168,7 +168,7 @@ fn switched_on() -> SafetySwitch {
 fn td_call_06_each_pin_prompt_is_spoken_waits_10_seconds_and_repeats_once() {
     let wait = PinWait::default();
     assert_eq!(wait.seconds(), 10);
-    let set = |v: &str| PinWait::from_pairs([("ASKHAVA_PIN_WAIT_SECONDS".into(), v.into())]);
+    let set = |v: &str| PinWait::from_pairs([("LAFTLY_PIN_WAIT_SECONDS".into(), v.into())]);
     assert_eq!(set("20").expect("20").seconds(), 20);
     assert!(set("9").is_err() && set("ten").is_err() && set("61").is_err());
     assert_eq!(set("").expect("empty"), wait);
@@ -183,11 +183,11 @@ fn td_call_06_each_pin_prompt_is_spoken_waits_10_seconds_and_repeats_once() {
     assert!(!twiml.contains("<Play") && !twiml.contains("<Dial"));
 }
 
-/// TD-CALL-06, TD-CALL-09 (CALL-014, CALL-015, D-366): the code call opens "This is Ask Hava LLC",
+/// TD-CALL-06, TD-CALL-09 (CALL-014, CALL-015, D-366): the code call opens "This is Laftly LLC",
 /// speaks slowly, says the code twice, reads the main number (not the calling one) and offers
 /// "press 1 to hear it again".
 #[test]
-fn td_call_06_the_code_call_opens_with_ask_hava_llc_and_says_the_code_twice() {
+fn td_call_06_the_code_call_opens_with_laftly_llc_and_says_the_code_twice() {
     let from = pool_number();
     let code = SecretString::from("123456".to_owned());
     let twiml = code_call_twiml(&from, MAIN, &code, "/again").expect("twiml");
@@ -245,7 +245,7 @@ fn td_call_06_no_route_lets_a_business_text_a_homeowner() {
     ];
     for lang in ["en", "es"] {
         let raw = read(&format!("app/messaging/templates/{lang}.json"));
-        let text = askhava_core::api::brand()
+        let text = laftly_core::api::brand()
             .fill(&raw, lang == "es")
             .expect("brand tokens");
         for slot in text.split('{').skip(1).filter_map(|s| s.split_once('}')) {
@@ -421,7 +421,7 @@ fn td_call_09_an_always_call_report_beside_an_alarm_or_power_line_calls() {
     }
 }
 
-/// TD-CALL-09 (CALL-019, CALL-022): the script starts "This is Ask Hava L L C", says Ask Hava is
+/// TD-CALL-09 (CALL-019, CALL-022): the script starts "This is Laftly L L C", says Laftly is
 /// not an emergency service, tells her to leave and call 911, reads the main number, offers
 /// "press 9", holds no job detail and takes under 30 seconds at 2.5 words a second.
 #[test]
@@ -452,7 +452,7 @@ fn td_call_09_the_safety_script_is_short_and_generic() {
 }
 
 /// TD-CALL-09 (CALL-023, OPS-028, D-385): a bridged masked call plays nothing to the homeowner (no
-/// whisper `url` on the dialed number, no `Say` or `Play`), and Casey's bridge shows the Ask Hava
+/// whisper `url` on the dialed number, no `Say` or `Play`), and Casey's bridge shows the Laftly
 /// number, reads the safety words to him only, and is never recorded.
 #[test]
 fn td_call_09_a_bridged_call_plays_nothing_to_the_homeowner() {
@@ -464,7 +464,7 @@ fn td_call_09_a_bridged_call_plays_nothing_to_the_homeowner() {
     for verb in ["url=", "<Say", "<Play", "<Gather"] {
         assert!(!bridged.contains(verb), "{verb}");
     }
-    let words = "Ask Hava: If you are in danger, leave now & call 911.";
+    let words = "Laftly: If you are in danger, leave now & call 911.";
     let owner = owner_bridge_twiml(&from, &her, words).expect("bridge");
     let owner = owner.expose_secret();
     let (said, dialed) = owner.split_once("<Dial").expect("dial");
@@ -473,15 +473,15 @@ fn td_call_09_a_bridged_call_plays_nothing_to_the_homeowner() {
     assert!(!owner.contains(CASEY) && !dialed.contains("url="));
 }
 
-/// OPS-028 (D-1707): "Call from the Ask Hava number" rings Casey's phone from the pool number.
+/// OPS-028 (D-1707): "Call from the Laftly number" rings Casey's phone from the pool number.
 #[tokio::test]
-async fn ops_028_the_owner_bridge_rings_caseys_phone_from_the_ask_hava_number() {
+async fn ops_028_the_owner_bridge_rings_caseys_phone_from_the_laftly_number() {
     let (voice, from) = (FakeVoice::default(), pool_number());
     let casey = SecretString::from(CASEY.to_owned());
     let ids = (Uuid::from_u128(7), Uuid::from_u128(8));
     let (her, words) = (
         SecretString::from(HER_PHONE.to_owned()),
-        "Ask Hava: leave now.",
+        "Laftly: leave now.",
     );
     let base = "https://hooks.example.test";
     let sid = ring_owner(&voice, &secret(), (&casey, &from), ids, (&her, words), base)
@@ -497,7 +497,7 @@ async fn ops_028_the_owner_bridge_rings_caseys_phone_from_the_ask_hava_number() 
 /// D-491: intake's event kind is the one `calls` handles.
 #[test]
 fn td_txt_09_intakes_event_is_the_calls_handler_kind() {
-    assert_eq!(askhava_intake::api::SAFETY_CALL_KIND, SAFETY_CALL_KIND);
+    assert_eq!(laftly_intake::api::SAFETY_CALL_KIND, SAFETY_CALL_KIND);
 }
 
 async fn her(db: &mut PgConnection) -> Uuid {
@@ -542,7 +542,7 @@ async fn ask(db: &mut PgConnection, words: &str, ask: SafetyCallAsk, on: bool) -
 /// queues nothing, a second message about the same emergency queues no second call, a 31-minute-old
 /// "I smell gas" places no call, a fresh one places exactly one call from a non-main number, logged;
 /// "press 9" lists her number and no later call goes; with the switch off nothing is queued or placed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_09_one_safety_call_from_a_non_main_number_and_press_9_stops_calls(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let contact = her(&mut db).await;
@@ -638,7 +638,7 @@ async fn td_call_09_one_safety_call_from_a_non_main_number_and_press_9_stops_cal
 
 /// OPS-028 (D-1706): a safety call answered by a person acknowledges Casey's critical alert once,
 /// with one audit row for the digest; a machine or nobody leaves it open.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn ops_028_a_person_answering_acknowledges_the_critical_alert(db: PgPool) {
     let mut db = db.acquire().await.expect("connection");
     let contact = her(&mut db).await;
@@ -679,7 +679,7 @@ async fn ops_028_a_person_answering_acknowledges_the_critical_alert(db: PgPool) 
 /// call; a provider refusal is logged against the message and the retried task dials nothing
 /// more (one call per emergency); every key and every result is logged, never only "9" or a
 /// person.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_09_each_safety_call_is_claimed_once_and_every_key_and_result_is_logged(
     pool: PgPool,
 ) {
@@ -793,7 +793,7 @@ impl VoiceAdapter for PoolVoice {
 
 /// L-1465 (CALL-019, AVAIL-01, D-2349, D-3041): the safety call holds no pooled connection while
 /// the provider dials, so on a pool of one connection the call is placed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_safety_call_holds_no_connection_across_the_dial(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let contact = her(&mut db).await;
@@ -915,19 +915,19 @@ async fn unconfirmed_call(
 }
 
 /// CALL-022: a definitely unsent request is distinct from provider rejection.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn unsent_safety_request_has_its_own_audit(pool: PgPool) {
     unconfirmed_call(&pool, || AdapterError::NotSent, "calls.safety_call_unsent").await;
 }
 
 /// CALL-022: an unreadable response cannot prove refusal.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn unreadable_safety_response_remains_unknown(pool: PgPool) {
     unconfirmed_call(&pool, || AdapterError::Decode, "calls.safety_call_unknown").await;
 }
 
 /// CALL-019, CALL-022: only a later status confirms placement after transport loss.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn uncertain_dial_waits_for_status_without_redial(pool: PgPool) {
     let call = unconfirmed_call(
         &pool,
@@ -937,7 +937,7 @@ async fn uncertain_dial_waits_for_status_without_redial(pool: PgPool) {
     .await;
     let mut db = pool.acquire().await.expect("connection");
     for _ in 0..2 {
-        askhava_calls::api::safety_call_status(&mut db, &call, (Some("busy"), None), ts())
+        laftly_calls::api::safety_call_status(&mut db, &call, (Some("busy"), None), ts())
             .await
             .expect("status");
     }
@@ -950,7 +950,7 @@ async fn uncertain_dial_waits_for_status_without_redial(pool: PgPool) {
 }
 
 /// A provider may have accepted a call before a gateway failed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn gateway_failure_does_not_prove_refusal(pool: PgPool) {
     unconfirmed_call(
         &pool,
@@ -1009,13 +1009,13 @@ async fn interrupted_placement(pool: &PgPool, block_evidence: bool) -> SafetyCal
 }
 
 /// CALL-022, L-2432. A confirmed placement survives a failed audit and retries exactly once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn retry_recovers_placement_audit_without_redial(pool: PgPool) {
     let call = interrupted_placement(&pool, false).await;
     let mut db = pool.acquire().await.expect("connection");
     let sql = "SELECT count(*) FROM ops.audit_log WHERE action = $1";
     assert_eq!(count(&mut db, sql, SAFETY_CALL_ACTION).await, 1);
-    askhava_calls::api::recover_safety_dials(&mut db, ts())
+    laftly_calls::api::recover_safety_dials(&mut db, ts())
         .await
         .expect("sweep");
     let rows: i64 = sqlx::query_scalar(
@@ -1034,13 +1034,13 @@ async fn retry_recovers_placement_audit_without_redial(pool: PgPool) {
 }
 
 /// CALL-019, CALL-022. With no provider evidence the claim alone only warrants review.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pending_dial_needs_status_before_placement_audit(pool: PgPool) {
     let call = interrupted_placement(&pool, true).await;
     let mut db = pool.acquire().await.expect("connection");
     let later = ts() + SignedDuration::from_hours(1);
     for _ in 0..2 {
-        askhava_calls::api::recover_safety_dials(&mut db, later)
+        laftly_calls::api::recover_safety_dials(&mut db, later)
             .await
             .expect("sweep");
     }
@@ -1053,7 +1053,7 @@ async fn pending_dial_needs_status_before_placement_audit(pool: PgPool) {
     assert_eq!(count(&mut db, sql, SAFETY_CALL_ACTION).await, 0);
     for _ in 0..2 {
         let progress = (Some("ringing"), None);
-        let result = askhava_calls::api::safety_call_status(&mut db, &call, progress, later).await;
+        let result = laftly_calls::api::safety_call_status(&mut db, &call, progress, later).await;
         assert_eq!(result, Ok(None));
     }
     assert_eq!(count(&mut db, sql, SAFETY_CALL_ACTION).await, 1);
@@ -1103,7 +1103,7 @@ impl Clock for DeadlineClock {
 }
 
 /// CALL-022, L-2435: the claim survives expiration and a retry cannot dial it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn safety_call_expires_between_claim_and_dial(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let contact = her(&mut db).await;

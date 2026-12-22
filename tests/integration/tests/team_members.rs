@@ -7,15 +7,15 @@
 //! The directory link is the composition's: `messaging::api::sender_add` with the vault. All
 //! numbers and IDs are fake.
 
-use askhava_businesses::api::{
-    Acting, MEMBER_REMOVED_KIND, Roles, SenderLink, TeamError, add_member, add_owner,
-    approve_phone, create, link_phone, members, remove_member, set_roles,
-};
-use askhava_messaging::api::{OutboxError, sender_add, sender_business};
-use askhava_privacy::api::Vault;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
+use laftly_businesses::api::{
+    Acting, MEMBER_REMOVED_KIND, Roles, SenderLink, TeamError, add_member, add_owner,
+    approve_phone, create, link_phone, members, remove_member, set_roles,
+};
+use laftly_messaging::api::{OutboxError, sender_add, sender_business};
+use laftly_privacy::api::Vault;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -41,7 +41,7 @@ impl SenderLink for Directory {
 
 fn directory() -> Directory {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Directory(Vault::new(&key(0x53), &key(0x63), &url).expect("vault"))
 }
 
@@ -70,7 +70,7 @@ const REMOVED_EVENTS: &str = "SELECT count(*) FROM core.task \
 /// removal unlinks both staff phones the member linked, takes both out of the sender directory
 /// and queues one end-sessions event; the owner keeps both roles throughout. The member's phones
 /// work only once the owner approves them (BIZ-033, D-3081).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_34_removing_a_member_unlinks_both_phones_once(pool: PgPool) {
     let dir = directory();
     let mut db = pool.acquire().await.expect("connection");

@@ -1,13 +1,13 @@
 //! CR-WEBCHAT W06_FIELD_LIMITS; WEB-006, A11Y-030, TD-AI-10; D-4098, D-3189. Fake data only.
 //! Tests-first against main 3cb8aef; no implementation changes.
 
-use askhava_intake::api::rules::Settings;
-use askhava_intake::api::{
-    ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, check_code, send_code_pooled,
-};
-use askhava_privacy::api::Vault;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use jiff::Timestamp;
+use laftly_intake::api::rules::Settings;
+use laftly_intake::api::{
+    ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, check_code, send_code_pooled,
+};
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use sqlx::{PgConnection, PgPool, types::Uuid};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -56,7 +56,7 @@ fn vault() -> Vault {
     Vault::new(
         &k(0x31),
         &k(0x32),
-        &SecretString::from("postgres://askhava_app@db.invalid/askhava"),
+        &SecretString::from("postgres://laftly_app@db.invalid/laftly"),
     )
     .expect("vault")
 }
@@ -77,15 +77,15 @@ async fn no_effects(db: &mut PgConnection) {
     }
 }
 
-use askhava_core::api::Environment;
-use askhava_intake::api::{RawReply, chat_raw_message};
-use askhava_privacy::api::{CommonWords, Known, NameMemory, scrub};
-use askhava_site::api::{ChatClientIp, ChatCsrf, ChatKeys, ChatRead, chat_routes};
 use axum::{
     Router,
     body::{Body, to_bytes},
     http::{Request, header},
 };
+use laftly_core::api::Environment;
+use laftly_intake::api::{RawReply, chat_raw_message};
+use laftly_privacy::api::{CommonWords, Known, NameMemory, scrub};
+use laftly_site::api::{ChatClientIp, ChatCsrf, ChatKeys, ChatRead, chat_routes};
 use secrecy::ExposeSecret;
 use std::{
     net::{IpAddr, Ipv4Addr},
@@ -315,12 +315,12 @@ async fn boundary(pool: PgPool, words: &str) {
     no_effects(&mut db).await;
 }
 /// ASCII limit remains usable.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w06_ascii_boundary(pool: PgPool) {
     boundary(pool, &"sink ".repeat(200)).await;
 }
 /// Character count, not UTF-8 or encoded bytes, controls words.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w06_unicode_boundary(pool: PgPool) {
     boundary(pool, &"café ".repeat(200)).await;
 }
@@ -346,22 +346,22 @@ async fn oversized(pool: PgPool, words: &str) {
     );
 }
 /// One over the advertised limit.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w06_ascii_one_over(pool: PgPool) {
     oversized(pool, &format!("{}x", "sink ".repeat(200))).await;
 }
 /// One Unicode character over the limit.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w06_unicode_one_over(pool: PgPool) {
     oversized(pool, &format!("{}é", "café ".repeat(200))).await;
 }
 /// Larger but still below the independent encoded body cap.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w06_large_below_body_cap(pool: PgPool) {
     oversized(pool, &"sink ".repeat(1600)).await;
 }
 /// Transcript carries only its recent lines, not the early marker.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w06_transcript_output_bounded(pool: PgPool) {
     let calls = Arc::new(Calls::default());
     let app = router(&pool, calls);

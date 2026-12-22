@@ -1,4 +1,4 @@
-//! Calls (`askhava-calls`, layer 5): masked numbers and masked calls (docs/architecture.md
+//! Calls (`laftly-calls`, layer 5): masked numbers and masked calls (docs/architecture.md
 //! section 3).
 //!
 //! T076 built the masked-number pool: each connected job gets a number from the fixed pool in
@@ -9,7 +9,7 @@
 //! Proxy (CALL-021). T078: calls are never recorded, and each finished call is logged with who
 //! called, who answered and its length; a person answering is talking, a machine never is
 //! (CALL-006 to CALL-008). T079: lines close on cancel, no-show, complaint or after 30 days, the
-//! staff-phone approval gate, the LINK request and the Ask Hava number's greeting (CALL-009 to
+//! staff-phone approval gate, the LINK request and the Laftly number's greeting (CALL-009 to
 //! CALL-012, CALL-018, CALL-020). T080: relay-friendly PIN prompts, the homeowner's code call, the
 //! safety voice call behind its switch and Casey's bridge to a homeowner (CALL-013 to CALL-016,
 //! CALL-019, CALL-022, CALL-023, OPS-028). T318: the who's-calling text after a release (TXT-027,

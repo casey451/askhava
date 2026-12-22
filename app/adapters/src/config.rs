@@ -1,6 +1,6 @@
 //! Adapter mode and Twilio settings, parsed once at startup (SEC-002, SEC-032, CALL-017; D-160).
 //!
-//! `ASKHAVA_ADAPTER_MODE_TWILIO` picks `stand_in`, `sandbox` or `live`; `live`
+//! `LAFTLY_ADAPTER_MODE_TWILIO` picks `stand_in`, `sandbox` or `live`; `live`
 //! is accepted only with `APP_ENV=live`, and neither `stand_in` nor `sandbox`
 //! (test credentials) is accepted there (SEC-002).
 //! The mode only picks the default base URLs; a base URL setting overrides
@@ -11,17 +11,17 @@
 
 use std::collections::HashMap;
 
-use askhava_core::api::{Environment, Settings, SettingsError, Vendor, check_base_url};
+use laftly_core::api::{Environment, Settings, SettingsError, Vendor, check_base_url};
 use secrecy::SecretString;
 
-const MODE: &str = "ASKHAVA_ADAPTER_MODE_TWILIO";
-const API_BASE: &str = "ASKHAVA_TWILIO_BASE_URL";
-const VERIFY_BASE: &str = "ASKHAVA_TWILIO_VERIFY_BASE_URL";
-const AUTH_TOKEN: &str = "ASKHAVA_TWILIO_AUTH_TOKEN";
-const VERIFY_SERVICE: &str = "ASKHAVA_TWILIO_VERIFY_SERVICE_SID";
-const POOL_SIZE: &str = "ASKHAVA_MASKED_POOL_SIZE";
-const POOL_NUMBERS: &str = "ASKHAVA_MASKED_NUMBERS";
-const ACCOUNT_SID: &str = "ASKHAVA_TWILIO_ACCOUNT_SID";
+const MODE: &str = "LAFTLY_ADAPTER_MODE_TWILIO";
+const API_BASE: &str = "LAFTLY_TWILIO_BASE_URL";
+const VERIFY_BASE: &str = "LAFTLY_TWILIO_VERIFY_BASE_URL";
+const AUTH_TOKEN: &str = "LAFTLY_TWILIO_AUTH_TOKEN";
+const VERIFY_SERVICE: &str = "LAFTLY_TWILIO_VERIFY_SERVICE_SID";
+const POOL_SIZE: &str = "LAFTLY_MASKED_POOL_SIZE";
+const POOL_NUMBERS: &str = "LAFTLY_MASKED_NUMBERS";
+const ACCOUNT_SID: &str = "LAFTLY_TWILIO_ACCOUNT_SID";
 const KEYS: [&str; 7] = [
     MODE,
     API_BASE,
@@ -32,7 +32,7 @@ const KEYS: [&str; 7] = [
     POOL_NUMBERS,
 ];
 
-/// The masked-number pool size when `ASKHAVA_MASKED_POOL_SIZE` is unset (CALL-017, D-160).
+/// The masked-number pool size when `LAFTLY_MASKED_POOL_SIZE` is unset (CALL-017, D-160).
 pub const DEFAULT_POOL_SIZE: usize = 10;
 /// Where `python3 -m stand_ins.server` serves the fake Twilio (SEC-032).
 const STAND_IN_TWILIO: &str = "http://127.0.0.1:4010/twilio";

@@ -102,7 +102,7 @@ def test_fmt_clippy_and_the_query_check_still_run_once() -> None:
         assert _jobs_running(command) == ["lint"], command
     assert _jobs_running("sqlx migrate run") == ["checks", "lint"]
     assert _jobs_running("python3 scripts/run_named_mutants.py --base origin/main") == ["checks"]
-    assert _jobs_running("cargo build -p askhava-server --locked") == ["checks"]
+    assert _jobs_running("cargo build -p laftly-server --locked") == ["checks"]
     assert _jobs_running("cargo deny check licenses bans sources advisories") == ["checks"]
 
 

@@ -1,12 +1,12 @@
-# `askhava-ai` file map
+# `laftly-ai` file map
 
 Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
 
-- `src/api.rs`: The public face of `askhava-ai`: everything other crates may call.
+- `src/api.rs`: The public face of `laftly-ai`: everything other crates may call.
 - `src/budget.rs`: AI-028's per-step call budgets below the AI-021 daily cap, and the pool-taking reading entry the app calls.
 - `src/checklist.rs`: The account checklist's AI records.
 - `src/health_figures.rs`: The AI figures of the owner health page.
-- `src/lib.rs`: AI (`askhava-ai`, layer 3).
+- `src/lib.rs`: AI (`laftly-ai`, layer 3).
 - `src/models.rs`: The `ai` crate's types, settings and `ai.call_stat` queries.
 - `src/output_checks.rs`: The AI-019 code checks every AI-written question, job card and project file passes.
 - `src/schemas.rs`: What `ai` sends and what it accepts back.

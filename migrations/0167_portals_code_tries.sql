@@ -27,9 +27,9 @@ CREATE TABLE portals.code_try (
 
 -- The app reads and inserts both; a send's reservation is retaken and its outcome recorded, a
 -- try's outcome recorded; nothing is deleted by the app.
-GRANT SELECT, INSERT ON portals.code_send TO askhava_app;
-GRANT UPDATE (reserved_at, outcome) ON portals.code_send TO askhava_app;
-REVOKE DELETE, TRUNCATE ON portals.code_send FROM askhava_app;
-GRANT SELECT, INSERT ON portals.code_try TO askhava_app;
-GRANT UPDATE (outcome) ON portals.code_try TO askhava_app;
-REVOKE DELETE, TRUNCATE ON portals.code_try FROM askhava_app;
+GRANT SELECT, INSERT ON portals.code_send TO laftly_app;
+GRANT UPDATE (reserved_at, outcome) ON portals.code_send TO laftly_app;
+REVOKE DELETE, TRUNCATE ON portals.code_send FROM laftly_app;
+GRANT SELECT, INSERT ON portals.code_try TO laftly_app;
+GRANT UPDATE (outcome) ON portals.code_try TO laftly_app;
+REVOKE DELETE, TRUNCATE ON portals.code_try FROM laftly_app;

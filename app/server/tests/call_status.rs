@@ -8,37 +8,37 @@
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{MaskedPool, TwilioConfig};
-use askhava_businesses::api::{AccountStatus, create as create_business};
-use askhava_calls::api::{
-    AnsweredBy, Caller, Connected, LoggedCall, assign_number, call_log, call_start,
-};
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::{
-    Claimed, Environment, Guarded, MIGRATOR, ManualClock, Settings, WorkerId, claim,
-};
-use askhava_intake::api::rules::Settings as IntakeSettings;
-use askhava_jobs::api::{JobStatus, create, move_to, record_job_facts};
-use askhava_licensing::api::{ClassMap, Holder, Job as LicensedJob, LicenseKind};
-use askhava_messaging::api::sender_add;
-use askhava_ops::api::Actor as AuditActor;
-use askhava_payments::api::{EntryKind, LedgerEntry, NewEntry, ledger_append, no_fee_release};
-use askhava_picks::api::{PagePick, Settled, UNREACHABLE_STEP_KIND, page_pick, settle};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::{
-    CardBusiness, CardJob, Format, OfferTown, Price, Quote, QuoteForm, QuoteRules, parse_quote,
-    send_cards, submit_quote,
-};
-use askhava_server::build_router;
-use askhava_server::call_status::STATUS_PATH;
-use askhava_server::inbound_text::Webhooks;
-use askhava_server::inbound_voice::{VOICE_PATH, VoiceHooks};
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{MaskedPool, TwilioConfig};
+use laftly_businesses::api::{AccountStatus, create as create_business};
+use laftly_calls::api::{
+    AnsweredBy, Caller, Connected, LoggedCall, assign_number, call_log, call_start,
+};
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::{
+    Claimed, Environment, Guarded, MIGRATOR, ManualClock, Settings, WorkerId, claim,
+};
+use laftly_intake::api::rules::Settings as IntakeSettings;
+use laftly_jobs::api::{JobStatus, create, move_to, record_job_facts};
+use laftly_licensing::api::{ClassMap, Holder, Job as LicensedJob, LicenseKind};
+use laftly_messaging::api::sender_add;
+use laftly_ops::api::Actor as AuditActor;
+use laftly_payments::api::{EntryKind, LedgerEntry, NewEntry, ledger_append, no_fee_release};
+use laftly_picks::api::{PagePick, Settled, UNREACHABLE_STEP_KIND, page_pick, settle};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::{
+    CardBusiness, CardJob, Format, OfferTown, Price, Quote, QuoteForm, QuoteRules, parse_quote,
+    send_cards, submit_quote,
+};
+use laftly_server::build_router;
+use laftly_server::call_status::STATUS_PATH;
+use laftly_server::inbound_text::Webhooks;
+use laftly_server::inbound_voice::{VOICE_PATH, VoiceHooks};
 use secrecy::SecretString;
 use sha1::Sha1;
 use sqlx::types::Uuid;
@@ -65,19 +65,19 @@ fn later() -> Timestamp {
 
 fn masked() -> MaskedPool {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", TOKEN),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", TOKEN),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", NUMBER),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", NUMBER),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -89,7 +89,7 @@ fn masked() -> MaskedPool {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x73), &key(0x74), &url).expect("vault")
 }
 
@@ -108,7 +108,7 @@ fn hooks(db: &PgPool, now: Timestamp) -> Arc<VoiceHooks> {
     Arc::new(VoiceHooks {
         hooks: Arc::new(text),
         pool: masked(),
-        wait: askhava_calls::api::PinWait::default(),
+        wait: laftly_calls::api::PinWait::default(),
     })
 }
 

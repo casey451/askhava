@@ -7,24 +7,24 @@
 //! business stored them, the cards-out text with its Arizona-time clocks, and a stored amount that
 //! only the business's own edit changes.
 
-use askhava_core::api::brand;
-use askhava_jobs::api::{JobStatus, create, move_to};
-use askhava_licensing::api::LicenseKind;
-use askhava_messaging::api::Language;
-use askhava_ops::api::Actor;
-use askhava_quotes::api::{
+use jiff::Timestamp;
+use jiff::civil::date;
+use jiff_sqlx::ToSqlx;
+use laftly_core::api::brand;
+use laftly_jobs::api::{JobStatus, create, move_to};
+use laftly_licensing::api::LicenseKind;
+use laftly_messaging::api::Language;
+use laftly_ops::api::Actor;
+use laftly_quotes::api::{
     CardsOut, Counts, DayPart, Format, Notice, Period, Price, QuoteForm, QuoteRules, Reader,
     SLOW_AT_MOST, Sent, Submitted, arizona_time, cards_out_text, first_quote_text, list_texts,
     notice, notice_for, parse_quote, submit_quote, update_text, which_job_text,
 };
-use jiff::Timestamp;
-use jiff::civil::date;
-use jiff_sqlx::ToSqlx;
 use sqlx::types::Uuid;
 
 type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;
 
-const LINK: &str = "https://askhava.com/q/sample-token";
+const LINK: &str = "https://laftly.com/q/sample-token";
 const EN: Reader = Reader {
     wanted: Language::En,
     spanish_on: false,
@@ -102,7 +102,7 @@ fn names(count: u128) -> Vec<(Uuid, String)> {
 
 /// TD-TXT-06 (TXT-016, TXT-017): the first quote gets the first-quote text; an update 2:59:59 after
 /// the previous text's delivery is held until 3:00:00, which sends it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_06_first_quote_then_updates_at_most_every_three_hours(mut db: Db) {
     let job = open_job(&mut db).await;
     let now = at("03T10:00:00");
@@ -166,7 +166,7 @@ fn td_txt_11_first_quote_and_update_texts() {
 
 /// TD-TXT-11, TD-TXT-14: 12 quotes make two texts of at most 10 lines in arrival order, each ending
 /// with the "2 YES" line, the share sentence and the Terms line; LISTA is Spanish; two jobs ask which.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_11_list_pages_in_arrival_order(mut db: Db) {
     let job = open_job(&mut db).await;
     assert_eq!(
@@ -211,7 +211,7 @@ async fn td_txt_11_list_pages_in_arrival_order(mut db: Db) {
 
 /// TD-TXT-14, TD-TXT-21 (WORD-011, D-358): a weekly price stays weekly and a range stays a range,
 /// character for character, and a stored amount changes only when the business edits it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_21_amounts_are_stored_words_until_the_business_edits(mut db: Db) {
     let job = open_job(&mut db).await;
     let weekly = Price::Monthly {
@@ -337,7 +337,7 @@ fn td_txt_14_arizona_time_and_the_area_code_zone() {
 /// L-2049, TXT-033, D-1193: display each distinct local clock at release.
 #[test]
 fn quebec_418_shows_both_release_clocks() {
-    let table = askhava_messaging::api::AreaCodes::embedded().expect("table");
+    let table = laftly_messaging::api::AreaCodes::embedded().expect("table");
     let zones = table.zones_for("+14185550123").expect("Quebec");
     let winter = "2026-01-16T08:00:00-07:00".parse().expect("time");
     let summer = "2026-07-16T08:00:00-07:00".parse().expect("time");

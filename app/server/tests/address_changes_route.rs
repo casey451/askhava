@@ -13,21 +13,6 @@ use std::net::SocketAddr;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::thread::ThreadId;
 
-use askhava_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
-use askhava_businesses::api::{
-    Acting, BACKUP_CHANGED_KIND, CHANGED_KIND, NoticePurpose, Roles, add_member, add_owner, create,
-    notice_addresses, record_session_step_up,
-};
-use askhava_core::api::{MIGRATOR, SystemClock, WorkerId, claim};
-use askhava_messaging::api::{DailyLimit, MailboxCodeSender, MailboxKind};
-use askhava_ops::api::{EXPORT_PAGE_MAX, export_audit};
-use askhava_portals::api::{
-    AddressKind, CookieJar, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn, SignInAddress,
-    SignInMail, business_principal, confirm_address_change, csrf_token, ensure_pre_session,
-    signin_post, signin_request,
-};
-use askhava_privacy::api::{Vault, mailbox_for};
-use askhava_server::address_changes::{AddressParts, routes};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -36,17 +21,32 @@ use axum::routing::post;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
+use laftly_businesses::api::{
+    Acting, BACKUP_CHANGED_KIND, CHANGED_KIND, NoticePurpose, Roles, add_member, add_owner, create,
+    notice_addresses, record_session_step_up,
+};
+use laftly_core::api::{MIGRATOR, SystemClock, WorkerId, claim};
+use laftly_messaging::api::{DailyLimit, MailboxCodeSender, MailboxKind};
+use laftly_ops::api::{EXPORT_PAGE_MAX, export_audit};
+use laftly_portals::api::{
+    AddressKind, CookieJar, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn, SignInAddress,
+    SignInMail, business_principal, confirm_address_change, csrf_token, ensure_pre_session,
+    signin_post, signin_request,
+};
+use laftly_privacy::api::{Vault, mailbox_for};
+use laftly_server::address_changes::{AddressParts, routes};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const SECRET: &str = "fake-id-secret-for-address-tests-0123456789abcdef";
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x52), &key(0x62), &url).expect("vault")
 }
 

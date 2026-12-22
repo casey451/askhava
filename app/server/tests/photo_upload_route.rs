@@ -8,30 +8,30 @@
 //! folder, a fake homeowner with a session, her request and its job. The images are made here
 //! ([`png`]: plain black, no metadata); every name, number and street is fake.
 
-use askhava_adapters::api::LocalStorage;
-use askhava_core::api::{IdSecret, NewTask, Settings, TestControl, enqueue};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{
-    Answer, TextIn, confirmed_photos, paused_under_lock, receive_text, record_answer,
-};
-use askhava_jobs::api::{create, job_number};
-use askhava_ops::api::{Actor, AuditRow, export_audit};
-use askhava_portals::api::{
-    CookieJar, HEIC_ERROR, REASK_ERROR, Realm, TOO_BIG_ERROR, TOO_MANY_PIXELS_ERROR, csrf_token,
-    start_session,
-};
-use askhava_privacy::api::{
-    MAX_PHOTO_BYTES, NewContact, PHOTO_DELETE_KIND, Vault, delete_photo, issue_link, job_photos,
-    photo_path, store_contact,
-};
-use askhava_server::homeowner_portal::PhotoParts;
-use askhava_server::{RouterParts, build_router, webhooks};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, header};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::LocalStorage;
+use laftly_core::api::{IdSecret, NewTask, Settings, TestControl, enqueue};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{
+    Answer, TextIn, confirmed_photos, paused_under_lock, receive_text, record_answer,
+};
+use laftly_jobs::api::{create, job_number};
+use laftly_ops::api::{Actor, AuditRow, export_audit};
+use laftly_portals::api::{
+    CookieJar, HEIC_ERROR, REASK_ERROR, Realm, TOO_BIG_ERROR, TOO_MANY_PIXELS_ERROR, csrf_token,
+    start_session,
+};
+use laftly_privacy::api::{
+    MAX_PHOTO_BYTES, NewContact, PHOTO_DELETE_KIND, Vault, delete_photo, issue_link, job_photos,
+    photo_path, store_contact,
+};
+use laftly_server::homeowner_portal::PhotoParts;
+use laftly_server::{RouterParts, build_router, webhooks};
 use secrecy::SecretString;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -49,23 +49,23 @@ fn vault_key(byte: u8) -> SecretString {
 /// The assembled router with the webhooks and the photo parts over a fresh scratch folder.
 fn app(pool: &PgPool) -> Router {
     let mut pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
-        ("ASKHAVA_PUBLIC_BASE_URL", "https://askhava.example"),
-        ("ASKHAVA_ID_SECRET", ID_SECRET),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
+        ("LAFTLY_PUBLIC_BASE_URL", "https://laftly.example"),
+        ("LAFTLY_ID_SECRET", ID_SECRET),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:1"),
-        ("ASKHAVA_TWILIO_BASE_URL", "http://127.0.0.1:1"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:1"),
+        ("LAFTLY_TWILIO_BASE_URL", "http://127.0.0.1:1"),
     ]
     .iter()
     .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
@@ -89,7 +89,7 @@ fn app(pool: &PgPool) -> Router {
 /// request).
 async fn homeowner(pool: &PgPool, phone: &str) -> (CookieJar, Uuid, i64, Uuid) {
     let mut db = pool.acquire().await.expect("db");
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     let vault = Vault::new(&vault_key(0x51), &vault_key(0x52), &url).expect("vault");
     let new = NewContact {
         phone: Some(SecretString::from(phone.to_owned())),
@@ -200,7 +200,7 @@ fn request(path: &str, jar: &CookieJar, post: Option<Post>) -> Request<Body> {
     };
     let builder = Request::builder()
         .uri(path)
-        .header(header::HOST, "askhava.example")
+        .header(header::HOST, "laftly.example")
         .header(header::COOKIE, cookie.join("; "))
         .header("sec-fetch-site", site);
     let token = csrf_token(jar).unwrap_or_default();
@@ -298,7 +298,7 @@ async fn upload(app: &Router, jar: &CookieJar, number: i64) -> String {
 
 /// TD-INT-48: her upload is stored re-encoded and shown through a live link; "Send this photo"
 /// records one `photo_ok` row and a second press records nothing more.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_48_her_upload_is_stored_and_confirmed_once(pool: PgPool) {
     let app = app(&pool);
     let (jar, job, number, _) = homeowner(&pool, "+19285550141").await;
@@ -331,7 +331,7 @@ async fn td_int_48_her_upload_is_stored_and_confirmed_once(pool: PgPool) {
 
 /// TD-INT-48: "Take it off" deletes her photo (row, audit row and queued object delete), never
 /// another job's, kills its link, and every post is refused once her card was shown.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_48_take_it_off_removes_only_her_photo_before_the_card(pool: PgPool) {
     let app = app(&pool);
     let (jar, job, number, conversation) = homeowner(&pool, "+19285550142").await;
@@ -418,7 +418,7 @@ async fn second_job(pool: &PgPool, conversation: Uuid) -> (Uuid, i64) {
 /// TD-INT-48 (INT-044, CARD-013, D-5084): in a request split into two jobs, a photo confirmed on
 /// one job is never among the other's confirmed photos, and `delete_photo` called with one job
 /// and the other's photo answers `false` and keeps the row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_48_a_photo_stays_with_its_own_job_of_a_split_request(pool: PgPool) {
     let app = app(&pool);
     let (jar, first, first_number, conversation) = homeowner(&pool, "+19285550148").await;
@@ -449,7 +449,7 @@ async fn td_int_48_a_photo_stays_with_its_own_job_of_a_split_request(pool: PgPoo
 /// TD-INT-48 (INT-044, D-5084): a "Send this photo" press waits for the homeowner's row lock
 /// (taken here as `paused_under_lock` takes it), so its check and its write never land beside
 /// another press or the card step; presses at once still confirm her photo once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_48_a_double_press_records_one_confirmation(pool: PgPool) {
     let app = app(&pool);
     let (jar, job, number, conversation) = homeowner(&pool, "+19285550149").await;
@@ -532,7 +532,7 @@ impl tracing::Subscriber for Events {
 /// TD-INT-48 (SEC-042, SEC-048): a cross-site post, a wrong token and a missing one, form-encoded
 /// or multipart, are each a 403 with one `csrf_rejected` event naming the route template, never
 /// her request's number, and store nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_48_a_refused_post_is_one_csrf_rejected_event(pool: PgPool) {
     let app = app(&pool);
     let (jar, job, number, _) = homeowner(&pool, "+19285550150").await;
@@ -559,7 +559,7 @@ async fn td_int_48_a_refused_post_is_one_csrf_rejected_event(pool: PgPool) {
 
 /// TD-INT-48 (PRIV-025, INT-044): a HEIC, an undecodable, a too-small and an over-limit file each
 /// show the page's error with the focused summary, and nothing is stored.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_48_a_refused_file_shows_the_pages_error(pool: PgPool) {
     let app = app(&pool);
     let (jar, job, number, _) = homeowner(&pool, "+19285550144").await;
@@ -600,7 +600,7 @@ async fn td_int_48_a_refused_file_shows_the_pages_error(pool: PgPool) {
 /// not-found answer, no session is the sign-in refusal, a cross-site or wrong-token post (either body) is
 /// a 403, and the right token with no
 /// answer is the page's own 400.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_48_only_her_own_request_and_her_own_site(pool: PgPool) {
     let app = app(&pool);
     let (jar, _, number, _) = homeowner(&pool, "+19285550145").await;
@@ -631,7 +631,7 @@ async fn td_int_48_only_her_own_request_and_her_own_site(pool: PgPool) {
         Request::builder()
             .method("POST")
             .uri(&own)
-            .header(header::HOST, "askhava.example")
+            .header(header::HOST, "laftly.example")
             .header("sec-fetch-site", "same-origin")
             .header(header::CONTENT_TYPE, format!("multipart/form-data; boundary={BOUNDARY}"))
             .body(Body::from(format!("--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"csrf\"\r\n\r\n0000\r\n--{BOUNDARY}--\r\n")))
@@ -649,7 +649,7 @@ async fn td_int_48_only_her_own_request_and_her_own_site(pool: PgPool) {
 
 /// TD-INT-48 (PRIV-014, PRIV-028): an expired, an unknown and a malformed photo token are each a
 /// bare `no-store` 404.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_48_a_dead_photo_link_is_404(pool: PgPool) {
     let app = app(&pool);
     let (jar, job, number, _) = homeowner(&pool, "+19285550147").await;
@@ -669,7 +669,7 @@ async fn td_int_48_a_dead_photo_link_is_404(pool: PgPool) {
 }
 
 /// L-0609, PRIV-025: the picker, the hint and the HEIC reply include WebP.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn photo_guidance_includes_webp_and_the_upload_reaches_preview(pool: PgPool) {
     let app = app(&pool);
     let (jar, job, number, _) = homeowner(&pool, "+19285550151").await;

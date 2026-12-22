@@ -4,7 +4,7 @@
 //! A phone in any script's digits, split by any dash, or percent-encoded in other-script digits
 //! is cut like the ASCII one. Fake numbers only (555-01xx).
 
-use askhava_core::api::text_disguises;
+use laftly_core::api::text_disguises;
 
 use crate::api::{CommonWords, Known, NameMemory, phone_shaped, scrub};
 

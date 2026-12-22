@@ -11,23 +11,23 @@
 
 use std::collections::BTreeSet;
 
-use askhava_businesses::api::{
+use jiff::Timestamp;
+use jiff::civil::date;
+use laftly_businesses::api::{
     BECAME_ELIGIBLE_KIND, Checks, Event, JobTypeChoice, PauseReason, add_owner, apply, create,
     pause_for_rule, pause_self, request_welcome, resume_self, save_business_name, set_job_types,
     set_towns, welcome_sent,
 };
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::{Claimed, Guarded};
-use askhava_integration::set_app_role;
-use askhava_jobs::api::{JobStatus, move_to};
-use askhava_licensing::api::import_city_list;
-use askhava_ops::api::Actor;
-use askhava_quotes::api::{
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::{Claimed, Guarded};
+use laftly_integration::set_app_role;
+use laftly_jobs::api::{JobStatus, move_to};
+use laftly_licensing::api::import_city_list;
+use laftly_ops::api::Actor;
+use laftly_quotes::api::{
     CardFacts, CardParts, DEFAULT_MIN_WORDS, Place, build_card, card_digest, keep_card, late_cards,
     mark_card_sent, run_became_eligible,
 };
-use jiff::Timestamp;
-use jiff::civil::date;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -53,7 +53,7 @@ async fn setup(pool: &PgPool) -> PgConnection {
     import_city_list(&mut db, date(2026, 11, 1), CITY)
         .await
         .expect("city list");
-    set_app_role(&mut db).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut db).await.expect("SET ROLE laftly_app");
     db
 }
 
@@ -66,7 +66,7 @@ async fn step(db: &mut PgConnection, job: Uuid, arrow: (JobStatus, JobStatus)) {
 /// A house-cleaning job, moved from Intake to Open, with its card stored and sent at [`OPENED`].
 async fn open_job(db: &mut PgConnection) -> Uuid {
     let at = ts(OPENED);
-    let job = askhava_jobs::api::create(db, at, false, Actor::System)
+    let job = laftly_jobs::api::create(db, at, false, Actor::System)
         .await
         .expect("job");
     step(db, job, (JobStatus::Intake, JobStatus::Open)).await;
@@ -200,7 +200,7 @@ async fn sends_once(db: &mut PgConnection, job: Uuid, b: Uuid) {
 }
 
 /// TD-CARD-17 (CARD-018, CARD-020): activation sends the Open job's card once with its notice.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_card_17_activation_sends_the_card_once(pool: PgPool) {
     let mut db = setup(&pool).await;
     let job = open_job(&mut db).await;
@@ -221,7 +221,7 @@ async fn td_card_17_activation_sends_the_card_once(pool: PgPool) {
 }
 
 /// TD-CARD-17 (CARD-018): the business's own unpause sends the card, through the handler too.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_card_17_a_self_unpause_sends_the_card_once(pool: PgPool) {
     let mut db = setup(&pool).await;
     let b = pending(&mut db, 1, TOWN, true).await;
@@ -256,7 +256,7 @@ async fn td_card_17_a_self_unpause_sends_the_card_once(pool: PgPool) {
 }
 
 /// TD-CARD-17 (CARD-018): a rule's pause lifted sends the card once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_card_17_a_rule_unpause_sends_the_card_once(pool: PgPool) {
     let mut db = setup(&pool).await;
     let b = pending(&mut db, 1, TOWN, true).await;
@@ -275,7 +275,7 @@ async fn td_card_17_a_rule_unpause_sends_the_card_once(pool: PgPool) {
 }
 
 /// TD-CARD-17 (CARD-018): a newly ticked matching job type sends the card once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_card_17_a_new_job_type_tick_sends_the_card_once(pool: PgPool) {
     let mut db = setup(&pool).await;
     let b = pending(&mut db, 1, TOWN, false).await;
@@ -289,7 +289,7 @@ async fn td_card_17_a_new_job_type_tick_sends_the_card_once(pool: PgPool) {
 
 /// TD-CARD-17 (CARD-018, CARD-024): a job in Quotes ready or a final status, a business already
 /// carded and a business outside the job's reach get nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_card_17_other_statuses_holders_and_out_of_reach_get_nothing(pool: PgPool) {
     let mut db = setup(&pool).await;
     let ready = open_job(&mut db).await;
@@ -315,7 +315,7 @@ async fn td_card_17_other_statuses_holders_and_out_of_reach_get_nothing(pool: Pg
 /// TD-CARD-17 (CARD-001, CARD-018, BIZ-049, D-5077): a business whose largest job is $1,500 gets
 /// no late card while the band is unknown, neither on another business's run nor its own; the
 /// other business's run sends only its own card.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_card_17_a_largest_job_limit_gets_no_late_card(pool: PgPool) {
     let mut db = setup(&pool).await;
     let job = open_job(&mut db).await;

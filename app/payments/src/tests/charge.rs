@@ -31,7 +31,7 @@ fn of(code: &str) -> AttemptStatus {
 fn az(day: i8, hour: i8, minute: i8) -> Timestamp {
     jiff::civil::date(2026, 11, day)
         .at(hour, minute, 0, 0)
-        .to_zoned(askhava_core::api::arizona())
+        .to_zoned(laftly_core::api::arizona())
         .expect("zoned")
         .timestamp()
 }

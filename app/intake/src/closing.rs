@@ -15,14 +15,14 @@
 //! check, so a refused session keeps nothing (D-6086, D-6091). `replies::reply_in` calls [`answer_close`] for a clear text in an open request, inside
 //! the reply's transaction, so its `begin` is a savepoint (D-4051, D-4064).
 
-use askhava_core::api::Guarded;
-use askhava_jobs::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::Guarded;
+use laftly_jobs::api::{
     JobStatus, LineCloseReason, current, job_number, lock_for_quote_change, move_to,
     queue_line_close,
 };
-use askhava_messaging::api::{Language, render};
-use askhava_ops::api::Actor;
-use jiff::{SignedDuration, Timestamp};
+use laftly_messaging::api::{Language, render};
+use laftly_ops::api::Actor;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
@@ -37,7 +37,7 @@ use crate::service::{Queued, TextIn};
 
 /// "Close which?" with the open request numbers and the ALL option (JOB-021).
 pub const CLOSE_WHICH_TEMPLATE: &str = "close_which";
-/// The JOB-023 line: "Ask Hava: To close request <number>, reply CLOSE <number>."
+/// The JOB-023 line: "Laftly: To close request <number>, reply CLOSE <number>."
 pub const CLOSE_MENTION_TEMPLATE: &str = "close_mention";
 /// One job closed at the homeowner's word (JOB-022).
 pub const JOB_CLOSED_TEMPLATE: &str = "job_closed";

@@ -10,21 +10,21 @@
 
 use std::sync::Mutex;
 
-use askhava_businesses::api::create;
-use askhava_catalog::api::{Catalog, load, parse, set_category_enabled};
-use askhava_integration::set_app_role;
-use askhava_ops::api::Actor;
-use askhava_payments::api::{
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
+use laftly_businesses::api::create;
+use laftly_catalog::api::{Catalog, load, parse, set_category_enabled};
+use laftly_integration::set_app_role;
+use laftly_ops::api::Actor;
+use laftly_payments::api::{
     Appended, BusinessId, FeeJob, FeeMode, FeeQuote, PeriodJob, PickedFee, RecurringCap,
     Releasable, ReleaseError, ReleaseSink, Service, VisitTier, Waiver, fee_at_pick,
     fix_fee_at_pick,
 };
-use askhava_portals::api::{
+use laftly_portals::api::{
     ConfirmFee, ConfirmedPick, decide_at_confirm, join_dates, release_no_fee,
 };
-use askhava_privacy::api::ReleaseBasis;
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
+use laftly_privacy::api::ReleaseBasis;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
@@ -70,7 +70,7 @@ fn picked() -> PickedFee {
 /// An app-role connection with the shipped catalog stored.
 async fn app(pool: &PgPool) -> sqlx::pool::PoolConnection<sqlx::Postgres> {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     let catalog: Catalog =
         parse(include_str!("../../../docs/catalog/categories.yaml")).expect("catalog");
     load(&mut conn, &catalog).await.expect("catalog stored");
@@ -143,7 +143,7 @@ async fn ledger(conn: &mut PgConnection) -> Vec<(String, i64, Option<String>)> {
 /// FEE-010, FEE-012, PICK-022, D-3813: a $0 decision records the free first win with the waived
 /// amount and hands one release of the pick's own pair to the sink; a press repeated after a
 /// crash between the waiver and the release finds the waiver, writes nothing and releases once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_zero_decision_records_one_waiver_and_releases_once(pool: PgPool) {
     let mut conn = app(&pool).await;
     let launch = Timestamp::now() - days(10);
@@ -186,7 +186,7 @@ async fn a_zero_decision_records_one_waiver_and_releases_once(pool: PgPool) {
 
 /// FEE-010, D-3779, D-3813: no sign-up row joins at `Timestamp::MAX` and no launch setting opens
 /// no launch window: both are charged, nothing is written and no release is handed over.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn no_signup_row_or_no_launch_gives_no_free_first_win(pool: PgPool) {
     let mut conn = app(&pool).await;
     let launch = Timestamp::now() - days(10);
@@ -212,7 +212,7 @@ async fn no_signup_row_or_no_launch_gives_no_free_first_win(pool: PgPool) {
 
 /// FEE-010, D-195, D-3779: a business that joined long after launch gets no win until a trade it
 /// signed up for is switched on; that switch-on opens its own window.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_trade_switched_on_after_launch_gets_its_own_window(pool: PgPool) {
     let mut conn = app(&pool).await;
     let launch = Timestamp::now() - days(400);

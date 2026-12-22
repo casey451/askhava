@@ -18,4 +18,4 @@ CREATE TABLE privacy.stated_name (
   UNIQUE (contact_id, digest)
 );
 
-GRANT DELETE ON privacy.stated_name TO askhava_app;
+GRANT DELETE ON privacy.stated_name TO laftly_app;

@@ -6,8 +6,8 @@
 # No journey sees another spec's rows, rate-limit counts (counted on the real hour, D-5998), queued
 # mail or moved clock. Ci's E2e job runs `--project main` once and then this script, so a worker
 # reproduces Ci with `scripts/e2e_late.sh [spec ...]` (spec: a file name under tests/e2e, e.g.
-# j3_operator.spec.ts). Needs DATABASE_URL (a role that may CREATE DATABASE; the askhava_app and
-# askhava_migrator roles already made, as Ci's roles step does), the browser scripts built
+# j3_operator.spec.ts). Needs DATABASE_URL (a role that may CREATE DATABASE; the laftly_app and
+# laftly_migrator roles already made, as Ci's roles step does), the browser scripts built
 # (`npm run build`) and stripe-mock on 127.0.0.1:12111, as in Ci's E2e job. E2E_CONFIG overrides the config.
 # A spec passes only when Playwright exits 0 and its JSON report shows at least one test, all passed
 # first time: none failed, skipped, flaky or interrupted, and no top-level error. Fake data only.

@@ -17,7 +17,7 @@ import split_crate_doc as scd  # noqa: E402
 
 GOOD_DOC = "# x\n\n## Purpose\nFees.\n\n## Never break\n- Fees never fall: `t.rs`.\n\n## Detail\nSee NOTES.md.\n"
 OLD_DOC = (
-    "# askhava-payments: money\n\n## Purpose\nAll money moves here (FEE-001). T058 added fees.\n\n"
+    "# laftly-payments: money\n\n## Purpose\nAll money moves here (FEE-001). T058 added fees.\n\n"
     "## What it owns\n- `src/rules.rs`: `fee_for` (FEE-001); " + "".join(f"name number {i} of a long list, " for i in range(40)) + "the end.\n\n"
     "## Rules it enforces\n- FEE-039: `recurring_basis`.\n\n"
     "## Never break\n- The fee never falls (FEE-001): `prop.rs`. " + "Another guarded fact. " * 30 + "\n\n"

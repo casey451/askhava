@@ -29,8 +29,8 @@ CREATE TABLE businesses.mailbox_check (
   returned_at timestamptz,
   UNIQUE (business_id, mailbox_id)
 );
-GRANT SELECT, INSERT, UPDATE ON businesses.mailbox_check TO askhava_app;
-REVOKE DELETE, TRUNCATE ON businesses.mailbox_check FROM askhava_app;
+GRANT SELECT, INSERT, UPDATE ON businesses.mailbox_check TO laftly_app;
+REVOKE DELETE, TRUNCATE ON businesses.mailbox_check FROM laftly_app;
 
 ALTER TABLE businesses.team_member ADD COLUMN step_up_at timestamptz;
 

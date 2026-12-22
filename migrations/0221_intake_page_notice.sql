@@ -11,4 +11,4 @@ CREATE TABLE intake.page_notice (
   shown_at timestamptz CHECK (shown_at IS NULL OR shown_at >= created_at),
   PRIMARY KEY (job, kind)
 );
-GRANT SELECT, INSERT, UPDATE, DELETE ON intake.page_notice TO askhava_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON intake.page_notice TO laftly_app;

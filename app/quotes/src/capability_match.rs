@@ -11,7 +11,7 @@
 
 use std::collections::BTreeMap;
 
-use askhava_businesses::api::Capability;
+use laftly_businesses::api::Capability;
 use sqlx::types::Uuid;
 
 use crate::models::Pooled;

@@ -16,7 +16,7 @@ use serde::de::DeserializeOwned;
 use sha2::Sha256;
 use thiserror::Error;
 
-use askhava_core::api::{Environment, TEST_CONTROL_COMPILED};
+use laftly_core::api::{Environment, TEST_CONTROL_COMPILED};
 
 use crate::config::{AdapterMode, TwilioConfig};
 use crate::sms::TwilioSms;
@@ -181,7 +181,7 @@ impl TwilioHttp {
     }
 
     /// POSTs a form with Basic auth; `key` goes in `Idempotency-Key` and, for
-    /// texts, in `X-Askhava-Message-Key` too, the derived key the sent log is
+    /// texts, in `X-Laftly-Message-Key` too, the derived key the sent log is
     /// queried by after a restore (OPS-017; SEC-018).
     pub(crate) async fn post_form<T: DeserializeOwned>(
         &self,
@@ -197,7 +197,7 @@ impl TwilioHttp {
         if let Some(key) = key {
             request = request
                 .header("Idempotency-Key", key.as_str())
-                .header("X-Askhava-Message-Key", key.as_str());
+                .header("X-Laftly-Message-Key", key.as_str());
         }
         twilio_answer(exchange(request).await?)
     }

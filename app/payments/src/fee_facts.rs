@@ -9,7 +9,7 @@
 //! visit tier gives `None`: the facts are unsettled and the caller decides (a non-emergency pick
 //! is refused, an emergency one proceeds on [`JobFeeFacts::EMERGENCY_DEFAULT`] with an alert).
 
-use askhava_catalog::api::{Category, category};
+use laftly_catalog::api::{Category, category};
 use sqlx::PgConnection;
 
 use crate::rules::{FeeJob, PeriodJob, RecurringCap, Service, VisitTier};

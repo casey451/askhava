@@ -53,40 +53,38 @@
 //! `messaging::api`, each after the SEC-043 fresh factor; a refused turn-on is a notice.
 
 use askama::Template;
-use askhava_businesses::api::{needs_review_signups, review_target_line};
-use askhava_calls::api::{
+use jiff::{Timestamp, tz};
+use laftly_businesses::api::{needs_review_signups, review_target_line};
+use laftly_calls::api::{
     Conditions, OWNER_BRIDGE_KIND, SwitchChange, safety_approval, turn_safety_switch_off,
     turn_safety_switch_on, unmet_conditions,
 };
-use askhava_catalog::api::{CatalogError, category, category_list, set_category_enabled};
-use askhava_core::api::{NewTask, brand, enqueue};
-use askhava_messaging::api::{
+use laftly_catalog::api::{CatalogError, category, category_list, set_category_enabled};
+use laftly_core::api::{NewTask, brand, enqueue};
+use laftly_messaging::api::{
     Audience, CONSENT_KEEP_YEARS, LaunchChannel, ModeStateError, NumberState, OutboxError,
     RevokeChannel, Week, WeekRate, alert_percent, launch_channel, load_lines, record_restore,
     record_suspension, set_launch_channel, suppress_logged, switch_off, switch_on,
     weekly_optout_rates,
 };
-use askhava_messaging::api::{
-    BusinessEligibility, business_eligibility, file_business_eligibility,
-};
-use askhava_messaging::api::{
+use laftly_messaging::api::{BusinessEligibility, business_eligibility, file_business_eligibility};
+use laftly_messaging::api::{
     Missing, SpanishChange, SpanishInForce, SpanishRecords, spanish_switch,
     spanish_template_versions, turn_spanish_off, turn_spanish_on,
 };
-use askhava_ops::api::{
+use laftly_ops::api::{
     Actor, AuditEntry, AuditRow, Change, DELIVERY_ALERT, Severity, Switch, VOLUME_HIGH_ALERT,
     VOLUME_LOW_ALERT, acknowledge_pushed_alert, alert_subject, audit, audit_once, banner_shown,
     clear_banner, export_audit, is_paused, paused_trades, pushed_alerts, raise_alert_once,
     set_switch, waiting_alerts,
 };
-use askhava_payments::api::{
+use laftly_payments::api::{
     DisputeView, FeeMode, MoneyEventError, OwnerSubmission, PickRefundState, RefundOutcome,
     RefundStripe, RefundTrigger, disputes_of, fee_terms_in_force, record_pick_owner_submission,
     refund_state, request_refund, switch_fee_mode,
 };
-use askhava_privacy::api::Vault;
-use askhava_quotes::api::{AutoConfirmError, file_stripe_answer, latest_stripe_answer};
-use jiff::{Timestamp, tz};
+use laftly_privacy::api::Vault;
+use laftly_quotes::api::{AutoConfirmError, file_stripe_answer, latest_stripe_answer};
 use secrecy::SecretString;
 use serde::Deserialize;
 use sqlx::types::Uuid;
@@ -1587,7 +1585,7 @@ pub async fn owner_safety_call(
             let Ok(date) = form.approved_on.trim().parse::<jiff::civil::Date>() else {
                 return Ok(SettingsNotice::SafetyCallNoApproval);
             };
-            let approval = askhava_calls::api::Approval {
+            let approval = laftly_calls::api::Approval {
                 date,
                 reference: form.reference.clone(),
             };
@@ -1910,9 +1908,9 @@ mod tests {
     //! Owner home pause rows: enabled-trade order, a missing trade switch reads running, and a
     //! paused trade reads paused (OPS-003, L-0467). Fake data only.
 
-    use askhava_catalog::api::{category, category_list, load_embedded};
-    use askhava_ops::api::{Actor, Switch, set_switch};
     use jiff::Timestamp;
+    use laftly_catalog::api::{category, category_list, load_embedded};
+    use laftly_ops::api::{Actor, Switch, set_switch};
     use sqlx::PgPool;
 
     use super::owner_home_page;
@@ -1934,7 +1932,7 @@ mod tests {
 
     /// OPS-003, L-0467: the home page lists enabled trades in code order, shows a never-set trade
     /// switch as running, and shows a paused trade as paused.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn owner_home_pause_rows_keep_enabled_order_and_switch_states(pool: PgPool) {
         let mut db = pool.acquire().await.expect("db");
         load_embedded(&mut db).await.expect("catalog");

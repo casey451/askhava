@@ -1,4 +1,4 @@
-//! The public face of `askhava-jobs`: everything other crates may call (D-481).
+//! The public face of `laftly-jobs`: everything other crates may call (D-481).
 //!
 //! The twelve statuses and their arrows (JOB-001, JOB-002), creating and moving a job with its
 //! history, audit row and timer (JOB-005, JOB-006), restarting a wait (D-807), and the timer
@@ -15,9 +15,9 @@
 //! PRIV-007, T366); the masked line's queued close after a cancel or a check-in PROBLEM or NO
 //! (CALL-009, CALL-010, T662).
 
-use askhava_core::api::Guarded;
-use askhava_ops::api::Actor;
 use jiff::Timestamp;
+use laftly_core::api::Guarded;
+use laftly_ops::api::Actor;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -147,9 +147,9 @@ pub async fn lock_for_quote_change(
 /// [`feedback::shown`] cannot leave feedback out for being negative.
 pub mod feedback {
     pub use crate::feedback_of_job::{GivenFeedback, of_job};
-    use askhava_ops::api::{Actor, AuditEntry, Change, audit};
     use jiff::Timestamp;
     use jiff_sqlx::ToSqlx;
+    use laftly_ops::api::{Actor, AuditEntry, Change, audit};
     use sqlx::types::Uuid;
     use sqlx::{Connection, PgConnection};
 
@@ -158,7 +158,7 @@ pub mod feedback {
     /// The longest feedback the page takes, in characters (the table's `CHECK`).
     pub const MAX_CHARS: usize = 2000;
 
-    /// The only four reasons ticked feedback is left off askhava.com (JOB-017).
+    /// The only four reasons ticked feedback is left off laftly.com (JOB-017).
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub enum Removal {
         /// It gives another person's personal details.
@@ -187,7 +187,7 @@ pub mod feedback {
     /// A writer whose feedback is never shown, whatever the tick (JOB-017).
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub enum Author {
-        /// The Ask Hava owner.
+        /// The Laftly owner.
         Owner,
         /// A relative of the owner.
         OwnerRelative,
@@ -207,7 +207,7 @@ pub mod feedback {
         }
     }
 
-    /// One feedback that may appear on askhava.com (JOB-017).
+    /// One feedback that may appear on laftly.com (JOB-017).
     #[derive(Debug, Clone, PartialEq, Eq)]
     pub struct Shown {
         /// The feedback's ID.
@@ -258,7 +258,7 @@ pub mod feedback {
         .map_err(|_| JobsError::Database)
     }
 
-    /// JOB-017: leaves ticked feedback `id` off askhava.com for `reason`, once, at `at`, logged
+    /// JOB-017: leaves ticked feedback `id` off laftly.com for `reason`, once, at `at`, logged
     /// with an audit row by `actor` in the same transaction; `false` changed nothing (unticked,
     /// already removed or unknown).
     ///
@@ -323,7 +323,7 @@ pub mod feedback {
         Ok(true)
     }
 
-    /// JOB-017: every feedback that may appear on askhava.com, newest first: ticked, not removed
+    /// JOB-017: every feedback that may appear on laftly.com, newest first: ticked, not removed
     /// and not from the owner, a relative of the owner or a business; words blanked by the purge
     /// or "Delete my data" are gone (PRIV-009, PRIV-011, T315). Nothing else filters it.
     ///

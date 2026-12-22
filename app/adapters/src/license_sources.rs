@@ -106,7 +106,7 @@ impl LicenseRecords for LicenseLists {
     }
 }
 
-/// No license source configured (`ASKHAVA_LICENSE_BASE_URL` absent in `ci` or `dev`, D-2954):
+/// No license source configured (`LAFTLY_LICENSE_BASE_URL` absent in `ci` or `dev`, D-2954):
 /// every record read fails with [`AdapterError::BadConfig`], which `licensing` reads as
 /// unreadable, so nothing ever counts as found.
 impl<T: LicenseRecords + Sync> LicenseRecords for Option<T> {

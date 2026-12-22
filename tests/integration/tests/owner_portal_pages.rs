@@ -7,22 +7,22 @@
 //! banner change needs a fresh factor and is logged; a form posted to another route is refused.
 //! Every password, code, contact and ID is fake.
 
-use askhava_businesses::api::{create, review_target_line};
-use askhava_catalog::api::{category_list, load_embedded};
-use askhava_messaging::api::{Audience, LaunchChannel, NumberState, launch_channel, load_lines};
-use askhava_ops::api::{BannerBy, Switch, acknowledge_alert, banner_shown, is_paused, show_banner};
-use askhava_payments::api::{FeeMode, fee_terms_in_force};
-use askhava_portals::api::{
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use hmac::{Hmac, KeyInit, Mac};
+use jiff::{SignedDuration, Timestamp};
+use laftly_businesses::api::{create, review_target_line};
+use laftly_catalog::api::{category_list, load_embedded};
+use laftly_messaging::api::{Audience, LaunchChannel, NumberState, launch_channel, load_lines};
+use laftly_ops::api::{BannerBy, Switch, acknowledge_alert, banner_shown, is_paused, show_banner};
+use laftly_payments::api::{FeeMode, fee_terms_in_force};
+use laftly_portals::api::{
     ChangeForm, CookieJar, OWNER_ALERT_ACK_ROUTE, OWNER_BANNER_ROUTE, OWNER_CATEGORY_ROUTE,
     OWNER_FEE_MODE_ROUTE, OWNER_PAUSE_ROUTE, OWNER_TEXTING_ROUTE, OwnerAuth, OwnerChange,
     OwnerPrincipal, OwnerToolError, PauseSwitch, SecondFactor, apply_owner_change, bootstrap_owner,
     owner_home_page, owner_principal, owner_settings_page, owner_sign_in, parse_change,
 };
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
-use hmac::{Hmac, KeyInit, Mac};
-use jiff::{SignedDuration, Timestamp};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use sha1::Sha1;
 use sqlx::types::Uuid;
@@ -41,7 +41,7 @@ const CONTACT: [&str; 4] = [
 /// Stores [`CONTACT`] in the vault (fake keys); its contact ID.
 async fn plant_contact(db: &mut PgConnection) -> Uuid {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     let vault = Vault::new(&key(0x41), &key(0x42), &url).expect("vault");
     let field = |i: usize| Some(SecretString::from(CONTACT[i]));
     let new = NewContact {
@@ -86,7 +86,7 @@ async fn signed_in(db: &mut PgConnection) -> CookieJar {
         .await
         .expect("secret");
     let code = totp_code(&secret, at(0));
-    let auth = OwnerAuth::new("askhava.test", "https://askhava.test").expect("relying party");
+    let auth = OwnerAuth::new("laftly.test", "https://laftly.test").expect("relying party");
     let factor = (PASSWORD, SecondFactor::Totp(&code));
     owner_sign_in(db, CookieJar::new(), factor, &auth, at(0))
         .await
@@ -126,13 +126,13 @@ async fn a_category(db: &mut PgConnection) -> String {
 
 /// TD-OPS-01 (OPS-003): each pause switch, a trade's included, turns `is_paused` on and off with
 /// one audit row per change and none for a repeat; no fresh factor is needed to pause.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_01_each_pause_switch_changes_behavior_and_is_logged(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let trade = a_category(&mut db).await;
     let jar = signed_in(&mut db).await;
     let owner = principal(&mut db, &jar, 600).await;
-    let stored = askhava_catalog::api::category(&mut db, &trade)
+    let stored = laftly_catalog::api::category(&mut db, &trade)
         .await
         .expect("read");
     let pauses = [
@@ -167,7 +167,7 @@ async fn td_ops_01_each_pause_switch_changes_behavior_and_is_logged(pool: PgPool
 /// TD-FEE-06, TD-SEC-22 (FEE-007, SEC-043): with no factor in the last 5 minutes the fee-mode
 /// switch is refused and nothing changes; with one it is logged and stored in `payments.fee_terms`
 /// with a new authorization version; a repeat writes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_06_the_fee_mode_switch_needs_a_fresh_factor_and_is_stored(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let jar = signed_in(&mut db).await;
@@ -181,7 +181,7 @@ async fn td_fee_06_the_fee_mode_switch_needs_a_fresh_factor_and_is_stored(pool: 
         "5:01 is stale"
     );
     assert_eq!(fee_terms_in_force(&mut db).await.expect("terms"), before);
-    let action = askhava_payments::api::FEE_MODE_ACTION;
+    let action = laftly_payments::api::FEE_MODE_ACTION;
     assert_eq!(audit_rows(&mut db, action).await, 0, "nothing logged");
     sqlx::query("UPDATE portals.owner_session SET factor_at = $1::timestamptz")
         .bind(at(400).to_string())
@@ -201,7 +201,7 @@ async fn td_fee_06_the_fee_mode_switch_needs_a_fresh_factor_and_is_stored(pool: 
 
 /// LIC-002, SEC-043: a category switch needs a fresh factor, then is logged and shows on the
 /// settings page.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_category_switch_needs_a_fresh_factor_and_is_logged(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let code = a_category(&mut db).await;
@@ -304,7 +304,7 @@ async fn plant_answered_and_delivery(db: &mut PgConnection) {
     let called = pushed_alert(db, ("payments.ledger_mismatch", "critical"), her).await;
     let answered = acknowledge_alert(db, called, at(-5)).await;
     assert!(answered.expect("call ack"));
-    pushed_alert(db, (askhava_ops::api::DELIVERY_ALERT, "high"), her).await;
+    pushed_alert(db, (laftly_ops::api::DELIVERY_ALERT, "high"), her).await;
 }
 
 /// How many "I've seen this alert" buttons and "Seen" lines `page` holds.
@@ -317,7 +317,7 @@ fn alert_marks(page: &str) -> (usize, usize) {
 /// sign-up's 4-day target line, last week's opt-out rate over the line, the pushed alert with its
 /// acknowledgement (which then resolves it, logged), a critical alert answered on the safety call
 /// as seen with no button, a text-delivery alert with no button, and no planted contact detail.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_07_the_home_page_renders_reviews_rates_and_alerts(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     load_embedded(&mut db).await.expect("catalog");
@@ -355,7 +355,7 @@ async fn td_biz_07_the_home_page_renders_reviews_rates_and_alerts(pool: PgPool) 
     let again = apply_owner_change(&mut db, &owner, change, at(11)).await;
     assert_eq!((done, again), (Ok(true), Ok(false)));
     assert_eq!(
-        audit_rows(&mut db, askhava_ops::api::OWNER_ACK_ACTION).await,
+        audit_rows(&mut db, laftly_ops::api::OWNER_ACK_ACTION).await,
         1
     );
     let page = owner_home_page(&mut db, "fake-csrf", 4, at(20))
@@ -384,7 +384,7 @@ async fn line(db: &mut PgConnection) -> (bool, LaunchChannel, &'static str) {
 /// TD-SEC-22 (SEC-043, TXT-021, TXT-022, TXT-024, D-1843): homeowner texting off and on, the launch
 /// channel, the suspension and the restore each are refused at 5:01 with nothing changed, then
 /// change the line with one `messaging.mode_changed` row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn each_homeowner_line_change_needs_a_fresh_factor_and_is_logged(pool: PgPool) {
     use LaunchChannel::{Sms, WebAndEmail};
     let mut db = pool.acquire().await.expect("db");
@@ -433,7 +433,7 @@ async fn mode_rows(db: &mut PgConnection) -> i64 {
 
 /// TD-SEC-22 (SEC-043, TXT-024, D-1843): hiding the status banner is refused at 5:01 with the
 /// banner still shown, then hides it with one owner row in its history.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_banner_off_needs_a_fresh_factor_and_is_logged(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let jar = signed_in(&mut db).await;

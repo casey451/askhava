@@ -10,9 +10,9 @@
 //! flag, the [`RecordContacts`], the full record address for [`crate::signup::RecordSeen`] and the
 //! masked contact. Nothing from the record is stored or logged (LIC-010, PRIV-016, D-1699).
 
-use askhava_adapters::api::LicenseRecords;
-use askhava_catalog::api::category;
-use askhava_licensing::api::{
+use laftly_adapters::api::LicenseRecords;
+use laftly_catalog::api::category;
+use laftly_licensing::api::{
     OwnRecord, RecordList, RecordRead, bound_roc_number, city_match_number, names_agree,
     read_own_record, read_own_record_pooled,
 };

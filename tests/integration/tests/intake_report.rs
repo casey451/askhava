@@ -12,18 +12,18 @@
 
 use std::collections::BTreeSet;
 
-use askhava_catalog::api::{load_embedded, question_bank};
-use askhava_core::api::{DEFAULT_GOLDEN_TARGET_PERCENT, Settings};
-use askhava_integration::set_app_role;
-use askhava_jobs::api::{record_question_set, report_facts};
-use askhava_payments::api::CSV_HEADER;
-use askhava_portals::api::{
+use jiff::Timestamp;
+use jiff::civil::Date;
+use laftly_catalog::api::{load_embedded, question_bank};
+use laftly_core::api::{DEFAULT_GOLDEN_TARGET_PERCENT, Settings};
+use laftly_integration::set_app_role;
+use laftly_jobs::api::{record_question_set, report_facts};
+use laftly_payments::api::CSV_HEADER;
+use laftly_portals::api::{
     ExpenseAnswer, ExpenseForm, OWNER_MONEY_ROUTE, intake_report_page, money_view_csv_file,
     money_view_page, post_expense,
 };
-use askhava_quotes::api::intake_report_ids;
-use jiff::Timestamp;
-use jiff::civil::Date;
+use laftly_quotes::api::intake_report_ids;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -144,12 +144,12 @@ async fn plant(db: &mut PgConnection) -> Planted {
 
 async fn app_conn(pool: &PgPool) -> sqlx::pool::PoolConnection<sqlx::Postgres> {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     conn
 }
 
 /// TD-OPS-16: the readers list the right IDs, and the latest facts row by `seq` gives the types.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_16_the_readers_list_no_quote_cards_and_more_info_quotes(pool: PgPool) {
     let planted = plant(&mut pool.acquire().await.expect("connection")).await;
     let mut conn = app_conn(&pool).await;
@@ -175,7 +175,7 @@ async fn td_ops_16_the_readers_list_no_quote_cards_and_more_info_quotes(pool: Pg
 
 /// TD-OPS-16, D-4858: a card sent in the last hours of a month with no quote is counted in its own
 /// month once its 24 hours are over, never dropped at the month edge.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_16_a_card_at_the_month_edge_counts_in_its_own_month(pool: PgPool) {
     let late = job(
         &mut pool.acquire().await.expect("connection"),
@@ -194,7 +194,7 @@ async fn td_ops_16_a_card_at_the_month_edge_counts_in_its_own_month(pool: PgPool
 }
 
 /// TD-OPS-16: the page groups by category and question set and shows the latest golden run.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_16_the_page_groups_by_category_and_question_set(pool: PgPool) {
     plant(&mut pool.acquire().await.expect("connection")).await;
     let mut conn = app_conn(&pool).await;
@@ -218,7 +218,7 @@ async fn td_ops_16_the_page_groups_by_category_and_question_set(pool: PgPool) {
 
 /// OPS-040, L-0381: both metrics belong to the selected set even after a new
 /// bank is loaded. Old jobs without a selection remain a separate, unknown group.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn historical_sets_keep_their_own_counts(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     load_embedded(&mut db).await.expect("catalog");
@@ -265,7 +265,7 @@ async fn historical_sets_keep_their_own_counts(pool: PgPool) {
 }
 
 /// TD-OPS-16, D-493: the latest stored run's share is shown against the target, not an older one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_16_the_latest_golden_share_is_shown_against_the_target(pool: PgPool) {
     let mut seed_conn = pool.acquire().await.expect("connection");
     for (version, right, at) in [
@@ -304,13 +304,13 @@ async fn td_ops_16_the_latest_golden_share_is_shown_against_the_target(pool: PgP
 fn the_golden_target_is_a_typed_setting() {
     let parse = |v: Option<&str>| {
         let mut pairs = vec![
-            ("ASKHAVA_APP_ENV".to_owned(), "dev".to_owned()),
+            ("LAFTLY_APP_ENV".to_owned(), "dev".to_owned()),
             (
-                "ASKHAVA_DATABASE_URL".to_owned(),
+                "LAFTLY_DATABASE_URL".to_owned(),
                 "postgres://fake@localhost/fake".to_owned(),
             ),
         ];
-        pairs.extend(v.map(|d| ("ASKHAVA_GOLDEN_TARGET_PERCENT".to_owned(), d.to_owned())));
+        pairs.extend(v.map(|d| ("LAFTLY_GOLDEN_TARGET_PERCENT".to_owned(), d.to_owned())));
         Settings::from_pairs(pairs)
     };
     assert_eq!(parse(None).expect("default").golden_target_percent(), 90);
@@ -318,7 +318,7 @@ fn the_golden_target_is_a_typed_setting() {
     assert_eq!(parse(Some("85")).expect("85").golden_target_percent(), 85);
     for bad in ["0", "101", "abc"] {
         let err = parse(Some(bad)).expect_err(bad).to_string();
-        assert!(err.contains("ASKHAVA_GOLDEN_TARGET_PERCENT"), "{err}");
+        assert!(err.contains("LAFTLY_GOLDEN_TARGET_PERCENT"), "{err}");
     }
 }
 
@@ -342,7 +342,7 @@ async fn expenses(pool: &PgPool) -> i64 {
 }
 
 /// FEE-046, FEE-028: a good entry is stored and shown with the four lines; no ledger row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn fee_046_the_expense_post_stores_and_the_page_shows_it(pool: PgPool) {
     let answer = post_expense(
         &pool,
@@ -384,7 +384,7 @@ async fn fee_046_the_expense_post_stores_and_the_page_shows_it(pool: PgPool) {
 }
 
 /// FEE-046: a bad amount or a future date stores nothing and shows the field's error, values kept.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn fee_046_a_bad_entry_is_refused_with_its_error(pool: PgPool) {
     let ExpenseAnswer::Refused(html) = post_expense(
         &pool,
@@ -413,7 +413,7 @@ async fn fee_046_a_bad_entry_is_refused_with_its_error(pool: PgPool) {
 
 /// FEE-046, L-0398: malformed dollar and thousands separators stay visible
 /// for correction. None may become an expense at a different amount.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn fee_046_rejects_malformed_grouping_before_storing_an_expense(pool: PgPool) {
     for amount in ["1,2", "$$40", "$1,,200", "40,", "1.2,3", "1234,00"] {
         let answer = post_expense(
@@ -451,7 +451,7 @@ async fn fee_046_rejects_malformed_grouping_before_storing_an_expense(pool: PgPo
 }
 
 /// L-0403: the displayed ledger month is independent of the date being entered.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn expense_validation_keeps_the_selected_month_until_success(pool: PgPool) {
     let owner = Uuid::from_u128(988);
     let basis = (860, "fake-csrf");
@@ -488,7 +488,7 @@ async fn expense_validation_keeps_the_selected_month_until_success(pool: PgPool)
 }
 
 /// Legacy or unreadable month selectors use the current Arizona month on refusal.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn expense_validation_falls_back_for_an_unusable_month(pool: PgPool) {
     for month in [None, Some("bad"), Some("1999-12")] {
         let mut bad = form("abc");
@@ -503,7 +503,7 @@ async fn expense_validation_falls_back_for_an_unusable_month(pool: PgPool) {
 
 /// FEE-046, L-0400. Combining a credit and refund can reach the smallest
 /// signed balance without any individual entry exceeding the ledger limit.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn money_page_displays_the_minimum_signed_balance(pool: PgPool) {
     sqlx::query(
         "INSERT INTO payments.ledger_entry \

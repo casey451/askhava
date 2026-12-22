@@ -14,18 +14,18 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use askhava_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
-use askhava_core::api::{Clock, Lease, ManualClock, Registry, WorkerId, claim};
-use askhava_messaging::api::{
-    InboundText, NewText, OutboxError, OutboxSender, Outcome, ProviderKeyword, Relation,
-    RevokeChannel, SendingNumber, To, enqueue, on_inbound_text, on_received_text,
-    register_send_due, schedule_send_due, send_checked, suppress, suppress_indexed,
-};
-use askhava_privacy::api::{IndexPurpose, NewContact, Vault, store_contact};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
+use laftly_core::api::{Clock, Lease, ManualClock, Registry, WorkerId, claim};
+use laftly_messaging::api::{
+    InboundText, NewText, OutboxError, OutboxSender, Outcome, ProviderKeyword, Relation,
+    RevokeChannel, SendingNumber, To, enqueue, on_inbound_text, on_received_text,
+    register_send_due, schedule_send_due, send_checked, suppress, suppress_indexed,
+};
+use laftly_privacy::api::{IndexPurpose, NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -70,7 +70,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x53), &key(0x63), &url).expect("vault")
 }
 
@@ -99,7 +99,7 @@ async fn queue(db: &mut PgConnection, her: Uuid, template: &str, job: u128) -> U
         subject: &[Uuid::from_u128(job)],
         recipient: her,
         relation: Relation::OpenRequest,
-        body: "Ask Hava: fake body",
+        body: "Laftly: fake body",
     };
     enqueue(db, &secret(), &new).await.expect("queued").0
 }
@@ -251,7 +251,7 @@ async fn sender_pass(pool: &PgPool, carrier: &FakeCarrier) {
 
 /// TD-CON-39, CON-013, CON-035: an opt-out committed after the list check and before the claim
 /// stops the text; the row is `queued` again with its attempt counted, and the next pass expires it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_39_an_opt_out_before_the_claim_stops_the_text(pool: PgPool) {
     let carrier = FakeCarrier::default();
     let mut db = pool.acquire().await.expect("connection");
@@ -268,7 +268,7 @@ async fn td_con_39_an_opt_out_before_the_claim_stops_the_text(pool: PgPool) {
 
 /// TD-CON-39, CON-013, D-5280, D-5388: the opt-out committed in the transaction that holds the
 /// row, so it is visible only as the claim proceeds to the re-read, stops a text and a HELP reply.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_39_an_opt_out_released_with_the_row_stops_the_text_and_the_help_reply(
     pool: PgPool,
 ) {
@@ -286,7 +286,7 @@ async fn td_con_39_an_opt_out_released_with_the_row_stops_the_text_and_the_help_
 
 /// TD-CON-39, CON-009: with no opt-out the held row is sent once; the current listing's own
 /// confirmation within 5 minutes still goes past the re-read.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_39_without_an_opt_out_the_row_goes_once_and_the_confirmation_goes(pool: PgPool) {
     let carrier = FakeCarrier::default();
     let mut db = pool.acquire().await.expect("connection");
@@ -377,7 +377,7 @@ const STARTS: &str = "SELECT count(*) FROM messaging.optout_event WHERE action =
 
 /// TD-CON-40, CON-015, CON-035, D-5388: a START received before a later STOP, rerun afterwards,
 /// lifts nothing; one received after it lifts; the inbound entry fails closed on a missing row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_40_a_start_older_than_the_last_stop_lifts_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let her = contact(&mut db, PHONE).await;
@@ -430,7 +430,7 @@ async fn td_con_40_a_start_older_than_the_last_stop_lifts_nothing(pool: PgPool) 
 
 /// TD-CON-41, CON-009, CON-015: a START that commits first, then a STOP received after it: the
 /// STOP creates the listing again and queues its confirmation; the next text is refused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_41_a_start_first_then_a_later_stop_ends_listed(pool: PgPool) {
     let (carrier, mut db) = (FakeCarrier::default(), pool.acquire().await.expect("db"));
     let her = contact(&mut db, PHONE).await;
@@ -460,7 +460,7 @@ async fn td_con_41_a_start_first_then_a_later_stop_ends_listed(pool: PgPool) {
 
 /// TD-CON-41, CON-015, CON-035: the STOP's transaction holds the number's lock while an earlier
 /// START waits on it; the STOP commits, and the START then lifts nothing: the STOP wins.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_41_a_start_waiting_on_a_later_stop_lifts_nothing(pool: PgPool) {
     let (carrier, mut db) = (FakeCarrier::default(), pool.acquire().await.expect("db"));
     let her = contact(&mut db, PHONE).await;
@@ -488,7 +488,7 @@ async fn td_con_41_a_start_waiting_on_a_later_stop_lifts_nothing(pool: PgPool) {
 
 /// L-2216, CON-035: the portal opt-out waits for START to commit, so it creates a fresh
 /// listing even though the previous listing was still visible when the opt-out began.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn portal_opt_out_waiting_on_start_reports_a_new_listing_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let her = contact(&mut db, PHONE).await;

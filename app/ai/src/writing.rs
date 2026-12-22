@@ -15,8 +15,8 @@
 
 use std::time::Duration;
 
-use askhava_core::api::Environment;
-use askhava_privacy::api::ScrubbedText;
+use laftly_core::api::Environment;
+use laftly_privacy::api::ScrubbedText;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::PgPool;

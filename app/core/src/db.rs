@@ -1,7 +1,7 @@
 //! The database: the pool, the embedded migrations and the guarded-update outcome (JOB-004, D-092, D-491).
 //!
-//! `web` and `worker` connect as the app role (`askhava_app`, from `ASKHAVA_DATABASE_URL`);
-//! only `server migrate` connects as the migration role, from `ASKHAVA_MIGRATION_DATABASE_URL`,
+//! `web` and `worker` connect as the app role (`laftly_app`, from `LAFTLY_DATABASE_URL`);
+//! only `server migrate` connects as the migration role, from `LAFTLY_MIGRATION_DATABASE_URL`,
 //! so the role that owns the schemas never serves a request (D-092, SEC-052). The roles
 //! themselves come from `scripts/bootstrap_roles.sql`, never from a migration.
 //!
@@ -95,7 +95,7 @@ impl<T> Guarded<T> {
     }
 }
 
-/// The app role's pool for `web` and `worker`, `ASKHAVA_DB_POOL_MAX` connections at most, so
+/// The app role's pool for `web` and `worker`, `LAFTLY_DB_POOL_MAX` connections at most, so
 /// the replicas and the worker stay under the host's connection limit (postgres brain P8). The
 /// pool connects on first use, so a down database fails requests, not startup. Call it inside
 /// the Tokio runtime.
@@ -106,7 +106,7 @@ impl<T> Guarded<T> {
 ///
 /// # Errors
 ///
-/// [`DbError::BadUrl`] when `ASKHAVA_DATABASE_URL` does not parse.
+/// [`DbError::BadUrl`] when `LAFTLY_DATABASE_URL` does not parse.
 pub fn app_pool(settings: &Settings) -> Result<PgPool, DbError> {
     let mut options = connect_options(settings.database_url())?;
     let mut pool = PgPoolOptions::new()

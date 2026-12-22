@@ -1,4 +1,4 @@
-# askhava-calls: masked numbers and masked calls
+# laftly-calls: masked numbers and masked calls
 
 ## Purpose
 The layer-5 crate for masked calls between a homeowner and the business she connected with (`docs/architecture.md` section 3).

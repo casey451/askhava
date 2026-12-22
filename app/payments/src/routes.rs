@@ -51,14 +51,6 @@ use std::future::Future;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 
-use askhava_adapters::api::{
-    AdapterError, AdapterMode, Delivery, PaymentsAdapter, VerifiedWebhook, WebhookVendor,
-    check_webhook_source, refuse, verify_webhook,
-};
-use askhava_core::api::{ClientIpPolicy, Clock, NewTask, enqueue};
-use askhava_ops::api::{
-    Actor, AuditEntry, Change, NewAlert, Severity, audit_once, raise_alert, raise_alert_once,
-};
 use axum::Router;
 use axum::body::Bytes;
 use axum::extract::{ConnectInfo, State};
@@ -66,6 +58,14 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::routing::post;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{
+    AdapterError, AdapterMode, Delivery, PaymentsAdapter, VerifiedWebhook, WebhookVendor,
+    check_webhook_source, refuse, verify_webhook,
+};
+use laftly_core::api::{ClientIpPolicy, Clock, NewTask, enqueue};
+use laftly_ops::api::{
+    Actor, AuditEntry, Change, NewAlert, Severity, audit_once, raise_alert, raise_alert_once,
+};
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
@@ -198,7 +198,7 @@ where
 }
 
 /// The 403 of a refused source or signature, with its one log line (SEC-016).
-fn rejected(error: askhava_adapters::api::SignatureError) -> StatusCode {
+fn rejected(error: laftly_adapters::api::SignatureError) -> StatusCode {
     StatusCode::from_u16(refuse(WebhookVendor::Stripe, error)).unwrap_or(StatusCode::FORBIDDEN)
 }
 
@@ -556,8 +556,8 @@ impl From<sqlx::Error> for OpsOrDb {
     }
 }
 
-impl From<askhava_ops::api::OpsError> for OpsOrDb {
-    fn from(_: askhava_ops::api::OpsError) -> Self {
+impl From<laftly_ops::api::OpsError> for OpsOrDb {
+    fn from(_: laftly_ops::api::OpsError) -> Self {
         Self
     }
 }
@@ -568,8 +568,8 @@ impl From<LedgerError> for OpsOrDb {
     }
 }
 
-impl From<askhava_core::api::TaskError> for OpsOrDb {
-    fn from(_: askhava_core::api::TaskError) -> Self {
+impl From<laftly_core::api::TaskError> for OpsOrDb {
+    fn from(_: laftly_core::api::TaskError) -> Self {
         Self
     }
 }
@@ -745,11 +745,11 @@ mod tests {
     //! `tests/integration/tests/stripe_webhook_dispatch.rs` (TD-FEE-43). Fake data only.
     use std::sync::Mutex;
 
-    use askhava_adapters::api::StripePayments;
-    use askhava_core::api::ManualClock;
     use axum::body::Body;
     use axum::http::Request;
     use hmac::{Hmac, KeyInit, Mac};
+    use laftly_adapters::api::StripePayments;
+    use laftly_core::api::ManualClock;
     use sha2::Sha256;
     use tower::ServiceExt;
 
@@ -900,7 +900,7 @@ mod tests {
     async fn td_sec_31_sandbox_reads_only_the_edge_header_never_a_forwarded_or_cloudflare_one() {
         let sink = Arc::new(Recorded::default());
         let hooks = hooks(AdapterMode::Sandbox, false, sink.clone());
-        let stripe_ip = askhava_adapters::api::webhook_source_list()
+        let stripe_ip = laftly_adapters::api::webhook_source_list()
             .first()
             .expect("the committed Stripe list")
             .to_string();

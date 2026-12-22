@@ -2,7 +2,7 @@
 //! PRIV-027, TXT-020; D-1803, D-1841).
 //!
 //! Against the local store and the Twilio stand-in (`python3 -m stand_ins.server`, needs `python3`
-//! on the path), every handler running as `askhava_app` through the task queue on a manual clock:
+//! on the path), every handler running as `laftly_app` through the task queue on a manual clock:
 //! a purged photo's sealed object goes after its rows, a failed delete retried; an orphan
 //! `photos/` object with no row goes once it is over a day old, a younger one and one whose row
 //! landed stay; on day 31 every inbound and outbound message body is deleted at the stand-in once,
@@ -14,21 +14,21 @@ use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{
     AdapterError, IdempotencyKey, LocalStorage, SentText, SmsAdapter, SmsBodyDelete,
     StorageAdapter, StorageDelete, TwilioConfig, TwilioSms, twilio_clients,
 };
-use askhava_core::api::{Claimed, Clock, Lease, ManualClock, Registry, Settings, WorkerId, claim};
-use askhava_integration::set_app_role;
-use askhava_messaging::api::{
+use laftly_core::api::{Claimed, Clock, Lease, ManualClock, Registry, Settings, WorkerId, claim};
+use laftly_integration::set_app_role;
+use laftly_messaging::api::{
     BODY_DELETE_FAILED_ALERT, queue_body_deletes, register_body_deletes, schedule_body_scan,
 };
-use askhava_privacy::api::{
+use laftly_privacy::api::{
     PHOTO_DELETE_FAILED_ALERT, PHOTO_DELETE_KIND, purge_photos, register_photo_deletes,
     run_photo_delete, schedule_orphan_sweep, sweep_orphans,
 };
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::postgres::PgPoolOptions;
@@ -56,7 +56,7 @@ impl Drop for Store {
 }
 
 fn store(test: &str) -> Store {
-    let root = std::env::temp_dir().join(format!("askhava-t276-{test}-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("laftly-t276-{test}-{}", std::process::id()));
     let _fresh = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).expect("temporary directory");
     let local = LocalStorage::new(&format!("file://{}", root.display())).expect("storage");
@@ -176,20 +176,20 @@ fn texting(port: u16) -> Counting {
     let base = format!("http://127.0.0.1:{port}/twilio");
     let numbers: Vec<String> = (0..10).map(|i| format!("+1500555{:04}", 100 + i)).collect();
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "ci"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "ci"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_NUMBERS", &numbers.join(",")),
-        ("ASKHAVA_TWILIO_BASE_URL", &base),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", &base),
+        ("LAFTLY_MASKED_NUMBERS", &numbers.join(",")),
+        ("LAFTLY_TWILIO_BASE_URL", &base),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", &base),
     ]
     .iter()
     .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
@@ -227,7 +227,7 @@ async fn inbound(port: u16) -> String {
         .to_owned()
 }
 
-/// A pool whose every connection runs as `askhava_app`, for the handlers (R9).
+/// A pool whose every connection runs as `laftly_app`, for the handlers (R9).
 async fn app_pool(pool: &PgPool) -> PgPool {
     PgPoolOptions::new()
         .max_connections(2)
@@ -239,7 +239,7 @@ async fn app_pool(pool: &PgPool) -> PgPool {
 
 async fn app(pool: &PgPool) -> PgConnection {
     let mut conn = pool.acquire().await.expect("connection").detach();
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     conn
 }
 
@@ -283,7 +283,7 @@ async fn listed(store: &LocalStorage) -> Vec<String> {
 
 /// TD-PRIV-20 (PRIV-009, PRIV-007, D-1841): the photo purge deletes the rows at once and the sealed
 /// objects after, through the task; a failed delete leaves the rows deleted and is retried.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_20_a_purged_photos_object_goes_after_its_rows(pool: PgPool) {
     let dir = store("purged");
     let flaky = Arc::new(Flaky {
@@ -345,7 +345,7 @@ async fn td_priv_20_a_purged_photos_object_goes_after_its_rows(pool: PgPool) {
 
 /// TD-PRIV-20 (PRIV-009, D-1793, D-1841): the daily sweep deletes an orphan `photos/` object once
 /// it is over a day old; a younger orphan and an object whose row landed meanwhile stay.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_20_an_orphan_over_a_day_old_goes_and_a_younger_one_stays(pool: PgPool) {
     let sweep_key = IdempotencyKey::derive(&secret(), "photo.sweep", &["test"]);
     let dir = store("orphans");
@@ -423,13 +423,13 @@ async fn add_messages(
 
 /// TD-PRIV-20 (PRIV-027, TXT-020, D-1841): on day 31 every inbound and outbound body is deleted at
 /// the stand-in once; a rerun sends nothing, a provider error is retried, nothing goes before day 31.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_20_bodies_are_deleted_at_the_provider_once_on_day_31(pool: PgPool) {
     let server = stand_in();
     let sms = Arc::new(texting(server.1));
     let key = IdempotencyKey::derive(&secret(), "sms.send", &["fake-276"]);
     let outbound = sms
-        .send_text(&key, TO, FROM, "Ask Hava: fake notice")
+        .send_text(&key, TO, FROM, "Laftly: fake notice")
         .await
         .expect("send")
         .sid;
@@ -526,7 +526,7 @@ impl SmsBodyDelete for Down {
 
 /// TD-PRIV-20 (PRIV-009, PRIV-027, D-2162): a photo object or body delete that fails on its last
 /// attempt is dead-lettered and never queued again, so it raises one High alert of its own kind.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_20_a_delete_failing_its_last_attempt_raises_an_alert(pool: PgPool) {
     let dir = store("last");
     let flaky = Arc::new(Flaky {
@@ -596,7 +596,7 @@ async fn last_delete(pool: &PgPool, now: Timestamp) {
     let mut db = app(pool).await;
     assert_eq!(queue_body_deletes(&mut db, now).await, Ok(1));
     sqlx::query("UPDATE core.task SET attempts = max_attempts - 1 WHERE kind = $1")
-        .bind(askhava_messaging::api::BODY_DELETE_KIND)
+        .bind(laftly_messaging::api::BODY_DELETE_KIND)
         .execute(&mut db)
         .await
         .expect("last attempt");
@@ -604,9 +604,9 @@ async fn last_delete(pool: &PgPool, now: Timestamp) {
 
 /// PRIV-027, L-2241: block only the final alert insert, then recover once, even if
 /// two sweeps overlap or someone acknowledges the alert. Never repeat the delete.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn failed_body_delete_alert_survives_dead_letter(pool: PgPool) {
-    use askhava_messaging::api::recover_body_delete_alerts;
+    use laftly_messaging::api::recover_body_delete_alerts;
 
     let clock = Arc::new(ManualClock::new(Timestamp::now()));
     last_delete(&pool, clock.now()).await;
@@ -620,7 +620,7 @@ async fn failed_body_delete_alert_survives_dead_letter(pool: PgPool) {
     let pending: bool = sqlx::query_scalar(
         "SELECT dead_at IS NOT NULL AND NOT terminal_alerted FROM core.task WHERE kind = $1",
     )
-    .bind(askhava_messaging::api::BODY_DELETE_KIND)
+    .bind(laftly_messaging::api::BODY_DELETE_KIND)
     .fetch_one(&pool)
     .await
     .expect("dead without mark");
@@ -658,18 +658,18 @@ async fn failed_body_delete_alert_survives_dead_letter(pool: PgPool) {
 /// PRIV-027, L-2241: a worker can commit the terminal alert and then stop
 /// before recording its task outcome. A retry must respect the existing mark.
 /// Exercise the lost claim without depending on two sweeps being scheduled together.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_marked_body_delete_does_not_raise_a_second_alert(pool: PgPool) {
     let clock = Arc::new(ManualClock::new(Timestamp::now()));
     last_delete(&pool, clock.now()).await;
-    let kind = askhava_messaging::api::BODY_DELETE_KIND;
+    let kind = laftly_messaging::api::BODY_DELETE_KIND;
     let id = sqlx::query_scalar("SELECT id FROM core.task WHERE kind = $1")
         .bind(kind)
         .fetch_one(&pool)
         .await
         .expect("delete task");
     let mut db = app(&pool).await;
-    let won = askhava_core::api::claim_task_alert(&mut db, id, kind).await;
+    let won = laftly_core::api::claim_task_alert(&mut db, id, kind).await;
     assert!(won.expect("earlier claim"));
     drop(db);
     let sms = Arc::new(Down::default());
@@ -731,9 +731,9 @@ async fn dead_photo_without_alert(pool: &PgPool, worker: &PgPool, dir: &Store, n
 
 /// PRIV-009, L-0864: hourly checks retry the alert alone. Even concurrent
 /// checks and a later run after resolution leave one subjectless High alert.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn failed_photo_delete_alert_survives_dead_letter(pool: PgPool) {
-    use askhava_core::api::Environment;
+    use laftly_core::api::Environment;
 
     let dir = store("photo-alert");
     let name = "photos/fake-0864";
@@ -776,7 +776,7 @@ async fn failed_photo_delete_alert_survives_dead_letter(pool: PgPool) {
 
 /// TD-PRIV-20, L-0864: before photo alerts had a task marker, the only
 /// recoverable signal was the explicit failure to write the alert.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn photo_alert_migration_preserves_historical_alerts(pool: PgPool) {
     sqlx::query(
         "INSERT INTO core.task (kind, run_at, dead_at, last_error) VALUES
@@ -807,10 +807,10 @@ async fn photo_alert_migration_preserves_historical_alerts(pool: PgPool) {
 
 /// PRIV-009, L-0862: two full pages and one partial page, two missing rows. The
 /// delete handler must spare the object whose row arrives during the grace day.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn orphan_pages_keep_live_and_late_photos_with_one_connection(pool: PgPool) {
     let sweep_key = IdempotencyKey::derive(&secret(), "photo.sweep", &["test"]);
-    use askhava_adapters::api::PHOTO_PAGE_SIZE;
+    use laftly_adapters::api::PHOTO_PAGE_SIZE;
 
     let dir = store("pages");
     let names: Vec<_> = (0..2 * PHOTO_PAGE_SIZE + 1)

@@ -3,8 +3,8 @@
 //! escaped, and the TwiML for today's brand (whose words need no escaping) is byte for byte what it
 //! was. Fake numbers (555-01xx and the 500-555 test range) and fake paths only.
 
-use askhava_adapters::api::{MaskedPool, PoolNumber, TwilioConfig};
-use askhava_core::api::{Settings, brand};
+use laftly_adapters::api::{MaskedPool, PoolNumber, TwilioConfig};
+use laftly_core::api::{Settings, brand};
 use secrecy::{ExposeSecret, SecretString};
 
 use crate::api::{
@@ -22,19 +22,19 @@ const ESCAPED: &str = "/v?a=1&amp;b=&lt;2&gt;&quot;&apos;";
 /// A pool of one fake number.
 fn pool() -> MaskedPool {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", NUMBER),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", NUMBER),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))

@@ -1,4 +1,4 @@
-# Ask Hava license map: which license classes receive which job types (LIC-043, D-392).
+# Laftly license map: which license classes receive which job types (LIC-043, D-392).
 #
 # Checked by scripts/check_catalog.py. Category ids and job types refer to
 # docs/catalog/categories.yaml; "all" means every job type of that category, and
@@ -306,7 +306,7 @@ scope_tags:
 
 agencies:
   - license: "AZ Department of Agriculture pest-management business license"
-    verification: self_attested  # D-417, LIC-047: not checked by Ask Hava; card says so
+    verification: self_attested  # D-417, LIC-047: not checked by Laftly; card says so
     job_types:
       pest_control: {only: [general pest service, scorpions]}
     record_category_needed:

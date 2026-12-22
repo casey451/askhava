@@ -16,28 +16,6 @@
 
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{
-    AdapterError, Delivery, Email, EmailAdapter, IdempotencyKey, VerifiedWebhook, WebhookVendor,
-    verify_webhook,
-};
-use askhava_core::api::{IdSecret, LinkKind, LinkToken, ManualClock, brand, link_token};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
-use askhava_jobs::api::quote_token::issue;
-use askhava_jobs::api::{JobStatus, job_number, move_to};
-use askhava_messaging::api::{
-    DailyLimit, EmailError, EmailEvent, EmailSent, EmailTo, Exemption, Language, MailboxKind,
-    NewText, PostalAddress, Registry, Relation, TEXT_ONLY_UPDATES, UPDATE_TEMPLATES, UpdateChannel,
-    enqueue, enqueue_exempt, queue_update_email, receive_email_event, send_email,
-    set_update_footer, update_channel,
-};
-use askhava_ops::api::Actor;
-use askhava_portals::api::{UPDATES_ROUTE, quote_page_routes_with};
-use askhava_privacy::api::{
-    Field, NewContact, Purpose, Reader, UpdateAddress, UpdateStatus, Vault, read_contact,
-    store_contact, store_update_address, update_status,
-};
-use askhava_quotes::api::UPDATE_TEXTS;
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, header};
@@ -46,13 +24,35 @@ use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{
+    AdapterError, Delivery, Email, EmailAdapter, IdempotencyKey, VerifiedWebhook, WebhookVendor,
+    verify_webhook,
+};
+use laftly_core::api::{IdSecret, LinkKind, LinkToken, ManualClock, brand, link_token};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
+use laftly_jobs::api::quote_token::issue;
+use laftly_jobs::api::{JobStatus, job_number, move_to};
+use laftly_messaging::api::{
+    DailyLimit, EmailError, EmailEvent, EmailSent, EmailTo, Exemption, Language, MailboxKind,
+    NewText, PostalAddress, Registry, Relation, TEXT_ONLY_UPDATES, UPDATE_TEMPLATES, UpdateChannel,
+    enqueue, enqueue_exempt, queue_update_email, receive_email_event, send_email,
+    set_update_footer, update_channel,
+};
+use laftly_ops::api::Actor;
+use laftly_portals::api::{UPDATES_ROUTE, quote_page_routes_with};
+use laftly_privacy::api::{
+    Field, NewContact, Purpose, Reader, UpdateAddress, UpdateStatus, Vault, read_contact,
+    store_contact, store_update_address, update_status,
+};
+use laftly_quotes::api::UPDATE_TEXTS;
 use secrecy::SecretString;
 use sha2::Sha256;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const ID_KEY: &str = "fake-id-secret-for-tests-00000730";
 const HOOK_KEY: &[u8] = b"fake-svix-key-for-t730-tests";
 const ADDRESS: &str = "pat.example@mail.test";
@@ -73,7 +73,7 @@ fn key() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x73), &key(0x30), &url).expect("vault")
 }
 
@@ -313,7 +313,7 @@ fn bounce(provider: &str, now: Timestamp) -> VerifiedWebhook {
         ("svix-signature", signature.as_str()),
     ];
     let delivery = Delivery {
-        url: "https://askhava.com/webhooks/resend",
+        url: "https://laftly.com/webhooks/resend",
         body: body.as_bytes(),
         headers: &headers,
     };
@@ -345,7 +345,7 @@ fn td_txt_39_the_update_lists_split_update_texts() {
 /// TXT-018, SEC-028, CON-035, D-5340: the page's email choice, then `first_quote` is one update
 /// email (her page, the footer, how to stop, the confirm link that opens the page's button) and
 /// no text; a repeat stores nothing new.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_39_email_only_first_quote_is_one_email_and_no_text(pool: PgPool) {
     footer();
     let mut db = pool.acquire().await.expect("db");
@@ -387,7 +387,7 @@ async fn td_txt_39_email_only_first_quote_is_one_email_and_no_text(pool: PgPool)
 }
 
 /// TXT-018: with both a text and an email; with no choice a text only.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_39_both_is_a_text_and_an_email_and_text_is_a_text(pool: PgPool) {
     footer();
     let mut db = pool.acquire().await.expect("db");
@@ -412,7 +412,7 @@ async fn td_txt_39_both_is_a_text_and_an_email_and_text_is_a_text(pool: PgPool) 
 /// and missed-call texts, a direct reply (`quote_list`), a text asking for a text answer
 /// (`check_in_day3`) and a closed-job text (`closed_no_pick`) go by text and no email is stored; the code path's contact email (PICK-029)
 /// never holds her update address.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_39_safety_codes_and_replies_stay_text(pool: PgPool) {
     footer();
     let mut db = pool.acquire().await.expect("db");
@@ -445,7 +445,7 @@ async fn td_txt_39_safety_codes_and_replies_stay_text(pool: PgPool) {
 }
 
 /// D-5585: an emergency job's `first_quote` through `enqueue_exempt` is the email only.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_39_an_emergency_first_quote_is_the_email_only(pool: PgPool) {
     footer();
     let mut db = pool.acquire().await.expect("db");
@@ -468,7 +468,7 @@ async fn td_txt_39_an_emergency_first_quote_is_the_email_only(pool: PgPool) {
 
 /// D-5442, TXT-018: the update email goes to her update address; its hard bounce sets text and
 /// marks the address bounced, and the next update is a text only.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_39_a_hard_bounce_sets_text_and_the_next_update_is_a_text(pool: PgPool) {
     footer();
     let mut db = pool.acquire().await.expect("db");
@@ -505,7 +505,7 @@ async fn td_txt_39_a_hard_bounce_sets_text_and_the_next_update_is_a_text(pool: P
 }
 
 /// TXT-018, TXT-039, SEC-028: a Spanish `first_quote` is a Spanish update email.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_39_a_spanish_update_is_a_spanish_email(pool: PgPool) {
     footer();
     let mut db = pool.acquire().await.expect("db");
@@ -531,7 +531,7 @@ async fn td_txt_39_a_spanish_update_is_a_spanish_email(pool: PgPool) {
 
 /// D-5442, D-5562: once she replaces her address, an email queued for the old one is never sent
 /// (to either), and a bounce of the old one's email leaves her channel and new address alone.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_39_a_replaced_address_drops_its_emails_and_bounces(pool: PgPool) {
     footer();
     let mut db = pool.acquire().await.expect("db");
@@ -564,7 +564,7 @@ async fn td_txt_39_a_replaced_address_drops_its_emails_and_bounces(pool: PgPool)
 /// TXT-018, TXT-034, D-5639, D-5640: the email-only queue stores the `update.quote_update` email
 /// (subject IDs ending with her address row) and no text row for Email and for Both, is safe to
 /// call twice, and stores nothing for Text or for a template outside `UPDATE_TEMPLATES`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_39_queue_update_email_stores_only_the_email(pool: PgPool) {
     footer();
     let mut db = pool.acquire().await.expect("db");

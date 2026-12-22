@@ -4,7 +4,7 @@
 //! [`brand()`]. The one source is `app/core/data/brand.json`, compiled in with `include_str!` and
 //! read by Python through `scripts/brand.py` with the same fields, tokens and checks.
 //! [`Brand::embedded`] parses and checks that file; each binary checks and installs it at start-up
-//! ([`install`], through `askhava_server::start_up`), and a test may install a fake one parsed
+//! ([`install`], through `laftly_server::start_up`), and a test may install a fake one parsed
 //! with [`Brand::parse`]. [`Brand::fill`] replaces the brand tokens in a text template.
 //! `tests/docs/test_brand_literals.py` fails on a new brand literal under `app/`.
 

@@ -26,7 +26,7 @@
 {% endif %}
 {% if title == "Ya está registrado" %}<section id="contact-card" aria-labelledby="contact-card-title">
 <h2 id="contact-card-title">Guarde los números desde los que le llaman los propietarios</h2>
-<p>Cuando un propietario elige su cotización, le llama desde uno de estos números de {{ askhava_core::api::brand().es().display_name() }}. {{ askhava_core::api::brand().es().display_name() }} nunca le llama.</p>
+<p>Cuando un propietario elige su cotización, le llama desde uno de estos números de {{ laftly_core::api::brand().es().display_name() }}. {{ laftly_core::api::brand().es().display_name() }} nunca le llama.</p>
 <p><a href="{{ crate::business_portal::CONTACT_CARD_ROUTE }}" download>Guarde estos números en su teléfono (tarjeta de contacto: <span lang="en">{{ crate::business_portal::contact_card_name() }}</span>)</a></p>
 </section>
 {% endif %}
@@ -97,11 +97,11 @@
 <h2 id="fee-summary-title">Cómo se le cobra</h2>
 <ul>
 {% for line in fee_lines %}<li>{{ line }}</li>
-{% endfor %}<li>{{ askhava_core::api::brand().es().display_name() }} no es contratista. Hace llegar esta solicitud y la elección del propietario. Si el propietario lo elige a usted, lo contrata directamente; {{ askhava_core::api::brand().es().display_name() }} no dirige, programa, supervisa ni paga el trabajo.</li>
+{% endfor %}<li>{{ laftly_core::api::brand().es().display_name() }} no es contratista. Hace llegar esta solicitud y la elección del propietario. Si el propietario lo elige a usted, lo contrata directamente; {{ laftly_core::api::brand().es().display_name() }} no dirige, programa, supervisa ni paga el trabajo.</li>
 </ul>
 </section>
 <fieldset id="consent-box"><legend>Cómo recibe las solicitudes de trabajo y los avisos</legend>
-<p id="consent-note">El acuerdo de abajo está en inglés porque es el texto exacto que guardamos con su registro. En español dice: Acepta recibir de {{ askhava_core::api::brand().es().display_name() }} los avisos de trabajo y de su cuenta por correo electrónico, en la dirección de arriba, en lugar de en papel.{% if consent_channels.contains("text") %} Acepta recibir de {{ askhava_core::api::brand().es().display_name() }} textos con solicitudes de trabajo en el número de teléfono de arriba. La frecuencia de los mensajes varía. Pueden aplicarse tarifas de mensajes y datos. Para dejar de recibir textos, responda PARAR; para pedir ayuda, responda AYUDA.{% endif %} {{ askhava_core::api::brand().es().display_name() }} nunca le hace llamadas grabadas ni automáticas. Puede cambiar esto cuando quiera en su portal.</p>
+<p id="consent-note">El acuerdo de abajo está en inglés porque es el texto exacto que guardamos con su registro. En español dice: Acepta recibir de {{ laftly_core::api::brand().es().display_name() }} los avisos de trabajo y de su cuenta por correo electrónico, en la dirección de arriba, en lugar de en papel.{% if consent_channels.contains("text") %} Acepta recibir de {{ laftly_core::api::brand().es().display_name() }} textos con solicitudes de trabajo en el número de teléfono de arriba. La frecuencia de los mensajes varía. Pueden aplicarse tarifas de mensajes y datos. Para dejar de recibir textos, responda PARAR; para pedir ayuda, responda AYUDA.{% endif %} {{ laftly_core::api::brand().es().display_name() }} nunca le hace llamadas grabadas ni automáticas. Puede cambiar esto cuando quiera en su portal.</p>
 {% if let Some(reason) = error_for("consent") %}<p id="consent-error" class="error">Error: {{ reason }}</p>{% endif %}
 <p><input type="checkbox" id="consent" name="consent" value="yes" aria-describedby="consent-note{% if error_for("consent").is_some() %} consent-error{% endif %}"{% if error_for("consent").is_some() %} aria-invalid="true"{% endif %}{% if ticked_again(*entered.consent) %} checked{% endif %}>
 <label for="consent" lang="en">{{ consent }}</label></p>

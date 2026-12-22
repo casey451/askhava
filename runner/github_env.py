@@ -83,7 +83,7 @@ TASKS_FILE = "kit/tasks.json"  # read from main for a plan-fix re-queue (D-677)
 PUSH_RETRIES = 3
 SMOKE_TIMEOUT = 540  # seconds for scripts/smoke.sh, under the session's 600-second Bash call so the runner answers first (D-1178)
 SMOKE_TARGET = "smoke"  # the smoke's own CARGO_TARGET_DIR, a folder of the cached `target` (D-1890)
-SMOKE_TREE = "askhava-smoke"  # the smoke worktree's fixed folder under RUNNER_TEMP, the same every run (D-1890)
+SMOKE_TREE = "laftly-smoke"  # the smoke worktree's fixed folder under RUNNER_TEMP, the same every run (D-1890)
 SMOKE_MTIMES = "smoke-mtimes.json"  # in the smoke's target dir: each tracked file's blob and the mtime it gets (D-1890)
 SMOKE_RAN = "smoke-ran"  # beside the smoke's target dir: this job ran the smoke, so backup-runner.yml saves its cache (D-1911)
 WARM_TIMEOUT = 1200  # seconds for `--warm-smoke`, a workflow step before the session with no 600-second Bash call (D-2007)
@@ -116,7 +116,7 @@ _BACKGROUND: list[subprocess.Popen[bytes]] = []  # the background smokes this pr
 # each one to smoke.sh's text). `cargo sqlx prepare --check` is left out: it forces its own rebuild every run.
 WARM_COMMANDS = (
     ("cargo", "clippy", "--workspace", "--all-targets", "--locked", "--", "-D", "warnings", "-F", "clippy::allow_attributes_without_reason"),
-    ("cargo", "build", "-p", "askhava-server", "--locked"),
+    ("cargo", "build", "-p", "laftly-server", "--locked"),
     ("cargo", "test", "--workspace", "--locked", "--no-run"),
 )
 # Seconds of cargo compile time below which a warm-up counts as having built nothing (a head already built):
@@ -313,7 +313,7 @@ def pin_smoke_mtimes(tree: Path, index: str, manifest: Path, now_ns: int) -> int
     can trust (D-1890); returns how many got the run's time.
 
     Cargo calls a workspace member's artifact fresh when no source file (nor any entry of a folder a build
-    script watches, such as `askhava-core`'s `migrations`) is newer than its last build, and a fresh checkout
+    script watches, such as `laftly-core`'s `migrations`) is newer than its last build, and a fresh checkout
     makes everything new, so every smoke rebuilt every member. `manifest` keeps, per path, what it last held
     (a file's blob; a folder's `/`-suffixed key, the hash of its entry names) and the time it was given: an
     unchanged one keeps that time, which predates every build that read it; a new or changed one gets the
@@ -1042,7 +1042,7 @@ def render_status(state: State, progress_md: str, now: datetime, pacing: str = "
     board = board or Board()
     usage = (state.get("usage") or {}).get("last_reading")
     parts = [
-        "# Ask Hava build status", "", f"Updated {st.iso(now)} by runner {str(state.get('runner_sha', ''))[:12]} ({state.get('starter', '')}).",
+        "# Laftly build status", "", f"Updated {st.iso(now)} by runner {str(state.get('runner_sha', ''))[:12]} ({state.get('starter', '')}).",
         "", *_safe(lambda: status.dashboard(state, list(board.graph), now, board.last_run), "dashboard"),
         "", "## Needs attention", *_needs_attention(state, board, now), "", *_day_sections(state, board, now),
         "## Progress (requirements verified)", "", progress_md.strip() or "Progress unavailable.", "", "## Pacing", f"- {pacing or 'no reading yet'}",
@@ -1138,7 +1138,7 @@ class GitHubEnv:
             return self.git("commit-tree", tree, *parents, "-m", message, env=env)
 
     def _identity(self) -> dict[str, str]:
-        name = self.git("config", "user.name", check=False) or "Ask Hava runner"
+        name = self.git("config", "user.name", check=False) or "Laftly runner"
         email = self.git("config", "user.email", check=False) or "runner@users.noreply.github.com"
         return {"GIT_AUTHOR_NAME": name, "GIT_AUTHOR_EMAIL": email, "GIT_COMMITTER_NAME": name, "GIT_COMMITTER_EMAIL": email}
 

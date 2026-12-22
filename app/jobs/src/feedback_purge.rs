@@ -11,9 +11,9 @@
 //! queues [`FEEDBACK_PURGE_KIND`] a day later, which asks again, until the hold is released
 //! (D-3264). `jobs` never names `privacy` (D-1799).
 
-use askhava_core::api::{NewTask, enqueue};
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::{NewTask, enqueue};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use serde_json::json;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};

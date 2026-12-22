@@ -4,9 +4,9 @@
 
 use std::sync::Arc;
 
-use askhava_core::api::{Claimed, HandlerError, IdSecret};
-use askhava_jobs::api::TEXT_KIND;
-use askhava_privacy::api::Vault;
+use laftly_core::api::{Claimed, HandlerError, IdSecret};
+use laftly_jobs::api::TEXT_KIND;
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::PgPool;
@@ -16,10 +16,10 @@ use crate::api::{
     ALL_QUOTES_IN_TEMPLATE, JOB_TEXT_TEMPLATES, JobText, JobTextKeys, job_text_body,
     parse_job_text, run_job_text,
 };
-use askhava_messaging::api::Language;
+use laftly_messaging::api::Language;
 
 const JOB: &str = "00000000-0000-0000-0000-00000000c240";
-const LINK: &str = "https://askhava.com/q/fake-token-for-tests";
+const LINK: &str = "https://laftly.com/q/fake-token-for-tests";
 
 fn event(template: &str, values: serde_json::Value) -> JobText {
     let payload = json!({"job": JOB, "version": 3, "template": template, "values": values});
@@ -53,7 +53,7 @@ fn td_job_03_job_text_payload_parses_once() {
 /// `text` with the brand file's names in place of its brand tokens, the Spanish names when
 /// `spanish` (WORD-001, WORD-008, D-1932).
 fn branded(text: &str, spanish: bool) -> String {
-    askhava_core::api::brand()
+    laftly_core::api::brand()
         .fill(text, spanish)
         .expect("the brand fills")
 }
@@ -119,7 +119,7 @@ fn fake_keys() -> Arc<JobTextKeys> {
     let secret = || SecretString::from("test-only-id-secret-not-a-real-key-000".to_owned());
     let seal = SecretString::from(format!("1:{}=", "A".repeat(43)));
     let index = SecretString::from(format!("1:{}BAQ=", "BAQE".repeat(10)));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     let vault = Vault::new(&seal, &index, &url).expect("vault");
     let link = IdSecret::new(1, secret()).expect("id");
     Arc::new(JobTextKeys::new(link, secret(), vault))

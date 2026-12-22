@@ -9,10 +9,10 @@
 //! get it at once and every other recipient at 8 a.m. ([`split`]). No call is placed (BIZ-039).
 //! It runs as soon as the job is released at ZIP-in (INT-029), before the trade questions.
 
-use askhava_businesses::api::{NoticePurpose, may_get_cards, night_people, notice_recipients};
-use askhava_core::api::{NewTask, add_business_minutes, brand, enqueue, is_business_hours};
-use askhava_messaging::api::BUSINESS_NOTICE_KIND;
 use jiff::Timestamp;
+use laftly_businesses::api::{NoticePurpose, may_get_cards, night_people, notice_recipients};
+use laftly_core::api::{NewTask, add_business_minutes, brand, enqueue, is_business_hours};
+use laftly_messaging::api::BUSINESS_NOTICE_KIND;
 use serde_json::Value;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -24,7 +24,7 @@ use crate::models::QuotesError;
 pub const EMERGENCY_FIRST_LINE: &str =
     "EMERGENCY: the homeowner chose emergency. Quote as soon as you can.";
 
-/// CARD-021: "Ask Hava: EMERGENCY <category> job in <town>. Quote as soon as you can."
+/// CARD-021: "Laftly: EMERGENCY <category> job in <town>. Quote as soon as you can."
 #[must_use]
 pub fn emergency_card_subject(category: &str, town: &str) -> String {
     let b = brand().short_name();

@@ -9,9 +9,9 @@
 -- email or address is stored here (PRIV-001). All tables are new and empty.
 
 CREATE SCHEMA IF NOT EXISTS businesses;
-GRANT USAGE ON SCHEMA businesses TO askhava_app;
+GRANT USAGE ON SCHEMA businesses TO laftly_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA businesses
-  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO askhava_app;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO laftly_app;
 
 CREATE TABLE businesses.business (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -43,7 +43,7 @@ CREATE TABLE businesses.job_type_choice (
 CREATE INDEX job_type_choice_category_idx ON businesses.job_type_choice (category, business_id);
 
 -- A business is removed by its status, never by deleting the row (BIZ-009).
-GRANT SELECT, INSERT, UPDATE ON businesses.business TO askhava_app;
-REVOKE DELETE, TRUNCATE ON businesses.business FROM askhava_app;
-GRANT SELECT, INSERT, UPDATE, DELETE ON businesses.town, businesses.job_type_choice TO askhava_app;
-REVOKE TRUNCATE ON businesses.town, businesses.job_type_choice FROM askhava_app;
+GRANT SELECT, INSERT, UPDATE ON businesses.business TO laftly_app;
+REVOKE DELETE, TRUNCATE ON businesses.business FROM laftly_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON businesses.town, businesses.job_type_choice TO laftly_app;
+REVOKE TRUNCATE ON businesses.town, businesses.job_type_choice FROM laftly_app;

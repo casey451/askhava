@@ -8,8 +8,8 @@
 //! local part or name may be left. The CARD-008 code-cue cut is also checked on raw text, as the
 //! gate's own last line of defence. Every name, number and address is fictional.
 
-use askhava_privacy::api::{CommonWords, Known, NameMemory, scrub};
-use askhava_quotes::api::final_gate;
+use laftly_privacy::api::{CommonWords, Known, NameMemory, scrub};
+use laftly_quotes::api::final_gate;
 
 /// Each shape and the lower-cased pieces that must not survive (D-2622).
 const SHAPES: &[(&str, &[&str])] = &[

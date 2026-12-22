@@ -7,23 +7,23 @@
 //! `stored_card`, `unsent_cards`, `mark_card_sent` and `sent_card` read back only a card whose
 //! text still has its digest; no column holds a contact detail and no type's `Debug` holds the
 //! words; the PRIV-008 text stage and "Delete my data" (`portals::api::delete_her_data`) delete
-//! the rows. Every write runs as `askhava_app`. Every name, phone, email and address is fake.
+//! the rows. Every write runs as `laftly_app`. Every name, phone, email and address is fake.
 
-use askhava_core::api::Claimed;
-use askhava_integration::{PERMISSION_DENIED, set_app_role, wait_for_lock_waiters};
-use askhava_portals::api::delete_her_data;
-use askhava_privacy::api::{
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::Claimed;
+use laftly_integration::{PERMISSION_DENIED, set_app_role, wait_for_lock_waiters};
+use laftly_portals::api::delete_her_data;
+use laftly_privacy::api::{
     CommonWords, Known, NameMemory, NewContact, PURGE_KIND, ScrubbedText, Vault, scrub,
     store_contact,
 };
-use askhava_quotes::api::{
+use laftly_quotes::api::{
     CardFacts, CardParts, DEFAULT_MIN_WORDS, JobCard, KeptCard, Place, build_card, card_digest,
     description, keep_card, keep_description, mark_card_sent, run_text_purge, sent_card,
     stored_card, unsent_cards,
 };
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::postgres::PgPoolOptions;
@@ -83,7 +83,7 @@ fn facts(emergency: bool) -> CardFacts {
 
 async fn app(pool: &PgPool) -> PgConnection {
     let mut conn = pool.acquire().await.expect("connection").detach();
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     conn
 }
 
@@ -120,7 +120,7 @@ async fn keep_both(db: &mut PgConnection, (request, job): (Uuid, Uuid), words: &
 
 /// TD-PRIV-27 (PRIV-008): a repeat of one message and job stores one row; a SPLIT's two jobs from
 /// one text each keep a row; the words come back in time order and `Debug` hides them.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_27_words_are_kept_once_per_message_and_job(pool: PgPool) {
     let mut db = app(&pool).await;
     let (first, second) = (Uuid::from_u128(0x7411_00e1), Uuid::from_u128(0x7411_00e2));
@@ -151,12 +151,12 @@ async fn td_priv_27_words_are_kept_once_per_message_and_job(pool: PgPool) {
 /// TD-PRIV-27 (CARD-007): a card is stored only under its own digest, which equals
 /// `intake::api::card_digest`; once, with its category and candidates; read back only for its
 /// own job and digest, and never once its stored text no longer matches the digest.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_27_a_card_is_kept_and_read_only_under_its_own_digest(pool: PgPool) {
     let mut db = app(&pool).await;
     let shown = card("The kitchen faucet drips all day long");
     let digest = card_digest(shown.text());
-    assert_eq!(digest, askhava_intake::api::card_digest(shown.text()));
+    assert_eq!(digest, laftly_intake::api::card_digest(shown.text()));
     let other = card_digest("another card");
     let key = (REQUEST, JOB_A);
     let refused = keep_card(&mut db, key, &other, &shown, &facts(false), at(0)).await;
@@ -188,7 +188,7 @@ async fn td_priv_27_a_card_is_kept_and_read_only_under_its_own_digest(pool: PgPo
 /// TD-PRIV-27 (INT-029, CARD-023): `unsent_cards` gives each unsent job's newest card with its
 /// emergency mark, oldest job first; `mark_card_sent` sets `sent_at` once and `sent_card` then
 /// returns that card, and the sent job leaves the unsent list.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_27_unsent_cards_then_one_sent_card_per_job(pool: PgPool) {
     let mut db = app(&pool).await;
     let (b_card, a_old, a_new) = (
@@ -243,7 +243,7 @@ async fn td_priv_27_unsent_cards_then_one_sent_card_per_job(pool: PgPool) {
 /// TD-PRIV-27 (PRIV-006, PRIV-008): words and a card made from a text holding a fictional name,
 /// phone, email and street address leave none of them in any column, and nothing in the module
 /// logs (it has no logging call at all).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_27_no_column_holds_a_contact_detail_and_nothing_logs(pool: PgPool) {
     let mut db = app(&pool).await;
     keep_both(&mut db, (REQUEST, JOB_A), WITH_CONTACT).await;
@@ -278,7 +278,7 @@ fn purge_task(job: Uuid, stage: &str) -> Claimed {
 
 /// TD-PRIV-27 (PRIV-008): the text stage deletes the job's rows and leaves another job's; the
 /// photo and contact stages delete none; a rerun is harmless.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_27_the_text_stage_deletes_only_its_own_job(pool: PgPool) {
     let mut db = app(&pool).await;
     keep_both(
@@ -313,7 +313,7 @@ async fn td_priv_27_the_text_stage_deletes_only_its_own_job(pool: PgPool) {
 
 fn vault() -> Vault {
     let key = |byte: u8| SecretString::from(format!("1:{}", STANDARD.encode([byte; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid:5432/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid:5432/laftly".to_owned());
     Vault::new(&key(0x37), &key(0x47), &url).expect("vault keys")
 }
 
@@ -378,7 +378,7 @@ async fn photos(pool: &PgPool, job: Uuid) -> i64 {
 /// an open request with two jobs (the second linked only by its `job.%` answer) and a request
 /// closed before the delete (no `job.%` links left), whose later job's photos go too; another
 /// homeowner's rows stay; a rolled-back delete deletes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_27_delete_my_data_deletes_every_request_of_hers(pool: PgPool) {
     let (her, her_home) = homeowner(&pool, "(928) 555-0171").await;
     let (_, other_home) = homeowner(&pool, "(928) 555-0172").await;
@@ -434,7 +434,7 @@ async fn td_priv_27_delete_my_data_deletes_every_request_of_hers(pool: PgPool) {
 }
 
 /// TD-PRIV-27 (CARD-007): the app role cannot UPDATE any column but `shown_card.sent_at`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_27_the_app_role_updates_only_sent_at(pool: PgPool) {
     let mut db = app(&pool).await;
     keep_both(
@@ -461,7 +461,7 @@ async fn td_priv_27_the_app_role_updates_only_sent_at(pool: PgPool) {
 
 /// TD-PRIV-27 (PRIV-011, L-3052): "Delete my data" waits for a turn that already holds the
 /// homeowner lock, so the words and card that turn commits go too, never outliving the delete.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn l3052_delete_my_data_waits_for_a_turn_in_flight(pool: PgPool) {
     let (her, home) = homeowner(&pool, "(928) 555-0173").await;
     let open = request(&pool, home, JOB_A, false).await;

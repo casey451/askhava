@@ -7,9 +7,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use askhava_businesses::api::AccountStatus;
-use askhava_catalog::api::{Centroid, miles_between};
-use askhava_licensing::api::Holder;
+use laftly_businesses::api::AccountStatus;
+use laftly_catalog::api::{Centroid, miles_between};
+use laftly_licensing::api::Holder;
 use sqlx::types::Uuid;
 
 use super::matching_examples::{catalog, job, map};

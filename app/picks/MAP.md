@@ -1,10 +1,10 @@
-# `askhava-picks` file map
+# `laftly-picks` file map
 
 Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
 
 - `src/address_wait_check.rs`: Whether a pick's release is waiting for an emergency address.
 - `src/aftermath.rs`: After the pick: the loss notice to every other quoter, "This job is no longer active." once, and the reply to a business asking about its live pick.
-- `src/api.rs`: The public face of `askhava-picks`: everything other crates may call.
+- `src/api.rs`: The public face of `laftly-picks`: everything other crates may call.
 - `src/auto_confirm.rs`: The PICK-048 auto-confirm of a pick whose quote's box was ticked.
 - `src/backup_choice.rs`: The homeowner's backup choice at the pick.
 - `src/business_left.rs`: A business leaving ends its waiting picks.
@@ -22,7 +22,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/final_status_end.rs`: A job's final status ends its waiting picks.
 - `src/flag_inputs.rs`: The owner flags' pick inputs, read-only, from `picks.pick` only.
 - `src/handlers.rs`: The pick notice and the Confirm window's timer.
-- `src/lib.rs`: Picks (`askhava-picks`, layer 6): the homeowner's pick and everything after it (docs/architecture.md section 3).
+- `src/lib.rs`: Picks (`laftly-picks`, layer 6): the homeowner's pick and everything after it (docs/architecture.md section 3).
 - `src/missed_cards_run.rs`: The daily missed-cards email run, `picks.missed_cards_email`.
 - `src/models.rs`: The `picks` rows and their queries, all in the `picks` schema.
 - `src/money_notices.rs`: The business's money notices: the FEE-020 card-fix notice.

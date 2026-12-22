@@ -9,27 +9,27 @@
 //! never reaches 0 stops at its cap while the real batches at size 2 finish within theirs; no
 //! output holds a planted value. Fake 555-01xx numbers, fake keys and a made-up 2 by 2 PNG.
 
-use askhava_adapters::api::LocalStorage;
-use askhava_core::api::Settings;
-use askhava_messaging::api::{
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use laftly_adapters::api::LocalStorage;
+use laftly_core::api::Settings;
+use laftly_messaging::api::{
     RevokeChannel, check_suppression_versions, rekey_suppression_batch, suppress,
     suppression_backlog,
 };
-use askhava_privacy::api::{
+use laftly_privacy::api::{
     NewContact, PhotoSeal, UpdateAddress, Vault, clean, keep_conversation_address, phone_digests,
     read_conversation_for_send, read_update_address, rotate_batch, rotate_business_batch,
     rotate_photos, rotation_backlog, store_contact, store_photo, store_staff_phone,
     store_update_address,
 };
-use askhava_server::rotate_keys::{BatchStop, run, run_batches};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
+use laftly_server::rotate_keys::{BatchStop, run, run_batches};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
-const DB_URL: &str = "postgres://askhava_app@db.invalid:5432/askhava";
+const DB_URL: &str = "postgres://laftly_app@db.invalid:5432/laftly";
 const PHONES: [&str; 5] = [
     "+19285550171",
     "+19285550172",
@@ -77,23 +77,23 @@ fn pairs(versions: &[u16], storage: Option<&str>) -> Vec<(String, String)> {
         pairs.push(("VAULT_INDEX_KEY".to_owned(), index));
     }
     if let Some(base) = storage {
-        pairs.push(("ASKHAVA_STORAGE_BASE_URL".to_owned(), base.to_owned()));
-        pairs.push(("ASKHAVA_ID_SECRET".to_owned(), ID_SECRET.to_owned()));
+        pairs.push(("LAFTLY_STORAGE_BASE_URL".to_owned(), base.to_owned()));
+        pairs.push(("LAFTLY_ID_SECRET".to_owned(), ID_SECRET.to_owned()));
     }
     pairs
 }
 
 fn settings() -> Settings {
-    let pairs = [("ASKHAVA_APP_ENV", "dev"), ("ASKHAVA_DATABASE_URL", DB_URL)];
+    let pairs = [("LAFTLY_APP_ENV", "dev"), ("LAFTLY_DATABASE_URL", DB_URL)];
     Settings::from_pairs(pairs.map(|(k, v)| (k.to_owned(), v.to_owned()))).expect("settings")
 }
 
 async fn app(pool: &PgPool) -> PgConnection {
     let mut conn = pool.acquire().await.expect("connection").detach();
-    sqlx::query!("SET ROLE askhava_app")
+    sqlx::query!("SET ROLE laftly_app")
         .execute(&mut conn)
         .await
-        .expect("SET ROLE askhava_app");
+        .expect("SET ROLE laftly_app");
     conn
 }
 
@@ -108,7 +108,7 @@ impl Drop for Dir {
 
 impl Dir {
     fn new(test: &str) -> Self {
-        let root = std::env::temp_dir().join(format!("askhava-rk-{test}-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("laftly-rk-{test}-{}", std::process::id()));
         let _fresh = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).expect("temporary directory");
         Self(root)
@@ -227,7 +227,7 @@ fn assert_clean(text: &str, contacts: &[Uuid]) {
     }
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_two_version_rotation_runs_to_the_end_and_retires_v1(pool: PgPool) {
     let dir = Dir::new("full");
     let ids = seed(&pool, &dir.url(), &PHONES[..2]).await;
@@ -266,13 +266,13 @@ async fn a_two_version_rotation_runs_to_the_end_and_retires_v1(pool: PgPool) {
     assert_eq!(done, Ok(()), "{out}");
     said.push_str(&out);
     assert_eq!(digest_versions(&pool, &ids).await, [[2], [2]]);
-    askhava_server::check_index_keys(&pool, Some(&vault(&[2])))
+    laftly_server::check_index_keys(&pool, Some(&vault(&[2])))
         .await
         .expect("start check");
     assert_clean(&said, &ids);
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn no_vault_keys_and_a_stranded_photo_exit_non_zero_changing_nothing(pool: PgPool) {
     let dir = Dir::new("refused");
     let ids = seed(&pool, &dir.url(), &PHONES[..1]).await;
@@ -282,7 +282,7 @@ async fn no_vault_keys_and_a_stranded_photo_exit_non_zero_changing_nothing(pool:
     let (done, out) = command(&pool, pairs(&[2, 1], None), &["rotate-keys"]).await;
     let stranded = done.expect_err("stranded photo");
     assert!(
-        stranded.contains("1 photos") && stranded.contains("ASKHAVA_STORAGE_BASE_URL"),
+        stranded.contains("1 photos") && stranded.contains("LAFTLY_STORAGE_BASE_URL"),
         "{stranded}"
     );
     assert!(out.is_empty());
@@ -292,7 +292,7 @@ async fn no_vault_keys_and_a_stranded_photo_exit_non_zero_changing_nothing(pool:
     assert_clean(&said, &ids);
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_batch_that_never_reaches_zero_stops_at_its_cap(pool: PgPool) {
     let mut conn = app(&pool).await;
     let mut calls = 0;
@@ -307,7 +307,7 @@ async fn a_batch_that_never_reaches_zero_stops_at_its_cap(pool: PgPool) {
     assert_eq!(calls, 4, "5 / 2 + 2 passes");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_real_batches_at_size_two_finish_within_their_caps(pool: PgPool) {
     let dir = Dir::new("cap");
     seed(&pool, &dir.url(), &PHONES).await;
@@ -402,7 +402,7 @@ async fn email_versions(pool: &PgPool) -> Vec<i32> {
 
 /// PRIV-024 (L-1355): her conversation address and her update address, sealed under v1, are
 /// re-sealed under v2 by `rotate-keys` and open with v2 alone, so retiring v1 loses neither.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_rotation_moves_her_typed_addresses_to_the_new_key(pool: PgPool) {
     let dir = Dir::new("emails");
     let contact = seed(&pool, &dir.url(), &PHONES[..1]).await[0];
@@ -457,7 +457,7 @@ const NOT_SEALED: [&str; 5] = [
 /// rotation moves or one named as holding no seal, and every rotated table has the key version
 /// column the batches and `rotation_backlog` select by; a new sealed column fails here until a
 /// rotation batch covers it and it joins [`ROTATED`].
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn every_sealed_privacy_column_is_rotated(pool: PgPool) {
     let sql = "SELECT table_name || '.' || column_name AS v FROM information_schema.columns \
                WHERE table_schema = 'privacy' AND data_type = 'bytea' ORDER BY 1";

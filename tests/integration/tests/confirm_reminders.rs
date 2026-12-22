@@ -6,19 +6,19 @@
 //! reminder, the lapse text and its timing, the BIZ-033 owner email, and each reminder and
 //! extension stored once. No function here can place a call (BIZ-039).
 
-use askhava_businesses::api::Roles;
-use askhava_core::api::{Guarded, brand};
-use askhava_jobs::api::{JobStatus, move_to};
-use askhava_messaging::api::Language;
-use askhava_ops::api::Actor;
-use askhava_picks::api::{
+use jiff::civil::date;
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
+use laftly_businesses::api::Roles;
+use laftly_core::api::{Guarded, brand};
+use laftly_jobs::api::{JobStatus, move_to};
+use laftly_messaging::api::Language;
+use laftly_ops::api::Actor;
+use laftly_picks::api::{
     ConfirmSettings, EmailOutcome, Extension, HoldAsk, Reminder, WindowRules, bounce_grace,
     claim_reminder, confirm_by, emergency_plan, emergency_reminders, extend_once, hold, lapse_plan,
     lapse_text, member_confirmed_line, owner_told, reminder_lines, reminders, window_open,
 };
-use jiff::civil::date;
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 
@@ -276,7 +276,7 @@ fn td_pick_27_the_lapse_text() {
     let text = lapse_text(
         "Sample Plumbing",
         &lines,
-        "https://askhava.com/q/x",
+        "https://laftly.com/q/x",
         Language::En,
     );
     assert!(text.starts_with(&branded("{brand_short}: Sample Plumbing couldn't take it this time. You still have other quotes:\n2. Fake", false)));
@@ -325,7 +325,7 @@ fn biz_033_the_owner_hears_of_a_members_confirm() {
 /// A job waiting in Awaiting confirm with one page pick of a fake business.
 async fn picked(pool: &PgPool, at: Timestamp) -> Uuid {
     let mut db = pool.acquire().await.expect("conn");
-    let job = askhava_jobs::api::create(&mut db, at, false, Actor::System)
+    let job = laftly_jobs::api::create(&mut db, at, false, Actor::System)
         .await
         .expect("job");
     for step in [
@@ -349,8 +349,8 @@ async fn picked(pool: &PgPool, at: Timestamp) -> Uuid {
 }
 
 /// TD-PICK-16, TD-PICK-25 (PICK-037, PICK-043, PICK-019): each reminder is claimed once, a HOLD
-/// and the grace are stored once each, and `askhava_app` can't delete either record.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+/// and the grace are stored once each, and `laftly_app` can't delete either record.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_16_each_reminder_and_extension_once(pool: PgPool) {
     let pick = picked(&pool, az(9, 10, 0)).await;
     let mut db = pool.acquire().await.expect("conn");
@@ -377,7 +377,7 @@ async fn td_pick_16_each_reminder_and_extension_once(pool: PgPool) {
                 .expect("y")
         );
     }
-    sqlx::query("SET ROLE askhava_app")
+    sqlx::query("SET ROLE laftly_app")
         .execute(&mut *db)
         .await
         .expect("role");

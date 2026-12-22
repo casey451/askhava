@@ -1,4 +1,4 @@
-//! The public face of `askhava-businesses`: everything other crates may call (D-481).
+//! The public face of `laftly-businesses`: everything other crates may call (D-481).
 //!
 //! The business account and its status moves (BIZ-009, BIZ-003, BIZ-016), the towns and the
 //! job-type checklist within the license (BIZ-004, BIZ-010), the overflow switch, the Spanish
@@ -375,7 +375,7 @@ pub async fn active_license_numbers(
         // Even an entirely unchecked page advances this scan. Callers resume
         // from the last returned match, including when we stop mid-page.
         cursor = Some(last);
-        let numbers = askhava_licensing::api::bound_roc_numbers(conn, &ids)
+        let numbers = laftly_licensing::api::bound_roc_numbers(conn, &ids)
             .await
             .map_err(|_| BusinessesError::Database)?;
         found.extend(numbers.into_iter().take(limit - found.len()));

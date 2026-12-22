@@ -10,23 +10,23 @@
 //! (`run_purge`) and a request that never got a job (`run_request_purge`). The job text
 //! (PRIV-008) and the ledger and audit records (PRIV-010) are never touched by the contact purge;
 //! the last case checks the audit row count stays one per clear. Every handler runs as
-//! `askhava_app`. One case drives both purge tasks through the real claim-and-run loop
+//! `laftly_app`. One case drives both purge tasks through the real claim-and-run loop
 //! (`claim`, `Registry::run`) to show that a purge kept back by an unfinished hold-producing task
 //! comes back by itself (D-2153). Every name, phone, email and address is fake.
 
-use askhava_core::api::{
-    Claimed, HandlerError, Lease, ManualClock, NewTask, Outcome, Registry, WorkerId, claim, enqueue,
-};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{REQUEST_PURGE_KIND, TextIn, receive_text, run_purge, run_request_purge};
-use askhava_integration::set_app_role;
-use askhava_privacy::api::{
-    HoldSource, NewContact, PURGE_KIND, Vault, find_by_phone, place_hold, release_hold,
-    store_contact,
-};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::{
+    Claimed, HandlerError, Lease, ManualClock, NewTask, Outcome, Registry, WorkerId, claim, enqueue,
+};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{REQUEST_PURGE_KIND, TextIn, receive_text, run_purge, run_request_purge};
+use laftly_integration::set_app_role;
+use laftly_privacy::api::{
+    HoldSource, NewContact, PURGE_KIND, Vault, find_by_phone, place_hold, release_hold,
+    store_contact,
+};
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::postgres::PgPoolOptions;
@@ -53,17 +53,17 @@ enum Path {
 
 fn vault() -> Vault {
     let key = |byte: u8| SecretString::from(format!("1:{}", STANDARD.encode([byte; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid:5432/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid:5432/laftly".to_owned());
     Vault::new(&key(0x32), &key(0x42), &url).expect("vault keys")
 }
 
 async fn app(pool: &PgPool) -> PgConnection {
     let mut conn = pool.acquire().await.expect("connection").detach();
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     conn
 }
 
-/// A pool whose every connection runs as `askhava_app` (R9).
+/// A pool whose every connection runs as `laftly_app` (R9).
 async fn app_pool(pool: &PgPool, size: u32) -> PgPool {
     PgPoolOptions::new()
         .max_connections(size)
@@ -236,13 +236,13 @@ async fn new_request_in_the_gap(pool: &PgPool, which: usize) {
 /// TD-PRIV-18 (PRIV-007, D-1839): a new request whose transaction holds the homeowner row when
 /// the job's contact purge starts makes the purge wait; once it commits, the purge sees it and
 /// keeps the contact.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_18_a_request_committed_in_the_gap_keeps_the_contact(pool: PgPool) {
     new_request_in_the_gap(&pool, 0).await;
 }
 
 /// TD-PRIV-18 (PRIV-007, D-1839): the same race on the jobless-request purge path.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_18_a_request_committed_in_the_gap_keeps_a_jobless_requests_contact(pool: PgPool) {
     new_request_in_the_gap(&pool, 1).await;
 }
@@ -250,7 +250,7 @@ async fn td_priv_18_a_request_committed_in_the_gap_keeps_a_jobless_requests_cont
 /// TD-PRIV-18 (PRIV-007, D-1839): a dispute hold on her other job whose placement holds the shared
 /// retention key makes each purge path wait and then keeps the contact; once released, the purge
 /// clears it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_18_a_hold_placed_in_the_gap_keeps_the_contact(pool: PgPool) {
     let (contact, jobless) = seeded(&pool).await;
     let dispute = Uuid::from_u128(0xd274);
@@ -290,7 +290,7 @@ async fn td_priv_18_a_hold_placed_in_the_gap_keeps_the_contact(pool: PgPool) {
 /// `privacy.purge_recheck` (where the dispute holds are placed) and a complaint hold event. Once
 /// every one is done the purge clears, and the job's own re-check (which handed the purge on) never
 /// blocks it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_18_a_pending_or_failed_hold_task_keeps_the_contact(pool: PgPool) {
     let (contact, jobless) = seeded(&pool).await;
     let tasks = [
@@ -367,13 +367,13 @@ async fn purge_wins_first(pool: &PgPool, which: usize) {
 /// TD-PRIV-18 (PRIV-007, D-1839): a job purge that holds the homeowner row first clears the old
 /// contact; the request that waited on it then opens as today, on her kept phone's vault entry,
 /// whose cleared details its questions ask for again.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_18_a_purge_that_wins_the_lock_clears_and_the_request_then_opens(pool: PgPool) {
     purge_wins_first(&pool, 0).await;
 }
 
 /// TD-PRIV-18 (PRIV-007, D-1839): the same order on the jobless-request purge path.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_18_a_jobless_purge_that_wins_the_lock_clears_and_the_request_then_opens(
     pool: PgPool,
 ) {
@@ -423,7 +423,7 @@ async fn snapshot(pool: &PgPool, contact: Uuid) -> (bool, bool, i64, i64, i64) {
 /// and releases and request writers at once all finish with no deadlock or error; the contact is
 /// cleared at most once (one audit row), the job text and consent record stay, and running every
 /// purge again changes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_18_twenty_concurrent_purges_and_writers_never_deadlock(pool: PgPool) {
     let (contact, jobless) = seeded(&pool).await;
     let runs: Vec<_> = (0..20)
@@ -483,7 +483,7 @@ async fn purges_left(pool: &PgPool) -> i64 {
 /// complaint hold event that is pending, then dead-lettered, keeps the contact on both paths, and
 /// each purge task finishes having queued itself an hour on; once the event is done, the queued
 /// purges clear the contact by themselves and then stop queueing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_18_a_purge_kept_by_an_unfinished_hold_task_runs_again_by_itself(pool: PgPool) {
     let (contact, jobless) = seeded(&pool).await;
     let now = Timestamp::now();
@@ -536,10 +536,10 @@ async fn td_priv_18_a_purge_kept_by_an_unfinished_hold_task_runs_again_by_itself
 
 /// L-1643, PRIV-007: a delayed answer waiting behind the purge must use the
 /// post-lock processing time even when its transaction began before expiry.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn address_waiting_across_retention_cutoff_cannot_refill_contact(pool: PgPool) {
-    use askhava_intake::api::{Taken, take_name_address};
-    use askhava_privacy::api::{lock_retention_for_purge, purge_contact};
+    use laftly_intake::api::{Taken, take_name_address};
+    use laftly_privacy::api::{lock_retention_for_purge, purge_contact};
 
     let (contact, request) = seeded(&pool).await;
     let open = "UPDATE intake.conversation SET closed_at = NULL,

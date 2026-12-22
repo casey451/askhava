@@ -138,7 +138,7 @@ mod tests {
     use std::net::{TcpListener, TcpStream};
     use std::sync::{Arc, Mutex};
 
-    use askhava_core::api::Settings;
+    use laftly_core::api::Settings;
 
     use super::*;
     use crate::api::{TwilioConfig, twilio_clients};
@@ -151,17 +151,17 @@ mod tests {
     fn sms(base: &str) -> TwilioSms {
         let pool: Vec<String> = (0..10).map(|i| format!("+1500555{:04}", 100 + i)).collect();
         let pairs: Vec<(String, String)> = [
-            ("ASKHAVA_APP_ENV", "ci"),
-            ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
-            ("ASKHAVA_TWILIO_ACCOUNT_SID", SID),
-            ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+            ("LAFTLY_APP_ENV", "ci"),
+            ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
+            ("LAFTLY_TWILIO_ACCOUNT_SID", SID),
+            ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
             (
-                "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+                "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
                 "VA00000000000000000000000000000001",
             ),
-            ("ASKHAVA_MASKED_NUMBERS", &pool.join(",")),
-            ("ASKHAVA_TWILIO_BASE_URL", base),
-            ("ASKHAVA_TWILIO_VERIFY_BASE_URL", base),
+            ("LAFTLY_MASKED_NUMBERS", &pool.join(",")),
+            ("LAFTLY_TWILIO_BASE_URL", base),
+            ("LAFTLY_TWILIO_VERIFY_BASE_URL", base),
         ]
         .iter()
         .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))

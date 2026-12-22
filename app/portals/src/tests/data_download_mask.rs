@@ -173,7 +173,7 @@ fn unicode_spellings_of_a_contact_are_masked() {
 #[test]
 fn every_disguise_of_a_contact_is_masked() {
     for plain in ["928-555-0142", "bob@acme.example", "www.acme.example"] {
-        for words in askhava_core::api::text_disguises(plain) {
+        for words in laftly_core::api::text_disguises(plain) {
             let masked = mask_contact_details(&format!("see {words}"));
             assert_eq!(masked, "see [removed]", "{words:?}");
         }

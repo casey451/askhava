@@ -36,12 +36,12 @@ def test_real_repository_passes(capsys: pytest.CaptureFixture[str]) -> None:
 @pytest.mark.parametrize(
     ("text", "rule"),
     [
-        ("Ask Hava: A seamless way to get quotes.", "word 'seamless'"),
-        ("Ask Hava: Get quotes — fast.", "em dash"),
+        ("Laftly: A seamless way to get quotes.", "word 'seamless'"),
+        ("Laftly: Get quotes — fast.", "em dash"),
         ("It's not just a quote, but a plan.", "not just X but Y"),
         ("Text us. They quote. You pick.", "three-beat slogan"),
-        ("Ask Hava: Your quote is in!", "exclamation mark"),
-        ("Ask Hava: Your quote is in ✨", "emoji"),
+        ("Laftly: Your quote is in!", "exclamation mark"),
+        ("Laftly: Your quote is in ✨", "emoji"),
         ("Need a plumber fast?", "rhetorical opener"),
         ("The best part: it's free for you.", "word 'the best part'"),
         ("We'd love to help with your pool.", "word 'we'd love to'"),
@@ -56,7 +56,7 @@ def test_planted_copy_fails(tmp_path: Path, text: str, rule: str) -> None:
 
 def test_spec_quotes_are_scanned_but_sources_are_not(tmp_path: Path) -> None:
     root = fake_repo(tmp_path)
-    row = '- **TXT-900** The text says "Ask Hava: A hassle-free way to compare." Source: Casey: "elevate it!"\n'
+    row = '- **TXT-900** The text says "Laftly: A hassle-free way to compare." Source: Casey: "elevate it!"\n'
     hits = plant(root, "docs/spec/texts.md", row)
     assert [hit.rule for hit in hits] == ["word 'hassle-free'"]
 
@@ -102,7 +102,7 @@ def test_script_strings_are_scanned(tmp_path: Path) -> None:
 
 def test_plain_copy_passes(tmp_path: Path) -> None:
     root = fake_repo(tmp_path)
-    text = "Ask Hava: Request 1042 is out to 4 plumbing businesses. We'll text you when the first quote comes in.\n"
+    text = "Laftly: Request 1042 is out to 4 plumbing businesses. We'll text you when the first quote comes in.\n"
     assert plant(root, "app/messaging/templates/cards_sent.txt", text) == []
 
 

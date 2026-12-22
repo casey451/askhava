@@ -24,19 +24,6 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use crate::business_portal::not_found;
-use askhava_adapters::api::EmailAdapter;
-use askhava_core::api::{Clock, Settings, SystemClock};
-use askhava_intake::api::{Admission, Key, Limit, admit};
-use askhava_messaging::api::MailboxCodeSender;
-use askhava_portals::api::{
-    ADDRESS_CHANGE_ROUTE, ADDRESS_CONFIRM_ROUTE, ADDRESS_REQUEST_ROUTE, AddressChangeError,
-    AddressKind, AddressScreen, BACKUP_REMOVE_ROUTE, BUSINESS_STEP_UP_ROUTE, BusinessPrincipal,
-    CODE_SENDS_PER_IP, CODE_TRIES_PER_IP, CookieJar, CsrfField, CsrfForm, SecurityEvent,
-    SecurityEventKind, WebSecurity, address_change_page, admit_security_event, business_principal,
-    confirm_address_change, csrf_token, no_store, record_security_event, refuse_cross_site,
-    remove_backup_address, request_address_change, security_event_client, signed_out,
-};
-use askhava_privacy::api::Vault;
 use axum::Router;
 use axum::extract::{Extension, FromRef, Request, State};
 use axum::http::header::LOCATION;
@@ -45,6 +32,19 @@ use axum::middleware::{Next, from_fn, from_fn_with_state};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use jiff::Timestamp;
+use laftly_adapters::api::EmailAdapter;
+use laftly_core::api::{Clock, Settings, SystemClock};
+use laftly_intake::api::{Admission, Key, Limit, admit};
+use laftly_messaging::api::MailboxCodeSender;
+use laftly_portals::api::{
+    ADDRESS_CHANGE_ROUTE, ADDRESS_CONFIRM_ROUTE, ADDRESS_REQUEST_ROUTE, AddressChangeError,
+    AddressKind, AddressScreen, BACKUP_REMOVE_ROUTE, BUSINESS_STEP_UP_ROUTE, BusinessPrincipal,
+    CODE_SENDS_PER_IP, CODE_TRIES_PER_IP, CookieJar, CsrfField, CsrfForm, SecurityEvent,
+    SecurityEventKind, WebSecurity, address_change_page, admit_security_event, business_principal,
+    confirm_address_change, csrf_token, no_store, record_security_event, refuse_cross_site,
+    remove_backup_address, request_address_change, security_event_client, signed_out,
+};
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -84,7 +84,7 @@ impl<E: EmailAdapter + Send + Sync + 'static> CodeMail for MailboxCodeSender<E> 
     }
 }
 
-/// What the changes need: the vault the typed address's mailbox is minted in, `ASKHAVA_ID_SECRET`
+/// What the changes need: the vault the typed address's mailbox is minted in, `LAFTLY_ID_SECRET`
 /// (the key the codes derive from) and the code mailer, if any (BIZ-040, D-3262).
 pub struct AddressParts {
     vault: Vault,
@@ -113,7 +113,7 @@ impl AddressParts {
 /// provider's code mailer; `None` with no vault (dev and CI).
 ///
 /// # Errors
-/// A bad setting, or a vault without `ASKHAVA_ID_SECRET`; never a value.
+/// A bad setting, or a vault without `LAFTLY_ID_SECRET`; never a value.
 pub fn address_parts<I>(settings: &Settings, pairs: I) -> io::Result<Option<AddressParts>>
 where
     I: IntoIterator<Item = (String, String)>,
@@ -125,12 +125,12 @@ where
     let secret = (pairs.iter())
         .find(|(k, v)| k == super::ID_SECRET && !v.trim().is_empty())
         .map(|(_, v)| SecretString::from(v.trim().to_owned()))
-        .ok_or_else(|| io::Error::other("missing ASKHAVA_ID_SECRET"))?;
+        .ok_or_else(|| io::Error::other("missing LAFTLY_ID_SECRET"))?;
     let provider = crate::email_provider::email_provider(settings, pairs)?;
     let mail = provider.map(|p| {
         let keys = (p.secret().clone(), p.client().clone());
         MailboxCodeSender::new(keys.0, keys.1, p.postal(), p.daily_limit())
-            .map_err(|_| io::Error::other("setting ASKHAVA_POSTAL_ADDRESS has an invalid value"))
+            .map_err(|_| io::Error::other("setting LAFTLY_POSTAL_ADDRESS has an invalid value"))
     });
     Ok(Some(AddressParts::new(vault, secret, mail.transpose()?)))
 }

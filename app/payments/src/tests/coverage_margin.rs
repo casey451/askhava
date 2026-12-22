@@ -1,4 +1,4 @@
-//! T387 (D-3049, D-3059): deterministic examples for `askhava-payments` branches that a randomized
+//! T387 (D-3049, D-3059): deterministic examples for `laftly-payments` branches that a randomized
 //! property test reaches only sometimes, or no test reaches, so the crate's branch coverage is the
 //! same on every run (BUILD_BRIEF.md:481). The property suites stay randomized; these pin fixed
 //! inputs. llvm-cov counts a function's branches from its single best-covered instantiation, and
@@ -7,7 +7,7 @@
 
 use sqlx::types::Uuid;
 
-use askhava_adapters::api::AdapterError;
+use laftly_adapters::api::AdapterError;
 
 use crate::api::{
     CardError, CustomerId, EntryKind, PickFacts, Refund, RefundWhy, StripeCharge, StripeRefund,

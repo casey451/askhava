@@ -6,15 +6,15 @@
 //!
 //! Every ID, address and time is fake.
 
-use askhava_businesses::api::{Acting, Roles, add_member, add_owner, create, remove_member};
-use askhava_core::api::{Claimed, brand};
-use askhava_picks::api::HoldAsk;
-use askhava_portals::api::{
+use axum::http::{HeaderMap, HeaderValue};
+use jiff::{SignedDuration, Timestamp};
+use laftly_businesses::api::{Acting, Roles, add_member, add_owner, create, remove_member};
+use laftly_core::api::{Claimed, brand};
+use laftly_picks::api::HoldAsk;
+use laftly_portals::api::{
     ActionKind, ActionLinkError, ActionTarget, OPEN_IN_BROWSER_LINE, UseBy, is_cross_site,
     mint_action_link, open_action_link, run_member_removed, use_action_link,
 };
-use axum::http::{HeaderMap, HeaderValue};
-use jiff::{SignedDuration, Timestamp};
 use secrecy::ExposeSecret;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -78,7 +78,7 @@ fn hold_ask(emergency: bool) -> HoldAsk {
 /// The `(kind, object, token)` of a minted link, read from its path.
 fn parts(link: &str) -> (ActionKind, Uuid, String) {
     let ours = format!("https://{}/b/a/", brand().domain());
-    let rest = link.strip_prefix(ours.as_str()).expect("askhava.com link");
+    let rest = link.strip_prefix(ours.as_str()).expect("laftly.com link");
     let mut it = rest.split('/');
     let kind = ActionKind::from_slug(it.next().expect("kind")).expect("known kind");
     let object = it.next().expect("object").parse().expect("uuid");
@@ -100,7 +100,7 @@ async fn hold_link(db: &mut PgConnection, t: &Team, pick: Uuid, member: Uuid) ->
     link.expose_secret().to_owned()
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_09_a_hold_link_works_once_for_its_pick_and_until_the_window_ends(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let t = team(&mut db).await;
@@ -137,7 +137,7 @@ async fn td_sec_09_a_hold_link_works_once_for_its_pick_and_until_the_window_ends
     assert_eq!(ended, Err(ActionLinkError::Ended), "the window ended");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_15_no_hold_link_on_an_emergency_job_or_for_cards_and_quotes(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let t = team(&mut db).await;
@@ -190,7 +190,7 @@ async fn td_biz_15_no_hold_link_on_an_emergency_job_or_for_cards_and_quotes(pool
     assert_eq!(past.await.err(), Some(ActionLinkError::Ended));
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_09_removing_a_member_voids_their_action_links(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let t = team(&mut db).await;
@@ -234,14 +234,14 @@ async fn td_sec_09_removing_a_member_voids_their_action_links(pool: PgPool) {
 fn is_cross_site_flags_a_cross_site_header_set_and_passes_a_same_origin_one() {
     let mut cross = HeaderMap::new();
     cross.insert("sec-fetch-site", HeaderValue::from_static("cross-site"));
-    assert!(is_cross_site(&cross, Some("askhava.com")));
+    assert!(is_cross_site(&cross, Some("laftly.com")));
     let mut same = HeaderMap::new();
     same.insert("sec-fetch-site", HeaderValue::from_static("same-origin"));
-    same.insert("origin", HeaderValue::from_static("https://askhava.com"));
-    assert!(!is_cross_site(&same, Some("askhava.com")));
+    same.insert("origin", HeaderValue::from_static("https://laftly.com"));
+    assert!(!is_cross_site(&same, Some("laftly.com")));
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_15_a_hold_link_is_refused_at_use_once_the_pick_is_held(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let t = team(&mut db).await;

@@ -8,16 +8,6 @@ use std::sync::{
     atomic::{AtomicUsize, Ordering},
 };
 
-use askhava_core::api::{Claimed, MIGRATOR};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
-    ChatError, ChatSettings, Checked, CodeStep, JobStart, Opened, PHOTO_ASK_TEMPLATE,
-    PHOTO_REASK_TEMPLATE, PICTURE_TEXT_KIND, PhotoText, PictureKeys, PictureSource, TextIn,
-    begin_job, check_code, may_text_request, note_picture_text, photo_text, picture_payload,
-    receive_text, run_picture_text_at, send_code, start_chat,
-};
-use askhava_messaging::api::Language;
-use askhava_privacy::api::{MediaState, PhotoError, PhotoTaken, PictureText, Vault, job_photos};
 use axum::{
     Router,
     body::{Body, to_bytes},
@@ -26,6 +16,16 @@ use axum::{
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
+use laftly_core::api::{Claimed, MIGRATOR};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
+    ChatError, ChatSettings, Checked, CodeStep, JobStart, Opened, PHOTO_ASK_TEMPLATE,
+    PHOTO_REASK_TEMPLATE, PICTURE_TEXT_KIND, PhotoText, PictureKeys, PictureSource, TextIn,
+    begin_job, check_code, may_text_request, note_picture_text, photo_text, picture_payload,
+    receive_text, run_picture_text_at, send_code, start_chat,
+};
+use laftly_messaging::api::Language;
+use laftly_privacy::api::{MediaState, PhotoError, PhotoTaken, PictureText, Vault, job_photos};
 use secrecy::SecretString;
 use sqlx::{PgConnection, PgPool, types::Uuid};
 use tower::ServiceExt;
@@ -40,8 +40,8 @@ mod server;
 use server::*;
 
 /// The chat page's step-9 upload route (T996), mounted only by the fixture router before T801.
-const UPLOAD: &str = askhava_site::api::REQUEST_PHOTOS;
-const PRE: &str = "__Host-askhava-pre";
+const UPLOAD: &str = laftly_site::api::REQUEST_PHOTOS;
+const PRE: &str = "__Host-laftly-pre";
 const WORDS: &str = "my kitchen sink leaks";
 
 /// Fixed fake key.
@@ -52,7 +52,7 @@ fn secret() -> SecretString {
 /// Fake vault, same construction as web_chat_stops.rs.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x36), &key(0x63), &url).expect("vault")
 }
 
@@ -204,7 +204,7 @@ async fn send(
     let request = Request::builder()
         .method(method)
         .uri(path)
-        .header(header::HOST, "askhava.test")
+        .header(header::HOST, "laftly.test")
         .header(header::COOKIE, cookie)
         .header("sec-fetch-site", site)
         .header(header::CONTENT_TYPE, content_type)
@@ -464,18 +464,18 @@ async fn carrier_picture_own_sms_reaches_source(pool: PgPool) {
 //   the Spy above only establishes the early per-request gate, not attachment races.
 
 // D-6526: exercise the real page-dispatch fixture and guarded multipart route.
-use askhava_adapters::api::LocalStorage;
-use askhava_businesses::api::{
+use laftly_adapters::api::LocalStorage;
+use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
     set_job_types, set_towns, welcome_sent,
 };
-use askhava_intake::api::rules::SAFETY_TEMPLATE;
-use askhava_intake::api::{
+use laftly_intake::api::rules::SAFETY_TEMPLATE;
+use laftly_intake::api::{
     ChatIn, IntakeError, PagePhotoAction, PagePhotoPost, PageUpload, WebTurn, chat_message,
     check_code_replay, web_dispatch, web_dispatch_with_secret, web_photo_turn,
 };
-use askhava_ops::api::Actor;
-use askhava_privacy::api::{DEFAULT_MIN_SHORT_SIDE, MAX_PHOTO_BYTES, PhotoSeal, take_upload};
+use laftly_ops::api::Actor;
+use laftly_privacy::api::{DEFAULT_MIN_SHORT_SIDE, MAX_PHOTO_BYTES, PhotoSeal, take_upload};
 use std::path::PathBuf;
 
 const KEY: &str = "0123456789abcdef0123456789abcdef";
@@ -543,10 +543,10 @@ async fn page_words_as(db: &mut PgConnection, key: &str, words: &str) -> WebTurn
 
 /// The catalog, city license list and two active handyman businesses that cover the ZIP.
 async fn coverage_fixtures(db: &mut PgConnection, now: Timestamp) {
-    askhava_catalog::api::load_embedded(db)
+    laftly_catalog::api::load_embedded(db)
         .await
         .expect("catalog");
-    askhava_licensing::api::import_city_list(db, jiff::civil::date(2026, 11, 1), "license_number,business_name,trade_name,owner_name,issued_on\nCL-7301,Sample Fixit One LLC,,,2019-03-04\nCL-7302,Sample Fixit Two LLC,,,2019-03-04\n").await.expect("city list");
+    laftly_licensing::api::import_city_list(db, jiff::civil::date(2026, 11, 1), "license_number,business_name,trade_name,owner_name,issued_on\nCL-7301,Sample Fixit One LLC,,,2019-03-04\nCL-7302,Sample Fixit Two LLC,,,2019-03-04\n").await.expect("city list");
     fixture_business(db, "Sample Fixit One LLC", now).await;
     fixture_business(db, "Sample Fixit Two LLC", now).await;
 }
@@ -559,7 +559,7 @@ async fn verified_chat(db: &mut PgConnection) -> (Uuid, Uuid) {
 
 /// A page chat opened with `key`, described and verified with fake `phone`: (session, request).
 async fn verified_as(db: &mut PgConnection, key: &str, phone: &str) -> (Uuid, Uuid) {
-    use askhava_intake::api::ZIP_QUESTION_TEMPLATE;
+    use laftly_intake::api::ZIP_QUESTION_TEMPLATE;
     let now = Timestamp::now();
     let key = SecretString::from(key.to_owned());
     let number = SecretString::from(phone.to_owned());
@@ -614,7 +614,7 @@ async fn step_nine(db: &mut PgConnection) -> (Uuid, Uuid, Uuid) {
 
 /// Walks the verified page chat opened with `key` from the ZIP question to step 9: its job.
 async fn to_photo_ask(db: &mut PgConnection, key: &str, request: Uuid) -> Uuid {
-    use askhava_intake::api::{
+    use laftly_intake::api::{
         COUNT_MANY_TEMPLATE, HOW_SOON_TEMPLATE, PHOTO_ASK_TEMPLATE, TRADE_QUESTION_TEMPLATE,
     };
     let coverage = page_words_as(db, key, "86403").await;
@@ -962,7 +962,7 @@ async fn left_off_upload_reshows_branded_page_ask(pool: PgPool) {
         assert!(page.photo.expect("form").path.is_empty());
         replies.push(page.replies.last().expect("reply").clone());
     }
-    let opening = format!("{}: ", askhava_core::api::brand().short_name());
+    let opening = format!("{}: ", laftly_core::api::brand().short_name());
     assert_eq!(replies[0].template, PHOTO_REASK_TEMPLATE);
     assert_eq!(replies[1].template, PHOTO_ASK_TEMPLATE);
     assert!(replies[1].body.starts_with(&opening), "{}", replies[1].body);
@@ -971,7 +971,7 @@ async fn left_off_upload_reshows_branded_page_ask(pool: PgPool) {
 }
 
 // T996 (D-6526, D-6532): the real page-dispatch fixture router and its guarded multipart route.
-use askhava_adapters::api::StorageDelete;
+use laftly_adapters::api::StorageDelete;
 use server::chat_codes::{photo_fixture_parts, photo_guard};
 
 /// The fixture router over a verified chat at step 9, with its browser cookie and token.
@@ -1008,7 +1008,7 @@ async fn photo_kit(pool: &PgPool) -> PhotoKit {
     );
     // D-6575, D-6602: the only router for the upload before T801, inside the real photo guard.
     let chat = Router::new()
-        .route(askhava_site::api::REQUEST_PATH, page)
+        .route(laftly_site::api::REQUEST_PATH, page)
         .route(UPLOAD, upload);
     let app = photo_guard(chat, pool.clone());
     let (cookie, token) = browser(&app).await;
@@ -1181,7 +1181,7 @@ async fn step9_upload_and_replay_same_photo(pool: PgPool) {
     let next = html(post_photo(&k, &press(&k, id, "yes"), "same-origin").await).await;
     assert!(!next.contains("action=\"/request/photos\""));
     assert_eq!(
-        askhava_intake::api::confirmed_photos(&mut db, k.job)
+        laftly_intake::api::confirmed_photos(&mut db, k.job)
             .await
             .expect("confirmed"),
         [id]
@@ -1609,7 +1609,7 @@ async fn upload_after_card_refused(pool: PgPool) {
 
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn held_page_leads_with_warning_and_does_not_attach(pool: PgPool) {
-    use askhava_intake::api::rules::SAFETY_TEMPLATE;
+    use laftly_intake::api::rules::SAFETY_TEMPLATE;
     let k = photo_kit(&pool).await;
     let mut db = pool.acquire().await.expect("db");
     let a = preview_id(

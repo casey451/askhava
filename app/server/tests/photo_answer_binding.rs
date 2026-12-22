@@ -5,22 +5,22 @@
 //! The controls: the current preview, another homeowner's request and a card already shown.
 //! ChatGPT's TESTS-PORTALS draft, copied and checked against the goal; fake data only.
 
-use askhava_adapters::api::LocalStorage;
-use askhava_core::api::{Settings, TestControl};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{Answer, TextIn, confirmed_photos, receive_text, record_answer};
-use askhava_jobs::api::{create, job_number};
-use askhava_ops::api::Actor;
-use askhava_portals::api::{CookieJar, Realm, csrf_token, start_session};
-use askhava_privacy::api::{NewContact, Vault, job_photos, store_contact};
-use askhava_server::homeowner_portal::PhotoParts;
-use askhava_server::{RouterParts, build_router, webhooks};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, header};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::LocalStorage;
+use laftly_core::api::{Settings, TestControl};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{Answer, TextIn, confirmed_photos, receive_text, record_answer};
+use laftly_jobs::api::{create, job_number};
+use laftly_ops::api::Actor;
+use laftly_portals::api::{CookieJar, Realm, csrf_token, start_session};
+use laftly_privacy::api::{NewContact, Vault, job_photos, store_contact};
+use laftly_server::homeowner_portal::PhotoParts;
+use laftly_server::{RouterParts, build_router, webhooks};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -37,23 +37,23 @@ fn vault_key(byte: u8) -> SecretString {
 /// The assembled router with the webhooks and the photo parts over a fresh scratch folder.
 fn app(pool: &PgPool) -> Router {
     let mut pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
-        ("ASKHAVA_PUBLIC_BASE_URL", "https://askhava.example"),
-        ("ASKHAVA_ID_SECRET", ID_SECRET),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
+        ("LAFTLY_PUBLIC_BASE_URL", "https://laftly.example"),
+        ("LAFTLY_ID_SECRET", ID_SECRET),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:1"),
-        ("ASKHAVA_TWILIO_BASE_URL", "http://127.0.0.1:1"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:1"),
+        ("LAFTLY_TWILIO_BASE_URL", "http://127.0.0.1:1"),
     ]
     .iter()
     .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
@@ -77,7 +77,7 @@ fn app(pool: &PgPool) -> Router {
 /// request).
 async fn homeowner(pool: &PgPool, phone: &str) -> (CookieJar, Uuid, i64, Uuid) {
     let mut db = pool.acquire().await.expect("db");
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     let vault = Vault::new(&vault_key(0x51), &vault_key(0x52), &url).expect("vault");
     let new = NewContact {
         phone: Some(SecretString::from(phone.to_owned())),
@@ -171,7 +171,7 @@ fn request(path: &str, jar: &CookieJar, post: Option<Post>) -> Request<Body> {
         .collect();
     let builder = Request::builder()
         .uri(path)
-        .header(header::HOST, "askhava.example")
+        .header(header::HOST, "laftly.example")
         .header(header::COOKIE, cookie.join("; "))
         .header("sec-fetch-site", "same-origin");
     let token = csrf_token(jar).unwrap_or_default();
@@ -355,27 +355,27 @@ async fn stale(pool: PgPool, answer: &str, presses: usize) {
 }
 
 /// INT-044: wrong preview cannot approve B.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn p01_stale_yes(pool: PgPool) {
     stale(pool, "yes", 1).await;
 }
 /// INT-044: wrong preview cannot remove B.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn p01_stale_remove(pool: PgPool) {
     stale(pool, "remove", 1).await;
 }
 /// CARD-013: double press cannot approve the other image.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn p01_double_yes(pool: PgPool) {
     stale(pool, "yes", 2).await;
 }
 /// INT-044: double remove cannot remove the other image.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn p01_double_remove(pool: PgPool) {
     stale(pool, "remove", 2).await;
 }
 /// CARD-013: current preview and repeated confirmation are a positive pin.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn p01_current_preview(pool: PgPool) {
     let app = app(&pool);
     let (jar, job, number, conversation) = homeowner(&pool, "+19285550142").await;
@@ -394,7 +394,7 @@ async fn p01_current_preview(pool: PgPool) {
     assert_eq!(approval(&pool, job, conversation, photo).await, (true, 1));
 }
 /// D-5084: a different homeowner's job cannot be answered.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn p01_wrong_job(pool: PgPool) {
     let app = app(&pool);
     let (jar, _, number, _) = homeowner(&pool, "+19285550143").await;
@@ -428,7 +428,7 @@ async fn p01_wrong_job(pool: PgPool) {
     assert_eq!(approval(&pool, job, conversation, photo).await, (false, 0));
 }
 /// D-5082: no answer after the card is shown.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn p01_card_already_shown(pool: PgPool) {
     let app = app(&pool);
     let (jar, job, number, conversation) = homeowner(&pool, "+19285550145").await;
@@ -463,7 +463,7 @@ async fn p01_card_already_shown(pool: PgPool) {
 
 /// D-6246: a press that names no photo, or a malformed one, is refused as a 400 and touches no
 /// photo, even with one waiting; the same press naming the previewed photo then confirms it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn p01_press_without_the_photo_field_is_refused(pool: PgPool) {
     let app = app(&pool);
     let (jar, job, number, conversation) = homeowner(&pool, "+19285550146").await;

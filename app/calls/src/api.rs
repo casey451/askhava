@@ -1,4 +1,4 @@
-//! The public face of `askhava-calls`: everything other crates may call (D-481).
+//! The public face of `laftly-calls`: everything other crates may call (D-481).
 //!
 //! The masked-number pool (CALL-001, CALL-002, CALL-017): [`assign_number`] gives a connected
 //! job its [`Line`] from the fixed pool in settings, built on standard programmable voice only

@@ -8,8 +8,8 @@
 
 use std::collections::BTreeSet;
 
-use askhava_businesses::api::AccountStatus;
-use askhava_licensing::api::Holder;
+use laftly_businesses::api::AccountStatus;
+use laftly_licensing::api::Holder;
 use proptest::prelude::*;
 use sqlx::types::Uuid;
 

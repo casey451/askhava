@@ -14,32 +14,32 @@
 //! rows written by plain SQL. A withdrawal committed while a page pick waits on the job's lock,
 //! after the pick's own check, answers `Taken` and stores nothing.
 
-use askhava_businesses::api::create as create_business;
-use askhava_core::api::{IdSecret, MIGRATOR};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
-    JobStart, JobTextKeys, JobTextStep, Opened, TextIn, begin_job, job_text_step, parse_job_text,
-    receive_text,
-};
-use askhava_jobs::api::{JobStatus, current, lock_for_quote_change, move_to, record_job_facts};
-use askhava_licensing::api::LicenseKind;
-use askhava_messaging::api::Language;
-use askhava_ops::api::Actor;
-use askhava_picks::api::rules::Plan;
-use askhava_picks::api::{
-    OptedOutYes, PagePick, TextPickDone, TextPickIn, bound_pick, opted_out_yes, page_pick,
-    record_terms_line, text_pick,
-};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::{
-    DayPart, Format, Price, Quote, QuoteForm, QuoteRules, Submitted, Withdrawal, confirm_quote_at,
-    page_quotes, parse_quote, shown_numbers, submit_quote, withdraw_quote,
-};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use jiff::civil::date;
 use jiff_sqlx::ToSqlx;
+use laftly_businesses::api::create as create_business;
+use laftly_core::api::{IdSecret, MIGRATOR};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
+    JobStart, JobTextKeys, JobTextStep, Opened, TextIn, begin_job, job_text_step, parse_job_text,
+    receive_text,
+};
+use laftly_jobs::api::{JobStatus, current, lock_for_quote_change, move_to, record_job_facts};
+use laftly_licensing::api::LicenseKind;
+use laftly_messaging::api::Language;
+use laftly_ops::api::Actor;
+use laftly_picks::api::rules::Plan;
+use laftly_picks::api::{
+    OptedOutYes, PagePick, TextPickDone, TextPickIn, bound_pick, opted_out_yes, page_pick,
+    record_terms_line, text_pick,
+};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::{
+    DayPart, Format, Price, Quote, QuoteForm, QuoteRules, Submitted, Withdrawal, confirm_quote_at,
+    page_quotes, parse_quote, shown_numbers, submit_quote, withdraw_quote,
+};
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::PgPool;
@@ -114,7 +114,7 @@ async fn open_job_as(db: &mut Db, her: Uuid) -> Uuid {
     let Ok(Opened::Created(job)) = begin_job(db, &start).await else {
         panic!("a new job");
     };
-    askhava_catalog::api::load_embedded(db)
+    laftly_catalog::api::load_embedded(db)
         .await
         .expect("catalog");
     let types = ["leak repair".to_owned()];
@@ -179,7 +179,7 @@ async fn numbers(db: &mut Db, job: Uuid) -> Vec<(u32, Uuid)> {
     shown_numbers(db, job).await.expect("shown numbers")
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_60_a_quote_shown_first_keeps_number_one(mut db: Db) {
     let (job, a, b) = a_then_b(&mut db).await;
     assert_eq!(
@@ -334,7 +334,7 @@ async fn lock_waited(pool: &PgPool) {
     panic!("the pick never waited on the job's lock");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_60_a_withdrawal_committed_after_the_check_is_taken(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let job = open_job(&mut db).await;
@@ -383,7 +383,7 @@ const NAMES: [&str; 2] = ["Sample Pipe Co A", "Sample Pipe Co B"];
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x56), &key(0x64), &url).expect("vault")
 }
 
@@ -462,7 +462,7 @@ async fn text_yes(db: &mut Db, (her, job): (Uuid, Uuid), words: &str) -> TextPic
     done.expect("a text pick")
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_60_finishing_number_one_is_b_or_refused_never_a(mut db: Db) {
     let (_, job, a, b) = reordered(&mut db).await;
     assert_eq!(
@@ -490,7 +490,7 @@ async fn td_pick_60_finishing_number_one_is_b_or_refused_never_a(mut db: Db) {
     assert_eq!(waiting(&mut db, job).await.map(|w| w.0), Some(b));
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_60_a_withdrawn_number_one_is_refused_and_a_stays_two(mut db: Db) {
     let (_, job, a, b) = reordered(&mut db).await;
     let gone = withdraw_quote(&mut db, (job, b), at("03T09:40:00")).await;
@@ -506,7 +506,7 @@ async fn td_pick_60_a_withdrawn_number_one_is_refused_and_a_stays_two(mut db: Db
     assert_eq!(waiting(&mut db, job).await, Some((a, 1)), "A's page place");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_60_a_text_two_yes_picks_the_business_shown_as_two(mut db: Db) {
     let (her, job, a, _) = reordered(&mut db).await;
     terms_sent(&mut db, job).await;
@@ -519,7 +519,7 @@ async fn td_pick_60_a_text_two_yes_picks_the_business_shown_as_two(mut db: Db) {
     );
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_60_text_picks_compare_the_waiting_pick_by_business(mut db: Db) {
     let (her, job, a, b) = reordered(&mut db).await;
     terms_sent(&mut db, job).await;
@@ -540,7 +540,7 @@ async fn td_pick_60_text_picks_compare_the_waiting_pick_by_business(mut db: Db) 
     );
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_60_an_opted_out_one_yes_picks_b(mut db: Db) {
     let (_, job, _, b) = reordered(&mut db).await;
     terms_sent(&mut db, job).await;
@@ -550,7 +550,7 @@ async fn td_pick_60_an_opted_out_one_yes_picks_b(mut db: Db) {
     assert_eq!(waiting(&mut db, job).await, Some((b, 2)));
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_60_b_lapse_text_lists_a_as_two_and_never_b(mut db: Db) {
     let (_, job, _, b) = reordered(&mut db).await;
     let version: i32 = sqlx::query_scalar("SELECT version FROM jobs.job WHERE id = $1")
@@ -578,9 +578,9 @@ async fn td_pick_60_b_lapse_text_lists_a_as_two_and_never_b(mut db: Db) {
 
 /// L-2912, PICK-008: a withdrawn quote keeps its reserved number but no
 /// accepted summary. A later confirmation must still use the next number.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn accepted_summary_skips_a_withdrawn_quote_without_reusing_its_number(mut db: Db) {
-    use askhava_quotes::api::accepted_quote;
+    use laftly_quotes::api::accepted_quote;
 
     let (job, earlier, first) = a_then_b(&mut db).await;
     let confirmed = confirm_quote_at(&mut db, (job, earlier), at("03T09:10:00")).await;

@@ -13,14 +13,14 @@
 //! a business's own names and drops every contact column; and that imported rows cannot be
 //! rewritten. All names and numbers are fake.
 
-use askhava_integration::set_app_role;
-use askhava_licensing::api::{
+use jiff::civil::{Date, date};
+use jiff::{SignedDuration, Timestamp};
+use laftly_integration::set_app_role;
+use laftly_licensing::api::{
     CityListStanding, CityRecord, DailyCheck, Freshness, ImportError, ImportSummary, check_license,
     city_standing, import_city_list, import_roc_list, parse_roc_list, read_back,
     roc_check_allows_card,
 };
-use jiff::civil::{Date, date};
-use jiff::{SignedDuration, Timestamp};
 use sqlx::PgPool;
 use sqlx::pool::PoolConnection;
 use sqlx::types::Uuid;
@@ -62,12 +62,12 @@ fn any_age() -> Freshness {
 
 async fn app(pool: &PgPool) -> PoolConnection<sqlx::Postgres> {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     conn
 }
 
 /// The import records good rows with source and date, and skips and counts every malformed row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn daily_roc_import_records_rows_and_counts_malformed_ones(pool: PgPool) {
     let mut conn = app(&pool).await;
     let day = date(2026, 10, 30);
@@ -110,7 +110,7 @@ async fn daily_roc_import_records_rows_and_counts_malformed_ones(pool: PgPool) {
 }
 
 /// The class and issue year come from the state record, never typed (LIC-006, LIC-027).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn read_back_gives_classes_and_since_year_from_the_record(pool: PgPool) {
     let mut conn = app(&pool).await;
     assert_eq!(
@@ -136,7 +136,7 @@ async fn read_back_gives_classes_and_since_year_from_the_record(pool: PgPool) {
 
 /// An ROC-licensed card goes only after an Active, fresh latest check of its covering license
 /// (CARD-015, LIC-007).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn card_needs_latest_daily_check_active(pool: PgPool) {
     let mut conn = app(&pool).await;
     let check = check_license(&mut conn, BUSINESS, "ROC900001").await;
@@ -197,13 +197,13 @@ async fn card_needs_latest_daily_check_active(pool: PgPool) {
 
 /// An empty or mostly malformed list is refused and the previous list stays the latest (LIC-008);
 /// a repeated number and class with conflicting statuses keeps the stricter one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn truncated_lists_are_refused_and_conflicts_keep_the_stricter_status(pool: PgPool) {
     let mut conn = app(&pool).await;
     import_roc_list(&mut conn, date(2026, 10, 29), ROC_DAY_1)
         .await
         .expect("day 1");
-    let header_only = format!("{}\n", askhava_licensing::api::ROC_HEADER);
+    let header_only = format!("{}\n", laftly_licensing::api::ROC_HEADER);
     for (day, text) in [
         (30, header_only.as_str()),
         (
@@ -244,7 +244,7 @@ async fn truncated_lists_are_refused_and_conflicts_keep_the_stricter_status(pool
 
 /// A clean list under half the previous list's rows is refused, so a truncated download never
 /// turns every missing business `not_listed`; exactly half is kept (LIC-008, D-905).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_list_under_half_the_previous_one_is_refused(pool: PgPool) {
     let mut conn = app(&pool).await;
     import_roc_list(&mut conn, date(2026, 10, 29), ROC_DAY_1)
@@ -282,7 +282,7 @@ async fn a_list_under_half_the_previous_one_is_refused(pool: PgPool) {
 }
 
 /// The city list keeps names for matching, skips a row without a business name (LIC-010, LIC-011).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn city_list_matches_own_names_for_verification(pool: PgPool) {
     let mut conn = app(&pool).await;
     let us = CityRecord {
@@ -322,7 +322,7 @@ async fn city_list_matches_own_names_for_verification(pool: PgPool) {
 }
 
 /// Imported rows and checks are append-only for the app role.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn imported_rows_cannot_be_rewritten(pool: PgPool) {
     let mut conn = app(&pool).await;
     import_roc_list(&mut conn, date(2026, 10, 30), ROC_DAY_1)

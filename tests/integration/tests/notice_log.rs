@@ -5,17 +5,17 @@
 //! with the "may still be in Spam" line, the "Link first opened" time and the quote and Confirm
 //! times; no call outcome, pixel or redirect; no homeowner detail; another business is refused.
 
-use askhava_messaging::api::{
-    NewNoticeLog, NoticeKind, Sending, mark_sent, notice_log, record_acted, record_first_open,
-    record_notice,
-};
-use askhava_portals::api::{NoticeLogPage, notice_log_page};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use jiff::civil::date;
 use jiff_sqlx::ToSqlx;
+use laftly_messaging::api::{
+    NewNoticeLog, NoticeKind, Sending, mark_sent, notice_log, record_acted, record_first_open,
+    record_notice,
+};
+use laftly_portals::api::{NoticeLogPage, notice_log_page};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -59,7 +59,7 @@ async fn email(db: &mut PgConnection, n: u8, event: &str) -> Uuid {
 /// conversation on the job, so the page's never-list below can fail.
 async fn homeowner_on(db: &mut PgConnection, job: Uuid) {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     let vault = Vault::new(&key(0x19), &key(0x29), &url).expect("vault");
     let new = NewContact {
         name: Some(SecretString::from("Zelda Fakename".to_owned())),
@@ -101,7 +101,7 @@ async fn homeowner_on(db: &mut PgConnection, job: Uuid) {
 }
 
 /// TD-BIZ-21 (BIZ-045, OPS-037): the log's lines, kinds, statuses and times.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_21_the_job_page_notice_log(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (business, other, job) = (Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4());
@@ -245,11 +245,11 @@ async fn td_biz_21_the_job_page_notice_log(pool: PgPool) {
     );
 }
 
-/// TD-BIZ-21 (BIZ-045): the log is kept as the message log is: `askhava_app` cannot delete it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+/// TD-BIZ-21 (BIZ-045): the log is kept as the message log is: `laftly_app` cannot delete it.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_21_the_log_is_never_deleted(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
-    sqlx::query("SET ROLE askhava_app")
+    sqlx::query("SET ROLE laftly_app")
         .execute(&mut *db)
         .await
         .expect("role");
@@ -260,7 +260,7 @@ async fn td_biz_21_the_log_is_never_deleted(pool: PgPool) {
 }
 
 /// L-2137: a provider failure stands alone or supersedes a delay only for its own notice.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn provider_send_failure_is_shown_per_address(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (business, job) = (Uuid::new_v4(), Uuid::new_v4());

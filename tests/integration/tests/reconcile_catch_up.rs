@@ -14,13 +14,13 @@
 
 use std::sync::Mutex;
 
-use askhava_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
-use askhava_payments::api::{
+use jiff::Timestamp;
+use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
+use laftly_payments::api::{
     ChargePage, MISMATCH_ALERT, MoneyEventError, MoneyTotals, PAGE_SIZE, RECONCILE_GAP_ALERT,
     REFUND_MISMATCH_ALERT, REFUND_UNCONFIRMED_ALERT, ReconcileReport, ReconcileStripe,
     StripeCharge, StripeRefund, reconcile,
 };
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -270,7 +270,7 @@ async fn checkpoint(pool: &PgPool) -> Option<i64> {
 /// TD-FEE-60 (FEE-029): after a 10-day outage the run reads back to its checkpoint less a day, so
 /// a charge created the day after the last run, 9 days ago, is read and refunded; the checkpoint
 /// moves to the run's start.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_60_a_ten_day_outage_reads_back_to_the_checkpoint_less_a_day(pool: PgPool) {
     let stripe = FakeStripe::default();
     run(&pool, &stripe, night(0)).await;
@@ -292,7 +292,7 @@ async fn td_fee_60_a_ten_day_outage_reads_back_to_the_checkpoint_less_a_day(pool
 /// TD-FEE-60 (FEE-029, FEE-051): after a 40-day outage the run reads every charge back to its
 /// checkpoint less a day, skipping none, and raises one information-only gap alert; the next
 /// night reads its usual 7 days and raises none.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_60_a_forty_day_outage_skips_no_charge_and_alerts_once(pool: PgPool) {
     picks(&pool, 5, false).await;
     let stripe = FakeStripe::default();
@@ -325,7 +325,7 @@ async fn td_fee_60_a_forty_day_outage_skips_no_charge_and_alerts_once(pool: PgPo
 /// TD-FEE-60 (FEE-029, FEE-051, FEE-028): 250 charges are read in three pages of at most 100,
 /// each page settled and committed before the next is read; the cent match over the pages equals
 /// the match over one page and Stripe's totals over every charge.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_60_two_hundred_fifty_charges_are_read_in_three_pages(pool: PgPool) {
     picks(&pool, 250, false).await;
     let stripe = FakeStripe::default();
@@ -373,7 +373,7 @@ async fn td_fee_60_two_hundred_fifty_charges_are_read_in_three_pages(pool: PgPoo
 /// of $75 is booked at $25 with one High mismatch alert naming the pick, and the match holds; a
 /// refund reported in `eur` is booked at the charge with one High unconfirmed alert. The next night
 /// sends and alerts nothing more.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_60_a_partial_refund_found_by_the_reconcile_alerts(pool: PgPool) {
     picks(&pool, 1, true).await;
     let stripe = FakeStripe::default();
@@ -398,7 +398,7 @@ async fn td_fee_60_a_partial_refund_found_by_the_reconcile_alerts(pool: PgPool) 
 /// TD-FEE-60 (FEE-029, FEE-028, D-2303, D-3067): a partial refund the reconcile sends through
 /// T066 (the pick has its evidence record) is held at the $25 T066 booked, not the $75 charge, so
 /// the charge settles: nothing stays open, one refund-amount alert, no ledger-mismatch alert.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_60_a_partial_t066_refund_found_by_the_reconcile_settles(pool: PgPool) {
     picks(&pool, 1, true).await;
     for sql in [
@@ -439,7 +439,7 @@ async fn td_fee_60_a_partial_t066_refund_found_by_the_reconcile_settles(pool: Pg
 /// TD-FEE-60 (FEE-029): a run that fails (Stripe down, the second page failing, a repeated
 /// cursor) leaves the checkpoint where it was, the pages it finished stay committed, and the next
 /// finished run moves it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_60_a_failed_run_leaves_the_checkpoint(pool: PgPool) {
     picks(&pool, 101, false).await;
     let stripe = FakeStripe::default();
@@ -477,9 +477,9 @@ async fn td_fee_60_a_failed_run_leaves_the_checkpoint(pool: PgPool) {
 
 /// L-0715, D-2304: resuming an interrupted listing preserves the original window,
 /// but the gap alert measures elapsed time at the retry.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn nightly_retry_still_alerts_when_a_listing_outage_crosses_two_days(pool: PgPool) {
-    use askhava_payments::api::run_reconcile;
+    use laftly_payments::api::run_reconcile;
 
     let stripe = FakeStripe::default();
     run(&pool, &stripe, night(0)).await;
@@ -504,9 +504,9 @@ async fn nightly_retry_still_alerts_when_a_listing_outage_crosses_two_days(pool:
 
 /// FEE-030, L-0675: two individually valid Stripe dispute totals cannot be
 /// combined. No comparison or completed checkpoint is published.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn overflowing_stripe_pages_preserve_the_checkpoint(pool: PgPool) {
-    use askhava_payments::api::LedgerError;
+    use laftly_payments::api::LedgerError;
 
     let stripe = FakeStripe::default();
     run(&pool, &stripe, night(0)).await;

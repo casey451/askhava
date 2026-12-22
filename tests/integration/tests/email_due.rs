@@ -6,24 +6,24 @@ use std::collections::VecDeque;
 use std::fmt::Write as _;
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
-use askhava_businesses::api::{
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
+use laftly_businesses::api::{
     Acting, PHONE_STOPPED_EMAIL, Roles, WELCOME_EMAIL, add_member, add_owner, create, leave,
     remove_member,
 };
-use askhava_core::api::{
+use laftly_core::api::{
     Claimed, Clock, DEFAULT_MAX_ATTEMPTS, Lease, Outcome, Registry, WorkerId, claim,
 };
-use askhava_messaging::api::{
+use laftly_messaging::api::{
     ALERT_EMAIL_TEMPLATE, CODE_MARK, COVERAGE_EMAIL_TEMPLATE, DailyLimit, EMAIL_DUE_KIND,
     EXPIRED_ALERT, EmailDrain, EmailSent, EmailTo, GIVEN_UP_ALERT, JOB_CARD_TEMPLATE, LINK_MARK,
     MARKED_ALERT, OWN_RETRY, OWNER_INBOX, REFUSED_ALERT, SELF_SENDING, SETUP_ALERT,
     SIGNIN_LINK_TEMPLATE, ensure_email_due, register_email_due, run_email_due, send_email,
 };
-use askhava_privacy::api::{NewContact, Vault, mailbox_for, store_contact};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
+use laftly_privacy::api::{NewContact, Vault, mailbox_for, store_contact};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -131,7 +131,7 @@ struct Fix {
 impl Fix {
     fn new(pool: &PgPool, mail: Rec, tick: SignedDuration) -> Self {
         let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-        let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+        let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
         let vault = Arc::new(Vault::new(&key(0x51), &key(0x61), &url).expect("vault"));
         let clock = Arc::new(TestClock {
             now: Mutex::new(at(0)),
@@ -329,7 +329,7 @@ impl tracing::Subscriber for Capture {
 
 /// A queued homeowner email and a queued business notice each go once to the right address, the
 /// next run is queued, a second run sends nothing, and no address reaches any log line.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn each_queued_email_goes_once_to_its_address_and_no_address_is_logged(pool: PgPool) {
     let f = Fix::plain(&pool);
     let mut db = f.db().await;
@@ -410,7 +410,7 @@ async fn exhaust_schedule(f: &Fix, registry: &Registry, owner: WorkerId) -> i64 
 
 /// JOB-006, L-2132: no restart. Two workers observe recovery at different
 /// minute keys. One run drains the backlog and leaves one successor.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn exhausted_chain_recovers_once_after_inserts_resume(pool: PgPool) {
     let f = Fix::plain(&pool);
     let mut db = f.db().await;
@@ -450,7 +450,7 @@ async fn exhausted_chain_recovers_once_after_inserts_resume(pool: PgPool) {
 }
 
 /// BIZ-043: a member's verified backup gets the notice queued to it; a removed backup does not.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_verified_backup_gets_its_notice_and_a_removed_one_does_not(pool: PgPool) {
     let f = Fix::plain(&pool);
     let mut db = f.db().await;
@@ -485,7 +485,7 @@ async fn a_verified_backup_gets_its_notice_and_a_removed_one_does_not(pool: PgPo
 /// BIZ-051, SEC-024: a notice to a removed member or a business that left is dropped unsent; a
 /// mailbox shared by two businesses gets only its current one's notices; a row naming no
 /// business is dropped.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn notices_to_a_removed_member_or_a_business_that_left_are_dropped(pool: PgPool) {
     let f = Fix::plain(&pool);
     let mut db = f.db().await;
@@ -519,7 +519,7 @@ async fn notices_to_a_removed_member_or_a_business_that_left_are_dropped(pool: P
 }
 
 /// Two workers' leases over the same rows, run at once, make one provider call per row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn two_workers_at_once_make_one_call_per_row(pool: PgPool) {
     let f = Fix::plain(&pool);
     let mut db = f.db().await;
@@ -537,7 +537,7 @@ async fn two_workers_at_once_make_one_call_per_row(pool: PgPool) {
 
 /// A second worker that runs after the first committed its lease but before its send finished
 /// takes none of the first's rows.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_second_worker_mid_send_takes_none_of_the_leased_rows(pool: PgPool) {
     let gate = Arc::new((Notify::new(), Notify::new()));
     let mail = Rec {
@@ -564,7 +564,7 @@ async fn a_second_worker_mid_send_takes_none_of_the_leased_rows(pool: PgPool) {
 }
 
 /// A `sending` row under a fresh lease is not taken; under a stale one it is, with the same key.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_fresh_lease_is_kept_and_a_stale_one_is_retaken_under_the_same_key(pool: PgPool) {
     let f = Fix::plain(&pool);
     let mut db = f.db().await;
@@ -585,7 +585,7 @@ async fn a_fresh_lease_is_kept_and_a_stale_one_is_retaken_under_the_same_key(poo
 
 /// A 429 holds the row with no lease and no unsure mark; it waits for its `not_before` and goes;
 /// a `dropped` row is never held or sent; a later `not_before` waits.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_held_row_waits_for_its_time_and_a_dropped_row_never_goes(pool: PgPool) {
     let f = Fix::plain(&pool);
     let mut db = f.db().await;
@@ -649,7 +649,7 @@ async fn seed_sent(db: &mut PgConnection, n: i32, when: i64) {
 }
 
 /// OPS-038: above the hold share a bulk row waits for the reset while a job card still goes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_bulk_row_waits_above_the_hold_share_while_a_job_card_goes(pool: PgPool) {
     let f = Fix::plain(&pool);
     let mut db = f.db().await;
@@ -689,7 +689,7 @@ async fn bulk_email(db: &mut PgConnection, member: Uuid, business: Uuid) -> Uuid
 
 /// L-2119: a second drain runs during the first bulk call, at exactly 90 of 100.
 /// Its bulk email waits through midnight UTC while its job card goes immediately.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn simultaneous_bulk_uses_one_place_and_leaves_job_cards_independent(pool: PgPool) {
     let gate = Arc::new((Notify::new(), Notify::new()));
     let mail = Rec {
@@ -718,7 +718,7 @@ async fn simultaneous_bulk_uses_one_place_and_leaves_job_cards_independent(pool:
     .await
     .expect("the provider call cannot hold the admission lock");
     assert_eq!(status(&mut db, first).await, "sent");
-    let reset = askhava_messaging::api::next_reset(at(1)).as_second() - at(0).as_second();
+    let reset = laftly_messaging::api::next_reset(at(1)).as_second() - at(0).as_second();
     assert_eq!(state(&mut db, other).await.3, reset);
     f.run_at(reset).await;
     assert_eq!(status(&mut db, other).await, "sent");
@@ -727,7 +727,7 @@ async fn simultaneous_bulk_uses_one_place_and_leaves_job_cards_independent(pool:
 
 /// A definite failure frees its place. An unknown outcome keeps one place
 /// during backoff, and its own idempotent retry can still use it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn bulk_retry_reuses_one_reservation_after_unknown_delivery(pool: PgPool) {
     let f = Fix::plain(&pool);
     let mut db = f.db().await;
@@ -753,7 +753,7 @@ async fn bulk_retry_reuses_one_reservation_after_unknown_delivery(pool: PgPool) 
 
 /// L-2119: a crashed send still owns one place, including while its lease is
 /// retaken. The retry uses it, and the rest of the leased batch waits.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn stale_bulk_reservation_recovers_at_the_boundary(pool: PgPool) {
     let f = Fix::plain(&pool);
     let mut db = f.db().await;
@@ -772,14 +772,14 @@ async fn stale_bulk_reservation_recovers_at_the_boundary(pool: PgPool) {
 
 /// D-4327, OPS-038: return unstarted leases at midnight. The next run counts
 /// against the new day and an unknown result keeps that run's exact lease time.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn unstarted_bulk_lease_does_not_cross_utc_midnight(pool: PgPool) {
     let f = Fix::new(&pool, Rec::default(), SignedDuration::from_secs(7));
     let mut db = f.db().await;
     let (b, _, _, om, _) = team(&mut db, &f.vault).await;
     seed_sent(&mut db, 91, 0).await;
     let id = bulk_email(&mut db, om, b).await;
-    let reset = askhava_messaging::api::next_reset(at(0)).as_second() - at(0).as_second();
+    let reset = laftly_messaging::api::next_reset(at(0)).as_second() - at(0).as_second();
     f.run_at(reset - 2).await;
     let s = state(&mut db, id).await;
     assert_eq!((s.0.as_str(), s.2, s.4), ("queued", None, None));
@@ -794,12 +794,12 @@ async fn unstarted_bulk_lease_does_not_cross_utc_midnight(pool: PgPool) {
 
 /// L-2119: first unsure is the idempotency deadline anchor, not the latest
 /// possible charge. The second day's uncertainty survives backoff and drop.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn overnight_unknown_retry_still_counts_after_recipient_leaves(pool: PgPool) {
     let f = Fix::plain(&pool);
     let mut db = f.db().await;
     let (b, owner, member, om, mm) = team(&mut db, &f.vault).await;
-    let reset = askhava_messaging::api::next_reset(at(0)).as_second() - at(0).as_second();
+    let reset = laftly_messaging::api::next_reset(at(0)).as_second() - at(0).as_second();
     let id = bulk_email(&mut db, mm, b).await;
     f.mail.plant([vendor(500), vendor(500)]);
     f.run_at(reset - 60).await;
@@ -824,12 +824,12 @@ async fn overnight_unknown_retry_still_counts_after_recipient_leaves(pool: PgPoo
 
 /// A stale second-day send whose recipient has gone also keeps its possible
 /// charge when the drain retakes and drops it without another provider call.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn stale_unknown_retry_keeps_its_new_day_reservation(pool: PgPool) {
     let f = Fix::plain(&pool);
     let mut db = f.db().await;
     let (b, owner, member, om, mm) = team(&mut db, &f.vault).await;
-    let reset = askhava_messaging::api::next_reset(at(0)).as_second() - at(0).as_second();
+    let reset = laftly_messaging::api::next_reset(at(0)).as_second() - at(0).as_second();
     let id = bulk_email(&mut db, mm, b).await;
     f.mail.plant([vendor(500)]);
     f.run_at(reset - 60).await;
@@ -850,7 +850,7 @@ async fn stale_unknown_retry_keeps_its_new_day_reservation(pool: PgPool) {
 
 /// If the provider accepted but the sent write failed, backing off must
 /// preserve both the retry deadline and capacity until a same-key retry.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn failed_sent_write_does_not_admit_another_bulk_email(pool: PgPool) {
     let f = Fix::plain(&pool);
     let mut db = f.db().await;
@@ -879,7 +879,7 @@ async fn failed_sent_write_does_not_admit_another_bulk_email(pool: PgPool) {
 /// D-4196: a self-sending row is never taken unheld; a held welcome goes once after its time; a
 /// held coverage notice goes to the owner inbox; a held sign-in link is dropped with no alert;
 /// an owner alert row is never taken, held or not.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn self_sending_rows_go_only_when_held_and_owner_alerts_never(pool: PgPool) {
     let f = Fix::plain(&pool);
     let mut db = f.db().await;
@@ -950,7 +950,7 @@ async fn self_sending_rows_go_only_when_held_and_owner_alerts_never(pool: PgPool
 
 /// SEC-024, D-4671: a held "notice address changed" email to the member's old address, which no
 /// member has any more, goes once after its time; one for a business that left is dropped.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_held_address_changed_email_goes_to_the_old_address(pool: PgPool) {
     let f = Fix::plain(&pool);
     let mut db = f.db().await;
@@ -1013,7 +1013,7 @@ fn the_self_sending_list_names_every_own_sender() {
 }
 
 /// A row holding `LINK_MARK` or `CODE_MARK` is dropped with one alert and never sent.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_marked_row_is_dropped_with_one_alert_and_never_sent(pool: PgPool) {
     let f = Fix::plain(&pool);
     let mut db = f.db().await;
@@ -1072,7 +1072,7 @@ async fn pending_drops(f: &Fix, now: i64) -> Vec<(Uuid, &'static str)> {
 }
 
 /// L-2135: a failed alert must leave the unsent row available for a later drain.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pre_delivery_drops_retry_until_their_alert_is_recorded(pool: PgPool) {
     let f = Fix::plain(&pool);
     let now = mins(72 * 60);
@@ -1120,7 +1120,7 @@ async fn pre_delivery_drops_retry_until_their_alert_is_recorded(pool: PgPool) {
 
 /// With no provider a run leases, sends and marks nothing and queues no next run; a homeowner
 /// with no address on file is dropped (D-3889).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn with_no_provider_nothing_changes_and_no_address_drops(pool: PgPool) {
     let f = Fix::plain(&pool);
     let mut db = f.db().await;
@@ -1148,7 +1148,7 @@ async fn with_no_provider_nothing_changes_and_no_address_drops(pool: PgPool) {
 }
 
 /// D-4327: a 400 and a 422 each drop the row after one call with one alert; no later call.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_400_or_422_drops_the_row_with_one_alert(pool: PgPool) {
     let f = Fix::plain(&pool);
     let mut db = f.db().await;
@@ -1167,7 +1167,7 @@ async fn a_400_or_422_drops_the_row_with_one_alert(pool: PgPool) {
 /// D-4327: 500s over 22 h 59 min keep the row backing off under one key, its first unsure time
 /// the first lease's start; at 23 hours it is dropped with one alert and no call. A 409 and a
 /// timeout back off alike, and a success after back-offs resets the count.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn unsure_answers_back_off_until_the_row_is_given_up(pool: PgPool) {
     let f = Fix::plain(&pool);
     let mut db = f.db().await;
@@ -1209,7 +1209,7 @@ async fn unsure_answers_back_off_until_the_row_is_given_up(pool: PgPool) {
 
 /// D-4327: a 500 stores the lease's start, not the answer's time; a stale `sending` row whose
 /// lease began 23 hours ago is dropped with one alert and no call.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_unsure_time_is_the_lease_start_and_an_old_stale_lease_is_given_up(pool: PgPool) {
     let f = Fix::new(&pool, Rec::default(), SignedDuration::from_secs(7));
     let mut db = f.db().await;
@@ -1236,7 +1236,7 @@ async fn the_unsure_time_is_the_lease_start_and_an_old_stale_lease_is_given_up(p
 
 /// D-4327: a 401 on three rows backs all three off with one setup alert, and they go once the
 /// provider answers 200; a hold keeps an earlier unsure time and sets none.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_setup_fault_backs_off_with_one_alert_and_holds_keep_the_unsure_time(pool: PgPool) {
     let f = Fix::plain(&pool);
     let mut db = f.db().await;
@@ -1270,7 +1270,7 @@ async fn a_setup_fault_backs_off_with_one_alert_and_holds_keep_the_unsure_time(p
 
 /// D-4327: a row answered only 401 is dropped with one expiry alert once queued 72 hours, and
 /// not at 71 hours 59 minutes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_row_with_no_unsure_call_expires_at_72_hours(pool: PgPool) {
     let f = Fix::plain(&pool);
     let mut db = f.db().await;
@@ -1290,7 +1290,7 @@ async fn a_row_with_no_unsure_call_expires_at_72_hours(pool: PgPool) {
 }
 
 /// A run stops starting sends after its budget and gives back the leases it did not reach.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_run_past_its_budget_gives_back_the_rest(pool: PgPool) {
     let f = Fix::new(&pool, Rec::default(), SignedDuration::from_secs(20));
     let mut db = f.db().await;
@@ -1312,7 +1312,7 @@ async fn a_run_past_its_budget_gives_back_the_rest(pool: PgPool) {
 
 /// FEE-031: a receipt names only its pick; it goes to the pick's business's current member and is
 /// dropped for a mailbox that is not one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_receipt_naming_only_its_pick_goes_to_that_business(pool: PgPool) {
     let f = Fix::plain(&pool);
     let mut db = f.db().await;
@@ -1381,7 +1381,7 @@ async fn has_bodies(db: &mut PgConnection, id: Uuid) -> bool {
 /// L-2121, L-2128, D-7412: a homeowner email whose vault read fails in a way that may pass (here
 /// the read's audit write) is backed off with its bodies kept, never dropped as having no address
 /// (D-3889 drops only a homeowner with none on file); it goes once the read works again.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_failed_vault_read_backs_off_and_the_email_goes_later(pool: PgPool) {
     let f = Fix::plain(&pool);
     let mut db = f.db().await;
@@ -1410,7 +1410,7 @@ async fn a_failed_vault_read_backs_off_and_the_email_goes_later(pool: PgPool) {
 /// L-0098, D-7412 (FEE-031): a receipt naming only its pick, whose pick cannot be read now (here
 /// its table is away), is backed off unsent rather than dropped as naming no business; it goes to
 /// that business once the read works. A receipt naming no pick at all is still dropped.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_receipt_whose_pick_read_fails_backs_off_and_goes_later(pool: PgPool) {
     let f = Fix::plain(&pool);
     let mut db = f.db().await;
@@ -1454,7 +1454,7 @@ fn paused_drain(pool: &PgPool) -> (Fix, Arc<(Notify, Notify)>) {
 /// L-2134: while the provider waits, the only connection can inspect the
 /// committed lease and run another drain. The untouched row is returned
 /// after the budget expires and a later run delivers it once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn provider_releases_the_only_connection_and_unused_leases(pool: PgPool) {
     let one = sqlx::postgres::PgPoolOptions::new()
         .max_connections(1)
@@ -1503,7 +1503,7 @@ async fn provider_releases_the_only_connection_and_unused_leases(pool: PgPool) {
 
 /// L-2134, D-4327: a delayed error from an older attempt must not back off
 /// the newer lease while its provider call is in flight.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn late_provider_error_cannot_release_a_new_email_lease(pool: PgPool) {
     let (first, old) = paused_drain(&pool);
     let (second, fresh) = paused_drain(&pool);
@@ -1541,7 +1541,7 @@ async fn late_provider_error_cannot_release_a_new_email_lease(pool: PgPool) {
 }
 
 /// D-4327, L-2134: alert storage is independent of a known provider response.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn failed_alert_does_not_reopen_a_refusal_or_mark_setup_unsure(pool: PgPool) {
     let f = Fix::plain(&pool);
     let mut db = f.db().await;
@@ -1582,7 +1582,7 @@ async fn held_welcome(db: &mut PgConnection, vault: &Vault) -> (Uuid, Uuid, Uuid
 }
 
 /// L-2200, D-4196: both a queued batch lease and an in-flight send exclude the producer.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn producer_waits_for_a_drain_owned_welcome(pool: PgPool) {
     let (f, gate) = paused_drain(&pool);
     let mut db = f.db().await;
@@ -1635,7 +1635,7 @@ async fn superseded_producer(pool: PgPool, answer: u16) {
         let keys = (&secret("fake-id-secret-for-tests"), &first.mail, limit());
         let send = send_email(&mut db, keys, id, EmailTo::Business(OWNER), at(1));
         let (result, ()) = tokio::join!(send, release);
-        assert_eq!(result, Err(askhava_messaging::api::EmailError::Provider));
+        assert_eq!(result, Err(laftly_messaging::api::EmailError::Provider));
         let s = state(&mut db, id).await;
         assert_eq!(
             (s.0.as_str(), s.2, s.4),
@@ -1654,18 +1654,18 @@ async fn superseded_producer(pool: PgPool, answer: u16) {
     assert_eq!(first.mail.calls()[0].0, second.mail.calls()[0].0);
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn producer_hold_cannot_clear_the_replacement_lease(pool: PgPool) {
     superseded_producer(pool, 429).await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn producer_refusal_cannot_drop_the_replacement_lease(pool: PgPool) {
     superseded_producer(pool, 422).await;
 }
 
 /// L-2203, D-3750: markers must occur within one field, never across two.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn email_markers_are_checked_per_field(pool: PgPool) {
     let f = Fix::plain(&pool);
     let mut db = f.db().await;

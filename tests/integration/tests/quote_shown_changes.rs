@@ -13,30 +13,30 @@
 
 use std::sync::Arc;
 
-use askhava_businesses::api::create as create_business;
-use askhava_core::api::{IdSecret, LinkToken, ManualClock};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{JobStart, Opened, PublishedTerms, TextIn, begin_job, receive_text};
-use askhava_jobs::api::quote_token::issue;
-use askhava_jobs::api::{JobStatus, move_to, record_job_facts};
-use askhava_licensing::api::{CardLanguage, CardLine, LicenseKind};
-use askhava_messaging::api::Language;
-use askhava_ops::api::Actor;
-use askhava_picks::api::rules::Plan;
-use askhava_picks::api::{
-    Browser, PICK_MADE_KIND, PagePick, TextPickIn, choose_backup, page_pick, text_pick,
-};
-use askhava_portals::api::quote_page_routes;
-use askhava_quotes::api::{
-    CardSource, DayPart, Format, Parts, Permit, Price, QuoteFacts, QuoteForm, QuoteRules, Reader,
-    Spanish, Submitted, TripFee, Withdrawal, list_texts, mark_unavailable, page_quotes,
-    parse_quote, quote_card, shown_card, submit_quote, withdraw_quote,
-};
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
 use jiff::Timestamp;
 use jiff::civil::date;
 use jiff_sqlx::ToSqlx;
+use laftly_businesses::api::create as create_business;
+use laftly_core::api::{IdSecret, LinkToken, ManualClock};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{JobStart, Opened, PublishedTerms, TextIn, begin_job, receive_text};
+use laftly_jobs::api::quote_token::issue;
+use laftly_jobs::api::{JobStatus, move_to, record_job_facts};
+use laftly_licensing::api::{CardLanguage, CardLine, LicenseKind};
+use laftly_messaging::api::Language;
+use laftly_ops::api::Actor;
+use laftly_picks::api::rules::Plan;
+use laftly_picks::api::{
+    Browser, PICK_MADE_KIND, PagePick, TextPickIn, choose_backup, page_pick, text_pick,
+};
+use laftly_portals::api::quote_page_routes;
+use laftly_quotes::api::{
+    CardSource, DayPart, Format, Parts, Permit, Price, QuoteFacts, QuoteForm, QuoteRules, Reader,
+    Spanish, Submitted, TripFee, Withdrawal, list_texts, mark_unavailable, page_quotes,
+    parse_quote, quote_card, shown_card, submit_quote, withdraw_quote,
+};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -87,7 +87,7 @@ fn text(words: &str, when: Timestamp) -> TextIn<'_> {
 }
 
 /// The quote form a business sends, in its own fake words, from the job's one format.
-fn form(words: &str) -> askhava_quotes::api::Quote {
+fn form(words: &str) -> laftly_quotes::api::Quote {
     let form = QuoteForm {
         price: Price::Firm(19_000),
         notes: String::new(),
@@ -124,7 +124,7 @@ async fn three_quotes(db: &mut Db) -> (Uuid, [Uuid; 3]) {
     let Ok(Opened::Created(job)) = begin_job(db, &start).await else {
         panic!("a new job");
     };
-    askhava_catalog::api::load_embedded(db)
+    laftly_catalog::api::load_embedded(db)
         .await
         .expect("catalog");
     let types = ["leak repair".to_owned()];
@@ -187,7 +187,7 @@ async fn token(db: &mut Db, job: Uuid) -> LinkToken {
 async fn page(pool: &PgPool, token: &LinkToken) -> String {
     let clock = Arc::new(ManualClock::new(at("03T12:00:00")));
     let request = Request::get(format!("/q/{}", token.as_str()))
-        .header(header::HOST, "askhava.test")
+        .header(header::HOST, "laftly.test")
         .body(Body::empty())
         .expect("request");
     let response = quote_page_routes(pool.clone(), clock)
@@ -237,7 +237,7 @@ async fn count(db: &mut Db, sql: &'static str, id: Uuid) -> i64 {
 /// TD-PICK-34 (PICK-051, PICK-005): an edit before any pick shows "Updated <time>" in Arizona
 /// time on the quote page and on the card, the same on the business's preview, and the quote
 /// keeps #1; an unedited quote and card are unchanged.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_34_an_edit_shows_updated_and_keeps_its_number(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (job, ids) = three_quotes(&mut db).await;
@@ -295,7 +295,7 @@ async fn td_pick_34_an_edit_shows_updated_and_keeps_its_number(pool: PgPool) {
 /// no name given for #2) keep its place with "Withdrawn by the business" and no wording, name,
 /// price or Pick button; #3 stays #3; the page pick, a "2 YES" text and a backup naming #2 all
 /// refuse it, and no pick, fee or pick notice is stored.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_34_a_withdrawn_quote_keeps_its_place_and_cannot_be_picked(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (job, ids) = three_quotes(&mut db).await;
@@ -358,7 +358,7 @@ async fn td_pick_34_a_withdrawn_quote_keeps_its_place_and_cannot_be_picked(pool:
 /// TD-PICK-34 (PICK-051, D-084): LIST numbers are page numbers: with #1 marked unavailable after
 /// a failed pick its line is left out, the second quote's line reads "2." and "2 YES" picks that
 /// business (after the Terms line).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_34_list_numbers_are_the_page_numbers(mut db: Db) {
     let (job, ids) = three_quotes(&mut db).await;
     let marked = mark_unavailable(&mut db, (job, ids[0]), at("03T10:00:00")).await;
@@ -369,7 +369,7 @@ async fn td_pick_34_list_numbers_are_the_page_numbers(mut db: Db) {
     assert!(english.contains("\n3. Sample Business 3: $190."));
     for minute in ["01", "02"] {
         let msg = text("2 YES", at(&format!("03T11:{minute}:00")));
-        let done = askhava_intake::api::answer_text_pick(
+        let done = laftly_intake::api::answer_text_pick(
             &mut db,
             &secret(),
             &msg,
@@ -389,7 +389,7 @@ async fn td_pick_34_list_numbers_are_the_page_numbers(mut db: Db) {
 
 /// TD-PICK-34 (PICK-051): with every quote withdrawn the LIST is no text (no "2 YES" line with
 /// nothing to pick); a form resubmission after a withdrawal, confirmed at once, is #2 again.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_34_all_withdrawn_is_no_list_and_a_resubmission_returns(mut db: Db) {
     let (job, ids) = three_quotes(&mut db).await;
     for id in ids {
@@ -415,7 +415,7 @@ async fn td_pick_34_all_withdrawn_is_no_list_and_a_resubmission_returns(mut db: 
 /// quotes and #11 withdrawn the LIST is one text, lines 1 to 10, with its "2 YES" ending; the
 /// second text would hold only "11. Withdrawn by the business." and a "2 YES" line with nothing
 /// to pick (English and Spanish). Once #12 arrives the second text returns with both lines.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_34_a_text_of_only_withdrawn_lines_is_not_sent(mut db: Db) {
     let (job, three) = three_quotes(&mut db).await;
     let mut ids = three.to_vec();

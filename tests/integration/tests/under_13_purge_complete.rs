@@ -8,17 +8,15 @@
 //! inbound SID of hers (the PROBLEM reply's and the "I'm 12" text's) and each outbound SID sent to
 //! her; the consent record stays and another person's words and SIDs are untouched.
 
-use askhava_intake::api::rules::{AgeStop, Inbound, Settings};
-use askhava_intake::api::{
-    JobStart, Opened, RawReply, Reply, TextIn, begin_job, receive_raw_reply,
-};
-use askhava_messaging::api::BODY_DELETE_KIND;
-use askhava_ops::api::{Asker, HelpLimits, HelpOpened, open_help_request};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_intake::api::rules::{AgeStop, Inbound, Settings};
+use laftly_intake::api::{JobStart, Opened, RawReply, Reply, TextIn, begin_job, receive_raw_reply};
+use laftly_messaging::api::BODY_DELETE_KIND;
+use laftly_ops::api::{Asker, HelpLimits, HelpOpened, open_help_request};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 
@@ -28,7 +26,7 @@ const LEAK: &str = "my kitchen sink is leaking under the cabinet";
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x83), &key(0x39), &url).expect("vault")
 }
 
@@ -205,7 +203,7 @@ async fn consents(db: &mut Db, who: Uuid) -> i64 {
 /// words under the job and under a help request with no job, queues a body delete due at once for
 /// every inbound and outbound SID of hers, and keeps the consent record; another person's words
 /// and SIDs stay as they were.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn under_13_purge_deletes_kept_words_and_queues_body_deletes_now(mut db: Db) {
     let (who, _, job) = seeded(&mut db, "(928) 555-0183", 0x8390).await;
     let (other, _, other_job) = seeded(&mut db, "(928) 555-0184", 0x8490).await;

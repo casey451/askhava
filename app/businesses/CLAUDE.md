@@ -1,4 +1,4 @@
-# askhava-businesses: business accounts and the records matching reads
+# laftly-businesses: business accounts and the records matching reads
 
 ## Purpose
 The layer-4 crate that holds each business account (`docs/architecture.md` section 3; T041, D-112).
@@ -6,7 +6,7 @@ The layer-4 crate that holds each business account (`docs/architecture.md` secti
 ## Never break
 - Every identity code goes to a record contact the caller read from `licensing`, never a typed one, and never by voice: `RecordContacts` has no typed field and `send_code` uses only `CodeChannel::Sms` and `Email` (`tests/integration/tests/identity_chain.rs::td_biz_01_code_and_match_activate_without_approval`). More: `(never 1)` in NOTES.md.
 - No Stripe call inside the sign-up transaction (R11); More: `(never 2)` in NOTES.md.
-- `businesses.terms_acceptance` is append-only for `askhava_app`: `td_terms_08_business_terms_acceptance_is_stored`. TERMS-033 (T232): a Confirm press stores one `confirm_page` row per pick with the assent line the page shows, in the caller's transaction; More: `(never 3)` in NOTES.md.
+- `businesses.terms_acceptance` is append-only for `laftly_app`: `td_terms_08_business_terms_acceptance_is_stored`. TERMS-033 (T232): a Confirm press stores one `confirm_page` row per pick with the assent line the page shows, in the caller's transaction; More: `(never 3)` in NOTES.md.
 - A status moves only through `status::next`: `src/tests/account_status.rs::td_biz_02_each_status_reachable_only_by_its_rules`. Casey's approval alone never activates (BIZ-003): `src/tests/account_status.rs::td_biz_02_owner_approval_alone_never_activates`. More: `(never 4)` in NOTES.md.
 - A paused or unticked business never counts at night: `src/tests/account_status.rs::night_count_counts_active_after_hours_businesses`.
 - Own quiet times never widen the window, in code and in the table: `src/tests/own_quiet_times.rs::td_qh_03_own_quiet_times_only_narrow_the_window`, `td_qh_03_the_table_refuses_a_wider_window`.

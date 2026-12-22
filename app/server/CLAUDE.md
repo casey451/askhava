@@ -1,4 +1,4 @@
-# askhava-server: the composition root and both binaries
+# laftly-server: the composition root and both binaries
 
 ## Purpose
 Builds the two processes from one crate: `server` (the `web` process, Axum) and `worker` (the task runner).

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SET LOCAL ROLE askhava_app",
+  "query": "SET ROLE laftly_app",
   "describe": {
     "columns": [],
     "parameters": {
@@ -8,5 +8,5 @@
     },
     "nullable": []
   },
-  "hash": "52131e5f41075acffce318782ae991e67d09eedd11dba2d507521c5842aedb2d"
+  "hash": "663e404463b8f909c3a730bc8b330f79878be54e2577dd557b3f9432522227bc"
 }

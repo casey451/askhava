@@ -13,8 +13,8 @@
 //! The share is the keyword path's, on rows the keyword rules were written beside: it is not the
 //! launch path's accuracy, which held-out text and the AI reading decide (D-7597).
 
-use askhava_catalog::api::{QuestionBank, question_bank};
 use jiff::Timestamp;
+use laftly_catalog::api::{QuestionBank, question_bank};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use sqlx::PgConnection;

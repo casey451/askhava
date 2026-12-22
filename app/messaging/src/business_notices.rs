@@ -47,11 +47,11 @@ use std::future::Future;
 use std::sync::Arc;
 
 use askama::Template;
-use askhava_adapters::api::IdempotencyKey;
-use askhava_core::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::IdempotencyKey;
+use laftly_core::api::{
     Claimed, Clock, HandlerError, IdSecret, LinkKind, LinkSalt, NewTask, link_token,
 };
-use jiff::{SignedDuration, Timestamp};
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::Value;
 use sqlx::types::Uuid;
@@ -743,7 +743,7 @@ pub async fn business_notice(
     {
         let mut again = NewTask::new(BUSINESS_NOTICE_KIND, payload.clone(), until);
         again.dedupe_key = Some(format!("{BUSINESS_NOTICE_KIND}.held.{task_id}"));
-        askhava_core::api::enqueue(db, &again)
+        laftly_core::api::enqueue(db, &again)
             .await
             .map_err(|_| EmailError::Database)?;
         return Ok(NoticeOutcome::Held { until });
@@ -829,7 +829,7 @@ mod token_tests {
     //! TD-WEB-11 (WEB-027, D-3878): a notice email with its link, layout included, holds only
     //! section 2's colours and no text under 16 px. Fake keys, IDs and link only.
 
-    use askhava_core::api::IdSecret;
+    use laftly_core::api::IdSecret;
     use secrecy::SecretString;
     use sqlx::types::Uuid;
 

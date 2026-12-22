@@ -31,9 +31,9 @@
 //! saved after this business's win that another winner also saved raises one
 //! [`SHARED_CARD_ALERT`] for owner review, and nothing is charged.
 
-use askhava_adapters::api::IdempotencyKey;
-use askhava_ops::api::{Severity, raise_alert_once};
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::IdempotencyKey;
+use laftly_ops::api::{Severity, raise_alert_once};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};

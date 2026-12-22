@@ -10,14 +10,14 @@
 
 use std::sync::Arc;
 
-use askhava_core::api::{Clock, Guarded, Lease, ManualClock, Registry, WorkerId, claim};
-use askhava_jobs::api::{
+use jiff::SignedDuration;
+use laftly_core::api::{Clock, Guarded, Lease, ManualClock, Registry, WorkerId, claim};
+use laftly_jobs::api::{
     Backstop, JobStatus, PAYMENT_RETURNED_KIND, TIMER_DEAD_ALERT, TIMER_KIND, TIMER_REVIVED,
     create, move_to, revive_timers, run_timer,
 };
-use askhava_ops::api::Actor;
-use askhava_picks::api::run_payment_returned;
-use jiff::SignedDuration;
+use laftly_ops::api::Actor;
+use laftly_picks::api::run_payment_returned;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 
@@ -131,7 +131,7 @@ const STATUS: &str = "SELECT count(*) FROM jobs.job WHERE id = $1 AND status = $
 
 /// JOB-014, PRIV-007, D-5081: a dead wait task is revived once with one audit row, and the job
 /// then leaves Payment pending for Quotes ready.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_dead_wait_task_is_revived_and_the_job_leaves_payment_pending(pool: PgPool) {
     let (clock, registry) = setup();
     let id = payment_pending_job(&pool, &clock).await;
@@ -154,7 +154,7 @@ async fn a_dead_wait_task_is_revived_and_the_job_leaves_payment_pending(pool: Pg
 }
 
 /// OPS-004, D-5081: a wait task dead after its last revival raises one High alert and is left.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_wait_task_dead_a_third_time_alerts_once_and_is_left(pool: PgPool) {
     let (clock, _) = setup();
     let id = payment_pending_job(&pool, &clock).await;
@@ -179,7 +179,7 @@ async fn a_wait_task_dead_a_third_time_alerts_once_and_is_left(pool: PgPool) {
 }
 
 /// JOB-006, D-5081: before the timer fires the wait task is missing and nothing is queued.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_missing_wait_task_queues_nothing(pool: PgPool) {
     let (clock, _) = setup();
     let id = payment_pending_job(&pool, &clock).await;
@@ -188,7 +188,7 @@ async fn a_missing_wait_task_queues_nothing(pool: PgPool) {
 }
 
 /// JOB-006, D-5081: a dead wait task of a job that moved on is left alone.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_dead_wait_task_of_a_job_that_moved_on_is_left_alone(pool: PgPool) {
     let (clock, _) = setup();
     let id = payment_pending_job(&pool, &clock).await;
@@ -205,7 +205,7 @@ async fn a_dead_wait_task_of_a_job_that_moved_on_is_left_alone(pool: PgPool) {
 
 /// JOB-006, L-1431: the original job-only payload survives a deployment and dead-letter
 /// revival. Its persisted dedupe key still identifies the exact current wait.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_revived_legacy_wait_can_still_expire_its_own_job(pool: PgPool) {
     let (clock, registry) = setup();
     let id = payment_pending_job(&pool, &clock).await;

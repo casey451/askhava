@@ -42,18 +42,18 @@
 {% endif %}<div class="quote-page">
 <div class="page-head">
 <h1 class="title">Your quotes for request {{ request }}</h1>
-<p data-fixed="WORD-002">{{ askhava_core::api::brand().display_name() }} is not a contractor and does not perform, bid on or supervise work. We pass along your request and show you quotes from independent local businesses, as they wrote them. You choose, and you hire the business directly.</p>
+<p data-fixed="WORD-002">{{ laftly_core::api::brand().display_name() }} is not a contractor and does not perform, bid on or supervise work. We pass along your request and show you quotes from independent local businesses, as they wrote them. You choose, and you hire the business directly.</p>
 {% if self.just_closed() %}
 <p id="closed-note">Request {{ request }} is closed. No more quotes will come in for it.</p>
 {% endif %}{% if still_open %}
 <p>Your request {{ request }} is still open. Close it on your quote page.</p>
 {% endif %}
 <ul class="notes">
-<li>Free for you. The business you pick pays {{ askhava_core::api::brand().display_name() }} a set introduction fee.</li>
-<li>{{ askhava_core::api::brand().display_name() }} doesn't rank businesses or show ratings. Check each business yourself: its license, and its reviews on Google and Yelp.</li>
+<li>Free for you. The business you pick pays {{ laftly_core::api::brand().display_name() }} a set introduction fee.</li>
+<li>{{ laftly_core::api::brand().display_name() }} doesn't rank businesses or show ratings. Check each business yourself: its license, and its reviews on Google and Yelp.</li>
 <li>Every eligible quote shown, in the order received. #1 means first received, not first choice.</li>
 </ul>
-{% if let Some(a) = self.accepted() %}{% let brand = askhava_core::api::brand() %}
+{% if let Some(a) = self.accepted() %}{% let brand = laftly_core::api::brand() %}
 <section id="accepted-quote" aria-labelledby="accepted-quote-title" class="card">
 <h2 id="accepted-quote-title">You picked quote #{{ a.number }}</h2>
 <p>Type: {{ a.kind }}</p>
@@ -66,7 +66,7 @@
 {% endif %}
 <p id="quote-status" role="status" data-one="1 new quote added below." data-many="{n} new quotes added below." data-gone-one="1 quote is no longer available." data-gone-many="{n} quotes are no longer available."></p>
 {% if quotes.is_empty() %}
-<p id="no-quotes">No quotes yet. New quotes show up here as they come in, and {{ askhava_core::api::brand().display_name() }} texts you when the first one arrives.</p>
+<p id="no-quotes">No quotes yet. New quotes show up here as they come in, and {{ laftly_core::api::brand().display_name() }} texts you when the first one arrives.</p>
 {% endif %}
 </div>
 <ol id="quotes" data-live="{{ live }}" class="quote-list">
@@ -87,7 +87,7 @@
 {% else %}{% if let Some(updated) = q.quote.updated_line() %}
 <p>{{ updated }}</p>
 {% endif %}
-<p class="soft">{{ askhava_core::api::brand().display_name() }} doesn't rank businesses; check it yourself.</p>
+<p class="soft">{{ laftly_core::api::brand().display_name() }} doesn't rank businesses; check it yourself.</p>
 <div class="words-panel"><p class="words-label">In their words:</p>
 <blockquote class="words"><p>{{ q.quote.original }}</p></blockquote></div>
 {% endif %}{% if pick_open %}

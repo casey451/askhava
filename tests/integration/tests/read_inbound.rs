@@ -8,14 +8,14 @@
 //! homeowner under separate derivations. Storage in `privacy.message_body` and the day-31 cut are
 //! TD-PRIV-11's later cases (D-801). All data, keys and secrets are fake.
 
-use askhava_privacy::api::{
-    CommonWords, EmailContext, InboundError, InboundWords, Known, NameMemory, SignedDelivery,
-    Standing, Vault, email_index, read_inbound, read_inbound_email,
-};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::Timestamp;
+use laftly_privacy::api::{
+    CommonWords, EmailContext, InboundError, InboundWords, Known, NameMemory, SignedDelivery,
+    Standing, Vault, email_index, read_inbound, read_inbound_email,
+};
 use secrecy::SecretString;
 use sha2::Sha256;
 
@@ -37,7 +37,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid:5432/askhava");
+    let url = SecretString::from("postgres://laftly_app@db.invalid:5432/laftly");
     Vault::new(&key(0x31), &key(0x41), &url).expect("vault keys")
 }
 
@@ -61,7 +61,7 @@ fn read(
     body: &[u8],
     stamp: i64,
     signature: Option<&str>,
-) -> Result<askhava_privacy::api::InboundEmail, InboundError> {
+) -> Result<laftly_privacy::api::InboundEmail, InboundError> {
     let (secret, vault, common) = (secret(), vault(), CommonWords::default());
     let stamp = stamp.to_string();
     let good = sign("msg_1", &stamp, body);
@@ -174,7 +174,7 @@ fn a_missing_auth_block_or_failed_sender_may_only_opt_out() {
 /// and quoted reply below it; "cancel" inside a sentence does not.
 #[test]
 fn an_email_opts_out_from_its_first_line() {
-    let reply = "Cancel\n\n--\nSent from my phone\n> On Monday Ask Hava wrote: your quotes";
+    let reply = "Cancel\n\n--\nSent from my phone\n> On Monday Laftly wrote: your quotes";
     let email = read(&body("a@example.com", reply, "pass"), NOW, None).expect("signed");
     assert!(email.flags.opt_out);
     let sentence = "cancel my visit tomorrow\nthanks";

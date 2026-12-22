@@ -121,26 +121,26 @@ def test_tier_edges(basis: str, fee: int) -> None:
         ("worked_examples.yaml", "id: W02", "id: W01", "duplicate example id"),
         (
             "worked_examples.yaml",
-            "# Ask Hava worked",
-            "# Recurring counts as 2 months. Ask Hava",
+            "# Laftly worked",
+            "# Recurring counts as 2 months. Laftly",
             "old recurring rule",
         ),
         (
             "worked_examples.yaml",
-            "# Ask Hava worked",
-            "# A $149 fee. Ask Hava",
+            "# Laftly worked",
+            "# A $149 fee. Laftly",
             "old fee",
         ),
         (
             "categories.yaml",
-            "# Ask Hava category",
+            "# Laftly category",
             "# Havasu Home Quotes category",
             "old brand",
         ),
         (
             "categories.yaml",
-            "# Ask Hava category",
-            "# Our commission. Ask Hava category",
+            "# Laftly category",
+            "# Our commission. Laftly category",
             "banned wording",
         ),
         (

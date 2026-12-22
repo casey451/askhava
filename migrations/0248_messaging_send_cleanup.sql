@@ -12,4 +12,4 @@ CREATE TABLE messaging.send_cleanup (
     CHECK ((disposition = 'hold') = (held_until IS NOT NULL))
 );
 CREATE INDEX send_cleanup_due ON messaging.send_cleanup (retry_at, outbox_id);
-GRANT UPDATE (retry_at), DELETE ON messaging.send_cleanup TO askhava_app;
+GRANT UPDATE (retry_at), DELETE ON messaging.send_cleanup TO laftly_app;

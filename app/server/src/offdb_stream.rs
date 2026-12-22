@@ -18,19 +18,19 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use askhava_adapters::api::{AdapterError, IdempotencyKey, LocalStorage, StorageAdapter};
-use askhava_core::api::{
-    Claimed, Clock, HandlerError, NewTask, Registry, Settings, SettingsError, arizona,
-    check_base_url, enqueue,
-};
-use askhava_ops::api::{
-    AuditRow, EXPORT_PAGE_MAX, STREAM_KIND, Severity, StreamEvent, export_audit, previous_audit_id,
-    raise_kind_once, stream_event,
-};
 use axum::extract::{MatchedPath, Request, State};
 use axum::middleware::Next;
 use axum::response::Response;
 use jiff::{SignedDuration, Timestamp, ToSpan};
+use laftly_adapters::api::{AdapterError, IdempotencyKey, LocalStorage, StorageAdapter};
+use laftly_core::api::{
+    Claimed, Clock, HandlerError, NewTask, Registry, Settings, SettingsError, arizona,
+    check_base_url, enqueue,
+};
+use laftly_ops::api::{
+    AuditRow, EXPORT_PAGE_MAX, STREAM_KIND, Severity, StreamEvent, export_audit, previous_audit_id,
+    raise_kind_once, stream_event,
+};
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -49,8 +49,8 @@ pub const REQUEST_LOG_DAYS: i64 = 30;
 const SETTLE: SignedDuration = SignedDuration::from_mins(2);
 /// Rows newer than this are not yet checked by the nightly run (their copy may be retrying).
 const VERIFY_LAG: SignedDuration = SignedDuration::from_hours(1);
-const BASE_URL: &str = "ASKHAVA_STORAGE_BASE_URL";
-const ID_SECRET: &str = "ASKHAVA_ID_SECRET";
+const BASE_URL: &str = "LAFTLY_STORAGE_BASE_URL";
+const ID_SECRET: &str = "LAFTLY_ID_SECRET";
 /// How many request lines may wait for the background writer before new ones are dropped.
 const REQUEST_QUEUE: usize = 1024;
 /// How long the background writer waits for a connection and the insert of one request line.
@@ -71,8 +71,8 @@ pub struct OffDbStream<S> {
 }
 
 impl OffDbStream<LocalStorage> {
-    /// Reads `ASKHAVA_STORAGE_BASE_URL` (a `file://` stand-in directory in Phase 1, D-726) and
-    /// `ASKHAVA_ID_SECRET` from the pairs `Settings::from_pairs` took (SEC-002, SEC-032).
+    /// Reads `LAFTLY_STORAGE_BASE_URL` (a `file://` stand-in directory in Phase 1, D-726) and
+    /// `LAFTLY_ID_SECRET` from the pairs `Settings::from_pairs` took (SEC-002, SEC-032).
     ///
     /// # Errors
     ///
@@ -396,7 +396,7 @@ pub fn purge_request_log(root: &Path, now: Timestamp) -> std::io::Result<usize> 
 pub async fn schedule_verify(
     db: &mut PgConnection,
     now: Timestamp,
-) -> Result<(), askhava_core::api::TaskError> {
+) -> Result<(), laftly_core::api::TaskError> {
     let today = now.to_zoned(arizona()).date();
     for day in [Some(today), today.tomorrow().ok()].into_iter().flatten() {
         let run_at = day

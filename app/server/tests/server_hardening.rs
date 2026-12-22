@@ -1,14 +1,14 @@
 //! TD-SEC-55 (SEC-012) and TD-SEC-56 (SEC-016), T286, D-2208: a panicking route is answered
 //! 500 with the security headers, `no-store` and the request ID, naming no panic message, and the
-//! server keeps answering; `ASKHAVA_PUBLIC_BASE_URL` with a path stops start-up naming the key.
+//! server keeps answering; `LAFTLY_PUBLIC_BASE_URL` with a path stops start-up naming the key.
 //! Fake data only.
 
-use askhava_core::api::Settings;
-use askhava_server::{Hooks, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
 use axum::routing::get;
+use laftly_core::api::Settings;
+use laftly_server::{Hooks, build_router};
 use sqlx::postgres::PgPoolOptions;
 use tower::ServiceExt;
 
@@ -65,9 +65,9 @@ async fn td_sec_55_a_panicking_route_is_a_plain_500_and_the_server_keeps_answeri
 
 fn with_base(url: &str) -> Result<Settings, String> {
     let pairs = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
-        ("ASKHAVA_PUBLIC_BASE_URL", url),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
+        ("LAFTLY_PUBLIC_BASE_URL", url),
     ];
     Settings::from_pairs(pairs.map(|(k, v)| (k.to_owned(), v.to_owned())))
         .map_err(|e| e.to_string())
@@ -83,7 +83,7 @@ fn td_sec_56_a_base_url_with_a_path_stops_start_up() {
         "https://x.example/a/b",
     ] {
         let error = with_base(bad).expect_err(bad);
-        assert!(error.contains("ASKHAVA_PUBLIC_BASE_URL"), "{error}");
+        assert!(error.contains("LAFTLY_PUBLIC_BASE_URL"), "{error}");
         assert!(!error.contains("x.example"), "{error}");
     }
     let settings = with_base("https://x.example/").expect("a trailing slash only");

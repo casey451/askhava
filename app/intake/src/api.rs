@@ -1,4 +1,4 @@
-//! The public face of `askhava-intake`: everything other crates may call (D-481).
+//! The public face of `laftly-intake`: everything other crates may call (D-481).
 //!
 //! The first reply to a request (CON-001 to CON-004, CON-026, CON-027, CON-031): [`receive_text`]
 //! opens a request with its consent text, after the 911 text on a 911-list match, and hands every
@@ -281,8 +281,8 @@ pub async fn open_request_jobs(
 pub async fn home_numbers(
     db: &mut sqlx::PgConnection,
     min_jobs: u32,
-) -> Result<Option<askhava_quotes::api::HomeNumbers>, askhava_quotes::api::QuotesError> {
-    askhava_quotes::api::home_numbers(db, min_jobs).await
+) -> Result<Option<laftly_quotes::api::HomeNumbers>, laftly_quotes::api::QuotesError> {
+    laftly_quotes::api::home_numbers(db, min_jobs).await
 }
 
 #[cfg(test)]
@@ -317,7 +317,7 @@ mod tests {
 
     /// TD-PRIV-15 (PRIV-011): a delete in her portal reaches her own jobs only, never another
     /// homeowner's.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn only_her_own_jobs_are_named(pool: PgPool) {
         let mut db = pool.acquire().await.expect("db");
         let (her, other) = (Uuid::from_u128(7), Uuid::from_u128(8));

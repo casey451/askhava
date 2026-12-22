@@ -12,7 +12,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 use std::time::Duration;
 
-use askhava_adapters::api::StandInAi;
+use laftly_adapters::api::StandInAi;
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -207,7 +207,7 @@ async fn intake(
 
 /// TD-AI-14 (AI-023, AI-005): a `refusal` or `max_tokens` stop, an output that breaks the schema
 /// and an error each return the AI-off result; the 401 raises one owner alert a day.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn every_ending_returns_the_ai_off_result(pool: PgPool) {
     let config = AiConfig::from_pairs([]).unwrap();
     let broken = Step::Answer(
@@ -239,10 +239,10 @@ async fn every_ending_returns_the_ai_off_result(pool: PgPool) {
 
 /// TD-AI-13 (AI-024): every call record holds the model ID from the setting, the instruction
 /// version and the provider's request ID; the record is append-only for the app role.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn call_records_hold_model_instruction_version_and_request_id(pool: PgPool) {
     let config =
-        AiConfig::from_pairs([("ASKHAVA_AI_MODEL".to_owned(), "claude-test-9-9".to_owned())])
+        AiConfig::from_pairs([("LAFTLY_AI_MODEL".to_owned(), "claude-test-9-9".to_owned())])
             .unwrap();
     let outcome = intake(
         &pool,
@@ -262,7 +262,7 @@ async fn call_records_hold_model_instruction_version_and_request_id(pool: PgPool
     assert_eq!(row.request_id.as_deref(), Some("req_fake01"));
     assert_eq!(row.outcome, "ok");
     let mut tx = pool.begin().await.unwrap();
-    sqlx::query!("SET ROLE askhava_app")
+    sqlx::query!("SET ROLE laftly_app")
         .execute(&mut *tx)
         .await
         .unwrap();
@@ -276,7 +276,7 @@ async fn call_records_hold_model_instruction_version_and_request_id(pool: PgPool
 
 /// TD-AI-10 (AI-021): an unverified web-chat session makes zero adapter calls; the daily cap
 /// stops the next call and raises the alert once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn unverified_web_chat_and_the_daily_cap_make_no_call(pool: PgPool) {
     let config = AiConfig::from_pairs([(DAILY_CAP_KEY.to_owned(), "1".to_owned())]).unwrap();
     let none = Scripted::new([]);

@@ -16,10 +16,10 @@
 //! still self-paused with that same time and end, so a Resume, a later pause or a rule's pause
 //! first leaves it alone (`resume_self` does not clear `busy_until`, so the end alone could match).
 
-use askhava_core::api::{Claimed, HandlerError, NewTask, enqueue};
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::{Claimed, HandlerError, NewTask, enqueue};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use serde_json::json;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};

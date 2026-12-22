@@ -137,6 +137,14 @@
   "D-3080": {
    "by": "D-5214",
    "cut": "or Casey's dated written acceptance is recorded"
+  },
+  "D-1932": {
+   "by": "D-7316",
+   "cut": "internal identifiers (`askhava_*` crates, `ASKHAVA_*` keys, schema and database names) stay"
+  },
+  "D-3347": {
+   "by": "D-7316",
+   "cut": "**Internal identifiers stay** (crate names `askhava-*`, Rust paths, the roles `askhava_app` and `askhava_migrator`, schema and setting names, `ASKHAVA_*` environment keys, `X-Askhava-*` headers, `askhava.*` database settings and cookie names, `/srv/askhava`, the repository, CI job names, the build runner's name): renaming them is risk with no customer value."
   }
  }
 }

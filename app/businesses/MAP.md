@@ -1,11 +1,11 @@
-# `askhava-businesses` file map
+# `laftly-businesses` file map
 
 Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
 
 - `src/about_us.rs`: The "About us" line and the public business name screen.
 - `src/account_emails.rs`: The welcome and phone-stopped emails.
 - `src/active_count.rs`: The active businesses of one catalog category, category-wide.
-- `src/api.rs`: The public face of `askhava-businesses`: everything other crates may call.
+- `src/api.rs`: The public face of `laftly-businesses`: everything other crates may call.
 - `src/away_busy.rs`: A business's "Away until <time>" end.
 - `src/backup_address.rs`: Each person's backup notice address.
 - `src/capability.rs`: Sign-up capability setup.
@@ -24,7 +24,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/identity.rs`: The identity chain and automatic activation.
 - `src/join_date.rs`: The free first win's join facts from the sign-up row.
 - `src/leaving.rs`: Leaving the service and the optional reason.
-- `src/lib.rs`: Businesses (`askhava-businesses`, layer 4): each business account and the records matching reads.
+- `src/lib.rs`: Businesses (`laftly-businesses`, layer 4): each business account and the records matching reads.
 - `src/license_reapply.rs`: The daily license-map re-apply and the way back from a `no_covered_job_type` pause.
 - `src/license_standing.rs`: The unknown-license clock: warn, pause and resume on the ROC list.
 - `src/links.rs`: The business's own names and its Google and Yelp links, kept for its quote cards.

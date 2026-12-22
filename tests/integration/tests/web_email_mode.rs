@@ -10,21 +10,21 @@
 
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
-use askhava_calls::api::{Approval, Conditions, SAFETY_CALL_KIND, SafetySwitch};
-use askhava_intake::api::rules::{Check, check, safety_call_trigger};
-use askhava_intake::api::{SafetyCallAsk, enqueue_safety_call};
-use askhava_messaging::api::{
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
+use laftly_calls::api::{Approval, Conditions, SAFETY_CALL_KIND, SafetySwitch};
+use laftly_intake::api::rules::{Check, check, safety_call_trigger};
+use laftly_intake::api::{SafetyCallAsk, enqueue_safety_call};
+use laftly_messaging::api::{
     Audience, EmergencyFacts, LaunchChannel, Line, LineSendError, Lines, ModeError, NewText,
     NumberState, PAUSED_EMERGENCY_ALERT, Raised, Refusal, Relation, SendingNumber, To, TollFree,
     UpdateRoute, emergency_plan, enqueue, raise_emergency, send_on_line, update_route,
 };
-use askhava_ops::api::{Actor, Switch, set_switch};
-use askhava_picks::api::{CodeRoute, EmailFrom, Texting, code_route};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
+use laftly_ops::api::{Actor, Switch, set_switch};
+use laftly_picks::api::{CodeRoute, EmailFrom, Texting, code_route};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
@@ -206,7 +206,7 @@ impl SmsAdapter for FakeCarrier {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x52), &key(0x62), &url).expect("vault")
 }
 
@@ -229,7 +229,7 @@ async fn send(
         subject: &[Uuid::from_u128(job)],
         recipient,
         relation,
-        body: "Ask Hava: fake body",
+        body: "Laftly: fake body",
     };
     let id = enqueue(db, &secret, &new).await.expect("queued").0;
     send_on_line(db, (&secret, carrier, vault), all, (id, to), at(0)).await?;
@@ -245,7 +245,7 @@ async fn send(
 /// TD-TXT-08 property (TXT-021, TXT-022, TXT-035, OPS-003): over every state of both lines and
 /// the homeowner switch, each text the carrier receives comes from its audience's configured
 /// number and a closed line sends nothing; the owner's texting pause stops both lines.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_08_every_outbound_text_uses_the_configured_number(pool: PgPool) {
     let (carrier, vault) = (FakeCarrier::default(), vault());
     let mut db = pool.acquire().await.expect("connection");
@@ -316,7 +316,7 @@ fn td_txt_09_restored_by_twilio_stays_off_until_casey_switches_it_on() {
 /// on one call; a retry of the same message raises nothing more; a second message about the same
 /// emergency gets its alert and no call; a message before the suspension, a non-emergency and an
 /// open line get no call.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_09_suspended_smell_gas_alerts_and_calls_once(db: PgPool) {
     let mut db = db.acquire().await.expect("connection");
     let line = suspended();
@@ -345,7 +345,7 @@ async fn td_txt_09_suspended_smell_gas_alerts_and_calls_once(db: PgPool) {
 /// TD-TXT-09 (TXT-024, D-144, D-1808): texting switched off on a working number: the alert, the
 /// web chat, the banner, no call; restored by Twilio and waiting for Casey is still the
 /// suspension: a message sent then still gets the one call.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_09_switched_off_and_restored_waiting_for_casey(db: PgPool) {
     let mut db = db.acquire().await.expect("connection");
     let mut off = lines().homeowner;
@@ -363,7 +363,7 @@ async fn td_txt_09_switched_off_and_restored_waiting_for_casey(db: PgPool) {
 
 /// TD-TXT-09, L-2168: a second suspension before switch-on requires a fresh restore,
 /// but the same homeowner gets another safety call only after texting actually resumed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_09_repeat_suspension_keeps_the_call_limit_until_switch_on(db: PgPool) {
     let mut db = db.acquire().await.expect("connection");
     let mut line = suspended();
@@ -394,7 +394,7 @@ async fn td_txt_09_repeat_suspension_keeps_the_call_limit_until_switch_on(db: Pg
 /// TD-TXT-12 (TXT-024, CON-017, D-210, D-1808): with an email on file the email and exactly one
 /// call; from an opted-out number no call and no second alert: its critical alert is optout's
 /// `messaging.opted_out_emergency` on the same inbox row (`optout_flow.rs`, CON-017).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_12_email_and_one_call_but_none_to_an_opted_out_number(db: PgPool) {
     let mut db = db.acquire().await.expect("connection");
     let (words, facts) = case("there is smoke", 2, true, true);
@@ -426,7 +426,7 @@ async fn td_txt_12_email_and_one_call_but_none_to_an_opted_out_number(db: PgPool
 /// TD-TXT-16 (TXT-024, CALL-019, CALL-022, D-275): the setting off (the default): a 911-list
 /// message gets the email and no call; "AC died" no alert or safety text; the switch turns on
 /// only with an approval and every condition, and then the call goes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_16_no_call_while_the_setting_is_off(db: PgPool) {
     let mut db = db.acquire().await.expect("connection");
     let off = case("I smell gas", 1, true, SafetySwitch::off().is_on());

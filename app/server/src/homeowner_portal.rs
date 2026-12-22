@@ -62,35 +62,6 @@ use std::net::IpAddr;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use askhava_adapters::api::{
-    AdapterError, CodeChannel, IdempotencyKey, LocalStorage, TwilioConfig, VerifyAdapter,
-    twilio_clients,
-};
-use askhava_businesses::api::public_names;
-use askhava_core::api::{Clock, Environment, IdSecret, LinkToken, Settings, SystemClock};
-use askhava_intake::api::{
-    Admission, PhotoPress, card_went_out, consent_records, conversation, conversations_of_contact,
-    jobs_of_contact, photo_answer, photo_job_is_hers, press_photo,
-};
-use askhava_jobs::api::job_by_number;
-use askhava_messaging::api::{Language, PostalAddress, held_words};
-use askhava_portals::api::{
-    Acted, ButtonForm, CARD_FALLBACK_NAME, CookieJar, CsrfField, CsrfForm, DATA_CODE_ROUTE,
-    DATA_LINK_ROUTE, DATA_REQUEST_ROUTE, DOWNLOAD_ROUTE, DataRequestKind, DownloadOwner,
-    HOMEOWNER_CODE_ROUTE, HOMEOWNER_HOME_ROUTE, HOMEOWNER_SIGNIN_ROUTE, HeldItem, HomeFacts,
-    HomeownerError, LinkPage, LinkScreen, LinkSent, OnFile, PHOTO_UPLOAD_ROUTE, PortalScreen,
-    RequestError, Section, TEXTS_OFF_ROUTE, TOO_BIG_ERROR, UploadScreen, VERIFY_DAILY_THRESHOLD,
-    WebSecurity, admit_code_send, admit_code_try, confirm_data_link, confirm_request, csrf_matches,
-    csrf_token, current_session, data_link_page, download_file, ensure_pre_session, finish_sign_in,
-    homeowner_page, more_held_items, no_store, number_listed, open_data_link, open_request,
-    own_conversation_item, photo_upload_page, refuse_cross_site, resend_request_code,
-    security_event_client, send_request_link, send_sign_in_code, turn_texts_off, upload_screen,
-};
-use askhava_privacy::api::{
-    DEFAULT_MIN_SHORT_SIDE, HomeownerSessionProof, MAX_PHOTO_BYTES, PhotoError, PhotoSeal,
-    PhotoTaken, UsPhone, find_by_phone, issue_link, open_link, photo_path, prepare_upload,
-};
-use askhava_quotes::api::held_quotes;
 use axum::Router;
 use axum::body::Body;
 use axum::extract::{
@@ -104,6 +75,35 @@ use axum::middleware::{Next, from_fn, from_fn_with_state};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use jiff::Timestamp;
+use laftly_adapters::api::{
+    AdapterError, CodeChannel, IdempotencyKey, LocalStorage, TwilioConfig, VerifyAdapter,
+    twilio_clients,
+};
+use laftly_businesses::api::public_names;
+use laftly_core::api::{Clock, Environment, IdSecret, LinkToken, Settings, SystemClock};
+use laftly_intake::api::{
+    Admission, PhotoPress, card_went_out, consent_records, conversation, conversations_of_contact,
+    jobs_of_contact, photo_answer, photo_job_is_hers, press_photo,
+};
+use laftly_jobs::api::job_by_number;
+use laftly_messaging::api::{Language, PostalAddress, held_words};
+use laftly_portals::api::{
+    Acted, ButtonForm, CARD_FALLBACK_NAME, CookieJar, CsrfField, CsrfForm, DATA_CODE_ROUTE,
+    DATA_LINK_ROUTE, DATA_REQUEST_ROUTE, DOWNLOAD_ROUTE, DataRequestKind, DownloadOwner,
+    HOMEOWNER_CODE_ROUTE, HOMEOWNER_HOME_ROUTE, HOMEOWNER_SIGNIN_ROUTE, HeldItem, HomeFacts,
+    HomeownerError, LinkPage, LinkScreen, LinkSent, OnFile, PHOTO_UPLOAD_ROUTE, PortalScreen,
+    RequestError, Section, TEXTS_OFF_ROUTE, TOO_BIG_ERROR, UploadScreen, VERIFY_DAILY_THRESHOLD,
+    WebSecurity, admit_code_send, admit_code_try, confirm_data_link, confirm_request, csrf_matches,
+    csrf_token, current_session, data_link_page, download_file, ensure_pre_session, finish_sign_in,
+    homeowner_page, more_held_items, no_store, number_listed, open_data_link, open_request,
+    own_conversation_item, photo_upload_page, refuse_cross_site, resend_request_code,
+    security_event_client, send_request_link, send_sign_in_code, turn_texts_off, upload_screen,
+};
+use laftly_privacy::api::{
+    DEFAULT_MIN_SHORT_SIDE, HomeownerSessionProof, MAX_PHOTO_BYTES, PhotoError, PhotoSeal,
+    PhotoTaken, UsPhone, find_by_phone, issue_link, open_link, photo_path, prepare_upload,
+};
+use laftly_quotes::api::held_quotes;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -935,7 +935,7 @@ fn link_sent() -> Response {
 /// PRIV-031, OPS-036, D-5339: the answer when she has no confirmed update email: email help@
 /// from her own address, which opens a help request.
 fn email_help() -> Response {
-    let help = askhava_messaging::api::reply_to();
+    let help = laftly_messaging::api::reply_to();
     let line = format!(
         "Texts are off for your number, and we don't have a confirmed email for you. So we can't \
          send you a code or a link. Email <a href=\"mailto:{help}\">{help}</a> from your own \
@@ -1015,7 +1015,7 @@ pub const PHOTO_LINK_ROUTE: &str = "/photos/{token}";
 /// The room the upload's body limit leaves past `MAX_PHOTO_BYTES` for the form's own parts, so a
 /// file just over the limit reaches `prepare_upload` and gets the page's error (PRIV-025).
 const FORM_SLACK: usize = 64 * 1024;
-const STORAGE_BASE_URL: &str = "ASKHAVA_STORAGE_BASE_URL";
+const STORAGE_BASE_URL: &str = "LAFTLY_STORAGE_BASE_URL";
 
 /// The photo routes' keys (T674; PRIV-014, PRIV-023): the seal under `VAULT_KEY`, the photo
 /// storage and the `ID_SECRET` for storage keys and link tokens. No `Debug`: nothing prints.
@@ -1048,7 +1048,7 @@ impl PhotoParts {
     }
 }
 
-/// The photo parts from `VAULT_KEY`, `ASKHAVA_STORAGE_BASE_URL` and `ASKHAVA_ID_SECRET` in
+/// The photo parts from `VAULT_KEY`, `LAFTLY_STORAGE_BASE_URL` and `LAFTLY_ID_SECRET` in
 /// `pairs` (a blank value counts as unset); `None`, serving no upload and no photo link, when
 /// any of the three is absent.
 ///
@@ -1065,17 +1065,17 @@ where
         match name.as_str() {
             "VAULT_KEY" => key = Some(SecretString::from(value)),
             STORAGE_BASE_URL => base = Some(value.trim().to_owned()),
-            "ASKHAVA_ID_SECRET" => secret = Some(SecretString::from(value.trim().to_owned())),
+            "LAFTLY_ID_SECRET" => secret = Some(SecretString::from(value.trim().to_owned())),
             _ => {}
         }
     }
     let (Some(key), Some(base), Some(secret)) = (key, base, secret) else {
         return Ok(None);
     };
-    askhava_core::api::check_base_url(settings.environment(), STORAGE_BASE_URL, &base)
+    laftly_core::api::check_base_url(settings.environment(), STORAGE_BASE_URL, &base)
         .map_err(io::Error::other)?;
     let storage = LocalStorage::new(&base)
-        .map_err(|_| io::Error::other("invalid ASKHAVA_STORAGE_BASE_URL"))?;
+        .map_err(|_| io::Error::other("invalid LAFTLY_STORAGE_BASE_URL"))?;
     PhotoParts::new(&key, storage, secret).map(Some)
 }
 
@@ -1249,7 +1249,7 @@ async fn taken(
     let Ok(mut tx) = state.pool.begin().await else {
         return Err(Box::new(failed("connection")));
     };
-    let gate = askhava_intake::api::lock_photo_upload(&mut tx, her.contact(), job).await;
+    let gate = laftly_intake::api::lock_photo_upload(&mut tx, her.contact(), job).await;
     match gate {
         Ok(Some(true)) => store_upload((state, photos), tx, job, prepared).await,
         Ok(Some(false)) => Err(Box::new(card_out())),
@@ -1340,12 +1340,12 @@ async fn store_upload(
     (state, photos): (&Portal, &PhotoParts),
     mut tx: sqlx::Transaction<'_, sqlx::Postgres>,
     job: Uuid,
-    prepared: askhava_privacy::api::PreparedPicture,
+    prepared: laftly_privacy::api::PreparedPicture,
 ) -> Result<UploadScreen, Box<Response>> {
     let now = state.clock.now();
     let keys = (&photos.seal, &photos.storage, &photos.id_secret);
     let taken =
-        askhava_privacy::api::store_prepared_picture(&mut tx, keys, job, prepared, now).await;
+        laftly_privacy::api::store_prepared_picture(&mut tx, keys, job, prepared, now).await;
     let taken = taken.map_err(|_| Box::new(failed("photo upload")))?;
     let PhotoTaken::Stored(photo) = taken else {
         return Ok(upload_screen(taken, String::new));
@@ -1459,7 +1459,7 @@ async fn download_answer(state: &Portal, jar: &CookieJar) -> Result<Response, Bo
         .into_iter()
         .map(|(at, words)| item(contact, Section::Messages, at, words));
     items.extend(messages);
-    let file = askhava_portals::api::download_file_for_contact(contact, &items);
+    let file = laftly_portals::api::download_file_for_contact(contact, &items);
     Ok(json_file(file))
 }
 

@@ -3,7 +3,7 @@
 //! The host restarts a service only when its process exits, so each process watches itself: every
 //! 10 seconds `web` checks a database round trip and `worker` that round trip and a new pass of its
 //! claim loop (`core::api::ClaimTick`). When the check has failed without a break for
-//! `ASKHAVA_LIVENESS_LIMIT_SECS` (180 by default), the watch ends with an error and the binary
+//! `LAFTLY_LIVENESS_LIMIT_SECS` (180 by default), the watch ends with an error and the binary
 //! exits non-zero, so the On Failure policy restarts it. One good check resets the clock
 //! ([`FailClock`]). The error and its one log line name no value.
 
@@ -12,13 +12,13 @@ use std::io;
 use std::sync::Arc;
 use std::time::Duration;
 
-use askhava_core::api::{ClaimTick, Worker};
+use laftly_core::api::{ClaimTick, Worker};
 use sqlx::PgPool;
 use tokio::sync::oneshot;
 use tokio::time::Instant;
 
 /// The setting for how long a liveness check may fail before the process exits (OPS-049).
-pub const LIMIT_KEY: &str = "ASKHAVA_LIVENESS_LIMIT_SECS";
+pub const LIMIT_KEY: &str = "LAFTLY_LIVENESS_LIMIT_SECS";
 const DEFAULT_LIMIT_SECS: u64 = 180;
 /// How often the watch checks.
 const EVERY: Duration = Duration::from_secs(10);
@@ -36,7 +36,7 @@ impl Default for LivenessLimit {
 }
 
 impl LivenessLimit {
-    /// Reads `ASKHAVA_LIVENESS_LIMIT_SECS` (150 to 3,600; unset is 180) from `pairs` (OPS-049).
+    /// Reads `LAFTLY_LIVENESS_LIMIT_SECS` (150 to 3,600; unset is 180) from `pairs` (OPS-049).
     /// The floor outlasts one 120-second handler run plus a check, when no tick moves (D-4224).
     ///
     /// # Errors

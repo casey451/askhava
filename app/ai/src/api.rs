@@ -1,4 +1,4 @@
-//! The public face of `askhava-ai`: everything other crates may call (D-481).
+//! The public face of `laftly-ai`: everything other crates may call (D-481).
 //!
 //! [`read_intake`] reads one scrubbed request through the AI adapter once the AI-008 gate
 //! ([`ai_mode`], [`set_ai_switch`]) allows it (AI-001, AI-005, AI-008, AI-010, AI-013, AI-021,
@@ -11,7 +11,7 @@
 //! summary while AI quote summaries are off (AI-006, PICK-003, D-373). Nothing here sends a text,
 //! moves money, releases a detail or chooses a recipient (AI-006).
 
-use askhava_privacy::api::ScrubbedText;
+use laftly_privacy::api::ScrubbedText;
 use sqlx::PgConnection;
 
 pub use crate::budget::{
@@ -49,12 +49,12 @@ pub use crate::writing::{
 ///
 /// [`AiError::Database`] when the catalog cannot be read.
 pub async fn open_trades(db: &mut PgConnection) -> Result<OpenTrades, AiError> {
-    let codes = askhava_catalog::api::enabled_categories(db)
+    let codes = laftly_catalog::api::enabled_categories(db)
         .await
         .map_err(|_| AiError::Database)?;
     let mut entries = Vec::with_capacity(codes.len());
     for code in codes {
-        let category = askhava_catalog::api::category(db, &code)
+        let category = laftly_catalog::api::category(db, &code)
             .await
             .map_err(|_| AiError::Database)?;
         if let Some(category) = category.filter(|c| c.enabled) {

@@ -52,16 +52,16 @@ jobs:
       postgres:
         image: postgres:16@sha256:1beaa3084eee2676f20a9cd9928f0bf2c5bf674f8e49f81017912183d377c61c
         env:
-          POSTGRES_USER: askhava_ci
+          POSTGRES_USER: laftly_ci
           POSTGRES_HOST_AUTH_METHOD: trust
-          POSTGRES_DB: askhava_ci
+          POSTGRES_DB: laftly_ci
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U askhava_ci"
+          --health-cmd "pg_isready -U laftly_ci"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      DATABASE_URL: postgres://askhava_ci@localhost:5432/askhava_ci
+      DATABASE_URL: postgres://laftly_ci@localhost:5432/laftly_ci
       SQLX_OFFLINE: "true"
       GITLEAKS_VERSION: "8.28.0"
       GITLEAKS_SHA256: "a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb"
@@ -86,15 +86,15 @@ jobs:
           test "$(find sources -type f | wc -l)" -eq "$(wc -l < kit/sources.sha256)"
           echo "sources/ matches kit/sources.sha256"
 
-      - name: Database roles the migrations grant to (askhava_app, askhava_migrator; D-092, D-491)
+      - name: Database roles the migrations grant to (laftly_app, laftly_migrator; D-092, D-491)
         run: |
-          # askhava_ci is the service's superuser and runs the migrations here; the two application roles
-          # exist so GRANTs resolve, and askhava_ci is a member of both so tests can SET ROLE (T012 owns the
+          # laftly_ci is the service's superuser and runs the migrations here; the two application roles
+          # exist so GRANTs resolve, and laftly_ci is a member of both so tests can SET ROLE (T012 owns the
           # Railway bootstrap, scripts/bootstrap_roles.sql, which creates the same roles with LOGIN).
-          for role in askhava_app askhava_migrator; do
+          for role in laftly_app laftly_migrator; do
             psql "$DATABASE_URL" -qtc "SELECT 1 FROM pg_roles WHERE rolname = '${role}'" | grep -q 1 \
               || psql "$DATABASE_URL" -qc "CREATE ROLE ${role} NOLOGIN"
-            psql "$DATABASE_URL" -qc "GRANT ${role} TO askhava_ci" >/dev/null
+            psql "$DATABASE_URL" -qc "GRANT ${role} TO laftly_ci" >/dev/null
           done
 
       - name: Secret scan (gitleaks, working tree)
@@ -368,7 +368,7 @@ jobs:
           if [ -f Cargo.toml ]; then
             # The binaries' own dependency graph builds with the lockfile (D-481, D-488).
             echo "CI_BUILD_SERVER_START $(date -u +%FT%TZ)"
-            time cargo build -p askhava-server --locked
+            time cargo build -p laftly-server --locked
             echo "CI_TEST_COMPILE_START $(date -u +%FT%TZ)"
             time cargo test --workspace --locked --no-run --timings
             echo "CI_TEST_EXEC_START $(date -u +%FT%TZ)"
@@ -424,16 +424,16 @@ jobs:
       postgres:
         image: postgres:16@sha256:1beaa3084eee2676f20a9cd9928f0bf2c5bf674f8e49f81017912183d377c61c
         env:
-          POSTGRES_USER: askhava_ci
+          POSTGRES_USER: laftly_ci
           POSTGRES_HOST_AUTH_METHOD: trust
-          POSTGRES_DB: askhava_ci
+          POSTGRES_DB: laftly_ci
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U askhava_ci"
+          --health-cmd "pg_isready -U laftly_ci"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      DATABASE_URL: postgres://askhava_ci@localhost:5432/askhava_ci
+      DATABASE_URL: postgres://laftly_ci@localhost:5432/laftly_ci
       SQLX_OFFLINE: "true"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -472,13 +472,13 @@ jobs:
           if [ "$rust" = true ] && proven "Lint and slow tests" rust; then rust=false; fi
           echo "rust=$rust" >> "$GITHUB_OUTPUT"; echo "rust=$rust"
 
-      - name: Database roles the migrations grant to (askhava_app, askhava_migrator; D-092, D-491)
+      - name: Database roles the migrations grant to (laftly_app, laftly_migrator; D-092, D-491)
         if: steps.changes.outputs.rust == 'true'
         run: |
-          for role in askhava_app askhava_migrator; do
+          for role in laftly_app laftly_migrator; do
             psql "$DATABASE_URL" -qtc "SELECT 1 FROM pg_roles WHERE rolname = '${role}'" | grep -q 1 \
               || psql "$DATABASE_URL" -qc "CREATE ROLE ${role} NOLOGIN"
-            psql "$DATABASE_URL" -qc "GRANT ${role} TO askhava_ci" >/dev/null
+            psql "$DATABASE_URL" -qc "GRANT ${role} TO laftly_ci" >/dev/null
           done
 
       - name: Rust toolchain (the pinned release from rust-toolchain.toml)
@@ -602,16 +602,16 @@ jobs:
       postgres:
         image: postgres:16@sha256:1beaa3084eee2676f20a9cd9928f0bf2c5bf674f8e49f81017912183d377c61c
         env:
-          POSTGRES_USER: askhava_ci
+          POSTGRES_USER: laftly_ci
           POSTGRES_HOST_AUTH_METHOD: trust
-          POSTGRES_DB: askhava_ci
+          POSTGRES_DB: laftly_ci
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U askhava_ci"
+          --health-cmd "pg_isready -U laftly_ci"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      DATABASE_URL: postgres://askhava_ci@localhost:5432/askhava_ci
+      DATABASE_URL: postgres://laftly_ci@localhost:5432/laftly_ci
       SQLX_OFFLINE: "true"
       # Branch mode needs a nightly. It is used to measure only, pinned by date; builds and tests use the
       # stable release in rust-toolchain.toml (D-453, D-694). Moving the date is a decision.
@@ -656,13 +656,13 @@ jobs:
           if [ "$rust" = true ] && proven "Coverage" rust; then rust=false; fi
           echo "rust=$rust" >> "$GITHUB_OUTPUT"
 
-      - name: Database roles the migrations grant to (askhava_app, askhava_migrator; D-092, D-491)
+      - name: Database roles the migrations grant to (laftly_app, laftly_migrator; D-092, D-491)
         if: steps.changes.outputs.rust == 'true'
         run: |
-          for role in askhava_app askhava_migrator; do
+          for role in laftly_app laftly_migrator; do
             psql "$DATABASE_URL" -qtc "SELECT 1 FROM pg_roles WHERE rolname = '${role}'" | grep -q 1 \
               || psql "$DATABASE_URL" -qc "CREATE ROLE ${role} NOLOGIN"
-            psql "$DATABASE_URL" -qc "GRANT ${role} TO askhava_ci" >/dev/null
+            psql "$DATABASE_URL" -qc "GRANT ${role} TO laftly_ci" >/dev/null
           done
 
       - name: Rust toolchain (the pinned release from rust-toolchain.toml, selected before the cache key is made)
@@ -731,7 +731,7 @@ jobs:
         run: |
           # The two trybuild drivers are left out: their .stderr files are tied to the stable rustc (D-488).
           time cargo "+$NIGHTLY" llvm-cov --workspace --locked --branch --json --summary-only \
-            --exclude askhava-security --exclude askhava-recovery-tests \
+            --exclude laftly-security --exclude laftly-recovery-tests \
             --ignore-filename-regex '(/tests/|/bin/)' --output-path "$RUNNER_TEMP/coverage.json"
 
       - name: Compare with tests/coverage_floor.json and refuse a lowered floor (D-694)
@@ -746,7 +746,7 @@ jobs:
   e2e:
     # The journeys of docs/test-design.md section 5 (BUILD_BRIEF.md:476, T173, D-481). Playwright's
     # globalSetup (tests/e2e/webserver.ts, T227) builds `server` and `worker` with
-    # askhava-core/test-control (a no-op after the build step below), runs `server migrate`, starts
+    # laftly-core/test-control (a no-op after the build step below), runs `server migrate`, starts
     # stand_ins/server.py on 127.0.0.1:4010 and both binaries. The stand-in server is a Python process,
     # not an image, so globalSetup starts it rather than `services:`; Postgres and stripe-mock are
     # services, each pinned by digest (SEC-021, SEC-045). Any failed assertion fails this job and so Ci.
@@ -758,20 +758,20 @@ jobs:
       postgres:
         image: postgres:16@sha256:1beaa3084eee2676f20a9cd9928f0bf2c5bf674f8e49f81017912183d377c61c
         env:
-          POSTGRES_USER: askhava_ci
+          POSTGRES_USER: laftly_ci
           POSTGRES_HOST_AUTH_METHOD: trust
-          POSTGRES_DB: askhava_ci
+          POSTGRES_DB: laftly_ci
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U askhava_ci"
+          --health-cmd "pg_isready -U laftly_ci"
           --health-interval 5s --health-timeout 5s --health-retries 10
       stripe-mock:
         image: stripe/stripe-mock:v0.206.0@sha256:aeb96b83e87a893d2ac005e363ac01ffa6e59a5ad85b49c155dfc9129de02e78
         ports:
           - 12111:12111
     env:
-      DATABASE_URL: postgres://askhava_ci@localhost:5432/askhava_ci
+      DATABASE_URL: postgres://laftly_ci@localhost:5432/laftly_ci
       SQLX_OFFLINE: "true"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -810,13 +810,13 @@ jobs:
           if [ "$run" = true ] && proven "E2e" run; then run=false; fi
           echo "run=$run" >> "$GITHUB_OUTPUT"; echo "run=$run"
 
-      - name: Database roles the migrations grant to (askhava_app, askhava_migrator; D-092, D-491)
+      - name: Database roles the migrations grant to (laftly_app, laftly_migrator; D-092, D-491)
         if: steps.changes.outputs.run == 'true'
         run: |
-          for role in askhava_app askhava_migrator; do
+          for role in laftly_app laftly_migrator; do
             psql "$DATABASE_URL" -qtc "SELECT 1 FROM pg_roles WHERE rolname = '${role}'" | grep -q 1 \
               || psql "$DATABASE_URL" -qc "CREATE ROLE ${role} NOLOGIN"
-            psql "$DATABASE_URL" -qc "GRANT ${role} TO askhava_ci" >/dev/null
+            psql "$DATABASE_URL" -qc "GRANT ${role} TO laftly_ci" >/dev/null
           done
 
       - name: Rust toolchain (the pinned release from rust-toolchain.toml)
@@ -834,7 +834,7 @@ jobs:
       - name: Build server and worker with test-control (never the release build, SEC-035)
         if: steps.changes.outputs.run == 'true'
         run: |
-          cargo build -p askhava-server --bins --locked --features askhava-core/test-control
+          cargo build -p laftly-server --bins --locked --features laftly-core/test-control
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: steps.changes.outputs.run == 'true'
@@ -868,7 +868,7 @@ jobs:
           # install-deps is tried three times, and if the mirrors stay down the step goes on with the runner
           # image's own libraries, but only once Chromium is proven to launch and render a page below.
           printf '%s\n' 'Acquire::Retries "2";' 'Acquire::http::Timeout "20";' 'Acquire::https::Timeout "20";' \
-            'DPkg::Lock::Timeout "120";' | sudo tee /etc/apt/apt.conf.d/99-askhava-bounded >/dev/null
+            'DPkg::Lock::Timeout "120";' | sudo tee /etc/apt/apt.conf.d/99-laftly-bounded >/dev/null
           if [ "$CACHE_HIT" != "true" ]; then
             npx playwright install chromium
           fi
@@ -889,7 +889,7 @@ jobs:
             (async () => {
               const browser = await chromium.launch();
               const page = await browser.newPage();
-              await page.setContent('<p>Ask Hava</p>');
+              await page.setContent('<p>Laftly</p>');
               await browser.close();
             })().catch((err) => { console.error(err); process.exit(1); });
           "
@@ -921,7 +921,7 @@ jobs:
         if: steps.changes.outputs.run == 'true'
         timeout-minutes: 10
         run: |
-          cargo test -p askhava-security --locked --test perf_db_route --test control_router_absent --features askhava-core/test-control
+          cargo test -p laftly-security --locked --test perf_db_route --test control_router_absent --features laftly-core/test-control
 
       - name: Performance report (lab figures; warns only, never fails Ci, D-3292)
         if: steps.changes.outputs.run == 'true'

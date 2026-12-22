@@ -19,10 +19,10 @@
 //! listed: a sole CANCEL or CANCELAR still pauses her live jobs and withdraws a waiting pick as
 //! `on_opt_out` does, but queues no `intake.opted_out_live_job`.
 
-use askhava_core::api::sha256_hex;
-use askhava_messaging::api::{NewText, Relation, enqueue, render};
-use askhava_ops::api::Actor;
-use askhava_picks::api::withdraw_paused;
+use laftly_core::api::sha256_hex;
+use laftly_messaging::api::{NewText, Relation, enqueue, render};
+use laftly_ops::api::Actor;
+use laftly_picks::api::withdraw_paused;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};

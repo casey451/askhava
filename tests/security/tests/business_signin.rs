@@ -11,25 +11,25 @@ use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_businesses::api::{Acting, Roles, add_member, add_owner, create, remove_member};
-use askhava_core::api::{Claimed, ManualClock, brand};
-use askhava_portals::api::{
-    BUSINESS_SESSION_LIFE, CookieJar, LINK_LIFE, LINKS_PER_LIFE, Need, PortalsError, Realm,
-    SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn, SignInAddress, SignInMail, business_principal,
-    may_confirm, run_member_removed, signin_form, signin_open, signin_post, signin_request,
-    start_session,
-};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{HeaderMap, HeaderValue, Request, header};
 use axum::routing::get;
 use jiff::{SignedDuration, Timestamp};
+use laftly_businesses::api::{Acting, Roles, add_member, add_owner, create, remove_member};
+use laftly_core::api::{Claimed, ManualClock, brand};
+use laftly_portals::api::{
+    BUSINESS_SESSION_LIFE, CookieJar, LINK_LIFE, LINKS_PER_LIFE, Need, PortalsError, Realm,
+    SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn, SignInAddress, SignInMail, business_principal,
+    may_confirm, run_member_removed, signin_form, signin_open, signin_post, signin_request,
+    start_session,
+};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 
 /// The two sign-in routes over `state`, as the composition merges them (D-1724, D-1728).
 fn signin_app(state: SignIn<FakeMail>) -> Router {
@@ -255,7 +255,7 @@ async fn use_link(w: &World, browser: &mut Browser, link: &str) -> (String, Vec<
 
 /// TD-SEC-01: the link works once, opening it uses nothing, and the session lasts 30 days in the
 /// business realm, scoped to the member's own business.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_01_link_is_single_use_and_signs_in_for_30_days(pool: PgPool) {
     let w = world(&pool).await;
     let link = ask(&w, "owner@x.example").await;
@@ -271,7 +271,7 @@ async fn td_sec_01_link_is_single_use_and_signs_in_for_30_days(pool: PgPool) {
     assert!(
         cookies
             .iter()
-            .any(|c| c.starts_with("__Host-askhava-session=") && c.contains(&age))
+            .any(|c| c.starts_with("__Host-laftly-session=") && c.contains(&age))
     );
     let mut db = pool.acquire().await.expect("db");
     let who = business_principal(&mut db, &browser.jar(), start())
@@ -304,7 +304,7 @@ async fn td_sec_01_link_is_single_use_and_signs_in_for_30_days(pool: PgPool) {
 }
 
 /// TD-SEC-01: a link works up to 15 minutes and not at 15 minutes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_01_link_stops_at_15_minutes(pool: PgPool) {
     let w = world(&pool).await;
     let first = ask(&w, "owner@x.example").await;
@@ -323,7 +323,7 @@ async fn td_sec_01_link_stops_at_15_minutes(pool: PgPool) {
 
 /// TD-SEC-01: an address on file for no one gets the same reply and no email; at most
 /// `LINKS_PER_LIFE` links go to one member in 15 minutes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_01_no_account_hint_and_links_are_capped(pool: PgPool) {
     let w = world(&pool).await;
     assert!(ask(&w, "nobody@z.example").await.is_empty());
@@ -336,7 +336,7 @@ async fn td_sec_01_no_account_hint_and_links_are_capped(pool: PgPool) {
 
 /// TD-SEC-01, PICK-033: a "Cards and quotes" member signs in as their own person and may not
 /// Confirm; an owner session is never a business principal (SEC-006).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_01_roles_and_realms_scope_every_route(pool: PgPool) {
     let w = world(&pool).await;
     let link = ask(&w, "crew@x.example").await;
@@ -368,7 +368,7 @@ async fn td_sec_01_roles_and_realms_scope_every_route(pool: PgPool) {
 
 /// TD-CALL-07, TD-BIZ-06's sessions case (SEC-004, SEC-024): removing a member ends their
 /// sessions at once and voids their unused links; the handler is safe to run twice.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_07_removing_a_member_ends_their_sessions(pool: PgPool) {
     let w = world(&pool).await;
     let used = ask(&w, "crew@x.example").await;
@@ -411,7 +411,7 @@ async fn td_call_07_removing_a_member_ends_their_sessions(pool: PgPool) {
 
 /// TD-A11Y-02: a failed submit is titled "Error: ", puts a focused summary first, keeps the value
 /// and never disables the button.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_a11y_02_a_failed_submit_keeps_the_value(pool: PgPool) {
     let w = world(&pool).await;
     let (page, _) = Browser::default()
@@ -464,7 +464,7 @@ impl SignInMail for SlowMail {
 
 /// L-0201 (SEC-004, SEC-026): on-file and unknown addresses answer together, and a slow mail send
 /// does not hold the reply.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn l0201_slow_send_does_not_mark_on_file_addresses(pool: PgPool) {
     let w = world(&pool).await;
     let clock = Arc::new(ManualClock::new(start()));
@@ -506,7 +506,7 @@ async fn l0201_slow_send_does_not_mark_on_file_addresses(pool: PgPool) {
 
 /// D-7606: a link-only test's reply waits for a send slower than the served reply window, so a test
 /// that reads the link next finds it on a stalled runner.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn d7606_a_link_only_reply_waits_for_a_slow_send(pool: PgPool) {
     let w = world(&pool).await;
     let clock = Arc::new(ManualClock::new(start()));
@@ -560,7 +560,7 @@ impl SignInMail for FailingMail {
 
 /// L-0201 (SEC-004, SEC-026): a failed link send still answers the same sent page as an unknown
 /// address, so a 500 does not reveal which emails are on file.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn l0201_send_failure_keeps_the_same_sent_page(pool: PgPool) {
     let w = world(&pool).await;
     let clock = Arc::new(ManualClock::new(start()));

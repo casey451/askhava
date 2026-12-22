@@ -6,7 +6,7 @@
 //! only words them. Windows, all ending at `now`: the last 7 days for text and email rates, the
 //! OPS-037 medians and 6-hour share, payment errors and AI errors; the Arizona day and month for
 //! sending-limit use; the Arizona month for the share of cards that ended without a quote; the last
-//! `spot_check_every_days` days (`ASKHAVA_SPOT_CHECK_EVERY_DAYS`, default 30) for the OPS-009
+//! `spot_check_every_days` days (`LAFTLY_SPOT_CHECK_EVERY_DAYS`, default 30) for the OPS-009
 //! spot-check of [`SPOT_CHECK_CARDS`] random cards, each shown with only the owner card view's
 //! fields (card, job, trade, send time). No business-call rate (D-331, D-344).
 //!
@@ -20,15 +20,15 @@
 //! beside it; "Not yet recorded" before the first. A GET: reads only, writes nothing.
 
 use askama::Template;
-use askhava_ai::api::ai_figures;
-use askhava_core::api::arizona_time;
-use askhava_messaging::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_ai::api::ai_figures;
+use laftly_core::api::arizona_time;
+use laftly_messaging::api::{
     EmailFigures, PerAudience, TextFigures, email_figures, emails_sent, notice_timing, text_figures,
 };
-use askhava_ops::api::{BACKUP_EXPORT_FAILED_ACTION, BACKUP_EXPORTED_ACTION, latest_audit};
-use askhava_payments::api::payment_errors;
-use askhava_quotes::api::{SpotCard, card_figures, spot_check_cards};
-use jiff::{SignedDuration, Timestamp};
+use laftly_ops::api::{BACKUP_EXPORT_FAILED_ACTION, BACKUP_EXPORTED_ACTION, latest_audit};
+use laftly_payments::api::payment_errors;
+use laftly_quotes::api::{SpotCard, card_figures, spot_check_cards};
 use sqlx::PgConnection;
 
 use crate::owner_portal::OwnerToolError;
@@ -46,7 +46,7 @@ pub const UPTIME_HISTORY_URL: &str = "https://dashboard.uptimerobot.com/monitors
 /// or a hash (SEC-002, SEC-036, OPS-008, D-492, D-3844).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SecretLine {
-    /// The setting's name, such as `ASKHAVA_STRIPE_SECRET_KEY`.
+    /// The setting's name, such as `LAFTLY_STRIPE_SECRET_KEY`.
     pub name: String,
     /// The variable is set.
     pub present: bool,
@@ -73,14 +73,14 @@ pub struct AccountIds {
 /// (OPS-008, OPS-009, D-3753, D-4280).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HealthInputs {
-    /// `ASKHAVA_EMAIL_DAILY_LIMIT` (OPS-004).
+    /// `LAFTLY_EMAIL_DAILY_LIMIT` (OPS-004).
     pub email_daily_limit: u64,
-    /// `ASKHAVA_EMAIL_MONTHLY_LIMIT` (OPS-004).
+    /// `LAFTLY_EMAIL_MONTHLY_LIMIT` (OPS-004).
     pub email_monthly_limit: u64,
     /// OPS-037's quote limit; [`DEFAULT_QUOTED_WITHIN`] by default.
     pub quoted_within: SignedDuration,
-    /// `ASKHAVA_SPOT_CHECK_EVERY_DAYS` (OPS-009): `Settings::spot_check_every_days`, default
-    /// [`askhava_core::api::DEFAULT_SPOT_CHECK_EVERY_DAYS`] (D-4625).
+    /// `LAFTLY_SPOT_CHECK_EVERY_DAYS` (OPS-009): `Settings::spot_check_every_days`, default
+    /// [`laftly_core::api::DEFAULT_SPOT_CHECK_EVERY_DAYS`] (D-4625).
     pub spot_check_every_days: u32,
     /// How long the web process has run.
     pub web_up_for: SignedDuration,
@@ -388,7 +388,7 @@ pub async fn owner_health_page(
     inputs: &HealthInputs,
     now: Timestamp,
 ) -> Result<String, OwnerToolError> {
-    if !(1..=askhava_core::api::MAX_SPOT_CHECK_EVERY_DAYS).contains(&inputs.spot_check_every_days) {
+    if !(1..=laftly_core::api::MAX_SPOT_CHECK_EVERY_DAYS).contains(&inputs.spot_check_every_days) {
         return Err(OwnerToolError::Refused);
     }
     let w = windows(now, inputs.spot_check_every_days).map_err(|_| OwnerToolError::Refused)?;

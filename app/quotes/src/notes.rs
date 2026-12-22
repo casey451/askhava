@@ -12,8 +12,8 @@
 
 use std::future::Future;
 
-use askhava_core::api::{brand, fold_text};
-use askhava_privacy::api::{CommonWords, Known, NameMemory, ScrubbedText, scrub};
+use laftly_core::api::{brand, fold_text};
+use laftly_privacy::api::{CommonWords, Known, NameMemory, ScrubbedText, scrub};
 
 use crate::intake::{Bounce, text_bounce};
 

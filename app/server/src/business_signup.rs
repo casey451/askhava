@@ -4,7 +4,7 @@
 //! [`ServedSignUp`] holds the sign-up routes `build_router` merges through
 //! `RouterParts::with_sign_up`, each without a session. `GET` [`SIGNUP_ROUTE`] sets the
 //! pre-session `__Host-` cookie (`ensure_pre_session`), puts that cookie's CSRF token in the form
-//! (SEC-042) and seals the form's shown channels for that token with `ASKHAVA_ID_SECRET`
+//! (SEC-042) and seals the form's shown channels for that token with `LAFTLY_ID_SECRET`
 //! (`sealed_signup_page`), so a later post can prove the wording it saw; the E-SIGN box is never
 //! ticked on the served form (CON-019). The category list is the stored switched-on categories,
 //! labelled by the shipped class map (`stored_category_list`, BIZ-021); the fee box comes from the
@@ -73,64 +73,6 @@ use std::net::IpAddr;
 use std::pin::Pin;
 use std::sync::{Arc, LazyLock};
 
-use askhava_adapters::api::{
-    AdapterError, Charge, CodeChannel, EmailAdapter, IdempotencyKey, LicenseLists, LicenseRecords,
-    PaymentIntent, PaymentsAdapter, ResendEmail, StripePayments, TwilioConfig, VerifyAdapter,
-    twilio_clients,
-};
-use askhava_businesses::api::{
-    Acting, InboxAnswer, ServiceArea, confirm_mailbox, email_check as inbox_facts, join_facts,
-    record_inbox_answer, save_signup_area, send_sample_card, service_area, signup_mailbox,
-    start_signup_check,
-};
-use askhava_businesses::api::{
-    BusinessesError, Known, TradeOffer, business_names, offer_for, save_capability,
-};
-use askhava_businesses::api::{
-    ConsentChannel, ContactKind, Flag, MaskedContact, NameRefusal, RecordFound, SignUpForm,
-    SignupError, SignupRecord, SignupSettings, Step, business as stored_business, check_code,
-    check_stored_signup, next_step, number_is_old, record_match, save_business_name, screen_names,
-    send_code_pooled, signup_progress, signup_record, stored_category_list, stored_enabled,
-    waiting_on_record,
-};
-use askhava_businesses::api::{
-    GuardedOpener, LinkOpener, LinkRefusal, ReviewLinks, ReviewSite, check_links,
-};
-use askhava_catalog::api::category as catalog_category;
-use askhava_catalog::api::{Catalog, parse as parse_catalog, service_area_towns};
-use askhava_core::api::{
-    Clock, Environment, IdSecret, LinkKind, LinkSalt, Settings, SystemClock, TEST_CONTROL_COMPILED,
-    brand, link_token,
-};
-use askhava_intake::api::{Admission, Key, Limit, admit_with};
-use askhava_licensing::api::{
-    Agency, CityRecord, ClassMap, DailyCheck, ImportError, PestAttestation, check_license,
-    record_pest_attestation, record_typed_agency_number,
-};
-use askhava_messaging::api::{MailboxCodeSender, SendingNumber};
-use askhava_ops::api::Actor;
-use askhava_picks::api::{ConfirmSettings, WindowRules};
-use askhava_portals::api::{
-    AreaEntered, CODE_SEND_ROUTE, ChannelPost, CodeProblem, CookieJar, Entered,
-    IDENTITY_CHECK_ROUTE, LETTER_ROUTE, NUMBER_OLD_ROUTE, PageLanguage, Parts, SIGNUP_FORM_ROUTE,
-    SIGNUP_ROUTE, Screen, SecurityEvent, SecurityEventKind, SignupConsent, SignupRefusal,
-    admit_security_event, admit_sign_up, csrf_matches, csrf_token, ensure_pre_session, fee_numbers,
-    is_cross_site, record_security_event, refusal_problem, sealed_signup_page,
-    security_event_client, send_sign_in_link_pooled, submit_stored_signup,
-};
-use askhava_portals::api::{
-    CAPABILITY_ROUTE, CapabilityPage, CapabilityProblem, CapabilityStep, CapabilityValues,
-    capability_page,
-};
-use askhava_portals::api::{
-    CODE_SENDS_PER_IP, CsrfField, CsrfForm, DoneFacts, EMAIL_CHECK_ROUTE, EMAIL_RESEND_ROUTE,
-    MailApp, SERVICE_AREA_ROUTE, SIGNIN_ROUTE, SignInAddress, WebSecurity, business_principal,
-    done_facts, email_check_page, no_store as no_store_layer, refuse_cross_site,
-};
-use askhava_privacy::api::{
-    BusinessContactError, BusinessPurpose, Vault, mailbox_for, normalize_phone,
-    read_business_mailbox,
-};
 use axum::Router;
 use axum::extract::{FromRef, FromRequest, Query, Request, State};
 use axum::http::header::{CACHE_CONTROL, HOST, HeaderValue, LOCATION, RETRY_AFTER, SET_COOKIE};
@@ -139,6 +81,64 @@ use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use jiff::Timestamp;
+use laftly_adapters::api::{
+    AdapterError, Charge, CodeChannel, EmailAdapter, IdempotencyKey, LicenseLists, LicenseRecords,
+    PaymentIntent, PaymentsAdapter, ResendEmail, StripePayments, TwilioConfig, VerifyAdapter,
+    twilio_clients,
+};
+use laftly_businesses::api::{
+    Acting, InboxAnswer, ServiceArea, confirm_mailbox, email_check as inbox_facts, join_facts,
+    record_inbox_answer, save_signup_area, send_sample_card, service_area, signup_mailbox,
+    start_signup_check,
+};
+use laftly_businesses::api::{
+    BusinessesError, Known, TradeOffer, business_names, offer_for, save_capability,
+};
+use laftly_businesses::api::{
+    ConsentChannel, ContactKind, Flag, MaskedContact, NameRefusal, RecordFound, SignUpForm,
+    SignupError, SignupRecord, SignupSettings, Step, business as stored_business, check_code,
+    check_stored_signup, next_step, number_is_old, record_match, save_business_name, screen_names,
+    send_code_pooled, signup_progress, signup_record, stored_category_list, stored_enabled,
+    waiting_on_record,
+};
+use laftly_businesses::api::{
+    GuardedOpener, LinkOpener, LinkRefusal, ReviewLinks, ReviewSite, check_links,
+};
+use laftly_catalog::api::category as catalog_category;
+use laftly_catalog::api::{Catalog, parse as parse_catalog, service_area_towns};
+use laftly_core::api::{
+    Clock, Environment, IdSecret, LinkKind, LinkSalt, Settings, SystemClock, TEST_CONTROL_COMPILED,
+    brand, link_token,
+};
+use laftly_intake::api::{Admission, Key, Limit, admit_with};
+use laftly_licensing::api::{
+    Agency, CityRecord, ClassMap, DailyCheck, ImportError, PestAttestation, check_license,
+    record_pest_attestation, record_typed_agency_number,
+};
+use laftly_messaging::api::{MailboxCodeSender, SendingNumber};
+use laftly_ops::api::Actor;
+use laftly_picks::api::{ConfirmSettings, WindowRules};
+use laftly_portals::api::{
+    AreaEntered, CODE_SEND_ROUTE, ChannelPost, CodeProblem, CookieJar, Entered,
+    IDENTITY_CHECK_ROUTE, LETTER_ROUTE, NUMBER_OLD_ROUTE, PageLanguage, Parts, SIGNUP_FORM_ROUTE,
+    SIGNUP_ROUTE, Screen, SecurityEvent, SecurityEventKind, SignupConsent, SignupRefusal,
+    admit_security_event, admit_sign_up, csrf_matches, csrf_token, ensure_pre_session, fee_numbers,
+    is_cross_site, record_security_event, refusal_problem, sealed_signup_page,
+    security_event_client, send_sign_in_link_pooled, submit_stored_signup,
+};
+use laftly_portals::api::{
+    CAPABILITY_ROUTE, CapabilityPage, CapabilityProblem, CapabilityStep, CapabilityValues,
+    capability_page,
+};
+use laftly_portals::api::{
+    CODE_SENDS_PER_IP, CsrfField, CsrfForm, DoneFacts, EMAIL_CHECK_ROUTE, EMAIL_RESEND_ROUTE,
+    MailApp, SERVICE_AREA_ROUTE, SIGNIN_ROUTE, SignInAddress, WebSecurity, business_principal,
+    done_facts, email_check_page, no_store as no_store_layer, refuse_cross_site,
+};
+use laftly_privacy::api::{
+    BusinessContactError, BusinessPurpose, Vault, mailbox_for, normalize_phone,
+    read_business_mailbox,
+};
 use secrecy::{ExposeSecret, SecretString};
 use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;
@@ -149,10 +149,10 @@ use super::business_portal::business_texting_on;
 use super::business_signin::{NoVerify, SignInMailer};
 
 /// TXT-035, D-3881: the business line's own sending number, read from the pairs (the last wins).
-const BUSINESS_NUMBER: &str = "ASKHAVA_BUSINESS_NUMBER";
+const BUSINESS_NUMBER: &str = "LAFTLY_BUSINESS_NUMBER";
 
 /// SEC-019, D-3641: the cookie binding a browser to its sign-up: `<sign-up ID>.<salt>.<MAC>`.
-pub const SIGNUP_COOKIE: &str = "__Host-askhava-signup";
+pub const SIGNUP_COOKIE: &str = "__Host-laftly-signup";
 
 /// The binding cookie's life: 30 days, so the wait for an identity letter fits (D-3641).
 const SIGNUP_COOKIE_SECS: i64 = 30 * 24 * 60 * 60;
@@ -168,7 +168,7 @@ pub const SIGNUP_EMAIL_CODES_PER_BUSINESS: Limit =
 /// What the form `POST` calls besides the pool (T459), each built from settings by
 /// [`ServedSignUp::from_settings`].
 pub struct StartAdapters {
-    /// `ASKHAVA_ID_SECRET` as text: `submit_stored_signup`'s idempotency key input (SEC-018).
+    /// `LAFTLY_ID_SECRET` as text: `submit_stored_signup`'s idempotency key input (SEC-018).
     pub id_secret: SecretString,
     /// The vault for the sign-up mailbox (D-3262) and the text phone's link (`ContactDirectory`);
     /// `None` in dev and CI without keys, where the form `POST` stores nothing.
@@ -176,7 +176,7 @@ pub struct StartAdapters {
     /// The Stripe client for the customer (BIZ-001); `None` in dev and CI without it, where
     /// `customer_ready` stays false for `ensure_customer` to retry.
     pub stripe: Option<StripePayments>,
-    /// The license records on `ASKHAVA_LICENSE_BASE_URL` (D-2954); `None` in dev and CI without
+    /// The license records on `LAFTLY_LICENSE_BASE_URL` (D-2954); `None` in dev and CI without
     /// it, where every record read is unreadable.
     pub records: Option<LicenseLists>,
     /// The saved-sign-up screen's list delay (BIZ-026).
@@ -388,14 +388,14 @@ impl ServedSignUp {
         Self(routes.merge(inbox_routes(inbox_pool)))
     }
 
-    /// The part `main` passes to `build_router`: `ASKHAVA_ID_SECRET`, the Confirm window, the
+    /// The part `main` passes to `build_router`: `LAFTLY_ID_SECRET`, the Confirm window, the
     /// vault, the Stripe client, the license records and the Verify client from `pairs` (D-2954,
     /// D-3055, TXT-038).
     ///
     /// # Errors
     ///
-    /// A missing or weak `ASKHAVA_ID_SECRET`; a bad setting; in test or live a missing vault,
-    /// Stripe, Twilio or `ASKHAVA_LICENSE_BASE_URL` setting. Never a value.
+    /// A missing or weak `LAFTLY_ID_SECRET`; a bad setting; in test or live a missing vault,
+    /// Stripe, Twilio or `LAFTLY_LICENSE_BASE_URL` setting. Never a value.
     pub fn from_settings<I>(pool: PgPool, pairs: I) -> io::Result<Self>
     where
         I: IntoIterator<Item = (String, String)>,
@@ -442,9 +442,9 @@ impl ServedSignUp {
         let pairs: Vec<(String, String)> = pairs.into_iter().collect();
         let raw = pairs
             .iter()
-            .find(|(k, v)| k == "ASKHAVA_ID_SECRET" && !v.trim().is_empty())
+            .find(|(k, v)| k == "LAFTLY_ID_SECRET" && !v.trim().is_empty())
             .map(|(_, v)| SecretString::from(v.trim().to_owned()))
-            .ok_or_else(|| io::Error::other("missing ASKHAVA_ID_SECRET"))?;
+            .ok_or_else(|| io::Error::other("missing LAFTLY_ID_SECRET"))?;
         let secret = IdSecret::new(1, raw.clone()).map_err(io::Error::other)?;
         let confirm = ConfirmSettings::from_pairs(pairs.clone()).map_err(io::Error::other)?;
         let mail = match mail {
@@ -487,7 +487,7 @@ fn start_adapters(
             Environment::Dev | Environment::Ci => None,
             Environment::Test | Environment::Live => {
                 return Err(io::Error::other(
-                    "the sign-up needs ASKHAVA_LICENSE_BASE_URL",
+                    "the sign-up needs LAFTLY_LICENSE_BASE_URL",
                 ));
             }
         },
@@ -522,7 +522,7 @@ pub fn provider_mail(pairs: &[(String, String)]) -> io::Result<SignupMail> {
     let code = provider.as_ref().map(|p| {
         let keys = (p.secret().clone(), p.client().clone());
         MailboxCodeSender::new(keys.0, keys.1, p.postal(), p.daily_limit())
-            .map_err(|_| io::Error::other("setting ASKHAVA_POSTAL_ADDRESS has an invalid value"))
+            .map_err(|_| io::Error::other("setting LAFTLY_POSTAL_ADDRESS has an invalid value"))
     });
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
     let link = SignInMailer::<ResendEmail>::new(clock, vault.clone(), link);
@@ -2181,8 +2181,8 @@ impl Form {
     }
 }
 
-use askhava_businesses::api::same_pending_signup;
-use askhava_licensing::api::{bound_roc_number, latest_check_active, normalise_license_number};
+use laftly_businesses::api::same_pending_signup;
+use laftly_licensing::api::{bound_roc_number, latest_check_active, normalise_license_number};
 
 /// How a sign-up form arrived: the page asked for, the browser's cookies and when.
 type Visit<'a> = (Asked<'a>, CookieJar, Timestamp);
@@ -2312,7 +2312,7 @@ impl Form {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use askhava_portals::api::save_checked_links;
+    use laftly_portals::api::save_checked_links;
 
     fn pairs(names: &[&str]) -> Vec<(String, String)> {
         names
@@ -2468,7 +2468,7 @@ mod tests {
 
     /// TD-BIZ-32, D-6167: a save error is reported, never ignored (the sign-up then answers the
     /// bare failure with no cookie); both blank saves nothing and passes.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_biz_32_a_link_save_error_is_never_ignored(pool: PgPool) {
         let mut db = pool.acquire().await.expect("connection");
         let unknown = Uuid::from_u128(0x916);

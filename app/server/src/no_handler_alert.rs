@@ -25,14 +25,14 @@
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, OnceLock};
 
-use askhava_core::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::{
     Clock, Environment, HandlerError, NewTask, Registry, TaskError, dead_without_handler, enqueue,
     enqueue_if_idle, take_dead_day,
 };
-use askhava_ops::api::{
+use laftly_ops::api::{
     Actor, AuditEntry, Change, Severity, audit_once, is_code_name, raise_alert_once,
 };
-use jiff::{SignedDuration, Timestamp};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;
@@ -117,10 +117,10 @@ pub async fn run_check(
         return Ok(());
     }
     // OPS-004: a failure in one family must not prevent the other alerts.
-    let safety = askhava_calls::api::recover_safety_key_alerts(&mut conn).await;
-    let deletes = askhava_messaging::api::recover_body_delete_alerts(&mut conn).await;
-    let photos = askhava_privacy::api::recover_photo_delete_alerts(&mut conn).await;
-    let dials = askhava_calls::api::recover_safety_dials(&mut conn, now).await;
+    let safety = laftly_calls::api::recover_safety_key_alerts(&mut conn).await;
+    let deletes = laftly_messaging::api::recover_body_delete_alerts(&mut conn).await;
+    let photos = laftly_privacy::api::recover_photo_delete_alerts(&mut conn).await;
+    let dials = laftly_calls::api::recover_safety_dials(&mut conn, now).await;
     let dead = dead_without_handler(&mut conn)
         .await
         .map_err(|_| DB_FAILED)?;

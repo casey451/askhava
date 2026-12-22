@@ -8,16 +8,16 @@
 //! agency is refused by the unique index, and each stored license has one audit row naming the
 //! agency, never the number. All names and numbers are fake.
 
-use askhava_businesses::api::{BusinessesError, Known, create, holding};
-use askhava_integration::set_app_role;
-use askhava_licensing::api::{
+use jiff::Timestamp;
+use jiff::civil::date;
+use laftly_businesses::api::{BusinessesError, Known, create, holding};
+use laftly_integration::set_app_role;
+use laftly_licensing::api::{
     Agency, CityListStanding, CityRecord, ClassMap, HolderError, HolderParts, PestAttestation,
     PestRecordCategory, check_license, import_city_list, import_roc_list, record_agency_license,
     record_pest_attestation,
 };
-use askhava_ops::api::Actor;
-use jiff::Timestamp;
-use jiff::civil::date;
+use laftly_ops::api::Actor;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -48,7 +48,7 @@ async fn business(conn: &mut PgConnection, trades: &[&str]) -> Uuid {
 
 async fn app(pool: &sqlx::PgPool) -> sqlx::pool::PoolConnection<sqlx::Postgres> {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     conn
 }
 
@@ -68,7 +68,7 @@ fn assert_empty_except_agencies(parts: &HolderParts, agencies: &[Agency]) {
 
 /// TD-LIC-29 (LIC-012, LIC-047, LIC-048): a pest attester reads back its number and the
 /// wood-destroying category only; a homeowner's report pauses it; nothing else is held.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_29_pest_attester_reads_back_its_attestation(pool: sqlx::PgPool) {
     let mut conn = app(&pool).await;
     let id = business(&mut conn, &["pest_control"]).await;
@@ -95,7 +95,7 @@ async fn td_lic_29_pest_attester_reads_back_its_attestation(pool: sqlx::PgPool) 
 
 /// TD-LIC-29 (LIC-015, LIC-016): a certified inspector and a septage hauler each hold exactly
 /// their agency; the pest agency and a blank or over-long number are refused as agency records.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_29_inspector_and_hauler_hold_exactly_their_agency(pool: sqlx::PgPool) {
     let mut conn = app(&pool).await;
     let inspector = business(&mut conn, &["home_inspection"]).await;
@@ -124,7 +124,7 @@ async fn td_lic_29_inspector_and_hauler_hold_exactly_their_agency(pool: sqlx::Pg
 
 /// TD-LIC-29 (LIC-006, LIC-043, CARD-001): an R-37 business reads its class from the latest ROC
 /// list by its number, or by its latest daily check's number; the map covers plumbing for it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_29_r_37_business_reads_its_classes(pool: sqlx::PgPool) {
     let mut conn = app(&pool).await;
     let id = business(&mut conn, &["plumbing_repair"]).await;
@@ -168,7 +168,7 @@ ROC900040,R-11,Active,2018-06-01\n";
 
 /// D-2743 (LIC-007, CARD-015): an Inactive class is never held: a number with only an Inactive
 /// class holds no class and covers nothing, and a mixed number holds only its Active class.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_inactive_roc_class_is_never_held(pool: sqlx::PgPool) {
     let mut conn = app(&pool).await;
     let id = business(&mut conn, &["plumbing_repair"]).await;
@@ -190,7 +190,7 @@ async fn an_inactive_roc_class_is_never_held(pool: sqlx::PgPool) {
 
 /// D-2744 (CARD-015): once the business has a daily check, its checked number wins over a
 /// different number from the caller; before any check the caller's number is read.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_daily_checked_number_wins_over_the_callers(pool: sqlx::PgPool) {
     let mut conn = app(&pool).await;
     let id = business(&mut conn, &["plumbing_repair"]).await;
@@ -216,7 +216,7 @@ async fn the_daily_checked_number_wins_over_the_callers(pool: sqlx::PgPool) {
 
 /// TD-LIC-29 (LIC-011, LIC-019): a city-list business that chose Handyman reads as a matched
 /// handyman with nothing else.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_29_city_list_handyman_reads_matched_and_handyman(pool: sqlx::PgPool) {
     let mut conn = app(&pool).await;
     let id = business(&mut conn, &["handyman", "house_cleaning"]).await;
@@ -245,7 +245,7 @@ async fn td_lic_29_city_list_handyman_reads_matched_and_handyman(pool: sqlx::PgP
 
 /// TD-LIC-29: a business with no rows, no sign-up row and no list reads as an empty holder; an
 /// unknown business is refused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_29_no_rows_read_as_an_empty_holder(pool: sqlx::PgPool) {
     let mut conn = app(&pool).await;
     let id = create(&mut conn, false, now()).await.expect("business");
@@ -261,7 +261,7 @@ async fn td_lic_29_no_rows_read_as_an_empty_holder(pool: sqlx::PgPool) {
 /// TD-LIC-29 (LIC-047): a second attestation or agency license for the same business and agency
 /// is refused by the unique index and replaces nothing; each stored one has one audit row that
 /// names the agency, never the number (PRIV-028).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_29_a_second_license_for_one_agency_is_refused(pool: sqlx::PgPool) {
     let mut conn = app(&pool).await;
     let id = business(&mut conn, &["pest_control", "home_inspection"]).await;

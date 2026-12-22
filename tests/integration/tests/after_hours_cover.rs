@@ -11,20 +11,20 @@
 
 use std::collections::BTreeSet;
 
-use askhava_businesses::api::{
+use jiff::Timestamp;
+use laftly_businesses::api::{
     AFTER_HOURS_OFF_KIND, Acting, Capability, CapabilityAnswers, Checks, EMERGENCY_YES_LIFE, Event,
     JobTypeChoice, LargestJob, OFF_REMOVED, OfferRow, Roles, SwitchError, SwitchState, TradeOffer,
     add_member, add_owner, apply, covered_night_count, create, record_alert_answer,
     save_capability, send_emergency_test, set_after_hours, set_emergency_emails, set_job_types,
     set_towns, suspend_after_hours, switch_state,
 };
-use askhava_integration::wait_for_lock_waiters;
-use askhava_ops::api::Actor;
-use askhava_portals::api::{
+use laftly_integration::wait_for_lock_waiters;
+use laftly_ops::api::Actor;
+use laftly_portals::api::{
     AfterHoursBox, SUSPENDED_LINE, SwitchStep, after_hours_line, emergency_switch_page_with_box,
     held_back_link, post_step,
 };
-use jiff::Timestamp;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -121,7 +121,7 @@ async fn night(db: &mut PgConnection, at: Timestamp) -> u32 {
 
 /// TD-BIZ-47 (BIZ-007, INT-033): a capability save with after-hours yes and nobody covering
 /// leaves the tick false, says the answer was held back and links to the switch page.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_47_signup_yes_with_nobody_covering_is_held_back(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let [owner, _] = business(&mut db, 0x4700).await;
@@ -156,7 +156,7 @@ async fn td_biz_47_signup_yes_with_nobody_covering_is_held_back(pool: PgPool) {
 
 /// TD-BIZ-47 (BIZ-007): with an owner who has the switch on, a sent test and a current Yes, the
 /// sign-up's after-hours yes is ticked and the business counts at night.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_47_signup_yes_with_a_covering_owner_ticks(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let [owner, _] = business(&mut db, 0x4710).await;
@@ -188,7 +188,7 @@ async fn td_biz_47_signup_yes_with_a_covering_owner_ticks(pool: PgPool) {
 
 /// TD-BIZ-47 (BIZ-007, INT-033, D-2008): suspend, untick, re-tick leaves the business suspended
 /// and out of the night count until a new Yes, after which it counts.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_47_untick_and_retick_keeps_a_suspension_until_a_new_yes(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let [owner, _] = business(&mut db, 0x4720).await;
@@ -227,7 +227,7 @@ async fn covered_owner(db: &mut PgConnection) -> Acting {
 
 /// BIZ-007, L-2773: force the business update to fail after the switch write.
 /// Yes, No and switch-off must each leave the original answer and business intact.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn failed_after_hours_update_rolls_back_switch_and_answer(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let owner = covered_owner(&mut db).await;
@@ -284,7 +284,7 @@ async fn removal_effects(db: &mut PgConnection, owner: Acting) -> (i64, i64) {
 
 /// L-0336, BIZ-007: failure at the last write must roll back the switch, tick and audit.
 /// Retrying from the page removes cover once, even when the owner repeats the POST.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn failed_owner_notice_rolls_back_last_switch_off(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let owner = covered_owner(&mut db).await;
@@ -326,7 +326,7 @@ async fn failed_owner_notice_rolls_back_last_switch_off(pool: PgPool) {
 
 /// BIZ-007, INT-033: a Yes waiting on a later suspension cannot clear it.
 /// Only a subsequent qualifying Yes restores the count.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn delayed_yes_cannot_clear_a_newer_suspension(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let owner = covered_owner(&mut db).await;
@@ -357,7 +357,7 @@ async fn delayed_yes_cannot_clear_a_newer_suspension(pool: PgPool) {
 
 /// BIZ-007, BIZ-042: a subsequent No waits for the qualifying Yes and removes
 /// the last covering answer and tick together.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn no_after_a_qualifying_yes_removes_the_last_cover(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let owner = covered_owner(&mut db).await;
@@ -388,7 +388,7 @@ async fn no_after_a_qualifying_yes_removes_the_last_cover(pool: PgPool) {
 /// TD-BIZ-47 (BIZ-007): the switch page's after-hours step is refused before the owner's Yes,
 /// listing the steps still missing, and ticks once it is in; a "Cards and quotes" member gets no
 /// box and is refused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_47_switch_page_ticks_only_after_the_owners_yes(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let [owner, cards] = business(&mut db, 0x4730).await;
@@ -432,7 +432,7 @@ async fn td_biz_47_switch_page_ticks_only_after_the_owners_yes(pool: PgPool) {
 /// TD-BIZ-47 (BIZ-007, INT-033, D-3239): a suspended business that is still ticked sees the
 /// suspended line on the switch page, never that it is taking emergency jobs at night; a new Yes
 /// ends the suspension and the page says it is taking them again.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_47_switch_page_says_a_suspended_business_is_not_taking_jobs(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let [owner, _] = business(&mut db, 0x4740).await;
@@ -520,7 +520,7 @@ fn td_biz_47_write_pages_for_axe() {
 /// leaves the business ticked with nobody covering. The business row is held while the tick
 /// starts and the owner turns the switch off; once it is released the tick is refused, or the
 /// switch-off's recheck removes it and queues the owner's email.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_47_a_tick_racing_the_last_switch_off_leaves_no_uncovered_tick(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let [owner, _] = business(&mut db, 0x4730).await;

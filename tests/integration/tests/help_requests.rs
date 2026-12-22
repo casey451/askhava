@@ -4,31 +4,31 @@
 
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
-use askhava_core::api::{Claimed, Environment, ManualClock, brand};
-use askhava_intake::api::rules::Settings as IntakeSettings;
-use askhava_intake::api::{
-    CHARGE_QUESTION, business_help, help_answered, help_follow_up, note_help, receive_help_email,
-    run_help_request_opened,
-};
-use askhava_messaging::api::{
-    DailyLimit, HELP_NOTICE_KIND, HELP_PAGE_PATH, HelpNotice, HelpSender, MailboxKind, help_lines,
-    run_help_notice, sender_add,
-};
-use askhava_ops::api::{
-    HelpOpened, add_owner_reply, help_request, open_help_requests, set_help_closed,
-};
-use askhava_portals::api::{ChargeAsked, HELP_REQUEST_KIND, ask_about_charge};
-use askhava_privacy::api::{
-    CommonWords, EmailContext, InboundWords, Known, NameMemory, ScrubbedText, SignedDelivery,
-    Vault, cut_problem_words, read_inbound_email, scrub,
-};
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
+use laftly_core::api::{Claimed, Environment, ManualClock, brand};
+use laftly_intake::api::rules::Settings as IntakeSettings;
+use laftly_intake::api::{
+    CHARGE_QUESTION, business_help, help_answered, help_follow_up, note_help, receive_help_email,
+    run_help_request_opened,
+};
+use laftly_messaging::api::{
+    DailyLimit, HELP_NOTICE_KIND, HELP_PAGE_PATH, HelpNotice, HelpSender, MailboxKind, help_lines,
+    run_help_notice, sender_add,
+};
+use laftly_ops::api::{
+    HelpOpened, add_owner_reply, help_request, open_help_requests, set_help_closed,
+};
+use laftly_portals::api::{ChargeAsked, HELP_REQUEST_KIND, ask_about_charge};
+use laftly_privacy::api::{
+    CommonWords, EmailContext, InboundWords, Known, NameMemory, ScrubbedText, SignedDelivery,
+    Vault, cut_problem_words, read_inbound_email, scrub,
+};
 use secrecy::SecretString;
 use serde_json::Value;
 use sha1::Sha1;
@@ -156,7 +156,7 @@ fn td_ops_20_leak_scan_ignores_only_the_link() {
 /// TD-OPS-11, TD-OPS-20: a business's "why was I charged?" at 02:10 is one email to the alert
 /// address at once, with the subject, a reply-by time, one owner link and no phone, email, street
 /// or personal name; nothing is texted.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_11_td_ops_20_one_scrubbed_email_at_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (business, inbox) = (Uuid::from_u128(0xb1), Uuid::from_u128(0x1b1));
@@ -189,7 +189,7 @@ async fn td_ops_11_td_ops_20_one_scrubbed_email_at_once(pool: PgPool) {
 }
 
 /// TD-OPS-11: 02:50 joins the 02:10 request with no new email; 03:11 is a new one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_11_joins_within_the_hour_and_opens_after(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let business = Uuid::from_u128(0xb2);
@@ -206,7 +206,7 @@ async fn td_ops_11_joins_within_the_hour_and_opens_after(pool: PgPool) {
 }
 
 /// TD-OPS-11: the 11th notification of a day waits for the 9:00 push.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_11_the_eleventh_of_a_day_waits_for_the_push(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let mut last = None;
@@ -240,7 +240,7 @@ async fn td_ops_11_the_eleventh_of_a_day_waits_for_the_push(pool: PgPool) {
 
 /// TD-OPS-22: open requests list with their due dates for the digest; a request still open at
 /// its due time is in the push; the owner's reply, close and reopen keep references only.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_22_open_requests_with_due_dates(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let at = az(10, 0);
@@ -329,7 +329,7 @@ async fn seed_job(db: &mut PgConnection, contact: Uuid, job: Uuid) {
 
 /// TD-OPS-11, CON-034: HELP only records its time; her follow-up opens the request with her
 /// job's number, status, trade and town and the message scrubbed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_11_a_homeowner_follow_up_after_help(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (contact, job) = (Uuid::from_u128(0xc1), Uuid::from_u128(0xd1));
@@ -396,7 +396,7 @@ async fn quote_notice(db: &mut PgConnection, contact: Uuid) -> String {
 }
 
 /// OPS-036, PRIV-030: keep the first available number and amounts without business text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn help_quotes_skip_closed_rows_and_omit_names(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (contact, job) = (Uuid::from_u128(0xc1), Uuid::from_u128(0xd1));
@@ -412,7 +412,7 @@ async fn help_quotes_skip_closed_rows_and_omit_names(pool: PgPool) {
     .await
     .expect("closed quotes");
     assert_eq!(
-        askhava_quotes::api::help_quote_summary(&mut db, job)
+        laftly_quotes::api::help_quote_summary(&mut db, job)
             .await
             .expect("history"),
         "none available"
@@ -430,7 +430,7 @@ async fn help_quotes_skip_closed_rows_and_omit_names(pool: PgPool) {
 }
 
 /// OPS-036: even a SQL error in the optional read must leave the HELP transaction usable.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn help_survives_quote_read_failure(pool: PgPool) {
     let mut tx = pool.begin().await.expect("inbound");
     let (contact, job) = (Uuid::from_u128(0xc1), Uuid::from_u128(0xd1));
@@ -451,7 +451,7 @@ async fn help_survives_quote_read_failure(pool: PgPool) {
 }
 
 /// TD-OPS-11: "Ask about a charge" from an action page opens one help request with one notice.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_11_ask_about_a_charge_opens_one_request(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let job = Uuid::from_u128(0xd2);
@@ -516,7 +516,7 @@ async fn td_ops_11_ask_about_a_charge_opens_one_request(pool: PgPool) {
 }
 
 /// OPS-036: the daily limit counts by Arizona day: ten at 23:5x leave 00:01 notified.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_11_the_limit_resets_at_arizona_midnight(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let mut last = None;
@@ -539,7 +539,7 @@ async fn td_ops_11_the_limit_resets_at_arizona_midnight(pool: PgPool) {
 
 /// OPS-036, D-4278: a second message while the first request's transaction is open waits for
 /// it, then joins it: two at once never open two requests for one asker.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_11_two_at_once_open_one_request(pool: PgPool) {
     let business = Uuid::from_u128(0xb5);
     let mut first = pool.begin().await.expect("tx");
@@ -567,11 +567,11 @@ async fn td_ops_11_two_at_once_open_one_request(pool: PgPool) {
     assert_eq!(joined, HelpOpened::Joined(request));
 }
 
-fn signed_email(text: &str, dmarc: &str) -> askhava_privacy::api::InboundEmail {
+fn signed_email(text: &str, dmarc: &str) -> laftly_privacy::api::InboundEmail {
     let key = b"fake-resend-signing-key";
     let secret = SecretString::from(format!("whsec_{}", STANDARD.encode(key)));
     let vkey = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid:5432/askhava");
+    let url = SecretString::from("postgres://laftly_app@db.invalid:5432/laftly");
     let vault = Vault::new(&vkey(0x31), &vkey(0x41), &url).expect("vault");
     let body = serde_json::to_vec(&serde_json::json!({"type": "email.received", "data": {
         "from": "fake.sender@example.com", "text": text,
@@ -612,7 +612,7 @@ fn signed_email(text: &str, dmarc: &str) -> askhava_privacy::api::InboundEmail {
 
 /// TD-PRIV-11: a signed help email's sentinel body is kept only in `privacy.message_body`
 /// (never in an `ops` row) and is gone at day 31; a DMARC failure opens nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_11_a_help_email_body_stays_in_privacy(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let at = Timestamp::now();
@@ -646,7 +646,7 @@ const TOKEN: &str = "fake_twilio_auth_token";
 
 fn hooks(pool: &PgPool) -> Arc<Webhooks> {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Arc::new(Webhooks {
         pool: pool.clone(),
         clock: Arc::new(ManualClock::new(az(2, 0))),
@@ -703,7 +703,7 @@ async fn text(h: &Arc<Webhooks>, n: u32, from: &str, said: &str) -> StatusCode {
 
 /// CON-034, OPS-036 through the route: HELP records its time and notifies nobody, and her
 /// follow-up's notification names the HELP reply as the last text sent to her.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_11_route_help_records_its_time(pool: PgPool) {
     let h = hooks(&pool);
     assert_eq!(text(&h, 1, "+19285550161", "HELP").await, StatusCode::OK);
@@ -730,7 +730,7 @@ async fn td_ops_11_route_help_records_its_time(pool: PgPool) {
 
 /// TD-OPS-11 through the route: a linked business's "cargo incorrecto" opens one request with
 /// one notification.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_11_route_business_text_opens_one_request(pool: PgPool) {
     let h = hooks(&pool);
     let (business, phone) = (Uuid::from_u128(0xb8), "+19285550162");
@@ -750,7 +750,7 @@ async fn td_ops_11_route_business_text_opens_one_request(pool: PgPool) {
 
 /// L-0505, OPS-032, OPS-036: hold only the reminder write. The owner can
 /// retry a failed close or reopen and get exactly one transition.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_22_request_and_reminder_roll_back_together(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let at = az(10, 0);
@@ -771,7 +771,7 @@ async fn td_ops_22_request_and_reminder_roll_back_together(pool: PgPool) {
             .expect("block push writes");
         assert!(matches!(
             set_help_closed(&mut db, request, (close, at)).await,
-            Err(askhava_ops::api::OpsError::Database)
+            Err(laftly_ops::api::OpsError::Database)
         ));
         lock.rollback().await.expect("unlock");
         assert_help_state(&mut db, request, !close, before).await;
@@ -856,9 +856,9 @@ impl EmailAdapter for HelpProbe {
 }
 
 /// OPS-036, PRIV-030, D-7418, L-2158: hold the scrubbed request and retry with the same key.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn help_releases_the_only_connection_during_delivery(pool: PgPool) {
-    use askhava_core::api::Ran;
+    use laftly_core::api::Ran;
 
     let one = sqlx::postgres::PgPoolOptions::new()
         .max_connections(1)
@@ -949,10 +949,10 @@ async fn queue_help_history_texts(db: &mut PgConnection, contact: Uuid) {
 }
 
 /// OPS-036, D-4276, L-2153: only template metadata for this contact reaches HELP.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn last_queued_template_across_text_and_email(pool: PgPool) {
-    use askhava_messaging::api::last_text;
-    use askhava_ops::api::Asker;
+    use laftly_messaging::api::last_text;
+    use laftly_ops::api::Asker;
 
     let mut db = pool.acquire().await.expect("conn");
     let contact = Uuid::from_u128(0xf101);
@@ -1015,7 +1015,7 @@ async fn assert_help_history(db: &mut PgConnection, contact: Uuid) {
 
 /// L-2156: one real HELP task and a local provider that refuses the first attempt.
 async fn help_provider_result(pool: &PgPool, first_status: u16) {
-    use askhava_core::api::Ran;
+    use laftly_core::api::Ran;
 
     let mut db = pool.acquire().await.expect("seed");
     let who = (Uuid::from_u128(0x1b1), Uuid::from_u128(0xb1));
@@ -1064,7 +1064,7 @@ async fn help_provider_result(pool: &PgPool, first_status: u16) {
 }
 
 async fn assert_help_delivery(pool: &PgPool, status: &str, alerts: i64) {
-    use askhava_messaging::api::{HELP_EMAIL_TEMPLATE, REFUSED_ALERT};
+    use laftly_messaging::api::{HELP_EMAIL_TEMPLATE, REFUSED_ALERT};
     let rows: Vec<(String, i64)> = sqlx::query_as(
         "SELECT e.status, (SELECT count(*) FROM ops.alert a WHERE a.kind = $1 AND a.subject_id = e.id)
          FROM messaging.email_outbox e WHERE e.template_id = $2",
@@ -1077,17 +1077,17 @@ async fn assert_help_delivery(pool: &PgPool, status: &str, alerts: i64) {
     assert_eq!(rows, [(status.to_owned(), alerts)]);
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn help_provider_400_ends_the_task_even_on_replay(pool: PgPool) {
     help_provider_result(&pool, 400).await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn help_provider_422_ends_the_task_even_on_replay(pool: PgPool) {
     help_provider_result(&pool, 422).await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn help_provider_500_still_retries(pool: PgPool) {
     help_provider_result(&pool, 500).await;
 }

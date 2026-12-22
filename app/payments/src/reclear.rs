@@ -47,7 +47,7 @@ pub async fn reclear_release(
 mod tests {
     use std::path::{Path, PathBuf};
 
-    use askhava_privacy::api::ReleaseBasis;
+    use laftly_privacy::api::ReleaseBasis;
     use sqlx::types::Uuid;
     use sqlx::{PgConnection, PgPool};
 
@@ -128,7 +128,7 @@ mod tests {
         reclear_release(db, pick).await
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_int_39_a_stored_success_clears_exactly_that_pick(pool: PgPool) {
         let mut db = pool.acquire().await.expect("connection");
         let (pick, other) = (Uuid::from_u128(1), Uuid::from_u128(2));
@@ -151,7 +151,7 @@ mod tests {
         );
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_int_39_an_ended_refunded_or_disputed_pick_is_not_cleared(pool: PgPool) {
         let mut db = pool.acquire().await.expect("connection");
         let ended = Uuid::from_u128(10);
@@ -200,7 +200,7 @@ mod tests {
         );
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_int_39_no_succeeded_latest_attempt_or_evidence_is_not_paid(pool: PgPool) {
         let mut db = pool.acquire().await.expect("connection");
         let none = Uuid::from_u128(30);
@@ -232,7 +232,7 @@ mod tests {
         );
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_int_39_the_first_failing_check_wins(pool: PgPool) {
         let mut db = pool.acquire().await.expect("connection");
         let pick = Uuid::from_u128(40);
@@ -256,7 +256,7 @@ mod tests {
         .expect("pick fee");
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_int_39_the_zero_fee_path_takes_only_the_picks_own_pair(pool: PgPool) {
         let mut db = pool.acquire().await.expect("connection");
         let (free, unrecorded) = (Uuid::from_u128(50), Uuid::from_u128(51));
@@ -280,7 +280,7 @@ mod tests {
         );
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_int_39_a_broken_connection_is_a_database_error(pool: PgPool) {
         let mut db = pool.acquire().await.expect("connection");
         let pick = Uuid::from_u128(60);
@@ -295,11 +295,11 @@ mod tests {
     /// L-0699: the same app role and pick first reach the fee lookup (`NoFeeDecision`); after
     /// `pick_fee` SELECT is revoked, intent lookup still answers `WrongIntent` and the fee read
     /// is `Database`, so an earlier grant failure cannot stand in for the fee-read error.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_int_39_a_failed_fee_read_is_a_database_error(pool: PgPool) {
         let mut db = pool.acquire().await.expect("connection");
         let pick = Uuid::from_u128(61);
-        sqlx::query!("SET ROLE askhava_app")
+        sqlx::query!("SET ROLE laftly_app")
             .execute(&mut *db)
             .await
             .expect("role");
@@ -315,11 +315,11 @@ mod tests {
             .execute(&mut *db)
             .await
             .expect("reset");
-        sqlx::query!("REVOKE SELECT ON payments.pick_fee FROM askhava_app")
+        sqlx::query!("REVOKE SELECT ON payments.pick_fee FROM laftly_app")
             .execute(&mut *db)
             .await
             .expect("revoke");
-        sqlx::query!("SET ROLE askhava_app")
+        sqlx::query!("SET ROLE laftly_app")
             .execute(&mut *db)
             .await
             .expect("role");

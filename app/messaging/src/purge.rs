@@ -12,11 +12,11 @@
 
 use std::sync::Arc;
 
-use askhava_adapters::api::{AdapterError, IdempotencyKey, SmsBodyDelete};
-use askhava_core::api::{Claimed, Clock, HandlerError, NewTask, Registry, TaskError, enqueue};
-use askhava_ops::api::{NewAlert, Severity, raise_alert};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{AdapterError, IdempotencyKey, SmsBodyDelete};
+use laftly_core::api::{Claimed, Clock, HandlerError, NewTask, Registry, TaskError, enqueue};
+use laftly_ops::api::{NewAlert, Severity, raise_alert};
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::types::Uuid;
@@ -207,7 +207,7 @@ async fn alert_if_last(
 /// PRIV-027, D-2162: the mark and subjectless alert must both survive or neither does.
 async fn store_delete_alert(db: &mut PgConnection, id: i64) -> Result<(), HandlerError> {
     let mut tx = db.begin().await.map_err(|_| ALERT_FAILED)?;
-    let claimed = askhava_core::api::claim_task_alert(&mut tx, id, DELETE_KIND)
+    let claimed = laftly_core::api::claim_task_alert(&mut tx, id, DELETE_KIND)
         .await
         .map_err(|_| ALERT_FAILED)?;
     if claimed {
@@ -229,7 +229,7 @@ async fn store_delete_alert(db: &mut PgConnection, id: i64) -> Result<(), Handle
 /// # Errors
 /// A fixed [`HandlerError`] when the queue or alert store is unavailable.
 pub async fn recover_body_delete_alerts(db: &mut PgConnection) -> Result<(), HandlerError> {
-    let pending = askhava_core::api::pending_task_alerts(db, DELETE_KIND)
+    let pending = laftly_core::api::pending_task_alerts(db, DELETE_KIND)
         .await
         .map_err(|_| ALERT_FAILED)?;
     for (id, _) in pending {

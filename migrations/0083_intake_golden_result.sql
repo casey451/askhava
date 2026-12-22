@@ -12,5 +12,5 @@ CREATE TABLE intake.golden_result (
 );
 
 -- A stored run is a record: the app adds runs and never changes one.
-GRANT SELECT, INSERT ON intake.golden_result TO askhava_app;
-REVOKE UPDATE, DELETE, TRUNCATE ON intake.golden_result FROM askhava_app;
+GRANT SELECT, INSERT ON intake.golden_result TO laftly_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON intake.golden_result FROM laftly_app;
