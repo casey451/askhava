@@ -1929,15 +1929,15 @@ async fn bind<V>(
         .await
         .map_err(|_| failed("contact choice"))?;
     if let (true, Some(email)) = (stored, &kept.email) {
-        store_shared_email(tx, &keys.vault, contact, email)
-            .await
-            .map_err(|_| failed("shared email"))?;
         if replaced {
             let secret = IdSecret::new(1, keys.secret.clone()).map_err(|_| failed("secret"))?;
             replace_quote_links(tx, &secret, (contact, &kept.browser), now)
                 .await
                 .map_err(|_| failed("quote links"))?;
         }
+        store_shared_email(tx, &keys.vault, contact, email)
+            .await
+            .map_err(|_| failed("shared email"))?;
     }
     Ok(())
 }

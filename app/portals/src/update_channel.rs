@@ -385,17 +385,17 @@ async fn store(
     let replaced = replaces_update_address(&mut tx, &keys.vault, contact, address)
         .await
         .map_err(|_| PageError::Update)?;
+    if replaced {
+        replace_quote_links(&mut tx, &keys.secret, (contact, &browser(csrf)), now)
+            .await
+            .map_err(|_| PageError::Update)?;
+    }
     store_update_address(&mut tx, &keys.vault, contact, address, now)
         .await
         .map_err(|_| PageError::Update)?;
     set_update_channel(&mut tx, contact, channel, now)
         .await
         .map_err(|_| PageError::Update)?;
-    if replaced {
-        replace_quote_links(&mut tx, &keys.secret, (contact, &browser(csrf)), now)
-            .await
-            .map_err(|_| PageError::Update)?;
-    }
     tx.commit().await.map_err(|_| PageError::Update)
 }
 

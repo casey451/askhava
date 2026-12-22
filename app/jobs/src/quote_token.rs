@@ -13,8 +13,8 @@
 //! stream waits for an `ops` stream event that can carry it (D-817).
 //!
 //! Lock order (D-7605), for every transaction that touches a link: her `intake.homeowner` row, her
-//! request, the waiting pick, the job (several jobs in ID order), her address, then the job's
-//! token row, which nothing locks before the job. Every function here that writes takes the job
+//! request, the waiting pick, the job (several jobs in ID order), the job's token row, which
+//! nothing locks before the job, then her stored address. Every function here that writes takes the job
 //! row itself: [`issue`], [`live_or_issue`] and [`locked_live`] share it (`FOR KEY SHARE`, what a
 //! new token's foreign key needs), [`revoke`] and [`replace_for`] take it alone (`FOR UPDATE`), so
 //! a shut-off waits for every message in flight and then sees the token it made.
