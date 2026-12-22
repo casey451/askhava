@@ -70,7 +70,7 @@ embedded ai/src/writing.rs writing_schema
 embedded catalog/src/loader.rs parse
 embedded catalog/src/markets.rs parse_markets
 embedded catalog/src/question_bank.rs parse_bank
-embedded catalog/src/photo_asks.rs asks_of
+embedded catalog/src/photo_asks.rs load asks_of
 embedded core/src/brand.rs parse
 embedded intake/src/design.rs is_design_category
 embedded intake/src/golden_run.rs golden_rows
