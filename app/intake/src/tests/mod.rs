@@ -26,6 +26,7 @@ mod routing_outcomes;
 mod safety_text;
 mod summary_step;
 mod trade_question;
+mod trade_recognition;
 mod twin_warnings_regression;
 mod verify_number;
 mod web_chat_limits;
