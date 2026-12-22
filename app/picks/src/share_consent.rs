@@ -3,7 +3,11 @@
 //! The pick review step's box "Share my first name and the job address with <Business> once they
 //! accept." starts unticked and is required to pick: the final Pick refuses an unticked box and
 //! stores nothing. [`tick_share`] logs a ticked final Pick, tied to her browser (the SHA256 of the
-//! page's CSRF token), keyed like `backup_choice` (`migrations/0158_picks_share_box.sql`);
+//! page's CSRF token; `migrations/0158_picks_share_box.sql`). As `backup_choice` does (D-7582),
+//! `for_quote` holds the quote's kept shown number, found by its business, never a page place: a
+//! place moves when a quote received earlier is confirmed later, and her tick would then stand for
+//! a business she never agreed to share with (PICK-008). A quote never shown has no number, so its
+//! tick is not stored and no pick of it goes on;
 //! [`share_ticked`] tells the code step whether that browser ticked it for that quote, and
 //! [`bind_share`] logs the tick with the pick, in the transaction that stores (or keeps) the pick
 //! after her code passed. Each row is new; nothing is updated or deleted.
@@ -13,30 +17,30 @@ use jiff_sqlx::ToSqlx;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
-use crate::backup_choice::Browser;
-use crate::models::PicksError;
+use crate::backup_choice::{Browser, shown_number};
+use crate::models::{self, PicksError};
 
-fn number(n: usize) -> Result<i32, PicksError> {
-    i32::try_from(n).map_err(|_| PicksError::Quotes)
-}
-
-/// PICK-049, D-3032: logs the ticked share box `browser` sent with the final Pick of quote
-/// `for_quote` on `job`. It is bound to a pick only by [`bind_share`] after her code passed.
+/// PICK-049, D-3032: logs the ticked share box `browser` sent with the final Pick of
+/// `business`'s quote on `job`; nothing for a quote never shown. It is bound to a pick only by
+/// [`bind_share`] after her code passed.
 ///
 /// # Errors
 ///
 /// [`PicksError::Quotes`] or [`PicksError::Database`].
 pub async fn tick_share(
     db: &mut PgConnection,
-    (job, for_quote): (Uuid, usize),
+    (job, business): (Uuid, Uuid),
     browser: &Browser,
     at: Timestamp,
 ) -> Result<(), PicksError> {
+    let Some(quote) = shown_number(db, job, business).await? else {
+        return Ok(());
+    };
     sqlx::query!(
         "INSERT INTO picks.share_consent (job_id, for_quote, browser, set_at) \
          VALUES ($1, $2, $3, $4)",
         job,
-        number(for_quote)?,
+        quote,
         browser.as_slice(),
         at.to_sqlx() as _,
     )
@@ -46,22 +50,25 @@ pub async fn tick_share(
     Ok(())
 }
 
-/// PICK-049, D-3032: whether `browser` ticked the share box with a final Pick of quote `quote` on
-/// `job`; the code step stores no pick without it.
+/// PICK-049, D-3032: whether `browser` ticked the share box with a final Pick of `business`'s quote
+/// on `job`; the code step stores no pick without it.
 ///
 /// # Errors
 ///
 /// [`PicksError::Quotes`] or [`PicksError::Database`].
 pub async fn share_ticked(
     db: &mut PgConnection,
-    (job, quote): (Uuid, usize),
+    (job, business): (Uuid, Uuid),
     browser: &Browser,
 ) -> Result<bool, PicksError> {
+    let Some(quote) = shown_number(db, job, business).await? else {
+        return Ok(false);
+    };
     let row = sqlx::query_scalar!(
         "SELECT EXISTS (SELECT 1 FROM picks.share_consent WHERE job_id = $1 AND for_quote = $2 \
          AND browser = $3 AND pick_id IS NULL) AS \"ticked!\"",
         job,
-        number(quote)?,
+        quote,
         browser.as_slice(),
     )
     .fetch_one(db)
@@ -70,24 +77,31 @@ pub async fn share_ticked(
     Ok(row)
 }
 
-/// PICK-049, D-3032: inside the transaction that stores (or keeps) pick `pick` of quote `quote`
-/// on `job` after her code passed, logs `browser`'s tick with the pick (a new row with
-/// `pick_id`).
+/// PICK-049, D-3032: inside the transaction that stores (or keeps) waiting pick `pick` after her code
+/// passed, logs `browser`'s tick with the pick (a new row with `pick_id`), for the pick's own job
+/// and business.
 ///
 /// # Errors
 ///
-/// [`PicksError::Quotes`] or [`PicksError::Database`].
+/// [`PicksError::MovedOn`] when the pick no longer waits and [`PicksError::Quotes`] for a quote with no
+/// shown number (roll back: no pick is kept without its logged tick), or [`PicksError::Database`].
 pub async fn bind_share(
     tx: &mut PgConnection,
-    ((job, quote), pick): ((Uuid, usize), Uuid),
+    pick: Uuid,
     browser: &Browser,
     at: Timestamp,
 ) -> Result<(), PicksError> {
+    let (job, business) = models::lock_waiting(tx, pick)
+        .await?
+        .ok_or(PicksError::MovedOn)?;
+    let quote = shown_number(tx, job, business)
+        .await?
+        .ok_or(PicksError::Quotes)?;
     sqlx::query!(
         "INSERT INTO picks.share_consent (job_id, for_quote, browser, pick_id, set_at) \
          VALUES ($1, $2, $3, $4, $5)",
         job,
-        number(quote)?,
+        quote,
         browser.as_slice(),
         pick,
         at.to_sqlx() as _,

@@ -59,10 +59,11 @@ use crate::confirm::{
 };
 use crate::confirm_reminders::{Extension, extend_once, lapse};
 use crate::connect::{PendingEnd, end_pending};
-use crate::emergency_emails::emergency_pick_plan;
+use crate::emergency_emails::{emergency_pick_plan, night_mailboxes};
 use crate::models::{self, PicksError};
 use crate::money_notices::BUSINESS_NOTICE_KIND;
 use crate::pick_ended::queue_backup_text;
+use crate::press_end::close_intent;
 use crate::reminder_run::remind;
 use crate::status::{awaits_confirm, confirm_backstop_minutes, pick_lost, returned_unconfirmed};
 
@@ -88,7 +89,8 @@ pub(crate) fn id(payload: &Value, name: &str) -> Result<Uuid, HandlerError> {
 /// the pick's "Can't take it" page ([`cant_take_link`], PICK-050, D-3024). TXT-035, BIZ-037,
 /// D-6764: `texts` lists the approved phones [`pick_texts`] finds; `to` stays the email list.
 /// PICK-044, D-7580: an emergency picked at night of a business without after-hours waits from
-/// 8 a.m. ([`wait_for_morning`]).
+/// 8 a.m. ([`wait_for_morning`]). QH-004, BIZ-037: an emergency's `night_to` lists the people
+/// `messaging` emails at once when the notice is sent at night ([`night_mailboxes`]).
 ///
 /// # Errors
 /// A fixed sentence for a malformed event or a failed statement; the queue tries again.
@@ -110,10 +112,14 @@ pub async fn run_pick_notice(
     let to = notice_addresses(&mut tx, business, NoticePurpose::PicksAndRelease)
         .await
         .map_err(|_| DB_FAILED)?;
-    if emergency {
+    let night_to = if emergency {
         let waits = wait_for_morning(&mut tx, pick).await;
         waits.map_err(|_| DB_FAILED)?;
-    }
+        let people = night_mailboxes(&mut tx, business).await;
+        people.map_err(|_| DB_FAILED)?
+    } else {
+        Vec::new()
+    };
     let texts = pick_texts(&mut tx, business).await?;
     let number = job_number(&mut tx, job).await.map_err(|_| DB_FAILED)?;
     let template = match emergency {
@@ -123,6 +129,7 @@ pub async fn run_pick_notice(
     let window = settings.window_minutes;
     let payload = json!({
         "template": template, "business": business, "pick": pick, "to": to, "texts": texts,
+        "night_to": night_to,
         "values": {"job": number, "window": window, "cant_take": cant_take_link(pick)},
     });
     let mut notice = NewTask::new(BUSINESS_NOTICE_KIND, payload, Timestamp::now());
@@ -270,7 +277,10 @@ async fn end_dead(
             .await
             .map(drop);
     }
-    models::expire_pick(tx, pick, at).await
+    if models::expire_pick(tx, pick, at).await? {
+        close_intent(tx, pick, at).await?;
+    }
+    Ok(())
 }
 
 /// PICK-044, D-3750: queues the emergency pick's [`CONFIRM_ENDS_KIND`] task at the end of `jobs`'

@@ -448,7 +448,8 @@ async fn ticked(pool: &PgPool) {
 }
 
 /// An emergency picked at 9 p.m. ([`NIGHT`]) of a business that ticked after-hours when `night`,
-/// with its first notice run then and held to 8 a.m.: the worker, its clock, the job and pick.
+/// with its first notice run then (held to 8 a.m. unless `night`): the worker, its clock, the job
+/// and pick.
 async fn picked_at_night(pool: &PgPool, night: bool) -> (Registry, Arc<ManualClock>, (Uuid, Uuid)) {
     let clock = Arc::new(ManualClock::new(ts(NIGHT)));
     let registry = registry(Arc::clone(&clock) as Arc<dyn Clock>);
@@ -466,7 +467,8 @@ async fn picked_at_night(pool: &PgPool, night: bool) -> (Registry, Arc<ManualClo
         .expect("due now");
     run_due(pool, &registry, &clock, NIGHT).await;
     let held = open_tasks(pool, BUSINESS_NOTICE_KIND).await;
-    assert_eq!(held, [ts("2026-11-03T15:00:00Z")], "held to 8 a.m.");
+    let morning = [ts("2026-11-03T15:00:00Z")];
+    assert_eq!(held, if night { &[][..] } else { &morning[..] });
     (registry, clock, ids)
 }
 
@@ -502,4 +504,70 @@ async fn l3350_a_9_pm_emergency_pick_waits_for_its_morning_notice(pool: PgPool) 
     run_due(&pool, &registry, &clock, "2026-11-03T16:05:00Z").await;
     let ended = ("quotes_ready", "expired".to_owned());
     assert_eq!(statuses(&pool, ids).await, ended);
+}
+
+/// A "Confirm and billing" member's mailbox who never switched night emails on.
+const DAY_ONLY: Uuid = Uuid::from_u128(0x1477_0e02);
+
+/// D-2011 (4), PICK-044, QH-004, BIZ-037: a 9 p.m. emergency pick of a business that ticked
+/// after-hours emergencies is emailed at once, "Accept by 10 p.m.", to the person switched on and
+/// to nobody else; nothing more goes at 8 a.m., and the pick ends at 10 p.m.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn d2011_a_ticked_business_is_told_of_a_night_pick_at_once(pool: PgPool) {
+    let (registry, clock, ids) = picked_at_night(&pool, true).await;
+    let subjects = pick_emails(&pool).await;
+    assert_eq!(subjects.len(), 1, "{subjects:?}");
+    for words in ["EMERGENCY", "Accept by 10 p.m. Arizona time"] {
+        assert!(subjects[0].contains(words), "{}", subjects[0]);
+    }
+    run_due(&pool, &registry, &clock, "2026-11-03T04:59:59Z").await;
+    let waits = ("awaiting_confirm", "awaiting_confirm".to_owned());
+    assert_eq!(statuses(&pool, ids).await, waits, "until 10 p.m.");
+    run_due(&pool, &registry, &clock, "2026-11-03T05:00:00Z").await;
+    let ended = ("quotes_ready", "expired".to_owned());
+    assert_eq!(statuses(&pool, ids).await, ended);
+    let before = pick_emails(&pool).await.len();
+    run_due(&pool, &registry, &clock, "2026-11-03T15:05:00Z").await;
+    assert_eq!(pick_emails(&pool).await.len(), before, "nothing at 8 a.m.");
+}
+
+/// Who is emailed an emergency picked at `at` of a business ticked after-hours whose owner is
+/// switched on and whose other "Confirm and billing" member, [`DAY_ONLY`], is not.
+async fn emailed(pool: &PgPool, at: &str) -> Vec<Uuid> {
+    let clock = Arc::new(ManualClock::new(ts(at)));
+    let registry = registry(Arc::clone(&clock) as Arc<dyn Clock>);
+    made(pool, true, ts(at), &[PICK_MADE_KIND]).await;
+    ticked(pool).await;
+    sqlx::query(
+        "INSERT INTO businesses.team_member (business_id, mailbox_id, is_owner, \
+         cards_and_quotes, confirm_and_billing, added_at) \
+         SELECT id, $1, false, false, true, now() FROM businesses.business",
+    )
+    .bind(DAY_ONLY)
+    .execute(pool)
+    .await
+    .expect("member");
+    for kind in [PICK_MADE_KIND, BUSINESS_NOTICE_KIND] {
+        let ran = run_one(pool, &registry, &clock, kind).await;
+        assert!(matches!(ran, Outcome::Done), "{kind}");
+    }
+    sqlx::query_scalar(
+        "SELECT recipient_id FROM messaging.email_outbox \
+         WHERE template_id LIKE 'pick_notice%' ORDER BY recipient_id",
+    )
+    .fetch_all(pool)
+    .await
+    .expect("outbox")
+}
+
+/// QH-004, BIZ-037: at night the email goes only to the people switched on.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn d2011_a_member_not_switched_on_is_not_emailed_at_night(pool: PgPool) {
+    assert_eq!(emailed(&pool, NIGHT).await, [OWNER]);
+}
+
+/// BIZ-037, PICK-037: by day the same business's notice goes to everyone who can confirm.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn d2011_by_day_everyone_who_can_confirm_is_emailed(pool: PgPool) {
+    assert_eq!(emailed(&pool, PICKED).await, [OWNER, DAY_ONLY]);
 }

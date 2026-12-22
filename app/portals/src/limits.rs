@@ -24,6 +24,10 @@ use sqlx::{PgConnection, PgPool};
 
 /// Sign-in link requests per client IP per hour (SEC-014, SEC-020).
 pub const LINKS_PER_IP: Limit = Limit::hourly("portals.signin_links_per_ip", 10);
+/// Sign-in link requests one client IP may make for one business per hour: under the member's own
+/// 5 in 15 minutes and [`LINKS_PER_BUSINESS`], so one address can't use up either (SEC-014, L-3189).
+pub const LINKS_PER_IP_AND_BUSINESS: Limit =
+    Limit::hourly("portals.signin_links_per_ip_and_business", 4).quiet();
 /// Sign-in link requests per business per hour, all its members together (SEC-014, D-1837).
 pub const LINKS_PER_BUSINESS: Limit = Limit::hourly("portals.signin_links_per_business", 10);
 /// Code tries (pick, sign-in and data codes) per client IP per hour (SEC-020).
@@ -72,6 +76,17 @@ fn with_business(
     checks
 }
 
+/// SEC-014, L-3189: a sign-in link request's checks, narrowest first: this address for this
+/// business, so a refusal spends nothing of the business's own limit, then the address, then the
+/// business.
+fn link_checks(ip: IpAddr, business: Option<Uuid>) -> Vec<(Limit, Key)> {
+    let pair = business.map(|id| (LINKS_PER_IP_AND_BUSINESS, Key::IpRecord(ip, id)));
+    let business = business.map(|id| (LINKS_PER_BUSINESS, id));
+    pair.into_iter()
+        .chain(with_business(ip, LINKS_PER_IP, business))
+        .collect()
+}
+
 /// SEC-014, SEC-020: a business sign-in link request from `ip` for `business` (when the email
 /// is on file); T272's per-member link cap still applies after it (D-1837).
 ///
@@ -83,8 +98,7 @@ pub async fn admit_sign_in_link(
     (ip, business): (IpAddr, Option<Uuid>),
     now: Timestamp,
 ) -> Result<Admission, LimitError> {
-    let business = business.map(|id| (LINKS_PER_BUSINESS, id));
-    admit(pool, &with_business(ip, LINKS_PER_IP, business), now).await
+    admit(pool, &link_checks(ip, business), now).await
 }
 
 /// [`admit_sign_in_link`] counted on the request's own connection `conn`, which the link request
@@ -98,8 +112,7 @@ pub async fn admit_sign_in_link_on(
     (ip, business): (IpAddr, Option<Uuid>),
     now: Timestamp,
 ) -> Result<Admission, LimitError> {
-    let business = business.map(|id| (LINKS_PER_BUSINESS, id));
-    admit_with(conn, &with_business(ip, LINKS_PER_IP, business), now).await
+    admit_with(conn, &link_checks(ip, business), now).await
 }
 
 /// SEC-020: one code try (a pick code, a sign-in code or a data-request code) from `ip`, and for

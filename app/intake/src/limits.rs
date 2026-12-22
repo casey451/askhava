@@ -24,7 +24,7 @@
 //! with no IP one shared bucket, outside the live environment only) on the caller's transaction, and
 //! [`PRE_CODE_TURNS`] is the message turns one session gets before its request opens.
 
-use std::net::{IpAddr, Ipv6Addr};
+use std::net::IpAddr;
 
 use askhava_core::api::{RateDecision, ip_bucket, rate_limit_hit, rate_limit_hit_on};
 use askhava_ops::api::{NewAlert, Severity, raise_alert};
@@ -120,6 +120,9 @@ pub enum Key {
     Ip(IpAddr),
     /// A record: a vault contact, a business or the owner (never a phone or email, PRIV-002).
     Record(Uuid),
+    /// One client IP's requests about one record, so an address can't spend the record's whole
+    /// limit (SEC-014).
+    IpRecord(IpAddr, Uuid),
     /// Everyone together.
     All,
 }
@@ -137,6 +140,7 @@ fn bucket(limit: Limit, key: Key) -> String {
     match key {
         Key::Ip(ip) => ip_bucket(limit.scope, ip),
         Key::Record(id) => format!("{}:id:{id}", limit.scope),
+        Key::IpRecord(ip, id) => format!("{}:id:{id}", ip_bucket(limit.scope, ip)),
         Key::All => format!("{}:all", limit.scope),
     }
 }
@@ -297,7 +301,7 @@ pub async fn admit_with(
 
 /// SEC-014, SEC-040, D-6342: counts one new web-chat session from `ip` in [`WEB_CHATS_PER_IP`]
 /// on `conn` (the caller's transaction, so a session row and its count commit together). An IPv6
-/// client counts by its /64 ([`ip_prefix`], L-3407); with no trusted IP every caller shares the one
+/// client counts by its /64 (`ip_bucket`, L-3407); with no trusted IP every caller shares the one
 /// `:all` bucket (the caller refuses that in live).
 ///
 /// # Errors
@@ -308,21 +312,8 @@ pub async fn admit_web_chat(
     ip: Option<IpAddr>,
     now: Timestamp,
 ) -> Result<Admission, LimitError> {
-    let key = ip.map_or(Key::All, |ip| Key::Ip(ip_prefix(ip)));
+    let key = ip.map_or(Key::All, Key::Ip);
     admit_on(conn, &[(WEB_CHATS_PER_IP, key)], now).await
-}
-
-/// SEC-014, SEC-040, L-3407: the address the web-chat limit counts, as the owner limits do
-/// (D-4294): IPv4 whole, IPv6 by its /64, so one host cannot start more chats by changing address
-/// inside its own prefix. An IPv4-mapped IPv6 address counts as its IPv4 address, never as `::`.
-fn ip_prefix(ip: IpAddr) -> IpAddr {
-    match ip.to_canonical() {
-        IpAddr::V6(v6) => {
-            let bits = u128::from(v6) & !u128::from(u64::MAX);
-            IpAddr::V6(Ipv6Addr::from(bits))
-        }
-        v4 @ IpAddr::V4(_) => v4,
-    }
 }
 
 /// [`admit`] on one connection: the counts, the `<scope>:alerted` marker and the one alert all

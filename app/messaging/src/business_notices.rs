@@ -16,7 +16,10 @@
 //! Arizona time by queueing itself again at 8 a.m. (QH-005), except an EMERGENCY job card: a
 //! payload with `emergency: true` carries its own `subject` and `first_line` (CARD-021) and is
 //! sent when it is due, since `quotes::queue_emergency_card` already chose who gets it at night
-//! (QH-004, BIZ-037) and queued the rest for 8 a.m. (T313, D-2203). In the window `{time}` is set at the
+//! (QH-004, BIZ-037) and queued the rest for 8 a.m. (T313, D-2203), and except an EMERGENCY pick
+//! notice whose `night_to` lists the people switched on at a business ticked after-hours: it goes
+//! at once by email to exactly those people, with no text and nothing to the others (PICK-044,
+//! D-2011 (4)). In the window `{time}` is set at the
 //! send (D-1828): a card's `quote_hours` from now, a pick's "Accept by" from the composition's
 //! [`SendChecks::accept_by`], a null time by the notice's `_untimed` variant. Each text candidate is
 //! checked through [`SendChecks::may_text`] (`businesses::api::may_text`, read now, D-1715,
@@ -75,7 +78,9 @@ pub const LINK_LIFE: SignedDuration = SignedDuration::from_hours(7 * 24);
 const PORTAL: OnDomain = OnDomain("/b");
 const ARIZONA: &str = "America/Phoenix";
 /// The pick notices whose "Accept by" is set when they are sent (PICK-019, D-1503, D-1828).
-const PICK_TEMPLATES: [&str; 2] = ["pick_notice", "pick_notice_emergency"];
+const PICK_TEMPLATES: [&str; 2] = ["pick_notice", EMERGENCY_PICK_TEMPLATE];
+/// The one template whose `night_to` is read (QH-004).
+const EMERGENCY_PICK_TEMPLATE: &str = "pick_notice_emergency";
 /// The suffix of a notice's variant without `{time}`, used when its time is null: the card-fix
 /// window stopped by the charging pause (FEE-020, FEE-038, D-1828).
 const UNTIMED: &str = "_untimed";
@@ -272,6 +277,22 @@ struct Parsed {
     card: Option<[String; 3]>,
     /// CARD-021: an EMERGENCY card's own subject and first line; such a notice is never held.
     emergency: Option<[String; 2]>,
+    /// QH-004, BIZ-037: who an EMERGENCY pick notice is emailed to at night; empty (a missing or
+    /// any other template's list too) holds it to 8 a.m.
+    night_to: Vec<Uuid>,
+}
+
+impl Parsed {
+    /// QH-004, BIZ-037: keeps only the `night_to` people and no text; false, changing nothing,
+    /// when there are none.
+    fn narrow_to_night(&mut self) -> bool {
+        if self.night_to.is_empty() {
+            return false;
+        }
+        self.to = std::mem::take(&mut self.night_to);
+        self.texts.clear();
+        true
+    }
 }
 
 fn ids(v: &Value) -> Option<Vec<Uuid>> {
@@ -337,6 +358,10 @@ fn parse(p: &Value) -> Option<Parsed> {
         Some(_) => return None,
         None => None,
     };
+    let night_to = match template == EMERGENCY_PICK_TEMPLATE {
+        true => ids(&p["night_to"])?,
+        false => Vec::new(),
+    };
     Some(Parsed {
         text_template: p["text_template"].as_str().unwrap_or(&template).to_owned(),
         template,
@@ -355,6 +380,7 @@ fn parse(p: &Value) -> Option<Parsed> {
         values: values(&p["values"]),
         card,
         emergency,
+        night_to,
     })
 }
 
@@ -665,7 +691,8 @@ fn untimed(n: &mut Parsed) -> Result<(), EmailError> {
 }
 
 /// The [`BUSINESS_NOTICE_KIND`] notice at `now` (see the module docs): held as a whole at night
-/// unless it is an EMERGENCY card (CARD-021, QH-004, QH-005, BIZ-037), otherwise every text and
+/// unless it is an EMERGENCY card (CARD-021, QH-004, QH-005, BIZ-037) or an EMERGENCY pick notice
+/// with people to email at night, which goes to them alone (PICK-044), otherwise every text and
 /// email stored; safe to run twice (JOB-006, SEC-018).
 ///
 /// # Errors
@@ -680,6 +707,7 @@ pub async fn business_notice(
     let mut n = parse(payload).ok_or(EmailError::Template)?;
     if n.emergency.is_none()
         && let Some(until) = held_until(now)
+        && !n.narrow_to_night()
     {
         let mut again = NewTask::new(BUSINESS_NOTICE_KIND, payload.clone(), until);
         again.dedupe_key = Some(format!("{BUSINESS_NOTICE_KIND}.held.{task_id}"));
@@ -798,6 +826,7 @@ mod token_tests {
             values: vec![("job".to_owned(), "1042".to_owned())],
             card: None,
             emergency: None,
+            night_to: Vec::new(),
         };
         let link = Some("https://example.test/s/fake-link");
         let mail = render(&sender, &notice, link).expect("renders");

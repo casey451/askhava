@@ -169,6 +169,42 @@ pub struct WinCheck<'a> {
     pub same_customer_jobs: &'a [Uuid],
 }
 
+/// Who a waiver is judged for: [`WinCheck`] without the fee (FEE-010, FEE-013).
+#[derive(Clone, Copy, Debug)]
+pub struct Standing<'a> {
+    /// The picked business.
+    pub business: BusinessId,
+    /// The job picked.
+    pub job: Uuid,
+    /// The dates FEE-010 judges the business by.
+    pub dates: &'a JoinDates,
+    /// The customer's other jobs still on record, as [`WinCheck::same_customer_jobs`].
+    pub same_customer_jobs: &'a [Uuid],
+}
+
+impl<'a> WinCheck<'a> {
+    const fn standing(&self) -> Standing<'a> {
+        Standing {
+            business: self.business,
+            job: self.job,
+            dates: self.dates,
+            same_customer_jobs: self.same_customer_jobs,
+        }
+    }
+}
+
+/// What a charged pick's Confirm would come to now, nothing written yet.
+enum Ahead {
+    /// The ledger already holds this job's answer (D-1422).
+    Decided(Waiver),
+    /// Repeat work: $0 (FEE-013).
+    Repeat,
+    /// The free first win: $0 (FEE-010).
+    FreeWin,
+    /// The fee is due.
+    Fee,
+}
+
 /// What [`waive_at_confirm`] decided.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Waiver {
@@ -206,24 +242,53 @@ pub async fn waive_at_confirm(
         fee_free_entry(conn, secret, &check).await?;
         return Ok(Waiver::NotWaived);
     }
-    if let Some(decided) = decided(conn, &check).await? {
-        return Ok(decided);
+    match ahead(conn, &check.standing()).await? {
+        Ahead::Decided(waiver) => Ok(waiver),
+        Ahead::Repeat => {
+            let entry = append_zero(conn, secret, EntryKind::RepeatCustomer, &check).await?;
+            Ok(Waiver::Repeat(entry))
+        }
+        Ahead::FreeWin => use_win(conn, secret, &check).await,
+        Ahead::Fee => Ok(Waiver::NotWaived),
     }
-    if is_repeat(conn, &check).await? {
-        let entry = append_zero(conn, secret, EntryKind::RepeatCustomer, &check).await?;
-        return Ok(Waiver::Repeat(entry));
+}
+
+/// FEE-010 to FEE-013, PICK-048: whether a pick whose fixed fee is above $0 would be charged at a
+/// Confirm now, by the same rule as [`waive_at_confirm`] and writing nothing: false for a free
+/// first win or repeat work. The auto-confirm asks it before it charges.
+///
+/// # Errors
+/// [`FreeWinError::Database`]: charge nothing.
+pub async fn fee_due(
+    conn: &mut PgConnection,
+    standing: Standing<'_>,
+) -> Result<bool, FreeWinError> {
+    Ok(matches!(
+        ahead(conn, &standing).await?,
+        Ahead::Fee | Ahead::Decided(Waiver::NotWaived)
+    ))
+}
+
+/// The one order both callers judge a charged pick in: the ledger's own answer, repeat work, then
+/// the free first win (see the module docs).
+async fn ahead(conn: &mut PgConnection, standing: &Standing<'_>) -> Result<Ahead, FreeWinError> {
+    if let Some(waiver) = decided(conn, standing).await? {
+        return Ok(Ahead::Decided(waiver));
     }
-    if !in_free_win_window(check.dates) || win_blocked(conn, check.business).await? {
-        return Ok(Waiver::NotWaived);
+    if is_repeat(conn, standing).await? {
+        return Ok(Ahead::Repeat);
     }
-    use_win(conn, secret, &check).await
+    if !in_free_win_window(standing.dates) || win_blocked(conn, standing.business).await? {
+        return Ok(Ahead::Fee);
+    }
+    Ok(Ahead::FreeWin)
 }
 
 /// D-1422, JOB-006: the answer already in the ledger for this business and job, if any: its
 /// free first win or repeat entry, or `NotWaived` for a charge or fee-free entry.
 async fn decided(
     conn: &mut PgConnection,
-    check: &WinCheck<'_>,
+    check: &Standing<'_>,
 ) -> Result<Option<Waiver>, FreeWinError> {
     let row = sqlx::query!(
         "SELECT e.id, e.kind, w.waived_cents AS \"waived_cents?\" FROM payments.ledger_entry e
@@ -276,7 +341,7 @@ async fn fee_free_entry(
 /// nothing released, a `late-success`, `fraud-warning` or `charged-after-cancel` refund, was no
 /// introduction and is not counted; one refunded after a release (unreachable, cancelled before
 /// talking) still is (D-2623, D-3656).
-async fn is_repeat(conn: &mut PgConnection, check: &WinCheck<'_>) -> Result<bool, FreeWinError> {
+async fn is_repeat(conn: &mut PgConnection, check: &Standing<'_>) -> Result<bool, FreeWinError> {
     if check.same_customer_jobs.is_empty() {
         return Ok(false);
     }

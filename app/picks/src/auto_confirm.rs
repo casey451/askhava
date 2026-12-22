@@ -12,14 +12,16 @@
 //! `payments::api::charge_off_session`, or voids the tick and queues the
 //! [`AUTO_CONFIRM_VOID_KIND`] event the business's notice is built from (D-2785). Anything but a
 //! charge leaves the pick waiting for the normal Confirm step and window (PICK-019) with the pick
-//! notice `place` already queued; a success is released, as for a press, only from Stripe's
+//! notice `place` already queued, and so does a pick no fee is due for: a free first win or repeat
+//! work (FEE-010, FEE-013) is never charged here, its tick is kept, and the business's own Confirm
+//! records it at $0; a success is released, as for a press, only from Stripe's
 //! verified event (PICK-022).
 
 use askhava_businesses::api::members;
 use askhava_core::api::{NewTask, enqueue};
 use askhava_payments::api::{
-    BusinessId, OffSessionCharge, OffSessionOutcome, OffSessionStripe, charge_off_session,
-    pick_fee, saved_card_of,
+    BusinessId, JoinDates, OffSessionCharge, OffSessionOutcome, OffSessionStripe, Standing,
+    charge_off_session, fee_due, pick_fee, saved_card_of,
 };
 use askhava_quotes::api::{
     AUTO_CONFIRM_VERSION, AutoConfirmTick, Untick, auto_confirm_of, stripe_answer_filed,
@@ -85,6 +87,39 @@ pub enum Skip {
     NotTicked,
     /// The pick's fee is $0, or none is stored, or the pick no longer waits.
     NothingToCharge,
+    /// The fee would be waived: a free first win or repeat work (FEE-010, FEE-013).
+    NoFeeDue,
+}
+
+/// What decides whether the pick's fee is waived; `picks` cannot read it (`catalog`, `intake`), so
+/// the caller builds it as the Confirm step does and may not leave it out: an empty job list or a
+/// late join date would charge a business for a free introduction (D-491).
+#[derive(Debug, Clone, Copy)]
+pub struct WaiverFacts<'a> {
+    /// The dates FEE-010 judges the business by (`portals::confirm_waiver::join_dates`).
+    pub dates: &'a JoinDates,
+    /// The homeowner's other jobs still on record (FEE-013).
+    pub same_customer_jobs: &'a [Uuid],
+}
+
+impl WaiverFacts<'_> {
+    /// Whether `business` would be charged for `job` at a Confirm now ([`fee_due`]); a failed read
+    /// is an error, so nothing is charged on it.
+    async fn fee_due(
+        &self,
+        db: &mut PgConnection,
+        (business, job): (Uuid, Uuid),
+    ) -> Result<bool, PicksError> {
+        let standing = Standing {
+            business: BusinessId(business),
+            job,
+            dates: self.dates,
+            same_customer_jobs: self.same_customer_jobs,
+        };
+        fee_due(db, standing)
+            .await
+            .map_err(|_| PicksError::Database)
+    }
 }
 
 /// Why a tick is void (PICK-056).
@@ -239,7 +274,8 @@ async fn facts(
 /// [`auto_confirm_plan`] says so, the void and its notice when the tick is void, else nothing.
 /// `emergency` is the job's emergency flag (PICK-044). A text pick never charges: a pick stored
 /// with channel `text` is read as [`PickProof::Text`] whatever `proof` says. Only a tick placed at
-/// or before the pick's `picked_at` counts (a tick after the pick never fires for it).
+/// or before the pick's `picked_at` counts (a tick after the pick never fires for it). A pick whose
+/// fee `waiver` says would be waived is [`Skip::NoFeeDue`]: nothing charged, the tick kept.
 ///
 /// # Errors
 /// [`PicksError::Database`], [`PicksError::Quotes`] or [`PicksError::Outbox`]; a failed charge
@@ -249,6 +285,7 @@ pub async fn auto_confirm(
     stripe: &(impl OffSessionStripe + Sync),
     secret: &SecretString,
     (pick, proof, emergency): (Uuid, PickProof, bool),
+    waiver: WaiverFacts<'_>,
     at: Timestamp,
 ) -> Result<AutoConfirmed, PicksError> {
     let mut db = pool.acquire().await.map_err(|_| PicksError::Database)?;
@@ -261,9 +298,12 @@ pub async fn auto_confirm(
         .await
         .map_err(|_| PicksError::Quotes)?;
     let (facts, fee) = facts(&mut db, (pick, business, proof), tick.as_ref()).await?;
+    let plan = auto_confirm_plan(facts);
+    let due = plan == AutoPlan::Charge && waiver.fee_due(&mut db, (business, job)).await?;
     drop(db);
-    let tick = match (auto_confirm_plan(facts), tick) {
-        (AutoPlan::Charge, Some(tick)) => tick,
+    let tick = match (plan, tick) {
+        (AutoPlan::Charge, Some(tick)) if due => tick,
+        (AutoPlan::Charge, Some(_)) => return Ok(AutoConfirmed::Skipped(Skip::NoFeeDue)),
         (AutoPlan::Void(why), _) => return void(pool, (pick, job, business), why, at).await,
         (AutoPlan::Skip(why), _) => return Ok(AutoConfirmed::Skipped(why)),
         (AutoPlan::Charge, None) => return Ok(AutoConfirmed::Skipped(Skip::NotTicked)),

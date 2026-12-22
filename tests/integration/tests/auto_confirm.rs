@@ -22,12 +22,13 @@ use askhava_jobs::api::record_job_facts;
 use askhava_licensing::api::{arizona_day, check_license, import_roc_list};
 use askhava_ops::api::Actor;
 use askhava_payments::api::{
-    ATTEMPT_ACTION, BusinessId, CardFixWindow, ChargeOutcome, IntentStripe, OffSessionOutcome,
-    OffSessionStripe, PickNow, Press, SavedCard, attempt_label, card_fix_window, confirm_and_pay,
-    save_card, set_fee_limit,
+    ATTEMPT_ACTION, BusinessId, CardFixWindow, ChargeOutcome, IntentStripe, JoinDates,
+    OffSessionOutcome, OffSessionStripe, PickNow, Press, SavedCard, attempt_label, card_fix_window,
+    confirm_and_pay, save_card, set_fee_limit,
 };
 use askhava_picks::api::{
-    AutoConfirmed, PICK_MADE_KIND, PagePick, PickProof, Skip, Void, auto_confirm, page_pick,
+    AutoConfirmed, PICK_MADE_KIND, PagePick, PickProof, Skip, Void, WaiverFacts, auto_confirm,
+    end_for_leaving, lapse, page_pick, withdraw_paused,
 };
 use askhava_portals::api::{
     AUTO_CONFIRM_ROUTE, AutoConfirmBoxError, BUSINESS_SESSION_LIFE, BusinessPrincipal, CookieJar,
@@ -310,11 +311,25 @@ impl World {
     }
 
     async fn run(&self, stripe: &FakeStripe, proof: PickProof) -> AutoConfirmed {
+        self.run_as(stripe, proof, (&no_win(), &[])).await
+    }
+
+    async fn run_as(
+        &self,
+        stripe: &FakeStripe,
+        proof: PickProof,
+        (dates, same_customer_jobs): (&JoinDates, &[Uuid]),
+    ) -> AutoConfirmed {
+        let waiver = WaiverFacts {
+            dates,
+            same_customer_jobs,
+        };
         auto_confirm(
             &self.pool,
             stripe,
             &secret(),
             (self.pick, proof, false),
+            waiver,
             at(60),
         )
         .await
@@ -360,6 +375,24 @@ impl World {
              AND payload->>'why' = 'card_changed' AND payload->>'pick' = $1::text",
         )
         .await
+    }
+}
+
+/// The dates of a business with no sign-up on file: never a free first win.
+fn no_win() -> JoinDates {
+    JoinDates {
+        joined: Timestamp::MAX,
+        launch: Timestamp::MAX,
+        trades_opened: Vec::new(),
+    }
+}
+
+/// The dates of a business that joined in its free-win window (FEE-010).
+fn in_window() -> JoinDates {
+    JoinDates {
+        joined: at(0),
+        launch: at(0),
+        trades_opened: Vec::new(),
     }
 }
 
@@ -742,7 +775,12 @@ async fn td_fee_31_a_card_change_during_the_charge_charges_nothing(pool: PgPool)
     };
     let key = secret();
     let run = (w.pick, PickProof::PageCode, false);
-    let done = auto_confirm(&w.pool, &stripe, &key, run, at(60)).await;
+    let dates = no_win();
+    let waiver = WaiverFacts {
+        dates: &dates,
+        same_customer_jobs: &[],
+    };
+    let done = auto_confirm(&w.pool, &stripe, &key, run, waiver, at(60)).await;
     let done = done.expect("auto-confirm");
     assert_eq!(done, AutoConfirmed::Voided(Void::CardChanged));
     let calls = stripe.inner.calls();
@@ -812,7 +850,108 @@ async fn td_fee_30_withdrawing_during_replacement_leaves_no_authorization(pool: 
     let pick = pick_quote(&pool, job).await;
     let stripe = FakeStripe::new(succeeded);
     let proof = (pick, PickProof::PageCode, false);
-    let done = auto_confirm(&pool, &stripe, &secret(), proof, at(60)).await;
+    let dates = no_win();
+    let waiver = WaiverFacts {
+        dates: &dates,
+        same_customer_jobs: &[],
+    };
+    let done = auto_confirm(&pool, &stripe, &secret(), proof, waiver, at(60)).await;
     assert_eq!(done, Ok(AutoConfirmed::Skipped(Skip::NotTicked)));
     assert!(stripe.calls().is_empty());
+}
+
+/// TD-FEE-30 (PICK-048, FEE-010, FEE-013): a pick that is the business's free first win, or repeat
+/// work for the same homeowner, is never charged by the auto-confirm: no Stripe call, the tick kept
+/// and the pick still waiting for the business's own Confirm. The same pick is charged once neither
+/// applies.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_fee_30_a_free_introduction_is_never_auto_charged(pool: PgPool) {
+    let w = world(pool).await;
+    file_answer(&w.pool, true, at(4)).await;
+    w.tick(w.who.member, FEE, CARD).await;
+    let earlier = Uuid::from_u128(0x2090_000e);
+    sqlx::query(
+        "INSERT INTO payments.ledger_entry (kind, business_id, job_id, amount_cents, \
+         idempotency_key) VALUES ('repeat-customer', $1, $2, 0, 'fake.t209.earlier')",
+    )
+    .bind(w.who.business)
+    .bind(earlier)
+    .execute(&w.pool)
+    .await
+    .expect("an earlier introduction");
+    let stripe = FakeStripe::new(succeeded);
+    let free = [
+        (in_window(), vec![], "a free first win"),
+        (no_win(), vec![w.job, earlier], "repeat work"),
+    ];
+    for (dates, jobs, why) in &free {
+        let done = w.run_as(&stripe, PickProof::PageCode, (dates, jobs)).await;
+        assert_eq!(done, AutoConfirmed::Skipped(Skip::NoFeeDue), "{why}");
+        assert!(stripe.calls().is_empty(), "{why}");
+    }
+    let mut db = w.pool.acquire().await.expect("db");
+    let kept = auto_confirm_of(&mut db, (w.job, w.who.business), None).await;
+    assert!(kept.expect("read").is_some(), "the tick is kept");
+    let waiting = "SELECT count(*) FROM picks.pick WHERE id = $1 AND status = 'awaiting_confirm'";
+    assert_eq!(w.count(waiting).await, 1);
+    let paid = OffSessionOutcome::Charged("pi_FakeT209".to_owned());
+    let done = w.run(&stripe, PickProof::PageCode).await;
+    assert_eq!(done, AutoConfirmed::Tried(paid), "a fee is due");
+}
+
+/// How a pick ends with no press, its job never in Payment pending.
+#[derive(Clone, Copy, Debug)]
+enum NoPress {
+    Leaving,
+    Lapse,
+    Paused,
+}
+
+/// FEE-021, BIZ-051, PICK-019, CON-029: an auto-confirm that was declined leaves the pick waiting
+/// with its PaymentIntent open; when the pick then ends as `how`, that PaymentIntent ends too.
+async fn an_ended_pick_closes_its_payment(pool: PgPool, how: NoPress) {
+    let w = world(pool).await;
+    file_answer(&w.pool, true, at(4)).await;
+    w.tick(w.who.member, FEE, CARD).await;
+    let done = w.run(&FakeStripe::new(declined), PickProof::PageCode).await;
+    assert_eq!(done, AutoConfirmed::Tried(OffSessionOutcome::FellBack));
+    let open = "SELECT count(*) FROM payments.pick_intent WHERE pick_id = $1 AND ended_at IS NULL";
+    assert_eq!(w.count(open).await, 1, "left open by the declined charge");
+    let mut tx = w.pool.begin().await.expect("tx");
+    let by = (Actor::System, at(120));
+    match how {
+        NoPress::Leaving => {
+            let ended = end_for_leaving(&mut tx, (w.pick, w.job), false, by).await;
+            ended.expect("left");
+        }
+        NoPress::Lapse => {
+            lapse(&mut tx, w.pick, false, by).await.expect("lapsed");
+        }
+        NoPress::Paused => {
+            let ended = withdraw_paused(&mut tx, &[w.job], by.0, by.1).await;
+            assert_eq!(ended.expect("withdrawn"), [w.pick]);
+        }
+    }
+    tx.commit().await.expect("commit");
+    assert_eq!(w.count(open).await, 0, "{how:?}: the payment ended too");
+    let ended = "SELECT count(*) FROM picks.pick WHERE id = $1 AND ended_at IS NOT NULL";
+    assert_eq!(w.count(ended).await, 1, "{how:?}");
+}
+
+/// FEE-021, BIZ-051: the business leaves.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_fee_30_leaving_closes_a_declined_auto_confirm(pool: PgPool) {
+    an_ended_pick_closes_its_payment(pool, NoPress::Leaving).await;
+}
+
+/// FEE-021, PICK-019: the Confirm window ends.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_fee_30_a_lapse_closes_a_declined_auto_confirm(pool: PgPool) {
+    an_ended_pick_closes_its_payment(pool, NoPress::Lapse).await;
+}
+
+/// FEE-021, CON-029: the homeowner's CANCEL pauses the job.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_fee_30_a_pause_closes_a_declined_auto_confirm(pool: PgPool) {
+    an_ended_pick_closes_its_payment(pool, NoPress::Paused).await;
 }
