@@ -116,10 +116,10 @@ fn l2078_a_street_unit_is_not_a_mailbox() {
     let refused = [
         ("12 Test Way #4", private),
         ("12 Test Way Apt # 4", private),
-        ("12 Shopmbay Way", private),
+        ("12 Test Shopmbay Way", private),
         ("100 Test Way PMB, Faketown, AZ", private),
-        ("12 Tempo Boxwood Ln, Faketown, AZ 00000", po),
-        ("12 Depo Box Way, Faketown, AZ 00000", po),
+        ("12 Test Tempo Boxwood Ln, Faketown, AZ 00000", po),
+        ("12 Test Depo Box Way, Faketown, AZ 00000", po),
         ("PO Box, Faketown", po),
     ];
     for (line, kind) in refused {
