@@ -555,7 +555,7 @@ fn worker(port: u16, clock: &Arc<ManualClock>) -> Registry {
     registry
 }
 
-/// Runs every task due at the clock's now through `registry` on an `laftly_app` pool (R9).
+/// Runs every task due at the clock's now through `registry` on a `laftly_app` pool (R9).
 async fn run_due(pool: &PgPool, registry: &Registry, clock: &ManualClock) {
     let app = PgPoolOptions::new()
         .max_connections(2)

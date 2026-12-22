@@ -1,6 +1,6 @@
 # AGENTS.md: map of this repository
 
-Laftly is a home-services quote service for Lake Havasu City: a homeowner asks for quotes by text or web chat, eligible local businesses answer, and the business the homeowner picks pays an introduction fee when it confirms. The code is Rust (Axum, Askama, SQLx, PostgreSQL 16). Internal names still say `askhava`, the old name; D-7316 renames them to `laftly` before T127.
+Laftly is a home-services quote service for Lake Havasu City: a homeowner asks for quotes by text or web chat, eligible local businesses answer, and the business the homeowner picks pays an introduction fee when it confirms. The code is Rust (Axum, Askama, SQLx, PostgreSQL 16). Internal names say `laftly` too (D-7603).
 
 Resuming the paused build? Read `docs/CONTINUE-HERE.md` first. Rules for every session are in `CLAUDE.md`. This file only says where things are. If the two disagree, `CLAUDE.md` wins.
 
@@ -71,7 +71,7 @@ Search `app/`, `docs/spec/` and `tests/` first. `docs/handoff/` and `kit/prompts
 
 ## Glossary
 
-- **Laftly**: the brand (D-3347). **Ask Hava**, **askhava** and **Havasu Home Quotes** are older names. Identifiers still say `askhava` (crates, `LAFTLY_*` settings, schema and role names) until the D-7316 rename before T127.
+- **Laftly**: the brand (D-3347). **Ask Hava**, **askhava** and **Havasu Home Quotes** are older names. Identifiers say `laftly` too (crates, `LAFTLY_*` settings, schema and role names) since D-7603; only history, `sources/` and outside names such as the GitHub repository keep the old one.
 - **Homeowner**: the person asking for quotes; code and docs call her "she". **Business**: a contractor that receives job cards. **Owner**: Casey, who runs the service.
 - **Job card**: a job sent to eligible businesses. **Quote**: a business's answer. **Pick**: the homeowner's choice of a quote. **Confirm**: the picked business's press that accepts the pick and pays the fee.
 - **Introduction fee**: what a business pays at Confirm, by job size ($25, $75, $199). Never call it a commission (WORD-004).

@@ -94,7 +94,7 @@ impl SmsAdapter for Fake {
     }
 }
 
-/// The worker's pieces: an `laftly_app` pool, the manual clock, the registry, the carrier and
+/// The worker's pieces: a `laftly_app` pool, the manual clock, the registry, the carrier and
 /// two fake homeowners.
 struct World {
     app: PgPool,

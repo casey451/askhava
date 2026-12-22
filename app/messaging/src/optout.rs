@@ -54,7 +54,7 @@ pub enum RevokeChannel {
     Text,
     /// An email to the help address.
     Email,
-    /// A reply to an Laftly email.
+    /// A reply to a Laftly email.
     EmailReply,
     /// A message on the help page's form.
     HelpForm,

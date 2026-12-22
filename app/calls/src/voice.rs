@@ -15,7 +15,7 @@
 //! [`safety_script`]; each placed call is audited with its message, script version and time.
 //! [`safety_call_key`] lists the number on "press 9"; [`safety_call_answered`] acknowledges Casey's
 //! critical alert through `ops` when a person answered (OPS-028). [`ring_owner`] and
-//! [`owner_bridge_twiml`] ring Casey's phone and bridge him to the homeowner, an Laftly pool
+//! [`owner_bridge_twiml`] ring Casey's phone and bridge him to the homeowner, a Laftly pool
 //! number shown (not the main number, D-1707), never his own (OPS-028); the owner-portal button is
 //! T108's.
 //!

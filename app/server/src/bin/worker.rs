@@ -2,7 +2,7 @@
 //! and 5; JOB-006, SEC-029, D-491, D-710).
 //!
 //! Same TLS provider, settings checks and JSON log as the web process (SEC-002, PRIV-016) and one
-//! Tokio runtime. It builds an `laftly_core::api::Worker` from the registry `register_handlers()`
+//! Tokio runtime. It builds a `laftly_core::api::Worker` from the registry `register_handlers()`
 //! returns and runs it until SIGINT or SIGTERM, on `TestControl`'s clock (the system clock in the
 //! release build, the advanced test clock in a `test-control` build, SEC-035); the loop itself (claims with `FOR UPDATE SKIP
 //! LOCKED`, the drain, `release_leases`) lives in `app/core/src/tasks.rs`, so the integration

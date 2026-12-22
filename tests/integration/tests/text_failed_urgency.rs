@@ -99,7 +99,7 @@ impl UrgencySource for Failing {
     }
 }
 
-/// The worker's pieces: an `laftly_app` pool, the manual clock, the registry and her contact.
+/// The worker's pieces: a `laftly_app` pool, the manual clock, the registry and her contact.
 struct World {
     app: PgPool,
     clock: Arc<ManualClock>,

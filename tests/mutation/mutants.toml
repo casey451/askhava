@@ -44,7 +44,7 @@ file = "app/licensing/src/class_map.rs"
 package = "laftly-licensing"
 tests = ["tests::class_map"]
 mutants = [
-  { name = "sub-license treated as its full class (R-39R as R-39, LIC-035)", find = "let in_scope = row.scope.as_ref().is_none_or(", replace = "let in_scope = true || row.scope.as_ref().is_none_or(" },
+  { name = "sub-license treated as its full class (R-39R as R-39, LIC-035)", find = "if let Some(scope) = &row.scope {", replace = "if let Some(scope) = row.scope.as_ref().filter(|_| false) {" },
 ]
 
 [[group]]
@@ -140,8 +140,8 @@ mutants = [
   { name = "$75 tier changed by a cent", find = "Self::Medium => 7_500,", replace = "Self::Medium => 7_501," },
   { name = "range midpoint rounding down -> half up (D-033)", find = "low / 2 + high / 2 + (low % 2 + high % 2) / 2", replace = "low / 2 + high / 2 + (low % 2 + high % 2 + 1) / 2" },
   { name = "4-month basis rounding down -> half up (D-033)", find = "sum * times * RECURRING_MONTHS / (per * halves)", replace = "(sum * times * RECURRING_MONTHS + per * halves / 2) / (per * halves)" },
-  { name = "range basis from the high end", find = "Ok(Some(midpoint(low, high)))", replace = "Ok(Some(high))" },
-  { name = "range basis from the low end", find = "Ok(Some(midpoint(low, high)))", replace = "Ok(Some(low))" },
+  { name = "range basis from the high end", find = "if low <= high => Ok(Some(midpoint(low, high)))", replace = "if low <= high => Ok(Some(high))" },
+  { name = "range basis from the low end", find = "if low <= high => Ok(Some(midpoint(low, high)))", replace = "if low <= high => Ok(Some(low))" },
   { name = "recurring range basis from the high end", find = "(u128::from(low) + u128::from(high), 2)", replace = "(u128::from(high), 1)" },
   { name = "trip-fee quote priced from its amount instead of the set tier (FEE-004)", find = "FeeQuote::Hourly { hours: None, .. } | FeeQuote::DiagnosticVisit { .. } => Ok(None),", replace = "FeeQuote::Hourly { hours: None, .. } => Ok(None),\n        FeeQuote::DiagnosticVisit { visit_fee } => Ok(Some(visit_fee))," },
   { name = "a fee-free job type charged (TD-FEE-28, FEE-045, D-493)", find = "if job.fee_free {", replace = "if false && job.fee_free {", tests = ["tests::fee_tiers::td_fee_28_fee_free_job_types_pay_nothing", "tests::prop_fee_props::td_fee_28_fee_free_is_always_zero"] },
@@ -153,8 +153,8 @@ rule = "Fee tiers"
 file = "app/payments/src/free_wins.rs"
 package = "laftly-integration"
 mutants = [
-  { name = "a repeat customer charged (TD-FEE-09)", find = "if is_repeat(conn, &check).await? {", replace = "if false && is_repeat(conn, &check).await? {", target = "--test repeat_customer", tests = ["td_fee_09_"] },
-  { name = "a second free first win for the same entity key (TD-FEE-08)", find = "|| win_blocked(conn, check.business).await? {", replace = "|| (false && win_blocked(conn, check.business).await?) {", target = "--test free_wins", tests = ["td_fee_08_one_win_per_entity_key"] },
+  { name = "a repeat customer charged (TD-FEE-09)", find = "if is_repeat(conn, standing).await? {", replace = "if false && is_repeat(conn, standing).await? {", target = "--test repeat_customer", tests = ["td_fee_09_"] },
+  { name = "a second free first win for the same entity key (TD-FEE-08)", find = "|| win_blocked(conn, standing.business).await? {", replace = "|| (false && win_blocked(conn, standing.business).await?) {", target = "--test free_wins", tests = ["td_fee_08_one_win_per_entity_key"] },
 ]
 
 # ---------------------------------------------------------------------------------------------

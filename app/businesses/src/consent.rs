@@ -109,7 +109,7 @@ pub enum ConsentError {
     /// A recruiting email's subject is empty or looks like a reply or a notice.
     #[error("the recruiting subject is not honest")]
     Subject,
-    /// The stop link is not an laftly.com link, or the postal address is not a mailbox.
+    /// The stop link is not a laftly.com link, or the postal address is not a mailbox.
     #[error("the recruiting footer is not valid")]
     Footer,
     /// The digest is not 64 lowercase hex characters.

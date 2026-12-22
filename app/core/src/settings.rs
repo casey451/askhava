@@ -320,7 +320,7 @@ pub enum SettingsError {
     /// A key's value does not parse.
     #[error("setting {0} has an invalid value")]
     Invalid(&'static str),
-    /// An `LAFTLY_*` key no field reads (a typo, or a key from a removed feature).
+    /// A `LAFTLY_*` key no field reads (a typo, or a key from a removed feature).
     #[error("unknown setting {0}")]
     Unknown(String),
     /// A live vendor key outside the live environment (SEC-002).
