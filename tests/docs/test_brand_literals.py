@@ -10,7 +10,7 @@ whole word.
 Scanned: every file under app/; a file that is not UTF-8 text fails unless its extension is in
 BINARY_EXTENSIONS. Skipped: Rust under src/tests/ or a tests/ folder and #[cfg(test)] items; comment
 lines (//, {# #}, <!-- -->); CLAUDE.md, Cargo.toml and the brand file itself; internal identifiers
-(the lower-case askhava_ and askhava- crate, role and schema names, ASKHAVA_* keys, an askhava.<x>
+(the lower-case laftly_ and laftly- crate, role and schema names, LAFTLY_* keys, an laftly.<x>
 setting or cookie name, a JSON schema's $id), never a brand word joined by a hyphen ("Hava-approved"). Exempt by name, each with its reason, in EXEMPT_FILES and EXEMPT_CONSTS.
 
 Strict since T295 (D-1933): there is no baseline, so any brand literal in a scanned file fails, and
@@ -66,22 +66,25 @@ def brand_pattern(data: dict[str, Any]) -> re.Pattern[str]:
     return re.compile(rf"(?<!\w)(?:{alternatives})(?!\w)", re.IGNORECASE)
 
 
-# The fixed internal name of crates, roles, schemas, settings and cookies; it stays when the brand
-# changes, so it is a literal here, not read from the brand file.
-INTERNAL = "askhava"
-# askhava-core, askhava_app, askhava.vault_probe: the lower-case internal name, then '-', '_' or
-# '.', then a lower-case letter. ASKHAVA_ID_SECRET never matches the brand pattern ('_' is a word
-# character), so it needs no rule.
-INTERNAL_AFTER = re.compile(r"[-_.][a-z]")
-# X-Askhava-Message-Key: an internal HTTP header between the app and its stand-ins.
-HEADER = re.compile(r"(?<![\w-])X-Askhava-[A-Z]")
+# The internal name of crates, roles, schemas, settings and cookies (D-7316). It is a literal here, not
+# read from the brand file, because it stays when the brand changes. It equals the lower-case brand, so
+# only these exact forms pass: "laftly-approved pros" in customer text still fails.
+INTERNAL = "laftly"
+CRATES = frozenset(p.parent.name for p in (ROOT / "app").glob("*/Cargo.toml"))
+# laftly-core (a crate), laftly.vault_probe (a database setting or a hash label). laftly_app and
+# LAFTLY_ID_SECRET never match the brand pattern ('_' is a word character), so they need no rule.
+INTERNAL_AFTER = re.compile(rf"-(?:{'|'.join(sorted(CRATES))})(?![\w-])|\.(?:csrf|vault_probe|web_chat)\b")
+COOKIE_BEFORE = "__Host-"
+# X-Laftly-Message-Key: an internal HTTP header between the app and its stand-ins.
+HEADER = re.compile(r"(?<![\w-])X-Laftly-[A-Z]")
 
 
 def is_identifier(line: str, match: re.Match[str]) -> bool:
-    """askhava-core, askhava_app, askhava.vault_probe and an X-Askhava- header: only the internal
-    name, exactly in that case, never another brand word."""
+    """laftly-core, laftly.vault_probe, a __Host-laftly- cookie and an X-Laftly- header: only the
+    internal name, exactly in that case, never another brand word."""
     if match.group(0) == INTERNAL:
-        return bool(INTERNAL_AFTER.match(line, match.end()))
+        cookie = line[: match.start()].endswith(COOKIE_BEFORE) and line[match.end() :].startswith("-")
+        return cookie or bool(INTERNAL_AFTER.match(line, match.end()))
     return match.group(0) == INTERNAL.capitalize() and bool(HEADER.match(line, max(match.start() - 2, 0)))
 
 
@@ -191,7 +194,7 @@ def planted(text: str) -> str:
     """A planted case with its brand words taken from the brand file, so each case holds under any
     brand (D-1932, D-3347): the tokens of scripts/brand.py plus the spoken legal name, the statement
     prefix (and its title case), the first word never used alone, and the display name in upper and
-    lower case. The internal identifiers (askhava-, askhava_, ASKHAVA_, X-Askhava-) stay literal."""
+    lower case. The internal identifiers (laftly-, laftly_, LAFTLY_, X-Laftly-) stay literal."""
     data = brand.load()
     return brand.fill_tokens(
         text,
@@ -225,6 +228,9 @@ def planted(text: str) -> str:
         "<p>{brand_prefix}-x</p>",
         "<p>{brand_alone}.approved</p>",
         'let h = "Y-{brand_prefix_title}-Key";',
+        "<p>laftly-approved pros</p>",
+        "<p>laftly-core-approved pros</p>",
+        "<p>visit laftly.today</p>",
     ],
 )
 def test_td_word_34_a_new_file_with_a_brand_word_fails(tmp_path: Path, line: str) -> None:
@@ -244,9 +250,10 @@ HTML = "app/fake/templates/page.html"
         (HTML, "{# {brand} #}\n{#\n{brand}\n#}\n<!-- {brand} -->\n<!--\n{brand}\n-->\n"),
         (RS, '#[cfg(test)]\nmod tests {\n    fn f() {\n        let s = "{brand}";\n    }\n}\n'),
         (RS, '#[cfg(test)]\nconst T: &str =\n    "{brand}";\n'),
-        (RS, "use askhava_core::api::brand;\nlet k = \"ASKHAVA_ID_SECRET\";\nlet r = \"askhava_app\";\n"),
-        (RS, 'let c = "askhava-core";\nlet p = "askhava.vault_probe";\nlet c = "askhava.csrf.session";\n'),
-        (RS, '.header("X-Askhava-Message-Key", key);\n'),
+        (RS, "use laftly_core::api::brand;\nlet k = \"LAFTLY_ID_SECRET\";\nlet r = \"laftly_app\";\n"),
+        (RS, 'let c = "laftly-core";\nlet p = "laftly.vault_probe";\nlet c = "laftly.csrf.session";\n'),
+        (RS, '.header("X-Laftly-Message-Key", key);\n'),
+        (RS, 'pub const C: &str = "__Host-laftly-session";\n'),
         (RS, '#[cfg(test)] fn f() {\n    let s = "{brand}";\n}\n'),
         ("app/fake/x.schema.json", '{\n  "$id": "https://{domain}/schemas/x.json",\n}\n'),
         (HTML, "Lake Havasu City and Havasupai\n"),

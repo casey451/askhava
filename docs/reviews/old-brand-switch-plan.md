@@ -6,6 +6,8 @@ be taken out of everything before go-live. This plan says what changes, in which
 stays. Counts by file are in `old-brand-inventory.md`, written by
 `python3 tests/docs/old_brand_inventory.py`.
 
+**Status, December 22, 2026:** steps 1 to 3 are done. The sweep ran as one plan-change pull request (D-7603), not as task T1010. T1011 (step 4) is queued, and steps 5 and 6 are open.
+
 ## Tools
 
 - **Inventory:** `python3 tests/docs/old_brand_inventory.py` rewrites `old-brand-inventory.md`

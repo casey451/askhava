@@ -62,14 +62,14 @@ Through D-4081. Reader layer over the append-only `docs/decisions.md` (D-3856, D
 - D-1382 (wording) Fixed wording is never paraphrased: the opt-out email body is CON-009's text; the failed-text email says "A text to you didn't go through" and where to see it.
 - D-1573, D-1576 (wording) Loss texts: spec's words, one template each; under 3 quotes only the first sentence; `job_no_longer_active` names the job; `pick_live_reply` = "Confirm here: <link>" with first name and address, never phone.
 - D-1604 (wording) Page-pick code step lines say what happened first, then what to do (exact lines in the log).
-- D-1932, D-1933 (wording) Brand is data: `app/core/data/brand.json` (protected) via `core::api::brand()`, `scripts/brand.py`; customer text uses it or its tokens; `askhava_*` identifiers stay until the D-7316 sweep (before T127); legal records stay plain text, re-issued on rename.
+- D-1932, D-1933 (wording) Brand is data: `app/core/data/brand.json` (protected) via `core::api::brand()`, `scripts/brand.py`; customer text uses it or its tokens; internal names are `laftly_*` since D-7603; legal records stay plain text, re-issued on rename.
 - D-1940, D-1941 (wording) Brand checks fill phrase templates from the brand file (the spec side from `SPEC_TOKENS`); `tests/docs/test_brand_literals.py` counts brand lines per `app/` file against a baseline that only shrinks.
 - D-1710 (wording) A sign-up count of one says "the first <trade> business"; two or more use the spec's words exactly.
 - D-1817 (wording) No homeowner template says "Reply YES" (CON-004 guard); a yes/no question says "Text back YES or NO".
 - D-1959 (wording) Quote-form fee lines: "If picked, this quote's fee is $<fee> (<how> $<basis>)", ", capped at" for the recurring cap, one line per tier, "No introduction fee for this job." when fee-free; hourly with no hours shows no fee.
 - D-2389, D-2393 (wording) Brand name forms: text opening or email subject `<short_name>:`; in a sentence `display_name`; email footers, recruiting footer, call greetings `legal_name`; links `domain`; each in the message's language.
 - D-2833, D-2843 (wording) No brand literal anywhere (no baseline file; a returning one fails); templates hold `{brand_legal}`, `{domain}`, `{brand_short}:`, `{brand}`; fake brand (Testbrand, `tb.example`) fits every text's segments; `AUTHORIZATION_TEXT` SHA-256 pinned per version.
-- D-3347 (wording) Brand: Laftly (Laftly LLC, laftly.com, mail jobs@notify.laftly.com, statement prefix LAFTLY), also Spanish; internal `askhava` names stay until the D-7316 sweep; `brand.json` switches only in T428, after T420 to T427 make tests read it; Confirm needs current authorization text (T430).
+- D-3347 (wording) Brand: Laftly (Laftly LLC, laftly.com, mail jobs@notify.laftly.com, statement prefix LAFTLY), also Spanish; internal names are `laftly` too (D-7603); `brand.json` switches only in T428, after T420 to T427 make tests read it; Confirm needs current authorization text (T430).
 - D-3402 (wording) WORD-022 contractor-claim patterns name both Laftly and Ask Hava (spec trace, catalog check, AI phrase list mirror); the message is brand-neutral; only the spec trace excuses the brand inside a `.com`, `.net` or `.org` domain.
 
 ## Homeowner intake
