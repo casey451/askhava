@@ -2215,12 +2215,17 @@ type SignupMailbox = (SignupTx, Option<Uuid>);
 
 /// L-3318, D-7581: whether `posted` is the stored sign-up `business` ([`same_pending_signup`])
 /// under the same ROC number. A number not bound yet, or a corrected one, is another sign-up, so
-/// its license is checked. A failed read is an error (D-7412).
+/// its license is checked. So is a form carrying a pest number, agency number or review link: the
+/// earlier post may have failed to store it. A failed read is an error (D-7412).
 async fn posted_again(
     db: &mut PgConnection,
     business: Uuid,
     (posted, form): (&Posted<'_>, &SignUpForm),
 ) -> Result<bool, ()> {
+    let unproven = ["pest_number", "btr_number", "google_link", "yelp_link"];
+    if unproven.iter().any(|name| posted.given(name).is_some()) {
+        return Ok(false);
+    }
     let trade_name = posted.given("trade_name");
     let city = posted.given("city_license_number");
     let names = (posted.get("business_name"), trade_name, city);

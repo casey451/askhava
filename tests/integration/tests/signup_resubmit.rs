@@ -157,8 +157,8 @@ impl World {
         }
     }
 
-    /// Posts the plumber's form from `b`, each of `changed` in place of its typed field, and keeps
-    /// the cookies set.
+    /// Posts the plumber's form from `b`, each of `changed` in place of its typed field or added,
+    /// and keeps the cookies set.
     async fn submit(&self, b: &mut Browser, changed: &[(&str, &str)]) -> (StatusCode, String) {
         let typed = [
             ("business_name", "Example Plumbing Co"),
@@ -167,10 +167,13 @@ impl World {
             ("roc_number", "ROC100001"),
             ("consent", "yes"),
         ];
-        let typed = typed.map(|(k, v)| {
-            let new = changed.iter().find(|(c, _)| *c == k);
-            (k.to_owned(), new.map_or(v, |(_, v)| v).to_owned())
-        });
+        let kept = typed
+            .iter()
+            .filter(|(k, _)| changed.iter().all(|(c, _)| c != k));
+        let typed: Vec<(String, String)> = kept
+            .chain(changed)
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect();
         let enc = |s: &str| s.replace('@', "%40").replace(' ', "+").replace(',', "%2C");
         let fields = b.fields.iter().chain(&typed);
         let body: Vec<String> = fields.map(|(k, v)| format!("{k}={}", enc(v))).collect();
@@ -293,4 +296,34 @@ async fn l3318_a_failed_read_stores_nothing(pool: PgPool) {
     let again = w.submit(&mut b, &[]).await;
     assert_eq!(again.0, StatusCode::INTERNAL_SERVER_ERROR);
     assert_eq!(w.made().await, (1, 1, 1));
+}
+
+/// LIC-047, D-7581: the first post's pest attestation could not be stored; the identical retry
+/// signs up again and stores the number. An agency number on the form signs up again too.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l3318_a_retry_stores_the_pest_number_the_first_post_lost(pool: PgPool) {
+    let w = world(pool).await;
+    let pest = [
+        ("category", "pest_control"),
+        ("roc_number", ""),
+        ("pest_license", "yes"),
+        ("pest_number", "PM-1234"),
+    ];
+    let mut b = w.browser().await;
+    w.run("ALTER TABLE licensing.business_license RENAME TO business_license_gone")
+        .await;
+    let first = w.submit(&mut b, &pest).await;
+    assert_eq!(first.0, StatusCode::INTERNAL_SERVER_ERROR);
+    w.run("ALTER TABLE licensing.business_license_gone RENAME TO business_license")
+        .await;
+    assert_eq!(w.submit(&mut b, &pest).await.0, StatusCode::OK);
+    let stored = "SELECT count(*) FROM licensing.business_license WHERE license_number = 'PM-1234'";
+    let stored = sqlx::query_scalar::<_, i64>(stored).fetch_one(&w.pool);
+    assert_eq!(stored.await.expect("license"), 1, "the retry's number");
+    assert_eq!(w.made().await, (2, 2, 2));
+    let mut b = w.browser().await;
+    for _ in 0..2 {
+        w.submit(&mut b, &[("btr_number", "BTR-1234")]).await;
+    }
+    assert_eq!(w.made().await, (4, 4, 4));
 }
