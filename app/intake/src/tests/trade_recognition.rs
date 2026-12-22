@@ -318,3 +318,63 @@ fn a_near_word_counts_only_within_four_words() {
     assert_eq!(trades("pool one two three four pump"), Vec::<&str>::new());
     assert_eq!(trades("pool one two three pump"), ["pool_repair"]);
 }
+
+/// D-7597: with no job type named, the trade she asked for keeps a label another trade also lists.
+#[test]
+fn a_choice_from_a_trades_own_list_stays_with_that_trade() {
+    for (words, trade, job) in [
+        ("need a roofer", "roof_repair", "leak repair"),
+        ("need boat detailing", "boat_detailing", "interior detail"),
+    ] {
+        let reading = keyword_reading(words);
+        assert_eq!(reading.trades, [trade], "{words}");
+        let read = Reading {
+            trade,
+            job_type: None,
+        };
+        let found = candidates(trade, [read, read], &reading);
+        let options = found.which_fits.clone().expect("asked which fits");
+        let at = options.iter().position(|o| o == job).expect("offered") + 1;
+        let FitStep::Chosen(chosen) = found.fit_step(&at.to_string(), 1) else {
+            panic!("{words}: option {at} is a choice");
+        };
+        assert_eq!(chosen.job_types, [(trade.to_owned(), job.to_owned())]);
+    }
+}
+
+/// D-105, D-7597: two trades offering one label is no choice between them, so both stay.
+#[test]
+fn a_label_two_trades_offer_keeps_both() {
+    let reading = keyword_reading("need a roofer and there is a leak under the sink");
+    let read = Reading {
+        trade: "roof_repair",
+        job_type: None,
+    };
+    let found = candidates("roof_repair", [read, read], &reading);
+    assert_eq!(found.fit_step("1", 1), FitStep::KeepAll(found.clone()));
+}
+
+/// D-105, D-7597: a shared word reaches the licensed trade, or no trade, never an unlicensed one.
+#[test]
+fn everyday_sentences_do_not_reach_the_wrong_trade() {
+    let trades = |words| keyword_reading(words).trades;
+    assert_eq!(
+        trades("laundry sink clogged with lint").first(),
+        Some(&"plumbing_repair")
+    );
+    for (words, wrong) in [
+        (
+            "take down the kitchen lights and wire new ones",
+            "holiday_lights",
+        ),
+        ("need power run to the driveway gate", "pressure_washing"),
+        ("low water pressure on the patio spigot", "pressure_washing"),
+        ("i need a vent moved in the bedroom", "handyman"),
+        ("broken tiles in my shower", "roof_repair"),
+        ("we are moving to a new unit", "hvac_replacement"),
+        ("tapiceria for my sofa", "boat_repair"),
+    ] {
+        assert!(!trades(words).contains(&wrong), "{words}");
+    }
+    assert_eq!(trades("broken tiles on my roof"), ["roof_repair"]);
+}

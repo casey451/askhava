@@ -753,19 +753,36 @@ impl Candidates {
     }
 
     /// The candidates once the homeowner chose `job`: that job type alone, under the trade it
-    /// belongs to, so its licenses get the card (D-105, CARD-001). The trade is the candidate's,
-    /// else the keyword rule's, else the `<trade>_other` prefix; `None` (every candidate stays)
-    /// if none names it, so a choice never carries an empty trade.
+    /// belongs to, so its licenses get the card (D-105, CARD-001). The trade is the one that offered
+    /// the label, else the keyword rule's, else the `<trade>_other` prefix. `None` (every candidate
+    /// stays) if none names it or two trades offered the same label ("leak repair" of a roof and of
+    /// a sink, D-7597), so a choice never carries an empty or a guessed trade.
     fn chosen(&self, job: &str) -> Option<Candidates> {
-        let listed = self.job_types.iter().find(|(_, j)| j == job);
-        let trade = listed
-            .map(|(t, _)| t.as_str())
-            .or_else(|| rules().find(|r| r.job_type == Some(job)).map(|r| r.trade))
-            .or_else(|| job.strip_suffix("_other"))?;
+        let trade = match self.offering(job).as_slice() {
+            [one] => *one,
+            [] => rules()
+                .find(|r| r.job_type == Some(job))
+                .map(|r| r.trade)
+                .or_else(|| job.strip_suffix("_other"))?,
+            _ => return None,
+        };
         Some(Candidates {
             job_types: vec![(trade.to_owned(), job.to_owned())],
             which_fits: None,
         })
+    }
+
+    /// The trades whose options held `job`: each candidate of that name, and a trade with no job
+    /// type named (`<trade>_other`), which offers its whole list.
+    fn offering(&self, job: &str) -> Vec<&str> {
+        let mut trades = Vec::new();
+        for (t, j) in &self.job_types {
+            let whole_list = j.strip_suffix("_other") == Some(t.as_str());
+            if j == job || (whole_list && job_types_of(t).contains(&job)) {
+                push_new(&mut trades, t.as_str());
+            }
+        }
+        trades
     }
 }
 
