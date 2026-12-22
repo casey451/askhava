@@ -8,7 +8,8 @@
 //! (`confirm::refused_at_confirm`), the job returns from Awaiting confirm to Quotes ready when no
 //! pick then waits, and only after that last move her PICK-047 or PICK-046 text event is queued
 //! at the job's new version, as `handlers::lapse_at` and `cant_take::end_waiting` do (D-3750).
-//! It closes no PaymentIntent: the caller does.
+//! The press (`portals::confirm_moves`) first closes the PaymentIntent unless a charge may still
+//! succeed; the ending closes one left open.
 
 use askhava_core::api::Guarded;
 use askhava_jobs::api::{JobStatus, current, move_to};
@@ -52,7 +53,8 @@ pub async fn confirm_deadline(
 /// ready only when no pick then waits, and after that last move her PICK-047 text event
 /// ([`Backup::Moved`]) or, with the job not `paused` (her pause, CON-029), her PICK-046 one
 /// ([`Backup::NoBackup`]) is queued once. A pick no longer waiting is [`Backup::Done`] and queues
-/// nothing. No PaymentIntent is closed here: the caller closes it.
+/// nothing. The caller first checks that no charge may still succeed; the pick's PaymentIntent, if
+/// still open, ends with it.
 ///
 /// # Errors
 ///

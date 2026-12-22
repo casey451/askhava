@@ -43,8 +43,9 @@ jobs:
   checks:
     name: "Checks"
     runs-on: ubuntu-24.04
-    # 60, not 40: a change to tests/mutation/mutants.toml or its script runs every named mutant (D-1285), after a cold build when the change reaches a base crate (D-5519).
-    timeout-minutes: 60
+    # 90, not 60 (D-7590): green runs take 47 to 56 minutes, the spread being the runner's speed, and a change
+    # that touches many rule files adds its named mutants (D-1285, D-5519), so two green heads were cancelled at 60.
+    timeout-minutes: 90
     # Postgres for the Rust integration tests (D-453), pinned by digest (SEC-021, SEC-045). Dependabot's
     # docker ecosystem opens a PR when the digest moves (.github/dependabot.yml, D-492).
     services:
@@ -417,7 +418,8 @@ jobs:
     # 225 s, all in sequence. The same commands as before; the test command is Checks' with the filters.
     name: "Lint and slow tests"
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    # 60, not 40 (D-7590): green runs take up to 39 minutes.
+    timeout-minutes: 60
     services:
       postgres:
         image: postgres:16@sha256:1beaa3084eee2676f20a9cd9928f0bf2c5bf674f8e49f81017912183d377c61c

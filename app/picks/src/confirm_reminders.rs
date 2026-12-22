@@ -29,6 +29,7 @@ use crate::backup_choice::{Backup, backup_choice};
 use crate::confirm::{EmergencyPlan, WindowRules, dollars};
 use crate::connect::{PendingEnd, end_pending};
 use crate::models::{self, PicksError};
+use crate::press_end::close_intent;
 use crate::service::terms_line;
 use crate::status::PickStatus;
 
@@ -300,7 +301,8 @@ pub fn lapse_plan(
 /// window); [`Backup::NoBackup`] means the caller sends PICK-046's [`lapse_text`]. `paused` is
 /// the job's homeowner pause (CON-029). Safe to run twice. OPS-034, FEE-021, D-4349: a pick
 /// whose job entered Payment pending since it was made is never `expired`: it ends through
-/// `end_pending` as `payment_failed` (its business pressed Confirm, so it is no lapse).
+/// `end_pending` as `payment_failed` (its business pressed Confirm, so it is no lapse). FEE-021:
+/// an expired pick's open PaymentIntent, if one was left, ends with it.
 ///
 /// # Errors
 ///
@@ -315,7 +317,9 @@ pub async fn lapse(
     if let Some(job) = pressed_job(tx, pick).await? {
         return end_pending(tx, (pick, job), PendingEnd::PaymentFailed, (actor, at)).await;
     }
-    models::expire_pick(tx, pick, at).await?;
+    if models::expire_pick(tx, pick, at).await? {
+        close_intent(tx, pick, at).await?;
+    }
     backup_choice(tx, pick, paused, (actor, at)).await
 }
 

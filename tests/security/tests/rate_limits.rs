@@ -13,9 +13,10 @@ use askhava_intake::api::{
 };
 use askhava_portals::api::{
     CODE_SENDS_PER_IP, CODE_SENDS_PER_NUMBER, CODE_SENDS_UNKNOWN, CODE_TRIES_PER_BUSINESS,
-    CODE_TRIES_PER_IP, LINKS_PER_BUSINESS, OWNER_TRIES_ALL, OWNER_TRIES_PER_IP, OwnerAuth,
-    QUOTES_PER_BUSINESS, SIGNUPS_ALL, admit_code_send, admit_code_try, admit_owner_password,
-    admit_quote, admit_sign_in_link, admit_sign_up, passkey_sign_in_options, verify_all,
+    CODE_TRIES_PER_IP, LINKS_PER_BUSINESS, LINKS_PER_IP_AND_BUSINESS, OWNER_TRIES_ALL,
+    OWNER_TRIES_PER_IP, OwnerAuth, QUOTES_PER_BUSINESS, SIGNUPS_ALL, admit_code_send,
+    admit_code_try, admit_owner_password, admit_quote, admit_sign_in_link, admit_sign_up,
+    passkey_sign_in_options, verify_all,
 };
 use axum::http::{HeaderMap, HeaderValue};
 use jiff::{SignedDuration, Timestamp};
@@ -414,4 +415,84 @@ async fn l0383_non_positive_verify_threshold_keeps_a_send(pool: PgPool) {
         Admission::Refused(verify_all(1)),
         "the clamped cap still stops the next send"
     );
+}
+
+/// L-3189 (SEC-014, SEC-004): one address that knows an owner's email can't use up the business's
+/// sign-in links: it is refused after its own few, whatever addresses it takes inside its IPv6
+/// /64, and the owner at another address is still sent one.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l3189_one_address_cannot_use_up_a_business_sign_in_links(pool: PgPool) {
+    use askhava_portals::api::LINKS_PER_LIFE;
+    use std::net::Ipv6Addr;
+
+    let host = |n: u16| IpAddr::V6(Ipv6Addr::new(0x2001, 0x0db8, 0, 7, 0, 0, 0, n));
+    let business = id(3189);
+    let mut asked = Vec::new();
+    let max = LINKS_PER_IP_AND_BUSINESS.max;
+    for n in 0..=u16::try_from(max).expect("cap") {
+        let ask = admit_sign_in_link(&pool, (host(n), Some(business)), at(0)).await;
+        asked.push(ask.expect("counted"));
+    }
+    assert_eq!(admitted(&asked), max as usize);
+    assert_eq!(
+        asked.last(),
+        Some(&Admission::Refused(LINKS_PER_IP_AND_BUSINESS))
+    );
+    assert!(i64::from(max) < LINKS_PER_LIFE && max < LINKS_PER_BUSINESS.max);
+    let owner = admit_sign_in_link(&pool, (ip(31), Some(business)), at(0)).await;
+    assert_eq!(owner.expect("counted"), Admission::Admitted);
+    let other = admit_sign_in_link(&pool, (host(0), Some(id(3190))), at(0)).await;
+    assert_eq!(
+        other.expect("counted"),
+        Admission::Admitted,
+        "another business"
+    );
+}
+
+/// SEC-014, SEC-040: every per-IP limit counts an IPv6 client by its /64, an IPv4-mapped address
+/// as its IPv4 one, and another /64 apart; sign-ups stand for the limits that don't narrow the
+/// address themselves.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn every_ip_limit_groups_ipv6_by_prefix(pool: PgPool) {
+    use askhava_portals::api::SIGNUPS_PER_IP;
+
+    let max = usize::try_from(SIGNUPS_PER_IP.max).expect("cap");
+    let ask = async |client: String| {
+        let client = client.parse().expect("ip");
+        admit_sign_up(&pool, client, at(0)).await.expect("counted")
+    };
+    for host in 1..=max {
+        assert_eq!(ask(format!("2001:db8::{host}")).await, Admission::Admitted);
+        assert_eq!(ask("198.51.100.77".to_owned()).await, Admission::Admitted);
+    }
+    for full in ["2001:db8::ffff:9", "::ffff:198.51.100.77"] {
+        let refused = ask(full.to_owned()).await;
+        assert_eq!(refused, Admission::Refused(SIGNUPS_PER_IP), "{full}");
+    }
+    for open in ["2001:db8:0:1::1", "198.51.100.78"] {
+        assert_eq!(ask(open.to_owned()).await, Admission::Admitted, "{open}");
+    }
+}
+
+/// SEC-004, SEC-014: what is left of an address's own link limit is the same after asking for an
+/// email on file for no one, one business or two, so it never tells whether an email is on file.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn an_address_link_limit_never_tells_what_is_on_file(pool: PgPool) {
+    use askhava_portals::api::{LINKS_PER_IP, admit_sign_in_link_on};
+
+    let mut db = pool.acquire().await.expect("db");
+    let on_file = [vec![], vec![id(71)], vec![id(72), id(73)]];
+    for (client, businesses) in (400..).zip(&on_file) {
+        for _ in 1..LINKS_PER_IP.max {
+            let ask = admit_sign_in_link_on(&mut db, (ip(client), businesses), at(0)).await;
+            ask.expect("counted");
+        }
+        let mut own = Vec::new();
+        for _ in 0..2 {
+            let ask = admit_sign_in_link_on(&mut db, (ip(client), &[id(74)]), at(0)).await;
+            own.push(ask.expect("counted"));
+        }
+        let left = [Admission::Admitted, Admission::Refused(LINKS_PER_IP)];
+        assert_eq!(own, left, "{} on file", businesses.len());
+    }
 }

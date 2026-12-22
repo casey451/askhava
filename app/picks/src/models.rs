@@ -290,13 +290,13 @@ pub(crate) async fn lock_waiting(
     Ok(row.map(|r| (r.job_id, r.business_id)))
 }
 
-/// Ends waiting pick `id` as expired at `at` (PICK-019, PICK-035).
+/// Ends waiting pick `id` as expired at `at` (PICK-019, PICK-035); `false` if it no longer waits.
 pub(crate) async fn expire_pick(
     tx: &mut PgConnection,
     id: Uuid,
     at: Timestamp,
-) -> Result<(), PicksError> {
-    db(sqlx::query!(
+) -> Result<bool, PicksError> {
+    let done = db(sqlx::query!(
         "UPDATE picks.pick SET status = $2, ended_at = $3 WHERE id = $1 AND status = $4",
         id,
         PickStatus::Expired.code(),
@@ -305,7 +305,7 @@ pub(crate) async fn expire_pick(
     )
     .execute(tx)
     .await)?;
-    Ok(())
+    Ok(done.rows_affected() == 1)
 }
 
 /// What [`release_target`] reads of a pick for a release (PICK-022).

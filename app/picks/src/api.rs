@@ -88,7 +88,7 @@ pub use crate::aftermath::{
     refused_after_confirm, run_final_status,
 };
 pub use crate::auto_confirm::{
-    AUTO_CONFIRM_VOID_KIND, AutoConfirmed, AutoFacts, AutoPlan, PickProof, Skip, Void,
+    AUTO_CONFIRM_VOID_KIND, AutoConfirmed, AutoFacts, AutoPlan, PickProof, Skip, Void, WaiverFacts,
     auto_confirm, auto_confirm_plan,
 };
 pub use crate::backup_choice::{

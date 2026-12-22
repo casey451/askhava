@@ -52,6 +52,7 @@ use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
 
 use crate::models::{self, PicksError};
+use crate::press_end::close_intent;
 use crate::rules::{
     CODE_TRIES, COOLDOWN, CodeState, CodeVia, JobView, Plan, SendAsk, SendRefused, Stage,
     code_state, parse_code, plan_text_pick, read_text_pick, send_allowed,
@@ -1027,6 +1028,7 @@ async fn end(
     if !models::end_pick(tx, pick, reason, at).await? {
         return Ok(false);
     }
+    close_intent(tx, pick, at).await?;
     pick_audit(tx, actor, "picks.withdrawn", pick).await?;
     let payload = serde_json::json!({
         "pick": pick, "job": job, "business": business, "reason": reason,

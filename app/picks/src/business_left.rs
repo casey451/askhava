@@ -21,6 +21,7 @@ use crate::backup_choice::{Backup, backup_choice};
 use crate::connect::{PendingEnd, end_pending};
 use crate::models::{self, PicksError};
 use crate::pick_ended::{pick_business, queue_backup_text};
+use crate::press_end::close_intent;
 use crate::status::{PickStatus, awaits_charge, awaits_confirm};
 
 /// BIZ-051: every pick waiting for `business`'s Confirm, as (pick, job), locked, oldest first.
@@ -51,7 +52,8 @@ pub async fn waiting_picks_of(
 /// job returns from Awaiting confirm to Quotes ready. `paused` is the job's homeowner pause
 /// (CON-029). A pick no longer waiting is [`Backup::Done`]. FEE-021, D-4349: on a job in Payment
 /// pending the pick ends through `end_pending` as `ineligible` (its intent ended, a later success
-/// refunded, the job back to Quotes ready), so the leaving business is never charged for it.
+/// refunded, the job back to Quotes ready), so the leaving business is never charged for it; on
+/// any other job the pick's open PaymentIntent, if one was left, ends with it.
 ///
 /// # Errors
 ///
@@ -70,6 +72,7 @@ pub async fn end_for_leaving(
     if !models::end_pick(tx, pick, "ineligible", at).await? {
         return Ok(Backup::Done);
     }
+    close_intent(tx, pick, at).await?;
     let backup = backup_choice(tx, pick, paused, (actor, at)).await?;
     let status = current(tx, job).await.map_err(|_| PicksError::Job)?.status;
     if awaits_confirm(status) && models::waiting_pick(tx, job).await?.is_none() {

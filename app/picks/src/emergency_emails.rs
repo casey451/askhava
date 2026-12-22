@@ -35,6 +35,25 @@ pub struct EmergencyPick {
     pub plan: EmergencyPlan,
 }
 
+/// QH-004, BIZ-037: the opaque mailbox IDs of the people of `business` who get its emergency picks
+/// at night: switched on, able to confirm, at a business ticked after-hours and not suspended.
+///
+/// # Errors
+/// [`PicksError::Database`].
+pub(crate) async fn night_mailboxes(
+    conn: &mut PgConnection,
+    business: Uuid,
+) -> Result<Vec<Uuid>, PicksError> {
+    let people = night_people(conn, business)
+        .await
+        .map_err(|_| PicksError::Database)?;
+    Ok(people
+        .into_iter()
+        .filter(|p| p.picks)
+        .map(|p| p.mailbox)
+        .collect())
+}
+
 /// PICK-044, BIZ-037, CARD-021: the emergency pick of `business` made at `picked`: by day, or for
 /// a business with nobody switched on, every `day_people` (picks recipients) under the plan; at
 /// night with someone switched on, only those people, at once.
@@ -47,13 +66,7 @@ pub async fn emergency_pick_plan(
     (day_people, picked): (&[Uuid], Timestamp),
     rules: WindowRules,
 ) -> Result<EmergencyPick, PicksError> {
-    let night: Vec<Uuid> = night_people(conn, business)
-        .await
-        .map_err(|_| PicksError::Database)?
-        .into_iter()
-        .filter(|p| p.picks)
-        .map(|p| p.mailbox)
-        .collect();
+    let night = night_mailboxes(conn, business).await?;
     let after_hours = !night.is_empty();
     let to = if after_hours && !is_business_hours(picked) {
         night
