@@ -45,6 +45,25 @@ pub async fn waiting_picks_of(
     Ok(rows.into_iter().map(|r| (r.id, r.job_id)).collect())
 }
 
+/// D-7605: locks every pick waiting for a Confirm on `jobs`, oldest first as [`waiting_picks_of`],
+/// before the caller locks the jobs themselves (pick before job, D-3979).
+///
+/// # Errors
+///
+/// [`PicksError::Database`].
+pub async fn lock_waiting_picks_on(tx: &mut PgConnection, jobs: &[Uuid]) -> Result<(), PicksError> {
+    sqlx::query_scalar!(
+        "SELECT id FROM picks.pick WHERE job_id = ANY($1) AND status = $2 \
+         ORDER BY picked_at, id FOR UPDATE",
+        jobs,
+        PickStatus::AwaitingConfirm.code(),
+    )
+    .fetch_all(tx)
+    .await
+    .map(drop)
+    .map_err(|_| PicksError::Database)
+}
+
 /// BIZ-051, PICK-047, PICK-046, D-446: inside the caller's transaction, ends waiting pick `pick`
 /// of `job` as `ineligible` (no fee) and moves it to the backup she named ([`Backup::Moved`]);
 /// after its last job move [`Backup::Moved`] queues her PICK-047 text event and

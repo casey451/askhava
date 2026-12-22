@@ -11,6 +11,13 @@
 //! that browser alone on from the dead link to the live one. Each issue and revoke writes an audit row in its transaction (JOB-005). The salt
 //! with the job ID and the secret reproduces the token on replay; its copy to the off-database
 //! stream waits for an `ops` stream event that can carry it (D-817).
+//!
+//! Lock order (D-7605), for every transaction that touches a link: her `intake.homeowner` row, her
+//! request, the waiting pick, the job (several jobs in ID order), her address, then the job's
+//! token row, which nothing locks before the job. Every function here that writes takes the job
+//! row itself: [`issue`], [`live_or_issue`] and [`locked_live`] share it (`FOR KEY SHARE`, what a
+//! new token's foreign key needs), [`revoke`] and [`replace_for`] take it alone (`FOR UPDATE`), so
+//! a shut-off waits for every message in flight and then sees the token it made.
 
 use askhava_core::api::{IdSecret, LinkKind, LinkSalt, LinkToken, link_token};
 use askhava_ops::api::{Actor, AuditEntry, Change, audit};
@@ -49,6 +56,7 @@ pub async fn issue(
     at: Timestamp,
 ) -> Result<LinkToken, TokenError> {
     let mut tx = db.begin().await.map_err(|_| TokenError::Database)?;
+    share_job(&mut tx, job).await?;
     revoke_live(&mut tx, job, at).await?;
     let token = insert(&mut tx, secret, job, at).await?;
     tx.commit().await.map_err(|_| TokenError::Database)?;
@@ -71,24 +79,20 @@ pub async fn replace_for(
     (job, browser): (Uuid, &Browser),
     at: Timestamp,
 ) -> Result<bool, TokenError> {
-    for _ in 0..TRIES {
-        // The look locks the row, so nothing can swap it before the issue. Missing may only mean
-        // that a sender replaced it while this waited: look again.
-        if matches!(standing(db, secret, job).await?, Standing::Missing) {
-            continue;
-        }
-        let hash = issue(db, secret, job, at).await?.hash();
-        sqlx::query!(
-            "UPDATE jobs.quote_token SET issued_to = $2 WHERE token_hash = $1",
-            hash.as_slice(),
-            browser.as_slice(),
-        )
-        .execute(db)
-        .await
-        .map_err(|_| TokenError::Database)?;
-        return Ok(true);
+    take_job(db, job).await?;
+    if matches!(standing(db, secret, job).await?, Standing::Missing) {
+        return Ok(false);
     }
-    Ok(false)
+    let hash = issue(db, secret, job, at).await?.hash();
+    sqlx::query!(
+        "UPDATE jobs.quote_token SET issued_to = $2 WHERE token_hash = $1",
+        hash.as_slice(),
+        browser.as_slice(),
+    )
+    .execute(db)
+    .await
+    .map_err(|_| TokenError::Database)?;
+    Ok(true)
 }
 
 /// The live token of the job that dead link `old` opened, only when it was made for `browser` by
@@ -122,7 +126,7 @@ pub async fn moved_to(
     reproduce(secret, row.job_id, &row.salt, stored)
 }
 
-/// How often a call looks again after another session changed the job's live token under it.
+/// How often [`live_or_issue`] looks again after losing a race before it answers `Busy`.
 const TRIES: usize = 3;
 
 /// The quote-page token an ordinary message to the homeowner carries (SEC-037, PICK-010,
@@ -142,6 +146,7 @@ pub async fn live_or_issue(
     job: Uuid,
     at: Timestamp,
 ) -> Result<LinkToken, TokenError> {
+    share_job(db, job).await?;
     for _ in 0..TRIES {
         let stale = match standing(db, secret, job).await? {
             Standing::Live(token) => return Ok(token),
@@ -229,6 +234,7 @@ fn insert_error(err: sqlx::Error) -> TokenError {
 /// [`TokenError::Database`].
 pub async fn revoke(db: &mut PgConnection, job: Uuid, at: Timestamp) -> Result<bool, TokenError> {
     let mut tx = db.begin().await.map_err(|_| TokenError::Database)?;
+    take_job(&mut tx, job).await?;
     if !revoke_live(&mut tx, job, at).await? {
         return Ok(false);
     }
@@ -256,19 +262,8 @@ pub async fn resolve(db: &mut PgConnection, token: &LinkToken) -> Result<Option<
 
 /// Marks `job`'s live token revoked at `at`, or at its `issued_at` if `at` is earlier (clock skew
 /// between app instances), so the `revoked_at >= issued_at` check never blocks revoking a leaked
-/// link; true if there was one. A statement that waited while a sender swapped the row matches
-/// nothing though the new one is live, so it looks again before it answers false.
+/// link; true if there was one.
 async fn revoke_live(db: &mut PgConnection, job: Uuid, at: Timestamp) -> Result<bool, TokenError> {
-    for _ in 0..TRIES {
-        if revoke_row(db, job, at).await? {
-            return Ok(true);
-        }
-    }
-    Ok(false)
-}
-
-/// One pass of [`revoke_live`].
-async fn revoke_row(db: &mut PgConnection, job: Uuid, at: Timestamp) -> Result<bool, TokenError> {
     let done = sqlx::query!(
         "UPDATE jobs.quote_token SET revoked_at = GREATEST($2, issued_at) \
          WHERE job_id = $1 AND revoked_at IS NULL",
@@ -279,6 +274,25 @@ async fn revoke_row(db: &mut PgConnection, job: Uuid, at: Timestamp) -> Result<b
     .await
     .map_err(|_| TokenError::Database)?;
     Ok(done.rows_affected() > 0)
+}
+
+/// Shares `job`'s row with other senders and keeps a shut-off out until the transaction ends (the
+/// lock order above). A job that isn't there has no token and takes none.
+async fn share_job(db: &mut PgConnection, job: Uuid) -> Result<(), TokenError> {
+    sqlx::query_scalar!("SELECT id FROM jobs.job WHERE id = $1 FOR KEY SHARE", job)
+        .fetch_optional(db)
+        .await
+        .map(drop)
+        .map_err(|_| TokenError::Database)
+}
+
+/// Takes `job`'s row alone, waiting for every sender that shares it, until the transaction ends.
+async fn take_job(db: &mut PgConnection, job: Uuid) -> Result<(), TokenError> {
+    sqlx::query_scalar!("SELECT id FROM jobs.job WHERE id = $1 FOR UPDATE", job)
+        .fetch_optional(db)
+        .await
+        .map(drop)
+        .map_err(|_| TokenError::Database)
 }
 
 /// The audit row for an issue or revoke on `job`, by the system (JOB-005, PRIV-028).
@@ -308,6 +322,7 @@ pub async fn locked_live(
     secret: &IdSecret,
     job: Uuid,
 ) -> Result<Option<LinkToken>, TokenError> {
+    share_job(tx, job).await?;
     match standing(tx, secret, job).await? {
         Standing::Live(token) => Ok(Some(token)),
         Standing::Stale(_) | Standing::Missing => Ok(None),

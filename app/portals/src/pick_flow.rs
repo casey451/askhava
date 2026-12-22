@@ -87,19 +87,20 @@ use askhava_businesses::api::{homeowner_texting_number, public_names};
 use askhava_core::api::{ClientIpPolicy, Clock, IdSecret, LinkToken};
 use askhava_intake::api::{
     Admission, JobHomeowner, TermsAcceptance, TermsChannel, job_homeowner, job_language,
-    paused_by_homeowner, paused_under_lock, record_terms_acceptance, replace_quote_links,
+    locked_jobs_of, paused_by_homeowner, paused_under_lock, record_terms_acceptance,
+    replace_quote_links,
 };
 use askhava_jobs::api::quote_token::resolve;
-use askhava_jobs::api::{JobStatus, current, job_number};
+use askhava_jobs::api::{JobStatus, JobsError, current, job_number, lock_for_quote_change};
 use askhava_messaging::api::{Language, SendWindow, SendingNumber, send_window};
 use askhava_ops::api::Actor;
 use askhava_picks::api::rules::{CodeVia, SendAsk, SendRefused, Stage, parse_code, stage};
 use askhava_picks::api::{
     Browser, ChosenTier, CodeCheck, CodeSent, ContactChoice, PageCodeKeys, PagePick, TierPick,
     backup_changed, bind_backup, bind_share, bound_pick, check_page_code, choose_backup,
-    conversation_address, page_code_channel, page_pick_tier, queue_page_pick_done,
-    record_contact_choice, send_email_code, send_page_code, share_ticked, tick_share,
-    waiting_quote,
+    conversation_address, lock_waiting_picks_on, page_code_channel, page_pick_tier,
+    queue_page_pick_done, record_contact_choice, send_email_code, send_page_code, share_ticked,
+    tick_share, waiting_quote,
 };
 use askhava_privacy::api::{Vault, replaces_shared_email, store_shared_email};
 use axum::Router;
@@ -1763,6 +1764,8 @@ async fn store<V>(
     let paused = paused_under_lock(&mut tx, owner.conversation, job)
         .await
         .map_err(|_| failed("pause"))?;
+    let kept = (asked, owner.contact, keys);
+    let replaced = replaces_email(&mut tx, kept).await?;
     let picked = store_pick(&mut tx, (job, paused, bound), tier, (owner.contact, now)).await?;
     let (pick, new) = match picked {
         Ok(TierPick::Page(PagePick::Picked(pick))) => (pick, true),
@@ -1773,8 +1776,7 @@ async fn store<V>(
         }
         Err(_) => return Err(failed("pick")),
     };
-    let kept = (asked, owner.contact, keys);
-    bind(&mut tx, pick, kept, now).await?;
+    bind(&mut tx, pick, (kept, replaced), now).await?;
     if new {
         accept_terms(&mut tx, keys, (job, owner.conversation, pick), now).await?;
         queue_page_pick_done(&mut tx, (job, pick, bound.business), now)
@@ -1783,6 +1785,36 @@ async fn store<V>(
     }
     tx.commit().await.map_err(|_| failed("commit"))?;
     Ok(Stored::Done)
+}
+
+/// SEC-037, D-7605: whether the email she shares would replace a different one on file, so
+/// [`bind`] must replace her links. If so, her waiting picks and then all her jobs are locked here,
+/// before the pick locks its own job: the lock order `jobs`' `quote_token` module states.
+async fn replaces_email<V>(
+    tx: &mut sqlx::PgConnection,
+    (asked, contact, keys): (&Asked, Uuid, &PickCodeKeys<V>),
+) -> Result<bool, StatusCode> {
+    let Some(email) = &asked.email else {
+        return Ok(false);
+    };
+    let replaced = replaces_shared_email(tx, &keys.vault, contact, email)
+        .await
+        .map_err(|_| failed("shared email"))?;
+    if replaced {
+        let jobs = locked_jobs_of(tx, contact)
+            .await
+            .map_err(|_| failed("her jobs"))?;
+        lock_waiting_picks_on(tx, &jobs)
+            .await
+            .map_err(|_| failed("her picks"))?;
+        for job in jobs {
+            match lock_for_quote_change(tx, job).await {
+                Ok(_) | Err(JobsError::NotFound) => {}
+                Err(_) => return Err(failed("job lock")),
+            }
+        }
+    }
+    Ok(replaced)
 }
 
 /// PICK-045, PICK-053: resolve the final page-pick result before any Done event is queued.
@@ -1880,7 +1912,7 @@ struct Asked {
 async fn bind<V>(
     tx: &mut sqlx::PgConnection,
     pick: Uuid,
-    (kept, contact, keys): (&Asked, Uuid, &PickCodeKeys<V>),
+    ((kept, contact, keys), replaced): ((&Asked, Uuid, &PickCodeKeys<V>), bool),
     now: jiff::Timestamp,
 ) -> Result<(), StatusCode> {
     bind_backup(tx, pick, &kept.browser, now)
@@ -1897,9 +1929,6 @@ async fn bind<V>(
         .await
         .map_err(|_| failed("contact choice"))?;
     if let (true, Some(email)) = (stored, &kept.email) {
-        let replaced = replaces_shared_email(tx, &keys.vault, contact, email)
-            .await
-            .map_err(|_| failed("shared email"))?;
         store_shared_email(tx, &keys.vault, contact, email)
             .await
             .map_err(|_| failed("shared email"))?;

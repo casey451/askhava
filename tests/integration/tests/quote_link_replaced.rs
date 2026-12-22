@@ -16,7 +16,7 @@ use askhava_intake::api::{
     JobStart, Opened, TextIn, begin_job, receive_text, store_web_update_address,
 };
 use askhava_jobs::api::quote_token::{issue, live_or_issue, resolve, revoke};
-use askhava_jobs::api::{JobStatus, current, move_to};
+use askhava_jobs::api::{JobStatus, current, lock_for_quote_change, move_to};
 use askhava_messaging::api::{
     DailyLimit, EmailError, EmailTo, MailboxKind, NewText, PostalAddress, Relation, UpdateChannel,
     queue_update_email, send_email, set_update_footer,
@@ -33,6 +33,7 @@ use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
+use tokio::task::JoinHandle;
 use tower::ServiceExt;
 
 const HOST: &str = "askhava.test";
@@ -433,35 +434,76 @@ async fn the_web_chats_correction_revokes_the_link(pool: PgPool) {
     assert_ne!(live(&mut db, job).await, old);
 }
 
-/// SEC-037: a revoke that waited while another session replaced the live token shuts off the
-/// replacement; it never answers that there was nothing to revoke.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
-async fn a_revoke_waiting_on_a_replacement_shuts_it_off(pool: PgPool) {
-    let mut db = pool.acquire().await.expect("db");
-    let (_, job, _) = open_job(&mut db).await;
-    let mut other = pool.begin().await.expect("tx");
-    let new = issue(&mut other, &secret(), job, day()).await.expect("new");
-    let revoker = pool.clone();
-    let waiting = tokio::spawn(async move {
-        let mut db = revoker.acquire().await.expect("db");
-        revoke(&mut db, job, day()).await
-    });
-    let mut blocked = false;
+/// Waits, up to 10 seconds, until a session in this test's database waits on a lock.
+async fn until_waiting(pool: &PgPool) {
     for _ in 0..200 {
-        blocked = sqlx::query_scalar(
+        let blocked: bool = sqlx::query_scalar(
             "SELECT count(*) > 0 FROM pg_stat_activity \
              WHERE datname = current_database() AND wait_event_type = 'Lock'",
         )
-        .fetch_one(&mut *db)
+        .fetch_one(pool)
         .await
         .expect("activity");
         if blocked {
-            break;
+            return;
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
-    assert!(blocked, "the revoke waits on the row");
-    other.commit().await.expect("commit");
-    assert_eq!(waiting.await.expect("join"), Ok(true));
-    assert_eq!(resolve(&mut db, &new).await, Ok(None));
+    panic!("no session waited on a lock");
+}
+
+/// Her correction on `old`'s page, running on its own.
+fn correcting(pool: &PgPool, her: Browser, old: &LinkToken) -> JoinHandle<Answer> {
+    let (pool, old) = (pool.clone(), old.clone());
+    tokio::spawn(async move { her.choose(&pool, &old, RIGHT).await })
+}
+
+/// The lock order: a quote update holds the job (`quote_update_step` does) and then takes its link
+/// while she corrects her address. Both finish: the update sends the link it found, and then the
+/// correction kills it.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_quote_update_meanwhile_never_stops_her_correction(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (_, job, old) = open_job(&mut db).await;
+    let her = Browser::new(&pool, &old).await;
+    her.choose(&pool, &old, WRONG).await;
+    let mut update = pool.begin().await.expect("tx");
+    lock_for_quote_change(&mut update, job).await.expect("job");
+    let correction = correcting(&pool, her, &old);
+    until_waiting(&pool).await;
+    let sent = live_or_issue(&mut update, &secret(), job, day()).await;
+    assert_eq!(sent, Ok(old.clone()), "the update is not aborted");
+    update.commit().await.expect("commit");
+    let fixed = correction.await.expect("join");
+    let new = live(&mut db, job).await;
+    assert_eq!((fixed.status, fixed.to), (303, path(&new)));
+    assert_eq!(resolve(&mut db, &old).await, Ok(None));
+}
+
+/// SEC-037: a revoke waits for a message in flight and shuts off the token it made, whether it
+/// replaced one or was the job's first.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_revoke_waits_for_a_message_and_shuts_its_link_off(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (_, job, _) = open_job(&mut db).await;
+    for first in [false, true] {
+        if first {
+            assert_eq!(revoke(&mut db, job, day()).await, Ok(false));
+        }
+        let mut other = pool.begin().await.expect("tx");
+        let new = if first {
+            live(&mut other, job).await
+        } else {
+            issue(&mut other, &secret(), job, day()).await.expect("new")
+        };
+        let revoker = pool.clone();
+        let waiting = tokio::spawn(async move {
+            let mut db = revoker.acquire().await.expect("db");
+            revoke(&mut db, job, day()).await
+        });
+        until_waiting(&pool).await;
+        other.commit().await.expect("commit");
+        assert_eq!(waiting.await.expect("join"), Ok(true), "first: {first}");
+        assert_eq!(resolve(&mut db, &new).await, Ok(None));
+    }
 }

@@ -30,7 +30,7 @@
 use std::sync::Arc;
 
 use askhava_core::api::{IdSecret, LinkKind, LinkToken, link_token};
-use askhava_intake::api::{job_homeowner, replace_quote_links};
+use askhava_intake::api::{job_homeowner, lock_homeowner_of, replace_quote_links};
 use askhava_messaging::api::{UpdateChannel, set_update_channel, update_channel};
 use askhava_privacy::api::{
     UpdateAddress, UpdateStatus, Vault, confirm_update_address, replaces_update_address,
@@ -378,6 +378,10 @@ async fn store(
     };
     let now = page.clock.now();
     let mut tx = db.begin().await.map_err(|_| PageError::Update)?;
+    // First, as her pick in another tab does (`jobs`' `quote_token` states the lock order).
+    lock_homeowner_of(&mut tx, contact)
+        .await
+        .map_err(|_| PageError::Update)?;
     let replaced = replaces_update_address(&mut tx, &keys.vault, contact, address)
         .await
         .map_err(|_| PageError::Update)?;

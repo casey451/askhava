@@ -14,13 +14,15 @@ use askhava_core::api::{IdSecret, LinkToken, ManualClock};
 use askhava_intake::api::rules::{Inbound, Settings};
 use askhava_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
 use askhava_jobs::api::quote_token::{issue, resolve};
-use askhava_jobs::api::{JobStatus, move_to, record_job_facts};
+use askhava_jobs::api::{JobStatus, lock_for_quote_change, move_to, record_job_facts};
 use askhava_ops::api::{Actor, export_audit};
 use askhava_picks::api::{ContactChoice, contact_choice};
-use askhava_portals::api::{PRE_SESSION_COOKIE, PickCodeKeys, pick_flow_routes};
+use askhava_portals::api::{
+    PRE_SESSION_COOKIE, PickCodeKeys, pick_flow_routes, quote_page_routes_with,
+};
 use askhava_privacy::api::{
-    Field, NewContact, Purpose, Reader, SHARED_AT_PICK, Vault, read_contact, store_contact,
-    store_shared_email,
+    Field, NewContact, Purpose, Reader, SHARED_AT_PICK, UpdateAddress, Vault, read_contact,
+    store_contact, store_shared_email, store_update_address,
 };
 use axum::Router;
 use axum::body::{Body, to_bytes};
@@ -387,6 +389,77 @@ async fn shares_over(pool: &PgPool, on_file: &str) -> (bool, StatusCode) {
 async fn sharing_a_different_email_replaces_her_link(pool: PgPool) {
     let got = shares_over(&pool, "stranger.t266@example.com").await;
     assert_eq!(got, (false, StatusCode::SEE_OTHER));
+}
+
+/// Posts a different update address on `token`'s page, from the same browser as [`Page`].
+async fn correct_address(pool: PgPool, token: String) -> (StatusCode, String) {
+    let clock = Arc::new(ManualClock::new(ts(DAY)));
+    let link = IdSecret::new(1, secret()).expect("id");
+    let app = quote_page_routes_with(pool, clock.clone(), Some((vault(), link)));
+    let page = Page { app, token, clock };
+    let form = [("choice", "email"), ("email", "pat.t266@example.com")];
+    page.post("/updates", &form).await
+}
+
+/// Waits, up to 10 seconds, until `n` sessions in this test's database wait on a lock.
+async fn until_waiting(pool: &PgPool, n: i64) {
+    for _ in 0..200 {
+        let waiting: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM pg_stat_activity \
+             WHERE datname = current_database() AND wait_event_type = 'Lock'",
+        )
+        .fetch_one(pool)
+        .await
+        .expect("activity");
+        if waiting >= n {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    panic!("{n} sessions never waited");
+}
+
+/// D-7605's lock order: in one tab she finishes a pick sharing a different email, in another she
+/// corrects her update address, and both wait on her job. Neither is aborted once it is free.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_pick_and_a_correction_in_two_tabs_both_finish(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (her, job, token) = ready(&mut db).await;
+    let on_file = SecretString::from("stranger.t266@example.com".to_owned());
+    store_shared_email(&mut db, &vault(), her, &on_file)
+        .await
+        .expect("fixture: an email on file");
+    let wrong = UpdateAddress::parse("stranger.t266@example.com").expect("address");
+    store_update_address(&mut db, &vault(), her, &wrong, ts(DAY))
+        .await
+        .expect("fixture: an update address");
+    let page = Page::new(&pool, token.clone());
+    let picked = [("quote", "1"), ("share", "yes")];
+    assert_eq!(page.post("/pick", &picked).await.0, StatusCode::OK);
+    let mut other = pool.begin().await.expect("tx");
+    lock_for_quote_change(&mut other, job).await.expect("job");
+    let finish = tokio::spawn(async move {
+        let form = [
+            ("quote", "1"),
+            ("code", CODE),
+            ("reach", "email"),
+            ("email", EMAIL),
+            ("send", "pick"),
+        ];
+        page.post("/code", &form).await
+    });
+    until_waiting(&pool, 1).await;
+    let correction = tokio::spawn(correct_address(pool.clone(), token.clone()));
+    until_waiting(&pool, 2).await;
+    other.commit().await.expect("commit");
+    let (status, body) = finish.await.expect("join");
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains(DONE), "{body}");
+    let (status, _) = correction.await.expect("join");
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    let old = LinkToken::parse(&token).expect("token");
+    assert_eq!(resolve(&mut db, &old).await, Ok(None));
+    assert_eq!(vaulted(&mut db, her).await.0.as_deref(), Some(EMAIL));
 }
 
 /// D-7605: sharing the email already on file, in any letter case, keeps the link.

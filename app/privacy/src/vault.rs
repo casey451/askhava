@@ -158,7 +158,12 @@ impl Vault {
     }
 
     /// Opens a value sealed for `column` of contact `id` under whichever key version it names.
-    fn open(&self, column: &str, id: Uuid, sealed: &[u8]) -> Result<SecretString, VaultError> {
+    pub(crate) fn open(
+        &self,
+        column: &str,
+        id: Uuid,
+        sealed: &[u8],
+    ) -> Result<SecretString, VaultError> {
         self.open_at((CONTACT_TABLE, column), id, sealed)
     }
 
@@ -433,46 +438,6 @@ pub async fn store_contact(
 
 /// The audit action of [`store_shared_email`]: the email was shared at the pick (PICK-018).
 pub const SHARED_AT_PICK: &str = "shared_at_pick";
-
-/// Locks `contact`'s row until the caller's transaction ends, so two replacements of her address
-/// take turns (D-7605).
-pub(crate) async fn lock_contact(db: &mut PgConnection, contact: Uuid) -> Result<(), VaultError> {
-    sqlx::query_scalar!(
-        "SELECT id FROM privacy.contact WHERE id = $1 FOR NO KEY UPDATE",
-        contact
-    )
-    .fetch_optional(db)
-    .await
-    .map(drop)
-    .map_err(db_err)
-}
-
-/// PICK-018, SEC-037, D-7605: whether [`store_shared_email`] of `email` would replace a different
-/// address in `contact`'s vault `email` field; `false` when it is empty or the same in any letter
-/// case. Her contact row stays locked until the caller's transaction ends. The old address is
-/// compared here and never leaves; one this vault can't open counts as different.
-///
-/// # Errors
-/// [`VaultError::Database`].
-pub async fn replaces_shared_email(
-    db: &mut PgConnection,
-    vault: &Vault,
-    contact: Uuid,
-    email: &SecretString,
-) -> Result<bool, VaultError> {
-    lock_contact(db, contact).await?;
-    let held = sqlx::query_scalar!("SELECT email FROM privacy.contact WHERE id = $1", contact)
-        .fetch_optional(db)
-        .await
-        .map_err(db_err)?
-        .flatten();
-    let same = |old: SecretString| {
-        let new = email.expose_secret();
-        old.expose_secret().eq_ignore_ascii_case(new)
-    };
-    let column = Field::Email.column();
-    Ok(held.is_some_and(|old| !vault.open(column, contact, &old).is_ok_and(same)))
-}
 
 /// Seals `email`, the address the homeowner chose to share at the page pick, into contact
 /// `contact`'s vault `email` field under the active key version, bound to that contact and column,

@@ -2,6 +2,7 @@
 //! The verified page caller owns the transaction and must hold its homeowner/request locks.
 use crate::link_shutoff::revoke_quote_links;
 use crate::models::{self, IntakeError};
+use crate::web_chat::lock_homeowner_of;
 use askhava_messaging::api::{UpdateChannel, set_update_channel};
 use askhava_privacy::api::{
     UpdateAddress, Vault, keep_conversation_address, replaces_update_address,
@@ -113,6 +114,7 @@ pub async fn store_web_update_address(
     let Some(address) = literal_address(typed) else {
         return Ok(false);
     };
+    lock_homeowner_of(db, contact).await?;
     if replaces_update_address(db, vault, contact, &address)
         .await
         .map_err(|_| IntakeError::Vault)?
