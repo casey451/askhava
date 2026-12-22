@@ -11,12 +11,12 @@ use serde_json::{Map, Value, json};
 use sqlx::types::Uuid;
 
 use crate::models::{
-    AdapterTransport, AiConfig, DEFAULT_MODEL, Endpoint, Fault, INSTRUCTIONS, INTAKE_READING,
-    MODEL_KEY, Transport,
+    AdapterTransport, AiConfig, CATALOG_LIST, DEFAULT_MODEL, Endpoint, Fault, INSTRUCTIONS,
+    INTAKE_READING, MODEL_KEY, Transport,
 };
 use crate::schemas::{
-    Discard, FIELDS, FieldKind, Language, MAX_MISSING_INFO, METADATA_KEYS, OpenTrades, SCHEMA_FILE,
-    Tag, intake_schema, parse_reading, wrap,
+    Discard, FIELDS, FieldKind, Language, MAX_MISSING_INFO, METADATA_KEYS, NO_TRADE, OpenTrades,
+    SCHEMA_FILE, Tag, catalog_lines, enabled_catalog, intake_schema, parse_reading, wrap,
 };
 use crate::service::intake_request;
 
@@ -35,7 +35,8 @@ pub(crate) fn open() -> OpenTrades {
 
 fn sample(kind: FieldKind) -> Value {
     match kind {
-        FieldKind::Text => json!("plumbing_repair"),
+        FieldKind::Trade => json!("plumbing_repair"),
+        FieldKind::JobType => json!("leak repair"),
         FieldKind::Confidence => json!(0.5),
         FieldKind::Flag => json!(false),
         FieldKind::Language => json!("en"),
@@ -45,17 +46,16 @@ fn sample(kind: FieldKind) -> Value {
 
 /// A reply object holding every field in [`FIELDS`], with a valid trade and job type.
 pub(crate) fn reply_fields() -> Map<String, Value> {
-    let mut fields: Map<String, Value> = FIELDS
+    FIELDS
         .iter()
         .map(|(n, k)| ((*n).to_owned(), sample(*k)))
-        .collect();
-    fields.insert("job_type".to_owned(), json!("leak repair"));
-    fields
+        .collect()
 }
 
 /// TD-AI-13 (AI-022, D-493, D-2760): the schema file, the Rust field list and the request's
 /// `output_config` are equal, the file minus its `$schema` and `$id` being what is sent; a
-/// planted extra field in any one of them fails here.
+/// planted extra field in any one of them fails here, and so does a category or job type switched
+/// on in the catalog and missing from the file's lists (D-7596).
 #[test]
 fn rust_types_output_config_and_schema_file_are_equal() {
     let mut file: Value = serde_json::from_str(SCHEMA_FILE).unwrap();
@@ -194,6 +194,84 @@ fn instruction_versions_are_stored_in_code() {
     }
     let request = intake_request(&AiConfig::from_pairs([]).unwrap(), &scrubbed("leak"));
     assert_eq!(request["system"], INTAKE_READING.text);
+}
+
+/// AI-015, AI-010, D-7596: the instruction the request carries lists exactly the compiled-in
+/// catalog's enabled categories, each with its own job types, and is version 2.
+#[test]
+fn instruction_lists_every_open_job_type() {
+    assert_eq!(CATALOG_LIST, catalog_lines());
+    assert_eq!(CATALOG_LIST.lines().count(), enabled_catalog().len());
+    assert!(INTAKE_READING.text.filled().ends_with(CATALOG_LIST));
+    assert_eq!(INTAKE_READING.version, "intake_reading.v2");
+}
+
+/// A reply at `trade` and `job_type`, checked against every enabled catalog category.
+fn read_open(trade: &str, job_type: &str) -> Result<(String, String), Discard> {
+    let mut fields = reply_fields();
+    fields.insert("trade".to_owned(), json!(trade));
+    fields.insert("job_type".to_owned(), json!(job_type));
+    let open = OpenTrades::new(enabled_catalog());
+    let text = Value::Object(fields).to_string();
+    parse_reading(&text, &open).map(|r| (r.trade, r.job_type))
+}
+
+/// TD-AI-02 (AI-005, D-7596): `none`, the answer when no category fits, is no category, so the
+/// reading is discarded and the step runs on the AI-off path.
+#[test]
+fn a_none_trade_is_discarded_as_catalog() {
+    assert!(enabled_catalog().iter().all(|(code, _)| code != NO_TRADE));
+    assert_eq!(read_open(NO_TRADE, "leak repair"), Err(Discard::Catalog));
+}
+
+/// TD-AI-02 (AI-005, D-7596): every pair the instruction lists is read as itself, and a job type
+/// the schema allows but another category owns is discarded in code.
+#[test]
+fn only_a_listed_pair_is_read() {
+    for (trade, jobs) in enabled_catalog() {
+        for job in jobs {
+            let expected = (trade.clone(), job.to_lowercase());
+            assert_eq!(read_open(&trade, &job), Ok(expected), "{trade} {job}");
+        }
+    }
+    assert_eq!(
+        read_open("roof_repair", "drain clearing"),
+        Err(Discard::Catalog)
+    );
+}
+
+#[derive(serde::Deserialize)]
+struct Golden {
+    rows: Vec<GoldenAnswer>,
+}
+
+#[derive(serde::Deserialize)]
+struct GoldenAnswer {
+    id: String,
+    trade: String,
+    job_type: String,
+}
+
+/// AI-005, OPS-040, D-7596: the right answer to every golden request can be given: it is in the
+/// schema's lists and is read, not discarded. Under the first instruction the model was shown no
+/// list, so a right answer in other words was thrown away.
+#[test]
+fn every_golden_answer_parses() {
+    let file = include_str!("../../../../docs/catalog/intake_golden.yaml");
+    let golden: Golden = serde_saphyr::from_str(file).unwrap();
+    let schema = intake_schema();
+    let listed = |field: &str, value: &str| {
+        let values = schema["properties"][field]["enum"].as_array().unwrap();
+        values.iter().any(|v| v == value)
+    };
+    for row in &golden.rows {
+        assert!(listed("trade", &row.trade), "{}", row.id);
+        assert!(listed("job_type", &row.job_type), "{}", row.id);
+        let read = read_open(&row.trade, &row.job_type);
+        let expected = (row.trade.clone(), row.job_type.to_lowercase());
+        assert_eq!(read, Ok(expected), "{}", row.id);
+    }
+    assert_eq!(golden.rows.len(), 370);
 }
 
 /// TD-AI-13 (AI-024, AI-001): the model ID comes from the setting, Haiku 5.5 by default; a

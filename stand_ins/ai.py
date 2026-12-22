@@ -3,7 +3,9 @@
 Takes only ScrubbedText, returns only the AI-010 intake fields with a 0-to-1 confidence for
 trade and for job type, validated against the committed schema `schemas/intake_reading.json`
 before it is returned; anything else is discarded. It has no tools: a request that offers any
-is refused. It is plain keyword rules, so the same text always gives the same reading.
+is refused. It is plain keyword rules, so the same text always gives the same reading. A reading
+names a trade and one of its job types as the catalog spells them (`READINGS`), or trade `none`
+when no word matches, since the schema lists the only names a model may answer (D-7596).
 
 Over HTTP (`stand_ins/server.py`) it answers the Claude Messages API: POST /v1/messages and
 /v1/messages/count_tokens. The header `x-stand-in-fault` picks a fault (500, 504, 529, 429 with
@@ -41,12 +43,19 @@ QUESTION_LINES = ("Bank question: ", "Allowed follow-up: ")
 TAG = "homeowner_message"
 WRITING_PLANTS = ("added-fact", "blank", "extra-field", "none")
 WRITING_CAP = 4001  # one over AI-021's longest cap, the project file's 4,000 characters
-TRADES = ("plumbing", "heating_ac", "electrical", "handyman", "other")
+NO_TRADE = "none"  # the schema's answer when no category fits; the app discards it (AI-005, D-7596)
 KEYWORDS = {
-    "plumbing": ("leak", "toilet", "drain", "faucet", "pipe", "sink"),
-    "heating_ac": ("ac ", "a/c", "air condition", "furnace", "heat", "thermostat"),
+    "plumbing_repair": ("leak", "toilet", "drain", "faucet", "pipe", "sink"),
+    "hvac_repair": ("ac ", "a/c", "air condition", "furnace", "heat", "thermostat"),
     "electrical": ("outlet", "breaker", "wiring", "light switch", "sparks"),
     "handyman": ("patch", "paint", "hang", "shelf", "door"),
+}
+# The one job type read for each trade above, spelled as docs/catalog/categories.yaml spells it.
+READINGS = {
+    "plumbing_repair": "leak repair",
+    "hvac_repair": "AC not cooling",
+    "electrical": "outlet repair",
+    "handyman": "drywall patch",
 }
 EMERGENCY = ("gas", "smoke", "fire", "flooding", "sparks", "burning")
 SPANISH = ("hola", "necesito", "tengo", "fuga", "aire", "gracias")
@@ -112,13 +121,11 @@ def _check_value(name: str, rule: dict[str, Any], value: Any) -> None:
 
 
 def validate(reading: Any) -> dict[str, Any]:
-    """Check a reading against `schemas/intake_reading.json` and the trade list (AI-005, AI-022)."""
+    """Check a reading against `schemas/intake_reading.json`, its name lists included (AI-005, AI-022)."""
     if not isinstance(reading, dict) or set(reading) != set(SCHEMA["required"]):
         raise SchemaError("fields differ from the schema")
     for name, rule in SCHEMA["properties"].items():
         _check_value(name, rule, reading[name])
-    if reading["trade"] not in TRADES:
-        raise SchemaError("trade outside the allowed list")
     return dict(reading)
 
 
@@ -129,12 +136,12 @@ def read_request(text: ScrubbedText, tools: list[Any] | None = None) -> dict[str
     if tools:
         raise ValueError("the AI has no tools")
     lower = f" {text.lower()} "
-    trade = next((t for t, words in KEYWORDS.items() if any(w in lower for w in words)), "other")
-    known = trade != "other"
+    trade = next((t for t, words in KEYWORDS.items() if any(w in lower for w in words)), NO_TRADE)
+    known = trade != NO_TRADE
     reading = {
         "trade": trade,
-        "trade_confidence": 0.9 if known else 0.2,
-        "job_type": trade if known else "unknown",
+        "trade_confidence": 0.9 if known else 0.1,
+        "job_type": READINGS[trade] if known else SCHEMA["properties"]["job_type"]["enum"][0],
         "job_type_confidence": 0.8 if known else 0.1,
         "emergency": any(re.search(rf"\b{w}", lower) for w in EMERGENCY),
         "urgent": "today" in lower or "asap" in lower or "urgent" in lower,

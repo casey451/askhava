@@ -32,7 +32,7 @@ pub use crate::address_wait::{
 };
 pub use crate::ai_on::ai_on;
 pub use crate::ai_turn::{
-    AI_TURN_KIND, AiReader, BACKSTOP_AFTER, HandOff, ReadingFuture, SharedAi, TurnClient,
+    AI_TURN_KIND, AiPick, AiReader, BACKSTOP_AFTER, HandOff, ReadingFuture, SharedAi, TurnClient,
     apply_page, handing_off, page_handing_off, read_page, register_ai_turn, run_ai_turn,
     run_ai_turn_at,
 };

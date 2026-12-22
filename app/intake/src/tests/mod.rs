@@ -4,6 +4,7 @@ mod age_stop_forms;
 mod age_stop_review_false_stops;
 mod age_stop_review_missed;
 mod age_stop_school;
+mod ai_pick;
 mod close_cancel;
 mod consent;
 mod conversation;

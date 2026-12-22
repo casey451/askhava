@@ -8,6 +8,7 @@ The layer-3 crate every AI call goes through (`docs/architecture.md` section 3).
 - No request ever carries tools: `tests/no_tools.rs::requests_carry_no_tools_and_tool_use_is_discarded`.
 - The schema file (minus `$schema` and `$id`), `FIELDS` and `output_config` stay equal: `tests/schemas.rs::rust_types_output_config_and_schema_file_are_equal`, `rust_reading_type_takes_exactly_the_schema_fields`.
 - The schema file holds no keyword the Claude API refuses (`minimum`, `maximum`, length and array limits; `docs/brains/ai-intake.md` section 2): ranges and caps live in `parse_reading`; the stand-in answers such a schema with the API's 400 (`tests/contract/test_stand_in_ai_contract.py`, `tests/schemas.rs::confidence_out_of_zero_to_one_is_discarded`, TD-AI-28, D-2760).
+- The schema file's `trade` and `job_type` lists and the instruction's category list equal the compiled-in catalog, and a changed list raises the instruction's version (AI-015, AI-022, D-7596): `tests/schemas.rs::rust_types_output_config_and_schema_file_are_equal`, `instruction_lists_every_open_job_type`.
 - `ai` depends on no crate that sends, charges or releases: `tests/no_tools.rs::output_never_sends_charges_or_releases`.
 - No transaction is open during a network call; the call row and its alert commit together after it (R11).
 - `ai.call_stat` holds no text, only codes and IDs (PRIV-016).

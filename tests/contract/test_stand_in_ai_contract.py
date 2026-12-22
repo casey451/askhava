@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 
 from stand_ins import ai
 
@@ -27,7 +28,8 @@ def test_returns_exactly_the_listed_fields() -> None:
         *("trade", "trade_confidence", "job_type", "job_type_confidence"),
         *("emergency", "urgent", "language", "major", "missing_info"),
     }
-    assert reading["trade"] == "plumbing" and "rental" not in reading
+    assert reading["trade"] == "plumbing_repair" and "rental" not in reading
+    assert reading["job_type"] == "leak repair"
 
 
 def test_deterministic() -> None:
@@ -36,15 +38,33 @@ def test_deterministic() -> None:
 
 def test_flags() -> None:
     reading = read("tenant here, need to replace the AC asap")
-    assert reading["trade"] == "heating_ac" and reading["major"] and reading["urgent"]
+    assert reading["trade"] == "hvac_repair" and reading["major"] and reading["urgent"]
     assert read("smell of gas near the stove")["emergency"] is True
     assert read("hola necesito arreglar una fuga")["language"] == "es"
 
 
 def test_unknown_trade_asks_for_missing_info() -> None:
     reading = read("something is weird")
-    assert reading["trade"] == "other" and reading["missing_info"] == ["trade"]
+    assert reading["trade"] == "none" and reading["missing_info"] == ["trade"]
     assert reading["trade_confidence"] < read("sink leak")["trade_confidence"]
+
+
+def test_every_reading_is_a_catalog_pair_or_none() -> None:
+    """AI-005, AI-022 (D-7596): the stand-in answers only names a real model may answer: an enabled
+    catalog category with one of its own job types, or `none`; a made-up name fails the schema."""
+    catalog = yaml.safe_load((SCHEMA_PATH.parents[1] / "docs" / "catalog" / "categories.yaml").read_text())
+    jobs = {c["id"]: c["job_types"] for c in catalog["categories"] if c["enabled"]}
+    assert set(ai.READINGS) == set(ai.KEYWORDS)
+    for trade, words in ai.KEYWORDS.items():
+        assert ai.READINGS[trade] in jobs[trade]
+        for word in words:
+            reading = read(f"please look at the {word} here")
+            assert reading["job_type"] in jobs[reading["trade"]]
+    nothing = read("something is weird")
+    assert "none" not in jobs and nothing["job_type_confidence"] < 0.8
+    for field, name in (("trade", "plumbing"), ("job_type", "plumbing"), ("job_type", "unknown")):
+        with pytest.raises(ai.SchemaError):
+            ai.validate({**nothing, field: name})
 
 
 def test_plain_text_is_refused() -> None:
@@ -154,7 +174,7 @@ def test_committed_schema_as_sent_is_accepted() -> None:
     or 1, a property named like a keyword and a keyword inside a `default` value are allowed."""
     status, body, _ = ai.messages(structured(sent_schema()))
     assert status == 200 and body["stop_reason"] == "end_turn"
-    assert ai.validate(json.loads(body["content"][0]["text"]))["trade"] == "plumbing"
+    assert ai.validate(json.loads(body["content"][0]["text"]))["trade"] == "plumbing_repair"
     named = {**sent_schema(), "properties": {"minimum": {"type": "array", "minItems": 1}}}
     assert ai.messages(structured(named))[0] == 200
     valued = {**sent_schema(), "properties": {"x": {"type": "string", "default": {"minimum": 1}}}}

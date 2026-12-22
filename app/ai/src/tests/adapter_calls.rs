@@ -258,7 +258,7 @@ async fn call_records_hold_model_instruction_version_and_request_id(pool: PgPool
             .await
             .unwrap();
     assert_eq!(row.model, "claude-test-9-9");
-    assert_eq!(row.instruction_version, "intake_reading.v1");
+    assert_eq!(row.instruction_version, "intake_reading.v2");
     assert_eq!(row.request_id.as_deref(), Some("req_fake01"));
     assert_eq!(row.outcome, "ok");
     let mut tx = pool.begin().await.unwrap();
@@ -361,9 +361,12 @@ async fn the_stand_in_answers_the_request_over_http() {
             .is_some_and(|id| id.starts_with("msg_"))
     );
     assert_eq!(reply.request_id, None);
-    let stand_in_trades = OpenTrades::new([("plumbing".to_owned(), vec!["plumbing".to_owned()])]);
+    let stand_in_trades = open();
     let reading = crate::service::reading_from_reply(&reply.body, &stand_in_trades).unwrap();
-    assert_eq!(reading.trade, "plumbing");
+    assert_eq!(
+        (reading.trade.as_str(), reading.job_type.as_str()),
+        ("plumbing_repair", "leak repair")
+    );
 }
 
 /// Drain the POST before closing the socket so the client receives the complete reply.

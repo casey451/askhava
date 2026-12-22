@@ -39,11 +39,57 @@ pub(crate) fn intake_schema() -> Value {
     schema
 }
 
+/// The answer a model gives when no category fits (D-7596). It is no category code, so
+/// [`parse_reading`] discards the reading and the step runs on the AI-off path (AI-005, INT-021).
+#[cfg(test)]
+pub(crate) const NO_TRADE: &str = "none";
+
+/// The compiled-in catalog's enabled categories with their job types, in catalog order (LIC-003).
+#[cfg(test)]
+pub(crate) fn enabled_catalog() -> Vec<(String, Vec<String>)> {
+    let catalog = askhava_catalog::api::embedded().expect("the compiled-in catalog parses");
+    let on = catalog.categories.into_iter().filter(|c| c.enabled);
+    on.map(|c| (c.id, c.job_types)).collect()
+}
+
+/// The `trade` values the schema file must list: each enabled category's code, then [`NO_TRADE`]
+/// (AI-022, D-7596).
+#[cfg(test)]
+fn trade_values() -> Vec<String> {
+    let codes = enabled_catalog().into_iter().map(|(code, _)| code);
+    codes.chain([NO_TRADE.to_owned()]).collect()
+}
+
+/// The `job_type` values the schema file must list: each enabled category's job types as the
+/// catalog spells them, once each, first occurrence first (AI-022, D-7596).
+#[cfg(test)]
+fn job_type_values() -> Vec<String> {
+    let mut values: Vec<String> = Vec::new();
+    for name in enabled_catalog().into_iter().flat_map(|(_, jobs)| jobs) {
+        if !values.contains(&name) {
+            values.push(name);
+        }
+    }
+    values
+}
+
+/// The list the reading instruction must hold: one `code: job type; job type` line for each
+/// enabled category (AI-015, D-7596).
+#[cfg(test)]
+pub(crate) fn catalog_lines() -> String {
+    let lines: Vec<String> = enabled_catalog()
+        .into_iter()
+        .map(|(code, jobs)| format!("{code}: {}", jobs.join("; ")))
+        .collect();
+    lines.join("\n")
+}
+
 /// The JSON-schema shape of one field of the Rust reading type (AI-022).
 #[cfg(test)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum FieldKind {
-    Text,
+    Trade,
+    JobType,
     Confidence,
     Flag,
     Language,
@@ -55,7 +101,8 @@ impl FieldKind {
     /// The field's schema, as the file must hold it (AI-022).
     pub(crate) fn schema(self) -> Value {
         match self {
-            Self::Text => json!({"type": "string"}),
+            Self::Trade => json!({"type": "string", "enum": trade_values()}),
+            Self::JobType => json!({"type": "string", "enum": job_type_values()}),
             Self::Confidence => json!({
                 "type": "number",
                 "description": "A confidence from 0 to 1; the range is checked in code, not here (D-2760)."
@@ -71,9 +118,9 @@ impl FieldKind {
 /// checks them against the file and the type.
 #[cfg(test)]
 pub(crate) const FIELDS: [(&str, FieldKind); 9] = [
-    ("trade", FieldKind::Text),
+    ("trade", FieldKind::Trade),
     ("trade_confidence", FieldKind::Confidence),
-    ("job_type", FieldKind::Text),
+    ("job_type", FieldKind::JobType),
     ("job_type_confidence", FieldKind::Confidence),
     ("emergency", FieldKind::Flag),
     ("urgent", FieldKind::Flag),
@@ -177,7 +224,9 @@ pub(crate) fn normalize(value: &str) -> String {
 /// The most `missing_info` items a reading may hold; more discards it (AI-005, D-814).
 pub(crate) const MAX_MISSING_INFO: usize = 8;
 
-/// Parses the model's JSON text into a checked reading (AI-005, AI-010, AI-022).
+/// Parses the model's JSON text into a checked reading (AI-005, AI-010, AI-022). The schema lists
+/// the allowed trades and job types but cannot say which belong together, so that pair, and
+/// whether the category is open now, are checked here; a `none` trade is never open (D-7596).
 pub(crate) fn parse_reading(text: &str, open: &OpenTrades) -> Result<IntakeReading, Discard> {
     let raw: RawReading = serde_json::from_str(text).map_err(|_| Discard::Schema)?;
     let in_range = |c: f64| (0.0..=1.0).contains(&c);
