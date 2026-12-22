@@ -1,0 +1,124 @@
+# Laftly trade knowledge file: holiday_lights
+# Schema: foundation/schema.yaml (v2), cut to job types, questions and photo asks (D-7587).
+# Taken from PR #55 (AI research, not verified facts). Laftly never diagnoses, prices, recommends or supervises work.
+trade: holiday_lights
+display_name: Holiday lights (plug-in)
+job_types:
+- id: roofline_gutters
+  label: Roofline, eaves and gutter lights (plug-in)
+  site_visit_usually_needed: sometimes
+- id: trees_bushes
+  label: Trees, palms, bushes and yard lights (plug-in)
+  site_visit_usually_needed: 'no'
+- id: windows_doors
+  label: Window, door, porch and pillar lights (plug-in)
+  site_visit_usually_needed: 'no'
+- id: full_package
+  label: 'Full package: install, service calls, take-down and storage'
+  site_visit_usually_needed: sometimes
+- id: takedown_only
+  label: Take-down only (lights already up)
+  site_visit_usually_needed: 'no'
+- id: hardwired_route
+  label: New outlet, circuit, hardwired or permanent wired lights (goes to electrical)
+  site_visit_usually_needed: 'yes'
+questions:
+- id: q1_service
+  text: What do you need?
+  options:
+  - Hang lights only
+  - Hang now, take down later
+  - Full package with storage
+  - Take down only
+  - Not sure
+  ask_if: always
+  changes_price: 'yes'
+- id: q2_areas
+  text: Where do you want lights?
+  options:
+  - Roofline only
+  - Roofline and trees or bushes
+  - Trees, palms or bushes only
+  - Windows and doors only
+  - Roofline, trees and windows
+  - Not sure
+  ask_if: job_type != hardwired_route
+  changes_price: 'yes'
+- id: q3_stories
+  text: How many stories?
+  options:
+  - 1 story
+  - 2 stories
+  - Higher or steep roof
+  - Not sure
+  ask_if: job_type != hardwired_route
+  changes_price: 'yes'
+- id: q4_lights_supplied
+  text: Who supplies the lights?
+  options:
+  - I have my own lights
+  - The business (to keep)
+  - The business (rent each year)
+  - Not sure
+  ask_if: job_type in [roofline_gutters, trees_bushes, windows_doors, full_package]
+  changes_price: 'yes'
+- id: q5_roof_type
+  text: What kind of roof?
+  options:
+  - Tile
+  - Shingle
+  - Flat or foam
+  - Metal (manufactured home or other)
+  - Not sure
+  ask_if: job_type in [roofline_gutters, full_package, takedown_only] or q2_areas contains Roofline
+  changes_price: 'yes'
+- id: q6_outlets
+  text: Are there outdoor outlets near where the lights will go?
+  options:
+  - Yes, close by
+  - Yes, but far away
+  - No outdoor outlets
+  - Not sure
+  ask_if: job_type != takedown_only
+  changes_price: 'yes'
+- id: q7_timing
+  text: When do you want the lights up?
+  options:
+  - Before Thanksgiving
+  - Early December
+  - Before the boat parade
+  - After the holidays (take-down)
+  - Not sure
+  ask_if: always
+  changes_price: 'no'
+photos_to_request:
+- id: p1_front_house
+  ask: A photo of the front of the house from the ground, showing the whole roofline.
+  for_job_types:
+  - roofline_gutters
+  - trees_bushes
+  - windows_doors
+  - full_package
+  - takedown_only
+- id: p2_roofline_closeup
+  ask: A closer photo of the roof edge where lights would hang, taken from the ground.
+  for_job_types:
+  - roofline_gutters
+  - full_package
+- id: p3_trees_yard
+  ask: A photo from the ground of the trees, palms or bushes you want lit.
+  for_job_types:
+  - trees_bushes
+  - full_package
+- id: p4_outlets
+  ask: A photo of the closest outdoor outlet, without touching or opening it.
+  for_job_types:
+  - roofline_gutters
+  - trees_bushes
+  - windows_doors
+  - full_package
+  - hardwired_route
+- id: p5_lights_up_now
+  ask: A photo of the lights that are up now, taken from the ground.
+  for_job_types:
+  - takedown_only

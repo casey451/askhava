@@ -1,0 +1,114 @@
+# Laftly trade knowledge file: home_watch
+# Schema: foundation/schema.yaml (v2), cut to job types, questions and photo asks (D-7587).
+# Taken from PR #55 (AI research, not verified facts). Laftly never diagnoses, prices, recommends or supervises work.
+trade: home_watch
+display_name: Home watch
+job_types:
+- id: weekly_house_check
+  label: Regular checks while away (weekly, every two weeks or monthly)
+  site_visit_usually_needed: 'no'
+- id: storm_check
+  label: One-time check after a storm or monsoon
+  site_visit_usually_needed: 'no'
+- id: arrival_departure
+  label: Get the house ready before arrival or close it up after leaving (AC, water, fridge)
+  site_visit_usually_needed: 'no'
+- id: meet_and_greet
+  label: Let in a contractor, cleaner or delivery while the owner is away
+  site_visit_usually_needed: 'no'
+- id: key_holding
+  label: Hold a spare key and come let the owner in if locked out (optional add-on)
+  site_visit_usually_needed: 'no'
+- id: leasing_refused
+  label: Rent collection, finding tenants or leasing (not offered, no card)
+  site_visit_usually_needed: 'no'
+questions:
+- id: service
+  text: What do you need?
+  options:
+  - Regular checks while I'm away
+  - One check after a storm
+  - Get the house ready or close it up
+  - Let someone in
+  - Hold a spare key
+  - Not sure
+  ask_if: always
+  changes_price: 'yes'
+- id: schedule
+  text: How often should someone check the home?
+  options:
+  - Weekly
+  - Every two weeks
+  - Monthly
+  - After storms only
+  - Not sure
+  ask_if: job_type == weekly_house_check
+  changes_price: 'yes'
+- id: home_size
+  text: About how big is the home?
+  options:
+  - Under 1,500 sq ft
+  - 1,500 to 2,500 sq ft
+  - Over 2,500 sq ft
+  - Not sure
+  ask_if: job_type != leasing_refused
+  changes_price: 'yes'
+- id: tasks
+  text: What should the visit include?
+  options:
+  - Walk-through and photos
+  - Run taps and flush toilets
+  - Check the AC and thermostat
+  - Water plants
+  - All of these
+  - Not sure
+  ask_if: job_type in [weekly_house_check, storm_check, arrival_departure]
+  changes_price: 'yes'
+- id: season
+  text: When are you away?
+  options:
+  - Summer
+  - Winter
+  - Year-round
+  - Off and on
+  - Not sure
+  ask_if: job_type in [weekly_house_check, arrival_departure]
+  changes_price: 'yes'
+- id: access
+  text: How will the business get in?
+  options:
+  - Someone lets them in
+  - Lockbox (code given on the call)
+  - Smart lock
+  - Not sure
+  ask_if: job_type != leasing_refused
+  changes_price: 'no'
+photos_to_request:
+- id: p1_home_front
+  ask: A photo of the front of the home, with no house number or car plates showing.
+  for_job_types:
+  - weekly_house_check
+  - storm_check
+  - arrival_departure
+  - meet_and_greet
+- id: p2_entry_access
+  ask: A photo of the door or gate the business would use, with no codes or lockbox showing.
+  for_job_types:
+  - weekly_house_check
+  - arrival_departure
+  - meet_and_greet
+  - key_holding
+- id: p3_thermostat
+  ask: A photo of the thermostat screen.
+  for_job_types:
+  - weekly_house_check
+  - arrival_departure
+- id: p4_water_shutoff
+  ask: A photo of the main water shutoff or water heater, if easy to see. Please do not turn anything.
+  for_job_types:
+  - weekly_house_check
+  - arrival_departure
+- id: p5_storm_area
+  ask: If someone local sent you a photo after the storm, add it here.
+  for_job_types:
+  - storm_check

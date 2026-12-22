@@ -1,0 +1,125 @@
+# Laftly trade knowledge file: insulation
+# Schema: foundation/schema.yaml (v2), cut to job types, questions and photo asks (D-7587).
+# Taken from PR #55 (AI research, not verified facts). Laftly never diagnoses, prices, recommends or supervises work.
+trade: insulation
+display_name: Insulation
+job_types:
+- id: attic_top_up
+  label: Attic top-up (blown-in over existing insulation)
+  site_visit_usually_needed: sometimes
+- id: attic_remove_replace
+  label: Attic removal and replace (rodent or water damage, old or flat insulation)
+  site_visit_usually_needed: 'yes'
+- id: radiant_barrier_ventilation
+  label: Radiant barrier or attic vents
+  site_visit_usually_needed: sometimes
+- id: wall_blown_in
+  label: Wall insulation (blown in through small holes)
+  site_visit_usually_needed: 'yes'
+- id: garage_shop_ceiling
+  label: Garage or shop ceiling or walls
+  site_visit_usually_needed: sometimes
+- id: duct_insulation
+  label: Duct insulation wrap (sealing or new ducts go to hvac)
+  site_visit_usually_needed: sometimes
+questions:
+- id: q1_where
+  text: Where do you want insulation work?
+  options:
+  - Attic
+  - Walls
+  - Garage or shop
+  - Ducts
+  - Radiant barrier or attic vents
+  - Not sure
+  ask_if: always
+  changes_price: 'yes'
+- id: q2_size
+  text: About how many square feet?
+  options:
+  - Under 1,000
+  - 1,000 to 2,000
+  - Over 2,000
+  - Not sure
+  ask_if: always
+  changes_price: 'yes'
+- id: q3_existing
+  text: Add to what is there, or remove it and put in new?
+  options:
+  - Add to what is there
+  - Remove and replace
+  - Nothing there now
+  - Not sure
+  ask_if: q1_where in ['Attic', 'Garage or shop', 'Not sure']
+  changes_price: 'yes'
+- id: q4_condition
+  text: What do you know about the old insulation?
+  options:
+  - Droppings or nests
+  - Water stains or wet spots
+  - Flat or thin
+  - Looks fine, just want more
+  - Not sure
+  ask_if: q3_existing in ['Remove and replace', 'Not sure'] or job_type == attic_remove_replace
+  changes_price: 'yes'
+- id: q5_access
+  text: How do you get into the attic?
+  options:
+  - Hatch in a closet or hallway
+  - Hatch in the garage
+  - Pull-down ladder
+  - No opening I know of
+  - Not sure
+  ask_if: q1_where in ['Attic', 'Radiant barrier or attic vents', 'Ducts', 'Not sure']
+  changes_price: 'yes'
+- id: q6_wall_outside
+  text: What is on the outside of the walls?
+  options:
+  - Stucco
+  - Block
+  - Siding
+  - Not sure
+  ask_if: q1_where == 'Walls' or job_type == wall_blown_in
+  changes_price: 'yes'
+- id: q7_home_type
+  text: What kind of home is it?
+  options:
+  - Site-built house
+  - Manufactured or mobile home
+  - Not sure
+  ask_if: always
+  changes_price: 'yes'
+photos_to_request:
+- id: p1_attic_wide
+  ask: A photo from the floor of the room or garage that needs insulation. Please do not go into the attic.
+  for_job_types:
+  - attic_top_up
+  - attic_remove_replace
+  - radiant_barrier_ventilation
+  - duct_insulation
+- id: p2_existing_depth
+  ask: A photo of the old insulation only if you already have one. Please do not climb to take one.
+  for_job_types:
+  - attic_top_up
+  - attic_remove_replace
+  - garage_shop_ceiling
+- id: p3_access
+  ask: If the work is in the attic, a photo from the floor of the closed hatch or folded ladder.
+  for_job_types:
+  - attic_top_up
+  - attic_remove_replace
+  - radiant_barrier_ventilation
+  - duct_insulation
+- id: p4_house_outside
+  ask: A photo of the outside of the house from the ground.
+  for_job_types:
+  - wall_blown_in
+  - radiant_barrier_ventilation
+- id: p5_garage_ceiling
+  ask: A wide photo of the garage or shop ceiling and walls, taken from the floor.
+  for_job_types:
+  - garage_shop_ceiling
+- id: p6_ducts
+  ask: A photo of the ducts only if you already have one. Please do not climb to take one.
+  for_job_types:
+  - duct_insulation

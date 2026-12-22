@@ -1,6 +1,6 @@
 # Ask Hava trade knowledge base: per-trade YAML template (v2, harmonized across all 37 trade files)
 # One file per trade: trades/<trade_slug>.yaml (e.g. trades/hvac.yaml)
-# Field names and shapes below are the canonical v2 shapes. All 37 files in trades/ follow them.
+# Field names and shapes below are the canonical v2 shapes. The 37 Grok files in trades/ follow them; the 8 added by D-7587 keep only job_types, questions and photos_to_request.
 # Field order: trade, display_name, summary, job_types, triggers_en, triggers_es, questions,
 #   quote_without_visit_needs, site_visit_usually_needed, photos_to_request, photo_cues,
 #   photo_red_flags, emergency_signals, safety_step, intake_notes_judgment (optional),
