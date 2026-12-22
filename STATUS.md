@@ -1,15 +1,16 @@
 # Ask Hava build status
 
-Updated 2026-12-21T21:39:25Z by runner 1e07d68ec44d (manual).
+Updated 2026-12-22T03:02:46Z by runner a67758008182 (manual).
 
-**Idle since 15:54Z; 901 of 1005 done; week 77% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
+**Idle since 15:54Z; 901 of 1006 done; week 77% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 901 of 1005 build tasks (owner gates not counted)
+- **Tasks done:** 901 of 1006 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 15:54Z (no task in progress)
 - **Week:** 77% used, 40.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:29Z, 9 min before this update
+- **Last run:** 21:41Z, 5 h 21 min before this update
 - **Keeper:** last ran 14:50Z, next wake 15:10Z
+- **WARNING:** no runner cycle logged for over 90 minutes before this update
 
 ## Needs attention
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
@@ -17,7 +18,7 @@ Updated 2026-12-21T21:39:25Z by runner 1e07d68ec44d (manual).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 26 problem(s) on tasks still to run (+166 on DONE tasks); first: T635: stored context_pct 37% but it measures 42%; regenerate
+- Strict plan check red: 26 problem(s) on tasks still to run (+174 on DONE tasks); first: T635: stored context_pct 37% but it measures 42%; regenerate
 
 ## Last 24 hours
 - no attempt ended in the last 24 hours
@@ -27,28 +28,28 @@ Updated 2026-12-21T21:39:25Z by runner 1e07d68ec44d (manual).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 145 of 736 (19.7%) · partial 586 · unstarted 5
-**Tasks merged (throughput only):** 901 of 1005
+**Requirements verified:** 128 of 736 (17.4%) · partial 603 · unstarted 5
+**Tasks merged (throughput only):** 901 of 1006
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 14 | 21 | 0 | 35 |
-| ai | 9 | 19 | 1 | 29 |
-| businesses | 14 | 43 | 1 | 58 |
-| calls | 8 | 17 | 0 | 25 |
+| accessibility | 12 | 23 | 0 | 35 |
+| ai | 6 | 22 | 1 | 29 |
+| businesses | 13 | 44 | 1 | 58 |
+| calls | 7 | 18 | 0 | 25 |
 | consent | 5 | 30 | 0 | 35 |
 | fees | 7 | 45 | 0 | 52 |
-| intake | 6 | 38 | 0 | 44 |
+| intake | 4 | 40 | 0 | 44 |
 | job-cards | 10 | 14 | 0 | 24 |
-| licensing | 14 | 34 | 0 | 48 |
+| licensing | 13 | 35 | 0 | 48 |
 | lifecycle | 11 | 17 | 0 | 28 |
-| messaging | 18 | 27 | 0 | 45 |
+| messaging | 15 | 30 | 0 | 45 |
 | ops-recovery | 1 | 52 | 1 | 54 |
-| privacy | 3 | 28 | 0 | 31 |
+| privacy | 1 | 30 | 0 | 31 |
 | quiet-hours | 2 | 7 | 0 | 9 |
-| quotes-pick | 10 | 46 | 0 | 56 |
+| quotes-pick | 9 | 47 | 0 | 56 |
 | recurring | 6 | 5 | 0 | 11 |
-| security | 5 | 48 | 2 | 55 |
+| security | 4 | 49 | 2 | 55 |
 | terms | 1 | 34 | 0 | 35 |
 | website | 0 | 30 | 0 | 30 |
 | wording | 1 | 31 | 0 | 32 |
