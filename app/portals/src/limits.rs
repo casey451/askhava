@@ -3,7 +3,8 @@
 //! (SEC-014, SEC-015, SEC-020, SEC-040, PICK-055, D-491, D-1837, T089).
 //!
 //! Every limit runs through `intake::api::admit` (one atomic counter per bucket, narrowest
-//! first, one High alert per scope and window on the first refusal). The client IP is the one
+//! first, except that a sign-in link request counts its IP first (SEC-004); one High alert per
+//! scope and window on the first refusal). The client IP is the one
 //! `core::api::ClientIpPolicy::client_ip` reads: the edge header `ASKHAVA_CLIENT_IP_HEADER` names,
 //! `CF-Connecting-IP` only on a proxied hostname from Cloudflare's ranges, never
 //! `X-Forwarded-For` (SEC-040). These limits sit in front of T272's per-member link cap and
