@@ -66,10 +66,6 @@ use tracing::field::{Field, Visit};
 use tracing::span::{Attributes, Id, Record};
 use tracing::{Event, Metadata, Subscriber};
 
-#[path = "support/clear_hour.rs"]
-mod clear_hour;
-use clear_hour::clear_of_the_hour;
-
 const SECRET: &str = "test-only-id-secret-not-a-real-key-0001";
 const DATABASE: &str = "postgres://fake@127.0.0.1:1/none";
 /// Two distinct fake 32-byte vault keys, version 1.
@@ -470,8 +466,7 @@ impl Subscriber for Events {
 /// post stores nothing either.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_sec_45_limits_and_cross_site_and_csrf_refusals(pool: PgPool) {
-    clear_of_the_hour().await;
-    store_lists(&pool).await;
+    clear_hour_lists(&pool).await;
     let app = app(&pool);
     let b = browser(&app).await;
     let good = typed(&b, &[], &[]);
@@ -1236,8 +1231,7 @@ async fn td_sec_45_a_flagged_sign_up_waits_for_review(pool: PgPool) {
 /// same screen and leave the earlier code working.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_sec_45_email_code_sends_are_capped(pool: PgPool) {
-    clear_of_the_hour().await;
-    store_lists(&pool).await;
+    clear_hour_lists(&pool).await;
     let (records, verify, mail) = (Records::new(), FakeVerify::default(), FakeMail::default());
     let app = app_mailing(&pool, &records, &verify, &mail);
     let mut last = Vec::new();
@@ -1861,4 +1855,15 @@ async fn signup_uses_current_category_switches(pool: PgPool) {
     assert_eq!(businesses.len(), 1);
     let account = business(&mut db, businesses[0]).await.expect("business");
     assert_eq!(account.status.code(), "waitlist");
+}
+
+#[path = "support/clear_hour.rs"]
+mod clear_hour;
+
+/// [`store_lists`] for a test that fills an hourly or Arizona-day limit on the real clock, never
+/// started just before the hour turns. At the end of the file because `kit/prompts` cites lines
+/// above.
+async fn clear_hour_lists(pool: &PgPool) {
+    clear_hour::clear_of_the_hour().await;
+    store_lists(pool).await;
 }
