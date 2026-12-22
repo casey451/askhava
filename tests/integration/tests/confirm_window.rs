@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use askhava_adapters::api::{AdapterError, LicenseSource};
 use askhava_businesses::api::{AccountStatus, Acting, Roles, add_member, add_owner, create};
 use askhava_core::api::{Claimed, Guarded};
-use askhava_jobs::api::{JobStatus, current, move_to};
+use askhava_jobs::api::{JobStatus, TIMER_KIND, current, move_to, run_timer};
 use askhava_ops::api::Actor;
 use askhava_picks::api::{
     BUSINESS_NOTICE_KIND, CONFIRM_ENDS_KIND, ConfirmSettings, LicenseAtPick, PICK_MADE_KIND,
@@ -209,6 +209,42 @@ async fn td_pick_09_an_emergency_keeps_its_60_minutes(pool: PgPool) {
     assert_eq!(sent, Ok(None));
     assert_eq!(pick_status(&pool, pick).await, "awaiting_confirm");
     assert_eq!(job_status(&pool, job).await, "awaiting_confirm");
+}
+
+/// L-3350, L-3353, L-3356 (PICK-044, D-7580): an emergency notice sent 20 minutes after the pick
+/// gives the business 60 clock minutes from the send, in the Confirm-end task and `jobs`' timer
+/// alike; the timers of the pick's own hour do nothing, and a repeat of the same send restarts and
+/// queues nothing.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l3350_a_late_emergency_notice_ends_60_minutes_after_the_send(pool: PgPool) {
+    let (job, pick) = picked_job(&pool, (Uuid::from_u128(0xb06b), true), az(9, 9, 0)).await;
+    let old_timers = tasks(&pool, TIMER_KIND).await;
+    let mut db = pool.acquire().await.expect("conn");
+    let sent = notice_sent(&mut db, pick, az(9, 9, 20), ConfirmSettings::default()).await;
+    assert_eq!(sent, Ok(None));
+    let ends = tasks(&pool, CONFIRM_ENDS_KIND).await;
+    assert_eq!(ends.len(), 1);
+    assert_eq!(ends[0].1, az(9, 10, 20), "the Confirm-end task");
+    let timers = tasks(&pool, TIMER_KIND).await;
+    assert_eq!(timers.len(), old_timers.len() + 1);
+    assert_eq!(timers[old_timers.len()].1, az(9, 10, 20), "`jobs`' timer");
+    let before = current(&mut db, job).await.expect("job");
+    let again = notice_sent(&mut db, pick, az(9, 9, 20), ConfirmSettings::default()).await;
+    assert_eq!(again, Ok(None));
+    let after = current(&mut db, job).await.expect("job");
+    assert_eq!(after.timer_version, before.timer_version, "no restart");
+    assert_eq!(tasks(&pool, CONFIRM_ENDS_KIND).await, ends);
+    assert_eq!(tasks(&pool, TIMER_KIND).await, timers);
+    for (payload, _) in old_timers {
+        let ran = run_timer(pool.clone(), claimed(payload)).await;
+        ran.expect("stale");
+    }
+    assert_eq!(job_status(&pool, job).await, "awaiting_confirm");
+    run_confirm_ends(pool.clone(), claimed(ends[0].0.clone()))
+        .await
+        .expect("ends");
+    assert_eq!(pick_status(&pool, pick).await, "expired");
+    assert_eq!(job_status(&pool, job).await, "quotes_ready");
 }
 
 /// TD-PICK-15 (PICK-037, D-191, D-492): the pick notice goes once to the owner and the "Confirm

@@ -534,3 +534,170 @@ school_vectors! {
     td_int_66_attendance_before_instruction: "I go to elementary school. Pick up the phone" => U13;
     td_int_66_attendance_after_errand: "I go to high school pick up at 3. I'm 12" => U13;
 }
+
+// L-3383, L-3384, L-3386, L-3387, L-3388 (narrows D-7415): an errand is one run of words that ends
+// in the person fetched or left; words that only share the clause keep the stated school's stop.
+school_vectors! {
+    l3383_waiting_for_a_pickup: "estoy en la primaria y estoy esperando que pase mi mamá a recoger a mi hija" => U13;
+    l3383_alone_until_someone_comes: "Estoy en la secundaria, estoy sola y mi papá viene por mi bebé" => U18;
+    l3383_por_across_a_clause: "Estoy en la secundaria, estoy aquí, por mi hija pregunto" => U18;
+    l3383_parent_here_now: "Estoy en la secundaria, estoy aquí por mi hijo" => NO;
+    l3383_parent_already_going: "Estoy en la primaria y ya voy ahora a recoger a mi hija" => NO;
+    l3384_llevo_a_cabo: "Estoy en la secundaria y llevo a cabo un proyecto" => U18;
+    l3384_dejo_a_un_lado: "Estoy en la primaria, dejo a un lado la tarea" => U13;
+    l3384_traigo_a_end: "Estoy en la prepa y traigo a" => U18;
+    l3386_takes_a_brother: "Estoy en la secundaria y llevo a mi hermano" => U18;
+    l3386_fetches_a_sister: "Estoy en la prepa, voy por mi hermana" => U18;
+    l3386_takes_a_niece: "Estoy en la secundaria y llevo a mi sobrina" => U18;
+    l3387_quits_studying: "Estoy en la secundaria y voy a dejar de estudiar" => U18;
+    l3387_verbless_quit: "Voy a la primaria, a dejar de jugar" => U13;
+    l3387_para_quit: "voy a la secundaria para dejar de trabajar" => U18;
+    l3387_leaves_homework: "Estoy en la primaria y voy a dejar la tarea" => U13;
+    l3387_leaves_a_child: "Estoy en la secundaria y voy a dejar mi hija" => NO;
+    l3388_por_a_cut_place: "Estoy en la secundaria, estoy por [removed]" => U18;
+    l3388_level_por_a_cut_place: "voy a la secundaria por [removed]" => U18;
+    l3388_article_before_a_cut_place: "Estoy en la prepa, voy por la [removed]" => U18;
+    l3388_possessive_before_a_cut_name: "Estoy en la prepa, vengo por mi [removed]" => NO;
+    l3388_personal_a_before_a_cut_name: "Estoy en la primaria y dejo a [removed]" => NO;
+}
+
+/// L-3388, INT-038: a street the scrubber really cuts after `por` keeps the school stop.
+#[test]
+fn l3388_a_scrubbed_street_is_no_person() {
+    let got = scrubbed("Estoy en la secundaria, estoy por 2150 Mesquite", None);
+    assert!(got.contains("por [removed]"), "{got}");
+    assert_eq!(age_stop(&got), U18, "{got}");
+}
+
+// D-7583 (narrows D-7415 and D-6102): a parent's errand may stand further from its verb; a pupil's
+// sentence about someone else's errand, a sibling, niece or nephew or an unnamed person stops.
+school_vectors! {
+    l3383_own_child_after_a_time: "Estoy en la primaria, paso a las 3 por mi hijo" => NO;
+    l3383_own_child_gets_lunch: "Estoy en la secundaria y voy a dejar el almuerzo a mi hijo" => NO;
+    l3383_own_children_today_at_two: "Estoy en la prepa, vengo hoy a las 2 por mis hijas" => NO;
+    l3383_own_grandchild_gets_uniform: "Estoy en la primaria y llevo el uniforme a mi nieto" => NO;
+    l3383_brother_gets_lunch: "Estoy en la secundaria y voy a dejar el almuerzo a mi hermano" => U18;
+    l3383_cut_after_a_time: "Estoy en la primaria, paso a las 3 por [removed]" => U13;
+    l3383_no_person: "Estoy en la primaria, vengo a recoger" => U13;
+    l3383_with_her_mother: "Estoy en la secundaria, voy con mi mamá por mi hijo" => U18;
+    l3383_que_blocks: "Estoy en la prepa, voy a decirle que no a mi hijo" => U18;
+    l3383_six_word_gap: "Estoy en la prepa, paso hoy muy temprano a las 3 por mi hijo" => NO;
+    l3383_seven_word_gap: "Estoy en la prepa, paso hoy muy muy temprano a las 3 por mi hijo" => U18;
+    l3383_waiting_to_collect: "Estoy en la primaria, estoy esperando para recoger a mi hija" => NO;
+    l3383_going_to_go_collect: "Estoy en la primaria y voy a ir a recoger a mi hija" => NO;
+    l3383_collected_by_a_cut_name: "Estoy en la secundaria, estoy lista y me va a recoger mi [removed]" => U18;
+    l3384_al_nino: "Estoy en la primaria, voy a recoger al niño" => NO;
+    l3384_para_recoger_al_nino: "voy a la secundaria para recoger al niño" => NO;
+    l3384_dejo_al_nino: "Estoy en la primaria y dejo al niño" => NO;
+    l3384_dejar_al_otro_nino: "Estoy en la primaria y voy a dejar al otro niño" => NO;
+    l3384_al_place: "Estoy en la secundaria y llevo al parque mi bici" => U18;
+    l3384_two_children: "Estoy en la primaria y recojo a mis dos hijos" => NO;
+    l3384_other_child: "Estoy en la primaria, voy a recoger a mi otro hijo" => NO;
+    l3386_little_brother: "Estoy en la secundaria y llevo a mi hermano chico" => U18;
+    l3386_fetches_a_nephew: "Estoy en la prepa, voy por mi sobrino" => U18;
+    l3386_collects_a_sister: "Estoy en la prepa, voy a recoger a mi hermana" => U18;
+    l3387_collects_a_wife: "Estoy en la secundaria, vengo a recoger a mi esposa" => NO;
+    l3387_collects_pupils: "Estoy en la primaria y voy a recoger a los alumnos" => NO;
+    l3387_leaves_a_wife: "Estoy en la secundaria y voy a dejar a mi esposa" => U18;
+}
+
+vault_vectors! {
+    l3383_vault_porque: "porque";
+    l3383_vault_cuando: "cuando";
+    l3383_vault_si: "si";
+    l3383_vault_mientras: "mientras";
+    l3383_vault_quien: "quien";
+    l3383_vault_otro: "otro";
+    l3383_vault_otra: "otra";
+    l3383_vault_otros: "otros";
+    l3383_vault_otras: "otras";
+    l3383_vault_hijo: "hijo";
+    l3383_vault_hija: "hija";
+    l3383_vault_hijos: "hijos";
+    l3383_vault_hijas: "hijas";
+    l3383_vault_hijastro: "hijastro";
+    l3383_vault_hijastra: "hijastra";
+    l3383_vault_hijastros: "hijastros";
+    l3383_vault_hijastras: "hijastras";
+    l3383_vault_esposa: "esposa";
+    l3383_vault_esposo: "esposo";
+    l3383_vault_marido: "marido";
+    l3383_vault_mujer: "mujer";
+    l3383_vault_suegra: "suegra";
+    l3383_vault_suegro: "suegro";
+    l3383_vault_alumno: "alumno";
+    l3383_vault_alumna: "alumna";
+    l3383_vault_alumnos: "alumnos";
+    l3383_vault_alumnas: "alumnas";
+    l3383_vault_estudiantes: "estudiantes";
+    l3383_vault_ahorita: "ahorita";
+    l3383_vault_luego: "luego";
+    l3383_vault_rapido: "rapido";
+    l3383_vault_tambien: "tambien";
+}
+
+/// L-3383, AI-003, D-7583: the vault name "Al" is still cut, and the cut right before the child
+/// after an errand verb reads as "al".
+#[test]
+fn l3383_vault_al() {
+    for (raw, want) in [
+        ("Estoy en la primaria, voy a recoger al niño", NO),
+        ("Estoy en la primaria y dejo al niño", NO),
+        ("Estoy en la secundaria y llevo al parque mi bici", U18),
+    ] {
+        let got = scrubbed(raw, Some("Al"));
+        assert!(got.contains(" [removed] "), "{got}");
+        assert_eq!(age_stop(&got), want, "{got}");
+    }
+}
+
+// D-7583: the last forms of a parent's errand, and more words that bring in another subject.
+school_vectors! {
+    l3383_papers_of_own_child: "Estoy en la secundaria, vine a recoger los papeles de mi hija" => NO;
+    l3383_father_comes: "Estoy en la secundaria, estoy sola y viene papá a recoger a la niña" => U18;
+    l3383_they_come: "Estoy en la prepa, estoy lista y vienen a recoger a la niña" => U18;
+    l3383_mother_goes: "Estoy en la prepa, estoy lista y va a recoger a la niña" => U18;
+    l3383_they_go: "Estoy en la prepa, estoy lista y van a recoger a la niña" => U18;
+    l3383_waiting_for_mother: "Estoy en la prepa, estoy esperando a mamá para recoger a la niña" => U18;
+    l3384_our_child: "Estoy en la primaria, voy a recoger a nuestro hijo" => NO;
+    l3384_our_child_after_a_time: "Estoy en la primaria, paso a las 3 por nuestra hija" => NO;
+    l3384_a_girl: "Estoy en la primaria, voy a recoger a una niña" => NO;
+    l3384_some_children: "Estoy en la primaria y llevo a unos niños" => NO;
+    l3384_little_son: "Estoy en la primaria y dejo a mi hijito" => NO;
+    l3384_mijo: "Estoy en la primaria, vengo por mijo" => NO;
+    l3384_little_grandchild: "Estoy en la primaria, paso a las 3 por mi nietita" => NO;
+    l3384_little_boy: "Estoy en la primaria, voy a recoger al niñito" => NO;
+    l3388_cut_before_a_child: "Estoy en la primaria, voy a recoger [removed] niño" => NO;
+    l3388_cut_before_a_child_after_por: "Estoy en la primaria, vengo por [removed] niño" => U13;
+    l3388_cut_alone_after_recoger: "Estoy en la primaria, voy a recoger [removed]" => U13;
+    l3386_our_brother: "Estoy en la secundaria y llevo a nuestro hermano" => U18;
+}
+
+vault_vectors! {
+    l3383_vault_viene: "viene";
+    l3383_vault_vienen: "vienen";
+    l3383_vault_va: "va";
+    l3383_vault_mama: "mama";
+    l3383_vault_nuestro: "nuestro";
+    l3383_vault_nuestra: "nuestra";
+    l3383_vault_nuestros: "nuestros";
+    l3383_vault_nuestras: "nuestras";
+    l3383_vault_hijito: "hijito";
+    l3383_vault_hijita: "hijita";
+    l3383_vault_hijitos: "hijitos";
+    l3383_vault_hijitas: "hijitas";
+    l3383_vault_mijo: "mijo";
+    l3383_vault_mija: "mija";
+    l3383_vault_mijos: "mijos";
+    l3383_vault_mijas: "mijas";
+    l3383_vault_nietito: "nietito";
+    l3383_vault_nietita: "nietita";
+    l3383_vault_nietitos: "nietitos";
+    l3383_vault_nietitas: "nietitas";
+    l3383_vault_ninito: "ninito";
+    l3383_vault_ninita: "ninita";
+    l3383_vault_ninitos: "ninitos";
+    l3383_vault_ninitas: "ninitas";
+    l3383_vault_unos: "unos";
+    l3383_vault_unas: "unas";
+}

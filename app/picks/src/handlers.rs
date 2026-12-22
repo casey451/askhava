@@ -10,8 +10,11 @@
 //! it returns; on an error nothing goes. It restarts `jobs`' Awaiting confirm backstop one business
 //! minute past the deadline and queues [`CONFIRM_ENDS_KIND`] at the deadline, where
 //! [`run_confirm_ends_at`] runs the lapse of a pick still waiting. A job chosen as an emergency
-//! keeps `jobs`' own 60 clock minutes (PICK-044) and gets the same task at their end, so the lapse
-//! runs whichever of `jobs`' timer and the task comes first (`jobs` cannot call `picks`).
+//! has `jobs`' own 60 clock minutes (PICK-044), restarted at the send, and gets the same task at
+//! their end, so the lapse runs whichever of `jobs`' timer and the task comes first (`jobs` cannot
+//! call `picks`). An emergency picked between 8 p.m. and 8 a.m. of a business that doesn't get
+//! emergency requests at night, whose notice `messaging` holds to 8 a.m., waits from 8 a.m. until
+//! that send (D-7580).
 //!
 //! T491 (PICK-019, PICK-044, PICK-046, PICK-047, D-3750, D-3805): the lapse is the one `pick_ended`
 //! runs: `confirm_reminders::lapse` (the pick expires, then `backup_choice`; never paused, since a
@@ -51,11 +54,12 @@ use sqlx::{Connection, PgConnection, PgPool};
 use crate::backup_choice::Backup;
 use crate::cant_take::cant_take_link;
 use crate::confirm::{
-    ConfirmSettings, HoldAsk, PICK_NOTICE_EMERGENCY_TEMPLATE, PICK_NOTICE_TEMPLATE, TimeRefusal,
-    WindowRules, confirm_by, hold, hold_allowed, window_start,
+    ConfirmSettings, HoldAsk, NightLine, PICK_NOTICE_EMERGENCY_TEMPLATE, PICK_NOTICE_TEMPLATE,
+    TimeRefusal, WindowRules, confirm_by, hold, hold_allowed, window_start,
 };
 use crate::confirm_reminders::{Extension, extend_once, lapse};
 use crate::connect::{PendingEnd, end_pending};
+use crate::emergency_emails::emergency_pick_plan;
 use crate::models::{self, PicksError};
 use crate::money_notices::BUSINESS_NOTICE_KIND;
 use crate::pick_ended::queue_backup_text;
@@ -83,6 +87,8 @@ pub(crate) fn id(payload: &Value, name: &str) -> Result<Uuid, HandlerError> {
 /// deadline [`notice_sent`] returns at the send, from the same settings (D-1503). `cant_take` is
 /// the pick's "Can't take it" page ([`cant_take_link`], PICK-050, D-3024). TXT-035, BIZ-037,
 /// D-6764: `texts` lists the approved phones [`pick_texts`] finds; `to` stays the email list.
+/// PICK-044, D-7580: an emergency picked at night of a business without after-hours waits from
+/// 8 a.m. ([`wait_for_morning`]).
 ///
 /// # Errors
 /// A fixed sentence for a malformed event or a failed statement; the queue tries again.
@@ -104,6 +110,10 @@ pub async fn run_pick_notice(
     let to = notice_addresses(&mut tx, business, NoticePurpose::PicksAndRelease)
         .await
         .map_err(|_| DB_FAILED)?;
+    if emergency {
+        let waits = wait_for_morning(&mut tx, pick).await;
+        waits.map_err(|_| DB_FAILED)?;
+    }
     let texts = pick_texts(&mut tx, business).await?;
     let number = job_number(&mut tx, job).await.map_err(|_| DB_FAILED)?;
     let template = match emergency {
@@ -119,6 +129,36 @@ pub async fn run_pick_notice(
     notice.dedupe_key = Some(format!("{BUSINESS_NOTICE_KIND}.{template}.{pick}"));
     enqueue(&mut tx, &notice).await.map_err(|_| DB_FAILED)?;
     tx.commit().await.map_err(|_| DB_FAILED)
+}
+
+/// PICK-044, BIZ-007, QH-005, D-7580: an emergency pick made between 8 p.m. and 8 a.m. (its
+/// `picked_at`, a backup's too) of a business that doesn't get emergency requests at night
+/// ([`NightLine::SeesAtEight`]) has its job's 60 clock minutes start no earlier than the next
+/// 8 a.m., when its held notice goes; [`notice_sent`] then restarts them at the real send. A
+/// business that gets them at night keeps 60 minutes from the pick. Does nothing for a pick made
+/// by day or no longer waiting, for a job that left Awaiting confirm, or on a repeat.
+async fn wait_for_morning(tx: &mut PgConnection, pick: Uuid) -> Result<(), PicksError> {
+    let Some((job, business)) = models::lock_waiting(tx, pick).await? else {
+        return Ok(());
+    };
+    let picked = picked_at(tx, pick).await?;
+    let plan = emergency_pick_plan(tx, business, (&[], picked), WindowRules::default()).await?;
+    let (night, opens) = (plan.plan.night, plan.plan.send_at);
+    let row = current(tx, job).await.map_err(|_| PicksError::Job)?;
+    let waits = night == NightLine::SeesAtEight && awaits_confirm(row.status);
+    if !waits || row.timer_from >= opens {
+        return Ok(());
+    }
+    restart_backstop(tx, job, opens).await
+}
+
+/// When pick `pick` was made.
+async fn picked_at(tx: &mut PgConnection, pick: Uuid) -> Result<Timestamp, PicksError> {
+    sqlx::query_scalar!("SELECT picked_at FROM picks.pick WHERE id = $1", pick)
+        .fetch_one(tx)
+        .await
+        .map(|at| at.to_jiff())
+        .map_err(|_| PicksError::Database)
 }
 
 /// TXT-035, BIZ-036, BIZ-037, D-6764: the pick notice's text recipients, built as
@@ -149,8 +189,9 @@ async fn pick_texts(tx: &mut PgConnection, business: Uuid) -> Result<Vec<Value>,
 
 /// PICK-019, PICK-044, D-345, D-381, D-3750: starts pick `pick`'s Confirm window from `sent_at`,
 /// the pick notice's real send (whole seconds), and returns its end, the notice's "Accept by";
-/// none for an emergency job (PICK-044, `jobs`' 60 clock minutes), which still gets one
-/// [`CONFIRM_ENDS_KIND`] task at the end of those 60 minutes. `jobs`' backstop is restarted one
+/// none for an emergency job (PICK-044), whose `jobs` wait of 60 clock minutes restarts at the
+/// send unless it already counts from then or later (D-7580), with one [`CONFIRM_ENDS_KIND`] task
+/// at its end. `jobs`' backstop of any other job is restarted one
 /// business minute past the end, so the window's own task decides. A repeat with the same instant
 /// restarts nothing and queues nothing new (D-1503). PICK-037, D-4361: the send also queues the
 /// pick's first reminder run ([`remind`], `reminder_run.rs`), once per pick and time. BIZ-034, D-285: while the business is away
@@ -190,7 +231,11 @@ pub async fn notice_sent(
         return Err(PicksError::MovedOn);
     }
     if row.emergency {
-        emergency_window(&mut tx, (pick, job), row.timer_from).await?;
+        let from = row.timer_from.max(start);
+        if row.timer_from < from {
+            restart_backstop(&mut tx, job, from).await?;
+        }
+        emergency_window(&mut tx, (pick, job), from).await?;
         remind(&mut tx, pick, (start, start), WindowRules::default()).await?;
         tx.commit().await.map_err(|_| PicksError::Database)?;
         return Ok(None);
@@ -217,11 +262,8 @@ async fn end_dead(
     (pick, job): (Uuid, Uuid),
     at: Timestamp,
 ) -> Result<(), PicksError> {
-    let picked = sqlx::query_scalar!("SELECT picked_at FROM picks.pick WHERE id = $1", pick)
-        .fetch_one(&mut *tx)
-        .await
-        .map_err(|_| PicksError::Database)?;
-    let pressed = entered_payment_pending_since(tx, job, picked.to_jiff()).await;
+    let picked = picked_at(tx, pick).await?;
+    let pressed = entered_payment_pending_since(tx, job, picked).await;
     if pressed.map_err(|_| PicksError::Job)? {
         let by = (Actor::System, at);
         return end_pending(tx, (pick, job), PendingEnd::PaymentFailed, by)
@@ -232,7 +274,7 @@ async fn end_dead(
 }
 
 /// PICK-044, D-3750: queues the emergency pick's [`CONFIRM_ENDS_KIND`] task at the end of `jobs`'
-/// 60 clock minutes counted from the job's `from` (its `timer_from`, the instant `jobs` uses),
+/// 60 clock minutes counted from `from`, the job's `timer_from` after the send (D-7580),
 /// deduped as the normal window's, so the lapse runs even when `jobs`' timer returns the job first.
 async fn emergency_window(
     tx: &mut PgConnection,

@@ -457,6 +457,28 @@ async fn v04_dispute_before_claim(pool: PgPool) {
     claim_loses(&pool, None).await;
 }
 
+/// L-3262, L-3267, L-3269 (FEE-026, PICK-022): a refund stored after the paid pick was cleared and
+/// before the release claims it: the claim refuses, so the refunded pick discloses nothing.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l_3262_refund_between_clearing_and_claim_releases_nothing(pool: PgPool) {
+    let c = case(&pool).await;
+    let cleared = cleared(&pool, c.job, c.by.business).await;
+    sqlx::query(
+        "INSERT INTO payments.refund (pick_id, trigger, status, tries, requested_at)
+         VALUES ($1, 'owner', 'sending', 1, now())",
+    )
+    .bind(PICK)
+    .execute(&pool)
+    .await
+    .expect("refund");
+    let result = sink(&pool).settle_and_release(cleared).await;
+    assert!(
+        matches!(result, Ok(Released::MovedOn)),
+        "a refunded pick was released"
+    );
+    assert_eq!(effects(&pool, &c).await, (0, 0, 0, 0), "refunded claim");
+}
+
 /// Pauses the real sink at contact lookup, after its settlement/finality check.
 async fn claim_loses(pool: &PgPool, final_status: Option<JobStatus>) {
     let c = case(pool).await;

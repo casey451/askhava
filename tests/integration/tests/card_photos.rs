@@ -233,3 +233,21 @@ async fn td_ai_11_any_flag_refusal_or_failure_keeps_the_photo_off() {
         assert_eq!(screen.calls().len(), 2, "both checks run on every photo");
     }
 }
+
+/// TD-AI-11 (AI-016, L-3064): each check's instruction asks for people, vehicle plates and
+/// readable text by name, so neither call leaves plates to the other.
+#[test]
+fn l3064_each_instruction_names_people_plates_and_text() {
+    for check in ScreenCheck::BOTH {
+        let asked = check.instruction();
+        assert!(asked.contains("plate"), "{asked}");
+        assert!(
+            asked.contains("face") || asked.contains("identified"),
+            "{asked}"
+        );
+        assert!(
+            asked.contains("text") || asked.contains("written words"),
+            "{asked}"
+        );
+    }
+}

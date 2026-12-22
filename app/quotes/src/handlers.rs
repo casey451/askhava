@@ -52,11 +52,12 @@ pub(crate) async fn schedule(db: &mut PgConnection, job: Uuid) -> Result<(), Quo
     }
 }
 
-/// Queues the check for `job` at `end`, its last window end.
+/// Queues the check for `job` at `end`, its last window end. The key keeps the stored
+/// microseconds, so a later end within the same second is its own task (L-2971).
 async fn enqueue_at(db: &mut PgConnection, job: Uuid, end: Timestamp) -> Result<(), QuotesError> {
     let payload = json!({"job": job, "at": end.to_string()});
     let mut task = NewTask::new(WINDOWS_KIND, payload, end);
-    task.dedupe_key = Some(format!("{WINDOWS_KIND}.{job}.{}", end.as_second()));
+    task.dedupe_key = Some(format!("{WINDOWS_KIND}.{job}.{}", end.as_microsecond()));
     enqueue(db, &task)
         .await
         .map_err(|_| QuotesError::Database)?;

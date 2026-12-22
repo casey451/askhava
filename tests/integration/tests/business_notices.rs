@@ -1502,3 +1502,45 @@ async fn refused_phones_count_one_new_fallback_per_mailbox(pool: PgPool) {
     }
     assert_eq!(texted(&mut db, a).await + texted(&mut db, b).await, 0);
 }
+
+/// L-3342, D-7412 (PICK-037, FEE-013): a ledger write that fails during the fee check's dry run is
+/// a failed read of the fee, so the notice task fails for the queue to retry, never "no email".
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l3342_a_failed_ledger_write_in_the_fee_check_fails_the_pick_email(pool: PgPool) {
+    use askhava_messaging::api::EmailError;
+    let mut db = pool.acquire().await.expect("connection");
+    let (code, _) = a_category(&mut db).await;
+    let (b, _) = business(&mut db, 0x3f0).await;
+    let (first, pick) = (Uuid::new_v4(), Uuid::new_v4());
+    let earlier = fee_row(&mut db, (Uuid::new_v4(), b), &code, 7500).await;
+    let job = fee_row(&mut db, (pick, b), &code, 7500).await;
+    sqlx::query(
+        "INSERT INTO payments.ledger_entry (kind, business_id, job_id, amount_cents, \
+         idempotency_key) VALUES ('charge', $1, $2, 7500, $3)",
+    )
+    .bind(b)
+    .bind(earlier)
+    .bind(format!("fake-l3342-{first}"))
+    .execute(&mut *db)
+    .await
+    .expect("earlier introduction");
+    her_requests(&mut db, (earlier, job)).await;
+    sqlx::raw_sql(
+        "CREATE FUNCTION public.l3342_refuse() RETURNS trigger LANGUAGE plpgsql AS \
+         $$ BEGIN RAISE EXCEPTION 'fake write failure'; END $$; \
+         CREATE TRIGGER l3342 BEFORE INSERT ON payments.ledger_entry \
+         FOR EACH ROW EXECUTE FUNCTION public.l3342_refuse()",
+    )
+    .execute(&mut *db)
+    .await
+    .expect("trigger");
+    let ask = PickEmailAsk {
+        pick,
+        business: b,
+        mailbox: Uuid::from_u128(0x3f0),
+        now: at(NOON),
+        ends: at(ACCEPT_BY),
+    };
+    let sent = server::pick_email(&mut db, ask, &waiver(None)).await;
+    assert_eq!(sent.err(), Some(EmailError::Database));
+}

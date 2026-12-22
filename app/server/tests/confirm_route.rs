@@ -14,8 +14,8 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use askhava_adapters::api::{
-    AdapterError, AdapterMode, Charge, IdempotencyKey, IntentMetadata, MaskedPool, PaymentIntent,
-    PaymentsAdapter, StripePayments, TwilioConfig,
+    AdapterError, AdapterMode, CardFacts, Charge, ConfirmedIntent, IdempotencyKey, IntentMetadata,
+    MaskedPool, PaymentIntent, PaymentsAdapter, StripePayments, TwilioConfig,
 };
 use askhava_businesses::api::{
     AccountStatus, Acting, Checks, ConfirmTerms, Event, Roles, SignUpForm, add_member, add_owner,
@@ -33,16 +33,17 @@ use askhava_licensing::api::{
 use askhava_ops::api::Actor;
 use askhava_payments::api::{
     AUTHORIZATION_TEXT, BusinessId, FeeJob, FeeMode, FeeQuote, IntentStripe, PeriodJob,
-    RecurringCap, Service, StripeAccount, StripeWebhook, VisitTier, accept_authorization,
-    ensure_customer, fee_at_pick, fee_terms_in_force, set_fee_limit, switch_fee_mode,
+    RecurringCap, SavedCard, Service, StripeAccount, StripeWebhook, VisitTier,
+    accept_authorization, ensure_customer, fee_at_pick, fee_terms_in_force, save_card, saved_cards,
+    set_fee_limit, switch_fee_mode,
 };
 use askhava_picks::api::{BUSINESS_NOTICE_KIND, PagePick, page_pick};
 use askhava_portals::api::{
-    ApprovalSecret, CARD_OFF_LINE, CONFIRM_CONTENT_SECURITY_POLICY, CONTENT_SECURITY_POLICY,
-    CodeTo, ConfirmFee, ConfirmRoute, ConfirmSettings, ConfirmedPick, CookieJar, FEE_TERMS_LINE,
-    PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SecretAnswer, SignIn, SignInAddress, SignInMail,
-    business_principal, confirm_routes, csrf_token, decide_at_confirm, ensure_pre_session,
-    security_headers, set_inbox_shared, signin_post, signin_request,
+    Answer, ApprovalSecret, CARD_OFF_LINE, CONFIRM_CONTENT_SECURITY_POLICY,
+    CONTENT_SECURITY_POLICY, CodeTo, ConfirmFee, ConfirmRoute, ConfirmSettings, ConfirmedPick,
+    CookieJar, FEE_TERMS_LINE, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SecretAnswer, SignIn,
+    SignInAddress, SignInMail, business_principal, confirm_routes, csrf_token, decide_at_confirm,
+    ensure_pre_session, security_headers, set_inbox_shared, signin_post, signin_request,
 };
 use askhava_privacy::api::{NewContact, Vault, store_contact};
 use askhava_quotes::api::{
@@ -103,12 +104,14 @@ fn masked() -> MaskedPool {
     config.pool().clone()
 }
 
-/// A Stripe that counts PaymentIntent creates and confirms; `approve` answers `requires_action`.
+/// A Stripe that counts PaymentIntent creates and confirms; `approve` answers `requires_action`,
+/// and `cut` loses the database right after a confirm answers (L-3202).
 #[derive(Default)]
 struct FakeStripe {
     creates: AtomicUsize,
     confirms: AtomicUsize,
     approve: AtomicBool,
+    cut: AtomicBool,
 }
 
 fn intent(id: &str, state: &str) -> PaymentIntent {
@@ -192,6 +195,9 @@ impl ApprovalSecret for FakeApproval {
     ) -> SecretAnswer<'a> {
         Box::pin(async move {
             let made = self.0.stripe.confirm_intent(key, intent, card).await?;
+            if self.0.stripe.cut.load(Ordering::SeqCst) {
+                self.0.pool.close().await;
+            }
             let approve = made.status == "requires_action";
             Ok((made, approve.then(|| SecretString::from(CLIENT_SECRET))))
         })
@@ -225,6 +231,16 @@ struct Counted {
 
 fn counted(pool: &PgPool, launch: Option<Timestamp>) -> Counted {
     let hooks = hooks(pool, FakeStripe::default());
+    let approval = Arc::new(FakeApproval(Arc::clone(&hooks)));
+    served(hooks, approval, launch)
+}
+
+/// The Confirm routes over `hooks`, each confirm through `approval`.
+fn served(
+    hooks: Arc<StripeWebhook<FakeStripe, PickReleaser>>,
+    approval: Arc<dyn ApprovalSecret>,
+    launch: Option<Timestamp>,
+) -> Counted {
     let settings = launch.map(|launch| ConfirmSettings {
         publishable_key: "pk_test_fake261".to_owned(),
         launch,
@@ -233,7 +249,7 @@ fn counted(pool: &PgPool, launch: Option<Timestamp>) -> Counted {
     let route = ConfirmRoute {
         hooks: Arc::clone(&hooks),
         settings,
-        approval: Arc::new(FakeApproval(Arc::clone(&hooks))),
+        approval,
     };
     let app = confirm_routes(route).layer(from_fn(security_headers));
     Counted { app, hooks }
@@ -1206,4 +1222,108 @@ async fn losing_a_free_win_requires_a_fresh_fee_review(pool: PgPool) {
     let result = send(&c.app, (&Method::POST, &path), &p.jar, &paid).await;
     assert!(result.text.contains("waiting"), "{}", result.text);
     assert_eq!(c.confirms(), 1);
+}
+
+/// FEE-014, FEE-016, L-3202, L-3204: the database is lost right after Stripe answered the confirm.
+/// The press still gives Stripe's answer: a bank approval keeps its client secret and a paid card
+/// says the payment was sent, never a bare failure.
+async fn answered_then_cut(pool: &PgPool, approve: bool) -> Reply {
+    let p = picked(pool, false).await;
+    let c = counted(pool, Some(now() - SignedDuration::from_hours(24 * 400)));
+    c.hooks.stripe.approve.store(approve, Ordering::SeqCst);
+    c.hooks.stripe.cut.store(true, Ordering::SeqCst);
+    let body = press("pm_card_visa");
+    let reply = send(&c.app, (&Method::POST, &p.path()), &p.jar, &body).await;
+    assert_eq!(c.confirms(), 1);
+    reply
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l3202_a_bank_approval_survives_a_database_failure_after_stripe(pool: PgPool) {
+    let reply = answered_then_cut(&pool, true).await;
+    assert_eq!(reply.status, 200, "{}", reply.text);
+    assert!(reply.text.contains("\"approve\"") && reply.text.contains(CLIENT_SECRET));
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l3204_a_paid_press_survives_a_database_failure_after_stripe(pool: PgPool) {
+    let reply = answered_then_cut(&pool, false).await;
+    assert_eq!(reply.status, 200, "{}", reply.text);
+    assert!(reply.text.contains("\"waiting\"") && !reply.text.contains(CLIENT_SECRET));
+}
+
+/// L-0253: a saving confirm whose Stripe card read finds `rival`'s card saved meanwhile, as by
+/// another Confirm of the same business that also found no saved card.
+struct SavingApproval {
+    plain: FakeApproval,
+    rival: Option<BusinessId>,
+}
+
+impl ApprovalSecret for SavingApproval {
+    fn confirm_keeping_secret<'a>(
+        &'a self,
+        key: &'a IdempotencyKey,
+        intent: &'a str,
+        card: &'a str,
+    ) -> SecretAnswer<'a> {
+        self.plain.confirm_keeping_secret(key, intent, card)
+    }
+
+    fn confirm_saving<'a>(
+        &'a self,
+        key: &'a IdempotencyKey,
+        intent: &'a str,
+        card: &'a str,
+    ) -> Answer<'a, ConfirmedIntent> {
+        Box::pin(async move {
+            let made = self.plain.confirm_keeping_secret(key, intent, card).await?;
+            Ok(ConfirmedIntent {
+                intent: made.0,
+                client_secret: made.1,
+                payment_method: Some(card.to_owned()),
+            })
+        })
+    }
+
+    fn read_card<'a>(&'a self, _: &'a str) -> Answer<'a, CardFacts> {
+        Box::pin(async move {
+            if let Some(business) = self.rival {
+                let card = SavedCard::new("pm_fakerival253", "card", "visa", "1111");
+                let mut db = self.plain.0.pool.acquire().await.expect("db");
+                let saved = save_card(&mut db, business, &card.expect("card"), now()).await;
+                saved.expect("the other save");
+            }
+            Ok(CardFacts {
+                method_type: "card".to_owned(),
+                brand: "visa".to_owned(),
+                last4: "4242".to_owned(),
+            })
+        })
+    }
+}
+
+/// SEC-038, FEE-014, L-0253: a press planned as the business's first saved card stores it, but
+/// not once another card was saved meanwhile: that is a change, which needs a fresh code. The
+/// payment itself stands and the reply says the card was not saved.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l0253_a_card_saved_meanwhile_makes_the_save_a_change(pool: PgPool) {
+    for (rival, last4) in [(false, "4242"), (true, "1111")] {
+        let p = picked(&pool, false).await;
+        let hooks = hooks(&pool, FakeStripe::default());
+        let approval = SavingApproval {
+            plain: FakeApproval(Arc::clone(&hooks)),
+            rival: rival.then_some(BusinessId(p.business)),
+        };
+        let launch = Some(now() - SignedDuration::from_hours(24 * 400));
+        let c = served(hooks, Arc::new(approval), launch);
+        let card = format!("pm_fake{}", Uuid::new_v4().simple());
+        let body = format!("{}&save_card=yes", press(&card));
+        let reply = send(&c.app, (&Method::POST, &p.path()), &p.jar, &body).await;
+        assert!(reply.text.contains("\"waiting\""), "{}", reply.text);
+        assert_eq!(reply.text.contains("couldn't save your card"), rival);
+        let mut db = pool.acquire().await.expect("db");
+        let kept = saved_cards(&mut db, p.business).await.expect("cards");
+        let kept: Vec<&str> = kept.iter().map(|c| c.last4.as_str()).collect();
+        assert_eq!(kept, [last4]);
+    }
 }

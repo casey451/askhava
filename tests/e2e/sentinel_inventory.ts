@@ -162,6 +162,27 @@ function matchDeclared(r: Recipient, sent: readonly Sent[]): void {
   }
   requireThat(left.length === 0, "a sent message the journey's steps do not declare");
 }
+/** How many messages the journeys declare that no sent row matches yet (D-7584). */
+function declaredUnsent(recipients: readonly Recipient[]): number {
+  return recipients.reduce((unsent, r) => {
+    const left = (["sms", "email"] as const).flatMap((surface) => rows(surface, r).filter((row) => row.status === "sent").map((row): Sent => ({ surface, row })));
+    for (const m of [...r.messages].sort((x, y) => y.subjects.length - x.subjects.length)) {
+      const i = left.findIndex(({ surface, row }) => surface === m.surface && row.template === m.template && m.subjects.every((id) => row.subjects.includes(id)));
+      if (i < 0) unsent += 1;
+      else left.splice(i, 1);
+    }
+    return unsent;
+  }, 0);
+}
+/**
+ * D-7584: the worker sends on its own loop, so a declared message may still be in its hands when a
+ * checkpoint begins. Waits up to 30 real seconds for the declared messages, then lets
+ * `expectedDeliveries` judge as strictly as before: one never sent, or one undeclared, still fails.
+ */
+async function declaredSent(recipients: readonly Recipient[]): Promise<void> {
+  const until = Date.now() + 30_000;
+  while (declaredUnsent(recipients) > 0 && Date.now() < until) await new Promise((done) => setTimeout(done, 500));
+}
 /**
  * D-6967 (1): the expected carrier records come from the messages each journey declares from its
  * own steps. The recipient's sent outbox rows must match that list one to one (`matchDeclared`):
@@ -356,6 +377,7 @@ export class Inventory {
       const read = readback(c.contact);
       return { ...c, authorizedReadback: read.authorizedReadback, absent: read.absent };
     });
+    await declaredSent(this.recipients);
     const pages = this.pages;
     this.pages = [];
     const carrier = await this.carrierText(), fixtures = this.options.fixtures;
