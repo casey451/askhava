@@ -76,6 +76,13 @@ impl TestControl {
         self.router.clone()
     }
 
+    /// [`TestControl::router`] over the queue in `pool`: a clock advance waits until no task is
+    /// running (SEC-035, JOB-006, D-7585). A jump past a handler's lease would cancel it mid-send,
+    /// which no real clock does, and leave its message `unknown`. Empty in the release build.
+    pub fn router_for(&self, pool: sqlx::PgPool) -> Router {
+        self.router().layer(axum::Extension(pool))
+    }
+
     /// The clock every process must read "now" from, so an advance moves timers too.
     #[must_use]
     pub fn clock(&self) -> Arc<dyn Clock> {
@@ -120,16 +127,19 @@ mod enabled {
     use axum::middleware::{self, Next};
     use axum::response::{IntoResponse, Response};
     use axum::routing::{any, get, post};
-    use axum::{Json, Router};
+    use axum::{Extension, Json, Router};
     use jiff::{SignedDuration, Timestamp};
+    use jiff_sqlx::ToSqlx;
     use secrecy::{ExposeSecret, SecretString};
     use serde::{Deserialize, Serialize};
     use serde_json::{Value, json};
+    use sqlx::PgPool;
 
     use super::{TestControl, TestControlError};
     use crate::clock::Clock;
     use crate::db_metrics::DbSnapshot;
     use crate::settings::{Environment, Settings, SettingsError, Vendor, check_base_url};
+    use crate::tasks::Lease;
 
     const SECRET: &str = "ASKHAVA_TEST_CONTROL_SECRET";
     const CLOCK_FILE: &str = "ASKHAVA_TEST_CONTROL_CLOCK_FILE";
@@ -144,6 +154,8 @@ mod enabled {
     const MAX_ADVANCE_SECONDS: u32 = 366 * 24 * 3_600;
     /// The stand-in answers locally; a hung read must not hang the e2e run.
     const SENT_LOG_TIMEOUT: Duration = Duration::from_secs(10);
+    /// How often a waiting advance looks at the queue again.
+    const QUIET_CHECK: Duration = Duration::from_millis(20);
 
     struct Control {
         secret: SecretString,
@@ -284,16 +296,69 @@ mod enabled {
 
     async fn advance(
         State(control): State<Arc<Control>>,
+        queue: Option<Extension<PgPool>>,
         Json(body): Json<Advance>,
     ) -> Result<Json<Now>, StatusCode> {
         if body.seconds > MAX_ADVANCE_SECONDS {
             return Err(StatusCode::UNPROCESSABLE_ENTITY);
         }
-        control
-            .clock
-            .advance(i64::from(body.seconds))
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        let seconds = i64::from(body.seconds);
+        match queue {
+            None => jump(&control, seconds)?,
+            // No handler runs longer than its timeout, so a longer wait is a stuck queue.
+            Some(Extension(pool)) => tokio::time::timeout(Lease::WORKER.timeout, async {
+                while !jumped_when_quiet(&control, &pool, seconds).await? {
+                    tokio::time::sleep(QUIET_CHECK).await;
+                }
+                Ok::<(), StatusCode>(())
+            })
+            .await
+            .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)??,
+        }
         Ok(now(State(control)).await)
+    }
+
+    fn jump(control: &Control, seconds: i64) -> Result<(), StatusCode> {
+        let moved = control.clock.advance(seconds);
+        moved.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+    }
+
+    /// JOB-006, SEC-035: advances the clock only while no task holds a live lease, and answers
+    /// whether it did. The table lock keeps a claim from starting between the check and the jump.
+    /// `NOWAIT`, because a queued lock would stall the lease renewal of a handler whose own
+    /// transaction the lock waits for.
+    async fn jumped_when_quiet(
+        control: &Control,
+        pool: &PgPool,
+        seconds: i64,
+    ) -> Result<bool, StatusCode> {
+        let failed = |_| StatusCode::INTERNAL_SERVER_ERROR;
+        let mut tx = pool.begin().await.map_err(failed)?;
+        let locked = sqlx::query!("LOCK TABLE core.task IN SHARE ROW EXCLUSIVE MODE NOWAIT")
+            .execute(&mut *tx)
+            .await;
+        if let Err(error) = locked {
+            let busy = error.as_database_error().and_then(|e| e.code());
+            // 55P03 is lock_not_available: a claim, enqueue or finish is under way.
+            return if busy.as_deref() == Some("55P03") {
+                Ok(false)
+            } else {
+                Err(StatusCode::INTERNAL_SERVER_ERROR)
+            };
+        }
+        let running = sqlx::query_scalar!(
+            r#"SELECT EXISTS (SELECT 1 FROM core.task WHERE lease_owner IS NOT NULL
+               AND done_at IS NULL AND dead_at IS NULL AND lease_until > $1) AS "running!""#,
+            control.clock.now().to_sqlx() as _,
+        )
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(failed)?;
+        if !running {
+            jump(control, seconds)?;
+        }
+        tx.rollback().await.map_err(failed)?;
+        Ok(!running)
     }
 
     /// The stand-in's sent log, filtered by `to` and the app's derived `key` (OPS-017, D-491).
