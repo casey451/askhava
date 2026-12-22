@@ -19,13 +19,13 @@
 //! [`approved_card`] holds: the card the businesses get equals, character for character, the card
 //! she was shown (TD-INT-23, TD-AI-17).
 
-use askhava_core::api::{
+use laftly_core::api::{
     Claimed, Clock, HandlerError, NewTask, SystemClock, enqueue as enqueue_task, sha256_hex,
 };
-use askhava_jobs::api::job_number;
-use askhava_messaging::api::{Language, count_segments, delivery_status, render};
-use askhava_ops::api::Actor;
-use askhava_quotes::api::JobCard;
+use laftly_jobs::api::job_number;
+use laftly_messaging::api::{Language, count_segments, delivery_status, render};
+use laftly_ops::api::Actor;
+use laftly_quotes::api::JobCard;
 use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use serde_json::{Value, json};
@@ -537,7 +537,7 @@ pub(crate) async fn mark_page_rendered(
         return Ok(());
     }
     let release = models::release_state(tx, conversation).await?;
-    let cards = askhava_quotes::api::unsent_cards(tx, conversation)
+    let cards = laftly_quotes::api::unsent_cards(tx, conversation)
         .await
         .map_err(|_| IntakeError::Quotes)?;
     if release.waiting_safe
@@ -599,7 +599,7 @@ pub async fn page_card_timer_step(
     if !release.consented || release.emergency || !card_allowed(&mut tx, t.conversation).await? {
         return Ok(false);
     }
-    let cards = askhava_quotes::api::unsent_cards(&mut tx, t.conversation)
+    let cards = laftly_quotes::api::unsent_cards(&mut tx, t.conversation)
         .await
         .map_err(|_| IntakeError::Quotes)?;
     if !cards
@@ -701,7 +701,7 @@ async fn check_page_card(
     (conversation, job): (Uuid, Uuid),
     digest: &str,
 ) -> Result<(), IntakeError> {
-    let cards = askhava_quotes::api::unsent_cards(tx, conversation)
+    let cards = laftly_quotes::api::unsent_cards(tx, conversation)
         .await
         .map_err(|_| IntakeError::Quotes)?;
     if !cards

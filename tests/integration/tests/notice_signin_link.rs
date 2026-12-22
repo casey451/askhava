@@ -9,11 +9,11 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
-use askhava_businesses::api::{Acting, Roles, add_member, add_owner, create};
-use askhava_core::api::{IdSecret, ManualClock, brand};
-use askhava_messaging::api::sign_in_link;
-use askhava_portals::api::{
+use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_businesses::api::{Acting, Roles, add_member, add_owner, create};
+use laftly_core::api::{IdSecret, ManualClock, brand};
+use laftly_messaging::api::sign_in_link;
+use laftly_portals::api::{
     CodeAddress, CodeFuture, CodeTo, CookieJar, DeviceCodes, PortalsError, SESSION_COOKIE,
     SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn, SignInAddress, SignInMail, business_principal,
     signin_open, signin_page, signin_post, signin_request,
@@ -29,7 +29,7 @@ use sqlx::PgPool;
 use sqlx::types::Uuid;
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const CODE: &str = "135790";
 const JOB: i64 = 1042;
 const OWNER_BOX: u128 = 0xb1;
@@ -247,7 +247,7 @@ fn last_link(mail: &FakeMail) -> Option<String> {
 /// TD-PICK-51: the owner's 7-day link opens sign-in for the owner; the button only emails the
 /// one-time link (no session, no job detail); that link and the new-device code sign the owner in
 /// and the next page is the job page; opened again while signed in, it goes to the job page.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_51_a_signed_link_opens_sign_in_with_the_job_page_next(pool: PgPool) {
     let (app, mail, owner) = world(&pool).await;
     let link = notice(OWNER_BOX, start() + SignedDuration::from_hours(7 * 24));
@@ -286,7 +286,7 @@ async fn td_pick_51_a_signed_link_opens_sign_in_with_the_job_page_next(pool: PgP
 
 /// TD-PICK-51: a changed job, person or expiry, or an expired link, opens plain sign-in on `GET`
 /// and on the button's `POST`, emails nothing and starts no session.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_51_a_changed_or_expired_link_opens_plain_sign_in(pool: PgPool) {
     let (app, mail, _) = world(&pool).await;
     let link = notice(OWNER_BOX, start() + SignedDuration::from_hours(7 * 24));
@@ -317,7 +317,7 @@ async fn td_pick_51_a_changed_or_expired_link_opens_plain_sign_in(pool: PgPool) 
 
 /// TD-PICK-51: the owner's link opened where the crew member is signed in opens plain sign-in and
 /// changes neither the session nor who is signed in.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_51_another_signed_in_person_gets_plain_sign_in(pool: PgPool) {
     let (app, mail, owner) = world(&pool).await;
     let mut b = Browser::default();
@@ -387,14 +387,14 @@ async fn ignored_job_values(pool: &PgPool, queries: &[&str]) {
 
 /// TD-PICK-51, D-3028: a `?job=` naming another site, an encoded path or a negative number is
 /// ignored: sign-in finishes on the signed-in screen with no off-site (or any) redirect.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_51_a_bad_job_value_is_plain_sign_in(pool: PgPool) {
     let bad = ["?job=//evil.example", "?job=1042%2F..", "?job=-1"];
     ignored_job_values(&pool, &bad).await;
 }
 
 /// D-3028: a signed, zero or repeated `?job=` is ignored too (digits only, positive, once).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_signed_zero_or_repeated_job_is_plain_sign_in(pool: PgPool) {
     let bad = ["?job=+5", "?job=0", "?job=1042&job=1043"];
     ignored_job_values(&pool, &bad).await;
@@ -402,7 +402,7 @@ async fn a_signed_zero_or_repeated_job_is_plain_sign_in(pool: PgPool) {
 
 /// D-3028: an unknown query field on the one-time link (a mail tracker's `utm_source`) is ignored:
 /// the link still opens, signs in and keeps a good `?job=`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_unknown_query_field_on_the_one_time_link_still_works(pool: PgPool) {
     let (app, mail, _) = world(&pool).await;
     let (b, done) = crew_sign_in(&app, &mail, "?utm_source=x").await;
@@ -415,7 +415,7 @@ async fn an_unknown_query_field_on_the_one_time_link_still_works(pool: PgPool) {
 
 /// D-3027: without `SignIn::with_notice_links` a good notice link opens plain sign-in on `GET`
 /// and on the button's `POST`, emails nothing and starts no session (fails closed).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn without_notice_links_a_notice_link_opens_plain_sign_in(pool: PgPool) {
     let (app, mail, _) = world_with(&pool, false).await;
     let link = notice(OWNER_BOX, start() + SignedDuration::from_hours(7 * 24));

@@ -1,4 +1,4 @@
-# Ask Hava trade knowledge base: per-trade YAML template (v2, harmonized across all 37 trade files)
+# Laftly trade knowledge base: per-trade YAML template (v2, harmonized across all 37 trade files)
 # One file per trade: trades/<trade_slug>.yaml (e.g. trades/hvac.yaml)
 # Field names and shapes below are the canonical v2 shapes. The 37 Grok files in trades/ follow them; the 8 added by D-7587 keep only job_types, questions and photos_to_request.
 # Field order: trade, display_name, summary, job_types, triggers_en, triggers_es, questions,
@@ -16,7 +16,7 @@
 # Never use: vetted, pre-screened, pre-vetted, leads, lead generation, exclusive, best,
 #   recommended, background-checked, trusted pros, #1, top-rated, referral network,
 #   "connect you with", concierge.
-# Ask Hava never diagnoses, prices, guarantees, recommends a business, gives repair advice,
+# Laftly never diagnoses, prices, guarantees, recommends a business, gives repair advice,
 #   or supervises work. Use: "a local business can look at this", "businesses quote in their
 #   own words", "this helps a business quote". Avoid: "you need a new...", "this will cost...",
 #   "the problem is...", "we'll make sure...", "our pros".

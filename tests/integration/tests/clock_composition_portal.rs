@@ -12,7 +12,7 @@
 //! The same file checks the accepted-quote task's `run_at` at the release instant and that the
 //! registered session sweep and rate-limit prune cut off at `real_now()`. Fake data only.
 //!
-//! The layer table lets a test crate depend on modules but not on `askhava-server` (D-736), so
+//! The layer table lets a test crate depend on modules but not on `laftly-server` (D-736), so
 //! the composition root is compiled in place, as `session_sweep.rs` and `purge_sweeps.rs` do
 //! (D-2853's exception, logged for this file in D-6357 and D-6350). Function-form `sqlx::query`
 //! is used only for the two fixture INSERTs (`portals.business_session` and the synthetic
@@ -22,29 +22,29 @@ use std::collections::BTreeSet;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 
-use askhava_adapters::api::{
+use laftly_adapters::api::{
     AdapterError, AdapterMode, Charge, IdempotencyKey, IntentMetadata, LocalStorage, MaskedPool,
     PaymentIntent, PaymentsAdapter, TwilioConfig,
 };
-use askhava_businesses::api::{AccountStatus, add_owner};
-use askhava_core::api::{
+use laftly_businesses::api::{AccountStatus, add_owner};
+use laftly_core::api::{
     ClientIpPolicy, Clock, Lease, MIGRATOR, NewTask, Outcome, RATE_LIMIT_PRUNE_KIND, Settings,
     WorkerId, arizona_time, claim, enqueue, rate_limit_hit,
 };
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{Answer, TextIn, receive_text, record_answer};
-use askhava_jobs::api::{JobStatus, create, move_to, record_job_facts};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_ops::api::Actor;
-use askhava_payments::api::{
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{Answer, TextIn, receive_text, record_answer};
+use laftly_jobs::api::{JobStatus, create, move_to, record_job_facts};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_ops::api::Actor;
+use laftly_payments::api::{
     BusinessId, ChargeOutcome, IntentStripe, PickNow, Press, STRIPE_WEBHOOK_PATH, Statement,
     StripeAccount, StripeWebhook, business_statement, confirm_and_pay, ensure_customer,
     stripe_webhook_routes,
 };
-use askhava_picks::api::{ACCEPTED_QUOTE_KIND, ConfirmSettings, PagePick, page_pick};
-use askhava_portals::api::{CookieJar, Realm, SESSION_SWEEP_KIND, start_session, statement_csv};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::{
+use laftly_picks::api::{ACCEPTED_QUOTE_KIND, ConfirmSettings, PagePick, page_pick};
+use laftly_portals::api::{CookieJar, Realm, SESSION_SWEEP_KIND, start_session, statement_csv};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::{
     CardBusiness, CardJob, Format, OfferTown, Price, Quote, QuoteForm, QuoteRules, Submitted,
     parse_quote, send_cards, submit_quote,
 };
@@ -100,26 +100,26 @@ fn real() -> Timestamp {
 /// Fake vault keys.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x59), &key(0x69), &url).expect("vault")
 }
 
 /// A masked pool of one fake number.
 fn masked() -> MaskedPool {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -230,7 +230,7 @@ async fn quoted_job(pool: &PgPool, business: Uuid) -> Uuid {
     let job = create(&mut db, real(), false, Actor::System)
         .await
         .expect("job");
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     let types = ["AC not cooling".to_owned()];
@@ -258,7 +258,7 @@ async fn quoted_job(pool: &PgPool, business: Uuid) -> Uuid {
 /// `(business, owner, job, pick)`.
 async fn picked(pool: &PgPool) -> (Uuid, Uuid, Uuid, Uuid) {
     let mut db = pool.acquire().await.expect("db");
-    let business = askhava_businesses::api::create(&mut db, false, real())
+    let business = laftly_businesses::api::create(&mut db, false, real())
         .await
         .expect("business");
     let person = add_owner(&mut db, business, Uuid::new_v4(), real())
@@ -412,7 +412,7 @@ async fn served_csv(pool: &PgPool, jar: &CookieJar, clock: Arc<dyn Clock>) -> St
         .map(|c| format!("{}={}", c.name(), c.value()))
         .collect();
     let mut req = Request::get("/b/billing/statement.csv")
-        .header(header::HOST, "askhava.test")
+        .header(header::HOST, "laftly.test")
         .header(header::COOKIE, cookies.join("; "))
         .header("sec-fetch-site", "same-origin")
         .body(Body::empty())

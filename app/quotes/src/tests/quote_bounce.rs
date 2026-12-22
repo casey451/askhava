@@ -3,8 +3,8 @@
 //! line it reads names no value. Every number and address here is made up (555 numbers,
 //! `example.com`).
 
-use askhava_catalog::api::RESTRICTED_WORDS;
-use askhava_licensing::api::{LicenseKind, QuoteRefusal};
+use laftly_catalog::api::RESTRICTED_WORDS;
+use laftly_licensing::api::{LicenseKind, QuoteRefusal};
 
 use crate::api::{Bounce, Format, Price, QuoteForm, QuoteRules, parse_quote};
 
@@ -138,7 +138,7 @@ fn td_pick_03_unicode_and_punctuation_spellings_bounce() {
 #[test]
 fn td_pick_03_every_disguise_of_a_contact_bounces() {
     for plain in CONTACT {
-        for notes in askhava_core::api::text_disguises(plain) {
+        for notes in laftly_core::api::text_disguises(plain) {
             let got = parse_quote(with_notes(&notes), &RULES);
             assert_eq!(got, Err(Bounce::Contact), "{notes:?}");
         }
@@ -150,7 +150,7 @@ fn td_pick_03_every_disguise_of_a_contact_bounces() {
 #[test]
 fn l3009_a_disguised_off_platform_phrase_is_refused() {
     for phrase in crate::api::OFF_PLATFORM {
-        for hidden in askhava_core::api::text_disguises(phrase) {
+        for hidden in laftly_core::api::text_disguises(phrase) {
             let note = format!("We can start Monday, {hidden}");
             assert!(crate::api::check_note(&note).is_err(), "{note:?}");
         }

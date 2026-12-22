@@ -14,8 +14,8 @@ CREATE TABLE ai.call_budget (
   key text PRIMARY KEY CHECK (key ~ '^[a-z_]{1,16}(:[A-Za-z0-9_.-]{1,64}){0,3}$'),
   used integer NOT NULL CHECK (used >= 1)
 );
-GRANT SELECT, INSERT, UPDATE ON ai.call_budget TO askhava_app;
-REVOKE DELETE, TRUNCATE ON ai.call_budget FROM askhava_app;
+GRANT SELECT, INSERT, UPDATE ON ai.call_budget TO laftly_app;
+REVOKE DELETE, TRUNCATE ON ai.call_budget FROM laftly_app;
 
 ALTER TABLE ai.call_stat DROP CONSTRAINT call_stat_outcome_check;
 ALTER TABLE ai.call_stat ADD CONSTRAINT call_stat_outcome_check CHECK (outcome IN ('ok',

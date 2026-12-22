@@ -13,16 +13,16 @@
 
 use std::collections::BTreeSet;
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Acting, Checks, EMERGENCY_YES_LIFE, Event, JobTypeChoice, add_owner, apply, create,
     record_alert_answer, request_welcome, send_emergency_test, set_after_hours,
     set_emergency_emails, set_job_types, set_towns, welcome_sent,
 };
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::{NewTask, WorkerId, claim, enqueue};
-use askhava_messaging::api::{CALL_BACK_ALERT, Language};
-use askhava_ops::api::{Actor, alert_open, export_audit};
-use askhava_privacy::api::Vault;
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::{NewTask, WorkerId, claim, enqueue};
+use laftly_messaging::api::{CALL_BACK_ALERT, Language};
+use laftly_ops::api::{Actor, alert_open, export_audit};
+use laftly_privacy::api::Vault;
 use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
@@ -75,7 +75,7 @@ fn secret() -> SecretString {
 fn vault() -> Vault {
     let seal = SecretString::from("1:MTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTE=".to_owned());
     let index = SecretString::from("1:MjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjI=".to_owned());
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&seal, &index, &url).expect("vault")
 }
 
@@ -271,7 +271,7 @@ async fn setup(db: &mut PgConnection, night: bool) {
 /// Keyword path (INT-002, INT-004, INT-005, D-982): the page hold is stamped 'page' with the
 /// INT-004 words; a repeated hazard (also with SAFE in it) adds no stamp and shows nothing; no
 /// release or choice before SAFE; SAFE ends it, the choice follows; no outbox or email row at all.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_keyword_hold_repeat_and_safe(mut db: Db) {
     let w = web_request(&mut db, 21, 0).await;
     sqlx::query!(
@@ -333,7 +333,7 @@ async fn page_keyword_hold_repeat_and_safe(mut db: Db) {
 /// INT-037 on the page (D-5997 (a)): the beep question is asked with the `beep_question` marker
 /// and no hold; answer 2 holds with `warned_by` 'page', 1 or another answer goes on; nothing is
 /// queued or emailed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_beep_question_and_answers(mut db: Db) {
     for (k, answer, hold) in [(22, "2", true), (23, "1", false), (24, "purple", false)] {
         let w = web_request(&mut db, k, 0).await;
@@ -369,7 +369,7 @@ async fn page_beep_question_and_answers(mut db: Db) {
 
 /// The question-bank gas and burning answers on the page: the hold of the answer's hazard,
 /// stamped 'page', with the INT-004 words, one audit and nothing queued.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_bank_smell_holds(mut db: Db) {
     for (k, kind, hazard) in [(25, 1, "gas"), (26, 2, "smoke_fire")] {
         let w = web_request(&mut db, k, 0).await;
@@ -394,7 +394,7 @@ async fn page_bank_smell_holds(mut db: Db) {
 }
 
 /// Another session's page turn is refused before anything is kept.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_steps_refuse_another_session(mut db: Db) {
     let w = web_request(&mut db, 27, 0).await;
     let other = web_request(&mut db, 28, 0).await;
@@ -430,7 +430,7 @@ async fn page_steps_refuse_another_session(mut db: Db) {
 
 /// INT-030 on the page: "How soon?" is shown; answer 4 shows the day question; 2 shows nothing
 /// and offers no choice; an unreadable answer reads nothing; nothing is queued.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_how_soon_and_day(mut db: Db) {
     let w = web_request(&mut db, 29, 0).await;
     let v = web_request(&mut db, 30, 0).await;
@@ -449,7 +449,7 @@ async fn page_how_soon_and_day(mut db: Db) {
 }
 
 /// INT-033 night count 0 on the page: the zero line alone, the job stored as regular.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_night_zero_is_regular(mut db: Db) {
     setup(&mut db, false).await;
     let w = web_request(&mut db, 31, NIGHT).await;
@@ -470,7 +470,7 @@ async fn page_night_zero_is_regular(mut db: Db) {
 }
 
 /// INT-033 night count above 0 on the page: the count, then the choice.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_night_many_offers_the_choice(mut db: Db) {
     setup(&mut db, true).await;
     let w = web_request(&mut db, 32, NIGHT).await;
@@ -485,7 +485,7 @@ async fn page_night_many_offers_the_choice(mut db: Db) {
 /// D-5989, D-6101: gas in her first carrier text into a web-only request (`CarrierSafety`) gets
 /// the INT-004 text, then the consent text, the hold stamped 'text'; the two outbox rows show that
 /// [`deliveries`] counts real queued texts, so the page tests' zero can fail.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn first_carrier_gas_into_web_request_is_safety_then_consent(mut db: Db) {
     let w = web_request(&mut db, 33, 0).await;
     let mut tx = db.begin().await.expect("tx");
@@ -504,7 +504,7 @@ fn templates_of(texts: &[crate::service::Queued]) -> Vec<&'static str> {
 }
 
 /// A page-warned hold gets no INT-004 text from her carrier hazard; her carrier SAFE ends it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_hold_gets_no_second_warning_by_text(mut db: Db) {
     let w = web_request(&mut db, 34, 0).await;
     screen(&mut db, w, (0x3401, "I smell gas", 5)).await;
@@ -523,7 +523,7 @@ async fn page_hold_gets_no_second_warning_by_text(mut db: Db) {
 /// D-6101: a request opened by bare `on_text` has no `sms` record, so a mid-conversation 911 text
 /// asks the guard with `Request` (not `CarrierSafety`) and is refused: the hold is 'none' with
 /// its audit and the High call-back alert, and no card goes before SAFE.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn request_kind_refusal_holds_and_alerts(mut db: Db) {
     let her = Uuid::from_u128(0x0873_0501);
     let (id_secret, first) = (secret(), text(her, 0x0501, DOOR, 0));
@@ -562,7 +562,7 @@ async fn block_alert(locker: &mut PgConnection, her: Uuid) {
 /// D-5989, D-6101: a refused INT-004 text whose alert raise fails still commits the hold ('none')
 /// and its audit and queues one call-back task keyed by the event's inbox ID; a replay hits the
 /// same key; the task's run raises the High alert once; no release before SAFE.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn refused_warning_with_failed_alert_is_retried(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let her = Uuid::from_u128(0x0873_0601);

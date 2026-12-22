@@ -8,7 +8,7 @@ Resuming the paused build? Read `docs/CONTINUE-HERE.md` first. Rules for every s
 
 | Path | What it is |
 |---|---|
-| `app/` | The product. One Rust crate per module, package `askhava-<module>`. Lower layers never call higher ones (`kit/layers.json`): core; ops, adapters; catalog, privacy; ai, messaging, payments, licensing; businesses, jobs; calls, quotes; picks; intake; recovery, portals, site. |
+| `app/` | The product. One Rust crate per module, package `laftly-<module>`. Lower layers never call higher ones (`kit/layers.json`): core; ops, adapters; catalog, privacy; ai, messaging, payments, licensing; businesses, jobs; calls, quotes; picks; intake; recovery, portals, site. |
 | `app/<crate>/CLAUDE.md` | The crate's short guide: purpose, never-break list. |
 | `app/<crate>/NOTES.md` | One fact per line, tagged by requirement ID. Grep it; never read it whole. |
 | `app/<crate>/MAP.md` | One line per source file: what it does. |
@@ -65,13 +65,13 @@ Search `app/`, `docs/spec/` and `tests/` first. `docs/handoff/` and `kit/prompts
 - Run the product locally with fake vendors: `make run` (needs Docker; `dev/local.py` says how to use your own PostgreSQL).
 - One crate's own tests: `make test MODULE=<crate>`.
 - Most of what `Ci` checks: `bash scripts/smoke.sh` (starts a local PostgreSQL 16). It does not run the Playwright suites, coverage floors, named mutants or dependency audits.
-- One crate: `cargo test -p askhava-<crate>`.
+- One crate: `cargo test -p laftly-<crate>`.
 - One Python check: `python3 -m pytest tests/<path> -q`.
 - Before a hand-in: `bash scripts/prehandin.sh`.
 
 ## Glossary
 
-- **Laftly**: the brand (D-3347). **Ask Hava**, **askhava** and **Havasu Home Quotes** are older names. Identifiers still say `askhava` (crates, `ASKHAVA_*` settings, schema and role names) until the D-7316 rename before T127.
+- **Laftly**: the brand (D-3347). **Ask Hava**, **askhava** and **Havasu Home Quotes** are older names. Identifiers still say `askhava` (crates, `LAFTLY_*` settings, schema and role names) until the D-7316 rename before T127.
 - **Homeowner**: the person asking for quotes; code and docs call her "she". **Business**: a contractor that receives job cards. **Owner**: Casey, who runs the service.
 - **Job card**: a job sent to eligible businesses. **Quote**: a business's answer. **Pick**: the homeowner's choice of a quote. **Confirm**: the picked business's press that accepts the pick and pays the fee.
 - **Introduction fee**: what a business pays at Confirm, by job size ($25, $75, $199). Never call it a commission (WORD-004).

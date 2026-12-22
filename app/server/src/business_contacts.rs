@@ -8,10 +8,10 @@
 //! name and lets `privacy` forget every other mailbox and number. No address or number passes
 //! through here except the one being linked, never logged (PRIV-016).
 
-use askhava_businesses::api::{SenderLink, TeamError, contact_ids_in_use};
-use askhava_core::api::HandlerError;
-use askhava_messaging::api::{OutboxError, sender_add, unsent_business_mailboxes};
-use askhava_privacy::api::{BusinessContactError, Vault, forget_unused, store_staff_phone};
+use laftly_businesses::api::{SenderLink, TeamError, contact_ids_in_use};
+use laftly_core::api::HandlerError;
+use laftly_messaging::api::{OutboxError, sender_add, unsent_business_mailboxes};
+use laftly_privacy::api::{BusinessContactError, Vault, forget_unused, store_staff_phone};
 use jiff::{SignedDuration, Timestamp};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;

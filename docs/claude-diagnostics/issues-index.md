@@ -1,4 +1,4 @@
-# askhava GitHub issue inventory
+# laftly GitHub issue inventory
 
 Snapshot: 2026-12-17 UTC. Source: GitHub REST API `issues?state=all&per_page=100`, paginated until the final page; pull requests excluded. 170 issues indexed (169 open, 1 closed). Each linked issue is the canonical evidence record, including its body, comments, and linked commits or workflow runs. This inventory preserves all issue titles, states, and labels; it does not copy the discussion bodies.
 

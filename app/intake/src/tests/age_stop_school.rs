@@ -2,7 +2,7 @@
 //! Fake data only; each vector read direct and through `privacy::api::scrub` (D-6240).
 
 use crate::rules::{AgeStop, age_stop};
-use askhava_privacy::api::{CommonWords, Known, NameMemory, scrub};
+use laftly_privacy::api::{CommonWords, Known, NameMemory, scrub};
 use secrecy::SecretString;
 
 const U13: Option<AgeStop> = Some(AgeStop::Under13);

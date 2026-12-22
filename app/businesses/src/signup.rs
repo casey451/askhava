@@ -17,11 +17,11 @@
 
 use std::collections::BTreeSet;
 
-use askhava_adapters::api::PaymentsAdapter;
-use askhava_core::api::{SettingsError, brand};
-use askhava_licensing::api::{ClassMap, Opening};
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
-use askhava_payments::api::{
+use laftly_adapters::api::PaymentsAdapter;
+use laftly_core::api::{SettingsError, brand};
+use laftly_licensing::api::{ClassMap, Opening};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
+use laftly_payments::api::{
     BusinessId, EntityKey, EntityKind, ensure_customer, record_entity_keys,
 };
 use jiff::{SignedDuration, Timestamp, tz};
@@ -72,7 +72,7 @@ pub enum SignupError {
     Businesses(#[from] BusinessesError),
 }
 
-/// "Where did you hear about Ask Hava?" (BIZ-053): never shown, never routed.
+/// "Where did you hear about Laftly?" (BIZ-053): never shown, never routed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HeardFrom {
     /// A Facebook group.
@@ -165,7 +165,7 @@ pub struct SignUpForm {
     pub mailbox_id: Option<Uuid>,
     /// The optional source answer.
     pub heard_from: Option<HeardFrom>,
-    /// The `g` code of the askhava.com link the person arrived on, if any.
+    /// The `g` code of the laftly.com link the person arrived on, if any.
     pub g_code: Option<String>,
 }
 
@@ -683,9 +683,9 @@ pub async fn waiting_on_record(
 }
 
 /// The setting for [`SignupSettings::review_target_days`] (BIZ-027).
-pub const REVIEW_TARGET_KEY: &str = "ASKHAVA_BIZ_REVIEW_TARGET_DAYS";
+pub const REVIEW_TARGET_KEY: &str = "LAFTLY_BIZ_REVIEW_TARGET_DAYS";
 /// The setting for [`SignupSettings::list_delay_days`] (BIZ-026).
-pub const LIST_DELAY_KEY: &str = "ASKHAVA_BIZ_LIST_DELAY_DAYS";
+pub const LIST_DELAY_KEY: &str = "LAFTLY_BIZ_LIST_DELAY_DAYS";
 
 /// The sign-up screens' settings (BIZ-026, BIZ-027, D-223).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -900,7 +900,7 @@ pub async fn record_stored_signup(
     form: &SignUpForm,
     now: Timestamp,
 ) -> Result<RecordedSignUp, SignupError> {
-    let enabled = askhava_catalog::api::lock_enabled_categories(tx, &form.categories)
+    let enabled = laftly_catalog::api::lock_enabled_categories(tx, &form.categories)
         .await
         .map_err(|_| BusinessesError::Database)?
         .into_iter()

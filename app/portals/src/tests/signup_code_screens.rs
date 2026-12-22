@@ -2,9 +2,9 @@
 //! screens, the notice-channel choice with its text phone field, and the sealed consent channels.
 //! TD-BIZ-13 and TD-CON-08 cases that fall to this task. Fake data only.
 
-use askhava_businesses::api::{CONSENT_VERSION, ConsentChannel, MaskedContact, consent_wording};
-use askhava_core::api::IdSecret;
-use askhava_picks::api::{ConfirmSettings, WindowRules};
+use laftly_businesses::api::{CONSENT_VERSION, ConsentChannel, MaskedContact, consent_wording};
+use laftly_core::api::IdSecret;
+use laftly_picks::api::{ConfirmSettings, WindowRules};
 use secrecy::SecretString;
 
 use crate::business_signup::{

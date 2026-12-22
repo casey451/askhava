@@ -12,18 +12,18 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
-use askhava_adapters::api::{
+use laftly_adapters::api::{
     AdapterError, IdempotencyKey, LocalStorage, SmsAdapter, SmsSentLog, StorageAdapter,
     TwilioConfig, TwilioSms, twilio_clients,
 };
-use askhava_core::api::{Lease, Outcome, Registry, Settings, SystemClock, WorkerId, claim};
-use askhava_messaging::api::{
+use laftly_core::api::{Lease, Outcome, Registry, Settings, SystemClock, WorkerId, claim};
+use laftly_messaging::api::{
     LaunchChannel, Line, Lines, NewText, Relation, SendingNumber, enqueue,
 };
-use askhava_ops::api::digest_alerts;
-use askhava_payments::api::{ChargePage, RECEIPT_KIND, StripeCharge};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_recovery::api::{
+use laftly_ops::api::digest_alerts;
+use laftly_payments::api::{ChargePage, RECEIPT_KIND, StripeCharge};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_recovery::api::{
     ChargeSource, Drill, EXPORT_KIND, ItemKind, REPLAY_LISTED_ALERT, ReplaySources, Retry,
     register_export, replay, run_drill, schedule_export,
 };
@@ -72,20 +72,20 @@ fn pairs(base: &str, extra: &[(&str, &str)]) -> Vec<(String, String)> {
     let api = format!("{base}/twilio");
     let pool: Vec<String> = (0..10).map(|i| format!("+1500555{:04}", 100 + i)).collect();
     let fixed = [
-        ("ASKHAVA_APP_ENV", "ci"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "ci"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_NUMBERS", &pool.join(",")),
-        ("ASKHAVA_TWILIO_BASE_URL", &api),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", &api),
+        ("LAFTLY_MASKED_NUMBERS", &pool.join(",")),
+        ("LAFTLY_TWILIO_BASE_URL", &api),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", &api),
     ];
     let all = fixed.iter().chain(extra);
     all.map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
@@ -94,7 +94,7 @@ fn pairs(base: &str, extra: &[(&str, &str)]) -> Vec<(String, String)> {
 
 fn vault() -> Vault {
     let (a, b) = ("UVFR".repeat(10) + "UVE=", "YWFh".repeat(10) + "YWE=");
-    let url = "postgres://askhava_app@db.invalid/askhava".to_owned();
+    let url = "postgres://laftly_app@db.invalid/laftly".to_owned();
     Vault::new(
         &format!("1:{a}").into(),
         &format!("1:{b}").into(),
@@ -187,8 +187,8 @@ async fn booked(restored: &mut PgConnection) -> (i64, i64, i64, i64) {
 /// The worker's registry with T109's export handler over `store`, encrypting to `recipient`.
 fn export_registry(url: &str, store: &Arc<LocalStorage>, recipient: &str) -> Registry {
     let keys = [
-        ("ASKHAVA_EXPORT_RECIPIENT", recipient),
-        ("ASKHAVA_BACKUP_DATABASE_URL", url),
+        ("LAFTLY_EXPORT_RECIPIENT", recipient),
+        ("LAFTLY_BACKUP_DATABASE_URL", url),
     ];
     let settings = Settings::from_pairs(pairs("http://127.0.0.1:1", &keys)).expect("settings");
     let mut registry = Registry::new();
@@ -297,7 +297,7 @@ async fn recorded(restored: &mut PgConnection, run: Uuid, object: &str) {
 /// replay there sends no text twice, charges nothing, waits for Stripe, books the charge taken
 /// after the snapshot once (one ledger row, one receipt event), flags the unmatched charge with
 /// one alert and records the drill; a second replay changes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_04_the_export_restores_and_the_replay_sends_and_charges_nothing_twice(
     pool: PgPool,
 ) {
@@ -305,7 +305,7 @@ async fn td_ops_04_the_export_restores_and_the_replay_sends_and_charges_nothing_
     let (sms, lines) = texting(&server.1);
     queue_text(&pool).await;
     hold(&pool).await;
-    let fresh = format!("askhava_drill_{}", std::process::id());
+    let fresh = format!("laftly_drill_{}", std::process::id());
     let (host, object, dump) = plain_export(&pool, &fresh).await;
     let key = IdempotencyKey::derive(&SECRET.to_owned().into(), "sms.send", &["fake-row-1"]);
     let sent = sms.send_text(&key, HER, FROM, BODY).await;

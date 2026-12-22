@@ -1,4 +1,4 @@
-//! The pick code by email when Ask Hava can't text the homeowner, and the opted-out "2 YES" pick,
+//! The pick code by email when Laftly can't text the homeowner, and the opted-out "2 YES" pick,
 //! on a fresh database (TD-PICK-13; PICK-029, PICK-030, PICK-013, D-050, D-1612 to D-1614). Fake
 //! numbers (555-01xx), example.test addresses, IDs, codes and words only.
 //!
@@ -10,18 +10,18 @@
 
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
-use askhava_jobs::api::{JobStatus, current, move_to, record_job_facts};
-use askhava_ops::api::Actor;
-use askhava_picks::api::rules::SendRefused;
-use askhava_picks::api::{
+use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
+use laftly_jobs::api::{JobStatus, current, move_to, record_job_facts};
+use laftly_ops::api::Actor;
+use laftly_picks::api::rules::SendRefused;
+use laftly_picks::api::{
     CodeCheck, CodeRoute, CodeSent, ConversationEmail, EmailFrom, OptedOutYes, Texting,
     check_email_code, code_route, opted_out_yes, record_terms_line, send_email_code,
     terms_line_sent, waiting_quote,
 };
-use askhava_privacy::api::{NewContact, Vault, store_contact};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
@@ -41,7 +41,7 @@ fn ts(s: &str) -> Timestamp {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x47), &key(0x57), &url).expect("vault")
 }
 
@@ -133,7 +133,7 @@ async fn ready(db: &mut PgConnection) -> (Uuid, Uuid) {
 /// Stores the catalog and records `job`'s facts, plumbing repair and leak repair: not fee-free,
 /// the default visit tier, one-time (FEE-005, D-2331, D-3112).
 async fn facts(db: &mut PgConnection, job: Uuid) {
-    askhava_catalog::api::load_embedded(db)
+    laftly_catalog::api::load_embedded(db)
         .await
         .expect("catalog");
     let types = ["leak repair".to_owned()];
@@ -193,7 +193,7 @@ fn td_pick_13_the_code_goes_by_email_only_to_a_conversation_address() {
 
 /// TD-PICK-13 (PICK-029, PICK-013, PICK-055): the emailed code goes through Verify's email channel
 /// with the texted code's limits: a wrong try counts, the right one passes, five codes a day.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_13_the_emailed_code_keeps_the_pick_code_limits(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (her, job) = ready(&mut db).await;
@@ -232,7 +232,7 @@ async fn td_pick_13_the_emailed_code_keeps_the_pick_code_limits(pool: PgPool) {
 
 /// TD-PICK-13 (PICK-013): five wrong emailed codes start the 15-minute cooldown, during which no
 /// new code goes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_13_five_wrong_emailed_codes_cool_down(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (her, job) = ready(&mut db).await;
@@ -256,7 +256,7 @@ async fn td_pick_13_five_wrong_emailed_codes_cool_down(pool: PgPool) {
 
 /// TD-PICK-13 (PICK-030, D-050, D-478): "2 YES" from an opted-out phone queues no text; before the
 /// Terms line it picks nothing, once the Terms line was sent it picks quote 2.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_13_two_yes_from_an_opted_out_phone_still_picks(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, job) = ready(&mut db).await;

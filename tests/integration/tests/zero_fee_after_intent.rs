@@ -11,30 +11,30 @@ use std::collections::BTreeSet;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_adapters::api::{
+use laftly_adapters::api::{
     AdapterError, AdapterMode, Charge, IdempotencyKey, IntentMetadata, PaymentIntent,
     PaymentsAdapter,
 };
-use askhava_businesses::api::{Checks, Event, SignUpForm, add_owner, apply, sign_up};
-use askhava_core::api::{ClientIpPolicy, Guarded, MIGRATOR, ManualClock, SystemClock};
-use askhava_jobs::api::{JobStatus, create, move_to, record_job_facts};
-use askhava_licensing::api::{
+use laftly_businesses::api::{Checks, Event, SignUpForm, add_owner, apply, sign_up};
+use laftly_core::api::{ClientIpPolicy, Guarded, MIGRATOR, ManualClock, SystemClock};
+use laftly_jobs::api::{JobStatus, create, move_to, record_job_facts};
+use laftly_licensing::api::{
     ClassMap, DailyCheck, Holder, Job, LicenseKind, arizona_day, check_license, import_roc_list,
 };
-use askhava_ops::api::Actor;
-use askhava_payments::api::{
+use laftly_ops::api::Actor;
+use laftly_payments::api::{
     AUTHORIZATION_TEXT, BusinessId, IntentStripe, Releasable, ReleaseError, ReleaseSink,
     STRIPE_WEBHOOK_PATH, StripeAccount, StripeWebhook, accept_authorization, ensure_customer,
     fee_terms_in_force, held_release, no_fee_release, stripe_webhook_routes,
 };
-use askhava_picks::api::{PagePick, page_pick};
-use askhava_portals::api::{
+use laftly_picks::api::{PagePick, page_pick};
+use laftly_portals::api::{
     ApprovalSecret, ConfirmRoute, ConfirmSettings, CookieJar, PortalsError, SIGNIN_LINK_ROUTE,
     SIGNIN_ROUTE, SecretAnswer, SignIn, SignInAddress, SignInMail, confirm_routes, csrf_token,
     ensure_pre_session, signin_post, signin_request,
 };
-use askhava_privacy::api::ReleaseBasis;
-use askhava_quotes::api::{
+use laftly_privacy::api::ReleaseBasis;
+use laftly_quotes::api::{
     CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, Submitted, parse_quote,
     send_cards, submit_quote,
 };
@@ -375,7 +375,7 @@ async fn signed_in(pool: &PgPool, to: SignInAddress) -> CookieJar {
 fn card(business: Uuid) -> (CardJob, CardBusiness) {
     let to = CardBusiness {
         id: business,
-        status: askhava_businesses::api::AccountStatus::Active,
+        status: laftly_businesses::api::AccountStatus::Active,
         verified: true,
         towns: BTreeSet::from(["lake_havasu_city".to_owned()]),
         ticked: BTreeSet::from([("hvac_repair".to_owned(), "AC not cooling".to_owned())]),
@@ -402,7 +402,7 @@ fn card(business: Uuid) -> (CardJob, CardBusiness) {
 /// An open hvac job with a $325 firm quote by `business`, so the fee fixed at the pick is $25.
 async fn quoted(db: &mut PgConnection, business: Uuid) -> Uuid {
     let job = create(db, now(), false, Actor::System).await.expect("job");
-    askhava_catalog::api::load_embedded(db)
+    laftly_catalog::api::load_embedded(db)
         .await
         .expect("catalog");
     let types = ["AC not cooling".to_owned()];

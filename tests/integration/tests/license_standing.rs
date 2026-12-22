@@ -6,22 +6,22 @@
 
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
-use askhava_businesses::api::{
+use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
+use laftly_businesses::api::{
     AccountMailer, Capability, CapabilityAnswers, JobTypeChoice, Known, LICENSE_UNKNOWN_KIND,
     LargestJob, NewComplaint, NoticeParts, STANDING_KIND, STANDING_LAG, WARNED_ACTION, add_owner,
     apply_lists, apply_standing, business, checklist_offer, create, license_unknown_words,
     pause_self, pre_ticked, record_complaint, run_notice_email, run_standing, save_capability,
     save_job_types, schedule_standing,
 };
-use askhava_catalog::api::{Catalog, parse};
-use askhava_core::api::{Claimed, HandlerError, SystemClock, brand};
-use askhava_licensing::api::{
+use laftly_catalog::api::{Catalog, parse};
+use laftly_core::api::{Claimed, HandlerError, SystemClock, brand};
+use laftly_licensing::api::{
     ClassMap, DailyListSettings, Freshness, PestAttestation, arizona_day, check_license,
     import_roc_list, latest_check_allows_card, record_pest_attestation, report_pest_license_wrong,
 };
-use askhava_messaging::api::{DailyLimit, MailboxKind};
-use askhava_ops::api::Actor;
+use laftly_messaging::api::{DailyLimit, MailboxKind};
+use laftly_ops::api::Actor;
 use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use serde_json::Value;
@@ -152,7 +152,7 @@ async fn card_allowed(db: &mut PgConnection, id: Uuid, now: Timestamp) -> bool {
 /// TD-LIC-05 (LIC-008, CARD-015, D-4310): the warning at the failure start plus 24:00:00 and not
 /// at 23:59:59, once per spell; kept one second before the pause moment; paused at the pause
 /// moment, the instant the card pool's reading turns false; a system status audit row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_05_warned_at_24_hours_and_paused_when_the_cards_stop(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let id = unknown(&mut db).await;
@@ -185,7 +185,7 @@ async fn td_lic_05_warned_at_24_hours_and_paused_when_the_cards_stop(pool: sqlx:
 /// TD-LIC-05 (LIC-008, D-4310): a first run only at the pause moment pauses and queues the one
 /// email with it; a check so old that its pause moment precedes the failure start is warned and
 /// paused the moment the list fails, not before.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_05_never_a_pause_without_a_warning(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let id = unknown(&mut db).await;
@@ -213,7 +213,7 @@ async fn td_lic_05_never_a_pause_without_a_warning(pool: sqlx::PgPool) {
 /// 12 hours into the failure, before the failure start plus 24 hours. The warning moment is then
 /// the pause moment: nothing at the failure start or one second before the pause moment, and at
 /// the pause moment the one email and the pause together, with no second email at 24 hours.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_05_a_pause_inside_the_first_24_hours_carries_the_warning(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     record(&mut db, LIST_DAY, &[("R-11", "Active")]).await;
@@ -242,7 +242,7 @@ async fn td_lic_05_a_pause_inside_the_first_24_hours_carries_the_warning(pool: s
 /// TD-LIC-05 (LIC-008, D-199, D-4310): a fresh list showing the license Active gives the paused
 /// business a check written by the run itself, and it resumes with no review, with a system
 /// status audit row; a second run writes no second check.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_05_the_pause_clears_when_the_list_loads(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let id = unknown(&mut db).await;
@@ -268,7 +268,7 @@ async fn td_lic_05_the_pause_clears_when_the_list_loads(pool: sqlx::PgPool) {
 
 /// TD-LIC-05 (LIC-008, PICK-020): an Inactive check keeps the pause; a later Active lookup clears
 /// it with no review; a known Inactive check never pauses an active business here.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_05_an_inactive_check_keeps_it_and_an_active_lookup_clears_it(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let id = unknown(&mut db).await;
@@ -294,7 +294,7 @@ async fn td_lic_05_an_inactive_check_keeps_it_and_an_active_lookup_clears_it(poo
 /// TD-LIC-05 (LIC-008, LIC-047, BIZ-012): with the list back, a pest license reported wrong keeps
 /// the `license` pause and three complaints in the window keep the business paused for
 /// `complaints`; a paused business with no check, and every business before any list, is left.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_05_a_pest_report_or_a_complaint_hold_keeps_it_paused(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let bare = biz(&mut db, ("paused", Some("license")), None).await;
@@ -394,10 +394,10 @@ async fn held_for_license(db: &mut PgConnection, own: bool) -> Uuid {
 /// TD-LIC-05 (LIC-008, D-4310, D-5185): `lift_no_cover`'s `license` hold clears the same way, with
 /// no review: a business a rule paused from active resumes, and one that had paused itself first
 /// returns to its own pause.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_05_the_no_cover_license_hold_clears_on_an_active_check(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
-    askhava_catalog::api::load(&mut db, &catalog())
+    laftly_catalog::api::load(&mut db, &catalog())
         .await
         .expect("catalog stored");
     record(
@@ -430,7 +430,7 @@ async fn td_lic_05_the_no_cover_license_hold_clears_on_an_active_check(pool: sql
 
 /// TD-LIC-05 (LIC-008, JOB-006): the chain is queued once per list slot, five minutes after it,
 /// and a run queues the next slot's before its work.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_05_the_run_is_queued_once_per_list_slot(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let now = at("2026-11-03T12:30:00Z");
@@ -553,7 +553,7 @@ impl NoticeParts for FakeParts {
 
 /// TD-LIC-05 (LIC-008, BIZ-018, SEC-018): the queued warning is sent once, to the owner's account
 /// address, in the owner's language; a repeat of the task sends nothing more.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_05_the_warning_goes_once_to_the_owner(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let id = unknown(&mut db).await;
@@ -610,7 +610,7 @@ async fn td_lic_05_the_warning_goes_once_to_the_owner(pool: sqlx::PgPool) {
 /// TD-LIC-05 (LIC-008; Hermes L-2800): a run that reaches a business while a newer Active check
 /// of it is being recorded decides on that check, never on the older standing: no warning and no
 /// pause once the check commits.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_05_a_check_recorded_during_the_run_is_heeded(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let id = unknown(&mut db).await;
@@ -622,7 +622,7 @@ async fn td_lic_05_a_check_recorded_during_the_run_is_heeded(pool: sqlx::PgPool)
         let mut c = p.acquire().await.expect("db");
         run(&mut c, at(PAUSE) + SECOND).await;
     });
-    let _ = askhava_integration::wait_for_lock_waiters(&pool, 1).await;
+    let _ = laftly_integration::wait_for_lock_waiters(&pool, 1).await;
     recording.commit().await.expect("check committed");
     runner.await.expect("run");
     assert_eq!(standing(&mut db, id).await, active());
@@ -651,7 +651,7 @@ async fn reject_first(db: &mut PgConnection, warn: Uuid, lift: Uuid) {
 
 /// L-2797: reject the first warning and the first resume in UUID scan order.
 /// The other businesses still progress and a retry finishes only the failed work.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn isolated_audit_errors_do_not_skip_warnings_or_lifts(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let mut warnings = [
@@ -668,7 +668,7 @@ async fn isolated_audit_errors_do_not_skip_warnings_or_lifts(pool: sqlx::PgPool)
     reject_first(&mut db, warnings[0], lifts[0]).await;
     assert_eq!(
         apply_standing(&mut db, at(PAUSE), lists()).await,
-        Err(askhava_businesses::api::BusinessesError::Audit)
+        Err(laftly_businesses::api::BusinessesError::Audit)
     );
     assert_eq!(standing(&mut db, warnings[0]).await, active());
     assert_eq!(standing(&mut db, warnings[1]).await, paused("license"));

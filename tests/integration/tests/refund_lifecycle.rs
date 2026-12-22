@@ -12,8 +12,8 @@
 use std::collections::{HashMap, VecDeque};
 use std::sync::Mutex;
 
-use askhava_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
-use askhava_payments::api::{
+use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
+use laftly_payments::api::{
     EntryKind, LedgerEntry, LedgerError, MoneyEventError, NewEntry, REFUND_CHECK_EVERY,
     REFUND_CHECK_KIND, REFUND_FAILED_ALERT, REFUND_REVERSAL_CODE, RETRY_KIND, ReconcileStripe,
     Refund, RefundOutcome, RefundReason, RefundState, RefundStatus, RefundStep, RefundStripe,
@@ -243,7 +243,7 @@ async fn check(pool: &PgPool, fake: &FakeStripe, re: &str, offset: i64) {
 
 /// TD-FEE-42 (FEE-026, FEE-028): `pending` is no refund yet; the 30-minute check asks Stripe again
 /// and its `succeeded` appends the one refund entry; nothing is sent twice meanwhile.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_42_pending_then_succeeded_on_the_check(pool: PgPool) {
     charged(&pool).await;
     let fake = stripe(&[("re_FakeA", "pending")]);
@@ -289,7 +289,7 @@ async fn td_fee_42_pending_then_succeeded_on_the_check(pool: PgPool) {
 /// TD-FEE-42 (FEE-026, FEE-029): `requires_action`, then the webhook's `succeeded`, records one
 /// refund, also when the nightly reconcile already recorded the refund Stripe listed; a repeated or
 /// unknown `succeeded` changes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_42_pending_then_succeeded_on_the_webhook(pool: PgPool) {
     charged(&pool).await;
     let own = StripeCharge {
@@ -329,7 +329,7 @@ async fn td_fee_42_pending_then_succeeded_on_the_webhook(pool: PgPool) {
 /// TD-FEE-42 (FEE-026, FEE-028, FEE-029, D-2067): the nightly reconcile appends the refund Stripe
 /// lists while the row is still `pending`; Stripe's later `failed` reverses it once, decided from
 /// the ledger alone, so the ledger nets to Stripe's no refund and no row is changed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_42_reconciled_while_pending_then_failed_reverses(pool: PgPool) {
     charged(&pool).await;
     let own = StripeCharge {
@@ -367,7 +367,7 @@ async fn td_fee_42_reconciled_while_pending_then_failed_reverses(pool: PgPool) {
 
 /// TD-FEE-42 (FEE-026): `failed` or `canceled` after acceptance (from `pending`, through the
 /// webhook or the check) is the alert and the hourly retry with no ledger entry.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_42_failed_or_canceled_after_acceptance(pool: PgPool) {
     charged(&pool).await;
     let fake = stripe(&[
@@ -403,7 +403,7 @@ async fn td_fee_42_failed_or_canceled_after_acceptance(pool: PgPool) {
 
 /// TD-FEE-42 (FEE-026): `failed` and `canceled` answered at once are failures: alerted once, sent
 /// again by the hourly retry; a `failed` read on the check fails a pending refund.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_42_failed_or_canceled_at_once(pool: PgPool) {
     charged(&pool).await;
     let fake = stripe(&[
@@ -432,7 +432,7 @@ async fn td_fee_42_failed_or_canceled_at_once(pool: PgPool) {
 /// `refund-reversal` of the same amount; a stale `succeeded` of that refund records nothing; the
 /// retry's later success appends one new `refund`; `canceled` after `succeeded` reverses too. The
 /// ledger nets to what Stripe holds and no row is changed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_42_failed_after_succeeded_reverses(pool: PgPool) {
     charged(&pool).await;
     let fake = stripe(&[
@@ -472,7 +472,7 @@ async fn td_fee_42_failed_after_succeeded_reverses(pool: PgPool) {
 
 /// TD-FEE-42 (FEE-026, D-1545): a lost answer then the retry is one refund, found by replaying
 /// the first try's key.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_42_lost_answer_then_retry_refunds_once(pool: PgPool) {
     charged(&pool).await;
     let fake = FakeStripe {
@@ -496,7 +496,7 @@ async fn td_fee_42_lost_answer_then_retry_refunds_once(pool: PgPool) {
 
 /// TD-FEE-42 (FEE-026, D-1753): an unknown state string, a refund of another PaymentIntent or
 /// another refund's read is an adapter error, never a success.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_42_unknown_state_is_an_error(pool: PgPool) {
     charged(&pool).await;
     let fake = stripe(&[("re_FakeA", "refunded"), ("re_FakeB", "pending")]);
@@ -580,7 +580,7 @@ fn second_charge() -> StripeCharge {
 
 /// TD-FEE-42 (FEE-029, FEE-026, D-1753): the reconcile's own refund of a second charge appends
 /// its `refund` entry only on `succeeded`: `pending` counts neither way, `failed` is alerted.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_42_reconcile_own_refund_follows_the_rule(pool: PgPool) {
     charged(&pool).await;
     let other = "pi_FakeT258b";
@@ -619,13 +619,13 @@ async fn td_fee_42_reconcile_own_refund_follows_the_rule(pool: PgPool) {
 
 /// TD-FEE-42 (FEE-028, D-1545): the app role can never update or delete a ledger row, and the
 /// webhook's event record is append-only too; a nothing-charged pick is never refunded.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_42_ledger_and_events_are_append_only(pool: PgPool) {
     let fake = stripe(&[]);
     let none = request_refund(&pool, &fake, &secret(), trigger(), at(0)).await;
     assert_eq!(none, Err(MoneyEventError::NothingCharged));
     let mut tx = pool.begin().await.expect("tx");
-    sqlx::query("SET LOCAL ROLE askhava_app")
+    sqlx::query("SET LOCAL ROLE laftly_app")
         .execute(&mut *tx)
         .await
         .expect("role");
@@ -705,7 +705,7 @@ fn td_fee_42_states_and_reversals() {
 
 /// L-0743 (FEE-026, D-2349, D-3041): the refund check holds no pooled connection across Stripe or
 /// while a step takes its own, so on a pool of one connection a `succeeded` read is recorded.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_refund_check_finishes_on_a_pool_of_one(pool: PgPool) {
     charged(&pool).await;
     let fake = stripe(&[("re_FakeOne", "pending")]);

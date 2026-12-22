@@ -3,7 +3,7 @@
 //! fake words only. The school and grade vectors are TD-INT-66's (T912).
 
 use crate::rules::{AgeStop, age_stop};
-use askhava_privacy::api::{CommonWords, Known, NameMemory, REMOVED, scrub};
+use laftly_privacy::api::{CommonWords, Known, NameMemory, REMOVED, scrub};
 use secrecy::SecretString;
 
 const U13: Option<AgeStop> = Some(AgeStop::Under13);

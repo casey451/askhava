@@ -2,7 +2,7 @@
 //!
 //! [`check`] judges the database (`liveness`'s schema-less `SELECT 1`) and the worker (from
 //! `core::api::queue_health`: the worker is down only when a task has waited, due with no lease,
-//! for longer than `ASKHAVA_WORKER_DOWN_SECS`, 600 by default), so an idle worker and a database
+//! for longer than `LAFTLY_WORKER_DOWN_SECS`, 600 by default), so an idle worker and a database
 //! no worker has served yet answer 200 (`app/server/tests/door_matrix.rs`). The route answers 200
 //! or 503 with a `no-store` JSON body naming the two states and the age in seconds of the newest
 //! lease or finish; it shows no secret, contact detail or setting value. [`web_health`] gives
@@ -15,7 +15,7 @@ use std::io;
 use std::sync::OnceLock;
 use std::time::Duration;
 
-use askhava_core::api::{QueueHealth, queue_health};
+use laftly_core::api::{QueueHealth, queue_health};
 use axum::Router;
 use axum::extract::State;
 use axum::http::{StatusCode, header};
@@ -25,7 +25,7 @@ use jiff::{SignedDuration, Timestamp};
 use sqlx::PgPool;
 
 /// The setting for how long due work may wait before the worker counts as down (D-3144).
-pub const WORKER_DOWN_KEY: &str = "ASKHAVA_WORKER_DOWN_SECS";
+pub const WORKER_DOWN_KEY: &str = "LAFTLY_WORKER_DOWN_SECS";
 const DEFAULT_WORKER_DOWN_SECS: i64 = 600;
 /// The longest the probe waits on the queue read, so the monitor gets an answer.
 const PROBE_TIMEOUT: Duration = Duration::from_secs(5);
@@ -48,7 +48,7 @@ impl Default for HealthLimits {
 }
 
 impl HealthLimits {
-    /// Reads `ASKHAVA_WORKER_DOWN_SECS` (60 to 86,400; unset is 600) from `pairs` (D-3144).
+    /// Reads `LAFTLY_WORKER_DOWN_SECS` (60 to 86,400; unset is 600) from `pairs` (D-3144).
     ///
     /// # Errors
     /// A bad value, naming the key, never the value.

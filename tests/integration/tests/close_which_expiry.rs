@@ -6,11 +6,11 @@
 //! later lone open number closes nothing; a lone number that is not open (a ZIP) leaves it waiting;
 //! an opt-out ("cancel" alone) writes nothing and closes nothing.
 
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
     Closing, JobStart, Opened, TextIn, answer_close, begin_job, receive_text,
 };
-use askhava_jobs::api::{current, job_number};
+use laftly_jobs::api::{current, job_number};
 use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
@@ -79,7 +79,7 @@ async fn status(db: &mut Db, job: Uuid) -> &'static str {
 
 /// D-5161 (JOB-021): a worded reply that is not a close answer drops "Close which?", so a later
 /// open number or ALL closes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn close_which_expires_on_a_worded_reply(mut db: Db) {
     let jobs = asked(&mut db, 0xA001).await;
     let other = reply(&mut db, &text(0xA001, "the sink still drips", 11)).await;
@@ -96,7 +96,7 @@ async fn close_which_expires_on_a_worded_reply(mut db: Db) {
 
 /// D-5161 (JOB-021, TD-JOB-05): a lone number that is not open (a ZIP) leaves the question
 /// waiting; an open number then closes that job only.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_zip_leaves_close_which_waiting(mut db: Db) {
     let jobs = asked(&mut db, 0xA002).await;
     let zip = reply(&mut db, &text(0xA002, "86403", 11)).await;
@@ -110,7 +110,7 @@ async fn a_zip_leaves_close_which_waiting(mut db: Db) {
 
 /// D-005, D-5161 (JOB-020): "cancel" alone is an opt-out: it closes nothing and writes nothing,
 /// so the question still waits for an open number.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn cancel_alone_still_closes_nothing(mut db: Db) {
     let jobs = asked(&mut db, 0xA003).await;
     let mut stop = text(0xA003, "cancel", 11);

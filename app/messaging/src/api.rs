@@ -1,4 +1,4 @@
-//! The public face of `askhava-messaging`: everything other crates may call (D-481).
+//! The public face of `laftly-messaging`: everything other crates may call (D-481).
 //!
 //! Render a text from its template ID, pick the language it may use, count its segments, decide
 //! when it may be sent (quiet hours), queue and send it through the outbox once (TXT-009,
@@ -291,7 +291,7 @@ pub async fn queue_account_email(
         .chain(sorted.iter().map(ToString::to_string))
         .collect();
     let parts: Vec<&str> = parts.iter().map(String::as_str).collect();
-    let key = askhava_adapters::api::IdempotencyKey::derive(secret, EMAIL_ACTION, &parts);
+    let key = laftly_adapters::api::IdempotencyKey::derive(secret, EMAIL_ACTION, &parts);
     let ids = (template_id, mailbox, subject_ids);
     let kind = crate::email::audience_kind(Audience::Business);
     crate::models::insert_email(db, (key.as_str(), ids, kind, false), &rendered, now).await
@@ -352,7 +352,7 @@ pub async fn inbox_after(
 /// does not exist; the caller retries (D-7412).
 pub async fn homeowner_has_email(
     db: &mut sqlx::PgConnection,
-    vault: &askhava_privacy::api::Vault,
+    vault: &laftly_privacy::api::Vault,
     contact: sqlx::types::Uuid,
 ) -> Result<bool, EmailError> {
     crate::email::homeowner_email(db, vault, contact)
@@ -406,7 +406,7 @@ pub enum InboundDelivery {
 /// [`InboxError::Database`] when the indexes or lock are unavailable.
 pub async fn lock_inbound_sender(
     db: &mut sqlx::PgConnection,
-    vault: &askhava_privacy::api::Vault,
+    vault: &laftly_privacy::api::Vault,
     delivery: InboundDelivery,
     from: &str,
 ) -> Result<(), InboxError> {

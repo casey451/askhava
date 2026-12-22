@@ -12,28 +12,28 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, Roles, add_owner, apply, create, request_welcome,
     save_business_name, set_job_types, set_towns, welcome_sent,
 };
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::{Claimed, Guarded};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::{Claimed, Guarded};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
     CardsOutKeys, EMERGENCY_RELEASED_KIND, JobStart, Opened, TextIn, ZipStep, answer_choice,
     answer_zip, ask_zip, begin_job, receive_text, release_emergency, run_emergency_released,
 };
-use askhava_jobs::api::{JobStatus, TIMER_KIND, current, mark_emergency, move_to};
-use askhava_licensing::api::import_city_list;
-use askhava_ops::api::Actor;
-use askhava_picks::api::{
+use laftly_jobs::api::{JobStatus, TIMER_KIND, current, mark_emergency, move_to};
+use laftly_licensing::api::import_city_list;
+use laftly_ops::api::Actor;
+use laftly_picks::api::{
     CONFIRM_ENDS_KIND, ConfirmSettings, PagePick, TimeRefusal, WindowRules, emergency_plan,
     emergency_reminders, hold_pick, notice_sent, page_pick,
 };
-use askhava_privacy::api::{
+use laftly_privacy::api::{
     CommonWords, Known, NameMemory, NewContact, Vault, scrub, store_contact,
 };
-use askhava_quotes::api::{
+use laftly_quotes::api::{
     CardFacts, CardParts, DEFAULT_MIN_WORDS, Place, build_card, card_digest, keep_card,
     keep_description,
 };
@@ -66,7 +66,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x57), &key(0x67), &url).expect("vault")
 }
 
@@ -132,7 +132,7 @@ const TO_QUOTES: [(JobStatus, JobStatus); 2] = [
 /// INT-029, PICK-044, D-4748: "1" marks both jobs of the request an emergency, bumping the version
 /// and timer version with a timer under the new fence; "2" afterwards, a second mark and a
 /// regular choice elsewhere change nothing, and a final job is never marked.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_choice_marks_every_job_and_nothing_clears_it(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let her = Uuid::from_u128(0x0747_0001);
@@ -220,7 +220,7 @@ async fn due(pool: &PgPool, kind: &str, job: Uuid) -> Vec<Timestamp> {
 /// PICK-044, PICK-043 (T456): on the chosen emergency the pick notice starts no business-hours
 /// window but `jobs`' 60 clock minutes, ending in one Confirm-end task, with one reminder at 30
 /// minutes; "Hold for 2 more hours" is refused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_pick_gets_60_minutes_one_reminder_and_no_hold(pool: PgPool) {
     let (job, pick) = chosen_and_picked(&pool, 1).await;
     let mut db = pool.acquire().await.expect("conn");
@@ -238,7 +238,7 @@ async fn the_pick_gets_60_minutes_one_reminder_and_no_hold(pool: PgPool) {
 
 /// FEE-005, FEE-045, D-2331 (T340): the chosen emergency job with no facts row is picked (a
 /// non-emergency one is refused for the same unsettled facts).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn unsettled_facts_never_refuse_the_chosen_emergency(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     load_embedded(&mut db).await.expect("catalog");
@@ -375,7 +375,7 @@ async fn two_emergency_jobs(db: &mut PgConnection) -> (Uuid, Uuid, [Uuid; 2]) {
 /// INT-029, D-3189, D-4748: the choice queues one release per emergency job, each carrying its
 /// job; each run sends that job's card once, a rerun and a second release add nothing, and an
 /// event queued before T747 (no `job`) still sends the request's first emergency card.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_split_with_two_emergency_jobs_releases_each_card_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn").detach();
     load_embedded(&mut db).await.expect("catalog");

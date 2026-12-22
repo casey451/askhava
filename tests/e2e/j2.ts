@@ -11,7 +11,7 @@
 // `messaging.business_notice`, done rows kept, migrations/0020), the job's open masked line
 // (`calls.number_pool`), the ledger, the Stripe stand-in's charges and events, and the Twilio
 // stand-in's call log (`GET .../Calls.json`, its account SID as the Basic user). Every SQL statement
-// goes through psql on DATABASE_URL (role askhava_ci). Fake data only; no key or value is printed.
+// goes through psql on DATABASE_URL (role laftly_ci). Fake data only; no key or value is printed.
 import { createHmac, randomBytes } from "node:crypto";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { instantSql, keyedIdSecret, keyedUrl, psql, stripeDelivery } from "./keyed";
@@ -68,7 +68,7 @@ export function emailedCode(business: string): string {
 /** The business the browser's sign-up binding cookie names (`<sign-up ID>.<salt>.<MAC>`). */
 export async function boundBusiness(page: Page): Promise<string> {
   const cookies = await page.context().cookies(keyedUrl());
-  const binding = cookies.find((cookie) => cookie.name === "__Host-askhava-signup");
+  const binding = cookies.find((cookie) => cookie.name === "__Host-laftly-signup");
   return binding?.value.split(".")[0] ?? "";
 }
 

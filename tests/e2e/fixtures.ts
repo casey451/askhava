@@ -5,7 +5,7 @@
 // stand-in received, from its own sent log, never from the app's tables (D-491). Every call sends
 // the per-run bearer secret; without it the router answers 404 like an absent route. The secret is
 // the `controlSecret` option, which T227's playwright.config.ts sets from the value it gave the
-// web binary as ASKHAVA_TEST_CONTROL_SECRET; requests go to the config's `baseURL`. Specs import
+// web binary as LAFTLY_TEST_CONTROL_SECRET; requests go to the config's `baseURL`. Specs import
 // `test` and `expect` from here instead of from @playwright/test. `sentEmails` alone goes to the
 // Python stand-in's own origin (STAND_IN_ORIGIN, its /_stand_in/resend/emails route) and sends no
 // bearer secret; so do `setFaults` and `clearFaults` (its /_stand_in/faults route, D-3940), and the
@@ -95,7 +95,7 @@ export interface ControlOptions {
 
 async function readJson<T>(reply: Awaited<ReturnType<APIRequestContext["get"]>>, what: string): Promise<T> {
   if (!reply.ok()) {
-    throw new Error(`test-control ${what} answered ${String(reply.status())}; is the web binary built with --features askhava-core/test-control and given the same secret?`);
+    throw new Error(`test-control ${what} answered ${String(reply.status())}; is the web binary built with --features laftly-core/test-control and given the same secret?`);
   }
   return (await reply.json()) as T;
 }
@@ -154,7 +154,7 @@ export const test = base.extend<ControlFixtures, ControlOptions>({
   controlSecret: ["", { option: true, scope: "worker" }],
   control: async ({ request, controlSecret }, use) => {
     if (controlSecret.length < 32) {
-      throw new Error("set controlSecret in the Playwright config to the run's ASKHAVA_TEST_CONTROL_SECRET");
+      throw new Error("set controlSecret in the Playwright config to the run's LAFTLY_TEST_CONTROL_SECRET");
     }
     const control = makeControl(request, controlSecret);
     await control.clearFaults();

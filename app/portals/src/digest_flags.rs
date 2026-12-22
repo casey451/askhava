@@ -11,12 +11,12 @@
 //! homeowner contact detail or vault ID (PRIV-028). The test-restore action names are passed in,
 //! since `portals` may not call `recovery` (D-4932).
 
-use askhava_businesses::api::{AskedBy, LeaveReason, leaving_answers, license_paused};
-use askhava_core::api::{OwnerFlagLimits, arizona, arizona_time};
-use askhava_jobs::api::{CHECK_IN_ANSWER, PROBLEM_ALERT, PROBLEM_SAFETY_ALERT, job_number};
-use askhava_ops::api::{DigestAlert, audit_subjects, digest_alerts, latest_audit};
-use askhava_ops::api::{open_help_requests, system_status_changes, trade_active_counts};
-use askhava_privacy::api::{OwnerSessionProof, problem_words};
+use laftly_businesses::api::{AskedBy, LeaveReason, leaving_answers, license_paused};
+use laftly_core::api::{OwnerFlagLimits, arizona, arizona_time};
+use laftly_jobs::api::{CHECK_IN_ANSWER, PROBLEM_ALERT, PROBLEM_SAFETY_ALERT, job_number};
+use laftly_ops::api::{DigestAlert, audit_subjects, digest_alerts, latest_audit};
+use laftly_ops::api::{open_help_requests, system_status_changes, trade_active_counts};
+use laftly_privacy::api::{OwnerSessionProof, problem_words};
 use jiff::{SignedDuration, Span, Timestamp};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -165,11 +165,11 @@ async fn business_lines(
         .iter()
         .filter(|r| r.field.as_deref() == Some("pause_reason"));
     let (activations, pauses) = (to("active"), to("paused") + field.count());
-    let shows = read(askhava_picks::api::no_shows(conn, window).await)?;
+    let shows = read(laftly_picks::api::no_shows(conn, window).await)?;
     let shown: Vec<String> = shows.iter().map(|s| format!("#{}", s.job_number)).collect();
     let list = [
-        askhava_licensing::api::LIST_FAILING_ALERT,
-        askhava_licensing::api::LIST_STILL_FAILING_ALERT,
+        laftly_licensing::api::LIST_FAILING_ALERT,
+        laftly_licensing::api::LIST_STILL_FAILING_ALERT,
     ];
     let failing = alerts(conn, &list, window, |_| true).await?.len();
     let paused = read(license_paused(conn, window).await)?.len();
@@ -217,7 +217,7 @@ async fn complaint_refs(
         let Some((COMPLAINT, id)) = a.subject.as_ref().map(|(k, id)| (k.as_str(), *id)) else {
             continue;
         };
-        let view = read(askhava_businesses::api::for_casey(conn, id).await)?;
+        let view = read(laftly_businesses::api::for_casey(conn, id).await)?;
         let replied = if view.reply.is_some() {
             "replied"
         } else {
@@ -236,14 +236,14 @@ async fn alert_lines(
     conn: &mut PgConnection,
     window: (Timestamp, Timestamp),
 ) -> Result<Vec<DigestLine>, DigestError> {
-    use askhava_ops::api::{DELIVERY_ALERT, HEALTH_ALERT, LEDGER_ALERT, VENDOR_ALERT};
+    use laftly_ops::api::{DELIVERY_ALERT, HEALTH_ALERT, LEDGER_ALERT, VENDOR_ALERT};
     let cleared = [HEALTH_ALERT, VENDOR_ALERT, LEDGER_ALERT, DELIVERY_ALERT];
     let acked = alerts(conn, &cleared, window, |a| a.self_acknowledged).await?;
     let from = window.0;
     let raised = |a: &DigestAlert| a.raised_at >= from;
     let complaints = [
-        askhava_businesses::api::DIGEST_ALERT,
-        askhava_businesses::api::SAFETY_ALERT,
+        laftly_businesses::api::DIGEST_ALERT,
+        laftly_businesses::api::SAFETY_ALERT,
     ];
     let complaints = alerts(conn, &complaints, window, raised).await?;
     let replies = complaint_refs(conn, &complaints).await?;
@@ -257,11 +257,11 @@ async fn alert_lines(
         .map(|r| r.subject_id)
         .collect();
     let jobs = numbers(conn, &jobs).await?;
-    let dispute = [askhava_payments::api::DISPUTE_ACTION];
+    let dispute = [laftly_payments::api::DISPUTE_ACTION];
     let disputes = alerts(conn, &dispute, window, raised).await?.len();
-    let unknown = [askhava_payments::api::UNKNOWN_CHARGE_ALERT];
+    let unknown = [laftly_payments::api::UNKNOWN_CHARGE_ALERT];
     let unknown = alerts(conn, &unknown, window, raised).await?.len();
-    use askhava_ops::api::{VOLUME_HIGH_ALERT, VOLUME_LOW_ALERT};
+    use laftly_ops::api::{VOLUME_HIGH_ALERT, VOLUME_LOW_ALERT};
     let volume = alerts(conn, &[VOLUME_LOW_ALERT, VOLUME_HIGH_ALERT], window, raised).await?;
     Ok(vec![
         line("Self-acknowledged alerts", acked.len(), Vec::new()),
@@ -285,18 +285,18 @@ async fn contact_lines(
     conn: &mut PgConnection,
     window: (Timestamp, Timestamp),
 ) -> Result<Vec<DigestLine>, DigestError> {
-    use askhava_messaging::api::{AUTO_ANSWERED_ACTION, WROTE_AGAIN_ACTION, Week};
+    use laftly_messaging::api::{AUTO_ANSWERED_ACTION, WROTE_AGAIN_ACTION, Week};
     let week = Week::containing(window.1).previous();
-    let rates = read(askhava_messaging::api::weekly_optout_rates(conn, week).await)?;
-    let rate = |r: askhava_messaging::api::WeekRate| format!("{} of {}", r.opted_out, r.texted);
+    let rates = read(laftly_messaging::api::weekly_optout_rates(conn, week).await)?;
+    let rate = |r: laftly_messaging::api::WeekRate| format!("{} of {}", r.opted_out, r.texted);
     let rates = vec![
         format!("homeowners {}", rate(rates.homeowners)),
         format!("businesses {}", rate(rates.businesses)),
     ];
     let kinds = [
-        askhava_intake::api::CALL_BACK_ALERT,
-        askhava_intake::api::CALL_BACK_URGENT_ALERT,
-        askhava_messaging::api::CALL_BACK_ALERT,
+        laftly_intake::api::CALL_BACK_ALERT,
+        laftly_intake::api::CALL_BACK_URGENT_ALERT,
+        laftly_messaging::api::CALL_BACK_ALERT,
     ];
     let open = alerts(conn, &kinds, (Timestamp::UNIX_EPOCH, window.1), |a| {
         a.resolved_at.is_none()
@@ -309,7 +309,7 @@ async fn contact_lines(
     let (from, to) = window;
     let auto = read(audit_subjects(conn, AUTO_ANSWERED_ACTION, from, to).await)?.len();
     let again = read(audit_subjects(conn, WROTE_AGAIN_ACTION, from, to).await)?.len();
-    let trades = read(askhava_intake::api::not_covered_by_trade(conn, window).await)?;
+    let trades = read(laftly_intake::api::not_covered_by_trade(conn, window).await)?;
     let total: i64 = trades.iter().map(|t| t.requests).sum();
     let trades = trades
         .iter()
@@ -403,19 +403,19 @@ async fn crowded(
     limits: &OwnerFlagLimits,
 ) -> Result<Vec<CrowdedTrade>, DigestError> {
     let last = month(now, 1)?;
-    let trades = read(askhava_quotes::api::jobs_by_trade(conn, last.1).await)?;
+    let trades = read(laftly_quotes::api::jobs_by_trade(conn, last.1).await)?;
     let mut out = Vec::new();
     for active in read(trade_active_counts(conn).await)? {
         let Some(t) = trades.iter().find(|t| t.trade == active.trade) else {
             continue;
         };
-        let Some(q) = read(askhava_quotes::api::month_quotes(conn, &t.jobs, last).await)? else {
+        let Some(q) = read(laftly_quotes::api::month_quotes(conn, &t.jobs, last).await)? else {
             continue;
         };
         if !is_crowded(active.active, q.median_tenths, limits) {
             continue;
         }
-        let wins = read(askhava_picks::api::wins(conn, &t.jobs, last).await)?;
+        let wins = read(laftly_picks::api::wins(conn, &t.jobs, last).await)?;
         let per_win = (wins > 0).then(|| q.confirmed_quotes * 10 / wins);
         out.push(CrowdedTrade {
             trade: active.trade,
@@ -434,13 +434,13 @@ async fn no_or_other(
     limits: &OwnerFlagLimits,
 ) -> Result<Vec<String>, DigestError> {
     let this_month = month(now, 0)?;
-    let trades = read(askhava_quotes::api::jobs_by_trade(conn, this_month.0).await)?;
+    let trades = read(laftly_quotes::api::jobs_by_trade(conn, this_month.0).await)?;
     let mut out = Vec::new();
     for t in trades {
         let mut months = Vec::new();
         for back in 1..=limits.no_or_other_months {
             let window = month(now, back)?;
-            let a = askhava_jobs::api::connected_answers(conn, &t.jobs, window).await;
+            let a = laftly_jobs::api::connected_answers(conn, &t.jobs, window).await;
             let a = read(a)?;
             months.push((a.connected.len(), a.no_or_other.len()));
         }
@@ -463,10 +463,10 @@ pub async fn owner_flags(
 ) -> Result<OwnerFlags, DigestError> {
     let days = i64::from(limits.window_days);
     let window = (now - SignedDuration::from_hours(days * 24), now);
-    let lapsed = askhava_picks::api::lapsed_businesses(conn, window, limits.lapsed_picks.into());
+    let lapsed = laftly_picks::api::lapsed_businesses(conn, window, limits.lapsed_picks.into());
     let lapsed = read(lapsed.await)?;
     let min = i64::from(limits.repeat_requests);
-    let repeat = read(askhava_intake::api::repeat_requesters(conn, window, min).await)?;
+    let repeat = read(laftly_intake::api::repeat_requesters(conn, window, min).await)?;
     Ok(OwnerFlags {
         crowded: crowded(conn, now, limits).await?,
         no_or_other: no_or_other(conn, now, limits).await?,

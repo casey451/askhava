@@ -10,6 +10,6 @@ CREATE TABLE calls.safety_dial (
     audited boolean NOT NULL DEFAULT false,
     flagged boolean NOT NULL DEFAULT false
 );
-GRANT UPDATE (outcome, audited, flagged) ON calls.safety_dial TO askhava_app;
+GRANT UPDATE (outcome, audited, flagged) ON calls.safety_dial TO laftly_app;
 CREATE INDEX safety_dial_pending_idx ON calls.safety_dial (dialed_at, alert_id)
  WHERE NOT audited OR (NOT flagged AND outcome = 'calls.safety_call_unknown');

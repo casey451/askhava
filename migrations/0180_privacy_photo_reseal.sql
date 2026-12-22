@@ -4,4 +4,4 @@
 -- statement fenced on the old values, so the app role gets UPDATE on exactly those two columns;
 -- id, job_id and stored_at stay fixed. A column grant only: nothing is rewritten or locked.
 
-GRANT UPDATE (key_version, storage_key) ON privacy.photo TO askhava_app;
+GRANT UPDATE (key_version, storage_key) ON privacy.photo TO laftly_app;

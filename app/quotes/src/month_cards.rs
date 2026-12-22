@@ -8,8 +8,8 @@
 //! such quote and the card's own [`QUOTE_WINDOW`] over by `now`), as BIZ-025's "Your numbers"
 //! panel counts them (`business_numbers.rs`). IDs and counts only, no homeowner detail.
 
-use askhava_core::api::{arizona, arizona_time};
-use askhava_messaging::api::MonthCards;
+use laftly_core::api::{arizona, arizona_time};
+use laftly_messaging::api::MonthCards;
 use jiff::{Span, Timestamp};
 use jiff_sqlx::ToSqlx;
 use sqlx::PgConnection;

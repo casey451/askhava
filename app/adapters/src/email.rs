@@ -20,7 +20,7 @@ use crate::base::{AdapterError, Auth, IdempotencyKey, VendorHttp};
 /// One outgoing email, rendered. Not `Debug`: it holds an address (R6).
 #[derive(serde::Serialize)]
 pub struct Email<'a> {
-    /// `"Ask Hava" <jobs@notify.askhava.com>`.
+    /// `"Laftly" <jobs@notify.laftly.com>`.
     pub from: &'a str,
     /// The one recipient.
     pub to: &'a str,

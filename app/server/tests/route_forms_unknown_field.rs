@@ -6,11 +6,11 @@
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
-use askhava_core::api::{MIGRATOR, Settings};
-use askhava_portals::api::{CAPABILITY_ROUTE, CODE_SEND_ROUTE, SIGNIN_ROUTE};
-use askhava_server::business_signin::ServedSignIn;
-use askhava_server::business_signup::ServedSignUp;
-use askhava_server::{RouterParts, build_router};
+use laftly_core::api::{MIGRATOR, Settings};
+use laftly_portals::api::{CAPABILITY_ROUTE, CODE_SEND_ROUTE, SIGNIN_ROUTE};
+use laftly_server::business_signin::ServedSignIn;
+use laftly_server::business_signup::ServedSignUp;
+use laftly_server::{RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -19,7 +19,7 @@ use sqlx::PgPool;
 use sqlx::types::Uuid;
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const SECRET: &str = "test-only-id-secret-not-a-real-key-0001";
 const SEAL: &str = "1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
 const INDEX: &str = "1:BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=";
@@ -31,9 +31,9 @@ const UNISSUED: &str = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 /// The dev settings both served parts start from.
 fn pairs() -> Vec<(String, String)> {
     [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
-        ("ASKHAVA_ID_SECRET", SECRET),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
+        ("LAFTLY_ID_SECRET", SECRET),
         ("VAULT_KEY", SEAL),
         ("VAULT_INDEX_KEY", INDEX),
     ]
@@ -64,7 +64,7 @@ async fn browser(app: &Router) -> (String, String) {
     let line = lines.find_map(|v| {
         v.to_str()
             .ok()
-            .filter(|c| c.starts_with("__Host-askhava-pre="))
+            .filter(|c| c.starts_with("__Host-laftly-pre="))
     });
     let cookie = line.and_then(|c| c.split(';').next()).map(str::to_owned);
     let cookie = cookie.expect("pre-session cookie");

@@ -6,23 +6,23 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use askhava_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
-use askhava_businesses::api::{AccountStatus, create as new_business, save_business_name};
-use askhava_core::api::{Clock, IdSecret, MIGRATOR, ManualClock, brand};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{JobStart, JobTextKeys, Opened, TextIn, begin_job, receive_text};
-use askhava_intake::api::{job_text_step, parse_job_text};
-use askhava_jobs::api::quote_token::issue;
-use askhava_jobs::api::{JobStatus, move_to, record_job_facts};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_messaging::api::{MailboxKind, PostalAddress, RevokeChannel, SendWindow};
-use askhava_messaging::api::{send_window, set_update_footer, suppress};
-use askhava_ops::api::Actor;
-use askhava_picks::api::waiting_quote;
-use askhava_portals::api::{CookieJar, PickCodeKeys, csrf_token, ensure_pre_session};
-use askhava_privacy::api::{NewContact, UpdateAddress, Vault, store_contact, store_update_address};
-use askhava_quotes::api::{CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm};
-use askhava_quotes::api::{QuoteRules, parse_quote, send_cards, shown_numbers, submit_quote};
+use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_businesses::api::{AccountStatus, create as new_business, save_business_name};
+use laftly_core::api::{Clock, IdSecret, MIGRATOR, ManualClock, brand};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{JobStart, JobTextKeys, Opened, TextIn, begin_job, receive_text};
+use laftly_intake::api::{job_text_step, parse_job_text};
+use laftly_jobs::api::quote_token::issue;
+use laftly_jobs::api::{JobStatus, move_to, record_job_facts};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_messaging::api::{MailboxKind, PostalAddress, RevokeChannel, SendWindow};
+use laftly_messaging::api::{send_window, set_update_footer, suppress};
+use laftly_ops::api::Actor;
+use laftly_picks::api::waiting_quote;
+use laftly_portals::api::{CookieJar, PickCodeKeys, csrf_token, ensure_pre_session};
+use laftly_privacy::api::{NewContact, UpdateAddress, Vault, store_contact, store_update_address};
+use laftly_quotes::api::{CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm};
+use laftly_quotes::api::{QuoteRules, parse_quote, send_cards, shown_numbers, submit_quote};
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
@@ -48,7 +48,7 @@ fn link_key() -> IdSecret {
 }
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x61), &key(0x62), &url).expect("vault")
 }
 
@@ -199,7 +199,7 @@ impl Journey {
     async fn new(pool: &PgPool, emergency: bool) -> Self {
         let mut db = pool.acquire().await.expect("db");
         let (contact, job) = homeowner(&mut db, emergency).await;
-        askhava_catalog::api::load_embedded(&mut db)
+        laftly_catalog::api::load_embedded(&mut db)
             .await
             .expect("catalog");
         let facts = record_job_facts(&mut db, job, HVAC.0, &[HVAC.1.to_owned()]).await;
@@ -229,7 +229,7 @@ impl Journey {
             "Sample homeowner terms for tests only.",
         );
         let keys = PickCodeKeys::new(Verify, vault(), secret(), terms);
-        let app = askhava_portals::api::pick_flow_routes(pool.clone(), clock.clone(), Some(keys));
+        let app = laftly_portals::api::pick_flow_routes(pool.clone(), clock.clone(), Some(keys));
         let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
         let path = format!("/q/{}", token.as_str());
         Self {
@@ -251,11 +251,11 @@ impl Journey {
             .collect();
         let csrf = csrf_token(&self.jar).expect("csrf");
         let request = Request::post(format!("{}{tail}", self.path))
-            .header(header::HOST, "askhava.test")
+            .header(header::HOST, "laftly.test")
             .header(header::COOKIE, cookies.join("; "))
             .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
             .header("sec-fetch-site", "same-origin")
-            .header(header::ORIGIN, "https://askhava.test")
+            .header(header::ORIGIN, "https://laftly.test")
             .body(Body::from(format!("csrf={csrf}&{fields}")))
             .expect("request");
         let response = self.app.clone().oneshot(request).await.expect("response");

@@ -4,11 +4,11 @@
 
 use askama::Template;
 
-use askhava_core::api::brand;
+use laftly_core::api::brand;
 
-use askhava_jobs::api::JobStatus;
+use laftly_jobs::api::JobStatus;
 
-use askhava_picks::api::rules::{Stage, stage};
+use laftly_picks::api::rules::{Stage, stage};
 
 use crate::pick_flow::{PageLanguage, ReviewView, result_page, takes_pick};
 

@@ -10,8 +10,8 @@
 //! [`text_due`] first, so a text held overnight is dropped once the job moved on (TXT-042, D-872).
 //! Each template is queued at most once per job (dedupe key `jobs.homeowner_text.<job>.<template>`).
 
-use askhava_core::api::{Guarded, NewTask, enqueue};
-use askhava_ops::api::Actor;
+use laftly_core::api::{Guarded, NewTask, enqueue};
+use laftly_ops::api::Actor;
 use jiff::Timestamp;
 use serde_json::{Value, json};
 use sqlx::PgConnection;

@@ -10,15 +10,15 @@
 
 use std::collections::BTreeSet;
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, PauseReason, add_owner, apply, create, request_welcome,
     save_business_name, set_job_types, set_towns, welcome_sent,
 };
-use askhava_catalog::api::load_embedded;
-use askhava_integration::set_app_role;
-use askhava_licensing::api::{ClassMap, import_city_list};
-use askhava_ops::api::Actor;
-use askhava_quotes::api::{CardFacts, Coverage, MIN_ACTIVE_BUSINESSES, request_coverage};
+use laftly_catalog::api::load_embedded;
+use laftly_integration::set_app_role;
+use laftly_licensing::api::{ClassMap, import_city_list};
+use laftly_ops::api::Actor;
+use laftly_quotes::api::{CardFacts, Coverage, MIN_ACTIVE_BUSINESSES, request_coverage};
 use jiff::Timestamp;
 use jiff::civil::date;
 use sqlx::PgConnection;
@@ -57,7 +57,7 @@ async fn setup(db: &mut PgConnection) {
     import_city_list(db, date(2026, 11, 1), CITY)
         .await
         .expect("city list");
-    set_app_role(db).await.expect("SET ROLE askhava_app");
+    set_app_role(db).await.expect("SET ROLE laftly_app");
 }
 
 /// The `n`th (0 to 3) active, welcomed business, on the city list, serving `town` and ticking
@@ -104,7 +104,7 @@ async fn coverage(db: &mut PgConnection, map: &ClassMap, job: (&str, &str)) -> C
 /// TD-LIC-34, LIC-046, INT-017: a paused and a removed business are not counted, so the request
 /// is not covered; one active business serving the job's town opens it and the count is its card;
 /// an active one in another town adds no card.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_34_paused_or_removed_only_is_not_covered_one_active_gives_the_count(mut db: Db) {
     assert_eq!(MIN_ACTIVE_BUSINESSES, 1);
     setup(&mut db).await;
@@ -129,7 +129,7 @@ async fn td_lic_34_paused_or_removed_only_is_not_covered_one_active_gives_the_co
 
 /// TD-LIC-34, LIC-046: a "Coming later" category and an off one take no request, however many
 /// active businesses tick it; the same two businesses under the shipped map give the count.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_34_coming_later_and_off_categories_are_not_covered(mut db: Db) {
     setup(&mut db).await;
     for (n, job) in [CLEAN, CLEAN, OFF, OFF].into_iter().enumerate() {

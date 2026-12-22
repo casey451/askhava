@@ -12,8 +12,8 @@
 
 use std::sync::Arc;
 
-use askhava_core::api::{Clock, HandlerError, NewTask, Registry, TaskError, enqueue};
-use askhava_ops::api::{AuditEntry, Severity, audit_once, raise_alert_once_a_day};
+use laftly_core::api::{Clock, HandlerError, NewTask, Registry, TaskError, enqueue};
+use laftly_ops::api::{AuditEntry, Severity, audit_once, raise_alert_once_a_day};
 use jiff::civil::Date;
 use jiff::tz::{TimeZone, offset};
 use jiff::{SignedDuration, Timestamp};

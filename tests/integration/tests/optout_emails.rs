@@ -6,12 +6,12 @@
 
 use std::sync::{Arc, Mutex};
 
-use askhava_core::api::{MIGRATOR, brand};
-use askhava_messaging::api::{
+use laftly_core::api::{MIGRATOR, brand};
+use laftly_messaging::api::{
     Language, MailboxKind, OPTOUT_CONFIRMATION_EMAIL, OPTOUT_WROTE_AGAIN_EMAIL, OptOutEmailSender,
     WROTE_AGAIN_ACTION, WroteAgain, queue_optout_confirmation_email, queue_optout_wrote_again,
 };
-use askhava_privacy::api::{NewContact, Vault, store_contact};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
@@ -42,7 +42,7 @@ fn at(hours: i64) -> Timestamp {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x60), &key(0x61), &url).expect("vault")
 }
 

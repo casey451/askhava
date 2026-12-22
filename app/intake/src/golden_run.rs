@@ -11,7 +11,7 @@
 //! own trade and job-type codes, which map to no catalog job type yet, so it is not run here
 //! (D-1271). The 90% target is the report's; nothing here blocks on it.
 
-use askhava_catalog::api::{QuestionBank, question_bank};
+use laftly_catalog::api::{QuestionBank, question_bank};
 use jiff::Timestamp;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};

@@ -12,9 +12,9 @@
 
 use std::sync::{Arc, Mutex};
 
-use askhava_core::api::{Environment, ManualClock};
-use askhava_intake::api::rules::Settings as IntakeSettings;
-use askhava_privacy::api::Vault;
+use laftly_core::api::{Environment, ManualClock};
+use laftly_intake::api::rules::Settings as IntakeSettings;
+use laftly_privacy::api::Vault;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use base64::Engine as _;
@@ -38,11 +38,11 @@ mod inbound_text;
 const BASE: &str = "https://hooks.example.test";
 const TOKEN: &str = "fake_twilio_auth_token";
 const HER: &str = "+19285550181";
-const ASK_HAVA: &str = "+19285550100";
+const LAFTLY: &str = "+19285550100";
 
 fn vault(seal_byte: u8) -> Vault {
     let key = |byte: u8| format!("1:{}", STANDARD.encode([byte; 32]));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(seal_byte).into(), &key(0x6a).into(), &url).expect("vault")
 }
 
@@ -66,7 +66,7 @@ async fn text(h: &Arc<Webhooks>, n: u32, words: &str) -> StatusCode {
     let mut fields = [
         ("MessageSid", sid.as_str()),
         ("From", HER),
-        ("To", ASK_HAVA),
+        ("To", LAFTLY),
         ("Body", words),
     ];
     let encode = |v: &str| -> String {
@@ -171,7 +171,7 @@ async fn failure_rows(pool: &PgPool) -> (Vec<String>, Vec<String>) {
 /// HELP steps is answered 200 with one High alert about its inbox row, its audit row naming the
 /// `vault` step; neither row holds the body, her phone or the error; a resend of the same
 /// MessageSid is 200 and raises nothing more; a text handled to the end raises no alert.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_34_a_failed_text_raises_one_body_free_alert(pool: PgPool) {
     let lines = Lines::default();
     let _guard = tracing::subscriber::set_default(lines.clone());

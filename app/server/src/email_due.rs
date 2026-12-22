@@ -22,16 +22,16 @@
 
 use std::sync::Arc;
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Business, BusinessesError, NoticePurpose, PHONE_STOPPED_EMAIL, WELCOME_EMAIL, business,
     members, notice_addresses,
 };
-use askhava_calls::api::{CANCELLED_TEMPLATE, LINK_TEMPLATE};
-use askhava_core::api::HandlerError;
-use askhava_messaging::api::{
+use laftly_calls::api::{CANCELLED_TEMPLATE, LINK_TEMPLATE};
+use laftly_core::api::HandlerError;
+use laftly_messaging::api::{
     BusinessAddresses, DueAddress, DueBusiness, JOB_CARD_TEMPLATE, OWNER_INBOX, RECEIPT_TEMPLATE,
 };
-use askhava_picks::api::{
+use laftly_picks::api::{
     CARD_APPROVAL_TEMPLATE, CARD_FIX_TEMPLATE, DECISION_TEMPLATES, HOLD_END_TEMPLATE,
     INACTIVE_TEMPLATE, LIVE_PICK_TEMPLATE, LOST_HIGHER_TEMPLATE, LOST_LOWER_TEMPLATE,
     LOST_OTHER_TYPE_TEMPLATE, LOST_SAME_TEMPLATE, LOST_SEVERAL_HIGHER_TEMPLATE,
@@ -39,7 +39,7 @@ use askhava_picks::api::{
     PICK_NOTICE_EMERGENCY_TEMPLATE, PICK_NOTICE_TEMPLATE, RELEASE_TEMPLATE,
     REMINDER_EMAIL_TEMPLATE, REMINDER_TEMPLATE, WITHDRAWN_TEMPLATE, find_pick_business,
 };
-use askhava_privacy::api::{BusinessContactError, BusinessPurpose, Vault, read_business_mailbox};
+use laftly_privacy::api::{BusinessContactError, BusinessPurpose, Vault, read_business_mailbox};
 use secrecy::SecretString;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -235,8 +235,8 @@ async fn named_businesses(
 
 #[cfg(test)]
 mod tests {
-    use askhava_payments::api::{RefundDecision, RefundReason, Unmet};
-    use askhava_picks::api::{DECISION_TEMPLATES, decision_template};
+    use laftly_payments::api::{RefundDecision, RefundReason, Unmet};
+    use laftly_picks::api::{DECISION_TEMPLATES, decision_template};
 
     use super::*;
 

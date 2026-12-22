@@ -18,7 +18,7 @@
 
 use std::future::Future;
 
-use askhava_adapters::api::{
+use laftly_adapters::api::{
     AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter, StripeRefund,
 };
 use jiff::Timestamp;

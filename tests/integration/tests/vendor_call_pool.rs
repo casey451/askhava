@@ -7,8 +7,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
-use askhava_core::api::Claimed;
-use askhava_intake::api::{PICTURE_TEXT_KIND, PictureKeys, PictureSource, run_picture_text_at};
+use laftly_core::api::Claimed;
+use laftly_intake::api::{PICTURE_TEXT_KIND, PictureKeys, PictureSource, run_picture_text_at};
 use jiff::Timestamp;
 use secrecy::SecretString;
 use serde_json::json;
@@ -45,7 +45,7 @@ impl PictureSource for PoolMedia {
 
 /// L-1815 (INT-044, PRIV-014): a picture text for no open request is discarded at the provider
 /// with no pooled connection held, so on a pool of one each discard gets a connection.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_picture_discard_holds_no_connection(pool: PgPool) {
     let one = pool_of_one(&pool).await;
     let keys = Arc::new(PictureKeys {

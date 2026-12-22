@@ -5,21 +5,21 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-use askhava_adapters::api::LicenseLists;
-use askhava_businesses::api::{
+use laftly_adapters::api::LicenseLists;
+use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, active_license_numbers, add_owner, apply, create,
     request_welcome, set_job_types, set_towns, welcome_sent,
 };
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::{Claimed, Guarded};
-use askhava_integration::set_app_role;
-use askhava_jobs::api::{JobStatus, move_to};
-use askhava_licensing::api::{
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::{Claimed, Guarded};
+use laftly_integration::set_app_role;
+use laftly_jobs::api::{JobStatus, move_to};
+use laftly_licensing::api::{
     ActiveLicenses, Agency, CardFacts as LicenseCard, DAILY_LISTS_KIND, DailyListSettings,
     ImportError, ROC_HEADER, card_facts, import_roc_list, record_agency_license, run_daily_list,
 };
-use askhava_ops::api::Actor;
-use askhava_quotes::api::{
+use laftly_ops::api::Actor;
+use laftly_quotes::api::{
     CardFacts, CardParts, DEFAULT_MIN_WORDS, Place, build_card, card_digest, card_pool,
     card_pool_at, keep_card, late_cards, mark_card_sent,
 };
@@ -149,7 +149,7 @@ async fn run(pool: &PgPool, lists: &LicenseLists, payload: Value, now: &str) -> 
 /// TD-LIC-33 (CARD-015, LIC-007): a recorded ROC list writes one check per active ROC business,
 /// a page a run and the rest in the next queued run; a re-run of the same list day writes none;
 /// the quote card's ROC line then dates from that day's check, not from sign-up's.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_33_a_recorded_list_checks_every_active_business_once(pool: PgPool) {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("t654-{}", Uuid::new_v4()));
     std::fs::create_dir_all(&dir).expect("fixture dir");
@@ -229,7 +229,7 @@ async fn licensed(db: &mut PgConnection) -> Uuid {
     let agency = (Agency::HomeInspector, "HI-9001");
     let recorded = record_agency_license(db, b, agency, Actor::System).await;
     recorded.expect("agency license");
-    set_app_role(db).await.expect("SET ROLE askhava_app");
+    set_app_role(db).await.expect("SET ROLE laftly_app");
     b
 }
 
@@ -238,7 +238,7 @@ async fn licensed(db: &mut PgConnection) -> Uuid {
 /// later Inactive lookup stops it and the next Active check gives it again; a fresh Active lookup
 /// while the list fails keeps it; plain `card_pool` tests the status only; its agency license
 /// stands throughout.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_33_roc_classes_need_a_fresh_active_latest_check(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn").detach();
     let b = licensed(&mut db).await;
@@ -276,7 +276,7 @@ async fn td_lic_33_roc_classes_need_a_fresh_active_latest_check(pool: PgPool) {
 /// A plumbing job, Open, with its card stored and sent at [`T0`].
 async fn open_job(db: &mut PgConnection) -> Uuid {
     let at = ts(T0);
-    let job = askhava_jobs::api::create(db, at, false, Actor::System).await;
+    let job = laftly_jobs::api::create(db, at, false, Actor::System).await;
     let job = job.expect("job");
     let open = (JobStatus::Intake, JobStatus::Open);
     let moved = move_to(db, job, open, at, Actor::System).await;
@@ -302,7 +302,7 @@ async fn open_job(db: &mut PgConnection) -> Uuid {
 
 /// TD-LIC-33 (CARD-015, LIC-008, D-5117): at the sender, the late-cards run gives a business
 /// whose latest Active check is over 72 hours old no card, and one when the check is fresh.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_33_late_cards_need_the_fresh_check(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn").detach();
     let b = licensed(&mut db).await;

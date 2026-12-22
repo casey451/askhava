@@ -13,8 +13,8 @@
 //! `phone_approval` module behind `business_principal`.
 
 use askama::Template;
-use askhava_businesses::api::WaitingPhone;
-use askhava_core::api::arizona_time;
+use laftly_businesses::api::WaitingPhone;
+use laftly_core::api::arizona_time;
 use jiff::Timestamp;
 use sqlx::types::Uuid;
 

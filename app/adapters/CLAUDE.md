@@ -1,4 +1,4 @@
-# askhava-adapters: one trait per vendor
+# laftly-adapters: one trait per vendor
 
 ## Purpose
 The layer-1 crate that talks to outside vendors. Each vendor has one trait and one HTTP client whose base URL comes from settings, so the stand-in server (`stand_ins/server.py`), the vendor's sandbox and the live API differ only by configuration (`docs/architecture.md` section 7, D-453, D-703). T016 built Twilio texting, voice and Verify.
@@ -8,9 +8,9 @@ The layer-1 crate that talks to outside vendors. Each vendor has one trait and o
 - No adapter has a separate fake code path; the stand-in is reached over HTTP like the vendor (D-453): `tests/adapter_config.rs::texting_client_talks_to_the_stand_in_over_http`.
 - The voice adapter never buys, provisions or releases a number: `tests/adapter_config.rs::voice_adapter_has_no_buy_number_method`.
 - Every outside action takes a derived key with no personal data: `every_outside_action_takes_an_idempotency_key`, `idempotency_key_is_derived_from_what_it_identifies`.
-- Twilio ignores the `Idempotency-Key` header: for Twilio the derived key is only a sent-log marker (`X-Askhava-Message-Key`, OPS-017). Twilio stores no such key: the stand-in's `MessageKey` list filter is test-only (`core::test_control`); recovery matches by Twilio's `To`, `From` and `DateSent` filters (D-2764). Duplicate protection comes from the caller's outbox checking the sent log for the key before any resend, never from Twilio (SEC-018, D-703).
+- Twilio ignores the `Idempotency-Key` header: for Twilio the derived key is only a sent-log marker (`X-Laftly-Message-Key`, OPS-017). Twilio stores no such key: the stand-in's `MessageKey` list filter is test-only (`core::test_control`); recovery matches by Twilio's `To`, `From` and `DateSent` filters (D-2764). Duplicate protection comes from the caller's outbox checking the sent log for the key before any resend, never from Twilio (SEC-018, D-703).
 - `AdapterError::NotSent` (client build or connect failure) is the only error after which a resend cannot duplicate; after `OutcomeUnknown` the caller checks the sent log first. The HTTP client follows no redirects (`redirect::Policy::none()`), so credentials never go to another host.
-- TXT-013, SEC-016 (D-2761): with a status URL set, every text create carries `StatusCallback`, or Twilio never posts its status; the URL must equal `ASKHAVA_PUBLIC_BASE_URL` plus the status route's path, which the route rebuilds to check the signature: `tests/integration/tests/sms_status_callback.rs` (TD-TXT-36).
+- TXT-013, SEC-016 (D-2761): with a status URL set, every text create carries `StatusCallback`, or Twilio never posts its status; the URL must equal `LAFTLY_PUBLIC_BASE_URL` plus the status route's path, which the route rebuilds to check the signature: `tests/integration/tests/sms_status_callback.rs` (TD-TXT-36).
 - `AdapterError` carries codes only, never a URL, number or vendor message (PRIV-016).
 - A vendor ID from a caller is checked before it goes into a URL path (`base::is_sid`), or pushed as one percent-encoded segment (`VendorHttp::request`).
 - `FetchPolicy::with_loopback_for_tests` stays `#[cfg(test)]`; private, link-local and metadata addresses are refused even under it: `tests/ssrf_guard.rs`.

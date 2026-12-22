@@ -27,9 +27,9 @@ CREATE TABLE quotes.auto_confirm (
 CREATE UNIQUE INDEX auto_confirm_live_idx ON quotes.auto_confirm (quote_id)
   WHERE unticked_at IS NULL;
 
-REVOKE UPDATE, DELETE, TRUNCATE ON quotes.auto_confirm FROM askhava_app;
-GRANT SELECT, INSERT ON quotes.auto_confirm TO askhava_app;
-GRANT UPDATE (unticked_at, untick_reason) ON quotes.auto_confirm TO askhava_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON quotes.auto_confirm FROM laftly_app;
+GRANT SELECT, INSERT ON quotes.auto_confirm TO laftly_app;
+GRANT UPDATE (unticked_at, untick_reason) ON quotes.auto_confirm TO laftly_app;
 
 CREATE TABLE quotes.stripe_written_answer (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -39,5 +39,5 @@ CREATE TABLE quotes.stripe_written_answer (
   filed_at timestamptz NOT NULL
 );
 
-GRANT SELECT, INSERT ON quotes.stripe_written_answer TO askhava_app;
-REVOKE UPDATE, DELETE, TRUNCATE ON quotes.stripe_written_answer FROM askhava_app;
+GRANT SELECT, INSERT ON quotes.stripe_written_answer TO laftly_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON quotes.stripe_written_answer FROM laftly_app;

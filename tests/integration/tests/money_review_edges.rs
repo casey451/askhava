@@ -4,15 +4,15 @@
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
-use askhava_adapters::api::{
+use laftly_adapters::api::{
     AdapterError, Charge, IdempotencyKey, IntentMetadata, PaymentIntent, PaymentsAdapter,
 };
-use askhava_core::api::arizona;
-use askhava_ops::api::{Actor, Switch, set_switch};
-use askhava_payments::api::{
+use laftly_core::api::arizona;
+use laftly_ops::api::{Actor, Switch, set_switch};
+use laftly_payments::api::{
     BusinessId, ChargeOutcome, IntentStripe, PickNow, Press, confirm_and_pay, run_pay_timer,
 };
-use askhava_payments::api::{
+use laftly_payments::api::{
     FeeJob, FeeMode, FeeQuote, PeriodJob, RecurringCap, Service, VisitTier, fee_at_pick,
     fix_fee_at_pick,
 };
@@ -287,7 +287,7 @@ impl DuringFetch {
             set_switch(db, Switch::Charging, paused, owner)
                 .await
                 .expect("charging switch");
-            askhava_payments::api::sync_pause(&self.pool, at)
+            laftly_payments::api::sync_pause(&self.pool, at)
                 .await
                 .expect("sync timers");
         }
@@ -328,7 +328,7 @@ async fn setup(pool: &PgPool, change: Change, status: &str) -> (DuringFetch, Val
         pay(pool, &stripe, &p, az(3, 9, 0)).await,
         ChargeOutcome::Declined(_)
     ));
-    let timers = tasks(pool, askhava_payments::api::TIMER_KIND).await;
+    let timers = tasks(pool, laftly_payments::api::TIMER_KIND).await;
     assert_eq!(timers.len(), 1);
     let (payload, due) = timers[0].clone();
     (
@@ -353,7 +353,7 @@ async fn check(pool: &PgPool, f: &DuringFetch, ended: bool) {
     .await
     .expect("intent");
     assert_eq!(actual, ended);
-    let events = tasks(pool, askhava_payments::api::PICK_ENDED_KIND).await;
+    let events = tasks(pool, laftly_payments::api::PICK_ENDED_KIND).await;
     assert_eq!(events.len(), if ended { 1 } else { 0 });
     if ended {
         assert_eq!(events[0].0["reason"], "card-fix");
@@ -382,7 +382,7 @@ async fn run(pool: &PgPool, f: &DuringFetch, payload: &Value) {
 }
 
 /// D-6040: pause set while stripe is asked does not end pick.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pause_set_while_stripe_is_asked_does_not_end_pick(pool: PgPool) {
     let (f, payload) = setup(&pool, Change::Charging, "requires_payment_method").await;
     run(&pool, &f, &payload).await;
@@ -391,7 +391,7 @@ async fn pause_set_while_stripe_is_asked_does_not_end_pick(pool: PgPool) {
 }
 
 /// D-6040: all pause set while stripe is asked does not end pick.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn all_pause_set_while_stripe_is_asked_does_not_end_pick(pool: PgPool) {
     let (f, payload) = setup(&pool, Change::All, "requires_payment_method").await;
     run(&pool, &f, &payload).await;
@@ -400,7 +400,7 @@ async fn all_pause_set_while_stripe_is_asked_does_not_end_pick(pool: PgPool) {
 }
 
 /// D-6040: retimed while stripe is asked does not end pick.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn retimed_while_stripe_is_asked_does_not_end_pick(pool: PgPool) {
     let (f, payload) = setup(&pool, Change::Retime, "requires_payment_method").await;
     run(&pool, &f, &payload).await;
@@ -412,7 +412,7 @@ async fn retimed_while_stripe_is_asked_does_not_end_pick(pool: PgPool) {
 }
 
 /// D-6040: stopped timer during fetch is ignored.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn stopped_timer_during_fetch_is_ignored(pool: PgPool) {
     let (f, payload) = setup(&pool, Change::Stop, "requires_payment_method").await;
     run(&pool, &f, &payload).await;
@@ -421,7 +421,7 @@ async fn stopped_timer_during_fetch_is_ignored(pool: PgPool) {
 }
 
 /// D-6040: ended timer during fetch is ignored.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn ended_timer_during_fetch_is_ignored(pool: PgPool) {
     let (f, payload) = setup(&pool, Change::End, "requires_payment_method").await;
     run(&pool, &f, &payload).await;
@@ -430,7 +430,7 @@ async fn ended_timer_during_fetch_is_ignored(pool: PgPool) {
 }
 
 /// D-6040: new success while stripe is asked does not end pick.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn new_success_while_stripe_is_asked_does_not_end_pick(pool: PgPool) {
     let (f, payload) = setup(&pool, Change::Paid, "requires_payment_method").await;
     run(&pool, &f, &payload).await;
@@ -447,7 +447,7 @@ async fn new_success_while_stripe_is_asked_does_not_end_pick(pool: PgPool) {
 }
 
 /// D-6040: unchanged card fix ends once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn unchanged_card_fix_ends_once(pool: PgPool) {
     let (f, payload) = setup(&pool, Change::None, "requires_payment_method").await;
     run(&pool, &f, &payload).await;
@@ -458,7 +458,7 @@ async fn unchanged_card_fix_ends_once(pool: PgPool) {
 }
 
 /// D-6040: unavailable card fix retimes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn unavailable_card_fix_retimes(pool: PgPool) {
     let (f, payload) = setup(&pool, Change::Unavailable, "requires_payment_method").await;
     run(&pool, &f, &payload).await;
@@ -468,13 +468,13 @@ async fn unavailable_card_fix_retimes(pool: PgPool) {
         timer(&pool, &f).await.0,
         f.due.checked_add(SignedDuration::from_mins(5)).ok()
     );
-    let timers = tasks(&pool, askhava_payments::api::TIMER_KIND).await;
+    let timers = tasks(&pool, laftly_payments::api::TIMER_KIND).await;
     assert_eq!(timers.len(), 2);
     assert_eq!(timers[1].1, az(3, 10, 5));
 }
 
 /// The database retains fractions of a second, while the task carries whole seconds.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn unavailable_card_fix_matches_fractional_due(pool: PgPool) {
     let (f, payload) = setup(&pool, Change::Unavailable, "requires_payment_method").await;
     sqlx::query("UPDATE payments.pay_timer SET due_at = due_at + interval '750 milliseconds' WHERE pick_id = $1 AND kind = 'card-fix'")
@@ -486,7 +486,7 @@ async fn unavailable_card_fix_matches_fractional_due(pool: PgPool) {
 
 /// FEE-019, FEE-038, L-0658: the timer expired at 10:00. While Stripe was being
 /// asked, a charging pause moved it to 10:20. The stale fetch must not queue 10:05.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn unavailable_card_fix_preserves_resumed_deadline(pool: PgPool) {
     let (f, payload) = setup(
         &pool,
@@ -498,16 +498,16 @@ async fn unavailable_card_fix_preserves_resumed_deadline(pool: PgPool) {
     check(&pool, &f, false).await;
     let resumed = az(3, 10, 20);
     assert_eq!(timer(&pool, &f).await, (Some(resumed), None, false));
-    let timers = tasks(&pool, askhava_payments::api::TIMER_KIND).await;
+    let timers = tasks(&pool, laftly_payments::api::TIMER_KIND).await;
     assert_eq!(timers.len(), 2);
     assert_eq!(timers[1].1, resumed);
     assert_eq!(timers[1].0["due"], resumed.as_second());
 }
 
 /// The append-only ledger uses a database clock; seed only the input rows at exact instants.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn owner_money_view_splits_ledger_at_arizona_midnight(pool: PgPool) {
-    use askhava_payments::api::{Month, owner_money_view};
+    use laftly_payments::api::{Month, owner_money_view};
     for (at, cents, stripe, key) in [
         ("2026-11-01T06:59:59Z", 2500_i64, "ch_FakeOct", "fake.oct"),
         ("2026-11-01T07:00:00Z", 7500_i64, "ch_FakeNov", "fake.nov"),
@@ -529,7 +529,7 @@ async fn owner_money_view_splits_ledger_at_arizona_midnight(pool: PgPool) {
 /// D-2625: exact business-facing labels and signs, excluding the Stripe dispute fee.
 #[test]
 fn statement_csv_dispute_and_reversal_labels() {
-    use askhava_payments::api::{
+    use laftly_payments::api::{
         DISPUTE_FEE_CENTS, EntryKind, MoneyView, Statement, StatementLine,
     };
     let a = Uuid::from_u128(0x89601);
@@ -550,7 +550,7 @@ fn statement_csv_dispute_and_reversal_labels() {
     ];
     let totals = MoneyView::from_entries(lines.iter().map(|l| (l.kind, l.amount_cents)))
         .expect("ledger totals");
-    let csv = askhava_portals::api::statement_csv(&Statement { lines, totals });
+    let csv = laftly_portals::api::statement_csv(&Statement { lines, totals });
     assert_eq!(
         csv,
         format!(
@@ -560,7 +560,7 @@ fn statement_csv_dispute_and_reversal_labels() {
 }
 
 /// Safe mode is also a charging pause even if both explicit switches remain clear.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn safe_mode_set_while_stripe_is_asked_does_not_end_pick(pool: PgPool) {
     let (f, payload) = setup(&pool, Change::SafeMode, "requires_payment_method").await;
     run(&pool, &f, &payload).await;
@@ -569,7 +569,7 @@ async fn safe_mode_set_while_stripe_is_asked_does_not_end_pick(pool: PgPool) {
 }
 
 /// D-6040: wait on the actual intent lock, then commit a competing retime before releasing it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn intent_lock_wait_revalidates_fresh_snapshot(pool: PgPool) {
     let (f, payload) = setup(&pool, Change::None, "requires_payment_method").await;
     let mut writer = pool.begin().await.expect("writer");
@@ -612,7 +612,7 @@ async fn intent_lock_wait_revalidates_fresh_snapshot(pool: PgPool) {
 }
 
 /// A Stripe-down timer with a now-declined Stripe answer stays open for card fix, not pick end.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn stripe_down_answered_stays_open(pool: PgPool) {
     with_customer(&pool).await;
     let p = press(0x897, 1, 2500);
@@ -621,7 +621,7 @@ async fn stripe_down_answered_stays_open(pool: PgPool) {
         vec![intent("requires_payment_method")],
     );
     let _ = pay(&pool, &stripe, &p, az(3, 9, 0)).await;
-    let timers = tasks(&pool, askhava_payments::api::TIMER_KIND).await;
+    let timers = tasks(&pool, laftly_payments::api::TIMER_KIND).await;
     assert_eq!(timers.len(), 1);
     let (payload, due) = timers[0].clone();
     assert_eq!(payload["kind"], "stripe-down");
@@ -629,7 +629,7 @@ async fn stripe_down_answered_stays_open(pool: PgPool) {
         .await
         .expect("timer");
     assert!(
-        tasks(&pool, askhava_payments::api::PICK_ENDED_KIND)
+        tasks(&pool, laftly_payments::api::PICK_ENDED_KIND)
             .await
             .is_empty()
     );
@@ -660,9 +660,9 @@ async fn stripe_down_answered_stays_open(pool: PgPool) {
 }
 
 /// FEE-030, L-0676: neither ledger reports nor statements may expose a wrapped subtotal.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn overflowing_ledger_rejects_reports(pool: PgPool) {
-    use askhava_payments::api::{
+    use laftly_payments::api::{
         ExpenseError, LedgerError, MoneyEventError, Month, business_statement, money_view,
         owner_money_view,
     };
@@ -694,7 +694,7 @@ async fn overflowing_ledger_rejects_reports(pool: PgPool) {
 /// FEE-030, L-0676: signed reversals can bring a subtotal back into range.
 #[test]
 fn ledger_narrows_after_reversals_and_fee_splits() {
-    use askhava_payments::api::{
+    use laftly_payments::api::{
         DISPUTE_FEE_CENTS,
         EntryKind::{Charge, CounteringFee, CounteringFeeReturn, Credit, Dispute, Refund},
         LedgerError, MoneyView,

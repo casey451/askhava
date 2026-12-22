@@ -1,18 +1,18 @@
 //! The daily photo orphan sweep keeps its chain (PRIV-009, PRIV-011, PRIV-006; T757, D-5399).
 //!
-//! On a fresh database, as `askhava_app` through the task queue on a manual clock: a sweep whose
+//! On a fresh database, as `laftly_app` through the task queue on a manual clock: a sweep whose
 //! storage call fails returns its error (the task is retried) and the next day's sweep is queued
 //! all the same, so a sweep that fails all its attempts never ends the daily chain; a sweep that
 //! succeeds queues exactly one next sweep. Every object name and key is fake.
 
 use std::sync::Arc;
 
-use askhava_adapters::api::{
+use laftly_adapters::api::{
     AdapterError, IdempotencyKey, LocalStorage, StorageAdapter, StorageDelete,
 };
-use askhava_core::api::{Clock, Lease, ManualClock, Outcome, Registry, WorkerId, claim};
-use askhava_integration::set_app_role;
-use askhava_privacy::api::{
+use laftly_core::api::{Clock, Lease, ManualClock, Outcome, Registry, WorkerId, claim};
+use laftly_integration::set_app_role;
+use laftly_privacy::api::{
     ORPHAN_MIN_AGE, ORPHAN_SWEEP_KIND, register_photo_deletes, schedule_orphan_sweep,
 };
 use jiff::{SignedDuration, Timestamp};
@@ -55,7 +55,7 @@ impl StorageDelete for Broken {
 
 async fn app(pool: &PgPool) -> PgConnection {
     let mut conn = pool.acquire().await.expect("connection").detach();
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     conn
 }
 
@@ -102,7 +102,7 @@ async fn next_sweeps(pool: &PgPool, start: Timestamp) -> i64 {
 
 /// PRIV-009, D-5399: a sweep whose storage list fails returns its error, so the task is retried,
 /// and the next day's sweep is queued all the same.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_failed_sweep_still_queues_the_next(pool: PgPool) {
     let start = Timestamp::now();
     let clock = Arc::new(ManualClock::new(start));
@@ -125,9 +125,9 @@ async fn a_failed_sweep_still_queues_the_next(pool: PgPool) {
 }
 
 /// PRIV-009, D-5399: a sweep that succeeds queues exactly one next sweep.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_good_sweep_queues_exactly_one_next(pool: PgPool) {
-    let root = std::env::temp_dir().join(format!("askhava-t757-sweep-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("laftly-t757-sweep-{}", std::process::id()));
     std::fs::create_dir_all(root.join("photos")).expect("temporary directory");
     let local = LocalStorage::new(&format!("file://{}", root.display())).expect("storage");
     let start = Timestamp::now();

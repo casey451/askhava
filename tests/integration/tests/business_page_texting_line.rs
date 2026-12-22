@@ -7,12 +7,12 @@
 //! number or a failed read shows the switch-off line. The switch goes on as T526's tests turn it:
 //! a fake allowed provider answer is filed first. Every ID, answer and number is fake.
 
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::brand;
-use askhava_messaging::api::{
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::brand;
+use laftly_messaging::api::{
     Audience, BusinessEligibility, SendingNumber, file_business_eligibility, switch_on,
 };
-use askhava_site::api::{SitePages, page_routes};
+use laftly_site::api::{SitePages, page_routes};
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
 use sqlx::types::Uuid;
@@ -86,7 +86,7 @@ async fn switched_on(db: &mut PgConnection) {
 }
 
 /// TD-WEB-05 (WEB-024, TXT-035): off by default, still off with no number, on with both.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_web_05_business_page_line_follows_the_switch_and_the_number(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     load_embedded(&mut db).await.expect("catalog");
@@ -97,7 +97,7 @@ async fn td_web_05_business_page_line_follows_the_switch_and_the_number(pool: Pg
 }
 
 /// TD-WEB-05, D-4931: a failed switch read shows the switch-off line, and the page still serves.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_web_05_a_failed_switch_read_shows_the_switch_off_line(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     load_embedded(&mut db).await.expect("catalog");

@@ -1,8 +1,8 @@
 //! T963, D-6333: A11Y-018, WEB-007, J4 step 2. Served site suspension banner; fake data only.
 
-use askhava_catalog::api::load_embedded;
-use askhava_ops::api::{BannerBy, clear_banner, show_banner};
-use askhava_site::api::{SitePages, page_routes};
+use laftly_catalog::api::load_embedded;
+use laftly_ops::api::{BannerBy, clear_banner, show_banner};
+use laftly_site::api::{SitePages, page_routes};
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
 use sqlx::PgPool;
@@ -27,7 +27,7 @@ async fn page(pool: &PgPool) -> String {
 }
 
 /// Assert the status role and unchanged label and copy on the banner itself.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a11y_018_served_banner_has_status_role_and_unchanged_copy(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     load_embedded(&mut db).await.expect("catalog");
@@ -55,7 +55,7 @@ async fn a11y_018_served_banner_has_status_role_and_unchanged_copy(pool: PgPool)
 }
 
 /// Default and cleared state serve the same page with no banner or banner copy.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a11y_018_banner_absent_before_show_and_after_clear(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     load_embedded(&mut db).await.expect("catalog");

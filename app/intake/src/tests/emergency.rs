@@ -8,7 +8,7 @@
 //! mid-conversation opens through the carrier entry that writes its `sms` record, as production
 //! does; bare `on_text` stays only for the no-record refusal case (T873, D-6145).
 
-use askhava_messaging::api::{Language, Registry, render};
+use laftly_messaging::api::{Language, Registry, render};
 use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
@@ -448,7 +448,7 @@ fn en(id: &str, values: &[(&str, &str)]) -> String {
 /// `text` with the brand file's names in place of its brand tokens, the Spanish names when
 /// `spanish` (WORD-001, WORD-008, D-1932).
 fn branded(text: &str, spanish: bool) -> String {
-    askhava_core::api::brand()
+    laftly_core::api::brand()
         .fill(text, spanish)
         .expect("the brand fills")
 }
@@ -565,7 +565,7 @@ async fn send(db: &mut Db, contact: Uuid, minute: i64, said: &str) -> Handled {
 /// TD-INT-01, TD-INT-16 (INT-002, INT-003, INT-005, INT-024, D-436): a match mid-conversation gets
 /// the 911 text and holds the cards until SAFE; the request continues after SAFE; a new number's
 /// "smell gas" gets the 911 text first, the consent text second.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_01_a_match_mid_conversation_holds_cards_until_safe(mut db: Db) {
     let first = Uuid::from_u128(0x391);
     let opened = send(&mut db, first, 0, "my sink is leaking").await;
@@ -601,7 +601,7 @@ async fn td_int_01_a_match_mid_conversation_holds_cards_until_safe(mut db: Db) {
 
 /// TD-INT-10 (INT-026, D-477): the caller's emergency flag (the AI reading) never sends the 911
 /// text when no stem matches; a stem match sends it even when the flag is off.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_10_the_ai_flag_never_stands_in_for_the_stem_match(mut db: Db) {
     let ai_says = Inbound {
         emergency: true,
@@ -629,7 +629,7 @@ async fn td_int_10_the_ai_flag_never_stands_in_for_the_stem_match(mut db: Db) {
 }
 
 /// TD-INT-01 (INT-002, D-165): the name-and-address answer is never screened.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_01_the_address_answer_is_never_screened(mut db: Db) {
     let contact = Uuid::from_u128(0x395);
     send(&mut db, contact, 0, "my sink is leaking").await;
@@ -651,7 +651,7 @@ async fn td_int_01_the_address_answer_is_never_screened(mut db: Db) {
 
 /// TD-INT-01 (INT-037, D-361): "smoke detector beeping" gets the INT-037 question after the
 /// consent text; answer 2 sends the 911 text and holds the cards; answer 1 continues as regular.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_01_a_beeping_alarm_gets_the_question(mut db: Db) {
     let alarm = Uuid::from_u128(0x396);
     let asked = send(&mut db, alarm, 0, "smoke detector beeping").await;
@@ -683,7 +683,7 @@ async fn td_int_01_a_beeping_alarm_gets_the_question(mut db: Db) {
 /// TD-INT-01 (INT-037, D-361, D-7405, L-1901): a second beeping-alarm text in the same request asks
 /// the INT-037 question again, and the answer after that newest ask is heard: "2" sends the 911
 /// text and holds the cards, though the first ask's "1" is still stored.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_01_a_reasked_beep_question_hears_its_new_answer(mut db: Db) {
     let contact = Uuid::from_u128(0x3a2);
     let asked = send(&mut db, contact, 0, "smoke detector beeping").await;
@@ -742,7 +742,7 @@ fn td_int_01_a_question_is_open_only_after_its_newest_ask() {
 }
 
 /// TD-INT-01 (INT-037, D-7405, L-1901): sweeps [`BEEP_RUNS`], each in its own request.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_01_every_beep_ask_is_answered_by_the_next_reply(mut db: Db) {
     for (n, (run, want)) in BEEP_RUNS.iter().enumerate() {
         let contact = Uuid::from_u128(0x3b00 + n as u128 * 0x10);
@@ -763,7 +763,7 @@ async fn td_int_01_every_beep_ask_is_answered_by_the_next_reply(mut db: Db) {
 /// TD-INT-01, TD-INT-10 (INT-004, INT-005, D-982): while the hold is on, another match sends no
 /// second 911 text; "we're safe outside but still smell gas" keeps the hold and sends nothing;
 /// a later plain SAFE ends it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_01_one_911_text_while_the_hold_is_on(mut db: Db) {
     let contact = Uuid::from_u128(0x399);
     let opened = send(&mut db, contact, 0, "smell gas").await;
@@ -793,7 +793,7 @@ async fn td_int_01_one_911_text_while_the_hold_is_on(mut db: Db) {
 }
 
 /// T873, D-6145: deliberately bare on_text has no SMS consent; refusal still holds and alerts.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn request_without_consent_still_holds_and_alerts(mut db: Db) {
     let contact = Uuid::from_u128(0x3a1);
     let opened = on_text(
@@ -833,16 +833,16 @@ async fn request_without_consent_still_holds_and_alerts(mut db: Db) {
     .expect("warning source");
     assert_eq!(source.as_deref(), Some("none"));
     let her = ("privacy.contact", contact);
-    let alert = askhava_messaging::api::CALL_BACK_ALERT;
+    let alert = laftly_messaging::api::CALL_BACK_ALERT;
     assert!(
-        askhava_ops::api::alert_open(&mut db, alert, her)
+        laftly_ops::api::alert_open(&mut db, alert, her)
             .await
             .expect("alert")
     );
     let request = ("intake.conversation", id);
     let action = "intake.emergency_matched";
     assert!(
-        askhava_ops::api::audited(&mut db, action, request)
+        laftly_ops::api::audited(&mut db, action, request)
             .await
             .expect("audit")
     );

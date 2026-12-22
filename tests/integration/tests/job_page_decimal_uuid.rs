@@ -3,23 +3,23 @@
 //!
 //! `Asked::parse` reads a 32-digit compact UUID, including one made only of decimal digits, as a
 //! job ID (L-1445). Proving the served redirect rewrites `jobs` and `quotes` rows, which TD-SEC-10
-//! forbids under `app/`, so the case lives here. The layer table keeps `askhava-server` out of
+//! forbids under `app/`, so the case lives here. The layer table keeps `laftly-server` out of
 //! test crates (D-736), so the composition root is compiled in place. Fake IDs only.
 
 use std::collections::BTreeSet;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_businesses::api::{AccountStatus, add_owner, create as create_business};
-use askhava_core::api::SystemClock;
-use askhava_jobs::api::{JobStatus, create as create_job, job_number, move_to};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_ops::api::Actor;
-use askhava_portals::api::{
+use laftly_businesses::api::{AccountStatus, add_owner, create as create_business};
+use laftly_core::api::SystemClock;
+use laftly_jobs::api::{JobStatus, create as create_job, job_number, move_to};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_ops::api::Actor;
+use laftly_portals::api::{
     CookieJar, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn, SignInAddress, SignInMail,
     ensure_pre_session, signin_post, signin_request,
 };
-use askhava_quotes::api::{CardBusiness, CardJob, OfferTown, send_cards};
+use laftly_quotes::api::{CardBusiness, CardJob, OfferTown, send_cards};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -44,7 +44,7 @@ mod server;
 )]
 use server::*;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 /// The fake homeowner details a not-found page must not show (PRIV-006).
 const HER: [&str; 3] = ["Dana Fakename", "9285550142", "41 Example Drive"];
 
@@ -141,7 +141,7 @@ async fn sign_in(pool: &PgPool, to: SignInAddress) -> CookieJar {
         SignIn::new_link_only_for_tests(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail))
             .into_router(routes);
     let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
-    let csrf = askhava_portals::api::csrf_token(&jar).expect("csrf");
+    let csrf = laftly_portals::api::csrf_token(&jar).expect("csrf");
     let form = format!("csrf={csrf}&email=person%40x.example");
     let asked = sign_request(&Method::POST, SIGNIN_ROUTE, &jar, form);
     answer(&app, asked).await;
@@ -310,7 +310,7 @@ async fn redirects(app: &Router, jar: &CookieJar, j: &str, to: &str) {
 /// TD-CARD-16 (D-5526, L-1445): a carded job whose UUID is 32 decimal digits, including a form
 /// with leading zeros, 303s from the compact and hyphenated paths to `/b/jobs/<number>`; an
 /// overflowing decimal string that is not 32 digits stays the one not-found answer.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_card_16_a_decimal_compact_uuid_redirects(pool: PgPool) {
     let (business, jar) = owner(&pool).await;
     let (job, number) = carded(&pool, business).await;

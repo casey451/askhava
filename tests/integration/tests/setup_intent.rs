@@ -9,8 +9,8 @@
 
 use std::sync::Mutex;
 
-use askhava_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
-use askhava_payments::api::{
+use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
+use laftly_payments::api::{
     AUTHORIZATION_TEXT, AUTHORIZATION_VERSION, BusinessId, CUSTOMER_ACTION, CardError, CustomerId,
     Saved, SavedCard, SetupIntentRequest, customer_of, ensure_customer, save_card,
 };
@@ -97,7 +97,7 @@ async fn count(pool: &PgPool, sql: &'static str) -> i64 {
 
 /// TD-FEE-10 (FEE-036, D-089, SEC-018): sign-up makes one Stripe customer with no card, keyed by
 /// the business ID only; a repeat returns it without a second Stripe call.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_10_customer_at_sign_up_has_no_card(pool: PgPool) {
     let stripe = FakeStripe::new(false);
     let first = ensure_customer(&pool, &stripe, &secret(), BUSINESS)
@@ -117,7 +117,7 @@ async fn td_fee_10_customer_at_sign_up_has_no_card(pool: PgPool) {
 
 /// TD-FEE-10 (FEE-036): a failed Stripe call stores nothing; a card cannot be saved for a business
 /// with no customer.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_10_stripe_failure_stores_nothing(pool: PgPool) {
     let failed = ensure_customer(&pool, &FakeStripe::new(true), &secret(), BUSINESS).await;
     assert_eq!(failed, Err(CardError::Stripe));
@@ -131,7 +131,7 @@ async fn td_fee_10_stripe_failure_stores_nothing(pool: PgPool) {
 /// TD-FEE-10 (FEE-014, FEE-015, FEE-048, D-195, D-196): the saved card keeps the authorization's
 /// text, version and time, cards only, for off-session use; a repeat stores nothing more and
 /// another business cannot claim the card.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_10_saved_card_keeps_the_authorization(pool: PgPool) {
     let stripe = FakeStripe::new(false);
     for business in [BUSINESS, OTHER] {
@@ -184,7 +184,7 @@ async fn td_fee_10_saved_card_keeps_the_authorization(pool: PgPool) {
 }
 
 /// TD-FEE-10 (FEE-014, D-073): a bank debit is refused by the checked type and by the table.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_10_bank_debit_is_refused(pool: PgPool) {
     let debit = SavedCard::new("pm_Fake03", "us_bank_account", "visa", "4242");
     assert_eq!(debit, Err(CardError::CardsOnly));
@@ -228,7 +228,7 @@ fn td_fee_32_saved_card_is_for_off_session_use() {
 
 /// TD-FEE-10 (FEE-015, D-092, BIZ-051): the app role can add an authorization but never change or
 /// remove one, and may change a saved card's `removed_at` only (SQLSTATE 42501).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_10_authorizations_are_append_only(pool: PgPool) {
     for sql in [
         "UPDATE payments.card_authorization SET version = 2",
@@ -240,7 +240,7 @@ async fn td_fee_10_authorizations_are_append_only(pool: PgPool) {
         "DELETE FROM payments.payment_method",
     ] {
         let mut tx = pool.begin().await.expect("transaction");
-        sqlx::query("SET LOCAL ROLE askhava_app")
+        sqlx::query("SET LOCAL ROLE laftly_app")
             .execute(&mut *tx)
             .await
             .expect("role");
@@ -253,10 +253,10 @@ async fn td_fee_10_authorizations_are_append_only(pool: PgPool) {
 }
 
 /// TD-FEE-10 (FEE-014, BIZ-051): the app role may mark a saved card removed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_10_app_role_may_remove_a_card(pool: PgPool) {
     let mut tx = pool.begin().await.expect("transaction");
-    sqlx::query("SET LOCAL ROLE askhava_app")
+    sqlx::query("SET LOCAL ROLE laftly_app")
         .execute(&mut *tx)
         .await
         .expect("role");
@@ -268,7 +268,7 @@ async fn td_fee_10_app_role_may_remove_a_card(pool: PgPool) {
 
 /// TD-FEE-10 (FEE-014): the longest ID the checked type takes, `pm_` and 200 characters, fits the
 /// table's check, so the type and the table agree.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_10_longest_card_id_fits_the_table(pool: PgPool) {
     ensure_customer(&pool, &FakeStripe::new(false), &secret(), BUSINESS)
         .await
@@ -329,12 +329,12 @@ async fn competing_save(pool: &PgPool, contender: BusinessId) -> Result<Saved, C
     result
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn concurrent_card_save_for_same_business_is_already_saved(pool: PgPool) {
     assert_eq!(competing_save(&pool, BUSINESS).await, Ok(Saved::Already));
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn concurrent_card_save_for_other_business_is_refused(pool: PgPool) {
     assert_eq!(
         competing_save(&pool, OTHER).await,

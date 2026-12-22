@@ -2,7 +2,7 @@
 //! T157).
 //!
 //! On the quote page's pick review step she may name one other quote to go to if the business
-//! she picks can't take it; "No backup" is the default and Ask Hava never fills it in.
+//! she picks can't take it; "No backup" is the default and Laftly never fills it in.
 //! [`choose_backup`] stores what the final Pick asked for, tied to her browser (the SHA256 of the
 //! page's CSRF token); it counts for nothing until [`bind_backup`] binds it to the pick in the
 //! transaction that stores the pick after her 6-digit code passed, so a forwarded link alone can
@@ -23,16 +23,16 @@
 //! hold the quotes' kept shown numbers (`quotes::api::shown_numbers`), which never change: a page
 //! place moves when a quote received earlier is confirmed later, and would name another business.
 
-use askhava_jobs::api::{JobStatus, current, restart_timer};
-use askhava_messaging::api::{Language, short_name};
-use askhava_ops::api::Actor;
-use askhava_quotes::api::{PageQuote, page_quotes, shown_numbers};
+use laftly_jobs::api::{JobStatus, current, restart_timer};
+use laftly_messaging::api::{Language, short_name};
+use laftly_ops::api::Actor;
+use laftly_quotes::api::{PageQuote, page_quotes, shown_numbers};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
-use askhava_core::api::Guarded;
+use laftly_core::api::Guarded;
 
 use crate::models::{self, PicksError};
 use crate::service::{PagePick, page_pick};

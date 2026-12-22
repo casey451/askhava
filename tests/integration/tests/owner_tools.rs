@@ -16,23 +16,23 @@ use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 
-use askhava_calls::api::OWNER_BRIDGE_KIND;
-use askhava_core::api::{Clock, Lease, ManualClock, NewTask, Registry, Settings, WorkerId};
-use askhava_core::api::{claim, enqueue};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
-use askhava_jobs::api::job_number;
-use askhava_messaging::api::{Audience, OWNER_ALERT_CALL_KIND, record_suspension};
-use askhava_ops::api::{NewAlert, Severity, raise_alert, record_push};
-use askhava_picks::api::ConfirmSettings;
-use askhava_portals::api::{
+use laftly_calls::api::OWNER_BRIDGE_KIND;
+use laftly_core::api::{Clock, Lease, ManualClock, NewTask, Registry, Settings, WorkerId};
+use laftly_core::api::{claim, enqueue};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
+use laftly_jobs::api::job_number;
+use laftly_messaging::api::{Audience, OWNER_ALERT_CALL_KIND, record_suspension};
+use laftly_ops::api::{NewAlert, Severity, raise_alert, record_push};
+use laftly_picks::api::ConfirmSettings;
+use laftly_portals::api::{
     BridgeForm, CookieJar, OptOutForm, OwnerAuth, OwnerPrincipal, OwnerToolError, SecondFactor,
     SettingsNotice, StripeAnswerForm, bootstrap_owner, owner_bridge_press,
     owner_file_stripe_answer, owner_home_page, owner_principal, owner_record_opt_out,
     owner_settings_page_with, owner_sign_in,
 };
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::stripe_answer_filed;
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::stripe_answer_filed;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
@@ -71,7 +71,7 @@ fn key(b: u8) -> String {
 }
 
 fn vault() -> Vault {
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x48).into(), &key(0x49).into(), &url).expect("vault")
 }
 
@@ -234,7 +234,7 @@ async fn calls(port: u16) -> Vec<(Value, String)> {
 }
 
 /// The `worker` binary's registry in dev, Twilio at the stand-in on `port`, with `owner` as
-/// `ASKHAVA_OWNER_PHONE` when given.
+/// `LAFTLY_OWNER_PHONE` when given.
 fn worker(port: u16, owner: Option<&str>, clock: Arc<dyn Clock>) -> Registry {
     worker_omitting(port, owner, clock, "")
 }
@@ -244,36 +244,36 @@ fn worker_omitting(port: u16, owner: Option<&str>, clock: Arc<dyn Clock>, omit: 
     std::fs::create_dir_all(&dir).expect("storage dir");
     let base = format!("http://127.0.0.1:{port}/twilio");
     let mut pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_STORAGE_BASE_URL",
+            "LAFTLY_STORAGE_BASE_URL",
             &format!("file://{}", dir.display()),
         ),
         (
-            "ASKHAVA_ID_SECRET",
+            "LAFTLY_ID_SECRET",
             "test-only-id-secret-for-t484-not-a-real-key",
         ),
         ("VAULT_KEY", &key(0x48)),
         ("VAULT_INDEX_KEY", &key(0x49)),
-        ("ASKHAVA_TWILIO_ACCOUNT_SID", SID),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", AUTH),
+        ("LAFTLY_TWILIO_ACCOUNT_SID", SID),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", AUTH),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_NUMBERS", &format!("{MAIN},{POOL}")),
-        ("ASKHAVA_MASKED_POOL_SIZE", "2"),
-        ("ASKHAVA_TWILIO_BASE_URL", &base),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", &base),
-        ("ASKHAVA_MAIN_NUMBER", MAIN),
-        ("ASKHAVA_PUBLIC_BASE_URL", "https://hooks.example.test"),
+        ("LAFTLY_MASKED_NUMBERS", &format!("{MAIN},{POOL}")),
+        ("LAFTLY_MASKED_POOL_SIZE", "2"),
+        ("LAFTLY_TWILIO_BASE_URL", &base),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", &base),
+        ("LAFTLY_MAIN_NUMBER", MAIN),
+        ("LAFTLY_PUBLIC_BASE_URL", "https://hooks.example.test"),
     ]
     .iter()
     .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
     .collect();
     if let Some(owner) = owner {
-        pairs.push(("ASKHAVA_OWNER_PHONE".to_owned(), owner.to_owned()));
+        pairs.push(("LAFTLY_OWNER_PHONE".to_owned(), owner.to_owned()));
     }
     pairs.retain(|(key, _)| key != omit);
     let settings = Settings::from_pairs(pairs.clone()).expect("settings");
@@ -310,7 +310,7 @@ async fn run_due(pool: &PgPool, registry: &Registry, clock: &ManualClock) -> Vec
 /// OPS-028, SEC-043 (D-3753): one press queues one bridge task with
 /// the alert and press IDs only and one audit row; the same form again queues none; a stale
 /// factor or a non-critical alert queues nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn ops_028_one_press_queues_one_bridge_task(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (alert, _) = alerted(&mut db).await;
@@ -377,7 +377,7 @@ async fn ops_028_one_press_queues_one_bridge_task(pool: PgPool) {
 /// OPS-028, CALL-006 (D-3753, D-3890): the press's handler rings Casey through the stand-in from
 /// the pool number, reads the 911 words and bridges him to her with the pool number shown, never
 /// his own number.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn ops_028_the_bridge_rings_through_the_stand_in(pool: PgPool) {
     let fake = stand_in();
     let clock = Arc::new(ManualClock::new(at(60)));
@@ -418,7 +418,7 @@ async fn ops_028_the_bridge_rings_through_the_stand_in(pool: PgPool) {
 /// number suspended, `calls.owner_alert_call` places one call to Casey naming the alert kind and
 /// her job number, holding no homeowner detail; with no owner phone a second real alert's call
 /// fails closed and dials nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_10_the_automated_call_names_kind_and_job_at_night(pool: PgPool) {
     let fake = stand_in();
     let clock = Arc::new(ManualClock::new(at(0)));
@@ -483,7 +483,7 @@ async fn queue_call(db: &mut PgConnection, alert: Uuid) {
 /// TD-CON-17's owner case through the settings page (CON-035, CON-022, D-3753): an owner-recorded
 /// opt-out lists the number at once with channel `owner`, is confirmed on screen, queues no text;
 /// a repeat changes nothing; a stale factor or a bad number lists nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn con_035_an_owner_recorded_opt_out_lists_at_once_with_no_text(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let jar = signed_in(&mut db).await;
@@ -538,7 +538,7 @@ async fn con_035_an_owner_recorded_opt_out_lists_at_once_with_no_text(pool: PgPo
 /// TD-FEE-30's precondition (PICK-048, FEE-014, D-2783, D-3753): no filing reads `false`; a filing
 /// with the fresh factor is stored once and `stripe_answer_filed` reads it; the page shows the
 /// newest; a stale factor or a blank reference files nothing; a later "no" filing is in force.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_30_a_filed_stripe_answer_is_stored_once_and_read(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     assert_eq!(
@@ -587,7 +587,7 @@ async fn td_fee_30_a_filed_stripe_answer_is_stored_once_and_read(pool: PgPool) {
 
 /// PICK-048: the decision on the owner page is the decision used by the charge gate.
 async fn assert_decision(db: &mut PgConnection, reference: &str, allows: bool, when: Timestamp) {
-    let latest = askhava_quotes::api::latest_stripe_answer(db)
+    let latest = laftly_quotes::api::latest_stripe_answer(db)
         .await
         .expect("read")
         .expect("filed");
@@ -604,7 +604,7 @@ async fn assert_decision(db: &mut PgConnection, reference: &str, allows: bool, w
 
 /// L-2921: both directions at the same clock instant and an older clock
 /// still put the last filing in force. A later clock keeps its own time.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn stripe_answers_follow_filing_order_across_clock_ties(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let jar = signed_in(&mut db).await;
@@ -630,12 +630,12 @@ async fn stripe_answers_follow_filing_order_across_clock_ties(pool: PgPool) {
 
 /// L-2921: force an actual wait on the first filing's outer audit transaction.
 /// The second writer must see the first commit after acquiring the lock.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn concurrent_stripe_filings_follow_commits(pool: PgPool) {
-    use askhava_quotes::api::file_stripe_answer;
+    use laftly_quotes::api::file_stripe_answer;
     let mut first = pool.begin().await.expect("filing transaction");
     let mut second = pool.acquire().await.expect("second writer");
-    askhava_integration::set_app_role(&mut second)
+    laftly_integration::set_app_role(&mut second)
         .await
         .expect("app");
     let day = "2026-10-30".parse().expect("day");
@@ -671,9 +671,9 @@ async fn concurrent_stripe_filings_follow_commits(pool: PgPool) {
 
 /// PICK-048, L-2921: historical UUID order is not evidence of a later approval.
 /// A new filing supersedes both, and an exhausted clock cannot append another.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn legacy_stripe_tie_denies_until_refiled(pool: PgPool) {
-    use askhava_quotes::api::{AutoConfirmError, file_stripe_answer};
+    use laftly_quotes::api::{AutoConfirmError, file_stripe_answer};
     let mut db = pool.acquire().await.expect("conn");
     let legacy = "INSERT INTO quotes.stripe_written_answer
         (id, answered_on, reference, allows, filed_at)
@@ -707,11 +707,11 @@ async fn legacy_stripe_tie_denies_until_refiled(pool: PgPool) {
 
 /// L-1472, OPS-028, OPS-035: dev can still start without the main line.
 /// Neither owner handler may assume the first pool number is safe to show.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn owner_calls_without_a_known_main_number_dial_nothing(pool: PgPool) {
     let fake = stand_in();
     let clock = Arc::new(ManualClock::new(at(60)));
-    let registry = worker_omitting(fake.1, Some(CASEY), clock.clone(), "ASKHAVA_MAIN_NUMBER");
+    let registry = worker_omitting(fake.1, Some(CASEY), clock.clone(), "LAFTLY_MAIN_NUMBER");
     let mut db = pool.acquire().await.expect("conn");
     let (alert, _) = alerted(&mut db).await;
     let jar = signed_in(&mut db).await;
@@ -731,9 +731,9 @@ async fn owner_calls_without_a_known_main_number_dial_nothing(pool: PgPool) {
 
 /// L-0477, PICK-048: the settings page and filing action reject the same dates
 /// before storage, leaving the active decision and its audit trail unchanged.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn stripe_answer_requires_a_storable_calendar_year(pool: PgPool) {
-    use askhava_portals::api::{OWNER_STRIPE_ANSWER_ACTION, SettingsError, SettingsField};
+    use laftly_portals::api::{OWNER_STRIPE_ANSWER_ACTION, SettingsError, SettingsField};
 
     let mut db = pool.acquire().await.expect("conn");
     let jar = signed_in(&mut db).await;

@@ -30,9 +30,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::business_portal::see_other;
-use askhava_core::api::{Clock, SystemClock, brand};
-use askhava_intake::api::Admission;
-use askhava_portals::api::{
+use laftly_core::api::{Clock, SystemClock, brand};
+use laftly_intake::api::Admission;
+use laftly_portals::api::{
     ButtonForm, CookieJar, CsrfField, CsrfForm, OWNER_PASSKEY_ROUTE, OWNER_SIGN_OUT_ALL_ROUTE,
     OWNER_SIGN_OUT_ROUTE, OWNER_SIGNIN_ROUTE, OWNER_STEP_UP_ROUTE, OwnerAuth, OwnerAuthError,
     OwnerPrincipal, SESSION_COOKIE, SecondFactor, SecurityEvent, SecurityEventKind, StepUpScreen,
@@ -312,7 +312,7 @@ fn factor_of(form: &SignInForm) -> SecondFactor<'_> {
 }
 
 /// Whether `admitted` let the try through; a refusal or a counter failure is a refusal.
-fn passed(admitted: Result<Admission, askhava_intake::api::LimitError>) -> bool {
+fn passed(admitted: Result<Admission, laftly_intake::api::LimitError>) -> bool {
     matches!(admitted, Ok(Admission::Admitted))
 }
 

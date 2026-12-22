@@ -9,7 +9,7 @@ from typing import Any
 
 from stand_ins import resend
 
-MAIL = {"from": "Ask Hava <hello@example.com>", "to": ["canary@example.com"], "subject": "Hi", "text": "Hello"}
+MAIL = {"from": "Laftly <hello@example.com>", "to": ["canary@example.com"], "subject": "Hi", "text": "Hello"}
 
 
 def test_send_returns_id() -> None:

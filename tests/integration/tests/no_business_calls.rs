@@ -1,4 +1,4 @@
-//! No automated call to a business, voice codes only on the homeowner's tap, and the "Ask Hava
+//! No automated call to a business, voice codes only on the homeowner's tap, and the "Laftly
 //! homeowner calls" contact card (TD-BIZ-22, TD-BIZ-25; BIZ-002, BIZ-026, BIZ-039, BIZ-046,
 //! SEC-004, SEC-008, PICK-013, TXT-038, CALL-014, CALL-015, CALL-017; D-334, D-344, D-366, D-491,
 //! D-492). The J1 and J2 journey sweeps over the fake voice provider are T222's and T099's; here
@@ -8,15 +8,15 @@
 
 use std::path::Path;
 
-use askhava_adapters::api::{CodeChannel, MaskedPool, PoolNumber, TwilioConfig};
-use askhava_businesses::api::OpenCardsTimes;
-use askhava_businesses::api::{
+use laftly_adapters::api::{CodeChannel, MaskedPool, PoolNumber, TwilioConfig};
+use laftly_businesses::api::OpenCardsTimes;
+use laftly_businesses::api::{
     CONTACT_CARD_PATH, RecordContacts, Step, next_step, welcome_card_line, welcome_lines,
 };
-use askhava_calls::api::{Party, code_call_twiml, may_code_call};
-use askhava_core::api::{Settings, brand};
-use askhava_picks::api::{ConfirmSettings, WindowRules};
-use askhava_portals::api::{
+use laftly_calls::api::{Party, code_call_twiml, may_code_call};
+use laftly_core::api::{Settings, brand};
+use laftly_picks::api::{ConfirmSettings, WindowRules};
+use laftly_portals::api::{
     CONTACT_CARD_ROUTE, CodeTo, DoneFacts, InboxSwitch, PageLanguage, Parts, Screen, YourNumbers,
     business_home_page, contact_card, fee_numbers, signup_page,
 };
@@ -30,19 +30,19 @@ fn pool(numbers: &[&str]) -> MaskedPool {
     let size = numbers.len().to_string();
     let list = numbers.join(",");
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", size.as_str()),
-        ("ASKHAVA_MASKED_NUMBERS", list.as_str()),
+        ("LAFTLY_MASKED_POOL_SIZE", size.as_str()),
+        ("LAFTLY_MASKED_NUMBERS", list.as_str()),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -64,7 +64,7 @@ fn filled(text: &str) -> String {
 
 /// TD-BIZ-25 (CALL-014, CALL-015, SEC-008, PICK-013, BIZ-046, TXT-038): a code call goes only to a
 /// homeowner who tapped "Call me with the code instead"; opening the screen alone (no tap) places
-/// nothing; no business, tapped or not, ever gets one; the call opens "This is Ask Hava LLC",
+/// nothing; no business, tapped or not, ever gets one; the call opens "This is Laftly LLC",
 /// says the code twice and offers "press 1"; a business's code goes by text or email only.
 #[test]
 fn td_biz_25_voice_codes_only_on_her_tap_never_to_a_business() {
@@ -206,7 +206,7 @@ fn card_numbers(card: &str) -> Vec<&str> {
         .collect()
 }
 
-/// TD-BIZ-22 (BIZ-046, CALL-017, CON-020, D-344, D-359, D-491): the card is named "Ask Hava
+/// TD-BIZ-22 (BIZ-046, CALL-017, CON-020, D-344, D-359, D-491): the card is named "Laftly
 /// homeowner calls", holds exactly the current pool numbers and the BIZ-046 line; adding a pool
 /// number gives an updated card and portal list.
 #[test]

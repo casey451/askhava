@@ -69,27 +69,27 @@ use std::fmt;
 use std::ops::Deref;
 
 use askama::Template;
-use askhava_adapters::api::PaymentsAdapter;
-use askhava_businesses::api::{
+use laftly_adapters::api::PaymentsAdapter;
+use laftly_businesses::api::{
     Acting, ConsentChannel, ConsentError, EmailCheckError, ReviewLinks, SenderLink, SignUpForm,
     SignedUp, SignupError, TeamError, add_owner, consent_box, link_phone, record_consent,
 };
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     BusinessesError, ServiceArea, ServiceAreaProblem, service_area, towns as stored_towns,
 };
-use askhava_businesses::api::{CONSENT_VERSION, consent_wording, start_signup_check};
-use askhava_businesses::api::{
+use laftly_businesses::api::{CONSENT_VERSION, consent_wording, start_signup_check};
+use laftly_businesses::api::{
     Capability, CapabilityAnswers, JobTypeChoice, LargestJob, TradeOffer, kept_ticks, pre_ticked,
 };
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     ContactKind, FeeNumbers, MaskedContact, NUMBER_OLD_BUTTON, SOMEONE_ELSE_LINE, STOP_FIX_BUTTON,
     fee_summary, fix_record_lines, record_sign_up, trade_count, with_customer,
 };
-use askhava_businesses::api::{REPEAT_FREE_DAYS, save_review_links, waitlist_line, whole_dollars};
-use askhava_core::api::{IdSecret, LinkKind, LinkSalt, LinkToken, link_token};
-use askhava_licensing::api::ClassMap;
-use askhava_payments::api::Tier;
-use askhava_picks::api::{ConfirmSettings, WindowRules};
+use laftly_businesses::api::{REPEAT_FREE_DAYS, save_review_links, waitlist_line, whole_dollars};
+use laftly_core::api::{IdSecret, LinkKind, LinkSalt, LinkToken, link_token};
+use laftly_licensing::api::ClassMap;
+use laftly_payments::api::Tier;
+use laftly_picks::api::{ConfirmSettings, WindowRules};
 use jiff::Timestamp;
 use secrecy::SecretString;
 use sha2::{Digest, Sha256};
@@ -100,7 +100,7 @@ use subtle::ConstantTimeEq;
 use crate::business_portal::kind_words;
 use crate::pick_flow::PageLanguage;
 
-/// The sign-up's path on askhava.com; each step posts to a path under it.
+/// The sign-up's path on laftly.com; each step posts to a path under it.
 pub const SIGNUP_ROUTE: &str = "/b/signup";
 /// BIZ-024, CON-019, D-3602: the form posts here.
 pub const SIGNUP_FORM_ROUTE: &str = "/b/signup/start";
@@ -129,7 +129,7 @@ mensajes de texto ni llamamos a los negocios.",
 /// with the brand file's display name and its Spanish form (D-1932, T294).
 #[must_use]
 pub fn notice_on() -> [String; 2] {
-    let brand = askhava_core::api::brand();
+    let brand = laftly_core::api::brand();
     [
         format!(
             "Choose how you get job requests and picks: email, text or both. {} never calls you \
@@ -206,7 +206,7 @@ pub async fn done_facts(
 ) -> Result<DoneFacts, DoneError> {
     let count = trade_count(db, business, category, waitlist).await;
     let open_jobs = if active {
-        let open = askhava_quotes::api::open_card_jobs(db, business).await;
+        let open = laftly_quotes::api::open_card_jobs(db, business).await;
         open.map_err(|_| DoneError)?
     } else {
         Vec::new()
@@ -1381,7 +1381,7 @@ fn es_fee_lines(n: &FeeNumbers) -> Vec<String> {
         _ => format!("{h} {hour} y {min} {minute}"),
     };
     let emergency_unit = minutes(n.emergency_minutes);
-    let brand = askhava_core::api::brand();
+    let brand = laftly_core::api::brand();
     let brand = brand.es();
     vec![
         format!("Registrarse es gratis. Pague solo cuando confirme que un propietario lo eligió: {s} / {m} / {l} según el tamaño del trabajo. Reembolso si no logra comunicarse con el propietario."),
@@ -1826,7 +1826,7 @@ impl<'a> SignupSource<'a> {
         (
             &'a PgPool,
             SignupTx,
-            askhava_businesses::api::RecordedSignUp,
+            laftly_businesses::api::RecordedSignUp,
         ),
         SignupError,
     > {
@@ -1838,7 +1838,7 @@ impl<'a> SignupSource<'a> {
             }
             Self::Served(pool, mut tx) => {
                 let up =
-                    askhava_businesses::api::record_stored_signup(&mut tx, map, form, now).await?;
+                    laftly_businesses::api::record_stored_signup(&mut tx, map, form, now).await?;
                 Ok((pool, tx, up))
             }
         }

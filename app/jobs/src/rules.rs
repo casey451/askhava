@@ -10,7 +10,7 @@
 //! job's check-in reply leads (JOB-015) and [`after_windows`] what happens once every card's quote
 //! window has ended (JOB-025, TXT-042, D-140).
 
-use askhava_core::api::{add_business_minutes, arizona, arizona_time};
+use laftly_core::api::{add_business_minutes, arizona, arizona_time};
 use jiff::{SignedDuration, Timestamp};
 
 use crate::status::JobStatus;

@@ -1,4 +1,4 @@
-//! In-crate tests for `askhava-intake`.
+//! In-crate tests for `laftly-intake`.
 
 mod age_stop_forms;
 mod age_stop_review_false_stops;

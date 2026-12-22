@@ -142,7 +142,7 @@ def test_d_4932_restore_is_the_operators_off_the_host() -> None:
     at = [next(n for n, s in sorted(steps.items()) if phrase in s) for phrase in order]
     assert at == sorted(at), f"restore order {at}"
     assert "escrowed private export key" in steps[4]
-    assert "`ASKHAVA_MIGRATION_DATABASE_URL`" in section("8. Restore")
+    assert "`LAFTLY_MIGRATION_DATABASE_URL`" in section("8. Restore")
 
 
 def test_d_3889_inbound_mail_retention_is_recorded() -> None:
@@ -199,7 +199,7 @@ def test_d_5412_6_web_stopped_and_opt_outs_checked_before_the_pause_ends() -> No
     assert check < end
 
 
-@pytest.mark.parametrize("word", ["commission", "vetted", "Ask Hava", "Havasu Home Quotes"])
+@pytest.mark.parametrize("word", ["commission", "vetted", "Laftly", "Havasu Home Quotes"])
 def test_runbook_avoids_banned_words_and_old_brand(word: str) -> None:
     assert word.lower() not in text().lower()
 

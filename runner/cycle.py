@@ -79,7 +79,7 @@ HEAD_CHECK_WAIT = timedelta(hours=2)  # how long a merged head git cannot place 
 ACTIONS_SESSION = re.compile(r"^actions-(\d+)$")
 DEAD_RUN_GRACE = timedelta(minutes=10)
 # The marker the runner's GitHubEnv puts in an auto-merge closing comment (runner/github_env.py DROP_MARKER).
-DROP_MARKER = "<!-- askhava-runner: closed to drop auto-merge (D-584) -->"
+DROP_MARKER = "<!-- laftly-runner: closed to drop auto-merge (D-584) -->"
 # The BLOCKED reasons that are not the task's own fault, the only ones `--requeue` lifts (D-583).
 REQUEUABLE = ("branch push rejected", "no head to push", "permission blocked", st.PROOF_MISSING, "unchecked merge")
 # `--requeue T### --plan-fix D-###`: one more attempt for a capped task after a logged plan fix (D-677).

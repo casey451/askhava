@@ -5,7 +5,7 @@
 //! The customer's other jobs are what the Confirm page (T224) reads from `jobs` and passes in;
 //! `payments` never names the customer. All IDs, keys and amounts are fake.
 
-use askhava_payments::api::{
+use laftly_payments::api::{
     Appended, BusinessId, EntryKind, FeeJob, FeeMode, FeeQuote, JoinDates, LedgerEntry, NewEntry,
     PeriodJob, PickedFee, RecurringCap, Service, Standing, VisitTier, Waiver, WinCheck,
     fee_at_pick, fee_due, ledger_append, waive_at_confirm,
@@ -106,7 +106,7 @@ async fn kinds(db: &mut PgConnection) -> Vec<(String, i64)> {
 /// TD-FEE-09 (FEE-013, W23): the same customer picking the same business for another property is
 /// $0 and leaves the free first win unused, which a new customer's job then gets; a repeated
 /// Confirm appends nothing new.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_09_repeat_is_free_and_keeps_the_win(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     charged(&mut db, BUSINESS, job(1), 2_500).await;
@@ -135,7 +135,7 @@ async fn td_fee_09_repeat_is_free_and_keeps_the_win(pool: PgPool) {
 
 /// TD-FEE-09 (FEE-013, PRIV-007): after the 180-day purge the customer's earlier job is no longer
 /// passed, so the pick is charged; an introduction to another business never counts.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_09_after_the_purge_or_another_business_is_charged(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     charged(&mut db, BUSINESS, job(1), 2_500).await;
@@ -150,7 +150,7 @@ async fn td_fee_09_after_the_purge_or_another_business_is_charged(pool: PgPool) 
 
 /// TD-FEE-09 (FEE-013, LIC-023, D-493): a second handyman job at the same address with no shared
 /// job type, $400 then $500 for the same customer, is allowed and free as a repeat customer.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_09_second_handyman_job_is_a_free_repeat(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let first = waive(&mut db, (BUSINESS, job(1), 40_000), false, &[]).await;
@@ -162,7 +162,7 @@ async fn td_fee_09_second_handyman_job_is_a_free_repeat(pool: PgPool) {
 
 /// TD-FEE-32 (FEE-053): every entry is for exactly one pick: one row per job and business, each a
 /// FEE-028 kind, with no bundled or other charge kind.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_32_one_ledger_line_per_pick(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     charged(&mut db, BUSINESS, job(1), 2_500).await;
@@ -180,7 +180,7 @@ async fn td_fee_32_one_ledger_line_per_pick(pool: PgPool) {
 
 /// TD-FEE-09, TD-FEE-32 (FEE-013, FEE-053, D-1422): a Confirm run again for a job already decided
 /// keeps that answer and writes no second line, even when the customer's other jobs changed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_09_a_decided_job_keeps_its_answer(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     charged(&mut db, BUSINESS, job(1), 2_500).await;

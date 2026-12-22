@@ -1,9 +1,9 @@
-# `askhava-adapters` file map
+# `laftly-adapters` file map
 
 Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
 
 - `src/ai.rs`: The AI adapter: the Claude Messages API shape behind one trait, reachable during the build only at the deterministic stand-in.
-- `src/api.rs`: The public face of `askhava-adapters`: everything other crates may call.
+- `src/api.rs`: The public face of `laftly-adapters`: everything other crates may call.
 - `src/base.rs`: Shared pieces of every adapter.
 - `src/card_detach.rs`: The Stripe card detach a leaving business's saved cards go through.
 - `src/config.rs`: Adapter mode and Twilio settings, parsed once at startup.

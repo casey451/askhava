@@ -9,7 +9,7 @@
 //! AI-written card still needs her approval or her having seen it before it goes out (INT-041,
 //! the caller's step). Nothing here sends anything (AI-006).
 
-use askhava_privacy::api::ScrubbedText;
+use laftly_privacy::api::ScrubbedText;
 
 use crate::output_checks::{Against, CheckHit, check_output};
 use crate::schemas::TextKind;

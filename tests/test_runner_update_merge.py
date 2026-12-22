@@ -421,7 +421,7 @@ def test_auto_merge_waits_a_bounded_time_for_the_pushed_head(tmp_path: Path) -> 
 # ---- pure insertions in shared files are resolved, main's first (D-891)
 
 REVIEW = "# For Casey's review\n\n## First (T001)\n\n- one\n"
-CARGO = '[workspace]\nmembers = ["app/*"]\n\n[workspace.dependencies]\naskhava-core = { path = "app/core" }\naskhava-fixtures = { path = "tests/fixtures" }\naxum = "=0.8.9"\n'
+CARGO = '[workspace]\nmembers = ["app/*"]\n\n[workspace.dependencies]\nlaftly-core = { path = "app/core" }\nlaftly-fixtures = { path = "tests/fixtures" }\naxum = "=0.8.9"\n'
 
 
 def _ours_base_main(tmp: Path, base: str, ours: str, main: str) -> str:
@@ -452,29 +452,29 @@ def test_cargo_toml_and_casey_review_insertions_merge_without_a_worker(repo: dic
     workspace dependency and one review section at the same place."""
     push_main(repo, "Cargo.toml", CARGO)
     push_main(repo, "docs/for-casey-review.md", REVIEW)
-    ai = CARGO.replace('askhava-fixtures', 'askhava-ai = { path = "app/ai" }\naskhava-fixtures')
+    ai = CARGO.replace('laftly-fixtures', 'laftly-ai = { path = "app/ai" }\nlaftly-fixtures')
     push_branch(repo, "Cargo.toml", ai)
     reviewed = push_branch(repo, "docs/for-casey-review.md", REVIEW + "\n## The AI (T024)\n\n- ai\n", start=BRANCH)
-    push_main(repo, "Cargo.toml", CARGO.replace('askhava-fixtures', 'askhava-jobs = { path = "app/jobs" }\naskhava-fixtures'))
+    push_main(repo, "Cargo.toml", CARGO.replace('laftly-fixtures', 'laftly-jobs = { path = "app/jobs" }\nlaftly-fixtures'))
     main2 = push_main(repo, "docs/for-casey-review.md", REVIEW + "\n## Links (T014)\n\n- ids\n")
     env = env_on(repo, tmp_path)
     done = env.update_branch(BRANCH, reviewed)
     assert done["status"] == "pushed" and parents(repo["b"], done["sha"]) == [reviewed, main2]
     cargo = git(repo["b"], "show", f"{done['sha']}:Cargo.toml")
-    assert 'askhava-jobs = { path = "app/jobs" }\naskhava-ai = { path = "app/ai" }\naskhava-fixtures' in cargo
+    assert 'laftly-jobs = { path = "app/jobs" }\nlaftly-ai = { path = "app/ai" }\nlaftly-fixtures' in cargo
     assert git(repo["b"], "show", f"{done['sha']}:docs/for-casey-review.md").endswith("## Links (T014)\n\n- ids\n\n## The AI (T024)\n\n- ai")
     assert env.reviewed_plus_main(reviewed, done["sha"], 0) is True and env.update_merge_of(reviewed, done["sha"], 0) is True
 
 
 def test_a_doubled_cargo_key_or_an_edited_line_stays_a_real_conflict(repo: dict[str, Path], tmp_path: Path) -> None:
     push_main(repo, "Cargo.toml", CARGO)
-    twice = CARGO.replace('askhava-fixtures', 'askhava-ai = { path = "app/ai" }\naskhava-fixtures')
+    twice = CARGO.replace('laftly-fixtures', 'laftly-ai = { path = "app/ai" }\nlaftly-fixtures')
     reviewed = push_branch(repo, "Cargo.toml", twice)
-    push_main(repo, "Cargo.toml", CARGO.replace('askhava-fixtures', 'askhava-ai = { path = "app/ai2" }\naskhava-fixtures'))
+    push_main(repo, "Cargo.toml", CARGO.replace('laftly-fixtures', 'laftly-ai = { path = "app/ai2" }\nlaftly-fixtures'))
     env = env_on(repo, tmp_path)
     assert env.update_branch(BRANCH, reviewed)["paths"] == ["Cargo.toml"]  # the same key twice no longer parses
     edited = push_branch(repo, "Cargo.toml", twice.replace("=0.8.9", "=0.8.8"), start=BRANCH)
-    push_main(repo, "Cargo.toml", CARGO.replace('askhava-fixtures', 'askhava-ai = { path = "app/ai2" }\naskhava-fixtures').replace("=0.8.9", "=0.8.7"))
+    push_main(repo, "Cargo.toml", CARGO.replace('laftly-fixtures', 'laftly-ai = { path = "app/ai2" }\nlaftly-fixtures').replace("=0.8.9", "=0.8.7"))
     assert env.update_branch(BRANCH, edited)["status"] == "conflict"
     assert git(repo["origin"], "rev-parse", BRANCH) == edited
 

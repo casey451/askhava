@@ -8,16 +8,16 @@
 //! reply for the page with zero outbox rows and refuses any other request or session. Fake IDs,
 //! fake words and fake 928-555-01xx numbers only.
 
-use askhava_intake::api::rules::{AgeStop, Inbound, Settings, UNDER_18_TEMPLATE, consent_template};
-use askhava_intake::api::{
+use laftly_intake::api::rules::{AgeStop, Inbound, Settings, UNDER_18_TEMPLATE, consent_template};
+use laftly_intake::api::{
     AUTO_SEND_AFTER, ChatError, ChatIn, ChatSettings, Checked, CodeStep, IntakeError, JobStart,
     Opened, PageReply, Preview, Shown, TextIn, ZIP_QUESTION_TEMPLATE, ask_zip, begin_job,
     chat_message, check_code, page_reply, receive_text, send_code, show_card, start_chat,
     stop_if_under_18,
 };
-use askhava_messaging::api::Language;
-use askhava_privacy::api::Vault;
-use askhava_quotes::api::{CardParts, DEFAULT_MIN_WORDS, JobCard, Place, Timing, build_card};
+use laftly_messaging::api::Language;
+use laftly_privacy::api::Vault;
+use laftly_quotes::api::{CardParts, DEFAULT_MIN_WORDS, JobCard, Place, Timing, build_card};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
@@ -49,7 +49,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x31), &key(0x32), &url).expect("vault")
 }
 
@@ -279,7 +279,7 @@ async fn show(db: &mut PgConnection, (request, job): (Uuid, Uuid)) -> Result<Sho
 
 /// CON-021, D-5848 (acceptance 1, conversation subject): an `sms` request's texts reach the
 /// outbox through both seams: `queue_body` (`ask_zip`) and `queue_text` (`stop_if_under_18`).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_sms_requests_texts_reach_the_outbox(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let contact = Uuid::from_u128(0x85701);
@@ -303,7 +303,7 @@ async fn an_sms_requests_texts_reach_the_outbox(pool: PgPool) {
 /// refused at both seams: no outbox row and no ZIP marker, yet the age stop still answers
 /// `Some((Under18, None))` and closes the request, and answers `Some((Under13, None))` and purges an under-13
 /// child's request (INT-038, PRIV-008); point 11.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_request_with_no_record_is_refused_with_nothing_kept(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let contact = Uuid::from_u128(0x85702);
@@ -364,7 +364,7 @@ async fn a_request_with_no_record_is_refused_with_nothing_kept(pool: PgPool) {
 
 /// CON-007, D-5848, D-6594, T649, T645 (acceptance 4): a web-only request cannot queue
 /// the legacy consent, ZIP or age-stop texts; the age stop still closes the request.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_chat_exemption_is_removed(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, _, contact) = web(&mut db, 51).await;
@@ -395,7 +395,7 @@ async fn the_chat_exemption_is_removed(pool: PgPool) {
 
 /// TXT-034, CON-005, D-5848 (acceptance 2): the page function returns a web request's reply
 /// as it was given, with zero outbox rows.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_page_function_returns_a_web_reply_with_no_outbox_row(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, _) = web(&mut db, 52).await;
@@ -418,7 +418,7 @@ async fn the_page_function_returns_a_web_reply_with_no_outbox_row(pool: PgPool) 
 
 /// TXT-034, CON-021, D-5848: the page function shows nothing for another session, an `sms`
 /// request or a request with no record; its own pair still passes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_page_function_refuses_anything_but_its_web_request(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, _) = web(&mut db, 53).await;
@@ -442,7 +442,7 @@ async fn the_page_function_refuses_anything_but_its_web_request(pool: PgPool) {
 
 /// D-5848 (job subject): a `[job, ..]` subject reaches the request that opened the job, whose
 /// `sms` record lets the card text into the outbox.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_job_subject_reaches_the_request_that_opened_it(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let request = sms(&mut db, Uuid::from_u128(0x85761)).await;
@@ -462,7 +462,7 @@ async fn a_job_subject_reaches_the_request_that_opened_it(pool: PgPool) {
 /// CON-021, D-5848 (job subject, never borrowed): a caller on an `sms` request that queues about
 /// a job another request (with no record) opened is refused: the job's own request decides,
 /// never the caller's request or contact.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_job_subject_never_borrows_the_callers_request(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let request = sms(&mut db, Uuid::from_u128(0x85771)).await;
@@ -478,7 +478,7 @@ async fn a_job_subject_never_borrows_the_callers_request(pool: PgPool) {
 
 /// CON-021, D-5848 (fail closed): a job two requests name resolves to neither, so the text is
 /// refused even though the caller's own request has an `sms` record.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_job_two_requests_name_is_refused(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let request = sms(&mut db, Uuid::from_u128(0x85781)).await;
@@ -502,7 +502,7 @@ async fn a_job_two_requests_name_is_refused(pool: PgPool) {
 
 /// D-5848 (a close keeps the mapping): a job subject on a closed request still resolves to it, so
 /// a text about the job reaches the outbox (T865's closing text relies on this).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_job_subject_on_a_closed_request_still_resolves(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let request = sms(&mut db, Uuid::from_u128(0x85791)).await;
@@ -521,7 +521,7 @@ async fn a_job_subject_on_a_closed_request_still_resolves(pool: PgPool) {
 
 /// TXT-034, CON-005, D-5848 (T856's carrier-text append): once she texts into her web request it has an `sms`
 /// record of its own, so it goes on by text and the page function refuses it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_page_function_refuses_a_web_request_once_she_texts_in(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, contact) = web(&mut db, 55).await;
@@ -544,7 +544,7 @@ async fn the_page_function_refuses_a_web_request_once_she_texts_in(pool: PgPool)
 }
 
 /// T801, D-5848: both legacy guard seams refuse web-only request texts.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn t801_legacy_zip_and_age_do_not_queue_web_text(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, _, contact) = web(&mut db, 61).await;

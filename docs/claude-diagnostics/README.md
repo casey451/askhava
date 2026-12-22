@@ -1,4 +1,4 @@
-# Laftly / askhava diagnosis handoff
+# Laftly / laftly diagnosis handoff
 
 Snapshot: 2026-12-17 UTC  
 Repository: https://github.com/casey451/askhava

@@ -12,12 +12,12 @@
 
 use std::time::Duration;
 
-use askhava_messaging::api::{
+use laftly_messaging::api::{
     InboundText, ListingKey, ProviderKeyword, Relation, RevokeChannel, listing_key,
     on_inbound_text, still_unlisted, suppress,
 };
-use askhava_ops::api::export_audit;
-use askhava_privacy::api::{
+use laftly_ops::api::export_audit;
+use laftly_privacy::api::{
     IndexPurpose, NewContact, Vault, phone_digests, rotate_batch, store_contact,
 };
 use base64::Engine as _;
@@ -29,7 +29,7 @@ use sqlx::types::Uuid;
 use sqlx::{Connection as _, PgConnection, PgPool, Postgres};
 use tokio::task::JoinHandle;
 
-const DB_URL: &str = "postgres://askhava_app@db.invalid:5432/askhava";
+const DB_URL: &str = "postgres://laftly_app@db.invalid:5432/laftly";
 const PHONE: &str = "+19285550171";
 const OTHER: &str = "+19285550172";
 
@@ -164,7 +164,7 @@ fn spawn_stop(
 
 /// TD-CON-37: while the sweep's re-check holds a number's lock, a portal opt-out and a texted STOP
 /// of it each wait, and finish only after that commit, the number then listed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_37_an_opt_out_waits_for_the_sweeps_lock(pool: PgPool) {
     let mut observer = pool.acquire().await.expect("connection");
     let her = store(&mut observer, &v1(), PHONE).await;
@@ -203,7 +203,7 @@ async fn td_con_37_an_opt_out_waits_for_the_sweeps_lock(pool: PgPool) {
 
 /// TD-CON-37: `still_unlisted` waits on an open opt-out's lock (its `begin` a savepoint inside an
 /// outer transaction) and, after the outer commit, answers false.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_37_the_re_check_waits_for_an_open_opt_out(pool: PgPool) {
     let mut observer = pool.acquire().await.expect("connection");
     let mut opting = pool.acquire().await.expect("connection");
@@ -222,7 +222,7 @@ async fn td_con_37_the_re_check_waits_for_an_open_opt_out(pool: PgPool) {
 }
 
 /// TD-CON-37: a number listed before the re-check answers false; one never listed answers true.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_37_a_listed_number_answers_false_and_an_unlisted_one_true(pool: PgPool) {
     let mut conn = pool.acquire().await.expect("connection");
     assert!(list(&mut conn, &v1(), PHONE).await);
@@ -233,7 +233,7 @@ async fn td_con_37_a_listed_number_answers_false_and_an_unlisted_one_true(pool: 
 /// TD-CON-37, PRIV-024: with one version configured the contact's indexed digest is its key, read
 /// with no vault-read audit row; with v1 and v2 it is `Some` with both after `rotate_batch`, and
 /// `None` while the contact holds only its v1 digest.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_37_the_listing_key_needs_every_configured_version(pool: PgPool) {
     let mut conn = pool.acquire().await.expect("connection");
     let her = store(&mut conn, &v1(), PHONE).await;
@@ -265,7 +265,7 @@ async fn td_con_37_the_listing_key_needs_every_configured_version(pool: PgPool) 
 
 /// TD-CON-37, PRIV-024: a number listed while only v1 existed still answers false once its contact
 /// holds v1 and v2 digests, both configured; an unlisted number's key answers true.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_37_a_v1_listing_counts_after_rotation(pool: PgPool) {
     let mut conn = pool.acquire().await.expect("connection");
     assert!(list(&mut conn, &v1(), PHONE).await);
@@ -289,7 +289,7 @@ async fn td_con_37_a_v1_listing_counts_after_rotation(pool: PgPool) {
 
 /// TD-CON-37: with only v2 configured while a v1 row is held (refused at start by T702, built here
 /// directly), the re-check answers false for any number.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_37_a_row_outside_the_keys_versions_answers_false(pool: PgPool) {
     let mut conn = pool.acquire().await.expect("connection");
     assert!(list(&mut conn, &v1(), PHONE).await);
@@ -299,7 +299,7 @@ async fn td_con_37_a_row_outside_the_keys_versions_answers_false(pool: PgPool) {
 }
 
 /// TD-CON-37: the lock on one number does not hold up `suppress` of another.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_37_one_numbers_lock_does_not_hold_up_another(pool: PgPool) {
     let mut sweep = pool.acquire().await.expect("connection");
     let mut tx = sweep.begin().await.expect("begin");

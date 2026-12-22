@@ -15,11 +15,11 @@
 //! subject, the contact ID (`messaging::api::alert_contact`). The contact ID stays inside the
 //! handler and this crate: no page, payload or log holds it.
 
-use askhava_adapters::api::{CallPlan, IdempotencyKey, PoolNumber, VoiceAdapter};
-use askhava_core::api::brand;
-use askhava_messaging::api::alert_contact;
-use askhava_ops::api::alert_subject;
-use askhava_privacy::api::{Field, Purpose, Reader, Vault, read_contact};
+use laftly_adapters::api::{CallPlan, IdempotencyKey, PoolNumber, VoiceAdapter};
+use laftly_core::api::brand;
+use laftly_messaging::api::alert_contact;
+use laftly_ops::api::alert_subject;
+use laftly_privacy::api::{Field, Purpose, Reader, Vault, read_contact};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -35,7 +35,7 @@ pub const OWNER_BRIDGE_KIND: &str = "calls.owner_bridge";
 const ALERT_CALL_SCOPE: &str = "calls.owner_alert_call";
 
 /// What a call to Casey dials with: the voice client, the `ID_SECRET` for its key, Casey's phone
-/// (`ASKHAVA_OWNER_PHONE`), the pool number shown and the public base URL of its status callback.
+/// (`LAFTLY_OWNER_PHONE`), the pool number shown and the public base URL of its status callback.
 pub struct OwnerDialer<'a, V> {
     /// The voice provider client.
     pub voice: &'a V,

@@ -10,16 +10,16 @@
 //! TD-OPS-09 (OPS-052): `ops::api::volume_level` at 69, 70, 84 and 85% of the volume; one case
 //! through the worker (a database at about 90% raises one High `ops.volume_high`, listed in the next
 //! 3 p.m. push, starting no safe mode); a Low `ops.volume_low` stored `normal`, once while it lasts;
-//! dev raises nothing; test without `ASKHAVA_DB_VOLUME_BYTES` refuses to register. Fake data only.
+//! dev raises nothing; test without `LAFTLY_DB_VOLUME_BYTES` refuses to register. Fake data only.
 
 use std::sync::Arc;
 
-use askhava_core::api::{Clock, Lease, ManualClock, Outcome, Registry, Settings, WorkerId, claim};
-use askhava_ops::api::{
+use laftly_core::api::{Clock, Lease, ManualClock, Outcome, Registry, Settings, WorkerId, claim};
+use laftly_ops::api::{
     VOLUME_HIGH_ALERT, VOLUME_LOW_ALERT, VolumeLevel, check_safe_mode, check_volume,
     daytime_push_due, push_slot, safe_mode_on, volume_level,
 };
-use askhava_privacy::api::BASELINE_HOURS;
+use laftly_privacy::api::BASELINE_HOURS;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use sqlx::PgPool;
@@ -34,7 +34,7 @@ const START: &str = "2026-11-02T17:00:00Z";
 const ACTION: &str = "vault_read.calls.bridge_call";
 /// A fake test-environment allow-list.
 const TEST_LIST: &str =
-    "twilio:ACtestfake01,stripe:acct_testfake,resend:test.example.com,bucket:askhava-test";
+    "twilio:ACtestfake01,stripe:acct_testfake,resend:test.example.com,bucket:laftly-test";
 /// The next UTC midnight after [`START`], when the next volume check is due.
 const TOMORROW: &str = "2026-11-03T00:00:00Z";
 
@@ -96,9 +96,9 @@ async fn size(pool: &PgPool) -> u64 {
 /// Settings for `env` with `extra` pairs; fake values only.
 fn settings(env: &str, extra: &[(&str, &str)]) -> Settings {
     let mut pairs = vec![
-        ("ASKHAVA_APP_ENV", env),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
-        ("ASKHAVA_ALLOW_LIST_TEST", TEST_LIST),
+        ("LAFTLY_APP_ENV", env),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_ALLOW_LIST_TEST", TEST_LIST),
     ];
     pairs.extend_from_slice(extra);
     Settings::from_pairs(pairs.into_iter().map(|(k, v)| (k.to_owned(), v.to_owned())))
@@ -123,7 +123,7 @@ fn td_ops_09_the_volume_boundary_is_70_and_85_percent() {
 /// TD-OPS-09 (OPS-052): through the worker, a database at about 90% of its volume raises one High
 /// `ops.volume_high` (no Low), queues tomorrow's run, is listed in the 3 p.m. daytime push and
 /// starts no safe mode, even unacknowledged a day later.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_09_a_volume_at_90_percent_raises_one_high_alert_through_the_worker(pool: PgPool) {
     let volume = size(&pool).await * 10 / 9;
     let (clock, registry) = setup(Some(volume));
@@ -160,7 +160,7 @@ async fn td_ops_09_a_volume_at_90_percent_raises_one_high_alert_through_the_work
 
 /// TD-OPS-09 (OPS-052): at about 75% the check raises one Low alert stored `normal`, and a second
 /// day at the same level leaves that one open alert.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_09_a_volume_at_75_percent_raises_one_low_alert(pool: PgPool) {
     let volume = size(&pool).await * 4 / 3;
     let mut conn = pool.acquire().await.expect("conn");
@@ -173,19 +173,19 @@ async fn td_ops_09_a_volume_at_75_percent_raises_one_low_alert(pool: PgPool) {
 }
 
 /// OPS-052, D-4280: in dev the daily check registers with no volume and raises nothing (it still
-/// queues tomorrow's run); in test a missing `ASKHAVA_DB_VOLUME_BYTES` refuses to register, naming
+/// queues tomorrow's run); in test a missing `LAFTLY_DB_VOLUME_BYTES` refuses to register, naming
 /// the key; in test with it, both checks register.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn ops_052_dev_raises_nothing_and_test_needs_the_volume(pool: PgPool) {
     let clock: Arc<dyn Clock> = Arc::new(ManualClock::new(at(START)));
     let mut registry = Registry::new();
     let missing = watch_checks::register(&mut registry, &settings("test", &[]), &clock);
     let error = missing.expect_err("missing volume in test");
-    assert!(error.to_string().contains("ASKHAVA_DB_VOLUME_BYTES"));
-    let with = settings("test", &[("ASKHAVA_DB_VOLUME_BYTES", "1000")]);
+    assert!(error.to_string().contains("LAFTLY_DB_VOLUME_BYTES"));
+    let with = settings("test", &[("LAFTLY_DB_VOLUME_BYTES", "1000")]);
     watch_checks::register(&mut registry, &with, &clock).expect("test with volume");
     let mut dev = Registry::new();
-    let tiny = settings("dev", &[("ASKHAVA_DB_VOLUME_BYTES", "1")]);
+    let tiny = settings("dev", &[("LAFTLY_DB_VOLUME_BYTES", "1")]);
     watch_checks::register(&mut dev, &tiny, &clock).expect("dev");
     let manual = ManualClock::new(at(START));
     let mut conn = pool.acquire().await.expect("conn");
@@ -224,7 +224,7 @@ async fn plant(pool: &PgPool, hour: Timestamp, per_hour: i32, reads: i32) {
 /// baseline of 2 an hour (4x) raise one pushed High alert when the run due at 11:00 starts late at
 /// 12:00:05, crossing an hour boundary; the 11:00 hour's run follows at once, and a repeat of the
 /// 10:00 hour raises nothing more.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_26_a_4x_read_burst_alerts_once_even_when_the_hourly_check_runs_late(pool: PgPool) {
     let (clock, registry) = setup(None);
     plant(&pool, at(START), 2, 8).await;
@@ -258,7 +258,7 @@ async fn td_sec_26_a_4x_read_burst_alerts_once_even_when_the_hourly_check_runs_l
 /// L-1574: fail only new successor inserts. Retrying the current hour remains
 /// possible, and the independent schedule check must leave each retry alone.
 async fn exhaust_read_check(pool: &PgPool, registry: &Registry, clock: &ManualClock) {
-    use askhava_core::api::DEFAULT_MAX_ATTEMPTS;
+    use laftly_core::api::DEFAULT_MAX_ATTEMPTS;
 
     let mut db = pool.acquire().await.expect("conn");
     watch_checks::schedule_read_check(&mut db, clock.now())
@@ -306,7 +306,7 @@ async fn exhaust_read_check(pool: &PgPool, registry: &Registry, clock: &ManualCl
 
 /// SEC-047, L-1574: startup and the independent check agree on one recovery.
 /// Process the missed hours in order, then leave one future check.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn exhausted_read_check_recovers_each_missed_hour_once(pool: PgPool) {
     let (clock, registry) = setup(None);
     let hour = |n| at(START) + SignedDuration::from_hours(n);
@@ -358,7 +358,7 @@ async fn exhausted_read_check_recovers_each_missed_hour_once(pool: PgPool) {
 
 /// L-1574: an old restart may already have seeded and finished a later
 /// hour. Its future successor cannot hide the gap or cause another check.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn read_check_repairs_a_gap_before_a_completed_restart_seed(pool: PgPool) {
     let (clock, registry) = setup(None);
     let hour = |n| at(START) + SignedDuration::from_hours(n);
@@ -416,7 +416,7 @@ async fn old_gaps(pool: &PgPool) {
 
 /// L-1574: two older failures separated by a completed hour. The first
 /// repair hits the existing successor key, while the new chain stays live.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn hourly_reconciliation_finds_a_second_gap_behind_a_live_chain(pool: PgPool) {
     let (clock, registry) = setup(None);
     let hour = |n| at(START) + SignedDuration::from_hours(n);

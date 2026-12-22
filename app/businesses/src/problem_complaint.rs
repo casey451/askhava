@@ -9,7 +9,7 @@
 //! [`PROBLEM_COUNTED_ACTION`] audit row by the owner naming the complaint. [`counted_jobs`] tells
 //! the owner portal which PROBLEM jobs are counted already.
 
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use jiff::Timestamp;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};

@@ -12,8 +12,8 @@
 //! The sending numbers are configuration, not stored, so both take the caller's [`Lines`]
 //! (D-4005).
 
-use askhava_ops::api::{Actor, AuditEntry, audit};
-use askhava_privacy::api::{Field, Purpose, Reader, Vault, VaultError, read_contact};
+use laftly_ops::api::{Actor, AuditEntry, audit};
+use laftly_privacy::api::{Field, Purpose, Reader, Vault, VaultError, read_contact};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use secrecy::{ExposeSecret, SecretString};

@@ -8,12 +8,12 @@
 //! `pick_ended.rs` does (D-2853's exception, logged for this file in D-5377); nothing here builds a
 //! release mint or a vendor client. Every word is fictional.
 
-use askhava_businesses::api::{BOX_CLOSED_KIND, Counted, PROBLEM_COUNTED_ACTION, has_safety_word};
-use askhava_jobs::api::rules::{CheckIn, Contact};
-use askhava_jobs::api::{Answer, Inbound, JobStatus, answer_check_in, create, job_number, move_to};
-use askhava_ops::api::{Actor, NewAlert, Severity, raise_alert};
-use askhava_portals::api::{CountRefused, count_problem_as_complaint, problem_reports};
-use askhava_privacy::api::{
+use laftly_businesses::api::{BOX_CLOSED_KIND, Counted, PROBLEM_COUNTED_ACTION, has_safety_word};
+use laftly_jobs::api::rules::{CheckIn, Contact};
+use laftly_jobs::api::{Answer, Inbound, JobStatus, answer_check_in, create, job_number, move_to};
+use laftly_ops::api::{Actor, NewAlert, Severity, raise_alert};
+use laftly_portals::api::{CountRefused, count_problem_as_complaint, problem_reports};
+use laftly_privacy::api::{
     CommonWords, Known, NameMemory, OwnerSessionProof, cut_problem_words, keep_problem_words, scrub,
 };
 use jiff::{SignedDuration, Timestamp};
@@ -43,7 +43,7 @@ fn proof() -> OwnerSessionProof {
 
 /// An active fake business.
 async fn business(db: &mut PgConnection, now: Timestamp) -> Uuid {
-    let id = askhava_businesses::api::create(db, false, now - days(60)).await;
+    let id = laftly_businesses::api::create(db, false, now - days(60)).await;
     let id = id.expect("business");
     sqlx::query("UPDATE businesses.business SET status = 'active' WHERE id = $1")
         .bind(id)
@@ -138,7 +138,7 @@ async fn problem(db: &mut PgConnection, job: Uuid, words: &str, now: Timestamp) 
 async fn another_problem(db: &mut PgConnection, job: Uuid) -> Uuid {
     let inbox = keep(db, job, WORDS).await;
     let new = NewAlert {
-        kind: askhava_jobs::api::PROBLEM_ALERT,
+        kind: laftly_jobs::api::PROBLEM_ALERT,
         severity: Severity::Normal,
         subject: Some(("messaging.inbox", inbox)),
     };
@@ -196,7 +196,7 @@ async fn reported(db: &mut PgConnection, business: Uuid, words: &str, now: Times
 
 /// TD-BIZ-58 (JOB-016, BIZ-012): three PROBLEM reports within 90 days are no complaint and leave
 /// the business active; counted, the third pauses it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_58_problems_count_only_when_casey_counts_them(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let now = Timestamp::now();
@@ -221,7 +221,7 @@ async fn td_biz_58_problems_count_only_when_casey_counts_them(pool: PgPool) {
 
 /// TD-BIZ-58 (JOB-016, BIZ-011, BIZ-029, SEC-006): one complaint of the kind, its reply-box task
 /// and one owner audit row; again, or another PROBLEM alert of the same job, is `Already`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_58_one_complaint_per_job(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let now = Timestamp::now();
@@ -262,7 +262,7 @@ async fn td_biz_58_one_complaint_per_job(pool: PgPool) {
 
 /// TD-BIZ-58 (JOB-016, D-4423): after the pick became `no_show`, the count goes to its business;
 /// a newer fraud-refunded pick of another business is never the business of record.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_58_a_no_show_pick_names_its_business(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let now = Timestamp::now();
@@ -290,7 +290,7 @@ async fn td_biz_58_a_no_show_pick_names_its_business(pool: PgPool) {
 /// business picked when it was raised. After that pick became a no-show and the job was picked
 /// again, the count still goes to the first business, never to the newer pick's, and a second
 /// press on the same alert answers `Already` with one complaint in all.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_58_a_report_counts_against_the_business_picked_when_raised(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let now = Timestamp::now();
@@ -323,7 +323,7 @@ async fn td_biz_58_a_report_counts_against_the_business_picked_when_raised(pool:
 }
 
 /// TD-BIZ-58 (JOB-016): two counts of one alert at once record one complaint.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_58_two_counts_at_once_record_one(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let now = Timestamp::now();
@@ -347,7 +347,7 @@ async fn td_biz_58_two_counts_at_once_record_one(pool: PgPool) {
 
 /// TD-BIZ-58 (OPS-005): a safety PROBLEM is counted the same way and its complaint carries the
 /// safety mark.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_58_a_safety_problem_is_counted_with_its_mark(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let now = Timestamp::now();
@@ -358,7 +358,7 @@ async fn td_biz_58_a_safety_problem_is_counted_with_its_mark(pool: PgPool) {
         .fetch_one(&pool)
         .await
         .expect("kind");
-    assert_eq!(kind, askhava_jobs::api::PROBLEM_SAFETY_ALERT);
+    assert_eq!(kind, laftly_jobs::api::PROBLEM_SAFETY_ALERT);
     let Counted::Recorded(r) = count(&mut db, alert, "safety", now).await else {
         panic!("recorded");
     };
@@ -368,7 +368,7 @@ async fn td_biz_58_a_safety_problem_is_counted_with_its_mark(pool: PgPool) {
 
 /// TD-BIZ-58 (JOB-016, TXT-020): another alert kind, an unknown alert, a kind outside the five,
 /// words cut after 30 days and a job with no settled pick are refused and write nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_58_refusals_write_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let now = Timestamp::now();
@@ -414,7 +414,7 @@ async fn td_biz_58_refusals_write_nothing(pool: PgPool) {
 
 /// TD-BIZ-58 (JOB-016, PRIV-006): the last 30 days' PROBLEM alerts, newest first, with job number,
 /// kept words, safety mark and counted mark; one raised earlier and resolved inside is not listed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_58_problem_reports_list_the_last_30_days(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let now = Timestamp::now();

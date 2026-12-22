@@ -2,11 +2,11 @@
 //! Public page close API, copied verified session fixtures, manual clock and exact state checks.
 //! Checked queries require the worker to prepare SQLx test-target metadata.
 
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
     Closing, JobStart, Opened, TextIn, answer_close, begin_job, receive_text,
 };
-use askhava_jobs::api::{current, job_number};
+use laftly_jobs::api::{current, job_number};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
@@ -140,13 +140,13 @@ async fn choices(db: &mut PgConnection, request: Uuid, expected: &[&str]) {
     assert_eq!(actual, expected);
 }
 
-use askhava_intake::api::{
+use laftly_intake::api::{
     CLOSE_WHICH_TEMPLATE, ChatError, ChatIn, ChatSettings, Checked, CodeStep, IntakeError,
     JOB_CLOSED_TEMPLATE, JOBS_CLOSED_TEMPLATE, answer_close_for_page, chat_message, check_code,
     send_code, start_chat,
 };
-use askhava_messaging::api::Language;
-use askhava_privacy::api::Vault;
+use laftly_messaging::api::Language;
+use laftly_privacy::api::Vault;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 
@@ -169,7 +169,7 @@ impl CodeStep for FakeVerify {
 /// Vault.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x31), &key(0x32), &url).expect("vault")
 }
 
@@ -292,61 +292,61 @@ async fn denied_waiting(pool: PgPool, kind: &str, vector: &str) {
 }
 
 /// wrong session: worded must not mutate the pending question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn refuses_wrong_session_worded(pool: PgPool) {
     denied_waiting(pool, "wrong", "the sink still drips").await;
 }
 
 /// wrong session: all must not mutate the pending question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn refuses_wrong_session_all(pool: PgPool) {
     denied_waiting(pool, "wrong", "ALL").await;
 }
 
 /// wrong session: number must not mutate the pending question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn refuses_wrong_session_number(pool: PgPool) {
     denied_waiting(pool, "wrong", "number").await;
 }
 
 /// sms session: worded must not mutate the pending question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn refuses_sms_session_worded(pool: PgPool) {
     denied_waiting(pool, "sms", "the sink still drips").await;
 }
 
 /// sms session: all must not mutate the pending question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn refuses_sms_session_all(pool: PgPool) {
     denied_waiting(pool, "sms", "ALL").await;
 }
 
 /// sms session: number must not mutate the pending question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn refuses_sms_session_number(pool: PgPool) {
     denied_waiting(pool, "sms", "number").await;
 }
 
 /// other session: worded must not mutate the pending question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn refuses_other_session_worded(pool: PgPool) {
     denied_waiting(pool, "other", "the sink still drips").await;
 }
 
 /// other session: all must not mutate the pending question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn refuses_other_session_all(pool: PgPool) {
     denied_waiting(pool, "other", "ALL").await;
 }
 
 /// other session: number must not mutate the pending question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn refuses_other_session_number(pool: PgPool) {
     denied_waiting(pool, "other", "number").await;
 }
 
 /// A genuine session can drop the question on a worded reply, without queuing a text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn right_session_drops_waiting_question(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, contact, jobs) = web_asked(&mut db, 64).await;
@@ -372,7 +372,7 @@ async fn outbox(db: &mut PgConnection) -> i64 {
 }
 
 /// Correct session: number closes only one job, explicit close finishes the request.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn right_session_answers_number_and_closes_last_job(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, contact, jobs) = web_asked(&mut db, 65).await;
@@ -405,7 +405,7 @@ async fn right_session_answers_number_and_closes_last_job(pool: PgPool) {
 }
 
 /// Correct session: ALL closes both and a later page turn is refused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn right_session_all_closes_and_closed_request_refuses(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, contact, jobs) = web_asked(&mut db, 66).await;
@@ -429,7 +429,7 @@ async fn right_session_all_closes_and_closed_request_refuses(pool: PgPool) {
 }
 
 /// A verified session cannot close a request for a contact with no open request.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn absent_request_refuses(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, session, _) = web(&mut db, 67).await;
@@ -437,7 +437,7 @@ async fn absent_request_refuses(pool: PgPool) {
 }
 
 /// Expiry on the authorized page path is the same inclusive boundary as SMS.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn right_session_expired_all_changes_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, contact, _) = web_asked(&mut db, 68).await;
@@ -451,7 +451,7 @@ async fn right_session_expired_all_changes_nothing(pool: PgPool) {
 }
 
 /// Valid page opt-out and HELP retain no-op behavior; wrong session is rejected first.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_scope_does_not_bypass_authorization(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, session, contact, _) = web_asked(&mut db, 69).await;
@@ -471,7 +471,7 @@ async fn page_scope_does_not_bypass_authorization(pool: PgPool) {
 }
 
 /// A real carrier takeover revokes the original page session's mutation authority.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn refuses_original_session_after_sms_takeover(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, contact, jobs) = web_asked(&mut db, 70).await;
@@ -516,7 +516,7 @@ async fn blocked_by(pool: &PgPool, pid: i32, holder: i32) {
 
 /// A request closed after the page call found it, while it waits on the request lock, is refused
 /// by `lock_conversation` (D-6091): no mark, no cancel.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn request_closed_while_page_waits_refuses(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, contact, jobs) = web_asked(&mut db, 71).await;
@@ -552,7 +552,7 @@ async fn request_closed_while_page_waits_refuses(pool: PgPool) {
 
 /// L-1634: while the page waits for the homeowner, the homeowner-first
 /// writer must still be able to take the request lock without waiting.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_close_locks_homeowner_before_request(pool: PgPool) {
     let mut db = pool.acquire().await.expect("page");
     let (request, session, contact, jobs) = web_asked(&mut db, 72).await;

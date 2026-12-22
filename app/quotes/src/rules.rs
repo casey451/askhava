@@ -23,8 +23,8 @@
 
 use std::collections::BTreeSet;
 
-use askhava_businesses::api::AccountStatus;
-use askhava_licensing::api::{ClassMap, Eligibility, Job, JobRequest, eligibility_for_request};
+use laftly_businesses::api::AccountStatus;
+use laftly_licensing::api::{ClassMap, Eligibility, Job, JobRequest, eligibility_for_request};
 use sqlx::types::Uuid;
 
 use crate::models::{

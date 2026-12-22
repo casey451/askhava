@@ -12,7 +12,7 @@
 
 use std::fmt;
 
-use askhava_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue};
+use laftly_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use serde_json::json;

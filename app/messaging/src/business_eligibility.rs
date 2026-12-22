@@ -12,7 +12,7 @@
 //!
 //! [`permits`]: BusinessEligibility::permits
 
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff_sqlx::ToSqlx;

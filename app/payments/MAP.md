@@ -1,8 +1,8 @@
-# `askhava-payments` file map
+# `laftly-payments` file map
 
 Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
 
-- `src/api.rs`: The public face of `askhava-payments`: everything other crates may call.
+- `src/api.rs`: The public face of `laftly-payments`: everything other crates may call.
 - `src/card_list.rs`: One business's saved cards for the portal's billing page.
 - `src/charge.rs`: The Confirm-and-pay charge: one PaymentIntent per pick, one attempt per press.
 - `src/charge_rebuild.rs`: Rebuilding a charge lost in a restore from Stripe's record.
@@ -16,7 +16,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/intent_http.rs`: [`IntentStripe`] over the one HTTP Stripe client, `StripePayments`.
 - `src/late.rs`: A payment that succeeds after its job moved on is refunded automatically, exactly once, and Casey is told.
 - `src/ledger.rs`: The append-only money ledger, `payments.ledger_entry`.
-- `src/lib.rs`: Payments (`askhava-payments`, layer 3): Stripe and the money ledger (docs/architecture.md section 3).
+- `src/lib.rs`: Payments (`laftly-payments`, layer 3): Stripe and the money ledger (docs/architecture.md section 3).
 - `src/models.rs`: Stripe customers, the card authorization and saved cards: the checked types.
 - `src/money_view.rs`: The owner money view's lines outside the ledger.
 - `src/off_session.rs`: The one off-session charge: the PICK-048 auto-confirm charge.

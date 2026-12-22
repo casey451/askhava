@@ -19,8 +19,8 @@
 
 use std::collections::BTreeMap;
 
-use askhava_core::api::sha256_hex;
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
+use laftly_core::api::sha256_hex;
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff_sqlx::ToSqlx;

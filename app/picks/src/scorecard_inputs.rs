@@ -8,7 +8,7 @@
 
 use std::collections::HashMap;
 
-use askhava_payments::api::Share;
+use laftly_payments::api::Share;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use sqlx::PgConnection;

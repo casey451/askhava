@@ -14,16 +14,16 @@
 //! no-show needs): it queues T281's `picks.unreachable_step` (`day3_no`) for the pick, due now
 //! and once per pick and answer, and that step records the no-show and returns the job.
 
-use askhava_businesses::api::has_safety_word;
-use askhava_core::api::enqueue;
-use askhava_jobs::api::rules::{CheckIn, Contact};
-use askhava_jobs::api::{
+use laftly_businesses::api::has_safety_word;
+use laftly_core::api::enqueue;
+use laftly_jobs::api::rules::{CheckIn, Contact};
+use laftly_jobs::api::{
     Answer, Inbound, JobRow, answer_check_in, check_in_times, current, record_check_in_answer,
 };
-use askhava_ops::api::Actor;
-use askhava_picks::api::{Step, UNREACHABLE_STEP_KIND, accepted_pick, contact_choice, step_task};
-use askhava_privacy::api::{CommonWords, Known, NameMemory, keep_problem_words, scrub};
-use askhava_quotes::api::earliest_visit;
+use laftly_ops::api::Actor;
+use laftly_picks::api::{Step, UNREACHABLE_STEP_KIND, accepted_pick, contact_choice, step_task};
+use laftly_privacy::api::{CommonWords, Known, NameMemory, keep_problem_words, scrub};
+use laftly_quotes::api::earliest_visit;
 use jiff::Timestamp;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
@@ -54,7 +54,7 @@ pub(crate) async fn check_in_reply(
     db: &mut PgConnection,
     msg: &TextIn<'_>,
 ) -> Result<Option<Uuid>, IntakeError> {
-    let Some(answer) = askhava_jobs::api::parse_answer(msg.inbound.words) else {
+    let Some(answer) = laftly_jobs::api::parse_answer(msg.inbound.words) else {
         return Ok(None);
     };
     let Some(due) = due_check_in(db, msg.contact, msg.received_at).await? else {
@@ -213,8 +213,8 @@ async fn her_jobs(db: &mut PgConnection, contact: Uuid) -> Result<Vec<Uuid>, Int
 
 /// A `jobs` error as `intake`'s: a failed statement is [`IntakeError::Database`] (the delivery
 /// rolls back and Twilio resends), anything else [`IntakeError::Job`].
-fn job_err(e: askhava_jobs::api::JobsError) -> IntakeError {
-    if matches!(e, askhava_jobs::api::JobsError::Database) {
+fn job_err(e: laftly_jobs::api::JobsError) -> IntakeError {
+    if matches!(e, laftly_jobs::api::JobsError::Database) {
         IntakeError::Database
     } else {
         IntakeError::Job

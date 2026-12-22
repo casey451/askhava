@@ -60,7 +60,7 @@ def test_validation_runs_first_and_every_build_job_needs_it() -> None:
     assert jobs["rust"]["needs"] == "validate" and jobs["playwright"]["needs"] == "validate"
 
 
-RUST_OK = {"KIND": "rust", "CRATE": "askhava-core", "TEST_BINARY": "fake_bin", "FILTER": "a::b_1", "REPEAT": "10"}
+RUST_OK = {"KIND": "rust", "CRATE": "laftly-core", "TEST_BINARY": "fake_bin", "FILTER": "a::b_1", "REPEAT": "10"}
 PW_OK = {"KIND": "playwright", "SPEC": "tests/e2e/sub/fake_one.spec.ts", "REPEAT": "10"}
 
 
@@ -76,7 +76,7 @@ PW_OK = {"KIND": "playwright", "SPEC": "tests/e2e/sub/fake_one.spec.ts", "REPEAT
         ({**RUST_OK, "REPEAT": "0"}, False),
         ({**RUST_OK, "REPEAT": "05"}, False),
         ({**RUST_OK, "REPEAT": "1a"}, False),
-        ({**RUST_OK, "CRATE": "Askhava"}, False),
+        ({**RUST_OK, "CRATE": "Laftly"}, False),
         ({**RUST_OK, "CRATE": "a;b"}, False),
         ({**RUST_OK, "TEST_BINARY": "fake-bin"}, False),
         ({**RUST_OK, "FILTER": "a b"}, False),

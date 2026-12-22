@@ -2,11 +2,11 @@
 //! Manual clock tests exercise the real SMS close service, preserving the earlier consent guard.
 //! New checked SQL queries need workspace test-target SQLx metadata prepared by the worker.
 
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
     Closing, JobStart, Opened, TextIn, answer_close, begin_job, receive_text,
 };
-use askhava_jobs::api::{current, job_number};
+use laftly_jobs::api::{current, job_number};
 use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
@@ -140,7 +140,7 @@ async fn choices(db: &mut PgConnection, request: Uuid, expected: &[&str]) {
 }
 
 /// Within 23 hours, ALL answers the waiting question and closes both jobs.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_05_all_still_works_at_23_hours(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let contact = Uuid::from_u128(0x82401);
@@ -182,55 +182,55 @@ async fn expired(pool: PgPool, elapsed: i64, vector: &str) {
 }
 
 /// At 1440 minutes, all does not answer or drop the old question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn expired_all_at_1440_minutes(pool: PgPool) {
     expired(pool, 1440, "ALL").await;
 }
 
 /// At 1440 minutes, literal two does not answer or drop the old question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn expired_literal_two_at_1440_minutes(pool: PgPool) {
     expired(pool, 1440, "2").await;
 }
 
 /// At 1440 minutes, real open number does not answer or drop the old question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn expired_real_open_number_at_1440_minutes(pool: PgPool) {
     expired(pool, 1440, "actual").await;
 }
 
 /// At 1440 minutes, worded reply does not answer or drop the old question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn expired_worded_reply_at_1440_minutes(pool: PgPool) {
     expired(pool, 1440, "the sink still drips").await;
 }
 
 /// At 1441 minutes, all does not answer or drop the old question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn expired_all_at_1441_minutes(pool: PgPool) {
     expired(pool, 1441, "ALL").await;
 }
 
 /// At 1441 minutes, literal two does not answer or drop the old question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn expired_literal_two_at_1441_minutes(pool: PgPool) {
     expired(pool, 1441, "2").await;
 }
 
 /// At 1441 minutes, real open number does not answer or drop the old question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn expired_real_open_number_at_1441_minutes(pool: PgPool) {
     expired(pool, 1441, "actual").await;
 }
 
 /// At 1441 minutes, worded reply does not answer or drop the old question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn expired_worded_reply_at_1441_minutes(pool: PgPool) {
     expired(pool, 1441, "the sink still drips").await;
 }
 
 /// The real number is valid one second before the inclusive boundary.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn real_number_one_second_before_expiry(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let contact = Uuid::from_u128(0x82403);
@@ -246,7 +246,7 @@ async fn real_number_one_second_before_expiry(pool: PgPool) {
 }
 
 /// Explicit CLOSE ALL remains valid after expiry but does not answer the old mark.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn explicit_close_all_survives_expiry(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let contact = Uuid::from_u128(0x82404);
@@ -260,7 +260,7 @@ async fn explicit_close_all_survives_expiry(pool: PgPool) {
 }
 
 /// Explicit numbered CLOSE remains valid after expiry.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn explicit_numbered_close_survives_expiry(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let contact = Uuid::from_u128(0x82405);
@@ -277,7 +277,7 @@ async fn explicit_numbered_close_survives_expiry(pool: PgPool) {
 }
 
 /// A new cancel intent starts a new 24-hour window.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn fresh_ask_restarts_timer(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let contact = Uuid::from_u128(0x82406);
@@ -296,7 +296,7 @@ async fn fresh_ask_restarts_timer(pool: PgPool) {
 }
 
 /// Opt-out and HELP cannot modify a pending close question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn cancel_alone_and_help_remain_no_ops(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let contact = Uuid::from_u128(0x82407);

@@ -9,12 +9,12 @@
 
 use std::sync::Arc;
 
-use askhava_businesses::api::{Acting, add_owner, create, record_session_step_up};
-use askhava_core::api::{ManualClock, brand};
-use askhava_messaging::api::{NewNoticeLog, NoticeKind, Sending, record_notice};
-use askhava_picks::api::HoldAsk;
-use askhava_portals::api::CookieJar;
-use askhava_portals::api::{
+use laftly_businesses::api::{Acting, add_owner, create, record_session_step_up};
+use laftly_core::api::{ManualClock, brand};
+use laftly_messaging::api::{NewNoticeLog, NoticeKind, Sending, record_notice};
+use laftly_picks::api::HoldAsk;
+use laftly_portals::api::CookieJar;
+use laftly_portals::api::{
     ActionKind, ActionLinkError, ActionTarget, BUSINESS_SESSION_LIFE, BusinessPrincipal,
     ButtonForm, CodeTo, CsrfForm, PRE_SESSION_COOKIE, Realm, SharedInboxError, WebSecurity,
     business_principal, csrf_token, fresh_code_needed, inbox_shared, mint_action_link,
@@ -62,7 +62,7 @@ type Link = Path<(String, Uuid, String)>;
 
 fn hold() -> Option<HoldAsk> {
     Some(HoldAsk {
-        by: askhava_businesses::api::Roles::BOTH,
+        by: laftly_businesses::api::Roles::BOTH,
         emergency: false,
         held: false,
         away_delayed: false,
@@ -108,11 +108,11 @@ fn request(method: &str, path: &str, body: &str) -> Request<Body> {
     Request::builder()
         .method(method)
         .uri(path)
-        .header(header::HOST, "askhava.test")
+        .header(header::HOST, "laftly.test")
         .header(header::COOKIE, format!("{PRE_SESSION_COOKIE}={COOKIE}"))
         .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
         .header("sec-fetch-site", "same-origin")
-        .header("origin", "https://askhava.test")
+        .header("origin", "https://laftly.test")
         .body(Body::from(body.to_owned()))
         .expect("request")
 }
@@ -188,7 +188,7 @@ async fn mint(db: &mut PgConnection, o: &Owner, kind: ActionKind, object: Uuid) 
 /// TD-SEC-09 (SEC-026, D-493): a cross-site POST to the action page is refused even with a good
 /// token, and a second press uses nothing more (the served route's answer to it, the same result
 /// as the first, waits on D-1958).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_08_a_scanner_get_changes_nothing_and_only_the_csrf_post_acts(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let o = owner(&mut db).await;
@@ -248,7 +248,7 @@ async fn td_sec_08_a_scanner_get_changes_nothing_and_only_the_csrf_post_acts(poo
 
 /// TD-SEC-08 (SEC-026, OPS-037, D-347): the quote form's GET only reads its link and stamps the
 /// notice's first opening once; a scanner's second GET changes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_08_opening_the_quote_form_stamps_the_first_open_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let o = owner(&mut db).await;
@@ -296,7 +296,7 @@ async fn td_sec_08_opening_the_quote_form_stamps_the_first_open_once(pool: PgPoo
 
 /// TD-SEC-08 (SEC-026, OPS-037, D-2412): the quote form stamps only the link's own business's
 /// notice for the link's job; a notice of another job opens the form and stays unstamped.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_08_a_quote_link_never_stamps_another_jobs_notice(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let o = owner(&mut db).await;
@@ -328,7 +328,7 @@ async fn td_sec_08_a_quote_link_never_stamps_another_jobs_notice(pool: PgPool) {
 /// TD-SEC-08 (SEC-027, SEC-038, D-333, D-478): marking the inbox shared needs a phone that gets
 /// texts and a fresh code; while shared, Quote and Hold links still act by the link alone and
 /// only Confirm needs a fresh code, even signed in.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_08_with_the_inbox_shared_quote_and_hold_still_work(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let o = owner(&mut db).await;

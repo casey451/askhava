@@ -3,25 +3,25 @@
 
 use std::collections::BTreeSet;
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Acting, Checks, EMERGENCY_YES_LIFE, Event, JobTypeChoice, add_owner, apply, create,
     record_alert_answer, request_welcome, save_business_name, send_emergency_test, set_after_hours,
     set_emergency_emails, set_job_types, set_towns, welcome_sent,
 };
-use askhava_catalog::api::load_embedded;
-use askhava_intake::api::rules::{
+use laftly_catalog::api::load_embedded;
+use laftly_intake::api::rules::{
     CONSENT_TEMPLATE, Inbound, NAME_ADDRESS_TEMPLATE, SAFETY_TEMPLATE, Settings, UNDER_18_TEMPLATE,
     split_name_address,
 };
-use askhava_intake::api::{
+use laftly_intake::api::{
     CHOICE_TEMPLATE, COUNT_MANY_TEMPLATE, EMERGENCY_RELEASED_KIND, HOW_SOON_TEMPLATE, Handled,
     PHOTO_ASK_TEMPLATE, RawReply, Reply, TRADE_QUESTION_TEMPLATE, TextIn, ZIP_QUESTION_TEMPLATE,
     receive_raw_reply,
 };
-use askhava_integration::set_app_role;
-use askhava_licensing::api::import_city_list;
-use askhava_ops::api::Actor;
-use askhava_privacy::api::Vault;
+use laftly_integration::set_app_role;
+use laftly_licensing::api::import_city_list;
+use laftly_ops::api::Actor;
+use laftly_privacy::api::Vault;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::civil::date;
@@ -52,7 +52,7 @@ fn secret() -> SecretString {
 /// Vault.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x71), &key(0x72), &url).expect("vault")
 }
 
@@ -159,7 +159,7 @@ async fn setup(db: &mut PgConnection, night: bool) {
     listed.expect("city list");
     business(db, 0, night).await;
     business(db, 1, night).await;
-    set_app_role(db).await.expect("SET ROLE askhava_app");
+    set_app_role(db).await.expect("SET ROLE laftly_app");
 }
 
 /// Fake contact `contact` sends [`DOOR`] and her ZIP from `minute` on; returns her request once
@@ -240,11 +240,11 @@ async fn released(db: &mut PgConnection) -> i64 {
 
 /// Vault-backed fake contact for cases that actually store a name and address.
 async fn real_contact(db: &mut PgConnection, phone: &str) -> u128 {
-    let new = askhava_privacy::api::NewContact {
+    let new = laftly_privacy::api::NewContact {
         phone: Some(SecretString::from(phone.to_owned())),
         ..Default::default()
     };
-    askhava_privacy::api::store_contact(db, &vault(), &new)
+    laftly_privacy::api::store_contact(db, &vault(), &new)
         .await
         .expect("contact")
         .as_u128()
@@ -267,7 +267,7 @@ async fn to_address(db: &mut PgConnection, c: u128, start: i64) {
 }
 
 /// Compare two misses to the real answer-2 path and pin the card's timing line.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_46_second_miss_matches_answer_two_and_card(mut db: Db) {
     setup(&mut db, false).await;
     let c = real_contact(&mut db, "+19285550121").await;
@@ -305,19 +305,19 @@ async fn explicit_uncertainty(db: &mut PgConnection, words: &str) {
 }
 
 /// English uncertainty.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_04_not_sure_is_an_answer(mut db: Db) {
     explicit_uncertainty(&mut db, "Not sure").await;
 }
 
 /// Spanish folded uncertainty.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_04_no_se_is_an_answer(mut db: Db) {
     explicit_uncertainty(&mut db, "No sé").await;
 }
 
 /// A longer word is not the uncertainty answer.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_04_uncertainty_is_whole_words(mut db: Db) {
     setup(&mut db, false).await;
     let c = 0x823_0104;
@@ -327,7 +327,7 @@ async fn td_int_04_uncertainty_is_whole_words(mut db: Db) {
 }
 
 /// The emergency choice defaults to Regular on the second miss, just like explicit Regular.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_04_two_choice_misses_are_regular(mut db: Db) {
     setup(&mut db, false).await;
     let c = 0x823_0105;
@@ -343,7 +343,7 @@ async fn td_int_04_two_choice_misses_are_regular(mut db: Db) {
 }
 
 /// Two bad addresses, silence on the second and subsequent bad replies, then a real card.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_42_second_address_miss_stays_open(mut db: Db) {
     setup(&mut db, false).await;
     let c = real_contact(&mut db, "+19285550122").await;
@@ -371,7 +371,7 @@ async fn td_int_42_second_address_miss_stays_open(mut db: Db) {
 }
 
 /// Hazard, held reply and SAFE re-ask do not consume the timing miss allowance.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_04_safe_does_not_consume_timing_misses(mut db: Db) {
     setup(&mut db, false).await;
     let c = 0x823_0107;
@@ -389,7 +389,7 @@ async fn td_int_04_safe_does_not_consume_timing_misses(mut db: Db) {
 }
 
 /// Hazard, hold and SAFE do not consume the choice allowance.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_04_safe_does_not_consume_choice_misses(mut db: Db) {
     setup(&mut db, false).await;
     let c = 0x823_0108;
@@ -409,8 +409,8 @@ async fn td_int_04_safe_does_not_consume_choice_misses(mut db: Db) {
 
 /// Seed a real older connected job through the existing job and status APIs.
 async fn connected_job(db: &mut PgConnection, phone: &str) -> (Uuid, Uuid, Uuid) {
-    use askhava_intake::api::{JobStart, Opened, begin_job};
-    use askhava_privacy::api::{NewContact, store_contact};
+    use laftly_intake::api::{JobStart, Opened, begin_job};
+    use laftly_privacy::api::{NewContact, store_contact};
     let her = store_contact(
         db,
         &vault(),
@@ -435,7 +435,7 @@ async fn connected_job(db: &mut PgConnection, phone: &str) -> (Uuid, Uuid, Uuid)
         },
         received_at: at(-22000),
     };
-    let handled = askhava_intake::api::receive_text(db, &secret(), &msg, Settings::default())
+    let handled = laftly_intake::api::receive_text(db, &secret(), &msg, Settings::default())
         .await
         .expect("open");
     let id = handled.conversation.expect("conversation");
@@ -459,7 +459,7 @@ async fn connected_job(db: &mut PgConnection, phone: &str) -> (Uuid, Uuid, Uuid)
 
 /// Advance through the real job state machine.
 async fn connect_job(db: &mut PgConnection, job: Uuid) {
-    use askhava_jobs::api::{JobStatus, move_to};
+    use laftly_jobs::api::{JobStatus, move_to};
     let path = [
         JobStatus::Intake,
         JobStatus::Open,
@@ -499,7 +499,7 @@ async fn due_control(db: &mut PgConnection, her: Uuid, job: Uuid, minute: i64) {
 }
 
 /// A due connected job must not consume a child's PROBLEM text as a check-in.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_20_child_problem_is_stopped_before_check_in(mut db: Db) {
     let (her, _, job) = connected_job(&mut db, "+19285550123").await;
     let c = her.as_u128();
@@ -606,9 +606,9 @@ fn td_int_11_house_number_is_ascii_digits_followed_by_street() {
 }
 /// Fake Verify for a real web-opened conversation, not a fabricated SMS consent row.
 struct WebVerify;
-impl askhava_intake::api::CodeStep for WebVerify {
+impl laftly_intake::api::CodeStep for WebVerify {
     /// A fake send.
-    async fn send(&self, _: &SecretString, _: &str) -> Result<(), askhava_intake::api::ChatError> {
+    async fn send(&self, _: &SecretString, _: &str) -> Result<(), laftly_intake::api::ChatError> {
         Ok(())
     }
     /// Only the fake code works.
@@ -616,7 +616,7 @@ impl askhava_intake::api::CodeStep for WebVerify {
         &self,
         _: &SecretString,
         code: &str,
-    ) -> Result<bool, askhava_intake::api::ChatError> {
+    ) -> Result<bool, laftly_intake::api::ChatError> {
         Ok(code == "246810")
     }
 }
@@ -631,11 +631,11 @@ struct Page {
 
 /// Open a verified web request and replay the pre-code description into the real dispatcher.
 async fn open_web(db: &mut PgConnection, number: &str, words: &str) -> Page {
-    use askhava_intake::api::{
+    use laftly_intake::api::{
         ChatIn, ChatSettings, Checked, chat_contact, chat_message, check_code_replay, send_code,
         start_chat,
     };
-    use askhava_messaging::api::Language;
+    use laftly_messaging::api::Language;
     let key = SecretString::from("fake-t823-chat-session".to_owned());
     let phone = SecretString::from(number.to_owned());
     let raw = SecretString::from(words.to_owned());
@@ -691,7 +691,7 @@ async fn page(db: &mut PgConnection, p: Page, words: &str, minute: i64) -> Vec<&
         received_at: at(minute),
     };
     let raw = SecretString::from(words.to_owned());
-    let (turn, _) = askhava_intake::api::web_dispatch_rendered(
+    let (turn, _) = laftly_intake::api::web_dispatch_rendered(
         db,
         (p.session, p.req),
         (
@@ -716,7 +716,7 @@ async fn page_outbox(db: &mut PgConnection, p: Page) -> i64 {
 }
 
 /// D-6101, D-6325 L07: timing and address misses use the same policy on the verified page.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_46_page_timing_and_address_misses(mut db: Db) {
     setup(&mut db, false).await;
     let p = open_web(&mut db, "+19285550126", DOOR).await;
@@ -757,13 +757,13 @@ async fn td_int_46_page_timing_and_address_misses(mut db: Db) {
         ["name_address_miss_second=miss"]
     );
     let card = page(&mut db, p, "Zelda 12 Test St", 14).await;
-    assert!(card.contains(&askhava_intake::api::CARD_SHOWN_TEMPLATE));
+    assert!(card.contains(&laftly_intake::api::CARD_SHOWN_TEMPLATE));
     assert_eq!(answers(&mut db, p.req, "address_contact").await.len(), 1);
     assert_eq!(page_outbox(&mut db, p).await, baseline);
 }
 
 /// D-6101: page choice defaults to Regular on the second miss, without sending carrier text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_04_page_choice_misses(mut db: Db) {
     setup(&mut db, false).await;
     let p = open_web(&mut db, "+19285550127", DOOR).await;
@@ -805,7 +805,7 @@ async fn observe_outbox(db: &mut PgConnection) {
 }
 
 /// TD-INT-20 first carrier text into a verified web-only request must record consent before age stop.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_20_first_sms_into_web_request_stops_child(mut db: Db) {
     let (her, old, job) = connected_job(&mut db, "+19285550125").await;
     sqlx::query("UPDATE intake.conversation SET closed_at=to_timestamp($2) WHERE id=$1")
@@ -817,14 +817,14 @@ async fn td_int_20_first_sms_into_web_request_stops_child(mut db: Db) {
     let p = open_web(&mut db, "+19285550125", "my sink leaks").await;
     assert_eq!(her, p.her);
     assert_ne!(old, p.req);
-    let records = askhava_intake::api::consent_records(&mut db, p.req)
+    let records = laftly_intake::api::consent_records(&mut db, p.req)
         .await
         .expect("consent");
     assert_eq!(records.len(), 1);
     assert_eq!(records[0].channel, "web_chat");
     assert_eq!(records[0].web_chat_session, Some(p.session));
     due_control(&mut db, her, job, 4).await;
-    let records = askhava_intake::api::consent_records(&mut db, p.req)
+    let records = laftly_intake::api::consent_records(&mut db, p.req)
         .await
         .expect("consent");
     assert_eq!(records.len(), 1);
@@ -853,7 +853,7 @@ async fn td_int_20_first_sms_into_web_request_stops_child(mut db: Db) {
         .await
         .expect("consent count");
     assert_eq!(after, before + 1);
-    let records = askhava_intake::api::consent_records(&mut db, p.req)
+    let records = laftly_intake::api::consent_records(&mut db, p.req)
         .await
         .expect("consent");
     assert_eq!(records.iter().filter(|r| r.channel == "sms").count(), 1);
@@ -875,7 +875,7 @@ async fn td_int_20_first_sms_into_web_request_stops_child(mut db: Db) {
 }
 
 /// A hazard reply and a held reply are not address misses; SAFE repeats the address question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_42_safe_does_not_consume_address_misses(mut db: Db) {
     setup(&mut db, false).await;
     let c = real_contact(&mut db, "+19285550124").await;

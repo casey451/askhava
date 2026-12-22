@@ -7,7 +7,7 @@
 
 use std::collections::BTreeSet;
 
-use askhava_ops::api::Actor;
+use laftly_ops::api::Actor;
 use jiff::Timestamp;
 use sqlx::types::Uuid;
 
@@ -171,7 +171,7 @@ async fn active_business(db: &mut Db, after_hours: bool, town: &str, category: &
 
 /// TD-BIZ-02 (BIZ-005, BIZ-006, BIZ-008, BIZ-009): the ticks and the insurance answer are stored
 /// as given; insurance No never pauses (D-061); a pause keeps its reason and a resume clears it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_02_ticks_insurance_and_pause_are_stored(mut db: Db) {
     let id = active_business(&mut db, false, "lake_havasu_city", "hvac_repair").await;
     let ticks = Ticks {
@@ -239,7 +239,7 @@ async fn td_biz_02_ticks_insurance_and_pause_are_stored(mut db: Db) {
 
 /// TD-BIZ-02 (BIZ-009, BIZ-003, BIZ-021): waitlist opens to pending; a flagged sign-up waits in
 /// needs review until approval with the code and the match; removed is final.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_02_waitlist_review_and_removed(mut db: Db) {
     let id = create(&mut db, true, at(0)).await.expect("create");
     assert_eq!(
@@ -279,7 +279,7 @@ async fn td_biz_02_waitlist_review_and_removed(mut db: Db) {
 
 /// BIZ-007, D-491: `night_count` counts the active businesses with the after-hours tick in the
 /// trade and town; untick, other town, other trade and paused businesses do not count.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn night_count_counts_active_after_hours_businesses(mut db: Db) {
     active_business(&mut db, true, "lake_havasu_city", "hvac_repair").await;
     active_business(&mut db, false, "lake_havasu_city", "hvac_repair").await;
@@ -306,10 +306,10 @@ async fn night_count_counts_active_after_hours_businesses(mut db: Db) {
 }
 
 /// BIZ-009: the app role cannot delete a business row; removal is a status (postgres brain P5).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_app_role_cannot_delete_a_business(mut db: Db) {
     create(&mut db, false, at(0)).await.expect("create");
-    sqlx::query!("SET ROLE askhava_app")
+    sqlx::query!("SET ROLE laftly_app")
         .execute(&mut *db)
         .await
         .expect("role");
@@ -333,7 +333,7 @@ async fn cover(db: &mut Db, business: Uuid, now: Timestamp) -> Acting {
 }
 
 /// BIZ-007: both settings paths require cover. A preference edit cannot clear a suspension.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn after_hours_requires_cover_on_both_settings_paths(mut db: Db) {
     let id = active_business(&mut db, false, "lake_havasu_city", "hvac_repair").await;
     let actor = Actor::Business(id);
@@ -379,7 +379,7 @@ async fn enable_nights(db: &mut Db, id: Uuid, now: Timestamp) {
 }
 
 /// INT-033: a suspended tick and one whose coverage has expired remain stored but never count.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn night_count_excludes_expired_and_suspended_ticks(mut db: Db) {
     let (category, town) = ("hvac_repair", "lake_havasu_city");
     let now = Timestamp::now();

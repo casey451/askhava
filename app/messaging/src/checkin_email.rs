@@ -12,7 +12,7 @@
 //! `send_email` sends it and reads her address from the vault then.
 
 use askama::Template;
-use askhava_adapters::api::IdempotencyKey;
+use laftly_adapters::api::IdempotencyKey;
 use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::PgConnection;
@@ -70,7 +70,7 @@ pub fn answer_label(language: Language, answer: &str) -> &'static str {
     if language == Language::Es { es } else { en }
 }
 
-/// The secret for email keys and Ask Hava LLC's checked postal line for the footer (SEC-028).
+/// The secret for email keys and Laftly LLC's checked postal line for the footer (SEC-028).
 pub struct CheckInSender {
     secret: SecretString,
     postal: String,
@@ -304,7 +304,7 @@ mod tests {
         }
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_txt_31_one_email_per_contact_job_and_day(pool: sqlx::PgPool) {
         let mut db = pool.acquire().await.expect("db");
         let contact = Uuid::from_u128(0x0123_4567_89ab_cdef);

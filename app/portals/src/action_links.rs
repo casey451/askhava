@@ -30,10 +30,10 @@
 //! the "already used" page (`action_done.html`) a repeated press of most kinds shows.
 
 use askama::Template;
-use askhava_businesses::api::rules::next;
-use askhava_businesses::api::{Event, Roles, business as business_record, members};
-use askhava_core::api::brand;
-use askhava_picks::api::{HoldAsk, hold_allowed};
+use laftly_businesses::api::rules::next;
+use laftly_businesses::api::{Event, Roles, business as business_record, members};
+use laftly_core::api::brand;
+use laftly_picks::api::{HoldAsk, hold_allowed};
 use axum_extra::extract::cookie::CookieJar;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
@@ -681,7 +681,7 @@ pub fn session_may(principal: &BusinessPrincipal, kind: ActionKind, business: Uu
     principal.business == business && roles.is_some_and(|r| kind.allowed(principal.owner, r))
 }
 
-/// How an email reply to an Ask Hava email is handled (BIZ-032, BIZ-038, TXT-037): never as a
+/// How an email reply to an Laftly email is handled (BIZ-032, BIZ-038, TXT-037): never as a
 /// command, only as the automatic reply, a help request or the latest charge's details.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EmailReply {

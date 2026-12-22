@@ -9,7 +9,7 @@
 //! vault's key set lacks one; the server and the worker run it once at start and refuse to start
 //! on a failure, so nothing is texted (fail closed). A process with no vault skips it.
 
-use askhava_privacy::api::Vault;
+use laftly_privacy::api::Vault;
 use sqlx::PgConnection;
 use thiserror::Error;
 

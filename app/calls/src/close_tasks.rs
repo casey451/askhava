@@ -10,7 +10,7 @@
 //! queues the next one a day later, keyed by its run day, so a run that fails for good never ends
 //! the chain and a restart's seed never doubles it (as `jobs`' purge sweep, D-2641).
 
-use askhava_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue};
+use laftly_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue};
 use jiff::{SignedDuration, Timestamp};
 use serde_json::json;
 use sqlx::PgPool;

@@ -7,7 +7,7 @@
 //! `messaging` for the email. [`receipt_for`] reads one charge, for its business only, from the
 //! FEE-042 evidence record: one pick, one charge, one receipt line (FEE-053).
 
-use askhava_core::api::{NewTask, enqueue};
+use laftly_core::api::{NewTask, enqueue};
 use jiff::Timestamp;
 use serde_json::json;
 use sqlx::PgConnection;

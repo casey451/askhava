@@ -392,7 +392,7 @@ WORD_FAILS = (
     "A referral network.", "A referral service.", "This business isn't good enough for this job.",
     "This business did not meet our standards.", "This business failed our review.",
     "Poor-quality work is not allowed.", "We negotiate the price for you.", "{brand} will suggest a price.",
-    "We round the quote.", "Ask Hava sends your request.", "AskHava sends your request.",
+    "We round the quote.", "Laftly sends your request.", "Laftly sends your request.",
     "Havasu Home Quotes sends your request.", "{brand} Inc. runs the service.", "{brand}, Inc. runs the service.",
     "The fee is $45.", "Recurring jobs count as 2 months.",
 )

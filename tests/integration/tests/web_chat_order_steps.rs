@@ -1,12 +1,12 @@
 //! T858, TD-INT-30 (INT-043, D-446), D-5989, D-6091, D-6101, D-5997, D-5848. Fake data only.
-use askhava_intake::api::TextIn;
-use askhava_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings, UNDER_18_TEMPLATE};
-use askhava_intake::api::{
+use laftly_intake::api::TextIn;
+use laftly_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings, UNDER_18_TEMPLATE};
+use laftly_intake::api::{
     ChatError, ChatIn, ChatSettings, Checked, CodeStep, IntakeError, PageReply, WebTurn,
     chat_message, check_code_replay, send_code, start_chat, web_dispatch,
 };
-use askhava_messaging::api::Language;
-use askhava_privacy::api::Vault;
+use laftly_messaging::api::Language;
+use laftly_privacy::api::Vault;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
@@ -34,7 +34,7 @@ fn secret() -> SecretString {
 /// Fake vault.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x31), &key(0x32), &url).expect("vault")
 }
 
@@ -206,22 +206,22 @@ async fn markers(db: &mut PgConnection, id: Uuid, question: &str) -> i64 {
 }
 const ANSWERS: &str = "SELECT count(*) FROM intake.intake_answer WHERE conversation_id = $1";
 const SESSION: &str = "SELECT count(*) FROM intake.web_chat_session WHERE id = $1";
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Acting, Checks, EMERGENCY_YES_LIFE, Event, JobTypeChoice, add_owner, apply, create,
     record_alert_answer, request_welcome, save_business_name, send_emergency_test, set_after_hours,
     set_emergency_emails, set_job_types, set_towns, welcome_sent,
 };
-use askhava_catalog::api::load_embedded;
-use askhava_intake::api::rules::NAME_ADDRESS_TEMPLATE;
-use askhava_intake::api::{
+use laftly_catalog::api::load_embedded;
+use laftly_intake::api::rules::NAME_ADDRESS_TEMPLATE;
+use laftly_intake::api::{
     CHOICE_TEMPLATE, CONCEPT_OFFER_TEMPLATE, COUNT_MANY_TEMPLATE, ChatStep,
     EMERGENCY_RELEASED_KIND, HOW_SOON_TEMPLATE, LOOK_ASK_TEMPLATE, LOOK_DESCRIBE_TEMPLATE,
     NIGHT_MANY_TEMPLATE, PHOTO_ASK_TEMPLATE, Path, Step, TRADE_QUESTION_TEMPLATE,
     ZIP_QUESTION_TEMPLATE, web_chat_order,
 };
-use askhava_integration::set_app_role;
-use askhava_licensing::api::{ROC_HEADER, import_city_list, import_roc_list};
-use askhava_ops::api::Actor;
+use laftly_integration::set_app_role;
+use laftly_licensing::api::{ROC_HEADER, import_city_list, import_roc_list};
+use laftly_ops::api::Actor;
 use jiff::civil::date;
 use std::collections::BTreeSet;
 const TOWN: &str = "lake_havasu_city";
@@ -316,7 +316,7 @@ async fn setup(db: &mut PgConnection, night: bool, plumbing: bool) {
     }
     business(db, 0, night, plumbing).await;
     business(db, 1, night, plumbing).await;
-    set_app_role(db).await.expect("SET ROLE askhava_app");
+    set_app_role(db).await.expect("SET ROLE laftly_app");
 }
 
 /// Request `id`'s stored answers to the questions named like `like`, as "question=choice", oldest
@@ -479,7 +479,7 @@ async fn done(db: &mut PgConnection, x: Open, base: i64) {
     assert_eq!(outbox(db).await, base);
 }
 /// TD-INT-30 (INT-043, D-446): regular web order.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_30_regular_runs_the_web_column_in_order(mut db: Db) {
     let (x, n, base, mut seen) = ready(&mut db, false).await;
     record(&mut db, x, "2", n, &mut seen).await;
@@ -534,17 +534,17 @@ async fn urgent(db: &mut PgConnection, emergency: bool) {
     done(db, x, base).await;
 }
 /// TD-INT-30 (INT-043, D-446): urgent but regular.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_30_urgent_regular_runs_the_web_column_in_order(mut db: Db) {
     urgent(&mut db, false).await;
 }
 /// TD-INT-30 (INT-043, D-446): release before the first bank question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_30_emergency_releases_before_the_questions(mut db: Db) {
     urgent(&mut db, true).await;
 }
 /// TD-INT-30 (INT-043, D-446): night SAFE hold before choice.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_30_night_with_safe_runs_the_web_column_in_order(mut db: Db) {
     let (x, n, base, mut seen) = ready(&mut db, true).await;
     record(&mut db, x, "I smell gas", n, &mut seen).await;
@@ -560,7 +560,7 @@ async fn td_int_30_night_with_safe_runs_the_web_column_in_order(mut db: Db) {
     done(&mut db, x, base).await;
 }
 /// TD-INT-30 (INT-043, D-446): painting's look questions follow photo skip.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_30_design_category_asks_the_look_questions(mut db: Db) {
     let (x, n, base, mut seen) = ready(&mut db, false).await;
     sqlx::query("UPDATE intake.intake_answer SET choice='painting' WHERE conversation_id=$1 AND question_id='trade_reading'")
@@ -624,10 +624,10 @@ fn td_int_30_any_swap_fails() {
     }
 }
 /// D-5997: every page reply while held starts with the actual safety template words.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_hold_every_reply_starts_with_the_int_004_words(mut db: Db) {
     let (x, n, base, mut seen) = ready(&mut db, false).await;
-    let expected = askhava_messaging::api::render(SAFETY_TEMPLATE, Language::En, false, &[])
+    let expected = laftly_messaging::api::render(SAFETY_TEMPLATE, Language::En, false, &[])
         .expect("safety render")
         .body;
     let hold = dispatch(&mut db, x, "I smell gas", n).await.expect("hold");
@@ -654,7 +654,7 @@ async fn page_hold_every_reply_starts_with_the_int_004_words(mut db: Db) {
     assert_eq!(outbox(&mut db).await, base);
 }
 /// D-6091: age stop below 13 removes request data and the page session within the same turn.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_under_13_stop_forgets_the_session_in_the_turn(mut db: Db) {
     let (x, n, base, _) = ready(&mut db, false).await;
     assert_eq!(send(&mut db, x, "I'm 12", n).await, [UNDER_18_TEMPLATE]);
@@ -681,14 +681,14 @@ async fn page_under_13_stop_forgets_the_session_in_the_turn(mut db: Db) {
         .expect("stopped screen");
     assert!(matches!(
         answer,
-        askhava_intake::api::ChatAnswer::Shown(UNDER_18_TEMPLATE, _)
+        laftly_intake::api::ChatAnswer::Shown(UNDER_18_TEMPLATE, _)
     ));
     assert_eq!(count(&mut db,"SELECT count(*) FROM intake.web_chat_session WHERE id=$1 AND contact_id IS NULL AND conversation_id IS NULL",session).await,1);
     assert_eq!(count(&mut db, ANSWERS, x.request).await, 0);
     assert_eq!(outbox(&mut db).await, base);
 }
 /// D-6091: ages 13–17 close the request but retain the session.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_under_18_stop_keeps_the_session(mut db: Db) {
     let (x, n, base, _) = ready(&mut db, false).await;
     assert_eq!(send(&mut db, x, "I'm 15", n).await, [UNDER_18_TEMPLATE]);
@@ -713,7 +713,7 @@ async fn retry(db: &mut PgConnection, x: Open, words: &str, minute: i64, expecte
     assert_eq!(count(db, ANSWERS, x.request).await, before);
 }
 /// D-6091: retries at timing, photo and name/address boundaries do not store answers.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_retry_reshows_the_current_question_and_stores_nothing(mut db: Db) {
     let (x, n, base, _) = ready(&mut db, false).await;
     retry(&mut db, x, "2", n, TRADE_QUESTION_TEMPLATE).await;
@@ -751,7 +751,7 @@ async fn conflicting_consent(db: &mut PgConnection, x: Open, insert: bool) {
     set_app_role(db).await.expect("app role");
 }
 /// D-6091: failed render rolls back the turn and retry writes one marker.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_failed_render_rolls_back_and_asks_once(mut db: Db) {
     let (x, n, base, _) = ready(&mut db, false).await;
     for (i, words) in ["2", "door repair", "1", "not sure"].iter().enumerate() {
@@ -774,7 +774,7 @@ async fn page_failed_render_rolls_back_and_asks_once(mut db: Db) {
     assert_eq!(outbox(&mut db).await, base);
 }
 /// D-6101: unreadable timing and choice re-show the same question without storing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_unusable_timing_or_choice_reply_asks_again(mut db: Db) {
     let (x, n, base, _) = ready(&mut db, false).await;
     assert_eq!(send(&mut db, x, "soonish", n).await, [HOW_SOON_TEMPLATE]);
@@ -786,7 +786,7 @@ async fn page_unusable_timing_or_choice_reply_asks_again(mut db: Db) {
 }
 
 /// D-6305 I05: fail on the final page-turn marker, after the bank answer and photo marker.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_late_failure_rolls_back_answer_and_photo_marker(mut db: Db) {
     let (x, n, base, _) = ready(&mut db, false).await;
     for (i, words) in ["2", "door repair", "1", "not sure"].iter().enumerate() {
@@ -832,9 +832,9 @@ async fn page_late_failure_rolls_back_answer_and_photo_marker(mut db: Db) {
 }
 
 /// INT-049, D-6091: a stale ZIP POST and a SAFE re-show cannot restore the single re-ask.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_zip_retry_and_safe_preserve_single_reask(mut db: Db) {
-    use askhava_intake::api::ZIP_AGAIN_TEMPLATE;
+    use laftly_intake::api::ZIP_AGAIN_TEMPLATE;
     setup(&mut db, false, false).await;
     let (x, shown) = open(&mut db, 1, DOOR, 0).await;
     assert_eq!(templates(&shown), [ZIP_QUESTION_TEMPLATE]);
@@ -856,7 +856,7 @@ async fn page_zip_retry_and_safe_preserve_single_reask(mut db: Db) {
 }
 
 /// INT-044: an empty or Unicode-whitespace page reply is not a photo skip.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_blank_photo_reply_does_not_advance(mut db: Db) {
     let (x, n, base, mut seen) = ready(&mut db, false).await;
     record(&mut db, x, "2", n, &mut seen).await;
@@ -875,10 +875,10 @@ async fn page_blank_photo_reply_does_not_advance(mut db: Db) {
 
 /// INT-032, D-1020: the first SMS can accept a page offer only if no later
 /// page reply has consumed it. The offer-producing page marker itself is exempt.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn split_after_page_to_sms_handoff(mut db: Db) {
-    use askhava_intake::api::rules::CONSENT_TEMPLATE;
-    use askhava_intake::api::{RawReply, Reply, ZIP_AGAIN_TEMPLATE, receive_raw_reply};
+    use laftly_intake::api::rules::CONSENT_TEMPLATE;
+    use laftly_intake::api::{RawReply, Reply, ZIP_AGAIN_TEMPLATE, receive_raw_reply};
 
     setup(&mut db, false, false).await;
     for (k, words, consumed) in [

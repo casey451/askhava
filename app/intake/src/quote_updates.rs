@@ -34,13 +34,13 @@
 
 use std::sync::Arc;
 
-use askhava_core::api::{Claimed, HandlerError, NewTask, enqueue};
-use askhava_jobs::api::{current, job_number, lock_for_quote_change};
-use askhava_messaging::api::{
+use laftly_core::api::{Claimed, HandlerError, NewTask, enqueue};
+use laftly_jobs::api::{current, job_number, lock_for_quote_change};
+use laftly_messaging::api::{
     Exemption, Language, NewText, Relation, enqueue_exempt, last_quote_text, queue_update_email,
     untold_first_quote_email,
 };
-use askhava_quotes::api::{
+use laftly_quotes::api::{
     COUNT_UPDATE_KIND, Counts, Notice, Reader, Sent, notice_for, sent_count, shown_quotes,
     update_text,
 };
@@ -342,7 +342,7 @@ async fn send(
         By::Text(Some(e)) => enqueue_exempt(&mut *tx, &keys.outbox, &new, e)
             .await
             .map(Some),
-        By::Text(None) => askhava_messaging::api::enqueue(&mut *tx, &keys.outbox, &new)
+        By::Text(None) => laftly_messaging::api::enqueue(&mut *tx, &keys.outbox, &new)
             .await
             .map(Some),
         By::Email => queue_update_email(&mut *tx, &keys.outbox, &new).await,

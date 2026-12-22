@@ -2,14 +2,14 @@
 //! CON-020, SEC-025; D-328, D-352, D-380, D-462). The test emergency email is TD-BIZ-24's (T150).
 //! All IDs and addresses are fake.
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Acting, EmailCheck, InboxAnswer, PICK_ALERT_YES_LIFE, Roles, SAMPLE_CARD_KIND,
     SAMPLE_PICK_KIND, add_member, add_owner, business, create, email_check, offer_sample_pick,
     queue_pick_retests, record_inbox_answer, record_ok_reply, record_pick_alert, sample_card_words,
     sample_pick_words, send_sample_card, send_sample_pick,
 };
-use askhava_core::api::{add_business_minutes, brand};
-use askhava_portals::api::{
+use laftly_core::api::{add_business_minutes, brand};
+use laftly_portals::api::{
     BUSINESS_SESSION_LIFE, BusinessPrincipal, CookieJar, HELP_REQUEST_KIND, LAST_STEP_LINE,
     MailApp, NO_EMAIL_LINE, PICK_DND_LINE, PICK_SKIP_LINE, REPLY_RECEIVED, Realm,
     SAMPLE_PICK_TITLE, StepList, business_principal, email_check_page, sample_pick_on_open,
@@ -82,7 +82,7 @@ async fn principal(db: &mut PgConnection, who: Acting) -> BusinessPrincipal {
 /// IDs only, its words are fake and say it is not a real job in both languages; the resend is the
 /// same call; activation never waits on it and it is no job card (the sender's FROM is
 /// `messaging`'s, D-1987).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_18_the_sample_card_comes_from_the_real_sender(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let [owner, ..] = team(&mut db).await;
@@ -133,7 +133,7 @@ async fn td_biz_18_the_sample_card_comes_from_the_real_sender(pool: PgPool) {
 /// TD-BIZ-18 (BIZ-042): the screen holds the Spam line and a resend; Spam, Promotions or Not yet
 /// show that mail app's steps, Inbox shows none; the last step and its per-app guide (Gmail's
 /// Primary tab) always show; a team member at first sign-in gets the same screen.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_18_answers_show_the_mail_apps_steps(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let [owner, billing, _] = team(&mut db).await;
@@ -171,7 +171,7 @@ async fn td_biz_18_answers_show_the_mail_apps_steps(pool: PgPool) {
 
 /// TD-BIZ-18 (BIZ-042, BIZ-038, D-352): an OK reply shows "Reply received", runs no command and
 /// opens no help request.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_18_an_ok_reply_is_shown_and_never_a_command(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let [owner, ..] = team(&mut db).await;
@@ -209,7 +209,7 @@ fn every_step_has_its_help_page_and_check_date() {
 /// TD-BIZ-28 (BIZ-042, D-462): the sample pick step shows the first time an owner or "Confirm
 /// and billing" person opens a real job card, never again, never to "Cards and quotes" only and
 /// not during sign-up; it holds the Do Not Disturb line and the "Skip this" line.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_28_the_sample_pick_shows_on_the_first_real_card(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let [owner, billing, cards] = team(&mut db).await;
@@ -242,7 +242,7 @@ async fn td_biz_28_the_sample_pick_shows_on_the_first_real_card(pool: PgPool) {
 
 /// TD-BIZ-28 (BIZ-042, D-380): the sample pick goes with a Confirm-by time; a Yes lasts 90 days,
 /// then one re-test email; a No keeps no Yes; nothing changes the account.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_28_a_yes_lasts_ninety_days_then_a_retest(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let [owner, billing, cards] = team(&mut db).await;
@@ -363,7 +363,7 @@ async fn assert_retest_progress(db: &mut PgConnection, completed: u128) {
 
 /// BIZ-042, L-2760: failure on the second page leaves its Yes available
 /// for retry without rolling back or duplicating the first page.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_retests_commit_each_batch_and_resume_after_failure(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     due_owners(&mut db).await;

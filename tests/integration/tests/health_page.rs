@@ -13,9 +13,9 @@
 
 use std::collections::BTreeSet;
 
-use askhava_core::api::{DEFAULT_SPOT_CHECK_EVERY_DAYS, MAX_SPOT_CHECK_EVERY_DAYS, Settings};
-use askhava_integration::set_app_role;
-use askhava_portals::api::{
+use laftly_core::api::{DEFAULT_SPOT_CHECK_EVERY_DAYS, MAX_SPOT_CHECK_EVERY_DAYS, Settings};
+use laftly_integration::set_app_role;
+use laftly_portals::api::{
     AccountIds, DEFAULT_QUOTED_WITHIN, HealthInputs, OwnerToolError, SecretLine,
     UPTIME_HISTORY_URL, owner_health_page,
 };
@@ -25,7 +25,7 @@ use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
-/// A fake 32-character secret value set as `ASKHAVA_STRIPE_SECRET_KEY`; nothing on the page may reveal it.
+/// A fake 32-character secret value set as `LAFTLY_STRIPE_SECRET_KEY`; nothing on the page may reveal it.
 const SENTINEL: &str = "sk_test_FAKE_SENTINEL_value_0042";
 
 /// The page's "now": Friday Nov 20, 2026, noon in Arizona.
@@ -211,8 +211,8 @@ fn inputs() -> HealthInputs {
         web_up_for: SignedDuration::from_mins(2 * 1440 + 3 * 60 + 4),
         worker_up: true,
         secrets: vec![
-            line("ASKHAVA_STRIPE_SECRET_KEY", false),
-            line("ASKHAVA_TWILIO_AUTH_TOKEN", true),
+            line("LAFTLY_STRIPE_SECRET_KEY", false),
+            line("LAFTLY_TWILIO_AUTH_TOKEN", true),
         ],
         accounts: AccountIds {
             twilio_account_sid: Some("ACfake0000000000000000000000000000".to_owned()),
@@ -226,7 +226,7 @@ fn inputs() -> HealthInputs {
 /// Renders the page as the app role.
 async fn render(pool: &PgPool, inputs: &HealthInputs) -> String {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     let now: Timestamp = NOW.parse().expect("now");
     owner_health_page(&mut conn, inputs, now)
         .await
@@ -240,7 +240,7 @@ async fn page(pool: &PgPool) -> (String, BTreeSet<Uuid>) {
 }
 
 /// TD-OPS-02, TD-OPS-12, TD-OPS-10: every OPS-008 figure from planted rows, no business-call rate.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_02_the_page_shows_every_ops_008_figure(pool: PgPool) {
     let (html, _) = page(&pool).await;
     for want in [
@@ -267,8 +267,8 @@ async fn td_ops_02_the_page_shows_every_ops_008_figure(pool: PgPool) {
         "Stripe account ID</dt><dd>acct_fake000000",
         "Resend sending domain</dt><dd>mail.example.test",
         "Storage bucket</dt><dd>Not set",
-        "ASKHAVA_STRIPE_SECRET_KEY</th><td>Yes</td><td>Yes</td><td>No</td>",
-        "ASKHAVA_TWILIO_AUTH_TOKEN</th><td>Yes</td><td>Yes</td><td>Yes</td>",
+        "LAFTLY_STRIPE_SECRET_KEY</th><td>Yes</td><td>Yes</td><td>No</td>",
+        "LAFTLY_TWILIO_AUTH_TOKEN</th><td>Yes</td><td>Yes</td><td>Yes</td>",
     ] {
         assert!(html.contains(want), "missing {want:?}");
     }
@@ -277,7 +277,7 @@ async fn td_ops_02_the_page_shows_every_ops_008_figure(pool: PgPool) {
 }
 
 /// OPS-009, TD-OPS-02: the spot-check shows 10 distinct cards, each from the last 30 days.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn ops_009_spot_check_shows_ten_distinct_cards_of_the_month(pool: PgPool) {
     let (html, inside) = page(&pool).await;
     let shown: BTreeSet<Uuid> = html
@@ -292,7 +292,7 @@ async fn ops_009_spot_check_shows_ten_distinct_cards_of_the_month(pool: PgPool) 
 
 /// OPS-009, D-4626: an empty window says there is nothing to check; a window of 3 cards shows
 /// all 3 as every card of the window, never "10".
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn ops_009_spot_check_words_a_window_of_fewer_than_ten_cards(pool: PgPool) {
     let html = render(&pool, &inputs()).await;
     assert!(
@@ -314,16 +314,16 @@ async fn ops_009_spot_check_words_a_window_of_fewer_than_ten_cards(pool: PgPool)
 
 /// TD-OPS-02, SEC-002, D-492: a sentinel secret read through `Settings::from_pairs` reaches the
 /// page only as its name and three flags; its value, length and hash appear nowhere.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_sentinel_secrets_value_length_and_hash_appear_nowhere(pool: PgPool) {
     let settings = Settings::from_pairs(
         [
-            ("ASKHAVA_APP_ENV", "dev"),
+            ("LAFTLY_APP_ENV", "dev"),
             (
-                "ASKHAVA_DATABASE_URL",
+                "LAFTLY_DATABASE_URL",
                 "postgres://fake:fake@localhost/fake",
             ),
-            ("ASKHAVA_STRIPE_SECRET_KEY", SENTINEL),
+            ("LAFTLY_STRIPE_SECRET_KEY", SENTINEL),
         ]
         .map(|(k, v)| (k.to_owned(), v.to_owned())),
     )
@@ -331,7 +331,7 @@ async fn a_sentinel_secrets_value_length_and_hash_appear_nowhere(pool: PgPool) {
     let key = settings.stripe_secret_key().expect("the sentinel is read");
     assert_eq!(key.expose_secret(), SENTINEL);
     let line = SecretLine {
-        name: "ASKHAVA_STRIPE_SECRET_KEY".to_owned(),
+        name: "LAFTLY_STRIPE_SECRET_KEY".to_owned(),
         present: true,
         parsed: true,
         env_matched: key.expose_secret().starts_with("sk_test_"),
@@ -356,7 +356,7 @@ async fn a_sentinel_secrets_value_length_and_hash_appear_nowhere(pool: PgPool) {
         .nth(1)
         .and_then(|t| t.split("</table>").next())
         .expect("secrets table");
-    assert!(table.contains("ASKHAVA_STRIPE_SECRET_KEY</th><td>Yes</td><td>Yes</td><td>Yes</td>"));
+    assert!(table.contains("LAFTLY_STRIPE_SECRET_KEY</th><td>Yes</td><td>Yes</td><td>Yes</td>"));
     assert_eq!(SENTINEL.len(), 32);
     assert!(!table.contains("32"), "the length shows: {table}");
     assert!(!html.to_lowercase().contains("length"));
@@ -367,13 +367,13 @@ async fn a_sentinel_secrets_value_length_and_hash_appear_nowhere(pool: PgPool) {
 fn the_spot_check_cadence_is_a_typed_setting() {
     let parse = |days: Option<&str>| {
         let mut pairs = vec![
-            ("ASKHAVA_APP_ENV".to_owned(), "dev".to_owned()),
+            ("LAFTLY_APP_ENV".to_owned(), "dev".to_owned()),
             (
-                "ASKHAVA_DATABASE_URL".to_owned(),
+                "LAFTLY_DATABASE_URL".to_owned(),
                 "postgres://fake@localhost/fake".to_owned(),
             ),
         ];
-        pairs.extend(days.map(|d| ("ASKHAVA_SPOT_CHECK_EVERY_DAYS".to_owned(), d.to_owned())));
+        pairs.extend(days.map(|d| ("LAFTLY_SPOT_CHECK_EVERY_DAYS".to_owned(), d.to_owned())));
         Settings::from_pairs(pairs)
     };
     let unset = parse(None).expect("default");
@@ -386,7 +386,7 @@ fn the_spot_check_cadence_is_a_typed_setting() {
     for bad in ["0", "abc", &(max + 1).to_string(), &u32::MAX.to_string()] {
         let err = parse(Some(bad)).expect_err(bad).to_string();
         assert!(
-            err.contains("ASKHAVA_SPOT_CHECK_EVERY_DAYS") && !err.contains(bad),
+            err.contains("LAFTLY_SPOT_CHECK_EVERY_DAYS") && !err.contains(bad),
             "{err}"
         );
     }
@@ -394,7 +394,7 @@ fn the_spot_check_cadence_is_a_typed_setting() {
 
 /// OPS-009, L-0352: even the largest accepted lookback renders. Direct
 /// callers passing invalid windows get a refusal before any card reads.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn ops_009_spot_check_respects_the_supported_range(pool: PgPool) {
     let mut report = inputs();
     let max = MAX_SPOT_CHECK_EVERY_DAYS;
@@ -474,7 +474,7 @@ fn assert_group_windows(title: &str, labels: &[&str]) {
 
 /// L-0356, OPS-008: a weekly heading never covers a day or month figure, each
 /// texts-and-emails and quote-timing figure names its window, and planted values stay.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn l_0356_each_health_group_names_its_figures_windows(pool: PgPool) {
     let (html, _) = page(&pool).await;
     for want in [

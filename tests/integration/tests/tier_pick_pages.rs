@@ -6,20 +6,20 @@
 
 use std::sync::Arc;
 
-use askhava_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
-use askhava_core::api::{IdSecret, ManualClock};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
-use askhava_jobs::api::quote_token::issue;
-use askhava_jobs::api::{JobStatus, move_to, record_job_facts};
-use askhava_ops::api::Actor;
-use askhava_payments::api::{Fee, Tier, pick_fee};
-use askhava_picks::api::ChosenTier;
-use askhava_portals::api::{
+use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_core::api::{IdSecret, ManualClock};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
+use laftly_jobs::api::quote_token::issue;
+use laftly_jobs::api::{JobStatus, move_to, record_job_facts};
+use laftly_ops::api::Actor;
+use laftly_payments::api::{Fee, Tier, pick_fee};
+use laftly_picks::api::ChosenTier;
+use laftly_portals::api::{
     ConfirmFacts, PRE_SESSION_COOKIE, PickCodeKeys, confirm_page_with_tier, pick_flow_routes,
     quote_page_routes,
 };
-use askhava_privacy::api::{NewContact, Vault, store_contact};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
@@ -45,7 +45,7 @@ fn ts(s: &str) -> Timestamp {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x44), &key(0x40), &url).expect("vault")
 }
 
@@ -98,7 +98,7 @@ impl Page {
 
     /// Posts `pairs` to `/q/<token><tail>` as the browser would, keeping a package cookie set.
     async fn post(&mut self, tail: &str, pairs: &[(&str, &str)]) -> (StatusCode, String) {
-        let csrf: String = Sha256::digest(format!("askhava.csrf.pre\0{COOKIE}").as_bytes())
+        let csrf: String = Sha256::digest(format!("laftly.csrf.pre\0{COOKIE}").as_bytes())
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect();
@@ -110,8 +110,8 @@ impl Page {
             cookies.push_str(&format!("; {tier}"));
         }
         let request = Request::post(format!("/q/{}{tail}", self.token))
-            .header(header::HOST, "askhava.test")
-            .header(header::ORIGIN, "https://askhava.test")
+            .header(header::HOST, "laftly.test")
+            .header(header::ORIGIN, "https://laftly.test")
             .header("sec-fetch-site", "same-origin")
             .header(header::COOKIE, cookies)
             .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
@@ -128,7 +128,7 @@ impl Page {
     /// The quote page as she sees it, with `query`.
     async fn quote_page(&self, query: &str) -> String {
         let request = Request::get(format!("/q/{}{query}", self.token))
-            .header(header::HOST, "askhava.test")
+            .header(header::HOST, "laftly.test")
             .body(Body::empty())
             .expect("request");
         read(self.app.clone().oneshot(request).await.expect("response"))
@@ -178,7 +178,7 @@ async fn ready(db: &mut PgConnection) -> (Uuid, String) {
     let Ok(Opened::Created(job)) = begin_job(db, &start).await else {
         panic!("a new job");
     };
-    askhava_catalog::api::load_embedded(db)
+    laftly_catalog::api::load_embedded(db)
         .await
         .expect("catalog");
     let kinds = ["leak repair".to_owned()];
@@ -280,7 +280,7 @@ fn assert_choose_error_summary(shown: &str) {
 /// TD-FEE-70 (PICK-053): quote #1's Pick offers its three packages, none preselected; the firm
 /// quote #2 offers none. No package, a forged one or one the business changed since is the card
 /// again with its error, and no pick is stored.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_70_no_or_stale_package_shows_the_choices_and_stores_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (job, token) = ready(&mut db).await;
@@ -337,7 +337,7 @@ async fn td_fee_70_no_or_stale_package_shows_the_choices_and_stores_nothing(pool
 
 /// TD-FEE-70 (PICK-053, PICK-021): picking package 2 (Plus, $800) stores it on the pick with the
 /// $75 introduction fee by job size, and the Confirm page shows that package with the fee basis.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_70_package_two_reaches_the_confirm_page(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (job, token) = ready(&mut db).await;
@@ -386,7 +386,7 @@ async fn td_fee_70_package_two_reaches_the_confirm_page(pool: PgPool) {
 
 /// PICK-053, D-3645, L-0516: malformed duplicates do not clear the last
 /// numeric package prompt. The second quote is firm and has no packages.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn package_prompt_ignores_malformed_duplicate_choices(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (job, token) = ready(&mut db).await;

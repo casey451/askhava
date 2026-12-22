@@ -8,8 +8,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use askhava_catalog::api::load_embedded;
-use askhava_licensing::api::{RECORD_HEADER, import_roc_list};
+use laftly_catalog::api::load_embedded;
+use laftly_licensing::api::{RECORD_HEADER, import_roc_list};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
@@ -62,7 +62,7 @@ async fn fake_stripe(calls: Arc<AtomicUsize>) -> String {
 
 /// A new `file://` license directory and its one ROC record file (D-2954).
 fn record_dir() -> (PathBuf, PathBuf) {
-    let base = std::env::temp_dir().join(format!("askhava-again-{}", sqlx::types::Uuid::new_v4()));
+    let base = std::env::temp_dir().join(format!("laftly-again-{}", sqlx::types::Uuid::new_v4()));
     let list = base.join("record").join("roc");
     std::fs::create_dir_all(&list).expect("dir");
     let record = list.join("ROC100001");
@@ -80,31 +80,31 @@ async fn world(pool: PgPool) -> World {
     let customers = Arc::new(AtomicUsize::new(0));
     let stripe = fake_stripe(Arc::clone(&customers)).await;
     let pairs = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
         (
-            "ASKHAVA_ID_SECRET",
+            "LAFTLY_ID_SECRET",
             "test-only-id-secret-not-a-real-key-3318",
         ),
         ("VAULT_KEY", SEAL),
         ("VAULT_INDEX_KEY", INDEX),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
-        ("ASKHAVA_STRIPE_WEBHOOK_SECRET", "whsec_fake_value_3318"),
-        ("ASKHAVA_STRIPE_SECRET_KEY", "sk_test_fake_value_3318"),
-        ("ASKHAVA_STRIPE_ACCOUNT_ID", "acct_testfake"),
-        ("ASKHAVA_STRIPE_BASE_URL", stripe.as_str()),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_STRIPE_WEBHOOK_SECRET", "whsec_fake_value_3318"),
+        ("LAFTLY_STRIPE_SECRET_KEY", "sk_test_fake_value_3318"),
+        ("LAFTLY_STRIPE_ACCOUNT_ID", "acct_testfake"),
+        ("LAFTLY_STRIPE_BASE_URL", stripe.as_str()),
         (
-            "ASKHAVA_LICENSE_BASE_URL",
+            "LAFTLY_LICENSE_BASE_URL",
             &format!("file://{}", base.display()),
         ),
     ]
@@ -138,7 +138,7 @@ async fn answer(app: &Router, request: Request<Body>) -> (StatusCode, Vec<String
 
 impl World {
     async fn browser(&self) -> Browser {
-        let request = Request::get("/b/signup").header(header::HOST, "askhava.test");
+        let request = Request::get("/b/signup").header(header::HOST, "laftly.test");
         let request = request.body(Body::empty()).expect("request");
         let (_, cookies, html) = answer(&self.app, request).await;
         let hidden = |name: &str| {
@@ -178,7 +178,7 @@ impl World {
         let fields = b.fields.iter().chain(&typed);
         let body: Vec<String> = fields.map(|(k, v)| format!("{k}={}", enc(v))).collect();
         let request = Request::post("/b/signup/start")
-            .header(header::HOST, "askhava.test")
+            .header(header::HOST, "laftly.test")
             .header("sec-fetch-site", "same-origin")
             .header(header::COOKIE, &b.cookies)
             .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
@@ -217,7 +217,7 @@ impl World {
 }
 
 /// The same form again, by letter case and spaces too, keeps the one sign-up and shows its step.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn l3318_the_same_form_again_keeps_one_sign_up(pool: PgPool) {
     let w = world(pool).await;
     let mut b = w.browser().await;
@@ -236,7 +236,7 @@ async fn l3318_the_same_form_again_keeps_one_sign_up(pool: PgPool) {
 }
 
 /// D-1725: one address may own several businesses; a corrected license number is not dropped.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn l3318_another_name_or_license_signs_up_again(pool: PgPool) {
     let w = world(pool).await;
     let mut b = w.browser().await;
@@ -250,7 +250,7 @@ async fn l3318_another_name_or_license_signs_up_again(pool: PgPool) {
 }
 
 /// SEC-019: without the binding cookie nothing says this browser made the earlier sign-up.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn l3318_a_browser_with_no_binding_signs_up_again(pool: PgPool) {
     let w = world(pool).await;
     for made in [1, 2] {
@@ -265,7 +265,7 @@ async fn l3318_a_browser_with_no_binding_signs_up_again(pool: PgPool) {
 
 /// BIZ-016, LIC-008: a first post whose record could not be read recorded no match; the same form
 /// again records it from the stored license check, a failed check staying failed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn l3318_an_unread_record_is_matched_by_the_stored_check(pool: PgPool) {
     let w = world(pool).await;
     let good = std::fs::read(&w.record).expect("record");
@@ -286,7 +286,7 @@ async fn l3318_an_unread_record_is_matched_by_the_stored_check(pool: PgPool) {
 }
 
 /// D-7412: a failed read is an error, never "not the same", and stores nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn l3318_a_failed_read_stores_nothing(pool: PgPool) {
     let w = world(pool).await;
     let mut b = w.browser().await;
@@ -300,7 +300,7 @@ async fn l3318_a_failed_read_stores_nothing(pool: PgPool) {
 
 /// LIC-047, D-7581: the first post's pest attestation could not be stored; the identical retry
 /// signs up again and stores the number. An agency number on the form signs up again too.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn l3318_a_retry_stores_the_pest_number_the_first_post_lost(pool: PgPool) {
     let w = world(pool).await;
     let pest = [

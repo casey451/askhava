@@ -4,14 +4,14 @@
 
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
-use askhava_businesses::api::{add_owner, create};
-use askhava_core::api::{Claimed, Clock, brand};
-use askhava_messaging::api::{
+use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
+use laftly_businesses::api::{add_owner, create};
+use laftly_core::api::{Claimed, Clock, brand};
+use laftly_messaging::api::{
     Audience, DailyLimit, EMAIL_DUE_KIND, EmailClass, EmailDrain, Language, MailboxKind, NewEmail,
     Notice, PostalAddress, Recipient, queue_email, run_email_due,
 };
-use askhava_privacy::api::{NewContact, Vault, mailbox_for, store_contact};
+use laftly_privacy::api::{NewContact, Vault, mailbox_for, store_contact};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
@@ -74,7 +74,7 @@ fn secret(value: &str) -> SecretString {
 
 fn vault() -> Arc<Vault> {
     let key = |b: u8| secret(&format!("1:{}", STANDARD.encode([b; 32])));
-    let url = secret("postgres://askhava_app@db.invalid/askhava");
+    let url = secret("postgres://laftly_app@db.invalid/laftly");
     Arc::new(Vault::new(&key(0x51), &key(0x61), &url).expect("vault"))
 }
 
@@ -185,7 +185,7 @@ fn check(delivery: &Delivery, words: &str, html_words: &str) {
 }
 
 /// The two recipients each receive only their own notice, even when enqueue and drain are repeated.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn owner_replies_reach_both_addresses_once(pool: PgPool) {
     let vault = vault();
     let mail = Mail::default();
@@ -235,7 +235,7 @@ async fn owner_replies_reach_both_addresses_once(pool: PgPool) {
 
 /// A11Y-034, D-7291: a Spanish recipient gets the Spanish subject and opening, as in the text
 /// version (`portals::owner_help::reply_body`), inside `<html lang="es">`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_spanish_recipient_gets_the_spanish_reply_email(pool: PgPool) {
     let vault = vault();
     let mail = Mail::default();

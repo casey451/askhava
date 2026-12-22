@@ -1,4 +1,4 @@
-# askhava-quotes: who receives each job card, the cards and the quotes
+# laftly-quotes: who receives each job card, the cards and the quotes
 
 ## Purpose
 The layer-5 crate that decides who receives each job card, and later holds the cards and the quotes (`docs/architecture.md` section 3).

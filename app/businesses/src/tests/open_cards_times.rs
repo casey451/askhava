@@ -29,7 +29,7 @@ fn card_022_at_most_two_times_and_a_repeat_counts_once() {
 }
 
 /// CARD-022, D-492: each person keeps their own times; another business's member is refused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn card_022_times_are_stored_per_person(mut db: Db) {
     let business = create(&mut db, false, at(0)).await.expect("business");
     let owner = add_owner(&mut db, business, Uuid::from_u128(0xc1), at(0))

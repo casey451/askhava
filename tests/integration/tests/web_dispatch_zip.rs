@@ -1,14 +1,14 @@
 //! T864; INT-043, INT-022, INT-016, INT-017, INT-002, INT-038, PRIV-008, TXT-034; D-5848, D-6036, D-6091; TD-AI-30 (the EDIT-state case, AI-003, AI-020, D-6689). Fake data only.
-use askhava_intake::api::rules::NAME_ADDRESS_TEMPLATE;
-use askhava_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings, UNDER_18_TEMPLATE};
-use askhava_intake::api::{
+use laftly_intake::api::rules::NAME_ADDRESS_TEMPLATE;
+use laftly_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings, UNDER_18_TEMPLATE};
+use laftly_intake::api::{
     CARD_EDIT_TEMPLATE, CARD_SHOWN_TEMPLATE, ChatError, ChatIn, ChatSettings, Checked, CodeStep,
     IntakeError, PageReply, RawReply, WebTurn, chat_message, check_code_replay, send_code,
     start_chat, web_dispatch, web_dispatch_rendered,
 };
-use askhava_intake::api::{TextIn, receive_text};
-use askhava_messaging::api::Language;
-use askhava_privacy::api::{InboundWords, Vault, read_inbound_for};
+use laftly_intake::api::{TextIn, receive_text};
+use laftly_messaging::api::Language;
+use laftly_privacy::api::{InboundWords, Vault, read_inbound_for};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
@@ -36,7 +36,7 @@ fn secret() -> SecretString {
 /// Fake vault.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x31), &key(0x32), &url).expect("vault")
 }
 
@@ -201,20 +201,20 @@ const CONSENT: &str = "SELECT count(*) FROM intake.consent_record WHERE web_chat
 const SESSION: &str = "SELECT count(*) FROM intake.web_chat_session WHERE id = $1";
 const MARKER: &str = "SELECT count(*) FROM intake.web_chat_session WHERE id = $1 AND contact_id IS NULL AND age_stopped";
 const PROPERTY: &str = "SELECT count(*) FROM intake.property WHERE contact_id = $1";
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
     set_job_types, set_towns, welcome_sent,
 };
-use askhava_catalog::api::load_embedded;
-use askhava_intake::api::{
+use laftly_catalog::api::load_embedded;
+use laftly_intake::api::{
     COUNT_MANY_TEMPLATE, HOW_SOON_TEMPLATE, NOT_COVERED_TEMPLATE, OUT_OF_AREA_TEMPLATE,
     TRADE_ASK_TEMPLATE, WEB_DESCRIBE_AGAIN_TEMPLATE, WHICH_FITS_TEMPLATE, ZIP_AGAIN_TEMPLATE,
     ZIP_QUESTION_TEMPLATE,
 };
-use askhava_integration::set_app_role;
-use askhava_licensing::api::{ROC_HEADER, import_city_list, import_roc_list};
-use askhava_ops::api::Actor;
-use askhava_privacy::api::{NewContact, store_contact};
+use laftly_integration::set_app_role;
+use laftly_licensing::api::{ROC_HEADER, import_city_list, import_roc_list};
+use laftly_ops::api::Actor;
+use laftly_privacy::api::{NewContact, store_contact};
 use jiff::civil::date;
 use std::collections::BTreeSet;
 const TOWN: &str = "lake_havasu_city";
@@ -237,7 +237,7 @@ async fn setup(db: &mut PgConnection, businesses: &[(bool, (&str, &str))]) {
     for (n, (handyman, ticked)) in businesses.iter().enumerate() {
         business(db, n, *handyman, *ticked).await;
     }
-    set_app_role(db).await.expect("SET ROLE askhava_app");
+    set_app_role(db).await.expect("SET ROLE laftly_app");
 }
 
 /// The `n`th active, welcomed business serving the town, ticking `ticked`: a handyman matched on
@@ -299,7 +299,7 @@ async fn closed(db: &mut PgConnection, x: Open) -> bool {
 }
 
 /// Steps 4–5, kept once and no new homeowner outbox rows.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn replayed_job_reaches_the_coverage_line_on_the_page_with_no_new_outbox_rows(mut db: Db) {
     setup(&mut db, &PLUMBERS).await;
     let (x, shown) = open(&mut db, 1, SINK, 0).await;
@@ -323,7 +323,7 @@ async fn replayed_job_reaches_the_coverage_line_on_the_page_with_no_new_outbox_r
     assert_eq!(outbox(&mut db).await, base);
 }
 /// Area refusal closes only the request and leaves no property or texts.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_out_of_area_zip_closes_with_its_page_reply(mut db: Db) {
     setup(&mut db, &PLUMBERS).await;
     let (x, _) = open(&mut db, 2, SINK, 0).await;
@@ -338,7 +338,7 @@ async fn an_out_of_area_zip_closes_with_its_page_reply(mut db: Db) {
     assert_eq!(outbox(&mut db).await, base);
 }
 /// Invalid ZIP asks again once, then waits without outbox writes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn no_zip_is_asked_again_once_on_the_page_then_waits(mut db: Db) {
     setup(&mut db, &PLUMBERS).await;
     let (x, _) = open(&mut db, 3, SINK, 0).await;
@@ -349,7 +349,7 @@ async fn no_zip_is_asked_again_once_on_the_page_then_waits(mut db: Db) {
     assert_eq!(outbox(&mut db).await, base);
 }
 /// Disabled trade receives the not-covered line, not a queue entry.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_trade_not_open_gets_the_not_covered_line_on_the_page(mut db: Db) {
     disabled_handyman(&mut db).await;
     let (x, _) = open(&mut db, 4, "my front door is sticking badly", 0).await;
@@ -374,7 +374,7 @@ async fn disabled_handyman(db: &mut PgConnection) {
 
 /// INT-043, INT-049, L-1778: the code check starts at minute 7 but finishes after the
 /// previous request stores a ZIP and closes at minute 8. Neither timestamp proves ownership.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_late_zip_from_the_previous_request_does_not_advance_the_new_one(mut db: Db) {
     disabled_handyman(&mut db).await;
     let (old, _) = open(&mut db, 17, "my front door is sticking badly", 0).await;
@@ -415,7 +415,7 @@ async fn a_late_zip_from_the_previous_request_does_not_advance_the_new_one(mut d
 
 /// INT-049: a request already at the trade question before the property link existed
 /// must not restart the ZIP step when the homeowner replies.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_preexisting_trade_question_resumes_without_a_property_link(mut db: Db) {
     setup(&mut db, &PLUMBERS).await;
     let (x, _) = open(&mut db, 5, "it is broken", 0).await;
@@ -433,7 +433,7 @@ async fn a_preexisting_trade_question_resumes_without_a_property_link(mut db: Db
 
 /// Missing trade gets the question, a trade-only answer gets the job-type question (INT-040), then a
 /// count without retaining vague words.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn no_trade_read_gets_trade_ask_then_the_answer_reaches_the_count(mut db: Db) {
     setup(&mut db, &PLUMBERS).await;
     let (x, shown) = open(&mut db, 5, "it is broken", 0).await;
@@ -449,7 +449,7 @@ async fn no_trade_read_gets_trade_ask_then_the_answer_reaches_the_count(mut db: 
     assert_eq!(outbox(&mut db).await, base);
 }
 /// Candidate choice precedes coverage.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn which_fits_is_asked_on_the_page_before_the_count(mut db: Db) {
     setup(&mut db, &HANDYMEN).await;
     let (x, _) = open(&mut db, 6, "I need a handyman for a few things", 0).await;
@@ -462,7 +462,7 @@ async fn which_fits_is_asked_on_the_page_before_the_count(mut db: Db) {
     assert_eq!(outbox(&mut db).await, base);
 }
 /// Another session or sender is refused before any mutation.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn another_session_an_sms_request_or_another_contact_gets_unknown_request(mut db: Db) {
     setup(&mut db, &PLUMBERS).await;
     let (x, _) = open(&mut db, 7, SINK, 0).await;
@@ -527,7 +527,7 @@ async fn another_session_an_sms_request_or_another_contact_gets_unknown_request(
     assert_eq!(outbox(&mut db).await, sms_base);
 }
 /// A vault name is scrubbed and repeated code POST retains only one description.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_replayed_description_is_scrubbed_and_kept_once(mut db: Db) {
     setup(&mut db, &PLUMBERS).await;
     let _ = store_contact(
@@ -582,7 +582,7 @@ async fn contact_addresses(db: &mut PgConnection, contact: Uuid) -> String {
 }
 
 /// A replayed emergency must not persist job words or stated names.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_stated_name_and_a_cued_address_in_a_911_replay_persist_nothing(mut db: Db) {
     setup(&mut db, &PLUMBERS).await;
     for (k, words) in [
@@ -654,7 +654,7 @@ async fn a_stated_name_and_a_cued_address_in_a_911_replay_persist_nothing(mut db
     // T862 is merged; architecture.md documents the conversation_email table.
 }
 /// Stated ages stop before opening; a third-person age does not.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_forged_age_line_opens_no_request(mut db: Db) {
     setup(&mut db, &PLUMBERS).await;
     let base = outbox(&mut db).await;
@@ -684,7 +684,7 @@ async fn a_forged_age_line_opens_no_request(mut db: Db) {
     assert_eq!(templates(&shown), [ZIP_QUESTION_TEMPLATE]);
 }
 /// A failed description write rolls back the opening; the same code can retry.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_failure_after_the_open_leaves_no_request_and_the_retry_replays(mut db: Db) {
     setup(&mut db, &PLUMBERS).await;
     let session = pending(&mut db, 16, SINK, 0).await;
@@ -740,18 +740,18 @@ async fn a_failure_after_the_open_leaves_no_request_and_the_retry_replays(mut db
     assert_eq!(outbox(&mut db).await, base);
 }
 /// A new browser attached to an existing request must not replay a second description.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_attach_path_replays_nothing(db: Db) {
     attach_with_replay(db, "my roof leaks").await;
 }
 
 /// INT-038, CON-010, D-6036: forged stop words are ignored on an attachment.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn attach_ignores_forged_age(db: Db) {
     attach_with_replay(db, "I am 12 years old").await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn attach_ignores_forged_stop(db: Db) {
     attach_with_replay(db, "STOP").await;
 }
@@ -819,7 +819,7 @@ async fn attach_with_replay(mut db: Db, words: &str) {
     assert_eq!(outbox(&mut db).await, base);
 }
 /// Empty normalized replay asks for a description rather than opening a job from stale words.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_missing_empty_or_over_cap_said_gets_one_description_request(mut db: Db) {
     setup(&mut db, &PLUMBERS).await;
     let long = "a".repeat(2001);
@@ -842,7 +842,7 @@ async fn a_missing_empty_or_over_cap_said_gets_one_description_request(mut db: D
 }
 
 /// Already verified must not inspect forged replay or change consent/persistence.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn already_verified_ignores_forged_replay(mut db: Db) {
     setup(&mut db, &PLUMBERS).await;
     let (x, _) = open(&mut db, 23, SINK, 0).await;
@@ -863,7 +863,7 @@ async fn already_verified_ignores_forged_replay(mut db: Db) {
 /// D-6036 (pre-review finding 1): the attach precheck is a cross-session fence. A code POST with
 /// a forged under-13 line waits on the homeowner row while another transaction holds it and
 /// reopens her request; once that commits, the POST attaches to it and stops nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_request_reopened_while_the_code_post_waits_is_attached_not_stopped(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     setup(&mut db, &PLUMBERS).await;
@@ -1010,7 +1010,7 @@ async fn stored(db: &mut PgConnection, request: Uuid) -> String {
 /// TD-AI-30 (AI-003, AI-020, INT-041; D-6689): in the card's EDIT state a later turn naming her
 /// vault name and a name she stated earlier ("my name is Dana") is kept with both names removed;
 /// no stored row holds either name, and no homeowner text is queued.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_edit_turn_keeps_her_words_without_her_vault_or_stated_name(mut db: Db) {
     setup(&mut db, &HANDYMEN).await;
     let (x, _) = open(&mut db, 66, "my front door is sticking badly", 0).await;

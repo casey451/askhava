@@ -1,4 +1,4 @@
-# Ask Hava intake question bank (LIC-040, INT-039, D-394). Fake data only.
+# Laftly intake question bank (LIC-040, INT-039, D-394). Fake data only.
 #
 # Checked by scripts/check_catalog.py. One versioned set per category that can be switched on:
 # 3 to 8 questions in the order that most improves a business's ability to quote. Every

@@ -6,14 +6,14 @@
 //! `TwilioConfig::from_settings`, and gives connected jobs their numbers with
 //! `calls::api::assign_number`, then reads `calls.number_pool`, `ops.alert` and `ops.audit_log`.
 
-use askhava_adapters::api::{DEFAULT_POOL_SIZE, MaskedPool, TwilioConfig};
-use askhava_calls::api::{
+use laftly_adapters::api::{DEFAULT_POOL_SIZE, MaskedPool, TwilioConfig};
+use laftly_calls::api::{
     ASSIGNED_ACTION, AutomatedCall, CallGate, CallsError, Connected, Line, POOL_ALERT,
     SAFETY_NOT_DIALABLE_ALERT, assign_number, automated_call_gate,
 };
-use askhava_core::api::Settings;
-use askhava_messaging::api::{RevokeChannel, suppress};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
+use laftly_core::api::Settings;
+use laftly_messaging::api::{RevokeChannel, suppress};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
@@ -44,15 +44,15 @@ fn numbers(n: usize) -> String {
 /// The Twilio settings pairs with `extra` added; the pool size is unset unless `extra` sets it.
 fn pairs(extra: &[(&str, &str)]) -> Vec<(String, String)> {
     let mut all = vec![
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
     ];
@@ -76,15 +76,15 @@ fn pool(n: usize) -> MaskedPool {
     let size = n.to_string();
     let list = numbers(n);
     config(&[
-        ("ASKHAVA_MASKED_POOL_SIZE", size.as_str()),
-        ("ASKHAVA_MASKED_NUMBERS", list.as_str()),
+        ("LAFTLY_MASKED_POOL_SIZE", size.as_str()),
+        ("LAFTLY_MASKED_NUMBERS", list.as_str()),
     ])
     .expect("pool")
 }
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x54), &key(0x64), &url).expect("vault")
 }
 
@@ -130,10 +130,10 @@ async fn alerts(db: &mut PgConnection, kind: &str) -> i64 {
 fn td_call_01_the_pool_setting_starts_at_10() {
     assert_eq!(DEFAULT_POOL_SIZE, 10);
     let ten = numbers(10);
-    let default = config(&[("ASKHAVA_MASKED_NUMBERS", ten.as_str())]).expect("ten");
+    let default = config(&[("LAFTLY_MASKED_NUMBERS", ten.as_str())]).expect("ten");
     assert_eq!(default.numbers().len(), 10);
     let eleven = numbers(11);
-    assert!(config(&[("ASKHAVA_MASKED_NUMBERS", eleven.as_str())]).is_none());
+    assert!(config(&[("LAFTLY_MASKED_NUMBERS", eleven.as_str())]).is_none());
     assert_eq!(pool(3).numbers().len(), 3);
 }
 
@@ -169,7 +169,7 @@ fn td_call_01_the_voice_adapter_has_no_buy_number_method() {
 /// TD-CALL-01 (CALL-001, CALL-002): a connected job gets a pool number that is neither side's own
 /// phone, the same line again on a repeat call, and one audit row; a repeat call naming another
 /// business or another homeowner is refused, never handed the open line.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_01_each_connected_job_gets_a_pool_number_neither_sides_own(db: PgPool) {
     let mut db = db.acquire().await.expect("connection");
     let pool = pool(10);
@@ -206,7 +206,7 @@ async fn td_call_01_each_connected_job_gets_a_pool_number_neither_sides_own(db: 
 
 /// TD-CALL-01 (CALL-017, D-077): a job gets a number no other open line of the same homeowner or
 /// of the same business uses while one is free.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_01_same_homeowner_or_business_gets_another_number(db: PgPool) {
     let mut db = db.acquire().await.expect("connection");
     let pool = pool(3);
@@ -227,7 +227,7 @@ async fn td_call_01_same_homeowner_or_business_gets_another_number(db: PgPool) {
 /// TD-CALL-01 (CALL-017, CALL-004, D-077, D-231): with no free number the job shares one, marked
 /// for PIN routing, and one pool alert is raised; while it is open no second one is; a later
 /// assignment that finds a free number ends it, so the next shortage alerts again.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_01_an_exhausted_pool_shares_with_pin_routing_and_alerts_once(db: PgPool) {
     let mut db = db.acquire().await.expect("connection");
     let pool = pool(2);
@@ -261,7 +261,7 @@ async fn td_call_01_an_exhausted_pool_shares_with_pin_routing_and_alerts_once(db
 
 /// TD-CALL-01 (CALL-017): two jobs of one homeowner connected at once never take the same number
 /// while two are free (the assignment holds one lock).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_01_two_jobs_at_once_get_two_numbers(db: PgPool) {
     let pool = pool(2);
     let her = Uuid::new_v4();
@@ -279,14 +279,14 @@ async fn td_call_01_two_jobs_at_once_get_two_numbers(db: PgPool) {
 
 /// D-1520, D-1679 (TD-SEC-34's calls case): the app role may close a line but never change its
 /// number or remove it, and a pool alert row is append-only.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_01_lines_keep_their_number_and_alerts_are_append_only(db: PgPool) {
     let mut db = db.acquire().await.expect("connection");
     let pool = pool(1);
     let her = Uuid::new_v4();
     give(&mut db, &pool, job(her, Uuid::new_v4())).await;
     give(&mut db, &pool, job(her, Uuid::new_v4())).await;
-    sqlx::query("SET ROLE askhava_app")
+    sqlx::query("SET ROLE laftly_app")
         .execute(&mut *db)
         .await
         .expect("role");
@@ -311,7 +311,7 @@ async fn td_call_01_lines_keep_their_number_and_alerts_are_append_only(db: PgPoo
 /// TD-CON-28's T076 case (CON-035, CALL-014, CALL-022, D-1681): after an opt-out no safety call
 /// and no code call she did not ask for on screen may dial her number; one she just asked for may.
 /// A gate that skipped the list check would answer `Dial` and turn this red.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_28_no_automated_call_after_an_opt_out(db: PgPool) {
     let mut db = db.acquire().await.expect("connection");
     let her = contact(&mut db, HER_PHONE).await;
@@ -346,7 +346,7 @@ async fn td_con_28_no_automated_call_after_an_opt_out(db: PgPool) {
 /// table is one `messaging` never texts, so no automated call dials it; a safety call answered
 /// `NotDialable` raises one High alert about the contact instead of failing silently, a code call
 /// raises none.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_28_an_untextable_number_is_not_dialled_and_a_safety_call_alerts(db: PgPool) {
     let mut db = db.acquire().await.expect("connection");
     let her = contact(&mut db, UNTABLED_PHONE).await;

@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use askhava_core::api::{
+use laftly_core::api::{
     Lease, ManualClock, NewTask, Outcome, Registry, TIMED_OUT, WorkerId, claim, enqueue,
 };
 use jiff::{SignedDuration, Timestamp};
@@ -11,7 +11,7 @@ use tokio::sync::{mpsc, oneshot};
 
 /// Hold the only connection through the deadline. The handler must be dropped
 /// while renewal is blocked, even though recording the failure also needs SQL.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn renewal_cannot_delay_handler_timeout(opts: PgPoolOptions, conn: PgConnectOptions) {
     let pool = opts
         .max_connections(1)

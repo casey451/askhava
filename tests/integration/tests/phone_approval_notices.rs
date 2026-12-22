@@ -7,15 +7,15 @@
 //! `businesses.phone_linked` owner email, keyed by the number's `number_set_at`, the owner's own
 //! change none. Fake numbers only (555-01xx) and fake IDs.
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Acting, Checks, Event, NoticeChannel, PHONE_LINKED_KIND, Roles, SenderLink, TeamError,
     add_member, add_owner, apply, approve_phone, change_phone_at, create, link_phone, reject_phone,
     request_welcome, set_notice_channel, waiting_phones, welcome_sent,
 };
-use askhava_messaging::api::{OutboxError, sender_add};
-use askhava_ops::api::Actor;
-use askhava_privacy::api::Vault;
-use askhava_quotes::api::{CardNotice, queue_card_notice};
+use laftly_messaging::api::{OutboxError, sender_add};
+use laftly_ops::api::Actor;
+use laftly_privacy::api::Vault;
+use laftly_quotes::api::{CardNotice, queue_card_notice};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
@@ -45,7 +45,7 @@ impl SenderLink for Directory {
 
 fn directory() -> Directory {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Directory(Vault::new(&key(0x55), &key(0x65), &url).expect("vault"))
 }
 
@@ -126,7 +126,7 @@ async fn card(db: &mut PgConnection, business: Uuid, job: u128) -> (Value, Value
 
 /// TD-BIZ-53 (BIZ-033, BIZ-019, BIZ-037): a waiting phone gets no job card text and its member,
 /// with no other phone, gets the email; once approved it gets the text; a declined one never does.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_53_card_texts_only_approved_phones(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let dir = directory();
@@ -181,7 +181,7 @@ async fn owner_emails(db: &mut PgConnection, line: Uuid) -> Vec<Value> {
 /// TD-BIZ-53 (BIZ-033): a member's link queues one owner email; the member's later number change
 /// a second, carrying the new `number_set_at`; the same change repeated in one transaction no
 /// third; the owner's own change none.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_53_each_member_number_emails_the_owner(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let dir = directory();

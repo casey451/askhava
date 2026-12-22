@@ -20,5 +20,5 @@ CREATE TABLE privacy.message_body (
 CREATE INDEX message_body_job_idx ON privacy.message_body (job_id);
 CREATE INDEX message_body_created_idx ON privacy.message_body (created_at);
 
-GRANT SELECT, INSERT, DELETE ON privacy.message_body TO askhava_app;
-REVOKE UPDATE, TRUNCATE ON privacy.message_body FROM askhava_app;
+GRANT SELECT, INSERT, DELETE ON privacy.message_body TO laftly_app;
+REVOKE UPDATE, TRUNCATE ON privacy.message_body FROM laftly_app;

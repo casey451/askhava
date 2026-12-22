@@ -3,7 +3,7 @@
 //! `payments`' (D-491): here only the format, the range an hourly quote stands for and what the
 //! form refuses. All amounts and words are made up.
 
-use askhava_licensing::api::{LicenseKind, QuoteRefusal};
+use laftly_licensing::api::{LicenseKind, QuoteRefusal};
 use jiff::Timestamp;
 use proptest::prelude::*;
 

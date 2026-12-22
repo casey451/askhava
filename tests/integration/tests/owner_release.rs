@@ -9,9 +9,9 @@
 //! the job's newest release is re-sent. PostgreSQL through `#[sqlx::test]`; fake IDs only, and no
 //! contact detail is seeded.
 
-use askhava_ops::api::Actor;
-use askhava_picks::api::{BUSINESS_NOTICE_KIND, RELEASE_RESEND_ACTION, resend_key};
-use askhava_portals::api::{
+use laftly_ops::api::Actor;
+use laftly_picks::api::{BUSINESS_NOTICE_KIND, RELEASE_RESEND_ACTION, resend_key};
+use laftly_portals::api::{
     CookieJar, OwnerAuth, OwnerToolError, ReleaseForm, ReleaseScreen, SecondFactor,
     bootstrap_owner, owner_release_resend, owner_sign_in,
 };
@@ -53,7 +53,7 @@ async fn signed_in(db: &mut PgConnection) -> CookieJar {
         .await
         .expect("secret");
     let code = totp_code(&secret, at(0));
-    let auth = OwnerAuth::new("askhava.test", "https://askhava.test").expect("relying party");
+    let auth = OwnerAuth::new("laftly.test", "https://laftly.test").expect("relying party");
     let factor = (PASSWORD, SecondFactor::Totp(&code));
     owner_sign_in(db, CookieJar::new(), factor, &auth, at(0))
         .await
@@ -62,7 +62,7 @@ async fn signed_in(db: &mut PgConnection) -> CookieJar {
 
 /// A fake business with an owner whose mailbox gets pick-and-release notices; the business ID.
 async fn business(db: &mut PgConnection) -> Uuid {
-    let id = askhava_businesses::api::create(db, false, at(0))
+    let id = laftly_businesses::api::create(db, false, at(0))
         .await
         .expect("business");
     sqlx::query(
@@ -79,10 +79,10 @@ async fn business(db: &mut PgConnection) -> Uuid {
 
 /// A new job and its number.
 async fn job(db: &mut PgConnection) -> (Uuid, i64) {
-    let job = askhava_jobs::api::create(db, at(0), false, Actor::System)
+    let job = laftly_jobs::api::create(db, at(0), false, Actor::System)
         .await
         .expect("job");
-    let number = askhava_jobs::api::job_number(db, job)
+    let number = laftly_jobs::api::job_number(db, job)
         .await
         .expect("number");
     (job, number)
@@ -142,7 +142,7 @@ async fn press(pool: &PgPool, jar: &CookieJar, job: &str, press: &str) -> Releas
         .expect("answered")
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_41_a_released_pick_is_resent_once_per_press_and_never_released_again(
     pool: PgPool,
 ) {
@@ -179,7 +179,7 @@ async fn td_pick_41_a_released_pick_is_resent_once_per_press_and_never_released_
     assert_eq!(count(&pool, RELEASES, None).await, 1);
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_41_a_pick_with_no_release_is_refused_in_every_state(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let jar = signed_in(&mut db).await;
@@ -226,7 +226,7 @@ async fn td_pick_41_a_pick_with_no_release_is_refused_in_every_state(pool: PgPoo
     assert_eq!(count(&pool, AUDITS, Some(RELEASE_RESEND_ACTION)).await, 0);
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_41_bad_input_and_a_signed_out_jar_queue_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let jar = signed_in(&mut db).await;
@@ -254,7 +254,7 @@ async fn td_pick_41_bad_input_and_a_signed_out_jar_queue_nothing(pool: PgPool) {
     assert_eq!(count(&pool, AUDITS, Some(RELEASE_RESEND_ACTION)).await, 0);
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_41_only_the_newest_release_of_a_job_is_resent(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let jar = signed_in(&mut db).await;

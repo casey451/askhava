@@ -5,7 +5,7 @@
 //! those RULINGS.md section 5 keeps at Under13.
 
 use crate::rules::{AgeStop, age_stop};
-use askhava_privacy::api::{CommonWords, Known, NameMemory, scrub};
+use laftly_privacy::api::{CommonWords, Known, NameMemory, scrub};
 
 const U13: Option<AgeStop> = Some(AgeStop::Under13);
 const U18: Option<AgeStop> = Some(AgeStop::Under18);

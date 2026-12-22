@@ -23,6 +23,6 @@ CREATE INDEX code_challenge_subject ON portals.code_challenge (purpose, subject_
 -- The app reads and opens challenges and updates only the try count and the used time; nothing
 -- is deleted by the app. The schema's default privileges grant table-wide UPDATE and DELETE, so
 -- both are revoked first and UPDATE is granted back on the two columns alone.
-REVOKE UPDATE, DELETE, TRUNCATE ON portals.code_challenge FROM askhava_app;
-GRANT SELECT, INSERT ON portals.code_challenge TO askhava_app;
-GRANT UPDATE (tries, used_at) ON portals.code_challenge TO askhava_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON portals.code_challenge FROM laftly_app;
+GRANT SELECT, INSERT ON portals.code_challenge TO laftly_app;
+GRANT UPDATE (tries, used_at) ON portals.code_challenge TO laftly_app;

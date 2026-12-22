@@ -12,11 +12,11 @@
 //! [`sent_count`] is CARD-019's N: the card holders whose card notice the email or texting
 //! provider accepted and that did not all hard-bounce (`messaging::api::card_notice_accepted`).
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     NoticePurpose, business_statement, may_get_cards, notice_recipients,
 };
-use askhava_core::api::{NewTask, brand, enqueue};
-use askhava_messaging::api::{BUSINESS_NOTICE_KIND, JOB_CARD_TEMPLATE, card_notice_accepted};
+use laftly_core::api::{NewTask, brand, enqueue};
+use laftly_messaging::api::{BUSINESS_NOTICE_KIND, JOB_CARD_TEMPLATE, card_notice_accepted};
 use jiff::Timestamp;
 use serde_json::{Value, json};
 use sqlx::PgConnection;

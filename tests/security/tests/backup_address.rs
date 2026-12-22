@@ -4,7 +4,7 @@
 //! told and every change is audit-logged (TD-BIZ-19, TD-SEC-17: BIZ-043, SEC-024, SEC-038). All IDs
 //! are fake.
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Acting, BACKUP_CHANGED_KIND, EmailCheckError, NoticePurpose, Roles, add_member, add_owner,
     backup_changed_words, confirm_backup, create, notice_addresses, record_step_up, remove_backup,
     remove_member, request_backup,
@@ -91,7 +91,7 @@ async fn to(db: &mut PgConnection, business: Uuid, purpose: NoticePurpose) -> Ve
 
 /// TD-SEC-17 (SEC-038, D-492): a backup change with no Verify code in the last 5 minutes is
 /// refused and logged; a 4-minute-old code works; at 5:01 it is refused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_17_a_backup_change_needs_a_code_from_the_last_five_minutes(pool: PgPool) {
     let (s, mut db) = (secret(), pool.acquire().await.expect("db"));
     let [owner, ..] = team(&mut db).await;
@@ -111,7 +111,7 @@ async fn td_sec_17_a_backup_change_needs_a_code_from_the_last_five_minutes(pool:
 /// backups get the pick at the same time as the main addresses, a "Cards and quotes" backup gets
 /// cards but never a release, account notices go to the main address alone, and the main
 /// address is told of the change, which is audit-logged.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_19_a_backup_gets_that_persons_notices_once_verified(pool: PgPool) {
     let (s, mut db) = (secret(), pool.acquire().await.expect("db"));
     let [owner, billing, cards] = team(&mut db).await;
@@ -166,7 +166,7 @@ async fn td_biz_19_a_backup_gets_that_persons_notices_once_verified(pool: PgPool
 
 /// TD-BIZ-19 (BIZ-043, SEC-024): another member's session cannot add or change a person's backup
 /// (refused and logged); the owner's can; a change keeps the old backup until the new is verified.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_19_only_that_person_or_the_owner_changes_it(pool: PgPool) {
     let (s, mut db) = (secret(), pool.acquire().await.expect("db"));
     let [owner, billing, cards] = team(&mut db).await;
@@ -192,7 +192,7 @@ async fn td_biz_19_only_that_person_or_the_owner_changes_it(pool: PgPool) {
 
 /// TD-BIZ-19 (BIZ-043, SEC-024): removing the backup or the member stops every notice to it; a
 /// removal tells the main address.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_19_removing_it_or_the_member_stops_it(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let [owner, billing, cards] = team(&mut db).await;
@@ -223,7 +223,7 @@ async fn td_biz_19_removing_it_or_the_member_stops_it(pool: PgPool) {
 
 /// TD-BIZ-19 (BIZ-043): a backup may not be the person's own main address or any current
 /// member's main address, so no notice lists one mailbox twice; nothing is stored.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_19_a_backup_is_never_a_main_address(pool: PgPool) {
     let (s, mut db) = (secret(), pool.acquire().await.expect("db"));
     let [owner, billing, cards] = team(&mut db).await;
@@ -268,7 +268,7 @@ async fn lock_waiters(pool: &PgPool, n: i64) -> bool {
 /// one transaction, so removing the acting member waits for the change already checked and never
 /// lands between the check and the write. The pending backup row is held so the change stops at
 /// its write; the removal must then queue behind it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_17_a_member_removal_waits_for_their_checked_backup_change(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let [owner, billing, _] = team(&mut db).await;
@@ -306,7 +306,7 @@ async fn td_sec_17_a_member_removal_waits_for_their_checked_backup_change(pool: 
 
 /// BIZ-043, L-2706: an owner's request must wait for the target's own
 /// uncommitted request, replace it, and leave only the second code pending.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn overlapping_backup_requests_leave_only_the_last_pending(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let [owner, billing, _] = team(&mut db).await;

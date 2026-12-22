@@ -25,9 +25,9 @@
 use std::future::Future;
 use std::sync::Arc;
 
-use askhava_adapters::api::EmailAdapter;
-use askhava_core::api::{Claimed, HandlerError, Ran, arizona_time, brand};
-use askhava_messaging::api::{EmailError, EmailSent, EmailTo, queue_account_email, send_email};
+use laftly_adapters::api::EmailAdapter;
+use laftly_core::api::{Claimed, HandlerError, Ran, arizona_time, brand};
+use laftly_messaging::api::{EmailError, EmailSent, EmailTo, queue_account_email, send_email};
 use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::Value;

@@ -12,7 +12,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use askhava_privacy::api::is_format;
+use laftly_privacy::api::is_format;
 use jiff::{SignedDuration, Timestamp, Zoned, civil::Date, tz::TimeZone};
 use serde_json::from_str;
 use sqlx::types::Uuid;

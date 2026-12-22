@@ -11,17 +11,17 @@
 
 use std::sync::Arc;
 
-use askhava_businesses::api::{create as create_business, save_business_name};
-use askhava_core::api::{IdSecret, LinkToken, ManualClock, brand};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{JobStart, Opened, begin_job, receive_text};
-use askhava_jobs::api::quote_token::issue;
-use askhava_jobs::api::{JobStatus, move_to, record_job_facts};
-use askhava_licensing::api::LicenseKind;
-use askhava_ops::api::Actor;
-use askhava_portals::api::{CARD_FALLBACK_NAME, quote_page_routes};
-use askhava_privacy::api::{Vault, mailbox_for, store_staff_phone};
-use askhava_quotes::api::{
+use laftly_businesses::api::{create as create_business, save_business_name};
+use laftly_core::api::{IdSecret, LinkToken, ManualClock, brand};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{JobStart, Opened, begin_job, receive_text};
+use laftly_jobs::api::quote_token::issue;
+use laftly_jobs::api::{JobStatus, move_to, record_job_facts};
+use laftly_licensing::api::LicenseKind;
+use laftly_ops::api::Actor;
+use laftly_portals::api::{CARD_FALLBACK_NAME, quote_page_routes};
+use laftly_privacy::api::{Vault, mailbox_for, store_staff_phone};
+use laftly_quotes::api::{
     DayPart, Format, Parts, Permit, Price, QuoteFacts, QuoteForm, QuoteRules, Spanish, Submitted,
     TripFee, parse_quote, submit_quote_with_facts,
 };
@@ -52,7 +52,7 @@ fn secret() -> SecretString {
 /// A request from fake homeowner `seed` opening a job of `category`, moved to Open.
 async fn open_job(db: &mut Db, seed: u128, category: &str) -> Uuid {
     let words = "my kitchen sink is leaking under the cabinet";
-    let first = askhava_intake::api::TextIn {
+    let first = laftly_intake::api::TextIn {
         inbox_id: Uuid::from_u128((0x393 << 64) + seed),
         contact: Uuid::from_u128(0x393_0000 + seed),
         inbound: Inbound {
@@ -76,7 +76,7 @@ async fn open_job(db: &mut Db, seed: u128, category: &str) -> Uuid {
     let Ok(Opened::Created(job)) = begin_job(db, &start).await else {
         panic!("a new job");
     };
-    askhava_catalog::api::load_embedded(db)
+    laftly_catalog::api::load_embedded(db)
         .await
         .expect("catalog");
     let types = ["sample job type".to_owned()];
@@ -147,7 +147,7 @@ async fn roc_license(db: &mut Db, id: Uuid) {
 /// Business `id`'s fake sealed email address and main phone (PICK-010: never on the page).
 async fn contacts(db: &mut Db, id: Uuid) {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid:5432/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid:5432/laftly".to_owned());
     let vault = Vault::new(&key(0x31), &key(0x41), &url).expect("vault keys");
     let mailbox = mailbox_for(db, &vault, "sample.pipes@example.com")
         .await
@@ -173,7 +173,7 @@ async fn page(pool: &PgPool, db: &mut Db, job: Uuid, query: &str) -> String {
     let token = token(db, job).await;
     let clock = Arc::new(ManualClock::new(at("03T12:00:00")));
     let request = Request::get(format!("/q/{}{query}", token.as_str()))
-        .header(header::HOST, "askhava.test")
+        .header(header::HOST, "laftly.test")
         .body(Body::empty())
         .expect("request");
     let response = quote_page_routes(pool.clone(), clock)
@@ -210,7 +210,7 @@ fn check_line() -> String {
 /// no review link and, off the city list, no city line; a no-license business shows the dated
 /// city line; the top sentence once, the check line once per card, no homeowner detail and no
 /// business phone or email address; a later Inactive check drops the ROC line (D-3646).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_62_roc_handyman_and_city_cards(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let job = open_job(&mut db, 1, "plumbing_repair").await;
@@ -308,7 +308,7 @@ async fn td_pick_62_roc_handyman_and_city_cards(pool: PgPool) {
 /// TD-PICK-62 (LIC-034, LIC-047): an inspector's card shows the Board's check line with its link;
 /// a pest attester's card shows the LIC-047 line with the Department's search and no check line,
 /// and no pest line once a homeowner's report paused it (D-3646).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_62_agency_and_pest_cards(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let inspection = open_job(&mut db, 2, "home_inspection").await;
@@ -356,7 +356,7 @@ async fn td_pick_62_agency_and_pest_cards(pool: PgPool) {
 /// Spanish card lines (ROC, fallback name, city, insurance) in a line list marked `lang="es"`,
 /// the LIC-024 line marked `lang="en"`, the Spanish check line once per card; a quote with no
 /// stored facts keeps the plain lines and its Pick button (D-3134).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_62_spanish_page_gives_spanish_lines(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let job = open_job(&mut db, 4, "plumbing_repair").await;

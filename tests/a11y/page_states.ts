@@ -309,7 +309,7 @@ function businessSql(extra: string): string {
 /**
  * Seeds a business portal state through psql: `state.sql` with a random session token's SHA256,
  * a mailbox ID, the address sealed for it in the keyed binary's vault format and a pick ID; returns
- * the route (its `{pick}` filled) with the `__Host-askhava-session` cookie, on the keyed binary when
+ * the route (its `{pick}` filled) with the `__Host-laftly-session` cookie, on the keyed binary when
  * `keyed` (the pages that read the vault, D-3674).
  */
 function portalSeed(keyed: boolean): (state: PageState) => Seeded {
@@ -325,7 +325,7 @@ function portalSeed(keyed: boolean): (state: PageState) => Seeded {
     const done = spawnSync("psql", [process.env.DATABASE_URL ?? "", "-v", "ON_ERROR_STOP=1", "-q", "-c", sql], { encoding: "utf8" });
     if (done.status !== 0) throw new Error(`seeding "${state.name}" failed: ${done.stderr}`);
     const path = state.route.replace("{pick}", pick);
-    return { url: keyed ? `${keyedUrl()}${path}` : path, cookies: [{ name: "__Host-askhava-session", value: token }] };
+    return { url: keyed ? `${keyedUrl()}${path}` : path, cookies: [{ name: "__Host-laftly-session", value: token }] };
   };
 }
 
@@ -902,7 +902,7 @@ function homeownerSeed(state: PageState): Seeded {
     .replaceAll(":street", seal("privacy.contact", "address", contact, "64 Example Way").toString("hex"));
   const done = spawnSync("psql", [process.env.DATABASE_URL ?? "", "-v", "ON_ERROR_STOP=1", "-q", "-c", sql], { encoding: "utf8" });
   if (done.status !== 0) throw new Error(`seeding "${state.name}" failed: ${done.stderr}`);
-  return { url: `${keyedUrl()}${state.route}`, cookies: [{ name: "__Host-askhava-session", value: token }] };
+  return { url: `${keyedUrl()}${state.route}`, cookies: [{ name: "__Host-laftly-session", value: token }] };
 }
 
 /**
@@ -940,7 +940,7 @@ function photoUploadSeed(state: PageState): Seeded {
   const done = spawnSync("psql", [process.env.DATABASE_URL ?? "", "-v", "ON_ERROR_STOP=1", "-qtA", "-c", sql], { encoding: "utf8" });
   if (done.status !== 0) throw new Error(`seeding "${state.name}" failed: ${done.stderr}`);
   const url = `${keyedUrl()}${state.route.replace("{job}", done.stdout.trim())}`;
-  return { url, cookies: [{ name: "__Host-askhava-session", value: token }] };
+  return { url, cookies: [{ name: "__Host-laftly-session", value: token }] };
 }
 
 /** The router's fallback (`.fallback(not_found)` in app/server/src/lib.rs, T615, D-4252): an unknown path's 404 page. */

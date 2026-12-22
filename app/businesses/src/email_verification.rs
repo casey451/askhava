@@ -12,9 +12,9 @@
 //! line, and the portal shows [`returned_line`]. No address value is stored here (PRIV-001), and
 //! no call is ever placed (BIZ-039). Every email goes from `messaging::api::FROM` (SEC-025).
 
-use askhava_adapters::api::IdempotencyKey;
-use askhava_core::api::{NewTask, brand, enqueue};
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
+use laftly_adapters::api::IdempotencyKey;
+use laftly_core::api::{NewTask, brand, enqueue};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
@@ -665,7 +665,7 @@ mod tests {
 
     /// SEC-038, D-5314: `record_session_step_up` writes the time and the session together, and
     /// `record_step_up` writes its time and clears the session.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn sec_038_session_step_up_writes_both_and_plain_clears_the_session(mut db: Db) {
         let at = Timestamp::from_second(1_790_000_000).expect("time");
         let business = crate::service::create(&mut db, false, at).await;

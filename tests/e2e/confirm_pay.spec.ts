@@ -25,7 +25,7 @@ import { test, expect } from "./fixtures";
 const ROOT = join(import.meta.dirname, "..", "..");
 const CONFIRM = "/b/picks/00000000-0000-0000-0000-000000000007/confirm";
 
-const confirmPage = (paid: boolean): string => `<!doctype html><html lang="en"><head><title>Confirm job 1042 | Ask Hava</title></head><body><main>
+const confirmPage = (paid: boolean): string => `<!doctype html><html lang="en"><head><title>Confirm job 1042 | Laftly</title></head><body><main>
 <h1>Confirm job 1042</h1>
 <form method="post" action="${CONFIRM}" id="confirm-form" data-stripe-key="pk_test_fake" data-paid="${paid ? "yes" : "no"}" novalidate>
 <input type="hidden" name="csrf" value="fake-csrf">

@@ -4,11 +4,11 @@
 //! without the `test-control` feature every `/__test/*` route is 404 under every `APP_ENV`, even
 //! with the right bearer, and the clock is the system clock; no manifest turns the feature on, so
 //! a release build cannot pick it up by feature unification. With the feature
-//! (`cargo test -p askhava-security --test control_router_absent --features askhava-core/test-control`)
+//! (`cargo test -p laftly-security --test control_router_absent --features laftly-core/test-control`)
 //! the router refuses `test` and `live`, a missing or short secret, and any request without the
 //! per-run bearer secret (a wrong method or unknown `/__test/` path included), and the
 //! delivered-message read comes from the stand-in's sent log. Requests go through the router
-//! merged into an empty app, as `askhava_server::build_router` merges it (a test crate may not
+//! merged into an empty app, as `laftly_server::build_router` merges it (a test crate may not
 //! depend on `server`, T175's layer rule). The cases for the other build return early, so both
 //! commands pass. Fake values only.
 
@@ -16,7 +16,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use askhava_core::api::{
+use laftly_core::api::{
     Clock, Lease, NewTask, Settings, SettingsError, SystemClock, TEST_CONTROL_COMPILED,
     TestControl, TestControlError, WorkerId, claim, enqueue, finish,
 };
@@ -28,9 +28,9 @@ use axum::routing::get;
 use tower::ServiceExt;
 
 const TEST_LIST: &str =
-    "twilio:ACtestfake01,stripe:acct_testfake,resend:test.example.com,bucket:askhava-test";
+    "twilio:ACtestfake01,stripe:acct_testfake,resend:test.example.com,bucket:laftly-test";
 const LIVE_LIST: &str =
-    "twilio:AClivefake01,stripe:acct_livefake,resend:mail.example.com,bucket:askhava-live";
+    "twilio:AClivefake01,stripe:acct_livefake,resend:mail.example.com,bucket:laftly-live";
 const ROUTES: [(&str, &str); 3] = [
     ("GET", "/__test/clock"),
     ("POST", "/__test/clock/advance"),
@@ -51,20 +51,20 @@ fn secret() -> String {
 
 fn pairs(env: &str, extra: &[(&str, String)]) -> Vec<(String, String)> {
     let mut all = vec![
-        ("ASKHAVA_APP_ENV", env.to_owned()),
+        ("LAFTLY_APP_ENV", env.to_owned()),
         (
-            "ASKHAVA_DATABASE_URL",
+            "LAFTLY_DATABASE_URL",
             "postgres://fake@localhost/fake".to_owned(),
         ),
-        ("ASKHAVA_ALLOW_LIST_TEST", TEST_LIST.to_owned()),
-        ("ASKHAVA_TEST_CONTROL_SECRET", secret()),
+        ("LAFTLY_ALLOW_LIST_TEST", TEST_LIST.to_owned()),
+        ("LAFTLY_TEST_CONTROL_SECRET", secret()),
     ];
     if env == "live" {
-        all.push(("ASKHAVA_ALLOW_LIST_LIVE", LIVE_LIST.to_owned()));
-        all.push(("ASKHAVA_TWILIO_ACCOUNT_SID", "AClivefake01".to_owned()));
-        all.push(("ASKHAVA_STRIPE_ACCOUNT_ID", "acct_livefake".to_owned()));
-        all.push(("ASKHAVA_RESEND_DOMAIN", "mail.example.com".to_owned()));
-        all.push(("ASKHAVA_STORAGE_BUCKET", "askhava-live".to_owned()));
+        all.push(("LAFTLY_ALLOW_LIST_LIVE", LIVE_LIST.to_owned()));
+        all.push(("LAFTLY_TWILIO_ACCOUNT_SID", "AClivefake01".to_owned()));
+        all.push(("LAFTLY_STRIPE_ACCOUNT_ID", "acct_livefake".to_owned()));
+        all.push(("LAFTLY_RESEND_DOMAIN", "mail.example.com".to_owned()));
+        all.push(("LAFTLY_STORAGE_BUCKET", "laftly-live".to_owned()));
     }
     for (key, value) in extra {
         all.retain(|(k, _)| k != key);
@@ -193,12 +193,12 @@ fn td_sec_15_control_build_refuses_live_test_and_a_weak_secret() {
         );
     }
     let short = Some(TestControlError::Settings(SettingsError::Invalid(
-        "ASKHAVA_TEST_CONTROL_SECRET",
+        "LAFTLY_TEST_CONTROL_SECRET",
     )));
     let missing = Some(TestControlError::Settings(SettingsError::Missing(
-        "ASKHAVA_TEST_CONTROL_SECRET",
+        "LAFTLY_TEST_CONTROL_SECRET",
     )));
-    let key = "ASKHAVA_TEST_CONTROL_SECRET";
+    let key = "LAFTLY_TEST_CONTROL_SECRET";
     assert_eq!(control("ci", &[(key, "short".to_owned())]).err(), short);
     assert_eq!(control("ci", &[(key, String::new())]).err(), missing);
 }
@@ -229,7 +229,7 @@ async fn td_sec_15_clock_advance_reaches_every_process_on_the_file() {
     let file = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("t020-clock-offset");
     let _ = fs::remove_file(&file);
     let extra = [(
-        "ASKHAVA_TEST_CONTROL_CLOCK_FILE",
+        "LAFTLY_TEST_CONTROL_CLOCK_FILE",
         file.display().to_string(),
     )];
     let web = control("ci", &extra).expect("web starts");
@@ -278,7 +278,7 @@ async fn td_sec_15_messages_come_from_the_stand_in_sent_log() {
     );
     let server = tokio::spawn(async move { axum::serve(listener, fake).await });
     let base = format!("http://127.0.0.1:{port}/twilio");
-    let router = app(&control("ci", &[("ASKHAVA_TWILIO_BASE_URL", base)]).expect("ci starts"));
+    let router = app(&control("ci", &[("LAFTLY_TWILIO_BASE_URL", base)]).expect("ci starts"));
     let (status, body) = call(&router, "GET", ROUTES[2].1, Some(&secret())).await;
     server.abort();
     assert_eq!(status, StatusCode::OK);
@@ -292,7 +292,7 @@ async fn td_sec_15_messages_come_from_the_stand_in_sent_log() {
 
 /// JOB-006, SEC-035: an advance waits for a running task, so a clock jump never cancels a handler
 /// mid-send; once the task is done the clock moves.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_clock_advance_waits_for_a_running_task(pool: sqlx::PgPool) {
     if !TEST_CONTROL_COMPILED {
         return;

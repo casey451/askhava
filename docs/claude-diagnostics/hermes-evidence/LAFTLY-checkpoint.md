@@ -21,16 +21,16 @@ Superseded: preview archive `[private local path]`
 - Cargo lockfiles in archive: 0.
 - Cargo CI definition at `.github/workflows/ci.yml`.
 
-- `askhava-adapters` at `app/adapters/Cargo.toml`
-- `askhava-businesses` at `app/businesses/Cargo.toml`
-- `askhava-catalog` at `app/catalog/Cargo.toml`
-- `askhava-core` at `app/core/Cargo.toml`
-- `askhava-messaging` at `app/messaging/Cargo.toml`
-- `askhava-payments` at `app/payments/Cargo.toml`
-- `askhava-privacy` at `app/privacy/Cargo.toml`
-- `askhava-quotes` at `app/quotes/Cargo.toml`
-- `askhava-integration` at `tests/integration/Cargo.toml`
-- `askhava-recovery-tests` at `tests/recovery/Cargo.toml`
+- `laftly-adapters` at `app/adapters/Cargo.toml`
+- `laftly-businesses` at `app/businesses/Cargo.toml`
+- `laftly-catalog` at `app/catalog/Cargo.toml`
+- `laftly-core` at `app/core/Cargo.toml`
+- `laftly-messaging` at `app/messaging/Cargo.toml`
+- `laftly-payments` at `app/payments/Cargo.toml`
+- `laftly-privacy` at `app/privacy/Cargo.toml`
+- `laftly-quotes` at `app/quotes/Cargo.toml`
+- `laftly-integration` at `tests/integration/Cargo.toml`
+- `laftly-recovery-tests` at `tests/recovery/Cargo.toml`
 
 ## Pre-production review
 

@@ -20,5 +20,5 @@ CREATE TABLE calls.safety_switch (
 );
 CREATE INDEX safety_switch_latest_idx ON calls.safety_switch (changed_at DESC, id);
 
-GRANT SELECT, INSERT ON calls.safety_switch TO askhava_app;
-REVOKE UPDATE, DELETE, TRUNCATE ON calls.safety_switch FROM askhava_app;
+GRANT SELECT, INSERT ON calls.safety_switch TO laftly_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON calls.safety_switch FROM laftly_app;

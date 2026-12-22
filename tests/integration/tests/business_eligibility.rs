@@ -11,12 +11,12 @@
 use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
-use askhava_integration::set_app_role;
-use askhava_messaging::api::{
+use laftly_integration::set_app_role;
+use laftly_messaging::api::{
     Audience, BUSINESS_ELIGIBILITY_ACTION, BusinessEligibility, ModeStateError,
     business_eligibility, file_business_eligibility, load_lines, switch_off, switch_on,
 };
-use askhava_portals::api::{
+use laftly_portals::api::{
     CookieJar, OwnerAuth, SecondFactor, bootstrap_owner, csrf_token, owner_sign_in,
 };
 use axum::Router;
@@ -72,7 +72,7 @@ async fn count(pool: &PgPool, sql: &'static str) -> i64 {
     sqlx::query_scalar(sql).fetch_one(pool).await.expect(sql)
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_web_12_business_texting_stays_off_unless_the_filed_answer_is_yes(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (owner, now) = (Uuid::from_u128(0x527), Timestamp::now());
@@ -215,7 +215,7 @@ async fn send(
     (status, String::from_utf8_lossy(&bytes).into_owned())
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_web_12_the_served_switch_shows_why_and_needs_a_fresh_same_site_post(pool: PgPool) {
     let app = app(&pool).await;
     let now = Timestamp::now();
@@ -256,7 +256,7 @@ async fn td_web_12_the_served_switch_shows_why_and_needs_a_fresh_same_site_post(
 
 /// L-2073: a NUL in any provider field refuses the entire filing before
 /// an otherwise valid negative answer can turn off the business line.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn nul_in_each_filing_field_leaves_the_active_answer_unchanged(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (owner, now) = (Uuid::from_u128(0x527), Timestamp::now());

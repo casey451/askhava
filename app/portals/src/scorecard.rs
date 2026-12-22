@@ -21,17 +21,17 @@
 //! and every color (L-0530, D-7556).
 
 use askama::Template;
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     AskedBy, complaints_for_jobs, leaving_answers, signup_routes, signups_by_source,
 };
-use askhava_calls::api::calls_answered;
-use askhava_core::api::arizona_time;
-use askhava_intake::api::{cards_approved, intake_completion, requests_by_source};
-use askhava_jobs::api::{jobs_by_trade as routable_jobs, requests_per_week};
-use askhava_ops::api::{WeekMinutes, minutes_for_week, record_minutes};
-use askhava_payments::api::{Share, charge_outcomes, free_shares, ledger_totals, paying_again};
-use askhava_picks::api::{confirmed_share, diagnostic_share, picked_requests};
-use askhava_quotes::api::{
+use laftly_calls::api::calls_answered;
+use laftly_core::api::arizona_time;
+use laftly_intake::api::{cards_approved, intake_completion, requests_by_source};
+use laftly_jobs::api::{jobs_by_trade as routable_jobs, requests_per_week};
+use laftly_ops::api::{WeekMinutes, minutes_for_week, record_minutes};
+use laftly_payments::api::{Share, charge_outcomes, free_shares, ledger_totals, paying_again};
+use laftly_picks::api::{confirmed_share, diagnostic_share, picked_requests};
+use laftly_quotes::api::{
     active_businesses, diagnostic_quotes, jobs_by_trade, notes_returned, quotes_per_business,
     request_quotes, requests_with_quotes,
 };
@@ -608,7 +608,7 @@ fn pre_launch_page(
 /// One scope per trade after the total, each row the week's and the pilot's figure.
 async fn scopes(
     c: &mut PgConnection,
-    (all, trades): (&[Uuid], &[askhava_quotes::api::TradeJobs]),
+    (all, trades): (&[Uuid], &[laftly_quotes::api::TradeJobs]),
     (week, pilot): (Window, Window),
     inputs: &ScorecardInputs,
     pilot_week: u32,

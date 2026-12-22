@@ -8,26 +8,26 @@
 //! daily sweep closes 30-day-old lines and queues its next run. Fake numbers (555-01xx and the
 //! 500-555 test range), fake IDs and fake words only.
 
-use askhava_adapters::api::{MaskedPool, TwilioConfig};
-use askhava_businesses::api::{Acting, Roles, SenderLink, TeamError, add_member, add_owner};
-use askhava_calls::api::{
+use laftly_adapters::api::{MaskedPool, TwilioConfig};
+use laftly_businesses::api::{Acting, Roles, SenderLink, TeamError, add_member, add_owner};
+use laftly_calls::api::{
     Answer as CallAnswer, Attestation, CLOSE_EXPIRED_KIND, CallTurn, CloseReason, Connected,
     IncomingCall, Step, answer_call, assign_number, close_line, run_close_expired_at,
     run_close_line,
 };
-use askhava_core::api::{Claimed, Guarded};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
+use laftly_core::api::{Claimed, Guarded};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
     JobStart, Opened, RawReply, Reply, TextIn, begin_job, close_from_page, receive_raw_reply,
 };
-use askhava_jobs::api::rules::{CheckIn, Contact};
-use askhava_jobs::api::{
+use laftly_jobs::api::rules::{CheckIn, Contact};
+use laftly_jobs::api::{
     Answer, Inbound as CheckInbound, JobStatus, LINE_CLOSE_KIND, answer_check_in, current,
     job_number, move_to,
 };
-use askhava_messaging::api::{OutboxError, sender_add};
-use askhava_ops::api::Actor;
-use askhava_privacy::api::{NewContact, Vault, store_contact};
+use laftly_messaging::api::{OutboxError, sender_add};
+use laftly_ops::api::Actor;
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
@@ -56,31 +56,31 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x62), &key(0x63), &url).expect("vault")
 }
 
 /// A masked pool of one fake number, so every line is on it.
 fn masked() -> MaskedPool {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", POOL_NUMBER),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", POOL_NUMBER),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
     .collect();
-    let settings = askhava_core::api::Settings::from_pairs(pairs.clone()).expect("settings");
+    let settings = laftly_core::api::Settings::from_pairs(pairs.clone()).expect("settings");
     TwilioConfig::from_settings(&settings, pairs)
         .expect("pool")
         .pool()
@@ -110,7 +110,7 @@ impl SenderLink for Directory {
 /// 0) and a "Confirm and billing" member (0xa1 for case 0).
 async fn business(db: &mut PgConnection, n: u8) -> Uuid {
     let mailbox = |m: u128| Uuid::from_u128(m + u128::from(n) * 0x100);
-    let b = askhava_businesses::api::create(db, false, at(0))
+    let b = laftly_businesses::api::create(db, false, at(0))
         .await
         .expect("business");
     let owner = add_owner(db, b, mailbox(0xa0), at(0)).await.expect("owner");
@@ -123,7 +123,7 @@ async fn business(db: &mut PgConnection, n: u8) -> Uuid {
         .await
         .expect("member");
     let phone = SecretString::from(format!("+1928555018{n}"));
-    askhava_businesses::api::link_phone(db, &Directory(vault()), (by, true), &phone, at(0))
+    laftly_businesses::api::link_phone(db, &Directory(vault()), (by, true), &phone, at(0))
         .await
         .expect("main phone");
     b
@@ -375,20 +375,20 @@ async fn text_cancel_closes(pool: &PgPool, path: &[JobStatus]) {
 
 /// TD-CALL-27: a released job left in Awaiting confirm (where production leaves it), cancelled by
 /// her text, has its line closed with the notice.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_27_a_text_cancel_in_awaiting_confirm_closes_the_line(pool: PgPool) {
     text_cancel_closes(&pool, &TO_RELEASE).await;
 }
 
 /// TD-CALL-27: a released job the confirm timer moved back to Quotes ready, cancelled, too.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_27_a_text_cancel_back_in_quotes_ready_closes_the_line(pool: PgPool) {
     let path = [TO_RELEASE.as_slice(), &[JobStatus::QuotesReady]].concat();
     text_cancel_closes(&pool, &path).await;
 }
 
 /// TD-CALL-27: a Connected job (set by hand), cancelled by her text, too.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_27_a_text_cancel_of_a_connected_job_closes_the_line(pool: PgPool) {
     let path = [TO_RELEASE.as_slice(), &TO_CONNECTED].concat();
     text_cancel_closes(&pool, &path).await;
@@ -396,7 +396,7 @@ async fn td_call_27_a_text_cancel_of_a_connected_job_closes_the_line(pool: PgPoo
 
 /// TD-CALL-27: her page cancel (`close_from_page`) of a Connected job closes its line once the
 /// task runs; a rolled-back page cancel first queues nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_27_a_page_cancel_closes_the_line_and_a_rollback_queues_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let c = case(&mut db, &[TO_RELEASE.as_slice(), &TO_CONNECTED].concat(), 0).await;
@@ -419,7 +419,7 @@ async fn td_call_27_a_page_cancel_closes_the_line_and_a_rollback_queues_nothing(
 }
 
 /// TD-CALL-27: the INT-038 cancel ("I'm 15") of a Connected job closes its line.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_27_the_int_038_cancel_closes_the_line(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let c = case(&mut db, &[TO_RELEASE.as_slice(), &TO_CONNECTED].concat(), 0).await;
@@ -453,7 +453,7 @@ async fn check_in(db: &mut PgConnection, c: &Case, answer: Answer, check: CheckI
 
 /// TD-CALL-27 (CALL-009, JOB-015): a check-in PROBLEM closes the line as a complaint and a NO as
 /// a no-show, with no notice; OTHER and DONE queue nothing and leave it open.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_27_check_in_problem_and_no_close_other_and_done_do_not(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let cases = [
@@ -481,7 +481,7 @@ async fn td_call_27_check_in_problem_and_no_close_other_and_done_do_not(pool: Pg
 
 /// TD-CALL-27 (CALL-009, D-1694): a line the no-show path closed first makes the cancel's task a
 /// no-op; a cancel of a job that never had a line queues a task that closes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_27_a_closed_or_missing_line_makes_the_task_a_no_op(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let c = case(&mut db, &[TO_RELEASE.as_slice(), &TO_CONNECTED].concat(), 0).await;
@@ -506,7 +506,7 @@ async fn td_call_27_a_closed_or_missing_line_makes_the_task_a_no_op(pool: PgPool
 
 /// TD-CALL-27 (CALL-009, JOB-015): two moves out of Connected on one job (a day-3 NO under email
 /// contact back to Quotes ready, a re-pick, then a PROBLEM) each queue their own close.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_27_two_moves_out_of_connected_each_queue_their_close(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let c = case(&mut db, &[TO_RELEASE.as_slice(), &TO_CONNECTED].concat(), 0).await;
@@ -573,7 +573,7 @@ async fn paid_pick(db: &mut PgConnection, c: &Case) -> Uuid {
 
 /// TD-CALL-27 (CALL-009, CALL-010, D-4338): a line retry still queued when the job is cancelled
 /// opens no line when it runs, while one for a job in Awaiting confirm opens it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_27_a_line_retry_after_a_cancel_opens_no_line(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let lines = "SELECT count(*) FROM calls.number_pool WHERE job_id::text = $1";
@@ -586,11 +586,11 @@ async fn td_call_27_a_line_retry_after_a_cancel_opens_no_line(pool: PgPool) {
         }
         let task = Claimed {
             id: 1,
-            kind: askhava_picks::api::LINE_RETRY_KIND.to_owned(),
+            kind: laftly_picks::api::LINE_RETRY_KIND.to_owned(),
             payload: json!({ "pick": pick }),
             attempts: 1,
         };
-        askhava_picks::api::retry_line(pool.clone(), masked(), task, at(20))
+        laftly_picks::api::retry_line(pool.clone(), masked(), task, at(20))
             .await
             .expect("retry");
         let opened = scalar(&mut db, lines, c.job).await;
@@ -600,7 +600,7 @@ async fn td_call_27_a_line_retry_after_a_cancel_opens_no_line(pool: PgPool) {
 
 /// TD-CALL-27 (CALL-009): the daily sweep closes a line assigned 30 days before its run, not one
 /// assigned 29 days 23 hours before, and queues its next run a day later.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_27_the_daily_sweep_closes_30_day_old_lines(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let now = at(0) + SignedDuration::from_hours(60 * 24);

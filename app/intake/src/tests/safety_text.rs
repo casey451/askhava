@@ -5,7 +5,7 @@
 //! `on_text` on a fresh database with fake IDs and fake `555-01xx` numbers only. The stem matcher
 //! is T039's (TD-INT-16): here the caller hands over the 911-list match as `emergency: true`.
 
-use askhava_messaging::api::{
+use laftly_messaging::api::{
     AreaCodes, Decision, Encoding, Language, count_segments, decide, render,
 };
 use jiff::{SignedDuration, Timestamp};
@@ -27,7 +27,7 @@ const NO_ADVICE: &str = "211|cooling|heat|water|shutoff|shut off|breaker|utility
 /// `text` with the brand file's names in place of its brand tokens, the Spanish names when
 /// `spanish` (WORD-001, WORD-008, D-1932).
 fn branded(text: &str, spanish: bool) -> String {
-    askhava_core::api::brand()
+    laftly_core::api::brand()
         .fill(text, spanish)
         .expect("the brand fills")
 }
@@ -167,7 +167,7 @@ fn templates(handled: &Handled) -> Vec<&'static str> {
 
 /// TD-CON-26 (CON-001, INT-004): on the text entry path, a new number's 911-list match at 22:30
 /// Arizona queues the 911 text, then the consent text, and the first question follows.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_26_text_path_queues_safety_then_consent(
     mut db: sqlx::pool::PoolConnection<sqlx::Postgres>,
 ) {
@@ -183,7 +183,7 @@ async fn td_con_26_text_path_queues_safety_then_consent(
 /// TD-CON-26 (CON-001, INT-004, D-492): on the START-return path (the earlier request closed, the
 /// START reply already sent by `messaging`), a Spanish 911-list match with Spanish conversations
 /// off opens a new request with the 911 text, then the English consent text, then the question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_26_start_return_path_queues_safety_then_consent(
     mut db: sqlx::pool::PoolConnection<sqlx::Postgres>,
 ) {

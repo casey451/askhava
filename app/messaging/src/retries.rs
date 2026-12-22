@@ -9,8 +9,8 @@
 //! by email through `messaging.email_outbox`; a homeowner with no email on file becomes a call-back
 //! alert for Casey, due in 24 hours for an urgent job and in 4 days (a setting) otherwise.
 
-use askhava_ops::api::{NewAlert, Severity, raise_alert};
-use askhava_privacy::api::Vault;
+use laftly_ops::api::{NewAlert, Severity, raise_alert};
+use laftly_privacy::api::Vault;
 use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::types::Uuid;

@@ -3,7 +3,7 @@
 //
 // `bootstrap-owner` works once per database and Playwright runs every spec on one database, so this
 // helper is the only place that runs it: the first `signInOwner` of a run calls the server binary's
-// `bootstrap-owner` command (`app/server/src/main.rs`) with a fake `ASKHAVA_OWNER_BOOTSTRAP_TOKEN` of
+// `bootstrap-owner` command (`app/server/src/main.rs`) with a fake `LAFTLY_OWNER_BOOTSTRAP_TOKEN` of
 // 48 characters in its environment, a fake random password on standard input and the run's database
 // as the migration URL, and reads the authenticator secret it prints. The password, that secret and
 // the last TOTP step used are kept in a file (mode 0600) in the system temporary folder, named by
@@ -43,12 +43,12 @@ interface OwnerCache {
   session?: string;
 }
 
-const SESSION_COOKIE = "__Host-askhava-session";
+const SESSION_COOKIE = "__Host-laftly-session";
 
 /** This run's cache file: keyed on the run's control secret, so no other run finds it. */
 function cachePath(): string {
   const key = createHash("sha256").update(controlSecret()).digest("hex").slice(0, 32);
-  return join(tmpdir(), `askhava-e2e-owner-${key}.json`);
+  return join(tmpdir(), `laftly-e2e-owner-${key}.json`);
 }
 
 function save(cache: OwnerCache): void {
@@ -65,13 +65,13 @@ function psql(sql: string): string {
 /** The environment `bootstrap-owner` runs with: the suite's CI settings and a fake token. */
 function bootstrapEnv(): NodeJS.ProcessEnv {
   const database = process.env.DATABASE_URL ?? "";
-  const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("ASKHAVA_") && !key.startsWith("E2E_KEYED_")));
+  const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("LAFTLY_") && !key.startsWith("E2E_KEYED_")));
   return {
     ...inherited,
-    ASKHAVA_APP_ENV: "ci",
-    ASKHAVA_DATABASE_URL: database,
-    ASKHAVA_MIGRATION_DATABASE_URL: database,
-    ASKHAVA_OWNER_BOOTSTRAP_TOKEN: randomBytes(24).toString("hex"),
+    LAFTLY_APP_ENV: "ci",
+    LAFTLY_DATABASE_URL: database,
+    LAFTLY_MIGRATION_DATABASE_URL: database,
+    LAFTLY_OWNER_BOOTSTRAP_TOKEN: randomBytes(24).toString("hex"),
   };
 }
 

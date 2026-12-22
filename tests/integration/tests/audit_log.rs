@@ -9,8 +9,8 @@
 //! atomically. Reaching the storage stand-in as each
 //! event happens is TD-OPS-03's off-database case, T017's (D-729). All data is fake.
 
-use askhava_integration::{is_permission_denied, set_app_role};
-use askhava_ops::api::{
+use laftly_integration::{is_permission_denied, set_app_role};
+use laftly_ops::api::{
     Actor, AuditEntry, Change, NewAlert, OpsError, Severity, Switch, audit, export_audit,
     is_paused, raise_alert, set_switch,
 };
@@ -25,7 +25,7 @@ const TOWN: Uuid = Uuid::from_u128(0x0000_7e57_0000_0000_0000_0000_0000_0004);
 /// A pooled connection already running as the app role.
 async fn app_conn(pool: &PgPool) -> sqlx::pool::PoolConnection<sqlx::Postgres> {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     conn
 }
 
@@ -51,7 +51,7 @@ async fn assert_append_only(conn: &mut PgConnection, table: &str, column: &str) 
 }
 
 /// TD-OPS-03: append-only as the app role (OPS-010, postgres brain P5).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn app_role_cannot_rewrite_the_audit_log_or_switch_history(pool: PgPool) {
     let mut conn = app_conn(&pool).await;
     let entry = AuditEntry::status_change(Actor::System, ("jobs.job", JOB), "open", "picked");
@@ -67,7 +67,7 @@ async fn app_role_cannot_rewrite_the_audit_log_or_switch_history(pool: PgPool) {
 }
 
 /// TD-OPS-03, JOB-005: the audit row commits and rolls back with the status change.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_status_change_audit_row_shares_the_transaction(pool: PgPool) {
     let mut conn = app_conn(&pool).await;
     let entry = AuditEntry::status_change(
@@ -105,7 +105,7 @@ async fn a_status_change_audit_row_shares_the_transaction(pool: PgPool) {
 }
 
 /// TD-OPS-03, OPS-010: the export pages through every row once, oldest first, as JSON lines.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_export_returns_every_row_once_in_order(pool: PgPool) {
     let mut conn = app_conn(&pool).await;
     let edit = AuditEntry {
@@ -139,7 +139,7 @@ async fn the_export_returns_every_row_once_in_order(pool: PgPool) {
 
 /// TD-PRIV-13, PRIV-028: an audit row holds IDs and code names only; a contact value is refused
 /// by the Rust check before any write and by the table's check if written by hand.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_audit_row_cannot_hold_a_contact_value(pool: PgPool) {
     let mut conn = app_conn(&pool).await;
     let fake_contact = [
@@ -199,7 +199,7 @@ async fn an_audit_row_cannot_hold_a_contact_value(pool: PgPool) {
 }
 
 /// OPS-003: a pause switch logs each real change with its actor and ignores a repeat.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_pause_switch_logs_each_change_once(pool: PgPool) {
     let mut conn = app_conn(&pool).await;
     let town = Switch::Town(TOWN);
@@ -265,7 +265,7 @@ async fn a_pause_switch_logs_each_change_once(pool: PgPool) {
 
 /// OPS-003: setting a switch to the state it is already in returns false and writes no second
 /// history or audit row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_repeat_switch_change_writes_nothing(pool: PgPool) {
     let mut conn = app_conn(&pool).await;
     let owner = Actor::Owner(OWNER);
@@ -288,7 +288,7 @@ async fn a_repeat_switch_change_writes_nothing(pool: PgPool) {
 }
 
 /// An alert holds the record it is about by ID only (PRIV-028).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_alert_holds_ids_only(pool: PgPool) {
     let mut conn = app_conn(&pool).await;
     let alert = NewAlert {

@@ -1,13 +1,13 @@
 //! T906; TD-INT-65, INT-038 (D-6062, D-6087, D-6090, D-6102). Fake data only.
 //! Real concurrent PostgreSQL sessions; observe lock waits, never sleep.
 
-use askhava_intake::api::rules::{AgeStop, Inbound, Settings};
-use askhava_intake::api::{
+use laftly_intake::api::rules::{AgeStop, Inbound, Settings};
+use laftly_intake::api::{
     JobStart, Opened, RawReply, Reply, TextIn, answer_close, begin_job, receive_raw_reply,
     stop_if_under_18,
 };
-use askhava_jobs::api::{JobStatus, current};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
+use laftly_jobs::api::{JobStatus, current};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
@@ -30,7 +30,7 @@ fn secret() -> SecretString {
 /// Fake vault keys.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x57), &key(0x58), &url).expect("vault")
 }
 
@@ -188,8 +188,8 @@ async fn stop(db: &mut Db, who: Uuid, req: Uuid, words: &str, minute: i64, tier:
     assert_eq!(got.map(|(s, _)| s), Some(tier));
 }
 
-use askhava_jobs::api::move_to;
-use askhava_ops::api::{Actor, alerts_to_push, record_push};
+use laftly_jobs::api::move_to;
+use laftly_ops::api::{Actor, alerts_to_push, record_push};
 use sqlx::{Acquire, PgPool};
 use std::time::{Duration, Instant};
 
@@ -292,13 +292,13 @@ async fn closer_race(pool: PgPool, stop_first: bool) {
 }
 
 /// Closer first; stop waits.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_65_a_close_then_the_stop_still_purges(pool: PgPool) {
     closer_race(pool, false).await;
 }
 
 /// Stop first; closer waits.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_65_the_stop_then_a_close_finds_it_closed(pool: PgPool) {
     closer_race(pool, true).await;
 }
@@ -325,7 +325,7 @@ async fn begin_race(pool: PgPool, split: bool) {
             at: at(11),
         };
         if split {
-            askhava_intake::api::split_request(&mut b, "SPLIT", &start)
+            laftly_intake::api::split_request(&mut b, "SPLIT", &start)
                 .await
                 .expect("split")
         } else {
@@ -367,13 +367,13 @@ async fn no_job_opened(a: &mut Db, req: Uuid) {
 }
 
 /// Job creation waits on stop.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_65_a_begin_job_waiting_on_the_stop_opens_no_job(pool: PgPool) {
     begin_race(pool, false).await;
 }
 
 /// Job creation waits on stop.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_65_a_split_request_waiting_on_the_stop_opens_no_job(pool: PgPool) {
     begin_race(pool, true).await;
 }
@@ -456,13 +456,13 @@ async fn assert_moved_race(
 }
 
 /// Read after race Open → QuotesReady.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_65_a_moved_on_cancel_is_read_again(pool: PgPool) {
     moved_race(pool, JobStatus::Open, JobStatus::QuotesReady, false).await;
 }
 
 /// Read after race QuotesReady → AwaitingConfirm.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_65_a_quotes_ready_to_awaiting_confirm_cycle_is_cancelled_on_the_re_read(
     pool: PgPool,
 ) {
@@ -476,7 +476,7 @@ async fn td_int_65_a_quotes_ready_to_awaiting_confirm_cycle_is_cancelled_on_the_
 }
 
 /// Read after race AwaitingConfirm → PaymentPending.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_65_a_job_on_another_request_turned_paid_is_left(pool: PgPool) {
     moved_race(
         pool,
@@ -620,7 +620,7 @@ async fn run_out(
 }
 
 /// F24 run-out retry bound.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_65_retries_run_out_the_stop_commits_with_one_alert(pool: PgPool) {
     let mut db = pool.acquire().await.expect("test db");
     let (_, _, j) = run_out(&mut db, &pool, None, false).await;
@@ -632,7 +632,7 @@ async fn td_int_65_retries_run_out_the_stop_commits_with_one_alert(pool: PgPool)
 }
 
 /// D-6090 replay while alert open.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_65_the_same_inbound_again_raises_no_second_alert(pool: PgPool) {
     let mut db = pool.acquire().await.expect("test db");
     let (who, req, j) = run_out(&mut db, &pool, None, false).await;
@@ -643,7 +643,7 @@ async fn td_int_65_the_same_inbound_again_raises_no_second_alert(pool: PgPool) {
 }
 
 /// F23 last retry changes eligibility.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_65_a_job_final_at_the_last_retry_raises_none(pool: PgPool) {
     let mut db = pool.acquire().await.expect("test db");
     let (_, _, j) = run_out(&mut db, &pool, Some(JobStatus::Closed), false).await;
@@ -655,7 +655,7 @@ async fn td_int_65_a_job_final_at_the_last_retry_raises_none(pool: PgPool) {
 }
 
 /// F23 last retry changes eligibility.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_65_a_job_payment_pending_on_another_request_at_the_last_retry_raises_none(
     pool: PgPool,
 ) {
@@ -669,7 +669,7 @@ async fn td_int_65_a_job_payment_pending_on_another_request_at_the_last_retry_ra
 }
 
 /// F23 last retry changes eligibility.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_65_a_job_payment_pending_on_the_stopped_request_at_the_last_retry_alerts(
     pool: PgPool,
 ) {
@@ -683,7 +683,7 @@ async fn td_int_65_a_job_payment_pending_on_the_stopped_request_at_the_last_retr
 }
 
 /// D-6087 push at once and dedupe.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_65_the_alert_pushes_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("test db");
     let (_, _, j) = run_out(&mut db, &pool, None, false).await;
@@ -705,7 +705,7 @@ async fn td_int_65_the_alert_pushes_once(pool: PgPool) {
 }
 
 /// Order dispatch in-flight reply.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_65_an_order_dispatch_reply_waiting_on_the_stop_queues_nothing(pool: PgPool) {
     let mut a = pool.acquire().await.expect("A");
     let mut b = pool.acquire().await.expect("B");
@@ -829,7 +829,7 @@ async fn settled_web_only(db: &mut Db, req: Uuid, who: Uuid) {
 }
 
 /// TD-INT-65, INT-038, CON-005: stale first carrier text cannot add consent or intake.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_65_first_carrier_text_waiting_on_stop_keeps_web_only_consent(pool: PgPool) {
     let mut db = pool.acquire().await.expect("A");
     let who = contact(&mut db, 46).await;
@@ -854,7 +854,7 @@ async fn td_int_65_first_carrier_text_waiting_on_stop_keeps_web_only_consent(poo
 }
 
 /// TD-INT-65, INT-002, INT-004, INT-038: a 911 match is not discarded on a close.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_65_safety_text_waiting_on_stop_is_screened_as_first_text(pool: PgPool) {
     let mut db = pool.acquire().await.expect("A");
     let who = contact(&mut db, 47).await;
@@ -882,7 +882,7 @@ async fn td_int_65_safety_text_waiting_on_stop_is_screened_as_first_text(pool: P
 }
 
 /// TD-INT-65, INT-002, INT-038, PRIV-007: emergency before the explicit age stop.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_65_safety_and_age_waiting_on_closer_purge_all_requests(pool: PgPool) {
     let mut db = pool.acquire().await.expect("A");
     let who = contact(&mut db, 48).await;
@@ -958,19 +958,19 @@ async fn done_race(pool: PgPool, due: bool) {
     }
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_65_done_waiting_on_closer_is_recorded(pool: PgPool) {
     done_race(pool, true).await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_65_done_without_due_check_in_is_dropped(pool: PgPool) {
     done_race(pool, false).await;
 }
 
 /// A verified chat with its raw-reply question open, using a test-only session fixture.
 async fn chat_fixture(db: &mut Db, who: Uuid, req: Uuid, key: &SecretString) {
-    let session = askhava_intake::api::start_chat(db, key, None, at(0))
+    let session = laftly_intake::api::start_chat(db, key, None, at(0))
         .await
         .expect("chat");
     sqlx::query("UPDATE intake.web_chat_session SET contact_id = $1, conversation_id = $2, verified_at = now(), code_sent_at = now() WHERE id = $3")
@@ -982,9 +982,9 @@ async fn chat_fixture(db: &mut Db, who: Uuid, req: Uuid, key: &SecretString) {
 /// TD-INT-65, D-6521, D-6832: a chat reply never enters `reply_in` (carrier only), so it takes
 /// none of that path's locks or outbox writes; its one homeowner wait is the chat turn's own
 /// (`web_chat::still_open`, homeowner then request), and it ends as a page answer.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_65_chat_reply_never_enters_reply_in(pool: PgPool) {
-    use askhava_intake::api::{ChatAnswer, ChatIn, chat_raw_message};
+    use laftly_intake::api::{ChatAnswer, ChatIn, chat_raw_message};
     let mut a = pool.acquire().await.expect("A");
     let mut b = pool.acquire().await.expect("B");
     let who = contact(&mut a, 50).await;

@@ -45,20 +45,20 @@
 //! Busy days field and it share one number-field view.
 
 use askama::Template;
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Acting, LargestJob, ServiceArea, ServiceAreaProblem, business_statement, offer_sample_pick,
     save_service_area,
 };
-use askhava_core::api::{NewTask, brand, enqueue};
-use askhava_intake::api::paused_by_homeowner;
-use askhava_messaging::api::{notice_log, record_first_open};
-use askhava_ops::api::Actor;
-use askhava_payments::api::{
+use laftly_core::api::{NewTask, brand, enqueue};
+use laftly_intake::api::paused_by_homeowner;
+use laftly_messaging::api::{notice_log, record_first_open};
+use laftly_ops::api::Actor;
+use laftly_payments::api::{
     BusinessId, Fee, FeeError, FeeQuote, Period as FeePeriod, PeriodJob, Tier, fee_for,
     period_fee_for, saved_card_of,
 };
-use askhava_picks::api::{Backup, cant_take, cant_take_job};
-use askhava_quotes::api::{
+use laftly_picks::api::{Backup, cant_take, cant_take_job};
+use laftly_quotes::api::{
     AUTO_CONFIRM_VERSION, AutoConfirmError as QuotesAutoError, AutoConfirmTick, DayPart, Format,
     JobPage, NoteProblem, OTHER_SCHEDULE, Parts, Period, Permit, Price, PriceFields, PriceProblem,
     QuoteFacts, Spanish, TripFee, Untick, VisitSchedule, auto_confirm_authorization,
@@ -1119,7 +1119,7 @@ pub async fn open_quote_form(
 }
 
 /// A11Y-023, A11Y-024, BIZ-038, SEC-025: the plain-text part of an email with one action link:
-/// the link text names the action and the job, the full askhava.com link, then the "Open in
+/// the link text names the action and the job, the full laftly.com link, then the "Open in
 /// browser" line.
 #[must_use]
 pub fn action_email_text(kind: ActionKind, job_number: &str, link: &str) -> String {

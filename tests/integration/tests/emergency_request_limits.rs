@@ -4,7 +4,7 @@
 //!
 //! The route under test is `app/server/src/inbound_text.rs`, compiled into this crate with
 //! `#[path]` (a test crate may not depend on `server`), driven through `tower::ServiceExt` with
-//! deliveries signed by a fake Twilio token over the fake `ASKHAVA_PUBLIC_BASE_URL`, set up as
+//! deliveries signed by a fake Twilio token over the fake `LAFTLY_PUBLIC_BASE_URL`, set up as
 //! T317's `inbound_text_guards.rs`. Proves: 101 emergency first texts from fake numbers in one
 //! hour each open their request and queue their 911 text, and raise one High
 //! `intake.requests_all` alert with no subject; with the counter failing (a fake trigger on its
@@ -14,11 +14,11 @@
 
 use std::sync::Arc;
 
-use askhava_core::api::{Clock, Environment, ManualClock};
-use askhava_intake::api::rules::Settings as IntakeSettings;
-use askhava_intake::api::{REQUESTS_ALL, REQUESTS_PER_PHONE};
-use askhava_integration::log_capture;
-use askhava_privacy::api::Vault;
+use laftly_core::api::{Clock, Environment, ManualClock};
+use laftly_intake::api::rules::Settings as IntakeSettings;
+use laftly_intake::api::{REQUESTS_ALL, REQUESTS_PER_PHONE};
+use laftly_integration::log_capture;
+use laftly_privacy::api::Vault;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use base64::Engine as _;
@@ -39,7 +39,7 @@ mod inbound_text;
 const BASE: &str = "https://hooks.example.test";
 const TOKEN: &str = "fake_twilio_auth_token";
 const HOME: &str = "+19285550142";
-const ASK_HAVA: &str = "+19285550100";
+const LAFTLY: &str = "+19285550100";
 const GAS: &str = "I smell gas in the kitchen";
 const SAFETY: &str = "SELECT count(*) FROM messaging.outbox WHERE template_id = 'emergency_911'";
 const REQUESTS: &str = "SELECT count(*) FROM intake.conversation";
@@ -50,7 +50,7 @@ fn at() -> Timestamp {
 
 fn hooks(pool: &PgPool) -> Arc<Webhooks> {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Arc::new(Webhooks {
         pool: pool.clone(),
         clock: Arc::new(ManualClock::new(at())),
@@ -87,7 +87,7 @@ async fn text_with(
     let mut fields = vec![
         ("MessageSid", sid.as_str()),
         ("From", from),
-        ("To", ASK_HAVA),
+        ("To", LAFTLY),
         ("Body", words),
     ];
     fields.extend_from_slice(extra);
@@ -149,7 +149,7 @@ fn fake_phone(n: u32) -> String {
 /// SEC-015, INT-002, INT-004, D-3613: 101 emergency first texts from fake numbers in one hour
 /// each open their request and queue their 911 text, never refused, and the all-numbers limit
 /// passed raises one High alert with no subject.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn sec_015_a_burst_of_emergency_first_texts_is_alerted_never_refused(pool: PgPool) {
     let h = hooks(&pool);
     for n in 0..101 {
@@ -178,7 +178,7 @@ async fn sec_015_a_burst_of_emergency_first_texts_is_alerted_never_refused(pool:
 
 /// SEC-015, D-3613: a second emergency text from the same phone lands in her open request and
 /// counts nothing more: only the text that opened the request is counted.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn sec_015_an_emergency_inside_her_open_request_counts_nothing(pool: PgPool) {
     let h = hooks(&pool);
     assert_eq!(text(&h, 1, HOME, GAS).await, StatusCode::OK);
@@ -189,7 +189,7 @@ async fn sec_015_an_emergency_inside_her_open_request_counts_nothing(pool: PgPoo
 
 /// SEC-015, CON-015, D-3613: a START that takes her number off the opt-out list and carries
 /// emergency words opens her request and counts nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn sec_015_a_resubscribing_emergency_start_counts_nothing(pool: PgPool) {
     let h = hooks(&pool);
     let stop = text_with(&h, (1, HOME, "STOP"), &[("OptOutType", "STOP")]).await;
@@ -212,7 +212,7 @@ async fn sec_015_a_resubscribing_emergency_start_counts_nothing(pool: PgPool) {
 /// INT-002, INT-004, D-3613: with the all-numbers counter failing (a fake trigger on its table),
 /// an emergency first text still opens its request and queues its 911 text, the route answers
 /// 200, and the failure is logged once, with no phone or body.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn int_002_a_failing_counter_never_changes_the_emergency(pool: PgPool) {
     let fail = "CREATE FUNCTION public.t449_fail() RETURNS trigger LANGUAGE plpgsql AS \
                 $$ BEGIN RAISE EXCEPTION 'fake failure'; END $$";
@@ -254,7 +254,7 @@ impl Clock for AdvancedClock {
 
 /// L-0146: both kinds of first text hit the same real hour even when the
 /// business clock has advanced. The safety reply still goes out.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn emergency_and_ordinary_requests_share_the_real_hour(pool: PgPool) {
     let mut h = hooks(&pool);
     Arc::get_mut(&mut h).expect("new hooks").clock = Arc::new(AdvancedClock);

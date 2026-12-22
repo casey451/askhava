@@ -2,7 +2,7 @@
 //! text, through the production worker registry (T491; PICK-019, PICK-044, PICK-046, PICK-047,
 //! CON-029, QH-001; D-3750, D-3805, D-3882).
 //!
-//! The registry is `askhava_server::worker_registry` from dev stand-in settings with the job-text
+//! The registry is `laftly_server::worker_registry` from dev stand-in settings with the job-text
 //! keys on a manual clock, the composition root compiled in place as `pick_moved_text.rs` does
 //! (D-2853's exception, D-3569). A homeowner's plumbing job has three quotes from named businesses;
 //! quote 1 is picked on the page with quote 2 as her bound backup (or none), the pick notice's send
@@ -13,19 +13,19 @@ use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use askhava_core::api::{
+use laftly_core::api::{
     Claimed, Clock, IdSecret, Lease, ManualClock, Registry, Settings, WorkerId, brand, claim,
 };
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{JobStart, JobTextKeys, Opened, TextIn, begin_job, receive_text};
-use askhava_jobs::api::{JobStatus, TEXT_KIND, current, move_to, record_job_facts};
-use askhava_messaging::api::{RevokeChannel, suppress};
-use askhava_ops::api::Actor;
-use askhava_picks::api::{
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{JobStart, JobTextKeys, Opened, TextIn, begin_job, receive_text};
+use laftly_jobs::api::{JobStatus, TEXT_KIND, current, move_to, record_job_facts};
+use laftly_messaging::api::{RevokeChannel, suppress};
+use laftly_ops::api::Actor;
+use laftly_picks::api::{
     Browser, CONFIRM_ENDS_KIND, ConfirmSettings, PagePick, PicksError, bind_backup, choose_backup,
     notice_sent, page_pick, run_confirm_ends_at,
 };
-use askhava_privacy::api::{NewContact, Vault, store_contact};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
@@ -58,7 +58,7 @@ fn business(n: usize) -> Uuid {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x59), &key(0x69), &url).expect("vault")
 }
 
@@ -74,16 +74,16 @@ fn registry(clock: Arc<dyn Clock>) -> Registry {
         Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("t491-{}-{n}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("storage dir");
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev".to_owned()),
+        ("LAFTLY_APP_ENV", "dev".to_owned()),
         (
-            "ASKHAVA_DATABASE_URL",
+            "LAFTLY_DATABASE_URL",
             "postgres://fake@localhost/fake".into(),
         ),
         (
-            "ASKHAVA_STORAGE_BASE_URL",
+            "LAFTLY_STORAGE_BASE_URL",
             format!("file://{}", dir.display()),
         ),
-        ("ASKHAVA_ID_SECRET", ID_SECRET.into()),
+        ("LAFTLY_ID_SECRET", ID_SECRET.into()),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v))
@@ -152,7 +152,7 @@ async fn quoted(db: &mut PgConnection, job: Uuid, at: Timestamp) {
 
 /// A homeowner texts in and her job (an emergency when `emergency`) opens; returns the job.
 async fn her_job(db: &mut PgConnection, emergency: bool, at: Timestamp) -> Uuid {
-    askhava_catalog::api::load_embedded(db)
+    laftly_catalog::api::load_embedded(db)
         .await
         .expect("catalog");
     let new = NewContact {
@@ -316,7 +316,7 @@ fn moved_text() -> String {
 /// PICK-019, PICK-047: at the window's end the pick moves once to her backup, one `pick_moved`
 /// event is queued at the job's version after the move and rendered as PICK-047's text; a rerun
 /// (a pick no longer waiting) queues nothing more.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_047_the_window_end_moves_to_the_backup_once(pool: PgPool) {
     let (job, pick, task, due) = normal_window(&pool, true).await;
     let mut db = pool.acquire().await.expect("db");
@@ -343,7 +343,7 @@ async fn pick_047_the_window_end_moves_to_the_backup_once(pool: PgPool) {
 
 /// PICK-019, PICK-046: with no backup the window's end queues one `pick_lapsed` event and the job
 /// returns to Quotes ready; a rerun queues nothing more.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_046_the_window_end_with_no_backup_queues_pick_lapsed_once(pool: PgPool) {
     let (job, pick, task, due) = normal_window(&pool, false).await;
     let mut db = pool.acquire().await.expect("db");
@@ -402,22 +402,22 @@ async fn emergency_lapses(pool: PgPool, (backup, jobs_first): (bool, bool), late
     assert_eq!(waiting(&mut db, job).await, want);
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_044_an_emergency_lapses_to_the_backup_after_jobs_timer(pool: PgPool) {
     emergency_lapses(pool, (true, true), 0).await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_044_an_emergency_lapses_to_the_backup_by_its_window_task(pool: PgPool) {
     emergency_lapses(pool, (true, false), 0).await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_046_an_emergency_with_no_backup_lapses_after_jobs_timer(pool: PgPool) {
     emergency_lapses(pool, (false, true), 0).await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_046_an_emergency_with_no_backup_lapses_by_its_window_task(pool: PgPool) {
     emergency_lapses(pool, (false, false), 0).await;
 }
@@ -425,7 +425,7 @@ async fn pick_046_an_emergency_with_no_backup_lapses_by_its_window_task(pool: Pg
 /// PICK-044, PICK-047, D-4187: on an emergency job whose window task runs before `jobs`' timer on a
 /// worker 20 minutes late, the backup's pick and 60 minutes start at the worker's now, never at
 /// the past due time.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_044_a_late_window_task_starts_the_emergency_backup_now(pool: PgPool) {
     emergency_lapses(pool, (true, false), 20).await;
 }
@@ -433,7 +433,7 @@ async fn pick_044_a_late_window_task_starts_the_emergency_backup_now(pool: PgPoo
 /// PICK-019, PICK-047: a notice sent after `jobs`' backstop returned the job answers `MovedOn` and
 /// lapses the pick: it expires, the backup's pick starts at the send, and one `pick_moved` event
 /// (no `pick_lapsed`) is queued at the job's version after the move.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_047_a_notice_after_the_backstop_moves_to_the_backup(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (job, pick) = picked(&mut db, (false, true), ts(DAY)).await;
@@ -455,7 +455,7 @@ async fn pick_047_a_notice_after_the_backstop_moves_to_the_backup(pool: PgPool) 
 
 /// PICK-019, PICK-047: a normal pick lapses the same when `jobs`' backstop returned the job first,
 /// and a late worker starts the backup's window at its own now, never in the past.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_047_a_late_worker_after_the_backstop_starts_the_backup_now(pool: PgPool) {
     let (job, pick, _, due) = normal_window(&pool, true).await;
     let mut db = pool.acquire().await.expect("db");
@@ -477,7 +477,7 @@ async fn pick_047_a_late_worker_after_the_backstop_starts_the_backup_now(pool: P
 }
 
 /// PICK-047, CON-028: an opted-out homeowner gets no text, while the pick still moves.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_047_an_opted_out_homeowner_gets_nothing_at_the_window_end(pool: PgPool) {
     let (job, _, _, due) = normal_window(&pool, true).await;
     let mut db = pool.acquire().await.expect("db");
@@ -496,7 +496,7 @@ async fn pick_047_an_opted_out_homeowner_gets_nothing_at_the_window_end(pool: Pg
 }
 
 /// PICK-019: the end of a window that restarted later does nothing; the pick keeps waiting.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_019_a_restarted_window_end_does_nothing(pool: PgPool) {
     let (job, pick, first, due) = normal_window(&pool, true).await;
     let mut db = pool.acquire().await.expect("db");
@@ -517,7 +517,7 @@ async fn pick_019_a_restarted_window_end_does_nothing(pool: PgPool) {
 /// L-3350 (PICK-044, PICK-047, QH-005, D-7580): an emergency pick's window ends at 8:31 p.m. and
 /// moves to the backup, whose notice is held to 8 a.m.: its wait counts from 8 a.m., so it still
 /// waits all night and the next morning.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn l3350_a_backup_picked_at_night_waits_from_8_am(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (job, pick) = picked(&mut db, (true, true), ts("2026-11-03T02:30:00Z")).await;

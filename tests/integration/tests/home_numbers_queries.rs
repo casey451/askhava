@@ -15,10 +15,10 @@ use std::io;
 use std::sync::Arc;
 use std::time::Duration;
 
-use askhava_core::api::{DbMetrics, DbSnapshot, Settings, app_pool, log_subscriber};
-use askhava_jobs::api::{categories_of, job_facts};
-use askhava_quotes::api::{HomeNumbers, home_numbers, median_wait};
-use askhava_site::api::{HomeNumbersCache, SitePages, page_routes_with};
+use laftly_core::api::{DbMetrics, DbSnapshot, Settings, app_pool, log_subscriber};
+use laftly_jobs::api::{categories_of, job_facts};
+use laftly_quotes::api::{HomeNumbers, home_numbers, median_wait};
+use laftly_site::api::{HomeNumbersCache, SitePages, page_routes_with};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
@@ -129,10 +129,10 @@ async fn own_settings(test_pool: &PgPool) -> Settings {
     let sep = if query.is_empty() { "" } else { "?" };
     let url = format!("{server}/{name}{sep}{query}");
     let pairs = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", url.as_str()),
-        ("ASKHAVA_DB_POOL_MAX", "1"),
-        ("ASKHAVA_HOME_NUMBERS_MIN_JOBS", "1"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", url.as_str()),
+        ("LAFTLY_DB_POOL_MAX", "1"),
+        ("LAFTLY_HOME_NUMBERS_MIN_JOBS", "1"),
     ];
     Settings::from_pairs(pairs.map(|(k, v)| (k.to_owned(), v.to_owned()))).expect("settings")
 }
@@ -162,7 +162,7 @@ fn moved(before: &DbSnapshot, after: &DbSnapshot) -> (u64, u64) {
 
 /// INT-018, D-4098: `categories_of` reads each job's latest row, skips a job with none and
 /// answers an empty set for an empty list.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn categories_of_reads_each_jobs_latest_category(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (two_rows, one_row, none) = (
@@ -225,7 +225,7 @@ async fn mixed_job(db: &mut PgConnection, i: i64) -> (Uuid, Option<SignedDuratio
 
 /// WEB-028, D-4098: over 60 fake jobs in 3 trades with mixed confirmed and unconfirmed quotes,
 /// `home_numbers` equals the figures computed the old way.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn home_numbers_equal_the_old_per_job_reads(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (mut waits, mut quotes, mut trades) = (Vec::new(), 0, BTreeSet::new());
@@ -264,7 +264,7 @@ async fn statements_of_one_read(pool: &PgPool, metrics: &DbMetrics) -> u64 {
 
 /// WEB-028, D-4098: with the threshold at 1, `home_numbers` makes exactly 2 statements for 1 job
 /// and for 2,000 jobs.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn home_numbers_make_two_statements_however_many_jobs(test_pool: PgPool) {
     let settings = own_settings(&test_pool).await;
     bulk_jobs(&test_pool, 1).await;
@@ -293,7 +293,7 @@ async fn get_home(router: &Router) -> String {
 /// WEB-007, WEB-028, D-4098: through the page router a cold `GET /` makes at most 3 statements on
 /// one acquire, a second inside the window only the banner's, and one after the window reads the
 /// numbers again.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_served_home_page_keeps_its_numbers_for_the_window(test_pool: PgPool) {
     let settings = own_settings(&test_pool).await;
     bulk_jobs(&test_pool, 3).await;

@@ -1,12 +1,12 @@
 //! T993: INT-044, CON-021, PRIV-014, SEC-041. Real intake and photo storage; fake carrier.
-use askhava_core::api::Claimed;
-use askhava_intake::api::rules::{AgeStop, Inbound};
-use askhava_intake::api::{
+use laftly_core::api::Claimed;
+use laftly_intake::api::rules::{AgeStop, Inbound};
+use laftly_intake::api::{
     PHOTO_CHECK_TEMPLATE, PICTURE_TEXT_KIND, PictureKeys, PictureSource, TextIn,
     run_picture_text_at, stop_if_under_18,
 };
-use askhava_messaging::api::{RevokeChannel, optout_records, suppress};
-use askhava_privacy::api::{MediaState, PhotoError, PhotoTaken, PreparedPicture};
+use laftly_messaging::api::{RevokeChannel, optout_records, suppress};
+use laftly_privacy::api::{MediaState, PhotoError, PhotoTaken, PreparedPicture};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use sqlx::{PgConnection, PgPool, types::Uuid};
@@ -82,7 +82,7 @@ async fn request(kit: &Kit) -> (Uuid, Uuid) {
 /// Appends a web-chat consent row after her SMS one: the channel changes mid-fetch.
 async fn web_consent(kit: &mut Kit, a: Uuid) {
     let key = secrecy::SecretString::from("0123456789abcdef0123456789abcdef".to_owned());
-    let session = askhava_intake::api::start_chat(&mut kit.db, &key, None, at(9))
+    let session = laftly_intake::api::start_chat(&mut kit.db, &key, None, at(9))
         .await
         .expect("web session");
     let result = sqlx::query("INSERT INTO intake.consent_record (homeowner_id, conversation_id, channel, web_chat_session, consent_version, consented_at) SELECT homeowner_id, conversation_id, 'web_chat', $2, consent_version, $3 FROM intake.consent_record WHERE conversation_id=$1 AND channel='sms' ORDER BY consented_at DESC LIMIT 1")
@@ -161,11 +161,11 @@ async fn state(pool: &PgPool) -> (Vec<serde_json::Value>, Vec<serde_json::Value>
 
 /// Requests A and B at step 9, A's picture text queued; A's claimed task and media URL.
 /// `n` numbers A (B is `n + 1`); each test uses its own pair, so the per-process photo
-/// directories `askhava-t675-{n}-{pid}` of tests running in parallel never collide.
+/// directories `laftly-t675-{n}-{pid}` of tests running in parallel never collide.
 async fn two_requests(pool: &PgPool, n: u32) -> (Kit, Kit, Claimed, String) {
     let mut a = setup(pool, n, ("handyman", "door repair"), false).await;
     let mut db = pool.acquire().await.expect("B connection").detach();
-    askhava_integration::set_app_role(&mut db)
+    laftly_integration::set_app_role(&mut db)
         .await
         .expect("role");
     let mut b = make_kit(pool, db, n + 1, false).await;
@@ -239,31 +239,31 @@ async fn boundary(pool: PgPool, change: Change) {
     }
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn closed_during_fetch(pool: PgPool) {
     boundary(pool, Change::Close).await;
 }
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn job_changed_during_fetch(pool: PgPool) {
     boundary(pool, Change::Job).await;
 }
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn web_only_consent_during_fetch(pool: PgPool) {
     boundary(pool, Change::Channel).await;
 }
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn inbox_rebound_during_fetch(pool: PgPool) {
     boundary(pool, Change::Rebind).await;
 }
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn stop_during_fetch(pool: PgPool) {
     boundary(pool, Change::Stop).await;
 }
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn under_13_purge_during_fetch(pool: PgPool) {
     boundary(pool, Change::Purge).await;
 }
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn own_sms_stores_before_delete(pool: PgPool) {
     boundary(pool, Change::None).await;
 }

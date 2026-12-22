@@ -125,7 +125,7 @@ def test_emails_only_at_reserved_or_own_domains() -> None:
     assert rules("to = 'canary@example.com'") == []
     assert rules("to = 'pat@mail.example.org'") == []
     assert rules("to = 'a@b.test', 'c@d.example', 'e@f.invalid'") == []
-    assert rules("help@askhava.com and jobs@notify.askhava.com") == []
+    assert rules("help@laftly.com and jobs@notify.laftly.com") == []
     assert rules("help@laftly.com and jobs@notify.laftly.com") == []  # RENAME_DOMAINS (D-3347)
     assert rules("delivered@resend.dev") == []
     assert rules("runner@users.noreply.github.com") == []

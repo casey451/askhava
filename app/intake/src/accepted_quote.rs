@@ -12,13 +12,13 @@
 
 use std::sync::Arc;
 
-use askhava_core::api::{Claimed, HandlerError};
-use askhava_jobs::api::job_number;
-use askhava_messaging::api::{
+use laftly_core::api::{Claimed, HandlerError};
+use laftly_jobs::api::job_number;
+use laftly_messaging::api::{
     AcceptedQuoteFacts, AcceptedQuoteSender, Language, queue_accepted_quote,
 };
-use askhava_picks::api::accepted_pick;
-use askhava_quotes::api::accepted_quote;
+use laftly_picks::api::accepted_pick;
+use laftly_quotes::api::accepted_quote;
 use jiff::Timestamp;
 use serde_json::Value;
 use sqlx::PgConnection;

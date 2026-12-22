@@ -12,11 +12,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use askhava_businesses::api::AccountStatus;
-use askhava_catalog::api::{Centroid, miles_between};
-use askhava_core::api::Guarded;
-use askhava_jobs::api::rules::Windows;
-use askhava_licensing::api::{Holder, Job, NoCardReason};
+use laftly_businesses::api::AccountStatus;
+use laftly_catalog::api::{Centroid, miles_between};
+use laftly_core::api::Guarded;
+use laftly_jobs::api::rules::Windows;
+use laftly_licensing::api::{Holder, Job, NoCardReason};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use sqlx::PgConnection;

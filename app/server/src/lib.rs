@@ -9,24 +9,24 @@
 use std::io;
 use std::sync::{Arc, OnceLock};
 
-use askhava_adapters::api::{
+use laftly_adapters::api::{
     LicenseLists, LocalStorage, StorageAdapter, TwilioConfig, TwilioMessageReader, TwilioSms,
     TwilioVerify, twilio_clients,
 };
-use askhava_core::api::{
+use laftly_core::api::{
     Brand, ClientIpPolicy, Clock, Environment, IdSecret, LogGuard, OwnerFlagLimits, Registry,
     Settings, SystemClock, init_logging, install_brand, request_span,
 };
-use askhava_intake::api::JobTextKeys;
-use askhava_intake::api::rules::Settings as IntakeSettings;
-use askhava_payments::api::{Minter, stripe_webhook_routes};
-use askhava_portals::api::{
+use laftly_intake::api::JobTextKeys;
+use laftly_intake::api::rules::Settings as IntakeSettings;
+use laftly_payments::api::{Minter, stripe_webhook_routes};
+use laftly_portals::api::{
     Answer, ApprovalSecret, ConfirmRoute, ConfirmSettings, PickCodeKeys, SecretAnswer,
     confirm_routes_for_env, feedback_routes, pick_flow_routes, quote_page_routes_with,
     security_headers,
 };
-use askhava_privacy::api::{SessionMint, Vault};
-use askhava_recovery::api::{RESTORE_FAILED_ACTION, RESTORE_PASSED_ACTION};
+use laftly_privacy::api::{SessionMint, Vault};
+use laftly_recovery::api::{RESTORE_FAILED_ACTION, RESTORE_PASSED_ACTION};
 use axum::body::Body;
 use axum::{Extension, Router};
 use secrecy::SecretString;
@@ -121,7 +121,7 @@ pub fn start_up() -> io::Result<(Settings, LogGuard)> {
     install_brand(brand).map_err(io::Error::other)?;
     let pairs = env_pairs()?;
     let settings = Settings::from_pairs(pairs.clone()).map_err(io::Error::other)?;
-    askhava_businesses::api::SignupSettings::from_pairs(pairs).map_err(io::Error::other)?;
+    laftly_businesses::api::SignupSettings::from_pairs(pairs).map_err(io::Error::other)?;
     let guard = init_logging(&settings).map_err(io::Error::other)?;
     Ok((settings, guard))
 }
@@ -151,7 +151,7 @@ pub struct RouterParts {
 /// The site pages' parts: the home page's settings (T102), the environment the AI switch is read
 /// in (T221, T201, T489), the web chat's code-step keys (T489) and the pages' clock (D-5836).
 struct SiteParts {
-    pages: askhava_site::api::SitePages,
+    pages: laftly_site::api::SitePages,
     environment: Environment,
     chat: Option<chat_codes::ChatParts>,
     link_codes: Option<action_links::LinkCodes>,
@@ -164,7 +164,7 @@ struct SiteParts {
 impl Default for SiteParts {
     fn default() -> Self {
         Self {
-            pages: askhava_site::api::SitePages::default(),
+            pages: laftly_site::api::SitePages::default(),
             environment: Environment::Dev,
             chat: None,
             link_codes: None,
@@ -181,21 +181,21 @@ impl Default for SiteParts {
 struct BusinessParts {
     signin: Option<business_signin::ServedSignIn>,
     signup: Option<business_signup::ServedSignUp>,
-    step_up: Option<askhava_portals::api::StepUpCodes>,
+    step_up: Option<laftly_portals::api::StepUpCodes>,
     address: Option<address_changes::AddressParts>,
     vault: Option<Arc<Vault>>,
     confirm: Option<ConfirmSettings>,
-    confirm_codes: Option<askhava_portals::api::PressCodes>,
+    confirm_codes: Option<laftly_portals::api::PressCodes>,
     homeowner: Option<homeowner_portal::HomeownerVerify>,
     photos: Option<homeowner_portal::PhotoParts>,
-    data_link_postal: Option<askhava_messaging::api::PostalAddress>,
-    business_number: Option<askhava_messaging::api::SendingNumber>,
+    data_link_postal: Option<laftly_messaging::api::PostalAddress>,
+    business_number: Option<laftly_messaging::api::SendingNumber>,
     help_mail: Option<help_forms::HelpMail>,
     report: owner_tools::SecretReport,
     reports: owner_reports::ReportSettings,
     owner_flags: OwnerFlagLimits,
     card_detach: business_leave_routes::ServedDetach,
-    /// BIZ-027: checked `ASKHAVA_BIZ_REVIEW_TARGET_DAYS`, else the default of 4.
+    /// BIZ-027: checked `LAFTLY_BIZ_REVIEW_TARGET_DAYS`, else the default of 4.
     review_target_days: Option<u32>,
 }
 
@@ -226,7 +226,7 @@ impl RouterParts {
     /// Adds the step-up page's Verify part (T364, D-3744; `business_step_up::step_up_codes`);
     /// without it the step-up routes are still served and a send sends nothing.
     #[must_use]
-    pub fn with_step_up(mut self, codes: Option<askhava_portals::api::StepUpCodes>) -> Self {
+    pub fn with_step_up(mut self, codes: Option<laftly_portals::api::StepUpCodes>) -> Self {
         self.business.step_up = codes;
         self
     }
@@ -264,7 +264,7 @@ impl RouterParts {
     #[must_use]
     pub fn with_data_link_postal(
         mut self,
-        postal: Option<askhava_messaging::api::PostalAddress>,
+        postal: Option<laftly_messaging::api::PostalAddress>,
     ) -> Self {
         self.business.data_link_postal = postal;
         self
@@ -276,7 +276,7 @@ impl RouterParts {
     #[must_use]
     pub fn with_business_number(
         mut self,
-        number: Option<askhava_messaging::api::SendingNumber>,
+        number: Option<laftly_messaging::api::SendingNumber>,
     ) -> Self {
         self.business.business_number = number;
         self
@@ -314,7 +314,7 @@ impl RouterParts {
         self
     }
 
-    /// Adds the checked BIZ-027 review target (`ASKHAVA_BIZ_REVIEW_TARGET_DAYS`); without it
+    /// Adds the checked BIZ-027 review target (`LAFTLY_BIZ_REVIEW_TARGET_DAYS`); without it
     /// the owner home uses the default of 4.
     #[must_use]
     pub fn with_review_target_days(mut self, days: u32) -> Self {
@@ -331,7 +331,7 @@ impl RouterParts {
     }
 
     /// Adds the Confirm route's settings (T261, D-3813, D-3717): Stripe's publishable key, the
-    /// launch instant and `ASKHAVA_ID_SECRET`, which [`confirm_settings`] reads. Without them the
+    /// launch instant and `LAFTLY_ID_SECRET`, which [`confirm_settings`] reads. Without them the
     /// Confirm page shows "Card payments can't be taken right now." and a press charges nothing.
     #[must_use]
     pub fn with_confirm_settings(
@@ -351,7 +351,7 @@ impl RouterParts {
     /// Adds the site pages' settings (T102): WEB-028's threshold and the "Who runs" block's facts;
     /// without them the home page uses the default threshold of 50 and leaves those facts out.
     #[must_use]
-    pub fn with_site_pages(mut self, pages: askhava_site::api::SitePages) -> Self {
+    pub fn with_site_pages(mut self, pages: laftly_site::api::SitePages) -> Self {
         self.site.pages = pages;
         self
     }
@@ -368,7 +368,7 @@ impl RouterParts {
     /// D-2065, [`chat_codes::ChatParts::with_ai`]); without keys or a client the page turn runs
     /// on the AI-off path.
     #[must_use]
-    pub fn with_chat_ai(mut self, ai: Option<askhava_intake::api::SharedAi>) -> Self {
+    pub fn with_chat_ai(mut self, ai: Option<laftly_intake::api::SharedAi>) -> Self {
         if let Some(ai) = ai {
             self.site.chat = self.site.chat.map(|chat| chat.with_ai(ai));
         }
@@ -378,7 +378,7 @@ impl RouterParts {
     /// Sets the environment the data pages read the AI switch in (AI-018, T221); without it they
     /// read it as `Dev`.
     #[must_use]
-    pub fn with_environment(mut self, environment: askhava_core::api::Environment) -> Self {
+    pub fn with_environment(mut self, environment: laftly_core::api::Environment) -> Self {
         self.site.environment = environment;
         self
     }
@@ -405,7 +405,7 @@ impl RouterParts {
     /// press that owes a code is refused.
     #[must_use]
     pub fn with_confirm_codes(mut self, codes: action_links::LinkCodes) -> Self {
-        self.business.confirm_codes = Some(askhava_portals::api::PressCodes::new(codes));
+        self.business.confirm_codes = Some(laftly_portals::api::PressCodes::new(codes));
         self
     }
 
@@ -470,12 +470,12 @@ impl From<(Hooks, RequestTimeout, StaticRoot)> for RouterParts {
 /// FEE-014, FEE-016, D-2076, D-3717, D-3719: each Confirm attempt's confirm, posted through the
 /// Stripe client, with the client secret of its own answer (never a replayed PaymentIntent
 /// create, whose key Stripe forgets after about 24 hours).
-struct StripeApproval(askhava_adapters::api::StripePayments);
+struct StripeApproval(laftly_adapters::api::StripePayments);
 
 impl ApprovalSecret for StripeApproval {
     fn confirm_keeping_secret<'a>(
         &'a self,
-        key: &'a askhava_adapters::api::IdempotencyKey,
+        key: &'a laftly_adapters::api::IdempotencyKey,
         intent: &'a str,
         payment_method: &'a str,
     ) -> SecretAnswer<'a> {
@@ -489,10 +489,10 @@ impl ApprovalSecret for StripeApproval {
     /// FEE-048, T541: the confirm with `setup_future_usage=off_session`.
     fn confirm_saving<'a>(
         &'a self,
-        key: &'a askhava_adapters::api::IdempotencyKey,
+        key: &'a laftly_adapters::api::IdempotencyKey,
         intent: &'a str,
         payment_method: &'a str,
-    ) -> Answer<'a, askhava_adapters::api::ConfirmedIntent> {
+    ) -> Answer<'a, laftly_adapters::api::ConfirmedIntent> {
         Box::pin(
             self.0
                 .confirm_payment_intent_saving(key, intent, payment_method),
@@ -500,7 +500,7 @@ impl ApprovalSecret for StripeApproval {
     }
 
     /// FEE-014, T541: Stripe's type, brand and last four for a charge or a `pm_…`.
-    fn read_card<'a>(&'a self, id: &'a str) -> Answer<'a, askhava_adapters::api::CardFacts> {
+    fn read_card<'a>(&'a self, id: &'a str) -> Answer<'a, laftly_adapters::api::CardFacts> {
         Box::pin(self.0.fetch_card_facts(id))
     }
 
@@ -508,17 +508,17 @@ impl ApprovalSecret for StripeApproval {
     fn read_card_with_fingerprint<'a>(
         &'a self,
         id: &'a str,
-    ) -> Answer<'a, askhava_adapters::api::CardRead> {
+    ) -> Answer<'a, laftly_adapters::api::CardRead> {
         Box::pin(self.0.fetch_card_read(id))
     }
 
     /// FEE-048, T541: a $0 Confirm's off-session SetupIntent, created and confirmed.
     fn set_up_card<'a>(
         &'a self,
-        key: &'a askhava_adapters::api::IdempotencyKey,
+        key: &'a laftly_adapters::api::IdempotencyKey,
         form: &'a [(&'a str, &'a str)],
         payment_method: &'a str,
-    ) -> Answer<'a, askhava_adapters::api::SetUpIntent> {
+    ) -> Answer<'a, laftly_adapters::api::SetUpIntent> {
         Box::pin(self.0.set_up_card(key, form, payment_method))
     }
 }
@@ -556,7 +556,7 @@ fn owner_pages(
     ),
 ) -> Router {
     let review_days = review_days
-        .unwrap_or(askhava_businesses::api::SignupSettings::default().review_target_days);
+        .unwrap_or(laftly_businesses::api::SignupSettings::default().review_target_days);
     let owner = owner_signin::routes(pool.clone())
         .merge(owner_portal::routes(
             pool.clone(),
@@ -566,18 +566,18 @@ fn owner_pages(
         ))
         .merge(owner_reports::routes(pool.clone(), reports))
         .merge(owner_ai_routes::routes(pool.clone()));
-    let digest = askhava_portals::api::DigestInputs {
+    let digest = laftly_portals::api::DigestInputs {
         limits: flags,
         restore_actions: [RESTORE_PASSED_ACTION, RESTORE_FAILED_ACTION],
     };
     owner
-        .merge(askhava_portals::api::owner_digest_routes(
+        .merge(laftly_portals::api::owner_digest_routes(
             pool.clone(),
             Arc::new(SystemClock),
             Some(session_minter()),
             digest,
         ))
-        .merge(askhava_portals::api::owner_help_routes(
+        .merge(laftly_portals::api::owner_help_routes(
             pool.clone(),
             Arc::new(SystemClock),
             Some(session_minter()),
@@ -710,8 +710,8 @@ fn link_and_site_pages(
         quote_keys: _,
         clock,
     } = site;
-    let not_found = askhava_site::api::not_found(pool.clone());
-    let chat = askhava_site::api::chat_routes(
+    let not_found = laftly_site::api::not_found(pool.clone());
+    let chat = laftly_site::api::chat_routes(
         pool.clone(),
         (environment, intake),
         (
@@ -726,13 +726,13 @@ fn link_and_site_pages(
         .merge(checkin::routes(pool.clone(), Arc::clone(&clock)))
         .merge(action_links::routes_with(pool.clone(), clock, link_codes))
         .merge(static_files::router(statics))
-        .merge(askhava_site::api::site_routes())
-        .merge(chat_codes::home_guard(askhava_site::api::page_routes(
+        .merge(laftly_site::api::site_routes())
+        .merge(chat_codes::home_guard(laftly_site::api::page_routes(
             pool.clone(),
             site,
         )))
-        .merge(askhava_site::api::legal_routes(pool.clone(), environment))
-        .merge(help_forms::guard(askhava_site::api::help_routes(
+        .merge(laftly_site::api::legal_routes(pool.clone(), environment))
+        .merge(help_forms::guard(laftly_site::api::help_routes(
             pool.clone(),
             environment,
         )))
@@ -781,7 +781,7 @@ fn webhook_routes(
 /// PRIV-028), and every request hands its request-log line to a background writer that queues it
 /// for the off-database stream over `pool`, so no response waits on the database (OPS-011, D-734,
 /// D-737). Call it inside the runtime (it spawns that writer). Merge routes before the layers so
-/// they apply to them. `test_control` is `askhava_core::api::TestControl::router()`, which has no
+/// they apply to them. `test_control` is `laftly_core::api::TestControl::router()`, which has no
 /// routes in the release build (SEC-035, D-739). The outermost layer sets the SEC-012 security
 /// headers on every response, a 404 included (T051). The parts' served business sign-in
 /// ([`business_signin::ServedSignIn`], T280) adds the two sign-in routes, always with the
@@ -886,7 +886,7 @@ pub fn build_router_with_clock(
 }
 
 /// The Confirm route's settings part from `settings` and `pairs` (T261, D-3813, D-3717): the
-/// publishable key, the launch date and `ASKHAVA_ID_SECRET`, all three or `None` in dev and CI;
+/// publishable key, the launch date and `LAFTLY_ID_SECRET`, all three or `None` in dev and CI;
 /// in the test and live projects a missing one is an error naming its key, so the server does
 /// not start without them.
 ///
@@ -901,14 +901,14 @@ where
 {
     let secret = pairs
         .into_iter()
-        .find(|(k, v)| k == "ASKHAVA_ID_SECRET" && !v.trim().is_empty())
+        .find(|(k, v)| k == "LAFTLY_ID_SECRET" && !v.trim().is_empty())
         .map(|(_, v)| SecretString::from(v.trim().to_owned()));
     let key = settings.stripe_publishable_key().map(str::to_owned);
     let missing = match (key, settings.launch_date(), secret) {
         (Some(key), Some(launch), Some(secret)) => return Ok(Some((key, launch, secret))),
-        (None, _, _) => "ASKHAVA_STRIPE_PUBLISHABLE_KEY",
-        (_, None, _) => "ASKHAVA_LAUNCH_DATE",
-        (_, _, None) => "ASKHAVA_ID_SECRET",
+        (None, _, _) => "LAFTLY_STRIPE_PUBLISHABLE_KEY",
+        (_, None, _) => "LAFTLY_LAUNCH_DATE",
+        (_, _, None) => "LAFTLY_ID_SECRET",
     };
     match settings.environment() {
         Environment::Dev | Environment::Ci => Ok(None),
@@ -928,7 +928,7 @@ const VAULT_INDEX_KEY: &str = "VAULT_INDEX_KEY";
 /// `VAULT_INDEX_KEY` in `pairs` (a blank value counts as unset). With neither vault key it is
 /// `None` in dev and CI (no sender is registered) and an error in the test and live projects;
 /// one key without the other is an error everywhere, never a quiet "no sender". With
-/// `ASKHAVA_POSTAL_ADDRESS` set the keys carry the footer line PICK-046's email needs (T446).
+/// `LAFTLY_POSTAL_ADDRESS` set the keys carry the footer line PICK-046's email needs (T446).
 ///
 /// # Errors
 ///
@@ -955,8 +955,8 @@ where
 
 /// T446 (PICK-046, SEC-028): the footer postal line PICK-046's email needs, a P.O. box or else a
 /// private mailbox, as [`email_parts`] reads it; a line that is neither stops the start.
-fn checked_postal(line: &str) -> io::Result<askhava_messaging::api::PostalAddress> {
-    use askhava_messaging::api::{MailboxKind, PostalAddress};
+fn checked_postal(line: &str) -> io::Result<laftly_messaging::api::PostalAddress> {
+    use laftly_messaging::api::{MailboxKind, PostalAddress};
     PostalAddress::new(line, MailboxKind::PoBox)
         .or_else(|_| PostalAddress::new(line, MailboxKind::PrivateMailbox))
         .map_err(|_| bad_postal())
@@ -966,15 +966,15 @@ fn checked_postal(line: &str) -> io::Result<askhava_messaging::api::PostalAddres
 /// `pub(crate)` so this file's own tests still find it when
 /// `tests/integration/tests/task_registry.rs` compiles the file in place (T327).
 pub(crate) fn terms_version() -> String {
-    askhava_core::api::homeowner_terms().0.to_owned()
+    laftly_core::api::homeowner_terms().0.to_owned()
 }
 
 /// The page pick's keys (T246, D-1516), built from `settings` and `pairs` as [`job_text_keys`]
 /// builds the sender's (D-1302): with both vault keys, the Verify client from
-/// `adapters::api::twilio_clients`, the vault, a strong `ASKHAVA_ID_SECRET` and the compiled-in
-/// homeowner Terms, and the client-IP policy (`ASKHAVA_CLIENT_IP_HEADER`, `ASKHAVA_PROXIED_HOSTS`)
+/// `adapters::api::twilio_clients`, the vault, a strong `LAFTLY_ID_SECRET` and the compiled-in
+/// homeowner Terms, and the client-IP policy (`LAFTLY_CLIENT_IP_HEADER`, `LAFTLY_PROXIED_HOSTS`)
 /// the per-IP code limits read (SEC-014, SEC-040, D-3144), and the homeowner number and Gate C
-/// date ([`homeowner_number`], `ASKHAVA_LAUNCH_DATE`) that route the code by email or a tapped
+/// date ([`homeowner_number`], `LAFTLY_LAUNCH_DATE`) that route the code by email or a tapped
 /// call while homeowner texting is not live (PICK-029, D-5997); with neither, `None` in dev and CI (the page sends nothing and says so) and an
 /// error in the test and live projects; one key without the other is an error everywhere.
 ///
@@ -996,13 +996,13 @@ where
         .iter()
         .find(|(k, v)| k == ID_SECRET && !v.trim().is_empty())
         .map(|(_, v)| SecretString::from(v.trim().to_owned()))
-        .ok_or_else(|| io::Error::other("missing ASKHAVA_ID_SECRET"))?;
+        .ok_or_else(|| io::Error::other("missing LAFTLY_ID_SECRET"))?;
     IdSecret::new(1, id_secret.clone()).map_err(io::Error::other)?;
     let client_ip = ClientIpPolicy::from_pairs(pairs.clone()).map_err(io::Error::other)?;
     let texting = homeowner_number(settings, &pairs)?;
     let twilio = TwilioConfig::from_settings(settings, pairs).map_err(io::Error::other)?;
     let (_, _, verify) = twilio_clients(&twilio).map_err(io::Error::other)?;
-    let terms = (terms_version(), askhava_core::api::homeowner_terms().1);
+    let terms = (terms_version(), laftly_core::api::homeowner_terms().1);
     let keys = PickCodeKeys::new(verify, vault, id_secret, terms);
     Ok(Some(
         keys.with_client_ip(client_ip)
@@ -1018,7 +1018,7 @@ fn quote_routes(pool: &PgPool, site: &mut SiteParts) -> Router {
 }
 
 /// The quote page's update keys (T729, TXT-018, D-5340): the vault from [`vault_from`] and
-/// `ASKHAVA_ID_SECRET`, checked as the webhooks check it; `None` when either is unset (the update
+/// `LAFTLY_ID_SECRET`, checked as the webhooks check it; `None` when either is unset (the update
 /// choice then stores nothing).
 ///
 /// # Errors
@@ -1086,19 +1086,19 @@ pub async fn check_index_keys(pool: &PgPool, vault: Option<&Vault>) -> io::Resul
         io::Error::other(error)
     };
     let mut conn = pool.acquire().await.map_err(|e| refuse(e.to_string()))?;
-    askhava_privacy::api::settle_index_versions(&mut conn, vault)
+    laftly_privacy::api::settle_index_versions(&mut conn, vault)
         .await
         .map_err(|e| refuse(e.to_string()))?;
-    askhava_messaging::api::check_suppression_versions(&mut conn, vault)
+    laftly_messaging::api::check_suppression_versions(&mut conn, vault)
         .await
         .map_err(|e| refuse(e.to_string()))
 }
 
 /// The `ID_SECRET` setting, read here for the webhook routes' outbox keys (SEC-018).
-const ID_SECRET: &str = "ASKHAVA_ID_SECRET";
+const ID_SECRET: &str = "LAFTLY_ID_SECRET";
 
 /// What Twilio's webhook routes need (T241, SEC-016, D-1216), from `settings` and the same
-/// `pairs`: with `ASKHAVA_PUBLIC_BASE_URL` set, the Twilio auth token ([`TwilioConfig`]), the
+/// `pairs`: with `LAFTLY_PUBLIC_BASE_URL` set, the Twilio auth token ([`TwilioConfig`]), the
 /// `ID_SECRET` (checked as `job_text_keys` checks it, `IdSecret::new`) and both vault keys are
 /// required, a half-set pair naming the missing key (D-1306); unset, `None` in dev and CI (no
 /// routes) and an error in the test and live projects, which Twilio must reach.
@@ -1137,7 +1137,7 @@ where
         return match settings.environment() {
             Environment::Dev | Environment::Ci => Ok(None),
             Environment::Test | Environment::Live => {
-                Err(io::Error::other("missing ASKHAVA_PUBLIC_BASE_URL"))
+                Err(io::Error::other("missing LAFTLY_PUBLIC_BASE_URL"))
             }
         };
     };
@@ -1147,7 +1147,7 @@ where
         .iter()
         .find(|(k, v)| k == ID_SECRET && !v.trim().is_empty())
         .map(|(_, v)| SecretString::from(v.trim().to_owned()))
-        .ok_or_else(|| io::Error::other("missing ASKHAVA_ID_SECRET"))?;
+        .ok_or_else(|| io::Error::other("missing LAFTLY_ID_SECRET"))?;
     IdSecret::new(1, id_secret.clone()).map_err(io::Error::other)?;
     let (seal, index) = match vault_keys(pairs) {
         (Some(seal), Some(index)) => (seal, index),
@@ -1164,12 +1164,12 @@ where
         id_secret,
         vault,
         environment: settings.environment(),
-        intake: askhava_intake::api::rules::Settings::default(),
+        intake: laftly_intake::api::rules::Settings::default(),
     })))
 }
 
 /// The voice webhook's state (T262, D-1755): with `webhooks`, the masked pool from the Twilio
-/// settings in `pairs` and the PIN wait (`ASKHAVA_PIN_WAIT_SECONDS`); `None` without `webhooks`.
+/// settings in `pairs` and the PIN wait (`LAFTLY_PIN_WAIT_SECONDS`); `None` without `webhooks`.
 ///
 /// # Errors
 ///
@@ -1187,7 +1187,7 @@ where
     };
     let pairs: Vec<(String, String)> = pairs.into_iter().collect();
     let twilio = TwilioConfig::from_settings(settings, pairs.clone()).map_err(io::Error::other)?;
-    let wait = askhava_calls::api::PinWait::from_pairs(pairs).map_err(io::Error::other)?;
+    let wait = laftly_calls::api::PinWait::from_pairs(pairs).map_err(io::Error::other)?;
     Ok(Some(Arc::new(inbound_voice::VoiceHooks {
         hooks: Arc::clone(hooks),
         pool: twilio.pool().clone(),
@@ -1218,26 +1218,26 @@ where
 /// D-6101).
 fn register_intake_asks(registry: &mut Registry, id_secret: &SecretString, clock: &Arc<dyn Clock>) {
     let (secret, at) = (id_secret.clone(), Arc::clone(clock));
-    registry.register(askhava_intake::api::NO_REPLY_KIND, move |pool, task| {
-        askhava_intake::api::run_no_reply_at(pool, secret.clone(), task, at.now())
+    registry.register(laftly_intake::api::NO_REPLY_KIND, move |pool, task| {
+        laftly_intake::api::run_no_reply_at(pool, secret.clone(), task, at.now())
     });
     let help_clock = Arc::clone(clock);
     registry.register(
-        askhava_portals::api::HELP_REQUEST_KIND,
+        laftly_portals::api::HELP_REQUEST_KIND,
         move |pool, task| {
-            askhava_intake::api::run_help_request_opened(pool, task, help_clock.now())
+            laftly_intake::api::run_help_request_opened(pool, task, help_clock.now())
         },
     );
     let (asked, at) = (id_secret.clone(), Arc::clone(clock));
     registry.register(
-        askhava_picks::api::ADDRESS_NEEDED_KIND,
+        laftly_picks::api::ADDRESS_NEEDED_KIND,
         move |pool, task| {
-            askhava_intake::api::run_address_needed_at(pool, asked.clone(), task, at.now())
+            laftly_intake::api::run_address_needed_at(pool, asked.clone(), task, at.now())
         },
     );
     registry.register(
-        askhava_intake::api::SAFETY_CALL_BACK_KIND,
-        askhava_intake::api::run_safety_call_back,
+        laftly_intake::api::SAFETY_CALL_BACK_KIND,
+        laftly_intake::api::run_safety_call_back,
     );
 }
 
@@ -1246,13 +1246,13 @@ fn register_intake_asks(registry: &mut Registry, id_secret: &SecretString, clock
 /// the worker clock (D-4310).
 fn register_card_timers(registry: &mut Registry, id_secret: &SecretString, clock: &Arc<dyn Clock>) {
     let (secret, at) = (id_secret.clone(), Arc::clone(clock));
-    registry.register(askhava_intake::api::CARD_TIMER_KIND, move |pool, task| {
-        askhava_intake::api::run_card_timer_next_at(pool, secret.clone(), task, at.now())
+    registry.register(laftly_intake::api::CARD_TIMER_KIND, move |pool, task| {
+        laftly_intake::api::run_card_timer_next_at(pool, secret.clone(), task, at.now())
     });
     let page_clock = Arc::clone(clock);
     registry.register(
-        askhava_intake::api::PAGE_CARD_TIMER_KIND,
-        move |pool, task| askhava_intake::api::run_page_card_timer_at(pool, task, page_clock.now()),
+        laftly_intake::api::PAGE_CARD_TIMER_KIND,
+        move |pool, task| laftly_intake::api::run_page_card_timer_at(pool, task, page_clock.now()),
     );
 }
 
@@ -1265,7 +1265,7 @@ fn register_card_timers(registry: &mut Registry, id_secret: &SecretString, clock
 /// address asked again on `picks.address_needed` (INT-029, T255); `picks` the FEE-020
 /// card-fix notice on `payments`' event (D-492) and the ended pick's next quote on
 /// `payments.pick_ended` (FEE-018, FEE-041, PICK-046, T328, on the stream's clock), and with `confirm` (read once from
-/// `ASKHAVA_PICK_CONFIRM_WINDOW_MINUTES`) the pick notice (PICK-037, D-1503) and the Confirm
+/// `LAFTLY_PICK_CONFIRM_WINDOW_MINUTES`) the pick notice (PICK-037, D-1503) and the Confirm
 /// window's end (PICK-019); `intake` the accepted-quote email after a Confirm, still with no sender
 /// although the footer postal setting now exists, so it sends nothing until a follow-up builds
 /// one (PICK-042, D-3077, D-3098 (2)); `ops` the safe-mode check (OPS-001, T487); `payments` the pause watch that stops and resumes
@@ -1277,7 +1277,7 @@ fn register_card_timers(registry: &mut Registry, id_secret: &SecretString, clock
 pub fn register_handlers<S>(
     stream: Arc<offdb_stream::OffDbStream<S>>,
     texts: Option<Arc<JobTextKeys>>,
-    confirm: askhava_picks::api::ConfirmSettings,
+    confirm: laftly_picks::api::ConfirmSettings,
 ) -> Registry
 where
     S: StorageAdapter + Send + Sync + 'static,
@@ -1286,45 +1286,45 @@ where
     let clock = Arc::clone(&stream.clock);
     let mut registry = Registry::new();
     register_intake_asks(&mut registry, &stream.id_secret, &clock);
-    askhava_intake::api::register_request_wait(
+    laftly_intake::api::register_request_wait(
         &mut registry,
         &stream.id_secret,
         texts.clone(),
         &clock,
     );
     register_card_timers(&mut registry, &stream.id_secret, &clock);
-    askhava_intake::api::register_ai_turn(&mut registry, &stream.id_secret);
+    laftly_intake::api::register_ai_turn(&mut registry, &stream.id_secret);
     offdb_stream::register(&mut registry, stream);
-    registry.register(askhava_jobs::api::TIMER_KIND, askhava_jobs::api::run_timer);
+    registry.register(laftly_jobs::api::TIMER_KIND, laftly_jobs::api::run_timer);
     registry.register(
-        askhava_jobs::api::CHECK_IN_KIND,
-        askhava_jobs::api::run_check_in,
+        laftly_jobs::api::CHECK_IN_KIND,
+        laftly_jobs::api::run_check_in,
     );
     register_request_counts(&mut registry, Arc::clone(&clock));
     register_safe_mode(&mut registry, Arc::clone(&clock));
     register_late_cards(&mut registry, Arc::clone(&clock));
     registry.register(
-        askhava_quotes::api::WINDOWS_KIND,
-        askhava_quotes::api::run_windows_end,
+        laftly_quotes::api::WINDOWS_KIND,
+        laftly_quotes::api::run_windows_end,
     );
     registry.register(
-        askhava_payments::api::CARD_FIX_KIND,
-        askhava_picks::api::run_card_fix_notice,
+        laftly_payments::api::CARD_FIX_KIND,
+        laftly_picks::api::run_card_fix_notice,
     );
     registry.register(
-        askhava_payments::api::RECEIPT_KIND,
-        askhava_picks::api::run_receipt_notice,
+        laftly_payments::api::RECEIPT_KIND,
+        laftly_picks::api::run_receipt_notice,
     );
     let ended_clock = Arc::clone(&clock);
-    registry.register(askhava_payments::api::PICK_ENDED_KIND, move |pool, task| {
+    registry.register(laftly_payments::api::PICK_ENDED_KIND, move |pool, task| {
         let now = ended_clock.now();
-        askhava_picks::api::run_pick_ended(pool, task, now)
+        laftly_picks::api::run_pick_ended(pool, task, now)
     });
     register_pick_notices(&mut registry, confirm, Arc::clone(&clock));
     let pause_clock = Arc::clone(&clock);
-    registry.register(askhava_payments::api::PAUSE_KIND, move |pool, _task| {
+    registry.register(laftly_payments::api::PAUSE_KIND, move |pool, _task| {
         let now = pause_clock.now();
-        async move { askhava_payments::api::run_pause_watch(&pool, now).await }
+        async move { laftly_payments::api::run_pause_watch(&pool, now).await }
     });
     register_purge_handlers(&mut registry, &clock);
     if let Some(keys) = texts {
@@ -1337,10 +1337,10 @@ where
 /// the worker's clock.
 fn register_late_cards(registry: &mut Registry, clock: Arc<dyn Clock>) {
     registry.register(
-        askhava_businesses::api::BECAME_ELIGIBLE_KIND,
+        laftly_businesses::api::BECAME_ELIGIBLE_KIND,
         move |pool, task| {
             let now = clock.now();
-            askhava_quotes::api::run_became_eligible(pool, task, now)
+            laftly_quotes::api::run_became_eligible(pool, task, now)
         },
     );
 }
@@ -1349,14 +1349,14 @@ fn register_late_cards(registry: &mut Registry, clock: Arc<dyn Clock>) {
 /// texts (`quotes.count_update`, TXT-017, T583) on the worker's clock.
 fn register_job_texts(registry: &mut Registry, keys: &Arc<JobTextKeys>, clock: &Arc<dyn Clock>) {
     let (text_keys, text_clock) = (Arc::clone(keys), Arc::clone(clock));
-    registry.register(askhava_jobs::api::TEXT_KIND, move |pool, task| {
+    registry.register(laftly_jobs::api::TEXT_KIND, move |pool, task| {
         let now = text_clock.now();
-        askhava_intake::api::run_job_text_at(pool, Arc::clone(&text_keys), task, now)
+        laftly_intake::api::run_job_text_at(pool, Arc::clone(&text_keys), task, now)
     });
     let (update_keys, update_clock) = (Arc::clone(keys), Arc::clone(clock));
-    registry.register(askhava_quotes::api::COUNT_UPDATE_KIND, move |pool, task| {
+    registry.register(laftly_quotes::api::COUNT_UPDATE_KIND, move |pool, task| {
         let now = update_clock.now();
-        askhava_intake::api::run_quote_update_at(pool, Arc::clone(&update_keys), task, now)
+        laftly_intake::api::run_quote_update_at(pool, Arc::clone(&update_keys), task, now)
     });
 }
 
@@ -1365,10 +1365,10 @@ fn register_job_texts(registry: &mut Registry, keys: &Arc<JobTextKeys>, clock: &
 /// checked and released once (PICK-022, OPS-024, T663, D-4349); with no Stripe settings a run is a
 /// handler error, as the held release's is.
 fn register_held_success(registry: &mut Registry, hooks: Option<release_sink::StripeHooks>) {
-    registry.register(askhava_picks::api::HELD_SUCCESS_KIND, move |pool, task| {
+    registry.register(laftly_picks::api::HELD_SUCCESS_KIND, move |pool, task| {
         let hooks = hooks.clone();
         async move {
-            let hooks = hooks.ok_or(askhava_core::api::HandlerError(
+            let hooks = hooks.ok_or(laftly_core::api::HandlerError(
                 "no Stripe settings for a held success",
             ))?;
             release_hold::run_held_release(&pool, &hooks, &task.payload).await
@@ -1384,40 +1384,40 @@ fn register_held_success(registry: &mut Registry, hooks: Option<release_sink::St
 /// withdrawn-pick notice (PICK-032, CON-029, T330).
 fn register_pick_notices(
     registry: &mut Registry,
-    confirm: askhava_picks::api::ConfirmSettings,
+    confirm: laftly_picks::api::ConfirmSettings,
     clock: Arc<dyn Clock>,
 ) {
-    registry.register(askhava_picks::api::PICK_MADE_KIND, move |pool, task| {
-        askhava_picks::api::run_pick_notice(pool, confirm, task)
+    registry.register(laftly_picks::api::PICK_MADE_KIND, move |pool, task| {
+        laftly_picks::api::run_pick_notice(pool, confirm, task)
     });
     let ends_clock = Arc::clone(&clock);
-    registry.register(askhava_picks::api::CONFIRM_ENDS_KIND, move |pool, task| {
+    registry.register(laftly_picks::api::CONFIRM_ENDS_KIND, move |pool, task| {
         let now = ends_clock.now();
-        askhava_picks::api::run_confirm_ends_at(pool, task, now)
+        laftly_picks::api::run_confirm_ends_at(pool, task, now)
     });
     let remind_clock = Arc::clone(&clock);
-    let kind = askhava_picks::api::CONFIRM_REMINDER_KIND;
+    let kind = laftly_picks::api::CONFIRM_REMINDER_KIND;
     registry.register(kind, move |pool, task| {
         let (rules, now) = (
-            askhava_picks::api::WindowRules::default(),
+            laftly_picks::api::WindowRules::default(),
             remind_clock.now(),
         );
-        askhava_picks::api::run_confirm_reminder_at(pool, rules, task, now)
+        laftly_picks::api::run_confirm_reminder_at(pool, rules, task, now)
     });
     registry.register(
-        askhava_jobs::api::PAYMENT_RETURNED_KIND,
+        laftly_jobs::api::PAYMENT_RETURNED_KIND,
         move |pool, task| {
             let now = clock.now();
-            askhava_picks::api::run_payment_returned(pool, task, now)
+            laftly_picks::api::run_payment_returned(pool, task, now)
         },
     );
     registry.register(
-        askhava_jobs::api::FINAL_STATUS_KIND,
-        askhava_picks::api::run_final_status,
+        laftly_jobs::api::FINAL_STATUS_KIND,
+        laftly_picks::api::run_final_status,
     );
     registry.register(
-        askhava_picks::api::PICK_WITHDRAWN_KIND,
-        askhava_picks::api::run_pick_withdrawn,
+        laftly_picks::api::PICK_WITHDRAWN_KIND,
+        laftly_picks::api::run_pick_withdrawn,
     );
 }
 
@@ -1425,10 +1425,10 @@ fn register_pick_notices(
 /// each trade's requests this month to `ops` for the coverage alert (OPS-006, T105, D-3844).
 fn register_request_counts(registry: &mut Registry, clock: Arc<dyn Clock>) {
     registry.register(
-        askhava_jobs::api::REQUEST_COUNTS_KIND,
+        laftly_jobs::api::REQUEST_COUNTS_KIND,
         move |pool, _task| {
             let now = clock.now();
-            async move { askhava_jobs::api::run_request_counts(&pool, now).await }
+            async move { laftly_jobs::api::run_request_counts(&pool, now).await }
         },
     );
 }
@@ -1436,18 +1436,18 @@ fn register_request_counts(registry: &mut Registry, clock: Arc<dyn Clock>) {
 /// Registers `ops`' safe-mode check (`ops.safe_mode_check`) on the worker clock: each minute it
 /// turns safe mode on or off from the pushed High alerts (OPS-001, OPS-023, T487, D-3878).
 fn register_safe_mode(registry: &mut Registry, clock: Arc<dyn Clock>) {
-    registry.register(askhava_ops::api::SAFE_MODE_KIND, move |pool, _task| {
+    registry.register(laftly_ops::api::SAFE_MODE_KIND, move |pool, _task| {
         let now = clock.now();
-        async move { askhava_ops::api::run_safe_mode_check(&pool, now).await }
+        async move { laftly_ops::api::run_safe_mode_check(&pool, now).await }
     });
 }
 
 /// Registers `jobs`' daily timer backstop (`jobs.timer_backstop`) on the worker clock: it revives
 /// a non-final job's dead or missing timer (JOB-003, JOB-006, OPS-004, PRIV-007, T366, D-2640).
 fn register_timer_backstop(registry: &mut Registry, clock: Arc<dyn Clock>) {
-    registry.register(askhava_jobs::api::BACKSTOP_KIND, move |pool, _task| {
+    registry.register(laftly_jobs::api::BACKSTOP_KIND, move |pool, _task| {
         let now = clock.now();
-        async move { askhava_jobs::api::run_backstop(&pool, now).await }
+        async move { laftly_jobs::api::run_backstop(&pool, now).await }
     });
 }
 
@@ -1457,13 +1457,13 @@ fn register_timer_backstop(registry: &mut Registry, clock: Arc<dyn Clock>) {
 /// its `schedule_checks` the second.
 fn register_license_reapply(registry: &mut Registry, clock: Arc<dyn Clock>) {
     let retest_clock = Arc::clone(&clock);
-    registry.register(askhava_businesses::api::REAPPLY_KIND, move |pool, _task| {
+    registry.register(laftly_businesses::api::REAPPLY_KIND, move |pool, _task| {
         let now = clock.now();
-        async move { askhava_businesses::api::run_reapply(&pool, now).await }
+        async move { laftly_businesses::api::run_reapply(&pool, now).await }
     });
-    registry.register(askhava_businesses::api::RETEST_KIND, move |pool, _task| {
+    registry.register(laftly_businesses::api::RETEST_KIND, move |pool, _task| {
         let now = retest_clock.now();
-        async move { askhava_businesses::api::run_retests(&pool, now).await }
+        async move { laftly_businesses::api::run_retests(&pool, now).await }
     });
 }
 
@@ -1471,21 +1471,21 @@ fn register_license_reapply(registry: &mut Registry, clock: Arc<dyn Clock>) {
 /// lookups (LIC-039, D-2704; licensing may not call `businesses`).
 struct ActiveRoc;
 
-impl askhava_licensing::api::ActiveLicenses for ActiveRoc {
+impl laftly_licensing::api::ActiveLicenses for ActiveRoc {
     async fn active_after(
         &self,
         conn: &mut sqlx::PgConnection,
         after: Option<Uuid>,
         limit: u32,
-    ) -> Result<Vec<(Uuid, String)>, askhava_licensing::api::ImportError> {
-        askhava_businesses::api::active_license_numbers(conn, after, limit)
+    ) -> Result<Vec<(Uuid, String)>, laftly_licensing::api::ImportError> {
+        laftly_businesses::api::active_license_numbers(conn, after, limit)
             .await
-            .map_err(|_| askhava_licensing::api::ImportError::Database)
+            .map_err(|_| laftly_licensing::api::ImportError::Database)
     }
 }
 
 /// Registers `licensing`'s daily ROC and city list run (`licensing.daily_lists`, T371, D-2704,
-/// LIC-007, LIC-039) on the worker clock over `ASKHAVA_LICENSE_BASE_URL` with the
+/// LIC-007, LIC-039) on the worker clock over `LAFTLY_LICENSE_BASE_URL` with the
 /// `DailyListSettings` in `pairs`; `worker.rs`'s `schedule_start` seeds it. Without the base URL
 /// a run does nothing and queues no next run in dev and CI; in test and live it is a start error
 /// (D-2954). With the same settings and clock it registers `businesses`' unknown-license run
@@ -1498,37 +1498,37 @@ fn register_daily_lists(
     pairs: Vec<(String, String)>,
 ) -> io::Result<()> {
     let lists =
-        askhava_licensing::api::DailyListSettings::from_pairs(pairs).map_err(io::Error::other)?;
+        laftly_licensing::api::DailyListSettings::from_pairs(pairs).map_err(io::Error::other)?;
     let source = match settings.license_base_url() {
         Some(url) => Some(LicenseLists::new(url).map_err(io::Error::other)?),
         None => match settings.environment() {
             Environment::Dev | Environment::Ci => None,
             Environment::Test | Environment::Live => {
                 return Err(io::Error::other(
-                    "the daily license lists need ASKHAVA_LICENSE_BASE_URL",
+                    "the daily license lists need LAFTLY_LICENSE_BASE_URL",
                 ));
             }
         },
     };
     let check_clock = Arc::clone(&clock);
     registry.register(
-        askhava_licensing::api::ACTIVE_CHECK_KIND,
+        laftly_licensing::api::ACTIVE_CHECK_KIND,
         move |pool, task| {
             let now = check_clock.now();
-            async move { askhava_businesses::api::run_active_check(&pool, &task, now).await }
+            async move { laftly_businesses::api::run_active_check(&pool, &task, now).await }
         },
     );
     let standing_clock = Arc::clone(&clock);
     registry.register(
-        askhava_businesses::api::STANDING_KIND,
+        laftly_businesses::api::STANDING_KIND,
         move |pool, _task| {
             let now = standing_clock.now();
-            async move { askhava_businesses::api::run_standing(&pool, now, lists).await }
+            async move { laftly_businesses::api::run_standing(&pool, now, lists).await }
         },
     );
     let source = Arc::new(source);
     registry.register(
-        askhava_licensing::api::DAILY_LISTS_KIND,
+        laftly_licensing::api::DAILY_LISTS_KIND,
         move |pool, task| {
             let (source, now) = (Arc::clone(&source), clock.now());
             async move {
@@ -1536,7 +1536,7 @@ fn register_daily_lists(
                     return Ok(());
                 };
                 let parts = (source, &ActiveRoc);
-                askhava_licensing::api::run_daily_list(&pool, parts, &task, (now, lists))
+                laftly_licensing::api::run_daily_list(&pool, parts, &task, (now, lists))
                     .await
                     .map(|_| ())
             }
@@ -1547,8 +1547,8 @@ fn register_daily_lists(
 
 /// Registers `businesses`' daily record resume run (`businesses.record_resume`) and its
 /// per-sign-up lookup (`businesses.record_resume_one`, T690, BIZ-026, D-4361) on the worker clock
-/// with the `DailyListSettings` and `ASKHAVA_BIZ_RESUME_BATCH` in `pairs`; the lookup uses
-/// `ASKHAVA_LICENSE_BASE_URL`, the Twilio Verify client and the ID secret, and without the base
+/// with the `DailyListSettings` and `LAFTLY_BIZ_RESUME_BATCH` in `pairs`; the lookup uses
+/// `LAFTLY_LICENSE_BASE_URL`, the Twilio Verify client and the ID secret, and without the base
 /// URL or Twilio (dev and CI) does nothing. `worker.rs`'s `schedule_licenses` seeds the run.
 fn register_record_resume(
     registry: &mut Registry,
@@ -1556,12 +1556,12 @@ fn register_record_resume(
     (id_secret, clock): (&SecretString, &Arc<dyn Clock>),
     pairs: Vec<(String, String)>,
 ) -> io::Result<()> {
-    use askhava_businesses::api::{
+    use laftly_businesses::api::{
         RESUME_KIND, RESUME_ONE_KIND, run_record_resume, run_resume_one,
     };
-    let lists = askhava_licensing::api::DailyListSettings::from_pairs(pairs.clone())
+    let lists = laftly_licensing::api::DailyListSettings::from_pairs(pairs.clone())
         .map_err(io::Error::other)?;
-    let batch = askhava_businesses::api::resume_batch(pairs.clone()).map_err(io::Error::other)?;
+    let batch = laftly_businesses::api::resume_batch(pairs.clone()).map_err(io::Error::other)?;
     let source = settings.license_base_url().map(LicenseLists::new);
     let source = source.transpose().map_err(io::Error::other)?;
     let verify = twilio_config(settings, pairs)?.map(|c| twilio_clients(&c).map(|(_, _, v)| v));
@@ -1606,7 +1606,7 @@ fn register_record_resume(
 ///
 /// # Errors
 ///
-/// A missing or bad Twilio or postal-address setting or a missing `ASKHAVA_DB_VOLUME_BYTES`
+/// A missing or bad Twilio or postal-address setting or a missing `LAFTLY_DB_VOLUME_BYTES`
 /// (`watch_checks`, T525) in test or live, a postal address that is not
 /// a P.O. box or private mailbox, or a Twilio client that cannot be built, named, never its value.
 pub fn worker_registry<I>(
@@ -1614,7 +1614,7 @@ pub fn worker_registry<I>(
     stream: offdb_stream::OffDbStream<LocalStorage>,
     (texts, confirm): (
         Option<Arc<JobTextKeys>>,
-        askhava_picks::api::ConfirmSettings,
+        laftly_picks::api::ConfirmSettings,
     ),
     pairs: I,
 ) -> io::Result<Registry>
@@ -1629,7 +1629,7 @@ where
     if let Some(senders) = senders {
         register_notice_senders(&mut registry, senders, (Arc::clone(&clock), confirm));
     }
-    askhava_privacy::api::register_photo_deletes(
+    laftly_privacy::api::register_photo_deletes(
         &mut registry,
         Arc::clone(&photos),
         id_secret.clone(),
@@ -1680,8 +1680,8 @@ fn register_recovery(
     clock: &Arc<dyn Clock>,
 ) -> io::Result<()> {
     let export = (Arc::clone(photos), id_secret.clone(), Arc::clone(clock));
-    askhava_recovery::api::register_export(registry, settings, export).map_err(io::Error::other)?;
-    askhava_recovery::api::register_restore(registry, settings, Arc::clone(clock))
+    laftly_recovery::api::register_export(registry, settings, export).map_err(io::Error::other)?;
+    laftly_recovery::api::register_restore(registry, settings, Arc::clone(clock))
         .map_err(io::Error::other)
 }
 
@@ -1696,7 +1696,7 @@ fn register_twilio_handlers(
     (id_secret, clock, confirm, photos): (
         SecretString,
         Arc<dyn Clock>,
-        askhava_picks::api::ConfirmSettings,
+        laftly_picks::api::ConfirmSettings,
         Arc<LocalStorage>,
     ),
     pairs: Vec<(String, String)>,
@@ -1733,10 +1733,10 @@ fn register_twilio_handlers(
         let phones = business_text_phone::BusinessTextPhone::new(phones);
         let number = business_number(settings.business_number())?;
         let sender = sender.with_business((gate, phones), number);
-        askhava_messaging::api::register_send_due(registry, Arc::new(sender));
+        laftly_messaging::api::register_send_due(registry, Arc::new(sender));
     }
     let (sms, scan_clock) = (Arc::new(sms), Arc::clone(&clock));
-    askhava_messaging::api::register_body_deletes(registry, sms, id_secret, scan_clock);
+    laftly_messaging::api::register_body_deletes(registry, sms, id_secret, scan_clock);
     let masked = (twilio.pool().clone(), clock);
     register_masked(registry, settings, masked, pairs)?;
     Ok(())
@@ -1749,7 +1749,7 @@ fn register_twilio_handlers(
 /// each media URL is rebuilt.
 struct ServerPictures {
     storage: Arc<LocalStorage>,
-    seal: askhava_privacy::api::PhotoSeal,
+    seal: laftly_privacy::api::PhotoSeal,
     id_secret: SecretString,
     media: picture_media::TwilioPictureMedia,
     account: String,
@@ -1770,15 +1770,15 @@ impl ServerPictures {
     }
 }
 
-impl askhava_intake::api::PictureSource for ServerPictures {
+impl laftly_intake::api::PictureSource for ServerPictures {
     /// SEC-041, INT-044: prepare over the rebuilt URL, before the intake write lock.
     async fn fetch(
         &self,
         url: &str,
         min_side: u32,
-    ) -> Result<Option<askhava_privacy::api::PreparedPicture>, askhava_privacy::api::PhotoError>
+    ) -> Result<Option<laftly_privacy::api::PreparedPicture>, laftly_privacy::api::PhotoError>
     {
-        use askhava_privacy::api::{PreparedPicture, prepare_picture_text};
+        use laftly_privacy::api::{PreparedPicture, prepare_picture_text};
         let Some(url) = self.url(url) else {
             return Ok(Some(PreparedPicture::declined()));
         };
@@ -1792,16 +1792,16 @@ impl askhava_intake::api::PictureSource for ServerPictures {
         &self,
         db: &mut sqlx::PgConnection,
         job: Uuid,
-        prepared: askhava_privacy::api::PreparedPicture,
+        prepared: laftly_privacy::api::PreparedPicture,
         at: jiff::Timestamp,
-    ) -> Result<askhava_privacy::api::PhotoTaken, askhava_privacy::api::PhotoError> {
+    ) -> Result<laftly_privacy::api::PhotoTaken, laftly_privacy::api::PhotoError> {
         let keys = (&self.seal, &*self.storage, &self.id_secret);
-        askhava_privacy::api::store_prepared_picture(db, keys, job, prepared, at).await
+        laftly_privacy::api::store_prepared_picture(db, keys, job, prepared, at).await
     }
 
     /// SEC-018, PRIV-014: normal provider cleanup after the outer commit.
-    async fn delete(&self, job: Uuid, url: &str) -> askhava_privacy::api::MediaState {
-        use askhava_privacy::api::{MediaState, delete_picture_text};
+    async fn delete(&self, job: Uuid, url: &str) -> laftly_privacy::api::MediaState {
+        use laftly_privacy::api::{MediaState, delete_picture_text};
         let Some(url) = self.url(url) else {
             return MediaState::NothingToDelete;
         };
@@ -1810,11 +1810,11 @@ impl askhava_intake::api::PictureSource for ServerPictures {
 
     /// INT-044, SEC-018: deletes the media at Twilio, keyed on its URL.
     async fn discard(&self, url: &str) -> bool {
-        use askhava_privacy::api::PictureTextMedia;
+        use laftly_privacy::api::PictureTextMedia;
         let Some(url) = self.url(url) else {
             return false;
         };
-        let key = askhava_adapters::api::IdempotencyKey::derive(
+        let key = laftly_adapters::api::IdempotencyKey::derive(
             &self.id_secret,
             "picture_text.media_discard",
             &[&url],
@@ -1834,7 +1834,7 @@ fn register_picture_text(
     let Some(key) = vault_keys(pairs).0 else {
         return Ok(());
     };
-    let seal = askhava_privacy::api::PhotoSeal::new(&key).map_err(io::Error::other)?;
+    let seal = laftly_privacy::api::PhotoSeal::new(&key).map_err(io::Error::other)?;
     let source = ServerPictures {
         storage: photos,
         seal,
@@ -1843,20 +1843,20 @@ fn register_picture_text(
         account: twilio.account_sid().to_owned(),
     };
     let secret = id_secret.clone();
-    let keys = Arc::new(askhava_intake::api::PictureKeys { source, secret });
+    let keys = Arc::new(laftly_intake::api::PictureKeys { source, secret });
     let at = Arc::clone(clock);
     let deletes = Arc::clone(&keys);
-    registry.register(askhava_intake::api::PICTURE_DELETE_KIND, move |_, task| {
-        askhava_intake::api::run_picture_delete(Arc::clone(&deletes), task)
+    registry.register(laftly_intake::api::PICTURE_DELETE_KIND, move |_, task| {
+        laftly_intake::api::run_picture_delete(Arc::clone(&deletes), task)
     });
-    registry.register(askhava_intake::api::PICTURE_TEXT_KIND, move |pool, task| {
-        askhava_intake::api::run_picture_text_at(pool, Arc::clone(&keys), task, at.now())
+    registry.register(laftly_intake::api::PICTURE_TEXT_KIND, move |pool, task| {
+        laftly_intake::api::run_picture_text_at(pool, Arc::clone(&keys), task, at.now())
     });
     Ok(())
 }
 
 /// The OPS-035 alert address key, a secret never logged (T204, D-3882).
-const ALERT_EMAIL: &str = "ASKHAVA_ALERT_EMAIL";
+const ALERT_EMAIL: &str = "LAFTLY_ALERT_EMAIL";
 
 /// OPS-029, OPS-032, OPS-035, SEC-051 (T204, D-2207, D-3144, D-4044): `messaging`'s every-minute
 /// alert push and hourly checks, and OPS-036's HELP notification email (T151), always registered. The sender is built from T469's
@@ -1869,7 +1869,7 @@ fn register_alert_emails(
     clock: &Arc<dyn Clock>,
     pairs: Vec<(String, String)>,
 ) -> io::Result<()> {
-    use askhava_messaging::api::{
+    use laftly_messaging::api::{
         AlertEmailSender, EmailLimits, HelpSender, register_alert_emails, register_help_notices,
     };
     let address = pairs
@@ -1878,14 +1878,14 @@ fn register_alert_emails(
         .map(|(_, v)| SecretString::from(v.trim().to_owned()));
     let daily = pairs
         .iter()
-        .find(|(k, _)| k == "ASKHAVA_EMAIL_DAILY_LIMIT")
+        .find(|(k, _)| k == "LAFTLY_EMAIL_DAILY_LIMIT")
         .and_then(|(_, v)| v.trim().parse::<u32>().ok())
         .unwrap_or(100);
     let provider = email_provider::email_provider(settings, pairs)?;
     let sender = match (provider, address) {
         (Some(p), Some(address)) => {
             let limits = EmailLimits::new(daily, p.monthly_limit())
-                .ok_or_else(|| io::Error::other("invalid ASKHAVA_EMAIL_DAILY_LIMIT"))?;
+                .ok_or_else(|| io::Error::other("invalid LAFTLY_EMAIL_DAILY_LIMIT"))?;
             let help = HelpSender::new(
                 (p.secret().clone(), p.client().clone()),
                 p.postal(),
@@ -1914,11 +1914,11 @@ fn register_alert_emails(
 
 /// `messaging`'s paused-emergency follow-up on the call list only (TXT-023, T279, D-2186).
 fn register_paused_safety(registry: &mut Registry) {
-    let safety = Arc::new(askhava_messaging::api::SafetySender::call_list_only());
+    let safety = Arc::new(laftly_messaging::api::SafetySender::call_list_only());
     registry.register(
-        askhava_messaging::api::PAUSED_SAFETY_KIND,
+        laftly_messaging::api::PAUSED_SAFETY_KIND,
         move |pool, task| {
-            askhava_messaging::api::run_paused_safety(pool, Arc::clone(&safety), task)
+            laftly_messaging::api::run_paused_safety(pool, Arc::clone(&safety), task)
         },
     );
 }
@@ -1928,18 +1928,18 @@ fn register_paused_safety(registry: &mut Registry) {
 fn register_masked(
     registry: &mut Registry,
     settings: &Settings,
-    (masked, clock): (askhava_adapters::api::MaskedPool, Arc<dyn Clock>),
+    (masked, clock): (laftly_adapters::api::MaskedPool, Arc<dyn Clock>),
     pairs: Vec<(String, String)>,
 ) -> io::Result<()> {
     let at = Arc::clone(&clock);
     release_sink::register_address_in(registry, settings, (masked.clone(), at), pairs)?;
-    registry.register(askhava_picks::api::LINE_RETRY_KIND, move |pool, task| {
-        askhava_picks::api::retry_line(pool, masked.clone(), task, clock.now())
+    registry.register(laftly_picks::api::LINE_RETRY_KIND, move |pool, task| {
+        laftly_picks::api::retry_line(pool, masked.clone(), task, clock.now())
     });
     Ok(())
 }
 
-/// T330 (CON-028, CON-029, D-2288): `intake.opted_out_live_job` ([`askhava_intake::api::run_opted_out_live`]),
+/// T330 (CON-028, CON-029, D-2288): `intake.opted_out_live_job` ([`laftly_intake::api::run_opted_out_live`]),
 /// always registered, so a CANCEL's waiting picks are withdrawn; the CON-028 email's sender only
 /// with the footer postal line and both vault keys (required in test and live), else none.
 fn register_opted_out_live(
@@ -1948,7 +1948,7 @@ fn register_opted_out_live(
     id_secret: &SecretString,
     pairs: Vec<(String, String)>,
 ) -> io::Result<()> {
-    use askhava_intake::api::{OPTED_OUT_LIVE_KIND, StillOpenSender, run_opted_out_live};
+    use laftly_intake::api::{OPTED_OUT_LIVE_KIND, StillOpenSender, run_opted_out_live};
     let sender = match email_parts(settings, pairs)? {
         Some((postal, vault)) => Some(Arc::new(
             StillOpenSender::new(id_secret.clone(), postal, vault).map_err(|_| bad_postal())?,
@@ -1962,7 +1962,7 @@ fn register_opted_out_live(
 }
 
 /// T563 (CON-022, D-3844, D-4418): `intake`'s daily consent sweep (`intake.consent_sweep`,
-/// [`askhava_intake::api::run_consent_sweep_at`]) at the worker's clock, with the vault when both
+/// [`laftly_intake::api::run_consent_sweep_at`]) at the worker's clock, with the vault when both
 /// vault keys are set (without them, dev and CI only, no phone is cleared).
 fn register_consent_sweep(
     registry: &mut Registry,
@@ -1973,17 +1973,17 @@ fn register_consent_sweep(
     let vault = vault_from(settings, pairs)?.map(Arc::new);
     let at = Arc::clone(clock);
     registry.register(
-        askhava_intake::api::CONSENT_SWEEP_KIND,
+        laftly_intake::api::CONSENT_SWEEP_KIND,
         move |pool, task| {
-            askhava_intake::api::run_consent_sweep_at(pool, vault.clone(), task, at.now())
+            laftly_intake::api::run_consent_sweep_at(pool, vault.clone(), task, at.now())
         },
     );
     Ok(())
 }
 
 /// T357 (CON-016, CON-030, D-2629, D-3118): `messaging.optout_followup`
-/// ([`askhava_messaging::api::run_optout_followup`]), always registered (TD-OPS-36); its
-/// `OptOutEmailSender` is built from `ASKHAVA_ID_SECRET`, the footer postal line and both vault
+/// ([`laftly_messaging::api::run_optout_followup`]), always registered (TD-OPS-36); its
+/// `OptOutEmailSender` is built from `LAFTLY_ID_SECRET`, the footer postal line and both vault
 /// keys only when all are set, else none and each run sends nothing and is done (dev and CI).
 fn register_optout_followup(
     registry: &mut Registry,
@@ -1991,15 +1991,15 @@ fn register_optout_followup(
     id_secret: &SecretString,
     pairs: Vec<(String, String)>,
 ) -> io::Result<()> {
-    use askhava_messaging::api::{OPTOUT_FOLLOWUP_KIND, OptOutEmailSender, run_optout_followup};
+    use laftly_messaging::api::{OPTOUT_FOLLOWUP_KIND, OptOutEmailSender, run_optout_followup};
     let sender = match email_parts(settings, pairs)? {
         Some((postal, vault)) => Some(Arc::new(
             OptOutEmailSender::new(id_secret.clone(), postal, vault).map_err(|_| bad_postal())?,
         )),
         None => None,
     };
-    use askhava_messaging::api::{DELIVERY_REFRESH_KIND, run_delivery_refresh};
-    use askhava_messaging::api::{SUPPRESSION_RECOVERY_KIND, run_suppression_recovery};
+    use laftly_messaging::api::{DELIVERY_REFRESH_KIND, run_delivery_refresh};
+    use laftly_messaging::api::{SUPPRESSION_RECOVERY_KIND, run_suppression_recovery};
     registry.register(SUPPRESSION_RECOVERY_KIND, run_suppression_recovery);
     registry.register(DELIVERY_REFRESH_KIND, run_delivery_refresh);
     registry.register(OPTOUT_FOLLOWUP_KIND, move |pool, task| {
@@ -2010,12 +2010,12 @@ fn register_optout_followup(
 
 /// The footer postal line with its mailbox kind (a P.O. box when it reads as one, else a private
 /// mailbox) and the vault, for the opt-out emails' senders (CON-028, CON-030, D-3463); `None`
-/// unless `ASKHAVA_POSTAL_ADDRESS` and both vault keys are set.
+/// unless `LAFTLY_POSTAL_ADDRESS` and both vault keys are set.
 fn email_parts(
     settings: &Settings,
     pairs: Vec<(String, String)>,
-) -> io::Result<Option<((&str, askhava_messaging::api::MailboxKind), Vault)>> {
-    use askhava_messaging::api::{MailboxKind, PostalAddress};
+) -> io::Result<Option<((&str, laftly_messaging::api::MailboxKind), Vault)>> {
+    use laftly_messaging::api::{MailboxKind, PostalAddress};
     let vault = vault_from(settings, pairs)?;
     Ok(match (settings.postal_address(), vault) {
         (Ok(postal), Some(vault)) => {
@@ -2031,7 +2031,7 @@ fn email_parts(
 
 /// The start error for a postal line a sender refuses, naming the key, never its value.
 fn bad_postal() -> io::Error {
-    io::Error::other("setting ASKHAVA_POSTAL_ADDRESS has an invalid value")
+    io::Error::other("setting LAFTLY_POSTAL_ADDRESS has an invalid value")
 }
 
 /// T281 (FEE-022, FEE-052, TXT-030, D-1845, D-3490): `picks.unreachable_step`,
@@ -2042,11 +2042,11 @@ fn register_unreachable(
     registry: &mut Registry,
     settings: &Settings,
     (id_secret, clock): (&SecretString, &Arc<dyn Clock>),
-    stripe: Option<askhava_adapters::api::StripePayments>,
+    stripe: Option<laftly_adapters::api::StripePayments>,
     pairs: Vec<(String, String)>,
 ) -> io::Result<()> {
-    use askhava_messaging::api::{MailboxKind, PostalAddress};
-    use askhava_picks::api::{StepParts, run_dispute_opened, run_fraud_warning};
+    use laftly_messaging::api::{MailboxKind, PostalAddress};
+    use laftly_picks::api::{StepParts, run_dispute_opened, run_fraud_warning};
     let postal = settings.postal_address().ok().and_then(|line| {
         PostalAddress::new(line, MailboxKind::PoBox)
             .or_else(|_| PostalAddress::new(line, MailboxKind::PrivateMailbox))
@@ -2063,14 +2063,14 @@ fn register_unreachable(
     register_unreachable_step(registry, Arc::clone(&parts), Arc::clone(clock));
     let (dispute_parts, dispute_clock) = (Arc::clone(&parts), Arc::clone(clock));
     registry.register(
-        askhava_payments::api::DISPUTE_OPENED_KIND,
+        laftly_payments::api::DISPUTE_OPENED_KIND,
         move |pool, task| {
             run_dispute_opened(pool, Arc::clone(&dispute_parts), task, dispute_clock.now())
         },
     );
     let fraud_clock = Arc::clone(clock);
     registry.register(
-        askhava_payments::api::FRAUD_WARNING_KIND,
+        laftly_payments::api::FRAUD_WARNING_KIND,
         move |pool, task| run_fraud_warning(pool, Arc::clone(&parts), task, fraud_clock.now()),
     );
     Ok(())
@@ -2082,14 +2082,14 @@ fn register_unreachable(
 /// request without its own `sms` consent record gets no missed-call text.
 fn register_unreachable_step(
     registry: &mut Registry,
-    parts: Arc<askhava_picks::api::StepParts<askhava_adapters::api::StripePayments>>,
+    parts: Arc<laftly_picks::api::StepParts<laftly_adapters::api::StripePayments>>,
     clock: Arc<dyn Clock>,
 ) {
     registry.register(
-        askhava_picks::api::UNREACHABLE_STEP_KIND,
+        laftly_picks::api::UNREACHABLE_STEP_KIND,
         move |pool, task| {
             let parts = Arc::clone(&parts);
-            askhava_picks::api::run_unreachable_step_consented(
+            laftly_picks::api::run_unreachable_step_consented(
                 pool,
                 parts,
                 (job_language, job_sms),
@@ -2109,11 +2109,11 @@ fn register_unreachable_step(
 fn register_missed_cards(
     registry: &mut Registry,
     (id_secret, clock): (&SecretString, &Arc<dyn Clock>),
-    postal: Option<askhava_messaging::api::PostalAddress>,
+    postal: Option<laftly_messaging::api::PostalAddress>,
 ) {
-    use askhava_messaging::api::{MissedSettings, OnDomain};
-    use askhava_picks::api::{MISSED_CARDS_EMAIL_KIND, MissedCardsParts, run_missed_cards_email};
-    use askhava_portals::api::{ADDRESS_CHANGE_ROUTE, GET_HELP_ROUTE};
+    use laftly_messaging::api::{MissedSettings, OnDomain};
+    use laftly_picks::api::{MISSED_CARDS_EMAIL_KIND, MissedCardsParts, run_missed_cards_email};
+    use laftly_portals::api::{ADDRESS_CHANGE_ROUTE, GET_HELP_ROUTE};
     let parts = Arc::new(MissedCardsParts {
         secret: id_secret.clone(),
         postal,
@@ -2133,9 +2133,9 @@ fn register_missed_cards(
 fn register_open_cards(
     registry: &mut Registry,
     (id_secret, clock): (&SecretString, &Arc<dyn Clock>),
-    postal: Option<askhava_messaging::api::PostalAddress>,
+    postal: Option<laftly_messaging::api::PostalAddress>,
 ) {
-    use askhava_picks::api::{OPEN_CARDS_EMAIL_KIND, OpenCardsParts, run_open_cards_email};
+    use laftly_picks::api::{OPEN_CARDS_EMAIL_KIND, OpenCardsParts, run_open_cards_email};
     let parts = Arc::new(OpenCardsParts {
         secret: id_secret.clone(),
         postal,
@@ -2152,16 +2152,16 @@ fn register_open_cards(
 /// until that card's quote window or that pick's Confirm window ends.
 struct PortalDigestLinks;
 
-impl askhava_picks::api::OpenCardsLinks for PortalDigestLinks {
+impl laftly_picks::api::OpenCardsLinks for PortalDigestLinks {
     async fn link(
         &self,
         db: &mut sqlx::PgConnection,
         (business, member): (Uuid, Uuid),
-        to: askhava_picks::api::DigestLink,
+        to: laftly_picks::api::DigestLink,
         now_ends: (jiff::Timestamp, jiff::Timestamp),
-    ) -> Result<SecretString, askhava_core::api::HandlerError> {
-        use askhava_picks::api::DigestLink;
-        use askhava_portals::api::{ActionKind, ActionTarget, mint_action_link};
+    ) -> Result<SecretString, laftly_core::api::HandlerError> {
+        use laftly_picks::api::DigestLink;
+        use laftly_portals::api::{ActionKind, ActionTarget, mint_action_link};
         let (kind, object) = match to {
             DigestLink::Quote(job) => (ActionKind::Quote, job),
             DigestLink::Confirm(pick) => (ActionKind::Confirm, pick),
@@ -2174,7 +2174,7 @@ impl askhava_picks::api::OpenCardsLinks for PortalDigestLinks {
         };
         mint_action_link(db, target, None, now_ends)
             .await
-            .map_err(|_| askhava_core::api::HandlerError("the email link could not be made"))
+            .map_err(|_| laftly_core::api::HandlerError("the email link could not be made"))
     }
 }
 
@@ -2186,13 +2186,13 @@ impl askhava_picks::api::OpenCardsLinks for PortalDigestLinks {
 fn stripe_client(
     settings: &Settings,
     pairs: &[(String, String)],
-) -> io::Result<Option<askhava_adapters::api::StripePayments>> {
+) -> io::Result<Option<laftly_adapters::api::StripePayments>> {
     Ok(stripe_hooks(settings, pairs)?.map(|h| h.stripe.clone()))
 }
 
 /// `server replay <plain-dump-file> <export-object-name> <backup-time>` (T206; OPS-013, OPS-018,
 /// OPS-019; D-3889, D-4932): restores the operator's already-decrypted `pg_dump -Fc` file into the
-/// fresh database behind `ASKHAVA_MIGRATION_DATABASE_URL` and replays there from Twilio's sent log
+/// fresh database behind `LAFTLY_MIGRATION_DATABASE_URL` and replays there from Twilio's sent log
 /// and Stripe's charge list (`recovery::api::run_drill`), waiting while a vendor is unreachable,
 /// then prints the counts. The object is fetched and `age -d` run by the operator, with the key
 /// off this host (PRIV-024, PRIV-029). `backup-time` is the export's RFC 3339 instant.
@@ -2206,8 +2206,8 @@ pub async fn replay_drill(
     pairs: Vec<(String, String)>,
     args: &[String],
 ) -> io::Result<()> {
-    use askhava_messaging::api::{LaunchChannel, Line, Lines};
-    use askhava_recovery::api::{Drill, ReplaySources, Retry, run_drill};
+    use laftly_messaging::api::{LaunchChannel, Line, Lines};
+    use laftly_recovery::api::{Drill, ReplaySources, Retry, run_drill};
     let usage = "usage: server replay <plain-dump-file> <export-object-name> <backup-time>";
     let [dump, object, since] = args else {
         return Err(io::Error::other(usage));
@@ -2267,7 +2267,7 @@ fn stripe_hooks(
         return Ok(None);
     }
     let lazy = PgPool::connect_lazy(settings.database_url().expose_secret())
-        .map_err(|_| io::Error::other("setting ASKHAVA_DATABASE_URL has an invalid value"))?;
+        .map_err(|_| io::Error::other("setting LAFTLY_DATABASE_URL has an invalid value"))?;
     release_sink::stripe_webhook(settings, lazy, pairs.to_vec())
 }
 
@@ -2284,12 +2284,12 @@ fn stripe_wanted(settings: &Settings, pairs: &[(String, String)]) -> bool {
 }
 
 /// What the `calls.safety_call` handler dials with (CALL-019, CALL-022, D-3134): the Twilio voice
-/// client and masked pool of the Twilio settings, `ASKHAVA_MAIN_NUMBER`, the `ID_SECRET`, the
+/// client and masked pool of the Twilio settings, `LAFTLY_MAIN_NUMBER`, the `ID_SECRET`, the
 /// public base URL, the vault (both vault keys) and the worker clock; none of it is read while
 /// the stored switch is off.
 struct SafetyParts {
-    voice: askhava_adapters::api::TwilioVoice,
-    pool: askhava_adapters::api::MaskedPool,
+    voice: laftly_adapters::api::TwilioVoice,
+    pool: laftly_adapters::api::MaskedPool,
     main: Option<String>,
     secret: SecretString,
     public_base: Option<String>,
@@ -2297,8 +2297,8 @@ struct SafetyParts {
     clock: Arc<dyn Clock>,
 }
 
-const SAFETY_FAILED: askhava_core::api::HandlerError =
-    askhava_core::api::HandlerError("the safety call step failed");
+const SAFETY_FAILED: laftly_core::api::HandlerError =
+    laftly_core::api::HandlerError("the safety call step failed");
 
 /// The `calls.safety_call` handler (CALL-019, CALL-022, D-1705, D-3134, D-3890): reads the stored
 /// owner-portal switch first (`calls::api::safety_switch`, on every run, so a change after start
@@ -2311,10 +2311,10 @@ const SAFETY_FAILED: askhava_core::api::HandlerError =
 async fn run_safety_call(
     pool: PgPool,
     parts: Arc<SafetyParts>,
-    task: askhava_core::api::Claimed,
-) -> Result<(), askhava_core::api::HandlerError> {
-    use askhava_calls::api::{SafetyCall, SafetyDialer, place_safety_call, safety_switch};
-    let call = SafetyCall::from_payload(&task.payload).ok_or(askhava_core::api::HandlerError(
+    task: laftly_core::api::Claimed,
+) -> Result<(), laftly_core::api::HandlerError> {
+    use laftly_calls::api::{SafetyCall, SafetyDialer, place_safety_call, safety_switch};
+    let call = SafetyCall::from_payload(&task.payload).ok_or(laftly_core::api::HandlerError(
         "safety call payload is malformed",
     ))?;
     let mut db = pool.acquire().await.map_err(|_| SAFETY_FAILED)?;
@@ -2347,11 +2347,11 @@ async fn run_safety_call(
 }
 
 /// What both owner calls dial with (OPS-028, OPS-035, D-3890): the Twilio voice client, the first
-/// pool number that is not the main number, `ASKHAVA_OWNER_PHONE`, the `ID_SECRET`, the public base
+/// pool number that is not the main number, `LAFTLY_OWNER_PHONE`, the `ID_SECRET`, the public base
 /// URL and the vault (the bridge's read of her phone).
 struct OwnerCallParts {
-    voice: askhava_adapters::api::TwilioVoice,
-    from: Option<askhava_adapters::api::PoolNumber>,
+    voice: laftly_adapters::api::TwilioVoice,
+    from: Option<laftly_adapters::api::PoolNumber>,
     owner_phone: Option<SecretString>,
     secret: SecretString,
     public_base: Option<String>,
@@ -2363,8 +2363,8 @@ impl OwnerCallParts {
     /// other than the main number or the public base URL is missing.
     fn dialer(
         &self,
-    ) -> Option<askhava_calls::api::OwnerDialer<'_, askhava_adapters::api::TwilioVoice>> {
-        Some(askhava_calls::api::OwnerDialer {
+    ) -> Option<laftly_calls::api::OwnerDialer<'_, laftly_adapters::api::TwilioVoice>> {
+        Some(laftly_calls::api::OwnerDialer {
             voice: &self.voice,
             secret: &self.secret,
             owner_phone: self.owner_phone.as_ref()?,
@@ -2374,8 +2374,8 @@ impl OwnerCallParts {
     }
 }
 
-const OWNER_CALL_FAILED: askhava_core::api::HandlerError =
-    askhava_core::api::HandlerError("the owner call step failed");
+const OWNER_CALL_FAILED: laftly_core::api::HandlerError =
+    laftly_core::api::HandlerError("the owner call step failed");
 
 /// T484 (OPS-028, OPS-035, D-3880, D-3890): registers `calls.owner_alert_call` (T204 queues it per
 /// critical alert) and `calls.owner_bridge` (the owner portal's press) beside the safety call. In
@@ -2408,17 +2408,17 @@ fn register_owner_calls(
     });
     let bridge = Arc::clone(&parts);
     registry.register(
-        askhava_messaging::api::OWNER_ALERT_CALL_KIND,
+        laftly_messaging::api::OWNER_ALERT_CALL_KIND,
         move |pool, task| run_owner_alert_call(pool, Arc::clone(&parts), task),
     );
-    registry.register(askhava_calls::api::OWNER_BRIDGE_KIND, move |pool, task| {
+    registry.register(laftly_calls::api::OWNER_BRIDGE_KIND, move |pool, task| {
         run_owner_bridge(pool, Arc::clone(&bridge), task)
     });
     Ok(())
 }
 
 /// A task payload's ID field `key`.
-fn payload_id(task: &askhava_core::api::Claimed, key: &str) -> Option<Uuid> {
+fn payload_id(task: &laftly_core::api::Claimed, key: &str) -> Option<Uuid> {
     task.payload.get(key)?.as_str()?.parse().ok()
 }
 
@@ -2427,16 +2427,16 @@ fn payload_id(task: &askhava_core::api::Claimed, key: &str) -> Option<Uuid> {
 async fn newest_job_number(
     db: &mut sqlx::PgConnection,
     contact: Option<Uuid>,
-) -> Result<Option<i64>, askhava_core::api::HandlerError> {
+) -> Result<Option<i64>, laftly_core::api::HandlerError> {
     let Some(contact) = contact else {
         return Ok(None);
     };
-    let jobs = askhava_intake::api::jobs_of_contact(db, contact)
+    let jobs = laftly_intake::api::jobs_of_contact(db, contact)
         .await
         .map_err(|_| OWNER_CALL_FAILED)?;
     let mut newest = None;
     for job in jobs {
-        let number = askhava_jobs::api::job_number(db, job)
+        let number = laftly_jobs::api::job_number(db, job)
             .await
             .map_err(|_| OWNER_CALL_FAILED)?;
         newest = newest.max(Some(number));
@@ -2450,16 +2450,16 @@ async fn newest_job_number(
 async fn run_owner_alert_call(
     pool: PgPool,
     parts: Arc<OwnerCallParts>,
-    task: askhava_core::api::Claimed,
-) -> Result<(), askhava_core::api::HandlerError> {
+    task: laftly_core::api::Claimed,
+) -> Result<(), laftly_core::api::HandlerError> {
     let alert = payload_id(&task, "alert").ok_or(OWNER_CALL_FAILED)?;
     let dialer = parts.dialer().ok_or(OWNER_CALL_FAILED)?;
     let mut db = pool.acquire().await.map_err(|_| OWNER_CALL_FAILED)?;
-    let facts = askhava_calls::api::alert_facts(&mut db, alert).await;
+    let facts = laftly_calls::api::alert_facts(&mut db, alert).await;
     let (kind, contact) = facts.ok().flatten().ok_or(OWNER_CALL_FAILED)?;
     let job = newest_job_number(&mut db, contact).await?;
     drop(db);
-    askhava_calls::api::place_owner_alert_call(&dialer, alert, (&kind, job))
+    laftly_calls::api::place_owner_alert_call(&dialer, alert, (&kind, job))
         .await
         .map(drop)
         .map_err(|_| OWNER_CALL_FAILED)
@@ -2471,26 +2471,26 @@ async fn run_owner_alert_call(
 async fn run_owner_bridge(
     pool: PgPool,
     parts: Arc<OwnerCallParts>,
-    task: askhava_core::api::Claimed,
-) -> Result<(), askhava_core::api::HandlerError> {
+    task: laftly_core::api::Claimed,
+) -> Result<(), laftly_core::api::HandlerError> {
     let ids = payload_id(&task, "alert").zip(payload_id(&task, "press"));
     let (alert, press) = ids.ok_or(OWNER_CALL_FAILED)?;
     let (Some(dialer), Some(vault)) = (parts.dialer(), parts.vault.as_ref()) else {
         return Err(OWNER_CALL_FAILED);
     };
-    let words = askhava_messaging::api::render(
-        askhava_intake::api::rules::SAFETY_TEMPLATE,
-        askhava_messaging::api::Language::En,
+    let words = laftly_messaging::api::render(
+        laftly_intake::api::rules::SAFETY_TEMPLATE,
+        laftly_messaging::api::Language::En,
         false,
         &[],
     )
     .map_err(|_| OWNER_CALL_FAILED)?;
     let mut db = pool.acquire().await.map_err(|_| OWNER_CALL_FAILED)?;
-    let facts = askhava_calls::api::alert_facts(&mut db, alert).await;
+    let facts = laftly_calls::api::alert_facts(&mut db, alert).await;
     let (_, contact) = facts.ok().flatten().ok_or(OWNER_CALL_FAILED)?;
     drop(db);
     let ids = (alert, press, contact.ok_or(OWNER_CALL_FAILED)?);
-    askhava_calls::api::bridge_owner(&pool, vault, &dialer, ids, &words.body)
+    laftly_calls::api::bridge_owner(&pool, vault, &dialer, ids, &words.body)
         .await
         .map(drop)
         .map_err(|_| OWNER_CALL_FAILED)
@@ -2503,9 +2503,9 @@ fn job_language(
     db: &mut sqlx::PgConnection,
     job: Uuid,
 ) -> std::pin::Pin<
-    Box<dyn std::future::Future<Output = Option<askhava_messaging::api::Language>> + Send + '_>,
+    Box<dyn std::future::Future<Output = Option<laftly_messaging::api::Language>> + Send + '_>,
 > {
-    Box::pin(async move { askhava_intake::api::job_language(db, job).await.ok() })
+    Box::pin(async move { laftly_intake::api::job_language(db, job).await.ok() })
 }
 
 /// T693 (CON-005, CON-021, D-5848, D-6926): the `calls::api::JobSms` the call texts read her
@@ -2515,7 +2515,7 @@ fn job_sms(
     db: &mut sqlx::PgConnection,
     job: Uuid,
 ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Option<bool>> + Send + '_>> {
-    Box::pin(async move { askhava_intake::api::job_sms_consented(db, job).await.ok() })
+    Box::pin(async move { laftly_intake::api::job_sms_consented(db, job).await.ok() })
 }
 
 /// T318 (TXT-027, QH-004, D-1687): with both vault keys, `calls.whos_calling`
@@ -2534,16 +2534,16 @@ fn register_whos_calling(
     };
     let keys = Arc::new((vault, id_secret.clone()));
     let clock = Arc::clone(clock);
-    registry.register(askhava_calls::api::WHOS_CALLING_KIND, move |pool, task| {
+    registry.register(laftly_calls::api::WHOS_CALLING_KIND, move |pool, task| {
         let (keys, now) = (Arc::clone(&keys), clock.now());
         async move {
             let keys_ref = (&keys.0, &keys.1);
-            use askhava_calls::api::{CallRelease, JobLanguage, JobSms};
+            use laftly_calls::api::{CallRelease, JobLanguage, JobSms};
             let sources: (JobLanguage, JobSms, CallRelease) =
                 (job_language, job_sms, |db, call| {
-                    Box::pin(askhava_picks::api::calling_release(db, call))
+                    Box::pin(laftly_picks::api::calling_release(db, call))
                 });
-            askhava_calls::api::run_whos_calling_consented(pool, keys_ref, sources, task, now).await
+            laftly_calls::api::run_whos_calling_consented(pool, keys_ref, sources, task, now).await
         }
     });
     Ok(())
@@ -2570,16 +2570,16 @@ fn register_safety_call(
         clock: Arc::clone(clock),
     });
     let retry = Arc::clone(&parts);
-    registry.register(askhava_calls::api::SAFETY_CALL_KIND, move |pool, task| {
+    registry.register(laftly_calls::api::SAFETY_CALL_KIND, move |pool, task| {
         run_safety_call(pool, Arc::clone(&parts), task)
     });
     registry.register(
-        askhava_calls::api::SAFETY_KEY_RETRY_KIND,
+        laftly_calls::api::SAFETY_KEY_RETRY_KIND,
         move |pool, task| {
             let parts = Arc::clone(&retry);
             async move {
                 let now = parts.clock.now();
-                askhava_calls::api::run_safety_key_retry(pool, parts.vault.as_ref(), task, now)
+                laftly_calls::api::run_safety_key_retry(pool, parts.vault.as_ref(), task, now)
                     .await
             }
         },
@@ -2601,27 +2601,27 @@ fn register_card_sender(
         return Ok(());
     };
     let number = business_number(settings.business_number())?;
-    let keys = askhava_intake::api::CardsOutKeys::new(id_secret.clone(), vault);
+    let keys = laftly_intake::api::CardsOutKeys::new(id_secret.clone(), vault);
     let keys = Arc::new(keys.with_business_number(number));
     let (approved, at) = (Arc::clone(&keys), Arc::clone(clock));
     registry.register(
-        askhava_intake::api::CARDS_APPROVED_KIND,
+        laftly_intake::api::CARDS_APPROVED_KIND,
         move |pool, task| {
-            askhava_intake::api::run_cards_approved_at(pool, Arc::clone(&approved), task, at.now())
+            laftly_intake::api::run_cards_approved_at(pool, Arc::clone(&approved), task, at.now())
         },
     );
     let at = Arc::clone(clock);
     registry.register(
-        askhava_intake::api::EMERGENCY_RELEASED_KIND,
+        laftly_intake::api::EMERGENCY_RELEASED_KIND,
         move |pool, task| {
-            askhava_intake::api::run_emergency_released_at(pool, Arc::clone(&keys), task, at.now())
+            laftly_intake::api::run_emergency_released_at(pool, Arc::clone(&keys), task, at.now())
         },
     );
     Ok(())
 }
 
 /// T377 (D-2761; TXT-013, SEC-016): the texting client asking Twilio for status callbacks at
-/// `ASKHAVA_PUBLIC_BASE_URL` plus [`inbound_text::STATUS_PATH`], the URL the status route
+/// `LAFTLY_PUBLIC_BASE_URL` plus [`inbound_text::STATUS_PATH`], the URL the status route
 /// rebuilds to check the signature; without a public base URL (dev and CI without webhooks) it
 /// asks for none.
 fn with_status_url(settings: &Settings, sms: TwilioSms) -> TwilioSms {
@@ -2654,15 +2654,15 @@ fn register_inbound_retry(
     let keys = inbound_retry::RetryKeys {
         id_secret: id_secret.clone(),
         vault,
-        intake: askhava_intake::api::rules::Settings::default(),
+        intake: laftly_intake::api::rules::Settings::default(),
         clock: Arc::clone(clock),
     };
     inbound_retry::register(registry, Arc::new(reader), Arc::new(keys));
     Ok(())
 }
 
-/// The homeowner line's configured number, `ASKHAVA_HOMEOWNER_NUMBER` (TXT-022, D-2628).
-const HOMEOWNER_NUMBER: &str = "ASKHAVA_HOMEOWNER_NUMBER";
+/// The homeowner line's configured number, `LAFTLY_HOMEOWNER_NUMBER` (TXT-022, D-2628).
+const HOMEOWNER_NUMBER: &str = "LAFTLY_HOMEOWNER_NUMBER";
 
 /// `messaging`'s outbox sender (T356, D-2628): the `ID_SECRET` and vault, the Twilio texting
 /// client, the configured homeowner number from `pairs`, the footer's postal line when set (else
@@ -2682,10 +2682,10 @@ const HOMEOWNER_NUMBER: &str = "ASKHAVA_HOMEOWNER_NUMBER";
 fn outbox_sender(
     settings: &Settings,
     keys: (SecretString, Vault),
-    sms: askhava_adapters::api::TwilioSms,
-    (pairs, clock): (&[(String, String)], Arc<dyn askhava_core::api::Clock>),
-) -> io::Result<askhava_messaging::api::OutboxSender<askhava_adapters::api::TwilioSms>> {
-    use askhava_messaging::api::{MailboxKind, OutboxSender, PostalAddress};
+    sms: laftly_adapters::api::TwilioSms,
+    (pairs, clock): (&[(String, String)], Arc<dyn laftly_core::api::Clock>),
+) -> io::Result<laftly_messaging::api::OutboxSender<laftly_adapters::api::TwilioSms>> {
+    use laftly_messaging::api::{MailboxKind, OutboxSender, PostalAddress};
     let number = homeowner_number(settings, pairs)?;
     let postal = settings.postal_address().ok().and_then(|line| {
         PostalAddress::new(line, MailboxKind::PoBox)
@@ -2702,16 +2702,16 @@ fn outbox_sender(
 /// read error is an error, so the sender holds the row for its retry.
 struct IntakeUrgency;
 
-impl askhava_messaging::api::UrgencySource for IntakeUrgency {
+impl laftly_messaging::api::UrgencySource for IntakeUrgency {
     fn urgency<'a>(
         &'a self,
         conn: &'a mut sqlx::PgConnection,
         contact: Uuid,
         now: jiff::Timestamp,
-    ) -> askhava_messaging::api::UrgencyRead<'a> {
-        use askhava_messaging::api::{OutboxError, Urgency};
+    ) -> laftly_messaging::api::UrgencyRead<'a> {
+        use laftly_messaging::api::{OutboxError, Urgency};
         Box::pin(async move {
-            match askhava_intake::api::contact_urgent(conn, contact, now).await {
+            match laftly_intake::api::contact_urgent(conn, contact, now).await {
                 Ok(true) => Ok(Urgency::Urgent),
                 Ok(false) => Ok(Urgency::NoRush),
                 Err(_) => Err(OutboxError::Database),
@@ -2721,7 +2721,7 @@ impl askhava_messaging::api::UrgencySource for IntakeUrgency {
 }
 
 /// TXT-035, D-3881, D-3882 (T526): the business line's own sending number from the trimmed
-/// `ASKHAVA_BUSINESS_NUMBER` value `raw` (`Settings::business_number`, or the sign-up's pairs);
+/// `LAFTLY_BUSINESS_NUMBER` value `raw` (`Settings::business_number`, or the sign-up's pairs);
 /// `None` when unset in every environment, and business texting then counts as off.
 ///
 /// # Errors
@@ -2729,13 +2729,13 @@ impl askhava_messaging::api::UrgencySource for IntakeUrgency {
 /// A value that is not `+1` and ten digits, naming the key, never the value.
 pub fn business_number(
     raw: Option<&str>,
-) -> io::Result<Option<askhava_messaging::api::SendingNumber>> {
-    raw.map(|raw| askhava_messaging::api::SendingNumber::parse(raw.trim()))
+) -> io::Result<Option<laftly_messaging::api::SendingNumber>> {
+    raw.map(|raw| laftly_messaging::api::SendingNumber::parse(raw.trim()))
         .transpose()
-        .map_err(|_| io::Error::other("setting ASKHAVA_BUSINESS_NUMBER has an invalid value"))
+        .map_err(|_| io::Error::other("setting LAFTLY_BUSINESS_NUMBER has an invalid value"))
 }
 
-/// `ASKHAVA_HOMEOWNER_NUMBER` from `pairs` (the last one wins): `None` when unset in dev and CI,
+/// `LAFTLY_HOMEOWNER_NUMBER` from `pairs` (the last one wins): `None` when unset in dev and CI,
 /// an error naming the key when unset in test and live (D-3149) or not `+1` and ten digits. The
 /// sender, the drill and the home pages' texting number (T725, WEB-017, D-4709) read it here.
 ///
@@ -2745,16 +2745,16 @@ pub fn business_number(
 pub fn homeowner_number(
     settings: &Settings,
     pairs: &[(String, String)],
-) -> io::Result<Option<askhava_messaging::api::SendingNumber>> {
-    use askhava_messaging::api::SendingNumber;
+) -> io::Result<Option<laftly_messaging::api::SendingNumber>> {
+    use laftly_messaging::api::SendingNumber;
     match pairs.iter().rev().find(|(k, _)| k == HOMEOWNER_NUMBER) {
         Some((_, raw)) => SendingNumber::parse(raw.trim())
             .map(Some)
-            .map_err(|_| io::Error::other("setting ASKHAVA_HOMEOWNER_NUMBER has an invalid value")),
+            .map_err(|_| io::Error::other("setting LAFTLY_HOMEOWNER_NUMBER has an invalid value")),
         None => match settings.environment() {
             Environment::Dev | Environment::Ci => Ok(None),
             Environment::Test | Environment::Live => Err(io::Error::other(
-                "missing required setting ASKHAVA_HOMEOWNER_NUMBER",
+                "missing required setting LAFTLY_HOMEOWNER_NUMBER",
             )),
         },
     }
@@ -2782,7 +2782,7 @@ where
 /// ([`pick_email`]); a pick that moved on sends no pick notice, while a failed consent or pick
 /// email read is an error, never a refusal or "no email"; the task fails for the queue to retry (D-7403, D-7412).
 struct NoticeChecks {
-    confirm: askhava_picks::api::ConfirmSettings,
+    confirm: laftly_picks::api::ConfirmSettings,
     waiver: PickWaiver,
 }
 
@@ -2796,14 +2796,14 @@ struct NoticeChecks {
 /// # Errors
 /// [`EmailError::Database`] for a failed read or write of the pick or its job.
 ///
-/// [`PicksError::MovedOn`]: askhava_picks::api::PicksError::MovedOn
-/// [`EmailError::Database`]: askhava_messaging::api::EmailError::Database
+/// [`PicksError::MovedOn`]: laftly_picks::api::PicksError::MovedOn
+/// [`EmailError::Database`]: laftly_messaging::api::EmailError::Database
 fn accept_by(
-    sent: Result<Option<jiff::Timestamp>, askhava_picks::api::PicksError>,
+    sent: Result<Option<jiff::Timestamp>, laftly_picks::api::PicksError>,
     now: jiff::Timestamp,
-) -> Result<Option<jiff::Timestamp>, askhava_messaging::api::EmailError> {
-    use askhava_messaging::api::EmailError;
-    use askhava_picks::api::{PicksError, WindowRules};
+) -> Result<Option<jiff::Timestamp>, laftly_messaging::api::EmailError> {
+    use laftly_messaging::api::EmailError;
+    use laftly_picks::api::{PicksError, WindowRules};
     let emergency = jiff::SignedDuration::from_mins(WindowRules::default().emergency_minutes);
     match sent {
         Ok(Some(due)) => Ok(Some(due)),
@@ -2817,13 +2817,13 @@ fn accept_by(
 }
 
 /// What the pick email's fee check runs `portals::api::decide_at_confirm` with (FEE-010, PICK-037,
-/// D-3813, D-6682): `ASKHAVA_ID_SECRET` and the launch setting (`None`: no launch window, so no
+/// D-3813, D-6682): `LAFTLY_ID_SECRET` and the launch setting (`None`: no launch window, so no
 /// free first win, as at Confirm).
 #[derive(Clone)]
 pub struct PickWaiver {
     /// The entity-key secret Confirm's waiver check uses.
     pub secret: SecretString,
-    /// `ASKHAVA_LAUNCH_DATE`.
+    /// `LAFTLY_LAUNCH_DATE`.
     pub launch: Option<jiff::Timestamp>,
 }
 
@@ -2838,13 +2838,13 @@ impl PickWaiver {
     }
 }
 
-impl askhava_messaging::api::SendChecks for NoticeChecks {
+impl laftly_messaging::api::SendChecks for NoticeChecks {
     async fn may_text(
         &self,
         conn: &mut sqlx::PgConnection,
         business: Uuid,
         phone: Uuid,
-    ) -> Result<bool, askhava_messaging::api::EmailError> {
+    ) -> Result<bool, laftly_messaging::api::EmailError> {
         notice_may_text(conn, business, phone).await
     }
 
@@ -2853,9 +2853,9 @@ impl askhava_messaging::api::SendChecks for NoticeChecks {
         conn: &mut sqlx::PgConnection,
         pick: Uuid,
         now: jiff::Timestamp,
-    ) -> Result<Option<jiff::Timestamp>, askhava_messaging::api::EmailError> {
+    ) -> Result<Option<jiff::Timestamp>, laftly_messaging::api::EmailError> {
         accept_by(
-            askhava_picks::api::notice_sent(conn, pick, now, self.confirm).await,
+            laftly_picks::api::notice_sent(conn, pick, now, self.confirm).await,
             now,
         )
     }
@@ -2863,33 +2863,33 @@ impl askhava_messaging::api::SendChecks for NoticeChecks {
     async fn pick_email(
         &self,
         conn: &mut sqlx::PgConnection,
-        ask: askhava_messaging::api::PickEmailAsk,
-    ) -> Result<Option<askhava_messaging::api::PickEmail>, askhava_messaging::api::EmailError> {
+        ask: laftly_messaging::api::PickEmailAsk,
+    ) -> Result<Option<laftly_messaging::api::PickEmail>, laftly_messaging::api::EmailError> {
         pick_email(conn, ask, &self.waiver).await
     }
 }
 
 /// CON-019, D-7412 (L-1476, L-2088): whether a business notice may text `phone` of `business`
 /// now, by `businesses::api::may_text`. A consent that could not be read is
-/// [`EmailError::Database`](askhava_messaging::api::EmailError::Database), never a refusal: the
+/// [`EmailError::Database`](laftly_messaging::api::EmailError::Database), never a refusal: the
 /// notice task fails for the queue to retry and a queued text is held, not expired or swapped for
 /// an email.
 ///
 /// # Errors
-/// [`EmailError::Database`](askhava_messaging::api::EmailError::Database) for a failed read.
+/// [`EmailError::Database`](laftly_messaging::api::EmailError::Database) for a failed read.
 pub async fn notice_may_text(
     conn: &mut sqlx::PgConnection,
     business: Uuid,
     phone: Uuid,
-) -> Result<bool, askhava_messaging::api::EmailError> {
-    askhava_businesses::api::may_text(conn, business, phone)
+) -> Result<bool, laftly_messaging::api::EmailError> {
+    laftly_businesses::api::may_text(conn, business, phone)
         .await
-        .map_err(|_| askhava_messaging::api::EmailError::Database)
+        .map_err(|_| laftly_messaging::api::EmailError::Database)
 }
 
 /// A failed read behind the pick email (D-7412): the notice task fails and is tried again.
-const PICK_EMAIL_UNREAD: askhava_messaging::api::EmailError =
-    askhava_messaging::api::EmailError::Database;
+const PICK_EMAIL_UNREAD: laftly_messaging::api::EmailError =
+    laftly_messaging::api::EmailError::Database;
 
 /// PICK-037, PICK-021, BIZ-043, SEC-025, D-6494, D-7412: the pick email for `ask.mailbox`. The
 /// mailbox is bound to its member only through `businesses::api::notice_mailboxes` (a backup gets
@@ -2902,15 +2902,15 @@ const PICK_EMAIL_UNREAD: askhava_messaging::api::EmailError =
 /// action).
 ///
 /// # Errors
-/// [`EmailError::Database`](askhava_messaging::api::EmailError::Database) when a read or the
+/// [`EmailError::Database`](laftly_messaging::api::EmailError::Database) when a read or the
 /// link store failed (L-2086): the notice task fails for the queue to retry, never "no email".
 pub async fn pick_email(
     conn: &mut sqlx::PgConnection,
-    ask: askhava_messaging::api::PickEmailAsk,
+    ask: laftly_messaging::api::PickEmailAsk,
     waiver: &PickWaiver,
-) -> Result<Option<askhava_messaging::api::PickEmail>, askhava_messaging::api::EmailError> {
-    use askhava_portals::api::{ActionKind, ActionLinkError, ActionTarget, mint_action_link};
-    let fee = askhava_payments::api::pick_fee(conn, ask.pick).await;
+) -> Result<Option<laftly_messaging::api::PickEmail>, laftly_messaging::api::EmailError> {
+    use laftly_portals::api::{ActionKind, ActionLinkError, ActionTarget, mint_action_link};
+    let fee = laftly_payments::api::pick_fee(conn, ask.pick).await;
     let Some(fee) = fee.map_err(|_| PICK_EMAIL_UNREAD)? else {
         return Ok(None);
     };
@@ -2934,7 +2934,7 @@ pub async fn pick_email(
         Err(ActionLinkError::Store(_)) => return Err(PICK_EMAIL_UNREAD),
         Err(_) => return Ok(None),
     };
-    Ok(Some(askhava_messaging::api::PickEmail {
+    Ok(Some(laftly_messaging::api::PickEmail {
         link,
         job_type,
         town,
@@ -2947,20 +2947,20 @@ pub async fn pick_email(
 /// card or no such category; a failed read is an error (D-7412).
 async fn pick_email_facts(
     conn: &mut sqlx::PgConnection,
-    ask: &askhava_messaging::api::PickEmailAsk,
+    ask: &laftly_messaging::api::PickEmailAsk,
     job: Uuid,
-) -> Result<Option<(Uuid, String, String)>, askhava_messaging::api::EmailError> {
-    use askhava_businesses::api::{NoticePurpose, notice_mailboxes};
+) -> Result<Option<(Uuid, String, String)>, laftly_messaging::api::EmailError> {
+    use laftly_businesses::api::{NoticePurpose, notice_mailboxes};
     let people = notice_mailboxes(conn, ask.business, NoticePurpose::PicksAndRelease).await;
     let people = people.map_err(|_| PICK_EMAIL_UNREAD)?;
     let Some(member) = people.into_iter().find(|p| p.mailbox == ask.mailbox) else {
         return Ok(None);
     };
-    let card = askhava_quotes::api::sent_card(conn, job).await;
+    let card = laftly_quotes::api::sent_card(conn, job).await;
     let Some(card) = card.map_err(|_| PICK_EMAIL_UNREAD)? else {
         return Ok(None);
     };
-    let category = askhava_catalog::api::category(conn, &card.facts.category).await;
+    let category = laftly_catalog::api::category(conn, &card.facts.category).await;
     let Some(category) = category.map_err(|_| PICK_EMAIL_UNREAD)? else {
         return Ok(None);
     };
@@ -2976,16 +2976,16 @@ async fn pick_email_facts(
 /// refused for another reason.
 ///
 /// # Errors
-/// [`EmailError::Database`](askhava_messaging::api::EmailError::Database) when the transaction, the
+/// [`EmailError::Database`](laftly_messaging::api::EmailError::Database) when the transaction, the
 /// homeowner's jobs, the join dates or a free-win read or write failed (D-7412).
 async fn fee_due(
     conn: &mut sqlx::PgConnection,
-    fee: &askhava_payments::api::StoredPickFee,
+    fee: &laftly_payments::api::StoredPickFee,
     pick: Uuid,
     waiver: &PickWaiver,
-) -> Result<Option<u64>, askhava_messaging::api::EmailError> {
-    use askhava_payments::api::{FreeWinError, LedgerError};
-    use askhava_portals::api::{ConfirmFee, ConfirmWaiverError, ConfirmedPick, decide_at_confirm};
+) -> Result<Option<u64>, laftly_messaging::api::EmailError> {
+    use laftly_payments::api::{FreeWinError, LedgerError};
+    use laftly_portals::api::{ConfirmFee, ConfirmWaiverError, ConfirmedPick, decide_at_confirm};
     use sqlx::Connection as _;
     if !fee.charged {
         return Ok(Some(0));
@@ -3021,8 +3021,8 @@ async fn fee_due(
 
 /// FEE-005, D-3717: a stored charged fee of `cents` as the `PickedFee` the waiver check reads,
 /// rebuilt through `payments::api::fee_at_pick` with its tier as a flat edit; `None` for no tier.
-fn charged_fee(cents: u64) -> Option<askhava_payments::api::PickedFee> {
-    use askhava_payments::api::{
+fn charged_fee(cents: u64) -> Option<laftly_payments::api::PickedFee> {
+    use laftly_payments::api::{
         FeeJob, FeeMode, FeeQuote, PeriodJob, RecurringCap, Service, VisitTier, fee_at_pick,
         tier_of_fee,
     };
@@ -3044,13 +3044,13 @@ fn charged_fee(cents: u64) -> Option<askhava_payments::api::PickedFee> {
 /// customer; none when no open request opened the job.
 ///
 /// # Errors
-/// [`EmailError::Database`](askhava_messaging::api::EmailError::Database) when a read fails
+/// [`EmailError::Database`](laftly_messaging::api::EmailError::Database) when a read fails
 /// (D-7412).
 async fn her_jobs(
     conn: &mut sqlx::PgConnection,
     job: Uuid,
-) -> Result<Vec<Uuid>, askhava_messaging::api::EmailError> {
-    use askhava_intake::api::{job_homeowner, jobs_of_contact};
+) -> Result<Vec<Uuid>, laftly_messaging::api::EmailError> {
+    use laftly_intake::api::{job_homeowner, jobs_of_contact};
     let her = job_homeowner(conn, job).await;
     let Some(her) = her.map_err(|_| PICK_EMAIL_UNREAD)? else {
         return Ok(Vec::new());
@@ -3063,12 +3063,12 @@ async fn her_jobs(
 /// The business-notice and receipt senders over the footer's postal line (SEC-028, D-1826 (1)),
 /// and the pick email's waiver settings (D-6682).
 type NoticeSenders = (
-    askhava_messaging::api::NoticeSender,
-    askhava_messaging::api::ReceiptSender,
+    laftly_messaging::api::NoticeSender,
+    laftly_messaging::api::ReceiptSender,
     PickWaiver,
 );
 
-/// Both senders from `ASKHAVA_POSTAL_ADDRESS` (a P.O. box or private mailbox, whichever the line
+/// Both senders from `LAFTLY_POSTAL_ADDRESS` (a P.O. box or private mailbox, whichever the line
 /// names) and `ID_SECRET` (the email key and the version-1 link key, as [`job_text_keys`]); with no
 /// postal setting `None` in dev and CI (nothing registered, so those tasks wait) and an error
 /// naming the key in test and live, as [`twilio_config`] (T313, D-3095).
@@ -3076,7 +3076,7 @@ fn notice_senders(
     settings: &Settings,
     id_secret: &SecretString,
 ) -> io::Result<Option<NoticeSenders>> {
-    use askhava_messaging::api::{MailboxKind, NoticeSender, PostalAddress, ReceiptSender};
+    use laftly_messaging::api::{MailboxKind, NoticeSender, PostalAddress, ReceiptSender};
     let postal = match settings.postal_address() {
         Ok(postal) => postal,
         Err(missing) => match settings.environment() {
@@ -3088,7 +3088,7 @@ fn notice_senders(
         Ok(_) => MailboxKind::PoBox,
         Err(_) => MailboxKind::PrivateMailbox,
     };
-    let invalid = |_| io::Error::other("setting ASKHAVA_POSTAL_ADDRESS has an invalid value");
+    let invalid = |_| io::Error::other("setting LAFTLY_POSTAL_ADDRESS has an invalid value");
     let links = IdSecret::new(1, id_secret.clone()).map_err(io::Error::other)?;
     let notice = NoticeSender::new((id_secret.clone(), links), postal, kind).map_err(invalid)?;
     let notice = notice.with_business_number(business_number(settings.business_number())?);
@@ -3105,11 +3105,11 @@ fn register_notice_senders(
     registry: &mut Registry,
     (notice, receipt, waiver): NoticeSenders,
     (clock, confirm): (
-        Arc<dyn askhava_core::api::Clock>,
-        askhava_picks::api::ConfirmSettings,
+        Arc<dyn laftly_core::api::Clock>,
+        laftly_picks::api::ConfirmSettings,
     ),
 ) {
-    use askhava_messaging::api::{
+    use laftly_messaging::api::{
         BUSINESS_NOTICE_KIND, NoticeWorker, RECEIPT_EMAIL_KIND, run_business_notice,
         run_receipt_email,
     };
@@ -3128,7 +3128,7 @@ fn register_notice_senders(
 }
 
 /// The coverage notice's owner-inbox address key, a secret never logged (OPS-041, T490, D-3882).
-const OWNER_INBOX_EMAIL: &str = "ASKHAVA_OWNER_INBOX_EMAIL";
+const OWNER_INBOX_EMAIL: &str = "LAFTLY_OWNER_INBOX_EMAIL";
 
 /// The business-account handlers (T490, D-3750, D-3882, D-4293): the complaint box's close
 /// (BIZ-029, T083), the end of a "Busy for <n> days" pause at the clock (BIZ-028, T463), a removed member's sessions and links ended (SEC-004, SEC-024, T084), the
@@ -3147,7 +3147,7 @@ fn register_business_handlers(
     clock: &Arc<dyn Clock>,
     pairs: Vec<(String, String)>,
 ) -> io::Result<()> {
-    use askhava_businesses::api::{run_coverage_notice, run_phone_stopped, run_welcome};
+    use laftly_businesses::api::{run_coverage_notice, run_phone_stopped, run_welcome};
     let provider = email_provider::email_provider(settings, pairs.clone())?;
     let vault = vault_from(settings, pairs.clone())?.map(Arc::new);
     let coverage = coverage_mailer(settings, provider.as_ref(), clock, &pairs)?;
@@ -3160,26 +3160,26 @@ fn register_business_handlers(
         )
     });
     let (welcome, notices) = account.unzip();
-    registry.register(askhava_intake::api::NOT_COVERED_KIND, move |pool, task| {
+    registry.register(laftly_intake::api::NOT_COVERED_KIND, move |pool, task| {
         run_coverage_notice(pool, coverage.clone(), task)
     });
     register_business_clocked(registry, clock);
     registry.register(
-        askhava_businesses::api::MEMBER_REMOVED_KIND,
-        askhava_portals::api::run_member_removed,
+        laftly_businesses::api::MEMBER_REMOVED_KIND,
+        laftly_portals::api::run_member_removed,
     );
     let stopped = welcome.clone();
-    registry.register(askhava_businesses::api::WELCOME_KIND, move |pool, task| {
+    registry.register(laftly_businesses::api::WELCOME_KIND, move |pool, task| {
         run_welcome(pool, welcome.clone(), task)
     });
     registry.register(
-        askhava_businesses::api::PHONE_STOPPED_KIND,
+        laftly_businesses::api::PHONE_STOPPED_KIND,
         move |pool, task| run_phone_stopped(pool, stopped.clone(), task),
     );
-    for kind in askhava_businesses::api::NOTICE_KINDS {
+    for kind in laftly_businesses::api::NOTICE_KINDS {
         let notices = notices.clone();
         registry.register(kind, move |pool, task| {
-            askhava_businesses::api::run_notice_email(pool, notices.clone(), task)
+            laftly_businesses::api::run_notice_email(pool, notices.clone(), task)
         });
     }
     register_accepted_quote(registry, settings, provider.as_ref(), pairs)
@@ -3190,12 +3190,12 @@ fn register_business_handlers(
 fn register_business_clocked(registry: &mut Registry, clock: &Arc<dyn Clock>) {
     let at = Arc::clone(clock);
     registry.register(
-        askhava_businesses::api::BOX_CLOSED_KIND,
-        move |pool, task| askhava_businesses::api::run_box_closed_at(pool, task, at.now()),
+        laftly_businesses::api::BOX_CLOSED_KIND,
+        move |pool, task| laftly_businesses::api::run_box_closed_at(pool, task, at.now()),
     );
     let at = Arc::clone(clock);
-    registry.register(askhava_businesses::api::BUSY_END_KIND, move |pool, task| {
-        askhava_businesses::api::run_busy_end(pool, task, at.now())
+    registry.register(laftly_businesses::api::BUSY_END_KIND, move |pool, task| {
+        laftly_businesses::api::run_busy_end(pool, task, at.now())
     });
 }
 
@@ -3231,7 +3231,7 @@ fn register_email_due(
     clock: &Arc<dyn Clock>,
     pairs: Vec<(String, String)>,
 ) -> io::Result<()> {
-    use askhava_messaging::api::{EmailDrain, register_email_due};
+    use laftly_messaging::api::{EmailDrain, register_email_due};
     digest_email::register(registry, settings, clock, pairs.clone())?;
     let provider = email_provider::email_provider(settings, pairs.clone())?;
     let vault = vault_from(settings, pairs.clone())?.map(Arc::new);
@@ -3275,7 +3275,7 @@ where
     I: IntoIterator<Item = (String, String)>,
 {
     let postal = data_link_postal(settings, pairs)?;
-    Ok(postal.is_some_and(askhava_messaging::api::set_update_footer))
+    Ok(postal.is_some_and(laftly_messaging::api::set_update_footer))
 }
 
 /// PRIV-031, SEC-028 (T804, D-5339): the footer postal line of the data-request link email, the
@@ -3288,7 +3288,7 @@ where
 pub fn data_link_postal<I>(
     settings: &Settings,
     pairs: I,
-) -> io::Result<Option<askhava_messaging::api::PostalAddress>>
+) -> io::Result<Option<laftly_messaging::api::PostalAddress>>
 where
     I: IntoIterator<Item = (String, String)>,
 {
@@ -3301,7 +3301,7 @@ where
     }
     let (postal, kind) = provider.postal();
     let postal =
-        askhava_messaging::api::PostalAddress::new(postal, kind).map_err(io::Error::other)?;
+        laftly_messaging::api::PostalAddress::new(postal, kind).map_err(io::Error::other)?;
     Ok(Some(postal))
 }
 
@@ -3311,9 +3311,9 @@ fn account_mailer<D>(
     p: &email_provider::EmailProvider,
     directory: D,
     clock: &Arc<dyn Clock>,
-) -> askhava_businesses::api::AccountMailer<askhava_adapters::api::ResendEmail, D> {
+) -> laftly_businesses::api::AccountMailer<laftly_adapters::api::ResendEmail, D> {
     let (postal, kind) = p.postal();
-    askhava_businesses::api::AccountMailer {
+    laftly_businesses::api::AccountMailer {
         secret: p.secret().clone(),
         postal: (postal.to_owned(), kind),
         provider: p.client().clone(),
@@ -3332,7 +3332,7 @@ fn coverage_mailer(
     clock: &Arc<dyn Clock>,
     pairs: &[(String, String)],
 ) -> io::Result<
-    Option<Arc<askhava_businesses::api::CoverageMailer<askhava_adapters::api::ResendEmail>>>,
+    Option<Arc<laftly_businesses::api::CoverageMailer<laftly_adapters::api::ResendEmail>>>,
 > {
     let inbox = pairs
         .iter()
@@ -3344,7 +3344,7 @@ fn coverage_mailer(
     }
     Ok(provider.zip(inbox).map(|(p, owner_inbox)| {
         let (postal, kind) = p.postal();
-        Arc::new(askhava_businesses::api::CoverageMailer {
+        Arc::new(laftly_businesses::api::CoverageMailer {
             secret: p.secret().clone(),
             postal: (postal.to_owned(), kind),
             provider: p.client().clone(),
@@ -3364,33 +3364,33 @@ const APPROVE_LINK_LIFE: jiff::SignedDuration = jiff::SignedDuration::from_hours
 /// `portals::api::mint_action_link`'s and the re-test link is the Emergency emails page.
 struct PortalNoticeParts(account_directory::VaultAccountDirectory);
 
-impl askhava_businesses::api::NoticeParts for PortalNoticeParts {
+impl laftly_businesses::api::NoticeParts for PortalNoticeParts {
     async fn address(
         &self,
         db: &mut sqlx::PgConnection,
         mailbox: Uuid,
-    ) -> Result<Option<SecretString>, askhava_core::api::HandlerError> {
-        askhava_businesses::api::AccountDirectory::address(&self.0, db, mailbox).await
+    ) -> Result<Option<SecretString>, laftly_core::api::HandlerError> {
+        laftly_businesses::api::AccountDirectory::address(&self.0, db, mailbox).await
     }
     async fn spanish(
         &self,
         _: &mut sqlx::PgConnection,
         _: Uuid,
-    ) -> Result<bool, askhava_core::api::HandlerError> {
+    ) -> Result<bool, laftly_core::api::HandlerError> {
         Ok(false)
     }
     async fn member_name(
         &self,
         _: &mut sqlx::PgConnection,
         _: Uuid,
-    ) -> Result<Option<String>, askhava_core::api::HandlerError> {
+    ) -> Result<Option<String>, laftly_core::api::HandlerError> {
         Ok(None)
     }
     async fn line_last4(
         &self,
         _: &mut sqlx::PgConnection,
         _: (Uuid, Uuid),
-    ) -> Result<Option<String>, askhava_core::api::HandlerError> {
+    ) -> Result<Option<String>, laftly_core::api::HandlerError> {
         Ok(None)
     }
     async fn approve_link(
@@ -3398,8 +3398,8 @@ impl askhava_businesses::api::NoticeParts for PortalNoticeParts {
         db: &mut sqlx::PgConnection,
         (business, owner, line): (Uuid, Uuid, Uuid),
         now: jiff::Timestamp,
-    ) -> Result<SecretString, askhava_core::api::HandlerError> {
-        use askhava_portals::api::{ActionKind, ActionTarget, mint_action_link};
+    ) -> Result<SecretString, laftly_core::api::HandlerError> {
+        use laftly_portals::api::{ActionKind, ActionTarget, mint_action_link};
         let target = ActionTarget {
             kind: ActionKind::Approve,
             object: line,
@@ -3409,28 +3409,28 @@ impl askhava_businesses::api::NoticeParts for PortalNoticeParts {
         let ends = now.saturating_add(APPROVE_LINK_LIFE).unwrap_or(now);
         mint_action_link(db, target, None, (now, ends))
             .await
-            .map_err(|_| askhava_core::api::HandlerError("the Approve link could not be made"))
+            .map_err(|_| laftly_core::api::HandlerError("the Approve link could not be made"))
     }
     fn retest_link(&self) -> String {
-        let route = askhava_portals::api::EMERGENCY_SWITCH_ROUTE;
-        format!("https://{}{route}", askhava_core::api::brand().domain())
+        let route = laftly_portals::api::EMERGENCY_SWITCH_ROUTE;
+        format!("https://{}{route}", laftly_core::api::brand().domain())
     }
     async fn retain_old_mailbox(
         &self,
         db: &mut sqlx::PgConnection,
         mailbox: Uuid,
         now: jiff::Timestamp,
-    ) -> Result<(), askhava_core::api::HandlerError> {
-        askhava_privacy::api::retain_old_mailbox(db, mailbox, now)
+    ) -> Result<(), laftly_core::api::HandlerError> {
+        laftly_privacy::api::retain_old_mailbox(db, mailbox, now)
             .await
-            .map_err(|_| askhava_core::api::HandlerError("old mailbox retention failed"))
+            .map_err(|_| laftly_core::api::HandlerError("old mailbox retention failed"))
     }
 }
 
 /// SEC-024: use the same mailbox directory for notice delivery and retention.
 pub fn notice_directory(
     directory: account_directory::VaultAccountDirectory,
-) -> impl askhava_businesses::api::NoticeParts {
+) -> impl laftly_businesses::api::NoticeParts {
     PortalNoticeParts(directory)
 }
 
@@ -3445,7 +3445,7 @@ fn register_accepted_quote(
 ) -> io::Result<()> {
     let sender = match (provider, vault_from(settings, pairs)?) {
         (Some(p), Some(vault)) => {
-            let built = askhava_messaging::api::AcceptedQuoteSender::new(
+            let built = laftly_messaging::api::AcceptedQuoteSender::new(
                 p.secret().clone(),
                 p.postal(),
                 vault,
@@ -3455,8 +3455,8 @@ fn register_accepted_quote(
         _ => None,
     };
     registry.register(
-        askhava_picks::api::ACCEPTED_QUOTE_KIND,
-        move |pool, task| askhava_intake::api::run_accepted_quote(pool, sender.clone(), task),
+        laftly_picks::api::ACCEPTED_QUOTE_KIND,
+        move |pool, task| laftly_intake::api::run_accepted_quote(pool, sender.clone(), task),
     );
     Ok(())
 }
@@ -3476,18 +3476,18 @@ fn register_purge_handlers(registry: &mut Registry, clock: &Arc<dyn Clock>) {
     register_daily_sweeps(registry, clock);
     let at = Arc::clone(clock);
     registry.register(
-        askhava_businesses::api::COMPLAINT_HOLD_KIND,
+        laftly_businesses::api::COMPLAINT_HOLD_KIND,
         move |pool, task| {
             let now = at.now();
             async move {
                 let outcome =
-                    askhava_privacy::api::run_complaint_hold_at(pool.clone(), task.clone(), now);
+                    laftly_privacy::api::run_complaint_hold_at(pool.clone(), task.clone(), now);
                 alert_if_last(&pool, &task, outcome.await).await
             }
         },
     );
     let at = Arc::clone(clock);
-    registry.register(askhava_privacy::api::PURGE_KIND, move |pool, task| {
+    registry.register(laftly_privacy::api::PURGE_KIND, move |pool, task| {
         let now = at.now();
         async move {
             let outcome = purge_step(&pool, &task, now).await;
@@ -3497,12 +3497,12 @@ fn register_purge_handlers(registry: &mut Registry, clock: &Arc<dyn Clock>) {
     register_feedback_purge(registry, clock);
     let at = Arc::clone(clock);
     registry.register(
-        askhava_intake::api::REQUEST_PURGE_KIND,
+        laftly_intake::api::REQUEST_PURGE_KIND,
         move |pool, task| {
             let now = at.now();
             async move {
                 let outcome =
-                    askhava_intake::api::run_request_purge_at(pool.clone(), task.clone(), now);
+                    laftly_intake::api::run_request_purge_at(pool.clone(), task.clone(), now);
                 alert_if_last(&pool, &task, outcome.await).await
             }
         },
@@ -3515,28 +3515,28 @@ fn register_purge_handlers(registry: &mut Registry, clock: &Arc<dyn Clock>) {
 /// `privacy.purge_failed` alert, and the next day's run is already queued.
 fn register_daily_purges(registry: &mut Registry, clock: &Arc<dyn Clock>) {
     let at = Arc::clone(clock);
-    registry.register(askhava_messaging::api::CUT_KIND, move |pool, task| {
+    registry.register(laftly_messaging::api::CUT_KIND, move |pool, task| {
         let now = at.now();
         async move {
-            let outcome = askhava_messaging::api::run_cut_at(pool.clone(), task.clone(), now);
+            let outcome = laftly_messaging::api::run_cut_at(pool.clone(), task.clone(), now);
             alert_if_last(&pool, &task, outcome.await).await
         }
     });
     let at = Arc::clone(clock);
-    registry.register(askhava_privacy::api::CUT_WORDS_KIND, move |pool, task| {
+    registry.register(laftly_privacy::api::CUT_WORDS_KIND, move |pool, task| {
         let now = at.now();
         async move {
-            let outcome = askhava_privacy::api::run_words_cut_at(pool.clone(), task.clone(), now);
+            let outcome = laftly_privacy::api::run_words_cut_at(pool.clone(), task.clone(), now);
             alert_if_last(&pool, &task, outcome.await).await
         }
     });
     let at = Arc::clone(clock);
-    registry.register(askhava_jobs::api::SWEEP_KIND, move |pool, task| {
+    registry.register(laftly_jobs::api::SWEEP_KIND, move |pool, task| {
         let now = at.now();
         async move {
             let outcome = async {
-                askhava_jobs::api::run_sweep_at(pool.clone(), task.clone(), now).await?;
-                askhava_intake::api::run_request_sweep_at(pool.clone(), task.clone(), now).await?;
+                laftly_jobs::api::run_sweep_at(pool.clone(), task.clone(), now).await?;
+                laftly_intake::api::run_request_sweep_at(pool.clone(), task.clone(), now).await?;
                 business_contacts::sweep_business_contacts(&pool, now)
                     .await
                     .map(|_| ())
@@ -3554,27 +3554,27 @@ fn register_daily_purges(registry: &mut Registry, clock: &Arc<dyn Clock>) {
 /// deferral check the same way; CON-024, D-3881 (T107): its weekly opt-out rate check.
 fn register_daily_sweeps(registry: &mut Registry, clock: &Arc<dyn Clock>) {
     let at = Arc::clone(clock);
-    registry.register(askhava_calls::api::CLOSE_EXPIRED_KIND, move |pool, task| {
-        askhava_calls::api::run_close_expired_at(pool, task, at.now())
+    registry.register(laftly_calls::api::CLOSE_EXPIRED_KIND, move |pool, task| {
+        laftly_calls::api::run_close_expired_at(pool, task, at.now())
     });
     let at = Arc::clone(clock);
-    registry.register(askhava_jobs::api::LINE_CLOSE_KIND, move |pool, task| {
-        askhava_calls::api::run_close_line(pool, task, at.now())
+    registry.register(laftly_jobs::api::LINE_CLOSE_KIND, move |pool, task| {
+        laftly_calls::api::run_close_line(pool, task, at.now())
     });
-    askhava_messaging::api::register_deferral_check(registry, Arc::clone(clock));
-    askhava_messaging::api::register_optout_rate_check(registry, Arc::clone(clock));
+    laftly_messaging::api::register_deferral_check(registry, Arc::clone(clock));
+    laftly_messaging::api::register_optout_rate_check(registry, Arc::clone(clock));
     let at = Arc::clone(clock);
     registry.register(
-        askhava_portals::api::SESSION_SWEEP_KIND,
+        laftly_portals::api::SESSION_SWEEP_KIND,
         move |pool, task| {
-            askhava_portals::api::run_session_sweep_on(pool, task, (at.now(), at.real_now()))
+            laftly_portals::api::run_session_sweep_on(pool, task, (at.now(), at.real_now()))
         },
     );
     let at = Arc::clone(clock);
     registry.register(
-        askhava_core::api::RATE_LIMIT_PRUNE_KIND,
+        laftly_core::api::RATE_LIMIT_PRUNE_KIND,
         move |pool, task| {
-            askhava_core::api::run_rate_limit_prune_on(pool, task, (at.now(), at.real_now()))
+            laftly_core::api::run_rate_limit_prune_on(pool, task, (at.now(), at.real_now()))
         },
     );
 }
@@ -3583,8 +3583,8 @@ fn register_daily_sweeps(registry: &mut Registry, clock: &Arc<dyn Clock>) {
 /// now: the complaint and dispute hold steps, then `privacy`'s decision.
 fn register_purge_stages(registry: &mut Registry, clock: &Arc<dyn Clock>) {
     for kind in [
-        askhava_jobs::api::PURGE_DUE_KIND,
-        askhava_privacy::api::RECHECK_KIND,
+        laftly_jobs::api::PURGE_DUE_KIND,
+        laftly_privacy::api::RECHECK_KIND,
     ] {
         let at = Arc::clone(clock);
         registry.register(kind, move |pool, task| {
@@ -3601,27 +3601,27 @@ fn register_purge_stages(registry: &mut Registry, clock: &Arc<dyn Clock>) {
 /// events, `payments`' dispute holds, then `privacy`'s decision.
 async fn stage_step(
     pool: &PgPool,
-    task: &askhava_core::api::Claimed,
+    task: &laftly_core::api::Claimed,
     now: jiff::Timestamp,
-) -> Result<(), askhava_core::api::HandlerError> {
+) -> Result<(), laftly_core::api::HandlerError> {
     let queued =
-        askhava_businesses::api::run_complaint_holds_at(pool.clone(), task.clone(), now).await?;
-    askhava_payments::api::run_dispute_holds_at(pool.clone(), task.clone(), now).await?;
-    askhava_privacy::api::run_purge_due_after_at(pool.clone(), task.clone(), (queued, now)).await
+        laftly_businesses::api::run_complaint_holds_at(pool.clone(), task.clone(), now).await?;
+    laftly_payments::api::run_dispute_holds_at(pool.clone(), task.clone(), now).await?;
+    laftly_privacy::api::run_purge_due_after_at(pool.clone(), task.clone(), (queued, now)).await
 }
 
 /// PRIV-007, PRIV-008, D-491, D-1840: one `privacy.purge` task at `now`: `intake`'s rows,
 /// `quotes`' text, `privacy`'s kept problem words and, on the text stage, the feedback words' step.
 async fn purge_step(
     pool: &PgPool,
-    task: &askhava_core::api::Claimed,
+    task: &laftly_core::api::Claimed,
     now: jiff::Timestamp,
-) -> Result<(), askhava_core::api::HandlerError> {
-    askhava_intake::api::run_purge_at(pool.clone(), task.clone(), now).await?;
-    askhava_quotes::api::run_text_purge(pool.clone(), task.clone()).await?;
-    askhava_privacy::api::run_words_purge(pool.clone(), task.clone()).await?;
-    match askhava_privacy::api::purge_target(task)? {
-        (job, askhava_privacy::api::PurgeStage::Text) => feedback_step(pool, job, now).await,
+) -> Result<(), laftly_core::api::HandlerError> {
+    laftly_intake::api::run_purge_at(pool.clone(), task.clone(), now).await?;
+    laftly_quotes::api::run_text_purge(pool.clone(), task.clone()).await?;
+    laftly_privacy::api::run_words_purge(pool.clone(), task.clone()).await?;
+    match laftly_privacy::api::purge_target(task)? {
+        (job, laftly_privacy::api::PurgeStage::Text) => feedback_step(pool, job, now).await,
         _ => Ok(()),
     }
 }
@@ -3629,13 +3629,13 @@ async fn purge_step(
 /// PRIV-009, D-3264: the held feedback's daily ask-again task runs [`feedback_step`].
 fn register_feedback_purge(registry: &mut Registry, clock: &Arc<dyn Clock>) {
     let at = Arc::clone(clock);
-    registry.register(askhava_jobs::api::FEEDBACK_PURGE_KIND, move |pool, task| {
+    registry.register(laftly_jobs::api::FEEDBACK_PURGE_KIND, move |pool, task| {
         let now = at.now();
         async move {
             let job = task.payload["job"]
                 .as_str()
                 .and_then(|s| Uuid::parse_str(s).ok())
-                .ok_or(askhava_core::api::HandlerError(
+                .ok_or(laftly_core::api::HandlerError(
                     "feedback purge payload is not a job",
                 ));
             let outcome = match job {
@@ -3654,13 +3654,13 @@ async fn feedback_step(
     pool: &PgPool,
     job: Uuid,
     now: jiff::Timestamp,
-) -> Result<(), askhava_core::api::HandlerError> {
-    let failed = askhava_core::api::HandlerError("feedback purge database call failed");
+) -> Result<(), laftly_core::api::HandlerError> {
+    let failed = laftly_core::api::HandlerError("feedback purge database call failed");
     let mut conn = pool.acquire().await.map_err(|_| failed)?;
-    let held = askhava_privacy::api::is_held(&mut conn, job)
+    let held = laftly_privacy::api::is_held(&mut conn, job)
         .await
         .map_err(|_| failed)?;
-    askhava_jobs::api::feedback_text_stage(&mut conn, (job, held), now)
+    laftly_jobs::api::feedback_text_stage(&mut conn, (job, held), now)
         .await
         .map(|_| ())
         .map_err(|_| failed)
@@ -3674,10 +3674,10 @@ async fn feedback_step(
 /// `outcome`'s own error, unchanged; a failure to store the alert is logged, never returned.
 pub async fn alert_if_last(
     pool: &PgPool,
-    task: &askhava_core::api::Claimed,
-    outcome: Result<(), askhava_core::api::HandlerError>,
-) -> Result<(), askhava_core::api::HandlerError> {
-    if outcome.is_ok() || task.attempts < askhava_core::api::DEFAULT_MAX_ATTEMPTS {
+    task: &laftly_core::api::Claimed,
+    outcome: Result<(), laftly_core::api::HandlerError>,
+) -> Result<(), laftly_core::api::HandlerError> {
+    if outcome.is_ok() || task.attempts < laftly_core::api::DEFAULT_MAX_ATTEMPTS {
         return outcome;
     }
     let id = |key: &str| {
@@ -3688,13 +3688,13 @@ pub async fn alert_if_last(
     let subject = id("job")
         .map(|job| ("jobs.job", job))
         .or_else(|| id("conversation").map(|c| ("intake.conversation", c)));
-    let alert = askhava_ops::api::NewAlert {
+    let alert = laftly_ops::api::NewAlert {
         kind: "privacy.purge_failed",
-        severity: askhava_ops::api::Severity::High,
+        severity: laftly_ops::api::Severity::High,
         subject,
     };
     let raised = match pool.acquire().await {
-        Ok(mut conn) => askhava_ops::api::raise_alert(&mut conn, &alert)
+        Ok(mut conn) => laftly_ops::api::raise_alert(&mut conn, &alert)
             .await
             .is_ok(),
         Err(_) => false,
@@ -3710,7 +3710,7 @@ pub async fn alert_if_last(
 /// (T224) hands it verified events (SEC-030, D-488, D-1477).
 pub fn release_minter() -> &'static Minter {
     static MINTER: OnceLock<Minter> = OnceLock::new();
-    MINTER.get_or_init(|| Minter::new(askhava_privacy::api::release_mint()))
+    MINTER.get_or_init(|| Minter::new(laftly_privacy::api::release_mint()))
 }
 
 /// `privacy`'s session mint, taken the first time it is asked for, so it is taken once per process
@@ -3719,7 +3719,7 @@ pub fn release_minter() -> &'static Minter {
 /// D-488, D-1739).
 pub fn session_minter() -> &'static SessionMint {
     static MINT: OnceLock<SessionMint> = OnceLock::new();
-    MINT.get_or_init(askhava_privacy::api::session_mint)
+    MINT.get_or_init(laftly_privacy::api::session_mint)
 }
 
 /// Registers SIGINT and SIGTERM now and returns a future that finishes on the
@@ -3745,17 +3745,17 @@ pub fn shutdown_signal() -> io::Result<impl Future<Output = ()>> {
 /// Settings already validates phone and callback formats when present.
 fn require_owner_dialer(settings: &Settings, alternate: bool) -> io::Result<()> {
     if settings.owner_phone().is_none() {
-        return Err(io::Error::other("missing setting ASKHAVA_OWNER_PHONE"));
+        return Err(io::Error::other("missing setting LAFTLY_OWNER_PHONE"));
     }
     if settings.public_base_url().is_none() {
-        return Err(io::Error::other("missing setting ASKHAVA_PUBLIC_BASE_URL"));
+        return Err(io::Error::other("missing setting LAFTLY_PUBLIC_BASE_URL"));
     }
     if settings.main_number().is_none() {
-        return Err(io::Error::other("missing setting ASKHAVA_MAIN_NUMBER"));
+        return Err(io::Error::other("missing setting LAFTLY_MAIN_NUMBER"));
     }
     if !alternate {
         return Err(io::Error::other(
-            "ASKHAVA_MASKED_NUMBERS needs a number other than ASKHAVA_MAIN_NUMBER",
+            "LAFTLY_MASKED_NUMBERS needs a number other than LAFTLY_MAIN_NUMBER",
         ));
     }
     Ok(())
@@ -3769,26 +3769,26 @@ fn require_owner_dialer(settings: &Settings, alternate: bool) -> io::Result<()> 
 mod tests {
     use std::sync::Arc;
 
-    use askhava_core::api::{Settings, SystemClock};
-    use askhava_jobs::api::TEXT_KIND;
-    use askhava_picks::api::ConfirmSettings;
+    use laftly_core::api::{Settings, SystemClock};
+    use laftly_jobs::api::TEXT_KIND;
+    use laftly_picks::api::ConfirmSettings;
     use secrecy::SecretString;
 
     use crate::offdb_stream::OffDbStream;
     use crate::{job_text_keys, pick_code_keys, register_handlers, webhooks};
 
     const TEST_LIST: &str =
-        "twilio:ACtestfake01,stripe:acct_testfake,resend:test.example.com,bucket:askhava-test";
+        "twilio:ACtestfake01,stripe:acct_testfake,resend:test.example.com,bucket:laftly-test";
     const LIVE_LIST: &str =
-        "twilio:AClivefake01,stripe:acct_livefake,resend:mail.example.com,bucket:askhava-live";
+        "twilio:AClivefake01,stripe:acct_livefake,resend:mail.example.com,bucket:laftly-live";
 
     fn pairs(env: &str, extra: &[(&str, &str)]) -> Vec<(String, String)> {
         let base = [
-            ("ASKHAVA_APP_ENV", env),
-            ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+            ("LAFTLY_APP_ENV", env),
+            ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
             (
-                "ASKHAVA_STORAGE_BASE_URL",
-                "file:///nonexistent/askhava-fake",
+                "LAFTLY_STORAGE_BASE_URL",
+                "file:///nonexistent/laftly-fake",
             ),
         ];
         base.iter()
@@ -3799,14 +3799,14 @@ mod tests {
 
     fn settings(env: &str) -> Settings {
         let extra: &[(&str, &str)] = match env {
-            "test" => &[("ASKHAVA_ALLOW_LIST_TEST", TEST_LIST)],
+            "test" => &[("LAFTLY_ALLOW_LIST_TEST", TEST_LIST)],
             "live" => &[
-                ("ASKHAVA_ALLOW_LIST_TEST", TEST_LIST),
-                ("ASKHAVA_ALLOW_LIST_LIVE", LIVE_LIST),
-                ("ASKHAVA_TWILIO_ACCOUNT_SID", "AClivefake01"),
-                ("ASKHAVA_STRIPE_ACCOUNT_ID", "acct_livefake"),
-                ("ASKHAVA_RESEND_DOMAIN", "mail.example.com"),
-                ("ASKHAVA_STORAGE_BUCKET", "askhava-live"),
+                ("LAFTLY_ALLOW_LIST_TEST", TEST_LIST),
+                ("LAFTLY_ALLOW_LIST_LIVE", LIVE_LIST),
+                ("LAFTLY_TWILIO_ACCOUNT_SID", "AClivefake01"),
+                ("LAFTLY_STRIPE_ACCOUNT_ID", "acct_livefake"),
+                ("LAFTLY_RESEND_DOMAIN", "mail.example.com"),
+                ("LAFTLY_STORAGE_BUCKET", "laftly-live"),
             ],
             _ => &[],
         };
@@ -3892,7 +3892,7 @@ mod tests {
             let all = pairs(
                 "dev",
                 &[(
-                    "ASKHAVA_ID_SECRET",
+                    "LAFTLY_ID_SECRET",
                     "test-only-id-secret-not-a-real-key-000",
                 )],
             );
@@ -3913,23 +3913,23 @@ mod tests {
         assert!(!without.contains(&format!("{TEXT_KIND:?}")), "{without}");
     }
 
-    const BASE: (&str, &str) = ("ASKHAVA_PUBLIC_BASE_URL", "https://hooks.example.test");
+    const BASE: (&str, &str) = ("LAFTLY_PUBLIC_BASE_URL", "https://hooks.example.test");
     const ID: (&str, &str) = (
-        "ASKHAVA_ID_SECRET",
+        "LAFTLY_ID_SECRET",
         "test-only-id-secret-not-a-real-key-000",
     );
-    const TOKEN: (&str, &str) = ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token");
+    const TOKEN: (&str, &str) = ("LAFTLY_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token");
     /// Ten distinct fake numbers in the 555-01xx fiction range (CALL-017's pool size).
     const NUMBERS: &str = "+19285550101,+19285550102,+19285550103,+19285550104,+19285550105,\
         +19285550106,+19285550107,+19285550108,+19285550109,+19285550110";
     /// The Twilio keys `TwilioConfig::from_settings` needs in dev, but the auth token.
     const TWILIO: [(&str, &str); 3] = [
-        ("ASKHAVA_TWILIO_ACCOUNT_SID", "ACtestfake01"),
+        ("LAFTLY_TWILIO_ACCOUNT_SID", "ACtestfake01"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_NUMBERS", NUMBERS),
+        ("LAFTLY_MASKED_NUMBERS", NUMBERS),
     ];
 
     /// `webhooks` over `env`'s fake pairs plus `extra` and the vault keys chosen: `Some` or not.
@@ -3947,14 +3947,14 @@ mod tests {
     /// The allow lists and accounts `settings(env)` adds, as pairs.
     fn settings_pairs(env: &str) -> Vec<(&'static str, &'static str)> {
         match env {
-            "test" => vec![("ASKHAVA_ALLOW_LIST_TEST", TEST_LIST)],
+            "test" => vec![("LAFTLY_ALLOW_LIST_TEST", TEST_LIST)],
             "live" => vec![
-                ("ASKHAVA_ALLOW_LIST_TEST", TEST_LIST),
-                ("ASKHAVA_ALLOW_LIST_LIVE", LIVE_LIST),
-                ("ASKHAVA_TWILIO_ACCOUNT_SID", "AClivefake01"),
-                ("ASKHAVA_STRIPE_ACCOUNT_ID", "acct_livefake"),
-                ("ASKHAVA_RESEND_DOMAIN", "mail.example.com"),
-                ("ASKHAVA_STORAGE_BUCKET", "askhava-live"),
+                ("LAFTLY_ALLOW_LIST_TEST", TEST_LIST),
+                ("LAFTLY_ALLOW_LIST_LIVE", LIVE_LIST),
+                ("LAFTLY_TWILIO_ACCOUNT_SID", "AClivefake01"),
+                ("LAFTLY_STRIPE_ACCOUNT_ID", "acct_livefake"),
+                ("LAFTLY_RESEND_DOMAIN", "mail.example.com"),
+                ("LAFTLY_STORAGE_BUCKET", "laftly-live"),
             ],
             _ => Vec::new(),
         }
@@ -3974,7 +3974,7 @@ mod tests {
         for env in ["test", "live"] {
             assert_eq!(
                 hooks_error(env, &[], (true, true)),
-                "missing ASKHAVA_PUBLIC_BASE_URL"
+                "missing LAFTLY_PUBLIC_BASE_URL"
             );
         }
     }
@@ -3991,13 +3991,13 @@ mod tests {
             &[&[BASE, ID], TWILIO.as_slice()].concat(),
             (true, true),
         );
-        assert!(no_token.contains("ASKHAVA_TWILIO_AUTH_TOKEN"), "{no_token}");
+        assert!(no_token.contains("LAFTLY_TWILIO_AUTH_TOKEN"), "{no_token}");
         let no_id = [&[BASE], twilio.as_slice()].concat();
         assert_eq!(
             hooks_error("dev", &no_id, (true, true)),
-            "missing ASKHAVA_ID_SECRET"
+            "missing LAFTLY_ID_SECRET"
         );
-        let weak = [&[BASE, ("ASKHAVA_ID_SECRET", "short")], twilio.as_slice()].concat();
+        let weak = [&[BASE, ("LAFTLY_ID_SECRET", "short")], twilio.as_slice()].concat();
         assert_eq!(
             hooks_error("dev", &weak, (true, true)),
             "the ID secret is too short or has no version"
@@ -4043,20 +4043,20 @@ mod tests {
         }
         assert!(picks("dev", &full, (true, true)).expect("keys"));
         let no_id = picks("dev", &twilio, (true, true)).expect_err("refused");
-        assert_eq!(no_id.to_string(), "missing ASKHAVA_ID_SECRET");
+        assert_eq!(no_id.to_string(), "missing LAFTLY_ID_SECRET");
         let no_token = picks("dev", &[&[ID], TWILIO.as_slice()].concat(), (true, true));
         let message = no_token.expect_err("refused").to_string();
-        assert!(message.contains("ASKHAVA_TWILIO_AUTH_TOKEN"), "{message}");
+        assert!(message.contains("LAFTLY_TWILIO_AUTH_TOKEN"), "{message}");
         let half = picks("dev", &full, (true, false)).expect_err("refused");
         assert_eq!(half.to_string(), "VAULT_KEY set without VAULT_INDEX_KEY");
         assert_ne!(crate::terms_version(), "unversioned");
     }
 
-    /// `notice_senders` over `env`'s fake pairs plus `ASKHAVA_POSTAL_ADDRESS` when given.
+    /// `notice_senders` over `env`'s fake pairs plus `LAFTLY_POSTAL_ADDRESS` when given.
     fn senders(env: &str, postal: Option<&str>) -> std::io::Result<bool> {
         let lists = settings_pairs(env);
         let extra: Vec<(&str, &str)> = postal
-            .map(|p| ("ASKHAVA_POSTAL_ADDRESS", p))
+            .map(|p| ("LAFTLY_POSTAL_ADDRESS", p))
             .into_iter()
             .collect();
         let all = pairs(env, &[lists.as_slice(), extra.as_slice()].concat());
@@ -4064,7 +4064,7 @@ mod tests {
         super::notice_senders(&settings, &id_secret()).map(|s| s.is_some())
     }
 
-    /// T356 (D-3149): without `ASKHAVA_HOMEOWNER_NUMBER` dev and CI have no homeowner sender and
+    /// T356 (D-3149): without `LAFTLY_HOMEOWNER_NUMBER` dev and CI have no homeowner sender and
     /// the test and live projects refuse to start naming the key; a `+1` ten-digit number is
     /// taken in every project, and any other value is refused naming the key.
     #[test]
@@ -4084,7 +4084,7 @@ mod tests {
         for env in ["test", "live"] {
             let refused = number(env, None).expect_err("refused").to_string();
             assert_eq!(
-                refused, "missing required setting ASKHAVA_HOMEOWNER_NUMBER",
+                refused, "missing required setting LAFTLY_HOMEOWNER_NUMBER",
                 "{env}"
             );
         }
@@ -4092,7 +4092,7 @@ mod tests {
             assert!(number(env, Some("+19285550100")).expect("number"), "{env}");
             let bad = number(env, Some("555-0100")).expect_err("bad").to_string();
             assert_eq!(
-                bad, "setting ASKHAVA_HOMEOWNER_NUMBER has an invalid value",
+                bad, "setting LAFTLY_HOMEOWNER_NUMBER has an invalid value",
                 "{env}"
             );
         }
@@ -4109,7 +4109,7 @@ mod tests {
         for env in ["test", "live"] {
             let refused = senders(env, None).expect_err("refused").to_string();
             assert_eq!(
-                refused, "missing required setting ASKHAVA_POSTAL_ADDRESS",
+                refused, "missing required setting LAFTLY_POSTAL_ADDRESS",
                 "{env}"
             );
         }
@@ -4119,7 +4119,7 @@ mod tests {
         let message = home.expect_err("refused").to_string();
         assert_eq!(
             message,
-            "setting ASKHAVA_POSTAL_ADDRESS has an invalid value"
+            "setting LAFTLY_POSTAL_ADDRESS has an invalid value"
         );
     }
 
@@ -4134,14 +4134,14 @@ mod tests {
             TWILIO[1],
             TOKEN,
             BASE,
-            ("ASKHAVA_OWNER_PHONE", "+19285550150"),
-            ("ASKHAVA_MAIN_NUMBER", main),
+            ("LAFTLY_OWNER_PHONE", "+19285550150"),
+            ("LAFTLY_MAIN_NUMBER", main),
             (
-                "ASKHAVA_MASKED_POOL_SIZE",
+                "LAFTLY_MASKED_POOL_SIZE",
                 if main_only { "1" } else { "10" },
             ),
             (
-                "ASKHAVA_MASKED_NUMBERS",
+                "LAFTLY_MASKED_NUMBERS",
                 if main_only { main } else { NUMBERS },
             ),
         ]);
@@ -4162,9 +4162,9 @@ mod tests {
     fn owner_calls_require_a_callback_and_a_non_main_caller() {
         for env in ["test", "live"] {
             for key in [
-                "ASKHAVA_OWNER_PHONE",
-                "ASKHAVA_PUBLIC_BASE_URL",
-                "ASKHAVA_MAIN_NUMBER",
+                "LAFTLY_OWNER_PHONE",
+                "LAFTLY_PUBLIC_BASE_URL",
+                "LAFTLY_MAIN_NUMBER",
             ] {
                 let err = owner_calls(env, key, false).expect_err("missing key");
                 assert_eq!(err.to_string(), format!("missing setting {key}"));
@@ -4172,13 +4172,13 @@ mod tests {
             let err = owner_calls(env, "", true).expect_err("main alone");
             assert_eq!(
                 err.to_string(),
-                "ASKHAVA_MASKED_NUMBERS needs a number other than ASKHAVA_MAIN_NUMBER"
+                "LAFTLY_MASKED_NUMBERS needs a number other than LAFTLY_MAIN_NUMBER"
             );
             owner_calls(env, "", false).expect("complete dialer");
         }
         for env in ["dev", "ci"] {
-            owner_calls(env, "ASKHAVA_MAIN_NUMBER", false).expect("optional main");
-            owner_calls(env, "ASKHAVA_PUBLIC_BASE_URL", false).expect("optional callback");
+            owner_calls(env, "LAFTLY_MAIN_NUMBER", false).expect("optional main");
+            owner_calls(env, "LAFTLY_PUBLIC_BASE_URL", false).expect("optional callback");
             owner_calls(env, "", true).expect("optional alternate");
         }
     }
@@ -4190,7 +4190,7 @@ mod tests {
         let client = |extra: &[(&str, &str)]| {
             let all = pairs("dev", &[TWILIO.as_slice(), &[TOKEN], extra].concat());
             let settings = Settings::from_pairs(all.clone()).expect("settings");
-            let twilio = askhava_adapters::api::TwilioConfig::from_settings(&settings, all);
+            let twilio = laftly_adapters::api::TwilioConfig::from_settings(&settings, all);
             let (sms, _, _) = super::twilio_clients(&twilio.expect("config")).expect("clients");
             format!("{:?}", super::with_status_url(&settings, sms))
         };
@@ -4236,8 +4236,8 @@ mod tests {
     ) -> std::process::Output {
         let mut cmd = std::process::Command::new(std::env::current_exe().expect("test binary"));
         cmd.env(L0156_CASE, case)
-            .env("ASKHAVA_APP_ENV", "ci")
-            .env("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none")
+            .env("LAFTLY_APP_ENV", "ci")
+            .env("LAFTLY_DATABASE_URL", "postgres://fake@127.0.0.1:1/none")
             .args(["--exact", L0156_CHILD, "--nocapture"]);
         extra(&mut cmd);
         cmd.output().expect("spawn isolated startup child")
@@ -4246,7 +4246,7 @@ mod tests {
     /// `lib.rs` is also compiled into integration crates with `#[path]`, where `crate::Hooks`
     /// is a different type. These spawn tests run only in this crate's unit-test binary.
     fn l0156_in_server_unit_tests() -> bool {
-        module_path!() == "askhava_server::tests"
+        module_path!() == "laftly_server::tests"
     }
 
     fn l0156_router() {
@@ -4326,13 +4326,13 @@ mod tests {
         let raw = vec![0xff, 0xfe, b'S', b'E', b'C'];
         let out = l0156_spawn("invalid-unicode", |cmd| {
             cmd.env(
-                "ASKHAVA_BIZ_REVIEW_TARGET_DAYS",
+                "LAFTLY_BIZ_REVIEW_TARGET_DAYS",
                 OsString::from_vec(raw.clone()),
             );
         });
         let text = l0156_output(&out);
         assert!(!out.status.success(), "{text}");
-        assert!(text.contains("ASKHAVA_BIZ_REVIEW_TARGET_DAYS"), "{text}");
+        assert!(text.contains("LAFTLY_BIZ_REVIEW_TARGET_DAYS"), "{text}");
         assert!(!text.contains("SEC"), "{text}");
         assert!(!text.contains('\u{fffd}'), "{text}");
     }
@@ -4345,11 +4345,11 @@ mod tests {
             return;
         }
         let out = l0156_spawn("invalid-number", |cmd| {
-            cmd.env("ASKHAVA_BIZ_REVIEW_TARGET_DAYS", L0156_BAD_VALUE);
+            cmd.env("LAFTLY_BIZ_REVIEW_TARGET_DAYS", L0156_BAD_VALUE);
         });
         let text = l0156_output(&out);
         assert!(!out.status.success(), "{text}");
-        assert!(text.contains("ASKHAVA_BIZ_REVIEW_TARGET_DAYS"), "{text}");
+        assert!(text.contains("LAFTLY_BIZ_REVIEW_TARGET_DAYS"), "{text}");
         assert!(!text.contains(L0156_BAD_VALUE), "{text}");
     }
 }

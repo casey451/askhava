@@ -13,7 +13,7 @@
 //! `business_step_up` serves `GET` [`TEAM_ROUTE`] behind `business_principal`.
 
 use askama::Template;
-use askhava_businesses::api::TeamMember;
+use laftly_businesses::api::TeamMember;
 
 use crate::business_auth::{BusinessPrincipal, Need};
 use crate::guarded_changes::{FEE_LIMIT_ROUTE, TEAM_REMOVE_ROUTE, TEAM_ROLE_ROUTE};
@@ -103,7 +103,7 @@ pub fn team_page(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use askhava_businesses::api::Roles;
+    use laftly_businesses::api::Roles;
     use sqlx::types::Uuid;
 
     fn person(member: u128, owner: bool, roles: (bool, bool)) -> BusinessPrincipal {

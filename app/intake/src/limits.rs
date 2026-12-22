@@ -3,7 +3,7 @@
 //!
 //! A [`Limit`] is a code-name scope, a ceiling and a [`Window`]; [`admit`] counts one request in
 //! each `(Limit, Key)` pair, narrowest first, through `core`'s one atomic upsert
-//! (`askhava_core::api::rate_limit_hit`), so the count is exact across web processes (SEC-040),
+//! (`laftly_core::api::rate_limit_hit`), so the count is exact across web processes (SEC-040),
 //! and stops at the first pair over its ceiling: a wider bucket is never spent by a refused
 //! request. The narrower buckets a refused request already counted stay counted: `core`'s counter
 //! only adds, so a refusal by a wider limit costs the narrower keys one hit each (D-1953). The
@@ -26,8 +26,8 @@
 
 use std::net::IpAddr;
 
-use askhava_core::api::{RateDecision, ip_bucket, rate_limit_hit, rate_limit_hit_on};
-use askhava_ops::api::{NewAlert, Severity, raise_alert};
+use laftly_core::api::{RateDecision, ip_bucket, rate_limit_hit, rate_limit_hit_on};
+use laftly_ops::api::{NewAlert, Severity, raise_alert};
 use jiff::{SignedDuration, Timestamp};
 use sqlx::types::Uuid;
 use sqlx::{Acquire, Connection, PgConnection, PgPool, Postgres};

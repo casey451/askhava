@@ -22,9 +22,9 @@
 
 use std::future::Future;
 
-use askhava_adapters::api::{AdapterError, EvidenceState, IdempotencyKey};
-use askhava_core::api::{HandlerError, NewTask, enqueue};
-use askhava_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
+use laftly_adapters::api::{AdapterError, EvidenceState, IdempotencyKey};
+use laftly_core::api::{HandlerError, NewTask, enqueue};
+use laftly_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;

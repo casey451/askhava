@@ -407,7 +407,7 @@ impl FeeMode {
 }
 
 /// FEE-007, D-072: the fee mode in force and the card-authorization version a business must have
-/// accepted before Ask Hava may charge it under that mode. Every mode change raises the version.
+/// accepted before Laftly may charge it under that mode. Every mode change raises the version.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FeeTerms {
     mode: FeeMode,

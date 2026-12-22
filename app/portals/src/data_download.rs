@@ -26,22 +26,22 @@
 
 use std::fmt;
 
-use askhava_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
-use askhava_catalog::api::{Question, QuestionBank, QuestionSet, question_bank};
-use askhava_intake::api::{
+use laftly_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_catalog::api::{Question, QuestionBank, QuestionSet, question_bank};
+use laftly_intake::api::{
     JobAnswer, conversation, conversations_of_contact, job_answers, jobs_of_contact,
     lock_homeowner_of,
 };
-use askhava_jobs::api::{current, feedback, purge_feedback};
-use askhava_messaging::api::optout_records;
-use askhava_ops::api::{
+use laftly_jobs::api::{current, feedback, purge_feedback};
+use laftly_messaging::api::optout_records;
+use laftly_ops::api::{
     Actor, AuditEntry, Change, audit, audit_once, export_audit, help_keyword_of,
 };
-use askhava_picks::api::rules::parse_code;
-use askhava_privacy::api::{
+use laftly_picks::api::rules::parse_code;
+use laftly_privacy::api::{
     HomeownerSessionProof, Vault, VaultError, delete_my_data, read_own_conversation_email,
 };
-use askhava_quotes::api::{description, forget_requests};
+use laftly_quotes::api::{description, forget_requests};
 use jiff::{SignedDuration, Timestamp};
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::{Map, Value, json};
@@ -60,7 +60,7 @@ pub const DATA_REQUEST_ROUTE: &str = "/h/my-data/request";
 /// The path of a request's code step (not served yet, D-1934).
 pub const DATA_CODE_ROUTE: &str = "/h/my-data/code";
 
-/// How long Ask Hava has to answer a delete or copy request (PRIV-031).
+/// How long Laftly has to answer a delete or copy request (PRIV-031).
 pub const ANSWER_WITHIN: SignedDuration = SignedDuration::from_hours(30 * 24);
 
 /// The audit subject of a request's received row: her vault contact.
@@ -298,7 +298,7 @@ pub(crate) async fn received(
     let rows = export_audit(db, id.saturating_sub(1), 1)
         .await
         .map_err(database)?;
-    let own = |row: &askhava_ops::api::AuditRow| {
+    let own = |row: &laftly_ops::api::AuditRow| {
         row.id == id
             && row.actor_kind == "homeowner"
             && row.actor_id == Some(row.subject_id)
@@ -632,7 +632,7 @@ pub(crate) fn mask_contact_details(words: &str) -> String {
 /// Whether one word, read through `core`'s `unify_text`, is an email, a web address or a bare
 /// domain (D-7425) in one of its [`sentences`].
 fn is_web(word: &str) -> bool {
-    let read = askhava_core::api::unify_text(word);
+    let read = laftly_core::api::unify_text(word);
     read.contains('@') || read.contains("://") || sentences(word).iter().any(|s| is_domain(s))
 }
 
@@ -672,13 +672,13 @@ fn is_cjk(c: char) -> bool {
 /// top label ([`CJK_TOP_LABELS`]).
 fn sentences(word: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
-    for part in askhava_core::api::visible_text(word).split('\u{3002}') {
+    for part in laftly_core::api::visible_text(word).split('\u{3002}') {
         let label = part
             .split(|c: char| !c.is_alphanumeric() && c != '-')
             .next();
         let label = label.unwrap_or_default();
         let starts = label.chars().any(is_cjk) && !CJK_TOP_LABELS.contains(&label);
-        let part = askhava_core::api::unify_text(part);
+        let part = laftly_core::api::unify_text(part);
         match out.last_mut() {
             Some(host) if !starts => {
                 host.push('.');
@@ -713,7 +713,7 @@ fn is_host(piece: &str) -> bool {
         && labels
             .iter()
             .all(|l| !l.is_empty() && l.chars().all(|c| c.is_alphanumeric() || c == '-'))
-        && askhava_core::api::is_top_label(last)
+        && laftly_core::api::is_top_label(last)
 }
 
 /// The punctuation that continues a digit run (D-3592); `,`, `:`, `$` and every other character
@@ -724,14 +724,14 @@ const RUN_SEPARATORS: &[char] = &['(', ')', '+', '-', '.', '/', '_'];
 /// (tab, non-breaking space and line breaks included), any dash or minus sign and any invisible
 /// character (`core`'s `is_dash` and `is_invisible`, D-7425).
 fn joins_run(ch: char) -> bool {
-    let (dash, invisible) = (askhava_core::api::is_dash, askhava_core::api::is_invisible);
+    let (dash, invisible) = (laftly_core::api::is_dash, laftly_core::api::is_invisible);
     RUN_SEPARATORS.contains(&ch) || ch.is_whitespace() || dash(ch) || invisible(ch)
 }
 
 /// PRIV-031, D-3592, D-7425: a decimal digit of any script, fullwidth included (`core`'s
 /// `ascii_digit`).
 fn is_run_digit(ch: char) -> bool {
-    askhava_core::api::ascii_digit(ch).is_some()
+    laftly_core::api::ascii_digit(ch).is_some()
 }
 
 /// PRIV-031: writes `run` to `out`, masked when it holds 7 or more digits, its outer whitespace kept.
@@ -934,8 +934,8 @@ mod tests {
     //! request waits for its own right code, is due 30 days after its stored received time and is
     //! acted on once. Fake data only.
 
-    use askhava_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
-    use askhava_ops::api::export_audit;
+    use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
+    use laftly_ops::api::export_audit;
     use jiff::{SignedDuration, Timestamp};
     use secrecy::SecretString;
     use sqlx::postgres::PgPoolOptions;
@@ -951,8 +951,8 @@ mod tests {
         download_file, open_request, resend_request_code,
     };
     use crate::homeowner_portal::OnFile;
-    use askhava_catalog::api::{Question, QuestionBank, QuestionSet};
-    use askhava_intake::api::JobAnswer;
+    use laftly_catalog::api::{Question, QuestionBank, QuestionSet};
+    use laftly_intake::api::JobAnswer;
 
     use super::{answer_words, chosen, optout_words};
 
@@ -1073,7 +1073,7 @@ mod tests {
 
     /// TD-PRIV-15, SEC-055: received as stored and due 30 days later; a wrong code acts on
     /// nothing, the right one acts once and uses the request's code.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn a_request_waits_for_the_right_code(pool: PgPool) {
         let mut db = pool.acquire().await.expect("db");
         let request = open(&pool, DataRequestKind::Delete).await;
@@ -1102,7 +1102,7 @@ mod tests {
 
     /// TD-PRIV-15: a right code with no open request of hers (none made, someone else's, or past
     /// its due date) acts on nothing; a copy request gives the copy.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn a_code_without_her_open_request_acts_on_nothing(pool: PgPool) {
         let mut db = pool.acquire().await.expect("db");
         let request = open(&pool, DataRequestKind::Copy).await;
@@ -1138,7 +1138,7 @@ mod tests {
     /// TD-SEC-60 (SEC-055, PRIV-031): a code that passes Verify for her number (a sign-in code)
     /// confirms no request whose own challenge expired or was used; each is refused before
     /// Verify is called.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_sec_60_a_request_needs_its_own_live_challenge(pool: PgPool) {
         let (verify, key) = (Counting::default(), SecretString::from("k".to_owned()));
         let t0 = Timestamp::now();
@@ -1169,7 +1169,7 @@ mod tests {
     /// TD-SEC-60 (SEC-055): a re-send inside the code's life reuses the request's challenge and
     /// gives no more tries; the sixth check is refused before Verify; a re-send after expiry
     /// opens a new challenge, whose right code acts.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_sec_60_a_request_resend_gives_no_more_tries(pool: PgPool) {
         let (verify, key) = (Counting::default(), SecretString::from("k".to_owned()));
         let t0 = Timestamp::now();
@@ -1204,7 +1204,7 @@ mod tests {
 
     /// TD-SEC-60 (AVAIL-01, D-2349): with Verify hanging, an open, a re-send and a check of a
     /// request leave a pool of one connection free.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_sec_60_request_steps_hold_no_connection_across_verify(pool: PgPool) {
         let one = PgPoolOptions::new()
             .max_connections(1)

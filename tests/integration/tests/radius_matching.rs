@@ -10,21 +10,21 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     AccountStatus, Acting, Checks, Event, JobTypeChoice, Roles, ServiceArea, ServiceAreaProblem,
     add_member, add_owner, apply, create, request_welcome, save_service_area, service_area,
     set_job_types, set_towns, welcome_sent,
 };
-use askhava_catalog::api::{Catalog, load_embedded, parse, zip_location};
-use askhava_integration::set_app_role;
-use askhava_jobs::api::create as create_job;
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_ops::api::Actor;
-use askhava_portals::api::{
+use laftly_catalog::api::{Catalog, load_embedded, parse, zip_location};
+use laftly_integration::set_app_role;
+use laftly_jobs::api::create as create_job;
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_ops::api::Actor;
+use laftly_portals::api::{
     AreaChangeError, AreaSettings, BUSINESS_SESSION_LIFE, BusinessPrincipal, CookieJar, Realm,
     business_principal, change_service_area, service_area_settings_page, start_session,
 };
-use askhava_quotes::api::{
+use laftly_quotes::api::{
     BusinessReach, CardBusiness, CardFacts, CardJob, Coverage, OfferTown, OwnerPauses, Pool,
     Pooled, Reach, card_holders, card_pool, coverage_in_reach, send_job_cards,
     send_job_cards_in_reach,
@@ -107,7 +107,7 @@ async fn reach_of(db: &mut PgConnection, job_zip: &str, ids: &[Uuid]) -> Reach {
 /// Lake Havasu City job gets its card through `send_job_cards_in_reach`; a Kingman one with 20
 /// miles does not; a town business whose base ZIP has no centroid gets it by its town; the
 /// coverage count equals the cards sent; `send_job_cards` (no reach) sends to the town only.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_card_13_send_job_cards_reaches_a_business_in_another_town(mut db: Db) {
     let far = business_at(&mut db, "86401", "100").await;
     let short = business_at(&mut db, "86401", "20").await;
@@ -184,12 +184,12 @@ async fn stored_business(db: &mut PgConnection, town: &str, (zip, radius): (&str
 /// TD-CARD-13 through the real `quotes::api::card_pool` (CARD-024, D-1519): a business serving
 /// only Kingman (base 86401) with 100 miles is pooled, with its reach, for a Lake Havasu City job
 /// at 86403; one with 20 miles is not; with no ZIP the job is towns only and neither is pooled.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_card_13_card_pool_reaches_a_business_serving_another_town(mut db: Db) {
     load_embedded(&mut db).await.expect("catalog");
     let far = stored_business(&mut db, "kingman", ("86401", "100")).await;
     let short = stored_business(&mut db, "kingman", ("86401", "20")).await;
-    set_app_role(&mut db).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut db).await.expect("SET ROLE laftly_app");
     let facts = CardFacts {
         category: AC.0.to_owned(),
         candidates: vec![AC.1.to_owned()],
@@ -287,7 +287,7 @@ fn holds_no_value(row: &Value) {
 /// sign-up's checks (a refusal stores nothing and the page shows it in the error state); a member
 /// without "Confirm and billing" cannot; the change is audited by field name only, never the
 /// value, and changes no other business's record.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_38_portal_changes_base_zip_and_radius(mut db: Db) {
     let neighbour = business_at(&mut db, "86404", "15").await;
     let quoter = Roles::new(true, false).expect("roles");

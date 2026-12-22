@@ -21,7 +21,7 @@
 //! anything else is refused with nothing queued. [`page_reply`] is web dispatch's sink: a web
 //! request's reply returned as [`PageReply`] for the page, never an outbox row.
 //!
-//! INT-021: intake never calls the AI (no `askhava-ai` dependency, D-1030), so every step already
+//! INT-021: intake never calls the AI (no `laftly-ai` dependency, D-1030), so every step already
 //! runs at once on the AI-off path: keyword rules and the fixed questions, no hold, no "we have
 //! your message" text, no retry. TXT-031: [`answer_list`] answers LIST or LISTA with `quotes`' LIST
 //! lines, recording each page's PICK-016 Terms line in `picks` (D-6916). INT-023: [`queue_call_back`] raises the call-back alert to Casey with its deadline
@@ -39,24 +39,24 @@
 //! `ops`, and for a request notified now queues `messaging`'s notification with the job fields
 //! ([`job_fields`]) and the words passed through `quotes`' CARD-008 gate (PRIV-030).
 
-use askhava_core::api::{
+use laftly_core::api::{
     Claimed, Clock, HandlerError, NewTask, SystemClock, arizona, arizona_time,
     enqueue as enqueue_task,
 };
-use askhava_jobs::api::{JobRow, JobStatus, current, job_number, move_to, restart_timer};
-use askhava_messaging::api::{
+use laftly_jobs::api::{JobRow, JobStatus, current, job_number, move_to, restart_timer};
+use laftly_messaging::api::{
     HelpNotice, Language, NewText, Relation, enqueue, last_text, queue_help_notice, render,
     spanish_switch,
 };
-use askhava_ops::api::{
+use laftly_ops::api::{
     Actor, Asker, HelpLimits, HelpOpened, NewAlert, Severity, help_keyword_recent,
     open_help_request, raise_alert, record_help_keyword,
 };
-use askhava_picks::api::{record_terms_line, template_version, terms_line};
-use askhava_privacy::api::{
+use laftly_picks::api::{record_terms_line, template_version, terms_line};
+use laftly_privacy::api::{
     CommonWords, InboundEmail, Known, NameMemory, ScrubbedText, Standing, keep_problem_words, scrub,
 };
-use askhava_quotes::api::{
+use laftly_quotes::api::{
     Reader, final_gate, help_quote_summary, list_texts, shown_quotes, which_job_text,
 };
 use jiff::{SignedDuration, Timestamp};

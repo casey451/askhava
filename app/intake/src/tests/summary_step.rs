@@ -1,7 +1,7 @@
 //! The card approval step's pure rules (TD-INT-23: INT-041, CARD-007; TD-AI-17). Fake card text
 //! only.
 
-use askhava_messaging::api::{Language, count_segments};
+use laftly_messaging::api::{Language, count_segments};
 use jiff::SignedDuration;
 
 use crate::api::{
@@ -11,12 +11,12 @@ use crate::api::{
 
 const SHORT: &str = "Kitchen sink drips under the cabinet.\nHow soon: No rush";
 const TAIL: &str = "It goes out in 30 minutes. Reply EDIT to change it, or SEND to send it now.";
-const LINK: &str = "askhava.com/r/fake-token";
+const LINK: &str = "laftly.com/r/fake-token";
 
 /// `text` with the brand file's names in place of its brand tokens, the Spanish names when
 /// `spanish` (WORD-001, WORD-008, D-1932).
 fn branded(text: &str, spanish: bool) -> String {
-    askhava_core::api::brand()
+    laftly_core::api::brand()
         .fill(text, spanish)
         .expect("the brand fills")
 }

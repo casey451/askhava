@@ -7,7 +7,7 @@
 -- `pick_id`, and only the pick's latest bound row counts (D-2661). picks.backup_move: once per
 -- ended pick, whether it moved to the backup and the new pick, so a rerun moves nothing twice.
 -- Only quote numbers, hashes and IDs, no contact value (PRIV-002). Both are append-only for
--- askhava_app; both are new and empty. `id` rises in insert order, so of two rows at one `set_at`
+-- laftly_app; both are new and empty. `id` rises in insert order, so of two rows at one `set_at`
 -- the later insert counts.
 
 CREATE TABLE picks.backup_choice (
@@ -22,16 +22,16 @@ CREATE TABLE picks.backup_choice (
 CREATE INDEX backup_choice_job_idx ON picks.backup_choice (job_id, set_at);
 CREATE INDEX backup_choice_pick_idx ON picks.backup_choice (pick_id, set_at)
   WHERE pick_id IS NOT NULL;
-GRANT SELECT, INSERT ON picks.backup_choice TO askhava_app;
-REVOKE UPDATE, DELETE, TRUNCATE ON picks.backup_choice FROM askhava_app;
+GRANT SELECT, INSERT ON picks.backup_choice TO laftly_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON picks.backup_choice FROM laftly_app;
 
 CREATE TABLE picks.backup_move (
   pick_id uuid PRIMARY KEY REFERENCES picks.pick (id),
   new_pick_id uuid REFERENCES picks.pick (id),
   decided_at timestamptz NOT NULL
 );
-GRANT SELECT, INSERT ON picks.backup_move TO askhava_app;
-REVOKE UPDATE, DELETE, TRUNCATE ON picks.backup_move FROM askhava_app;
+GRANT SELECT, INSERT ON picks.backup_move TO laftly_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON picks.backup_move FROM laftly_app;
 
 -- A Confirm refused by the PICK-020 re-check cancels the pick as 'ineligible' before the move.
 ALTER TABLE picks.pick DROP CONSTRAINT pick_end_reason_check;

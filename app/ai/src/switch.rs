@@ -10,8 +10,8 @@
 //! in force today in Arizona holds the AI-018 sentence. Otherwise intake runs keyword-only
 //! ([`AiOff::SwitchOff`]) and the adapter is never called.
 
-use askhava_core::api::Environment;
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
+use laftly_core::api::Environment;
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 use thiserror::Error;

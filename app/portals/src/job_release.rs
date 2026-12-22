@@ -12,8 +12,8 @@
 //! with no number. The route [`JOB_RELEASE_ROUTE`] is served with the business portal (D-1728).
 
 use askama::Template;
-use askhava_picks::api::{PicksError, ViewAnswer, released_view};
-use askhava_privacy::api::{SessionMint, Vault};
+use laftly_picks::api::{PicksError, ViewAnswer, released_view};
+use laftly_privacy::api::{SessionMint, Vault};
 use jiff::Timestamp;
 use secrecy::ExposeSecret;
 use sqlx::PgPool;
@@ -33,9 +33,9 @@ pub const EMAIL_CHOSEN_LINE: &str = "Homeowner chose email. Email first; calls m
 pub enum MissedText {
     /// The call was answered, so none was due.
     NotDue,
-    /// Ask Hava sent it (or its email copy).
+    /// Laftly sent it (or its email copy).
     Sent,
-    /// Ask Hava tried and delivery failed; this never counts against the business.
+    /// Laftly tried and delivery failed; this never counts against the business.
     Attempted,
 }
 

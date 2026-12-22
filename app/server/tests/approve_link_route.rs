@@ -9,20 +9,20 @@
 //! `action_links_route.rs` does) and step-ups are recorded with `record_session_step_up`. Fake
 //! numbers (555-01xx) and fake IDs only.
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Acting, Roles, SenderLink, TeamError, add_member, add_owner, change_phone_at, create,
     link_phone, record_session_step_up, waiting_phones,
 };
-use askhava_messaging::api::{OutboxError, sender_add, sender_business};
+use laftly_messaging::api::{OutboxError, sender_add, sender_business};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_core::api::SystemClock;
-use askhava_portals::api::{
+use laftly_core::api::SystemClock;
+use laftly_portals::api::{
     ActionKind, ActionTarget, CookieJar, PortalsError, SIGNIN_LINK_ROUTE, SignIn, SignInAddress,
     SignInMail, csrf_token, current_session, ensure_pre_session, mint_action_link,
     open_action_link, send_sign_in_link, signin_post,
 };
-use askhava_privacy::api::Vault;
+use laftly_privacy::api::Vault;
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{HeaderMap, Method, Request, header};
@@ -35,7 +35,7 @@ use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.example";
+const HOST: &str = "laftly.example";
 
 /// The sender directory over a fake vault, as the composition links phones.
 struct Directory(Vault);
@@ -102,12 +102,12 @@ async fn team(db: &mut PgConnection) -> Team {
 
 async fn world(pool: &PgPool) -> World {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     let dir = Directory(Vault::new(&key(0x54), &key(0x64), &url).expect("vault"));
     let mut db = pool.acquire().await.expect("db");
     let team = team(&mut db).await;
     World {
-        app: askhava_server::build_router(pool.clone(), Router::new(), (None, None, None, None)),
+        app: laftly_server::build_router(pool.clone(), Router::new(), (None, None, None, None)),
         pool: pool.clone(),
         dir,
         team,
@@ -275,7 +275,7 @@ async fn approve(w: &World, path: &str) -> (u16, String) {
 /// TD-SEC-66: opening the link changes nothing however often; the owner's press with a fresh
 /// step-up approves once and uses the link; a used link approves no more and shows the "already
 /// used" page (T814, D-5316).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_66_the_owner_approves_once_with_a_fresh_step_up(pool: PgPool) {
     let w = world(&pool).await;
     let line = linked(&w, w.team.biller, "928-555-0150", 30).await;
@@ -307,7 +307,7 @@ async fn td_sec_66_the_owner_approves_once_with_a_fresh_step_up(pool: PgPool) {
 /// TD-SEC-66: signed out is sent to sign in, the owner without a fresh step-up to the step-up
 /// page, a "Confirm and billing" member gets the not-found answer; each leaves the phone waiting
 /// and the link unused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_66_no_session_no_step_up_or_a_member_approves_nothing(pool: PgPool) {
     let w = world(&pool).await;
     let line = linked(&w, w.team.biller, "928-555-0151", 30).await;
@@ -333,7 +333,7 @@ async fn td_sec_66_no_session_no_step_up_or_a_member_approves_nothing(pool: PgPo
 
 /// TD-SEC-66: a phone already approved, or whose number another business took, is refused,
 /// approving nothing and leaving the link unused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_66_a_refused_approval_leaves_the_link_unused(pool: PgPool) {
     let w = world(&pool).await;
     let line = linked(&w, w.team.biller, "928-555-0152", 30).await;
@@ -356,7 +356,7 @@ async fn td_sec_66_a_refused_approval_leaves_the_link_unused(pool: PgPool) {
 
 /// TD-SEC-66: a link issued before the member's later number change approves nothing and stays
 /// unused; a link issued after it approves the new number.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_66_only_a_link_issued_after_the_number_change_approves(pool: PgPool) {
     let w = world(&pool).await;
     let line = linked(&w, w.team.biller, "928-555-0154", 30).await;
@@ -376,7 +376,7 @@ async fn td_sec_66_only_a_link_issued_after_the_number_change_approves(pool: PgP
 
 /// TD-SEC-66: an expired link and a link for another business's phone get the not-found answer
 /// and approve nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_66_an_expired_or_another_business_link_is_not_found(pool: PgPool) {
     let w = world(&pool).await;
     let line = linked(&w, w.team.biller, "928-555-0156", 30).await;

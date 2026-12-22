@@ -12,11 +12,11 @@
 //! the same step-up. `server::address_changes` serves the page and its forms.
 
 use askama::Template;
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Acting, EmailCheckError, confirm_backup, confirm_mailbox, members, remove_backup,
     request_backup, request_notice_change,
 };
-use askhava_privacy::api::{BusinessContactError, Vault, mailbox_for};
+use laftly_privacy::api::{BusinessContactError, Vault, mailbox_for};
 use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::PgConnection;

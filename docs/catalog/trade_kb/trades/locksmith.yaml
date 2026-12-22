@@ -1,6 +1,6 @@
-# Ask Hava trade knowledge file: locksmith
+# Laftly trade knowledge file: locksmith
 # Schema: foundation/schema.yaml (v2). Items marked [judgment] are not from a cited source;
-# [unverified] = could not confirm in an official source. Ask Hava never diagnoses, prices, recommends or supervises work.
+# [unverified] = could not confirm in an official source. Laftly never diagnoses, prices, recommends or supervises work.
 trade: locksmith
 display_name: Locksmith
 summary: House and car lockouts, rekeying after a move, lock installs and repairs, smart locks, safes, and mailbox

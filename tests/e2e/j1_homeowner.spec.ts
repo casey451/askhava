@@ -6,7 +6,7 @@
 // tests/e2e/keyed.ts, with `keyedSecrets()` for the token and the public base URL), not a binary of
 // this file's own: the suite's worker, which writes the cards and the first-quote text, shares its ID
 // secret and vault keys (D-5657). Inbound texts are posted signed as Twilio signs them (SEC-016).
-// This harness sets no homeowner number (`ASKHAVA_HOMEOWNER_NUMBER`), so no homeowner text is ever
+// This harness sets no homeowner number (`LAFTLY_HOMEOWNER_NUMBER`), so no homeowner text is ever
 // sent today: each reply's texts are the rows the app queued in `messaging.outbox`, read
 // per reply, the body from the row or, once the sender has cleared it, from the fake carrier by the
 // row's derived MessageKey (D-2764, D-5895), so the worker sending or idle changes nothing; the

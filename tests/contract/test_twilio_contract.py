@@ -15,7 +15,7 @@ OURS = twilio.VALID_FROM
 
 def test_send_returns_201_message_resource() -> None:
     fake = twilio.FakeTwilio()
-    status, msg = fake.create_message(HOMEOWNER, OURS, "Hello from Ask Hava")
+    status, msg = fake.create_message(HOMEOWNER, OURS, "Hello from Laftly")
     assert status == 201
     assert msg["sid"].startswith("SM") and len(msg["sid"]) == 34
     assert msg["status"] == "queued" and msg["direction"] == "outbound-api"
@@ -103,7 +103,7 @@ def test_td_txt_36_list_filters_from_and_date_sent() -> None:
     fake = twilio.FakeTwilio()
     for day in (10, 11, 12):
         fake.clock = lambda day=day: datetime(2026, 11, day, 23, 30, tzinfo=UTC)
-        fake.create_message(HOMEOWNER, OURS, f"Ask Hava: fake text {day}")
+        fake.create_message(HOMEOWNER, OURS, f"Laftly: fake text {day}")
     assert fake.sent_log()[0]["date_sent"] == "Tue, 10 Nov 2026 23:30:00 +0000"
     days = [m["body"][-2:] for m in fake.sent_log(sent=(date(2026, 11, 11), date(2026, 11, 11)))]
     assert days == ["11"]

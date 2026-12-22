@@ -1,4 +1,4 @@
-# Arizona License Master: Ask Hava Trade KB (Lake Havasu City, AZ)
+# Arizona License Master: Laftly Trade KB (Lake Havasu City, AZ)
 
 Purpose: one shared reference so every trade file uses the same license class numbers, the same handyman rule, and the same agency names. Trade YAML files copy from here; they must not invent class numbers.
 
@@ -7,7 +7,7 @@ How to read this file
 - **Verified** = checked against the rule or statute text retrieved for this KB.
 - **[judgment]** = our reading, not stated in a source. Treat it as a starting point, not a fact.
 - **[unverified]** = we could not confirm it from a primary source. Check it before using it in any message.
-- Ask Hava does not check, rank, or vouch for licenses. This file helps us write neutral questions and job cards, and helps businesses see which jobs fit them. A homeowner can look up any license on the AZ ROC site. Our neutral wording: "You can look up any contractor license at roc.az.gov."
+- Laftly does not check, rank, or vouch for licenses. This file helps us write neutral questions and job cards, and helps businesses see which jobs fit them. A homeowner can look up any license on the AZ ROC site. Our neutral wording: "You can look up any contractor license at roc.az.gov."
 
 Text version used
 - A.A.C. R4-9-102, R4-9-103, R4-9-104 (Registrar of Contractors). Official publisher: Arizona Secretary of State, Title 4 Ch. 9 [S1]. The SOS PDF and roc.az.gov blocked automated fetches, so the text was read from the Cornell LII copy [S1][S2][S3]. Last amendment shown: effective 11/5/2017. Justia lists the rules as current through Register Vol. 31, No. 25 (June 20, 2025) [S40]. We found no newer amendment.
@@ -57,7 +57,7 @@ Scope wording is quoted or closely paraphrased from R4-9-103 [S2] unless noted.
 | B-6 | General Swimming Pool, Including Solar | B-5 scope plus solar. |
 | B-10 | Pre-Manufactured Spas and Hot Tubs | Install pre-made spas and hot tubs [S2]. |
 
-### 3b. Residential specialty (R-) classes used by Ask Hava trades
+### 3b. Residential specialty (R-) classes used by Laftly trades
 | Class | Title | Key scope limits (verified) |
 |---|---|---|
 | R-1 | Acoustical Systems | Acoustical ceilings and panels. |
@@ -140,7 +140,7 @@ Subsection (C) (verified): a person who does not make the (14)(c) disclosure can
 4. **No gas** (natural gas or propane) **and no fire-safety systems** (hardwired or interconnected smoke alarms, sprinklers).
 Also: ads by an unlicensed handyman must say "not a licensed contractor."
 
-How Ask Hava uses this [judgment]
+How Laftly uses this [judgment]
 - The job card shows the facts (job type, rough size, whether a permit list item applies). It does not say who may legally do the job.
 - In the YAML, `handyman_ok` is a routing hint for which businesses see a card. It is not legal advice.
 - Never tell a homeowner "a handyman can do this." Neutral wording: "Some small jobs under $1,000 that don't need a permit can be done by a handyman. Bigger or permitted jobs need a licensed contractor. You can look up any license at roc.az.gov."
@@ -159,7 +159,7 @@ How Ask Hava uses this [judgment]
 
 ---
 
-## 5. Trade → license map (all Ask Hava trades)
+## 5. Trade → license map (all Laftly trades)
 
 Legend: ✔ = class number and scope verified in R4-9-102/103/104. **[judgment]** = our fit, not stated in the rule. **[unverified]** = not confirmed.
 

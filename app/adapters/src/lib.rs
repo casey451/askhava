@@ -1,4 +1,4 @@
-//! Vendor adapters (`askhava-adapters`, layer 1; SEC-018, SEC-032, CALL-017).
+//! Vendor adapters (`laftly-adapters`, layer 1; SEC-018, SEC-032, CALL-017).
 //!
 //! One trait per vendor, each implemented by one HTTP client whose base URL
 //! comes from settings, so the stand-in server, the vendor's sandbox and the

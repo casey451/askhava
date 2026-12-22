@@ -2,7 +2,7 @@
 //! PICK-043, PICK-044, BIZ-034). Fake job numbers only; times are Arizona wall-clock in November
 //! 2026.
 
-use askhava_businesses::api::Roles;
+use laftly_businesses::api::Roles;
 use jiff::{SignedDuration, Timestamp};
 
 use crate::confirm::{

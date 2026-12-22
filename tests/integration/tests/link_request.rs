@@ -8,13 +8,13 @@
 
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{MaskedPool, TwilioConfig};
-use askhava_businesses::api::create;
-use askhava_calls::api::{Connected, LINK_REQUEST_LIFE, PinWait, assign_number, stored_pin};
-use askhava_core::api::{Environment, ManualClock, Settings};
-use askhava_intake::api::rules::Settings as IntakeSettings;
-use askhava_messaging::api::sender_add;
-use askhava_privacy::api::{NewContact, Vault, store_contact};
+use laftly_adapters::api::{MaskedPool, TwilioConfig};
+use laftly_businesses::api::create;
+use laftly_calls::api::{Connected, LINK_REQUEST_LIFE, PinWait, assign_number, stored_pin};
+use laftly_core::api::{Environment, ManualClock, Settings};
+use laftly_intake::api::rules::Settings as IntakeSettings;
+use laftly_messaging::api::sender_add;
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
 use base64::Engine as _;
@@ -58,19 +58,19 @@ fn at() -> Timestamp {
 
 fn pool() -> MaskedPool {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", TOKEN),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", TOKEN),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", NUMBER),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", NUMBER),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -84,7 +84,7 @@ fn pool() -> MaskedPool {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x73), &key(0x74), &url).expect("vault")
 }
 
@@ -336,7 +336,7 @@ impl Subscriber for Lines {
 /// and queues one LINK notice for L and one pending link for L, expiring 24 hours after the
 /// request, whose rows hold no number, last 4 digits or PIN; no log line, task payload other than
 /// the notice or audit row holds the number, its last 4 digits or the PIN.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_23_a_blocked_call_that_connects_queues_one_notice_and_one_pending_link(
     db: PgPool,
 ) {
@@ -401,7 +401,7 @@ async fn td_call_23_a_blocked_call_that_connects_queues_one_notice_and_one_pendi
 
 /// TD-CALL-23 (CALL-003): three wrong PINs hang up; nothing is queued or stored until a later call
 /// from the same phone connects the line.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_23_a_wrong_pin_hang_up_queues_and_stores_nothing(db: PgPool) {
     let (_, pin) = setup(&db).await;
     let wrong = if pin == "0000" { "1111" } else { "0000" };
@@ -429,7 +429,7 @@ async fn td_call_23_a_wrong_pin_hang_up_queues_and_stores_nothing(db: PgPool) {
 /// TD-CALL-23 (CALL-011): the business's linked phone is dialed on its one line without a PIN and
 /// the homeowner's own call is answered without one (D-2093); neither queues a notice nor stores a
 /// pending link, while a blocked call after them does.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_23_a_homeowner_or_linked_business_phone_stores_nothing(db: PgPool) {
     let (_, pin) = setup(&db).await;
     let v = hooks(&db);
@@ -446,7 +446,7 @@ async fn td_call_23_a_homeowner_or_linked_business_phone_stores_nothing(db: PgPo
 
 /// TD-CALL-23 (CALL-011, D-1696): a second unlinked phone connecting L is dialed but queues no
 /// second notice and stores no second pending link, and the step logs no failure.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_23_a_second_unlinked_phone_on_the_line_stores_nothing(db: PgPool) {
     let lines = Lines::default();
     let _guard = tracing::subscriber::set_default(lines.clone());
@@ -464,7 +464,7 @@ async fn td_call_23_a_second_unlinked_phone_on_the_line_stores_nothing(db: PgPoo
 
 /// TD-CALL-23 (CALL-011): a forced failure of the link step still answers the dial, rolls back
 /// the notice with the pending link, and logs one line naming no number, line or PIN.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_23_a_failed_link_step_still_answers_the_dial(db: PgPool) {
     let lines = Lines::default();
     let _guard = tracing::subscriber::set_default(lines.clone());
@@ -490,7 +490,7 @@ async fn td_call_23_a_failed_link_step_still_answers_the_dial(db: PgPool) {
 /// TD-CALL-23 (CALL-011, PRIV-002; D-3324): a pending link whose digest's hex holds the blocked
 /// number's last 4 digits (bytes 0x01 0x87, `0187`) is counted by the old whole-row scan, so that
 /// scan flaked; the text-column scan and the digest check count 0. Fake data only.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_23_a_digest_whose_hex_holds_the_last_4_digits_is_not_plaintext(db: PgPool) {
     let (line, _) = setup(&db).await;
     let request = Uuid::from_u128(0x2222_2222_2222_4222_a222_2222_2222_2222);

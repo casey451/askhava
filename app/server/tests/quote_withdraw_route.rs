@@ -11,28 +11,28 @@ use std::collections::BTreeSet;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_businesses::api::{AccountStatus, Acting, add_owner, create};
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::{MIGRATOR, Settings, SystemClock, TestControl};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{Answer, TextIn, receive_text, record_answer};
-use askhava_jobs::api::{
+use laftly_businesses::api::{AccountStatus, Acting, add_owner, create};
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::{MIGRATOR, Settings, SystemClock, TestControl};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{Answer, TextIn, receive_text, record_answer};
+use laftly_jobs::api::{
     JobStatus, create as create_job, current, job_number, move_to, record_job_facts,
 };
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_ops::api::Actor as AuditActor;
-use askhava_picks::api::{PagePick, page_pick};
-use askhava_portals::api::{
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_ops::api::Actor as AuditActor;
+use laftly_picks::api::{PagePick, page_pick};
+use laftly_portals::api::{
     CookieJar, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn, SignInAddress, SignInMail,
     csrf_token, ensure_pre_session, signin_post, signin_request,
 };
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::{
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::{
     CardBusiness, CardFacts, CardJob, CardParts, DEFAULT_MIN_WORDS, Format, KeptCard, OfferTown,
     Place, Price, QuoteForm, QuoteRules, QuoteStanding, build_card, card_digest, keep_card,
     mark_card_sent, parse_quote, quote_standing, quoted_prices, send_cards, submit_quote,
 };
-use askhava_server::{RouterParts, build_router, webhooks};
+use laftly_server::{RouterParts, build_router, webhooks};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -46,7 +46,7 @@ use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const ID_SECRET: &str = "test-only-id-secret-not-a-real-key-0732";
 const NOT_FOUND: &str = "We can't find that page";
 const CLOSED: &str = "The homeowner has already picked a quote, or the job has closed";
@@ -230,7 +230,7 @@ fn key(byte: u8) -> String {
 /// A fake homeowner (fake phone ending `tail`) and her request tied to a new open job:
 /// (request, job).
 async fn homeowner(db: &mut PgConnection, tail: u8) -> (Uuid, Uuid) {
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     let vault = Vault::new(&key(0x51).into(), &key(0x52).into(), &url).expect("vault");
     let new = NewContact {
         name: Some(SecretString::from("Robin Fakename".to_owned())),
@@ -308,23 +308,23 @@ async fn carded(pool: &PgPool, businesses: &[Uuid], tail: u8) -> (Uuid, i64) {
 /// The assembled router with fake settings.
 fn app(pool: &PgPool) -> Router {
     let mut pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
-        ("ASKHAVA_PUBLIC_BASE_URL", "https://askhava.example"),
-        ("ASKHAVA_ID_SECRET", ID_SECRET),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
+        ("LAFTLY_PUBLIC_BASE_URL", "https://laftly.example"),
+        ("LAFTLY_ID_SECRET", ID_SECRET),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:1"),
-        ("ASKHAVA_TWILIO_BASE_URL", "http://127.0.0.1:1"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:1"),
+        ("LAFTLY_TWILIO_BASE_URL", "http://127.0.0.1:1"),
     ]
     .iter()
     .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))

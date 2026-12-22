@@ -1,5 +1,5 @@
 //! When a masked line closes, who may use a staff phone on it, the LINK request after a blocked
-//! call and the Ask Hava number's greeting (CALL-009 to CALL-012, CALL-018, CALL-020; D-078,
+//! call and the Laftly number's greeting (CALL-009 to CALL-012, CALL-018, CALL-020; D-078,
 //! D-191, D-227, D-260, D-288, D-311, D-1694 to D-1697).
 //!
 //! [`close_line`] closes a job's open line when the job is cancelled, the business no-shows or a
@@ -20,13 +20,13 @@
 //! D-1696).
 //!
 //! The pool never looks at how the homeowner chose to be reached, so an email-preferred homeowner
-//! gets a line like anyone (CALL-018). [`greeting_twiml`] is all a call to the Ask Hava number
+//! gets a line like anyone (CALL-018). [`greeting_twiml`] is all a call to the Laftly number
 //! hears: the greeting in English then Spanish, then a hang-up, with no voicemail, no recording
 //! and no forward (CALL-020).
 
-use askhava_businesses::api::{NoticePurpose, notice_addresses};
-use askhava_core::api::{NewTask, brand, enqueue};
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
+use laftly_businesses::api::{NoticePurpose, notice_addresses};
+use laftly_core::api::{NewTask, brand, enqueue};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use secrecy::{ExposeSecret, SecretString};
@@ -347,7 +347,7 @@ pub async fn request_link(
     Ok(queued)
 }
 
-/// CALL-020, D-227: the whole answer to a call to the Ask Hava number: the greeting in English,
+/// CALL-020, D-227: the whole answer to a call to the Laftly number: the greeting in English,
 /// then Spanish, then a hang-up. No `Record`, `Dial` or voicemail verb, so nothing is recorded and
 /// no call is forwarded. Each greeting is XML-escaped (D-4052).
 #[must_use]

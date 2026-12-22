@@ -2,10 +2,10 @@
 //! TD-CARD-15: CARD-020, CARD-021, QH-004, BIZ-037; TD-FEE-55: FEE-031; D-1826 (1), D-2203,
 //! D-2287, D-3095, D-3096).
 //!
-//! The registry is `askhava_server::worker_registry`, built from dev stand-in settings with the
+//! The registry is `laftly_server::worker_registry`, built from dev stand-in settings with the
 //! footer postal setting, so `messaging.business_notice` and `messaging.charge_receipt` run with
 //! the composition's own senders and send-time checks. The layer table lets a test crate depend on
-//! modules but not on `askhava-server` (D-736), so the composition root is compiled in place, as
+//! modules but not on `laftly-server` (D-736), so the composition root is compiled in place, as
 //! `task_registry.rs` does (D-2853, D-3096). Due tasks are claimed on a manual clock and run
 //! through `Registry::run`; every stored email is then handed to a fake email provider through
 //! `messaging::api::send_email`. Every ID, mailbox and address is fake.
@@ -15,22 +15,22 @@ use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
-use askhava_businesses::api::{
+use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
+use laftly_businesses::api::{
     Acting, Checks, EMERGENCY_YES_LIFE, Event, JobTypeChoice, Roles, add_member, add_owner, apply,
     create, record_alert_answer, request_welcome, send_emergency_test, set_after_hours,
     set_emergency_emails, set_job_types, set_towns, welcome_sent,
 };
-use askhava_core::api::{
+use laftly_core::api::{
     Clock, Lease, ManualClock, NewTask, Registry, Settings, WorkerId, brand, claim, enqueue,
 };
-use askhava_messaging::api::{
+use laftly_messaging::api::{
     BUSINESS_NOTICE_KIND, DailyLimit, EmailTo, RECEIPT_EMAIL_KIND, send_email,
 };
-use askhava_ops::api::Actor;
-use askhava_payments::api::{RECEIPT_KIND, queue_receipt};
-use askhava_picks::api::ConfirmSettings;
-use askhava_quotes::api::{
+use laftly_ops::api::Actor;
+use laftly_payments::api::{RECEIPT_KIND, queue_receipt};
+use laftly_picks::api::ConfirmSettings;
+use laftly_quotes::api::{
     CardNotice, EMERGENCY_FIRST_LINE, emergency_card_subject, queue_card_notice,
     queue_emergency_card,
 };
@@ -130,17 +130,17 @@ fn registry(clock: Arc<dyn Clock>) -> Registry {
         Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("t313-{}-{n}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("storage dir");
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev".to_owned()),
+        ("LAFTLY_APP_ENV", "dev".to_owned()),
         (
-            "ASKHAVA_DATABASE_URL",
+            "LAFTLY_DATABASE_URL",
             "postgres://fake@localhost/fake".into(),
         ),
         (
-            "ASKHAVA_STORAGE_BASE_URL",
+            "LAFTLY_STORAGE_BASE_URL",
             format!("file://{}", dir.display()),
         ),
-        ("ASKHAVA_ID_SECRET", ID_SECRET.into()),
-        ("ASKHAVA_POSTAL_ADDRESS", POSTAL.into()),
+        ("LAFTLY_ID_SECRET", ID_SECRET.into()),
+        ("LAFTLY_POSTAL_ADDRESS", POSTAL.into()),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v))
@@ -273,7 +273,7 @@ async fn after_hours_business(pool: &PgPool, seed: u128) -> Uuid {
 /// owner of an after-hours business only; the member without the switch gets it at 08:00:00; an
 /// ordinary card notice at 22:40 is held to 08:00:00 with the ordinary subject; a repeat run of
 /// either sends nothing twice.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_card_15_emergency_card_goes_at_night_and_ordinary_waits(pool: PgPool) {
     let clock = Arc::new(ManualClock::new(night()));
     let registry = registry(Arc::clone(&clock) as Arc<dyn Clock>);
@@ -364,7 +364,7 @@ async fn td_card_15_emergency_card_goes_at_night_and_ordinary_waits(pool: PgPool
 /// it (as `receipts.rs` does), and `business` active with its owner's mailbox `owner`.
 async fn charged(pool: &PgPool, (pick, business, owner): (Uuid, Uuid, Uuid)) {
     let mut conn = pool.acquire().await.expect("conn");
-    let job = askhava_jobs::api::create(&mut conn, Timestamp::now(), false, Actor::System)
+    let job = laftly_jobs::api::create(&mut conn, Timestamp::now(), false, Actor::System)
         .await
         .expect("job");
     let press = Uuid::from_u128(0x313_0f04);
@@ -396,7 +396,7 @@ async fn charged(pool: &PgPool, (pick, business, owner): (Uuid, Uuid, Uuid)) {
 /// TD-FEE-55 (FEE-031, D-2287): through the worker with `messaging.charge_receipt` registered, a
 /// receipt event stores one receipt email per money recipient, which reaches the fake provider
 /// once; a repeat run stores nothing new.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_55_a_receipt_reaches_the_provider_once(pool: PgPool) {
     // `picks` queues the receipt email at the system clock's now, so the worker's clock is ahead.
     let now = Timestamp::now() + SignedDuration::from_mins(5);
@@ -447,7 +447,7 @@ async fn td_fee_55_a_receipt_reaches_the_provider_once(pool: PgPool) {
 /// TD-CARD-15 (CARD-021): an `emergency: true` notice without its subject or first line is a
 /// malformed notice: the worker stores nothing and the task fails with the fixed sentence, never
 /// an EMERGENCY email under another subject.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_card_15_an_emergency_without_its_words_sends_nothing(pool: PgPool) {
     let clock = Arc::new(ManualClock::new(night()));
     let registry = registry(Arc::clone(&clock) as Arc<dyn Clock>);

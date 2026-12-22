@@ -8,7 +8,7 @@
 //! checks reach Verify 5 times; a used challenge is refused; a re-send inside the code's life
 //! reuses the challenge; two right checks start one session; a hanging Verify leaves a pool of 5
 //! free. The copy and delete cases need her `OnFile`, which only a `SessionMint` holder can make,
-//! so they run in `askhava-portals`' `data_download::tests` (D-3293). Every number is fake.
+//! so they run in `laftly-portals`' `data_download::tests` (D-3293). Every number is fake.
 
 use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
@@ -16,15 +16,15 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use askhava_adapters::api::{
+use laftly_adapters::api::{
     AdapterError, CodeChannel, IdempotencyKey, TwilioConfig, TwilioVerify, VerifyAdapter,
     twilio_clients,
 };
-use askhava_core::api::Settings;
-use askhava_portals::api::{
+use laftly_core::api::Settings;
+use laftly_portals::api::{
     CookieJar, HomeownerError, Realm, current_session, finish_sign_in, send_sign_in_code,
 };
-use askhava_privacy::api::{NewContact, UsPhone, Vault, store_contact};
+use laftly_privacy::api::{NewContact, UsPhone, Vault, store_contact};
 use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::PgPool;
@@ -65,21 +65,21 @@ fn stand_in() -> (StandIn, TwilioVerify) {
     let port = line.trim_end().rsplit(':').next().unwrap_or_default();
     let base = format!("http://127.0.0.1:{port}/twilio");
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "ci"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "ci"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_NUMBERS", "+19285550110,+19285550111"),
-        ("ASKHAVA_MASKED_POOL_SIZE", "2"),
-        ("ASKHAVA_TWILIO_BASE_URL", &base),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", &base),
+        ("LAFTLY_MASKED_NUMBERS", "+19285550110,+19285550111"),
+        ("LAFTLY_MASKED_POOL_SIZE", "2"),
+        ("LAFTLY_TWILIO_BASE_URL", &base),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", &base),
     ]
     .iter()
     .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
@@ -160,7 +160,7 @@ struct World {
 
 fn vault() -> Vault {
     let key = |k: &str| SecretString::from(format!("1:{k}"));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     let (seal, index) = ("UlJS".repeat(10) + "UlI=", "YmJi".repeat(10) + "YmI=");
     Vault::new(&key(&seal), &key(&index), &url).expect("vault")
 }
@@ -230,7 +230,7 @@ async fn sessions(pool: &PgPool) -> i64 {
 
 /// TD-SEC-60 (SEC-055, SEC-008): a pick code, or a sign-in code whose challenge expired, is
 /// refused at sign-in before Verify is called.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_60_a_pick_code_or_an_expired_one_is_refused_before_verify(pool: PgPool) {
     let w = world(&pool).await;
     let pick = IdempotencyKey::derive(&w.key, "verify.page_pick", &["fake-pick"]);
@@ -255,7 +255,7 @@ async fn td_sec_60_a_pick_code_or_an_expired_one_is_refused_before_verify(pool: 
 
 /// TD-SEC-60 (SEC-055): 20 simultaneous wrong checks reach Verify 5 times; the sixth, even with
 /// the right code, is refused before Verify.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_60_twenty_wrong_checks_reach_verify_five_times(pool: PgPool) {
     let w = Arc::new(world(&pool).await);
     send(&w, &pool, t0()).await;
@@ -276,7 +276,7 @@ async fn td_sec_60_twenty_wrong_checks_reach_verify_five_times(pool: PgPool) {
 
 /// TD-SEC-60 (SEC-055, SEC-008): a right code and the session commit together, the challenge is
 /// used, and a used challenge is refused before Verify.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_60_a_right_code_signs_in_once_and_uses_its_challenge(pool: PgPool) {
     let w = world(&pool).await;
     send(&w, &pool, t0()).await;
@@ -294,7 +294,7 @@ async fn td_sec_60_a_right_code_signs_in_once_and_uses_its_challenge(pool: PgPoo
 
 /// TD-SEC-60 (SEC-055): a re-send inside the code's life reuses the challenge and gives no more
 /// tries; one after expiry, or after use, opens a new one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_60_a_resend_reuses_the_live_challenge(pool: PgPool) {
     let w = world(&pool).await;
     send(&w, &pool, t0()).await;
@@ -311,7 +311,7 @@ async fn td_sec_60_a_resend_reuses_the_live_challenge(pool: PgPool) {
 }
 
 /// TD-SEC-60 (SEC-055): two simultaneous right checks of one challenge start one session.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_60_two_right_checks_act_once(pool: PgPool) {
     let w = Arc::new(world(&pool).await);
     send(&w, &pool, t0()).await;
@@ -331,7 +331,7 @@ async fn td_sec_60_two_right_checks_act_once(pool: PgPool) {
 
 /// TD-SEC-60 (AVAIL-01, D-2349): with Verify hanging, 30 concurrent sends and checks leave a pool
 /// of 5 connections able to serve another request.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_60_a_hanging_verify_leaves_the_pool_free(pool: PgPool) {
     let w = Arc::new(world(&pool).await);
     let small = PgPoolOptions::new()

@@ -10,7 +10,7 @@
 
 use std::collections::BTreeSet;
 
-use askhava_jobs::api::lock_for_quote_change;
+use laftly_jobs::api::lock_for_quote_change;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use sqlx::PgConnection;

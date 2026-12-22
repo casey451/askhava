@@ -29,14 +29,14 @@
 //! `dispute-reversal` and `countering-fee-return` rows as a won dispute.
 
 use askama::Template;
-use askhava_adapters::api::PoolNumber;
-use askhava_businesses::api::{
+use laftly_adapters::api::PoolNumber;
+use laftly_businesses::api::{
     Acting, Complaint, ComplaintError, LinkOpener, LinkRefusal, OpenCardsTime, OpenCardsTimes,
     ReviewLinks, ReviewSite, check_links, has_fresh_step_up, reply, save_review_links,
     set_open_cards_times,
 };
-use askhava_core::api::brand;
-use askhava_payments::api::{
+use laftly_core::api::brand;
+use laftly_payments::api::{
     BusinessId, DISPUTE_FEE_CENTS, EntryKind, SavedCard, Statement, save_card, set_fee_limit,
 };
 use jiff::Timestamp;
@@ -366,14 +366,14 @@ pub async fn save_home_links(
 /// for more than two times or an unknown value (nothing stored); the page shows the error.
 ///
 /// # Errors
-/// `askhava_businesses::api::BusinessesError` when the person is no longer on the team or the
+/// `laftly_businesses::api::BusinessesError` when the person is no longer on the team or the
 /// database fails.
 pub async fn save_open_cards_times(
     db: &mut PgConnection,
     principal: &BusinessPrincipal,
     codes: &[String],
     now: Timestamp,
-) -> Result<Option<OpenCardsTimes>, askhava_businesses::api::BusinessesError> {
+) -> Result<Option<OpenCardsTimes>, laftly_businesses::api::BusinessesError> {
     let parsed: Option<Vec<_>> = codes.iter().map(|c| OpenCardsTime::parse(c)).collect();
     let Some(times) = parsed.and_then(|p| OpenCardsTimes::new(&p)) else {
         return Ok(None);
@@ -528,7 +528,7 @@ pub struct PaymentMethod {
 }
 
 /// BIZ-015, D-1912, D-1915: a ledger entry in the business's words and its direction (1 for money
-/// the business paid, -1 for money back to it: refunds, credits, disputes); `None` for Ask Hava's
+/// the business paid, -1 for money back to it: refunds, credits, disputes); `None` for Laftly's
 /// own Stripe costs (processing fees, countering fees, payouts), which are not the business's money.
 /// D-3844, D-2625: a won dispute's `dispute-reversal` (a `Dispute` line with negative cents) is the
 /// fee back on the business's account, and its `countering-fee-return` moves none of its money.
@@ -827,7 +827,7 @@ pub(crate) fn kind_words(code: &str) -> String {
 /// `businesses::api::reply` (refused at exactly 5 days, empty or over 1,000 characters).
 ///
 /// # Errors
-/// `askhava_businesses::api::ComplaintError`.
+/// `laftly_businesses::api::ComplaintError`.
 pub async fn reply_to_complaint(
     db: &mut PgConnection,
     principal: &BusinessPrincipal,
@@ -839,11 +839,11 @@ pub async fn reply_to_complaint(
 
 #[cfg(test)]
 mod tests {
-    use askhava_businesses::api::{
+    use laftly_businesses::api::{
         BusinessesError, NewComplaint, add_owner, complaints, create, open_cards_times,
         record_complaint, record_session_step_up,
     };
-    use askhava_payments::api::MoneyView;
+    use laftly_payments::api::MoneyView;
 
     use super::*;
 
@@ -893,7 +893,7 @@ mod tests {
 
     /// CARD-022, D-492: the person's own times are stored; more than two times or an unknown
     /// value stores nothing; a person not on the business's team is refused.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn card_022_save_open_cards_times_for_the_person_only(mut db: Db) {
         let at = Timestamp::from_second(1_790_000_000).expect("time");
         let business = create(&mut db, false, at).await.expect("business");
@@ -931,7 +931,7 @@ mod tests {
     const LEDGER_JOB: Uuid = Uuid::from_u128(0x10b);
 
     /// A fake ledger: a free first win, a $75 fee refunded, a $25 credit, a $199 fee disputed (with
-    /// the dispute fee on the dispute line) and one of Ask Hava's own processing fees.
+    /// the dispute fee on the dispute line) and one of Laftly's own processing fees.
     fn ledger() -> Statement {
         let job = LEDGER_JOB;
         let entries = [
@@ -945,7 +945,7 @@ mod tests {
         ];
         let lines: Vec<_> = (entries.iter())
             .map(
-                |&(kind, amount_cents)| askhava_payments::api::StatementLine {
+                |&(kind, amount_cents)| laftly_payments::api::StatementLine {
                     kind,
                     job: Some(job),
                     amount_cents,
@@ -1055,7 +1055,7 @@ mod tests {
             id: Uuid::from_u128(0xc1),
             kind: "no_show".to_owned(),
             received_at: t(0),
-            reply_until: t(0) + askhava_businesses::api::REPLY_BOX,
+            reply_until: t(0) + laftly_businesses::api::REPLY_BOX,
             reply: None,
         }
     }
@@ -1127,7 +1127,7 @@ mod tests {
     /// the role and a Verify code from the last 5 minutes: none is refused before `payments` is
     /// called, at 4 minutes `payments` decides (a 0 limit is its refusal), at 5:01 it is refused.
     /// A member without the billing role is refused on role even with no Verify code (D-1913).
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_sec_17_billing_changes_need_a_fresh_code(mut db: Db) {
         let (who, me) = owner(&mut db).await;
         let needs = Err(BillingChangeError::StepUp(StepUpError::NeedsCode));
@@ -1167,7 +1167,7 @@ mod tests {
 
     /// TD-BIZ-09 In case (BIZ-029, D-200): through `businesses::api`, a reply at 4 days 23:59 is
     /// accepted and shown; at exactly 5 days it is refused.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_biz_09_reply_through_the_portal(mut db: Db) {
         let (who, me) = owner(&mut db).await;
         let mut ids = Vec::new();

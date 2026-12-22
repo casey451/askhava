@@ -12,7 +12,7 @@
 //! budgets and the cap each on its own short connection, awaits the provider with no connection
 //! held, then takes one again to record the call (AI-029).
 
-use askhava_core::api::{Environment, SettingsError};
+use laftly_core::api::{Environment, SettingsError};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
 
@@ -21,29 +21,29 @@ use crate::service::{self, AiOff, Intake, IntakeCall, Origin};
 use crate::switch::{AiMode, ai_mode};
 
 /// Readings per inbound message (AI-028, AI-011); default 2.
-pub const READINGS_KEY: &str = "ASKHAVA_AI_READINGS_PER_MESSAGE";
+pub const READINGS_KEY: &str = "LAFTLY_AI_READINGS_PER_MESSAGE";
 /// Rewords per question-bank question (AI-028); default 1.
-pub const REWORDS_PER_QUESTION_KEY: &str = "ASKHAVA_AI_REWORDS_PER_QUESTION";
+pub const REWORDS_PER_QUESTION_KEY: &str = "LAFTLY_AI_REWORDS_PER_QUESTION";
 /// Rewords per request (AI-028, INT-039); default 8.
-pub const REWORDS_KEY: &str = "ASKHAVA_AI_REWORDS";
+pub const REWORDS_KEY: &str = "LAFTLY_AI_REWORDS";
 /// Follow-ups per request (AI-028); default 1.
-pub const FOLLOW_UPS_KEY: &str = "ASKHAVA_AI_FOLLOW_UPS";
+pub const FOLLOW_UPS_KEY: &str = "LAFTLY_AI_FOLLOW_UPS";
 /// EDITs of the card and project file per job (AI-028, INT-041); default 3.
-pub const CARD_EDITS_KEY: &str = "ASKHAVA_AI_CARD_EDITS";
+pub const CARD_EDITS_KEY: &str = "LAFTLY_AI_CARD_EDITS";
 /// Concept-image prompts per request (AI-028, INT-046); default 4.
-pub const CONCEPT_PROMPTS_KEY: &str = "ASKHAVA_AI_CONCEPT_PROMPTS";
+pub const CONCEPT_PROMPTS_KEY: &str = "LAFTLY_AI_CONCEPT_PROMPTS";
 /// Screening calls per photo (AI-028, AI-016); default 2.
-pub const PHOTO_CALLS_KEY: &str = "ASKHAVA_AI_PHOTO_CALLS";
+pub const PHOTO_CALLS_KEY: &str = "LAFTLY_AI_PHOTO_CALLS";
 /// Screened photos per request (AI-028, AI-016); default 3.
-pub const PHOTOS_KEY: &str = "ASKHAVA_AI_PHOTOS";
+pub const PHOTOS_KEY: &str = "LAFTLY_AI_PHOTOS";
 /// Calls per homeowner contact per Arizona day, the card excepted (AI-028); default 40.
-pub const DAY_CALLS_KEY: &str = "ASKHAVA_AI_DAY_CALLS";
+pub const DAY_CALLS_KEY: &str = "LAFTLY_AI_DAY_CALLS";
 /// Calls per job, the card and quote reads excepted (AI-028); default 60.
-pub const JOB_CALLS_KEY: &str = "ASKHAVA_AI_JOB_CALLS";
+pub const JOB_CALLS_KEY: &str = "LAFTLY_AI_JOB_CALLS";
 /// Quote reads per business per job (AI-028, PICK-006); default 3.
-pub const QUOTE_READS_KEY: &str = "ASKHAVA_AI_QUOTE_READS";
+pub const QUOTE_READS_KEY: &str = "LAFTLY_AI_QUOTE_READS";
 /// Characters of a scrubbed message sent to the AI (AI-028); default 1,600.
-pub const TEXT_CHARS_KEY: &str = "ASKHAVA_AI_TEXT_CHARS";
+pub const TEXT_CHARS_KEY: &str = "LAFTLY_AI_TEXT_CHARS";
 
 /// AI-028's numbers, every one a setting (D-1154).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

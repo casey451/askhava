@@ -1,6 +1,6 @@
 // The business Confirm page's card step (T224; FEE-014, FEE-016, FEE-047, PICK-021, PICK-022,
 // TD-FEE-25, D-1479). Stripe.js, loaded only on this page from js.stripe.com, mounts the card field
-// in `#card-element`, so card data goes to Stripe and never to Ask Hava. A press turns the card into
+// in `#card-element`, so card data goes to Stripe and never to Laftly. A press turns the card into
 // a `pm_…` ID, posts it with the form's one-time press ID, and writes the server's answer into the
 // page at once: a decline in the alert region, with the next press ID the server gave (the next
 // attempt key, FEE-016); a bank approval through Stripe's in-page 3-D Secure step; an over-limit

@@ -19,9 +19,9 @@
 //! any hour, QH-004). The homeowner pause (CON-029) is `false` here: a pause withdraws the waiting
 //! pick first, so a paused job's pick is no longer waiting when this runs.
 
-use askhava_core::api::{Claimed, Guarded, HandlerError, NewTask, enqueue};
-use askhava_jobs::api::{JobStatus, TEXT_KIND, current, move_to};
-use askhava_ops::api::Actor;
+use laftly_core::api::{Claimed, Guarded, HandlerError, NewTask, enqueue};
+use laftly_jobs::api::{JobStatus, TEXT_KIND, current, move_to};
+use laftly_ops::api::Actor;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use serde_json::{Value, json};

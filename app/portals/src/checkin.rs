@@ -14,12 +14,12 @@
 use std::sync::Arc;
 
 use askama::Template;
-use askhava_core::api::{Clock, Guarded, LinkToken};
-use askhava_jobs::api::quote_token::resolve;
-use askhava_jobs::api::rules::{CheckIn, Contact};
-use askhava_jobs::api::{Answer, Inbound, answer_check_in, current, job_number};
-use askhava_messaging::api::{Language, answer_label, parse_check_in_code};
-use askhava_ops::api::Actor;
+use laftly_core::api::{Clock, Guarded, LinkToken};
+use laftly_jobs::api::quote_token::resolve;
+use laftly_jobs::api::rules::{CheckIn, Contact};
+use laftly_jobs::api::{Answer, Inbound, answer_check_in, current, job_number};
+use laftly_messaging::api::{Language, answer_label, parse_check_in_code};
+use laftly_ops::api::Actor;
 use axum::Router;
 use axum::extract::{FromRef, Path, State};
 use axum::http::StatusCode;
@@ -235,12 +235,12 @@ mod tests {
     //! Fake token only.
 
     use askama::Template;
-    use askhava_core::api::{IdSecret, ManualClock};
-    use askhava_jobs::api::quote_token::issue;
-    use askhava_jobs::api::rules::CheckIn;
-    use askhava_jobs::api::{Answer, JobStatus, create, current, move_to};
-    use askhava_messaging::api::{CHECK_IN_ANSWERS, check_in_code};
-    use askhava_ops::api::Actor;
+    use laftly_core::api::{IdSecret, ManualClock};
+    use laftly_jobs::api::quote_token::issue;
+    use laftly_jobs::api::rules::CheckIn;
+    use laftly_jobs::api::{Answer, JobStatus, create, current, move_to};
+    use laftly_messaging::api::{CHECK_IN_ANSWERS, check_in_code};
+    use laftly_ops::api::Actor;
     use axum::extract::{Path, State};
     use axum_extra::extract::cookie::CookieJar;
     use jiff::Timestamp;
@@ -327,7 +327,7 @@ mod tests {
         current(&mut db, job).await.expect("job").status
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_txt_31_a_get_twice_changes_nothing_and_a_dead_link_is_a_404(pool: PgPool) {
         let (job, token) = connected_job(&pool).await;
         let clock = Arc::new(ManualClock::new(at(20)));
@@ -368,7 +368,7 @@ mod tests {
         String::from_utf8(body.to_vec()).expect("utf8")
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_txt_31_the_post_records_the_answer_once(pool: PgPool) {
         let (job, token) = connected_job(&pool).await;
         let clock = Arc::new(ManualClock::new(at(20)));

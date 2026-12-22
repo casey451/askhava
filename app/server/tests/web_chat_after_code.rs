@@ -16,23 +16,23 @@ use std::collections::BTreeSet;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
     set_job_types, set_towns, welcome_sent,
 };
-use askhava_licensing::api::{ROC_HEADER, check_license, import_roc_list};
-use askhava_ops::api::Actor;
+use laftly_licensing::api::{ROC_HEADER, check_license, import_roc_list};
+use laftly_ops::api::Actor;
 
-use askhava_core::api::{Environment, MIGRATOR, ManualClock, Settings};
-use askhava_intake::api::rules::{
+use laftly_core::api::{Environment, MIGRATOR, ManualClock, Settings};
+use laftly_intake::api::rules::{
     Inbound, NAME_ADDRESS_TEMPLATE, Settings as IntakeSettings, UNDER_18_TEMPLATE, language_code,
 };
-use askhava_intake::api::{EXISTING_TEXT_TEMPLATE, TextIn, name_address_open, receive_text};
-use askhava_messaging::api::{Language, render};
-use askhava_privacy::api::{CONTACT_FIELDS_SET, Vault, find_by_phone};
-use askhava_server::chat_codes::chat_keys;
-use askhava_server::inbound_text::Webhooks;
-use askhava_server::{RouterParts, build_router};
+use laftly_intake::api::{EXISTING_TEXT_TEMPLATE, TextIn, name_address_open, receive_text};
+use laftly_messaging::api::{Language, render};
+use laftly_privacy::api::{CONTACT_FIELDS_SET, Vault, find_by_phone};
+use laftly_server::chat_codes::chat_keys;
+use laftly_server::inbound_text::Webhooks;
+use laftly_server::{RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -45,16 +45,16 @@ use sqlx::PgPool;
 use sqlx::types::Uuid;
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const PATH: &str = "/request";
-const PRE: &str = "__Host-askhava-pre";
+const PRE: &str = "__Host-laftly-pre";
 /// The fake Verify's answer to both a send and a check: every code is right.
 const APPROVED: &str = r#"{"sid":"VE00000000000000000000000000000649","valid":true}"#;
 /// Her first message: made-up job words with no name, number or address.
 const FIRST: &str = "my kitchen sink leaks under the cabinet";
 /// Her made-up answer to the name-and-address question.
 const ANSWER: &str = "Maria Sample, 42 Sample St";
-/// The chat's fake `ASKHAVA_ID_SECRET`.
+/// The chat's fake `LAFTLY_ID_SECRET`.
 const ID_SECRET: &str = "test-only-id-secret-not-a-real-key-0649";
 
 /// The page's line for a reply shown in the chat (D-5848: the page, never a text).
@@ -96,26 +96,26 @@ async fn router(pool: &PgPool) -> Router {
 }
 
 async fn router_with_language(pool: &PgPool, spanish: bool) -> Router {
-    askhava_server::catalog_start::store_catalog(pool)
+    laftly_server::catalog_start::store_catalog(pool)
         .await
         .expect("catalog");
     let verify = fake_verify().await;
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
-        ("ASKHAVA_ID_SECRET", ID_SECRET),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
+        ("LAFTLY_ID_SECRET", ID_SECRET),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", &verify),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", &verify),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
         ("VAULT_KEY", &vault_key(0x49)),
         ("VAULT_INDEX_KEY", &vault_key(0x64)),
     ]
@@ -318,7 +318,7 @@ async fn not_open(pool: &PgPool, chat: &Chat) {
 /// serving Lake Havasu City and ticking leak repair, so her ZIP 86403 is covered on the page.
 async fn covered(pool: &PgPool) {
     let mut db = pool.acquire().await.expect("db");
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     let day = Timestamp::now().to_zoned(jiff::tz::TimeZone::UTC).date();
@@ -594,7 +594,7 @@ async fn t801_spanish_off_notice_on_code_post_once(pool: PgPool) {
         .nth(1)
         .and_then(|html| html.split("</ol>").next())
         .expect("visible chat transcript");
-    let template = askhava_intake::api::SPANISH_NOT_YET_TEMPLATE;
+    let template = laftly_intake::api::SPANISH_NOT_YET_TEMPLATE;
     let notice = render(template, Language::Es, false, &[]).expect("TXT-041");
     let line = notice.body.split('\'').next().expect("line");
     assert_eq!(first.matches(line).count(), 1);
@@ -626,7 +626,7 @@ async fn t801_spanish_on_code_post(pool: PgPool) {
     let words = "tengo una fuga debajo del fregadero de la cocina";
     let (chat, first) = t801_browser(&pool, words, true).await;
     let notice = render(
-        askhava_intake::api::SPANISH_NOT_YET_TEMPLATE,
+        laftly_intake::api::SPANISH_NOT_YET_TEMPLATE,
         Language::Es,
         false,
         &[],
@@ -689,7 +689,7 @@ async fn existing_text_screen(pool: &PgPool, (words, spanish): (&str, bool), lan
     let outbox = "SELECT count(*)::text AS v FROM messaging.outbox";
     let before = value(pool, outbox.to_owned()).await;
     let page = chat.say(words).await;
-    let domain = askhava_core::api::brand().domain();
+    let domain = laftly_core::api::brand().domain();
     let line = |language| {
         let line = render(EXISTING_TEXT_TEMPLATE, language, true, &[]).expect("line");
         line.body.split(domain).next().expect("words").to_owned()

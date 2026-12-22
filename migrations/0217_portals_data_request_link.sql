@@ -16,6 +16,6 @@ CREATE TABLE portals.data_request_link (
 -- The app reads and stores links and sets only the used time; nothing is deleted by the app. The
 -- schema's default privileges grant table-wide UPDATE and DELETE, so both are revoked first and
 -- UPDATE is granted back on used_at alone.
-REVOKE UPDATE, DELETE, TRUNCATE ON portals.data_request_link FROM askhava_app;
-GRANT SELECT, INSERT ON portals.data_request_link TO askhava_app;
-GRANT UPDATE (used_at) ON portals.data_request_link TO askhava_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON portals.data_request_link FROM laftly_app;
+GRANT SELECT, INSERT ON portals.data_request_link TO laftly_app;
+GRANT UPDATE (used_at) ON portals.data_request_link TO laftly_app;

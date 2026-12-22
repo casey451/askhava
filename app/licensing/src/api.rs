@@ -1,4 +1,4 @@
-//! The public face of `askhava-licensing`: everything other crates may call (D-481).
+//! The public face of `laftly-licensing`: everything other crates may call (D-481).
 //!
 //! [`eligibility`] says whether a business may receive a job's card on its licenses alone
 //! (LIC-011 to LIC-016, LIC-028 to LIC-031, LIC-047); [`city_list_standing`] matches a no-license

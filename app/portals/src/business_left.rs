@@ -1,4 +1,4 @@
-//! Leaving Ask Hava in the portal and the optional reason (BIZ-051, BIZ-054; D-446, D-463, D-491;
+//! Leaving Laftly in the portal and the optional reason (BIZ-051, BIZ-054; D-446, D-463, D-491;
 //! T228).
 //!
 //! [`leave_page`] renders `templates/business_leave.html`: what leaving does, the BIZ-054 question
@@ -15,17 +15,17 @@
 //! stores the pause answer under the business lock. Routes are served by the server (D-5929).
 
 use askama::Template;
-use askhava_adapters::api::AdapterError;
-use askhava_businesses::api::{
+use laftly_adapters::api::AdapterError;
+use laftly_businesses::api::{
     AskedBy, BusinessesError, LeaveReason, ReasonAnswer, leave as leave_now, record_pause_reason,
     record_reason,
 };
-use askhava_core::api::{HandlerError, NewTask, enqueue};
-use askhava_intake::api::paused_by_homeowner;
-use askhava_ops::api::{Actor, AuditEntry, audit_once, audited};
-use askhava_payments::api::{BusinessId, detach_id, remove_saved_cards, removed_card_for_detach};
-use askhava_picks::api::{Backup, end_for_leaving, waiting_picks_of};
-use askhava_quotes::api::LeavingQuotes;
+use laftly_core::api::{HandlerError, NewTask, enqueue};
+use laftly_intake::api::paused_by_homeowner;
+use laftly_ops::api::{Actor, AuditEntry, audit_once, audited};
+use laftly_payments::api::{BusinessId, detach_id, remove_saved_cards, removed_card_for_detach};
+use laftly_picks::api::{Backup, end_for_leaving, waiting_picks_of};
+use laftly_quotes::api::LeavingQuotes;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use sqlx::types::Uuid;
@@ -78,7 +78,7 @@ pub fn leave_page(screen: LeaveScreen, csrf: &str) -> Result<String, askama::Err
         LeaveScreen::Left => (true, false, false),
     };
     LeaveView {
-        name: askhava_core::api::brand().display_name(),
+        name: laftly_core::api::brand().display_name(),
         left,
         leaving,
         ask,
@@ -378,7 +378,7 @@ async fn leave_failure(
     match error {
         BusinessesError::Refused => LeaveError::AlreadyLeft,
         BusinessesError::MovedOn => {
-            if let Ok(true) = askhava_businesses::api::locked_business_has_left(db, business).await
+            if let Ok(true) = laftly_businesses::api::locked_business_has_left(db, business).await
             {
                 LeaveError::AlreadyLeft
             } else {

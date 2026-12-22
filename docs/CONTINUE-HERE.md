@@ -52,7 +52,7 @@ The clean-up lane starts moving code only when no bug-fix pull request is open a
 
 ## 5. After the fix phase, before the accounts
 
-1. Rename plan change 2b, then **T1010** (the old-brand sweep: about 21,000 references, `ASKHAVA_*` to `LAFTLY_*`) and **T1011** (its guard), per `docs/handoff/2026-12-16-1230.md` "Rename plan change 2b". Opus pre-claim look first (`plan_health.py T1010 T1011`, `old_brand_rename.py --check`). Never run `old_brand_rename.py --apply` by hand.
+1. Rename plan change 2b, then **T1010** (the old-brand sweep: about 21,000 references, `LAFTLY_*` to `LAFTLY_*`) and **T1011** (its guard), per `docs/handoff/2026-12-16-1230.md` "Rename plan change 2b". Opus pre-claim look first (`plan_health.py T1010 T1011`, `old_brand_rename.py --check`). Never run `old_brand_rename.py --apply` by hand.
 2. The account checklist plan PR (`docs/handoff/2026-12-16-1230.md` "Accounts": Lob, UptimeRobot, Claude Console and about 20 missing settings in `docs/account-checklist.md`).
 3. Tell Casey the account checkpoint is reached.
 

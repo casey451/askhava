@@ -3,8 +3,8 @@
 
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, AiAdapter, IdempotencyKey};
-use askhava_privacy::api::{CommonWords, Known, NameMemory, ScrubbedText, scrub};
+use laftly_adapters::api::{AdapterError, AiAdapter, IdempotencyKey};
+use laftly_privacy::api::{CommonWords, Known, NameMemory, ScrubbedText, scrub};
 use proptest::prelude::*;
 use secrecy::SecretString;
 use serde_json::{Map, Value, json};

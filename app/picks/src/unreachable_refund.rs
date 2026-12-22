@@ -21,17 +21,17 @@
 //! the pick and job under the pick's row lock and ends the states that really occur: a waiting
 //! pick in Payment pending, or a `paid` pick on a Connected job with no release.
 
-use askhava_adapters::api::PaymentsAdapter;
-use askhava_businesses::api::{NoticePurpose, notice_addresses};
-use askhava_calls::api::{AnsweredBy, CloseReason, LoggedCall, close_line};
-use askhava_core::api::{Guarded, NewTask, enqueue as enqueue_task};
-use askhava_jobs::api::{JobStatus, TEXT_KIND, current, move_to};
-use askhava_messaging::api::{
+use laftly_adapters::api::PaymentsAdapter;
+use laftly_businesses::api::{NoticePurpose, notice_addresses};
+use laftly_calls::api::{AnsweredBy, CloseReason, LoggedCall, close_line};
+use laftly_core::api::{Guarded, NewTask, enqueue as enqueue_task};
+use laftly_jobs::api::{JobStatus, TEXT_KIND, current, move_to};
+use laftly_messaging::api::{
     AreaCodes, Channel, Decision, Kind, Language, NewText, Outgoing, QuietHoursError, Relation,
     SendWindow, decide, enqueue, render,
 };
-use askhava_ops::api::Actor;
-use askhava_payments::api::{
+use laftly_ops::api::Actor;
+use laftly_payments::api::{
     Answer, CallRecord, Caller, Contact, EmailCheck, NoShow, PickRefundState, RefundDecision,
     RefundTrigger, Unmet, UnreachableFacts, decide_unreachable, early_fraud_warning,
     mark_auto_submit, no_show, refund_in_full, refund_state, request_refund,
@@ -111,13 +111,13 @@ pub struct ReleasedPick<'a> {
 
 /// CALL-007, FEE-022, D-1836: a logged call as the refund rule reads it; only a person answering
 /// is talking. `at` is the call's start; a call whose start was never recorded (a lost callback,
-/// Ask Hava's fault) is judged by its end time for every FEE-022 check and still counts as an
+/// Laftly's fault) is judged by its end time for every FEE-022 check and still counts as an
 /// attempt, so the business never loses its refund for it.
 #[must_use]
 pub fn call_record(call: &LoggedCall) -> CallRecord {
     let caller = match call.caller {
-        askhava_calls::api::Caller::Business => Caller::Business,
-        askhava_calls::api::Caller::Homeowner => Caller::Customer,
+        laftly_calls::api::Caller::Business => Caller::Business,
+        laftly_calls::api::Caller::Homeowner => Caller::Customer,
     };
     let answer = match call.answered {
         AnsweredBy::Person => Answer::Person,

@@ -1,10 +1,10 @@
-//! Validated settings, parsed once at startup from `ASKHAVA_*` pairs (SEC-001, SEC-002, SEC-003, SEC-036).
+//! Validated settings, parsed once at startup from `LAFTLY_*` pairs (SEC-001, SEC-002, SEC-003, SEC-036).
 //!
 //! The binaries pass `std::env::vars()` and tests pass a map, so no test ever
 //! calls `std::env::set_var` (D-481, D-491). The parser refuses an unknown
-//! `ASKHAVA_*` key and ignores every other variable; no error ever echoes a
+//! `LAFTLY_*` key and ignores every other variable; no error ever echoes a
 //! value, only the key name. Secrets are `SecretString`, whose `Debug` prints a
-//! marker (SEC-001). The environment is `ASKHAVA_APP_ENV`, which the spec calls
+//! marker (SEC-001). The environment is `LAFTLY_APP_ENV`, which the spec calls
 //! `APP_ENV` (D-688). Each later task adds its own keys to [`KEYS`] and a typed
 //! field below (D-493).
 
@@ -15,43 +15,43 @@ use thiserror::Error;
 
 use crate::web_host::web_host;
 
-const PREFIX: &str = "ASKHAVA_";
-const APP_ENV: &str = "ASKHAVA_APP_ENV";
-const DATABASE_URL: &str = "ASKHAVA_DATABASE_URL";
-const MIGRATION_DATABASE_URL: &str = "ASKHAVA_MIGRATION_DATABASE_URL";
-const DB_POOL_MAX: &str = "ASKHAVA_DB_POOL_MAX";
-const LOG_LEVEL: &str = "ASKHAVA_LOG_LEVEL";
-const SENTRY_DSN: &str = "ASKHAVA_SENTRY_DSN";
-const STRIPE_SECRET_KEY: &str = "ASKHAVA_STRIPE_SECRET_KEY";
-const ALLOW_LIST_TEST: &str = "ASKHAVA_ALLOW_LIST_TEST";
-const ALLOW_LIST_LIVE: &str = "ASKHAVA_ALLOW_LIST_LIVE";
-const PUBLIC_BASE_URL: &str = "ASKHAVA_PUBLIC_BASE_URL";
-const REQUEST_TIMEOUT_SECS: &str = "ASKHAVA_REQUEST_TIMEOUT_SECS";
-const POSTAL_ADDRESS: &str = "ASKHAVA_POSTAL_ADDRESS";
-const STATIC_DIR: &str = "ASKHAVA_STATIC_DIR";
-const LICENSE_BASE_URL: &str = "ASKHAVA_LICENSE_BASE_URL";
-const SECURITY_EVENTS_PER_MINUTE: &str = "ASKHAVA_SECURITY_EVENTS_PER_MINUTE";
-const MAIN_NUMBER: &str = "ASKHAVA_MAIN_NUMBER";
-const BUSINESS_NUMBER: &str = "ASKHAVA_BUSINESS_NUMBER";
-const STRIPE_PUBLISHABLE_KEY: &str = "ASKHAVA_STRIPE_PUBLISHABLE_KEY";
-const LAUNCH_DATE: &str = "ASKHAVA_LAUNCH_DATE";
-const SET_ASIDE: &str = "ASKHAVA_SALES_TAX_SET_ASIDE_BASIS_POINTS";
-const HOME_NUMBERS_MIN_JOBS: &str = "ASKHAVA_HOME_NUMBERS_MIN_JOBS";
-const SPOT_CHECK_EVERY_DAYS: &str = "ASKHAVA_SPOT_CHECK_EVERY_DAYS";
-const GOLDEN_TARGET: &str = "ASKHAVA_GOLDEN_TARGET_PERCENT";
-const LLC_RECORD_URL: &str = "ASKHAVA_LLC_RECORD_URL";
-const CITY_LICENSE: &str = "ASKHAVA_CITY_BUSINESS_LICENSE_NUMBER";
-const CITY_LICENSE_COST: &str = "ASKHAVA_CITY_LICENSE_COST";
-const CITY_LICENSE_TIME: &str = "ASKHAVA_CITY_LICENSE_TIME";
-const CITY_LICENSE_URL: &str = "ASKHAVA_CITY_LICENSE_URL";
-const DB_VOLUME_BYTES: &str = "ASKHAVA_DB_VOLUME_BYTES";
-const OWNER_PHONE: &str = "ASKHAVA_OWNER_PHONE";
-const EXPORT_RECIPIENT: &str = "ASKHAVA_EXPORT_RECIPIENT";
-const BACKUP_DATABASE_URL: &str = "ASKHAVA_BACKUP_DATABASE_URL";
-const RESTORE_ADMIN_URL: &str = "ASKHAVA_RESTORE_ADMIN_URL";
-const PILOT_PUSHED_TRADES: &str = "ASKHAVA_PILOT_PUSHED_TRADES";
+const PREFIX: &str = "LAFTLY_";
+const APP_ENV: &str = "LAFTLY_APP_ENV";
+const DATABASE_URL: &str = "LAFTLY_DATABASE_URL";
+const MIGRATION_DATABASE_URL: &str = "LAFTLY_MIGRATION_DATABASE_URL";
+const DB_POOL_MAX: &str = "LAFTLY_DB_POOL_MAX";
+const LOG_LEVEL: &str = "LAFTLY_LOG_LEVEL";
+const SENTRY_DSN: &str = "LAFTLY_SENTRY_DSN";
+const STRIPE_SECRET_KEY: &str = "LAFTLY_STRIPE_SECRET_KEY";
+const ALLOW_LIST_TEST: &str = "LAFTLY_ALLOW_LIST_TEST";
+const ALLOW_LIST_LIVE: &str = "LAFTLY_ALLOW_LIST_LIVE";
+const PUBLIC_BASE_URL: &str = "LAFTLY_PUBLIC_BASE_URL";
+const REQUEST_TIMEOUT_SECS: &str = "LAFTLY_REQUEST_TIMEOUT_SECS";
+const POSTAL_ADDRESS: &str = "LAFTLY_POSTAL_ADDRESS";
+const STATIC_DIR: &str = "LAFTLY_STATIC_DIR";
+const LICENSE_BASE_URL: &str = "LAFTLY_LICENSE_BASE_URL";
+const SECURITY_EVENTS_PER_MINUTE: &str = "LAFTLY_SECURITY_EVENTS_PER_MINUTE";
+const MAIN_NUMBER: &str = "LAFTLY_MAIN_NUMBER";
+const BUSINESS_NUMBER: &str = "LAFTLY_BUSINESS_NUMBER";
+const STRIPE_PUBLISHABLE_KEY: &str = "LAFTLY_STRIPE_PUBLISHABLE_KEY";
+const LAUNCH_DATE: &str = "LAFTLY_LAUNCH_DATE";
+const SET_ASIDE: &str = "LAFTLY_SALES_TAX_SET_ASIDE_BASIS_POINTS";
+const HOME_NUMBERS_MIN_JOBS: &str = "LAFTLY_HOME_NUMBERS_MIN_JOBS";
+const SPOT_CHECK_EVERY_DAYS: &str = "LAFTLY_SPOT_CHECK_EVERY_DAYS";
+const GOLDEN_TARGET: &str = "LAFTLY_GOLDEN_TARGET_PERCENT";
+const LLC_RECORD_URL: &str = "LAFTLY_LLC_RECORD_URL";
+const CITY_LICENSE: &str = "LAFTLY_CITY_BUSINESS_LICENSE_NUMBER";
+const CITY_LICENSE_COST: &str = "LAFTLY_CITY_LICENSE_COST";
+const CITY_LICENSE_TIME: &str = "LAFTLY_CITY_LICENSE_TIME";
+const CITY_LICENSE_URL: &str = "LAFTLY_CITY_LICENSE_URL";
+const DB_VOLUME_BYTES: &str = "LAFTLY_DB_VOLUME_BYTES";
+const OWNER_PHONE: &str = "LAFTLY_OWNER_PHONE";
+const EXPORT_RECIPIENT: &str = "LAFTLY_EXPORT_RECIPIENT";
+const BACKUP_DATABASE_URL: &str = "LAFTLY_BACKUP_DATABASE_URL";
+const RESTORE_ADMIN_URL: &str = "LAFTLY_RESTORE_ADMIN_URL";
+const PILOT_PUSHED_TRADES: &str = "LAFTLY_PILOT_PUSHED_TRADES";
 
-/// Every key the parser accepts; any other `ASKHAVA_*` key stops startup (D-493).
+/// Every key the parser accepts; any other `LAFTLY_*` key stops startup (D-493).
 const KEYS: &[&str] = &[
     APP_ENV,
     DATABASE_URL,
@@ -81,7 +81,7 @@ const KEYS: &[&str] = &[
     SECURITY_EVENTS_PER_MINUTE,
     // The Laftly main number, read as the safety call's callback (T330, CALL-022, D-3134).
     MAIN_NUMBER,
-    // The business line's own sending number, parsed by `askhava_server`; unset means business
+    // The business line's own sending number, parsed by `laftly_server`; unset means business
     // texting counts as off (T526, TXT-035, D-3881, D-3882).
     BUSINESS_NUMBER,
     // The home page's numbers threshold and the "Who runs" block's record link and city license
@@ -105,135 +105,135 @@ const KEYS: &[&str] = &[
     // T106 (OPS-007, OPS-049, D-3144, D-4044): parsed by `server`'s `liveness` and `healthz`: how
     // long a failed liveness check may last before the process exits, and how long due work may
     // wait before `/healthz` reports the worker down.
-    "ASKHAVA_LIVENESS_LIMIT_SECS",
-    "ASKHAVA_WORKER_DOWN_SECS",
-    "ASKHAVA_TWILIO_ACCOUNT_SID",
-    "ASKHAVA_STRIPE_ACCOUNT_ID",
-    "ASKHAVA_RESEND_DOMAIN",
-    "ASKHAVA_STORAGE_BUCKET",
-    // Parsed by `askhava_adapters::api::TwilioConfig` (T016, D-703).
-    "ASKHAVA_ADAPTER_MODE_TWILIO",
-    "ASKHAVA_TWILIO_BASE_URL",
-    "ASKHAVA_TWILIO_VERIFY_BASE_URL",
-    "ASKHAVA_TWILIO_AUTH_TOKEN",
-    "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
-    "ASKHAVA_MASKED_POOL_SIZE",
-    "ASKHAVA_MASKED_NUMBERS",
-    // Parsed by `askhava_adapters::api::ResendConfig` (T469, SEC-001, SEC-002, SEC-032, D-3750).
-    "ASKHAVA_ADAPTER_MODE_RESEND",
-    "ASKHAVA_RESEND_BASE_URL",
-    "ASKHAVA_RESEND_API_KEY",
+    "LAFTLY_LIVENESS_LIMIT_SECS",
+    "LAFTLY_WORKER_DOWN_SECS",
+    "LAFTLY_TWILIO_ACCOUNT_SID",
+    "LAFTLY_STRIPE_ACCOUNT_ID",
+    "LAFTLY_RESEND_DOMAIN",
+    "LAFTLY_STORAGE_BUCKET",
+    // Parsed by `laftly_adapters::api::TwilioConfig` (T016, D-703).
+    "LAFTLY_ADAPTER_MODE_TWILIO",
+    "LAFTLY_TWILIO_BASE_URL",
+    "LAFTLY_TWILIO_VERIFY_BASE_URL",
+    "LAFTLY_TWILIO_AUTH_TOKEN",
+    "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
+    "LAFTLY_MASKED_POOL_SIZE",
+    "LAFTLY_MASKED_NUMBERS",
+    // Parsed by `laftly_adapters::api::ResendConfig` (T469, SEC-001, SEC-002, SEC-032, D-3750).
+    "LAFTLY_ADAPTER_MODE_RESEND",
+    "LAFTLY_RESEND_BASE_URL",
+    "LAFTLY_RESEND_API_KEY",
     // The email provider's daily and monthly limits and the bulk-hold share, parsed by
-    // `askhava_server::email_provider` (T469, SEC-025, OPS-038, D-3750, D-3890).
-    "ASKHAVA_EMAIL_DAILY_LIMIT",
-    "ASKHAVA_EMAIL_MONTHLY_LIMIT",
-    "ASKHAVA_EMAIL_BULK_HOLD_PERCENT",
+    // `laftly_server::email_provider` (T469, SEC-025, OPS-038, D-3750, D-3890).
+    "LAFTLY_EMAIL_DAILY_LIMIT",
+    "LAFTLY_EMAIL_MONTHLY_LIMIT",
+    "LAFTLY_EMAIL_BULK_HOLD_PERCENT",
     // OPS-009's spot-check cadence in days (default 30), read by the serving route (T304) for
     // T476's owner health page (D-4280, D-4625).
     SPOT_CHECK_EVERY_DAYS,
     // OPS-040's golden-set target in whole percent (1 to 100, default 90), read by the serving
     // route for T434's intake accuracy report (D-395, D-3890).
     GOLDEN_TARGET,
-    // OPS-035's alert address, read as a `SecretString` by `askhava_server`'s alert email sender
+    // OPS-035's alert address, read as a `SecretString` by `laftly_server`'s alert email sender
     // and never logged (T204, D-3882, D-4044).
-    "ASKHAVA_ALERT_EMAIL",
+    "LAFTLY_ALERT_EMAIL",
     // OPS-041's owner-inbox address for the not-covered email (and T524's weekly digest), read
-    // as a `SecretString` by `askhava_server` and never logged (T490, D-3882).
-    "ASKHAVA_OWNER_INBOX_EMAIL",
-    // The homeowner line's one configured number, parsed by `askhava_server` for `messaging`'s
+    // as a `SecretString` by `laftly_server` and never logged (T490, D-3882).
+    "LAFTLY_OWNER_INBOX_EMAIL",
+    // The homeowner line's one configured number, parsed by `laftly_server` for `messaging`'s
     // outbox sender (T356, TXT-022, D-2628).
-    "ASKHAVA_HOMEOWNER_NUMBER",
+    "LAFTLY_HOMEOWNER_NUMBER",
     // Parsed by `rate_limit::ClientIpPolicy::from_pairs` (T013, SEC-040).
-    "ASKHAVA_CLIENT_IP_HEADER",
-    "ASKHAVA_PROXIED_HOSTS",
-    // Parsed by `askhava_server::offdb_stream::OffDbStream::from_settings` (T017, D-734).
-    "ASKHAVA_STORAGE_BASE_URL",
-    "ASKHAVA_ID_SECRET",
+    "LAFTLY_CLIENT_IP_HEADER",
+    "LAFTLY_PROXIED_HOSTS",
+    // Parsed by `laftly_server::offdb_stream::OffDbStream::from_settings` (T017, D-734).
+    "LAFTLY_STORAGE_BASE_URL",
+    "LAFTLY_ID_SECRET",
     // Parsed by `test_control::TestControl::from_settings`, only under `test-control` (T020, SEC-035).
-    "ASKHAVA_TEST_CONTROL_SECRET",
-    "ASKHAVA_TEST_CONTROL_CLOCK_FILE",
-    // Parsed by `askhava_server::release_sink::stripe_webhook` (T254, SEC-039, SEC-049, D-1480).
-    "ASKHAVA_STRIPE_WEBHOOK_SECRET",
-    "ASKHAVA_ADAPTER_MODE_STRIPE",
-    "ASKHAVA_STRIPE_BASE_URL",
-    // Parsed by `askhava_ai::api::AiConfig::from_pairs` (T024, AI-021, AI-023, AI-024).
-    "ASKHAVA_ADAPTER_MODE_AI",
-    "ASKHAVA_AI_BASE_URL",
-    "ASKHAVA_AI_API_KEY",
-    "ASKHAVA_AI_MODEL",
-    "ASKHAVA_AI_TIMEOUT_SECONDS",
-    "ASKHAVA_AI_DAILY_CAP",
-    // Parsed by `askhava_ai::api::Budgets` through `AiConfig::from_pairs` (T236, AI-028, D-1154).
-    "ASKHAVA_AI_READINGS_PER_MESSAGE",
-    "ASKHAVA_AI_REWORDS_PER_QUESTION",
-    "ASKHAVA_AI_REWORDS",
-    "ASKHAVA_AI_FOLLOW_UPS",
-    "ASKHAVA_AI_CARD_EDITS",
-    "ASKHAVA_AI_CONCEPT_PROMPTS",
-    "ASKHAVA_AI_PHOTO_CALLS",
-    "ASKHAVA_AI_PHOTOS",
-    "ASKHAVA_AI_DAY_CALLS",
-    "ASKHAVA_AI_JOB_CALLS",
-    "ASKHAVA_AI_QUOTE_READS",
-    "ASKHAVA_AI_TEXT_CHARS",
-    // Parsed by `askhava_picks::api::ConfirmSettings::from_pairs` (T063, PICK-019, D-1503).
-    "ASKHAVA_PICK_CONFIRM_WINDOW_MINUTES",
-    // Parsed by `askhava_calls::api::PinWait::from_pairs` (T080, CALL-013).
-    "ASKHAVA_PIN_WAIT_SECONDS",
-    // Parsed by `askhava_businesses::api::SignupSettings::from_pairs` (T193, BIZ-026, BIZ-027).
-    "ASKHAVA_BIZ_REVIEW_TARGET_DAYS",
-    "ASKHAVA_BIZ_LIST_DELAY_DAYS",
-    // Parsed by `askhava_businesses::api::resume_batch` (T690, BIZ-026, D-4361).
-    "ASKHAVA_BIZ_RESUME_BATCH",
-    // Parsed by `askhava_licensing::api::DailyListSettings::from_pairs` (T371, LIC-039, D-2704).
-    "ASKHAVA_LICENSE_LIST_HOUR",
-    "ASKHAVA_LICENSE_LIST_RETRY_MINUTES",
-    "ASKHAVA_LICENSE_LOOKUP_BATCH",
+    "LAFTLY_TEST_CONTROL_SECRET",
+    "LAFTLY_TEST_CONTROL_CLOCK_FILE",
+    // Parsed by `laftly_server::release_sink::stripe_webhook` (T254, SEC-039, SEC-049, D-1480).
+    "LAFTLY_STRIPE_WEBHOOK_SECRET",
+    "LAFTLY_ADAPTER_MODE_STRIPE",
+    "LAFTLY_STRIPE_BASE_URL",
+    // Parsed by `laftly_ai::api::AiConfig::from_pairs` (T024, AI-021, AI-023, AI-024).
+    "LAFTLY_ADAPTER_MODE_AI",
+    "LAFTLY_AI_BASE_URL",
+    "LAFTLY_AI_API_KEY",
+    "LAFTLY_AI_MODEL",
+    "LAFTLY_AI_TIMEOUT_SECONDS",
+    "LAFTLY_AI_DAILY_CAP",
+    // Parsed by `laftly_ai::api::Budgets` through `AiConfig::from_pairs` (T236, AI-028, D-1154).
+    "LAFTLY_AI_READINGS_PER_MESSAGE",
+    "LAFTLY_AI_REWORDS_PER_QUESTION",
+    "LAFTLY_AI_REWORDS",
+    "LAFTLY_AI_FOLLOW_UPS",
+    "LAFTLY_AI_CARD_EDITS",
+    "LAFTLY_AI_CONCEPT_PROMPTS",
+    "LAFTLY_AI_PHOTO_CALLS",
+    "LAFTLY_AI_PHOTOS",
+    "LAFTLY_AI_DAY_CALLS",
+    "LAFTLY_AI_JOB_CALLS",
+    "LAFTLY_AI_QUOTE_READS",
+    "LAFTLY_AI_TEXT_CHARS",
+    // Parsed by `laftly_picks::api::ConfirmSettings::from_pairs` (T063, PICK-019, D-1503).
+    "LAFTLY_PICK_CONFIRM_WINDOW_MINUTES",
+    // Parsed by `laftly_calls::api::PinWait::from_pairs` (T080, CALL-013).
+    "LAFTLY_PIN_WAIT_SECONDS",
+    // Parsed by `laftly_businesses::api::SignupSettings::from_pairs` (T193, BIZ-026, BIZ-027).
+    "LAFTLY_BIZ_REVIEW_TARGET_DAYS",
+    "LAFTLY_BIZ_LIST_DELAY_DAYS",
+    // Parsed by `laftly_businesses::api::resume_batch` (T690, BIZ-026, D-4361).
+    "LAFTLY_BIZ_RESUME_BATCH",
+    // Parsed by `laftly_licensing::api::DailyListSettings::from_pairs` (T371, LIC-039, D-2704).
+    "LAFTLY_LICENSE_LIST_HOUR",
+    "LAFTLY_LICENSE_LIST_RETRY_MINUTES",
+    "LAFTLY_LICENSE_LOOKUP_BATCH",
     // Read by `server bootstrap-owner` alone, from the host variable, never stored (T303, SEC-044,
     // D-1918, D-3962).
-    "ASKHAVA_OWNER_BOOTSTRAP_TOKEN",
+    "LAFTLY_OWNER_BOOTSTRAP_TOKEN",
     // OPS-039's go and stop lines and D-458's paid-introduction ladder, each optional with its
     // `docs/PREBUILD.md` default in `SCORECARD_DEFAULTS` (T621, D-4280, D-4448).
-    "ASKHAVA_SCORECARD_QUOTED_24H_GO",
-    "ASKHAVA_SCORECARD_QUOTED_24H_STOP",
-    "ASKHAVA_SCORECARD_TWO_QUOTES_24H_GO",
-    "ASKHAVA_SCORECARD_TWO_QUOTES_24H_STOP",
-    "ASKHAVA_SCORECARD_P75_FIRST_QUOTE_HOURS_GO",
-    "ASKHAVA_SCORECARD_P75_FIRST_QUOTE_HOURS_STOP",
-    "ASKHAVA_SCORECARD_MEDIAN_FIRST_QUOTE_HOURS_GO",
-    "ASKHAVA_SCORECARD_MEDIAN_FIRST_QUOTE_HOURS_STOP",
-    "ASKHAVA_SCORECARD_PICKS_PER_QUOTED_GO",
-    "ASKHAVA_SCORECARD_PICKS_PER_QUOTED_STOP",
-    "ASKHAVA_SCORECARD_PICKS_CONFIRMED_GO",
-    "ASKHAVA_SCORECARD_PICKS_CONFIRMED_STOP",
-    "ASKHAVA_SCORECARD_AVERAGE_FEE_DOLLARS_GO",
-    "ASKHAVA_SCORECARD_AVERAGE_FEE_DOLLARS_STOP",
-    "ASKHAVA_SCORECARD_FREE_SHARE_GO",
-    "ASKHAVA_SCORECARD_FREE_SHARE_STOP",
-    "ASKHAVA_SCORECARD_REQUESTS_PER_WEEK_GO",
-    "ASKHAVA_SCORECARD_REQUESTS_PER_WEEK_STOP",
-    "ASKHAVA_SCORECARD_PAID_INTROS_MONTH_GO",
-    "ASKHAVA_SCORECARD_PAID_INTROS_MONTH_STOP",
-    "ASKHAVA_SCORECARD_NET_PER_INTRO_DOLLARS_GO",
-    "ASKHAVA_SCORECARD_NET_PER_INTRO_DOLLARS_STOP",
-    "ASKHAVA_SCORECARD_INTAKE_CARD_STEP_GO",
-    "ASKHAVA_SCORECARD_INTAKE_CARD_STEP_STOP",
-    "ASKHAVA_SCORECARD_SIGNUPS_ACTIVE_15MIN_GO",
-    "ASKHAVA_SCORECARD_SIGNUPS_ACTIVE_15MIN_STOP",
-    "ASKHAVA_SCORECARD_REFUNDS_GO",
-    "ASKHAVA_SCORECARD_REFUNDS_STOP",
-    "ASKHAVA_SCORECARD_BANK_DISPUTES_GO",
-    "ASKHAVA_SCORECARD_BANK_DISPUTES_STOP",
-    "ASKHAVA_SCORECARD_PAYING_AGAIN_60D_GO",
-    "ASKHAVA_SCORECARD_PAYING_AGAIN_60D_STOP",
-    "ASKHAVA_SCORECARD_MINUTES_PER_INTRO_GO",
-    "ASKHAVA_SCORECARD_MINUTES_PER_INTRO_STOP",
-    "ASKHAVA_SCORECARD_COMPLAINTS_PER_20_GO",
-    "ASKHAVA_SCORECARD_COMPLAINTS_PER_20_STOP",
-    "ASKHAVA_SCORECARD_LADDER_PILOT",
-    "ASKHAVA_SCORECARD_LADDER_20K",
-    "ASKHAVA_SCORECARD_LADDER_50K",
-    // The nightly export's offline recipient public key and the `askhava_backup` role's URL, read
+    "LAFTLY_SCORECARD_QUOTED_24H_GO",
+    "LAFTLY_SCORECARD_QUOTED_24H_STOP",
+    "LAFTLY_SCORECARD_TWO_QUOTES_24H_GO",
+    "LAFTLY_SCORECARD_TWO_QUOTES_24H_STOP",
+    "LAFTLY_SCORECARD_P75_FIRST_QUOTE_HOURS_GO",
+    "LAFTLY_SCORECARD_P75_FIRST_QUOTE_HOURS_STOP",
+    "LAFTLY_SCORECARD_MEDIAN_FIRST_QUOTE_HOURS_GO",
+    "LAFTLY_SCORECARD_MEDIAN_FIRST_QUOTE_HOURS_STOP",
+    "LAFTLY_SCORECARD_PICKS_PER_QUOTED_GO",
+    "LAFTLY_SCORECARD_PICKS_PER_QUOTED_STOP",
+    "LAFTLY_SCORECARD_PICKS_CONFIRMED_GO",
+    "LAFTLY_SCORECARD_PICKS_CONFIRMED_STOP",
+    "LAFTLY_SCORECARD_AVERAGE_FEE_DOLLARS_GO",
+    "LAFTLY_SCORECARD_AVERAGE_FEE_DOLLARS_STOP",
+    "LAFTLY_SCORECARD_FREE_SHARE_GO",
+    "LAFTLY_SCORECARD_FREE_SHARE_STOP",
+    "LAFTLY_SCORECARD_REQUESTS_PER_WEEK_GO",
+    "LAFTLY_SCORECARD_REQUESTS_PER_WEEK_STOP",
+    "LAFTLY_SCORECARD_PAID_INTROS_MONTH_GO",
+    "LAFTLY_SCORECARD_PAID_INTROS_MONTH_STOP",
+    "LAFTLY_SCORECARD_NET_PER_INTRO_DOLLARS_GO",
+    "LAFTLY_SCORECARD_NET_PER_INTRO_DOLLARS_STOP",
+    "LAFTLY_SCORECARD_INTAKE_CARD_STEP_GO",
+    "LAFTLY_SCORECARD_INTAKE_CARD_STEP_STOP",
+    "LAFTLY_SCORECARD_SIGNUPS_ACTIVE_15MIN_GO",
+    "LAFTLY_SCORECARD_SIGNUPS_ACTIVE_15MIN_STOP",
+    "LAFTLY_SCORECARD_REFUNDS_GO",
+    "LAFTLY_SCORECARD_REFUNDS_STOP",
+    "LAFTLY_SCORECARD_BANK_DISPUTES_GO",
+    "LAFTLY_SCORECARD_BANK_DISPUTES_STOP",
+    "LAFTLY_SCORECARD_PAYING_AGAIN_60D_GO",
+    "LAFTLY_SCORECARD_PAYING_AGAIN_60D_STOP",
+    "LAFTLY_SCORECARD_MINUTES_PER_INTRO_GO",
+    "LAFTLY_SCORECARD_MINUTES_PER_INTRO_STOP",
+    "LAFTLY_SCORECARD_COMPLAINTS_PER_20_GO",
+    "LAFTLY_SCORECARD_COMPLAINTS_PER_20_STOP",
+    "LAFTLY_SCORECARD_LADDER_PILOT",
+    "LAFTLY_SCORECARD_LADDER_20K",
+    "LAFTLY_SCORECARD_LADDER_50K",
+    // The nightly export's offline recipient public key and the `laftly_backup` role's URL, read
     // only by the worker's export (T109, OPS-013, PRIV-024, D-4293); never a private key.
     EXPORT_RECIPIENT,
     BACKUP_DATABASE_URL,
@@ -242,13 +242,13 @@ const KEYS: &[&str] = &[
     RESTORE_ADMIN_URL,
     // The owner portal's monthly-review flags (OPS-027, OPS-031, OPS-034; T524, D-3880, D-3882),
     // each a whole number above 0, read through [`Settings::owner_flag_limits`].
-    "ASKHAVA_FLAG_CROWDED_BUSINESSES",
-    "ASKHAVA_FLAG_CROWDED_MEDIAN_QUOTES",
-    "ASKHAVA_FLAG_NO_OR_OTHER_PERCENT",
-    "ASKHAVA_FLAG_NO_OR_OTHER_MONTHS",
-    "ASKHAVA_FLAG_LAPSED_PICKS",
-    "ASKHAVA_FLAG_REPEAT_REQUESTS",
-    "ASKHAVA_FLAG_WINDOW_DAYS",
+    "LAFTLY_FLAG_CROWDED_BUSINESSES",
+    "LAFTLY_FLAG_CROWDED_MEDIAN_QUOTES",
+    "LAFTLY_FLAG_NO_OR_OTHER_PERCENT",
+    "LAFTLY_FLAG_NO_OR_OTHER_MONTHS",
+    "LAFTLY_FLAG_LAPSED_PICKS",
+    "LAFTLY_FLAG_REPEAT_REQUESTS",
+    "LAFTLY_FLAG_WINDOW_DAYS",
 ];
 
 /// Key prefixes that only a live vendor account issues (SEC-002).
@@ -262,7 +262,7 @@ const DEFAULT_SET_ASIDE_BASIS_POINTS: u16 = 860;
 const DEFAULT_REQUEST_TIMEOUT_SECS: u64 = 60;
 /// WEB-028's default threshold: 50 requests with a card sent (D-468).
 const DEFAULT_HOME_NUMBERS_MIN_JOBS: u32 = 50;
-/// OPS-009's default spot-check cadence in days (`ASKHAVA_SPOT_CHECK_EVERY_DAYS`, D-4280, D-4625).
+/// OPS-009's default spot-check cadence in days (`LAFTLY_SPOT_CHECK_EVERY_DAYS`, D-4280, D-4625).
 pub const DEFAULT_SPOT_CHECK_EVERY_DAYS: u32 = 30;
 /// OPS-040's default golden-set target: 90% of rows reach the right job type with no human (D-395).
 pub const DEFAULT_GOLDEN_TARGET_PERCENT: u32 = 90;
@@ -270,45 +270,45 @@ pub const DEFAULT_GOLDEN_TARGET_PERCENT: u32 = 90;
 /// in whole percent, hours, dollars, minutes or counts as each key names; a missing key takes its
 /// default (T621, D-4280, D-4448). `portals::api::ScorecardLines::from_pairs` reads them by key.
 const SCORECARD_DEFAULTS: [(&str, u32); 39] = [
-    ("ASKHAVA_SCORECARD_QUOTED_24H_GO", 70),
-    ("ASKHAVA_SCORECARD_QUOTED_24H_STOP", 50),
-    ("ASKHAVA_SCORECARD_TWO_QUOTES_24H_GO", 60),
-    ("ASKHAVA_SCORECARD_TWO_QUOTES_24H_STOP", 30),
-    ("ASKHAVA_SCORECARD_P75_FIRST_QUOTE_HOURS_GO", 12),
-    ("ASKHAVA_SCORECARD_P75_FIRST_QUOTE_HOURS_STOP", 24),
-    ("ASKHAVA_SCORECARD_MEDIAN_FIRST_QUOTE_HOURS_GO", 4),
-    ("ASKHAVA_SCORECARD_MEDIAN_FIRST_QUOTE_HOURS_STOP", 12),
-    ("ASKHAVA_SCORECARD_PICKS_PER_QUOTED_GO", 40),
-    ("ASKHAVA_SCORECARD_PICKS_PER_QUOTED_STOP", 25),
-    ("ASKHAVA_SCORECARD_PICKS_CONFIRMED_GO", 85),
-    ("ASKHAVA_SCORECARD_PICKS_CONFIRMED_STOP", 75),
-    ("ASKHAVA_SCORECARD_AVERAGE_FEE_DOLLARS_GO", 50),
-    ("ASKHAVA_SCORECARD_AVERAGE_FEE_DOLLARS_STOP", 35),
-    ("ASKHAVA_SCORECARD_FREE_SHARE_GO", 20),
-    ("ASKHAVA_SCORECARD_FREE_SHARE_STOP", 40),
-    ("ASKHAVA_SCORECARD_REQUESTS_PER_WEEK_GO", 15),
-    ("ASKHAVA_SCORECARD_REQUESTS_PER_WEEK_STOP", 6),
-    ("ASKHAVA_SCORECARD_PAID_INTROS_MONTH_GO", 15),
-    ("ASKHAVA_SCORECARD_PAID_INTROS_MONTH_STOP", 5),
-    ("ASKHAVA_SCORECARD_NET_PER_INTRO_DOLLARS_GO", 40),
-    ("ASKHAVA_SCORECARD_NET_PER_INTRO_DOLLARS_STOP", 28),
-    ("ASKHAVA_SCORECARD_INTAKE_CARD_STEP_GO", 80),
-    ("ASKHAVA_SCORECARD_INTAKE_CARD_STEP_STOP", 60),
-    ("ASKHAVA_SCORECARD_SIGNUPS_ACTIVE_15MIN_GO", 70),
-    ("ASKHAVA_SCORECARD_SIGNUPS_ACTIVE_15MIN_STOP", 40),
-    ("ASKHAVA_SCORECARD_REFUNDS_GO", 10),
-    ("ASKHAVA_SCORECARD_REFUNDS_STOP", 20),
-    ("ASKHAVA_SCORECARD_BANK_DISPUTES_GO", 1),
-    ("ASKHAVA_SCORECARD_BANK_DISPUTES_STOP", 2),
-    ("ASKHAVA_SCORECARD_PAYING_AGAIN_60D_GO", 50),
-    ("ASKHAVA_SCORECARD_PAYING_AGAIN_60D_STOP", 30),
-    ("ASKHAVA_SCORECARD_MINUTES_PER_INTRO_GO", 20),
-    ("ASKHAVA_SCORECARD_MINUTES_PER_INTRO_STOP", 45),
-    ("ASKHAVA_SCORECARD_COMPLAINTS_PER_20_GO", 1),
-    ("ASKHAVA_SCORECARD_COMPLAINTS_PER_20_STOP", 2),
-    ("ASKHAVA_SCORECARD_LADDER_PILOT", 15),
-    ("ASKHAVA_SCORECARD_LADDER_20K", 50),
-    ("ASKHAVA_SCORECARD_LADDER_50K", 115),
+    ("LAFTLY_SCORECARD_QUOTED_24H_GO", 70),
+    ("LAFTLY_SCORECARD_QUOTED_24H_STOP", 50),
+    ("LAFTLY_SCORECARD_TWO_QUOTES_24H_GO", 60),
+    ("LAFTLY_SCORECARD_TWO_QUOTES_24H_STOP", 30),
+    ("LAFTLY_SCORECARD_P75_FIRST_QUOTE_HOURS_GO", 12),
+    ("LAFTLY_SCORECARD_P75_FIRST_QUOTE_HOURS_STOP", 24),
+    ("LAFTLY_SCORECARD_MEDIAN_FIRST_QUOTE_HOURS_GO", 4),
+    ("LAFTLY_SCORECARD_MEDIAN_FIRST_QUOTE_HOURS_STOP", 12),
+    ("LAFTLY_SCORECARD_PICKS_PER_QUOTED_GO", 40),
+    ("LAFTLY_SCORECARD_PICKS_PER_QUOTED_STOP", 25),
+    ("LAFTLY_SCORECARD_PICKS_CONFIRMED_GO", 85),
+    ("LAFTLY_SCORECARD_PICKS_CONFIRMED_STOP", 75),
+    ("LAFTLY_SCORECARD_AVERAGE_FEE_DOLLARS_GO", 50),
+    ("LAFTLY_SCORECARD_AVERAGE_FEE_DOLLARS_STOP", 35),
+    ("LAFTLY_SCORECARD_FREE_SHARE_GO", 20),
+    ("LAFTLY_SCORECARD_FREE_SHARE_STOP", 40),
+    ("LAFTLY_SCORECARD_REQUESTS_PER_WEEK_GO", 15),
+    ("LAFTLY_SCORECARD_REQUESTS_PER_WEEK_STOP", 6),
+    ("LAFTLY_SCORECARD_PAID_INTROS_MONTH_GO", 15),
+    ("LAFTLY_SCORECARD_PAID_INTROS_MONTH_STOP", 5),
+    ("LAFTLY_SCORECARD_NET_PER_INTRO_DOLLARS_GO", 40),
+    ("LAFTLY_SCORECARD_NET_PER_INTRO_DOLLARS_STOP", 28),
+    ("LAFTLY_SCORECARD_INTAKE_CARD_STEP_GO", 80),
+    ("LAFTLY_SCORECARD_INTAKE_CARD_STEP_STOP", 60),
+    ("LAFTLY_SCORECARD_SIGNUPS_ACTIVE_15MIN_GO", 70),
+    ("LAFTLY_SCORECARD_SIGNUPS_ACTIVE_15MIN_STOP", 40),
+    ("LAFTLY_SCORECARD_REFUNDS_GO", 10),
+    ("LAFTLY_SCORECARD_REFUNDS_STOP", 20),
+    ("LAFTLY_SCORECARD_BANK_DISPUTES_GO", 1),
+    ("LAFTLY_SCORECARD_BANK_DISPUTES_STOP", 2),
+    ("LAFTLY_SCORECARD_PAYING_AGAIN_60D_GO", 50),
+    ("LAFTLY_SCORECARD_PAYING_AGAIN_60D_STOP", 30),
+    ("LAFTLY_SCORECARD_MINUTES_PER_INTRO_GO", 20),
+    ("LAFTLY_SCORECARD_MINUTES_PER_INTRO_STOP", 45),
+    ("LAFTLY_SCORECARD_COMPLAINTS_PER_20_GO", 1),
+    ("LAFTLY_SCORECARD_COMPLAINTS_PER_20_STOP", 2),
+    ("LAFTLY_SCORECARD_LADDER_PILOT", 15),
+    ("LAFTLY_SCORECARD_LADDER_20K", 50),
+    ("LAFTLY_SCORECARD_LADDER_50K", 115),
 ];
 
 /// Why startup refused the settings. Each variant names a key, never its value (SEC-001).
@@ -320,7 +320,7 @@ pub enum SettingsError {
     /// A key's value does not parse.
     #[error("setting {0} has an invalid value")]
     Invalid(&'static str),
-    /// An `ASKHAVA_*` key no field reads (a typo, or a key from a removed feature).
+    /// An `LAFTLY_*` key no field reads (a typo, or a key from a removed feature).
     #[error("unknown setting {0}")]
     Unknown(String),
     /// A live vendor key outside the live environment (SEC-002).
@@ -365,7 +365,7 @@ impl Environment {
         }
     }
 
-    /// The lower-case name, as written in `ASKHAVA_APP_ENV` and sent to Sentry.
+    /// The lower-case name, as written in `LAFTLY_APP_ENV` and sent to Sentry.
     #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
@@ -395,10 +395,10 @@ impl Vendor {
 
     fn key(self) -> &'static str {
         match self {
-            Self::Twilio => "ASKHAVA_TWILIO_ACCOUNT_SID",
-            Self::Stripe => "ASKHAVA_STRIPE_ACCOUNT_ID",
-            Self::Resend => "ASKHAVA_RESEND_DOMAIN",
-            Self::Storage => "ASKHAVA_STORAGE_BUCKET",
+            Self::Twilio => "LAFTLY_TWILIO_ACCOUNT_SID",
+            Self::Stripe => "LAFTLY_STRIPE_ACCOUNT_ID",
+            Self::Resend => "LAFTLY_RESEND_DOMAIN",
+            Self::Storage => "LAFTLY_STORAGE_BUCKET",
         }
     }
 
@@ -413,7 +413,7 @@ impl Vendor {
 }
 
 /// One environment's account identifiers, from a list such as
-/// `twilio:AC1,stripe:acct_1,resend:mail.example.com,bucket:askhava-test` (SEC-036).
+/// `twilio:AC1,stripe:acct_1,resend:mail.example.com,bucket:laftly-test` (SEC-036).
 /// Entries are held, and looked up, in [`normalise_id`] form, so a stray space
 /// or a case change cannot carry an identifier past the other list.
 #[derive(Debug, Default)]
@@ -489,7 +489,7 @@ pub struct Settings {
 }
 
 /// The owner portal's monthly-review flag numbers (OPS-027, OPS-031, OPS-034; D-284, D-464,
-/// D-251; T524); a flag changes nothing. Each `ASKHAVA_FLAG_*` key's default is its field's.
+/// D-251; T524); a flag changes nothing. Each `LAFTLY_FLAG_*` key's default is its field's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OwnerFlagLimits {
     /// OPS-027: the active businesses a crowded trade has at least (5).
@@ -527,7 +527,7 @@ impl Settings {
     ///
     /// # Errors
     ///
-    /// Refuses an unknown `ASKHAVA_*` key, a missing or invalid value, a live
+    /// Refuses an unknown `LAFTLY_*` key, a missing or invalid value, a live
     /// key outside live or a test key in live, and a vendor account identifier
     /// off this environment's allow-list or on the other's.
     pub fn from_pairs<I>(pairs: I) -> Result<Self, SettingsError>
@@ -592,13 +592,13 @@ impl Settings {
         self.environment
     }
 
-    /// The app role's database URL (`ASKHAVA_DATABASE_URL`), a secret.
+    /// The app role's database URL (`LAFTLY_DATABASE_URL`), a secret.
     #[must_use]
     pub fn database_url(&self) -> &SecretString {
         &self.database_url
     }
 
-    /// The migration role's database URL (`ASKHAVA_MIGRATION_DATABASE_URL`), a secret set only
+    /// The migration role's database URL (`LAFTLY_MIGRATION_DATABASE_URL`), a secret set only
     /// on the `migrate` service and read only by `server migrate` (D-092, SEC-052).
     ///
     /// # Errors
@@ -610,19 +610,19 @@ impl Settings {
             .ok_or(SettingsError::Missing(MIGRATION_DATABASE_URL))
     }
 
-    /// The pool's `max_connections` per process (`ASKHAVA_DB_POOL_MAX`, 1 to 100, default 10).
+    /// The pool's `max_connections` per process (`LAFTLY_DB_POOL_MAX`, 1 to 100, default 10).
     #[must_use]
     pub fn db_pool_max(&self) -> u32 {
         self.db_pool_max
     }
 
-    /// The lowest log level written (`ASKHAVA_LOG_LEVEL`, default `info`).
+    /// The lowest log level written (`LAFTLY_LOG_LEVEL`, default `info`).
     #[must_use]
     pub fn log_level(&self) -> tracing::Level {
         self.log_level
     }
 
-    /// The Sentry DSN (`ASKHAVA_SENTRY_DSN`); Sentry is off without one (PRIV-017).
+    /// The Sentry DSN (`LAFTLY_SENTRY_DSN`); Sentry is off without one (PRIV-017).
     #[must_use]
     pub fn sentry_dsn(&self) -> Option<&SecretString> {
         self.sentry_dsn.as_ref()
@@ -640,7 +640,7 @@ impl Settings {
         self.accounts.get(&vendor).map(String::as_str)
     }
 
-    /// The app's public origin (`ASKHAVA_PUBLIC_BASE_URL`), without a trailing slash: Twilio
+    /// The app's public origin (`LAFTLY_PUBLIC_BASE_URL`), without a trailing slash: Twilio
     /// signs the full URL it posted to, so each webhook's URL is this plus the route path and
     /// query (SEC-016, D-1216). `None` while unset; never hard-coded.
     #[must_use]
@@ -649,7 +649,7 @@ impl Settings {
     }
 
     /// The security-event rows stored per minute per (kind, client address, route) and per
-    /// (kind, route) (`ASKHAVA_SECURITY_EVENTS_PER_MINUTE`, a whole number above 0; unset is
+    /// (kind, route) (`LAFTLY_SECURITY_EVENTS_PER_MINUTE`, a whole number above 0; unset is
     /// `None`). `portals::api::configure_security_events` raises a value below its alert
     /// threshold to it (T319, SEC-048, D-2207).
     #[must_use]
@@ -657,7 +657,7 @@ impl Settings {
         self.security_events_per_minute
     }
 
-    /// The web process's whole-request time limit in seconds (`ASKHAVA_REQUEST_TIMEOUT_SECS`, a
+    /// The web process's whole-request time limit in seconds (`LAFTLY_REQUEST_TIMEOUT_SECS`, a
     /// whole number from 10 to 300, default 60), longer than a handler's longest chain of bounded
     /// vendor calls (T286, D-1870, FEE-037).
     #[must_use]
@@ -665,7 +665,7 @@ impl Settings {
         self.request_timeout_secs
     }
 
-    /// The email footer's postal line (`ASKHAVA_POSTAL_ADDRESS`, trimmed): a P.O. box or private
+    /// The email footer's postal line (`LAFTLY_POSTAL_ADDRESS`, trimmed): a P.O. box or private
     /// mailbox, checked by `messaging::api::PostalAddress` where a sender is built (SEC-028,
     /// D-3095).
     ///
@@ -678,7 +678,7 @@ impl Settings {
             .ok_or(SettingsError::Missing(POSTAL_ADDRESS))
     }
 
-    /// The folder of built browser files, one `<crate>/` folder each (`ASKHAVA_STATIC_DIR`,
+    /// The folder of built browser files, one `<crate>/` folder each (`LAFTLY_STATIC_DIR`,
     /// trimmed), that `server` serves at `/static/<crate>/`; `None` while unset, when `server`
     /// picks the image's folder in test and live and the repository's `app/<crate>/static/` in
     /// dev and CI (PICK-009, A11Y-033, T362, D-2633).
@@ -687,7 +687,7 @@ impl Settings {
         self.static_dir.as_deref()
     }
 
-    /// The license lists' and records' base URL (`ASKHAVA_LICENSE_BASE_URL`, checked by
+    /// The license lists' and records' base URL (`LAFTLY_LICENSE_BASE_URL`, checked by
     /// [`check_base_url`]): `file://` fixtures or the public lists (SEC-032, D-2954). Optional
     /// here; the composition that builds the license source requires it in `test` and `live`, and
     /// in `ci` and `dev` its absence makes every sign-up record read unreadable.
@@ -696,14 +696,14 @@ impl Settings {
         self.license_base_url.as_deref()
     }
 
-    /// The Laftly main number (`ASKHAVA_MAIN_NUMBER`, E.164, trimmed), which the safety voice call
+    /// The Laftly main number (`LAFTLY_MAIN_NUMBER`, E.164, trimmed), which the safety voice call
     /// reads as its callback number and must not call from (CALL-022, D-3134); `None` while unset.
     #[must_use]
     pub fn main_number(&self) -> Option<&str> {
         self.main_number.as_deref()
     }
 
-    /// The business line's own sending number (`ASKHAVA_BUSINESS_NUMBER`, E.164, trimmed), the
+    /// The business line's own sending number (`LAFTLY_BUSINESS_NUMBER`, E.164, trimmed), the
     /// only number business texts go from (TXT-035, D-3881); `None` while unset, and then business
     /// texting counts as off whatever the stored switch says.
     #[must_use]
@@ -711,14 +711,14 @@ impl Settings {
         self.business_number.as_deref()
     }
 
-    /// Casey's own phone (`ASKHAVA_OWNER_PHONE`, E.164, trimmed, a secret never logged), which the
+    /// Casey's own phone (`LAFTLY_OWNER_PHONE`, E.164, trimmed, a secret never logged), which the
     /// owner calls dial (OPS-028, OPS-035, D-3890); `None` while unset.
     #[must_use]
     pub fn owner_phone(&self) -> Option<&SecretString> {
         self.owner_phone.as_ref()
     }
 
-    /// The nightly export's recipient public key (`ASKHAVA_EXPORT_RECIPIENT`, an X25519 `age1...`
+    /// The nightly export's recipient public key (`LAFTLY_EXPORT_RECIPIENT`, an X25519 `age1...`
     /// recipient, trimmed); its private half never sits on the host (PRIV-024, D-4707).
     ///
     /// # Errors
@@ -731,7 +731,7 @@ impl Settings {
             .ok_or(SettingsError::Missing(EXPORT_RECIPIENT))
     }
 
-    /// The `askhava_backup` role's database URL (`ASKHAVA_BACKUP_DATABASE_URL`), a secret set on
+    /// The `laftly_backup` role's database URL (`LAFTLY_BACKUP_DATABASE_URL`), a secret set on
     /// the `worker` service only and read only by the nightly export (OPS-051, SEC-052, D-4293).
     ///
     /// # Errors
@@ -744,7 +744,7 @@ impl Settings {
             .ok_or(SettingsError::Missing(BACKUP_DATABASE_URL))
     }
 
-    /// The throwaway PostgreSQL service's admin URL (`ASKHAVA_RESTORE_ADMIN_URL`), a secret set on
+    /// The throwaway PostgreSQL service's admin URL (`LAFTLY_RESTORE_ADMIN_URL`), a secret set on
     /// the `worker` service only and read only by the monthly test restore; never the live
     /// database (OPS-013, OPS-051, SEC-052, D-4293).
     ///
@@ -757,7 +757,7 @@ impl Settings {
             .ok_or(SettingsError::Missing(RESTORE_ADMIN_URL))
     }
 
-    /// Stripe's publishable key (`ASKHAVA_STRIPE_PUBLISHABLE_KEY`, trimmed, `pk_test_` or
+    /// Stripe's publishable key (`LAFTLY_STRIPE_PUBLISHABLE_KEY`, trimmed, `pk_test_` or
     /// `pk_live_`), public by design: the Confirm page hands it to the browser's card form. The
     /// marker check refuses a `pk_test_` key in live and a `pk_live_` key outside it (SEC-002).
     /// Optional here; the composition that builds the Confirm page's card form requires it in
@@ -767,7 +767,7 @@ impl Settings {
         self.stripe_publishable_key.as_deref()
     }
 
-    /// The Gate C launch instant (`ASKHAVA_LAUNCH_DATE`, RFC 3339) the free first win's 90-day
+    /// The Gate C launch instant (`LAFTLY_LAUNCH_DATE`, RFC 3339) the free first win's 90-day
     /// join window counts from (FEE-012, D-019). Optional here; the composition that builds the
     /// Confirm page requires it in test and live (D-3813).
     #[must_use]
@@ -775,7 +775,7 @@ impl Settings {
         self.launch_date
     }
 
-    /// FEE-046's sales-tax set-aside in basis points (`ASKHAVA_SALES_TAX_SET_ASIDE_BASIS_POINTS`,
+    /// FEE-046's sales-tax set-aside in basis points (`LAFTLY_SALES_TAX_SET_ASIDE_BASIS_POINTS`,
     /// 0 to 10,000, default 860, that is 8.6%), the rate OPS-039's net per paid introduction
     /// subtracts (D-3844).
     #[must_use]
@@ -783,27 +783,27 @@ impl Settings {
         self.set_aside_basis_points
     }
 
-    /// WEB-028's threshold (`ASKHAVA_HOME_NUMBERS_MIN_JOBS`, a whole number above 0, default 50):
+    /// WEB-028's threshold (`LAFTLY_HOME_NUMBERS_MIN_JOBS`, a whole number above 0, default 50):
     /// the home page shows its numbers only once this many requests have had a card sent (D-468).
     #[must_use]
     pub fn home_numbers_min_jobs(&self) -> u32 {
         self.home_numbers_min_jobs
     }
 
-    /// OPS-027, OPS-031, OPS-034: the owner flags' numbers (`ASKHAVA_FLAG_*`, T524).
+    /// OPS-027, OPS-031, OPS-034: the owner flags' numbers (`LAFTLY_FLAG_*`, T524).
     #[must_use]
     pub fn owner_flag_limits(&self) -> OwnerFlagLimits {
         self.owner_flags
     }
 
-    /// OPS-009's spot-check cadence (`ASKHAVA_SPOT_CHECK_EVERY_DAYS`), 1 through
+    /// OPS-009's spot-check cadence (`LAFTLY_SPOT_CHECK_EVERY_DAYS`), 1 through
     /// [`MAX_SPOT_CHECK_EVERY_DAYS`], default [`DEFAULT_SPOT_CHECK_EVERY_DAYS`] (D-4625).
     #[must_use]
     pub fn spot_check_every_days(&self) -> u32 {
         self.owner_reports.0
     }
 
-    /// OPS-040's golden-set target (`ASKHAVA_GOLDEN_TARGET_PERCENT`, a whole percent from 1 to 100,
+    /// OPS-040's golden-set target (`LAFTLY_GOLDEN_TARGET_PERCENT`, a whole percent from 1 to 100,
     /// default [`DEFAULT_GOLDEN_TARGET_PERCENT`]) for the intake accuracy report (T434, D-3890).
     #[must_use]
     pub fn golden_target_percent(&self) -> u32 {
@@ -811,7 +811,7 @@ impl Settings {
     }
 
     /// OPS-039's go and stop lines and D-458's ladder as `(key, value)` pairs, every
-    /// `ASKHAVA_SCORECARD_*` key once, its `docs/PREBUILD.md` default when unset (T621, D-4448).
+    /// `LAFTLY_SCORECARD_*` key once, its `docs/PREBUILD.md` default when unset (T621, D-4448).
     pub fn scorecard_lines(&self) -> impl Iterator<Item = (&'static str, u32)> + '_ {
         SCORECARD_DEFAULTS
             .iter()
@@ -828,8 +828,8 @@ impl Settings {
     /// FEE-046's default set-aside in basis points (860), for a caller with no `Settings` (T305).
     pub const DEFAULT_SET_ASIDE_BASIS_POINTS: u16 = DEFAULT_SET_ASIDE_BASIS_POINTS;
 
-    /// OPS-047's pushed trades (`ASKHAVA_PILOT_PUSHED_TRADES`, comma-separated category code
-    /// names, each trimmed, empty ones dropped; default none), outside the `ASKHAVA_SCORECARD_*`
+    /// OPS-047's pushed trades (`LAFTLY_PILOT_PUSHED_TRADES`, comma-separated category code
+    /// names, each trimmed, empty ones dropped; default none), outside the `LAFTLY_SCORECARD_*`
     /// family (T305, D-5318, D-5319).
     #[must_use]
     pub fn pilot_pushed_trades(&self) -> &[String] {
@@ -837,7 +837,7 @@ impl Settings {
     }
 
     /// WEB-021, WEB-022: the link to the LLC's public record on the Arizona Corporation Commission
-    /// site (`ASKHAVA_LLC_RECORD_URL`, trimmed); `None` while unset, and the "Who runs" block
+    /// site (`LAFTLY_LLC_RECORD_URL`, trimmed); `None` while unset, and the "Who runs" block
     /// leaves it out (D-3890).
     #[must_use]
     pub fn llc_record_url(&self) -> Option<&str> {
@@ -845,7 +845,7 @@ impl Settings {
     }
 
     /// WEB-021, WEB-022: the Lake Havasu City business license number
-    /// (`ASKHAVA_CITY_BUSINESS_LICENSE_NUMBER`, trimmed); `None` while unset, and the "Who runs"
+    /// (`LAFTLY_CITY_BUSINESS_LICENSE_NUMBER`, trimmed); `None` while unset, and the "Who runs"
     /// block leaves it out (D-3890).
     #[must_use]
     pub fn city_business_license_number(&self) -> Option<&str> {
@@ -853,14 +853,14 @@ impl Settings {
     }
 
     /// WEB-020, D-3880: the city business-license guide's cost, time and link, in that order
-    /// (`ASKHAVA_CITY_LICENSE_COST`, `ASKHAVA_CITY_LICENSE_TIME`, `ASKHAVA_CITY_LICENSE_URL`,
+    /// (`LAFTLY_CITY_LICENSE_COST`, `LAFTLY_CITY_LICENSE_TIME`, `LAFTLY_CITY_LICENSE_URL`,
     /// trimmed); each `None` while unset, and the business page leaves that part out.
     #[must_use]
     pub fn city_license_guide(&self) -> [Option<&str>; 3] {
         self.city_guide.each_ref().map(Option::as_deref)
     }
 
-    /// OPS-052, D-4280: the database volume's size in bytes (`ASKHAVA_DB_VOLUME_BYTES`, a whole
+    /// OPS-052, D-4280: the database volume's size in bytes (`LAFTLY_DB_VOLUME_BYTES`, a whole
     /// number above 0); `None` while unset. Never required here: `server`'s `watch_checks`
     /// registration refuses a missing one in test and live (T525).
     #[must_use]
@@ -932,7 +932,7 @@ fn license_base_url(
     Ok(raw)
 }
 
-/// `ASKHAVA_PUBLIC_BASE_URL`, if set: an `http` or `https` origin passing [`check_base_url`]
+/// `LAFTLY_PUBLIC_BASE_URL`, if set: an `http` or `https` origin passing [`check_base_url`]
 /// (`https` to a non-local host in live), with no path, query or fragment; a trailing slash is
 /// dropped. The routes are served at the root and Twilio signs this base plus the route path, so a
 /// path here would break every signature check (SEC-016, D-2208).
@@ -1122,7 +1122,7 @@ fn per_minute(raw: Option<String>) -> Result<Option<u32>, SettingsError> {
     }
 }
 
-/// CALL-022: `ASKHAVA_MAIN_NUMBER`, if set, is `+` and 8 to 15 digits, the first not 0 (E.164);
+/// CALL-022: `LAFTLY_MAIN_NUMBER`, if set, is `+` and 8 to 15 digits, the first not 0 (E.164);
 /// a bad value is refused by key only.
 fn main_number(raw: Option<String>) -> Result<Option<String>, SettingsError> {
     e164(raw, MAIN_NUMBER)
@@ -1223,19 +1223,19 @@ fn owner_flags(raw: &mut HashMap<&'static str, String>) -> Result<OwnerFlagLimit
     let d = OwnerFlagLimits::default();
     let mut key = |k: &'static str, default: u32| above_zero(raw, k, default);
     let limits = OwnerFlagLimits {
-        crowded_businesses: key("ASKHAVA_FLAG_CROWDED_BUSINESSES", d.crowded_businesses)?,
+        crowded_businesses: key("LAFTLY_FLAG_CROWDED_BUSINESSES", d.crowded_businesses)?,
         crowded_median_quotes: key(
-            "ASKHAVA_FLAG_CROWDED_MEDIAN_QUOTES",
+            "LAFTLY_FLAG_CROWDED_MEDIAN_QUOTES",
             d.crowded_median_quotes,
         )?,
-        no_or_other_percent: key("ASKHAVA_FLAG_NO_OR_OTHER_PERCENT", d.no_or_other_percent)?,
-        no_or_other_months: key("ASKHAVA_FLAG_NO_OR_OTHER_MONTHS", d.no_or_other_months)?,
-        lapsed_picks: key("ASKHAVA_FLAG_LAPSED_PICKS", d.lapsed_picks)?,
-        repeat_requests: key("ASKHAVA_FLAG_REPEAT_REQUESTS", d.repeat_requests)?,
-        window_days: key("ASKHAVA_FLAG_WINDOW_DAYS", d.window_days)?,
+        no_or_other_percent: key("LAFTLY_FLAG_NO_OR_OTHER_PERCENT", d.no_or_other_percent)?,
+        no_or_other_months: key("LAFTLY_FLAG_NO_OR_OTHER_MONTHS", d.no_or_other_months)?,
+        lapsed_picks: key("LAFTLY_FLAG_LAPSED_PICKS", d.lapsed_picks)?,
+        repeat_requests: key("LAFTLY_FLAG_REPEAT_REQUESTS", d.repeat_requests)?,
+        window_days: key("LAFTLY_FLAG_WINDOW_DAYS", d.window_days)?,
     };
     if limits.no_or_other_percent > 100 {
-        return Err(SettingsError::Invalid("ASKHAVA_FLAG_NO_OR_OTHER_PERCENT"));
+        return Err(SettingsError::Invalid("LAFTLY_FLAG_NO_OR_OTHER_PERCENT"));
     }
     Ok(limits)
 }
