@@ -332,12 +332,8 @@ impl ChatKeys for ChatParts {
         let retry = page_retry(&mut tx, request, id).await?;
         let msg = page_message(id, contact, &read.words, self.clock.now());
         if retry == PageRetry::Waiting {
-            let mut page = committed(request);
-            if let Some(hand) = overdue_page(&mut tx, (request, session), &msg).await? {
-                let shown = apply_page(&mut tx, (session, vault), &hand, (None, intake)).await?;
-                page.replies = shown.unwrap_or_default();
-                tx.commit().await.map_err(|_| IntakeError::Database)?;
-            }
+            let page = waiting_page(&mut tx, (session, vault), (request, &msg), intake).await?;
+            tx.commit().await.map_err(|_| IntakeError::Database)?;
             return Ok(Some(render(&read.words, &page)?));
         }
         let input = (&msg, RawReply { raw, vault }, &self.secret);
@@ -422,6 +418,22 @@ impl ChatParts {
         tx.commit().await.map_err(|_| IntakeError::Database)?;
         Ok(replies)
     }
+}
+
+/// INT-021, D-7308, D-7602: the page a retried `POST` gets while its hand-off waits: [`committed`],
+/// with the step taken with the AI off once that hand-off is overdue.
+async fn waiting_page(
+    tx: &mut PgConnection,
+    (session, vault): (Uuid, &Vault),
+    (request, msg): (Uuid, &TextIn<'_>),
+    intake: IntakeSettings,
+) -> Result<WebTurn, IntakeError> {
+    let mut page = committed(request);
+    if let Some(hand) = overdue_page(tx, (request, session), msg).await? {
+        let shown = apply_page(tx, (session, vault), &hand, (None, intake)).await?;
+        page.replies = shown.unwrap_or_default();
+    }
+    Ok(page)
 }
 
 /// D-7308: the page a retried `POST` gets while its hand-off waits: her words and nothing new,
