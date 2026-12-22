@@ -11,7 +11,7 @@ kind: question | approval | gate | blocked | info
 <markdown body>
 ```
 
-- `id`: letters, digits, `.`, `_`, `-`. Reusing an id adds a comment to the existing issue (reopening it if closed) instead of opening a new one. The issue carries the hidden marker `<!-- outbox-id: <id> -->`.
+- `id`: letters, digits, `.`, `_`, `-`. Reusing an id adds a comment to the existing issue (reopening it if closed) instead of opening a new one, and the newer file replaces the older one in `outbox/sent/`. When the open issue already ends with exactly this message, no comment is added. The issue carries the hidden marker `<!-- outbox-id: <id> -->`.
 - `title`: the issue title (may contain colons).
 - `kind`: one of `question`, `approval`, `gate`, `blocked`, `info`.
 - A file that fails to parse stays in `outbox/` and fails the workflow run.

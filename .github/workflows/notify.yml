@@ -71,6 +71,17 @@ jobs:
               return meta, body.strip("\n")
 
 
+          def tidy(text):
+              return text.replace("\r\n", "\n").strip()
+
+
+          def last_word(num):
+              # The newest text on the issue: its last comment, or its body when it has none.
+              seen = json.loads(gh("issue", "view", num, "--json", "body,comments"))
+              said = [seen.get("body")] + [c.get("body") for c in seen.get("comments") or []]
+              return tidy(said[-1] or "")
+
+
           issues = json.loads(gh("issue", "list", "--label", "owner", "--state", "all",
                                  "--limit", "1000", "--json", "number,state,body") or "[]")
           failed = False
@@ -86,10 +97,14 @@ jobs:
                   found = [i for i in issues if marker in (i.get("body") or "")]
                   if found:
                       num = str(found[0]["number"])
-                      if found[0]["state"].upper() == "CLOSED":
-                          gh("issue", "reopen", num)
-                      gh("issue", "comment", num, "--body-file", tmp)
-                      print(f"{path}: commented on #{num}")
+                      closed = found[0]["state"].upper() == "CLOSED"
+                      if not closed and last_word(num) == tidy(text):
+                          print(f"{path}: #{num} already ends with this message; not repeated")
+                      else:
+                          if closed:
+                              gh("issue", "reopen", num)
+                          gh("issue", "comment", num, "--body-file", tmp)
+                          print(f"{path}: commented on #{num}")
                   else:
                       out = gh("issue", "create", "--label", "owner",
                                "--title", meta["title"], "--body-file", tmp)
@@ -97,7 +112,8 @@ jobs:
                       issues.append({"number": int(out.strip().rsplit("/", 1)[1]),
                                      "state": "OPEN", "body": text})
                   os.makedirs("outbox/sent", exist_ok=True)
-                  subprocess.run(["git", "mv", path, "outbox/sent/" + os.path.basename(path)], check=True)
+                  # -f: an id used again has an older copy in sent/, which the newer one replaces (D-7593)
+                  subprocess.run(["git", "mv", "-f", path, "outbox/sent/" + os.path.basename(path)], check=True)
               except Exception as e:  # keep going; the file stays in outbox/ for a retry
                   failed = True
                   print(f"::error::{path}: {e}")
