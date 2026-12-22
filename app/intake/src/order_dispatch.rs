@@ -84,6 +84,13 @@
 //! scrubbed words held under the request's own ID until the ZIP's turn keeps them for its job
 //! ([`keep_held_words`], D-5400).
 //!
+//! What the AI reads at step 5 (D-7601; INT-049, AI-028): a first text of more than two words
+//! naming no keyword trade is held the same way, any ZIP cut ([`read_first`]). The hand-off holds
+//! that description and the reply's words less any ZIP ([`named_trade`]), so a bare ZIP with
+//! nothing held makes no call. The hold becomes the job's kept words when the trade answer opens
+//! the job (LIC-017 reads them), and `models::close_request` deletes the hold
+//! of a request that opened no job.
+//!
 //! A ZIP reply, a trade answer, a "Which fits best?" reply, ALSO or SPLIT is never kept as words
 //! (INT-049). No words or ZIP are logged.
 
@@ -114,13 +121,13 @@ use crate::conversation::{ADDRESS_CONTACT, name_address_open, queue_text};
 use crate::emergency::{self, Hazard, Urgency};
 use crate::handlers::{PageReply, page_reply, queue_body, schedule_no_reply};
 use crate::matching::{
-    Candidates, FitStep, KeywordReading, Reading, candidates, job_types_of, keyword_reading,
-    starts_second, stored_job_types_of, trade_label,
+    Candidates, FitStep, KeywordReading, PairKind, Reading, candidates, job_types_of,
+    keyword_reading, pair_kind, starts_second, stored_job_types_of, trade_label,
 };
 use crate::models::{self, IntakeError, Warned};
 use crate::order::{
     BankTurn, CardIn, NEEDED_BY, TRADE_QUESTION_TEMPLATE, answer_day, bank_turn, choose_with_card,
-    keep_words, show_built_card, spanish_line,
+    keep_words, show_built_card, spanish_line, without_zip,
 };
 use crate::photos::{PhotoJob, confirmed_photos, photo_steps, picture_request};
 use crate::question_bank::starts_now;
@@ -741,7 +748,9 @@ async fn page_zip_again(
     sink.body(tx, request, template, &body).await
 }
 
-/// Shared first-message trade reading and description persistence.
+/// Shared first-message trade reading and description persistence. A text of more than two words
+/// that names no trade is held under the request's own ID with any ZIP cut, for step 5's reading
+/// (INT-007, INT-049, PRIV-008, D-7601).
 async fn read_first(
     tx: &mut PgConnection,
     (msg, conversation): (&TextIn<'_>, Uuid),
@@ -762,6 +771,11 @@ async fn read_first(
         keep_words(tx, (conversation, job), msg.inbox_id, (words, at)).await?;
     } else if !trades.is_empty() {
         keep_words(tx, (conversation, conversation), msg.inbox_id, (words, at)).await?;
+    } else {
+        let held = without_zip(words);
+        if opens_job(&held, false) {
+            keep_words(tx, (conversation, conversation), msg.inbox_id, (&held, at)).await?;
+        }
     }
     Ok(())
 }
@@ -878,8 +892,8 @@ pub(crate) async fn reply_step(
 }
 
 /// AI-029, INT-005, INT-043, INT-021, CON-009 (T299, D-2065): the handed-off reading step of
-/// `msg` in request `conversation`, run by `ai_turn` after the webhook committed, with the trade
-/// `ai_turn::read_trade` gives (the AI's) or the keyword reading. Like every entry outside the
+/// `msg` in request `conversation`, run by `ai_turn` after the webhook committed, with the pick
+/// `ai_turn::read_pick` gives (the AI's) or the keyword reading. Like every entry outside the
 /// webhook's transaction, after taking the lock it queues nothing, leaves the hand-off
 /// unclaimed and schedules the wait while a 911 text waits for SAFE or T856's guard refuses the
 /// request (as [`reply_step`]; after SAFE [`open_question_again`] asks it, D-7288); `None` when it took nothing (also when the hand-off was taken or
@@ -929,7 +943,7 @@ pub(crate) async fn ai_answer(
 /// homeowner lock it shows nothing new (`None`, the hand-off left unclaimed) while a 911 text
 /// waits for SAFE or when `ai_turn::page_stopped` says the session is age-stopped or opted out,
 /// nothing when the hand-off is taken or superseded, else claims it and shows step 5 for the page
-/// with the trade `ai_turn::read_trade` gives, then the open step as `page_steps` asks it.
+/// with the pick `ai_turn::read_pick` gives, then the open step as `page_steps` asks it.
 ///
 /// # Errors
 ///
@@ -1762,7 +1776,7 @@ async fn zip_answer<S: Seam>(
 /// request's own first job and its first `trade_reading` trade; a short first text that read a
 /// trade but opened no job opens it now, keyed with her new property, its held words kept as the
 /// job's ([`keep_held_words`], D-5400); with no trade read, this reply is read as the trade answer
-/// ([`trade_answer`]), else `trade_ask` is asked ([`ask_trade`]). "Which fits best?" comes first
+/// ([`named_trade`]), else `trade_ask` is asked ([`ask_trade`]). "Which fits best?" comes first
 /// when the candidates call for it ([`fit_turn`]); then the coverage is told, and an ALSO second
 /// job's right after it ([`tell_also`], D-4441); empty when nothing went.
 async fn trade_check<S: Seam>(
@@ -1785,15 +1799,14 @@ async fn trade_check<S: Seam>(
                 keep_held_words(tx, (conversation, job), at).await?,
             )
         }
-        (None, _)
-            if crate::ai_turn::hand_off(tx, msg, conversation, sink.page_session()).await? =>
-        {
-            return Ok(Vec::new());
+        (None, _) => {
+            let ids = (place.homeowner, conversation);
+            match named_trade(tx, msg, ids, sink.page_session()).await? {
+                Named::HandedOff => return Ok(Vec::new()),
+                Named::Trade(trade, job, words) => (trade, job, words),
+                Named::Nothing => return ask_trade(tx, sink, (msg, conversation), settings).await,
+            }
         }
-        (None, _) => match trade_answer(tx, msg, (place.homeowner, conversation)).await? {
-            Some((trade, job)) => (trade, job, msg.inbound.words.to_owned()),
-            None => return ask_trade(tx, sink, (msg, conversation), settings).await,
-        },
     };
     let request = (msg, conversation);
     let pairs = if waits(tx, conversation, &trade).await? {
@@ -2506,24 +2519,22 @@ async fn save_scope(
 }
 
 /// D-4602, D-105, D-102: `trade`'s candidates rebuilt from stored `pairs` by
-/// `matching::candidates`, each pair put back where `keyword_reading` of its own label puts it
-/// (a licensed-only label, a license-boundary job type, or a plain one); a label of `trade` its
-/// own reading does not name stands as a reading of it.
+/// `matching::candidates`, each pair put back where `matching::pair_kind` says the rules put it
+/// (licensed-only, license-boundary or plain); a label of `trade` no rule names stands as a
+/// reading of it.
 fn rebuilt(trade: &str, pairs: &[(String, String)]) -> Candidates {
     let mut kw = KeywordReading::default();
     let mut plain = Vec::new();
     for (t, j) in pairs {
-        let own = keyword_reading(j);
-        let same = |p: &&(&str, &str)| p.0 == t && p.1 == j;
-        if let Some(&p) = own.licensed_only.iter().find(same) {
-            kw.licensed_only.push(p);
-        } else if let Some(&p) = own.job_types.iter().find(same) {
-            kw.job_types.push(p);
-            if own.boundary.contains(&p) {
+        match pair_kind(t, j) {
+            PairKind::LicensedOnly(p) => kw.licensed_only.push(p),
+            PairKind::Boundary(p) => {
+                kw.job_types.push(p);
                 kw.boundary.push(p);
             }
-        } else if t == trade {
-            plain.push(j.as_str());
+            PairKind::Plain(p) => kw.job_types.push(p),
+            PairKind::Unknown if t == trade => plain.push(j.as_str()),
+            PairKind::Unknown => {}
         }
     }
     let read = Reading {
@@ -2576,8 +2587,8 @@ async fn final_pairs(
     Ok(rebuilt(trade, &pairs).job_types)
 }
 
-/// D-5400, PRIV-008, INT-007: on the ZIP's turn that opens a short first text's `job`, keeps the
-/// scrubbed words [`first_text`] held under the request's own ID as the job's description, keyed
+/// D-5400, D-7601, PRIV-008, INT-007: on the turn that opens the request's first `job`, keeps the
+/// scrubbed words [`read_first`] held under the request's own ID as the job's description, keyed
 /// with the request's first message (scrubbed again, as `order::keep_words` always does), and
 /// deletes the held row, in the same transaction. Returns the words; empty when none were held.
 async fn keep_held_words(
@@ -2603,19 +2614,68 @@ async fn keep_held_words(
     Ok(held)
 }
 
+/// What step 5's reading of a request with no trade came to ([`named_trade`]).
+enum Named {
+    /// The AI turn takes the step after the commit (AI-029).
+    HandedOff,
+    /// The trade, its new job and the words the coverage step reads.
+    Trade(String, Uuid, String),
+    /// No trade was named.
+    Nothing,
+}
+
+/// AI-029, AI-028, INT-049, LIC-017, PRIV-008 (D-5178, D-7601): step 5 with no trade read. The AI
+/// turn gets her held description and this reply, each with any ZIP cut; else the reply is read as
+/// the trade answer ([`trade_answer`]). When that opens the job, the held description becomes the
+/// job's kept words and the coverage step reads it with the reply, which is still never kept.
+async fn named_trade(
+    tx: &mut PgConnection,
+    msg: &TextIn<'_>,
+    (homeowner, conversation): (Uuid, Uuid),
+    session: Option<Uuid>,
+) -> Result<Named, IntakeError> {
+    let held = kept_words(tx, conversation).await?;
+    let text = step_words(&without_zip(&held), &without_zip(msg.inbound.words));
+    if crate::ai_turn::hand_off(tx, msg, (conversation, session), &text).await? {
+        return Ok(Named::HandedOff);
+    }
+    let Some((trade, job)) = trade_answer(tx, msg, (homeowner, conversation)).await? else {
+        return Ok(Named::Nothing);
+    };
+    let held = keep_held_words(tx, (conversation, job), msg.received_at).await?;
+    let words = step_words(&held, msg.inbound.words);
+    Ok(Named::Trade(trade, job, words))
+}
+
+/// D-7601: her `held` description and this turn's `reply` as one text: the reply alone when nothing
+/// is held or it already holds the description (the AI turn's text does), the description alone
+/// when the reply has no letter (a bare ZIP).
+fn step_words(held: &str, reply: &str) -> String {
+    if held.is_empty() || reply.contains(held) {
+        reply.to_owned()
+    } else if crate::ai_turn::has_letter(reply) {
+        format!("{held} {reply}")
+    } else {
+        held.to_owned()
+    }
+}
+
 /// INT-016, INT-043, INT-009, D-4441: her reply read as the trade answer; its first keyword trade
 /// opens the request's first job through [`open_job`], keyed with her newest property and with no
 /// INT-009 lookup (INT-007 governs a message's own words, not the order opening the job her answer
 /// named, so a one-word "plumbing" opens it too), then its `trade_reading` row and its keyword
 /// pairs ([`store_pairs`], codes only) are written; her words are never kept (D-4360, D-4441).
+/// INT-040, D-105, D-7596: a trade the AI is sure of comes before the keyword one, and its job type
+/// joins the stored pairs (`AiPick::pair`); the keyword pairs all stay.
 async fn trade_answer(
     tx: &mut PgConnection,
     msg: &TextIn<'_>,
     (homeowner, conversation): (Uuid, Uuid),
 ) -> Result<Option<(String, Uuid)>, IntakeError> {
     let reading = keyword_reading(msg.inbound.words);
-    let ai = crate::ai_turn::read_trade();
-    let Some(trade) = ai.as_deref().or_else(|| reading.trades.first().copied()) else {
+    let ai = crate::ai_turn::read_pick();
+    let read = ai.as_ref().map(|pick| pick.trade.as_str());
+    let Some(trade) = read.or_else(|| reading.trades.first().copied()) else {
         return Ok(None);
     };
     let at = msg.received_at;
@@ -2629,6 +2689,9 @@ async fn trade_answer(
     .await?;
     models::insert_plain(tx, conversation, (TRADE_READING, trade), at).await?;
     store_pairs(tx, conversation, &reading, at).await?;
+    if let Some(pair) = ai.as_ref().and_then(|pick| pick.pair(&reading)) {
+        write_pairs(tx, conversation, &[pair], at).await?;
+    }
     Ok(Some((trade.to_owned(), job)))
 }
 
@@ -3562,7 +3625,7 @@ mod tests {
     use sqlx::types::Uuid;
 
     use super::hold_911;
-    use super::{decode_pairs, replace_pairs, stored_pairs};
+    use super::{decode_pairs, replace_pairs, step_words, stored_pairs};
 
     thread_local! {
         /// Catalog label reads made by [`super::catalog_labels`] on this test thread (L-1786).
@@ -3579,6 +3642,30 @@ mod tests {
         CATALOG_LABEL_READS.with(|n| n.set(0));
         let got = decode_pairs(db, pair_rows(rows)).await.expect("decode");
         (got, CATALOG_LABEL_READS.with(std::cell::Cell::get))
+    }
+
+    /// TD-INT-22 (INT-049, AI-028, LIC-017, D-7601): her held description and this turn's reply as
+    /// one text, neither twice; a reply with no letter outside the scrubber's mark adds nothing.
+    #[test]
+    fn td_int_22_her_description_and_reply_are_one_text() {
+        for (held, reply, text) in [
+            ("", "movers", "movers"),
+            ("", "", ""),
+            ("bees in the wall", "", "bees in the wall"),
+            ("bees in the wall", "2 [removed]", "bees in the wall"),
+            (
+                "bees in the wall",
+                "a big nest",
+                "bees in the wall a big nest",
+            ),
+            (
+                "bees in the wall",
+                "bees in the wall a nest",
+                "bees in the wall a nest",
+            ),
+        ] {
+            assert_eq!(step_words(held, reply), text, "{held} + {reply}");
+        }
     }
 
     /// L-1786, D-4618: catalog-only fallback labels decode in stored order, licensed-only labels
@@ -3627,6 +3714,28 @@ mod tests {
         ];
         assert_eq!(pool, pair_rows(&expect));
         assert_eq!(reads, 2);
+    }
+
+    /// D-4602, D-105, D-7596: every enabled catalog pair, stored as a code as an AI reading's is,
+    /// reads back as itself and is then its trade's one candidate, whatever its label says alone
+    /// (the roof's "leak repair" is also plumbing's).
+    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    async fn every_catalog_pair_stays_its_trades_one_candidate(mut db: Db) {
+        askhava_catalog::api::load_embedded(&mut db)
+            .await
+            .expect("catalog");
+        let catalog = askhava_catalog::api::embedded().expect("catalog file");
+        for category in catalog.categories.iter().filter(|c| c.enabled) {
+            for label in &category.job_types {
+                let pair = [(category.id.clone(), label.clone())];
+                let code = super::label_code(&label.to_lowercase());
+                let (read, _) = decoded(&mut db, &[(&category.id, &code)]).await;
+                assert_eq!(read, pair);
+                let found = super::rebuilt(&category.id, &read);
+                assert_eq!(found.job_types, pair);
+                assert_eq!(found.which_fits, None, "{pair:?}");
+            }
+        }
     }
 
     /// Same-clock replacements do not resurrect another job's old or boundary candidates.

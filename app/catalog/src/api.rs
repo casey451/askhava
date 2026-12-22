@@ -14,7 +14,7 @@ use sqlx::PgConnection;
 use crate::{loader, markets, service};
 
 pub use crate::category_list::{CategoryList, CategoryListing, category_list, category_list_from};
-pub use crate::loader::{normalize, parse};
+pub use crate::loader::{embedded, normalize, parse};
 pub use crate::markets::{
     Centroid, MarketDef, MarketRefused, MarketTown, Markets, TownDef, is_zip, miles_between,
     parse_centroids, parse_markets,

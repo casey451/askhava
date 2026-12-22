@@ -401,7 +401,7 @@ def test_ai_reading_over_http_validates_against_the_schema(base: str) -> None:
     status, msg, _ = ask(base, READ)
     assert status == 200 and msg["type"] == "message" and msg["stop_reason"] == "end_turn"
     reading = ai.validate(json.loads(msg["content"][0]["text"]))
-    assert "rental" not in reading and reading["trade"] == "plumbing" and reading["urgent"] is True
+    assert "rental" not in reading and reading["trade"] == "plumbing_repair" and reading["urgent"] is True
     assert 0 <= reading["trade_confidence"] <= 1 and 0 <= reading["job_type_confidence"] <= 1
     assert ask(base, {**READ, "tools": [{"name": "send_text"}]})[1]["error"]["type"] == "invalid_request_error"
     assert call(base, "POST", "/anthropic/v1/messages/count_tokens", body=READ, **AI_HEADERS)[1]["input_tokens"] > 0
