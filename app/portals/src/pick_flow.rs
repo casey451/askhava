@@ -592,7 +592,7 @@ async fn prepare<V>(
     given: Option<ChosenTier>,
 ) -> Result<Option<ChosenTier>, NoTier> {
     let tier = tier_or_again(flow, (job, bound.number), given).await?;
-    keep_backup(flow, (job, bound.place), backup, &browser(csrf))
+    keep_backup(flow, (job, bound), backup, &browser(csrf))
         .await
         .map_err(NoTier::Failed)?;
     Ok(tier)
@@ -753,21 +753,26 @@ fn browser(csrf: &str) -> Browser {
 }
 
 /// PICK-047, PICK-049, D-400, D-2661, D-3032: stores the backup posted with the final Pick of the
-/// quote at list place `quote` on `job` from `browser` (`None` is "No backup"; `choose_backup`
+/// quote `bound` on `job` from `browser` (`None` is "No backup"; `choose_backup`
 /// keeps only another available quote) and logs the ticked share box; both count only once bound
-/// after her code. `picks` still keys both by list place (D-3878). A failed write is a bare 500,
+/// after her code. The backup is named by list place, the share tick by its business. A failed write is a bare 500,
 /// logged once with no value.
 async fn keep_backup<V>(
     flow: &PickFlow<V>,
-    (job, quote): (Uuid, usize),
+    (job, bound): (Uuid, Bound),
     named: Option<usize>,
     browser: &Browser,
 ) -> Result<(), StatusCode> {
     let mut db = flow.pool.acquire().await.map_err(|_| failed("pool"))?;
-    choose_backup(&mut db, (job, quote), (named, browser), flow.clock.now())
-        .await
-        .map_err(|_| failed("backup"))?;
-    tick_share(&mut db, (job, quote), browser, flow.clock.now())
+    choose_backup(
+        &mut db,
+        (job, bound.place),
+        (named, browser),
+        flow.clock.now(),
+    )
+    .await
+    .map_err(|_| failed("backup"))?;
+    tick_share(&mut db, (job, bound.business), browser, flow.clock.now())
         .await
         .map_err(|_| failed("share"))
 }
@@ -1744,7 +1749,7 @@ async fn store<V>(
 ) -> Result<Stored, StatusCode> {
     let now = flow.clock.now();
     let mut tx = flow.pool.begin().await.map_err(|_| failed("begin"))?;
-    if !share_ticked(&mut tx, (job, bound.place), &asked.browser)
+    if !share_ticked(&mut tx, (job, bound.business), &asked.browser)
         .await
         .map_err(|_| failed("share"))?
     {
@@ -1764,7 +1769,7 @@ async fn store<V>(
         Err(_) => return Err(failed("pick")),
     };
     let kept = (asked, owner.contact, &keys.vault);
-    bind(&mut tx, ((job, bound.place), pick), kept, now).await?;
+    bind(&mut tx, pick, kept, now).await?;
     if new {
         accept_terms(&mut tx, keys, (job, owner.conversation, pick), now).await?;
         queue_page_pick_done(&mut tx, (job, pick, bound.business), now)
@@ -1867,14 +1872,14 @@ struct Asked {
 /// else. A kept pick that already has a choice keeps it, and its vault email too.
 async fn bind(
     tx: &mut sqlx::PgConnection,
-    (asked, pick): ((Uuid, usize), Uuid),
+    pick: Uuid,
     (kept, contact, vault): (&Asked, Uuid, &Vault),
     now: jiff::Timestamp,
 ) -> Result<(), StatusCode> {
     bind_backup(tx, pick, &kept.browser, now)
         .await
         .map_err(|_| failed("backup"))?;
-    bind_share(tx, (asked, pick), &kept.browser, now)
+    bind_share(tx, pick, &kept.browser, now)
         .await
         .map_err(|_| failed("share"))?;
     let choice = match kept.email {

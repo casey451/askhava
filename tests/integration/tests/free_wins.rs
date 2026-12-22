@@ -8,8 +8,8 @@
 
 use askhava_payments::api::{
     Appended, BusinessId, EntityKey, EntityKind, FeeJob, FeeMode, FeeQuote, FreeWinError,
-    JoinDates, PeriodJob, PickedFee, RecurringCap, Service, VisitTier, Waiver, WinCheck,
-    fee_at_pick, in_free_win_window, record_entity_keys, waive_at_confirm,
+    JoinDates, PeriodJob, PickedFee, RecurringCap, Service, Standing, VisitTier, Waiver, WinCheck,
+    fee_at_pick, fee_due, in_free_win_window, record_entity_keys, waive_at_confirm,
 };
 use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
@@ -82,7 +82,20 @@ async fn waive(
         dates: joined,
         same_customer_jobs: &[],
     };
-    waive_at_confirm(db, &secret(), check).await.expect("waive")
+    let standing = Standing {
+        business,
+        job: on,
+        dates: check.dates,
+        same_customer_jobs: check.same_customer_jobs,
+    };
+    let due = fee_due(db, standing).await.expect("fee due");
+    let waiver = waive_at_confirm(db, &secret(), check).await.expect("waive");
+    assert_eq!(
+        due,
+        waiver == Waiver::NotWaived,
+        "the read-only answer agrees"
+    );
+    waiver
 }
 
 /// TD-FEE-08 (FEE-010, D-152, D-195): the window edges at launch and at a late switch-on.

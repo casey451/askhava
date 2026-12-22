@@ -19,7 +19,7 @@
 //! [`PRUNE_BATCH`] rows per statement ([`prune_batch`]), and queues the next day's run first
 //! (SEC-014, SEC-040, D-2306). No index serves it: a table pruned daily holds a few days of rows.
 
-use std::net::IpAddr;
+use std::net::{IpAddr, Ipv6Addr};
 
 use axum::http::{HeaderMap, HeaderName, header};
 use jiff::{SignedDuration, Timestamp};
@@ -192,10 +192,24 @@ fn host_name(host: &str) -> String {
     name.to_ascii_lowercase()
 }
 
-/// The bucket for one scope's per-IP limit, for example `intake:ip:198.51.100.7` (SEC-014).
+/// The bucket for one scope's per-IP limit, for example `intake:ip:198.51.100.7` (SEC-014); an
+/// IPv6 client by its /64 ([`counted_ip`]).
 #[must_use]
 pub fn ip_bucket(scope: &str, ip: IpAddr) -> String {
-    format!("{scope}:ip:{ip}")
+    format!("{scope}:ip:{}", counted_ip(ip))
+}
+
+/// SEC-014, SEC-040: the address every per-IP limit counts: IPv4 whole, IPv6 by its /64, so one
+/// host gets no new count by changing address inside its own prefix. An IPv4-mapped IPv6 address
+/// counts as its IPv4 address, never in the one shared bucket of `::`.
+fn counted_ip(ip: IpAddr) -> IpAddr {
+    match ip.to_canonical() {
+        IpAddr::V6(v6) => {
+            let prefix = u128::from(v6) & !u128::from(u64::MAX);
+            IpAddr::V6(Ipv6Addr::from(prefix))
+        }
+        v4 @ IpAddr::V4(_) => v4,
+    }
 }
 
 /// Whether a request may go ahead.

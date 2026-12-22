@@ -114,8 +114,8 @@ use crate::conversation::{ADDRESS_CONTACT, name_address_open, queue_text};
 use crate::emergency::{self, Hazard, Urgency};
 use crate::handlers::{PageReply, page_reply, queue_body, schedule_no_reply};
 use crate::matching::{
-    Candidates, FitStep, KeywordReading, Reading, candidates, job_types_of, keyword_reading,
-    starts_second, stored_job_types_of, trade_label,
+    Candidates, FitStep, KeywordReading, PairKind, Reading, candidates, job_types_of,
+    keyword_reading, pair_kind, starts_second, stored_job_types_of, trade_label,
 };
 use crate::models::{self, IntakeError, Warned};
 use crate::order::{
@@ -2506,24 +2506,22 @@ async fn save_scope(
 }
 
 /// D-4602, D-105, D-102: `trade`'s candidates rebuilt from stored `pairs` by
-/// `matching::candidates`, each pair put back where `keyword_reading` of its own label puts it
-/// (a licensed-only label, a license-boundary job type, or a plain one); a label of `trade` its
-/// own reading does not name stands as a reading of it.
+/// `matching::candidates`, each pair put back where `matching::pair_kind` says the rules put it
+/// (licensed-only, license-boundary or plain); a label of `trade` no rule names stands as a
+/// reading of it.
 fn rebuilt(trade: &str, pairs: &[(String, String)]) -> Candidates {
     let mut kw = KeywordReading::default();
     let mut plain = Vec::new();
     for (t, j) in pairs {
-        let own = keyword_reading(j);
-        let same = |p: &&(&str, &str)| p.0 == t && p.1 == j;
-        if let Some(&p) = own.licensed_only.iter().find(same) {
-            kw.licensed_only.push(p);
-        } else if let Some(&p) = own.job_types.iter().find(same) {
-            kw.job_types.push(p);
-            if own.boundary.contains(&p) {
+        match pair_kind(t, j) {
+            PairKind::LicensedOnly(p) => kw.licensed_only.push(p),
+            PairKind::Boundary(p) => {
+                kw.job_types.push(p);
                 kw.boundary.push(p);
             }
-        } else if t == trade {
-            plain.push(j.as_str());
+            PairKind::Plain(p) => kw.job_types.push(p),
+            PairKind::Unknown if t == trade => plain.push(j.as_str()),
+            PairKind::Unknown => {}
         }
     }
     let read = Reading {

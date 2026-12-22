@@ -74,7 +74,7 @@ fn at_place(quotes: &[PageQuote], place: usize) -> Option<&PageQuote> {
 }
 
 /// PICK-008, D-2632: `business`'s kept shown number on `job`; `None` when it was never shown.
-async fn shown_number(
+pub(crate) async fn shown_number(
     db: &mut PgConnection,
     job: Uuid,
     business: Uuid,

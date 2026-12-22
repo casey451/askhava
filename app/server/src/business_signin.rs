@@ -25,8 +25,8 @@
 //! (`read_business_mailbox`), both under `SignInCode`, and to no one for a removed member.
 //!
 //! The limits come first (D-1951, D-2206): a layer notes the client address (SEC-040) and
-//! whether a `POST` carries a code; the link request then calls `admit_sign_in_link_on` per
-//! business found (per IP alone when none is) and the code try `admit_code_try_on` for the
+//! whether a `POST` carries a code; the link request then calls `admit_sign_in_link_on`, which
+//! counts its IP once and then each business found, and the code try `admit_code_try_on` for the
 //! member's business, each before any email or Verify call and each on the connection the step
 //! already holds, so no step waits on a second (D-3041, L-0049). A refusal finds no one (the same "check your
 //! email" screen) or fails the code step as any failure does, and calls nothing.
@@ -225,10 +225,10 @@ impl<E> SignInMailer<E> {
         }
     }
 
-    /// SEC-014, D-2206, D-3041: one link request from the noted client, per business in `found`,
-    /// or per IP alone when `found` is empty, counted on the request's own connection `db` so the
-    /// request never holds one connection while it waits for another (L-0049); `false` on any
-    /// refusal or error.
+    /// SEC-014, D-2206, D-3041: one link request from the noted client, counted once for its IP
+    /// whatever `found` holds (SEC-004) and then for each business in it, on the request's own
+    /// connection `db` so the request never holds one connection while it waits for another
+    /// (L-0049); `false` on any refusal or error.
     async fn admitted(&self, db: &mut PgConnection, found: &[SignInAddress]) -> bool {
         let Ok(ip) = CLIENT.try_with(|c| c.ip) else {
             return false;
@@ -237,15 +237,7 @@ impl<E> SignInMailer<E> {
         let mut businesses: Vec<Uuid> = found.iter().map(|a| a.business).collect();
         businesses.sort_unstable();
         businesses.dedup();
-        if businesses.is_empty() {
-            return passed(admit_sign_in_link_on(db, (ip, None), now).await);
-        }
-        for business in businesses {
-            if !passed(admit_sign_in_link_on(db, (ip, Some(business)), now).await) {
-                return false;
-            }
-        }
-        true
+        passed(admit_sign_in_link_on(db, (ip, &businesses), now).await)
     }
 }
 

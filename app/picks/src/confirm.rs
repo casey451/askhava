@@ -37,6 +37,7 @@ use crate::aftermath::refused_after_confirm;
 use crate::backup_choice::{Backup, backup_choice};
 use crate::confirm_reminders::lapse;
 use crate::models::{self, PicksError};
+use crate::press_end::close_intent;
 use crate::status::account_confirms;
 
 /// The pick notice's email subject (PICK-037), in `app/messaging/templates/` (en, es).
@@ -246,6 +247,7 @@ pub async fn refused_at_confirm(
     if !models::end_pick(tx, pick, "ineligible", by.1).await? {
         return Ok(Backup::Done);
     }
+    close_intent(tx, pick, by.1).await?;
     refused_after_confirm(tx, job, business).await?;
     backup_choice(tx, pick, paused, by).await
 }

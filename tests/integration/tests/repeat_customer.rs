@@ -7,8 +7,8 @@
 
 use askhava_payments::api::{
     Appended, BusinessId, EntryKind, FeeJob, FeeMode, FeeQuote, JoinDates, LedgerEntry, NewEntry,
-    PeriodJob, PickedFee, RecurringCap, Service, VisitTier, Waiver, WinCheck, fee_at_pick,
-    ledger_append, waive_at_confirm,
+    PeriodJob, PickedFee, RecurringCap, Service, Standing, VisitTier, Waiver, WinCheck,
+    fee_at_pick, fee_due, ledger_append, waive_at_confirm,
 };
 use jiff::Timestamp;
 use secrecy::SecretString;
@@ -80,7 +80,20 @@ async fn waive(
         dates: &dates,
         same_customer_jobs: others,
     };
-    waive_at_confirm(db, &secret(), check).await.expect("waive")
+    let standing = Standing {
+        business,
+        job: on,
+        dates: check.dates,
+        same_customer_jobs: check.same_customer_jobs,
+    };
+    let due = fee_due(db, standing).await.expect("fee due");
+    let waiver = waive_at_confirm(db, &secret(), check).await.expect("waive");
+    assert_eq!(
+        due,
+        waiver == Waiver::NotWaived,
+        "the read-only answer agrees"
+    );
+    waiver
 }
 
 async fn kinds(db: &mut PgConnection) -> Vec<(String, i64)> {

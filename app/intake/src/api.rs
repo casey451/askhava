@@ -99,9 +99,9 @@ pub use crate::limits::{
     REQUESTS_PER_PHONE, Window, admit, admit_new_request, admit_with, count_emergency_request,
 };
 pub use crate::matching::{
-    Candidates, FitStep, KeywordReading, Opinion, Reading, TradeAnswer, TradeQuestion, TradeStep,
-    candidates, job_types_of, keyword_reading, second_opinion, starts_second, trade_label,
-    two_trades,
+    Candidates, FitStep, KeywordReading, Opinion, PairKind, Reading, TradeAnswer, TradeQuestion,
+    TradeStep, candidates, job_types_of, keyword_reading, pair_kind, second_opinion, starts_second,
+    trade_label, two_trades,
 };
 pub use crate::models::{
     ConsentRecordRow, ConversationRow, EmergencyEventRow, GoldenResultRow, HomeownerRow,

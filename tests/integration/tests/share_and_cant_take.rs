@@ -355,27 +355,28 @@ async fn td_pick_34_a_code_without_a_tick_stores_no_pick(pool: PgPool) {
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_pick_34_a_pick_logs_the_share_tick(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
-    let job = quoted(&mut db, Uuid::from_u128(0x2141)).await;
+    let (first, second) = (Uuid::from_u128(0x2141), Uuid::from_u128(0x2142));
+    let job = quoted(&mut db, first).await;
     assert!(
-        !share_ticked(&mut db, (job, 1), &BROWSER)
+        !share_ticked(&mut db, (job, first), &BROWSER)
             .await
             .expect("read")
     );
-    tick_share(&mut db, (job, 1), &BROWSER, at(6))
+    tick_share(&mut db, (job, first), &BROWSER, at(6))
         .await
         .expect("tick");
     assert!(
-        share_ticked(&mut db, (job, 1), &BROWSER)
+        share_ticked(&mut db, (job, first), &BROWSER)
             .await
             .expect("read")
     );
     assert!(
-        !share_ticked(&mut db, (job, 2), &BROWSER)
+        !share_ticked(&mut db, (job, second), &BROWSER)
             .await
             .expect("read")
     );
     assert!(
-        !share_ticked(&mut db, (job, 1), &[5; 32])
+        !share_ticked(&mut db, (job, first), &[5; 32])
             .await
             .expect("read")
     );
@@ -384,7 +385,7 @@ async fn td_pick_34_a_pick_logs_the_share_tick(pool: PgPool) {
     else {
         panic!("a page pick");
     };
-    bind_share(&mut db, ((job, 1), pick), &BROWSER, at(7))
+    bind_share(&mut db, pick, &BROWSER, at(7))
         .await
         .expect("bound");
     let bound: i64 =
@@ -394,6 +395,52 @@ async fn td_pick_34_a_pick_logs_the_share_tick(pool: PgPool) {
             .await
             .expect("bound rows");
     assert_eq!(bound, 1, "the tick is logged with the pick");
+}
+
+/// D-7582's follow-up (PICK-049, PICK-008): her tick stays with the business she ticked it for when
+/// a quote received earlier is confirmed later and takes that business's page place, and it never
+/// counts for the newcomer; a quote never shown has no tick to store.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn d7582_the_share_tick_stays_with_its_business(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (first, late) = (Uuid::from_u128(0x2141), Uuid::from_u128(0x2144));
+    let job = quoted(&mut db, first).await;
+    sqlx::query(
+        "INSERT INTO quotes.quote (job_id, business_id, format, amount_cents, \
+         confirm_on_site, notes, original, ai_read, confirmed, received_at) \
+         VALUES ($1, $2, 'firm', 19000, false, '', 'Sample wording', false, false, $3)",
+    )
+    .bind(job)
+    .bind(late)
+    .bind(at(0).to_sqlx())
+    .execute(&mut *db)
+    .await
+    .expect("an earlier quote, not confirmed yet");
+    for business in [first, late] {
+        let ticked = tick_share(&mut db, (job, business), &BROWSER, at(6)).await;
+        ticked.expect("tick");
+    }
+    let rows = "SELECT count(*) FROM picks.share_consent";
+    let stored: i64 = sqlx::query_scalar(rows)
+        .fetch_one(&mut *db)
+        .await
+        .expect("rows");
+    assert_eq!(stored, 1, "no tick for a quote never shown");
+    sqlx::query("UPDATE quotes.quote SET confirmed = true WHERE business_id = $1")
+        .bind(late)
+        .execute(&mut *db)
+        .await
+        .expect("confirmed later: page place 1 is now its own");
+    for (business, want) in [(first, true), (late, false)] {
+        let ticked = share_ticked(&mut db, (job, business), &BROWSER).await;
+        assert_eq!(ticked.expect("read"), want);
+    }
+    let picked = page_pick(&mut db, (job, false), 2, Actor::System, at(7)).await;
+    let Ok(PagePick::Picked(pick)) = picked else {
+        panic!("a page pick");
+    };
+    let bound = bind_share(&mut db, pick, &BROWSER, at(7)).await;
+    bound.expect("bound to the pick's own business");
 }
 
 /// The text of every page template in the workspace.

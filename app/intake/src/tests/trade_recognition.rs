@@ -1,5 +1,5 @@
 //! How well the keyword rules read a first message's trade, on golden and held-out text.
-//! Requirements: AI-011, INT-040, OPS-040. Decisions: DNUM1.
+//! Requirements: AI-011, INT-040, OPS-040. Decisions: D-7594, D-7597.
 //!
 //! Pure cases, fake text only. The golden rows are `docs/catalog/intake_golden.yaml`; the held-out
 //! openers (`data/openers_heldout.yaml`) are never edited or copied into a rule to pass.
@@ -7,7 +7,10 @@
 use serde::Deserialize;
 
 use crate::golden_run::golden_rows;
-use crate::matching::{keyword_reading, rule_table};
+use crate::matching::{
+    FitStep, PairKind, Reading, candidates, first_rule_table, job_types_of, keyword_reading,
+    pair_kind, rule_table,
+};
 use crate::routing_confidence::{Decision, HIGH_CONFIDENCE, decide};
 
 const OPENERS: &str = include_str!("data/openers_heldout.yaml");
@@ -48,6 +51,7 @@ struct Catalog {
 #[derive(Deserialize)]
 struct Category {
     id: String,
+    enabled: bool,
     #[serde(default)]
     job_types: Vec<String>,
     #[serde(default)]
@@ -75,24 +79,6 @@ struct Counts {
     wrong_first: usize,
     goon_right: usize,
     goon_wrong_trade: usize,
-}
-
-fn counts(
-    rows: usize,
-    right_first: usize,
-    none: usize,
-    wrong_first: usize,
-    goon_right: usize,
-    goon_wrong_trade: usize,
-) -> Counts {
-    Counts {
-        rows,
-        right_first,
-        none,
-        wrong_first,
-        goon_right,
-        goon_wrong_trade,
-    }
 }
 
 fn score<'a>(cases: impl Iterator<Item = Case<'a>>) -> Counts {
@@ -143,18 +129,67 @@ fn openers(plain_only: bool) -> Counts {
     )
 }
 
-/// AI-011, OPS-040: the golden rows, all and Spanish.
+/// What a set must reach: at least these right, at most these wrong.
+struct Bounds {
+    rows: usize,
+    right_first: usize,
+    wrong_first: usize,
+    goon_right: usize,
+    goon_wrong_trade: usize,
+}
+
+fn within(got: &Counts, bounds: &Bounds) {
+    assert_eq!(got.rows, bounds.rows, "{got:?}");
+    assert!(got.right_first >= bounds.right_first, "{got:?}");
+    assert!(got.wrong_first <= bounds.wrong_first, "{got:?}");
+    assert!(got.goon_right >= bounds.goon_right, "{got:?}");
+    assert!(got.goon_wrong_trade <= bounds.goon_wrong_trade, "{got:?}");
+}
+
+const fn bounds(
+    rows: usize,
+    right_first: usize,
+    wrong_first: usize,
+    goon_right: usize,
+    goon_wrong_trade: usize,
+) -> Bounds {
+    Bounds {
+        rows,
+        right_first,
+        wrong_first,
+        goon_right,
+        goon_wrong_trade,
+    }
+}
+
+/// AI-011, OPS-040: the golden rows, all and Spanish. In-sample: the rules were written beside
+/// these rows.
 #[test]
-fn golden_first_messages_read_as_recorded() {
-    assert_eq!(golden(None), counts(370, 39, 314, 17, 28, 15));
-    assert_eq!(golden(Some("es")), counts(111, 7, 104, 0, 5, 0));
+fn golden_first_messages_reach_their_floors() {
+    within(&golden(None), &bounds(370, 327, 6, 286, 2));
+    within(&golden(Some("es")), &bounds(111, 101, 0, 92, 0));
+}
+
+/// AI-011: every enabled trade reads at least 5 of its golden rows right.
+#[test]
+fn every_enabled_trade_reads_half_its_golden_rows() {
+    let catalog: Catalog = serde_saphyr::from_str(CATEGORIES).expect("catalog parses");
+    let rows = golden_rows().expect("golden set");
+    for category in catalog.categories.iter().filter(|c| c.enabled) {
+        let right = rows
+            .iter()
+            .filter(|r| r.trade == category.id)
+            .filter(|r| keyword_reading(&r.text).trades.first() == Some(&category.id.as_str()))
+            .count();
+        assert!(right >= 5, "{}: {right}", category.id);
+    }
 }
 
 /// AI-011: the held-out openers, all and the plain kinds.
 #[test]
-fn held_out_first_messages_read_as_recorded() {
-    assert_eq!(openers(false), counts(565, 69, 412, 84, 32, 69));
-    assert_eq!(openers(true), counts(339, 39, 247, 53, 17, 48));
+fn held_out_first_messages_reach_their_floors() {
+    within(&openers(false), &bounds(565, 284, 84, 111, 44));
+    within(&openers(true), &bounds(339, 199, 25, 78, 17));
 }
 
 /// CARD-001: every rule names a job type of its trade, or one of its licensed-only jobs.
@@ -172,13 +207,174 @@ fn every_rule_job_type_is_in_the_catalog() {
     }
 }
 
-/// D-105: a license-boundary job type's label reads back to its own pair.
+/// INT-014, D-5876: a trade the first rules name keeps its "Which fits best?" list; any other
+/// enabled trade lists every one of its catalog job types.
 #[test]
-fn every_boundary_label_reads_back_to_its_own_pair() {
-    for (trade, job_type, boundary) in rule_table() {
-        if let (Some(job), true) = (job_type, boundary) {
-            let read = keyword_reading(job);
-            assert!(read.boundary.contains(&(trade, job)), "{trade}: {job}");
+fn job_type_lists_keep_the_first_rules_and_cover_the_new_trades() {
+    let catalog: Catalog = serde_saphyr::from_str(CATEGORIES).expect("catalog parses");
+    for category in catalog.categories.iter().filter(|c| c.enabled) {
+        let trade = category.id.as_str();
+        let listed = job_types_of(trade);
+        if first_rule_table().any(|(t, _, _)| t == trade) {
+            for job in listed {
+                assert!(
+                    first_rule_table().any(|(t, j, _)| t == trade && j == Some(job)),
+                    "{trade}: {job}"
+                );
+            }
+        } else {
+            for job in &category.job_types {
+                assert!(listed.contains(&job.as_str()), "{trade}: {job}");
+            }
         }
     }
+}
+
+/// D-105, D-7597: every rule's pair is classified by the table as its rules are flagged.
+#[test]
+fn every_rule_pair_is_classified_by_the_table() {
+    for (trade, job_type, boundary) in rule_table() {
+        let Some(job) = job_type else { continue };
+        let expected = if boundary {
+            PairKind::Boundary((trade, job))
+        } else {
+            PairKind::Plain((trade, job))
+        };
+        assert_eq!(pair_kind(trade, job), expected, "{trade}: {job}");
+    }
+    assert_eq!(pair_kind("handyman", "leak repair"), PairKind::Unknown);
+}
+
+/// D-105, D-7597: for the first rules and both licensed-only jobs the table agrees with reading
+/// the label back as text. "in-town move" never read back; it is a plain pair either way.
+#[test]
+fn the_table_agrees_with_the_old_read_back() {
+    for (trade, job_type, _) in first_rule_table() {
+        let Some(job) = job_type else { continue };
+        let read = keyword_reading(job);
+        let pair = (trade, job);
+        match pair_kind(trade, job) {
+            PairKind::Boundary(p) => assert!(read.boundary.contains(&p), "{pair:?}"),
+            PairKind::Plain(p) => {
+                assert!(!read.boundary.contains(&p), "{pair:?}");
+                assert!(
+                    read.job_types.contains(&p) || job == "in-town move",
+                    "{pair:?}"
+                );
+            }
+            other => panic!("{pair:?}: {other:?}"),
+        }
+    }
+    for (trade, job) in [
+        ("plumbing_repair", "water heater replacement"),
+        ("pool_repair", "gas pool heater"),
+    ] {
+        assert_eq!(pair_kind(trade, job), PairKind::LicensedOnly((trade, job)));
+        assert!(keyword_reading(job).licensed_only.contains(&(trade, job)));
+    }
+}
+
+/// D-105, INT-014: "leak repair" chosen from candidates that hold roof repair's pair stays roof
+/// repair, not the first rule's plumbing.
+#[test]
+fn a_chosen_shared_label_keeps_its_candidate_trade() {
+    let reading = keyword_reading("my roof leaks and a shelf fell");
+    let read = Reading {
+        trade: "handyman",
+        job_type: None,
+    };
+    let found = candidates("handyman", [read, read], &reading);
+    let FitStep::Chosen(chosen) = found.fit_step("leak repair", 1) else {
+        panic!("leak repair is one of the options: {found:?}");
+    };
+    assert_eq!(
+        chosen.job_types,
+        [("roof_repair".to_owned(), "leak repair".to_owned())]
+    );
+}
+
+/// D-7597: several rules naming one job type list it once.
+#[test]
+fn a_job_type_is_listed_once() {
+    let reading = keyword_reading("the roof leaks, there is a leak in my roof");
+    assert_eq!(reading.job_types, [("roof_repair", "leak repair")]);
+    for (trade, _, _) in rule_table() {
+        let jobs = job_types_of(trade);
+        for job in &jobs {
+            assert_eq!(jobs.iter().filter(|j| *j == job).count(), 1, "{trade}");
+        }
+    }
+}
+
+/// D-7597: a near rule's word counts only within four words of a near word.
+#[test]
+fn a_near_word_counts_only_within_four_words() {
+    let trades = |words| keyword_reading(words).trades;
+    assert_eq!(trades("there is a leak in my roof"), ["roof_repair"]);
+    assert_eq!(
+        trades("water is leaking under the sink and the roof is leaking"),
+        ["plumbing_repair", "roof_repair"]
+    );
+    assert_eq!(trades("pool one two three four pump"), Vec::<&str>::new());
+    assert_eq!(trades("pool one two three pump"), ["pool_repair"]);
+}
+
+/// D-7597: with no job type named, the trade she asked for keeps a label another trade also lists.
+#[test]
+fn a_choice_from_a_trades_own_list_stays_with_that_trade() {
+    for (words, trade, job) in [
+        ("need a roofer", "roof_repair", "leak repair"),
+        ("need boat detailing", "boat_detailing", "interior detail"),
+    ] {
+        let reading = keyword_reading(words);
+        assert_eq!(reading.trades, [trade], "{words}");
+        let read = Reading {
+            trade,
+            job_type: None,
+        };
+        let found = candidates(trade, [read, read], &reading);
+        let options = found.which_fits.clone().expect("asked which fits");
+        let at = options.iter().position(|o| o == job).expect("offered") + 1;
+        let FitStep::Chosen(chosen) = found.fit_step(&at.to_string(), 1) else {
+            panic!("{words}: option {at} is a choice");
+        };
+        assert_eq!(chosen.job_types, [(trade.to_owned(), job.to_owned())]);
+    }
+}
+
+/// D-105, D-7597: two trades offering one label is no choice between them, so both stay.
+#[test]
+fn a_label_two_trades_offer_keeps_both() {
+    let reading = keyword_reading("need a roofer and there is a leak under the sink");
+    let read = Reading {
+        trade: "roof_repair",
+        job_type: None,
+    };
+    let found = candidates("roof_repair", [read, read], &reading);
+    assert_eq!(found.fit_step("1", 1), FitStep::KeepAll(found.clone()));
+}
+
+/// D-105, D-7597: a shared word reaches the licensed trade, or no trade, never an unlicensed one.
+#[test]
+fn everyday_sentences_do_not_reach_the_wrong_trade() {
+    let trades = |words| keyword_reading(words).trades;
+    assert_eq!(
+        trades("laundry sink clogged with lint").first(),
+        Some(&"plumbing_repair")
+    );
+    for (words, wrong) in [
+        (
+            "take down the kitchen lights and wire new ones",
+            "holiday_lights",
+        ),
+        ("need power run to the driveway gate", "pressure_washing"),
+        ("low water pressure on the patio spigot", "pressure_washing"),
+        ("i need a vent moved in the bedroom", "handyman"),
+        ("broken tiles in my shower", "roof_repair"),
+        ("we are moving to a new unit", "hvac_replacement"),
+        ("tapiceria for my sofa", "boat_repair"),
+    ] {
+        assert!(!trades(words).contains(&wrong), "{words}");
+    }
+    assert_eq!(trades("broken tiles on my roof"), ["roof_repair"]);
 }
