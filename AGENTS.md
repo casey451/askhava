@@ -20,6 +20,7 @@ Rules for every session are in `CLAUDE.md`. This file only says where things are
 | `docs/decisions-current.md` | Decisions in force through D-4081, one line each. Read this first. For later decisions and full entries, grep `docs/decisions.md` (6.7 MB) by `D-####` (grep the highest D-number to see where the log ends); never read it whole. |
 | `docs/test-design.md` | What each test layer proves, by `TD-` ID. Grep it. |
 | `docs/voice.md`, `docs/copy/` | How customer words must sound, and the page and mail copy. |
+| `docs/brand/` | The slogan, how to write new copy (`BRAND.md`), the approved website copy waiting to go on the site (`WEBSITE_COPY.md`), and the logo files (`logo/`). |
 | `docs/design/`, `docs/brains/`, `docs/legal/`, `docs/compliance/` | The look of the pages, expertise notes, legal pages, compliance mapping. |
 | `docs/runbook.md`, `docs/owner-guide.md` | Running the live service: what goes wrong and what Casey checks. |
 | `docs/audit/` | Build reviews from before and during the build: the pre-build audit and sweep, the process review, the Rust trials, and the performance baseline and review. The reviews are history; `perf-baseline*.json` are live (`perf/bench.py`, `tests/perf/`). |
