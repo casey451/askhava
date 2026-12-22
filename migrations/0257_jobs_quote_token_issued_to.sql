@@ -1,4 +1,4 @@
--- jobs (D-7605): the browser a replacement quote-page link was made for (SEC-037, TXT-018).
+-- jobs (T533): the browser a replacement quote-page link was made for (D-7094, D-7605, SEC-037, TXT-018).
 -- When she replaces an address her links went to, the live token is replaced so whoever reads the
 -- old address loses the page. issued_to is the browser that asked (SHA256 of its page CSRF token,
 -- never the token), so that browser alone is sent on from a dead link to the live one (a double
