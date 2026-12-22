@@ -27,7 +27,8 @@ function violations(words: string): string[] {
 /** Scan rendered pages and form results, including core steps via the same Driver. */
 async function scanPage(page: Page): Promise<void> {
   const main = page.locator("main");
-  await expect(main).toBeVisible();
+  const at = new URL(page.url()).pathname.replace(/[0-9a-f]{16,}/g, "<token>");
+  await expect(main, `a page with <main> at ${at}`).toBeVisible();
   expect(violations(await main.innerText()), "D-4258 rendered main wording").toEqual([]);
 }
 async function scanDocuments(page: Page): Promise<() => Promise<void>> {
