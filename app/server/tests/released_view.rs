@@ -10,18 +10,18 @@
 //! the rule on stored picks, release rows and team roles in `app/picks/src/tests/released_view.rs`,
 //! and the vault read with a business proof in `privacy`'s `realm_tests`. Fake IDs only.
 
-use askhava_core::api::MIGRATOR;
-use askhava_ops::api::export_audit;
-use askhava_picks::api::{ViewAnswer, released_view};
-use askhava_privacy::api::Vault;
-use askhava_server::session_minter;
+use laftly_core::api::MIGRATOR;
+use laftly_ops::api::export_audit;
+use laftly_picks::api::{ViewAnswer, released_view};
+use laftly_privacy::api::Vault;
+use laftly_server::session_minter;
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 
 fn vault() -> Vault {
     let key = |k: &str| SecretString::from(format!("1:{k}"));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     let (seal, index) = (
         "ERERERERERERERERERERERERERERERERERERERERERE=",
         "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI=",

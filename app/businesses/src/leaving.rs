@@ -1,4 +1,4 @@
-//! Leaving Ask Hava and the optional reason (BIZ-051, BIZ-054; D-446, D-463, D-491; T228).
+//! Leaving Laftly and the optional reason (BIZ-051, BIZ-054; D-446, D-463, D-491; T228).
 //!
 //! [`leave`] moves the business to `removed` (final, BIZ-009) with its audit row, inside the
 //! caller's transaction; `portals::business_left` runs it with the quote withdrawals, the pick
@@ -11,7 +11,7 @@
 //! ([`reason_asked`]). Nothing here or elsewhere reads the answer for routing or fees; the weekly
 //! digest line (OPS-030) is T204's.
 
-use askhava_ops::api::Actor;
+use laftly_ops::api::Actor;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use sqlx::types::Uuid;

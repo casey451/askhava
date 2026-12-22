@@ -16,7 +16,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use askhava_core::api::{Settings, SettingsError};
+use laftly_core::api::{Settings, SettingsError};
 
 /// `try_from` structs whose conversion refuses an unknown name (D-5574): `file struct | refusal`.
 const REFUSING_TRY_FROM: &str = r#"
@@ -899,21 +899,21 @@ fn td_sec_05_planted_strict_inputs_pass_the_scan() {
 }
 
 const TEST_LIST: &str =
-    "twilio:ACtestfake01,stripe:acct_testfake,resend:test.example.com,bucket:askhava-test";
+    "twilio:ACtestfake01,stripe:acct_testfake,resend:test.example.com,bucket:laftly-test";
 const LIVE_LIST: &str =
-    "twilio:AClivefake01,stripe:acct_livefake,resend:mail.example.com,bucket:askhava-live";
-const LIVE_IDS: &str = "ASKHAVA_TWILIO_ACCOUNT_SID=AClivefake01 ASKHAVA_STRIPE_ACCOUNT_ID=acct_livefake \
-    ASKHAVA_RESEND_DOMAIN=mail.example.com ASKHAVA_STORAGE_BUCKET=askhava-live";
+    "twilio:AClivefake01,stripe:acct_livefake,resend:mail.example.com,bucket:laftly-live";
+const LIVE_IDS: &str = "LAFTLY_TWILIO_ACCOUNT_SID=AClivefake01 LAFTLY_STRIPE_ACCOUNT_ID=acct_livefake \
+    LAFTLY_RESEND_DOMAIN=mail.example.com LAFTLY_STORAGE_BUCKET=laftly-live";
 
 /// Startup with fake settings for `env`, `extra` replacing a default (R16: pairs, never `set_var`).
 fn start(env: &str, extra: &[(&str, &str)]) -> Result<Settings, SettingsError> {
     let mut pairs = vec![
-        ("ASKHAVA_APP_ENV", env),
-        ("ASKHAVA_ALLOW_LIST_TEST", TEST_LIST),
+        ("LAFTLY_APP_ENV", env),
+        ("LAFTLY_ALLOW_LIST_TEST", TEST_LIST),
     ];
-    pairs.push(("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"));
+    pairs.push(("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"));
     if env == "live" {
-        pairs.push(("ASKHAVA_ALLOW_LIST_LIVE", LIVE_LIST));
+        pairs.push(("LAFTLY_ALLOW_LIST_LIVE", LIVE_LIST));
         pairs.extend(
             LIVE_IDS
                 .split_whitespace()
@@ -935,7 +935,7 @@ fn td_sec_05_wrong_keys_and_accounts_stop_startup() {
         format!("sk_{}_FAKE0", "live"),
         format!("sk_{}_FAKE0", "test"),
     );
-    let (key, sid) = ("ASKHAVA_STRIPE_SECRET_KEY", "ASKHAVA_TWILIO_ACCOUNT_SID");
+    let (key, sid) = ("LAFTLY_STRIPE_SECRET_KEY", "LAFTLY_TWILIO_ACCOUNT_SID");
     let refused = |env, extra: &[(&str, &str)]| start(env, extra).err();
     assert_eq!(
         refused("test", &[(key, &live)]),
@@ -949,7 +949,7 @@ fn td_sec_05_wrong_keys_and_accounts_stop_startup() {
         refused("live", &[(sid, "ACtestfake01")]),
         Some(SettingsError::ForeignAccount(sid))
     );
-    assert!(refused("live", &[("ASKHAVA_STORAGE_BUCKET", "askhava-elsewhere")]).is_some());
+    assert!(refused("live", &[("LAFTLY_STORAGE_BUCKET", "laftly-elsewhere")]).is_some());
     assert!(refused("live", &[(key, &live)]).is_none());
 }
 

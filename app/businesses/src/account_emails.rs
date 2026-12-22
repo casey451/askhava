@@ -20,9 +20,9 @@
 use std::future::Future;
 use std::sync::Arc;
 
-use askhava_adapters::api::EmailAdapter;
-use askhava_core::api::{Claimed, Clock, HandlerError, Ran, brand};
-use askhava_messaging::api::{
+use laftly_adapters::api::EmailAdapter;
+use laftly_core::api::{Claimed, Clock, HandlerError, Ran, brand};
+use laftly_messaging::api::{
     DailyLimit, EmailSent, EmailTo, MailboxKind, queue_account_email, send_email_pooled,
 };
 use secrecy::{ExposeSecret, SecretString};
@@ -62,7 +62,7 @@ pub trait AccountDirectory: Send + Sync + 'static {
 /// The account email sender: the email key, the footer's postal line, the provider, the daily
 /// limit, the directory and the clock.
 pub struct AccountMailer<E, D> {
-    /// `ASKHAVA_ID_SECRET`, the email outbox key.
+    /// `LAFTLY_ID_SECRET`, the email outbox key.
     pub secret: SecretString,
     /// The footer's postal line and its mailbox kind (SEC-028).
     pub postal: (String, MailboxKind),

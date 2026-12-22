@@ -3,8 +3,8 @@
 //! logged, a 4-minute-old code passes, 5:01 is refused; a code counts only in the session that
 //! passed it (D-5314, T813). All IDs are fake.
 
-use askhava_businesses::api::{Acting, add_owner, create, record_session_step_up};
-use askhava_portals::api::{
+use laftly_businesses::api::{Acting, add_owner, create, record_session_step_up};
+use laftly_portals::api::{
     BUSINESS_SESSION_LIFE, BusinessPrincipal, CookieJar, Realm, SensitiveChange, StepUpError,
     business_principal, require_step_up, start_session,
 };
@@ -71,7 +71,7 @@ async fn refusals(db: &mut PgConnection) -> i64 {
 
 /// TD-SEC-17 (SEC-038, D-480): for each listed change, no code is refused and logged; a code
 /// 4 minutes old passes; at 5:01 it is refused and logged again.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_17_each_change_needs_a_code_from_the_last_five_minutes(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (who, principal) = signed_in(&mut db).await;
@@ -102,7 +102,7 @@ async fn td_sec_17_each_change_needs_a_code_from_the_last_five_minutes(pool: PgP
 }
 
 /// SEC-038: a step-up time after now is no fresh code.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn sec_038_a_future_code_is_not_fresh(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (who, principal) = signed_in(&mut db).await;
@@ -116,7 +116,7 @@ async fn sec_038_a_future_code_is_not_fresh(pool: PgPool) {
 /// TD-SEC-17 (SEC-038, SEC-048, D-5314): while the first session's code is 4 minutes old, a
 /// second session of the same member is refused and logged for every listed change; a code then
 /// passed in the second session does not count for the first.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_17_a_code_counts_only_in_the_session_that_passed_it(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (who, first) = signed_in(&mut db).await;

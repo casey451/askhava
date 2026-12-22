@@ -1,11 +1,11 @@
-# `askhava-messaging` file map
+# `laftly-messaging` file map
 
 Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
 
 - `src/accepted_quote_email.rs`: The homeowner's copy of the quote she accepted, by email after the Confirm.
 - `src/alert_contact.rs`: The vault contact behind a critical safety alert's inbound text.
 - `src/alert_emails.rs`: The alert emails to Casey's alert address, the email-limit check and the hourly webhook-silence check.
-- `src/api.rs`: The public face of `askhava-messaging`: everything other crates may call.
+- `src/api.rs`: The public face of `laftly-messaging`: everything other crates may call.
 - `src/business_eligibility.rs`: The texting provider's written answer on business texting, as Casey files it in the owner portal.
 - `src/business_notices.rs`: Business notices by the business's chosen channels.
 - `src/checkin_email.rs`: The day-3 and day-14 check-ins by email in web-and-email mode.
@@ -21,7 +21,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/help_answers.rs`: The plain-word auto-answers to a homeowner's next message after HELP.
 - `src/help_requests.rs`: The owner's HELP notification email.
 - `src/keywords.rs`: The HELP, INFO and AYUDA reply.
-- `src/lib.rs`: Messaging (`askhava-messaging`, layer 3): the text templates, quiet hours and the outbox, so far.
+- `src/lib.rs`: Messaging (`laftly-messaging`, layer 3): the text templates, quiet hours and the outbox, so far.
 - `src/mailbox_code_mail.rs`: The business mailbox code email.
 - `src/missed_cards.rs`: The monthly missed-cards account email's rule.
 - `src/mode.rs`: Controls texting availability and the per-homeowner safety call limit during a suspension.

@@ -8,8 +8,8 @@
 //! with the job ID and the secret reproduces the token on replay; its copy to the off-database
 //! stream waits for an `ops` stream event that can carry it (D-817).
 
-use askhava_core::api::{IdSecret, LinkKind, LinkSalt, LinkToken, link_token};
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
+use laftly_core::api::{IdSecret, LinkKind, LinkSalt, LinkToken, link_token};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use sqlx::types::Uuid;

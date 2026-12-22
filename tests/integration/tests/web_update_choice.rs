@@ -2,27 +2,27 @@
 //! Real verified web chat, database storage and timer; fake data only.
 //! Use T860's verified page renderer, not the legacy SMS dispatch.
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
     set_job_types, set_towns, welcome_sent,
 };
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::{Claimed, IdSecret};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::{Claimed, IdSecret};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
     CARDS_APPROVED_KIND, ChatError, ChatIn, ChatSettings, Checked, CodeStep, JobTextKeys,
     JobTextStep, PAGE_CARD_TIMER_KIND, Queued, RawReply, TextIn, chat_contact, chat_message,
     check_code_replay, consent_records, job_text_step, parse_job_text, receive_text,
     run_page_card_timer_at, send_code, start_chat, store_web_update_address,
     web_dispatch_rendered_with_number,
 };
-use askhava_licensing::api::import_city_list;
-use askhava_messaging::api::{
+use laftly_licensing::api::import_city_list;
+use laftly_messaging::api::{
     Language, MailboxKind, PostalAddress, RevokeChannel, SendWindow, UpdateChannel, send_window,
     set_update_footer, suppress,
 };
-use askhava_ops::api::Actor;
-use askhava_privacy::api::{InboundWords, Vault, read_inbound_for};
+use laftly_ops::api::Actor;
+use laftly_privacy::api::{InboundWords, Vault, read_inbound_for};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::civil::date;
@@ -70,7 +70,7 @@ fn secret() -> SecretString {
 /// Fake vault keys as in intake_order_card.rs.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x75), &key(0x76), &url).expect("vault")
 }
 /// A single fake session per isolated database.
@@ -301,7 +301,7 @@ async fn sealed(db: &mut PgConnection, contact: Uuid) {
 /// Set aside what the code check queued before step 11a: at most the consent text, which T801
 /// (after this task) removes from the web code check (CON-005, D-6657); 11a adds nothing to it.
 async fn setup_texts(db: &mut PgConnection, queued: &[Queued]) {
-    let consent = askhava_intake::api::rules::consent_template(false);
+    let consent = laftly_intake::api::rules::consent_template(false);
     assert!(queued.len() <= 1 && queued.iter().all(|q| q.template == consent));
     let ids: Vec<Uuid> = queued.iter().map(|q| q.outbox_id).collect();
     sqlx::query("CREATE TEMP TABLE setup_outbox AS SELECT unnest($1::uuid[]) AS id")
@@ -375,7 +375,7 @@ async fn empty(db: &mut PgConnection, contact: Uuid) {
 }
 
 /// T878, TD-INT-59/60: regular card then choice once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn regular_card_then_choice_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (id, contact) = choice(&mut db).await;
@@ -392,7 +392,7 @@ async fn regular_card_then_choice_once(pool: PgPool) {
 }
 
 /// T878, TD-INT-59/60: email stores both sealed addresses.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn email_stores_both_sealed_addresses(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (id, contact) = choice(&mut db).await;
@@ -409,7 +409,7 @@ async fn email_stores_both_sealed_addresses(pool: PgPool) {
 }
 
 /// T878, TD-INT-59/60: bare email at choice is saved.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn bare_email_at_choice_is_saved(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (id, contact) = choice(&mut db).await;
@@ -425,7 +425,7 @@ async fn bare_email_at_choice_is_saved(pool: PgPool) {
 }
 
 /// T878, TD-INT-59/60: bare email outside choice is not saved.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn bare_email_outside_choice_is_not_saved(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, contact) = before_address(&mut db).await;
@@ -434,7 +434,7 @@ async fn bare_email_outside_choice_is_not_saved(pool: PgPool) {
 }
 
 /// T878, TD-INT-59/60: bad email once then drop.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn bad_email_once_then_drop(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, contact) = choice(&mut db).await;
@@ -451,7 +451,7 @@ async fn bad_email_once_then_drop(pool: PgPool) {
 }
 
 /// T878, TD-INT-59/60: both when texting unavailable.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn both_when_texting_unavailable(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (id, contact) = choice(&mut db).await;
@@ -492,7 +492,7 @@ async fn both_when_texting_unavailable(pool: PgPool) {
 }
 
 /// T878, TD-INT-59/60: text unavailable then email.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn text_unavailable_then_email(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (id, contact) = choice(&mut db).await;
@@ -509,7 +509,7 @@ async fn text_unavailable_then_email(pool: PgPool) {
 }
 
 /// T878, TD-INT-59/60: text unavailable then skip.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn text_unavailable_then_skip(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, contact) = choice(&mut db).await;
@@ -520,7 +520,7 @@ async fn text_unavailable_then_skip(pool: PgPool) {
 }
 
 /// T878, TD-INT-59/60: text unavailable second nonanswer closes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn text_unavailable_second_nonanswer_closes(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, contact) = choice(&mut db).await;
@@ -532,7 +532,7 @@ async fn text_unavailable_second_nonanswer_closes(pool: PgPool) {
 }
 
 /// T878, TD-INT-59/60: skip at email prompt.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn skip_at_email_prompt(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, contact) = choice(&mut db).await;
@@ -542,7 +542,7 @@ async fn skip_at_email_prompt(pool: PgPool) {
 }
 
 /// T878, TD-INT-59/60: exact retry choice and email.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn exact_retry_choice_and_email(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (id, contact) = choice(&mut db).await;
@@ -572,7 +572,7 @@ async fn exact_retry_choice_and_email(pool: PgPool) {
 }
 
 /// T878, TD-INT-59/60: leaving choice keeps timer.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn leaving_choice_keeps_timer(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, contact) = choice(&mut db).await;
@@ -584,7 +584,7 @@ async fn leaving_choice_keeps_timer(pool: PgPool) {
 }
 
 /// T878, INT-050, D-5997: an answer after the card's timer fired is still taken and stored.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn answer_after_timer_fired_is_stored(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (id, contact) = choice(&mut db).await;
@@ -609,7 +609,7 @@ async fn answer_after_timer_fired_is_stored(pool: PgPool) {
 }
 
 /// T878, TD-INT-59/60: edit at choice closes choice.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn edit_at_choice_closes_choice(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, contact) = choice(&mut db).await;
@@ -620,7 +620,7 @@ async fn edit_at_choice_closes_choice(pool: PgPool) {
 }
 
 /// T878, TD-INT-59/60: edit at email closes choice.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn edit_at_email_closes_choice(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, contact) = choice(&mut db).await;
@@ -632,7 +632,7 @@ async fn edit_at_email_closes_choice(pool: PgPool) {
 }
 
 /// T878, TD-INT-59/60: first carrier text after both.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn first_carrier_text_after_both(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (id, contact) = choice(&mut db).await;
@@ -658,7 +658,7 @@ async fn first_carrier_text_after_both(pool: PgPool) {
     assert_eq!(got.conversation, Some(id));
     assert_eq!(
         got.texts.first().map(|q| q.template),
-        Some(askhava_intake::api::rules::consent_template(false))
+        Some(laftly_intake::api::rules::consent_template(false))
     );
     let rows = consent_records(&mut db, id).await.expect("records");
     assert_eq!(rows.len(), 2);
@@ -666,7 +666,7 @@ async fn first_carrier_text_after_both(pool: PgPool) {
 }
 
 /// T878, TD-INT-59/60: opted out number stays opted out.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn opted_out_number_stays_opted_out(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (id, contact) = choice(&mut db).await;
@@ -691,7 +691,7 @@ async fn opted_out_number_stays_opted_out(pool: PgPool) {
 }
 
 /// T878, TD-INT-59/60: stop at choice prompt.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn stop_at_choice_prompt(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, contact) = choice(&mut db).await;
@@ -707,7 +707,7 @@ async fn stop_at_choice_prompt(pool: PgPool) {
 }
 
 /// T878, TD-INT-59/60: cancel at choice prompt.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn cancel_at_choice_prompt(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, contact) = choice(&mut db).await;
@@ -723,7 +723,7 @@ async fn cancel_at_choice_prompt(pool: PgPool) {
 }
 
 /// T878, TD-INT-59/60: parar at choice prompt.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn parar_at_choice_prompt(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, contact) = choice(&mut db).await;
@@ -739,29 +739,29 @@ async fn parar_at_choice_prompt(pool: PgPool) {
 }
 
 /// T878, TD-INT-59/60: gas at choice prompt.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn gas_at_choice_prompt(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, contact) = choice(&mut db).await;
     let reply = turn(&mut db, "I smell gas", 12).await;
-    has(&reply, askhava_intake::api::rules::SAFETY_TEMPLATE);
+    has(&reply, laftly_intake::api::rules::SAFETY_TEMPLATE);
     assert!(!reply.contains(SAVED));
     empty(&mut db, contact).await;
 }
 
 /// T878, TD-INT-59/60: under 13 at choice prompt.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn under_13_at_choice_prompt(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, contact) = choice(&mut db).await;
     let reply = turn(&mut db, "I'm 11", 12).await;
-    has(&reply, askhava_intake::api::rules::UNDER_18_TEMPLATE);
+    has(&reply, laftly_intake::api::rules::UNDER_18_TEMPLATE);
     assert!(!reply.contains(SAVED));
     empty(&mut db, contact).await;
 }
 
 /// T878, TD-INT-59/60: stop at email prompt.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn stop_at_email_prompt(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, contact) = choice(&mut db).await;
@@ -778,7 +778,7 @@ async fn stop_at_email_prompt(pool: PgPool) {
 }
 
 /// T878, TD-INT-59/60: cancel at email prompt.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn cancel_at_email_prompt(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, contact) = choice(&mut db).await;
@@ -795,7 +795,7 @@ async fn cancel_at_email_prompt(pool: PgPool) {
 }
 
 /// T878, TD-INT-59/60: parar at email prompt.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn parar_at_email_prompt(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, contact) = choice(&mut db).await;
@@ -812,32 +812,32 @@ async fn parar_at_email_prompt(pool: PgPool) {
 }
 
 /// T878, TD-INT-59/60: gas at email prompt.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn gas_at_email_prompt(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, contact) = choice(&mut db).await;
     has(&turn(&mut db, "1", 11).await, EMAIL);
     let reply = turn(&mut db, "I smell gas", 12).await;
-    has(&reply, askhava_intake::api::rules::SAFETY_TEMPLATE);
+    has(&reply, laftly_intake::api::rules::SAFETY_TEMPLATE);
     assert!(!reply.contains(SAVED));
     empty(&mut db, contact).await;
 }
 
 /// T878, TD-INT-59/60: under 13 at email prompt.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn under_13_at_email_prompt(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, contact) = choice(&mut db).await;
     has(&turn(&mut db, "1", 11).await, EMAIL);
     let reply = turn(&mut db, "I'm 11", 12).await;
-    has(&reply, askhava_intake::api::rules::UNDER_18_TEMPLATE);
+    has(&reply, laftly_intake::api::rules::UNDER_18_TEMPLATE);
     assert!(!reply.contains(SAVED));
     empty(&mut db, contact).await;
 }
 
 /// T878, TD-INT-59, CON-025: Text while texting is live shows the text-in line with the number
 /// and sets nothing; the step closes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn text_while_live_shows_text_in_line(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (id, contact) = choice(&mut db).await;
@@ -858,7 +858,7 @@ async fn text_while_live_shows_text_in_line(pool: PgPool) {
 }
 
 /// T878, TD-INT-59/60: Both while texting is live saves the address, then the text-in line.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn both_while_live_saves_then_text_in_line(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (id, contact) = choice(&mut db).await;
@@ -876,7 +876,7 @@ async fn both_while_live_saves_then_text_in_line(pool: PgPool) {
 }
 
 /// T878, INT-050: SKIP keeps an existing email channel and says updates go by email.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn skip_keeps_existing_email(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, contact) = choice(&mut db).await;
@@ -888,7 +888,7 @@ async fn skip_keeps_existing_email(pool: PgPool) {
 }
 
 /// T878, INT-050: Text (not live) keeps an existing email channel and says so.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn text_unavailable_keeps_existing_email(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, contact) = choice(&mut db).await;
@@ -901,7 +901,7 @@ async fn text_unavailable_keeps_existing_email(pool: PgPool) {
 }
 
 /// T878, INT-050: Text while live keeps an existing email channel and says so.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn text_live_keeps_existing_email(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, contact) = choice(&mut db).await;
@@ -914,7 +914,7 @@ async fn text_live_keeps_existing_email(pool: PgPool) {
 
 /// T878, TD-INT-59, D-5997: on the emergency path the cards are released before step 11, and
 /// the question comes last in the reply to the name and address, with no page card or timer.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn emergency_choice_after_cards(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, contact) = before_address_on(&mut db, "1").await;
@@ -969,7 +969,7 @@ fn all_choice_templates_are_classified_and_spanish_is_draft() {
             "{key}"
         );
         assert!(
-            askhava_quotes::api::NOT_UPDATE_TEXTS.contains(&key),
+            laftly_quotes::api::NOT_UPDATE_TEXTS.contains(&key),
             "{key}"
         );
     }

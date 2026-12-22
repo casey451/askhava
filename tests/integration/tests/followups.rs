@@ -5,16 +5,16 @@
 //! and answers go through `answer_check_in`. Homeowner texts are checked as the
 //! `jobs.homeowner_text` events `intake` sends; alerts as `ops.alert` rows. All data is fake.
 
-use askhava_businesses::api::has_safety_word;
-use askhava_core::api::{Claimed, Guarded, WorkerId, claim, finish};
-use askhava_jobs::api::rules::{CheckIn, Contact};
-use askhava_jobs::api::{
+use laftly_businesses::api::has_safety_word;
+use laftly_core::api::{Claimed, Guarded, WorkerId, claim, finish};
+use laftly_jobs::api::rules::{CheckIn, Contact};
+use laftly_jobs::api::{
     Answer, CHECK_IN_DAY3, CHECK_IN_DAY14, CHECK_IN_KIND, FEEDBACK_REQUEST, Inbound, JobStatus,
     Next, PROBLEM_ALERT, PROBLEM_REPLY, PROBLEM_SAFETY_ALERT, TEXT_KIND, answer_check_in,
     check_in_times, create, current, move_to, parse_answer, run_check_in, schedule_check_ins,
 };
-use askhava_messaging::api::{Language, render};
-use askhava_ops::api::Actor;
+use laftly_messaging::api::{Language, render};
+use laftly_ops::api::Actor;
 use jiff::{SignedDuration, Timestamp};
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
@@ -148,7 +148,7 @@ fn td_job_08_td_job_09_reply_words_and_check_in_times() {
 }
 
 /// TD-JOB-08 (JOB-028): LATER at day 3 moves nothing and the day-14 check-in asks again.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_08_later_at_day_3_asks_again_at_day_14(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let id = connected(&mut db).await;
@@ -165,7 +165,7 @@ async fn td_job_08_later_at_day_3_asks_again_at_day_14(pool: PgPool) {
 /// TD-JOB-08 (JOB-028, JOB-017's request): ONGOING moves to Done with the one feedback request
 /// and no more check-ins; DONE does the same. A bad check-in payload fails; one for a job that
 /// no longer exists does nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_08_ongoing_is_done_with_no_more_check_ins(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let id = connected(&mut db).await;
@@ -194,7 +194,7 @@ async fn td_job_08_ongoing_is_done_with_no_more_check_ins(pool: PgPool) {
 /// TD-JOB-08 (JOB-028, JOB-015, D-1812): OTHER closes with no no-show, even under email contact
 /// at day 3, where NO returns the job to Quotes ready; neither sends the feedback request. That
 /// job connected again gets its own check-ins, and the first connection's day 14 does nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_08_other_closes_and_a_second_connection_is_checked_again(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let id = connected(&mut db).await;
@@ -218,7 +218,7 @@ async fn td_job_08_other_closes_and_a_second_connection_is_checked_again(pool: P
 /// TD-JOB-04, TD-JOB-08, TD-TXT-13 (JOB-016, TXT-029, D-071, D-222): a day-3 PROBLEM about a
 /// final bill above the quote closes the job, queues the TXT-029 reply and writes one digest alert
 /// naming its text's inbox row; a repeat writes nothing more.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_04_problem_is_listed_for_casey_with_its_text(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let id = connected(&mut db).await;
@@ -237,7 +237,7 @@ async fn td_job_04_problem_is_listed_for_casey_with_its_text(pool: PgPool) {
 
 /// TD-JOB-08, TD-JOB-09 (JOB-016, OPS-005, D-277): "he stole", "unsafe" and "threat" raise the
 /// safety alert for the OPS-032 push instead of the digest row, at day 14 too (D-1812).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_09_problem_with_a_safety_word_raises_the_safety_alert(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     for words in ["PROBLEM he stole it", "problem: unsafe", "PROBLEM a threat"] {

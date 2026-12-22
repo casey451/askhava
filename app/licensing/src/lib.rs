@@ -1,4 +1,4 @@
-//! Licensing (`askhava-licensing`, layer 3): which business may receive a card on its licenses, for
+//! Licensing (`laftly-licensing`, layer 3): which business may receive a card on its licenses, for
 //! agency-licensed, no-license and boundary job types (LIC-011 to LIC-016, LIC-028 to LIC-031,
 //! LIC-047).
 //!

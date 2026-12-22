@@ -1,6 +1,6 @@
-# Ask Hava trade knowledge file: handyman
+# Laftly trade knowledge file: handyman
 # Schema: foundation/schema.yaml (v2). Items marked [judgment] are not from a cited source;
-# [unverified] = could not confirm in an official source. Ask Hava never diagnoses, prices, recommends or supervises work.
+# [unverified] = could not confirm in an official source. Laftly never diagnoses, prices, recommends or supervises work.
 trade: handyman
 display_name: Handyman
 summary: 'Small, casual repairs and installs around the house: patching, hanging things, assembly, caulking, minor
@@ -8,7 +8,7 @@ summary: 'Small, casual repairs and installs around the house: patching, hanging
   A.R.S. 32-1121(A)(14) ''handyman exemption'': whole job under $1,000, casual or minor, no permit, not part of
   a bigger job and not split up, and ads must say ''not a licensed contractor''. Gas-connected work and hardwired/interconnected
   smoke alarms or sprinklers are never covered. Many requests that start as ''handyman'' really belong to a licensed
-  trade; this file is mostly about spotting those and routing them. Ask Hava does not decide whether a job qualifies;
+  trade; this file is mostly about spotting those and routing them. Laftly does not decide whether a job qualifies;
   it tags the card so licensed and unlicensed businesses both see the facts.'
 job_types:
 - id: mount_hang
@@ -487,7 +487,7 @@ handyman_ok:
   - Replacing a faucet or toilet needs no LHC permit, but price creep past $1,000 with parts is common [judgment]
   - TV mount with in-wall power kit = electrical; route to R-11 if a new outlet is added [judgment]
   card_tag: 'Job card should show ''Handyman-size: under $1,000, no permit, no gas/electrical'' only as the homeowner''s
-    description, never as Ask Hava''s ruling.'
+    description, never as Laftly''s ruling.'
 local_notes:
 - 'LHC no-permit list includes paint, floor covering, minor drywall hole patching, minor non-structural repairs
   (glass, trim, cabinets, hardware), and replacing existing plumbing fixtures. Source: [S17].'
@@ -502,7 +502,7 @@ local_notes:
   EPA RRP applies to paid work disturbing over 6 sq ft per room inside or 20 sq ft outside in pre-1978 homes.
 - Summer heat over 110F makes exterior, attic and garage work slow and dangerous midday; pros often start early
   [judgment].
-- Homeowners can self-check any license at the ROC contractor search. Ask Hava does not verify licenses.
+- Homeowners can self-check any license at the ROC contractor search. Laftly does not verify licenses.
 sample_card: 'REQ-0142 | Handyman | Lake Havasu City, north side
 
   3 small tasks: hang 2 shelves on drywall, fix sticking bedroom door, recaulk tub. Homeowner has the parts.

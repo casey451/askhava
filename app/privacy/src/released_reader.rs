@@ -11,7 +11,7 @@
 //! subject (PRIV-003). A contact whose released fields the PRIV-007 purge or "Delete my data"
 //! cleared opens nothing and writes no read row: the answer is `None`.
 
-use askhava_ops::api::Actor;
+use laftly_ops::api::Actor;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 

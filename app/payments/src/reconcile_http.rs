@@ -10,7 +10,7 @@
 //! than guessing. `fetch_charge` overrides the trait's provided body (which would page the whole
 //! history per open charge) with the adapter's `GET /v1/charges/{id}` (D-3538).
 
-use askhava_adapters::api::{AdapterError, ListedCharge, StripePayments};
+use laftly_adapters::api::{AdapterError, ListedCharge, StripePayments};
 use jiff::Timestamp;
 use sqlx::types::Uuid;
 
@@ -100,7 +100,7 @@ pub(crate) mod tests {
     use std::process::{Child, Command, Stdio};
     use std::time::Duration;
 
-    use askhava_adapters::api::{IdempotencyKey, ListedCharge, PaymentsAdapter, StripePayments};
+    use laftly_adapters::api::{IdempotencyKey, ListedCharge, PaymentsAdapter, StripePayments};
     use jiff::Timestamp;
     use secrecy::SecretString;
     use serde_json::Value;
@@ -187,7 +187,7 @@ pub(crate) mod tests {
             .create_customer(&key(&format!("{pick}-customer")), "biz-fake-1")
             .await
             .expect("customer");
-        let charge = askhava_adapters::api::Charge {
+        let charge = laftly_adapters::api::Charge {
             customer: &customer,
             payment_method: "pm_card_visa",
             amount_cents: cents,

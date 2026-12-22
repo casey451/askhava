@@ -13,7 +13,7 @@
 
 use std::future::Future;
 
-use askhava_privacy::api::CleanPhoto;
+use laftly_privacy::api::CleanPhoto;
 use jiff::civil::Date;
 
 /// Whether AI photo screening may run (AI-016, CARD-013). Private field: only

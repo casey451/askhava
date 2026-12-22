@@ -3,16 +3,16 @@
 //! the socket peer. The assembled router is served with connect info from one peer address (the
 //! host's edge), under the client-IP policy as the app sets it: no `configure_security_events`
 //! call here, so the default policy reads `core::api::DEFAULT_CLIENT_IP_HEADER` (`x-real-ip`),
-//! as `main` does with `ASKHAVA_CLIENT_IP_HEADER` unset. Each chat runs its job message, number
+//! as `main` does with `LAFTLY_CLIENT_IP_HEADER` unset. Each chat runs its job message, number
 //! and code steps against a local fake Verify that approves every code. Verified chats from
 //! eleven different clients all open; ten from one client open and its eleventh is refused with
 //! the new-request limit's answer. Fake data only: 555-01xx numbers, documentation-range IPs.
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
-use askhava_core::api::{DEFAULT_CLIENT_IP_HEADER, MIGRATOR, Settings};
-use askhava_server::chat_codes::chat_keys;
-use askhava_server::{RouterParts, build_router};
+use laftly_core::api::{DEFAULT_CLIENT_IP_HEADER, MIGRATOR, Settings};
+use laftly_server::chat_codes::chat_keys;
+use laftly_server::{RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -26,9 +26,9 @@ use tower::ServiceExt;
 mod clear_hour;
 use clear_hour::clear_of_the_hour;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const PATH: &str = "/request";
-const PRE: &str = "__Host-askhava-pre";
+const PRE: &str = "__Host-laftly-pre";
 /// The one socket peer every request comes from: the host's edge (documentation range).
 const EDGE: IpAddr = IpAddr::V4(Ipv4Addr::new(192, 0, 2, 1));
 /// Fake job words with no name, number or address.
@@ -67,24 +67,24 @@ fn vault_key(b: u8) -> String {
 /// Dev settings with the vault, `ID_SECRET` and Twilio Verify at `verify`. Fake values.
 fn pairs(verify: &str) -> Vec<(String, String)> {
     let fixed = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
         (
-            "ASKHAVA_ID_SECRET",
+            "LAFTLY_ID_SECRET",
             "test-only-id-secret-not-a-real-key-0074",
         ),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", verify),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", verify),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
     ];
     let keys = [
         ("VAULT_KEY", vault_key(0x51)),

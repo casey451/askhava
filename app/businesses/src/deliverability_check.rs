@@ -14,7 +14,7 @@
 //! samples are not job cards, so no card count sees them. The words of each mail-app step live in
 //! `docs/copy/mail-app-steps.md`, read by `portals::email_check`.
 
-use askhava_core::api::{NewTask, add_business_minutes, brand, enqueue};
+use laftly_core::api::{NewTask, add_business_minutes, brand, enqueue};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use serde_json::json;

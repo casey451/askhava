@@ -7,14 +7,14 @@
 //! refused and leaves it paused; a found number clears it and the card comes back; a business with
 //! no pest row is untouched and gets no alert. All IDs and numbers are fake.
 
-use askhava_businesses::api::create;
-use askhava_integration::set_app_role;
-use askhava_licensing::api::{
+use laftly_businesses::api::create;
+use laftly_integration::set_app_role;
+use laftly_licensing::api::{
     Eligibility, HolderError, HolderInputs, Job, LicenseKind, NoCardReason,
     PEST_LICENSE_REPORTED_ALERT, PestAttestation, PestReplacement, PestReport, eligibility,
     holder_for, record_pest_attestation, replace_pest_number, report_pest_license_wrong,
 };
-use askhava_ops::api::Actor;
+use laftly_ops::api::Actor;
 use jiff::Timestamp;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -25,7 +25,7 @@ fn now() -> Timestamp {
 
 async fn app(pool: &sqlx::PgPool) -> sqlx::pool::PoolConnection<sqlx::Postgres> {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     conn
 }
 
@@ -82,7 +82,7 @@ async fn alerts(conn: &mut PgConnection, business: Uuid) -> Vec<(String, Option<
 
 /// TD-LIC-22 (LIC-047, D-3055): a report pauses the attester's pest jobs, general and termite, with
 /// one audit row and one owner-inbox alert; a second report changes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_22_a_wrong_license_report_pauses_pest_jobs(pool: sqlx::PgPool) {
     let mut conn = app(&pool).await;
     let id = create(&mut conn, false, now()).await.expect("business");
@@ -122,7 +122,7 @@ async fn td_lic_22_a_wrong_license_report_pauses_pest_jobs(pool: sqlx::PgPool) {
 
 /// TD-LIC-22 (LIC-047, D-3055, D-2742): a malformed number is refused and leaves the business
 /// paused; a found number clears the pause and the card comes back, audited by field name only.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_22_a_found_number_clears_the_pause(pool: sqlx::PgPool) {
     let mut conn = app(&pool).await;
     let id = create(&mut conn, false, now()).await.expect("business");
@@ -168,7 +168,7 @@ async fn td_lic_22_a_found_number_clears_the_pause(pool: sqlx::PgPool) {
 
 /// TD-LIC-22 (LIC-047): a business with no pest row is untouched by a report or a number and
 /// gets no alert.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_22_a_business_with_no_pest_row_is_untouched(pool: sqlx::PgPool) {
     let mut conn = app(&pool).await;
     let id = create(&mut conn, false, now()).await.expect("business");
@@ -186,14 +186,14 @@ async fn td_lic_22_a_business_with_no_pest_row_is_untouched(pool: sqlx::PgPool) 
     .expect("count");
     assert_eq!(rows, 0, "no row was made");
     let missing = Eligibility::NoCard(NoCardReason::AgencyMissing(
-        askhava_licensing::api::Agency::PestManagement,
+        laftly_licensing::api::Agency::PestManagement,
     ));
     assert_eq!(cards(&mut conn, id).await, [missing; 2]);
 }
 
 /// L-2008 (LIC-047): a stored separators-only pest number, which migration 0048 still allows, reads
 /// as no pest attestation and never hides the business's other agency license.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn l2008_a_stored_separator_number_keeps_other_licenses(pool: sqlx::PgPool) {
     let mut conn = app(&pool).await;
     let id = create(&mut conn, false, now()).await.expect("business");

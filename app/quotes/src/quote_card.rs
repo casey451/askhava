@@ -15,8 +15,8 @@
 //! T384 (PICK-051): [`ShownCard`] (read by [`shown_card`]) adds "Updated <time>" in Arizona time
 //! after the business's own words for an edited quote, on the homeowner's card and the preview.
 
-use askhava_core::api::{brand, is_invisible};
-use askhava_licensing::api::{CardLanguage, CardLine};
+use laftly_core::api::{brand, is_invisible};
+use laftly_licensing::api::{CardLanguage, CardLine};
 use jiff::Timestamp;
 use jiff::civil::Date;
 use sqlx::PgConnection;
@@ -72,7 +72,7 @@ pub enum Spanish {
     No,
 }
 
-/// The business's own statements on one quote, never set or checked by Ask Hava (PICK-040).
+/// The business's own statements on one quote, never set or checked by Laftly (PICK-040).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct QuoteFacts {
     /// Trip fee counts toward the repair.
@@ -385,7 +385,7 @@ pub async fn quote_card(
 /// "Yelp"; the same names in Spanish), in that order, none when not given; never stars, counts or
 /// excerpts. They follow the license lines, before the "check it yourself" line.
 #[must_use]
-pub fn review_lines(links: &askhava_businesses::api::ReviewLinks) -> Vec<CardLine> {
+pub fn review_lines(links: &laftly_businesses::api::ReviewLinks) -> Vec<CardLine> {
     [("Google", links.google()), ("Yelp", links.yelp())]
         .into_iter()
         .filter_map(|(text, link)| {
@@ -406,10 +406,10 @@ async fn card_of(
     stored: models::StoredCard,
     source: CardSource,
 ) -> Result<QuoteCard, QuotesError> {
-    let record = askhava_businesses::api::business(db, business)
+    let record = laftly_businesses::api::business(db, business)
         .await
         .map_err(|_| QuotesError::Business)?;
-    let links = askhava_businesses::api::review_links(db, business)
+    let links = laftly_businesses::api::review_links(db, business)
         .await
         .map_err(|_| QuotesError::Business)?;
     let mut facts = source.facts;

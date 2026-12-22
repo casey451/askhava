@@ -18,7 +18,7 @@
     the `web_existing_text_request` line, `existing`, in the chat's language (D-5997 ruling 5). -#}
 {% block title %}{% if error %}Error: {% endif %}Get quotes{% endblock %}
 {% block content %}
-{%- let brand = askhava_core::api::brand().display_name() %}
+{%- let brand = laftly_core::api::brand().display_name() %}
 {%- if error %}
 <div id="chat-notice" role="alert" tabindex="-1" autofocus>
 <p><a href="#{{ self.field() }}">{{ notice }}</a></p>
@@ -28,7 +28,7 @@
 {%- if live_number.is_empty() %}
 <h1 class="chat-intro">Your chat with {{ brand }}</h1>
 <p id="chat-existing" lang="{{ existing.0 }}">{{ existing.1 }}</p>
-<p><a href="/help">{{ askhava_core::api::brand().domain() }}/help</a></p>
+<p><a href="/help">{{ laftly_core::api::brand().domain() }}/help</a></p>
 {%- else if turn.said.is_empty() %}
 <h1 class="chat-intro">Text {{ live_number }} from your phone to continue.</h1>
 {%- else %}

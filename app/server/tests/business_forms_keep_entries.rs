@@ -7,15 +7,15 @@
 //! but ticks neither box; a fresh form binds no value and ticks nothing. Every answer is
 //! `no-store` and mints no mailbox. All data is fake; no setting is a real key.
 
-use askhava_catalog::api::{load, parse};
-use askhava_core::api::{MIGRATOR, Settings, TestControl};
-use askhava_messaging::api::{
+use laftly_catalog::api::{load, parse};
+use laftly_core::api::{MIGRATOR, Settings, TestControl};
+use laftly_messaging::api::{
     Audience, BusinessEligibility, SendingNumber, file_business_eligibility, switch_on,
 };
-use askhava_portals::api::{CONSENT_AGAIN, SIGNUP_FORM_ROUTE, SIGNUP_ROUTE};
-use askhava_privacy::api::{Vault, mailboxes_of};
-use askhava_server::business_signup::ServedSignUp;
-use askhava_server::{RouterParts, build_router};
+use laftly_portals::api::{CONSENT_AGAIN, SIGNUP_FORM_ROUTE, SIGNUP_ROUTE};
+use laftly_privacy::api::{Vault, mailboxes_of};
+use laftly_server::business_signup::ServedSignUp;
+use laftly_server::{RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
@@ -36,12 +36,12 @@ const NOON: &str = "2026-11-10T19:00:00Z";
 
 fn pairs() -> Vec<(String, String)> {
     [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
-        ("ASKHAVA_ID_SECRET", SECRET),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
+        ("LAFTLY_ID_SECRET", SECRET),
         ("VAULT_KEY", SEAL),
         ("VAULT_INDEX_KEY", INDEX),
-        ("ASKHAVA_BUSINESS_NUMBER", NUMBER),
+        ("LAFTLY_BUSINESS_NUMBER", NUMBER),
     ]
     .iter()
     .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
@@ -90,14 +90,14 @@ async fn answer(app: &Router, request: Request<Body>) -> (StatusCode, String, St
 /// What the browser holds after `GET path`: the pre-session cookie and the form's page.
 async fn open(app: &Router, path: &str) -> (String, String) {
     let request = Request::get(path)
-        .header(header::HOST, "askhava.test")
+        .header(header::HOST, "laftly.test")
         .body(Body::empty())
         .expect("request");
     let response = app.clone().oneshot(request).await.expect("answer");
     let cookies = response.headers().get_all(header::SET_COOKIE).iter();
     let pre = cookies
         .filter_map(|v| v.to_str().ok())
-        .find(|c| c.starts_with("__Host-askhava-pre="))
+        .find(|c| c.starts_with("__Host-laftly-pre="))
         .and_then(|c| c.split(';').next())
         .expect("the pre-session cookie")
         .to_owned();
@@ -136,7 +136,7 @@ async fn post(
         .map(|(k, v)| format!("{}={}", enc(k), enc(v)))
         .collect();
     let request = Request::post(SIGNUP_FORM_ROUTE)
-        .header(header::HOST, "askhava.test")
+        .header(header::HOST, "laftly.test")
         .header("sec-fetch-site", "same-origin")
         .header(header::COOKIE, pre)
         .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")

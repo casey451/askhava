@@ -5,12 +5,12 @@
 //! is one 301 seconds ahead. A genuine delivery replayed inside the window still verifies, so the
 //! dedupe is what stops it: a verified Stripe event delivered 100 times, and a Svix message, each
 //! have one effect, and verified Twilio status callbacks queued, sent, delivered, delivered have 3,
-//! through a probe module table built as `askhava_core::api::Dedupe` documents. All data is fake.
+//! through a probe module table built as `laftly_core::api::Dedupe` documents. All data is fake.
 
-use askhava_adapters::api::{
+use laftly_adapters::api::{
     Delivery, SignatureError, VerifiedWebhook, WebhookVendor, verify_webhook,
 };
-use askhava_core::api::{Dedupe, EventKey};
+use laftly_core::api::{Dedupe, EventKey};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
@@ -145,7 +145,7 @@ async fn effects(pool: &PgPool) -> i64 {
 
 /// TD-SEC-03, TD-SEC-27; SEC-017, SEC-051: one signed event replayed 100 times inside the window
 /// verifies each time and has one effect.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn one_event_delivered_100_times_has_one_effect(pool: PgPool) {
     probe_tables(&pool).await;
     for n in 0..100 {
@@ -175,7 +175,7 @@ fn status_callback(status: &str) -> VerifiedWebhook {
 
 /// TD-SEC-18; SEC-039: verified status callbacks queued, sent, delivered, delivered, keyed on
 /// (MessageSid, MessageStatus), have exactly 3 effects.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn twilio_status_sequence_has_three_effects(pool: PgPool) {
     probe_tables(&pool).await;
     let sequence = [

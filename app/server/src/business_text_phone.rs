@@ -7,8 +7,8 @@
 //! audit row and read count per call. The sender asks only for a row it is about to send. The
 //! number is returned as a `SecretString` and never logged or stored here (PRIV-016).
 
-use askhava_messaging::api::{LinePhones, PhoneUnread};
-use askhava_privacy::api::{BusinessContactError, BusinessPurpose, Vault, read_staff_phone};
+use laftly_messaging::api::{LinePhones, PhoneUnread};
+use laftly_privacy::api::{BusinessContactError, BusinessPurpose, Vault, read_staff_phone};
 use secrecy::SecretString;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -46,8 +46,8 @@ impl LinePhones for BusinessTextPhone {
 
 #[cfg(test)]
 mod tests {
-    use askhava_messaging::api::{LinePhones, PhoneUnread};
-    use askhava_privacy::api::{Vault, store_staff_phone};
+    use laftly_messaging::api::{LinePhones, PhoneUnread};
+    use laftly_privacy::api::{Vault, store_staff_phone};
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
     use secrecy::{ExposeSecret, SecretString};
@@ -58,14 +58,14 @@ mod tests {
 
     fn vault() -> Vault {
         let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-        let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+        let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
         Vault::new(&key(0x53), &key(0x63), &url).expect("vault")
     }
 
     /// BIZ-037, D-4913: a stored line's fake number opens, a line with none can never be read,
     /// and a read refused inside a transaction may pass later. The audit row of each read is
     /// counted in `tests/integration/tests/outbox_business_rows.rs` (SEC-047).
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn a_line_opens_under_business_text_and_a_missing_one_never(pool: PgPool) {
         let mut db = pool.acquire().await.expect("connection");
         let (line, reader) = (Uuid::from_u128(0x573), BusinessTextPhone::new(vault()));

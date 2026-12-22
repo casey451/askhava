@@ -10,25 +10,25 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use askhava_businesses::api::AccountStatus;
+use laftly_businesses::api::AccountStatus;
 
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::{Environment, Guarded, MIGRATOR, ManualClock};
-use askhava_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings};
-use askhava_intake::api::{
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::{Environment, Guarded, MIGRATOR, ManualClock};
+use laftly_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings};
+use laftly_intake::api::{
     JobStart, Opened, RawReply, Reply, TextIn, begin_job, receive_raw_reply, receive_reply,
     receive_text, terms_acceptances,
 };
-use askhava_jobs::api::{JobStatus, move_to, record_job_facts};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_ops::api::Actor;
-use askhava_picks::api::{DONE_TEMPLATE, WHICH_TEMPLATE, record_terms_line};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::{
+use laftly_jobs::api::{JobStatus, move_to, record_job_facts};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_ops::api::Actor;
+use laftly_picks::api::{DONE_TEMPLATE, WHICH_TEMPLATE, record_terms_line};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::{
     CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, parse_quote,
     send_cards, submit_quote,
 };
-use askhava_server::inbound_text::{INBOUND_PATH, Webhooks, routes};
+use laftly_server::inbound_text::{INBOUND_PATH, Webhooks, routes};
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use base64::Engine as _;
@@ -54,7 +54,7 @@ fn now() -> Timestamp {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x43), &key(0x53), &url).expect("vault")
 }
 

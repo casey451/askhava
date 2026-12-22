@@ -1,16 +1,16 @@
 //! The test-control router: clock advance and delivered-message reads, for e2e runs only (SEC-035, SEC-002).
 //!
-//! The routes exist only when `askhava-core` is built with the Cargo feature
+//! The routes exist only when `laftly-core` is built with the Cargo feature
 //! `test-control`, the one feature the architecture test allows (D-491). The
 //! production Docker build never turns it on, so the release binary carries no
 //! `/__test/*` handler and every such path is 404 whatever `APP_ENV` says. With
 //! the feature on, [`TestControl::from_settings`] still refuses the `test` and
 //! `live` environments and needs a per-run random bearer secret
-//! (`ASKHAVA_TEST_CONTROL_SECRET`, at least 32 characters); a request without
+//! (`LAFTLY_TEST_CONTROL_SECRET`, at least 32 characters); a request without
 //! it gets the same 404 as an absent route (D-480, D-739).
 //!
 //! The clock is the system clock plus an offset that only moves forward. When
-//! `ASKHAVA_TEST_CONTROL_CLOCK_FILE` is set the offset lives in that file, so
+//! `LAFTLY_TEST_CONTROL_CLOCK_FILE` is set the offset lives in that file, so
 //! the `web` process that serves the router and the `worker` that runs timers
 //! read the same "now" (D-740). Delivered messages are read from the Twilio
 //! stand-in's own sent log (`GET .../Messages.json`, T167), never from the
@@ -141,10 +141,10 @@ mod enabled {
     use crate::settings::{Environment, Settings, SettingsError, Vendor, check_base_url};
     use crate::tasks::Lease;
 
-    const SECRET: &str = "ASKHAVA_TEST_CONTROL_SECRET";
-    const CLOCK_FILE: &str = "ASKHAVA_TEST_CONTROL_CLOCK_FILE";
-    const TWILIO_BASE: &str = "ASKHAVA_TWILIO_BASE_URL";
-    const TWILIO_TOKEN: &str = "ASKHAVA_TWILIO_AUTH_TOKEN";
+    const SECRET: &str = "LAFTLY_TEST_CONTROL_SECRET";
+    const CLOCK_FILE: &str = "LAFTLY_TEST_CONTROL_CLOCK_FILE";
+    const TWILIO_BASE: &str = "LAFTLY_TWILIO_BASE_URL";
+    const TWILIO_TOKEN: &str = "LAFTLY_TWILIO_AUTH_TOKEN";
     const KEYS: [&str; 4] = [SECRET, CLOCK_FILE, TWILIO_BASE, TWILIO_TOKEN];
     /// The stand-in server's Twilio prefix (`stand_ins/server.py`, T167).
     const STAND_IN_TWILIO: &str = "http://127.0.0.1:4010/twilio";

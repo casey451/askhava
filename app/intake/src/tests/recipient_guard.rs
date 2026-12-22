@@ -2,7 +2,7 @@
 //! D-5848, D-6038, D-6039, D-6157. Fake data only.
 //! Exercise the crate-private real guarded sink, not a duplicate guard.
 
-use askhava_messaging::api::{held_words, message_log};
+use laftly_messaging::api::{held_words, message_log};
 use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
@@ -111,7 +111,7 @@ async fn refused(db: &mut PgConnection, subject: &[Uuid], contact: Uuid, contact
 }
 
 /// Matching contact must still receive exactly one row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn matching_recipient(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let [(ra, a), (_, b)] = pair(&mut db).await;
@@ -119,7 +119,7 @@ async fn matching_recipient(pool: PgPool) {
 }
 
 /// A's consent cannot authorize a text to B.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn cross_a_b(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let [(ra, a), (_, b)] = pair(&mut db).await;
@@ -127,7 +127,7 @@ async fn cross_a_b(pool: PgPool) {
 }
 
 /// B's consent cannot authorize a text to A.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn cross_b_a(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let [(_, a), (rb, b)] = pair(&mut db).await;
@@ -135,7 +135,7 @@ async fn cross_b_a(pool: PgPool) {
 }
 
 /// A fresh recipient that is not any homeowner is refused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn unknown_contact(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let [(ra, a), (_, b)] = pair(&mut db).await;
@@ -153,7 +153,7 @@ async fn unknown_contact(pool: PgPool) {
 }
 
 /// Matching identity does not replace the consent gate.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn correct_recipient_without_consent(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let contact = fresh();
@@ -168,7 +168,7 @@ async fn correct_recipient_without_consent(pool: PgPool) {
 }
 
 /// Job subjects must resolve to the same recipient, with no bypass.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn job_subject(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let [(ra, a), (_, b)] = pair(&mut db).await;
@@ -187,7 +187,7 @@ async fn job_subject(pool: PgPool) {
 }
 
 /// An empty subject or unknown first ID is not rescued by a valid tail.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn malformed_subject(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let [(ra, a), (_, b)] = pair(&mut db).await;

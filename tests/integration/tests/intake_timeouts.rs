@@ -5,17 +5,17 @@
 //! hours with the INT-019 text, also when `jobs`' own Intake timer closed it first; a reply
 //! restarts the wait. LIST and LISTA get `quotes`' LIST lines; two quoted jobs get the which text.
 
-use askhava_core::api::Claimed;
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
+use laftly_core::api::Claimed;
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
     CALL_BACK_ALERT, CALL_BACK_DAYS, CALL_BACK_URGENT_ALERT, CLOSED_TEMPLATE, JobStart,
     NO_REPLY_KIND, NoReply, Opened, REMINDER_TEMPLATE, TextIn, Wait, answer_list, begin_job,
     conversation, hear, no_reply_step, queue_call_back, receive_text,
 };
-use askhava_jobs::api::{JobStatus, TIMER_KIND, current, move_to, run_timer};
-use askhava_licensing::api::LicenseKind;
-use askhava_ops::api::Actor;
-use askhava_quotes::api::{
+use laftly_jobs::api::{JobStatus, TIMER_KIND, current, move_to, run_timer};
+use laftly_licensing::api::LicenseKind;
+use laftly_ops::api::Actor;
+use laftly_quotes::api::{
     DayPart, Format, Price, QuoteForm, QuoteRules, parse_quote, submit_quote,
 };
 use jiff::Timestamp;
@@ -103,7 +103,7 @@ fn wait(request: Uuid, job: Uuid, step: NoReply, from: Timestamp) -> Wait {
 
 /// TD-INT-08 (INT-019, D-095, D-419): nothing before 24:00:00, one reminder at it, closed at 72
 /// hours with "Text us any time and we'll start again.", and the request closes with its job.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_08_reminder_at_24_hours_and_close_at_72(mut db: Db) {
     let from = az("02T10:00:00");
     let (id, job) = request(&mut db, 0x8001, from).await;
@@ -183,7 +183,7 @@ async fn no_hold_and_no_retry(db: &mut Db, contact: u128) {
 
 /// TD-INT-08 (INT-019, QH-001, QH-008): quiet hours are checked again when a step runs, so a
 /// reminder that runs late, at night, sends nothing and waits for 8 a.m. Arizona.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_08_a_reminder_run_at_night_waits_for_8_am(mut db: Db) {
     let from = az("02T10:00:00");
     let (id, job) = request(&mut db, 0x8007, from).await;
@@ -201,7 +201,7 @@ async fn td_int_08_a_reminder_run_at_night_waits_for_8_am(mut db: Db) {
 
 /// TD-INT-08 (INT-019, QH-001, moved from TD-CON-11): a reminder or close at night waits for 8 a.m.
 /// Arizona, and the close's text follows at 8 a.m.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_08_night_reminder_and_closing_text_held_to_8_am(mut db: Db) {
     let from = az("02T21:30:00");
     let (id, job) = request(&mut db, 0x8002, from).await;
@@ -226,7 +226,7 @@ async fn td_int_08_night_reminder_and_closing_text_held_to_8_am(mut db: Db) {
 
 /// TD-INT-08 (INT-019, D-807): a reply restarts the wait, so the old reminder and close do nothing
 /// and a new pair counts from the reply.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_08_a_reply_restarts_the_wait(mut db: Db) {
     let from = az("02T10:00:00");
     let (id, job) = request(&mut db, 0x8003, from).await;
@@ -253,7 +253,7 @@ async fn td_int_08_a_reply_restarts_the_wait(mut db: Db) {
 
 /// TD-INT-08 (INT-019, JOB-006): when `jobs`' own Intake timer closes the job first, the close
 /// step still sends the INT-019 text once, and a job closed another way gets none.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_08_the_jobs_timer_closing_first_still_texts(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let from = az("02T10:00:00");
@@ -314,7 +314,7 @@ async fn quote(db: &mut Db, job: Uuid, n: u128) {
 
 /// TD-INT-08 (TXT-031, D-491): LIST gets `quotes`' LIST text for the request's quoted job, LISTA
 /// the Spanish one; a normal message gets nothing; two quoted jobs get the which-request text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_08_list_and_lista_route_to_the_list_lines(mut db: Db) {
     let from = az("02T10:00:00");
     let (id, job) = request(&mut db, 0x8006, from).await;
@@ -384,7 +384,7 @@ async fn alerts(db: &mut Db, id: Uuid) -> Vec<String> {
 /// TD-INT-08, TD-INT-14 (INT-023, D-226, D-277): a request no text or email can reach gets one
 /// call-back alert to Casey, due in the setting's 4 days; a 911-list match before "How soon?"
 /// makes it urgent, due within 24 hours and an OPS-032 push item; a second call raises nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_08_call_back_alert_to_casey_by_urgency(mut db: Db) {
     let at = az("02T10:00:00");
     let (plain, _) = request(&mut db, 0x8008, at).await;
@@ -410,7 +410,7 @@ async fn td_int_08_call_back_alert_to_casey_by_urgency(mut db: Db) {
 }
 
 /// INT-019, L-1699: a bare checkout must keep the heard marker, job timer and task pair together.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_failed_replacement_step_keeps_the_original_wait(mut db: Db) {
     let from = az("02T10:00:00");
     let (id, job) = request(&mut db, 0x8019, from).await;
@@ -429,7 +429,7 @@ async fn a_failed_replacement_step_keeps_the_original_wait(mut db: Db) {
             .expect("block one step");
         assert_eq!(
             hear(&mut db, id, &reply).await,
-            Err(askhava_intake::api::IntakeError::Database)
+            Err(laftly_intake::api::IntakeError::Database)
         );
         assert_eq!(current(&mut db, job).await.expect("same wait"), original);
         assert_eq!(steps(&mut db, job).await, pair);

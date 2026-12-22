@@ -4,20 +4,20 @@
 
 use std::sync::Arc;
 
-use askhava_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
-use askhava_businesses::api::{
+use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
+use laftly_businesses::api::{
     Acting, OpenCardsTime, OpenCardsTimes, Roles, add_member, add_owner, create,
     set_open_cards_times,
 };
-use askhava_core::api::{Claimed, HandlerError, brand};
-use askhava_messaging::api::{
+use laftly_core::api::{Claimed, HandlerError, brand};
+use laftly_messaging::api::{
     DailyLimit, EmailSent, EmailTo, MailboxKind, PostalAddress, next_reset, send_email,
 };
-use askhava_picks::api::{
+use laftly_picks::api::{
     DigestLink, OPEN_CARDS_EMAIL_KIND, OPEN_CARDS_TEMPLATE, OpenCardsLinks, OpenCardsParts,
     run_open_cards_email,
 };
-use askhava_portals::api::{ActionKind, ActionTarget, mint_action_link};
+use laftly_portals::api::{ActionKind, ActionTarget, mint_action_link};
 use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
@@ -119,7 +119,7 @@ async fn quote(db: &mut PgConnection, job: Uuid, business: Uuid) {
 /// business and the three mailboxes in that order.
 async fn team(db: &mut PgConnection) -> (Uuid, [Uuid; 3]) {
     let start = at("2026-11-01T00:00:00Z");
-    let catalog = askhava_catalog::api::load_embedded(db).await;
+    let catalog = laftly_catalog::api::load_embedded(db).await;
     catalog.expect("catalog");
     let business = create(db, false, start).await.expect("business");
     let active = "UPDATE businesses.business SET status = $2 WHERE id = ($1::uuid[])[1]";
@@ -176,7 +176,7 @@ fn still_open() -> String {
     fill.expect("the brand fills")
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_card_18_each_chosen_slot_once_listing_only_open_unquoted_cards(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (business, boxes) = team(&mut db).await;
@@ -241,7 +241,7 @@ async fn td_card_18_each_chosen_slot_once_listing_only_open_unquoted_cards(pool:
     assert_eq!(queued, 3, "each run queues the next hour's run once");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_card_18_none_when_no_card_qualifies(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (business, _) = team(&mut db).await;
@@ -259,7 +259,7 @@ async fn td_card_18_none_when_no_card_qualifies(pool: PgPool) {
     assert_eq!(emails(&mut db).await, vec![]);
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_card_18_a_waiting_pick_comes_first_with_the_pick_waiting_subject(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (business, boxes) = team(&mut db).await;
@@ -304,7 +304,7 @@ async fn td_card_18_a_waiting_pick_comes_first_with_the_pick_waiting_subject(poo
     assert!(!member.3.contains("Job 1042") && member.3.contains("Plumbing repair in Fake Town"));
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_card_18_above_90_percent_of_the_limit_it_is_bulk_and_waits_for_the_reset(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (business, _) = team(&mut db).await;

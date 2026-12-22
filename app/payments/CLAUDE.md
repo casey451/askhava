@@ -1,10 +1,10 @@
-# askhava-payments: Stripe and the money ledger
+# laftly-payments: Stripe and the money ledger
 
 ## Purpose
 The layer-3 crate through which all money moves (FEE-032, `docs/architecture.md` section 3).
 
 ## Never break
-- No `UPDATE`, `DELETE` or `TRUNCATE` on `payments.ledger_entry` for `askhava_app`; a wrong entry is corrected by a new entry (D-092): `src/tests/ledger_append.rs` `the_app_role_cannot_change_a_row`.
+- No `UPDATE`, `DELETE` or `TRUNCATE` on `payments.ledger_entry` for `laftly_app`; a wrong entry is corrected by a new entry (D-092): `src/tests/ledger_append.rs` `the_app_role_cannot_change_a_row`.
 - `EntryKind::code` matches the migration's `kind` check exactly: `every_entry_type_appends`.
 - Amounts are unsigned whole cents; direction comes from the kind (D-1383). Do not store negative amounts.
 - `LedgerError` carries no database message (D-698, D-1384); do not add a `sqlx::Error` source.

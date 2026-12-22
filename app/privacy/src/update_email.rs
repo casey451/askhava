@@ -20,8 +20,8 @@
 //! email (T730) only under the `(Messaging, Send)` grant's `Email` field, audited as
 //! `vault_read.messaging.send`. The contact purge deletes the row ([`forget_update_address`]).
 
-use askhava_core::api::LinkSalt;
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
+use laftly_core::api::LinkSalt;
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use secrecy::{ExposeSecret, SecretString};

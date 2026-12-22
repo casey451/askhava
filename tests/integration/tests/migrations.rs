@@ -10,15 +10,15 @@
 
 use std::time::Duration;
 
-use askhava_core::api::{DbError, Guarded, MIGRATOR, Settings, SettingsError, app_pool, migrate};
-use askhava_integration::{
+use laftly_core::api::{DbError, Guarded, MIGRATOR, Settings, SettingsError, app_pool, migrate};
+use laftly_integration::{
     APP_ROLE, Statement, is_permission_denied, set_app_role, split_statements,
 };
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::{AssertSqlSafe, PgConnection, PgPool};
 
 /// A role name no cluster has, put in place of the app role to prove a missing role is reported.
-const ABSENT_ROLE: &str = "askhava_absent_t012";
+const ABSENT_ROLE: &str = "laftly_absent_t012";
 
 /// The versions recorded in `_sqlx_migrations`, in the order they were installed.
 async fn applied_versions(pool: &PgPool) -> Vec<i64> {
@@ -77,15 +77,15 @@ async fn app_pool_is_lazy_and_capped(pool: PgPool) {
     let settings = |db_url: &str| {
         Settings::from_pairs(
             [
-                ("ASKHAVA_APP_ENV", "dev"),
-                ("ASKHAVA_DATABASE_URL", db_url),
-                ("ASKHAVA_DB_POOL_MAX", "3"),
+                ("LAFTLY_APP_ENV", "dev"),
+                ("LAFTLY_DATABASE_URL", db_url),
+                ("LAFTLY_DB_POOL_MAX", "3"),
             ]
             .map(|(k, v)| (k.to_string(), v.to_string())),
         )
         .expect("settings parse")
     };
-    let unreachable = app_pool(&settings("postgres://askhava_app@127.0.0.1:1/fake"));
+    let unreachable = app_pool(&settings("postgres://laftly_app@127.0.0.1:1/fake"));
     let unreachable = unreachable.expect("a lazy pool does not connect at startup");
     assert_eq!(unreachable.size(), 0);
     let live = app_pool(&settings(url.expose_secret())).expect("app pool");
@@ -178,10 +178,10 @@ async fn server_migrate_names_the_migration_it_refuses(pool: PgPool) {
 #[test]
 fn server_migrate_needs_its_own_url() {
     let base = [
-        ("ASKHAVA_APP_ENV", "dev"),
+        ("LAFTLY_APP_ENV", "dev"),
         (
-            "ASKHAVA_DATABASE_URL",
-            "postgres://askhava_app@localhost/fake",
+            "LAFTLY_DATABASE_URL",
+            "postgres://laftly_app@localhost/fake",
         ),
     ];
     let pairs = |extra: &[(&str, &str)]| {
@@ -194,11 +194,11 @@ fn server_migrate_needs_its_own_url() {
     let missing = without.migration_database_url().err();
     assert_eq!(
         missing,
-        Some(SettingsError::Missing("ASKHAVA_MIGRATION_DATABASE_URL"))
+        Some(SettingsError::Missing("LAFTLY_MIGRATION_DATABASE_URL"))
     );
     let with = Settings::from_pairs(pairs(&[(
-        "ASKHAVA_MIGRATION_DATABASE_URL",
-        "postgres://askhava_migrator@localhost/fake",
+        "LAFTLY_MIGRATION_DATABASE_URL",
+        "postgres://laftly_migrator@localhost/fake",
     )]));
     assert!(
         with.expect("settings parse")
@@ -294,8 +294,8 @@ async fn assert_each_grant_fails_alone(pool: &PgPool, version: i64, sql: &str) -
 #[test]
 fn a_grant_behind_a_role_lookup_is_caught() {
     let guarded = "-- core (T999)\nCREATE SCHEMA x;\nDO $g$ BEGIN IF EXISTS (SELECT FROM pg_roles \
-                   WHERE rolname = 'askhava_app') THEN GRANT USAGE ON SCHEMA x TO askhava_app; \
-                   END IF; END $g$;\nGRANT USAGE ON SCHEMA x TO askhava_app;";
+                   WHERE rolname = 'laftly_app') THEN GRANT USAGE ON SCHEMA x TO laftly_app; \
+                   END IF; END $g$;\nGRANT USAGE ON SCHEMA x TO laftly_app;";
     let statements = split_statements(guarded);
     let texts: Vec<&str> = statements.iter().map(|s| s.text.trim()).collect();
     assert_eq!(texts.len(), 3, "{texts:?}");
@@ -329,18 +329,18 @@ async fn assert_missing_role_reported(pool: &PgPool, version: i64, sql: &str) {
 async fn create_append_only_probe(conn: &mut PgConnection) {
     sqlx::raw_sql(
         "CREATE TABLE core.append_only_probe (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, note text NOT NULL);
-         REVOKE UPDATE, DELETE, TRUNCATE ON core.append_only_probe FROM askhava_app;",
+         REVOKE UPDATE, DELETE, TRUNCATE ON core.append_only_probe FROM laftly_app;",
     )
     .execute(conn)
     .await
     .expect("create the probe table as the migration identity");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn app_role_cannot_rewrite_an_append_only_table(pool: PgPool) {
     let mut conn = pool.acquire().await.expect("connection");
     create_append_only_probe(&mut conn).await;
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     sqlx::query("INSERT INTO core.append_only_probe (note) VALUES ('fake note')")
         .execute(&mut *conn)
         .await
@@ -364,16 +364,16 @@ async fn app_role_cannot_rewrite_an_append_only_table(pool: PgPool) {
     assert!(is_permission_denied(&truncate), "TRUNCATE: {truncate:?}");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn app_role_owns_nothing_and_creates_nothing(pool: PgPool) {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     let create = sqlx::query("CREATE TABLE core.app_made (id bigint)")
         .execute(&mut *conn)
         .await;
     assert!(is_permission_denied(&create), "CREATE TABLE: {create:?}");
     let owned: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM pg_class c JOIN pg_roles r ON r.oid = c.relowner WHERE r.rolname = 'askhava_app'",
+        "SELECT count(*) FROM pg_class c JOIN pg_roles r ON r.oid = c.relowner WHERE r.rolname = 'laftly_app'",
     )
     .fetch_one(&mut *conn)
     .await
@@ -412,7 +412,7 @@ async fn create_status_probe(pool: &PgPool) {
     .expect("create the status probe");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn stale_expected_status_changes_nothing(pool: PgPool) {
     create_status_probe(&pool).await;
     let mut conn = pool.acquire().await.expect("connection");
@@ -442,7 +442,7 @@ async fn waits_on_a_lock(pool: &PgPool) -> bool {
     false
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn second_writer_waits_for_the_row_lock_then_moves_on(pool: PgPool) {
     create_status_probe(&pool).await;
     let mut first = pool.begin().await.expect("begin first");

@@ -25,7 +25,7 @@ const HOMEOWNER_MARKS: [&str; 6] = [
 ];
 
 /// Names that reach the `payments` crate.
-const PAYMENTS_MARKS: [&str; 2] = ["askhava_payments", "payments::api"];
+const PAYMENTS_MARKS: [&str; 2] = ["laftly_payments", "payments::api"];
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -131,15 +131,15 @@ fn td_fee_07_planted_sources_are_found() {
     let quiet = "/// a homeowner's pick\nconst T: &str = \"homeowner \\\" text\";\nfn f() {}";
     assert!(payments_finding("p.rs", quiet).is_none());
     assert!(payments_finding("p.rs", "const T: &str = r#\"homeowner\"#;").is_none());
-    let route = "use askhava_payments::api::save_card;\nfn r() { Router::new().route(PICK_ROUTE, post(x)); }";
+    let route = "use laftly_payments::api::save_card;\nfn r() { Router::new().route(PICK_ROUTE, post(x)); }";
     assert!(route_finding("r.rs", route).is_some());
-    assert!(route_finding("r.rs", "use askhava_payments::api::save_card;").is_none());
-    assert!(route_finding("r.rs", "// askhava_payments\nfn r() { Realm::Homeowner; }").is_none());
+    assert!(route_finding("r.rs", "use laftly_payments::api::save_card;").is_none());
+    assert!(route_finding("r.rs", "// laftly_payments\nfn r() { Realm::Homeowner; }").is_none());
 }
 
 /// TD-FEE-07 (FEE-009): no `payments` column can hold a homeowner, and every Stripe customer row is
 /// keyed by its business.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_07_payments_tables_hold_no_homeowner(pool: PgPool) {
     let homeowner_columns: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'payments' \

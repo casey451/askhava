@@ -1,11 +1,11 @@
 //! TD-SEC-34 (OPS-010, CON-022; D-092, D-1520): after every migration, the app role's privileges
 //! on every schema but `payments` (TD-SEC-33, `payments_grants.rs`) are exactly what the rules
-//! allow. Every schema's default ACL gives `askhava_app` SELECT and INSERT on new tables and nothing
+//! allow. Every schema's default ACL gives `laftly_app` SELECT and INSERT on new tables and nothing
 //! more (`migrations/0110`), a schema a later migration creates included (`calls`, T076;
 //! `recovery`, T109); each pinned table's privileges equal its allow-list entry, every UPDATE or
 //! DELETE named with what needs it; no table grants TRUNCATE, REFERENCES or TRIGGER; the
 //! append-only tables the spec names have no UPDATE or DELETE; and every table, pinned or not,
-//! holds no more than SELECT, INSERT and what an explicit `GRANT ... TO askhava_app` statement in
+//! holds no more than SELECT, INSERT and what an explicit `GRANT ... TO laftly_app` statement in
 //! `migrations/` gives it, so a table a later task adds needs no edit here.
 //!
 //! Privileges are read from the catalogs (`pg_class.relacl`, `pg_attribute.attacl`,
@@ -187,13 +187,13 @@ fn set(items: &[&str]) -> BTreeSet<String> {
 /// The table-level and column-level privileges the app role holds outside `payments`.
 const HELD_SQL: &str = "SELECT n.nspname || '.' || c.relname, a.privilege_type FROM pg_class c \
      JOIN pg_namespace n ON n.oid = c.relnamespace CROSS JOIN LATERAL aclexplode(c.relacl) a \
-     WHERE c.relkind IN ('r', 'p') AND a.grantee = 'askhava_app'::regrole AND n.nspname <> $1 \
+     WHERE c.relkind IN ('r', 'p') AND a.grantee = 'laftly_app'::regrole AND n.nspname <> $1 \
      UNION ALL \
      SELECT n.nspname || '.' || c.relname, a.privilege_type || '(' || att.attname || ')' \
      FROM pg_attribute att JOIN pg_class c ON c.oid = att.attrelid \
      JOIN pg_namespace n ON n.oid = c.relnamespace CROSS JOIN LATERAL aclexplode(att.attacl) a \
      WHERE c.relkind IN ('r', 'p') AND att.attnum > 0 AND NOT att.attisdropped \
-     AND a.grantee = 'askhava_app'::regrole AND n.nspname <> $1";
+     AND a.grantee = 'laftly_app'::regrole AND n.nspname <> $1";
 
 /// Every table in a module schema (one with a default ACL or a grant to the app role) outside
 /// `payments`, with the app role's privileges on it.
@@ -202,7 +202,7 @@ async fn actual_grants(conn: &mut PgConnection) -> Grants {
         "SELECT n.nspname || '.' || c.relname FROM pg_class c \
          JOIN pg_namespace n ON n.oid = c.relnamespace \
          WHERE c.relkind IN ('r', 'p') AND n.nspname <> $1 \
-         AND has_schema_privilege('askhava_app', n.oid, 'USAGE') \
+         AND has_schema_privilege('laftly_app', n.oid, 'USAGE') \
          AND n.nspname NOT IN ('public', 'pg_catalog', 'information_schema')",
     )
     .bind(PAYMENTS)
@@ -260,12 +260,12 @@ fn privilege_list(list: &str) -> BTreeSet<String> {
 }
 
 /// One whitespace-folded, lower-case statement to its privileges and `schema.table` names, when it
-/// is a `GRANT ... ON [TABLE] s.x[, ...] TO askhava_app` (schema grants and defaults are skipped).
+/// is a `GRANT ... ON [TABLE] s.x[, ...] TO laftly_app` (schema grants and defaults are skipped).
 fn grant_parts(statement: &str) -> Option<(BTreeSet<String>, Vec<String>)> {
     let rest = statement.strip_prefix("grant ")?;
     let (privileges, rest) = rest.split_once(" on ")?;
     let (objects, grantee) = rest.rsplit_once(" to ")?;
-    if grantee.split_whitespace().next() != Some("askhava_app") {
+    if grantee.split_whitespace().next() != Some("laftly_app") {
         return None;
     }
     let objects = objects.strip_prefix("table ").unwrap_or(objects);
@@ -278,7 +278,7 @@ fn grant_parts(statement: &str) -> Option<(BTreeSet<String>, Vec<String>)> {
     (!tables.is_empty()).then(|| (privilege_list(privileges), tables))
 }
 
-/// Adds what the explicit `GRANT ... TO askhava_app` statements in `sql` give each table.
+/// Adds what the explicit `GRANT ... TO laftly_app` statements in `sql` give each table.
 fn parse_grants(sql: &str, into: &mut Grants) {
     let text: Vec<&str> = sql
         .lines()
@@ -336,7 +336,7 @@ fn table_problems(table: &str, held: &BTreeSet<String>, granted: &Grants) -> Vec
 }
 
 /// TD-SEC-34 (OPS-010, CON-022): every table's grants outside `payments` after all migrations.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn every_table_holds_only_its_allowed_privileges(pool: PgPool) {
     let mut conn = pool.acquire().await.expect("conn");
     let held = actual_grants(&mut conn).await;
@@ -363,7 +363,7 @@ async fn default_acls(pool: &PgPool) -> Grants {
         "SELECT coalesce(n.nspname, '(every schema)'), a.privilege_type FROM pg_default_acl d \
          LEFT JOIN pg_namespace n ON n.oid = d.defaclnamespace \
          CROSS JOIN LATERAL aclexplode(d.defaclacl) a \
-         WHERE d.defaclobjtype = 'r' AND a.grantee = 'askhava_app'::regrole \
+         WHERE d.defaclobjtype = 'r' AND a.grantee = 'laftly_app'::regrole \
          AND n.nspname IS DISTINCT FROM $1",
     )
     .bind(PAYMENTS)
@@ -379,7 +379,7 @@ async fn default_acls(pool: &PgPool) -> Grants {
 
 /// TD-SEC-34 (D-1520): every schema's default ACL but `payments` gives the app role SELECT and
 /// INSERT only, the thirteen 0110 narrows and any schema a later migration creates.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn every_schema_default_is_select_and_insert(pool: PgPool) {
     let defaults = default_acls(&pool).await;
     for schema in SCHEMAS {
@@ -405,7 +405,7 @@ async fn assert_denied(conn: &mut PgConnection, statement: String) {
 /// TD-SEC-34 (OPS-010, CON-022, D-092): a table the migration role creates now in any of the
 /// thirteen schemas gets SELECT and INSERT only, and the app role cannot update, delete from or
 /// truncate it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_new_table_in_any_schema_is_append_only_for_the_app_role(pool: PgPool) {
     let mut conn = pool.acquire().await.expect("conn");
     for schema in SCHEMAS {
@@ -416,7 +416,7 @@ async fn a_new_table_in_any_schema_is_append_only_for_the_app_role(pool: PgPool)
             .expect("create probe");
     }
     let held = actual_grants(&mut conn).await;
-    sqlx::query("SET ROLE askhava_app")
+    sqlx::query("SET ROLE laftly_app")
         .execute(&mut *conn)
         .await
         .expect("set role");
@@ -441,7 +441,7 @@ async fn a_new_table_in_any_schema_is_append_only_for_the_app_role(pool: PgPool)
 fn an_unpinned_or_append_only_table_is_held_to_its_grants() {
     let mut granted = Grants::new();
     parse_grants(
-        "GRANT SELECT, INSERT, UPDATE ON calls.call TO askhava_app;",
+        "GRANT SELECT, INSERT, UPDATE ON calls.call TO laftly_app;",
         &mut granted,
     );
     assert!(table_problems("calls.call", &set(&UPDATES), &granted).is_empty());
@@ -476,14 +476,14 @@ fn an_unpinned_or_append_only_table_is_held_to_its_grants() {
 fn the_grant_parser_reads_the_forms_migrations_use() {
     let mut grants = Grants::new();
     parse_grants(
-        "-- GRANT DELETE ON jobs.a TO askhava_app;\n\
-         GRANT SELECT, INSERT ON jobs.a, intake.b\n  TO askhava_app;\n\
-         GRANT UPDATE (removed_at, note) ON TABLE calls.c TO askhava_app; -- trailing\n\
-         GRANT ALL PRIVILEGES ON recovery.d TO askhava_app;\n\
+        "-- GRANT DELETE ON jobs.a TO laftly_app;\n\
+         GRANT SELECT, INSERT ON jobs.a, intake.b\n  TO laftly_app;\n\
+         GRANT UPDATE (removed_at, note) ON TABLE calls.c TO laftly_app; -- trailing\n\
+         GRANT ALL PRIVILEGES ON recovery.d TO laftly_app;\n\
          GRANT DELETE ON jobs.a TO someone_else;\n\
-         GRANT USAGE ON SCHEMA jobs TO askhava_app;\n\
-         ALTER DEFAULT PRIVILEGES IN SCHEMA jobs GRANT SELECT, INSERT ON TABLES TO askhava_app;\n\
-         REVOKE INSERT ON intake.b FROM askhava_app;",
+         GRANT USAGE ON SCHEMA jobs TO laftly_app;\n\
+         ALTER DEFAULT PRIVILEGES IN SCHEMA jobs GRANT SELECT, INSERT ON TABLES TO laftly_app;\n\
+         REVOKE INSERT ON intake.b FROM laftly_app;",
         &mut grants,
     );
     assert_eq!(grants.get("jobs.a"), Some(&set(&DEFAULT)));

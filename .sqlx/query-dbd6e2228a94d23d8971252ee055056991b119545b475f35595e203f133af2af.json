@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "REVOKE SELECT ON payments.pick_fee FROM askhava_app",
+  "query": "REVOKE SELECT ON payments.pick_fee FROM laftly_app",
   "describe": {
     "columns": [],
     "parameters": {

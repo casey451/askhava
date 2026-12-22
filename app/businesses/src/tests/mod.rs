@@ -1,4 +1,4 @@
-//! In-crate tests for `askhava-businesses`.
+//! In-crate tests for `laftly-businesses`.
 
 mod account_status;
 mod homeowner_texting;

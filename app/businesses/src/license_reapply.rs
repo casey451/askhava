@@ -26,12 +26,12 @@
 use std::collections::BTreeSet;
 use std::sync::OnceLock;
 
-use askhava_catalog::api::{Catalog, parse};
-use askhava_core::api::{HandlerError, NewTask, enqueue};
-use askhava_licensing::api::{
+use laftly_catalog::api::{Catalog, parse};
+use laftly_core::api::{HandlerError, NewTask, enqueue};
+use laftly_licensing::api::{
     ClassMap, HolderParts, RocList, bound_businesses, class_changes, latest_check_active, roc_lists,
 };
-use askhava_ops::api::{
+use laftly_ops::api::{
     Actor, AuditEntry, Change, audit, audit_once, audited_ids, field_changed_last,
 };
 use jiff::Timestamp;

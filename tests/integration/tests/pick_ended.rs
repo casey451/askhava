@@ -2,7 +2,7 @@
 //! registry (T328; TD-PICK-54: FEE-018, FEE-041, QH-004; PICK-046, PICK-035, CON-028; D-2286,
 //! D-3468, D-3579).
 //!
-//! The registry is `askhava_server::worker_registry` from dev stand-in settings, with the job-text
+//! The registry is `laftly_server::worker_registry` from dev stand-in settings, with the job-text
 //! keys, on a manual clock; the composition root is compiled in place as
 //! `emergency_notices.rs` does (D-2853's exception, logged for this file in D-3569). A homeowner
 //! opens a request (consent text and record) and a plumbing job with three quotes from named
@@ -14,20 +14,20 @@ use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use askhava_core::api::{
+use laftly_core::api::{
     Clock, IdSecret, Lease, ManualClock, NewTask, Registry, Settings, WorkerId, brand, claim,
     enqueue,
 };
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{JobStart, JobTextKeys, Opened, TextIn, begin_job, receive_text};
-use askhava_jobs::api::{JobStatus, TEXT_KIND, move_to, record_job_facts};
-use askhava_messaging::api::{
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{JobStart, JobTextKeys, Opened, TextIn, begin_job, receive_text};
+use laftly_jobs::api::{JobStatus, TEXT_KIND, move_to, record_job_facts};
+use laftly_messaging::api::{
     Language, RevokeChannel, SpanishRecords, spanish_template_versions, suppress, turn_spanish_on,
 };
-use askhava_ops::api::Actor;
-use askhava_payments::api::PICK_ENDED_KIND;
-use askhava_picks::api::{ConfirmSettings, PagePick, page_pick, terms_line};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
+use laftly_ops::api::Actor;
+use laftly_payments::api::PICK_ENDED_KIND;
+use laftly_picks::api::{ConfirmSettings, PagePick, page_pick, terms_line};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
@@ -61,7 +61,7 @@ fn business(n: usize) -> Uuid {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x58), &key(0x68), &url).expect("vault")
 }
 
@@ -77,16 +77,16 @@ fn registry(clock: Arc<dyn Clock>) -> Registry {
         Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("t328-{}-{n}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("storage dir");
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev".to_owned()),
+        ("LAFTLY_APP_ENV", "dev".to_owned()),
         (
-            "ASKHAVA_DATABASE_URL",
+            "LAFTLY_DATABASE_URL",
             "postgres://fake@localhost/fake".into(),
         ),
         (
-            "ASKHAVA_STORAGE_BASE_URL",
+            "LAFTLY_STORAGE_BASE_URL",
             format!("file://{}", dir.display()),
         ),
-        ("ASKHAVA_ID_SECRET", ID_SECRET.into()),
+        ("LAFTLY_ID_SECRET", ID_SECRET.into()),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v))
@@ -158,7 +158,7 @@ async fn quoted(db: &mut PgConnection, job: Uuid, at: Timestamp) {
 /// A homeowner texts in (consent text and record), her job (an emergency when `emergency`) walks
 /// to Quotes ready with three quotes; returns the job.
 async fn quotes_ready(db: &mut PgConnection, emergency: bool, at: Timestamp) -> Uuid {
-    askhava_catalog::api::load_embedded(db)
+    laftly_catalog::api::load_embedded(db)
         .await
         .expect("catalog");
     let new = NewContact {
@@ -291,7 +291,7 @@ fn assert_offers_the_rest(body: &str) {
 /// TD-PICK-54 (FEE-041, FEE-018, QH-004, PICK-046): at night a `payments.pick_ended` event ends
 /// the pick's wait and returns the job to Quotes ready at once, and the homeowner's PICK-046 text
 /// with the other quotes is held to 8 a.m.; a repeat of the event sends nothing twice.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_54_a_regular_job_gets_the_next_quote_text_at_8_am_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let job = quotes_ready(&mut db, false, ts(DAY)).await;
@@ -327,7 +327,7 @@ async fn td_pick_54_a_regular_job_gets_the_next_quote_text_at_8_am_once(pool: Pg
 
 /// TD-PICK-54 (QH-004): on a job the homeowner chose as an emergency the PICK-046 text goes at
 /// once at night.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_54_an_emergency_job_gets_it_at_once_at_night(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let job = quotes_ready(&mut db, true, ts(DAY)).await;
@@ -356,7 +356,7 @@ async fn spanish_on(db: &mut PgConnection) {
 }
 
 /// TD-PICK-54 (PICK-046, TXT-039): a Spanish request gets the Spanish text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_54_a_spanish_request_gets_the_spanish_text(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     spanish_on(&mut db).await;
@@ -384,7 +384,7 @@ async fn td_pick_54_a_spanish_request_gets_the_spanish_text(pool: PgPool) {
 
 /// TD-PICK-54 (PICK-046, PICK-035, D-3571): two ended picks on one job each get their own text;
 /// the second leaves out both ended businesses' quotes, so only the third is offered.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_54_two_ended_picks_on_one_job_each_get_theirs(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let job = quotes_ready(&mut db, false, ts(DAY)).await;
@@ -415,7 +415,7 @@ async fn td_pick_54_two_ended_picks_on_one_job_each_get_theirs(pool: PgPool) {
 
 /// TD-PICK-54 (PICK-046, QH-006, D-3572): two PICK-046 texts of one job held at night to the same
 /// 8 a.m. stay two held events, one per pick, and both go at 8 a.m.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_54_two_held_texts_of_one_job_both_go(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let job = quotes_ready(&mut db, false, ts(DAY)).await;
@@ -443,7 +443,7 @@ async fn td_pick_54_two_held_texts_of_one_job_both_go(pool: PgPool) {
 }
 
 /// TD-PICK-54 (CON-028): an opted-out number gets no PICK-046 text, while the pick still ends.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_54_an_opted_out_number_gets_no_text(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let job = quotes_ready(&mut db, false, ts(DAY)).await;
@@ -466,8 +466,8 @@ async fn assert_lapse_links(db: &mut PgConnection, job: Uuid, notices: &[String]
     for body in notices {
         let (_, rest) = body.split_once(&prefix).expect("quote page");
         let raw = rest.split_whitespace().next().expect("link token");
-        let token = askhava_core::api::LinkToken::parse(raw).expect("token");
-        let resolved = askhava_jobs::api::quote_token::resolve(db, &token).await;
+        let token = laftly_core::api::LinkToken::parse(raw).expect("token");
+        let resolved = laftly_jobs::api::quote_token::resolve(db, &token).await;
         assert_eq!(resolved, Ok(Some(job)));
     }
 }

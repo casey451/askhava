@@ -1,7 +1,7 @@
 //! The template registry (TD-TXT-01; TXT-001 to TXT-004, TXT-039, TXT-044, BIZ-018, WORD-008).
 //! Fake data only.
 
-use askhava_core::api::brand;
+use laftly_core::api::brand;
 
 use crate::api::{
     Audience, Encoding, Language, Registry, TemplateError, count_segments, render, template_ids,
@@ -11,7 +11,7 @@ const VALUES: &[(&str, &str)] = &[
     ("job", "1042"),
     ("count", "3"),
     ("trade", "plumbing"),
-    ("link", "askhava.com/q/x"),
+    ("link", "laftly.com/q/x"),
     ("quoted", "2"),
     ("business", "Test Plumbing"),
     ("number", "the masked number"),
@@ -28,9 +28,9 @@ fn registry() -> &'static Registry {
 }
 
 /// TD-TXT-01, TXT-001, TXT-003, WORD-008: every kind has both languages, Spanish is a draft, every
-/// text begins "Ask Hava:" and renders with the sample values.
+/// text begins "Laftly:" and renders with the sample values.
 #[test]
-fn every_kind_has_both_languages_and_begins_ask_hava() {
+fn every_kind_has_both_languages_and_begins_laftly() {
     let ids = template_ids().expect("ids");
     assert!(ids.iter().any(|id| id == "consent"));
     for id in &ids {
@@ -145,7 +145,7 @@ fn pair(id: &str, es_extra: &str, es_draft: &str) -> (String, String) {
 }
 
 /// TXT-001, TXT-003, WORD-008: a missing Spanish kind, a non-draft Spanish text or a text that does not
-/// begin "Ask Hava:" is refused at load.
+/// begin "Laftly:" is refused at load.
 #[test]
 fn a_registry_that_breaks_a_rule_is_refused() {
     let (en, es) = pair("a", "{brand_short}: Hola.", "true");

@@ -5,16 +5,16 @@
 //! create it when that write was lost, never move it, and read it back through `call_log`. Fake
 //! pool number, fake SIDs and random IDs only.
 
-use askhava_adapters::api::{MaskedPool, TwilioConfig};
-use askhava_calls::api::{
+use laftly_adapters::api::{MaskedPool, TwilioConfig};
+use laftly_calls::api::{
     AnsweredBy, Caller, Connected, FinishedCall, LoggedCall, assign_number, call_log, call_start,
     call_start_confirmed, log_finished_call,
 };
-use askhava_core::api::Settings;
-use askhava_payments::api::{
+use laftly_core::api::Settings;
+use laftly_payments::api::{
     Contact, EmailCheck, RefundDecision, RefundReason, Unmet, UnreachableFacts, decide_unreachable,
 };
-use askhava_picks::api::call_record;
+use laftly_picks::api::call_record;
 use jiff::civil::date;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
@@ -133,19 +133,19 @@ fn sid(n: u32) -> String {
 /// A one-number fake pool, built from `ci` settings.
 fn pool() -> MaskedPool {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "ci"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "ci"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -185,7 +185,7 @@ async fn finish(db: &mut PgConnection, line: Uuid, dialed: &str, end: Timestamp)
 /// TD-CALL-15 (CALL-008, D-1836): the dialed leg's `initiated` callback joins the start the voice
 /// webhook stored by its parent SID; a repeat or late callback never moves it; `call_log` returns
 /// it as `started_at`. Run as the app role, so its column grant is what allows the join.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_15_the_initiated_callback_joins_the_webhook_start(db: PgPool) {
     let mut db = db.acquire().await.expect("connection");
     let line = line(&mut db).await;
@@ -199,7 +199,7 @@ async fn td_call_15_the_initiated_callback_joins_the_webhook_start(db: PgPool) {
     .execute(&mut *db)
     .await
     .expect("webhook start");
-    sqlx::query("SET ROLE askhava_app")
+    sqlx::query("SET ROLE laftly_app")
         .execute(&mut *db)
         .await
         .expect("role");
@@ -227,11 +227,11 @@ async fn td_call_15_the_initiated_callback_joins_the_webhook_start(db: PgPool) {
 /// TD-CALL-15 (CALL-008, D-1836): when the webhook's write was lost the callback creates the start
 /// at its own time, and a later one never moves it; a logged call with no start reads `None` and
 /// is judged by its end. Run as the app role, so its grants are what allow the create.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_15_a_lost_webhook_start_is_created_by_the_callback(db: PgPool) {
     let mut db = db.acquire().await.expect("connection");
     let line = line(&mut db).await;
-    sqlx::query("SET ROLE askhava_app")
+    sqlx::query("SET ROLE laftly_app")
         .execute(&mut *db)
         .await
         .expect("role");

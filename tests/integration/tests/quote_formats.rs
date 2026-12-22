@@ -5,12 +5,12 @@
 //! field and a visit fee on it bounces; a per-visit price needs its visit schedule, stored with
 //! the quote, and "Other: enter the monthly amount" stores a monthly price with no schedule.
 
-use askhava_core::api::Guarded;
-use askhava_jobs::api::{JobStatus, create, move_to};
-use askhava_licensing::api::LicenseKind;
-use askhava_ops::api::Actor;
-use askhava_portals::api::{FactsForm, PriceForm, QuoteFormFacts, quote_form_page_priced};
-use askhava_quotes::api::{
+use laftly_core::api::Guarded;
+use laftly_jobs::api::{JobStatus, create, move_to};
+use laftly_licensing::api::LicenseKind;
+use laftly_ops::api::Actor;
+use laftly_portals::api::{FactsForm, PriceForm, QuoteFormFacts, quote_form_page_priced};
+use laftly_quotes::api::{
     Bounce, Format, OTHER_SCHEDULE, Period, Price, PriceFields, PriceProblem, QuoteForm,
     QuoteRules, Saved, Submitted, VisitSchedule, format_for, parse_price, parse_quote, save_quote,
     submit_quote, visit_schedule_of,
@@ -88,9 +88,9 @@ fn form_facts() -> QuoteFormFacts {
 
 /// TD-PICK-35 (PICK-053): each job type takes its catalog format: the category's, a job type's
 /// own, and `firm` for a recurring category's one-time job type.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_35_every_quote_for_a_job_type_uses_one_format(mut db: Db) {
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     let cases = [
@@ -101,7 +101,7 @@ async fn td_pick_35_every_quote_for_a_job_type_uses_one_format(mut db: Db) {
         ("pool_cleaning", "green pool cleanup", Format::Firm),
     ];
     for (code, job_type, want) in cases {
-        let category = askhava_catalog::api::category(&mut db, code)
+        let category = laftly_catalog::api::category(&mut db, code)
             .await
             .expect("read")
             .expect("category");
@@ -137,7 +137,7 @@ fn td_pick_35_a_range_form_offers_no_visit_fee() {
 
 /// TD-PICK-57 (REC-010, D-2333): a per-visit price needs one of the five visit schedules and
 /// stores it with the quote.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_57_a_per_visit_price_stores_its_schedule(mut db: Db) {
     let (job, business) = open_job(&mut db).await;
     for s in VisitSchedule::ALL {
@@ -170,7 +170,7 @@ async fn td_pick_57_a_per_visit_price_stores_its_schedule(mut db: Db) {
 
 /// TD-PICK-57 (D-1407): "Other: enter the monthly amount" stores a monthly price with no
 /// schedule, and an edit to it clears the earlier schedule.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_57_other_stores_a_monthly_price(mut db: Db) {
     let (job, business) = open_job(&mut db).await;
     let ids = (job, business);
@@ -203,7 +203,7 @@ async fn td_pick_57_other_stores_a_monthly_price(mut db: Db) {
 
 /// TD-PICK-57 (REC-010): an edit stored straight through `submit_quote`, not `save_quote`, keeps
 /// no stale schedule: migration 0157's trigger clears it on every upsert.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_57_an_edit_through_submit_quote_drops_the_old_schedule(mut db: Db) {
     let ids = open_job(&mut db).await;
     let (first, weekly) = parse_price(Format::Monthly, &per_visit("weekly")).expect("price");

@@ -9,8 +9,8 @@
 //! start (`schedule_request_counts`, one dedupe key per hour, so a restart queues nothing more);
 //! each run queues the next.
 
-use askhava_core::api::{HandlerError, NewTask, TaskError, enqueue};
-use askhava_ops::api::record_request_counts;
+use laftly_core::api::{HandlerError, NewTask, TaskError, enqueue};
+use laftly_ops::api::record_request_counts;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use serde_json::json;

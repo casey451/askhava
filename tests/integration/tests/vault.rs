@@ -11,9 +11,9 @@
 //! transaction, even one a raw `BEGIN` opened (D-753). The export and the runbook's key inventory are
 //! the nightly export's and T117's cases of TD-PRIV-09. All data and keys are fake.
 
-use askhava_integration::set_app_role;
-use askhava_ops::api::export_audit;
-use askhava_privacy::api::{
+use laftly_integration::set_app_role;
+use laftly_ops::api::export_audit;
+use laftly_privacy::api::{
     BASELINE_HOURS, Field, IndexPurpose, NewContact, Purpose, Reader, Vault, VaultError,
     check_read_rates, find_by_phone, read_contact, rotate_batch, store_contact,
 };
@@ -25,7 +25,7 @@ use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
-const DB_URL: &str = "postgres://askhava_app@db.invalid:5432/askhava";
+const DB_URL: &str = "postgres://laftly_app@db.invalid:5432/laftly";
 const PHONE: &str = "(928) 555-0101";
 const SEND: (Reader, Purpose) = (Reader::Messaging, Purpose::Send);
 
@@ -58,7 +58,7 @@ fn zelda(phone: &str) -> NewContact {
 
 async fn app_conn(pool: &PgPool) -> sqlx::pool::PoolConnection<sqlx::Postgres> {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     conn
 }
 
@@ -74,7 +74,7 @@ fn shown(value: Option<&SecretString>) -> Option<&str> {
 }
 
 /// TD-PRIV-01, PRIV-001: contact-field columns exist only in `privacy`, and there only as bytes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn no_column_outside_privacy_holds_a_contact_field(pool: PgPool) {
     let mut conn = app_conn(&pool).await;
     let outside = count(
@@ -97,7 +97,7 @@ async fn no_column_outside_privacy_holds_a_contact_field(pool: PgPool) {
 
 /// TD-PRIV-01, PRIV-002: the stored bytes hold no plaintext, and a sealed value copied to another
 /// row or column fails to open (associated data).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_sealed_value_opens_only_in_its_own_place(pool: PgPool) {
     let vault = v1();
     let mut conn = app_conn(&pool).await;
@@ -154,7 +154,7 @@ async fn a_sealed_value_opens_only_in_its_own_place(pool: PgPool) {
 #[test]
 fn the_vault_keys_are_separate_from_the_database_credential() {
     let seal = key(1, 0x11);
-    let in_url = secret(&format!("postgres://app:{}@db.invalid/askhava", &seal[2..]));
+    let in_url = secret(&format!("postgres://app:{}@db.invalid/laftly", &seal[2..]));
     let refused =
         |s: &str, i: &str, url: &SecretString| Vault::new(&secret(s), &secret(i), url).err();
     let msg = Some(VaultError::Keys("a key is inside the database credential"));
@@ -203,17 +203,17 @@ fn a_key_hidden_by_url_encoding_is_still_refused() {
     let url_safe = unpadded.replace('+', "-").replace('/', "_");
     let msg = Some(VaultError::Keys("a key is inside the database credential"));
     for hidden in [upper, lower, unpadded, url_safe] {
-        let url = secret(&format!("postgres://app:{hidden}@db.invalid/askhava"));
+        let url = secret(&format!("postgres://app:{hidden}@db.invalid/laftly"));
         let err = Vault::new(&secret(&seal), &secret(&key(1, 0x21)), &url).err();
         assert_eq!(err, msg, "{hidden}");
     }
-    let stray = secret("postgres://app:pa%zz%2@db.invalid/askhava");
+    let stray = secret("postgres://app:pa%zz%2@db.invalid/laftly");
     assert!(Vault::new(&secret(&seal), &secret(&key(1, 0x21)), &stray).is_ok());
 }
 
 /// PRIV-003, D-752: a plaintext read on a connection already inside a transaction is refused, so
 /// the caller's rollback can never undo the audit rows of plaintext that left.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_read_inside_the_callers_transaction_is_refused(pool: PgPool) {
     use sqlx::Connection as _;
     let vault = v1();
@@ -231,7 +231,7 @@ async fn a_read_inside_the_callers_transaction_is_refused(pool: PgPool) {
 
 /// PRIV-003, SEC-047, D-753: a transaction opened by a raw `BEGIN`, which sqlx does not count, is
 /// still seen; a refused read inside one raises no alert the caller could roll back, and is refused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_raw_begin_is_seen_and_no_refusal_alerts_inside_it(pool: PgPool) {
     use sqlx::Executor as _;
     let vault = v1();
@@ -266,7 +266,7 @@ async fn a_raw_begin_is_seen_and_no_refusal_alerts_inside_it(pool: PgPool) {
 
 /// PRIV-002, D-752: two contacts racing for one phone: the one whose blind-index insert meets the
 /// other's committed digest gets `PhoneTaken`, not a database error.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_phone_taken_in_a_race_is_phone_taken(pool: PgPool) {
     use sqlx::Connection as _;
     let vault = v1();
@@ -308,7 +308,7 @@ async fn a_phone_taken_in_a_race_is_phone_taken(pool: PgPool) {
 /// PRIV-002, D-752: a blind-index insert that fails for any other reason (here a lock wait past
 /// `lock_timeout` behind an uncommitted digest) is a database error, never `PhoneTaken`, and
 /// stores nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_failed_index_insert_is_a_database_error(pool: PgPool) {
     use sqlx::Connection as _;
     let vault = v1();
@@ -342,7 +342,7 @@ async fn a_failed_index_insert_is_a_database_error(pool: PgPool) {
 
 /// TD-PRIV-01, PRIV-003, PRIV-004: every plaintext read writes one audit row per field naming the
 /// reader and purpose, in the read's transaction.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn every_plaintext_read_is_audited_with_reader_and_purpose(pool: PgPool) {
     let vault = v1();
     let mut conn = app_conn(&pool).await;
@@ -380,7 +380,7 @@ async fn every_plaintext_read_is_audited_with_reader_and_purpose(pool: PgPool) {
 
 /// The phone is stored normalized, found by its blind index in any spelling, and held by one
 /// contact only (PRIV-002, PRIV-024).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_phone_is_found_by_its_blind_index_only(pool: PgPool) {
     let vault = v1();
     let mut conn = app_conn(&pool).await;
@@ -408,7 +408,7 @@ async fn the_phone_is_found_by_its_blind_index_only(pool: PgPool) {
 }
 
 /// TD-PRIV-09, PRIV-024: the rotation drill from v1 to v2 with both versions readable.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_rotation_drill_moves_every_row_to_v2(pool: PgPool) {
     let old = v1();
     let mut conn = app_conn(&pool).await;
@@ -504,7 +504,7 @@ async fn the_rotation_drill_moves_every_row_to_v2(pool: PgPool) {
 
 /// PRIV-024, D-753: a stale digest of a purpose the re-seal does not rebuild never selects its
 /// contact, so the drill still ends at 0.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_stale_digest_of_another_purpose_does_not_stall_rotation(pool: PgPool) {
     let mut conn = app_conn(&pool).await;
     let id = store_contact(&mut conn, &v1(), &zelda(PHONE))
@@ -550,7 +550,7 @@ async fn alerts(conn: &mut PgConnection, kind: &str) -> i64 {
 
 /// TD-SEC-26, SEC-047: a burst at 4x the 14-day baseline raises one High alert; 3x does not; a
 /// second check of the hour raises nothing more.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_read_burst_above_three_times_baseline_alerts_once(pool: PgPool) {
     let vault = v1();
     let mut conn = app_conn(&pool).await;
@@ -581,7 +581,7 @@ async fn a_read_burst_above_three_times_baseline_alerts_once(pool: PgPool) {
 }
 
 /// SEC-047, D-753: a check given a time inside the hour, not its start, checks that hour.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_check_inside_the_hour_checks_that_hour(pool: PgPool) {
     let vault = v1();
     let mut conn = app_conn(&pool).await;
@@ -606,7 +606,7 @@ async fn a_check_inside_the_hour_checks_that_hour(pool: PgPool) {
 
 /// TD-SEC-26, SEC-047, PRIV-004: a read whose reader, purpose or field is unregistered is refused
 /// and raises a High alert at once, before any plaintext or audit row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_unregistered_purpose_is_refused_and_alerted_at_once(pool: PgPool) {
     let vault = v1();
     let mut conn = app_conn(&pool).await;

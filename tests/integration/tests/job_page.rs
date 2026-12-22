@@ -6,10 +6,10 @@
 //! and quotes so far; a business with no card for the job gets no page. The photo and concept-image
 //! cases of TD-CARD-12 are T212's (D-491).
 
-use askhava_jobs::api::{JobStatus, create, move_to};
-use askhava_licensing::api::LicenseKind;
-use askhava_ops::api::Actor;
-use askhava_quotes::api::{
+use laftly_jobs::api::{JobStatus, create, move_to};
+use laftly_licensing::api::LicenseKind;
+use laftly_ops::api::Actor;
+use laftly_quotes::api::{
     CardParts, DEFAULT_MIN_WORDS, Format, PageParts, Place, Price, QuoteForm, QuoteRules,
     Submitted, Timing, build_card, job_page, parse_quote, submit_quote,
 };
@@ -98,7 +98,7 @@ fn parts() -> PageParts {
 
 /// TD-CARD-12's data cases (CARD-023, CARD-019, D-434): a card holder's page holds the approved
 /// card, every answer and the later details with no contact detail, and the current counts.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn card_023_page_holds_card_answers_details_and_counts(mut db: Db) {
     let job = open_job(&mut db).await;
     for n in 1..=3 {
@@ -126,7 +126,7 @@ async fn card_023_page_holds_card_answers_details_and_counts(mut db: Db) {
 }
 
 /// CARD-023: the page opens only for a business holding the job's card.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn card_023_no_page_without_a_card(mut db: Db) {
     let job = open_job(&mut db).await;
     card(&mut db, job, 1).await;
@@ -135,7 +135,7 @@ async fn card_023_no_page_without_a_card(mut db: Db) {
 }
 
 /// CARD-019: the counts are read when the page is, so a later quote shows on the next read.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn card_023_counts_are_current(mut db: Db) {
     let job = open_job(&mut db).await;
     card(&mut db, job, 1).await;
@@ -152,7 +152,7 @@ async fn card_023_counts_are_current(mut db: Db) {
 
 /// CARD-008, CARD-023: an answer or later detail with no contact detail reaches the page word for
 /// word; the gate cuts only contact.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn card_023_safe_words_survive_the_gate(mut db: Db) {
     let job = open_job(&mut db).await;
     card(&mut db, job, 1).await;
@@ -173,7 +173,7 @@ async fn card_023_safe_words_survive_the_gate(mut db: Db) {
 }
 
 /// CARD-023, BIZ-038: a business holding the card for another job gets no page for this one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn card_023_card_for_another_job_opens_no_page(mut db: Db) {
     let job = open_job(&mut db).await;
     let other = open_job(&mut db).await;

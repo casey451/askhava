@@ -8,15 +8,15 @@
 //! [`NOT_UPDATE_TEXTS`], so a new one is listed in one or the other before the tests pass. A
 //! sentence no requirement fixes has at most [`SHORT`] words; every sentence, fixed or not, at most
 //! [`LIMIT`]. A sentence ends at ".", "?" or "!" before a space or
-//! the end, or at a line break; the "Ask Hava:" opening (WORD-008) is not counted and a `{name}`
+//! the end, or at a line break; the "Laftly:" opening (WORD-008) is not counted and a `{name}`
 //! placeholder or a link is one word. [`check`] judges one text and [`scan`] every listed template
 //! in both languages; `src/tests/update_texts.rs` runs both (TD-TXT-25).
 //!
 //! The lapsed-pick text (PICK-046) has no template yet; its owner adds it here as a
 //! [`Shape::List`] entry, since it lists the other quotes.
 
-use askhava_core::api::brand;
-use askhava_messaging::api::{Language, Registry};
+use laftly_core::api::brand;
+use laftly_messaging::api::{Language, Registry};
 
 use crate::models::QuotesError;
 
@@ -242,7 +242,7 @@ fn placeholders(text: &str) -> Vec<&str> {
 
 /// TXT-040, WORD-024: every way `text` (a template or a rendered text) breaks its `shape`: a
 /// sentence over [`SHORT`] or [`LIMIT`] words, no portal link (`{link}` or a link to her quote
-/// page, `https://askhava.com/q/<token>`; a Terms or help link does not count), or a quote detail
+/// page, `https://laftly.com/q/<token>`; a Terms or help link does not count), or a quote detail
 /// in a text that may not list one. An empty list passes.
 #[must_use]
 pub fn check(text: &str, shape: Shape) -> Vec<Problem> {

@@ -6,9 +6,9 @@
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
-use askhava_businesses::api::JobTypeChoice;
-use askhava_businesses::api::{
+use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
+use laftly_businesses::api::JobTypeChoice;
+use laftly_businesses::api::{
     AFTER_HOURS_OFF_KIND, AccountMailer, Acting, BACKUP_CHANGED_KIND, CHANGED_KIND,
     EMERGENCY_TEST_KIND, LICENSE_CHANGE_KIND, NOTICE_KINDS, NoticeParts, OFF_REMOVED,
     OFF_SUSPENDED, Reapplied, Returned, Roles, SAMPLE_PICK_KIND, SenderLink, TeamError, add_member,
@@ -17,12 +17,12 @@ use askhava_businesses::api::{
     phone_linked_words, reject_phone, remove_member, returned_words, run_notice_email,
     sample_card_words, sample_pick_words, send_sample_card, waiting_phones,
 };
-use askhava_core::api::{
+use laftly_core::api::{
     Claimed, HandlerError, Lease, NewTask, Outcome, Registry, SystemClock, WorkerId, arizona_time,
     brand, claim, enqueue,
 };
-use askhava_messaging::api::{DailyLimit, MailboxKind};
-use askhava_portals::api::{ActionKind, ActionTarget, EMERGENCY_SWITCH_ROUTE, mint_action_link};
+use laftly_messaging::api::{DailyLimit, MailboxKind};
+use laftly_portals::api::{ActionKind, ActionTarget, EMERGENCY_SWITCH_ROUTE, mint_action_link};
 use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use serde_json::{Value, json};
@@ -426,27 +426,27 @@ async fn every_kind_once(pool: PgPool, (owner_es, member_es): (bool, bool)) {
 
 /// TD-BIZ-45: each kind, in English, once to its people only; a repeat run sends nothing; the
 /// suspended after-hours email carries the re-test link.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_45_each_kind_is_emailed_once_in_english(pool: PgPool) {
     every_kind_once(pool, (false, false)).await;
 }
 
 /// TD-BIZ-45, BIZ-018: the same in Spanish, for people who picked it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_45_each_kind_is_emailed_once_in_spanish(pool: PgPool) {
     every_kind_once(pool, (true, true)).await;
 }
 
 /// TD-BIZ-45, BIZ-018: each person gets their own language: the member's emails in Spanish, the
 /// owner's in English.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_45_each_person_gets_their_own_language(pool: PgPool) {
     every_kind_once(pool, (false, true)).await;
 }
 
 /// TD-BIZ-45 (L-2829): each kind's handler takes one connection at a time, so on a pool that
 /// holds one connection (waiting 1 s for it) every kind still finishes and is emailed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_45_every_kind_finishes_on_a_pool_of_one(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let t = team(&mut db).await;
@@ -465,7 +465,7 @@ async fn td_biz_45_every_kind_finishes_on_a_pool_of_one(pool: PgPool) {
 
 /// TD-BIZ-45, BIZ-040: when the owner's own main address is returned and the owner has no other
 /// address, nobody else on the team is told and the task still finishes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_45_a_returned_owner_address_tells_no_member(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let t = team(&mut db).await;
@@ -484,7 +484,7 @@ async fn td_biz_45_a_returned_owner_address_tells_no_member(pool: PgPool) {
 
 /// TD-BIZ-45, BIZ-040, D-3682: a returned member address is told to the owner's main address and
 /// the owner's verified backup.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_45_a_returned_address_reaches_the_owners_backup(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let t = team(&mut db).await;
@@ -548,25 +548,25 @@ async fn no_email_once_decided(pool: PgPool, before: Before) {
 }
 
 /// TD-BIZ-45, BIZ-033, D-3640: a member removed before the task runs: no email.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_45_no_phone_email_after_the_member_left(pool: PgPool) {
     no_email_once_decided(pool, Before::MemberRemoved).await;
 }
 
 /// TD-BIZ-45, BIZ-033: a phone the owner already approved: no email.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_45_no_phone_email_once_approved(pool: PgPool) {
     no_email_once_decided(pool, Before::Approved).await;
 }
 
 /// TD-BIZ-45, BIZ-033: a phone the owner already declined: no email.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_45_no_phone_email_once_declined(pool: PgPool) {
     no_email_once_decided(pool, Before::Declined).await;
 }
 
 /// TD-BIZ-45, D-3186: with no sender the task fails and is tried again; nothing is sent.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_45_no_sender_retries(pool: PgPool) {
     let task = Claimed {
         id: 1,

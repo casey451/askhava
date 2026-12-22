@@ -4,12 +4,12 @@
 //! pick and release rows a failed release leaves are planted with one SQL statement each. Fake
 //! data and numbers only.
 
-use askhava_adapters::api::{MaskedPool, TwilioConfig};
-use askhava_calls::api::{CloseReason, Connected, assign_number, close_line};
-use askhava_core::api::{Claimed, MIGRATOR, Settings, WorkerId, claim, finish};
-use askhava_jobs::api::{JobStatus, TIMER_KIND, create, current, job_number, move_to, run_timer};
-use askhava_ops::api::Actor;
-use askhava_picks::api::{LINE_RETRY_KIND, check_ins_at_release, retry_line};
+use laftly_adapters::api::{MaskedPool, TwilioConfig};
+use laftly_calls::api::{CloseReason, Connected, assign_number, close_line};
+use laftly_core::api::{Claimed, MIGRATOR, Settings, WorkerId, claim, finish};
+use laftly_jobs::api::{JobStatus, TIMER_KIND, create, current, job_number, move_to, run_timer};
+use laftly_ops::api::Actor;
+use laftly_picks::api::{LINE_RETRY_KIND, check_ins_at_release, retry_line};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use serde_json::json;
@@ -28,19 +28,19 @@ fn hours(n: i64) -> Timestamp {
 /// A masked pool of one fake number.
 fn masked() -> MaskedPool {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -54,7 +54,7 @@ fn masked() -> MaskedPool {
 
 /// A fake business and a job of it moved along the arrows to Connected at hour 0.
 async fn connected(db: &mut PgConnection) -> (Uuid, Uuid) {
-    let business = askhava_businesses::api::create(db, false, hours(0)).await;
+    let business = laftly_businesses::api::create(db, false, hours(0)).await;
     let job = create(db, hours(0), false, Actor::System)
         .await
         .expect("job");

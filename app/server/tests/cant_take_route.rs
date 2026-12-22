@@ -11,28 +11,28 @@ use std::collections::BTreeSet;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_businesses::api::{AccountStatus, Acting, Roles, add_member, add_owner, create};
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::{MIGRATOR, SystemClock, unfinished};
-use askhava_jobs::api::{
+use laftly_businesses::api::{AccountStatus, Acting, Roles, add_member, add_owner, create};
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::{MIGRATOR, SystemClock, unfinished};
+use laftly_jobs::api::{
     JobStatus, TEXT_KIND, create as create_job, job_number, move_to, record_job_facts,
 };
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_ops::api::{Actor as AuditActor, EXPORT_PAGE_MAX, export_audit};
-use askhava_payments::api::business_statement;
-use askhava_picks::api::{
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_ops::api::{Actor as AuditActor, EXPORT_PAGE_MAX, export_audit};
+use laftly_payments::api::business_statement;
+use laftly_picks::api::{
     PICK_LAPSED_TEMPLATE, PICK_MOVED_TEMPLATE, PagePick, bind_backup, cant_take_job, choose_backup,
     ended_businesses, page_pick, waiting_picks_of,
 };
-use askhava_portals::api::{
+use laftly_portals::api::{
     CookieJar, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn, SignInAddress, SignInMail,
     csrf_token, ensure_pre_session, signin_post, signin_request,
 };
-use askhava_quotes::api::{
+use laftly_quotes::api::{
     CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, parse_quote,
     send_cards, submit_quote,
 };
-use askhava_server::{Hooks, RouterParts, build_router};
+use laftly_server::{Hooks, RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -44,7 +44,7 @@ use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const BROWSER: [u8; 32] = [7; 32];
 
 /// An answer: status, `Location`, whether it is `no-store`, and its body and cookies.

@@ -22,8 +22,8 @@ CREATE TABLE businesses.business_name (
       OR (btrim(city_license_number) <> '' AND char_length(city_license_number) <= 64)),
   changed_at timestamptz NOT NULL
 );
-GRANT SELECT, INSERT, UPDATE ON businesses.business_name TO askhava_app;
-REVOKE DELETE, TRUNCATE ON businesses.business_name FROM askhava_app;
+GRANT SELECT, INSERT, UPDATE ON businesses.business_name TO laftly_app;
+REVOKE DELETE, TRUNCATE ON businesses.business_name FROM laftly_app;
 
 CREATE TABLE businesses.review_link (
   business_id uuid PRIMARY KEY REFERENCES businesses.business (id),
@@ -33,5 +33,5 @@ CREATE TABLE businesses.review_link (
     OR (yelp_url LIKE 'https://%' AND char_length(yelp_url) <= 500)),
   changed_at timestamptz NOT NULL
 );
-GRANT SELECT, INSERT, UPDATE ON businesses.review_link TO askhava_app;
-REVOKE DELETE, TRUNCATE ON businesses.review_link FROM askhava_app;
+GRANT SELECT, INSERT, UPDATE ON businesses.review_link TO laftly_app;
+REVOKE DELETE, TRUNCATE ON businesses.review_link FROM laftly_app;

@@ -7,9 +7,9 @@
 //! `status::shows_release` refuses) answers `NotReleased`, queues no notice and writes no audit
 //! row. PostgreSQL through `#[sqlx::test]`; fake IDs only, and no contact detail is seeded.
 
-use askhava_ops::api::Actor;
-use askhava_picks::api::rules::{PickStatus, shows_release};
-use askhava_picks::api::{
+use laftly_ops::api::Actor;
+use laftly_picks::api::rules::{PickStatus, shows_release};
+use laftly_picks::api::{
     BUSINESS_NOTICE_KIND, RELEASE_RESEND_ACTION, ResendPress, Resent, resend_release,
 };
 use jiff::{SignedDuration, Timestamp};
@@ -26,7 +26,7 @@ fn at(secs: i64) -> Timestamp {
 
 /// A fake business with an owner whose mailbox gets pick-and-release notices; the business ID.
 async fn business(db: &mut PgConnection) -> Uuid {
-    let id = askhava_businesses::api::create(db, false, at(0))
+    let id = laftly_businesses::api::create(db, false, at(0))
         .await
         .expect("business");
     sqlx::query(
@@ -44,7 +44,7 @@ async fn business(db: &mut PgConnection) -> Uuid {
 /// A new job with a pick of a new business at `status`, released with `basis`; the job and pick.
 async fn released(db: &mut PgConnection, status: PickStatus, basis: &str) -> (Uuid, Uuid) {
     let business = business(db).await;
-    let job = askhava_jobs::api::create(db, at(0), false, Actor::System)
+    let job = laftly_jobs::api::create(db, at(0), false, Actor::System)
         .await
         .expect("job");
     let pick: Uuid = sqlx::query_scalar(
@@ -93,7 +93,7 @@ async fn press(pool: &PgPool, job: Uuid) -> Resent {
         .expect("answered")
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_74_a_paid_and_a_free_released_pick_each_resend_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let cases = [(PickStatus::Paid, "paid"), (PickStatus::Free, "no_fee")];
@@ -114,7 +114,7 @@ async fn td_pick_74_a_paid_and_a_free_released_pick_each_resend_once(pool: PgPoo
     }
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_74_a_released_pick_that_no_longer_shows_its_release_resends_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let ended = [
@@ -138,7 +138,7 @@ async fn td_pick_74_a_released_pick_that_no_longer_shows_its_release_resends_not
     }
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_74_every_status_that_hides_the_release_is_refused(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     for status in PickStatus::ALL {

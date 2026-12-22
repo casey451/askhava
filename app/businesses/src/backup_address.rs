@@ -11,8 +11,8 @@
 //! ([`BACKUP_CHANGED_KIND`], [`backup_changed_words`]). A removed member's backup gets nothing more. No address value
 //! is stored here (PRIV-001); the code is keyed from the row and send time, never stored.
 
-use askhava_adapters::api::IdempotencyKey;
-use askhava_core::api::{NewTask, brand, enqueue};
+use laftly_adapters::api::IdempotencyKey;
+use laftly_core::api::{NewTask, brand, enqueue};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;

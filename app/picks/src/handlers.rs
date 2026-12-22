@@ -6,7 +6,7 @@
 //! number and the window's length, for `messaging` to send through T094's email pipeline by the
 //! business's chosen channels. The window counts from the real send, so the sender calls
 //! [`notice_sent`] with that instant and the same [`ConfirmSettings`] (read once from
-//! `ASKHAVA_PICK_CONFIRM_WINDOW_MINUTES`) before it renders, and fills "Accept by" from the deadline
+//! `LAFTLY_PICK_CONFIRM_WINDOW_MINUTES`) before it renders, and fills "Accept by" from the deadline
 //! it returns; on an error nothing goes. It restarts `jobs`' Awaiting confirm backstop one business
 //! minute past the deadline and queues [`CONFIRM_ENDS_KIND`] at the deadline, where
 //! [`run_confirm_ends_at`] runs the lapse of a pick still waiting. A job chosen as an emergency
@@ -35,16 +35,16 @@
 //! T579 (TXT-035, BIZ-036, BIZ-037, D-6764): the pick notice also carries `texts`, the approved
 //! phones of its recipients when the business chose text and the stored switch is on.
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     NoticePurpose, Roles, away_until, notice_addresses, notice_recipients,
 };
-use askhava_core::api::{Claimed, Guarded, HandlerError, NewTask, add_business_minutes, enqueue};
-use askhava_jobs::api::{
+use laftly_core::api::{Claimed, Guarded, HandlerError, NewTask, add_business_minutes, enqueue};
+use laftly_jobs::api::{
     JobRow, JobStatus, current, entered_payment_pending_since, job_number, move_to, restart_timer,
     rules::timeout,
 };
-use askhava_messaging::api::load_lines;
-use askhava_ops::api::Actor;
+use laftly_messaging::api::load_lines;
+use laftly_ops::api::Actor;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use serde_json::{Value, json};

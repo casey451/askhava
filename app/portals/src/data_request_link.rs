@@ -20,11 +20,11 @@
 //! answer holds no data (D-5340): her file is served only to her session.
 
 use askama::Template;
-use askhava_core::api::{IdSecret, LinkKind, LinkSalt, LinkToken, brand, link_token};
-use askhava_messaging::api::{
+use laftly_core::api::{IdSecret, LinkKind, LinkSalt, LinkToken, brand, link_token};
+use laftly_messaging::api::{
     DataLinkKind, Language, LinkEmail, PostalAddress, queue_data_request_link, texts_on,
 };
-use askhava_privacy::api::{DELETE_CONFIRMATION, Vault};
+use laftly_privacy::api::{DELETE_CONFIRMATION, Vault};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use secrecy::{ExposeSecret, SecretString};
@@ -162,7 +162,7 @@ async fn live_link(
     kind: DataRequestKind,
     now: Timestamp,
 ) -> Result<bool, RequestError> {
-    let ids = askhava_ops::api::AuditRow::homeowner_action_ids(
+    let ids = laftly_ops::api::AuditRow::homeowner_action_ids(
         db,
         kind.actions().0,
         (CONTACT_SUBJECT, contact),
@@ -441,7 +441,7 @@ mod tests {
     }
 
     async fn seed_link(db: &mut PgConnection, contact: Uuid, sent: Timestamp, used: bool) {
-        use askhava_ops::api::{Actor, AuditEntry, Change, audit};
+        use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 
         let row = AuditEntry {
             actor: Actor::Homeowner(contact),
@@ -476,7 +476,7 @@ mod tests {
 
     async fn missing_copy_reads(
         db: &mut PgConnection,
-        metrics: &askhava_core::api::DbMetrics,
+        metrics: &laftly_core::api::DbMetrics,
         contact: Uuid,
         now: Timestamp,
     ) -> u64 {
@@ -489,9 +489,9 @@ mod tests {
         metrics.snapshot().statements - before
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn live_link_is_scoped_and_unrelated_links_do_not_add_reads(pool: PgPool) {
-        use askhava_core::api::{DbMetrics, log_subscriber};
+        use laftly_core::api::{DbMetrics, log_subscriber};
 
         let mut db = pool.acquire().await.expect("connection");
         let now = Timestamp::from_second(1_800_000_000).expect("time");

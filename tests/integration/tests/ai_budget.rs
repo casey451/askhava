@@ -11,13 +11,13 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
-use askhava_ai::api::{
+use laftly_ai::api::{
     AiConfig, AiOff, DAILY_CAP_KEY, DAY_CALLS_KEY, Endpoint, Fault, OpenTrades, Reply, Transport,
     calls_today,
 };
-use askhava_core::api::{Environment, MIGRATOR};
-use askhava_intake::api::{MessageCall, MessageReading, read_message};
-use askhava_privacy::api::{CommonWords, Known, NameMemory, ScrubbedText, scrub};
+use laftly_core::api::{Environment, MIGRATOR};
+use laftly_intake::api::{MessageCall, MessageReading, read_message};
+use laftly_privacy::api::{CommonWords, Known, NameMemory, ScrubbedText, scrub};
 use jiff::{SignedDuration, Timestamp};
 use serde_json::json;
 use sqlx::postgres::PgPoolOptions;

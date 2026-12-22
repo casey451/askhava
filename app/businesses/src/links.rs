@@ -15,8 +15,8 @@
 
 use std::time::Duration;
 
-use askhava_adapters::api::{FetchError, FetchPolicy, WebLink, fetch_untrusted};
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
+use laftly_adapters::api::{FetchError, FetchPolicy, WebLink, fetch_untrusted};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 use thiserror::Error;
@@ -510,7 +510,7 @@ fn shaped(site: ReviewSite, host: &str, rest: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use askhava_adapters::api::FetchError;
+    use laftly_adapters::api::FetchError;
 
     use super::{AboutUsRefusal, NameRefusal, ReviewSite, on_site, opened, screen_names};
 
@@ -620,7 +620,7 @@ mod tests {
         for ((site, (host, prefix)), tail) in shapes.flat_map(|s| tails.map(|t| (s, t))) {
             let url = format!("https://{host}{prefix}{tail}");
             if on_site(site, &url) {
-                let read = askhava_adapters::api::WebLink::read(&url).expect("reads");
+                let read = laftly_adapters::api::WebLink::read(&url).expect("reads");
                 assert_eq!(read.host(), *host, "{url}");
                 assert!(read.rest().starts_with(prefix), "{url}: {}", read.rest());
             }

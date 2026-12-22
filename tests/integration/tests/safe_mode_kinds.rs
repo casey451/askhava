@@ -8,13 +8,13 @@
 //! clock decides; the never-start cases plant pushes in early 2026, so the fallback would see
 //! them too. Fake data only: made-up kinds and IDs.
 
-use askhava_messaging::api::CALL_BACK_ALERT;
-use askhava_ops::api::{
+use laftly_messaging::api::CALL_BACK_ALERT;
+use laftly_ops::api::{
     DELIVERY_ALERT, EMAIL_LIMIT_ALERT, FAILED_TEXT_CALL_BACK_ALERT, HEALTH_ALERT, LEDGER_ALERT,
     NUMBER_SUSPENDED_ALERT, NewAlert, PUSH_AT_ONCE, SAFE_MODE_KINDS, Severity, VENDOR_ALERT,
     check_safe_mode, raise_alert, safe_mode_on,
 };
-use askhava_payments::api::{MISMATCH_ALERT, charges_paused};
+use laftly_payments::api::{MISMATCH_ALERT, charges_paused};
 use jiff::{SignedDuration, Timestamp};
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -108,7 +108,7 @@ fn td_ops_46_the_kinds_are_the_raisers_constants() {
 
 /// TD-OPS-46 (OPS-001, OPS-004, D-4310): High vault-read, call-back, delivery and email-limit
 /// alerts pushed 25 hours before the check leave safe mode off, by either clock.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_46_left_out_high_alerts_never_start_it(pool: PgPool) {
     let pushed = "2026-01-01T00:00:00Z";
     for kind in NEVER {
@@ -124,7 +124,7 @@ async fn td_ops_46_left_out_high_alerts_never_start_it(pool: PgPool) {
 
 /// TD-OPS-46 (OPS-001, D-075, D-1719): each listed kind, and a critical alert of another kind,
 /// starts safe mode 24:00:00 after its push and not at 23:59:59; resolving it ends safe mode.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_46_each_listed_kind_and_a_critical_alert_start_it(pool: PgPool) {
     let cases = SAFE_MODE_KINDS
         .map(|k| (k, Severity::High))
@@ -150,7 +150,7 @@ async fn td_ops_46_each_listed_kind_and_a_critical_alert_start_it(pool: PgPool) 
 }
 
 /// TD-OPS-46 (OPS-001, D-942): a listed alert that never pushed never starts safe mode.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_46_an_unpushed_listed_alert_never_starts_it(pool: PgPool) {
     plant(&pool, LEDGER_ALERT, Severity::High, None).await;
     assert!(!check(&pool, plus("2030-03-04T17:00:00Z", 10 * 86_400)).await);
@@ -159,7 +159,7 @@ async fn td_ops_46_an_unpushed_listed_alert_never_starts_it(pool: PgPool) {
 
 /// TD-OPS-46 (OPS-023, D-4310): with a listed alert and a vault spike both open, resolving the
 /// listed one ends safe mode.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_46_an_open_vault_spike_does_not_hold_safe_mode(pool: PgPool) {
     let pushed = "2030-03-04T17:00:00Z";
     let ledger = plant(&pool, LEDGER_ALERT, Severity::High, Some(pushed)).await;

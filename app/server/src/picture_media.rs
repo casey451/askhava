@@ -5,8 +5,8 @@
 //! stand-in's copy through `TwilioSms::fetch_stand_in_media` or refuses (T915); the delete only delegates to the adapter's
 //! `SmsMediaDelete::delete_media_at`, so the URL parse and its tests live in `adapters`.
 
-use askhava_adapters::api::{AdapterError, FetchError, IdempotencyKey, SmsMediaDelete, TwilioSms};
-use askhava_privacy::api::{PictureTextMedia, fetch_twilio_media};
+use laftly_adapters::api::{AdapterError, FetchError, IdempotencyKey, SmsMediaDelete, TwilioSms};
+use laftly_privacy::api::{PictureTextMedia, fetch_twilio_media};
 
 /// A picture text's media at Twilio, reached through the one texting client (D-453, SEC-032).
 #[derive(Debug, Clone)]
@@ -52,8 +52,8 @@ mod tests {
     use std::net::{TcpListener, TcpStream};
     use std::sync::{Arc, Mutex};
 
-    use askhava_adapters::api::{TwilioConfig, twilio_clients};
-    use askhava_core::api::{Settings, TEST_CONTROL_COMPILED};
+    use laftly_adapters::api::{TwilioConfig, twilio_clients};
+    use laftly_core::api::{Settings, TEST_CONTROL_COMPILED};
     use secrecy::SecretString;
 
     use super::*;
@@ -99,17 +99,17 @@ mod tests {
     fn media(base: &str) -> TwilioPictureMedia {
         let pool: Vec<String> = (100..110).map(|n| format!("+1500555{n:04}")).collect();
         let pairs: Vec<(String, String)> = [
-            ("ASKHAVA_APP_ENV", "ci"),
-            ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
-            ("ASKHAVA_TWILIO_ACCOUNT_SID", AC),
-            ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+            ("LAFTLY_APP_ENV", "ci"),
+            ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
+            ("LAFTLY_TWILIO_ACCOUNT_SID", AC),
+            ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
             (
-                "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+                "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
                 "VA00000000000000000000000000000001",
             ),
-            ("ASKHAVA_MASKED_NUMBERS", &pool.join(",")),
-            ("ASKHAVA_TWILIO_BASE_URL", base),
-            ("ASKHAVA_TWILIO_VERIFY_BASE_URL", base),
+            ("LAFTLY_MASKED_NUMBERS", &pool.join(",")),
+            ("LAFTLY_TWILIO_BASE_URL", base),
+            ("LAFTLY_TWILIO_VERIFY_BASE_URL", base),
         ]
         .iter()
         .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))

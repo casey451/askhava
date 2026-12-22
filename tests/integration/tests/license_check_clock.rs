@@ -8,9 +8,9 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use askhava_adapters::api::{AdapterError, LicenseSource};
-use askhava_integration::set_app_role;
-use askhava_licensing::api::{
+use laftly_adapters::api::{AdapterError, LicenseSource};
+use laftly_integration::set_app_role;
+use laftly_licensing::api::{
     Freshness, LookupOutcome, check_license, check_license_at, import_roc_list, lookup_at_pick,
     roc_check_allows_card,
 };
@@ -43,7 +43,7 @@ impl LicenseSource for Fake {
 
 async fn app(pool: &PgPool) -> PoolConnection<sqlx::Postgres> {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     conn
 }
 
@@ -71,7 +71,7 @@ fn ahead() -> Timestamp {
 }
 
 /// A daily check on a clock 25 hours ahead is fresh at that clock.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_check_at_an_app_clock_ahead_is_fresh_there(pool: PgPool) {
     let mut conn = with_list(&pool).await;
     let clock = ahead();
@@ -85,7 +85,7 @@ async fn a_check_at_an_app_clock_ahead_is_fresh_there(pool: PgPool) {
 }
 
 /// A live lookup at a pick on a clock 25 hours ahead is fresh at that clock.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_lookup_at_an_app_clock_ahead_is_fresh_there(pool: PgPool) {
     let mut conn = app(&pool).await;
     let fake = Fake {
@@ -102,7 +102,7 @@ async fn a_lookup_at_an_app_clock_ahead_is_fresh_there(pool: PgPool) {
 }
 
 /// A check on database time is not fresh 25 hours ahead: the rule is unchanged.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_check_at_real_time_is_stale_a_day_ahead(pool: PgPool) {
     let mut conn = with_list(&pool).await;
     check_license(&mut conn, BUSINESS, NUMBER)
@@ -114,7 +114,7 @@ async fn a_check_at_real_time_is_stale_a_day_ahead(pool: PgPool) {
 
 /// A check at a clock behind real time keeps database time, so it is fresh now and not
 /// back-dated past the 24-hour window.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_check_at_a_clock_behind_keeps_database_time(pool: PgPool) {
     let mut conn = with_list(&pool).await;
     let behind = Timestamp::now() - SignedDuration::from_hours(48);
@@ -136,15 +136,15 @@ async fn checked_at(conn: &mut sqlx::PgConnection, business: Uuid) -> Timestamp 
     let checked = checked.to_jiff();
     assert_eq!(
         listed.to_jiff(),
-        askhava_licensing::api::arizona_day(checked)
+        laftly_licensing::api::arizona_day(checked)
     );
     checked
 }
 
 /// L-1992. The throttle crosses midnight on the caller's clock during a list outage.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn spaced_live_checks_cross_arizona_midnight(pool: PgPool) {
-    use askhava_licensing::api::{FailureLimits, arizona_day, lookup_while_list_fails};
+    use laftly_licensing::api::{FailureLimits, arizona_day, lookup_while_list_fails};
 
     let mut conn = app(&pool).await;
     let fake = Fake {

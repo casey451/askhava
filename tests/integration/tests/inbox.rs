@@ -10,11 +10,11 @@
 //! `received_at` is the injected instant, not the database's clock (D-863); and that an
 //! ill-shaped delivery is refused. All data is fake.
 
-use askhava_adapters::api::{
+use laftly_adapters::api::{
     AdapterError, Delivery, IdempotencyKey, SentText, SmsAdapter, VerifiedWebhook, WebhookVendor,
     verify_webhook,
 };
-use askhava_messaging::api::{
+use laftly_messaging::api::{
     Callback, InboxError, NewText, Relation, To, delivery_status, enqueue, receive_inbound,
     receive_status, send,
 };
@@ -107,7 +107,7 @@ async fn queued(pool: &PgPool, job: u128) -> Uuid {
         subject: &subject,
         recipient: Uuid::from_u128(0x0b0),
         relation: Relation::Business,
-        body: "Ask Hava: fake body",
+        body: "Laftly: fake body",
     };
     let secret = SecretString::from("fake-id-secret-for-tests".to_owned());
     let mut db = pool.acquire().await.expect("connection");
@@ -146,7 +146,7 @@ async fn now_status(pool: &PgPool, id: Uuid) -> &'static str {
 
 /// TD-TXT-04, TXT-012: the same inbound message ID three times is handled once, in turn and at
 /// once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_04_the_same_inbound_message_id_three_times_is_handled_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let first = receive_inbound(&mut db, &inbound(INBOUND_SID), at()).await;
@@ -195,7 +195,7 @@ async fn received_elsewhen(pool: &PgPool) -> i64 {
 /// TD-TXT-04, TXT-012, TXT-013: delivery statuses are recorded once each, a `delivered` callback
 /// that came before the send was marked is the status once it is, a late earlier status never
 /// moves a text back, and an unsent row reads queued or sending.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_04_delivery_statuses_are_recorded(pool: PgPool) {
     let id = queued(&pool, 1).await;
     assert_eq!(now_status(&pool, id).await, "queued");
@@ -223,7 +223,7 @@ async fn td_txt_04_delivery_statuses_are_recorded(pool: PgPool) {
 }
 
 /// TXT-013: a failure keeps Twilio's error code and is the text's status.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_failed_text_keeps_its_error_code(pool: PgPool) {
     let id = queued(&pool, 3).await;
     sent(&pool, id).await;
@@ -248,7 +248,7 @@ async fn a_failed_text_keeps_its_error_code(pool: PgPool) {
 
 /// TXT-012: a delivery with no well-formed MessageSid, status or error code is refused and
 /// records nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn ill_shaped_deliveries_are_refused(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let bad = BadCases::new();

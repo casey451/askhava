@@ -6,9 +6,9 @@
 -- The table is new and empty.
 
 CREATE SCHEMA IF NOT EXISTS quotes;
-GRANT USAGE ON SCHEMA quotes TO askhava_app;
+GRANT USAGE ON SCHEMA quotes TO laftly_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA quotes
-  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO askhava_app;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO laftly_app;
 
 CREATE TABLE quotes.job_card (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -21,5 +21,5 @@ CREATE TABLE quotes.job_card (
 CREATE INDEX job_card_business_idx ON quotes.job_card (business_id);
 
 -- A card once sent is never changed or deleted by the app.
-GRANT SELECT, INSERT ON quotes.job_card TO askhava_app;
-REVOKE UPDATE, DELETE, TRUNCATE ON quotes.job_card FROM askhava_app;
+GRANT SELECT, INSERT ON quotes.job_card TO laftly_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON quotes.job_card FROM laftly_app;

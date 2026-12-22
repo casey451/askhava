@@ -1,4 +1,4 @@
-# `askhava-server` file map
+# `laftly-server` file map
 
 Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
 

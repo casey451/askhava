@@ -9,18 +9,18 @@
 //! removes days older than 30 only. The 403 on read and delete and object-lock cases are the Phase
 //! 2 drill's (T134, T109). All data is fake.
 //!
-//! The layer table lets a test crate depend on modules but not on `askhava-server`, so the writer
+//! The layer table lets a test crate depend on modules but not on `laftly-server`, so the writer
 //! file is compiled in place below and the request case builds its router from the same layers
 //! `build_router` uses (D-736).
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use askhava_adapters::api::LocalStorage;
-use askhava_core::api::Settings;
-use askhava_core::api::{ManualClock, Outcome, Registry, WorkerId, claim};
-use askhava_integration::set_app_role;
-use askhava_ops::api::{Actor, AuditEntry, StreamEvent, Switch, audit, set_switch, stream_event};
+use laftly_adapters::api::LocalStorage;
+use laftly_core::api::Settings;
+use laftly_core::api::{ManualClock, Outcome, Registry, WorkerId, claim};
+use laftly_integration::set_app_role;
+use laftly_ops::api::{Actor, AuditEntry, StreamEvent, Switch, audit, set_switch, stream_event};
 use axum::Router;
 use axum::body::Body;
 use axum::http::Request;
@@ -48,7 +48,7 @@ struct TempDir(PathBuf);
 impl TempDir {
     fn new(test: &str) -> Self {
         let root =
-            std::env::temp_dir().join(format!("askhava-offdb-{test}-{}", std::process::id()));
+            std::env::temp_dir().join(format!("laftly-offdb-{test}-{}", std::process::id()));
         let _fresh = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).expect("temporary directory");
         Self(root)
@@ -74,16 +74,16 @@ fn setup(test: &str) -> (TempDir, Arc<OffDbStream<LocalStorage>>, Registry) {
     let root = TempDir::new(test);
     let base = format!("file://{}", root.display());
     let pairs = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
-        ("ASKHAVA_STORAGE_BASE_URL", base.as_str()),
-        ("ASKHAVA_ID_SECRET", " fake-id-secret-for-tests\n"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_STORAGE_BASE_URL", base.as_str()),
+        ("LAFTLY_ID_SECRET", " fake-id-secret-for-tests\n"),
     ]
     .map(|(k, v)| (k.to_owned(), v.to_owned()));
     let settings = Settings::from_pairs(pairs.clone()).expect("settings");
     let missing = pairs
         .iter()
-        .filter(|(k, _)| k != "ASKHAVA_ID_SECRET")
+        .filter(|(k, _)| k != "LAFTLY_ID_SECRET")
         .cloned();
     let clock = Arc::new(ManualClock::new(
         Timestamp::now() + SignedDuration::from_hours(3),
@@ -104,7 +104,7 @@ async fn run_due(pool: &PgPool, stream: &OffDbStream<LocalStorage>, registry: &R
         .expect("claim");
     let count = tasks.len();
     for task in tasks {
-        let lease = askhava_core::api::Lease::WORKER;
+        let lease = laftly_core::api::Lease::WORKER;
         let outcome = registry
             .run(pool, stream.clock.as_ref(), owner, task, lease)
             .await;
@@ -132,12 +132,12 @@ async fn audit_rows(pool: &PgPool, n: u32) -> Vec<i64> {
 
 /// TD-OPS-03 (OPS-010, OPS-011): audit rows, a switch change, a request line and an AI reading
 /// reach the storage stand-in when their task runs; a rolled-back audit row queues nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn every_stream_event_reaches_storage_as_it_happens(pool: PgPool) {
     let (root, stream, registry) = setup("events");
     let ids = audit_rows(&pool, 1).await;
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     set_switch(&mut conn, Switch::Texting, true, Actor::Owner(OWNER))
         .await
         .expect("switch");
@@ -179,7 +179,7 @@ async fn every_stream_event_reaches_storage_as_it_happens(pool: PgPool) {
 
 /// TD-OPS-03 (OPS-011): a web request queues one line holding the request ID, route template and
 /// status, never the path.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_request_line_holds_the_route_template_not_the_path(pool: PgPool) {
     let (root, stream, registry) = setup("request");
     let request = Request::get("/q/fake-token-7e57")
@@ -225,7 +225,7 @@ async fn a_request_line_holds_the_route_template_not_the_path(pool: PgPool) {
 
 /// TD-OPS-19 (PRIV-029, OPS-010): the nightly check passes the untouched chain, then names a
 /// tampered and a missing object and raises a High alert.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_tampered_audit_object_fails_the_nightly_chain_check(pool: PgPool) {
     let (root, stream, registry) = setup("chain");
     let ids = audit_rows(&pool, 3).await;
@@ -291,7 +291,7 @@ async fn verify(pool: &PgPool, stream: &OffDbStream<LocalStorage>) -> Result<u64
 /// TD-OPS-19 (PRIV-029, L-1507, D-7404): deleting the newest audit row leaves its object in the
 /// append-only bucket; once a later row links past it (after SETTLE) the chain check still names
 /// the deleted row, because an object with no row is a break.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_deleted_newest_audit_row_fails_the_chain_check(pool: PgPool) {
     let (_root, stream, registry) = setup("deleted-newest");
     let ids = audit_rows(&pool, 3).await;
@@ -308,7 +308,7 @@ async fn a_deleted_newest_audit_row_fails_the_chain_check(pool: PgPool) {
 
 /// TD-OPS-19 (PRIV-029, L-1507): deleted tail rows with no row after them are named too, as are
 /// a deleted first row and a deleted middle row: each case names the lowest deleted ID.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn deleted_tail_rows_fail_the_chain_check(pool: PgPool) {
     let (_root, stream, registry) = setup("deleted-tail");
     let ids = audit_rows(&pool, 6).await;
@@ -329,7 +329,7 @@ async fn deleted_tail_rows_fail_the_chain_check(pool: PgPool) {
 
 /// TD-OPS-19 (PRIV-029, L-1507) controls: an untouched chain passes, and a rolled-back insert
 /// leaves an identity gap with no object, which is not a break.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn identity_gaps_without_an_object_pass_the_chain_check(pool: PgPool) {
     let (_root, stream, registry) = setup("identity-gap");
     let first = audit_rows(&pool, 2).await;
@@ -380,9 +380,9 @@ fn the_request_log_purge_keeps_thirty_days() {
 
 /// TD-OPS-19, L-1506: a failed request-log purge is retryable without
 /// suppressing or duplicating the alert for a previously verified break.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn purge_failure_still_reports_a_confirmed_break_once(pool: PgPool) {
-    use askhava_core::api::HandlerError;
+    use laftly_core::api::HandlerError;
     use offdb_stream::{CHAIN_ALERT, finish_verify};
 
     let root = TempDir::new("purge-failure");
@@ -424,16 +424,16 @@ async fn purge_failure_still_reports_a_confirmed_break_once(pool: PgPool) {
 /// TD-OPS-19, PRIV-029, L-1505: purge the same decoded directory the writer uses.
 #[tokio::test]
 async fn request_log_purge_uses_the_decoded_storage_directory() {
-    use askhava_adapters::api::{IdempotencyKey, StorageAdapter};
+    use laftly_adapters::api::{IdempotencyKey, StorageAdapter};
 
     let root = TempDir::new("encoded-purge");
     let directory = root.join("stream logs");
     let base = format!("file://{}/stream%20logs", root.display());
     let pairs = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
-        ("ASKHAVA_STORAGE_BASE_URL", base.as_str()),
-        ("ASKHAVA_ID_SECRET", "fake-id-secret-for-tests"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_STORAGE_BASE_URL", base.as_str()),
+        ("LAFTLY_ID_SECRET", "fake-id-secret-for-tests"),
     ]
     .map(|(k, v)| (k.to_owned(), v.to_owned()));
     let settings = Settings::from_pairs(pairs.clone()).expect("settings");

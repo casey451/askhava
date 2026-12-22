@@ -27,11 +27,11 @@
 //! [`LinkAction::Refused`] with no change at all (no refusal is counted: the session, not a PIN,
 //! proves the person).
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Acting, BusinessesError, is_main_phone, link_by_reply, link_pending_phone,
 };
-use askhava_messaging::api::{OutboxError, sender_hold, sender_line, sender_put_pending};
-use askhava_privacy::api::{IndexPurpose, Vault, normalize_phone};
+use laftly_messaging::api::{OutboxError, sender_hold, sender_line, sender_put_pending};
+use laftly_privacy::api::{IndexPurpose, Vault, normalize_phone};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use secrecy::{ExposeSecret, SecretString};

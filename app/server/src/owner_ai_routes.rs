@@ -13,8 +13,8 @@
 
 use std::sync::Arc;
 
-use askhava_core::api::{Clock, SystemClock};
-use askhava_portals::api::{
+use laftly_core::api::{Clock, SystemClock};
+use laftly_portals::api::{
     AiChange, AiShown, CookieJar, CsrfField, CsrfForm, OWNER_AI_POLICY_ROUTE, OWNER_AI_ROUTE,
     OWNER_AI_SWITCH_ROUTE, OWNER_AI_TERMS_ROUTE, OwnerToolError, PolicyForm, StepUpScreen,
     TermsForm, WebSecurity, csrf_token, no_store, owner_ai_change, owner_ai_page,

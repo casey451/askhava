@@ -12,30 +12,30 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     AccountStatus, PROBLEM_COUNTED_ACTION, counted_jobs, create as create_business, has_safety_word,
 };
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::{Guarded, MIGRATOR};
-use askhava_jobs::api::rules::{CheckIn, Contact};
-use askhava_jobs::api::{
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::{Guarded, MIGRATOR};
+use laftly_jobs::api::rules::{CheckIn, Contact};
+use laftly_jobs::api::{
     Answer, Inbound, JobStatus, PROBLEM_ALERT, answer_check_in, create, job_number, move_to,
     record_job_facts,
 };
-use askhava_licensing::api::{ClassMap, Holder, Job as LicensedJob, LicenseKind};
-use askhava_ops::api::{Actor, EXPORT_PAGE_MAX, digest_alerts, export_audit};
-use askhava_payments::api::{EntryKind, LedgerEntry, NewEntry, ledger_append, no_fee_release};
-use askhava_picks::api::{PagePick, Settled, page_pick, settle};
-use askhava_portals::api::{
+use laftly_licensing::api::{ClassMap, Holder, Job as LicensedJob, LicenseKind};
+use laftly_ops::api::{Actor, EXPORT_PAGE_MAX, digest_alerts, export_audit};
+use laftly_payments::api::{EntryKind, LedgerEntry, NewEntry, ledger_append, no_fee_release};
+use laftly_picks::api::{PagePick, Settled, page_pick, settle};
+use laftly_portals::api::{
     CookieJar, OwnerAuth, Realm, SecondFactor, bootstrap_owner, csrf_token, ensure_pre_session,
     owner_sign_in, start_session,
 };
-use askhava_privacy::api::{CommonWords, Known, NameMemory, keep_problem_words, scrub};
-use askhava_quotes::api::{
+use laftly_privacy::api::{CommonWords, Known, NameMemory, keep_problem_words, scrub};
+use laftly_quotes::api::{
     CardBusiness, CardJob, Format, OfferTown, Price, Quote, QuoteForm, QuoteRules, parse_quote,
     send_cards, submit_quote,
 };
-use askhava_server::{RouterParts, build_router};
+use laftly_server::{RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -49,7 +49,7 @@ use sqlx::{PgConnection, PgPool};
 use totp_rs::Secret;
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const TOKEN: &str = "fake-t712-bootstrap-token-0123456789";
 const PASSWORD: &str = "fake t712 owner pass phrase";
 const LIST: &str = "/owner/problem-reports";
@@ -83,7 +83,7 @@ async fn world(pool: &PgPool) -> World {
     let base32 = enrolment.expect("bootstrap").totp_secret;
     let secret = Secret::try_from_base32(base32.expose_secret()).expect("base32");
     let code = totp_code(secret.as_bytes(), now);
-    let auth = OwnerAuth::new(HOST, "https://askhava.test").expect("party");
+    let auth = OwnerAuth::new(HOST, "https://laftly.test").expect("party");
     let factor = (PASSWORD, SecondFactor::Totp(&code));
     let jar = owner_sign_in(&mut db, CookieJar::new(), factor, &auth, now).await;
     let events = Events::default();

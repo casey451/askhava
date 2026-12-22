@@ -12,8 +12,8 @@
 //! [`phone_standing`] answers whether a phone works (T398). No number is stored here beyond the
 //! last 4 digits `team` keeps, and nothing is logged (PRIV-002).
 
-use askhava_messaging::api::{sender_drop_held, sender_release, sender_remove};
-use askhava_ops::api::Change;
+use laftly_messaging::api::{sender_drop_held, sender_release, sender_remove};
+use laftly_ops::api::Change;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use sqlx::types::Uuid;

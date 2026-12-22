@@ -11,10 +11,10 @@
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 
-use askhava_adapters::api::PaymentsAdapter;
-use askhava_adapters::api::{AdapterError, AdapterMode, Charge, IdempotencyKey, PaymentIntent};
-use askhava_core::api::{ClientIpPolicy, ManualClock};
-use askhava_payments::api::{
+use laftly_adapters::api::PaymentsAdapter;
+use laftly_adapters::api::{AdapterError, AdapterMode, Charge, IdempotencyKey, PaymentIntent};
+use laftly_core::api::{ClientIpPolicy, ManualClock};
+use laftly_payments::api::{
     DISPUTE_CLOSED_ACTION, DISPUTE_FEE_CENTS, DISPUTE_REVERSAL_CODE, DisputeOpened, EntryKind,
     MISMATCH_ALERT, MoneyView, ReconcileStripe, Releasable, ReleaseError, ReleaseSink,
     STRIPE_WEBHOOK_PATH, StripeAccount, StripeCharge, StripeWebhook, money_view, reconcile,
@@ -207,7 +207,7 @@ fn entry(kind: &str, cents: i64) -> (String, i64, Option<String>) {
 
 /// TD-FEE-65 (FEE-028, FEE-030, FEE-050): a won, submitted dispute gets back its countering fee
 /// and its amount, once however often Stripe sends the event or another `won` one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_65_a_won_dispute_returns_its_countering_fee_and_amount_once(pool: PgPool) {
     disputed(&pool, true).await;
     let before = view(&pool).await;
@@ -243,7 +243,7 @@ async fn td_fee_65_a_won_dispute_returns_its_countering_fee_and_amount_once(pool
 
 /// TD-FEE-65 (FEE-027, FEE-050): a lost dispute keeps its amount and fees; only the audit row and
 /// the alert are written, as before.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_65_a_lost_dispute_changes_no_ledger_row(pool: PgPool) {
     disputed(&pool, true).await;
     let before = ledger(&pool).await;
@@ -260,7 +260,7 @@ async fn td_fee_65_a_lost_dispute_changes_no_ledger_row(pool: PgPool) {
 
 /// TD-FEE-65 (FEE-050): a dispute won with no evidence submitted had no countering fee, so none
 /// is returned; its amount still comes back.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_65_a_won_dispute_without_a_countering_fee_returns_none(pool: PgPool) {
     disputed(&pool, false).await;
     let hooks = hooks(pool.clone());
@@ -277,7 +277,7 @@ async fn td_fee_65_a_won_dispute_without_a_countering_fee_returns_none(pool: PgP
 
 /// TD-FEE-65 (FEE-029, FEE-030, D-3134): the reconcile leaves a dispute the ledger shows won out
 /// of both sides, so Stripe's listed dispute raises no difference, with no Stripe status read.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_65_the_reconcile_over_a_won_dispute_finds_no_difference(pool: PgPool) {
     disputed(&pool, true).await;
     let hooks = hooks(pool.clone());

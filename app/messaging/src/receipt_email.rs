@@ -1,9 +1,9 @@
-//! Ask Hava's own receipt email for every charge, beside Stripe's (FEE-031, FEE-053, D-225,
+//! Laftly's own receipt email for every charge, beside Stripe's (FEE-031, FEE-053, D-225,
 //! D-491, D-492).
 //!
 //! `picks` handles `payments`' receipt event and queues one [`RECEIPT_EMAIL_KIND`] task with the
 //! business's money recipients (opaque address IDs), the pick, the job number, the fee and the
-//! charge description "Ask Hava introduction service, job <n>". [`run_receipt_email`] composes the
+//! charge description "Laftly introduction service, job <n>". [`run_receipt_email`] composes the
 //! receipt for each recipient inside `templates/email_layout.html` (the SEC-028 footer) and stores
 //! it once in T094's email outbox under an `email.send` key over the template, recipient and pick;
 //! T094's `send_email` sends it. The receipt names the charge, says "Tax included." and links the
@@ -12,8 +12,8 @@
 use std::sync::Arc;
 
 use askama::Template;
-use askhava_adapters::api::IdempotencyKey;
-use askhava_core::api::{Claimed, HandlerError};
+use laftly_adapters::api::IdempotencyKey;
+use laftly_core::api::{Claimed, HandlerError};
 use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::PgPool;
@@ -45,11 +45,11 @@ pub struct ReceiptFacts {
     pub job_number: i64,
     /// The introduction fee by job size charged, in cents, tax included.
     pub fee_cents: u64,
-    /// The charge description, "Ask Hava introduction service, job <n>" (FEE-031).
+    /// The charge description, "Laftly introduction service, job <n>" (FEE-031).
     pub line: String,
 }
 
-/// The secret for email keys and Ask Hava LLC's checked postal line for the footer (SEC-028).
+/// The secret for email keys and Laftly LLC's checked postal line for the footer (SEC-028).
 pub struct ReceiptSender {
     secret: SecretString,
     postal: String,

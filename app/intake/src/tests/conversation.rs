@@ -4,8 +4,8 @@
 //! Pure cases call the rules; database cases run `receive_text` and the conversation functions on
 //! a fresh database with fake IDs and fake text only. The two-trade cases are TD-INT-35's (T042).
 
-use askhava_messaging::api::{Language, render};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
+use laftly_messaging::api::{Language, render};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
@@ -150,7 +150,7 @@ fn td_int_02_answers_match_exactly_and_word_answers_count() {
 
 /// TD-INT-02 (INT-007, INT-009, INT-032): the job-opening path refuses a short message, opens one
 /// job per homeowner, property and trade, and opens the ALSO reply's second job for another trade.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_02_one_active_job_per_trade(mut db: Db) {
     let (id, _) = open_request(&mut db, 0xA1, "my sink is leaking").await;
     let me = begin_job(&mut db, &start(id, "ME", "plumbing", 1)).await;
@@ -170,7 +170,7 @@ async fn td_int_02_one_active_job_per_trade(mut db: Db) {
 }
 
 /// TD-INT-02 (INT-007, D-138): a one-word emergency message opens a job.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_02_an_emergency_keyword_opens_a_job_at_any_length(mut db: Db) {
     let (id, _) = open_request(&mut db, 0xA2, "gas").await;
     let mut gas = start(id, "gas", "plumbing", 1);
@@ -184,7 +184,7 @@ async fn td_int_02_an_emergency_keyword_opens_a_job_at_any_length(mut db: Db) {
 
 /// TD-INT-02 (INT-010): a message 1:59:59 after the last homeowner message joins the open job, even
 /// as another trade; a message at 2:00:00 does not (T042's rule); a newer message restarts it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_02_a_follow_up_inside_the_window_joins(mut db: Db) {
     let (id, _) = open_request(&mut db, 0xA3, "my sink is leaking").await;
     let Ok(Opened::Created(job)) =
@@ -219,7 +219,7 @@ async fn td_int_02_a_follow_up_inside_the_window_joins(mut db: Db) {
 
 /// TD-INT-02 (INT-011, INT-012): an answer counts only for an open request, matched exactly; a
 /// free-answer question takes any words and stores no text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_02_answers_count_only_for_an_open_request(mut db: Db) {
     let (id, _) = open_request(&mut db, 0xA4, "my sink is leaking").await;
     let options = [("yes", "ok"), ("ac", "ac")];
@@ -252,10 +252,10 @@ async fn td_int_02_answers_count_only_for_an_open_request(mut db: Db) {
 /// TD-INT-11, TD-INT-14 (INT-027, D-238, D-437): the question is not asked before the area check,
 /// carries the who-sees-it line in both languages and asks nothing about owning or renting; the
 /// answer is stored in the vault, nothing of it in `intake`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_11_the_name_and_address_question_and_its_vault_answer(mut db: Db) {
     let key = SecretString::from("1:MTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTE=".to_owned());
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     let index = SecretString::from("1:MjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjI=".to_owned());
     let vault = Vault::new(&key, &index, &url).expect("keys");
     let phone = Some(SecretString::from("928-555-0165".to_owned()));
@@ -350,7 +350,7 @@ fn td_int_20_age_rules() {
 /// TD-INT-20 (INT-038, INT-004, D-385): "I'm 15 and our sink leaks" gets one under-18 reply and
 /// the request closes with no job; "I'm 15 and I smell gas" gets the 911 text first; "I'm 11" is
 /// deleted except the consent record; "my 15-year-old broke the door" is a normal request.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_20_an_under_18_sender_gets_one_reply_and_the_request_closes(mut db: Db) {
     let settings = Settings::default();
     let words = "I'm 15 and our sink leaks";
@@ -483,7 +483,7 @@ fn d_5982_a_queued_age_stop_text_passes_through() {
 /// `text` with the brand file's names in place of its brand tokens, the Spanish names when
 /// `spanish` (WORD-001, WORD-008, D-1932).
 fn branded(text: &str, spanish: bool) -> String {
-    askhava_core::api::brand()
+    laftly_core::api::brand()
         .fill(text, spanish)
         .expect("the brand fills")
 }
@@ -515,7 +515,7 @@ fn td_int_20_the_spanish_reply_stays_on() {
 
 /// TD-INT-20 (INT-038): the stop cancels the job the request opened, and a closed request no
 /// longer blocks a new job or the INT-010 join (INT-009).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_20_the_stop_cancels_the_job_and_frees_the_trade(mut db: Db) {
     let (id, _) = open_request(&mut db, 0xC1, "I'm 15 and our sink leaks").await;
     let opened = begin_job(&mut db, &start(id, "our sink leaks badly", "plumbing", 1)).await;
@@ -531,7 +531,7 @@ async fn td_int_20_the_stop_cancels_the_job_and_frees_the_trade(mut db: Db) {
         .await
         .expect("stop");
     assert!(stop.is_some());
-    let status = askhava_jobs::api::current(&mut db, job).await.expect("job");
+    let status = laftly_jobs::api::current(&mut db, job).await.expect("job");
     assert!(status.status.code() == "cancelled");
     assert_eq!(
         joining_job(&mut db, id, at(3), SignedDuration::from_hours(2)).await,
@@ -546,7 +546,7 @@ async fn td_int_20_the_stop_cancels_the_job_and_frees_the_trade(mut db: Db) {
 }
 
 /// TD-INT-02 (INT-009): a job opened before the area check and one after are one active job.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_02_a_job_before_and_after_the_area_check_is_one_job(mut db: Db) {
     let (id, homeowner) = open_request(&mut db, 0xC3, "my sink is leaking").await;
     let first = begin_job(&mut db, &start(id, "my sink is leaking", "plumbing", 1)).await;
@@ -567,7 +567,7 @@ async fn td_int_02_a_job_before_and_after_the_area_check_is_one_job(mut db: Db) 
 }
 
 /// TD-INT-11 (INT-027): asking again after an answer with no street number sends a second text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_11_a_re_ask_sends_again(mut db: Db) {
     let (id, homeowner) = open_request(&mut db, 0xC4, "my sink is leaking").await;
     sqlx::query!(
@@ -640,7 +640,7 @@ fn short_repair_descriptions_are_not_stop_commands() {
 }
 
 /// The initial repair opens once and a follow-up for that trade finds it again.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn short_leak_request_opens_one_job(mut db: Db) {
     let words = "please stop the leak";
     let (id, _) = open_request(&mut db, 0x1875, words).await;

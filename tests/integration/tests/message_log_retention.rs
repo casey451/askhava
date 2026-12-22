@@ -11,13 +11,13 @@
 
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
-use askhava_integration::{is_permission_denied, set_app_role};
-use askhava_messaging::api::{
+use laftly_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
+use laftly_integration::{is_permission_denied, set_app_role};
+use laftly_messaging::api::{
     InboundText, Language, NewText, ProviderKeyword, Relation, To, cut_bodies, enqueue,
     message_log, on_inbound_text, render, send,
 };
-use askhava_privacy::api::{NewContact, Vault, store_contact};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
@@ -58,7 +58,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x93), &key(0x39), &url).expect("vault")
 }
 
@@ -104,13 +104,13 @@ async fn count(pool: &PgPool, sql: &'static str) -> i64 {
 }
 
 /// TD-TXT-07: the log holds the vault reference and the TXT-019 fields, never the number.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_07_the_log_holds_a_vault_reference_never_a_number(pool: PgPool) {
     let vault = vault();
     let mut db = pool.acquire().await.expect("connection");
     let her = homeowner(&mut db, &vault, "928-555-0193").await;
     set_app_role(&mut db).await.expect("app role");
-    let values = [("job", "HV-0093"), ("link", "https://askhava.com/q/fake93")];
+    let values = [("job", "HV-0093"), ("link", "https://laftly.com/q/fake93")];
     let spanish = render("first_quote", Language::Es, true, &values).expect("render");
     let id = queue(&mut db, her, "first_quote", &spanish.body).await;
     let to = To::Homeowner {
@@ -136,7 +136,7 @@ async fn td_txt_07_the_log_holds_a_vault_reference_never_a_number(pool: PgPool) 
     let other = queue_other(&mut db, her, &english.body).await;
     let entry = message_log(&mut db, other).await.expect("log");
     assert_eq!(entry.language, Some(Language::En));
-    let unknown = queue_other(&mut db, her, "Ask Hava: fake body").await;
+    let unknown = queue_other(&mut db, her, "Laftly: fake body").await;
     assert_eq!(
         message_log(&mut db, unknown).await.expect("log").language,
         None
@@ -162,7 +162,7 @@ async fn queue_other(db: &mut PgConnection, her: Uuid, body: &str) -> Uuid {
 
 /// TD-TXT-07: every HELP reply variant, in English and Spanish, is logged under `help_reply` with
 /// its language (D-1851).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_07_every_help_reply_variant_logs_its_language(pool: PgPool) {
     let vault = vault();
     let mut db = pool.acquire().await.expect("connection");
@@ -196,17 +196,17 @@ async fn td_txt_07_every_help_reply_variant_logs_its_language(pool: PgPool) {
 
 /// TD-TXT-07: at 30 days no outbound body is left, the log rows stay with their template IDs, and
 /// the inbound log holds no words at all.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_07_bodies_become_template_ids_at_30_days(pool: PgPool) {
     let vault = vault();
     let mut db = pool.acquire().await.expect("connection");
     let her = homeowner(&mut db, &vault, "928-555-0194").await;
     set_app_role(&mut db).await.expect("app role");
-    let stale = queue(&mut db, her, "first_quote", "Ask Hava: fake stale body").await;
+    let stale = queue(&mut db, her, "first_quote", "Laftly: fake stale body").await;
     let now = Timestamp::now();
     assert_eq!(cut_bodies(&mut db, now).await.expect("cut"), 0, "too young");
     age_outbox(&pool, 30).await;
-    let fresh = queue_other(&mut db, her, "Ask Hava: fake fresh body").await;
+    let fresh = queue_other(&mut db, her, "Laftly: fake fresh body").await;
     assert_eq!(cut_bodies(&mut db, now).await.expect("cut"), 1);
     assert_eq!(
         cut_bodies(&mut db, now).await.expect("cut"),
@@ -262,7 +262,7 @@ async fn opt_out(pool: &PgPool, vault: &Vault, (phone, text, n): (&str, &str, u3
 
 /// TD-CON-25: a keyword opt-out stores the keyword and a natural-language one the pattern ID, each
 /// with its inbox row; both survive the day-31 cut, stay append-only and are never exported.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_25_opt_out_evidence_survives_the_body_cut(pool: PgPool) {
     let vault = vault();
     let then = Timestamp::now() - DAY * 31;

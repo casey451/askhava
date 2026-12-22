@@ -11,40 +11,40 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use askhava_adapters::api::{
+use laftly_adapters::api::{
     AdapterError, AdapterMode, Charge, IdempotencyKey, IntentMetadata, MaskedPool, PaymentIntent,
     PaymentsAdapter, StripePayments, TwilioConfig,
 };
-use askhava_businesses::api::{AccountStatus, add_owner};
-use askhava_calls::api::job_had_line;
-use askhava_core::api::{
+use laftly_businesses::api::{AccountStatus, add_owner};
+use laftly_calls::api::job_had_line;
+use laftly_core::api::{
     Claimed, ClientIpPolicy, Guarded, Lease, MIGRATOR, ManualClock, NewTask, Outcome, Registry,
     Settings, WorkerId, claim, enqueue,
 };
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{
     ADDRESS_IN_KIND, JobStart, Opened, TextIn, ZipStep, answer_zip, begin_job, receive_text,
     run_address_needed, take_name_address,
 };
-use askhava_jobs::api::{JobStatus, current, move_to, record_job_facts};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_ops::api::{
+use laftly_jobs::api::{JobStatus, current, move_to, record_job_facts};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_ops::api::{
     Actor, NewAlert, Severity, acknowledge_alert, check_safe_mode, raise_alert, record_push,
 };
-use askhava_payments::api::{
+use laftly_payments::api::{
     BusinessId, ChargeOutcome, EntryKind, IntentStripe, LATE_KIND, LedgerEntry, NewEntry, PickNow,
     Press, STRIPE_WEBHOOK_PATH, StripeAccount, StripeWebhook, confirm_and_pay, ensure_customer,
     ledger_append, no_fee_release, stripe_webhook_routes,
 };
-use askhava_picks::api::{
+use laftly_picks::api::{
     ADDRESS_NEEDED_KIND, BUSINESS_NOTICE_KIND, PagePick, Released, is_released, page_pick,
 };
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::{
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::{
     CardBusiness, CardJob, Format, OfferTown, Price, Quote, QuoteForm, QuoteRules, Submitted,
     parse_quote, send_cards, submit_quote,
 };
-use askhava_server::release_sink::{PickReleaser, StripeHooks, register_address_in};
+use laftly_server::release_sink::{PickReleaser, StripeHooks, register_address_in};
 use axum::body::Body;
 use axum::extract::ConnectInfo;
 use axum::http::{Request, StatusCode};
@@ -78,7 +78,7 @@ fn key(b: u8) -> String {
 }
 
 fn vault() -> Vault {
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     let (seal, index) = (SecretString::from(key(0x57)), SecretString::from(key(0x67)));
     Vault::new(&seal, &index, &url).expect("vault")
 }
@@ -92,7 +92,7 @@ fn pairs() -> Vec<(String, String)> {
         MASKED_NUMBERS=+15005550100"
             .split_whitespace()
             .filter_map(|kv| kv.split_once('='))
-            .map(|(k, v)| (format!("ASKHAVA_{k}"), v.to_owned()))
+            .map(|(k, v)| (format!("LAFTLY_{k}"), v.to_owned()))
             .collect();
     pairs.push(("VAULT_KEY".to_owned(), key(0x57)));
     pairs.push(("VAULT_INDEX_KEY".to_owned(), key(0x67)));
@@ -190,11 +190,11 @@ fn quote() -> Quote {
 /// A business with its owner, her emergency `job` quoted by it (Quotes ready): the business.
 async fn emergency_job(pool: &PgPool, job: Uuid) -> Uuid {
     let mut db = pool.acquire().await.expect("db");
-    let business = askhava_businesses::api::create(&mut db, false, now()).await;
+    let business = laftly_businesses::api::create(&mut db, false, now()).await;
     let business = business.expect("business");
     let owner = add_owner(&mut db, business, Uuid::new_v4(), now()).await;
     owner.expect("owner");
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     let types = ["AC not cooling".to_owned()];

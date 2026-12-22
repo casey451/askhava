@@ -10,16 +10,16 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
 
-use askhava_adapters::api::{
+use laftly_adapters::api::{
     AdapterError, CodeChannel, IdempotencyKey, LicenseLists, LicenseRecords, VerifyAdapter,
 };
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     RESUME_BATCH, RESUME_BATCH_KEY, RESUME_KIND, RESUME_ONE_KIND, SignupRecord, create,
     number_is_old, resume_batch, run_record_resume, run_resume_one, schedule_record_resume,
     signup_record, waiting_on_record,
 };
-use askhava_core::api::{Claimed, MIGRATOR, ManualClock};
-use askhava_licensing::api::{DailyListSettings, RECORD_HEADER, check_license, import_roc_list};
+use laftly_core::api::{Claimed, MIGRATOR, ManualClock};
+use laftly_licensing::api::{DailyListSettings, RECORD_HEADER, check_license, import_roc_list};
 use jiff::civil::date;
 use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
@@ -46,7 +46,7 @@ struct Records {
 
 impl Records {
     fn new() -> Self {
-        let dir = std::env::temp_dir().join(format!("askhava-resume-{}", Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("laftly-resume-{}", Uuid::new_v4()));
         std::fs::create_dir_all(dir.join("record").join("roc")).expect("fixture dir");
         let lists = LicenseLists::new(&format!("file://{}", dir.display())).expect("source");
         let reads = AtomicUsize::new(0);
@@ -365,7 +365,7 @@ async fn td_biz_56_a_failed_lookup_waits_for_the_next_list(pool: PgPool) {
     assert!(waiting(&pool, ids[0]).await && verify.sent().is_empty());
     let alerts: i64 =
         sqlx::query_scalar("SELECT count(*) FROM ops.alert WHERE kind = $1 AND subject_id IS NULL")
-            .bind(askhava_licensing::api::RECORD_UNREADABLE_ALERT)
+            .bind(laftly_licensing::api::RECORD_UNREADABLE_ALERT)
             .fetch_one(&pool)
             .await
             .expect("read alert");
@@ -596,7 +596,7 @@ struct ReplacedDuringLookup<'a> {
     pool: &'a PgPool,
     business: Uuid,
     records: &'a Records,
-    replacement: askhava_businesses::api::RecordSeen<'a>,
+    replacement: laftly_businesses::api::RecordSeen<'a>,
 }
 
 impl LicenseRecords for ReplacedDuringLookup<'_> {
@@ -697,7 +697,7 @@ async fn a_new_email_wait_wins_while_resume_is_blocked(pool: PgPool) {
     };
     let mut db = pool.acquire().await.expect("db");
     let s = secret();
-    let resume = askhava_businesses::api::resume_on_new_record(&mut db, &s, (business, new.seen()));
+    let resume = laftly_businesses::api::resume_on_new_record(&mut db, &s, (business, new.seen()));
     let ((), resumed) = tokio::time::timeout(std::time::Duration::from_secs(10), async {
         tokio::join!(release, resume)
     })

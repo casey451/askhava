@@ -7,11 +7,11 @@
 //! consent record stays; another person's request keeps its photos and words; a failing purge
 //! rolls the whole stop back.
 
-use askhava_intake::api::rules::{AgeStop, Inbound, Settings};
-use askhava_intake::api::{
+use laftly_intake::api::rules::{AgeStop, Inbound, Settings};
+use laftly_intake::api::{
     JobStart, Opened, RawReply, Reply, TextIn, begin_job, receive_raw_reply,
 };
-use askhava_privacy::api::{NewContact, PHOTO_DELETE_KIND, Vault, store_contact};
+use laftly_privacy::api::{NewContact, PHOTO_DELETE_KIND, Vault, store_contact};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
@@ -24,7 +24,7 @@ const LEAK: &str = "my kitchen sink is leaking under the cabinet";
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x65), &key(0x66), &url).expect("vault")
 }
 
@@ -145,7 +145,7 @@ async fn closed_and_consents(db: &mut Db, request: Uuid, who: Uuid) -> (bool, i6
 /// TD-INT-44 (INT-038, PRIV-008, D-4294, D-4377): "I'm 11" deletes the photo rows (each
 /// object's delete queued) and kept words and card of every job of her request, a second trade's
 /// job too; the consent record stays; another person's request keeps its photos and words.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_44_under_13_deletes_photos_and_job_words(mut db: Db) {
     let (who, request, job) = seeded(&mut db, "(928) 555-0165", "child").await;
     let wiring = job_with_words(&mut db, request, ("electrical", "wire"), 2).await;
@@ -161,7 +161,7 @@ async fn td_int_44_under_13_deletes_photos_and_job_words(mut db: Db) {
 }
 
 /// TD-INT-44 (INT-038, PRIV-008): "I'm 15" closes the request and keeps its photos and words.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_44_under_18_keeps_photos_and_job_words(mut db: Db) {
     let (who, request, job) = seeded(&mut db, "(928) 555-0167", "teen").await;
     let got = reply(&mut db, who, "I'm 15", 10).await;
@@ -172,7 +172,7 @@ async fn td_int_44_under_18_keeps_photos_and_job_words(mut db: Db) {
 
 /// TD-INT-44 (INT-038, D-4294): a job-word delete that fails rolls the whole stop back: the
 /// request stays open and its photos, queued deletes, words and card are as before.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_44_a_failing_purge_keeps_nothing(mut db: Db) {
     let (who, request, job) = seeded(&mut db, "(928) 555-0168", "kept").await;
     for sql in [

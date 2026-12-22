@@ -7,18 +7,18 @@
 //! pick made after that earlier Payment pending still lapses as `expired` with her PICK-046 text.
 //! PostgreSQL through each module's API over a fake Stripe; fake data only.
 
-use askhava_adapters::api::{
+use laftly_adapters::api::{
     AdapterError, Charge, IdempotencyKey, IntentMetadata, PaymentIntent, PaymentsAdapter,
 };
-use askhava_businesses::api::add_owner;
-use askhava_core::api::{Claimed, Guarded, MIGRATOR};
-use askhava_jobs::api::{JobStatus, TEXT_KIND, current, move_to, record_job_facts};
-use askhava_ops::api::Actor;
-use askhava_payments::api::{
+use laftly_businesses::api::add_owner;
+use laftly_core::api::{Claimed, Guarded, MIGRATOR};
+use laftly_jobs::api::{JobStatus, TEXT_KIND, current, move_to, record_job_facts};
+use laftly_ops::api::Actor;
+use laftly_payments::api::{
     BusinessId, IntentStripe, LATE_KIND, PickNow, Press, confirm_and_pay, ensure_customer,
     run_charge_check,
 };
-use askhava_picks::api::{
+use laftly_picks::api::{
     Backup, ConfirmMove, PagePick, bind_backup, cant_take, choose_backup, confirm_move,
     end_for_fee_terms, end_for_leaving, is_released, lapse, page_pick, run_confirm_ends_at,
 };
@@ -61,14 +61,14 @@ async fn quotes_ready(db: &mut PgConnection, job: Uuid) {
 /// job moved to Payment pending through `confirm_move`: `(business, job, pick)`.
 async fn pressed(pool: &PgPool, backup: bool) -> (Uuid, Uuid, Uuid) {
     let mut db = pool.acquire().await.expect("db");
-    let business = askhava_businesses::api::create(&mut db, false, at(0)).await;
+    let business = laftly_businesses::api::create(&mut db, false, at(0)).await;
     let business = business.expect("business");
     add_owner(&mut db, business, Uuid::new_v4(), at(0))
         .await
         .expect("owner");
-    let job = askhava_jobs::api::create(&mut db, at(0), false, Actor::System).await;
+    let job = laftly_jobs::api::create(&mut db, at(0), false, Actor::System).await;
     let job = job.expect("job");
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     let types = ["AC not cooling".to_owned()];

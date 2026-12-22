@@ -25,11 +25,11 @@ use std::sync::Arc;
 
 use crate::action_links::member_code_to;
 use crate::business_portal::not_found;
-use askhava_adapters::api::{TwilioConfig, twilio_clients};
-use askhava_businesses::api::members;
-use askhava_core::api::{Clock, Environment, Settings, SystemClock};
-use askhava_intake::api::Admission;
-use askhava_portals::api::{
+use laftly_adapters::api::{TwilioConfig, twilio_clients};
+use laftly_businesses::api::members;
+use laftly_core::api::{Clock, Environment, Settings, SystemClock};
+use laftly_intake::api::Admission;
+use laftly_portals::api::{
     BUSINESS_STEP_UP_CHECK_ROUTE, BUSINESS_STEP_UP_ROUTE, BUSINESS_STEP_UP_SEND_ROUTE,
     BusinessPrincipal, BusinessStepUpScreen, CodeAddress, CodeFuture, CodeTo, CookieJar, CsrfField,
     CsrfForm, PortalsError, ReturnPath, ShownMember, StepUpCodes, TEAM_ROUTE,
@@ -37,7 +37,7 @@ use askhava_portals::api::{
     business_step_up_page, check_step_up_code, csrf_token, may_see_team, no_store,
     refuse_cross_site, security_event_client, send_step_up_code, signed_out, team_page,
 };
-use askhava_privacy::api::{BusinessContactError, BusinessPurpose, Vault, read_business_mailbox};
+use laftly_privacy::api::{BusinessContactError, BusinessPurpose, Vault, read_business_mailbox};
 use axum::Router;
 use axum::extract::{Extension, FromRef, Query, Request, State};
 use axum::http::StatusCode;
@@ -91,13 +91,13 @@ pub fn routes(pool: PgPool, codes: Option<StepUpCodes>, vault: Option<Arc<Vault>
         .layer(from_fn_with_state(security, refuse_cross_site))
 }
 
-/// The Verify part `main` passes to `RouterParts::with_step_up`: `ASKHAVA_ID_SECRET`, the Twilio
+/// The Verify part `main` passes to `RouterParts::with_step_up`: `LAFTLY_ID_SECRET`, the Twilio
 /// Verify client and the vault from `pairs`; `None` in dev and CI without Twilio settings
 /// (SEC-004, D-3216).
 ///
 /// # Errors
 ///
-/// A missing `ASKHAVA_ID_SECRET`, bad Twilio settings in the test or live project, or a bad vault
+/// A missing `LAFTLY_ID_SECRET`, bad Twilio settings in the test or live project, or a bad vault
 /// key pair. Never a value.
 pub fn step_up_codes<I>(settings: &Settings, pairs: I) -> io::Result<Option<StepUpCodes>>
 where
@@ -106,9 +106,9 @@ where
     let pairs: Vec<(String, String)> = pairs.into_iter().collect();
     let secret = pairs
         .iter()
-        .find(|(k, v)| k == "ASKHAVA_ID_SECRET" && !v.trim().is_empty())
+        .find(|(k, v)| k == "LAFTLY_ID_SECRET" && !v.trim().is_empty())
         .map(|(_, v)| SecretString::from(v.trim().to_owned()))
-        .ok_or_else(|| io::Error::other("missing ASKHAVA_ID_SECRET"))?;
+        .ok_or_else(|| io::Error::other("missing LAFTLY_ID_SECRET"))?;
     let vault = crate::vault_from(settings, pairs.clone())?.map(Arc::new);
     let to = MemberStepUpAddress { vault };
     match TwilioConfig::from_settings(settings, pairs) {

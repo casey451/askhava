@@ -48,13 +48,13 @@
 
 use std::net::IpAddr;
 
-use askhava_businesses::api::resolve_source_code;
-use askhava_messaging::api::{
+use laftly_businesses::api::resolve_source_code;
+use laftly_messaging::api::{
     CONFIRMATION_TEMPLATE, Detected, Language, RevokeChannel, SendWindow, detect_opt_out, render,
     send_window, suppress_indexed,
 };
-use askhava_ops::api::Actor;
-use askhava_privacy::api::{
+use laftly_ops::api::Actor;
+use laftly_privacy::api::{
     NewContact, UsPhone, Vault, VaultError, find_by_phone, phone_digests, store_contact,
 };
 use jiff::Timestamp;
@@ -362,7 +362,7 @@ pub async fn admit_chat(
     if browser.proof.is_empty() {
         return Ok(ChatAdmit::Refused);
     }
-    let proof = Sha256::digest([b"askhava.web_chat.browser\0", browser.proof.as_bytes()].concat());
+    let proof = Sha256::digest([b"laftly.web_chat.browser\0", browser.proof.as_bytes()].concat());
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
     let admit = admit_in(&mut tx, key, (browser, &proof), (post, g_code, now)).await;
     match admit {
@@ -2020,7 +2020,7 @@ mod admission_tests {
         ChatPost::Message(Uuid::new_v4())
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn binding_is_this_browser_and_ends_without_renewal(pool: PgPool) {
         assert_eq!(
             admit(&pool, 1, (browser(A, 1, false), message()), 0).await,
@@ -2068,7 +2068,7 @@ mod admission_tests {
         );
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn ten_sessions_per_ip_per_clock_hour(pool: PgPool) {
         for n in 1..=10 {
             assert_eq!(
@@ -2092,7 +2092,7 @@ mod admission_tests {
         assert_eq!(rows(&pool).await, 12);
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn missing_ip_is_refused_live_and_shared_elsewhere(pool: PgPool) {
         assert_eq!(
             admit(&pool, 1, (browser(A, 0, true), message()), 0).await,
@@ -2116,7 +2116,7 @@ mod admission_tests {
         );
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn ten_pre_code_turns_and_a_resent_turn_counts_once(pool: PgPool) {
         let first = Uuid::new_v4();
         let a = browser(A, 1, false);

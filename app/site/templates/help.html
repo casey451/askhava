@@ -8,7 +8,7 @@
     alert border, no shadow) and the form sits on a paper card (T609, D-4246, DESIGN_SPEC section 8). -#}
 {% block title %}Help{% endblock %}
 {% block content %}
-{%- let brand = askhava_core::api::brand().display_name() %}
+{%- let brand = laftly_core::api::brand().display_name() %}
 <h1>Help</h1>
 <h2>Is {{ brand }} a person?</h2>
 <p data-fixed="WEB-008">{{ brand }} is a local service. Our texts are automated.</p>

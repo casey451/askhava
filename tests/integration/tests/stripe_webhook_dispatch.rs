@@ -17,12 +17,12 @@ use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{
+use laftly_adapters::api::{
     AdapterError, AdapterMode, Charge, IdempotencyKey, IntentMetadata, PaymentIntent,
     PaymentsAdapter,
 };
-use askhava_core::api::{ClientIpPolicy, ManualClock};
-use askhava_payments::api::{
+use laftly_core::api::{ClientIpPolicy, ManualClock};
+use laftly_payments::api::{
     DISPUTE_CLOSED_ACTION, FRAUD_WARNING_ALERT, FRAUD_WARNING_KIND, Releasable, ReleaseError,
     ReleaseSink, STRIPE_WEBHOOK_PATH, StripeAccount, StripeRefund, StripeWebhook,
     UNREADABLE_EVENT_ALERT, stripe_webhook_routes,
@@ -272,7 +272,7 @@ fn events() -> Vec<(&'static str, &'static str, Value)> {
 
 /// TD-FEE-43 (SEC-017, FEE-026, FEE-027, FEE-052): each event reaches its handler once; the same
 /// event IDs sent 100 times change nothing after the first.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_43_each_event_reaches_its_handler_once(pool: PgPool) {
     for (n, re) in [
         (1, "re_FakeS"),
@@ -334,7 +334,7 @@ async fn td_fee_43_each_event_reaches_its_handler_once(pool: PgPool) {
 /// events arrive in, the late `succeeded` is re-read and the row ends `failed`, with no refund left
 /// in the ledger and one alert per refund, even when a third event ID reports the same failure; a
 /// `succeeded` that Stripe now reports `canceled` is recorded `canceled`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_43_out_of_order_leaves_the_state_stripe_reports(pool: PgPool) {
     charged(&pool, 1, Some("re_FakeA")).await;
     charged(&pool, 2, Some("re_FakeB")).await;
@@ -392,7 +392,7 @@ async fn td_fee_43_out_of_order_leaves_the_state_stripe_reports(pool: PgPool) {
 
 /// TD-FEE-43 (SEC-017, FEE-026): a database that fails, or a Stripe that cannot be asked, answers
 /// 500 with nothing written; the resend is then handled once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_43_a_database_error_is_resent_and_handled(pool: PgPool) {
     charged(&pool, 1, Some("re_FakeE")).await;
     charged(&pool, 9, None).await;
@@ -447,7 +447,7 @@ async fn td_fee_43_a_database_error_is_resent_and_handled(pool: PgPool) {
 /// event row (its handler ran and changed nothing), and a fraud warning on a charge no pick made
 /// records its row with one alert (D-2289). A closed dispute not yet recorded answers 500, so
 /// Stripe resends it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_43_an_unknown_object_changes_nothing(pool: PgPool) {
     charged(&pool, 1, None).await;
     let before = snapshot(&pool).await;
@@ -507,7 +507,7 @@ async fn td_fee_43_an_unknown_object_changes_nothing(pool: PgPool) {
 /// TD-FEE-43 (FEE-027, D-2073): a handled event whose object lacks a field its handler needs (a
 /// dispute with no evidence due date, a refund with a status Stripe never documented) answers 200
 /// and raises one High alert per event ID, with no dispute or refund change.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_43_an_unreadable_event_alerts_casey_once(pool: PgPool) {
     charged(&pool, 1, Some("re_FakeR")).await;
     let hooks = hooks(pool.clone(), &[], Sink::default());
@@ -556,7 +556,7 @@ async fn alerts(pool: &PgPool) -> Vec<(String, String, Option<Uuid>)> {
 /// empty, not a UUID or not a string (a number, `null`) writes one event row and one High unreadable alert with no subject, answers
 /// 200 and releases nothing; its resends change nothing; a well-formed success still releases
 /// through the re-fetched PaymentIntent.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_53_a_success_naming_no_pick_is_recorded_not_released(pool: PgPool) {
     charged(&pool, 1, None).await;
     let sink = Sink::default();
@@ -607,7 +607,7 @@ async fn td_fee_53_a_success_naming_no_pick_is_recorded_not_released(pool: PgPoo
 /// no evidence row answers 500, writes no event row and raises one High alert for its pick; a
 /// second resend raises nothing new; once the evidence row exists the resend answers 200 and
 /// queues `picks.fraud_warning` once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_54_a_warning_before_its_evidence_row_is_resent(pool: PgPool) {
     opened(&pool, 1).await;
     let hooks = hooks(pool.clone(), &[], Sink::default());
@@ -644,7 +644,7 @@ async fn td_fee_54_a_warning_before_its_evidence_row_is_resent(pool: PgPool) {
 /// TD-FEE-54 (FEE-052, SEC-017, D-2289): a warning whose PaymentIntent matches no `pick_intent`
 /// answers 200, commits its event row with one High alert and queues nothing; its resends change
 /// nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_54_an_unmatched_warning_alerts_once_and_queues_nothing(pool: PgPool) {
     charged(&pool, 1, None).await;
     let hooks = hooks(pool.clone(), &[], Sink::default());
@@ -673,7 +673,7 @@ async fn send(hooks: &Hooks, id: &str, kind: &str, object: Value) -> StatusCode 
 
 /// L-0739, D-2073: only handled event types get a row and one High alert
 /// for missing or malformed data. A replay cannot add an alert or move money.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn missing_event_objects_are_recorded_once_without_payment_effects(pool: PgPool) {
     let sink = Sink::default();
     let hooks = hooks(pool.clone(), &[], sink.clone());
@@ -709,7 +709,7 @@ async fn missing_event_objects_are_recorded_once_without_payment_effects(pool: P
 }
 
 /// PICK-022, L-0757: even a sink failure with a proof refusal's name needs a retry.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn failed_sink_is_retried_before_recording_the_event(pool: PgPool) {
     charged(&pool, 8, None).await;
     let sink = Sink::default();

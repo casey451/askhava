@@ -6,10 +6,10 @@
 //! business was sent and the certification tick from the caller; it reads none when the job has
 //! no facts, the category or job type is not in the catalog, or no card went to the business.
 
-use askhava_jobs::api::{create, record_job_facts};
-use askhava_licensing::api::{LicenseKind, QuoteRefusal};
-use askhava_ops::api::Actor;
-use askhava_quotes::api::{Bounce, Format, Price, QuoteForm, QuoteRules, parse_quote, quote_rules};
+use laftly_jobs::api::{create, record_job_facts};
+use laftly_licensing::api::{LicenseKind, QuoteRefusal};
+use laftly_ops::api::Actor;
+use laftly_quotes::api::{Bounce, Format, Price, QuoteForm, QuoteRules, parse_quote, quote_rules};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use sqlx::types::Uuid;
@@ -20,7 +20,7 @@ const SENT: &str = "2026-11-03T08:00:00-07:00";
 
 /// The shipped catalog, stored.
 async fn catalog(db: &mut Db) {
-    askhava_catalog::api::load_embedded(db)
+    laftly_catalog::api::load_embedded(db)
         .await
         .expect("catalog");
 }
@@ -72,7 +72,7 @@ fn firm(cents: u64) -> QuoteForm {
 
 /// PICK-053: a job type quoted `firm` inside a `diagnostic_visit` category reads `firm`, with the
 /// category's construction flag and license rule and a licensed card.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_firm_job_reads_its_job_types_format_and_the_categorys_rules(mut db: Db) {
     catalog(&mut db).await;
     let id = job(&mut db, "plumbing_repair", Some("drain clearing")).await;
@@ -88,7 +88,7 @@ async fn a_firm_job_reads_its_job_types_format_and_the_categorys_rules(mut db: D
 
 /// PICK-053: a `range` job type inside a `diagnostic_visit` category reads `range`, so a firm price
 /// bounces as the wrong format.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_range_job_type_in_a_category_of_another_format_reads_range(mut db: Db) {
     catalog(&mut db).await;
     let id = job(&mut db, "pool_repair", Some("equipment replacement")).await;
@@ -104,7 +104,7 @@ async fn a_range_job_type_in_a_category_of_another_format_reads_range(mut db: Db
 
 /// LIC-019, LIC-025: a handyman card on a construction-type category reads `handyman` and the
 /// caller's tick; a quote of $1,000.00 or more then bounces, $999.99 passes, and no tick bounces.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_handyman_card_bounces_a_quote_at_the_handyman_limit(mut db: Db) {
     catalog(&mut db).await;
     let id = job(&mut db, "plumbing_repair", Some("faucet replacement")).await;
@@ -125,7 +125,7 @@ async fn a_handyman_card_bounces_a_quote_at_the_handyman_limit(mut db: Db) {
 }
 
 /// A business that was sent no card for the job reads none, while the card holder reads rules.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_business_with_no_card_reads_none(mut db: Db) {
     catalog(&mut db).await;
     let id = job(&mut db, "plumbing_repair", Some("drain clearing")).await;
@@ -138,7 +138,7 @@ async fn a_business_with_no_card_reads_none(mut db: Db) {
 }
 
 /// An unknown job type, an unknown category and a job with no facts row each read none.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_unknown_job_type_category_or_no_facts_reads_none(mut db: Db) {
     catalog(&mut db).await;
     let cases = [

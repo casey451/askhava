@@ -1,8 +1,8 @@
 //! INT-050, D-6037, D-6039, D-6322: web step 11a markers and address storage.
 //! The verified page caller owns the transaction and must hold its homeowner/request locks.
 use crate::models::{self, IntakeError};
-use askhava_messaging::api::{UpdateChannel, set_update_channel};
-use askhava_privacy::api::{
+use laftly_messaging::api::{UpdateChannel, set_update_channel};
+use laftly_privacy::api::{
     UpdateAddress, Vault, keep_conversation_address, store_web_chat_address,
 };
 use jiff::Timestamp;

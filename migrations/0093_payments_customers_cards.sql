@@ -39,12 +39,12 @@ CREATE TABLE payments.payment_method (
 CREATE INDEX payment_method_business_idx ON payments.payment_method (business_id)
   WHERE removed_at IS NULL;
 
-GRANT SELECT, INSERT ON payments.customer TO askhava_app;
-REVOKE UPDATE, DELETE, TRUNCATE ON payments.customer FROM askhava_app;
-GRANT SELECT, INSERT ON payments.card_authorization TO askhava_app;
-REVOKE UPDATE, DELETE, TRUNCATE ON payments.card_authorization FROM askhava_app;
-GRANT SELECT, INSERT ON payments.payment_method TO askhava_app;
+GRANT SELECT, INSERT ON payments.customer TO laftly_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON payments.customer FROM laftly_app;
+GRANT SELECT, INSERT ON payments.card_authorization TO laftly_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON payments.card_authorization FROM laftly_app;
+GRANT SELECT, INSERT ON payments.payment_method TO laftly_app;
 -- The schema's default privileges grant UPDATE on the whole table; revoke it (which also drops any
 -- column grant), then grant UPDATE on removed_at alone.
-REVOKE UPDATE, DELETE, TRUNCATE ON payments.payment_method FROM askhava_app;
-GRANT UPDATE (removed_at) ON payments.payment_method TO askhava_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON payments.payment_method FROM laftly_app;
+GRANT UPDATE (removed_at) ON payments.payment_method TO laftly_app;

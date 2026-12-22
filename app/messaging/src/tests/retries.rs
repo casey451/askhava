@@ -1,7 +1,7 @@
 //! Retry steps, call-back due times, the daily limit and the email layout (TD-TXT-05, TD-OPS-14,
 //! TD-BIZ-26, TD-A11Y-02; TXT-014, TXT-015, INT-023, OPS-038, SEC-028, A11Y-034). Fake data only.
 
-use askhava_core::api::brand;
+use laftly_core::api::brand;
 use jiff::{SignedDuration, Timestamp};
 use sqlx::types::Uuid;
 
@@ -36,7 +36,7 @@ fn to(audience: Audience, language: Language) -> Recipient<'static> {
         id: Uuid::from_u128(7),
         audience,
         language,
-        manage_url: "https://askhava.com/portal",
+        manage_url: "https://laftly.com/portal",
     }
 }
 
@@ -164,7 +164,7 @@ fn td_biz_26_every_footer_has_address_link_and_why_line() {
                 "{lang}: postal address"
             );
             assert!(
-                part.contains("https://askhava.com/portal"),
+                part.contains("https://laftly.com/portal"),
                 "{lang}: portal link"
             );
         }
@@ -195,7 +195,7 @@ fn td_biz_26_notice_emails_contain_no_promotion() {
         "free trial",
     ];
     let notices = [
-        Notice::TextFailed("Ask Hava: fake text"),
+        Notice::TextFailed("Laftly: fake text"),
         Notice::OptedOut,
         Notice::StillOpen(7),
     ];

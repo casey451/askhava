@@ -9,12 +9,12 @@
 //! Stripe is a fake whose intent has succeeded for the pick; the webhook is signed with a fake
 //! secret. All IDs are fake.
 
-use askhava_adapters::api::{
+use laftly_adapters::api::{
     AdapterError, Charge, Delivery, IdempotencyKey, IntentMetadata, PaymentIntent, PaymentsAdapter,
     WebhookVendor, verify_webhook,
 };
-use askhava_core::api::{NewTask, enqueue};
-use askhava_privacy::api::ReleaseBasis;
+use laftly_core::api::{NewTask, enqueue};
+use laftly_privacy::api::ReleaseBasis;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::Timestamp;
 use secrecy::SecretString;
@@ -210,7 +210,7 @@ async fn clear(pool: &PgPool, maker: Maker) -> Result<ReleaseBasis, ReleaseError
 
 /// L-0752: Casey refunds a stored success before Stripe's resend of its event; the resend clears
 /// nothing and queues no late-success refund.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn paid_release_refuses_a_pick_refunded_after_its_success(pool: PgPool) {
     stored_success(&pool).await;
     money_back(&pool, MoneyBack::Refunded).await;
@@ -222,7 +222,7 @@ async fn paid_release_refuses_a_pick_refunded_after_its_success(pool: PgPool) {
 }
 
 /// Control: with no refund and no dispute each maker clears the stored success.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn every_maker_clears_a_stored_success(pool: PgPool) {
     stored_success(&pool).await;
     for maker in [Maker::Paid, Maker::Held, Maker::Reclear] {
@@ -243,13 +243,13 @@ async fn no_maker_clears(pool: &PgPool, how: MoneyBack) {
 }
 
 /// Class guard (L-0752): no maker clears a refunded pick.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn no_maker_clears_a_refunded_pick(pool: PgPool) {
     no_maker_clears(&pool, MoneyBack::Refunded).await;
 }
 
 /// Class guard (L-0752): no maker clears a disputed pick.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn no_maker_clears_a_disputed_pick(pool: PgPool) {
     no_maker_clears(&pool, MoneyBack::Disputed).await;
 }

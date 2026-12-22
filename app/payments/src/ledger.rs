@@ -32,7 +32,7 @@ pub enum EntryKind {
     CounteringFeeReturn,
     /// Stripe's processing fee on a balance transaction (FEE-051).
     ProcessingFee,
-    /// A Stripe payout to Ask Hava's bank; it names no business and no job.
+    /// A Stripe payout to Laftly's bank; it names no business and no job.
     Payout,
 }
 

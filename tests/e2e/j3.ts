@@ -56,7 +56,7 @@ const STRIPE_AUTH = { authorization: `Bearer sk_test_${"e2e".repeat(4)}` };
 const [MINUTE, HOUR] = [60, 3600];
 
 /** The owner session cookie's name (`tests/e2e/keyed.ts`, `portals::session`). */
-const SESSION_COOKIE = "__Host-askhava-session";
+const SESSION_COOKIE = "__Host-laftly-session";
 
 /**
  * SEC-005, SEC-043 (D-5282, D-5286): moves back by `minutes` only the owner session the cookie in

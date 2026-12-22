@@ -1,4 +1,4 @@
-//! The public face of `askhava-ops`: everything other crates may call (D-481).
+//! The public face of `laftly-ops`: everything other crates may call (D-481).
 //!
 //! The audit log, written in the caller's transaction and exported by cursor (JOB-005, OPS-010,
 //! OPS-011, PRIV-028); the off-database stream events, each a `core.task` row enqueued in the
@@ -8,7 +8,7 @@
 //! T279); and two pilot scorecard inputs, the not-a-fit answers and the weekly minutes entry
 //! (`scorecard_inputs`, OPS-039, PICK-057, T479).
 
-use askhava_core::api::{NewTask, enqueue};
+use laftly_core::api::{NewTask, enqueue};
 use jiff::Timestamp;
 use serde_json::{Map, Value, json};
 use sqlx::types::Uuid;

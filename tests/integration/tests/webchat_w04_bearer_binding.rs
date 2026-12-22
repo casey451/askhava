@@ -1,11 +1,11 @@
 //! CR-WEBCHAT W04_BEARER_BINDING; SEC-042, SEC-048, TD-SEC-72; D-3882, D-4174. Fake data only.
 //! Tests-first against main 3cb8aef; no implementation changes.
 
-use askhava_intake::api::rules::Settings;
-use askhava_intake::api::{
+use laftly_intake::api::rules::Settings;
+use laftly_intake::api::{
     ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, check_code, send_code_pooled,
 };
-use askhava_privacy::api::Vault;
+use laftly_privacy::api::Vault;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use jiff::Timestamp;
 use secrecy::SecretString;
@@ -57,15 +57,15 @@ fn vault() -> Vault {
     Vault::new(
         &k(0x31),
         &k(0x32),
-        &SecretString::from("postgres://askhava_app@db.invalid/askhava"),
+        &SecretString::from("postgres://laftly_app@db.invalid/laftly"),
     )
     .expect("vault")
 }
 
-use askhava_core::api::Environment;
-use askhava_intake::api::{RawReply, chat_raw_message};
-use askhava_privacy::api::{CommonWords, Known, NameMemory, scrub};
-use askhava_site::api::{ChatClientIp, ChatCsrf, ChatKeys, ChatRead, chat_routes};
+use laftly_core::api::Environment;
+use laftly_intake::api::{RawReply, chat_raw_message};
+use laftly_privacy::api::{CommonWords, Known, NameMemory, scrub};
+use laftly_site::api::{ChatClientIp, ChatCsrf, ChatKeys, ChatRead, chat_routes};
 use axum::{
     Router,
     body::{Body, to_bytes},
@@ -287,8 +287,8 @@ async fn verified(app: &Router, token: &str, g: &str) {
     }
 }
 
-use askhava_messaging::api::{SendWindow, send_window};
-use askhava_portals::api::{CookieJar, csrf_matches, csrf_token, ensure_pre_session};
+use laftly_messaging::api::{SendWindow, send_window};
+use laftly_portals::api::{CookieJar, csrf_matches, csrf_token, ensure_pre_session};
 /// Two genuinely independent pre-session cookie proofs (guard unit boundary only).
 fn tokens() -> (String, String) {
     let a = ensure_pre_session(CookieJar::new()).expect("jar A");
@@ -301,7 +301,7 @@ fn tokens() -> (String, String) {
 /// Observe the synthetic contact's suppression state, not its number.
 async fn opted(pool: &PgPool) -> bool {
     let mut db = pool.acquire().await.expect("db");
-    let c = askhava_intake::api::chat_contact(&mut db, &key(1))
+    let c = laftly_intake::api::chat_contact(&mut db, &key(1))
         .await
         .expect("contact")
         .expect("verified");
@@ -311,7 +311,7 @@ async fn opted(pool: &PgPool) -> bool {
         == SendWindow::OptedOut
 }
 /// Same-browser STOP remains effective.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w04_same_browser_control(pool: PgPool) {
     let (a, _) = tokens();
     let app = router(&pool, Arc::new(Calls::default()));
@@ -329,7 +329,7 @@ async fn w04_same_browser_control(pool: PgPool) {
     assert!(opted(&pool).await);
 }
 /// Unknown bearer cannot act on A's existing request.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w04_unknown_bearer_control(pool: PgPool) {
     let (a, b) = tokens();
     let app = router(&pool, Arc::new(Calls::default()));
@@ -349,7 +349,7 @@ async fn w04_unknown_bearer_control(pool: PgPool) {
 /// A different browser's own valid proof must not authorize A's bearer (site-seam diagnostic).
 // BLOCKED: full assembled server guard is not a dependency of this integration crate.
 // If ownership is enforced in the server guard, move this vector to app/server/tests/web_chat_route.rs.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w04_other_browser_cannot_opt_out(pool: PgPool) {
     let (a, b) = tokens();
     let app = router(&pool, Arc::new(Calls::default()));

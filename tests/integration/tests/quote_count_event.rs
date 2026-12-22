@@ -7,12 +7,12 @@
 //! first quote and a re-confirm or edit of a shown quote none; `messaging`'s read gives the time
 //! TXT-017 measures from and skips a text that never reached her.
 
-use askhava_core::api::Guarded;
-use askhava_jobs::api::{JobStatus, create, current, move_to};
-use askhava_licensing::api::LicenseKind;
-use askhava_messaging::api::last_quote_text;
-use askhava_ops::api::Actor;
-use askhava_quotes::api::{
+use laftly_core::api::Guarded;
+use laftly_jobs::api::{JobStatus, create, current, move_to};
+use laftly_licensing::api::LicenseKind;
+use laftly_messaging::api::last_quote_text;
+use laftly_ops::api::Actor;
+use laftly_quotes::api::{
     COUNT_UPDATE_KIND, Format, Price, Quote, QuoteForm, QuoteRules, Submitted, confirm_quote_at,
     parse_quote, shown_quotes, submit_quote,
 };
@@ -91,7 +91,7 @@ async fn count_events(db: &mut Db, job: Uuid) -> Vec<serde_json::Value> {
 
 /// PICK-001, PICK-006, D-4052: a read-back confirm at the card's 24 hours is moved on and shows
 /// nothing; one a second earlier is applied and moves the job to Quotes ready.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_confirm_after_the_cards_24_hours_is_moved_on(mut db: Db) {
     let id = open_job(&mut db, at("02T21:00:00")).await;
     let a = card(&mut db, id, 1, at("03T08:00:00")).await;
@@ -112,7 +112,7 @@ async fn a_confirm_after_the_cards_24_hours_is_moved_on(mut db: Db) {
 /// TXT-016, TXT-017, D-4052: the first quote queues no count event, a second shown quote (a form
 /// quote or an AI-read one at its confirm) queues one with the job ID only, and a form edit or a
 /// re-confirm of a shown quote queues none.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn each_newly_shown_quote_after_the_first_queues_one_count_event(mut db: Db) {
     let id = open_job(&mut db, at("02T21:00:00")).await;
     let sent = at("03T08:00:00");
@@ -195,7 +195,7 @@ async fn last_at(db: &mut Db, recipient: Uuid, job: Uuid) -> Option<Timestamp> {
 
 /// TXT-017, D-1190, D-4064: the delivery time, else the send time, else the queue time of an
 /// unsent row; none for another job.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_last_quote_text_gives_its_delivery_send_or_queue_time(mut db: Db) {
     let (her, job, other_job) = (
         Uuid::from_u128(71),
@@ -223,7 +223,7 @@ async fn the_last_quote_text_gives_its_delivery_send_or_queue_time(mut db: Db) {
 }
 
 /// TXT-017, D-4064: a failed row never reached her, so the read gives the row before it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_failed_quote_text_is_skipped_for_the_one_before_it(mut db: Db) {
     let (her, job) = (Uuid::from_u128(81), Uuid::from_u128(82));
     let first = (at("03T09:00:00"), Some(at("03T09:00:05")));

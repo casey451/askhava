@@ -10,20 +10,20 @@
 //! keys without the postal line send nothing and still end the step. Every number (555-01xx),
 //! address, name, ID and word is fake.
 
-use askhava_core::api::{IdSecret, brand};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{
+use laftly_core::api::{IdSecret, brand};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{
     JobStart, JobText, JobTextKeys, JobTextSkip, JobTextStep, Opened, PICK_LAPSED_EMAIL, TextIn,
     begin_job, job_text_step, receive_text,
 };
-use askhava_jobs::api::{JobStatus, current, move_to, record_job_facts};
-use askhava_messaging::api::{
+use laftly_jobs::api::{JobStatus, current, move_to, record_job_facts};
+use laftly_messaging::api::{
     MailboxKind, PostalAddress, RevokeChannel, SpanishRecords, spanish_template_versions, suppress,
     turn_spanish_on,
 };
-use askhava_ops::api::Actor;
-use askhava_picks::api::PICK_LAPSED_TEMPLATE;
-use askhava_privacy::api::{NewContact, Vault, store_contact};
+use laftly_ops::api::Actor;
+use laftly_picks::api::PICK_LAPSED_TEMPLATE;
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
@@ -57,7 +57,7 @@ fn business(n: usize) -> Uuid {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x46), &key(0x64), &url).expect("vault")
 }
 
@@ -167,7 +167,7 @@ async fn her_contact(db: &mut PgConnection, her: &Her) -> Uuid {
 /// [`lapsed_event`] for the homeowner `her`.
 async fn lapsed_event_for(db: &mut PgConnection, her: &Her, count: usize) -> JobText {
     let at = ts(DAY);
-    askhava_catalog::api::load_embedded(db)
+    laftly_catalog::api::load_embedded(db)
         .await
         .expect("catalog");
     let contact = her_contact(db, her).await;
@@ -265,7 +265,7 @@ fn without_link_tokens(body: &str) -> (String, usize) {
     (out, cuts)
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_046_opted_out_with_an_email_gets_one_email_and_no_text(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let text = lapsed_event(&mut db, true, 3).await;
@@ -302,7 +302,7 @@ async fn pick_046_opted_out_with_an_email_gets_one_email_and_no_text(pool: PgPoo
     );
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_046_with_no_other_quote_the_email_says_we_will_email_you(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let text = lapsed_event(&mut db, true, 1).await;
@@ -318,7 +318,7 @@ async fn pick_046_with_no_other_quote_the_email_says_we_will_email_you(pool: PgP
     assert!(stored[0].1.starts_with(&want), "{}", stored[0].1);
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_046_no_email_on_file_gets_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let text = lapsed_event(&mut db, false, 3).await;
@@ -329,7 +329,7 @@ async fn pick_046_no_email_on_file_gets_nothing(pool: PgPool) {
     assert!(emails(&mut db).await.is_empty(), "no email");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_046_a_rerun_stores_one_email(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let text = lapsed_event(&mut db, true, 3).await;
@@ -339,7 +339,7 @@ async fn pick_046_a_rerun_stores_one_email(pool: PgPool) {
     assert_eq!(emails(&mut db).await.len(), 1, "one email after a rerun");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_046_a_textable_homeowner_gets_the_text_and_no_email(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let text = lapsed_event(&mut db, true, 3).await;
@@ -349,7 +349,7 @@ async fn pick_046_a_textable_homeowner_gets_the_text_and_no_email(pool: PgPool) 
     assert!(emails(&mut db).await.is_empty(), "never both");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_046_no_consent_record_with_an_email_gets_one_email_and_no_text(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let text = lapsed_event(&mut db, true, 3).await;
@@ -369,7 +369,7 @@ async fn pick_046_no_consent_record_with_an_email_gets_one_email_and_no_text(poo
     assert!(stored[0].1.starts_with(&want), "{}", stored[0].1);
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_046_a_number_failing_the_area_code_check_gets_one_email_and_no_text(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let her = Her {
@@ -400,7 +400,7 @@ async fn spanish_on(db: &mut PgConnection) {
     assert!(on.is_ok(), "switch on");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_046_a_spanish_request_gets_the_spanish_no_other_quote_email(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     spanish_on(&mut db).await;
@@ -431,7 +431,7 @@ async fn pick_046_a_spanish_request_gets_the_spanish_no_other_quote_email(pool: 
     }
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_046_without_the_postal_line_sends_nothing_and_the_step_ends(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let text = lapsed_event(&mut db, true, 3).await;

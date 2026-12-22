@@ -11,24 +11,24 @@
 //! domain is refused and stores nothing, and only the owner changes them; and that a won
 //! dispute's two rows read as a won dispute on the page and in the CSV. All data are fake.
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Acting, LinkOpener, LinkRefusal, OpenCardsTimes, ReviewSite, Roles, add_member, add_owner,
     create, review_links,
 };
-use askhava_core::api::{WorkerId, claim};
-use askhava_jobs::api::{BACKSTOP_KIND, schedule_backstop};
-use askhava_messaging::api::{
+use laftly_core::api::{WorkerId, claim};
+use laftly_jobs::api::{BACKSTOP_KIND, schedule_backstop};
+use laftly_messaging::api::{
     BODY_SCAN_KIND, HelpSettings, InboundText, ProviderKeyword, Relation, reply_to_help,
     schedule_body_scan, still_away,
 };
-use askhava_ops::api::set_away_until;
-use askhava_payments::api::{DISPUTE_FEE_CENTS, EntryKind, MoneyView, Statement, StatementLine};
-use askhava_portals::api::{
+use laftly_ops::api::set_away_until;
+use laftly_payments::api::{DISPUTE_FEE_CENTS, EntryKind, MoneyView, Statement, StatementLine};
+use laftly_portals::api::{
     BUSINESS_SESSION_LIFE, BusinessPrincipal, CookieJar, HomeExtras, InboxSwitch, LinksChangeError,
     Realm, YourNumbers, billing_page, business_home_page_with, business_principal, save_home_links,
     start_session, statement_csv,
 };
-use askhava_privacy::api::{NewContact, Vault, store_contact};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::civil::{Date, date};
@@ -95,7 +95,7 @@ fn td_ops_07_the_home_shows_the_away_date() {
 /// A fake homeowner contact.
 async fn contact(db: &mut PgConnection) -> Uuid {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     let vault = Vault::new(&key(0x52), &key(0x62), &url).expect("vault");
     let new = NewContact {
         name: None,
@@ -131,7 +131,7 @@ async fn help_body(db: &mut PgConnection, her: Uuid, inbox: u128) -> String {
 }
 
 /// TD-OPS-07 (OPS-026, CON-018, D-3890): the stored date turns the HELP reply into the away text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_07_the_help_reply_says_away_until(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let her = contact(&mut db).await;
@@ -148,7 +148,7 @@ async fn td_ops_07_the_help_reply_says_away_until(pool: PgPool) {
 
 /// TD-OPS-07 (OPS-026, D-207, D-4493): a stored date before today in Arizona is not away, so the
 /// HELP reply keeps its reply-time line instead of naming a day already gone.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_07_a_past_away_date_is_not_shown(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let her = contact(&mut db).await;
@@ -167,7 +167,7 @@ fn td_ops_07_still_away_ends_after_the_date_in_arizona() {
     let day = date(2026, 11, 20);
     let noon = |d: Date| {
         d.at(12, 0, 0, 0)
-            .to_zoned(askhava_core::api::arizona())
+            .to_zoned(laftly_core::api::arizona())
             .expect("zoned")
             .timestamp()
     };
@@ -214,7 +214,7 @@ async fn fired(pool: &PgPool, now: Timestamp) -> (Vec<(String, i64)>, Vec<Vec<St
 }
 
 /// TD-OPS-07 (D-207): real timers are due and fire exactly as without the away date.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_07_every_timer_fires_as_without_it(pool: PgPool) {
     let without = fired(&pool, at(1_000)).await;
     away(&mut pool.acquire().await.expect("db")).await;
@@ -246,7 +246,7 @@ async fn principal(db: &mut PgConnection, who: Acting) -> BusinessPrincipal {
 }
 
 /// BIZ-052, D-439: a link on another domain is refused and stores nothing; only the owner saves.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn biz_052_a_link_on_another_domain_is_refused(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let business = create(&mut db, false, at(0)).await.expect("business");

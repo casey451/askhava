@@ -5,11 +5,11 @@
 //! claim, none for a repeat, an unclaimed pick or a quiet outcome. The pick and release rows are
 //! seeded in this crate's own schema (no test may mint a proof, D-1563). Fake IDs and numbers.
 
-use askhava_adapters::api::{MaskedPool, TwilioConfig};
-use askhava_calls::api::{WHOS_CALLING_KIND, job_had_line};
-use askhava_core::api::{Settings, WorkerId, claim};
-use askhava_ops::api::Actor;
-use askhava_privacy::api::ReleaseBasis;
+use laftly_adapters::api::{MaskedPool, TwilioConfig};
+use laftly_calls::api::{WHOS_CALLING_KIND, job_had_line};
+use laftly_core::api::{Settings, WorkerId, claim};
+use laftly_ops::api::Actor;
+use laftly_privacy::api::ReleaseBasis;
 use jiff::{SignedDuration, Timestamp};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -57,19 +57,19 @@ fn td_pick_53_an_empty_list_gives_no_view_without_a_panic() {
 /// A masked pool of one fake number.
 fn masked() -> MaskedPool {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -83,10 +83,10 @@ fn masked() -> MaskedPool {
 
 /// A paid pick, with its `picks.release` row (the claim) when `claimed`: `(pick, job)`.
 async fn paid_pick(db: &mut PgConnection, claimed: bool) -> (Uuid, Uuid) {
-    let business = askhava_businesses::api::create(db, false, Timestamp::now())
+    let business = laftly_businesses::api::create(db, false, Timestamp::now())
         .await
         .expect("business");
-    let job = askhava_jobs::api::create(db, Timestamp::now(), false, Actor::System)
+    let job = laftly_jobs::api::create(db, Timestamp::now(), false, Actor::System)
         .await
         .expect("job");
     let pick = sqlx::query_scalar!(
@@ -138,7 +138,7 @@ async fn follow(pool: &PgPool, pick: Uuid, shown: Shown) {
 
 /// TD-TXT-29 (TXT-027, D-3508): a shown release opens the line and queues exactly one
 /// who's-calling task; a repeated follow-up queues no second.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_29_a_shown_release_queues_one_whos_calling_task(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (pick, job) = paid_pick(&mut db, true).await;
@@ -155,7 +155,7 @@ async fn td_txt_29_a_shown_release_queues_one_whos_calling_task(pool: PgPool) {
 
 /// TD-TXT-29 (TXT-027, D-3508): a release that failed after its claim committed (the vault read)
 /// still queues the one task, since a later proof gets `Already`; before the claim it queues none.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_29_a_failed_release_queues_the_task_only_once_claimed(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (claimed, _) = paid_pick(&mut db, true).await;
@@ -168,7 +168,7 @@ async fn td_txt_29_a_failed_release_queues_the_task_only_once_claimed(pool: PgPo
 
 /// TD-TXT-29 (TXT-027): `Already`, `WaitingForAddress` and `MovedOn` queue nothing, so a repeated
 /// release never queues a second text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_29_a_quiet_release_queues_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (pick, _) = paid_pick(&mut db, true).await;

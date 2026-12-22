@@ -8,16 +8,16 @@
 //! app role can change no other column and cannot bring a purged body back. The composition's
 //! step (`server::feedback_step`) is `privacy::api::is_held` then `jobs::api::feedback_text_stage`,
 //! run here the same way, since a test crate may not depend on `server` (D-736). Every handler
-//! runs as `askhava_app`. Every name, phone and word is fake.
+//! runs as `laftly_app`. Every name, phone and word is fake.
 
-use askhava_core::api::Claimed;
-use askhava_integration::{PERMISSION_DENIED, set_app_role};
-use askhava_jobs::api::feedback::{shown, store};
-use askhava_jobs::api::{
+use laftly_core::api::Claimed;
+use laftly_integration::{PERMISSION_DENIED, set_app_role};
+use laftly_jobs::api::feedback::{shown, store};
+use laftly_jobs::api::{
     FEEDBACK_PURGE_KIND, FeedbackStage, PURGE_DUE_KIND, feedback_text_stage, sweep_closed,
 };
-use askhava_portals::api::delete_her_data;
-use askhava_privacy::api::{
+use laftly_portals::api::delete_her_data;
+use laftly_privacy::api::{
     HoldSource, NewContact, PURGE_KIND, Vault, is_held, place_hold, release_hold, run_purge_due,
     store_contact,
 };
@@ -36,13 +36,13 @@ const WORDS: &str = "Great work on the faucet. Zelda Canary, call me at 928-555-
 
 fn vault() -> Vault {
     let key = |byte: u8| SecretString::from(format!("1:{}", STANDARD.encode([byte; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid:5432/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid:5432/laftly".to_owned());
     Vault::new(&key(0x35), &key(0x45), &url).expect("vault keys")
 }
 
 async fn app(pool: &PgPool) -> PgConnection {
     let mut conn = pool.acquire().await.expect("connection").detach();
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     conn
 }
 
@@ -103,7 +103,7 @@ async fn text_step(pool: &PgPool, job: Uuid) -> FeedbackStage {
 /// TD-PRIV-22 (PRIV-009, JOB-017): 1,096 days after the close the text stage is due and handed
 /// on; the feedback step blanks the body once with one audit row (IDs only, by the system) and
 /// `shown` no longer returns it; a rerun writes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_22_the_text_stage_blanks_the_words_once(pool: PgPool) {
     let id = done_with_feedback(&pool, JOB, 1096).await;
     assert_eq!(shown(&mut app(&pool).await).await.expect("shown").len(), 1);
@@ -148,7 +148,7 @@ async fn td_priv_22_the_text_stage_blanks_the_words_once(pool: PgPool) {
 
 /// TD-PRIV-22 (PRIV-007, PRIV-009): an open dispute or complaint hold keeps the words and queues
 /// one daily ask-again; once released, the next step blanks them.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_22_a_hold_keeps_the_words_until_released(pool: PgPool) {
     let id = done_with_feedback(&pool, JOB, 1096).await;
     let now = Timestamp::now();
@@ -180,7 +180,7 @@ async fn td_priv_22_a_hold_keeps_the_words_until_released(pool: PgPool) {
 }
 
 /// TD-PRIV-22 (PRIV-009): a held job with no feedback words left queues no ask-again.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_22_a_held_job_without_words_queues_nothing(pool: PgPool) {
     let stage = feedback_text_stage(&mut app(&pool).await, (JOB, true), Timestamp::now()).await;
     assert_eq!(stage.expect("feedback step"), FeedbackStage::Nothing);
@@ -239,7 +239,7 @@ async fn name_cleared(pool: &PgPool, contact: Uuid) -> bool {
 /// TD-PRIV-22 (PRIV-011, JOB-017): "Delete my data" blanks her jobs' feedback in the vault
 /// delete's transaction, audited as her; a failed vault delete leaves both; another homeowner's
 /// feedback stays.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_22_delete_my_data_blanks_her_feedback_with_the_vault(pool: PgPool) {
     let (job_b, theirs) = (Uuid::from_u128(0x7315_00b1), Uuid::from_u128(0x7315_00e1));
     let mut ids = Vec::new();
@@ -291,7 +291,7 @@ async fn refused(db: &mut PgConnection, sql: &'static str) -> Option<String> {
 /// TD-PRIV-22 (JOB-017, PRIV-009): the app role may change no column but the body, its purge
 /// time and the marks, never deletes, never changes the words but by blanking them, and never
 /// brings a purged body back.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_22_the_app_role_cannot_bring_the_words_back(pool: PgPool) {
     done_with_feedback(&pool, JOB, 1096).await;
     let mut db = app(&pool).await;

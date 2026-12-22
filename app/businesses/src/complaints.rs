@@ -13,8 +13,8 @@
 //! owner links a phone or changes its number, one per number set (BIZ-033, D-3081); the text is
 //! T148's (D-493).
 
-use askhava_core::api::{Claimed, HandlerError, NewTask, brand, enqueue};
-use askhava_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
+use laftly_core::api::{Claimed, HandlerError, NewTask, brand, enqueue};
+use laftly_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use serde_json::json;
@@ -118,7 +118,7 @@ fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, ComplaintError> {
 /// OPS-005, D-222, D-7425: a safety word as a whole word, read through `core`'s `fold_text`.
 #[must_use]
 pub fn has_safety_word(words: &str) -> bool {
-    let folded = askhava_core::api::fold_text(words);
+    let folded = laftly_core::api::fold_text(words);
     folded
         .split(|c: char| !c.is_alphanumeric())
         .any(|w| SAFETY_WORDS.contains(&w))
@@ -139,7 +139,7 @@ pub struct ReplyFacts<'a> {
 
 impl ReplyFacts<'_> {
     /// BIZ-011, TXT-007, D-1720: the homeowner's reply: the apology, the not-a-contractor line, the
-    /// business's own phone, the job and the ROC link through askhava.com; Spanish when `spanish`
+    /// business's own phone, the job and the ROC link through laftly.com; Spanish when `spanish`
     /// (a draft for native review, TXT-003). At most 3 GSM-7 segments with usual values.
     #[must_use]
     pub fn text(&self, spanish: bool) -> String {

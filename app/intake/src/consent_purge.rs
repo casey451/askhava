@@ -29,13 +29,13 @@
 
 use std::sync::Arc;
 
-use askhava_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue};
-use askhava_messaging::api::{
+use laftly_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue};
+use laftly_messaging::api::{
     ListingKey, delete_message_log, due_numbers, listing_key, purge_optout_events, still_unlisted,
     try_lock_message_log,
 };
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
-use askhava_privacy::api::{PhoneClear, Vault, clear_consent_phone, phone_digests};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
+use laftly_privacy::api::{PhoneClear, Vault, clear_consent_phone, phone_digests};
 use jiff::{SignedDuration, Timestamp};
 use serde_json::json;
 use sqlx::types::Uuid;

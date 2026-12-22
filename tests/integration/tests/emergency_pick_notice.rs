@@ -5,26 +5,26 @@
 //! business-hour end; a pick that moved on gets nothing and the task is done; a failed read of the
 //! pick fails the task so the queue tries again, never drops the notice. Every name, number,
 //! mailbox and ID is fake. The layer table lets a test crate depend on modules but not on
-//! `askhava-server` (D-736), and `server`'s own tests may not write other modules' tables, so the
+//! `laftly-server` (D-736), and `server`'s own tests may not write other modules' tables, so the
 //! composition root is compiled in place here, as `emergency_notices.rs` does (D-2853, D-3096).
 
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::Arc;
 
-use askhava_businesses::api::{AccountStatus, add_owner, create};
-use askhava_core::api::{
+use laftly_businesses::api::{AccountStatus, add_owner, create};
+use laftly_core::api::{
     Clock, Lease, MIGRATOR, ManualClock, Outcome, Registry, Settings, WorkerId, claim,
 };
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
-use askhava_jobs::api::{JobStatus, TIMER_KIND, current, move_to, record_job_facts};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_messaging::api::BUSINESS_NOTICE_KIND;
-use askhava_ops::api::Actor;
-use askhava_picks::api::{CONFIRM_ENDS_KIND, ConfirmSettings, PICK_MADE_KIND, PagePick, page_pick};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::{
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
+use laftly_jobs::api::{JobStatus, TIMER_KIND, current, move_to, record_job_facts};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_messaging::api::BUSINESS_NOTICE_KIND;
+use laftly_ops::api::Actor;
+use laftly_picks::api::{CONFIRM_ENDS_KIND, ConfirmSettings, PICK_MADE_KIND, PagePick, page_pick};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::{
     CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, parse_quote,
     send_cards, submit_quote,
 };
@@ -65,12 +65,12 @@ fn pairs() -> Vec<(String, String)> {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("l1477");
     std::fs::create_dir_all(&dir).expect("storage dir");
     [
-        ("ASKHAVA_APP_ENV", "dev".to_owned()),
-        ("ASKHAVA_DATABASE_URL", FAKE_DB.into()),
-        ("ASKHAVA_ID_SECRET", ID_SECRET.into()),
-        ("ASKHAVA_POSTAL_ADDRESS", POSTAL.into()),
+        ("LAFTLY_APP_ENV", "dev".to_owned()),
+        ("LAFTLY_DATABASE_URL", FAKE_DB.into()),
+        ("LAFTLY_ID_SECRET", ID_SECRET.into()),
+        ("LAFTLY_POSTAL_ADDRESS", POSTAL.into()),
         (
-            "ASKHAVA_STORAGE_BASE_URL",
+            "LAFTLY_STORAGE_BASE_URL",
             format!("file://{}", dir.display()),
         ),
     ]
@@ -176,7 +176,7 @@ fn shop(business: Uuid) -> CardBusiness {
 }
 
 /// A $325 firm quote.
-fn quote() -> askhava_quotes::api::Quote {
+fn quote() -> laftly_quotes::api::Quote {
     let form = QuoteForm {
         price: Price::Firm(32_500),
         notes: "Parts and labor included.".to_owned(),
@@ -197,7 +197,7 @@ fn quote() -> askhava_quotes::api::Quote {
 /// `job` opened, carded to `business` and quoted by it at `at`.
 async fn quoted(pool: &PgPool, (business, job): (Uuid, Uuid), at: Timestamp) {
     let mut db = pool.acquire().await.expect("db");
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     let types = ["AC not cooling".to_owned()];
@@ -228,7 +228,7 @@ async fn sent_card(db: &mut sqlx::PgConnection, job: Uuid, at: Timestamp) {
     )
     .bind(Uuid::new_v4())
     .bind(job)
-    .bind(askhava_quotes::api::card_digest(&text))
+    .bind(laftly_quotes::api::card_digest(&text))
     .bind(&text)
     .bind(at.to_string())
     .execute(db)

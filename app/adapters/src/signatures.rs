@@ -9,12 +9,12 @@
 //! 403 the route answers. Stripe source addresses are checked against the committed copy of
 //! Stripe's `ips_webhooks.json` compiled in from `data/stripe_webhook_ips.json`, never fetched.
 //! Dedupe is the module's: it records [`VerifiedWebhook::event_key`] (or, for Twilio, its own
-//! pair) through `askhava_core::api::Dedupe` in its `webhook_event` table (SEC-017).
+//! pair) through `laftly_core::api::Dedupe` in its `webhook_event` table (SEC-017).
 
 use std::net::IpAddr;
 use std::sync::LazyLock;
 
-use askhava_core::api::EventKey;
+use laftly_core::api::EventKey;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
@@ -301,7 +301,7 @@ fn svix(secret: &str, d: &Delivery<'_>, now: i64) -> Result<EventKey, SignatureE
 }
 
 /// Whether a Stripe webhook may come from `client`, the address as SEC-040 takes it
-/// (`askhava_core::api::ClientIpPolicy::client_ip`): in sandbox and live only an address on the
+/// (`laftly_core::api::ClientIpPolicy::client_ip`): in sandbox and live only an address on the
 /// committed copy of Stripe's list, in stand-in mode only `stand_in_host` (SEC-049, D-492). Only
 /// Stripe publishes its webhook addresses; the other vendors are checked by signature alone.
 ///

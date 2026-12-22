@@ -8,7 +8,7 @@
 
 use std::collections::BTreeMap;
 
-use askhava_picks::api::picked_jobs;
+use laftly_picks::api::picked_jobs;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use sqlx::PgConnection;

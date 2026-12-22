@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SET ROLE askhava_app",
+  "query": "SET ROLE laftly_app",
   "describe": {
     "columns": [],
     "parameters": {

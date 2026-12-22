@@ -15,7 +15,7 @@
 //! T388 (PICK-042, PICK-054, D-3078): while the job's pick is `paid` or `free`
 //! (`picks::api::accepted_pick`) and the token works, the page shows that quote above the list as
 //! the quote she accepted (number, type, amount, earliest visit, the business's own words) with
-//! the "Add Ask Hava to your contacts" card; no name, phone or address.
+//! the "Add Laftly to your contacts" card; no name, phone or address.
 //!
 //! T440 (PICK-053, D-2332, D-3626): a tiers quote's Pick form offers one radio per package, read
 //! from `quotes::api::quoted_prices` and carried on [`ShownPage`] (not on [`PageView`]), each
@@ -37,14 +37,14 @@
 use std::sync::Arc;
 
 use askama::Template;
-use askhava_core::api::{Clock, IdSecret, LinkToken};
-use askhava_intake::api::{close_from_page, paused_by_homeowner};
-use askhava_jobs::api::quote_token::resolve;
-use askhava_jobs::api::{JobStatus, current, job_number};
-use askhava_licensing::api::{CardLanguage, CardLine};
-use askhava_picks::api::accepted_pick;
-use askhava_privacy::api::Vault;
-use askhava_quotes::api::{
+use laftly_core::api::{Clock, IdSecret, LinkToken};
+use laftly_intake::api::{close_from_page, paused_by_homeowner};
+use laftly_jobs::api::quote_token::resolve;
+use laftly_jobs::api::{JobStatus, current, job_number};
+use laftly_licensing::api::{CardLanguage, CardLine};
+use laftly_picks::api::accepted_pick;
+use laftly_privacy::api::Vault;
+use laftly_quotes::api::{
     AcceptedQuote, PageQuote, Price, QuotesError, accepted_quote, page_quotes, quoted_prices,
     shown_numbers,
 };

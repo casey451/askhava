@@ -43,6 +43,6 @@ CREATE TABLE businesses.terms_acceptance (
 );
 CREATE INDEX terms_acceptance_business_idx ON businesses.terms_acceptance (business_id);
 
-GRANT SELECT, INSERT, UPDATE ON businesses.signup TO askhava_app;
-REVOKE DELETE, TRUNCATE ON businesses.signup FROM askhava_app;
-REVOKE UPDATE, DELETE, TRUNCATE ON businesses.terms_acceptance FROM askhava_app;
+GRANT SELECT, INSERT, UPDATE ON businesses.signup TO laftly_app;
+REVOKE DELETE, TRUNCATE ON businesses.signup FROM laftly_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON businesses.terms_acceptance FROM laftly_app;

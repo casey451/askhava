@@ -9,8 +9,8 @@
 
 use std::sync::Mutex;
 
-use askhava_privacy::api::{CleanPhoto, clean};
-use askhava_quotes::api::{
+use laftly_privacy::api::{CleanPhoto, clean};
+use laftly_quotes::api::{
     CardPhotoOutcome, HomeownerAnswer, LeftOff, PhotoAiGate, PhotoScreener, ScreenCheck,
     ScreenFailed, ScreenVerdict, card_photo,
 };

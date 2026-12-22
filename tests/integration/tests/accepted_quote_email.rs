@@ -7,20 +7,20 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use askhava_businesses::api::AccountStatus;
-use askhava_core::api::{Claimed, Guarded, IdSecret, LinkToken, MIGRATOR, ManualClock, brand};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{Answer, TextIn, receive_text, record_answer, run_accepted_quote};
-use askhava_jobs::api::quote_token::issue;
-use askhava_jobs::api::{JobStatus, create, move_to, record_job_facts};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_messaging::api::{AcceptedQuoteSender, MailboxKind};
-use askhava_ops::api::Actor;
-use askhava_payments::api::{EntryKind, LedgerEntry, NewEntry, ledger_append, no_fee_release};
-use askhava_picks::api::{ACCEPTED_QUOTE_KIND, PagePick, Settled, bound_pick, page_pick, settle};
-use askhava_portals::api::quote_page_routes;
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::{
+use laftly_businesses::api::AccountStatus;
+use laftly_core::api::{Claimed, Guarded, IdSecret, LinkToken, MIGRATOR, ManualClock, brand};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{Answer, TextIn, receive_text, record_answer, run_accepted_quote};
+use laftly_jobs::api::quote_token::issue;
+use laftly_jobs::api::{JobStatus, create, move_to, record_job_facts};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_messaging::api::{AcceptedQuoteSender, MailboxKind};
+use laftly_ops::api::Actor;
+use laftly_payments::api::{EntryKind, LedgerEntry, NewEntry, ledger_append, no_fee_release};
+use laftly_picks::api::{ACCEPTED_QUOTE_KIND, PagePick, Settled, bound_pick, page_pick, settle};
+use laftly_portals::api::quote_page_routes;
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::{
     CardBusiness, CardJob, DayPart, Format, OfferTown, Price, QuoteForm, QuoteRules, parse_quote,
     send_cards, submit_quote,
 };
@@ -50,7 +50,7 @@ fn now() -> Timestamp {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x38), &key(0x39), &url).expect("vault")
 }
 
@@ -182,7 +182,7 @@ fn quote_form() -> QuoteForm {
 /// `(job, pick, the clearing's business)`.
 async fn pick_at(pool: &PgPool, her: (Option<&str>, bool), late: bool) -> (Uuid, Uuid, Uuid) {
     let mut db = pool.acquire().await.expect("db");
-    let business = askhava_businesses::api::create(&mut db, false, now())
+    let business = laftly_businesses::api::create(&mut db, false, now())
         .await
         .expect("business");
     let job = create(&mut db, now(), false, Actor::System)
@@ -242,7 +242,7 @@ async fn record_free_win(db: &mut sqlx::PgConnection, job: Uuid, business: Uuid)
 /// Stores the catalog and records `job`'s facts as its card's candidate, hvac repair and AC not
 /// cooling: not fee-free, the default visit tier, one-time (FEE-005, D-2331).
 async fn facts(db: &mut sqlx::PgConnection, job: Uuid) {
-    askhava_catalog::api::load_embedded(db)
+    laftly_catalog::api::load_embedded(db)
         .await
         .expect("catalog");
     let types = ["AC not cooling".to_owned()];
@@ -374,7 +374,7 @@ async fn td_pick_42_no_email_on_file_queues_no_email(pool: PgPool) {
 
 async fn page(pool: &PgPool, clock: &Arc<ManualClock>, token: &LinkToken) -> (StatusCode, String) {
     let request = Request::get(format!("/q/{}", token.as_str()))
-        .header(header::HOST, "askhava.test")
+        .header(header::HOST, "laftly.test")
         .body(Body::empty())
         .expect("request");
     let app = quote_page_routes(pool.clone(), Arc::clone(clock) as _);
@@ -451,8 +451,8 @@ async fn confirm_second(
     chosen: Uuid,
     rules: &QuoteRules,
 ) -> (usize, Timestamp) {
-    use askhava_quotes::api::{accepted_quote, confirm_quote_at, shown_numbers};
-    let other = askhava_businesses::api::create(db, false, now())
+    use laftly_quotes::api::{accepted_quote, confirm_quote_at, shown_numbers};
+    let other = laftly_businesses::api::create(db, false, now())
         .await
         .expect("other business");
     cards_for(db, job, &[card_business(chosen), card_business(other)]).await;

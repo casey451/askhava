@@ -9,14 +9,14 @@
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_businesses::api::{Acting, Roles, add_member, add_owner, create};
-use askhava_core::api::{MIGRATOR, Settings};
-use askhava_messaging::api::DailyLimit;
-use askhava_portals::api::admit_sign_in_link;
-use askhava_privacy::api::{Vault, mailbox_for};
-use askhava_server::business_signin::ServedSignIn;
-use askhava_server::email_provider::email_provider;
-use askhava_server::{RouterParts, build_router};
+use laftly_businesses::api::{Acting, Roles, add_member, add_owner, create};
+use laftly_core::api::{MIGRATOR, Settings};
+use laftly_messaging::api::DailyLimit;
+use laftly_portals::api::admit_sign_in_link;
+use laftly_privacy::api::{Vault, mailbox_for};
+use laftly_server::business_signin::ServedSignIn;
+use laftly_server::email_provider::email_provider;
+use laftly_server::{RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::{ConnectInfo, State};
@@ -36,7 +36,7 @@ use clear_hour::clear_of_the_hour;
 const HOST: &str = "example.test";
 const SECRET: &str = "test-only-id-secret-not-a-real-key-0001";
 const API_KEY: &str = "re_fake_key_never_real_0001";
-const DB_URL: &str = "postgres://askhava_app@db.invalid/askhava";
+const DB_URL: &str = "postgres://laftly_app@db.invalid/laftly";
 const POSTAL: &str = "PO Box 1234, Faketown, AZ 00000";
 const MEMBER: &str = "member@x.example";
 
@@ -74,16 +74,16 @@ fn pairs(env: &str, extra: &[(&str, &str)]) -> Vec<(String, String)> {
         format!("{tag}.example.com"),
     );
     let base = [
-        ("ASKHAVA_APP_ENV", env),
-        ("ASKHAVA_DATABASE_URL", DB_URL),
-        ("ASKHAVA_ALLOW_LIST_TEST", test.as_str()),
-        ("ASKHAVA_ALLOW_LIST_LIVE", live.as_str()),
-        ("ASKHAVA_TWILIO_ACCOUNT_SID", sid.as_str()),
-        ("ASKHAVA_STRIPE_ACCOUNT_ID", account.as_str()),
-        ("ASKHAVA_RESEND_DOMAIN", domain.as_str()),
-        ("ASKHAVA_STORAGE_BUCKET", tag),
-        ("ASKHAVA_ID_SECRET", SECRET),
-        ("ASKHAVA_POSTAL_ADDRESS", POSTAL),
+        ("LAFTLY_APP_ENV", env),
+        ("LAFTLY_DATABASE_URL", DB_URL),
+        ("LAFTLY_ALLOW_LIST_TEST", test.as_str()),
+        ("LAFTLY_ALLOW_LIST_LIVE", live.as_str()),
+        ("LAFTLY_TWILIO_ACCOUNT_SID", sid.as_str()),
+        ("LAFTLY_STRIPE_ACCOUNT_ID", account.as_str()),
+        ("LAFTLY_RESEND_DOMAIN", domain.as_str()),
+        ("LAFTLY_STORAGE_BUCKET", tag),
+        ("LAFTLY_ID_SECRET", SECRET),
+        ("LAFTLY_POSTAL_ADDRESS", POSTAL),
         ("VAULT_KEY", seal.as_str()),
         ("VAULT_INDEX_KEY", index.as_str()),
     ];
@@ -186,8 +186,8 @@ async fn a_member_gets_one_sign_in_email_and_none_past_the_cap(pool: PgPool) {
     let seen = Seen::default();
     let base = recorder(Arc::clone(&seen)).await;
     let extra = [
-        ("ASKHAVA_RESEND_API_KEY", API_KEY),
-        ("ASKHAVA_RESEND_BASE_URL", base.as_str()),
+        ("LAFTLY_RESEND_API_KEY", API_KEY),
+        ("LAFTLY_RESEND_BASE_URL", base.as_str()),
     ];
     let app = served(&pool, pairs("ci", &extra));
     let business = business(&pool).await;
@@ -199,7 +199,7 @@ async fn a_member_gets_one_sign_in_email_and_none_past_the_cap(pool: PgPool) {
     let now = Timestamp::now();
     for n in 100..=250 {
         let admitted = admit_sign_in_link(&pool, (ip(n), Some(business)), now).await;
-        if matches!(admitted, Ok(askhava_intake::api::Admission::Refused(_))) {
+        if matches!(admitted, Ok(laftly_intake::api::Admission::Refused(_))) {
             break;
         }
     }
@@ -212,7 +212,7 @@ async fn a_member_gets_one_sign_in_email_and_none_past_the_cap(pool: PgPool) {
 async fn no_key_in_ci_builds_no_provider_and_sends_nothing(pool: PgPool) {
     let seen = Seen::default();
     let base = recorder(Arc::clone(&seen)).await;
-    let extra = [("ASKHAVA_RESEND_BASE_URL", base.as_str())];
+    let extra = [("LAFTLY_RESEND_BASE_URL", base.as_str())];
     let pairs = pairs("ci", &extra);
     let settings = Settings::from_pairs(pairs.clone()).expect("fake settings");
     let built = email_provider(&settings, pairs.clone()).expect("no error in CI");
@@ -234,32 +234,32 @@ fn the_provider_refuses_a_wrong_mode_or_url_naming_only_the_key() {
     let cases = [
         (
             "ci",
-            vec![("ASKHAVA_ADAPTER_MODE_RESEND", "live")],
-            "ASKHAVA_ADAPTER_MODE_RESEND",
+            vec![("LAFTLY_ADAPTER_MODE_RESEND", "live")],
+            "LAFTLY_ADAPTER_MODE_RESEND",
         ),
         (
             "test",
-            vec![("ASKHAVA_ADAPTER_MODE_RESEND", "live")],
-            "ASKHAVA_ADAPTER_MODE_RESEND",
+            vec![("LAFTLY_ADAPTER_MODE_RESEND", "live")],
+            "LAFTLY_ADAPTER_MODE_RESEND",
         ),
         (
             "live",
-            vec![("ASKHAVA_ADAPTER_MODE_RESEND", "stand_in")],
-            "ASKHAVA_ADAPTER_MODE_RESEND",
+            vec![("LAFTLY_ADAPTER_MODE_RESEND", "stand_in")],
+            "LAFTLY_ADAPTER_MODE_RESEND",
         ),
         (
             "live",
-            vec![("ASKHAVA_RESEND_BASE_URL", stand_in)],
-            "ASKHAVA_RESEND_BASE_URL",
+            vec![("LAFTLY_RESEND_BASE_URL", stand_in)],
+            "LAFTLY_RESEND_BASE_URL",
         ),
         (
             "ci",
-            vec![("ASKHAVA_ADAPTER_MODE_RESEND", "sandbox")],
-            "ASKHAVA_ADAPTER_MODE_RESEND",
+            vec![("LAFTLY_ADAPTER_MODE_RESEND", "sandbox")],
+            "LAFTLY_ADAPTER_MODE_RESEND",
         ),
     ];
     for (env, mut extra, named) in cases {
-        extra.push(("ASKHAVA_RESEND_API_KEY", API_KEY));
+        extra.push(("LAFTLY_RESEND_API_KEY", API_KEY));
         let pairs = pairs(env, &extra);
         let settings = Settings::from_pairs(pairs.clone()).expect("fake settings");
         let error = email_provider(&settings, pairs).err().expect("refused");
@@ -278,11 +278,11 @@ fn a_missing_key_stops_test_and_live_and_the_limits_default() {
         let settings = Settings::from_pairs(pairs.clone()).expect("fake settings");
         let error = email_provider(&settings, pairs).err().expect("refused");
         assert!(
-            error.to_string().contains("ASKHAVA_RESEND_API_KEY"),
+            error.to_string().contains("LAFTLY_RESEND_API_KEY"),
             "{env}"
         );
     }
-    let pairs = pairs("test", &[("ASKHAVA_RESEND_API_KEY", API_KEY)]);
+    let pairs = pairs("test", &[("LAFTLY_RESEND_API_KEY", API_KEY)]);
     let settings = Settings::from_pairs(pairs.clone()).expect("fake settings");
     let provider = email_provider(&settings, pairs)
         .expect("built")
@@ -295,11 +295,11 @@ fn a_missing_key_stops_test_and_live_and_the_limits_default() {
     let bad = self::pairs(
         "ci",
         &[
-            ("ASKHAVA_RESEND_API_KEY", API_KEY),
-            ("ASKHAVA_EMAIL_DAILY_LIMIT", "0"),
+            ("LAFTLY_RESEND_API_KEY", API_KEY),
+            ("LAFTLY_EMAIL_DAILY_LIMIT", "0"),
         ],
     );
     let settings = Settings::from_pairs(bad.clone()).expect("fake settings");
     let error = email_provider(&settings, bad).err().expect("refused");
-    assert!(error.to_string().contains("ASKHAVA_EMAIL_DAILY_LIMIT"));
+    assert!(error.to_string().contains("LAFTLY_EMAIL_DAILY_LIMIT"));
 }

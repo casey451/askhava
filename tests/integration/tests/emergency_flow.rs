@@ -9,18 +9,18 @@
 
 use std::collections::BTreeSet;
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Acting, Checks, EMERGENCY_YES_LIFE, Event, JobTypeChoice, add_owner, apply, create,
     record_alert_answer, send_emergency_test, set_after_hours, set_emergency_emails, set_job_types,
     set_towns, suspend_after_hours,
 };
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
     Answered, CHOICE_TEMPLATE, EMERGENCY_RELEASED_KIND, Handled, NEEDED_BY_TEMPLATE,
     NIGHT_NONE_TEMPLATE, NIGHT_ONE_TEMPLATE, TextIn, Trade, answer_choice, answer_how_soon,
     how_soon, offer_emergency_choice, receive_text, release_emergency, safe_hold,
 };
-use askhava_ops::api::Actor;
+use laftly_ops::api::Actor;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
@@ -58,7 +58,7 @@ fn text(contact: Uuid, at: Timestamp, n: u128, words: &str) -> TextIn<'_> {
     }
 }
 
-fn templates(texts: &[askhava_intake::api::Queued]) -> Vec<&'static str> {
+fn templates(texts: &[laftly_intake::api::Queued]) -> Vec<&'static str> {
     texts.iter().map(|q| q.template).collect()
 }
 
@@ -157,7 +157,7 @@ async fn how(db: &mut Db, msg: &TextIn<'_>, id: Uuid) -> Answered {
 /// TD-INT-13, TD-INT-15 (INT-030, INT-006, INT-033, INT-029, D-436, D-491): "AC died, 92 inside"
 /// at 22:40 gets no safety text; "1" gets the night count (one business, singular) then the
 /// choice; "1" again chooses emergency and the job is released at once, before any trade question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_13_urgent_at_night_count_choice_and_release(mut db: Db) {
     ticked_business(&mut db, SignedDuration::ZERO).await;
     let contact = Uuid::from_u128(0x39A);
@@ -188,7 +188,7 @@ async fn td_int_13_urgent_at_night_count_choice_and_release(mut db: Db) {
 
 /// TD-INT-12 (INT-029, INT-005, D-164): an emergency chosen at 23:00 after a 911 match waits for
 /// SAFE and for the ZIP; it is released as soon as the ZIP is in, before the trade questions.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_12_release_waits_for_safe_and_the_zip(mut db: Db) {
     ticked_business(&mut db, SignedDuration::ZERO).await;
     let contact = Uuid::from_u128(0x39B);
@@ -220,7 +220,7 @@ async fn td_int_12_release_waits_for_safe_and_the_zip(mut db: Db) {
 
 /// TD-INT-15 (INT-033, INT-006, D-271): at 22:40 with no after-hours business only the zero text
 /// goes, no choice is offered and the job runs as regular (never released).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_15_no_after_hours_business_no_choice(mut db: Db) {
     let contact = Uuid::from_u128(0x39C);
     let opened = first(&mut db, contact, az("22:40"), "AC died, 92 inside").await;
@@ -238,7 +238,7 @@ async fn td_int_15_no_after_hours_business_no_choice(mut db: Db) {
 
 /// TD-INT-15, TD-INT-13, TD-INT-16 (INT-006, INT-030, D-292): at 14:00 "1" gets only the daytime
 /// choice; "2" and "3" get nothing; "4" asks the day.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_16_daytime_choice_and_answer_four(mut db: Db) {
     ticked_business(&mut db, SignedDuration::ZERO).await;
     let cases = [
@@ -264,7 +264,7 @@ async fn td_int_16_daytime_choice_and_answer_four(mut db: Db) {
 
 /// TD-INT-16, TD-INT-13 (INT-005, INT-006, INT-030, D-982): after a 911 match the choice is never
 /// offered before SAFE; it goes once SAFE is in; answer 4 after a 911 match still asks the day.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_16_no_choice_before_safe_and_answer_four_after_a_match(mut db: Db) {
     let contact = Uuid::from_u128(0x3B0);
     let opened = first(&mut db, contact, az("14:00"), "smell gas").await;
@@ -313,7 +313,7 @@ async fn urgent_at_night(db: &mut Db, contact: Uuid) -> Answered {
 
 /// TD-INT-41 (INT-033, BIZ-007, D-2010, D-2703): a ticked business whose only Yes
 /// expired is not counted: at 22:42 the homeowner gets the zero text and no choice.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_41_a_ticked_business_nobody_covers_is_not_counted(mut db: Db) {
     ticked_business(&mut db, EMERGENCY_YES_LIFE).await;
     let asked = urgent_at_night(&mut db, Uuid::from_u128(0x3A8)).await;
@@ -323,7 +323,7 @@ async fn td_int_41_a_ticked_business_nobody_covers_is_not_counted(mut db: Db) {
 
 /// TD-INT-41 (INT-033, BIZ-007, D-2010, D-2703): a covered business suspended after two missed
 /// night cards is not counted: at 22:42 the homeowner gets the zero text and no choice.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_41_a_suspended_business_is_not_counted(mut db: Db) {
     let owner = ticked_business(&mut db, SignedDuration::ZERO).await;
     let newly = suspend_after_hours(&mut db, owner.business, az("20:00"))
@@ -337,9 +337,9 @@ async fn td_int_41_a_suspended_business_is_not_counted(mut db: Db) {
 
 /// L-1904, INT-029, INT-049: a previous town and even a delayed ZIP for
 /// that old request cannot release a new emergency for the same homeowner.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn emergency_waits_for_this_requests_area_check(mut db: Db) {
-    use askhava_intake::api::{ZipStep, answer_zip};
+    use laftly_intake::api::{ZipStep, answer_zip};
 
     let contact = Uuid::from_u128(0x1904);
     let old = first(&mut db, contact, az("09:00"), "leaking tap").await;

@@ -27,16 +27,16 @@ jobs:
       postgres:
         image: postgres:16@sha256:1beaa3084eee2676f20a9cd9928f0bf2c5bf674f8e49f81017912183d377c61c
         env:
-          POSTGRES_USER: askhava_ci
+          POSTGRES_USER: laftly_ci
           POSTGRES_HOST_AUTH_METHOD: trust
-          POSTGRES_DB: askhava_ci
+          POSTGRES_DB: laftly_ci
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U askhava_ci"
+          --health-cmd "pg_isready -U laftly_ci"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      DATABASE_URL: postgres://askhava_ci@localhost:5432/askhava_ci
+      DATABASE_URL: postgres://laftly_ci@localhost:5432/laftly_ci
       SQLX_OFFLINE: "true"
       CARGO_INCREMENTAL: "0"
     steps:
@@ -51,9 +51,9 @@ jobs:
           "$pg16/initdb" --version && echo "$pg16" >> "$GITHUB_PATH"
       - name: Database roles, toolchain and migrations (as in Ci's Coverage job)
         run: |
-          for role in askhava_app askhava_migrator; do
+          for role in laftly_app laftly_migrator; do
             psql "$DATABASE_URL" -qc "CREATE ROLE ${role} NOLOGIN"
-            psql "$DATABASE_URL" -qc "GRANT ${role} TO askhava_ci" >/dev/null
+            psql "$DATABASE_URL" -qc "GRANT ${role} TO laftly_ci" >/dev/null
           done
           rustup toolchain install "$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)" --profile minimal
           for f in $(ls migrations/*.sql | sort); do psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f "$f"; done
@@ -75,16 +75,16 @@ jobs:
       postgres:
         image: postgres:16@sha256:1beaa3084eee2676f20a9cd9928f0bf2c5bf674f8e49f81017912183d377c61c
         env:
-          POSTGRES_USER: askhava_ci
+          POSTGRES_USER: laftly_ci
           POSTGRES_HOST_AUTH_METHOD: trust
-          POSTGRES_DB: askhava_ci
+          POSTGRES_DB: laftly_ci
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U askhava_ci"
+          --health-cmd "pg_isready -U laftly_ci"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      DATABASE_URL: postgres://askhava_ci@localhost:5432/askhava_ci
+      DATABASE_URL: postgres://laftly_ci@localhost:5432/laftly_ci
       SQLX_OFFLINE: "true"
       CARGO_INCREMENTAL: "0"
     steps:
@@ -99,9 +99,9 @@ jobs:
           "$pg16/initdb" --version && echo "$pg16" >> "$GITHUB_PATH"
       - name: Database roles, toolchain and cargo-mutants 27.1.0
         run: |
-          for role in askhava_app askhava_migrator; do
+          for role in laftly_app laftly_migrator; do
             psql "$DATABASE_URL" -qc "CREATE ROLE ${role} NOLOGIN"
-            psql "$DATABASE_URL" -qc "GRANT ${role} TO askhava_ci" >/dev/null
+            psql "$DATABASE_URL" -qc "GRANT ${role} TO laftly_ci" >/dev/null
           done
           rustup toolchain install "$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)" --profile minimal
           cargo install cargo-mutants --version 27.1.0 --locked

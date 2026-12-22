@@ -4,11 +4,11 @@
 //! here with the job's quote-page link token (`jobs::api::quote_token::resolve`): the page opens
 //! only while the job is Done (`JobStatus::takes_feedback`) and the token is live and not 30 days
 //! past the close (PICK-011's rule); anything else is a bare 404 (SEC-037). The homeowner writes to
-//! Ask Hava in one box and sees one share box, "Ask Hava may show what I wrote on askhava.com with
+//! Laftly in one box and sees one share box, "Laftly may show what I wrote on laftly.com with
 //! my first name and town", unticked, asked of everyone, with no reward offered. `POST` stores the
 //! words and the tick exactly as sent through `jobs::api::feedback::store` (one per job; a second
 //! send shows the thanks and stores nothing; a job that left Done after the page opened is a 404
-//! and stores nothing). What may appear on askhava.com is
+//! and stores nothing). What may appear on laftly.com is
 //! `jobs::api::feedback::shown`: ticked, not removed for one of the four JOB-017 reasons, not from
 //! the owner, a relative of the owner or a business. This page never shows other feedback and no
 //! page says shown feedback is all the feedback received. No name, phone or address is read. The
@@ -24,11 +24,11 @@
 use std::sync::Arc;
 
 use askama::Template;
-use askhava_core::api::{Clock, LinkToken};
-use askhava_jobs::api::feedback::{MAX_CHARS, given, store};
-use askhava_jobs::api::quote_token::resolve;
-use askhava_jobs::api::{current, job_number};
-use askhava_privacy::api::{CommonWords, Known, NameMemory, scrub};
+use laftly_core::api::{Clock, LinkToken};
+use laftly_jobs::api::feedback::{MAX_CHARS, given, store};
+use laftly_jobs::api::quote_token::resolve;
+use laftly_jobs::api::{current, job_number};
+use laftly_privacy::api::{CommonWords, Known, NameMemory, scrub};
 use axum::Router;
 use axum::extract::{FromRef, Path, State};
 use axum::http::{HeaderValue, StatusCode};
@@ -82,7 +82,7 @@ button{min-height:24px}\
 /// domain from the brand file (D-1932, T294).
 #[must_use]
 pub fn share_label() -> String {
-    let brand = askhava_core::api::brand();
+    let brand = laftly_core::api::brand();
     format!(
         "{} may show what I wrote on {} with my first name and town",
         brand.display_name(),
@@ -391,9 +391,9 @@ mod tests {
     //! four reasons and logged, never the owner's, a relative's or a business's. Fake words only.
 
     use askama::Template;
-    use askhava_jobs::api::feedback::{Author, Removal, Shown, mark_author, remove, shown, store};
-    use askhava_jobs::api::{JobStatus, create, move_to};
-    use askhava_ops::api::{Actor, EXPORT_PAGE_MAX, export_audit};
+    use laftly_jobs::api::feedback::{Author, Removal, Shown, mark_author, remove, shown, store};
+    use laftly_jobs::api::{JobStatus, create, move_to};
+    use laftly_ops::api::{Actor, EXPORT_PAGE_MAX, export_audit};
     use jiff::Timestamp;
     use sqlx::PgConnection;
     use sqlx::types::Uuid;
@@ -402,7 +402,7 @@ mod tests {
 
     /// `text` with its English brand tokens filled from the brand file (WORD-001, D-1932).
     fn fill(text: &str) -> String {
-        askhava_core::api::brand()
+        laftly_core::api::brand()
             .fill(text, false)
             .expect("the brand fills")
     }
@@ -544,7 +544,7 @@ mod tests {
         words
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_job_10_only_ticked_feedback_is_shown_negative_like_positive(mut db: Db) {
         done_with(&mut db, "Sample: great work", true).await;
         let late = done_with(&mut db, "Sample: terrible, late", true).await;
@@ -562,7 +562,7 @@ mod tests {
         assert_eq!(early.expect("read"), None, "only after Done");
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_job_10_removal_only_for_the_four_reasons_and_logged(mut db: Db) {
         let owner = Actor::Owner(Uuid::nil());
         let reasons = [
@@ -591,7 +591,7 @@ mod tests {
         assert!(audit_actions(&mut db, private).await.is_empty());
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_job_10_owner_relative_or_business_feedback_is_never_shown(mut db: Db) {
         let owner = Actor::Owner(Uuid::nil());
         for author in [Author::Owner, Author::OwnerRelative, Author::Business] {
@@ -604,7 +604,7 @@ mod tests {
         assert!(!unknown.unwrap());
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_job_10_a_repeat_send_is_thanked_but_a_job_gone_from_done_is_not(mut db: Db) {
         let done = job(&mut db, &TO_DONE).await;
         let first = keep(&mut db, done, ("Sample words", true), at(10)).await;
@@ -627,7 +627,7 @@ mod brand_tests {
     //! 64-hex token and fake IDs only.
 
     use askama::Template;
-    use askhava_payments::api::{ChargeReceipt, Tier};
+    use laftly_payments::api::{ChargeReceipt, Tier};
     use jiff::Timestamp;
     use sqlx::types::Uuid;
 
@@ -636,7 +636,7 @@ mod brand_tests {
     /// `text` with its brand tokens filled from the brand file, in Spanish when `spanish`
     /// (WORD-001, D-1932).
     fn fill_in(text: &str, spanish: bool) -> String {
-        askhava_core::api::brand()
+        laftly_core::api::brand()
             .fill(text, spanish)
             .expect("the brand fills")
     }
@@ -685,7 +685,7 @@ mod brand_tests {
     #[test]
     fn td_word_37_contact_card_link_is_todays() {
         let html = result_page(1042, 2, TOKEN.to_owned(), None).expect("result renders");
-        let brand = askhava_core::api::brand();
+        let brand = laftly_core::api::brand();
         let (name, legal, domain) = (
             strict(brand.display_name()),
             strict(brand.legal_name()),

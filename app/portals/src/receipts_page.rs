@@ -1,7 +1,7 @@
 //! The business's "Why was I charged?" page for one charge (FEE-031, FEE-053, D-225, D-491).
 //!
 //! [`why_charged_page`] renders `templates/why_charged.html` from [`WhyCharged`]: the charge as
-//! `payments::api::receipt_for` read it (job, fee, tier), the charge description "Ask Hava
+//! `payments::api::receipt_for` read it (job, fee, tier), the charge description "Laftly
 //! introduction service, job <n>", the quote the business sent, how the fee basis was set (the
 //! [`Basis`] `payments` fixed at the pick, FEE-005, checked against the tier charged, D-1561) and
 //! the refund rules. Every receipt email links it at [`WHY_CHARGED_ROUTE`], served by `server`'s
@@ -11,11 +11,11 @@
 //! than a guessed one (D-4603).
 
 use askama::Template;
-use askhava_payments::api::{ChargeReceipt, IntentText, Tier};
+use laftly_payments::api::{ChargeReceipt, IntentText, Tier};
 
 use crate::confirm_pay::{REFUND_LINE, money};
 
-/// The page's route; the receipt email's link is this path on askhava.com (FEE-031).
+/// The page's route; the receipt email's link is this path on laftly.com (FEE-031).
 pub const WHY_CHARGED_ROUTE: &str = "/b/charges/{pick}";
 
 /// What the page shows for one charge (FEE-031).
@@ -72,7 +72,7 @@ fn basis_line(charged: Option<Tier>, basis: Basis) -> String {
         Basis::OnSite => {
             let lead = format!(
                 "You set your price after seeing the job, so {} used the usual visit fee for this kind of work.",
-                askhava_core::api::brand().display_name()
+                laftly_core::api::brand().display_name()
             );
             return charged.map_or_else(
                 || lead.clone(),

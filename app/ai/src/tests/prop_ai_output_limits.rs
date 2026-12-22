@@ -1,7 +1,7 @@
 //! The AI-019 output checks and their fallbacks, over generated stand-in outputs (TD-AI-08,
 //! TD-AI-10; AI-019, AI-021, CARD-008, CARD-010, WORD-003, WORD-022, D-492, D-493). Fake data only.
 
-use askhava_catalog::api::RESTRICTED_WORDS;
+use laftly_catalog::api::RESTRICTED_WORDS;
 use proptest::prelude::*;
 
 use super::schemas::scrubbed;

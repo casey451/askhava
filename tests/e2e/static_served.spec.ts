@@ -3,7 +3,7 @@
 // A11Y-033, SEC-012; D-2633, D-1235).
 //
 // `Ci` runs `npm run build` before the journeys, so `app/portals/static/quote_page.js` exists and
-// the CI server (no `ASKHAVA_STATIC_DIR`) serves it from the repository. A job in Quotes ready with
+// the CI server (no `LAFTLY_STATIC_DIR`) serves it from the repository. A job in Quotes ready with
 // one quote is seeded through psql on DATABASE_URL, as pick_flow.spec.ts does; the page's script
 // must load as JavaScript under the security headers with no console error, and a quote stored
 // after load must give one status line, "1 new quote added below.", on the next 30-second poll

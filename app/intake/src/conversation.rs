@@ -18,11 +18,11 @@
 //! look pictures or, before the AI may read photos, a few words on the look, then the concept image
 //! while its switch is on (INT-045, INT-046, `design.rs`), then the name and address (INT-027).
 
-use askhava_core::api::Guarded;
-use askhava_jobs::api::{JobStatus, LineCloseReason, create, current, move_to, queue_line_close};
-use askhava_messaging::api::{Language, render};
-use askhava_ops::api::{Actor, AuditEntry, Change, Severity, audit, raise_alert_once};
-use askhava_privacy::api::{Vault, set_name_address};
+use laftly_core::api::Guarded;
+use laftly_jobs::api::{JobStatus, LineCloseReason, create, current, move_to, queue_line_close};
+use laftly_messaging::api::{Language, render};
+use laftly_ops::api::{Actor, AuditEntry, Change, Severity, audit, raise_alert_once};
+use laftly_privacy::api::{Vault, set_name_address};
 use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::types::Uuid;

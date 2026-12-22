@@ -9,8 +9,8 @@
 //! after its Stripe call and before it marks the evidence in. Every row is fake (fake UUIDs and
 //! fake Stripe IDs); no contact detail is seeded.
 
-use askhava_adapters::api::{AdapterError, EvidenceState, IdempotencyKey};
-use askhava_payments::api::{
+use laftly_adapters::api::{AdapterError, EvidenceState, IdempotencyKey};
+use laftly_payments::api::{
     DISPUTE_FEE_CENTS, DisputeOpened, DisputeStripe, OwnerSubmission, disputes_of,
     mark_auto_submit, record_dispute, record_pick_owner_submission, run_dispute_submit,
 };
@@ -175,11 +175,11 @@ async fn press(pool: &PgPool, pick: Uuid, id: &str) -> OwnerSubmission {
 }
 
 /// TD-FEE-73: each pick sees only its own disputes, oldest first, with the fee at stake.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_73_disputes_of_lists_only_that_picks(pool: PgPool) {
     let (p, q, r) = seeded(&pool).await;
     let mut conn = pool.acquire().await.expect("conn");
-    let ids = |v: Vec<askhava_payments::api::DisputeView>| {
+    let ids = |v: Vec<laftly_payments::api::DisputeView>| {
         assert!(v.iter().all(|d| d.fee_at_stake_cents == DISPUTE_FEE_CENTS));
         v.into_iter().map(|d| d.dispute).collect::<Vec<_>>()
     };
@@ -194,7 +194,7 @@ async fn td_fee_73_disputes_of_lists_only_that_picks(pool: PgPool) {
 
 /// TD-FEE-73, SEC-006: another pick's or an unknown dispute writes nothing; the marked other
 /// dispute is still sent and recorded by the auto-submit.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_73_other_or_unknown_dispute_is_not_this_pick(pool: PgPool) {
     let (p, _, _) = seeded(&pool).await;
     let mut conn = pool.acquire().await.expect("conn");
@@ -219,7 +219,7 @@ async fn td_fee_73_other_or_unknown_dispute_is_not_this_pick(pool: PgPool) {
 }
 
 /// TD-FEE-73, FEE-050: P's own `dp_` and `du_` disputes are recorded once each, then already in.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_73_own_dispute_records_once(pool: PgPool) {
     let (p, _, _) = seeded(&pool).await;
     for id in ["dp_FakeT722P", "du_FakeT722P"] {
@@ -240,7 +240,7 @@ async fn td_fee_73_own_dispute_records_once(pool: PgPool) {
 }
 
 /// TD-FEE-73, FEE-027: after an auto-submit, Casey's press is already in and books nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_73_after_auto_submit_is_already_in(pool: PgPool) {
     let (p, _, _) = seeded(&pool).await;
     auto_submit(&pool, &FakeStripe::default(), "dp_FakeT722P").await;
@@ -257,7 +257,7 @@ async fn td_fee_73_after_auto_submit_is_already_in(pool: PgPool) {
 
 /// TD-FEE-73, FEE-050, D-229: the auto path held after its Stripe call while Casey presses books
 /// one countering fee. The owner sees `InProgress` until the automatic submission completes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_73_press_racing_auto_submit_books_one_fee(pool: PgPool) {
     let (p, _, _) = seeded(&pool).await;
     let stripe = FakeStripe {
@@ -287,7 +287,7 @@ async fn td_fee_73_press_racing_auto_submit_books_one_fee(pool: PgPool) {
 
 /// L-0644: the worker has read eligibility but has not yet reserved the POST. An owner
 /// decision during that gap wins even if the provider returns a stale open status.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn owner_wins_before_automatic_reservation(pool: PgPool) {
     let (p, _, _) = seeded(&pool).await;
     let id = "dp_FakeT722P";
@@ -312,7 +312,7 @@ async fn owner_wins_before_automatic_reservation(pool: PgPool) {
 
 /// L-0644: cancel during the POST. The task must query Stripe on recovery. When the first
 /// request reached Stripe there is no second POST or unsupported attribution to the owner.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn interrupted_submission_recovers_from_stripe_state(pool: PgPool) {
     let (p, q, _) = seeded(&pool).await;
     let cases = [
@@ -331,7 +331,7 @@ async fn interrupted_submission_recovers_from_stripe_state(pool: PgPool) {
         }
         assert_eq!(press(&pool, pick, id).await, OwnerSubmission::InProgress);
         let mut db = pool.acquire().await.expect("conn");
-        let owner = askhava_payments::api::record_owner_submission(&mut db, id, at(DAY)).await;
+        let owner = laftly_payments::api::record_owner_submission(&mut db, id, at(DAY)).await;
         assert_eq!(owner, Ok(false));
         assert_eq!(state(&pool, id).await.0, None);
         sqlx::query(
@@ -363,9 +363,9 @@ async fn interrupted_submission_recovers_from_stripe_state(pool: PgPool) {
 }
 
 /// FEE-027, L-0638: the fee-inclusive total must fit the ledger before any write.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn dispute_fee_must_fit_before_booking(pool: PgPool) {
-    use askhava_payments::api::{LedgerError, MoneyEventError};
+    use laftly_payments::api::{LedgerError, MoneyEventError};
 
     let (_, intent) = charged(&pool, "Boundary").await;
     let largest = i64::MAX - DISPUTE_FEE_CENTS;

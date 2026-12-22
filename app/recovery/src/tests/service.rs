@@ -8,12 +8,12 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
-use askhava_adapters::api::{AdapterError, TwilioConfig, TwilioSms, twilio_clients};
-use askhava_core::api::Settings;
-use askhava_messaging::api::{LaunchChannel, Line, Lines};
-use askhava_ops::api::{alert_subject, digest_alerts};
-use askhava_payments::api::{ChargePage, StripeCharge};
-use askhava_privacy::api::Vault;
+use laftly_adapters::api::{AdapterError, TwilioConfig, TwilioSms, twilio_clients};
+use laftly_core::api::Settings;
+use laftly_messaging::api::{LaunchChannel, Line, Lines};
+use laftly_ops::api::{alert_subject, digest_alerts};
+use laftly_payments::api::{ChargePage, StripeCharge};
+use laftly_privacy::api::Vault;
 use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::PgPool;
@@ -79,21 +79,21 @@ fn stripe(fails: u32, unmatched: bool) -> Stripe {
 fn sms() -> TwilioSms {
     let pool: Vec<String> = (0..10).map(|i| format!("+1500555{:04}", 100 + i)).collect();
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "ci"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "ci"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_NUMBERS", &pool.join(",")),
-        ("ASKHAVA_TWILIO_BASE_URL", "http://127.0.0.1:1/twilio"),
+        ("LAFTLY_MASKED_NUMBERS", &pool.join(",")),
+        ("LAFTLY_TWILIO_BASE_URL", "http://127.0.0.1:1/twilio"),
         (
-            "ASKHAVA_TWILIO_VERIFY_BASE_URL",
+            "LAFTLY_TWILIO_VERIFY_BASE_URL",
             "http://127.0.0.1:1/twilio",
         ),
     ]
@@ -116,7 +116,7 @@ struct Parts(TwilioSms, Vault, Lines);
 
 fn parts() -> Parts {
     let key = |k: &str| SecretString::from(format!("1:{k}"));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     let (a, b) = ("UVFR".repeat(10) + "UVE=", "YWFh".repeat(10) + "YWE=");
     let vault = Vault::new(&key(&a), &key(&b), &url).expect("vault");
     let line = || Line::at_launch(LaunchChannel::Sms, None);
@@ -183,7 +183,7 @@ async fn recorded(
 /// TD-OPS-04 (OPS-018, OPS-019): Stripe down through a whole replay is waited for and the replay
 /// run again; the charge no pick holds is flagged, raises one High alert about the run, and the
 /// drill is recorded `ok` with its restore time.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_04_stripe_down_is_waited_for_and_the_listed_charge_alerts_once(pool: PgPool) {
     let down_thrice = stripe(3, true);
     let report = drilled(&pool, &down_thrice).await.expect("drill");
@@ -205,7 +205,7 @@ async fn td_ops_04_stripe_down_is_waited_for_and_the_listed_charge_alerts_once(p
 
 /// TD-OPS-04 (OPS-018, OPS-013): Stripe down through every round is never guessed: no replay
 /// run is written, and the drill is recorded `failed` with one High alert about it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_04_stripe_down_every_round_fails_the_drill_and_guesses_nothing(pool: PgPool) {
     let down = stripe(u32::MAX, true);
     let failed = drilled(&pool, &down).await;
@@ -223,7 +223,7 @@ async fn td_ops_04_stripe_down_every_round_fails_the_drill_and_guesses_nothing(p
 }
 
 /// TD-OPS-04 (OPS-019): a replay that lists nothing records the drill and raises no alert.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_04_a_clean_replay_records_the_drill_with_no_alert(pool: PgPool) {
     let report = drilled(&pool, &stripe(0, false)).await.expect("drill");
     assert!(report.replay.items.is_empty());
@@ -235,7 +235,7 @@ async fn td_ops_04_a_clean_replay_records_the_drill_with_no_alert(pool: PgPool) 
 
 /// TD-OPS-04 (OPS-013): a bad object name, a URL that is not PostgreSQL's or has a malformed
 /// password, and a dump that does not restore each fail the restore step, before any replay.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_04_a_restore_that_fails_ends_the_drill_before_the_replay(pool: PgPool) {
     let url = || SecretString::from("postgres://fake@localhost/fake".to_owned());
     let settings = Err(DrillError::Restore(RestoreError::Settings));

@@ -391,7 +391,7 @@ def check_header(name: str, lines: list[str]) -> list[str]:
 
 
 def alone_patterns(data: dict[str, Any]) -> tuple[tuple[re.Pattern[str], str], ...]:
-    """WORD-021: each forbidden_alone word, allowed only inside the display name ("Ask Hava").
+    """WORD-021: each forbidden_alone word, allowed only inside the display name ("Laftly").
 
     A use is inside the display name when the display name's text before the word precedes it
     and the text after the word follows it; the word may start or end the display name ("Hava

@@ -83,7 +83,7 @@ pub async fn open_cards(
     .map_err(|_| QuotesError::Database)?;
     let mut open = Vec::new();
     for r in rows {
-        let job = askhava_jobs::api::current(db, r.job_id).await;
+        let job = laftly_jobs::api::current(db, r.job_id).await;
         if job.map_err(|_| QuotesError::Job)?.status.takes_quotes() {
             let ends = r.sent_at.to_jiff().saturating_add(QUOTE_WINDOW);
             open.push(OpenCardFacts {
@@ -100,7 +100,7 @@ pub async fn open_cards(
 /// CARD-022, D-4995: the catalog's display name of the category `code`, as the job-card email
 /// names the trade.
 async fn trade_name(db: &mut PgConnection, code: &str) -> Result<String, QuotesError> {
-    let stored = askhava_catalog::api::category(db, code).await;
+    let stored = laftly_catalog::api::category(db, code).await;
     let stored = stored.map_err(|_| QuotesError::Database)?;
     Ok(stored.ok_or(QuotesError::Database)?.name)
 }

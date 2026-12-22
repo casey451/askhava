@@ -13,7 +13,7 @@
 //! and each run queues the next day's sweep before it reads anything, at the worker's clock, so a
 //! run that fails for good never ends the chain (D-2641).
 
-use askhava_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue, keys_not_queued};
+use laftly_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue, keys_not_queued};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use serde_json::json;

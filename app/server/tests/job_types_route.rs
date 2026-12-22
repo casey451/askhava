@@ -9,21 +9,21 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Acting, Capability, CapabilityAnswers, Checks, Event, JobTypeChoice, LargestJob, Roles,
     add_member, add_owner, apply, apply_lists, business, checklist_offer, create, job_types,
     pre_ticked, save_capability,
 };
-use askhava_catalog::api::{Catalog, load_embedded, parse};
-use askhava_core::api::{MIGRATOR, SystemClock};
-use askhava_licensing::api::{ClassMap, check_license, import_roc_list};
-use askhava_ops::api::Actor;
-use askhava_portals::api::{
+use laftly_catalog::api::{Catalog, load_embedded, parse};
+use laftly_core::api::{MIGRATOR, SystemClock};
+use laftly_licensing::api::{ClassMap, check_license, import_roc_list};
+use laftly_ops::api::Actor;
+use laftly_portals::api::{
     CookieJar, JOB_TYPES_ROUTE, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn,
     SignInAddress, SignInMail, csrf_token, ensure_pre_session, signin_post, signin_request,
 };
-use askhava_privacy::api::{Vault, mailbox_for};
-use askhava_server::{Hooks, RouterParts, build_router};
+use laftly_privacy::api::{Vault, mailbox_for};
+use laftly_server::{Hooks, RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{HeaderMap, Method, Request, header};
@@ -37,13 +37,13 @@ use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 /// The owner's fake license number.
 const NUMBER: &str = "ROC900100";
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x51), &key(0x61), &url).expect("vault")
 }
 

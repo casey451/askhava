@@ -1,8 +1,8 @@
 //! The quote card's pure cases (TD-PICK-18, TD-PICK-29, TD-PICK-44; PICK-003, PICK-004,
 //! PICK-005, PICK-040, PICK-041, PICK-044). Made-up businesses and quotes only.
 
-use askhava_core::api::brand;
-use askhava_licensing::api::{CardLanguage, CardLine};
+use laftly_core::api::brand;
+use laftly_licensing::api::{CardLanguage, CardLine};
 use jiff::civil::date;
 
 use crate::api::{

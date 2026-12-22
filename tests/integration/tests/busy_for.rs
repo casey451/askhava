@@ -8,13 +8,13 @@
 //! resumes the business only while it is still self-paused from that same pause: after a Resume,
 //! a Resume and a new plain pause, or a rule's pause, it changes nothing.
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Acting, BUSY_END_KIND, BusinessesError, Checks, Event, PauseReason, Roles, add_member,
     add_owner, apply, business, create, pause_for_rule, pause_self, remove_member, resume_self,
     run_busy_end, set_busy,
 };
-use askhava_core::api::Claimed;
-use askhava_ops::api::Actor;
+use laftly_core::api::Claimed;
+use laftly_ops::api::Actor;
 use jiff::{SignedDuration, Timestamp};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -93,7 +93,7 @@ async fn audit_rows(pool: &PgPool, business: Uuid) -> i64 {
     .expect("audit")
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn busy_pauses_stores_the_end_and_its_task_resumes(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let now = Timestamp::now();
@@ -127,7 +127,7 @@ async fn busy_pauses_stores_the_end_and_its_task_resumes(pool: PgPool) {
     );
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_end_task_changes_nothing_after_a_resume_or_another_pause(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let now = Timestamp::now();
@@ -167,7 +167,7 @@ async fn the_end_task_changes_nothing_after_a_resume_or_another_pause(pool: PgPo
     );
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn only_the_owner_or_confirm_and_billing_sets_busy_and_only_when_active(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let now = Timestamp::now();

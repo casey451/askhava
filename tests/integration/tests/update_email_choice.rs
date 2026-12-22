@@ -15,17 +15,17 @@
 
 use std::sync::Arc;
 
-use askhava_core::api::{IdSecret, LinkKind, LinkToken, ManualClock, link_token};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
-use askhava_jobs::api::quote_token::issue;
-use askhava_jobs::api::{JobStatus, job_number, move_to};
-use askhava_messaging::api::{UpdateChannel, update_channel};
-use askhava_ops::api::Actor;
-use askhava_portals::api::{
+use laftly_core::api::{IdSecret, LinkKind, LinkToken, ManualClock, link_token};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
+use laftly_jobs::api::quote_token::issue;
+use laftly_jobs::api::{JobStatus, job_number, move_to};
+use laftly_messaging::api::{UpdateChannel, update_channel};
+use laftly_ops::api::Actor;
+use laftly_portals::api::{
     UPDATES_CONFIRM_ROUTE, UPDATES_ROUTE, quote_page_routes, quote_page_routes_with,
 };
-use askhava_privacy::api::{
+use laftly_privacy::api::{
     Field, Purpose, Reader, UpdateAddress, UpdateStatus, Vault, VaultError, confirm_update_address,
     mark_update_bounced, purge_contact, read_contact, read_update_address, store_update_address,
     update_status,
@@ -41,7 +41,7 @@ use sqlx::PgPool;
 use sqlx::types::Uuid;
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const ID_KEY: &str = "fake-id-secret-for-tests-00000001";
 const ASK: &str = "What email should we use? We never share it with businesses.";
 const SENT: &str = "We sent a confirm link to that email.";
@@ -57,7 +57,7 @@ fn secret() -> IdSecret {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x29), &key(0x72), &url).expect("vault")
 }
 
@@ -213,7 +213,7 @@ fn page_with(token: &LinkToken, confirm: &LinkToken) -> String {
 
 /// TD-TXT-38: the two choices and no question; either asks; "pat@" gets the A11Y-030 error with
 /// the value kept; a second malformed address keeps text, says so and stores nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_38_the_page_asks_once_more_then_keeps_text(pool: PgPool) {
     let (token, contact) = open_job(&pool, 0x7291).await;
     let b = browser(&pool, &token, true).await;
@@ -246,7 +246,7 @@ async fn td_txt_38_the_page_asks_once_more_then_keeps_text(pool: PgPool) {
 /// TD-TXT-38, PICK-029, PRIV-001: a good address is sealed apart from the contact's email with
 /// source `quote_page`, the channel set; the page says a link went and shows no confirm button;
 /// the pick-code and conversation-email reads never return it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_38_a_good_address_is_sealed_apart_and_waits(pool: PgPool) {
     let (token, contact) = open_job(&pool, 0x7292).await;
     let b = browser(&pool, &token, true).await;
@@ -293,7 +293,7 @@ async fn td_txt_38_a_good_address_is_sealed_apart_and_waits(pool: PgPool) {
 /// TD-TXT-38, D-5340, SEC-026: only her current address's token shows "Confirm this email";
 /// opening it changes nothing; the press confirms once; no token, a wrong, used or earlier one
 /// shows no button and sets nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_38_only_the_emails_token_confirms_once(pool: PgPool) {
     let (token, contact) = open_job(&pool, 0x7293).await;
     let b = browser(&pool, &token, true).await;
@@ -341,7 +341,7 @@ async fn td_txt_38_only_the_emails_token_confirms_once(pool: PgPool) {
 
 /// TD-TXT-38, D-5442: "Text only" sets text; a bounce on text shows its note; a late bounce for
 /// a replaced address marks nothing; a new address clears the bounce.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_38_text_only_and_the_bounce_note(pool: PgPool) {
     let (token, contact) = open_job(&pool, 0x7294).await;
     let b = browser(&pool, &token, true).await;
@@ -378,7 +378,7 @@ async fn td_txt_38_text_only_and_the_bounce_note(pool: PgPool) {
 
 /// TD-TXT-38: another homeowner's confirm token shows nothing and confirms nothing on this page;
 /// the contact purge deletes the address.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_38_another_homeowners_token_changes_nothing(pool: PgPool) {
     let (token_a, contact_a) = open_job(&pool, 0x7295).await;
     let (token_b, contact_b) = open_job(&pool, 0x7296).await;
@@ -404,7 +404,7 @@ async fn td_txt_38_another_homeowners_token_changes_nothing(pool: PgPool) {
 
 /// TD-TXT-38 (D-5442): with no keys the page still asks and shows the A11Y-030 error, and a good
 /// address stores nothing and leaves text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_38_a_keyless_router_asks_and_stores_nothing(pool: PgPool) {
     let (token, contact) = open_job(&pool, 0x7297).await;
     let b = browser(&pool, &token, false).await;
@@ -419,7 +419,7 @@ async fn td_txt_38_a_keyless_router_asks_and_stores_nothing(pool: PgPool) {
 
 /// TD-TXT-38 (TXT-018, PRIV-001): an unknown contact gets no address row; a contact with no
 /// address reads `None`; an unknown row confirms and bounces nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_38_nothing_is_stored_or_changed_for_what_is_not_there(pool: PgPool) {
     let (_, contact) = open_job(&pool, 0x7298).await;
     let address = UpdateAddress::parse("pat@mail.test").expect("well formed");
@@ -522,7 +522,7 @@ async fn concurrent_address_read(pool: &PgPool, contact: Uuid, replace: bool) {
 
 /// TXT-018, PRIV-003: replacing or deleting a row after the read starts
 /// cannot separate the sealed address from its original row ID.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn update_address_read_keeps_one_snapshot(pool: PgPool) {
     let (_, contact) = open_job(&pool, 0x906).await;
     gate_address_reads(&pool).await;

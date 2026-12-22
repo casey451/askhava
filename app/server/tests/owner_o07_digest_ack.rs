@@ -1,10 +1,10 @@
 //! CR-OWNER O07; tests-first, no task ID assigned; OPS-030, OPS-033, SEC-005, PRIV-006; TD-OPS-09; D-5318, D-5319 (policy ruling required). Fake data only.
 
-use askhava_core::api::MIGRATOR;
-use askhava_portals::api::{
+use laftly_core::api::MIGRATOR;
+use laftly_portals::api::{
     CookieJar, OwnerAuth, Realm, SecondFactor, bootstrap_owner, owner_sign_in, start_session,
 };
-use askhava_server::{RouterParts, build_router};
+use laftly_server::{RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -20,7 +20,7 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use totp_rs::Secret;
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const TOKEN: &str = "fake-owner-regression-token-0123456789";
 const PASSWORD: &str = "fake owner regression pass phrase";
 type Jar = BTreeMap<String, String>;
@@ -43,7 +43,7 @@ async fn world(pool: &PgPool) -> World {
         .expect("bootstrap");
     let secret = Secret::try_from_base32(enrollment.totp_secret.expose_secret()).expect("secret");
     let code = totp_code(secret.as_bytes(), now);
-    let auth = OwnerAuth::new(HOST, "https://askhava.test").expect("auth");
+    let auth = OwnerAuth::new(HOST, "https://laftly.test").expect("auth");
     let jar = owner_sign_in(
         &mut db,
         CookieJar::new(),
@@ -132,14 +132,14 @@ async fn get(w: &World, path: &str, jar: &Jar) -> Reply {
     answer(w, request("GET", path, jar, String::new())).await
 }
 
-use askhava_ops::api::{digest_reminded, digest_sent, latest_digest};
+use laftly_ops::api::{digest_reminded, digest_sent, latest_digest};
 const DIGEST: &str = "/owner/digest";
 
 /// Seed an unopened digest old enough for reminder evaluation.
 async fn seeded(pool: &PgPool) -> World {
     let w = world(pool).await;
     let mut db = pool.acquire().await.expect("db");
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     digest_sent(&mut db, Timestamp::now() - SignedDuration::from_hours(96))

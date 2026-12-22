@@ -1,7 +1,7 @@
 //! Safety dial evidence and audit recovery without another call.
 //! Requirements: CALL-019, CALL-022. Decisions: D-1705, D-2771.
 
-use askhava_ops::api::{AuditEntry, Change, Severity, audit_once, raise_alert_once};
+use laftly_ops::api::{AuditEntry, Change, Severity, audit_once, raise_alert_once};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use sqlx::types::Uuid;

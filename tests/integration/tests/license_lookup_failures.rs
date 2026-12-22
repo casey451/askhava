@@ -12,9 +12,9 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
-use askhava_adapters::api::{AdapterError, LicenseSource};
-use askhava_integration::set_app_role;
-use askhava_licensing::api::{
+use laftly_adapters::api::{AdapterError, LicenseSource};
+use laftly_integration::set_app_role;
+use laftly_licensing::api::{
     FailureLimits, Freshness, ListFailureAlert, LookupOutcome, UnknownStanding, alert_list_failure,
     end_date_pauses, list_failure_alerts, lookup_at_pick, lookup_while_list_fails,
     roc_check_allows_card, unknown_standing,
@@ -79,10 +79,10 @@ async fn allows_card_of(conn: &mut sqlx::PgConnection, (id, number): (Uuid, &str
 }
 
 /// TD-LIC-04: exactly one throttled live lookup at the pick, recorded as a check.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_pick_makes_exactly_one_lookup(pool: PgPool) {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     let fake = Fake::new(Some(ACTIVE));
     let now = at("2026-10-31T17:00:00Z");
     let got = lookup_at_pick(&mut conn, &fake, (BUSINESS, "roc 900180"), now).await;
@@ -93,10 +93,10 @@ async fn a_pick_makes_exactly_one_lookup(pool: PgPool) {
 }
 
 /// TD-LIC-05: a failed or misread lookup is unknown, can't Confirm and never changes a verified status.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_failed_lookup_is_unknown_and_keeps_the_verified_status(pool: PgPool) {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     let now = at("2026-10-31T17:00:00Z");
     let verified = Fake::new(Some(ACTIVE));
     lookup_at_pick(&mut conn, &verified, (BUSINESS, "ROC900180"), now)
@@ -182,10 +182,10 @@ fn end_and_bond_cancel_dates_pause_from_arizona_midnight() {
 
 /// TD-LIC-15: no alert at 11:59, one listed alert at 12:00, the push item at 24:00, each `normal`
 /// so neither can start OPS-001 safe mode, and none repeated.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_failing_list_alerts_once_at_12_and_24_hours(pool: PgPool) {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     let start = at("2026-10-31T07:00:00Z");
     let (limits, minute) = (FailureLimits::default(), SignedDuration::from_mins(1));
     let h = |n: i64| start + SignedDuration::from_hours(n);
@@ -233,10 +233,10 @@ fn a_run_past_both_limits_raises_both_alerts() {
 
 /// TD-LIC-15, TD-LIC-04: while a list fails each active business gets one throttled lookup, spaced
 /// at least `lookup_spacing` apart, and a verified status updates.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn while_a_list_fails_throttled_lookups_keep_statuses_current(pool: PgPool) {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     let now = at("2026-10-31T19:00:00Z");
     let other = (Uuid::from_u128(0x7e57_0180_0002), "ROC900181");
     let businesses = [(BUSINESS, "ROC900180"), other];

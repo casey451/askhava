@@ -18,7 +18,7 @@
 use std::collections::HashSet;
 use std::path::Path;
 
-use askhava_core::api::{Settings, TestControl};
+use laftly_core::api::{Settings, TestControl};
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode, header};
@@ -34,7 +34,7 @@ const SECTION: &str = "## 13. Routes";
 /// The methods a row may name.
 const METHODS: [&str; 5] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 /// The fake host every probe names, so a same-origin request passes the cross-site refusal.
-const HOST: &str = "askhava.example";
+const HOST: &str = "laftly.example";
 
 /// What a row says about its route.
 #[derive(Debug, PartialEq, Eq)]
@@ -201,27 +201,27 @@ fn vault_key(byte: u8) -> String {
 /// pool), the public base URL, the vault keys, `ID_SECRET` and the Stripe webhook. Fake values.
 fn pairs() -> Vec<(String, String)> {
     let fixed = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
-        ("ASKHAVA_PUBLIC_BASE_URL", "https://askhava.example"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
+        ("LAFTLY_PUBLIC_BASE_URL", "https://laftly.example"),
         (
-            "ASKHAVA_ID_SECRET",
+            "LAFTLY_ID_SECRET",
             "test-only-id-secret-not-a-real-key-0001",
         ),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
-        ("ASKHAVA_STRIPE_WEBHOOK_SECRET", "whsec_fake_value_0001"),
-        ("ASKHAVA_STRIPE_SECRET_KEY", "sk_test_fake_value_0001"),
-        ("ASKHAVA_STRIPE_ACCOUNT_ID", "acct_testfake"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_STRIPE_WEBHOOK_SECRET", "whsec_fake_value_0001"),
+        ("LAFTLY_STRIPE_SECRET_KEY", "sk_test_fake_value_0001"),
+        ("LAFTLY_STRIPE_ACCOUNT_ID", "acct_testfake"),
     ];
     let keys = [
         ("VAULT_KEY", vault_key(0x41)),
@@ -242,27 +242,27 @@ fn router() -> Router {
         .connect_lazy("postgres://fake@127.0.0.1:1/none")
         .expect("a lazy pool");
     let control = TestControl::from_settings(&settings, pairs.clone()).expect("test control");
-    let webhooks = askhava_server::webhooks(&settings, pool.clone(), pairs.clone()).expect("hooks");
-    let voice = askhava_server::voice_hooks(&settings, webhooks.as_ref(), pairs.clone())
+    let webhooks = laftly_server::webhooks(&settings, pool.clone(), pairs.clone()).expect("hooks");
+    let voice = laftly_server::voice_hooks(&settings, webhooks.as_ref(), pairs.clone())
         .expect("voice hooks");
-    let pick_keys = askhava_server::pick_code_keys(&settings, pairs.clone()).expect("pick keys");
+    let pick_keys = laftly_server::pick_code_keys(&settings, pairs.clone()).expect("pick keys");
     let stripe =
-        askhava_server::release_sink::stripe_webhook(&settings, pool.clone(), pairs.clone())
+        laftly_server::release_sink::stripe_webhook(&settings, pool.clone(), pairs.clone())
             .expect("stripe hooks");
     let all = webhooks.is_some() && voice.is_some() && pick_keys.is_some() && stripe.is_some();
     assert!(all, "every optional part of build_router is configured");
-    let signin = askhava_server::business_signin::ServedSignIn::from_settings(
+    let signin = laftly_server::business_signin::ServedSignIn::from_settings(
         &settings,
         pool.clone(),
         pairs.clone(),
     )
     .expect("sign-in part");
-    let signup = askhava_server::business_signup::ServedSignUp::from_settings(pool.clone(), pairs)
+    let signup = laftly_server::business_signup::ServedSignUp::from_settings(pool.clone(), pairs)
         .expect("sign-up part");
-    let parts = askhava_server::RouterParts::from((webhooks, voice, pick_keys, stripe))
+    let parts = laftly_server::RouterParts::from((webhooks, voice, pick_keys, stripe))
         .with_sign_in(signin)
         .with_sign_up(signup);
-    askhava_server::build_router(pool, control.router(), parts)
+    laftly_server::build_router(pool, control.router(), parts)
 }
 
 /// `path` with each `{name}` segment filled with a fake value.

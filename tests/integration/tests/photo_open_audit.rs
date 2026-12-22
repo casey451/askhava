@@ -8,10 +8,10 @@
 //! failure returns no bytes and writes no open row. The photo is a made-up 2 by 2 PNG and the
 //! keys are fake.
 
-use askhava_adapters::api::LocalStorage;
-use askhava_core::api::{IdSecret, LinkToken};
-use askhava_integration::set_app_role;
-use askhava_privacy::api::{
+use laftly_adapters::api::LocalStorage;
+use laftly_core::api::{IdSecret, LinkToken};
+use laftly_integration::set_app_role;
+use laftly_privacy::api::{
     CleanPhoto, LINK_TTL_SECS, PhotoError, PhotoSeal, clean, issue_link, open_link, store_photo,
 };
 use base64::Engine as _;
@@ -43,7 +43,7 @@ struct Kit {
 }
 
 fn kit(test: &str) -> Kit {
-    let root = std::env::temp_dir().join(format!("askhava-open-{test}-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("laftly-open-{test}-{}", std::process::id()));
     let _fresh = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).expect("temporary directory");
     let storage = LocalStorage::new(&format!("file://{}", root.display())).expect("storage");
@@ -72,7 +72,7 @@ fn at() -> Timestamp {
 
 async fn app(pool: &PgPool) -> PgConnection {
     let mut conn = pool.acquire().await.expect("connection").detach();
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     conn
 }
 
@@ -110,7 +110,7 @@ async fn open(
 
 /// TD-PRIV-17, PRIV-003, D-1838: inside an sqlx transaction or a raw `BEGIN`, `open_link` is
 /// `InTransaction`, returns no bytes and leaves no open row, even after the caller commits.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_17_a_connection_inside_a_transaction_gets_no_bytes(pool: PgPool) {
     let kit = kit("tx");
     let mut conn = app(&pool).await;
@@ -134,7 +134,7 @@ async fn td_priv_17_a_connection_inside_a_transaction_gets_no_bytes(pool: PgPool
 
 /// TD-PRIV-17, PRIV-003, PRIV-014, PRIV-023: on a bare connection the open row has committed,
 /// seen from another connection, by the time the bytes come back; each open adds one row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_17_a_bare_open_returns_the_photo_after_its_audit_committed(pool: PgPool) {
     let kit = kit("bare");
     let mut conn = app(&pool).await;
@@ -147,12 +147,12 @@ async fn td_priv_17_a_bare_open_returns_the_photo_after_its_audit_committed(pool
 }
 
 /// TD-PRIV-17, PRIV-003: when the open row cannot be written, no bytes are returned.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_17_a_failed_audit_write_returns_no_bytes(pool: PgPool) {
     let kit = kit("audit");
     let mut conn = app(&pool).await;
     let (id, token, _) = linked(&mut conn, &kit).await;
-    sqlx::query("REVOKE INSERT ON ops.audit_log FROM askhava_app")
+    sqlx::query("REVOKE INSERT ON ops.audit_log FROM laftly_app")
         .execute(&pool)
         .await
         .expect("revoke");
@@ -162,7 +162,7 @@ async fn td_priv_17_a_failed_audit_write_returns_no_bytes(pool: PgPool) {
 }
 
 /// TD-PRIV-17, PRIV-014, PRIV-028: an unknown or expired link is `LinkDead` and opens nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_17_an_unknown_or_expired_link_is_dead(pool: PgPool) {
     let kit = kit("dead");
     let mut conn = app(&pool).await;
@@ -178,7 +178,7 @@ async fn td_priv_17_an_unknown_or_expired_link_is_dead(pool: PgPool) {
 }
 
 /// TD-PRIV-17, PRIV-003, PRIV-023: a storage read failure returns no bytes and no open row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_17_a_storage_failure_returns_no_bytes_and_no_audit_row(pool: PgPool) {
     let kit = kit("storage");
     let mut conn = app(&pool).await;

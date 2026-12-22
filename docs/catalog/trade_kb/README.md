@@ -1,6 +1,6 @@
-# Ask Hava: Trade Knowledge Base (Lake Havasu City, AZ)
+# Laftly: Trade Knowledge Base (Lake Havasu City, AZ)
 
-**Ask Hava is not a contractor.** Ask Hava asks a homeowner a few questions, builds an anonymous job card, and sends it to opted-in local businesses, which quote in their own words. Ask Hava never diagnoses a problem, prices a job, promises results, suggests or ranks a business, gives repair advice or supervises work. Licensing facts in this package are for routing and wording only; they are not legal advice. Confirm current license status with the Arizona Registrar of Contractors (ROC) or the agency named.
+**Laftly is not a contractor.** Laftly asks a homeowner a few questions, builds an anonymous job card, and sends it to opted-in local businesses, which quote in their own words. Laftly never diagnoses a problem, prices a job, promises results, suggests or ranks a business, gives repair advice or supervises work. Licensing facts in this package are for routing and wording only; they are not legal advice. Confirm current license status with the Arizona Registrar of Contractors (ROC) or the agency named.
 
 ## What this package is
 - **37 trade files** (`trades/*.yaml`), one per trade, all in the same shape (`foundation/schema.yaml`, v2): 309 job types, 370 test messages. Eight more trade files (car detailing, dog waste pickup, dryer-vent cleaning, holiday lights, home watch, insulation, pressure washing, trash-can cleaning) hold only job types, questions and photo asks (D-7587); the counts and tables here do not include them.

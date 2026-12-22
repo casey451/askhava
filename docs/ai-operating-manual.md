@@ -35,7 +35,7 @@ A **worker** follows its prompt's start routine (it skips the start smoke when i
 
 | Question | File |
 |---|---|
-| What is Ask Hava, and what must it never do | `docs/constitution.md`; `BUILD_BRIEF.md` section 1 |
+| What is Laftly, and what must it never do | `docs/constitution.md`; `BUILD_BRIEF.md` section 1 |
 | What exactly to build (numbered, one line each) | `docs/spec/<area>.md`; index in `docs/spec/index.md` |
 | Why a rule is what it is | `docs/decisions.md` (search the `D-###` the requirement names) |
 | Which source line a rule rests on | the `Source:` part of the requirement; `docs/sources.md` for the order of authority |

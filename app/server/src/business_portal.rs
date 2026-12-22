@@ -55,8 +55,8 @@ use std::io;
 use std::net::IpAddr;
 use std::sync::{Arc, LazyLock};
 
-use askhava_adapters::api::PoolNumber;
-use askhava_businesses::api::{
+use laftly_adapters::api::PoolNumber;
+use laftly_businesses::api::{
     Acting, BusinessesError, Complaint, ComplaintError, EMERGENCY_YES_LIFE, GuardedOpener,
     JobTypeChoice, Known, LinkRefusal, NoticeChannel, NoticePurpose, SwitchError, TradeOffer,
     after_hours_box, business, business_names, capabilities, complaints, job_types,
@@ -64,19 +64,19 @@ use askhava_businesses::api::{
     returned_mailboxes, review_links, save_job_types, sign_in_lines, switch_off_warns,
     switch_state,
 };
-use askhava_catalog::api::{Catalog, parse as parse_catalog};
-use askhava_core::api::{Clock, Settings, SystemClock, arizona_time};
-use askhava_jobs::api::{finished_counts, job_facts, job_number};
-use askhava_licensing::api::{CityRecord, ClassMap};
-use askhava_messaging::api::{NoticeEntry, SendingNumber, load_lines, still_away};
-use askhava_ops::api::{Actor, away_until};
-use askhava_payments::api::{
+use laftly_catalog::api::{Catalog, parse as parse_catalog};
+use laftly_core::api::{Clock, Settings, SystemClock, arizona_time};
+use laftly_jobs::api::{finished_counts, job_facts, job_number};
+use laftly_licensing::api::{CityRecord, ClassMap};
+use laftly_messaging::api::{NoticeEntry, SendingNumber, load_lines, still_away};
+use laftly_ops::api::{Actor, away_until};
+use laftly_payments::api::{
     Fee, FeeMode, FeeQuote, JobCodes, JobFeeFacts, Period as FeePeriod, Statement, StoredPickFee,
     Tier, business_statement, period_fee_for, pick_fee, receipt_for, resolve_fee_facts,
     saved_cards,
 };
-use askhava_picks::api::pick_numbers;
-use askhava_portals::api::{
+use laftly_picks::api::pick_numbers;
+use laftly_portals::api::{
     ACTION_ROUTE, ActionKind, AfterHoursBox, BILLING_ROUTE, BUSINESS_HOME_ROUTE, Basis,
     BusinessPrincipal, COMPLAINT_REPLY_ROUTE, COMPLAINTS_ROUTE, ChannelChangeError, ChannelFacts,
     CookieJar, CsrfField, CsrfForm, EMERGENCY_SWITCH_ROUTE, HomeExtras, InboxSwitch,
@@ -93,8 +93,8 @@ use askhava_portals::api::{
     save_open_cards_times, security_event_client, shown_offer, signed_out, statement_csv,
     why_charged_page, why_charged_page_without_basis, within,
 };
-use askhava_privacy::api::{BusinessContactError, BusinessPurpose, Vault, read_business_mailbox};
-use askhava_quotes::api::{Period, Price, accepted_quote, card_holders, quote_numbers};
+use laftly_privacy::api::{BusinessContactError, BusinessPurpose, Vault, read_business_mailbox};
+use laftly_quotes::api::{Period, Price, accepted_quote, card_holders, quote_numbers};
 use axum::Router;
 use axum::extract::{Extension, FromRef, MatchedPath, Path, Request, State};
 use axum::http::StatusCode;

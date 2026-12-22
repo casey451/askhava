@@ -8,9 +8,9 @@
 
 use std::sync::Mutex;
 
-use askhava_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
-use askhava_picks::api::rules::{CodeVia, SendAsk, SendRefused};
-use askhava_picks::api::{CodeCheck, CodeSent, CodeTo, VERIFY_CAP_ALERT, check_code, send_code};
+use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_picks::api::rules::{CodeVia, SendAsk, SendRefused};
+use laftly_picks::api::{CodeCheck, CodeSent, CodeTo, VERIFY_CAP_ALERT, check_code, send_code};
 use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::PgPool;
@@ -114,7 +114,7 @@ fn to(job: u128, contact: u128, phone: &SecretString) -> CodeTo<'_> {
 
 /// TD-PICK-06 (PICK-013, D-101): the right code passes at 9:59 and is refused at exactly 10:00
 /// and at 10:01, before Verify is asked.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_06_code_valid_at_959_refused_at_1000_and_1001(pool: PgPool) {
     let (v, phone) = (FakeVerify::default(), SecretString::from(PHONE.to_owned()));
     let first = to(1, 11, &phone);
@@ -148,7 +148,7 @@ async fn td_pick_06_code_valid_at_959_refused_at_1000_and_1001(pool: PgPool) {
 
 /// TD-PICK-06 (PICK-013, D-015): five wrong tries, then a 15-minute cooldown in which the right
 /// code is refused without reaching Verify and no new code goes; after it a new code works.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_06_five_wrong_tries_then_a_15_minute_cooldown(pool: PgPool) {
     let (v, phone) = (FakeVerify::default(), SecretString::from(PHONE.to_owned()));
     let her = to(3, 12, &phone);
@@ -178,7 +178,7 @@ async fn td_pick_06_five_wrong_tries_then_a_15_minute_cooldown(pool: PgPool) {
 
 /// TD-PICK-06 (PICK-014): a pasted code with a space or dash passes; a short one is malformed and
 /// uses no try.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_06_paste_reads_and_a_malformed_code_uses_no_try(pool: PgPool) {
     let (v, phone) = (FakeVerify::default(), SecretString::from(PHONE.to_owned()));
     let her = to(4, 13, &phone);
@@ -197,7 +197,7 @@ async fn td_pick_06_paste_reads_and_a_malformed_code_uses_no_try(pool: PgPool) {
 
 /// PICK-013, PICK-055, D-366: a voice code only on the tap, never between 9 p.m. and 8 a.m. from
 /// another session; at most 3 calls and 5 codes per number a day.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_055_voice_only_on_the_tap_and_per_number_caps(pool: PgPool) {
     let (v, phone) = (FakeVerify::default(), SecretString::from(PHONE.to_owned()));
     let her = to(5, 14, &phone);
@@ -228,7 +228,7 @@ async fn pick_055_voice_only_on_the_tap_and_per_number_caps(pool: PgPool) {
 }
 
 /// PICK-055: 10 codes per job a day across numbers; the next Arizona day starts again.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_055_ten_codes_per_job_a_day(pool: PgPool) {
     let (v, phone) = (FakeVerify::default(), SecretString::from(PHONE.to_owned()));
     for n in 0_u8..10 {
@@ -250,7 +250,7 @@ async fn pick_055_ten_codes_per_job_a_day(pool: PgPool) {
 
 /// PICK-055: at the global threshold sends stop and one High alert is raised that day; no phone
 /// number is stored anywhere in `picks`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_055_global_cap_stops_sends_with_one_high_alert(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (v, phone) = (FakeVerify::default(), SecretString::from(PHONE.to_owned()));
@@ -311,7 +311,7 @@ impl VerifyAdapter for PoolVerify {
 
 /// L-0494 (PICK-013, AVAIL-01, D-2349, D-3041): a pick code send and check hold no pooled
 /// connection while Verify answers, so on a pool of one connection both reach Verify.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_pick_code_holds_no_connection_across_verify(pool: PgPool) {
     let one = sqlx::postgres::PgPoolOptions::new()
         .max_connections(1)

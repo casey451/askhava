@@ -9,7 +9,7 @@
 //! changes nothing. `server::business_guarded_changes` serves them and turns
 //! [`GuardedChangeError::NeedsCode`] into a redirect to the step-up page.
 
-use askhava_businesses::api::{Acting, Roles, TeamError, remove_member, set_roles};
+use laftly_businesses::api::{Acting, Roles, TeamError, remove_member, set_roles};
 use jiff::Timestamp;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

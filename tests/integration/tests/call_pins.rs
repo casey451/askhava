@@ -2,13 +2,13 @@
 //! random PINs unique among a number's open lines, and the stored per-day PIN-try count, on
 //! PostgreSQL. Fake numbers (555-01xx and the 500-555 test range), fake CallSids and IDs only.
 
-use askhava_adapters::api::{MaskedPool, TwilioConfig};
-use askhava_calls::api::{
+use laftly_adapters::api::{MaskedPool, TwilioConfig};
+use laftly_calls::api::{
     Attestation, CallsError, Connected, IncomingCall, JobPin, PIN_ALERT, POOL_ALERT, VoiceCall,
     VoiceKeys, VoiceReply, assign_number, stored_pin, voice_turn,
 };
-use askhava_core::api::Settings;
-use askhava_privacy::api::Vault;
+use laftly_core::api::Settings;
+use laftly_privacy::api::Vault;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
@@ -30,19 +30,19 @@ fn ts(at: &str) -> Timestamp {
 /// A pool of one fake number, so every line shares it.
 fn one_number_pool() -> MaskedPool {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", NUMBER),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", NUMBER),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -56,7 +56,7 @@ fn one_number_pool() -> MaskedPool {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x71), &key(0x72), &url).expect("vault")
 }
 
@@ -131,7 +131,7 @@ async fn tries(db: &mut PgConnection) -> Vec<i16> {
 
 /// TD-CALL-13 (CALL-003, CALL-004, D-1755): 500 lines on one pool number get stored PINs unique
 /// among its open lines, and a known line ID does not give its PIN (no arithmetic relation).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_13_five_hundred_lines_get_unique_stored_pins(db: PgPool) {
     let mut db = db.acquire().await.expect("connection");
     let pool = one_number_pool();
@@ -155,7 +155,7 @@ async fn td_call_13_five_hundred_lines_get_unique_stored_pins(db: PgPool) {
 
 /// TD-CALL-13 (CALL-003, CALL-017, D-1755): when every PIN of the number is held by an open line,
 /// the bounded retries are used up, the pool alert is raised and no line is stored.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_13_a_used_up_retry_raises_the_pool_alert(db: PgPool) {
     let mut db = db.acquire().await.expect("connection");
     sqlx::query(
@@ -179,7 +179,7 @@ async fn td_call_13_a_used_up_retry_raises_the_pool_alert(db: PgPool) {
 /// TD-CALL-13 (CALL-025, D-1685): 12 wrong tries from one number on separate connections at once
 /// never pass 6 that day and raise one alert; the same CallSid and digits again are not another
 /// try; the count holds after a restart and starts again at Arizona midnight.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_13_twelve_wrong_tries_at_once_never_pass_six(db: PgPool) {
     let pool = one_number_pool();
     let mut conn = db.acquire().await.expect("connection");
@@ -230,7 +230,7 @@ async fn td_call_13_twelve_wrong_tries_at_once_never_pass_six(db: PgPool) {
 /// TD-CALL-13 (CALL-025): the day is Arizona's, not UTC's. 23:30Z and 00:30Z the next UTC date
 /// are both March 1 in Arizona (16:30 and 17:30), as is 06:59:59Z (23:59:59); 07:00:00Z is
 /// Arizona midnight, March 2, so the count starts again there and not at UTC midnight.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_13_the_try_count_follows_the_arizona_day(db: PgPool) {
     let mut db = db.acquire().await.expect("connection");
     let pool = one_number_pool();
@@ -258,7 +258,7 @@ async fn td_call_13_the_try_count_follows_the_arizona_day(db: PgPool) {
 
 /// TD-CALL-13 (CALL-025, SEC-017): a repeated callback with the same CallSid and digits is not
 /// another try; the right stored PIN connects nothing it should not and counts nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_13_the_same_callsid_and_digits_are_not_another_try(db: PgPool) {
     let mut db = db.acquire().await.expect("connection");
     let pool = one_number_pool();

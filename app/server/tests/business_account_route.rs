@@ -21,36 +21,36 @@ use std::collections::BTreeSet;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
-use askhava_businesses::api::{
+use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
+use laftly_businesses::api::{
     AccountStatus, Acting, EMERGENCY_YES_LIFE, NewComplaint, Roles, add_member, add_owner,
     after_hours_box, complaints, create, record_complaint, switch_state,
 };
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::{Guarded, MIGRATOR, SystemClock};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{Answer, TextIn, receive_text, record_answer};
-use askhava_jobs::api::{JobStatus, create as create_job, move_to, record_job_facts};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_messaging::api::{NewNoticeLog, NoticeKind, Sending, record_notice};
-use askhava_ops::api::{Actor as AuditActor, EXPORT_PAGE_MAX, export_audit};
-use askhava_payments::api::{
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::{Guarded, MIGRATOR, SystemClock};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{Answer, TextIn, receive_text, record_answer};
+use laftly_jobs::api::{JobStatus, create as create_job, move_to, record_job_facts};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_messaging::api::{NewNoticeLog, NoticeKind, Sending, record_notice};
+use laftly_ops::api::{Actor as AuditActor, EXPORT_PAGE_MAX, export_audit};
+use laftly_payments::api::{
     BusinessId, ChargeOutcome, FeeMode, IntentStripe, PickNow, Press, SavedCard,
     accept_authorization, confirm_and_pay, ensure_customer, fee_terms_in_force, pick_fee,
     save_card, switch_fee_mode,
 };
-use askhava_picks::api::{PagePick, page_pick};
-use askhava_portals::api::{
+use laftly_picks::api::{PagePick, page_pick};
+use laftly_portals::api::{
     CookieJar, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn, SignInAddress, SignInMail,
     csrf_token, ensure_pre_session, reasons, signin_post, signin_request,
 };
-use askhava_privacy::api::{NewContact, Vault, mailbox_for, store_contact};
-use askhava_quotes::api::{
+use laftly_privacy::api::{NewContact, Vault, mailbox_for, store_contact};
+use laftly_quotes::api::{
     CardBusiness, CardFacts, CardJob, CardParts, DEFAULT_MIN_WORDS, Format, OfferTown, Place,
     Price, QuoteForm, QuoteRules, build_card, card_digest, keep_card, mark_card_sent, parse_quote,
     send_cards, submit_quote,
 };
-use askhava_server::{Hooks, RouterParts, build_router};
+use laftly_server::{Hooks, RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -64,13 +64,13 @@ use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 /// The homeowner's fake name, which no business page may show.
 const HER_NAME: &str = "Dana Testperson";
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x52), &key(0x62), &url).expect("vault")
 }
 

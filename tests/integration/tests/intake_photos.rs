@@ -8,26 +8,26 @@
 
 use std::sync::Mutex;
 
-use askhava_adapters::api::{AdapterError, FetchError, IdempotencyKey, LocalStorage};
-use askhava_core::api::{IdSecret, brand};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
+use laftly_adapters::api::{AdapterError, FetchError, IdempotencyKey, LocalStorage};
+use laftly_core::api::{IdSecret, brand};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
     AfterQuestions, CONCEPT_QUESTION, ConceptStep, LEAVE_OUT_LINE, NO_PHOTO_LINE, PhotoStep,
     PhotoText, TextIn, after_photo, after_questions, concept_step, is_design_category,
     left_off_note, photo_answer, photo_body, photo_text, receive_text,
 };
-use askhava_integration::set_app_role;
-use askhava_messaging::api::Language;
-use askhava_portals::api::{
+use laftly_integration::set_app_role;
+use laftly_messaging::api::Language;
+use laftly_portals::api::{
     JobPageLinks, REASK_ERROR, TOO_BIG_ERROR, TOO_MANY_PIXELS_ERROR, UploadScreen,
     job_details_page, photo_upload_page, upload_screen,
 };
-use askhava_privacy::api::{
+use laftly_privacy::api::{
     CONCEPT_LABEL, CleanPhoto, CommonWords, Concept, ConceptImageAdapter, DEFAULT_MIN_SHORT_SIDE,
     Known, MediaState, NameMemory, PhotoSeal, PhotoTaken, PictureTextMedia, ProjectFile,
     fetch_twilio_media, issue_link, make_concept, open_link, scrub, take_picture_text, take_upload,
 };
-use askhava_quotes::api::{
+use laftly_quotes::api::{
     CardParts, CardPhotoOutcome, DEFAULT_MIN_WORDS, HomeownerAnswer, LeftOff, PageParts,
     PhotoAiGate, PhotoScreener, Place, ScreenCheck, ScreenFailed, ScreenVerdict, build_card,
     card_photo, job_page,
@@ -60,7 +60,7 @@ struct Kit {
 }
 
 fn kit(test: &str) -> Kit {
-    let root = std::env::temp_dir().join(format!("askhava-t212-{test}-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("laftly-t212-{test}-{}", std::process::id()));
     let _fresh = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).expect("temporary directory");
     let key = SecretString::from(format!("1:{}", STANDARD.encode([5u8; 32])));
@@ -88,7 +88,7 @@ fn at() -> Timestamp {
 
 async fn app(pool: &PgPool) -> PgConnection {
     let mut conn = pool.acquire().await.expect("connection").detach();
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     conn
 }
 
@@ -183,7 +183,7 @@ fn text_in(words: &str) -> TextIn<'_> {
 
 /// TD-INT-27, INT-043, INT-044, PRIV-015: the photo ask follows the trade questions, carries at
 /// most three asks, "No photo is fine too." and PRIV-015's line, and the name comes after it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_27_the_photo_ask_follows_the_questions_with_at_most_three_asks(pool: PgPool) {
     let steps = after_questions("plumbing_repair", false, (false, false));
     assert_eq!(steps, [AfterQuestions::Photos, AfterQuestions::NameAddress]);
@@ -195,7 +195,7 @@ async fn td_int_27_the_photo_ask_follows_the_questions_with_at_most_three_asks(p
     let asks: Vec<String> = ["Ask one.", "Ask two.", "Ask three.", "Ask four."]
         .map(str::to_owned)
         .to_vec();
-    let link = "https://askhava.com/h/requests/1/photos";
+    let link = "https://laftly.com/h/requests/1/photos";
     let ask = PhotoText::Ask { asks: &asks, link };
     let queued = photo_text(&mut db, &secret, (&msg, id), ask, false).await;
     let outbox = queued.expect("queued").expect("a photo ask").outbox_id;
@@ -217,7 +217,7 @@ async fn td_int_27_the_photo_ask_follows_the_questions_with_at_most_three_asks(p
 
 /// TD-INT-27, INT-044: no photo ask, and no look-pictures ask in a design category, while a 911
 /// text waits for SAFE.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_27_no_photo_ask_during_a_911_list_situation(pool: PgPool) {
     assert!(
         !after_questions("plumbing_repair", true, (false, false)).contains(&AfterQuestions::Photos)
@@ -233,7 +233,7 @@ async fn td_int_27_no_photo_ask_during_a_911_list_situation(pool: PgPool) {
     let id = handled.expect("open").conversation.expect("request");
     let ask = PhotoText::Ask {
         asks: &[],
-        link: "https://askhava.com/h",
+        link: "https://laftly.com/h",
     };
     let queued = photo_text(&mut db, &secret, (&msg, id), ask, false).await;
     assert_eq!(queued.expect("checked"), None);
@@ -242,7 +242,7 @@ async fn td_int_27_no_photo_ask_during_a_911_list_situation(pool: PgPool) {
 /// TD-INT-27, TD-CARD-04, INT-044, D-491: a picture text and an upload are both checked on the
 /// server and reach the card on her YES with no AI call; the picture text's media is deleted at
 /// the fake provider once stored.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_27_a_picture_text_and_an_upload_both_land_on_the_card(pool: PgPool) {
     let kit = kit("land");
     let mut conn = app(&pool).await;
@@ -272,7 +272,7 @@ async fn td_int_27_a_picture_text_and_an_upload_both_land_on_the_card(pool: PgPo
 /// TD-INT-27, TD-CARD-04, INT-044: one re-ask for an unreadable file or a 319-pixel side, none
 /// for 320 (the setting) or a plain readable photo; a second failure is left off; no confirmation
 /// or her removal keeps it off with a note.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_27_one_re_ask_only_for_unreadable_or_small_files(pool: PgPool) {
     let kit = kit("reask");
     let mut conn = app(&pool).await;
@@ -301,7 +301,7 @@ async fn td_int_27_one_re_ask_only_for_unreadable_or_small_files(pool: PgPool) {
 
 /// TD-SEC-20, SEC-041: media from a non-Twilio host is refused before any request, nothing is
 /// stored and nothing is deleted.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_20_picture_text_media_from_another_host_is_refused(pool: PgPool) {
     let kit = kit("host");
     let mut conn = app(&pool).await;
@@ -333,7 +333,7 @@ fn td_int_27_the_upload_page_and_photo_ask_say_leave_people_out() {
     for language in [Language::En, Language::Es] {
         let ask = PhotoText::Ask {
             asks: &asks,
-            link: "https://askhava.com/h",
+            link: "https://laftly.com/h",
         };
         let (_, body) = photo_body(ask, language, false);
         let short = brand()
@@ -385,7 +385,7 @@ fn project() -> ProjectFile {
 }
 
 /// TD-INT-28, INT-046, D-492: with "Concept images" off no image call is made and SKIP skips.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_28_concept_images_off_makes_no_call(pool: PgPool) {
     let kit = kit("off");
     let pool = concept_pool(&pool).await;
@@ -403,7 +403,7 @@ async fn td_int_28_concept_images_off_makes_no_call(pool: PgPool) {
 /// TD-INT-28, INT-046, D-492: switched on against the stand-in, the request holds only the written
 /// project file, the image and its beside-text carry the label, 3 change rounds are allowed and a
 /// fourth refused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_28_concept_image_from_the_project_file_only_three_rounds(pool: PgPool) {
     let kit = kit("on");
     let pool = concept_pool(&pool).await;
@@ -427,7 +427,7 @@ async fn td_int_28_concept_image_from_the_project_file_only_three_rounds(pool: P
     assert_eq!(concept_step("darker please", 3), ConceptStep::NoMoreChanges);
     assert_eq!(concept_step("yes", 3), ConceptStep::Accept);
     let link = PhotoText::Concept {
-        link: "https://askhava.com/photos/x",
+        link: "https://laftly.com/photos/x",
     };
     let (_, body) = photo_body(link, Language::En, false);
     assert!(
@@ -439,7 +439,7 @@ async fn td_int_28_concept_image_from_the_project_file_only_three_rounds(pool: P
 /// TD-CARD-12, CARD-023, INT-045, INT-046: the job page shows the photos, the project file and
 /// the concept image with its label beside it; the page reads the concept image off the card
 /// without the caller naming it, and photo links that do not match its photos show none (D-2874).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_card_12_the_job_page_shows_photos_project_file_and_labeled_concept(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (photo, concept) = (Uuid::from_u128(0x212a), Uuid::from_u128(0x212b));
@@ -513,7 +513,7 @@ async fn td_card_12_the_job_page_shows_photos_project_file_and_labeled_concept(p
 /// byte or pixel limits is left off with its own error, a broken decode gets the re-ask, a failed
 /// provider delete is pending for a retry, and a failed or unreadable concept image is no image;
 /// an empty project file is none.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_27_refusals_and_failures_keep_nothing(pool: PgPool) {
     let kit = kit("refusals");
     let mut conn = app(&pool).await;
@@ -604,7 +604,7 @@ impl ConceptImageAdapter for WaitingImages<'_> {
 
 /// INT-046, L-0841: acquire only after generation and cleaning. Recheck the switch
 /// and round before storing the image, including when the next round still fits.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn concept_generation_leaves_the_only_slot_free_and_rechecks_the_round(pool: PgPool) {
     let pool = concept_pool(&pool).await;
     let kit = kit("slot");
@@ -640,10 +640,10 @@ async fn concept_generation_leaves_the_only_slot_free_and_rechecks_the_round(poo
 
 /// L-1801: the other deletion is invisible to the preview's membership
 /// check. Commit only after the preview's own DELETE is waiting on it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn removal_losing_the_delete_race_reports_nothing(pool: PgPool) {
-    use askhava_intake::api::{PhotoPress, press_photo};
-    use askhava_privacy::api::{PHOTO_DELETE_KIND, delete_photo, job_photos};
+    use laftly_intake::api::{PhotoPress, press_photo};
+    use laftly_privacy::api::{PHOTO_DELETE_KIND, delete_photo, job_photos};
     use std::time::Duration;
 
     let kit = kit("press_race");

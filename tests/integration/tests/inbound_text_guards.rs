@@ -3,7 +3,7 @@
 //!
 //! The route under test is `app/server/src/inbound_text.rs`, compiled into this crate with
 //! `#[path]` (a test crate may not depend on `server`), driven through `tower::ServiceExt` with
-//! deliveries signed by a fake Twilio token over the fake `ASKHAVA_PUBLIC_BASE_URL`. Proves: a
+//! deliveries signed by a fake Twilio token over the fake `LAFTLY_PUBLIC_BASE_URL`. Proves: a
 //! phone's sixth new request within an hour opens nothing, is answered by nothing and raises one
 //! Normal alert (the lowest severity `ops` has) with no subject, so no body or phone; Twilio's
 //! resend of that text is a repeat and counts once; a delivery rolled back by a database error
@@ -14,14 +14,14 @@
 
 use std::sync::Arc;
 
-use askhava_core::api::{Environment, ManualClock};
-use askhava_intake::api::REQUESTS_PER_PHONE;
-use askhava_intake::api::rules::Settings as IntakeSettings;
-use askhava_jobs::api::{JobStatus, move_to};
-use askhava_licensing::api::LicenseKind;
-use askhava_ops::api::Actor;
-use askhava_privacy::api::Vault;
-use askhava_quotes::api::{
+use laftly_core::api::{Environment, ManualClock};
+use laftly_intake::api::REQUESTS_PER_PHONE;
+use laftly_intake::api::rules::Settings as IntakeSettings;
+use laftly_jobs::api::{JobStatus, move_to};
+use laftly_licensing::api::LicenseKind;
+use laftly_ops::api::Actor;
+use laftly_privacy::api::Vault;
+use laftly_quotes::api::{
     DayPart, Format, Price, QuoteForm, QuoteRules, parse_quote, submit_quote,
 };
 use axum::body::Body;
@@ -46,7 +46,7 @@ const BASE: &str = "https://hooks.example.test";
 const TOKEN: &str = "fake_twilio_auth_token";
 const HOME: &str = "+19285550142";
 const OTHER: &str = "+19285550143";
-const ASK_HAVA: &str = "+19285550100";
+const LAFTLY: &str = "+19285550100";
 const LEAK: &str = "my kitchen sink is leaking";
 
 fn at() -> Timestamp {
@@ -55,7 +55,7 @@ fn at() -> Timestamp {
 
 fn hooks(pool: &PgPool) -> Arc<Webhooks> {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Arc::new(Webhooks {
         pool: pool.clone(),
         clock: Arc::new(ManualClock::new(at())),
@@ -92,7 +92,7 @@ async fn text_with(
     let mut fields = vec![
         ("MessageSid", sid.as_str()),
         ("From", from),
-        ("To", ASK_HAVA),
+        ("To", LAFTLY),
         ("Body", words),
     ];
     fields.extend_from_slice(extra);
@@ -160,7 +160,7 @@ async fn five_requests(pool: &PgPool, h: &Arc<Webhooks>) {
 /// TD-SEC-52 (SEC-014, SEC-015, D-2206): the sixth new request in an hour opens nothing, queues
 /// nothing and raises one Normal alert with no subject; its resend is a repeat counted once; the
 /// seventh raises no second alert.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_52_a_sixth_new_request_in_an_hour_is_refused_once(pool: PgPool) {
     let h = hooks(&pool);
     five_requests(&pool, &h).await;
@@ -199,7 +199,7 @@ async fn td_sec_52_a_sixth_new_request_in_an_hour_is_refused_once(pool: PgPool) 
 
 /// TD-SEC-52 (SEC-014, TXT-012, D-2041 (2)): a delivery rolled back by a database error after the
 /// count counts nothing; Twilio's resend then counts once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_52_a_rolled_back_delivery_counts_nothing(pool: PgPool) {
     let h = hooks(&pool);
     let fail = "CREATE FUNCTION public.t317_fail() RETURNS trigger LANGUAGE plpgsql AS \
@@ -226,7 +226,7 @@ async fn td_sec_52_a_rolled_back_delivery_counts_nothing(pool: PgPool) {
 
 /// TD-SEC-52 (SEC-014, CON-008, CON-018, D-1951): replies inside an open request are never
 /// counted, and HELP, STOP and START from a phone at its limit still run.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_52_replies_help_stop_and_start_are_never_limited(pool: PgPool) {
     let h = hooks(&pool);
     five_requests(&pool, &h).await;
@@ -262,7 +262,7 @@ async fn td_sec_52_replies_help_stop_and_start_are_never_limited(pool: PgPool) {
 /// TD-SEC-52 (SEC-014, INT-002, INT-003, CON-015, D-3087): a 911-list text from a phone at its
 /// limit is never counted or refused, so its safety text is queued; a START from a number that
 /// was never on the opt-out list is a new request like any other and is refused at the limit.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_52_an_emergency_at_the_limit_still_gets_the_911_text(pool: PgPool) {
     let h = hooks(&pool);
     five_requests(&pool, &h).await;
@@ -296,17 +296,17 @@ async fn quoted_job(pool: &PgPool, h: &Arc<Webhooks>, business: Uuid) {
         .fetch_one(pool)
         .await
         .expect("request");
-    let start = askhava_intake::api::JobStart {
+    let start = laftly_intake::api::JobStart {
         conversation: id,
         words: LEAK,
         emergency: false,
         trade: "plumbing_repair",
         at: at() - jiff::SignedDuration::from_hours(1),
     };
-    let opened = askhava_intake::api::begin_job(&mut db, &start).await;
+    let opened = laftly_intake::api::begin_job(&mut db, &start).await;
     // D-4439 (INT-009, D-4360): LEAK opened the request's own job at the first text, so
     // `begin_job` returns it as the active job of that trade; it is the request's first job.
-    let Ok(askhava_intake::api::Opened::Existing(job)) = opened else {
+    let Ok(laftly_intake::api::Opened::Existing(job)) = opened else {
         panic!("the request's early job");
     };
     let first: Option<Uuid> = sqlx::query_scalar("SELECT job_id FROM intake.conversation")
@@ -356,7 +356,7 @@ async fn submit_firm_190(db: &mut sqlx::PgConnection, job: Uuid, business: Uuid)
 /// TD-SEC-52 (TXT-031, PICK-041, D-1310, D-2206): LIST reads the quoted business's public name at
 /// the time of the text: with no name stored no list goes (D-1310's fallback, one name alert);
 /// once its name is stored the next LIST names it, and the LIST itself is never limited.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_52_list_names_each_quoted_business_at_the_time_of_the_text(pool: PgPool) {
     let h = hooks(&pool);
     let business = Uuid::from_u128(0x317);

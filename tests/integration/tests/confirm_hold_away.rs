@@ -6,12 +6,12 @@
 //! card-fix rule say, 60 clock minutes at any hour, and its pick notice starts no business-hour
 //! window.
 
-use askhava_businesses::api::{Acting, Roles, add_member, add_owner, create, members};
-use askhava_core::api::Guarded;
-use askhava_jobs::api::rules::timeout;
-use askhava_jobs::api::{JobStatus, TIMER_KIND, move_to};
-use askhava_ops::api::Actor;
-use askhava_picks::api::{
+use laftly_businesses::api::{Acting, Roles, add_member, add_owner, create, members};
+use laftly_core::api::Guarded;
+use laftly_jobs::api::rules::timeout;
+use laftly_jobs::api::{JobStatus, TIMER_KIND, move_to};
+use laftly_ops::api::Actor;
+use laftly_picks::api::{
     ConfirmSettings, HoldAsk, TimeRefusal, WindowRules, away_for, confirm_by, emergency_fix_by,
     emergency_plan, hold, notice_sent,
 };
@@ -33,7 +33,7 @@ fn az(day: i8, hour: i8, minute: i8) -> Timestamp {
 /// TD-PICK-20, TD-PICK-23 (PICK-043, BIZ-034, D-252, D-285): of a business's stored members, the
 /// owner and the "Confirm and billing" member may HOLD and set Away; the "Cards and quotes"
 /// member is refused both.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_20_only_the_owner_and_billing_may_hold_or_set_away(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let business = create(&mut db, false, az(1, 9, 0)).await.expect("business");
@@ -101,11 +101,11 @@ async fn timer_due(pool: &PgPool, job: Uuid) -> Timestamp {
 /// confirm until 00:00:00 by `jobs`' timer, the plan's Confirm end, with no business-hour window
 /// from the notice's send; a card declined at 23:10 has until 00:10, as `jobs`' Payment pending
 /// wait says.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_21_the_emergency_window_matches_the_jobs_timer(pool: PgPool) {
     let at = az(9, 23, 0);
     let mut db = pool.acquire().await.expect("conn");
-    let job = askhava_jobs::api::create(&mut db, at, true, Actor::System)
+    let job = laftly_jobs::api::create(&mut db, at, true, Actor::System)
         .await
         .expect("job");
     for step in [

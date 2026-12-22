@@ -4,8 +4,8 @@
 // Playwright's `globalSetup` in playwright.config.ts runs the default export once before the first
 // spec and calls the function it returns after the last. The setup (1) starts the stand-in server
 // (`python3 -m stand_ins.server`, SEC-032), (2) builds the web and worker binaries with
-// `--features askhava-core/test-control`, (3) applies the migrations with `server migrate`, (4) starts
-// the worker and the web binary against the Postgres in DATABASE_URL (the CI service, role askhava_ci;
+// `--features laftly-core/test-control`, (3) applies the migrations with `server migrate`, (4) starts
+// the worker and the web binary against the Postgres in DATABASE_URL (the CI service, role laftly_ci;
 // the Ci job creates the database and roles first), and (5) waits until the web binary answers on its
 // port. Both binaries get the per-run bearer secret from `controlSecret()` and one shared clock file,
 // so an advance made through the web binary also moves the worker's clock. The teardown sends SIGTERM
@@ -44,7 +44,7 @@ import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const SECRET_KEY = "ASKHAVA_TEST_CONTROL_SECRET";
+const SECRET_KEY = "LAFTLY_TEST_CONTROL_SECRET";
 const REPO_ROOT = join(import.meta.dirname, "..", "..");
 const STAND_IN_PORT = 4010;
 const START_TIMEOUT_MS = 60_000;
@@ -119,21 +119,21 @@ function requireEnv(name: string): string {
 function appEnv(scratch: string): NodeJS.ProcessEnv {
   const database = requireEnv("DATABASE_URL");
   const inherited = Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => !key.startsWith("ASKHAVA_") && !key.startsWith("E2E_KEYED_")),
+    Object.entries(process.env).filter(([key]) => !key.startsWith("LAFTLY_") && !key.startsWith("E2E_KEYED_")),
   );
   return {
     ...inherited,
     PORT: String(webPort()),
-    ASKHAVA_APP_ENV: "ci",
-    ASKHAVA_DATABASE_URL: database,
-    ASKHAVA_MIGRATION_DATABASE_URL: database,
-    ASKHAVA_ADAPTER_MODE_TWILIO: "stand_in",
-    ASKHAVA_TWILIO_BASE_URL: `http://127.0.0.1:${String(STAND_IN_PORT)}/twilio`,
-    ASKHAVA_STORAGE_BASE_URL: `file://${join(scratch, "storage")}`,
-    ASKHAVA_ID_SECRET: keyedSecrets().idSecret,
-    ASKHAVA_TEST_CONTROL_CLOCK_FILE: join(scratch, "clock"),
+    LAFTLY_APP_ENV: "ci",
+    LAFTLY_DATABASE_URL: database,
+    LAFTLY_MIGRATION_DATABASE_URL: database,
+    LAFTLY_ADAPTER_MODE_TWILIO: "stand_in",
+    LAFTLY_TWILIO_BASE_URL: `http://127.0.0.1:${String(STAND_IN_PORT)}/twilio`,
+    LAFTLY_STORAGE_BASE_URL: `file://${join(scratch, "storage")}`,
+    LAFTLY_ID_SECRET: keyedSecrets().idSecret,
+    LAFTLY_TEST_CONTROL_CLOCK_FILE: join(scratch, "clock"),
     // The license lists and the sign-up record reads come from the fake fixture directory (T385, D-2954).
-    ASKHAVA_LICENSE_BASE_URL: `file://${join(REPO_ROOT, "tests", "fixtures", "license_source")}`,
+    LAFTLY_LICENSE_BASE_URL: `file://${join(REPO_ROOT, "tests", "fixtures", "license_source")}`,
     [SECRET_KEY]: controlSecret(),
   };
 }
@@ -152,28 +152,28 @@ function keyedEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return {
     ...env,
     PORT: String(keyedPort()),
-    ASKHAVA_TWILIO_ACCOUNT_SID: `AC${"0".repeat(32)}`,
-    ASKHAVA_TWILIO_AUTH_TOKEN: secrets.twilioAuthToken,
-    ASKHAVA_PUBLIC_BASE_URL: secrets.publicBaseUrl,
-    ASKHAVA_TWILIO_VERIFY_SERVICE_SID: `VA${"e".repeat(32)}`,
-    ASKHAVA_TWILIO_VERIFY_BASE_URL: `http://127.0.0.1:${String(STAND_IN_PORT)}/twilio`,
-    ASKHAVA_MASKED_POOL_SIZE: "1",
-    ASKHAVA_MASKED_NUMBERS: "+15005550100",
-    ASKHAVA_BUSINESS_NUMBER: "+12025550199", // T920, D-6317: fake; texting off until the owner's switch
+    LAFTLY_TWILIO_ACCOUNT_SID: `AC${"0".repeat(32)}`,
+    LAFTLY_TWILIO_AUTH_TOKEN: secrets.twilioAuthToken,
+    LAFTLY_PUBLIC_BASE_URL: secrets.publicBaseUrl,
+    LAFTLY_TWILIO_VERIFY_SERVICE_SID: `VA${"e".repeat(32)}`,
+    LAFTLY_TWILIO_VERIFY_BASE_URL: `http://127.0.0.1:${String(STAND_IN_PORT)}/twilio`,
+    LAFTLY_MASKED_POOL_SIZE: "1",
+    LAFTLY_MASKED_NUMBERS: "+15005550100",
+    LAFTLY_BUSINESS_NUMBER: "+12025550199", // T920, D-6317: fake; texting off until the owner's switch
     VAULT_KEY: secrets.vaultKey,
     VAULT_INDEX_KEY: secrets.vaultIndexKey,
-    ASKHAVA_ADAPTER_MODE_STRIPE: "stand_in",
-    ASKHAVA_STRIPE_BASE_URL: `http://127.0.0.1:${String(STAND_IN_PORT)}/stripe`,
-    ASKHAVA_STRIPE_SECRET_KEY: `sk_test_${randomBytes(12).toString("hex")}`,
-    ASKHAVA_STRIPE_WEBHOOK_SECRET: secrets.stripeWebhookSecret,
-    ASKHAVA_STRIPE_ACCOUNT_ID: "acct_e2efake",
-    ASKHAVA_STRIPE_PUBLISHABLE_KEY: `pk_test_${randomBytes(12).toString("hex")}`,
-    ASKHAVA_LAUNCH_DATE: "2026-01-15T07:00:00Z",
-    ASKHAVA_ADAPTER_MODE_RESEND: "stand_in",
-    ASKHAVA_RESEND_BASE_URL: `http://127.0.0.1:${String(STAND_IN_PORT)}/resend`,
-    ASKHAVA_RESEND_API_KEY: `re_stand_in_${randomBytes(12).toString("hex")}`,
-    ASKHAVA_RESEND_DOMAIN: "notify.e2efake.example.com",
-    ASKHAVA_POSTAL_ADDRESS: "PO Box 1234, Faketown, AZ 00000",
+    LAFTLY_ADAPTER_MODE_STRIPE: "stand_in",
+    LAFTLY_STRIPE_BASE_URL: `http://127.0.0.1:${String(STAND_IN_PORT)}/stripe`,
+    LAFTLY_STRIPE_SECRET_KEY: `sk_test_${randomBytes(12).toString("hex")}`,
+    LAFTLY_STRIPE_WEBHOOK_SECRET: secrets.stripeWebhookSecret,
+    LAFTLY_STRIPE_ACCOUNT_ID: "acct_e2efake",
+    LAFTLY_STRIPE_PUBLISHABLE_KEY: `pk_test_${randomBytes(12).toString("hex")}`,
+    LAFTLY_LAUNCH_DATE: "2026-01-15T07:00:00Z",
+    LAFTLY_ADAPTER_MODE_RESEND: "stand_in",
+    LAFTLY_RESEND_BASE_URL: `http://127.0.0.1:${String(STAND_IN_PORT)}/resend`,
+    LAFTLY_RESEND_API_KEY: `re_stand_in_${randomBytes(12).toString("hex")}`,
+    LAFTLY_RESEND_DOMAIN: "notify.e2efake.example.com",
+    LAFTLY_POSTAL_ADDRESS: "PO Box 1234, Faketown, AZ 00000",
   };
 }
 
@@ -277,7 +277,7 @@ function tee(child: ChildProcess, scratch: string, source: LogSource): void {
 const HOMEOWNER_NUMBER = "+15005550006";
 /** Playwright `globalSetup`: starts everything and returns the teardown. */
 export default async function setup(): Promise<() => Promise<void>> {
-  const scratch = mkdtempSync(join(tmpdir(), "askhava-e2e-"));
+  const scratch = mkdtempSync(join(tmpdir(), "laftly-e2e-"));
   const children: ChildProcess[] = [];
   const drained: Promise<void>[] = [];
   const teardown = async (): Promise<void> => {
@@ -294,7 +294,7 @@ export default async function setup(): Promise<() => Promise<void>> {
     const keyed = keyedEnv(env);
     await requirePortsFree();
     const build = { ...env, SQLX_OFFLINE: "true" };
-    run("cargo", ["build", "-p", "askhava-server", "--bins", "--features", "askhava-core/test-control"], build);
+    run("cargo", ["build", "-p", "laftly-server", "--bins", "--features", "laftly-core/test-control"], build);
     run(join(REPO_ROOT, "target", "debug", "server"), ["migrate"], env);
     const start = (name: string, command: string, args: string[], childEnv = env, source?: LogSource): Promise<never> => {
       const child = spawn(command, args, { cwd: REPO_ROOT, env: childEnv,
@@ -309,7 +309,7 @@ export default async function setup(): Promise<() => Promise<void>> {
     };
     const crashes = [
       start("stand-ins", "python3", ["-m", "stand_ins.server", "--port", String(STAND_IN_PORT)]),
-      start("worker", join(REPO_ROOT, "target", "debug", "worker"), [], { ...keyed, ASKHAVA_HOMEOWNER_NUMBER: HOMEOWNER_NUMBER }, "worker"),
+      start("worker", join(REPO_ROOT, "target", "debug", "worker"), [], { ...keyed, LAFTLY_HOMEOWNER_NUMBER: HOMEOWNER_NUMBER }, "worker"),
       start("web", join(REPO_ROOT, "target", "debug", "server"), [], env, "web"),
       start("keyed web", join(REPO_ROOT, "target", "debug", "server"), [], keyed, "keyed-web"),
     ];

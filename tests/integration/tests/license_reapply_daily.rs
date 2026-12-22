@@ -3,18 +3,18 @@
 //! Lists are recorded with `import_roc_list`, businesses bound to a number with `check_license`.
 //! Fake data only: invented license numbers, no names, phones or addresses.
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     BusinessesError, Capability, CapabilityAnswers, JobTypeChoice, Known, LICENSE_CHANGE_KIND,
     LargestJob, NewComplaint, REAPPLY_KIND, apply_lists, business, checklist_offer, create,
     job_types, pause_self, pre_ticked, reapply_license, record_complaint, run_reapply,
     save_capability, save_job_types, schedule_reapply,
 };
-use askhava_catalog::api::{Catalog, parse, set_category_enabled};
-use askhava_licensing::api::{
+use laftly_catalog::api::{Catalog, parse, set_category_enabled};
+use laftly_licensing::api::{
     ClassMap, PestAttestation, check_license, import_roc_list, record_pest_attestation,
     report_pest_license_wrong,
 };
-use askhava_ops::api::Actor;
+use laftly_ops::api::Actor;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use sqlx::PgConnection;
@@ -97,7 +97,7 @@ fn covered(classes: &[&str], category: &str) -> Vec<JobTypeChoice> {
 }
 
 async fn store_catalog(db: &mut PgConnection) {
-    askhava_catalog::api::load(db, &catalog())
+    laftly_catalog::api::load(db, &catalog())
         .await
         .expect("catalog stored");
 }
@@ -141,7 +141,7 @@ async fn lost_plumbing(db: &mut PgConnection) -> Uuid {
 /// TD-BIZ-48 (BIZ-050, D-393): a removed R-37 takes the plumbing job types off, pauses the
 /// business when nothing is left and queues one email; an unchanged record and a number missing
 /// from the newer list are untouched; a re-run queues nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_48_a_removed_class_unticks_pauses_and_emails_once(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     store_catalog(&mut db).await;
@@ -182,7 +182,7 @@ async fn td_biz_48_a_removed_class_unticks_pauses_and_emails_once(pool: sqlx::Pg
 }
 
 /// TD-BIZ-48 (BIZ-050, LIC-043): an added class is offered by email and never ticked.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_48_an_added_class_is_offered_never_ticked(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     store_catalog(&mut db).await;
@@ -200,7 +200,7 @@ async fn td_biz_48_an_added_class_is_offered_never_ticked(pool: sqlx::PgPool) {
 }
 
 /// TD-BIZ-48 (BIZ-050, LIC-002, T368): a category switched off is never offered.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_48_a_switched_off_category_is_not_offered(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     store_catalog(&mut db).await;
@@ -219,7 +219,7 @@ async fn td_biz_48_a_switched_off_category_is_not_offered(pool: sqlx::PgPool) {
 
 /// TD-BIZ-48 (BIZ-050, D-2705): two lists recorded on days the task did not run are applied in
 /// order, so a class removed on the first and not restored is removed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_48_lists_missed_are_applied_in_order(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     store_catalog(&mut db).await;
@@ -237,7 +237,7 @@ async fn td_biz_48_lists_missed_are_applied_in_order(pool: sqlx::PgPool) {
 /// list was marked. Day three restored electrical and the owner selected it before the retry.
 /// R-11 covers exactly the selectable electrical rows, so the restored class has nothing
 /// left to offer. R-37 also covers two jobs outside the checklist, causing a fresh notice.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_48_partial_retry_keeps_restored_choices(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     store_catalog(&mut db).await;
@@ -270,7 +270,7 @@ async fn td_biz_48_partial_retry_keeps_restored_choices(pool: sqlx::PgPool) {
 
 /// TD-BIZ-48 (BIZ-050, LIC-002, L-2723): a mixed change with no electrical ticks and
 /// plumbing disabled has no first notice. Retrying can offer plumbing once it is enabled.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_48_retry_still_offers_newly_enabled_trade(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     store_catalog(&mut db).await;
@@ -310,7 +310,7 @@ async fn td_biz_48_retry_still_offers_newly_enabled_trade(pool: sqlx::PgPool) {
 /// TD-BIZ-48 (BIZ-050, D-3355): a number missing from one list and back with fewer classes on a
 /// later one is compared with its last Active classes, so the lost R-37 unticks plumbing, pauses
 /// the business and queues one email.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_48_a_class_lost_while_missing_is_still_removed(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     store_catalog(&mut db).await;
@@ -329,7 +329,7 @@ async fn td_biz_48_a_class_lost_while_missing_is_still_removed(pool: sqlx::PgPoo
 
 /// TD-BIZ-48 (BIZ-050, D-3356): a list recorded late with a date older than one already applied
 /// is only marked; it never re-applies its stale classes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_48_a_late_older_list_is_only_marked(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     store_catalog(&mut db).await;
@@ -347,7 +347,7 @@ async fn td_biz_48_a_late_older_list_is_only_marked(pool: sqlx::PgPool) {
 
 /// TD-BIZ-48 (D-2711, D-2730): through `save_job_types`, a covered tick lifts the pause (status
 /// audit row); a tick outside the rebuilt offer is refused and lifts nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_48_a_covered_tick_lifts_and_an_uncovered_one_is_refused(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let id = lost_plumbing(&mut db).await;
@@ -375,7 +375,7 @@ async fn td_biz_48_a_covered_tick_lifts_and_an_uncovered_one_is_refused(pool: sq
 
 /// TD-BIZ-48 (BIZ-012, D-2730): a business that crossed the complaint limit while paused stays
 /// paused for complaints.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_48_complaints_while_paused_keep_it_paused(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let id = lost_plumbing(&mut db).await;
@@ -399,7 +399,7 @@ async fn td_biz_48_complaints_while_paused_keep_it_paused(pool: sqlx::PgPool) {
 }
 
 /// TD-BIZ-48 (LIC-047, D-2730): a business whose pest license was reported wrong stays paused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_48_a_pest_license_reported_wrong_keeps_it_paused(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let id = lost_plumbing(&mut db).await;
@@ -420,7 +420,7 @@ async fn td_biz_48_a_pest_license_reported_wrong_keeps_it_paused(pool: sqlx::PgP
 
 /// TD-BIZ-48 (D-969, D-970, D-2730): a business self-paused before the license pause returns to
 /// its own pause, never active.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_48_a_self_pause_underneath_comes_back(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     store_catalog(&mut db).await;
@@ -440,7 +440,7 @@ async fn td_biz_48_a_self_pause_underneath_comes_back(pool: sqlx::PgPool) {
 
 /// TD-BIZ-48 (D-2711): a paused business whose capability save holds a covered tick is resumed in
 /// that transaction; one whose save holds no covered tick stays paused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_48_a_capability_save_resumes_only_with_a_covered_tick(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let id = lost_plumbing(&mut db).await;
@@ -469,7 +469,7 @@ async fn td_biz_48_a_capability_save_resumes_only_with_a_covered_tick(pool: sqlx
 
 /// TD-BIZ-48 (BIZ-050, JOB-006): the run is queued once a day at 7 a.m. Arizona time, after the
 /// lists; a run queues tomorrow's first, then applies the lists.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_48_the_run_is_queued_once_a_day(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let early: Timestamp = "2026-11-12T13:00:00Z".parse().expect("fake time");
@@ -496,7 +496,7 @@ async fn td_biz_48_the_run_is_queued_once_a_day(pool: sqlx::PgPool) {
 /// Long, mostly applied history. One list has only an unrelated audit row.
 /// Day 2 will occupy the last slot of the first batch, day 3 the first of the next.
 async fn earlier_history(db: &mut PgConnection) {
-    use askhava_businesses::api::{LIST_APPLIED, REAPPLY_BATCH};
+    use laftly_businesses::api::{LIST_APPLIED, REAPPLY_BATCH};
 
     sqlx::query(
         "WITH history AS (
@@ -529,7 +529,7 @@ async fn marker_reads(db: &mut PgConnection) -> i64 {
 
 /// L-2793, D-3356: an applied list in the second batch protects choices from an
 /// older gap in the first. A newer loss still applies normally.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn license_replay_batches_history_before_applying_changes(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     store_catalog(&mut db).await;

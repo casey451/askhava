@@ -23,11 +23,11 @@
 
 use std::sync::Arc;
 
-use askhava_adapters::api::{AdapterError, IdempotencyKey, LocalStorage, StorageAdapter};
-use askhava_core::api::{
+use laftly_adapters::api::{AdapterError, IdempotencyKey, LocalStorage, StorageAdapter};
+use laftly_core::api::{
     Claimed, Environment, HandlerError, NewTask, Registry, TaskError, enqueue,
 };
-use askhava_ops::api::{HEALTH_ALERT, Severity, acknowledge_cleared, raise_kind_once};
+use laftly_ops::api::{HEALTH_ALERT, Severity, acknowledge_cleared, raise_kind_once};
 use jiff::Timestamp;
 use serde_json::{Value, json};
 use sqlx::{Connection, PgConnection, PgPool};
@@ -98,7 +98,7 @@ pub fn register(
 /// # Errors
 /// [`TaskError::Db`] when the queue cannot be reached.
 pub async fn schedule(db: &mut PgConnection, now: Timestamp) -> Result<(), TaskError> {
-    use askhava_core::api::{dead_health_slot, enqueue_if_idle, has_live_task};
+    use laftly_core::api::{dead_health_slot, enqueue_if_idle, has_live_task};
     if has_live_task(db, CHECK_KIND).await? {
         return Ok(());
     }
@@ -175,7 +175,7 @@ async fn persist(
     let mut conn = pool.acquire().await.map_err(|_| DB_FAILED)?;
     let mut tx = conn.begin().await.map_err(|_| DB_FAILED)?;
     if let Some(task) = claim
-        && !askhava_core::api::may_chain_task(&mut tx, task)
+        && !laftly_core::api::may_chain_task(&mut tx, task)
             .await
             .map_err(|_| DB_FAILED)?
     {

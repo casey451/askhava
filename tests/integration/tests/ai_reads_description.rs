@@ -11,15 +11,15 @@ mod covering_handyman;
 
 use std::sync::{Arc, Mutex};
 
-use askhava_ai::api::{AiConfig, Endpoint, Fault, Reply, Transport};
-use askhava_core::api::{Clock, Environment, Lease, ManualClock, Registry, WorkerId, claim};
-use askhava_core::api::{IdSecret, Outcome};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{
+use laftly_ai::api::{AiConfig, Endpoint, Fault, Reply, Transport};
+use laftly_core::api::{Clock, Environment, Lease, ManualClock, Registry, WorkerId, claim};
+use laftly_core::api::{IdSecret, Outcome};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{
     JobTextKeys, RawReply, SharedAi, TextIn, TurnClient, handing_off, receive_raw_reply,
     register_request_wait, run_ai_turn,
 };
-use askhava_privacy::api::Vault;
+use laftly_privacy::api::Vault;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use axum::{Extension, Router};
@@ -78,7 +78,7 @@ impl Transport for &'static Scripted {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x53), &key(0x63), &url).expect("vault")
 }
 
@@ -88,7 +88,7 @@ type App = (Arc<ManualClock>, Router);
 /// one covering handyman loaded.
 async fn route(pool: &PgPool, ai: Option<&'static Scripted>) -> App {
     let mut db = pool.acquire().await.expect("db");
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     covering_handyman(&mut db).await;
@@ -212,7 +212,7 @@ const JOBS: &str = "SELECT count(*) FROM jobs.job";
 
 /// A1 (INT-049, AI-028): the ZIP's turn makes one call, and it reads her first description, never
 /// the ZIP, also when the first text itself gave one; a reading of no trade asks `trade_ask`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_the_zip_turn_reads_her_description(pool: PgPool) {
     let ai = scripted(NONE);
     let app = route(&pool, Some(ai)).await;
@@ -229,7 +229,7 @@ async fn td_int_22_the_zip_turn_reads_her_description(pool: PgPool) {
 
 /// A2 (INT-040, PRIV-008, LIC-017): a sure reading of her description opens its trade's job with
 /// no trade question; the coverage line goes out and the hold is now the job's kept words.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_a_sure_reading_of_her_description_opens_the_job(pool: PgPool) {
     let ai = scripted(HANDYMAN);
     let app = route(&pool, Some(ai)).await;
@@ -251,7 +251,7 @@ async fn td_int_22_a_sure_reading_of_her_description_opens_the_job(pool: PgPool)
 /// A3 (INT-007, AI-028): a two-word first text holds nothing, so a bare ZIP makes no call and hands
 /// nothing off; `trade_ask` goes out at once. A later answer that is only a phone number, cut by the
 /// scrubber, is nothing to read either.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_a_bare_zip_makes_no_call(pool: PgPool) {
     let ai = scripted(HANDYMAN);
     let app = route(&pool, Some(ai)).await;
@@ -269,7 +269,7 @@ async fn td_int_22_a_bare_zip_makes_no_call(pool: PgPool) {
 
 /// A4 (INT-049): a trade answer that repeats the ZIP is read without it, after her held
 /// description when there is one; the answer is never kept.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_a_trade_answer_is_read_without_its_zip(pool: PgPool) {
     let ai = scripted(NONE);
     let app = route(&pool, Some(ai)).await;
@@ -281,7 +281,7 @@ async fn td_int_22_a_trade_answer_is_read_without_its_zip(pool: PgPool) {
 }
 
 /// A4 (AI-028, INT-016): with a held description, her later trade answer is read after it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_a_trade_answer_is_read_after_her_description(pool: PgPool) {
     let ai = scripted(NONE);
     let app = route(&pool, Some(ai)).await;
@@ -342,7 +342,7 @@ async fn unscrubbed(pool: &PgPool, ai: &'static Scripted, (n, words): (u8, &str)
 /// INT-049, AI-002, AI-028, PRIV-008: a street with a five-digit house number and an oddly spaced
 /// phone are scrubbed before the ZIP is cut, in a first text and in a reply: neither the stored
 /// text nor the AI's holds any part of them, nor a spaced ZIP.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_a_street_and_a_phone_go_before_the_zip_cut(pool: PgPool) {
     let _app = route(&pool, None).await;
     let ai = scripted(NONE);
@@ -367,7 +367,7 @@ async fn td_int_22_a_street_and_a_phone_go_before_the_zip_cut(pool: PgPool) {
 }
 
 /// A5 (PRIV-008, INT-022): an out-of-area ZIP closes the request with no job and deletes the hold.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_an_out_of_area_close_deletes_the_hold(pool: PgPool) {
     let ai = scripted(HANDYMAN);
     let app = route(&pool, Some(ai)).await;
@@ -381,7 +381,7 @@ async fn td_int_22_an_out_of_area_close_deletes_the_hold(pool: PgPool) {
 
 /// A5 (PRIV-008, INT-019): the 72-hour close of a request with no job deletes the hold: her
 /// description's, and D-5400's hold of a two-word trade text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_the_no_reply_close_deletes_the_hold(pool: PgPool) {
     let app = route(&pool, None).await;
     for (n, first) in [(1, RAIN), (2, "sticky door")] {
@@ -415,7 +415,7 @@ async fn run_waits(pool: &PgPool, clock: &Arc<ManualClock>) {
 
 /// A6 (LIC-017, D-5178): with AI off, a first text naming a move out of Arizona and no trade is
 /// refused at step 5 once "movers" names the trade.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_a_held_move_out_of_state_is_refused(pool: PgPool) {
     let app = route(&pool, None).await;
     walk(&app, &["relocating to Las Vegas next month", ZIP]).await;

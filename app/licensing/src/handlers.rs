@@ -14,8 +14,8 @@
 //! (`businesses` and the worker) holds when the failure started and fills [`FailureLimits`] from its
 //! settings.
 
-use askhava_adapters::api::LicenseSource;
-use askhava_ops::api::{NewAlert, Severity, raise_alert};
+use laftly_adapters::api::LicenseSource;
+use laftly_ops::api::{NewAlert, Severity, raise_alert};
 use jiff::civil::Date;
 use jiff::tz::{TimeZone, offset};
 use jiff::{SignedDuration, Timestamp};

@@ -14,5 +14,5 @@ CREATE TABLE payments.reconcile_charge (
   seen_at timestamptz NOT NULL
 );
 
-GRANT SELECT, INSERT ON payments.reconcile_charge TO askhava_app;
-REVOKE UPDATE, DELETE, TRUNCATE ON payments.reconcile_charge FROM askhava_app;
+GRANT SELECT, INSERT ON payments.reconcile_charge TO laftly_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON payments.reconcile_charge FROM laftly_app;

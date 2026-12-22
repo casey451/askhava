@@ -8,7 +8,7 @@
 {% block lang %}es{% endblock %}
 {% block title %}Para negocios{% endblock %}
 {% block content %}
-{%- let brand = askhava_core::api::brand().es().display_name() %}
+{%- let brand = laftly_core::api::brand().es().display_name() %}
 <h1>Reciba solicitudes de trabajo en Havasu. Pague solo cuando un propietario lo elija.</h1>
 <p>Los propietarios de Lake Havasu City nos dicen qué necesitan. Enviamos una tarjeta de trabajo a los negocios locales que hacen ese trabajo. Usted ve la tarjeta completa antes de cotizar.</p>
 <p>Usted cotiza una sola vez. Sin rondas de ofertas, sin posiciones pagadas.</p>
@@ -90,17 +90,17 @@
 {%- endif %}
 
 <h2>Quién opera {{ brand }}</h2>
-<p>{{ brand }} lo opera {{ askhava_core::api::brand().es().legal_name() }}, un negocio de Lake Havasu City. Su dueño vive en Havasu.</p>
+<p>{{ brand }} lo opera {{ laftly_core::api::brand().es().legal_name() }}, un negocio de Lake Havasu City. Su dueño vive en Havasu.</p>
 {%- if let Some(address) = facts.who.mailing_address %}
 <p>Dirección postal: {{ address }}</p>
 {%- endif %}
 {%- if let Some(url) = facts.who.record_url %}
-<p><a href="{{ url }}">{{ askhava_core::api::brand().es().legal_name() }} en el sitio de la Arizona Corporation Commission</a></p>
+<p><a href="{{ url }}">{{ laftly_core::api::brand().es().legal_name() }} en el sitio de la Arizona Corporation Commission</a></p>
 {%- endif %}
 {%- if let Some(number) = facts.who.city_license %}
 <p>Licencia comercial de Lake Havasu City: {{ number }}</p>
 {%- endif %}
-<p>Correo de ayuda: <a href="mailto:help@{{ askhava_core::api::brand().domain() }}">help@{{ askhava_core::api::brand().domain() }}</a></p>
+<p>Correo de ayuda: <a href="mailto:help@{{ laftly_core::api::brand().domain() }}">help@{{ laftly_core::api::brand().domain() }}</a></p>
 <p>El dueño tiene un trabajo de tiempo completo. Las solicitudes de registro normalmente se revisan en 4 días, las preguntas de ayuda y de cobros normalmente en 2 días, y esta página indica cuando el dueño no está.</p>
 
 <h2>¿{{ brand }} es parte de un negocio de aquí con {{ facts.old_name }} en su nombre?</h2>
@@ -119,5 +119,5 @@
 <li><a href="/help" hreflang="en">Ayuda</a> (en inglés)</li>
 </ul>
 <p>Cotizaciones locales. Usted elige.</p>
-<p>{{ askhava_core::api::brand().es().display_name() }} no es contratista y no realiza, cotiza ni supervisa trabajos. Pasamos su solicitud y le mostramos cotizaciones de negocios locales independientes, tal como las escribieron. Usted elige y contrata directamente al negocio.</p>
+<p>{{ laftly_core::api::brand().es().display_name() }} no es contratista y no realiza, cotiza ni supervisa trabajos. Pasamos su solicitud y le mostramos cotizaciones de negocios locales independientes, tal como las escribieron. Usted elige y contrata directamente al negocio.</p>
 {% endblock %}

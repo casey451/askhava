@@ -2,10 +2,10 @@
 //! the production worker registry (T330, D-2288, D-3134; TD-PICK-55: PICK-032, CON-029;
 //! TD-CON-31: CON-028, CON-029; TD-CALL-19: CALL-019, CALL-022).
 //!
-//! The registry is `askhava_server::worker_registry`, built from dev stand-in settings with the
+//! The registry is `laftly_server::worker_registry`, built from dev stand-in settings with the
 //! footer postal setting, both vault keys and the Twilio settings, so every T330 handler runs with
 //! the composition's own parts. The layer table lets a test crate depend on modules but not on
-//! `askhava-server` (D-736), so the composition root is compiled in place, as `task_registry.rs`
+//! `laftly-server` (D-736), so the composition root is compiled in place, as `task_registry.rs`
 //! and `emergency_notices.rs` do (D-2853, D-3096, D-3463). Due tasks are claimed on a manual clock
 //! and run through `Registry::run`. Every ID, number, name, address and word is fake.
 
@@ -14,20 +14,20 @@ use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use askhava_businesses::api::{Acting, Roles, add_member, add_owner, create};
-use askhava_core::api::{
+use laftly_businesses::api::{Acting, Roles, add_member, add_owner, create};
+use laftly_core::api::{
     Clock, Guarded, Lease, ManualClock, NewTask, Registry, Settings, SettingsError, WorkerId,
     claim, enqueue,
 };
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{
     JobStart, OPTED_OUT_LIVE_KIND, Opened, PublishedTerms, TextIn, answer_text_pick, begin_job,
     on_opt_out, receive_text,
 };
-use askhava_jobs::api::{JobStatus, job_number, move_to, record_job_facts};
-use askhava_ops::api::Actor;
-use askhava_picks::api::{ConfirmSettings, PICK_WITHDRAWN_KIND, WITHDRAWN_TEMPLATE};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
+use laftly_jobs::api::{JobStatus, job_number, move_to, record_job_facts};
+use laftly_ops::api::Actor;
+use laftly_picks::api::{ConfirmSettings, PICK_WITHDRAWN_KIND, WITHDRAWN_TEMPLATE};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
@@ -71,30 +71,30 @@ fn pairs(extra: &[(&str, &str)]) -> Vec<(String, String)> {
         Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("t330-{}-{n}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("storage dir");
     let base = [
-        ("ASKHAVA_APP_ENV", "dev".to_owned()),
+        ("LAFTLY_APP_ENV", "dev".to_owned()),
         (
-            "ASKHAVA_DATABASE_URL",
+            "LAFTLY_DATABASE_URL",
             "postgres://fake@localhost/fake".into(),
         ),
         (
-            "ASKHAVA_STORAGE_BASE_URL",
+            "LAFTLY_STORAGE_BASE_URL",
             format!("file://{}", dir.display()),
         ),
-        ("ASKHAVA_ID_SECRET", ID_SECRET.into()),
-        ("ASKHAVA_POSTAL_ADDRESS", POSTAL.into()),
+        ("LAFTLY_ID_SECRET", ID_SECRET.into()),
+        ("LAFTLY_POSTAL_ADDRESS", POSTAL.into()),
         ("VAULT_KEY", key(0x30)),
         ("VAULT_INDEX_KEY", key(0x31)),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             format!("AC{}", "0".repeat(32)),
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token".into()),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token".into()),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             format!("VA{}1", "0".repeat(31)),
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "2".into()),
-        ("ASKHAVA_MASKED_NUMBERS", NUMBERS.into()),
+        ("LAFTLY_MASKED_POOL_SIZE", "2".into()),
+        ("LAFTLY_MASKED_NUMBERS", NUMBERS.into()),
     ];
     let extra = extra.iter().map(|(k, v)| (*k, (*v).to_owned()));
     base.into_iter()
@@ -231,7 +231,7 @@ async fn job_ready(pool: &PgPool, her: Uuid, quoters: &[Uuid]) -> (Uuid, Uuid) {
     let secret = SecretString::from(ID_SECRET.to_owned());
     let handled = receive_text(&mut db, &secret, &first, IntakeSettings::default()).await;
     let conversation = handled.expect("open").conversation.expect("request");
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     let start = JobStart {
@@ -300,7 +300,7 @@ async fn still_open_emails(pool: &PgPool, contact: Uuid) -> Vec<String> {
     sqlx::query_scalar(
         "SELECT plain FROM messaging.email_outbox WHERE template_id = $1 AND recipient_id = $2",
     )
-    .bind(askhava_intake::api::STILL_OPEN_EMAIL)
+    .bind(laftly_intake::api::STILL_OPEN_EMAIL)
     .bind(contact)
     .fetch_all(pool)
     .await
@@ -310,7 +310,7 @@ async fn still_open_emails(pool: &PgPool, contact: Uuid) -> Vec<String> {
 /// TD-PICK-55 (PICK-032): a second "<number> YES" replaces the waiting pick; through the worker
 /// the first business's owner and "Confirm and billing" member, never its cards-only member, get
 /// one withdrawn-pick notice naming the job; the same event again sends nothing more.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_55_a_replaced_pick_tells_its_business_once(pool: PgPool) {
     let (first, boxes) = business(&pool, 0x330_0100).await;
     let (second, _) = business(&pool, 0x330_0200).await;
@@ -344,7 +344,7 @@ async fn td_pick_55_a_replaced_pick_tells_its_business_once(pool: PgPool) {
 }
 
 /// TD-PICK-55: an event with a reason other than `replaced` or `paused` tells nobody.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_55_an_unknown_reason_tells_nobody(pool: PgPool) {
     let (b, _) = business(&pool, 0x330_0300).await;
     let ids = json!({"pick": Uuid::from_u128(1), "job": Uuid::from_u128(2), "business": b});
@@ -359,7 +359,7 @@ async fn td_pick_55_an_unknown_reason_tells_nobody(pool: PgPool) {
 /// TD-CON-31 (CON-028, CON-029): a sole-word CANCEL from her number with a waiting pick withdraws
 /// it and, through the worker, its business is told once (`paused`) and she gets the CON-028 line
 /// by email once, never a text; the same event again stores and sends nothing more.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_31_cancel_withdraws_tells_the_business_and_emails_her_once(pool: PgPool) {
     let (b, boxes) = business(&pool, 0x330_0400).await;
     let her = contact(&pool, true, "+19285550121").await;
@@ -408,7 +408,7 @@ async fn td_con_31_cancel_withdraws_tells_the_business_and_emails_her_once(pool:
 
 /// TD-CON-31 (CON-028): an opt-out that is not CANCEL, from a number with no email on file, keeps
 /// the waiting pick, tells no business and stores no email and no text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_31_no_email_on_file_sends_nothing(pool: PgPool) {
     let (b, _) = business(&pool, 0x330_0500).await;
     let her = contact(&pool, false, "+19285550122").await;
@@ -449,7 +449,7 @@ async fn paused_picks(pool: &PgPool, job: Uuid) -> Vec<bool> {
 
 /// TD-CON-31 (CON-029): the handler itself withdraws the waiting pick of a job still paused by
 /// the homeowner and its business is told once; a job whose pause has ended keeps its pick.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_31_the_handler_withdraws_only_while_the_job_is_paused(pool: PgPool) {
     let clock = Arc::new(ManualClock::new(later()));
     let worker = registry(clock.clone());
@@ -500,9 +500,9 @@ async fn finished(pool: &PgPool, kind: &str) -> Vec<(bool, bool, Option<String>)
 /// under the Twilio settings; with the switch off (the default, the only state until T407) each
 /// task is run by that handler, places no call, writes no call audit and completes, never a dead
 /// letter; the switch is read on each run, so a second task does the same.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_19_a_safety_call_task_completes_with_the_switch_off(pool: PgPool) {
-    use askhava_calls::api::SAFETY_CALL_KIND;
+    use laftly_calls::api::SAFETY_CALL_KIND;
     let clock = Arc::new(ManualClock::new(later()));
     let worker = registry(clock.clone());
     let listed = format!("{worker:?}");
@@ -532,9 +532,9 @@ async fn td_call_19_a_safety_call_task_completes_with_the_switch_off(pool: PgPoo
 }
 
 /// TD-CALL-19 (CALL-019, CALL-022): a malformed safety-call payload is refused, not completed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_19_a_malformed_safety_call_is_refused(pool: PgPool) {
-    use askhava_calls::api::SAFETY_CALL_KIND;
+    use laftly_calls::api::SAFETY_CALL_KIND;
     queue(&pool, SAFETY_CALL_KIND, json!({"contact": "not an id"})).await;
     let clock = Arc::new(ManualClock::new(later()));
     run_due(&pool, &registry(clock.clone()), &clock).await;
@@ -544,20 +544,20 @@ async fn td_call_19_a_malformed_safety_call_is_refused(pool: PgPool) {
     assert!(runs[0].2.is_some(), "a fixed error sentence");
 }
 
-/// CALL-022, D-3134: `ASKHAVA_MAIN_NUMBER` is optional, read in E.164, and a bad value stops
+/// CALL-022, D-3134: `LAFTLY_MAIN_NUMBER` is optional, read in E.164, and a bad value stops
 /// start-up naming the key, never the value.
 #[test]
 fn the_main_number_setting_is_checked_and_never_echoed() {
     let unset = Settings::from_pairs(pairs(&[])).expect("settings");
     assert_eq!(unset.main_number(), None);
-    let set = Settings::from_pairs(pairs(&[("ASKHAVA_MAIN_NUMBER", " +19285550199 ")]));
+    let set = Settings::from_pairs(pairs(&[("LAFTLY_MAIN_NUMBER", " +19285550199 ")]));
     assert_eq!(set.expect("settings").main_number(), Some("+19285550199"));
     let bad: BTreeSet<&str> = ["9285550199", "+0928555019", "+1928555O199", "+1234567", ""].into();
     for value in bad.into_iter().filter(|v| !v.is_empty()) {
-        let err = Settings::from_pairs(pairs(&[("ASKHAVA_MAIN_NUMBER", value)])).unwrap_err();
+        let err = Settings::from_pairs(pairs(&[("LAFTLY_MAIN_NUMBER", value)])).unwrap_err();
         assert_eq!(
             err,
-            SettingsError::Invalid("ASKHAVA_MAIN_NUMBER"),
+            SettingsError::Invalid("LAFTLY_MAIN_NUMBER"),
             "{value}"
         );
         assert!(!err.to_string().contains(value), "never echoed");

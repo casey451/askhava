@@ -4,7 +4,7 @@
 //! everywhere", the one-time bootstrap, and pause, refund and release for the owner alone.
 //! Every password, token, code and ID is fake.
 
-use askhava_portals::api::{
+use laftly_portals::api::{
     CookieJar, OwnerAction, OwnerAuth, OwnerAuthError, OwnerPower, PasswordProblem, Realm,
     SecondFactor, add_owner_totp, bootstrap_owner, change_owner_password, current_session,
     finish_passkey_registration, owner_power, owner_principal, owner_sign_in, owner_sign_out,
@@ -28,7 +28,7 @@ fn at(secs: i64) -> Timestamp {
 }
 
 fn auth() -> OwnerAuth {
-    OwnerAuth::new("askhava.test", "https://askhava.test").expect("relying party")
+    OwnerAuth::new("laftly.test", "https://laftly.test").expect("relying party")
 }
 
 /// RFC 6238's 6-digit SHA-1 code for `secret` at `now` (30-second steps).
@@ -75,7 +75,7 @@ async fn events(db: &mut PgConnection, kind: &str) -> i64 {
 /// TD-SEC-23 (SEC-044): no token or a short one creates nothing; the bootstrap creates the owner
 /// once with 10 recovery codes and a second run fails; the app role cannot insert an owner, so
 /// no web route can create one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_23_the_bootstrap_creates_the_owner_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let none = bootstrap_owner(&mut db, None, PASSWORD, at(0)).await;
@@ -91,7 +91,7 @@ async fn td_sec_23_the_bootstrap_creates_the_owner_once(pool: PgPool) {
         .await
         .expect("count");
     assert_eq!(owners, 1);
-    sqlx::query("SET ROLE askhava_app")
+    sqlx::query("SET ROLE laftly_app")
         .execute(&mut *db)
         .await
         .expect("role");
@@ -117,7 +117,7 @@ async fn td_sec_23_the_bootstrap_creates_the_owner_once(pool: PgPool) {
 
 /// TD-SEC-22 (SEC-043): a 14-character password and a breached 20-character one are refused at
 /// the bootstrap and at a password change; the stored hash is argon2id (SEC-005).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_22_short_and_breached_passwords_are_refused(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let short = "fakepass123456";
@@ -162,7 +162,7 @@ async fn td_sec_22_short_and_breached_passwords_are_refused(pool: PgPool) {
 /// TD-SEC-01 owner sign-in rules (SEC-005): the password alone, a wrong code, a wrong password
 /// with a good code and a replayed code are refused and logged; the session is at most 12 hours
 /// however busy.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_01_owner_sign_in_needs_both_factors_and_lasts_twelve_hours(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (secret, _) = bootstrapped(&mut db).await;
@@ -196,7 +196,7 @@ async fn td_sec_01_owner_sign_in_needs_both_factors_and_lasts_twelve_hours(pool:
 }
 
 /// TD-SEC-22 (SEC-043): idle 29:59 is live; idle 30:01 is gone and stays gone.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_22_thirty_minutes_idle_ends_the_session(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (secret, _) = bootstrapped(&mut db).await;
@@ -233,7 +233,7 @@ async fn td_sec_22_thirty_minutes_idle_ends_the_session(pool: PgPool) {
 
 /// TD-SEC-22 (SEC-043): each listed action with no second factor in the last 5 minutes is refused
 /// and logged; a fresh TOTP step-up passes until 5:00 and is refused at 5:01.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_22_each_listed_action_needs_a_factor_from_the_last_five_minutes(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (secret, _) = bootstrapped(&mut db).await;
@@ -269,7 +269,7 @@ async fn td_sec_22_each_listed_action_needs_a_factor_from_the_last_five_minutes(
 
 /// TD-SEC-22 (SEC-043): after logout the old cookie is refused (a 401 at the route); "Sign out
 /// everywhere" ends a second device's session.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_22_logout_and_sign_out_everywhere_end_sessions(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (secret, _) = bootstrapped(&mut db).await;
@@ -283,7 +283,7 @@ async fn td_sec_22_logout_and_sign_out_everywhere_end_sessions(pool: PgPool) {
             .is_none()
     );
     let cookie = cleared
-        .get("__Host-askhava-session")
+        .get("__Host-laftly-session")
         .expect("cleared cookie");
     assert_eq!(cookie.value(), "");
     let laptop = sign_in(&mut db, &secret, 60).await;
@@ -309,7 +309,7 @@ async fn td_sec_22_logout_and_sign_out_everywhere_end_sessions(pool: PgPool) {
 
 /// TD-SEC-06 (SEC-007): a recovery code signs in only once two factors are registered, and only
 /// once per code; the sign-in page has no email field and no email path.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_06_recovery_needs_two_factors_and_offline_codes(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (secret, codes) = bootstrapped(&mut db).await;
@@ -378,7 +378,7 @@ async fn td_sec_06_recovery_needs_two_factors_and_offline_codes(pool: PgPool) {
 
 /// TD-SEC-01 (SEC-006, SEC-019): pause, refund and release refuse anonymous, homeowner and
 /// business sessions and pass for the owner; refund also needs a fresh factor.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_01_only_the_owner_has_pause_refund_and_release(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (secret, _) = bootstrapped(&mut db).await;
@@ -413,7 +413,7 @@ async fn td_sec_01_only_the_owner_has_pause_refund_and_release(pool: PgPool) {
 /// SEC-005, D-098: a passkey answer that is not a real WebAuthn assertion, or names an unknown
 /// challenge, is refused; a registration answer that is not real is refused and its challenge is
 /// used up; a relying party on another origin is refused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn passkey_answers_must_be_real_and_fresh(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (secret, _) = bootstrapped(&mut db).await;
@@ -455,6 +455,6 @@ async fn passkey_answers_must_be_real_and_fresh(pool: PgPool) {
         page.contains("id=\"passkey-challenge\" value=\"\""),
         "the GET holds no challenge"
     );
-    let other = OwnerAuth::new("askhava.test", "https://elsewhere.example");
+    let other = OwnerAuth::new("laftly.test", "https://elsewhere.example");
     assert_eq!(other.err(), Some(OwnerAuthError::Passkey));
 }

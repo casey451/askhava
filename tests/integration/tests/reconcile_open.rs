@@ -15,8 +15,8 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use askhava_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
-use askhava_payments::api::{
+use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
+use laftly_payments::api::{
     CHARGE_FAILED_ALERT, MISMATCH_ALERT, OPEN_CHARGE_ALERT, REFUND_FAILED_ALERT, ReconcileReport,
     ReconcileStripe, StripeCharge, StripeRefund, reconcile,
 };
@@ -235,7 +235,7 @@ async fn row(pool: &PgPool, id: &str) -> (i32, String, bool) {
 
 /// TD-FEE-49 (FEE-029): a charge whose ledger append fails on night 1 is stored, alerted as a
 /// failed charge, and settled on night 2 with exactly one `charge` entry.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_49_a_failed_append_is_stored_and_settled_the_next_night(pool: PgPool) {
     pick(&pool).await;
     let stripe = FakeStripe::with(vec![charge(1, "pi_FakeT288", None)]);
@@ -272,7 +272,7 @@ async fn td_fee_49_a_failed_append_is_stored_and_settled_the_next_night(pool: Pg
 /// TD-FEE-49 (FEE-029, OPS-029): a charge naming no pick whose refund Stripe refuses every night
 /// raises one High alert, naming only its row, on night 7 and none later; it is retried after it
 /// left the list, refunded once on night 10, and the settled row is never retried again.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_49_an_open_charge_is_retried_past_the_window_and_alerted_once(pool: PgPool) {
     let stripe = FakeStripe::with(vec![charge(2, "pi_FakeT288b", None)]);
     stripe.set_fail(true);
@@ -329,7 +329,7 @@ async fn td_fee_49_an_open_charge_is_retried_past_the_window_and_alerted_once(po
 
 /// TD-FEE-49 (FEE-026, FEE-029): a second kept charge disputed and a no-pick charge refunded at
 /// Stripe since they were stored are settled by that state on their retry, with no refund sent.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_49_a_charge_refunded_or_disputed_since_is_settled_by_that_state(pool: PgPool) {
     pick(&pool).await;
     let second = charge(3, "pi_FakeT288s", Some(PICK));
@@ -359,7 +359,7 @@ async fn td_fee_49_a_charge_refunded_or_disputed_since_is_settled_by_that_state(
 
 /// TD-FEE-49 (FEE-029, PRIV-002, D-1872): the table holds Stripe IDs, amounts, a code and times
 /// only, and the app role may update only the try, alert and settle columns and never delete.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_49_no_row_holds_a_contact_detail_and_the_grants_are_narrow(pool: PgPool) {
     let columns: Vec<String> = sqlx::query_scalar(
         "SELECT column_name::text FROM information_schema.columns
@@ -387,7 +387,7 @@ async fn td_fee_49_no_row_holds_a_contact_detail_and_the_grants_are_narrow(pool:
     assert_eq!(columns, expected);
     let mut conn = pool.acquire().await.expect("conn");
     let ok = [
-        "SET ROLE askhava_app",
+        "SET ROLE laftly_app",
         "INSERT INTO payments.reconcile_open (stripe_charge_id, stripe_intent_id, amount_cents,
            refunded_cents, fee_cents, balance_transaction, first_seen, last_tried, tries, last_code)
          VALUES ('ch_FakeT288g', 'pi_FakeT288g', 2500, 0, 103, 'txn_FakeT288g', now(), now(), 1,
@@ -417,7 +417,7 @@ async fn td_fee_49_no_row_holds_a_contact_detail_and_the_grants_are_narrow(pool:
 
 /// TD-FEE-49 (FEE-029): a stored charge Stripe cannot be read for, answers malformed, or no longer
 /// has stays open with that code and one more try each night, and nothing is refunded.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_49_an_unreadable_or_missing_charge_stays_open(pool: PgPool) {
     let stripe = FakeStripe::with(vec![charge(5, "pi_FakeT288u", None)]);
     stripe.set_fail(true);
@@ -449,7 +449,7 @@ async fn td_fee_49_an_unreadable_or_missing_charge_stays_open(pool: PgPool) {
 /// TD-FEE-49 (FEE-029, D-2364): a charge whose ledger append fails every night raises
 /// `payments.reconcile_charge_failed` once per night it is listed and none on a retry, and one
 /// High alert after 7 days, so the per-charge alerts never pile up.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_49_a_retried_write_failure_raises_no_alert_of_its_own(pool: PgPool) {
     pick(&pool).await;
     let stripe = FakeStripe::with(vec![charge(6, "pi_FakeT288", None)]);
@@ -472,7 +472,7 @@ async fn td_fee_49_a_retried_write_failure_raises_no_alert_of_its_own(pool: PgPo
 
 /// TD-FEE-49 (FEE-029, FEE-030, D-2361): a settled row whose ledger charge later differs from
 /// Stripe's is reopened as `mismatch` with one more try and its first `first_seen`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_49_a_mismatch_reopens_a_settled_row(pool: PgPool) {
     pick(&pool).await;
     let stripe = FakeStripe::with(vec![charge(7, "pi_FakeT288", None)]);
@@ -503,7 +503,7 @@ async fn td_fee_49_a_mismatch_reopens_a_settled_row(pool: PgPool) {
 
 /// TD-FEE-49 (FEE-026, FEE-029, D-2364): a closed job's charge refunded through T066 that Stripe
 /// holds `pending` is stored as `refund-pending`, not as refused, and nothing is appended.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_49_a_pending_t066_refund_is_stored_as_pending(pool: PgPool) {
     for sql in [
         "INSERT INTO payments.pick_intent (pick_id, business_id, job_id, amount_cents,
@@ -575,9 +575,9 @@ async fn checkpoint(pool: &PgPool) -> Option<jiff_sqlx::Timestamp> {
 
 /// L-0715, FEE-029, FEE-030: a later invocation resumes at the tail, even across midnight.
 /// A replay of a committed page neither fetches again nor counts a second time.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn retry_pages_keep_the_original_run_and_compare_only_once(pool: PgPool) {
-    use askhava_payments::api::run_reconcile;
+    use laftly_payments::api::run_reconcile;
 
     let stripe = seed_retry_page(&pool).await;
     let key = secret();
@@ -629,9 +629,9 @@ async fn retry_pages_keep_the_original_run_and_compare_only_once(pool: PgPool) {
 }
 
 /// L-0715: a failed successor enqueue cannot leave the unread tail stranded.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn retry_page_rolls_back_if_its_successor_cannot_be_queued(pool: PgPool) {
-    use askhava_payments::api::run_reconcile;
+    use laftly_payments::api::run_reconcile;
 
     let stripe = seed_retry_page(&pool).await;
     let key = secret();
@@ -690,7 +690,7 @@ async fn alert_backlog(pool: &PgPool) -> PgPool {
     .await
     .expect("open rows");
     sqlx::postgres::PgPoolOptions::new()
-        .after_connect(|db, _| Box::pin(askhava_integration::set_app_role(db)))
+        .after_connect(|db, _| Box::pin(laftly_integration::set_app_role(db)))
         .connect_lazy_with(pool.connect_options().as_ref().clone())
 }
 
@@ -722,9 +722,9 @@ async fn assert_alert_page(pool: &PgPool, expected: usize) {
 
 /// L-0719, L-0715: an interrupted later page leaves earlier alerts committed.
 /// Resume with the same cutoff, even when a younger row is now seven days old.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn alert_pages_survive_interruption_and_replay(pool: PgPool) {
-    use askhava_payments::api::run_reconcile;
+    use laftly_payments::api::run_reconcile;
 
     let app = alert_backlog(&pool).await;
     let stripe = FakeStripe::with(vec![]);
@@ -771,7 +771,7 @@ async fn alert_pages_survive_interruption_and_replay(pool: PgPool) {
 }
 
 /// L-0719: direct callers also page and take row locks without a worker step fence.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn concurrent_direct_runs_count_all_open_rows_and_alert_once(pool: PgPool) {
     let app = alert_backlog(&pool).await;
     let stripe = FakeStripe::with(vec![]);

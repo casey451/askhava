@@ -18,8 +18,8 @@
 //! retries from the job's new status; the caller decides what "moved on" means for it.
 //! `tests/integration/tests/job_races.rs` stages every pair in both orders.
 
-use askhava_core::api::{Claimed, Guarded, HandlerError, NewTask, enqueue};
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
+use laftly_core::api::{Claimed, Guarded, HandlerError, NewTask, enqueue};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use serde_json::json;

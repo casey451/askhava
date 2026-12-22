@@ -28,7 +28,7 @@ CREATE TABLE calls.pin_try (
   tries smallint NOT NULL CHECK (tries BETWEEN 1 AND 6),
   PRIMARY KEY (caller_digest, pool_number, az_day)
 );
-GRANT UPDATE (tries) ON calls.pin_try TO askhava_app;
+GRANT UPDATE (tries) ON calls.pin_try TO laftly_app;
 
 CREATE TABLE calls.pin_call (
   call_sid text NOT NULL CHECK (call_sid ~ '^CA[0-9a-zA-Z]{32}$'),
@@ -44,4 +44,4 @@ CREATE TABLE calls.call_start (
   dialed_sid text UNIQUE CHECK (dialed_sid ~ '^CA[0-9a-zA-Z]{32}$')
 );
 CREATE INDEX call_start_line_idx ON calls.call_start (line_id, started_at);
-GRANT UPDATE (dialed_sid) ON calls.call_start TO askhava_app;
+GRANT UPDATE (dialed_sid) ON calls.call_start TO laftly_app;

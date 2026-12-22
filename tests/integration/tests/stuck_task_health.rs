@@ -6,13 +6,13 @@
 //! the dead-letter check alerts on it, and the probe never reports the worker down for it; with
 //! every lane held by a slow run the same happens. With `core.task` unreadable the probe answers
 //! 503 with the database up and the worker unknown. The probe and the dead-letter check are
-//! compiled in place from `app/server/src/lib.rs` (the layer table keeps `askhava-server` out of
+//! compiled in place from `app/server/src/lib.rs` (the layer table keeps `laftly-server` out of
 //! test crates, D-736). All data is fake.
 
 use std::sync::Arc;
 use std::time::Duration;
 
-use askhava_core::api::{
+use laftly_core::api::{
     Claimed, Clock, Environment, HandlerError, LEASE_EXPIRED, ManualClock, NewTask, REAP_EVERY,
     Registry, Worker, WorkerId, enqueue,
 };
@@ -152,7 +152,7 @@ async fn reaped_within_a_minute(pool: &PgPool, clock: &ManualClock) {
 
 /// OPS-004, OPS-007, D-5081 F35: on a queue that never empties, the stuck task is dead-lettered
 /// within a minute and alerted, and the probe stays healthy throughout.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_last_attempt_task_is_reaped_on_a_busy_queue(pool: PgPool) {
     let clock = Arc::new(ManualClock::new(start()));
     for _ in 0..8 {
@@ -184,15 +184,15 @@ async fn a_last_attempt_task_is_reaped_on_a_busy_queue(pool: PgPool) {
 }
 
 /// OPS-004, D-5526: with every lane held by a slow run, a minute on the clock still reaps.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_full_worker_still_reaps_once_a_minute(pool: PgPool) {
     let clock = Arc::new(ManualClock::new(start()));
-    for _ in 0..askhava_core::api::WORKER_CONCURRENCY {
+    for _ in 0..laftly_core::api::WORKER_CONCURRENCY {
         add(&pool, SLOW, start()).await;
     }
     let (stop, run) = start_worker(&pool, Arc::clone(&clock)).await;
     let held = "SELECT count(*) FROM core.task WHERE kind <> $1 AND lease_owner IS NOT NULL";
-    let lanes = i64::try_from(askhava_core::api::WORKER_CONCURRENCY).expect("lanes");
+    let lanes = i64::try_from(laftly_core::api::WORKER_CONCURRENCY).expect("lanes");
     until(&pool, held, lanes).await;
     stuck_task(&pool).await;
     reaped_within_a_minute(&pool, &clock).await;
@@ -202,7 +202,7 @@ async fn a_full_worker_still_reaps_once_a_minute(pool: PgPool) {
 
 /// OPS-007, D-5081 F36: a queue read that fails after a good round trip answers 503 with the
 /// database up and the worker unknown, the answer's keys unchanged.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_failed_queue_read_is_not_the_database_down(pool: PgPool) {
     sqlx::raw_sql("ALTER TABLE core.task RENAME TO task_hidden")
         .execute(&pool)

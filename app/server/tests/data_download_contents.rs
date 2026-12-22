@@ -8,25 +8,25 @@
 
 use std::collections::BTreeSet;
 
-use askhava_businesses::api::{AccountStatus, create as create_business};
-use askhava_core::api::{Settings, TestControl};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{
+use laftly_businesses::api::{AccountStatus, create as create_business};
+use laftly_core::api::{Settings, TestControl};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{
     Answer, RawReply, Reply, TextIn, jobs_of_contact, receive_raw_reply, record_answer,
 };
-use askhava_jobs::api::{JobStatus, feedback, move_to};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_messaging::api::{
+use laftly_jobs::api::{JobStatus, feedback, move_to};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_messaging::api::{
     InboundText, ProviderKeyword, Relation, RevokeChannel, on_inbound_text, suppress,
 };
-use askhava_ops::api::{Actor, record_help_keyword};
-use askhava_portals::api::{CookieJar, Realm, start_session};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::{
+use laftly_ops::api::{Actor, record_help_keyword};
+use laftly_portals::api::{CookieJar, Realm, start_session};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::{
     CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, Submitted, Withdrawal,
     confirm_quote, parse_quote, send_cards, submit_quote, withdraw_quote,
 };
-use askhava_server::{RouterParts, build_router, webhooks};
+use laftly_server::{RouterParts, build_router, webhooks};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, header};
@@ -60,7 +60,7 @@ fn vault_key(byte: u8) -> String {
 /// The vault the router's webhooks build from [`pairs`].
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(vault_key(b));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x51), &key(0x52), &url).expect("vault")
 }
 
@@ -71,23 +71,23 @@ fn secret() -> SecretString {
 /// Dev settings with the Twilio webhooks configured from fake values.
 fn pairs() -> Vec<(String, String)> {
     let fixed = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
-        ("ASKHAVA_PUBLIC_BASE_URL", "https://askhava.example"),
-        ("ASKHAVA_ID_SECRET", SECRET),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
+        ("LAFTLY_PUBLIC_BASE_URL", "https://laftly.example"),
+        ("LAFTLY_ID_SECRET", SECRET),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
-        ("ASKHAVA_TWILIO_BASE_URL", "http://127.0.0.1:1"),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:1"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_TWILIO_BASE_URL", "http://127.0.0.1:1"),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:1"),
         ("VAULT_KEY", &vault_key(0x51)),
         ("VAULT_INDEX_KEY", &vault_key(0x52)),
     ];
@@ -122,7 +122,7 @@ async fn download(app: &Router, pool: &PgPool, contact: Uuid) -> Value {
         .collect();
     let sent = Request::builder()
         .uri("/h/my-data")
-        .header(header::HOST, "askhava.example")
+        .header(header::HOST, "laftly.example")
         .header(header::COOKIE, cookie.join("; "))
         .header("sec-fetch-site", "same-origin")
         .body(Body::empty())
@@ -372,7 +372,7 @@ async fn files(pool: &PgPool) -> (Value, Value) {
 /// TD-PRIV-15 (PRIV-031, D-5399, D-5526): her file keeps one section per kind; it holds her
 /// withdrawn quote marked "Withdrawn: ", her job's scrubbed description, her trade answer but not
 /// her address answer, and her feedback with its share tick.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_15_her_file_holds_her_jobs_answers_feedback_and_withdrawn_quote(pool: PgPool) {
     let (file, _) = files(&pool).await;
     let keys: Vec<&str> = (file.as_object().expect("an object").keys())
@@ -410,7 +410,7 @@ async fn td_priv_15_her_file_holds_her_jobs_answers_feedback_and_withdrawn_quote
 /// TD-PRIV-15, TD-PRIV-21 (PRIV-031, CON-022, D-5399): her consent section holds her STOP, START,
 /// portal opt-out and HELP records after her consent, not the STOP under her number from before
 /// her contact was created; his file holds none of her items and hers none of his.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_21_her_records_are_hers_alone_and_start_at_her_contact(pool: PgPool) {
     let (file, his) = files(&pool).await;
     let consent = words(&file, "consent");
@@ -480,7 +480,7 @@ async fn pending_range(db: &mut PgConnection, job: Uuid, low: u64, original: &st
 }
 
 /// PRIV-031, L-0262: the download gets both endpoints only from her confirmed quotes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn download_keeps_confirmed_price_ranges_without_unmasking_words(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (her, _, job) = homeowner(&mut db, HER).await;

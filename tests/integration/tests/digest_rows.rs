@@ -6,7 +6,7 @@
 //! one subject kind, and the digest row with its sent, opened and reminder writers; every result
 //! holds IDs, code names, counts and times only, never a contact detail.
 
-use askhava_ops::api::{
+use laftly_ops::api::{
     CoverageCount, CoverageScope, DigestAlert, StatusChangeRow, digest_alerts, digest_opened,
     digest_reminded, digest_sent, latest_digest, record_business_counts, system_status_changes,
     trade_active_counts,
@@ -140,7 +140,7 @@ const ALERTS: [(u128, &str, &str, Option<&str>); 7] = [
 
 /// TD-OPS-09, OPS-030, D-4044: alerts of the asked kinds raised or resolved in `[from, to)`, with
 /// a system acknowledgement as self-acknowledged and Casey's not; other kinds and edges left out.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_09_alerts_by_kind_in_the_window(mut db: Db) {
     for (n, kind, raised, resolved) in ALERTS {
         alert(&mut db, n, kind, raised, resolved).await;
@@ -179,7 +179,7 @@ async fn td_ops_09_alerts_by_kind_in_the_window(mut db: Db) {
 
 /// TD-OPS-09, OPS-030: the last reported active count of every trade, by code; towns left out and
 /// a later report replaces the earlier one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_09_active_businesses_per_trade(mut db: Db) {
     assert!(trade_active_counts(&mut db).await.expect("read").is_empty());
     let count = |scope, code: &str, active| CoverageCount {
@@ -218,7 +218,7 @@ async fn td_ops_09_active_businesses_per_trade(mut db: Db) {
 /// TD-OPS-09, OPS-030, D-3883: the system's status and field rows about one subject kind in
 /// `[from, to)`, oldest first; a person's row, another kind, an action-only row and the edges'
 /// outside are left out.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_09_system_status_changes_in_the_window(mut db: Db) {
     for row in AUDIT_ROWS {
         audit(&mut db, row).await;
@@ -253,7 +253,7 @@ async fn td_ops_09_system_status_changes_in_the_window(mut db: Db) {
 
 /// TD-OPS-09, OPS-030: the digest row's writers keep the first open, give an unopened digest one
 /// reminder and an opened one none, and the reader returns the newest digest.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_09_digest_row_sent_opened_and_reminded(mut db: Db) {
     assert_eq!(latest_digest(&mut db).await.expect("read"), None);
     let first = digest_sent(&mut db, at("2026-11-02T15:00:00Z"))

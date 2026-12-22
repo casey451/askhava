@@ -43,15 +43,15 @@
 
 use std::sync::Arc;
 
-use askhava_core::api::{Claimed, Guarded, HandlerError, NewTask, enqueue};
-use askhava_jobs::api::{JobStatus, job_number, lock_for_quote_change, move_to, record_job_facts};
-use askhava_messaging::api::{
+use laftly_core::api::{Claimed, Guarded, HandlerError, NewTask, enqueue};
+use laftly_jobs::api::{JobStatus, job_number, lock_for_quote_change, move_to, record_job_facts};
+use laftly_messaging::api::{
     CARDS_OUT_WEB_EMAIL, SendWindow, SendingNumber, UpdateChannel, cards_out_email_ready,
     held_until, load_lines, queue_cards_out_email, render, send_window, update_channel,
 };
-use askhava_ops::api::Actor;
-use askhava_privacy::api::{Vault, update_status};
-use askhava_quotes::api::{
+use laftly_ops::api::Actor;
+use laftly_privacy::api::{Vault, update_status};
+use laftly_quotes::api::{
     CardLines, CardNotice, CardPool, CardsOut, Pool, Reader, Recipient, SLOW_AT_MOST, StoredCard,
     band_floor_cents, card_holders, card_pool_at, cards_out_text, description, mark_card_sent,
     pair_pool_at, queue_card_notice, queue_emergency_card, send_job_cards_in_reach, sent_card,
@@ -621,7 +621,7 @@ async fn notices(
         fee_free: pool.fee_free,
     };
     for r in new {
-        let speaks = askhava_businesses::api::business(tx, r.business)
+        let speaks = laftly_businesses::api::business(tx, r.business)
             .await
             .map_err(|_| IntakeError::Quotes)?
             .speaks_spanish;

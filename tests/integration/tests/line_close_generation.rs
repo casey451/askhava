@@ -1,22 +1,22 @@
 //! T933 — TD-CALL-05, TD-CALL-27; C08; D-6225, D-6295, D-4338, D-4398.
 //! Real jobs close producer and calls task handler; fake data only.
 
-use askhava_adapters::api::{MaskedPool, TwilioConfig};
-use askhava_businesses::api::{Acting, Roles, SenderLink, TeamError, add_member, add_owner};
-use askhava_calls::api::{CloseReason, Connected, assign_number, close_line, run_close_line};
-use askhava_core::api::{Claimed, Guarded, HandlerError};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
+use laftly_adapters::api::{MaskedPool, TwilioConfig};
+use laftly_businesses::api::{Acting, Roles, SenderLink, TeamError, add_member, add_owner};
+use laftly_calls::api::{CloseReason, Connected, assign_number, close_line, run_close_line};
+use laftly_core::api::{Claimed, Guarded, HandlerError};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
     JobStart, Opened, RawReply, Reply, TextIn, begin_job, close_from_page, receive_raw_reply,
 };
-use askhava_jobs::api::rules::{CheckIn, Contact};
-use askhava_jobs::api::{
+use laftly_jobs::api::rules::{CheckIn, Contact};
+use laftly_jobs::api::{
     Answer, Inbound as CheckInbound, JobStatus, LINE_CLOSE_KIND, answer_check_in, current,
     job_number, move_to,
 };
-use askhava_messaging::api::{OutboxError, sender_add};
-use askhava_ops::api::Actor;
-use askhava_privacy::api::{NewContact, Vault, store_contact};
+use laftly_messaging::api::{OutboxError, sender_add};
+use laftly_ops::api::Actor;
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
@@ -46,31 +46,31 @@ fn secret() -> SecretString {
 /// Fake test vault.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x62), &key(0x63), &url).expect("vault")
 }
 
 /// A masked pool of one fake number, so every line is on it.
 fn masked() -> MaskedPool {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", POOL_NUMBER),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", POOL_NUMBER),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
     .collect();
-    let settings = askhava_core::api::Settings::from_pairs(pairs.clone()).expect("settings");
+    let settings = laftly_core::api::Settings::from_pairs(pairs.clone()).expect("settings");
     TwilioConfig::from_settings(&settings, pairs)
         .expect("pool")
         .pool()
@@ -100,7 +100,7 @@ impl SenderLink for Directory {
 /// Case `n`'s business with a linked owner and a confirm/billing member.
 async fn business(db: &mut PgConnection, n: u8) -> Uuid {
     let mailbox = |m: u128| Uuid::from_u128(m + u128::from(n) * 0x100);
-    let b = askhava_businesses::api::create(db, false, at(0))
+    let b = laftly_businesses::api::create(db, false, at(0))
         .await
         .expect("business");
     let owner = add_owner(db, b, mailbox(0xa0), at(0)).await.expect("owner");
@@ -113,7 +113,7 @@ async fn business(db: &mut PgConnection, n: u8) -> Uuid {
         .await
         .expect("member");
     let phone = SecretString::from(format!("+1928555018{n}"));
-    askhava_businesses::api::link_phone(db, &Directory(vault()), (by, true), &phone, at(0))
+    laftly_businesses::api::link_phone(db, &Directory(vault()), (by, true), &phone, at(0))
         .await
         .expect("main phone");
     b
@@ -323,7 +323,7 @@ async fn cancelled_once(db: &mut PgConnection, line: Uuid, business: Uuid) {
 }
 
 /// The real producer commits the mover's timestamp, not the worker clock; rollback queues nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn c08_producer_uses_mover_time_and_rolls_back(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let c = case(&mut db, &TO_RELEASE, 0).await;
@@ -344,7 +344,7 @@ async fn c08_producer_uses_mover_time_and_rolls_back(pool: PgPool) {
 }
 
 /// A real NO, re-pick and cancel produce separate generations; stale A cannot close B.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn c08_two_moves_close_only_their_generation(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let c = case(&mut db, &[TO_RELEASE.as_slice(), &TO_CONNECTED].concat(), 0).await;
@@ -389,7 +389,7 @@ async fn c08_two_moves_close_only_their_generation(pool: PgPool) {
 
 /// A stale cancel must not send its notice to a replacement business. The late replacement is
 /// injected through assign_number after a terminal cancel to model the adverse handler input.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn c08_stale_cancel_cannot_notify_replacement_business(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let c = case(&mut db, &TO_RELEASE, 0).await;
@@ -458,43 +458,43 @@ async fn boundary(pool: PgPool, offset: i64, field: Option<Value>, should_close:
 }
 
 /// TD-CALL-05: assignment equal to queue time is eligible.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn c08_equal_queue_time_closes(pool: PgPool) {
     boundary(pool, 0, Some(json!(at(10).to_string())), true, false).await;
 }
 
 /// TD-CALL-05: the grace bound includes exactly five seconds.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn c08_five_seconds_is_inclusive(pool: PgPool) {
     boundary(pool, 5, Some(json!(at(10).to_string())), true, false).await;
 }
 
 /// TD-CALL-05: six seconds is outside the grace, even though the worker runs much later.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn c08_six_seconds_is_outside_grace(pool: PgPool) {
     boundary(pool, 6, Some(json!(at(10).to_string())), false, false).await;
 }
 
 /// Legacy queued work has no generation bound, including a replacement outside the grace.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn c08_legacy_payload_closes_once(pool: PgPool) {
     boundary(pool, 60, None, true, false).await;
 }
 
 /// A malformed present timestamp is a bad payload, never a legacy fallback.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn c08_malformed_timestamp_closes_nothing(pool: PgPool) {
     boundary(pool, 0, Some(json!("not-a-timestamp")), false, true).await;
 }
 
 /// A present JSON null is not an absent field.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn c08_null_timestamp_closes_nothing(pool: PgPool) {
     boundary(pool, 0, Some(Value::Null), false, true).await;
 }
 
 /// A replacement inside the accepted grace may close; only its own business receives notice.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn c08_replacement_within_grace_closes_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let c = case(&mut db, &TO_RELEASE, 0).await;
@@ -520,13 +520,13 @@ async fn c08_replacement_within_grace_closes_once(pool: PgPool) {
 }
 
 /// A number is not a timestamp.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn c08_wrong_type_closes_nothing(pool: PgPool) {
     boundary(pool, 0, Some(json!(42)), false, true).await;
 }
 
 /// A valid timestamp whose cutoff overflows fails closed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn c08_cutoff_overflow_closes_nothing(pool: PgPool) {
     boundary(
         pool,

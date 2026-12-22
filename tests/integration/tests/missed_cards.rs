@@ -7,11 +7,11 @@
 //! pressure word. Your numbers' "cards that ended without a quote" is T085's page (BIZ-025); the
 //! owner health page's share is TD-OPS-02's (D-491).
 
-use askhava_core::api::brand;
-use askhava_messaging::api::{
+use laftly_core::api::brand;
+use laftly_messaging::api::{
     Language, MissedSettings, MonthCards, first_of_month, missed_email_due,
 };
-use askhava_picks::api::missed_cards_line;
+use laftly_picks::api::missed_cards_line;
 use jiff::Timestamp;
 use jiff::civil::date;
 
@@ -32,8 +32,8 @@ fn month(got: u32, ended_unquoted: u32) -> MonthCards {
 }
 
 const LINKS: (&str, &str) = (
-    "https://askhava.com/b/inbox-check",
-    "https://askhava.com/b/notices",
+    "https://laftly.com/b/inbox-check",
+    "https://laftly.com/b/notices",
 );
 
 /// `text` with the brand file's names (Spanish when `spanish`) in place of its `{brand_short}`
@@ -73,7 +73,7 @@ fn td_pick_33_the_missed_cards_line_equals_the_spec() {
     assert_eq!(
         en,
         filled(
-            "{brand_short}: Last month you got 6 job requests and quoted 3. 3 closed before you quoted. If our emails land in Spam or Promotions, this 1-minute fix moves them to your inbox: https://askhava.com/b/inbox-check. Or add a second address: https://askhava.com/b/notices.",
+            "{brand_short}: Last month you got 6 job requests and quoted 3. 3 closed before you quoted. If our emails land in Spam or Promotions, this 1-minute fix moves them to your inbox: https://laftly.com/b/inbox-check. Or add a second address: https://laftly.com/b/notices.",
             false
         )
     );

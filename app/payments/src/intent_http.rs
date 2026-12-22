@@ -8,7 +8,7 @@
 //! adapter returns is dropped here: `IntentStripe` answers only the IDs and the status, and the
 //! Confirm route (T261) reads the secret from the adapter for a bank approval (D-1482).
 
-use askhava_adapters::api::{AdapterError, IdempotencyKey, PaymentIntent, StripePayments};
+use laftly_adapters::api::{AdapterError, IdempotencyKey, PaymentIntent, StripePayments};
 
 use crate::charge::IntentStripe;
 
@@ -50,7 +50,7 @@ mod tests {
     use std::sync::mpsc;
     use std::time::Duration;
 
-    use askhava_adapters::api::{AdapterError, IdempotencyKey, PaymentsAdapter, StripePayments};
+    use laftly_adapters::api::{AdapterError, IdempotencyKey, PaymentsAdapter, StripePayments};
     use secrecy::{ExposeSecret, SecretString};
 
     use crate::charge::IntentStripe;

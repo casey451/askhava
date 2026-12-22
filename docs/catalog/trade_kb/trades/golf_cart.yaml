@@ -1,12 +1,12 @@
-# Ask Hava trade knowledge file: golf_cart
+# Laftly trade knowledge file: golf_cart
 # Schema: foundation/schema.yaml (v2). Items marked [judgment] are not from a cited source;
-# [unverified] = could not confirm in an official source. Ask Hava never diagnoses, prices, recommends or supervises work.
+# [unverified] = could not confirm in an official source. Laftly never diagnoses, prices, recommends or supervises work.
 trade: golf_cart
 display_name: Golf cart repair
 summary: 'Golf cart and low-speed vehicle repair: electric carts (lead-acid or lithium batteries), gas carts, chargers,
   motors and controllers, brakes, tires, lift kits, lights, seats, and street-legal upgrades. Common brands are
   Club Car, E-Z-GO, Yamaha, ICON and Evolution. Many Havasu carts are used in neighborhoods and to go to the lake
-  [judgment]. Ask Hava gathers facts and photos; it never says what is wrong or if a cart is street legal.'
+  [judgment]. Laftly gathers facts and photos; it never says what is wrong or if a cart is street legal.'
 job_types:
 - id: wont_run
   label: Cart won't move or runs slow
@@ -235,7 +235,7 @@ safety_step:
   source: 'Manufacturer owner''s manual (Club Car / E-Z-GO / Yamaha) [judgment: manual not opened]; NFPA, Lithium-Ion
     Battery Safety - https://www.nfpa.org/education-and-research/energy-transition/lithium-ion-batteries'
 - when: Street use
-  step: Carts on public streets must meet state rules (registration, equipment). Ask Hava does not decide if a cart
+  step: Carts on public streets must meet state rules (registration, equipment). Laftly does not decide if a cart
     is street legal.
   source: ADOT, Motorcycle / Golf Cart (street-use registration) - https://azdot.gov/az-cities/motorcycle-golf-cart
 license_classes:

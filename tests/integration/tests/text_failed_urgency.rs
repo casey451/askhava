@@ -1,7 +1,7 @@
 //! A failed text's call-back urgency (INT-023, TXT-015, OPS-032; D-226, D-277, D-4052).
 //!
 //! On fresh databases, the `messaging.send_due` task runs through `core`'s registry as the worker
-//! runs it, as `askhava_app`, on a manual clock, with a fake carrier that refuses every send; her
+//! runs it, as `laftly_app`, on a manual clock, with a fake carrier that refuses every send; her
 //! fake contact has no email. After the last TXT-014 retry the text is given up and Casey gets one
 //! `messaging` call-back alert: with `intake::api::contact_urgent` as the sender's urgency source,
 //! an emergency job's and a "Today, it's urgent" job's is High and due 24 hours after, and a
@@ -10,15 +10,15 @@
 
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
-use askhava_core::api::{Clock, Lease, ManualClock, Registry, WorkerId, claim};
-use askhava_integration::set_app_role;
-use askhava_messaging::api::{
+use laftly_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
+use laftly_core::api::{Clock, Lease, ManualClock, Registry, WorkerId, claim};
+use laftly_integration::set_app_role;
+use laftly_messaging::api::{
     CALL_BACK_ALERT, MailboxKind, NO_RUSH_CALL_BACK, NewText, OutboxError, OutboxSender,
     PostalAddress, Relation, SendingNumber, Urgency, UrgencyRead, UrgencySource, enqueue,
     register_send_due, schedule_send_due,
 };
-use askhava_privacy::api::{NewContact, Vault, store_contact};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
@@ -46,7 +46,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x51), &key(0x61), &url).expect("vault")
 }
 
@@ -81,7 +81,7 @@ impl UrgencySource for FromIntake {
         now: Timestamp,
     ) -> UrgencyRead<'a> {
         Box::pin(async move {
-            match askhava_intake::api::contact_urgent(conn, contact, now).await {
+            match laftly_intake::api::contact_urgent(conn, contact, now).await {
                 Ok(true) => Ok(Urgency::Urgent),
                 Ok(false) => Ok(Urgency::NoRush),
                 Err(_) => Err(OutboxError::Database),
@@ -99,7 +99,7 @@ impl UrgencySource for Failing {
     }
 }
 
-/// The worker's pieces: an `askhava_app` pool, the manual clock, the registry and her contact.
+/// The worker's pieces: an `laftly_app` pool, the manual clock, the registry and her contact.
 struct World {
     app: PgPool,
     clock: Arc<ManualClock>,
@@ -286,7 +286,7 @@ async fn given_up(
 
 /// INT-023, TXT-015, OPS-032: an emergency job's given-up text raises one High call-back due in
 /// 24 hours.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_emergency_jobs_failed_text_is_a_high_call_back_due_in_24_hours(pool: PgPool) {
     let source: Arc<dyn UrgencySource> = Arc::new(FromIntake);
     let answer = ("emergency_choice", "emergency");
@@ -297,7 +297,7 @@ async fn an_emergency_jobs_failed_text_is_a_high_call_back_due_in_24_hours(pool:
 
 /// INT-023, TXT-015, OPS-032: a "Today, it's urgent" job's given-up text raises one High call-back
 /// due in 24 hours.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_today_jobs_failed_text_is_a_high_call_back_due_in_24_hours(pool: PgPool) {
     let source: Arc<dyn UrgencySource> = Arc::new(FromIntake);
     let (alerts, after) = given_up(&pool, Some(source), ("how_soon", "today")).await;
@@ -307,7 +307,7 @@ async fn a_today_jobs_failed_text_is_a_high_call_back_due_in_24_hours(pool: PgPo
 
 /// INT-023, TXT-015: a regular job's given-up text raises one Normal call-back due after the
 /// no-rush setting.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_regular_jobs_failed_text_is_a_normal_call_back_due_after_the_setting(pool: PgPool) {
     let source: Arc<dyn UrgencySource> = Arc::new(FromIntake);
     let (alerts, after) = given_up(&pool, Some(source), ("how_soon", "this_week")).await;
@@ -316,7 +316,7 @@ async fn a_regular_jobs_failed_text_is_a_normal_call_back_due_after_the_setting(
 }
 
 /// D-4052: a sender with no urgency source keeps today's no-rush call-back, even for an emergency.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn with_no_source_the_call_back_is_no_rush(pool: PgPool) {
     let (alerts, after) = given_up(&pool, None, ("emergency_choice", "emergency")).await;
     assert_eq!(alerts, ["normal"]);
@@ -324,7 +324,7 @@ async fn with_no_source_the_call_back_is_no_rush(pool: PgPool) {
 }
 
 /// D-4052: a failing urgency read holds the row for its retry; no call-back is raised or guessed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_failing_urgency_read_holds_the_row(pool: PgPool) {
     let w = world(&pool, Some(Arc::new(Failing))).await;
     let id = queue(&w).await;

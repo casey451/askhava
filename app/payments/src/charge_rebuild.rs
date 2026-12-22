@@ -10,7 +10,7 @@
 //! `payments.charge_attempt` (D-3844). The release and the attempt's status are not rerun here: the
 //! attempt's own check task converges on the same record (FEE-019).
 
-use askhava_adapters::api::ListedCharge;
+use laftly_adapters::api::ListedCharge;
 use jiff::Timestamp;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};

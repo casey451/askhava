@@ -5,15 +5,15 @@
 
 use std::sync::Arc;
 
-use askhava_core::api::{IdSecret, ManualClock};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
-use askhava_jobs::api::quote_token::issue;
-use askhava_jobs::api::{JobStatus, move_to, record_job_facts};
-use askhava_messaging::api::{SpanishRecords, spanish_template_versions, turn_spanish_on};
-use askhava_ops::api::Actor;
-use askhava_portals::api::{PRE_SESSION_COOKIE, pick_flow_routes};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
+use laftly_core::api::{IdSecret, ManualClock};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
+use laftly_jobs::api::quote_token::issue;
+use laftly_jobs::api::{JobStatus, move_to, record_job_facts};
+use laftly_messaging::api::{SpanishRecords, spanish_template_versions, turn_spanish_on};
+use laftly_ops::api::Actor;
+use laftly_portals::api::{PRE_SESSION_COOKIE, pick_flow_routes};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, header};
 use base64::Engine as _;
@@ -41,7 +41,7 @@ fn ts(s: &str) -> Timestamp {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x58), &key(0x59), &url).expect("vault")
 }
 
@@ -89,7 +89,7 @@ async fn ready(db: &mut PgConnection, words: &str, spanish: bool) -> String {
     let Ok(Opened::Created(job)) = begin_job(db, &start).await else {
         panic!("a new job");
     };
-    askhava_catalog::api::load_embedded(db)
+    laftly_catalog::api::load_embedded(db)
         .await
         .expect("catalog");
     let types = ["leak repair".to_owned()];
@@ -156,15 +156,15 @@ async fn spanish_on(db: &mut PgConnection) {
 /// The review step of quote #1 behind link `token`, as the browser posts it.
 async fn review(pool: &PgPool, token: &str) -> String {
     let clock = Arc::new(ManualClock::new(ts(DAY)));
-    let app = pick_flow_routes::<askhava_adapters::api::TwilioVerify>(pool.clone(), clock, None);
-    let csrf: String = Sha256::digest(format!("askhava.csrf.pre\0{COOKIE}").as_bytes())
+    let app = pick_flow_routes::<laftly_adapters::api::TwilioVerify>(pool.clone(), clock, None);
+    let csrf: String = Sha256::digest(format!("laftly.csrf.pre\0{COOKIE}").as_bytes())
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect();
     let body = format!("csrf={csrf}&quote=1&business={BUSINESS}");
     let request = Request::post(format!("/q/{token}"))
-        .header(header::HOST, "askhava.test")
-        .header(header::ORIGIN, "https://askhava.test")
+        .header(header::HOST, "laftly.test")
+        .header(header::ORIGIN, "https://laftly.test")
         .header("sec-fetch-site", "same-origin")
         .header(header::COOKIE, format!("{PRE_SESSION_COOKIE}={COOKIE}"))
         .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
@@ -178,7 +178,7 @@ async fn review(pool: &PgPool, token: &str) -> String {
 
 /// PICK-016, PICK-049, TXT-039: a Spanish request with Spanish conversations on gets the Spanish
 /// Terms line and the share box naming the business.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_spanish_request_with_the_switch_on_gets_the_spanish_review(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let token = ready(&mut db, SPANISH, true).await;
@@ -192,7 +192,7 @@ async fn a_spanish_request_with_the_switch_on_gets_the_spanish_review(pool: PgPo
 }
 
 /// TXT-039, CON-026: the same Spanish request with the switch off is English, naming the business.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_spanish_request_with_the_switch_off_is_english(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let token = ready(&mut db, SPANISH, true).await;
@@ -204,7 +204,7 @@ async fn a_spanish_request_with_the_switch_off_is_english(pool: PgPool) {
 }
 
 /// CON-026: an English request is English even with Spanish conversations on.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_english_request_is_english(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let token = ready(&mut db, ENGLISH, true).await;

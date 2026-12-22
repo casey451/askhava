@@ -8,7 +8,7 @@
 //! and before the job's next one, in any month (D-4053). Counts and IDs only; the 30% and the two
 //! months are T524's settings.
 
-use askhava_ops::api::{Actor, AuditEntry, Change, audit, audit_subjects};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit, audit_subjects};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use sqlx::PgConnection;

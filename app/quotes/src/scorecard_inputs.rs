@@ -10,7 +10,7 @@
 //! before `to`) and count only quotes received before `to`. Business-level inputs are windowed on
 //! the quote's `received_at`. Counts and durations only; an empty window gives `None`.
 
-use askhava_ops::api::{Actor, AuditEntry, Change, audit, audit_subjects};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit, audit_subjects};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use sqlx::types::Uuid;

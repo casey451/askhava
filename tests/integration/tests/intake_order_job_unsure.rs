@@ -5,22 +5,22 @@
 //! audience is CARD-001's; no copy changes here (TXT-003, WORD-028).
 use std::collections::BTreeSet;
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
     set_job_types, set_towns, welcome_sent,
 };
-use askhava_catalog::api::load_embedded;
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
+use laftly_catalog::api::load_embedded;
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
     COUNT_MANY_TEMPLATE, COUNT_ONE_TEMPLATE, Handled, NOT_COVERED_KIND, NOT_COVERED_TEMPLATE,
     RawReply, Reply, TRADE_ASK_TEMPLATE, TextIn, WHICH_FITS_TEMPLATE, receive_raw_reply,
 };
-use askhava_intake::api::{HOW_SOON_TEMPLATE, ZIP_QUESTION_TEMPLATE};
-use askhava_integration::set_app_role;
-use askhava_licensing::api::{ROC_HEADER, import_city_list, import_roc_list};
-use askhava_ops::api::Actor;
-use askhava_privacy::api::Vault;
-use askhava_quotes::api::NOT_UPDATE_TEXTS;
+use laftly_intake::api::{HOW_SOON_TEMPLATE, ZIP_QUESTION_TEMPLATE};
+use laftly_integration::set_app_role;
+use laftly_licensing::api::{ROC_HEADER, import_city_list, import_roc_list};
+use laftly_ops::api::Actor;
+use laftly_privacy::api::Vault;
+use laftly_quotes::api::NOT_UPDATE_TEXTS;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
@@ -56,7 +56,7 @@ fn secret() -> SecretString {
 /// Test fixture or assertion helper.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x73), &key(0x74), &url).expect("vault")
 }
 
@@ -134,7 +134,7 @@ async fn setup(db: &mut PgConnection, businesses: &[BusinessFixture<'_>]) -> Vec
     for (n, (class, ticked)) in businesses.iter().enumerate() {
         ids.push(business(db, n, class.is_none(), ticked).await);
     }
-    set_app_role(db).await.expect("SET ROLE askhava_app");
+    set_app_role(db).await.expect("SET ROLE laftly_app");
     ids
 }
 
@@ -296,7 +296,7 @@ async fn notice(db: &mut PgConnection, id: Uuid) {
 }
 
 /// D-6434: both full-license handymen count regardless of how many job types they tick.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn unsure_all(mut db: Db) {
     setup(&mut db, &[(None, ALL), (None, PART)]).await;
     let c = 0x0555_0811;
@@ -316,7 +316,7 @@ async fn unsure_all(mut db: Db) {
 }
 
 /// INT-040: partial match waits, logs a single recruiting notice and never closes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn unsure_partial(mut db: Db) {
     setup(&mut db, &[(Some(COOLING), AC)]).await;
     let c = 0x0555_0812;
@@ -352,7 +352,7 @@ async fn unsure_partial(mut db: Db) {
 }
 
 /// INT-017: no eligible singleton follows the original not-covered path only.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn unsure_none(mut db: Db) {
     setup(&mut db, &[]).await;
     let c = 0x0555_0813;
@@ -365,7 +365,7 @@ async fn unsure_none(mut db: Db) {
 }
 
 /// INT-015: two unusable replies settle the fit question, not a third ask.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn two_bad(mut db: Db) {
     setup(&mut db, &[(Some(COOLING), AC)]).await;
     let c = 0x0555_0814;
@@ -375,7 +375,7 @@ async fn two_bad(mut db: Db) {
 }
 
 /// INT-019 and OPS-041: no answer is a wait; usable answer replaces, notice stays.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn wait_then_replacement(mut db: Db) {
     setup(&mut db, &[(Some(COOLING), AC)]).await;
     let c = 0x0555_0815;
@@ -394,7 +394,7 @@ async fn wait_then_replacement(mut db: Db) {
 }
 
 /// D-4618: the two clarification phrases keep their licensed-only pair.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn licensed_clarification(mut db: Db) {
     setup(
         &mut db,
@@ -432,7 +432,7 @@ async fn licensed_clarification(mut db: Db) {
 
 /// D-5876, D-6434: pool fallback is the four catalog types, never unnamed gas heater; the card
 /// release with exact recipients is T998's (D-6550).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pool_catalog(mut db: Db) {
     let pool = [(Some("R-6"), POOL), (Some("B-6"), &POOL[..1])];
     setup(&mut db, &pool).await;
@@ -459,11 +459,11 @@ fn job_unsure_is_not_update_text() {
 }
 
 // T864/T857 draft public page entry; opening through the same fake Verify fixture as consent_per_request.rs.
-use askhava_intake::api::{
+use laftly_intake::api::{
     ChatError, ChatIn, ChatSettings, Checked, CodeStep, PageReply, chat_contact, chat_message,
     check_code_replay, send_code, start_chat, web_dispatch,
 };
-use askhava_messaging::api::Language;
+use laftly_messaging::api::Language;
 const RIGHT: &str = "246810";
 
 /// The fake Verify step: the right code is [`RIGHT`].
@@ -566,7 +566,7 @@ fn templates(replies: &[PageReply]) -> Vec<&str> {
 }
 
 /// D-6036: partial match returns page copy and not a homeowner outbox row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn web_partial_job_unsure(mut db: Db) {
     setup(&mut db, &[(Some(COOLING), AC)]).await;
     let ids = web_request(&mut db, 51, HVAC).await;
@@ -591,12 +591,12 @@ mod picture_regression {
     use super::inbound_text::{INBOUND_PATH, Webhooks, routes};
     use super::{AC, COOLING, HOME_ZIP, HVAC, UNSURE, at, notice, post, request, secret, vault};
     use super::{COUNT_ONE_TEMPLATE, WHICH_FITS_TEMPLATE};
-    use askhava_adapters::api::{AdapterError, FetchError, IdempotencyKey, LocalStorage};
-    use askhava_core::api::{Claimed, Environment, HandlerError, ManualClock};
-    use askhava_intake::api::rules::{SAFETY_TEMPLATE, Settings as IntakeSettings};
-    use askhava_intake::api::{PICTURE_TEXT_KIND, PictureKeys, PictureSource, run_picture_text_at};
-    use askhava_privacy::api::{NewContact, PhotoError, PhotoSeal, PictureText, PictureTextMedia};
-    use askhava_privacy::api::{store_contact, take_picture_text};
+    use laftly_adapters::api::{AdapterError, FetchError, IdempotencyKey, LocalStorage};
+    use laftly_core::api::{Claimed, Environment, HandlerError, ManualClock};
+    use laftly_intake::api::rules::{SAFETY_TEMPLATE, Settings as IntakeSettings};
+    use laftly_intake::api::{PICTURE_TEXT_KIND, PictureKeys, PictureSource, run_picture_text_at};
+    use laftly_privacy::api::{NewContact, PhotoError, PhotoSeal, PictureText, PictureTextMedia};
+    use laftly_privacy::api::{store_contact, take_picture_text};
     use axum::body::Body;
     use axum::http::{Request, StatusCode};
     use base64::Engine as _;
@@ -727,7 +727,7 @@ mod picture_regression {
 
     /// The task's stand-in keys over a fresh temporary store.
     fn picture_keys(test: u32) -> Arc<PictureKeys<StandIn>> {
-        let root = std::env::temp_dir().join(format!("askhava-t998-{test}-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("laftly-t998-{test}-{}", std::process::id()));
         let _fresh = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).expect("temporary directory");
         let key = SecretString::from(format!("1:{}", STANDARD.encode([5u8; 32])));
@@ -929,19 +929,19 @@ mod picture_regression {
         finish(&mut kit, id, 5).await;
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn caption_cannot_clarify(pool: PgPool) {
         cannot_clarify(pool, 731, "AC not cooling").await;
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn uncaptioned_picture_cannot_clarify(pool: PgPool) {
         cannot_clarify(pool, 733, "").await;
     }
 
     /// D-6434: under the SAFE hold a captioned picture is stored but clarifies nothing, and SAFE
     /// alone does not finish the wait (D-6583).
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn safe_hold_caption_cannot_clarify(pool: PgPool) {
         let mut kit = setup(&pool, 732).await;
         let id = waiting(&mut kit).await;
@@ -961,7 +961,7 @@ mod picture_regression {
 
     /// INT-044, D-6325 L01: a picture caption at the ZIP step still answers ZIP, so the next text
     /// answers the which-fits question rather than the ZIP question.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn zip_caption_still_answers_zip(pool: PgPool) {
         let mut kit = setup(&pool, 734).await;
         send(&mut kit, HVAC, 0).await;
@@ -1136,7 +1136,7 @@ async fn two_job_case(
     notice(db, id).await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn sms_two_job_precedence(mut db: Db) {
     setup(&mut db, &[(None, PART), (Some(COOLING), AC)]).await;
     for (n, order) in (1..).zip(ORDERS) {
@@ -1147,7 +1147,7 @@ async fn sms_two_job_precedence(mut db: Db) {
     }
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn web_two_job_precedence(mut db: Db) {
     setup(&mut db, &[(None, PART), (Some(COOLING), AC)]).await;
     for (n, order) in (61..).zip(ORDERS) {
@@ -1201,7 +1201,7 @@ async fn split_precedence(db: &mut PgConnection, channel: Channel, id: Uuid) {
     notice(db, id).await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn sms_split_before_wait(mut db: Db) {
     setup(&mut db, &[(None, PART), (Some(COOLING), AC)]).await;
     let c = 0x0555_0951;
@@ -1210,7 +1210,7 @@ async fn sms_split_before_wait(mut db: Db) {
     split_precedence(&mut db, Channel::Sms(c), id).await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn web_split_before_wait(mut db: Db) {
     setup(&mut db, &[(None, PART), (Some(COOLING), AC)]).await;
     let ids = web_request(&mut db, 65, DOOR_WORDS).await;
@@ -1218,7 +1218,7 @@ async fn web_split_before_wait(mut db: Db) {
 }
 
 /// INT-032: a non-command page turn after the offer consumes it, just as a carrier reply does.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn web_split_after_intervening_turn_opens_nothing(mut db: Db) {
     setup(&mut db, &[(None, PART), (Some(COOLING), AC)]).await;
     let ids = web_request(&mut db, 66, DOOR_WORDS).await;

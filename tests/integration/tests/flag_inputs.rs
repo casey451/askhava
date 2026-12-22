@@ -6,19 +6,19 @@
 //! writes one row and queues one step. Every move is planted in the past and no clock advances,
 //! since the audit row's `at` is the database's `now()`. Fake IDs, codes, names and numbers only.
 
-use askhava_core::api::Guarded;
-use askhava_intake::api::rules::{Inbound as Words, Settings};
-use askhava_intake::api::{
+use laftly_core::api::Guarded;
+use laftly_intake::api::rules::{Inbound as Words, Settings};
+use laftly_intake::api::{
     JobStart, Opened, Reply, TextIn, begin_job, receive_reply, receive_text,
 };
-use askhava_jobs::api::rules::{CheckIn, Contact};
-use askhava_jobs::api::{
+use laftly_jobs::api::rules::{CheckIn, Contact};
+use laftly_jobs::api::{
     Answer, CHECK_IN_ANSWER, ConnectedAnswers, Inbound, JobStatus, answer_check_in,
     connected_answers, move_to,
 };
-use askhava_ops::api::Actor;
-use askhava_picks::api::{ContactChoice, record_contact_choice};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
+use laftly_ops::api::Actor;
+use laftly_picks::api::{ContactChoice, record_contact_choice};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
@@ -93,7 +93,7 @@ async fn read(
 
 /// TD-OPS-08 (OPS-031, D-4037): of one row of each day-3 and day-14 answer, only `day3_no` and
 /// `day3_other` count; a job connected in another month, or not passed, does not.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_08_only_day3_no_and_other_count_in_the_month(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let mut jobs = Vec::new();
@@ -115,7 +115,7 @@ async fn td_ops_08_only_day3_no_and_other_count_in_the_month(pool: PgPool) {
 }
 
 /// TD-OPS-08 (OPS-031, D-251): 31 NO-or-OTHER of 100 connected jobs is over 30%; 30 of 100 is not.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_08_thirty_one_percent_is_over_thirty_and_thirty_is_not(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     for (answers, over) in [(31, true), (30, false)] {
@@ -136,7 +136,7 @@ async fn td_ops_08_thirty_one_percent_is_over_thirty_and_thirty_is_not(pool: PgP
 /// TD-OPS-08 (OPS-031, D-4053): a row counts only for its own connection. Job `a` connects March
 /// 30, is reopened April 2 with no row, connects April 4 and answers OTHER April 8; job `b`
 /// answers NO April 1 to its March 30 connection and reconnects April 4 with no answer.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_08_an_answer_counts_for_its_own_connection_only(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let moves = [
@@ -159,7 +159,7 @@ async fn td_ops_08_an_answer_counts_for_its_own_connection_only(pool: PgPool) {
 
 /// TD-OPS-08 (OPS-031, D-3881): an applied check-in answer writes one `jobs.check_in_answer`
 /// row in its transaction; a repeated answer, the job having moved on, writes none.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_08_one_answer_writes_one_row_and_a_repeat_none(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let connected = Timestamp::now() - SignedDuration::from_hours(4 * 24);
@@ -202,7 +202,7 @@ async fn walk_to_connected(db: &mut PgConnection, job: Uuid, at: Timestamp) {
 
 fn vault() -> Vault {
     let key = |byte: u8| format!("1:{}", STANDARD.encode([byte; 32]));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x5a).into(), &key(0x6a).into(), &url).expect("vault")
 }
 
@@ -253,7 +253,7 @@ async fn email_contact_job(db: &mut PgConnection, connected: Timestamp) -> (Uuid
         panic!("a new job");
     };
     walk_to_connected(db, id, connected).await;
-    let business = askhava_businesses::api::create(db, false, at)
+    let business = laftly_businesses::api::create(db, false, at)
         .await
         .expect("business");
     let pick: Uuid = sqlx::query_scalar("INSERT INTO picks.pick (job_id, business_id, quote_number, channel, status, picked_at) VALUES ($1, $2, 1, 'page', 'paid', $3) RETURNING id")
@@ -267,7 +267,7 @@ async fn email_contact_job(db: &mut PgConnection, connected: Timestamp) -> (Uuid
 /// TD-OPS-08 (OPS-031, FEE-035, D-4053): her texted day-3 NO under an email contact choice writes
 /// one `day3_no` row and queues one `day3_no` step; a second NO adds neither; the job stays
 /// Connected and counts as NO-or-OTHER for its connection; no contact ID is in the result.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_08_a_texted_email_contact_day3_no_is_recorded_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let connected = Timestamp::now() - SignedDuration::from_hours(4 * 24);
@@ -281,7 +281,7 @@ async fn td_ops_08_a_texted_email_contact_day3_no_is_recorded_once(pool: PgPool)
             .fetch_one(&mut *db).await.expect("steps");
         assert_eq!(steps, 1);
     }
-    let status = askhava_jobs::api::current(&mut db, id)
+    let status = laftly_jobs::api::current(&mut db, id)
         .await
         .expect("job")
         .status;

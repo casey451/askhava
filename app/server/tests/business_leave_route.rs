@@ -16,37 +16,37 @@ use std::collections::BTreeSet;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_adapters::api::{
+use laftly_adapters::api::{
     AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter, StripeCardDetach,
 };
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     AccountStatus, Acting, Business, Checks, Event, JobTypeChoice, PAUSE_ASK_AFTER_DAYS, Roles,
     add_member, add_owner, apply, business, create, job_types, pause_ask_due, pause_self,
     reason_asked, record_session_step_up, towns,
 };
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::{MIGRATOR, SystemClock, unfinished};
-use askhava_jobs::api::{JobStatus, TEXT_KIND, create as create_job, move_to, record_job_facts};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_ops::api::Actor;
-use askhava_payments::api::{
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::{MIGRATOR, SystemClock, unfinished};
+use laftly_jobs::api::{JobStatus, TEXT_KIND, create as create_job, move_to, record_job_facts};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_ops::api::Actor;
+use laftly_payments::api::{
     BusinessId, EntryKind, LedgerEntry, LedgerTotals, NewEntry, SavedCard, ensure_customer,
     ledger_append, ledger_totals, save_card, saved_card_of,
 };
-use askhava_picks::api::{
+use laftly_picks::api::{
     PICK_LAPSED_TEMPLATE, PICK_MOVED_TEMPLATE, PagePick, bind_backup, choose_backup, page_pick,
     waiting_picks_of,
 };
-use askhava_portals::api::{
+use laftly_portals::api::{
     CookieJar, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn, SignInAddress, SignInMail,
     csrf_token, current_session, ensure_pre_session, signin_post, signin_request,
 };
-use askhava_quotes::api::{
+use laftly_quotes::api::{
     CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, page_quotes,
     parse_quote, send_cards, submit_quote,
 };
-use askhava_server::business_leave_routes::ServedDetach;
-use askhava_server::{Hooks, RouterParts, build_router};
+use laftly_server::business_leave_routes::ServedDetach;
+use laftly_server::{Hooks, RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -58,7 +58,7 @@ use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const BROWSER: [u8; 32] = [7; 32];
 const CARDS: [&str; 2] = ["pm_FakeT734a", "pm_FakeT734b"];
 const LEAVE: &str = "/b/leave";
@@ -504,7 +504,7 @@ async fn td_biz_62_the_owner_leaves_with_a_reason(pool: PgPool) {
     assert_eq!((left.status, left.no_store), (200, true), "{}", left.text);
     assert!(left.text.contains("You've left"), "{}", left.text);
     let cleared = left.set_cookies.iter().any(|c| {
-        c.starts_with("__Host-askhava-session=;") && c.contains("Max-Age=0") && c.contains("Secure")
+        c.starts_with("__Host-laftly-session=;") && c.contains("Max-Age=0") && c.contains("Secure")
     });
     assert!(cleared, "{:?}", left.set_cookies);
     let detached = seen.lock().unwrap_or_else(PoisonError::into_inner).clone();

@@ -1,8 +1,8 @@
 //! The pure Confirm-window rules (TD-PICK-09, TD-PICK-15, TD-JOB-03, TD-PICK-33, TD-PICK-28;
 //! PICK-019, PICK-020, PICK-033, PICK-034, PICK-035, PICK-037). Fake job numbers and links only.
 
-use askhava_licensing::api::LookupOutcome;
-use askhava_messaging::api::{Language, Registry};
+use laftly_licensing::api::LookupOutcome;
+use laftly_messaging::api::{Language, Registry};
 use jiff::Timestamp;
 
 use crate::confirm::{
@@ -11,8 +11,8 @@ use crate::confirm::{
     business_reply, confirm_by, fee_line, license_at_pick, read_business_word,
 };
 use crate::status::{confirm_backstop_minutes, pick_lost};
-use askhava_core::api::{SettingsError, brand};
-use askhava_jobs::api::JobStatus;
+use laftly_core::api::{SettingsError, brand};
+use laftly_jobs::api::JobStatus;
 
 /// The English fee line, which every caller in these tests has.
 fn en(fee_cents: i64, basis: Option<FeeBasis>) -> String {
@@ -21,7 +21,7 @@ fn en(fee_cents: i64, basis: Option<FeeBasis>) -> String {
 
 fn window(value: &str) -> Result<ConfirmSettings, SettingsError> {
     ConfirmSettings::from_pairs([
-        ("ASKHAVA_OTHER".to_owned(), "9".to_owned()),
+        ("LAFTLY_OTHER".to_owned(), "9".to_owned()),
         (WINDOW_KEY.to_owned(), value.to_owned()),
     ])
 }
@@ -50,7 +50,7 @@ fn td_pick_09_window_counts_business_hours_and_is_a_setting() {
     assert_eq!(confirm_by(az(9, 9, 0), four), az(9, 13, 0));
 }
 
-/// TD-PICK-09 (PICK-019, D-345, D-1503): the window is the `ASKHAVA_PICK_CONFIRM_WINDOW_MINUTES`
+/// TD-PICK-09 (PICK-019, D-345, D-1503): the window is the `LAFTLY_PICK_CONFIRM_WINDOW_MINUTES`
 /// setting, 240 when absent or empty; a value that is not 1 to 3,600 stops startup naming only the
 /// key; `jobs`' backstop length is read from `jobs`, not copied.
 #[test]

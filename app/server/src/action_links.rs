@@ -78,21 +78,21 @@ use std::io;
 use std::net::IpAddr;
 use std::sync::Arc;
 
-use askhava_adapters::api::{TwilioConfig, twilio_clients};
+use laftly_adapters::api::{TwilioConfig, twilio_clients};
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Acting, BusinessesError, Roles, TeamError, approve_phone, capabilities, pause_self,
     resume_self, set_away, set_busy, sign_in_lines, waiting_phones,
 };
-use askhava_calls::api::{LinkAction, link_by_action};
-use askhava_core::api::{Clock, Environment, Settings, SystemClock, arizona_time};
-use askhava_intake::api::Admission;
-use askhava_jobs::api::{job_facts, job_number};
-use askhava_payments::api::{JobCodes, JobFeeFacts, receipt_for, resolve_fee_facts};
-use askhava_picks::api::{
+use laftly_calls::api::{LinkAction, link_by_action};
+use laftly_core::api::{Clock, Environment, Settings, SystemClock, arizona_time};
+use laftly_intake::api::Admission;
+use laftly_jobs::api::{job_facts, job_number};
+use laftly_payments::api::{JobCodes, JobFeeFacts, receipt_for, resolve_fee_facts};
+use laftly_picks::api::{
     HoldAsk, PicksError, TimeRefusal, WindowRules, away_for, hold_allowed, hold_ask, hold_pick,
 };
-use askhava_portals::api::{
+use laftly_portals::api::{
     ACTION_ROUTE, ActionFacts, ActionGrant, ActionKind, ActionLinkError, ActionTarget, AwayForm,
     BUSINESS_STEP_UP_ROUTE, ChargeAsked, CookieJar, CsrfField, CsrfForm, FactsForm, LargestWarning,
     NotAFitChoice, PriceForm, QuoteFormFacts, SIGNIN_ROUTE, UseBy, WHY_CHARGED_ROUTE, WebSecurity,
@@ -102,16 +102,16 @@ use askhava_portals::api::{
     parse_facts, prefill, quote_form_page_with_answers, quote_link_target, refuse_cross_site,
     require_step_up, security_event_client, session_may, use_action_link,
 };
-use askhava_portals::api::{
+use laftly_portals::api::{
     CodeAddress, CodeCheck, CodeFuture, CodeSent, CodeStep, CodeTo, ConfirmCodeProof, ConfirmCodes,
     PortalsError, VERIFY_DAILY_THRESHOLD, check_link_code, confirm_code_needed,
     confirm_link_code_page, confirm_link_session, consume_confirm_link_code, send_link_code,
 };
-use askhava_portals::api::{JobPageLinks, no_store};
-use askhava_portals::api::{SensitiveChange, StepUpError};
-use askhava_portals::api::{action_done_page, used_action_link};
-use askhava_privacy::api::{BusinessPurpose, Vault, read_business_mailbox, read_staff_phone};
-use askhava_quotes::api::{
+use laftly_portals::api::{JobPageLinks, no_store};
+use laftly_portals::api::{SensitiveChange, StepUpError};
+use laftly_portals::api::{action_done_page, used_action_link};
+use laftly_privacy::api::{BusinessPurpose, Vault, read_business_mailbox, read_staff_phone};
+use laftly_quotes::api::{
     Bounce, NoteProblem, PageParts, Price, PriceFields, PriceProblem, QuoteForm, QuoteRules,
     Submitted, check_note, job_page, last_facts, parse_price, parse_quote, quote_rules,
     record_note_returned, sent_card, submit_quote_with_facts,
@@ -937,12 +937,12 @@ impl CodeAddress for LinkCodeAddress {
 
 /// SEC-004, D-3889: the Confirm link's codes `main` passes to
 /// `RouterParts::with_confirm_link_codes`: the Twilio Verify client, the vault and
-/// `ASKHAVA_ID_SECRET` from `pairs`, with `NoVerify` (every send and check fails) in dev and CI
+/// `LAFTLY_ID_SECRET` from `pairs`, with `NoVerify` (every send and check fails) in dev and CI
 /// without Twilio settings.
 ///
 /// # Errors
 ///
-/// A missing `ASKHAVA_ID_SECRET`, missing or bad Twilio settings in the test or live project, or
+/// A missing `LAFTLY_ID_SECRET`, missing or bad Twilio settings in the test or live project, or
 /// a bad vault key pair. Never a value.
 pub fn confirm_link_codes<I>(settings: &Settings, pairs: I) -> io::Result<LinkCodes>
 where
@@ -951,9 +951,9 @@ where
     let pairs: Vec<(String, String)> = pairs.into_iter().collect();
     let secret = pairs
         .iter()
-        .find(|(k, v)| k == "ASKHAVA_ID_SECRET" && !v.trim().is_empty())
+        .find(|(k, v)| k == "LAFTLY_ID_SECRET" && !v.trim().is_empty())
         .map(|(_, v)| SecretString::from(v.trim().to_owned()))
-        .ok_or_else(|| io::Error::other("missing ASKHAVA_ID_SECRET"))?;
+        .ok_or_else(|| io::Error::other("missing LAFTLY_ID_SECRET"))?;
     let vault = crate::vault_from(settings, pairs.clone())?.map(Arc::new);
     let verify = match TwilioConfig::from_settings(settings, pairs) {
         Ok(config) => {
@@ -1466,7 +1466,7 @@ async fn send_quote(
     }
     let mut tx = links.pool.begin().await.map_err(failed)?;
     // BIZ-051: departure locks the business before ending action links.
-    if !askhava_businesses::api::lock_business_not_left(&mut tx, business)
+    if !laftly_businesses::api::lock_business_not_left(&mut tx, business)
         .await
         .map_err(failed)?
     {
@@ -1520,7 +1520,7 @@ async fn note_returned(links: &Links, link: JobLink, problems: &Problems) -> Res
 /// What the form shows again: the problems found and any largest-job warning.
 #[derive(Default)]
 struct Problems {
-    facts: Vec<askhava_portals::api::FactProblem>,
+    facts: Vec<laftly_portals::api::FactProblem>,
     price: Option<PriceProblem>,
     note: Option<NoteProblem>,
     warning: Option<LargestWarning>,
@@ -1528,7 +1528,7 @@ struct Problems {
 
 /// A checked post: ready to store, or the form again.
 enum Checked {
-    Ready(askhava_quotes::api::Quote, askhava_quotes::api::QuoteFacts),
+    Ready(laftly_quotes::api::Quote, laftly_quotes::api::QuoteFacts),
     Again(Problems),
 }
 
@@ -1576,7 +1576,7 @@ async fn checked(
 async fn largest_warning(
     tx: &mut PgConnection,
     business: Uuid,
-    price: &askhava_quotes::api::Price,
+    price: &laftly_quotes::api::Price,
     posted: &Posted,
 ) -> Result<Option<LargestWarning>, Stop> {
     let stored = capabilities(tx, &[business]).await.map_err(failed)?;
@@ -1652,8 +1652,8 @@ mod real_time_tests {
 
     use std::sync::Arc;
 
-    use askhava_businesses::api::{add_owner, create};
-    use askhava_portals::api::{ActionTarget, mint_action_link};
+    use laftly_businesses::api::{add_owner, create};
+    use laftly_portals::api::{ActionTarget, mint_action_link};
     use jiff::SignedDuration;
     use secrecy::ExposeSecret;
 
@@ -1711,7 +1711,7 @@ mod real_time_tests {
 
     /// SEC-004, SEC-025: a session started at real time is still read on a clock whose `now()`
     /// is past its end, so an unknown session link is the not-found answer, never signed out.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn a_session_issued_at_real_time_is_still_accepted(pool: PgPool) {
         let jar = signed_in(&pool, Timestamp::now()).await;
         let clock: Arc<dyn Clock> = Arc::new(Ahead);

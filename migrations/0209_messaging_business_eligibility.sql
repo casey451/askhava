@@ -20,5 +20,5 @@ CREATE TABLE messaging.business_eligibility (
   filed_at timestamptz NOT NULL
 );
 
-GRANT SELECT, INSERT ON messaging.business_eligibility TO askhava_app;
-REVOKE UPDATE, DELETE, TRUNCATE ON messaging.business_eligibility FROM askhava_app;
+GRANT SELECT, INSERT ON messaging.business_eligibility TO laftly_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON messaging.business_eligibility FROM laftly_app;

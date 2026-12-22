@@ -9,12 +9,12 @@
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_core::api::{MIGRATOR, brand};
-use askhava_portals::api::{
+use laftly_core::api::{MIGRATOR, brand};
+use laftly_portals::api::{
     CookieJar, OwnerAuth, SecondFactor, bootstrap_owner, csrf_token, finish_passkey_registration,
     owner_principal, owner_sign_in, passkey_registration_options, passkey_sign_in_options,
 };
-use askhava_server::{RouterParts, build_router};
+use laftly_server::{RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -189,8 +189,8 @@ async fn send(
     let mut request = Request::builder()
         .method(method)
         .uri(path)
-        .header(header::HOST, "askhava.test")
-        .header(header::ORIGIN, "https://askhava.test")
+        .header(header::HOST, "laftly.test")
+        .header(header::ORIGIN, "https://laftly.test")
         .header("sec-fetch-site", "same-origin")
         .header(header::COOKIE, cookies.join("; "))
         .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
@@ -398,7 +398,7 @@ async fn td_sec_75_step_up_tries_past_the_limit_end_the_session(pool: PgPool) {
     assert_eq!(sixth.status, 401, "past the limit: {}", sixth.text);
     assert!(sixth.text.contains("href=\"/owner/sign-in\""));
     assert_eq!(
-        sixth.set.get("__Host-askhava-session").map(String::as_str),
+        sixth.set.get("__Host-laftly-session").map(String::as_str),
         Some("")
     );
     assert_eq!(auth_failures(&w), 5, "the code was not checked");
@@ -440,7 +440,7 @@ async fn td_sec_75_junk_passwords_never_lock_the_passkey_path(pool: PgPool) {
     assert!(
         passkey
             .set
-            .get("__Host-askhava-session")
+            .get("__Host-laftly-session")
             .is_some_and(|v| !v.is_empty())
     );
 }
@@ -456,7 +456,7 @@ async fn td_sec_75_a_failed_assertion_checks_no_password(pool: PgPool) {
     let checks = password_checks(&w);
     let spoilt = passkey_sign_in(&w, &jar, v4(50), true).await;
     assert_eq!(spoilt.status, 401, "a spoilt assertion signs no one in");
-    assert!(!spoilt.set.contains_key("__Host-askhava-session"));
+    assert!(!spoilt.set.contains_key("__Host-laftly-session"));
     for n in 1..20u8 {
         let fields = format!(
             "&password={}&challenge={}&passkey=x",

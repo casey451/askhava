@@ -40,13 +40,13 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use askhava_adapters::api::{Delivery, TwilioVerify, WebhookVendor, verify_webhook};
-use askhava_businesses::api::{add_owner, create as create_business};
-use askhava_core::api::{IdSecret, ManualClock};
-use askhava_jobs::api::quote_token::issue;
-use askhava_jobs::api::{JobStatus, create, job_number, move_to};
-use askhava_ops::api::Actor as AuditActor;
-use askhava_portals::api::{
+use laftly_adapters::api::{Delivery, TwilioVerify, WebhookVendor, verify_webhook};
+use laftly_businesses::api::{add_owner, create as create_business};
+use laftly_core::api::{IdSecret, ManualClock};
+use laftly_jobs::api::quote_token::issue;
+use laftly_jobs::api::{JobStatus, create, job_number, move_to};
+use laftly_ops::api::Actor as AuditActor;
+use laftly_portals::api::{
     CODE_SEND_ROUTE, CookieJar, EMAIL_CHECK_ROUTE, EMAIL_RESEND_ROUTE, IDENTITY_CHECK_ROUTE,
     LETTER_ROUTE, NUMBER_OLD_ROUTE, Need, Realm, SERVICE_AREA_ROUTE, SIGNUP_FORM_ROUTE,
     SIGNUP_ROUTE, business_principal, channel_choices, checkin_routes, csrf_token, current_session,
@@ -61,7 +61,7 @@ use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 /// A well-formed link token no job was ever given.
 const UNISSUED: &str = "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f";
 /// A valid answer code of the emailed check-in, filling `/c/{token}/{answer}` (TXT-034, D-2429).
@@ -696,7 +696,7 @@ fn td_biz_31_no_service_worker_manifest_or_push() {
 
 /// TD-SEC-01 (SEC-004 to SEC-006, SEC-008, SEC-019): every route of the table by every actor gets
 /// exactly its expected allow or deny, and homeowner A's token never reads B's job.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_01_every_route_by_every_actor(pool: PgPool) {
     let w = world(&pool).await;
     for (path, (methods, site)) in routes() {
@@ -729,7 +729,7 @@ async fn td_sec_01_every_route_by_every_actor(pool: PgPool) {
 /// SEC-048 (TD-SEC-01, D-1946): every refused request to a served route, a cross-site post or a
 /// wrong CSRF token, by every actor, is a 403 and one `csrf_rejected` event with the route
 /// template (never the path or its token), the request ID and the actor's session ID.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn sec_048_every_refusal_is_a_security_event(pool: PgPool) {
     let w = world(&pool).await;
     let posts = routes().into_iter().filter(|(path, (methods, site))| {

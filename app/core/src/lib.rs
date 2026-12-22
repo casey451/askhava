@@ -1,4 +1,4 @@
-//! The shared kernel (`askhava-core`, D-090; SEC-029).
+//! The shared kernel (`laftly-core`, D-090; SEC-029).
 //!
 //! Every module needs settings, the database pool, the clock, derived IDs,
 //! the task queue, rate limits and the one text normalization every screen

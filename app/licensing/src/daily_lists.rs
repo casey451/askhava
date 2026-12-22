@@ -33,8 +33,8 @@
 use std::future::Future;
 use std::ops::RangeInclusive;
 
-use askhava_adapters::api::LicenseSource;
-use askhava_core::api::{Claimed, HandlerError, NewTask, SettingsError, due_or_running, enqueue};
+use laftly_adapters::api::LicenseSource;
+use laftly_core::api::{Claimed, HandlerError, NewTask, SettingsError, due_or_running, enqueue};
 use jiff::civil::Date;
 use jiff::tz::{TimeZone, offset};
 use jiff::{SignedDuration, Timestamp};
@@ -56,11 +56,11 @@ pub const DAILY_LISTS_KIND: &str = "licensing.daily_lists";
 /// LIC-007, L-1988: recover one active business check independently of the list schedule.
 pub const ACTIVE_CHECK_KIND: &str = "licensing.retry_active_check";
 /// The Arizona hour the daily run is due, 0 to 23 (default 6, before `businesses`' 7 a.m. re-apply).
-pub const LIST_HOUR_KEY: &str = "ASKHAVA_LICENSE_LIST_HOUR";
+pub const LIST_HOUR_KEY: &str = "LAFTLY_LICENSE_LIST_HOUR";
 /// Minutes between runs while a list fails, 5 to 720 (default 60, LIC-039).
-pub const LIST_RETRY_KEY: &str = "ASKHAVA_LICENSE_LIST_RETRY_MINUTES";
+pub const LIST_RETRY_KEY: &str = "LAFTLY_LICENSE_LIST_RETRY_MINUTES";
 /// The most live lookups one failing run makes, 1 to 1,000 (default 50, LIC-039).
-pub const LOOKUP_BATCH_KEY: &str = "ASKHAVA_LICENSE_LOOKUP_BATCH";
+pub const LOOKUP_BATCH_KEY: &str = "LAFTLY_LICENSE_LOOKUP_BATCH";
 /// The handler's failure sentences (D-491).
 const FAILED: HandlerError = HandlerError("the daily license list database call failed");
 const BAD_PAYLOAD: HandlerError = HandlerError("the daily license list task names no list");

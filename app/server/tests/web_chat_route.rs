@@ -10,9 +10,9 @@
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_core::api::MIGRATOR;
-use askhava_messaging::api::{Audience, SendingNumber, switch_off, switch_on};
-use askhava_server::{RouterParts, build_router, chat_codes::with_live_texting};
+use laftly_core::api::MIGRATOR;
+use laftly_messaging::api::{Audience, SendingNumber, switch_off, switch_on};
+use laftly_server::{RouterParts, build_router, chat_codes::with_live_texting};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -22,9 +22,9 @@ use sqlx::PgPool;
 use sqlx::types::Uuid;
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const PATH: &str = "/request";
-const PRE: &str = "__Host-askhava-pre";
+const PRE: &str = "__Host-laftly-pre";
 /// A 32-hex chat key, not all zeros, and a fake PRIV-008 message ID.
 const CHAT: &str = "0123456789abcdef0123456789abcdef";
 const MESSAGE: &str = "00000000-0000-4000-8000-000000000072";
@@ -180,7 +180,7 @@ async fn td_sec_72_page_sets_cookie_token_and_age_line(pool: PgPool) {
     assert!(page.no_store, "the page is no-store");
     assert_eq!(token.len(), 64, "a 64-hex token");
     assert!(token.bytes().all(|b| b.is_ascii_hexdigit()), "hex token");
-    let brand = askhava_core::api::brand().display_name();
+    let brand = laftly_core::api::brand().display_name();
     let line = format!("<p>You must be 18 or older to use {brand}.</p>");
     let at = page.text.find(&line).expect("the 18-or-older line");
     let form = page.text.find("<form").expect("the chat form");

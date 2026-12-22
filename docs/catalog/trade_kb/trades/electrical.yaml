@@ -1,12 +1,12 @@
-# Ask Hava trade knowledge file: electrical
+# Laftly trade knowledge file: electrical
 # Schema: foundation/schema.yaml (v2). Items marked [judgment] are not from a cited source;
-# [unverified] = could not confirm in an official source. Ask Hava never diagnoses, prices, recommends or supervises work.
+# [unverified] = could not confirm in an official source. Laftly never diagnoses, prices, recommends or supervises work.
 trade: electrical
 display_name: Electrical (panels, outlets, wiring, lighting)
 summary: 'Home electrical work on the owner''s side of the meter: outlets, switches, GFCI/AFCI, lights and fans,
   breakers tripping, partial power loss, panel upgrades and change-outs, sub-panels, new circuits (AC, spa, shop,
   EV), rewires, smoke alarms (hardwired) and outdoor lighting. UniSource Energy Services owns the meter and the
-  line to the house; Ask Hava routes outages and downed lines to UniSource and 911 [S24][S25]. Ask Hava learns what
+  line to the house; Laftly routes outages and downed lines to UniSource and 911 [S24][S25]. Laftly learns what
   is happening, how much of the home is affected, the panel brand from a photo and the home''s age, then writes
   a card. It never says what failed, that a panel is unsafe, or that work is needed. Licensed work is ROC R-11 Electrical
   / CR-11 [S2][S3]. Panel change-outs, electrical updates and rewires need an LHC permit [S17]. Hardwired or interconnected
@@ -575,7 +575,7 @@ test_messages:
   emergency: 'no'
   first_question_id: null
   ideal_first_question: Can you send a photo of the panel with the door open and the label inside the door?
-  note: Do not repeat 'replace' as Ask Hava's view.
+  note: Do not repeat 'replace' as Laftly's view.
 - id: electrical_t05
   message: se bota el breaker cuando prendo el microondas
   trade: electrical

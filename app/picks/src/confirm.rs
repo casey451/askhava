@@ -19,15 +19,15 @@
 //! T157 added [`refused_at_confirm`]: a Confirm refused by the re-check ends the pick and moves
 //! it at once to the homeowner's backup (PICK-020, PICK-047, D-400).
 
-use askhava_adapters::api::LicenseSource;
-use askhava_businesses::api::{AccountStatus, Roles};
-use askhava_core::api::SettingsError;
-use askhava_core::api::{add_business_minutes, is_business_hours};
-use askhava_licensing::api::{
+use laftly_adapters::api::LicenseSource;
+use laftly_businesses::api::{AccountStatus, Roles};
+use laftly_core::api::SettingsError;
+use laftly_core::api::{add_business_minutes, is_business_hours};
+use laftly_licensing::api::{
     Freshness, LookupOutcome, arizona_day, end_date_pauses, lookup_at_pick, roc_check_allows_card,
 };
-use askhava_messaging::api::Language;
-use askhava_ops::api::Actor;
+use laftly_messaging::api::Language;
+use laftly_ops::api::Actor;
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
 use sqlx::PgConnection;
@@ -51,7 +51,7 @@ pub const FEE_REPLY_TEMPLATE: &str = "pick_fee_reply";
 pub const EXPIRED_TEMPLATE: &str = "pick_expired";
 
 /// The setting that sets [`ConfirmSettings::window_minutes`] (PICK-019, D-345, D-1503).
-pub const WINDOW_KEY: &str = "ASKHAVA_PICK_CONFIRM_WINDOW_MINUTES";
+pub const WINDOW_KEY: &str = "LAFTLY_PICK_CONFIRM_WINDOW_MINUTES";
 /// The longest window the setting accepts: five Arizona business days of 12 hours.
 const WINDOW_MAX: u32 = 5 * 12 * 60;
 
@@ -75,7 +75,7 @@ impl Default for ConfirmSettings {
 }
 
 impl ConfirmSettings {
-    /// PICK-019, D-345, D-1503: reads [`WINDOW_KEY`] from the process's `ASKHAVA_*` pairs, so the
+    /// PICK-019, D-345, D-1503: reads [`WINDOW_KEY`] from the process's `LAFTLY_*` pairs, so the
     /// worker's pick notice and the window's real deadline use one value; absent or empty keeps
     /// the default of 240. Every other key is ignored (`Settings::from_pairs` checks the names).
     ///

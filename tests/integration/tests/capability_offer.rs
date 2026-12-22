@@ -13,18 +13,18 @@
 
 use std::collections::BTreeSet;
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Capability, CapabilityAnswers, JobTypeChoice, Known, LargestJob, TradeOffer, checklist_offer,
     create, job_types, offer_for, pre_ticked, reapply_license, save_capability,
     stored_category_list, stored_enabled,
 };
-use askhava_catalog::api::{Catalog, load, parse, set_category_enabled};
-use askhava_integration::set_app_role;
-use askhava_licensing::api::{
+use laftly_catalog::api::{Catalog, load, parse, set_category_enabled};
+use laftly_integration::set_app_role;
+use laftly_licensing::api::{
     Agency, CityRecord, ClassMap, PestAttestation, import_city_list, import_roc_list,
     record_agency_license, record_pest_attestation,
 };
-use askhava_ops::api::Actor;
+use laftly_ops::api::Actor;
 use jiff::Timestamp;
 use jiff::civil::date;
 use sqlx::PgConnection;
@@ -54,7 +54,7 @@ fn now() -> Timestamp {
 /// An app-role connection on a database with the catalog and the day's lists stored.
 async fn app(pool: &sqlx::PgPool) -> sqlx::pool::PoolConnection<sqlx::Postgres> {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     load(&mut conn, &catalog()).await.expect("catalog stored");
     import_roc_list(&mut conn, date(2026, 11, 10), ROC)
         .await
@@ -154,7 +154,7 @@ async fn pre_ticks_and_stores(
 
 /// TD-BIZ-46 (LIC-015, LIC-016, BIZ-049, LIC-027): a septage hauler and a certified inspector get
 /// their category's job types pre-ticked, and saving stores them.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_46_agency_licensees_get_their_job_types(pool: sqlx::PgPool) {
     let mut conn = app(&pool).await;
     let hauler = business(&mut conn, &["septic_pumping"]).await;
@@ -185,7 +185,7 @@ async fn td_biz_46_agency_licensees_get_their_job_types(pool: sqlx::PgPool) {
 /// TD-BIZ-46 (LIC-012, LIC-047, D-5216): a pest attester gets general pest service and scorpions
 /// pre-ticked; termites and the termite report for a sale or loan only with the wood-destroying
 /// organism record category.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_46_pest_attester_gets_its_record_categories(pool: sqlx::PgPool) {
     let mut conn = app(&pool).await;
     let plain = business(&mut conn, &["pest_control"]).await;
@@ -212,7 +212,7 @@ async fn td_biz_46_pest_attester_gets_its_record_categories(pool: sqlx::PgPool) 
 
 /// TD-BIZ-46 (LIC-014, LIC-019, M05, M09): a city-list handyman gets faucet replacement and
 /// camera install unticked, never gas work and nothing pre-ticked; saving them stores them.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_46_city_list_handyman_gets_handyman_extras(pool: sqlx::PgPool) {
     let mut conn = app(&pool).await;
     let id = business(&mut conn, &["handyman"]).await;
@@ -243,7 +243,7 @@ async fn td_biz_46_city_list_handyman_gets_handyman_extras(pool: sqlx::PgPool) {
 
 /// TD-BIZ-46 (BIZ-049, LIC-043): an R-37 business's offer is the classes-only offer less the
 /// handyman trade; an R-11 business is not offered the handyman trade.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_46_roc_offers_are_unchanged_but_for_handyman(pool: sqlx::PgPool) {
     let mut conn = app(&pool).await;
     let plumber = business(&mut conn, &["plumbing_repair"]).await;
@@ -266,7 +266,7 @@ async fn td_biz_46_roc_offers_are_unchanged_but_for_handyman(pool: sqlx::PgPool)
 
 /// TD-BIZ-46 (LIC-011, BIZ-049): a city-list business with no license gets no pre-ticked row,
 /// only no-license extras, and no handyman trade.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_46_city_list_business_gets_nothing_pre_ticked(pool: sqlx::PgPool) {
     let mut conn = app(&pool).await;
     let id = business(&mut conn, &["window_cleaning"]).await;
@@ -300,7 +300,7 @@ async fn listed(conn: &mut PgConnection) -> Vec<(String, &'static str)> {
 
 /// TD-LIC-27 (LIC-002, LIC-046, BIZ-021): a switched-off category leaves the sign-up list, the
 /// checklist and `reapply_license`'s offer; switched on again it comes back "Open now".
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_27_switched_off_category_leaves_every_offer(pool: sqlx::PgPool) {
     let mut conn = app(&pool).await;
     let id = business(&mut conn, &["electrical"]).await;
@@ -343,9 +343,9 @@ async fn td_lic_27_switched_off_category_leaves_every_offer(pool: sqlx::PgPool) 
 
 /// LIC-002, L-1403: a switch changed during link checks invalidates the entire
 /// selection, even with another open trade. File-only callers still see the file.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn signup_rechecks_choices_after_preflight(pool: sqlx::PgPool) {
-    use askhava_businesses::api::{
+    use laftly_businesses::api::{
         SignUpForm, SignupError, check_stored_signup, record_stored_signup, waitlisted,
     };
     use sqlx::Connection as _;

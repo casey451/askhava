@@ -9,10 +9,10 @@
 
 use std::sync::Arc;
 
-use askhava_core::api::{
+use laftly_core::api::{
     Clock, Environment, Lease, ManualClock, NewTask, Outcome, Registry, WorkerId, claim, enqueue,
 };
-use askhava_ops::api::{HEALTH_ALERT, alerts_to_push};
+use laftly_ops::api::{HEALTH_ALERT, alerts_to_push};
 use jiff::{SignedDuration, Timestamp};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -105,7 +105,7 @@ async fn keys(pool: &PgPool) -> Vec<String> {
 
 /// TD-OPS-44 (OPS-004, OPS-023): one failure raises none, the second in a row one High alert, a
 /// third nothing more, and a passing check clears it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_44_two_failed_checks_raise_one_high_alert_and_a_pass_clears_it(pool: PgPool) {
     let clock = clock();
     seed(&pool, &clock).await;
@@ -132,7 +132,7 @@ async fn td_ops_44_two_failed_checks_raise_one_high_alert_and_a_pass_clears_it(p
 }
 
 /// TD-OPS-44: failures with a pass between them are never two in a row; dev and ci raise nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_44_failures_not_in_a_row_and_dev_or_ci_raise_none(pool: PgPool) {
     let clock = clock();
     seed(&pool, &clock).await;
@@ -151,7 +151,7 @@ async fn td_ops_44_failures_not_in_a_row_and_dev_or_ci_raise_none(pool: PgPool) 
 
 /// D-4280: a second start-up in the same slot, before or after its run, queues no second run; the
 /// registered handler (test environment) queues the next slot with the check's result.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_44_a_second_start_up_in_the_slot_queues_no_second_run(pool: PgPool) {
     let clock = Arc::new(clock());
     let slot = clock.now().as_second() / SLOT_SECS;
@@ -193,7 +193,7 @@ async fn td_ops_44_a_second_start_up_in_the_slot_queues_no_second_run(pool: PgPo
 }
 
 /// D-4280: a run whose `now` is 1 second before its own slot's start still queues its slot plus 1.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_44_a_clock_behind_the_slot_still_moves_the_chain_on(pool: PgPool) {
     let start: Timestamp = START.parse().expect("time");
     let slot = start.as_second() / SLOT_SECS;
@@ -232,13 +232,13 @@ async fn health_pushes_at_15(pool: &PgPool, still_failing: bool) -> usize {
 
 /// TD-OPS-08's health case (OPS-023, OPS-029, D-218, D-220): failing at 0 and 5 minutes and passing
 /// at 10 gives no push (the alert was acknowledged automatically).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_08_a_health_check_passing_at_10_minutes_never_pushes(pool: PgPool) {
     assert_eq!(health_pushes_at_15(&pool, false).await, 0);
 }
 
 /// TD-OPS-08's health case: still failing at 15 minutes gives the push.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_08_a_health_check_still_failing_at_15_minutes_pushes(pool: PgPool) {
     assert_eq!(health_pushes_at_15(&pool, true).await, 1);
 }
@@ -272,19 +272,19 @@ async fn delayed_restart(pool: &PgPool, seed_first: bool) {
     assert!(open_alerts(pool, clock.now()).await.is_empty());
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn restart_before_overdue_check_preserves_the_chain(pool: PgPool) {
     delayed_restart(&pool, true).await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn restart_after_overdue_check_preserves_the_chain(pool: PgPool) {
     delayed_restart(&pool, false).await;
 }
 
 /// L-0065: the dead task keeps its dedupe key and the last failed observation.
 /// Concurrent starts in the dead slot and the next agree on a single replacement.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn restarting_a_dead_check_keeps_its_predecessor(pool: PgPool) {
     let clock = clock();
     seed(&pool, &clock).await;
@@ -331,11 +331,11 @@ async fn restarting_a_dead_check_keeps_its_predecessor(pool: PgPool) {
 /// A separate object store per test. A normal pass creates no objects.
 fn check_stream(
     clock: Arc<ManualClock>,
-) -> Arc<offdb_stream::OffDbStream<askhava_adapters::api::LocalStorage>> {
+) -> Arc<offdb_stream::OffDbStream<laftly_adapters::api::LocalStorage>> {
     let root = std::env::temp_dir().join(format!("health-{}", sqlx::types::Uuid::new_v4()));
     let base = format!("file://{}", root.display());
     Arc::new(offdb_stream::OffDbStream {
-        storage: askhava_adapters::api::LocalStorage::new(&base).expect("store"),
+        storage: laftly_adapters::api::LocalStorage::new(&base).expect("store"),
         id_secret: secrecy::SecretString::from("health-test-secret".to_owned()),
         clock,
         purge_root: Some(root),
@@ -345,7 +345,7 @@ fn check_stream(
 /// A fresh registry for each attempt prevents process memory from carrying a result.
 async fn observed_attempt(
     pool: &PgPool,
-    stream: &Arc<offdb_stream::OffDbStream<askhava_adapters::api::LocalStorage>>,
+    stream: &Arc<offdb_stream::OffDbStream<laftly_adapters::api::LocalStorage>>,
     stuck: bool,
 ) -> Outcome {
     let mut registry = Registry::new();
@@ -421,19 +421,19 @@ async fn recover_observation(pool: &PgPool, exhaust: bool) {
     std::fs::remove_dir_all(stream.purge_root.as_ref().expect("test directory")).expect("cleanup");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_retried_check_preserves_the_second_failed_observation(pool: PgPool) {
     recover_observation(&pool, false).await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_reseeded_check_recovers_the_dead_tasks_observation(pool: PgPool) {
     recover_observation(&pool, true).await;
 }
 
 /// A crash between successor commit and finish leaves an older task retryable.
 /// Replaying it after a healthy successor must not reopen the incident.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_committed_observation_cannot_reopen_a_cleared_incident(pool: PgPool) {
     let clock = Arc::new(clock());
     let stream = check_stream(clock.clone());

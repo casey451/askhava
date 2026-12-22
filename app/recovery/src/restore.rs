@@ -2,8 +2,8 @@
 //! D-4835; TD-OPS-22, TD-OPS-26).
 //!
 //! Each [`RESTORE_KIND`] run pipes a fresh `pg_dump -Fc` of the app database (the read-only
-//! `askhava_backup` role, before any encryption) into a database it creates on the separate
-//! throwaway PostgreSQL 16 service behind `ASKHAVA_RESTORE_ADMIN_URL`, never the live database:
+//! `laftly_backup` role, before any encryption) into a database it creates on the separate
+//! throwaway PostgreSQL 16 service behind `LAFTLY_RESTORE_ADMIN_URL`, never the live database:
 //! `scripts/bootstrap_roles.sql` first (embedded, piped into `psql`, no role password in its
 //! environment, so every role stays `NOLOGIN`), then `pg_restore --single-transaction`, then the
 //! ownership and append-only grant check, and the database is dropped whatever happened. It then
@@ -21,8 +21,8 @@ use std::str::FromStr;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use askhava_core::api::{Clock, Environment, HandlerError, NewTask, Registry, Settings, enqueue};
-use askhava_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
+use laftly_core::api::{Clock, Environment, HandlerError, NewTask, Registry, Settings, enqueue};
+use laftly_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use secrecy::{ExposeSecret, SecretString};
@@ -72,7 +72,7 @@ const DAY_SECS: i64 = 86_400;
 /// Why a test restore failed. No variant carries a URL, a password or a database message.
 #[derive(Debug, Clone, Copy, Error, PartialEq, Eq)]
 pub enum RestoreError {
-    /// `ASKHAVA_BACKUP_DATABASE_URL` or `ASKHAVA_RESTORE_ADMIN_URL` is missing or invalid.
+    /// `LAFTLY_BACKUP_DATABASE_URL` or `LAFTLY_RESTORE_ADMIN_URL` is missing or invalid.
     #[error("restore settings missing or invalid")]
     Settings,
     /// No PostgreSQL 16 `pg_dump`, `psql` or `pg_restore` on `PATH`, or one did not start.
@@ -87,10 +87,10 @@ pub enum RestoreError {
     /// `pg_dump` or `pg_restore --single-transaction` failed; nothing was left behind (OPS-051).
     #[error("pg_restore failed")]
     Restore,
-    /// A restored object is owned by a role other than `askhava_migrator` (OPS-051).
+    /// A restored object is owned by a role other than `laftly_migrator` (OPS-051).
     #[error("a restored object is not owned by the migration role")]
     Owner,
-    /// `askhava_app` holds `UPDATE` or `DELETE` on an append-only table (OPS-051).
+    /// `laftly_app` holds `UPDATE` or `DELETE` on an append-only table (OPS-051).
     #[error("the app role can change an append-only table")]
     Grant,
     /// The newest nightly export row is missing, failed, stale or incomplete (D-4835).
@@ -123,7 +123,7 @@ impl RestoreError {
     }
 }
 
-/// The test restore's two databases: the app database as the read-only `askhava_backup` role, and
+/// The test restore's two databases: the app database as the read-only `laftly_backup` role, and
 /// the throwaway service's admin role (OPS-051, SEC-052). Both are secrets and never logged.
 #[derive(Debug, Clone)]
 pub struct RestoreSettings {
@@ -154,8 +154,8 @@ impl RestoreSettings {
         }
     }
 
-    /// OPS-051, SEC-052, D-4293: from `ASKHAVA_BACKUP_DATABASE_URL` and
-    /// `ASKHAVA_RESTORE_ADMIN_URL`, both set on the `worker` service only.
+    /// OPS-051, SEC-052, D-4293: from `LAFTLY_BACKUP_DATABASE_URL` and
+    /// `LAFTLY_RESTORE_ADMIN_URL`, both set on the `worker` service only.
     ///
     /// # Errors
     ///
@@ -290,7 +290,7 @@ pub async fn load_dump(urls: &RestoreSettings, database: &str) -> Result<(), Res
 }
 
 /// OPS-051, D-492: fails when any restored object (a relation, routine, type or schema outside
-/// the system schemas) is owned by a role other than `askhava_migrator`, or when `askhava_app`
+/// the system schemas) is owned by a role other than `laftly_migrator`, or when `laftly_app`
 /// holds `UPDATE` or `DELETE` on an [`APPEND_ONLY`] table (a missing one fails too). The
 /// connection has [`CONNECT_TIMEOUT_SECS`]; the caller bounds the whole check (OPS-013).
 async fn check_restored(urls: &RestoreSettings, database: &str) -> Result<(), RestoreError> {
@@ -312,7 +312,7 @@ async fn check_restored(urls: &RestoreSettings, database: &str) -> Result<(), Re
                JOIN pg_namespace n ON n.oid = t.typnamespace
              UNION ALL SELECT nspowner, nspname FROM pg_namespace WHERE nspname <> 'public') o
            WHERE o.nspname !~ '^(pg_|information_schema$)'
-             AND o.owner <> 'askhava_migrator'::regrole"#
+             AND o.owner <> 'laftly_migrator'::regrole"#
     )
     .fetch_one(&mut conn)
     .await
@@ -324,8 +324,8 @@ async fn check_restored(urls: &RestoreSettings, database: &str) -> Result<(), Re
     let open = sqlx::query_scalar!(
         r#"SELECT count(*) AS "n!" FROM unnest($1::text[]) AS t(name)
            WHERE to_regclass(t.name) IS NULL
-              OR has_table_privilege('askhava_app', to_regclass(t.name), 'UPDATE')
-              OR has_table_privilege('askhava_app', to_regclass(t.name), 'DELETE')"#,
+              OR has_table_privilege('laftly_app', to_regclass(t.name), 'UPDATE')
+              OR has_table_privilege('laftly_app', to_regclass(t.name), 'DELETE')"#,
         &tables,
     )
     .fetch_one(&mut conn)
@@ -356,7 +356,7 @@ pub async fn test_restore(urls: &RestoreSettings) -> Result<(), RestoreError> {
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_nanos());
-    let name = format!("askhava_restore_{stamp}");
+    let name = format!("laftly_restore_{stamp}");
     let (u, n) = (urls.clone(), name.clone());
     let made = blocking(move || {
         let run = (until, RestoreError::Throwaway);
@@ -526,8 +526,8 @@ async fn run_restore(
 ///
 /// # Errors
 ///
-/// In test and live, [`RestoreError::Settings`] when `ASKHAVA_BACKUP_DATABASE_URL` or
-/// `ASKHAVA_RESTORE_ADMIN_URL` is missing, which stops the worker's start-up; in dev and CI the
+/// In test and live, [`RestoreError::Settings`] when `LAFTLY_BACKUP_DATABASE_URL` or
+/// `LAFTLY_RESTORE_ADMIN_URL` is missing, which stops the worker's start-up; in dev and CI the
 /// handler is registered and each run fails closed (recorded and alerted) instead.
 pub fn register_restore(
     registry: &mut Registry,
@@ -553,8 +553,8 @@ pub fn register_restore(
 mod tests {
     //! The scheduler, the export-record check and the failure path (TD-OPS-22). Fake data only.
 
-    use askhava_core::api::{ManualClock, due_or_running};
-    use askhava_ops::api::{
+    use laftly_core::api::{ManualClock, due_or_running};
+    use laftly_ops::api::{
         SAFE_MODE_ON_ACTION, alert_subject, digest_alerts, latest_audit, record_push,
         run_safe_mode_check,
     };
@@ -616,7 +616,7 @@ mod tests {
     }
 
     /// D-4835: a missing, stale, failed or incomplete newest export row fails the check.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn the_latest_export_record_must_be_ok_fresh_and_complete(pool: PgPool) {
         let now = at("2026-05-02T12:00:00Z");
         let failed = Err(RestoreError::Export);
@@ -638,7 +638,7 @@ mod tests {
     /// OPS-013, D-232: a throwaway service that accepts a connection and never answers cannot
     /// hang the run past its deadline: create and drop are each killed at their share, and the
     /// run is still one `restore` row with the `timeout` failure and one High alert.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn a_hung_throwaway_service_is_recorded_as_a_timeout_and_alerted(pool: PgPool) {
         let silent = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = silent.local_addr().unwrap().port();
@@ -662,7 +662,7 @@ mod tests {
     /// TD-OPS-22 (OPS-013, D-232): a failed test restore (here: no settings, as in dev) is one
     /// `restore` row, one audit entry and one High alert, queues next month's run, and its
     /// alert, even pushed and unacknowledged for 48 hours, starts no safe mode.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_ops_22_a_failed_restore_raises_one_high_alert_and_no_safe_mode(pool: PgPool) {
         let started = Timestamp::now() - SignedDuration::from_hours(49);
         let clock = ManualClock::new(started);

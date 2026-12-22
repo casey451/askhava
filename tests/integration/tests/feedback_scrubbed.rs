@@ -5,17 +5,17 @@
 //! number, an `example.test` email and a street number with its street is stored with none of
 //! them and with `[removed]`, and `jobs::api::feedback::shown` holds none of them either; a plain
 //! send is stored as typed (the e2e texts of `tests/e2e/feedback.spec.ts` included). The router's
-//! pool runs as `askhava_app`. Every word, number and address is fake.
+//! pool runs as `laftly_app`. Every word, number and address is fake.
 
 use std::sync::Arc;
 
-use askhava_core::api::{IdSecret, ManualClock};
-use askhava_integration::set_app_role;
-use askhava_jobs::api::feedback::shown;
-use askhava_jobs::api::quote_token::issue;
-use askhava_jobs::api::{JobStatus, create, move_to};
-use askhava_ops::api::Actor;
-use askhava_portals::api::{PRE_SESSION_COOKIE, feedback_routes};
+use laftly_core::api::{IdSecret, ManualClock};
+use laftly_integration::set_app_role;
+use laftly_jobs::api::feedback::shown;
+use laftly_jobs::api::quote_token::issue;
+use laftly_jobs::api::{JobStatus, create, move_to};
+use laftly_ops::api::Actor;
+use laftly_portals::api::{PRE_SESSION_COOKIE, feedback_routes};
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use jiff::{SignedDuration, Timestamp};
@@ -87,7 +87,7 @@ fn encoded(text: &str) -> String {
 async fn send(pool: &PgPool, token: &str, body: &str, share: bool) -> StatusCode {
     let clock = Arc::new(ManualClock::new(closed() + SignedDuration::from_hours(2)));
     let app = feedback_routes(app_pool(pool).await, clock);
-    let csrf: String = Sha256::digest(format!("askhava.csrf.pre\0{COOKIE}").as_bytes())
+    let csrf: String = Sha256::digest(format!("laftly.csrf.pre\0{COOKIE}").as_bytes())
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect();
@@ -96,8 +96,8 @@ async fn send(pool: &PgPool, token: &str, body: &str, share: bool) -> StatusCode
         form.push_str("&share=on");
     }
     let request = Request::post(format!("/f/{token}"))
-        .header(header::HOST, "askhava.test")
-        .header(header::ORIGIN, "https://askhava.test")
+        .header(header::HOST, "laftly.test")
+        .header(header::ORIGIN, "https://laftly.test")
         .header("sec-fetch-site", "same-origin")
         .header(header::COOKIE, format!("{PRE_SESSION_COOKIE}={COOKIE}"))
         .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
@@ -117,7 +117,7 @@ async fn stored(pool: &PgPool, job: Uuid) -> String {
 
 /// JOB-017, PRIV-008, PRIV-001 (D-5399): ticked feedback with a phone number, an email and a
 /// street address is stored and shown with none of them and with `[removed]`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn ticked_feedback_is_stored_and_shown_without_her_contact(pool: PgPool) {
     let (job, token) = done_job(&mut pool.acquire().await.expect("conn")).await;
     let words = format!("Sample: fine work. Call {PHONE}, mail {EMAIL}, we live at {STREET} Dr.");
@@ -139,7 +139,7 @@ async fn ticked_feedback_is_stored_and_shown_without_her_contact(pool: PgPool) {
 
 /// PRIV-008 (D-5399): feedback with no contact detail, the e2e texts included, is stored as typed
 /// (trimmed).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn plain_feedback_is_stored_as_typed(pool: PgPool) {
     for words in [
         "Sample: the visit was late and the work was poor.",

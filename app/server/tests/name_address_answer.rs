@@ -20,40 +20,40 @@ use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{
+use laftly_adapters::api::{
     AdapterError, Charge, IdempotencyKey, MaskedPool, PaymentIntent, PaymentsAdapter, TwilioConfig,
 };
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     AccountStatus, Checks, Event as BusinessEvent, JobTypeChoice, SignUpForm, add_owner, apply,
     request_welcome, save_business_name, set_job_types, set_towns, sign_up, welcome_sent,
 };
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::{
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::{
     Claimed, Environment, Guarded, MIGRATOR, ManualClock, Settings, WorkerId, claim,
 };
-use askhava_intake::api::rules::{
+use laftly_intake::api::rules::{
     Check, Inbound, NAME_ADDRESS_TEMPLATE, Settings as IntakeSettings, check,
 };
-use askhava_intake::api::{
+use laftly_intake::api::{
     ADDRESS_IN_KIND, JobStart, Opened, RawReply, Reply, Taken, TextIn, ZipStep, answer_zip,
     ask_last_question, begin_job, emergency_events, name_address_open, reads_as_address,
     receive_raw_reply, run_address_needed, safe_hold,
 };
-use askhava_jobs::api::{JobStatus, move_to, record_job_facts};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind, import_city_list};
-use askhava_ops::api::{Actor, export_audit};
-use askhava_payments::api::{EntryKind, LedgerEntry, NewEntry, ledger_append, no_fee_release};
-use askhava_picks::api::{ADDRESS_NEEDED_KIND, PagePick, Released, page_pick};
-use askhava_privacy::api::{
+use laftly_jobs::api::{JobStatus, move_to, record_job_facts};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind, import_city_list};
+use laftly_ops::api::{Actor, export_audit};
+use laftly_payments::api::{EntryKind, LedgerEntry, NewEntry, ledger_append, no_fee_release};
+use laftly_picks::api::{ADDRESS_NEEDED_KIND, PagePick, Released, page_pick};
+use laftly_privacy::api::{
     CONTACT_FIELDS_SET, InboundWords, NewContact, Vault, find_by_phone, read_inbound_for,
     store_contact,
 };
-use askhava_quotes::api::{
+use laftly_quotes::api::{
     CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, Submitted, parse_quote,
     send_cards, submit_quote,
 };
-use askhava_server::inbound_text::{INBOUND_PATH, Webhooks, answer_words, routes};
-use askhava_server::release_sink::{PickReleaser, address_in};
+use laftly_server::inbound_text::{INBOUND_PATH, Webhooks, answer_words, routes};
+use laftly_server::release_sink::{PickReleaser, address_in};
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use base64::Engine as _;
@@ -89,7 +89,7 @@ fn now() -> Timestamp {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x43), &key(0x53), &url).expect("vault")
 }
 
@@ -472,19 +472,19 @@ async fn td_int_42_a_street_is_no_hazard_and_no_number_asks_again(pool: PgPool) 
 
 fn masked() -> MaskedPool {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -516,7 +516,7 @@ fn card_job() -> CardJob {
 }
 
 /// A firm $325 quote.
-fn quote() -> askhava_quotes::api::Quote {
+fn quote() -> laftly_quotes::api::Quote {
     let form = QuoteForm {
         price: Price::Firm(32_500),
         notes: "Parts and labor included.".to_owned(),
@@ -537,7 +537,7 @@ fn quote() -> askhava_quotes::api::Quote {
 /// Her emergency `job`, opened, carded to `business` and quoted, so it is in Quotes ready.
 async fn emergency_job(pool: &PgPool, (business, job): (Uuid, Uuid)) {
     let mut db = pool.acquire().await.expect("db");
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     let types = ["AC not cooling".to_owned()];
@@ -608,7 +608,7 @@ async fn tasks(pool: &PgPool, kind: &str) -> Vec<Claimed> {
 async fn td_int_42_an_emergency_release_that_waited_gets_the_address_once(pool: PgPool) {
     let logs = Logs::default();
     let mut db = pool.acquire().await.expect("db");
-    let business = askhava_businesses::api::create(&mut db, false, now())
+    let business = laftly_businesses::api::create(&mut db, false, now())
         .await
         .expect("biz");
     add_owner(&mut db, business, Uuid::new_v4(), now())

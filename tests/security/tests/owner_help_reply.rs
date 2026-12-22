@@ -8,10 +8,10 @@
 
 use std::sync::Arc;
 
-use askhava_core::api::{ManualClock, brand};
-use askhava_messaging::api::{AreaCodes, Language, SendWindow, window};
-use askhava_ops::api::{Asker, HelpLimits, open_help_request};
-use askhava_portals::api::{
+use laftly_core::api::{ManualClock, brand};
+use laftly_messaging::api::{AreaCodes, Language, SendWindow, window};
+use laftly_ops::api::{Asker, HelpLimits, open_help_request};
+use laftly_portals::api::{
     CookieJar, OWNER_HELP_CLOSE_ROUTE, OWNER_HELP_REPLY_ROUTE, OWNER_HELP_ROUTE, OwnerAuth,
     SecondFactor, bootstrap_owner, csrf_token, owner_help_routes, owner_sign_in, reply_body,
 };
@@ -61,7 +61,7 @@ async fn signed_in(db: &mut PgConnection) -> CookieJar {
         .await
         .expect("secret");
     let code = totp_code(&secret, now);
-    let auth = OwnerAuth::new("askhava.test", "https://askhava.test").expect("relying party");
+    let auth = OwnerAuth::new("laftly.test", "https://laftly.test").expect("relying party");
     let factor = (PASSWORD, SecondFactor::Totp(&code));
     owner_sign_in(db, CookieJar::new(), factor, &auth, now)
         .await
@@ -159,7 +159,7 @@ async fn count(pool: &PgPool, sql: &'static str) -> i64 {
         .expect("count")
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_23_the_help_page_shows_nothing_without_the_owners_sign_in(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let contact = Uuid::new_v4();
@@ -187,7 +187,7 @@ async fn td_ops_23_the_help_page_shows_nothing_without_the_owners_sign_in(pool: 
     );
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_23_a_300_character_reply_goes_once_and_waits_for_8_am(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let contact = Uuid::new_v4();
@@ -238,7 +238,7 @@ async fn td_ops_23_a_300_character_reply_goes_once_and_waits_for_8_am(pool: PgPo
     assert_eq!((status, count(&pool, OUTBOX).await), (200, 2));
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_23_a_long_or_unscreened_reply_and_an_email_asker_send_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let contact = Uuid::new_v4();
@@ -287,7 +287,7 @@ async fn td_ops_23_a_long_or_unscreened_reply_and_an_email_asker_send_nothing(po
 
 /// L-0500: the owner edits an old form. Only a deliberate second press
 /// with the new form saves and queues those changes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_edited_repeat_keeps_the_draft_under_a_new_press(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let contact = Uuid::new_v4();
@@ -327,7 +327,7 @@ async fn an_edited_repeat_keeps_the_draft_under_a_new_press(pool: PgPool) {
 
 /// L-0507, OPS-036: an unknown ID and a repeated action both leave the
 /// request unchanged. Only a transition warrants a completion message.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn help_close_and_reopen_report_only_transitions(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let contact = Uuid::new_v4();

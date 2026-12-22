@@ -1,10 +1,10 @@
-# askhava-messaging: texts, emails and letters
+# laftly-messaging: texts, emails and letters
 
 ## Purpose
 The layer-3 crate that sends and receives messages (`docs/architecture.md` section 3).
 
 ## Never break
-- Every text begins `<short_name>:` from the brand file in both languages: `tests::template_registry::every_kind_has_both_languages_and_begins_ask_hava`. More: `(never 1)` in NOTES.md.
+- Every text begins `<short_name>:` from the brand file in both languages: `tests::template_registry::every_kind_has_both_languages_and_begins_laftly`. More: `(never 1)` in NOTES.md.
 - Spanish never reaches a person while the setting is off, except `spanish_stays_on` texts: `tests::template_registry::spanish_only_*`. More: `(never 2)` in NOTES.md.
 - Both consent texts stay GSM-7 and 2 segments: `tests::template_registry::recorded_segments_hold_and_the_consent_texts_are_gsm7`.
 - No emoji, shortener, off-domain link, promotion wording or "reply CANCEL": `tests/docs/test_template_scan.py`.

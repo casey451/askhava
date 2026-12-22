@@ -7,7 +7,7 @@
 //! Switching on stores `switched_on_at`, which [`trades_opened`] reads for the free first win's
 //! join dates (FEE-010, D-195, D-3779).
 
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use jiff::Timestamp;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};

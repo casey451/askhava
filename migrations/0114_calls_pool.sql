@@ -2,7 +2,7 @@
 -- CALL-017, CALL-021; D-077, D-160, D-231, D-1520, D-1679 to D-1681).
 -- calls.number_pool: one row per connected job's masked line: job, homeowner and business by ID
 -- (no foreign key across schemas, architecture section 4 rule 3), the pool number from settings it
--- was given (Ask Hava's own number, never a homeowner's or business's), whether it is shared with
+-- was given (Laftly's own number, never a homeowner's or business's), whether it is shared with
 -- another active job of the same homeowner or business (then calls route by PIN, CALL-004), when
 -- it was given and, once the line closes (CALL-009, T079), when. One open line per job. `seq`
 -- orders assignments, so "a free number was found after the last pool alert" needs no clock.
@@ -14,8 +14,8 @@
 -- column a line's close changes gets its own UPDATE grant below. Nothing grants DELETE.
 
 CREATE SCHEMA IF NOT EXISTS calls;
-GRANT USAGE ON SCHEMA calls TO askhava_app;
-ALTER DEFAULT PRIVILEGES IN SCHEMA calls GRANT SELECT, INSERT ON TABLES TO askhava_app;
+GRANT USAGE ON SCHEMA calls TO laftly_app;
+ALTER DEFAULT PRIVILEGES IN SCHEMA calls GRANT SELECT, INSERT ON TABLES TO laftly_app;
 
 CREATE TABLE calls.number_pool (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -35,7 +35,7 @@ CREATE INDEX number_pool_open_homeowner_idx ON calls.number_pool (homeowner_id)
 CREATE INDEX number_pool_open_business_idx ON calls.number_pool (business_id)
   WHERE closed_at IS NULL;
 CREATE INDEX number_pool_free_seq_idx ON calls.number_pool (seq) WHERE NOT shared;
-GRANT UPDATE (closed_at) ON calls.number_pool TO askhava_app;
+GRANT UPDATE (closed_at) ON calls.number_pool TO laftly_app;
 
 CREATE TABLE calls.pool_alert (
   alert_id uuid PRIMARY KEY,

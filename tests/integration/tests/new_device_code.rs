@@ -9,10 +9,10 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
-use askhava_businesses::api::{Acting, Roles, add_member, add_owner, create, remove_member};
-use askhava_core::api::{ManualClock, brand};
-use askhava_portals::api::{
+use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_businesses::api::{Acting, Roles, add_member, add_owner, create, remove_member};
+use laftly_core::api::{ManualClock, brand};
+use laftly_portals::api::{
     CODE_TRIES, CodeAddress, CodeFuture, CodeTo, CookieJar, DEVICE_COOKIE, DeviceCodes,
     PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn, SignInAddress, SignInMail,
     business_principal, signin_form, signin_open, signin_post, signin_request,
@@ -27,7 +27,7 @@ use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const CODE: &str = "246810";
 const OWNER_PHONE: &str = "+15005550101";
 
@@ -242,7 +242,7 @@ fn sends(w: &World) -> Vec<(String, CodeChannel)> {
 /// TD-BIZ-06, TD-TXT-19: the crew member signs in as themself; with no phone that gets texts the
 /// code goes by email to their own address, never to the owner's phone and never by a call; only
 /// the right code signs in; the device is then known; removing the member signs them out.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_06_member_gets_own_code_by_email_and_signs_in_as_themself(pool: PgPool) {
     let w = world(&pool).await;
     let link = link_for(&w, "crew@x.example").await;
@@ -307,7 +307,7 @@ async fn td_biz_06_member_gets_own_code_by_email_and_signs_in_as_themself(pool: 
 
 /// TD-BIZ-06, TD-TXT-19: the owner's code goes by text to the owner's own phone; another
 /// member's known device and a used emailed link never skip the owner's code (D-1773).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_19_owner_code_by_text_and_devices_are_per_person(pool: PgPool) {
     let w = world(&pool).await;
     let crew_link = link_for(&w, "crew@x.example").await;
@@ -353,7 +353,7 @@ async fn td_txt_19_owner_code_by_text_and_devices_are_per_person(pool: PgPool) {
 /// D-1776, D-1777: pressing again never sends a second code; each wrong code is an
 /// `auth_failed` event naming the link; after `CODE_TRIES` wrong codes even the right code is
 /// refused, the link has stopped working and no one is signed in.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn one_code_per_link_and_wrong_codes_are_capped(pool: PgPool) {
     let w = world(&pool).await;
     let link = link_for(&w, "crew@x.example").await;

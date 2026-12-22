@@ -1,10 +1,10 @@
 //! TD-PRIV-25 (T367, D-2641; PRIV-007, PRIV-008, PRIV-009, TXT-020): the daily purge sweep never
 //! stops for good and reads only what is due.
 //!
-//! The registry is `askhava_server::worker_registry`, built from dev stand-in settings over a
+//! The registry is `laftly_server::worker_registry`, built from dev stand-in settings over a
 //! `ManualClock`, so every case runs the composition's own registrations (the alert wrapper and
 //! the worker's clock). The layer table lets a test crate depend on modules but not on
-//! `askhava-server` (D-736), so the composition root is compiled in place, as
+//! `laftly-server` (D-736), so the composition root is compiled in place, as
 //! `task_registry.rs` and `emergency_notices.rs` do (D-2853's exception, logged for this file in
 //! D-3447). Every job and task is fake: IDs only, no contact detail.
 
@@ -12,13 +12,13 @@ use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use askhava_core::api::{
+use laftly_core::api::{
     Clock, Lease, ManualClock, NewTask, Registry, Settings, WorkerId, claim, enqueue,
 };
-use askhava_jobs::api::{
+use laftly_jobs::api::{
     PURGE_DUE_KIND, SWEEP_KIND, SWEEP_PAGE, final_jobs_page, sweep_closed, unqueued_finals,
 };
-use askhava_picks::api::ConfirmSettings;
+use laftly_picks::api::ConfirmSettings;
 use jiff::{SignedDuration, Timestamp};
 use serde_json::json;
 use sqlx::PgPool;
@@ -43,16 +43,16 @@ fn registry(clock: Arc<dyn Clock>) -> Registry {
         Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("t367-{}-{n}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("storage dir");
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev".to_owned()),
+        ("LAFTLY_APP_ENV", "dev".to_owned()),
         (
-            "ASKHAVA_DATABASE_URL",
+            "LAFTLY_DATABASE_URL",
             "postgres://fake@localhost/fake".into(),
         ),
         (
-            "ASKHAVA_STORAGE_BASE_URL",
+            "LAFTLY_STORAGE_BASE_URL",
             format!("file://{}", dir.display()),
         ),
-        ("ASKHAVA_ID_SECRET", ID_SECRET.into()),
+        ("LAFTLY_ID_SECRET", ID_SECRET.into()),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v))
@@ -116,7 +116,7 @@ const TASK_IDS: &str = "SELECT last_value FROM pg_sequences \
 
 /// TD-PRIV-25 (PRIV-007, D-2641): a sweep whose every attempt fails still leaves the next day's
 /// sweep queued and live, and its last attempt raises exactly one `privacy.purge_failed` alert.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_25_a_sweep_failing_every_attempt_leaves_tomorrows_and_alerts_once(pool: PgPool) {
     let clock = Arc::new(ManualClock::new(
         Timestamp::from_second(START).expect("time"),
@@ -152,12 +152,12 @@ async fn td_priv_25_a_sweep_failing_every_attempt_leaves_tomorrows_and_alerts_on
 
 /// L-1482, PRIV-007, OPS-001: the registered complaint handler keeps its error for
 /// dead-lettering and alerts only on the final failure, scoped to the affected job.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn complaint_hold_alerts_only_on_final_failure(pool: PgPool) {
     let now = Timestamp::from_second(START).expect("time");
     let clock = Arc::new(ManualClock::new(now));
     let registry = registry(clock.clone());
-    let kind = askhava_businesses::api::COMPLAINT_HOLD_KIND;
+    let kind = laftly_businesses::api::COMPLAINT_HOLD_KIND;
     let job = Uuid::from_u128(0x1482);
     let complaint = Uuid::from_u128(0x1483);
     let event = json!({"job": job, "complaint": complaint, "open": true});
@@ -168,7 +168,7 @@ async fn complaint_hold_alerts_only_on_final_failure(pool: PgPool) {
     drop(db);
     run_due(&pool, &registry, &clock).await;
     let mut db = pool.acquire().await.expect("conn");
-    let held = askhava_privacy::api::is_held(&mut db, job).await;
+    let held = laftly_privacy::api::is_held(&mut db, job).await;
     assert!(held.expect("held"));
     let alerts = "SELECT count(*) FROM ops.alert WHERE kind = 'privacy.purge_failed'";
     let missing_state = json!({"job": job, "complaint": complaint});
@@ -202,7 +202,7 @@ async fn complaint_hold_alerts_only_on_final_failure(pool: PgPool) {
 /// TD-PRIV-25 (PRIV-007 to PRIV-009, D-2641): over 5,000 final jobs whose stages are queued, the
 /// sweep hands on none again and queues nothing (the task id sequence does not move), in pages of at most `SWEEP_PAGE`; a newly closed
 /// job is still found.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_25_a_sweep_over_5000_queued_jobs_reads_none_again(pool: PgPool) {
     let closed = Timestamp::from_second(START).expect("time");
     closed_jobs(&pool, 5_000, closed).await;
@@ -235,7 +235,7 @@ async fn td_priv_25_a_sweep_over_5000_queued_jobs_reads_none_again(pool: PgPool)
 /// TD-PRIV-25 (PRIV-007, SEC-035, D-2641): a worker on a `ManualClock` 31 days ahead queues the
 /// stages of a job that closed 30 days ahead of the wall clock, so the sweep reads the worker's
 /// clock, not the wall's.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_25_a_worker_on_a_manual_clock_31_days_on_queues_the_stages(pool: PgPool) {
     let start = Timestamp::now();
     let clock = Arc::new(ManualClock::new(start));
