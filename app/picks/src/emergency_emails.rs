@@ -9,7 +9,7 @@
 //! ([`emergency_pick_plan`] over `confirm::emergency_plan`: the 60-minute window and its one
 //! reminder 30 minutes after the send). No call is placed (BIZ-039).
 
-use jiff::Timestamp;
+use jiff::{SignedDuration, Timestamp};
 use laftly_businesses::api::night_people;
 use laftly_core::api::{brand, is_business_hours};
 use sqlx::PgConnection;
@@ -24,6 +24,18 @@ use crate::models::PicksError;
 pub fn emergency_pick_subject(job: i64, time: &str) -> String {
     let b = brand().short_name();
     format!("{b}: EMERGENCY: a homeowner picked your quote for job {job}. Accept by {time}.")
+}
+
+/// PICK-044, QH-004, D-7599: how many minutes after an emergency pick made by day its notice still
+/// goes at once, even past 8 p.m.: the worker's own delay does not make it a night pick. Counted
+/// from the pick, so the end the homeowner was told moves by no more than this.
+pub(crate) const EMERGENCY_NOTICE_GRACE_MINUTES: i64 = 10;
+
+/// PICK-044, D-7599: until when the notice of an emergency picked at `picked` goes at once whatever
+/// the hour; `None` for a pick made between 8 p.m. and 8 a.m.
+pub(crate) fn at_once_until(picked: Timestamp) -> Option<Timestamp> {
+    is_business_hours(picked)
+        .then(|| picked + SignedDuration::from_mins(EMERGENCY_NOTICE_GRACE_MINUTES))
 }
 
 /// The people an emergency pick goes to and its timing (PICK-044, BIZ-037).
@@ -77,4 +89,24 @@ pub async fn emergency_pick_plan(
         to,
         plan: emergency_plan(picked, after_hours, rules),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    //! D-7599: which emergency picks' notices may still go just after 8 p.m. Arizona time.
+
+    use super::at_once_until;
+
+    /// A day pick has 10 minutes from the pick; 8 p.m. itself and the last second before 8 a.m.
+    /// are night.
+    #[test]
+    fn only_a_day_pick_has_a_grace() {
+        let until = |s: &str| at_once_until(s.parse().expect("instant")).map(|t| t.to_string());
+        let some = |s: &str| Some(s.to_owned());
+        assert_eq!(until("2026-11-03T02:59:59Z"), some("2026-11-03T03:09:59Z"));
+        assert_eq!(until("2026-11-03T15:00:00Z"), some("2026-11-03T15:10:00Z"));
+        for night in ["2026-11-03T03:00:00Z", "2026-11-03T14:59:59Z"] {
+            assert_eq!(until(night), None, "{night}");
+        }
+    }
 }
