@@ -298,3 +298,56 @@ fn stripe_list_is_never_fetched_at_startup() {
     assert!(!source.contains("stripe.com/files"));
     assert!(!source.contains("reqwest"));
 }
+
+/// TD-SEC-03; SEC-039, L-2541: a blank webhook secret, or a bare `whsec_` with no key after it,
+/// authenticates nothing: a delivery signed under that same public value is refused as forged.
+#[test]
+fn l2541_blank_webhook_secret_authenticates_nothing() {
+    let data =
+        format!("{URL}MessageSidSM00000000000000000000000000000001MessageStatussentTo+15005550006");
+    for secret in ["", "  ", "whsec_", "whsec_ "] {
+        let twilio = twilio_sig(secret, &data);
+        let stripe = stripe_header(secret, NOW, EVENT);
+        let stamp = NOW.to_string();
+        let lob = hex(&sha256(
+            secret.as_bytes(),
+            &[stamp.as_bytes(), b".", EVENT].concat(),
+        ));
+        let message = [b"msg_fake_1.", stamp.as_bytes(), b".", EVENT].concat();
+        let svix = format!("v1,{}", STANDARD.encode(sha256(b"", &message)));
+        let deliveries: [(WebhookVendor, &[u8], Headers<'_>); 4] = [
+            (
+                WebhookVendor::Twilio,
+                TWILIO_BODY,
+                &[("X-Twilio-Signature", &twilio)],
+            ),
+            (
+                WebhookVendor::Stripe,
+                EVENT,
+                &[("Stripe-Signature", &stripe)],
+            ),
+            (
+                WebhookVendor::Resend,
+                EVENT,
+                &[
+                    ("svix-id", "msg_fake_1"),
+                    ("svix-timestamp", &stamp),
+                    ("svix-signature", &svix),
+                ],
+            ),
+            (
+                WebhookVendor::Lob,
+                EVENT,
+                &[("Lob-Signature", &lob), ("Lob-Signature-Timestamp", &stamp)],
+            ),
+        ];
+        for (vendor, body, headers) in deliveries {
+            let refused = check(vendor, secret, body, headers).err();
+            assert_eq!(
+                refused,
+                Some(SignatureError::Forged),
+                "{vendor:?} {secret:?}"
+            );
+        }
+    }
+}

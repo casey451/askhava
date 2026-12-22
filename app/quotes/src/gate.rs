@@ -46,8 +46,8 @@ const NUMBER_WORDS: &str = "zero oh o one two three four five six seven eight ni
 const CODE_CUES: &str = "code codigo código gate pin clave portón";
 /// Words after a [`CODE_CUES`] cue within which the code's digits may start.
 const CODE_REACH: usize = 3;
-/// Words after which a `.` never ends a sentence: titles and street directions ("1234 N. Lake").
-const NO_STOP: &str = "mr mrs ms dr sr sra n s e w ne nw se sw";
+/// Words after which a `.` never ends a sentence: titles, street directions ("1234 N. Lake"), "P.O.".
+const NO_STOP: &str = "mr mrs ms dr sr sra n s e w ne nw se sw p.o";
 
 /// Runs the CARD-008 gate on `text`, line by line and sentence by sentence (CARD-005, PRIV-006).
 #[must_use]
@@ -159,8 +159,9 @@ pub fn word_count(text: &str) -> usize {
         .count()
 }
 
-/// Splits a line after `!`, `?` or a `.` followed by a space, except after a digit, a single
-/// letter, a title or a street direction.
+/// Splits a line after `!`, `?` or a `.` followed by a space, except inside a number run or a
+/// spelled email ([`mid_contact`], L-2957), and a `.` also after a digit, a single letter, a title
+/// or a street direction.
 fn sentences(line: &str) -> Vec<&str> {
     let mut out = Vec::new();
     let mut start = 0;
@@ -170,8 +171,12 @@ fn sentences(line: &str) -> Vec<&str> {
             .get(n + 1)
             .is_none_or(|(_, next)| next.is_whitespace());
         let stop = match c {
-            '!' | '?' => true,
-            '.' => spaced && !no_stop_before(&line[start..i]),
+            '!' | '?' => !mid_contact(&line[start..i], &line[i + 1..]),
+            '.' => {
+                spaced
+                    && !no_stop_before(&line[start..i])
+                    && !mid_contact(&line[start..i], &line[i + 1..])
+            }
             _ => false,
         };
         if stop {
@@ -189,6 +194,26 @@ fn no_stop_before(before: &str) -> bool {
             let k = key(w);
             (k.chars().count() == 1 && k.chars().all(char::is_alphabetic)) || listed(NO_STOP, &k)
         })
+}
+
+/// Whether a stop between `before` and `after` stands inside a number run ("928! 555", "nine.
+/// two") or right after a spelled email's "at" or "dot", so it never splits one into pieces each
+/// too short to see (CARD-008, L-2957). A number that ends its sentence still ends it.
+fn mid_contact(before: &str, after: &str) -> bool {
+    let last = before.split_whitespace().last().map(key);
+    let next = after.split_whitespace().next().map(key);
+    let number = |k: &String| {
+        listed(NUMBER_WORDS, k) || (!k.is_empty() && k.chars().all(|c| !c.is_alphabetic()))
+    };
+    last.as_ref()
+        .is_some_and(|k| listed("at arroba dot punto", k))
+        || (last.as_ref().is_some_and(number) && next.as_ref().is_some_and(number))
+}
+
+/// Whether `word` starts with a capital letter behind any quote mark or bracket (L-2959).
+fn capitalised(word: &str) -> bool {
+    let word = word.trim_matches(|c: char| !c.is_alphanumeric());
+    word != "I" && word.starts_with(char::is_uppercase)
 }
 
 /// Keeps a sentence whole, or the words before its first contact-shaped word with a full stop.
@@ -242,6 +267,7 @@ fn hit(words: &[&str], keys: &[String], i: usize) -> bool {
         || domain(k)
         || spelled
         || street(words, keys, i)
+        || word_first_street(keys, i)
         || number_run(keys, i)
         || code_run(keys, i)
 }
@@ -276,11 +302,7 @@ fn named(words: &[&str], keys: &[String], i: usize) -> bool {
         let skip = rest.iter().take_while(|k| listed(ARTICLES, k)).count();
         keys.get(i + len + skip).map(String::as_str)
     };
-    let capital = |len: usize| {
-        words
-            .get(i + len)
-            .is_some_and(|w| *w != "I" && w.starts_with(char::is_uppercase))
-    };
+    let capital = |len: usize| words.get(i + len).is_some_and(|w| capitalised(w));
     let cue = |cues: &str| cue_at(keys, i, cues);
     let asked = cue(NAME_CUES)
         .and_then(after)
@@ -298,11 +320,30 @@ fn street(words: &[&str], keys: &[String], i: usize) -> bool {
     let k = keys[i].as_str();
     let digits = !k.is_empty() && k.len() <= 6 && k.chars().all(|c| c.is_ascii_digit());
     let worded = (1..=4).any(|n| keys.get(i + n).is_some_and(|s| listed(STREET_WORDS, s)));
-    let named = k.len() >= 3
-        && words
-            .get(i + 1)
-            .is_some_and(|w| w.starts_with(char::is_uppercase));
+    let named = k.len() >= 3 && words.get(i + 1).is_some_and(|w| capitalised(w));
     digits && (worded || named)
+}
+
+/// Mail boxes, which put their number right after.
+const MAIL_BOXES: &str = "po box|p.o box|p o box|post office box|apartado postal|apartado";
+/// Spanish street words, which come before the street's name and number.
+const LEADING_STREETS: &str = "calle avenida camino";
+/// Words that end a street's name: what follows them is a count, not its number.
+const NOT_A_STREET_NAME: &str = "con hay tiene tengo son hace que y";
+
+/// An address written word first, from word `i`: a mail box and its number ("PO Box 4521"), or a
+/// Spanish street word with a number of up to 6 digits within 4 words ("Calle de la Luna 45",
+/// "Avenida Juarez 1200"); "breaker box 3" and "la calle con 3 metros" stay (CARD-008, L-2968).
+fn word_first_street(keys: &[String], i: usize) -> bool {
+    let number =
+        |k: &String| !k.is_empty() && k.len() <= 6 && k.chars().all(|c| c.is_ascii_digit());
+    let mail = cue_at(keys, i, MAIL_BOXES).is_some_and(|len| keys.get(i + len).is_some_and(number));
+    let named = || {
+        let mut rest = keys[i + 1..].iter().take(4);
+        rest.find(|k| number(k) || listed(NOT_A_STREET_NAME, k))
+            .is_some_and(number)
+    };
+    mail || (listed(LEADING_STREETS, &keys[i]) && named())
 }
 
 /// A domain-shaped word ("example.com", "pat.lee"): 2 or more letters or digits, a dot, then 2
