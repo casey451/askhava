@@ -524,17 +524,32 @@ async fn a_sure_reading_stores_its_one_pair(pool: PgPool) {
 /// trade, marked not certain, as before the job type was used.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn an_unsure_job_type_keeps_every_job_type(pool: PgPool) {
-    let names = ("roof_repair", "leak repair");
-    let (trades, pairs, asks) = scripted(&pool, RAIN, names, (0.9, 0.79)).await;
-    assert_eq!(trades, ["roof_repair"]);
+    let names = ("pool_repair", "pool leak");
+    let words = "water level drops an inch every night out back";
+    let (trades, pairs, asks) = scripted(&pool, words, names, (0.9, 0.79)).await;
+    assert_eq!(trades, ["pool_repair"]);
     let every = [
-        "roof_repair=leak_repair",
-        "roof_repair=re_roof",
-        "roof_repair=tile_replacement",
+        "pool_repair=equipment_replacement",
+        "pool_repair=filter_repair",
+        "pool_repair=pool_leak",
+        "pool_repair=pump_repair",
     ];
     assert_eq!(pairs, every);
     assert_eq!(asks, 1);
     assert_eq!(scalar(&pool, UNSURE).await, 1, "marked not certain");
+}
+
+/// INT-014, D-7596, D-7597: for a trade whose job types the rules list, a reading not sure of the
+/// job type asks "Which fits best?" and stores none until she answers.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn an_unsure_job_type_of_a_listed_trade_asks_which_fits(pool: PgPool) {
+    let names = ("roof_repair", "leak repair");
+    let (trades, pairs, asks) = scripted(&pool, RAIN, names, (0.9, 0.79)).await;
+    assert_eq!(trades, ["roof_repair"]);
+    assert!(pairs.is_empty(), "{pairs:?}");
+    assert_eq!(asks, 1, "the trade is known");
+    let fits = "SELECT count(*) FROM messaging.outbox WHERE template_id = 'which_fits'";
+    assert_eq!(scalar(&pool, fits).await, 1);
 }
 
 /// INT-040, INT-021, D-7596: a reading not sure of the trade is no reading: no job opens and the
