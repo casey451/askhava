@@ -333,14 +333,13 @@ pub(crate) mod tests {
 
     /// Waits until the dummy child has written its pid.
     fn wait_pid(path: &Path) -> u32 {
-        for _ in 0..50 {
-            let text = std::fs::read_to_string(path).unwrap_or_default();
-            if let Ok(pid) = text.trim().parse() {
-                return pid;
-            }
-            std::thread::sleep(Duration::from_millis(20));
-        }
-        panic!("stand-in startup test: child never wrote its pid");
+        (0..50)
+            .find_map(|_| {
+                std::thread::sleep(Duration::from_millis(20));
+                let text = std::fs::read_to_string(path).unwrap_or_default();
+                text.trim().parse().ok()
+            })
+            .expect("stand-in startup test: the child writes its pid")
     }
 
     /// True while `/proc/<pid>` still names a live or unreaped process.
@@ -350,11 +349,11 @@ pub(crate) mod tests {
 
     /// Best-effort kill so a failed assertion cannot leave a dummy child behind.
     fn reap_if_alive(pid: u32) {
-        if pid_alive(pid) {
-            let _ = Command::new("kill")
+        let _ = pid_alive(pid).then(|| {
+            Command::new("kill")
                 .args(["-KILL", &pid.to_string()])
-                .status();
-        }
+                .status()
+        });
     }
 
     /// L-0724: a malformed listening line must kill and reap the child, not leak it.
