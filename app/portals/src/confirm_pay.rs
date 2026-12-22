@@ -2118,10 +2118,7 @@ fn stripes_answer(
 ) -> Result<ChargeOutcome, ChargeError> {
     match (paid, answered) {
         (Err(ChargeError::Database), Some((status, intent)))
-            if matches!(
-                status,
-                AttemptStatus::Succeeded | AttemptStatus::Processing | AttemptStatus::NeedsAction
-            ) =>
+            if ["succeeded", "processing", "needs_action"].contains(&status.code()) =>
         {
             tracing::warn!("confirm press answered; storing Stripe's answer failed");
             Ok(status.outcome(None, &intent))
@@ -2544,19 +2541,20 @@ mod tests {
     /// for money sent or waiting for the bank.
     #[test]
     fn l3202_only_a_failure_after_stripe_takes_stripes_answer() {
-        let after = |status| {
-            let answered = Some((status, "pi_FakeL3202".to_owned()));
+        let stored = |code: &str| AttemptStatus::from_code(code).expect("a stored code");
+        let after = |code: &str| {
+            let answered = Some((stored(code), "pi_FakeL3202".to_owned()));
             stripes_answer(Err(ChargeError::Database), answered)
         };
         let paid = ChargeOutcome::Succeeded("pi_FakeL3202".to_owned());
-        assert_eq!(after(AttemptStatus::Succeeded), Ok(paid));
-        assert_eq!(after(AttemptStatus::Processing), Ok(ChargeOutcome::Pending));
+        assert_eq!(after("succeeded"), Ok(paid));
+        assert_eq!(after("processing"), Ok(ChargeOutcome::Pending));
         let waits = ChargeOutcome::NeedsApproval(None);
-        assert_eq!(after(AttemptStatus::NeedsAction), Ok(waits));
+        assert_eq!(after("needs_action"), Ok(waits));
         let lost = Err(ChargeError::Database);
-        assert_eq!(after(AttemptStatus::Declined), lost);
+        assert_eq!(after("declined"), lost);
         assert_eq!(stripes_answer(Err(ChargeError::Database), None), lost);
-        let answered = Some((AttemptStatus::Succeeded, "pi_FakeL3202".to_owned()));
+        let answered = Some((stored("succeeded"), "pi_FakeL3202".to_owned()));
         let other = stripes_answer(Err(ChargeError::FeeMismatch), answered);
         assert_eq!(other, Err(ChargeError::FeeMismatch));
     }

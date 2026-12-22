@@ -21,7 +21,6 @@ use crate::links::business_names;
 use crate::models::{self, BusinessesError};
 use crate::sign_in_lines::sign_in_lines;
 use crate::signup::SignUpForm;
-use crate::status::AccountStatus;
 use crate::team::members;
 
 /// The three facts the served sign-up steps check (BIZ-002, BIZ-016, BIZ-040). Its `Debug` shows
@@ -106,7 +105,7 @@ pub async fn same_pending_signup(
     (name, trade_name, city_license): (&str, Option<&str>, Option<&str>),
 ) -> Result<bool, BusinessesError> {
     match models::read(conn, business).await {
-        Ok(found) if found.status == AccountStatus::Pending => {}
+        Ok(found) if found.status.code() == "pending" => {}
         Ok(_) | Err(BusinessesError::UnknownBusiness) => return Ok(false),
         Err(error) => return Err(error),
     }

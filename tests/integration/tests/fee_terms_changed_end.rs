@@ -657,5 +657,5 @@ async fn l3109_cant_take_on_a_final_job_sends_her_nothing(pool: PgPool) {
     assert!(lapsed(&pool).await.is_empty(), "no text for a closed job");
     assert!(intent_over(&pool, pick).await, "its intent ended");
     let row = current(&mut db, job).await.expect("job");
-    assert_eq!(row.status, JobStatus::Cancelled);
+    assert_eq!(row.status.code(), "cancelled");
 }
