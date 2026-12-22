@@ -101,7 +101,7 @@ photos_to_request:
   - full_package
   - takedown_only
 - id: p2_roofline_closeup
-  ask: A closer photo of the roof edge where lights would hang, taken from the ground.
+  ask: A closer photo of the roof edge where lights hang or would hang, taken from the ground.
   for_job_types:
   - roofline_gutters
   - full_package

@@ -11,7 +11,7 @@ job_types:
   label: Attic removal and replace (rodent or water damage, old or flat insulation)
   site_visit_usually_needed: 'yes'
 - id: radiant_barrier_ventilation
-  label: Radiant barrier or attic vents
+  label: Radiant barrier
   site_visit_usually_needed: sometimes
 - id: wall_blown_in
   label: Wall insulation (blown in through small holes)
@@ -30,7 +30,7 @@ questions:
   - Walls
   - Garage or shop
   - Ducts
-  - Radiant barrier or attic vents
+  - Radiant barrier
   - Not sure
   ask_if: always
   changes_price: 'yes'
@@ -70,7 +70,7 @@ questions:
   - Pull-down ladder
   - No opening I know of
   - Not sure
-  ask_if: q1_where in ['Attic', 'Radiant barrier or attic vents', 'Ducts', 'Not sure']
+  ask_if: q1_where in ['Attic', 'Radiant barrier', 'Ducts', 'Not sure']
   changes_price: 'yes'
 - id: q6_wall_outside
   text: What is on the outside of the walls?

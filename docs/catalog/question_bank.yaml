@@ -381,7 +381,7 @@ sets:
     version: 1
     confirmed_by: []
     kb_trade: home_watch
-    photos: [p1_home_front, p2_entry_access, p4_water_shutoff]
+    photos: [p3_thermostat, p4_water_shutoff]
     questions:
       - {id: schedule, card_field: true, en: "How often should someone check the home?", es: "¿Cada cuánto deben revisar la casa?", options_en: [Weekly, Every two weeks, Monthly, After storms only], options_es: [Cada semana, Cada dos semanas, Cada mes, Solo después de tormentas]}
       - {id: season, card_field: true, en: "When are you away?", es: "¿Cuándo está fuera?", options_en: [Summer, Winter, Year-round, Off and on], options_es: [Verano, Invierno, Todo el año, A veces]}

@@ -19,9 +19,6 @@ job_types:
 - id: key_holding
   label: Hold a spare key and come let the owner in if locked out (optional add-on)
   site_visit_usually_needed: 'no'
-- id: leasing_refused
-  label: Rent collection, finding tenants or leasing (not offered, no card)
-  site_visit_usually_needed: 'no'
 questions:
 - id: service
   text: What do you need?
@@ -51,7 +48,6 @@ questions:
   - 1,500 to 2,500 sq ft
   - Over 2,500 sq ft
   - Not sure
-  ask_if: job_type != leasing_refused
   changes_price: 'yes'
 - id: tasks
   text: What should the visit include?
@@ -81,23 +77,8 @@ questions:
   - Lockbox (code given on the call)
   - Smart lock
   - Not sure
-  ask_if: job_type != leasing_refused
   changes_price: 'no'
 photos_to_request:
-- id: p1_home_front
-  ask: A photo of the front of the home, with no house number or car plates showing.
-  for_job_types:
-  - weekly_house_check
-  - storm_check
-  - arrival_departure
-  - meet_and_greet
-- id: p2_entry_access
-  ask: A photo of the door or gate the business would use, with no codes or lockbox showing.
-  for_job_types:
-  - weekly_house_check
-  - arrival_departure
-  - meet_and_greet
-  - key_holding
 - id: p3_thermostat
   ask: A photo of the thermostat screen.
   for_job_types:
