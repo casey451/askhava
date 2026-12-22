@@ -19,6 +19,7 @@ use crate::api::{
     receive_text, zip_body,
 };
 use crate::rules::{Inbound, Settings};
+use crate::zip_step::strip_zip;
 
 type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;
 
@@ -113,6 +114,29 @@ fn td_int_38_one_zip_is_read_from_a_reply() {
         ("8640", None),
     ] {
         assert_eq!(read_zip(words), zip, "{words}");
+    }
+}
+
+/// TD-INT-22, TD-INT-38 (INT-049, AI-028, D-7601): every ZIP and ZIP+4 is cut from words bound for
+/// the AI, with the mark beside it; every other number and word stays, and none is read as a ZIP.
+#[test]
+fn td_int_22_no_zip_is_left_in_words_for_the_ai() {
+    for (words, left) in [
+        ("86403 bees in the wall", "bees in the wall"),
+        ("bees in the wall, 86403.", "bees in the wall,"),
+        ("86403-1234 x", "x"),
+        ("AZ86403 and  86404,\nplease", "AZ and please"),
+        ("86403-86404", ""),
+        ("86403-123 x", "-123 x"),
+        ("(86403)", ""),
+        ("928-555-0142", "928-555-0142"),
+        ("864031 or 8640 - 2 outlets", "864031 or 8640 - 2 outlets"),
+        ("techo dañado 86403", "techo dañado"),
+        ("", ""),
+    ] {
+        let got = strip_zip(words);
+        assert_eq!(got, left, "{words}");
+        assert_eq!(read_zip(&got), None, "{words}");
     }
 }
 

@@ -58,6 +58,9 @@ const HOME: &str = "+19285550144";
 const LAFTLY: &str = "+19285550100";
 const ID_SECRET: &str = "test-only-id-secret-not-a-real-key";
 const ZIP: &str = "86403";
+/// The ZIP reply with words naming no trade: the step that reads the request reads the words and
+/// never the ZIP (INT-049, D-7601).
+const ZIP_WORDS: &str = "86403 it is at the back";
 const NO_TRADE: &str = "hello there";
 const PAINT: &str = "please paint the wall";
 /// A Spanish first text naming no trade (fake).
@@ -377,12 +380,12 @@ async fn first_text(pool: &PgPool, app: &(Arc<ManualClock>, Router), relay: &Rel
     );
 }
 
-/// The first text, then the ZIP: step 5 reads the ZIP reply (one call) and, with no trade read,
-/// asks `trade_ask` once.
+/// The first text, then the bare ZIP: nothing is there to read (a ZIP never goes to the AI, INT-049,
+/// D-7601), so step 5 makes no call and asks `trade_ask` once.
 async fn to_trade_step(pool: &PgPool, app: &(Arc<ManualClock>, Router), relay: &Relay) {
     first_text(pool, app, relay).await;
     assert_eq!(text(app, 2, ZIP).await, StatusCode::OK);
-    assert_eq!(relay.calls(), 1, "the ZIP reply is read once");
+    assert_eq!(relay.calls(), 0, "a bare ZIP is never read");
     assert_eq!(trade_asks(pool).await, 1, "the bank question once");
 }
 
@@ -428,7 +431,7 @@ async fn td_ai_24_one_call_per_reading_and_the_next_step_once(pool: PgPool) {
     to_trade_step(&pool, &app, &relay).await;
     let before = outbox(&pool).await;
     assert_eq!(text(&app, 3, PAINT).await, StatusCode::OK);
-    assert_eq!(relay.calls(), 2, "one call for the reading");
+    assert_eq!(relay.calls(), 1, "one call for the reading");
     assert_eq!(
         handyman_jobs(&pool).await,
         1,
@@ -443,7 +446,7 @@ async fn td_ai_24_one_call_per_reading_and_the_next_step_once(pool: PgPool) {
     let after = outbox(&pool).await;
     app.0.advance(SignedDuration::from_mins(-1));
     assert_eq!(text(&app, 3, PAINT).await, StatusCode::OK);
-    assert_eq!(relay.calls(), 2, "a repeated MessageSid makes no call");
+    assert_eq!(relay.calls(), 1, "a repeated MessageSid makes no call");
     assert_eq!(outbox(&pool).await, after, "and sends nothing");
     run_backstop(&pool).await;
     assert_eq!(
@@ -488,7 +491,7 @@ async fn scripted(
     to_trade_step(pool, &app, &relay).await;
     *relay.script.lock().expect("script") = Some(reply_with(names, sure));
     assert_eq!(text(&app, 3, words).await, StatusCode::OK);
-    assert_eq!(relay.calls(), 2, "one call for her answer");
+    assert_eq!(relay.calls(), 1, "one call for her answer");
     let rows = |sql: &'static str| sqlx::query_scalar::<_, String>(sql).fetch_all(pool);
     let trades = rows(
         "SELECT DISTINCT choice FROM intake.intake_answer WHERE question_id = 'trade_reading'",
@@ -608,7 +611,7 @@ async fn td_ai_24_a_held_call_holds_no_connection_and_times_out(pool: PgPool) {
     relay.hold.send_replace(true);
     let sent = tokio::spawn({
         let app = (Arc::clone(&app.0), app.1.clone());
-        async move { text(&app, 2, ZIP).await }
+        async move { text(&app, 2, ZIP_WORDS).await }
     });
     relay.wait_for_call(1).await;
     let inbox = scalar(&pool, "SELECT count(*) FROM messaging.inbox").await;
@@ -640,7 +643,7 @@ async fn td_ai_24_overloaded_on_every_attempt_gives_the_bank_question(pool: PgPo
     let app = route(&pool, Environment::Test, Some(client(&pool, &relay).await));
     to_trade_step(&pool, &app, &relay).await;
     assert_eq!(text(&app, 3, PAINT).await, StatusCode::OK);
-    assert!(relay.calls() >= 2, "the reading reached the stand-in");
+    assert!(relay.calls() >= 1, "the reading reached the stand-in");
     assert_eq!(handyman_jobs(&pool).await, 0);
     assert_eq!(
         trade_asks(&pool).await,
@@ -726,7 +729,7 @@ async fn td_ai_24_a_stopped_turn_is_asked_by_the_backstop(pool: PgPool) {
     relay.hold.send_replace(true);
     let sent = tokio::spawn({
         let app = (Arc::clone(&app.0), app.1.clone());
-        async move { text(&app, 2, ZIP).await }
+        async move { text(&app, 2, ZIP_WORDS).await }
     });
     relay.wait_for_call(1).await;
     sent.abort();
@@ -751,7 +754,7 @@ async fn td_ai_24_a_911_hold_before_the_turn_queues_nothing(pool: PgPool) {
     relay.hold.send_replace(true);
     let sent = tokio::spawn({
         let app = (Arc::clone(&app.0), app.1.clone());
-        async move { text(&app, 2, ZIP).await }
+        async move { text(&app, 2, ZIP_WORDS).await }
     });
     relay.wait_for_call(1).await;
     hold_911(&pool).await;
@@ -779,7 +782,7 @@ async fn td_ai_24_a_911_hold_before_the_backstop_queues_nothing(pool: PgPool) {
     relay.hold.send_replace(true);
     let sent = tokio::spawn({
         let app = (Arc::clone(&app.0), app.1.clone());
-        async move { text(&app, 2, ZIP).await }
+        async move { text(&app, 2, ZIP_WORDS).await }
     });
     relay.wait_for_call(1).await;
     sent.abort();
@@ -828,7 +831,7 @@ async fn td_ai_24_hold_backstop_then_safe_asks_the_trade_once(pool: PgPool) {
     let relay = start_relay(&si).await;
     let app = route(&pool, Environment::Test, Some(client(&pool, &relay).await));
     first_text(&pool, &app, &relay).await;
-    turn_during_hold(&pool, &app, &relay, (2, ZIP, 1)).await;
+    turn_during_hold(&pool, &app, &relay, (2, ZIP_WORDS, 1)).await;
     run_backstop(&pool).await;
     assert_eq!(trade_asks(&pool).await, 0, "nothing during the hold");
     assert_eq!(text(&app, 3, "SAFE").await, StatusCode::OK);
@@ -846,7 +849,7 @@ async fn td_ai_24_asked_once_hold_safe_then_backstop_asks_once(pool: PgPool) {
     let relay = start_relay(&si).await;
     let app = route(&pool, Environment::Test, Some(client(&pool, &relay).await));
     to_trade_step(&pool, &app, &relay).await;
-    turn_during_hold(&pool, &app, &relay, (3, NO_TRADE, 2)).await;
+    turn_during_hold(&pool, &app, &relay, (3, NO_TRADE, 1)).await;
     assert_eq!(trade_asks(&pool).await, 1, "nothing during the hold");
     assert_eq!(text(&app, 4, "SAFE").await, StatusCode::OK);
     assert_eq!(trade_asks(&pool).await, 2, "one trade question after SAFE");
@@ -877,7 +880,7 @@ async fn td_ai_24_a_superseded_hand_off_keeps_no_words(pool: PgPool) {
     relay.hold.send_replace(true);
     let sent = tokio::spawn({
         let app = (Arc::clone(&app.0), app.1.clone());
-        async move { text(&app, 2, ZIP).await }
+        async move { text(&app, 2, ZIP_WORDS).await }
     });
     relay.wait_for_call(1).await;
     sent.abort();
@@ -1061,7 +1064,7 @@ async fn td_ai_25_a_text_turn_sends_and_logs_no_name_phone_or_key(pool: PgPool) 
     to_trade_step(&pool, &app, &relay).await;
     let words = format!("I am {NAME_FIRST} {NAME_LAST}, call {PHONE_SPOKEN}, {PAINT}");
     assert_eq!(text(&app, 3, &words).await, StatusCode::OK);
-    assert_eq!(relay.calls(), 2, "the reading reached the stand-in");
+    assert_eq!(relay.calls(), 1, "the reading reached the stand-in");
     let bodies = relay.bodies.lock().expect("bodies").join("\n");
     let keys = relay.keys.lock().expect("keys").clone();
     let logged = log.text();

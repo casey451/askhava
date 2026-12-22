@@ -101,6 +101,39 @@ pub fn read_zip(words: &str) -> Option<&str> {
     found.all(|other| other == first).then_some(first)
 }
 
+/// INT-049, AI-028: `words` with no ZIP: every run of exactly five digits is cut, a ZIP+4 whole
+/// ("86403-1234"), with a word left holding no letter or digit, and spaces collapse. A shorter or
+/// longer digit run stays (the scrubber's work). A five-digit amount goes too: the ZIP must never
+/// reach the AI, and an amount is no loss to a trade reading (D-7601).
+#[must_use]
+pub(crate) fn strip_zip(words: &str) -> String {
+    let kept = words.split_whitespace().filter_map(|word| {
+        let left = cut_zips(word);
+        let whole = left.len() == word.len();
+        (whole || left.chars().any(char::is_alphanumeric)).then_some(left)
+    });
+    kept.collect::<Vec<_>>().join(" ")
+}
+
+/// [`strip_zip`] inside one `word`.
+fn cut_zips(word: &str) -> String {
+    let run = |text: &str| text.bytes().take_while(u8::is_ascii_digit).count();
+    let (mut out, mut rest) = (String::with_capacity(word.len()), word);
+    while let Some(at) = rest.find(|c: char| c.is_ascii_digit()) {
+        out.push_str(&rest[..at]);
+        rest = &rest[at..];
+        let digits = run(rest);
+        let (number, after) = rest.split_at(digits);
+        rest = after;
+        if digits != 5 {
+            out.push_str(number);
+        } else if let Some(more) = after.strip_prefix('-').filter(|more| run(more) == 4) {
+            rest = &more[4..];
+        }
+    }
+    out + rest
+}
+
 /// INT-048, INT-049, INT-022: where `zip` lies in the compiled-in markets and centroid table.
 ///
 /// # Errors
