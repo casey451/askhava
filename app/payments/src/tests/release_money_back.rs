@@ -9,14 +9,14 @@
 //! Stripe is a fake whose intent has succeeded for the pick; the webhook is signed with a fake
 //! secret. All IDs are fake.
 
+use hmac::{Hmac, KeyInit, Mac};
+use jiff::Timestamp;
 use laftly_adapters::api::{
     AdapterError, Charge, Delivery, IdempotencyKey, IntentMetadata, PaymentIntent, PaymentsAdapter,
     WebhookVendor, verify_webhook,
 };
 use laftly_core::api::{NewTask, enqueue};
 use laftly_privacy::api::ReleaseBasis;
-use hmac::{Hmac, KeyInit, Mac};
-use jiff::Timestamp;
 use secrecy::SecretString;
 use serde_json::json;
 use sha2::Sha256;

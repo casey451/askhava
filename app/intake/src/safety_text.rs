@@ -10,8 +10,8 @@
 //! [`crate::rules::plan`] puts the text first (before the consent text, D-008); this module gives
 //! its words, its quiet-hours kind and its deadline to the code that queues and sends it.
 
-use laftly_messaging::api::{Channel, Kind, Language, Outgoing, render};
 use jiff::{SignedDuration, Timestamp};
+use laftly_messaging::api::{Channel, Kind, Language, Outgoing, render};
 
 use crate::models::IntakeError;
 use crate::rules::SAFETY_TEMPLATE;

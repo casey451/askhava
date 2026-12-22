@@ -7,15 +7,15 @@
 //! to another photo's place fail to open. The fixture is a made-up 2 by 2 PNG with a fake GPS
 //! text chunk, and the keys are fake.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{IdempotencyKey, LocalStorage, StorageAdapter};
 use laftly_core::api::{IdSecret, LinkToken};
 use laftly_integration::set_app_role;
 use laftly_privacy::api::{
     LINK_TTL_SECS, PhotoError, PhotoSeal, clean, issue_link, open_link, photo_path, store_photo,
 };
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

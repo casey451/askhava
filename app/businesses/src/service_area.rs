@@ -11,10 +11,10 @@
 //! towns, the card pool's first read (T251, CARD-001, BIZ-010). [`service_areas`] reads every
 //! stored area in one statement, the card pool's radius reach (T601, D-4196).
 
-use laftly_catalog::api::{Centroid, is_zip, zip_location};
-use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_catalog::api::{Centroid, is_zip, zip_location};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 

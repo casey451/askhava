@@ -37,6 +37,8 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_ai::api::{AiConfig, IntakeReading, Transport, open_trades};
 use laftly_core::api::{
     Claimed, Environment, HandlerError, NewTask, Registry, enqueue as enqueue_task,
@@ -44,8 +46,6 @@ use laftly_core::api::{
 use laftly_messaging::api::{listing_key, still_unlisted};
 use laftly_privacy::api::{CommonWords, Known, NameMemory, REMOVED, Vault, phone_digests, scrub};
 use laftly_quotes::api::{description, purge_job_text};
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::types::Uuid;

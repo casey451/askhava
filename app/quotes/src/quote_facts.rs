@@ -9,10 +9,10 @@
 //! [`last_facts`] read it from there, and the visit inside the `facts` argument is never stored.
 //! The answers are the business's own statements; nothing here sets or checks them (PICK-040).
 
-use laftly_jobs::api::job_facts;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff_sqlx::ToSqlx;
+use laftly_jobs::api::job_facts;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 

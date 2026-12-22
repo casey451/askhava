@@ -16,9 +16,9 @@
 //! (`complaints::phone_link_notice`), so it works only after the owner approves it (CALL-012,
 //! BIZ-033); anyone else is refused with no change.
 
-use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 

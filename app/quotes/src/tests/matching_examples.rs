@@ -8,12 +8,12 @@
 use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
+use jiff::Timestamp;
 use laftly_businesses::api::AccountStatus;
 use laftly_catalog::api::{Catalog, parse};
 use laftly_licensing::api::{
     Agency, CityListStanding, ClassMap, Holder, Job, LicenseKind, NoCardReason,
 };
-use jiff::Timestamp;
 use serde::Deserialize;
 use sqlx::types::Uuid;
 

@@ -8,6 +8,12 @@
 //! folder, a fake homeowner with a session, her request and its job. The images are made here
 //! ([`png`]: plain black, no metadata); every name, number and street is fake.
 
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::http::{Request, header};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::LocalStorage;
 use laftly_core::api::{IdSecret, NewTask, Settings, TestControl, enqueue};
 use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
@@ -26,12 +32,6 @@ use laftly_privacy::api::{
 };
 use laftly_server::homeowner_portal::PhotoParts;
 use laftly_server::{RouterParts, build_router, webhooks};
-use axum::Router;
-use axum::body::{Body, to_bytes};
-use axum::http::{Request, header};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use std::sync::{Arc, Mutex, PoisonError};
 

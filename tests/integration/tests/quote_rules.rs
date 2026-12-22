@@ -6,12 +6,12 @@
 //! business was sent and the certification tick from the caller; it reads none when the job has
 //! no facts, the category or job type is not in the catalog, or no card went to the business.
 
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use laftly_jobs::api::{create, record_job_facts};
 use laftly_licensing::api::{LicenseKind, QuoteRefusal};
 use laftly_ops::api::Actor;
 use laftly_quotes::api::{Bounce, Format, Price, QuoteForm, QuoteRules, parse_quote, quote_rules};
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use sqlx::types::Uuid;
 
 type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;

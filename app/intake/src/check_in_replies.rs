@@ -14,6 +14,7 @@
 //! no-show needs): it queues T281's `picks.unreachable_step` (`day3_no`) for the pick, due now
 //! and once per pick and answer, and that step records the no-show and returns the job.
 
+use jiff::Timestamp;
 use laftly_businesses::api::has_safety_word;
 use laftly_core::api::enqueue;
 use laftly_jobs::api::rules::{CheckIn, Contact};
@@ -24,7 +25,6 @@ use laftly_ops::api::Actor;
 use laftly_picks::api::{Step, UNREACHABLE_STEP_KIND, accepted_pick, contact_choice, step_task};
 use laftly_privacy::api::{CommonWords, Known, NameMemory, keep_problem_words, scrub};
 use laftly_quotes::api::earliest_visit;
-use jiff::Timestamp;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 

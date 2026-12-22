@@ -10,9 +10,9 @@
 //! of one send is one email, SEC-018; a resend is a new one); the code is never logged. Built as
 //! `signin_mail.rs`' sender is.
 
+use jiff::Timestamp;
 use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
 use laftly_core::api::brand;
-use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

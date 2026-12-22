@@ -120,10 +120,7 @@ fn live_settings() -> Settings {
     let (test, live) = (list("testfake"), list("livefake"));
     let pairs = [
         ("LAFTLY_APP_ENV", "live"),
-        (
-            "LAFTLY_DATABASE_URL",
-            "postgres://fake@db.example.com/fake",
-        ),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@db.example.com/fake"),
         ("LAFTLY_ALLOW_LIST_TEST", test.as_str()),
         ("LAFTLY_ALLOW_LIST_LIVE", live.as_str()),
         ("LAFTLY_TWILIO_ACCOUNT_SID", "AClivefake"),

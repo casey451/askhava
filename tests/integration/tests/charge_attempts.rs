@@ -15,6 +15,7 @@
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{
     AdapterError, Charge, IdempotencyKey, IntentMetadata, PaymentIntent, PaymentsAdapter,
 };
@@ -29,7 +30,6 @@ use laftly_payments::api::{
     FeeJob, FeeMode, FeeQuote, PeriodJob, RecurringCap, Service, VisitTier, fee_at_pick,
     fix_fee_at_pick,
 };
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use serde_json::Value;
 use sqlx::PgPool;

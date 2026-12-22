@@ -11,6 +11,13 @@
 use std::net::SocketAddr;
 use std::sync::Arc;
 
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::extract::ConnectInfo;
+use axum::http::{Request, header};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
 use laftly_businesses::api::{
     Checks, ConsentChannel, Event, NoticeChannel, add_owner, apply, business_texting_on, create,
     may_text, record_consent, request_welcome, set_notice_channel, welcome_sent,
@@ -26,13 +33,6 @@ use laftly_ops::api::Actor;
 use laftly_portals::api::{CookieJar, PageLanguage, Realm, notice_line, start_session};
 use laftly_privacy::api::{Vault, mailbox_for};
 use laftly_quotes::api::{CardNotice, queue_card_notice};
-use axum::Router;
-use axum::body::{Body, to_bytes};
-use axum::extract::ConnectInfo;
-use axum::http::{Request, header};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

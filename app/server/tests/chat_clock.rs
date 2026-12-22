@@ -11,6 +11,13 @@ use std::collections::BTreeSet;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::extract::ConnectInfo;
+use axum::http::{Request, header};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
 use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
     set_job_types, set_towns, welcome_sent,
@@ -23,13 +30,6 @@ use laftly_privacy::api::Vault;
 use laftly_server::chat_codes::chat_keys;
 use laftly_server::inbound_text::Webhooks;
 use laftly_server::{RouterParts, build_router, build_router_with_clock};
-use axum::Router;
-use axum::body::{Body, to_bytes};
-use axum::extract::ConnectInfo;
-use axum::http::{Request, header};
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;

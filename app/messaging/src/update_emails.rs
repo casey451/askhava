@@ -24,9 +24,9 @@
 
 use std::sync::OnceLock;
 
+use jiff::Timestamp;
 use laftly_core::api::{IdSecret, LinkKind, brand, link_token};
 use laftly_privacy::api::{UpdateStatus, mark_update_bounced, update_status};
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

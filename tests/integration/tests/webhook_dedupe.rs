@@ -10,10 +10,10 @@
 //! loses the one-live-token race answers `Busy`.
 //! All data is fake.
 
+use jiff::Timestamp;
 use laftly_core::api::{Dedupe, EventKey, IdSecret, LinkKind, LinkSalt, LinkToken, link_token};
 use laftly_jobs::api::{create, quote_token};
 use laftly_ops::api::Actor;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::PgPool;
 use std::time::Duration;

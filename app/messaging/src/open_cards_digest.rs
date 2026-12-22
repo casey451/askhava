@@ -9,8 +9,8 @@
 //! [`MIN_LEFT`] of its quote window left ([`listable`]); the window itself is never changed
 //! (PICK-001). Never to a paused business or one set to busy. Email only, class bulk (OPS-038).
 
-use laftly_core::api::arizona_time;
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::arizona_time;
 
 /// CARD-022: the least quote-window time a card needs to be listed, 1 hour (a setting).
 pub const MIN_LEFT: SignedDuration = SignedDuration::from_hours(1);

@@ -21,6 +21,12 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::http::{HeaderMap, HeaderValue, Request, header};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
 use laftly_core::api::{Settings, TestControl};
 use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
@@ -32,12 +38,6 @@ use laftly_portals::api::{
 use laftly_privacy::api::{DELETE_CONFIRMATION, NewContact, Vault, store_contact};
 use laftly_server::homeowner_portal::HomeownerVerify;
 use laftly_server::{Hooks, RouterParts, build_router, session_minter, webhooks};
-use axum::Router;
-use axum::body::{Body, to_bytes};
-use axum::http::{HeaderMap, HeaderValue, Request, header};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;

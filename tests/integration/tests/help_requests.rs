@@ -4,6 +4,12 @@
 
 use std::sync::{Arc, Mutex};
 
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use hmac::{Hmac, KeyInit, Mac};
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
 use laftly_core::api::{Claimed, Environment, ManualClock, brand};
 use laftly_intake::api::rules::Settings as IntakeSettings;
@@ -23,12 +29,6 @@ use laftly_privacy::api::{
     CommonWords, EmailContext, InboundWords, Known, NameMemory, ScrubbedText, SignedDelivery,
     Vault, cut_problem_words, read_inbound_email, scrub,
 };
-use axum::body::Body;
-use axum::http::{Request, StatusCode};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use hmac::{Hmac, KeyInit, Mac};
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use serde_json::Value;
 use sha1::Sha1;

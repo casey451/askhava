@@ -16,6 +16,8 @@
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
+use hmac::{Hmac, KeyInit, Mac};
+use jiff::Timestamp;
 use laftly_adapters::api::{
     AdapterError, Charge, Delivery, IdempotencyKey, IntentMetadata, PaymentIntent, PaymentsAdapter,
     WebhookVendor, verify_webhook,
@@ -25,8 +27,6 @@ use laftly_payments::api::{
     VerifiedStripeEvent, paid_release, run_charge_check, run_late_refund, run_pay_timer,
 };
 use laftly_privacy::api::ReleaseBasis;
-use hmac::{Hmac, KeyInit, Mac};
-use jiff::Timestamp;
 use secrecy::SecretString;
 use serde_json::json;
 use sha2::Sha256;

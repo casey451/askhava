@@ -45,6 +45,8 @@
 //! Busy days field and it share one number-field view.
 
 use askama::Template;
+use jiff::Timestamp;
+use jiff::civil::Date;
 use laftly_businesses::api::{
     Acting, LargestJob, ServiceArea, ServiceAreaProblem, business_statement, offer_sample_pick,
     save_service_area,
@@ -65,8 +67,6 @@ use laftly_quotes::api::{
     auto_confirm_of, format_definition, stripe_answer_filed, tick_auto_confirm, trip_code,
     untick_auto_confirm,
 };
-use jiff::Timestamp;
-use jiff::civil::Date;
 use serde_json::json;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

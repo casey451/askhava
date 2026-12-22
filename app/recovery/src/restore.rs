@@ -21,10 +21,10 @@ use std::str::FromStr;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use laftly_core::api::{Clock, Environment, HandlerError, NewTask, Registry, Settings, enqueue};
-use laftly_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::{Clock, Environment, HandlerError, NewTask, Registry, Settings, enqueue};
+use laftly_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::json;
 use sqlx::postgres::PgConnectOptions;
@@ -553,12 +553,12 @@ pub fn register_restore(
 mod tests {
     //! The scheduler, the export-record check and the failure path (TD-OPS-22). Fake data only.
 
+    use jiff::SignedDuration;
     use laftly_core::api::{ManualClock, due_or_running};
     use laftly_ops::api::{
         SAFE_MODE_ON_ACTION, alert_subject, digest_alerts, latest_audit, record_push,
         run_safe_mode_check,
     };
-    use jiff::SignedDuration;
 
     use super::*;
 

@@ -12,6 +12,8 @@
 
 use std::collections::BTreeSet;
 
+use jiff::Timestamp;
+use jiff::civil::Date;
 use laftly_catalog::api::{load_embedded, question_bank};
 use laftly_core::api::{DEFAULT_GOLDEN_TARGET_PERCENT, Settings};
 use laftly_integration::set_app_role;
@@ -22,8 +24,6 @@ use laftly_portals::api::{
     money_view_page, post_expense,
 };
 use laftly_quotes::api::intake_report_ids;
-use jiff::Timestamp;
-use jiff::civil::Date;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 

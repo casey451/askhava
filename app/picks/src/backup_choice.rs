@@ -23,12 +23,12 @@
 //! hold the quotes' kept shown numbers (`quotes::api::shown_numbers`), which never change: a page
 //! place moves when a quote received earlier is confirmed later, and would name another business.
 
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use laftly_jobs::api::{JobStatus, current, restart_timer};
 use laftly_messaging::api::{Language, short_name};
 use laftly_ops::api::Actor;
 use laftly_quotes::api::{PageQuote, page_quotes, shown_numbers};
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 

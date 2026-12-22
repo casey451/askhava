@@ -23,12 +23,10 @@
 
 use std::sync::Arc;
 
-use laftly_adapters::api::{AdapterError, IdempotencyKey, LocalStorage, StorageAdapter};
-use laftly_core::api::{
-    Claimed, Environment, HandlerError, NewTask, Registry, TaskError, enqueue,
-};
-use laftly_ops::api::{HEALTH_ALERT, Severity, acknowledge_cleared, raise_kind_once};
 use jiff::Timestamp;
+use laftly_adapters::api::{AdapterError, IdempotencyKey, LocalStorage, StorageAdapter};
+use laftly_core::api::{Claimed, Environment, HandlerError, NewTask, Registry, TaskError, enqueue};
+use laftly_ops::api::{HEALTH_ALERT, Severity, acknowledge_cleared, raise_kind_once};
 use serde_json::{Value, json};
 use sqlx::{Connection, PgConnection, PgPool};
 

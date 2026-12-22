@@ -26,6 +26,14 @@ use std::net::IpAddr;
 use std::sync::Arc;
 
 use crate::inbound_text::answer_words;
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::extract::{DefaultBodyLimit, FromRequest, Multipart, Request, State};
+use axum::http::{HeaderMap, Method, StatusCode, header};
+use axum::middleware::{Next, from_fn, from_fn_with_state};
+use axum::response::{IntoResponse, Response};
+use axum::routing::MethodRouter;
+use jiff::Timestamp;
 use laftly_adapters::api::{
     CodeChannel, IdempotencyKey, LocalStorage, TwilioConfig, TwilioVerify, VerifyAdapter,
     twilio_clients,
@@ -56,14 +64,6 @@ use laftly_site::api::{
     ChatClientIp, ChatCsrf, ChatKeys, ChatRead, CheckedPhotoPost, HOME_PATH, OLD_CATEGORIES_PATH,
     OLD_EVENTS_PATH, REQUEST_PATH, REQUEST_PHOTOS, chat_photo_fixture,
 };
-use axum::Router;
-use axum::body::{Body, to_bytes};
-use axum::extract::{DefaultBodyLimit, FromRequest, Multipart, Request, State};
-use axum::http::{HeaderMap, Method, StatusCode, header};
-use axum::middleware::{Next, from_fn, from_fn_with_state};
-use axum::response::{IntoResponse, Response};
-use axum::routing::MethodRouter;
-use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::postgres::PgConnection;
 use sqlx::types::Uuid;
@@ -928,10 +928,7 @@ mod tests {
                 "LAFTLY_ID_SECRET",
                 "fake-id-secret-0123456789abcdef0123456789".to_owned(),
             ),
-            (
-                "LAFTLY_TWILIO_ACCOUNT_SID",
-                format!("AC{}", "0".repeat(32)),
-            ),
+            ("LAFTLY_TWILIO_ACCOUNT_SID", format!("AC{}", "0".repeat(32))),
             (
                 "LAFTLY_TWILIO_AUTH_TOKEN",
                 "fake_twilio_auth_token".to_owned(),

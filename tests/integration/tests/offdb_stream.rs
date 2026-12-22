@@ -16,15 +16,15 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use axum::Router;
+use axum::body::Body;
+use axum::http::Request;
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::LocalStorage;
 use laftly_core::api::Settings;
 use laftly_core::api::{ManualClock, Outcome, Registry, WorkerId, claim};
 use laftly_integration::set_app_role;
 use laftly_ops::api::{Actor, AuditEntry, StreamEvent, Switch, audit, set_switch, stream_event};
-use axum::Router;
-use axum::body::Body;
-use axum::http::Request;
-use jiff::{SignedDuration, Timestamp};
 use offdb_stream::{
     ChainError, OffDbStream, RequestLog, audit_name, log_request, purge_request_log, register,
     schedule_verify, verify_audit_chain,
@@ -47,8 +47,7 @@ struct TempDir(PathBuf);
 
 impl TempDir {
     fn new(test: &str) -> Self {
-        let root =
-            std::env::temp_dir().join(format!("laftly-offdb-{test}-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("laftly-offdb-{test}-{}", std::process::id()));
         let _fresh = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).expect("temporary directory");
         Self(root)

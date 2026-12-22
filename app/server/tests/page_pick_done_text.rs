@@ -6,6 +6,10 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use axum::body::{Body, to_bytes};
+use axum::http::{Request, StatusCode, header};
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
 use laftly_businesses::api::{AccountStatus, create as new_business, save_business_name};
 use laftly_core::api::{Clock, IdSecret, MIGRATOR, ManualClock, brand};
@@ -23,10 +27,6 @@ use laftly_portals::api::{CookieJar, PickCodeKeys, csrf_token, ensure_pre_sessio
 use laftly_privacy::api::{NewContact, UpdateAddress, Vault, store_contact, store_update_address};
 use laftly_quotes::api::{CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm};
 use laftly_quotes::api::{QuoteRules, parse_quote, send_cards, shown_numbers, submit_quote};
-use axum::body::{Body, to_bytes};
-use axum::http::{Request, StatusCode, header};
-use base64::{Engine as _, engine::general_purpose::STANDARD};
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::{PgConnection, PgPool, types::Uuid};
 use tower::ServiceExt;

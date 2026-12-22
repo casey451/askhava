@@ -24,6 +24,7 @@
 //! without reading her phone, so TXT-030's email copy goes when an email is on file and the
 //! FEE-022 mark follows the existing rule; a failed read fails the step so it runs again.
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::PaymentsAdapter;
 use laftly_businesses::api::{NoticePurpose, notice_addresses, public_names};
 use laftly_calls::api::{JobLanguage, JobSms, call_log, her_language, her_sms, job_line};
@@ -39,7 +40,6 @@ use laftly_payments::api::{
     refund_state,
 };
 use laftly_privacy::api::Vault;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;

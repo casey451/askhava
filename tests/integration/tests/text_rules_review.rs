@@ -6,11 +6,6 @@
 
 use std::sync::{Arc, Mutex};
 
-use laftly_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
-use laftly_core::api::{Claimed, Clock, Environment, ManualClock};
-use laftly_intake::api::rules::Settings as IntakeSettings;
-use laftly_messaging::api::{OutboxSender, SendingNumber, run_send_due};
-use laftly_privacy::api::Vault;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use base64::Engine as _;
@@ -18,12 +13,18 @@ use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use inbound_text::{INBOUND_PATH, Webhooks, routes};
 use jiff::Timestamp;
+use laftly_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
+use laftly_core::api::{Claimed, Clock, Environment, ManualClock};
+use laftly_intake::api::rules::Settings as IntakeSettings;
+use laftly_messaging::api::{OutboxSender, SendingNumber, run_send_due};
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use sha1::Sha1;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
+use jiff::SignedDuration;
 use laftly_intake::api::rules::{SAFETY_TEMPLATE, consent_template};
 use laftly_intake::api::{
     JobStart, Opened, ZIP_QUESTION_TEMPLATE, begin_job, name_address_open, paused_by_homeowner,
@@ -33,7 +34,6 @@ use laftly_messaging::api::{
     SpanishRecords, spanish_switch, spanish_template_versions, turn_spanish_on,
 };
 use laftly_privacy::api::{IndexPurpose, normalize_phone};
-use jiff::SignedDuration;
 use std::collections::HashMap;
 
 /// The actual server route, as in inbound_first_contact.rs.
@@ -476,9 +476,7 @@ fn tr_13_spaced_cancel_boundary_and_consent_templates() {
     assert!(laftly_intake::api::sole_cancel("C A N C E L"));
     assert!(laftly_intake::api::sole_cancel("c-a-n-c-e-l-a-r!"));
     assert!(!laftly_intake::api::sole_cancel("C A N C E L my request"));
-    assert!(!laftly_intake::api::sole_cancel(
-        "please cancel my request"
-    ));
+    assert!(!laftly_intake::api::sole_cancel("please cancel my request"));
     let intake = [
         laftly_intake::api::rules::CONSENT_TEMPLATE,
         laftly_intake::api::rules::CONSENT_CALL_TEMPLATE,

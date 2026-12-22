@@ -13,8 +13,8 @@
 //! ([`follow_up_joins`], T042), exact answers ([`pick_option`], INT-011, INT-012),
 //! the under-18 check ([`age_stop`], INT-038) and the name-and-address split (INT-027).
 
-use laftly_messaging::api::Language;
 use jiff::{SignedDuration, Timestamp};
+use laftly_messaging::api::Language;
 
 /// The CON-031 consent text's template ID (`messaging` templates).
 pub const CONSENT_TEMPLATE: &str = "consent";

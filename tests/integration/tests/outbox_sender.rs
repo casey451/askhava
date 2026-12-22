@@ -18,6 +18,10 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{
     AdapterError, IdempotencyKey, SentText, SmsAdapter, TwilioConfig, twilio_clients,
 };
@@ -33,10 +37,6 @@ use laftly_messaging::api::{
     schedule_send_due, suppress, switch_on,
 };
 use laftly_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::PgPool;

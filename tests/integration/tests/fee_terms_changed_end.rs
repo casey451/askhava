@@ -11,6 +11,8 @@
 use std::sync::Mutex;
 use std::time::Duration;
 
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{
     AdapterError, Charge, IdempotencyKey, IntentMetadata, PaymentIntent, PaymentsAdapter,
 };
@@ -25,8 +27,6 @@ use laftly_picks::api::{
     Backup, Browser, PagePick, bind_backup, cant_take, choose_backup, end_for_fee_terms,
     ended_businesses, page_pick,
 };
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

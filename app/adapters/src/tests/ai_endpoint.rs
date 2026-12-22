@@ -17,10 +17,7 @@ const SENTINEL: &str = "fixture-ai-credential-sentinel";
 fn config(env: &str, extra: &[(&str, &str)]) -> Result<AiEndpointConfig, SettingsError> {
     let mut pairs = vec![
         ("LAFTLY_APP_ENV", env),
-        (
-            "LAFTLY_DATABASE_URL",
-            "postgres://fake@db.example.com/fake",
-        ),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@db.example.com/fake"),
         (
             "LAFTLY_ALLOW_LIST_TEST",
             "twilio:ACtestfake,stripe:acct_testfake,resend:testfake.example.com,bucket:testfake",

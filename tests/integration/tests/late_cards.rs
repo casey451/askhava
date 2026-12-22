@@ -11,6 +11,8 @@
 
 use std::collections::BTreeSet;
 
+use jiff::Timestamp;
+use jiff::civil::date;
 use laftly_businesses::api::{
     BECAME_ELIGIBLE_KIND, Checks, Event, JobTypeChoice, PauseReason, add_owner, apply, create,
     pause_for_rule, pause_self, request_welcome, resume_self, save_business_name, set_job_types,
@@ -26,8 +28,6 @@ use laftly_quotes::api::{
     CardFacts, CardParts, DEFAULT_MIN_WORDS, Place, build_card, card_digest, keep_card, late_cards,
     mark_card_sent, run_became_eligible,
 };
-use jiff::Timestamp;
-use jiff::civil::date;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 

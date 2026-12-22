@@ -9,11 +9,11 @@
 
 use std::sync::Arc;
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{
     Clock, Environment, Lease, ManualClock, NewTask, Outcome, Registry, WorkerId, claim, enqueue,
 };
 use laftly_ops::api::{HEALTH_ALERT, alerts_to_push};
-use jiff::{SignedDuration, Timestamp};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 

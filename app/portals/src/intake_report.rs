@@ -15,13 +15,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use askama::Template;
+use jiff::Timestamp;
+use jiff::civil::Date;
 use laftly_catalog::api::category;
 use laftly_core::api::arizona;
 use laftly_intake::api::{GoldenResultRow, golden_results};
 use laftly_jobs::api::{ReportFacts, report_facts};
 use laftly_quotes::api::intake_report_ids;
-use jiff::Timestamp;
-use jiff::civil::Date;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 

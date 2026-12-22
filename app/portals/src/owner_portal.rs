@@ -53,6 +53,7 @@
 //! `messaging::api`, each after the SEC-043 fresh factor; a refused turn-on is a notice.
 
 use askama::Template;
+use jiff::{Timestamp, tz};
 use laftly_businesses::api::{needs_review_signups, review_target_line};
 use laftly_calls::api::{
     Conditions, OWNER_BRIDGE_KIND, SwitchChange, safety_approval, turn_safety_switch_off,
@@ -66,9 +67,7 @@ use laftly_messaging::api::{
     record_suspension, set_launch_channel, suppress_logged, switch_off, switch_on,
     weekly_optout_rates,
 };
-use laftly_messaging::api::{
-    BusinessEligibility, business_eligibility, file_business_eligibility,
-};
+use laftly_messaging::api::{BusinessEligibility, business_eligibility, file_business_eligibility};
 use laftly_messaging::api::{
     Missing, SpanishChange, SpanishInForce, SpanishRecords, spanish_switch,
     spanish_template_versions, turn_spanish_off, turn_spanish_on,
@@ -86,7 +85,6 @@ use laftly_payments::api::{
 };
 use laftly_privacy::api::Vault;
 use laftly_quotes::api::{AutoConfirmError, file_stripe_answer, latest_stripe_answer};
-use jiff::{Timestamp, tz};
 use secrecy::SecretString;
 use serde::Deserialize;
 use sqlx::types::Uuid;
@@ -1910,9 +1908,9 @@ mod tests {
     //! Owner home pause rows: enabled-trade order, a missing trade switch reads running, and a
     //! paused trade reads paused (OPS-003, L-0467). Fake data only.
 
+    use jiff::Timestamp;
     use laftly_catalog::api::{category, category_list, load_embedded};
     use laftly_ops::api::{Actor, Switch, set_switch};
-    use jiff::Timestamp;
     use sqlx::PgPool;
 
     use super::owner_home_page;

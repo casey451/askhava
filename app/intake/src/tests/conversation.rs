@@ -4,9 +4,9 @@
 //! Pure cases call the rules; database cases run `receive_text` and the conversation functions on
 //! a fresh database with fake IDs and fake text only. The two-trade cases are TD-INT-35's (T042).
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_messaging::api::{Language, render};
 use laftly_privacy::api::{NewContact, Vault, store_contact};
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 

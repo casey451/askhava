@@ -213,10 +213,7 @@ fn pairs(extra: &[(&str, &str)]) -> (Settings, Vec<(String, String)>) {
     let (vault, index) = (vault_key(0x41), vault_key(0x42));
     let mut pairs = vec![
         ("LAFTLY_APP_ENV", "test"),
-        (
-            "LAFTLY_DATABASE_URL",
-            "postgres://fake@db.example.com/fake",
-        ),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@db.example.com/fake"),
         ("LAFTLY_ALLOW_LIST_TEST", list),
         ("LAFTLY_ALLOW_LIST_LIVE", live),
         ("LAFTLY_TWILIO_ACCOUNT_SID", "ACtestfake"),
@@ -225,10 +222,7 @@ fn pairs(extra: &[(&str, &str)]) -> (Settings, Vec<(String, String)>) {
             "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        (
-            "LAFTLY_TWILIO_VERIFY_BASE_URL",
-            "http://127.0.0.1:9/verify",
-        ),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:9/verify"),
         ("LAFTLY_MASKED_POOL_SIZE", "1"),
         ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
         ("LAFTLY_STRIPE_ACCOUNT_ID", "acct_testfake"),

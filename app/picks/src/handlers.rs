@@ -35,6 +35,8 @@
 //! T579 (TXT-035, BIZ-036, BIZ-037, D-6764): the pick notice also carries `texts`, the approved
 //! phones of its recipients when the business chose text and the stored switch is on.
 
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use laftly_businesses::api::{
     NoticePurpose, Roles, away_until, notice_addresses, notice_recipients,
 };
@@ -45,8 +47,6 @@ use laftly_jobs::api::{
 };
 use laftly_messaging::api::load_lines;
 use laftly_ops::api::Actor;
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};

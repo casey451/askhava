@@ -6,11 +6,13 @@
 //! writes one row and queues one step. Every move is planted in the past and no clock advances,
 //! since the audit row's `at` is the database's `now()`. Fake IDs, codes, names and numbers only.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_core::api::Guarded;
 use laftly_intake::api::rules::{Inbound as Words, Settings};
-use laftly_intake::api::{
-    JobStart, Opened, Reply, TextIn, begin_job, receive_reply, receive_text,
-};
+use laftly_intake::api::{JobStart, Opened, Reply, TextIn, begin_job, receive_reply, receive_text};
 use laftly_jobs::api::rules::{CheckIn, Contact};
 use laftly_jobs::api::{
     Answer, CHECK_IN_ANSWER, ConnectedAnswers, Inbound, JobStatus, answer_check_in,
@@ -19,10 +21,6 @@ use laftly_jobs::api::{
 use laftly_ops::api::Actor;
 use laftly_picks::api::{ContactChoice, record_contact_choice};
 use laftly_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

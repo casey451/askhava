@@ -1,6 +1,10 @@
 //! T925; TD-PICK-59, TD-PICK-10, TD-CALL-05, TD-JOB-02; D-6194; fake data only.
 //! PostgreSQL ordering witnesses: separate connections, actual release/re-view/retry APIs, no sleeps.
 //! The composition root supplies the existing proof singleton (never a new privacy mint).
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use hmac::{Hmac, KeyInit, Mac};
+use jiff::Timestamp;
 use laftly_adapters::api::{
     AdapterError, Charge, Delivery, IdempotencyKey, IntentMetadata, PaymentIntent, PaymentsAdapter,
     WebhookVendor, verify_webhook,
@@ -17,10 +21,6 @@ use laftly_payments::api::{DisputeOpened, record_dispute};
 use laftly_payments::api::{Releasable, StripeAccount, VerifiedStripeEvent, paid_release};
 use laftly_picks::api::{LINE_RETRY_KIND, Released, ViewAnswer, released_view, retry_line};
 use laftly_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use hmac::{Hmac, KeyInit, Mac};
-use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::json;
 use sha2::Sha256;

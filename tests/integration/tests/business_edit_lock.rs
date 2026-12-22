@@ -2,10 +2,10 @@
 //! keys one after the other, so `ops`' recorded count for a town one edit added and the next
 //! removed ends at what the database holds. Every ID is fake.
 
+use jiff::Timestamp;
 use laftly_businesses::api::{Checks, Event, add_owner, apply, create, set_towns};
 use laftly_integration::wait_for_lock_waiters;
 use laftly_ops::api::Actor;
-use jiff::Timestamp;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 

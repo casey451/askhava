@@ -7,6 +7,11 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use axum::body::{Body, to_bytes};
+use axum::http::{Request, StatusCode, header};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
 use laftly_businesses::api::AccountStatus;
 use laftly_core::api::{Claimed, Guarded, IdSecret, LinkToken, MIGRATOR, ManualClock, brand};
 use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
@@ -24,11 +29,6 @@ use laftly_quotes::api::{
     CardBusiness, CardJob, DayPart, Format, OfferTown, Price, QuoteForm, QuoteRules, parse_quote,
     send_cards, submit_quote,
 };
-use axum::body::{Body, to_bytes};
-use axum::http::{Request, StatusCode, header};
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;

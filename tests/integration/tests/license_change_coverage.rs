@@ -8,6 +8,8 @@
 //! line); one with no check row keeps today's facts; a no-license category keeps its city line.
 //! Fake businesses, names and license numbers only.
 
+use jiff::Timestamp;
+use jiff::civil::Date;
 use laftly_businesses::api::{
     Capability, CapabilityAnswers, JobTypeChoice, LargestJob, checklist_offer, create, pre_ticked,
     reapply_license, save_capability,
@@ -18,8 +20,6 @@ use laftly_licensing::api::{
     no_license_lines,
 };
 use laftly_ops::api::{Actor, COVERAGE_ALERT};
-use jiff::Timestamp;
-use jiff::civil::Date;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 

@@ -2,13 +2,13 @@
 //! Public page close API, copied verified session fixtures, manual clock and exact state checks.
 //! Checked queries require the worker to prepare SQLx test-target metadata.
 
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use laftly_intake::api::rules::{Inbound, Settings};
 use laftly_intake::api::{
     Closing, JobStart, Opened, TextIn, answer_close, begin_job, receive_text,
 };
 use laftly_jobs::api::{current, job_number};
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -140,6 +140,8 @@ async fn choices(db: &mut PgConnection, request: Uuid, expected: &[&str]) {
     assert_eq!(actual, expected);
 }
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use laftly_intake::api::{
     CLOSE_WHICH_TEMPLATE, ChatError, ChatIn, ChatSettings, Checked, CodeStep, IntakeError,
     JOB_CLOSED_TEMPLATE, JOBS_CLOSED_TEMPLATE, answer_close_for_page, chat_message, check_code,
@@ -147,8 +149,6 @@ use laftly_intake::api::{
 };
 use laftly_messaging::api::Language;
 use laftly_privacy::api::Vault;
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 
 const RIGHT: &str = "246810";
 

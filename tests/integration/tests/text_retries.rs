@@ -6,6 +6,10 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use hmac::{Hmac, KeyInit, Mac};
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{
     AdapterError, Delivery, Email, EmailAdapter, IdempotencyKey, SentText, SmsAdapter,
     VerifiedWebhook, WebhookVendor, verify_webhook,
@@ -19,10 +23,6 @@ use laftly_messaging::api::{
     send_checked, send_email, set_update_channel, suppress, update_channel,
 };
 use laftly_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use hmac::{Hmac, KeyInit, Mac};
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sha2::Sha256;
 use sqlx::types::Uuid;

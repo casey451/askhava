@@ -7,8 +7,8 @@
 //! the first quote; the token works 29 days 23:59:59 after close and stops at 30 days.
 
 use askama::Template;
-use laftly_quotes::api::PageQuote;
 use jiff::{SignedDuration, Timestamp};
+use laftly_quotes::api::PageQuote;
 use proptest::prelude::*;
 use sqlx::types::Uuid;
 

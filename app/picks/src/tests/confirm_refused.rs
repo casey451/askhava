@@ -6,6 +6,8 @@
 
 use std::collections::BTreeSet;
 
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_businesses::api::AccountStatus;
 use laftly_core::api::{Guarded, WorkerId, claim, due_or_running};
 use laftly_jobs::api::{JobStatus, TEXT_KIND, current, move_to};
@@ -15,8 +17,6 @@ use laftly_quotes::api::{
     CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, parse_quote,
     send_cards, submit_quote,
 };
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 

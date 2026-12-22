@@ -4,10 +4,10 @@
 //! Text cases render the compiled-in templates; database cases run `on_text` on a fresh database
 //! with fake IDs only and read the queued outbox rows.
 
+use jiff::Timestamp;
 use laftly_messaging::api::{
     Encoding, Language, NewText, Relation, count_segments, enqueue, render,
 };
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::Connection;
 use sqlx::types::Uuid;

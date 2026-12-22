@@ -11,15 +11,6 @@ mod covering_handyman;
 
 use std::sync::{Arc, Mutex};
 
-use laftly_ai::api::{AiConfig, Endpoint, Fault, Reply, Transport};
-use laftly_core::api::{Clock, Environment, Lease, ManualClock, Registry, WorkerId, claim};
-use laftly_core::api::{IdSecret, Outcome};
-use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use laftly_intake::api::{
-    JobTextKeys, RawReply, SharedAi, TextIn, TurnClient, handing_off, receive_raw_reply,
-    register_request_wait, run_ai_turn,
-};
-use laftly_privacy::api::Vault;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use axum::{Extension, Router};
@@ -29,6 +20,15 @@ use covering_handyman::covering_handyman;
 use hmac::{Hmac, KeyInit, Mac};
 use inbound_text::{INBOUND_PATH, Webhooks, routes};
 use jiff::SignedDuration;
+use laftly_ai::api::{AiConfig, Endpoint, Fault, Reply, Transport};
+use laftly_core::api::{Clock, Environment, Lease, ManualClock, Registry, WorkerId, claim};
+use laftly_core::api::{IdSecret, Outcome};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{
+    JobTextKeys, RawReply, SharedAi, TextIn, TurnClient, handing_off, receive_raw_reply,
+    register_request_wait, run_ai_turn,
+};
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sha1::Sha1;

@@ -7,9 +7,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
+use jiff::Timestamp;
 use laftly_core::api::Claimed;
 use laftly_intake::api::{PICTURE_TEXT_KIND, PictureKeys, PictureSource, run_picture_text_at};
-use jiff::Timestamp;
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::PgPool;

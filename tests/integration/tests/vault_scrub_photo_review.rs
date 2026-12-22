@@ -3,6 +3,11 @@
 //! AI-003, AI-004, PRIV-006: the AI request holds no vault name word but the INT-038 ones.
 //! PRIV-023: a sealed photo opens only through a live link; `/photos/<token>` asks no sign-in
 //! (SEC-004 covers business sign-in only; D-6222), and a purged or deleted photo's link opens nothing.
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::LocalStorage;
 use laftly_ai::api::{
     AiConfig, Endpoint, Fault, IntakeCall, OpenTrades, Origin, Reply, Transport, read_intake,
@@ -14,11 +19,6 @@ use laftly_privacy::api::{
     PhotoError, PhotoSeal, Vault, clean, delete_photo, find_by_phone, issue_link, open_link,
     photo_path, purge_photos_at, read_inbound_for, scrub, store_contact, store_photo,
 };
-use axum::body::Body;
-use axum::http::{Request, StatusCode};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;

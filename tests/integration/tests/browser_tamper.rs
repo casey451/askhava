@@ -1467,10 +1467,7 @@ async fn td_sec_14_quote_pick_forged_package(pool: PgPool) {
     )
     .await;
     assert_eq!(good.status, 200, "real package reaches the review");
-    assert!(
-        good.jar.get("__Host-laftly-tier").is_some(),
-        "package kept"
-    );
+    assert!(good.jar.get("__Host-laftly-tier").is_some(), "package kept");
 }
 
 /// TD-SEC-14: `/b/not-a-fit/{object}/{token}` with the actor's live link on another business's

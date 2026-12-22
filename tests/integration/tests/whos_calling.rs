@@ -8,6 +8,11 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use jiff::civil::date;
+use jiff_sqlx::ToSqlx;
 use laftly_calls::api::{
     WHOS_CALLING_EMAIL_TEMPLATE, WHOS_CALLING_KIND, WHOS_CALLING_TEMPLATE, WhosCalling,
     WhosCallingSent, generic_name, queue_whos_calling, run_whos_calling, send_whos_calling,
@@ -16,11 +21,6 @@ use laftly_core::api::Claimed;
 use laftly_messaging::api::{IMPORTANT_TEMPLATES, Language};
 use laftly_ops::api::Actor;
 use laftly_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
-use jiff::civil::date;
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -96,9 +96,7 @@ async fn seeded(pool: &PgPool, seed: &Seed) -> WhosCalling {
     let call = WhosCalling {
         pick: Uuid::new_v4(),
         job,
-        job_number: laftly_jobs::api::job_number(&mut db, job)
-            .await
-            .expect("n"),
+        job_number: laftly_jobs::api::job_number(&mut db, job).await.expect("n"),
         business,
         homeowner,
         email_contact: seed.email,

@@ -15,6 +15,8 @@
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
+use hmac::{Hmac, KeyInit, Mac};
+use jiff::Timestamp;
 use laftly_adapters::api::{
     AdapterError, Charge, Delivery, IdempotencyKey, IntentMetadata, PaymentIntent, PaymentsAdapter,
     WebhookVendor, verify_webhook,
@@ -31,8 +33,6 @@ use laftly_payments::api::{
     fix_fee_at_pick,
 };
 use laftly_privacy::api::ReleaseBasis;
-use hmac::{Hmac, KeyInit, Mac};
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sha2::Sha256;
 use sqlx::PgPool;

@@ -15,14 +15,14 @@ use std::io;
 use std::sync::Arc;
 use std::time::Duration;
 
-use laftly_core::api::{DbMetrics, DbSnapshot, Settings, app_pool, log_subscriber};
-use laftly_jobs::api::{categories_of, job_facts};
-use laftly_quotes::api::{HomeNumbers, home_numbers, median_wait};
-use laftly_site::api::{HomeNumbersCache, SitePages, page_routes_with};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::{DbMetrics, DbSnapshot, Settings, app_pool, log_subscriber};
+use laftly_jobs::api::{categories_of, job_facts};
+use laftly_quotes::api::{HomeNumbers, home_numbers, median_wait};
+use laftly_site::api::{HomeNumbersCache, SitePages, page_routes_with};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;

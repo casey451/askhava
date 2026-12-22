@@ -14,6 +14,11 @@
 //! rows written by plain SQL. A withdrawal committed while a page pick waits on the job's lock,
 //! after the pick's own check, answers `Taken` and stores nothing.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use jiff::civil::date;
+use jiff_sqlx::ToSqlx;
 use laftly_businesses::api::create as create_business;
 use laftly_core::api::{IdSecret, MIGRATOR};
 use laftly_intake::api::rules::{Inbound, Settings};
@@ -35,11 +40,6 @@ use laftly_quotes::api::{
     DayPart, Format, Price, Quote, QuoteForm, QuoteRules, Submitted, Withdrawal, confirm_quote_at,
     page_quotes, parse_quote, shown_numbers, submit_quote, withdraw_quote,
 };
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
-use jiff::civil::date;
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::PgPool;

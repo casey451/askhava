@@ -6,15 +6,15 @@
 
 use std::sync::{Arc, Mutex};
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{MIGRATOR, brand};
 use laftly_messaging::api::{
     Language, MailboxKind, OPTOUT_CONFIRMATION_EMAIL, OPTOUT_WROTE_AGAIN_EMAIL, OptOutEmailSender,
     WROTE_AGAIN_ACTION, WroteAgain, queue_optout_confirmation_email, queue_optout_wrote_again,
 };
 use laftly_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;

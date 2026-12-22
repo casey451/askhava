@@ -69,6 +69,7 @@ use std::fmt;
 use std::ops::Deref;
 
 use askama::Template;
+use jiff::Timestamp;
 use laftly_adapters::api::PaymentsAdapter;
 use laftly_businesses::api::{
     Acting, ConsentChannel, ConsentError, EmailCheckError, ReviewLinks, SenderLink, SignUpForm,
@@ -90,7 +91,6 @@ use laftly_core::api::{IdSecret, LinkKind, LinkSalt, LinkToken, link_token};
 use laftly_licensing::api::ClassMap;
 use laftly_payments::api::Tier;
 use laftly_picks::api::{ConfirmSettings, WindowRules};
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;
@@ -1822,14 +1822,7 @@ impl<'a> SignupSource<'a> {
         map: &ClassMap,
         form: &SignUpForm,
         now: Timestamp,
-    ) -> Result<
-        (
-            &'a PgPool,
-            SignupTx,
-            laftly_businesses::api::RecordedSignUp,
-        ),
-        SignupError,
-    > {
+    ) -> Result<(&'a PgPool, SignupTx, laftly_businesses::api::RecordedSignUp), SignupError> {
         match self {
             Self::File(pool) => {
                 let mut tx = pool.begin().await.map_err(|_| BusinessesError::Database)?;

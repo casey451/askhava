@@ -11,6 +11,9 @@
 
 use std::sync::{Arc, Mutex};
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
 use laftly_core::api::brand;
 use laftly_messaging::api::{
@@ -19,9 +22,6 @@ use laftly_messaging::api::{
     reply_to_help, send_checked,
 };
 use laftly_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

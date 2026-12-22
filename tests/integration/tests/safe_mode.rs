@@ -13,6 +13,8 @@ use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{
     AdapterError, Charge, IdempotencyKey, IntentMetadata, PaymentIntent, PaymentsAdapter,
 };
@@ -26,8 +28,6 @@ use laftly_payments::api::{
     RecurringCap, Service, VisitTier, charges_paused, confirm_and_pay, fee_at_pick,
     fix_fee_at_pick, sync_pause,
 };
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;

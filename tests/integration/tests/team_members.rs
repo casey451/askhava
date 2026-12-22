@@ -7,15 +7,15 @@
 //! The directory link is the composition's: `messaging::api::sender_add` with the vault. All
 //! numbers and IDs are fake.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_businesses::api::{
     Acting, MEMBER_REMOVED_KIND, Roles, SenderLink, TeamError, add_member, add_owner,
     approve_phone, create, link_phone, members, remove_member, set_roles,
 };
 use laftly_messaging::api::{OutboxError, sender_add, sender_business};
 use laftly_privacy::api::Vault;
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

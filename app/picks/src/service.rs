@@ -29,6 +29,9 @@
 use std::sync::OnceLock;
 
 use crate::email_code::{conversation_address, destination_mac};
+use hmac::Mac;
+use jiff::Timestamp;
+use jiff::tz::{TimeZone, offset};
 use laftly_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
 use laftly_core::api::{Guarded, IdSecret, NewTask, brand, enqueue as enqueue_task};
 use laftly_jobs::api::quote_token::issue;
@@ -43,9 +46,6 @@ use laftly_privacy::api::{Vault, read_for_pick_code};
 use laftly_quotes::api::{
     Period, Price, VisitSchedule, page_quotes, quoted_prices, shown_numbers, visit_schedule_of,
 };
-use hmac::Mac;
-use jiff::Timestamp;
-use jiff::tz::{TimeZone, offset};
 use secrecy::{ExposeSecret, SecretString};
 use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;

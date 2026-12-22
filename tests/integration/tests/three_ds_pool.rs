@@ -10,11 +10,11 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
+use jiff::Timestamp;
 use laftly_adapters::api::{AdapterError, ThreeDs};
 use laftly_core::api::Claimed;
 use laftly_payments::api::ThreeDsStripe;
 use laftly_picks::api::{StepParts, run_dispute_opened};
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};

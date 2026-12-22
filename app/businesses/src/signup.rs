@@ -17,6 +17,7 @@
 
 use std::collections::BTreeSet;
 
+use jiff::{SignedDuration, Timestamp, tz};
 use laftly_adapters::api::PaymentsAdapter;
 use laftly_core::api::{SettingsError, brand};
 use laftly_licensing::api::{ClassMap, Opening};
@@ -24,7 +25,6 @@ use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use laftly_payments::api::{
     BusinessId, EntityKey, EntityKind, ensure_customer, record_entity_keys,
 };
-use jiff::{SignedDuration, Timestamp, tz};
 use secrecy::{ExposeSecret, SecretString};
 use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;

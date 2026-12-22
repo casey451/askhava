@@ -11,9 +11,6 @@
 use std::sync::Arc;
 
 use askama::Template;
-use laftly_core::api::{Clock, arizona_time};
-use laftly_ops::api::{digest_opened, latest_digest};
-use laftly_privacy::api::{OwnerSessionProof, SessionMint};
 use axum::Router;
 use axum::extract::State;
 use axum::http::{HeaderMap, Method, StatusCode};
@@ -22,6 +19,9 @@ use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
 use axum_extra::extract::CookieJar;
 use jiff::Timestamp;
+use laftly_core::api::{Clock, arizona_time};
+use laftly_ops::api::{digest_opened, latest_digest};
+use laftly_privacy::api::{OwnerSessionProof, SessionMint};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -229,9 +229,9 @@ fn flag_lines(flags: OwnerFlags) -> Vec<String> {
 mod tests {
     use super::{finish_render, flag_lines, tenths};
     use crate::digest_flags::{CrowdedTrade, OwnerFlags};
-    use laftly_ops::api::{digest_sent, latest_digest};
     use axum::http::StatusCode;
     use jiff::{SignedDuration, Timestamp};
+    use laftly_ops::api::{digest_sent, latest_digest};
     use sqlx::PgPool;
 
     #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]

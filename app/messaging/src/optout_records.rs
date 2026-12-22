@@ -7,10 +7,10 @@
 //! shows an earlier holder's events; with no creation time known it returns none. Each record is
 //! its action, channel and time only: the detection (`detected`) is never returned.
 
-use laftly_ops::api::contact_created_at;
-use laftly_privacy::api::phone_digests;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_ops::api::contact_created_at;
+use laftly_privacy::api::phone_digests;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 

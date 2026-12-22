@@ -10,6 +10,7 @@
 //! dates only and may reply once before the box closes; and that a member's phone link queues one
 //! owner email while the owner's own link queues none. All IDs, names and numbers are fake.
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_businesses::api::{
     Acting, BOX_CLOSED_KIND, Checks, ComplaintError, DIGEST_ALERT, Event, NewComplaint,
     PHONE_LINKED_KIND, REPLY_BOX, ReplyFacts, Roles, SAFETY_ALERT, SenderLink, TeamError,
@@ -19,7 +20,6 @@ use laftly_businesses::api::{
 use laftly_core::api::{Claimed, brand};
 use laftly_messaging::api::count_segments;
 use laftly_ops::api::Actor;
-use jiff::{SignedDuration, Timestamp};
 use proptest::prelude::*;
 use secrecy::SecretString;
 use serde_json::json;

@@ -6,12 +6,12 @@
 //! later lone open number closes nothing; a lone number that is not open (a ZIP) leaves it waiting;
 //! an opt-out ("cancel" alone) writes nothing and closes nothing.
 
+use jiff::Timestamp;
 use laftly_intake::api::rules::{Inbound, Settings};
 use laftly_intake::api::{
     Closing, JobStart, Opened, TextIn, answer_close, begin_job, receive_text,
 };
 use laftly_jobs::api::{current, job_number};
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 

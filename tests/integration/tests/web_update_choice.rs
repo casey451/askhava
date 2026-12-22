@@ -2,6 +2,10 @@
 //! Real verified web chat, database storage and timer; fake data only.
 //! Use T860's verified page renderer, not the legacy SMS dispatch.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::civil::date;
+use jiff::{SignedDuration, Timestamp};
 use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
     set_job_types, set_towns, welcome_sent,
@@ -23,10 +27,6 @@ use laftly_messaging::api::{
 };
 use laftly_ops::api::Actor;
 use laftly_privacy::api::{InboundWords, Vault, read_inbound_for};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::civil::date;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -968,9 +968,6 @@ fn all_choice_templates_are_classified_and_spanish_is_draft() {
                 .is_some_and(|s| !s.is_empty() && !s.contains("novedades")),
             "{key}"
         );
-        assert!(
-            laftly_quotes::api::NOT_UPDATE_TEXTS.contains(&key),
-            "{key}"
-        );
+        assert!(laftly_quotes::api::NOT_UPDATE_TEXTS.contains(&key), "{key}");
     }
 }

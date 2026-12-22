@@ -8,13 +8,13 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{AdapterError, TwilioConfig, TwilioSms, twilio_clients};
 use laftly_core::api::Settings;
 use laftly_messaging::api::{LaunchChannel, Line, Lines};
 use laftly_ops::api::{alert_subject, digest_alerts};
 use laftly_payments::api::{ChargePage, StripeCharge};
 use laftly_privacy::api::Vault;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -92,10 +92,7 @@ fn sms() -> TwilioSms {
         ),
         ("LAFTLY_MASKED_NUMBERS", &pool.join(",")),
         ("LAFTLY_TWILIO_BASE_URL", "http://127.0.0.1:1/twilio"),
-        (
-            "LAFTLY_TWILIO_VERIFY_BASE_URL",
-            "http://127.0.0.1:1/twilio",
-        ),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:1/twilio"),
     ]
     .iter()
     .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))

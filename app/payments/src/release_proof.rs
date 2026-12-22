@@ -25,9 +25,9 @@
 //! refunded or disputed while held (OPS-024, FEE-026, D-4419). Releasing
 //! once however often a proof arrives is the release's own record (PICK-022).
 
+use jiff::Timestamp;
 use laftly_adapters::api::{PaymentIntent, PaymentsAdapter, VerifiedWebhook, WebhookVendor};
 use laftly_privacy::api::{ReleaseBasis, ReleaseMint, ReleaseProof};
-use jiff::Timestamp;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 

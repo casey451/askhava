@@ -35,6 +35,15 @@ use std::io;
 use std::net::IpAddr;
 use std::sync::Arc;
 
+use axum::Form;
+use axum::Router;
+use axum::body::{Body, Bytes, to_bytes};
+use axum::extract::{FromRequest, Request};
+use axum::http::header::CONTENT_TYPE;
+use axum::http::{HeaderMap, Method, StatusCode};
+use axum::middleware::{Next, from_fn};
+use axum::response::{IntoResponse, Response};
+use axum::routing::get;
 use laftly_adapters::api::{
     AdapterError, CodeChannel, IdempotencyKey, ResendEmail, TwilioConfig, VerifyAdapter,
     twilio_clients,
@@ -51,15 +60,6 @@ use laftly_portals::api::{
 use laftly_privacy::api::{
     BusinessPurpose, Vault, mailboxes_of, read_business_mailbox, read_staff_phone,
 };
-use axum::Form;
-use axum::Router;
-use axum::body::{Body, Bytes, to_bytes};
-use axum::extract::{FromRequest, Request};
-use axum::http::header::CONTENT_TYPE;
-use axum::http::{HeaderMap, Method, StatusCode};
-use axum::middleware::{Next, from_fn};
-use axum::response::{IntoResponse, Response};
-use axum::routing::get;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool, Postgres, pool::PoolConnection};
@@ -241,9 +241,7 @@ impl<E> SignInMailer<E> {
     }
 }
 
-impl<E: laftly_adapters::api::EmailAdapter + Send + Sync + 'static> SignInMail
-    for SignInMailer<E>
-{
+impl<E: laftly_adapters::api::EmailAdapter + Send + Sync + 'static> SignInMail for SignInMailer<E> {
     async fn addresses(
         &self,
         db: &mut PgConnection,

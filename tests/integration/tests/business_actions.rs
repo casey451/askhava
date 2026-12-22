@@ -5,6 +5,8 @@
 //!
 //! Every job number, price, ID and date is fake.
 
+use jiff::Timestamp;
+use jiff::civil::date;
 use laftly_core::api::brand;
 use laftly_payments::api::{FeeError, FeeJob, PeriodJob, RecurringCap, Service, Tier, VisitTier};
 use laftly_portals::api::{
@@ -16,8 +18,6 @@ use laftly_portals::api::{
 use laftly_quotes::api::{
     DayPart, Parts, Period, Permit, Price, QuoteFacts, Spanish, TripFee, record_quote_minutes,
 };
-use jiff::Timestamp;
-use jiff::civil::date;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 

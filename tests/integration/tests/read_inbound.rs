@@ -8,14 +8,14 @@
 //! homeowner under separate derivations. Storage in `privacy.message_body` and the day-31 cut are
 //! TD-PRIV-11's later cases (D-801). All data, keys and secrets are fake.
 
-use laftly_privacy::api::{
-    CommonWords, EmailContext, InboundError, InboundWords, Known, NameMemory, SignedDelivery,
-    Standing, Vault, email_index, read_inbound, read_inbound_email,
-};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::Timestamp;
+use laftly_privacy::api::{
+    CommonWords, EmailContext, InboundError, InboundWords, Known, NameMemory, SignedDelivery,
+    Standing, Vault, email_index, read_inbound, read_inbound_email,
+};
 use secrecy::SecretString;
 use sha2::Sha256;
 

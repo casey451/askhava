@@ -7,6 +7,10 @@
 //! The old wait then applies nothing, Quotes ready's 3-day close counts from the move, and
 //! `intake`'s sender drops a stale no-quotes-yet text and sends the first-quote text with her link.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_core::api::{Claimed, Guarded, IdSecret, WorkerId, brand, claim, finish};
 use laftly_intake::api::rules::{Inbound, Settings};
 use laftly_intake::api::{
@@ -25,10 +29,6 @@ use laftly_quotes::api::{
     Format, Price, Quote, QuoteForm, QuoteRules, Submitted, confirm_quote_at, parse_quote,
     submit_quote,
 };
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use serde_json::Value;
 use sqlx::types::Uuid;

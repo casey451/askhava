@@ -13,6 +13,8 @@
 
 use std::collections::BTreeSet;
 
+use jiff::Timestamp;
+use jiff::civil::date;
 use laftly_businesses::api::{
     Capability, CapabilityAnswers, JobTypeChoice, Known, LargestJob, TradeOffer, checklist_offer,
     create, job_types, offer_for, pre_ticked, reapply_license, save_capability,
@@ -25,8 +27,6 @@ use laftly_licensing::api::{
     record_agency_license, record_pest_attestation,
 };
 use laftly_ops::api::Actor;
-use jiff::Timestamp;
-use jiff::civil::date;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 

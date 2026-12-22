@@ -25,10 +25,10 @@
 //! # }
 //! ```
 
-use laftly_core::api::{Claimed, HandlerError};
-use laftly_privacy::api::{PurgeStage, ScrubbedText, purge_target};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::{Claimed, HandlerError};
+use laftly_privacy::api::{PurgeStage, ScrubbedText, purge_target};
 use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

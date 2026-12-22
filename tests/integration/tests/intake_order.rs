@@ -6,6 +6,9 @@
 //! hand: a test fails if any two steps swap. The database cases run `intake::api` on a fresh
 //! database with fake IDs, a fake 555 number and made-up words only.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_catalog::api::load_embedded;
 use laftly_intake::api::rules::{Inbound, Settings};
 use laftly_intake::api::{
@@ -17,9 +20,6 @@ use laftly_integration::set_app_role;
 use laftly_jobs::api::{job_facts, record_job_facts};
 use laftly_privacy::api::{NewContact, Vault, store_contact};
 use laftly_quotes::api::{CardParts, Place, description, stored_card, unsent_cards};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

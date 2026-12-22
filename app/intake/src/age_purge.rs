@@ -1,8 +1,8 @@
 //! INT-038, D-6047, D-6087: sender-wide age-stop job links and under-13 purge.
 //! Durable links survive a request closing. Consent, opt-out and IDs-only records stay.
 
-use laftly_privacy::api::{purge_contact, purge_photos};
 use jiff::Timestamp;
+use laftly_privacy::api::{purge_contact, purge_photos};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 

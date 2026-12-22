@@ -4,11 +4,11 @@
 //! against 3, 3 lapsed picks against 2, 3 requests against 2), and returns IDs and counts only.
 //! Fake IDs and times only; no contact detail is planted.
 
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_intake::api::repeat_requesters;
 use laftly_picks::api::{lapsed_businesses, picked_jobs, wins};
 use laftly_quotes::api::{MonthQuotes, TradeJobs, jobs_by_trade, month_quotes};
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 

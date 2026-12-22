@@ -16,6 +16,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{
     AdapterError, CodeChannel, IdempotencyKey, TwilioConfig, TwilioVerify, VerifyAdapter,
     twilio_clients,
@@ -25,7 +26,6 @@ use laftly_portals::api::{
     CookieJar, HomeownerError, Realm, current_session, finish_sign_in, send_sign_in_code,
 };
 use laftly_privacy::api::{NewContact, UsPhone, Vault, store_contact};
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;

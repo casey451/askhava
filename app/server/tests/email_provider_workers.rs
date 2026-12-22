@@ -13,6 +13,12 @@ use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use axum::Router;
+use axum::extract::State;
+use axum::routing::post;
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
 use laftly_businesses::api::{
     AccountDirectory, Acting, Checks, Event, Returned, Roles, SenderLink, SignUpForm, TeamError,
@@ -30,12 +36,6 @@ use laftly_server::business_signup::{
 };
 use laftly_server::email_provider::email_provider;
 use laftly_server::{offdb_stream::OffDbStream, worker_registry};
-use axum::Router;
-use axum::extract::State;
-use axum::routing::post;
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

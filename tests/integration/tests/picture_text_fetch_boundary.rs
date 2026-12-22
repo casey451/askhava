@@ -1,4 +1,6 @@
 //! T993: INT-044, CON-021, PRIV-014, SEC-041. Real intake and photo storage; fake carrier.
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use laftly_core::api::Claimed;
 use laftly_intake::api::rules::{AgeStop, Inbound};
 use laftly_intake::api::{
@@ -7,8 +9,6 @@ use laftly_intake::api::{
 };
 use laftly_messaging::api::{RevokeChannel, optout_records, suppress};
 use laftly_privacy::api::{MediaState, PhotoError, PhotoTaken, PreparedPicture};
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use sqlx::{PgConnection, PgPool, types::Uuid};
 use std::sync::Arc;
 use std::time::Duration;

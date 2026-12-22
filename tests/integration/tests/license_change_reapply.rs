@@ -4,6 +4,8 @@
 //! business when nothing is left; a no-license or agency-licensed job type stays and keeps it
 //! active; the email is queued once per class change and list date. Fake data only.
 
+use jiff::civil::Date;
+use jiff::{SignedDuration, Timestamp};
 use laftly_businesses::api::{
     BusinessesError, Capability, CapabilityAnswers, JobTypeChoice, LICENSE_CHANGE_KIND, LargestJob,
     Reapplied, business, checklist_offer, create, job_types, license_change_words, pause_self,
@@ -12,8 +14,6 @@ use laftly_businesses::api::{
 use laftly_catalog::api::{Catalog, parse};
 use laftly_licensing::api::ClassMap;
 use laftly_ops::api::Actor;
-use jiff::civil::Date;
-use jiff::{SignedDuration, Timestamp};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 

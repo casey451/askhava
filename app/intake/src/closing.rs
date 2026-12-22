@@ -15,6 +15,7 @@
 //! check, so a refused session keeps nothing (D-6086, D-6091). `replies::reply_in` calls [`answer_close`] for a clear text in an open request, inside
 //! the reply's transaction, so its `begin` is a savepoint (D-4051, D-4064).
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::Guarded;
 use laftly_jobs::api::{
     JobStatus, LineCloseReason, current, job_number, lock_for_quote_change, move_to,
@@ -22,7 +23,6 @@ use laftly_jobs::api::{
 };
 use laftly_messaging::api::{Language, render};
 use laftly_ops::api::Actor;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};

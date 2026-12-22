@@ -11,6 +11,7 @@
 
 use std::collections::BTreeSet;
 
+use jiff::Timestamp;
 use laftly_businesses::api::{
     AFTER_HOURS_OFF_KIND, Acting, Capability, CapabilityAnswers, Checks, EMERGENCY_YES_LIFE, Event,
     JobTypeChoice, LargestJob, OFF_REMOVED, OfferRow, Roles, SwitchError, SwitchState, TradeOffer,
@@ -24,7 +25,6 @@ use laftly_portals::api::{
     AfterHoursBox, SUSPENDED_LINE, SwitchStep, after_hours_line, emergency_switch_page_with_box,
     held_back_link, post_step,
 };
-use jiff::Timestamp;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 

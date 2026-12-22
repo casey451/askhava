@@ -17,13 +17,6 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use laftly_core::api::{Claimed, Environment, ManualClock, Settings};
-use laftly_intake::api::rules::Settings as IntakeSettings;
-use laftly_intake::api::{AI_TURN_KIND, SharedAi, run_ai_turn_at};
-use laftly_messaging::api::{
-    SpanishChange, SpanishRecords, spanish_template_versions, turn_spanish_on,
-};
-use laftly_privacy::api::Vault;
 use axum::body::{Body, Bytes};
 use axum::extract::State;
 use axum::http::{HeaderMap, Request, StatusCode};
@@ -35,6 +28,13 @@ use covering_handyman::covering_handyman;
 use hmac::{Hmac, KeyInit, Mac};
 use inbound_text::{INBOUND_PATH, Webhooks, routes};
 use jiff::SignedDuration;
+use laftly_core::api::{Claimed, Environment, ManualClock, Settings};
+use laftly_intake::api::rules::Settings as IntakeSettings;
+use laftly_intake::api::{AI_TURN_KIND, SharedAi, run_ai_turn_at};
+use laftly_messaging::api::{
+    SpanishChange, SpanishRecords, spanish_template_versions, turn_spanish_on,
+};
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use sha1::Sha1;
 use sqlx::postgres::PgPoolOptions;
@@ -225,10 +225,7 @@ fn app_settings(env: &str, extra: &[(&str, &str)]) -> (Settings, Vec<(String, St
     );
     let mut pairs = vec![
         ("LAFTLY_APP_ENV", env),
-        (
-            "LAFTLY_DATABASE_URL",
-            "postgres://fake@db.example.com/fake",
-        ),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@db.example.com/fake"),
         ("LAFTLY_ALLOW_LIST_TEST", test.as_str()),
         ("LAFTLY_ALLOW_LIST_LIVE", live.as_str()),
         ("LAFTLY_TWILIO_ACCOUNT_SID", sid.as_str()),

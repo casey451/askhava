@@ -36,6 +36,8 @@
 //! alert (`alert_if_last`); a dead-lettered complaint hold event does not yet (D-2152), so a
 //! purge it keeps back repeats hourly, keeping the details, until it is cleared.
 
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_businesses::api::COMPLAINT_HOLD_KIND;
 use laftly_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue, unfinished};
 use laftly_jobs::api::PURGE_DUE_KIND;
@@ -43,8 +45,6 @@ use laftly_privacy::api::{
     PURGE_KIND, PurgeStage, RECHECK_KIND, any_held, lock_retention_for_purge, purge_contact,
     purge_target,
 };
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use serde_json::json;
 use sqlx::types::Uuid;
 use sqlx::{Acquire, PgConnection, PgPool};

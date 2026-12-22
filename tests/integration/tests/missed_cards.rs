@@ -7,13 +7,13 @@
 //! pressure word. Your numbers' "cards that ended without a quote" is T085's page (BIZ-025); the
 //! owner health page's share is TD-OPS-02's (D-491).
 
+use jiff::Timestamp;
+use jiff::civil::date;
 use laftly_core::api::brand;
 use laftly_messaging::api::{
     Language, MissedSettings, MonthCards, first_of_month, missed_email_due,
 };
 use laftly_picks::api::missed_cards_line;
-use jiff::Timestamp;
-use jiff::civil::date;
 
 fn az(month: i8, day: i8, hour: i8) -> Timestamp {
     date(2026, month, day)

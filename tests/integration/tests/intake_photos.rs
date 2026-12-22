@@ -8,6 +8,10 @@
 
 use std::sync::Mutex;
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{AdapterError, FetchError, IdempotencyKey, LocalStorage};
 use laftly_core::api::{IdSecret, brand};
 use laftly_intake::api::rules::{Inbound, Settings};
@@ -32,10 +36,6 @@ use laftly_quotes::api::{
     PhotoAiGate, PhotoScreener, Place, ScreenCheck, ScreenFailed, ScreenVerdict, build_card,
     card_photo, job_page,
 };
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

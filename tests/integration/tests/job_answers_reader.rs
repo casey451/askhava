@@ -6,6 +6,10 @@
 //! hold on, and finds her as owner of, an ALSO-reply job after the close. Fake data only: every ID,
 //! contact and amount is made up, and no words are stored.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_core::api::Claimed;
 use laftly_intake::api::{
     JobAnswer, JobStart, Opened, begin_job, close_from_page, job_answers, job_homeowner,
@@ -19,10 +23,6 @@ use laftly_payments::api::{
 use laftly_privacy::api::{
     HoldSource, NewContact, PURGE_KIND, Vault, place_hold, release_hold, store_contact,
 };
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::types::Uuid;

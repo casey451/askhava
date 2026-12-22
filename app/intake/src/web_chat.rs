@@ -48,6 +48,8 @@
 
 use std::net::IpAddr;
 
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use laftly_businesses::api::resolve_source_code;
 use laftly_messaging::api::{
     CONFIRMATION_TEMPLATE, Detected, Language, RevokeChannel, SendWindow, detect_opt_out, render,
@@ -57,8 +59,6 @@ use laftly_ops::api::Actor;
 use laftly_privacy::api::{
     NewContact, UsPhone, Vault, VaultError, find_by_phone, phone_digests, store_contact,
 };
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use secrecy::{ExposeSecret, SecretString};
 use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;

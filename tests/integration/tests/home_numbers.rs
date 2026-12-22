@@ -7,11 +7,11 @@
 //! its `jobs` facts' category; and that `LAFTLY_HOME_NUMBERS_MIN_JOBS` moves the threshold.
 //! Rows are seeded straight into each module's tables, with fake IDs and fake wording only.
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::Settings;
 use laftly_integration::set_app_role;
 use laftly_quotes::api::home_numbers;
 use laftly_site::api::{SitePages, home_html};
-use jiff::{SignedDuration, Timestamp};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 

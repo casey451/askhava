@@ -26,6 +26,7 @@
 
 use std::fmt;
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
 use laftly_catalog::api::{Question, QuestionBank, QuestionSet, question_bank};
 use laftly_intake::api::{
@@ -42,7 +43,6 @@ use laftly_privacy::api::{
     HomeownerSessionProof, Vault, VaultError, delete_my_data, read_own_conversation_email,
 };
 use laftly_quotes::api::{description, forget_requests};
-use jiff::{SignedDuration, Timestamp};
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::{Map, Value, json};
 use sqlx::types::Uuid;
@@ -934,9 +934,9 @@ mod tests {
     //! request waits for its own right code, is due 30 days after its stored received time and is
     //! acted on once. Fake data only.
 
+    use jiff::{SignedDuration, Timestamp};
     use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
     use laftly_ops::api::export_audit;
-    use jiff::{SignedDuration, Timestamp};
     use secrecy::SecretString;
     use sqlx::postgres::PgPoolOptions;
     use sqlx::types::Uuid;

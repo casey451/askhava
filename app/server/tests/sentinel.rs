@@ -4,12 +4,6 @@
 //! because the served intake route does not call AI at this stage (D-3844).
 use std::sync::{Arc, Mutex, PoisonError};
 
-use laftly_ai::api::{
-    AiConfig, Endpoint, Fault, IntakeCall, OpenTrades, Origin, Reply, Transport, read_intake,
-};
-use laftly_core::api::{Environment, MIGRATOR, Redacted, json_layer, sentry_options};
-use laftly_privacy::api::{InboundWords, NewContact, Vault, read_inbound_for, store_contact};
-use laftly_server::{RouterParts, build_router};
 use axum::{
     Router,
     body::{Body, to_bytes},
@@ -17,6 +11,12 @@ use axum::{
     routing::get,
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD};
+use laftly_ai::api::{
+    AiConfig, Endpoint, Fault, IntakeCall, OpenTrades, Origin, Reply, Transport, read_intake,
+};
+use laftly_core::api::{Environment, MIGRATOR, Redacted, json_layer, sentry_options};
+use laftly_privacy::api::{InboundWords, NewContact, Vault, read_inbound_for, store_contact};
+use laftly_server::{RouterParts, build_router};
 use secrecy::SecretString;
 use sentry::integrations::tracing::ErrorLayer;
 use sentry::{Client, Envelope, Hub, SentryFutureExt, Transport as SentryTransport};

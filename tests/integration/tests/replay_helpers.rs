@@ -9,6 +9,9 @@
 use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::ListedCharge;
 use laftly_messaging::api::{
     LaunchChannel, Line, Lines, ListedText, NewText, Relation, ReplayMatch, ReplayRefusal,
@@ -16,9 +19,6 @@ use laftly_messaging::api::{
 };
 use laftly_payments::api::{RECEIPT_KIND, Rebuilt, rebuild_charge};
 use laftly_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use serde_json::Value;
 use sqlx::PgPool;

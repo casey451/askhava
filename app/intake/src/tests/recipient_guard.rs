@@ -2,8 +2,8 @@
 //! D-5848, D-6038, D-6039, D-6157. Fake data only.
 //! Exercise the crate-private real guarded sink, not a duplicate guard.
 
-use laftly_messaging::api::{held_words, message_log};
 use jiff::Timestamp;
+use laftly_messaging::api::{held_words, message_log};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

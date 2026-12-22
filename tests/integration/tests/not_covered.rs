@@ -5,6 +5,7 @@
 //! INT-017 reply and one recruiting-demand row; a town outside the list moves it to Closed early
 //! with no demand row; a later text from the same phone opens a new request (INT-022).
 
+use jiff::Timestamp;
 use laftly_intake::api::rules::{Inbound, Settings};
 use laftly_intake::api::{
     JobStart, NOT_COVERED_TEMPLATE, OUT_OF_AREA_TEMPLATE, Opened, Outcome, Queued, Request,
@@ -13,7 +14,6 @@ use laftly_intake::api::{
 };
 use laftly_jobs::api::{JobStatus, current, move_to};
 use laftly_ops::api::Actor;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 

@@ -18,6 +18,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{AdapterError, LicenseLists, LicenseSource};
 use laftly_businesses::api::{active_license_numbers, create, run_active_check};
 use laftly_core::api::{
@@ -29,7 +30,6 @@ use laftly_licensing::api::{
     ListRun, ROC_HEADER, check_license, latest_check_active, next_slot, run_daily_list,
     schedule_daily_lists,
 };
-use jiff::{SignedDuration, Timestamp};
 use serde_json::json;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

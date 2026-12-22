@@ -7,6 +7,8 @@
 //! first quote and a re-confirm or edit of a shown quote none; `messaging`'s read gives the time
 //! TXT-017 measures from and skips a text that never reached her.
 
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use laftly_core::api::Guarded;
 use laftly_jobs::api::{JobStatus, create, current, move_to};
 use laftly_licensing::api::LicenseKind;
@@ -16,8 +18,6 @@ use laftly_quotes::api::{
     COUNT_UPDATE_KIND, Format, Price, Quote, QuoteForm, QuoteRules, Submitted, confirm_quote_at,
     parse_quote, shown_quotes, submit_quote,
 };
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use serde_json::json;
 use sqlx::types::Uuid;
 

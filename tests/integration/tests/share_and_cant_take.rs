@@ -13,6 +13,13 @@
 
 use std::sync::{Arc, Mutex};
 
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::http::{Request, StatusCode, header};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
 use laftly_businesses::api::{add_owner, create};
 use laftly_core::api::{Claimed, Guarded, IdSecret, ManualClock};
@@ -30,13 +37,6 @@ use laftly_portals::api::{
     business_principal, cant_take_page, cant_take_pick, pick_flow_routes, start_session,
 };
 use laftly_privacy::api::{NewContact, Vault, store_contact};
-use axum::Router;
-use axum::body::{Body, to_bytes};
-use axum::http::{Request, StatusCode, header};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use serde_json::json;
 use sha2::{Digest, Sha256};

@@ -24,6 +24,7 @@
 use std::net::IpAddr;
 
 use askama::Template;
+use jiff::Timestamp;
 use laftly_core::api::brand;
 use laftly_intake::api::{Admission, Key, Limit, admit, business_help, receive_help_email};
 use laftly_messaging::api::{
@@ -35,7 +36,6 @@ use laftly_privacy::api::{
     CommonWords, EmailAuth, Flags, InboundEmail, Known, NameMemory, ScrubbedText, SenderIndex,
     Standing, Vault, scrub,
 };
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -602,6 +602,7 @@ mod db_tests {
     use std::net::IpAddr;
     use std::sync::Mutex;
 
+    use jiff::{SignedDuration, Timestamp};
     use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
     use laftly_core::api::{Claimed, WorkerId, claim};
     use laftly_intake::api::{Admission, receive_help_email};
@@ -610,7 +611,6 @@ mod db_tests {
     };
     use laftly_ops::api::{Severity, digest_alerts, export_audit, open_help_requests};
     use laftly_privacy::api::Vault;
-    use jiff::{SignedDuration, Timestamp};
     use secrecy::SecretString;
     use sqlx::types::Uuid;
     use sqlx::{PgConnection, PgPool};

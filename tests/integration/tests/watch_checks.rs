@@ -14,14 +14,14 @@
 
 use std::sync::Arc;
 
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_core::api::{Clock, Lease, ManualClock, Outcome, Registry, Settings, WorkerId, claim};
 use laftly_ops::api::{
     VOLUME_HIGH_ALERT, VOLUME_LOW_ALERT, VolumeLevel, check_safe_mode, check_volume,
     daytime_push_due, push_slot, safe_mode_on, volume_level,
 };
 use laftly_privacy::api::BASELINE_HOURS;
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use sqlx::PgPool;
 
 /// The two checks, compiled in place (the integration crate does not depend on `server`).

@@ -12,10 +12,10 @@
 use std::path::PathBuf;
 use std::process::Command;
 
+use jiff::Timestamp;
 use laftly_jobs::api::{create, job_number};
 use laftly_ops::api::Actor;
 use laftly_recovery::api::{RestoreError, RestoreSettings, load_dump, pg_tool, test_restore};
-use jiff::Timestamp;
 use sqlx::{AssertSqlSafe, Connection, PgConnection, PgPool};
 
 /// The unprivileged user a root test run creates for `initdb` and `pg_ctl`.
@@ -31,8 +31,7 @@ struct Cluster {
 impl Cluster {
     /// Runs `initdb` and starts the server on a free port of 127.0.0.1 (no socket, trust logins).
     fn start(tag: &str) -> Self {
-        let dir =
-            std::env::temp_dir().join(format!("laftly_restore_{}_{tag}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("laftly_restore_{}_{tag}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("temporary cluster folder");
         let port = std::net::TcpListener::bind("127.0.0.1:0")
             .and_then(|l| l.local_addr())

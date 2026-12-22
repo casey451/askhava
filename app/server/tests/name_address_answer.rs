@@ -20,6 +20,12 @@ use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::sync::{Arc, Mutex};
 
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use hmac::{Hmac, KeyInit, Mac};
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{
     AdapterError, Charge, IdempotencyKey, MaskedPool, PaymentIntent, PaymentsAdapter, TwilioConfig,
 };
@@ -54,12 +60,6 @@ use laftly_quotes::api::{
 };
 use laftly_server::inbound_text::{INBOUND_PATH, Webhooks, answer_words, routes};
 use laftly_server::release_sink::{PickReleaser, address_in};
-use axum::body::Body;
-use axum::http::{Request, StatusCode};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use hmac::{Hmac, KeyInit, Mac};
-use jiff::{SignedDuration, Timestamp};
 use secrecy::{ExposeSecret, SecretString};
 use sha1::Sha1;
 use sqlx::types::Uuid;

@@ -9,6 +9,9 @@
 //! request and while the name-and-address question is open; a first text is stopped on the
 //! request it opened.
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_intake::api::rules::{AgeStop, Inbound, SAFETY_TEMPLATE, Settings, UNDER_18_TEMPLATE};
 use laftly_intake::api::{
     Handled, IntakeError, JobStart, Opened, RawReply, Reply, Taken, TextIn, begin_job,
@@ -16,9 +19,6 @@ use laftly_intake::api::{
 };
 use laftly_jobs::api::current;
 use laftly_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 

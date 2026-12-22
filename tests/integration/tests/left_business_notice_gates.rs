@@ -1,12 +1,12 @@
 //! T930 — TD-BIZ-14, TD-PRIV-29; C05/C07; D-6225, D-6104, D-3045, D-4673. Fake data only.
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
 use laftly_businesses::api::{Acting, Roles, add_member, add_owner, create, set_roles};
 use laftly_core::api::{Claimed, MIGRATOR, ManualClock};
 use laftly_messaging::api::{DailyLimit, EMAIL_DUE_KIND, EmailDrain, run_email_due};
 use laftly_privacy::api::{Vault, mailbox_for};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -270,6 +270,9 @@ async fn c05_account_notice_never_uses_backup(pool: PgPool) {
 mod sms {
     use std::sync::{Arc, Mutex};
 
+    use base64::Engine as _;
+    use base64::engine::general_purpose::STANDARD;
+    use jiff::{SignedDuration, Timestamp};
     use laftly_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
     use laftly_businesses::api::{ConsentChannel, add_owner, create, may_text, record_consent};
     use laftly_core::api::{Clock, ManualClock, WorkerId, claim};
@@ -278,9 +281,6 @@ mod sms {
         SendingNumber, enqueue, run_send_due, schedule_send_due, sender_add,
     };
     use laftly_privacy::api::{BusinessPurpose, Vault, read_staff_phone, store_staff_phone};
-    use base64::Engine as _;
-    use base64::engine::general_purpose::STANDARD;
-    use jiff::{SignedDuration, Timestamp};
     use secrecy::SecretString;
     use sqlx::types::Uuid;
     use sqlx::{PgConnection, PgPool};

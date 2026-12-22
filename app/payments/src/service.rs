@@ -21,10 +21,10 @@
 //! or a check-in reply, so a PROBLEM reply about the bill can never change a fee (FEE-006, JOB-016,
 //! D-071).
 
-use laftly_adapters::api::{IdempotencyKey, PaymentsAdapter};
-use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{IdempotencyKey, PaymentsAdapter};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};

@@ -7,12 +7,12 @@
 //! another homeowner's rows and a business's request under the same ID stay, and the
 //! confirmation is the PRIV-011 sentence. Every name, phone and word is fake.
 
-use laftly_integration::set_app_role;
-use laftly_ops::api::{Asker, HelpLimits, HelpOpened, open_help_request};
-use laftly_privacy::api::{DELETE_CONFIRMATION, NewContact, Vault, delete_my_data, store_contact};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_integration::set_app_role;
+use laftly_ops::api::{Asker, HelpLimits, HelpOpened, open_help_request};
+use laftly_privacy::api::{DELETE_CONFIRMATION, NewContact, Vault, delete_my_data, store_contact};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

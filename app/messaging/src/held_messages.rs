@@ -14,9 +14,9 @@
 //! are her texts not yet sent. Inbound words are not kept here (`privacy.message_body` is the
 //! owner's read). Each body has its phone numbers and emails masked (`scrub_text`, PRIV-017).
 
+use jiff::Timestamp;
 use laftly_core::api::scrub_text;
 use laftly_privacy::api::{IndexPurpose, Vault, normalize_phone};
-use jiff::Timestamp;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -72,8 +72,8 @@ pub async fn held_words(
 mod tests {
     //! CON-035 (TD-PRIV-21): the reader agrees with `suppress`. Fake numbers only.
 
-    use laftly_privacy::api::Vault;
     use jiff::Timestamp;
+    use laftly_privacy::api::Vault;
     use secrecy::SecretString;
     use sqlx::PgPool;
 

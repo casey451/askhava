@@ -357,8 +357,7 @@ mod l1496_echo {
             .duration_since(std::time::UNIX_EPOCH)
             .expect("time")
             .as_nanos();
-        let dir =
-            std::env::temp_dir().join(format!("laftly-l1496-{}-{nanos}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("laftly-l1496-{}-{nanos}", std::process::id()));
         fs::create_dir_all(&dir).expect("shim dir");
         let stty = dir.join("stty");
         fs::write(&stty, script).expect("shim");

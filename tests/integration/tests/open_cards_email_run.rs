@@ -4,6 +4,7 @@
 
 use std::sync::Arc;
 
+use jiff::Timestamp;
 use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
 use laftly_businesses::api::{
     Acting, OpenCardsTime, OpenCardsTimes, Roles, add_member, add_owner, create,
@@ -18,7 +19,6 @@ use laftly_picks::api::{
     run_open_cards_email,
 };
 use laftly_portals::api::{ActionKind, ActionTarget, mint_action_link};
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

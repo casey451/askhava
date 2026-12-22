@@ -7,6 +7,8 @@
 
 use std::sync::Arc;
 
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{
     AdapterError, IdempotencyKey, LocalStorage, StorageAdapter, StorageDelete,
 };
@@ -15,8 +17,6 @@ use laftly_integration::set_app_role;
 use laftly_privacy::api::{
     ORPHAN_MIN_AGE, ORPHAN_SWEEP_KIND, register_photo_deletes, schedule_orphan_sweep,
 };
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::{PgConnection, PgPool};

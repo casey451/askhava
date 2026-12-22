@@ -3,10 +3,10 @@
 //! alert to acknowledge, not a pile. On PostgreSQL; fake numbers (the 500-555 test range) and
 //! fake IDs only.
 
+use jiff::Timestamp;
 use laftly_adapters::api::{MaskedPool, TwilioConfig};
 use laftly_calls::api::{CallsError, Connected, POOL_ALERT, assign_number};
 use laftly_core::api::Settings;
-use jiff::Timestamp;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 

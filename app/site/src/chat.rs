@@ -28,6 +28,12 @@ use std::net::IpAddr;
 use std::sync::Arc;
 
 use askama::Template;
+use axum::extract::{Query, Request, State};
+use axum::http::StatusCode;
+use axum::response::{Html, IntoResponse, Response};
+use axum::routing::{MethodRouter, get};
+use axum::{Extension, Form, Router};
+use jiff::Timestamp;
 use laftly_businesses::api::WEB_SOURCE;
 use laftly_core::api::Environment;
 use laftly_intake::api::rules::{SAFETY_TEMPLATE, Settings as IntakeSettings, language_from_code};
@@ -37,12 +43,6 @@ use laftly_intake::api::{
     chat_contact, chat_existing_text, chat_message, chat_opt_out, chat_web_open, request_source,
     start_chat, web_chat_consent_text, web_chat_screen,
 };
-use axum::extract::{Query, Request, State};
-use axum::http::StatusCode;
-use axum::response::{Html, IntoResponse, Response};
-use axum::routing::{MethodRouter, get};
-use axum::{Extension, Form, Router};
-use jiff::Timestamp;
 use rand::TryRng;
 use rand::rngs::SysRng;
 use secrecy::{ExposeSecret, SecretString};
@@ -1483,13 +1483,13 @@ async fn ai_on(pool: &PgPool, env: Environment) -> bool {
 mod tests {
     //! T489's route checks. Fake data only.
 
+    use axum::body::{Body, to_bytes};
+    use axum::http::{Request, StatusCode, header};
+    use jiff::Timestamp;
     use laftly_businesses::api::register_source_code;
     use laftly_core::api::Environment;
     use laftly_intake::api::rules::Settings as IntakeSettings;
     use laftly_intake::api::{ChatAnswer, ChatError, ChatIn, ChatSettings, Checked};
-    use axum::body::{Body, to_bytes};
-    use axum::http::{Request, StatusCode, header};
-    use jiff::Timestamp;
     use secrecy::SecretString;
     use sqlx::PgPool;
     use sqlx::postgres::PgConnection;

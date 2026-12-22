@@ -12,6 +12,10 @@
 
 use std::collections::BTreeSet;
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use jiff::civil::date;
 use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
     set_job_types, set_towns, welcome_sent,
@@ -29,10 +33,6 @@ use laftly_licensing::api::import_city_list;
 use laftly_messaging::api::{InboundText, Outcome, ProviderKeyword, Relation, on_inbound_text};
 use laftly_ops::api::Actor;
 use laftly_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
-use jiff::civil::date;
 use secrecy::SecretString;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

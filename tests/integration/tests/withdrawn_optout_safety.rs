@@ -14,6 +14,10 @@ use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_businesses::api::{Acting, Roles, add_member, add_owner, create};
 use laftly_core::api::{
     Clock, Guarded, Lease, ManualClock, NewTask, Registry, Settings, SettingsError, WorkerId,
@@ -28,10 +32,6 @@ use laftly_jobs::api::{JobStatus, job_number, move_to, record_job_facts};
 use laftly_ops::api::Actor;
 use laftly_picks::api::{ConfirmSettings, PICK_WITHDRAWN_KIND, WITHDRAWN_TEMPLATE};
 use laftly_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -84,10 +84,7 @@ fn pairs(extra: &[(&str, &str)]) -> Vec<(String, String)> {
         ("LAFTLY_POSTAL_ADDRESS", POSTAL.into()),
         ("VAULT_KEY", key(0x30)),
         ("VAULT_INDEX_KEY", key(0x31)),
-        (
-            "LAFTLY_TWILIO_ACCOUNT_SID",
-            format!("AC{}", "0".repeat(32)),
-        ),
+        ("LAFTLY_TWILIO_ACCOUNT_SID", format!("AC{}", "0".repeat(32))),
         ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token".into()),
         (
             "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
@@ -555,11 +552,7 @@ fn the_main_number_setting_is_checked_and_never_echoed() {
     let bad: BTreeSet<&str> = ["9285550199", "+0928555019", "+1928555O199", "+1234567", ""].into();
     for value in bad.into_iter().filter(|v| !v.is_empty()) {
         let err = Settings::from_pairs(pairs(&[("LAFTLY_MAIN_NUMBER", value)])).unwrap_err();
-        assert_eq!(
-            err,
-            SettingsError::Invalid("LAFTLY_MAIN_NUMBER"),
-            "{value}"
-        );
+        assert_eq!(err, SettingsError::Invalid("LAFTLY_MAIN_NUMBER"), "{value}");
         assert!(!err.to_string().contains(value), "never echoed");
     }
 }

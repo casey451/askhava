@@ -7,14 +7,12 @@
 //! consent record stays; another person's request keeps its photos and words; a failing purge
 //! rolls the whole stop back.
 
-use laftly_intake::api::rules::{AgeStop, Inbound, Settings};
-use laftly_intake::api::{
-    JobStart, Opened, RawReply, Reply, TextIn, begin_job, receive_raw_reply,
-};
-use laftly_privacy::api::{NewContact, PHOTO_DELETE_KIND, Vault, store_contact};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
+use laftly_intake::api::rules::{AgeStop, Inbound, Settings};
+use laftly_intake::api::{JobStart, Opened, RawReply, Reply, TextIn, begin_job, receive_raw_reply};
+use laftly_privacy::api::{NewContact, PHOTO_DELETE_KIND, Vault, store_contact};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 

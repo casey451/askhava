@@ -11,6 +11,8 @@
 
 use std::collections::BTreeSet;
 
+use jiff::Timestamp;
+use jiff::civil::date;
 use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, set_job_types,
     set_towns, welcome_sent,
@@ -25,8 +27,6 @@ use laftly_licensing::api::{
 };
 use laftly_ops::api::Actor;
 use laftly_quotes::api::{CardFacts as Request, Coverage, request_coverage};
-use jiff::Timestamp;
-use jiff::civil::date;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 

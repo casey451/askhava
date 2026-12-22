@@ -7,6 +7,9 @@
 //! business stored them, the cards-out text with its Arizona-time clocks, and a stored amount that
 //! only the business's own edit changes.
 
+use jiff::Timestamp;
+use jiff::civil::date;
+use jiff_sqlx::ToSqlx;
 use laftly_core::api::brand;
 use laftly_jobs::api::{JobStatus, create, move_to};
 use laftly_licensing::api::LicenseKind;
@@ -17,9 +20,6 @@ use laftly_quotes::api::{
     SLOW_AT_MOST, Sent, Submitted, arizona_time, cards_out_text, first_quote_text, list_texts,
     notice, notice_for, parse_quote, submit_quote, update_text, which_job_text,
 };
-use jiff::Timestamp;
-use jiff::civil::date;
-use jiff_sqlx::ToSqlx;
 use sqlx::types::Uuid;
 
 type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;

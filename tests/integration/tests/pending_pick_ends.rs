@@ -7,6 +7,8 @@
 //! pick made after that earlier Payment pending still lapses as `expired` with her PICK-046 text.
 //! PostgreSQL through each module's API over a fake Stripe; fake data only.
 
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{
     AdapterError, Charge, IdempotencyKey, IntentMetadata, PaymentIntent, PaymentsAdapter,
 };
@@ -22,8 +24,6 @@ use laftly_picks::api::{
     Backup, ConfirmMove, PagePick, bind_backup, cant_take, choose_backup, confirm_move,
     end_for_fee_terms, end_for_leaving, is_released, lapse, page_pick, run_confirm_ends_at,
 };
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::types::Uuid;

@@ -43,6 +43,8 @@
 
 use std::sync::Arc;
 
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_core::api::{Claimed, Guarded, HandlerError, NewTask, enqueue};
 use laftly_jobs::api::{JobStatus, job_number, lock_for_quote_change, move_to, record_job_facts};
 use laftly_messaging::api::{
@@ -57,8 +59,6 @@ use laftly_quotes::api::{
     pair_pool_at, queue_card_notice, queue_emergency_card, send_job_cards_in_reach, sent_card,
     stored_card, unsent_cards,
 };
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};

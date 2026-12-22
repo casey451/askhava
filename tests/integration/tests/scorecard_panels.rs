@@ -4,11 +4,11 @@
 //! four daily counts, opens its alert above 5% deferrals and not at 5%, writes no alert itself and
 //! is gone before the first send and after six weeks; each OPS-047 figure comes from its rows.
 
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_messaging::api::WINDOW_DAYS;
 use laftly_ops::api::{NotAFit, NotAFitReason, record_not_a_fit};
 use laftly_portals::api::{BusinessQuotes, email_panel, trade_figures};
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 

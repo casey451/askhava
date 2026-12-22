@@ -7,6 +7,9 @@
 //! version and its own job and photo ID; a failed old-object delete leaves the row moved; a row moved
 //! meanwhile is left alone; a connection inside a transaction is refused. The fixture is a made-up 2 by 2 PNG, the keys are fake.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_adapters::api::{
     AdapterError, IdempotencyKey, LocalStorage, StorageAdapter, StorageDelete,
 };
@@ -16,9 +19,6 @@ use laftly_privacy::api::{
     NewContact, PhotoError, PhotoSeal, Vault, clean, issue_link, open_link, rotate_batch,
     rotate_photos, store_contact, store_photo,
 };
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

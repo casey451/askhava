@@ -6,6 +6,9 @@
 //! a text) and enqueues the CON-028 event once. The line by email is TD-TXT-05's (T094) and on the
 //! quote page TD-PICK-38's (T052).
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_intake::api::rules::{Inbound, Settings};
 use laftly_intake::api::{
     JobStart, OPTED_OUT_LIVE_KIND, Opened, TextIn, begin_job, on_opt_out, paused_by_homeowner,
@@ -16,9 +19,6 @@ use laftly_messaging::api::{
     CONFIRMATION_TEMPLATE, InboundText, Outcome, ProviderKeyword, Relation, on_inbound_text,
 };
 use laftly_privacy::api::Vault;
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 

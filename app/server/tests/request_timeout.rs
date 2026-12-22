@@ -11,6 +11,10 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
+use axum::Router;
+use axum::body::{Body, Bytes};
+use axum::http::{HeaderMap, Request, StatusCode};
+use axum::routing::{get, post};
 use laftly_adapters::api::PaymentsAdapter;
 use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, IntentMetadata, PaymentIntent};
 use laftly_core::api::Settings;
@@ -21,10 +25,6 @@ use laftly_payments::api::{
 };
 use laftly_server::request_timeout::RequestTimeout;
 use laftly_server::{Hooks, build_router};
-use axum::Router;
-use axum::body::{Body, Bytes};
-use axum::http::{HeaderMap, Request, StatusCode};
-use axum::routing::{get, post};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;

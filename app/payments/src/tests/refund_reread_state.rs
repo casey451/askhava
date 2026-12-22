@@ -11,8 +11,8 @@
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
-use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
 use jiff::Timestamp;
+use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;

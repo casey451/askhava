@@ -6,6 +6,11 @@
 //! the first-quote text record nothing, so a "1 YES" after either still gets the Terms-first
 //! reply. Fake IDs, numbers and wording only.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use jiff::civil::date;
+use jiff_sqlx::ToSqlx;
 use laftly_businesses::api::create as create_business;
 use laftly_core::api::IdSecret;
 use laftly_intake::api::rules::{Inbound, Settings};
@@ -15,9 +20,7 @@ use laftly_intake::api::{
 };
 use laftly_jobs::api::{JobStatus, job_number, move_to, record_job_facts};
 use laftly_licensing::api::LicenseKind;
-use laftly_messaging::api::{
-    Language, SpanishRecords, spanish_template_versions, turn_spanish_on,
-};
+use laftly_messaging::api::{Language, SpanishRecords, spanish_template_versions, turn_spanish_on};
 use laftly_ops::api::Actor;
 use laftly_picks::api::rules::Plan;
 use laftly_picks::api::{TextPickIn, template_version, terms_line, text_pick};
@@ -25,11 +28,6 @@ use laftly_privacy::api::{NewContact, Vault, store_contact};
 use laftly_quotes::api::{
     DayPart, Format, Price, Quote, QuoteForm, QuoteRules, Submitted, parse_quote, submit_quote,
 };
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
-use jiff::civil::date;
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;

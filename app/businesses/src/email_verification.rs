@@ -12,11 +12,11 @@
 //! line, and the portal shows [`returned_line`]. No address value is stored here (PRIV-001), and
 //! no call is ever placed (BIZ-039). Every email goes from `messaging::api::FROM` (SEC-025).
 
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::IdempotencyKey;
 use laftly_core::api::{NewTask, brand, enqueue};
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::types::Uuid;

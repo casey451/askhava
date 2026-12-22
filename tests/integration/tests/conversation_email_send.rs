@@ -7,6 +7,9 @@
 
 use std::sync::{Arc, Mutex};
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
 use laftly_core::api::{Claimed, Clock, brand};
 use laftly_messaging::api::{
@@ -14,9 +17,6 @@ use laftly_messaging::api::{
     MailboxKind, NewEmail, Notice, PostalAddress, Recipient, queue_email, run_email_due,
 };
 use laftly_privacy::api::{NewContact, Vault, keep_conversation_address, store_contact};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

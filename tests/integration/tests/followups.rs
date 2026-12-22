@@ -5,6 +5,7 @@
 //! and answers go through `answer_check_in`. Homeowner texts are checked as the
 //! `jobs.homeowner_text` events `intake` sends; alerts as `ops.alert` rows. All data is fake.
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_businesses::api::has_safety_word;
 use laftly_core::api::{Claimed, Guarded, WorkerId, claim, finish};
 use laftly_jobs::api::rules::{CheckIn, Contact};
@@ -15,7 +16,6 @@ use laftly_jobs::api::{
 };
 use laftly_messaging::api::{Language, render};
 use laftly_ops::api::Actor;
-use jiff::{SignedDuration, Timestamp};
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

@@ -12,6 +12,11 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::civil::date;
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, Roles, add_owner, apply, create, request_welcome,
     save_business_name, set_job_types, set_towns, welcome_sent,
@@ -37,11 +42,6 @@ use laftly_quotes::api::{
     CardFacts, CardParts, DEFAULT_MIN_WORDS, Place, build_card, card_digest, keep_card,
     keep_description,
 };
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::civil::date;
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use serde_json::Value;
 use sqlx::types::Uuid;

@@ -1,13 +1,13 @@
 //! CR-WEBCHAT W08_CARRIER_PROVENANCE; PICK-015, PICK-016, PICK-031, TERMS-016, TD-PICK-71; D-4727, D-5646. Fake data only.
 //! Tests-first against main 3cb8aef; no implementation changes.
 
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use jiff::Timestamp;
 use laftly_intake::api::rules::Settings;
 use laftly_intake::api::{
     ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, check_code, send_code_pooled,
 };
 use laftly_privacy::api::Vault;
-use base64::{Engine as _, engine::general_purpose::STANDARD};
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::{PgConnection, PgPool, types::Uuid};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -67,15 +67,15 @@ async fn count(db: &mut PgConnection, sql: &'static str) -> i64 {
     sqlx::query_scalar(sql).fetch_one(db).await.expect("count")
 }
 
-use laftly_core::api::Environment;
-use laftly_intake::api::{RawReply, chat_raw_message};
-use laftly_privacy::api::{CommonWords, Known, NameMemory, scrub};
-use laftly_site::api::{ChatClientIp, ChatCsrf, ChatKeys, ChatRead, chat_routes};
 use axum::{
     Router,
     body::{Body, to_bytes},
     http::{Request, header},
 };
+use laftly_core::api::Environment;
+use laftly_intake::api::{RawReply, chat_raw_message};
+use laftly_privacy::api::{CommonWords, Known, NameMemory, scrub};
+use laftly_site::api::{ChatClientIp, ChatCsrf, ChatKeys, ChatRead, chat_routes};
 use secrecy::ExposeSecret;
 use std::{
     net::{IpAddr, Ipv4Addr},
@@ -292,6 +292,8 @@ async fn verified(app: &Router, token: &str, g: &str) {
     }
 }
 
+use jiff::SignedDuration;
+use jiff_sqlx::ToSqlx;
 use laftly_businesses::api::AccountStatus;
 use laftly_catalog::api::load_embedded;
 use laftly_core::api::Guarded;
@@ -308,8 +310,6 @@ use laftly_quotes::api::{
     CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, parse_quote,
     send_cards, submit_quote,
 };
-use jiff::SignedDuration;
-use jiff_sqlx::ToSqlx;
 use std::collections::BTreeSet;
 /// A fake business able to take an AC repair job in Lake Havasu City.
 fn able(id: Uuid) -> CardBusiness {

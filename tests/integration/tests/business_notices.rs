@@ -16,6 +16,7 @@
 //! (`server::pick_email`) names the fee Confirm would charge: each stored tier, none for a fee-free
 //! job type, a free first win or a repeat customer, writing nothing (D-6682). Fake data only.
 
+use jiff::Timestamp;
 use laftly_businesses::api::{
     Acting, ChannelError, Checks, ConsentChannel, Event, NoticeChannel, NoticePurpose, Roles,
     add_member, add_owner, apply, create, may_text, notice_addresses, notice_mailboxes,
@@ -29,7 +30,6 @@ use laftly_messaging::api::{
 };
 use laftly_ops::api::Actor;
 use laftly_quotes::api::{CardNotice, queue_card_notice, sent_count};
-use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::{Value, json};
 use sqlx::types::Uuid;

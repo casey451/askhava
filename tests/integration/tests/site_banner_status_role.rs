@@ -1,10 +1,10 @@
 //! T963, D-6333: A11Y-018, WEB-007, J4 step 2. Served site suspension banner; fake data only.
 
+use axum::body::{Body, to_bytes};
+use axum::http::{Request, StatusCode};
 use laftly_catalog::api::load_embedded;
 use laftly_ops::api::{BannerBy, clear_banner, show_banner};
 use laftly_site::api::{SitePages, page_routes};
-use axum::body::{Body, to_bytes};
-use axum::http::{Request, StatusCode};
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 use tower::ServiceExt;

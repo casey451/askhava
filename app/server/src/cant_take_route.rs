@@ -18,6 +18,13 @@
 use std::sync::Arc;
 
 use crate::business_portal::not_found;
+use axum::Router;
+use axum::extract::{Extension, FromRef, Path, State};
+use axum::http::StatusCode;
+use axum::http::header::{HeaderValue, LOCATION};
+use axum::middleware::{from_fn, from_fn_with_state};
+use axum::response::{Html, IntoResponse, Response};
+use axum::routing::get;
 use laftly_core::api::{Clock, SystemClock};
 use laftly_jobs::api::job_number;
 use laftly_picks::api::cant_take_job;
@@ -28,13 +35,6 @@ use laftly_portals::api::{
     cant_take_page, cant_take_pick, csrf_token, no_store, note_request_site, record_security_event,
     refuse_cross_site, signed_out,
 };
-use axum::Router;
-use axum::extract::{Extension, FromRef, Path, State};
-use axum::http::StatusCode;
-use axum::http::header::{HeaderValue, LOCATION};
-use axum::middleware::{from_fn, from_fn_with_state};
-use axum::response::{Html, IntoResponse, Response};
-use axum::routing::get;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 

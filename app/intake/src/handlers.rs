@@ -39,6 +39,7 @@
 //! `ops`, and for a request notified now queues `messaging`'s notification with the job fields
 //! ([`job_fields`]) and the words passed through `quotes`' CARD-008 gate (PRIV-030).
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{
     Claimed, Clock, HandlerError, NewTask, SystemClock, arizona, arizona_time,
     enqueue as enqueue_task,
@@ -59,7 +60,6 @@ use laftly_privacy::api::{
 use laftly_quotes::api::{
     Reader, final_gate, help_quote_summary, list_texts, shown_quotes, which_job_text,
 };
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;

@@ -1,6 +1,14 @@
 //! T746 — CARD-023, PICK-022; TD-CARD-16, TD-SEC-44; D-4748, D-6117, D-5979.
 //! Assembled server router, real intake writer and card/pick APIs; fake data only.
 //! No card contains the answer wording: only the job's own bank rows can supply it.
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::extract::ConnectInfo;
+use axum::http::{HeaderMap, Method, Request, header};
+use axum::routing::post;
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{AdapterMode, MaskedPool, StripePayments, TwilioConfig};
 use laftly_businesses::api::Roles;
 use laftly_businesses::api::{AccountStatus, Acting, add_owner, create};
@@ -27,14 +35,6 @@ use laftly_quotes::api::{
 };
 use laftly_server::release_sink::PickReleaser;
 use laftly_server::{RouterParts, build_router};
-use axum::Router;
-use axum::body::{Body, to_bytes};
-use axum::extract::ConnectInfo;
-use axum::http::{HeaderMap, Method, Request, header};
-use axum::routing::post;
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

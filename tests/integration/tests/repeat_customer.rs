@@ -5,12 +5,12 @@
 //! The customer's other jobs are what the Confirm page (T224) reads from `jobs` and passes in;
 //! `payments` never names the customer. All IDs, keys and amounts are fake.
 
+use jiff::Timestamp;
 use laftly_payments::api::{
     Appended, BusinessId, EntryKind, FeeJob, FeeMode, FeeQuote, JoinDates, LedgerEntry, NewEntry,
     PeriodJob, PickedFee, RecurringCap, Service, Standing, VisitTier, Waiver, WinCheck,
     fee_at_pick, fee_due, ledger_append, waive_at_confirm,
 };
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
