@@ -98,6 +98,7 @@ pub use crate::limits::{
     ALERT_TRIES, Admission, Key, Limit, LimitError, REQUESTS_ALL, REQUESTS_PER_IP,
     REQUESTS_PER_PHONE, Window, admit, admit_new_request, admit_with, count_emergency_request,
 };
+pub use crate::link_shutoff::replace_quote_links;
 pub use crate::matching::{
     Candidates, FitStep, KeywordReading, Opinion, PairKind, Reading, TradeAnswer, TradeQuestion,
     TradeStep, candidates, job_types_of, keyword_reading, pair_kind, second_opinion, starts_second,

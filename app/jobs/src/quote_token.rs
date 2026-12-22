@@ -6,7 +6,9 @@
 //! so the links already sent and the page she has open keep working (D-7605). [`issue`] is the
 //! deliberate replacement: it revokes the live token in the same transaction, so the old one
 //! resolves to nothing (the caller answers 404), as does a revoked one; neither ever comes back,
-//! because a new token always has a new salt. Each issue and revoke writes an audit row in its transaction (JOB-005). The salt
+//! because a new token always has a new salt. [`replace_for`] is [`issue`] for a job whose link went
+//! to an address she has since replaced; it notes the browser she did it in, and [`moved_to`] sends
+//! that browser alone on from the dead link to the live one. Each issue and revoke writes an audit row in its transaction (JOB-005). The salt
 //! with the job ID and the secret reproduces the token on replay; its copy to the off-database
 //! stream waits for an `ops` stream event that can carry it (D-817).
 
@@ -53,7 +55,74 @@ pub async fn issue(
     Ok(token)
 }
 
-/// How often [`live_or_issue`] looks again after losing a race before it answers `Busy`.
+/// The SHA256 of a page's CSRF token: which browser a replacement was made for (SEC-042).
+pub type Browser = [u8; 32];
+
+/// Replaces `job`'s live token with [`issue`] and notes `browser`, so [`moved_to`] can send that
+/// browser on (SEC-037, TXT-018, D-7605). Returns false, writing nothing, when the job has no live
+/// token. Call it in the transaction that stores what made the old link unsafe.
+///
+/// # Errors
+///
+/// As [`issue`].
+pub async fn replace_for(
+    db: &mut PgConnection,
+    secret: &IdSecret,
+    (job, browser): (Uuid, &Browser),
+    at: Timestamp,
+) -> Result<bool, TokenError> {
+    for _ in 0..TRIES {
+        // The look locks the row, so nothing can swap it before the issue. Missing may only mean
+        // that a sender replaced it while this waited: look again.
+        if matches!(standing(db, secret, job).await?, Standing::Missing) {
+            continue;
+        }
+        let hash = issue(db, secret, job, at).await?.hash();
+        sqlx::query!(
+            "UPDATE jobs.quote_token SET issued_to = $2 WHERE token_hash = $1",
+            hash.as_slice(),
+            browser.as_slice(),
+        )
+        .execute(db)
+        .await
+        .map_err(|_| TokenError::Database)?;
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+/// The live token of the job that dead link `old` opened, only when it was made for `browser` by
+/// [`replace_for`] (SEC-037, D-7605); `None` for anyone else, and after a later issue or revoke.
+/// Never log the result.
+///
+/// # Errors
+///
+/// [`TokenError::Database`].
+pub async fn moved_to(
+    db: &mut PgConnection,
+    secret: &IdSecret,
+    old: &LinkToken,
+    browser: &Browser,
+) -> Result<Option<LinkToken>, TokenError> {
+    let hash = old.hash();
+    let row = sqlx::query!(
+        "SELECT n.job_id, n.salt, n.key_version, n.token_hash FROM jobs.quote_token o \
+         JOIN jobs.quote_token n ON n.job_id = o.job_id AND n.revoked_at IS NULL \
+         WHERE o.token_hash = $1 AND o.revoked_at IS NOT NULL AND n.issued_to = $2",
+        hash.as_slice(),
+        browser.as_slice(),
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(|_| TokenError::Database)?;
+    let Some(row) = row else {
+        return Ok(None);
+    };
+    let stored = (row.key_version, &row.token_hash[..]);
+    reproduce(secret, row.job_id, &row.salt, stored)
+}
+
+/// How often a call looks again after another session changed the job's live token under it.
 const TRIES: usize = 3;
 
 /// The quote-page token an ordinary message to the homeowner carries (SEC-037, PICK-010,
@@ -187,8 +256,19 @@ pub async fn resolve(db: &mut PgConnection, token: &LinkToken) -> Result<Option<
 
 /// Marks `job`'s live token revoked at `at`, or at its `issued_at` if `at` is earlier (clock skew
 /// between app instances), so the `revoked_at >= issued_at` check never blocks revoking a leaked
-/// link; true if there was one.
+/// link; true if there was one. A statement that waited while a sender swapped the row matches
+/// nothing though the new one is live, so it looks again before it answers false.
 async fn revoke_live(db: &mut PgConnection, job: Uuid, at: Timestamp) -> Result<bool, TokenError> {
+    for _ in 0..TRIES {
+        if revoke_row(db, job, at).await? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// One pass of [`revoke_live`].
+async fn revoke_row(db: &mut PgConnection, job: Uuid, at: Timestamp) -> Result<bool, TokenError> {
     let done = sqlx::query!(
         "UPDATE jobs.quote_token SET revoked_at = GREATEST($2, issued_at) \
          WHERE job_id = $1 AND revoked_at IS NULL",
@@ -262,13 +342,20 @@ async fn standing(
     let Some(row) = row else {
         return Ok(Standing::Missing);
     };
-    let salt = LinkSalt::from_bytes(&row.salt).map_err(|_| TokenError::Database)?;
+    let stored = (row.key_version, &row.token_hash[..]);
+    Ok(reproduce(secret, job, &row.salt, stored)?.map_or(Standing::Stale(row.id), Standing::Live))
+}
+
+/// The token `secret` makes for `job` and `salt`, only when it is the stored one: same key
+/// `version`, same `hash` (SEC-037).
+fn reproduce(
+    secret: &IdSecret,
+    job: Uuid,
+    salt: &[u8],
+    (version, hash): (i32, &[u8]),
+) -> Result<Option<LinkToken>, TokenError> {
+    let salt = LinkSalt::from_bytes(salt).map_err(|_| TokenError::Database)?;
     let token = link_token(secret, LinkKind::QuotePage, job, &salt);
-    let same = row.key_version == i32::from(secret.version())
-        && token.hash().as_slice() == row.token_hash.as_slice();
-    Ok(if same {
-        Standing::Live(token)
-    } else {
-        Standing::Stale(row.id)
-    })
+    let same = version == i32::from(secret.version()) && token.hash().as_slice() == hash;
+    Ok(same.then_some(token))
 }

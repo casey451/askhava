@@ -60,6 +60,7 @@ mod job_types_page;
 mod limits;
 mod models;
 mod money_view;
+mod moved_link;
 mod not_a_fit;
 mod notice_log;
 mod notice_settings;

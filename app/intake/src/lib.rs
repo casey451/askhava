@@ -50,6 +50,7 @@ mod job_consent;
 mod job_language;
 mod job_texts;
 mod limits;
+mod link_shutoff;
 mod matching;
 mod models;
 mod not_covered_counts;

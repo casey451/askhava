@@ -60,6 +60,7 @@ use sqlx::PgPool;
 use sqlx::types::Uuid;
 
 use crate::confirm_pay::money;
+use crate::moved_link::{MovedLinks, follow_moved};
 use crate::pick_flow::tier_value;
 use crate::quote_cards::{Cards, quote_cards};
 use crate::security::{ButtonForm, CsrfForm, WebSecurity, no_store, refuse_cross_site};
@@ -453,7 +454,14 @@ pub fn quote_page_routes_with(
     keys: Option<(Vault, IdSecret)>,
 ) -> Router {
     let security = WebSecurity::new(pool.clone(), Arc::clone(&clock));
-    let keys = keys.map(|(vault, secret)| Arc::new(UpdateKeys { vault, secret }));
+    let keys = keys.map(|(vault, secret)| {
+        let secret = Arc::new(secret);
+        Arc::new(UpdateKeys { vault, secret })
+    });
+    let links = MovedLinks {
+        pool: pool.clone(),
+        secret: keys.as_ref().map(|keys| Arc::clone(&keys.secret)),
+    };
     let state = QuotePage {
         pool,
         clock,
@@ -466,6 +474,7 @@ pub fn quote_page_routes_with(
         .route(UPDATES_ROUTE, post(post_updates))
         .route(UPDATES_CONFIRM_ROUTE, post(post_confirm))
         .with_state(state)
+        .layer(from_fn_with_state(links, follow_moved))
         .layer(from_fn(noindex))
         .layer(from_fn(no_store))
         .layer(from_fn_with_state(security, refuse_cross_site))

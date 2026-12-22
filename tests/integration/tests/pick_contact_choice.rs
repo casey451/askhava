@@ -10,16 +10,17 @@
 use std::sync::{Arc, Mutex};
 
 use askhava_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
-use askhava_core::api::{IdSecret, ManualClock};
+use askhava_core::api::{IdSecret, LinkToken, ManualClock};
 use askhava_intake::api::rules::{Inbound, Settings};
 use askhava_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
-use askhava_jobs::api::quote_token::issue;
+use askhava_jobs::api::quote_token::{issue, resolve};
 use askhava_jobs::api::{JobStatus, move_to, record_job_facts};
 use askhava_ops::api::{Actor, export_audit};
 use askhava_picks::api::{ContactChoice, contact_choice};
 use askhava_portals::api::{PRE_SESSION_COOKIE, PickCodeKeys, pick_flow_routes};
 use askhava_privacy::api::{
     Field, NewContact, Purpose, Reader, SHARED_AT_PICK, Vault, read_contact, store_contact,
+    store_shared_email,
 };
 use axum::Router;
 use axum::body::{Body, to_bytes};
@@ -360,6 +361,39 @@ async fn td_pick_52_a_re_pick_keeps_the_first_choice_and_email(pool: PgPool) {
     let (email, shared) = vaulted(&mut db, her).await;
     assert_eq!(email.as_deref(), Some(EMAIL));
     assert_eq!(shared, [("homeowner".to_owned(), "email".to_owned())]);
+}
+
+/// Finishes a pick sharing [`EMAIL`] with `on_file` already on file; whether her link still opens
+/// the job, and what a post on it answers.
+async fn shares_over(pool: &PgPool, on_file: &str) -> (bool, StatusCode) {
+    let mut db = pool.acquire().await.expect("db");
+    let (her, job, token) = ready(&mut db).await;
+    let on_file = SecretString::from(on_file.to_owned());
+    store_shared_email(&mut db, &vault(), her, &on_file)
+        .await
+        .expect("fixture: an email on file");
+    let page = Page::new(pool, token.clone());
+    let (_, body) = page.finish(CODE, "email").await;
+    assert!(body.contains(DONE), "{body}");
+    let link = LinkToken::parse(&token).expect("token");
+    let live = resolve(&mut db, &link).await.expect("resolve");
+    let (status, _) = page.post("/pick", &[("quote", "1")]).await;
+    (live == Some(job), status)
+}
+
+/// PICK-018, SEC-037, D-7605: sharing a different email than the one on file, which PICK-046's
+/// email may have sent her link to, replaces the link, and her browser is sent on.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn sharing_a_different_email_replaces_her_link(pool: PgPool) {
+    let got = shares_over(&pool, "stranger.t266@example.com").await;
+    assert_eq!(got, (false, StatusCode::SEE_OTHER));
+}
+
+/// D-7605: sharing the email already on file, in any letter case, keeps the link.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn sharing_the_email_on_file_keeps_her_link(pool: PgPool) {
+    let got = shares_over(&pool, "TestA.T266@example.com").await;
+    assert_eq!(got, (true, StatusCode::OK));
 }
 
 /// Every log line's message and fields, for the test's thread.

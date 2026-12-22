@@ -193,6 +193,25 @@ async fn choose(pool: &PgPool, b: &Browser, token: &LinkToken, form: &str) -> St
     post(pool, b, (UPDATES_ROUTE, token), form).await
 }
 
+/// D-7605: posts a different address over a stored one: the answer is a redirect to her page under
+/// a new link, whose token this returns.
+async fn correct(pool: &PgPool, b: &Browser, token: &LinkToken, form: &str) -> LinkToken {
+    let request = Request::post(UPDATES_ROUTE.replace("{token}", token.as_str()))
+        .header(header::HOST, HOST)
+        .header(header::ORIGIN, format!("https://{HOST}"))
+        .header("sec-fetch-site", "same-origin")
+        .header(header::COOKIE, &b.cookie)
+        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .body(Body::from(format!("csrf={}&{form}", b.csrf)))
+        .expect("request");
+    let response = app(pool, b.keyed).oneshot(request).await.expect("response");
+    assert_eq!(response.status().as_u16(), 303, "{form}");
+    let to = response.headers()[header::LOCATION].to_str().expect("path");
+    let new = LinkToken::parse(to.strip_prefix("/q/").expect("her page")).expect("token");
+    assert_ne!(new, *token);
+    new
+}
+
 async fn channel(pool: &PgPool, contact: Uuid) -> UpdateChannel {
     let mut db = pool.acquire().await.expect("db");
     update_channel(&mut db, contact).await.expect("channel")
@@ -329,7 +348,7 @@ async fn td_txt_38_only_the_emails_token_confirms_once(pool: PgPool) {
     .await
     .expect("audit");
     assert_eq!(confirms, 1, "confirmed once");
-    choose(&pool, &b, &token, "choice=email&email=pat2%40mail.test").await;
+    let token = correct(&pool, &b, &token, "choice=email&email=pat2%40mail.test").await;
     let second = state(&pool, contact).await.expect("replaced");
     assert_ne!(second.row, first.row);
     assert!(!second.confirmed, "a new address waits again");
@@ -365,7 +384,7 @@ async fn td_txt_38_text_only_and_the_bounce_note(pool: PgPool) {
         page.contains("Your email bounced, so updates go by text again."),
         "{page}"
     );
-    choose(&pool, &b, &token, "choice=email&email=pat3%40mail.test").await;
+    correct(&pool, &b, &token, "choice=email&email=pat3%40mail.test").await;
     let fresh = state(&pool, contact).await.expect("row");
     assert!(!fresh.bounced, "a new address clears the bounce");
     assert!(

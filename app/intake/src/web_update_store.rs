@@ -1,9 +1,11 @@
 //! INT-050, D-6037, D-6039, D-6322: web step 11a markers and address storage.
 //! The verified page caller owns the transaction and must hold its homeowner/request locks.
+use crate::link_shutoff::revoke_quote_links;
 use crate::models::{self, IntakeError};
 use askhava_messaging::api::{UpdateChannel, set_update_channel};
 use askhava_privacy::api::{
-    UpdateAddress, Vault, keep_conversation_address, store_web_chat_address,
+    UpdateAddress, Vault, keep_conversation_address, replaces_update_address,
+    store_web_chat_address,
 };
 use jiff::Timestamp;
 use sqlx::{PgConnection, types::Uuid};
@@ -90,10 +92,13 @@ fn literal_address(typed: &str) -> Option<UpdateAddress> {
 /// Save the web-chat update address, channel and conversation address together.
 /// The verified caller must supply its contact, hold the homeowner lock, and roll back its
 /// transaction on every error. This function never begins or commits a transaction.
+/// SEC-037, D-7605: replacing a different address also revokes her live quote-page links, which
+/// that address may have been sent.
 /// Returns false without any writes for invalid addresses or a text-only choice.
 ///
 /// # Errors
-/// Vault failures map to `IntakeError::Vault`; channel failures to `IntakeError::Database`.
+/// Vault failures map to `IntakeError::Vault`; channel failures to `IntakeError::Database`; a link
+/// that can't be revoked to `IntakeError::Job`.
 pub async fn store_web_update_address(
     db: &mut PgConnection,
     vault: &Vault,
@@ -108,6 +113,12 @@ pub async fn store_web_update_address(
     let Some(address) = literal_address(typed) else {
         return Ok(false);
     };
+    if replaces_update_address(db, vault, contact, &address)
+        .await
+        .map_err(|_| IntakeError::Vault)?
+    {
+        revoke_quote_links(db, contact, now).await?;
+    }
     store_web_chat_address(db, vault, contact, &address, now)
         .await
         .map_err(|_| IntakeError::Vault)?;

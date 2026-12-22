@@ -11,6 +11,12 @@
 //! contact's conversation email, so no pick code can reach it, PICK-029) and
 //! `messaging::api::set_update_channel` records `Email` or `Both` in the same transaction.
 //!
+//! Her links go to that address before it is confirmed, so a mistyped one may hand them to a
+//! stranger. Replacing it with a different one therefore replaces the live link of all her jobs in
+//! the same transaction (SEC-037, D-7605); the token in the URL is then dead, the answer is a 404,
+//! and `moved_link::follow_moved` turns it into a redirect to the new link for her browser only.
+//! A first entry and the same address again keep the link.
+//!
 //! Until it is confirmed the page says "We sent a confirm link to that email." and shows no
 //! button. Only when the page is opened with `?confirm=<token>`, the first update email's link
 //! (T730), and that token is `core::api::link_token` (`LinkKind::Action`) over her current,
@@ -21,11 +27,14 @@
 //! keys (`quote_page_routes`) both `POST`s pass the token rules and CSRF, still ask and check the
 //! address, and store nothing.
 
+use std::sync::Arc;
+
 use askhava_core::api::{IdSecret, LinkKind, LinkToken, link_token};
-use askhava_intake::api::job_homeowner;
+use askhava_intake::api::{job_homeowner, replace_quote_links};
 use askhava_messaging::api::{UpdateChannel, set_update_channel, update_channel};
 use askhava_privacy::api::{
-    UpdateAddress, UpdateStatus, Vault, confirm_update_address, store_update_address, update_status,
+    UpdateAddress, UpdateStatus, Vault, confirm_update_address, replaces_update_address,
+    store_update_address, update_status,
 };
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
@@ -34,6 +43,7 @@ use axum_extra::extract::cookie::CookieJar;
 use sqlx::types::Uuid;
 use sqlx::{Acquire, PgConnection};
 
+use crate::moved_link::browser;
 use crate::quote_page::{Asked, PageError, QuotePage, load, open_job, respond};
 use crate::security::{CsrfField, CsrfForm};
 use crate::session::csrf_token;
@@ -53,7 +63,7 @@ const CONFIRMED: &str = "Thanks. That email is confirmed, and your updates will 
 /// The vault that seals the address and the ID secret that makes its confirm token (SEC-037).
 pub(crate) struct UpdateKeys {
     pub(crate) vault: Vault,
-    pub(crate) secret: IdSecret,
+    pub(crate) secret: Arc<IdSecret>,
 }
 
 /// The confirm token of update address `status` (D-5340): what T730 puts in the first email's
@@ -320,7 +330,7 @@ async fn answer_choice(
     let Some(address) = UpdateAddress::parse(typed) else {
         return Ok(Some(malformed(choice, typed, &form.tries)));
     };
-    store(&mut db, page, (contact, channel), &address).await?;
+    store(&mut db, page, (contact, channel), (&address, &form.csrf)).await?;
     Ok(Some(Said::default()))
 }
 
@@ -355,24 +365,33 @@ async fn set_text(db: &mut PgConnection, page: &QuotePage, contact: Uuid) -> Res
 }
 
 /// TXT-018, PRIV-001: seals `address` as her update address and sets `channel`, in one
-/// transaction (with keys only).
+/// transaction (with keys only). SEC-037, D-7605: replacing a different address also replaces her
+/// live quote links there, for the browser of the CSRF token `csrf`.
 async fn store(
     db: &mut PgConnection,
     page: &QuotePage,
     (contact, channel): (Uuid, UpdateChannel),
-    address: &UpdateAddress,
+    (address, csrf): (&UpdateAddress, &str),
 ) -> Result<(), PageError> {
     let Some(keys) = page.keys.as_deref() else {
         return Ok(());
     };
     let now = page.clock.now();
     let mut tx = db.begin().await.map_err(|_| PageError::Update)?;
+    let replaced = replaces_update_address(&mut tx, &keys.vault, contact, address)
+        .await
+        .map_err(|_| PageError::Update)?;
     store_update_address(&mut tx, &keys.vault, contact, address, now)
         .await
         .map_err(|_| PageError::Update)?;
     set_update_channel(&mut tx, contact, channel, now)
         .await
         .map_err(|_| PageError::Update)?;
+    if replaced {
+        replace_quote_links(&mut tx, &keys.secret, (contact, &browser(csrf)), now)
+            .await
+            .map_err(|_| PageError::Update)?;
+    }
     tx.commit().await.map_err(|_| PageError::Update)
 }
 

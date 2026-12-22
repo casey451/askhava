@@ -84,10 +84,10 @@ use std::sync::Arc;
 use askama::Template;
 use askhava_adapters::api::{CodeChannel, VerifyAdapter};
 use askhava_businesses::api::{homeowner_texting_number, public_names};
-use askhava_core::api::{ClientIpPolicy, Clock, LinkToken};
+use askhava_core::api::{ClientIpPolicy, Clock, IdSecret, LinkToken};
 use askhava_intake::api::{
     Admission, JobHomeowner, TermsAcceptance, TermsChannel, job_homeowner, job_language,
-    paused_by_homeowner, paused_under_lock, record_terms_acceptance,
+    paused_by_homeowner, paused_under_lock, record_terms_acceptance, replace_quote_links,
 };
 use askhava_jobs::api::quote_token::resolve;
 use askhava_jobs::api::{JobStatus, current, job_number};
@@ -101,7 +101,7 @@ use askhava_picks::api::{
     record_contact_choice, send_email_code, send_page_code, share_ticked, tick_share,
     waiting_quote,
 };
-use askhava_privacy::api::{Vault, store_shared_email};
+use askhava_privacy::api::{Vault, replaces_shared_email, store_shared_email};
 use axum::Router;
 use axum::extract::{ConnectInfo, FromRef, FromRequestParts, Path, State};
 use axum::http::request::Parts;
@@ -118,6 +118,7 @@ use sqlx::types::Uuid;
 use sqlx::{PgPool, Postgres};
 
 use crate::limits::{admit_code_send, admit_code_try};
+use crate::moved_link::{MovedLinks, browser, follow_moved};
 use crate::quote_page::{Numbered, QUOTE_PAGE_ROUTE, quote_packages, shown_page, token_expired};
 use crate::security::{CsrfField, CsrfForm, WebSecurity, no_store, refuse_cross_site};
 use crate::session::csrf_token;
@@ -452,6 +453,14 @@ where
     V: VerifyAdapter + Send + Sync + 'static,
 {
     let security = WebSecurity::new(pool.clone(), Arc::clone(&clock));
+    // D-7605: `None` too for an `ID_SECRET` too short to key a token.
+    let secret = keys
+        .as_ref()
+        .and_then(|k| IdSecret::new(1, k.secret.clone()).ok());
+    let links = MovedLinks {
+        pool: pool.clone(),
+        secret: secret.map(Arc::new),
+    };
     let state = PickFlow {
         pool,
         clock,
@@ -463,6 +472,7 @@ where
         .route(PICK_ROUTE, post(final_pick::<V>))
         .route(CODE_ROUTE, post(code_step::<V>))
         .with_state(state)
+        .layer(from_fn_with_state(links, follow_moved))
         .layer(from_fn(no_store))
         .layer(from_fn_with_state(security, refuse_cross_site))
 }
@@ -745,11 +755,6 @@ fn refused(mut view: ReviewView, form: &PickForm, backups: &[(usize, usize)]) ->
     view.others = others;
     view.share_error = true;
     view
-}
-
-/// The browser a backup choice belongs to: the SHA256 of the page's CSRF token (D-2661).
-fn browser(csrf: &str) -> Browser {
-    Sha256::digest(csrf.as_bytes()).into()
 }
 
 /// PICK-047, PICK-049, D-400, D-2661, D-3032: stores the backup posted with the final Pick of the
@@ -1768,7 +1773,7 @@ async fn store<V>(
         }
         Err(_) => return Err(failed("pick")),
     };
-    let kept = (asked, owner.contact, &keys.vault);
+    let kept = (asked, owner.contact, keys);
     bind(&mut tx, pick, kept, now).await?;
     if new {
         accept_terms(&mut tx, keys, (job, owner.conversation, pick), now).await?;
@@ -1869,11 +1874,13 @@ struct Asked {
 /// PICK-047, PICK-049, PICK-018, PRIV-001, D-2661, D-3032, D-1761: binds the browser's backup and
 /// share tick and her contact choice to the pick, new or kept, in the transaction that stores it;
 /// a newly stored email choice seals the address into her vault contact `contact`, and nowhere
-/// else. A kept pick that already has a choice keeps it, and its vault email too.
-async fn bind(
+/// else. A kept pick that already has a choice keeps it, and its vault email too. PICK-046's email
+/// and a failed text's copy carry her links to that address, so replacing a different one replaces
+/// her live links too (SEC-037, D-7605); her browser is sent on by `moved_link`.
+async fn bind<V>(
     tx: &mut sqlx::PgConnection,
     pick: Uuid,
-    (kept, contact, vault): (&Asked, Uuid, &Vault),
+    (kept, contact, keys): (&Asked, Uuid, &PickCodeKeys<V>),
     now: jiff::Timestamp,
 ) -> Result<(), StatusCode> {
     bind_backup(tx, pick, &kept.browser, now)
@@ -1890,9 +1897,18 @@ async fn bind(
         .await
         .map_err(|_| failed("contact choice"))?;
     if let (true, Some(email)) = (stored, &kept.email) {
-        store_shared_email(tx, vault, contact, email)
+        let replaced = replaces_shared_email(tx, &keys.vault, contact, email)
             .await
             .map_err(|_| failed("shared email"))?;
+        store_shared_email(tx, &keys.vault, contact, email)
+            .await
+            .map_err(|_| failed("shared email"))?;
+        if replaced {
+            let secret = IdSecret::new(1, keys.secret.clone()).map_err(|_| failed("secret"))?;
+            replace_quote_links(tx, &secret, (contact, &kept.browser), now)
+                .await
+                .map_err(|_| failed("quote links"))?;
+        }
     }
     Ok(())
 }
