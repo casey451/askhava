@@ -237,7 +237,7 @@
   "trade_question": {
     "audience": "homeowner",
     "segments": 1,
-    "text": "{brand_short}: What kind of work is this mostly? Text the number or a few words."
+    "text": "{brand_short}: What kind of work is this mostly? Reply with the number or a few words."
   },
   "quote_update": {
     "audience": "homeowner",

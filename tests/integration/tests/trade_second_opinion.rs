@@ -61,7 +61,7 @@ const TOILET_WALL: &str = "the toilet runs and the drywall needs a patch";
 const GAS: &str = "I smell gas and the pipe is leaking";
 const HANDYMAN: Script = Script::Reads("handyman", 0.9, "drywall patch", 0.9);
 const PLUMBING: Script = Script::Reads("plumbing_repair", 0.9, "leak repair", 0.9);
-const STEM: &str = "Laftly: What kind of work is this mostly? Text the number or a few words.";
+const STEM: &str = "Laftly: What kind of work is this mostly? Reply with the number or a few words.";
 
 /// How the transport answers.
 #[derive(Clone, Copy)]
@@ -669,7 +669,7 @@ async fn td_int_22_a_spanish_request_gets_the_spanish_question(pool: PgPool) {
     assert_eq!(on, Ok(SpanishChange::Changed));
     drop(db);
     drop(walked(&pool, HANDYMAN, &["tengo una tubería rota en el baño", ZIP]).await);
-    let asked = "Laftly: ¿Qué tipo de trabajo es principalmente? Mande el número o unas palabras. \
+    let asked = "Laftly: ¿Qué tipo de trabajo es, más que nada? Responda con el número o unas palabras. \
                  1) handyman 2) plumbing";
     assert_eq!(sent(&pool).await.last().map(String::as_str), Some(asked));
 }

@@ -2,13 +2,8 @@
 //!
 //! The dispatcher (`order_dispatch`) runs inside the webhook's transaction, so it never awaits the
 //! AI. The inbound route wraps its transaction in [`handing_off`]; when a text reaches the step
-<<<<<<< HEAD
 //! that reads the request (step 5: her trade answer, or the one second opinion on a keyword trade,
 //! D-7602; the only step that makes an AI call as the code stands), [`hand_off`] writes an `ai_turn.<inbox>` marker (`waiting`), holds the scrubbed
-=======
-//! that reads the request (step 5's trade answer, the only step that makes an AI call as the
-//! code stands), [`hand_off`] writes an `ai_turn.<inbox>` marker (`waiting`), holds the scrubbed
->>>>>>> origin/main
 //! text to read under the inbox ID (`quotes.job_description`, purged at every turn, taken or not;
 //! her description and this reply, never a ZIP, INT-049, D-7601) and queues one
 //! [`AI_TURN_KIND`] backstop task for [`BACKSTOP_AFTER`] later, all in that transaction, and sends

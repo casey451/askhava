@@ -37,7 +37,7 @@ const ZIP: &str = "86403";
 const LEAK: &str = "the hall ceiling is leaking again";
 /// Reads as handyman, drywall patch, which the covering business does.
 const WALL: &str = "the drywall needs a patch badly";
-const ASKED: &str = "Laftly: What kind of work is this mostly? Text the number or a few words. \
+const ASKED: &str = "Laftly: What kind of work is this mostly? Reply with the number or a few words. \
                      1) handyman 2) plumbing";
 const OFF: IntakeSettings = IntakeSettings {
     spanish_conversations_on: false,

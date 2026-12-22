@@ -4049,7 +4049,7 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - Not caught: a ZIP written out in words ("eight six four oh three"), with dashes inside, or in spaced digits right next to another number.
 ## Laftly checks the kind of work before it goes to businesses (D-7602, December 22)
 
-- The word rules can pick the wrong trade: "the hall ceiling is leaking" reads as plumbing when it may be the roof. Now the AI also reads each first message, once. When it is sure of a different trade, she is asked: "Laftly: What kind of work is this mostly? Text the number or a few words. 1) roof repair 2) plumbing". No business hears anything until she answers.
+- The word rules can pick the wrong trade: "the hall ceiling is leaking" reads as plumbing when it may be the roof. Now the AI also reads each first message, once. When it is sure of a different trade, she is asked: "Laftly: What kind of work is this mostly? Reply with the number or a few words. 1) roof repair 2) plumbing". No business hears anything until she answers.
 - When the AI is off, slow or unsure, or agrees, she gets the same texts as before.
 - "Neither" or "both" gets the question once more. After that Laftly goes with the kind of work her own words named (the AI's pick if she named two kinds), tells her so, and she can text CLOSE. "Both" does not start a second job.
 - When the AI is not sure enough, the word rules' choice still goes out without a question.

@@ -293,7 +293,7 @@
     "audience": "homeowner",
     "draft": true,
     "segments": 2,
-    "text": "{brand_short}: ¿Qué tipo de trabajo es principalmente? Mande el número o unas palabras."
+    "text": "{brand_short}: ¿Qué tipo de trabajo es, más que nada? Responda con el número o unas palabras."
   },
   "quote_update": {
     "audience": "homeowner",
