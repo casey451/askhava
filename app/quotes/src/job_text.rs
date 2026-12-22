@@ -21,14 +21,14 @@
 //! # async fn f(db: &mut sqlx::PgConnection) {
 //! let id = sqlx::types::Uuid::nil();
 //! let at = jiff::Timestamp::UNIX_EPOCH;
-//! let _ = askhava_quotes::api::keep_description(db, (id, id), id, "raw words", at).await;
+//! let _ = laftly_quotes::api::keep_description(db, (id, id), id, "raw words", at).await;
 //! # }
 //! ```
 
-use askhava_core::api::{Claimed, HandlerError};
-use askhava_privacy::api::{PurgeStage, ScrubbedText, purge_target};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::{Claimed, HandlerError};
+use laftly_privacy::api::{PurgeStage, ScrubbedText, purge_target};
 use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

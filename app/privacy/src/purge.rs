@@ -26,13 +26,13 @@
 
 use std::sync::Arc;
 
-use askhava_adapters::api::{IdempotencyKey, StorageDelete};
-use askhava_core::api::{Claimed, Clock, HandlerError, NewTask, Registry, enqueue};
-use askhava_ops::api::{
-    Actor, AuditEntry, Change, NewAlert, Severity, audit, help_requests_of_homeowner, raise_alert,
-};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{IdempotencyKey, StorageDelete};
+use laftly_core::api::{Claimed, Clock, HandlerError, NewTask, Registry, enqueue};
+use laftly_ops::api::{
+    Actor, AuditEntry, Change, NewAlert, Severity, audit, help_requests_of_homeowner, raise_alert,
+};
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::types::Uuid;
@@ -307,7 +307,7 @@ pub async fn sweep_orphans<S: StorageDelete + Sync>(
         let mut queued = 0;
         while let Some(page) = names.recv().await {
             // Bound SQL parameters even if another provider returns a larger page.
-            for chunk in page.chunks(askhava_adapters::api::PHOTO_PAGE_SIZE) {
+            for chunk in page.chunks(laftly_adapters::api::PHOTO_PAGE_SIZE) {
                 let mut db = pool.acquire().await.map_err(|_| DB_FAILED)?;
                 queued += queue_orphans(&mut db, chunk, now).await?;
             }
@@ -380,7 +380,7 @@ pub fn register_photo_deletes<S>(
 /// `ALERT_FAILED` leaves an unmarked dead task eligible for the next check.
 async fn store_delete_alert(db: &mut PgConnection, id: i64) -> Result<(), HandlerError> {
     let mut tx = sqlx::Acquire::begin(db).await.map_err(|_| ALERT_FAILED)?;
-    let claimed = askhava_core::api::claim_task_alert(&mut tx, id, PHOTO_DELETE_KIND)
+    let claimed = laftly_core::api::claim_task_alert(&mut tx, id, PHOTO_DELETE_KIND)
         .await
         .map_err(|_| ALERT_FAILED)?;
     if !claimed {
@@ -513,7 +513,7 @@ async fn alert_if_last(
 /// # Errors
 /// A fixed handler error when the queue or alert store cannot be reached.
 pub async fn recover_photo_delete_alerts(db: &mut PgConnection) -> Result<(), HandlerError> {
-    let pending = askhava_core::api::pending_task_alerts(db, PHOTO_DELETE_KIND)
+    let pending = laftly_core::api::pending_task_alerts(db, PHOTO_DELETE_KIND)
         .await
         .map_err(|_| ALERT_FAILED)?;
     for (id, _) in pending {

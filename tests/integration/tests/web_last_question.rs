@@ -1,19 +1,19 @@
 //! T874; INT-027, INT-043, INT-038, PRIV-001; D-5989, D-5997, D-6101, D-6146.
 //! No TD row assigned by the task prompt. Fake data only; real verified web sessions and database.
-use askhava_intake::api::rules::{
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use laftly_intake::api::rules::{
     AgeStop, Inbound, NAME_ADDRESS_TEMPLATE, Settings, UNDER_18_TEMPLATE,
 };
-use askhava_intake::api::{
+use laftly_intake::api::{
     ChatError, ChatIn, ChatSettings, Checked, CodeStep, IntakeError, JobStart, Opened, Taken,
     TextIn, ask_last_question_for_page, ask_name_address, ask_name_address_for_page, begin_job,
     chat_contact, chat_message, check_code, may_text_request, name_address_open, receive_text,
     send_code, start_chat, stop_if_under_18, stop_if_under_18_for_page, take_name_address,
 };
-use askhava_messaging::api::Language;
-use askhava_privacy::api::Vault;
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
+use laftly_messaging::api::Language;
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -42,7 +42,7 @@ fn secret() -> SecretString {
 /// Fake vault.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x31), &key(0x32), &url).expect("vault")
 }
 
@@ -165,7 +165,7 @@ async fn job_of(db: &mut PgConnection, request: Uuid) -> Uuid {
 }
 
 /// INT-027: before area check nothing; after it exactly one page question and marker.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn last_question_waits_for_area_and_is_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, contact) = web(&mut db, 11).await;
@@ -206,7 +206,7 @@ async fn last_question_waits_for_area_and_is_once(pool: PgPool) {
 }
 
 /// D-5997(b): a re-ask writes another marker, unlike the last-question gate.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn name_address_reask_writes_each_marker(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, contact) = web(&mut db, 12).await;
@@ -227,7 +227,7 @@ async fn name_address_reask_writes_each_marker(pool: PgPool) {
 }
 
 /// Refused session delivery must not consume the once marker.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn wrong_session_leaves_question_due(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, contact) = web(&mut db, 13).await;
@@ -261,7 +261,7 @@ async fn wrong_session_leaves_question_due(pool: PgPool) {
 }
 
 /// PRIV-001: the real answer path stores contact ID, never plaintext in the intake answer.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn answer_is_vault_only(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, contact) = web(&mut db, 15).await;
@@ -371,7 +371,7 @@ async fn stopped(db: &mut PgConnection, request: Uuid, job: Uuid) {
 }
 
 /// INT-038: age 18 and another person's age do not stop; 13 stops without purging.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn teen_stop_closes_without_text_or_purge(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, contact) = web(&mut db, 16).await;
@@ -409,7 +409,7 @@ async fn teen_stop_closes_without_text_or_purge(pool: PgPool) {
 }
 
 /// INT-038: an under-13 stop on the verified page closes, cancels, purges and audits.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn child_stop_purges_on_verified_page(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, contact) = web(&mut db, 17).await;
@@ -427,7 +427,7 @@ async fn child_stop_purges_on_verified_page(pool: PgPool) {
 }
 
 /// D-6464: another session or another contact is refused before anything closes or purges.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn child_stop_refuses_wrong_session_or_contact(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, contact) = web(&mut db, 18).await;
@@ -549,7 +549,7 @@ async fn assert_purged_with_consent_count(
 }
 
 /// INT-027, INT-043: two concurrent calls must consume only one final-question marker.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn concurrent_final_question_has_one_winner(pool: PgPool) {
     let mut a = pool.acquire().await.expect("db");
     let (request, session, contact) = web(&mut a, 20).await;
@@ -569,7 +569,7 @@ async fn concurrent_final_question_has_one_winner(pool: PgPool) {
 }
 
 /// INT-027, INT-038, D-6464: missing requests, missing sessions and closed requests stay inert.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn direct_reask_and_stop_early_returns(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, contact) = web(&mut db, 21).await;
@@ -651,7 +651,7 @@ async fn hide_column(db: &mut PgConnection, table: &str, column: &str, hide: boo
 }
 
 /// INT-038, PRIV-007: failing reads leave the child request and job untouched.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn stop_read_faults_are_atomic(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, contact) = web(&mut db, 22).await;
@@ -681,7 +681,7 @@ async fn stop_read_faults_are_atomic(pool: PgPool) {
 }
 
 /// INT-027, INT-043: a failed read never writes a re-ask marker or queues a text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn reask_read_faults_are_atomic(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, contact) = web(&mut db, 23).await;
@@ -722,7 +722,7 @@ async fn fail_function(db: &mut PgConnection) {
 }
 
 /// INT-038, PRIV-007, CALL-010: failed close, move, line-close, audit or commit is atomic.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn stop_write_faults_are_atomic(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, contact) = web(&mut db, 24).await;
@@ -784,7 +784,7 @@ async fn stop_write_faults_are_atomic(pool: PgPool) {
 }
 
 /// INT-027, INT-043: marker-write and deferred-commit failure cannot consume the ask.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn reask_write_faults_are_atomic(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, contact) = web(&mut db, 25).await;
@@ -819,7 +819,7 @@ async fn reask_write_faults_are_atomic(pool: PgPool) {
 }
 
 /// INT-038, CON-021: a real outbox failure is not mistaken for a consent refusal.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn text_sink_failure_rolls_back_stop_and_reask(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, contact) = web(&mut db, 26).await;
@@ -878,7 +878,7 @@ async fn backend(db: &mut PgConnection) -> i32 {
 }
 
 /// INT-027, INT-038: a close winning the homeowner lock prevents a stale re-ask.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn reask_rechecks_closed_state_after_lock(pool: PgPool) {
     let mut a = pool.acquire().await.expect("db");
     let (request, session, contact) = web(&mut a, 27).await;
@@ -917,10 +917,10 @@ async fn line_closes(db: &mut PgConnection, job: Uuid) -> i64 {
 }
 
 /// INT-038, CALL-010: an already-final job must not move or queue another line close.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn stop_keeps_final_job(pool: PgPool) {
-    use askhava_jobs::api::{JobStatus, current, move_to};
-    use askhava_ops::api::Actor;
+    use laftly_jobs::api::{JobStatus, current, move_to};
+    use laftly_ops::api::Actor;
     let mut db = pool.acquire().await.expect("db");
     let (request, session, contact) = web(&mut db, 28).await;
     let (job, before) = asked(&mut db, (request, session, contact)).await;
@@ -934,7 +934,7 @@ async fn stop_keeps_final_job(pool: PgPool) {
     )
     .await
     .expect("cancel");
-    assert!(matches!(applied, askhava_core::api::Guarded::Applied(())));
+    assert!(matches!(applied, laftly_core::api::Guarded::Applied(())));
     let final_row = current(&mut db, job).await.expect("final");
     let lines = line_closes(&mut db, job).await;
     let stop =
@@ -953,10 +953,10 @@ async fn stop_keeps_final_job(pool: PgPool) {
 }
 
 /// INT-038, CALL-010: a competing job move wins before the guarded cancel can apply.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn stop_does_not_repeat_a_racing_cancel(pool: PgPool) {
-    use askhava_jobs::api::{JobStatus, current, move_to};
-    use askhava_ops::api::Actor;
+    use laftly_jobs::api::{JobStatus, current, move_to};
+    use laftly_ops::api::Actor;
     let mut a = pool.acquire().await.expect("db");
     let (request, session, contact) = web(&mut a, 29).await;
     let (job, before) = asked(&mut a, (request, session, contact)).await;
@@ -982,11 +982,11 @@ async fn stop_does_not_repeat_a_racing_cancel(pool: PgPool) {
     )
     .await
     .expect("winning move");
-    assert!(matches!(applied, askhava_core::api::Guarded::Applied(())));
-    askhava_jobs::api::queue_line_close(
+    assert!(matches!(applied, laftly_core::api::Guarded::Applied(())));
+    laftly_jobs::api::queue_line_close(
         &mut tx,
         job,
-        askhava_jobs::api::LineCloseReason::Cancelled,
+        laftly_jobs::api::LineCloseReason::Cancelled,
         at(5),
     )
     .await
@@ -1005,7 +1005,7 @@ async fn stop_does_not_repeat_a_racing_cancel(pool: PgPool) {
 }
 
 /// INT-027, CON-005, CON-021: no consent cannot produce a text or a name/address marker.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn reask_without_consent_keeps_no_marker(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let contact = Uuid::from_u128(0x874030);
@@ -1039,7 +1039,7 @@ async fn reask_without_consent_keeps_no_marker(pool: PgPool) {
 }
 
 /// INT-038, D-6464: if the second page lookup fails, even the authorized close rolls back.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn age_page_delivery_failure_rolls_back(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, contact) = web(&mut db, 31).await;
@@ -1084,7 +1084,7 @@ async fn stop_audits(db: &mut PgConnection, request: Uuid) -> i64 {
 }
 
 /// INT-038: an unknown request is refused; a second stop on a closed request holds (D-6047 B).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_stop_refuses_unknown_and_closed_requests(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, contact) = web(&mut db, 21).await;
@@ -1111,7 +1111,7 @@ async fn page_stop_refuses_unknown_and_closed_requests(pool: PgPool) {
 }
 
 /// INT-027: the page ask writes no marker before the area check, for an unknown or a closed request.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_name_address_waits_for_an_open_request_with_an_area(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, contact) = web(&mut db, 22).await;
@@ -1139,7 +1139,7 @@ async fn page_name_address_waits_for_an_open_request_with_an_area(pool: PgPool) 
 }
 
 /// INT-027: the text ask, unchanged in signature, also refuses another contact and waits for the area.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn text_name_address_refuses_other_contact_and_waits_for_area(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, _, contact) = web(&mut db, 23).await;
@@ -1161,7 +1161,7 @@ async fn text_name_address_refuses_other_contact_and_waits_for_area(pool: PgPool
 }
 
 /// INT-038: the text stop, unchanged in signature, refuses an unknown request; on a closed one it holds (D-6047 B).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn text_stop_refuses_unknown_and_closed_requests(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, contact) = web(&mut db, 25).await;
@@ -1207,9 +1207,9 @@ async fn text_stop_refuses_unknown_and_closed_requests(pool: PgPool) {
 
 /// L-1588, INT-029, PRIV-001: even on a bare connection the vault write,
 /// answer and waiting pick's notification must commit together.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn address_save_rolls_back_when_release_notification_fails(pool: PgPool) {
-    use askhava_intake::api::{AskedAgain, ask_again};
+    use laftly_intake::api::{AskedAgain, ask_again};
 
     let mut db = pool.acquire().await.expect("db");
     let (request, _, contact) = web(&mut db, 52).await;

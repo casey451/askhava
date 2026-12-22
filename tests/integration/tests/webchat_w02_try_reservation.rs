@@ -1,15 +1,15 @@
 //! CR-WEBCHAT W02_TRY_RESERVATION; SEC-055, TD-SEC-60, TD-CON-10; D-2348. Fake data only.
 //! Tests-first against main 3cb8aef; no implementation changes.
 
-use askhava_intake::api::rules::Settings;
-use askhava_intake::api::{
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use jiff::Timestamp;
+use laftly_intake::api::rules::Settings;
+use laftly_intake::api::{
     ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, chat_message, check_code,
     send_code, start_chat,
 };
-use askhava_messaging::api::Language;
-use askhava_privacy::api::Vault;
-use base64::{Engine as _, engine::general_purpose::STANDARD};
-use jiff::Timestamp;
+use laftly_messaging::api::Language;
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use sqlx::{PgConnection, PgPool, types::Uuid};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -59,7 +59,7 @@ fn vault() -> Vault {
     Vault::new(
         &k(0x31),
         &k(0x32),
-        &SecretString::from("postgres://askhava_app@db.invalid/askhava"),
+        &SecretString::from("postgres://laftly_app@db.invalid/laftly"),
     )
     .expect("vault")
 }
@@ -185,7 +185,7 @@ impl CodeStep for Gate {
 }
 
 /// The fifth serial try may succeed, and a replay must not call Verify or duplicate effects.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w02_correct_final_and_replay(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let f = Verify::default();
@@ -207,7 +207,7 @@ async fn w02_correct_final_and_replay(pool: PgPool) {
     );
 }
 /// Fifth wrong attempt consumes the last slot serially.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w02_serial_cap(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let f = Verify::default();
@@ -225,7 +225,7 @@ async fn w02_serial_cap(pool: PgPool) {
     no_effects(&mut db).await;
 }
 /// Competing checks while the fifth is at Verify cannot spend another slot.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w02_parallel_last_try(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let mut other = pool.acquire().await.expect("other");
@@ -251,7 +251,7 @@ async fn w02_parallel_last_try(pool: PgPool) {
     assert_eq!(tries(&mut other).await, 5);
 }
 /// Provider error does not refund a reserved check.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w02_provider_error_consumes_try(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let f = Verify::default();
@@ -306,12 +306,12 @@ async fn mixed_last_slot(pool: PgPool, first_code: &str, second_code: &str) {
     }
 }
 /// A right check owns the final slot even when the wrong check returns sooner.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w02_right_first_wrong_second(pool: PgPool) {
     mixed_last_slot(pool, RIGHT, "000000").await;
 }
 /// A wrong check owns the final slot; a racing right code must not open anything.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w02_wrong_first_right_second(pool: PgPool) {
     mixed_last_slot(pool, "000000", RIGHT).await;
 }
@@ -320,9 +320,9 @@ async fn w02_wrong_first_right_second(pool: PgPool) {
 async fn page_check<C: CodeStep>(
     pool: &PgPool,
     code: &C,
-) -> (Checked, Vec<askhava_intake::api::PageReply>) {
+) -> (Checked, Vec<laftly_intake::api::PageReply>) {
     let said = SecretString::from("my sink leaks");
-    askhava_intake::api::check_code_replay_pooled(
+    laftly_intake::api::check_code_replay_pooled(
         pool,
         (&vault(), code),
         &key(1),
@@ -335,7 +335,7 @@ async fn page_check<C: CodeStep>(
 
 /// L-2461, SEC-055, CON-025: while the fifth check waits, its reservation is
 /// visible on the only connection. A competing check cannot use it again.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pooled_check_releases_the_only_connection_and_replays_once(pool: PgPool) {
     let one = sqlx::postgres::PgPoolOptions::new()
         .max_connections(1)

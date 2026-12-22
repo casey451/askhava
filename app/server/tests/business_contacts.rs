@@ -3,32 +3,32 @@
 //! made through module APIs; mailboxes and numbers are touched at the database's clock, so each
 //! sweep runs at a `now` days ahead of it. Fake addresses (`example.com`) and 555-01xx numbers only.
 
-use askhava_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
-use askhava_businesses::api::{
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
+use laftly_businesses::api::{
     Acting, ContactIds, Roles, add_member, add_owner, change_phone, confirm_mailbox,
     contact_ids_in_use, create as create_business, leave, link_phone, record_step_up,
     remove_member, request_backup, request_notice_change, unlink_phone,
 };
-use askhava_core::api::MIGRATOR;
-use askhava_messaging::api::{
+use laftly_core::api::MIGRATOR;
+use laftly_messaging::api::{
     Audience, DailyLimit, EmailClass, EmailSent, EmailTo, Language, MailboxKind, NewEmail, Notice,
     PostalAddress, Recipient, queue_email, send_email, sender_business,
 };
-use askhava_privacy::api::{
+use laftly_privacy::api::{
     BusinessContactError, BusinessPurpose, Vault, mailbox_for, read_business_mailbox,
     read_staff_phone,
 };
-use askhava_server::business_contacts::{ContactDirectory, sweep_business_contacts};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
+use laftly_server::business_contacts::{ContactDirectory, sweep_business_contacts};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x53), &key(0x63), &url).expect("vault")
 }
 
@@ -294,9 +294,9 @@ async fn delayed_notice(
     vault: std::sync::Arc<Vault>,
     now: Timestamp,
 ) {
-    use askhava_businesses::api::{AccountMailer, CHANGED_KIND, run_notice_email};
-    use askhava_core::api::{Claimed, ManualClock, Ran};
-    use askhava_server::account_directory::VaultAccountDirectory;
+    use laftly_businesses::api::{AccountMailer, CHANGED_KIND, run_notice_email};
+    use laftly_core::api::{Claimed, ManualClock, Ran};
+    use laftly_server::account_directory::VaultAccountDirectory;
     use std::sync::Arc;
 
     let task = Claimed {
@@ -313,7 +313,7 @@ async fn delayed_notice(
         ),
         provider: HoldNotice,
         limit: DailyLimit::new(1000, 80).expect("limit"),
-        directory: askhava_server::notice_directory(VaultAccountDirectory::new(vault)),
+        directory: laftly_server::notice_directory(VaultAccountDirectory::new(vault)),
         clock: Arc::new(ManualClock::new(now)),
     });
     let result = run_notice_email(pool.clone(), Some(mailer), task).await;
@@ -327,9 +327,9 @@ async fn delayed_notice(
 /// A delayed first enqueue protects only its old mailbox, even on this stale snapshot.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn a_delayed_change_notice_survives_the_pending_sweep(pool: PgPool) {
-    use askhava_messaging::api::unsent_business_mailboxes;
-    use askhava_privacy::api::forget_unused;
-    use askhava_server::business_contacts::{FRESH_FOR, KEEP_AFTER_USE};
+    use laftly_messaging::api::unsent_business_mailboxes;
+    use laftly_privacy::api::forget_unused;
+    use laftly_server::business_contacts::{FRESH_FOR, KEEP_AFTER_USE};
     use std::sync::Arc;
 
     let mut db = pool.acquire().await.expect("conn");

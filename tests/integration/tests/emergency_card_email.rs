@@ -5,7 +5,8 @@
 
 use std::collections::BTreeSet;
 
-use askhava_businesses::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_businesses::api::{
     AFTER_HOURS_OFF_KIND, Acting, Checks, EMERGENCY_TEST_KIND, EMERGENCY_YES_LIFE, Event,
     JobTypeChoice, OFF_REMOVED, OFF_SUSPENDED, Roles, SwitchError, VISIT_WITHIN, add_member,
     add_owner, apply, covered, covered_night_count, create, emergency_test_words, missed_in_a_row,
@@ -13,18 +14,17 @@ use askhava_businesses::api::{
     request_welcome, send_emergency_test, set_after_hours, set_emergency_emails, set_job_types,
     set_towns, suspend_after_hours, switch_off_warns, switch_state, welcome_sent,
 };
-use askhava_core::api::brand;
-use askhava_ops::api::Actor;
-use askhava_picks::api::{WindowRules, emergency_pick_plan, emergency_pick_subject};
-use askhava_portals::api::{
+use laftly_core::api::brand;
+use laftly_ops::api::Actor;
+use laftly_picks::api::{WindowRules, emergency_pick_plan, emergency_pick_subject};
+use laftly_portals::api::{
     ALERT_QUESTION, DND_LINE, OFF_WARNING, SwitchStep, TEST_BUTTON, emergency_switch_page,
     post_step,
 };
-use askhava_quotes::api::{
+use laftly_quotes::api::{
     CardNotice, EMERGENCY_FIRST_LINE, emergency_card_subject, queue_card_notice,
     queue_emergency_card,
 };
-use jiff::{SignedDuration, Timestamp};
 use serde_json::Value;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -144,7 +144,7 @@ async fn after_hours(db: &mut PgConnection, seed: u128) -> [Acting; 3] {
 
 /// TD-CARD-09 (CARD-021, CARD-020, BIZ-039): an emergency job at 14:00: every card email has the
 /// EMERGENCY subject and first line and goes to every recipient at once; no call is queued.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_card_09_emergency_card_at_14_00_goes_to_everyone_at_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let [owner, ..] = business(&mut db, 0xa0).await;
@@ -176,7 +176,7 @@ async fn td_card_09_emergency_card_at_14_00_goes_to_everyone_at_once(pool: PgPoo
 
 /// TD-CARD-09 (CARD-021, QH-004, QH-005, BIZ-037): at 23:00 only people with the switch on at an
 /// after-hours business get it at once; every other recipient gets it at 08:00 as a whole.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_card_09_at_23_00_only_switched_on_people_at_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let [owner, ..] = after_hours(&mut db, 0xb0).await;
@@ -203,7 +203,7 @@ async fn td_card_09_at_23_00_only_switched_on_people_at_once(pool: PgPool) {
 }
 
 /// TD-CARD-09 (CARD-020): a non-emergency card keeps the normal subject (no EMERGENCY fields).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_card_09_a_regular_card_has_the_normal_subject(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let b = business(&mut db, 0xd0).await[0].business;
@@ -218,7 +218,7 @@ async fn td_card_09_a_regular_card_has_the_normal_subject(pool: PgPool) {
 /// TD-CARD-09, TD-BIZ-24 (BIZ-007, BIZ-042): the tick is refused until a person who can confirm
 /// has the switch on and a Yes after the test email; a "Cards and quotes" member alone is not
 /// enough; a Yes needs the test first.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_24_tick_needs_a_confirming_person_with_a_yes(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let [_, cards, billing] = business(&mut db, 0xe0).await;
@@ -246,7 +246,7 @@ async fn td_biz_24_tick_needs_a_confirming_person_with_a_yes(pool: PgPool) {
 
 /// TD-CARD-09, TD-BIZ-24 (BIZ-007, INT-033): turning the last switch off warns, removes the tick,
 /// emails the owner and drops the business from the night count.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_24_last_switch_off_warns_unticks_and_emails_the_owner(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let [owner, ..] = after_hours(&mut db, 0xf0).await;
@@ -264,7 +264,7 @@ async fn td_biz_24_last_switch_off_warns_unticks_and_emails_the_owner(pool: PgPo
 
 /// TD-BIZ-24 (BIZ-007): removing the last confirming person with the switch on removes the tick
 /// and emails the owner; another person with the switch on keeps it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_24_removal_of_the_last_such_person_unticks(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let [owner, _, billing] = business(&mut db, 0x100).await;
@@ -298,7 +298,7 @@ async fn td_biz_24_removal_of_the_last_such_person_unticks(pool: PgPool) {
 
 /// TD-BIZ-24 (BIZ-042, BIZ-007, INT-033, D-362): a Yes on day 0 counts at day 89 23:59:59 and not
 /// at day 90, when the re-test email goes and the tick waits; a new Yes restores the count.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_24_a_yes_lasts_90_days_then_the_retest(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let [owner, ..] = after_hours(&mut db, 0x110).await;
@@ -342,7 +342,7 @@ async fn td_biz_24_a_yes_lasts_90_days_then_the_retest(pool: PgPool) {
 /// TD-BIZ-24 (BIZ-007, D-362): two night EMERGENCY cards in a row with no own-link visit within
 /// 60:00 suspend the tick, email the owner and leave the count; a visit at 59:59 on either card
 /// keeps it; a new Yes restores it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_24_two_unvisited_night_cards_suspend_until_a_new_yes(pool: PgPool) {
     let edge = VISIT_WITHIN - SignedDuration::from_secs(1);
     assert!(missed_in_a_row(&[None, None], 2));
@@ -378,7 +378,7 @@ async fn td_biz_24_two_unvisited_night_cards_suspend_until_a_new_yes(pool: PgPoo
 
 /// TD-BIZ-24 (BIZ-042, D-2012): turning the switch off clears the test as well as the Yes, so after
 /// turning it back on a Yes is refused until a new test emergency email is sent.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_24_switch_off_then_on_needs_a_new_test(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let [owner, ..] = after_hours(&mut db, 0x170).await;
@@ -404,7 +404,7 @@ async fn td_biz_24_switch_off_then_on_needs_a_new_test(pool: PgPool) {
 
 /// TD-BIZ-24 (BIZ-007, D-2012): a "Cards and quotes" person's Yes never ends a suspension; the
 /// owner's does.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_24_only_a_confirming_yes_ends_a_suspension(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let [owner, cards, _] = after_hours(&mut db, 0x180).await;
@@ -433,7 +433,7 @@ async fn td_biz_24_only_a_confirming_yes_ends_a_suspension(pool: PgPool) {
 
 /// TD-BIZ-24 (INT-033, D-346): a business ticked after-hours with no person who can confirm with
 /// emergency emails on is not in the night count.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_24_a_tick_with_no_switched_on_person_is_not_counted(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let b = business(&mut db, 0x130).await[0].business;
@@ -448,7 +448,7 @@ async fn td_biz_24_a_tick_with_no_switched_on_person_is_not_counted(pool: PgPool
 /// TD-BIZ-24 (BIZ-042, D-362): the screen's line, button and question; a No shows the iPhone
 /// (Settings, Focus) and Android (Do Not Disturb) steps with their help pages; the test email's
 /// subject; the warning before the last switch goes off.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_24_the_test_emergency_email_screen(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let [owner, ..] = business(&mut db, 0x140).await;
@@ -495,7 +495,7 @@ async fn td_biz_24_the_test_emergency_email_screen(pool: PgPool) {
 /// TD-CARD-09 (PICK-044, PICK-037, BIZ-037, D-346): an emergency pick at 23:00 of an after-hours
 /// business goes at once only to its switched-on confirming people, marked EMERGENCY, with one
 /// reminder at 23:30; the homeowner reads that her request goes by email marked EMERGENCY.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_card_09_emergency_pick_at_23_00(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let [owner, ..] = after_hours(&mut db, 0x150).await;
@@ -532,7 +532,7 @@ async fn td_card_09_emergency_pick_at_23_00(pool: PgPool) {
 
 /// TD-INT-31 (INT-029, INT-030, D-492): "AC died, 92 inside" at 22:40 with emergency chosen and the
 /// ZIP in: the card goes at once to the HVAC business that takes after-hours requests.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_31_after_hours_cards_go_as_soon_as_the_zip_is_in(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let [owner, ..] = after_hours(&mut db, 0x160).await;
@@ -548,11 +548,11 @@ async fn td_int_31_after_hours_cards_go_as_soon_as_the_zip_is_in(pool: PgPool) {
 
 /// TD-BIZ-24, L-2772: deliver the real queued removal twice. Only a lost last
 /// responder removes coverage, and a replay never queues a second owner notice.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_24_removal_handler_rechecks_current_responders(pool: PgPool) {
-    use askhava_businesses::api::MEMBER_REMOVED_KIND;
-    use askhava_core::api::Claimed;
-    use askhava_portals::api::run_member_removed;
+    use laftly_businesses::api::MEMBER_REMOVED_KIND;
+    use laftly_core::api::Claimed;
+    use laftly_portals::api::run_member_removed;
 
     let mut db = pool.acquire().await.expect("conn");
     for (seed, owner_covers) in [(0x2772, true), (0x2782, false)] {

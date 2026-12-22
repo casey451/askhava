@@ -11,9 +11,6 @@
 use std::sync::Arc;
 
 use askama::Template;
-use askhava_core::api::{Clock, arizona_time};
-use askhava_ops::api::{digest_opened, latest_digest};
-use askhava_privacy::api::{OwnerSessionProof, SessionMint};
 use axum::Router;
 use axum::extract::State;
 use axum::http::{HeaderMap, Method, StatusCode};
@@ -22,6 +19,9 @@ use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
 use axum_extra::extract::CookieJar;
 use jiff::Timestamp;
+use laftly_core::api::{Clock, arizona_time};
+use laftly_ops::api::{digest_opened, latest_digest};
+use laftly_privacy::api::{OwnerSessionProof, SessionMint};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -229,12 +229,12 @@ fn flag_lines(flags: OwnerFlags) -> Vec<String> {
 mod tests {
     use super::{finish_render, flag_lines, tenths};
     use crate::digest_flags::{CrowdedTrade, OwnerFlags};
-    use askhava_ops::api::{digest_sent, latest_digest};
     use axum::http::StatusCode;
     use jiff::{SignedDuration, Timestamp};
+    use laftly_ops::api::{digest_sent, latest_digest};
     use sqlx::PgPool;
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn render_failure_and_new_digest_during_render(pool: PgPool) {
         let mut db = pool.acquire().await.expect("db");
         let now = Timestamp::now();
@@ -271,7 +271,7 @@ mod tests {
         let row = latest_digest(&mut db).await.expect("read").expect("row");
         assert_eq!((row.id, row.opened_at), (newer, None));
         assert!(
-            !askhava_ops::api::digest_opened(&mut db, first, now)
+            !laftly_ops::api::digest_opened(&mut db, first, now)
                 .await
                 .expect("first already opened")
         );
@@ -279,12 +279,12 @@ mod tests {
 
     /// L-0601, OPS-033: overdue and upcoming help share the same section.
     /// The existing four-day cutoff is exclusive, down to the minute shown.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn overdue_help_is_named_in_the_rendered_digest(pool: PgPool) {
         use super::{DigestInputs, owner_digest_view, page};
         use askama::Template;
-        use askhava_core::api::OwnerFlagLimits;
-        use askhava_ops::api::{Asker, HelpLimits, open_help_request};
+        use laftly_core::api::OwnerFlagLimits;
+        use laftly_ops::api::{Asker, HelpLimits, open_help_request};
         use sqlx::types::Uuid;
 
         let mut db = pool.acquire().await.expect("db");

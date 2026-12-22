@@ -8,9 +8,9 @@
 //! email (postgres brain P12).
 //!
 //! [`ClientIpPolicy::client_ip`] takes the IP from the one header the host's edge sets and
-//! overwrites, named by `ASKHAVA_CLIENT_IP_HEADER` (default `x-real-ip`, to be measured on the test
+//! overwrites, named by `LAFTLY_CLIENT_IP_HEADER` (default `x-real-ip`, to be measured on the test
 //! project, OPS-050), never from a client-supplied `X-Forwarded-For`. `CF-Connecting-IP` counts
-//! only on a hostname listed in `ASKHAVA_PROXIED_HOSTS` (empty at launch: every hostname is
+//! only on a hostname listed in `LAFTLY_PROXIED_HOSTS` (empty at launch: every hostname is
 //! DNS-only, SEC-053) and only when the edge saw the request come from Cloudflare's published
 //! ranges ([`CLOUDFLARE_RANGES`]).
 //!
@@ -38,9 +38,9 @@ pub const PRUNE_BATCH: i64 = 5_000;
 pub const LONGEST_WINDOW: SignedDuration = SignedDuration::from_hours(24);
 const DAY: SignedDuration = SignedDuration::from_hours(24);
 
-const CLIENT_IP_HEADER: &str = "ASKHAVA_CLIENT_IP_HEADER";
-const PROXIED_HOSTS: &str = "ASKHAVA_PROXIED_HOSTS";
-/// The edge header read when `ASKHAVA_CLIENT_IP_HEADER` is unset (Railway's edge, OPS-050).
+const CLIENT_IP_HEADER: &str = "LAFTLY_CLIENT_IP_HEADER";
+const PROXIED_HOSTS: &str = "LAFTLY_PROXIED_HOSTS";
+/// The edge header read when `LAFTLY_CLIENT_IP_HEADER` is unset (Railway's edge, OPS-050).
 pub const DEFAULT_CLIENT_IP_HEADER: &str = "x-real-ip";
 /// Cloudflare's header with the visitor's IP, honoured only as [`ClientIpPolicy`] allows.
 pub const CF_CONNECTING_IP: &str = "cf-connecting-ip";
@@ -121,7 +121,7 @@ pub struct ClientIpPolicy {
 }
 
 impl ClientIpPolicy {
-    /// Reads `ASKHAVA_CLIENT_IP_HEADER` and `ASKHAVA_PROXIED_HOSTS` (comma-separated hostnames)
+    /// Reads `LAFTLY_CLIENT_IP_HEADER` and `LAFTLY_PROXIED_HOSTS` (comma-separated hostnames)
     /// from the same pairs `Settings::from_pairs` takes (SEC-040).
     ///
     /// # Errors

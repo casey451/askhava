@@ -13,17 +13,6 @@ mod covering_handyman;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use askhava_ai::api::{AiConfig, Endpoint, Fault, Reply, Transport};
-use askhava_core::api::{Claimed, Clock, Environment, ManualClock};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{
-    AI_TURN_KIND, RawReply, SharedAi, TextIn, TurnClient, keyword_reading, receive_raw_reply,
-    run_ai_turn_at,
-};
-use askhava_messaging::api::{
-    SpanishChange, SpanishRecords, spanish_template_versions, turn_spanish_on,
-};
-use askhava_privacy::api::Vault;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use axum::{Extension, Router};
@@ -33,6 +22,17 @@ use covering_handyman::covering_handyman;
 use hmac::{Hmac, KeyInit, Mac};
 use inbound_text::{INBOUND_PATH, Webhooks, routes};
 use jiff::SignedDuration;
+use laftly_ai::api::{AiConfig, Endpoint, Fault, Reply, Transport};
+use laftly_core::api::{Claimed, Clock, Environment, ManualClock};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{
+    AI_TURN_KIND, RawReply, SharedAi, TextIn, TurnClient, keyword_reading, receive_raw_reply,
+    run_ai_turn_at,
+};
+use laftly_messaging::api::{
+    SpanishChange, SpanishRecords, spanish_template_versions, turn_spanish_on,
+};
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sha1::Sha1;
@@ -133,7 +133,7 @@ async fn hold_911(pool: &PgPool) {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x53), &key(0x63), &url).expect("vault")
 }
 
@@ -143,7 +143,7 @@ type App = (Arc<ManualClock>, Router);
 /// one covering handyman loaded.
 async fn route(pool: &PgPool, ai: Option<&'static Scripted>) -> App {
     let mut db = pool.acquire().await.expect("db");
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     covering_handyman(&mut db).await;
@@ -317,7 +317,7 @@ fn td_int_22_the_texts_read_as_intended() {
 /// B1, B2 (INT-013, D-105, INT-009): a sure other trade gets the question alone, with nothing for a
 /// business; "1" moves the same job to that trade, the plumbing leak still a candidate, so "Which
 /// fits best?" follows, then the coverage line. No later reply is handed off (B13).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_the_other_trade_is_asked_then_moves_the_job(pool: PgPool) {
     let (app, ai) = walked(&pool, HANDYMAN, &[LEAK]).await;
     let job = strings(&pool, "SELECT id::text FROM jobs.job").await;
@@ -357,7 +357,7 @@ async fn td_int_22_the_other_trade_is_asked_then_moves_the_job(pool: PgPool) {
 }
 
 /// B3 (INT-012): "the plumbing one" keeps the keyword trade and re-trades nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_her_words_choose_the_keyword_trade(pool: PgPool) {
     let words = [LEAK, ZIP, "the plumbing one"];
     let (_, ai) = walked(&pool, HANDYMAN, &words).await;
@@ -372,7 +372,7 @@ async fn td_int_22_her_words_choose_the_keyword_trade(pool: PgPool) {
 
 /// B4 (INT-015, D-103): "both" gets the same question once more, "neither" the fallback, the one
 /// keyword trade; never a third asking.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_two_unusable_answers_keep_the_keyword_trade(pool: PgPool) {
     let (app, _) = walked(&pool, HANDYMAN, &[LEAK, ZIP, "both"]).await;
     let asked = question("1) handyman 2) plumbing");
@@ -390,7 +390,7 @@ async fn td_int_22_two_unusable_answers_keep_the_keyword_trade(pool: PgPool) {
 }
 
 /// B5 (INT-015): "not sure", or "no sé", applies the fallback at once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_not_sure_applies_the_fallback_at_once(pool: PgPool) {
     drop(walked(&pool, HANDYMAN, &[LEAK, ZIP, "not sure"]).await);
     assert_eq!(strings(&pool, OPINION).await, ["asked", "fallback"]);
@@ -398,7 +398,7 @@ async fn td_int_22_not_sure_applies_the_fallback_at_once(pool: PgPool) {
 }
 
 /// B5 (INT-015): the Spanish "no sé".
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_no_se_applies_the_fallback_at_once(pool: PgPool) {
     drop(walked(&pool, HANDYMAN, &[LEAK, ZIP, "no sé"]).await);
     assert_eq!(strings(&pool, OPINION).await, ["asked", "fallback"]);
@@ -406,7 +406,7 @@ async fn td_int_22_no_se_applies_the_fallback_at_once(pool: PgPool) {
 
 /// B6 (INT-040, D-7596): the AI reads the same trade and a job type her words did not name: no
 /// question of either kind, one stored pair.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_an_agreeing_reading_adds_its_job_type(pool: PgPool) {
     let words = ["need a handyman out here soon", ZIP];
     let (_, ai) = walked(&pool, HANDYMAN, &words).await;
@@ -485,39 +485,39 @@ async fn same_as_inline(pool: PgPool, script: Option<Script>) {
 }
 
 /// B7 (INT-021, INT-040): the AI reads no trade.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_no_trade_read_changes_nothing(pool: PgPool) {
     same_as_inline(pool, Some(Script::Reads("none", 0.9, "leak repair", 0.9))).await;
 }
 
 /// B7 (INT-040): another trade read below 0.8.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_an_unsure_reading_changes_nothing(pool: PgPool) {
     let unsure = Script::Reads("plumbing_repair", 0.79, "leak repair", 0.9);
     same_as_inline(pool, Some(unsure)).await;
 }
 
 /// B7 (INT-021): the call fails.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_a_failed_call_changes_nothing(pool: PgPool) {
     same_as_inline(pool, Some(Script::Fails)).await;
 }
 
 /// B7 (INT-021, AI-023): no answer in the reply budget.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_a_silent_ai_changes_nothing(pool: PgPool) {
     same_as_inline(pool, Some(Script::Silent)).await;
 }
 
 /// B7 (INT-021, AI-008): no client, so AI is off.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_ai_off_changes_nothing(pool: PgPool) {
     same_as_inline(pool, None).await;
 }
 
 /// B8 (D-104, INT-032): a third trade is offered before both keyword trades; choosing it replaces
 /// the first and keeps the second and its pair, and ALSO still opens the second.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_a_third_trade_replaces_the_first_of_two(pool: PgPool) {
     let (app, _) = walked(&pool, HANDYMAN, &[TWO, ZIP]).await;
     let asked = question("1) handyman 2) plumbing 3) electrical");
@@ -555,7 +555,7 @@ async fn still_asks_about_the_toilet(pool: &PgPool) {
 /// B8 (D-105, INT-014): "1" for the second keyword trade keeps the first one's licensed job type a
 /// candidate. ALSO then names no waiting trade (the handyman `two_jobs` offered is this job): it opens
 /// nothing, and the question comes once more.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_choosing_the_second_trade_keeps_the_licensed_job_type(pool: PgPool) {
     let (app, _) = walked(&pool, HANDYMAN, &[TOILET_WALL, ZIP]).await;
     assert_eq!(sent(&pool).await, [question("1) handyman 2) plumbing")]);
@@ -567,7 +567,7 @@ async fn td_int_22_choosing_the_second_trade_keeps_the_licensed_job_type(pool: P
 }
 
 /// B8 (INT-015, D-105): the fallback to the AI's trade keeps it too.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_the_fallback_keeps_the_licensed_job_type(pool: PgPool) {
     drop(walked(&pool, HANDYMAN, &[TOILET_WALL, ZIP, "both", "both"]).await);
     assert_eq!(
@@ -578,7 +578,7 @@ async fn td_int_22_the_fallback_keeps_the_licensed_job_type(pool: PgPool) {
 }
 
 /// B8 (INT-032): with no licensed job type to keep, the two trades change places.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_an_unlicensed_first_trade_changes_places(pool: PgPool) {
     drop(walked(&pool, PLUMBING, &[WALL_TOILET, ZIP, "1"]).await);
     assert_eq!(
@@ -590,7 +590,7 @@ async fn td_int_22_an_unlicensed_first_trade_changes_places(pool: PgPool) {
 }
 
 /// B8 (INT-015): with two keyword trades, the fallback is the AI's.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_two_keyword_trades_fall_back_to_the_ai(pool: PgPool) {
     drop(walked(&pool, HANDYMAN, &[TWO, ZIP, "both", "both"]).await);
     assert_eq!(
@@ -601,7 +601,7 @@ async fn td_int_22_two_keyword_trades_fall_back_to_the_ai(pool: PgPool) {
 }
 
 /// B8 (INT-032): an ALSO before the ZIP confirmed both trades: no call and no question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_an_also_before_the_zip_takes_no_opinion(pool: PgPool) {
     let (_, ai) = walked(&pool, HANDYMAN, &[TWO, "also", ZIP]).await;
     assert!(bodies(ai).is_empty());
@@ -611,7 +611,7 @@ async fn td_int_22_an_also_before_the_zip_takes_no_opinion(pool: PgPool) {
 
 /// B8 (INT-032): an ALSO while the question is open opens the second job and asks again, uncounted;
 /// choosing that same trade then changes nothing, since both trades are confirmed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_an_also_during_the_question_confirms_both(pool: PgPool) {
     let (app, _) = walked(&pool, HANDYMAN, &[TOILET_WALL, ZIP, "also"]).await;
     let asked = question("1) handyman 2) plumbing");
@@ -628,7 +628,7 @@ async fn td_int_22_an_also_during_the_question_confirms_both(pool: PgPool) {
 
 /// B9 (INT-005, INT-029): a 911 first text, SAFE and the ZIP, then the question; the job stays an
 /// emergency after "1", and nothing reached a business before it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_an_emergency_waits_for_the_trade(pool: PgPool) {
     let (app, ai) = walked(&pool, HANDYMAN, &[GAS, ZIP]).await;
     assert!(bodies(ai).is_empty(), "nothing while SAFE is awaited");
@@ -645,7 +645,7 @@ async fn td_int_22_an_emergency_waits_for_the_trade(pool: PgPool) {
 
 /// B10 (INT-005, D-7288): a 911 hold that starts while the reading is out: nothing goes during it;
 /// after SAFE the question goes once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_a_hold_during_the_reading_asks_once_after_safe(pool: PgPool) {
     let (app, ai) = walked(&pool, HANDYMAN, &[LEAK]).await;
     *ai.hold.lock().expect("hold") = Some(pool.clone());
@@ -663,7 +663,7 @@ async fn td_int_22_a_hold_during_the_reading_asks_once_after_safe(pool: PgPool) 
 
 /// B10 (INT-005, INT-021, D-7288): the same hold with an AI that agrees: after SAFE step 5 runs once and
 /// asks "How soon?" as it would have.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_a_hold_during_an_agreeing_reading_goes_on_after_safe(pool: PgPool) {
     let (app, ai) = walked(&pool, HANDYMAN, &["the drywall needs a patch badly"]).await;
     *ai.hold.lock().expect("hold") = Some(pool.clone());
@@ -678,7 +678,7 @@ async fn td_int_22_a_hold_during_an_agreeing_reading_goes_on_after_safe(pool: Pg
 
 /// B11 (CON-009): HELP while the question is open adds no asking, and her next answer is still read as
 /// the first.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_an_answer_after_help_is_the_first(pool: PgPool) {
     let (app, _) = walked(&pool, HANDYMAN, &[LEAK, ZIP, "HELP"]).await;
     assert_eq!(strings(&pool, OPINION).await, ["asked"]);
@@ -690,19 +690,19 @@ async fn td_int_22_an_answer_after_help_is_the_first(pool: PgPool) {
 
 /// B11 (CON-009, JOB-019): STOP, CLOSE and a lone "cancel" while the question is open are no answer:
 /// no asking is added, no trade changes and nothing reaches a business.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_stop_is_no_answer_to_the_question(pool: PgPool) {
     no_answer(&pool, "STOP").await;
 }
 
 /// B11 (JOB-019): see [`td_int_22_stop_is_no_answer_to_the_question`].
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_close_is_no_answer_to_the_question(pool: PgPool) {
     no_answer(&pool, "CLOSE").await;
 }
 
 /// B11 (JOB-019): see [`td_int_22_stop_is_no_answer_to_the_question`].
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_cancel_is_no_answer_to_the_question(pool: PgPool) {
     no_answer(&pool, "cancel").await;
 }
@@ -717,7 +717,7 @@ async fn no_answer(pool: &PgPool, command: &str) {
 
 /// D-1020, INT-015: SPLIT with no SPLIT offer opens nothing and is an unusable answer: the question once
 /// more.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_split_during_the_question_opens_nothing(pool: PgPool) {
     drop(walked(&pool, HANDYMAN, &[TOILET_WALL, ZIP, "SPLIT"]).await);
     let asked = question("1) handyman 2) plumbing");
@@ -727,7 +727,7 @@ async fn td_int_22_split_during_the_question_opens_nothing(pool: PgPool) {
 }
 
 /// INT-012, D-7602: an option she refuses is not chosen, nor is the other guessed: asked again.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_a_refused_option_asks_again(pool: PgPool) {
     drop(walked(&pool, HANDYMAN, &[LEAK, ZIP, "not plumbing"]).await);
     assert_eq!(strings(&pool, OPINION).await, ["asked", "asked"]);
@@ -747,7 +747,7 @@ async fn stopped_turn(pool: &PgPool, script: Script, first: &str) -> (App, &'sta
 
 /// INT-021, AI-029: a turn that never finished is taken by its backstop with no question and no
 /// second call: the coverage line and "How soon?".
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_the_backstop_goes_on_without_the_ai(pool: PgPool) {
     let (_, ai) = stopped_turn(&pool, Script::Silent, WALL_ONLY).await;
     let row = sqlx::query("SELECT id, payload FROM core.task WHERE kind = $1")
@@ -773,7 +773,7 @@ async fn td_int_22_the_backstop_goes_on_without_the_ai(pool: PgPool) {
 
 /// AI-028, AI-029: a second text while the reading is out makes no second call and hands nothing off;
 /// the first turn still takes the step, once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_a_second_text_during_the_reading_makes_no_call(pool: PgPool) {
     let (app, ai) = walked(&pool, Script::Slow, &[LEAK]).await;
     app.0.advance(SignedDuration::from_mins(1));
@@ -792,7 +792,7 @@ async fn td_int_22_a_second_text_during_the_reading_makes_no_call(pool: PgPool) 
 
 /// AI-028, INT-021: her next text after a stopped turn, once its hand-off is overdue, goes on with no
 /// question and no second call.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_a_text_after_a_stopped_turn_goes_on(pool: PgPool) {
     let (app, ai) = stopped_turn(&pool, Script::Silent, WALL_ONLY).await;
     assert_eq!(text(&app, 3, "hello?").await, StatusCode::OK);
@@ -804,7 +804,7 @@ async fn td_int_22_a_text_after_a_stopped_turn_goes_on(pool: PgPool) {
 
 /// B12 (INT-007, D-5400): a two-word first text has no job until she answers; then one job, under
 /// the chosen trade, with her held words.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_a_short_text_opens_its_job_after_the_answer(pool: PgPool) {
     let (app, ai) = walked(&pool, HANDYMAN, &[SHORT, ZIP]).await;
     assert_eq!(sent(&pool).await, [question("1) handyman 2) plumbing")]);
@@ -819,7 +819,7 @@ async fn td_int_22_a_short_text_opens_its_job_after_the_answer(pool: PgPool) {
 }
 
 /// B14 (TXT-003, TXT-039): with the Spanish switch on, the draft Spanish stem and the same options.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_a_spanish_request_gets_the_spanish_question(pool: PgPool) {
     let records = SpanishRecords {
         reviewed_on: Some("2026-11-01".parse().expect("date")),
@@ -842,7 +842,7 @@ async fn td_int_22_a_spanish_request_gets_the_spanish_question(pool: PgPool) {
 
 /// B6 (INT-040): the AI and her words agree on plumbing and its job type: no question, and the pair
 /// she named stands alone.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_the_same_reading_asks_nothing(pool: PgPool) {
     drop(walked(&pool, PLUMBING, &[LEAK, ZIP]).await);
     assert_eq!(strings(&pool, OPINION).await, ["agreed"]);
@@ -852,7 +852,7 @@ async fn td_int_22_the_same_reading_asks_nothing(pool: PgPool) {
 
 /// D-7602 (INT-044, INT-015): a picture whose caption names no option, sent while the question is
 /// open, is no answer: nothing is asked again or counted, and "1" is still read as the first.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_a_picture_is_no_answer_to_the_question(pool: PgPool) {
     let (app, _) = walked(&pool, HANDYMAN, &[LEAK, ZIP]).await;
     for (n, caption) in [(3, ""), (4, "here it is")] {

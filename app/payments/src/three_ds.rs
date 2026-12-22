@@ -11,7 +11,7 @@
 
 use std::future::Future;
 
-use askhava_adapters::api::{AdapterError, StripePayments, ThreeDs};
+use laftly_adapters::api::{AdapterError, StripePayments, ThreeDs};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 

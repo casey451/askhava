@@ -10,11 +10,11 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
-use askhava_adapters::api::{AdapterError, ThreeDs};
-use askhava_core::api::Claimed;
-use askhava_payments::api::ThreeDsStripe;
-use askhava_picks::api::{StepParts, run_dispute_opened};
 use jiff::Timestamp;
+use laftly_adapters::api::{AdapterError, ThreeDs};
+use laftly_core::api::Claimed;
+use laftly_payments::api::ThreeDsStripe;
+use laftly_picks::api::{StepParts, run_dispute_opened};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
@@ -89,7 +89,7 @@ async fn run(pool: &PgPool, parts: &Arc<StepParts<PoolStripe>>) {
 
 /// D-4052, FEE-050: with one pooled connection the run finishes, the result is stored once and a
 /// second run asks Stripe nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_dispute_run_holds_no_connection_across_stripe(
     opts: PgPoolOptions,
     conn: PgConnectOptions,

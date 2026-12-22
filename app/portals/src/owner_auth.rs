@@ -15,9 +15,9 @@
 //! is not here: it is phone plus texted code, never this password.
 
 use askama::Template;
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
 use axum_extra::extract::cookie::{Cookie, CookieJar};
 use jiff::{SignedDuration, Timestamp};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use rand::TryRng;
 use rand::rngs::SysRng;
 use secrecy::SecretString;
@@ -54,7 +54,7 @@ pub const OWNER_PASSKEY_ROUTE: &str = "/owner/sign-in/passkey";
 /// held back by `admit_owner_passkey_challenge` long before it (D-1919, D-4294).
 pub const MAX_LIVE_SIGN_IN_CHALLENGES: i64 = 10_000;
 /// The host variable holding the one-time bootstrap token (SEC-044).
-pub const BOOTSTRAP_TOKEN_VAR: &str = "ASKHAVA_OWNER_BOOTSTRAP_TOKEN";
+pub const BOOTSTRAP_TOKEN_VAR: &str = "LAFTLY_OWNER_BOOTSTRAP_TOKEN";
 const MIN_BOOTSTRAP_TOKEN_CHARS: usize = 32;
 const CHALLENGE_LIFE: SignedDuration = SignedDuration::from_mins(5);
 const BREACHED: &str = include_str!("../data/breached_passwords.txt");
@@ -194,14 +194,14 @@ pub struct OwnerEnrolment {
     pub recovery_codes: Vec<SecretString>,
 }
 
-/// The passkey relying party: Ask Hava's domain and origin (D-098).
+/// The passkey relying party: Laftly's domain and origin (D-098).
 #[derive(Debug)]
 pub struct OwnerAuth {
     webauthn: Option<Webauthn>,
 }
 
 impl OwnerAuth {
-    /// The relying party for `rp_id` (such as `askhava.com`) served at `origin`, named with the
+    /// The relying party for `rp_id` (such as `laftly.com`) served at `origin`, named with the
     /// brand file's display name (WORD-001, D-1932, T294).
     ///
     /// # Errors
@@ -211,7 +211,7 @@ impl OwnerAuth {
         let url = Url::parse(origin).map_err(|_| OwnerAuthError::Passkey)?;
         let builder = WebauthnBuilder::new(rp_id, &url).map_err(|_| OwnerAuthError::Passkey)?;
         let webauthn = builder
-            .rp_name(askhava_core::api::brand().display_name())
+            .rp_name(laftly_core::api::brand().display_name())
             .build();
         Ok(Self {
             webauthn: Some(webauthn.map_err(|_| OwnerAuthError::Passkey)?),
@@ -840,7 +840,7 @@ pub async fn passkey_registration_options(
         .filter_map(|(_, json)| serde_json::from_value::<Passkey>(json).ok())
         .map(|key| key.cred_id().clone())
         .collect();
-    let shown = format!("{} owner", askhava_core::api::brand().display_name());
+    let shown = format!("{} owner", laftly_core::api::brand().display_name());
     let started =
         auth.passkey()?
             .start_passkey_registration(principal.owner, "owner", &shown, Some(known));

@@ -12,32 +12,32 @@
 
 use std::sync::Mutex;
 
-use askhava_adapters::api::{
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{
     AdapterError, Charge, IdempotencyKey, IntentMetadata, PaymentIntent, PaymentsAdapter,
 };
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Acting, Checks, Event, add_owner, apply, create, record_session_step_up,
 };
-use askhava_jobs::api::record_job_facts;
-use askhava_licensing::api::{arizona_day, check_license, import_roc_list};
-use askhava_ops::api::Actor;
-use askhava_payments::api::{
+use laftly_jobs::api::record_job_facts;
+use laftly_licensing::api::{arizona_day, check_license, import_roc_list};
+use laftly_ops::api::Actor;
+use laftly_payments::api::{
     ATTEMPT_ACTION, BusinessId, CardFixWindow, ChargeOutcome, IntentStripe, JoinDates,
     OffSessionOutcome, OffSessionStripe, PickNow, Press, SavedCard, attempt_label, card_fix_window,
     confirm_and_pay, save_card, set_fee_limit,
 };
-use askhava_picks::api::{
+use laftly_picks::api::{
     AutoConfirmed, PICK_MADE_KIND, PagePick, PickProof, Skip, Void, WaiverFacts, auto_confirm,
     end_for_leaving, lapse, page_pick, withdraw_paused,
 };
-use askhava_portals::api::{
+use laftly_portals::api::{
     AUTO_CONFIRM_ROUTE, AutoConfirmBoxError, BUSINESS_SESSION_LIFE, BusinessPrincipal, CookieJar,
     Realm, auto_confirm_box, business_principal, set_auto_confirm, start_session,
 };
-use askhava_quotes::api::{AUTO_CONFIRM_VERSION, AutoConfirmTick, Untick, auto_confirm_of};
-use askhava_quotes::api::{tick_auto_confirm, untick_auto_confirm};
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
+use laftly_quotes::api::{AUTO_CONFIRM_VERSION, AutoConfirmTick, Untick, auto_confirm_of};
+use laftly_quotes::api::{tick_auto_confirm, untick_auto_confirm};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -271,7 +271,7 @@ async fn seed_job(db: &mut PgConnection, (job, business): (Uuid, Uuid)) {
             .await
             .expect(sql);
     }
-    askhava_catalog::api::load_embedded(db)
+    laftly_catalog::api::load_embedded(db)
         .await
         .expect("catalog");
     let types = ["leak repair".to_owned()];
@@ -405,7 +405,7 @@ fn key(pick: Uuid, try_no: i32) -> String {
 
 /// TD-FEE-30 (PICK-048, D-401): with no filed answer, or one saying no, the box is absent and a
 /// ticked quote's pick charges nothing and calls no Stripe.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_30_no_filed_answer_no_box_and_no_charge(pool: PgPool) {
     let w = world(pool).await;
     let mut db = w.pool.acquire().await.expect("db");
@@ -432,7 +432,7 @@ async fn td_fee_30_no_filed_answer_no_box_and_no_charge(pool: PgPool) {
 
 /// TD-FEE-30 (PICK-048, FEE-016): a page-code pick of a ticked quote makes exactly one
 /// off-session confirm of the fixed fee with its own attempt key; running it again sends nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_30_one_off_session_charge_with_its_own_key(pool: PgPool) {
     let w = world(pool).await;
     file_answer(&w.pool, true, at(4)).await;
@@ -461,7 +461,7 @@ async fn td_fee_30_one_off_session_charge_with_its_own_key(pool: PgPool) {
 /// TD-FEE-30 (PICK-048, PICK-019): a decline falls back to the normal Confirm step: nothing
 /// charged, the pick still waits with its pick notice queued, no card-fix window runs, and the
 /// business's own press afterwards is a new attempt (try 2, its own key) that charges on-session.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_30_a_decline_falls_back_to_confirm(pool: PgPool) {
     let w = world(pool).await;
     file_answer(&w.pool, true, at(4)).await;
@@ -488,7 +488,7 @@ async fn td_fee_30_a_decline_falls_back_to_confirm(pool: PgPool) {
 
 /// D-2784: a card-fix window left open by a failed stop (simulated by reopening it) is ended by
 /// the next run, which answers from the recorded attempt and never calls Stripe again.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_30_a_rerun_ends_a_card_fix_window_left_open(pool: PgPool) {
     let w = world(pool).await;
     file_answer(&w.pool, true, at(4)).await;
@@ -515,7 +515,7 @@ async fn td_fee_30_a_rerun_ends_a_card_fix_window_left_open(pool: PgPool) {
 }
 
 /// TD-FEE-30 (PICK-048): a card the bank must approve off-session falls back the same way.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_30_authentication_required_falls_back(pool: PgPool) {
     let w = world(pool).await;
     file_answer(&w.pool, true, at(4)).await;
@@ -529,7 +529,7 @@ async fn td_fee_30_authentication_required_falls_back(pool: PgPool) {
 }
 
 /// TD-FEE-30 (PICK-048): a box unticked before the pick changes nothing: no Stripe call.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_30_unticked_before_the_pick_changes_nothing(pool: PgPool) {
     let w = world(pool).await;
     file_answer(&w.pool, true, at(4)).await;
@@ -546,7 +546,7 @@ async fn td_fee_30_unticked_before_the_pick_changes_nothing(pool: PgPool) {
 
 /// TD-FEE-31 (PICK-056): a text pick of an auto-confirm quote makes no off-session charge; the
 /// tick stays and the normal Confirm email goes as for any pick.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_31_a_text_pick_never_auto_charges(pool: PgPool) {
     let w = world(pool).await;
     file_answer(&w.pool, true, at(4)).await;
@@ -562,7 +562,7 @@ async fn td_fee_31_a_text_pick_never_auto_charges(pool: PgPool) {
 
 /// TD-FEE-31 (PICK-056, FEE-014): a pick stored as a text pick never auto-charges, even when
 /// the caller passes a page-code proof: the stored channel wins.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_31_a_stored_text_pick_never_auto_charges_whatever_the_caller_says(pool: PgPool) {
     let w = world(pool).await;
     file_answer(&w.pool, true, at(4)).await;
@@ -583,7 +583,7 @@ async fn td_fee_31_a_stored_text_pick_never_auto_charges_whatever_the_caller_say
 
 /// PICK-048 ("if the homeowner picks it"): a tick placed after the pick never fires for it, and
 /// the tick stays for the quote form.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_048_a_tick_after_the_pick_does_not_fire(pool: PgPool) {
     let w = world(pool).await;
     file_answer(&w.pool, true, at(4)).await;
@@ -603,7 +603,7 @@ async fn pick_048_a_tick_after_the_pick_does_not_fire(pool: PgPool) {
 }
 
 /// TD-FEE-31 (PICK-056): a tick by a member since removed does not fire, and is voided.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_31_a_removed_members_tick_does_not_fire(pool: PgPool) {
     let w = world(pool).await;
     file_answer(&w.pool, true, at(4)).await;
@@ -628,7 +628,7 @@ async fn td_fee_31_a_removed_members_tick_does_not_fire(pool: PgPool) {
 }
 
 /// TD-FEE-31 (PICK-056): a fee change between the tick and the pick falls back to Confirm.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_31_a_fee_change_falls_back(pool: PgPool) {
     let w = world(pool).await;
     file_answer(&w.pool, true, at(4)).await;
@@ -640,7 +640,7 @@ async fn td_fee_31_a_fee_change_falls_back(pool: PgPool) {
 }
 
 /// TD-FEE-31 (PICK-056): a card change voids the tick and the business is told, once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_31_a_card_change_voids_and_tells_the_business(pool: PgPool) {
     let w = world(pool).await;
     file_answer(&w.pool, true, at(4)).await;
@@ -658,7 +658,7 @@ async fn td_fee_31_a_card_change_voids_and_tells_the_business(pool: PgPool) {
 
 /// D-1758, FEE-041: the off-session charge passes the same hard monthly limit as a press: over
 /// the limit nothing is confirmed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn fee_041_the_off_session_charge_keeps_the_monthly_limit(pool: PgPool) {
     let w = world(pool).await;
     file_answer(&w.pool, true, at(4)).await;
@@ -676,7 +676,7 @@ async fn fee_041_the_off_session_charge_keeps_the_monthly_limit(pool: PgPool) {
 /// TD-SEC-17 (SEC-038, D-480): ticking the box with a live session but no Verify code in the last
 /// 5 minutes is refused and logged; with a 4-minute-old code it is stored; at 5:01 it is refused.
 /// An untick needs no code.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_17_ticking_needs_a_fresh_code(pool: PgPool) {
     let w = world(pool).await;
     file_answer(&w.pool, true, at(4)).await;
@@ -764,7 +764,7 @@ impl OffSessionStripe for CardSwapStripe {
 
 /// TD-FEE-31 (PICK-056, Hermes L-0678): a card saved while the off-session charge opens Stripe's
 /// intent is seen by the attempt: nothing is confirmed, the tick is void and the business is told.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_31_a_card_change_during_the_charge_charges_nothing(pool: PgPool) {
     let w = world(pool).await;
     file_answer(&w.pool, true, at(4)).await;
@@ -803,7 +803,7 @@ async fn pick_quote(pool: &PgPool, job: Uuid) -> Uuid {
 
 /// L-2916: the untick waits behind an uncommitted replacement. Before the fix
 /// it waited on the old tick, then missed the newly committed row entirely.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_30_withdrawing_during_replacement_leaves_no_authorization(pool: PgPool) {
     let (who, principal, job) = before_pick(&pool).await;
     file_answer(&pool, true, at(4)).await;
@@ -864,7 +864,7 @@ async fn td_fee_30_withdrawing_during_replacement_leaves_no_authorization(pool: 
 /// work for the same homeowner, is never charged by the auto-confirm: no Stripe call, the tick kept
 /// and the pick still waiting for the business's own Confirm. The same pick is charged once neither
 /// applies.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_30_a_free_introduction_is_never_auto_charged(pool: PgPool) {
     let w = world(pool).await;
     file_answer(&w.pool, true, at(4)).await;
@@ -955,25 +955,25 @@ async fn an_ended_pick_closes_its_payment(pool: PgPool, how: NoPress) {
 }
 
 /// FEE-021, BIZ-051: the business leaves.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_30_leaving_closes_a_declined_auto_confirm(pool: PgPool) {
     an_ended_pick_closes_its_payment(pool, NoPress::Leaving).await;
 }
 
 /// FEE-021, PICK-019: the Confirm window ends.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_30_a_lapse_closes_a_declined_auto_confirm(pool: PgPool) {
     an_ended_pick_closes_its_payment(pool, NoPress::Lapse).await;
 }
 
 /// FEE-021, CON-029: the homeowner's CANCEL pauses the job.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_30_a_pause_closes_a_declined_auto_confirm(pool: PgPool) {
     an_ended_pick_closes_its_payment(pool, NoPress::Paused).await;
 }
 
 /// FEE-021, PICK-032: she picks another quote instead.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_30_another_pick_closes_a_declined_auto_confirm(pool: PgPool) {
     an_ended_pick_closes_its_payment(pool, NoPress::Replaced).await;
 }

@@ -14,9 +14,9 @@
 -- Both are new and empty.
 
 CREATE SCHEMA IF NOT EXISTS messaging;
-GRANT USAGE ON SCHEMA messaging TO askhava_app;
+GRANT USAGE ON SCHEMA messaging TO laftly_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA messaging
-  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO askhava_app;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO laftly_app;
 
 CREATE TABLE messaging.outbox (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

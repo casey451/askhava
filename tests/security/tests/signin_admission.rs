@@ -12,19 +12,19 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use askhava_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
-use askhava_businesses::api::{Acting, Roles, add_member, add_owner, create};
-use askhava_core::api::{ManualClock, brand};
-use askhava_portals::api::{
-    CODE_TRIES, CodeAddress, CodeFuture, CodeTo, DeviceCodes, LINKS_PER_LIFE, PortalsError,
-    SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn, SignInAddress, SignInMail, signin_form, signin_open,
-    signin_post, signin_request,
-};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, header};
 use axum::routing::get;
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_businesses::api::{Acting, Roles, add_member, add_owner, create};
+use laftly_core::api::{ManualClock, brand};
+use laftly_portals::api::{
+    CODE_TRIES, CodeAddress, CodeFuture, CodeTo, DeviceCodes, LINKS_PER_LIFE, PortalsError,
+    SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn, SignInAddress, SignInMail, signin_form, signin_open,
+    signin_post, signin_request,
+};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::postgres::PgPoolOptions;
 use sqlx::types::Uuid;
@@ -32,7 +32,7 @@ use sqlx::{PgConnection, PgPool};
 use tokio::task::JoinSet;
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const CODE: &str = "246810";
 const WRONG: &str = "&code=111111";
 const RIGHT: &str = "&code=246810";
@@ -341,7 +341,7 @@ async fn until(pool: &PgPool, sql: &'static str, n: i64) {
 
 /// TD-SEC-38 (D-1725, D-1837): 20 simultaneous link requests for a member with one link left in
 /// the 15 minutes store exactly one link and send one email.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_38_twenty_link_requests_with_one_left_send_one(pool: PgPool) {
     let w = world(&pool, 8).await;
     for _ in 1..LINKS_PER_LIFE {
@@ -367,7 +367,7 @@ async fn td_sec_38_twenty_link_requests_with_one_left_send_one(pool: PgPool) {
 
 /// TD-SEC-38 (D-2635): a new-device sign-in's remembered-device row is not a link sent, so the
 /// member then gets all 5 links in the next 15 minutes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_38_new_device_sign_in_then_five_links_all_send(pool: PgPool) {
     let w = world(&pool, 4).await;
     let link = link_for(&w, "owner@x.example").await;
@@ -385,7 +385,7 @@ async fn td_sec_38_new_device_sign_in_then_five_links_all_send(pool: PgPool) {
 
 /// TD-SEC-38 (D-1777, D-1837, SEC-048): 20 simultaneous checks on a link with one try left reach
 /// Verify once; each wrong check is one `auth_failed` event; the link has then stopped working.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_38_twenty_checks_with_one_try_left_reach_verify_once(pool: PgPool) {
     let w = world(&pool, 8).await;
     let link = link_for(&w, "owner@x.example").await;
@@ -421,7 +421,7 @@ async fn td_sec_38_twenty_checks_with_one_try_left_reach_verify_once(pool: PgPoo
 
 /// TD-SEC-38 (D-1837): a Verify failure, a timeout and a crash between reservation and check each
 /// use a try, and no transaction is open while the check hangs; the fifth used try ends the link.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_38_failure_timeout_and_crash_each_use_a_try(pool: PgPool) {
     let w = world(&pool, 4).await;
     let link = link_for(&w, "owner@x.example").await;
@@ -465,7 +465,7 @@ async fn td_sec_38_failure_timeout_and_crash_each_use_a_try(pool: PgPool) {
 
 /// TD-SEC-38 (SEC-004): a right code and a wrong code at once never both sign in, and the link
 /// is used once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_38_right_and_wrong_at_once_never_both_sign_in(pool: PgPool) {
     let w = world(&pool, 8).await;
     for round in 1..=3_i64 {
@@ -502,7 +502,7 @@ async fn td_sec_38_right_and_wrong_at_once_never_both_sign_in(pool: PgPool) {
 
 /// TD-SEC-38 (PT-03, D-2349): a failed code send can be pressed again; 20 simultaneous presses
 /// send one code; a check on a link with no sent code reaches Verify zero times.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_38_sends_retry_once_and_checks_need_a_sent_code(pool: PgPool) {
     let w = world(&pool, 8).await;
     let link = link_for(&w, "owner@x.example").await;
@@ -545,7 +545,7 @@ async fn td_sec_38_sends_retry_once_and_checks_need_a_sent_code(pool: PgPool) {
 /// TD-SEC-38 (PT-04, D-2349): while a fake Verify send hangs no transaction is open and another
 /// press sends nothing; a reservation the crash left is retaken after the adapter's timeout plus
 /// a minute.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_38_hanging_send_holds_no_transaction(pool: PgPool) {
     let w = world(&pool, 4).await;
     let link = link_for(&w, "owner@x.example").await;
@@ -590,7 +590,7 @@ async fn td_sec_38_hanging_send_holds_no_transaction(pool: PgPool) {
 
 /// TD-SEC-38, AVAIL-01 (D-2349): with a fake Verify that hangs, 30 concurrent presses and checks
 /// leave a pool of 5 connections able to serve another request.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_38_hanging_verify_leaves_the_pool_free(pool: PgPool) {
     let w = world(&pool, 5).await;
     let mut checks = Vec::new();

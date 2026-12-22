@@ -8,17 +8,17 @@
 //! the replay raises the floor, after which every new number is higher than any texted one and a
 //! lower floor never moves it back. All data is fake.
 
-use askhava_integration::{is_permission_denied, set_app_role};
-use askhava_jobs::api::{JobStatus, create, job_number, move_to, raise_number_floor};
-use askhava_ops::api::Actor;
 use jiff::Timestamp;
+use laftly_integration::{is_permission_denied, set_app_role};
+use laftly_jobs::api::{JobStatus, create, job_number, move_to, raise_number_floor};
+use laftly_ops::api::Actor;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
 
 /// A pooled connection already running as the app role.
 async fn app_conn(pool: &PgPool) -> sqlx::pool::PoolConnection<sqlx::Postgres> {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     conn
 }
 
@@ -31,7 +31,7 @@ async fn new_job(conn: &mut PgConnection) -> (Uuid, i64) {
 }
 
 /// TD-JOB-06: numbers start at 1001, rise by one and stay with a cancelled job (JOB-024).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_06_each_job_keeps_its_own_number(pool: PgPool) {
     let mut conn = app_conn(&pool).await;
     let (first, n1) = new_job(&mut conn).await;
@@ -49,7 +49,7 @@ async fn td_job_06_each_job_keeps_its_own_number(pool: PgPool) {
 }
 
 /// TD-JOB-06: twenty concurrent creates get twenty different numbers (JOB-024).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_06_concurrent_creates_never_share_a_number(pool: PgPool) {
     let tasks: Vec<_> = (0..20)
         .map(|_| {
@@ -69,7 +69,7 @@ async fn td_job_06_concurrent_creates_never_share_a_number(pool: PgPool) {
 }
 
 /// TD-JOB-06: the app role cannot rewrite, delete or re-issue a number (JOB-024, D-092).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_06_the_app_role_cannot_rewrite_or_reissue_a_number(pool: PgPool) {
     let mut conn = app_conn(&pool).await;
     let (_, issued) = new_job(&mut conn).await;
@@ -123,7 +123,7 @@ async fn would_get(conn: &mut PgConnection) -> i64 {
 
 /// TD-JOB-06: after a restore, a number texted in the lost window is never issued again once the
 /// replay raises the floor, and a lower floor never moves the counter back (JOB-024, OPS-015).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_06_a_texted_number_is_not_reused_after_a_restore(pool: PgPool) {
     let mut conn = app_conn(&pool).await;
     for _ in 0..3 {

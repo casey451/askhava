@@ -4,10 +4,10 @@
 //! Text cases render the compiled-in templates; database cases run `on_text` on a fresh database
 //! with fake IDs only and read the queued outbox rows.
 
-use askhava_messaging::api::{
+use jiff::Timestamp;
+use laftly_messaging::api::{
     Encoding, Language, NewText, Relation, count_segments, enqueue, render,
 };
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::Connection;
 use sqlx::types::Uuid;
@@ -40,7 +40,7 @@ fn consent(safety_call_on: bool, language: Language, spanish_on: bool) -> String
 /// `text` with the brand file's names in place of its brand tokens, the Spanish names when
 /// `spanish` (WORD-001, WORD-008, D-1932).
 fn branded(text: &str, spanish: bool) -> String {
-    askhava_core::api::brand()
+    laftly_core::api::brand()
         .fill(text, spanish)
         .expect("the brand fills")
 }
@@ -48,7 +48,7 @@ fn branded(text: &str, spanish: bool) -> String {
 /// The CON-031 text's length: `fixed` characters around its short name, its name and the domain
 /// twice, read from the brand file (295 English and 303 Spanish under the embedded brand).
 fn con_031_chars(fixed: usize, spanish: bool) -> usize {
-    let b = askhava_core::api::brand();
+    let b = laftly_core::api::brand();
     let (short, name) = if spanish {
         (b.es().short_name(), b.es().display_name())
     } else {
@@ -234,7 +234,7 @@ fn templates(handled: &Handled) -> Vec<&'static str> {
 /// TD-CON-01 (CON-001, CON-027): a new number's request gets the consent text, once; a second
 /// message and the same message again queue nothing more; the request holds its language and
 /// consent template.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_01_first_message_gets_the_consent_text_once(
     mut db: sqlx::pool::PoolConnection<sqlx::Postgres>,
 ) {
@@ -267,7 +267,7 @@ async fn td_con_01_first_message_gets_the_consent_text_once(
 
 /// TD-CON-01 (CON-001, D-131): HELP as a new number's first message gets no consent text and
 /// opens nothing; the request that follows gets it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_01_help_first_then_the_consent_text_with_the_request(
     mut db: sqlx::pool::PoolConnection<sqlx::Postgres>,
 ) {
@@ -293,7 +293,7 @@ async fn td_con_01_help_first_then_the_consent_text_with_the_request(
 
 /// TD-CON-01 (CON-001, D-008): on a 911-list match the 911 text and then the consent text are
 /// queued, and `texts` gives them in that order, the order the caller sends them in.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_01_911_text_first_then_the_consent_text(
     mut db: sqlx::pool::PoolConnection<sqlx::Postgres>,
 ) {
@@ -313,7 +313,7 @@ async fn td_con_01_911_text_first_then_the_consent_text(
 }
 
 /// CON-022 (postgres brain P5): the app role may add a consent record but never change one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn consent_records_are_append_only_for_the_app_role(
     mut db: sqlx::pool::PoolConnection<sqlx::Postgres>,
 ) {
@@ -323,7 +323,7 @@ async fn consent_records_are_append_only_for_the_app_role(
         .await
         .expect("first");
     let id = handled.conversation.expect("request");
-    sqlx::query!("SET ROLE askhava_app")
+    sqlx::query!("SET ROLE laftly_app")
         .execute(&mut *db)
         .await
         .expect("role");
@@ -377,7 +377,7 @@ async fn refused(tx: &mut sqlx::PgConnection, which: u8) -> bool {
 /// TD-CON-01, TD-CON-11 (CON-001, CON-027, D-908): two first texts for one contact handled at
 /// once on two connections open one request and queue one consent text; the message that lost
 /// the race is a reply in that request, so "is this a real person?" gets the CON-027 line.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_01_concurrent_first_texts_queue_one_consent_text(pool: sqlx::PgPool) {
     let contact = Uuid::from_u128(0xC4);
     let (mut one, mut two) = (

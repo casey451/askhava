@@ -1,4 +1,4 @@
-# askhava-privacy: the contact vault
+# laftly-privacy: the contact vault
 
 ## Purpose
 The layer-2 crate that holds every homeowner contact detail (name, phone, email, street address, on-site contact), each sealed on its own under `VAULT_KEY`, and the only code that opens one (PRIV-001, PRIV-002). Every other record refers to a contact by its ID. Plaintext leaves only through `api`, each read audit-logged with its reader and purpose (PRIV-003, PRIV-004).

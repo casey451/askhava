@@ -11,20 +11,20 @@ mod covering_handyman;
 
 use std::sync::{Arc, Mutex};
 
-use askhava_ai::api::{AiConfig, Endpoint, Fault, Reply, Transport};
-use askhava_core::api::Environment;
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{
-    ChatError, ChatIn, ChatSettings, Checked, CodeStep, HandOff, PageReply, SharedAi, TextIn,
-    TurnClient, apply_page, chat_message, check_code_replay, lock_chat_page, page_handing_off,
-    read_page, send_code, start_chat, web_dispatch,
-};
-use askhava_messaging::api::Language;
-use askhava_privacy::api::Vault;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use covering_handyman::covering_handyman;
 use jiff::{SignedDuration, Timestamp};
+use laftly_ai::api::{AiConfig, Endpoint, Fault, Reply, Transport};
+use laftly_core::api::Environment;
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{
+    ChatError, ChatIn, ChatSettings, Checked, CodeStep, HandOff, PageReply, SharedAi, TextIn,
+    TurnClient, apply_page, chat_message, check_code_replay, lock_chat_page, page_handing_off,
+    read_page, send_code, start_chat, web_dispatch,
+};
+use laftly_messaging::api::Language;
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
@@ -92,7 +92,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x31), &key(0x32), &url).expect("vault")
 }
 
@@ -161,7 +161,7 @@ async fn verified(db: &mut PgConnection, first: &str) -> (Uuid, Uuid, Uuid) {
 /// The catalog, the covering handyman and a [`verified`] page request, with an AI this `sure`.
 async fn page(pool: PgPool, first: &str, sure: f64) -> Page {
     let mut db = pool.acquire().await.expect("db");
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     covering_handyman(&mut db).await;
@@ -252,7 +252,7 @@ impl Page {
 /// B1, B2 (INT-013, D-105, INT-049): on the page a sure other trade shows only the question; "1"
 /// moves the job, asks which job type fits, and hands nothing more off; the ZIP is in no request
 /// body and no text is queued.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_the_page_asks_the_trade_and_moves_the_job(pool: PgPool) {
     let p = page(pool, LEAK, 0.9).await;
     let shown = p.turn(ZIP, 4).await;
@@ -274,7 +274,7 @@ async fn td_int_22_the_page_asks_the_trade_and_moves_the_job(pool: PgPool) {
 
 /// B7 (INT-021, INT-040): an unsure reading of another trade asks nothing: the coverage line and "How
 /// soon?" show, as with AI off.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_an_unsure_page_reading_asks_nothing(pool: PgPool) {
     let p = page(pool, WALL, 0.79).await;
     let shown = p.turn(ZIP, 4).await;
@@ -284,7 +284,7 @@ async fn td_int_22_an_unsure_page_reading_asks_nothing(pool: PgPool) {
 
 /// TXT-031, D-6091: LIST while the question is open shows it again, uncounted; the next answer is
 /// read as the first.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_list_shows_the_open_question_again(pool: PgPool) {
     let p = page(pool, LEAK, 0.9).await;
     p.turn(ZIP, 4).await;
@@ -300,7 +300,7 @@ async fn td_int_22_list_shows_the_open_question_again(pool: PgPool) {
 
 /// TXT-031, AI-028, AI-029, D-7602: LIST or another message while the reading is out hands nothing off
 /// and tells no coverage; the first turn still takes the step.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_the_page_waits_for_the_reading_that_is_out(pool: PgPool) {
     let p = page(pool, LEAK, 0.9).await;
     let (_, first) = p.send(ZIP, 4).await;
@@ -335,7 +335,7 @@ async fn went_on(p: &Page, shown: &[PageReply], first: &HandOff) {
 }
 
 /// INT-021, TXT-031, D-7602: LIST a minute after a turn that never finished takes its step, AI off.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_list_after_a_stopped_turn_goes_on(pool: PgPool) {
     let p = page(pool, WALL, 0.9).await;
     let (_, first) = p.send(ZIP, 4).await;
@@ -345,7 +345,7 @@ async fn td_int_22_list_after_a_stopped_turn_goes_on(pool: PgPool) {
 }
 
 /// INT-021, D-7602: so does her next message.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_a_message_after_a_stopped_turn_goes_on(pool: PgPool) {
     let p = page(pool, WALL, 0.9).await;
     let (_, first) = p.send(ZIP, 4).await;
@@ -356,7 +356,7 @@ async fn td_int_22_a_message_after_a_stopped_turn_goes_on(pool: PgPool) {
 
 /// INT-005, AI-028: a 911 hold when the page's reading comes back: nothing shows, and SAFE goes on with
 /// the reading made.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_the_page_keeps_the_reading_a_hold_stopped(pool: PgPool) {
     let p = page(pool, LEAK, 0.9).await;
     let (_, first) = p.send(ZIP, 4).await;
@@ -382,7 +382,7 @@ async fn td_int_22_the_page_keeps_the_reading_a_hold_stopped(pool: PgPool) {
 
 /// INT-032, AI-029, D-7602: ALSO while the reading has not been taken confirms both trades: the step
 /// is taken at once, with no question, and goes on as a text's does.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_also_before_the_reading_goes_on(pool: PgPool) {
     let words = "the drywall needs a patch and the toilet runs";
     let p = page(pool, words, 0.9).await;

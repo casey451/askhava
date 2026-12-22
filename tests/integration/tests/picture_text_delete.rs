@@ -2,7 +2,7 @@
 //! that can never succeed (INT-044, PRIV-014; T783, D-5081, D-5550, D-5646).
 //!
 //! Against PostgreSQL and the Twilio stand-in (`python3 -m stand_ins.server`, needs `python3` on
-//! the path), both `intake` handlers running as `askhava_app` through the task queue on a manual
+//! the path), both `intake` handlers running as `laftly_app` through the task queue on a manual
 //! clock. The stand-in cannot fail a media delete, so [`Faulty`]'s `discard` fails the first
 //! `fails` times and then calls the real stand-in delete; its `take` stores through
 //! the split privacy API with a fetch serving a fake PNG and a provider delete that
@@ -14,25 +14,25 @@ use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use askhava_adapters::api::{
-    AdapterError, FetchError, IdempotencyKey, LocalStorage, SmsMediaDelete, TwilioConfig,
-    TwilioSms, twilio_clients,
-};
-use askhava_core::api::{Clock, DEFAULT_MAX_ATTEMPTS, Lease, ManualClock, Registry, Settings};
-use askhava_core::api::{WorkerId, claim};
-use askhava_intake::api::{
-    PICTURE_DELETE_KIND, PICTURE_TEXT_KIND, PictureKeys, PictureSource, queue_picture_text,
-    run_picture_delete, run_picture_text_at,
-};
-use askhava_integration::set_app_role;
-use askhava_privacy::api::{
-    MediaState, PhotoError, PhotoSeal, PhotoTaken, PictureTextMedia, PreparedPicture,
-    delete_picture_text, prepare_picture_text, store_prepared_picture,
-};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{
+    AdapterError, FetchError, IdempotencyKey, LocalStorage, SmsMediaDelete, TwilioConfig,
+    TwilioSms, twilio_clients,
+};
+use laftly_core::api::{Clock, DEFAULT_MAX_ATTEMPTS, Lease, ManualClock, Registry, Settings};
+use laftly_core::api::{WorkerId, claim};
+use laftly_intake::api::{
+    PICTURE_DELETE_KIND, PICTURE_TEXT_KIND, PictureKeys, PictureSource, queue_picture_text,
+    run_picture_delete, run_picture_text_at,
+};
+use laftly_integration::set_app_role;
+use laftly_privacy::api::{
+    MediaState, PhotoError, PhotoSeal, PhotoTaken, PictureTextMedia, PreparedPicture,
+    delete_picture_text, prepare_picture_text, store_prepared_picture,
+};
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::postgres::PgPoolOptions;
@@ -87,17 +87,17 @@ fn texting(port: u16) -> TwilioSms {
     let base = format!("http://127.0.0.1:{port}/twilio");
     let numbers: Vec<String> = (0..10).map(|i| format!("+1500555{:04}", 100 + i)).collect();
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "ci"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
-        ("ASKHAVA_TWILIO_ACCOUNT_SID", ACCOUNT),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", TOKEN),
+        ("LAFTLY_APP_ENV", "ci"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_TWILIO_ACCOUNT_SID", ACCOUNT),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", TOKEN),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_NUMBERS", &numbers.join(",")),
-        ("ASKHAVA_TWILIO_BASE_URL", &base),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", &base),
+        ("LAFTLY_MASKED_NUMBERS", &numbers.join(",")),
+        ("LAFTLY_TWILIO_BASE_URL", &base),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", &base),
     ]
     .iter()
     .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
@@ -250,7 +250,7 @@ struct Kit {
 /// The kit: `broken` storage cannot write; `discard` fails `fails` times first.
 async fn kit(pool: &PgPool, test: &str, (broken, fails, deletes): (bool, u32, bool)) -> Kit {
     let stand = stand_in();
-    let root = std::env::temp_dir().join(format!("askhava-t783-{test}-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("laftly-t783-{test}-{}", std::process::id()));
     let _fresh = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).expect("temporary directory");
     std::fs::write(root.join("file"), b"x").expect("a file");
@@ -301,7 +301,7 @@ async fn kit(pool: &PgPool, test: &str, (broken, fails, deletes): (bool, u32, bo
 async fn request(pool: &PgPool, inbox: Uuid) {
     let at = t0().to_sqlx();
     let mut db = pool.acquire().await.expect("connection");
-    let job = askhava_jobs::api::create(&mut db, t0(), false, askhava_ops::api::Actor::System)
+    let job = laftly_jobs::api::create(&mut db, t0(), false, laftly_ops::api::Actor::System)
         .await
         .expect("job");
     drop(db);
@@ -373,7 +373,7 @@ fn media_of(tail: &str) -> &str {
 
 /// INT-044, PRIV-014 (D-5081): a stored photo answering `DeletePending` whose `discard` fails
 /// queues the delete-only task, and its retry deletes the media (404 after).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_delete_pending_photo_is_deleted_by_the_retry(pool: PgPool) {
     let kit = kit(&pool, "pending", (false, 1, false)).await;
     let (inbox, tail) = (Uuid::new_v4(), picture(kit.port).await);
@@ -412,7 +412,7 @@ async fn delete_task(pool: &PgPool, media: &str) -> (i32, bool) {
 
 /// INT-044, PRIV-014 (D-5550, D-5845): a delete-only task whose own `discard` fails stays queued
 /// with its attempt counted and the media still at the provider; a later run deletes it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_failed_delete_task_stays_queued_until_it_deletes(pool: PgPool) {
     let kit = kit(&pool, "redelete", (false, 2, false)).await;
     let (inbox, tail) = (Uuid::new_v4(), picture(kit.port).await);
@@ -435,7 +435,7 @@ async fn a_failed_delete_task_stays_queued_until_it_deletes(pool: PgPool) {
 
 /// INT-044 (D-5081): a store failing on every retry keeps nothing and deletes the media after
 /// the last attempt.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_store_failing_every_retry_deletes_the_media(pool: PgPool) {
     let kit = kit(&pool, "store", (true, 0, false)).await;
     let (inbox, tail) = (Uuid::new_v4(), picture(kit.port).await);
@@ -464,7 +464,7 @@ async fn a_store_failing_every_retry_deletes_the_media(pool: PgPool) {
 
 /// INT-044 (D-5550): after the last failed store, a failed `discard` queues the delete-only task,
 /// whose retry deletes the media.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_failed_discard_after_the_last_store_is_retried(pool: PgPool) {
     let kit = kit(&pool, "last", (true, 1, false)).await;
     let (inbox, tail) = (Uuid::new_v4(), picture(kit.port).await);
@@ -488,7 +488,7 @@ async fn a_failed_discard_after_the_last_store_is_retried(pool: PgPool) {
 }
 
 /// INT-044 (D-5081): a media that deletes at once queues no task.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_media_deleted_at_once_queues_no_task(pool: PgPool) {
     let kit = kit(&pool, "once", (false, 0, true)).await;
     let (inbox, tail) = (Uuid::new_v4(), picture(kit.port).await);
@@ -505,7 +505,7 @@ async fn a_media_deleted_at_once_queues_no_task(pool: PgPool) {
 
 /// INT-044 (D-5646): on the `Hold::Discard` path (no request) a failed `discard` queues the
 /// delete-only task, and its retry deletes the media.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_failed_discard_of_a_held_picture_is_retried(pool: PgPool) {
     let kit = kit(&pool, "held", (false, 1, false)).await;
     let tail = picture(kit.port).await;
@@ -573,11 +573,11 @@ async fn partial_cleanup(pool: PgPool, stale: bool, blocked: &str) {
         },
         secret: secret(),
     });
-    let task = askhava_core::api::Claimed {
+    let task = laftly_core::api::Claimed {
         id: 1,
         kind: PICTURE_TEXT_KIND.to_owned(),
         attempts: DEFAULT_MAX_ATTEMPTS,
-        payload: askhava_intake::api::picture_payload(inbox, "MM", &["ME1", "ME2", "ME3"]),
+        payload: laftly_intake::api::picture_payload(inbox, "MM", &["ME1", "ME2", "ME3"]),
     };
     let result = run_picture_text_at(pool.clone(), Arc::clone(&keys), task, t0()).await;
     assert!(result.is_err());
@@ -592,17 +592,17 @@ async fn partial_cleanup(pool: PgPool, stale: bool, blocked: &str) {
     assert_eq!(counts(&pool, "ME3").await, (0, 0));
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn discarded_text_continues_after_failed_delete_and_retry_write(pool: PgPool) {
     partial_cleanup(pool, false, "ME1").await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn failed_cleanup_of_stale_current_photo_still_drains_the_rest(pool: PgPool) {
     partial_cleanup(pool, true, "ME1").await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn failed_cleanup_in_stale_remainder_still_reaches_last_photo(pool: PgPool) {
     partial_cleanup(pool, true, "ME2").await;
 }

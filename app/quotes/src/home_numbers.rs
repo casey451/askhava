@@ -6,7 +6,7 @@
 //! card to its first quote, the average number of quotes per such job, the date range of those
 //! cards and the number of trades they cover (every job's trade read at once through
 //! `jobs::api::categories_of`, so it makes 2 statements however many jobs exist, D-4098). Below
-//! the caller's threshold (`ASKHAVA_HOME_NUMBERS_MIN_JOBS`, default 50) it answers `None` after
+//! the caller's threshold (`LAFTLY_HOME_NUMBERS_MIN_JOBS`, default 50) it answers `None` after
 //! 1 statement and reads no trade. Counts and times only; no business or homeowner detail.
 
 use jiff::{SignedDuration, Timestamp};
@@ -60,7 +60,7 @@ pub async fn home_numbers(
         return Ok(None);
     }
     let jobs: Vec<_> = rows.iter().map(|r| r.job).collect();
-    let trades = askhava_jobs::api::categories_of(db, &jobs)
+    let trades = laftly_jobs::api::categories_of(db, &jobs)
         .await
         .map_err(|_| QuotesError::Job)?;
     let waits = rows.iter().filter_map(|r| {

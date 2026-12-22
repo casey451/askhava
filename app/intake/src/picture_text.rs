@@ -38,12 +38,12 @@
 use std::future::Future;
 use std::sync::Arc;
 
-use askhava_core::api::{Claimed, DEFAULT_MAX_ATTEMPTS, HandlerError, NewTask, enqueue};
-use askhava_messaging::api::spanish_switch;
-use askhava_privacy::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::{Claimed, DEFAULT_MAX_ATTEMPTS, HandlerError, NewTask, enqueue};
+use laftly_messaging::api::spanish_switch;
+use laftly_privacy::api::{
     DEFAULT_MIN_SHORT_SIDE, MediaState, PhotoError, PhotoTaken, PictureText, PreparedPicture,
 };
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
@@ -290,7 +290,7 @@ async fn lock_current(
     if !matches!(current, Hold::Take(c, j) if (c, j) == (conversation, job)) {
         return Ok(false);
     }
-    let inbox = askhava_messaging::api::inbox_message(db, binding.picture.inbox)
+    let inbox = laftly_messaging::api::inbox_message(db, binding.picture.inbox)
         .await
         .map_err(|_| IntakeError::Database)?;
     if !inbox.map_or(legacy, |(sid, _)| sid == binding.picture.message)
@@ -299,9 +299,9 @@ async fn lock_current(
     {
         return Ok(false);
     }
-    let status = match askhava_jobs::api::lock_for_quote_change(db, job).await {
+    let status = match laftly_jobs::api::lock_for_quote_change(db, job).await {
         Ok(status) => status,
-        Err(askhava_jobs::api::JobsError::NotFound) => return Ok(false),
+        Err(laftly_jobs::api::JobsError::NotFound) => return Ok(false),
         Err(_) => return Err(IntakeError::Database),
     };
     if status.is_final() {
@@ -310,7 +310,7 @@ async fn lock_current(
     let Some((contact, _)) = models::recipient(db, conversation).await? else {
         return Ok(false);
     };
-    let records = askhava_messaging::api::optout_records(db, contact)
+    let records = laftly_messaging::api::optout_records(db, contact)
         .await
         .map_err(|_| IntakeError::Database)?;
     Ok(records.last().is_none_or(|record| record.start))

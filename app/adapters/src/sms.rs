@@ -2,7 +2,7 @@
 //!
 //! Sends one rendered text; consent, quiet hours, the suppression list and the
 //! template choice are `messaging`'s work before it calls here. The derived key
-//! rides in `X-Askhava-Message-Key`, a stand-in-only marker Twilio ignores
+//! rides in `X-Laftly-Message-Key`, a stand-in-only marker Twilio ignores
 //! (OPS-017; recovery matches Twilio's list by `To`, `From` and `DateSent`,
 //! D-2764). With a status URL set ([`TwilioSms::with_status_callback`]) every
 //! create carries `StatusCallback`, the only way Twilio posts a message's
@@ -75,7 +75,7 @@ pub struct TwilioSms {
 
 impl TwilioSms {
     /// The same client with every create asking Twilio to post the message's status to `url`
-    /// (TXT-013, TXT-014, CARD-019, D-2761). The composition passes `ASKHAVA_PUBLIC_BASE_URL`
+    /// (TXT-013, TXT-014, CARD-019, D-2761). The composition passes `LAFTLY_PUBLIC_BASE_URL`
     /// plus the status route's path, exactly the URL that route rebuilds to check Twilio's
     /// signature (SEC-016); without a public base URL it is never called and no callback is
     /// asked for.
@@ -485,7 +485,7 @@ mod tests {
     use std::thread::JoinHandle;
     use std::time::{Duration, Instant};
 
-    use askhava_core::api::{Settings, TEST_CONTROL_COMPILED};
+    use laftly_core::api::{Settings, TEST_CONTROL_COMPILED};
 
     use super::*;
     use crate::api::twilio_clients;
@@ -622,18 +622,18 @@ mod tests {
     fn config(env: &str, mode: &str, base: &str) -> Option<TwilioConfig> {
         let pool: Vec<String> = (100..110).map(|n| format!("+1500555{n:04}")).collect();
         let pairs: Vec<(String, String)> = [
-            ("ASKHAVA_APP_ENV", env),
-            ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
-            ("ASKHAVA_TWILIO_ACCOUNT_SID", AC),
-            ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+            ("LAFTLY_APP_ENV", env),
+            ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
+            ("LAFTLY_TWILIO_ACCOUNT_SID", AC),
+            ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
             (
-                "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+                "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
                 "VA00000000000000000000000000000001",
             ),
-            ("ASKHAVA_MASKED_NUMBERS", &pool.join(",")),
-            ("ASKHAVA_ADAPTER_MODE_TWILIO", mode),
-            ("ASKHAVA_TWILIO_BASE_URL", base),
-            ("ASKHAVA_TWILIO_VERIFY_BASE_URL", base),
+            ("LAFTLY_MASKED_NUMBERS", &pool.join(",")),
+            ("LAFTLY_ADAPTER_MODE_TWILIO", mode),
+            ("LAFTLY_TWILIO_BASE_URL", base),
+            ("LAFTLY_TWILIO_VERIFY_BASE_URL", base),
         ]
         .iter()
         .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))

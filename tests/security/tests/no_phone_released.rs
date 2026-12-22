@@ -5,10 +5,10 @@
 
 use std::path::Path;
 
-use askhava_picks::api::{
+use laftly_picks::api::{
     EMAIL_CHOSEN_FIELDS, RELEASE_FIELDS, RELEASE_TEMPLATE, RELEASE_TEXT_TEMPLATE,
 };
-use askhava_privacy::api::{Field, Purpose, Reader, grant_for};
+use laftly_privacy::api::{Field, Purpose, Reader, grant_for};
 use sqlx::PgPool;
 
 fn root() -> &'static Path {
@@ -43,7 +43,7 @@ fn td_pick_10_the_release_email_and_text_carry_no_homeowner_detail() {
     for lang in ["en", "es"] {
         let path = root().join(format!("app/messaging/templates/{lang}.json"));
         let read = std::fs::read_to_string(path).expect("templates");
-        let raw = askhava_core::api::brand()
+        let raw = laftly_core::api::brand()
             .fill(&read, lang == "es")
             .expect("brand tokens");
         let all: serde_json::Value = serde_json::from_str(&raw).expect("json");
@@ -63,7 +63,7 @@ fn td_pick_10_the_release_email_and_text_carry_no_homeowner_detail() {
         }
         if lang == "en" {
             let words = |id: &str| all[id]["text"].as_str().unwrap_or_default().to_owned();
-            let brand = |text: &str| askhava_core::api::brand().fill(text, false).expect("fill");
+            let brand = |text: &str| laftly_core::api::brand().fill(text, false).expect("fill");
             let email = brand(
                 "{brand_short}: Job {job} is confirmed. Sign in to see the homeowner's details.",
             );
@@ -77,13 +77,13 @@ fn td_pick_10_the_release_email_and_text_carry_no_homeowner_detail() {
 }
 
 /// PICK-022 "exactly once": the app role cannot change or remove a release or an address wait.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_10_release_records_are_append_only(pool: PgPool) {
     let mut conn = pool.acquire().await.expect("connection").detach();
-    sqlx::query("SET ROLE askhava_app")
+    sqlx::query("SET ROLE laftly_app")
         .execute(&mut conn)
         .await
-        .expect("SET ROLE askhava_app");
+        .expect("SET ROLE laftly_app");
     for statement in [
         "UPDATE picks.release SET job_id = job_id",
         "DELETE FROM picks.release",

@@ -13,12 +13,6 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_core::api::{ManualClock, json_layer};
-use askhava_portals::api::{
-    ButtonForm, CookieJar, CsrfForm, PRE_SESSION_COOKIE, Realm, SESSION_COOKIE, SecurityEvent,
-    SecurityEventKind, WebSecurity, csrf_matches, csrf_token, current_session, ensure_pre_session,
-    record_security_event, refuse_cross_site, start_session,
-};
 use axum::Router;
 use axum::body::Body;
 use axum::http::{HeaderMap, HeaderValue, Request, StatusCode, header};
@@ -26,13 +20,19 @@ use axum::middleware::from_fn_with_state;
 use axum::response::IntoResponse;
 use axum::routing::post;
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::{ManualClock, json_layer};
+use laftly_portals::api::{
+    ButtonForm, CookieJar, CsrfForm, PRE_SESSION_COOKIE, Realm, SESSION_COOKIE, SecurityEvent,
+    SecurityEventKind, WebSecurity, csrf_matches, csrf_token, current_session, ensure_pre_session,
+    record_security_event, refuse_cross_site, start_session,
+};
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 use tower::ServiceExt;
 use tracing::instrument::WithSubscriber;
 use tracing_subscriber::layer::SubscriberExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const FAKE_PHONE: &str = "9285550143";
 const FAKE_REQUEST_ID: &str = "6f9619ff-8b86-4011-b42d-00c04fc964ff";
 
@@ -104,7 +104,7 @@ fn cookie_of(lines: &[(String, String, String)], name: &str) -> (String, String)
 
 /// TD-SEC-04, TD-SEC-21 (SEC-009, SEC-042): the pre-login cookie and an earlier session's cookie
 /// never survive a login, and every cookie carries the `__Host-` attributes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn login_rotates_the_cookie_and_drops_the_pre_login_one(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let lines = set_cookies(ensure_pre_session(CookieJar::new()).expect("pre"));
@@ -212,7 +212,7 @@ fn form_post(cookie: &str, headers: &[(&str, &str)], body: &str) -> Request<Body
 /// A same-origin post with an `https://` Origin.
 const SAME: [(&str, &str); 2] = [
     ("sec-fetch-site", "same-origin"),
-    ("origin", "https://askhava.test"),
+    ("origin", "https://laftly.test"),
 ];
 /// A browser's own form post under `Referrer-Policy: no-referrer` (TD-SEC-73).
 const BROWSER: [(&str, &str); 2] = [("sec-fetch-site", "same-origin"), ("origin", "null")];
@@ -245,12 +245,12 @@ fn csrf_cases(good: &str) -> Vec<CsrfCase<'_>> {
         (&[("origin", "https://evil.test")], true, good, S::FORBIDDEN),
         (&[], true, good, S::FORBIDDEN),
         (
-            &[("origin", "http://askhava.test")],
+            &[("origin", "http://laftly.test")],
             true,
             good,
             S::FORBIDDEN,
         ),
-        (&[("origin", "https://askhava.test")], true, good, S::OK),
+        (&[("origin", "https://laftly.test")], true, good, S::OK),
         (&BROWSER, true, good, S::OK),
         (
             &[("sec-fetch-site", "same-site"), ("origin", "null")],
@@ -262,7 +262,7 @@ fn csrf_cases(good: &str) -> Vec<CsrfCase<'_>> {
         (
             &[
                 ("sec-fetch-site", "cross-site"),
-                ("origin", "https://askhava.test"),
+                ("origin", "https://laftly.test"),
             ],
             true,
             good,
@@ -281,7 +281,7 @@ const CSRF_REFUSALS: usize = 11;
 /// portals test route takes a same-origin post with its token (a browser's `Origin: null` one
 /// too), and refuses a missing or foreign token and every cross-site post; each refusal is logged
 /// with request ID and route template, never the path's phone.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_test_route_refuses_cross_site_and_tokenless_posts(pool: PgPool) {
     let (mine, other) = ("1c".repeat(32), "2d".repeat(32));
     let token = csrf_token(&jar_with(&[(PRE_SESSION_COOKIE, &mine)])).expect("token");
@@ -349,7 +349,7 @@ async fn alerts(pool: &PgPool, kind: &str) -> i64 {
 
 /// TD-SEC-26 (SEC-048): 50 failed sign-ins within an hour raise exactly one High alert; events
 /// older than an hour do not count, and another kind keeps its own count.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn fifty_failed_sign_ins_in_an_hour_raise_one_high_alert(pool: PgPool) {
     let stale = now() - SignedDuration::from_mins(61);
     for _ in 0..49 {
@@ -373,7 +373,7 @@ async fn fifty_failed_sign_ins_in_an_hour_raise_one_high_alert(pool: PgPool) {
 
 /// TD-SEC-26 (SEC-048): a steady attack of 50 events an hour raises one High alert per hour,
 /// not one per event once the sliding window holds 50.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_steady_fifty_an_hour_raises_one_alert_per_hour(pool: PgPool) {
     let every = SignedDuration::from_secs(72);
     let mut raised = Vec::new();
@@ -396,7 +396,7 @@ async fn a_steady_fifty_an_hour_raises_one_alert_per_hour(pool: PgPool) {
 
 /// TD-SEC-21 (SEC-048): a refused post from a signed-in browser stores its session's row ID as
 /// the actor reference, never anything about the person.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_refusal_with_a_session_records_its_actor_ref(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let login = (Realm::Homeowner, Uuid::from_u128(9));

@@ -5,13 +5,13 @@
 //! a caller pair other than the stored one, a stored pair with only a charge entry, or a pick with
 //! a PaymentIntent is refused. On a fresh database; every ID is fake.
 
-use askhava_payments::api::{
+use jiff::Timestamp;
+use laftly_payments::api::{
     BusinessId, EntryKind, FeeJob, FeeMode, FeeQuote, LedgerEntry, NewEntry, PeriodJob,
     RecurringCap, ReleaseError, Service, VisitTier, fee_at_pick, fix_fee_at_pick, ledger_append,
     no_fee_release,
 };
-use askhava_privacy::api::ReleaseBasis;
-use jiff::Timestamp;
+use laftly_privacy::api::ReleaseBasis;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -73,7 +73,7 @@ async fn clear(
 /// TD-FEE-57 (FEE-012, FEE-045, PICK-022, D-2302): a free first win recorded for pick A's job
 /// never clears pick B of the same business on another job, with either pair; pick A is cleared on
 /// its own; pick B, once its own fee-free $0 entry is recorded, is cleared.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_57_a_waiver_for_one_job_never_clears_another_pick(pool: PgPool) {
     let mut conn = pool.acquire().await.expect("connection");
     fix(&mut conn, PICK_A, (BUSINESS, JOB_A), false).await;
@@ -92,7 +92,7 @@ async fn td_fee_57_a_waiver_for_one_job_never_clears_another_pick(pool: PgPool) 
 
 /// TD-FEE-57 (FEE-013, PICK-022, D-2302): a pick with no `payments.pick_fee` row is refused, even
 /// with a $0 repeat-customer entry for the pair its caller passes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_57_a_pick_with_no_stored_fee_is_refused(pool: PgPool) {
     let mut conn = pool.acquire().await.expect("connection");
     entry(&mut conn, EntryKind::RepeatCustomer, (BUSINESS, JOB_A)).await;
@@ -102,7 +102,7 @@ async fn td_fee_57_a_pick_with_no_stored_fee_is_refused(pool: PgPool) {
 
 /// TD-FEE-57 (FEE-013, PICK-022, D-2302): a caller pair that differs from the pick's stored row,
 /// in business or in job, is refused even when that pair has its own $0 entry.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_57_a_pair_other_than_the_stored_one_is_refused(pool: PgPool) {
     let mut conn = pool.acquire().await.expect("connection");
     fix(&mut conn, PICK_A, (BUSINESS, JOB_A), false).await;
@@ -115,7 +115,7 @@ async fn td_fee_57_a_pair_other_than_the_stored_one_is_refused(pool: PgPool) {
 
 /// TD-FEE-57 (FEE-012, PICK-022, D-2832): a pick whose own stored pair has only a charge entry,
 /// no $0 one, is refused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_57_a_charge_entry_alone_is_refused(pool: PgPool) {
     let mut conn = pool.acquire().await.expect("connection");
     fix(&mut conn, PICK_A, (BUSINESS, JOB_A), false).await;
@@ -126,7 +126,7 @@ async fn td_fee_57_a_charge_entry_alone_is_refused(pool: PgPool) {
 
 /// TD-FEE-57 (FEE-036, PICK-022, D-1478, D-2832): a pick with its own stored row and a $0 entry
 /// for that same pair, but a PaymentIntent, has a fee to pay and is refused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_57_a_pick_with_a_payment_intent_is_refused(pool: PgPool) {
     let mut conn = pool.acquire().await.expect("connection");
     fix(&mut conn, PICK_A, (BUSINESS, JOB_A), false).await;
@@ -149,14 +149,14 @@ async fn td_fee_57_a_pick_with_a_payment_intent_is_refused(pool: PgPool) {
 
 /// TD-FEE-57 (R5): a failed read of the stored fee, or of the ledger, is `Database`, never a
 /// clearing; the app role is denied each table in turn inside a rolled-back transaction.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_57_a_failed_read_clears_nothing(pool: PgPool) {
     let mut conn = pool.acquire().await.expect("connection");
     fix(&mut conn, PICK_A, (BUSINESS, JOB_A), true).await;
     entry(&mut conn, EntryKind::FeeFreeJobType, (BUSINESS, JOB_A)).await;
     for revoke in [
-        "REVOKE SELECT ON payments.pick_fee FROM askhava_app",
-        "REVOKE SELECT ON payments.ledger_entry FROM askhava_app",
+        "REVOKE SELECT ON payments.pick_fee FROM laftly_app",
+        "REVOKE SELECT ON payments.ledger_entry FROM laftly_app",
     ] {
         sqlx::query("BEGIN")
             .execute(&mut *conn)
@@ -166,7 +166,7 @@ async fn td_fee_57_a_failed_read_clears_nothing(pool: PgPool) {
             .execute(&mut *conn)
             .await
             .expect("revoke");
-        sqlx::query("SET LOCAL ROLE askhava_app")
+        sqlx::query("SET LOCAL ROLE laftly_app")
             .execute(&mut *conn)
             .await
             .expect("role");

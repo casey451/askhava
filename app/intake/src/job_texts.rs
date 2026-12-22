@@ -61,29 +61,29 @@
 
 use std::sync::Arc;
 
-use askhava_businesses::api::public_names;
-use askhava_core::api::{
+use jiff::Timestamp;
+use laftly_businesses::api::public_names;
+use laftly_core::api::{
     Claimed, Clock, HandlerError, IdSecret, NewTask, SystemClock, brand, enqueue,
 };
-use askhava_jobs::api::quote_token::issue;
-use askhava_jobs::api::{
+use laftly_jobs::api::quote_token::issue;
+use laftly_jobs::api::{
     CHECK_IN_DAY3, CHECK_IN_DAY14, FEEDBACK_REQUEST, PROBLEM_REPLY, TEXT_KIND, current, job_number,
     lock_for_quote_change, text_due,
 };
-use askhava_messaging::api::{
+use laftly_messaging::api::{
     Audience, EmailClass, Exemption, Language, NewEmail, NewText, Notice, OnDomain, PostalAddress,
     Recipient, Registry, Relation, SendWindow, UPDATE_TEMPLATES, UpdateChannel, enqueue_exempt,
     homeowner_has_email, queue_email, queue_page_pick_done_email, queue_update_email, render,
     send_window, spanish_switch, update_channel,
 };
-use askhava_picks::api::{
+use laftly_picks::api::{
     PICK_LAPSED_TEMPLATE, PICK_MOVED_TEMPLATE, backup_text, ended_businesses, lapse_plan,
     lapse_text, page_pick_done_waiting, pick_business, record_terms_line, template_version,
     terms_line,
 };
-use askhava_privacy::api::Vault;
-use askhava_quotes::api::{list_lines, page_quotes, shown_numbers};
-use jiff::Timestamp;
+use laftly_privacy::api::Vault;
+use laftly_quotes::api::{list_lines, page_quotes, shown_numbers};
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
@@ -770,7 +770,7 @@ async fn queue(
     };
     let queued = match exemption {
         Some(e) => enqueue_exempt(&mut tx, &keys.outbox, &new, e).await,
-        None => askhava_messaging::api::enqueue(&mut tx, &keys.outbox, &new).await,
+        None => laftly_messaging::api::enqueue(&mut tx, &keys.outbox, &new).await,
     };
     let (outbox_id, created) = queued.map_err(|_| IntakeError::Outbox)?;
     if !created {
@@ -1036,11 +1036,11 @@ async fn pending_lapse_link(
         return Ok(None);
     }
     let pending =
-        askhava_messaging::api::pending_job_text(tx, text.job, None, &[PICK_LAPSED_TEMPLATE]);
+        laftly_messaging::api::pending_job_text(tx, text.job, None, &[PICK_LAPSED_TEMPLATE]);
     if !pending.await.map_err(|_| IntakeError::Outbox)? {
         return Ok(None);
     }
-    let token = askhava_jobs::api::quote_token::locked_live(tx, &keys.link, text.job)
+    let token = laftly_jobs::api::quote_token::locked_live(tx, &keys.link, text.job)
         .await
         .map_err(|_| IntakeError::Job)?;
     Ok(token.map(|t| page_link("q", t.as_str())))
@@ -1064,7 +1064,7 @@ async fn linked_text_waiting(
         .into_iter()
         .filter(|template| !shared_lapse || *template != PICK_LAPSED_TEMPLATE)
         .collect();
-    askhava_messaging::api::pending_job_text(tx, text.job, Some(outbox), &blocked)
+    laftly_messaging::api::pending_job_text(tx, text.job, Some(outbox), &blocked)
         .await
         .map_err(|_| IntakeError::Outbox)
 }
@@ -1088,5 +1088,5 @@ async fn defer_link(
     }
     let attempt = i32::try_from(waits + 1).map_err(|_| IntakeError::Template)?;
     values.insert("link_waits".to_owned(), json!(attempt));
-    hold(db, &next, now + askhava_core::api::backoff(attempt)).await
+    hold(db, &next, now + laftly_core::api::backoff(attempt)).await
 }

@@ -5,19 +5,19 @@
 
 use std::sync::Mutex;
 
-use askhava_adapters::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{
     AdapterError, Charge, CodeChannel, IdempotencyKey, PaymentIntent, PaymentsAdapter,
     VerifyAdapter,
 };
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     AboutUsRefusal, BusinessesError, EntityValues, Flag, HeardFrom, RecordContacts, SignUpForm,
     SignupError, Step, TermsShown, accept_terms, approve, business, category_list, check_code,
     hand_entity_keys, letter_code, next_step, record_match, review_due, review_told,
     screen_about_us, screen_public_name, send_code, set_about_us, sign_up, waitlist_line,
 };
-use askhava_licensing::api::ClassMap;
-use askhava_payments::api::{BusinessId, customer_of};
-use jiff::{SignedDuration, Timestamp};
+use laftly_licensing::api::ClassMap;
+use laftly_payments::api::{BusinessId, customer_of};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -117,7 +117,7 @@ async fn new_business(pool: &PgPool) -> Uuid {
 }
 
 /// TD-BIZ-01 (BIZ-001): a Stripe customer at sign-up, no card, no charge.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_01_signup_makes_a_customer_without_a_card(pool: PgPool) {
     let stripe = FakeStripe::default();
     let s = secret();
@@ -153,7 +153,7 @@ fn td_biz_01_chain_order_from_the_record() {
 
 /// TD-BIZ-01, TD-BIZ-05 (BIZ-002, BIZ-003, BIZ-016): codes go only to the record contacts by text
 /// then email; code alone or license alone never activates; code plus match with no flag does.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_01_code_and_match_activate_without_approval(pool: PgPool) {
     let id = new_business(&pool).await;
     let mut db = pool.acquire().await.expect("conn");
@@ -192,7 +192,7 @@ async fn td_biz_01_code_and_match_activate_without_approval(pool: PgPool) {
 
 /// TD-BIZ-01 (LIC-011): a no-license business waiting for its city-list match activates with its
 /// code when a later daily list shows its name; license alone never activates.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_01_later_city_list_match_activates(pool: PgPool) {
     let id = new_business(&pool).await;
     let mut db = pool.acquire().await.expect("conn");
@@ -221,7 +221,7 @@ async fn td_biz_01_later_city_list_match_activates(pool: PgPool) {
 /// TD-BIZ-05, TD-BIZ-01 (BIZ-003, BIZ-016, BIZ-020): a name mismatch waits in needs review,
 /// approval without the code never activates, approval with both does; the wait is told on day 0
 /// and day 7, never in between.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_05_flag_waits_for_approval_and_is_told(pool: PgPool) {
     let id = new_business(&pool).await;
     let mut db = pool.acquire().await.expect("conn");
@@ -256,7 +256,7 @@ async fn td_biz_05_flag_waits_for_approval_and_is_told(pool: PgPool) {
 
 /// TD-BIZ-12, TD-BIZ-01 (BIZ-002, BIZ-016, D-281): no record contact flags; a letter code entered
 /// with no mismatch activates with no flag.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_12_letter_code_activates_with_no_flag(pool: PgPool) {
     let (v, sec) = (FakeVerify::default(), secret());
     let mut db = pool.acquire().await.expect("conn");
@@ -305,7 +305,7 @@ async fn td_biz_12_letter_code_activates_with_no_flag(pool: PgPool) {
 /// TD-BIZ-05, TD-LIC-21, TD-LIC-17 (BIZ-019, BIZ-021, LIC-046): no email refused; the category
 /// list marks "Open now" and "Coming later" and leaves out switched-off ones; pest is a plain item;
 /// only coming-later choices waitlist with the no-priority line.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_05_category_list_waitlist_and_email(pool: PgPool) {
     let m = map();
     let listed = category_list(&m, &["plumbing_repair", "pool_cleaning", "junk_removal"]);
@@ -352,7 +352,7 @@ async fn td_biz_05_category_list_waitlist_and_email(pool: PgPool) {
 /// TD-BIZ-12 (BIZ-022, PICK-007, PICK-041, WORD-003): 140 characters pass and 141 fail; channel
 /// directions, phone numbers, links, claims and "licensed" on a no-license card go back with the
 /// reason; a public name with a phone, link or "find us on" goes back.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_12_about_us_line_is_screened(pool: PgPool) {
     let ok = "a".repeat(140);
     assert_eq!(screen_about_us(&ok, false), Ok(()));
@@ -417,7 +417,7 @@ async fn td_biz_12_about_us_line_is_screened(pool: PgPool) {
 
 /// TD-TERMS-08 (TERMS-016, TERMS-033): the business terms acceptance keeps channel "business
 /// sign-up", the person, version, the text's SHA-256, language and assent line, append-only.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_terms_08_business_terms_acceptance_is_stored(pool: PgPool) {
     let id = new_business(&pool).await;
     let mut db = pool.acquire().await.expect("conn");
@@ -427,7 +427,7 @@ async fn td_terms_08_business_terms_acceptance_is_stored(pool: PgPool) {
         version: "2026-11-01",
         published_text: "abc",
         language: "en",
-        assent_line: "I agree to the Ask Hava business terms.",
+        assent_line: "I agree to the Laftly business terms.",
     };
     let row = accept_terms(&mut db, (id, person), shown, at(0))
         .await
@@ -447,7 +447,7 @@ async fn td_terms_08_business_terms_acceptance_is_stored(pool: PgPool) {
         (person, "2026-11-01", sha)
     );
     assert_eq!(got.4, shown.assent_line);
-    sqlx::query("SET ROLE askhava_app")
+    sqlx::query("SET ROLE laftly_app")
         .execute(&mut *db)
         .await
         .expect("role");
@@ -457,7 +457,7 @@ async fn td_terms_08_business_terms_acceptance_is_stored(pool: PgPool) {
 
 /// FEE-011, D-151: sign-up hands the ROC number, city entity, identity contact and owner name to
 /// `payments` as digests only.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn fee_011_signup_hands_entity_keys(pool: PgPool) {
     let id = new_business(&pool).await;
     let mut db = pool.acquire().await.expect("conn");
@@ -516,16 +516,16 @@ impl VerifyAdapter for RecordMovesDuringCheck {
     async fn check_code(&self, _: &str, code: &str) -> Result<bool, AdapterError> {
         let mut other = self.pool.acquire().await.expect("second connection");
         let (s, old, new) = (secret(), full_record(), moved_record());
-        let seen = |contacts| askhava_businesses::api::RecordSeen {
+        let seen = |contacts| laftly_businesses::api::RecordSeen {
             contacts,
             address: None,
         };
         let id = self.business;
-        askhava_businesses::api::number_is_old(&mut other, &s, (id, seen(&old)), at(0))
+        laftly_businesses::api::number_is_old(&mut other, &s, (id, seen(&old)), at(0))
             .await
             .expect("number is old");
         let resumed =
-            askhava_businesses::api::resume_on_new_record(&mut other, &s, (id, seen(&new)));
+            laftly_businesses::api::resume_on_new_record(&mut other, &s, (id, seen(&new)));
         let resumed = resumed.await;
         assert!(
             resumed.expect("resume"),
@@ -551,7 +551,7 @@ async fn identity_row(pool: &PgPool, id: Uuid) -> (bool, i32, Option<String>) {
 /// TD-BIZ-01 (BIZ-002, BIZ-026, D-1756; Hermes L-2781): a right code to the old record phone does
 /// not mark the code done when the record moved to a new phone while Verify was checking it; the
 /// new phone's code then does.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_01_a_check_racing_a_record_change_is_not_taken(pool: PgPool) {
     let id = new_business(&pool).await;
     let mut db = pool.acquire().await.expect("conn");
@@ -608,7 +608,7 @@ impl VerifyAdapter for NewerSendsFinishFirst {
 /// TD-BIZ-01 (BIZ-002, D-1756; Hermes L-2782): a slow older send never writes its step over the
 /// step newer sends recorded; it answers the stored step, so the code screen and the next check
 /// agree.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_01_a_slow_older_send_keeps_the_newer_step(pool: PgPool) {
     let id = new_business(&pool).await;
     let mut db = pool.acquire().await.expect("conn");

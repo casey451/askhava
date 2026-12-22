@@ -195,7 +195,7 @@ def test_the_smoke_builds_into_its_own_folder_of_the_cached_target(monkeypatch: 
     monkeypatch.setenv("RUNNER_TEMP", "/work/_temp")
     monkeypatch.delenv("CARGO_TARGET_DIR", raising=False)
     assert ge.smoke_target_dir() == Path("/work/fake/target/smoke"), "inside `target`, which the Rust cache saves"
-    assert ge.smoke_tree_dir() == Path("/work/_temp/askhava-smoke"), "the same path every run"
+    assert ge.smoke_tree_dir() == Path("/work/_temp/laftly-smoke"), "the same path every run"
     seen: list[dict[str, str] | None] = []
     monkeypatch.setattr(ge, "_run", lambda a, i, c, e, timeout=600: (seen.append(e), subprocess.CompletedProcess(a, 0, "", ""))[1])
     ge.run_command(["bash", "scripts/smoke.sh"], None, Path("."))
@@ -363,9 +363,9 @@ def test_a_query_data_change_makes_everything_new_and_times_only_move_forward(tm
 def _debug(root: Path) -> Path:
     """A fake worker `target/debug`: one dependency and one member in each seeded folder."""
     debug = root / "target" / "debug"
-    for name in ("deps/libserde-0123456789abcdef.rlib", "deps/askhava_core-0123456789abcdef.d",
-                 "deps/libaskhava_core-0123456789abcdef.rlib", "deps/message_log-0123456789abcdef",
-                 "build/serde-0123456789abcdef/output", ".fingerprint/askhava-core-0123456789abcdef/lib",
+    for name in ("deps/libserde-0123456789abcdef.rlib", "deps/laftly_core-0123456789abcdef.d",
+                 "deps/liblaftly_core-0123456789abcdef.rlib", "deps/message_log-0123456789abcdef",
+                 "build/serde-0123456789abcdef/output", ".fingerprint/laftly-core-0123456789abcdef/lib",
                  ".fingerprint/serde-fedcba9876543210/lib", "incremental/serde-0123456789abcdef/x", "server"):
         (debug / name).parent.mkdir(parents=True, exist_ok=True)
         (debug / name).write_text(name)
@@ -376,7 +376,7 @@ def test_the_seed_copies_only_dependency_artifacts_as_real_copies(tmp_path: Path
     from runner import github_env as ge
 
     debug = _debug(tmp_path)
-    entries = ge.seed_files(debug, {"askhava-core", "message_log"})
+    entries = ge.seed_files(debug, {"laftly-core", "message_log"})
     assert [e.relative_to(debug).as_posix() for e in entries] == [
         "deps/libserde-0123456789abcdef.rlib", "build/serde-0123456789abcdef", ".fingerprint/serde-fedcba9876543210"]
     into = tmp_path / "smoke" / "debug"
@@ -394,7 +394,7 @@ def test_the_smoke_target_is_seeded_once_and_only_with_room(monkeypatch: Any, tm
 
     monkeypatch.setenv("CARGO_TARGET_DIR", str(tmp_path / "target"))
     _debug(tmp_path)
-    meta = json.dumps({"packages": [{"name": "askhava-core", "targets": [{"name": "askhava_core"}, {"name": "message_log"}]}]})
+    meta = json.dumps({"packages": [{"name": "laftly-core", "targets": [{"name": "laftly_core"}, {"name": "message_log"}]}]})
     env = ge.GitHubEnv(tmp_path, [], tmp_path, repo="o/r", starter="actions", runner_sha="x",
                        run=lambda a, i, c: (0, meta, "") if a[:2] == ["cargo", "metadata"] else (0, "", ""))
     usage = shutil.disk_usage(tmp_path)

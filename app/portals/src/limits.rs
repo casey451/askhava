@@ -5,7 +5,7 @@
 //! Every limit runs through `intake::api::admit` (one atomic counter per bucket, narrowest
 //! first, except that a sign-in link request counts its IP first (SEC-004); one High alert per
 //! scope and window on the first refusal). The client IP is the one
-//! `core::api::ClientIpPolicy::client_ip` reads: the edge header `ASKHAVA_CLIENT_IP_HEADER` names,
+//! `core::api::ClientIpPolicy::client_ip` reads: the edge header `LAFTLY_CLIENT_IP_HEADER` names,
 //! `CF-Connecting-IP` only on a proxied hostname from Cloudflare's ranges, never
 //! `X-Forwarded-For` (SEC-040). These limits sit in front of T272's per-member link cap and
 //! per-link code-try cap in `business_auth.rs` and count requests, never links or tries (D-1837).
@@ -18,8 +18,8 @@
 
 use std::net::{IpAddr, Ipv6Addr};
 
-use askhava_intake::api::{Admission, Key, Limit, LimitError, admit, admit_with};
 use jiff::Timestamp;
+use laftly_intake::api::{Admission, Key, Limit, LimitError, admit, admit_with};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 

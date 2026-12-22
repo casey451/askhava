@@ -36,11 +36,11 @@
 use std::pin::Pin;
 use std::sync::{Arc, LazyLock};
 
-use askhava_adapters::api::SmsAdapter;
-use askhava_core::api::{Claimed, Clock, HandlerError, NewTask, Registry, TaskError, enqueue};
-use askhava_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
-use askhava_privacy::api::{Field, Purpose, Reader, Vault, VaultError, read_contact};
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::SmsAdapter;
+use laftly_core::api::{Claimed, Clock, HandlerError, NewTask, Registry, TaskError, enqueue};
+use laftly_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
+use laftly_privacy::api::{Field, Purpose, Reader, Vault, VaultError, read_contact};
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::json;
 use sqlx::types::Uuid;
@@ -695,7 +695,7 @@ fn send_task(run_at: Timestamp) -> NewTask {
 /// # Errors
 /// [`TaskError::Db`] when the schedule cannot be checked or seeded.
 pub async fn ensure_send_due(db: &mut PgConnection, now: Timestamp) -> Result<(), TaskError> {
-    askhava_core::api::enqueue_if_idle(db, &send_task(now)).await
+    laftly_core::api::enqueue_if_idle(db, &send_task(now)).await
 }
 
 /// TXT-014, L-2235: check the audience before any homeowner vault read.

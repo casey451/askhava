@@ -6,18 +6,18 @@
 //! "Cards and quotes" member's, never a phone waiting for approval) and whose `to` is the email
 //! list as before; an email-only business, or the switch off, gets an empty `texts`.
 
-use askhava_businesses::api::{
-    Acting, NoticeChannel, Roles, add_member, add_owner, create, set_notice_channel,
-};
-use askhava_core::api::{Claimed, Guarded};
-use askhava_jobs::api::{JobStatus, move_to};
-use askhava_messaging::api::{
-    Audience, BusinessEligibility, file_business_eligibility, switch_off, switch_on,
-};
-use askhava_ops::api::Actor;
-use askhava_picks::api::{BUSINESS_NOTICE_KIND, ConfirmSettings, run_pick_notice};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_businesses::api::{
+    Acting, NoticeChannel, Roles, add_member, add_owner, create, set_notice_channel,
+};
+use laftly_core::api::{Claimed, Guarded};
+use laftly_jobs::api::{JobStatus, move_to};
+use laftly_messaging::api::{
+    Audience, BusinessEligibility, file_business_eligibility, switch_off, switch_on,
+};
+use laftly_ops::api::Actor;
+use laftly_picks::api::{BUSINESS_NOTICE_KIND, ConfirmSettings, run_pick_notice};
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -95,7 +95,7 @@ async fn switch_texting_on(db: &mut PgConnection) {
 /// the queued notice's payload.
 async fn notice(pool: &PgPool, business: Uuid) -> Value {
     let mut db = pool.acquire().await.expect("conn");
-    let job = askhava_jobs::api::create(&mut db, at(), false, Actor::System)
+    let job = laftly_jobs::api::create(&mut db, at(), false, Actor::System)
         .await
         .expect("job");
     for step in [
@@ -148,7 +148,7 @@ async fn both_business(db: &mut PgConnection, seed: u128) -> (Team, [Uuid; 3]) {
 
 /// TXT-035, BIZ-037, D-6764: switch on and both chosen, `texts` lists the owner's and the
 /// billing member's approved phones only, and `to` stays the email list.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn switch_on_and_both_texts_owner_and_billing_phones(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     switch_texting_on(&mut db).await;
@@ -165,7 +165,7 @@ async fn switch_on_and_both_texts_owner_and_billing_phones(pool: PgPool) {
 }
 
 /// TXT-035, BIZ-036, D-6764: the same business with the stored switch off gets no text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn switch_off_gives_empty_texts(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     switch_texting_on(&mut db).await;
@@ -179,7 +179,7 @@ async fn switch_off_gives_empty_texts(pool: PgPool) {
 }
 
 /// BIZ-036, D-6764: an email-only business with approved phones gets no text, switch on.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn email_only_business_gives_empty_texts(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     switch_texting_on(&mut db).await;

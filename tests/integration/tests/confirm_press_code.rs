@@ -15,36 +15,6 @@ use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_adapters::api::{
-    AdapterError, AdapterMode, Charge, CodeChannel, IdempotencyKey, IntentMetadata, PaymentIntent,
-    PaymentsAdapter, VerifyAdapter,
-};
-use askhava_businesses::api::{Checks, Event, add_owner, apply};
-use askhava_core::api::{ClientIpPolicy, Guarded, MIGRATOR, ManualClock, SystemClock};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{Answer as TextAnswer, TextIn, receive_text, record_answer};
-use askhava_jobs::api::{JobStatus, create, move_to, record_job_facts};
-use askhava_licensing::api::{
-    ClassMap, DailyCheck, Holder, Job, LicenseKind, arizona_day, check_license, import_roc_list,
-};
-use askhava_ops::api::Actor;
-use askhava_payments::api::{
-    AUTHORIZATION_TEXT, BusinessId, IntentStripe, Releasable, ReleaseError, ReleaseSink,
-    StripeAccount, StripeWebhook, accept_authorization, ensure_customer, fee_terms_in_force,
-};
-use askhava_picks::api::{HoldAsk, PagePick, page_pick};
-use askhava_portals::api::{
-    ActionKind, ActionTarget, ApprovalSecret, CodeAddress, CodeCheck, CodeFuture, CodeSent, CodeTo,
-    ConfirmCodes, ConfirmRoute, ConfirmSettings, CookieJar, PortalsError, PressCodes,
-    SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SecretAnswer, SignIn, SignInAddress, SignInMail,
-    confirm_routes_with, csrf_token, ensure_pre_session, fresh_code_needed, mint_action_link,
-    signin_post, signin_request, use_action_link,
-};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::{
-    CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, Submitted, parse_quote,
-    send_cards, submit_quote,
-};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -53,6 +23,36 @@ use axum::routing::post;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{
+    AdapterError, AdapterMode, Charge, CodeChannel, IdempotencyKey, IntentMetadata, PaymentIntent,
+    PaymentsAdapter, VerifyAdapter,
+};
+use laftly_businesses::api::{Checks, Event, add_owner, apply};
+use laftly_core::api::{ClientIpPolicy, Guarded, MIGRATOR, ManualClock, SystemClock};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{Answer as TextAnswer, TextIn, receive_text, record_answer};
+use laftly_jobs::api::{JobStatus, create, move_to, record_job_facts};
+use laftly_licensing::api::{
+    ClassMap, DailyCheck, Holder, Job, LicenseKind, arizona_day, check_license, import_roc_list,
+};
+use laftly_ops::api::Actor;
+use laftly_payments::api::{
+    AUTHORIZATION_TEXT, BusinessId, IntentStripe, Releasable, ReleaseError, ReleaseSink,
+    StripeAccount, StripeWebhook, accept_authorization, ensure_customer, fee_terms_in_force,
+};
+use laftly_picks::api::{HoldAsk, PagePick, page_pick};
+use laftly_portals::api::{
+    ActionKind, ActionTarget, ApprovalSecret, CodeAddress, CodeCheck, CodeFuture, CodeSent, CodeTo,
+    ConfirmCodes, ConfirmRoute, ConfirmSettings, CookieJar, PortalsError, PressCodes,
+    SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SecretAnswer, SignIn, SignInAddress, SignInMail,
+    confirm_routes_with, csrf_token, ensure_pre_session, fresh_code_needed, mint_action_link,
+    signin_post, signin_request, use_action_link,
+};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::{
+    CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, Submitted, parse_quote,
+    send_cards, submit_quote,
+};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -410,7 +410,7 @@ async fn signed_in(pool: &PgPool, to: SignInAddress) -> CookieJar {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x41), &key(0x42), &url).expect("vault")
 }
 
@@ -472,7 +472,7 @@ fn card(business: Uuid) -> (CardJob, CardBusiness) {
     };
     let to = CardBusiness {
         id: business,
-        status: askhava_businesses::api::AccountStatus::Active,
+        status: laftly_businesses::api::AccountStatus::Active,
         verified: true,
         towns: BTreeSet::from(["lake_havasu_city".to_owned()]),
         ticked: BTreeSet::from([("hvac_repair".to_owned(), "AC not cooling".to_owned())]),
@@ -493,7 +493,7 @@ async fn quoted(pool: &PgPool, business: Uuid) -> Uuid {
     let job = create(&mut db, now(), false, Actor::System)
         .await
         .expect("job");
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     let types = ["AC not cooling".to_owned()];
@@ -569,7 +569,7 @@ async fn eligible(db: &mut PgConnection, business: Uuid, now: Timestamp) {
 async fn picked(pool: &PgPool) -> Picked {
     let (secret, mailbox) = (SecretString::from(ID_SECRET), Uuid::new_v4());
     let mut db = pool.acquire().await.expect("db");
-    let business = askhava_businesses::api::create(&mut db, false, now()).await;
+    let business = laftly_businesses::api::create(&mut db, false, now()).await;
     let business = business.expect("business");
     let owner = add_owner(&mut db, business, mailbox, now())
         .await
@@ -729,7 +729,7 @@ async fn td_sec_82_quote_and_hold_links_act_by_the_link_alone(pool: PgPool) {
     let p = picked(&pool).await;
     shared(&pool, &p).await;
     let hold = Some(HoldAsk {
-        by: askhava_businesses::api::Roles::BOTH,
+        by: laftly_businesses::api::Roles::BOTH,
         emergency: false,
         held: false,
         away_delayed: false,

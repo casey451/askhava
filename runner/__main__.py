@@ -167,7 +167,7 @@ def now_utc() -> datetime:
 
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
-    ap = argparse.ArgumentParser(prog="python3 -m runner", description="One Ask Hava runner cycle.")
+    ap = argparse.ArgumentParser(prog="python3 -m runner", description="One Laftly runner cycle.")
     ap.add_argument("--session")
     ap.add_argument("--after", action="store_true")
     ap.add_argument("--renew", action="store_true")

@@ -11,20 +11,6 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use askhava_businesses::api::{
-    Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
-    set_job_types, set_towns, welcome_sent,
-};
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::{Environment, ManualClock};
-use askhava_intake::api::rules::{CONSENT_TEMPLATE, Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{
-    CARD_SHOWN_TEMPLATE, HOW_SOON_TEMPLATE, TextIn, ZIP_AGAIN_TEMPLATE, ZIP_QUESTION_TEMPLATE,
-    restart_after_start,
-};
-use askhava_licensing::api::import_city_list;
-use askhava_ops::api::Actor;
-use askhava_privacy::api::Vault;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use base64::Engine as _;
@@ -33,6 +19,20 @@ use hmac::{Hmac, KeyInit, Mac};
 use inbound_text::{INBOUND_PATH, Webhooks, routes};
 use jiff::civil::date;
 use jiff::{SignedDuration, Timestamp};
+use laftly_businesses::api::{
+    Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
+    set_job_types, set_towns, welcome_sent,
+};
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::{Environment, ManualClock};
+use laftly_intake::api::rules::{CONSENT_TEMPLATE, Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{
+    CARD_SHOWN_TEMPLATE, HOW_SOON_TEMPLATE, TextIn, ZIP_AGAIN_TEMPLATE, ZIP_QUESTION_TEMPLATE,
+    restart_after_start,
+};
+use laftly_licensing::api::import_city_list;
+use laftly_ops::api::Actor;
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use sha1::Sha1;
 use sqlx::PgPool;
@@ -68,7 +68,7 @@ fn at(minute: i64) -> Timestamp {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x69), &key(0x96), &url).expect("vault")
 }
 
@@ -208,7 +208,7 @@ async fn stop_start(pool: &PgPool, words: &[&str]) -> (Uuid, i64) {
 /// TD-INT-51 (CON-031, CON-015, INT-043): STOP then START while her request waits on its ZIP
 /// gets the consent text then the ZIP question once more; a resent START queues nothing more;
 /// START writes no row, so a later unusable ZIP reply still gets its one re-ask.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_51_start_at_the_zip_step_resends_consent_then_the_zip_question(pool: PgPool) {
     let (start, before) = stop_start(&pool, &[DOOR]).await;
     let mut want = vec![CONSENT_TEMPLATE, ZIP_QUESTION_TEMPLATE];
@@ -230,7 +230,7 @@ async fn td_int_51_start_at_the_zip_step_resends_consent_then_the_zip_question(p
 
 /// TD-INT-51 (CON-031, INT-043, INT-030): at the "How soon?" step, START gets the consent text
 /// then "How soon?" again, with no row written.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_51_start_at_how_soon_asks_it_again(pool: PgPool) {
     business(&pool).await;
     let (start, before) = stop_start(&pool, &[DOOR, "86403"]).await;
@@ -242,7 +242,7 @@ async fn td_int_51_start_at_how_soon_asks_it_again(pool: PgPool) {
 }
 
 /// TD-INT-51 (INT-005, CON-001): a request waiting for SAFE gets only the consent text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_51_start_while_waiting_for_safe_gets_only_the_consent_text(pool: PgPool) {
     let (start, _) = stop_start(&pool, &["I smell gas by my water heater"]).await;
     assert_eq!(queued(&pool, start).await, [CONSENT_TEMPLATE]);
@@ -280,7 +280,7 @@ async fn replay(pool: &PgPool, start: Uuid) {
 
 /// TD-INT-51 (CON-031, D-5148): a replayed START row finds its consent text queued, so the ZIP
 /// question is not queued a second time.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_51_a_replayed_start_row_queues_no_second_question(pool: PgPool) {
     let (start, _) = stop_start(&pool, &[DOOR]).await;
     replay(&pool, start).await;
@@ -291,7 +291,7 @@ async fn td_int_51_a_replayed_start_row_queues_no_second_question(pool: PgPool) 
 
 /// TD-INT-51 (INT-037, INT-043, CON-001, D-5149): on the alarm path, before the INT-037 answer
 /// and with no ZIP question yet, START gets only the consent text and writes no row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_51_start_on_the_alarm_path_gets_only_the_consent_text(pool: PgPool) {
     let (start, before) = stop_start(&pool, &["my smoke alarm is beeping"]).await;
     assert_eq!(queued(&pool, start).await, [CONSENT_TEMPLATE]);
@@ -303,7 +303,7 @@ async fn td_int_51_start_on_the_alarm_path_gets_only_the_consent_text(pool: PgPo
 /// (under the START inbox row) then the card text again (under the card's own subject); the
 /// resent START and a replay of its row past the MessageSid check (the consent row already
 /// queued, D-5149) show nothing more.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_51_start_with_a_shown_card_shows_it_again(pool: PgPool) {
     business(&pool).await;
     let words = [DOOR, "86403", "2", "door repair", "1", "not sure"];
@@ -390,12 +390,12 @@ async fn start_during_close(pool: &PgPool, replace: bool) {
     assert_eq!(counts, (0, 1, 1, i64::from(replace)));
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn start_does_not_restart_a_request_closed_while_waiting(pool: PgPool) {
     start_during_close(&pool, false).await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn start_never_answers_a_replacement_while_waiting(pool: PgPool) {
     start_during_close(&pool, true).await;
 }

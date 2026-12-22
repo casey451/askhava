@@ -9,18 +9,6 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_businesses::api::{
-    Acting, Roles, add_member, add_owner, change_phone, create, link_phone, may_text,
-};
-use askhava_core::api::{MIGRATOR, SystemClock};
-use askhava_messaging::api::{Audience, BusinessEligibility, file_business_eligibility, switch_on};
-use askhava_portals::api::{
-    CookieJar, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn, SignInAddress, SignInMail,
-    csrf_token, ensure_pre_session, signin_post, signin_request,
-};
-use askhava_privacy::api::{Vault, mailbox_for};
-use askhava_server::business_contacts::ContactDirectory;
-use askhava_server::{RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{HeaderMap, Method, Request, header};
@@ -28,19 +16,31 @@ use axum::routing::post;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
+use laftly_businesses::api::{
+    Acting, Roles, add_member, add_owner, change_phone, create, link_phone, may_text,
+};
+use laftly_core::api::{MIGRATOR, SystemClock};
+use laftly_messaging::api::{Audience, BusinessEligibility, file_business_eligibility, switch_on};
+use laftly_portals::api::{
+    CookieJar, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn, SignInAddress, SignInMail,
+    csrf_token, ensure_pre_session, signin_post, signin_request,
+};
+use laftly_privacy::api::{Vault, mailbox_for};
+use laftly_server::business_contacts::ContactDirectory;
+use laftly_server::{RouterParts, build_router};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const TEXTS: &str = "/b/texts";
 const BOX: &str = "name=\"consent\"";
 const CHANGED: &str = "number while you had this page open.";
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x52), &key(0x62), &url).expect("vault")
 }
 
@@ -357,7 +357,7 @@ async fn td_con_35_texting_off_shows_no_box_and_stores_nothing(pool: PgPool) {
         !may(&pool, business, *line).await,
         "nothing stored while texting is off"
     );
-    let brand = askhava_core::api::brand().display_name();
+    let brand = laftly_core::api::brand().display_name();
     let calls = format!("{brand} never places recorded or automated calls to you.");
     assert!(page.contains(&calls), "{page}");
 }
@@ -366,7 +366,7 @@ async fn td_con_35_texting_off_shows_no_box_and_stores_nothing(pool: PgPool) {
 /// their current permission. A prior version or removed member cannot consent.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn linked_phones_read_their_current_consents_together(pool: PgPool) {
-    use askhava_businesses::api::{
+    use laftly_businesses::api::{
         ConsentChannel, member_text_lines, record_consent_for, remove_member,
     };
     use sqlx::Connection;

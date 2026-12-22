@@ -1,13 +1,13 @@
-# Ask Hava trade knowledge file: boat_dock
+# Laftly trade knowledge file: boat_dock
 # Schema: foundation/schema.yaml (v2). Items marked [judgment] are not from a cited source;
-# [unverified] = could not confirm in an official source. Ask Hava never diagnoses, prices, recommends or supervises work.
+# [unverified] = could not confirm in an official source. Laftly never diagnoses, prices, recommends or supervises work.
 trade: boat_dock
 display_name: Boat & dock services
 summary: 'Boats and docks on and around Lake Havasu: boat engine and outboard/sterndrive repair, winterizing and
   tune-ups, trailer work, detailing and oxidation removal, upholstery, decontamination questions, boat lift repair,
   and dock repair or building. Dock work over the lake is regulated by several agencies (U.S. Army Corps of Engineers,
   BLM and/or Bureau of Reclamation for shoreline land, and Lake Havasu City for docks in its code), and most docks
-  and lifts are at marinas with their own rules [judgment]. Ask Hava never says which permit a job needs; it gathers
+  and lifts are at marinas with their own rules [judgment]. Laftly never says which permit a job needs; it gathers
   facts and sends a card.'
 job_types:
 - id: engine_repair
@@ -399,7 +399,7 @@ local_notes:
 - 'Who regulates dock work on Lake Havasu: U.S. Army Corps of Engineers (Section 10 for any structure in or over
   the water); Bureau of Land Management Lake Havasu Field Office and/or Bureau of Reclamation for shoreline land;
   Lake Havasu City Development Services for docks under city code 12.08.100; marina or concession rules on top of
-  that. Ask Hava does not tell homeowners which permit they need. Sources: U.S. Army Corps of Engineers, Los Angeles
+  that. Laftly does not tell homeowners which permit they need. Sources: U.S. Army Corps of Engineers, Los Angeles
   District Regulatory Program (Section 10 Rivers and Harbors Act, 33 U.S.C. 403) - https://www.spl.usace.army.mil/Missions/Regulatory/
   ; BLM Lake Havasu Field Office [number removed, see source]) and 2009 Federal Register supplementary rules for the Lake Havasu
   shoreline - https://www.blm.gov/office/lake-havasu-field-office ; Lake Havasu City Code 12.08.100 Commercial Dock

@@ -26,36 +26,6 @@ use std::net::IpAddr;
 use std::sync::Arc;
 
 use crate::inbound_text::answer_words;
-use askhava_adapters::api::{
-    CodeChannel, IdempotencyKey, LocalStorage, TwilioConfig, TwilioVerify, VerifyAdapter,
-    twilio_clients,
-};
-use askhava_businesses::api::{homeowner_texting_number, public_names};
-use askhava_core::api::{Clock, Environment, IdSecret, Settings, SystemClock};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{
-    AiPick, ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, HandOff, IntakeError,
-    PagePhotoAction, PagePhotoPost, PageReply, PageRetry, PageUpload, RawReply, SharedAi, TextIn,
-    WebTurn, apply_page, chat_contact, chat_raw_message, check_code, check_code_replay_pooled,
-    hides_as_address, list_ask, lock_chat_page, name_address_open, open_request_jobs, overdue_page,
-    page_handing_off, page_retry, read_page, send_code_pooled, web_dispatch_rendered_with_number,
-    web_dispatch_with_secret, web_photo_turn,
-};
-use askhava_messaging::api::{SendingNumber, detect_opt_out};
-use askhava_portals::api::{
-    CookieJar, SecurityEvent, SecurityEventKind, WebSecurity, admit_security_event, csrf_matches,
-    csrf_token, ensure_pre_session, no_store, record_security_event, refuse_cross_site,
-    security_event_client,
-};
-use askhava_privacy::api::{
-    CommonWords, DEFAULT_MIN_SHORT_SIDE, InboundWords, Known, MAX_PHOTO_BYTES, NameMemory,
-    PhotoSeal, PhotoTaken, Vault, VaultError, read_inbound_for, scrub, take_upload,
-};
-use askhava_quotes::api::quoted_prices;
-use askhava_site::api::{
-    ChatClientIp, ChatCsrf, ChatKeys, ChatRead, CheckedPhotoPost, HOME_PATH, OLD_CATEGORIES_PATH,
-    OLD_EVENTS_PATH, REQUEST_PATH, REQUEST_PHOTOS, chat_photo_fixture,
-};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::{DefaultBodyLimit, FromRequest, Multipart, Request, State};
@@ -64,6 +34,36 @@ use axum::middleware::{Next, from_fn, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
 use axum::routing::MethodRouter;
 use jiff::Timestamp;
+use laftly_adapters::api::{
+    CodeChannel, IdempotencyKey, LocalStorage, TwilioConfig, TwilioVerify, VerifyAdapter,
+    twilio_clients,
+};
+use laftly_businesses::api::{homeowner_texting_number, public_names};
+use laftly_core::api::{Clock, Environment, IdSecret, Settings, SystemClock};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{
+    AiPick, ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, HandOff, IntakeError,
+    PagePhotoAction, PagePhotoPost, PageReply, PageRetry, PageUpload, RawReply, SharedAi, TextIn,
+    WebTurn, apply_page, chat_contact, chat_raw_message, check_code, check_code_replay_pooled,
+    hides_as_address, list_ask, lock_chat_page, name_address_open, open_request_jobs, overdue_page,
+    page_handing_off, page_retry, read_page, send_code_pooled, web_dispatch_rendered_with_number,
+    web_dispatch_with_secret, web_photo_turn,
+};
+use laftly_messaging::api::{SendingNumber, detect_opt_out};
+use laftly_portals::api::{
+    CookieJar, SecurityEvent, SecurityEventKind, WebSecurity, admit_security_event, csrf_matches,
+    csrf_token, ensure_pre_session, no_store, record_security_event, refuse_cross_site,
+    security_event_client,
+};
+use laftly_privacy::api::{
+    CommonWords, DEFAULT_MIN_SHORT_SIDE, InboundWords, Known, MAX_PHOTO_BYTES, NameMemory,
+    PhotoSeal, PhotoTaken, Vault, VaultError, read_inbound_for, scrub, take_upload,
+};
+use laftly_quotes::api::quoted_prices;
+use laftly_site::api::{
+    ChatClientIp, ChatCsrf, ChatKeys, ChatRead, CheckedPhotoPost, HOME_PATH, OLD_CATEGORIES_PATH,
+    OLD_EVENTS_PATH, REQUEST_PATH, REQUEST_PHOTOS, chat_photo_fixture,
+};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::postgres::PgConnection;
 use sqlx::types::Uuid;
@@ -73,7 +73,7 @@ use sqlx::{Connection, PgPool};
 const FORM_LIMIT: usize = 64 * 1024;
 
 /// D-3144, D-4044: T103's code step over Twilio Verify; the idempotency key is derived from the
-/// session's key with `ASKHAVA_ID_SECRET` (SEC-018). No `Debug` (R6).
+/// session's key with `LAFTLY_ID_SECRET` (SEC-018). No `Debug` (R6).
 pub struct ChatCodes {
     verify: TwilioVerify,
     secret: SecretString,
@@ -121,7 +121,7 @@ impl CodeStep for ChatCodes {
 }
 
 /// D-963, D-3144: the chat's code step: T103's calls over the vault and [`ChatCodes`], with
-/// `ASKHAVA_ID_SECRET`. No `Debug` (R6).
+/// `LAFTLY_ID_SECRET`. No `Debug` (R6).
 pub struct ChatParts {
     code: Option<ChatCodes>,
     vault: Option<Vault>,
@@ -623,7 +623,7 @@ pub fn scrubbed(raw: &str) -> String {
 }
 
 /// D-3144, D-3744: the chat's code-step keys from `settings` and `pairs`: the vault, the Verify
-/// client and `ASKHAVA_ID_SECRET`; `None` where the vault is not configured (dev and `Ci`), as
+/// client and `LAFTLY_ID_SECRET`; `None` where the vault is not configured (dev and `Ci`), as
 /// [`crate::pick_code_keys`] does.
 ///
 /// # Errors
@@ -639,9 +639,9 @@ where
     };
     let secret = pairs
         .iter()
-        .find(|(k, v)| k == "ASKHAVA_ID_SECRET" && !v.trim().is_empty())
+        .find(|(k, v)| k == "LAFTLY_ID_SECRET" && !v.trim().is_empty())
         .map(|(_, v)| SecretString::from(v.trim().to_owned()))
-        .ok_or_else(|| io::Error::other("missing ASKHAVA_ID_SECRET"))?;
+        .ok_or_else(|| io::Error::other("missing LAFTLY_ID_SECRET"))?;
     IdSecret::new(1, secret.clone()).map_err(io::Error::other)?;
     let photos = chat_photo_store(settings, &pairs, &secret)?;
     let twilio = TwilioConfig::from_settings(settings, pairs).map_err(io::Error::other)?;
@@ -663,7 +663,7 @@ where
     }))
 }
 
-/// PRIV-025, D-6714: the chat's photo store from the `VAULT_KEY` and `ASKHAVA_STORAGE_BASE_URL`
+/// PRIV-025, D-6714: the chat's photo store from the `VAULT_KEY` and `LAFTLY_STORAGE_BASE_URL`
 /// the homeowner page's [`crate::homeowner_portal::photo_parts`] also reads; `None`, so the
 /// mounted upload fails closed, when either is absent.
 fn chat_photo_store(
@@ -680,10 +680,10 @@ fn chat_photo_store(
     let (Some(key), Some(base)) = (value("VAULT_KEY"), value(STORAGE_BASE_URL)) else {
         return Ok(None);
     };
-    askhava_core::api::check_base_url(settings.environment(), STORAGE_BASE_URL, &base)
+    laftly_core::api::check_base_url(settings.environment(), STORAGE_BASE_URL, &base)
         .map_err(io::Error::other)?;
     let storage = LocalStorage::new(&base)
-        .map_err(|_| io::Error::other("invalid ASKHAVA_STORAGE_BASE_URL"))?;
+        .map_err(|_| io::Error::other("invalid LAFTLY_STORAGE_BASE_URL"))?;
     let seal = PhotoSeal::new(&SecretString::from(key)).map_err(io::Error::other)?;
     Ok(Some(ChatPhotoStore {
         seal,
@@ -693,7 +693,7 @@ fn chat_photo_store(
 }
 
 /// The storage base URL key, as [`crate::homeowner_portal::photo_parts`] names it.
-const STORAGE_BASE_URL: &str = "ASKHAVA_STORAGE_BASE_URL";
+const STORAGE_BASE_URL: &str = "LAFTLY_STORAGE_BASE_URL";
 
 /// SEC-042, SEC-048, SEC-034, D-3882: `chat` behind the token check, `no-store` and the
 /// cross-site refusal (outermost), recording refusals over `pool`. D-6651: the mounted photo
@@ -928,7 +928,7 @@ async fn refuse(pool: &PgPool, ip: IpAddr, headers: &HeaderMap, route: &'static 
 #[cfg(test)]
 mod tests {
     //! PRIV-025, D-6714: [`chat_keys`] builds the chat's photo store exactly when both
-    //! `VAULT_KEY` and `ASKHAVA_STORAGE_BASE_URL` are set.
+    //! `VAULT_KEY` and `LAFTLY_STORAGE_BASE_URL` are set.
 
     use super::*;
     use base64::Engine;
@@ -938,29 +938,26 @@ mod tests {
     fn pairs(vault: bool, storage: bool) -> Vec<(String, String)> {
         let key = |b: u8| format!("1:{}", STANDARD.encode([b; 32]));
         let mut pairs = vec![
-            ("ASKHAVA_APP_ENV", "dev".to_owned()),
+            ("LAFTLY_APP_ENV", "dev".to_owned()),
             (
-                "ASKHAVA_DATABASE_URL",
+                "LAFTLY_DATABASE_URL",
                 "postgres://fake@127.0.0.1:1/none".to_owned(),
             ),
             (
-                "ASKHAVA_ID_SECRET",
+                "LAFTLY_ID_SECRET",
                 "fake-id-secret-0123456789abcdef0123456789".to_owned(),
             ),
+            ("LAFTLY_TWILIO_ACCOUNT_SID", format!("AC{}", "0".repeat(32))),
             (
-                "ASKHAVA_TWILIO_ACCOUNT_SID",
-                format!("AC{}", "0".repeat(32)),
-            ),
-            (
-                "ASKHAVA_TWILIO_AUTH_TOKEN",
+                "LAFTLY_TWILIO_AUTH_TOKEN",
                 "fake_twilio_auth_token".to_owned(),
             ),
             (
-                "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+                "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
                 format!("VA{}1", "0".repeat(31)),
             ),
-            ("ASKHAVA_MASKED_POOL_SIZE", "1".to_owned()),
-            ("ASKHAVA_MASKED_NUMBERS", "+15005550100".to_owned()),
+            ("LAFTLY_MASKED_POOL_SIZE", "1".to_owned()),
+            ("LAFTLY_MASKED_NUMBERS", "+15005550100".to_owned()),
         ];
         if vault {
             pairs.push(("VAULT_KEY", key(0x49)));
@@ -969,7 +966,7 @@ mod tests {
         if storage {
             pairs.push((
                 STORAGE_BASE_URL,
-                "file:///nonexistent/askhava-fake".to_owned(),
+                "file:///nonexistent/laftly-fake".to_owned(),
             ));
         }
         pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()

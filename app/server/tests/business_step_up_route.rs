@@ -11,17 +11,6 @@
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_businesses::api::{
-    Acting, Roles, TeamMember, add_member, add_owner, create, members, record_session_step_up,
-};
-use askhava_core::api::{MIGRATOR, SystemClock};
-use askhava_portals::api::{
-    BILLING_ROUTE, CookieJar, FEE_LIMIT_ROUTE, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE,
-    SignIn, SignInAddress, SignInMail, TEAM_REMOVE_ROUTE, TEAM_ROLE_ROUTE, csrf_token,
-    current_session, ensure_pre_session, signin_post, signin_request,
-};
-use askhava_privacy::api::{Vault, mailbox_for};
-use askhava_server::{Hooks, RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -30,18 +19,29 @@ use axum::routing::post;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_businesses::api::{
+    Acting, Roles, TeamMember, add_member, add_owner, create, members, record_session_step_up,
+};
+use laftly_core::api::{MIGRATOR, SystemClock};
+use laftly_portals::api::{
+    BILLING_ROUTE, CookieJar, FEE_LIMIT_ROUTE, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE,
+    SignIn, SignInAddress, SignInMail, TEAM_REMOVE_ROUTE, TEAM_ROLE_ROUTE, csrf_token,
+    current_session, ensure_pre_session, signin_post, signin_request,
+};
+use laftly_privacy::api::{Vault, mailbox_for};
+use laftly_server::{Hooks, RouterParts, build_router};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const ASKED: &str = "/b/step-up?return=%2Fb";
 const NOT_FOUND: &str = "We can't find that page";
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x52), &key(0x62), &url).expect("vault")
 }
 

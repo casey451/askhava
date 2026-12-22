@@ -15,45 +15,6 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_adapters::api::{
-    AdapterError, AdapterMode, Charge, IdempotencyKey, IntentMetadata, MaskedPool, PaymentIntent,
-    PaymentsAdapter, TwilioConfig,
-};
-use askhava_businesses::api::{
-    AccountStatus, Checks, Event, PauseReason, SignUpForm, add_owner, apply, sign_up,
-};
-use askhava_core::api::{
-    Claimed, ClientIpPolicy, Guarded, MIGRATOR, ManualClock, Settings, SystemClock, WorkerId, claim,
-};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{Answer, TextIn, receive_text, record_answer};
-use askhava_jobs::api::{JobStatus, TEXT_KIND, create, current, move_to, record_job_facts};
-use askhava_licensing::api::{
-    CityListStanding, ClassMap, DailyCheck, Holder, Job, LicenseKind, arizona_day, check_license,
-    import_roc_list,
-};
-use askhava_ops::api::{Actor, Switch, set_switch};
-use askhava_payments::api::{
-    AUTHORIZATION_TEXT, BusinessId, FeeJob, FeeMode, FeeQuote, IntentStripe, PeriodJob,
-    RecurringCap, Service, StripeAccount, StripeWebhook, VisitTier, accept_authorization,
-    end_pick_intent, ensure_customer, fee_at_pick, fee_terms_in_force,
-};
-use askhava_picks::api::{
-    ConfirmSettings as Window, INACTIVE_TEMPLATE, PagePick, cant_take_job, notice_sent, page_pick,
-    pick_numbers,
-};
-use askhava_portals::api::{
-    ApprovalSecret, ConfirmFee, ConfirmRoute, ConfirmSettings, ConfirmedPick, CookieJar,
-    PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SecretAnswer, SignIn, SignInAddress, SignInMail,
-    confirm_routes, csrf_token, decide_at_confirm, ensure_pre_session, security_headers,
-    signin_post, signin_request,
-};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::{
-    CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, Submitted, parse_quote,
-    send_cards, submit_quote,
-};
-use askhava_server::release_sink::PickReleaser;
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -63,12 +24,51 @@ use axum::routing::post;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{
+    AdapterError, AdapterMode, Charge, IdempotencyKey, IntentMetadata, MaskedPool, PaymentIntent,
+    PaymentsAdapter, TwilioConfig,
+};
+use laftly_businesses::api::{
+    AccountStatus, Checks, Event, PauseReason, SignUpForm, add_owner, apply, sign_up,
+};
+use laftly_core::api::{
+    Claimed, ClientIpPolicy, Guarded, MIGRATOR, ManualClock, Settings, SystemClock, WorkerId, claim,
+};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{Answer, TextIn, receive_text, record_answer};
+use laftly_jobs::api::{JobStatus, TEXT_KIND, create, current, move_to, record_job_facts};
+use laftly_licensing::api::{
+    CityListStanding, ClassMap, DailyCheck, Holder, Job, LicenseKind, arizona_day, check_license,
+    import_roc_list,
+};
+use laftly_ops::api::{Actor, Switch, set_switch};
+use laftly_payments::api::{
+    AUTHORIZATION_TEXT, BusinessId, FeeJob, FeeMode, FeeQuote, IntentStripe, PeriodJob,
+    RecurringCap, Service, StripeAccount, StripeWebhook, VisitTier, accept_authorization,
+    end_pick_intent, ensure_customer, fee_at_pick, fee_terms_in_force,
+};
+use laftly_picks::api::{
+    ConfirmSettings as Window, INACTIVE_TEMPLATE, PagePick, cant_take_job, notice_sent, page_pick,
+    pick_numbers,
+};
+use laftly_portals::api::{
+    ApprovalSecret, ConfirmFee, ConfirmRoute, ConfirmSettings, ConfirmedPick, CookieJar,
+    PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SecretAnswer, SignIn, SignInAddress, SignInMail,
+    confirm_routes, csrf_token, decide_at_confirm, ensure_pre_session, security_headers,
+    signin_post, signin_request,
+};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::{
+    CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, Submitted, parse_quote,
+    send_cards, submit_quote,
+};
+use laftly_server::release_sink::PickReleaser;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const ID_SECRET: &str = "test-only-id-secret-not-a-real-key-t664";
 
 fn now() -> Timestamp {
@@ -77,25 +77,25 @@ fn now() -> Timestamp {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x61), &key(0x62), &url).expect("vault")
 }
 
 fn masked() -> MaskedPool {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -468,7 +468,7 @@ async fn quoted(pool: &PgPool, business: Uuid, handyman: bool) -> Uuid {
     let job = create(&mut db, now(), false, Actor::System)
         .await
         .expect("job");
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     let types = [job_type.to_owned()];
@@ -533,7 +533,7 @@ async fn new_business(pool: &PgPool, signup: bool, mailbox: Uuid) -> Uuid {
         up.expect("signed up").business
     } else {
         let mut db = pool.acquire().await.expect("db");
-        let made = askhava_businesses::api::create(&mut db, false, now()).await;
+        let made = laftly_businesses::api::create(&mut db, false, now()).await;
         made.expect("business")
     }
 }

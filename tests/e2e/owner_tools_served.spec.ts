@@ -73,6 +73,6 @@ test("TD-SEC-47: the owner refunds a charge once, reads its audit row and marks 
   const health = await page.goto(`${keyedUrl()}/owner/health`);
   expect(health?.status()).toBe(200);
   const secrets = page.getByRole("region", { name: "Required secrets" });
-  await expect(secrets.getByRole("row").filter({ hasText: "ASKHAVA_STRIPE_SECRET_KEY" })).toContainText("Yes");
+  await expect(secrets.getByRole("row").filter({ hasText: "LAFTLY_STRIPE_SECRET_KEY" })).toContainText("Yes");
   expect(await page.content()).not.toMatch(/sk_test_|whsec_/);
 });

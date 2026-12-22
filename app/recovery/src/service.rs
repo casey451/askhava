@@ -18,10 +18,10 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::Instant;
 
-use askhava_adapters::api::SmsSentLog;
-use askhava_ops::api::{NewAlert, Severity, raise_alert};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::SmsSentLog;
+use laftly_ops::api::{NewAlert, Severity, raise_alert};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};

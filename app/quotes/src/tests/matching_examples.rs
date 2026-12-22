@@ -8,12 +8,12 @@
 use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
-use askhava_businesses::api::AccountStatus;
-use askhava_catalog::api::{Catalog, parse};
-use askhava_licensing::api::{
+use jiff::Timestamp;
+use laftly_businesses::api::AccountStatus;
+use laftly_catalog::api::{Catalog, parse};
+use laftly_licensing::api::{
     Agency, CityListStanding, ClassMap, Holder, Job, LicenseKind, NoCardReason,
 };
-use jiff::Timestamp;
 use serde::Deserialize;
 use sqlx::types::Uuid;
 
@@ -247,7 +247,7 @@ type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;
 
 /// TD-LIC-02 (CARD-003): 50 qualified businesses get 50 recorded cards, one unqualified gets
 /// none, and a second run records nothing more (JOB-006).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_02_fifty_qualified_businesses_get_fifty_cards(mut db: Db) {
     let examples: Examples = serde_saphyr::from_str(EXAMPLES).expect("examples parse");
     let m01 = examples
@@ -280,7 +280,7 @@ async fn td_lic_02_fifty_qualified_businesses_get_fifty_cards(mut db: Db) {
 }
 
 /// D-1015: the app role can neither change nor delete a recorded card (postgres brain P5).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_app_role_cannot_change_or_delete_a_card(mut db: Db) {
     let examples: Examples = serde_saphyr::from_str(EXAMPLES).expect("examples parse");
     let m01 = examples
@@ -294,7 +294,7 @@ async fn the_app_role_cannot_change_or_delete_a_card(mut db: Db) {
     send_cards(&mut db, map(), job_id, &job, &[business(m01, 1)], now)
         .await
         .expect("send");
-    sqlx::query!("SET ROLE askhava_app")
+    sqlx::query!("SET ROLE laftly_app")
         .execute(&mut *db)
         .await
         .expect("role");

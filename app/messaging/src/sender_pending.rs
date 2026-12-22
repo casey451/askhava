@@ -7,7 +7,7 @@
 //! the caller's transaction: a digest another phone holds rolls back only the savepoint and is
 //! [`OutboxError::SenderTaken`], so the caller's transaction stays usable (PRIV-002).
 
-use askhava_privacy::api::{IndexPurpose, Vault, normalize_phone};
+use laftly_privacy::api::{IndexPurpose, Vault, normalize_phone};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 

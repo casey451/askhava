@@ -7,7 +7,7 @@
 //! and rows whose tail matches no listed form keep main's stop.
 
 use crate::rules::{AgeStop, age_stop};
-use askhava_privacy::api::{CommonWords, Known, NameMemory, scrub};
+use laftly_privacy::api::{CommonWords, Known, NameMemory, scrub};
 use secrecy::SecretString;
 
 const U13: Option<AgeStop> = Some(AgeStop::Under13);

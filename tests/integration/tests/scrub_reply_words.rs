@@ -6,8 +6,8 @@
 //! test fails when `messaging::api::PROVIDER_OPT_OUT_WORDS` or `RESUBSCRIBE_WORDS` gains a word the
 //! copy lacks. The other sources the copy names are private and are not checked by machine.
 
-use askhava_messaging::api::{PROVIDER_OPT_OUT_WORDS, RESUBSCRIBE_WORDS};
-use askhava_privacy::api::REPLY_WORDS;
+use laftly_messaging::api::{PROVIDER_OPT_OUT_WORDS, RESUBSCRIBE_WORDS};
+use laftly_privacy::api::REPLY_WORDS;
 
 /// TD-AI-31: every provider opt-out and resubscribe word is a reply word for the scrubber.
 #[test]

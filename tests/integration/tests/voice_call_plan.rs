@@ -12,16 +12,6 @@ use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 
-use askhava_adapters::api::{TwilioConfig, TwilioVoice, twilio_clients};
-use askhava_calls::api::{
-    Approval, AutomatedCall, CallGate, Conditions, SAFETY_KEY_PATH, SAFETY_RESULT_ACTION,
-    SAFETY_STATUS_PATH, SafetyCall, SafetyDialer, SafetyOutcome, SafetySwitch, automated_call_gate,
-    hangup_twiml, owner_bridge_twiml, place_safety_call, ring_owner,
-};
-use askhava_core::api::{Environment, ManualClock, Settings};
-use askhava_intake::api::rules::Settings as IntakeSettings;
-use askhava_ops::api::{ALERT_ACKNOWLEDGED_ACTION, NewAlert, Severity, raise_alert};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use base64::Engine as _;
@@ -29,6 +19,16 @@ use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use inbound_text::Webhooks;
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{TwilioConfig, TwilioVoice, twilio_clients};
+use laftly_calls::api::{
+    Approval, AutomatedCall, CallGate, Conditions, SAFETY_KEY_PATH, SAFETY_RESULT_ACTION,
+    SAFETY_STATUS_PATH, SafetyCall, SafetyDialer, SafetyOutcome, SafetySwitch, automated_call_gate,
+    hangup_twiml, owner_bridge_twiml, place_safety_call, ring_owner,
+};
+use laftly_core::api::{Environment, ManualClock, Settings};
+use laftly_intake::api::rules::Settings as IntakeSettings;
+use laftly_ops::api::{ALERT_ACKNOWLEDGED_ACTION, NewAlert, Severity, raise_alert};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
@@ -89,24 +89,24 @@ fn stand_in() -> StandIn {
 }
 
 /// The real voice client pointed at the stand-in, and the pool's first number.
-fn voice(port: u16) -> (TwilioVoice, askhava_adapters::api::PoolNumber) {
+fn voice(port: u16) -> (TwilioVoice, laftly_adapters::api::PoolNumber) {
     let base = format!("http://127.0.0.1:{port}/twilio");
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "ci"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "ci"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", TOKEN),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", TOKEN),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_NUMBERS", "+19285550110,+19285550111"),
-        ("ASKHAVA_MASKED_POOL_SIZE", "2"),
-        ("ASKHAVA_TWILIO_BASE_URL", &base),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", &base),
+        ("LAFTLY_MASKED_NUMBERS", "+19285550110,+19285550111"),
+        ("LAFTLY_MASKED_POOL_SIZE", "2"),
+        ("LAFTLY_TWILIO_BASE_URL", &base),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", &base),
     ]
     .iter()
     .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
@@ -119,7 +119,7 @@ fn voice(port: u16) -> (TwilioVoice, askhava_adapters::api::PoolNumber) {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x53), &key(0x63), &url).expect("vault")
 }
 
@@ -319,7 +319,7 @@ fn key_action(twiml: &str) -> String {
 /// with its absolute key action (a 9 posted to the very URL it names is taken) and asks for status and detection callbacks on the public base; a
 /// `human` result acknowledges the alert once and a repeat of every callback changes nothing; an
 /// unsigned callback is refused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_22_a_safety_call_carries_its_twiml_and_a_person_acknowledges_once(pool: PgPool) {
     assert_eq!(
         (voice_status::STATUS_PATH, voice_status::KEY_PATH),
@@ -364,7 +364,7 @@ async fn td_call_22_a_safety_call_carries_its_twiml_and_a_person_acknowledges_on
 /// TD-CALL-22 (OPS-028, D-2771): `answered` then `machine_end_beep` never acknowledges the alert,
 /// bare `machine_` and `machinery` log `unknown`; a later call's `no-answer` logs `nobody`, and
 /// none is decided twice.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_22_a_machine_or_nobody_never_acknowledges(pool: PgPool) {
     let fake = stand_in();
     let h = hooks(&pool);
@@ -419,7 +419,7 @@ async fn press(h: &Arc<Webhooks>, call: &SafetyCall, digits: &str) -> (StatusCod
 
 /// TD-CALL-22 (CALL-022, CON-035, D-2771): a 9 on the safety-key route lists her number and answers
 /// hang-up TwiML, a repeat changes nothing; another key lists nothing; a forged 9 is refused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_22_a_9_on_the_safety_key_route_lists_her_number(pool: PgPool) {
     let h = hooks(&pool);
     let mut db = pool.acquire().await.expect("connection");
@@ -463,7 +463,7 @@ async fn td_call_22_a_9_on_the_safety_key_route_lists_her_number(pool: PgPool) {
 
 /// TD-CALL-22 (OPS-028, CALL-006, D-2762): the owner bridge carries `owner_bridge_twiml` inline, so
 /// her number sits in no URL, and its callbacks change nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_22_the_owner_bridge_carries_its_twiml_inline(pool: PgPool) {
     let fake = stand_in();
     let (voice, from) = voice(fake.1);
@@ -471,7 +471,7 @@ async fn td_call_22_the_owner_bridge_carries_its_twiml_inline(pool: PgPool) {
         SecretString::from(CASEY),
         SecretString::from("+19285550176"),
     );
-    let words = "Ask Hava: leave now and call 911.";
+    let words = "Laftly: leave now and call 911.";
     let alert = Uuid::new_v4();
     let who = (&casey, &from);
     let sid = ring_owner(

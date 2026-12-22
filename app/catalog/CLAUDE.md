@@ -1,4 +1,4 @@
-# askhava-catalog: categories, job types, license and fee rules, category switches
+# laftly-catalog: categories, job types, license and fee rules, category switches
 
 ## Purpose
 The layer-2 crate that loads `docs/catalog/categories.yaml` (the K2b list) into the `catalog` schema and says which categories are on (`docs/architecture.md` section 3).

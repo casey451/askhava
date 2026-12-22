@@ -11,9 +11,9 @@
 
 use std::sync::Arc;
 
-use askhava_businesses::api::AccountDirectory;
-use askhava_core::api::HandlerError;
-use askhava_privacy::api::{BusinessContactError, BusinessPurpose, Vault, read_business_mailbox};
+use laftly_businesses::api::AccountDirectory;
+use laftly_core::api::HandlerError;
+use laftly_privacy::api::{BusinessContactError, BusinessPurpose, Vault, read_business_mailbox};
 use secrecy::SecretString;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

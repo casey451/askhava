@@ -8,7 +8,7 @@
 {% block lang %}{% if es %}es{% else %}en{% endif %}{% endblock %}
 {% block title %}{% if es %}Sus datos{% else %}Your data{% endif %}{% endblock %}
 {% block content %}
-{%- let brand = askhava_core::api::brand().display_name() %}
+{%- let brand = laftly_core::api::brand().display_name() %}
 {%- if es %}
 <h1 lang="es">Sus datos</h1>
 <p lang="es">Esta página explica qué guarda {{ brand }} sobre usted, por cuánto tiempo y quién lo puede ver.</p>
@@ -75,7 +75,7 @@
 {% endblock %}
 {% block footer %}
 {%- if es %}
-{%- let brand = askhava_core::api::brand().display_name() %}
+{%- let brand = laftly_core::api::brand().display_name() %}
 <h2 lang="es">Para propietarios</h2>
 <ul>
 <li><a href="/es/how-it-works">Cómo funciona</a></li>

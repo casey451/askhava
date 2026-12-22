@@ -6,9 +6,9 @@
 //! one alert per call, each event its own alert (TD-FEE-33's two fraud warnings, SEC-048's burst
 //! alert). All data is fake.
 
-use askhava_messaging::api::{WEBHOOKS_SILENT_ALERT, check_webhook_silence};
-use askhava_ops::api::{NewAlert, Severity, raise_alert, raise_alert_once, raise_kind_once};
 use jiff::{SignedDuration, Timestamp};
+use laftly_messaging::api::{WEBHOOKS_SILENT_ALERT, check_webhook_silence};
+use laftly_ops::api::{NewAlert, Severity, raise_alert, raise_alert_once, raise_kind_once};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -39,7 +39,7 @@ async fn resolve(db: &mut PgConnection, kind: &str) {
 
 /// TD-OPS-34 (OPS-004): two `raise_alert_once` calls of one kind and subject leave one open
 /// alert, the second returning none; after it is resolved a raise opens a new one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_34_raise_alert_once_opens_one_until_resolved(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let first = raise_alert_once(&mut db, SUBJECT_KIND, Severity::High, SUBJECT).await;
@@ -56,7 +56,7 @@ async fn td_ops_34_raise_alert_once_opens_one_until_resolved(pool: PgPool) {
 /// TD-OPS-34 (OPS-004, SEC-051): two `raise_kind_once` calls of one subject-less kind leave one
 /// open alert; after it is resolved a third opens one more. An alert of that kind about a subject
 /// does not count as the open one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_34_raise_kind_once_opens_one_until_resolved(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let about = NewAlert {
@@ -90,7 +90,7 @@ async fn td_ops_34_raise_kind_once_opens_one_until_resolved(pool: PgPool) {
 }
 
 /// TD-OPS-34 (OPS-004): two concurrent raises of either once function leave one open alert.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_34_concurrent_raises_leave_one(pool: PgPool) {
     let (mut a, mut b) = (
         pool.acquire().await.expect("a"),
@@ -118,7 +118,7 @@ async fn td_ops_34_concurrent_raises_leave_one(pool: PgPool) {
 
 /// TD-OPS-34 (SEC-051, OPS-004): `check_webhook_silence` run twice while webhooks stay silent
 /// leaves one open alert, the second run raising none; once it is resolved a run opens a new one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_34_webhook_silence_alerts_once_while_silent(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let now: Timestamp = "2026-11-03T18:00:00Z".parse().expect("time");
@@ -148,7 +148,7 @@ async fn td_ops_34_webhook_silence_alerts_once_while_silent(pool: PgPool) {
 
 /// TD-OPS-34 (OPS-004): `raise_alert` itself still opens one alert per call, each event its own
 /// alert (TD-FEE-33's two fraud warnings on one pick, SEC-048's subject-less burst alert).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_34_raise_alert_opens_one_per_call(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     for subject in [Some(SUBJECT), None] {

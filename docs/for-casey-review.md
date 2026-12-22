@@ -2,6 +2,15 @@
 
 These are decisions Claude made on its own and logged so the build never waits (`BUILD_BRIEF.md:542`). Older entries below may have been superseded by a later decision (the own-or-rent question, the 12-month price lock and then any price lock (D-1494), the 1-business-day reply, the call window, the heat text and 211 lines); the spec in `docs/spec/` and the latest `D-###` win (D-482). None of them blocks anything. Each item names its entry in `docs/decisions.md`, which has the exact source lines. The ones most worth a second look come first.
 
+## The old name is out of the code (D-7603, December 22, 2026)
+
+Fable decided this for you; nothing needs you now.
+
+- **The code, settings and database now say Laftly.** You left the choice to us, and Fable ruled that the rename could go in as one reviewed pull request while the build is paused, instead of waiting for the build to do it.
+- **What keeps the old name:** history records, the original source files, the GitHub repository and the build's own outside names. You rename those last ones by hand near launch. The pilot forms and messages in `docs/pilot/` also still say "Ask Hava"; change them before you send any of them to anyone.
+- **A task the build still has to do:** T1011 adds a check that stops the old name from coming back. "Accounts done" waits for it.
+- **A rule that reads wrong:** `docs/governance.md` line 17 says only build tasks change the build's own tools, but line 32 and the checks also allow a reviewed plan change like this one. The wording should be fixed in a later plan change.
+
 ## Privacy, intake and Spanish fixes from the outside review jobs 14 to 16 (D-5399 to D-5402, November 22)
 
 Fable decided these for you; one item is yours to look at when you have time.

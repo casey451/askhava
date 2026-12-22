@@ -9,18 +9,6 @@
 
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
-use askhava_core::api::{IdSecret, ManualClock};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
-use askhava_jobs::api::quote_token::issue;
-use askhava_jobs::api::{JobStatus, move_to, record_job_facts};
-use askhava_ops::api::{Actor, export_audit};
-use askhava_picks::api::{ContactChoice, contact_choice};
-use askhava_portals::api::{PRE_SESSION_COOKIE, PickCodeKeys, pick_flow_routes};
-use askhava_privacy::api::{
-    Field, NewContact, Purpose, Reader, SHARED_AT_PICK, Vault, read_contact, store_contact,
-};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
@@ -28,6 +16,18 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_core::api::{IdSecret, ManualClock};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
+use laftly_jobs::api::quote_token::issue;
+use laftly_jobs::api::{JobStatus, move_to, record_job_facts};
+use laftly_ops::api::{Actor, export_audit};
+use laftly_picks::api::{ContactChoice, contact_choice};
+use laftly_portals::api::{PRE_SESSION_COOKIE, PickCodeKeys, pick_flow_routes};
+use laftly_privacy::api::{
+    Field, NewContact, Purpose, Reader, SHARED_AT_PICK, Vault, read_contact, store_contact,
+};
 use secrecy::{ExposeSecret, SecretString};
 use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;
@@ -49,7 +49,7 @@ fn ts(s: &str) -> Timestamp {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x66), &key(0x76), &url).expect("vault")
 }
 
@@ -96,7 +96,7 @@ impl Page {
     }
 
     async fn post(&self, tail: &str, pairs: &[(&str, &str)]) -> (StatusCode, String) {
-        let csrf: String = Sha256::digest(format!("askhava.csrf.pre\0{COOKIE}").as_bytes())
+        let csrf: String = Sha256::digest(format!("laftly.csrf.pre\0{COOKIE}").as_bytes())
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect();
@@ -105,8 +105,8 @@ impl Page {
             body.push_str(&format!("&{k}={}", v.replace('@', "%40")));
         }
         let request = Request::post(format!("/q/{}{tail}", self.token))
-            .header(header::HOST, "askhava.test")
-            .header(header::ORIGIN, "https://askhava.test")
+            .header(header::HOST, "laftly.test")
+            .header(header::ORIGIN, "https://laftly.test")
             .header("sec-fetch-site", "same-origin")
             .header(header::COOKIE, format!("{PRE_SESSION_COOKIE}={COOKIE}"))
             .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
@@ -183,7 +183,7 @@ async fn ready(db: &mut PgConnection) -> (Uuid, Uuid, String) {
 
 /// Stores the catalog and records `job`'s facts, plumbing repair and leak repair (D-3118).
 async fn facts(db: &mut PgConnection, job: Uuid) {
-    askhava_catalog::api::load_embedded(db)
+    laftly_catalog::api::load_embedded(db)
         .await
         .expect("catalog");
     let types = ["leak repair".to_owned()];
@@ -261,7 +261,7 @@ async fn tables_with_the_email(pool: &PgPool) -> Vec<String> {
 /// pick and the address only in her vault contact (sealed, one audit row naming her), and
 /// `picks::api::contact_choice` answers email; the address is in no table outside the vault, no
 /// task payload and no log line.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_52_an_email_choice_is_stored_and_sealed_in_her_vault_only(pool: PgPool) {
     let lines = Lines::default();
     let _guard = tracing::subscriber::set_default(lines.clone());
@@ -285,7 +285,7 @@ async fn td_pick_52_an_email_choice_is_stored_and_sealed_in_her_vault_only(pool:
 
 /// TD-PICK-52 (PICK-018): choosing a call stores `call` and no email; a pick with no stored choice
 /// (a text pick) answers a call.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_52_a_call_choice_stores_call_and_no_email(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (her, job, token) = ready(&mut db).await;
@@ -305,7 +305,7 @@ async fn td_pick_52_a_call_choice_stores_call_and_no_email(pool: PgPool) {
 /// TD-PICK-52 (PICK-018, A11Y-012): a wrong code keeps both choices on the page and stores
 /// nothing; a pick rolled back (its terms acceptance refused) stores neither the choice nor the
 /// email.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_52_a_code_error_or_a_rollback_stores_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (her, job, token) = ready(&mut db).await;
@@ -331,7 +331,7 @@ async fn td_pick_52_a_code_error_or_a_rollback_stores_nothing(pool: PgPool) {
 /// TD-PICK-52 (PICK-018, PICK-032, D-3458): picking the waiting quote again after a backup change
 /// (`PagePick::Same`, the code passed) keeps the first choice and its vault email; the second
 /// address is sealed nowhere and no second `shared_at_pick` row is written.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_52_a_re_pick_keeps_the_first_choice_and_email(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (her, job, token) = ready(&mut db).await;

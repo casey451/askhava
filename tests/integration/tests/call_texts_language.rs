@@ -10,29 +10,29 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use askhava_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
-use askhava_calls::api::{
-    JobLanguage, WHOS_CALLING_KIND, WhosCalling, generic_name, queue_whos_calling,
-    run_whos_calling, run_whos_calling_in,
-};
-use askhava_core::api::{Claimed, Guarded};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{JobStart, Opened, TextIn, begin_job, job_language, receive_text};
-use askhava_jobs::api::{JobStatus, move_to};
-use askhava_messaging::api::{
-    Language, SpanishRecords, spanish_switch, spanish_template_versions, turn_spanish_on,
-};
-use askhava_ops::api::Actor;
-use askhava_picks::api::{
-    ContactChoice, Step, StepParts, UNREACHABLE_STEP_KIND, record_contact_choice,
-    run_unreachable_step, run_unreachable_step_in,
-};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use jiff::civil::date;
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
+use laftly_calls::api::{
+    JobLanguage, WHOS_CALLING_KIND, WhosCalling, generic_name, queue_whos_calling,
+    run_whos_calling, run_whos_calling_in,
+};
+use laftly_core::api::{Claimed, Guarded};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{JobStart, Opened, TextIn, begin_job, job_language, receive_text};
+use laftly_jobs::api::{JobStatus, move_to};
+use laftly_messaging::api::{
+    Language, SpanishRecords, spanish_switch, spanish_template_versions, turn_spanish_on,
+};
+use laftly_ops::api::Actor;
+use laftly_picks::api::{
+    ContactChoice, Step, StepParts, UNREACHABLE_STEP_KIND, record_contact_choice,
+    run_unreachable_step, run_unreachable_step_in,
+};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::types::Uuid;
@@ -180,11 +180,11 @@ async fn spanish_on(db: &mut PgConnection) {
 
 /// A fake business, named [`NAME`] when `named`.
 async fn business(db: &mut PgConnection, named: bool) -> Uuid {
-    let id = askhava_businesses::api::create(db, false, az(1, 9, 0))
+    let id = laftly_businesses::api::create(db, false, az(1, 9, 0))
         .await
         .expect("business");
     if named {
-        askhava_businesses::api::save_business_name(db, id, (NAME, None), None)
+        laftly_businesses::api::save_business_name(db, id, (NAME, None), None)
             .await
             .expect("name");
     }
@@ -218,9 +218,7 @@ async fn whos_calling(pool: &PgPool, switch: bool, source: Source) -> String {
     let call = WhosCalling {
         pick: Uuid::new_v4(),
         job,
-        job_number: askhava_jobs::api::job_number(&mut db, job)
-            .await
-            .expect("n"),
+        job_number: laftly_jobs::api::job_number(&mut db, job).await.expect("n"),
         business,
         homeowner,
         email_contact: false,
@@ -278,9 +276,9 @@ impl PaymentsAdapter for NoStripe {
 }
 
 fn parts() -> Arc<StepParts<NoStripe>> {
-    let postal = askhava_messaging::api::PostalAddress::new(
+    let postal = laftly_messaging::api::PostalAddress::new(
         "PO Box 1234, Lake Havasu City, AZ 86405",
-        askhava_messaging::api::MailboxKind::PoBox,
+        laftly_messaging::api::MailboxKind::PoBox,
     )
     .expect("postal");
     Arc::new(StepParts {
@@ -357,7 +355,7 @@ async fn missed_email(pool: &PgPool, homeowner: Uuid) -> String {
 
 /// TXT-027, TXT-039: with the switch on, a Spanish request's who's-calling text is the Spanish
 /// template naming an unnamed business by the Spanish generic name.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_whos_calling_text_is_spanish_for_a_spanish_request_with_the_switch_on(pool: PgPool) {
     let body = whos_calling(&pool, true, Source::Read).await;
     assert!(body.contains(ES_WHOS_CALLING), "Spanish template: {body}");
@@ -366,7 +364,7 @@ async fn the_whos_calling_text_is_spanish_for_a_spanish_request_with_the_switch_
 }
 
 /// TXT-039: with the switch off, the same request's who's-calling text is English.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_whos_calling_text_is_english_with_the_switch_off(pool: PgPool) {
     let body = whos_calling(&pool, false, Source::Read).await;
     assert!(body.contains(EN_WHOS_CALLING), "English template: {body}");
@@ -374,7 +372,7 @@ async fn the_whos_calling_text_is_english_with_the_switch_off(pool: PgPool) {
 }
 
 /// D-4052 (B22): with no language source, or a failed read, the who's-calling text is English.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_whos_calling_text_is_english_with_no_source_or_a_failed_read(pool: PgPool) {
     for source in [Source::Unset, Source::Fails] {
         let body = whos_calling(&pool, true, source).await;
@@ -385,7 +383,7 @@ async fn the_whos_calling_text_is_english_with_no_source_or_a_failed_read(pool: 
 
 /// TXT-030, TXT-039: with the switch on, a Spanish request's missed-call text and its email copy
 /// are the Spanish template.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_missed_call_text_and_email_are_spanish_with_the_switch_on(pool: PgPool) {
     let texted = missed_call(&pool, true, false, Source::Read).await;
     let body = missed_text(&pool, texted).await;
@@ -400,7 +398,7 @@ async fn the_missed_call_text_and_email_are_spanish_with_the_switch_on(pool: PgP
 }
 
 /// TXT-039: with the switch off, the missed-call text and its email copy are English.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_missed_call_text_and_email_are_english_with_the_switch_off(pool: PgPool) {
     let texted = missed_call(&pool, false, false, Source::Read).await;
     assert!(missed_text(&pool, texted).await.contains(EN_MISSED));
@@ -410,7 +408,7 @@ async fn the_missed_call_text_and_email_are_english_with_the_switch_off(pool: Pg
 
 /// D-3489, D-4052 (B22): with no language source, or a failed read, the missed-call text and its
 /// email copy are English.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_missed_call_text_and_email_are_english_with_no_source_or_a_failed_read(pool: PgPool) {
     for source in [Source::Unset, Source::Fails] {
         let texted = missed_call(&pool, true, false, source).await;

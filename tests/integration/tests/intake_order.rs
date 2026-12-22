@@ -6,20 +6,20 @@
 //! hand: a test fails if any two steps swap. The database cases run `intake::api` on a fresh
 //! database with fake IDs, a fake 555 number and made-up words only.
 
-use askhava_catalog::api::load_embedded;
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use laftly_catalog::api::load_embedded;
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
     AUTO_SEND_AFTER, Answer, CardIn, JobStart, Opened, Path, Recorded, SPANISH_NOT_YET_TEMPLATE,
     Shown, Step, TextIn, ZipStep, answer_narrowing, answer_zip, ask_zip, begin_job, card_digest,
     choose_with_card, keep_words, order, receive_text, show_built_card, spanish_line,
 };
-use askhava_integration::set_app_role;
-use askhava_jobs::api::{job_facts, record_job_facts};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::{CardParts, Place, description, stored_card, unsent_cards};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
+use laftly_integration::set_app_role;
+use laftly_jobs::api::{job_facts, record_job_facts};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::{CardParts, Place, description, stored_card, unsent_cards};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -117,14 +117,14 @@ fn text(contact: Uuid, words: &str) -> TextIn<'_> {
 async fn setup(pool: &PgPool) -> PgConnection {
     let mut db = pool.acquire().await.expect("conn").detach();
     load_embedded(&mut db).await.expect("catalog");
-    set_app_role(&mut db).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut db).await.expect("SET ROLE laftly_app");
     db
 }
 
 /// Steps 1 to 3 for a fake homeowner: (vault contact, request, first inbox ID).
 async fn first_text(db: &mut PgConnection, (phone, words): (&str, &str)) -> (Uuid, Uuid, Uuid) {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     let vault = Vault::new(&key(0x51), &key(0x61), &url).expect("vault");
     let new = NewContact {
         name: None,
@@ -198,7 +198,7 @@ async fn count(db: &mut PgConnection, her: Uuid, template: &str) -> i64 {
 
 /// TD-INT-26 (PRIV-008, INT-041, CARD-007, D-3189): her words are stored through
 /// `keep_description`, and the card shown at step 12 is built from them and stored first.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_26_the_card_shown_is_built_from_her_stored_words(pool: PgPool) {
     let mut db = setup(&pool).await;
     let ids = first_text(&mut db, ("+19285550162", WORDS)).await;
@@ -208,7 +208,7 @@ async fn td_int_26_the_card_shown_is_built_from_her_stored_words(pool: PgPool) {
         .expect("read")
         .expect("kept");
     assert_eq!(words.text(), WORDS);
-    let at = ("https://askhava.com/q/fake-token", AUTO_SEND_AFTER, ts(DAY));
+    let at = ("https://laftly.com/q/fake-token", AUTO_SEND_AFTER, ts(DAY));
     let shown = show_built_card(&mut db, &secret(), &card(ids.1, job), at).await;
     assert!(matches!(shown, Ok(Shown::Texted(_))));
     let stored = unsent_cards(&mut db, ids.1).await.expect("cards");
@@ -226,7 +226,7 @@ async fn td_int_26_the_card_shown_is_built_from_her_stored_words(pool: PgPool) {
 
 /// TD-INT-26 (INT-029, D-2330, D-3189): the Emergency choice stores the marked card before the
 /// release; a trade answer after the cards appends one narrowing row; a refused one changes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_26_the_emergency_card_and_the_narrowing_after_the_cards(pool: PgPool) {
     let mut db = setup(&pool).await;
     let ids = first_text(&mut db, ("+19285550162", WORDS)).await;
@@ -264,7 +264,7 @@ async fn td_int_26_the_emergency_card_and_the_narrowing_after_the_cards(pool: Pg
 
 /// TD-TXT-25 (TXT-041, D-446, D-491): a Spanish first message with Spanish conversations off gets
 /// the one line once after the first reply; a later or English message gets none.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_25_a_spanish_first_message_gets_the_line_once(pool: PgPool) {
     let mut db = setup(&pool).await;
     let words = "hola, necesito un plomero porque la tubería de la cocina gotea";

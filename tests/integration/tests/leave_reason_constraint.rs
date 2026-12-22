@@ -1,13 +1,13 @@
 //! TD-BIZ-32, L-1210. Database checks for the optional reason with synthetic data.
 
-use askhava_businesses::api::create;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_businesses::api::create;
 use sqlx::PgPool;
 
 /// BIZ-054, L-1210: the database enforces the optional choice even for
 /// direct inserts that do not pass through ReasonAnswer::parse.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn leave_reason_words_require_an_explicit_other_choice(pool: PgPool) {
     let now = Timestamp::from_second(1_790_000_000).expect("time");
     let mut db = pool.acquire().await.expect("connection");

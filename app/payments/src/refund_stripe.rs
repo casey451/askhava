@@ -15,7 +15,7 @@
 
 use std::future::Future;
 
-use askhava_adapters::api::{AdapterError, IdempotencyKey, PaymentsAdapter, StripeRefund};
+use laftly_adapters::api::{AdapterError, IdempotencyKey, PaymentsAdapter, StripeRefund};
 
 /// Stripe's status of a refund (FEE-026, D-1753).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -88,7 +88,7 @@ impl Refund {
     }
 }
 
-/// The one currency Ask Hava charges and refunds in (D-2303).
+/// The one currency Laftly charges and refunds in (D-2303).
 pub const REFUND_CURRENCY: &str = "usd";
 
 /// What a refund's reported amount and currency say against the charge it refunds (FEE-026,

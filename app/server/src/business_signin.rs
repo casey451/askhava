@@ -4,7 +4,7 @@
 //! [`ServedSignIn`] is `portals`' `SignIn` state with the two `.route` lines ([`SIGNIN_ROUTE`],
 //! [`SIGNIN_LINK_ROUTE`]), built only through [`ServedSignIn::new`], which takes the
 //! new-device [`DeviceCodes`], so the served link never signs a new device in on its own
-//! (D-1777). [`ServedSignIn::from_settings`] builds it in `main`: `ASKHAVA_ID_SECRET` (the Verify
+//! (D-1777). [`ServedSignIn::from_settings`] builds it in `main`: `LAFTLY_ID_SECRET` (the Verify
 //! idempotency key and the notice-link key) and the Twilio Verify settings are required, so the
 //! server refuses to start without them in the test and live projects; in dev and CI, with no
 //! Twilio settings, the codes go through [`NoVerify`], which sends and checks nothing, so a new
@@ -35,22 +35,6 @@ use std::io;
 use std::net::IpAddr;
 use std::sync::Arc;
 
-use askhava_adapters::api::{
-    AdapterError, CodeChannel, IdempotencyKey, ResendEmail, TwilioConfig, VerifyAdapter,
-    twilio_clients,
-};
-use askhava_businesses::api::{businesses_of_mailbox, sign_in_lines};
-use askhava_core::api::{Clock, Environment, IdSecret, Settings, SystemClock};
-use askhava_intake::api::Admission;
-use askhava_messaging::api::SignInLinkSender;
-use askhava_portals::api::{
-    CodeAddress, CodeFuture, CodeTo, DeviceCodes, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE,
-    SignIn, SignInAddress, SignInMail, admit_code_try_on, admit_sign_in_link_on,
-    security_event_client, signin_open, signin_page, signin_post, signin_request,
-};
-use askhava_privacy::api::{
-    BusinessPurpose, Vault, mailboxes_of, read_business_mailbox, read_staff_phone,
-};
 use axum::Form;
 use axum::Router;
 use axum::body::{Body, Bytes, to_bytes};
@@ -60,6 +44,22 @@ use axum::http::{HeaderMap, Method, StatusCode};
 use axum::middleware::{Next, from_fn};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
+use laftly_adapters::api::{
+    AdapterError, CodeChannel, IdempotencyKey, ResendEmail, TwilioConfig, VerifyAdapter,
+    twilio_clients,
+};
+use laftly_businesses::api::{businesses_of_mailbox, sign_in_lines};
+use laftly_core::api::{Clock, Environment, IdSecret, Settings, SystemClock};
+use laftly_intake::api::Admission;
+use laftly_messaging::api::SignInLinkSender;
+use laftly_portals::api::{
+    CodeAddress, CodeFuture, CodeTo, DeviceCodes, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE,
+    SignIn, SignInAddress, SignInMail, admit_code_try_on, admit_sign_in_link_on,
+    security_event_client, signin_open, signin_page, signin_post, signin_request,
+};
+use laftly_privacy::api::{
+    BusinessPurpose, Vault, mailboxes_of, read_business_mailbox, read_staff_phone,
+};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool, Postgres, pool::PoolConnection};
@@ -90,7 +90,7 @@ impl ServedSignIn {
     #[must_use]
     pub fn new<E>(pool: PgPool, mail: SignInMailer<E>, codes: DeviceCodes, notice: IdSecret) -> Self
     where
-        E: askhava_adapters::api::EmailAdapter + Send + Sync + 'static,
+        E: laftly_adapters::api::EmailAdapter + Send + Sync + 'static,
     {
         let clock = Arc::clone(&mail.clock);
         let state = SignIn::new(pool, clock, Arc::new(mail))
@@ -103,12 +103,12 @@ impl ServedSignIn {
         Self(state.into_router(routes))
     }
 
-    /// The part `main` passes to `build_router`: `ASKHAVA_ID_SECRET`, the Verify client, the
+    /// The part `main` passes to `build_router`: `LAFTLY_ID_SECRET`, the Verify client, the
     /// vault and the email provider from `pairs` (D-3055, D-3216; SEC-025, D-3750).
     ///
     /// # Errors
     ///
-    /// A missing or weak `ASKHAVA_ID_SECRET`; missing or bad Twilio settings in the test or live
+    /// A missing or weak `LAFTLY_ID_SECRET`; missing or bad Twilio settings in the test or live
     /// project; a bad or half-set vault key pair, or none in test or live; an email provider
     /// `email_provider` refuses. Never a value.
     pub fn from_settings<I>(settings: &Settings, pool: PgPool, pairs: I) -> io::Result<Self>
@@ -118,9 +118,9 @@ impl ServedSignIn {
         let pairs: Vec<(String, String)> = pairs.into_iter().collect();
         let secret = pairs
             .iter()
-            .find(|(k, v)| k == "ASKHAVA_ID_SECRET" && !v.trim().is_empty())
+            .find(|(k, v)| k == "LAFTLY_ID_SECRET" && !v.trim().is_empty())
             .map(|(_, v)| SecretString::from(v.trim().to_owned()))
-            .ok_or_else(|| io::Error::other("missing ASKHAVA_ID_SECRET"))?;
+            .ok_or_else(|| io::Error::other("missing LAFTLY_ID_SECRET"))?;
         let notice = IdSecret::new(1, secret.clone()).map_err(io::Error::other)?;
         let vault = crate::vault_from(settings, pairs.clone())?.map(Arc::new);
         let clock: Arc<dyn Clock> = Arc::new(SystemClock);
@@ -241,9 +241,7 @@ impl<E> SignInMailer<E> {
     }
 }
 
-impl<E: askhava_adapters::api::EmailAdapter + Send + Sync + 'static> SignInMail
-    for SignInMailer<E>
-{
+impl<E: laftly_adapters::api::EmailAdapter + Send + Sync + 'static> SignInMail for SignInMailer<E> {
     async fn addresses(
         &self,
         db: &mut PgConnection,

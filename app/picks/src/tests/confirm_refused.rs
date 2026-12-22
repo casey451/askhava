@@ -6,17 +6,17 @@
 
 use std::collections::BTreeSet;
 
-use askhava_businesses::api::AccountStatus;
-use askhava_core::api::{Guarded, WorkerId, claim, due_or_running};
-use askhava_jobs::api::{JobStatus, TEXT_KIND, current, move_to};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_ops::api::Actor;
-use askhava_quotes::api::{
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
+use laftly_businesses::api::AccountStatus;
+use laftly_core::api::{Guarded, WorkerId, claim, due_or_running};
+use laftly_jobs::api::{JobStatus, TEXT_KIND, current, move_to};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_ops::api::Actor;
+use laftly_quotes::api::{
     CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, parse_quote,
     send_cards, submit_quote,
 };
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -87,7 +87,7 @@ async fn quoted(db: &mut PgConnection, job: Uuid) {
 /// An emergency job (its fee needs no catalog facts, FEE-045) at Quotes ready whose quote 1 is
 /// picked on the page, quote 2 named as her backup with `backup`: `(job, pick)`.
 async fn picked(db: &mut PgConnection, backup: bool) -> (Uuid, Uuid) {
-    let job = askhava_jobs::api::create(db, at(0), true, Actor::System).await;
+    let job = laftly_jobs::api::create(db, at(0), true, Actor::System).await;
     let job = job.expect("job");
     let open = (JobStatus::Intake, JobStatus::Open);
     let moved = move_to(db, job, open, at(0), Actor::System).await;
@@ -200,7 +200,7 @@ async fn refused(
 
 /// PICK-020, PICK-046: with no backup an expired, an account and a license refusal each end the
 /// pick, return the job to Quotes ready and queue her PICK-046 text event once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_refusal_with_no_backup_returns_the_job_and_queues_pick_046_once(pool: PgPool) {
     for (refusal, ended) in [
         (Refusal::Expired, "expired|"),
@@ -216,7 +216,7 @@ async fn a_refusal_with_no_backup_returns_the_job_and_queues_pick_046_once(pool:
 
 /// PICK-020, PICK-047: with a backup named each refusal moves the pick to it, the job stays in
 /// Awaiting confirm for the backup's own window and her PICK-047 text event is queued once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_refusal_moves_to_her_backup_and_queues_pick_047_once(pool: PgPool) {
     for (refusal, ended) in [
         (Refusal::Expired, "expired|"),
@@ -232,7 +232,7 @@ async fn a_refusal_moves_to_her_backup_and_queues_pick_047_once(pool: PgPool) {
 
 /// PICK-046, CON-029: on a paused job the refused pick ends and the job returns to Quotes ready,
 /// but nothing moves to the backup and no text is queued.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_paused_job_gets_no_text(pool: PgPool) {
     let (backup, state) = refused(&pool, Refusal::License, (true, true)).await;
     assert_eq!(backup, Backup::Done);
@@ -244,7 +244,7 @@ async fn a_paused_job_gets_no_text(pool: PgPool) {
 /// PICK-020, D-056: `confirm_deadline` is `None` before the window starts and for an unknown
 /// pick, and the stored `confirm_due` once the pick's notice set it; a refusal on a job that
 /// cannot be read is `PicksError::Job`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn confirm_deadline_returns_the_stored_end_and_none(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, pick) = picked(&mut db, false).await;

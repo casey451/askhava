@@ -2,7 +2,7 @@
 //! PRIV-024, PRIV-029; T109, D-492, D-3155, D-3883, D-4293, D-4707, D-4708).
 //!
 //! [`EXPORT_KIND`] runs nightly at 10:00 UTC (3 a.m. in Arizona): it queues the next night's run
-//! first, then runs `pg_dump -Fc` as the read-only `askhava_backup` role (its password passed in
+//! first, then runs `pg_dump -Fc` as the read-only `laftly_backup` role (its password passed in
 //! `PGPASSWORD`, never on the command line), streams the dump through `age` to the offline X25519
 //! recipient (the host holds no private half), and stores it under [`EXPORT_PREFIX`] through the
 //! storage adapter (Backblaze B2's write-only, prefix-scoped key with versioning and object lock in
@@ -26,14 +26,14 @@ use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::time::Duration;
 
-use askhava_adapters::api::{IdempotencyKey, StorageAdapter};
-use askhava_core::api::{Clock, Environment, HandlerError, NewTask, Registry, Settings, enqueue};
-use askhava_ops::api::{
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{IdempotencyKey, StorageAdapter};
+use laftly_core::api::{Clock, Environment, HandlerError, NewTask, Registry, Settings, enqueue};
+use laftly_ops::api::{
     Actor, AuditEntry, BACKUP_EXPORT_FAILED_ACTION, BACKUP_EXPORTED_ACTION, Change, NewAlert,
     Severity, audit, raise_alert,
 };
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::json;
 use sha2::{Digest, Sha256};
@@ -117,7 +117,7 @@ fn parse_major(version: &str) -> Option<u32> {
 /// The database URL without its password, and the decoded password for `PGPASSWORD`, so the
 /// secret never shows in the process list (SEC-052).
 fn split_password(url: &SecretString) -> Result<(String, Option<String>), RecoveryError> {
-    let bad = RecoveryError::Settings("ASKHAVA_BACKUP_DATABASE_URL");
+    let bad = RecoveryError::Settings("LAFTLY_BACKUP_DATABASE_URL");
     let mut parsed = reqwest::Url::parse(url.expose_secret()).map_err(|_| bad.clone())?;
     if !matches!(parsed.scheme(), "postgres" | "postgresql") {
         return Err(bad);
@@ -423,8 +423,8 @@ pub(crate) async fn run_export_on<S: StorageAdapter>(
 ///
 /// # Errors
 ///
-/// In test and live, [`RecoveryError::Settings`] when `ASKHAVA_EXPORT_RECIPIENT` or
-/// `ASKHAVA_BACKUP_DATABASE_URL` is missing or invalid, which stops the worker's start-up; in dev
+/// In test and live, [`RecoveryError::Settings`] when `LAFTLY_EXPORT_RECIPIENT` or
+/// `LAFTLY_BACKUP_DATABASE_URL` is missing or invalid, which stops the worker's start-up; in dev
 /// and CI the handler is registered and each run fails closed instead.
 pub fn register_export<S>(
     registry: &mut Registry,
@@ -460,17 +460,17 @@ mod tests {
 
     use std::str::FromStr;
 
-    use askhava_adapters::api::LocalStorage;
-    use askhava_core::api::{SettingsError, SystemClock};
-    use askhava_ops::api::latest_audit;
+    use laftly_adapters::api::LocalStorage;
+    use laftly_core::api::{SettingsError, SystemClock};
+    use laftly_ops::api::latest_audit;
 
     use super::*;
     use crate::models::parse_recipient;
 
     fn pairs(extra: &[(&str, &str)]) -> Vec<(String, String)> {
         [
-            ("ASKHAVA_APP_ENV", "dev"),
-            ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/x"),
+            ("LAFTLY_APP_ENV", "dev"),
+            ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/x"),
         ]
         .iter()
         .chain(extra)
@@ -553,25 +553,25 @@ mod tests {
     #[test]
     fn td_priv_09_the_recipient_is_x25519_only_and_no_private_key_is_a_setting() {
         let public = age::x25519::Identity::generate().to_public().to_string();
-        let ok = Settings::from_pairs(pairs(&[("ASKHAVA_EXPORT_RECIPIENT", &public)])).unwrap();
+        let ok = Settings::from_pairs(pairs(&[("LAFTLY_EXPORT_RECIPIENT", &public)])).unwrap();
         assert_eq!(ok.export_recipient(), Ok(public.as_str()));
         assert!(parse_recipient(&public).is_ok());
         let ssh = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeFakeFakeFakeFakeFakeFakeFakeFakeFake t@example.test";
         for bad in [ssh, "correct horse battery staple", "AGE-SECRET-KEY-1FAKE"] {
-            let refused = Settings::from_pairs(pairs(&[("ASKHAVA_EXPORT_RECIPIENT", bad)]));
+            let refused = Settings::from_pairs(pairs(&[("LAFTLY_EXPORT_RECIPIENT", bad)]));
             assert_eq!(
                 refused.unwrap_err(),
-                SettingsError::Invalid("ASKHAVA_EXPORT_RECIPIENT")
+                SettingsError::Invalid("LAFTLY_EXPORT_RECIPIENT")
             );
             assert!(parse_recipient(bad).is_err());
         }
         for key in [
-            "ASKHAVA_EXPORT_IDENTITY",
-            "ASKHAVA_EXPORT_PASSPHRASE",
-            "ASKHAVA_EXPORT_PRIVATE_KEY",
-            "ASKHAVA_EXPORT_KEY",
-            "ASKHAVA_BACKUP_IDENTITY",
-            "ASKHAVA_AGE_IDENTITY",
+            "LAFTLY_EXPORT_IDENTITY",
+            "LAFTLY_EXPORT_PASSPHRASE",
+            "LAFTLY_EXPORT_PRIVATE_KEY",
+            "LAFTLY_EXPORT_KEY",
+            "LAFTLY_BACKUP_IDENTITY",
+            "LAFTLY_AGE_IDENTITY",
         ] {
             let refused = Settings::from_pairs(pairs(&[(key, "x")])).unwrap_err();
             assert_eq!(
@@ -582,7 +582,7 @@ mod tests {
         }
         let missing = Settings::from_pairs(pairs(&[])).unwrap();
         let err = ExportSettings::from_settings(&missing).unwrap_err();
-        assert_eq!(err, RecoveryError::Settings("ASKHAVA_EXPORT_RECIPIENT"));
+        assert_eq!(err, RecoveryError::Settings("LAFTLY_EXPORT_RECIPIENT"));
     }
 
     #[test]
@@ -601,11 +601,11 @@ mod tests {
 
     #[test]
     fn the_password_leaves_the_url_and_the_export_runs_nightly() {
-        let url = SecretString::from("postgres://askhava_backup:f%40ke@localhost:5432/db");
+        let url = SecretString::from("postgres://laftly_backup:f%40ke@localhost:5432/db");
         let (bare, password) = split_password(&url).unwrap();
         assert_eq!(
             (bare.as_str(), password.as_deref()),
-            ("postgres://askhava_backup@localhost:5432/db", Some("f@ke"))
+            ("postgres://laftly_backup@localhost:5432/db", Some("f@ke"))
         );
         assert!(split_password(&SecretString::from("https://x/y")).is_err());
         assert_eq!(percent_decode("%zz"), None);
@@ -632,7 +632,7 @@ mod tests {
         SecretString::from(String::from(url))
     }
 
-    /// OPS-051, D-4293: runs `scripts/bootstrap_roles.sql` as the superuser, `askhava_backup` with
+    /// OPS-051, D-4293: runs `scripts/bootstrap_roles.sql` as the superuser, `laftly_backup` with
     /// a fake password, and returns that URL.
     async fn bootstrap_backup_role(pool: &PgPool) -> SecretString {
         let db = current_db(pool).await;
@@ -648,21 +648,21 @@ mod tests {
         cmd.args(["-q", "-v", "ON_ERROR_STOP=1", "-f"])
             .arg(script)
             .arg(admin);
-        cmd.env_remove("ASKHAVA_APP_PASSWORD")
-            .env_remove("ASKHAVA_MIGRATOR_PASSWORD");
-        cmd.env("ASKHAVA_BACKUP_PASSWORD", &fake)
+        cmd.env_remove("LAFTLY_APP_PASSWORD")
+            .env_remove("LAFTLY_MIGRATOR_PASSWORD");
+        cmd.env("LAFTLY_BACKUP_PASSWORD", &fake)
             .env("PGPASSWORD", password.unwrap_or_default());
         assert!(
             cmd.status().unwrap().success(),
             "bootstrap_roles.sql failed"
         );
-        url_for(&db, Some(("askhava_backup", &fake)))
+        url_for(&db, Some(("laftly_backup", &fake)))
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_ops_19_the_backup_role_dumps_what_the_app_role_cannot(pool: PgPool) {
         let backup_url = bootstrap_backup_role(&pool).await;
-        let role = sqlx::query!(r#"SELECT rolinherit AS "inherit!", rolconnlimit AS "limit!", rolconfig::text AS "config!" FROM pg_roles WHERE rolname = 'askhava_backup'"#)
+        let role = sqlx::query!(r#"SELECT rolinherit AS "inherit!", rolconnlimit AS "limit!", rolconfig::text AS "config!" FROM pg_roles WHERE rolname = 'laftly_backup'"#)
             .fetch_one(&pool).await.unwrap();
         assert!(
             !role.inherit && role.limit == 2,
@@ -676,22 +676,22 @@ mod tests {
             assert!(role.config.contains(setting), "{setting}");
         }
         let members: Vec<String> = sqlx::query_scalar!(
-            r#"SELECT m.rolname || '>' || g.rolname AS "m!" FROM pg_auth_members a JOIN pg_roles m ON m.oid = a.member JOIN pg_roles g ON g.oid = a.roleid WHERE g.rolname IN ('pg_read_all_data', 'askhava_backup')"#
+            r#"SELECT m.rolname || '>' || g.rolname AS "m!" FROM pg_auth_members a JOIN pg_roles m ON m.oid = a.member JOIN pg_roles g ON g.oid = a.roleid WHERE g.rolname IN ('pg_read_all_data', 'laftly_backup')"#
         ).fetch_all(&pool).await.unwrap();
-        assert_eq!(members, ["askhava_backup>pg_read_all_data"]);
-        let owned: i64 = sqlx::query_scalar!(r#"SELECT count(*) AS "n!" FROM pg_class c JOIN pg_roles r ON r.oid = c.relowner WHERE r.rolname = 'askhava_backup'"#).fetch_one(&pool).await.unwrap();
+        assert_eq!(members, ["laftly_backup>pg_read_all_data"]);
+        let owned: i64 = sqlx::query_scalar!(r#"SELECT count(*) AS "n!" FROM pg_class c JOIN pg_roles r ON r.oid = c.relowner WHERE r.rolname = 'laftly_backup'"#).fetch_one(&pool).await.unwrap();
         assert_eq!(owned, 0);
         let tool = pg_tool("pg_dump").unwrap();
         check_server_major(&pool, &tool).await.unwrap();
         let mut as_app = dump_command(&tool, &url_for(&current_db(&pool).await, None)).unwrap();
         let app_dump = as_app
-            .arg("--role=askhava_app")
+            .arg("--role=laftly_app")
             .stdout(Stdio::null())
             .status()
             .unwrap();
         assert!(
             !app_dump.success(),
-            "a dump as askhava_app fails on the sequences"
+            "a dump as laftly_app fails on the sequences"
         );
         export_and_read_back(&pool, backup_url).await;
     }
@@ -754,7 +754,7 @@ mod tests {
         store: &LocalStorage,
         secret: &SecretString,
     ) {
-        let missing = Err(RecoveryError::Settings("ASKHAVA_EXPORT_RECIPIENT"));
+        let missing = Err(RecoveryError::Settings("LAFTLY_EXPORT_RECIPIENT"));
         let failed = run_export(
             pool,
             (store, secret, &SystemClock),
@@ -777,7 +777,7 @@ mod tests {
         ));
         let prefix = format!("{EXPORT_KIND}:");
         assert!(
-            askhava_core::api::unfinished(&mut conn, EXPORT_KIND, &prefix)
+            laftly_core::api::unfinished(&mut conn, EXPORT_KIND, &prefix)
                 .await
                 .unwrap()
         );

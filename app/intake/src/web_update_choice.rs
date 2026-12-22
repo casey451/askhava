@@ -7,11 +7,11 @@ use crate::service::{TextIn, request_language};
 use crate::web_update_store::{
     WebUpdateMark as Mark, has_web_update_mark, mark_web_update, store_web_update_address,
 };
-use askhava_messaging::api::{
+use laftly_messaging::api::{
     CONFIRMATION_TEMPLATE, Detected, Language, RevokeChannel, UpdateChannel, render,
     suppress_indexed, update_channel,
 };
-use askhava_privacy::api::{phone_digests, update_status};
+use laftly_privacy::api::{phone_digests, update_status};
 use secrecy::ExposeSecret;
 use sqlx::{PgConnection, types::Uuid};
 

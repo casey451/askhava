@@ -10,5 +10,5 @@ CREATE TABLE payments.charge_three_ds (
   recorded_at timestamptz NOT NULL DEFAULT now()
 );
 
-GRANT SELECT, INSERT ON payments.charge_three_ds TO askhava_app;
-REVOKE UPDATE, DELETE, TRUNCATE ON payments.charge_three_ds FROM askhava_app;
+GRANT SELECT, INSERT ON payments.charge_three_ds TO laftly_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON payments.charge_three_ds FROM laftly_app;

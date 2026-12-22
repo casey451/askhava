@@ -109,40 +109,40 @@ def vault_key() -> str:
 def app_environment(database: str, scratch: Path) -> dict[str, str]:
     """The app's settings: development mode, every vendor a stand-in, fresh random keys."""
     vendors = f"http://127.0.0.1:{STAND_IN_PORT}"
-    inherited = {k: v for k, v in os.environ.items() if not k.startswith(("ASKHAVA_", "VAULT_"))}
+    inherited = {k: v for k, v in os.environ.items() if not k.startswith(("LAFTLY_", "VAULT_"))}
     return inherited | {
         "PORT": str(web_port()),
         "SQLX_OFFLINE": "true",
-        "ASKHAVA_APP_ENV": "dev",
-        "ASKHAVA_DATABASE_URL": database,
-        "ASKHAVA_MIGRATION_DATABASE_URL": database,
-        "ASKHAVA_PUBLIC_BASE_URL": f"http://localhost:{web_port()}",
-        "ASKHAVA_STORAGE_BASE_URL": f"file://{scratch / 'storage'}",
-        "ASKHAVA_LICENSE_BASE_URL": f"file://{ROOT / 'tests' / 'fixtures' / 'license_source'}",
-        "ASKHAVA_LAUNCH_DATE": "2026-01-15T07:00:00Z",
-        "ASKHAVA_POSTAL_ADDRESS": "PO Box 1234, Faketown, AZ 00000",
-        "ASKHAVA_ID_SECRET": secrets.token_hex(24),
+        "LAFTLY_APP_ENV": "dev",
+        "LAFTLY_DATABASE_URL": database,
+        "LAFTLY_MIGRATION_DATABASE_URL": database,
+        "LAFTLY_PUBLIC_BASE_URL": f"http://localhost:{web_port()}",
+        "LAFTLY_STORAGE_BASE_URL": f"file://{scratch / 'storage'}",
+        "LAFTLY_LICENSE_BASE_URL": f"file://{ROOT / 'tests' / 'fixtures' / 'license_source'}",
+        "LAFTLY_LAUNCH_DATE": "2026-01-15T07:00:00Z",
+        "LAFTLY_POSTAL_ADDRESS": "PO Box 1234, Faketown, AZ 00000",
+        "LAFTLY_ID_SECRET": secrets.token_hex(24),
         "VAULT_KEY": vault_key(),
         "VAULT_INDEX_KEY": vault_key(),
-        "ASKHAVA_ADAPTER_MODE_TWILIO": "stand_in",
-        "ASKHAVA_TWILIO_BASE_URL": f"{vendors}/twilio",
-        "ASKHAVA_TWILIO_VERIFY_BASE_URL": f"{vendors}/twilio",
-        "ASKHAVA_TWILIO_ACCOUNT_SID": f"AC{'0' * 32}",
-        "ASKHAVA_TWILIO_AUTH_TOKEN": secrets.token_hex(20),
-        "ASKHAVA_TWILIO_VERIFY_SERVICE_SID": f"VA{'e' * 32}",
-        "ASKHAVA_MASKED_POOL_SIZE": "1",
-        "ASKHAVA_MASKED_NUMBERS": "+15005550100",
-        "ASKHAVA_BUSINESS_NUMBER": "+12025550199",
-        "ASKHAVA_ADAPTER_MODE_STRIPE": "stand_in",
-        "ASKHAVA_STRIPE_BASE_URL": f"{vendors}/stripe",
-        "ASKHAVA_STRIPE_ACCOUNT_ID": "acct_devfake",
-        "ASKHAVA_STRIPE_SECRET_KEY": f"sk_test_{secrets.token_hex(12)}",
-        "ASKHAVA_STRIPE_PUBLISHABLE_KEY": f"pk_test_{secrets.token_hex(12)}",
-        "ASKHAVA_STRIPE_WEBHOOK_SECRET": f"whsec_{secrets.token_hex(24)}",
-        "ASKHAVA_ADAPTER_MODE_RESEND": "stand_in",
-        "ASKHAVA_RESEND_BASE_URL": f"{vendors}/resend",
-        "ASKHAVA_RESEND_API_KEY": f"re_stand_in_{secrets.token_hex(12)}",
-        "ASKHAVA_RESEND_DOMAIN": "notify.devfake.example.com",
+        "LAFTLY_ADAPTER_MODE_TWILIO": "stand_in",
+        "LAFTLY_TWILIO_BASE_URL": f"{vendors}/twilio",
+        "LAFTLY_TWILIO_VERIFY_BASE_URL": f"{vendors}/twilio",
+        "LAFTLY_TWILIO_ACCOUNT_SID": f"AC{'0' * 32}",
+        "LAFTLY_TWILIO_AUTH_TOKEN": secrets.token_hex(20),
+        "LAFTLY_TWILIO_VERIFY_SERVICE_SID": f"VA{'e' * 32}",
+        "LAFTLY_MASKED_POOL_SIZE": "1",
+        "LAFTLY_MASKED_NUMBERS": "+15005550100",
+        "LAFTLY_BUSINESS_NUMBER": "+12025550199",
+        "LAFTLY_ADAPTER_MODE_STRIPE": "stand_in",
+        "LAFTLY_STRIPE_BASE_URL": f"{vendors}/stripe",
+        "LAFTLY_STRIPE_ACCOUNT_ID": "acct_devfake",
+        "LAFTLY_STRIPE_SECRET_KEY": f"sk_test_{secrets.token_hex(12)}",
+        "LAFTLY_STRIPE_PUBLISHABLE_KEY": f"pk_test_{secrets.token_hex(12)}",
+        "LAFTLY_STRIPE_WEBHOOK_SECRET": f"whsec_{secrets.token_hex(24)}",
+        "LAFTLY_ADAPTER_MODE_RESEND": "stand_in",
+        "LAFTLY_RESEND_BASE_URL": f"{vendors}/resend",
+        "LAFTLY_RESEND_API_KEY": f"re_stand_in_{secrets.token_hex(12)}",
+        "LAFTLY_RESEND_DOMAIN": "notify.devfake.example.com",
     }
 
 
@@ -151,7 +151,7 @@ def build(env: dict[str, str]) -> None:
     if not (ROOT / "node_modules").is_dir():
         subprocess.run(["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"], cwd=ROOT, check=True)
     subprocess.run(["npm", "run", "build"], cwd=ROOT, check=True)
-    subprocess.run(["cargo", "build", "--package", "askhava-server", "--bins", "--locked"], cwd=ROOT, env=env, check=True)
+    subprocess.run(["cargo", "build", "--package", "laftly-server", "--bins", "--locked"], cwd=ROOT, env=env, check=True)
 
 
 def wait_until_up(children: dict[str, subprocess.Popen[bytes]]) -> None:
@@ -227,7 +227,7 @@ def test_module(module: str) -> None:
         sys.exit(f"There is no module called {module!r}. Choose one of: {names}.")
     with throwaway_database() as database:
         env = os.environ | {"SQLX_OFFLINE": "true", "DATABASE_URL": database}
-        subprocess.run(["cargo", "test", "--package", f"askhava-{module}", "--lib"], cwd=ROOT, env=env, check=True)
+        subprocess.run(["cargo", "test", "--package", f"laftly-{module}", "--lib"], cwd=ROOT, env=env, check=True)
 
 
 def main() -> None:

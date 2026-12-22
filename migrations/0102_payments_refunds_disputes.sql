@@ -35,5 +35,5 @@ CREATE TABLE payments.dispute (
 );
 CREATE INDEX dispute_pick_idx ON payments.dispute (pick_id);
 
-GRANT UPDATE (status, tries, stripe_refund_id, decided_at) ON payments.refund TO askhava_app;
-GRANT UPDATE (auto_submit, submitted_by, submitted_at) ON payments.dispute TO askhava_app;
+GRANT UPDATE (status, tries, stripe_refund_id, decided_at) ON payments.refund TO laftly_app;
+GRANT UPDATE (auto_submit, submitted_by, submitted_at) ON payments.dispute TO laftly_app;

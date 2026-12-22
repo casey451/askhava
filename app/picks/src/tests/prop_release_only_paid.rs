@@ -2,7 +2,7 @@
 //! BIZ-014, INT-029): a stateful property over random event orders; the view and the notice never
 //! carry the phone or any homeowner detail. Fake data only.
 
-use askhava_privacy::api::{ContactDetails, Field, ReleaseBasis};
+use laftly_privacy::api::{ContactDetails, Field, ReleaseBasis};
 use proptest::prelude::*;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;

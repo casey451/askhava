@@ -8,7 +8,7 @@ use proptest::prelude::*;
 
 use crate::settings::{Environment, SettingsError, check_base_url};
 
-const KEY: &str = "ASKHAVA_FAKE_BASE_URL";
+const KEY: &str = "LAFTLY_FAKE_BASE_URL";
 
 /// Whether the client's parser (`reqwest::Url`, the WHATWG URL standard) reads a local host
 /// from `url`; `None` where it refuses the URL or reads no host.

@@ -8,17 +8,17 @@
 //! `messaging`'s own rule. JOB-008's checks before Open are `intake`'s; here a job walks the
 //! arrows `intake` will drive. All data is fake (the phone is a 555 number).
 
-use askhava_core::api::{Claimed, Guarded, WorkerId, brand, claim, finish};
-use askhava_jobs::api::rules::{CheckIn, Contact, Reply, Windows, WindowsEnd};
-use askhava_jobs::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::{Claimed, Guarded, WorkerId, brand, claim, finish};
+use laftly_jobs::api::rules::{CheckIn, Contact, Reply, Windows, WindowsEnd};
+use laftly_jobs::api::{
     JobStatus, TEXT_KIND, TIMER_KIND, all_windows_ended, connected_reply, create, current, move_to,
     restart_timer, run_timer, text_due,
 };
-use askhava_messaging::api::{
+use laftly_messaging::api::{
     AreaCodes, Channel, Decision, Kind, Language, Outgoing, decide, render,
 };
-use askhava_ops::api::Actor;
-use jiff::{SignedDuration, Timestamp};
+use laftly_ops::api::Actor;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -99,7 +99,7 @@ fn kinds(texts: &[Value]) -> Vec<(String, Value)> {
 
 /// TD-JOB-03: Open becomes No quotes yet at 6 p.m. the next day with the JOB-010 text, then
 /// closes 5 days later with the JOB-011 note (JOB-010, JOB-011, D-030).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_03_open_to_no_quotes_yet_to_closed_with_texts(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let id = job_at(&mut db, 1).await;
@@ -125,7 +125,7 @@ async fn td_job_03_open_to_no_quotes_yet_to_closed_with_texts(pool: PgPool) {
 /// (JOB-009); every return to Quotes ready restarts its 3 days, and a failed pick with quotes
 /// still to come leaves the job waiting; the 3-day close sends the JOB-012 note (JOB-009,
 /// JOB-012, JOB-013, JOB-025, D-045, D-140, D-461).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_03_quotes_ready_restarts_its_3_days(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let id = job_at(&mut db, 2).await;
@@ -145,7 +145,7 @@ async fn td_job_03_quotes_ready_restarts_its_3_days(pool: PgPool) {
 
 /// TD-JOB-03: when every window has ended with quotes and no pick, exactly one all-quotes-in
 /// text, held to 8 a.m. in quiet hours, and none due after a pick (TXT-042, QH-001, QH-006).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_03_all_quotes_in_once_and_never_after_a_pick(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let id = job_at(&mut db, 2).await;
@@ -178,7 +178,7 @@ async fn td_job_03_all_quotes_in_once_and_never_after_a_pick(pool: PgPool) {
 
 /// TD-JOB-03: after the homeowner's CLOSE the queued all-quotes-in text is no longer due and a
 /// later every-window-ended call sends nothing (TXT-042 "never after a pick or a close").
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_03_all_quotes_in_never_after_a_close(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let id = job_at(&mut db, 2).await;
@@ -212,7 +212,7 @@ async fn td_job_03_all_quotes_in_never_after_a_close(pool: PgPool) {
 
 /// TD-JOB-03: a wait restarted while the no-quote-left close waits on the row lock does not lose
 /// the close: it reloads once and closes with its note (JOB-025, D-807, D-872).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_03_close_survives_a_restarted_wait(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let id = job_at(&mut db, 2).await;
@@ -270,7 +270,7 @@ fn update(phone: &str) -> Outgoing<'_> {
 
 /// TD-JOB-03: with no choosable quote left once every window has ended, the job closes and she
 /// is told, and the closing note stays due (JOB-025, D-045, D-140, QH-007).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_03_no_choosable_quote_left_closes(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let id = job_at(&mut db, 2).await;
@@ -291,7 +291,7 @@ async fn td_job_03_no_choosable_quote_left_closes(pool: PgPool) {
 
 /// TD-JOB-03: DONE moves a Connected job to Done; with no reply 7 days after the day-14 check-in
 /// it closes with no text and so no review request (JOB-015, JOB-026, D-046).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_03_connected_done_or_silent_close(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let done = job_at(&mut db, 5).await;
@@ -315,7 +315,7 @@ async fn td_job_03_connected_done_or_silent_close(pool: PgPool) {
 
 /// TD-JOB-03: every non-final status leaves a pending timer, No quotes yet included, and each one
 /// firing after the job moved does nothing (JOB-003, JOB-006, JOB-010, moved from TD-JOB-01).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_03_every_waiting_status_has_a_timer(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let id = job_at(&mut db, 5).await;

@@ -2,7 +2,7 @@
 //! D-3881, D-3882).
 //!
 //! One case walks the three states: the switch off, the switch on with no
-//! `ASKHAVA_BUSINESS_NUMBER`, and both. In each it reads `businesses::api::business_texting_on`,
+//! `LAFTLY_BUSINESS_NUMBER`, and both. In each it reads `businesses::api::business_texting_on`,
 //! the served sign-up page and notice settings (the composition root compiled in place, as
 //! `task_registry.rs` does, D-736), and runs a card notice through `run_business_notice` with a
 //! `NoticeSender` built as the worker builds it. A second case shows a failed read counts as off.
@@ -11,21 +11,6 @@
 use std::net::SocketAddr;
 use std::sync::Arc;
 
-use askhava_businesses::api::{
-    Checks, ConsentChannel, Event, NoticeChannel, add_owner, apply, business_texting_on, create,
-    may_text, record_consent, request_welcome, set_notice_channel, welcome_sent,
-};
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::{Claimed, IdSecret, ManualClock};
-use askhava_messaging::api::{
-    Audience, BUSINESS_NOTICE_KIND, BusinessEligibility, EmailError, MailboxKind, NoticeSender,
-    NoticeWorker, SendChecks, SendingNumber, file_business_eligibility, run_business_notice,
-    switch_on,
-};
-use askhava_ops::api::Actor;
-use askhava_portals::api::{CookieJar, PageLanguage, Realm, notice_line, start_session};
-use askhava_privacy::api::{Vault, mailbox_for};
-use askhava_quotes::api::{CardNotice, queue_card_notice};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -33,6 +18,21 @@ use axum::http::{Request, header};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_businesses::api::{
+    Checks, ConsentChannel, Event, NoticeChannel, add_owner, apply, business_texting_on, create,
+    may_text, record_consent, request_welcome, set_notice_channel, welcome_sent,
+};
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::{Claimed, IdSecret, ManualClock};
+use laftly_messaging::api::{
+    Audience, BUSINESS_NOTICE_KIND, BusinessEligibility, EmailError, MailboxKind, NoticeSender,
+    NoticeWorker, SendChecks, SendingNumber, file_business_eligibility, run_business_notice,
+    switch_on,
+};
+use laftly_ops::api::Actor;
+use laftly_portals::api::{CookieJar, PageLanguage, Realm, notice_line, start_session};
+use laftly_privacy::api::{Vault, mailbox_for};
+use laftly_quotes::api::{CardNotice, queue_card_notice};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -62,7 +62,7 @@ fn key(byte: u8) -> String {
 }
 
 fn vault() -> Vault {
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x51).into(), &key(0x61).into(), &url).expect("vault")
 }
 
@@ -79,10 +79,10 @@ impl SendChecks for Gate {
         conn: &mut PgConnection,
         business: Uuid,
         phone: Uuid,
-    ) -> Result<bool, askhava_messaging::api::EmailError> {
+    ) -> Result<bool, laftly_messaging::api::EmailError> {
         may_text(conn, business, phone)
             .await
-            .map_err(|_| askhava_messaging::api::EmailError::Database)
+            .map_err(|_| laftly_messaging::api::EmailError::Database)
     }
 
     async fn accept_by(
@@ -95,20 +95,20 @@ impl SendChecks for Gate {
     }
 }
 
-/// The router as `main` assembles it: the sign-up and the portal, with `ASKHAVA_BUSINESS_NUMBER`
+/// The router as `main` assembles it: the sign-up and the portal, with `LAFTLY_BUSINESS_NUMBER`
 /// set or not.
 fn app(pool: &PgPool, with_number: bool) -> Router {
     let pairs = [
-        ("ASKHAVA_APP_ENV", "dev".to_owned()),
+        ("LAFTLY_APP_ENV", "dev".to_owned()),
         (
-            "ASKHAVA_DATABASE_URL",
-            "postgres://fake@db.invalid/askhava".to_owned(),
+            "LAFTLY_DATABASE_URL",
+            "postgres://fake@db.invalid/laftly".to_owned(),
         ),
-        ("ASKHAVA_ID_SECRET", ID_SECRET.to_owned()),
+        ("LAFTLY_ID_SECRET", ID_SECRET.to_owned()),
         ("VAULT_KEY", key(0x51)),
         ("VAULT_INDEX_KEY", key(0x61)),
     ];
-    let set = with_number.then(|| ("ASKHAVA_BUSINESS_NUMBER", NUMBER.to_owned()));
+    let set = with_number.then(|| ("LAFTLY_BUSINESS_NUMBER", NUMBER.to_owned()));
     let pairs = pairs.into_iter().chain(set).map(|(k, v)| (k.to_owned(), v));
     let signup = business_signup::ServedSignUp::from_settings(pool.clone(), pairs).expect("part");
     let parts = RouterParts::from((None, None, None, None))
@@ -286,7 +286,7 @@ async fn switched_on(db: &mut PgConnection) -> bool {
 }
 
 /// TXT-035, BIZ-036, WEB-024, D-3881, D-3882: off, on without a number, then on with one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn business_texting_follows_the_stored_switch_and_the_number(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     load_embedded(&mut db).await.expect("catalog");
@@ -341,7 +341,7 @@ async fn business_texting_follows_the_stored_switch_and_the_number(pool: PgPool)
 }
 
 /// D-3881: a read that fails counts as off, for `businesses`' reader and the server's.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_failed_switch_read_counts_as_off(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     assert!(switched_on(&mut db).await);

@@ -6,11 +6,15 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use hmac::{Hmac, KeyInit, Mac};
+use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{
     AdapterError, Delivery, Email, EmailAdapter, IdempotencyKey, SentText, SmsAdapter,
     VerifiedWebhook, WebhookVendor, verify_webhook,
 };
-use askhava_messaging::api::{
+use laftly_messaging::api::{
     Audience, CALL_BACK_ALERT, COMPLAINT_ALERT, DailyLimit, EmailClass, EmailError, EmailEvent,
     EmailSent, EmailTo, GaveUp, Language, MailboxKind, NO_RUSH_CALL_BACK, NewEmail, NewText,
     Notice, OutboxError, PostalAddress, Reach, Recipient, Relation, RevokeChannel, Step, To,
@@ -18,11 +22,7 @@ use askhava_messaging::api::{
     email_status, enqueue, give_up, next_reset, queue_email, receive_email_event, record_failure,
     send_checked, send_email, set_update_channel, suppress, update_channel,
 };
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use hmac::{Hmac, KeyInit, Mac};
-use jiff::{SignedDuration, Timestamp};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use sha2::Sha256;
 use sqlx::types::Uuid;
@@ -98,7 +98,7 @@ fn vault() -> Vault {
 
 fn vault_with_seal(seal: u8) -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(seal), &key(0x61), &url).expect("vault")
 }
 
@@ -123,7 +123,7 @@ fn homeowner(id: Uuid) -> Recipient<'static> {
         id,
         audience: Audience::Homeowner,
         language: Language::En,
-        manage_url: "https://askhava.com/q/fake-token",
+        manage_url: "https://laftly.com/q/fake-token",
     }
 }
 
@@ -149,7 +149,7 @@ async fn fail_four_times(db: &mut Db, vault: &Vault, (her, template): (Uuid, &st
         subject: &[Uuid::from_u128(0x1042)],
         recipient: her,
         relation: Relation::OpenRequest,
-        body: "Ask Hava: Your first quote for request 1042 is in. See it here: https://askhava.com/q/fake",
+        body: "Laftly: Your first quote for request 1042 is in. See it here: https://laftly.com/q/fake",
     };
     let (id, _) = enqueue(db, &secret(), &text).await.expect("queued");
     let first = at("2026-11-02T17:00:00Z");
@@ -182,7 +182,7 @@ fn reach(vault: &Vault, urgency: Urgency) -> Reach<'_> {
 
 /// TD-TXT-05, TXT-014: an important text failing 3 retries over 30 minutes is emailed once and
 /// shown in the portal; the text keeps no body and is never claimed again.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_05_important_text_retried_then_emailed_and_in_the_portal(pool: PgPool) {
     let (vault, mut db) = (vault(), pool.acquire().await.expect("db"));
     let her = contact(&mut db, &vault, (PHONE, Some("ada@example.com"))).await;
@@ -254,7 +254,7 @@ async fn td_txt_05_important_text_retried_then_emailed_and_in_the_portal(pool: P
 /// TD-TXT-05, TXT-014: an email recipient whose audience is not the text's kind is refused and
 /// changes nothing, so a homeowner's failed text is never emailed with a business footer; the
 /// matching recipient then gives it up as usual.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_05_give_up_refuses_a_recipient_of_the_other_kind(pool: PgPool) {
     let (vault, mut db) = (vault(), pool.acquire().await.expect("db"));
     let her = contact(&mut db, &vault, (PHONE, Some("ada@example.com"))).await;
@@ -295,7 +295,7 @@ async fn td_txt_05_give_up_refuses_a_recipient_of_the_other_kind(pool: PgPool) {
 
 /// TD-TXT-05, TXT-015, INT-023: 3 failed retries with no email on file make a call-back alert,
 /// due in 24 hours for an urgent (or 911-list) job and in 4 days for "No rush"; nothing is emailed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_05_no_email_on_file_becomes_a_call_back(pool: PgPool) {
     let (vault, mut db) = (vault(), pool.acquire().await.expect("db"));
     let now = at("2026-11-02T17:30:00Z");
@@ -345,7 +345,7 @@ async fn td_txt_05_no_email_on_file_becomes_a_call_back(pool: PgPool) {
 
 /// TD-TXT-05 (CON-028) and TD-CON-28 (CON-035): after an opt-out by any channel, the
 /// confirmation and the "still open" line go by email when an address is on file, never by text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_28_opt_out_confirmed_and_still_open_line_by_email(pool: PgPool) {
     let (vault, mut db) = (vault(), pool.acquire().await.expect("db"));
     let her = contact(&mut db, &vault, (PHONE, Some("ada@example.com"))).await;
@@ -433,7 +433,7 @@ async fn queue_business(
         id: Uuid::from_u128(0xb12),
         audience: Audience::Business,
         language: Language::En,
-        manage_url: "https://askhava.com/b",
+        manage_url: "https://laftly.com/b",
     };
     let email = NewEmail {
         template_id: template,
@@ -450,7 +450,7 @@ async fn queue_business(
 /// TD-OPS-14, OPS-038: at 91 of 100 the open-cards, missed-cards and digest emails wait for the
 /// reset while a job card, a pick notice, a reminder and a receipt still go; after the reset the
 /// held ones go, and nothing is dropped.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_14_bulk_waits_for_the_reset_notices_still_go(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let now = at("2026-11-02T20:00:00Z");
@@ -490,7 +490,7 @@ async fn td_ops_14_bulk_waits_for_the_reset_notices_still_go(pool: PgPool) {
 
 /// TD-OPS-14, OPS-038, D-381: a provider refusal for the limit queues the email, which goes after
 /// the reset; the notice log shows the wait, and its sent time is the real send.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_14_a_limit_refusal_waits_and_is_never_dropped(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let now = at("2026-11-02T20:00:00Z");
@@ -529,7 +529,7 @@ fn hook(id: &str, body: &str, now: i64) -> VerifiedWebhook {
         ("svix-signature", signature.as_str()),
     ];
     let delivery = Delivery {
-        url: "https://askhava.com/webhooks/resend",
+        url: "https://laftly.com/webhooks/resend",
         body: body.as_bytes(),
         headers: &headers,
     };
@@ -549,7 +549,7 @@ fn event(kind: &str, at: &str) -> String {
 /// TD-SEC-27, SEC-050, SEC-051: an email webhook is stored once (a replayed ID changes nothing),
 /// applied in event-time order, a complaint raises the alert, a failed write is not acknowledged,
 /// and 24 hours of sends with no webhook raises the silence alert.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_27_email_webhooks_stored_once_in_event_order(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let now = at("2026-11-02T20:00:00Z");
@@ -712,7 +712,7 @@ async fn fill_day_after(db: &mut PgConnection, (key, at): (char, Timestamp)) {
 }
 
 /// TXT-018: the update channel is text until she chooses email or both.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_update_channel_is_text_until_chosen(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let her = Uuid::from_u128(0x5e);
@@ -731,7 +731,7 @@ async fn the_update_channel_is_text_until_chosen(pool: PgPool) {
 }
 
 /// L-2271, TXT-014: an unavailable contact matters only before the text is terminal.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn terminal_give_up_skips_an_unavailable_contact(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let vault = vault();

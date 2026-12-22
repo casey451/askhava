@@ -18,15 +18,15 @@ use crate::service::{Asked, Screened, TextIn, request_language, screen_for_page}
 use crate::summary_step::{self, AUTO_SEND_AFTER, CARD_SHOWN_TEMPLATE, CARD_SLOT};
 use crate::web_chat::{ChatError, ChatIn};
 use crate::web_update_choice::Choice;
-use askhava_core::api::IdSecret;
-use askhava_messaging::api::{Language, render};
-use askhava_privacy::api::{InboundWords, Vault, VaultError, read_inbound_for};
-use askhava_privacy::api::{PhotoTaken, issue_link, photo_path};
-use askhava_quotes::api::{
-    CardsOut, JobCard, Reader, SLOW_AT_MOST, cards_out_text, sent_card, unsent_cards,
-};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::IdSecret;
+use laftly_messaging::api::{Language, render};
+use laftly_privacy::api::{InboundWords, Vault, VaultError, read_inbound_for};
+use laftly_privacy::api::{PhotoTaken, issue_link, photo_path};
+use laftly_quotes::api::{
+    CardsOut, JobCard, Reader, SLOW_AT_MOST, cards_out_text, sent_card, unsent_cards,
+};
 use secrecy::{ExposeSecret, SecretString};
 use sha2::{Digest, Sha256};
 use sqlx::{Connection, PgConnection, types::Uuid};
@@ -721,7 +721,7 @@ async fn card_page_reply(
     card: &JobCard,
     settings: Settings,
 ) -> Result<PageReply, IntakeError> {
-    let number = askhava_jobs::api::job_number(tx, job)
+    let number = laftly_jobs::api::job_number(tx, job)
         .await
         .map_err(|_| IntakeError::Job)?
         .to_string();
@@ -890,7 +890,7 @@ async fn page_notice_body(
 ) -> Result<String, IntakeError> {
     let language = request_language(tx, id).await?;
     let on = settings.spanish_conversations_on;
-    let number = askhava_jobs::api::job_number(tx, job)
+    let number = laftly_jobs::api::job_number(tx, job)
         .await
         .map_err(|_| IntakeError::Job)?
         .to_string();
@@ -1053,7 +1053,7 @@ async fn dispatch_steps(
     let opt_out = prepared
         .as_ref()
         .map_or(msg.inbound.words, |(raw, _)| raw.raw.expose_secret());
-    if let Some(how) = askhava_messaging::api::detect_opt_out(opt_out) {
+    if let Some(how) = laftly_messaging::api::detect_opt_out(opt_out) {
         let choice = Choice {
             ids: (session, id),
             msg,

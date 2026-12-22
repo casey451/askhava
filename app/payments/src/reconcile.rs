@@ -55,11 +55,11 @@
 use std::collections::HashSet;
 use std::future::Future;
 
-use askhava_adapters::api::{AdapterError, IdempotencyKey, PaymentsAdapter};
-use askhava_core::api::{HandlerError, NewTask, TaskError};
-use askhava_ops::api::{NewAlert, Severity, raise_alert, raise_alert_once};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{AdapterError, IdempotencyKey, PaymentsAdapter};
+use laftly_core::api::{HandlerError, NewTask, TaskError};
+use laftly_ops::api::{NewAlert, Severity, raise_alert, raise_alert_once};
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
@@ -318,7 +318,7 @@ async fn complete(
         alert(conn, MISMATCH_ALERT, None).await?;
     } else {
         // OPS-023, D-3877, D-5255: only a cents match clears the open ledger alerts.
-        askhava_ops::api::acknowledge_cleared(conn, MISMATCH_ALERT, now)
+        laftly_ops::api::acknowledge_cleared(conn, MISMATCH_ALERT, now)
             .await
             .map_err(|_| MoneyEventError::Database)?;
     }

@@ -8,32 +8,32 @@
 //! not yet over, or would stamp its rows at the wrong time. The last case runs each `(pool, task)`
 //! wrapper once, which still reads the wall clock.
 
-use askhava_businesses::api::{
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
+use laftly_businesses::api::{
     BOX_CLOSED_KIND, COMPLAINT_HOLD_KIND, NewComplaint, create, record_complaint, run_box_closed,
     run_box_closed_at, run_complaint_holds, run_complaint_holds_at,
 };
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::Claimed;
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::Claimed;
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
     AUTO_SEND_AFTER, AUTO_SENT_ACTION, CARD_TIMER_KIND, CARDS_APPROVED_KIND, CardsOutKeys,
     JobStart, NO_REPLY_KIND, Opened, Preview, REMINDER_TEMPLATE, Shown, TextIn, ZipStep,
     answer_zip, ask_zip, begin_job, receive_text, run_address_needed_at, run_card_timer,
     run_card_timer_at, run_cards_approved, run_cards_approved_at, run_no_reply_at, show_card,
 };
-use askhava_integration::set_app_role;
-use askhava_jobs::api::PURGE_DUE_KIND;
-use askhava_picks::api::ADDRESS_NEEDED_KIND;
-use askhava_privacy::api::{
+use laftly_integration::set_app_role;
+use laftly_jobs::api::PURGE_DUE_KIND;
+use laftly_picks::api::ADDRESS_NEEDED_KIND;
+use laftly_privacy::api::{
     NewContact, PHOTO_DELETE_KIND, Vault, run_purge_due, run_purge_due_at, store_contact,
 };
-use askhava_quotes::api::{
+use laftly_quotes::api::{
     CardFacts, CardParts, DEFAULT_MIN_WORDS, JobCard, Place, build_card, card_digest, keep_card,
 };
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
@@ -56,7 +56,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x56), &key(0x66), &url).expect("vault")
 }
 
@@ -92,7 +92,7 @@ fn text(contact: Uuid, words: &str, at: Timestamp) -> TextIn<'_> {
 async fn setup(pool: &PgPool) -> PgConnection {
     let mut db = pool.acquire().await.expect("conn").detach();
     load_embedded(&mut db).await.expect("catalog");
-    set_app_role(&mut db).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut db).await.expect("SET ROLE laftly_app");
     db
 }
 
@@ -214,7 +214,7 @@ async fn is_true(pool: &PgPool, sql: &'static str, id: Uuid, at: Timestamp) -> b
 /// (a) and (d), PICK-001, INT-041, D-4196, D-4310: the card timer run at `ahead` approves the card
 /// by the system actor, and the cards-approved step run then stamps `shown_card.sent_at` at that
 /// time, which opens each business's 24-hour quote window.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_card_timer_and_cards_approved_run_on_the_worker_clock(pool: PgPool) {
     let at = ahead();
     let mut db = setup(&pool).await;
@@ -257,7 +257,7 @@ async fn the_card_timer_and_cards_approved_run_on_the_worker_clock(pool: PgPool)
 
 /// (d), INT-019, INT-027, D-4310: the no-reply reminder run 24 hours after a text at `ahead`
 /// queues the reminder, and the address-needed step asks for her name and address at its time.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_no_reply_and_address_steps_run_on_the_worker_clock(pool: PgPool) {
     let at = ahead();
     let mut db = setup(&pool).await;
@@ -296,7 +296,7 @@ async fn the_no_reply_and_address_steps_run_on_the_worker_clock(pool: PgPool) {
 
 /// (b), BIZ-029, D-4196: a complaint received 120 hours before `ahead` is listed at `ahead`, so
 /// the box-closed task finishes rather than retrying until it dead-letters.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_reply_box_closes_on_the_worker_clock(pool: PgPool) {
     let at = ahead();
     let mut db = pool.acquire().await.expect("conn").detach();
@@ -325,7 +325,7 @@ async fn the_reply_box_closes_on_the_worker_clock(pool: PgPool) {
 
 /// (c), PRIV-007, PRIV-009, D-4196: a contact-stage purge task's complaint hold events and a
 /// photo-stage task's object delete are queued at `ahead`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn holds_and_photo_deletes_are_stamped_on_the_worker_clock(pool: PgPool) {
     let at = ahead();
     let job = Uuid::from_u128(0x602);
@@ -379,7 +379,7 @@ async fn holds_and_photo_deletes_are_stamped_on_the_worker_clock(pool: PgPool) {
 }
 
 /// D-3447, D-4196: each `(pool, task)` wrapper still runs, on the wall clock.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_wall_clock_wrappers_still_run(pool: PgPool) {
     let job = Uuid::from_u128(0x603);
     let unknown = json!({ "complaint": Uuid::from_u128(0x604) });

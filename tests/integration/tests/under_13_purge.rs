@@ -9,16 +9,16 @@
 //! request and while the name-and-address question is open; a first text is stopped on the
 //! request it opened.
 
-use askhava_intake::api::rules::{AgeStop, Inbound, SAFETY_TEMPLATE, Settings, UNDER_18_TEMPLATE};
-use askhava_intake::api::{
-    Handled, IntakeError, JobStart, Opened, RawReply, Reply, Taken, TextIn, begin_job,
-    receive_raw_reply,
-};
-use askhava_jobs::api::current;
-use askhava_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
+use laftly_intake::api::rules::{AgeStop, Inbound, SAFETY_TEMPLATE, Settings, UNDER_18_TEMPLATE};
+use laftly_intake::api::{
+    Handled, IntakeError, JobStart, Opened, RawReply, Reply, Taken, TextIn, begin_job,
+    receive_raw_reply,
+};
+use laftly_jobs::api::current;
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 
@@ -32,7 +32,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x57), &key(0x58), &url).expect("vault")
 }
 
@@ -174,7 +174,7 @@ async fn closed(db: &mut Db, id: Uuid) -> bool {
 /// TD-INT-20 (INT-038, PRIV-007, D-4142): "I'm 11" after she gave a fake name and address closes
 /// the request with the INT-038 text, clears the name, address and stated names, keeps the phone,
 /// its index and the consent record, and audits one `contact_purged`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_20_under_13_clears_the_vault_name_and_address(mut db: Db) {
     let who = contact(&mut db, "(928) 555-0172").await;
     let id = named(&mut db, who, 0).await;
@@ -190,7 +190,7 @@ async fn td_int_20_under_13_clears_the_vault_name_and_address(mut db: Db) {
 }
 
 /// TD-INT-20 (INT-038): "I'm 15" closes the request and keeps her name and address.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_20_under_18_keeps_the_vault_contact(mut db: Db) {
     let who = contact(&mut db, "(928) 555-0173").await;
     let id = named(&mut db, who, 0).await;
@@ -205,7 +205,7 @@ async fn td_int_20_under_18_keeps_the_vault_contact(mut db: Db) {
 
 /// TD-INT-20 (INT-038, D-4142): a purge that fails rolls the whole stop back: the request stays
 /// open, no INT-038 text is queued and the name and address remain.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_20_a_failing_purge_keeps_nothing(mut db: Db) {
     let who = contact(&mut db, "(928) 555-0174").await;
     let id = named(&mut db, who, 0).await;
@@ -235,7 +235,7 @@ async fn td_int_20_a_failing_purge_keeps_nothing(mut db: Db) {
 /// TD-INT-20 (INT-038, D-4051, D-4142): a sender whose earlier request's job is past a paid pick
 /// says "I'm 11" in a new request: her contact's name and address are cleared too, and the earlier
 /// job keeps its status and its paid pick.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_20_an_earlier_paid_pick_does_not_spare_the_contact(mut db: Db) {
     let who = contact(&mut db, "(928) 555-0175").await;
     let earlier = named(&mut db, who, 0).await;
@@ -282,7 +282,7 @@ async fn td_int_20_an_earlier_paid_pick_does_not_spare_the_contact(mut db: Db) {
 /// TD-INT-20 (INT-038, INT-002, D-385, D-4064): "I'm 11 and I smell gas" queues the 911 text
 /// before the INT-038 text and asks nothing more, in an open request and while the
 /// name-and-address question is open; both requests close.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_20_911_text_goes_before_the_under_18_text(mut db: Db) {
     for (phone, asked) in [("(928) 555-0176", false), ("(928) 555-0177", true)] {
         let who = contact(&mut db, phone).await;
@@ -300,7 +300,7 @@ async fn td_int_20_911_text_goes_before_the_under_18_text(mut db: Db) {
 }
 
 /// TD-INT-20 (INT-038): a first text "I'm 11, my sink leaks" is stopped on the request it opened.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_20_a_first_text_is_stopped_on_its_own_request(mut db: Db) {
     let who = contact(&mut db, "(928) 555-0178").await;
     let got = handled(reply(&mut db, &text(who, "I'm 11, my sink leaks", 0)).await);

@@ -9,9 +9,9 @@
 //! never guesses: a job with no facts, a category or job type not in the catalog, or a business
 //! that was sent no card reads none.
 
-use askhava_catalog::api::category;
-use askhava_jobs::api::job_facts;
-use askhava_licensing::api::LicenseKind;
+use laftly_catalog::api::category;
+use laftly_jobs::api::job_facts;
+use laftly_licensing::api::LicenseKind;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 

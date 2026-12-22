@@ -16,11 +16,11 @@
 //! A homeowner's quote update goes by email instead of, or beside, the text when she chose it
 //! (TXT-018, `update_emails`), routed in the one insert both enqueues share (D-5585).
 
-use askhava_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
-use askhava_privacy::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
+use laftly_privacy::api::{
     Field, IndexPurpose, Purpose, Reader, Vault, VaultError, normalize_phone, read_contact,
 };
-use jiff::{SignedDuration, Timestamp};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
@@ -34,7 +34,7 @@ use crate::update_emails::{self, Routed};
 /// The action name every text's idempotency key is derived under (SEC-018).
 pub const SEND_ACTION: &str = "sms.send";
 
-/// Who the recipient is to Ask Hava, which decides whether a text may go (TXT-009).
+/// Who the recipient is to Laftly, which decides whether a text may go (TXT-009).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Relation {
     /// A business main or staff phone, texted about its own jobs.
@@ -42,11 +42,11 @@ pub enum Relation {
     /// A homeowner whose request is still open.
     OpenRequest,
     /// A homeowner whose last request closed at `closed_at`; `last_inbound` is the time of her
-    /// latest text to Ask Hava, if any.
+    /// latest text to Laftly, if any.
     PastCustomer {
         /// When her last request closed.
         closed_at: Timestamp,
-        /// When she last wrote to Ask Hava.
+        /// When she last wrote to Laftly.
         last_inbound: Option<Timestamp>,
     },
 }
@@ -104,7 +104,7 @@ pub enum To<'a> {
     Homeowner {
         /// The vault the number is read from.
         vault: &'a Vault,
-        /// Who she is to Ask Hava now (TXT-009).
+        /// Who she is to Laftly now (TXT-009).
         relation: Relation,
     },
     /// A business main or staff phone, not vault data; the caller reads it from `businesses`.

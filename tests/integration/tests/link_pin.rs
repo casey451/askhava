@@ -4,17 +4,17 @@
 //! 0151) queues no notice. Fake numbers (555-01xx and the 500-555 test range), fake names, fake
 //! CallSids and IDs only.
 
-use askhava_adapters::api::{MaskedPool, TwilioConfig};
-use askhava_businesses::api::create;
-use askhava_calls::api::{
-    Attestation, Connected, IncomingCall, JobPin, VoiceCall, VoiceKeys, VoiceReply, assign_number,
-    request_link, stored_pin, voice_turn,
-};
-use askhava_core::api::Settings;
-use askhava_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
+use laftly_adapters::api::{MaskedPool, TwilioConfig};
+use laftly_businesses::api::create;
+use laftly_calls::api::{
+    Attestation, Connected, IncomingCall, JobPin, VoiceCall, VoiceKeys, VoiceReply, assign_number,
+    request_link, stored_pin, voice_turn,
+};
+use laftly_core::api::Settings;
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -32,19 +32,19 @@ fn ts(at: &str) -> Timestamp {
 /// A pool of one fake number, so every line is on it.
 fn one_number_pool() -> MaskedPool {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", NUMBER),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", NUMBER),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -58,7 +58,7 @@ fn one_number_pool() -> MaskedPool {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x73), &key(0x74), &url).expect("vault")
 }
 
@@ -141,7 +141,7 @@ async fn enter(db: &mut PgConnection, entered: JobPin) -> VoiceReply {
 
 /// TD-CALL-18 (CALL-011, CALL-003, D-2247): the LINK notice's `job` is the line's stored PIN,
 /// never its ID modulo 10,000, and a voice turn entering those digits connects that line.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_18_the_link_notice_names_the_stored_pin_that_connects(db: PgPool) {
     let mut db = db.acquire().await.expect("connection");
     let business = create(&mut db, false, ts(DAY)).await.expect("business");
@@ -172,7 +172,7 @@ async fn td_call_18_the_link_notice_names_the_stored_pin_that_connects(db: PgPoo
 
 /// TD-CALL-18 (CALL-011, D-2247): a line with no stored PIN (one opened before migration 0151)
 /// queues no LINK notice and answers `false`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_18_a_line_with_no_stored_pin_queues_no_notice(db: PgPool) {
     let mut db = db.acquire().await.expect("connection");
     let business = create(&mut db, false, ts(DAY)).await.expect("business");

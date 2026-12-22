@@ -1,5 +1,5 @@
 [package]
-name = "askhava-site"
+name = "laftly-site"
 description = "Laftly public website: the shared page layout every site and portal page extends (templates/base.html, T051, D-491, D-492), the site layout with the WEB-007 status banner and footer, the home and how-it-works pages (T102), and the stylesheet in the daylight-and-evergreen look (T101, D-3331)"
 version.workspace = true
 edition.workspace = true
@@ -7,12 +7,12 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
-askhava-businesses = { workspace = true }
-askhava-catalog = { workspace = true }
-askhava-core = { workspace = true }
-askhava-intake = { workspace = true }
-askhava-ops = { workspace = true }
-askhava-payments = { workspace = true }
+laftly-businesses = { workspace = true }
+laftly-catalog = { workspace = true }
+laftly-core = { workspace = true }
+laftly-intake = { workspace = true }
+laftly-ops = { workspace = true }
+laftly-payments = { workspace = true }
 askama = { workspace = true }
 axum = { workspace = true }
 jiff = { workspace = true }

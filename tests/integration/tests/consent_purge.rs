@@ -25,20 +25,20 @@
 
 use std::time::Duration;
 
-use askhava_intake::api::{SweepStep, due_number, sweep_consent, sweep_number};
-use askhava_integration::{is_permission_denied, set_app_role};
-use askhava_messaging::api::{
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use laftly_intake::api::{SweepStep, due_number, sweep_consent, sweep_number};
+use laftly_integration::{is_permission_denied, set_app_role};
+use laftly_messaging::api::{
     self as listing, InboundText, ProviderKeyword, Relation, RevokeChannel, SendWindow,
     delete_message_log, due_numbers, listing_key, on_inbound_text, purge_optout_events,
     send_window, still_unlisted,
 };
-use askhava_privacy::api::{
+use laftly_privacy::api::{
     IndexPurpose, NewContact, PhoneClear, Vault, VaultError, clear_consent_phone, rotate_batch,
     store_contact,
 };
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{Connection as _, PgConnection, PgPool};
@@ -156,7 +156,7 @@ fn sorted(mut ids: Vec<Uuid>) -> Vec<Uuid> {
 
 /// TD-CON-30 (D-3753): a row and a last message 1,826 days old stay; a row whose last message and
 /// own time are 1,827 days and one minute old goes, and only its ID comes back.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_30_the_purge_keeps_1826_days_and_removes_1827_days_and_a_minute(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (kept_number, gone_number) = (Uuid::new_v4(), Uuid::new_v4());
@@ -207,7 +207,7 @@ async fn event_at_edge(db: &mut PgConnection) -> Vec<Uuid> {
 
 /// TD-CON-30: the event a suppression row references and the number's newest one (under another
 /// index version) stay; the app role may not delete or change an opt-out event itself.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_30_a_referenced_and_the_newest_event_stay(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let number = Uuid::new_v4();
@@ -241,7 +241,7 @@ async fn td_con_30_a_referenced_and_the_newest_event_stay(pool: PgPool) {
 
 /// TD-CON-30 (D-3753): temporary `suppression` and `outbox` tables in the session change nothing,
 /// and the app role cannot call `messaging.last_message_at`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_30_a_temporary_table_changes_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let number = Uuid::new_v4();
@@ -286,7 +286,7 @@ async fn td_con_30_a_temporary_table_changes_nothing(pool: PgPool) {
 
 /// TD-CON-30 (D-3155): a message in between restarts the clock, an inbound one through its
 /// `inbox_contact` row and an outbound one through its outbox row; nothing of either number goes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_30_a_message_in_between_restarts_the_clock(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (texted_us, texted_her) = (Uuid::new_v4(), Uuid::new_v4());
@@ -313,7 +313,7 @@ async fn td_con_30_a_message_in_between_restarts_the_clock(pool: PgPool) {
 
 /// TD-CON-30 (CON-022): the due numbers are those past 1,827 days, and the message-log deletes
 /// remove only that number's outbox, retry, delivery, inbox and `inbox_contact` rows.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_30_the_message_log_deletes_remove_only_that_numbers_rows(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (gone, other, inside) = (Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4());
@@ -349,13 +349,13 @@ async fn td_con_30_the_message_log_deletes_remove_only_that_numbers_rows(pool: P
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x32), &key(0x21), &url).expect("vault")
 }
 
 /// TD-CON-30 (D-3155): `on_inbound_text` records the sender's contact for each inbound text once,
 /// so a resent delivery adds nothing, and that row is the clock's inbound half.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_30_an_inbound_text_records_its_contact_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let her = Uuid::new_v4();
@@ -394,7 +394,7 @@ fn key(version: u16, byte: u8) -> String {
 
 fn vault_of(seal: &str, index: &str) -> Vault {
     let secret = |s: &str| SecretString::from(s.to_owned());
-    let url = "postgres://askhava_app@db.invalid:5432/askhava";
+    let url = "postgres://laftly_app@db.invalid:5432/laftly";
     Vault::new(&secret(seal), &secret(index), &secret(url)).expect("vault keys")
 }
 
@@ -510,7 +510,7 @@ async fn listed(db: &mut PgConnection, vault: &Vault, phone: &str) -> i64 {
 /// TD-CON-30 (T563, D-3753): `intake.purge_expired_consent` with the database clock keeps a record
 /// and a last message 1,826 days old, removes one whose last message and own time are 1,827 days and
 /// a minute old, and keeps a 6-year-old record of a number last messaged yesterday.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_30_the_intake_purge_reads_the_last_message(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let [inside, past, recent] = [Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4()];
@@ -538,7 +538,7 @@ async fn td_con_30_the_intake_purge_reads_the_last_message(pool: PgPool) {
 /// TD-CON-30 (T563): through the sweep, a number last messaged 1,826 days ago keeps everything;
 /// at 1,827 days a number not on suppression loses its CON-022 rows and its vault phone, with audit
 /// rows of IDs only.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_30_the_sweep_keeps_1826_days_and_clears_1827(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let vault = v1();
@@ -591,7 +591,7 @@ async fn td_con_30_the_sweep_keeps_1826_days_and_clears_1827(pool: PgPool) {
 /// TD-CON-30 (T563, D-079): an opted-out number keeps its suppression row, the opt-out event it
 /// points to and its locked phone, loses its other rows, and is still refused a text after the
 /// purge and after an index-key rotation; a message in between restarts the sweep's clock.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_30_an_opted_out_number_keeps_its_phone_through_rotation(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let old = v1();
@@ -630,7 +630,7 @@ async fn td_con_30_an_opted_out_number_keeps_its_phone_through_rotation(pool: Pg
 
 /// TD-CON-30 (T563, D-3753): the app role still cannot UPDATE or DELETE a consent record or an
 /// opt-out event, a referenced one included.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_30_the_append_only_tables_stay_append_only(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let her = Uuid::new_v4();
@@ -652,7 +652,7 @@ async fn td_con_30_the_append_only_tables_stay_append_only(pool: PgPool) {
 /// TD-CON-30 (T563, D-4418): with the listing key built, a `suppress` committed before the
 /// number's transaction keeps its phone and suppression row; a `suppress` after the sweep cleared
 /// a phone lists the number, which is then refused a text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_30_an_opt_out_before_the_step_keeps_the_phone(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let vault = v1();
@@ -690,7 +690,7 @@ async fn td_con_30_an_opt_out_before_the_step_keeps_the_phone(pool: PgPool) {
 /// TD-CON-30 (T563, D-4418): with v1 and v2 configured after `rotate_batch`, a due number not on
 /// suppression loses its phone and rows and one listed while only v1 existed keeps its phone; a
 /// contact holding only its v1 digest keeps its phone that run and loses it once rotated.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_30_the_sweep_across_an_index_key_rotation(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (old, new) = (v1(), both());
@@ -726,7 +726,7 @@ async fn td_con_30_the_sweep_across_an_index_key_rotation(pool: PgPool) {
 /// TD-CON-30 (T563, D-4387): a rotation that commits between `due_number` and the step changes
 /// the contact's digests, so the step keeps its phone and deletes its rows; the contact waits in
 /// `intake.consent_phone_wait` and the next run clears the phone (D-079, CON-022).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_30_digests_changed_under_the_step_wait_for_the_next_run(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (old, new) = (v1(), both());
@@ -746,7 +746,7 @@ async fn td_con_30_digests_changed_under_the_step_wait_for_the_next_run(pool: Pg
 
 /// TD-CON-30 (T563, D-4418): while another transaction holds the number's `privacy.contact` row,
 /// its sweep step returns without waiting and clears and deletes nothing; a later run clears it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_30_a_held_contact_row_is_left_for_the_next_run(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let vault = v1();
@@ -777,7 +777,7 @@ async fn td_con_30_a_held_contact_row_is_left_for_the_next_run(pool: PgPool) {
 /// TD-CON-30 (T563, D-4418): `clear_consent_phone` keeps the phone of an unknown contact, of a
 /// check against no digests and of a contact whose phone is already gone, clears once, and answers
 /// `VaultError::Database` for a failure other than a held row (an aborted transaction).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_30_the_phone_clear_keeps_what_it_cannot_prove(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let vault = v1();
@@ -846,7 +846,7 @@ async fn new_activity(db: &mut PgConnection, contact: Uuid, incoming: bool) {
 
 /// CON-022: no listing key is available. A concurrent writer protects all older
 /// history, both while its insert is uncommitted and after the latest time advances.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn activity_first_keeps_the_whole_log(pool: PgPool) {
     let mut db = pool.acquire().await.expect("sweep");
     for incoming in [true, false] {
@@ -889,7 +889,7 @@ async fn release_after_writer_waits(mut sweep: sqlx::Transaction<'_, sqlx::Postg
 
 /// CON-022: if the sweep wins, both writers wait through its commit and only
 /// the rows removed by that sweep appear in the audit.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn purge_first_audits_only_old_history(pool: PgPool) {
     let mut db = pool.acquire().await.expect("writer");
     let pid = sqlx::query_scalar("SELECT pg_backend_pid()")
@@ -918,7 +918,7 @@ async fn purge_first_audits_only_old_history(pool: PgPool) {
 }
 
 /// An existing outbox row can advance the retention clock without a new insert.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pending_sent_time_change_defers_the_whole_purge(pool: PgPool) {
     let mut db = pool.acquire().await.expect("sweep");
     let contact = Uuid::new_v4();
@@ -938,7 +938,7 @@ async fn pending_sent_time_change_defers_the_whole_purge(pool: PgPool) {
 
 /// L-0794: the first contact's final log audit fails after its deletes. The second has only an
 /// outgoing text and can complete. The worker can retry repeatedly, then recover the first.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn failed_number_rolls_back_without_blocking_the_next(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let vault = v1();
@@ -960,7 +960,7 @@ async fn failed_number_rolls_back_without_blocking_the_next(pool: PgPool) {
     for _ in 0..2 {
         assert_eq!(
             sweep_consent(&mut db, Some(&vault)).await,
-            Err(askhava_intake::api::IntakeError::Audit)
+            Err(laftly_intake::api::IntakeError::Audit)
         );
         assert_eq!(rows_of(&mut db, first).await, 3);
         assert!(has_phone(&mut db, first).await);
@@ -982,7 +982,7 @@ async fn failed_number_rolls_back_without_blocking_the_next(pool: PgPool) {
 
 /// L-2214, CON-022: a late first contact link does not extend the five-year
 /// clock. A retry after the underlying receipt is purged cannot rebuild it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn delayed_contact_expires_from_receipt_and_stays_purged(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let contact = Uuid::new_v4();

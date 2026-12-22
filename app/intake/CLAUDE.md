@@ -1,4 +1,4 @@
-# askhava-intake: requests, conversations and homeowner consent
+# laftly-intake: requests, conversations and homeowner consent
 
 ## Purpose
 The layer-7 crate that turns a homeowner's inbound text into a request (`docs/architecture.md` section 3).

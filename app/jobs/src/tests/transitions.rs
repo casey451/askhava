@@ -8,9 +8,9 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use askhava_core::api::{Claimed, Guarded, WorkerId, claim};
-use askhava_ops::api::{Actor, export_audit};
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::{Claimed, Guarded, WorkerId, claim};
+use laftly_ops::api::{Actor, export_audit};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tracing_subscriber::layer::{Context, SubscriberExt};
@@ -58,7 +58,7 @@ async fn due_timers(pool: &PgPool, now: Timestamp) -> Vec<Claimed> {
 
 /// TD-JOB-01: a job walked along the arrows holds one status at a time, and every move writes
 /// exactly one history row and one audit row (JOB-001, JOB-005).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn every_move_writes_one_history_and_one_audit_row(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let id = create(&mut db, start(), false, Actor::System)
@@ -98,7 +98,7 @@ impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for Errors {
 
 /// TD-JOB-01, TD-JOB-15: a move with no arrow is refused, logged once as a bug and writes nothing; a move from a
 /// status the job has left applies to nothing (JOB-002, JOB-004).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_refused_or_stale_move_changes_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let id = create(&mut db, start(), false, Actor::System)
@@ -130,7 +130,7 @@ async fn a_refused_or_stale_move_changes_nothing(pool: PgPool) {
 /// TD-JOB-01: a timer is a database row a fresh worker claims after a restart; at 6 p.m. Arizona
 /// time the next day an Open job becomes No quotes yet, and the next status's timer is queued
 /// (JOB-003, JOB-006, JOB-010).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_timer_survives_a_restart_and_moves_a_waiting_job(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let id = create(&mut db, start(), false, Actor::System)
@@ -168,7 +168,7 @@ async fn a_timer_survives_a_restart_and_moves_a_waiting_job(pool: PgPool) {
 
 /// TD-JOB-01: a timer that fires after the job moved on does nothing, and running a timer twice
 /// moves the job once (JOB-006).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_timer_for_a_job_that_moved_on_does_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let id = create(&mut db, start(), false, Actor::System)
@@ -215,7 +215,7 @@ async fn a_timer_for_a_job_that_moved_on_does_nothing(pool: PgPool) {
 /// TD-JOB-01: a restarted wait counts from the restart (INT-019's last reply, D-807): the timer
 /// from entry does nothing, the new one closes the job 72 hours after the restart, and a restart
 /// to an earlier instant changes nothing (JOB-003, JOB-006).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_restarted_wait_supersedes_the_pending_timer(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let id = create(&mut db, start(), false, Actor::System)
@@ -259,7 +259,7 @@ async fn a_restarted_wait_supersedes_the_pending_timer(pool: PgPool) {
 
 /// TD-JOB-01: the app role cannot update, delete or truncate `jobs.status_history`; it stays
 /// append-only (JOB-005, postgres brain P5).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_app_role_cannot_rewrite_the_history(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let id = create(&mut db, start(), false, Actor::System)
@@ -268,7 +268,7 @@ async fn the_app_role_cannot_rewrite_the_history(pool: PgPool) {
     let open = (JobStatus::Intake, JobStatus::Open);
     let moved = move_to(&mut db, id, open, start(), Actor::System).await;
     assert_eq!(moved, Ok(Guarded::Applied(())));
-    sqlx::query!("SET ROLE askhava_app")
+    sqlx::query!("SET ROLE laftly_app")
         .execute(&mut *db)
         .await
         .expect("set role");

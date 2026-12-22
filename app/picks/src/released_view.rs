@@ -19,8 +19,8 @@
 
 use std::time::Duration;
 
-use askhava_businesses::api::{TeamMember, lock_member_seat, members};
-use askhava_privacy::api::{BusinessSessionProof, Field, Vault, VaultError, read_released};
+use laftly_businesses::api::{TeamMember, lock_member_seat, members};
+use laftly_privacy::api::{BusinessSessionProof, Field, Vault, VaultError, read_released};
 use sqlx::types::Uuid;
 use sqlx::{Acquire, PgConnection, PgPool};
 

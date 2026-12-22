@@ -2,7 +2,7 @@
 //! press (CALL-022, OPS-028, CON-035, SEC-016; D-2762, D-2771, D-3231).
 //!
 //! [`routes`] adds two POST routes. A delivery is taken only when its `X-Twilio-Signature` passed
-//! `adapters::api::verify_webhook` over `ASKHAVA_PUBLIC_BASE_URL` plus the path and query; any
+//! `adapters::api::verify_webhook` over `LAFTLY_PUBLIC_BASE_URL` plus the path and query; any
 //! other gets 403 and one log line. Twilio signs the query, which `calls` set when it placed the
 //! call, so nobody can change it.
 //!
@@ -27,17 +27,17 @@
 
 use std::sync::Arc;
 
-use askhava_adapters::api::VerifiedWebhook;
-use askhava_calls::api::{
-    SafetyCall, hangup_twiml, queue_safety_key_retry, safety_call_status, safety_key_lost,
-    safety_key_once,
-};
 use axum::Router;
 use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
+use laftly_adapters::api::VerifiedWebhook;
+use laftly_calls::api::{
+    SafetyCall, hangup_twiml, queue_safety_key_retry, safety_call_status, safety_key_lost,
+    safety_key_once,
+};
 
 use crate::inbound_text::{Webhooks, verified};
 

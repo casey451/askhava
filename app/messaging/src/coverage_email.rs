@@ -36,7 +36,7 @@ const TRADE_ACTION: &str = "email.owner_not_covered.trade";
 /// request give two IDs, and the stored ID holds no words.
 #[must_use]
 pub fn trade_subject(secret: &SecretString, trade: &str) -> Uuid {
-    let key = askhava_adapters::api::IdempotencyKey::derive(secret, TRADE_ACTION, &[trade]);
+    let key = laftly_adapters::api::IdempotencyKey::derive(secret, TRADE_ACTION, &[trade]);
     let bits = key.as_str().chars().take(32).fold(0u128, |acc, c| {
         acc << 4 | u128::from(c.to_digit(16).unwrap_or(0))
     });

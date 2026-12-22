@@ -27,6 +27,6 @@ CREATE TABLE portals.business_session (
 );
 
 -- Only used_at changes after insert; nothing is deleted by the app.
-GRANT SELECT, INSERT ON portals.login_link TO askhava_app;
-GRANT UPDATE (used_at) ON portals.login_link TO askhava_app;
-GRANT SELECT, INSERT ON portals.business_session TO askhava_app;
+GRANT SELECT, INSERT ON portals.login_link TO laftly_app;
+GRANT UPDATE (used_at) ON portals.login_link TO laftly_app;
+GRANT SELECT, INSERT ON portals.business_session TO laftly_app;

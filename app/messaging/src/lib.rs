@@ -1,4 +1,4 @@
-//! Messaging (`askhava-messaging`, layer 3): the text templates, quiet hours and the outbox, so far
+//! Messaging (`laftly-messaging`, layer 3): the text templates, quiet hours and the outbox, so far
 //! (TXT-001 to TXT-013, TXT-039, BIZ-018, WORD-008, QH-001 to QH-009, TXT-025).
 //!
 //! `messaging` builds every text from a fixed English or Spanish template chosen by ID and language.

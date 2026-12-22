@@ -12,7 +12,7 @@
 //! the sweep checked the suppression list by (a phone changed meanwhile is kept). The phone and its
 //! homeowner-phone index rows go together, with one `ops` audit row naming the field only.
 
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 

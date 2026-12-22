@@ -35,6 +35,6 @@ CREATE TABLE payments.free_win_claim (
 );
 
 GRANT SELECT, INSERT ON payments.entity_key, payments.free_win, payments.free_win_claim
-  TO askhava_app;
+  TO laftly_app;
 REVOKE UPDATE, DELETE, TRUNCATE ON payments.entity_key, payments.free_win, payments.free_win_claim
-  FROM askhava_app;
+  FROM laftly_app;

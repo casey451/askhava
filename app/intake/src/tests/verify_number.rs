@@ -5,9 +5,9 @@
 
 use std::sync::{Mutex, PoisonError};
 
-use askhava_messaging::api::Language;
-use askhava_privacy::api::Vault;
 use jiff::{SignedDuration, Timestamp};
+use laftly_messaging::api::Language;
+use laftly_privacy::api::Vault;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 
@@ -55,7 +55,7 @@ impl CodeStep for Recording {
 fn vault() -> Vault {
     let seal = SecretString::from("1:MTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTE=".to_owned());
     let index = SecretString::from("1:MjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjI=".to_owned());
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&seal, &index, &url).expect("vault")
 }
 
@@ -94,7 +94,7 @@ async fn verified(db: &mut Db, code: &Recording, (n, typed): (u8, &str)) -> bool
 }
 
 /// L-0107: however she types her number, Verify sends to and checks `+1` and its ten digits.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn verify_gets_the_number_her_contact_was_found_by(mut db: Db) {
     let code = Recording::default();
     let typed = [
@@ -128,7 +128,7 @@ impl CodeStep for PoolStep {
 
 /// L-2461 (CON-025, AVAIL-01, D-2349, D-3041): the web chat's code send for a request holds no
 /// pooled connection while Verify sends, so on a pool of one connection the code goes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_chat_code_send_holds_no_connection_across_verify(pool: sqlx::PgPool) {
     let secret = SecretString::from("test-only-id-secret-not-a-real-key".to_owned());
     let key = SecretString::from("fake-session-key-pool".to_owned());

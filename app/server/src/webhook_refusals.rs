@@ -12,15 +12,15 @@
 
 use std::sync::Arc;
 
-use askhava_core::api::Clock;
-use askhava_portals::api::{
-    SecurityEvent, SecurityEventKind, admit_security_event, record_security_event,
-    security_event_client,
-};
 use axum::extract::{MatchedPath, Request, State};
 use axum::http::StatusCode;
 use axum::middleware::Next;
 use axum::response::Response;
+use laftly_core::api::Clock;
+use laftly_portals::api::{
+    SecurityEvent, SecurityEventKind, admit_security_event, record_security_event,
+    security_event_client,
+};
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 
@@ -81,7 +81,7 @@ pub async fn record_refusal(
         Ok(mut db) => record_security_event(&mut db, &event, now)
             .await
             .map(|_| ()),
-        Err(_) => Err(askhava_portals::api::PortalsError::Database),
+        Err(_) => Err(laftly_portals::api::PortalsError::Database),
     };
     if let Err(error) = recorded {
         let request_id = request_id.map(|id| id.to_string());

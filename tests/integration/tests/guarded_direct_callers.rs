@@ -8,9 +8,12 @@
 //! The job-text gate reads the job's own request's `sms` record, never another request's of the
 //! same contact. Fake IDs, words and 928-555-01xx numbers only.
 
-use askhava_core::api::IdSecret;
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use laftly_core::api::IdSecret;
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
     COUNT_MANY_TEMPLATE, ChatError, ChatIn, ChatSettings, Checked, Closing, CodeStep, IntakeError,
     JOB_CLOSED_TEMPLATE, JobStart, JobText, JobTextKeys, JobTextSkip, JobTextStep,
     OUT_OF_AREA_TEMPLATE, Opened, Outcome, Request, Routing, TextIn, ZIP_AGAIN_TEMPLATE,
@@ -19,16 +22,13 @@ use askhava_intake::api::{
     begin_job, chat_message, check_code, job_text_step, parse_job_text, receive_text, send_code,
     start_chat, tell_coverage_for_page,
 };
-use askhava_jobs::api::rules::Windows;
-use askhava_jobs::api::{JobStatus, TEXT_KIND, all_windows_ended, move_to};
-use askhava_messaging::api::{HelpAsked, HelpQuestion, Language};
-use askhava_ops::api::Actor;
-use askhava_privacy::api::Vault;
-use askhava_privacy::api::{NewContact, store_contact};
-use askhava_quotes::api::Coverage;
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
+use laftly_jobs::api::rules::Windows;
+use laftly_jobs::api::{JobStatus, TEXT_KIND, all_windows_ended, move_to};
+use laftly_messaging::api::{HelpAsked, HelpQuestion, Language};
+use laftly_ops::api::Actor;
+use laftly_privacy::api::Vault;
+use laftly_privacy::api::{NewContact, store_contact};
+use laftly_quotes::api::Coverage;
 use secrecy::SecretString;
 use serde_json::Value;
 use sqlx::types::Uuid;
@@ -55,7 +55,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x31), &key(0x32), &url).expect("vault")
 }
 
@@ -237,7 +237,7 @@ async fn still_open(db: &mut PgConnection, request: Uuid) -> bool {
 
 /// D-5848, D-6594, CON-007: a web-only request's legacy INT-022 out-of-area text is refused
 /// by the guarded routing sink, and the close rolls back.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_web_chat_only_out_of_area_reply_is_refused(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, _, contact) = web(&mut db, 51).await;
@@ -252,7 +252,7 @@ async fn a_web_chat_only_out_of_area_reply_is_refused(pool: PgPool) {
 
 /// D-5848, CON-021: a request with no consent record gets no routing text, and the close rolls
 /// back with it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_request_with_no_record_gets_no_routing_text(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let request = no_consent(&mut db, Uuid::from_u128(0x86502)).await;
@@ -264,7 +264,7 @@ async fn a_request_with_no_record_gets_no_routing_text(pool: PgPool) {
 }
 
 /// INT-049, D-5848: an `sms` request's unusable ZIP is asked again once, then waited on.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_sms_request_zip_is_asked_again_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let contact = Uuid::from_u128(0x86503);
@@ -297,7 +297,7 @@ async fn an_sms_request_zip_is_asked_again_once(pool: PgPool) {
 
 /// TXT-034, D-5848: the ZIP page variants return the question, the second ask and the
 /// out-of-area reply with zero outbox rows; the close and marker effects are the text path's.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_zip_page_variants_return_replies_and_queue_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, contact) = web(&mut db, 52).await;
@@ -331,7 +331,7 @@ async fn the_zip_page_variants_return_replies_and_queue_nothing(pool: PgPool) {
 }
 
 /// TXT-034, D-5848: a wrong session, or an `sms` request, gets no page reply and nothing closes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_page_variant_refuses_a_wrong_session_and_an_sms_request(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, _, contact) = web(&mut db, 53).await;
@@ -352,7 +352,7 @@ async fn a_page_variant_refuses_a_wrong_session_and_an_sms_request(pool: PgPool)
 
 /// INT-017, D-5848: the routing page variants return the count line and the close reply with no
 /// outbox row, and the request closes as on the text path.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_routing_page_variants_return_replies_and_queue_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, contact) = web(&mut db, 54).await;
@@ -376,7 +376,7 @@ async fn the_routing_page_variants_return_replies_and_queue_nothing(pool: PgPool
 }
 
 /// D-5848: a refused routing page variant rolls the close back.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_refused_routing_page_variant_keeps_the_request_open(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, _, contact) = web(&mut db, 55).await;
@@ -395,7 +395,7 @@ async fn a_refused_routing_page_variant_keeps_the_request_open(pool: PgPool) {
 
 /// JOB-021, D-5848: an `sms` request's single-job close keeps its `[job]` subject on the guarded
 /// text; a request with no record is refused and its job stays open.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_last_job_close_keeps_its_job_subject(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let contact = Uuid::from_u128(0x86561);
@@ -417,7 +417,7 @@ async fn the_last_job_close_keeps_its_job_subject(pool: PgPool) {
 }
 
 /// TXT-034, D-5848: the close page variant returns the confirmation with no outbox row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_close_page_variant_returns_the_confirmation(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, contact) = web(&mut db, 56).await;
@@ -434,7 +434,7 @@ async fn the_close_page_variant_returns_the_confirmation(pool: PgPool) {
 
 /// CON-034, D-5848: the help auto-answer page variant returns the answer, writes its audit row
 /// once and queues nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_help_page_variant_returns_the_answer_and_audits_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, contact) = web(&mut db, 57).await;
@@ -501,7 +501,7 @@ async fn quotes_in(db: &mut PgConnection) -> (Uuid, JobText) {
 }
 
 /// CON-021, D-5848: a job text of a request with its own `sms` record is not skipped for consent.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_job_text_of_a_request_with_its_own_sms_record_goes(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, text) = quotes_in(&mut db).await;
@@ -516,7 +516,7 @@ async fn a_job_text_of_a_request_with_its_own_sms_record_goes(pool: PgPool) {
 
 /// CON-021, D-5848: the same contact's `sms` record on another request never lets this request's
 /// job text go (the old per-contact gate would have passed it).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_job_text_never_borrows_another_requests_consent(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, text) = quotes_in(&mut db).await;
@@ -557,7 +557,7 @@ async fn records(db: &mut PgConnection, request: Uuid, channel: &str) -> i64 {
 }
 
 /// T801, D-5848: the old out-of-area SMS sink refuses and rolls back a web-only request.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn t801_web_only_routing_text_refused(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, _, contact) = web(&mut db, 61).await;

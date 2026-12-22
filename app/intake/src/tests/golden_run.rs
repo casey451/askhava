@@ -9,7 +9,7 @@ use sqlx::PgPool;
 use crate::golden_run::{reset_score_calls, run_golden, run_golden_for, score_calls};
 
 /// L-1686, OPS-040: a second start-up for the same version scores 0 times; a changed version scores.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn l_1686_repeated_startup_skips_scoring_when_the_version_is_stored(pool: PgPool) {
     reset_score_calls();
     let mut db = pool.acquire().await.expect("connection");

@@ -20,5 +20,5 @@ CREATE TABLE messaging.mode_state (
   CHECK ((line_state = 'working') = (suspended_since IS NULL))
 );
 CREATE INDEX mode_state_latest ON messaging.mode_state (audience, seq DESC);
-GRANT SELECT, INSERT ON messaging.mode_state TO askhava_app;
-REVOKE UPDATE, DELETE, TRUNCATE ON messaging.mode_state FROM askhava_app;
+GRANT SELECT, INSERT ON messaging.mode_state TO laftly_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON messaging.mode_state FROM laftly_app;

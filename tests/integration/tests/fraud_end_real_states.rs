@@ -6,17 +6,17 @@
 //! nothing twice, and a refunded success holds the Payment pending wait without asking for a
 //! release. PostgreSQL and a scripted fake Stripe; every ID, name and number is fake.
 
-use askhava_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
-use askhava_core::api::Guarded;
-use askhava_jobs::api::{JobStatus, current, move_to};
-use askhava_ops::api::Actor;
-use askhava_payments::api::{FRAUD_WARNING_ALERT, PaymentHold, payment_held};
-use askhava_picks::api::{
-    HELD_SUCCESS_KIND, PICK_LAPSED_TEMPLATE, ended_businesses, fraud_warning, payment_returned,
-};
 use jiff::Timestamp;
 use jiff::civil::date;
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
+use laftly_core::api::Guarded;
+use laftly_jobs::api::{JobStatus, current, move_to};
+use laftly_ops::api::Actor;
+use laftly_payments::api::{FRAUD_WARNING_ALERT, PaymentHold, payment_held};
+use laftly_picks::api::{
+    HELD_SUCCESS_KIND, PICK_LAPSED_TEMPLATE, ended_businesses, fraud_warning, payment_returned,
+};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -73,7 +73,7 @@ struct Case {
 async fn seeded(pool: &PgPool, (status, pick_status): (JobStatus, &str), intent: &str) -> Case {
     let at = az(1, 9);
     let mut db = pool.acquire().await.expect("conn");
-    let job = askhava_jobs::api::create(&mut db, at, false, Actor::System)
+    let job = laftly_jobs::api::create(&mut db, at, false, Actor::System)
         .await
         .expect("job");
     let path = [
@@ -142,7 +142,7 @@ async fn warn(
     pool: &PgPool,
     case: Case,
     at: Timestamp,
-) -> Result<bool, askhava_picks::api::PicksError> {
+) -> Result<bool, laftly_picks::api::PicksError> {
     let secret = SecretString::from(SECRET.to_owned());
     fraud_warning(
         pool,
@@ -173,7 +173,7 @@ async fn assert_fraud_ended(pool: &PgPool, case: Case) {
 
 /// FEE-052, JOB-014 case (a): a charge succeeded while the pick waits in Payment pending; the
 /// warning ends it fraud-refunded and returns the job with one offer (fails on `main`).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_waiting_pick_in_payment_pending_ends_fraud_refunded(pool: PgPool) {
     let pending = (JobStatus::PaymentPending, "awaiting_confirm");
     let case = seeded(&pool, pending, "pi_FakeT867a").await;
@@ -184,7 +184,7 @@ async fn a_waiting_pick_in_payment_pending_ends_fraud_refunded(pool: PgPool) {
 /// FEE-052, JOB-014 case (b): the settle made the pick `paid` and the job Connected, and nothing
 /// was released; the warning ends the pick, its PaymentIntent and the job's connection (fails on
 /// `main`). A repeated warning ends nothing twice and offers no second backup.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_paid_pick_on_a_connected_job_ends_fraud_refunded_once(pool: PgPool) {
     let case = seeded(&pool, (JobStatus::Connected, "paid"), "pi_FakeT867b").await;
     assert_eq!(warn(&pool, case, az(3, 9)).await, Ok(true));
@@ -197,7 +197,7 @@ async fn a_paid_pick_on_a_connected_job_ends_fraud_refunded_once(pool: PgPool) {
 }
 
 /// FEE-052: a released pick is listed for Casey (the fraud alert) and changes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_released_pick_is_listed_and_changes_nothing(pool: PgPool) {
     let case = seeded(&pool, (JobStatus::Connected, "paid"), "pi_FakeT867c").await;
     sqlx::query("INSERT INTO picks.release (pick_id, job_id, business_id, basis, released_at, contact_id, mail_chosen) VALUES ($1, $2, $3, 'paid', $4, $5, false)")
@@ -216,7 +216,7 @@ async fn a_released_pick_is_listed_and_changes_nothing(pool: PgPool) {
 
 /// PICK-048 (deferred to T689): a waiting pick whose job is still in Awaiting confirm is refunded
 /// but not ended, and its job does not move.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_waiting_pick_before_payment_pending_is_left(pool: PgPool) {
     let early = (JobStatus::AwaitingConfirm, "awaiting_confirm");
     let case = seeded(&pool, early, "pi_FakeT867d").await;
@@ -229,7 +229,7 @@ async fn a_waiting_pick_before_payment_pending_is_left(pool: PgPool) {
 /// FEE-052, D-5888: a paid pick whose job already left Connected for a final status (Done) is
 /// refunded but not ended, and its job does not move; a warning naming another job for the pick
 /// ends nothing either.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_paid_pick_on_a_final_job_or_another_job_is_left(pool: PgPool) {
     let case = seeded(&pool, (JobStatus::Connected, "paid"), "pi_FakeT867g").await;
     let mut db = pool.acquire().await.expect("conn");
@@ -257,7 +257,7 @@ async fn a_paid_pick_on_a_final_job_or_another_job_is_left(pool: PgPool) {
 /// FEE-052, D-5888: a success whose refund succeeded while its PaymentIntent is open holds the
 /// Payment pending wait (`Held`, never `Success`), so no release task is queued and the pick is not
 /// ended as `payment_failed`; the same success unrefunded is `Success` and queues one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_refunded_success_is_held_without_a_release_task(pool: PgPool) {
     let pending = (JobStatus::PaymentPending, "awaiting_confirm");
     let plain = seeded(&pool, pending, "pi_FakeT867e").await;

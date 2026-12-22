@@ -20,16 +20,16 @@
 //! digits are a counted wrong try with no read-back); [`route_with`] is it with the flag off.
 //!
 //! T080 (CALL-013, CALL-023, D-485, D-1704): every PIN prompt is spoken words in a `Gather` that
-//! waits [`PinWait`] (the `ASKHAVA_PIN_WAIT_SECONDS` setting, at least and by default 10 seconds)
+//! waits [`PinWait`] (the `LAFTLY_PIN_WAIT_SECONDS` setting, at least and by default 10 seconds)
 //! and is said once more before the call ends ([`pin_prompt_twiml`], [`pin_heard`]), so a 711 relay
 //! operator can enter the digits; a relay call is routed like any other. The prompt and the
 //! read-back answer the calling side's own webhook, never the dialed leg (D-385).
 
-use askhava_businesses::api::phone_standing;
-use askhava_core::api::SettingsError;
-use askhava_messaging::api::{OutboxError, sender_line};
-use askhava_ops::api::{NewAlert, Severity, raise_alert};
-use askhava_privacy::api::{Readback, Vault, find_by_phone, read_for_readback};
+use laftly_businesses::api::phone_standing;
+use laftly_core::api::SettingsError;
+use laftly_messaging::api::{OutboxError, sender_line};
+use laftly_ops::api::{NewAlert, Severity, raise_alert};
+use laftly_privacy::api::{Readback, Vault, find_by_phone, read_for_readback};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -219,7 +219,7 @@ pub(crate) fn route_rule(
 }
 
 /// The setting for how long each PIN prompt waits for digits, in seconds (CALL-013).
-pub const PIN_WAIT_KEY: &str = "ASKHAVA_PIN_WAIT_SECONDS";
+pub const PIN_WAIT_KEY: &str = "LAFTLY_PIN_WAIT_SECONDS";
 /// The shortest wait CALL-013 allows and the default: a 711 relay operator needs the time.
 pub const PIN_WAIT_MIN: u32 = 10;
 /// The longest wait the setting accepts, Twilio's longest `Gather` timeout.
@@ -241,7 +241,7 @@ impl Default for PinWait {
 }
 
 impl PinWait {
-    /// CALL-013: reads [`PIN_WAIT_KEY`] from the process's `ASKHAVA_*` pairs; absent or empty keeps
+    /// CALL-013: reads [`PIN_WAIT_KEY`] from the process's `LAFTLY_*` pairs; absent or empty keeps
     /// 10. Every other key is ignored (`Settings::from_pairs` checks the names).
     ///
     /// # Errors
@@ -453,7 +453,7 @@ pub(crate) async fn party_of(
     }
     Ok(match find_by_phone(db, vault, phone).await {
         Ok(Some(contact)) => Party::Homeowner(contact),
-        Ok(None) | Err(askhava_privacy::api::VaultError::BadPhone) => Party::Unlinked,
+        Ok(None) | Err(laftly_privacy::api::VaultError::BadPhone) => Party::Unlinked,
         Err(_) => return Err(CallsError::Database),
     })
 }

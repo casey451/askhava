@@ -1,7 +1,7 @@
 //! Webhook dedupe and quote-page link tokens on a real database (SEC-017, SEC-037, SEC-039;
 //! TD-SEC-16, TD-SEC-18, D-491).
 //!
-//! A probe module table built exactly as `askhava_core::api::Dedupe`'s pattern documents proves
+//! A probe module table built exactly as `laftly_core::api::Dedupe`'s pattern documents proves
 //! that one event delivered 100 times, in turn or all at once, has one effect; that a Twilio
 //! status sequence queued, sent, delivered, delivered has 3; and that two voice steps of one call
 //! both apply. The quote-token cases prove a re-issued token replaces the old one, a revoked one
@@ -10,10 +10,10 @@
 //! loses the one-live-token race answers `Busy`.
 //! All data is fake.
 
-use askhava_core::api::{Dedupe, EventKey, IdSecret, LinkKind, LinkSalt, LinkToken, link_token};
-use askhava_jobs::api::{create, quote_token};
-use askhava_ops::api::Actor;
 use jiff::Timestamp;
+use laftly_core::api::{Dedupe, EventKey, IdSecret, LinkKind, LinkSalt, LinkToken, link_token};
+use laftly_jobs::api::{create, quote_token};
+use laftly_ops::api::Actor;
 use secrecy::SecretString;
 use sqlx::PgPool;
 use std::time::Duration;
@@ -62,7 +62,7 @@ async fn effects(pool: &PgPool) -> i64 {
 }
 
 /// SEC-017: the same event 100 times in turn, then 100 times at once, has exactly one effect.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn one_event_delivered_100_times_changes_nothing_after_the_first(pool: PgPool) {
     probe_tables(&pool).await;
     let key = EventKey::new("evt_fake_100").unwrap();
@@ -85,7 +85,7 @@ async fn one_event_delivered_100_times_changes_nothing_after_the_first(pool: PgP
 
 /// TD-SEC-18: Twilio statuses queued, sent, delivered, delivered give 3 effects; two voice steps
 /// of one CallSid both apply.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_18_twilio_pairs_dedupe_by_status_and_step(pool: PgPool) {
     probe_tables(&pool).await;
     let sid = "SM00000000000000000000000000000001";
@@ -116,7 +116,7 @@ fn secret() -> IdSecret {
 
 /// TD-SEC-16: a re-issued token replaces the old one (404), a revoked one resolves to nothing,
 /// and replay from the stored salt reproduces the stored hash.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_16_reissue_and_revoke_and_replay(pool: PgPool) {
     let mut db = pool.acquire().await.unwrap();
     let now = Timestamp::now();
@@ -166,7 +166,7 @@ async fn td_sec_16_reissue_and_revoke_and_replay(pool: PgPool) {
 
 /// SEC-037: a revoke whose clock reads earlier than the issue's (skew between instances) still
 /// revokes, stamped at the issue time, so a leaked link can always be shut off.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_revoke_stamped_before_the_issue_still_revokes(pool: PgPool) {
     let mut db = pool.acquire().await.unwrap();
     let now = Timestamp::now();
@@ -206,7 +206,7 @@ async fn waits_on_a_lock(pool: &PgPool) -> bool {
 
 /// SEC-037: two issues for one job at once; the one that inserts second waits on the
 /// one-live-token index and, when the first commits, answers `Busy` and writes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_concurrent_issue_that_loses_the_race_answers_busy(pool: PgPool) {
     let mut db = pool.acquire().await.unwrap();
     let now = Timestamp::now();

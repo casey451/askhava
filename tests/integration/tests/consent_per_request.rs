@@ -12,20 +12,20 @@
 //! before the screen (a CLOSE, a "<n> YES", a LIST) also gets the consent text and one `sms`
 //! record (D-5893). Fake numbers, IDs and words only.
 
-use askhava_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings, consent_template};
-use askhava_intake::api::{
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use laftly_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings, consent_template};
+use laftly_intake::api::{
     ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, Delivery, Handled, IntakeError,
     JobStart, Opened, RawReply, Reply, TextIn, TextKind, begin_job, chat_contact, chat_message,
     check_code, consent_records, may_text, may_text_request, receive_raw_reply, receive_reply,
     receive_text, request_text, send_code, start_chat,
 };
-use askhava_messaging::api::{Language, NewText, Relation, enqueue, render};
-use askhava_ops::api::{Asker, HelpLimits, open_help_request};
-use askhava_portals::api::{ReplyRefusal, send_owner_reply};
-use askhava_privacy::api::Vault;
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
+use laftly_messaging::api::{Language, NewText, Relation, enqueue, render};
+use laftly_ops::api::{Asker, HelpLimits, open_help_request};
+use laftly_portals::api::{ReplyRefusal, send_owner_reply};
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -50,7 +50,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x31), &key(0x32), &url).expect("vault")
 }
 
@@ -173,7 +173,7 @@ async fn close(db: &mut PgConnection, id: Uuid) {
 
 /// CON-005, CON-021: a returning number's second text-opened request gets its own `sms` record
 /// from its first text and is textable.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_returning_numbers_second_text_request_is_textable(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let contact = Uuid::from_u128(0x0a01);
@@ -198,7 +198,7 @@ async fn a_returning_numbers_second_text_request_is_textable(pool: sqlx::PgPool)
 /// CON-005, CON-021, D-5848: a web-opened request has only its `web_chat` record, which never
 /// makes `may_text` or `may_text_request` true; her first text gets the consent text and one
 /// `sms` record under its own ID, and her next text neither.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_web_request_is_textable_only_after_her_first_text(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (id, contact) = web_request(&mut db, 1).await;
@@ -236,7 +236,7 @@ async fn assert_sms_version(db: &mut PgConnection, id: Uuid, msg: &TextIn<'_>, e
     .await
     .expect("queued consent");
     assert_eq!(language, expected);
-    let hash = askhava_core::api::sha256_hex(&body);
+    let hash = laftly_core::api::sha256_hex(&body);
     let records = consent_records(db, id).await.expect("consent");
     assert_eq!(records.len(), 2);
     assert_eq!(records[1].channel, "sms");
@@ -248,7 +248,7 @@ async fn assert_sms_version(db: &mut PgConnection, id: Uuid, msg: &TextIn<'_>, e
 }
 
 /// Both first-carrier paths can change language independently of the web session.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn sms_consent_follows_the_carrier_reply_language(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     for (k, web, words, enabled, expected) in [
@@ -287,7 +287,7 @@ async fn sms_consent_follows_the_carrier_reply_language(pool: sqlx::PgPool) {
 
 /// TXT-011: a repeated key retains the original Spanish rendering even if the
 /// incoming plan would now queue English.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn sms_consent_uses_the_existing_outbox_row(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (id, contact) = web_request(&mut db, 64).await;
@@ -307,7 +307,7 @@ async fn sms_consent_uses_the_existing_outbox_row(pool: sqlx::PgPool) {
 
 /// D-5848: two racing first texts into a web-opened request give one consent text and one `sms`
 /// record (the conversation row lock).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn racing_first_texts_give_one_consent_text_and_one_record(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (id, contact) = web_request(&mut db, 2).await;
@@ -333,7 +333,7 @@ async fn racing_first_texts_give_one_consent_text_and_one_record(pool: sqlx::PgP
 /// CON-005, R2-02, R2-03: a chat turn on a `web_chat`-only request queues no consent text and
 /// writes no record, and a chat turn whose request closed under it (the stale read) writes no
 /// `sms` record and opens nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_chat_turn_writes_no_consent_record(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (id, _) = web_request(&mut db, 3).await;
@@ -375,7 +375,7 @@ async fn a_chat_turn_writes_no_consent_record(pool: sqlx::PgPool) {
 
 /// D-5848, D-6594: the guard refuses a `web_chat`-only request or one with no record,
 /// lets an `sms` request text go, and preserves the carrier exemptions.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_guard_refuses_a_request_with_no_record(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (web, _) = web_request(&mut db, 4).await;
@@ -414,7 +414,7 @@ async fn the_guard_refuses_a_request_with_no_record(pool: sqlx::PgPool) {
 
 /// INT-002, INT-004, CON-001: 911 before consent is unchanged for a new number, and her first
 /// text into a web-opened request also gets the INT-004 text before the consent text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_911_text_still_goes_before_the_consent_text(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let new = carrier(
@@ -431,7 +431,7 @@ async fn the_911_text_still_goes_before_the_consent_text(pool: sqlx::PgPool) {
 
 /// CON-021, D-5848: a number with only `web_chat` records gets the owner's help reply by email
 /// only (`ReplyRefusal::EmailOnly`), nothing texted.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_owner_help_reply_to_a_web_chat_only_number_is_email_only(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (_, contact) = web_request(&mut db, 7).await;
@@ -486,7 +486,7 @@ async fn texted_in(db: &mut PgConnection, (id, contact): (Uuid, Uuid), inbox: u1
 
 /// D-5893, CON-005: a CLOSE as her first carrier text into a web-opened request, answered by the
 /// close step before the screen, still queues the consent text and appends one `sms` record.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_close_as_her_first_text_still_gets_consent_and_a_record(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (id, contact) = web_request(&mut db, 8).await;
@@ -508,7 +508,7 @@ async fn a_close_as_her_first_text_still_gets_consent_and_a_record(pool: sqlx::P
 
 /// D-5893, PICK-015, TXT-031: a "2 YES" from her phone and a LIST as her first carrier text into a
 /// web-opened request each get the consent text first and one `sms` record.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_pick_or_list_as_her_first_text_gets_consent_and_a_record(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (id, contact) = web_request(&mut db, 9).await;
@@ -528,7 +528,7 @@ async fn a_pick_or_list_as_her_first_text_gets_consent_and_a_record(pool: sqlx::
 }
 
 /// T801, D-5848: the former chat exemption cannot authorize even a legacy request text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn t801_web_only_request_text_is_refused(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (id, _) = web_request(&mut db, 41).await;
@@ -548,7 +548,7 @@ async fn t801_web_only_request_text_is_refused(pool: sqlx::PgPool) {
 }
 
 /// T801, D-5989: a web-only request's first carrier safety text precedes its consent text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn t801_carrier_safety_after_web_consent(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (id, contact) = web_request(&mut db, 42).await;
@@ -635,7 +635,7 @@ async fn lock_waiters(pool: &sqlx::PgPool, n: i64) -> bool {
 /// and then loses the race to open one to the web chat goes into the web-opened request as a
 /// first text: the INT-004 text, then the consent text, and one `sms` record. The homeowner row
 /// is held so the web chat queues first and the text second, then both run in that order.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_first_text_losing_the_open_race_still_gets_the_consent_text(pool: sqlx::PgPool) {
     let contact = web_chat_at_code(&pool, 9).await;
     let mut hold = pool.begin().await.expect("holder");

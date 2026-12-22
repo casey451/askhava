@@ -5,7 +5,7 @@
     from catalog::api::category_list. Each section opens with a ruled top edge (T609, D-4246). -#}
 {% block title %}Jobs you can get quotes for{% endblock %}
 {% block content %}
-{%- let brand = askhava_core::api::brand().display_name() %}
+{%- let brand = laftly_core::api::brand().display_name() %}
 <h1>Jobs you can get quotes for</h1>
 {%- if trades.is_empty() %}
 <p>No trades are open yet. See what's coming on <a href="/coverage">What we cover now</a>.</p>

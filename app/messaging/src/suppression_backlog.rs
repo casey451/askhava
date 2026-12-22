@@ -5,7 +5,7 @@
 //! once the batch returns 0, reports what is left as skipped: listings whose phone no contact
 //! holds, which the batch only logs as a warning. Only a count is read, never a digest.
 
-use askhava_privacy::api::Vault;
+use laftly_privacy::api::Vault;
 use sqlx::PgConnection;
 
 use crate::suppression_rekey::RekeyError;

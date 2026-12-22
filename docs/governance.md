@@ -1,4 +1,4 @@
-# Ask Hava engineering governance
+# Laftly engineering governance
 
 **Status:** adopted October 28, 2026 (D-479). **Owner:** Casey. **Applies to:** every session, human-started or scheduled, that changes this repository, and to the runner.
 

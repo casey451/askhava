@@ -37,7 +37,7 @@ pub async fn carded_job(
     db: &mut PgConnection,
     (number, business): (i64, Uuid),
 ) -> Result<Option<Uuid>, QuotesError> {
-    let job = askhava_jobs::api::job_by_number(db, number).await;
+    let job = laftly_jobs::api::job_by_number(db, number).await;
     let Some(job) = job.map_err(|_| QuotesError::Job)? else {
         return Ok(None);
     };
@@ -71,7 +71,7 @@ pub async fn quote_standing(
     db: &mut PgConnection,
     (job, business): (Uuid, Uuid),
 ) -> Result<QuoteStanding, QuotesError> {
-    let status = askhava_jobs::api::current(db, job).await;
+    let status = laftly_jobs::api::current(db, job).await;
     let status = status.map_err(|_| QuotesError::Job)?.status;
     let (_, picked) = models::edit_facts(db, job, business).await?;
     if picked || !status.takes_quote_edits() {

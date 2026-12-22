@@ -1,15 +1,15 @@
 //! CR-WEBCHAT W01_IDENTITY_RACE; SEC-055, TD-CON-10, TD-INT-43; D-2348, D-4294. Fake data only.
 //! Tests-first against main 3cb8aef; no implementation changes.
 
-use askhava_intake::api::rules::Settings;
-use askhava_intake::api::{
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use jiff::Timestamp;
+use laftly_intake::api::rules::Settings;
+use laftly_intake::api::{
     ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, chat_message, check_code,
     send_code, start_chat,
 };
-use askhava_messaging::api::Language;
-use askhava_privacy::api::Vault;
-use base64::{Engine as _, engine::general_purpose::STANDARD};
-use jiff::Timestamp;
+use laftly_messaging::api::Language;
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use sqlx::{PgConnection, PgPool, types::Uuid};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -59,7 +59,7 @@ fn vault() -> Vault {
     Vault::new(
         &k(0x31),
         &k(0x32),
-        &SecretString::from("postgres://askhava_app@db.invalid/askhava"),
+        &SecretString::from("postgres://laftly_app@db.invalid/laftly"),
     )
     .expect("vault")
 }
@@ -155,9 +155,9 @@ impl CodeStep for Gate {
     }
 }
 
-use askhava_intake::api::chat_contact;
-use askhava_messaging::api::{SendWindow, send_window};
-use askhava_privacy::api::find_by_phone;
+use laftly_intake::api::chat_contact;
+use laftly_messaging::api::{SendWindow, send_window};
+use laftly_privacy::api::find_by_phone;
 use sqlx::Connection;
 const B: &str = "928-555-0122";
 /// A verified session must never resolve to another contact; STOP must never list B.
@@ -183,7 +183,7 @@ async fn invariant(db: &mut PgConnection) {
     );
 }
 /// Same-phone resend retains the binding.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w01_same_number_resend(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let f = Verify::default();
@@ -197,7 +197,7 @@ async fn w01_same_number_resend(pool: PgPool) {
     invariant(&mut db).await;
 }
 /// Independent sessions verify independently.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w01_independent_sessions(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let f = Verify::default();
@@ -215,7 +215,7 @@ async fn w01_independent_sessions(pool: PgPool) {
     invariant(&mut db).await;
 }
 /// A's check enters Verify, then B's send completes before A returns.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w01_check_paused_then_other_send(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let mut other = pool.acquire().await.expect("other");
@@ -253,7 +253,7 @@ async fn waiting(db: &mut PgConnection, pid: i32, holder: i32) {
     .expect("sender did not wait");
 }
 /// B's send starts before A's check commits, then finishes after the check.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w01_send_paused_then_check(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let mut sender = pool.acquire().await.expect("sender");

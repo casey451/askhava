@@ -1,7 +1,7 @@
 -- licensing (T034): the `licensing` schema and `licensing.business_license`, one row per other-agency
 -- license a business holds (LIC-012, LIC-013, LIC-015, LIC-016, LIC-047). A pest-management row is the
 -- business's own sign-up attestation (`self_attested`): its license number and the wood-destroying
--- and weed-control record categories it ticked, never checked by Ask Hava (D-417). The inspector,
+-- and weed-control record categories it ticked, never checked by Laftly (D-417). The inspector,
 -- alarm and septage-hauler rows come from the agency record (`agency_record`, filled by T036).
 -- `paused_at` is set when a homeowner reports a pest license wrong; it is cleared, with the number
 -- replaced, once the business sends a number the homeowner or Casey finds on the Department's
@@ -11,9 +11,9 @@
 -- `licensing::api::Agency::code`. The table is new and empty.
 
 CREATE SCHEMA IF NOT EXISTS licensing;
-GRANT USAGE ON SCHEMA licensing TO askhava_app;
+GRANT USAGE ON SCHEMA licensing TO laftly_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA licensing
-  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO askhava_app;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO laftly_app;
 
 CREATE TABLE licensing.business_license (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -31,5 +31,5 @@ CREATE TABLE licensing.business_license (
 );
 CREATE UNIQUE INDEX business_license_agency_idx ON licensing.business_license (business_id, agency);
 
-GRANT SELECT, INSERT, UPDATE ON licensing.business_license TO askhava_app;
-REVOKE DELETE, TRUNCATE ON licensing.business_license FROM askhava_app;
+GRANT SELECT, INSERT, UPDATE ON licensing.business_license TO laftly_app;
+REVOKE DELETE, TRUNCATE ON licensing.business_license FROM laftly_app;

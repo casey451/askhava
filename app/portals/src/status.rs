@@ -7,7 +7,7 @@
     clippy::match_wildcard_for_single_variants
 )]
 
-use askhava_jobs::api::JobStatus;
+use laftly_jobs::api::JobStatus;
 
 /// JOB-013, JOB-014, PICK-020, D-4349: where a Confirm press finds its job: `Some(false)` in
 /// Awaiting confirm (the press that leaves it, inside the Confirm window), `Some(true)` in

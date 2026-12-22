@@ -3,10 +3,10 @@
 //! stale-claim path. An unreachable database can prevent even the marker or
 //! alert, so a failed write also emits an ID-only operational error.
 
-use askhava_core::api::HandlerError;
-use askhava_ops::api::{Severity, raise_kind_once};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::HandlerError;
+use laftly_ops::api::{Severity, raise_kind_once};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 

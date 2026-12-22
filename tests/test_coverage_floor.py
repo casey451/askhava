@@ -160,11 +160,11 @@ def test_a_report_measuring_a_floored_file_below_its_floor_fails(tree: str) -> N
 def _workspace(root: Path) -> None:
     """A fake workspace: `web` depends on `pay`, `site` on `web`, `other` on neither."""
     (root / "Cargo.toml").write_text('[workspace]\nmembers = ["app/*"]\n', encoding="utf-8")
-    deps = {"pay": "", "web": 'askhava-pay = { path = "../pay" }', "site": 'askhava-web = { path = "../web" }',
+    deps = {"pay": "", "web": 'laftly-pay = { path = "../pay" }', "site": 'laftly-web = { path = "../web" }',
             "other": ""}
     for crate, dep in deps.items():
         (root / "app" / crate / "src").mkdir(parents=True, exist_ok=True)
-        manifest = f'[package]\nname = "askhava-{crate}"\n\n[dependencies]\n{dep}\n'
+        manifest = f'[package]\nname = "laftly-{crate}"\n\n[dependencies]\n{dep}\n'
         (root / "app" / crate / "Cargo.toml").write_text(manifest, encoding="utf-8")
     (root / "app" / "web" / "src" / "release.rs").write_text("", encoding="utf-8")
     (root / "tests").mkdir()
@@ -173,7 +173,7 @@ def _workspace(root: Path) -> None:
 
 def test_select_maps_a_floored_file_to_its_crate_and_its_dependents(tmp_path: Path) -> None:
     _workspace(tmp_path)
-    picked = (["askhava-site", "askhava-web"], ["app/web/src/release.rs"])
+    picked = (["laftly-site", "laftly-web"], ["app/web/src/release.rs"])
     assert cf.select(tmp_path, ["app/web/src/release.rs"]) == picked
     assert cf.select(tmp_path, ["app/web/src/page.rs"]) == picked, "a change elsewhere in the crate measures it too"
     assert cf.select(tmp_path, [cf.FLOOR_FILE]) == picked

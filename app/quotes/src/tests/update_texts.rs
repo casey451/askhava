@@ -2,8 +2,8 @@
 //! carry her page link and list no quote details outside the LIST reply. Fake request numbers and
 //! links only. TXT-041's Spanish line (the entry's other case) is T162's.
 
-use askhava_core::api::brand;
-use askhava_messaging::api::{Audience, Language, Registry};
+use laftly_core::api::brand;
+use laftly_messaging::api::{Audience, Language, Registry};
 
 use crate::api::{
     Counts, LIMIT, NOT_UPDATE_TEXTS, Problem, Reader, SHORT, Shape, UPDATE_TEXTS, check,

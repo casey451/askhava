@@ -6,18 +6,18 @@
 //! fields only, and reads them back on the check screen. The catalog sync stores the markets with
 //! no launch time, and every market town passes INT-022's Arizona check. Fake data only.
 
-use askhava_businesses::api::{
+use jiff::Timestamp;
+use laftly_businesses::api::{
     ServiceArea, ServiceAreaProblem, create, save_service_area, service_area, set_towns,
 };
-use askhava_catalog::api::{load_embedded, markets, service_area_towns, zip_location};
-use askhava_intake::api::{Town, check_towns};
-use askhava_ops::api::Actor;
-use askhava_picks::api::{ConfirmSettings, WindowRules};
-use askhava_portals::api::{
+use laftly_catalog::api::{load_embedded, markets, service_area_towns, zip_location};
+use laftly_intake::api::{Town, check_towns};
+use laftly_ops::api::Actor;
+use laftly_picks::api::{ConfirmSettings, WindowRules};
+use laftly_portals::api::{
     AreaEntered, CapabilityPage, CapabilityStep, CapabilityValues, PageLanguage, Parts,
     RADIUS_QUESTION, Screen, capability_page, fee_numbers, signup_can_finish, signup_page,
 };
-use jiff::Timestamp;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -163,7 +163,7 @@ async fn audit_fields(db: &mut PgConnection, id: Uuid) -> Vec<String> {
 
 /// TD-BIZ-37: stored per business with audit rows naming the fields only; sign-up finishes only
 /// with towns and a service area.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_37_stored_per_business_and_needed_to_finish(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (zip, town) = market_zip();
@@ -223,7 +223,7 @@ async fn td_biz_37_stored_per_business_and_needed_to_finish(pool: sqlx::PgPool) 
 }
 
 /// TD-BIZ-37, BIZ-058: an out-of-state base ZIP is accepted and stored with no location.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_37_out_of_state_base_has_no_location(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let id = create(&mut db, false, now()).await.expect("business");
@@ -243,7 +243,7 @@ async fn td_biz_37_out_of_state_base_has_no_location(pool: sqlx::PgPool) {
 
 /// BIZ-058: the table refuses a radius outside 1 to 100 and a bad ZIP, and the app role may
 /// update a row but never delete one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_37_the_table_holds_the_rules(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let id = create(&mut db, false, now()).await.expect("business");
@@ -257,7 +257,7 @@ async fn td_biz_37_the_table_holds_the_rules(pool: sqlx::PgPool) {
             .await;
         assert!(r.is_err(), "{zip} {miles}");
     }
-    sqlx::query("SET ROLE askhava_app")
+    sqlx::query("SET ROLE laftly_app")
         .execute(&mut *db)
         .await
         .expect("role");
@@ -286,7 +286,7 @@ async fn td_biz_37_the_table_holds_the_rules(pool: sqlx::PgPool) {
 
 /// TD-INT-37: the sync stores every market with no launch time and the centroids, twice safely,
 /// and the app role cannot set a launch time, by update or by insert.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_37_sync_stores_markets_with_no_launch(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     load_embedded(&mut db).await.expect("load");
@@ -309,7 +309,7 @@ async fn td_int_37_sync_stores_markets_with_no_launch(pool: sqlx::PgPool) {
         .await
         .expect("centroids");
     assert!(centroids > 400);
-    sqlx::query("SET ROLE askhava_app")
+    sqlx::query("SET ROLE laftly_app")
         .execute(&mut *db)
         .await
         .expect("role");

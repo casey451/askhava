@@ -49,8 +49,8 @@ pub enum Withdrawal {
 async fn lock(
     tx: &mut PgConnection,
     job: Uuid,
-) -> Result<askhava_jobs::api::JobStatus, QuotesError> {
-    askhava_jobs::api::lock_for_quote_change(tx, job)
+) -> Result<laftly_jobs::api::JobStatus, QuotesError> {
+    laftly_jobs::api::lock_for_quote_change(tx, job)
         .await
         .map_err(|_| QuotesError::Job)
 }

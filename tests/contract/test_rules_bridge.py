@@ -3,7 +3,7 @@
 Every request the twin's adapters (`twin/rules_bridge.py`) send and every answer they read must fit
 `app/server/rules_bridge.schema.json`, judged by the same schema subset the Rust side uses
 (`app/server/tests/rules_bridge_contract.rs`); no JSON-schema package is needed. The live cases need the binary:
-`ASKHAVA_RULES_BRIDGE` (twin.yml sets it after `cargo build -p askhava-server --bin rules_bridge --locked`), else
+`LAFTLY_RULES_BRIDGE` (twin.yml sets it after `cargo build -p laftly-server --bin rules_bridge --locked`), else
 `target/debug/rules_bridge`. Ci's pytest step runs before any Rust build, so with neither the live cases skip;
 with the variable set and no binary they fail. The schema and validator cases always run.
 """
@@ -66,10 +66,10 @@ def problems(value: object, schema: dict, at: str = "$") -> list[str]:
 
 
 def binary() -> str:
-    path = os.environ.get("ASKHAVA_RULES_BRIDGE") or str(ROOT / "target" / "debug" / "rules_bridge")
+    path = os.environ.get("LAFTLY_RULES_BRIDGE") or str(ROOT / "target" / "debug" / "rules_bridge")
     if not Path(path).is_file():
-        if os.environ.get("ASKHAVA_RULES_BRIDGE"):
-            pytest.fail(f"ASKHAVA_RULES_BRIDGE names no binary: {path}")
+        if os.environ.get("LAFTLY_RULES_BRIDGE"):
+            pytest.fail(f"LAFTLY_RULES_BRIDGE names no binary: {path}")
         pytest.skip("no rules_bridge binary built yet (twin.yml builds it and runs this file)")
     return path
 

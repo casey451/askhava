@@ -1,12 +1,12 @@
 //! Portal sessions, their `__Host-` cookies and the CSRF tokens bound to them (SEC-009, SEC-042,
 //! SEC-046, D-099, D-480, D-943).
 //!
-//! A session cookie is `__Host-askhava-session`: `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`
+//! A session cookie is `__Host-laftly-session`: `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`
 //! and no `Domain`, holding 256 random bits; only the token's SHA256 is stored, in
 //! `portals.session`. [`start_session`] is the only way in: it deletes the session the browser
 //! held before and drops the pre-session cookie, so no cookie issued before a login survives it.
 //! A form without a session (web chat, the quote page, link pages) is bound to its own
-//! `__Host-askhava-pre` cookie instead. A CSRF token is the SHA256 of a label and the cookie's
+//! `__Host-laftly-pre` cookie instead. A CSRF token is the SHA256 of a label and the cookie's
 //! token, so it needs no key, no table and no lookup, and only a page that could read the
 //! `HttpOnly` cookie could make one. A [`Session`] turns into a realm proof for vault reads only
 //! in its own realm (SEC-046).
@@ -15,11 +15,11 @@
 //! sessions that expired more than a day earlier, [`SWEEP_BATCH`] rows per statement, and queues
 //! the next day's run first (SEC-004, D-2207).
 
-use askhava_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue};
-use askhava_privacy::api::{HomeownerSessionProof, OwnerSessionProof, SessionMint};
 use axum_extra::extract::cookie::{Cookie, CookieJar};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue};
+use laftly_privacy::api::{HomeownerSessionProof, OwnerSessionProof, SessionMint};
 use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -29,9 +29,9 @@ use thiserror::Error;
 use crate::models::new_link_token;
 
 /// The signed-in session cookie (SEC-009, D-099).
-pub const SESSION_COOKIE: &str = "__Host-askhava-session";
+pub const SESSION_COOKIE: &str = "__Host-laftly-session";
 /// The pre-session cookie a form without a session is bound to (SEC-042).
-pub const PRE_SESSION_COOKIE: &str = "__Host-askhava-pre";
+pub const PRE_SESSION_COOKIE: &str = "__Host-laftly-pre";
 /// The daily task that deletes sessions expired more than a day earlier (SEC-004, D-2207).
 pub const SWEEP_KIND: &str = "portals.session_sweep";
 /// The most sessions one sweep statement deletes (D-2207).
@@ -340,8 +340,8 @@ pub fn ensure_pre_session(jar: CookieJar) -> Result<CookieJar, PortalsError> {
 #[must_use]
 pub fn csrf_token(jar: &CookieJar) -> Option<String> {
     let (label, cookie) = match jar.get(SESSION_COOKIE) {
-        Some(cookie) => ("askhava.csrf.session", cookie),
-        None => ("askhava.csrf.pre", jar.get(PRE_SESSION_COOKIE)?),
+        Some(cookie) => ("laftly.csrf.session", cookie),
+        None => ("laftly.csrf.pre", jar.get(PRE_SESSION_COOKIE)?),
     };
     let hash = sha256(&[label.as_bytes(), b"\0", cookie.value().as_bytes()]);
     Some(hash.iter().map(|b| format!("{b:02x}")).collect())
@@ -367,7 +367,7 @@ impl Session {
 mod tests {
     //! A session proves only its own realm (TD-SEC-25; SEC-046).
 
-    use askhava_privacy::api::session_mint;
+    use laftly_privacy::api::session_mint;
     use sqlx::types::Uuid;
 
     use super::{Realm, Session};

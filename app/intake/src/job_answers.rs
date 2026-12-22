@@ -13,7 +13,7 @@
 
 use std::collections::BTreeMap;
 
-use askhava_catalog::api::{QuestionSet, question_bank};
+use laftly_catalog::api::{QuestionSet, question_bank};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
