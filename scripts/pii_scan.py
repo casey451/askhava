@@ -105,17 +105,17 @@ def own_domains() -> tuple[str, ...]:
             sys.path.remove(here)
 
 
-# The rename (D-3347: Laftly became Laftly on Nov 12, 2026): the former domain's role addresses stay in
+# The rename (D-3347: Ask Hava became Laftly on Nov 12, 2026): the former domain's role addresses stay in
 # the decision log, handoffs, prompts and tests written before it, and the spec names the new domain's
 # before the brand file switches to it; neither is ever a person's inbox.
-RENAME_DOMAINS = ("laftly.com", "laftly.com")
+RENAME_DOMAINS = ("laftly.com", "askhava.com")
 OWN_DOMAINS = own_domains()
 SERVICE_DOMAINS = ("users.noreply.github.com",)  # GitHub's no-reply commit identities, never a person's inbox
 # The Co-Authored-By trailer on every worker commit (D-5934): Anthropic's no-reply commit address, never a
 # person's inbox. The one full address only: any other address at that domain is still a finding.
 SERVICE_EMAILS = frozenset({"noreply@anthropic.com"})
 VENDOR_TEST_SINKS = frozenset({"delivered@resend.dev", "bounced@resend.dev", "complained@resend.dev"})
-PLACEHOLDER_EMAILS = frozenset({"laftly.quotes@gmail.com"})  # docs/pilot/hand-run-test.md: "for example"
+PLACEHOLDER_EMAILS = frozenset({"askhava.quotes@gmail.com"})  # docs/pilot/hand-run-test.md: "for example"
 PLACEHOLDER_LOCAL = re.compile(r"^you(?:\+[a-z0-9]+)?$")  # "you+poola@gmail.com" in the dry-run guide
 FILE_EXTENSIONS = frozenset({"jpg", "jpeg", "png", "webp", "heic", "gif", "svg", "avif", "woff2", "css", "js", "ts"})
 

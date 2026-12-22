@@ -71,7 +71,7 @@
   "scripts/npm_audit.py": "8a31f6985a5b3fe1e5fd833002c322b5fae394be8f10a51dfee8fd3978a6d25c",
   "scripts/old_brand_rename.py": "2398be0ff9a1df843fa125328ba68ca0180a734db7326ce06f1c4c5e5ab316cf",
   "scripts/pacing.py": "64fbda8e50778f579a2772f19af510e9b9d9c7336904183675426ac3b81bdf03",
-  "scripts/pii_scan.py": "83f430fd9a90ed829d70d7985b7023ad91899b8c1ce197d79cf7cbfbcfbc017c",
+  "scripts/pii_scan.py": "29f39cfdc8861000661bd9087b36e8d0d189842f48fb89d27d6515c80f658097",
   "scripts/plan_health.py": "2448d0d3b1932ac7f1deb43ec9b8142fc299821eb0c53048e023fb6086c7f8f4",
   "scripts/plan_pages.py": "ef642769630d2d3b91d8c56107d77eb848bb2a000eb2d38af83a3a8cb23c9068",
   "scripts/plan_pins.py": "582c52c071b58cdba5dc0933ff8e714855aa87ce4e6e623885f85d9c85cd61fb",
