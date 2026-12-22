@@ -36,6 +36,7 @@ use tokio::net::TcpListener;
 async fn main() -> io::Result<()> {
     askhava_server::install_crypto_provider()?;
     let (settings, _log_guard) = askhava_server::start_up()?;
+    let pairs = askhava_server::env_pairs()?;
     if std::env::args().nth(1).as_deref() == Some("migrate") {
         return run_migrations(&settings).await;
     }
@@ -44,14 +45,14 @@ async fn main() -> io::Result<()> {
     }
     if std::env::args().nth(1).as_deref() == Some("replay") {
         let args: Vec<String> = std::env::args().skip(2).collect();
-        return askhava_server::replay_drill(&settings, std::env::vars().collect(), &args).await;
+        return askhava_server::replay_drill(&settings, pairs, &args).await;
     }
     if let Some("rotate-keys" | "retire-index-version") = std::env::args().nth(1).as_deref() {
-        return rotate_keys(&settings).await;
+        return rotate_keys(&settings, pairs).await;
     }
     // The security-event cap and the SEC-040 client address, once per process (T319, D-3134).
-    let client_ip = askhava_core::api::ClientIpPolicy::from_pairs(std::env::vars())
-        .map_err(io::Error::other)?;
+    let client_ip =
+        askhava_core::api::ClientIpPolicy::from_pairs(pairs.clone()).map_err(io::Error::other)?;
     askhava_portals::api::configure_security_events(
         settings.security_events_per_minute(),
         client_ip,
@@ -60,23 +61,32 @@ async fn main() -> io::Result<()> {
     let listener = TcpListener::bind((Ipv4Addr::UNSPECIFIED, port)).await?;
     let pool = askhava_core::api::app_pool(&settings).map_err(io::Error::other)?;
     // Nothing is served under a key set missing a held index version (D-4418, D-4473).
-    let vault = askhava_server::business_portal::vault_from_settings(&settings, std::env::vars())?;
+    let vault = askhava_server::business_portal::vault_from_settings(&settings, pairs.clone())?;
     askhava_server::check_index_keys(&pool, vault.as_ref()).await?;
-    askhava_server::set_update_footer_from(&settings, std::env::vars())?;
+    askhava_server::set_update_footer_from(&settings, pairs.clone())?;
     askhava_server::catalog_start::store_catalog(&pool).await?;
-    let control =
-        TestControl::from_settings(&settings, std::env::vars()).map_err(io::Error::other)?;
+    let control = TestControl::from_settings(&settings, pairs.clone()).map_err(io::Error::other)?;
     let clock = control.clock();
-    let hooks = served_hooks(&settings, &pool, &clock)?;
+    let hooks = served_hooks(&settings, &pool, &clock, &pairs)?;
     let limit = askhava_server::request_timeout::RequestTimeout::from_settings(&settings);
     let statics = askhava_server::static_files::StaticRoot::from_settings(&settings);
-    let parts = business_parts(&settings, &pool, vault, (hooks, limit, statics).into())?;
-    let watch = askhava_server::liveness::watch_web(pool.clone(), liveness_limit()?);
-    let (parts, ai) = shared_ai(&settings, &pool, parts).await?;
+    let hook_parts = (hooks, limit, statics).into();
+    let parts = business_parts(&settings, &pool, vault, hook_parts, &pairs)?;
+    let watch = askhava_server::liveness::watch_web(pool.clone(), liveness_limit(&pairs)?);
+    let (parts, ai) = shared_ai(&settings, &pool, parts, &pairs).await?;
     let app = askhava_server::build_router_with_clock(pool, control.router(), parts, clock);
     let app = ai
         .into_iter()
         .fold(app, |app, ai| app.layer(axum::Extension(ai)));
+    serve_until_stop(listener, app, watch).await
+}
+
+/// Serves `app` until SIGINT/SIGTERM or the liveness watch fails.
+async fn serve_until_stop(
+    listener: TcpListener,
+    app: axum::Router,
+    watch: impl std::future::Future<Output = io::Error>,
+) -> io::Result<()> {
     let serve = axum::serve(
         listener,
         app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
@@ -94,12 +104,12 @@ async fn shared_ai(
     settings: &askhava_core::api::Settings,
     pool: &sqlx::PgPool,
     parts: askhava_server::RouterParts,
+    pairs: &[(String, String)],
 ) -> io::Result<(
     askhava_server::RouterParts,
     Option<askhava_intake::api::SharedAi>,
 )> {
-    let pairs: Vec<(String, String)> = std::env::vars().collect();
-    let ai = askhava_server::ai_client::ai_from_settings(settings, pool, &pairs).await?;
+    let ai = askhava_server::ai_client::ai_from_settings(settings, pool, pairs).await?;
     Ok((parts.with_chat_ai(ai.clone()), ai))
 }
 
@@ -111,37 +121,45 @@ fn served_hooks(
     settings: &askhava_core::api::Settings,
     pool: &sqlx::PgPool,
     clock: &Arc<dyn Clock>,
+    pairs: &[(String, String)],
 ) -> io::Result<askhava_server::Hooks> {
     use askhava_server::{pick_code_keys, release_sink, voice_hooks, webhooks_with_clock};
-    let vars = std::env::vars;
-    let webhooks = webhooks_with_clock(settings, pool.clone(), vars(), Arc::clone(clock))?;
-    let voice = voice_hooks(settings, webhooks.as_ref(), vars())?;
-    let pick_keys = pick_code_keys(settings, vars())?;
-    let stripe =
-        release_sink::stripe_webhook_with_clock(settings, pool.clone(), vars(), Arc::clone(clock))?;
+    let webhooks = webhooks_with_clock(settings, pool.clone(), pairs.to_vec(), Arc::clone(clock))?;
+    let voice = voice_hooks(settings, webhooks.as_ref(), pairs.to_vec())?;
+    let pick_keys = pick_code_keys(settings, pairs.to_vec())?;
+    let stripe = release_sink::stripe_webhook_with_clock(
+        settings,
+        pool.clone(),
+        pairs.to_vec(),
+        Arc::clone(clock),
+    )?;
     Ok((webhooks, voice, pick_keys, stripe))
 }
 
 /// `server rotate-keys` or `server retire-index-version <version>` over one app-role connection,
 /// before anything binds or serves; counts go to standard output (PRIV-024, T830, D-5412).
-async fn rotate_keys(settings: &askhava_core::api::Settings) -> io::Result<()> {
+async fn rotate_keys(
+    settings: &askhava_core::api::Settings,
+    pairs: Vec<(String, String)>,
+) -> io::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let pool = askhava_core::api::app_pool(settings).map_err(io::Error::other)?;
     let mut conn = pool
         .acquire()
         .await
         .map_err(|_| io::Error::other("the database could not be reached"))?;
-    let pairs = std::env::vars().collect();
     let mut out = io::stdout();
     askhava_server::rotate_keys::run(settings, pairs, &mut conn, &args, &mut out).await
 }
 
 /// The liveness limit (OPS-049) and the `/healthz` thresholds (OPS-007), read once at start
 /// (T106); a bad value stops start-up, naming its key.
-fn liveness_limit() -> io::Result<askhava_server::liveness::LivenessLimit> {
+fn liveness_limit(
+    pairs: &[(String, String)],
+) -> io::Result<askhava_server::liveness::LivenessLimit> {
     use askhava_server::healthz::{HealthLimits, configure};
-    configure(HealthLimits::from_pairs(std::env::vars())?);
-    askhava_server::liveness::LivenessLimit::from_pairs(std::env::vars())
+    configure(HealthLimits::from_pairs(pairs.to_vec())?);
+    askhava_server::liveness::LivenessLimit::from_pairs(pairs.to_vec())
 }
 
 /// `parts` with the served business sign-in, sign-up, portal `vault` (built and checked at start,
@@ -155,37 +173,36 @@ fn business_parts(
     pool: &sqlx::PgPool,
     vault: Option<askhava_privacy::api::Vault>,
     parts: askhava_server::RouterParts,
+    pairs: &[(String, String)],
 ) -> io::Result<askhava_server::RouterParts> {
     let signin = askhava_server::business_signin::ServedSignIn::from_settings(
         settings,
         pool.clone(),
-        std::env::vars(),
+        pairs.to_vec(),
     )?;
-    let signup = askhava_server::business_signup::ServedSignUp::from_settings(
-        pool.clone(),
-        std::env::vars(),
-    )?;
-    let step_up = askhava_server::business_step_up::step_up_codes(settings, std::env::vars())?;
-    let address = askhava_server::address_changes::address_parts(settings, std::env::vars())?;
-    let confirm = askhava_server::confirm_settings(settings, std::env::vars())?;
-    let chat = askhava_server::chat_codes::chat_keys(settings, std::env::vars())?;
-    let homeowner = askhava_server::homeowner_portal::homeowner_verify(settings, std::env::vars())?;
-    let photos = askhava_server::homeowner_portal::photo_parts(settings, std::env::vars())?;
-    let data_link = askhava_server::data_link_postal(settings, std::env::vars())?;
-    let codes = || askhava_server::action_links::confirm_link_codes(settings, std::env::vars());
+    let signup =
+        askhava_server::business_signup::ServedSignUp::from_settings(pool.clone(), pairs.to_vec())?;
+    let step_up = askhava_server::business_step_up::step_up_codes(settings, pairs.to_vec())?;
+    let address = askhava_server::address_changes::address_parts(settings, pairs.to_vec())?;
+    let confirm = askhava_server::confirm_settings(settings, pairs.to_vec())?;
+    let chat = askhava_server::chat_codes::chat_keys(settings, pairs.to_vec())?;
+    let homeowner = askhava_server::homeowner_portal::homeowner_verify(settings, pairs.to_vec())?;
+    let photos = askhava_server::homeowner_portal::photo_parts(settings, pairs.to_vec())?;
+    let data_link = askhava_server::data_link_postal(settings, pairs.to_vec())?;
+    let codes = || askhava_server::action_links::confirm_link_codes(settings, pairs.to_vec());
     let number = askhava_server::business_number(settings.business_number())?;
-    let env: Vec<(String, String)> = std::env::vars().collect();
-    let texting = askhava_server::homeowner_number(settings, &env)?;
+    let texting = askhava_server::homeowner_number(settings, pairs)?;
     let chat = askhava_server::chat_codes::with_live_texting(
         chat,
         (texting.clone(), settings.launch_date()),
     );
     let pages = askhava_site::api::SitePages::from_settings(settings)
         .with_homeowner_texting(texting, settings.launch_date());
-    let quote_keys = askhava_server::quote_page_keys(settings, std::env::vars())?;
+    let quote_keys = askhava_server::quote_page_keys(settings, pairs.to_vec())?;
     let reports = askhava_server::owner_reports::ReportSettings::from_settings(settings)
         .map_err(io::Error::other)?;
-    Ok(with_report_and_detach(settings, parts)?
+    let review_days = signup_review_days(pairs)?;
+    Ok(with_report_and_detach(settings, parts, pairs)?
         .with_sign_in(signin)
         .with_sign_up(signup)
         .with_step_up(step_up)
@@ -193,7 +210,7 @@ fn business_parts(
         .with_homeowner_verify(homeowner)
         .with_photos(photos)
         .with_data_link_postal(data_link)
-        .with_help_mail(help_mail(settings, std::env::vars())?)
+        .with_help_mail(help_mail(settings, pairs.to_vec())?)
         .with_vault(vault)
         .with_business_number(number.clone())
         .with_confirm_part(confirm)
@@ -205,7 +222,17 @@ fn business_parts(
         .with_environment(settings.environment())
         .with_report_settings(reports)
         .with_owner_flag_limits(settings.owner_flag_limits())
+        .with_review_target_days(review_days)
         .with_main_number(settings.main_number().map(str::to_owned)))
+}
+
+/// BIZ-027: the checked review target from `pairs`, naming the key on a bad value.
+fn signup_review_days(pairs: &[(String, String)]) -> io::Result<u32> {
+    Ok(
+        askhava_businesses::api::SignupSettings::from_pairs(pairs.to_vec())
+            .map_err(io::Error::other)?
+            .review_target_days,
+    )
 }
 
 /// `parts` with the owner health page's secret report (T304, OPS-008) and the leave button's
@@ -213,10 +240,10 @@ fn business_parts(
 fn with_report_and_detach(
     settings: &askhava_core::api::Settings,
     parts: askhava_server::RouterParts,
+    pairs: &[(String, String)],
 ) -> io::Result<askhava_server::RouterParts> {
-    let report =
-        askhava_server::owner_tools::SecretReport::from_settings(settings, std::env::vars());
-    let detach = card_detach(settings, std::env::vars())?;
+    let report = askhava_server::owner_tools::SecretReport::from_settings(settings, pairs.to_vec());
+    let detach = card_detach(settings, pairs.to_vec())?;
     Ok(parts.with_secret_report(report).with_card_detach(detach))
 }
 
@@ -288,6 +315,11 @@ fn set_echo(on: bool) -> io::Result<()> {
         .status()?;
     if status.success() {
         Ok(())
+    } else if on {
+        // Restore failed: typing may still be hidden, so the operator needs to put echo back.
+        Err(io::Error::other(
+            "could not turn terminal echo back on; restore the terminal if typing stays hidden",
+        ))
     } else {
         Err(io::Error::other("could not turn terminal echo off"))
     }
@@ -298,4 +330,145 @@ fn port_from_env() -> io::Result<u16> {
     let raw = std::env::var("PORT").map_err(|_| io::Error::other("PORT is not set"))?;
     raw.parse()
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "PORT is not a port number"))
+}
+
+#[cfg(test)]
+mod l1496_echo {
+    use super::{read_password, set_echo};
+    use std::fs;
+    use std::io::{IsTerminal, Write};
+    use std::os::unix::fs::PermissionsExt;
+    use std::path::{Path, PathBuf};
+    use std::process::{Command, Stdio};
+
+    const CHILD: &str = "ASKHAVA_L1496_ECHO";
+    const FAKE: &str = "fake-owner-pass-phrase";
+    const OFF: &str = "could not turn terminal echo off";
+    const ON: &str =
+        "could not turn terminal echo back on; restore the terminal if typing stays hidden";
+
+    fn shim_dir(script: &str) -> PathBuf {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("time")
+            .as_nanos();
+        let dir =
+            std::env::temp_dir().join(format!("askhava-l1496-{}-{nanos}", std::process::id()));
+        fs::create_dir_all(&dir).expect("shim dir");
+        let stty = dir.join("stty");
+        fs::write(&stty, script).expect("shim");
+        let mut perms = fs::metadata(&stty).expect("meta").permissions();
+        perms.set_mode(0o755);
+        fs::set_permissions(&stty, perms).expect("chmod");
+        dir
+    }
+
+    fn child_output(dir: &Path, mode: &str, test: &str, stdin: Option<&str>) -> String {
+        let exe = std::env::current_exe().expect("test binary");
+        let mut cmd = Command::new(exe);
+        cmd.env("PATH", dir)
+            .env(CHILD, mode)
+            .args(["--exact", test, "--ignored", "--nocapture"])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        if stdin.is_some() {
+            cmd.stdin(Stdio::piped());
+        }
+        let mut child = cmd.spawn().expect("child");
+        if let Some(line) = stdin {
+            let mut pipe = child.stdin.take().expect("stdin");
+            pipe.write_all(line.as_bytes()).expect("write");
+        }
+        let output = child.wait_with_output().expect("wait");
+        let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
+        text.push_str(&String::from_utf8_lossy(&output.stderr));
+        text
+    }
+
+    fn run_set_echo(on: bool, script: &str) -> String {
+        let dir = shim_dir(script);
+        let mode = if on { "on" } else { "off" };
+        let text = child_output(&dir, mode, "l1496_echo::l1496_child_set_echo", None);
+        let _ = fs::remove_dir_all(dir);
+        text
+    }
+
+    fn error_line(output: &str) -> &str {
+        output
+            .lines()
+            .find_map(|line| line.strip_prefix("L1496_ERR:"))
+            .unwrap_or(output)
+    }
+
+    /// Spawned by the parent tests with a PATH whose `stty` fails or succeeds on demand.
+    #[test]
+    #[ignore = "child of the L-1496 parent tests"]
+    fn l1496_child_set_echo() {
+        let on = std::env::var(CHILD).expect("child env") == "on";
+        match set_echo(on) {
+            Ok(()) => println!("L1496_OK"),
+            Err(err) => println!("L1496_ERR:{err}"),
+        }
+    }
+
+    /// L-1496: a failed `stty -echo` and a failed `stty echo` name different operations, and the
+    /// restore failure tells the operator the terminal may still be silent. Messages stay value-free.
+    #[test]
+    fn l1496_failed_stty_names_each_direction() {
+        let fail = "#!/bin/sh\nexit 1\n";
+        let off = run_set_echo(false, fail);
+        let on = run_set_echo(true, fail);
+        assert_eq!(error_line(&off), OFF, "{off}");
+        assert_eq!(error_line(&on), ON, "{on}");
+        assert_ne!(error_line(&off), error_line(&on));
+        for text in [&off, &on] {
+            assert!(!text.contains(FAKE), "{text}");
+            assert!(!text.contains("Owner password"), "{text}");
+        }
+    }
+
+    /// Control: `stty` that fails only on `echo` still reports the restore, not the disable.
+    #[test]
+    fn l1496_restore_failure_is_not_reported_as_disable() {
+        let script = "#!/bin/sh\n[ \"$1\" = echo ] && exit 1\nexit 0\n";
+        let on = run_set_echo(true, script);
+        assert_eq!(error_line(&on), ON, "{on}");
+        let off = run_set_echo(false, script);
+        assert!(off.contains("L1496_OK"), "{off}");
+    }
+
+    /// A pipe is not a terminal: `read_password` still skips `stty` and reads the line as given.
+    #[test]
+    fn l1496_nonterminal_read_skips_stty() {
+        assert!(!std::io::stdin().is_terminal(), "need a non-terminal stdin");
+        let src = include_str!("main.rs");
+        let start = src.find("fn read_password()").expect("read_password");
+        let body = &src[start..src.find("fn set_echo").expect("set_echo")];
+        assert!(body.contains("io::stdin().is_terminal()"));
+        assert_eq!(body.matches("set_echo(").count(), 2);
+        let dir = shim_dir("#!/bin/sh\nexit 1\n");
+        let marker = dir.join("stty-ran");
+        let script = format!("#!/bin/sh\n: > '{}'\nexit 1\n", marker.display());
+        fs::write(dir.join("stty"), script).expect("rewrite shim");
+        let text = child_output(
+            &dir,
+            "pipe",
+            "l1496_echo::l1496_child_read_password",
+            Some(&format!("{FAKE}\n")),
+        );
+        assert!(text.contains(&format!("L1496_PIPE:{FAKE}")), "{text}");
+        assert!(!marker.exists(), "non-terminal read ran stty");
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    /// Child for the non-terminal password read: stdin is a pipe holding one fake line.
+    #[test]
+    #[ignore = "child of the L-1496 non-terminal test"]
+    fn l1496_child_read_password() {
+        if std::env::var(CHILD).ok().as_deref() != Some("pipe") {
+            panic!("child env");
+        }
+        let password = read_password().expect("pipe read");
+        println!("L1496_PIPE:{password}");
+    }
 }

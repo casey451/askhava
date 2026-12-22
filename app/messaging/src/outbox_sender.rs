@@ -275,7 +275,8 @@ pub async fn schedule_send_due(db: &mut PgConnection, run_at: Timestamp) -> Resu
 ///
 /// # Errors
 ///
-/// A fixed [`HandlerError`] when the connection, the next run's insert or a batch query fails.
+/// A fixed [`HandlerError`] when the connection, scheduling or a batch query fails,
+/// or after the batch if a fallback hold could not be recorded.
 pub async fn run_send_due<C: SmsAdapter + Sync, G: SendChecks, P: LinePhones>(
     pool: PgPool,
     sender: Arc<OutboxSender<C, G, P>>,
@@ -302,6 +303,7 @@ pub async fn run_send_due<C: SmsAdapter + Sync, G: SendChecks, P: LinePhones>(
     let numbers = (sender.number.clone(), sender.business.clone());
     let lines = load_lines(&mut conn, numbers).await.map_err(|_| FAILED)?;
     let business = lines.line(Audience::Business).sender().is_some();
+    let mut outcome = Ok(());
     for mut row in models::due(&mut conn, now, (BATCH, business))
         .await
         .map_err(|_| FAILED)?
@@ -314,12 +316,32 @@ pub async fn run_send_due<C: SmsAdapter + Sync, G: SendChecks, P: LinePhones>(
         if send_one(&mut conn, &sender, (&lines, &row), now)
             .await
             .is_err()
+            && defer_failed_row(&mut conn, row.id, now).await.is_err()
         {
-            tracing::warn!(outbox_id = %row.id, "an outbox row failed to send; held and skipped");
-            let _held = models::hold(&mut conn, row.id, now + RETRY_LAST).await;
+            outcome = Err(FAILED);
         }
     }
-    Ok(())
+    outcome
+}
+
+/// Retry only the guarded hold, never the send. Zero rows means the row
+/// no longer meets the due predicate, possibly because the first write landed.
+async fn defer_failed_row(
+    db: &mut PgConnection,
+    id: Uuid,
+    now: Timestamp,
+) -> Result<(), OutboxError> {
+    let until = now + RETRY_LAST;
+    let mut held = models::hold_failed_if_due(db, id, now, until).await;
+    if matches!(held, Err(OutboxError::Database)) {
+        held = models::hold_failed_if_due(db, id, now, until).await;
+    }
+    match held {
+        Ok(true) => tracing::warn!(outbox_id = %id, "failed outbox row held"),
+        Ok(false) => tracing::warn!(outbox_id = %id, "failed outbox row no longer due"),
+        Err(_) => tracing::warn!(outbox_id = %id, "could not hold failed outbox row"),
+    }
+    held.map(|_| ())
 }
 
 /// One due row (D-2188, CON-030, QH-001, QH-008, TXT-021): expired, held, or sent on its line.

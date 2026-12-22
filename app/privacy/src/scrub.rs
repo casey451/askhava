@@ -1266,9 +1266,11 @@ fn mark_codes(tokens: &[Token], guard: &[bool], cut: &mut [bool]) {
 /// Returns every word removed, lower-cased.
 fn mark_stated(tokens: &[Token], common: &CommonWords, cut: &mut [bool]) -> Vec<String> {
     let mut names = Vec::new();
+    // Marks only accumulate, so the suffix at and beyond end stays hidden for every later cue.
+    let mut end = cut.len();
     for i in 0..tokens.len() {
         let after = trigger_end(tokens, i)
-            .or_else(|| sign_off(tokens, i, cut))
+            .or_else(|| sign_off(tokens, i, cut, &mut end))
             .or_else(|| here_start(tokens, i, common));
         let Some(n) = after.filter(|&n| n < tokens.len()) else {
             continue;
@@ -1321,7 +1323,7 @@ fn greeted(tokens: &[Token], i: usize) -> bool {
 /// when one or two words end the message, contact tokens already cut after them aside ("Thanks,
 /// Steve Smith 928-555-0134", D-2622). "best" is a sign-off only with a comma ("best price").
 /// Returns at once without a cue, so a long message scrubs in linear time (S27, D-6166).
-fn sign_off(tokens: &[Token], i: usize, cut: &[bool]) -> Option<usize> {
+fn sign_off(tokens: &[Token], i: usize, cut: &[bool], end: &mut usize) -> Option<usize> {
     let key = tokens[i].key.as_str();
     let cue = SIGN_OFFS.contains(&key)
         || (COMMA_SIGN_OFFS.contains(&key) && tokens[i].text.ends_with(','))
@@ -1330,7 +1332,7 @@ fn sign_off(tokens: &[Token], i: usize, cut: &[bool]) -> Option<usize> {
     if !cue {
         return None;
     }
-    let end = cut
+    *end = cut[..*end]
         .iter()
         .rposition(|&gone| !gone)
         .map_or(0, |last| last + 1);

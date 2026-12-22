@@ -355,3 +355,61 @@ async fn pause_press(
         Err(_) => failed("pause reason"),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    //! L-0032: the Stripe card detach refuses a cleartext remote base URL while accepting the
+    //! local stand-in and HTTPS. Fake values only.
+
+    use askhava_core::api::Settings;
+
+    use super::card_detach;
+    use crate::release_sink::{STRIPE_BASE_URL, STRIPE_MODE};
+
+    const TEST_LIST: &str =
+        "twilio:ACtestfake01,stripe:acct_testfake,resend:test.example.com,bucket:askhava-test";
+
+    fn pairs(environment: &str, extra: &[(&str, &str)]) -> Vec<(String, String)> {
+        let list = [("ASKHAVA_ALLOW_LIST_TEST", TEST_LIST)];
+        let base = [
+            ("ASKHAVA_APP_ENV", environment),
+            ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+            ("ASKHAVA_STRIPE_SECRET_KEY", "sk_test_fake_l0032"),
+        ];
+        let list: &[(&str, &str)] = if environment == "test" { &list } else { &[] };
+        base.iter()
+            .chain(list)
+            .chain(extra)
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect()
+    }
+
+    fn built(environment: &str, extra: &[(&str, &str)]) -> Result<bool, String> {
+        let all = pairs(environment, extra);
+        let settings = Settings::from_pairs(all.clone()).map_err(|e| e.to_string())?;
+        card_detach(&settings, all)
+            .map(|_| true)
+            .map_err(|e| e.to_string())
+    }
+
+    #[test]
+    fn l_0032_stripe_base_url_refuses_remote_http() {
+        for environment in ["dev", "ci", "test"] {
+            let error = built(environment, &[(STRIPE_BASE_URL, "http://evil.example")])
+                .expect_err("remote http refused");
+            assert!(error.contains(STRIPE_BASE_URL), "{error}");
+            assert!(!error.contains("evil.example"), "{error}");
+        }
+        assert_eq!(built("test", &[]), Ok(true), "stand-in works in test");
+        assert_eq!(
+            built("dev", &[(STRIPE_MODE, "stand_in")]),
+            Ok(true),
+            "explicit stand-in works in dev"
+        );
+        assert_eq!(
+            built("test", &[(STRIPE_BASE_URL, "https://api.stripe.com")]),
+            Ok(true),
+            "https works in test"
+        );
+    }
+}

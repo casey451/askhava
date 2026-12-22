@@ -25,7 +25,6 @@ use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
 use crate::emergency::{Check, check};
-use crate::job_texts::paused_under_lock;
 use crate::models::{self, IntakeError};
 use crate::rules::Settings;
 use crate::service::{PublishedTerms, TextIn, answer_text_pick, live_jobs};
@@ -87,8 +86,8 @@ async fn from_her_phone(tx: &mut PgConnection, msg: &TextIn<'_>) -> Result<bool,
 }
 
 /// PICK-030, CON-013, D-050, D-478, D-1614, D-4727 (T741): a "<number> YES" text from opted-out
-/// homeowner `contact`'s own phone, inside the delivery's transaction. Her open request's live
-/// jobs are read under the homeowner lock, each pause with [`paused_under_lock`] (CON-029,
+/// homeowner `contact`'s own phone, inside the delivery's transaction. Lock the homeowner,
+/// then recheck and lock the request before reading its live jobs and pauses (CON-029,
 /// D-1605), then `picks::api::opted_out_yes` acts as `Actor::Homeowner`: `Picked` and `Same`
 /// store the pick with channel `page`, `TermsFirst` and `Nothing` store nothing. No text is
 /// queued on any branch (CON-013). `None` with no open request, words that are not a text pick,
@@ -114,9 +113,13 @@ pub async fn answer_opted_out_pick(
     let (homeowner, _) = models::conversation_state(&mut savepoint, conversation)
         .await?
         .ok_or(IntakeError::UnknownRequest)?;
+    models::lock_homeowner(&mut savepoint, homeowner).await?;
+    if !models::lock_conversation(&mut savepoint, conversation).await? {
+        return Ok(None);
+    }
     let mut jobs = Vec::new();
     for job in live_jobs(&mut savepoint, conversation).await? {
-        let paused = paused_under_lock(&mut savepoint, conversation, job).await?;
+        let paused = models::is_paused(&mut savepoint, job).await?;
         jobs.push((job, paused));
     }
     let actor = (Actor::Homeowner(homeowner), at);

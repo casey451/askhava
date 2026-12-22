@@ -304,6 +304,7 @@ pub(crate) fn verify(
 /// The sender address, lower-cased, from `Name <a@b>` or `a@b`, hashed under the email index key
 /// with a purpose prefix for each match target (PRIV-024, PRIV-026).
 fn sender_index(vault: &Vault, from: &str) -> SenderIndex {
+    let from = from.trim();
     let address = from
         .rsplit_once('<')
         .map_or(from, |(_, rest)| rest.trim_end_matches('>'))

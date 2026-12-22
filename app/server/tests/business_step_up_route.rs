@@ -125,7 +125,8 @@ async fn signed_in(pool: &PgPool, to: SignInAddress) -> CookieJar {
         .route(SIGNIN_ROUTE, post(signin_request::<OneMail>))
         .route(SIGNIN_LINK_ROUTE, post(signin_post::<OneMail>));
     let signin =
-        SignIn::new(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail)).into_router(routes);
+        SignIn::new_link_only_for_tests(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail))
+            .into_router(routes);
     let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
     let ask = request(
         Method::POST,
@@ -302,6 +303,12 @@ async fn td_sec_64_a_monthly_limit_needs_a_step_up_within_5_minutes(pool: PgPool
         (status, to.as_str()),
         (303, asked),
         "no step-up: to the page"
+    );
+
+    let (status, to, page) = post_form(&app, change, &t.member.1).await;
+    assert!(
+        status == 404 && page.contains(NOT_FOUND),
+        "no billing role before a step-up prompt: {status} {to}"
     );
 
     stepped_up(&pool, (t.business, &t.member), FRESH).await;

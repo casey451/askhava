@@ -18,7 +18,7 @@ use std::sync::Mutex;
 use askhava_adapters::api::{
     AdapterError, Charge, IdempotencyKey, IntentMetadata, PaymentIntent, PaymentsAdapter,
 };
-use askhava_core::api::{Claimed, arizona};
+use askhava_core::api::{Claimed, HandlerError, arizona};
 use askhava_ops::api::{Actor, Switch, set_switch};
 use askhava_payments::api::{
     ATTEMPT_ACTION, BusinessId, ChargeError, ChargeOutcome, INTENT_ACTION, IntentStripe, PickNow,
@@ -685,6 +685,48 @@ async fn td_fee_11_a_still_processing_attempt_is_checked_again(pool: PgPool) {
         (checks[1].0["round"].as_i64(), checks[1].1),
         (Some(1), az(3, 10, 0))
     );
+}
+
+/// L-0656 (FEE-019): an omitted round still queues round one, while a maximum, out-of-range or
+/// malformed round returns a fixed error without a successor task or an extra Stripe call.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l_0656_check_round_limits_are_controlled(pool: PgPool) {
+    with_customer(&pool).await;
+    let stripe = FakeStripe::new(vec![intent("processing")], vec![intent("processing")]);
+    pay(&pool, &stripe, &press(0x1079, 1, 2500), az(3, 9, 0)).await;
+    let checks = tasks(&pool, askhava_payments::api::CHECK_KIND).await;
+    let (first, due) = checks[0].clone();
+    let mut omitted = first.clone();
+    omitted.as_object_mut().expect("object").remove("round");
+    run_charge_check(&pool, &stripe, &omitted, due)
+        .await
+        .expect("omitted round");
+    let checks = tasks(&pool, askhava_payments::api::CHECK_KIND).await;
+    assert_eq!(checks.len(), 2);
+    assert_eq!(
+        (checks[1].0["round"].as_i64(), checks[1].1),
+        (Some(1), az(3, 10, 0))
+    );
+    let calls = stripe.calls().len();
+    for bad in [
+        serde_json::json!(i64::MAX),
+        serde_json::json!(u64::MAX),
+        serde_json::json!(-1),
+        serde_json::json!("bad"),
+    ] {
+        let mut payload = first.clone();
+        payload["round"] = bad;
+        let error = run_charge_check(&pool, &stripe, &payload, due).await;
+        assert_eq!(
+            error,
+            Err(HandlerError("payments check task has a bad round"))
+        );
+        assert_eq!(
+            tasks(&pool, askhava_payments::api::CHECK_KIND).await.len(),
+            2
+        );
+        assert_eq!(stripe.calls().len(), calls);
+    }
 }
 
 /// TD-FEE-20 (FEE-038, D-135): the pause watch stops a running card-fix timer when the charging

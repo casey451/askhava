@@ -173,9 +173,20 @@ pub async fn run_words_purge(pool: PgPool, task: Claimed) -> Result<(), HandlerE
 /// # Errors
 /// [`VaultError::Database`].
 pub async fn delete_job_words(db: &mut PgConnection, key: Uuid) -> Result<u64, VaultError> {
-    sqlx::query!("DELETE FROM privacy.message_body WHERE job_id = $1", key)
-        .execute(db)
-        .await
-        .map(|done| done.rows_affected())
-        .map_err(|_| VaultError::Database)
+    delete_words_for_keys(db, std::slice::from_ref(&key)).await
+}
+
+/// PRIV-011: delete words under all supplied job and help-request IDs in one statement.
+pub(crate) async fn delete_words_for_keys(
+    db: &mut PgConnection,
+    keys: &[Uuid],
+) -> Result<u64, VaultError> {
+    sqlx::query!(
+        "DELETE FROM privacy.message_body WHERE job_id = ANY($1)",
+        keys
+    )
+    .execute(db)
+    .await
+    .map(|done| done.rows_affected())
+    .map_err(|_| VaultError::Database)
 }

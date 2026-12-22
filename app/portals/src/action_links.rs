@@ -713,18 +713,53 @@ const CHARGE_WORDS: [&str; 7] = [
     "reembolso",
 ];
 
+/// The most bytes of an email reply body [`email_reply`] reads. A longer body gets no flags,
+/// so token inspection stays bounded.
+pub const MAX_EMAIL_REPLY_BYTES: usize = 64 * 1024;
+
 /// BIZ-032, BIZ-038: how the email reply `body` is handled. No word in it, "CONFIRM 1042" or
-/// "HOLD" included, ever performs an action.
+/// "HOLD" included, ever performs an action. Bodies past [`MAX_EMAIL_REPLY_BYTES`] get no flags;
+/// the scan keeps no lowercase copy or token list.
 #[must_use]
 pub fn email_reply(body: &str) -> EmailReply {
-    let lower = body.to_lowercase();
-    let words: Vec<&str> = lower
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|w| !w.is_empty())
-        .collect();
-    let has = |list: &[&str]| words.iter().any(|w| list.contains(w));
-    EmailReply {
-        opens_help: lower.contains('?') || has(&HELP_WORDS),
-        charge_details: lower.contains('$') || has(&CHARGE_WORDS),
+    if body.len() > MAX_EMAIL_REPLY_BYTES {
+        return EmailReply {
+            opens_help: false,
+            charge_details: false,
+        };
     }
+    let mut reply = EmailReply {
+        opens_help: false,
+        charge_details: false,
+    };
+    let mut start = None;
+    for (index, ch) in body.char_indices() {
+        if ch == '?' {
+            reply.opens_help = true;
+        }
+        if ch == '$' {
+            reply.charge_details = true;
+        }
+        if ch.is_alphanumeric() {
+            if start.is_none() {
+                start = Some(index);
+            }
+        } else if let Some(begin) = start.take() {
+            mark_word(&body[begin..index], &mut reply);
+        }
+        if reply.opens_help && reply.charge_details {
+            return reply;
+        }
+    }
+    if let Some(begin) = start {
+        mark_word(&body[begin..], &mut reply);
+    }
+    reply
+}
+
+/// Sets the flags a single token `word` asks for, ignoring ASCII case.
+fn mark_word(word: &str, reply: &mut EmailReply) {
+    let matches = |list: &[&str]| list.iter().any(|w| word.eq_ignore_ascii_case(w));
+    reply.opens_help |= matches(&HELP_WORDS);
+    reply.charge_details |= matches(&CHARGE_WORDS);
 }

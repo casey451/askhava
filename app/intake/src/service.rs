@@ -1666,7 +1666,7 @@ pub async fn on_opt_out(
         }
         withdraw_paused(&mut tx, &jobs, actor, msg.received_at)
             .await
-            .map_err(|_| IntakeError::Database)?;
+            .map_err(|err| pick_error(&err))?;
     }
     let payload = serde_json::json!({
         "conversation": conversation, "jobs": jobs, "paused": paused, "inbox": msg.inbox_id,
@@ -1787,7 +1787,7 @@ pub async fn answer_text_pick(
 }
 
 /// The intake error for a `picks` failure.
-fn pick_error(e: &PicksError) -> IntakeError {
+pub(crate) fn pick_error(e: &PicksError) -> IntakeError {
     match e {
         PicksError::Job | PicksError::Quotes | PicksError::MovedOn => IntakeError::Job,
         PicksError::Template => IntakeError::Template,

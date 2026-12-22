@@ -343,9 +343,11 @@ async fn send_writing<'c, T: Transport>(
     let mut row = CallRow::new(call.subject, names, config.model());
     let body = writing_request(config, &call.kind, call.sources.words);
     let sending = service::send(transport, config, instruction.job, call.subject, &body);
-    let (sent, attempts) = tokio::time::timeout(call.time, sending)
-        .await
-        .unwrap_or((Err(CallEnd::TimedOut), 1));
+    let (sent, attempts, id) =
+        tokio::time::timeout(call.time, sending)
+            .await
+            .unwrap_or((Err(CallEnd::TimedOut), 1, None));
+    row.request_id = id.filter(|id| is_request_id(id));
     let result = sent.and_then(|reply| {
         row.request_id = reply.request_id.filter(|id| is_request_id(id));
         text_from_reply(&reply.body, &call.kind)

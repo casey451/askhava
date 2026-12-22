@@ -307,7 +307,7 @@ fn twilio_answer<T: DeserializeOwned>(
     if !status.is_success() {
         return Err(vendor_error(status, &bytes));
     }
-    serde_json::from_slice(&bytes).map_err(|_| AdapterError::Decode)
+    json(&bytes)
 }
 
 /// A Twilio refusal as `Vendor`: the status and, when the body has one, Twilio's error code only.
@@ -424,7 +424,7 @@ impl VendorHttp {
         request: reqwest::RequestBuilder,
     ) -> Result<T, AdapterError> {
         let bytes = self.send(request).await?;
-        serde_json::from_slice(&bytes).map_err(|_| AdapterError::Decode)
+        json(&bytes)
     }
 }
 
@@ -681,7 +681,7 @@ fn is_public_v4(ip: Ipv4Addr) -> bool {
         || a == 0
         || a >= 240
         || (a == 100 && (64..128).contains(&b))
-        || (a == 192 && b == 0 && c == 0)
+        || (a == 192 && ((b == 0 && c == 0) || (b == 88 && c == 99)))
         || (a == 198 && (b == 18 || b == 19)))
 }
 
@@ -690,6 +690,45 @@ fn is_public_v6(ip: Ipv6Addr) -> bool {
     first & 0xe000 == 0x2000
         && first != 0x2002
         && !(first == 0x2001 && (second == 0 || second == 0x0db8))
+}
+
+/// Decode a successful outbound vendor response after the adapter handles its status.
+fn json<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, AdapterError> {
+    serde_json::from_slice(bytes).map_err(|_| AdapterError::Decode)
+}
+
+impl VendorHttp {
+    /// AI-024: keep only a single bounded request ID, even if the call then fails.
+    pub(crate) async fn json_with_request_id(
+        &self,
+        request: reqwest::RequestBuilder,
+        request_id: &mut Option<String>,
+    ) -> Result<serde_json::Value, AdapterError> {
+        *request_id = None;
+        let response = request.send().await.map_err(|error| send_error(&error))?;
+        let mut ids = response.headers().get_all("request-id").into_iter();
+        if let (Some(value), None) = (ids.next(), ids.next())
+            && let Ok(id) = value.to_str()
+            && (1..=128).contains(&id.len())
+            && id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
+        {
+            *request_id = Some(id.to_owned());
+        }
+        let status = response.status();
+        let bytes = response
+            .bytes()
+            .await
+            .map_err(|_| AdapterError::OutcomeUnknown)?;
+        if !status.is_success() {
+            return Err(AdapterError::Vendor {
+                status: status.as_u16(),
+                code: None,
+            });
+        }
+        json(&bytes)
+    }
 }
 
 /// SEC-041 (T915): the stand-in media gate needs every part; Test and Live, a missing build

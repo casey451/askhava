@@ -1040,6 +1040,84 @@ async fn a_marked_row_is_dropped_with_one_alert_and_never_sent(pool: PgPool) {
     assert_eq!(alerts(&mut db, MARKED_ALERT).await, 2);
 }
 
+/// Two of each pre-delivery terminal case, including stale sends past the unsure deadline.
+async fn pending_drops(f: &Fix, now: i64) -> Vec<(Uuid, &'static str)> {
+    let mut db = f.db().await;
+    let (b, _, _, om, _) = team(&mut db, &f.vault).await;
+    let mut rows = Vec::new();
+    for mark in [LINK_MARK, CODE_MARK] {
+        let marked = row(
+            &mut db,
+            (JOB_CARD_TEMPLATE, "business", om, &[b]),
+            ("notice", mark),
+            now,
+        )
+        .await;
+        let expired = card(&mut db, om, b, 0).await;
+        let unsure = card(&mut db, om, b, now - mins(24 * 60)).await;
+        exec(
+            &mut db,
+            "UPDATE messaging.email_outbox SET status = 'sending', claimed_at = to_timestamp($2) WHERE id = $1",
+            unsure,
+            now - mins(24 * 60),
+        )
+        .await;
+        rows.extend([
+            (marked, MARKED_ALERT),
+            (expired, EXPIRED_ALERT),
+            (unsure, GIVEN_UP_ALERT),
+        ]);
+    }
+    rows
+}
+
+/// L-2135: a failed alert must leave the unsent row available for a later drain.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn pre_delivery_drops_retry_until_their_alert_is_recorded(pool: PgPool) {
+    let f = Fix::plain(&pool);
+    let now = mins(72 * 60);
+    let rows = pending_drops(&f, now).await;
+    let mut db = f.db().await;
+    sqlx::query(
+        "ALTER TABLE ops.alert ADD CONSTRAINT reject_drop_alert CHECK \
+         (kind NOT IN ('messaging.email_marked', 'messaging.email_given_up', 'messaging.email_expired'))",
+    )
+    .execute(&mut *db)
+    .await
+    .expect("block drop alerts");
+    f.run_at(now).await;
+    for &(id, kind) in &rows {
+        assert_eq!(status(&mut db, id).await, "queued", "{kind}");
+        assert!(has_bodies(&mut db, id).await);
+        assert_eq!(alerts(&mut db, kind).await, 0);
+    }
+    sqlx::query("ALTER TABLE ops.alert DROP CONSTRAINT reject_drop_alert")
+        .execute(&mut *db)
+        .await
+        .expect("restore drop alerts");
+    f.run_at(now + mins(6)).await;
+    f.run_at(now + mins(12)).await;
+    assert!(f.mail.calls().is_empty());
+    for (id, kind) in rows {
+        assert_eq!(status(&mut db, id).await, "dropped", "{kind}");
+        assert!(!has_bodies(&mut db, id).await);
+        let subject = (kind != EXPIRED_ALERT).then_some(id);
+        let count: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM ops.alert WHERE kind = $1 AND severity = 'high' \
+             AND subject_id IS NOT DISTINCT FROM $2",
+        )
+        .bind(kind)
+        .bind(subject)
+        .fetch_one(&mut *db)
+        .await
+        .expect("drop alert");
+        assert_eq!(count, 1, "{kind}");
+    }
+    assert_eq!(alerts(&mut db, MARKED_ALERT).await, 2);
+    assert_eq!(alerts(&mut db, GIVEN_UP_ALERT).await, 2);
+    assert_eq!(alerts(&mut db, EXPIRED_ALERT).await, 1);
+}
+
 /// With no provider a run leases, sends and marks nothing and queues no next run; a homeowner
 /// with no address on file is dropped (D-3889).
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
@@ -1584,4 +1662,47 @@ async fn producer_hold_cannot_clear_the_replacement_lease(pool: PgPool) {
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn producer_refusal_cannot_drop_the_replacement_lease(pool: PgPool) {
     superseded_producer(pool, 422).await;
+}
+
+/// L-2203, D-3750: markers must occur within one field, never across two.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn email_markers_are_checked_per_field(pool: PgPool) {
+    let f = Fix::plain(&pool);
+    let mut db = f.db().await;
+    let (business, _, _, mailbox, _) = team(&mut db, &f.vault).await;
+    for (whole, expected, total_alerts) in [(false, "sent", 0), (true, "dropped", 6)] {
+        let mut ids = Vec::new();
+        for mark in [LINK_MARK, CODE_MARK] {
+            let (left, right) = mark.split_at(mark.len() / 2);
+            let cases = if whole {
+                vec![
+                    [mark, "html", "text"],
+                    ["subject", mark, "text"],
+                    ["subject", "html", mark],
+                ]
+            } else {
+                vec![[left, right, "text"], ["subject", left, right]]
+            };
+            for [subject, html, plain] in cases {
+                let id = card(&mut db, mailbox, business, 0).await;
+                sqlx::query(
+                    "UPDATE messaging.email_outbox SET subject = $2, html = $3, plain = $4 WHERE id = $1",
+                )
+                .bind(id)
+                .bind(subject)
+                .bind(html)
+                .bind(plain)
+                .execute(&mut *db)
+                .await
+                .expect("set card fields");
+                ids.push(id);
+            }
+        }
+        f.run_at(1).await;
+        for id in ids {
+            assert_eq!(status(&mut db, id).await, expected);
+        }
+        assert_eq!(f.mail.calls().len(), 4);
+        assert_eq!(alerts(&mut db, MARKED_ALERT).await, total_alerts);
+    }
 }

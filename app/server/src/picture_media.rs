@@ -119,6 +119,43 @@ mod tests {
         TwilioPictureMedia::new(twilio_clients(&config).unwrap().0)
     }
 
+    /// SEC-041 (L-1537): the `Authorization` header name and `Basic` scheme compare without
+    /// case, but the opaque synthetic credential keeps its exact case.
+    fn has_basic_auth(head: &str, fixture: &str) -> bool {
+        let Some((name, rest)) = fixture.split_once(':') else {
+            return false;
+        };
+        let Some((scheme, value)) = rest.trim_start().split_once(' ') else {
+            return false;
+        };
+        head.lines().any(|line| {
+            let Some((header, rest)) = line.split_once(':') else {
+                return false;
+            };
+            let Some((got_scheme, got_value)) = rest.trim_start().split_once(' ') else {
+                return false;
+            };
+            header.eq_ignore_ascii_case(name)
+                && got_scheme.eq_ignore_ascii_case(scheme)
+                && got_value == value
+        })
+    }
+
+    /// SEC-041 (L-1537): a scheme case change passes, while changing only the case of the
+    /// opaque fixture value fails.
+    #[test]
+    fn basic_auth_helper_keeps_fixture_value_case() {
+        let fixture = "authorization: Basic QUMwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDpmYWtlLWF1dGgtdG9rZW4=";
+        let head = |line: &str| format!("GET / HTTP/1.1\r\nHost: fake\r\n{line}\r\n\r\n");
+        assert!(has_basic_auth(&head(fixture), fixture));
+        let scheme_changed = fixture.replace("Basic", "bAsIc");
+        assert!(has_basic_auth(&head(&scheme_changed), fixture));
+        assert!(has_basic_auth(&head(fixture), &scheme_changed));
+        let value_changed = fixture.replace("QUMw", "qUmW");
+        assert!(!has_basic_auth(&head(&value_changed), fixture));
+        assert!(!has_basic_auth(&head(fixture), &value_changed));
+    }
+
     #[tokio::test]
     async fn picture_media_fetches_and_deletes_at_the_stand_in() {
         let (base, seen) = fake();
@@ -149,10 +186,7 @@ mod tests {
             seen[1]
         );
         let auth = "authorization: Basic QUMwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDpmYWtlLWF1dGgtdG9rZW4=";
-        assert!(seen.iter().all(|head| {
-            head.to_ascii_lowercase()
-                .contains(&auth.to_ascii_lowercase())
-        }));
+        assert!(seen.iter().all(|head| has_basic_auth(head, auth)));
         assert_eq!(seen.len(), 2);
     }
 }

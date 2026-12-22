@@ -245,7 +245,8 @@ pub async fn lookup_at_pick(
 
 /// While a list fails to load, runs [`lookup_at_pick`] once for each active business on it, one at
 /// a time and at least `limits.lookup_spacing` apart (the throttle), and returns the outcomes in
-/// order (LIC-039, D-230, D-942).
+/// order (LIC-039, D-230, D-942). Advance the supplied clock by elapsed lookup and throttle
+/// time before dating each later request, including across Arizona midnight (L-1992).
 ///
 /// # Errors
 ///
@@ -258,11 +259,15 @@ pub async fn lookup_while_list_fails(
 ) -> Result<Vec<LookupOutcome>, ImportError> {
     let spacing = std::time::Duration::try_from(limits.lookup_spacing).unwrap_or_default();
     let mut outcomes = Vec::with_capacity(businesses.len());
+    let started = tokio::time::Instant::now();
     for (i, &business) in businesses.iter().enumerate() {
-        if i > 0 {
+        let at = if i == 0 {
+            now
+        } else {
             tokio::time::sleep(spacing).await;
-        }
-        outcomes.push(lookup_at_pick(conn, source, business, now).await?);
+            now.checked_add(started.elapsed()).unwrap_or(Timestamp::MAX)
+        };
+        outcomes.push(lookup_at_pick(conn, source, business, at).await?);
     }
     Ok(outcomes)
 }

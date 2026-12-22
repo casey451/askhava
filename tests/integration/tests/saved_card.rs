@@ -366,7 +366,8 @@ async fn signed_in(pool: &PgPool, to: SignInAddress) -> CookieJar {
         .route(SIGNIN_ROUTE, post(signin_request::<OneMail>))
         .route(SIGNIN_LINK_ROUTE, post(signin_post::<OneMail>));
     let app =
-        SignIn::new(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail)).into_router(routes);
+        SignIn::new_link_only_for_tests(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail))
+            .into_router(routes);
     let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
     let asked = request(
         (&Method::POST, SIGNIN_ROUTE),
@@ -722,7 +723,7 @@ async fn td_sec_70_a_saved_card_changes_only_with_a_fresh_code(pool: PgPool) {
         reply.contains("\"waiting\"") && reply.contains(SAVE_CODE_LABEL),
         "{reply}"
     );
-    assert!(reply.contains("\"/b/step-up\""), "{reply}");
+    assert_paid_link(&reply, true);
     assert_eq!(s.approval.saving.load(Ordering::SeqCst), 0);
     assert_eq!(cards(&pool, p.business).await.len(), 1);
     let q = picked(&pool, false).await;
@@ -743,8 +744,20 @@ async fn td_sec_70_a_saved_card_changes_only_with_a_fresh_code(pool: PgPool) {
     no_method_logged(&logs);
     assert!(reply.contains("as soon as Stripe confirms it."), "{reply}");
     assert!(!reply.contains("couldn't save") && !reply.contains(SAVE_CODE_LABEL));
+    assert_paid_link(&reply, false);
     let stored = cards(&pool, q.business).await;
     assert!(stored.iter().any(|c| c.0 == ANSWERED), "{stored:?}");
+}
+
+/// L-0255: a paid Confirm reply carries a link only for the documented step-up exception.
+fn assert_paid_link(reply: &str, step_up: bool) {
+    if step_up {
+        assert!(reply.contains("\"/b/step-up\""), "{reply}");
+        assert!(reply.contains(SAVE_CODE_LABEL), "{reply}");
+    } else {
+        assert!(!reply.contains("\"link\""), "{reply}");
+        assert!(!reply.contains("/b/step-up"), "{reply}");
+    }
 }
 
 /// TD-SEC-70: no log line of the press holds a `pm_…` ID, posted or answered by Stripe.

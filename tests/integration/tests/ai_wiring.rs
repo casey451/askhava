@@ -990,3 +990,40 @@ async fn td_ai_24_the_turn_after_the_commit_follows_the_spanish_switch(pool: PgP
         "the step-5 text in Spanish"
     );
 }
+
+/// TD-AI-25 (D-2065, D-7289), L-3419: invalid AI-only settings do not stop start-up when a
+/// missing credential already disables the client; an enabled client still refuses them.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l3419_invalid_ai_config_does_not_block_ai_off(pool: PgPool) {
+    let bad = ("ASKHAVA_AI_TIMEOUT_SECONDS", "9");
+    let (settings, pairs) = app_settings("live", &[bad]);
+    let built = ai_client::ai_from_settings(&settings, &pool, &pairs).await;
+    assert!(
+        built.expect("start-up succeeds without a key").is_none(),
+        "no client without a key"
+    );
+
+    let extra = [
+        ("ASKHAVA_ADAPTER_MODE_AI", "api"),
+        ("ASKHAVA_AI_API_KEY", KEY_SENTINEL),
+        bad,
+    ];
+    let (settings, pairs) = app_settings("test", &extra);
+    let no_secret: Vec<_> = pairs
+        .iter()
+        .filter(|(k, _)| k != "ASKHAVA_ID_SECRET")
+        .cloned()
+        .collect();
+    let built = ai_client::ai_from_settings(&settings, &pool, &no_secret).await;
+    assert!(
+        built.expect("start-up succeeds without a secret").is_none(),
+        "no client without the ID secret"
+    );
+
+    let refused = ai_client::ai_from_settings(&settings, &pool, &pairs).await;
+    let error = refused
+        .err()
+        .expect("an enabled client still validates its config")
+        .to_string();
+    assert!(error.contains(bad.0), "{error}");
+}

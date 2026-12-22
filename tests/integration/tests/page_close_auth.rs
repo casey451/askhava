@@ -549,3 +549,54 @@ async fn request_closed_while_page_waits_refuses(pool: PgPool) {
         assert_eq!(status(&mut db, job).await, "intake");
     }
 }
+
+/// L-1634: while the page waits for the homeowner, the homeowner-first
+/// writer must still be able to take the request lock without waiting.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn page_close_locks_homeowner_before_request(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("page");
+    let (request, session, contact, jobs) = web_asked(&mut db, 72).await;
+    let mut holder = pool.begin().await.expect("homeowner writer");
+    sqlx::query("SELECT id FROM intake.homeowner WHERE contact_id = $1 FOR UPDATE")
+        .bind(contact)
+        .fetch_one(&mut *holder)
+        .await
+        .expect("lock homeowner");
+    let pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *db)
+        .await
+        .expect("page backend");
+    let number = jobs[0].1.to_string();
+    let page = tokio::spawn(async move {
+        answer_close_for_page(&mut db, session, &text(contact, &number, 11)).await
+    });
+    let done = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        let blocked = "SELECT pg_backend_pid() = ANY(pg_blocking_pids($1))";
+        while !sqlx::query_scalar::<_, bool>(blocked)
+            .bind(pid)
+            .fetch_one(&mut *holder)
+            .await
+            .expect("observe homeowner wait")
+        {
+            tokio::task::yield_now().await;
+        }
+        sqlx::query("SELECT id FROM intake.conversation WHERE id = $1 FOR UPDATE NOWAIT")
+            .bind(request)
+            .fetch_one(&mut *holder)
+            .await
+            .expect("page must not yet hold the request lock");
+        holder
+            .commit()
+            .await
+            .expect("release homeowner and request");
+        page.await.expect("page task").expect("close")
+    })
+    .await
+    .expect("page close completes after the writer");
+    assert_eq!(done.0, Closing::Closed(vec![jobs[0].1]));
+    let mut db = pool.acquire().await.expect("check");
+    assert_eq!(status(&mut db, jobs[0].0).await, "cancelled");
+    assert_eq!(status(&mut db, jobs[1].0).await, "intake");
+    assert!(open(&mut db, request).await);
+    choices(&mut db, request, &["asked", "answered"]).await;
+}

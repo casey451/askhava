@@ -441,6 +441,27 @@ pub(crate) async fn due(
         .collect())
 }
 
+/// D-3149: defer a failed step only while still due. A concurrent claim
+/// or a newer hold takes precedence, including on a repeated write.
+pub(crate) async fn hold_failed_if_due(
+    db: &mut PgConnection,
+    id: Uuid,
+    now: Timestamp,
+    until: Timestamp,
+) -> Result<bool, OutboxError> {
+    sqlx::query!(
+        "UPDATE messaging.outbox SET not_before = $3 WHERE id = $1 AND status = 'queued' \
+         AND (not_before IS NULL OR not_before <= $2)",
+        id,
+        now.to_sqlx() as _,
+        until.to_sqlx() as _
+    )
+    .execute(db)
+    .await
+    .map(|result| result.rows_affected() == 1)
+    .map_err(|_| OutboxError::Database)
+}
+
 /// QH-004, QH-008, D-6192 TR-10: whether queued row `id`'s stored exemption still holds at
 /// `now`, read again for each row at its own send instant, so an exemption that ran out after the
 /// batch was read never sends the row in quiet hours.
@@ -1076,12 +1097,10 @@ pub(crate) struct LeasedEmail {
     pub(crate) marked: bool,
 }
 
-/// Leases up to `batch` due emails at `now`, oldest first, in one statement under `FOR UPDATE SKIP
-/// LOCKED`: `queued` rows past `not_before`, and `sending` rows whose lease began before `stale`
-/// (or unset, `not_before` before `stale`), whose old lease start becomes `first_unsure_at`.
-/// A fresh lease is queued until admission, so a batch doesn't reserve unused capacity. Never
-/// a template in `never`, and one in `own` only once held (`waiting_for` set) (D-3750, D-4196,
-/// D-4327). `marks` are searched in the subject and both bodies.
+/// Leases up to `batch` due emails oldest first, skipping locked rows and templates in `never`.
+/// Templates in `own` must be held first. A stale send keeps its first uncertain time. A new
+/// lease stays queued until admission. Check each marker within each field independently
+/// (D-3750, D-4196, D-4327, L-2203).
 pub(crate) async fn lease_emails(
     db: &mut PgConnection,
     (now, stale, batch): (Timestamp, Timestamp, i64),
@@ -1101,8 +1120,10 @@ pub(crate) async fn lease_emails(
          THEN COALESCE(o.first_unsure_at, o.claimed_at, o.not_before) ELSE o.first_unsure_at END \
          FROM due WHERE o.id = due.id RETURNING o.id, o.template_id, o.recipient_id, \
          o.recipient_kind, o.subject_ids, o.queued_at, o.first_unsure_at, \
-         (strpos(o.subject || o.html || o.plain, $6) > 0 \
-         OR strpos(o.subject || o.html || o.plain, $7) > 0) AS \"marked!\" ",
+         COALESCE(strpos(o.subject, $6) > 0 OR strpos(o.subject, $7) > 0 \
+               OR strpos(o.html, $6) > 0 OR strpos(o.html, $7) > 0 \
+               OR strpos(o.plain, $6) > 0 OR strpos(o.plain, $7) > 0, \
+                  false) AS \"marked!\" ",
         now.to_sqlx() as _,
         stale.to_sqlx() as _,
         never,

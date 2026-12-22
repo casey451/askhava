@@ -77,6 +77,8 @@ pub enum ProviderStatus {
     Bounced,
     /// The person marked it as spam.
     Complaint,
+    /// The provider could not send it.
+    Failed,
 }
 
 impl ProviderStatus {
@@ -88,6 +90,7 @@ impl ProviderStatus {
             "email.delivery_delayed" => Some(Self::Deferred),
             "email.bounced" => Some(Self::Bounced),
             "email.complained" => Some(Self::Complaint),
+            "email.failed" => Some(Self::Failed),
             _ => None,
         }
     }
@@ -102,6 +105,7 @@ impl ProviderStatus {
                 "Bounced: your mail server refused it. Check this address in your notice settings."
             }
             Self::Complaint => "Marked as spam in your inbox",
+            Self::Failed => "The email provider could not send this message",
         }
     }
 }
@@ -256,7 +260,8 @@ pub async fn notice_log(
          n.acted_at, (SELECT e.kind FROM messaging.email_outbox o JOIN messaging.email_event e \
          ON e.provider_id = o.provider_id WHERE o.id = n.outbox_id \
          AND e.kind IN ('email.delivered', 'email.delivery_delayed', 'email.bounced', \
-         'email.complained') ORDER BY e.event_at DESC, e.id DESC LIMIT 1) AS \"event?\" \
+         'email.complained', 'email.failed') ORDER BY e.event_at DESC, e.id DESC LIMIT 1) \
+         AS \"event?\" \
          FROM messaging.notice_log n WHERE n.business_id = $1 AND n.job_id = $2 \
          ORDER BY COALESCE(n.sent_at, n.held_until), n.id",
         business,

@@ -1,11 +1,11 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT dead_at IS NOT NULL AS \"dead!\" FROM core.task WHERE dedupe_key = $1",
+  "query": "SELECT EXISTS (SELECT 1 FROM intake.golden_result WHERE catalog_version = $1) AS \"stored!\"",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "dead!",
+        "name": "stored!",
         "type_info": "Bool",
         "origin": "Expression"
       }
@@ -19,5 +19,5 @@
       null
     ]
   },
-  "hash": "20d382e34ca0eee8e1efade52cf9d756d882474fc6d6a35e3557a973c642f66d"
+  "hash": "da15b07efdaf35bbd175a46a40093c52ae931ac31b84319139d2ee08011e7a6e"
 }

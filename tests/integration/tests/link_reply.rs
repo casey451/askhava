@@ -597,3 +597,64 @@ async fn td_call_24_no_row_or_log_line_holds_the_number_or_the_pin(db: PgPool) {
         assert_eq!(lines.holding(needle), 0, "a log line holds a value");
     }
 }
+
+/// Measure only the successful LINK and undo it so both samples start with the same staff.
+async fn link_statements(
+    conn: &mut PgConnection,
+    metrics: &askhava_core::api::DbMetrics,
+    business: Uuid,
+    pin: &str,
+) -> u64 {
+    use askhava_calls::api::{LinkReply, link_reply};
+    use sqlx::Connection as _;
+
+    let mut tx = conn.begin().await.expect("begin");
+    let from = SecretString::from(SHOP);
+    let now = at() + SignedDuration::from_secs(60);
+    let before = metrics.snapshot().statements;
+    let outcome = link_reply(&mut tx, &vault(), (business, &from), pin, now).await;
+    let count = metrics.snapshot().statements - before;
+    assert_eq!(outcome.expect("reply"), LinkReply::Linked);
+    let used: Vec<String> = sqlx::query_scalar(
+        "SELECT p.pool_number FROM calls.link_request r JOIN calls.number_pool p ON p.id = r.line_id
+         WHERE r.used_at IS NOT NULL",
+    )
+    .fetch_all(&mut *tx)
+    .await
+    .expect("used lines");
+    assert_eq!(used, [NUMBER]);
+    tx.rollback().await.expect("reset");
+    count
+}
+
+/// L-2378. A second pending line with a distinct PIN costs no extra query.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn link_statement_count_is_independent_of_pending_lines(db: PgPool) {
+    use askhava_core::api::{DbMetrics, log_subscriber};
+
+    let (business, _, pin) = setup(&db).await;
+    let s = served(&db);
+    blocked_call(&s, (1, BLOCKED), &pin).await;
+    let mut conn = db.acquire().await.expect("connection");
+    let metrics = Arc::new(DbMetrics::new());
+    let subscriber = log_subscriber(tracing::Level::INFO, std::io::sink, &metrics);
+    let _guard = tracing::subscriber::set_default(subscriber);
+    sqlx::query("SELECT 1")
+        .execute(&mut *conn)
+        .await
+        .expect("warm-up");
+    tracing::callsite::rebuild_interest_cache();
+    let one = link_statements(&mut conn, &metrics, business, &pin).await;
+    assert!(one > 0, "statement counting is active");
+
+    twin_line_pending(&db, OTHER).await;
+    let changed =
+        sqlx::query("UPDATE calls.number_pool SET pin = $1 WHERE pool_number = '+15005550101'")
+            .bind(wrong(&pin))
+            .execute(&mut *conn)
+            .await
+            .expect("distinct PIN");
+    assert_eq!(changed.rows_affected(), 1);
+    let two = link_statements(&mut conn, &metrics, business, &pin).await;
+    assert_eq!(two, one);
+}

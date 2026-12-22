@@ -101,9 +101,10 @@ enum Asked {
 }
 
 impl Asked {
-    /// A number is ASCII digits only; else a UUID; else `None` (malformed).
+    /// A 32-digit compact UUID is an ID (L-1445); else ASCII digits are a number; else a UUID; else `None`.
     fn parse(j: &str) -> Option<Self> {
-        if !j.is_empty() && j.bytes().all(|b| b.is_ascii_digit()) {
+        let digits = !j.is_empty() && j.bytes().all(|b| b.is_ascii_digit());
+        if digits && j.len() != 32 {
             return j.parse().ok().map(Self::Number);
         }
         Uuid::try_parse(j).ok().map(Self::Id)
@@ -437,5 +438,51 @@ async fn withdraw(
         Ok(Some(answer)) => answer,
         Ok(None) => not_found(),
         Err(what) => failed(what),
+    }
+}
+
+/// L-1445 (D-5526): `{j}` that is a 32-digit compact UUID is a job ID, including when every
+/// character is a decimal digit; ordinary numbers stay numbers and malformed input stays `None`.
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn as_id(asked: Option<Asked>) -> Option<Uuid> {
+        match asked {
+            Some(Asked::Id(id)) => Some(id),
+            Some(Asked::Number(_)) | None => None,
+        }
+    }
+
+    fn as_number(asked: Option<Asked>) -> Option<i64> {
+        match asked {
+            Some(Asked::Number(n)) => Some(n),
+            Some(Asked::Id(_)) | None => None,
+        }
+    }
+
+    #[test]
+    fn l1445_decimal_compact_uuid_is_a_job_id() {
+        let compact = "12345678123412341234123456789012";
+        let hyphenated = "12345678-1234-1234-1234-123456789012";
+        let leading = "00000000000040008000000000000001";
+        let leading_hyphenated = "00000000-0000-4000-8000-000000000001";
+        let expect = Uuid::try_parse(hyphenated).expect("hyphenated");
+        let leading_id = Uuid::try_parse(leading_hyphenated).expect("leading");
+        assert_eq!(as_id(Asked::parse(compact)), Some(expect));
+        assert_eq!(as_id(Asked::parse(hyphenated)), Some(expect));
+        assert_eq!(as_id(Asked::parse(leading)), Some(leading_id));
+        assert_eq!(as_id(Asked::parse(leading_hyphenated)), Some(leading_id));
+        assert_eq!(as_number(Asked::parse("1001")), Some(1001));
+        assert_eq!(as_number(Asked::parse("0001001")), Some(1001));
+        assert!(Asked::parse("9223372036854775808").is_none());
+        assert!(Asked::parse("not-a-job").is_none());
+        assert!(Asked::parse("-1").is_none());
+        assert!(Asked::parse("").is_none());
+        let hex = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        assert_eq!(
+            as_id(Asked::parse(hex)),
+            Some(Uuid::try_parse(hex).expect("hex compact"))
+        );
     }
 }

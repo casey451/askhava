@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT CASE WHEN dead_at IS NOT NULL THEN COALESCE((payload->>'revived')::bigint, 0)\n                  END AS \"revived?\"\n           FROM core.task WHERE dedupe_key = $1 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "revived?",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "8ca2e1d0b59344ed825c2499bbfae15907c210ecd777d879bc57330e3b061a05"
+}

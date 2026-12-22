@@ -9,9 +9,9 @@ use askhava_core::api::brand;
 use askhava_payments::api::{FeeError, FeeJob, PeriodJob, RecurringCap, Service, Tier, VisitTier};
 use askhava_portals::api::{
     ActionFacts, ActionKind, ChargeAsked, FactProblem, FactsForm, HELP_REQUEST_KIND,
-    OPEN_IN_BROWSER_LINE, QuoteFormFacts, action_email_text, action_page, ask_about_charge,
-    busy_days, busy_until_line, charge_answer, email_reply, fee_lines, parse_facts, prefill,
-    quote_form_page, quote_minutes,
+    MAX_EMAIL_REPLY_BYTES, OPEN_IN_BROWSER_LINE, QuoteFormFacts, action_email_text, action_page,
+    ask_about_charge, busy_days, busy_until_line, charge_answer, email_reply, fee_lines,
+    parse_facts, prefill, quote_form_page, quote_minutes,
 };
 use askhava_quotes::api::{
     DayPart, Parts, Period, Permit, Price, QuoteFacts, Spanish, TripFee, record_quote_minutes,
@@ -431,6 +431,21 @@ fn td_biz_15_an_email_reply_never_acts() {
     assert!(spanish.opens_help && spanish.charge_details);
     let fee = email_reply("about the fee");
     assert!(!fee.opens_help && fee.charge_details);
+}
+
+#[test]
+fn l0180_an_oversized_email_reply_is_not_tokenized() {
+    let limit = 64 * 1024;
+    assert_eq!(MAX_EMAIL_REPLY_BYTES, limit);
+    let accepted = format!("{} PROBLEM", "a".repeat(limit - 8));
+    assert_eq!(accepted.len(), limit);
+    assert!(email_reply(&accepted).opens_help);
+    let oversized = format!("{} PROBLEM", "a".repeat(limit - 7));
+    assert_eq!(oversized.len(), limit + 1);
+    let reply = email_reply(&oversized);
+    assert!(!reply.opens_help && !reply.charge_details);
+    let oversized_fee = format!("{} $", "a".repeat(limit));
+    assert!(!email_reply(&oversized_fee).charge_details);
 }
 
 #[test]

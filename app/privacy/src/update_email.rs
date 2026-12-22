@@ -193,6 +193,8 @@ pub async fn update_status(
     db: &mut PgConnection,
     contact: Uuid,
 ) -> Result<Option<UpdateStatus>, VaultError> {
+    // Keep this status-only query independent of the granted send read.
+    // A caller checking a token should never fetch the sealed address.
     let row = sqlx::query!(
         r#"SELECT id, confirm_salt, confirmed_at IS NOT NULL AS "confirmed!",
            bounced_at IS NOT NULL AS "bounced!"
@@ -202,15 +204,8 @@ pub async fn update_status(
     .fetch_optional(db)
     .await
     .map_err(db_err)?;
-    row.map(|r| {
-        Ok(UpdateStatus {
-            row: r.id,
-            salt: LinkSalt::from_bytes(&r.confirm_salt).map_err(|_| VaultError::Sealed)?,
-            confirmed: r.confirmed,
-            bounced: r.bounced,
-        })
-    })
-    .transpose()
+    row.map(|r| status_of(r.id, &r.confirm_salt, r.confirmed, r.bounced))
+        .transpose()
 }
 
 /// TXT-018, D-5340: sets address row `row`'s `confirmed_at` to `now` once; `false` (nothing
@@ -295,17 +290,22 @@ pub async fn read_update_address(
     };
     ensure_bare(db).await?;
     let mut tx = db.begin().await.map_err(db_err)?;
-    let Some(status) = update_status(&mut tx, contact).await? else {
-        return Ok(None);
-    };
-    let sealed = sqlx::query_scalar!(
-        "SELECT email FROM privacy.update_email WHERE id = $1",
-        status.row
+    // A replacement changes both the ID and the seal. Read them in one
+    // statement so READ COMMITTED cannot mix two address versions.
+    let row = sqlx::query!(
+        r#"SELECT id, email, confirm_salt, confirmed_at IS NOT NULL AS "confirmed!",
+           bounced_at IS NOT NULL AS "bounced!"
+           FROM privacy.update_email WHERE contact_id = $1"#,
+        contact
     )
-    .fetch_one(&mut *tx)
+    .fetch_optional(&mut *tx)
     .await
     .map_err(db_err)?;
-    let address = vault.open_stated(status.row, &sealed)?;
+    let Some(r) = row else {
+        return Ok(None);
+    };
+    let status = status_of(r.id, &r.confirm_salt, r.confirmed, r.bounced)?;
+    let address = vault.open_stated(status.row, &r.email)?;
     record(&mut tx, (Actor::System, grant.action), status.row).await?;
     count_read(&mut tx, grant.action).await?;
     tx.commit().await.map_err(db_err)?;
@@ -349,6 +349,20 @@ async fn record(
         .await
         .map(drop)
         .map_err(|_| VaultError::Audit)
+}
+
+fn status_of(
+    row: Uuid,
+    salt: &[u8],
+    confirmed: bool,
+    bounced: bool,
+) -> Result<UpdateStatus, VaultError> {
+    Ok(UpdateStatus {
+        row,
+        salt: LinkSalt::from_bytes(salt).map_err(|_| VaultError::Sealed)?,
+        confirmed,
+        bounced,
+    })
 }
 
 #[cfg(test)]

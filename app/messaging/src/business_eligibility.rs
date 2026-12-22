@@ -50,7 +50,9 @@ impl BusinessEligibility {
 
     /// Whether every field is within its limits.
     fn complete(&self) -> bool {
-        let within = |t: &str, max: usize| (1..=max).contains(&t.trim().chars().count());
+        let within = |t: &str, max: usize| {
+            !t.contains('\0') && (1..=max).contains(&t.trim().chars().count())
+        };
         let campaign = self.campaign_reference.trim();
         within(&self.reference, 200)
             && within(&self.answer, 4000)

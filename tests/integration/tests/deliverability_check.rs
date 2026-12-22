@@ -16,6 +16,7 @@ use askhava_portals::api::{
     sample_pick_page, start_session, steps,
 };
 use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use serde_json::Value;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -287,4 +288,97 @@ fn askama_escape(s: &str) -> String {
     s.replace('&', "&#38;")
         .replace('\'', "&#39;")
         .replace('"', "&#34;")
+}
+
+/// L-2760: one eligible owner per business. Matching, monotone fake IDs
+/// put member 65 alone on the second page of 64.
+async fn due_owners(db: &mut PgConnection) {
+    sqlx::query(
+        "WITH firms AS (
+             INSERT INTO businesses.business (id, status, created_at, status_changed_at)
+             SELECT lpad(to_hex(n), 32, '0')::uuid, 'pending', now(), now()
+             FROM generate_series(1, 65) AS n RETURNING id
+         ), owners AS (
+             INSERT INTO businesses.team_member
+                 (id, business_id, mailbox_id, is_owner, cards_and_quotes, confirm_and_billing, added_at)
+             SELECT id, id, gen_random_uuid(), true, true, true, now() FROM firms
+             RETURNING id, business_id
+         )
+         INSERT INTO businesses.email_check (member_id, business_id, pick_alert_yes_at)
+         SELECT id, business_id, $1 FROM owners",
+    )
+    .bind(at(0).to_sqlx())
+    .execute(&mut *db)
+    .await
+    .expect("due owners");
+    sqlx::query(
+        "CREATE FUNCTION pg_temp.reject_last_retest() RETURNS trigger LANGUAGE plpgsql AS $$
+         BEGIN
+             IF NEW.kind = 'businesses.sample_pick' AND
+                NEW.payload->>'member' = '00000000-0000-0000-0000-000000000041' THEN
+                 RAISE EXCEPTION 'last retest unavailable';
+             END IF;
+             RETURN NEW;
+         END $$",
+    )
+    .execute(&mut *db)
+    .await
+    .expect("fault function");
+    sqlx::query(
+        "CREATE TRIGGER reject_last_retest BEFORE INSERT ON core.task
+         FOR EACH ROW EXECUTE FUNCTION pg_temp.reject_last_retest()",
+    )
+    .execute(db)
+    .await
+    .expect("fault trigger");
+}
+
+/// Compare exact recipients, including multiplicity, and remaining Yes answers.
+async fn assert_retest_progress(db: &mut PgConnection, completed: u128) {
+    let mut recipients: Vec<Uuid> = notices(db, SAMPLE_PICK_KIND)
+        .await
+        .iter()
+        .map(|task| {
+            task["member"]
+                .as_str()
+                .expect("member")
+                .parse()
+                .expect("uuid")
+        })
+        .collect();
+    recipients.sort_unstable();
+    let expected: Vec<_> = (1..=completed).map(Uuid::from_u128).collect();
+    assert_eq!(recipients, expected);
+    let due: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT CASE WHEN pick_alert_yes_at = $1 THEN member_id END FROM businesses.email_check WHERE pick_alert_yes_at IS NOT NULL
+         ORDER BY member_id",
+    )
+    .bind(at(0).to_sqlx())
+    .fetch_all(db)
+    .await
+    .expect("remaining answers");
+    let remaining: Vec<_> = (completed + 1..=65).map(Uuid::from_u128).collect();
+    assert_eq!(due, remaining);
+}
+
+/// BIZ-042, L-2760: failure on the second page leaves its Yes available
+/// for retry without rolling back or duplicating the first page.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn pick_retests_commit_each_batch_and_resume_after_failure(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    due_owners(&mut db).await;
+    let now = at(0) + PICK_ALERT_YES_LIFE;
+    let result = queue_pick_retests(&mut db, PICK_ALERT_YES_LIFE, now).await;
+    assert!(result.is_err());
+    assert_retest_progress(&mut db, 64).await;
+    sqlx::query("DROP TRIGGER reject_last_retest ON core.task")
+        .execute(&mut *db)
+        .await
+        .expect("restore task inserts");
+    for (seconds, expected) in [(1, 1), (2, 0)] {
+        let retry = now + SignedDuration::from_secs(seconds);
+        let queued = queue_pick_retests(&mut db, PICK_ALERT_YES_LIFE, retry).await;
+        assert_eq!(queued.expect("retry"), expected);
+        assert_retest_progress(&mut db, 65).await;
+    }
 }

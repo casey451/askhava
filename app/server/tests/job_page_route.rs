@@ -10,7 +10,9 @@
 //! offers "Send a new quote" (D-5619). The page offers "Not a fit for us" with its four reasons,
 //! and a tap posted through T306's route is recorded, changes no routing or fee and links back to
 //! the page (PICK-057, T668, D-5387). People sign in through `portals`' emailed-link sign-in, as
-//! `cant_take_route.rs` does. Every name, phone, street, ID and key is fake.
+//! `cant_take_route.rs` does. A carded job whose UUID is 32 decimal digits redirects the same way;
+//! that case rewrites other modules' tables, so it is
+//! `tests/integration/tests/job_page_decimal_uuid.rs`. Every name, phone, street, ID and key is fake.
 
 use std::collections::BTreeSet;
 use std::net::SocketAddr;
@@ -148,7 +150,8 @@ async fn sign_in(pool: &PgPool, to: SignInAddress, next: Option<i64>) -> (Cookie
         .route(SIGNIN_ROUTE, post(signin_request::<OneMail>))
         .route(SIGNIN_LINK_ROUTE, post(signin_post::<OneMail>));
     let app =
-        SignIn::new(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail)).into_router(routes);
+        SignIn::new_link_only_for_tests(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail))
+            .into_router(routes);
     let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
     let csrf = askhava_portals::api::csrf_token(&jar).expect("csrf");
     let form = format!("csrf={csrf}&email=person%40x.example");

@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO payments.payment_method (stripe_payment_method_id, business_id,\n           authorization_id, method_type, usage, brand, last4, saved_at)\n         VALUES ($1, $2, $3, 'card', 'off_session', $4, $5, $6)\n         ON CONFLICT (stripe_payment_method_id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7c214b094f5bf87e3fd4cd138f17c833edd427ca1530a4adfbc4060b0838a951"
+}

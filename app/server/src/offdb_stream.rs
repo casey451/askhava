@@ -96,7 +96,7 @@ impl OffDbStream<LocalStorage> {
         let base = base.ok_or(SettingsError::Missing(BASE_URL))?;
         check_base_url(settings.environment(), BASE_URL, &base)?;
         let storage = LocalStorage::new(&base).map_err(|_| SettingsError::Invalid(BASE_URL))?;
-        let purge_root = base.strip_prefix("file://").map(PathBuf::from);
+        let purge_root = Some(storage.root().to_path_buf());
         let id_secret = secret.ok_or(SettingsError::Missing(ID_SECRET))?;
         Ok(Self {
             storage,

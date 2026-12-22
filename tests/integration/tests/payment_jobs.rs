@@ -598,3 +598,51 @@ async fn td_fee_52_check_round_stop_after_stripe_charges_once(pool: PgPool) {
     let entry = ("charge".to_owned(), 7500, format!("charge.{PICK}"));
     assert_eq!(row, entry, "the pick's own charge entry");
 }
+
+/// TD-FEE-52, L-0167. A worker five hours late must still schedule the next
+/// regular night at 10 UTC. Restarting after the handler must keep that one task.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn delayed_reconcile_keeps_next_night_at_ten_utc_after_restart(pool: PgPool) {
+    let server = stand_in();
+    let due: Timestamp = "2026-11-08T10:00:00Z".parse().expect("due");
+    let mut conn = pool.acquire().await.expect("conn");
+    payment_jobs::schedule_reconcile(&mut conn, due - SignedDuration::from_hours(1))
+        .await
+        .expect("seed");
+    drop(conn);
+    let late = due + SignedDuration::from_hours(5);
+    let clock = Arc::new(ManualClock::new(late));
+    run_due(&pool, &registry(clock.clone(), Some(&server.1)), &clock).await;
+    let done = "SELECT count(*) FROM core.task WHERE kind = 'payments.reconcile' \
+                AND payload = '{}' AND done_at IS NOT NULL";
+    assert_eq!(count(&pool, done).await, 1, "the regular handler ran");
+    let mut conn = pool.acquire().await.expect("conn");
+    payment_jobs::schedule_reconcile(&mut conn, late + SignedDuration::from_mins(5))
+        .await
+        .expect("restart");
+    let pending: Vec<jiff_sqlx::Timestamp> = sqlx::query_scalar(
+        "SELECT run_at FROM core.task WHERE kind = 'payments.reconcile' \
+         AND payload = '{}' AND done_at IS NULL AND dead_at IS NULL",
+    )
+    .fetch_all(&mut *conn)
+    .await
+    .expect("pending nights");
+    assert_eq!(pending.len(), 1);
+    let expected: Timestamp = "2026-11-09T10:00:00Z".parse().expect("next night");
+    assert_eq!(pending[0].to_jiff(), expected);
+}
+
+/// FEE-029: the next regular run is strictly in the future, including when
+/// startup lands exactly on the hour.
+#[test]
+fn regular_reconcile_uses_the_next_ten_utc_boundary() {
+    use askhava_payments::api::next_reconcile_task;
+
+    let due: Timestamp = "1970-01-02T10:00:00Z".parse().expect("due");
+    let before = next_reconcile_task(due - SignedDuration::from_secs(1)).expect("today");
+    assert_eq!(before.run_at, due);
+    assert_eq!(before.dedupe_key.as_deref(), Some("payments.reconcile.1"));
+    let at = next_reconcile_task(due).expect("tomorrow");
+    assert_eq!(at.run_at, due + SignedDuration::from_hours(24));
+    assert_eq!(at.dedupe_key.as_deref(), Some("payments.reconcile.2"));
+}

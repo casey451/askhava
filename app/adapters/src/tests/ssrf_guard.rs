@@ -445,10 +445,38 @@ async fn remove_suppression_refuses_non_address_segments() {
     let resend =
         ResendEmail::new("http://127.0.0.1:9/resend", SecretString::from("re_fake")).unwrap();
     let k = key("email.unsuppress", "biz-1");
-    for address in ["", ".", "..", "owner", "@example.com", "owner@"] {
+    for address in [
+        "",
+        ".",
+        "..",
+        "@",
+        "owner",
+        "@example.com",
+        "owner@",
+        "owner@example.com@evil.test",
+        "owner@@example.com",
+    ] {
         let got = resend.remove_suppression(&k, address).await;
         assert_eq!(got, Err(AdapterError::InvalidId), "{address:?}");
     }
+}
+
+/// BIZ-056: a plus-addressed mailbox is accepted as one path segment.
+#[tokio::test]
+async fn remove_suppression_accepts_plus_addressing() {
+    let (port, heads) = recording_vendor();
+    let base = format!("http://127.0.0.1:{port}/resend");
+    let resend = ResendEmail::new(&base, SecretString::from("re_stand_in_fake")).unwrap();
+    let k = key("email.unsuppress", "biz-1");
+    resend
+        .remove_suppression(&k, "owner+tag@example.com")
+        .await
+        .unwrap();
+    let head = heads.recv().unwrap();
+    assert!(
+        head.starts_with("DELETE /resend/suppressions/owner+tag@example.com HTTP/1.1"),
+        "{head}"
+    );
 }
 
 fn key(action: &str, id: &str) -> IdempotencyKey {
@@ -599,4 +627,23 @@ async fn email_and_ai_clients_talk_to_the_stand_in() {
         .await
         .unwrap();
     assert_eq!(reply["stop_reason"], "end_turn");
+}
+
+/// TD-SEC-20; SEC-041, L-2521: the deprecated 6to4 relay anycast range 192.88.99.0/24 is not a
+/// public unicast address, directly or inside IPv4-mapped or NAT64 form; its neighbors pass.
+#[test]
+fn l2521_deprecated_6to4_relay_is_refused() {
+    let refused = [
+        "192.88.99.0",
+        "192.88.99.1",
+        "192.88.99.255",
+        "::ffff:192.88.99.1",
+        "64:ff9b::c058:6301",
+    ];
+    for ip in refused {
+        assert!(!is_public_address(ip.parse::<IpAddr>().unwrap()), "{ip}");
+    }
+    for ip in ["192.88.100.1", "8.8.8.8"] {
+        assert!(is_public_address(ip.parse::<IpAddr>().unwrap()), "{ip}");
+    }
 }

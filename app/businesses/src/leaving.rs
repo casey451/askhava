@@ -115,7 +115,12 @@ impl ReasonAnswer {
     #[must_use]
     pub fn parse(choice: &str, other: &str) -> Option<Self> {
         let choice = LeaveReason::ALL.into_iter().find(|r| r.code() == choice)?;
-        let words: String = other.trim().chars().take(OTHER_MAX).collect();
+        let words: String = other
+            .chars()
+            .filter(|&c| c != '\0')
+            .skip_while(|c| c.is_whitespace())
+            .take(OTHER_MAX)
+            .collect();
         let words = words.trim_end().to_owned();
         let other = (choice == LeaveReason::Other && !words.is_empty()).then_some(words);
         Some(Self { choice, other })
