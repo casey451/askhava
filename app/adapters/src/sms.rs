@@ -479,9 +479,9 @@ fn read_answer(status: u16, bytes: &[u8]) -> Result<MessageBody, AdapterError> {
 #[cfg(test)]
 mod tests {
     use std::io::{BufRead, BufReader, Write};
-    use std::net::{SocketAddr, TcpListener, TcpStream};
+    use std::net::{TcpListener, TcpStream};
     use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::{Arc, Mutex};
+    use std::sync::{Arc, Mutex, Weak};
     use std::thread::JoinHandle;
     use std::time::{Duration, Instant};
 
@@ -499,7 +499,7 @@ mod tests {
     struct FakeTwilio {
         base: String,
         seen: Seen,
-        port: u16,
+        listener: Weak<TcpListener>,
         stop: Arc<AtomicBool>,
         worker: Option<JoinHandle<()>>,
     }
@@ -513,9 +513,11 @@ mod tests {
                 started.elapsed() < Duration::from_secs(2),
                 "teardown waited for the hang delay"
             );
-            let addr = SocketAddr::from(([127, 0, 0, 1], self.port));
-            let still_open = TcpStream::connect_timeout(&addr, Duration::from_millis(200));
-            assert!(still_open.is_err(), "listener still open after teardown");
+            // Its own listener, not its port: another test may have been given that port (D-7607).
+            assert!(
+                self.listener.upgrade().is_none(),
+                "listener still open after teardown"
+            );
         }
 
         fn stop_worker(&mut self) {
@@ -534,19 +536,20 @@ mod tests {
 
     /// A recording fake Twilio answering `status` and `body`, or nothing for 5 s when `hang`.
     fn fake(status: &'static str, body: Vec<u8>, hang: bool) -> FakeTwilio {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let listener = Arc::new(TcpListener::bind("127.0.0.1:0").unwrap());
         let port = listener.local_addr().unwrap().port();
+        let open = Arc::downgrade(&listener);
         let seen = Seen::default();
         let stop = Arc::new(AtomicBool::new(false));
         let worker = std::thread::spawn({
             let record = Arc::clone(&seen);
             let stop = Arc::clone(&stop);
-            move || serve(listener, stop, record, status, body, hang)
+            move || serve(&listener, &stop, record, status, body, hang)
         });
         FakeTwilio {
             base: format!("http://127.0.0.1:{port}/twilio"),
             seen,
-            port,
+            listener: open,
             stop,
             worker: Some(worker),
         }
@@ -554,8 +557,8 @@ mod tests {
 
     /// Accepts until `stop`, polling so teardown can interrupt a wait with no request.
     fn serve(
-        listener: TcpListener,
-        stop: Arc<AtomicBool>,
+        listener: &TcpListener,
+        stop: &AtomicBool,
         record: Seen,
         status: &'static str,
         body: Vec<u8>,
@@ -566,7 +569,7 @@ mod tests {
             match listener.accept() {
                 Ok((stream, _)) => {
                     stream.set_nonblocking(false).unwrap();
-                    answer(stream, &record, status, &body, hang, Some(stop.as_ref()));
+                    answer(stream, &record, status, &body, hang, Some(stop));
                 }
                 Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => {
                     std::thread::sleep(Duration::from_millis(5));
