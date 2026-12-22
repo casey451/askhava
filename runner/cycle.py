@@ -36,13 +36,14 @@ UPDATE_WAIT = timedelta(hours=2)  # how long an update merge git cannot make wai
 # A branch whose update merge has waited this long (`update_waiting_since`) no longer holds the merge line:
 # it still retries its own update until UPDATE_WAIT fails it, but the next branch gets the turn (D-3418).
 MERGE_LINE_STUCK = timedelta(minutes=30)
-# A turn holder that neither merged nor got a new head for this long gives up the turn (D-3418): Ci, Twin and
-# Ally take 12 to 17 minutes and auto-merge lands within minutes after, so 45 minutes is well over twice a
-# normal turn, while a check that never runs or a red ruleset check can no longer block the line for good.
-MERGE_LINE_TURN_LIMIT = timedelta(minutes=45)
+# A turn holder that neither merged nor got a new head for this long gives up the turn (D-3418, D-7600): Ci takes
+# 60 to 65 minutes, Governance 5 to 9 more and auto-merge lands within minutes after, so 150 minutes is about
+# twice a normal turn and past the longest job limit in ci.yml (E2e, 120), while a check that never runs or a
+# red ruleset check can no longer block the line for good.
+MERGE_LINE_TURN_LIMIT = timedelta(minutes=150)
 # However often its branch gets a new head, a turn ends this long after it began (D-4392): a holder whose update
 # keeps being overtaken by `main` cannot keep the turn forever either. Two limits.
-MERGE_LINE_TURN_CAP = timedelta(minutes=90)
+MERGE_LINE_TURN_CAP = timedelta(minutes=300)
 # The merge train (D-4281): while the turn holder's head runs its checks, the next "line" task's reviewed head
 # merged with that head is tested ahead on a throwaway ref `claude/train/<task>-<head first 12 hex>` that T640's
 # `Ci` counts as proof for the task's real update merge. At depth 3 (D-5018) the "line" task after that one is
