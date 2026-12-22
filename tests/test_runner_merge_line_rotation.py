@@ -21,6 +21,7 @@ from test_runner_merge_line import LineEnv, branch, current_and_green, head, ope
 
 LIMIT = int(cycle.MERGE_LINE_TURN_LIMIT.total_seconds() // 60)
 CAP = int(cycle.MERGE_LINE_TURN_CAP.total_seconds() // 60)
+FIRST = LIMIT + 5  # t623_run's first cycle after T623's turn is spent
 
 
 def since(state: st.State, tid: str) -> Any:
@@ -71,7 +72,7 @@ class Sim:
 
 
 def t623_run(tmp_path: Path) -> tuple[Sim, int, list[str]]:
-    """T623 handed in at minute 0 takes the turn and is updated; no cycle until minute 50 while main moves and four
+    """T623 handed in at minute 0 takes the turn and is updated; no cycle until minute FIRST while main moves and four
     tasks hand in; then a cycle every 5 minutes, a hand-in every 10 and each holder merged 20 minutes into its turn.
     Returns the run stopped at T623's fresh turn, that minute, and the tasks that left before it."""
     later = [f"T{800 + n}" for n in range(30)]
@@ -82,11 +83,11 @@ def t623_run(tmp_path: Path) -> tuple[Sim, int, list[str]]:
     for tid, minutes in (("T610", 10), ("T620", 20), ("T630", 30), ("T640", 40)):
         sim.hand_in(tid, minutes)
     left: list[str] = []
-    for minutes in range(50, 300, 5):
-        if minutes % 10 == 0:
-            sim.hand_in(later[(minutes - 50) // 10], minutes)
+    for minutes in range(FIRST, FIRST + 250, 5):
+        if (minutes - FIRST) % 10 == 0:
+            sim.hand_in(later[(minutes - FIRST) // 10], minutes)
         for tid in sim.holders(minutes):
-            if st.parse(str(since(sim.state, tid))) >= NOW + timedelta(minutes=50) and \
+            if st.parse(str(since(sim.state, tid))) >= NOW + timedelta(minutes=FIRST) and \
                     NOW + timedelta(minutes=minutes) - st.parse(str(since(sim.state, tid))) >= timedelta(minutes=20):
                 sim.merge(tid)
                 left.append(tid)
@@ -106,7 +107,7 @@ def t623_run(tmp_path: Path) -> tuple[Sim, int, list[str]]:
 def test_t623_is_requeued_and_updated_after_the_tasks_ahead_have_held(tmp_path: Path) -> None:
     sim, minutes, left = t623_run(tmp_path)
     assert left == ["T610", "T620", "T630", "T640"]
-    assert minutes <= 130 + 5 and since(sim.state, "T623") == at(minutes) and sim.holders(minutes) == ["T623"]
+    assert minutes <= FIRST + 80 + 5 and since(sim.state, "T623") == at(minutes) and sim.holders(minutes) == ["T623"]
     for task in sim.state["tasks"]:
         if task["id"].startswith("T8") and task.get("status") == st.MERGE_PENDING:
             assert not task.get("merge_turn_since") and not task.get("update_merges")
@@ -138,26 +139,27 @@ def test_a_holder_whose_checks_never_run_gives_up_the_line_each_round(tmp_path: 
     env.by_branch[branch("T003")] = {"status": "current"}
     state, results = resolve(env, cfg, state, 30 + LIMIT)
     assert results["T001"] == "branch_updated" and since(state, "T003") == at(30)
-    state, results = resolve(env, cfg, state, 80)  # T001 still holds: T003 waits
+    t0 = 30 + LIMIT
+    state, results = resolve(env, cfg, state, t0 + 5)  # T001 still holds: T003 waits
     assert results["T003"] == "merge_pending" and since(state, "T003") == at(30)
     env.prs["T001"] = dict(green_pr(str(st.entry(state, "T001")["reviewed_sha"])), number=9, merged_sha="sq-T001")
-    state, results = resolve(env, cfg, state, 85)
-    assert since(state, "T002") == at(85) and since(state, "T003") == at(30)
-    state = pending(state, "T004", 100, "4")
+    state, results = resolve(env, cfg, state, t0 + 10)
+    assert since(state, "T002") == at(t0 + 10) and since(state, "T003") == at(30)
+    state = pending(state, "T004", t0 + 25, "4")
     env.prs["T004"] = open_pr("T004", 4)
     env.by_branch[branch("T004")] = {"status": "pushed", "sha": "m-t004", "main": "main9"}
     if moved:
         env.by_branch[branch("T003")] = {"status": "pushed", "sha": "m-t003-2", "main": "main9"}
     env.prs["T002"] = dict(green_pr(str(st.entry(state, "T002")["reviewed_sha"])), number=9, merged_sha="sq-T002")
-    state, results = resolve(env, cfg, state, 95)
-    assert since(state, "T003") == at(95) and results["T003"] == ("branch_updated" if moved else "merge_pending")
+    state, results = resolve(env, cfg, state, t0 + 20)
+    assert since(state, "T003") == at(t0 + 20) and results["T003"] == ("branch_updated" if moved else "merge_pending")
     if moved:
         env.prs["T003"] = dict(open_pr("T003", 3), head_sha="m-t003-2")
         env.by_branch[branch("T003")] = {"status": "current"}
-    state, results = resolve(env, cfg, state, 95 + LIMIT - 1)
-    assert since(state, "T003") == at(95) and results["T004"] == "merge_pending"
-    out, results = resolve(env, cfg, state, 95 + LIMIT)
-    assert results["T004"] == "branch_updated" and since(out, "T003") == at(95)
+    state, results = resolve(env, cfg, state, t0 + 20 + LIMIT - 1)
+    assert since(state, "T003") == at(t0 + 20) and results["T004"] == "merge_pending"
+    out, results = resolve(env, cfg, state, t0 + 20 + LIMIT)
+    assert results["T004"] == "branch_updated" and since(out, "T003") == at(t0 + 20)
 
 
 def test_a_spent_task_alone_in_the_line_takes_a_fresh_turn_and_its_update_at_once(tmp_path: Path) -> None:
@@ -165,13 +167,13 @@ def test_a_spent_task_alone_in_the_line_takes_a_fresh_turn_and_its_update_at_onc
     state = st.with_task(pending(st.new_state(), "T003", 0, "3"), "T003", merge_turn_since=at(0))
     env.prs["T003"] = open_pr("T003", 3)
     env.by_branch[branch("T003")] = {"status": "pushed", "sha": "m-t003", "main": "main0002"}
-    out, results = resolve(env, cfg, state, 60)
-    assert results["T003"] == "branch_updated" and since(out, "T003") == at(60)
+    out, results = resolve(env, cfg, state, LIMIT + 15)
+    assert results["T003"] == "branch_updated" and since(out, "T003") == at(LIMIT + 15)
 
 
 def test_a_ruleset_red_task_with_a_spent_turn_stays_late(tmp_path: Path) -> None:
     env, cfg, state = three_behind(tmp_path)
-    state = st.with_task(state, "T003", merge_turn_since=at(-60))
+    state = st.with_task(state, "T003", merge_turn_since=at(30 - CAP))
     current_and_green(env, "T003", head("T003"))
     env.prs["T003"]["checks"].append({"name": "Governance", "sha": head("T003"), "conclusion": "failure"})
     env.by_branch[branch("T003")] = {"status": "pushed", "sha": "m-t003", "main": "main0002"}
@@ -189,7 +191,7 @@ def test_a_ruleset_red_task_with_a_spent_turn_stays_late(tmp_path: Path) -> None
 
 def test_fix_main_comes_first_and_a_red_main_moves_nothing_else(tmp_path: Path) -> None:
     env, cfg, state = three_behind(tmp_path)
-    state = st.with_task(state, "T003", merge_turn_since=at(-60))  # re-queued long before FIX-MAIN's hand-in
+    state = st.with_task(state, "T003", merge_turn_since=at(30 - CAP))  # re-queued long before FIX-MAIN's hand-in
     state = pending(state, st.FIX_MAIN, 25, "fix")
     env.prs[st.FIX_MAIN] = open_pr(st.FIX_MAIN, 9)
     env.by_branch[branch(st.FIX_MAIN)] = {"status": "pushed", "sha": "m-fix", "main": "main0002"}
@@ -206,8 +208,8 @@ def test_fix_main_comes_first_and_a_red_main_moves_nothing_else(tmp_path: Path) 
 
 
 def test_the_line_puts_a_spent_task_at_its_turn_end_compared_as_times(tmp_path: Path) -> None:
-    state = pending(pending(st.new_state(), "T001", 10, "1"), "T002", 50, "2")
+    state = pending(pending(st.new_state(), "T001", 10, "1"), "T002", LIMIT + 5, "2")
     state = pending(state, "T003", 0, "3")
-    state = st.with_task(state, "T003", merge_turn_since=at(0))  # its turn ended at minute 45
+    state = st.with_task(state, "T003", merge_turn_since=at(0))  # its turn ended at minute LIMIT
     assert cycle._merge_line(state) == ["T003", "T001", "T002"]
-    assert cycle._merge_line(state, NOW + timedelta(minutes=60)) == ["T001", "T003", "T002"]
+    assert cycle._merge_line(state, NOW + timedelta(minutes=LIMIT + 15)) == ["T001", "T003", "T002"]
