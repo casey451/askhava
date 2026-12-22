@@ -363,7 +363,7 @@ async fn send(
 }
 
 /// TXT-017, TXT-032, SEC-037: the update's words for `quoted` in her language with her `/q/` link
-/// (a token issued in `tx`).
+/// (the job's live token, D-7605).
 async fn body(
     tx: &mut PgConnection,
     keys: &JobTextKeys,

@@ -31,7 +31,7 @@ use std::sync::OnceLock;
 use crate::email_code::{conversation_address, destination_mac};
 use askhava_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
 use askhava_core::api::{Guarded, IdSecret, NewTask, brand, enqueue as enqueue_task};
-use askhava_jobs::api::quote_token::issue;
+use askhava_jobs::api::quote_token::live_or_issue;
 use askhava_jobs::api::{current, job_facts, job_number, lock_for_quote_change, move_to};
 use askhava_messaging::api::{Language, NewText, Relation, enqueue, render};
 use askhava_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
@@ -478,10 +478,10 @@ async fn no_quote(
 }
 
 /// PICK-053, PICK-010, SEC-037, D-2332, D-3580: queues [`PACKAGE_TEMPLATE`] with her quote-page
-/// link `https://<domain>/q/<token>`. The token is issued by `jobs` (revoking her earlier one)
-/// with `IdSecret` version 1 over the `ID_SECRET` the text pick has, as the composition keys every
-/// link token; it is never logged. Issued in a savepoint that is rolled back when the outbox row
-/// was already there (a reprocessed inbound), so the link already queued stays live.
+/// link `https://<domain>/q/<token>`. The token is `jobs`' live one for
+/// the job, or a new one when it has none (D-7605), with `IdSecret` version 1 over the `ID_SECRET`
+/// the text pick has, as the composition keys every link token; it is never logged. The savepoint
+/// is rolled back when the outbox row was already there (a reprocessed inbound).
 async fn package_reply(
     tx: &mut PgConnection,
     out: &mut Out<'_, '_>,
@@ -490,7 +490,7 @@ async fn package_reply(
 ) -> Result<(), PicksError> {
     let key = IdSecret::new(1, out.secret.clone()).map_err(|_| PicksError::Job)?;
     let mut point = tx.begin().await.map_err(|_| PicksError::Database)?;
-    let token = issue(&mut point, &key, job.job, out.input.at)
+    let token = live_or_issue(&mut point, &key, job.job, out.input.at)
         .await
         .map_err(|_| PicksError::Job)?;
     let values = [

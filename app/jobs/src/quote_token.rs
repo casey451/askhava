@@ -1,10 +1,12 @@
-//! Quote-page link tokens: issue, re-issue, revoke and resolve (SEC-037, PICK-028, D-491).
+//! Quote-page link tokens: reuse, issue, re-issue, revoke and resolve (SEC-037, PICK-028, D-491).
 //!
 //! The token is `core`'s [`link_token`] of kind `QuotePage` over the job ID and a fresh 128-bit
 //! salt; `jobs.quote_token` keeps the salt, the secret's version and the token's SHA256, never
-//! the token. Issuing revokes the job's live token in the same transaction, so a re-issued link
-//! gives a new token and the old one resolves to nothing (the caller answers 404), as does a
-//! revoked one. Each issue and revoke writes an audit row in its transaction (JOB-005). The salt
+//! the token. An ordinary message calls [`live_or_issue`], which gives back the job's live token,
+//! so the links already sent and the page she has open keep working (D-7605). [`issue`] is the
+//! deliberate replacement: it revokes the live token in the same transaction, so the old one
+//! resolves to nothing (the caller answers 404), as does a revoked one; neither ever comes back,
+//! because a new token always has a new salt. Each issue and revoke writes an audit row in its transaction (JOB-005). The salt
 //! with the job ID and the secret reproduces the token on replay; its copy to the off-database
 //! stream waits for an `ops` stream event that can carry it (D-817).
 
@@ -36,7 +38,7 @@ pub enum TokenError {
 ///
 /// # Errors
 ///
-/// [`TokenError::NoRandom`] before anything is written, [`TokenError::Busy`] when a concurrent
+/// [`TokenError::NoRandom`] with nothing kept, [`TokenError::Busy`] when a concurrent
 /// issue for `job` committed first, or [`TokenError::Database`].
 pub async fn issue(
     db: &mut PgConnection,
@@ -44,11 +46,83 @@ pub async fn issue(
     job: Uuid,
     at: Timestamp,
 ) -> Result<LinkToken, TokenError> {
+    let mut tx = db.begin().await.map_err(|_| TokenError::Database)?;
+    revoke_live(&mut tx, job, at).await?;
+    let token = insert(&mut tx, secret, job, at).await?;
+    tx.commit().await.map_err(|_| TokenError::Database)?;
+    Ok(token)
+}
+
+/// How often [`live_or_issue`] looks again after losing a race before it answers `Busy`.
+const TRIES: usize = 3;
+
+/// The quote-page token an ordinary message to the homeowner carries (SEC-037, PICK-010,
+/// PICK-028, D-7605): `job`'s live token, reproduced from its salt, or a new one issued at `at`
+/// when there is none or `secret` can't reproduce it (`ID_SECRET` changed; that row is revoked).
+/// It never revokes a token it could have returned, so messages sent at the same time share one
+/// link: the loser of a first-issue race returns the winner's. The row stays locked until the
+/// caller's transaction ends. Never log the result.
+///
+/// # Errors
+///
+/// [`TokenError::NoRandom`], [`TokenError::Busy`] when other issues for `job` keep winning, or
+/// [`TokenError::Database`].
+pub async fn live_or_issue(
+    db: &mut PgConnection,
+    secret: &IdSecret,
+    job: Uuid,
+    at: Timestamp,
+) -> Result<LinkToken, TokenError> {
+    for _ in 0..TRIES {
+        let stale = match standing(db, secret, job).await? {
+            Standing::Live(token) => return Ok(token),
+            Standing::Stale(row) => Some(row),
+            Standing::Missing => None,
+        };
+        match issue_after(db, secret, (job, stale), at).await {
+            Err(TokenError::Busy) => {}
+            done => return done,
+        }
+    }
+    Err(TokenError::Busy)
+}
+
+/// Issues a token for `job` after revoking only the `stale` row, never whatever is live: another
+/// sender's token committed since the look must make this one `Busy`, not be revoked.
+async fn issue_after(
+    db: &mut PgConnection,
+    secret: &IdSecret,
+    (job, stale): (Uuid, Option<Uuid>),
+    at: Timestamp,
+) -> Result<LinkToken, TokenError> {
+    let mut tx = db.begin().await.map_err(|_| TokenError::Database)?;
+    if let Some(row) = stale {
+        sqlx::query!(
+            "UPDATE jobs.quote_token SET revoked_at = GREATEST($2, issued_at) \
+             WHERE id = $1 AND revoked_at IS NULL",
+            row,
+            at.to_sqlx() as _,
+        )
+        .execute(&mut *tx)
+        .await
+        .map_err(|_| TokenError::Database)?;
+    }
+    let token = insert(&mut tx, secret, job, at).await?;
+    tx.commit().await.map_err(|_| TokenError::Database)?;
+    Ok(token)
+}
+
+/// Stores a new token for `job` with a fresh salt, audited; [`TokenError::Busy`] when the job
+/// already has a live one.
+async fn insert(
+    tx: &mut PgConnection,
+    secret: &IdSecret,
+    job: Uuid,
+    at: Timestamp,
+) -> Result<LinkToken, TokenError> {
     let salt = LinkSalt::generate().map_err(|_| TokenError::NoRandom)?;
     let token = link_token(secret, LinkKind::QuotePage, job, &salt);
     let hash = token.hash();
-    let mut tx = db.begin().await.map_err(|_| TokenError::Database)?;
-    revoke_live(&mut tx, job, at).await?;
     sqlx::query!(
         "INSERT INTO jobs.quote_token (job_id, salt, key_version, token_hash, issued_at) \
          VALUES ($1, $2, $3, $4, $5)",
@@ -61,8 +135,7 @@ pub async fn issue(
     .execute(&mut *tx)
     .await
     .map_err(insert_error)?;
-    record(&mut tx, job, "quote_token_issued").await?;
-    tx.commit().await.map_err(|_| TokenError::Database)?;
+    record(tx, job, "quote_token_issued").await?;
     Ok(token)
 }
 
@@ -155,19 +228,47 @@ pub async fn locked_live(
     secret: &IdSecret,
     job: Uuid,
 ) -> Result<Option<LinkToken>, TokenError> {
+    match standing(tx, secret, job).await? {
+        Standing::Live(token) => Ok(Some(token)),
+        Standing::Stale(_) | Standing::Missing => Ok(None),
+    }
+}
+
+/// What a job's unrevoked token row is to the holder of the current secret.
+enum Standing {
+    /// The secret reproduces it.
+    Live(LinkToken),
+    /// Row ID of one made under another secret or version, which can't be reproduced.
+    Stale(Uuid),
+    /// The job has none.
+    Missing,
+}
+
+/// Reads and locks `job`'s unrevoked token row; it is [`Standing::Live`] only when the key
+/// version matches and the reproduced token's hash is the stored one (SEC-037).
+async fn standing(
+    db: &mut PgConnection,
+    secret: &IdSecret,
+    job: Uuid,
+) -> Result<Standing, TokenError> {
     let row = sqlx::query!(
-        "SELECT salt, token_hash FROM jobs.quote_token
-         WHERE job_id = $1 AND key_version = $2 AND revoked_at IS NULL FOR UPDATE",
+        "SELECT id, salt, key_version, token_hash FROM jobs.quote_token \
+         WHERE job_id = $1 AND revoked_at IS NULL FOR UPDATE",
         job,
-        i32::from(secret.version()),
     )
-    .fetch_optional(&mut **tx)
+    .fetch_optional(db)
     .await
     .map_err(|_| TokenError::Database)?;
     let Some(row) = row else {
-        return Ok(None);
+        return Ok(Standing::Missing);
     };
     let salt = LinkSalt::from_bytes(&row.salt).map_err(|_| TokenError::Database)?;
     let token = link_token(secret, LinkKind::QuotePage, job, &salt);
-    Ok((token.hash().as_slice() == row.token_hash.as_slice()).then_some(token))
+    let same = row.key_version == i32::from(secret.version())
+        && token.hash().as_slice() == row.token_hash.as_slice();
+    Ok(if same {
+        Standing::Live(token)
+    } else {
+        Standing::Stale(row.id)
+    })
 }

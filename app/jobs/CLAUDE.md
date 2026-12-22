@@ -17,6 +17,7 @@ The layer-4 crate that owns every job's one status and the only code that change
 - A timeout sends its text with the move, the all-quotes-in text is queued once and is not due after a pick, and Connected closes silently: `tests/integration/tests/job_timers.rs`.
 - A job number is never reused, a restore included: `tests/integration/tests/job_numbers.rs::td_job_06_a_texted_number_is_not_reused_after_a_restore`.
 - A token is never stored, logged or audited; only its hash and salt: `tests/integration/tests/webhook_dedupe.rs::td_sec_16_reissue_and_revoke_and_replay`.
+- An ordinary message reuses the job's live quote link (`live_or_issue`) and never revokes one it could have sent; a revoked link never returns: `tests/integration/tests/quote_link_reuse.rs` (D-7605).
 - Only ticked feedback is shown, a negative one too; a removal only for the four reasons, logged; never the owner's, a relative's or a business's: `app/portals/src/feedback.rs` `tests` (TD-JOB-10).
 - `jobs.job_facts` is append-only and only ever narrows; two narrowings at once apply in turn: `tests/integration/tests/job_facts.rs` (TD-JOB-17).
 - A purged feedback body is never restored or changed, the app role changes no other feedback column, a hold keeps the words until released, and "Delete my data" blanks them with the vault delete: `tests/integration/tests/feedback_purge.rs` (TD-PRIV-22).

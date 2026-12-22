@@ -18,9 +18,9 @@
 //! the request number and, for TXT-042, `quoted` and `count`, and for TXT-042 and TXT-016
 //! (`first_quote`, sent with the first-quote move, D-1517) her quote-page link, and for JOB-017's
 //! `feedback_request` the feedback page's `/f/` link (D-1842), whose token
-//! `jobs::api::quote_token::issue` makes at send time (SEC-037; never in a payload or a log), and
-//! queues one outbox row keyed on template, contact and job, in one transaction with the token:
-//! a second run finds the row and rolls its new token back, so the queued link stays live.
+//! `jobs::api::quote_token::live_or_issue` gives at send time (SEC-037; never in a payload or a
+//! log): the job's live one, so the links she already has keep working (D-7605). It queues one
+//! outbox row keyed on template, contact and job, in one transaction with the token.
 //!
 //! T328 (PICK-046, PICK-035, QH-004, D-3579): `picks`' `pick_ended` queues `pick_lapsed` with the
 //! IDs `{job, pick, business}` when a pick `payments` ended has no backup. Its body is
@@ -65,7 +65,7 @@ use askhava_businesses::api::public_names;
 use askhava_core::api::{
     Claimed, Clock, HandlerError, IdSecret, NewTask, SystemClock, brand, enqueue,
 };
-use askhava_jobs::api::quote_token::issue;
+use askhava_jobs::api::quote_token::live_or_issue;
 use askhava_jobs::api::{
     CHECK_IN_DAY3, CHECK_IN_DAY14, FEEDBACK_REQUEST, PROBLEM_REPLY, TEXT_KIND, current, job_number,
     lock_for_quote_change, text_due,
@@ -479,7 +479,7 @@ pub(crate) async fn first_quote_now(
 /// PICK-046, CON-028, CON-021, PRIV-004, D-3579, D-3880: PICK-046's text could not go, so with
 /// the postal line set and an email on file (read before the transaction: the vault refuses one)
 /// one [`PICK_LAPSED_EMAIL`] keyed on the job and the pick, in one transaction with its link
-/// token; an email already stored rolls the new token back. Any other template sends nothing.
+/// token; an email already stored rolls any new token back. Any other template sends nothing.
 async fn lapsed_by_email(
     db: &mut PgConnection,
     keys: &JobTextKeys,
@@ -551,14 +551,15 @@ async fn email_postal<'k>(
     Ok(has.then_some(postal))
 }
 
-/// Her quote page `/q/<token>` with a token issued in `tx` (PICK-010, SEC-037).
+/// Her quote page `/q/<token>` with the job's live token, or one issued in `tx` when it has none
+/// (PICK-010, SEC-037, D-7605).
 pub(crate) async fn quote_link(
     tx: &mut PgConnection,
     keys: &JobTextKeys,
     job: Uuid,
     now: Timestamp,
 ) -> Result<String, IntakeError> {
-    let token = issue(&mut *tx, &keys.link, job, now)
+    let token = live_or_issue(&mut *tx, &keys.link, job, now)
         .await
         .map_err(|_| IntakeError::Job)?;
     Ok(page_link("q", token.as_str()))
@@ -738,7 +739,7 @@ async fn hold(
 
 /// Renders and queues the text in one transaction with its link token (TXT-016, TXT-042,
 /// JOB-017, PICK-046, SEC-037), re-checking the version inside it; an outbox row already there
-/// rolls the new token back. PICK-046's row is keyed on the job and the pick, so each ended pick
+/// rolls any new token back. PICK-046's row is keyed on the job and the pick, so each ended pick
 /// gets its own; `exemption` lets an emergency job's go at any hour (QH-004); a new PICK-046 row
 /// listing quotes records its Terms line before the commit (PICK-016, D-6916).
 async fn queue(
@@ -809,8 +810,8 @@ async fn record_lapse_terms(
         .map_err(|_| IntakeError::Database)
 }
 
-/// The body of `text` in `language`: the template's link, with a token issued in `tx` (SEC-037),
-/// then PICK-046's [`lapsed_body`] or the template's own [`job_text_body`]; PICK-047's
+/// The body of `text` in `language`: the template's link, with the job's live token or one
+/// issued in `tx` (SEC-037, D-7605), then PICK-046's [`lapsed_body`] or the template's own [`job_text_body`]; PICK-047's
 /// [`moved_body`] has no link.
 async fn body_of(
     tx: &mut PgConnection,
@@ -830,7 +831,7 @@ async fn body_of(
         .find_map(|(id, page)| (*id == text.template).then_some(*page));
     let link = match page {
         Some(page) => {
-            let token = issue(&mut *tx, &keys.link, text.job, now)
+            let token = live_or_issue(&mut *tx, &keys.link, text.job, now)
                 .await
                 .map_err(|_| IntakeError::Job)?;
             Some(page_link(page, token.as_str()))
@@ -1047,9 +1048,9 @@ async fn pending_lapse_link(
 }
 
 /// SEC-037, L-1735: check after issuance and deduplication, before committing.
-/// The single-live-token index serializes concurrent replacements or rejects
-/// the losing issuer. A fresh read now sees the winning issuer's outbox row.
-/// Roll back both the replacement and its outbox rows while the prior text waits.
+/// The live token row's lock, or the one-live-token index on a first issue,
+/// serializes concurrent senders. A fresh read now sees the winner's outbox row.
+/// Roll back this text's outbox rows, and any new token, while the prior one waits.
 async fn linked_text_waiting(
     tx: &mut PgConnection,
     text: &JobText,
