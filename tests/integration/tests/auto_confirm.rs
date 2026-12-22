@@ -905,6 +905,7 @@ enum NoPress {
     Leaving,
     Lapse,
     Paused,
+    Replaced,
 }
 
 /// FEE-021, BIZ-051, PICK-019, CON-029: an auto-confirm that was declined leaves the pick waiting
@@ -931,6 +932,21 @@ async fn an_ended_pick_closes_its_payment(pool: PgPool, how: NoPress) {
             let ended = withdraw_paused(&mut tx, &[w.job], by.0, by.1).await;
             assert_eq!(ended.expect("withdrawn"), [w.pick]);
         }
+        NoPress::Replaced => {
+            sqlx::query(
+                "INSERT INTO quotes.quote (job_id, business_id, format, amount_cents, \
+                 confirm_on_site, notes, original, ai_read, confirmed, received_at) \
+                 VALUES ($1, $2, 'firm', 100000, false, '', 'Fake quote', false, true, $3)",
+            )
+            .bind(w.job)
+            .bind(Uuid::from_u128(0x2090_00b2))
+            .bind(at(70).to_sqlx())
+            .execute(&mut *tx)
+            .await
+            .expect("another quote");
+            let other = page_pick(&mut tx, (w.job, false), 2, by.0, by.1).await;
+            assert!(matches!(other, Ok(PagePick::Picked(_))), "another pick");
+        }
     }
     tx.commit().await.expect("commit");
     assert_eq!(w.count(open).await, 0, "{how:?}: the payment ended too");
@@ -954,4 +970,10 @@ async fn td_fee_30_a_lapse_closes_a_declined_auto_confirm(pool: PgPool) {
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_fee_30_a_pause_closes_a_declined_auto_confirm(pool: PgPool) {
     an_ended_pick_closes_its_payment(pool, NoPress::Paused).await;
+}
+
+/// FEE-021, PICK-032: she picks another quote instead.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_fee_30_another_pick_closes_a_declined_auto_confirm(pool: PgPool) {
+    an_ended_pick_closes_its_payment(pool, NoPress::Replaced).await;
 }

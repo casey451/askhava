@@ -428,11 +428,11 @@ async fn l3189_one_address_cannot_use_up_a_business_sign_in_links(pool: PgPool) 
     let host = |n: u16| IpAddr::V6(Ipv6Addr::new(0x2001, 0x0db8, 0, 7, 0, 0, 0, n));
     let business = id(3189);
     let mut asked = Vec::new();
-    for n in 0..30 {
+    let max = LINKS_PER_IP_AND_BUSINESS.max;
+    for n in 0..=u16::try_from(max).expect("cap") {
         let ask = admit_sign_in_link(&pool, (host(n), Some(business)), at(0)).await;
         asked.push(ask.expect("counted"));
     }
-    let max = LINKS_PER_IP_AND_BUSINESS.max;
     assert_eq!(admitted(&asked), max as usize);
     assert_eq!(
         asked.last(),
@@ -471,5 +471,28 @@ async fn every_ip_limit_groups_ipv6_by_prefix(pool: PgPool) {
     }
     for open in ["2001:db8:0:1::1", "198.51.100.78"] {
         assert_eq!(ask(open.to_owned()).await, Admission::Admitted, "{open}");
+    }
+}
+
+/// SEC-004, SEC-014: what is left of an address's own link limit is the same after asking for an
+/// email on file for no one, one business or two, so it never tells whether an email is on file.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn an_address_link_limit_never_tells_what_is_on_file(pool: PgPool) {
+    use askhava_portals::api::{LINKS_PER_IP, admit_sign_in_link_on};
+
+    let mut db = pool.acquire().await.expect("db");
+    let on_file = [vec![], vec![id(71)], vec![id(72), id(73)]];
+    for (client, businesses) in (400..).zip(&on_file) {
+        for _ in 1..LINKS_PER_IP.max {
+            let ask = admit_sign_in_link_on(&mut db, (ip(client), businesses), at(0)).await;
+            ask.expect("counted");
+        }
+        let mut own = Vec::new();
+        for _ in 0..2 {
+            let ask = admit_sign_in_link_on(&mut db, (ip(client), &[id(74)]), at(0)).await;
+            own.push(ask.expect("counted"));
+        }
+        let left = [Admission::Admitted, Admission::Refused(LINKS_PER_IP)];
+        assert_eq!(own, left, "{} on file", businesses.len());
     }
 }

@@ -7,9 +7,10 @@ use sqlx::{PgConnection, types::Uuid};
 use crate::models::PicksError;
 
 /// FEE-021, FEE-020: closes the PaymentIntent of pick `pick`, which the caller just ended in `tx`
-/// while its job was not in Payment pending (an auto-confirm that fell back leaves one open), so no
-/// later charge of it stands. Never call it for a pick the caller did not end: a paid pick would be
-/// refunded. Nothing happens with no open PaymentIntent.
+/// (an auto-confirm that fell back leaves one open), so no later charge of it stands; a success
+/// already stored for the ended pick gets its one late-success refund. Never call it for a pick
+/// the caller did not end: a settled pick would be refunded. Nothing happens with no open
+/// PaymentIntent.
 ///
 /// # Errors
 /// [`PicksError::Database`]

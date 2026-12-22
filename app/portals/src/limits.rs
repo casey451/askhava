@@ -76,14 +76,19 @@ fn with_business(
     checks
 }
 
-/// SEC-014, L-3189: a sign-in link request's checks, narrowest first: this address for this
-/// business, so a refusal spends nothing of the business's own limit, then the address, then the
-/// business.
-fn link_checks(ip: IpAddr, business: Option<Uuid>) -> Vec<(Limit, Key)> {
-    let pair = business.map(|id| (LINKS_PER_IP_AND_BUSINESS, Key::IpRecord(ip, id)));
-    let business = business.map(|id| (LINKS_PER_BUSINESS, id));
-    pair.into_iter()
-        .chain(with_business(ip, LINKS_PER_IP, business))
+/// SEC-014, SEC-004, L-3189: a sign-in link request's checks: the address first and once, on file
+/// or not and for however many `businesses`, so what is left of its own limit never tells whether
+/// an email is on file; then, per business, this address for this business and the business, so
+/// one address can't use up a business's links.
+fn link_checks(ip: IpAddr, businesses: &[Uuid]) -> Vec<(Limit, Key)> {
+    let per_business = businesses.iter().flat_map(|&id| {
+        [
+            (LINKS_PER_IP_AND_BUSINESS, Key::IpRecord(ip, id)),
+            (LINKS_PER_BUSINESS, Key::Record(id)),
+        ]
+    });
+    std::iter::once((LINKS_PER_IP, Key::Ip(ip)))
+        .chain(per_business)
         .collect()
 }
 
@@ -98,10 +103,11 @@ pub async fn admit_sign_in_link(
     (ip, business): (IpAddr, Option<Uuid>),
     now: Timestamp,
 ) -> Result<Admission, LimitError> {
-    admit(pool, &link_checks(ip, business), now).await
+    admit(pool, &link_checks(ip, business.as_slice()), now).await
 }
 
-/// [`admit_sign_in_link`] counted on the request's own connection `conn`, which the link request
+/// [`admit_sign_in_link`] for every one of `businesses` the email is on file for (none when it is
+/// on file for no one), counted on the request's own connection `conn`, which the link request
 /// already holds for its lookups, so it never waits on a second (SEC-014, D-3041; L-0049).
 ///
 /// # Errors
@@ -109,10 +115,10 @@ pub async fn admit_sign_in_link(
 /// [`LimitError`]: refuse the request.
 pub async fn admit_sign_in_link_on(
     conn: &mut PgConnection,
-    (ip, business): (IpAddr, Option<Uuid>),
+    (ip, businesses): (IpAddr, &[Uuid]),
     now: Timestamp,
 ) -> Result<Admission, LimitError> {
-    admit_with(conn, &link_checks(ip, business), now).await
+    admit_with(conn, &link_checks(ip, businesses), now).await
 }
 
 /// SEC-020: one code try (a pick code, a sign-in code or a data-request code) from `ip`, and for

@@ -839,3 +839,47 @@ mod token_tests {
         );
     }
 }
+
+#[cfg(test)]
+mod night_tests {
+    //! QH-004, BIZ-037, D-7591: who an emergency pick notice is narrowed to at night. Fake IDs.
+
+    use serde_json::json;
+    use sqlx::types::Uuid;
+
+    use super::{Parsed, parse};
+
+    const DAY: Uuid = Uuid::from_u128(0xd1);
+    const NIGHT: Uuid = Uuid::from_u128(0xd2);
+
+    fn notice(template: &str, night_to: &[Uuid]) -> Parsed {
+        let texts = json!([{"mailbox": DAY, "phone": Uuid::from_u128(0xf1)}]);
+        let payload = json!({
+            "template": template, "business": Uuid::from_u128(0xb1), "to": [DAY, NIGHT],
+            "texts": texts, "night_to": night_to, "values": {"job": 1042},
+        });
+        parse(&payload).expect("a notice")
+    }
+
+    /// Only the switched-on people, by email: the texts of a business that chose text go too.
+    #[test]
+    fn a_night_emergency_pick_goes_to_its_night_people_with_no_text() {
+        let mut n = notice("pick_notice_emergency", &[NIGHT]);
+        assert!(n.narrow_to_night());
+        assert_eq!(n.to, [NIGHT]);
+        assert!(n.texts.is_empty(), "no text at night");
+    }
+
+    /// With nobody switched on, or on any other notice, nothing changes and the notice is held.
+    #[test]
+    fn any_other_notice_is_held_whole() {
+        for (template, night) in [
+            ("pick_notice_emergency", &[][..]),
+            ("pick_notice", &[NIGHT]),
+        ] {
+            let mut n = notice(template, night);
+            assert!(!n.narrow_to_night(), "{template}");
+            assert_eq!((n.to.len(), n.texts.len()), (2, 1), "{template}");
+        }
+    }
+}
