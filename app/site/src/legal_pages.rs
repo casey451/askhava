@@ -14,7 +14,7 @@
 use std::sync::Arc;
 
 use askama::Template;
-use askhava_core::api::Environment;
+use laftly_core::api::Environment;
 use axum::Router;
 use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Response};
@@ -372,7 +372,7 @@ async fn data_html(
 /// warning with no values (R5).
 async fn ai_on(pool: &PgPool, env: Environment) -> bool {
     let read = match pool.acquire().await {
-        Ok(mut db) => askhava_intake::api::ai_on(&mut db, env).await.ok(),
+        Ok(mut db) => laftly_intake::api::ai_on(&mut db, env).await.ok(),
         Err(_) => None,
     };
     read.unwrap_or_else(|| {

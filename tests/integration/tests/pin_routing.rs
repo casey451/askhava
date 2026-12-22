@@ -6,15 +6,15 @@
 //! PIN (D-2091, D-2247). Fake numbers (555-01xx and the 500-555 test range), fake names and IDs
 //! only.
 
-use askhava_adapters::api::{MaskedPool, TwilioConfig};
-use askhava_calls::api::{
+use laftly_adapters::api::{MaskedPool, TwilioConfig};
+use laftly_calls::api::{
     Answer, Attestation, CallTurn, Connected, IncomingCall, JobPin, Line, PIN_ALERT, Party,
     RoutedLine, Step, answer_call, assign_number, route_with, stored_pin,
 };
-use askhava_core::api::Settings;
-use askhava_messaging::api::sender_add;
-use askhava_picks::api::{ReleaseFacts, ReleaseStep, plan_release};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
+use laftly_core::api::Settings;
+use laftly_messaging::api::sender_add;
+use laftly_picks::api::{ReleaseFacts, ReleaseStep, plan_release};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
@@ -35,19 +35,19 @@ fn ts(at: &str) -> Timestamp {
 /// A pool of one fake number, so every line shares it.
 fn one_number_pool() -> MaskedPool {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -61,7 +61,7 @@ fn one_number_pool() -> MaskedPool {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x57), &key(0x67), &url).expect("vault")
 }
 
@@ -261,7 +261,7 @@ fn td_call_11_only_attestation_a_gets_the_read_back() {
 /// TD-CALL-02 (CALL-005, CALL-002, D-026): on the database, the paid business's linked phone hears
 /// her first name and street only (never the town or surname), audited; an unlinked phone hears
 /// nothing; both lines share the pool's one masked number.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_02_the_read_back_goes_only_to_the_paid_business(db: PgPool) {
     let mut db = db.acquire().await.expect("connection");
     let (pool, vault) = (one_number_pool(), vault());
@@ -319,7 +319,7 @@ async fn td_call_02_the_read_back_goes_only_to_the_paid_business(db: PgPool) {
 }
 
 /// TD-CALL-11 (CALL-025): the third wrong try of a call hangs up and raises one alert.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_11_a_hang_up_raises_one_alert(db: PgPool) {
     let mut db = db.acquire().await.expect("connection");
     let (pool, vault) = (one_number_pool(), vault());

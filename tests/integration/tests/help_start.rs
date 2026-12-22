@@ -3,7 +3,7 @@
 //!
 //! Proves through `messaging::api` alone that a text that is only HELP, INFO or AYUDA gets the
 //! CON-018 reply at 11 p.m. (Spanish for AYUDA) and from an opted-out number; that "I need help
-//! with my sink" is not a keyword; that the reply holds the help email, askhava.com/help, the
+//! with my sink" is not a keyword; that the reply holds the help email, laftly.com/help, the
 //! reply times from the settings, the LIST line, the roaming line for a Canadian number only and
 //! the STOP instruction, no personal name, no voice number and no "replies within" without
 //! "usually"; that the help phone can never be the texting number; and that START lifts the
@@ -11,14 +11,14 @@
 
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
-use askhava_core::api::brand;
-use askhava_messaging::api::{
+use laftly_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
+use laftly_core::api::brand;
+use laftly_messaging::api::{
     HelpSettings, HelpSettingsError, InboundText, Keyword, Language, NewText, OutboxError, Outcome,
     ProviderKeyword, Registry, Relation, To, enqueue, help_text, keyword, on_inbound_text,
     reply_to_help, send_checked,
 };
-use askhava_privacy::api::{NewContact, Vault, store_contact};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
@@ -61,7 +61,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x52), &key(0x62), &url).expect("vault")
 }
 
@@ -139,9 +139,9 @@ async fn answer(
         .map(|s| s.1.clone())
 }
 
-/// TD-CON-07, CON-018, D-131, D-066: HELP, INFO and AYUDA at 11 p.m. get the reply naming Ask Hava,
+/// TD-CON-07, CON-018, D-131, D-066: HELP, INFO and AYUDA at 11 p.m. get the reply naming Laftly,
 /// the help contacts and STOP at once; AYUDA gets Spanish; "help" with other words is no keyword.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_07_help_info_ayuda_at_night(pool: PgPool) {
     let (vault, carrier) = (vault(), FakeCarrier::default());
     let mut db = pool.acquire().await.expect("connection");
@@ -172,7 +172,7 @@ async fn td_con_07_help_info_ayuda_at_night(pool: PgPool) {
 
 /// TD-CON-07, CON-013, CON-015, D-5280: an opted-out number's HELP gets no text (the provider
 /// would refuse it with 21610); its other texts are still refused; START lifts the listing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_07_help_from_an_opted_out_number_and_start(pool: PgPool) {
     let (vault, carrier) = (vault(), FakeCarrier::default());
     let mut db = pool.acquire().await.expect("connection");
@@ -211,7 +211,7 @@ async fn td_con_07_help_from_an_opted_out_number_and_start(pool: PgPool) {
         subject: &[Uuid::from_u128(7)],
         recipient: her,
         relation: Relation::OpenRequest,
-        body: "Ask Hava: fake body",
+        body: "Laftly: fake body",
     };
     let (row, _) = enqueue(&mut db, &secret(), &other).await.expect("queued");
     let to = To::Homeowner {

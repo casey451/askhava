@@ -16,7 +16,7 @@
 //! step naming the step-up page (`portals` logs the `authz_denied` event); a refused press (no
 //! charge, another pick's dispute, no Stripe part) is a 400 with the step again; a `{pick}` that
 //! is no UUID is the owner's bare 404. The refund uses the Stripe hooks' own client and
-//! `ASKHAVA_ID_SECRET` from the Confirm settings, the secret the worker's retry derives its keys
+//! `LAFTLY_ID_SECRET` from the Confirm settings, the secret the worker's retry derives its keys
 //! from (D-3890); without either the routes are still served and a press changes nothing.
 //! [`SecretReport`] is what `main` tells the health page about the settings: flags per secret
 //! name, the SEC-036 account identifiers and the email limits, never a secret's value, length
@@ -24,9 +24,9 @@
 
 use std::sync::Arc;
 
-use askhava_core::api::{Clock, Settings, SystemClock, Vendor};
-use askhava_payments::api::{OwnerSubmission, RefundOutcome};
-use askhava_portals::api::{
+use laftly_core::api::{Clock, Settings, SystemClock, Vendor};
+use laftly_payments::api::{OwnerSubmission, RefundOutcome};
+use laftly_portals::api::{
     AccountIds, ButtonForm, ConfirmSettings, CookieJar, CsrfField, CsrfForm, DEFAULT_QUOTED_WITHIN,
     EvidenceForm, HealthInputs, OWNER_AUDIT_LOG_ROUTE, OWNER_EVIDENCE_ROUTE, OWNER_HEALTH_ROUTE,
     OWNER_REFUND_PRESS_ROUTE, OWNER_REFUND_ROUTE, OwnerPrincipal, OwnerToolError, ReviewNotice,
@@ -50,15 +50,15 @@ use crate::release_sink::StripeHooks;
 
 /// The secrets a running app needs (SEC-001, OPS-008): setting names only.
 const REQUIRED_SECRETS: [&str; 6] = [
-    "ASKHAVA_DATABASE_URL",
-    "ASKHAVA_ID_SECRET",
-    "ASKHAVA_RESEND_API_KEY",
-    "ASKHAVA_STRIPE_SECRET_KEY",
-    "ASKHAVA_STRIPE_WEBHOOK_SECRET",
-    "ASKHAVA_TWILIO_AUTH_TOKEN",
+    "LAFTLY_DATABASE_URL",
+    "LAFTLY_ID_SECRET",
+    "LAFTLY_RESEND_API_KEY",
+    "LAFTLY_STRIPE_SECRET_KEY",
+    "LAFTLY_STRIPE_WEBHOOK_SECRET",
+    "LAFTLY_TWILIO_AUTH_TOKEN",
 ];
-const EMAIL_DAILY: (&str, u64) = ("ASKHAVA_EMAIL_DAILY_LIMIT", 100);
-const EMAIL_MONTHLY: (&str, u64) = ("ASKHAVA_EMAIL_MONTHLY_LIMIT", 3_000);
+const EMAIL_DAILY: (&str, u64) = ("LAFTLY_EMAIL_DAILY_LIMIT", 100);
+const EMAIL_MONTHLY: (&str, u64) = ("LAFTLY_EMAIL_MONTHLY_LIMIT", 3_000);
 
 /// OPS-008, SEC-036, D-3155, D-3844: what the health page is told about this process's settings:
 /// each required secret's flags, the four account identifiers (not secrets), the email limits
@@ -79,7 +79,7 @@ impl Default for SecretReport {
             secrets: Vec::new(),
             accounts: AccountIds::default(),
             email_limits: (EMAIL_DAILY.1, EMAIL_MONTHLY.1),
-            spot_days: askhava_core::api::DEFAULT_SPOT_CHECK_EVERY_DAYS,
+            spot_days: laftly_core::api::DEFAULT_SPOT_CHECK_EVERY_DAYS,
         }
     }
 }
@@ -160,7 +160,7 @@ impl CsrfField for EvidenceBody {
 }
 
 /// The routes `build_router` merges (D-2128): the refund takes `stripe`'s client and
-/// `confirm`'s `ASKHAVA_ID_SECRET` (D-3890), and with either missing refunds nothing; `report`
+/// `confirm`'s `LAFTLY_ID_SECRET` (D-3890), and with either missing refunds nothing; `report`
 /// is what the health page shows of the settings.
 pub fn routes(
     pool: PgPool,
@@ -414,21 +414,21 @@ pub(crate) mod tests {
     use super::*;
 
     const SET: [&str; 4] = [
-        "ASKHAVA_DATABASE_URL",
-        "ASKHAVA_ID_SECRET",
-        "ASKHAVA_STRIPE_WEBHOOK_SECRET",
-        "ASKHAVA_TWILIO_AUTH_TOKEN",
+        "LAFTLY_DATABASE_URL",
+        "LAFTLY_ID_SECRET",
+        "LAFTLY_STRIPE_WEBHOOK_SECRET",
+        "LAFTLY_TWILIO_AUTH_TOKEN",
     ];
 
     /// Fake dev pairs: four secrets set, the Resend key blank, the Stripe key missing, three of
     /// the four account identifiers, and `extra`.
     fn pairs(extra: &[(&str, &str)]) -> Vec<(String, String)> {
         let fixed = [
-            ("ASKHAVA_APP_ENV", "dev"),
-            ("ASKHAVA_RESEND_API_KEY", "   "),
-            ("ASKHAVA_TWILIO_ACCOUNT_SID", "fake-twilio-account"),
-            ("ASKHAVA_STRIPE_ACCOUNT_ID", "fake-stripe-account"),
-            ("ASKHAVA_RESEND_DOMAIN", "mail.example.test"),
+            ("LAFTLY_APP_ENV", "dev"),
+            ("LAFTLY_RESEND_API_KEY", "   "),
+            ("LAFTLY_TWILIO_ACCOUNT_SID", "fake-twilio-account"),
+            ("LAFTLY_STRIPE_ACCOUNT_ID", "fake-stripe-account"),
+            ("LAFTLY_RESEND_DOMAIN", "mail.example.test"),
         ];
         let set = SET.iter().map(|name| (*name, "fake-value-for-tests"));
         let all = fixed.into_iter().chain(set).chain(extra.iter().copied());
@@ -478,7 +478,7 @@ pub(crate) mod tests {
         assert_eq!(accounts.storage_bucket, None);
     }
 
-    /// OPS-008, D-5128: the email limits are the `ASKHAVA_EMAIL_*_LIMIT` values; one missing or
+    /// OPS-008, D-5128: the email limits are the `LAFTLY_EMAIL_*_LIMIT` values; one missing or
     /// not a number is the default (100 a day, 3,000 a month).
     #[test]
     fn the_email_limits_are_read_from_the_pairs() {
@@ -488,7 +488,7 @@ pub(crate) mod tests {
         assert_eq!(odd.email_limits, (EMAIL_DAILY.1, EMAIL_MONTHLY.1));
         assert_eq!(
             odd.spot_days,
-            askhava_core::api::DEFAULT_SPOT_CHECK_EVERY_DAYS
+            laftly_core::api::DEFAULT_SPOT_CHECK_EVERY_DAYS
         );
     }
 

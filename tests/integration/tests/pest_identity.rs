@@ -10,22 +10,22 @@
 //! search and logs no demand. The leaving, saved-card, session, link and name cases are T165's and
 //! T228's; the wrong-license report is T389's. All names, numbers and texts are fake.
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Known, PestIdentity, create, holding, pest_identity, record_pest_match,
 };
-use askhava_core::api::brand;
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
+use laftly_core::api::brand;
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
     JobStart, NOT_COVERED_KIND, Opened, Outcome, PEST_CONTROL, PEST_OFF_TEMPLATE, Request, Routing,
     TextIn, Why, apply_routing, begin_job, pest_off_body, receive_text, recruiting_demand, route,
     trade_is_open,
 };
-use askhava_integration::set_app_role;
-use askhava_licensing::api::{
+use laftly_integration::set_app_role;
+use laftly_licensing::api::{
     Agency, CityRecord, ClassMap, Eligibility, Job, LicenseKind, NoCardReason, PestAttestation,
     PestRecordCategory, eligibility, import_city_list, record_pest_attestation,
 };
-use askhava_ops::api::Actor;
+use laftly_ops::api::Actor;
 use jiff::Timestamp;
 use jiff::civil::date;
 use secrecy::SecretString;
@@ -42,7 +42,7 @@ fn now() -> Timestamp {
 
 async fn app(pool: &sqlx::PgPool) -> sqlx::pool::PoolConnection<sqlx::Postgres> {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     conn
 }
 
@@ -79,7 +79,7 @@ fn pest_job(job_type: &str) -> Job {
 
 /// TD-BIZ-32, TD-LIC-22 (LIC-048, BIZ-016): a pest business stays pending with no attestation
 /// and while no city list shows its name; the city-list match plus the attestation activates it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_32_pest_business_activates_on_city_list_match_plus_attestation(pool: sqlx::PgPool) {
     let mut conn = app(&pool).await;
     let id = pest_business(&mut conn).await;
@@ -131,7 +131,7 @@ async fn td_biz_32_pest_business_activates_on_city_list_match_plus_attestation(p
 /// TD-BIZ-32, TD-LIC-22 (LIC-048, LIC-012, LIC-047, CARD-015): with no daily state check on
 /// record a pest attester gets general pest cards; termite and pre-emergent cards only with the
 /// attested category; a business that never attested gets no pest card even on the city list.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_22_pest_cards_follow_the_attestation_with_no_daily_check(pool: sqlx::PgPool) {
     let mut conn = app(&pool).await;
     import_city_list(&mut conn, date(2026, 11, 11), CITY)
@@ -153,7 +153,7 @@ async fn td_lic_22_pest_cards_follow_the_attestation_with_no_daily_check(pool: s
             .expect("attested");
     }
     let map = ClassMap::shipped().expect("license map");
-    let card = |parts: &askhava_licensing::api::HolderParts, job_type: &str| {
+    let card = |parts: &laftly_licensing::api::HolderParts, job_type: &str| {
         eligibility(
             &pest_job(job_type),
             &parts.for_job(map, PEST_CONTROL, job_type),
@@ -208,15 +208,15 @@ fn text(contact: Uuid) -> TextIn<'static> {
 
 /// TD-LIC-22 (LIC-012, D-402): with pest control switched off, a pest request closes early with
 /// the pointer to the Department's license search; no demand row and no owner email task.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_22_switched_off_pest_request_closes_early_with_the_pointer(
     mut db: sqlx::pool::PoolConnection<sqlx::Postgres>,
 ) {
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     let owner = Actor::Owner(Uuid::from_u128(0x0e1));
-    askhava_catalog::api::set_category_enabled(&mut db, PEST_CONTROL, false, owner)
+    laftly_catalog::api::set_category_enabled(&mut db, PEST_CONTROL, false, owner)
         .await
         .expect("switched off");
     let msg = text(Uuid::from_u128(0x7101));
@@ -248,7 +248,7 @@ async fn td_lic_22_switched_off_pest_request_closes_early_with_the_pointer(
     let routing = Routing {
         conversation,
         msg: &msg,
-        language: askhava_messaging::api::Language::En,
+        language: laftly_messaging::api::Language::En,
         spanish_on: false,
         label: "pest control",
         job_type: None,
@@ -258,7 +258,7 @@ async fn td_lic_22_switched_off_pest_request_closes_early_with_the_pointer(
         .expect("apply")
         .expect("the pointer was queued");
     assert_eq!(queued.template, PEST_OFF_TEMPLATE);
-    let status = askhava_jobs::api::current(&mut db, job).await.expect("job");
+    let status = laftly_jobs::api::current(&mut db, job).await.expect("job");
     assert_eq!(status.status.code(), "closed_early");
     let demand = recruiting_demand(&mut db, conversation)
         .await
@@ -285,17 +285,17 @@ async fn td_lic_22_switched_off_pest_request_closes_early_with_the_pointer(
         !sent.contains("http") && !sent.contains('$'),
         "no link, no fee"
     );
-    let spanish = pest_off_body(askhava_messaging::api::Language::Es, true);
+    let spanish = pest_off_body(laftly_messaging::api::Language::Es, true);
     assert!(spanish.contains("Departamento de Agricultura de Arizona"));
-    let off = pest_off_body(askhava_messaging::api::Language::Es, false);
+    let off = pest_off_body(laftly_messaging::api::Language::Es, false);
     assert_eq!(off, sent, "English while Spanish conversations are off");
 }
 
 /// LIC-048, BIZ-016, L-2844: an interrupted match write cannot activate the
 /// business or enqueue a welcome on any nonmatching retry.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn nonmatching_pest_retry_leaves_a_ready_account_pending(pool: sqlx::PgPool) {
-    use askhava_licensing::api::{replace_pest_number, report_pest_license_wrong};
+    use laftly_licensing::api::{replace_pest_number, report_pest_license_wrong};
 
     let mut conn = app(&pool).await;
     let id = pest_business(&mut conn).await;
@@ -363,7 +363,7 @@ async fn nonmatching_pest_retry_leaves_a_ready_account_pending(pool: sqlx::PgPoo
 
 async fn welcomes(conn: &mut PgConnection) -> i64 {
     sqlx::query_scalar("SELECT count(*) FROM core.task WHERE kind = $1")
-        .bind(askhava_businesses::api::WELCOME_KIND)
+        .bind(laftly_businesses::api::WELCOME_KIND)
         .fetch_one(conn)
         .await
         .expect("welcomes")

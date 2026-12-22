@@ -12,8 +12,8 @@
 //! conversion, rounding or suggestion (WORD-011, D-358). The first-quote text carries no amount at
 //! all; the amounts are in the LIST text and on the quote card (D-1191).
 
-use askhava_core::api::brand;
-use askhava_messaging::api::{Language, Text, render};
+use laftly_core::api::brand;
+use laftly_messaging::api::{Language, Text, render};
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
 use sqlx::PgConnection;
@@ -29,7 +29,7 @@ pub const UPDATE_GAP: SignedDuration = SignedDuration::from_hours(3);
 pub const LIST_PAGE: usize = 10;
 /// The default for "a card went to 1 or 2 businesses" (TXT-032, a setting).
 pub const SLOW_AT_MOST: u32 = 2;
-/// The clock Ask Hava states every time in (TXT-033).
+/// The clock Laftly states every time in (TXT-033).
 const ARIZONA: &str = "America/Phoenix";
 
 /// The opening every template in `language` begins with, `<short_name>: ` from the brand file;
@@ -605,7 +605,7 @@ pub struct CardsOut<'a> {
 
 /// TXT-032, TXT-033, D-241, D-292, D-435: "Request <n> is out to <N> <trade> businesses ...", then
 /// "It goes out at <time>." when quiet hours hold the cards, the "pick as soon as the first quote
-/// arrives" lines for a "Today" job and "Quotes may be slow with only <N> on Ask Hava so far." for
+/// arrives" lines for a "Today" job and "Quotes may be slow with only <N> on Laftly so far." for
 /// a small count. Each time is Arizona time, with the recipient's `zones` clock beside it when it
 /// differs.
 ///

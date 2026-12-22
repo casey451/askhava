@@ -45,10 +45,10 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use askama::Template;
-use askhava_businesses::api::{business_texting_on, homeowner_texting_number, trade_count};
-use askhava_catalog::api::{CategoryListing, category_list};
-use askhava_core::api::{Environment, Settings, arizona_time, brand};
-use askhava_payments::api::Tier;
+use laftly_businesses::api::{business_texting_on, homeowner_texting_number, trade_count};
+use laftly_catalog::api::{CategoryListing, category_list};
+use laftly_core::api::{Environment, Settings, arizona_time, brand};
+use laftly_payments::api::Tier;
 use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
@@ -99,7 +99,7 @@ pub struct HelpFormCsrf(pub String);
 /// WEB-021, WEB-022, D-3890: the "Who runs" block's optional facts, each left out while unset.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct WhoRuns {
-    /// The LLC's mailing address (`ASKHAVA_POSTAL_ADDRESS`).
+    /// The LLC's mailing address (`LAFTLY_POSTAL_ADDRESS`).
     pub mailing_address: Option<String>,
     /// The LLC's public record on the Arizona Corporation Commission site.
     pub record_url: Option<String>,
@@ -128,11 +128,11 @@ fn set(value: Option<&str>) -> Option<String> {
 /// empty; the whole guide is hidden while all three are.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CityGuide {
-    /// What the license costs (`ASKHAVA_CITY_LICENSE_COST`).
+    /// What the license costs (`LAFTLY_CITY_LICENSE_COST`).
     pub cost: Option<String>,
-    /// How long it takes to get (`ASKHAVA_CITY_LICENSE_TIME`).
+    /// How long it takes to get (`LAFTLY_CITY_LICENSE_TIME`).
     pub time: Option<String>,
-    /// The city's page for it (`ASKHAVA_CITY_LICENSE_URL`).
+    /// The city's page for it (`LAFTLY_CITY_LICENSE_URL`).
     pub url: Option<String>,
 }
 
@@ -216,7 +216,7 @@ impl SitePages {
     }
 
     /// TXT-035, WEB-024, D-4931: these pages with the configured business sending number
-    /// (`ASKHAVA_BUSINESS_NUMBER` as `server::business_number` parses it, a
+    /// (`LAFTLY_BUSINESS_NUMBER` as `server::business_number` parses it, a
     /// `messaging::api::SendingNumber`). `None`, or a value of any other type, counts as no number,
     /// so the business page shows the switch-off line.
     #[must_use]
@@ -227,8 +227,8 @@ impl SitePages {
     }
 
     /// WEB-017, CON-005, D-4709: these pages with the configured homeowner sending number
-    /// (`ASKHAVA_HOMEOWNER_NUMBER`, a `messaging::api::SendingNumber`) and the Gate C launch instant
-    /// (`ASKHAVA_LAUNCH_DATE`). `None`, or a number of any other type, shows no texting number.
+    /// (`LAFTLY_HOMEOWNER_NUMBER`, a `messaging::api::SendingNumber`) and the Gate C launch instant
+    /// (`LAFTLY_LAUNCH_DATE`). `None`, or a number of any other type, shows no texting number.
     #[must_use]
     pub fn with_homeowner_texting<N: Any + Send + Sync>(
         mut self,
@@ -354,7 +354,7 @@ impl std::error::Error for NoMarket {}
 /// D-1515, INT-048, T593: the one market `catalog::api::markets` lists (a unit test fails on a
 /// second one, so a second market forces the copy question), with both names it needs.
 fn home_market() -> Result<HomeMarket, NoMarket> {
-    let markets = askhava_catalog::api::markets().map_err(|_| NoMarket)?;
+    let markets = laftly_catalog::api::markets().map_err(|_| NoMarket)?;
     let market = markets.markets().first().ok_or(NoMarket)?;
     let (Some(short_name), Some(state_name)) = (&market.short_name, &market.state_name) else {
         return Err(NoMarket);
@@ -524,7 +524,7 @@ pub fn help_routes(pool: PgPool, env: Environment) -> Router {
 /// failed read shows the switched-off wording and logs one warning with no values (R5).
 async fn help_html(pool: &PgPool, env: Environment, csrf: String) -> Result<String, askama::Error> {
     let read = match pool.acquire().await {
-        Ok(mut db) => askhava_intake::api::ai_on(&mut db, env).await.ok(),
+        Ok(mut db) => laftly_intake::api::ai_on(&mut db, env).await.ok(),
         Err(_) => None,
     };
     let ai_on = read.unwrap_or_else(|| {
@@ -890,7 +890,7 @@ pub async fn how_it_works_html(pool: &PgPool, spanish: bool) -> Result<String, a
 /// WEB-028, D-466: the computed numbers (`Some(None)` below `min_jobs`), or `None` when the read
 /// fails (one warning, no values, R5).
 async fn numbers(db: &mut PgConnection, min_jobs: u32) -> Option<Option<Shown>> {
-    let read = askhava_intake::api::home_numbers(db, min_jobs).await;
+    let read = laftly_intake::api::home_numbers(db, min_jobs).await;
     let Some(found) = read
         .map_err(|_| tracing::warn!("home numbers read failed; the page shows none"))
         .ok()?
@@ -933,9 +933,9 @@ fn plural(n: u32, word: &str) -> String {
 #[cfg(test)]
 mod tests {
     use askama::Template;
-    use askhava_catalog::api::CategoryListing;
-    use askhava_core::api::brand;
-    use askhava_payments::api::Tier;
+    use laftly_catalog::api::CategoryListing;
+    use laftly_core::api::brand;
+    use laftly_payments::api::Tier;
     use jiff::SignedDuration;
     use sqlx::types::Uuid;
 
@@ -961,7 +961,7 @@ mod tests {
     /// live page.
     #[test]
     fn d_1515_the_home_page_reads_the_one_market_with_both_names() {
-        let markets = askhava_catalog::api::markets().expect("markets").markets();
+        let markets = laftly_catalog::api::markets().expect("markets").markets();
         assert_eq!(
             markets.len(),
             1,
@@ -1209,16 +1209,16 @@ mod tests {
     fn web_020_city_guide_reads_its_three_settings() {
         let guide = |cost: &str, url: &str| {
             let pairs = [
-                ("ASKHAVA_APP_ENV", "dev"),
-                ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
-                ("ASKHAVA_STORAGE_BASE_URL", "file:///tmp/fake-t202"),
+                ("LAFTLY_APP_ENV", "dev"),
+                ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
+                ("LAFTLY_STORAGE_BASE_URL", "file:///tmp/fake-t202"),
                 (
-                    "ASKHAVA_ID_SECRET",
+                    "LAFTLY_ID_SECRET",
                     "test-only-id-secret-for-t202-not-a-real-key",
                 ),
-                ("ASKHAVA_CITY_LICENSE_COST", cost),
-                ("ASKHAVA_CITY_LICENSE_TIME", ""),
-                ("ASKHAVA_CITY_LICENSE_URL", url),
+                ("LAFTLY_CITY_LICENSE_COST", cost),
+                ("LAFTLY_CITY_LICENSE_TIME", ""),
+                ("LAFTLY_CITY_LICENSE_URL", url),
             ];
             let pairs = pairs.map(|(k, v)| (k.to_owned(), v.to_owned()));
             CityGuide::from_settings(&Settings::from_pairs(pairs).expect("settings"))
@@ -1380,11 +1380,11 @@ mod tests {
         let name = brand().display_name();
         assert!(en.contains(&format!("{name} is not a contractor. It passes along this request and the homeowner's choice. If the homeowner picks you, they hire you directly; {name} doesn't direct, schedule, supervise or pay for the work.")));
         assert_eq!(Tier::for_basis(150 * 100 * 4), Tier::Medium);
-        assert_eq!(askhava_payments::api::RECURRING_MONTHS, 4);
+        assert_eq!(laftly_payments::api::RECURRING_MONTHS, 4);
         let cap = i32::try_from(m).expect("fits");
         assert_eq!(
-            askhava_payments::api::RecurringCap::from_dollars(cap),
-            Ok(askhava_payments::api::RecurringCap::DEFAULT)
+            laftly_payments::api::RecurringCap::from_dollars(cap),
+            Ok(laftly_payments::api::RecurringCap::DEFAULT)
         );
         assert!(en.contains(&format!("counts as $600.</td><td>${m}</td>")));
         assert!(en.contains(&format!("The fee never goes over ${m}.")));

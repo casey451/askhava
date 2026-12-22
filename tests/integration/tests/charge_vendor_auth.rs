@@ -14,11 +14,11 @@
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
-use askhava_adapters::api::{
+use laftly_adapters::api::{
     AdapterError, Charge, IdempotencyKey, IntentMetadata, PaymentIntent, PaymentsAdapter,
 };
-use askhava_core::api::arizona;
-use askhava_payments::api::{
+use laftly_core::api::arizona;
+use laftly_payments::api::{
     BusinessId, CARD_FIX_KIND, ChargeOutcome, FeeJob, FeeMode, FeeQuote, IntentStripe, PeriodJob,
     PickNow, Press, RecurringCap, Service, TIMER_KIND, VisitTier, confirm_and_pay, fee_at_pick,
     fix_fee_at_pick, run_pay_timer,
@@ -227,7 +227,7 @@ async fn assert_stripe_down(pool: &PgPool, outcome: ChargeOutcome, pick: u128) {
 }
 
 /// D-4196: a 401 on the confirm and on the intent read is Stripe down, not a decline.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_401_key_refusal_is_stripe_down(pool: PgPool) {
     let stripe = FakeStripe::new(vec![vendor(401)], vec![vendor(401)]);
     let outcome = pay(&pool, &stripe, 0x6231).await;
@@ -237,7 +237,7 @@ async fn a_401_key_refusal_is_stripe_down(pool: PgPool) {
 }
 
 /// D-4196: a 403 on the confirm and on the intent read is Stripe down, not a decline.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_403_key_refusal_is_stripe_down(pool: PgPool) {
     let stripe = FakeStripe::new(vec![vendor(403)], vec![vendor(403)]);
     let outcome = pay(&pool, &stripe, 0x6232).await;
@@ -247,7 +247,7 @@ async fn a_403_key_refusal_is_stripe_down(pool: PgPool) {
 
 /// D-4196: a confirm 404 reads the intent again; a 404 on our own stored `pi_` is our key or
 /// account, so Stripe down.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_confirm_404_whose_read_is_404_is_stripe_down(pool: PgPool) {
     let stripe = FakeStripe::new(vec![vendor(404)], vec![vendor(404)]);
     let outcome = pay(&pool, &stripe, 0x6233).await;
@@ -256,7 +256,7 @@ async fn a_confirm_404_whose_read_is_404_is_stripe_down(pool: PgPool) {
 }
 
 /// D-4196: a confirm 400 whose read 401s or 403s is Stripe down too.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_refused_read_after_a_400_is_stripe_down(pool: PgPool) {
     let stripe = FakeStripe::new(vec![vendor(400)], vec![vendor(403)]);
     let outcome = pay(&pool, &stripe, 0x6234).await;
@@ -264,7 +264,7 @@ async fn a_refused_read_after_a_400_is_stripe_down(pool: PgPool) {
 }
 
 /// FEE-020: a 402 still declines with the 1-business-hour card-fix deadline.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_402_still_declines(pool: PgPool) {
     let stripe = FakeStripe::new(vec![vendor(402)], vec![]);
     let outcome = pay(&pool, &stripe, 0x6235).await;
@@ -273,7 +273,7 @@ async fn a_402_still_declines(pool: PgPool) {
 }
 
 /// FEE-020: a 400 whose read answers `requires_payment_method` still declines.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_400_read_as_requires_payment_method_still_declines(pool: PgPool) {
     let stripe = FakeStripe::new(vec![vendor(400)], vec![intent("requires_payment_method")]);
     let outcome = pay(&pool, &stripe, 0x6236).await;
@@ -283,7 +283,7 @@ async fn a_400_read_as_requires_payment_method_still_declines(pool: PgPool) {
 
 /// D-4196's known limit: a restricted key that can read but not confirm is Stripe down at first,
 /// and becomes a decline, with its card-fix window, when the 4-hour release asks Stripe.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_read_only_key_becomes_a_decline_at_the_release(pool: PgPool) {
     let stripe = FakeStripe::new(vec![vendor(403)], vec![intent("requires_payment_method")]);
     let outcome = pay(&pool, &stripe, 0x6237).await;

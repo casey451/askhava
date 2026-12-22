@@ -3,7 +3,7 @@
 //! they are 90 days old, one email per person and Yes, and a rerun queues nothing twice.
 //! PostgreSQL; every ID and mailbox is fake.
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Acting, EMERGENCY_TEST_KIND, RETEST_KIND, Roles, SAMPLE_PICK_KIND, add_member, add_owner,
     create, record_alert_answer, record_pick_alert, run_retests, send_emergency_test,
     set_emergency_emails,
@@ -67,7 +67,7 @@ async fn emails(db: &mut PgConnection, kind: &str, who: Acting, since: Timestamp
 /// TD-BIZ-55 (BIZ-042, D-4361): on the daily run a 90-day-old sample-pick Yes and emergency-alert
 /// Yes each get one re-test email and an 89-day-old Yes none; a rerun queues nothing twice, and
 /// each run queues the next day's run.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_55_a_ninety_day_old_yes_gets_one_retest_email(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (old, young) = team(&mut db).await;
@@ -100,7 +100,7 @@ async fn td_biz_55_a_ninety_day_old_yes_gets_one_retest_email(pool: PgPool) {
 }
 
 /// L-2873. A pick enqueue failure leaves its Yes due, while the emergency pass commits once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn failed_pick_retries_without_repeating_emergency(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (owner, _) = team(&mut db).await;
@@ -128,9 +128,9 @@ async fn failed_pick_retries_without_repeating_emergency(pool: PgPool) {
 }
 
 /// L-2873. The pick pass waits for a pending removal, then queues only active members.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pending_removal_is_rechecked_before_pick_retest(pool: PgPool) {
-    use askhava_businesses::api::{PICK_ALERT_YES_LIFE, queue_pick_retests, remove_member};
+    use laftly_businesses::api::{PICK_ALERT_YES_LIFE, queue_pick_retests, remove_member};
 
     let mut db = pool.acquire().await.expect("conn");
     let (owner, member) = team(&mut db).await;
@@ -174,9 +174,9 @@ async fn pending_removal_is_rechecked_before_pick_retest(pool: PgPool) {
 
 /// TD-BIZ-55, D-5008, L-2774. All three Yes answers expire, but only the
 /// owner is still eligible for an emergency re-test when day 90 arrives.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn emergency_retests_require_current_confirming_members(pool: PgPool) {
-    use askhava_businesses::api::{remove_member, set_roles};
+    use laftly_businesses::api::{remove_member, set_roles};
 
     let mut db = pool.acquire().await.expect("conn");
     let (owner, former) = team(&mut db).await;

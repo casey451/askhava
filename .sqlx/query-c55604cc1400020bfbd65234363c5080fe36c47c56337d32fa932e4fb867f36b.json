@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT count(*) AS \"n!\" FROM pg_class c JOIN pg_roles r ON r.oid = c.relowner WHERE r.rolname = 'askhava_backup'",
+  "query": "SELECT count(*) AS \"n!\" FROM pg_class c JOIN pg_roles r ON r.oid = c.relowner WHERE r.rolname = 'laftly_backup'",
   "describe": {
     "columns": [
       {

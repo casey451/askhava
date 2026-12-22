@@ -1,8 +1,8 @@
 {
-  "name": "askhava-tooling",
+  "name": "laftly-tooling",
   "version": "0.1.0",
   "private": true,
-  "description": "Ask Hava TypeScript tooling: tsc --strict, eslint and Playwright for e2e and accessibility (D-453); never in the production image",
+  "description": "Laftly TypeScript tooling: tsc --strict, eslint and Playwright for e2e and accessibility (D-453); never in the production image",
   "license": "UNLICENSED",
   "type": "module",
   "engines": {

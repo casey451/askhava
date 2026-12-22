@@ -6,11 +6,11 @@
 //! The Stripe charge itself is T062's; here its `ch_…` ID is fake. T287 (D-1871): each fixture
 //! stores the fee fixed at its pick before the Confirm. All IDs and amounts are fake.
 
-use askhava_core::api::Guarded;
-use askhava_jobs::api::rules::{CheckIn, Contact, Reply};
-use askhava_jobs::api::{JobStatus, connected_reply, create, current, move_to};
-use askhava_ops::api::Actor;
-use askhava_payments::api::{
+use laftly_core::api::Guarded;
+use laftly_jobs::api::rules::{CheckIn, Contact, Reply};
+use laftly_jobs::api::{JobStatus, connected_reply, create, current, move_to};
+use laftly_ops::api::Actor;
+use laftly_payments::api::{
     AUTHORIZATION_TEXT, AUTHORIZATION_VERSION, Appended, BusinessId, CardError, ConfirmError,
     Confirmed, FeeJob, FeeMode, FeeQuote, FeeTerms, PeriodJob, PickedFee, RecurringCap, Service,
     VisitTier, accept_authorization, fee_at_pick, fix_fee_at_pick, may_confirm,
@@ -143,7 +143,7 @@ async fn ledger(pool: &PgPool) -> Vec<Row> {
 
 /// TD-FEE-04 (FEE-005, D-009): the fee is fixed from the chosen quote; flipping the AI flags on
 /// it and editing another quote afterwards leave the fee charged at Confirm unchanged.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_04_fixed_at_the_pick_from_the_chosen_quote(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     ready_business(&mut db).await;
@@ -182,7 +182,7 @@ async fn td_fee_04_fixed_at_the_pick_from_the_chosen_quote(pool: PgPool) {
 
 /// TD-FEE-05 (FEE-006, JOB-016, D-071): charged at Confirm, once; a day-3 PROBLEM reply about a
 /// final bill far above the quote closes the job and changes no ledger row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_05_problem_reply_changes_no_fee(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     ready_business(&mut db).await;
@@ -228,7 +228,7 @@ async fn td_fee_05_problem_reply_changes_no_fee(pool: PgPool) {
 /// charged fee with no charge ID, or one that is not a `ch_…` charge, is refused and writes
 /// nothing, as is a $0 fee with an ID or a proof for another business; no authorization is
 /// accepted for a business with no Stripe customer.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_05_fee_free_and_refused_entries(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let stranger = BusinessId(OTHER);

@@ -11,7 +11,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 use std::time::Duration;
 
-use askhava_core::api::{Settings, SettingsError};
+use laftly_core::api::{Settings, SettingsError};
 use secrecy::SecretString;
 
 use crate::api::{
@@ -34,12 +34,12 @@ fn pool(n: usize) -> String {
 fn pairs(env: &str, extra: &[(&str, &str)]) -> Vec<(String, String)> {
     let numbers = pool(10);
     let mut all = vec![
-        ("ASKHAVA_APP_ENV", env),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
-        ("ASKHAVA_TWILIO_ACCOUNT_SID", SID),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
-        ("ASKHAVA_TWILIO_VERIFY_SERVICE_SID", VA),
-        ("ASKHAVA_MASKED_NUMBERS", numbers.as_str()),
+        ("LAFTLY_APP_ENV", env),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_TWILIO_ACCOUNT_SID", SID),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_VERIFY_SERVICE_SID", VA),
+        ("LAFTLY_MASKED_NUMBERS", numbers.as_str()),
     ];
     all.retain(|(k, _)| !extra.iter().any(|(e, _)| e == k));
     all.extend_from_slice(extra);
@@ -65,11 +65,11 @@ fn base_urls_come_from_settings() {
     assert_eq!(dev.api_base(), "http://127.0.0.1:4010/twilio");
     let set = config(
         "ci",
-        &[("ASKHAVA_TWILIO_BASE_URL", "http://127.0.0.1:9/twilio/")],
+        &[("LAFTLY_TWILIO_BASE_URL", "http://127.0.0.1:9/twilio/")],
     )
     .unwrap();
     assert_eq!(set.api_base(), "http://127.0.0.1:9/twilio");
-    let sandbox = config("dev", &[("ASKHAVA_ADAPTER_MODE_TWILIO", "sandbox")]).unwrap();
+    let sandbox = config("dev", &[("LAFTLY_ADAPTER_MODE_TWILIO", "sandbox")]).unwrap();
     assert_eq!(sandbox.mode(), AdapterMode::Sandbox);
     assert_eq!(sandbox.verify_base(), "https://verify.twilio.com");
 }
@@ -77,15 +77,15 @@ fn base_urls_come_from_settings() {
 /// TD-SEC-13; SEC-002: `live` mode outside live, and a stand-in or sandbox mode or a stand-in URL in live, stop startup.
 #[test]
 fn mode_and_stand_in_urls_are_checked_against_the_environment() {
-    let live_mode = config("dev", &[("ASKHAVA_ADAPTER_MODE_TWILIO", "live")]);
+    let live_mode = config("dev", &[("LAFTLY_ADAPTER_MODE_TWILIO", "live")]);
     assert!(matches!(
         live_mode,
         Err(SettingsError::LiveKeyOutsideLive(_))
     ));
-    let bad = config("dev", &[("ASKHAVA_ADAPTER_MODE_TWILIO", "fake")]);
+    let bad = config("dev", &[("LAFTLY_ADAPTER_MODE_TWILIO", "fake")]);
     assert!(matches!(
         bad,
-        Err(SettingsError::Invalid("ASKHAVA_ADAPTER_MODE_TWILIO"))
+        Err(SettingsError::Invalid("LAFTLY_ADAPTER_MODE_TWILIO"))
     ));
     let live = live_settings();
     let stand_in = TwilioConfig::from_settings(&live, [mode("stand_in")]);
@@ -93,23 +93,23 @@ fn mode_and_stand_in_urls_are_checked_against_the_environment() {
     let sandbox = TwilioConfig::from_settings(&live, [mode("sandbox")]);
     assert!(matches!(
         sandbox,
-        Err(SettingsError::TestKeyInLive("ASKHAVA_ADAPTER_MODE_TWILIO"))
+        Err(SettingsError::TestKeyInLive("LAFTLY_ADAPTER_MODE_TWILIO"))
     ));
     let local = TwilioConfig::from_settings(
         &live,
         [(
-            "ASKHAVA_TWILIO_BASE_URL".to_owned(),
+            "LAFTLY_TWILIO_BASE_URL".to_owned(),
             "http://127.0.0.1:4010/twilio".to_owned(),
         )],
     );
     assert!(matches!(
         local,
-        Err(SettingsError::StandInInLive("ASKHAVA_TWILIO_BASE_URL"))
+        Err(SettingsError::StandInInLive("LAFTLY_TWILIO_BASE_URL"))
     ));
 }
 
 fn mode(value: &str) -> (String, String) {
-    ("ASKHAVA_ADAPTER_MODE_TWILIO".to_owned(), value.to_owned())
+    ("LAFTLY_ADAPTER_MODE_TWILIO".to_owned(), value.to_owned())
 }
 
 /// A valid live `Settings` with fake allow-listed identifiers (SEC-036).
@@ -119,17 +119,17 @@ fn live_settings() -> Settings {
     };
     let (test, live) = (list("testfake"), list("livefake"));
     let pairs = [
-        ("ASKHAVA_APP_ENV", "live"),
+        ("LAFTLY_APP_ENV", "live"),
         (
-            "ASKHAVA_DATABASE_URL",
+            "LAFTLY_DATABASE_URL",
             "postgres://fake@db.example.com/fake",
         ),
-        ("ASKHAVA_ALLOW_LIST_TEST", test.as_str()),
-        ("ASKHAVA_ALLOW_LIST_LIVE", live.as_str()),
-        ("ASKHAVA_TWILIO_ACCOUNT_SID", "AClivefake"),
-        ("ASKHAVA_STRIPE_ACCOUNT_ID", "acct_livefake"),
-        ("ASKHAVA_RESEND_DOMAIN", "livefake.example.com"),
-        ("ASKHAVA_STORAGE_BUCKET", "livefake"),
+        ("LAFTLY_ALLOW_LIST_TEST", test.as_str()),
+        ("LAFTLY_ALLOW_LIST_LIVE", live.as_str()),
+        ("LAFTLY_TWILIO_ACCOUNT_SID", "AClivefake"),
+        ("LAFTLY_STRIPE_ACCOUNT_ID", "acct_livefake"),
+        ("LAFTLY_RESEND_DOMAIN", "livefake.example.com"),
+        ("LAFTLY_STORAGE_BUCKET", "livefake"),
     ];
     Settings::from_pairs(pairs.map(|(k, v)| (k.to_owned(), v.to_owned()))).unwrap()
 }
@@ -140,21 +140,21 @@ fn masked_pool_is_a_fixed_list_sized_by_settings() {
     assert_eq!(crate::api::DEFAULT_POOL_SIZE, 10);
     assert_eq!(config("dev", &[]).unwrap().pool().numbers().len(), 10);
     let nine = pool(9);
-    let short = config("dev", &[("ASKHAVA_MASKED_NUMBERS", nine.as_str())]);
+    let short = config("dev", &[("LAFTLY_MASKED_NUMBERS", nine.as_str())]);
     assert!(matches!(
         short,
-        Err(SettingsError::Invalid("ASKHAVA_MASKED_NUMBERS"))
+        Err(SettingsError::Invalid("LAFTLY_MASKED_NUMBERS"))
     ));
     let sized = config(
         "dev",
         &[
-            ("ASKHAVA_MASKED_POOL_SIZE", "9"),
-            ("ASKHAVA_MASKED_NUMBERS", nine.as_str()),
+            ("LAFTLY_MASKED_POOL_SIZE", "9"),
+            ("LAFTLY_MASKED_NUMBERS", nine.as_str()),
         ],
     );
     assert_eq!(sized.unwrap().pool().numbers().len(), 9);
     let twice = format!("{},+15005550100", pool(9));
-    let dup = config("dev", &[("ASKHAVA_MASKED_NUMBERS", twice.as_str())]);
+    let dup = config("dev", &[("LAFTLY_MASKED_NUMBERS", twice.as_str())]);
     assert!(matches!(dup, Err(SettingsError::Invalid(_))));
 }
 
@@ -339,8 +339,8 @@ fn stand_in_config(port: u16) -> TwilioConfig {
     config(
         "ci",
         &[
-            ("ASKHAVA_TWILIO_BASE_URL", base.as_str()),
-            ("ASKHAVA_TWILIO_VERIFY_BASE_URL", base.as_str()),
+            ("LAFTLY_TWILIO_BASE_URL", base.as_str()),
+            ("LAFTLY_TWILIO_VERIFY_BASE_URL", base.as_str()),
         ],
     )
     .unwrap()
@@ -358,7 +358,7 @@ async fn texting_client_talks_to_the_stand_in_over_http() {
     let server = stand_in();
     let (sms, _, _) = twilio_clients(&stand_in_config(server.1)).unwrap();
     let sent = sms
-        .send_text(&key("sms.send", "outbox-1"), TO, FROM, "Ask Hava: test")
+        .send_text(&key("sms.send", "outbox-1"), TO, FROM, "Laftly: test")
         .await
         .unwrap();
     assert!(sent.sid.starts_with("SM"));
@@ -376,7 +376,7 @@ async fn texting_client_talks_to_the_stand_in_over_http() {
             &key("sms.send", "outbox-2"),
             "+15005550001",
             FROM,
-            "Ask Hava: test",
+            "Laftly: test",
         )
         .await;
     let expected = AdapterError::Vendor {
@@ -461,7 +461,7 @@ async fn unreachable_vendor_is_not_sent() {
     let port = held.local_addr().unwrap().port();
     let (sms, _, _) = twilio_clients(&stand_in_config(port)).unwrap();
     let result = sms
-        .send_text(&key("sms.send", "outbox-3"), TO, FROM, "Ask Hava: test")
+        .send_text(&key("sms.send", "outbox-3"), TO, FROM, "Laftly: test")
         .await;
     assert_eq!(result, Err(AdapterError::NotSent));
     drop(held);
@@ -475,7 +475,7 @@ async fn closed_without_answer_is_outcome_unknown() {
     let closer = std::thread::spawn(move || drop(listener.accept().unwrap()));
     let (sms, _, _) = twilio_clients(&stand_in_config(port)).unwrap();
     let result = sms
-        .send_text(&key("sms.send", "outbox-4"), TO, FROM, "Ask Hava: test")
+        .send_text(&key("sms.send", "outbox-4"), TO, FROM, "Laftly: test")
         .await;
     closer.join().unwrap();
     assert_eq!(result, Err(AdapterError::OutcomeUnknown));

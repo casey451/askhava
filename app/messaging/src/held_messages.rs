@@ -14,8 +14,8 @@
 //! are her texts not yet sent. Inbound words are not kept here (`privacy.message_body` is the
 //! owner's read). Each body has its phone numbers and emails masked (`scrub_text`, PRIV-017).
 
-use askhava_core::api::scrub_text;
-use askhava_privacy::api::{IndexPurpose, Vault, normalize_phone};
+use laftly_core::api::scrub_text;
+use laftly_privacy::api::{IndexPurpose, Vault, normalize_phone};
 use jiff::Timestamp;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -72,7 +72,7 @@ pub async fn held_words(
 mod tests {
     //! CON-035 (TD-PRIV-21): the reader agrees with `suppress`. Fake numbers only.
 
-    use askhava_privacy::api::Vault;
+    use laftly_privacy::api::Vault;
     use jiff::Timestamp;
     use secrecy::SecretString;
     use sqlx::PgPool;
@@ -83,14 +83,14 @@ mod tests {
 
     fn vault() -> Vault {
         let key = |k: &str| SecretString::from(format!("1:{k}"));
-        let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+        let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
         let (seal, index) = ("UlJS".repeat(10) + "UlI=", "YmJi".repeat(10) + "YmI=");
         Vault::new(&key(&seal), &key(&index), &url).expect("vault")
     }
 
     /// CON-035: a number `suppress` listed reads texts off, in any written shape; another reads
     /// texts on; a number that is not a US number is an error.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn the_reader_sees_what_suppress_listed(pool: PgPool) {
         let (mut db, vault) = (pool.acquire().await.expect("db"), vault());
         let now = Timestamp::from_second(1_800_000_000).expect("time");

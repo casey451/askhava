@@ -11,10 +11,10 @@
     clippy::match_wildcard_for_single_variants
 )]
 
-use askhava_businesses::api::AccountStatus;
-use askhava_jobs::api::JobStatus;
-use askhava_jobs::api::rules::Wait;
-use askhava_privacy::api::ReleaseBasis;
+use laftly_businesses::api::AccountStatus;
+use laftly_jobs::api::JobStatus;
+use laftly_jobs::api::rules::Wait;
+use laftly_privacy::api::ReleaseBasis;
 
 use crate::rules::Stage;
 use crate::settle::SettleStep;

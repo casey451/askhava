@@ -1,6 +1,6 @@
 //! CR-OWNER O02, T988, L-0674. TD-SEC-48, TD-OPS-15, SEC-006, FEE-046, FEE-028; D-4728. Fake data only.
 
-use askhava_portals::api::{
+use laftly_portals::api::{
     CookieJar, OwnerAuth, SecondFactor, bootstrap_owner, csrf_token, owner_sign_in,
 };
 use std::collections::BTreeMap;
@@ -24,7 +24,7 @@ use sqlx::PgPool;
 use totp_rs::Secret;
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const TOKEN: &str = "fake-owner-regression-token-0123456789";
 const PASSWORD: &str = "fake owner regression pass phrase";
 const VENDOR: &str = "Zelda Test Supplies";
@@ -48,7 +48,7 @@ async fn world(pool: &PgPool) -> World {
         .expect("bootstrap");
     let secret = Secret::try_from_base32(enrollment.totp_secret.expose_secret()).expect("secret");
     let code = totp_code(secret.as_bytes(), now);
-    let auth = OwnerAuth::new(HOST, "https://askhava.test").expect("auth");
+    let auth = OwnerAuth::new(HOST, "https://laftly.test").expect("auth");
     let jar = owner_sign_in(
         &mut db,
         CookieJar::new(),
@@ -118,7 +118,7 @@ fn request(method: &str, path: &str, jar: &Jar, body: String) -> Request<Body> {
 /// Test fixture or observation.
 fn expense_fields() -> String {
     let today = jiff::Zoned::now()
-        .with_time_zone(askhava_core::api::arizona())
+        .with_time_zone(laftly_core::api::arizona())
         .date();
     format!(
         "spent_on={today}&vendor={}&amount=12.50&category=Software&note=",
@@ -166,9 +166,9 @@ const EXPENSE: &str = "/owner/money/expense";
 
 /// Read the real accounting view and independent ledger and owner-audit counts.
 async fn totals(w: &World) -> (usize, i64, i64, i64) {
-    let view = askhava_payments::api::owner_money_view(
+    let view = laftly_payments::api::owner_money_view(
         &w.pool,
-        askhava_payments::api::Month::of(Timestamp::now()),
+        laftly_payments::api::Month::of(Timestamp::now()),
         0,
     )
     .await
@@ -182,7 +182,7 @@ async fn totals(w: &World) -> (usize, i64, i64, i64) {
 }
 
 /// A single real form post changes only the expense view.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o02_single_expense_changes_left_not_ledger(pool: PgPool) {
     let w = world(&pool).await;
     let before = totals(&w).await;
@@ -210,7 +210,7 @@ async fn fields(w: &World) -> String {
 }
 
 /// Dropping the first 303 and retrying the exact body must store one expense.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o02_lost_response_replay_is_idempotent(pool: PgPool) {
     let w = world(&pool).await;
     let form = fields(&w).await;
@@ -226,7 +226,7 @@ async fn o02_lost_response_replay_is_idempotent(pool: PgPool) {
 }
 
 /// Two requests from the same rendered form begin together, without sleeps.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o02_concurrent_double_submit_is_idempotent(pool: PgPool) {
     let w = world(&pool).await;
     let form = fields(&w).await;
@@ -251,7 +251,7 @@ async fn o02_concurrent_double_submit_is_idempotent(pool: PgPool) {
 }
 
 /// A completed expense needs one authenticated actor record, independent of dedupe.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o02_single_expense_has_owner_audit(pool: PgPool) {
     let w = world(&pool).await;
     let before = totals(&w).await;
@@ -260,7 +260,7 @@ async fn o02_single_expense_has_owner_audit(pool: PgPool) {
 }
 
 /// Two intentionally distinct forms may record identical purchases.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o02_distinct_forms_allow_identical_purchases(pool: PgPool) {
     let w = world(&pool).await;
     let before = totals(&w).await;
@@ -277,7 +277,7 @@ async fn o02_distinct_forms_allow_identical_purchases(pool: PgPool) {
 
 /// A11Y-031, FEE-046: no key means no write. Correcting ordinary validation
 /// errors preserves the press, and changed fields cannot spend that press again.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o02_validation_preserves_the_key_and_rejects_changes(pool: PgPool) {
     let w = world(&pool).await;
     let before = totals(&w).await;
@@ -306,8 +306,8 @@ async fn o02_validation_preserves_the_key_and_rejects_changes(pool: PgPool) {
     ] {
         assert_eq!(post(&w, EXPENSE, &changed).await.status, 400);
     }
-    let month = askhava_payments::api::Month::of(Timestamp::now());
-    let csv = askhava_payments::api::money_view_csv(&pool, month, 0)
+    let month = laftly_payments::api::Month::of(Timestamp::now());
+    let csv = laftly_payments::api::money_view_csv(&pool, month, 0)
         .await
         .expect("csv");
     assert_eq!(csv.matches(VENDOR).count(), 1);
@@ -319,7 +319,7 @@ async fn o02_validation_preserves_the_key_and_rejects_changes(pool: PgPool) {
 
 /// SEC-006: a failed audit leaves no expense or submission marker. The same
 /// form can succeed after recovery, still without an update grant.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o02_audit_failure_rolls_back_the_expense(pool: PgPool) {
     let w = world(&pool).await;
     let form = fields(&w).await;
@@ -346,17 +346,17 @@ async fn o02_audit_failure_rolls_back_the_expense(pool: PgPool) {
 
 /// SEC-006, FEE-028: scope dedupe to the authenticated owner. Exercise both
 /// insert and replay under the actual app grants.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o02_owner_scope_and_app_grants(pool: PgPool) {
-    use askhava_payments::api::{NewExpense, add_owner_expense};
+    use laftly_payments::api::{NewExpense, add_owner_expense};
     use sqlx::types::Uuid;
     let app = sqlx::postgres::PgPoolOptions::new()
-        .after_connect(|conn, _| Box::pin(askhava_integration::set_app_role(conn)))
+        .after_connect(|conn, _| Box::pin(laftly_integration::set_app_role(conn)))
         .connect_with((*pool.connect_options()).clone())
         .await
         .expect("app pool");
     let today = Timestamp::now();
-    let spent = today.to_zoned(askhava_core::api::arizona()).date();
+    let spent = today.to_zoned(laftly_core::api::arizona()).date();
     let expense = NewExpense::new(spent, VENDOR, 1250, "Software", "").expect("expense");
     let key = Uuid::new_v4();
     let mut ids = Vec::new();

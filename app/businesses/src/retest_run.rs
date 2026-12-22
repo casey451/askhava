@@ -10,7 +10,7 @@
 //! `businesses.sample_pick` and `businesses.emergency_test` tasks the queued-email drain sends.
 //! BIZ-007's after-hours suspension is not run here. No personal data is read or logged.
 
-use askhava_core::api::{HandlerError, NewTask, enqueue};
+use laftly_core::api::{HandlerError, NewTask, enqueue};
 use jiff::Timestamp;
 use jiff::tz::{TimeZone, offset};
 use serde_json::json;

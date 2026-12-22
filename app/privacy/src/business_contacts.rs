@@ -13,7 +13,7 @@
 //! is the sweep's step and [`rotate_business_batch`] runs in the rotation drill beside
 //! `rotate_batch` (PRIV-024).
 
-use askhava_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
+use laftly_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use secrecy::{ExposeSecret, SecretString};
@@ -706,7 +706,7 @@ mod tests {
     }
 
     fn vault(seal: &str, index: &str) -> Vault {
-        let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+        let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
         Vault::new(
             &SecretString::from(seal.to_owned()),
             &SecretString::from(index.to_owned()),
@@ -809,7 +809,7 @@ mod tests {
 
     /// L-0808: several pages of duplicate and movable mailboxes keep bounded candidate reads,
     /// the duplicate skip and `DuplicateAddress` report, and the move counts (PRIV-024, D-3517).
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn l0808_rotation_pages_do_not_reread_skipped_mailboxes(pool: PgPool) {
         let mut db = pool.acquire().await.expect("connection");
         let skipped_ids = seed_rotation_pages(&mut db).await;

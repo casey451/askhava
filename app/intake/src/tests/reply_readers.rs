@@ -7,9 +7,9 @@
 //! `reply_words`; [`READS`] runs one table of replies through every one of them, so an unclear
 //! reply is never read as the safe, affirmative or chosen answer anywhere. Fake words only.
 
-use askhava_ai::api::WriteSources;
-use askhava_catalog::api::question_bank;
-use askhava_privacy::api::{CommonWords, Known, NameMemory, scrub};
+use laftly_ai::api::WriteSources;
+use laftly_catalog::api::question_bank;
+use laftly_privacy::api::{CommonWords, Known, NameMemory, scrub};
 
 use crate::api::{AiTurn, BankRun, BankSettings, Given, Heard, Next};
 use crate::emergency::{

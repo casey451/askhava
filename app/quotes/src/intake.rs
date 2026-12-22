@@ -7,8 +7,8 @@
 //! D-491). [`submit_quote`] checks the business's own window and the job's status, stores the
 //! quote and schedules the every-window-ended check (`crate::handlers`).
 
-use askhava_core::api::{Clock, Guarded, SystemClock, brand};
-use askhava_licensing::api::{LicenseKind, QuotePrice, QuoteRefusal, QuoteSubmission, check_quote};
+use laftly_core::api::{Clock, Guarded, SystemClock, brand};
+use laftly_licensing::api::{LicenseKind, QuotePrice, QuoteRefusal, QuoteSubmission, check_quote};
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
 use sqlx::types::Uuid;
@@ -21,7 +21,7 @@ use crate::models::{self, QuotesError};
 /// JOB-009, JOB-011, TXT-016: moves an Open or No quotes yet job to Quotes ready with the
 /// first-quote text, inside the caller's transaction; any other status moves nothing.
 async fn first_quote(db: &mut PgConnection, job: Uuid, now: Timestamp) -> Result<(), QuotesError> {
-    askhava_jobs::api::first_quote(db, job, now)
+    laftly_jobs::api::first_quote(db, job, now)
         .await
         .map(|_| ())
         .map_err(|_| QuotesError::Job)
@@ -32,8 +32,8 @@ async fn first_quote(db: &mut PgConnection, job: Uuid, now: Timestamp) -> Result
 async fn lock_job(
     db: &mut PgConnection,
     job: Uuid,
-) -> Result<askhava_jobs::api::JobStatus, QuotesError> {
-    askhava_jobs::api::lock_for_quote_change(db, job)
+) -> Result<laftly_jobs::api::JobStatus, QuotesError> {
+    laftly_jobs::api::lock_for_quote_change(db, job)
         .await
         .map_err(|_| QuotesError::Job)
 }
@@ -390,7 +390,7 @@ pub fn parse_quote(form: QuoteForm, rules: &QuoteRules) -> Result<Quote, Bounce>
 /// folded to one space, and either view bounces (D-2334): "555\n123\n4567" is a phone number.
 /// Both read through `core`'s `unify_text`, so "٥٥٥", "＠" and "。" are "555", "@" and "." (D-7425).
 pub(crate) fn text_bounce(text: &str) -> Result<(), Bounce> {
-    let text = askhava_core::api::unify_text(text);
+    let text = laftly_core::api::unify_text(text);
     view_bounce(&text)?;
     view_bounce(&folded(&text))
 }
@@ -523,7 +523,7 @@ fn phone_shaped(run: &[Count]) -> bool {
 /// PICK-007, CARD-008, CARD-010: one view of a quote's text against the restricted list and the
 /// card gate; bounces when the gate would cut any word of it.
 fn view_bounce(text: &str) -> Result<(), Bounce> {
-    if askhava_catalog::api::restricted_match(text).is_some() {
+    if laftly_catalog::api::restricted_match(text).is_some() {
         return Err(Bounce::Restricted);
     }
     let words = |t: &str| -> Vec<String> {
@@ -755,8 +755,8 @@ pub async fn shown_quotes(db: &mut PgConnection, job: Uuid) -> Result<Vec<Uuid>,
 pub(crate) async fn lock_submission(
     tx: &mut PgConnection,
     (job, business): (Uuid, Uuid),
-) -> Result<Option<askhava_jobs::api::JobStatus>, QuotesError> {
-    if askhava_businesses::api::locked_business_has_left(tx, business)
+) -> Result<Option<laftly_jobs::api::JobStatus>, QuotesError> {
+    if laftly_businesses::api::locked_business_has_left(tx, business)
         .await
         .map_err(|_| QuotesError::Database)?
     {

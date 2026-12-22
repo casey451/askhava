@@ -5,7 +5,7 @@
 //! ledger, and the app role can neither change nor delete an expense. The Stripe reconcile
 //! (FEE-030) is untouched by this task: `reconcile.rs` and its tests are unchanged.
 
-use askhava_core::api::arizona;
+use laftly_core::api::arizona;
 use jiff::Timestamp;
 use jiff::civil::{Date, date};
 use sqlx::PgPool;
@@ -92,7 +92,7 @@ fn td_fee_29_collected_set_aside_expenses_and_left_add_up() {
 
 /// TD-FEE-29, TD-FEE-16, TD-FEE-33 (FEE-046, FEE-028, FEE-051): an expense is stored outside the
 /// ledger and listed by month; the ledger lines (processing fee included) come from the ledger.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_29_expenses_show_separately_and_never_enter_the_ledger(pool: PgPool) {
     append(&pool, EntryKind::Charge, 7_500, "ch_FakeT210a").await;
     append(&pool, EntryKind::Charge, 19_900, "ch_FakeT210b").await;
@@ -158,7 +158,7 @@ fn td_fee_29_the_monthly_csv_has_the_columns() {
 }
 
 /// TD-FEE-29 (FEE-046, R1, R2): each field is checked once, and a future date is refused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_29_bad_expenses_are_refused(pool: PgPool) {
     let day = date(2026, 10, 3);
     let bad = |d, v: &str, c, k: &str, n: &str| NewExpense::new(d, v, c, k, n).unwrap_err();
@@ -183,7 +183,7 @@ async fn td_fee_29_bad_expenses_are_refused(pool: PgPool) {
 }
 
 /// TD-FEE-16 (FEE-046, D-1495, R9): the app role can neither change nor delete an expense.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_16_the_app_role_cannot_change_an_expense(pool: PgPool) {
     let now: Timestamp = "2026-10-03T19:00:00Z".parse().unwrap();
     add_expense(&pool, &expense(date(2026, 10, 3), "Fake", 100), now)
@@ -202,10 +202,10 @@ async fn td_fee_16_the_app_role_cannot_change_an_expense(pool: PgPool) {
     assert!(denied(&delete), "DELETE was allowed");
 }
 
-/// Opens a transaction running as `askhava_app` until it ends (`SET LOCAL ROLE`, R9).
+/// Opens a transaction running as `laftly_app` until it ends (`SET LOCAL ROLE`, R9).
 async fn as_app(pool: &PgPool) -> sqlx::Transaction<'static, sqlx::Postgres> {
     let mut tx = pool.begin().await.unwrap();
-    sqlx::query!("SET LOCAL ROLE askhava_app")
+    sqlx::query!("SET LOCAL ROLE laftly_app")
         .execute(&mut *tx)
         .await
         .unwrap();

@@ -11,23 +11,23 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
     set_job_types, set_towns, welcome_sent,
 };
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::Claimed;
-use askhava_intake::api::rules::{CONSENT_TEMPLATE, Inbound, NAME_ADDRESS_TEMPLATE, Settings};
-use askhava_intake::api::{
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::Claimed;
+use laftly_intake::api::rules::{CONSENT_TEMPLATE, Inbound, NAME_ADDRESS_TEMPLATE, Settings};
+use laftly_intake::api::{
     CARD_SHOWN_TEMPLATE, CARDS_APPROVED_KIND, CARDS_OUT_TEMPLATE, CHOICE_TEMPLATE,
     COUNT_MANY_TEMPLATE, CardsOutKeys, EMERGENCY_RELEASED_KIND, HOW_SOON_TEMPLATE, Handled,
     PHOTO_ASK_TEMPLATE, RawReply, Reply, TRADE_QUESTION_TEMPLATE, TextIn, ZIP_QUESTION_TEMPLATE,
     receive_raw_reply, run_cards_approved, run_emergency_released,
 };
-use askhava_integration::set_app_role;
-use askhava_licensing::api::import_city_list;
-use askhava_ops::api::Actor;
-use askhava_privacy::api::{NewContact, Vault, store_contact};
+use laftly_integration::set_app_role;
+use laftly_licensing::api::import_city_list;
+use laftly_ops::api::Actor;
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::civil::date;
@@ -53,7 +53,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x73), &key(0x74), &url).expect("vault")
 }
 
@@ -134,7 +134,7 @@ async fn setup(pool: &PgPool) -> (PgConnection, Vec<Uuid>, Uuid) {
         business(&mut db, "Sample Fixit Two LLC").await,
     ];
     both.sort_unstable();
-    set_app_role(&mut db).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut db).await.expect("SET ROLE laftly_app");
     let new = NewContact {
         name: None,
         phone: Some(SecretString::from("+19285550173".to_owned())),
@@ -187,7 +187,7 @@ async fn count(db: &mut PgConnection, sql: &'static str) -> i64 {
 
 /// TD-INT-47 (INT-043, INT-041, INT-027, TXT-032, CARD-007, PRIV-008): the regular path, each text
 /// in the table's order; no business gets a card before SEND, then both get the card she saw.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_47_regular_from_the_first_text_to_cards_sent(pool: PgPool) {
     let (mut db, both, her) = setup(&pool).await;
     let mut texts = Vec::new();
@@ -232,7 +232,7 @@ async fn td_int_47_regular_from_the_first_text_to_cards_sent(pool: PgPool) {
 /// TD-INT-47 (INT-029, INT-027, INT-043): the urgent Emergency path. The emergency card goes to
 /// both businesses before any trade question is answered; steps 8 to 11 follow and no card review
 /// is shown, stored or approved.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_47_urgent_emergency_card_goes_before_the_trade_questions(pool: PgPool) {
     let (mut db, both, her) = setup(&pool).await;
     let mut texts = Vec::new();

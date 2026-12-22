@@ -28,10 +28,10 @@ use std::io;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use askhava_adapters::api::{AdapterError, StripeCardDetach};
-use askhava_businesses::api::{PAUSE_ASK_AFTER_DAYS, ReasonAnswer, pause_ask_due, reason_asked};
-use askhava_core::api::{Clock, Environment, Registry, Settings, SystemClock, check_base_url};
-use askhava_portals::api::{
+use laftly_adapters::api::{AdapterError, StripeCardDetach};
+use laftly_businesses::api::{PAUSE_ASK_AFTER_DAYS, ReasonAnswer, pause_ask_due, reason_asked};
+use laftly_core::api::{Clock, Environment, Registry, Settings, SystemClock, check_base_url};
+use laftly_portals::api::{
     BUSINESS_HOME_ROUTE, BUSINESS_STEP_UP_ROUTE, BusinessPrincipal, CardDetach, CookieJar,
     CsrfField, CsrfForm, DETACH_KIND, LEAVE_ROUTE, LeaveError, LeaveScreen, Need,
     PAUSE_REASON_ROUTE, SESSION_COOKIE, WebSecurity, business_principal, csrf_token, leave,
@@ -107,7 +107,7 @@ pub(crate) fn register_detach(registry: &mut Registry, detach: ServedDetach) {
 }
 
 /// BIZ-051, SEC-032: the detach from the Stripe settings `release_sink` reads: the secret key,
-/// `ASKHAVA_STRIPE_BASE_URL` (else the stand-in for `stand_in` mode outside live, else Stripe's
+/// `LAFTLY_STRIPE_BASE_URL` (else the stand-in for `stand_in` mode outside live, else Stripe's
 /// API), checked by `check_base_url`. With no key in dev or CI it is none.
 ///
 /// # Errors
@@ -128,7 +128,7 @@ where
         return match environment {
             Environment::Dev | Environment::Ci => Ok(ServedDetach::default()),
             Environment::Test | Environment::Live => {
-                Err(io::Error::other("missing ASKHAVA_STRIPE_SECRET_KEY"))
+                Err(io::Error::other("missing LAFTLY_STRIPE_SECRET_KEY"))
             }
         };
     };
@@ -361,20 +361,20 @@ mod tests {
     //! L-0032: the Stripe card detach refuses a cleartext remote base URL while accepting the
     //! local stand-in and HTTPS. Fake values only.
 
-    use askhava_core::api::Settings;
+    use laftly_core::api::Settings;
 
     use super::card_detach;
     use crate::release_sink::{STRIPE_BASE_URL, STRIPE_MODE};
 
     const TEST_LIST: &str =
-        "twilio:ACtestfake01,stripe:acct_testfake,resend:test.example.com,bucket:askhava-test";
+        "twilio:ACtestfake01,stripe:acct_testfake,resend:test.example.com,bucket:laftly-test";
 
     fn pairs(environment: &str, extra: &[(&str, &str)]) -> Vec<(String, String)> {
-        let list = [("ASKHAVA_ALLOW_LIST_TEST", TEST_LIST)];
+        let list = [("LAFTLY_ALLOW_LIST_TEST", TEST_LIST)];
         let base = [
-            ("ASKHAVA_APP_ENV", environment),
-            ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
-            ("ASKHAVA_STRIPE_SECRET_KEY", "sk_test_fake_l0032"),
+            ("LAFTLY_APP_ENV", environment),
+            ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
+            ("LAFTLY_STRIPE_SECRET_KEY", "sk_test_fake_l0032"),
         ];
         let list: &[(&str, &str)] = if environment == "test" { &list } else { &[] };
         base.iter()

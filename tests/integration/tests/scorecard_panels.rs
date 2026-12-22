@@ -4,9 +4,9 @@
 //! four daily counts, opens its alert above 5% deferrals and not at 5%, writes no alert itself and
 //! is gone before the first send and after six weeks; each OPS-047 figure comes from its rows.
 
-use askhava_messaging::api::WINDOW_DAYS;
-use askhava_ops::api::{NotAFit, NotAFitReason, record_not_a_fit};
-use askhava_portals::api::{BusinessQuotes, email_panel, trade_figures};
+use laftly_messaging::api::WINDOW_DAYS;
+use laftly_ops::api::{NotAFit, NotAFitReason, record_not_a_fit};
+use laftly_portals::api::{BusinessQuotes, email_panel, trade_figures};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use sqlx::types::Uuid;
@@ -66,7 +66,7 @@ async fn alerts(db: &mut PgConnection) -> i64 {
 /// TD-OPS-21 (OPS-046): the panel's four daily counts from planted rows; exactly 5% deferrals
 /// leave the alert closed, 6% open it; the panel raises nothing itself; no panel before the first
 /// send or after the six weeks.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_21_the_email_panel_shows_four_daily_counts_and_alerts_above_five_percent(
     pool: PgPool,
 ) {
@@ -260,7 +260,7 @@ async fn plant_quotes_and_picks(db: &mut PgConnection) {
 /// are left out (a business's in-window pick in another trade too), not-a-fit answers count for
 /// the window's whole Arizona month (one after the window but in its month counts, one in the month
 /// before does not), and a pushed trade with no job has empty figures.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_21_each_ops_047_figure_comes_from_planted_rows(pool: PgPool) {
     let db = &mut *pool.acquire().await.expect("conn");
     plant_quotes_and_picks(db).await;
@@ -325,7 +325,7 @@ async fn td_ops_21_each_ops_047_figure_comes_from_planted_rows(pool: PgPool) {
 /// TD-OPS-21 (OPS-047): a window ending exactly at Arizona midnight on the 1st (all of October)
 /// counts the not-a-fit answers of the closing month only, read at `to`'s last second: an answer
 /// on October 31 counts, one on November 1 does not.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_21_a_month_window_counts_not_a_fit_in_the_closing_month(pool: PgPool) {
     let db = &mut *pool.acquire().await.expect("conn");
     card(db, 21, "plumbing", 11).await;
@@ -355,7 +355,7 @@ fn quotes_per_pick_rounds_half_up_in_tenths() {
 
 /// L-0542: one pick read even with many quoting businesses. Repeated picks count,
 /// the right boundary is excluded and only businesses with in-window quotes appear.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn trade_pick_read_is_constant_across_businesses(pool: PgPool) {
     let db = &mut *pool.acquire().await.expect("conn");
     card(db, 21, "plumbing", 10).await;

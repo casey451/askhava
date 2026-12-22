@@ -126,7 +126,7 @@ export key (PRIV-024).
    `age -d -i <escrowed key file> -o <plain dump file> <export object>`.
 5. Run `scripts/bootstrap_roles.sql` against the new database, then make
    sure the operator shell's `VAULT_KEY` and `VAULT_INDEX_KEY` match the
-   export (step 6) and set `ASKHAVA_MIGRATION_DATABASE_URL` to the fresh
+   export (step 6) and set `LAFTLY_MIGRATION_DATABASE_URL` to the fresh
    database's URL.
 6. Restoring an export older than a rotation: put v1 back on the host
    lists, on both `VAULT_KEY` and `VAULT_INDEX_KEY`, before starting the
@@ -178,12 +178,12 @@ paper copy is the only recovery copy of `VAULT_KEY`.
 | the export key | Casey | off the host | paper | exposure; yearly |
 | vendor keys | Casey | sealed host var | paper | exposure; staff change |
 
-- `ID_SECRET` is the host variable `ASKHAVA_ID_SECRET`.
+- `ID_SECRET` is the host variable `LAFTLY_ID_SECRET`.
 - The photo-link key has no variable of its own: photos are sealed under
   the `VAULT_KEY` versions and a link is a random token kept only as a hash,
   so it moves with `VAULT_KEY` (the photos batch of `server rotate-keys`).
 - The export key: the host holds only the public recipient
-  (`ASKHAVA_EXPORT_RECIPIENT`); the private half never sits on the host.
+  (`LAFTLY_EXPORT_RECIPIENT`); the private half never sits on the host.
 - Vendor keys: Twilio, Stripe, the email provider, the storage write key.
 - Vault encryption is AES-256-GCM with a random 96-bit nonce from the OS and
   the key version in the associated data. Blind-index keys are derived per

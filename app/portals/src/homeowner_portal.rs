@@ -22,10 +22,10 @@
 use std::fmt;
 
 use askama::Template;
-use askhava_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
-use askhava_messaging::api::{RevokeChannel, suppress, texts_on};
-use askhava_picks::api::rules::parse_code;
-use askhava_privacy::api::{
+use laftly_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_messaging::api::{RevokeChannel, suppress, texts_on};
+use laftly_picks::api::rules::parse_code;
+use laftly_privacy::api::{
     Field, HomeownerSessionProof, UsPhone, Vault, VaultError, find_by_phone, read_own_contact,
 };
 use axum_extra::extract::cookie::CookieJar;
@@ -70,13 +70,13 @@ impl OnFile {
     /// PRIV-021, SEC-046: reads the number on file of the contact `proof` names, and nothing else.
     ///
     /// # Errors
-    /// `None` when the contact has no phone; a [`askhava_privacy::api::VaultError`] when the read
+    /// `None` when the contact has no phone; a [`laftly_privacy::api::VaultError`] when the read
     /// is refused or fails.
     pub async fn read(
         db: &mut PgConnection,
         vault: &Vault,
         proof: &HomeownerSessionProof,
-    ) -> Result<Option<Self>, askhava_privacy::api::VaultError> {
+    ) -> Result<Option<Self>, laftly_privacy::api::VaultError> {
         let own = read_own_contact(db, vault, proof, &[Field::Phone]).await?;
         Ok(own.phone.map(|phone| Self {
             contact: own.id,
@@ -397,8 +397,8 @@ mod tests {
     //! TD-PRIV-05, TD-CON-28, TD-A11Y-02, TD-SEC-25 (homeowner sign-in): the pages, the switch
     //! and the code-gated sign-in. Fake data only.
 
-    use askhava_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
-    use askhava_privacy::api::{NewContact, UsPhone, Vault, store_contact};
+    use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
+    use laftly_privacy::api::{NewContact, UsPhone, Vault, store_contact};
     use axum_extra::extract::cookie::CookieJar;
     use jiff::Timestamp;
     use secrecy::SecretString;
@@ -432,7 +432,7 @@ mod tests {
 
     fn vault() -> Vault {
         let key = |k: &str| SecretString::from(format!("1:{k}"));
-        let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+        let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
         let (seal, index) = ("UlJS".repeat(10) + "UlI=", "YmJi".repeat(10) + "YmI=");
         Vault::new(&key(&seal), &key(&index), &url).expect("vault")
     }
@@ -544,7 +544,7 @@ mod tests {
     }
 
     /// TD-CON-28 (CON-035): the switch lists her number at once, once.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn texts_off_lists_the_number_at_once(pool: PgPool) {
         let (mut db, vault) = (pool.acquire().await.expect("db"), vault());
         let phone = Some(SecretString::from(PHONE.to_owned()));
@@ -561,7 +561,7 @@ mod tests {
 
     /// SEC-008, SEC-055: only the right code, after a sign-in send, signs her in, to her own
     /// contact in the homeowner realm.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn only_the_right_code_signs_her_in(pool: PgPool) {
         let (mut db, vault) = (pool.acquire().await.expect("db"), vault());
         let phone = Some(SecretString::from(PHONE.to_owned()));

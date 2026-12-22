@@ -11,4 +11,4 @@ CREATE TABLE jobs.job_question_set (
     category text NOT NULL CHECK (char_length(category) BETWEEN 1 AND 100),
     version bigint NOT NULL CHECK (version BETWEEN 1 AND 4_294_967_295)
 );
-REVOKE UPDATE, DELETE, TRUNCATE ON jobs.job_question_set FROM askhava_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON jobs.job_question_set FROM laftly_app;

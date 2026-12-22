@@ -13,15 +13,15 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use askhava_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
-use askhava_core::api::Guarded;
-use askhava_integration::set_app_role;
-use askhava_jobs::api::{JobStatus, move_to};
-use askhava_messaging::api::Language;
-use askhava_ops::api::Actor;
-use askhava_payments::api::{Contact, EmailCheck};
-use askhava_picks::api::rules::PickStatus;
-use askhava_picks::api::{ReleasedPick, claim_still_open, fraud_warning, no_call_at_72_hours};
+use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
+use laftly_core::api::Guarded;
+use laftly_integration::set_app_role;
+use laftly_jobs::api::{JobStatus, move_to};
+use laftly_messaging::api::Language;
+use laftly_ops::api::Actor;
+use laftly_payments::api::{Contact, EmailCheck};
+use laftly_picks::api::rules::PickStatus;
+use laftly_picks::api::{ReleasedPick, claim_still_open, fraud_warning, no_call_at_72_hours};
 use jiff::Timestamp;
 use jiff::civil::date;
 use jiff_sqlx::ToSqlx;
@@ -90,7 +90,7 @@ fn az(day: i8, hour: i8) -> Timestamp {
 async fn seeded(pool: &PgPool, status: JobStatus, intent: &str) -> ReleasedPick<'static> {
     let at = az(1, 9);
     let mut db = pool.acquire().await.expect("conn");
-    let job = askhava_jobs::api::create(&mut db, at, false, Actor::System)
+    let job = laftly_jobs::api::create(&mut db, at, false, Actor::System)
         .await
         .expect("job");
     let path = [
@@ -123,7 +123,7 @@ async fn seeded(pool: &PgPool, status: JobStatus, intent: &str) -> ReleasedPick<
             .await
             .expect("seed");
     }
-    let job_number = askhava_jobs::api::job_number(&mut db, job)
+    let job_number = laftly_jobs::api::job_number(&mut db, job)
         .await
         .expect("number");
     ReleasedPick {
@@ -178,7 +178,7 @@ async fn wait_for_lock_waiter<T>(pool: &PgPool, racer: &tokio::task::JoinHandle<
 
 /// TD-PICK-59 (a) (PICK-022, FEE-052, D-2627): the claim locks the pick and holds its release row
 /// open; the fraud path waits on the lock, then finds the row: no hold, no refund asked for.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_59_a_fraud_warning_waits_for_a_claim_and_refunds_nothing(pool: PgPool) {
     let case = seeded(&pool, JobStatus::Connected, "pi_FakeT355a").await;
     let mut claim = pool.begin().await.expect("claim tx");
@@ -212,7 +212,7 @@ async fn td_pick_59_a_fraud_warning_waits_for_a_claim_and_refunds_nothing(pool: 
 /// Connected, the fraud path commits its hold first (its refund failing here, so the pick stays
 /// paid); the claim then refuses with nothing written; the next warning refunds once, ends the
 /// pick and returns the job to Quotes ready; the hold is append-only for the app role.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_59_b_a_committed_hold_refuses_the_claim_and_refunds_once(pool: PgPool) {
     let secret = SecretString::from(SECRET.to_owned());
     let (down, up) = (FakeStripe::new(false), FakeStripe::new(true));
@@ -242,12 +242,12 @@ async fn td_pick_59_b_a_committed_hold_refuses_the_claim_and_refunds_once(pool: 
     );
     assert_eq!(pick_status(&pool, case.pick).await, "fraud_refunded");
     let mut db = pool.acquire().await.expect("conn");
-    let job = askhava_jobs::api::current(&mut db, case.job)
+    let job = laftly_jobs::api::current(&mut db, case.job)
         .await
         .expect("job");
     assert_eq!(job.status.code(), "quotes_ready");
     let mut app = pool.acquire().await.expect("conn");
-    set_app_role(&mut app).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut app).await.expect("SET ROLE laftly_app");
     for sql in [
         "UPDATE picks.fraud_hold SET held_at = now() WHERE pick_id = $1",
         "DELETE FROM picks.fraud_hold WHERE pick_id = $1",
@@ -260,7 +260,7 @@ async fn td_pick_59_b_a_committed_hold_refuses_the_claim_and_refunds_once(pool: 
 /// TD-PICK-59 (c) (PICK-022, FEE-052, D-3118): the 72-hour no-show still ends a released, paid
 /// pick (and the claim then refuses it); a plain claim is open; a released pick's warning, or a
 /// caller's `true` with no release row, holds and refunds nothing; a plain fraud end refunds once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_59_c_the_no_show_and_the_plain_paths_behave_as_before(pool: PgPool) {
     let secret = SecretString::from(SECRET.to_owned());
     let up = FakeStripe::new(true);

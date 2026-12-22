@@ -20,9 +20,9 @@
 
 use std::future::Future;
 
-use askhava_core::api::{NewTask, enqueue};
-use askhava_messaging::api::{OutboxError, sender_drop_held, sender_hold, sender_remove};
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
+use laftly_core::api::{NewTask, enqueue};
+use laftly_messaging::api::{OutboxError, sender_drop_held, sender_hold, sender_remove};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use secrecy::{ExposeSecret, SecretString};

@@ -6,16 +6,16 @@
 //! a text) and enqueues the CON-028 event once. The line by email is TD-TXT-05's (T094) and on the
 //! quote page TD-PICK-38's (T052).
 
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
     JobStart, OPTED_OUT_LIVE_KIND, Opened, TextIn, begin_job, on_opt_out, paused_by_homeowner,
     receive_text,
 };
-use askhava_jobs::api::current;
-use askhava_messaging::api::{
+use laftly_jobs::api::current;
+use laftly_messaging::api::{
     CONFIRMATION_TEMPLATE, InboundText, Outcome, ProviderKeyword, Relation, on_inbound_text,
 };
-use askhava_privacy::api::Vault;
+use laftly_privacy::api::Vault;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
@@ -32,7 +32,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x53), &key(0x63), &url).expect("vault")
 }
 
@@ -87,7 +87,7 @@ async fn pause_audits(db: &mut Db, id: Uuid) -> i64 {
 /// TD-CON-21 (CON-028, CON-012, JOB-020, CON-029): STOP or bare CANCEL from a number with a live
 /// job gets only the bare confirmation text; the job keeps its status, no "still open" line is
 /// texted, and the CON-028 event is enqueued once per opt-out text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_21_stop_with_a_live_job_gets_the_bare_confirmation_only(mut db: Db) {
     for (n, word) in [(1_u128, "STOP"), (2, "cancel")] {
         let her = Uuid::from_u128(0x2_1000 + n);

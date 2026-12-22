@@ -16,14 +16,14 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_core::api::MIGRATOR;
-use askhava_portals::api::{
+use laftly_core::api::MIGRATOR;
+use laftly_portals::api::{
     CookieJar, OwnerAuth, Realm, SecondFactor, bootstrap_owner, csrf_token, owner_principal,
     owner_sign_in, start_session,
 };
-use askhava_server::request_timeout::RequestTimeout;
-use askhava_server::static_files::StaticRoot;
-use askhava_server::{Hooks, RouterParts, build_router};
+use laftly_server::request_timeout::RequestTimeout;
+use laftly_server::static_files::StaticRoot;
+use laftly_server::{Hooks, RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -41,7 +41,7 @@ use tower::ServiceExt;
 mod clear_hour;
 use clear_hour::clear_of_the_hour;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 /// A fake bootstrap token (32 or more characters) and a fake pass phrase (15 or more, not breached).
 const TOKEN: &str = "fake-t303-bootstrap-token-0123456789";
 const PASSWORD: &str = "fake t303 owner pass phrase";
@@ -219,7 +219,7 @@ async fn sign_in(w: &World, jar: &Jar, (password, code): (&str, &str), ip: u8) -
 async fn owner_at(w: &World, at: Timestamp) -> Jar {
     let mut db = w.pool.acquire().await.expect("db");
     let code = totp_code(&w.secret, at);
-    let auth = OwnerAuth::new("askhava.test", "https://askhava.test").expect("party");
+    let auth = OwnerAuth::new("laftly.test", "https://laftly.test").expect("party");
     let factor = (PASSWORD, SecondFactor::Totp(&code));
     let jar = owner_sign_in(&mut db, CookieJar::new(), factor, &auth, at).await;
     own_jar(&jar.expect("owner signed in"))
@@ -344,7 +344,7 @@ async fn td_sec_46_password_and_code_sign_in_step_up_and_sign_out(pool: PgPool) 
             "{case}"
         );
         assert!(
-            !reply.set.contains_key("__Host-askhava-session"),
+            !reply.set.contains_key("__Host-laftly-session"),
             "{case}: no session"
         );
     }
@@ -379,7 +379,7 @@ async fn td_sec_46_password_and_code_sign_in_step_up_and_sign_out(pool: PgPool) 
         out.no_store
             && out
                 .set
-                .get("__Host-askhava-session")
+                .get("__Host-laftly-session")
                 .is_some_and(String::is_empty)
     );
     refused(&get(&w, STEP_UP, &owner).await, "the signed-out cookie");
@@ -507,8 +507,8 @@ async fn td_sec_46_passkey_routes(pool: PgPool) {
     );
     let signed = post(&w, SIGN_IN, &jar, &fake, 6).await;
     assert_eq!(signed.status, 401, "a fake assertion signs no one in");
-    assert!(!signed.set.contains_key("__Host-askhava-session"));
-    let root = std::env::temp_dir().join(format!("askhava-t303-{}", std::process::id()));
+    assert!(!signed.set.contains_key("__Host-laftly-session"));
+    let root = std::env::temp_dir().join(format!("laftly-t303-{}", std::process::id()));
     std::fs::create_dir_all(root.join("portals")).expect("folder");
     std::fs::write(
         root.join("portals").join("passkey.js"),
@@ -550,7 +550,7 @@ async fn td_sec_46_password_tries_past_the_limit_are_refused_first(pool: PgPool)
     let code = totp_code(&w.secret, Timestamp::now());
     let limited = sign_in(&w, &jar, (PASSWORD, &code), 7).await;
     assert_eq!(limited.status, 401, "refused past the limit");
-    assert!(!limited.set.contains_key("__Host-askhava-session"));
+    assert!(!limited.set.contains_key("__Host-laftly-session"));
     assert_eq!(
         events(&w, "auth_failed", SIGN_IN),
         5,
@@ -583,7 +583,7 @@ async fn degraded_world(pool: &PgPool) -> World {
     let enrolment = bootstrap_owner(&mut db, Some(TOKEN), PASSWORD, Timestamp::now()).await;
     let base32 = enrolment.expect("bootstrap").totp_secret;
     let secret = Secret::try_from_base32(base32.expose_secret()).expect("base32");
-    let app = askhava_server::owner_signin::routes_for_domain(pool.clone(), "127.0.0.1");
+    let app = laftly_server::owner_signin::routes_for_domain(pool.clone(), "127.0.0.1");
     let events = Events::default();
     let guard = tracing::subscriber::set_default(events.clone());
     World {
@@ -640,5 +640,5 @@ async fn l0157_a_bad_relying_party_domain_keeps_sign_out_and_password(pool: PgPo
     let answer = post(&w, SIGN_IN, &jar, &fake, 10).await;
     assert_eq!(answer.status, 503, "the passkey answer is unavailable");
     assert!(answer.no_store);
-    assert!(!answer.set.contains_key("__Host-askhava-session"));
+    assert!(!answer.set.contains_key("__Host-laftly-session"));
 }

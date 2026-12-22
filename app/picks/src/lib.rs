@@ -1,4 +1,4 @@
-//! Picks (`askhava-picks`, layer 6): the homeowner's pick and everything after it
+//! Picks (`laftly-picks`, layer 6): the homeowner's pick and everything after it
 //! (docs/architecture.md section 3).
 //!
 //! T054 built the page pick's 6-digit Verify code (10 minutes, 5 tries, a 15-minute cooldown, the

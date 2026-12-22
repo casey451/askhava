@@ -2,7 +2,7 @@
 //! BIZ-048; D-191, D-312, D-344, D-374, D-491, D-492).
 //!
 //! [`consent_box`] is the unticked E-SIGN box: its wording names each channel it covers and says
-//! Ask Hava never places recorded or automated calls; [`record_consent`] stores one row per
+//! Laftly never places recorded or automated calls; [`record_consent`] stores one row per
 //! channel with the wording version and time (a text row also names the phone), and refuses an
 //! unticked box. A phone gets texts only after a current member ticked the text box for that
 //! phone's current number ([`may_text`]; a number change raises the phone's number version, so an
@@ -17,9 +17,9 @@
 //! honored at once by [`may_recruit`]. No contact value is stored here, only opaque IDs and keyed
 //! digests (PRIV-001).
 
-use askhava_core::api::{NewTask, brand, enqueue};
-use askhava_messaging::api::{FROM, MailboxKind, PostalAddress, detect_opt_out, keyword};
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
+use laftly_core::api::{NewTask, brand, enqueue};
+use laftly_messaging::api::{FROM, MailboxKind, PostalAddress, detect_opt_out, keyword};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use serde_json::json;
@@ -109,7 +109,7 @@ pub enum ConsentError {
     /// A recruiting email's subject is empty or looks like a reply or a notice.
     #[error("the recruiting subject is not honest")]
     Subject,
-    /// The stop link is not an askhava.com link, or the postal address is not a mailbox.
+    /// The stop link is not an laftly.com link, or the postal address is not a mailbox.
     #[error("the recruiting footer is not valid")]
     Footer,
     /// The digest is not 64 lowercase hex characters.
@@ -557,7 +557,7 @@ pub struct RecruitingEmail {
 }
 
 /// BIZ-048, D-374, D-492: builds a recruiting email: an honest subject (not empty, not a reply,
-/// forward or job notice), the advertisement line first, the stop link and Ask Hava LLC's postal
+/// forward or job notice), the advertisement line first, the stop link and Laftly LLC's postal
 /// mailbox last.
 ///
 /// # Errors

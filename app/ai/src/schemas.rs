@@ -12,8 +12,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use askhava_catalog::api::restricted_match;
-use askhava_core::api::{is_top_label, visible_text};
+use laftly_catalog::api::restricted_match;
+use laftly_core::api::{is_top_label, visible_text};
 use serde::Deserialize;
 use serde_json::Value;
 #[cfg(test)]

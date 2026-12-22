@@ -12,15 +12,15 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, EvidenceState, IdempotencyKey, ThreeDs};
-use askhava_core::api::{Lease, ManualClock, Registry, WorkerId, claim};
-use askhava_ops::api::Actor;
-use askhava_payments::api::{
+use laftly_adapters::api::{AdapterError, EvidenceState, IdempotencyKey, ThreeDs};
+use laftly_core::api::{Lease, ManualClock, Registry, WorkerId, claim};
+use laftly_ops::api::Actor;
+use laftly_payments::api::{
     DISPUTE_OPENED_KIND, DisputeOpened, DisputeStripe, MoneyEventError, SUBMIT_KIND, ThreeDsStripe,
     mark_auto_submit, record_dispute, record_owner_submission, run_dispute_submit,
 };
-use askhava_picks::api::{StepParts, run_dispute_opened};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
+use laftly_picks::api::{StepParts, run_dispute_opened};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
@@ -112,7 +112,7 @@ const SEED_RELEASE: &str = "INSERT INTO picks.release (pick_id, job_id, business
 
 /// A fake business and a fake vault contact (a fresh 555 number), and the case's number.
 async fn people(db: &mut sqlx::PgConnection, seeded: Timestamp) -> (Uuid, Uuid, usize) {
-    let business = askhava_businesses::api::create(db, false, seeded)
+    let business = laftly_businesses::api::create(db, false, seeded)
         .await
         .expect("business");
     let n = NEXT.fetch_add(1, Ordering::Relaxed);
@@ -132,7 +132,7 @@ async fn charged(pool: &PgPool, released: bool) -> Case {
     let seeded = at(-2 * DAY);
     let mut db = pool.acquire().await.expect("conn");
     let (business, contact, n) = people(&mut db, seeded).await;
-    let job = askhava_jobs::api::create(&mut db, seeded, false, Actor::System)
+    let job = laftly_jobs::api::create(&mut db, seeded, false, Actor::System)
         .await
         .expect("job");
     let pick: Uuid = sqlx::query_scalar(SEED_PICK)
@@ -304,7 +304,7 @@ async fn heal(pool: &PgPool) {
 
 /// TD-FEE-51: a failure after the mark and before its submit task, inside a caller's transaction,
 /// leaves no mark and keeps the caller's transaction; the retry marks and queues once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_51_a_failed_submit_task_leaves_no_mark(pool: PgPool) {
     let case = disputed(&pool, true).await;
     inject(&pool, SUBMIT_KIND).await;
@@ -340,7 +340,7 @@ async fn td_fee_51_a_failed_submit_task_leaves_no_mark(pool: PgPool) {
 
 /// TD-FEE-51: a failure after `submitted_at` and before the countering fee leaves neither; the
 /// retry records the fee once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_51_a_failed_fee_leaves_no_submission(pool: PgPool) {
     let case = disputed(&pool, true).await;
     inject(&pool, "countering-fee").await;
@@ -368,7 +368,7 @@ async fn td_fee_51_a_failed_fee_leaves_no_submission(pool: PgPool) {
 
 /// TD-FEE-51: a new dispute queues its two checks (now and at due less 2 days) in its own
 /// transaction: a failed check insert records no dispute, and a repeated event queues none.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_51_a_new_dispute_queues_its_checks_once(pool: PgPool) {
     let case = charged(&pool, true).await;
     inject(&pool, DISPUTE_OPENED_KIND).await;
@@ -393,7 +393,7 @@ async fn td_fee_51_a_new_dispute_queues_its_checks_once(pool: PgPool) {
 
 /// TD-FEE-51: through the worker, a released dispute with a business call attempt is marked at
 /// once and its evidence sent, with one countering fee, 2 days before the due date.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_51_a_released_called_dispute_is_sent_two_days_before_due(pool: PgPool) {
     let (parts, sender) = (parts(None), Arc::new(FakeStripe::default()));
     let case = disputed(&pool, true).await;
@@ -411,7 +411,7 @@ async fn td_fee_51_a_released_called_dispute_is_sent_two_days_before_due(pool: P
 /// TD-FEE-51, D-3118: a released dispute with no call attempt is marked only when its stored
 /// 3-D Secure result is authenticated (read from Stripe once); not authenticated, or unknown with
 /// no Stripe client, it waits for Casey.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_51_no_call_needs_an_authenticated_payment(pool: PgPool) {
     let sender = Arc::new(FakeStripe::default());
     let answers = [
@@ -436,7 +436,7 @@ async fn td_fee_51_no_call_needs_an_authenticated_payment(pool: PgPool) {
 }
 
 /// TD-FEE-51: an unreleased dispute is never marked, even with an authenticated payment.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_51_an_unreleased_dispute_waits_for_casey(pool: PgPool) {
     let (parts, sender) = (
         parts(Some(ThreeDs::Authenticated)),
@@ -451,7 +451,7 @@ async fn td_fee_51_an_unreleased_dispute_waits_for_casey(pool: PgPool) {
 
 /// TD-FEE-51: a business call first logged after the dispute opened is counted by the run at the
 /// due date less 2 days, which marks the dispute and sends its evidence then.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_51_a_later_call_counts_at_due_less_two_days(pool: PgPool) {
     let (parts, sender) = (
         parts(Some(ThreeDs::NotAuthenticated)),
@@ -468,7 +468,7 @@ async fn td_fee_51_a_later_call_counts_at_due_less_two_days(pool: PgPool) {
 
 /// TD-FEE-51, D-229: Casey's own submission records the countering fee once, and the marked
 /// dispute's submit task then sends nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_51_caseys_submission_stops_the_auto_submit(pool: PgPool) {
     let (parts, sender) = (parts(None), Arc::new(FakeStripe::default()));
     let case = disputed(&pool, true).await;
@@ -490,7 +490,7 @@ async fn td_fee_51_caseys_submission_stops_the_auto_submit(pool: PgPool) {
 
 /// L-0644: a submission made directly at Stripe has no local actor. Record the fee once
 /// without claiming that Casey pressed the portal button or posting a second evidence pack.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn prior_stripe_submission_is_reconciled_without_posting(pool: PgPool) {
     let sender = Arc::new(FakeStripe {
         evidence: Some(EvidenceState::Submitted),

@@ -20,16 +20,16 @@
 use std::future::Future;
 use std::sync::Arc;
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     BusinessesError, OpenCardsTime, TeamMember, away_until, business, busy_until, members,
 };
-use askhava_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue};
-use askhava_jobs::api::job_number;
-use askhava_messaging::api::{
+use laftly_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue};
+use laftly_jobs::api::job_number;
+use laftly_messaging::api::{
     Audience, DigestFacts, EmailClass, Language, MIN_LEFT, NewEmail, Notice, OnDomain,
     PostalAddress, Recipient, digest_goes, listable, queue_email, slot_due,
 };
-use askhava_quotes::api::{OpenCardFacts, card_businesses, open_cards};
+use laftly_quotes::api::{OpenCardFacts, card_businesses, open_cards};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use secrecy::{ExposeSecret, SecretString};

@@ -5,7 +5,7 @@
 
 pub(super) fn with_terms(mut fields: String) -> String {
     let text = include_str!("../../../../docs/legal/business-terms.md");
-    let hash = askhava_core::api::sha256_hex(text);
+    let hash = laftly_core::api::sha256_hex(text);
     fields.push_str("&terms_hash=");
     fields.push_str(&hash);
     fields

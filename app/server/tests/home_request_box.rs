@@ -11,18 +11,18 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
-use askhava_businesses::api::homeowner_texting_number;
-use askhava_core::api::MIGRATOR;
-use askhava_intake::api::rules::Settings as IntakeSettings;
-use askhava_intake::api::{
+use laftly_businesses::api::homeowner_texting_number;
+use laftly_core::api::MIGRATOR;
+use laftly_intake::api::rules::Settings as IntakeSettings;
+use laftly_intake::api::{
     ChatError, ChatSettings, Checked, CodeStep, IntakeError, chat_contact, check_code,
     check_code_replay, page_warned, send_code, start_chat,
 };
-use askhava_messaging::api::{Audience, Language, SendingNumber, switch_off, switch_on};
-use askhava_ops::api::STREAM_KIND;
-use askhava_privacy::api::Vault;
-use askhava_server::{RouterParts, build_router, chat_codes::with_live_texting};
-use askhava_site::api::{SitePages, WORDS_MAX_CHARS};
+use laftly_messaging::api::{Audience, Language, SendingNumber, switch_off, switch_on};
+use laftly_ops::api::STREAM_KIND;
+use laftly_privacy::api::Vault;
+use laftly_server::{RouterParts, build_router, chat_codes::with_live_texting};
+use laftly_site::api::{SitePages, WORDS_MAX_CHARS};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -36,8 +36,8 @@ use sqlx::postgres::PgConnection;
 use sqlx::types::Uuid;
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
-const PRE: &str = "__Host-askhava-pre";
+const HOST: &str = "laftly.test";
+const PRE: &str = "__Host-laftly-pre";
 /// Fake job words with no name, number or address, and a marker no log line may hold.
 const MARKER: &str = "fake-marker-t593 the pool pump hums but no water moves";
 /// The three paths that answer with the home page (WEB-012).
@@ -226,7 +226,7 @@ async fn t593_hero_post_stores_nothing_and_fills_the_chat_box(pool: PgPool) {
     );
     assert_eq!(chat_box(&reply.text), planted);
     assert!(!reply.text.contains("<script>alert"), "the script is text");
-    let brand = askhava_core::api::brand().display_name();
+    let brand = laftly_core::api::brand().display_name();
     let age = reply
         .text
         .find(&format!("You must be 18 or older to use {brand}."));
@@ -446,7 +446,7 @@ async fn t593_home_paths_are_no_store_and_hold_the_copy(pool: PgPool) {
     for (head, copy) in lines {
         assert!(text.contains(&copy), "{head}: {copy}");
     }
-    let markets = askhava_catalog::api::markets().expect("markets");
+    let markets = laftly_catalog::api::markets().expect("markets");
     let market = markets.markets().first().expect("one market");
     let state = market.state_name.as_deref().expect("state_name");
     let kicker = format!("<p class=\"kicker\">{}, {state}</p>", market.name);
@@ -552,7 +552,7 @@ impl CodeStep for FlipCode {
 
 fn fake_vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x36), &key(0x63), &url).expect("fake vault")
 }
 

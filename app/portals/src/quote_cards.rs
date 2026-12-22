@@ -14,13 +14,13 @@
 //! does not match drops the city-license line (D-3646). No homeowner detail and no business phone
 //! or address is read here (PICK-010).
 
-use askhava_businesses::api::{Insurance, Known, business_names, holding, public_names};
-use askhava_jobs::api::job_facts;
-use askhava_licensing::api::{
+use laftly_businesses::api::{Insurance, Known, business_names, holding, public_names};
+use laftly_jobs::api::job_facts;
+use laftly_licensing::api::{
     Agency, CardFacts, CardLanguage, CardLine, CityRecord, HANDYMAN_CARD_LINE, Issuer,
     LicenseFacts, card_facts, licensed_lines, no_license_lines,
 };
-use askhava_quotes::api::{CardSource, shown_card, stored_facts};
+use laftly_quotes::api::{CardSource, shown_card, stored_facts};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -128,7 +128,7 @@ async fn license_lines(
             let parts = holding(db, business, Known::default())
                 .await
                 .map_err(read)?;
-            let record = askhava_businesses::api::business(db, business)
+            let record = laftly_businesses::api::business(db, business)
                 .await
                 .map_err(read)?;
             facts.handyman = parts.holder.handyman;
@@ -165,7 +165,7 @@ pub(crate) fn english_line(line: &CardLine) -> bool {
 fn pest_line(number: &str) -> CardLine {
     let text = PEST_LINE
         .replace("{number}", number)
-        .replace("{brand}", askhava_core::api::brand().display_name());
+        .replace("{brand}", laftly_core::api::brand().display_name());
     CardLine {
         text,
         link: Some(PEST_SEARCH_LINK.to_owned()),

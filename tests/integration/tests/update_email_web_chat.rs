@@ -1,6 +1,6 @@
 //! T877; TD-PRIV-33, TXT-018, PRIV-001; D-5995, D-5997, D-6037. Fake data only.
 //! Real vault stores, replacement, audit and database source constraint.
-use askhava_privacy::api::{
+use laftly_privacy::api::{
     UpdateAddress, Vault, VaultError, confirm_update_address, mark_update_bounced,
     read_update_address, store_update_address, store_web_chat_address,
 };
@@ -14,7 +14,7 @@ use sqlx::{Connection, PgConnection, PgPool};
 /// Fake vault; no external connections.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x29), &key(0x72), &url).expect("vault")
 }
 
@@ -63,7 +63,7 @@ async fn stored(db: &mut PgConnection, id: Uuid) -> (String, Vec<u8>) {
 }
 
 /// TD-PRIV-33: sealed web source, readable by the update sender, audited once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn web_chat_address_is_sealed_and_audited(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let id = contact(&mut db, 0x8770).await;
@@ -100,7 +100,7 @@ async fn web_chat_address_is_sealed_and_audited(pool: PgPool) {
 }
 
 /// TD-PRIV-33: replacing even the same address takes the new source in both directions.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn replacement_takes_new_source_both_ways(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     for (n, first_web, expected) in [(0x8771, false, "web_chat"), (0x8772, true, "quote_page")] {
@@ -118,7 +118,7 @@ async fn replacement_takes_new_source_both_ways(pool: PgPool) {
 }
 
 /// TD-PRIV-33: a replacement resets confirmation and bounce; stale links cannot confirm it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn replacement_resets_state_and_old_row(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let id = contact(&mut db, 0x8773).await;
@@ -158,7 +158,7 @@ async fn replacement_resets_state_and_old_row(pool: PgPool) {
 }
 
 /// TD-PRIV-33: exact SQL check, including case, whitespace and punctuation near misses.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn source_check_accepts_only_two_values(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let id = contact(&mut db, 0x8774).await;
@@ -192,7 +192,7 @@ async fn source_check_accepts_only_two_values(pool: PgPool) {
 }
 
 /// TD-PRIV-33: unknown contact and caller rollback leave neither a row nor a store audit.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn unknown_contact_and_rollback_leave_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let unknown = Uuid::from_u128(0x8775);

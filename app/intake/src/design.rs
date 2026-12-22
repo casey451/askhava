@@ -12,7 +12,7 @@
 
 use std::sync::OnceLock;
 
-use askhava_privacy::api::CONCEPT_CHANGES;
+use laftly_privacy::api::CONCEPT_CHANGES;
 use serde::Deserialize;
 
 /// "Have any pictures of the look you want? Screenshots are fine." (INT-045).

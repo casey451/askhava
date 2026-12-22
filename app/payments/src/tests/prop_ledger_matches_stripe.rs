@@ -14,7 +14,7 @@ use crate::api::{
     plan_charge,
 };
 
-/// One Stripe charge and what Ask Hava knew before the run.
+/// One Stripe charge and what Laftly knew before the run.
 #[derive(Debug, Clone)]
 struct Case {
     charge: StripeCharge,

@@ -1,11 +1,11 @@
 //! CR-WEBCHAT W08_CARRIER_PROVENANCE; PICK-015, PICK-016, PICK-031, TERMS-016, TD-PICK-71; D-4727, D-5646. Fake data only.
 //! Tests-first against main 3cb8aef; no implementation changes.
 
-use askhava_intake::api::rules::Settings;
-use askhava_intake::api::{
+use laftly_intake::api::rules::Settings;
+use laftly_intake::api::{
     ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, check_code, send_code_pooled,
 };
-use askhava_privacy::api::Vault;
+use laftly_privacy::api::Vault;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use jiff::Timestamp;
 use secrecy::SecretString;
@@ -57,7 +57,7 @@ fn vault() -> Vault {
     Vault::new(
         &k(0x31),
         &k(0x32),
-        &SecretString::from("postgres://askhava_app@db.invalid/askhava"),
+        &SecretString::from("postgres://laftly_app@db.invalid/laftly"),
     )
     .expect("vault")
 }
@@ -67,10 +67,10 @@ async fn count(db: &mut PgConnection, sql: &'static str) -> i64 {
     sqlx::query_scalar(sql).fetch_one(db).await.expect("count")
 }
 
-use askhava_core::api::Environment;
-use askhava_intake::api::{RawReply, chat_raw_message};
-use askhava_privacy::api::{CommonWords, Known, NameMemory, scrub};
-use askhava_site::api::{ChatClientIp, ChatCsrf, ChatKeys, ChatRead, chat_routes};
+use laftly_core::api::Environment;
+use laftly_intake::api::{RawReply, chat_raw_message};
+use laftly_privacy::api::{CommonWords, Known, NameMemory, scrub};
+use laftly_site::api::{ChatClientIp, ChatCsrf, ChatKeys, ChatRead, chat_routes};
 use axum::{
     Router,
     body::{Body, to_bytes},
@@ -292,19 +292,19 @@ async fn verified(app: &Router, token: &str, g: &str) {
     }
 }
 
-use askhava_businesses::api::AccountStatus;
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::Guarded;
-use askhava_intake::api::rules::Inbound;
-use askhava_intake::api::{
+use laftly_businesses::api::AccountStatus;
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::Guarded;
+use laftly_intake::api::rules::Inbound;
+use laftly_intake::api::{
     JobStart, Opened, TextIn, ZipStep, answer_zip, ask_name_address, begin_job, name_address_open,
     receive_raw_reply, terms_acceptances,
 };
-use askhava_jobs::api::{JobStatus, move_to, record_job_facts};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_ops::api::Actor;
-use askhava_picks::api::record_terms_line;
-use askhava_quotes::api::{
+use laftly_jobs::api::{JobStatus, move_to, record_job_facts};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_ops::api::Actor;
+use laftly_picks::api::record_terms_line;
+use laftly_quotes::api::{
     CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, parse_quote,
     send_cards, submit_quote,
 };
@@ -408,7 +408,7 @@ fn text(contact: Uuid, inbox_id: Uuid, words: &str) -> TextIn<'_> {
 async fn ready(pool: &PgPool, app: &Router) -> (Uuid, Uuid, Uuid) {
     verified(app, "fake-token", "").await;
     let mut db = pool.acquire().await.expect("db");
-    let contact = askhava_intake::api::chat_contact(&mut db, &key(1))
+    let contact = laftly_intake::api::chat_contact(&mut db, &key(1))
         .await
         .expect("contact")
         .expect("verified");
@@ -522,7 +522,7 @@ async fn effects(db: &mut PgConnection, conversation: Uuid, job: Uuid) -> (i64, 
 }
 /// Carrier service entry with a real fixture inbox is the positive eligibility control.
 // BLOCKED: signed HTTP carrier control belongs in app/server/tests/text_pick_route.rs (no server dependency here).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w08_carrier_service_control(pool: PgPool) {
     let app = router(&pool, Arc::new(Calls::default()));
     let (contact, conversation, job) = ready(&pool, &app).await;
@@ -552,7 +552,7 @@ async fn w08_carrier_service_control(pool: PgPool) {
     );
 }
 /// Browser with a fresh ID never records a text pick.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w08_fresh_browser_id_control(pool: PgPool) {
     let app = router(&pool, Arc::new(Calls::default()));
     let (_, conversation, job) = ready(&pool, &app).await;
@@ -569,16 +569,16 @@ async fn w08_fresh_browser_id_control(pool: PgPool) {
     assert_eq!(effects(&mut db, conversation, job).await, before);
 }
 /// A browser-provided message ID that equals an unrelated inbox row is not carrier proof.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w08_existing_inbox_id_not_carrier_proof(pool: PgPool) {
     let app = router(&pool, Arc::new(Calls::default()));
     let (_, conversation, job) = ready(&pool, &app).await;
     let mut db = pool.acquire().await.expect("db");
-    let new = askhava_privacy::api::NewContact {
+    let new = laftly_privacy::api::NewContact {
         phone: Some(SecretString::from("928-555-0122")),
         ..Default::default()
     };
-    let unrelated = askhava_privacy::api::store_contact(&mut db, &vault(), &new)
+    let unrelated = laftly_privacy::api::store_contact(&mut db, &vault(), &new)
         .await
         .expect("other contact");
     let id = inbox(&mut db, unrelated).await;
@@ -601,16 +601,16 @@ async fn w08_existing_inbox_id_not_carrier_proof(pool: PgPool) {
 
 /// T978, D-6342: even at the carrier service entry, an inbox ID whose carrier-recorded sender is
 /// another fake contact never picks, records Terms or queues a text-pick text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w08_unbound_inbox_id_at_carrier_entry_never_picks(pool: PgPool) {
     let app = router(&pool, Arc::new(Calls::default()));
     let (contact, conversation, job) = ready(&pool, &app).await;
     let mut db = pool.acquire().await.expect("db");
-    let new = askhava_privacy::api::NewContact {
+    let new = laftly_privacy::api::NewContact {
         phone: Some(SecretString::from("928-555-0123")),
         ..Default::default()
     };
-    let unrelated = askhava_privacy::api::store_contact(&mut db, &vault(), &new)
+    let unrelated = laftly_privacy::api::store_contact(&mut db, &vault(), &new)
         .await
         .expect("other contact");
     let id = inbox(&mut db, unrelated).await;
@@ -632,7 +632,7 @@ async fn w08_unbound_inbox_id_at_carrier_entry_never_picks(pool: PgPool) {
     .await
     .expect("reply");
     assert!(
-        !matches!(reply, askhava_intake::api::Reply::Picked(_)),
+        !matches!(reply, laftly_intake::api::Reply::Picked(_)),
         "picked on an unbound inbox ID"
     );
     assert_eq!(

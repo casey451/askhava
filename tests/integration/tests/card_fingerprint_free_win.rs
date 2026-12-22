@@ -7,36 +7,36 @@ use std::collections::{BTreeSet, HashMap};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_adapters::api::{
+use laftly_adapters::api::{
     AdapterError, AdapterMode, CardFacts, CardRead, Charge, ConfirmedIntent, IdempotencyKey,
     IntentMetadata, PaymentIntent, PaymentsAdapter, SetUpIntent,
 };
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Acting, Checks, EmailCheckError, EntityValues, Event, SignUpForm, add_owner, apply,
     hand_entity_keys, record_session_step_up, sign_up,
 };
-use askhava_core::api::{ClientIpPolicy, Guarded, MIGRATOR, SystemClock};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{Answer as TextAnswer, TextIn, receive_text, record_answer};
-use askhava_integration::log_capture;
-use askhava_jobs::api::{JobStatus, create, move_to, record_job_facts};
-use askhava_licensing::api::{
+use laftly_core::api::{ClientIpPolicy, Guarded, MIGRATOR, SystemClock};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{Answer as TextAnswer, TextIn, receive_text, record_answer};
+use laftly_integration::log_capture;
+use laftly_jobs::api::{JobStatus, create, move_to, record_job_facts};
+use laftly_licensing::api::{
     ClassMap, DailyCheck, Holder, Job, LicenseKind, arizona_day, check_license, import_roc_list,
 };
-use askhava_ops::api::Actor;
-use askhava_payments::api::{
+use laftly_ops::api::Actor;
+use laftly_payments::api::{
     AUTHORIZATION_TEXT, BusinessId, EntityKey, EntityKind, FreeWinError, IntentStripe, Releasable,
     ReleaseError, ReleaseSink, StripeAccount, StripeWebhook, accept_authorization,
     fee_terms_in_force, record_card_fingerprint,
 };
-use askhava_picks::api::{PagePick, page_pick};
-use askhava_portals::api::{
+use laftly_picks::api::{PagePick, page_pick};
+use laftly_portals::api::{
     Answer, ApprovalSecret, ConfirmRoute, ConfirmSettings, CookieJar, PortalsError,
     SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SecretAnswer, SignIn, SignInAddress, SignInMail,
     confirm_routes, csrf_token, current_session, ensure_pre_session, signin_post, signin_request,
 };
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::{
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::{
     CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, Submitted, parse_quote,
     send_cards, submit_quote,
 };
@@ -403,7 +403,7 @@ async fn signed_in(pool: &PgPool, to: SignInAddress) -> CookieJar {
 /// Vault.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x41), &key(0x42), &url).expect("vault")
 }
 
@@ -465,7 +465,7 @@ fn card(business: Uuid) -> (CardJob, CardBusiness) {
     };
     let to = CardBusiness {
         id: business,
-        status: askhava_businesses::api::AccountStatus::Active,
+        status: laftly_businesses::api::AccountStatus::Active,
         verified: true,
         towns: BTreeSet::from(["lake_havasu_city".to_owned()]),
         ticked: BTreeSet::from([("hvac_repair".to_owned(), "AC not cooling".to_owned())]),
@@ -486,7 +486,7 @@ async fn quoted(pool: &PgPool, business: Uuid) -> Uuid {
     let job = create(&mut db, now(), false, Actor::System)
         .await
         .expect("job");
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     let types = ["AC not cooling".to_owned()];

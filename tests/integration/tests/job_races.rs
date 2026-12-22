@@ -10,13 +10,13 @@
 
 use std::time::Duration;
 
-use askhava_core::api::{Claimed, Guarded, WorkerId, claim};
-use askhava_jobs::api::rules::timeout;
-use askhava_jobs::api::{
+use laftly_core::api::{Claimed, Guarded, WorkerId, claim};
+use laftly_jobs::api::rules::timeout;
+use laftly_jobs::api::{
     JobStatus, PAYMENT_RETURNED_KIND, TEXT_KIND, TIMER_KIND, create, current, move_to, run_timer,
 };
-use askhava_ops::api::Actor;
-use askhava_picks::api::run_payment_returned;
+use laftly_ops::api::Actor;
+use laftly_picks::api::run_payment_returned;
 use jiff::{SignedDuration, Timestamp};
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -276,7 +276,7 @@ const TO_PAYMENT: [JobStatus; 4] = [
 ];
 
 /// TD-JOB-02: the homeowner's cancel and the business's Confirm land together, in both orders.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_02_a_cancel_and_a_confirm_in_both_orders(pool: PgPool) {
     let cancel = Event::Move(JobStatus::AwaitingConfirm, JobStatus::Cancelled);
     let confirm = Event::Move(JobStatus::AwaitingConfirm, JobStatus::PaymentPending);
@@ -288,7 +288,7 @@ async fn td_job_02_a_cancel_and_a_confirm_in_both_orders(pool: PgPool) {
 /// a lost deadline returns nothing to Quotes ready, a lost notice connects nothing. The deadline
 /// is the Payment pending timer firing and its `picks.payment_returned` task running with no
 /// payment held (no pick: the guarded move back to Quotes ready, D-4349).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_02_a_stripe_notice_and_the_payment_deadline_in_both_orders(pool: PgPool) {
     let paid = Event::Move(JobStatus::PaymentPending, JobStatus::Connected);
     let at = due(JobStatus::PaymentPending);
@@ -299,7 +299,7 @@ async fn td_job_02_a_stripe_notice_and_the_payment_deadline_in_both_orders(pool:
 
 /// TD-JOB-02: a pick and the 3-day no-pick close land together, in both orders; only a winning
 /// close queues its closing text (JOB-012).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_02_a_pick_and_the_no_pick_close_in_both_orders(pool: PgPool) {
     let pick = Event::Move(JobStatus::QuotesReady, JobStatus::AwaitingConfirm);
     let at = due(JobStatus::QuotesReady);
@@ -308,7 +308,7 @@ async fn td_job_02_a_pick_and_the_no_pick_close_in_both_orders(pool: PgPool) {
 }
 
 /// TD-JOB-02: two picks land together; exactly one makes the move.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_02_two_picks_one_applies(pool: PgPool) {
     let pick = Event::Move(JobStatus::QuotesReady, JobStatus::AwaitingConfirm);
     let wins = (
@@ -320,7 +320,7 @@ async fn td_job_02_two_picks_one_applies(pool: PgPool) {
 
 /// TD-JOB-02: a cancel and a Confirm with no staging, twenty times: each time exactly one
 /// applies, the other answers "moved on", and the job holds the winner's status.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_02_unstaged_races_apply_exactly_once(pool: PgPool) {
     for _ in 0..20 {
         let id = job_in(&pool, &TO_AWAITING).await;

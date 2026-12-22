@@ -15,8 +15,8 @@
 //! is queued whether the webhook, the charge check, or both record it, and whether the end or the
 //! success commits first (D-2958).
 
-use askhava_core::api::{HandlerError, NewTask, enqueue};
-use askhava_ops::api::{NewAlert, Severity, raise_alert};
+use laftly_core::api::{HandlerError, NewTask, enqueue};
+use laftly_ops::api::{NewAlert, Severity, raise_alert};
 use jiff::Timestamp;
 use secrecy::SecretString;
 use serde_json::{Value, json};

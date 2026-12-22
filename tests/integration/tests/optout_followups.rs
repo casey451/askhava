@@ -11,20 +11,20 @@
 
 use std::sync::Arc;
 
-use askhava_businesses::api::{add_owner, create};
-use askhava_core::api::{Claimed, Environment, Guarded, ManualClock};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{
+use laftly_businesses::api::{add_owner, create};
+use laftly_core::api::{Claimed, Environment, Guarded, ManualClock};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{
     JobStart, OPTED_OUT_LIVE_KIND, Opened, PublishedTerms, TextIn, answer_text_pick, begin_job,
 };
-use askhava_jobs::api::{JobStatus, move_to, record_job_facts};
-use askhava_messaging::api::{
+use laftly_jobs::api::{JobStatus, move_to, record_job_facts};
+use laftly_messaging::api::{
     Audience, MailboxKind, OPTOUT_CONFIRMATION_EMAIL, OPTOUT_FOLLOWUP_KIND,
     OPTOUT_WROTE_AGAIN_EMAIL, OptOutEmailSender, RevokeChannel, WROTE_AGAIN_ACTION,
     record_suspension, run_optout_followup, suppress,
 };
-use askhava_ops::api::Actor;
-use askhava_privacy::api::{NewContact, Vault, store_contact};
+use laftly_ops::api::Actor;
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use base64::Engine as _;
@@ -47,7 +47,7 @@ const BASE: &str = "https://hooks.example.test";
 const TOKEN: &str = "fake_twilio_auth_token";
 const ID_SECRET: &str = "test-only-id-secret-for-t357-not-a-real-key";
 const HOME: &str = "+19285550157";
-const ASK_HAVA: &str = "+19285550100";
+const LAFTLY: &str = "+19285550100";
 const LEAK: &str = "my kitchen sink is leaking under the cabinet";
 const TERMS: PublishedTerms<'static> = PublishedTerms {
     version: "2026-11-01",
@@ -60,7 +60,7 @@ fn at() -> Timestamp {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x57), &key(0x67), &url).expect("vault")
 }
 
@@ -102,7 +102,7 @@ async fn text_at(
     let mut fields = vec![
         ("MessageSid", sid.as_str()),
         ("From", HOME),
-        ("To", ASK_HAVA),
+        ("To", LAFTLY),
         ("Body", words),
     ];
     if let Some(code) = opt_out_type {
@@ -210,7 +210,7 @@ async fn emails(pool: &PgPool, template: &str, contact: Uuid) -> i64 {
 
 /// TD-CON-33 (CON-001, CON-015): open request, STOP, then START: one consent text under the START
 /// inbox row, and "START" is no intake answer; a resend of the START adds nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_33_start_into_an_open_request_gets_the_consent_text_again(pool: PgPool) {
     text(&pool, 1, LEAK, None).await;
     text(&pool, 2, "STOP", Some("STOP")).await;
@@ -228,7 +228,7 @@ async fn td_con_33_start_into_an_open_request_gets_the_consent_text_again(pool: 
 /// TD-CON-33 (CON-001, CON-015, D-3480): a START delivery retried after its first try lifted the
 /// listing (the number is no longer listed when the retry runs) still restarts the open request
 /// with the consent text and is no intake answer.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_33_a_retried_start_still_gets_the_consent_text(pool: PgPool) {
     text(&pool, 4, LEAK, None).await;
     text(&pool, 5, "STOP", Some("STOP")).await;
@@ -246,7 +246,7 @@ async fn td_con_33_a_retried_start_still_gets_the_consent_text(pool: PgPool) {
 
 /// TD-CON-33 (CON-030, D-3479): a provider-word STOP while the homeowner line is suspended, email
 /// on file: one confirmation email, and no text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_33_a_provider_stop_on_a_suspended_line_is_confirmed_by_email(pool: PgPool) {
     let contact = her(&pool, true).await;
     let mut db = pool.acquire().await.expect("conn");
@@ -266,7 +266,7 @@ async fn td_con_33_a_provider_stop_on_a_suspended_line_is_confirmed_by_email(poo
 
 /// TD-CON-33 (CON-030): a phrase opt-out while the homeowner line is suspended, email on file:
 /// one follow-up task, then one confirmation email, and no text at all.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_33_an_opt_out_on_a_suspended_line_is_confirmed_by_email(pool: PgPool) {
     let contact = her(&pool, true).await;
     let mut db = pool.acquire().await.expect("conn");
@@ -287,7 +287,7 @@ async fn td_con_33_an_opt_out_on_a_suspended_line_is_confirmed_by_email(pool: Pg
 
 /// TD-CON-33 (CON-029): a sole CANCEL while a pick waits for Confirm pauses the job and queues one
 /// `intake.opted_out_live_job`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_33_cancel_with_a_waiting_pick_pauses_the_job(pool: PgPool) {
     let contact = her(&pool, false).await;
     text(&pool, 21, LEAK, None).await;
@@ -312,7 +312,7 @@ async fn td_con_33_cancel_with_a_waiting_pick_pauses_the_job(pool: PgPool) {
 
 /// TD-CON-33 (CON-028, D-3480): a repeat STOP from a listed number with a live job queues no
 /// second `intake.opted_out_live_job`, so no second "still open" email.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_33_a_repeat_stop_queues_no_second_still_open_notice(pool: PgPool) {
     let contact = her(&pool, true).await;
     text(&pool, 31, LEAK, None).await;
@@ -333,7 +333,7 @@ async fn td_con_33_a_repeat_stop_queues_no_second_still_open_notice(pool: PgPool
 
 /// TD-CON-33 (CON-029, D-3480): a sole CANCEL after an earlier STOP still pauses her job and
 /// withdraws the pick waiting for Confirm, and queues no second `intake.opted_out_live_job`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_33_cancel_after_stop_still_pauses_and_withdraws_the_pick(pool: PgPool) {
     let contact = her(&pool, true).await;
     text(&pool, 41, LEAK, None).await;
@@ -377,7 +377,7 @@ async fn td_con_33_cancel_after_stop_still_pauses_and_withdraws_the_pick(pool: P
 
 /// TD-CON-33 (CON-029, CON-035, D-3480): after she turned texts off in the portal (no inbox row
 /// lists her), a sole CANCEL still pauses her job and withdraws the pick waiting for Confirm.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_33_cancel_after_a_portal_opt_out_still_pauses(pool: PgPool) {
     let contact = her(&pool, false).await;
     text(&pool, 51, LEAK, None).await;
@@ -423,7 +423,7 @@ async fn quoted_job(pool: &PgPool, contact: Uuid) -> Uuid {
     .fetch_one(&mut *db)
     .await
     .expect("request");
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     let start = JobStart {
@@ -494,7 +494,7 @@ async fn pick(pool: &PgPool, contact: Uuid, minute: i64) -> Option<Uuid> {
 
 /// TD-CON-33 (CON-016, CON-017): a listed homeowner who writes again is emailed once with an
 /// email on file; with none she is listed by one audit row; an emergency still alerts.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_33_a_listed_homeowner_who_writes_is_emailed(pool: PgPool) {
     let contact = her(&pool, true).await;
     text(&pool, 31, "STOP", Some("STOP")).await;
@@ -506,7 +506,7 @@ async fn td_con_33_a_listed_homeowner_who_writes_is_emailed(pool: PgPool) {
 
 /// TD-CON-33 (CON-016, CON-017): no email on file: one `messaging.optout_wrote_again` audit row
 /// on the message; an emergency keyword in it still raises the critical alert.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_33_a_listed_homeowner_with_no_email_is_listed(pool: PgPool) {
     her(&pool, false).await;
     text(&pool, 41, "STOP", Some("STOP")).await;
@@ -558,7 +558,7 @@ async fn waiting_cancel(pool: &PgPool, repeat: bool) -> (TextIn<'static>, Uuid, 
 /// CON-029, L-1854: fail only the withdrawal, after the pause and its own
 /// audit. Check the caller's rollback before removing each simulated fault.
 async fn cancel_withdrawal_errors(pool: &PgPool, repeat: bool) {
-    use askhava_intake::api::{IntakeError, on_opt_out, pause_on_repeat_cancel};
+    use laftly_intake::api::{IntakeError, on_opt_out, pause_on_repeat_cancel};
 
     let (msg, job, waiting) = waiting_cancel(pool, repeat).await;
     let mut db = pool.acquire().await.expect("connection");
@@ -596,12 +596,12 @@ async fn cancel_withdrawal_errors(pool: &PgPool, repeat: bool) {
     }
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn first_cancel_preserves_withdrawal_errors(pool: PgPool) {
     cancel_withdrawal_errors(&pool, false).await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn repeat_cancel_preserves_withdrawal_errors(pool: PgPool) {
     cancel_withdrawal_errors(&pool, true).await;
 }

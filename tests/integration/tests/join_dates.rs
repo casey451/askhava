@@ -11,11 +11,11 @@
 //! gives on categories 1970, leaves off ones null and ends with the check validated; and
 //! TD-FEE-08's switch-on cases hold on the read dates through `in_free_win_window`. Fake data only.
 
-use askhava_businesses::api::{create, join_facts};
-use askhava_catalog::api::{Catalog, load, parse, set_category_enabled, trades_opened};
-use askhava_integration::{set_app_role, split_statements};
-use askhava_ops::api::Actor;
-use askhava_payments::api::{JoinDates, in_free_win_window};
+use laftly_businesses::api::{create, join_facts};
+use laftly_catalog::api::{Catalog, load, parse, set_category_enabled, trades_opened};
+use laftly_integration::{set_app_role, split_statements};
+use laftly_ops::api::Actor;
+use laftly_payments::api::{JoinDates, in_free_win_window};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use sqlx::PgConnection;
@@ -44,7 +44,7 @@ fn codes(list: &[&str]) -> Vec<String> {
 /// An app-role connection with the shipped catalog stored.
 async fn app(pool: &sqlx::PgPool) -> sqlx::pool::PoolConnection<sqlx::Postgres> {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     load(&mut conn, &catalog()).await.expect("catalog stored");
     conn
 }
@@ -80,7 +80,7 @@ async fn switch(conn: &mut PgConnection, code: &str, on: bool) -> bool {
 
 /// FEE-010, D-152, D-3779: the submit time and the sign-up trades; a checklist tick added later
 /// is not a sign-up trade; no sign-up row gives `None`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn join_facts_reads_the_submit_time_and_signup_trades(pool: sqlx::PgPool) {
     let mut conn = app(&pool).await;
     let joined = at("2026-12-01T15:30:00.123456Z");
@@ -102,7 +102,7 @@ async fn join_facts_reads_the_submit_time_and_signup_trades(pool: sqlx::PgPool) 
 
 /// LIC-002, LIC-003, D-3779: the file's on category reads a time at load, its off one none; an
 /// unknown code gives nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_new_category_reads_a_switch_on_time_only_when_on(pool: sqlx::PgPool) {
     let before = Timestamp::now() - SignedDuration::from_mins(5);
     let mut conn = app(&pool).await;
@@ -117,7 +117,7 @@ async fn a_new_category_reads_a_switch_on_time_only_when_on(pool: sqlx::PgPool) 
 
 /// FEE-010, D-195, D-3779: switching on records the time, off keeps it, on again records a later
 /// one; a reload and a repeated switch-on change nothing, for a file-on category too.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_owner_switch_records_the_latest_switch_on(pool: sqlx::PgPool) {
     let mut conn = app(&pool).await;
     let aged = at("2020-01-01T00:00:00Z");
@@ -149,7 +149,7 @@ async fn the_owner_switch_records_the_latest_switch_on(pool: sqlx::PgPool) {
 }
 
 /// FEE-010, D-3779: an enabled category with no switch-on time is refused by the check.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_enabled_row_with_no_time_is_refused(pool: sqlx::PgPool) {
     let mut conn = app(&pool).await;
     let refused = sqlx::query("UPDATE catalog.category SET switched_on_at = NULL WHERE code = $1")
@@ -164,11 +164,11 @@ async fn an_enabled_row_with_no_time_is_refused(pool: sqlx::PgPool) {
 
 /// D-019, D-3779: replaying the migration's backfill and check on a catalog stored before the
 /// column existed gives on categories 1970 and leaves off ones null, and the check validates.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_backfill_marks_on_categories_on_before_launch(pool: sqlx::PgPool) {
     drop(app(&pool).await);
     let mut admin = pool.acquire().await.expect("connection");
-    // The pool may hand back the connection `app` set to `askhava_app`, which cannot alter the
+    // The pool may hand back the connection `app` set to `laftly_app`, which cannot alter the
     // owner's table (D-3829); the replay runs as the owner, as the migration does.
     sqlx::query("RESET ROLE")
         .execute(&mut *admin)
@@ -225,7 +225,7 @@ async fn the_backfill_marks_on_categories_on_before_launch(pool: sqlx::PgPool) {
 /// TD-FEE-08 (FEE-010, D-195): on the read dates, a business that joined on day 200 for a trade
 /// switched on at day 250 is inside; one joining exactly 90 days after the switch-on is outside,
 /// one a second earlier inside.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_08_switch_on_cases_hold_on_the_read_dates(pool: sqlx::PgPool) {
     let mut conn = app(&pool).await;
     assert!(switch(&mut conn, OFF_AT_LOAD, true).await);

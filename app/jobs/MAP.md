@@ -1,8 +1,8 @@
-# `askhava-jobs` file map
+# `laftly-jobs` file map
 
 Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
 
-- `src/api.rs`: The public face of `askhava-jobs`: everything other crates may call.
+- `src/api.rs`: The public face of `laftly-jobs`: everything other crates may call.
 - `src/business_numbers.rs`: One business's picked-to-finished counts for the portal's "Your numbers" panel.
 - `src/emergency_mark.rs`: INT-029's emergency choice on a job already open.
 - `src/feedback_of_job.rs`: A job's own feedback for the homeowner's "Download my data" file.
@@ -13,7 +13,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/handlers.rs`: The job events other modules act on: the homeowner-text event, the every-window-ended entry point `quotes` calls, and a Connected job's check-in reply.
 - `src/job_facts.rs`: A job's catalog category code and remaining candidate job type codes, as append-only narrowing rows in `jobs.job_facts`.
 - `src/job_lookup.rs`: A job by the number its texts carry.
-- `src/lib.rs`: Jobs (`askhava-jobs`, layer 4): the job lifecycle state machine.
+- `src/lib.rs`: Jobs (`laftly-jobs`, layer 4): the job lifecycle state machine.
 - `src/line_close.rs`: The masked call line's close after a job ends early: one queued task per move.
 - `src/models.rs`: The `jobs` rows and their queries, all in the `jobs` schema.
 - `src/payment_wait.rs`: Hands the versioned Payment pending timeout to `picks` and checks the current wait under lock.

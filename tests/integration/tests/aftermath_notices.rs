@@ -6,12 +6,12 @@
 //! `messaging.business_notice` tasks queued for the others, and a final move's
 //! `jobs.final_status` task is run through `picks`' handler.
 
-use askhava_businesses::api::{add_owner, create};
-use askhava_core::api::{Claimed, Guarded, MIGRATOR, WorkerId, claim};
-use askhava_jobs::api::{FINAL_STATUS_KIND, JobStatus, current, job_number, move_to};
-use askhava_ops::api::Actor;
-use askhava_payments::api::{EntryKind, LedgerEntry, NewEntry, ledger_append, no_fee_release};
-use askhava_picks::api::{
+use laftly_businesses::api::{add_owner, create};
+use laftly_core::api::{Claimed, Guarded, MIGRATOR, WorkerId, claim};
+use laftly_jobs::api::{FINAL_STATUS_KIND, JobStatus, current, job_number, move_to};
+use laftly_ops::api::Actor;
+use laftly_payments::api::{EntryKind, LedgerEntry, NewEntry, ledger_append, no_fee_release};
+use laftly_picks::api::{
     BUSINESS_NOTICE_KIND, INACTIVE_TEMPLATE, PendingEnd, Refusal, Settled, end_pending,
     refused_at_confirm, run_final_status, settle,
 };
@@ -43,7 +43,7 @@ async fn moved(db: &mut PgConnection, job: Uuid, arrow: (JobStatus, JobStatus), 
 /// A job in Awaiting confirm whose card went to `sent` fake businesses, each quoting a firm
 /// fake amount; the first business's pick waits for Confirm. Returns job, businesses, pick.
 async fn waiting(db: &mut PgConnection, sent: i64) -> (Uuid, Vec<Uuid>, Uuid) {
-    let job = askhava_jobs::api::create(db, at(0), false, Actor::System)
+    let job = laftly_jobs::api::create(db, at(0), false, Actor::System)
         .await
         .expect("job");
     moved(db, job, (JobStatus::Intake, JobStatus::Open), 1).await;
@@ -231,7 +231,7 @@ async fn td_pick_67_a_final_move_tells_each_quoter_but_the_connected_once(pool: 
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_pick_67_closed_early_queues_the_final_task(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
-    let job = askhava_jobs::api::create(&mut db, at(0), false, Actor::System)
+    let job = laftly_jobs::api::create(&mut db, at(0), false, Actor::System)
         .await
         .expect("job");
     moved(&mut db, job, (JobStatus::Intake, JobStatus::ClosedEarly), 1).await;

@@ -49,7 +49,7 @@ pub struct PaymentIntent {
     pub currency: String,
     /// The Stripe customer charged (`cus_…`).
     pub customer: String,
-    /// The metadata Ask Hava set on the create.
+    /// The metadata Laftly set on the create.
     pub metadata: IntentMetadata,
     /// Stripe's `livemode`; `None` when the body did not say (real Stripe and,
     /// since D-3869, the stand-in always say). The release check (SEC-030)

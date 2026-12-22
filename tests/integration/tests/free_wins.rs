@@ -6,7 +6,7 @@
 //! The activation date is not an input at all (D-152), so "activated on day 95" cannot change the
 //! answer. All IDs, keys and amounts are fake.
 
-use askhava_payments::api::{
+use laftly_payments::api::{
     Appended, BusinessId, EntityKey, EntityKind, FeeJob, FeeMode, FeeQuote, FreeWinError,
     JoinDates, PeriodJob, PickedFee, RecurringCap, Service, Standing, VisitTier, Waiver, WinCheck,
     fee_at_pick, fee_due, in_free_win_window, record_entity_keys, waive_at_confirm,
@@ -136,7 +136,7 @@ fn td_fee_08_keys_are_normalized_digests() {
 
 /// TD-FEE-08 (FEE-010, FEE-012, W24): a business inside the window gets one $0 free first win
 /// with the waived amount; a repeated Confirm writes nothing new; its next job is charged.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_08_one_free_win_recorded_at_zero(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let joined = dates(after_launch(89, 23, 59), &[]);
@@ -177,7 +177,7 @@ async fn td_fee_08_one_free_win_recorded_at_zero(pool: PgPool) {
 
 /// TD-FEE-08 (FEE-010, D-152): a form submitted at exactly 90 days gets none; a fee-free job
 /// type is never waived here, so it never uses the win.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_08_outside_the_window_or_fee_free_is_not_waived(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let late = dates(after_launch(90, 0, 0), &[]);
@@ -205,7 +205,7 @@ async fn td_fee_08_outside_the_window_or_fee_free_is_not_waived(pool: PgPool) {
 
 /// TD-FEE-08 (FEE-011, D-151): a second account sharing any one of the five entity keys with a
 /// business that used its win is charged; one sharing none still gets its own.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_08_one_win_per_entity_key(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let joined = dates(after_launch(10, 0, 0), &[]);
@@ -253,7 +253,7 @@ async fn wait_for_lock_wait(db: &mut PgConnection) {
 
 /// TD-FEE-08 (FEE-011): checked when used: two Confirms sharing a key at the same moment give one
 /// win; the second writes nothing and reports `Race`, and on its retry is not waived.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_08_simultaneous_wins_on_a_shared_key(pool: PgPool) {
     let joined = dates(after_launch(10, 0, 0), &[]);
     let mut setup = pool.acquire().await.expect("connection");
@@ -302,7 +302,7 @@ async fn td_fee_08_simultaneous_wins_on_a_shared_key(pool: PgPool) {
 }
 
 /// TD-FEE-08 (FEE-012, D-092): the app role may never change or remove a key, win or claim.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_08_free_win_tables_are_append_only(pool: PgPool) {
     for sql in [
         "UPDATE payments.entity_key SET kind = 'roc'",
@@ -312,7 +312,7 @@ async fn td_fee_08_free_win_tables_are_append_only(pool: PgPool) {
         "TRUNCATE payments.free_win_claim",
     ] {
         let mut tx = pool.begin().await.expect("transaction");
-        sqlx::query("SET LOCAL ROLE askhava_app")
+        sqlx::query("SET LOCAL ROLE laftly_app")
             .execute(&mut *tx)
             .await
             .expect("role");
@@ -326,7 +326,7 @@ async fn td_fee_08_free_win_tables_are_append_only(pool: PgPool) {
 
 /// TD-FEE-08 (FEE-011, D-1422): a key recorded after a business used its win is claimed at once,
 /// so a second business with that key is refused, and the guard holds even without the claim row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_08_key_recorded_after_the_win_still_counts(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let joined = dates(after_launch(10, 0, 0), &[]);
@@ -380,7 +380,7 @@ const FAIL_OTHER: &str = "CREATE OR REPLACE FUNCTION payments.fake_fail() RETURN
 
 /// TD-FEE-08 (FEE-011, D-1422): a deadlock in the claim is reported as `Race` and anything else
 /// as `Database`; either way nothing is written.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_08_claim_failures_roll_back(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let joined = dates(after_launch(10, 0, 0), &[]);

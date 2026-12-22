@@ -13,9 +13,9 @@
 //! START needs no reply code here: the provider's `OptOutType=START` lifts the listing and sends
 //! its own reply (`optout::on_inbound_text`, CON-015, CON-030, D-870).
 
-use askhava_core::api::{Clock, SystemClock, arizona_time};
-use askhava_ops::api::away_until;
-use askhava_privacy::api::normalize_phone;
+use laftly_core::api::{Clock, SystemClock, arizona_time};
+use laftly_ops::api::away_until;
+use laftly_privacy::api::normalize_phone;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use sqlx::PgConnection;

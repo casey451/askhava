@@ -62,17 +62,17 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use askama::Template;
-use askhava_adapters::api::{
+use laftly_adapters::api::{
     AdapterError, CardFacts, CardRead, Charge, CodeChannel, ConfirmedIntent, IdempotencyKey,
     PaymentIntent, PaymentsAdapter, SetUpIntent, VerifyAdapter,
 };
-use askhava_businesses::api::{ConfirmTerms, members, record_confirm_terms};
-use askhava_core::api::{Clock, Environment};
-use askhava_intake::api::{Admission, job_homeowner, jobs_of_contact, paused_by_homeowner};
-use askhava_jobs::api::job_number;
-use askhava_messaging::api::{NoticeKind, notice_log, record_first_open};
-use askhava_ops::api::Actor;
-use askhava_payments::api::{
+use laftly_businesses::api::{ConfirmTerms, members, record_confirm_terms};
+use laftly_core::api::{Clock, Environment};
+use laftly_intake::api::{Admission, job_homeowner, jobs_of_contact, paused_by_homeowner};
+use laftly_jobs::api::job_number;
+use laftly_messaging::api::{NoticeKind, notice_log, record_first_open};
+use laftly_ops::api::Actor;
+use laftly_payments::api::{
     AUTHORIZATION_TEXT, ChargeError, ChargeOutcome, ConfirmError, Fee, FeeJob, FeeMode, FeeQuote,
     FreeWinError, IntentStripe, PeriodJob, PickNow, PickedFee, Press, RecurringCap, ReleaseSink,
     SavedCard, Service, SetupIntentRequest, StoredPickFee, StripeRefund, StripeWebhook, Tier,
@@ -80,7 +80,7 @@ use askhava_payments::api::{
     ensure_customer, fee_at_pick, fee_terms_in_force, may_confirm as fee_terms_accepted,
     open_intent, pick_fee, record_card_fingerprint, save_card, saved_cards,
 };
-use askhava_picks::api::{Backup, ChosenTier, cant_take_job, end_for_fee_terms};
+use laftly_picks::api::{Backup, ChosenTier, cant_take_job, end_for_fee_terms};
 use axum::Extension;
 use axum::Router;
 use axum::extract::{FromRef, Path, State};
@@ -888,14 +888,14 @@ we kept it. Changing it needs a code we sent to your phone or email in the last 
 homeowner's details are in your portal.";
 
 /// The served route's settings part (D-3813, D-3717): Stripe's publishable key, the launch
-/// instant and `ASKHAVA_ID_SECRET` (the idempotency and entity-key secret), which `main` builds.
+/// instant and `LAFTLY_ID_SECRET` (the idempotency and entity-key secret), which `main` builds.
 #[derive(Clone)]
 pub struct ConfirmSettings {
     /// `pk_test_…` or `pk_live_…`, public by design.
     pub publishable_key: String,
     /// The launch instant of FEE-010's launch window.
     pub launch: Timestamp,
-    /// `ASKHAVA_ID_SECRET`.
+    /// `LAFTLY_ID_SECRET`.
     pub secret: SecretString,
 }
 
@@ -1499,7 +1499,7 @@ where
     let pool = &route.hooks.pool;
     let mut db = pool.acquire().await.map_err(|_| ())?;
     let terms = fee_terms_in_force(&mut db).await.map_err(|_| ())?;
-    let emergency = askhava_jobs::api::current(&mut db, mine.fee.job)
+    let emergency = laftly_jobs::api::current(&mut db, mine.fee.job)
         .await
         .map_err(|_| ())?
         .emergency;
@@ -2066,7 +2066,7 @@ where
 {
     let emergency = {
         let mut db = route.hooks.pool.acquire().await.map_err(|_| ())?;
-        askhava_jobs::api::current(&mut db, mine.fee.job)
+        laftly_jobs::api::current(&mut db, mine.fee.job)
             .await
             .map_err(|_| ())?
             .emergency
@@ -2096,7 +2096,7 @@ where
 }
 
 use crate::models::lock_first_card;
-use askhava_payments::api::{AttemptStatus, BusinessId};
+use laftly_payments::api::{AttemptStatus, BusinessId};
 
 /// Puts `value` in a [`Catching`] slot.
 fn keep<T>(slot: &Mutex<Option<T>>, value: T) {
@@ -2167,7 +2167,7 @@ async fn reconcile_twice(pool: &PgPool, pick: Uuid, at: Timestamp) -> Result<(),
 /// FEE-021, FEE-020, PICK-044: reconcile a pick ended during the Confirm press.
 async fn reconcile_ended_press(pool: &PgPool, pick: Uuid, at: Timestamp) -> Result<(), ()> {
     let mut tx = pool.begin().await.map_err(|_| ())?;
-    askhava_picks::api::end_intent_if_ended(&mut tx, pick, at)
+    laftly_picks::api::end_intent_if_ended(&mut tx, pick, at)
         .await
         .map_err(|_| ())?;
     tx.commit().await.map_err(|_| ())
@@ -2374,17 +2374,17 @@ pub async fn bank_answer_pairs(
     db: &mut sqlx::PgConnection,
     job: sqlx::types::Uuid,
 ) -> Result<Vec<(String, String)>, PortalsError> {
-    let Some(facts) = askhava_jobs::api::job_facts(db, job)
+    let Some(facts) = laftly_jobs::api::job_facts(db, job)
         .await
         .map_err(|_| PortalsError::Database)?
     else {
         return Ok(Vec::new());
     };
-    let bank = askhava_catalog::api::question_bank().map_err(|_| PortalsError::Database)?;
+    let bank = laftly_catalog::api::question_bank().map_err(|_| PortalsError::Database)?;
     let Some(set) = bank.sets.get(&facts.category) else {
         return Ok(Vec::new());
     };
-    let answers = askhava_intake::api::job_answers(db, job)
+    let answers = laftly_intake::api::job_answers(db, job)
         .await
         .map_err(|_| PortalsError::Database)?;
     Ok(set
@@ -2401,8 +2401,8 @@ pub async fn bank_answer_pairs(
                 }
             };
             Some((
-                askhava_quotes::api::final_gate(&q.en),
-                askhava_quotes::api::final_gate(wording),
+                laftly_quotes::api::final_gate(&q.en),
+                laftly_quotes::api::final_gate(wording),
             ))
         })
         .collect())
@@ -2502,7 +2502,7 @@ async fn confirm_send_stop(
 #[cfg(test)]
 mod tests {
     //! TD-FEE-25, TD-FEE-37, TD-FEE-40 and TD-PICK-08 page cases (fake data only).
-    use askhava_payments::api::{ChargeOutcome, Fee, Tier};
+    use laftly_payments::api::{ChargeOutcome, Fee, Tier};
     use sqlx::types::Uuid;
 
     use super::*;
@@ -2862,7 +2862,7 @@ pub(crate) mod real_time_tests {
     //! D-5836: the Confirm route reads its session at `real_now()` under an advanced
     //! test-control clock. Fake values only.
 
-    use askhava_businesses::api::{add_owner, create};
+    use laftly_businesses::api::{add_owner, create};
     use jiff::SignedDuration;
 
     use super::*;
@@ -2888,7 +2888,7 @@ pub(crate) mod real_time_tests {
 
     /// SEC-004: a 30-day session started at real time still signs its owner in on a clock
     /// whose `now()` is past its end, so an unknown pick is the signed-in not-found answer.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn a_session_issued_at_real_time_is_still_accepted(pool: PgPool) {
         let mut db = pool.acquire().await.expect("db");
         let at = Timestamp::now();

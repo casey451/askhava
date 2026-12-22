@@ -12,29 +12,29 @@ use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, FetchError, IdempotencyKey, LocalStorage};
-use askhava_businesses::api::{
+use laftly_adapters::api::{AdapterError, FetchError, IdempotencyKey, LocalStorage};
+use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
     set_job_types, set_towns, welcome_sent,
 };
-use askhava_catalog::api::{load_embedded, photo_asks};
-use askhava_core::api::{
+use laftly_catalog::api::{load_embedded, photo_asks};
+use laftly_core::api::{
     Claimed, DEFAULT_MAX_ATTEMPTS, Environment, HandlerError, ManualClock, brand,
 };
-use askhava_intake::api::rules::{
+use laftly_intake::api::rules::{
     Inbound, NAME_ADDRESS_TEMPLATE, SAFETY_TEMPLATE, Settings as IntakeSettings,
 };
-use askhava_intake::api::{
+use laftly_intake::api::{
     CARD_SHOWN_TEMPLATE, CONCEPT_OFFER_TEMPLATE, Handled, LEAVE_OUT_LINE, LOOK_ASK_TEMPLATE,
     LOOK_DESCRIBE_TEMPLATE, NO_PHOTO_LINE, PHOTO_ASK_TEMPLATE, PHOTO_CHECK_TEMPLATE,
     PHOTO_HEIC_TEMPLATE, PHOTO_OK, PHOTO_REASK_TEMPLATE, PICTURE_TEXT_KIND, PictureKeys,
     PictureSource, RawReply, Reply, TextIn, UPLOAD_PATH, receive_raw_reply, run_picture_text_at,
 };
-use askhava_integration::set_app_role;
-use askhava_licensing::api::import_city_list;
-use askhava_ops::api::Actor;
-use askhava_portals::api::PHOTO_UPLOAD_ROUTE;
-use askhava_privacy::api::{
+use laftly_integration::set_app_role;
+use laftly_licensing::api::import_city_list;
+use laftly_ops::api::Actor;
+use laftly_portals::api::PHOTO_UPLOAD_ROUTE;
+use laftly_privacy::api::{
     MediaState, NewContact, PhotoError, PhotoSeal, PhotoTaken, PictureTextMedia, PreparedPicture,
     Vault, delete_picture_text, fetch_twilio_media, prepare_picture_text, store_contact,
     store_prepared_picture,
@@ -93,7 +93,7 @@ fn secret() -> SecretString {
 
 pub(crate) fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x93), &key(0x94), &url).expect("vault")
 }
 
@@ -247,7 +247,7 @@ impl Kit {
 
 /// The task's stand-in keys; `broken` storage cannot write, so every store fails.
 fn picture_keys(test: &str, broken: bool) -> Arc<PictureKeys<StandIn>> {
-    let root = std::env::temp_dir().join(format!("askhava-t675-{test}-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("laftly-t675-{test}-{}", std::process::id()));
     let _fresh = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).expect("temporary directory");
     let store = if broken {
@@ -319,7 +319,7 @@ pub(crate) async fn setup(
     let listed = import_city_list(&mut db, date(2026, 11, 1), CITY).await;
     listed.expect("city list");
     business(&mut db, trade, job_type).await;
-    set_app_role(&mut db).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut db).await.expect("SET ROLE laftly_app");
     make_kit(pool, db, n, broken).await
 }
 
@@ -523,7 +523,7 @@ pub(crate) async fn photos(kit: &Kit) -> Vec<Uuid> {
 
 /// TD-INT-49 (INT-044, PRIV-015): after the trade questions the photo ask goes with the job type's
 /// asks, her upload page link (T674's route) and PRIV-015's line.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_49_the_photo_ask_follows_the_trade_questions(pool: PgPool) {
     let mut kit = setup(&pool, 401, ("handyman", "door repair"), false).await;
     to_step_9(&mut kit).await;
@@ -558,7 +558,7 @@ async fn td_int_49_the_photo_ask_follows_the_trade_questions(pool: PgPool) {
 /// 9 on; the task fetches from the stand-in, stores the photo, deletes it at the provider and shows
 /// it back; YES records `photo_ok` and the name-and-address question follows; the card she is
 /// shown carries the photo. A rerun fetches nothing twice.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_49_a_picture_text_is_stored_confirmed_and_put_on_the_card(pool: PgPool) {
     let mut kit = setup(&pool, 402, ("handyman", "door repair"), false).await;
     to_step_9(&mut kit).await;
@@ -623,7 +623,7 @@ async fn td_int_49_a_picture_text_is_stored_confirmed_and_put_on_the_card(pool: 
 }
 
 /// TD-INT-49 (INT-044, D-491): a store that fails deletes nothing at the provider and retries.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_49_a_failed_store_deletes_nothing_at_the_provider(pool: PgPool) {
     let mut kit = setup(&pool, 403, ("handyman", "door repair"), true).await;
     to_step_9(&mut kit).await;
@@ -643,7 +643,7 @@ async fn td_int_49_a_failed_store_deletes_nothing_at_the_provider(pool: PgPool) 
 }
 
 /// TD-INT-49 (INT-044, CARD-013): REMOVE deletes the shown photo and step 9 moves on.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_49_remove_takes_the_photo_off(pool: PgPool) {
     let mut kit = setup(&pool, 404, ("handyman", "door repair"), false).await;
     to_step_9(&mut kit).await;
@@ -665,7 +665,7 @@ async fn td_int_49_remove_takes_the_photo_off(pool: PgPool) {
 /// TD-INT-49 (INT-044, INT-019): a picture text on a first text with no trade is held (nothing
 /// fetched, kept or deleted) and looks again every 15 minutes; once her job opens it is stored,
 /// and shown for her YES only at step 9.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_49_a_picture_on_a_first_text_with_no_trade_waits_for_the_job(pool: PgPool) {
     let mut kit = setup(&pool, 405, ("handyman", "door repair"), false).await;
     let (message, media) = (mm(4), me(4));
@@ -705,7 +705,7 @@ async fn td_int_49_a_picture_on_a_first_text_with_no_trade_waits_for_the_job(poo
 
 /// TD-INT-49 (INT-044, INT-019): held 72 hours with no job, the picture keeps nothing and its
 /// media is deleted at the provider.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_49_a_picture_held_72_hours_is_deleted_at_the_provider(pool: PgPool) {
     let kit = setup(&pool, 406, ("handyman", "door repair"), false).await;
     let (message, media) = (mm(5), me(5));
@@ -728,7 +728,7 @@ async fn td_int_49_a_picture_held_72_hours_is_deleted_at_the_provider(pool: PgPo
 }
 
 /// TD-INT-49 (INT-044): a picture text sent at the ZIP step is stored and confirmed only at step 9.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_49_a_picture_at_the_zip_step_is_confirmed_at_step_9(pool: PgPool) {
     let mut kit = setup(&pool, 407, ("handyman", "door repair"), false).await;
     sent(&mut kit, DOOR, 0).await;
@@ -753,7 +753,7 @@ async fn td_int_49_a_picture_at_the_zip_step_is_confirmed_at_step_9(pool: PgPool
 
 /// TD-INT-49 (INT-044): a fetch that still fails on the task's last attempt moves step 9 on with
 /// its text, the name-and-address question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_49_a_failed_fetch_still_moves_step_9_on(pool: PgPool) {
     let mut kit = setup(&pool, 408, ("handyman", "door repair"), false).await;
     to_step_9(&mut kit).await;
@@ -777,7 +777,7 @@ async fn td_int_49_a_failed_fetch_still_moves_step_9_on(pool: PgPool) {
 
 /// TD-INT-49 (INT-044, D-2874): a file that does not decode gets the one re-ask; a second one is
 /// left off and step 9 moves on.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_49_an_undecodable_file_is_re_asked_once(pool: PgPool) {
     let mut kit = setup(&pool, 409, ("handyman", "door repair"), false).await;
     to_step_9(&mut kit).await;
@@ -797,7 +797,7 @@ async fn td_int_49_an_undecodable_file_is_re_asked_once(pool: PgPool) {
 }
 
 /// TD-INT-49 (PRIV-025): a HEIC picture gets the plain reply asking for a JPEG or PNG.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_49_a_heic_picture_gets_the_priv_025_reply(pool: PgPool) {
     let mut kit = setup(&pool, 410, ("handyman", "door repair"), false).await;
     to_step_9(&mut kit).await;
@@ -822,7 +822,7 @@ async fn td_int_49_a_heic_picture_gets_the_priv_025_reply(pool: PgPool) {
 
 /// TD-INT-49 (INT-044, INT-004, INT-005): no photo is asked or shown while a 911 text waits for
 /// SAFE; after SAFE the order resumes and step 9 shows the photo then.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_49_no_photo_is_asked_while_safe_is_awaited(pool: PgPool) {
     let mut kit = setup(&pool, 411, ("handyman", "door repair"), false).await;
     sent(&mut kit, DOOR, 0).await;
@@ -861,7 +861,7 @@ async fn td_int_49_no_photo_is_asked_while_safe_is_awaited(pool: PgPool) {
 /// describe-the-look questions after the photos, then step 11; no concept image is made. The
 /// keyword reading names no design category yet and a painter needs an ROC license, so the
 /// handyman request's trade reading is planted as `painting` after its coverage line.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_49_a_design_category_asks_the_look_questions(pool: PgPool) {
     let mut kit = setup(&pool, 412, ("handyman", "door repair"), false).await;
     sent(&mut kit, DOOR, 0).await;
@@ -892,7 +892,7 @@ async fn td_int_49_a_design_category_asks_the_look_questions(pool: PgPool) {
 
 /// TD-INT-49 (SEC-041): a media URL off Twilio's hosts, or of another message, is refused at the
 /// route: no task, nothing fetched.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_49_a_media_url_off_twilio_is_refused(pool: PgPool) {
     let mut kit = setup(&pool, 413, ("handyman", "door repair"), false).await;
     to_step_9(&mut kit).await;
@@ -910,7 +910,7 @@ async fn td_int_49_a_media_url_off_twilio_is_refused(pool: PgPool) {
 }
 
 /// L-1820: a crash after enqueue but before completion must not fork the held picture poll.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn replayed_held_picture_keeps_one_successor_per_poll(pool: PgPool) {
     let kit = setup(&pool, 405, ("handyman", "door repair"), false).await;
     let message = mm(4);

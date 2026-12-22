@@ -10,22 +10,22 @@
 
 use std::collections::BTreeSet;
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
     set_job_types, set_towns, welcome_sent,
 };
-use askhava_catalog::api::load_embedded;
-use askhava_intake::api::rules::{
+use laftly_catalog::api::load_embedded;
+use laftly_intake::api::rules::{
     CONSENT_TEMPLATE, Inbound, NAME_ADDRESS_TEMPLATE, SAFETY_TEMPLATE, Settings,
 };
-use askhava_intake::api::{
+use laftly_intake::api::{
     BEEP_TEMPLATE, COUNT_MANY_TEMPLATE, HOW_SOON_TEMPLATE, Handled, NOT_COVERED_TEMPLATE, RawReply,
     Reply, TextIn, ZIP_QUESTION_TEMPLATE, receive_raw_reply,
 };
-use askhava_integration::set_app_role;
-use askhava_licensing::api::import_city_list;
-use askhava_ops::api::Actor;
-use askhava_privacy::api::Vault;
+use laftly_integration::set_app_role;
+use laftly_licensing::api::import_city_list;
+use laftly_ops::api::Actor;
+use laftly_privacy::api::Vault;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
@@ -64,7 +64,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x73), &key(0x74), &url).expect("vault")
 }
 
@@ -108,7 +108,7 @@ async fn setup(db: &mut PgConnection) {
     import_city_list(db, date(2026, 11, 1), CITY)
         .await
         .expect("city list");
-    set_app_role(db).await.expect("SET ROLE askhava_app");
+    set_app_role(db).await.expect("SET ROLE laftly_app");
 }
 
 /// The `n`th (0 or 1) active, welcomed handyman business serving the town, ticking door repair.
@@ -223,7 +223,7 @@ async fn marker(db: &mut PgConnection, id: Uuid, (question, choice): (&str, &str
 
 /// TD-INT-54 (INT-032, CON-031, INT-043): on the clear path the two-trade first text gets the
 /// consent text, the ZIP question and right after it `two_jobs`; no later reply gets it again.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_54_two_jobs_once_right_after_the_zip_question(mut db: Db) {
     setup(&mut db).await;
     businesses(&mut db).await;
@@ -238,7 +238,7 @@ async fn td_int_54_two_jobs_once_right_after_the_zip_question(mut db: Db) {
 
 /// TD-INT-54 (INT-032, INT-025, INT-005): on the 911 path `two_jobs` waits for SAFE; an ALSO
 /// during the SAFE hold gets nothing and opens nothing; SAFE gets the ZIP question then `two_jobs`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_54_on_the_911_path_two_jobs_follows_the_zip_after_safe(mut db: Db) {
     setup(&mut db).await;
     let first = sent(&mut db, 0x0555_0302, GAS_TWO, 0).await;
@@ -261,7 +261,7 @@ async fn td_int_54_on_the_911_path_two_jobs_follows_the_zip_after_safe(mut db: D
 
 /// TD-INT-54 (INT-032, INT-037): on the alarm path `two_jobs` waits for the INT-037 answer and
 /// follows the ZIP question it brings.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_54_on_the_alarm_path_two_jobs_follows_the_answer(mut db: Db) {
     setup(&mut db).await;
     let first = sent(&mut db, 0x0555_0303, BEEP_TWO, 0).await;
@@ -275,7 +275,7 @@ async fn td_int_54_on_the_alarm_path_two_jobs_follows_the_answer(mut db: Db) {
 /// property `none`, never her other request's same-trade job, answers no step and gets the ZIP
 /// question again; a second ALSO opens nothing; the ZIP answer then tells the first job's coverage
 /// and right after it the second's; no ALSO is kept as words.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_54_also_before_the_zip_opens_one_job_told_after_the_first(mut db: Db) {
     setup(&mut db).await;
     businesses(&mut db).await;
@@ -327,7 +327,7 @@ async fn address_answered(db: &mut PgConnection, id: Uuid, minute: i64) {
 /// `none` and gets its coverage line at once; TAMBIÉN does the same. D-4822: "How soon?" follows
 /// the coverage line, and steps 6 to 8 are answered (in the next few days, then the first option
 /// of each trade question) before the name-and-address question is open.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_54_also_or_tambien_after_step_5_tells_coverage_at_once(mut db: Db) {
     setup(&mut db).await;
     businesses(&mut db).await;
@@ -356,7 +356,7 @@ async fn td_int_54_also_or_tambien_after_step_5_tells_coverage_at_once(mut db: D
 }
 
 /// TD-INT-54 (INT-032): ALSO after a one-trade message opens nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_54_also_after_one_trade_opens_nothing(mut db: Db) {
     setup(&mut db).await;
     sent(&mut db, 0x0555_0307, DOOR, 0).await;
@@ -369,7 +369,7 @@ async fn td_int_54_also_after_one_trade_opens_nothing(mut db: Db) {
 /// TD-INT-54 (INT-032, D-1020): SPLIT as the first reply after the turn that sent a SPLIT offer
 /// (its marker, at that turn's time) opens exactly one more job, answers no step and gets the ZIP
 /// question again; SPLIT again opens none; no SPLIT is kept as words.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_54_split_first_after_its_offer_opens_one_job(mut db: Db) {
     setup(&mut db).await;
     sent(&mut db, 0x0555_0308, DOOR, 0).await;
@@ -386,7 +386,7 @@ async fn td_int_54_split_first_after_its_offer_opens_one_job(mut db: Db) {
 
 /// TD-INT-54 (INT-032, D-1020): SPLIT or DIVIDIR as a later reply after the offer, or with no
 /// offer, opens nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_54_split_later_or_with_no_offer_opens_nothing(mut db: Db) {
     setup(&mut db).await;
     sent(&mut db, 0x0555_0309, DOOR, 0).await;
@@ -409,7 +409,7 @@ async fn td_int_54_split_later_or_with_no_offer_opens_nothing(mut db: Db) {
 /// TD-INT-54 (INT-032, D-1020, INT-027): a SPLIT offer told in the ZIP reply's turn (its marker at
 /// that reply's time) holds the open question; SPLIT next opens one more job keyed with her newest
 /// property, answers no step and then gets the held question, which is "How soon?" (D-4822).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_54_split_offered_at_step_5_holds_the_open_question(mut db: Db) {
     setup(&mut db).await;
     businesses(&mut db).await;

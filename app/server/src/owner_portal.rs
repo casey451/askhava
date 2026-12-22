@@ -37,12 +37,12 @@
 //! through `portals::count_problem_as_complaint` with the session's owner proof: a 303 to the
 //! list, a second press too; a refusal is a 400 with the list and its line. Each change
 //! writes its audit row in the owning crate (SEC-006, OPS-003). The BIZ-027 review target is the
-//! checked sign-up setting `ASKHAVA_BIZ_REVIEW_TARGET_DAYS` passed in at start, else 4.
+//! checked sign-up setting `LAFTLY_BIZ_REVIEW_TARGET_DAYS` passed in at start, else 4.
 
 use std::sync::Arc;
 
-use askhava_core::api::{Clock, SystemClock};
-use askhava_portals::api::{
+use laftly_core::api::{Clock, SystemClock};
+use laftly_portals::api::{
     BridgeForm, ChangeForm, CookieJar, CsrfField, CsrfForm, OWNER_ALERT_ACK_ROUTE,
     OWNER_BANNER_ROUTE, OWNER_BRIDGE_ROUTE, OWNER_CATEGORY_ROUTE, OWNER_FEE_MODE_ROUTE,
     OWNER_HOME_ROUTE, OWNER_OPT_OUT_ROUTE, OWNER_PAUSE_ROUTE, OWNER_RELEASE_ROUTE,
@@ -54,14 +54,14 @@ use askhava_portals::api::{
     owner_release_resend, owner_safety_call, owner_settings_page_refused, owner_settings_page_with,
     owner_signed_out, owner_spanish, owner_step_up_page, parse_change, refuse_cross_site,
 };
-use askhava_portals::api::{
+use laftly_portals::api::{
     BusinessTextingForm, OWNER_BUSINESS_TEXTING_ROUTE, owner_business_texting,
 };
-use askhava_portals::api::{
+use laftly_portals::api::{
     CountRefused, OWNER_PROBLEM_COMPLAINT_ROUTE, OWNER_PROBLEM_REPORTS_ROUTE, PressRefused,
     count_problem_as_complaint, current_session, owner_problem_reports_page, problem_reports,
 };
-use askhava_privacy::api::{OwnerSessionProof, Vault};
+use laftly_privacy::api::{OwnerSessionProof, Vault};
 use axum::Router;
 use axum::extract::{Extension, FromRef, MatchedPath, State};
 use axum::http::StatusCode;
@@ -608,7 +608,7 @@ async fn safety_call(
         approved_on: body.approved_on,
         reference: body.reference,
     };
-    let met = &askhava_calls::api::SAFETY_CONDITIONS;
+    let met = &laftly_calls::api::SAFETY_CONDITIONS;
     match owner_safety_call(&mut db, &principal, (&form, met), now).await {
         Ok(notice) => {
             let status = if notice.refused() {

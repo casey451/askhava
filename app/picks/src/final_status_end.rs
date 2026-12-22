@@ -11,8 +11,8 @@
 //! nothing waiting and ends nothing. With no stored PaymentIntent (an auto-confirm charge not yet
 //! stored, case B) the cancel is a no-op; that case is T689's (D-5664).
 
-use askhava_jobs::api::JobStatus;
-use askhava_ops::api::Actor;
+use laftly_jobs::api::JobStatus;
+use laftly_ops::api::Actor;
 use jiff::Timestamp;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

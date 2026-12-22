@@ -25,5 +25,5 @@ CREATE INDEX complaint_business_idx ON businesses.complaint (business_id, receiv
 
 -- The schema default gives SELECT and INSERT only (0110); the revoke below keeps it so if a later
 -- default changes. A complaint is never deleted and only its reply and listing time are set later.
-REVOKE UPDATE, DELETE, TRUNCATE ON businesses.complaint FROM askhava_app;
-GRANT UPDATE (reply, replied_at, listed_at) ON businesses.complaint TO askhava_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON businesses.complaint FROM laftly_app;
+GRANT UPDATE (reply, replied_at, listed_at) ON businesses.complaint TO laftly_app;

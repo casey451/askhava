@@ -21,7 +21,7 @@ async fn start(pool: &PgPool, ip: &str) -> Admission {
 
 /// L-3407: changing address inside one IPv6 /64 starts no more chats than one address may; another
 /// /64 keeps its own count, and IPv4 clients count apart, an IPv4-mapped one as its IPv4 address.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn l3407_web_chats_count_an_ipv6_client_by_its_prefix(pool: PgPool) {
     let full = Admission::Refused(WEB_CHATS_PER_IP);
     for n in 1..=WEB_CHATS_PER_IP.max {

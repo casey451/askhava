@@ -9,22 +9,22 @@
 
 use std::collections::BTreeSet;
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
     set_job_types, set_towns, welcome_sent,
 };
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::brand;
-use askhava_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings};
-use askhava_intake::api::{
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::brand;
+use laftly_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings};
+use laftly_intake::api::{
     AUTO_SEND_AFTER, CARD_EDIT_TEMPLATE, CARD_LINK_TEMPLATE, CARD_SHOWN_TEMPLATE, CARD_TIMER_KIND,
     CARDS_APPROVED_KIND, CardTimer, Handled, Queued, RawReply, Reply, TextIn, card_timer_step,
     receive_raw_reply,
 };
-use askhava_integration::set_app_role;
-use askhava_licensing::api::import_city_list;
-use askhava_ops::api::Actor;
-use askhava_privacy::api::{NewContact, Vault, store_contact};
+use laftly_integration::set_app_role;
+use laftly_licensing::api::import_city_list;
+use laftly_ops::api::Actor;
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::civil::date;
@@ -52,7 +52,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x75), &key(0x76), &url).expect("vault")
 }
 
@@ -123,7 +123,7 @@ async fn setup(db: &mut PgConnection) {
     let allowed: BTreeSet<_> = [choice.clone()].into();
     let ticked = set_job_types(db, b, &[choice], &allowed, actor).await;
     ticked.expect("job types");
-    set_app_role(db).await.expect("SET ROLE askhava_app");
+    set_app_role(db).await.expect("SET ROLE laftly_app");
 }
 
 /// A new fake homeowner (555 number `n`) texts `first`, then answers steps 4 to 11 in minutes 1
@@ -189,7 +189,7 @@ async fn timer(db: &mut PgConnection) -> CardTimer {
 /// TD-INT-47 (INT-041, INT-027, CARD-007, PRIV-008): the card is texted after her answer with no
 /// contact detail; EDIT and CAMBIAR ask what to change, the reply is kept and the new card shown;
 /// another reply sends nothing; after a 911 text and SAFE the card is shown again.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_47_the_card_is_shown_edited_and_shown_again(mut db: Db) {
     setup(&mut db).await;
     let (her, template, body) = to_card(&mut db, 181, DOOR).await;
@@ -213,7 +213,7 @@ async fn td_int_47_the_card_is_shown_edited_and_shown_again(mut db: Db) {
 }
 
 /// TD-INT-47 (INT-041): SEND, OK, YES and ENVIAR each approve the shown card at once, once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_47_send_ok_yes_and_enviar_approve_at_once(mut db: Db) {
     setup(&mut db).await;
     for (n, word) in (1..).zip(["SEND", "ok", "Yes.", "ENVIAR"]) {
@@ -235,7 +235,7 @@ async fn td_int_47_send_ok_yes_and_enviar_approve_at_once(mut db: Db) {
 
 /// TD-INT-47 (INT-041): with no reply the timer approves the card 30 minutes after its text was
 /// sent, on the worker clock, and not a second earlier.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_47_no_reply_sends_the_card_after_30_minutes(mut db: Db) {
     setup(&mut db).await;
     to_card(&mut db, 186, DOOR).await;
@@ -281,7 +281,7 @@ fn cut_quote_tokens(text: &str) -> (String, usize) {
 
 /// TD-INT-47 (INT-041, CARD-007): a card too long for 2 segments is shown by her page link, and
 /// the text holds none of the card.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_47_a_long_card_is_shown_by_link(mut db: Db) {
     setup(&mut db).await;
     let long = format!("{DOOR}{}", " and it scrapes the frame every time".repeat(8));
@@ -302,7 +302,7 @@ async fn td_int_47_a_long_card_is_shown_by_link(mut db: Db) {
 
 /// TD-INT-47 (INT-041, INT-043, D-5041): her name and address stored while a 911 text waits for
 /// SAFE show no card; SAFE then shows it for the first time with its wait, and SEND approves it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_47_safe_shows_a_card_held_by_a_911_text(mut db: Db) {
     setup(&mut db).await;
     let new = NewContact {

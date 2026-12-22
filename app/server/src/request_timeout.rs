@@ -12,7 +12,7 @@
 use std::any::Any;
 use std::time::Duration;
 
-use askhava_core::api::Settings;
+use laftly_core::api::Settings;
 use axum::extract::{Request, State};
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::middleware::Next;
@@ -22,7 +22,7 @@ use tower_http::catch_panic::CatchPanicLayer;
 /// Seconds a client is asked to wait before retrying a timed-out request (D-1870).
 const RETRY_AFTER_SECS: &str = "5";
 
-/// The whole-request time limit, from `ASKHAVA_REQUEST_TIMEOUT_SECS` (10 to 300 seconds, checked
+/// The whole-request time limit, from `LAFTLY_REQUEST_TIMEOUT_SECS` (10 to 300 seconds, checked
 /// by `Settings::from_pairs`; default 60, D-1870).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RequestTimeout(Duration);
@@ -32,7 +32,7 @@ impl RequestTimeout {
     /// limit, the longest chain of bounded vendor calls one handler makes (D-1870, FEE-037).
     pub const DEFAULT: Self = Self(Duration::from_secs(60));
 
-    /// The limit the settings name (`ASKHAVA_REQUEST_TIMEOUT_SECS`, D-1870).
+    /// The limit the settings name (`LAFTLY_REQUEST_TIMEOUT_SECS`, D-1870).
     #[must_use]
     pub fn from_settings(settings: &Settings) -> Self {
         Self(Duration::from_secs(settings.request_timeout_secs()))

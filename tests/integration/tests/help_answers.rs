@@ -8,20 +8,20 @@
 //! a safety phrase keep their paths; the cost answer's amounts equal `payments`' tiers; and the
 //! four non-text opt-out channels list the number at `messaging::api::suppress` with no text.
 
-use askhava_core::api::brand;
-use askhava_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings};
-use askhava_intake::api::{
+use laftly_core::api::brand;
+use laftly_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings};
+use laftly_intake::api::{
     Closing, JobStart, Opened, RawReply, Reply, Screened, TextIn, begin_job, note_help,
     receive_raw_reply, receive_text,
 };
-use askhava_jobs::api::job_number;
-use askhava_messaging::api::{
+use laftly_jobs::api::job_number;
+use laftly_messaging::api::{
     AUTO_ANSWERED_ACTION, CLOSE_ANSWER, COST_ANSWER, HELP_NOTICE_KIND, Language, PERSON_ANSWER,
     QUOTES_ANSWER, RevokeChannel, render, suppress,
 };
-use askhava_ops::api::HelpOpened;
-use askhava_payments::api::Tier;
-use askhava_privacy::api::{NewContact, Vault, store_contact};
+use laftly_ops::api::HelpOpened;
+use laftly_payments::api::Tier;
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
@@ -41,7 +41,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x48), &key(0x49), &url).expect("vault")
 }
 
@@ -181,7 +181,7 @@ async fn answered(db: &mut Db, contact: u128, words: &str, template: &str) -> (S
 
 /// TD-CON-17 (CON-034, D-3882): "where are my quotes" and "cotizaciones?" get the status, the
 /// LIST line and the quote-page link, ending with the fix line.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_17_where_are_my_quotes_in_english_and_spanish(mut db: Db) {
     let cases = [
         (0xb001, "where are my quotes", Language::En, "Reply LIST"),
@@ -197,7 +197,7 @@ async fn td_con_17_where_are_my_quotes_in_english_and_spanish(mut db: Db) {
 }
 
 /// TD-CON-17 (CON-034): "how do I close this" and "ya no la necesito" get the CLOSE line.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_17_how_to_close_in_english_and_spanish(mut db: Db) {
     let cases = [
         (0xb101, "how do I close this", Language::En),
@@ -214,7 +214,7 @@ async fn td_con_17_how_to_close_in_english_and_spanish(mut db: Db) {
 
 /// TD-CON-17, TD-CON-22 (CON-034, D-3844): "does this cost anything" and "¿cuánto cobran?" get
 /// the free-for-you line.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_22_does_this_cost_anything_in_english_and_spanish(mut db: Db) {
     let cases = [
         (0xb201, "does this cost anything", Language::En),
@@ -230,7 +230,7 @@ async fn td_con_22_does_this_cost_anything_in_english_and_spanish(mut db: Db) {
 
 /// TD-CON-17 (CON-034, WORD-009): "is this a real person" and "¿es una persona?" get the WORD-009
 /// answer, never a claim to be a person.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_17_is_this_a_real_person_in_english_and_spanish(mut db: Db) {
     let cases = [
         (0xb301, "is this a real person", Language::En),
@@ -279,7 +279,7 @@ fn td_con_22_cost_answer_amounts_equal_the_fee_tiers() {
 
 /// TD-CON-17 (CON-034, OPS-036): a message that is not a plain-word question opens a help
 /// request with one notification, and no auto-answer.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_17_any_other_message_opens_a_help_request(mut db: Db) {
     let contact = 0xb401;
     helped(&mut db, contact).await;
@@ -300,7 +300,7 @@ async fn td_con_17_any_other_message_opens_a_help_request(mut db: Db) {
 
 /// TD-CON-17 (CON-034): a message 23:59 after an auto-answer opens a help request with a
 /// notification, even a plain-word question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_17_a_message_23_59_after_an_answer_notifies(mut db: Db) {
     let contact = 0xb501;
     helped(&mut db, contact).await;
@@ -322,7 +322,7 @@ async fn td_con_17_a_message_23_59_after_an_answer_notifies(mut db: Db) {
 
 /// TD-CON-17 (CON-034): at 24:00:01 after an auto-answer, a message after a new HELP is handled
 /// as a HELP follow-up (its question answered again); with no new HELP it takes today's path.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_17_a_message_24_00_01_after_an_answer_is_a_new_follow_up(mut db: Db) {
     for (contact, help_again) in [(0xb601_u128, true), (0xb602, false)] {
         helped(&mut db, contact).await;
@@ -354,7 +354,7 @@ async fn td_con_17_a_message_24_00_01_after_an_answer_is_a_new_follow_up(mut db:
 
 /// TD-CON-17 (D-4293): within 24 hours of HELP, "CLOSE <number>" still closes and "LIST" keeps
 /// its path; neither is answered nor opens a help request.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_17_commands_keep_their_paths_after_help(mut db: Db) {
     let (_, number) = helped(&mut db, 0xb701).await;
     let close = format!("CLOSE {number}");
@@ -374,7 +374,7 @@ async fn td_con_17_commands_keep_their_paths_after_help(mut db: Db) {
 
 /// INT-038 (D-4142, D-4346): "I'm 15" within 24 hours of HELP is stopped for a
 /// stated age under 18, never taken as a help follow-up.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn int_038_a_stated_age_under_18_after_help_still_stops(mut db: Db) {
     helped(&mut db, 0xb901).await;
     let msg = text(0xb901, "I'm 15", at(10));
@@ -385,7 +385,7 @@ async fn int_038_a_stated_age_under_18_after_help_still_stops(mut db: Db) {
 
 /// INT-027 (D-4346): with her name-and-address question open, "Zelda Canary 12 Test Street" within 24
 /// hours of HELP is her answer, never a help follow-up.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn int_027_a_name_and_address_answer_after_help_is_taken(mut db: Db) {
     let new = NewContact {
         phone: Some(SecretString::from("(928) 555-0181".to_owned())),
@@ -413,7 +413,7 @@ async fn int_027_a_name_and_address_answer_after_help_is_taken(mut db: Db) {
 
 /// JOB-021 (D-4293, D-4346): a lone number answering a waiting "Close which?" within 24 hours
 /// of HELP closes that job, never a help follow-up.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn job_021_a_close_which_answer_after_help_closes(mut db: Db) {
     let contact = 0xbb01;
     let (job, number) = helped(&mut db, contact).await;
@@ -449,7 +449,7 @@ async fn conversation_of(db: &mut Db, job: Uuid) -> Uuid {
 
 /// TD-CON-17 (INT-002, CON-034): "smell gas" within 24 hours of HELP gets the safety text first,
 /// with no auto-answer and no help request.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_17_smell_gas_after_help_gets_the_safety_text_first(mut db: Db) {
     helped(&mut db, 0xb801).await;
     let reply = reply(&mut db, &text(0xb801, "I smell gas", at(10)), SPANISH_ON).await;
@@ -467,7 +467,7 @@ async fn td_con_17_smell_gas_after_help_gets_the_safety_text_first(mut db: Db) {
 /// TD-CON-17 (CON-035, D-3155, D-3882): a help email, a quote-email reply, the help form's
 /// "no more texts" and an owner-recorded request each list the number at once at
 /// `messaging::api::suppress`, log the channel and time, and queue no text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_17_non_text_opt_outs_list_at_once_with_no_text(mut db: Db) {
     let cases = [
         (RevokeChannel::Email, "email", "+19285550181"),

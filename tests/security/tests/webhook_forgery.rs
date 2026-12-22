@@ -11,7 +11,7 @@ use std::io::Write;
 use std::net::IpAddr;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_adapters::api::{
+use laftly_adapters::api::{
     AdapterMode, Delivery, SignatureError, VerifiedWebhook, WebhookVendor, check_webhook_source,
     refuse, verify_webhook, webhook_source_list,
 };

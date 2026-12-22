@@ -4,7 +4,7 @@
 //! blind-index digests (PRIV-002). The outbox row is the message log entry (TXT-019) and the
 //! opt-out event keeps its inbound message (CON-036).
 
-use askhava_core::api::Dedupe;
+use laftly_core::api::Dedupe;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use sqlx::PgConnection;

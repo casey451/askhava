@@ -11,7 +11,7 @@
 //! [`PURGE_KIND`] too.
 //! [`run_complaint_hold`] applies `businesses`' hold and release events.
 
-use askhava_core::api::{Claimed, HandlerError, NewTask, enqueue};
+use laftly_core::api::{Claimed, HandlerError, NewTask, enqueue};
 use jiff::{SignedDuration, Timestamp};
 use serde_json::json;
 use sqlx::types::Uuid;

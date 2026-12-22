@@ -4,13 +4,13 @@
 //! `site` may not call `messaging` (`kit/layers.json`), so its pages ask here. Both answers fail
 //! closed. Business texting counts as on only while the stored switch (`messaging.mode_state`,
 //! `messaging::api::load_lines`) is on and the business line's own sending number
-//! (`ASKHAVA_BUSINESS_NUMBER`) is configured. The home page's texting number
+//! (`LAFTLY_BUSINESS_NUMBER`) is configured. The home page's texting number
 //! ([`homeowner_texting_number`]) is answered only from the Gate C launch instant
-//! (`ASKHAVA_LAUNCH_DATE`) on, while the homeowner line has an open sender (switch on, number
+//! (`LAFTLY_LAUNCH_DATE`) on, while the homeowner line has an open sender (switch on, number
 //! configured, not paused). The switch off, no number, no date or a failed read is off (the
 //! caller logs the read error), so a page never offers a channel nothing can send on.
 
-use askhava_messaging::api::{ModeStateError, SendingNumber, load_lines};
+use laftly_messaging::api::{ModeStateError, SendingNumber, load_lines};
 use jiff::Timestamp;
 use sqlx::PgConnection;
 

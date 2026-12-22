@@ -6,17 +6,17 @@
 
 use std::sync::Arc;
 
-use askhava_adapters::api::{MaskedPool, TwilioConfig};
-use askhava_calls::api::{
+use laftly_adapters::api::{MaskedPool, TwilioConfig};
+use laftly_calls::api::{
     CloseReason, Connected, PinWait, VoiceKeys, assign_number, call_start, close_line,
     pin_tries_today, stored_pin,
 };
-use askhava_core::api::{Environment, MIGRATOR, ManualClock, Settings};
-use askhava_intake::api::rules::Settings as IntakeSettings;
-use askhava_messaging::api::sender_add;
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_server::inbound_text::Webhooks;
-use askhava_server::inbound_voice::{VOICE_PATH, VoiceHooks, routes};
+use laftly_core::api::{Environment, MIGRATOR, ManualClock, Settings};
+use laftly_intake::api::rules::Settings as IntakeSettings;
+use laftly_messaging::api::sender_add;
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_server::inbound_text::Webhooks;
+use laftly_server::inbound_voice::{VOICE_PATH, VoiceHooks, routes};
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
 use base64::Engine as _;
@@ -60,19 +60,19 @@ fn at() -> Timestamp {
 
 fn pool() -> MaskedPool {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", TOKEN),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", TOKEN),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", NUMBER),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", NUMBER),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -86,7 +86,7 @@ fn pool() -> MaskedPool {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x73), &key(0x74), &url).expect("vault")
 }
 

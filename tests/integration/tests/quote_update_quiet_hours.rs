@@ -1,7 +1,7 @@
 //! The quote-count update text and quiet hours, through the production worker registry (T708;
 //! TXT-025, QH-001, QH-004, QH-007, TXT-017; D-012, D-158, D-1190, D-4419).
 //!
-//! The registry is `askhava_server::worker_registry` from dev stand-in settings (the stand-in
+//! The registry is `laftly_server::worker_registry` from dev stand-in settings (the stand-in
 //! Twilio), with the job-text keys, on a manual clock, as `quote_update_texts.rs` builds it. A
 //! homeowner with a 928 (Arizona) number opens a request and a plumbing job; the first quote moves
 //! it to Quotes ready and the worker queues or holds the first-quote text, whose queue time the
@@ -13,17 +13,17 @@ use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use askhava_core::api::{
+use laftly_core::api::{
     Clock, IdSecret, Lease, ManualClock, NewTask, Registry, Settings, WorkerId, brand, claim,
     enqueue,
 };
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{JobStart, JobTextKeys, Opened, TextIn, begin_job, receive_text};
-use askhava_jobs::api::{JobStatus, first_quote, move_to};
-use askhava_ops::api::Actor;
-use askhava_picks::api::ConfirmSettings;
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::COUNT_UPDATE_KIND;
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{JobStart, JobTextKeys, Opened, TextIn, begin_job, receive_text};
+use laftly_jobs::api::{JobStatus, first_quote, move_to};
+use laftly_ops::api::Actor;
+use laftly_picks::api::ConfirmSettings;
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::COUNT_UPDATE_KIND;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
@@ -60,7 +60,7 @@ fn secs(n: i64) -> SignedDuration {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x5a), &key(0x6a), &url).expect("vault")
 }
 
@@ -76,16 +76,16 @@ fn registry(clock: Arc<dyn Clock>) -> Registry {
         Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("t708-{}-{n}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("storage dir");
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev".to_owned()),
+        ("LAFTLY_APP_ENV", "dev".to_owned()),
         (
-            "ASKHAVA_DATABASE_URL",
+            "LAFTLY_DATABASE_URL",
             "postgres://fake@localhost/fake".into(),
         ),
         (
-            "ASKHAVA_STORAGE_BASE_URL",
+            "LAFTLY_STORAGE_BASE_URL",
             format!("file://{}", dir.display()),
         ),
-        ("ASKHAVA_ID_SECRET", ID_SECRET.into()),
+        ("LAFTLY_ID_SECRET", ID_SECRET.into()),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v))
@@ -236,7 +236,7 @@ async fn one_update(pool: &PgPool, quoted: u32) {
 
 /// TXT-025, QH-001, D-158 (TD-QH-02's merge case): after a first-quote text by day, two quotes in
 /// at 10 p.m. to a 928 number give nothing before 8:00:00 and one update telling 3 at 8:00:00.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn txt_025_two_night_quotes_give_one_update_at_eight_with_the_latest_count(pool: PgPool) {
     let (clock, registry, job) = quotes_ready(&pool, DAY, false).await;
     let mut db = pool.acquire().await.expect("connection");
@@ -254,7 +254,7 @@ async fn txt_025_two_night_quotes_give_one_update_at_eight_with_the_latest_count
 
 /// TXT-025, TXT-017: two held events for one job released at 8:00 and run on two connections at
 /// once send one update with the latest count.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn txt_025_two_held_events_run_at_once_at_eight_send_one_text(pool: PgPool) {
     let (clock, registry, job) = quotes_ready(&pool, DAY, false).await;
     let mut db = pool.acquire().await.expect("connection");
@@ -280,7 +280,7 @@ async fn txt_025_two_held_events_run_at_once_at_eight_send_one_text(pool: PgPool
 }
 
 /// QH-007: a job closed overnight while its update is held sends nothing at 8:00.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn qh_007_a_job_closed_overnight_sends_no_update(pool: PgPool) {
     let (clock, registry, job) = quotes_ready(&pool, DAY, false).await;
     let mut db = pool.acquire().await.expect("connection");
@@ -295,7 +295,7 @@ async fn qh_007_a_job_closed_overnight_sends_no_update(pool: PgPool) {
 }
 
 /// QH-004: an emergency job's update at 11 p.m. is queued at once, its outbox row exempt.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn qh_004_an_emergency_jobs_update_at_eleven_goes_at_once(pool: PgPool) {
     let (clock, registry, job) = quotes_ready(&pool, DAY, true).await;
     let mut db = pool.acquire().await.expect("connection");
@@ -315,7 +315,7 @@ async fn qh_004_an_emergency_jobs_update_at_eleven_goes_at_once(pool: PgPool) {
 /// D-4419, TXT-017, D-1190: a first quote at 9:30 p.m. and a second at 10:10 p.m. give the
 /// first-quote text at 8:00:00 (none before) and one update telling 2 three hours after that
 /// text, none at 2:59:59.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn d_4419_a_second_quote_while_the_first_text_is_held_is_told_later(pool: PgPool) {
     let (clock, registry, job) = quotes_ready(&pool, NINE_THIRTY, false).await;
     assert!(

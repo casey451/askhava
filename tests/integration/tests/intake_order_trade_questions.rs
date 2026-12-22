@@ -10,21 +10,21 @@
 
 use std::collections::BTreeSet;
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
     set_job_types, set_towns, welcome_sent,
 };
-use askhava_catalog::api::load_embedded;
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
+use laftly_catalog::api::load_embedded;
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
     COUNT_MANY_TEMPLATE, COUNT_ONE_TEMPLATE, Handled, NOT_COVERED_TEMPLATE, RawReply, Reply,
     TRADE_ASK_TEMPLATE, TextIn, WHICH_FITS_TEMPLATE, receive_raw_reply, restart_after_start,
 };
-use askhava_integration::set_app_role;
-use askhava_licensing::api::{ROC_HEADER, import_city_list, import_roc_list};
-use askhava_ops::api::Actor;
-use askhava_privacy::api::Vault;
-use askhava_quotes::api::NOT_UPDATE_TEXTS;
+use laftly_integration::set_app_role;
+use laftly_licensing::api::{ROC_HEADER, import_city_list, import_roc_list};
+use laftly_ops::api::Actor;
+use laftly_privacy::api::Vault;
+use laftly_quotes::api::NOT_UPDATE_TEXTS;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
@@ -62,7 +62,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x73), &key(0x74), &url).expect("vault")
 }
 
@@ -138,7 +138,7 @@ async fn setup(db: &mut PgConnection, businesses: &[(bool, (&str, &str))]) {
     for (n, (handyman, ticked)) in businesses.iter().enumerate() {
         business(db, n, *handyman, *ticked).await;
     }
-    set_app_role(db).await.expect("SET ROLE askhava_app");
+    set_app_role(db).await.expect("SET ROLE laftly_app");
 }
 
 /// The `n`th active, welcomed business serving the town, ticking `ticked`: a handyman matched on
@@ -209,7 +209,7 @@ const TWO_HANDYMEN: [(bool, (&str, &str)); 2] = [(true, DOOR), (true, DOOR)];
 /// TD-INT-53 (INT-014, INT-012, INT-017): a first text naming a trade but no job type gets "Which
 /// fits best?" after the ZIP, before the coverage line; a number chooses, and so do the whole words
 /// of one option, and the coverage line follows.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_53_which_fits_by_number_or_words_then_the_coverage_line(mut db: Db) {
     setup(&mut db, &TWO_HANDYMEN).await;
     for (contact, answer) in [(0x0555_0301_u128, "1"), (0x0555_0302, "the door one")] {
@@ -225,7 +225,7 @@ async fn td_int_53_which_fits_by_number_or_words_then_the_coverage_line(mut db: 
 /// TD-INT-53 (INT-015, D-103): an unusable reply asks once more with the same options in the same
 /// order; a second unusable reply, or "Not sure", keeps every candidate and asks no more. The kept
 /// candidates hold `handyman_other`, so nothing after that reply is asserted (TD-INT-57's).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_53_which_fits_is_asked_at_most_twice(mut db: Db) {
     setup(&mut db, &TWO_HANDYMEN).await;
     sent(&mut db, 0x0555_0303, HANDYMAN, 0).await;
@@ -252,7 +252,7 @@ async fn td_int_53_which_fits_is_asked_at_most_twice(mut db: Db) {
 /// TD-INT-53 (INT-016, INT-015, INT-043, D-4441): a first text naming no trade gets `trade_ask`
 /// after the ZIP; a reply naming none is asked once more, then gets nothing; a later reply naming
 /// a trade still opens one job, keeps no words and gets the coverage line; never INT-017's reply.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_53_no_trade_is_asked_twice_then_waits(mut db: Db) {
     setup(&mut db, &TWO_HANDYMEN).await;
     let contact = 0x0555_0305;
@@ -277,7 +277,7 @@ async fn td_int_53_no_trade_is_asked_twice_then_waits(mut db: Db) {
 
 /// TD-INT-53 (INT-014, INT-043, T691): START resends the open question (`ask_open_again`) and
 /// writes no row; both templates are listed in `NOT_UPDATE_TEXTS` (D-1293).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_53_start_resends_the_open_question_with_no_row(mut db: Db) {
     setup(&mut db, &TWO_HANDYMEN).await;
     for (contact, first) in [(0x0555_0306_u128, NO_TRADE), (0x0555_0307, HANDYMAN)] {
@@ -302,7 +302,7 @@ async fn td_int_53_start_resends_the_open_question_with_no_row(mut db: Db) {
 /// TD-INT-53 (INT-007, INT-017, D-4602): a two-word first text naming a job type, with two
 /// covering businesses, gets after the ZIP the coverage line counting them, no question and no
 /// INT-017 reply.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_53_a_two_word_job_type_gets_the_count(mut db: Db) {
     setup(&mut db, &TWO_HANDYMEN).await;
     sent(&mut db, 0x0555_0308, "sticky door", 0).await;
@@ -315,7 +315,7 @@ async fn td_int_53_a_two_word_job_type_gets_the_count(mut db: Db) {
 /// TD-INT-53 (D-4618, CARD-001, LIC-043): "water heater leak" keeps plumbing's "water heater
 /// replacement" after read-back, shown by the count: of two businesses ticking leak repair, the
 /// R-37 holder counts and the city-list handyman does not (1, not 2).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_53_a_licensed_only_job_type_survives_read_back(mut db: Db) {
     setup(&mut db, &[(false, LEAK), (true, LEAK)]).await;
     sent(&mut db, 0x0555_0309, "water heater leak", 0).await;
@@ -333,7 +333,7 @@ const ELECTRICAL_PAIRS: &str = "SELECT count(*) FROM intake.intake_answer a \
 /// TD-INT-53 (INT-014, INT-032, CARD-001, LIC-043): with two trades in the first text and ALSO,
 /// choosing in "Which fits best?" for the handyman job keeps the electrical job's stored pair
 /// ("outlet repair", never `electrical_other`) in the newest set its own job reads back.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_53_a_choice_keeps_the_other_jobs_pairs(mut db: Db) {
     setup(&mut db, &TWO_HANDYMEN).await;
     let contact = 0x0555_0310;

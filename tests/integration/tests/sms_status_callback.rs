@@ -2,7 +2,7 @@
 //! (TXT-013, TXT-014, CARD-019, SEC-016, OPS-017; D-2761, T377).
 //!
 //! Twilio posts a message's status only to the `StatusCallback` URL its create request gave, so
-//! `adapters::api::TwilioSms` sends `ASKHAVA_PUBLIC_BASE_URL` plus `STATUS_PATH` on every create
+//! `adapters::api::TwilioSms` sends `LAFTLY_PUBLIC_BASE_URL` plus `STATUS_PATH` on every create
 //! once the composition set it. Here the real texting client sends through the served stand-in
 //! (`stand_ins/server.py`), the stand-in moves the message to `undelivered` with an error code and
 //! answers with the URL the create gave, the params and Twilio's signature over that URL, and the
@@ -14,10 +14,10 @@ use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 
-use askhava_adapters::api::{IdempotencyKey, SmsAdapter, TwilioConfig, TwilioSms, twilio_clients};
-use askhava_core::api::{Environment, ManualClock, Settings};
-use askhava_intake::api::rules::Settings as IntakeSettings;
-use askhava_privacy::api::Vault;
+use laftly_adapters::api::{IdempotencyKey, SmsAdapter, TwilioConfig, TwilioSms, twilio_clients};
+use laftly_core::api::{Environment, ManualClock, Settings};
+use laftly_intake::api::rules::Settings as IntakeSettings;
+use laftly_privacy::api::Vault;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use base64::Engine as _;
@@ -74,21 +74,21 @@ fn stand_in() -> StandIn {
 fn texting(port: u16) -> TwilioSms {
     let base = format!("http://127.0.0.1:{port}/twilio");
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "ci"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "ci"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", TOKEN),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", TOKEN),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_NUMBERS", "+19285550110,+19285550111"),
-        ("ASKHAVA_MASKED_POOL_SIZE", "2"),
-        ("ASKHAVA_TWILIO_BASE_URL", &base),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", &base),
+        ("LAFTLY_MASKED_NUMBERS", "+19285550110,+19285550111"),
+        ("LAFTLY_MASKED_POOL_SIZE", "2"),
+        ("LAFTLY_TWILIO_BASE_URL", &base),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", &base),
     ]
     .iter()
     .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
@@ -104,7 +104,7 @@ async fn send(sms: &TwilioSms, n: &str) -> String {
     let secret = SecretString::from("test-only-id-secret-not-a-real-key".to_owned());
     let key = IdempotencyKey::derive(&secret, "test.status_callback", &[n]);
     let sent = sms
-        .send_text(&key, HER, FROM, "Ask Hava: a fake test text")
+        .send_text(&key, HER, FROM, "Laftly: a fake test text")
         .await
         .expect("sent");
     sent.sid
@@ -134,7 +134,7 @@ async fn move_status(port: u16, sid: &str) -> (u16, Value) {
 
 fn hooks(pool: &PgPool) -> Arc<Webhooks> {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Arc::new(Webhooks {
         pool: pool.clone(),
         clock: Arc::new(ManualClock::new(
@@ -185,7 +185,7 @@ async fn deliver(h: &Arc<Webhooks>, callback: &Value) -> StatusCode {
 /// TD-TXT-36 (TXT-013, TXT-014, CARD-019, SEC-016, D-2761): a text sent with the public base URL
 /// set carries `StatusCallback` = that URL plus `/webhooks/twilio/status`; the route accepts the
 /// signed callback the stand-in gives for it and records the failure with its error code.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_36_every_text_asks_for_the_status_callback_the_route_accepts(pool: PgPool) {
     let fake = stand_in();
     let sms = texting(fake.1).with_status_callback(format!("{BASE}{STATUS_PATH}"));

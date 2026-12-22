@@ -89,7 +89,7 @@ async fn late_answer_and_retry_are_cut_off() {
 }
 
 /// TD-AI-22 (AI-023): real time, fallback and exactly one durable timeout record.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn timeout_returns_ai_off_and_records_once(pool: PgPool) {
     let config = AiConfig::from_pairs([(TIMEOUT_KEY.to_owned(), "1".to_owned())]).unwrap();
     let mut db = pool.acquire().await.unwrap();

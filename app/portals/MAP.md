@@ -1,10 +1,10 @@
-# `askhava-portals` file map
+# `laftly-portals` file map
 
 Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
 
 - `src/action_links.rs`: Secure email action links for every former text keyword.
 - `src/address_changes.rs`: The notice and backup address changes behind SEC-038's step-up.
-- `src/api.rs`: The public face of `askhava-portals`: everything other crates may call.
+- `src/api.rs`: The public face of `laftly-portals`: everything other crates may call.
 - `src/business_actions.rs`: The business action pages an email link opens and the quote form's checks.
 - `src/business_auth.rs`: Business sign-in.
 - `src/business_left.rs`: Leaving the service in the portal and the optional reason.
@@ -28,7 +28,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/intake_report.rs`: The monthly intake accuracy report on the owner portal.
 - `src/job_release.rs`: The released job's page in the business portal.
 - `src/job_types_page.rs`: The business's Job types page after sign-up.
-- `src/lib.rs`: Portals (`askhava-portals`, layer 8).
+- `src/lib.rs`: Portals (`laftly-portals`, layer 8).
 - `src/limits.rs`: The portals' rate limits.
 - `src/models.rs`: The business sign-in queries on `portals.login_link`, `portals.business_session` and `portals.session`.
 - `src/money_view.rs`: The owner money view page, its expense entry and its monthly CSV.

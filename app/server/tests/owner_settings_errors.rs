@@ -15,16 +15,16 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
-use askhava_calls::api::Conditions;
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::MIGRATOR;
-use askhava_ops::api::{EXPORT_PAGE_MAX, export_audit};
-use askhava_portals::api::{
+use laftly_calls::api::Conditions;
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::MIGRATOR;
+use laftly_ops::api::{EXPORT_PAGE_MAX, export_audit};
+use laftly_portals::api::{
     CookieJar, OWNER_OPT_OUT_ACTION, OWNER_STRIPE_ANSWER_ACTION, OwnerAuth, SecondFactor,
     SettingsNotice, bootstrap_owner, csrf_token, owner_settings_page_with, owner_sign_in,
 };
-use askhava_privacy::api::{IndexPurpose, Vault};
-use askhava_server::{RouterParts, build_router};
+use laftly_privacy::api::{IndexPurpose, Vault};
+use laftly_server::{RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -40,7 +40,7 @@ use sqlx::types::Uuid;
 use totp_rs::Secret;
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const TOKEN: &str = "fake-t738-bootstrap-token-0123456789";
 const PASSWORD: &str = "fake t738 owner pass phrase";
 const PHONE: &str = "+15205550142";
@@ -58,7 +58,7 @@ struct World {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x53), &key(0x63), &url).expect("vault")
 }
 
@@ -92,7 +92,7 @@ async fn owner(w: &World) -> Jar {
     let at = Timestamp::now();
     let mut db = w.pool.acquire().await.expect("db");
     let code = totp_code(&w.secret, at);
-    let auth = OwnerAuth::new("askhava.test", "https://askhava.test").expect("party");
+    let auth = OwnerAuth::new("laftly.test", "https://laftly.test").expect("party");
     let factor = (PASSWORD, SecondFactor::Totp(&code));
     let jar = owner_sign_in(&mut db, CookieJar::new(), factor, &auth, at).await;
     let jar = jar.expect("owner signed in");

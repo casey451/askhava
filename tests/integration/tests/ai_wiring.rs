@@ -15,13 +15,13 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use askhava_core::api::{Claimed, Environment, ManualClock, Settings};
-use askhava_intake::api::rules::Settings as IntakeSettings;
-use askhava_intake::api::{AI_TURN_KIND, SharedAi, run_ai_turn_at};
-use askhava_messaging::api::{
+use laftly_core::api::{Claimed, Environment, ManualClock, Settings};
+use laftly_intake::api::rules::Settings as IntakeSettings;
+use laftly_intake::api::{AI_TURN_KIND, SharedAi, run_ai_turn_at};
+use laftly_messaging::api::{
     SpanishChange, SpanishRecords, spanish_template_versions, turn_spanish_on,
 };
-use askhava_privacy::api::Vault;
+use laftly_privacy::api::Vault;
 use axum::body::{Body, Bytes};
 use axum::extract::State;
 use axum::http::{HeaderMap, Request, StatusCode};
@@ -212,18 +212,18 @@ fn app_settings(env: &str, extra: &[(&str, &str)]) -> (Settings, Vec<(String, St
         format!("{tag}.example.com"),
     );
     let mut pairs = vec![
-        ("ASKHAVA_APP_ENV", env),
+        ("LAFTLY_APP_ENV", env),
         (
-            "ASKHAVA_DATABASE_URL",
+            "LAFTLY_DATABASE_URL",
             "postgres://fake@db.example.com/fake",
         ),
-        ("ASKHAVA_ALLOW_LIST_TEST", test.as_str()),
-        ("ASKHAVA_ALLOW_LIST_LIVE", live.as_str()),
-        ("ASKHAVA_TWILIO_ACCOUNT_SID", sid.as_str()),
-        ("ASKHAVA_STRIPE_ACCOUNT_ID", acct.as_str()),
-        ("ASKHAVA_RESEND_DOMAIN", domain.as_str()),
-        ("ASKHAVA_STORAGE_BUCKET", tag),
-        ("ASKHAVA_ID_SECRET", ID_SECRET),
+        ("LAFTLY_ALLOW_LIST_TEST", test.as_str()),
+        ("LAFTLY_ALLOW_LIST_LIVE", live.as_str()),
+        ("LAFTLY_TWILIO_ACCOUNT_SID", sid.as_str()),
+        ("LAFTLY_STRIPE_ACCOUNT_ID", acct.as_str()),
+        ("LAFTLY_RESEND_DOMAIN", domain.as_str()),
+        ("LAFTLY_STORAGE_BUCKET", tag),
+        ("LAFTLY_ID_SECRET", ID_SECRET),
     ];
     pairs.extend_from_slice(extra);
     let pairs: Vec<(String, String)> = pairs
@@ -240,8 +240,8 @@ fn app_settings(env: &str, extra: &[(&str, &str)]) -> (Settings, Vec<(String, St
 async fn client(pool: &PgPool, relay: &Relay) -> SharedAi {
     let base = format!("http://127.0.0.1:{}/anthropic", relay.port);
     let extra = [
-        ("ASKHAVA_AI_BASE_URL", base.as_str()),
-        ("ASKHAVA_AI_TIMEOUT_SECONDS", "1"),
+        ("LAFTLY_AI_BASE_URL", base.as_str()),
+        ("LAFTLY_AI_TIMEOUT_SECONDS", "1"),
     ];
     let (settings, pairs) = app_settings("test", &extra);
     ai_client::ai_from_settings(&settings, pool, &pairs)
@@ -257,7 +257,7 @@ fn route(
     ai: Option<SharedAi>,
 ) -> (Arc<ManualClock>, Router) {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     let clock = Arc::new(ManualClock::new(
         "2026-11-02T17:00:00Z".parse().expect("instant"),
     ));
@@ -326,7 +326,7 @@ async fn text(app: &(Arc<ManualClock>, Router), n: u32, words: &str) -> StatusCo
 /// The catalog with the stand-in's `handyman` job type open (fake data, AI-005).
 async fn catalog(pool: &PgPool) {
     let mut db = pool.acquire().await.expect("db");
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     sqlx::query(
@@ -416,7 +416,7 @@ async fn backstop(pool: &PgPool, sql: &'static str) {
 /// TD-AI-24 (AI-029, AI-028, INT-043): a text at the step that reads the request makes one
 /// stand-in call per allowed reading and the next step goes out once: the reading opens the
 /// `handyman` job, no second `trade_ask` goes, and a repeated MessageSid makes no further call.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_24_one_call_per_reading_and_the_next_step_once(pool: PgPool) {
     let si = stand_in();
     let relay = start_relay(&si).await;
@@ -458,7 +458,7 @@ async fn td_ai_24_one_call_per_reading_and_the_next_step_once(pool: PgPool) {
 /// already committed (read from another connection) and, with a pool of one connection, another
 /// task commits a write; held past the 1-second budget, the fixed bank question goes out at once
 /// with one `timed_out` call record.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_24_a_held_call_holds_no_connection_and_times_out(pool: PgPool) {
     let si = stand_in();
     let relay = start_relay(&si).await;
@@ -495,7 +495,7 @@ async fn td_ai_24_a_held_call_holds_no_connection_and_times_out(pool: PgPool) {
 }
 
 /// TD-AI-24 (AI-023, INT-021): the stand-in's 529 on every attempt gives the fixed bank question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_24_overloaded_on_every_attempt_gives_the_bank_question(pool: PgPool) {
     let si = stand_in();
     let relay = start_relay(&si).await;
@@ -515,7 +515,7 @@ async fn td_ai_24_overloaded_on_every_attempt_gives_the_bank_question(pool: PgPo
 
 /// TD-AI-24 (AI-008): with the switch off and the route's environment live, nothing reaches the
 /// stand-in and the fixed bank question goes out.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_24_switch_off_in_live_reaches_nothing(pool: PgPool) {
     let si = stand_in();
     let relay = start_relay(&si).await;
@@ -529,7 +529,7 @@ async fn td_ai_24_switch_off_in_live_reaches_nothing(pool: PgPool) {
 
 /// TD-AI-24 (AI-028): a text before the ZIP and area check passed (an out-of-area ZIP) makes no
 /// call.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_24_no_call_before_the_area_check(pool: PgPool) {
     let si = stand_in();
     let relay = start_relay(&si).await;
@@ -559,7 +559,7 @@ async fn consent_case(pool: &PgPool, withdraw: bool) -> (usize, i64) {
 
 /// TD-AI-24 (AI-028, D-7273): a text before the consent text went (its record gone, so the request
 /// may not be texted) makes no call and queues no trade question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_24_no_call_before_the_consent_text(pool: PgPool) {
     assert_eq!(
         consent_case(&pool, true).await,
@@ -570,7 +570,7 @@ async fn td_ai_24_no_call_before_the_consent_text(pool: PgPool) {
 
 /// TD-AI-24 control (D-7273): the same texts with the consent record in place do reach the AI, so
 /// the consent case above can fail.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_24_consent_in_place_makes_calls(pool: PgPool) {
     let (calls, _) = consent_case(&pool, false).await;
     assert!(
@@ -581,7 +581,7 @@ async fn td_ai_24_consent_in_place_makes_calls(pool: PgPool) {
 
 /// TD-AI-24 (AI-029, D-2065): an AI turn stopped after the webhook committed (its request dropped
 /// while the call is held) still gets its step asked by the queued backstop, on the AI-off path.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_24_a_stopped_turn_is_asked_by_the_backstop(pool: PgPool) {
     let si = stand_in();
     let relay = start_relay(&si).await;
@@ -605,7 +605,7 @@ async fn td_ai_24_a_stopped_turn_is_asked_by_the_backstop(pool: PgPool) {
 
 /// TD-AI-24, D-7285 (a) (INT-005): a 911 hold set after the hand-off and before the turn applies
 /// (and before the backstop runs) queues no trade question, by the turn or the backstop.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_24_a_911_hold_before_the_turn_queues_nothing(pool: PgPool) {
     let si = stand_in();
     let relay = start_relay(&si).await;
@@ -633,7 +633,7 @@ async fn td_ai_24_a_911_hold_before_the_turn_queues_nothing(pool: PgPool) {
 
 /// TD-AI-24, D-7285 (a) (INT-005): a turn stopped after the hand-off, then a 911 hold set before
 /// the queued backstop runs: the backstop queues no trade question and keeps no words.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_24_a_911_hold_before_the_backstop_queues_nothing(pool: PgPool) {
     let si = stand_in();
     let relay = start_relay(&si).await;
@@ -686,7 +686,7 @@ async fn turn_during_hold(
 /// TD-AI-24, D-7288 (1)-(3), D-7289 (i) (INT-005): a 911 hold starts before the turn applies, the
 /// backstop runs during the hold (nothing goes), then SAFE: exactly one `trade_ask`, and a later
 /// backstop adds none.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_24_hold_backstop_then_safe_asks_the_trade_once(pool: PgPool) {
     let si = stand_in();
     let relay = start_relay(&si).await;
@@ -704,7 +704,7 @@ async fn td_ai_24_hold_backstop_then_safe_asks_the_trade_once(pool: PgPool) {
 /// TD-AI-24, D-7288 (2)-(3), D-7289 (ii) (INT-005, INT-014): `trade_ask` asked once, her reply
 /// handed off and its turn held by a 911 hold, SAFE within the 30 s before the backstop, then the
 /// backstop: still one `trade_ask` after SAFE.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_24_asked_once_hold_safe_then_backstop_asks_once(pool: PgPool) {
     let si = stand_in();
     let relay = start_relay(&si).await;
@@ -732,7 +732,7 @@ async fn hold_911(pool: &PgPool) {
 
 /// TD-AI-24 (AI-029, PRIV-008, D-7274): a hand-off superseded by a newer text in the request is
 /// never taken, and its backstop still purges its held words.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_24_a_superseded_hand_off_keeps_no_words(pool: PgPool) {
     let si = stand_in();
     let relay = start_relay(&si).await;
@@ -803,13 +803,13 @@ impl Capture {
 
 /// TD-AI-25 (SEC-001, AI-021): `api` mode in the test environment with the fake key sentinel:
 /// start-up builds the client, makes no call and logs no part of the sentinel.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_25_api_start_up_logs_no_key(pool: PgPool) {
     let log = Capture::default();
     let _guard = tracing::subscriber::set_default(log.clone());
     let extra = [
-        ("ASKHAVA_ADAPTER_MODE_AI", "api"),
-        ("ASKHAVA_AI_API_KEY", KEY_SENTINEL),
+        ("LAFTLY_ADAPTER_MODE_AI", "api"),
+        ("LAFTLY_AI_API_KEY", KEY_SENTINEL),
     ];
     let (settings, pairs) = app_settings("test", &extra);
     let built = ai_client::ai_from_settings(&settings, &pool, &pairs).await;
@@ -823,22 +823,22 @@ async fn td_ai_25_api_start_up_logs_no_key(pool: PgPool) {
         );
     }
     let bad = [
-        ("ASKHAVA_ADAPTER_MODE_AI", "api"),
-        ("ASKHAVA_AI_API_KEY", "bad\nkey"),
+        ("LAFTLY_ADAPTER_MODE_AI", "api"),
+        ("LAFTLY_AI_API_KEY", "bad\nkey"),
     ];
     let (settings, pairs) = app_settings("test", &bad);
     let refused = ai_client::ai_from_settings(&settings, &pool, &pairs).await;
     let error = refused.err().expect("a bad key stops start-up").to_string();
     assert!(
-        error.contains("ASKHAVA_AI_API_KEY") && !error.contains("bad"),
+        error.contains("LAFTLY_AI_API_KEY") && !error.contains("bad"),
         "{error}"
     );
 }
 
-/// TD-AI-25 (D-2065, SEC-001): live with `ASKHAVA_AI_API_KEY` unset: start-up succeeds with no
+/// TD-AI-25 (D-2065, SEC-001): live with `LAFTLY_AI_API_KEY` unset: start-up succeeds with no
 /// client, one High alert and one log line name the missing setting and no value, and every step
 /// takes the AI-off path with no request leaving the process.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_25_no_key_in_live_runs_ai_off(pool: PgPool) {
     let log = Capture::default();
     let _guard = tracing::subscriber::set_default(log.clone());
@@ -851,7 +851,7 @@ async fn td_ai_25_no_key_in_live_runs_ai_off(pool: PgPool) {
     let lines: Vec<String> = log
         .text()
         .lines()
-        .filter(|l| l.contains("ASKHAVA_AI_API_KEY"))
+        .filter(|l| l.contains("LAFTLY_AI_API_KEY"))
         .map(str::to_owned)
         .collect();
     assert_eq!(lines.len(), 1, "one log line names the setting: {lines:?}");
@@ -863,25 +863,25 @@ async fn td_ai_25_no_key_in_live_runs_ai_off(pool: PgPool) {
 }
 
 /// TD-AI-25 (D-2065, D-7289, SEC-001): a client chosen (`api` mode, a key set) with no
-/// `ASKHAVA_ID_SECRET`, or a blank one, builds no client: one High alert and one log line each
+/// `LAFTLY_ID_SECRET`, or a blank one, builds no client: one High alert and one log line each
 /// name the missing setting, and no value is logged.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_25_no_id_secret_runs_ai_off_with_alert(pool: PgPool) {
     let log = Capture::default();
     let _guard = tracing::subscriber::set_default(log.clone());
     let extra = [
-        ("ASKHAVA_ADAPTER_MODE_AI", "api"),
-        ("ASKHAVA_AI_API_KEY", KEY_SENTINEL),
+        ("LAFTLY_ADAPTER_MODE_AI", "api"),
+        ("LAFTLY_AI_API_KEY", KEY_SENTINEL),
     ];
     let (settings, pairs) = app_settings("test", &extra);
     let without = |blank: bool| -> Vec<(String, String)> {
         let mut kept: Vec<_> = pairs
             .iter()
-            .filter(|(k, _)| k != "ASKHAVA_ID_SECRET")
+            .filter(|(k, _)| k != "LAFTLY_ID_SECRET")
             .cloned()
             .collect();
         if blank {
-            kept.push(("ASKHAVA_ID_SECRET".to_owned(), " ".to_owned()));
+            kept.push(("LAFTLY_ID_SECRET".to_owned(), " ".to_owned()));
         }
         kept
     };
@@ -891,7 +891,7 @@ async fn td_ai_25_no_id_secret_runs_ai_off_with_alert(pool: PgPool) {
         let named = log
             .text()
             .lines()
-            .filter(|l| l.contains("ASKHAVA_ID_SECRET"))
+            .filter(|l| l.contains("LAFTLY_ID_SECRET"))
             .count();
         assert_eq!(named, lines, "one log line names the setting each time");
     }
@@ -915,7 +915,7 @@ async fn to_trade_step_off(pool: &PgPool, app: &(Arc<ManualClock>, Router)) {
 /// TD-AI-25 (AI-004, SEC-001, PRIV-016, D-7285 (c)): in `stand_in` mode a full text turn whose
 /// text states a fake name and phone sends neither in any request body the stand-in received, and
 /// the captured logs hold no `x-api-key` value, no request body and no part of the name or phone.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_25_a_text_turn_sends_and_logs_no_name_phone_or_key(pool: PgPool) {
     let log = Capture::default();
     let _guard = tracing::subscriber::set_default(log.clone());
@@ -976,7 +976,7 @@ async fn languages(pool: &PgPool, template: &str) -> Vec<String> {
 /// TXT-003, TXT-039, TXT-043 (T299, D-7276): with the Spanish switch on, a Spanish request's
 /// step-5 text taken by the route's AI turn after the commit goes out in Spanish, as the consent
 /// text did inside the delivery: the turn reads the stored switch, not the route's defaults.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_24_the_turn_after_the_commit_follows_the_spanish_switch(pool: PgPool) {
     catalog(&pool).await;
     spanish_on(&pool).await;
@@ -993,9 +993,9 @@ async fn td_ai_24_the_turn_after_the_commit_follows_the_spanish_switch(pool: PgP
 
 /// TD-AI-25 (D-2065, D-7289), L-3419: invalid AI-only settings do not stop start-up when a
 /// missing credential already disables the client; an enabled client still refuses them.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn l3419_invalid_ai_config_does_not_block_ai_off(pool: PgPool) {
-    let bad = ("ASKHAVA_AI_TIMEOUT_SECONDS", "9");
+    let bad = ("LAFTLY_AI_TIMEOUT_SECONDS", "9");
     let (settings, pairs) = app_settings("live", &[bad]);
     let built = ai_client::ai_from_settings(&settings, &pool, &pairs).await;
     assert!(
@@ -1004,14 +1004,14 @@ async fn l3419_invalid_ai_config_does_not_block_ai_off(pool: PgPool) {
     );
 
     let extra = [
-        ("ASKHAVA_ADAPTER_MODE_AI", "api"),
-        ("ASKHAVA_AI_API_KEY", KEY_SENTINEL),
+        ("LAFTLY_ADAPTER_MODE_AI", "api"),
+        ("LAFTLY_AI_API_KEY", KEY_SENTINEL),
         bad,
     ];
     let (settings, pairs) = app_settings("test", &extra);
     let no_secret: Vec<_> = pairs
         .iter()
-        .filter(|(k, _)| k != "ASKHAVA_ID_SECRET")
+        .filter(|(k, _)| k != "LAFTLY_ID_SECRET")
         .cloned()
         .collect();
     let built = ai_client::ai_from_settings(&settings, &pool, &no_secret).await;

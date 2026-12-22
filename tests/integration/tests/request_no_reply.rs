@@ -1,18 +1,18 @@
 //! T719 / TD-INT-56 (INT-019, INT-049, QH-001, JOB-005; D-4441, D-6037).
 //! Fake data only. Drive raw replies, then claim the real request wait via the production registry.
 //! Discover the persisted wait by request ID and step, not an invented handler name.
-use askhava_catalog::api::load_embedded;
-use askhava_intake::api::{NO_REPLY_KIND, hear};
-use askhava_integration::set_app_role;
-use askhava_messaging::api::{RevokeChannel, suppress};
-use askhava_quotes::api::{NOT_UPDATE_TEXTS, UPDATE_TEXTS};
+use laftly_catalog::api::load_embedded;
+use laftly_intake::api::{NO_REPLY_KIND, hear};
+use laftly_integration::set_app_role;
+use laftly_messaging::api::{RevokeChannel, suppress};
+use laftly_quotes::api::{NOT_UPDATE_TEXTS, UPDATE_TEXTS};
 const REMIND: &str = "request_reminder";
 const CLOSE: &str = "request_closed_no_reply";
 const LINKS: &str = "SELECT count(*) FROM intake.intake_answer WHERE conversation_id=$1 AND question_id LIKE 'job.%'";
 const AUDITS: &str = "SELECT count(*) FROM ops.audit_log WHERE subject_id=$1";
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{Handled, RawReply, Reply, TextIn, receive_raw_reply};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{Handled, RawReply, Reply, TextIn, receive_raw_reply};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
@@ -27,7 +27,7 @@ fn secret() -> SecretString {
 /// Fake vault keys matching the worker fixture.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0), &key(4), &url).expect("vault")
 }
 /// A fixed Arizona instant.
@@ -108,10 +108,10 @@ async fn count(db: &mut PgConnection, sql: &'static str, id: Uuid) -> i64 {
         .await
         .expect("count")
 }
-use askhava_core::api::{
+use laftly_core::api::{
     Clock, Lease, ManualClock, Outcome, Registry, Settings as CoreSettings, WorkerId, claim,
 };
-use askhava_picks::api::ConfirmSettings;
+use laftly_picks::api::ConfirmSettings;
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -128,29 +128,29 @@ const NUMBERS: &str = "+19285550100,+19285550101,+19285550102,+19285550103,+1928
 fn stand_in_pairs(storage: &Path) -> Vec<(String, String)> {
     let base = format!("file://{}", storage.display());
     let pairs = [
-        ("ASKHAVA_APP_ENV", "dev".to_owned()),
+        ("LAFTLY_APP_ENV", "dev".to_owned()),
         (
-            "ASKHAVA_DATABASE_URL",
+            "LAFTLY_DATABASE_URL",
             "postgres://fake@localhost/fake".into(),
         ),
-        ("ASKHAVA_STORAGE_BASE_URL", base),
+        ("LAFTLY_STORAGE_BASE_URL", base),
         (
-            "ASKHAVA_ID_SECRET",
+            "LAFTLY_ID_SECRET",
             "test-only-id-secret-not-a-real-key-000".into(),
         ),
         ("VAULT_KEY", format!("1:{}=", "A".repeat(43))),
         ("VAULT_INDEX_KEY", format!("1:{}BAQ=", "BAQE".repeat(10))),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000".into(),
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token".into()),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token".into()),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001".into(),
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "10".into()),
-        ("ASKHAVA_MASKED_NUMBERS", NUMBERS.into()),
+        ("LAFTLY_MASKED_POOL_SIZE", "10".into()),
+        ("LAFTLY_MASKED_NUMBERS", NUMBERS.into()),
     ];
     pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
 }
@@ -264,7 +264,7 @@ async fn nothing(db: &mut PgConnection, her: Uuid) {
     assert!(bodies(db, her, CLOSE).await.is_empty());
 }
 /// Exact 24h/72h schedule from a two-word trade before ZIP, replay both real handlers.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_56_two_word_before_zip_reminder_and_close_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let from = az("2026-11-02T10:00:00-07:00");
@@ -290,7 +290,7 @@ async fn td_int_56_two_word_before_zip_reminder_and_close_once(pool: PgPool) {
     assert_eq!(count(&mut db, LINKS, req).await, 0);
 }
 /// A no-trade request after its ZIP has a new wait from the heard ZIP, not the opening instant.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_56_no_trade_after_zip_restarts_wait(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let from = az("2026-11-02T10:00:00-07:00");
@@ -334,7 +334,7 @@ async fn td_int_56_no_trade_after_zip_restarts_wait(pool: PgPool) {
     assert_eq!(bodies(&mut db, her, CLOSE).await.len(), 1);
 }
 /// Night reminder is due at 08:00; close is exact 72h, Tell waits until the next window.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_56_night_reminder_and_held_close_tell(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let from = az("2026-11-02T21:00:00-07:00");
@@ -355,7 +355,7 @@ async fn td_int_56_night_reminder_and_held_close_tell(pool: PgPool) {
     assert_eq!(bodies(&mut db, her, CLOSE).await.len(), 1);
 }
 /// A heard row that bypassed the walker is reconciled by the old real task (D-6037).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_56_stale_wait_recovers_latest_heard(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let from = az("2026-11-02T10:00:00-07:00");
@@ -391,7 +391,7 @@ async fn td_int_56_stale_wait_recovers_latest_heard(pool: PgPool) {
 }
 /// D-6458: a LIST with no quoted job is not answered, so it is heard like any reply and restarts
 /// the wait: one new remind and close generation from the LIST's time, the old one superseded.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_56_unanswered_list_restarts_wait(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let from = az("2026-11-02T10:00:00-07:00");
@@ -443,8 +443,8 @@ async fn td_int_56_unanswered_list_restarts_wait(pool: PgPool) {
 }
 /// Business `n` quotes on `job` (fake business; the card sent first, as `intake_timeouts.rs`).
 async fn quote(db: &mut PgConnection, job: Uuid, n: u128, at: Timestamp) {
-    use askhava_licensing::api::LicenseKind;
-    use askhava_quotes::api::{DayPart, Format, Price, QuoteForm, QuoteRules, parse_quote};
+    use laftly_licensing::api::LicenseKind;
+    use laftly_quotes::api::{DayPart, Format, Price, QuoteForm, QuoteRules, parse_quote};
     sqlx::query("INSERT INTO quotes.job_card (job_id, business_id, handyman, sent_at) VALUES ($1, $2, false, $3)")
         .bind(job).bind(Uuid::from_u128(n)).bind(at.to_sqlx()).execute(&mut *db).await.expect("card");
     let form = QuoteForm {
@@ -463,16 +463,16 @@ async fn quote(db: &mut PgConnection, job: Uuid, n: u128, at: Timestamp) {
     };
     let checked = parse_quote(form, &rules).expect("quote");
     let job_business = (job, Uuid::from_u128(n));
-    let saved = askhava_quotes::api::submit_quote(db, job_business, &checked, at).await;
+    let saved = laftly_quotes::api::submit_quote(db, job_business, &checked, at).await;
     assert!(saved.is_ok());
 }
 /// D-6458, D-6037: a LIST answered from a quoted job ends the reply before `hear`, so it writes
 /// no heard row and adds no request-wait step.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_56_answered_list_writes_no_heard_row(pool: PgPool) {
-    use askhava_intake::api::{JobStart, Opened, begin_job};
-    use askhava_jobs::api::{JobStatus, move_to};
-    use askhava_ops::api::Actor;
+    use laftly_intake::api::{JobStart, Opened, begin_job};
+    use laftly_jobs::api::{JobStatus, move_to};
+    use laftly_ops::api::Actor;
     let mut db = pool.acquire().await.expect("db");
     let from = az("2026-11-02T10:00:00-07:00");
     let (her, req) = open(&mut db, "sticky door", from).await;
@@ -506,24 +506,24 @@ async fn td_int_56_answered_list_writes_no_heard_row(pool: PgPool) {
     assert_eq!(steps(&mut db, req, "close").await, closes);
 }
 /// A new job makes old request-level tasks no-ops; its own waits are still present.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_56_job_opening_ends_request_wait(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let from = az("2026-11-02T10:00:00-07:00");
     let (her, req) = open(&mut db, "sticky door", from).await;
     let job_at = from + SignedDuration::from_mins(5);
     // Use the real begin_job API rather than planting a job row; coverage is not this vector.
-    let start = askhava_intake::api::JobStart {
+    let start = laftly_intake::api::JobStart {
         conversation: req,
         words: "my front door sticks badly",
         emergency: false,
         trade: "handyman",
         at: job_at,
     };
-    let opened = askhava_intake::api::begin_job(&mut db, &start)
+    let opened = laftly_intake::api::begin_job(&mut db, &start)
         .await
         .expect("job");
-    let askhava_intake::api::Opened::Created(job) = opened else {
+    let laftly_intake::api::Opened::Created(job) = opened else {
         panic!("new job")
     };
     let own: i64 =
@@ -557,7 +557,7 @@ async fn remove_consent(db: &mut PgConnection, req: Uuid) {
     set_app_role(db).await.expect("app role");
 }
 /// Both old tasks may execute but must not queue either text after missing consent.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_56_missing_consent_sends_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let from = az("2026-11-02T10:00:00-07:00");
@@ -579,7 +579,7 @@ async fn run_both(pool: &PgPool, db: &mut PgConnection, req: Uuid, from: Timesta
     }
 }
 /// Suppression after scheduling must prevent both wait texts (strict no-enqueue contract).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_56_opted_out_contact_sends_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let from = az("2026-11-02T10:00:00-07:00");
@@ -597,7 +597,7 @@ async fn td_int_56_opted_out_contact_sends_nothing(pool: PgPool) {
     nothing(&mut db, her).await;
 }
 /// A manually closed request is not owned by the wait even at the same timestamp.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_56_closed_request_gets_no_wait_text(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let from = az("2026-11-02T10:00:00-07:00");
@@ -614,7 +614,7 @@ async fn td_int_56_closed_request_gets_no_wait_text(pool: PgPool) {
     assert_eq!(closed(&mut db, req).await, Some(at));
 }
 /// Consent and opt-out must be checked again when the held closing text is due.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_56_held_tell_rechecks_consent(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let from = az("2026-11-02T21:00:00-07:00");
@@ -666,22 +666,22 @@ async fn assert_close_audit(db: &mut PgConnection, req: Uuid) {
 }
 
 struct Verify;
-impl askhava_intake::api::CodeStep for Verify {
-    async fn send(&self, _: &SecretString, _: &str) -> Result<(), askhava_intake::api::ChatError> {
+impl laftly_intake::api::CodeStep for Verify {
+    async fn send(&self, _: &SecretString, _: &str) -> Result<(), laftly_intake::api::ChatError> {
         Ok(())
     }
     async fn check(
         &self,
         _: &SecretString,
         code: &str,
-    ) -> Result<bool, askhava_intake::api::ChatError> {
+    ) -> Result<bool, laftly_intake::api::ChatError> {
         Ok(code == "246810")
     }
 }
 
 /// D-6325 L04: actual verified web request, using the same fake number as the earlier SMS.
 async fn open_web(db: &mut PgConnection, at: Timestamp) -> Uuid {
-    use askhava_intake::api::{
+    use laftly_intake::api::{
         ChatIn, ChatSettings, Checked, chat_message, check_code_replay, send_code, start_chat,
     };
     let key = SecretString::from("fake-request-wait-session".to_owned());
@@ -700,7 +700,7 @@ async fn open_web(db: &mut PgConnection, at: Timestamp) -> Uuid {
         .await
         .expect("code");
     let settings = ChatSettings {
-        language: askhava_messaging::api::Language::En,
+        language: laftly_messaging::api::Language::En,
         settings: Settings::default(),
         ip: None,
     };
@@ -720,9 +720,9 @@ async fn open_web(db: &mut PgConnection, at: Timestamp) -> Uuid {
 }
 
 /// CON-005, CON-021, INT-019: earlier SMS consent never authorizes a different web request.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_56_web_request_needs_its_own_sms(pool: PgPool) {
-    use askhava_intake::api::may_text_request;
+    use laftly_intake::api::may_text_request;
     let mut db = pool.acquire().await.expect("db");
     let from = az("2026-11-02T10:00:00-07:00");
     let (her, old) = open(&mut db, "sticky door", from).await;
@@ -751,16 +751,16 @@ async fn td_int_56_web_request_needs_its_own_sms(pool: PgPool) {
 
 #[derive(Default)]
 struct Carrier(AtomicUsize);
-impl askhava_adapters::api::SmsAdapter for Carrier {
+impl laftly_adapters::api::SmsAdapter for Carrier {
     async fn send_text(
         &self,
-        _: &askhava_adapters::api::IdempotencyKey,
+        _: &laftly_adapters::api::IdempotencyKey,
         _: &str,
         _: &str,
         _: &str,
-    ) -> Result<askhava_adapters::api::SentText, askhava_adapters::api::AdapterError> {
+    ) -> Result<laftly_adapters::api::SentText, laftly_adapters::api::AdapterError> {
         self.0.fetch_add(1, Ordering::Relaxed);
-        Ok(askhava_adapters::api::SentText {
+        Ok(laftly_adapters::api::SentText {
             sid: "SM00000000000000000000000000000001".into(),
             status: "queued".into(),
         })
@@ -768,9 +768,9 @@ impl askhava_adapters::api::SmsAdapter for Carrier {
 }
 
 /// D-6325 L05: consent survives STOP, held Tell queues nothing, and a pre-STOP row cannot deliver.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_56_held_tell_rechecks_suppression(pool: PgPool) {
-    use askhava_messaging::api::{OutboxError, Relation, To, send_checked};
+    use laftly_messaging::api::{OutboxError, Relation, To, send_checked};
     let mut db = pool.acquire().await.expect("db");
     let from = az("2026-11-02T21:00:00-07:00");
     let (her, req) = open(&mut db, "sticky door", from).await;
@@ -800,7 +800,7 @@ async fn td_int_56_held_tell_rechecks_suppression(pool: PgPool) {
     .await
     .expect("STOP");
     assert!(
-        askhava_intake::api::may_text_request(&mut db, req)
+        laftly_intake::api::may_text_request(&mut db, req)
             .await
             .expect("consent remains")
     );
@@ -839,7 +839,7 @@ async fn until_blocked(pool: &PgPool) {
 }
 /// Review fix: an inbound reply holding the homeowner lock never deadlocks the close step,
 /// because the step locks the homeowner before the conversation, as every intake path does.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_56_close_step_locks_homeowner_before_request(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let from = az("2026-11-02T10:00:00-07:00");

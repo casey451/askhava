@@ -17,8 +17,8 @@
 //! logged, audited or put in an error. Not closed (D-5014): START lifts a listing without that
 //! lock, so a START racing the batch can leave the number listed until she texts START again.
 
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
-use askhava_privacy::api::{IndexPurpose, Vault, phone_for_index};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
+use laftly_privacy::api::{IndexPurpose, Vault, phone_for_index};
 use secrecy::ExposeSecret;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};

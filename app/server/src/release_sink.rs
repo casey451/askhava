@@ -40,22 +40,22 @@ use std::io;
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::Arc;
 
-use askhava_adapters::api::{AdapterMode, MaskedPool, StripePayments, TwilioConfig};
-use askhava_core::api::{
+use laftly_adapters::api::{AdapterMode, MaskedPool, StripePayments, TwilioConfig};
+use laftly_core::api::{
     ClientIpPolicy, Clock, Environment, HandlerError, NewTask, Registry, Settings, SystemClock,
     Vendor, check_base_url, enqueue,
 };
-use askhava_intake::api::{ADDRESS_IN_KIND, job_homeowner};
-use askhava_jobs::api::current;
-use askhava_ops::api::{Severity, raise_alert_once, safe_mode_on};
-use askhava_payments::api::{
+use laftly_intake::api::{ADDRESS_IN_KIND, job_homeowner};
+use laftly_jobs::api::current;
+use laftly_ops::api::{Severity, raise_alert_once, safe_mode_on};
+use laftly_payments::api::{
     MoneyEventError, PickNow, Releasable, ReleaseError, ReleaseSink, StripeAccount, StripeWebhook,
     late_success, reclear_release,
 };
-use askhava_picks::api::{
+use laftly_picks::api::{
     Released, Settled, awaiting_address, contact_choice, is_released, release, settle_at,
 };
-use askhava_privacy::api::{ReleaseBasis, Vault};
+use laftly_privacy::api::{ReleaseBasis, Vault};
 use jiff::Timestamp;
 use secrecy::SecretString;
 use serde_json::{Value, json};
@@ -66,11 +66,11 @@ use crate::release_hold::HOLD_EVERY;
 use crate::{release_hold, release_minter};
 
 /// The Stripe webhook signing secret (`whsec_…`, SEC-039).
-pub const WEBHOOK_SECRET: &str = "ASKHAVA_STRIPE_WEBHOOK_SECRET";
+pub const WEBHOOK_SECRET: &str = "LAFTLY_STRIPE_WEBHOOK_SECRET";
 /// `stand_in`, `sandbox` or `live` for Stripe; `live` only in live (SEC-002, SEC-049).
-pub const STRIPE_MODE: &str = "ASKHAVA_ADAPTER_MODE_STRIPE";
+pub const STRIPE_MODE: &str = "LAFTLY_ADAPTER_MODE_STRIPE";
 /// The Stripe API base URL; unset, the stand-in's or Stripe's own by mode (SEC-032).
-pub const STRIPE_BASE_URL: &str = "ASKHAVA_STRIPE_BASE_URL";
+pub const STRIPE_BASE_URL: &str = "LAFTLY_STRIPE_BASE_URL";
 /// The High alert raised when a cleared pick's job has no open request naming its homeowner, so
 /// no proof can be minted (PICK-022, D-1739).
 pub const NO_CONTACT_ALERT: &str = "picks.release_no_contact";
@@ -498,7 +498,7 @@ where
     let stripe = stripe_client(settings, mode, get(STRIPE_BASE_URL))?;
     let account = settings
         .account(Vendor::Stripe)
-        .ok_or_else(|| missing("ASKHAVA_STRIPE_ACCOUNT_ID"))?;
+        .ok_or_else(|| missing("LAFTLY_STRIPE_ACCOUNT_ID"))?;
     let vault = crate::vault_from(settings, pairs.clone())?
         .ok_or_else(|| missing("VAULT_KEY and VAULT_INDEX_KEY"))?;
     let twilio = TwilioConfig::from_settings(settings, pairs.clone()).map_err(io::Error::other)?;
@@ -556,7 +556,7 @@ fn stripe_client(
 ) -> io::Result<StripePayments> {
     let key = settings
         .stripe_secret_key()
-        .ok_or_else(|| missing("ASKHAVA_STRIPE_SECRET_KEY"))?;
+        .ok_or_else(|| missing("LAFTLY_STRIPE_SECRET_KEY"))?;
     let base = base.unwrap_or_else(|| match mode {
         AdapterMode::StandIn => STAND_IN_STRIPE.to_owned(),
         AdapterMode::Sandbox | AdapterMode::Live => STRIPE_API.to_owned(),
@@ -570,20 +570,20 @@ mod tests {
     //! The route's settings (SEC-002, SEC-036, SEC-049, D-1480): when the Stripe webhook is built,
     //! and the mode rule. The release itself is `tests/release_recovery.rs`. Fake values only.
 
-    use askhava_adapters::api::AdapterMode;
-    use askhava_core::api::{Environment, Settings};
+    use laftly_adapters::api::AdapterMode;
+    use laftly_core::api::{Environment, Settings};
     use sqlx::postgres::PgPoolOptions;
 
     use super::{STRIPE_MODE, WEBHOOK_SECRET, stripe_mode, stripe_webhook};
 
     const TEST_LIST: &str =
-        "twilio:ACtestfake01,stripe:acct_testfake,resend:test.example.com,bucket:askhava-test";
+        "twilio:ACtestfake01,stripe:acct_testfake,resend:test.example.com,bucket:laftly-test";
 
     fn pairs(env: &str, extra: &[(&str, &str)]) -> Vec<(String, String)> {
-        let list = [("ASKHAVA_ALLOW_LIST_TEST", TEST_LIST)];
+        let list = [("LAFTLY_ALLOW_LIST_TEST", TEST_LIST)];
         let base = [
-            ("ASKHAVA_APP_ENV", env),
-            ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+            ("LAFTLY_APP_ENV", env),
+            ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         ];
         let list: &[(&str, &str)] = if env == "test" { &list } else { &[] };
         base.iter()
@@ -618,7 +618,7 @@ mod tests {
     async fn with_a_secret_the_stripe_key_is_required() {
         let secret = [(WEBHOOK_SECRET, "whsec_fake_value_0001")];
         let error = built("dev", &secret).expect_err("no Stripe key");
-        assert!(error.contains("ASKHAVA_STRIPE_SECRET_KEY"), "{error}");
+        assert!(error.contains("LAFTLY_STRIPE_SECRET_KEY"), "{error}");
         assert!(!error.contains("whsec_fake_value_0001"), "{error}");
         let bad_mode = [
             (WEBHOOK_SECRET, "whsec_fake_value_0001"),

@@ -9,9 +9,9 @@
 //! nothing. The payload holds the job ID and the window end only (PRIV-002), and a second run
 //! changes nothing more (JOB-006): `jobs` queues the text once per job and fences the close.
 
-use askhava_core::api::{Claimed, Guarded, HandlerError, NewTask, enqueue};
-use askhava_jobs::api::all_windows_ended;
-use askhava_jobs::api::rules::WindowsEnd;
+use laftly_core::api::{Claimed, Guarded, HandlerError, NewTask, enqueue};
+use laftly_jobs::api::all_windows_ended;
+use laftly_jobs::api::rules::WindowsEnd;
 use jiff::Timestamp;
 use serde_json::json;
 use sqlx::types::Uuid;

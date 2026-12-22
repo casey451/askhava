@@ -13,8 +13,8 @@
 
 use std::sync::Arc;
 
-use askhava_adapters::api::EmailAdapter;
-use askhava_core::api::{
+use laftly_adapters::api::EmailAdapter;
+use laftly_core::api::{
     Claimed, Clock, HandlerError, NewTask, Ran, Registry, TaskError, arizona_time, brand, enqueue,
 };
 use jiff::Timestamp;
@@ -88,9 +88,9 @@ pub async fn queue_help_notice(
 /// [`EmailError::Database`].
 pub async fn last_text(
     db: &mut PgConnection,
-    asker: askhava_ops::api::Asker,
+    asker: laftly_ops::api::Asker,
 ) -> Result<Option<String>, EmailError> {
-    use askhava_ops::api::Asker;
+    use laftly_ops::api::Asker;
     match asker {
         Asker::Homeowner(contact) => latest_queued(db, contact).await,
         // A business ID is neither its staff phone ID nor a member mailbox.

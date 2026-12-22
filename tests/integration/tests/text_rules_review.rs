@@ -6,11 +6,11 @@
 
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
-use askhava_core::api::{Claimed, Clock, Environment, ManualClock};
-use askhava_intake::api::rules::Settings as IntakeSettings;
-use askhava_messaging::api::{OutboxSender, SendingNumber, run_send_due};
-use askhava_privacy::api::Vault;
+use laftly_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
+use laftly_core::api::{Claimed, Clock, Environment, ManualClock};
+use laftly_intake::api::rules::Settings as IntakeSettings;
+use laftly_messaging::api::{OutboxSender, SendingNumber, run_send_due};
+use laftly_privacy::api::Vault;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use base64::Engine as _;
@@ -24,15 +24,15 @@ use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
-use askhava_intake::api::rules::{SAFETY_TEMPLATE, consent_template};
-use askhava_intake::api::{
+use laftly_intake::api::rules::{SAFETY_TEMPLATE, consent_template};
+use laftly_intake::api::{
     JobStart, Opened, ZIP_QUESTION_TEMPLATE, begin_job, name_address_open, paused_by_homeowner,
 };
-use askhava_jobs::api::current;
-use askhava_messaging::api::{
+use laftly_jobs::api::current;
+use laftly_messaging::api::{
     SpanishRecords, spanish_switch, spanish_template_versions, turn_spanish_on,
 };
-use askhava_privacy::api::{IndexPurpose, normalize_phone};
+use laftly_privacy::api::{IndexPurpose, normalize_phone};
 use jiff::SignedDuration;
 use std::collections::HashMap;
 
@@ -53,7 +53,7 @@ fn secret() -> SecretString {
 /// The same fake vault keys for inbound and outbound paths.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x53), &key(0x63), &url).expect("vault")
 }
 
@@ -77,7 +77,7 @@ async fn post(pool: &PgPool, now: Timestamp, n: u32, phone: &str, words: &str) {
 
 const BASE: &str = "https://hooks.example.test";
 const TOKEN: &str = "fake_twilio_auth_token";
-const ASK_HAVA: &str = "+19285550100";
+const LAFTLY: &str = "+19285550100";
 
 /// Builds the signed inbound route with the fixed test clock.
 fn hooks(pool: &PgPool, at: Timestamp) -> Arc<Webhooks> {
@@ -104,7 +104,7 @@ async fn text(h: Arc<Webhooks>, n: u32, from: &str, words: &str) -> StatusCode {
     let mut fields = [
         ("MessageSid", sid.as_str()),
         ("From", from),
-        ("To", ASK_HAVA),
+        ("To", LAFTLY),
         ("Body", words),
     ];
     let encode = |v: &str| -> String {
@@ -261,7 +261,7 @@ async fn send_due(pool: &PgPool, carrier: &Carrier, now: Timestamp) {
     let sender = OutboxSender::new(
         (secret(), vault()),
         carrier.clone(),
-        (SendingNumber::parse(ASK_HAVA).ok(), None),
+        (SendingNumber::parse(LAFTLY).ok(), None),
         clock,
     )
     .expect("sender");
@@ -281,7 +281,7 @@ async fn first(pool: &PgPool, phone: &str, now: Timestamp) {
 }
 
 /// TR-01: the zero-width character must not erase the revocation; ordinary text is a control.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn tr_01_zero_width_optout(pool: PgPool) {
     let now = at(DAY);
     post(&pool, now, 1, "+19285550110", "stop\u{200b}texting me").await;
@@ -291,7 +291,7 @@ async fn tr_01_zero_width_optout(pool: PgPool) {
 }
 
 /// TR-02: revocation wins over an open address question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn tr_02_optout_wins_over_address(pool: PgPool) {
     let now = at(DAY);
     let phone = "+19285550112";
@@ -301,7 +301,7 @@ async fn tr_02_optout_wins_over_address(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     assert!(name_address_open(&mut db, contact).await.expect("open"));
     drop(db);
-    assert!(askhava_intake::api::reads_as_address(
+    assert!(laftly_intake::api::reads_as_address(
         "Stop texting me 12 Test St"
     ));
     post(
@@ -317,7 +317,7 @@ async fn tr_02_optout_wins_over_address(pool: PgPool) {
 }
 
 /// TR-03 PIN: D-6192 deliberately keeps this broad phrase an opt-out.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn tr_03_broad_phrase_stays_optout(pool: PgPool) {
     let phone = "+19285550113";
     post(
@@ -332,7 +332,7 @@ async fn tr_03_broad_phrase_stays_optout(pool: PgPool) {
 }
 
 /// TR-06: tied transaction timestamps must not allow ZIP before carrier-accepted consent.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn tr_06_consent_before_zip(pool: PgPool) {
     first(&pool, "+19285550102", at(DAY)).await;
     // Reverse physical order for tied timestamps without changing any row values.
@@ -359,7 +359,7 @@ async fn tr_06_consent_before_zip(pool: PgPool) {
 }
 
 /// TR-07: a definite refusal must hold every ordinary reply until consent is accepted.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn tr_07_refused_consent_blocks_zip(pool: PgPool) {
     let now = at(DAY);
     first(&pool, "+19285550103", now).await;
@@ -383,7 +383,7 @@ async fn tr_07_refused_consent_blocks_zip(pool: PgPool) {
 }
 
 /// TR-08: a fresh night emergency gets the 911 text then full consent in the same reply window.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn tr_08_night_safety_then_consent(pool: PgPool) {
     let now = at(NIGHT);
     post(&pool, now, 1, "+19285550104", "There is a fire in my house").await;
@@ -400,7 +400,7 @@ async fn tr_08_night_safety_then_consent(pool: PgPool) {
 }
 
 /// TR-13: normalized sole CANCEL both opts out and pauses the job without closing it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn tr_13_spaced_cancel_pauses_job(pool: PgPool) {
     let now = at(DAY);
     let phone = "+19285550114";
@@ -435,7 +435,7 @@ async fn tr_13_spaced_cancel_pauses_job(pool: PgPool) {
 }
 
 /// TR-14 PIN: a lone Hola still selects English consent with the persisted Spanish switch on.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn tr_14_lone_hola_keeps_english_consent(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     spanish_on(&mut db).await;
@@ -473,22 +473,22 @@ async fn tr_14_lone_hola_keeps_english_consent(pool: PgPool) {
 /// `messaging`'s consent-first list names exactly `intake`'s two consent templates (D-6218).
 #[test]
 fn tr_13_spaced_cancel_boundary_and_consent_templates() {
-    assert!(askhava_intake::api::sole_cancel("C A N C E L"));
-    assert!(askhava_intake::api::sole_cancel("c-a-n-c-e-l-a-r!"));
-    assert!(!askhava_intake::api::sole_cancel("C A N C E L my request"));
-    assert!(!askhava_intake::api::sole_cancel(
+    assert!(laftly_intake::api::sole_cancel("C A N C E L"));
+    assert!(laftly_intake::api::sole_cancel("c-a-n-c-e-l-a-r!"));
+    assert!(!laftly_intake::api::sole_cancel("C A N C E L my request"));
+    assert!(!laftly_intake::api::sole_cancel(
         "please cancel my request"
     ));
     let intake = [
-        askhava_intake::api::rules::CONSENT_TEMPLATE,
-        askhava_intake::api::rules::CONSENT_CALL_TEMPLATE,
+        laftly_intake::api::rules::CONSENT_TEMPLATE,
+        laftly_intake::api::rules::CONSENT_CALL_TEMPLATE,
     ];
-    assert_eq!(askhava_messaging::api::CONSENT_TEMPLATES, intake);
+    assert_eq!(laftly_messaging::api::CONSENT_TEMPLATES, intake);
 }
 
 /// TR-07 boundary: a refused consent text never holds the 911 text queued with it, which goes at
 /// once while the consent text waits for its retry (INT-004, CON-001).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn tr_07_refused_consent_never_holds_the_911_text(pool: PgPool) {
     let now = at(DAY);
     post(&pool, now, 1, "+19285550105", "There is a fire in my house").await;

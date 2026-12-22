@@ -9,7 +9,7 @@
 
 use std::path::Path;
 
-use askhava_adapters::api::IdempotencyKey;
+use laftly_adapters::api::IdempotencyKey;
 use secrecy::SecretString;
 
 /// Method-name prefixes that only read, so need no key (D-596).

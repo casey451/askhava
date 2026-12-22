@@ -6,7 +6,7 @@
 
 use std::time::{Duration, Instant};
 
-use askhava_core::api::{NewTask, enqueue};
+use laftly_core::api::{NewTask, enqueue};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;

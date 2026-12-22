@@ -26,10 +26,10 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use askhava_core::api::{
+use laftly_core::api::{
     Clock, HandlerError, NewTask, Registry, TaskError, arizona_time, enqueue, task_dedupe_key,
 };
-use askhava_ops::api::{Severity, audited, raise_alert_once};
+use laftly_ops::api::{Severity, audited, raise_alert_once};
 use jiff::civil::{Date, Time};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;

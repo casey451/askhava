@@ -67,7 +67,7 @@ async function submit(page: Page, drive: Driver, name: string): Promise<void> {
  * step-ups together passed in the late project; so J4 steps up again only for a new session or once 3 minutes are gone (D-5714).
  */
 const steppedUp = { session: "", at: 0 };
-const OWNER_COOKIE = "__Host-askhava-session"; // owner_session.ts's SESSION_COOKIE
+const OWNER_COOKIE = "__Host-laftly-session"; // owner_session.ts's SESSION_COOKIE
 async function ownerHome(page: Page, drive: Driver): Promise<void> {
   await signInOwner(page, BASE);
   const session = (await page.context().cookies()).find((c) => c.name === OWNER_COOKIE)?.value ?? "";

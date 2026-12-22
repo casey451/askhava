@@ -26,8 +26,8 @@ CREATE TABLE messaging.inbox_contact (
   received_at timestamptz NOT NULL
 );
 CREATE INDEX inbox_contact_contact_idx ON messaging.inbox_contact (contact_id, received_at);
-REVOKE ALL ON messaging.inbox_contact FROM askhava_app;
-GRANT SELECT, INSERT, DELETE ON messaging.inbox_contact TO askhava_app;
+REVOKE ALL ON messaging.inbox_contact FROM laftly_app;
+GRANT SELECT, INSERT, DELETE ON messaging.inbox_contact TO laftly_app;
 
 CREATE INDEX outbox_recipient_idx ON messaging.outbox (recipient_id, created_at);
 
@@ -62,4 +62,4 @@ CREATE FUNCTION messaging.purge_expired_optout_events(contact uuid, digests byte
   RETURNING e.id
 $$;
 REVOKE ALL ON FUNCTION messaging.purge_expired_optout_events(uuid, bytea[]) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION messaging.purge_expired_optout_events(uuid, bytea[]) TO askhava_app;
+GRANT EXECUTE ON FUNCTION messaging.purge_expired_optout_events(uuid, bytea[]) TO laftly_app;

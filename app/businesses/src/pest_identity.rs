@@ -1,7 +1,7 @@
 //! A pest-control business's identity: the city business-license list match plus its Department
 //! of Agriculture attestation (LIC-048; T215, D-446, D-3335).
 //!
-//! A pest business has no state record Ask Hava checks (LIC-047: the license is self-reported),
+//! A pest business has no state record Laftly checks (LIC-047: the license is self-reported),
 //! so its identity match is the city list (LIC-011) together with the sign-up attestation, and it
 //! activates on that match as BIZ-016 says, through [`crate::identity::record_match`] and
 //! `settle`, never around them. [`pest_identity`] reads both from [`crate::holding::holding`];
@@ -15,7 +15,7 @@ use jiff::Timestamp;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
-use askhava_licensing::api::CityListStanding;
+use laftly_licensing::api::CityListStanding;
 
 use crate::holding::{Known, holding};
 use crate::identity::record_match;

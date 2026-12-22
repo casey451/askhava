@@ -1,4 +1,4 @@
-//! Quotes (`askhava-quotes`, layer 5): who receives each job card, the cards and the quotes
+//! Quotes (`laftly-quotes`, layer 5): who receives each job card, the cards and the quotes
 //! (`docs/architecture.md` section 3).
 //!
 //! T044 added the matching: a card goes to every active, verified business serving one of the

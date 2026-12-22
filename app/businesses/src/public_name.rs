@@ -10,7 +10,7 @@
 //! through `licensing`. Its callers are the LIST reply (T317) and the who's-calling text (T318);
 //! each shows its own fallback for a business left out.
 
-use askhava_ops::api::{Severity, raise_alert_once};
+use laftly_ops::api::{Severity, raise_alert_once};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 

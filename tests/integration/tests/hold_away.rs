@@ -8,11 +8,11 @@
 //! member or before the window runs changes nothing. The Away half (`set_away`, the delayed
 //! start) is T543's; here the Away mark is seeded as T543 will store it.
 
-use askhava_businesses::api::{Acting, Roles, add_member, add_owner, create, members};
-use askhava_core::api::{Claimed, Guarded, add_business_minutes};
-use askhava_jobs::api::{JobStatus, current, move_to};
-use askhava_ops::api::Actor;
-use askhava_picks::api::{
+use laftly_businesses::api::{Acting, Roles, add_member, add_owner, create, members};
+use laftly_core::api::{Claimed, Guarded, add_business_minutes};
+use laftly_jobs::api::{JobStatus, current, move_to};
+use laftly_ops::api::Actor;
+use laftly_picks::api::{
     CONFIRM_ENDS_KIND, ConfirmSettings, TimeRefusal, WindowRules, hold_allowed, hold_ask,
     hold_pick, notice_sent, run_confirm_ends,
 };
@@ -35,7 +35,7 @@ fn az(day: i8, hour: i8, minute: i8) -> Timestamp {
 /// A job picked at `at` (an emergency when `emergency`), waiting with one page pick of `business`.
 async fn picked(pool: &PgPool, (business, emergency): (Uuid, bool), at: Timestamp) -> (Uuid, Uuid) {
     let mut db = pool.acquire().await.expect("conn");
-    let job = askhava_jobs::api::create(&mut db, at, emergency, Actor::System).await;
+    let job = laftly_jobs::api::create(&mut db, at, emergency, Actor::System).await;
     let job = job.expect("job");
     for step in [
         (JobStatus::Intake, JobStatus::Open),
@@ -106,7 +106,7 @@ fn claimed(payload: Value) -> Claimed {
 
 /// PICK-019, PICK-043, PICK-044: the notice's send stores the window's end; an emergency job's
 /// notice stores none (its 60 clock minutes are `jobs`' own) and is never held.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_043_the_send_stores_the_confirm_end(pool: PgPool) {
     let (_, pick) = sent_pick(&pool, Uuid::from_u128(0x4561)).await;
     assert_eq!(due_of(&pool, pick).await, Some(az(10, 11, 41)));
@@ -132,7 +132,7 @@ async fn pick_043_the_send_stores_the_confirm_end(pool: PgPool) {
 /// PICK-043, D-3750: a HOLD at 9 a.m. moves the 11:41 end to 1:41 p.m. once, with `jobs`'
 /// backstop 2 business hours later and a new window end; the old end does nothing, a second
 /// HOLD changes nothing, and the new end lapses the pick.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_043_a_hold_moves_the_window_end_once(pool: PgPool) {
     let business = Uuid::from_u128(0x4563);
     let (job, pick) = sent_pick(&pool, business).await;
@@ -168,7 +168,7 @@ async fn pick_043_a_hold_moves_the_window_end_once(pool: PgPool) {
 
 /// PICK-043, BIZ-034, D-285: a pick whose clock started late because the business was away
 /// (the mark T543 stores) is never held; nothing is stored.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_043_an_away_delayed_pick_is_never_held(pool: PgPool) {
     let (_, pick) = sent_pick(&pool, Uuid::from_u128(0x4564)).await;
     sqlx::query("UPDATE picks.pick SET away_delayed = true WHERE id = $1")
@@ -189,7 +189,7 @@ async fn pick_043_an_away_delayed_pick_is_never_held(pool: PgPool) {
 /// PICK-043, BIZ-023, D-284: the stored roles decide: the owner and a "Confirm and billing"
 /// member may HOLD, a "Cards and quotes" member may not; no HOLD before the window runs or after
 /// it ended.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_043_roles_and_a_window_not_running(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let at = az(9, 8, 0);

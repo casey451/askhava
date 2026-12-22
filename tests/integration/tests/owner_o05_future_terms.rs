@@ -3,9 +3,9 @@
 use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
-use askhava_ai::api::{AiMode, ai_mode};
-use askhava_core::api::Environment;
-use askhava_portals::api::{
+use laftly_ai::api::{AiMode, ai_mode};
+use laftly_core::api::Environment;
+use laftly_portals::api::{
     CookieJar, OwnerAuth, SecondFactor, bootstrap_owner, csrf_token, owner_sign_in,
 };
 #[path = r"../../../app/server/src/lib.rs"]
@@ -28,7 +28,7 @@ use sqlx::PgPool;
 use totp_rs::Secret;
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const TOKEN: &str = "fake-t737-bootstrap-token-0123456789";
 const PASSWORD: &str = "fake t737 owner pass phrase";
 const TERMS: &str = "/owner/ai/terms";
@@ -71,7 +71,7 @@ fn totp_code(secret: &[u8], at: Timestamp) -> String {
 async fn owner_at(w: &World, at: Timestamp) -> Jar {
     let mut db = w.pool.acquire().await.expect("db");
     let code = totp_code(&w.secret, at);
-    let auth = OwnerAuth::new("askhava.test", "https://askhava.test").expect("party");
+    let auth = OwnerAuth::new("laftly.test", "https://laftly.test").expect("party");
     let factor = (PASSWORD, SecondFactor::Totp(&code));
     let jar = owner_sign_in(&mut db, CookieJar::new(), factor, &auth, at).await;
     let jar = jar.expect("owner signed in");
@@ -156,7 +156,7 @@ fn tomorrow() -> String {
 }
 
 /// Valid current terms and policy allow the normal switch.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o05_today_terms_allow_ai(pool: PgPool) {
     let w = world(&pool).await;
     let jar = owner_at(&w, Timestamp::now()).await;
@@ -168,7 +168,7 @@ async fn o05_today_terms_allow_ai(pool: PgPool) {
 }
 
 /// A future check cannot be recorded by the owner and cannot qualify the switch.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o05_future_terms_form_refused(pool: PgPool) {
     let w = world(&pool).await;
     let jar = owner_at(&w, Timestamp::now()).await;
@@ -185,7 +185,7 @@ async fn o05_future_terms_form_refused(pool: PgPool) {
 }
 
 /// Imported/preexisting future evidence must not enable live AI even if already switched on.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o05_readiness_rejects_future_stored_terms(pool: PgPool) {
     let w = world(&pool).await;
     let jar = owner_at(&w, Timestamp::now()).await;
@@ -198,7 +198,7 @@ async fn o05_readiness_rejects_future_stored_terms(pool: PgPool) {
 }
 
 /// Future-only privacy policy remains a refusal case.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o05_future_policy_is_refused(pool: PgPool) {
     let w = world(&pool).await;
     let jar = owner_at(&w, Timestamp::now()).await;
@@ -210,7 +210,7 @@ async fn o05_future_policy_is_refused(pool: PgPool) {
 }
 
 /// Current policy but no training exclusion remains a refusal case.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o05_missing_training_is_refused(pool: PgPool) {
     let w = world(&pool).await;
     let jar = owner_at(&w, Timestamp::now()).await;
@@ -232,9 +232,9 @@ async fn o05_missing_training_is_refused(pool: PgPool) {
 }
 
 /// A future write is rejected even when bypassing the served form (AI-008, SEC-006).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o05_direct_future_terms_leave_no_record_or_audit(pool: PgPool) {
-    use askhava_ai::api::{ChecklistError, ProviderTerms, record_provider_terms};
+    use laftly_ai::api::{ChecklistError, ProviderTerms, record_provider_terms};
     let _w = world(&pool).await;
     let mut db = pool.acquire().await.expect("db");
     let owner: sqlx::types::Uuid = sqlx::query_scalar("SELECT id FROM portals.owner")
@@ -268,7 +268,7 @@ async fn o05_direct_future_terms_leave_no_record_or_audit(pool: PgPool) {
 }
 
 /// A legacy future check date does not defeat a qualifying signed exception (AI-008).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o05_signed_exception_remains_independent(pool: PgPool) {
     let w = world(&pool).await;
     sqlx::query("INSERT INTO ai.provider_terms (terms_url, checked_on, inputs_not_used_for_training, retention_days, flagged_retention_days, spend_limit_cents, expected_monthly_cents, zero_retention_signed_on) VALUES ('https://provider.example/terms', (now() AT TIME ZONE 'America/Phoenix')::date + 1, true, 30, 730, 6000, 2000, (now() AT TIME ZONE 'America/Phoenix')::date)")
@@ -277,7 +277,7 @@ async fn o05_signed_exception_remains_independent(pool: PgPool) {
 }
 
 /// Served rejection is a checked_on field error with no terms or audit row (AI-008).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o05_future_form_leaves_no_record_or_audit(pool: PgPool) {
     let w = world(&pool).await;
     let jar = owner_at(&w, Timestamp::now()).await;
@@ -304,9 +304,9 @@ async fn o05_future_form_leaves_no_record_or_audit(pool: PgPool) {
 
 /// L-0417: a missing or malformed destination cannot become evidence, even
 /// through a direct checklist call. A valid link still records normally.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn terms_require_a_destination_host(pool: PgPool) {
-    use askhava_ai::api::{ChecklistError, ProviderTerms, record_provider_terms};
+    use laftly_ai::api::{ChecklistError, ProviderTerms, record_provider_terms};
     let w = world(&pool).await;
     let jar = owner_at(&w, Timestamp::now()).await;
     for invalid in ["", "%2F", "%2Fterms", "%3Fterms", "provider.example%3Abad"] {

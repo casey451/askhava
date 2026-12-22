@@ -1,12 +1,12 @@
 //! T927 / M02; TD-PICK-63, PICK-051, PICK-001, FEE-005; D-6225, D-2900, D-2912.
 //! Real quote-link writer and page pick, separate PostgreSQL transactions; fake data only.
 
-use askhava_core::api::Guarded;
-use askhava_jobs::api::{JobStatus, create, lock_for_quote_change, move_to, record_job_facts};
-use askhava_licensing::api::LicenseKind;
-use askhava_ops::api::Actor;
-use askhava_picks::api::{PagePick, page_pick};
-use askhava_quotes::api::{
+use laftly_core::api::Guarded;
+use laftly_jobs::api::{JobStatus, create, lock_for_quote_change, move_to, record_job_facts};
+use laftly_licensing::api::LicenseKind;
+use laftly_ops::api::Actor;
+use laftly_picks::api::{PagePick, page_pick};
+use laftly_quotes::api::{
     DayPart, Format, Parts, Permit, Price, Quote, QuoteFacts, QuoteForm, QuoteRules, Spanish,
     Submitted, TripFee, parse_quote, stored_facts, submit_quote_with_facts,
 };
@@ -82,7 +82,7 @@ async fn seeded(pool: &PgPool) -> Uuid {
     let job = create(&mut db, at(), false, Actor::System)
         .await
         .expect("job");
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     record_job_facts(&mut db, job, "plumbing_repair", &["leak repair".to_owned()])
@@ -193,13 +193,13 @@ async fn edit_loses(pool: PgPool, ai: bool) {
 }
 
 /// M02: a normal quote edit cannot overwrite a chosen quote after fee fixation.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_63_pick_first_refuses_edit(pool: PgPool) {
     edit_loses(pool, false).await;
 }
 
 /// M02: the AI-read branch must acquire the same lock before edit eligibility.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_63_pick_first_refuses_ai_edit(pool: PgPool) {
     edit_loses(pool, true).await;
 }
@@ -236,19 +236,19 @@ async fn confirm_wins(pool: PgPool, ai: bool) {
 }
 
 /// M02: a first quote is refused after the competing Confirm.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_63_confirm_first_refuses_new_quote(pool: PgPool) {
     confirm_wins(pool, false).await;
 }
 
 /// M02: first AI-read quote is also refused after Confirm.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_63_confirm_first_refuses_new_ai_quote(pool: PgPool) {
     confirm_wins(pool, true).await;
 }
 
 /// Reverse order: edit commits before waiting pick; the pick fixes the new $199 fee.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_63_edit_first_pick_uses_new_price(pool: PgPool) {
     let job = seeded(&pool).await;
     let mut a = pool.begin().await.expect("A");
@@ -273,7 +273,7 @@ async fn td_pick_63_edit_first_pick_uses_new_price(pool: PgPool) {
 }
 
 /// Uncontended edit remains allowed and replaces the facts.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_63_uncontended_edit_saves(pool: PgPool) {
     let job = seeded(&pool).await;
     let mut db = pool.acquire().await.expect("db");
@@ -286,7 +286,7 @@ async fn td_pick_63_uncontended_edit_saves(pool: PgPool) {
 }
 
 /// Reverse order: a first quote holds the job lock, then Confirm moves the job.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_63_new_quote_first_then_confirm(pool: PgPool) {
     let job = seeded(&pool).await;
     let mut initial = pool.begin().await.expect("initial");
@@ -320,7 +320,7 @@ async fn td_pick_63_new_quote_first_then_confirm(pool: PgPool) {
 }
 
 /// A final status committed under the job lock also refuses a first quote.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_63_close_first_refuses_new_quote(pool: PgPool) {
     let job = seeded(&pool).await;
     let mut a = pool.begin().await.expect("A");

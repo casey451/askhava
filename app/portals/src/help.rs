@@ -24,14 +24,14 @@
 use std::net::IpAddr;
 
 use askama::Template;
-use askhava_core::api::brand;
-use askhava_intake::api::{Admission, Key, Limit, admit, business_help, receive_help_email};
-use askhava_messaging::api::{
+use laftly_core::api::brand;
+use laftly_intake::api::{Admission, Key, Limit, admit, business_help, receive_help_email};
+use laftly_messaging::api::{
     Language, MailboxKind, OutboxError, RevokeChannel, defer_suppression, detect_opt_out,
     queue_account_email, render, suppress,
 };
-use askhava_ops::api::{Severity, raise_kind_once};
-use askhava_privacy::api::{
+use laftly_ops::api::{Severity, raise_kind_once};
+use laftly_privacy::api::{
     CommonWords, EmailAuth, Flags, InboundEmail, Known, NameMemory, ScrubbedText, SenderIndex,
     Standing, Vault, scrub,
 };
@@ -602,14 +602,14 @@ mod db_tests {
     use std::net::IpAddr;
     use std::sync::Mutex;
 
-    use askhava_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
-    use askhava_core::api::{Claimed, WorkerId, claim};
-    use askhava_intake::api::{Admission, receive_help_email};
-    use askhava_messaging::api::{
+    use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
+    use laftly_core::api::{Claimed, WorkerId, claim};
+    use laftly_intake::api::{Admission, receive_help_email};
+    use laftly_messaging::api::{
         DailyLimit, EmailTo, HELP_NOTICE_KIND, MailboxKind, RevokeChannel, send_email, suppress,
     };
-    use askhava_ops::api::{Severity, digest_alerts, export_audit, open_help_requests};
-    use askhava_privacy::api::Vault;
+    use laftly_ops::api::{Severity, digest_alerts, export_audit, open_help_requests};
+    use laftly_privacy::api::Vault;
     use jiff::{SignedDuration, Timestamp};
     use secrecy::SecretString;
     use sqlx::types::Uuid;
@@ -630,7 +630,7 @@ mod db_tests {
 
     fn vault() -> Vault {
         let key = |k: &str| SecretString::from(format!("1:{k}"));
-        let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+        let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
         let (seal, index) = ("UlJS".repeat(10) + "UlI=", "YmJi".repeat(10) + "YmI=");
         Vault::new(&key(&seal), &key(&index), &url).expect("vault")
     }
@@ -654,7 +654,7 @@ mod db_tests {
 
     /// TD-PRIV-16: "please delete my data" through the help form opens exactly one help request
     /// and deletes, copies and audits nothing; the only task is its owner notification.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_priv_16_a_help_form_delete_ask_acts_on_nothing(pool: PgPool) {
         let mut db = pool.acquire().await.expect("conn");
         let said = ("Please delete my data.", None);
@@ -668,7 +668,7 @@ mod db_tests {
     }
 
     /// TD-PRIV-16: the same ask by email to the help address opens one request and acts on nothing.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_priv_16_a_help_email_delete_ask_acts_on_nothing(pool: PgPool) {
         let mut db = pool.acquire().await.expect("conn");
         let email = site_email("Please delete my data.");
@@ -710,7 +710,7 @@ mod db_tests {
 
     /// TD-BIZ-23, OPS-036: "emails not arriving" about job 1042 notifies the owner once with the
     /// business number and the job, and queues an email whose body starts with the topic's answer.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_biz_23_get_help_notifies_and_answers(pool: PgPool) {
         let mut db = pool.acquire().await.expect("conn");
         let who = BusinessPrincipal {
@@ -751,7 +751,7 @@ mod db_tests {
     /// CON-035, D-4293: an opt-out with a number lists it; a new, an already listed and a bad number
     /// get the same screen, and the number is in no queued task. The `help_form` channel is stored in
     /// `messaging.optout_event`, which no `messaging` API reads back, so it is not checked here.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn con_035_a_help_form_opt_out_lists_the_number_alone(pool: PgPool) {
         let mut db = pool.acquire().await.expect("conn");
         let vault = vault();
@@ -790,7 +790,7 @@ mod db_tests {
     }
 
     /// SEC-014, D-4374: the 6th post from one IPv6 /64 within an hour is refused; another /64 is not.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn sec_014_the_sixth_post_from_one_64_is_refused(pool: PgPool) {
         for host in 1..=5 {
             let admitted = admit_help_form(&pool, v6(1, host), at()).await;
@@ -804,7 +804,7 @@ mod db_tests {
 
     /// SEC-014, SEC-015, D-4374: past 200 posts in an Arizona day every post is refused, and one
     /// High alert is raised, once.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn sec_014_past_200_a_day_one_high_alert(pool: PgPool) {
         for net in 1..=200 {
             let admitted = admit_help_form(&pool, v6(net, 1), at()).await;

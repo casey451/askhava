@@ -22,17 +22,17 @@ use std::io;
 use std::net::IpAddr;
 use std::sync::Arc;
 
-use askhava_core::api::{Clock, Settings, SystemClock};
-use askhava_intake::api::Admission;
-use askhava_messaging::api::MailboxKind;
-use askhava_portals::api::{
+use laftly_core::api::{Clock, Settings, SystemClock};
+use laftly_intake::api::Admission;
+use laftly_messaging::api::MailboxKind;
+use laftly_portals::api::{
     BusinessPrincipal, CookieJar, CsrfField, CsrfForm, GET_HELP_ROUTE, GetHelpForm, GetHelpInput,
     GetHelpScreen, HELP_FORM_ROUTE, HelpFormScreen, WebSecurity, admit_help_form,
     business_principal, csrf_token, ensure_pre_session, get_help_page, help_form_page, no_store,
     refuse_cross_site, security_event_client, send_get_help, send_help_form, signed_out,
 };
-use askhava_privacy::api::Vault;
-use askhava_site::api::HelpFormCsrf;
+use laftly_privacy::api::Vault;
+use laftly_site::api::HelpFormCsrf;
 use axum::Router;
 use axum::extract::{Extension, FromRef, Request, State};
 use axum::http::header::{CACHE_CONTROL, LOCATION};
@@ -46,7 +46,7 @@ use sqlx::PgPool;
 use crate::inbound_text::Webhooks;
 
 /// What the Get help answer email is queued with (SEC-018, SEC-028): the email key
-/// (`ASKHAVA_ID_SECRET`) and the footer's postal line. No `Debug`: it holds a secret (R6).
+/// (`LAFTLY_ID_SECRET`) and the footer's postal line. No `Debug`: it holds a secret (R6).
 pub struct HelpMail {
     secret: SecretString,
     postal: (String, MailboxKind),

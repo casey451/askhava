@@ -24,7 +24,7 @@ pub async fn store_catalog(pool: &PgPool) -> io::Result<()> {
         .acquire()
         .await
         .map_err(|_| io::Error::other("the database is unreachable for the catalog load"))?;
-    askhava_catalog::api::load_embedded(&mut conn)
+    laftly_catalog::api::load_embedded(&mut conn)
         .await
         .map_err(|_| io::Error::other("the catalog file could not be stored"))
 }

@@ -31,7 +31,7 @@
 {% else %}<li id="fee-line">{{ no_fee_line }}</li>
 {% endif %}<li id="refund-line">{{ refund }}</li>
 <li id="terms-version">You're agreeing to business terms version {{ terms.version }}. <a href="/terms#business-terms">Read the business terms</a></li>
-<li>{{ askhava_core::api::brand().display_name() }} is not a contractor and does not perform, bid on or supervise work.</li>
+<li>{{ laftly_core::api::brand().display_name() }} is not a contractor and does not perform, bid on or supervise work.</li>
 </ul>
 {% if !answers.is_empty() %}<h2>What the homeowner told us</h2>
 <dl id="job-answers">{% for pair in answers %}<dt>{{ pair.0 }}</dt><dd>{{ pair.1 }}</dd>{% endfor %}</dl>
@@ -53,7 +53,7 @@
 {% endif %}<p><input type="text" id="code" name="code" value="" inputmode="numeric" autocomplete="one-time-code" aria-describedby="code-why code-hint{% if step.error.is_some() %} code-error{% endif %}"{% if step.error.is_some() %} aria-invalid="true"{% endif %}></p>
 {% endif %}{% if let Some(line) = card_off %}<p id="card-off">{{ line }}</p>
 {% else %}<h2>Card</h2>
-<p id="card-hint">{% if paid %}Enter a card. Your card number goes straight to Stripe. {{ askhava_core::api::brand().display_name() }} never sees it.{% else %}You don't need a card for this one. You can save one here for next time.{% endif %}</p>
+<p id="card-hint">{% if paid %}Enter a card. Your card number goes straight to Stripe. {{ laftly_core::api::brand().display_name() }} never sees it.{% else %}You don't need a card for this one. You can save one here for next time.{% endif %}</p>
 <div id="card-element" aria-describedby="card-hint"></div>
 <noscript><p>Turn on JavaScript to enter a card. Stripe's card form needs it.</p></noscript>
 <p><input type="checkbox" id="save-card" name="save_card" value="yes" aria-describedby="save-card-text">

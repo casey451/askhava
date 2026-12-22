@@ -18,22 +18,22 @@ use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 
-use askhava_calls::api::{
+use laftly_calls::api::{
     Approval, Conditions, SAFETY_CALL_KIND, SAFETY_CONDITIONS, SAFETY_SWITCH_ACTION, safety_switch,
     turn_safety_switch_off, turn_safety_switch_on,
 };
-use askhava_core::api::{
+use laftly_core::api::{
     Clock, Environment, Lease, ManualClock, NewTask, Registry, Settings, WorkerId, claim, enqueue,
 };
-use askhava_intake::api::rules::{CONSENT_CALL_TEMPLATE, CONSENT_TEMPLATE};
-use askhava_messaging::api::{Audience, record_suspension};
-use askhava_ops::api::{NewAlert, Severity, raise_alert};
-use askhava_picks::api::ConfirmSettings;
-use askhava_portals::api::{
+use laftly_intake::api::rules::{CONSENT_CALL_TEMPLATE, CONSENT_TEMPLATE};
+use laftly_messaging::api::{Audience, record_suspension};
+use laftly_ops::api::{NewAlert, Severity, raise_alert};
+use laftly_picks::api::ConfirmSettings;
+use laftly_portals::api::{
     CookieJar, OwnerAuth, SafetyCallForm, SecondFactor, SettingsNotice, bootstrap_owner,
     csrf_token, owner_principal, owner_safety_call, owner_settings_page_with, owner_sign_in,
 };
-use askhava_privacy::api::{NewContact, Vault, store_contact};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -80,7 +80,7 @@ fn key(b: u8) -> String {
 }
 
 fn vault() -> Vault {
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x47).into(), &key(0x48).into(), &url).expect("vault")
 }
 
@@ -182,7 +182,7 @@ async fn stored(pool: &PgPool) -> (i64, i64, i64) {
 /// TD-CALL-26 (CALL-019, CALL-022, SEC-043, D-275, D-384): no row reads off; a turn-on without a
 /// fresh factor, without a reference or with a CALL-022 item false stores nothing, and the page
 /// says what is missing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_26_the_switch_reads_off_and_each_refusal_stores_nothing(pool: PgPool) {
     let app = app(&pool).await;
     let mut db = pool.acquire().await.expect("db");
@@ -287,39 +287,39 @@ async fn placed(port: u16) -> usize {
 }
 
 /// The production worker registry in dev, Twilio at the stand-in on `port`, with `main` as
-/// `ASKHAVA_MAIN_NUMBER` when given.
+/// `LAFTLY_MAIN_NUMBER` when given.
 fn worker(port: u16, main: Option<&str>, clock: Arc<dyn Clock>) -> Registry {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("t407-{port}"));
     std::fs::create_dir_all(&dir).expect("storage dir");
     let twilio = format!("http://127.0.0.1:{port}/twilio");
     let storage = format!("file://{}", dir.display());
     let mut pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
-        ("ASKHAVA_STORAGE_BASE_URL", &storage),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_STORAGE_BASE_URL", &storage),
         (
-            "ASKHAVA_ID_SECRET",
+            "LAFTLY_ID_SECRET",
             "test-only-id-secret-for-t407-not-a-real-key",
         ),
         ("VAULT_KEY", &key(0x47)),
         ("VAULT_INDEX_KEY", &key(0x48)),
-        ("ASKHAVA_TWILIO_ACCOUNT_SID", SID),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", AUTH),
+        ("LAFTLY_TWILIO_ACCOUNT_SID", SID),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", AUTH),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_NUMBERS", &format!("{MAIN},{POOL}")),
-        ("ASKHAVA_MASKED_POOL_SIZE", "2"),
-        ("ASKHAVA_TWILIO_BASE_URL", &twilio),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", &twilio),
-        ("ASKHAVA_PUBLIC_BASE_URL", BASE),
+        ("LAFTLY_MASKED_NUMBERS", &format!("{MAIN},{POOL}")),
+        ("LAFTLY_MASKED_POOL_SIZE", "2"),
+        ("LAFTLY_TWILIO_BASE_URL", &twilio),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", &twilio),
+        ("LAFTLY_PUBLIC_BASE_URL", BASE),
     ]
     .iter()
     .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
     .collect();
     if let Some(main) = main {
-        pairs.push(("ASKHAVA_MAIN_NUMBER".to_owned(), main.to_owned()));
+        pairs.push(("LAFTLY_MAIN_NUMBER".to_owned(), main.to_owned()));
     }
     let settings = Settings::from_pairs(pairs.clone()).expect("settings");
     let stream = server::offdb_stream::OffDbStream::from_settings(&settings, pairs.clone(), clock)
@@ -384,7 +384,7 @@ async fn run_due(pool: &PgPool, registry: &Registry, clock: &ManualClock) -> Vec
 /// TD-CALL-26 (CALL-019, CALL-022, SEC-043, TXT-024): turned on through the served route after
 /// the worker started, the next task places one call and a repeat none; turned off, the next task
 /// places none; each change is one row and one audit row holding no reference text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_26_turned_on_after_start_places_one_call_and_off_stops_the_next(pool: PgPool) {
     let fake = stand_in();
     let now = Timestamp::now();
@@ -423,7 +423,7 @@ async fn td_call_26_turned_on_after_start_places_one_call_and_off_stops_the_next
 
 /// TD-CALL-26 (CALL-022, D-3890): switched on with no main number set, the task completes with no
 /// call.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_26_with_no_main_number_the_task_completes_with_no_call(pool: PgPool) {
     let fake = stand_in();
     let now = Timestamp::now();
@@ -440,7 +440,7 @@ async fn td_call_26_with_no_main_number_the_task_completes_with_no_call(pool: Pg
         (&approval, &SAFETY_CONDITIONS),
         now,
     );
-    assert_eq!(on.await, Ok(askhava_calls::api::SwitchChange::Changed));
+    assert_eq!(on.await, Ok(laftly_calls::api::SwitchChange::Changed));
     assert!(safety_switch(&mut db).await.expect("read").is_on());
     queue_call(&pool, "+19285550173", now).await;
     assert_eq!(
@@ -461,7 +461,7 @@ fn hooks(pool: &PgPool, now: Timestamp) -> Arc<server::inbound_text::Webhooks> {
         id_secret: SecretString::from("test-only-id-secret-for-t407-not-a-real-key".to_owned()),
         vault: vault(),
         environment: Environment::Test,
-        intake: askhava_intake::api::rules::Settings::default(),
+        intake: laftly_intake::api::rules::Settings::default(),
     })
 }
 
@@ -523,7 +523,7 @@ async fn consents(pool: &PgPool, template: &str) -> i64 {
 /// TD-CALL-26 (CON-031, CALL-022, TXT-024): the inbound route reads the stored switch per
 /// message: the consent text carries the call sentence, and a 911-list text during a suspension
 /// queues the safety call, only while it is on.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_26_the_inbound_route_follows_the_stored_switch(pool: PgPool) {
     let now = Timestamp::now();
     let h = hooks(&pool, now);
@@ -544,7 +544,7 @@ async fn td_call_26_the_inbound_route_follows_the_stored_switch(pool: PgPool) {
         reference: REFERENCE.to_owned(),
     };
     let on = turn_safety_switch_on(&mut db, owner, (&approval, &SAFETY_CONDITIONS), now).await;
-    assert_eq!(on, Ok(askhava_calls::api::SwitchChange::Changed));
+    assert_eq!(on, Ok(laftly_calls::api::SwitchChange::Changed));
     assert_eq!(
         text(&h, 2, "+19285550182", "my water heater is leaking").await,
         200
@@ -565,14 +565,14 @@ async fn td_call_26_the_inbound_route_follows_the_stored_switch(pool: PgPool) {
     );
     assert_eq!(count(&pool, calls).await, 1, "queued while on");
     let off = turn_safety_switch_off(&mut db, owner, now + SignedDuration::from_secs(1)).await;
-    assert_eq!(off, Ok(askhava_calls::api::SwitchChange::Changed));
+    assert_eq!(off, Ok(laftly_calls::api::SwitchChange::Changed));
     assert_eq!(
         text(&h, 4, "+19285550184", "I smell gas in my house").await,
         200
     );
     assert_eq!(count(&pool, calls).await, 1, "none while off");
     assert_eq!(stored(&pool).await, (2, 2, 0));
-    sqlx::query("SET ROLE askhava_app")
+    sqlx::query("SET ROLE laftly_app")
         .execute(&mut *db)
         .await
         .expect("app role");

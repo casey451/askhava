@@ -7,22 +7,22 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{
+use laftly_adapters::api::{
     AdapterError, Charge, Email, EmailAdapter, IdempotencyKey, PaymentIntent, PaymentsAdapter,
 };
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     AccountDirectory, AccountMailer, Acting, ConsentChannel, Flag, PHONE_STOPPED_KIND, ReviewLinks,
     Roles, SenderLink, SignUpForm, TeamError, WELCOME_KIND, add_member, approve, consent_box,
     may_get_cards, phone_stopped, record_consent, record_match, run_phone_stopped, run_welcome,
     welcome_card_line,
 };
-use askhava_core::api::{
+use laftly_core::api::{
     Claimed, Clock, HandlerError, Lease, ManualClock, Registry, SystemClock, WorkerId, claim,
 };
-use askhava_licensing::api::ClassMap;
-use askhava_messaging::api::{DailyLimit, EmailTo, MailboxKind, next_reset, send_email};
-use askhava_picks::api::{ConfirmSettings, WindowRules};
-use askhava_portals::api::{
+use laftly_licensing::api::ClassMap;
+use laftly_messaging::api::{DailyLimit, EmailTo, MailboxKind, next_reset, send_email};
+use laftly_picks::api::{ConfirmSettings, WindowRules};
+use laftly_portals::api::{
     CONSENT_MISSING, Entered, PageLanguage, Parts, Screen, SignupConsent, SignupRefusal,
     TEXT_PHONE_MISSING, fee_numbers, refusal_problem, signup_channels, signup_page, submit_signup,
 };
@@ -322,7 +322,7 @@ fn td_con_29_each_refusal_says_its_own_fix() {
 
 /// TD-CON-29 (CON-019): without the tick, or a text box with no phone, nothing is stored; with
 /// it, one consent row per channel beside the owner, and a repeat of the rows adds none.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_29_signup_stores_consent_only_with_the_tick(pool: PgPool) {
     let refused = signup(&pool, email_only(false)).await;
     assert!(matches!(refused, Err(SignupRefusal::NoConsent)));
@@ -375,7 +375,7 @@ async fn td_con_29_signup_stores_consent_only_with_the_tick(pool: PgPool) {
 /// TD-CON-29 (BIZ-001, CALL-012, CON-019; L-0223): a text phone another business already holds
 /// refuses the sign-up with nothing stored (no business, sign-up row, owner or consent), so a
 /// retry adds no second pending business with no owner.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_29_a_taken_text_phone_stores_no_business(pool: PgPool) {
     let number = SecretString::from(FULL_NUMBER.to_owned());
     for _ in 0..2 {
@@ -402,7 +402,7 @@ async fn td_con_29_a_taken_text_phone_stores_no_business(pool: PgPool) {
 /// TD-CON-29 (BIZ-001, BIZ-040, SEC-019; L-0052): when the sign-up email's check cannot be opened
 /// (here a test-only trigger fails its insert), the sign-up is refused with nothing stored: no
 /// business, sign-up row, owner or consent is left that the browser could never reach.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_29_a_failed_email_check_stores_no_business(pool: PgPool) {
     for sql in [
         "CREATE FUNCTION public.l0052_fail() RETURNS trigger LANGUAGE plpgsql AS $$ \
@@ -469,7 +469,7 @@ async fn signed_up_with_code(pool: &PgPool, db: &mut PgConnection) -> Uuid {
 /// TD-CON-29 (CON-020, BIZ-016): activation by code and match queues one welcome; a provider
 /// failure never marks it; it goes once, by email to the owner, with the contact card, and only
 /// then may cards go; repeats change nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_29_activation_sends_one_welcome(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let b = signed_up_with_code(&pool, &mut db).await;
@@ -508,7 +508,7 @@ async fn td_con_29_activation_sends_one_welcome(pool: PgPool) {
 
 /// TD-CON-29 (BIZ-016, CON-020): Casey's approval with the code and the match activates and
 /// queues one welcome; a needs-review sign-up queues none before.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_29_approval_queues_one_welcome(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let b = signed_up_with_code(&pool, &mut db).await;
@@ -527,7 +527,7 @@ async fn td_con_29_approval_queues_one_welcome(pool: PgPool) {
 
 /// TD-CON-29 (BIZ-017): a business phone's STOP queues one email to the owner's account address
 /// naming only the last 4 digits; repeats change nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_29_phone_stop_emails_the_owner_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let b = signup(&pool, email_only(true)).await.expect("signed up");
@@ -555,7 +555,7 @@ async fn td_con_29_phone_stop_emails_the_owner_once(pool: PgPool) {
 /// TD-CON-29 (CON-020, SEC-018): a crash after the provider took the welcome but before it was
 /// marked sent leaves `sent_at` empty; the retry finds the same outbox row and provider key and
 /// sends nothing more, then marks it. A random key per run would send a second welcome.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_29_a_retry_after_a_crash_sends_no_second_welcome(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let b = signed_up_with_code(&pool, &mut db).await;
@@ -584,7 +584,7 @@ async fn td_con_29_a_retry_after_a_crash_sends_no_second_welcome(pool: PgPool) {
 
 /// TD-CON-29 (CON-020, D-964): with another member on the account, the welcome goes to the
 /// owner's account address only, never the member's.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_29_the_welcome_goes_to_the_owner_not_a_member(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let b = signed_up_with_code(&pool, &mut db).await;
@@ -622,7 +622,7 @@ async fn td_con_29_the_welcome_goes_to_the_owner_not_a_member(pool: PgPool) {
 /// TD-CON-29 (CON-020, D-3188): the activation and the welcome request commit together: when
 /// the welcome request fails, the business stays pending with no status move recorded; once it
 /// works, the same checks activate and queue one welcome.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_29_a_failed_welcome_request_rolls_back_the_activation(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let b = signed_up_with_code(&pool, &mut db).await;
@@ -656,7 +656,7 @@ async fn td_con_29_a_failed_welcome_request_rolls_back_the_activation(pool: PgPo
 
 /// TD-CON-29 (BIZ-017, PRIV-001): a directory that hands back the whole number gets no email
 /// out at all, so the full number never reaches a subject, a body or the outbox.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_29_a_full_number_never_reaches_the_stop_email(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let b = signup(&pool, email_only(true)).await.expect("signed up");
@@ -729,7 +729,7 @@ async fn run_due(pool: &PgPool, registry: &Registry, clock: &ManualClock) {
 /// (it used to fail on each claim and dead-letter after 5, about 8 minutes, leaving the business
 /// without cards for good); once the drain sends the held email at the reset, the task's next run
 /// finds it sent and marks the welcome, so cards may go.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_29_a_welcome_held_to_the_reset_waits_and_is_marked(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let b = signed_up_with_code(&pool, &mut db).await;
@@ -870,7 +870,7 @@ async fn both_notices(
     pool: &PgPool,
     mailer: &ProbeMailer,
     business: Uuid,
-    expected: askhava_core::api::Ran,
+    expected: laftly_core::api::Ran,
 ) {
     let welcome = claimed(WELCOME_KIND, json!({"business": business}));
     let stopped = claimed(
@@ -894,9 +894,9 @@ async fn both_notices(
 
 /// L-2689, CON-020, BIZ-017: retry after a hold with the same keys. No provider
 /// calls during the hold or after a successful send, and no early job cards.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn account_notices_release_the_only_connection_while_sending(pool: PgPool) {
-    use askhava_core::api::Ran;
+    use laftly_core::api::Ran;
     let mut db = pool.acquire().await.expect("fixture");
     let b = signed_up_with_code(&pool, &mut db).await;
     record_match(&mut db, b, Some(true), None, at(1))

@@ -136,7 +136,7 @@ def test_repository_spec_is_traceable() -> None:
         "The card says \"Book now.\"",
         "The portal shows \"Booked until Friday\".",
         "The page says \"Hire through us.\"",
-        "The page says \"Businesses work through Ask Hava.\"",
+        "The page says \"Businesses work through Laftly.\"",
         "The page says \"Hire through Laftly.\"",
         "The email says \"Job assigned to you.\"",
         "The page says \"Our network of service providers.\"",
@@ -155,9 +155,9 @@ def test_not_a_contractor_wording_fails(tmp_path: Path, text: str) -> None:
 
 def test_quote_relay_wording_passes(tmp_path: Path) -> None:
     body = (
-        "- **TST-001** The page says \"Ask Hava is not a contractor. We pass along your request "
+        "- **TST-001** The page says \"Laftly is not a contractor. We pass along your request "
         "and show you quotes from independent local businesses, as they wrote them. You choose, "
-        "and you hire the business directly.\" and \"Ask Hava sends your request to the "
+        "and you hire the business directly.\" and \"Laftly sends your request to the "
         "businesses.\" Source: `src.md:3`.\n"
     )
     assert errors_for(tmp_path, body) == []
@@ -198,7 +198,7 @@ def test_wording_rules_may_quote_banned_phrases(tmp_path: Path) -> None:
     "text",
     [
         "The policy says \"We connect you with the business you choose.\"",
-        "The site says \"Ask Hava connects homeowners with local pros.\"",
+        "The site says \"Laftly connects homeowners with local pros.\"",
         "The trademark says \"consumer referral services\".",
         "The campaign says \"a referral network\".",
     ],
@@ -212,8 +212,8 @@ def test_banned_description_fails(tmp_path: Path, text: str) -> None:
 def test_honest_description_passes(tmp_path: Path) -> None:
     """WORD-023 (D-377): the one honest description passes."""
     body = (
-        "- **TST-001** The site says \"Ask Hava is a quote-request service; the business the "
-        "homeowner chooses pays Ask Hava a set introduction fee.\" and \"isn't connected to "
+        "- **TST-001** The site says \"Laftly is a quote-request service; the business the "
+        "homeowner chooses pays Laftly a set introduction fee.\" and \"isn't connected to "
         "any business with Hava in its name\". Source: `src.md:3`.\n"
     )
     assert errors_for(tmp_path, body) == []

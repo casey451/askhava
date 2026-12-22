@@ -5,7 +5,7 @@
     clippy::match_wildcard_for_single_variants
 )]
 
-use askhava_messaging::api::DeliveryStatus;
+use laftly_messaging::api::DeliveryStatus;
 
 /// What a watching card timer does on the card text's delivery status (INT-041, D-1278):
 /// `Some(true)` looks again (not yet sent), `Some(false)` starts the wait (sent), `None` stops

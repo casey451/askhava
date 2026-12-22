@@ -1,25 +1,25 @@
 //! T875, INT-027, INT-041, INT-043, INT-038, TXT-031. Fake data only.
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
     set_job_types, set_towns, welcome_sent,
 };
-use askhava_catalog::api::load_embedded;
-use askhava_intake::api::rules::{
+use laftly_catalog::api::load_embedded;
+use laftly_intake::api::rules::{
     AgeStop, Inbound, NAME_ADDRESS_TEMPLATE, SAFETY_TEMPLATE, Settings, UNDER_18_TEMPLATE,
 };
-use askhava_intake::api::{
+use laftly_intake::api::{
     CardIn, ChatError, ChatIn, ChatSettings, Checked, CodeStep, JobStart, NOT_COVERED_TEMPLATE,
     Opened, PageCard, RawReply, Taken, TextIn, answer_name_address_for_page,
     ask_name_address_for_page, begin_job, card_digest, chat_contact, chat_message, check_code,
     send_code, show_built_card_for_page, show_card_step_for_page, start_chat, web_dispatch,
     web_dispatch_with_secret,
 };
-use askhava_integration::set_app_role;
-use askhava_licensing::api::import_city_list;
-use askhava_messaging::api::Language;
-use askhava_ops::api::Actor;
-use askhava_privacy::api::Vault;
-use askhava_quotes::api::{CardParts, Place, stored_card};
+use laftly_integration::set_app_role;
+use laftly_licensing::api::import_city_list;
+use laftly_messaging::api::Language;
+use laftly_ops::api::Actor;
+use laftly_privacy::api::Vault;
+use laftly_quotes::api::{CardParts, Place, stored_card};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
@@ -53,7 +53,7 @@ fn secret() -> SecretString {
 /// Fake vault.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x31), &key(0x32), &url).expect("vault")
 }
 
@@ -181,7 +181,7 @@ async fn raw_turn(
     ids: (Uuid, Uuid, Uuid),
     words: &str,
     minute: i64,
-) -> askhava_intake::api::PageNameAddress {
+) -> laftly_intake::api::PageNameAddress {
     let (request, session, contact) = ids;
     let mut msg = text_in(contact, words);
     msg.inbox_id = Uuid::new_v4();
@@ -227,7 +227,7 @@ async fn count_marker(db: &mut PgConnection, request: Uuid, marker: &str) -> i64
 }
 
 /// Safety, SAFE, first miss, stored address: no homeowner outbox or card delivery.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn raw_address_reasks_and_stores_without_card(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let ids = ready(&mut db, 71).await;
@@ -247,7 +247,7 @@ async fn raw_address_reasks_and_stores_without_card(pool: PgPool) {
     assert!(stored.replies.is_empty());
     assert_eq!(count_marker(&mut db, ids.0, "address_contact").await, 1);
     assert!(
-        askhava_quotes::api::unsent_cards(&mut db, ids.0)
+        laftly_quotes::api::unsent_cards(&mut db, ids.0)
             .await
             .expect("cards")
             .is_empty()
@@ -270,7 +270,7 @@ async fn rows(db: &mut PgConnection, table: &str, request: Uuid) -> i64 {
 
 /// An under-13 stop purges the session and the request's answers through T874's purge, keeps
 /// the consent record and stores no raw address.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn raw_under_13_forgets_session(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let ids = ready(&mut db, 72).await;
@@ -293,7 +293,7 @@ async fn raw_under_13_forgets_session(pool: PgPool) {
 }
 
 /// A 13-17 stop closes the request, keeps its markers and consent record, and texts nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn raw_under_18_closes_and_keeps_markers(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let ids = ready(&mut db, 75).await;
@@ -316,7 +316,7 @@ async fn raw_under_18_closes_and_keeps_markers(pool: PgPool) {
 }
 
 /// A prepared card is committed, but page presentation and the timer are T860's.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_card_keeps_revision_without_text(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let ids = ready(&mut db, 73).await;
@@ -360,7 +360,7 @@ async fn list_turn(
     ids: (Uuid, Uuid, Uuid),
     word: &str,
     minute: i64,
-) -> askhava_intake::api::WebTurn {
+) -> laftly_intake::api::WebTurn {
     let mut msg = text_in(ids.2, word);
     msg.inbox_id = Uuid::new_v4();
     msg.received_at = at(minute);
@@ -374,7 +374,7 @@ async fn list_turn(
 }
 
 /// No quotes: LIST is a command, not a name/address, and keeps the question open.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn list_none_and_held_list_lead(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let ids = ready(&mut db, 74).await;
@@ -391,7 +391,7 @@ async fn list_none_and_held_list_lead(pool: PgPool) {
     assert!(listed.replies[0].body.contains("Aún no hay cotizaciones."));
     assert_eq!(count_marker(&mut db, ids.0, "address_contact").await, 0);
     assert!(
-        askhava_intake::api::name_address_open(&mut db, ids.2)
+        laftly_intake::api::name_address_open(&mut db, ids.2)
             .await
             .expect("open")
     );
@@ -409,7 +409,7 @@ async fn quote(db: &mut PgConnection, job: Uuid) {
 }
 
 /// One quoted job needs the real T859 secret-bearing route, never a session or job ID.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn list_one_private_link(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let ids = ready(&mut db, 75).await;
@@ -437,7 +437,7 @@ async fn list_one_private_link(pool: PgPool) {
 }
 
 /// The entry without the ID secret refuses a single quote, rolling back all turn writes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn list_one_without_secret_refuses(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let ids = ready(&mut db, 77).await;
@@ -467,7 +467,7 @@ async fn list_one_without_secret_refuses(pool: PgPool) {
 }
 
 /// Several quoted jobs ask which request rather than treating LIST as a question answer.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn list_several_asks_which(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let ids = ready(&mut db, 76).await;
@@ -545,7 +545,7 @@ async fn address_stored(db: &mut PgConnection, k: u8) -> (Uuid, Uuid, Uuid) {
     listed.expect("city list");
     business(db, "Sample Fixit One LLC").await;
     business(db, "Sample Fixit Two LLC").await;
-    set_app_role(db).await.expect("SET ROLE askhava_app");
+    set_app_role(db).await.expect("SET ROLE laftly_app");
     let ids = web(db, k, "my front door is sticking badly").await;
     // The first page turn asks the ZIP; her answers then follow the page order (TD-INT-30).
     let words = [
@@ -584,7 +584,7 @@ async fn page_card(db: &mut PgConnection, ids: (Uuid, Uuid, Uuid), minute: i64) 
 
 /// INT-041, D-5997: the page step commits the card revision with no shown state, no card timer
 /// and no homeowner text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_card_step_commits_revision_without_shown_state(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let ids = address_stored(&mut db, 76).await;
@@ -607,7 +607,7 @@ async fn page_card_step_commits_revision_without_shown_state(pool: PgPool) {
 }
 
 /// INT-004, INT-041: during a 911 hold the page step builds no card and queues nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_card_step_skips_while_held(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let ids = address_stored(&mut db, 77).await;
@@ -632,7 +632,7 @@ async fn mover_stored(db: &mut PgConnection, k: u8) -> (Uuid, Uuid, Uuid) {
     let listed = import_city_list(db, date(2026, 11, 1), CITY).await;
     listed.expect("city list");
     business_for(db, "Sample Fixit One LLC", ("local_moving", "in-town move")).await;
-    set_app_role(db).await.expect("SET ROLE askhava_app");
+    set_app_role(db).await.expect("SET ROLE laftly_app");
     let ids = web(db, k, "Need movers next week").await;
     let words = [
         "86403",
@@ -657,7 +657,7 @@ async fn mover_stored(db: &mut PgConnection, k: u8) -> (Uuid, Uuid, Uuid) {
 /// LIC-017, INT-041 (D-5997): kept words naming a move out of Arizona, picked up after the
 /// address, refuse the page card through the shared routing refusal: the not-covered page reply,
 /// no card revision stored, no card timer and no homeowner text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_card_step_refuses_a_move_out_of_arizona(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let ids = mover_stored(&mut db, 78).await;

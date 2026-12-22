@@ -41,7 +41,7 @@ Monthly: run the spot-check of 10 random job cards on the health page, read the 
 
 Alerts never come to you as a text. Every alert that pushes to your phone is an **email to your alert address**. A critical safety alert also places **one automated call** from the Laftly number, naming the alert kind and job number with no homeowner detail. HELP notifications are email only, never a call. Every other alert waits on the owner home and in the weekly digest.
 
-The alert address is the `ASKHAVA_ALERT_EMAIL` setting, stored as a secret on the host, never in code or chat. It goes live only at Gate C, with your go.
+The alert address is the `LAFTLY_ALERT_EMAIL` setting, stored as a secret on the host, never in code or chat. It goes live only at Gate C, with your go.
 
 Set your phone up once:
 

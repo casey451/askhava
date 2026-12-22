@@ -18,14 +18,14 @@
 //! It reads the charge through `payments::api::receipt_for` (none for a pick that business was
 //! not charged for), resolves the same money recipients and queues one
 //! `messaging::api::RECEIPT_EMAIL_KIND` task with their address IDs, the job number, the fee and
-//! the charge description "Ask Hava introduction service, job <n>", once per pick.
+//! the charge description "Laftly introduction service, job <n>", once per pick.
 
-use askhava_businesses::api::{NoticePurpose, notice_addresses};
-use askhava_core::api::{Claimed, HandlerError, NewTask, enqueue};
-use askhava_jobs::api::job_number;
-use askhava_messaging::api::RECEIPT_EMAIL_KIND;
-use askhava_ops::api::{NewAlert, Severity, raise_alert};
-use askhava_payments::api::{CardFixWindow, IntentText, card_fix_window, receipt_for};
+use laftly_businesses::api::{NoticePurpose, notice_addresses};
+use laftly_core::api::{Claimed, HandlerError, NewTask, enqueue};
+use laftly_jobs::api::job_number;
+use laftly_messaging::api::RECEIPT_EMAIL_KIND;
+use laftly_ops::api::{NewAlert, Severity, raise_alert};
+use laftly_payments::api::{CardFixWindow, IntentText, card_fix_window, receipt_for};
 use jiff::Timestamp;
 use serde_json::{Value, json};
 use sqlx::PgPool;

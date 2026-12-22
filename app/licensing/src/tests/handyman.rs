@@ -64,7 +64,7 @@ fn price(quote: &BTreeMap<String, String>) -> QuotePrice {
 }
 
 fn submission(example: &Example, certified: bool) -> QuoteSubmission {
-    let catalog = askhava_catalog::api::parse(CATEGORIES).expect("catalog parses");
+    let catalog = laftly_catalog::api::parse(CATEGORIES).expect("catalog parses");
     let def = catalog
         .categories
         .iter()

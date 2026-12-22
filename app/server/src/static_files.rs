@@ -1,7 +1,7 @@
 //! The built browser files at `/static/<crate>/` (T362, D-2633; PICK-009, A11Y-033, SEC-012).
 //!
 //! `npm run build` compiles each `app/<crate>/static/*.ts` to a `.js` beside it, and the image
-//! keeps only the `.js`, at `/srv/askhava/static/<crate>/` (D-1281). [`router`] serves one
+//! keeps only the `.js`, at `/srv/laftly/static/<crate>/` (D-1281). [`router`] serves one
 //! tower-http `ServeDir` per crate in [`CRATES`], each mounted as a nested service (never a
 //! one-line route and never a path constant, so `tests/security/tests/auth_matrix.rs` reads no
 //! route from it; its `/static` door is `Asset`). `build_router` merges it under the shared
@@ -14,7 +14,7 @@
 
 use std::path::PathBuf;
 
-use askhava_core::api::{Environment, Settings};
+use laftly_core::api::{Environment, Settings};
 use axum::Router;
 use axum::extract::Request;
 use axum::http::{HeaderValue, StatusCode, header};
@@ -50,7 +50,7 @@ pub enum StaticRoot {
 }
 
 impl StaticRoot {
-    /// `ASKHAVA_STATIC_DIR` when set; else [`image_dir`] in test and live, and the working
+    /// `LAFTLY_STATIC_DIR` when set; else [`image_dir`] in test and live, and the working
     /// directory's repository layout in dev and CI (D-2633).
     #[must_use]
     pub fn from_settings(settings: &Settings) -> Self {

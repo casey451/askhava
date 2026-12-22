@@ -14,24 +14,24 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_adapters::api::{
+use laftly_adapters::api::{
     AdapterError, AdapterMode, Charge, IdempotencyKey, MaskedPool, PaymentIntent, PaymentsAdapter,
     StripePayments, TwilioConfig,
 };
-use askhava_core::api::{ClientIpPolicy, MIGRATOR, Settings, SystemClock};
-use askhava_payments::api::{
+use laftly_core::api::{ClientIpPolicy, MIGRATOR, Settings, SystemClock};
+use laftly_payments::api::{
     BusinessId, ChargeOutcome, DisputeOpened, EntryKind, FeeJob, FeeMode, FeeQuote, IntentStripe,
     PeriodJob, PickNow, Press, RecurringCap, SavedCard, Service, StripeAccount, StripeWebhook,
     VisitTier, business_statement, confirm_and_pay, ensure_customer, fee_at_pick, fix_fee_at_pick,
     record_dispute, save_card,
 };
-use askhava_portals::api::{
+use laftly_portals::api::{
     CookieJar, OwnerAuth, Realm, SecondFactor, bootstrap_owner, csrf_token, ensure_pre_session,
     owner_sign_in, start_session,
 };
-use askhava_privacy::api::Vault;
-use askhava_server::release_sink::PickReleaser;
-use askhava_server::{RouterParts, build_router};
+use laftly_privacy::api::Vault;
+use laftly_server::release_sink::PickReleaser;
+use laftly_server::{RouterParts, build_router};
 use axum::body::{Body, to_bytes};
 use axum::extract::{ConnectInfo, State};
 use axum::http::{HeaderMap, HeaderValue, Request, header};
@@ -48,7 +48,7 @@ use sqlx::types::Uuid;
 use totp_rs::Secret;
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const TOKEN: &str = "fake-t304-bootstrap-token-0123456789";
 const PASSWORD: &str = "fake t304 owner pass phrase";
 const ID_SECRET: &str = "test-only-id-secret-not-a-real-key-t304";
@@ -73,25 +73,25 @@ struct Reply {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x34), &key(0x62), &url).expect("vault")
 }
 
 fn masked() -> MaskedPool {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -120,7 +120,7 @@ async fn fake_refund(
 async fn stripe_hooks(
     pool: &PgPool,
     refunds: &Arc<AtomicUsize>,
-) -> askhava_server::release_sink::StripeHooks {
+) -> laftly_server::release_sink::StripeHooks {
     let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
         .await
         .expect("port");
@@ -200,7 +200,7 @@ fn csrf(jar: &Jar) -> String {
 async fn owner_at(w: &World, at: Timestamp) -> Jar {
     let mut db = w.pool.acquire().await.expect("db");
     let code = totp_code(&w.secret, at);
-    let auth = OwnerAuth::new("askhava.test", "https://askhava.test").expect("party");
+    let auth = OwnerAuth::new("laftly.test", "https://laftly.test").expect("party");
     let factor = (PASSWORD, SecondFactor::Totp(&code));
     let jar = owner_sign_in(&mut db, CookieJar::new(), factor, &auth, at).await;
     own_jar(&jar.expect("owner signed in"))
@@ -327,7 +327,7 @@ impl IntentStripe for FakeStripe {
 }
 
 /// The $75 introduction fee by job size, fixed as at a pick of a $1,000 quote.
-fn medium_fee() -> askhava_payments::api::PickedFee {
+fn medium_fee() -> laftly_payments::api::PickedFee {
     let job_facts = FeeJob {
         diagnostic_visit: false,
         visit_tier: VisitTier::DEFAULT,

@@ -6,12 +6,12 @@
 //! transaction. A phone a member other than the owner links or changes enters the directory only
 //! when the owner approves it (BIZ-033, D-3081). All numbers and IDs are fake.
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Acting, Roles, SenderLink, TeamError, add_member, add_owner, approve_phone, change_phone,
     create, link_phone, remove_member, unlink_phone, waiting_phones,
 };
-use askhava_messaging::api::{OutboxError, sender_add, sender_business};
-use askhava_privacy::api::Vault;
+use laftly_messaging::api::{OutboxError, sender_add, sender_business};
+use laftly_privacy::api::Vault;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
@@ -40,7 +40,7 @@ impl SenderLink for Directory {
 
 fn directory() -> Directory {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Directory(Vault::new(&key(0x52), &key(0x62), &url).expect("vault"))
 }
 
@@ -65,7 +65,7 @@ async fn owned_business(db: &mut PgConnection) -> (Uuid, Acting) {
 }
 
 /// TD-BIZ-34 (D-491): a main phone added, changed or removed is in or out of the directory at once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_34_the_main_phone_follows_into_the_directory(pool: PgPool) {
     let dir = directory();
     let mut db = pool.acquire().await.expect("connection");
@@ -89,7 +89,7 @@ async fn td_biz_34_the_main_phone_follows_into_the_directory(pool: PgPool) {
 
 /// TD-BIZ-34 (CALL-012, D-491): a staff phone follows too, once the owner approves the member's
 /// link and number change (BIZ-033, D-3081), and leaves with the member who linked it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_34_a_staff_phone_follows_into_the_directory(pool: PgPool) {
     let dir = directory();
     let mut db = pool.acquire().await.expect("connection");
@@ -126,7 +126,7 @@ async fn td_biz_34_a_staff_phone_follows_into_the_directory(pool: PgPool) {
 
 /// CALL-012, D-491: a refused change or unlink, by a member without the role or by another
 /// business, leaves the directory as it was.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_refused_change_leaves_the_directory_as_it_was(pool: PgPool) {
     let dir = directory();
     let mut db = pool.acquire().await.expect("connection");
@@ -153,7 +153,7 @@ async fn a_refused_change_leaves_the_directory_as_it_was(pool: PgPool) {
 }
 
 /// D-491, D-963: a bad or already linked number is refused and leaves no phone row behind.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_refused_number_leaves_no_phone_row(pool: PgPool) {
     let dir = directory();
     let mut db = pool.acquire().await.expect("connection");

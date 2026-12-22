@@ -1,4 +1,4 @@
-# askhava-core: the shared kernel
+# laftly-core: the shared kernel
 
 ## Purpose
 The layer-0 crate every module may call: settings, the database pool and guarded updates, the clock, derived IDs, webhook dedupe, the `core.task` queue and rate limits (`docs/architecture.md` section 5, D-090). It is not a business module and owns no business data. It also holds the one compiled-in copy of the homeowner Terms (`homeowner_terms`, T728).
@@ -16,7 +16,7 @@ The layer-0 crate every module may call: settings, the database pool and guarded
 - Arizona is a fixed UTC-7 (no daylight saving): `tests/clock.rs::arizona_has_no_daylight_saving`.
 - The app role owns nothing and cannot `UPDATE`, `DELETE` or `TRUNCATE` an append-only table: `tests/integration/tests/migrations.rs::app_role_cannot_rewrite_an_append_only_table`.
 - Every grant in a migration fails loudly on a missing role (never `IF EXISTS`), and a grant never sits in a `-- no-transaction` file: `migrations.rs::every_grant_reports_a_missing_role`.
-- Migrations write `ALTER DEFAULT PRIVILEGES IN SCHEMA x` with no `FOR ROLE`; they and `#[sqlx::test]` run as the database's one migration identity (`askhava_ci` in smoke and `Ci`, `askhava_migrator` on Railway); test database names are a hash shared across the cluster, so never mix roles (D-491, D-492).
+- Migrations write `ALTER DEFAULT PRIVILEGES IN SCHEMA x` with no `FOR ROLE`; they and `#[sqlx::test]` run as the database's one migration identity (`laftly_ci` in smoke and `Ci`, `laftly_migrator` on Railway); test database names are a hash shared across the cluster, so never mix roles (D-491, D-492).
 - `DbError` never carries a URL or the database's message, only a migration number (`Migration`, `Edited`, `Removed`, `Dirty`, D-701): `migrations.rs::server_migrate_names_the_migration_it_refuses`.
 - A task payload holds IDs only and `last_error` is a `&'static str`; a rate-limit bucket is an IP or a blind-index hash, never a plaintext phone or email (PRIV-002, D-491).
 - A queue claim commits before its handler runs, and no `finish`/`fail`/`renew` drops the owner-and-attempt fence: `tests/integration/tests/task_queue.rs::an_expired_lease_is_reclaimed_and_the_old_owner_is_fenced`.
@@ -25,7 +25,7 @@ The layer-0 crate every module may call: settings, the database pool and guarded
 - No `IdSecret`, `LinkSalt` or `LinkToken` value reaches `Debug`: `tests/ids.rs::weak_secrets_are_refused_and_nothing_secret_is_printed`.
 - One event delivered 100 times has one effect: `tests/integration/tests/webhook_dedupe.rs::one_event_delivered_100_times_changes_nothing_after_the_first`.
 - Every grant is a plain top-level statement that fails alone on a missing role; never inside a `DO` block or behind a `pg_roles` lookup (D-701).
-- A new table in any schema gets SELECT, INSERT only for the app role; a table that needs UPDATE or DELETE gets an explicit `GRANT ... TO askhava_app` in the migration that creates it (D-1520): `tests/integration/tests/schema_grants.rs`. More: `(never 21)` in NOTES.md.
+- A new table in any schema gets SELECT, INSERT only for the app role; a table that needs UPDATE or DELETE gets an explicit `GRANT ... TO laftly_app` in the migration that creates it (D-1520): `tests/integration/tests/schema_grants.rs`. More: `(never 21)` in NOTES.md.
 - Customer-visible code never writes the brand: it reads `brand()` or a template token; `tests/docs/test_brand_literals.py` fails on any literal under `app/`; since T295 there is no baseline, and a `tests/brand_literal_baseline.json` file fails the guard (D-1933, D-2833).
 - The brand file is a protected path: a rename is a harness change with its decision, and the legal drafts in `docs/legal/` must be re-issued under the new name (`scripts/check_legal_docs.py` fails until they are, TERMS-016). T428 (D-3347, D-3425 to D-3428) switched it to Laftly (Laftly LLC, `laftly.com`, `jobs@notify.laftly.com`, prefix LAFTLY), with `forbidden_alone` still `["Hava"]`; More: `(never 23)` in NOTES.md.
 - An inbound `x-request-id` with no letter or 7+ digits logs as `invalid`; a canonical UUID and `req-42` log as themselves: `tests/integration/tests/vault_phone_grant_review.rs::v10_*` (T924, D-6385).

@@ -1,7 +1,7 @@
 //! The stage 2 sentinel scan: nothing written through the vault shows up in clear anywhere else
 //! (TD-PRIV-02; PRIV-016, PRIV-019).
 //!
-//! The fixed sentinel person of `askhava-fixtures` (D-109) is stored through the vault, looked up
+//! The fixed sentinel person of `laftly-fixtures` (D-109) is stored through the vault, looked up
 //! by phone, read under a grant, refused under a purpose with no grant, and stored again (refused
 //! as a taken phone, the error logged at its handling point); a request carrying the sentinels in
 //! its path, query and a header passes the same layers as `build_router`; and every queued
@@ -15,13 +15,13 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_adapters::api::LocalStorage;
-use askhava_core::api::{
+use laftly_adapters::api::LocalStorage;
+use laftly_core::api::{
     Environment, Lease, ManualClock, Outcome, Registry, WorkerId, claim, json_layer, request_span,
     sentry_options,
 };
-use askhava_fixtures::{SENTINEL_EMAIL, SENTINEL_NAME, SENTINEL_STREET};
-use askhava_privacy::api::{
+use laftly_fixtures::{SENTINEL_EMAIL, SENTINEL_NAME, SENTINEL_STREET};
+use laftly_privacy::api::{
     Field, NewContact, Purpose, Reader, Vault, VaultError, find_by_phone, read_contact,
     store_contact,
 };
@@ -44,7 +44,7 @@ use tracing_subscriber::Layer as _;
 use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::layer::SubscriberExt;
 
-/// The off-database stream writer, compiled in place as the layer table keeps `askhava-server`
+/// The off-database stream writer, compiled in place as the layer table keeps `laftly-server`
 /// out of test crates (D-736).
 #[path = r"../../../app/server/src/offdb_stream.rs"]
 #[allow(
@@ -55,7 +55,7 @@ mod offdb_stream;
 
 /// The sentinel phone as a homeowner types it; the vault stores it as `+19285550199`.
 const TYPED_PHONE: &str = "+1 928 555 0199";
-const DB_URL: &str = "postgres://askhava_app@db.invalid:5432/askhava";
+const DB_URL: &str = "postgres://laftly_app@db.invalid:5432/laftly";
 
 /// Everything written somewhere: log lines and Sentry envelopes, shared with the stub writers.
 #[derive(Clone, Default)]
@@ -149,10 +149,10 @@ fn vault() -> Vault {
 async fn use_the_vault(pool: &PgPool) {
     let vault = vault();
     let mut conn = pool.acquire().await.expect("connection").detach();
-    sqlx::query("SET ROLE askhava_app")
+    sqlx::query("SET ROLE laftly_app")
         .execute(&mut conn)
         .await
-        .expect("SET ROLE askhava_app");
+        .expect("SET ROLE laftly_app");
     let sentinel = || NewContact {
         name: Some(secret(SENTINEL_NAME)),
         phone: Some(secret(TYPED_PHONE)),
@@ -263,7 +263,7 @@ fn every_object(dir: &Path, out: &mut Vec<(String, String)>) {
 
 /// TD-PRIV-02 (PRIV-016, PRIV-019): after the sentinels go through the vault, no non-vault table,
 /// log line, off-database object or Sentry stub envelope holds one in clear.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn sentinels_written_through_the_vault_leak_nowhere(pool: PgPool) {
     assert!(!leaks("control", &format!("Call {TYPED_PHONE}")).is_empty());
     let (log, sentry) = (Sink::default(), Sink::default());
@@ -281,7 +281,7 @@ async fn sentinels_written_through_the_vault_leak_nowhere(pool: PgPool) {
         .with(json_layer(move || writer.clone()))
         .with(ErrorLayer::new().with_filter(LevelFilter::ERROR));
     let _logging = tracing::subscriber::set_default(subscriber);
-    let root = std::env::temp_dir().join(format!("askhava-sentinel-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("laftly-sentinel-{}", std::process::id()));
     let _fresh = std::fs::remove_dir_all(&root);
     // The Sentry hub is bound to this future only: a task it spawns (the request log writer)
     // reports to the process hub, which has no client, so only the JSON log sees its events.

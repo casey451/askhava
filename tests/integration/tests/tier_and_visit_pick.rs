@@ -6,18 +6,18 @@
 //! the inbound is handled twice; a per-visit price is priced on its stored visit schedule ($160
 //! weekly gives $75, REC-011) and one with no schedule is refused. Fake IDs and wording only.
 
-use askhava_core::api::{Guarded, LinkToken, brand};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
-use askhava_jobs::api::quote_token::resolve;
-use askhava_jobs::api::{JobStatus, move_to, record_job_facts};
-use askhava_messaging::api::Language;
-use askhava_ops::api::Actor;
-use askhava_payments::api::{
+use laftly_core::api::{Guarded, LinkToken, brand};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
+use laftly_jobs::api::quote_token::resolve;
+use laftly_jobs::api::{JobStatus, move_to, record_job_facts};
+use laftly_messaging::api::Language;
+use laftly_ops::api::Actor;
+use laftly_payments::api::{
     FeeJob, FeeMode, FeeQuote, Period, PeriodJob, RecurringCap, Service, VisitTier, fee_at_pick,
 };
-use askhava_picks::api::rules::Plan;
-use askhava_picks::api::{
+use laftly_picks::api::rules::Plan;
+use laftly_picks::api::{
     ChosenTier, PACKAGE_TEMPLATE, PagePick, PicksError, TextPickIn, TierPick, page_pick,
     page_pick_tier, text_pick,
 };
@@ -64,7 +64,7 @@ async fn job_ready(db: &mut PgConnection, her: Uuid, (category, kind): (&str, &s
     let Ok(Opened::Created(job)) = begin_job(db, &start).await else {
         panic!("a new job");
     };
-    askhava_catalog::api::load_embedded(db)
+    laftly_catalog::api::load_embedded(db)
         .await
         .expect("catalog");
     record_job_facts(db, job, category, &[kind.to_owned()])
@@ -167,7 +167,7 @@ fn expected(cents: u64, period: Option<Period>, service: Service) -> i64 {
 /// TD-FEE-63 (PICK-053, PICK-038, FEE-001, D-2332): naming package 2 fixes the $75 fee from its
 /// $800 (not the $25 of the first or the $199 of the dearest) and stores the package; the same
 /// package again is the same pick.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_63_a_named_package_fixes_its_fee_and_is_stored(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let job = job_ready(
@@ -191,7 +191,7 @@ async fn td_fee_63_a_named_package_fixes_its_fee_and_is_stored(pool: PgPool) {
 /// TD-FEE-63 (PICK-053, D-2332, D-3575): no package, a renamed one, one past the end and one
 /// whose price changed since the page showed it store nothing; the last three name the quote's
 /// packages to choose again.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_63_no_or_a_stale_package_stores_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let job = job_ready(
@@ -241,7 +241,7 @@ async fn texted(pool: &PgPool, (her, job): (Uuid, Uuid), inbox: u128) -> Plan {
 /// TD-FEE-63 (PICK-053, PICK-015, D-2332, D-3580): a text pick of a tiers quote stores nothing and
 /// queues one package reply whose link opens her quote page; the same inbound handled again
 /// queues no second reply and leaves that link live.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_63_a_text_pick_of_a_tiers_quote_replies_with_the_page_link(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let her = Uuid::from_u128(0x0341_0003);
@@ -274,7 +274,7 @@ async fn td_fee_63_a_text_pick_of_a_tiers_quote_replies_with_the_page_link(pool:
 /// TD-FEE-63 (REC-010, REC-011, D-2333): $160 a visit, weekly, gives a $75 fee (W33); every two
 /// weeks gives its own fee: $50 a visit is $75 weekly but $25 every two weeks, and $100 a visit is
 /// $75 every two weeks but $25 monthly; a per-visit quote with no stored schedule stores nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_63_a_per_visit_price_is_priced_on_its_schedule(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let cases = [
@@ -323,7 +323,7 @@ async fn td_fee_63_a_per_visit_price_is_priced_on_its_schedule(pool: PgPool) {
 
 /// TD-FEE-63 (PICK-053, D-2332, D-3575): a package repriced in place is not the same pick: the
 /// new price shown replaces the waiting pick and fixes its own fee.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_63_a_repriced_package_is_a_new_pick(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let job = job_ready(
@@ -354,7 +354,7 @@ async fn td_fee_63_a_repriced_package_is_a_new_pick(pool: PgPool) {
 
 /// TD-FEE-63 (PICK-012, CON-029, D-3575): a paused job is taken before any package is checked,
 /// and a quote that is not a tiers quote is picked as `page_pick` would.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_63_a_tier_pick_runs_the_page_checks_first(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let job = job_ready(

@@ -13,8 +13,8 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use askhava_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
-use askhava_payments::api::{
+use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
+use laftly_payments::api::{
     CHARGE_FAILED_ALERT, EntryKind, LATE_TRIGGER, LedgerEntry, MISMATCH_ALERT, MoneyEventError,
     NewEntry, RECONCILE_EVERY, RECONCILE_KIND, REFUND_FAILED_ALERT, ReconcileStripe, RefundOutcome,
     StripeCharge, UNKNOWN_CHARGE_ALERT, business_statement, ledger_append, money_view, reconcile,
@@ -188,7 +188,7 @@ async fn kinds(pool: &PgPool) -> Vec<(String, i64)> {
 
 /// TD-FEE-16 (FEE-029, FEE-051): an unknown charge on an open pick's own intent is matched to its
 /// job with its processing fee, alerted once, never refunded; a second run changes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_16_an_unknown_charge_on_an_open_pick_is_auto_matched(pool: PgPool) {
     pick(&pool, false).await;
     let stripe = FakeStripe::with(vec![charge(1, "pi_FakeT067", None)]);
@@ -211,7 +211,7 @@ async fn td_fee_16_an_unknown_charge_on_an_open_pick_is_auto_matched(pool: PgPoo
 }
 
 /// TD-FEE-16 (FEE-029): an unknown charge on a closed job is always refunded, once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_16_a_charge_on_a_closed_job_is_refunded_once(pool: PgPool) {
     pick(&pool, true).await;
     let stripe = FakeStripe::with(vec![charge(1, "pi_FakeT067", Some(PICK))]);
@@ -233,7 +233,7 @@ async fn td_fee_16_a_charge_on_a_closed_job_is_refunded_once(pool: PgPool) {
 
 /// TD-FEE-20 (FEE-037, D-153): two kept charges for one pick: the second is refunded once and the
 /// pick's own charge stays.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_20_a_second_kept_charge_is_refunded_once(pool: PgPool) {
     pick(&pool, false).await;
     append(&pool, EntryKind::Charge, 7500, "ch_FakeT067n1").await;
@@ -256,7 +256,7 @@ async fn td_fee_20_a_second_kept_charge_is_refunded_once(pool: PgPool) {
 }
 
 /// TD-FEE-16 (FEE-029): a charge naming no pick is refunded once and alerted, outside the ledger.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_16_a_charge_naming_no_pick_is_refunded(pool: PgPool) {
     let stripe = FakeStripe::with(vec![charge(3, "pi_FakeT067orphan", None)]);
     for run in 0..2 {
@@ -276,7 +276,7 @@ async fn td_fee_16_a_charge_naming_no_pick_is_refunded(pool: PgPool) {
 
 /// TD-FEE-16 (FEE-026, FEE-029, FEE-030): a disputed charge on a closed job is never refunded; its
 /// dispute matches when the ledger has it and raises the mismatch alert when it does not.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_16_a_disputed_charge_is_matched_never_refunded(pool: PgPool) {
     pick(&pool, true).await;
     let mut disputed = charge(1, "pi_FakeT067", Some(PICK));
@@ -299,7 +299,7 @@ async fn td_fee_16_a_disputed_charge_is_matched_never_refunded(pool: PgPool) {
 /// TD-FEE-16 (FEE-029, D-1555): a refused refund leaves no ledger refund and is alerted; a rerun
 /// the same night gets Stripe's stored refusal for its key, and the next night's run is a new try
 /// that refunds; a list Stripe cannot give is `Stripe`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_16_a_failed_refund_is_sent_again_next_run(pool: PgPool) {
     pick(&pool, true).await;
     let stripe = FakeStripe::with(vec![charge(1, "pi_FakeT067", Some(PICK))]);
@@ -335,7 +335,7 @@ async fn td_fee_16_a_failed_refund_is_sent_again_next_run(pool: PgPool) {
 
 /// TD-FEE-33 (FEE-051), TD-FEE-16 (FEE-030): the processing fee is read per balance transaction,
 /// the money view shows it as its own line, and the statement and view come from the ledger only.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_33_the_money_view_shows_the_fee_line(pool: PgPool) {
     pick(&pool, false).await;
     let stripe = FakeStripe::with(vec![charge(1, "pi_FakeT067", None)]);
@@ -369,7 +369,7 @@ async fn td_fee_33_the_money_view_shows_the_fee_line(pool: PgPool) {
 }
 
 /// FEE-029: the nightly task runs and queues the next night once, however often it runs.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_nightly_task_queues_the_next_run_once(pool: PgPool) {
     let stripe = FakeStripe::default();
     for _ in 0..2 {
@@ -406,7 +406,7 @@ async fn the_nightly_task_queues_the_next_run_once(pool: PgPool) {
 
 /// FEE-029, FEE-030, D-1555: a charge whose ledger write fails (a reused key) is alerted and
 /// skipped while the run goes on to refund the next; a malformed charge raises the mismatch alert.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_failing_or_malformed_charge_never_stops_the_run(pool: PgPool) {
     pick(&pool, false).await;
     let entry = LedgerEntry::new(NewEntry {
@@ -461,7 +461,7 @@ async fn evidence(pool: &PgPool) {
 /// FEE-026, FEE-029, D-1555: a closed job's charge with T066's evidence record is refunded through
 /// `request_refund`: a refusal is T066's failed try with its alert, the next run T066's next try,
 /// and its refund row is the one T064's late-success refund meets: one refund, one ledger entry.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_closed_job_charge_with_evidence_is_refunded_through_t066(pool: PgPool) {
     evidence(&pool).await;
     let stripe = FakeStripe::with(vec![charge(1, "pi_FakeT067", Some(PICK))]);
@@ -487,7 +487,7 @@ async fn a_closed_job_charge_with_evidence_is_refunded_through_t066(pool: PgPool
 }
 
 /// FEE-026, D-1555: a charge T066 holds a dispute for is blocked there, never refunded here.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_charge_t066_holds_a_dispute_for_is_not_refunded(pool: PgPool) {
     evidence(&pool).await;
     sqlx::query(

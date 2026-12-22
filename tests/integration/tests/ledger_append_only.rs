@@ -1,4 +1,4 @@
-//! TD-FEE-16 (append-only case; FEE-028, FEE-029, FEE-030, D-092, D-1495): as `askhava_app`, a
+//! TD-FEE-16 (append-only case; FEE-028, FEE-029, FEE-030, D-092, D-1495): as `laftly_app`, a
 //! `payments.ledger_entry` row and a `payments.reconcile_charge` row can be read and inserted but
 //! never updated, deleted or truncated (SQLSTATE 42501), so the money history the reconcile and
 //! the statements read cannot be rewritten; a wrong entry is fixed by a new one. Fake IDs only.
@@ -32,11 +32,11 @@ const TABLES: [(&str, &str, [&str; 3]); 2] = [
 
 /// TD-FEE-16 (FEE-028, D-092): the ledger and the reconcile record are append-only for the app
 /// role, each rewrite refused with 42501 and the row still there.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_16_the_app_role_cannot_rewrite_the_ledger(pool: PgPool) {
     for (insert, read, rewrites) in TABLES {
         let mut conn = pool.acquire().await.expect("conn");
-        sqlx::query("SET ROLE askhava_app")
+        sqlx::query("SET ROLE laftly_app")
             .execute(&mut *conn)
             .await
             .expect("role");

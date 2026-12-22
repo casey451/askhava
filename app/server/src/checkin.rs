@@ -10,8 +10,8 @@
 
 use std::sync::Arc;
 
-use askhava_core::api::Clock;
-use askhava_portals::api::checkin_routes;
+use laftly_core::api::Clock;
+use laftly_portals::api::checkin_routes;
 use axum::Router;
 use sqlx::PgPool;
 

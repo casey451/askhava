@@ -1,7 +1,7 @@
 //! The daily database-volume check (OPS-052, T525, D-492, D-3880, D-4044, D-4280).
 //!
 //! [`check_volume`] reads `pg_database_size(current_database())` and compares it with the
-//! volume's size in bytes (the setting `ASKHAVA_DB_VOLUME_BYTES`, passed in by `server`'s
+//! volume's size in bytes (the setting `LAFTLY_DB_VOLUME_BYTES`, passed in by `server`'s
 //! `watch_checks`, which owns the schedule). The boundary is the pure [`volume_level`]: below 70%
 //! nothing, from 70% a Low alert ([`VOLUME_LOW_ALERT`], stored `normal`, shown in the owner portal
 //! and the digest), from 85% a High alert (`alerts`' `VOLUME_HIGH_ALERT`, listed in the next

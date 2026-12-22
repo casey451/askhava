@@ -59,7 +59,7 @@ async fn two_towns(db: &mut Db) -> (Uuid, Uuid, Uuid) {
 
 /// CARD-024, D-1521 (INT-049): keyed by the older property's town, the older property's ZIP is
 /// read, never the newer property's ZIP from another town.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn card_024_the_older_town_reads_its_own_zip(mut db: Db) {
     let (_, id, _) = two_towns(&mut db).await;
     let zip = property_zip(&mut db, id, OLDER.0).await.expect("zip");
@@ -68,7 +68,7 @@ async fn card_024_the_older_town_reads_its_own_zip(mut db: Db) {
 
 /// CARD-024, D-1521 (INT-049): keyed by the newer property's town, the newer property's ZIP is
 /// read.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn card_024_the_newer_town_reads_its_own_zip(mut db: Db) {
     let (_, _, id) = two_towns(&mut db).await;
     let zip = property_zip(&mut db, id, NEWER.0).await.expect("zip");
@@ -76,7 +76,7 @@ async fn card_024_the_newer_town_reads_its_own_zip(mut db: Db) {
 }
 
 /// CARD-024, D-1521 (INT-049): a town with no property of the homeowner reads no ZIP.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn card_024_a_town_with_no_property_reads_no_zip(mut db: Db) {
     let (_, _, id) = two_towns(&mut db).await;
     let zip = property_zip(&mut db, id, "bullhead_city")
@@ -86,7 +86,7 @@ async fn card_024_a_town_with_no_property_reads_no_zip(mut db: Db) {
 }
 
 /// L-1904: another, newer property in the same town cannot supply the card ZIP.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn linked_property_survives_a_newer_zip_in_the_same_town(mut db: Db) {
     let (request, older, _) = two_towns(&mut db).await;
     let row = conversation(&mut db, request)

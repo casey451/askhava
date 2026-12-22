@@ -10,13 +10,13 @@
 
 use std::sync::Arc;
 
-use askhava_core::api::{IdSecret, LinkToken, ManualClock};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
-use askhava_jobs::api::quote_token::issue;
-use askhava_jobs::api::{JobStatus, current, job_number, move_to};
-use askhava_ops::api::Actor;
-use askhava_portals::api::{CLOSE_ROUTE, quote_page_routes};
+use laftly_core::api::{IdSecret, LinkToken, ManualClock};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
+use laftly_jobs::api::quote_token::issue;
+use laftly_jobs::api::{JobStatus, current, job_number, move_to};
+use laftly_ops::api::Actor;
+use laftly_portals::api::{CLOSE_ROUTE, quote_page_routes};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, header};
@@ -26,7 +26,7 @@ use sqlx::PgPool;
 use sqlx::types::Uuid;
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 
 fn at(minute: i64) -> Timestamp {
     Timestamp::from_second(1_793_000_000 + minute * 60).expect("time")
@@ -167,7 +167,7 @@ async fn refusals(pool: &PgPool) -> i64 {
 /// TD-JOB-16 (JOB-018, JOB-019): the open job's page shows the close form with its CSRF token,
 /// posting to `/q/{token}/close`; the press cancels the job, sends no text and says it is closed;
 /// a second press changes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_16_the_close_button_closes_once_and_sends_no_text(pool: PgPool) {
     let (job, number, token) = open_job(&pool, 0x9501).await;
     let b = browser(&pool, &token).await;
@@ -206,7 +206,7 @@ async fn td_job_16_the_close_button_closes_once_and_sends_no_text(pool: PgPool) 
 
 /// TD-JOB-16 (JOB-018): a job already Done shows no close button, and a forged `POST` for it
 /// leaves it Done and sends nothing; an unknown token is a bare 404.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_16_a_final_job_has_no_button_and_a_forged_post_changes_nothing(pool: PgPool) {
     let (job, _, token) = open_job(&pool, 0x9502).await;
     let b = browser(&pool, &token).await;
@@ -232,7 +232,7 @@ async fn td_job_16_a_final_job_has_no_button_and_a_forged_post_changes_nothing(p
 
 /// TD-JOB-16 (SEC-042, SEC-048): a cross-site `POST` and a wrong CSRF token are each a 403 that
 /// leaves the job open and is logged as a `csrf_rejected` security event.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_16_cross_site_or_wrong_token_is_refused_and_logged(pool: PgPool) {
     let (job, _, token) = open_job(&pool, 0x9503).await;
     let b = browser(&pool, &token).await;
@@ -248,7 +248,7 @@ async fn td_job_16_cross_site_or_wrong_token_is_refused_and_logged(pool: PgPool)
 /// TD-JOB-16 (SEC-042, SEC-048; D-3877 (2)): the CSRF check comes before the token lookup, so a
 /// cross-site `POST` or a wrong CSRF token to a made-up token's close path is a logged 403, never
 /// the 404 that would tell a forger which tokens exist.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_16_an_unknown_token_is_refused_by_csrf_before_its_404(pool: PgPool) {
     let (_, _, token) = open_job(&pool, 0x9504).await;
     let b = browser(&pool, &token).await;

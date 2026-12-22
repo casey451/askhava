@@ -19,8 +19,8 @@ CREATE TABLE businesses.email_check (
   pick_step_offered_at timestamptz,
   pick_alert_yes_at timestamptz
 );
-GRANT SELECT, INSERT, UPDATE ON businesses.email_check TO askhava_app;
-REVOKE DELETE, TRUNCATE ON businesses.email_check FROM askhava_app;
+GRANT SELECT, INSERT, UPDATE ON businesses.email_check TO laftly_app;
+REVOKE DELETE, TRUNCATE ON businesses.email_check FROM laftly_app;
 
 CREATE TABLE businesses.backup_address (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -37,5 +37,5 @@ CREATE UNIQUE INDEX backup_address_one_live
   ON businesses.backup_address (member_id) WHERE removed_at IS NULL AND verified_at IS NOT NULL;
 CREATE INDEX backup_address_business ON businesses.backup_address (business_id, member_id)
   WHERE removed_at IS NULL;
-GRANT SELECT, INSERT, UPDATE ON businesses.backup_address TO askhava_app;
-REVOKE DELETE, TRUNCATE ON businesses.backup_address FROM askhava_app;
+GRANT SELECT, INSERT, UPDATE ON businesses.backup_address TO laftly_app;
+REVOKE DELETE, TRUNCATE ON businesses.backup_address FROM laftly_app;

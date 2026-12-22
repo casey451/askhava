@@ -34,8 +34,8 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError, RwLock};
 
-use askhava_core::api::{ClientIpPolicy, Clock};
-use askhava_ops::api::{NewAlert, Severity, raise_alert};
+use laftly_core::api::{ClientIpPolicy, Clock};
+use laftly_ops::api::{NewAlert, Severity, raise_alert};
 use axum::extract::{ConnectInfo, Form, FromRef, FromRequest, MatchedPath, Request, State};
 use axum::http::header::{self, HeaderName, HeaderValue};
 use axum::http::{HeaderMap, StatusCode};
@@ -106,7 +106,7 @@ pub fn security_event_cap(setting: Option<u32>) -> u32 {
 }
 
 /// The process-wide setter `server`'s `main` calls once at start-up (D-3134): the cap from
-/// `ASKHAVA_SECURITY_EVENTS_PER_MINUTE` (a value below the floor is raised and logged) and the
+/// `LAFTLY_SECURITY_EVENTS_PER_MINUTE` (a value below the floor is raised and logged) and the
 /// SEC-040 client-address policy. Never called (tests), the floor and the default policy hold.
 /// Returns the cap in force.
 pub fn configure_security_events(setting: Option<u32>, client_ip: ClientIpPolicy) -> u32 {

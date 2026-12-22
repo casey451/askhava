@@ -47,7 +47,7 @@
 //! browser (the SHA256 of the page's CSRF token); it counts only once `store` binds it with
 //! `picks::api::bind_backup` in the pick's transaction after her code passed (D-2661). Pressing
 //! Pick again on the waiting quote with a different backup (`picks::api::backup_changed`) sends a
-//! code instead of the result, and the change counts after it passes. Ask Hava never fills it in.
+//! code instead of the result, and the change counts after it passes. Laftly never fills it in.
 //!
 //! T214 (PICK-049, D-3032): the review step's share box (`share`, value `yes`) starts unticked and
 //! sits before the final Pick button. Unticked or missing, the final Pick shows the review again
@@ -57,7 +57,7 @@
 //!
 //! T440 (PICK-053, PICK-021, D-2332, D-3626): a tiers quote's card posts one package (`tier`, its
 //! place, cents and hex name as [`tier_value`] writes them). The review step checks it against the
-//! quote's packages now and keeps it in the `__Host-askhava-tier` cookie, bound to this link and
+//! quote's packages now and keeps it in the `__Host-laftly-tier` cookie, bound to this link and
 //! quote, which the final Pick and the code step read (their templates carry no package). No
 //! package or a stale one sends the card back with the choices and an error (`?choose=<n>`);
 //! [`store`] calls `picks::api::page_pick_tier`, whose [`TierPick::Choose`] rolls back too.
@@ -82,26 +82,26 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 
 use askama::Template;
-use askhava_adapters::api::{CodeChannel, VerifyAdapter};
-use askhava_businesses::api::{homeowner_texting_number, public_names};
-use askhava_core::api::{ClientIpPolicy, Clock, LinkToken};
-use askhava_intake::api::{
+use laftly_adapters::api::{CodeChannel, VerifyAdapter};
+use laftly_businesses::api::{homeowner_texting_number, public_names};
+use laftly_core::api::{ClientIpPolicy, Clock, LinkToken};
+use laftly_intake::api::{
     Admission, JobHomeowner, TermsAcceptance, TermsChannel, job_homeowner, job_language,
     paused_by_homeowner, paused_under_lock, record_terms_acceptance,
 };
-use askhava_jobs::api::quote_token::resolve;
-use askhava_jobs::api::{JobStatus, current, job_number};
-use askhava_messaging::api::{Language, SendWindow, SendingNumber, send_window};
-use askhava_ops::api::Actor;
-use askhava_picks::api::rules::{CodeVia, SendAsk, SendRefused, Stage, parse_code, stage};
-use askhava_picks::api::{
+use laftly_jobs::api::quote_token::resolve;
+use laftly_jobs::api::{JobStatus, current, job_number};
+use laftly_messaging::api::{Language, SendWindow, SendingNumber, send_window};
+use laftly_ops::api::Actor;
+use laftly_picks::api::rules::{CodeVia, SendAsk, SendRefused, Stage, parse_code, stage};
+use laftly_picks::api::{
     Browser, ChosenTier, CodeCheck, CodeSent, ContactChoice, PageCodeKeys, PagePick, TierPick,
     backup_changed, bind_backup, bind_share, bound_pick, check_page_code, choose_backup,
     conversation_address, page_code_channel, page_pick_tier, queue_page_pick_done,
     record_contact_choice, send_email_code, send_page_code, share_ticked, tick_share,
     waiting_quote,
 };
-use askhava_privacy::api::{Vault, store_shared_email};
+use laftly_privacy::api::{Vault, store_shared_email};
 use axum::Router;
 use axum::extract::{ConnectInfo, FromRef, FromRequestParts, Path, State};
 use axum::http::request::Parts;
@@ -299,7 +299,7 @@ impl ReviewView {
 /// for the link back to the quote page: its heading takes focus (A11Y-014), then PICK-045's next
 /// steps and, when `accept_by` is given, "The business has until <accept_by> to accept." (PICK-045:
 /// the portal shows the acceptance end time; T063's Confirm window supplies it, D-1251), the "Add
-/// Ask Hava to your contacts" card and the after-Done line (PICK-054). The stored page pick (T187)
+/// Laftly to your contacts" card and the after-Done line (PICK-054). The stored page pick (T187)
 /// calls it. Only the review step hides the end time (TD-PICK-28).
 ///
 /// # Errors
@@ -611,7 +611,7 @@ fn tier_cookie(raw: &str, quote: usize, tier: &ChosenTier) -> Cookie<'static> {
 }
 
 /// The package cookie's name (D-3626).
-const TIER_COOKIE: &str = "__Host-askhava-tier";
+const TIER_COOKIE: &str = "__Host-laftly-tier";
 
 /// The first 8 bytes of the SHA256 of link `raw`, in hex: the cookie names the link without
 /// holding it.
@@ -977,7 +977,7 @@ async fn route_off_text<V: VerifyAdapter>(
 }
 
 /// PICK-013, PICK-055: explain the actual delivery result, without a destination value.
-fn delivery(sent: Result<CodeSent, askhava_picks::api::PicksError>, channel: CodeChannel) -> Start {
+fn delivery(sent: Result<CodeSent, laftly_picks::api::PicksError>, channel: CodeChannel) -> Start {
     let line = match sent {
         Ok(CodeSent::Sent) => match channel {
             CodeChannel::Email => EMAIL_SENT,
@@ -1763,7 +1763,7 @@ async fn store<V>(
         Ok(TierPick::Page(PagePick::Picked(pick))) => (pick, true),
         Ok(TierPick::Page(PagePick::Same(pick))) => (pick, false),
         Ok(TierPick::Choose(_)) => return Ok(Stored::Again),
-        Ok(TierPick::Page(PagePick::Taken)) | Err(askhava_picks::api::PicksError::MovedOn) => {
+        Ok(TierPick::Page(PagePick::Taken)) | Err(laftly_picks::api::PicksError::MovedOn) => {
             return Ok(Stored::Taken);
         }
         Err(_) => return Err(failed("pick")),
@@ -1786,7 +1786,7 @@ async fn store_pick(
     (job, paused, bound): (Uuid, bool, Bound),
     tier: Option<&ChosenTier>,
     (contact, now): (Uuid, Timestamp),
-) -> Result<Result<TierPick, askhava_picks::api::PicksError>, StatusCode> {
+) -> Result<Result<TierPick, laftly_picks::api::PicksError>, StatusCode> {
     let actor = Actor::Homeowner(contact);
     let picked = match tier {
         Some(t) => page_pick_tier(&mut *tx, (job, paused), (bound.place, t), actor, now).await,
@@ -2014,7 +2014,7 @@ mod real_time_tests {
     use std::net::IpAddr;
     use std::sync::Arc;
 
-    use askhava_core::api::Clock;
+    use laftly_core::api::Clock;
     use jiff::Timestamp;
     use sqlx::PgPool;
 
@@ -2025,7 +2025,7 @@ mod real_time_tests {
 
     /// SEC-020, SEC-014: a try from an IP whose real-time hour is full is refused, though the
     /// route's `now()` is 40 days ahead in an empty window.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn a_try_is_counted_at_real_time(pool: PgPool) {
         let ip = IpAddr::from([192, 0, 2, 7]);
         for _ in 0..CODE_TRIES_PER_IP.max {

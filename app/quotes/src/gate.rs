@@ -16,8 +16,8 @@
 //! a listed word ("joes.beer.biz") is cut whole before the list could split it. Words are matched
 //! as a reader sees them, through `core`'s `visible_text` (D-7425); the text kept is as written.
 
-use askhava_catalog::api::RESTRICTED_WORDS;
-use askhava_core::api::{is_invisible, visible_text};
+use laftly_catalog::api::RESTRICTED_WORDS;
+use laftly_core::api::{is_invisible, visible_text};
 
 /// Cues that put a name or on-site contact next: fire unless an everyday word follows.
 const NAME_CUES: &str = "ask for|talk to|speak to|speak with|meet|pregunte por";

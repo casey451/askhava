@@ -8,10 +8,10 @@
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{
+use laftly_adapters::api::{
     AdapterError, CodeChannel, Email, EmailAdapter, IdempotencyKey, VerifyAdapter,
 };
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     AFTER_HOURS_OFF_KIND, AccountMailer, Acting, BACKUP_CHANGED_KIND, EMERGENCY_TEST_KIND,
     InboxAnswer, LICENSE_CHANGE_KIND, NOTICE_KINDS, NoticeParts, OFF_REMOVED, RecordContacts,
     Returned, Roles, SenderLink, TeamError, add_member, add_owner, business, check_code,
@@ -19,10 +19,10 @@ use askhava_businesses::api::{
     may_get_notices, record_inbox_answer, record_match, record_ok_reply, record_pick_alert,
     returned_words, run_notice_email, send_code, start_signup_check,
 };
-use askhava_core::api::{
+use laftly_core::api::{
     Claimed, HandlerError, Lease, NewTask, Outcome, Registry, SystemClock, WorkerId, claim, enqueue,
 };
-use askhava_messaging::api::{DailyLimit, MailboxKind};
+use laftly_messaging::api::{DailyLimit, MailboxKind};
 use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use serde_json::json;
@@ -62,7 +62,7 @@ impl VerifyAdapter for FakeVerify {
 
 /// B9 (BIZ-002, BIZ-040): the first settle after a right email code fails (a test trigger that
 /// raises once on the business row); the code stays open and the retry activates.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_failed_settle_leaves_the_code_for_a_retry(pool: PgPool) {
     let (s, mut db) = (
         fake("fake-id-secret-for-tests-only-0123456789"),
@@ -338,7 +338,7 @@ async fn queue_kinds(db: &mut PgConnection, (owner, member): (Acting, Uuid)) {
 
 /// B30 (BIZ-040, BIZ-055): with both main addresses returned, nothing goes to either; the owner's
 /// three kinds go to the owner's verified backup, and the member's emergency test goes nowhere.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_returned_main_address_gets_no_account_email(pool: PgPool) {
     returned_team(&mut pool.acquire().await.expect("db"), true).await;
     let sent = run_due(&pool).await;
@@ -365,7 +365,7 @@ async fn a_returned_main_address_gets_no_account_email(pool: PgPool) {
 }
 
 /// B30 (BIZ-040): with no address left that may get notices, none of the kinds sends anything.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn with_no_address_left_nothing_is_sent(pool: PgPool) {
     returned_team(&mut pool.acquire().await.expect("db"), false).await;
     let sent = run_due(&pool).await;
@@ -374,7 +374,7 @@ async fn with_no_address_left_nothing_is_sent(pool: PgPool) {
 
 /// B31: each deliverability write with another business's member ID changes no row, while the
 /// member's own business still writes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_deliverability_write_stays_in_its_business(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (a, b) = (
@@ -473,7 +473,7 @@ async fn row_status(db: &mut PgConnection, template: &str, mailbox: Uuid) -> Vec
 /// L-2839, D-7412 (SEC-018, D-4327): an event email to two mailboxes whose first address the
 /// provider refuses still goes to the second; the refused row is dropped, the task is done, and a
 /// repeat sends nothing again.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_refused_first_recipient_does_not_stop_the_next_one(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let b = create(&mut db, false, at(0)).await.expect("business");

@@ -5,16 +5,16 @@
 //! A job's card goes to a few fake businesses, some quote, one is picked and its pick marked paid;
 //! the loss notices are the `messaging.business_notice` tasks queued for the others.
 
-use askhava_businesses::api::{add_owner, create};
-use askhava_core::api::{Guarded, brand};
-use askhava_jobs::api::{JobStatus, move_to};
-use askhava_messaging::api::{Language, render};
-use askhava_ops::api::Actor;
-use askhava_picks::api::{
+use laftly_businesses::api::{add_owner, create};
+use laftly_core::api::{Guarded, brand};
+use laftly_jobs::api::{JobStatus, move_to};
+use laftly_messaging::api::{Language, render};
+use laftly_ops::api::Actor;
+use laftly_picks::api::{
     BUSINESS_NOTICE_KIND, Comparison, INACTIVE_TEMPLATE, LIVE_PICK_TEMPLATE, LossSettings, compare,
     live_pick_reply, loss_template, lost_notices, no_longer_active, refused_after_confirm,
 };
-use askhava_quotes::api::{Period, Price};
+use laftly_quotes::api::{Period, Price};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use serde_json::Value;
@@ -59,7 +59,7 @@ async fn job(
     sent: u128,
     steps: &[(JobStatus, JobStatus)],
 ) -> (Uuid, Vec<Uuid>) {
-    let job = askhava_jobs::api::create(db, at(0), false, Actor::System)
+    let job = laftly_jobs::api::create(db, at(0), false, Actor::System)
         .await
         .expect("job");
     for step in steps {
@@ -145,7 +145,7 @@ async fn notices(pool: &PgPool) -> Vec<(Uuid, String, Value)> {
 /// TD-PICK-11, TD-PICK-17 (PICK-026, D-150, D-193): with the pick paid, each other quoter gets the
 /// loss notice once, the picked business none; a card sent to 5 says "3 businesses quoted", lower
 /// for the higher quote and higher for the lower one; the payload holds no amount or name.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_11_every_other_quoter_hears_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (job, b) = job(&mut db, 5, &TO_AWAITING).await;
@@ -187,7 +187,7 @@ async fn td_pick_11_every_other_quoter_hears_once(pool: PgPool) {
 
 /// TD-PICK-20, TD-PICK-17 (PICK-026, D-263): a card sent to 4 businesses with 3 quotes says
 /// "Several businesses quoted"; 2 quotes give the first sentence only.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_20_several_businesses_on_a_card_sent_to_four(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (job, b) = job(&mut db, 4, &TO_AWAITING).await;
@@ -218,7 +218,7 @@ async fn td_pick_20_several_businesses_on_a_card_sent_to_four(pool: PgPool) {
 
 /// TD-PICK-17 (PICK-026, D-1576): when the picked business's quote is not among the readable ones
 /// (here withdrawn), the others get the first sentence only, never the different-type line.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_17_no_picked_quote_gives_the_first_sentence_only(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (job, b) = job(&mut db, 5, &TO_AWAITING).await;
@@ -250,7 +250,7 @@ async fn td_pick_17_no_picked_quote_gives_the_first_sentence_only(pool: PgPool) 
 
 /// TD-PICK-17 (PICK-038, D-193): a range compares on its midpoint, a tiers quote on the tier
 /// picked, a firm quote against a diagnostic visit is a different type, in the database.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_17_ranges_tiers_and_other_types(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (job, b) = job(&mut db, 6, &TO_AWAITING).await;
@@ -352,7 +352,7 @@ fn td_pick_17_the_comparison_edges() {
 /// business gets "This job is no longer active." once, one that quoted after the pick and one that
 /// withdrew included; a quote refused after Confirm got it at once and not again; the connected
 /// business is never told, even through the refusal path; a job not yet final sends none.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_11_no_longer_active_once_except_the_connected_business(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (job, b) = job(&mut db, 5, &TO_AWAITING).await;
@@ -394,7 +394,7 @@ async fn td_pick_11_no_longer_active_once_except_the_connected_business(pool: Pg
 
 /// TD-PICK-11 (PICK-027): the business whose pick waits gets the Confirm link reply; another
 /// business, or a job with no waiting pick, gets none.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_11_a_business_asking_about_a_live_pick_gets_the_confirm_link(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (job, b) = job(&mut db, 2, &TO_AWAITING).await;
@@ -452,7 +452,7 @@ fn td_pick_33_the_loss_texts_equal_the_spec() {
     let values = [
         ("job", "1042"),
         ("count", "3"),
-        ("link", "https://askhava.com/b/x"),
+        ("link", "https://laftly.com/b/x"),
     ];
     for (id, want) in cases {
         assert_eq!(
@@ -468,11 +468,11 @@ fn td_pick_33_the_loss_texts_equal_the_spec() {
 /// fee decision also follows Confirm) or an amount, in English and Spanish.
 #[test]
 fn td_pick_33_the_live_pick_reply_has_the_confirm_link() {
-    let values = [("job", "1042"), ("link", "https://askhava.com/b/x")];
+    let values = [("job", "1042"), ("link", "https://laftly.com/b/x")];
     let live = render(LIVE_PICK_TEMPLATE, Language::En, false, &values).expect("live");
-    assert!(live.body.contains("Confirm here: https://askhava.com/b/x"));
+    assert!(live.body.contains("Confirm here: https://laftly.com/b/x"));
     assert!(!live.body.contains("pay") && !live.body.contains('$'));
     let es = render(LIVE_PICK_TEMPLATE, Language::Es, true, &values).expect("es");
-    assert!(es.body.contains("Confirme aquí: https://askhava.com/b/x"));
+    assert!(es.body.contains("Confirme aquí: https://laftly.com/b/x"));
     assert!(!es.body.contains("pague") && !es.body.contains('$'));
 }

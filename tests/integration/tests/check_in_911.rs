@@ -4,13 +4,13 @@
 //! `intake.emergency_event` row, is no `Reply::CheckedIn` and leaves the check-in due; a text
 //! with no match is answered as before. Every name, phone and word is fictional (555-01xx).
 
-use askhava_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings};
-use askhava_intake::api::{
+use laftly_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings};
+use laftly_intake::api::{
     JobStart, Opened, RawReply, Reply, Screened, TextIn, begin_job, receive_raw_reply, receive_text,
 };
-use askhava_jobs::api::{JobStatus, current, move_to};
-use askhava_ops::api::Actor;
-use askhava_privacy::api::{NewContact, Vault, store_contact};
+use laftly_jobs::api::{JobStatus, current, move_to};
+use laftly_ops::api::Actor;
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
@@ -26,7 +26,7 @@ fn now() -> Timestamp {
 
 fn vault() -> Vault {
     let key = |byte: u8| format!("1:{}", STANDARD.encode([byte; 32]));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x5a).into(), &key(0x6a).into(), &url).expect("vault")
 }
 
@@ -133,25 +133,25 @@ async fn danger_goes_first(pool: &PgPool, words: &str) {
     let later = reply(&mut db, her, "PROBLEM leak is back", 5).await;
     assert_eq!(later, Reply::CheckedIn(job), "{words}: still due");
 }
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_problem_with_a_gas_smell_gets_the_911_text(pool: PgPool) {
     danger_goes_first(&pool, "PROBLEM gas smell again").await;
 }
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_problema_with_a_gas_smell_in_spanish_gets_the_911_text(pool: PgPool) {
     danger_goes_first(&pool, "PROBLEMA huele a gas otra vez").await;
 }
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_problem_with_a_sparking_outlet_gets_the_911_text(pool: PgPool) {
     danger_goes_first(&pool, "PROBLEM the outlet is sparking").await;
 }
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_problem_with_a_power_line_down_gets_the_911_text(pool: PgPool) {
     danger_goes_first(&pool, "PROBLEM power line down in the yard").await;
 }
 
 /// JOB-015, INT-037: with no 911 match (a beeping alarm is none) the answer is taken as before.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_text_with_no_match_is_answered_as_before(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (her, job) = connected_job(&mut db, 4).await;
@@ -163,14 +163,14 @@ async fn a_text_with_no_match_is_answered_as_before(pool: PgPool) {
     let closed = current(&mut db, job).await.expect("job").status;
     assert_eq!(closed.code(), "closed");
 }
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_no_with_no_match_is_the_check_in_answer(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (her, job) = connected_job(&mut db, 4).await;
     assert_eq!(reply(&mut db, her, "NO", 0).await, Reply::CheckedIn(job));
     assert_eq!(rows(&mut db).await, (0, 0));
 }
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_problem_about_a_beeping_alarm_is_the_check_in_answer(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (her, job) = connected_job(&mut db, 4).await;
@@ -180,7 +180,7 @@ async fn a_problem_about_a_beeping_alarm_is_the_check_in_answer(pool: PgPool) {
 }
 
 /// INT-004: a 911 text with no check-in due is unchanged.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_911_text_with_no_check_in_due_is_unchanged(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (her, job) = connected_job(&mut db, 1).await;

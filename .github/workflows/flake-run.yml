@@ -12,7 +12,7 @@ on:
         options: [rust, playwright]
         default: rust
       crate:
-        description: "Rust: the package, e.g. askhava-core"
+        description: "Rust: the package, e.g. laftly-core"
         default: ""
       test_binary:
         description: "Rust: the --test binary under the crate's tests/"
@@ -68,16 +68,16 @@ jobs:
       postgres:
         image: postgres:16@sha256:1beaa3084eee2676f20a9cd9928f0bf2c5bf674f8e49f81017912183d377c61c
         env:
-          POSTGRES_USER: askhava_ci
+          POSTGRES_USER: laftly_ci
           POSTGRES_HOST_AUTH_METHOD: trust
-          POSTGRES_DB: askhava_ci
+          POSTGRES_DB: laftly_ci
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U askhava_ci"
+          --health-cmd "pg_isready -U laftly_ci"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      DATABASE_URL: postgres://askhava_ci@localhost:5432/askhava_ci
+      DATABASE_URL: postgres://laftly_ci@localhost:5432/laftly_ci
       SQLX_OFFLINE: "true"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -92,15 +92,15 @@ jobs:
           [ "$major" = 16 ] || { echo "::error::$pg16/initdb is missing or not PostgreSQL 16 (major '${major:-none}'): PostgreSQL 16's initdb, pg_ctl and pg_dump are not on the path (D-4708)"; exit 1; }
           "$pg16/initdb" --version && echo "$pg16" >> "$GITHUB_PATH"
 
-      - name: Database roles the migrations grant to (askhava_app, askhava_migrator; D-092, D-491)
+      - name: Database roles the migrations grant to (laftly_app, laftly_migrator; D-092, D-491)
         run: |
-          # askhava_ci is the service's superuser and runs the migrations here; the two application roles
-          # exist so GRANTs resolve, and askhava_ci is a member of both so tests can SET ROLE (T012 owns the
+          # laftly_ci is the service's superuser and runs the migrations here; the two application roles
+          # exist so GRANTs resolve, and laftly_ci is a member of both so tests can SET ROLE (T012 owns the
           # Railway bootstrap, scripts/bootstrap_roles.sql, which creates the same roles with LOGIN).
-          for role in askhava_app askhava_migrator; do
+          for role in laftly_app laftly_migrator; do
             psql "$DATABASE_URL" -qtc "SELECT 1 FROM pg_roles WHERE rolname = '${role}'" | grep -q 1 \
               || psql "$DATABASE_URL" -qc "CREATE ROLE ${role} NOLOGIN"
-            psql "$DATABASE_URL" -qc "GRANT ${role} TO askhava_ci" >/dev/null
+            psql "$DATABASE_URL" -qc "GRANT ${role} TO laftly_ci" >/dev/null
           done
 
       - name: Rust toolchain (the pinned release from rust-toolchain.toml)
@@ -159,20 +159,20 @@ jobs:
       postgres:
         image: postgres:16@sha256:1beaa3084eee2676f20a9cd9928f0bf2c5bf674f8e49f81017912183d377c61c
         env:
-          POSTGRES_USER: askhava_ci
+          POSTGRES_USER: laftly_ci
           POSTGRES_HOST_AUTH_METHOD: trust
-          POSTGRES_DB: askhava_ci
+          POSTGRES_DB: laftly_ci
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U askhava_ci"
+          --health-cmd "pg_isready -U laftly_ci"
           --health-interval 5s --health-timeout 5s --health-retries 10
       stripe-mock:
         image: stripe/stripe-mock:v0.206.0@sha256:aeb96b83e87a893d2ac005e363ac01ffa6e59a5ad85b49c155dfc9129de02e78
         ports:
           - 12111:12111
     env:
-      DATABASE_URL: postgres://askhava_ci@localhost:5432/askhava_ci
+      DATABASE_URL: postgres://laftly_ci@localhost:5432/laftly_ci
       SQLX_OFFLINE: "true"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -187,12 +187,12 @@ jobs:
           [ "$major" = 16 ] || { echo "::error::$pg16/initdb is missing or not PostgreSQL 16 (major '${major:-none}'): PostgreSQL 16's initdb, pg_ctl and pg_dump are not on the path (D-4708)"; exit 1; }
           "$pg16/initdb" --version && echo "$pg16" >> "$GITHUB_PATH"
 
-      - name: Database roles the migrations grant to (askhava_app, askhava_migrator; D-092, D-491)
+      - name: Database roles the migrations grant to (laftly_app, laftly_migrator; D-092, D-491)
         run: |
-          for role in askhava_app askhava_migrator; do
+          for role in laftly_app laftly_migrator; do
             psql "$DATABASE_URL" -qtc "SELECT 1 FROM pg_roles WHERE rolname = '${role}'" | grep -q 1 \
               || psql "$DATABASE_URL" -qc "CREATE ROLE ${role} NOLOGIN"
-            psql "$DATABASE_URL" -qc "GRANT ${role} TO askhava_ci" >/dev/null
+            psql "$DATABASE_URL" -qc "GRANT ${role} TO laftly_ci" >/dev/null
           done
 
       - name: Rust toolchain (the pinned release from rust-toolchain.toml)
@@ -207,7 +207,7 @@ jobs:
 
       - name: Build server and worker with test-control (never the release build, SEC-035)
         run: |
-          cargo build -p askhava-server --bins --locked --features askhava-core/test-control
+          cargo build -p laftly-server --bins --locked --features laftly-core/test-control
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -236,7 +236,7 @@ jobs:
           # install-deps is tried three times, and if the mirrors stay down the step goes on with the runner
           # image's own libraries, but only once Chromium is proven to launch and render a page below.
           printf '%s\n' 'Acquire::Retries "2";' 'Acquire::http::Timeout "20";' 'Acquire::https::Timeout "20";' \
-            'DPkg::Lock::Timeout "120";' | sudo tee /etc/apt/apt.conf.d/99-askhava-bounded >/dev/null
+            'DPkg::Lock::Timeout "120";' | sudo tee /etc/apt/apt.conf.d/99-laftly-bounded >/dev/null
           if [ "$CACHE_HIT" != "true" ]; then
             npx playwright install chromium
           fi
@@ -257,7 +257,7 @@ jobs:
             (async () => {
               const browser = await chromium.launch();
               const page = await browser.newPage();
-              await page.setContent('<p>Ask Hava</p>');
+              await page.setContent('<p>Laftly</p>');
               await browser.close();
             })().catch((err) => { console.error(err); process.exit(1); });
           "

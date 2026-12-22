@@ -9,8 +9,8 @@
 use std::future::Future;
 use std::time::Duration;
 
-use askhava_adapters::api::{AdapterError, AiAdapter, IdempotencyKey};
-use askhava_core::api::{SettingsError, brand};
+use laftly_adapters::api::{AdapterError, AiAdapter, IdempotencyKey};
+use laftly_core::api::{SettingsError, brand};
 use secrecy::SecretString;
 use serde::{Serialize, Serializer};
 use serde_json::Value;
@@ -22,11 +22,11 @@ use crate::budget::{Budgets, CallScope};
 use crate::writing::{INTAKE_CARD, INTAKE_FOLLOW_UP, INTAKE_PROJECT_FILE, INTAKE_REWORD};
 
 /// The model ID setting (AI-024).
-pub const MODEL_KEY: &str = "ASKHAVA_AI_MODEL";
+pub const MODEL_KEY: &str = "LAFTLY_AI_MODEL";
 /// The per-call timeout setting, in seconds (AI-023).
-pub const TIMEOUT_KEY: &str = "ASKHAVA_AI_TIMEOUT_SECONDS";
+pub const TIMEOUT_KEY: &str = "LAFTLY_AI_TIMEOUT_SECONDS";
 /// The global daily AI-call cap setting (AI-021).
-pub const DAILY_CAP_KEY: &str = "ASKHAVA_AI_DAILY_CAP";
+pub const DAILY_CAP_KEY: &str = "LAFTLY_AI_DAILY_CAP";
 /// The model at launch (AI-024): Haiku 5.5.
 pub const DEFAULT_MODEL: &str = "claude-haiku-5-5";
 const DEFAULT_TIMEOUT_SECONDS: u64 = 3;

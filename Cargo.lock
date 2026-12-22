@@ -389,10 +389,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "askhava-adapters"
+name = "laftly-adapters"
 version = "0.1.0"
 dependencies = [
- "askhava-core",
+ "laftly-core",
  "base64 0.23.1",
  "hmac 0.13.0",
  "jiff",
@@ -410,14 +410,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "askhava-ai"
+name = "laftly-ai"
 version = "0.1.0"
 dependencies = [
- "askhava-adapters",
- "askhava-catalog",
- "askhava-core",
- "askhava-ops",
- "askhava-privacy",
+ "laftly-adapters",
+ "laftly-catalog",
+ "laftly-core",
+ "laftly-ops",
+ "laftly-privacy",
  "jiff",
  "jiff-sqlx",
  "proptest",
@@ -431,16 +431,16 @@ dependencies = [
 ]
 
 [[package]]
-name = "askhava-businesses"
+name = "laftly-businesses"
 version = "0.1.0"
 dependencies = [
- "askhava-adapters",
- "askhava-catalog",
- "askhava-core",
- "askhava-licensing",
- "askhava-messaging",
- "askhava-ops",
- "askhava-payments",
+ "laftly-adapters",
+ "laftly-catalog",
+ "laftly-core",
+ "laftly-licensing",
+ "laftly-messaging",
+ "laftly-ops",
+ "laftly-payments",
  "jiff",
  "jiff-sqlx",
  "secrecy",
@@ -453,15 +453,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "askhava-calls"
+name = "laftly-calls"
 version = "0.1.0"
 dependencies = [
- "askhava-adapters",
- "askhava-businesses",
- "askhava-core",
- "askhava-messaging",
- "askhava-ops",
- "askhava-privacy",
+ "laftly-adapters",
+ "laftly-businesses",
+ "laftly-core",
+ "laftly-messaging",
+ "laftly-ops",
+ "laftly-privacy",
  "hmac 0.13.0",
  "jiff",
  "jiff-sqlx",
@@ -475,10 +475,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "askhava-catalog"
+name = "laftly-catalog"
 version = "0.1.0"
 dependencies = [
- "askhava-ops",
+ "laftly-ops",
  "jiff",
  "serde",
  "serde-saphyr",
@@ -487,7 +487,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "askhava-core"
+name = "laftly-core"
 version = "0.1.0"
 dependencies = [
  "axum",
@@ -513,23 +513,23 @@ dependencies = [
 ]
 
 [[package]]
-name = "askhava-fixtures"
+name = "laftly-fixtures"
 version = "0.1.0"
 
 [[package]]
-name = "askhava-intake"
+name = "laftly-intake"
 version = "0.1.0"
 dependencies = [
- "askhava-ai",
- "askhava-businesses",
- "askhava-catalog",
- "askhava-core",
- "askhava-jobs",
- "askhava-messaging",
- "askhava-ops",
- "askhava-picks",
- "askhava-privacy",
- "askhava-quotes",
+ "laftly-ai",
+ "laftly-businesses",
+ "laftly-catalog",
+ "laftly-core",
+ "laftly-jobs",
+ "laftly-messaging",
+ "laftly-ops",
+ "laftly-picks",
+ "laftly-privacy",
+ "laftly-quotes",
  "jiff",
  "jiff-sqlx",
  "proptest",
@@ -545,27 +545,27 @@ dependencies = [
 ]
 
 [[package]]
-name = "askhava-integration"
+name = "laftly-integration"
 version = "0.1.0"
 dependencies = [
- "askhava-adapters",
- "askhava-ai",
- "askhava-businesses",
- "askhava-calls",
- "askhava-catalog",
- "askhava-core",
- "askhava-intake",
- "askhava-jobs",
- "askhava-licensing",
- "askhava-messaging",
- "askhava-ops",
- "askhava-payments",
- "askhava-picks",
- "askhava-portals",
- "askhava-privacy",
- "askhava-quotes",
- "askhava-recovery",
- "askhava-site",
+ "laftly-adapters",
+ "laftly-ai",
+ "laftly-businesses",
+ "laftly-calls",
+ "laftly-catalog",
+ "laftly-core",
+ "laftly-intake",
+ "laftly-jobs",
+ "laftly-licensing",
+ "laftly-messaging",
+ "laftly-ops",
+ "laftly-payments",
+ "laftly-picks",
+ "laftly-portals",
+ "laftly-privacy",
+ "laftly-quotes",
+ "laftly-recovery",
+ "laftly-site",
  "axum",
  "base64 0.23.1",
  "hmac 0.13.0",
@@ -589,11 +589,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "askhava-jobs"
+name = "laftly-jobs"
 version = "0.1.0"
 dependencies = [
- "askhava-core",
- "askhava-ops",
+ "laftly-core",
+ "laftly-ops",
  "jiff",
  "jiff-sqlx",
  "proptest",
@@ -605,13 +605,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "askhava-licensing"
+name = "laftly-licensing"
 version = "0.1.0"
 dependencies = [
- "askhava-adapters",
- "askhava-catalog",
- "askhava-core",
- "askhava-ops",
+ "laftly-adapters",
+ "laftly-catalog",
+ "laftly-core",
+ "laftly-ops",
  "jiff",
  "jiff-sqlx",
  "proptest",
@@ -626,14 +626,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "askhava-messaging"
+name = "laftly-messaging"
 version = "0.1.0"
 dependencies = [
  "askama",
- "askhava-adapters",
- "askhava-core",
- "askhava-ops",
- "askhava-privacy",
+ "laftly-adapters",
+ "laftly-core",
+ "laftly-ops",
+ "laftly-privacy",
  "jiff",
  "jiff-sqlx",
  "proptest",
@@ -647,10 +647,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "askhava-ops"
+name = "laftly-ops"
 version = "0.1.0"
 dependencies = [
- "askhava-core",
+ "laftly-core",
  "jiff",
  "jiff-sqlx",
  "serde_json",
@@ -659,14 +659,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "askhava-payments"
+name = "laftly-payments"
 version = "0.1.0"
 dependencies = [
- "askhava-adapters",
- "askhava-catalog",
- "askhava-core",
- "askhava-ops",
- "askhava-privacy",
+ "laftly-adapters",
+ "laftly-catalog",
+ "laftly-core",
+ "laftly-ops",
+ "laftly-privacy",
  "axum",
  "hmac 0.13.0",
  "jiff",
@@ -685,20 +685,20 @@ dependencies = [
 ]
 
 [[package]]
-name = "askhava-picks"
+name = "laftly-picks"
 version = "0.1.0"
 dependencies = [
- "askhava-adapters",
- "askhava-businesses",
- "askhava-calls",
- "askhava-core",
- "askhava-jobs",
- "askhava-licensing",
- "askhava-messaging",
- "askhava-ops",
- "askhava-payments",
- "askhava-privacy",
- "askhava-quotes",
+ "laftly-adapters",
+ "laftly-businesses",
+ "laftly-calls",
+ "laftly-core",
+ "laftly-jobs",
+ "laftly-licensing",
+ "laftly-messaging",
+ "laftly-ops",
+ "laftly-payments",
+ "laftly-privacy",
+ "laftly-quotes",
  "hmac 0.13.0",
  "jiff",
  "jiff-sqlx",
@@ -714,26 +714,26 @@ dependencies = [
 ]
 
 [[package]]
-name = "askhava-portals"
+name = "laftly-portals"
 version = "0.1.0"
 dependencies = [
  "argon2",
  "askama",
- "askhava-adapters",
- "askhava-ai",
- "askhava-businesses",
- "askhava-calls",
- "askhava-catalog",
- "askhava-core",
- "askhava-intake",
- "askhava-jobs",
- "askhava-licensing",
- "askhava-messaging",
- "askhava-ops",
- "askhava-payments",
- "askhava-picks",
- "askhava-privacy",
- "askhava-quotes",
+ "laftly-adapters",
+ "laftly-ai",
+ "laftly-businesses",
+ "laftly-calls",
+ "laftly-catalog",
+ "laftly-core",
+ "laftly-intake",
+ "laftly-jobs",
+ "laftly-licensing",
+ "laftly-messaging",
+ "laftly-ops",
+ "laftly-payments",
+ "laftly-picks",
+ "laftly-privacy",
+ "laftly-quotes",
  "axum",
  "axum-extra",
  "jiff",
@@ -755,13 +755,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "askhava-privacy"
+name = "laftly-privacy"
 version = "0.1.0"
 dependencies = [
  "aes-gcm",
- "askhava-adapters",
- "askhava-core",
- "askhava-ops",
+ "laftly-adapters",
+ "laftly-core",
+ "laftly-ops",
  "base64 0.23.1",
  "hmac 0.13.0",
  "image",
@@ -780,17 +780,17 @@ dependencies = [
 ]
 
 [[package]]
-name = "askhava-quotes"
+name = "laftly-quotes"
 version = "0.1.0"
 dependencies = [
- "askhava-businesses",
- "askhava-catalog",
- "askhava-core",
- "askhava-jobs",
- "askhava-licensing",
- "askhava-messaging",
- "askhava-ops",
- "askhava-privacy",
+ "laftly-businesses",
+ "laftly-catalog",
+ "laftly-core",
+ "laftly-jobs",
+ "laftly-licensing",
+ "laftly-messaging",
+ "laftly-ops",
+ "laftly-privacy",
  "jiff",
  "jiff-sqlx",
  "proptest",
@@ -806,16 +806,16 @@ dependencies = [
 ]
 
 [[package]]
-name = "askhava-recovery"
+name = "laftly-recovery"
 version = "0.1.0"
 dependencies = [
  "age",
- "askhava-adapters",
- "askhava-core",
- "askhava-messaging",
- "askhava-ops",
- "askhava-payments",
- "askhava-privacy",
+ "laftly-adapters",
+ "laftly-core",
+ "laftly-messaging",
+ "laftly-ops",
+ "laftly-payments",
+ "laftly-privacy",
  "jiff",
  "jiff-sqlx",
  "reqwest",
@@ -828,40 +828,40 @@ dependencies = [
 ]
 
 [[package]]
-name = "askhava-recovery-tests"
+name = "laftly-recovery-tests"
 version = "0.1.0"
 dependencies = [
  "age",
- "askhava-adapters",
- "askhava-core",
- "askhava-jobs",
- "askhava-messaging",
- "askhava-ops",
- "askhava-payments",
- "askhava-privacy",
- "askhava-recovery",
+ "laftly-adapters",
+ "laftly-core",
+ "laftly-jobs",
+ "laftly-messaging",
+ "laftly-ops",
+ "laftly-payments",
+ "laftly-privacy",
+ "laftly-recovery",
  "jiff",
  "sqlx",
  "tokio",
 ]
 
 [[package]]
-name = "askhava-security"
+name = "laftly-security"
 version = "0.1.0"
 dependencies = [
- "askhava-adapters",
- "askhava-businesses",
- "askhava-catalog",
- "askhava-core",
- "askhava-fixtures",
- "askhava-intake",
- "askhava-jobs",
- "askhava-messaging",
- "askhava-ops",
- "askhava-picks",
- "askhava-portals",
- "askhava-privacy",
- "askhava-site",
+ "laftly-adapters",
+ "laftly-businesses",
+ "laftly-catalog",
+ "laftly-core",
+ "laftly-fixtures",
+ "laftly-intake",
+ "laftly-jobs",
+ "laftly-messaging",
+ "laftly-ops",
+ "laftly-picks",
+ "laftly-portals",
+ "laftly-privacy",
+ "laftly-site",
  "axum",
  "base64 0.23.1",
  "hmac 0.13.0",
@@ -881,27 +881,27 @@ dependencies = [
 ]
 
 [[package]]
-name = "askhava-server"
+name = "laftly-server"
 version = "0.1.0"
 dependencies = [
- "askhava-adapters",
- "askhava-ai",
- "askhava-businesses",
- "askhava-calls",
- "askhava-catalog",
- "askhava-core",
- "askhava-intake",
- "askhava-jobs",
- "askhava-licensing",
- "askhava-messaging",
- "askhava-ops",
- "askhava-payments",
- "askhava-picks",
- "askhava-portals",
- "askhava-privacy",
- "askhava-quotes",
- "askhava-recovery",
- "askhava-site",
+ "laftly-adapters",
+ "laftly-ai",
+ "laftly-businesses",
+ "laftly-calls",
+ "laftly-catalog",
+ "laftly-core",
+ "laftly-intake",
+ "laftly-jobs",
+ "laftly-licensing",
+ "laftly-messaging",
+ "laftly-ops",
+ "laftly-payments",
+ "laftly-picks",
+ "laftly-portals",
+ "laftly-privacy",
+ "laftly-quotes",
+ "laftly-recovery",
+ "laftly-site",
  "axum",
  "base64 0.23.1",
  "hmac 0.13.0",
@@ -923,16 +923,16 @@ dependencies = [
 ]
 
 [[package]]
-name = "askhava-site"
+name = "laftly-site"
 version = "0.1.0"
 dependencies = [
  "askama",
- "askhava-businesses",
- "askhava-catalog",
- "askhava-core",
- "askhava-intake",
- "askhava-ops",
- "askhava-payments",
+ "laftly-businesses",
+ "laftly-catalog",
+ "laftly-core",
+ "laftly-intake",
+ "laftly-ops",
+ "laftly-payments",
  "axum",
  "jiff",
  "pulldown-cmark",

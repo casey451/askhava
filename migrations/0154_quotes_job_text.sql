@@ -47,8 +47,8 @@ CREATE INDEX shown_card_request_idx ON quotes.shown_card (request_id);
 CREATE UNIQUE INDEX shown_card_one_sent_idx ON quotes.shown_card (job_id)
   WHERE sent_at IS NOT NULL;
 
-REVOKE UPDATE, TRUNCATE ON quotes.job_description FROM askhava_app;
-GRANT SELECT, INSERT, DELETE ON quotes.job_description TO askhava_app;
-REVOKE UPDATE, TRUNCATE ON quotes.shown_card FROM askhava_app;
-GRANT SELECT, INSERT, DELETE ON quotes.shown_card TO askhava_app;
-GRANT UPDATE (sent_at) ON quotes.shown_card TO askhava_app;
+REVOKE UPDATE, TRUNCATE ON quotes.job_description FROM laftly_app;
+GRANT SELECT, INSERT, DELETE ON quotes.job_description TO laftly_app;
+REVOKE UPDATE, TRUNCATE ON quotes.shown_card FROM laftly_app;
+GRANT SELECT, INSERT, DELETE ON quotes.shown_card TO laftly_app;
+GRANT UPDATE (sent_at) ON quotes.shown_card TO laftly_app;

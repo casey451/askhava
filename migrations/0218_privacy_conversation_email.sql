@@ -19,4 +19,4 @@ CREATE TABLE privacy.conversation_email (
   stored_at timestamptz NOT NULL
 );
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON privacy.conversation_email TO askhava_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON privacy.conversation_email TO laftly_app;

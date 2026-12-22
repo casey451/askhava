@@ -1,4 +1,4 @@
-//! The public face of `askhava-privacy`: the contact vault and the capabilities that open it (D-481, D-488).
+//! The public face of `laftly-privacy`: the contact vault and the capabilities that open it (D-481, D-488).
 //!
 //! Plaintext leaves the vault only through the read functions here, each audit-logged with its
 //! reader and purpose (PRIV-003, PRIV-004). `messaging` and `calls` read with [`read_contact`]
@@ -14,7 +14,7 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use askhava_ops::api::Actor;
+use laftly_ops::api::Actor;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -385,7 +385,7 @@ async fn gated(
 /// this crate may call `session_mint()`.
 #[cfg(test)]
 mod realm_tests {
-    use askhava_ops::api::export_audit;
+    use laftly_ops::api::export_audit;
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
     use secrecy::{ExposeSecret, SecretString};
@@ -395,7 +395,7 @@ mod realm_tests {
 
     fn vault() -> Vault {
         let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-        let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+        let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
         Vault::new(&key(0x31), &key(0x41), &url).expect("keys")
     }
 
@@ -410,7 +410,7 @@ mod realm_tests {
     }
 
     /// TD-SEC-25: a homeowner session reads its own record and no other, audited as that homeowner.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn a_homeowner_session_reads_only_its_own_record(pool: PgPool) {
         let (vault, mut db) = (vault(), pool.acquire().await.expect("connection"));
         let own = store_contact(&mut db, &vault, &contact("928-555-0111"))
@@ -437,7 +437,7 @@ mod realm_tests {
     }
 
     /// SEC-030, PICK-023: a release proof opens name, email, address and on-site contact, never the phone.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn a_release_never_opens_the_phone(pool: PgPool) {
         let (vault, mut db) = (vault(), pool.acquire().await.expect("connection"));
         let id = store_contact(&mut db, &vault, &contact("928-555-0113"))
@@ -464,7 +464,7 @@ mod realm_tests {
 
     /// SEC-030, PRIV-003, D-752, D-753: a release read is audited against the pick its proof names
     /// and opens only the contact the proof names.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn a_release_read_is_audited_against_its_pick(pool: PgPool) {
         let (vault, mut db) = (vault(), pool.acquire().await.expect("connection"));
         let id = store_contact(&mut db, &vault, &contact("928-555-0115"))
@@ -500,7 +500,7 @@ mod realm_tests {
     }
 
     /// SEC-046, OPS-036: the owner realm reads with its purpose, audited as the owner, within its fields.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn the_owner_realm_reads_with_its_purpose(pool: PgPool) {
         let (vault, mut db) = (vault(), pool.acquire().await.expect("connection"));
         let id = store_contact(&mut db, &vault, &contact("928-555-0114"))
@@ -550,7 +550,7 @@ mod realm_tests {
     /// released contact's name, address and email, never the phone, audited per field with the
     /// person as actor plus one row naming the pick; inside a transaction it is refused; after the
     /// purge it opens and audits nothing.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn a_business_session_reads_a_released_contact(pool: PgPool) {
         let (vault, mut db) = (vault(), pool.acquire().await.expect("connection"));
         let id = store_contact(&mut db, &vault, &contact("928-555-0117"))

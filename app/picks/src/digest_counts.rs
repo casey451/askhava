@@ -4,7 +4,7 @@
 //! `to` not), by `picks.pick.ended_at`, each with its job number from `jobs` (JOB-024). It returns
 //! IDs, job numbers and times only, never a homeowner or business contact detail.
 
-use askhava_jobs::api::job_number;
+use laftly_jobs::api::job_number;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use sqlx::PgConnection;

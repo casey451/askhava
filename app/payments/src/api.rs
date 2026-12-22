@@ -1,4 +1,4 @@
-//! The public face of `askhava-payments`: everything other crates may call (D-481).
+//! The public face of `laftly-payments`: everything other crates may call (D-481).
 //!
 //! T225: [`ledger_append`] is the only way to write a `payments.ledger_entry` row, from a checked
 //! [`LedgerEntry`] of one of the FEE-028 [`EntryKind`]s (FEE-028, FEE-032, D-092).
@@ -209,7 +209,7 @@ pub use crate::stripe_errors::{StripeCall, StripeCallError, stripe_calls};
 pub use crate::three_ds::{
     ThreeDsStripe, record_three_ds, record_three_ds_pool, three_ds_authenticated,
 };
-pub use askhava_adapters::api::{StripeRefund, ThreeDs};
+pub use laftly_adapters::api::{StripeRefund, ThreeDs};
 
 /// BIZ-051, D-446, D-3046 (T228): marks every saved card of `business` removed, at the
 /// transaction's own time (this file names no date type, TD-FEE-41), inside the caller's
@@ -239,7 +239,7 @@ pub async fn remove_saved_cards(
 #[must_use]
 pub fn detach_id(method: &str) -> sqlx::types::Uuid {
     // sha256_hex always returns 64 ASCII hex digits. The first 32 encode the 16 ID bytes.
-    let digest = askhava_core::api::sha256_hex(method);
+    let digest = laftly_core::api::sha256_hex(method);
     sqlx::types::Uuid::parse_str(&digest[..32]).unwrap_or_default()
 }
 

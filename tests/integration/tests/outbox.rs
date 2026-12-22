@@ -15,14 +15,14 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
-use askhava_core::api::{Clock, Lease, ManualClock, Registry, WorkerId, claim};
-use askhava_messaging::api::{
+use laftly_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
+use laftly_core::api::{Clock, Lease, ManualClock, Registry, WorkerId, claim};
+use laftly_messaging::api::{
     MailboxKind, NewText, OutboxError, OutboxSender, PostalAddress, Relation,
     SEND_OUTCOME_UNKNOWN_ALERT, SendingNumber, To, enqueue, register_send_due, schedule_send_due,
     send, sender_add, sender_business, sender_remove,
 };
-use askhava_privacy::api::{NewContact, Vault, store_contact};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
@@ -81,7 +81,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x51), &key(0x61), &url).expect("vault")
 }
 
@@ -99,7 +99,7 @@ async fn queue_to(
         subject,
         recipient,
         relation,
-        body: "Ask Hava: fake body",
+        body: "Laftly: fake body",
     };
     let mut db = pool.acquire().await.expect("connection");
     enqueue(&mut db, &secret(), &new).await
@@ -117,7 +117,7 @@ async fn status(pool: &PgPool, id: Uuid) -> (String, i32) {
 /// before the mark. Twilio does not dedupe by key (D-558), so the row is never resent blind: a
 /// second send makes no carrier call, and 5 minutes on the outbox sender marks it `unknown`, the
 /// carrier having seen exactly one call, and the important text goes by email with one alert.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_04_a_killed_worker_never_resends_blind_and_the_row_is_unknown_after_five_minutes(
     pool: PgPool,
 ) {
@@ -230,7 +230,7 @@ async fn sweep(pool: &PgPool, carrier: FakeCarrier, at: Timestamp) {
 }
 
 /// TD-TXT-04, TXT-011: the same text queued twice is one row; a sent row never reaches the carrier.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_04_a_text_is_queued_once_and_never_sent_twice(pool: PgPool) {
     let job = Uuid::from_u128(2);
     let (id, new) = queue(&pool, Relation::Business, job).await.expect("first");
@@ -263,7 +263,7 @@ async fn td_txt_04_a_text_is_queued_once_and_never_sent_twice(pool: PgPool) {
 }
 
 /// TD-TXT-03, TXT-009: no text to a past customer who has not written since her request closed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_03_no_text_to_a_past_customer_who_has_not_written_first(pool: PgPool) {
     let closed_at = Timestamp::from_second(1_790_000_000).expect("time");
     let past = |last_inbound| Relation::PastCustomer {
@@ -292,7 +292,7 @@ async fn td_txt_03_no_text_to_a_past_customer_who_has_not_written_first(pool: Pg
 
 /// TD-TXT-03, TXT-009, D-849, D-850: a homeowner is re-checked at send time, her number is read
 /// from the vault for the row's recipient, and a sent row keeps no body.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_03_a_homeowner_is_rechecked_and_texted_at_her_vault_number(pool: PgPool) {
     let vault = vault();
     let mut db = pool.acquire().await.expect("connection");
@@ -343,7 +343,7 @@ async fn td_txt_03_a_homeowner_is_rechecked_and_texted_at_her_vault_number(pool:
 
 /// D-849, TXT-011: a row goes only to the recipient kind it was queued for, a refused send leaves
 /// it queued and untouched, and the order of the subject IDs does not change the text's key.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_row_goes_only_to_its_recipient_kind_and_subject_order_is_one_text(pool: PgPool) {
     let vault = vault();
     let carrier = FakeCarrier::default();
@@ -385,7 +385,7 @@ async fn a_row_goes_only_to_its_recipient_kind_and_subject_order_is_one_text(poo
 
 /// D-492, PRIV-024: a linked phone matches its business by blind index only; a change, a
 /// removal and another business's claim behave.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_sender_directory_matches_linked_phones_only(pool: PgPool) {
     let vault = vault();
     let mut db = pool.acquire().await.expect("connection");

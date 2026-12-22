@@ -98,7 +98,7 @@ async function verifyCode(phone: string): Promise<string> {
 /** The business the browser's sign-up binding cookie names (`<sign-up ID>.<salt>.<MAC>`). */
 async function boundBusiness(page: Page): Promise<string> {
   const cookies = await page.context().cookies(keyedUrl());
-  const binding = cookies.find((cookie) => cookie.name === "__Host-askhava-signup");
+  const binding = cookies.find((cookie) => cookie.name === "__Host-laftly-signup");
   return binding?.value.split(".")[0] ?? "";
 }
 

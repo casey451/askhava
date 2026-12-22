@@ -2,7 +2,7 @@
 //! the end, for the runbook's rotation step (PRIV-024, D-4418, D-4748, D-5412, D-5420).
 //!
 //! `rotate-keys` builds the vault from `VAULT_KEY` and `VAULT_INDEX_KEY` as the server does and the
-//! photo keys from `VAULT_KEY`, `ASKHAVA_STORAGE_BASE_URL` and `ASKHAVA_ID_SECRET` as
+//! photo keys from `VAULT_KEY`, `LAFTLY_STORAGE_BASE_URL` and `LAFTLY_ID_SECRET` as
 //! `homeowner_portal::photo_parts` does, then runs `privacy`'s contact, photo and business batches
 //! and `messaging`'s opt-out re-keying batch, each until it returns 0, printing one count line per
 //! batch: rows moved and rows skipped (the backlog left once the batch returns 0). Without the
@@ -17,10 +17,10 @@
 use std::fmt;
 use std::io::{self, Write};
 
-use askhava_adapters::api::LocalStorage;
-use askhava_core::api::{IdSecret, Settings, check_base_url};
-use askhava_messaging::api::{rekey_suppression_batch, retire_index_version, suppression_backlog};
-use askhava_privacy::api::{
+use laftly_adapters::api::LocalStorage;
+use laftly_core::api::{IdSecret, Settings, check_base_url};
+use laftly_messaging::api::{rekey_suppression_batch, retire_index_version, suppression_backlog};
+use laftly_privacy::api::{
     PhotoSeal, Vault, rotate_batch, rotate_business_batch, rotate_photos, rotation_backlog,
 };
 use secrecy::SecretString;
@@ -30,10 +30,10 @@ use sqlx::PgConnection;
 pub const BATCH_SIZE: i64 = 100;
 
 /// The photo storage setting, as `homeowner_portal` reads it.
-const STORAGE_BASE_URL: &str = "ASKHAVA_STORAGE_BASE_URL";
+const STORAGE_BASE_URL: &str = "LAFTLY_STORAGE_BASE_URL";
 
 /// The ID secret setting the photo moves derive their storage idempotency keys from.
-const ID_SECRET: &str = "ASKHAVA_ID_SECRET";
+const ID_SECRET: &str = "LAFTLY_ID_SECRET";
 
 /// Why a batch loop stopped before its batch returned 0 (PRIV-024, D-753).
 #[derive(Debug, PartialEq, Eq)]
@@ -128,7 +128,7 @@ struct PhotoKeys {
     id_secret: SecretString,
 }
 
-/// The photo keys from `VAULT_KEY`, `ASKHAVA_STORAGE_BASE_URL` and `ASKHAVA_ID_SECRET` (a blank
+/// The photo keys from `VAULT_KEY`, `LAFTLY_STORAGE_BASE_URL` and `LAFTLY_ID_SECRET` (a blank
 /// value counts as unset); `None` when any is absent (PRIV-023, PRIV-024).
 fn photo_keys(settings: &Settings, pairs: &[(String, String)]) -> io::Result<Option<PhotoKeys>> {
     let value = |name: &str| {
@@ -146,7 +146,7 @@ fn photo_keys(settings: &Settings, pairs: &[(String, String)]) -> io::Result<Opt
     };
     check_base_url(settings.environment(), STORAGE_BASE_URL, &base).map_err(io::Error::other)?;
     let storage = LocalStorage::new(&base)
-        .map_err(|_| io::Error::other("invalid ASKHAVA_STORAGE_BASE_URL"))?;
+        .map_err(|_| io::Error::other("invalid LAFTLY_STORAGE_BASE_URL"))?;
     let seal = PhotoSeal::new(&SecretString::from(key)).map_err(io::Error::other)?;
     let id_secret = SecretString::from(secret);
     IdSecret::new(1, id_secret.clone()).map_err(io::Error::other)?;
@@ -171,7 +171,7 @@ async fn rotate_keys(
     if photos.is_none() && backlog.photos > 0 {
         return Err(io::Error::other(format!(
             "{} photos are under an older VAULT_KEY version and cannot be moved without \
-             ASKHAVA_STORAGE_BASE_URL and ASKHAVA_ID_SECRET; set both and run again before \
+             LAFTLY_STORAGE_BASE_URL and LAFTLY_ID_SECRET; set both and run again before \
              dropping that version",
             backlog.photos
         )));

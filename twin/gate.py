@@ -427,12 +427,12 @@ def fee_probe(twin: object) -> list[str]:
 
 
 def use_bridge(path: str) -> None:
-    """Points the twin at the rules_bridge binary (twin/rules_bridge.py reads ASKHAVA_RULES_BRIDGE)."""
+    """Points the twin at the rules_bridge binary (twin/rules_bridge.py reads LAFTLY_RULES_BRIDGE)."""
     if not path:
         return
     if not Path(path).is_file():
-        raise GateError(f"no rules_bridge binary at {path} (cargo build -p askhava-server --bin rules_bridge --locked)")
-    os.environ["ASKHAVA_RULES_BRIDGE"] = str(Path(path).resolve())
+        raise GateError(f"no rules_bridge binary at {path} (cargo build -p laftly-server --bin rules_bridge --locked)")
+    os.environ["LAFTLY_RULES_BRIDGE"] = str(Path(path).resolve())
 
 
 def load_twin() -> object:

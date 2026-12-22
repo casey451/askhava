@@ -8,20 +8,20 @@
 
 use std::collections::BTreeSet;
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
     set_job_types, set_towns, welcome_sent,
 };
-use askhava_catalog::api::load_embedded;
-use askhava_intake::api::rules::{CONSENT_TEMPLATE, Inbound, SAFETY_TEMPLATE, Settings};
-use askhava_intake::api::{
+use laftly_catalog::api::load_embedded;
+use laftly_intake::api::rules::{CONSENT_TEMPLATE, Inbound, SAFETY_TEMPLATE, Settings};
+use laftly_intake::api::{
     COUNT_MANY_TEMPLATE, Handled, NOT_COVERED_TEMPLATE, OUT_OF_AREA_TEMPLATE, RawReply, Reply,
     TextIn, ZIP_AGAIN_TEMPLATE, ZIP_QUESTION_TEMPLATE, receive_raw_reply,
 };
-use askhava_integration::set_app_role;
-use askhava_licensing::api::import_city_list;
-use askhava_ops::api::Actor;
-use askhava_privacy::api::Vault;
+use laftly_integration::set_app_role;
+use laftly_licensing::api::import_city_list;
+use laftly_ops::api::Actor;
+use laftly_privacy::api::Vault;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
@@ -50,7 +50,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x67), &key(0x68), &url).expect("vault")
 }
 
@@ -109,7 +109,7 @@ async fn setup(db: &mut PgConnection, handyman_on: bool) {
             .await
             .expect("off");
     }
-    set_app_role(db).await.expect("SET ROLE askhava_app");
+    set_app_role(db).await.expect("SET ROLE laftly_app");
 }
 
 /// The `n`th (0 or 1) active, welcomed business signed up as a handyman (LIC-031), serving the
@@ -201,7 +201,7 @@ async fn kept(db: &mut PgConnection, id: Uuid) -> Vec<(Uuid, String)> {
 /// TD-INT-45 (CON-031, INT-009, PRIV-008): a first text gets the consent text then the ZIP question
 /// as its own text, stores its `trade_reading` row, opens her job with property `none` and keeps
 /// its scrubbed words once; the step-marker rows carry no inbox ID.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_45_a_first_text_gets_consent_then_the_zip_question(mut db: Db) {
     setup(&mut db, true).await;
     let got = sent(&mut db, 0x0555_0101, DOOR, 0).await;
@@ -223,7 +223,7 @@ async fn td_int_45_a_first_text_gets_consent_then_the_zip_question(mut db: Db) {
 /// TD-INT-45 (INT-049, INT-017, PRIV-028, PRIV-008, PRIV-016): a service-area ZIP stores the
 /// property (vault contact, town, ZIP), keeps no words, and texts the count of the two covering
 /// businesses for the same job; the step markers carry no inbox ID; the dispatcher logs nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_45_a_town_zip_stores_the_property_and_tells_the_count(mut db: Db) {
     setup(&mut db, true).await;
     business(&mut db, 0).await;
@@ -273,7 +273,7 @@ async fn td_int_45_a_town_zip_stores_the_property_and_tells_the_count(mut db: Db
 
 /// TD-INT-45 (INT-022, INT-049): an Arizona ZIP of no service-area town closes the request with
 /// INT-022's reply; a reply with no ZIP is asked once more, then waited on.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_45_out_of_area_closes_and_no_zip_asks_once_more(mut db: Db) {
     setup(&mut db, true).await;
     sent(&mut db, 0x0555_0103, DOOR, 0).await;
@@ -292,7 +292,7 @@ async fn td_int_45_out_of_area_closes_and_no_zip_asks_once_more(mut db: Db) {
 }
 
 /// TD-INT-45 (INT-025, INT-043): on a 911-list first text the ZIP is asked only after SAFE.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_45_on_the_911_path_the_zip_comes_after_safe(mut db: Db) {
     setup(&mut db, true).await;
     let first = sent(&mut db, 0x0555_0105, "I smell gas in the kitchen", 0).await;
@@ -305,7 +305,7 @@ async fn td_int_45_on_the_911_path_the_zip_comes_after_safe(mut db: Db) {
 
 /// TD-INT-45 (INT-016, INT-017, OPS-041): a trade in no open category gets the INT-017 reply and
 /// a demand row once her town is stored.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_45_a_trade_not_open_gets_the_not_covered_reply(mut db: Db) {
     setup(&mut db, false).await;
     sent(&mut db, 0x0555_0106, DOOR, 0).await;
@@ -317,7 +317,7 @@ async fn td_int_45_a_trade_not_open_gets_the_not_covered_reply(mut db: Db) {
 }
 
 /// TD-INT-45 (JOB-019, INT-049): "cancel my request?" is never read as a step answer.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_45_a_close_intent_is_never_a_step_answer(mut db: Db) {
     setup(&mut db, true).await;
     sent(&mut db, 0x0555_0107, DOOR, 0).await;
@@ -334,7 +334,7 @@ async fn td_int_45_a_close_intent_is_never_a_step_answer(mut db: Db) {
 
 /// TD-INT-45 (INT-043, INT-009): two ZIP replies at once answer the step once: one property, one
 /// coverage line.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_45_two_texts_at_once_answer_a_step_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     setup(&mut db, true).await;
@@ -362,7 +362,7 @@ async fn td_int_45_two_texts_at_once_answer_a_step_once(pool: PgPool) {
 /// TD-INT-45 (INT-009, PRIV-008): a homeowner with a property from an earlier request, whose job
 /// of the same trade is still active, gets one new job for the new request (never that job, never
 /// a second after the ZIP), with her opening words on it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_45_a_returning_homeowner_gets_one_job_per_request(mut db: Db) {
     setup(&mut db, true).await;
     business(&mut db, 0).await;
@@ -396,7 +396,7 @@ async fn td_int_45_a_returning_homeowner_gets_one_job_per_request(mut db: Db) {
 
 /// TD-INT-45 (INT-009; INT-032's text is T711's): a two-trade first message opens exactly one job,
 /// for the first trade, and stores both `trade_reading` rows. Texts are not asserted.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_45_two_trades_open_one_job_for_the_first(mut db: Db) {
     setup(&mut db, true).await;
     send(&mut db, 0x0555_0110, TWO_TRADES, 0).await;

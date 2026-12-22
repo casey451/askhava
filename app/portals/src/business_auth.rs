@@ -61,13 +61,13 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use askama::Template;
-use askhava_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
-use askhava_businesses::api::businesses_of_mailbox;
-use askhava_businesses::api::{business_not_left, capabilities, lock_business_not_left, members};
-use askhava_core::api::{
+use laftly_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_businesses::api::businesses_of_mailbox;
+use laftly_businesses::api::{business_not_left, capabilities, lock_business_not_left, members};
+use laftly_core::api::{
     Claimed, Clock, HandlerError, IdSecret, LinkKind, LinkSalt, LinkToken, link_token,
 };
-use askhava_privacy::api::{BusinessSessionProof, SessionMint};
+use laftly_privacy::api::{BusinessSessionProof, SessionMint};
 use axum::Router;
 use axum::extract::{FromRef, Path, RawQuery, State};
 use axum::http::StatusCode;
@@ -107,13 +107,13 @@ pub const BUSINESS_SESSION_LIFE: SignedDuration = SignedDuration::from_hours(30 
 /// At most this many links go to one member in any [`LINK_LIFE`] (D-1725).
 pub const LINKS_PER_LIFE: i64 = 5;
 /// The cookie that marks a known device: a 256-bit token, stored only as SHA256 (D-1773).
-pub const DEVICE_COOKIE: &str = "__Host-askhava-device";
+pub const DEVICE_COOKIE: &str = "__Host-laftly-device";
 /// How long a device stays known after a correct code (D-1773).
 pub const DEVICE_LIFE: SignedDuration = SignedDuration::from_hours(180 * 24);
 /// SEC-025, WORD-001: the site the emailed link points at, `https://` on the brand file's public
 /// domain only (D-1932, T294).
 pub(crate) fn site() -> String {
-    format!("https://{}", askhava_core::api::brand().domain())
+    format!("https://{}", laftly_core::api::brand().domain())
 }
 /// Code tries one link takes, each reserved in `portals.code_try` before Verify is called; the
 /// next check uses the link up (D-1777, D-1837).
@@ -353,7 +353,7 @@ pub async fn run_member_removed(pool: PgPool, task: Claimed) -> Result<(), Handl
         .await
         .map_err(|_| failed)?;
     let business = id("business").ok_or(HandlerError("portals.member_removed: no business"))?;
-    askhava_businesses::api::recheck_after_hours(&mut db, business, now)
+    laftly_businesses::api::recheck_after_hours(&mut db, business, now)
         .await
         .map(|_| ())
         .map_err(|_| failed)
@@ -1341,12 +1341,12 @@ async fn wait_for_reply(deliveries: Vec<tokio::task::JoinHandle<()>>) {
 mod session_tests {
     //! The principal's session (SEC-038, D-5314).
 
-    use askhava_businesses::api::{add_owner, create};
+    use laftly_businesses::api::{add_owner, create};
 
     use super::*;
 
     /// SEC-038, D-5314: the principal carries the `portals.session` row ID of its cookie.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn sec_038_the_principal_session_is_the_cookie_row(pool: PgPool) {
         let mut db = pool.acquire().await.expect("conn");
         let now = Timestamp::from_second(1_790_000_000).expect("time");
@@ -1424,7 +1424,7 @@ impl<M: SignInMail> SignIn<M> {
 mod signin_guard_tests {
     //! Sign-in router construction requires device codes (L-0194, SEC-004).
 
-    use askhava_core::api::ManualClock;
+    use laftly_core::api::ManualClock;
     use jiff::Timestamp;
     use secrecy::SecretString;
     use sqlx::PgConnection;
@@ -1455,7 +1455,7 @@ mod signin_guard_tests {
     #[tokio::test]
     async fn l0194_into_router_refuses_missing_device_codes() {
         let pool = sqlx::postgres::PgPoolOptions::new()
-            .connect_lazy("postgres://askhava@localhost/askhava")
+            .connect_lazy("postgres://laftly@localhost/laftly")
             .expect("lazy pool");
         let clock: Arc<dyn Clock> = Arc::new(ManualClock::new(Timestamp::now()));
         let built = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {

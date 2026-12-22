@@ -64,7 +64,7 @@ def text_in(base: str, body: str, media: list[str] | None = None) -> dict[str, A
 
 
 def test_twilio_send_errors_and_auth_over_http(base: str) -> None:
-    status, msg, _ = tw(base, "POST", MSGS, {"To": HOMEOWNER, "From": OURS, "Body": "Ask Hava: hi"})
+    status, msg, _ = tw(base, "POST", MSGS, {"To": HOMEOWNER, "From": OURS, "Body": "Laftly: hi"})
     assert status == 201 and msg["sid"].startswith("SM") and msg["status"] == "queued"
     status, err, _ = tw(base, "POST", MSGS, {"To": "+15005550004", "From": OURS, "Body": "x"})
     assert status == 400 and err["code"] == 21610 and set(err) == {"code", "message", "more_info", "status"}
@@ -87,9 +87,9 @@ def test_twilio_magic_numbers_over_http(base: str, to: str, code: int) -> None:
 
 def test_derived_key_and_sent_log_let_a_replay_skip_a_sent_text(base: str) -> None:
     """OPS-017 (D-491): the replay asks the sent log for the derived key before sending."""
-    tw(base, "POST", MSGS, {"To": HOMEOWNER, "From": OURS, "Body": "Ask Hava: a"}, x_askhava_message_key="job1:t1")
+    tw(base, "POST", MSGS, {"To": HOMEOWNER, "From": OURS, "Body": "Laftly: a"}, x_laftly_message_key="job1:t1")
     found = tw(base, "GET", MSGS + "?MessageKey=job1:t1")[1]["messages"]
-    assert [m["body"] for m in found] == ["Ask Hava: a"]
+    assert [m["body"] for m in found] == ["Laftly: a"]
     assert tw(base, "GET", MSGS + "?MessageKey=job1:t2")[1]["messages"] == []
     assert len(tw(base, "GET", MSGS + "?To=" + HOMEOWNER.replace("+", "%2B"))[1]["messages"]) == 1
 
@@ -206,7 +206,7 @@ def test_td_txt_36_list_filters_from_and_date_sent_over_http() -> None:
     try:
         for day in (10, 11, 12):
             state.twilio.clock = lambda day=day: datetime(2026, 11, day, 0, 0, 5, tzinfo=UTC)
-            tw(base, "POST", MSGS, {"To": HOMEOWNER, "From": OURS, "Body": f"Ask Hava: fake {day}"})
+            tw(base, "POST", MSGS, {"To": HOMEOWNER, "From": OURS, "Body": f"Laftly: fake {day}"})
 
         def bodies(query: str) -> list[str]:
             return [m["body"][-2:] for m in tw(base, "GET", f"{MSGS}?{query}")[1]["messages"]]
@@ -306,7 +306,7 @@ def test_stripe_every_event_and_intent_says_test_mode(base: str) -> None:
 
 def test_resend_test_addresses_give_signed_webhooks(base: str) -> None:
     """bounced@resend.dev drives email.bounced; each delivery is Svix-signed with its own id (D-561)."""
-    mail = {"from": "Ask Hava <jobs@example.com>", "to": ["bounced@resend.dev"], "subject": "Hi", "text": "Hello"}
+    mail = {"from": "Laftly <jobs@example.com>", "to": ["bounced@resend.dev"], "subject": "Hi", "text": "Hello"}
     sent = call(base, "POST", "/resend/emails", body=mail, authorization="Bearer re_stand_in_fake")[1]
     hooks = call(base, "POST", "/_stand_in/resend/webhooks", body={"email_id": sent["id"], "timestamp": 1_800_000_000})
     deliveries = hooks[1]["webhooks"]
@@ -322,7 +322,7 @@ def test_lob_tracking_advance_and_signed_webhooks(base: str) -> None:
     """A letter walks its tracking steps on demand; each event comes signed (D-561)."""
     address = {"name": "Zelda Canary", "address_line1": "1 Test Way", "address_city": "Lake Havasu City",
                "address_state": "AZ", "address_zip": "86403"}
-    letter = {"to": address, "from": {**address, "name": "Ask Hava"}, "file": "<html>000000</html>", "color": False}
+    letter = {"to": address, "from": {**address, "name": "Laftly"}, "file": "<html>000000</html>", "color": False}
     made = call(base, "POST", "/lob/v1/letters", body=letter, authorization=LOB_AUTH)[1]
     steps = [call(base, "POST", "/_stand_in/lob/advance", body={"id": made["id"]})[1]["event"] for _ in range(4)]
     assert steps == list(lob.TRACKING[1:])
@@ -353,7 +353,7 @@ def resend_post(base: str, mail: dict[str, Any], once: str = "") -> Reply:
 
 
 def test_resend_send_idempotency_and_errors(base: str) -> None:
-    mail = {"from": "Ask Hava <jobs@example.com>", "to": ["canary@example.com"], "subject": "Hi", "text": "Hello"}
+    mail = {"from": "Laftly <jobs@example.com>", "to": ["canary@example.com"], "subject": "Hi", "text": "Hello"}
     one = resend_post(base, mail, "email-1")
     assert one[0] == 200 and len(one[1]["id"]) == 36
     again = resend_post(base, mail, "email-1")
@@ -374,7 +374,7 @@ def lob_post(base: str, letter: dict[str, Any], once: str = "") -> Reply:
 def test_lob_letter_idempotency_and_errors(base: str) -> None:
     address = {"name": "Zelda Canary", "address_line1": "1 Test Way", "address_city": "Lake Havasu City",
                "address_state": "AZ", "address_zip": "86403"}
-    letter = {"to": address, "from": {**address, "name": "Ask Hava"}, "file": "<html>000000</html>", "color": False}
+    letter = {"to": address, "from": {**address, "name": "Laftly"}, "file": "<html>000000</html>", "color": False}
     status, made, _ = lob_post(base, letter, "letter-1")
     assert status == 200 and made["id"].startswith("ltr_")
     assert lob_post(base, letter, "letter-1")[1] == made

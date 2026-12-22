@@ -15,7 +15,7 @@ use std::net::IpAddr;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
-use askhava_core::api::{
+use laftly_core::api::{
     Claimed, ClientIpPolicy, Clock, HandlerError, LEASE_EXPIRED, Lease, ManualClock, NO_HANDLER,
     NewTask, Outcome, Ran, RateDecision, Registry, SystemClock, TaskError, Worker, WorkerId, claim,
     enqueue, enqueue_if_idle, fail, finish, rate_limit_hit, reap_expired, release_leases, renew,
@@ -146,12 +146,12 @@ async fn exactly_once(
     assert_eq!((runs, distinct, done), (expected, expected, expected));
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn two_workers_run_100_slow_tasks_exactly_once(opts: PgPoolOptions, conn: PgConnectOptions) {
     exactly_once(opts, conn, SLOW, 100).await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn two_workers_run_1000_tasks_exactly_once(opts: PgPoolOptions, conn: PgConnectOptions) {
     exactly_once(opts, conn, PROBE, 1000).await;
 }
@@ -174,7 +174,7 @@ async fn real_worker(pool: &PgPool) -> Worker {
 
 /// JOB-006, D-710: the worker's claim loop runs each of 30 tasks once, and a clean shutdown after
 /// the queue empties has no lease to give back.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_worker_loop_runs_every_task_once(pool: PgPool) {
     probe_table(&pool).await;
     enqueue_many(&pool, SLOW, 30).await;
@@ -194,7 +194,7 @@ async fn the_worker_loop_runs_every_task_once(pool: PgPool) {
 
 /// JOB-006, R14, D-710: the loop holds at most four tasks; on shutdown it aborts handlers still
 /// running after the drain and gives back each lease and its attempt, so they are due at once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_worker_loop_gives_back_its_leases_on_shutdown(pool: PgPool) {
     enqueue_many(&pool, HANGS, 6).await;
     let leased = "SELECT count(*) FROM core.task WHERE lease_owner IS NOT NULL";
@@ -227,7 +227,7 @@ async fn one_task(pool: &PgPool, task: NewTask) -> i64 {
 
 /// JOB-006, D-491: an expired lease is claimed again with the next attempt, and the old owner's
 /// finish, renew and fail change nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_expired_lease_is_reclaimed_and_the_old_owner_is_fenced(pool: PgPool) {
     let (old, new) = (
         WorkerId::new(&pool).await.unwrap(),
@@ -257,7 +257,7 @@ async fn an_expired_lease_is_reclaimed_and_the_old_owner_is_fenced(pool: PgPool)
 }
 
 /// JOB-006: a second task with the same dedupe key is refused, so a timer is never set twice.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_duplicate_dedupe_key_is_refused(pool: PgPool) {
     let mut task = NewTask::new(PROBE, serde_json::json!({ "job": 7 }), start());
     task.dedupe_key = Some("timer:job-7:quote-window".to_owned());
@@ -279,7 +279,7 @@ async fn claim_one(pool: &PgPool, owner: WorkerId, at: Timestamp) -> Option<Clai
 
 /// JOB-006, L-2132: neither an active lease nor a future run needs a new
 /// seed. A dead letter keeps its dedupe key and does not block the next slot.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn idle_seeding_respects_leases_and_minute_keys(pool: PgPool) {
     let owner = WorkerId::new(&pool).await.expect("owner");
     let mut db = pool.acquire().await.expect("db");
@@ -314,7 +314,7 @@ async fn idle_seeding_respects_leases_and_minute_keys(pool: PgPool) {
 
 /// D-491: a failing task waits 30 s, then 60 s, and on its third attempt is dead-lettered with
 /// the handler's fixed error, never claimed again.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_failing_task_backs_off_then_is_dead_lettered(pool: PgPool) {
     let owner = WorkerId::new(&pool).await.expect("worker id");
     let clock = ManualClock::new(start());
@@ -353,7 +353,7 @@ async fn a_failing_task_backs_off_then_is_dead_lettered(pool: PgPool) {
 /// D-7418, L-2691: a handler that waits on a hold leaves its task due when the hold ends (at least
 /// the first backoff away), its attempt given back, so more waits than `max_attempts` never
 /// dead-letter it and never record an error.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_waiting_task_runs_again_when_the_hold_ends_and_never_dies(pool: PgPool) {
     let owner = WorkerId::new(&pool).await.expect("worker id");
     let clock = ManualClock::new(start());
@@ -381,7 +381,7 @@ async fn a_waiting_task_runs_again_when_the_hold_ends_and_never_dies(pool: PgPoo
 
 /// D-491: a kind with no handler fails with the fixed sentence; a released lease gives the
 /// attempt back; a lease that expires on the last attempt is dead-lettered by the reaper.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn unknown_kinds_released_leases_and_expired_last_attempts(pool: PgPool) {
     let owner = WorkerId::new(&pool).await.expect("worker id");
     let clock = ManualClock::new(start());
@@ -422,7 +422,7 @@ async fn unknown_kinds_released_leases_and_expired_last_attempts(pool: PgPool) {
 
 /// TD-SEC-19 (SEC-040): 20 concurrent requests for one phone across two processes' pools give
 /// exactly 5 accepted, because each hit is one atomic upsert.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn twenty_concurrent_hits_from_two_pools_allow_exactly_five(
     opts: PgPoolOptions,
     conn: PgConnectOptions,
@@ -498,14 +498,14 @@ fn the_client_ip_comes_only_from_the_named_edge_header() {
         railway.client_ip(&headers(&[("x-forwarded-for", "203.0.113.9")]), peer),
         peer
     );
-    let named = policy(&[("ASKHAVA_CLIENT_IP_HEADER", "X-Envoy-External-Address")]);
+    let named = policy(&[("LAFTLY_CLIENT_IP_HEADER", "X-Envoy-External-Address")]);
     let edge = headers(&[
         ("x-envoy-external-address", "192.0.2.44"),
         ("x-real-ip", "203.0.113.9"),
     ]);
     assert_eq!(named.client_ip(&edge, peer), ip("192.0.2.44"));
     let bad = [(
-        "ASKHAVA_CLIENT_IP_HEADER".to_owned(),
+        "LAFTLY_CLIENT_IP_HEADER".to_owned(),
         "not a header".to_owned(),
     )];
     assert!(ClientIpPolicy::from_pairs(bad).is_err());
@@ -516,7 +516,7 @@ fn the_client_ip_comes_only_from_the_named_edge_header() {
 #[test]
 fn cf_connecting_ip_counts_only_on_a_proxied_host_from_cloudflare() {
     let peer = ip("10.0.0.2");
-    let proxied = policy(&[("ASKHAVA_PROXIED_HOSTS", "www.askhava.com")]);
+    let proxied = policy(&[("LAFTLY_PROXIED_HOSTS", "www.laftly.com")]);
     let request = |host, edge| {
         headers(&[
             ("host", host),
@@ -524,16 +524,16 @@ fn cf_connecting_ip_counts_only_on_a_proxied_host_from_cloudflare() {
             ("cf-connecting-ip", "198.51.100.7"),
         ])
     };
-    let dns_only = request("hooks.askhava.com", "172.64.1.1");
+    let dns_only = request("hooks.laftly.com", "172.64.1.1");
     assert_eq!(proxied.client_ip(&dns_only, peer), ip("172.64.1.1"));
-    let from_cloudflare = request("WWW.askhava.com:443", "172.64.1.1");
+    let from_cloudflare = request("WWW.laftly.com:443", "172.64.1.1");
     assert_eq!(
         proxied.client_ip(&from_cloudflare, peer),
         ip("198.51.100.7")
     );
-    let from_v6 = request("www.askhava.com", "2606:4700::6810:1");
+    let from_v6 = request("www.laftly.com", "2606:4700::6810:1");
     assert_eq!(proxied.client_ip(&from_v6, peer), ip("198.51.100.7"));
-    let not_cloudflare = request("www.askhava.com", "203.0.113.9");
+    let not_cloudflare = request("www.laftly.com", "203.0.113.9");
     assert_eq!(proxied.client_ip(&not_cloudflare, peer), ip("203.0.113.9"));
     assert_eq!(
         policy(&[]).client_ip(&from_cloudflare, peer),
@@ -582,7 +582,7 @@ fn blocked_probe(
     checks
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn failed_renewals_stop_the_old_handler_at_its_confirmed_expiry(pool: PgPool) {
     probe_table(&pool).await;
     reject_extensions(&pool).await;
@@ -618,7 +618,7 @@ async fn failed_renewals_stop_the_old_handler_at_its_confirmed_expiry(pool: PgPo
     );
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn confirmed_renewal_extends_the_handler_past_initial_expiry(pool: PgPool) {
     probe_table(&pool).await;
     let owner = WorkerId::new(&pool).await.expect("owner");

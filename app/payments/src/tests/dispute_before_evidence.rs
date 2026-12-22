@@ -10,8 +10,8 @@
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 
-use askhava_adapters::api::{AdapterMode, StripePayments};
-use askhava_core::api::{ClientIpPolicy, ManualClock};
+use laftly_adapters::api::{AdapterMode, StripePayments};
+use laftly_core::api::{ClientIpPolicy, ManualClock};
 use axum::body::Body;
 use axum::extract::ConnectInfo;
 use axum::http::{Request, StatusCode};
@@ -160,7 +160,7 @@ async fn stored(pool: &PgPool) -> (i64, i64, i64) {
 
 /// L-0755: a dispute before its pick's evidence row answers 500 with one alert however often it is
 /// resent, then is recorded once when resent after the row exists.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_dispute_before_its_evidence_is_resent_not_dropped(pool: PgPool) {
     opened(&pool).await;
     let hooks = hooks(pool.clone());
@@ -178,7 +178,7 @@ async fn a_dispute_before_its_evidence_is_resent_not_dropped(pool: PgPool) {
 
 /// Control (D-1543): a dispute naming a PaymentIntent no pick holds changes nothing and is
 /// acknowledged.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_dispute_on_a_charge_no_pick_made_is_acknowledged(pool: PgPool) {
     let hooks = hooks(pool.clone());
     let object = dispute_object("pi_FakeNoPick");
@@ -189,7 +189,7 @@ async fn a_dispute_on_a_charge_no_pick_made_is_acknowledged(pool: PgPool) {
 
 /// Class guard (D-2289): every money event that names the pick's PaymentIntent, or its dispute,
 /// before the pick's evidence row answers 500 and commits no event row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn every_money_event_before_the_evidence_row_is_resent(pool: PgPool) {
     opened(&pool).await;
     let hooks = hooks(pool.clone());

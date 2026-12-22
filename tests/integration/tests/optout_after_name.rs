@@ -8,12 +8,12 @@
 //! depend on `messaging`); the coverage case here fails when messaging's lists gain a word it lacks.
 //! Every name and phone is fictional.
 
-use askhava_integration::set_app_role;
-use askhava_messaging::api::{
+use laftly_integration::set_app_role;
+use laftly_messaging::api::{
     APP_OPT_OUT_WORDS, OPT_OUT_PHRASES, PROVIDER_OPT_OUT_WORDS, RESUBSCRIBE_WORDS,
     SPANISH_OPT_OUT_WORDS, detect_opt_out,
 };
-use askhava_privacy::api::{
+use laftly_privacy::api::{
     CommonWords, InboundWords, Known, NEVER_A_NAME, NameMemory, NewContact, Vault,
     read_inbound_for, scrub, store_contact,
 };
@@ -51,7 +51,7 @@ fn scrubbed(raw: &str) -> String {
 
 fn vault() -> Vault {
     let key = |byte: u8| format!("1:{}", STANDARD.encode([byte; 32]));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x3a).into(), &key(0x4b).into(), &url).expect("vault")
 }
 
@@ -178,11 +178,11 @@ fn td_con_32_a_list_word_first_still_lets_the_second_word_go() {
 
 /// TD-CON-32: "This is Bob stop texting me" then "Stop texting me please" from one number: "stop"
 /// is never remembered as her name, so the second text is an opt-out too.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_32_a_later_opt_out_from_the_same_number_is_heard(pool: PgPool) {
     let vault = vault();
     let mut db = pool.acquire().await.expect("connection");
-    set_app_role(&mut db).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut db).await.expect("SET ROLE laftly_app");
     let new = NewContact {
         phone: Some(SecretString::from("+19285550191".to_owned())),
         ..NewContact::default()
@@ -203,11 +203,11 @@ async fn td_con_32_a_later_opt_out_from_the_same_number_is_heard(pool: PgPool) {
 
 /// TD-CON-32: a known name word that is an opt-out word (as a name stored before D-2621 reaches the
 /// scrubber, with the vault name) is ignored; the other words still go.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_32_a_known_name_that_is_an_opt_out_word_is_ignored(pool: PgPool) {
     let vault = vault();
     let mut db = pool.acquire().await.expect("connection");
-    set_app_role(&mut db).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut db).await.expect("SET ROLE laftly_app");
     let new = NewContact {
         name: Some(SecretString::from("Zorba Stop".to_owned())),
         phone: Some(SecretString::from("+19285550192".to_owned())),
@@ -225,7 +225,7 @@ async fn td_con_32_a_known_name_that_is_an_opt_out_word_is_ignored(pool: PgPool)
 /// identify the same revocation, even when the scrub folds the apostrophe.
 #[test]
 fn apostrophe_revocations_survive_both_inbound_reads() {
-    use askhava_messaging::api::Detected;
+    use laftly_messaging::api::Detected;
     let expected = Some(Detected::Phrase("en.dont_text_me"));
     for raw in [
         "I'm Bob, don\u{02BC}t text me!",

@@ -3,7 +3,7 @@
 //! The pilot scorecard colors only the 17 measures of `docs/PREBUILD.md` section 7 (refunds and
 //! bank disputes are two measures there, each with its own pair) and shows D-458's 15, 50 and
 //! 115 paid-introduction ladder; every other OPS-039 measure is uncolored. The lines are the
-//! `ASKHAVA_SCORECARD_*` settings: `portals` never reads `Settings`, so the serving route passes
+//! `LAFTLY_SCORECARD_*` settings: `portals` never reads `Settings`, so the serving route passes
 //! `Settings::scorecard_lines()` to [`ScorecardLines::from_pairs`]. Values are in the unit the
 //! key names: whole percent for shares, hours, dollars, minutes, counts, and complaints per 20
 //! jobs. A go line is met at or past it ("70% or more"); a stop line is crossed only beyond it
@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 
 use thiserror::Error;
 
-const PREFIX: &str = "ASKHAVA_SCORECARD_";
+const PREFIX: &str = "LAFTLY_SCORECARD_";
 const LADDER_KEYS: [&str; 3] = ["LADDER_PILOT", "LADDER_20K", "LADDER_50K"];
 
 /// An OPS-039 scorecard measure with a single value per trade or total (OPS-039, D-458).
@@ -232,7 +232,7 @@ pub struct ScorecardLines {
 }
 
 impl ScorecardLines {
-    /// Reads every `ASKHAVA_SCORECARD_*` line from `Settings::scorecard_lines()` (OPS-039, D-4448).
+    /// Reads every `LAFTLY_SCORECARD_*` line from `Settings::scorecard_lines()` (OPS-039, D-4448).
     ///
     /// # Errors
     ///
@@ -333,7 +333,7 @@ pub fn ladder_rung(paid_this_month: u32, lines: &ScorecardLines) -> LadderRung {
 
 #[cfg(test)]
 mod tests {
-    use askhava_core::api::Settings;
+    use laftly_core::api::Settings;
     use proptest::prelude::*;
 
     use super::*;
@@ -365,8 +365,8 @@ mod tests {
 
     fn settings(extra: &[(&str, &str)]) -> Settings {
         let base = [
-            ("ASKHAVA_APP_ENV", "dev"),
-            ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+            ("LAFTLY_APP_ENV", "dev"),
+            ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         ];
         let pairs = base.iter().chain(extra);
         Settings::from_pairs(pairs.map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))).unwrap()
@@ -456,8 +456,8 @@ mod tests {
     #[test]
     fn a_setting_moves_its_line_and_a_bad_or_stray_key_is_refused() {
         let moved = lines_from(&settings(&[
-            ("ASKHAVA_SCORECARD_QUOTED_24H_GO", "75"),
-            ("ASKHAVA_SCORECARD_LADDER_PILOT", "20"),
+            ("LAFTLY_SCORECARD_QUOTED_24H_GO", "75"),
+            ("LAFTLY_SCORECARD_LADDER_PILOT", "20"),
         ]));
         assert_eq!(
             color(Measure::QuotedWithin24h, 74.0, LATE, &moved),
@@ -465,15 +465,15 @@ mod tests {
         );
         assert_eq!(ladder_rung(19, &moved), LadderRung::Below);
         let bad = [
-            ("ASKHAVA_APP_ENV".to_owned(), "dev".to_owned()),
+            ("LAFTLY_APP_ENV".to_owned(), "dev".to_owned()),
             (
-                "ASKHAVA_DATABASE_URL".to_owned(),
+                "LAFTLY_DATABASE_URL".to_owned(),
                 "postgres://fake".to_owned(),
             ),
-            ("ASKHAVA_SCORECARD_REFUNDS_GO".to_owned(), "ten".to_owned()),
+            ("LAFTLY_SCORECARD_REFUNDS_GO".to_owned(), "ten".to_owned()),
         ];
         let refused = Settings::from_pairs(bad).unwrap_err().to_string();
-        assert!(refused.contains("ASKHAVA_SCORECARD_REFUNDS_GO") && !refused.contains("ten"));
+        assert!(refused.contains("LAFTLY_SCORECARD_REFUNDS_GO") && !refused.contains("ten"));
         let settings = settings(&[]);
         let short = settings.scorecard_lines().skip(1);
         let missing = ScorecardLines::from_pairs(short).unwrap_err();
@@ -483,11 +483,11 @@ mod tests {
         );
         let stray = settings
             .scorecard_lines()
-            .chain([("ASKHAVA_SCORECARD_X", 1)]);
+            .chain([("LAFTLY_SCORECARD_X", 1)]);
         let unknown = ScorecardLines::from_pairs(stray).unwrap_err();
         assert_eq!(
             unknown,
-            LinesError::Unknown("ASKHAVA_SCORECARD_X".to_owned())
+            LinesError::Unknown("LAFTLY_SCORECARD_X".to_owned())
         );
     }
 
@@ -505,15 +505,15 @@ mod tests {
     #[test]
     fn a_swapped_line_is_refused_each_way_and_an_equal_pair_or_the_defaults_pass() {
         assert!(ScorecardLines::from_pairs(settings(&[]).scorecard_lines()).is_ok());
-        let more = with("ASKHAVA_SCORECARD_QUOTED_24H_GO", 49);
+        let more = with("LAFTLY_SCORECARD_QUOTED_24H_GO", 49);
         assert_eq!(
             ScorecardLines::from_pairs(more).unwrap_err(),
             LinesError::Swapped(format!("{PREFIX}QUOTED_24H_GO"))
         );
-        let less = with("ASKHAVA_SCORECARD_REFUNDS_GO", 21);
+        let less = with("LAFTLY_SCORECARD_REFUNDS_GO", 21);
         let refused = ScorecardLines::from_pairs(less).unwrap_err();
         assert_eq!(refused, LinesError::Swapped(format!("{PREFIX}REFUNDS_GO")));
-        assert!(refused.to_string().contains("ASKHAVA_SCORECARD_REFUNDS_GO"));
+        assert!(refused.to_string().contains("LAFTLY_SCORECARD_REFUNDS_GO"));
         for (key, stop) in [("QUOTED_24H_GO", 50), ("REFUNDS_GO", 20)] {
             let equal = with(&format!("{PREFIX}{key}"), stop);
             assert!(ScorecardLines::from_pairs(equal).is_ok(), "{key}");

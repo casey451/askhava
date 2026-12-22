@@ -29,18 +29,18 @@
 use std::sync::OnceLock;
 
 use crate::email_code::{conversation_address, destination_mac};
-use askhava_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
-use askhava_core::api::{Guarded, IdSecret, NewTask, brand, enqueue as enqueue_task};
-use askhava_jobs::api::quote_token::issue;
-use askhava_jobs::api::{current, job_facts, job_number, lock_for_quote_change, move_to};
-use askhava_messaging::api::{Language, NewText, Relation, enqueue, render};
-use askhava_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
-use askhava_payments::api::{
+use laftly_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_core::api::{Guarded, IdSecret, NewTask, brand, enqueue as enqueue_task};
+use laftly_jobs::api::quote_token::issue;
+use laftly_jobs::api::{current, job_facts, job_number, lock_for_quote_change, move_to};
+use laftly_messaging::api::{Language, NewText, Relation, enqueue, render};
+use laftly_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
+use laftly_payments::api::{
     BusinessId, FeeQuote, JobCodes, JobFeeFacts, Period as FeePeriod, PeriodJob, PickedFee,
     fee_at_pick, fee_terms_in_force, fix_fee_at_pick, resolve_fee_facts,
 };
-use askhava_privacy::api::{Vault, read_for_pick_code};
-use askhava_quotes::api::{
+use laftly_privacy::api::{Vault, read_for_pick_code};
+use laftly_quotes::api::{
     Period, Price, VisitSchedule, page_quotes, quoted_prices, shown_numbers, visit_schedule_of,
 };
 use hmac::Mac;
@@ -1493,7 +1493,7 @@ pub async fn queue_page_pick_done(
     if row.emergency {
         return Ok(());
     }
-    let kind = askhava_jobs::api::TEXT_KIND;
+    let kind = laftly_jobs::api::TEXT_KIND;
     let template = "page_pick_done";
     let payload = serde_json::json!({"job": job, "version": row.version,
         "template": template, "values": {"pick": pick, "business": business}});

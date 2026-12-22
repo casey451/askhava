@@ -8,19 +8,19 @@
 //! queues its three purge stages. A final job's dead timer is not revived; a timer that dies a
 //! third time raises one High `jobs.timer_dead` alert and stays dead; a missing timer is queued
 //! again. The dead-letter check is compiled in place from `app/server/src/no_handler_alert.rs`
-//! (the layer table keeps `askhava-server` out of test crates, D-736). All data is fake.
+//! (the layer table keeps `laftly-server` out of test crates, D-736). All data is fake.
 
 use std::sync::Arc;
 
-use askhava_core::api::{
+use laftly_core::api::{
     Clock, Environment, Guarded, Lease, ManualClock, Outcome, Registry, WorkerId, claim,
 };
-use askhava_jobs::api::{
+use laftly_jobs::api::{
     BACKSTOP_KIND, Backstop, JobStatus, PURGE_DUE_KIND, TIMER_DEAD_ALERT, TIMER_KIND,
     TIMER_REVIVED, create, current, move_to, revive_timers, run_timer, schedule_backstop,
     sweep_closed,
 };
-use askhava_ops::api::Actor;
+use laftly_ops::api::Actor;
 use jiff::{SignedDuration, Timestamp};
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -139,7 +139,7 @@ async fn count(pool: &PgPool, sql: &'static str, id: Uuid) -> i64 {
 
 /// TD-OPS-38 (JOB-003, JOB-006, OPS-004, PRIV-007): dead after 5 failures with one alert, revived,
 /// then closed and its purge stages queued.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_38_a_dead_timer_alerts_once_and_the_backstop_revives_it(pool: PgPool) {
     let (clock, registry) = setup();
     let id = quotes_ready_job(&pool, clock.now()).await;
@@ -203,7 +203,7 @@ async fn td_ops_38_a_dead_timer_alerts_once_and_the_backstop_revives_it(pool: Pg
 }
 
 /// TD-OPS-38 (JOB-006): a final job's dead timer stays dead.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_38_a_final_jobs_dead_timer_is_not_revived(pool: PgPool) {
     let (clock, _) = setup();
     let mut conn = pool.acquire().await.expect("conn");
@@ -226,7 +226,7 @@ async fn td_ops_38_a_final_jobs_dead_timer_is_not_revived(pool: PgPool) {
 }
 
 /// TD-OPS-38 (OPS-004): a timer that dies a third time raises one High alert and is left.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_38_a_timer_dead_three_times_alerts_and_is_left(pool: PgPool) {
     let (clock, registry) = setup();
     let id = quotes_ready_job(&pool, clock.now()).await;
@@ -265,7 +265,7 @@ async fn td_ops_38_a_timer_dead_three_times_alerts_and_is_left(pool: PgPool) {
 
 /// TD-OPS-38 (JOB-003): a waiting job whose timer row is gone gets it queued again, and the
 /// backstop's own run is queued once a day.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_38_a_missing_timer_is_queued_again(pool: PgPool) {
     let (clock, _) = setup();
     let id = quotes_ready_job(&pool, clock.now()).await;
@@ -299,7 +299,7 @@ async fn td_ops_38_a_missing_timer_is_queued_again(pool: PgPool) {
 
 /// L-1499: late checks cover every missed UTC day, including an already revived
 /// timer. A failed alert leaves its group pending and a resolution stays final.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn late_dead_letter_check_recovers_after_alert_failure(pool: PgPool) {
     let now: Timestamp = START.parse().expect("time");
     sqlx::query(
@@ -310,7 +310,7 @@ async fn late_dead_letter_check_recovers_after_alert_failure(pool: PgPool) {
          ('test.b', now(), '2026-10-21 00:01Z', 'failed'),
          ('test.missing', now(), '2026-10-21 00:01Z', $1)",
     )
-    .bind(askhava_core::api::NO_HANDLER)
+    .bind(laftly_core::api::NO_HANDLER)
     .execute(&pool)
     .await
     .expect("dead letters");
@@ -360,7 +360,7 @@ async fn late_dead_letter_check_recovers_after_alert_failure(pool: PgPool) {
 }
 
 /// L-1499: resume oldest-first without replaying a completed page.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn dead_letter_check_bounds_catch_up(pool: PgPool) {
     let now: Timestamp = START.parse().expect("time");
     sqlx::query(
@@ -385,9 +385,9 @@ async fn dead_letter_check_bounds_catch_up(pool: PgPool) {
 
 /// L-2616. The final failure is still uncommitted when the backstop checks this timer.
 /// The check must wait for the writer before deciding whether the timer can be revived.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn revival_waits_for_a_pending_final_failure(pool: PgPool) {
-    use askhava_core::api::{Revival, revive_dead};
+    use laftly_core::api::{Revival, revive_dead};
     use std::time::Duration;
 
     let now: Timestamp = START.parse().expect("time");

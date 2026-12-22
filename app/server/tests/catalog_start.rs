@@ -1,10 +1,10 @@
 //! TD-LIC-31 (LIC-001, LIC-002, LIC-003; T400, D-3100): the web process stores the catalog file at
 //! start-up, so every reader follows the stored switch. Fake data only; the owner id is made up.
 
-use askhava_catalog::api::{enabled_categories, is_enabled, parse, set_category_enabled};
-use askhava_core::api::MIGRATOR;
-use askhava_ops::api::Actor;
-use askhava_server::catalog_start::store_catalog;
+use laftly_catalog::api::{enabled_categories, is_enabled, parse, set_category_enabled};
+use laftly_core::api::MIGRATOR;
+use laftly_ops::api::Actor;
+use laftly_server::catalog_start::store_catalog;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 

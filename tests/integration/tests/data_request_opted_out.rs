@@ -18,13 +18,13 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
-use askhava_core::api::{IdSecret, LinkKind, LinkSalt, Settings, TestControl, link_token};
-use askhava_messaging::api::{MailboxKind, PostalAddress, RevokeChannel, suppress};
-use askhava_portals::api::{
+use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_core::api::{IdSecret, LinkKind, LinkSalt, Settings, TestControl, link_token};
+use laftly_messaging::api::{MailboxKind, PostalAddress, RevokeChannel, suppress};
+use laftly_portals::api::{
     CookieJar, Realm, csrf_token, help_form_page, send_help_form, start_session,
 };
-use askhava_privacy::api::{
+use laftly_privacy::api::{
     DELETE_CONFIRMATION, NewContact, UpdateAddress, Vault, confirm_update_address, store_contact,
     store_update_address,
 };
@@ -93,23 +93,23 @@ fn vault_key(byte: u8) -> String {
 /// Dev settings with the Twilio webhooks configured from fake values.
 fn pairs() -> Vec<(String, String)> {
     let fixed = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
-        ("ASKHAVA_PUBLIC_BASE_URL", "https://askhava.example"),
-        ("ASKHAVA_ID_SECRET", ID_SECRET),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
+        ("LAFTLY_PUBLIC_BASE_URL", "https://laftly.example"),
+        ("LAFTLY_ID_SECRET", ID_SECRET),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
-        ("ASKHAVA_TWILIO_BASE_URL", "http://127.0.0.1:1"),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:1"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_TWILIO_BASE_URL", "http://127.0.0.1:1"),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:1"),
     ];
     let mut pairs: Vec<(String, String)> = fixed
         .iter()
@@ -122,7 +122,7 @@ fn pairs() -> Vec<(String, String)> {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(vault_key(b));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x84), &key(0x85), &url).expect("vault")
 }
 
@@ -236,7 +236,7 @@ async fn call(
     };
     let builder = Request::builder()
         .uri(path)
-        .header(header::HOST, "askhava.example")
+        .header(header::HOST, "laftly.example")
         .header(header::COOKIE, cookie.join("; "))
         .header("sec-fetch-site", fetch);
     let request = match form {
@@ -369,7 +369,7 @@ const LISTED: Her = Her {
 /// TD-PRIV-32: a listed number with a confirmed update address gets one link email and no Verify
 /// send; a second request while the link is live answers the same and stores nothing new; no
 /// number or address reaches a log line.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_32_listed_number_gets_the_email_link_not_a_code(pool: PgPool) {
     let lines = Lines::default();
     let _guard = tracing::subscriber::set_default(lines.clone());
@@ -401,11 +401,11 @@ async fn td_priv_32_listed_number_gets_the_email_link_not_a_code(pool: PgPool) {
 
 /// TD-PRIV-32: an unconfirmed update address, or none, gets no link and the help-email answer;
 /// nothing is stored and no code is sent.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_32_no_confirmed_address_gets_the_help_email_answer(pool: PgPool) {
     let verify = FakeVerify::default();
     let app = app(&pool, &verify);
-    let help = askhava_messaging::api::reply_to();
+    let help = laftly_messaging::api::reply_to();
     for (phone, address) in [("+19285550185", Some(false)), ("+19285550186", None)] {
         let her = Her {
             phone,
@@ -424,7 +424,7 @@ async fn td_priv_32_no_confirmed_address_gets_the_help_email_answer(pool: PgPool
 }
 
 /// TD-PRIV-32: an unlisted number keeps the code path: one Verify send, the code step, no link.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_32_unlisted_number_keeps_the_code(pool: PgPool) {
     let verify = FakeVerify::default();
     let app = app(&pool, &verify);
@@ -445,7 +445,7 @@ async fn td_priv_32_unlisted_number_keeps_the_code(pool: PgPool) {
 /// nothing; a cross-site or wrong-token `POST` is refused; the right `POST` deletes once and uses
 /// the link up; a repeat answers the same and acts nothing again; the used link's `GET` is the
 /// generic page.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_32_the_link_acts_once_on_its_post(pool: PgPool) {
     let app = app(&pool, &FakeVerify::default());
     let (_, jar) = homeowner(&pool, LISTED).await;
@@ -485,7 +485,7 @@ async fn td_priv_32_the_link_acts_once_on_its_post(pool: PgPool) {
 
 /// TD-PRIV-32, D-5340: the copy link's `POST` records the confirmation and answers only the
 /// sign-in link: no file, no data.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_32_the_copy_link_returns_no_data(pool: PgPool) {
     let app = app(&pool, &FakeVerify::default());
     let (_, jar) = homeowner(&pool, LISTED).await;
@@ -509,7 +509,7 @@ async fn td_priv_32_the_copy_link_returns_no_data(pool: PgPool) {
 
 /// TD-PRIV-32, D-5332: an expired, unknown or malformed link's `GET` answers the generic page
 /// (200) and its `POST` acts nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_32_dead_links_show_the_generic_page(pool: PgPool) {
     let app = app(&pool, &FakeVerify::default());
     let (_, jar) = homeowner(&pool, LISTED).await;
@@ -545,7 +545,7 @@ async fn td_priv_32_dead_links_show_the_generic_page(pool: PgPool) {
 
 /// TD-PRIV-32, TD-PRIV-16, TD-SEC-51, D-5339: the help form's delete answer is the same for a
 /// listed and an unlisted number, and it issues no link.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_32_the_help_form_answer_is_unchanged(pool: PgPool) {
     let (_, _) = homeowner(&pool, LISTED).await;
     let mut db = pool.acquire().await.expect("db");
@@ -580,7 +580,7 @@ async fn fail_next_contact_lookup(pool: &PgPool) {
 
 /// L-0103 (SEC-014, PICK-055): a failed contact lookup refuses the send instead of falling back
 /// to the unknown-number buckets and bypassing the per-contact daily limit.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn l0103_failed_contact_lookup_refuses_sign_in_code(pool: PgPool) {
     let verify = FakeVerify::default();
     let app = app(&pool, &verify);

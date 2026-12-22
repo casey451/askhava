@@ -12,20 +12,20 @@
 
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
+use laftly_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
 
-use askhava_core::api::{Claimed, Environment, ManualClock};
-use askhava_intake::api::SAFETY_CALL_KIND;
-use askhava_intake::api::rules::Settings as IntakeSettings;
-use askhava_integration::{is_permission_denied, set_app_role};
-use askhava_messaging::api::{
+use laftly_core::api::{Claimed, Environment, ManualClock};
+use laftly_intake::api::SAFETY_CALL_KIND;
+use laftly_intake::api::rules::Settings as IntakeSettings;
+use laftly_integration::{is_permission_denied, set_app_role};
+use laftly_messaging::api::{
     Audience, LaunchChannel, LineSendError, MailboxKind, ModeError, ModeStateError, NumberState,
     PAUSED_SAFETY_KIND, Relation, SafetySender, SendingNumber, To, launch_channel, load_lines,
     record_restore, record_suspension, run_paused_safety, send_on_line, set_launch_channel,
     switch_off, switch_on,
 };
-use askhava_ops::api::{Actor, Switch, banner_shown, clear_banner, set_switch};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
+use laftly_ops::api::{Actor, Switch, banner_shown, clear_banner, set_switch};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use base64::Engine as _;
@@ -47,7 +47,7 @@ const BASE: &str = "https://hooks.example.test";
 const TOKEN: &str = "fake_twilio_auth_token";
 const HOME: &str = "+19285550142";
 const OTHER: &str = "+19285550143";
-const ASK_HAVA: &str = "+19285550100";
+const LAFTLY: &str = "+19285550100";
 const CASEY: Uuid = Uuid::from_u128(0xCA5E);
 const GAS: &str = "I smell gas in the kitchen";
 
@@ -57,7 +57,7 @@ fn at() -> Timestamp {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x53), &key(0x63), &url).expect("vault")
 }
 
@@ -84,7 +84,7 @@ async fn text(hooks: &Arc<Webhooks>, sid: u32, from: &str, words: &str) -> Statu
     let mut fields = [
         ("MessageSid", sid.as_str()),
         ("From", from),
-        ("To", ASK_HAVA),
+        ("To", LAFTLY),
         ("Body", words),
     ];
     let body: Vec<String> = fields
@@ -192,7 +192,7 @@ async fn nothing_goes(db: &mut PgConnection, homeowners: &[Uuid]) {
     assert!(!rows.is_empty(), "intake queued its INT-004 text");
     let lines = load_lines(
         db,
-        (Some(SendingNumber::parse(ASK_HAVA).expect("number")), None),
+        (Some(SendingNumber::parse(LAFTLY).expect("number")), None),
     )
     .await
     .expect("lines");
@@ -220,7 +220,7 @@ async fn run_follow_ups(pool: &PgPool) {
     let sender = SafetySender::new(
         (secret(), vault()),
         ("P.O. Box 9", MailboxKind::PoBox),
-        "https://askhava.com/q/fake-token",
+        "https://laftly.com/q/fake-token",
     )
     .expect("sender");
     run_with(pool, Arc::new(sender)).await;
@@ -246,9 +246,9 @@ async fn run_with(pool: &PgPool, sender: Arc<SafetySender>) {
     }
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_33_the_switch_and_a_suspension_survive_a_restart(pool: PgPool) {
-    let number = || Some(SendingNumber::parse(ASK_HAVA).expect("number"));
+    let number = || Some(SendingNumber::parse(LAFTLY).expect("number"));
     let mut db = pool.acquire().await.expect("connection");
     set_app_role(&mut db).await.expect("role");
     let fresh = load_lines(&mut db, (number(), None)).await.expect("lines");
@@ -325,7 +325,7 @@ async fn td_txt_33_the_switch_and_a_suspension_survive_a_restart(pool: PgPool) {
     again.close().await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_33_switched_off_an_emergency_alerts_once_and_texts_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let with = contact(&mut db, HOME, Some("ada@example.test")).await;
@@ -383,7 +383,7 @@ async fn td_txt_33_switched_off_an_emergency_alerts_once_and_texts_nothing(pool:
     assert_eq!(count(&pool, tasks).await, 2);
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_33_a_restore_keeps_texting_off_and_only_casey_clears_the_banner(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     contact(&mut db, HOME, None).await;
@@ -431,7 +431,7 @@ async fn td_txt_33_a_restore_keeps_texting_off_and_only_casey_clears_the_banner(
     assert!(!banner_shown(&mut db).await.expect("banner"));
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_33_the_owner_texting_pause_counts_as_paused(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let with = contact(&mut db, HOME, Some("ada@example.test")).await;
@@ -463,7 +463,7 @@ async fn td_txt_33_the_owner_texting_pause_counts_as_paused(pool: PgPool) {
     );
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_33_an_opted_out_homeowner_still_gets_the_follow_up(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let her = contact(&mut db, HOME, None).await;

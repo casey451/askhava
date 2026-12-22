@@ -23,7 +23,7 @@ function renderPages(): string {
   const dir = mkdtempSync(join(tmpdir(), "emergency-switch-"));
   const run = spawnSync(
     "cargo",
-    ["test", "-p", "askhava-integration", "--test", "after_hours_cover", "td_biz_47_write_pages_for_axe"],
+    ["test", "-p", "laftly-integration", "--test", "after_hours_cover", "td_biz_47_write_pages_for_axe"],
     { cwd: REPO_ROOT, encoding: "utf8", env: { ...process.env, EMERGENCY_SWITCH_HTML_DIR: dir, SQLX_OFFLINE: "true" } },
   );
   if (run.status !== 0) throw new Error(`rendering the pages failed with exit ${String(run.status)}`);

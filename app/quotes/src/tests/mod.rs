@@ -1,4 +1,4 @@
-//! In-crate tests for `askhava-quotes`.
+//! In-crate tests for `laftly-quotes`.
 
 mod card_lines;
 mod matching_examples;

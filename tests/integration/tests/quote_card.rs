@@ -5,15 +5,15 @@
 //! the business's preview equals the homeowner's card character for character, and only a
 //! business that ticked after-hours emergencies gets "Gets emergency requests at night".
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Acting, EMERGENCY_YES_LIFE, add_owner, create as create_business, record_alert_answer,
     send_emergency_test, set_after_hours, set_emergency_emails,
 };
-use askhava_core::api::Guarded;
-use askhava_jobs::api::{JobStatus, create, move_to};
-use askhava_licensing::api::{CardLanguage, CardLine, LicenseKind};
-use askhava_ops::api::Actor;
-use askhava_quotes::api::{
+use laftly_core::api::Guarded;
+use laftly_jobs::api::{JobStatus, create, move_to};
+use laftly_licensing::api::{CardLanguage, CardLine, LicenseKind};
+use laftly_ops::api::Actor;
+use laftly_quotes::api::{
     CardSource, DayPart, Format, Parts, Permit, Price, QuoteFacts, QuoteForm, QuoteRules, Spanish,
     Submitted, TripFee, parse_quote, quote_card, submit_quote,
 };
@@ -102,7 +102,7 @@ async fn quoted(db: &mut Db, job: Uuid, after_hours: bool) -> Uuid {
 /// business preview equals the homeowner card; only the ticked business gets the night line.
 /// PICK-005 rests on `QuoteCard::lines` taking no viewer argument, so there is no business-only
 /// path to differ; this test only shows two reads of the stored quote give the same lines.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_44_card_from_the_stored_quote(mut db: Db) {
     let job = create(&mut db, at("02T21:00:00"), false, Actor::System)
         .await

@@ -10,7 +10,7 @@
 //! purge keeps the phone (D-079), so this setter cannot tell a purged contact from a live one:
 //! the refusal to refill a request the purge treats as ended is `intake`'s `take_name_address`.
 
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -76,7 +76,7 @@ fn db_err(_: sqlx::Error) -> VaultError {
 /// TD-PRIV-30 (T255, D-3431): fake data only.
 #[cfg(test)]
 mod tests {
-    use askhava_ops::api::export_audit;
+    use laftly_ops::api::export_audit;
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
     use secrecy::{ExposeSecret, SecretString};
@@ -90,7 +90,7 @@ mod tests {
 
     fn vault() -> Vault {
         let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-        let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+        let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
         Vault::new(&key(0x32), &key(0x42), &url).expect("keys")
     }
 
@@ -147,7 +147,7 @@ mod tests {
         rows.into_iter().map(|r| (r.purpose, r.digest)).collect()
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_priv_30_unknown_and_phone_less_contacts_are_refused(pool: PgPool) {
         let (vault, mut db) = (vault(), pool.acquire().await.expect("connection"));
         let phoneless = stored(&mut db, &vault, None).await;
@@ -160,7 +160,7 @@ mod tests {
         assert_eq!((name.as_deref(), address), (Some("Nobody Example"), None));
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_priv_30_a_stored_contact_gets_both_fields_and_one_row_each(pool: PgPool) {
         let (vault, mut db) = (vault(), pool.acquire().await.expect("connection"));
         let id = stored(&mut db, &vault, Some("928-555-0181")).await;
@@ -183,7 +183,7 @@ mod tests {
         assert_eq!(before, after);
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_priv_30_a_value_copied_to_another_contact_does_not_open(pool: PgPool) {
         let (vault, mut db) = (vault(), pool.acquire().await.expect("connection"));
         let id = stored(&mut db, &vault, Some("928-555-0182")).await;
@@ -211,7 +211,7 @@ mod tests {
         assert!(matches!(read, Err(VaultError::Sealed)));
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_priv_30_the_purge_clears_both_fields(pool: PgPool) {
         let (vault, mut db) = (vault(), pool.acquire().await.expect("connection"));
         let id = stored(&mut db, &vault, Some("928-555-0184")).await;
@@ -224,21 +224,21 @@ mod tests {
         assert_eq!(phone.as_deref(), Some("+19285550184"));
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_priv_30_a_failed_audit_write_leaves_the_row(pool: PgPool) {
         let (vault, mut db) = (vault(), pool.acquire().await.expect("connection"));
         let id = stored(&mut db, &vault, Some("928-555-0185")).await;
         // A role that may update the contact but write no audit row: the migrator role has no
         // grant in the test database but these two (D-3352).
-        sqlx::query!("GRANT USAGE ON SCHEMA privacy TO askhava_migrator")
+        sqlx::query!("GRANT USAGE ON SCHEMA privacy TO laftly_migrator")
             .execute(&mut *db)
             .await
             .expect("usage");
-        sqlx::query!("GRANT SELECT, UPDATE ON privacy.contact TO askhava_migrator")
+        sqlx::query!("GRANT SELECT, UPDATE ON privacy.contact TO laftly_migrator")
             .execute(&mut *db)
             .await
             .expect("grant");
-        sqlx::query!("SET ROLE askhava_migrator")
+        sqlx::query!("SET ROLE laftly_migrator")
             .execute(&mut *db)
             .await
             .expect("role");
@@ -253,7 +253,7 @@ mod tests {
         assert_eq!((name, address), (None, None));
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_priv_30_a_broken_connection_is_a_database_error(pool: PgPool) {
         let (vault, mut db) = (vault(), pool.acquire().await.expect("connection"));
         sqlx::query!("SET default_transaction_read_only = on")

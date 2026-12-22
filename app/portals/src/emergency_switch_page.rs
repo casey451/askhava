@@ -16,11 +16,11 @@
 //! line (D-3239). [`held_back_link`] is the link a held-back sign-up answer shows.
 
 use askama::Template;
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Acting, EMERGENCY_YES_LIFE, SwitchError, SwitchState, after_hours_box, record_alert_answer,
     send_emergency_test, set_after_hours, set_emergency_emails, switch_off_warns, switch_state,
 };
-use askhava_core::api::brand;
+use laftly_core::api::brand;
 use jiff::Timestamp;
 use sqlx::PgConnection;
 

@@ -3,13 +3,13 @@
 //! TD-OPS-41 (the route cases; the counter, bucket and log cases are in
 //! `tests/integration/tests/db_metrics.rs`): in the default build, what `Ci` runs, the route is
 //! 404 under every `APP_ENV`, even with the right bearer, so the release build has no such route.
-//! With the feature (`cargo test -p askhava-security --test perf_db_route --features
-//! askhava-core/test-control`) it answers the numbers-only snapshot with the per-run bearer,
+//! With the feature (`cargo test -p laftly-security --test perf_db_route --features
+//! laftly-core/test-control`) it answers the numbers-only snapshot with the per-run bearer,
 //! 404 without it or with a wrong one, and the router refuses `test` and `live`. As in
 //! `control_router_absent.rs`, the cases for the other build return early, so both commands pass.
 //! Fake values only.
 
-use askhava_core::api::{Settings, TEST_CONTROL_COMPILED, TestControl, TestControlError};
+use laftly_core::api::{Settings, TEST_CONTROL_COMPILED, TestControl, TestControlError};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
@@ -18,9 +18,9 @@ use tower::ServiceExt;
 
 const ROUTE: &str = "/__test/perf/db";
 const TEST_LIST: &str =
-    "twilio:ACtestfake01,stripe:acct_testfake,resend:test.example.com,bucket:askhava-test";
+    "twilio:ACtestfake01,stripe:acct_testfake,resend:test.example.com,bucket:laftly-test";
 const LIVE_LIST: &str =
-    "twilio:AClivefake01,stripe:acct_livefake,resend:mail.example.com,bucket:askhava-live";
+    "twilio:AClivefake01,stripe:acct_livefake,resend:mail.example.com,bucket:laftly-live";
 
 /// A per-run secret built at run time, so no secret-shaped literal sits in the source.
 fn secret() -> String {
@@ -29,20 +29,20 @@ fn secret() -> String {
 
 fn pairs(env: &str) -> Vec<(String, String)> {
     let mut all = vec![
-        ("ASKHAVA_APP_ENV", env.to_owned()),
+        ("LAFTLY_APP_ENV", env.to_owned()),
         (
-            "ASKHAVA_DATABASE_URL",
+            "LAFTLY_DATABASE_URL",
             "postgres://fake@localhost/fake".to_owned(),
         ),
-        ("ASKHAVA_ALLOW_LIST_TEST", TEST_LIST.to_owned()),
-        ("ASKHAVA_TEST_CONTROL_SECRET", secret()),
+        ("LAFTLY_ALLOW_LIST_TEST", TEST_LIST.to_owned()),
+        ("LAFTLY_TEST_CONTROL_SECRET", secret()),
     ];
     if env == "live" {
-        all.push(("ASKHAVA_ALLOW_LIST_LIVE", LIVE_LIST.to_owned()));
-        all.push(("ASKHAVA_TWILIO_ACCOUNT_SID", "AClivefake01".to_owned()));
-        all.push(("ASKHAVA_STRIPE_ACCOUNT_ID", "acct_livefake".to_owned()));
-        all.push(("ASKHAVA_RESEND_DOMAIN", "mail.example.com".to_owned()));
-        all.push(("ASKHAVA_STORAGE_BUCKET", "askhava-live".to_owned()));
+        all.push(("LAFTLY_ALLOW_LIST_LIVE", LIVE_LIST.to_owned()));
+        all.push(("LAFTLY_TWILIO_ACCOUNT_SID", "AClivefake01".to_owned()));
+        all.push(("LAFTLY_STRIPE_ACCOUNT_ID", "acct_livefake".to_owned()));
+        all.push(("LAFTLY_RESEND_DOMAIN", "mail.example.com".to_owned()));
+        all.push(("LAFTLY_STORAGE_BUCKET", "laftly-live".to_owned()));
     }
     all.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
 }
@@ -53,7 +53,7 @@ fn control(env: &str) -> Result<TestControl, TestControlError> {
     TestControl::from_settings(&settings, pairs)
 }
 
-/// The router merged into an empty app, as `askhava_server::build_router` merges it.
+/// The router merged into an empty app, as `laftly_server::build_router` merges it.
 async fn get(control: &TestControl, bearer: Option<&str>) -> (StatusCode, String) {
     let mut request = Request::builder().method("GET").uri(ROUTE);
     if let Some(token) = bearer {

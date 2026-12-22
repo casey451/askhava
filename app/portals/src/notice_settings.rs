@@ -11,7 +11,7 @@
 //! changes go through `businesses::api::request_notice_change` (SEC-038's fresh code).
 
 use askama::Template;
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     ChannelError, NoticeChannel, log_notice_change, returned_line, set_notice_channel,
 };
 use jiff::Timestamp;

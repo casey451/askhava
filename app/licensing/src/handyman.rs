@@ -307,7 +307,7 @@ pub fn check_quote(quote: &QuoteSubmission) -> Result<(), QuoteRefusal> {
 /// D-7416, D-7425: a soft hyphen or invisible space may be inside a word
 /// or between words. Keep the folded and separated readings independent.
 fn readings(text: &str) -> impl Iterator<Item = Vec<String>> {
-    use askhava_core::api::is_invisible;
+    use laftly_core::api::is_invisible;
     let separated = text
         .contains(is_invisible)
         .then(|| words(&text.replace(is_invisible, " ")));
@@ -318,7 +318,7 @@ fn readings(text: &str) -> impl Iterator<Item = Vec<String>> {
 /// A hyphen or any other dash separates words, so "gas-fired" is "gas fired" and "re-roof" is
 /// "re roof", in the request, the candidates and every list alike (AI-012, D-2637, D-7416).
 fn words(text: &str) -> Vec<String> {
-    askhava_core::api::fold_text(text)
+    laftly_core::api::fold_text(text)
         .split(|c: char| !(c.is_alphanumeric() || c == '\''))
         .map(|word| word.trim_matches('\''))
         .filter(|word| !word.is_empty())

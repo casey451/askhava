@@ -1,5 +1,5 @@
 """
-Ask Hava - digital twin.
+Laftly - digital twin.
 Runs the real app logic (app.py) against fake vendors (vendors.py) and simulated people, as if the business were live,
 then checks every rule the business promises (see INVARIANTS) and reports every break with an example.
 
@@ -1050,7 +1050,7 @@ def check(sim):
             bad("texter_never_answered", f"{phone[-4:]} asked for help on day {int(t//DAY)} and heard nothing for 24 hours")
 
     # --- texting compliance (CTIA / 10DLC / TCPA rules as the design applies them)
-    OWN = "askhava.example"
+    OWN = "laftly.example"
     first_to = {}
     for m in sim.sms.log:
         first_to.setdefault(m["to"], m)
@@ -1060,7 +1060,7 @@ def check(sim):
         if re.search(r"save this number|% off|discount|special offer|promo|refer a friend|deal of", m["body"].lower()):
             bad("promotional_content_in_text", f"{m['kind']}: '{m['body'][:50]}'")
     for phone, m in first_to.items():
-        needs = ("ask hava", "stop", "help")
+        needs = ("laftly", "stop", "help")
         if (phone in sim.homeowners or phone in co_phones) and m["kind"] not in ("safety",) and not all(w in m["body"].lower() for w in needs):
             bad("first_text_missing_disclosures", f"first text to {'homeowner' if phone in sim.homeowners else 'contractor'} ({m['kind']}) lacks brand/STOP/HELP")
     texted_us = {frm for frm, b, t, s in sim.sms.inbound_log}
@@ -1071,7 +1071,7 @@ def check(sim):
     for frm, body, t, sid in sim.sms.inbound_log:
         upb = body.strip().upper()
         if upb in ("HELP", "INFO") and not opted_out_before(frm, sid):
-            if not any(m["to"] == frm and t <= m["at"] <= t + 5 and "ask hava" in m["body"].lower() and ("@" in m["body"] or "555" in m["body"]) for m in sim.sms.log):
+            if not any(m["to"] == frm and t <= m["at"] <= t + 5 and "laftly" in m["body"].lower() and ("@" in m["body"] or "555" in m["body"]) for m in sim.sms.log):
                 bad("help_not_answered", f"HELP from ...{frm[-4:]}")
         natural = re.search(r"stop (texting|sending)|please stop", body.lower()) and upb not in ("STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END", "QUIT")
         if natural or upb in ("STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END", "QUIT"):

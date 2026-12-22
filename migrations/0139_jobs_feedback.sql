@@ -1,7 +1,7 @@
 -- jobs (T230): the homeowner's private feedback after Done, its share tick and any removal with its
 -- reason (JOB-017, D-083, D-466, D-492, D-493).
--- jobs.feedback is one row per job: what the homeowner wrote to Ask Hava on the feedback page, the
--- one share box ("Ask Hava may show what I wrote on askhava.com with my first name and town"),
+-- jobs.feedback is one row per job: what the homeowner wrote to Laftly on the feedback page, the
+-- one share box ("Laftly may show what I wrote on laftly.com with my first name and town"),
 -- which starts unticked and is stored as sent, and when it came in. There is no rating or tone
 -- column, so nothing can leave feedback out for being negative. Ticked feedback is shown only while
 -- it has no removal and no author mark: a removal is one of the four JOB-017 reasons, with its time,
@@ -12,7 +12,7 @@
 -- own free text, unscrubbed, so it may hold whatever they typed, contact details included; it is
 -- not yet purged at three years (PRIV-009) or by "Delete my data" (PRIV-011) (D-1821, D-1823).
 -- A trigger keeps a removal and an author mark once set, so no update can quietly put feedback
--- back on askhava.com without an audit row. The table is new and empty.
+-- back on laftly.com without an audit row. The table is new and empty.
 
 CREATE TABLE jobs.feedback (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -30,8 +30,8 @@ CREATE TABLE jobs.feedback (
 
 -- The schema default gives SELECT and INSERT only (0110). Feedback is never deleted and its words
 -- and tick never change; only a removal (set once) and an author mark are written later.
-REVOKE UPDATE, DELETE, TRUNCATE ON jobs.feedback FROM askhava_app;
-GRANT UPDATE (removed_reason, removed_at, author_kind) ON jobs.feedback TO askhava_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON jobs.feedback FROM laftly_app;
+GRANT UPDATE (removed_reason, removed_at, author_kind) ON jobs.feedback TO laftly_app;
 
 -- A removal, once set, never changes or clears; an author mark may be corrected to another kind
 -- (audited by the caller) but never cleared (JOB-017, D-1823).

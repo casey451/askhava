@@ -25,8 +25,8 @@
 //! refunded or disputed while held (OPS-024, FEE-026, D-4419). Releasing
 //! once however often a proof arrives is the release's own record (PICK-022).
 
-use askhava_adapters::api::{PaymentIntent, PaymentsAdapter, VerifiedWebhook, WebhookVendor};
-use askhava_privacy::api::{ReleaseBasis, ReleaseMint, ReleaseProof};
+use laftly_adapters::api::{PaymentIntent, PaymentsAdapter, VerifiedWebhook, WebhookVendor};
+use laftly_privacy::api::{ReleaseBasis, ReleaseMint, ReleaseProof};
 use jiff::Timestamp;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -572,14 +572,14 @@ async fn store_success(
 
 #[cfg(test)]
 mod tests {
-    use askhava_privacy::api::{ReleaseBasis, release_mint};
+    use laftly_privacy::api::{ReleaseBasis, release_mint};
     use sqlx::types::Uuid;
     use sqlx::{PgConnection, PgPool};
 
     use super::{Minter, Releasable, ReleaseError};
 
     /// L-1089: a shared intent changed hands between snapshot and verified success.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn superseded_success_requires_fresh_release_proof(pool: PgPool) {
         let pick = Uuid::from_u128(0x1089);
         sqlx::query!(
@@ -630,7 +630,7 @@ mod tests {
     /// release that waited for an address: the ended intent with no live or succeeded attempt and
     /// the pick's $0 ledger row clear with the no-fee basis; a live attempt, a refund or a dispute
     /// answers `PickEnded` (fake data only).
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn a_zero_fee_pick_with_an_ended_intent_clears_unless_refunded_or_disputed(pool: PgPool) {
         let mut db = pool.acquire().await.expect("connection");
         let picks = [0x754, 0x755, 0x756, 0x757].map(Uuid::from_u128);

@@ -3,7 +3,7 @@
 -- through the masked number) or `email` (an address she shares) and when she decided. The email
 -- itself is sealed only in her vault contact (privacy::api::store_shared_email); this table holds
 -- the choice word and IDs only, never a contact value (PRIV-002). A pick with no row (a text pick)
--- is a masked call. The release reads it as `email_chosen`. Append-only for askhava_app; new and
+-- is a masked call. The release reads it as `email_chosen`. Append-only for laftly_app; new and
 -- empty.
 
 CREATE TABLE picks.contact_choice (
@@ -11,5 +11,5 @@ CREATE TABLE picks.contact_choice (
   choice text NOT NULL CHECK (choice IN ('call', 'email')),
   decided_at timestamptz NOT NULL
 );
-GRANT SELECT, INSERT ON picks.contact_choice TO askhava_app;
-REVOKE UPDATE, DELETE, TRUNCATE ON picks.contact_choice FROM askhava_app;
+GRANT SELECT, INSERT ON picks.contact_choice TO laftly_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON picks.contact_choice FROM laftly_app;

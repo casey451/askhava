@@ -8,13 +8,13 @@
 
 use std::collections::BTreeSet;
 
-use askhava_businesses::api::AccountStatus;
-use askhava_intake::api::{
+use laftly_businesses::api::AccountStatus;
+use laftly_intake::api::{
     Decision, NOT_CERTAIN, Reading, UnsureReach, after_fit, candidates, catalog_version, decide,
     golden_results, golden_rows, keyword_reading, run_golden, run_golden_for, unsure_reach,
 };
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_quotes::api::{CardBusiness, CardJob, OfferTown, OwnerPauses, Pool, Pooled, rules};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_quotes::api::{CardBusiness, CardJob, OfferTown, OwnerPauses, Pool, Pooled, rules};
 use jiff::Timestamp;
 use sqlx::types::Uuid;
 
@@ -118,7 +118,7 @@ fn td_int_22_unsure_job_goes_marked_only_to_a_business_covering_every_candidate(
 
 /// TD-INT-22, OPS-040, D-493: a catalog version is run once and stored; a changed version runs
 /// again; `intake::api` returns the runs with their share.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_a_catalog_version_runs_the_golden_set_once_and_stores_its_share(
     pool: sqlx::PgPool,
 ) {
@@ -155,10 +155,10 @@ async fn td_int_22_a_catalog_version_runs_the_golden_set_once_and_stores_its_sha
 
 /// OPS-040, D-493: the app role may add a golden run but never change or remove one
 /// (`migrations/0083_intake_golden_result.sql`).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn golden_results_are_append_only_for_the_app_role(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("connection");
-    sqlx::query("SET ROLE askhava_app")
+    sqlx::query("SET ROLE laftly_app")
         .execute(&mut *db)
         .await
         .expect("role");

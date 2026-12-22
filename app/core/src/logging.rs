@@ -81,8 +81,8 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for Redacted<T> {
 /// Why logging could not start.
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum LoggingError {
-    /// `ASKHAVA_SENTRY_DSN` does not parse as a DSN (its value is never shown).
-    #[error("setting ASKHAVA_SENTRY_DSN has an invalid value")]
+    /// `LAFTLY_SENTRY_DSN` does not parse as a DSN (its value is never shown).
+    #[error("setting LAFTLY_SENTRY_DSN has an invalid value")]
     InvalidSentryDsn,
     /// Something installed a global subscriber before `init`.
     #[error("a global log subscriber is already installed")]

@@ -13,15 +13,15 @@
 
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
-use askhava_core::api::Claimed;
-use askhava_messaging::api::{
+use laftly_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
+use laftly_core::api::Claimed;
+use laftly_messaging::api::{
     InboundText, Language, NewText, OutboxError, Outcome, ProviderKeyword, Relation,
     SUPPRESSION_RECOVERY_KIND, To, enqueue, on_inbound_text, render, run_suppression_recovery,
     send, send_checked,
 };
-use askhava_ops::api::{Actor, Switch, set_switch};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
+use laftly_ops::api::{Actor, Switch, set_switch};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
@@ -74,7 +74,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x52), &key(0x62), &url).expect("vault")
 }
 
@@ -124,7 +124,7 @@ async fn queue(db: &mut PgConnection, her: Uuid, template: &str, job: u128) -> U
         subject: &[Uuid::from_u128(job)],
         recipient: her,
         relation: Relation::OpenRequest,
-        body: "Ask Hava: fake body",
+        body: "Laftly: fake body",
     };
     enqueue(db, &secret(), &new).await.expect("queued").0
 }
@@ -152,7 +152,7 @@ async fn count(pool: &PgPool, sql: &'static str) -> i64 {
 /// TD-CON-20, CON-035, CON-013, CON-015, CON-030: STOP by text lists the number at once with its
 /// channel and time; nothing goes to it, though the carrier has no block; "yes" re-subscribes
 /// nothing; START does, and texts go again.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_20_stop_lists_the_number_and_nothing_goes_until_start(pool: PgPool) {
     let (vault, carrier) = (vault(), FakeCarrier::default());
     let mut db = pool.acquire().await.expect("connection");
@@ -210,7 +210,7 @@ async fn td_con_20_stop_lists_the_number_and_nothing_goes_until_start(pool: PgPo
 /// exactly one bare CON-009 confirmation from the app within 5 minutes; afterwards nothing goes,
 /// not even the HELP reply (D-5280); a later message sends nothing and an emergency in it raises a
 /// critical alert.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_05_one_confirmation_then_nothing_until_start(pool: PgPool) {
     let (vault, carrier) = (vault(), FakeCarrier::default());
     let mut db = pool.acquire().await.expect("connection");
@@ -273,7 +273,7 @@ async fn td_con_05_one_confirmation_then_nothing_until_start(pool: PgPool) {
 
 /// TD-CON-05, CON-009, CON-013: a confirmation queued for an earlier listing never goes once the
 /// number re-subscribed and opted out again; only the current listing's confirmation does.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_05_only_the_current_listings_confirmation_goes(pool: PgPool) {
     let (vault, carrier) = (vault(), FakeCarrier::default());
     let mut db = pool.acquire().await.expect("connection");
@@ -309,7 +309,7 @@ async fn td_con_05_only_the_current_listings_confirmation_goes(pool: PgPool) {
 
 /// TD-CON-05, CON-009: two opt-outs from one number at once queue one confirmation: the second
 /// waits on the first's uncommitted listing and, finding the number listed, sends none.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_05_two_opt_outs_at_once_queue_one_confirmation(pool: PgPool) {
     let vault = vault();
     let (mut first_db, mut second_db) = (
@@ -347,7 +347,7 @@ async fn td_con_05_two_opt_outs_at_once_queue_one_confirmation(pool: PgPool) {
 /// TD-CON-05, CON-009, CON-030: a confirmation not sent within 5 minutes never goes; a Spanish
 /// phrase is confirmed in Spanish by the app; a Spanish provider word ("parar") gets none from
 /// the app, the provider having replied in Spanish.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_13_spanish_and_late_confirmations(pool: PgPool) {
     let (vault, carrier) = (vault(), FakeCarrier::default());
     let mut db = pool.acquire().await.expect("connection");
@@ -396,7 +396,7 @@ async fn td_con_13_spanish_and_late_confirmations(pool: PgPool) {
 
 /// TD-CON-13, CON-030: while texting is paused an opt-out is recorded at once, the caller is told
 /// to confirm by email, and no confirmation text is queued, so none goes when texting returns.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_13_an_opt_out_while_texting_is_paused_is_never_confirmed_by_text(pool: PgPool) {
     let vault = vault();
     let mut db = pool.acquire().await.expect("connection");
@@ -430,7 +430,7 @@ async fn td_con_13_an_opt_out_while_texting_is_paused_is_never_confirmed_by_text
 
 /// TD-CON-05, CON-014: a send the carrier refuses with 21610 lists the number, blocks the row and
 /// is never retried, by the checked send or the raw outbox send.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_05_a_21610_refusal_is_never_retried(pool: PgPool) {
     let vault = vault();
     let carrier = FakeCarrier {
@@ -464,7 +464,7 @@ async fn td_con_05_a_21610_refusal_is_never_retried(pool: PgPool) {
 
 /// TD-CON-05: stop the first worker at the carrier event insert, after the refusal but
 /// before it can commit suppression. A second worker must see a row it cannot claim.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_05_no_claim_while_21610_is_being_recorded(pool: PgPool) {
     let vault = vault();
     let carrier = FakeCarrier {
@@ -567,12 +567,12 @@ async fn assert_carrier_alert(pool: &PgPool, recovery_available: bool) {
     assert_eq!(count(pool, alerts).await, i64::from(!recovery_available));
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_05_21610_persistence_failure_is_not_retryable(pool: PgPool) {
     fail_carrier_event(&pool, false).await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_05_21610_deferred_suppression_recovers_once(pool: PgPool) {
     let her = fail_carrier_event(&pool, true).await;
     assert_eq!(
@@ -613,7 +613,7 @@ async fn td_con_05_21610_deferred_suppression_recovers_once(pool: PgPool) {
     assert_eq!(carrier.calls(), 0);
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_05_ordinary_refusal_remains_retryable(pool: PgPool) {
     let vault = vault();
     let mut db = pool.acquire().await.expect("connection");
@@ -633,7 +633,7 @@ async fn td_con_05_ordinary_refusal_remains_retryable(pool: PgPool) {
 /// L-2506: isolate event failure while help intake still works. An unavailable
 /// recovery store must not change the public receipt or leak the phone.
 async fn fail_help_event(pool: &PgPool, phone: &str, recovery: bool) {
-    use askhava_portals::api::{HelpFormScreen, help_form_page, send_help_form};
+    use laftly_portals::api::{HelpFormScreen, help_form_page, send_help_form};
     let mut db = pool.acquire().await.expect("connection");
     let mut lock = pool.begin().await.expect("begin");
     sqlx::query("LOCK TABLE messaging.optout_event IN SHARE MODE")
@@ -662,7 +662,7 @@ async fn fail_help_event(pool: &PgPool, phone: &str, recovery: bool) {
     let page = help_form_page(result.expect("receipt")).expect("page");
     assert!(page.contains("received your request") && page.contains("reply STOP"));
     assert!(!page.contains("stopped texting") && !page.contains(phone));
-    let requests = askhava_ops::api::open_help_requests(&mut db)
+    let requests = laftly_ops::api::open_help_requests(&mut db)
         .await
         .expect("requests");
     assert_eq!(requests.len(), 1);
@@ -690,7 +690,7 @@ async fn help_recovery(pool: &PgPool) -> Claimed {
     }
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn help_opt_out_replays_once_and_respects_start(pool: PgPool) {
     let (vault, carrier) = (vault(), FakeCarrier::default());
     let mut db = pool.acquire().await.expect("db");
@@ -727,7 +727,7 @@ async fn help_opt_out_replays_once_and_respects_start(pool: PgPool) {
     );
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn start_before_help_recovery_lifts_pending_hold(pool: PgPool) {
     let (vault, carrier) = (vault(), FakeCarrier::default());
     let mut db = pool.acquire().await.expect("db");
@@ -757,7 +757,7 @@ async fn start_before_help_recovery_lifts_pending_hold(pool: PgPool) {
     );
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn help_opt_out_escalates_double_failure(pool: PgPool) {
     fail_help_event(&pool, "+19285550142", false).await;
     let alerts = "SELECT count(*) FROM ops.alert WHERE kind='portals.help_opt_out_failed' AND subject_id IS NULL";
@@ -766,7 +766,7 @@ async fn help_opt_out_escalates_double_failure(pool: PgPool) {
 
 /// CON-022: if START committed between the failed write and the durable handoff,
 /// preserve the original request in history without blocking any more messages.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn start_before_defer_keeps_opt_out_evidence_only(pool: PgPool) {
     let (vault, carrier) = (vault(), FakeCarrier::default());
     let mut db = pool.acquire().await.expect("db");
@@ -774,11 +774,11 @@ async fn start_before_defer_keeps_opt_out_evidence_only(pool: PgPool) {
     let her = contact(&mut db, &vault, phone).await;
     // START records a change only for an already listed number.
     let source = (
-        askhava_messaging::api::RevokeChannel::Portal,
+        laftly_messaging::api::RevokeChannel::Portal,
         "portal:switch",
     );
     assert!(
-        askhava_messaging::api::suppress(&mut db, &vault, phone, source, at(-60))
+        laftly_messaging::api::suppress(&mut db, &vault, phone, source, at(-60))
             .await
             .expect("prior portal opt-out")
     );
@@ -808,7 +808,7 @@ async fn start_before_defer_keeps_opt_out_evidence_only(pool: PgPool) {
 
 /// L-2280, CON-010, CON-035: a time slot alone leaves the conversation open,
 /// an explicit revocation lists the number and a slot request cannot lift it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_05_slot_request_keeps_the_current_suppression_state(pool: PgPool) {
     let vault = vault();
     let mut db = pool.acquire().await.expect("connection");

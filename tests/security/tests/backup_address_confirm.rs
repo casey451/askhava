@@ -4,7 +4,7 @@
 //! as a member (D-3174); and `notice_addresses` lists each mailbox once (TD-BIZ-44: BIZ-043;
 //! T322, D-2209). All IDs are fake.
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Acting, EmailCheckError, NoticePurpose, Roles, TeamError, add_member, add_owner,
     confirm_backup, create, notice_addresses, record_step_up, remove_backup, remove_member,
     request_backup,
@@ -68,7 +68,7 @@ async fn add(db: &mut PgConnection, by: Acting, mailbox: Uuid, t: i64) {
 /// TD-BIZ-44 (BIZ-043): a mailbox that became a member's main address between the backup request
 /// and its confirmation is refused at confirmation with the right code; nothing is verified,
 /// logged or told, and no notice lists it twice.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_44_a_new_main_address_is_refused_at_confirmation(pool: PgPool) {
     let (s, mut db) = (secret(), pool.acquire().await.expect("db"));
     let [owner, _] = team(&mut db).await;
@@ -95,7 +95,7 @@ async fn td_biz_44_a_new_main_address_is_refused_at_confirmation(pool: PgPool) {
 /// TD-BIZ-44 (BIZ-043, D-3174): adding a member whose mailbox is another person's verified backup
 /// is refused and changes nothing; once that backup is removed (or its person is no longer a
 /// member) the same mailbox may be added.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_44_a_verified_backup_cannot_become_a_member(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let [owner, billing] = team(&mut db).await;
@@ -135,7 +135,7 @@ async fn td_biz_44_a_verified_backup_cannot_become_a_member(pool: PgPool) {
 }
 
 /// TD-BIZ-44 (BIZ-043): two people with the same verified backup put it on a notice once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_44_notice_addresses_lists_each_mailbox_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let [owner, billing] = team(&mut db).await;

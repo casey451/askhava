@@ -5,15 +5,15 @@
 //!
 //! Every job number, price, ID and date is fake.
 
-use askhava_core::api::brand;
-use askhava_payments::api::{FeeError, FeeJob, PeriodJob, RecurringCap, Service, Tier, VisitTier};
-use askhava_portals::api::{
+use laftly_core::api::brand;
+use laftly_payments::api::{FeeError, FeeJob, PeriodJob, RecurringCap, Service, Tier, VisitTier};
+use laftly_portals::api::{
     ActionFacts, ActionKind, ChargeAsked, FactProblem, FactsForm, HELP_REQUEST_KIND,
     MAX_EMAIL_REPLY_BYTES, OPEN_IN_BROWSER_LINE, QuoteFormFacts, action_email_text, action_page,
     ask_about_charge, busy_days, busy_until_line, charge_answer, email_reply, fee_lines,
     parse_facts, prefill, quote_form_page, quote_minutes,
 };
-use askhava_quotes::api::{
+use laftly_quotes::api::{
     DayPart, Parts, Period, Permit, Price, QuoteFacts, Spanish, TripFee, record_quote_minutes,
 };
 use jiff::Timestamp;
@@ -450,9 +450,9 @@ fn l0180_an_oversized_email_reply_is_not_tokenized() {
 
 #[test]
 fn td_sec_09_action_emails_carry_the_open_in_browser_line_and_name_the_job() {
-    let link = "https://askhava.com/b/a/confirm/00000000-0000-0000-0000-000000001042/abc";
+    let link = "https://laftly.com/b/a/confirm/00000000-0000-0000-0000-000000001042/abc";
     let text = action_email_text(ActionKind::Confirm, "1042", link);
-    assert!(text.starts_with("Confirm job 1042: https://askhava.com/"));
+    assert!(text.starts_with("Confirm job 1042: https://laftly.com/"));
     assert!(text.contains(OPEN_IN_BROWSER_LINE), "D-333");
     assert!(!text.to_lowercase().contains("click here"));
     assert!(text.len() < 100 * 1024);
@@ -470,9 +470,9 @@ fn td_sec_09_action_emails_carry_the_open_in_browser_line_and_name_the_job() {
 
 #[test]
 fn td_biz_15_ask_about_a_charge_answers_with_the_charge_details() {
-    let answer = charge_answer("1042", Tier::Medium, "https://askhava.com/b/why/fake");
+    let answer = charge_answer("1042", Tier::Medium, "https://laftly.com/b/why/fake");
     assert!(answer.contains("$75 for job 1042, the introduction fee for a medium job."));
-    assert!(answer.contains("https://askhava.com/b/why/fake"));
+    assert!(answer.contains("https://laftly.com/b/why/fake"));
     assert!(answer.ends_with(
         &brand()
             .fill("The {brand} owner gets charge questions right away and usually replies within 2 days.", false)
@@ -488,7 +488,7 @@ fn td_biz_15_ask_about_a_charge_answers_with_the_charge_details() {
     );
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_15_ask_about_a_charge_enqueues_ids_only(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let asked = ChargeAsked {
@@ -508,7 +508,7 @@ async fn td_biz_15_ask_about_a_charge_enqueues_ids_only(pool: PgPool) {
     assert_eq!(keys, ["business", "charge", "job"], "IDs only");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_37_minutes_this_quote_took_is_stored_for_the_scorecard(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (job, business) = (Uuid::from_u128(0x1042), Uuid::from_u128(0xb1));

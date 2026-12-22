@@ -1,4 +1,4 @@
-# `askhava-intake` file map
+# `laftly-intake` file map
 
 Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
 
@@ -8,7 +8,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/age_purge.rs`: Sender-wide age-stop job links and under-13 purge.
 - `src/age_school.rs`: The school and grade half of the INT-038 age check.
 - `src/ai_on.rs`: Whether the AI-008 switch lets the AI run now, for the pages that describe it.
-- `src/api.rs`: The public face of `askhava-intake`: everything other crates may call.
+- `src/api.rs`: The public face of `laftly-intake`: everything other crates may call.
 - `src/cards_out.rs`: The card sender: every approved or released job card goes out once.
 - `src/check_in_replies.rs`: A homeowner's answer to a Connected job's check-in, dispatched from `receive_reply` inside the delivery's transaction.
 - `src/closing.rs`: Closing a job at the homeowner's word.
@@ -25,7 +25,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/job_consent.rs`: Whether a job's homeowner may be texted about it.
 - `src/job_language.rs`: The language a homeowner page or text about a job is shown in.
 - `src/job_texts.rs`: The sender of the homeowner texts a job event asks for: the `jobs.homeowner_text` handler.
-- `src/lib.rs`: Intake (`askhava-intake`, layer 7): inbound requests, conversation state and homeowner consent (docs/architecture.md section 3).
+- `src/lib.rs`: Intake (`laftly-intake`, layer 7): inbound requests, conversation state and homeowner consent (docs/architecture.md section 3).
 - `src/limits.rs`: Rate limits on new requests, and the shared limit check every module's limits run through.
 - `src/matching.rs`: The keyword second opinion, the numbered trade question and its word answers.
 - `src/models.rs`: Row types and queries of the `intake` schema.

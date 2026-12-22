@@ -1,4 +1,4 @@
-//! The fake-data fixture crate (`askhava-fixtures`; PRIV-019, D-109).
+//! The fake-data fixture crate (`laftly-fixtures`; PRIV-019, D-109).
 //!
 //! The one place code and tests get personal-looking data. Every value is
 //! fake by construction: names from a fixed fake list, phones in the

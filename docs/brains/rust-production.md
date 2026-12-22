@@ -30,7 +30,7 @@ Every source, with who the author is and what it backs, is listed once in sectio
 
 **R8. SQL is literal and compile-checked.** Only `query!`/`query_as!`/`query_scalar!` with literal SQL; builds run `SQLX_OFFLINE=true` on the committed `.sqlx/`; `cargo sqlx prepare --check` "exits with a nonzero exit status if the data in `.sqlx` is out of date"; test queries need `-- --all-targets --all-features` after the `--` (sqlx-cli docs). Every query names only its own schema. Serves SEC-029, Arch 4 rule 3, D-481.
 
-**R9. Every database test gets a fresh database.** `#[sqlx::test(migrator = ...)]` "runs each test on its own database" with migrations applied (sqlx `attr.test` docs, via Exein's write-up https://blog.exein.io/sqlx_testing-blog-post-by-bogdan/). Append-only tests `SET ROLE askhava_app` so the grant is exercised (D-481). Serves D-092, D-481, test-design isolation.
+**R9. Every database test gets a fresh database.** `#[sqlx::test(migrator = ...)]` "runs each test on its own database" with migrations applied (sqlx `attr.test` docs, via Exein's write-up https://blog.exein.io/sqlx_testing-blog-post-by-bogdan/). Append-only tests `SET ROLE laftly_app` so the grant is exercised (D-481). Serves D-092, D-481, test-design isolation.
 
 **R10. Never block the runtime.** Keep "no more than 10 to 100 microseconds between each `.await`"; blocking I/O goes to `tokio::task::spawn_blocking`; heavy CPU (argon2 hashing, image re-encode) goes to `spawn_blocking` or a dedicated thread (Ryhl). Serves OPS-007 (`/healthz` must answer), PRIV-014/PRIV-025 image work.
 
@@ -162,10 +162,10 @@ let row = sqlx::query!(
 ```
 `timestamptz` columns map to `jiff_sqlx::Timestamp` wrappers with `.to_jiff()` (jiff-sqlx docs); in `query!` use the type override `"run_at: jiff_sqlx::Timestamp"` [inferred: override syntax is from sqlx `query!` docs, not fetched]. After changing SQL: `cargo sqlx prepare --workspace --check -- --all-targets --all-features` (Arch 2).
 ```rust
-#[sqlx::test(migrator = "askhava_core::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::MIGRATOR")]
 async fn app_role_cannot_update_ledger(pool: PgPool) {
     let mut c = pool.acquire().await.unwrap();
-    sqlx::query!("SET ROLE askhava_app").execute(&mut *c).await.unwrap();
+    sqlx::query!("SET ROLE laftly_app").execute(&mut *c).await.unwrap();
     let r = sqlx::query!("UPDATE payments.ledger_entry SET amount_cents = 0").execute(&mut *c).await;
     assert!(r.is_err()); // D-092
 }
@@ -263,7 +263,7 @@ Each case needs a matching `.stderr`; `TRYBUILD=overwrite` rewrites them, so rea
 6. No contact value or secret can reach `Debug`, `Display`, a log field, a span or Sentry (R6, PRIV-016, PRIV-017).
 7. Proof and mint types: private fields, no `Clone`, compile-fail case present and run in a crate with no feature (R7, SEC-030, SEC-046).
 8. Every query is a literal macro, names only its own schema, and `.sqlx/` was regenerated with `--check` passing (R8).
-9. Database tests use `#[sqlx::test(migrator = ...)]`; append-only tests `SET ROLE askhava_app` (R9).
+9. Database tests use `#[sqlx::test(migrator = ...)]`; append-only tests `SET ROLE laftly_app` (R9).
 10. No blocking call or heavy CPU on the runtime (R10).
 11. State change, audit row and `core.task` insert commit in one transaction; no vendor call inside it (R11, JOB-005).
 12. Status updates use "only if still in the expected status" and handle "moved on" (JOB-004).

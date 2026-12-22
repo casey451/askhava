@@ -1,15 +1,15 @@
 [package]
-name = "askhava-privacy"
-description = "Ask Hava privacy: the encrypted contact vault, its blind index, audited plaintext reads and the release and session capabilities (PRIV-001 to PRIV-004, PRIV-024, SEC-030, SEC-046, SEC-047)"
+name = "laftly-privacy"
+description = "Laftly privacy: the encrypted contact vault, its blind index, audited plaintext reads and the release and session capabilities (PRIV-001 to PRIV-004, PRIV-024, SEC-030, SEC-046, SEC-047)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
-askhava-adapters = { workspace = true }
-askhava-core = { workspace = true }
-askhava-ops = { workspace = true }
+laftly-adapters = { workspace = true }
+laftly-core = { workspace = true }
+laftly-ops = { workspace = true }
 aes-gcm = { workspace = true }
 base64 = { workspace = true }
 hmac = { workspace = true }

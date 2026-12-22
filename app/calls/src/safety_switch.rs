@@ -13,7 +13,7 @@
 //! A request for the state already in force stores nothing. The owner portal (`portals`) asks
 //! for the SEC-043 fresh factor before calling either.
 
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff_sqlx::ToSqlx;

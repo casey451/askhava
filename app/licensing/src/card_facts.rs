@@ -18,8 +18,8 @@
 //! column or writer. Licensing never calls `businesses`, so the handyman tick and the insurance
 //! answer of [`NoLicenseFacts`] are left `false` and `None` for `portals::quote_cards` to fill.
 
-use askhava_catalog::api::category;
-use askhava_core::api::arizona_time;
+use laftly_catalog::api::category;
+use laftly_core::api::arizona_time;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 use thiserror::Error;

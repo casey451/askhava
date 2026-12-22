@@ -89,12 +89,12 @@
 
 use std::collections::BTreeMap;
 
-use askhava_catalog::api::category;
-use askhava_core::api::{Claimed, HandlerError, NewTask, arizona, enqueue as enqueue_task};
-use askhava_jobs::api::{JobStatus, create, current, job_number};
-use askhava_messaging::api::Language;
-use askhava_ops::api::Actor;
-use askhava_quotes::api::{
+use laftly_catalog::api::category;
+use laftly_core::api::{Claimed, HandlerError, NewTask, arizona, enqueue as enqueue_task};
+use laftly_jobs::api::{JobStatus, create, current, job_number};
+use laftly_messaging::api::Language;
+use laftly_ops::api::Actor;
+use laftly_quotes::api::{
     CardFacts, CardParts, Danger, Place as Site, Timing, card_pool, description, pair_coverage,
     purge_job_text,
 };
@@ -105,9 +105,9 @@ use serde_json::json;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
 
-use askhava_messaging::api::render;
+use laftly_messaging::api::render;
 
-use askhava_quotes::api::Coverage;
+use laftly_quotes::api::Coverage;
 
 use crate::consent_guard::{TextKind, may_queue};
 use crate::conversation::{ADDRESS_CONTACT, name_address_open, queue_text};
@@ -936,7 +936,7 @@ pub(crate) async fn ai_answer(
 /// The step functions' errors, [`IntakeError::Vault`] or [`IntakeError::Database`].
 pub(crate) async fn ai_page_answer(
     tx: &mut PgConnection,
-    (session, vault): (Uuid, &askhava_privacy::api::Vault),
+    (session, vault): (Uuid, &laftly_privacy::api::Vault),
     msg: &TextIn<'_>,
     conversation: Uuid,
     settings: Settings,
@@ -1443,7 +1443,7 @@ async fn linked_live_trade(
     conversation: Uuid,
     job: Uuid,
 ) -> Result<Option<String>, IntakeError> {
-    let row = askhava_jobs::api::current(tx, job).await;
+    let row = laftly_jobs::api::current(tx, job).await;
     // Only Intake has the arrow to Closed early (JOB-002), so this reads "still in Intake".
     if !row
         .map_err(|_| IntakeError::Job)?
@@ -1523,7 +1523,7 @@ async fn emergency_after_address(
         return Ok(Vec::new());
     }
     let settings = Settings {
-        spanish_conversations_on: askhava_messaging::api::spanish_switch(tx)
+        spanish_conversations_on: laftly_messaging::api::spanish_switch(tx)
             .await
             .map_err(|_| IntakeError::Database)?
             .is_on(),
@@ -1587,7 +1587,7 @@ async fn show_regular_card(
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PageCard {
     /// Card revision committed; not yet shown. The job is for the internal T860 handoff.
-    Built(Uuid, askhava_quotes::api::JobCard),
+    Built(Uuid, laftly_quotes::api::JobCard),
     /// The shared routing refusal's reply.
     Replies(Vec<PageReply>),
     /// No regular card is due, or a 911 hold waits for SAFE (INT-004; the page leads with it).
@@ -3448,7 +3448,7 @@ async fn timer_next(
         return Ok(());
     };
     let candidates = facts(trade, &final_pairs(tx, conversation, trade).await?).candidates;
-    let switch = askhava_messaging::api::spanish_switch(tx).await;
+    let switch = laftly_messaging::api::spanish_switch(tx).await;
     let spanish_on = switch.map_err(|_| IntakeError::Database)?.is_on();
     let spanish = spanish_on && request_language(tx, conversation).await? == Language::Es;
     let bank = (trade.as_str(), &candidates[..], (false, spanish));
@@ -3557,7 +3557,7 @@ mod tests {
     //! refuses (no consent record; `reply_step`'s own guard keeps the route from reaching it, so
     //! the case calls it directly). Fake data only.
 
-    use askhava_ops::api::{alert_open, audited};
+    use laftly_ops::api::{alert_open, audited};
     use secrecy::SecretString;
     use sqlx::types::Uuid;
 
@@ -3583,9 +3583,9 @@ mod tests {
 
     /// L-1786, D-4618: catalog-only fallback labels decode in stored order, licensed-only labels
     /// stay, and each distinct fallback trade reads the catalog once.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn decode_pairs_reads_catalog_labels_once_per_fallback_trade(mut db: Db) {
-        askhava_catalog::api::load_embedded(&mut db)
+        laftly_catalog::api::load_embedded(&mut db)
             .await
             .expect("catalog");
         let compiled_in = [
@@ -3630,7 +3630,7 @@ mod tests {
     }
 
     /// Same-clock replacements do not resurrect another job's old or boundary candidates.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn scoped_replacements_at_same_time(mut db: Db) {
         let secret = SecretString::from("test-only-id-secret-not-a-real-key".to_owned());
         let msg = text(1, "my furnace");
@@ -3700,7 +3700,7 @@ mod tests {
 
     /// A refused INT-004 text never rolls the hold back: no text, the hold stamped 'none', its
     /// audit row and the High call-back alert on her contact.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn a_refused_smell_text_still_holds(mut db: Db) {
         let secret = SecretString::from("test-only-id-secret-not-a-real-key".to_owned());
         let opened = on_text(
@@ -3724,7 +3724,7 @@ mod tests {
         .expect("events");
         assert_eq!(got, [Some("gas:none".to_owned())]);
         let her = ("privacy.contact", Uuid::from_u128(0x0873_0001));
-        let alert = askhava_messaging::api::CALL_BACK_ALERT;
+        let alert = laftly_messaging::api::CALL_BACK_ALERT;
         assert!(alert_open(&mut db, alert, her).await.expect("alert"));
         let matched = ("intake.conversation", id);
         let audit = audited(&mut db, "intake.emergency_matched", matched).await;

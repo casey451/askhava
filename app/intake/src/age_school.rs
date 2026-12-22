@@ -14,7 +14,7 @@
 
 use crate::age::{AgeStop, HEDGES, gerund};
 use crate::rules::fold;
-use askhava_privacy::api::REMOVED;
+use laftly_privacy::api::REMOVED;
 
 /// One scrubbed word as the grammar reads it.
 struct Word {

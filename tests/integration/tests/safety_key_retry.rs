@@ -9,16 +9,16 @@
 
 use std::sync::Arc;
 
-use askhava_calls::api::{
+use laftly_calls::api::{
     SAFETY_KEY_LOST_ALERT, SAFETY_KEY_PATH, SAFETY_KEY_RETRY_ATTEMPTS, SAFETY_KEY_RETRY_KIND,
     SafetyCall, hangup_twiml, queue_safety_key_retry, recover_safety_key_alerts,
     run_safety_key_retry,
 };
-use askhava_core::api::{Claimed, Environment, Lease, ManualClock, Outcome, WorkerId, claim, fail};
-use askhava_intake::api::rules::Settings as IntakeSettings;
-use askhava_integration::log_capture;
-use askhava_ops::api::{NewAlert, Severity, raise_alert};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
+use laftly_core::api::{Claimed, Environment, Lease, ManualClock, Outcome, WorkerId, claim, fail};
+use laftly_intake::api::rules::Settings as IntakeSettings;
+use laftly_integration::log_capture;
+use laftly_ops::api::{NewAlert, Severity, raise_alert};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use axum::body::Body;
 use axum::http::Request;
 use base64::Engine as _;
@@ -59,7 +59,7 @@ fn ts() -> Timestamp {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x53), &key(0x63), &url).expect("vault")
 }
 
@@ -197,7 +197,7 @@ async fn retry(pool: &PgPool, payload: &Value, attempts: i32) -> bool {
 /// and answered with a hang-up; the last failed retry raises one High alert; once the database
 /// works the retry lists her number, and a second run changes nothing. No log line holds her
 /// phone. Fails on `main`, where the key is only logged.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_nine_lost_to_a_database_error_is_queued_and_taken(pool: PgPool) {
     let lines = log_capture::start();
     let call = emergency(&pool).await;
@@ -238,7 +238,7 @@ async fn a_nine_lost_to_a_database_error_is_queued_and_taken(pool: PgPool) {
 }
 
 /// CON-035: a key whose step succeeds lists her number and queues nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_key_taken_at_once_queues_nothing(pool: PgPool) {
     let call = emergency(&pool).await;
     let answer = post(&hooks(&pool), &key_url(&call), &[CALL_SID, ("Digits", "9")]).await;
@@ -249,7 +249,7 @@ async fn a_key_taken_at_once_queues_nothing(pool: PgPool) {
 
 /// D-4064: a redirected post carries `Digits` and `attempt` only in the query; the route strips
 /// them before `SafetyCall::from_query` and lists her number. Fails on `main`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_redirected_nine_in_the_query_is_taken(pool: PgPool) {
     let call = emergency(&pool).await;
     let url = format!("{}&Digits=9&attempt=1", key_url(&call));
@@ -260,7 +260,7 @@ async fn a_redirected_nine_in_the_query_is_taken(pool: PgPool) {
 
 /// D-4051: when the step and the queue both fail (a closed pool) the answer is a POST redirect
 /// back to the key route carrying the key, at most `KEY_ATTEMPTS` times, then the STOP line.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_double_failure_redirects_at_most_three_times(pool: PgPool) {
     let call = emergency(&pool).await;
     let closed = PgPoolOptions::new().connect_lazy_with((*pool.connect_options()).clone());
@@ -292,7 +292,7 @@ fn redirect_url(answer: &str) -> String {
 
 /// L-1580: recover both keypad symbols through a signed redirect. A duplicate
 /// callback must not audit the key again, and neither symbol opts the caller out.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn redirected_symbols_keep_their_named_key(pool: PgPool) {
     let mut call = emergency(&pool).await;
     let closed = PgPoolOptions::new().connect_lazy_with((*pool.connect_options()).clone());
@@ -342,7 +342,7 @@ async fn fail_key_and_queue(pool: &PgPool) {
 }
 
 /// L-1580: repeated storage failures exhaust the same bound as a numeric key.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn failed_star_reaches_the_spoken_fallback_and_alert(pool: PgPool) {
     let call = emergency(&pool).await;
     fail_key_and_queue(&pool).await;
@@ -364,7 +364,7 @@ async fn failed_star_reaches_the_spoken_fallback_and_alert(pool: PgPool) {
 }
 
 /// PRIV-016: on a failed audit, unexpected input must not reach a URL or the queue.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn failed_non_key_is_not_echoed_or_queued(pool: PgPool) {
     let call = emergency(&pool).await;
     fail_key_and_queue(&pool).await;
@@ -456,7 +456,7 @@ async fn check_recovery(pool: &PgPool, call: &SafetyCall) {
 }
 
 /// CON-035, OPS-004: losing checkout before the last alert is recoverable.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn recover_lost_key_after_failed_checkout(pool: PgPool) {
     let call = emergency(&pool).await;
     let closed = PgPoolOptions::new().connect_lazy_with((*pool.connect_options()).clone());
@@ -466,7 +466,7 @@ async fn recover_lost_key_after_failed_checkout(pool: PgPool) {
 }
 
 /// A rejected insert on the last attempt and again during recovery leaves the alert pending.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn recover_lost_key_after_failed_alert(pool: PgPool) {
     let call = emergency(&pool).await;
     break_suppression(&pool, true).await;
@@ -490,7 +490,7 @@ async fn recover_lost_key_after_failed_alert(pool: PgPool) {
 }
 
 /// L-2415: a worker that dies after taking the key leaves a dead task but no lost key.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn expired_lease_after_taken_key_needs_no_lost_alert(pool: PgPool) {
     let call = emergency(&pool).await;
     let (_, task) = last_key_attempt(&pool, &call).await;
@@ -500,7 +500,7 @@ async fn expired_lease_after_taken_key_needs_no_lost_alert(pool: PgPool) {
         .expect("key committed");
     assert_eq!(listed(&pool).await, 1);
     let later = ts() + jiff::SignedDuration::from_mins(5);
-    let reaped = askhava_core::api::reap_expired(&pool, later)
+    let reaped = laftly_core::api::reap_expired(&pool, later)
         .await
         .expect("expire");
     assert_eq!(reaped, 1);
@@ -546,7 +546,7 @@ async fn hold_key_mark(
     pool: &PgPool,
     call: &SafetyCall,
 ) -> sqlx::Transaction<'static, sqlx::Postgres> {
-    use askhava_calls::api::SAFETY_KEY_TAKEN_ACTION;
+    use laftly_calls::api::SAFETY_KEY_TAKEN_ACTION;
 
     let mut tx = pool.begin().await.expect("lock");
     // Same lock namespace and key as ops::api::audit_once.
@@ -562,7 +562,7 @@ async fn hold_key_mark(
 }
 
 async fn assert_key_audits(pool: &PgPool, call: &SafetyCall, action: &str, expected: i64) {
-    use askhava_calls::api::SAFETY_KEY_TAKEN_ACTION;
+    use laftly_calls::api::SAFETY_KEY_TAKEN_ACTION;
 
     for (id, name) in [
         (call.alert, SAFETY_KEY_TAKEN_ACTION),
@@ -600,15 +600,15 @@ async fn simultaneous_keys(pool: &PgPool, digits: &str, action: &str) {
     assert_key_audits(pool, &call, action, 1).await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn callback_and_retry_take_an_ordinary_key_once(pool: PgPool) {
-    simultaneous_keys(&pool, "2", askhava_calls::api::SAFETY_KEY_ACTION).await;
+    simultaneous_keys(&pool, "2", laftly_calls::api::SAFETY_KEY_ACTION).await;
     assert_eq!(listed(&pool).await, 0);
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn callback_and_retry_take_a_nine_once(pool: PgPool) {
-    simultaneous_keys(&pool, "9", askhava_calls::api::SAFETY_STOP_ACTION).await;
+    simultaneous_keys(&pool, "9", laftly_calls::api::SAFETY_STOP_ACTION).await;
     assert_eq!(listed(&pool).await, 1);
     assert_eq!(
         count(&pool, "SELECT count(*) FROM messaging.optout_event").await,
@@ -618,7 +618,7 @@ async fn callback_and_retry_take_a_nine_once(pool: PgPool) {
 
 /// A failed audit after the suppression insert rolls back the mark and the
 /// opt-out event. The queued retry can then take the key exactly once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn failed_key_audit_allows_a_clean_retry(pool: PgPool) {
     let call = emergency(&pool).await;
     sqlx::query(
@@ -691,15 +691,15 @@ async fn failed_mark_then_overlapping_retries(
     );
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn failed_mark_then_retries_apply_nine_once(pool: PgPool) {
-    failed_mark_then_overlapping_retries(&pool, "9", askhava_calls::api::SAFETY_STOP_ACTION, 1)
+    failed_mark_then_overlapping_retries(&pool, "9", laftly_calls::api::SAFETY_STOP_ACTION, 1)
         .await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn failed_mark_then_retries_apply_ordinary_key_once(pool: PgPool) {
-    failed_mark_then_overlapping_retries(&pool, "2", askhava_calls::api::SAFETY_KEY_ACTION, 0)
+    failed_mark_then_overlapping_retries(&pool, "2", laftly_calls::api::SAFETY_KEY_ACTION, 0)
         .await;
 }
 
@@ -721,13 +721,13 @@ async fn assert_stop_receipt(pool: &PgPool, call: &SafetyCall, applied: i64) {
             "key_9".to_owned()
         )]
     );
-    assert_key_audits(pool, call, askhava_calls::api::SAFETY_STOP_ACTION, applied).await;
+    assert_key_audits(pool, call, laftly_calls::api::SAFETY_STOP_ACTION, applied).await;
     assert_eq!(listed(pool).await, applied);
     let events = "SELECT count(*) FROM messaging.optout_event";
     assert_eq!(count(pool, events).await, applied);
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn stop_receipt_survives_exhaustion_and_recovery(pool: PgPool) {
     let call = emergency(&pool).await;
     break_suppression(&pool, true).await;
@@ -749,18 +749,18 @@ async fn stop_receipt_survives_exhaustion_and_recovery(pool: PgPool) {
     assert_stop_receipt(&pool, &call, 1).await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn stop_receipt_precedes_the_phone_lookup(pool: PgPool) {
     let mut call = emergency(&pool).await;
     call.contact = Uuid::new_v4();
     let mut db = pool.acquire().await.expect("db");
-    let result = askhava_calls::api::safety_key_once(&mut db, &vault(), &call, "9", ts()).await;
+    let result = laftly_calls::api::safety_key_once(&mut db, &vault(), &call, "9", ts()).await;
     assert!(result.is_err());
     assert_stop_receipt(&pool, &call, 0).await;
 }
 
 /// A receipt-only outage must never delay an otherwise deliverable opt-out.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn stop_receipt_outage_does_not_block_revocation(pool: PgPool) {
     let call = emergency(&pool).await;
     sqlx::query(
@@ -773,6 +773,6 @@ async fn stop_receipt_outage_does_not_block_revocation(pool: PgPool) {
     let answer = post(&hooks(&pool), &key_url(&call), &[CALL_SID, ("Digits", "9")]).await;
     assert_eq!(answer, hangup_twiml());
     assert_eq!(listed(&pool).await, 1);
-    assert_key_audits(&pool, &call, askhava_calls::api::SAFETY_STOP_ACTION, 1).await;
+    assert_key_audits(&pool, &call, laftly_calls::api::SAFETY_STOP_ACTION, 1).await;
     assert!(queued(&pool).await.is_empty());
 }

@@ -1,6 +1,6 @@
-# Ask Hava trade knowledge file: generator_ev
+# Laftly trade knowledge file: generator_ev
 # Schema: foundation/schema.yaml (v2). Items marked [judgment] are not from a cited source;
-# [unverified] = could not confirm in an official source. Ask Hava never diagnoses, prices, recommends or supervises work.
+# [unverified] = could not confirm in an official source. Laftly never diagnoses, prices, recommends or supervises work.
 trade: generator_ev
 display_name: Generators and EV chargers
 summary: Standby (whole-home) generators, transfer switches and inlets for portable generators, generator service,
@@ -376,7 +376,7 @@ handyman_ok:
     such as hardwired/interconnected smoke alarms. Source: A.R.S. 32-1121(A)(14) and (D) [S4]. In Lake Havasu City,
     check the city permit list: a needed permit removes the exemption [S17].'
 local_notes:
-- Summer outages in extreme heat raise generator interest; Ask Hava gives heat safety steps first if someone is
+- Summer outages in extreme heat raise generator interest; Laftly gives heat safety steps first if someone is
   without AC [S27][judgment].
 - Standby generators run on natural gas (UniSource) in town; outlying areas often use propane [judgment].
 - Golf carts are common in Havasu; outlet requests for cart charging route here (circuit) or to golf_cart (cart
@@ -384,7 +384,7 @@ local_notes:
 - 'Digging for a buried line: Arizona 811, 1-800-STAKE-IT, at least two working days before digging; state law requires
   it [S24][AZ811].'
 - UniSource Energy Services is the electric and gas utility in Lake Havasu City; 24/7 line [number removed, see source] [S22].
-- EPA explains Level 1 (standard outlet) vs Level 2 (240V) charging [EPA-EV]. Ask Hava never says which a vehicle
+- EPA explains Level 1 (standard outlet) vs Level 2 (240V) charging [EPA-EV]. Laftly never says which a vehicle
   needs.
 sample_card: 'REQ-0214 | EV charger | Lake Havasu City, north
 

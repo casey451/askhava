@@ -24,8 +24,8 @@
 //! revived or re-queued per run; the rest wait for the next day. A revived timer re-checks the job
 //! when it runs (`run_timer`), so a timer revived after the job moved on does nothing.
 
-use askhava_core::api::{HandlerError, NewTask, Revival, TaskError, enqueue, revive_dead};
-use askhava_ops::api::{Actor, AuditEntry, Change, Severity, audit, raise_alert_once};
+use laftly_core::api::{HandlerError, NewTask, Revival, TaskError, enqueue, revive_dead};
+use laftly_ops::api::{Actor, AuditEntry, Change, Severity, audit, raise_alert_once};
 use jiff::{SignedDuration, Timestamp};
 use serde_json::json;
 use sqlx::types::Uuid;

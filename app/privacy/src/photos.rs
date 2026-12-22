@@ -24,9 +24,9 @@ use std::time::Duration;
 
 use aes_gcm::aead::{Aead, Generate, KeyInit, Nonce, Payload};
 use aes_gcm::{Aes256Gcm, Key};
-use askhava_adapters::api::{IdempotencyKey, StorageAdapter, StorageDelete};
-use askhava_core::api::{IdSecret, LinkKind, LinkSalt, LinkToken, NewTask, enqueue, link_token};
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
+use laftly_adapters::api::{IdempotencyKey, StorageAdapter, StorageDelete};
+use laftly_core::api::{IdSecret, LinkKind, LinkSalt, LinkToken, NewTask, enqueue, link_token};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use image::codecs::jpeg::JpegEncoder;

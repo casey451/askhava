@@ -11,7 +11,7 @@
 //! T271 (D-3118): [`dial_twiml`] asks for the dialed leg's status callbacks at
 //! [`DIALED_STATUS_PATH`], which `server`'s `call_status` route serves.
 
-use askhava_adapters::api::PoolNumber;
+use laftly_adapters::api::PoolNumber;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use secrecy::{ExposeSecret, SecretString};

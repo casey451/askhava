@@ -19,8 +19,8 @@
 
 use std::collections::BTreeSet;
 
-use askhava_core::api::{NewTask, enqueue};
-use askhava_ops::api::{
+use laftly_core::api::{NewTask, enqueue};
+use laftly_ops::api::{
     Actor, AuditEntry, Change, CoverageCount, CoverageScope, audit, lock_coverage,
     record_business_counts,
 };

@@ -24,13 +24,13 @@
 //! until then. A job that left both statuses rolls the press back, so a free first win recorded
 //! in it is not used, and the pick ends in a new transaction (D-5002).
 
-use askhava_businesses::api::business;
-use askhava_catalog::api::category;
-use askhava_jobs::api::{current, job_facts};
-use askhava_licensing::api::{LicenseKind, bound_roc_number};
-use askhava_ops::api::Actor;
-use askhava_payments::api::{ChargeOutcome, end_intent_unless_charging, press_may_charge};
-use askhava_picks::api::{
+use laftly_businesses::api::business;
+use laftly_catalog::api::category;
+use laftly_jobs::api::{current, job_facts};
+use laftly_licensing::api::{LicenseKind, bound_roc_number};
+use laftly_ops::api::Actor;
+use laftly_payments::api::{ChargeOutcome, end_intent_unless_charging, press_may_charge};
+use laftly_picks::api::{
     ConfirmMove, PendingEnd, Refusal, StoredFacts, check_at_confirm, confirm_deadline,
     confirm_move, end_pending, refuse_confirm,
 };
@@ -199,8 +199,8 @@ pub(crate) async fn press_move(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use askhava_businesses::api::{Checks, Event, PauseReason, apply, create};
-    use askhava_jobs::api::{create as create_job, record_job_facts};
+    use laftly_businesses::api::{Checks, Event, PauseReason, apply, create};
+    use laftly_jobs::api::{create as create_job, record_job_facts};
 
     async fn active(db: &mut PgConnection, now: Timestamp) -> Uuid {
         let id = create(db, false, now).await.expect("business");
@@ -229,12 +229,12 @@ mod tests {
 
     /// L-0293, PICK-020. The ROC store is unavailable throughout this test.
     #[sqlx::test(
-        migrator = "askhava_core::api::MIGRATOR",
+        migrator = "laftly_core::api::MIGRATOR",
         fixtures("../../../tests/integration/fixtures/confirm_roc_unavailable.sql")
     )]
     async fn exempt_confirm_checks_window_and_account_without_roc_storage(pool: PgPool) {
         let mut db = pool.acquire().await.expect("connection");
-        askhava_catalog::api::load_embedded(&mut db)
+        laftly_catalog::api::load_embedded(&mut db)
             .await
             .expect("catalog");
         let now = Timestamp::now();

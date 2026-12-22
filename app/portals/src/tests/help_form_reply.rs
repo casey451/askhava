@@ -3,7 +3,7 @@
 //! says the owner has the message may say a reply will come; the 911 sentence stays. PRIV-031's
 //! account-ask line is the one exception (D-4772).
 
-use askhava_core::api::brand;
+use laftly_core::api::brand;
 
 use crate::help::{HelpFormScreen, help_form_page};
 

@@ -1,4 +1,4 @@
-//! Catalog (`askhava-catalog`, layer 2): categories, job types, license rules, fee rules and the
+//! Catalog (`laftly-catalog`, layer 2): categories, job types, license rules, fee rules and the
 //! category switches (LIC-001 to LIC-005, AI-017), and the carrier-restricted word list (CARD-010).
 //!
 //! `catalog` loads the reviewed file `docs/catalog/categories.yaml` into its own `catalog` schema and

@@ -6,7 +6,7 @@
 //! `run_dispute_submit` derives from the dispute. Before each attempt, `read_evidence_state`
 //! checks for submissions already accepted at Stripe, including a lost response (L-0644).
 
-use askhava_adapters::api::{AdapterError, EvidenceState, IdempotencyKey, StripePayments};
+use laftly_adapters::api::{AdapterError, EvidenceState, IdempotencyKey, StripePayments};
 
 use crate::disputes::DisputeStripe;
 
@@ -35,7 +35,7 @@ mod tests {
     //! TD-FEE-61 from Rust: `impl DisputeStripe for StripePayments` against the stand-in, and
     //! the dispute it opened read back through `ReconcileStripe` (fake data only, D-2305).
 
-    use askhava_adapters::api::{AdapterError, EvidenceState};
+    use laftly_adapters::api::{AdapterError, EvidenceState};
     use jiff::Timestamp;
 
     use crate::disputes::DisputeStripe;
