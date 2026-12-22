@@ -76,7 +76,10 @@ mod status;
 mod summary_step;
 mod text_failed_urgency;
 mod text_pick_reply;
+<<<<<<< HEAD
 mod trade_opinion;
+=======
+>>>>>>> origin/main
 mod trade_rules;
 mod web_chat;
 mod web_dispatch;

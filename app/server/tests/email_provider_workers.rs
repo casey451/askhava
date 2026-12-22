@@ -40,6 +40,10 @@ use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
+#[path = "support/clear_hour.rs"]
+mod clear_hour;
+use clear_hour::clear_of_the_hour;
+
 const SECRET: &str = "test-only-id-secret-not-a-real-key-0001";
 const API_KEY: &str = "re_stand_in_fake_key_0001";
 const DB_URL: &str = "postgres://askhava_app@db.invalid/askhava";
@@ -316,6 +320,7 @@ async fn signed_up(pool: &PgPool, db: &mut PgConnection) -> Uuid {
 
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn a_sign_up_code_email_per_admitted_request_and_none_past_the_cap(pool: PgPool) {
+    clear_of_the_hour().await;
     let seen = Seen::default();
     let base = recorder(Arc::clone(&seen)).await;
     let mail = provider_mail(&pairs(&base, true)).expect("mail");

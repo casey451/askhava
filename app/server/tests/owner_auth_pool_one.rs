@@ -28,6 +28,10 @@ use sqlx::PgPool;
 use totp_rs::Secret;
 use tower::ServiceExt;
 
+#[path = "support/clear_hour.rs"]
+mod clear_hour;
+use clear_hour::clear_of_the_hour;
+
 const TOKEN: &str = "fake-t651-bootstrap-token-0123456789";
 const PASSWORD: &str = "fake t651 owner pass phrase";
 const SIGN_IN: &str = "/owner/sign-in";
@@ -432,6 +436,7 @@ async fn p04_four_totp_step_up(pool: PgPool) {
 /// matches the wrong-password page byte for byte. `owner_o01_csv_export.rs` holds the lock case.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn l0163_limiter_refusal_matches_the_wrong_password_page(pool: PgPool) {
+    clear_of_the_hour().await;
     let bounded = small(&pool, 2).await;
     let w = world(&bounded).await;
     register_passkey(&w).await;

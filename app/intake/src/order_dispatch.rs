@@ -91,12 +91,16 @@
 //! the job (LIC-017 reads them), and `models::close_request` deletes the hold
 //! of a request that opened no job.
 //!
+<<<<<<< HEAD
 //! The second opinion (D-7602; INT-013, INT-015, INT-040): with a keyword trade read, step 5 first
 //! passes `trade_opinion::gate`, which hands her kept words to the AI once per request and asks the
 //! numbered trade question when the AI is sure of another trade, before any job type question,
 //! coverage line, card or release.
 //!
 //! A ZIP reply, a trade answer, a trade question's reply, a "Which fits best?" reply, ALSO or SPLIT is never kept as words
+=======
+//! A ZIP reply, a trade answer, a "Which fits best?" reply, ALSO or SPLIT is never kept as words
+>>>>>>> origin/main
 //! (INT-049). No words or ZIP are logged.
 
 use std::collections::BTreeMap;
@@ -1816,12 +1820,22 @@ async fn zip_answer<S: Seam>(
     )
 }
 
+<<<<<<< HEAD
 /// INT-016, INT-017, INT-009, INT-032, INT-014, INT-013, PRIV-008: step 5 once her town is stored.
 /// First, with a trade read, the second opinion on it ([`trade_opinion::gate`], D-7602): handed to
 /// the AI turn, asked as the trade question, or settled, perhaps on another trade. Then the
 /// request's own first job and trade ([`trade_job`]); "Which fits best?" comes next when the
 /// candidates call for it ([`fit_turn`]); then the coverage is told, and an ALSO second job's right
 /// after it ([`tell_also`], D-4441); empty when nothing went.
+=======
+/// INT-016, INT-017, INT-009, INT-032, INT-014, PRIV-008: step 5 once her town is stored. The
+/// request's own first job and its first `trade_reading` trade; a short first text that read a
+/// trade but opened no job opens it now, keyed with her new property, its held words kept as the
+/// job's ([`keep_held_words`], D-5400); with no trade read, this reply is read as the trade answer
+/// ([`named_trade`]), else `trade_ask` is asked ([`ask_trade`]). "Which fits best?" comes first
+/// when the candidates call for it ([`fit_turn`]); then the coverage is told, and an ALSO second
+/// job's right after it ([`tell_also`], D-4441); empty when nothing went.
+>>>>>>> origin/main
 async fn trade_check<S: Seam>(
     tx: &mut PgConnection,
     sink: &S,
@@ -1829,6 +1843,31 @@ async fn trade_check<S: Seam>(
     (place, reached): (&Place, (&str, Option<&str>)),
     settings: Settings,
 ) -> Result<Vec<S::Out>, IntakeError> {
+<<<<<<< HEAD
+=======
+    let at = msg.received_at;
+    let (trade, job, words) = match (place.trades.first(), place.job) {
+        (Some(trade), Some(job)) => (trade.clone(), job, kept_words(tx, job).await?),
+        (Some(trade), None) => {
+            let property = models::latest_property(tx, place.homeowner).await?;
+            let ids = (place.homeowner, conversation);
+            let job = open_job(tx, ids, (trade, property), (false, at)).await?;
+            (
+                trade.clone(),
+                job,
+                keep_held_words(tx, (conversation, job), at).await?,
+            )
+        }
+        (None, _) => {
+            let ids = (place.homeowner, conversation);
+            match named_trade(tx, msg, ids, sink.page_session()).await? {
+                Named::HandedOff => return Ok(Vec::new()),
+                Named::Trade(trade, job, words) => (trade, job, words),
+                Named::Nothing => return ask_trade(tx, sink, (msg, conversation), settings).await,
+            }
+        }
+    };
+>>>>>>> origin/main
     let request = (msg, conversation);
     let place = &match trade_opinion::gate(tx, sink, request, place, settings).await? {
         Gate::HandedOff => return Ok(Vec::new()),
