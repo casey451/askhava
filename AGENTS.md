@@ -2,7 +2,7 @@
 
 Laftly is a home-services quote service for Lake Havasu City: a homeowner asks for quotes by text or web chat, eligible local businesses answer, and the business the homeowner picks pays an introduction fee when it confirms. The code is Rust (Axum, Askama, SQLx, PostgreSQL 16). Internal names still say `askhava`, the old name; D-7316 renames them to `laftly` before T127.
 
-Rules for every session are in `CLAUDE.md`. This file only says where things are. If the two disagree, `CLAUDE.md` wins.
+Resuming the paused build? Read `docs/CONTINUE-HERE.md` first. Rules for every session are in `CLAUDE.md`. This file only says where things are. If the two disagree, `CLAUDE.md` wins.
 
 ## Folder map
 
@@ -31,6 +31,7 @@ Rules for every session are in `CLAUDE.md`. This file only says where things are
 | `schemas/` | JSON schemas for the AI intake reading and writing calls. |
 | `perf/` | Route benchmarks over seeded fake data. |
 | `scripts/` | The checks that smoke and `Ci` run, plus plan tools. |
+| `dev/` | `local.py`, which runs the whole product on your computer (`make run`). |
 | `sources/` | The original source documents, read-only. They hold superseded values (old fees, old name). Start from `docs/spec/`, which cites these by line; `CLAUDE.md` gives the order of authority. |
 | `.sqlx/` | Generated offline query data (`cargo sqlx prepare`). Never edit by hand. |
 
@@ -47,11 +48,22 @@ Rules for every session are in `CLAUDE.md`. This file only says where things are
 1. Find the requirement in `docs/spec/` and note its ID.
 2. `rg -n '<ID>' app tests` finds the code and its tests.
 3. The crate's `MAP.md` names the file; its `CLAUDE.md` says what must not break.
+4. `grep -n '(change)' app/<crate>/NOTES.md` lists the crate's step-by-step recipes, such as changing a fee tier (`payments`), adding a category (`catalog`), editing a text (`messaging`) or adding a setting or migration (`core`).
 
-Search `app/`, `docs/spec/` and `tests/` first. `docs/handoff/` and `kit/prompts/` are session history and generated prompts: they repeat rules, sometimes with old values.
+Search `app/`, `docs/spec/` and `tests/` first. `docs/handoff/` and `kit/prompts/` are session history and generated prompts: they repeat rules, sometimes with old values. The root `.ignore` hides the generated prompts from `rg`; add `--no-ignore` to search them.
+
+## Patterns worth knowing
+
+- **Pages:** `portals` and `site` build a page; `server` serves it. That is why both have files such as `business_signup.rs`.
+- **`_at` functions** take the time as an input, so a test can choose it. The version without `_at` usually reads the clock.
+- **`_for_page` functions** do for the web chat what the plain version does for a text.
+- **Errors:** modules return their own named error type. `server`, which wires the programs together, mostly uses `std::io::Error`.
+- **Events:** a lower module never calls a higher one. It queues a `core.task`, and `register_handlers` in `app/server/src/lib.rs` says which module handles it.
 
 ## Commands
 
+- Run the product locally with fake vendors: `make run` (needs Docker; `dev/local.py` says how to use your own PostgreSQL).
+- One crate's own tests: `make test MODULE=<crate>`.
 - Most of what `Ci` checks: `bash scripts/smoke.sh` (starts a local PostgreSQL 16). It does not run the Playwright suites, coverage floors, named mutants or dependency audits.
 - One crate: `cargo test -p askhava-<crate>`.
 - One Python check: `python3 -m pytest tests/<path> -q`.

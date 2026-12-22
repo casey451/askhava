@@ -29,9 +29,21 @@ As of its Dec 20 03:33Z checkpoint: VALID 3 high, 124 medium, 425 low, 16 info; 
 - **Model tiering** (Casey: "use the proper level of agent"): Sonnet confirms or rules out a finding and writes plain fixes (non-security medium and low). Opus for high severity, any security, money, privacy or consent fix, every fix's independent review, and a Sonnet verdict in doubt. Fable only for a dispute Opus can't settle or a fix that fails twice.
 - "Make sure these things pass all the checks and actually go through": fewer, finished fixes over many open ones.
 
+## 3a. Three lanes are working at once (December 21, 2026)
+
+Casey has one session merging pull requests, one fixing the reported bugs, and one making the codebase easier to read. Each keeps to its own files:
+
+| Lane | Works in | Leaves alone |
+|---|---|---|
+| Bug fixes | `app/`, `tests/`, `migrations/`, `.sqlx/`, and the notes and decisions those need | Root documents, `dev/` |
+| Merging | Combining and merging reviewed pull requests | New edits of its own |
+| Clean-up | Root documents, `dev/`, this file | Everything under `app/` and `tests/`, `docs/decisions.md`, `docs/architecture.md`, locked files, until the bug-fix pull requests are merged |
+
+The clean-up lane starts moving code only when no bug-fix pull request is open and the rename (section 5) is done. It then takes one module at a time, in pull requests that move code and change nothing else.
+
 ## 4. Held items to pick up on resume
 
-- **T1020** (runner: Hermes HX tasks in the cycle) BLOCKED at attempt 2 on a plan gap. A plan fix, D-7471, is drafted on branch `claude/plan-d7471-t1020-split` (pushed, no PR yet) per Fable's ruling: T1020 wires everything with the `hermes_intake` switch left false; a new small task T1024 turns it on, flips `tests/test_runner_hermes_intake.py:173-183`, and guards tests from the real token. Opus review round 1 asked for changes not yet applied: (a) block when `patch_commit` is not an ancestor of the prepared base (a retry that finds the HX branch gone gets `_fresh` with no `renamed_from`); (b) state the `base_sha` premises (runner-recorded, HX ids get no WIP) and add a test; (c) fix "The goal is T1019's handoff_prompt" to "The HX entry's goal is"; name the recorded field; (d) docs/reviews/hermes-intake-design.md line 57 still says T1020 turns the switch on: edit it or say the goal overrides it. Then Opus round 2, merge, and `--requeue T1020 --plan-fix D-7471`.
+- **T1020** (runner: Hermes HX tasks in the cycle) was BLOCKED on a plan gap. The plan fix, D-7471, merged on December 21 (#2354): T1020 wires everything with the `hermes_intake` switch off, and **T1025** turns it on. (T1024 is a different task, the check on the optional leaving reason.) On resume, if kit-state still shows T1020 as BLOCKED: `--requeue T1020 --plan-fix D-7471`.
 - **T1023** (harness, D-7464) QUEUED: fixes the flaky `tests/test_ci_proven.py` train-name case that cost T1006 a reviewed attempt.
 - **Known gap** (Fable, D-7464): when a reviewer-approved attempt's hand-in smoke goes red and the task is requeued (not BLOCKED), the runner keeps no WIP (`runner/cycle.py` `_ending_kind`). Plan it if another reviewed attempt is lost this way. A related loss: a WIP save is skipped when the PII scan matches a test's fake sentinel data (T1000 attempt 1, `wip_skipped`).
 - PR #2231 (D-7465, a T1000 cite) was closed as moot: T1000 is DONE.
