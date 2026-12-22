@@ -27,8 +27,8 @@ use covering_handyman::covering_handyman;
 use jiff::Timestamp;
 use secrecy::SecretString;
 use serde_json::{Value, json};
-use sqlx::PgPool;
 use sqlx::types::Uuid;
+use sqlx::{PgConnection, PgPool};
 
 const ID_SECRET: &str = "test-only-id-secret-not-a-real-key";
 const RIGHT: &str = "246810";
@@ -114,26 +114,20 @@ struct Page {
     ai: &'static Scripted,
 }
 
-/// A verified page request on fake number 928-555-0178 whose first message is `first`.
-async fn page(pool: PgPool, first: &str, sure: f64) -> Page {
-    let mut db = pool.acquire().await.expect("db");
-    askhava_catalog::api::load_embedded(&mut db)
-        .await
-        .expect("catalog");
-    covering_handyman(&mut db).await;
-    let session = start_chat(&mut db, &key(), None, at(0))
-        .await
-        .expect("start");
+/// Verifies a page request on fake number 928-555-0178 whose first message is `first`, up to its open
+/// ZIP question. Its (request, session, contact).
+async fn verified(db: &mut PgConnection, first: &str) -> (Uuid, Uuid, Uuid) {
+    let session = start_chat(db, &key(), None, at(0)).await.expect("start");
     let message = ChatIn {
         message_id: Uuid::from_u128(0x7602_0001),
         words: first,
         received_at: at(1),
     };
-    chat_message(&mut db, &secret(), &key(), &message, OFF)
+    chat_message(db, &secret(), &key(), &message, OFF)
         .await
         .expect("message");
     let number = SecretString::from("928-555-0178".to_owned());
-    send_code(&mut db, (&vault(), &FakeVerify), &key(), &number, at(2))
+    send_code(db, (&vault(), &FakeVerify), &key(), &number, at(2))
         .await
         .expect("send");
     let chat = ChatSettings {
@@ -143,7 +137,7 @@ async fn page(pool: PgPool, first: &str, sure: f64) -> Page {
     };
     let said = SecretString::from(first.to_owned());
     let (checked, shown) = check_code_replay(
-        &mut db,
+        db,
         (&secret(), &vault(), &FakeVerify),
         &key(),
         (&number, RIGHT, Some(&said)),
@@ -158,9 +152,20 @@ async fn page(pool: PgPool, first: &str, sure: f64) -> Page {
     let contact =
         sqlx::query_scalar("SELECT contact_id FROM intake.web_chat_session WHERE id = $1")
             .bind(session)
-            .fetch_one(&mut *db)
+            .fetch_one(db)
             .await
             .expect("contact");
+    (request, session, contact)
+}
+
+/// The catalog, the covering handyman and a [`verified`] page request, with an AI this `sure`.
+async fn page(pool: PgPool, first: &str, sure: f64) -> Page {
+    let mut db = pool.acquire().await.expect("db");
+    askhava_catalog::api::load_embedded(&mut db)
+        .await
+        .expect("catalog");
+    covering_handyman(&mut db).await;
+    let (request, session, contact) = verified(&mut db, first).await;
     drop(db);
     let ai = Box::leak(Box::new(Scripted {
         bodies: Mutex::new(Vec::new()),
