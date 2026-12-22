@@ -314,9 +314,8 @@ mod tests {
 
     fn wait_pid(path: &std::path::Path) -> u32 {
         for _ in 0..50 {
-            if let Ok(text) = std::fs::read_to_string(path)
-                && let Ok(pid) = text.trim().parse()
-            {
+            let text = std::fs::read_to_string(path).unwrap_or_default();
+            if let Ok(pid) = text.trim().parse() {
                 return pid;
             }
             std::thread::sleep(Duration::from_millis(20));
@@ -391,11 +390,8 @@ mod tests {
             .1
             .trim_start_matches("http://")
             .trim_end_matches("/stripe");
-        assert!(
-            server.1.starts_with("http://127.0.0.1:") && server.1.ends_with("/stripe"),
-            "{}",
-            server.1
-        );
+        assert_eq!(server.1, format!("http://{address}/stripe"));
+        assert!(address.starts_with("127.0.0.1:"), "{address}");
         TcpStream::connect(address).expect("ordinary stand-in accepts a connection");
     }
 }

@@ -334,9 +334,8 @@ pub(crate) mod tests {
     /// Waits until the dummy child has written its pid.
     fn wait_pid(path: &Path) -> u32 {
         for _ in 0..50 {
-            if let Ok(text) = std::fs::read_to_string(path)
-                && let Ok(pid) = text.trim().parse()
-            {
+            let text = std::fs::read_to_string(path).unwrap_or_default();
+            if let Ok(pid) = text.trim().parse() {
                 return pid;
             }
             std::thread::sleep(Duration::from_millis(20));
