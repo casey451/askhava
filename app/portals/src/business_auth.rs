@@ -732,7 +732,7 @@ pub async fn signin_request<M: SignInMail>(
         let (pool, mail) = (state.pool.clone(), Arc::clone(&state.mail));
         deliveries.push(tokio::spawn(deliver_link(pool, mail, to, (now, None))));
     }
-    wait_for_reply(deliveries).await;
+    wait_for_reply(deliveries, state.codes.longest_wait()).await;
     // The floor hides whether any address was on file and how slow the mail is.
     // Sends that outlast the floor finish in the background and log a failure.
     // The reply is the same page either way (SEC-004, SEC-026).
@@ -1311,6 +1311,9 @@ impl<V: VerifyAdapter + Send + Sync + 'static> Codes for V {
 /// SEC-026, L-0201): all sends start at once, and the reply waits at most this long for them.
 const REPLY_WINDOW: std::time::Duration = std::time::Duration::from_millis(300);
 
+/// The longest a link-only test's reply waits for its emails (D-7606); no served state uses it.
+const TEST_EMAIL_WAIT: std::time::Duration = std::time::Duration::from_secs(30);
+
 /// Sends one link off the request (L-0201); a failed or slow send never changes the reply.
 async fn deliver_link<M: SignInMail>(
     pool: PgPool,
@@ -1325,16 +1328,19 @@ async fn deliver_link<M: SignInMail>(
 
 /// Waits for the started deliveries until the reply window ends; any still running keep going
 /// in the background, and the reply is never sent before the window ends (SEC-004, SEC-026,
-/// L-0201).
-async fn wait_for_reply(deliveries: Vec<tokio::task::JoinHandle<()>>) {
-    let reply_at = tokio::time::Instant::now() + REPLY_WINDOW;
+/// L-0201). `longest` is [`REPLY_WINDOW`] itself except in link-only tests (D-7606).
+async fn wait_for_reply(
+    deliveries: Vec<tokio::task::JoinHandle<()>>,
+    longest: std::time::Duration,
+) {
+    let started = tokio::time::Instant::now();
     let drain = async {
         for delivery in deliveries {
             let _ = delivery.await;
         }
     };
-    let _ = tokio::time::timeout_at(reply_at, drain).await;
-    tokio::time::sleep_until(reply_at).await;
+    let _ = tokio::time::timeout_at(started + longest, drain).await;
+    tokio::time::sleep_until(started + REPLY_WINDOW).await;
 }
 
 #[cfg(test)]
@@ -1374,15 +1380,16 @@ mod session_tests {
 enum SignInCodes {
     /// No device codes; [`SignIn::into_router`] refuses this state.
     Missing,
-    /// Link-only sign-in, allowed only through [`SignIn::new_link_only_for_tests`].
-    LinkOnlyForTests,
+    /// Link-only sign-in, allowed only through [`SignIn::new_link_only_for_tests`], with the longest
+    /// a reply waits for its email.
+    LinkOnlyForTests(std::time::Duration),
     /// New-device codes are required on sign-in links.
     Set(Arc<DeviceCodes>),
 }
 
 impl SignInCodes {
     fn is_servable(&self) -> bool {
-        matches!(self, Self::Set(_) | Self::LinkOnlyForTests)
+        matches!(self, Self::Set(_) | Self::LinkOnlyForTests(_))
     }
 
     fn device_codes(&self) -> Option<&Arc<DeviceCodes>> {
@@ -1391,12 +1398,25 @@ impl SignInCodes {
             _ => None,
         }
     }
+
+    /// The longest a sign-in reply waits for its emails: always [`REPLY_WINDOW`] outside link-only
+    /// tests (SEC-004, SEC-026, D-7606).
+    fn longest_wait(&self) -> std::time::Duration {
+        match self {
+            Self::LinkOnlyForTests(longest) => *longest,
+            Self::Missing | Self::Set(_) => REPLY_WINDOW,
+        }
+    }
 }
 
 impl<M: SignInMail> SignIn<M> {
     /// The link-only sign-in state for T084's tests (SEC-004, D-1777): without [`DeviceCodes`] the
     /// link alone signs in on any device. Never use this in production; only this named test
     /// constructor lets [`SignIn::into_router`] accept state without device codes.
+    ///
+    /// Its reply waits for the email (up to [`TEST_EMAIL_WAIT`]), so a test that reads the link next
+    /// finds it on a stalled runner too; [`SignIn::with_reply_window_for_tests`] keeps the served
+    /// timing (D-7606).
     #[must_use]
     pub fn new_link_only_for_tests(pool: PgPool, clock: Arc<dyn Clock>, mail: Arc<M>) -> Self {
         let security = WebSecurity::new(pool.clone(), Arc::clone(&clock));
@@ -1405,9 +1425,19 @@ impl<M: SignInMail> SignIn<M> {
             clock,
             mail,
             security,
-            codes: SignInCodes::LinkOnlyForTests,
+            codes: SignInCodes::LinkOnlyForTests(TEST_EMAIL_WAIT),
             notice: None,
         }
+    }
+
+    /// Link-only test state whose reply waits for its emails exactly as the served one does, for the
+    /// tests of that timing (SEC-004, SEC-026, L-0201, D-7606).
+    #[must_use]
+    pub fn with_reply_window_for_tests(mut self) -> Self {
+        if let SignInCodes::LinkOnlyForTests(longest) = &mut self.codes {
+            *longest = REPLY_WINDOW;
+        }
+        self
     }
 
     /// Refuses state built without device codes (SEC-004, L-0194).
