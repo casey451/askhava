@@ -21,9 +21,9 @@ RUN npm run build \
        done \
     && test -n "$(ls -A /out/static)"
 
-FROM rust:1.99.0-slim-trixie@sha256:2752b332db73fdbb7dc576f06c82ed1f312005784ef913d7e04a28f5f55dc581 AS chef
+FROM rust:1.100.1-slim-trixie@sha256:bdf548b9314415469f081d13981d641e7720fb716ca288af2006993cdf8fd819 AS chef
 # rustup would otherwise fetch clippy and rustfmt for rust-toolchain.toml.
-ENV RUSTUP_TOOLCHAIN=1.99.0
+ENV RUSTUP_TOOLCHAIN=1.100.1
 RUN cargo install cargo-chef --locked --version 0.1.78
 WORKDIR /app
 
