@@ -236,6 +236,8 @@ pub async fn revoke(db: &mut PgConnection, job: Uuid, at: Timestamp) -> Result<b
     let mut tx = db.begin().await.map_err(|_| TokenError::Database)?;
     take_job(&mut tx, job).await?;
     if !revoke_live(&mut tx, job, at).await? {
+        // Now, not when the connection is next used: the job's lock must not outlive this call.
+        tx.rollback().await.map_err(|_| TokenError::Database)?;
         return Ok(false);
     }
     record(&mut tx, job, "quote_token_revoked").await?;
