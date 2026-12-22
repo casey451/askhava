@@ -347,6 +347,20 @@ fn values(v: &Value) -> Vec<(String, String)> {
     .collect()
 }
 
+/// D-7599: a notice's `at_once_until` second: `Some(None)` when it has none or is not an EMERGENCY
+/// pick's, `None` (a malformed notice) for anything but a whole second.
+#[expect(
+    clippy::option_option,
+    reason = "the outer None is a malformed notice, as in `parse`"
+)]
+fn at_once_until(template: &str, v: &Value) -> Option<Option<i64>> {
+    if v.is_null() {
+        return Some(None);
+    }
+    let until = v.as_i64()?;
+    Some((template == EMERGENCY_PICK_TEMPLATE).then_some(until))
+}
+
 fn parse(p: &Value) -> Option<Parsed> {
     let template = p["template"].as_str()?.to_owned();
     let business = uuid(&p["business"])?;
@@ -376,11 +390,7 @@ fn parse(p: &Value) -> Option<Parsed> {
         true => ids(&p["night_to"])?,
         false => Vec::new(),
     };
-    let at_once_until = match &p["at_once_until"] {
-        Value::Number(t) if template == EMERGENCY_PICK_TEMPLATE => Some(t.as_i64()?),
-        Value::Null | Value::Number(_) => None,
-        _ => return None,
-    };
+    let at_once_until = at_once_until(&template, &p["at_once_until"])?;
     Some(Parsed {
         text_template: p["text_template"].as_str().unwrap_or(&template).to_owned(),
         template,

@@ -663,3 +663,22 @@ async fn d7599_a_ticked_business_still_emails_only_its_night_people(pool: PgPool
     let run = (BEFORE_8, "2026-11-03T03:00:20Z");
     assert_eq!(emailed(&pool, run).await, [OWNER]);
 }
+
+/// D-7599, BIZ-007: a business that ticked after-hours but whose tick is suspended counts as not
+/// ticked, so its late notice goes to everyone who gets picks.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn d7599_a_suspended_tick_is_told_at_once_too(pool: PgPool) {
+    let clock = Arc::new(ManualClock::new(ts(BEFORE_8)));
+    let registry = registry(Arc::clone(&clock) as Arc<dyn Clock>);
+    made(&pool, true, ts(BEFORE_8), &[PICK_MADE_KIND]).await;
+    ticked(&pool).await;
+    sqlx::query("UPDATE businesses.business SET after_hours_suspended_at = now()")
+        .execute(&pool)
+        .await
+        .expect("suspended");
+    let sent = "2026-11-03T03:00:20Z";
+    run_due(&pool, &registry, &clock, sent).await;
+    notice_due(&pool, sent).await;
+    run_due(&pool, &registry, &clock, sent).await;
+    assert_eq!(pick_emails(&pool).await.len(), 1);
+}
