@@ -174,7 +174,7 @@ pub use crate::signup::{
     waiting_on_record, waitlist_line, waitlisted,
 };
 pub use crate::signup_record::{RecordFound, SignupRecord, signup_record};
-pub use crate::signup_view::{SignupProgress, signup_progress};
+pub use crate::signup_view::{SignupProgress, same_pending_signup, signup_progress};
 /// BIZ-053, INT-047, D-6342 (T977): the `g` code registry, registered here, not in `lib.rs`.
 #[path = "source_codes.rs"]
 mod source_codes;

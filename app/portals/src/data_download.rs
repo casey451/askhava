@@ -30,6 +30,7 @@ use askhava_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
 use askhava_catalog::api::{Question, QuestionBank, QuestionSet, question_bank};
 use askhava_intake::api::{
     JobAnswer, conversation, conversations_of_contact, job_answers, jobs_of_contact,
+    lock_homeowner_of,
 };
 use askhava_jobs::api::{current, feedback, purge_feedback};
 use askhava_messaging::api::optout_records;
@@ -394,7 +395,8 @@ pub(crate) async fn act_once(
 /// T411), then her feedback words on each of those jobs (`jobs::api::purge_feedback`, audited as
 /// her, JOB-017, T315), then `privacy::api::delete_my_data` over her jobs
 /// (`intake::api::jobs_of_contact`) and every job those rows named, so a later job's photos go
-/// too. Returns the confirmation sentence.
+/// too. Her homeowner lock is taken first, so a turn in flight commits before the rows are read
+/// and what it stored goes too (L-3052). Returns the confirmation sentence.
 ///
 /// # Errors
 /// [`DeleteError`] naming the step that failed.
@@ -402,6 +404,9 @@ pub async fn delete_her_data(
     db: &mut PgConnection,
     contact: Uuid,
 ) -> Result<&'static str, DeleteError> {
+    lock_homeowner_of(db, contact)
+        .await
+        .map_err(|_| DeleteError::Intake)?;
     let requests = conversations_of_contact(db, contact)
         .await
         .map_err(|_| DeleteError::Intake)?;
@@ -625,10 +630,64 @@ pub(crate) fn mask_contact_details(words: &str) -> String {
 }
 
 /// Whether one word, read through `core`'s `unify_text`, is an email, a web address or a bare
-/// domain (D-7425).
+/// domain (D-7425) in one of its [`sentences`].
 fn is_web(word: &str) -> bool {
-    let word = askhava_core::api::unify_text(word);
-    word.contains('@') || word.contains("://") || is_domain(&word)
+    let read = askhava_core::api::unify_text(word);
+    read.contains('@') || read.contains("://") || sentences(word).iter().any(|s| is_domain(s))
+}
+
+/// The Chinese, Japanese and Korean top labels in common use, so a host ending in one is a host
+/// even after an ideographic full stop (L-3215).
+const CJK_TOP_LABELS: &[&str] = &[
+    "中国",
+    "中國",
+    "香港",
+    "台湾",
+    "台灣",
+    "公司",
+    "网络",
+    "網絡",
+    "网址",
+    "網址",
+    "商店",
+    "网店",
+    "在线",
+    "中文网",
+    "みんな",
+    "コム",
+    "한국",
+    "닷컴",
+    "닷넷",
+];
+
+/// Whether `c` is a Chinese, Japanese or Korean letter (kana, Han or Hangul).
+fn is_cjk(c: char) -> bool {
+    matches!(c, '\u{3040}'..='\u{30FF}' | '\u{3400}'..='\u{9FFF}' | '\u{AC00}'..='\u{D7AF}')
+        || matches!(c, '\u{F900}'..='\u{FAFF}' | '\u{20000}'..='\u{3FFFF}')
+}
+
+/// PRIV-031, L-3215: `word` as `unify_text` reads it, cut where an ideographic full stop ends a
+/// sentence. Chinese and Japanese put no space after that stop, so a whole passage is one word.
+/// The stop still joins a host's labels unless the label after it is in those scripts and is no
+/// top label ([`CJK_TOP_LABELS`]).
+fn sentences(word: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for part in askhava_core::api::visible_text(word).split('\u{3002}') {
+        let label = part
+            .split(|c: char| !c.is_alphanumeric() && c != '-')
+            .next();
+        let label = label.unwrap_or_default();
+        let starts = label.chars().any(is_cjk) && !CJK_TOP_LABELS.contains(&label);
+        let part = askhava_core::api::unify_text(part);
+        match out.last_mut() {
+            Some(host) if !starts => {
+                host.push('.');
+                host.push_str(&part);
+            }
+            _ => out.push(part),
+        }
+    }
+    out
 }
 
 /// Where a host ends or a scheme, label or wrapper sits around one (D-3266).

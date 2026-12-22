@@ -192,6 +192,22 @@ pub(crate) async fn reserve_try(
     Ok(try_no)
 }
 
+/// SEC-038, L-0253: takes `business`'s first-card lock for the rest of the caller's transaction,
+/// so two presses that both found no saved card store their cards one at a time.
+pub(crate) async fn lock_first_card(
+    tx: &mut PgConnection,
+    business: Uuid,
+) -> Result<(), PortalsError> {
+    let key = format!("portals.first_card:{business}");
+    db(sqlx::query_scalar!(
+        r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_xact_lock(hashtextextended($1::text, 21))) AS lock"#,
+        key,
+    )
+    .fetch_one(tx)
+    .await)
+    .map(|_| ())
+}
+
 /// Records try `try_no` of `link` as `outcome` (`right`, `wrong` or `abandoned`), once.
 pub(crate) async fn finish_try(
     pool: &PgPool,

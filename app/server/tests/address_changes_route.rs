@@ -735,3 +735,37 @@ async fn td_sec_71_another_members_address_is_refused_with_the_message(pool: PgP
         Some(&x.mailbox)
     );
 }
+
+/// L-3323 (SEC-048): a `NotFound` refusal gives its connection back before it records the event,
+/// so it needs one connection at a time: on a pool of one, each form's refusal is still recorded.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l3323_a_not_found_refusal_records_on_a_pool_of_one(pool: PgPool) {
+    let mail = FakeMail::default();
+    let x = person(&pool, None, "owner@x.example").await;
+    let y = person(&pool, None, "owner@y.example").await;
+    stepped_up(&pool, &x, SignedDuration::from_mins(1)).await;
+    let one = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(3))
+        .connect_with(pool.connect_options().as_ref().clone())
+        .await
+        .expect("pool of one");
+    let app = app(&one, &mail);
+    let events = Events::captured();
+    let cases = [
+        (
+            "/b/addresses/request",
+            form("notice", y.by.member, "new@y.example"),
+        ),
+        (
+            "/b/addresses/remove-backup",
+            format!("&member={}", y.by.member),
+        ),
+    ];
+    for (path, body) in cases {
+        let before = events.count("authz_denied");
+        let r = post_own(&app, path, &x, &body).await;
+        assert_eq!(r.status, 404, "{path}");
+        assert_eq!(events.count("authz_denied"), before + 1, "{path}");
+    }
+}

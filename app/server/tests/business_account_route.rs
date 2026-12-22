@@ -32,6 +32,7 @@ use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
 use askhava_intake::api::{Answer, TextIn, receive_text, record_answer};
 use askhava_jobs::api::{JobStatus, create as create_job, move_to, record_job_facts};
 use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use askhava_messaging::api::{NewNoticeLog, NoticeKind, Sending, record_notice};
 use askhava_ops::api::{Actor as AuditActor, EXPORT_PAGE_MAX, export_audit};
 use askhava_payments::api::{
     BusinessId, ChargeOutcome, FeeMode, IntentStripe, PickNow, Press, SavedCard,
@@ -1083,4 +1084,35 @@ async fn td_sec_49_notice_log_shows_on_a_pool_of_one(pool: PgPool) {
         log.status == 200 && log.text.contains("What we sent you about job"),
         "{log:?}"
     );
+}
+
+/// BIZ-045, SEC-047 (L-3170): the notice log opens from the vault only the addresses its rows
+/// name, so a colleague's address no notice of the job went to is neither read nor audited.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l3170_notice_log_opens_only_the_addresses_it_shows(pool: PgPool) {
+    let x = person(&pool, "owner@x.example", None).await;
+    let billing = Roles::new(false, true).expect("roles");
+    person(&pool, "billing@x.example", Some((x.by, billing))).await;
+    let (pick, job) = picked(&pool, x.by.business).await;
+    let mut db = pool.acquire().await.expect("db");
+    let mailbox = mailbox_for(&mut db, &vault(), "owner@x.example").await;
+    let notice = NewNoticeLog {
+        business: x.by.business,
+        job,
+        kind: NoticeKind::Pick,
+        mailbox: mailbox.expect("mailbox"),
+        email: None,
+    };
+    let sent = Sending::Sent(Timestamp::now());
+    record_notice(&mut db, &notice, sent).await.expect("notice");
+    drop(db);
+    let before = actions(&pool).await.len();
+    let path = format!("/b/picks/{pick}/notices");
+    let log = send(&app(&pool), (&Method::GET, &path), &x.jar, "").await;
+    assert!(
+        log.status == 200 && log.text.contains("owner@x.example"),
+        "{log:?}"
+    );
+    let read = actions(&pool).await.split_off(before);
+    assert_eq!(read, ["vault_read.server.account_email"], "one address");
 }

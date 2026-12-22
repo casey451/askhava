@@ -450,3 +450,80 @@ async fn td_pick_32_a_payments_end_moves_to_the_backup(pool: PgPool) {
     assert!(matches!(moved, Ok(Backup::Moved(_))), "{moved:?}");
     assert_eq!(waiting(&mut db, job).await, vec![(business(3), 3)]);
 }
+
+/// A quote of business 9 received at `received` that an AI read, still unconfirmed, so no page
+/// place and no shown number is its own yet.
+async fn unconfirmed_quote(db: &mut PgConnection, job: Uuid, received: Timestamp) {
+    sqlx::query(
+        "INSERT INTO quotes.quote (job_id, business_id, format, amount_cents, \
+         confirm_on_site, notes, original, ai_read, confirmed, received_at) \
+         VALUES ($1, $2, 'firm', 19000, false, '', 'Sample wording', true, false, $3)",
+    )
+    .bind(job)
+    .bind(business(9))
+    .bind(received.to_sqlx())
+    .execute(&mut *db)
+    .await
+    .expect("unconfirmed quote");
+}
+
+/// Business 9 confirms its read-back: its quote joins the page at its arrival place.
+async fn confirm_late(db: &mut PgConnection, job: Uuid) {
+    sqlx::query("UPDATE quotes.quote SET confirmed = true WHERE job_id = $1 AND business_id = $2")
+        .bind(job)
+        .bind(business(9))
+        .execute(&mut *db)
+        .await
+        .expect("confirmed late");
+}
+
+/// L-3103, L-3105 (PICK-047, PICK-008, D-2632): a quote received earlier but confirmed after her
+/// choice moves the later page places; the pick still goes to the business she named, never to the
+/// one now at that place, whether the late quote lands before or after the picked one.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l3103_the_backup_keeps_its_business_when_places_move(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    for (received, backup, place) in [
+        (at(1) + SignedDuration::from_secs(30), 3_u8, 4),
+        (at(0), 3, 4),
+        (at(0), 2, 3),
+    ] {
+        let (job, pick) = picked(&mut db).await;
+        unconfirmed_quote(&mut db, job, received).await;
+        chosen(&mut db, (job, pick, 1), Some(usize::from(backup)), at(6)).await;
+        confirm_late(&mut db, job).await;
+        let moved = lapse(&mut db, pick, false, (Actor::System, at(300))).await;
+        assert!(matches!(moved, Ok(Backup::Moved(_))), "{moved:?}");
+        let named = vec![(business(u128::from(backup)), place)];
+        assert_eq!(waiting(&mut db, job).await, named);
+    }
+}
+
+/// L-3103, L-3105 (PICK-047, D-2661): places that move between the final Pick and her code, or
+/// before she presses Pick again, neither lose nor change the backup she asked for.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l3105_a_choice_is_bound_and_compared_by_business(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (job, pick) = picked(&mut db).await;
+    unconfirmed_quote(&mut db, job, at(0)).await;
+    choose_backup(&mut db, (job, 1), (Some(3), &BROWSER), at(6))
+        .await
+        .expect("asked");
+    confirm_late(&mut db, job).await;
+    bind_backup(&mut db, pick, &BROWSER, at(7))
+        .await
+        .expect("bound");
+    choose_backup(&mut db, (job, 2), (Some(4), &BROWSER), at(8))
+        .await
+        .expect("the same quotes at their new places");
+    let same = backup_changed(&mut db, (job, 2), &BROWSER).await;
+    assert_eq!(same, Ok(false), "the same backup needs no code");
+    choose_backup(&mut db, (job, 2), (Some(3), &BROWSER), at(9))
+        .await
+        .expect("another backup");
+    let changed = backup_changed(&mut db, (job, 2), &BROWSER).await;
+    assert_eq!(changed, Ok(true), "a different backup needs her code");
+    let moved = lapse(&mut db, pick, false, (Actor::System, at(300))).await;
+    assert!(matches!(moved, Ok(Backup::Moved(_))), "{moved:?}");
+    assert_eq!(waiting(&mut db, job).await, vec![(business(3), 4)]);
+}

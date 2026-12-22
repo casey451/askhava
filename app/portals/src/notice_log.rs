@@ -102,17 +102,44 @@ pub async fn notice_log_page(
     (job, number): (Uuid, u32),
     addresses: &[(Uuid, String)],
 ) -> Result<NoticeLogPage, PortalsError> {
+    match notice_log_entries(db, business, job).await? {
+        Some(entries) => notice_log_view(number, &entries, addresses).map(NoticeLogPage::Shown),
+        None => Ok(NoticeLogPage::NotFound),
+    }
+}
+
+/// BIZ-045, SEC-047: the rows [`notice_log_view`] shows, read first so the composition opens
+/// only the addresses they name (L-3170); `None` unless `business` holds a card for `job`.
+///
+/// # Errors
+/// [`PortalsError::Database`].
+pub async fn notice_log_entries(
+    db: &mut PgConnection,
+    business: Uuid,
+    job: Uuid,
+) -> Result<Option<Vec<NoticeEntry>>, PortalsError> {
     let holders = card_holders(db, job)
         .await
         .map_err(|_| PortalsError::Database)?;
     if !holders.contains(&business) {
-        return Ok(NoticeLogPage::NotFound);
+        return Ok(None);
     }
-    let entries = notice_log(db, business, job)
-        .await
-        .map_err(|_| PortalsError::Database)?;
+    let entries = notice_log(db, business, job).await;
+    entries.map(Some).map_err(|_| PortalsError::Database)
+}
+
+/// BIZ-045, OPS-037: the page of job `number`'s `entries` ([`notice_log_entries`]), each address
+/// from `addresses` by mailbox ID.
+///
+/// # Errors
+/// [`PortalsError::Database`] when the page does not render.
+pub fn notice_log_view(
+    number: u32,
+    entries: &[NoticeEntry],
+    addresses: &[(Uuid, String)],
+) -> Result<String, PortalsError> {
     let rows = entries.iter().map(|e| row(e, addresses)).collect();
-    let page = NoticeLogView { job: number, rows }.render();
-    page.map(NoticeLogPage::Shown)
+    NoticeLogView { job: number, rows }
+        .render()
         .map_err(|_| PortalsError::Database)
 }

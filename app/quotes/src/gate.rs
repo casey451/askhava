@@ -13,9 +13,11 @@
 //! Each pass then removes every phrase on `catalog`'s carrier-restricted list (whole words, any
 //! case, read through `catalog::api`, CARD-010, D-492) and logs each removal with the list entry
 //! that matched, never the text around it (D-485). The contact cut runs first, so a domain holding
-//! a listed word ("joes.beer.biz") is cut whole before the list could split it.
+//! a listed word ("joes.beer.biz") is cut whole before the list could split it. Words are matched
+//! as a reader sees them, through `core`'s `visible_text` (D-7425); the text kept is as written.
 
 use askhava_catalog::api::RESTRICTED_WORDS;
+use askhava_core::api::{is_invisible, visible_text};
 
 /// Cues that put a name or on-site contact next: fire unless an everyday word follows.
 const NAME_CUES: &str = "ask for|talk to|speak to|speak with|meet|pregunte por";
@@ -82,11 +84,18 @@ fn gate_once(text: &str) -> String {
 
 /// Removes every carrier-restricted phrase from `line` as whole words, any case, logging each
 /// removal with the list entry only (CARD-010, D-485). A line holding none comes back unchanged.
+/// An invisible mark is read first as a break between words, then as nothing at all, so it hides
+/// a listed word neither beside another word nor inside itself (D-7425, L-2951).
 fn strip_restricted(line: &str) -> String {
-    let spans = word_spans(line);
+    let split = strip_spans(line, &word_spans(line, false));
+    strip_spans(&split, &word_spans(&split, true))
+}
+
+/// [`strip_restricted`] over the words at `spans`, each compared as `core`'s `visible_text`.
+fn strip_spans(line: &str, spans: &[(usize, usize)]) -> String {
     let lower: Vec<String> = spans
         .iter()
-        .map(|&(s, e)| line[s..e].to_lowercase())
+        .map(|&(s, e)| visible_text(&line[s..e]).to_lowercase())
         .collect();
     let mut cut = vec![false; spans.len()];
     let mut entries = RESTRICTED_WORDS.to_vec();
@@ -115,14 +124,16 @@ fn strip_restricted(line: &str) -> String {
     tidy(&out)
 }
 
-/// The byte ranges of the runs of letters and digits in `line`, the words the list matches.
-fn word_spans(line: &str) -> Vec<(usize, usize)> {
+/// The byte ranges of the runs of letters and digits in `line`, the words the list matches; with
+/// `joined`, an invisible mark or a combining accent does not end a run.
+fn word_spans(line: &str, joined: bool) -> Vec<(usize, usize)> {
+    let inside = |c: char| is_invisible(c) || matches!(c, '\u{0300}'..='\u{036F}');
     let mut spans = Vec::new();
     let mut start = None;
     for (i, c) in line.char_indices().chain([(line.len(), ' ')]) {
         match (c.is_alphanumeric(), start) {
             (true, None) => start = Some(i),
-            (false, Some(s)) => {
+            (false, Some(s)) if !(joined && inside(c)) => {
                 spans.push((s, i));
                 start = None;
             }

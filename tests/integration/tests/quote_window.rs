@@ -315,3 +315,20 @@ async fn td_job_03_a_failed_picks_quote_is_not_choosable(mut db: Db) {
     let status = current(&mut db, id).await.expect("job").status;
     assert_eq!(status.code(), "closed");
 }
+
+/// L-2971, L-2969, PICK-001, TXT-042: a later card whose window ends within the same second as
+/// the queued end still gets its own every-window-ended check.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn l2971_an_end_later_in_the_same_second_is_still_scheduled(mut db: Db) {
+    let id = job_at(&mut db, &[JobStatus::Open], at("02T21:00:00")).await;
+    let a = card(&mut db, id, 1, at("03T08:00:00.100000")).await;
+    let saved = submit_quote(&mut db, (id, a), &quote(false), at("03T09:00:00")).await;
+    assert_eq!(saved, Ok(Submitted::Saved));
+    card(&mut db, id, 2, at("03T08:00:00.500000")).await;
+    let later = at("04T08:00:00.500000");
+    let early = windows_ended(&mut db, id, at("04T08:00:00.100000")).await;
+    assert_eq!(early, Ok(WindowsCheck::Open(later)));
+    let queued = tasks(&mut db, WINDOWS_KIND, id).await;
+    assert_eq!(queued.len(), 2);
+    assert_eq!(queued[1]["at"], later.to_string());
+}
