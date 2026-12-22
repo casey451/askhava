@@ -14,10 +14,11 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use askhava_core::api::{
-    Clock, Settings, SettingsError, SystemClock, TEST_CONTROL_COMPILED, TestControl,
-    TestControlError,
+    Clock, Lease, NewTask, Settings, SettingsError, SystemClock, TEST_CONTROL_COMPILED,
+    TestControl, TestControlError, WorkerId, claim, enqueue, finish,
 };
 use axum::Router;
 use axum::body::{Body, to_bytes};
@@ -287,4 +288,42 @@ async fn td_sec_15_messages_come_from_the_stand_in_sent_log() {
         !body.contains("page"),
         "only the messages are passed on: {body}"
     );
+}
+
+/// JOB-006, SEC-035: an advance waits for a running task, so a clock jump never cancels a handler
+/// mid-send; once the task is done the clock moves.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn a_clock_advance_waits_for_a_running_task(pool: sqlx::PgPool) {
+    if !TEST_CONTROL_COMPILED {
+        return;
+    }
+    let control = control("ci", &[]).expect("ci starts");
+    let router = Router::new().merge(control.router_for(pool.clone()));
+    let start = control.clock().now();
+    let mut db = pool.acquire().await.expect("db");
+    enqueue(
+        &mut db,
+        &NewTask::new("test.sending", serde_json::json!({}), start),
+    )
+    .await
+    .expect("queued");
+    drop(db);
+    let owner = WorkerId::new(&pool).await.expect("owner");
+    let task = claim(&pool, owner, start, Lease::WORKER.length, 1)
+        .await
+        .expect("claim")
+        .pop()
+        .expect("the task");
+    let bearer = secret();
+    let advance = call(&router, "POST", "/__test/clock/advance", Some(&bearer));
+    let mut advance = std::pin::pin!(advance);
+    let early = tokio::time::timeout(Duration::from_millis(500), &mut advance).await;
+    assert!(early.is_err(), "the advance waits for the running task");
+    let held = control.clock().now().duration_since(start).as_secs();
+    assert!(held < 60, "the clock moved {held} s under a running task");
+    assert!(finish(&pool, owner, &task, start).await.expect("finish"));
+    let (status, _) = advance.await;
+    assert_eq!(status, StatusCode::OK);
+    let moved = control.clock().now().duration_since(start).as_secs();
+    assert!(moved >= 3_600, "the clock moved {moved} s");
 }

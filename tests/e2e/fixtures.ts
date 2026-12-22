@@ -118,7 +118,8 @@ function makeControl(request: APIRequestContext, secret: string): Control {
       if (!Number.isInteger(seconds) || seconds < 0) {
         throw new Error("advanceClock takes a whole, non-negative number of seconds");
       }
-      const reply = await request.post("/__test/clock/advance", { headers, data: { seconds } });
+      // The advance waits for running handlers, at most their two-minute timeout, then answers 503.
+      const reply = await request.post("/__test/clock/advance", { headers, data: { seconds }, timeout: 130_000 });
       return (await readJson<Now>(reply, "clock advance")).now;
     },
     async sentTexts(filter: SentFilter = {}) {

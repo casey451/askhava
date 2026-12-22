@@ -512,7 +512,9 @@ impl Registry {
             Some((_, handler)) => tokio::select! {
                 biased;
                 () = tokio::time::sleep(lease.timeout) => Err(HandlerError(TIMED_OUT)),
-                result = hold_lease(pool, clock, owner, &task, lease, handler) => result?,
+                result = hold_lease(pool, clock, owner, &task, lease, handler) => {
+                    result.inspect_err(|_| tracing::warn!(task = task.id, kind, "task lease lost"))?
+                }
             },
         };
         let outcome = match result {
