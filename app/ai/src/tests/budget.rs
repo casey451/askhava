@@ -6,8 +6,8 @@
 
 use std::sync::Mutex;
 
-use askhava_core::api::Environment;
-use askhava_privacy::api::ScrubbedText;
+use laftly_core::api::Environment;
+use laftly_privacy::api::ScrubbedText;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -75,7 +75,7 @@ async fn today(pool: &PgPool) -> i64 {
 /// with a `budget` row: a 3rd reading of one message, a 2nd reword of one question and a 9th
 /// reword, a 2nd follow-up, a 4th EDIT's card call, a 5th concept prompt, a 7th photo-screening
 /// call and a 4th photo; refused calls take no daily-cap slot.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_18_each_step_admits_its_last_call_and_refuses_the_next(pool: PgPool) {
     let config = AiConfig::from_pairs([]).unwrap();
     last_then_refused(&pool, &config, &scope(reading(1)), 2).await;
@@ -109,7 +109,7 @@ async fn td_ai_18_each_step_admits_its_last_call_and_refuses_the_next(pool: PgPo
 
 /// TD-AI-18 (AI-028): at 40 calls in her Arizona day the next non-card call is refused, while
 /// the card and an EDIT's card call are still admitted; a new day resets hers.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_18_the_day_backstop_spares_the_card_and_resets_next_day(pool: PgPool) {
     let config = AiConfig::from_pairs([]).unwrap();
     for n in 0..40 {
@@ -136,7 +136,7 @@ async fn td_ai_18_the_day_backstop_spares_the_card_and_resets_next_day(pool: PgP
 
 /// TD-AI-18 (AI-028, AI-021): a verified web chat and her texts share one contact's budget; an
 /// unverified session makes zero calls.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_18_a_verified_web_chat_shares_her_budget(pool: PgPool) {
     let config = AiConfig::from_pairs([]).unwrap();
     for n in 0..40 {
@@ -164,7 +164,7 @@ async fn td_ai_18_a_verified_web_chat_shares_her_budget(pool: PgPool) {
 
 /// TD-AI-18 (AI-028, PICK-006): a homeowner who spent the job's 60 calls does not stop a
 /// business's quote being read; its 4th read in that job is refused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_18_the_job_backstop_spares_quote_reads(pool: PgPool) {
     let config = AiConfig::from_pairs([]).unwrap();
     for n in 0..60 {
@@ -192,7 +192,7 @@ async fn td_ai_18_the_job_backstop_spares_quote_reads(pool: PgPool) {
 
 /// TD-AI-18 (AI-021, AI-028): `budget` rows never count toward the daily cap, which still stops
 /// calls first when it is lower.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_18_budget_rows_never_count_toward_the_daily_cap(pool: PgPool) {
     let config = AiConfig::from_pairs([(DAILY_CAP_KEY.to_owned(), "3".to_owned())]).unwrap();
     last_then_refused(&pool, &config, &scope(reading(1)), 2).await;
@@ -211,7 +211,7 @@ async fn td_ai_18_budget_rows_never_count_toward_the_daily_cap(pool: PgPool) {
 
 /// TD-AI-18 (AI-028): a 1,601-character scrubbed message is sent as its first 1,600, while the
 /// scrubbed words the AI-off card is built from keep all 1,601.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_18_only_the_first_1600_characters_are_sent(pool: PgPool) {
     let config = AiConfig::from_pairs([]).unwrap();
     let text = scrubbed(&format!("{}Q", "w".repeat(1600)));

@@ -6,18 +6,18 @@
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
-use askhava_businesses::api::{
+use jiff::Timestamp;
+use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_businesses::api::{
     ConfirmTerms, add_owner, confirm_assent_line, create, record_confirm_terms,
 };
-use askhava_messaging::api::{NewNoticeLog, NoticeKind, Sending, notice_log, record_notice};
-use askhava_payments::api::{Fee, Tier};
-use askhava_portals::api::{
+use laftly_messaging::api::{NewNoticeLog, NoticeKind, Sending, notice_log, record_notice};
+use laftly_payments::api::{Fee, Tier};
+use laftly_portals::api::{
     CodeAddress, CodeCheck, CodeFuture, CodeSent, CodeStep, CodeTo, ConfirmCodes, ConfirmFacts,
     PortalsError, check_confirm_code, confirm_code_needed, confirm_page_with_code,
     open_confirm_page, send_confirm_code,
 };
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -127,7 +127,7 @@ fn td_pick_43_the_confirm_page_carries_cant_take_it() {
 
 /// OPS-037: the first opening stamps that person's pick notice once; a reload, another
 /// person's notice and another kind stay as they were.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn ops_037_the_first_opening_is_stamped_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (biz, owner, mailbox) = business(&mut db).await;
@@ -169,7 +169,7 @@ async fn ops_037_the_first_opening_is_stamped_once(pool: PgPool) {
 /// TD-TERMS-11 (TERMS-033): a press stores one `confirm_page` row with the pick, person, version,
 /// the text's SHA256, language and the assent line shown; a second press for the pick stores
 /// none; the table stays append-only.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_terms_11_a_press_stores_one_confirm_page_acceptance(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (biz, owner, _) = business(&mut db).await;
@@ -216,7 +216,7 @@ async fn td_terms_11_a_press_stores_one_confirm_page_acceptance(pool: PgPool) {
         .execute(&mut *db)
         .await;
     assert!(refused.is_err(), "a confirm_page row needs its pick");
-    sqlx::query("SET ROLE askhava_app")
+    sqlx::query("SET ROLE laftly_app")
         .execute(&mut *db)
         .await
         .expect("role");
@@ -226,7 +226,7 @@ async fn td_terms_11_a_press_stores_one_confirm_page_acceptance(pool: PgPool) {
 
 /// TD-SEC-32 (SEC-027): with "This inbox is shared" on, a Confirm in a live session needs a
 /// fresh code, sent by Verify only to that person's own phone; without it, none.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_32_a_shared_inbox_needs_a_fresh_code_to_the_own_phone(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (biz, owner, _) = business(&mut db).await;
@@ -279,7 +279,7 @@ fn codes(calls: &Calls, phone_person: Uuid) -> ConfirmCodes<FakeVerify> {
 
 /// TD-SEC-32 (SEC-014, SEC-020): Verify ends a code after 5 checks; the 21st try in an hour is
 /// refused before Verify; the 6th send in a day to one person is refused and sends nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_32_code_brute_force_hits_the_limits(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (biz, owner, _) = business(&mut db).await;
@@ -332,7 +332,7 @@ async fn acceptances(db: &mut PgConnection, biz: Uuid) -> i64 {
 
 /// TD-TERMS-11 (TERMS-033): opening and reloading the Confirm page stores no acceptance; only a
 /// press does.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_terms_11_reloading_the_page_stores_none(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (biz, owner, mailbox) = business(&mut db).await;
@@ -363,7 +363,7 @@ async fn td_terms_11_reloading_the_page_stores_none(pool: PgPool) {
 
 /// TD-TERMS-11 (TERMS-033, D-3070): the app role can store a Confirm acceptance; a sign-up row
 /// carrying a pick is refused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_terms_11_the_app_role_stores_and_a_signup_row_takes_no_pick(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (biz, owner, _) = business(&mut db).await;
@@ -377,7 +377,7 @@ async fn td_terms_11_the_app_role_stores_and_a_signup_row_takes_no_pick(pool: Pg
         .execute(&mut *db)
         .await;
     assert!(refused.is_err(), "a business_signup row has no pick");
-    sqlx::query("SET ROLE askhava_app")
+    sqlx::query("SET ROLE laftly_app")
         .execute(&mut *db)
         .await
         .expect("role");
@@ -390,7 +390,7 @@ async fn td_terms_11_the_app_role_stores_and_a_signup_row_takes_no_pick(pool: Pg
 
 /// SEC-014: an email-only person gets `NoPhone` every time and spends no send, so the people
 /// with phones behind the same IP still get theirs.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn sec_014_no_phone_spends_no_send(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (_, owner, _) = business(&mut db).await;
@@ -440,7 +440,7 @@ impl VerifyAdapter for DownVerify {
 
 /// SEC-027 (D-3069): no answer or a 5xx from Verify is `Unchecked`, never "That code has run
 /// out"; only Verify's own refusal ends the code.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn sec_027_a_network_failure_is_not_an_ended_code(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (biz, owner, _) = business(&mut db).await;

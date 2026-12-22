@@ -1,28 +1,28 @@
 //! Resend settings, parsed once at startup (SEC-001, SEC-002, SEC-025, SEC-032, SEC-036; T469,
 //! D-3750).
 //!
-//! Shaped as [`crate::api::TwilioConfig`]. `ASKHAVA_ADAPTER_MODE_RESEND` picks `stand_in` or
+//! Shaped as [`crate::api::TwilioConfig`]. `LAFTLY_ADAPTER_MODE_RESEND` picks `stand_in` or
 //! `live` only: Resend has no sandbox and any valid key sends real email, so there is no
 //! `sandbox` mode; `live` is accepted only with `APP_ENV=live` and `stand_in` never there
-//! (SEC-002). `ASKHAVA_RESEND_BASE_URL` defaults to the stand-in in `stand_in` mode and to
+//! (SEC-002). `LAFTLY_RESEND_BASE_URL` defaults to the stand-in in `stand_in` mode and to
 //! `https://api.resend.com` in `live`, and passes `check_base_url`, so a stand-in or local URL
-//! stops a live start (SEC-032). `ASKHAVA_RESEND_API_KEY` is a `SecretString`, never logged,
+//! stops a live start (SEC-032). `LAFTLY_RESEND_API_KEY` is a `SecretString`, never logged,
 //! echoed or stored (SEC-001); the sending domain is `settings.account(Vendor::Resend)`, already on
 //! its allow-list (SEC-036). Every error names the key, never the value.
 
 use std::collections::HashMap;
 
-use askhava_core::api::{Environment, Settings, SettingsError, Vendor, check_base_url};
+use laftly_core::api::{Environment, Settings, SettingsError, Vendor, check_base_url};
 use secrecy::SecretString;
 
 use crate::base::AdapterError;
 use crate::config::AdapterMode;
 use crate::email::ResendEmail;
 
-const MODE: &str = "ASKHAVA_ADAPTER_MODE_RESEND";
-const BASE: &str = "ASKHAVA_RESEND_BASE_URL";
-const API_KEY: &str = "ASKHAVA_RESEND_API_KEY";
-const DOMAIN: &str = "ASKHAVA_RESEND_DOMAIN";
+const MODE: &str = "LAFTLY_ADAPTER_MODE_RESEND";
+const BASE: &str = "LAFTLY_RESEND_BASE_URL";
+const API_KEY: &str = "LAFTLY_RESEND_API_KEY";
+const DOMAIN: &str = "LAFTLY_RESEND_DOMAIN";
 const KEYS: [&str; 3] = [MODE, BASE, API_KEY];
 
 /// Where `python3 -m stand_ins.server` serves the fake Resend (SEC-032).

@@ -3,7 +3,7 @@
 //! IC-27).
 //!
 //! TD-OPS-36 builds the registry exactly as the `worker` binary does,
-//! `askhava_server::worker_registry` (which calls `register_handlers` and adds the worker-only
+//! `laftly_server::worker_registry` (which calls `register_handlers` and adds the worker-only
 //! registrations), with stand-in settings that turn on every conditional registration (the vault
 //! keys for `jobs.homeowner_text`, the Twilio settings for `picks.line_retry` and the body
 //! deletes). It then scans the non-test Rust under `app/` (files under a `tests/` folder and
@@ -17,7 +17,7 @@
 //! constant not named `*_KIND` is an alert, audit action or subject), and a new one must be renamed
 //! `*_KIND`.
 //!
-//! The layer table lets a test crate depend on modules but not on `askhava-server` (D-736), so the
+//! The layer table lets a test crate depend on modules but not on `laftly-server` (D-736), so the
 //! composition root is compiled in place below, as the off-database stream and inbound route tests
 //! do with their files.
 //!
@@ -31,12 +31,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use askhava_core::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::{
     Clock, Environment, Lease, ManualClock, NO_HANDLER, NewTask, Outcome, Registry, Settings,
     WorkerId, claim, enqueue,
 };
-use askhava_picks::api::ConfirmSettings;
-use jiff::{SignedDuration, Timestamp};
+use laftly_picks::api::ConfirmSettings;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -88,29 +88,29 @@ fn root() -> PathBuf {
 fn stand_in_pairs(storage: &Path) -> Vec<(String, String)> {
     let base = format!("file://{}", storage.display());
     let pairs = [
-        ("ASKHAVA_APP_ENV", "dev".to_owned()),
+        ("LAFTLY_APP_ENV", "dev".to_owned()),
         (
-            "ASKHAVA_DATABASE_URL",
+            "LAFTLY_DATABASE_URL",
             "postgres://fake@localhost/fake".into(),
         ),
-        ("ASKHAVA_STORAGE_BASE_URL", base),
+        ("LAFTLY_STORAGE_BASE_URL", base),
         (
-            "ASKHAVA_ID_SECRET",
+            "LAFTLY_ID_SECRET",
             "test-only-id-secret-not-a-real-key-000".into(),
         ),
         ("VAULT_KEY", format!("1:{}=", "A".repeat(43))),
         ("VAULT_INDEX_KEY", format!("1:{}BAQ=", "BAQE".repeat(10))),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000".into(),
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token".into()),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token".into()),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001".into(),
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "10".into()),
-        ("ASKHAVA_MASKED_NUMBERS", NUMBERS.into()),
+        ("LAFTLY_MASKED_POOL_SIZE", "10".into()),
+        ("LAFTLY_MASKED_NUMBERS", NUMBERS.into()),
     ];
     pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
 }
@@ -418,7 +418,7 @@ async fn alerts(pool: &PgPool) -> Vec<(String, String, Uuid)> {
     .expect("alerts")
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_37_a_no_handler_dead_letter_raises_one_high_alert_per_kind(pool: PgPool) {
     let clock = Arc::new(ManualClock::new(
         "2026-11-02T17:00:00Z".parse().expect("time"),
@@ -461,7 +461,7 @@ async fn td_ops_37_a_no_handler_dead_letter_raises_one_high_alert_per_kind(pool:
     );
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_37_dev_and_ci_raise_nothing_and_live_does(pool: PgPool) {
     let clock = Arc::new(ManualClock::new(
         "2026-11-02T17:00:00Z".parse().expect("time"),
@@ -516,7 +516,7 @@ async fn wait_for_waiters(pool: &PgPool, count: i64) {
 /// D-2852: the checks race to the alert write. A held table lock lets every check read "no open
 /// alert" yet holds each insert, so without the advisory lock each would raise one when released;
 /// with it, the first holds the lock at its insert and the others wait before their read.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_37_checks_at_once_raise_one_alert(pool: PgPool) {
     let clock = Arc::new(ManualClock::new(
         "2026-11-02T17:00:00Z".parse().expect("time"),
@@ -560,7 +560,7 @@ fn td_ops_36_a_deferred_owner_is_t_and_three_or_four_digits() {
 /// L-1500: fail only new monitor inserts, so the worker can still claim,
 /// retry and dead-letter the original task through the normal registry.
 async fn exhaust_monitor(pool: &PgPool, checks: &Registry, clock: &ManualClock) {
-    use askhava_core::api::{DEFAULT_MAX_ATTEMPTS, backoff};
+    use laftly_core::api::{DEFAULT_MAX_ATTEMPTS, backoff};
 
     let mut db = pool.acquire().await.expect("connection");
     no_handler_alert::seed(&mut db, clock.now())
@@ -608,7 +608,7 @@ async fn monitor_counts(pool: &PgPool) -> (i64, i64, i64) {
 
 /// OPS-004, L-1500: two workers check for a missing schedule even though the
 /// dead monitor owns this hour's key. One replacement runs and resumes alerts.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn dead_monitor_recovers_in_the_same_hour_without_restart(pool: PgPool) {
     let clock = Arc::new(ManualClock::new(
         "2026-11-02T17:00:00Z".parse().expect("time"),
@@ -642,14 +642,14 @@ async fn dead_monitor_recovers_in_the_same_hour_without_restart(pool: PgPool) {
 
 /// L-1497. Unregistered names outside the alert code-name grammar stay distinct without
 /// exposing the original names in alerts or worker logs.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn invalid_no_handler_kinds_raise_distinct_redacted_alerts_once(pool: PgPool) {
     let clock = Arc::new(ManualClock::new(
         "2026-11-02T17:00:00Z".parse().expect("time"),
     ));
     let production = production_registry(clock.clone());
     let kinds = ["fictional task alpha", "fictional task beta"];
-    let capture = askhava_integration::log_capture::start();
+    let capture = laftly_integration::log_capture::start();
     for kind in kinds {
         dead_letter_kind(&pool, &production, &clock, kind).await;
     }

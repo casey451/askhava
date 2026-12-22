@@ -3,12 +3,12 @@
 use crate::link_shutoff::revoke_quote_links;
 use crate::models::{self, IntakeError};
 use crate::web_chat::lock_homeowner_of;
-use askhava_messaging::api::{UpdateChannel, set_update_channel};
-use askhava_privacy::api::{
+use jiff::Timestamp;
+use laftly_messaging::api::{UpdateChannel, set_update_channel};
+use laftly_privacy::api::{
     UpdateAddress, Vault, keep_conversation_address, replaces_update_address,
     store_web_chat_address,
 };
-use jiff::Timestamp;
 use sqlx::{PgConnection, types::Uuid};
 
 /// Durable steps of the web update choice; no submitted words or email are stored here.

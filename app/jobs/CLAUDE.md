@@ -1,4 +1,4 @@
-# askhava-jobs: the job lifecycle state machine
+# laftly-jobs: the job lifecycle state machine
 
 ## Purpose
 The layer-4 crate that owns every job's one status and the only code that changes it (`docs/architecture.md` section 6). A job moves only along the section 6 arrows; each move writes a history row and an audit row and queues the new status's timer in one transaction. T031 built the statuses, arrows, history and timers; T179 job numbers, T014 quote-page tokens.
@@ -10,7 +10,7 @@ The layer-4 crate that owns every job's one status and the only code that change
 - One history row and one audit row per move: `every_move_writes_one_history_and_one_audit_row`.
 - A timer for a job that moved on, or run twice, does nothing more: `a_timer_for_a_job_that_moved_on_does_nothing`.
 - A restarted wait supersedes the pending timer: `a_restarted_wait_supersedes_the_pending_timer`.
-- `jobs.status_history` is append-only for `askhava_app`: `the_app_role_cannot_rewrite_the_history`.
+- `jobs.status_history` is append-only for `laftly_app`: `the_app_role_cannot_rewrite_the_history`.
 - Every waiting status times out along an arrow; finals never: `prop_job_machine.rs::every_waiting_status_times_out`.
 - Nothing outside `status.rs` matches on or compares a `JobStatus` (`scripts/check_rust_rules.py`, SEC-031).
 - Each timeout lands on its business-clock or emergency-clock time: `src/tests/business_clock.rs`.

@@ -65,43 +65,43 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_adapters::api::{
+use laftly_adapters::api::{
     AdapterError, AdapterMode, Charge, CodeChannel, IdempotencyKey, IntentMetadata, MaskedPool,
     PaymentIntent, PaymentsAdapter, TwilioConfig, VerifyAdapter,
 };
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     AccountStatus, Acting, Checks, Event, NewComplaint, Roles, add_member, add_owner, apply,
     record_complaint, record_session_step_up,
 };
-use askhava_core::api::{
+use laftly_core::api::{
     ClientIpPolicy, Guarded, IdSecret, LinkKind, LinkSalt, ManualClock, Settings, SystemClock,
     link_token,
 };
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{
     Answer, JobStart, Opened, TextIn, begin_job, receive_text, record_answer,
 };
-use askhava_integration::log_capture;
-use askhava_jobs::api::quote_token::issue;
-use askhava_jobs::api::{JobStatus, create, move_to, record_job_facts};
-use askhava_licensing::api::{
+use laftly_integration::log_capture;
+use laftly_jobs::api::quote_token::issue;
+use laftly_jobs::api::{JobStatus, create, move_to, record_job_facts};
+use laftly_licensing::api::{
     ClassMap, DailyCheck, Holder, Job, LicenseKind, arizona_day, check_license, import_roc_list,
 };
-use askhava_ops::api::Actor;
-use askhava_payments::api::{
+use laftly_ops::api::Actor;
+use laftly_payments::api::{
     AUTHORIZATION_TEXT, BusinessId, IntentStripe, StripeAccount, StripeWebhook,
     accept_authorization, ensure_customer, fee_terms_in_force,
 };
-use askhava_picks::api::{HoldAsk, PagePick, page_pick};
-use askhava_portals::api::{
+use laftly_picks::api::{HoldAsk, PagePick, page_pick};
+use laftly_portals::api::{
     ActionKind, ActionTarget, ApprovalSecret, ConfirmRoute, ConfirmSettings, CookieJar,
     PickCodeKeys, PortalsError, Realm, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SecretAnswer, SignIn,
     SignInAddress, SignInMail, business_principal, confirm_routes, csrf_token, current_session,
     ensure_pre_session, mint_action_link, open_action_link, pick_flow_routes, quote_page_routes,
     signin_post, signin_request, start_session, use_action_link,
 };
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::{
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::{
     CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, Submitted, parse_quote,
     send_cards, submit_quote,
 };
@@ -127,7 +127,7 @@ use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const ID_SECRET: &str = "test-only-id-secret-not-a-real-key-t261";
 const CLIENT_SECRET: &str = "pi_fake261_secret_fake";
 
@@ -139,26 +139,26 @@ fn now() -> Timestamp {
 /// Vault for this fixture.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x61), &key(0x62), &url).expect("vault")
 }
 
 /// Masked for this fixture.
 fn masked() -> MaskedPool {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -568,7 +568,7 @@ async fn quoted(pool: &PgPool, business: Uuid, cents: u64) -> Uuid {
     let job = create(&mut db, now(), false, Actor::System)
         .await
         .expect("job");
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     let types = ["AC not cooling".to_owned()];
@@ -646,7 +646,7 @@ async fn eligible(db: &mut PgConnection, business: Uuid, now: Timestamp) {
 /// A real business that may Confirm, with its owner: business, owner member and mailbox IDs.
 async fn business_owner(pool: &PgPool) -> (Uuid, Uuid, Uuid) {
     let mut db = pool.acquire().await.expect("db");
-    let business = askhava_businesses::api::create(&mut db, false, now())
+    let business = laftly_businesses::api::create(&mut db, false, now())
         .await
         .expect("business");
     let mailbox = Uuid::new_v4();
@@ -811,7 +811,7 @@ fn launched() -> Option<Timestamp> {
 
 /// TD-SEC-14: another signed-in business's pick, an unknown and a malformed pick ID in the
 /// Confirm URL are the one logged 404 on GET and POST; the own page shows the server's fee.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_14_confirm_pick_id_other_and_unknown(pool: PgPool) {
     let a = picked(&pool, "+19285550181").await;
     let b = picked(&pool, "+19285550182").await;
@@ -829,7 +829,7 @@ async fn td_sec_14_confirm_pick_id_other_and_unknown(pool: PgPool) {
 
 /// D-4258: each extra fee, amount or ID field is a 422 on an otherwise valid Confirm body and
 /// changes nothing; the valid control charges exactly the server's fee.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_14_confirm_unknown_money_and_identity_fields(pool: PgPool) {
     let a = picked(&pool, "+19285550183").await;
     let c = counted(&pool, launched());
@@ -871,7 +871,7 @@ async fn td_sec_14_confirm_unknown_money_and_identity_fields(pool: PgPool) {
 /// D-5567, D-5670: `press` is a UUID, not an amount: one cent around the fee, `0`, a negative
 /// and a non-number are a 422 that never reaches Stripe; on another business's pick the door
 /// refuses first.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_14_confirm_malformed_press(pool: PgPool) {
     let a = picked(&pool, "+19285550184").await;
     let b = picked(&pool, "+19285550185").await;
@@ -902,7 +902,7 @@ async fn td_sec_14_confirm_malformed_press(pool: PgPool) {
 /// business's own payable pick (a $1,000 quote, so a $75 fee, not the first pick's $25) is a new
 /// attempt: one new intent of its own stored fee, confirmed once, and no row of the first pick
 /// changed; sent to the paid pick by that business it is refused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_14_press_is_a_nonce_not_a_capability(pool: PgPool) {
     let a = picked(&pool, "+19285550186").await;
     let b = picked_at(&pool, "+19285550187", 100_000).await;
@@ -937,7 +937,7 @@ async fn td_sec_14_press_is_a_nonce_not_a_capability(pool: PgPool) {
 /// SEC-038, D-6341: a non-`pm_` card makes no attempt and no confirm; another business's pick
 /// refuses any card; a different valid card on the own payable pick charges exactly the stored
 /// fee and saves no card. A card attached to another customer is Stripe's refusal, unproved here.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_14_payment_method_cells(pool: PgPool) {
     let a = picked(&pool, "+19285550188").await;
     let b = picked(&pool, "+19285550189").await;
@@ -971,7 +971,7 @@ async fn td_sec_14_payment_method_cells(pool: PgPool) {
 
 /// TD-SEC-14: every other pick URL refuses another business's, an unknown and a malformed pick,
 /// GET and POST alike, as the one logged 404 that changes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_14_pick_urls_other_unknown_malformed(pool: PgPool) {
     let a = picked(&pool, "+19285550190").await;
     let b = picked(&pool, "+19285550191").await;
@@ -993,7 +993,7 @@ async fn td_sec_14_pick_urls_other_unknown_malformed(pool: PgPool) {
 
 /// TD-SEC-14: the job page and its withdraw button refuse another business's job (by ID and by
 /// number), an unknown and a malformed one, as the one logged 404 that changes no quote.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_14_job_urls_other_unknown_malformed(pool: PgPool) {
     let a = picked(&pool, "+19285550192").await;
     let b = picked(&pool, "+19285550193").await;
@@ -1017,7 +1017,7 @@ async fn td_sec_14_job_urls_other_unknown_malformed(pool: PgPool) {
 /// job (`EditClosed` after a pick, PICK-051, unlogged; its page is the not-found answer because
 /// the fixture stores no card text), and after its lawful Can't take, Can't take again and a
 /// Confirm press on the ended pick change nothing and call no Stripe.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_14_own_pick_state_forbids_the_step(pool: PgPool) {
     let a = picked(&pool, "+19285550194").await;
     let c = counted(&pool, launched());
@@ -1151,7 +1151,7 @@ async fn card_sent(pool: &PgPool, job: Uuid) {
                photo_ids, category, candidates, emergency, recorded_at, sent_at) VALUES \
                (gen_random_uuid(), $1, $2, $3, 'Fake Town', 'house', '{}', 'hvac_repair', \
                '{AC not cooling}', false, now(), now())";
-    let digest = askhava_quotes::api::card_digest(text);
+    let digest = laftly_quotes::api::card_digest(text);
     let q = sqlx::query(sql).bind(job).bind(digest).bind(text);
     q.execute(pool).await.expect("card sent");
 }
@@ -1203,7 +1203,7 @@ fn action_path(job: Uuid, token: &str) -> String {
 /// another job, an expired, an unknown and a malformed token, and an unknown job, is refused on
 /// GET and POST and changes nothing; every live link, including another member's link bound to
 /// the actor's job, still opens afterwards (a refusal uses no link).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_14_action_link_wrong_binding_expired_and_unknown(pool: PgPool) {
     let x = link_side(&pool, "+19285550185").await;
     let y = link_side(&pool, "+19285550186").await;
@@ -1271,7 +1271,7 @@ async fn cards_only(pool: &PgPool, side: &LinkSide) -> CookieJar {
 /// TD-SEC-14: `/b/complaints/{complaint}/reply` with another business's complaint, the own
 /// complaint from a cards-only second team member and an unknown or malformed complaint is the
 /// Business door's logged 404; the owner's own reply is the positive control.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_14_complaint_wrong_business_team_and_unknown(pool: PgPool) {
     let x = link_side(&pool, "+19285550187").await;
     let y = link_side(&pool, "+19285550188").await;
@@ -1320,7 +1320,7 @@ async fn use_link(pool: &PgPool, job: Uuid, token: &str) {
 /// TD-SEC-14: a used Quote link no longer opens (GET), and a re-sent `POST` with a tampered
 /// amount only replays its page, changing no quote; on a job whose state forbids quoting (her
 /// request cancelled) the actor's own live link is refused on GET and POST.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_14_action_link_used_and_state_forbidden(pool: PgPool) {
     let x = link_side(&pool, "+19285550175").await;
     let y = link_side(&pool, "+19285550176").await;
@@ -1356,7 +1356,7 @@ async fn quote_token(pool: &PgPool, job: Uuid) -> String {
 /// TD-SEC-14, SEC-033: the issued quote page opens and its log holds the route template, never
 /// the token; an unknown and a malformed token are refused on the page and on its `/close`,
 /// `/code` and `/pick` steps, changing nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_14_quote_link_unknown_and_log_redaction(pool: PgPool) {
     let x = link_side(&pool, "+19285550189").await;
     let c = counted_with(&pool, None, link_parts(), Router::new());
@@ -1387,7 +1387,7 @@ async fn td_sec_14_quote_link_unknown_and_log_redaction(pool: PgPool) {
 /// (a quote number that exists nowhere, another business's ID) and the code step's `quote`
 /// tampered make no pick and change nothing; on a cancelled job the
 /// lawful pick of quote 1 is refused too.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_14_quote_pick_fields_and_state_forbidden(pool: PgPool) {
     let x = link_side(&pool, "+19285550177").await;
     let y = link_side(&pool, "+19285550178").await;
@@ -1431,7 +1431,7 @@ fn package(place: usize, name: &str, cents: u64) -> String {
 /// cookie to use, makes no pick and changes nothing either (without Verify keys it shows the
 /// review under "Nothing was picked"; the keyed code path is T965's, D-6858). The real Basic
 /// package reaching the review with its cookie is the positive control.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_14_quote_pick_forged_package(pool: PgPool) {
     let x = link_side(&pool, "+19285550179").await;
     let sql = "UPDATE quotes.quote SET format = 'tiers', amount_cents = NULL, confirmed = true, \
@@ -1453,7 +1453,7 @@ async fn td_sec_14_quote_pick_forged_package(pool: PgPool) {
         let at = (&Method::POST, path.as_str());
         let reply = link_refuses(&c, &pool, at, (&jar, &forged), (303, None)).await;
         assert_eq!(reply.location.as_deref(), Some(card.as_str()), "{forged}");
-        assert!(reply.jar.get("__Host-askhava-tier").is_none(), "{forged}");
+        assert!(reply.jar.get("__Host-laftly-tier").is_none(), "{forged}");
         let fin = format!("/q/{token}/pick");
         let at = (&Method::POST, fin.as_str());
         let body = "&quote=1&share=yes";
@@ -1467,23 +1467,20 @@ async fn td_sec_14_quote_pick_forged_package(pool: PgPool) {
     )
     .await;
     assert_eq!(good.status, 200, "real package reaches the review");
-    assert!(
-        good.jar.get("__Host-askhava-tier").is_some(),
-        "package kept"
-    );
+    assert!(good.jar.get("__Host-laftly-tier").is_some(), "package kept");
 }
 
 /// TD-SEC-14: `/b/not-a-fit/{object}/{token}` with the actor's live link on another business's
 /// job and on an unknown job, under her session and with no session, is refused and changes
 /// nothing; the own card's reply is the positive control.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_14_not_a_fit_foreign_unknown_and_anonymous(pool: PgPool) {
     let x = link_side(&pool, "+19285550190").await;
     let y = link_side(&pool, "+19285550191").await;
     let c = counted_with(&pool, None, link_parts(), Router::new());
     let ahead = now() + SignedDuration::from_hours(1);
     let token = action_token(&pool, &x, x.job, ahead).await;
-    let reason = format!("&reason={}", askhava_portals::api::reasons()[0].0);
+    let reason = format!("&reason={}", laftly_portals::api::reasons()[0].0);
     let path = |job: Uuid| format!("/b/not-a-fit/{job}/{token}");
     let nobody = ensure_pre_session(CookieJar::new()).expect("pre-session");
     let cells = [
@@ -1519,7 +1516,7 @@ async fn session_realm(pool: &PgPool, jar: &CookieJar) -> Option<Realm> {
 
 /// TD-SEC-14, SEC-033: a fresh emailed sign-in link signs its owner in and logs only the route
 /// template; the same link again and an unknown one sign no one in and change nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_14_signin_used_and_unknown_token(pool: PgPool) {
     let x = link_side(&pool, "+19285550192").await;
     let to = SignInAddress {
@@ -1551,23 +1548,23 @@ async fn td_sec_14_signin_used_and_unknown_token(pool: PgPool) {
 /// The photo route's production parts (T674) over `folder`, with unreachable fake vendors.
 fn photo_parts(pool: &PgPool, folder: &std::path::Path) -> RouterParts {
     let mut pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
-        ("ASKHAVA_PUBLIC_BASE_URL", "https://askhava.test"),
-        ("ASKHAVA_ID_SECRET", ID_SECRET),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
+        ("LAFTLY_PUBLIC_BASE_URL", "https://laftly.test"),
+        ("LAFTLY_ID_SECRET", ID_SECRET),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:1"),
-        ("ASKHAVA_TWILIO_BASE_URL", "http://127.0.0.1:1"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:1"),
+        ("LAFTLY_TWILIO_BASE_URL", "http://127.0.0.1:1"),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -1579,7 +1576,7 @@ fn photo_parts(pool: &PgPool, folder: &std::path::Path) -> RouterParts {
     let hooks = webhooks(&settings, pool.clone(), pairs).expect("hooks");
     assert!(hooks.is_some(), "photo route needs real hooks");
     let base = format!("file://{}", folder.display());
-    let storage = askhava_adapters::api::LocalStorage::new(&base).expect("storage");
+    let storage = laftly_adapters::api::LocalStorage::new(&base).expect("storage");
     let secret = SecretString::from(ID_SECRET);
     let photos =
         server::homeowner_portal::PhotoParts::new(&SecretString::from(key(0x61)), storage, secret);
@@ -1667,7 +1664,7 @@ async fn show_card(pool: &PgPool, job: Uuid, conversation: Uuid) {
 /// The photo IDs stored for `job`.
 async fn photo_ids(pool: &PgPool, job: Uuid) -> Vec<Uuid> {
     let mut db = pool.acquire().await.expect("db");
-    askhava_privacy::api::job_photos(&mut db, job)
+    laftly_privacy::api::job_photos(&mut db, job)
         .await
         .expect("photos")
 }
@@ -1676,7 +1673,7 @@ async fn photo_ids(pool: &PgPool, job: Uuid) -> Vec<Uuid> {
 /// unknown job is refused on GET and POST, storing no photo; once her card is shown her own
 /// upload is refused by state; an unknown `/photos/{token}` is refused; her own upload and its
 /// live preview link are the positive controls.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_14_homeowner_photo_other_unknown_and_after_card(pool: PgPool) {
     let folder = PhotoFolder::new();
     let c = counted_with(&pool, None, photo_parts(&pool, &folder.0), Router::new());
@@ -1723,14 +1720,14 @@ async fn td_sec_14_homeowner_photo_other_unknown_and_after_card(pool: PgPool) {
 /// the link's path, its token computed from the stored salt as the email carries it.
 async fn data_link(pool: &PgPool, contact: Uuid) -> String {
     let mut db = pool.acquire().await.expect("db");
-    let entry = askhava_ops::api::AuditEntry {
+    let entry = laftly_ops::api::AuditEntry {
         actor: Actor::Homeowner(contact),
         action: "portals.data_delete_requested",
         subject_kind: "privacy.contact",
         subject_id: contact,
-        change: askhava_ops::api::Change::Action,
+        change: laftly_ops::api::Change::Action,
     };
-    let id = askhava_ops::api::audit(&mut db, &entry)
+    let id = laftly_ops::api::audit(&mut db, &entry)
         .await
         .expect("request");
     let salt = LinkSalt::generate().expect("salt");
@@ -1765,7 +1762,7 @@ async fn data_acted(pool: &PgPool) -> (i64, i64) {
 /// an unknown token on the live request, a forged last character and a malformed path shows only
 /// the generic ended page, and its `POST` uses no link and confirms nothing; the live link's own
 /// confirm page is the positive control.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_14_data_link_unknown_forged_and_malformed(pool: PgPool) {
     let folder = PhotoFolder::new();
     let c = counted_with(&pool, None, photo_parts(&pool, &folder.0), Router::new());
@@ -1838,7 +1835,7 @@ impl VerifyAdapter for FakeVerify {
 /// The quote page and the pick flow with the page pick's keys over `verify` (T246), beside the
 /// counted Stripe, so a real pick is made through `/q/{token}/pick` and `/q/{token}/code`.
 fn keyed_pick(pool: &PgPool, verify: &FakeVerify) -> Counted {
-    let terms = askhava_core::api::homeowner_terms();
+    let terms = laftly_core::api::homeowner_terms();
     let secret = SecretString::from(ID_SECRET);
     let keys = PickCodeKeys::new(
         verify.clone(),
@@ -1846,7 +1843,7 @@ fn keyed_pick(pool: &PgPool, verify: &FakeVerify) -> Counted {
         secret,
         (terms.0.to_owned(), terms.1),
     );
-    let clock: Arc<dyn askhava_core::api::Clock> = Arc::new(SystemClock);
+    let clock: Arc<dyn laftly_core::api::Clock> = Arc::new(SystemClock);
     let app = pick_flow_routes(pool.clone(), Arc::clone(&clock), Some(keys))
         .merge(quote_page_routes(pool.clone(), clock));
     let hooks = hooks(pool, FakeStripe::default());
@@ -1912,7 +1909,7 @@ async fn keyed_job(pool: &PgPool, phone: &str, business: Uuid) -> Uuid {
 
 /// Walks `job` to Quotes ready with `business`'s confirmed firm quote (fake wording).
 async fn keyed_quote(db: &mut PgConnection, job: Uuid, business: Uuid) {
-    askhava_catalog::api::load_embedded(&mut *db)
+    laftly_catalog::api::load_embedded(&mut *db)
         .await
         .expect("catalog");
     let types = ["leak repair".to_owned()];
@@ -1937,7 +1934,7 @@ async fn keyed_quote(db: &mut PgConnection, job: Uuid, business: Uuid) {
 /// field send no code; after her lawful Pick sent one, "Finish my pick" with the passing code
 /// and a tampered `quote`, `business` or money field makes no pick and changes nothing, and on
 /// a cancelled job her pick is refused too. The real pick of quote 1 is the positive control.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_14_keyed_pick_tampered_fields(pool: PgPool) {
     let (mine, other) = (business_owner(&pool).await.0, business_owner(&pool).await.0);
     let job = keyed_job(&pool, "+19285550161", mine).await;
@@ -1992,7 +1989,7 @@ async fn td_sec_14_keyed_pick_tampered_fields(pool: PgPool) {
 /// "Finish my pick" with the passing code refuses the `tier` field as input (a 422) and, with no
 /// package cookie, makes no pick: none of them changes anything; the real Basic
 /// package, kept by its cookie, picked with the code, is the positive control.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_14_keyed_pick_forged_package(pool: PgPool) {
     let business = business_owner(&pool).await.0;
     let job = keyed_job(&pool, "+19285550163", business).await;
@@ -2171,7 +2168,7 @@ fn kind_body(kind: ActionKind) -> &'static str {
 /// the owner signed in, another business's token on her own object, her own token on the other
 /// business's object, an unknown and an expired token are refused on GET and POST, change
 /// nothing and use no link; her own live link's page is the positive control.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_14_other_kinds_foreign_unknown_and_expired(pool: PgPool) {
     let x = link_side(&pool, "+19285550164").await;
     let y = link_side(&pool, "+19285550165").await;
@@ -2237,7 +2234,7 @@ async fn kind_refused(
 /// the step (her pick's job cancelled; Resume while not paused, Pause while paused; Away and Busy
 /// beyond their limits; no phone waiting to link or approve) is refused, changes nothing and
 /// stays unused; her own Pause is the positive control.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_14_other_kinds_state_forbidden(pool: PgPool) {
     let x = link_side(&pool, "+19285550166").await;
     let c = counted_with(&pool, None, link_parts(), Router::new());
@@ -2306,7 +2303,7 @@ async fn photos_opened(pool: &PgPool) -> i64 {
 /// her own photo, the other homeowner's photo ID in the token's place and the other's live token
 /// with a forged last character are the bare 404, open nothing and change nothing; both live
 /// links are the positive controls.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_14_photo_link_expired_and_another_persons(pool: PgPool) {
     let folder = PhotoFolder::new();
     let c = counted_with(&pool, None, photo_parts(&pool, &folder.0), Router::new());
@@ -2319,11 +2316,11 @@ async fn td_sec_14_photo_link_expired_and_another_persons(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let mine = photo_ids(&pool, job).await[0];
     let ago = now() - SignedDuration::from_hours(24);
-    let expired = askhava_privacy::api::issue_link(&mut db, &id_secret(), mine, ago).await;
+    let expired = laftly_privacy::api::issue_link(&mut db, &id_secret(), mine, ago).await;
     drop(db);
     let last = if live.ends_with('0') { "1" } else { "0" };
     let cells = [
-        askhava_privacy::api::photo_path(&expired.expect("expired link")),
+        laftly_privacy::api::photo_path(&expired.expect("expired link")),
         format!("/photos/{}", photo_ids(&pool, other).await[0]),
         format!("{}{last}", &live[..live.len() - 1]),
     ];
@@ -2350,7 +2347,7 @@ async fn td_sec_14_photo_link_expired_and_another_persons(pool: PgPool) {
 /// test's own `x-request-id` and the `/photos/{token}` route template, then neither the live photo
 /// token nor an unknown one this test made up appears. Only this test's unique values are matched,
 /// so other tests' lines in the capture cannot change the result.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn sec_033_detached_task_and_thread_logs_hold_no_token(pool: PgPool) {
     let folder = PhotoFolder::new();
     let c = counted_with(&pool, None, photo_parts(&pool, &folder.0), Router::new());
@@ -2476,7 +2473,7 @@ async fn dead_tokens(pool: &PgPool, side: &LinkSide, old: &str) -> [String; 5] {
 /// Whether `job` is Done now, the one status taking feedback (JOB-017).
 async fn is_done(pool: &PgPool, job: Uuid) -> bool {
     let mut db = pool.acquire().await.expect("db");
-    let row = askhava_jobs::api::current(&mut db, job).await;
+    let row = laftly_jobs::api::current(&mut db, job).await;
     row.expect("job").status.takes_feedback()
 }
 
@@ -2485,7 +2482,7 @@ async fn is_done(pool: &PgPool, job: Uuid) -> bool {
 /// link, is the Link door's bare 404 with no event on GET and POST, changing nothing; after the
 /// lawful answer (the positive control, which records Done once) a second answer on the used
 /// link shows the closed line and records nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_14_check_in_link_foreign_unknown_used_and_expired(pool: PgPool) {
     let x = link_side(&pool, "+19285550191").await;
     let c = counted_with(&pool, None, link_parts(), Router::new());
@@ -2529,7 +2526,7 @@ async fn td_sec_14_check_in_link_foreign_unknown_used_and_expired(pool: PgPool) 
 /// a used (re-issued) and an expired token, and the live token of a job not Done, is the bare 404
 /// with no event on GET and POST, storing nothing; an empty send is a 422 with no event; after the
 /// lawful send (the positive control) a second send on the used page stores nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_14_feedback_link_foreign_unknown_used_and_expired(pool: PgPool) {
     let x = link_side(&pool, "+19285550192").await;
     let c = counted_with(&pool, None, link_parts(), Router::new());
@@ -2583,7 +2580,7 @@ async fn confirm_of(pool: &PgPool, fake: &str) -> String {
         .fetch_one(&mut *db)
         .await
         .expect(fake);
-    let status = askhava_privacy::api::update_status(&mut db, contact).await;
+    let status = laftly_privacy::api::update_status(&mut db, contact).await;
     let status = status.expect("status").expect("her address");
     let token = link_token(&id_secret(), LinkKind::Action, status.row, &status.salt);
     token.as_str().to_owned()
@@ -2604,7 +2601,7 @@ async fn chose_email(c: &Counted, pool: &PgPool, token: &str, fake: &str) -> Str
 /// event, changing no channel or address; an unknown field is a 422 with no event; on her own page
 /// another person's confirm token and her own used one confirm nothing. Her stored choice and her
 /// own first confirm are the positive controls.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_14_update_links_foreign_unknown_used_and_expired(pool: PgPool) {
     let x = link_side(&pool, "+19285550193").await;
     let her = keyed_job(&pool, "+19285550194", x.by.business).await;
@@ -3241,7 +3238,7 @@ fn no_leaks(all: &[Page], planted: &Planted, token: &str, confirm_page: &str) {
 /// `Location` or logged line of any thread; each link token appears only in its own link path on
 /// its own page, and the confirm token only in its confirm page's hidden field. Each scan first
 /// passes its positive control.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn sec_033_planted_sentinels_appear_only_on_their_one_page(pool: PgPool) {
     let capture = log_capture::start_all_threads();
     let folder = PhotoFolder::new();
@@ -3271,7 +3268,7 @@ async fn sec_033_planted_sentinels_appear_only_on_their_one_page(pool: PgPool) {
 /// INT-044, CARD-013, L-0134, L-0136. Pause the decoder at its blocking thread's start.
 /// A current-thread runtime runs the request itself on its caller, so this hook waits
 /// only for blocking work. Build the request and warm the database pool beforehand.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn homeowner_decode_releases_the_only_slot_and_rechecks_the_card(pool: PgPool) {
     use std::time::Duration;
 
@@ -3311,7 +3308,7 @@ async fn homeowner_decode_releases_the_only_slot_and_rechecks_the_card(pool: PgP
 }
 
 /// PRIV-014, L-0136. A failed preview cannot roll back tracking of the stored object.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn homeowner_failed_preview_keeps_the_photo_for_retention(pool: PgPool) {
     let (jar, job, number, _) = photo_homeowner(&pool, "+19285550193").await;
     let folder = PhotoFolder::new();

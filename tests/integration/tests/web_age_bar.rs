@@ -7,16 +7,16 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use askhava_core::api::{Environment, ManualClock};
-use askhava_intake::api::rules::{
+use laftly_core::api::{Environment, ManualClock};
+use laftly_intake::api::rules::{
     Inbound, SAFETY_TEMPLATE, Settings as IntakeSettings, UNDER_18_TEMPLATE,
 };
-use askhava_intake::api::{
+use laftly_intake::api::{
     ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, RawReply, TextIn, chat_message,
     check_code, receive_raw_reply, send_code, start_chat,
 };
-use askhava_messaging::api::{CONFIRMATION_TEMPLATE, Language, render};
-use askhava_privacy::api::Vault;
+use laftly_messaging::api::{CONFIRMATION_TEMPLATE, Language, render};
+use laftly_privacy::api::Vault;
 #[path = r"../../../app/server/src/lib.rs"]
 #[allow(
     dead_code,
@@ -38,16 +38,16 @@ use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const PATH: &str = "/request";
-const PRE: &str = "__Host-askhava-pre";
+const PRE: &str = "__Host-laftly-pre";
 /// Made-up job words for the first message before the code.
 const FIRST: &str = "the kitchen sink drips under the cabinet";
 
 /// Constructs the fake vault.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x36), &key(0x63), &url).expect("vault")
 }
 
@@ -235,7 +235,7 @@ impl Chat {
 
 /// The lines the page shows as ours, unescaped.
 fn ours(page: &str) -> Vec<String> {
-    let brand = format!("{}: ", askhava_core::api::brand().display_name());
+    let brand = format!("{}: ", laftly_core::api::brand().display_name());
     page.split("<li class=\"said-ours\">")
         .skip(1)
         .filter_map(|li| li.split("</li>").next())
@@ -380,25 +380,25 @@ async fn fresh_works(pool: &PgPool, app: &Router, before: i64) {
 }
 
 /// TD-INT-64: stated age before any code.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_64_age_before_code_bars_session(pool: PgPool) {
     barred(&pool, "I'm 11", false).await;
 }
 
 /// TD-INT-64: a school form before a code, including an already-issued code.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_64_school_before_check_bars_session(pool: PgPool) {
     barred(&pool, "I'm in 8th grade", true).await;
 }
 
 /// TD-INT-64: a school form as the first message bars the session.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_64_school_first_message_bars_session(pool: PgPool) {
     barred(&pool, "I'm in 8th grade", false).await;
 }
 
 /// TD-INT-64: already-issued code cannot bypass a later stated age.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_64_age_after_send_before_check_bars_session(pool: PgPool) {
     barred(&pool, "I'm 11", true).await;
 }
@@ -419,7 +419,7 @@ async fn two(pool: &PgPool) -> (Chat, Chat, Uuid) {
 }
 
 /// TD-INT-64/43: post-code under-13 preserves only the detached current marker.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_64_under_13_web_deletes_other_sessions(pool: PgPool) {
     let (a, b, id) = two(&pool).await;
     assert_eq!(
@@ -441,7 +441,7 @@ async fn td_int_64_under_13_web_deletes_other_sessions(pool: PgPool) {
 }
 
 /// TD-INT-64: SMS intake's public service also deletes all linked web sessions.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_64_sms_under_13_deletes_web_sessions(pool: PgPool) {
     let (_, _, id) = two(&pool).await;
     let mut db = pool.acquire().await.expect("db");
@@ -493,7 +493,7 @@ fn carrier_text(contact: Uuid, words: &str) -> TextIn<'_> {
 }
 
 /// TD-INT-64: emergency words take precedence; the age stop remains in force.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_64_emergency_first_after_code(pool: PgPool) {
     let (a, _, id) = two(&pool).await;
     let shown = ours(&a.say("I'm 11 and I smell gas").await);
@@ -511,7 +511,7 @@ async fn td_int_64_emergency_first_after_code(pool: PgPool) {
 
 /// TD-INT-64, INT-004, D-385, D-6716: gas words after a pre-code stop show INT-004's words
 /// first, then the age line; a message without them shows the age line alone.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_64_emergency_first_after_stop(pool: PgPool) {
     let app = router(&pool, false);
     let chat = open(&app, 1).await;
@@ -530,7 +530,7 @@ async fn td_int_64_emergency_first_after_stop(pool: PgPool) {
 
 /// TD-INT-64, PRIV-008, D-6716: the detached marker keeps the first message's language code, so
 /// later messages get the Spanish age line.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_64_spanish_kept_after_stop(pool: PgPool) {
     let app = router(&pool, true);
     let chat = open(&app, 1).await;
@@ -562,7 +562,7 @@ async fn listed(pool: &PgPool, chat: &Chat, channel: &str) -> i64 {
 /// TD-CON-36, TD-INT-64, CON-008, CON-010, D-6716: a verified 13 to 17 stop keeps her contact,
 /// and "STOP" afterwards still lists her number with CON-009's words, never the age line, both
 /// through `chat_message` (the age bar comes after the opt-out) and through the router.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_64_stop_after_teen_stop_opts_out(pool: PgPool) {
     let app = router(&pool, false);
     let chat = open(&app, 1).await;
@@ -632,7 +632,7 @@ async fn outbox_count(pool: &PgPool) -> i64 {
 }
 
 /// K10: 13–17 closes the request, retains its contact and blocks even the Verified shortcut.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn verified_teen_remains_stopped(pool: PgPool) {
     let app = router(&pool, false);
     let chat = open(&app, 1).await;
@@ -683,7 +683,7 @@ async fn rows_of(pool: &PgPool, answers: bool, request: Uuid) -> i64 {
 /// INT-038, PRIV-007, D-6717: "I'm 15" then "actually I'm 12" on a verified page session turns the
 /// kept row into the one detached marker, leaves no session on her contact and purges the request
 /// data sender-wide, keeping the consent record.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_64_under_13_after_teen_stop_purges(pool: PgPool) {
     let (a, b, id) = two(&pool).await;
     let request: Uuid = sqlx::query_scalar("SELECT id FROM intake.conversation")
@@ -739,7 +739,7 @@ impl CodeStep for BlockedCode {
 }
 
 /// K10: a check started before a stop cannot open a request after the stop commits.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn verify_in_flight_cannot_open_after_age_stop(pool: PgPool) {
     let app = router(&pool, false);
     let chat = open(&app, 1).await;
@@ -792,7 +792,7 @@ async fn verify_in_flight_cannot_open_after_age_stop(pool: PgPool) {
 
 /// L-1595, INT-038: the safety reply comes first and a range spanning 13
 /// stops this session without triggering the under-13 purge.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn emergency_before_spaced_minor_age_range(pool: PgPool) {
     let (a, _, _) = two(&pool).await;
     let shown = ours(&a.say("I'm 12 / 13 years old and I smell gas").await);

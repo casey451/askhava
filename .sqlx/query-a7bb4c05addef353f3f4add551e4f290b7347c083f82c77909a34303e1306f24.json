@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"n!\" FROM unnest($1::text[]) AS t(name)\n           WHERE to_regclass(t.name) IS NULL\n              OR has_table_privilege('laftly_app', to_regclass(t.name), 'UPDATE')\n              OR has_table_privilege('laftly_app', to_regclass(t.name), 'DELETE')",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "a7bb4c05addef353f3f4add551e4f290b7347c083f82c77909a34303e1306f24"
+}

@@ -8,16 +8,6 @@
 
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
-use askhava_core::api::{IdSecret, ManualClock};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
-use askhava_jobs::api::quote_token::issue;
-use askhava_jobs::api::{JobStatus, move_to, record_job_facts};
-use askhava_ops::api::Actor;
-use askhava_picks::api::PICK_MADE_KIND;
-use askhava_portals::api::{PRE_SESSION_COOKIE, PickCodeKeys, pick_flow_routes, quote_page_routes};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
@@ -25,6 +15,16 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_core::api::{IdSecret, ManualClock};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
+use laftly_jobs::api::quote_token::issue;
+use laftly_jobs::api::{JobStatus, move_to, record_job_facts};
+use laftly_ops::api::Actor;
+use laftly_picks::api::PICK_MADE_KIND;
+use laftly_portals::api::{PRE_SESSION_COOKIE, PickCodeKeys, pick_flow_routes, quote_page_routes};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;
@@ -44,7 +44,7 @@ fn ts(s: &str) -> Timestamp {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x41), &key(0x44), &url).expect("vault")
 }
 
@@ -94,7 +94,7 @@ impl Page {
 
     /// Sends `pairs` to `/q/<token><tail>` as the browser would (GET when `pairs` is empty).
     async fn send(&self, tail: &str, pairs: &[(&str, &str)]) -> (StatusCode, String) {
-        let csrf: String = Sha256::digest(format!("askhava.csrf.pre\0{COOKIE}").as_bytes())
+        let csrf: String = Sha256::digest(format!("laftly.csrf.pre\0{COOKIE}").as_bytes())
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect();
@@ -109,8 +109,8 @@ impl Page {
             Request::post(uri)
         };
         let request = request
-            .header(header::HOST, "askhava.test")
-            .header(header::ORIGIN, "https://askhava.test")
+            .header(header::HOST, "laftly.test")
+            .header(header::ORIGIN, "https://laftly.test")
             .header("sec-fetch-site", "same-origin")
             .header(header::COOKIE, self.cookies())
             .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
@@ -199,7 +199,7 @@ async fn ready(db: &mut PgConnection) -> (Uuid, String) {
     let Ok(Opened::Created(job)) = begin_job(db, &start).await else {
         panic!("a new job");
     };
-    askhava_catalog::api::load_embedded(db)
+    laftly_catalog::api::load_embedded(db)
         .await
         .expect("catalog");
     let types = ["leak repair".to_owned()];
@@ -272,7 +272,7 @@ async fn stored(db: &mut PgConnection, job: Uuid) -> (Vec<(Uuid, String)>, i64, 
 /// TD-PICK-64 (PICK-008, D-2632): the page numbers each quote by its kept shown number, its Pick
 /// form carrying the business; a withdrawn quote keeps its place and number as "Withdrawn by the
 /// business", with no Pick form.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_64_the_page_shows_the_kept_number(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (job, token) = ready(&mut db).await;
@@ -313,7 +313,7 @@ async fn td_pick_64_the_page_shows_the_kept_number(pool: PgPool) {
 
 /// TD-PICK-64 (PICK-008, PRIV-005, D-2632): the review and code forms carry the business number 1
 /// was shown for, and finishing number 1 picks B, never A, the first to arrive.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_64_the_forms_carry_the_business_and_pick_it(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (job, token) = ready(&mut db).await;
@@ -332,7 +332,7 @@ async fn td_pick_64_the_forms_carry_the_business_and_pick_it(pool: PgPool) {
 
 /// TD-PICK-64 (PICK-008, PRIV-005, D-3879): forms whose number no longer maps to the business they
 /// carry store, notify and charge nothing; a post with no business resolves the number.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_64_a_form_for_another_business_stores_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (job, token) = ready(&mut db).await;
@@ -368,7 +368,7 @@ async fn tiers(db: &mut PgConnection, job: Uuid, business: Uuid) {
 /// TD-PICK-64 (PICK-008, PICK-053, PRIV-005, D-4136): B's tiers quote is shown #1 but arrived
 /// second; picking #1 with a package stores B's pick with that package, and a post naming A, after
 /// the same package was chosen, stores, notifies and charges nothing (B's pick fixes its one fee).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_64_a_package_pick_follows_the_shown_number(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (job, token) = ready(&mut db).await;
@@ -401,7 +401,7 @@ async fn td_pick_64_a_package_pick_follows_the_shown_number(pool: PgPool) {
 
 /// TD-PICK-64 (PICK-008, PICK-047, PRIV-005, D-4136, D-7582): picking #1 (B, arrival place 2) with
 /// backup #2 (A, arrival place 1) binds A's shown number as the backup, not B's own or "No backup".
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_64_the_backup_follows_its_shown_number(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (job, token) = ready(&mut db).await;

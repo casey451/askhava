@@ -12,10 +12,10 @@
 
 use std::fmt;
 
-use askhava_core::api::arizona;
 use jiff::civil::Date;
 use jiff::{Span, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::arizona;
 use sqlx::PgPool;
 
 use crate::models::MoneyView;
@@ -374,7 +374,7 @@ pub async fn add_owner_expense(
     expense: &NewExpense,
     now: Timestamp,
 ) -> Result<Option<i64>, ExpenseError> {
-    use askhava_ops::api::{Actor, AuditEntry, Change, audit};
+    use laftly_ops::api::{Actor, AuditEntry, Change, audit};
     use sqlx::types::Uuid;
 
     let mut tx = pool.begin().await.map_err(|_| ExpenseError::Database)?;

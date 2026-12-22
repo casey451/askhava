@@ -9,16 +9,6 @@
 
 use std::sync::Arc;
 
-use askhava_adapters::api::{MaskedPool, TwilioConfig};
-use askhava_businesses::api::{
-    AUTO_REPLY_TEMPLATE, Acting, Roles, SenderLink, TeamError, add_member, add_owner,
-    approve_phone, change_phone_at, create, link_by_reply, link_phone, reject_phone,
-};
-use askhava_calls::api::{Connected, PinWait, assign_number};
-use askhava_core::api::{Environment, ManualClock, Settings};
-use askhava_intake::api::rules::Settings as IntakeSettings;
-use askhava_messaging::api::sender_add;
-use askhava_privacy::api::{NewContact, Vault, store_contact};
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
 use base64::Engine as _;
@@ -27,6 +17,16 @@ use hmac::{Hmac, KeyInit, Mac};
 use inbound_text::{INBOUND_PATH, Webhooks};
 use inbound_voice::{VOICE_PATH, VoiceHooks};
 use jiff::Timestamp;
+use laftly_adapters::api::{MaskedPool, TwilioConfig};
+use laftly_businesses::api::{
+    AUTO_REPLY_TEMPLATE, Acting, Roles, SenderLink, TeamError, add_member, add_owner,
+    approve_phone, change_phone_at, create, link_by_reply, link_phone, reject_phone,
+};
+use laftly_calls::api::{Connected, PinWait, assign_number};
+use laftly_core::api::{Environment, ManualClock, Settings};
+use laftly_intake::api::rules::Settings as IntakeSettings;
+use laftly_messaging::api::sender_add;
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::{ExposeSecret, SecretString};
 use sha1::Sha1;
 use sqlx::types::Uuid;
@@ -47,7 +47,7 @@ mod inbound_voice;
 const BASE: &str = "https://hooks.example.test";
 const TOKEN: &str = "fake_twilio_auth_token";
 const NUMBER: &str = "+15005550100";
-const ASK_HAVA: &str = "+15005550006";
+const LAFTLY: &str = "+15005550006";
 const HER: &str = "+19285550191";
 const WAITING: &str = "+19285550195";
 const CHANGED: &str = "+19285550196";
@@ -60,19 +60,19 @@ fn at() -> Timestamp {
 
 fn pool() -> MaskedPool {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", TOKEN),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", TOKEN),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", NUMBER),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", NUMBER),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -84,7 +84,7 @@ fn pool() -> MaskedPool {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x75), &key(0x76), &url).expect("vault")
 }
 
@@ -225,7 +225,7 @@ async fn text(v: &Arc<VoiceHooks>, n: u32, from: &str, words: &str) {
     let fields = [
         ("MessageSid", sid.as_str()),
         ("From", from),
-        ("To", ASK_HAVA),
+        ("To", LAFTLY),
         ("Body", words),
     ];
     post(v, INBOUND_PATH, &fields).await;
@@ -258,7 +258,7 @@ async fn texts_act_for_nobody(db: &PgPool, v: &Arc<VoiceHooks>, sid: u32, from: 
 /// TD-CALL-25: a member's link waits; planted in the directory, its call hears the PIN prompt and
 /// its texts act for nobody. Once the owner approves, the same call connects and its STOP reaches
 /// `phone_stopped`. A member's change of that approved phone then behaves as the waiting phone.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_25_a_waiting_phone_never_acts_until_approved(db: PgPool) {
     let mut conn = db.acquire().await.expect("connection");
     let (business, owner, member) = shop(&mut conn).await;
@@ -291,7 +291,7 @@ async fn td_call_25_a_waiting_phone_never_acts_until_approved(db: PgPool) {
 
 /// TD-CALL-25 (D-3263): a declined phone's row is gone, so its standing is `None`: its digests are
 /// gone from the directory and the held list, and none are planted.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_25_a_declined_phones_digests_are_gone(db: PgPool) {
     let mut conn = db.acquire().await.expect("connection");
     let (_, owner, member) = shop(&mut conn).await;
@@ -311,7 +311,7 @@ async fn td_call_25_a_declined_phones_digests_are_gone(db: PgPool) {
 }
 
 /// TD-CALL-25: the owner's staff phone and the LINK-reply phone (T391) work at once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_25_the_owners_and_the_link_reply_phones_work_at_once(db: PgPool) {
     let mut conn = db.acquire().await.expect("connection");
     let (business, owner, _) = shop(&mut conn).await;

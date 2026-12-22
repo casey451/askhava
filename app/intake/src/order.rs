@@ -21,16 +21,16 @@
 //! day after "By a certain day" (INT-030, D-4831).
 //! No raw words are stored and none go into a log line.
 
-use askhava_ai::api::WriteSources;
-use askhava_catalog::api::question_bank;
-use askhava_jobs::api::{FactsError, Recorded as Facts, record_job_facts};
-use askhava_messaging::api::Language;
-use askhava_privacy::api::{CommonWords, Known, NameMemory, ScrubbedText, scrub};
-use askhava_quotes::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_ai::api::WriteSources;
+use laftly_catalog::api::question_bank;
+use laftly_jobs::api::{FactsError, Recorded as Facts, record_job_facts};
+use laftly_messaging::api::Language;
+use laftly_privacy::api::{CommonWords, Known, NameMemory, ScrubbedText, scrub};
+use laftly_quotes::api::{
     CardFacts, CardParts, DEFAULT_MIN_WORDS, JobCard, build_card, description, keep_card,
     keep_description,
 };
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
@@ -632,7 +632,7 @@ pub(crate) async fn bank_turn(
     // OPS-040: record the set on opening, never infer a historical version
     // from a reply or from answers left by an earlier build.
     if reply.is_none() && stored.is_empty() {
-        askhava_jobs::api::record_question_set(db, job, category, set.version)
+        laftly_jobs::api::record_question_set(db, job, category, set.version)
             .await
             .map_err(|_| IntakeError::Database)?;
     }
@@ -709,9 +709,9 @@ mod tests {
     //! D-5553 (CARD-023, INT-039): a request's later job stores and replays its trade-question
     //! answers under `bank.<job, 32 hex>.<question ID>`, apart from the first job's. Fake data only.
 
-    use askhava_jobs::api::create;
-    use askhava_ops::api::Actor;
     use jiff::Timestamp;
+    use laftly_jobs::api::create;
+    use laftly_ops::api::Actor;
     use sqlx::types::Uuid;
     use sqlx::{PgConnection, PgPool};
 
@@ -759,9 +759,9 @@ mod tests {
     }
 
     /// OPS-040: opening the first question captures this job's set even without a reply.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn opening_a_bank_records_the_set_only_for_that_job(pool: PgPool) {
-        use askhava_jobs::api::{record_job_facts, report_facts};
+        use laftly_jobs::api::{record_job_facts, report_facts};
 
         let mut db = pool.acquire().await.expect("db");
         let (request, first, second) = request_with_two_jobs(&mut db).await;
@@ -778,7 +778,7 @@ mod tests {
     }
 
     /// D-5553: the second job's reply is stored under its own prefix and replayed for it only.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn a_later_job_stores_and_replays_its_own_bank_answers(pool: PgPool) {
         let mut db = pool.acquire().await.expect("db");
         let (request, first, second) = request_with_two_jobs(&mut db).await;

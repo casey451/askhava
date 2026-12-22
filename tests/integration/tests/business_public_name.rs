@@ -8,9 +8,9 @@
 //! alert naming the business ID only, however often it is read. A business with no stored name
 //! is left out with one alert; an unknown business is left out with none.
 
-use askhava_businesses::api::{PUBLIC_NAME_ALERT, create, public_names, save_business_name};
-use askhava_integration::set_app_role;
 use jiff::Timestamp;
+use laftly_businesses::api::{PUBLIC_NAME_ALERT, create, public_names, save_business_name};
+use laftly_integration::set_app_role;
 use sqlx::types::Uuid;
 
 type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;
@@ -21,7 +21,7 @@ fn now() -> Timestamp {
 
 async fn app(pool: &sqlx::PgPool) -> Db {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     conn
 }
 
@@ -43,7 +43,7 @@ fn alert_for(id: Uuid) -> (String, String, Uuid) {
 
 /// TD-BIZ-43 (PICK-041, BIZ-022, D-2943): the trade name when given, else the business name, in
 /// the order asked; no stored name and an unknown business are left out, only the first alerting.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_43_trade_name_else_business_name(pool: sqlx::PgPool) {
     let mut conn = app(&pool).await;
     let traded = create(&mut conn, false, now()).await.expect("business");
@@ -71,7 +71,7 @@ async fn td_biz_43_trade_name_else_business_name(pool: sqlx::PgPool) {
 /// TD-BIZ-43 (BIZ-022, PICK-041, D-336): a stored name holding a phone number, a link or a
 /// channel direction is left out with one alert holding the business ID only, also when read
 /// again.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_43_a_name_failing_the_screen_is_left_out(pool: sqlx::PgPool) {
     let mut conn = app(&pool).await;
     let stored: [(&str, Option<&str>); 4] = [

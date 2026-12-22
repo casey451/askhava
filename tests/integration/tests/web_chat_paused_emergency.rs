@@ -6,21 +6,21 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use askhava_calls::api::{AutomatedCall, CallGate, automated_call_gate};
-use askhava_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings};
-use askhava_intake::api::{
-    Asked, ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, TextIn, chat_message,
-    check_code, screen_for_page, send_code, start_chat,
-};
-use askhava_messaging::api::{
-    Audience, Language, PAUSED_EMERGENCY_ALERT, PAUSED_SAFETY_KIND, RevokeChannel,
-    record_suspension, render, suppress,
-};
-use askhava_ops::api::banner_shown;
-use askhava_privacy::api::Vault;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
+use laftly_calls::api::{AutomatedCall, CallGate, automated_call_gate};
+use laftly_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings};
+use laftly_intake::api::{
+    Asked, ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, TextIn, chat_message,
+    check_code, screen_for_page, send_code, start_chat,
+};
+use laftly_messaging::api::{
+    Audience, Language, PAUSED_EMERGENCY_ALERT, PAUSED_SAFETY_KIND, RevokeChannel,
+    record_suspension, render, suppress,
+};
+use laftly_ops::api::banner_shown;
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -54,7 +54,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x31), &key(0x32), &url).expect("vault")
 }
 
@@ -178,7 +178,7 @@ fn int_004() -> (String, String) {
 
 /// TXT-024, WEB-007, INT-004: suspended line plus a 911-list page message: one critical alert,
 /// the banner on by the system for this message, the INT-004 words on the page and the follow-up.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_paused_line_raises_one_alert_and_the_banner(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let _ = verified(&mut db, 41).await;
@@ -204,7 +204,7 @@ async fn a_paused_line_raises_one_alert_and_the_banner(pool: sqlx::PgPool) {
 }
 
 /// TXT-024: an open line, or a paused line and no 911-list match, changes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_open_line_or_no_match_raises_nothing(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let _ = verified(&mut db, 42).await;
@@ -223,7 +223,7 @@ async fn an_open_line_or_no_match_raises_nothing(pool: sqlx::PgPool) {
 
 /// TXT-024, D-6784: a replayed page turn (the same message through the chat and the page screen
 /// again) raises no second alert and queues no second follow-up or call.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_replayed_turn_raises_nothing_more(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (id, session, contact) = verified(&mut db, 43).await;
@@ -252,7 +252,7 @@ async fn a_replayed_turn_raises_nothing_more(pool: sqlx::PgPool) {
 
 /// CALL-019, CALL-022, CON-035, D-6785: the suspension's safety call is asked for once, and an
 /// opted-out number's call is refused by the gate before dialing, while a listed-free one dials.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_opted_out_number_gets_no_safety_call(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let vault = vault();

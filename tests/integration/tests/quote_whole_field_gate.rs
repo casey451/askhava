@@ -8,8 +8,8 @@
 //! no visit schedule bounces at the form's submission; one with a schedule, or "Other" (a monthly
 //! price), is accepted.
 
-use askhava_licensing::api::LicenseKind;
-use askhava_quotes::api::{
+use laftly_licensing::api::LicenseKind;
+use laftly_quotes::api::{
     Bounce, Format, OTHER_SCHEDULE, Period, Price, PriceFields, PriceProblem, QuoteForm,
     QuoteRules, VisitSchedule, final_gate, parse_price, parse_quote,
 };

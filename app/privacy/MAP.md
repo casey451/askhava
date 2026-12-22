@@ -1,14 +1,14 @@
-# `askhava-privacy` file map
+# `laftly-privacy` file map
 
 Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
 
-- `src/api.rs`: The public face of `askhava-privacy`: the contact vault and the capabilities that open it.
+- `src/api.rs`: The public face of `laftly-privacy`: the contact vault and the capabilities that open it.
 - `src/business_contacts.rs`: Business members' sign-in addresses and texting phones, sealed apart from the homeowner vault.
 - `src/consent_phone.rs`: The consent sweep's vault phone clear.
 - `src/contact_fields.rs`: The homeowner's own contact gets her first name and street address.
 - `src/conversation_email.rs`: Her conversation address: the email she typed in her own text or web-chat conversation.
 - `src/handlers.rs`: The retention purge's `core.task` handlers.
-- `src/lib.rs`: Privacy (`askhava-privacy`, layer 2): the contact vault, the inbound reader and the scrubber.
+- `src/lib.rs`: Privacy (`laftly-privacy`, layer 2): the contact vault, the inbound reader and the scrubber.
 - `src/media_fetch.rs`: Photos into storage from a picture text or the upload page, and the concept image.
 - `src/message_body.rs`: `privacy.message_body`: the scrubbed words of an inbound text kept for a reason, today a day-3 check-in PROBLEM.
 - `src/models.rs`: The vault's vocabulary: contact fields, readers, purposes and the read grants.

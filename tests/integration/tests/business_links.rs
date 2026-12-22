@@ -11,27 +11,27 @@
 //! Yelp search link are refused (D-3037). The guarded fetch
 //! itself is `adapters`' `ssrf_guard.rs` (TD-SEC-20); here a fake opener answers.
 
-use askhava_businesses::api::{
+use jiff::Timestamp;
+use jiff::civil::date;
+use jiff_sqlx::ToSqlx;
+use laftly_businesses::api::{
     BusinessNames, BusinessesError, LinkOpener, LinkRefusal, LinksError, NameRefusal, ReviewSite,
     business_names, check_links, create, on_site, review_links, save_business_name,
     save_review_links,
 };
-use askhava_core::api::Guarded;
-use askhava_integration::set_app_role;
-use askhava_jobs::api::{JobStatus, create as create_job, move_to};
-use askhava_licensing::api::{CardLanguage, CardLine, LicenseKind};
-use askhava_ops::api::Actor;
-use askhava_picks::api::{ConfirmSettings, WindowRules};
-use askhava_portals::api::{
+use laftly_core::api::Guarded;
+use laftly_integration::set_app_role;
+use laftly_jobs::api::{JobStatus, create as create_job, move_to};
+use laftly_licensing::api::{CardLanguage, CardLine, LicenseKind};
+use laftly_ops::api::Actor;
+use laftly_picks::api::{ConfirmSettings, WindowRules};
+use laftly_portals::api::{
     Entered, PageLanguage, Parts as PageParts, Screen, fee_numbers, signup_page,
 };
-use askhava_quotes::api::{
+use laftly_quotes::api::{
     CardSource, DayPart, Format, Parts, Permit, Price, QuoteFacts, QuoteForm, QuoteRules, Spanish,
     TripFee, parse_quote, quote_card, submit_quote,
 };
-use jiff::Timestamp;
-use jiff::civil::date;
-use jiff_sqlx::ToSqlx;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -58,7 +58,7 @@ fn now() -> Timestamp {
 
 async fn app(pool: &sqlx::PgPool) -> Db {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     conn
 }
 
@@ -75,7 +75,7 @@ async fn field_rows(conn: &mut PgConnection, id: Uuid, field: &str) -> i64 {
 
 /// TD-BIZ-32 (BIZ-022, D-2943, D-2954): a good name, trade name and city license number are
 /// stored; a second save replaces them; each save has one audit row naming the field only.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_32_names_are_stored_then_replaced(pool: sqlx::PgPool) {
     let mut conn = app(&pool).await;
     let id = create(&mut conn, false, now()).await.expect("business");
@@ -107,7 +107,7 @@ async fn td_biz_32_names_are_stored_then_replaced(pool: sqlx::PgPool) {
 /// TD-BIZ-32 (BIZ-022, PICK-041, D-336): a name or trade name holding a phone number, a link or a
 /// direction to another channel is refused with its reason; a blank or over-long name or city
 /// number is refused too; nothing is stored and no audit row is written.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_32_a_screened_name_stores_nothing(pool: sqlx::PgPool) {
     let mut conn = app(&pool).await;
     let id = create(&mut conn, false, now()).await.expect("business");
@@ -130,7 +130,7 @@ async fn td_biz_32_a_screened_name_stores_nothing(pool: sqlx::PgPool) {
         (
             ("Sample Plumbing", None),
             Some("928-555-0100"),
-            NameRefusal::CityLicenseScreened(askhava_businesses::api::AboutUsRefusal::Contact),
+            NameRefusal::CityLicenseScreened(laftly_businesses::api::AboutUsRefusal::Contact),
         ),
     ];
     for (names, city, want) in refused {
@@ -148,11 +148,11 @@ async fn td_biz_32_a_screened_name_stores_nothing(pool: sqlx::PgPool) {
 }
 
 fn contact() -> NameRefusal {
-    NameRefusal::Screened(askhava_businesses::api::AboutUsRefusal::Contact)
+    NameRefusal::Screened(laftly_businesses::api::AboutUsRefusal::Contact)
 }
 
 fn channel() -> NameRefusal {
-    NameRefusal::Screened(askhava_businesses::api::AboutUsRefusal::Channel)
+    NameRefusal::Screened(laftly_businesses::api::AboutUsRefusal::Channel)
 }
 
 /// TD-BIZ-32, TD-SEC-20 (BIZ-052, SEC-041): a link is accepted only as https on its own site's
@@ -254,7 +254,7 @@ async fn quoted(conn: &mut PgConnection, business: Uuid) -> Uuid {
 
 /// TD-PICK-18, TD-BIZ-32 (BIZ-052, PICK-041): saved links show on the stored quote card as plain
 /// "Google" and "Yelp" links right after the license lines; a business with none shows none.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_18_saved_links_show_on_the_quote_card(pool: sqlx::PgPool) {
     let mut conn = pool.acquire().await.expect("connection");
     let id = create(&mut conn, false, now()).await.expect("business");

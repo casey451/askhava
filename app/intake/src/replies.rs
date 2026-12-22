@@ -43,18 +43,18 @@
 //! help request, and any other message opens or joins the help request. A 911-list match keeps
 //! today's path, so the safety text goes first.
 
-use askhava_core::api::{IdSecret, brand};
-use askhava_jobs::api::quote_token::live_or_issue;
-use askhava_jobs::api::{current, job_number};
-use askhava_messaging::api::{
+use jiff::Timestamp;
+use laftly_core::api::{IdSecret, brand};
+use laftly_jobs::api::quote_token::live_or_issue;
+use laftly_jobs::api::{current, job_number};
+use laftly_messaging::api::{
     AUTO_ANSWERED_ACTION, CLOSE_ANSWER, COST_ANSWER, HelpAsked, HelpQuestion, JobStanding,
     Language, answered_within, help_question, person_answer, quotes_answer, render,
 };
-use askhava_ops::api::{Actor, AuditEntry, Change, HelpOpened, audit};
-use askhava_picks::api::TextPickDone;
-use askhava_picks::api::rules::read_text_pick;
-use askhava_privacy::api::{CommonWords, Known, NameMemory, ScrubbedText, Vault, scrub};
-use jiff::Timestamp;
+use laftly_ops::api::{Actor, AuditEntry, Change, HelpOpened, audit};
+use laftly_picks::api::TextPickDone;
+use laftly_picks::api::rules::read_text_pick;
+use laftly_privacy::api::{CommonWords, Known, NameMemory, ScrubbedText, Vault, scrub};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};

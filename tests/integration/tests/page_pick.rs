@@ -10,16 +10,6 @@
 
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
-use askhava_core::api::{IdSecret, ManualClock};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text, terms_acceptances};
-use askhava_jobs::api::quote_token::issue;
-use askhava_jobs::api::{JobStatus, current, move_to, record_job_facts};
-use askhava_ops::api::Actor;
-use askhava_picks::api::{PICK_MADE_KIND, PICK_WITHDRAWN_KIND};
-use askhava_portals::api::{PRE_SESSION_COOKIE, PickCodeKeys, pick_flow_routes, quote_page_routes};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
@@ -27,6 +17,16 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_core::api::{IdSecret, ManualClock};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text, terms_acceptances};
+use laftly_jobs::api::quote_token::issue;
+use laftly_jobs::api::{JobStatus, current, move_to, record_job_facts};
+use laftly_ops::api::Actor;
+use laftly_picks::api::{PICK_MADE_KIND, PICK_WITHDRAWN_KIND};
+use laftly_portals::api::{PRE_SESSION_COOKIE, PickCodeKeys, pick_flow_routes, quote_page_routes};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;
@@ -46,7 +46,7 @@ fn ts(s: &str) -> Timestamp {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x46), &key(0x56), &url).expect("vault")
 }
 
@@ -106,7 +106,7 @@ impl Page {
 
     /// Posts `pairs` to `/q/<token><tail>` as the browser would; returns status and body.
     async fn post(&self, tail: &str, pairs: &[(&str, &str)]) -> (StatusCode, String) {
-        let csrf: String = Sha256::digest(format!("askhava.csrf.pre\0{COOKIE}").as_bytes())
+        let csrf: String = Sha256::digest(format!("laftly.csrf.pre\0{COOKIE}").as_bytes())
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect();
@@ -115,8 +115,8 @@ impl Page {
             body.push_str(&format!("&{k}={v}"));
         }
         let request = Request::post(format!("/q/{}{tail}", self.token))
-            .header(header::HOST, "askhava.test")
-            .header(header::ORIGIN, "https://askhava.test")
+            .header(header::HOST, "laftly.test")
+            .header(header::ORIGIN, "https://laftly.test")
             .header("sec-fetch-site", "same-origin")
             .header(header::COOKIE, format!("{PRE_SESSION_COOKIE}={COOKIE}"))
             .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
@@ -147,7 +147,7 @@ impl Page {
     /// The quote page as she sees it.
     async fn quote_page(&self) -> String {
         let request = Request::get(format!("/q/{}", self.token))
-            .header(header::HOST, "askhava.test")
+            .header(header::HOST, "laftly.test")
             .body(Body::empty())
             .expect("request");
         read(self.app.clone().oneshot(request).await.expect("response"))
@@ -218,7 +218,7 @@ async fn ready(db: &mut PgConnection, quotes: u128) -> (Uuid, Uuid, String) {
 /// Stores the catalog and records `job`'s facts, plumbing repair and leak repair: not fee-free,
 /// the default visit tier, one-time (FEE-005, D-2331).
 async fn facts(db: &mut PgConnection, job: Uuid) {
-    askhava_catalog::api::load_embedded(db)
+    laftly_catalog::api::load_embedded(db)
         .await
         .expect("catalog");
     let types = ["leak repair".to_owned()];
@@ -291,7 +291,7 @@ async fn page_pick(page: &Page, n: &str) {
 /// still shows Pick on the other available quote; a re-pick before Confirm ends the first as
 /// `replaced` with its withdrawal notice, stores the new one, and charges, frees and releases
 /// nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_45_a_page_repick_replaces_the_waiting_pick(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, job, token) = ready(&mut db, 2).await;
@@ -335,7 +335,7 @@ async fn td_pick_45_a_page_repick_replaces_the_waiting_pick(pool: PgPool) {
 
 /// TD-PICK-45 (PICK-032, D-1516): from Payment pending on the final Pick stores nothing, sends no
 /// code and shows the confirmed line, and the quote page shows no Pick button.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_45_after_the_business_confirmed_nothing_is_picked(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, job, token) = ready(&mut db, 2).await;
@@ -355,7 +355,7 @@ async fn td_pick_45_after_the_business_confirmed_nothing_is_picked(pool: PgPool)
 /// TD-PICK-47 (PICK-013, PICK-015, PICK-016): picking the waiting quote again sends no code and
 /// stores nothing new; a wrong code shows the tries left and stores nothing; a malformed one
 /// counts no try.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_47_same_quote_wrong_and_malformed_codes(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, job, token) = ready(&mut db, 2).await;
@@ -388,7 +388,7 @@ async fn td_pick_47_same_quote_wrong_and_malformed_codes(pool: PgPool) {
 /// the homeowner lock and seen, so no pick lands on the paused job. The CANCEL's transaction is
 /// played by hand: it holds the homeowner row and writes the pause, and commits only after the
 /// finish has started.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn con_029_a_cancel_committing_during_the_store_blocks_the_pick(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (conversation, job, token) = ready(&mut db, 2).await;
@@ -438,7 +438,7 @@ async fn con_029_a_cancel_committing_during_the_store_blocks_the_pick(pool: PgPo
 /// TD-PICK-30, TD-PICK-47 (PICK-016, TERMS-016): the right code stores one pick and one terms
 /// acceptance (channel `quote_page`, the published version and the request) together; a failed
 /// acceptance insert leaves no pick.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_30_one_acceptance_with_the_pick_or_neither(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (conversation, job, token) = ready(&mut db, 2).await;

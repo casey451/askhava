@@ -9,14 +9,14 @@
 use std::ffi::OsString;
 use std::io;
 
-/// Vault seal key, read at start beside the `ASKHAVA_*` settings (D-1302).
+/// Vault seal key, read at start beside the `LAFTLY_*` settings (D-1302).
 const VAULT_KEY: &str = "VAULT_KEY";
-/// Vault index key, read at start beside the `ASKHAVA_*` settings (D-1302).
+/// Vault index key, read at start beside the `LAFTLY_*` settings (D-1302).
 const VAULT_INDEX_KEY: &str = "VAULT_INDEX_KEY";
 
 /// Reads the process environment as Unicode pairs for start-up and router construction.
 ///
-/// Unrelated non-Unicode names and values are ignored. A recognized `ASKHAVA_*`,
+/// Unrelated non-Unicode names and values are ignored. A recognized `LAFTLY_*`,
 /// [`VAULT_KEY`] or [`VAULT_INDEX_KEY`] value that is not Unicode is an error.
 ///
 /// # Errors
@@ -39,7 +39,7 @@ where
 }
 
 fn recognized(name: &str) -> bool {
-    name.starts_with("ASKHAVA_") || name == VAULT_KEY || name == VAULT_INDEX_KEY
+    name.starts_with("LAFTLY_") || name == VAULT_KEY || name == VAULT_INDEX_KEY
 }
 
 fn push_pair(pairs: &mut Vec<(String, String)>, name: OsString, value: OsString) -> io::Result<()> {
@@ -76,23 +76,23 @@ mod tests {
                 OsString::from("HOME"),
                 OsString::from_vec(b"value_\xfeSECRET".to_vec()),
             ),
-            (OsString::from("ASKHAVA_APP_ENV"), OsString::from("ci")),
+            (OsString::from("LAFTLY_APP_ENV"), OsString::from("ci")),
         ])
         .expect("unrelated skipped");
-        assert_eq!(pairs, vec![("ASKHAVA_APP_ENV".to_owned(), "ci".to_owned())]);
+        assert_eq!(pairs, vec![("LAFTLY_APP_ENV".to_owned(), "ci".to_owned())]);
     }
 
     #[test]
     fn recognized_non_unicode_value_names_the_key_only() {
         let err = pairs_from([(
-            OsString::from("ASKHAVA_BIZ_REVIEW_TARGET_DAYS"),
+            OsString::from("LAFTLY_BIZ_REVIEW_TARGET_DAYS"),
             OsString::from_vec(vec![0xff, 0xfe, b'S', b'E', b'C']),
         )])
         .expect_err("recognized");
         let text = err.to_string();
         assert_eq!(
             text,
-            "setting ASKHAVA_BIZ_REVIEW_TARGET_DAYS has an invalid value"
+            "setting LAFTLY_BIZ_REVIEW_TARGET_DAYS has an invalid value"
         );
         assert!(!text.contains("SEC"), "{text}");
     }

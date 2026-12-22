@@ -10,13 +10,13 @@
 //! texted before consent; and that only a pick stores a terms acceptance, with every TERMS-033
 //! field. All IDs, numbers and texts are fake.
 
-use askhava_intake::api::rules::{Inbound, Settings, Then};
-use askhava_intake::api::{
+use jiff::Timestamp;
+use laftly_intake::api::rules::{Inbound, Settings, Then};
+use laftly_intake::api::{
     IntakeError, TermsAcceptance, TermsChannel, TextIn, card_allowed, consent_records, may_text,
     receive_text, record_terms_acceptance, terms_acceptances,
 };
-use askhava_messaging::api::Language;
-use jiff::Timestamp;
+use laftly_messaging::api::Language;
 use secrecy::SecretString;
 use sha2::{Digest, Sha256};
 use sqlx::PgConnection;
@@ -79,7 +79,7 @@ async fn converse(db: &mut PgConnection, contact: Uuid, said: &[&str], settings:
 
 /// TD-CON-02 (CON-005, D-419): the first text records consent at once, with its time, inbound
 /// message ID, channel and consent-text version, and the first question follows with no wait.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_02_first_text_records_consent_at_once(mut db: Db) {
     let contact = Uuid::from_u128(0xA1);
     let first = text(contact, 0, words("my sink leaks"));
@@ -105,7 +105,7 @@ async fn td_con_02_first_text_records_consent_at_once(mut db: Db) {
 
 /// TD-CON-02 (CON-005): a different consent wording is a different version: the Spanish text and
 /// the safety-call text each get their own.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_02_each_consent_wording_has_its_own_version(mut db: Db) {
     let spanish = Settings {
         spanish_conversations_on: true,
@@ -144,7 +144,7 @@ async fn td_con_02_each_consent_wording_has_its_own_version(mut db: Db) {
 
 /// TD-CON-02 (CON-005, TERMS-001, TERMS-016, D-420): "ok", "yes please", "Y" and "Sí" after the
 /// consent text are intake answers: no second consent record, no terms acceptance.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_02_agreement_replies_are_no_consent_or_terms_event(mut db: Db) {
     let said = ["ok", "yes please", "Y", "Sí"];
     let id = converse(&mut db, Uuid::from_u128(0xA2), &said, Settings::default()).await;
@@ -159,7 +159,7 @@ async fn td_con_02_agreement_replies_are_no_consent_or_terms_event(mut db: Db) {
 
 /// TD-CON-14 (CON-027, D-419): "fine", "go ahead" and "de acuerdo" after the consent text are
 /// intake replies and record nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_14_fine_and_go_ahead_record_nothing(mut db: Db) {
     let said = ["fine", "go ahead", "de acuerdo"];
     let id = converse(&mut db, Uuid::from_u128(0xA3), &said, Settings::default()).await;
@@ -174,7 +174,7 @@ async fn td_con_14_fine_and_go_ahead_record_nothing(mut db: Db) {
 
 /// TD-CON-03 (CON-007, CON-021): no card before consent; a HELP-only number and a tenant or
 /// on-site contact who never wrote may not be texted; every queued text's recipient has consent.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_03_no_card_or_text_before_consent(mut db: Db) {
     assert!(
         !card_allowed(&mut db, Uuid::from_u128(0xDEAD))
@@ -225,7 +225,7 @@ async fn td_con_03_no_card_or_text_before_consent(mut db: Db) {
 /// TD-CON-24 (CON-004, CON-005, CON-027, D-419): over generated conversations no queued text asks
 /// for "Reply OK", "Reply YES" or "Responda OK", no step waits on a reply, and each request has
 /// exactly one consent record.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_24_generated_conversations_never_wait_for_consent(mut db: Db) {
     let pool = [
         "ok",
@@ -292,7 +292,7 @@ fn acceptance(conversation: Uuid, pick: Uuid, channel: TermsChannel) -> TermsAcc
 
 /// TD-TERMS-07 (TERMS-016, TERMS-033, D-492): a quote-page pick and a text pick each store one row
 /// with every field; the same pick again stores nothing more; an unknown request is refused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_terms_07_a_pick_stores_one_full_acceptance_row(mut db: Db) {
     let id = converse(&mut db, Uuid::from_u128(0xA7), &["ok"], Settings::default()).await;
     let page = acceptance(id, Uuid::from_u128(0xF1), TermsChannel::QuotePage);
@@ -350,11 +350,11 @@ async fn td_terms_07_a_pick_stores_one_full_acceptance_row(mut db: Db) {
 }
 
 /// TERMS-016 (postgres brain P5): the app role may add a terms acceptance but never change one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn terms_acceptances_are_append_only_for_the_app_role(mut db: Db) {
     let id = converse(&mut db, Uuid::from_u128(0xA8), &[], Settings::default()).await;
     let page = acceptance(id, Uuid::from_u128(0xF4), TermsChannel::QuotePage);
-    sqlx::query("SET ROLE askhava_app")
+    sqlx::query("SET ROLE laftly_app")
         .execute(&mut *db)
         .await
         .expect("role");
@@ -373,7 +373,7 @@ async fn terms_acceptances_are_append_only_for_the_app_role(mut db: Db) {
 }
 
 /// T801, CON-005: actual carrier consent still queues the consent text and uses channel sms.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn t801_carrier_consent_remains_a_real_text(mut db: Db) {
     let contact = Uuid::from_u128(0x80145);
     let got = receive_text(

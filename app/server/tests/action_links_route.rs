@@ -50,42 +50,6 @@ use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_adapters::api::{
-    AdapterError, CodeChannel, IdempotencyKey, MaskedPool, TwilioConfig, VerifyAdapter,
-};
-use askhava_businesses::api::{
-    AccountStatus, Acting, Capability, CapabilityAnswers, Checks, Event, LargestJob, PauseReason,
-    Roles, add_member, add_owner, apply, away_until, business, busy_until,
-    create as create_business, record_session_step_up, remove_member, save_capability, set_roles,
-    waiting_phones,
-};
-use askhava_calls::api::{
-    Connected, assign_number, call_start_confirmed, link_after_dial, pending_link,
-};
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::{Guarded, Settings, SystemClock};
-use askhava_jobs::api::{JobStatus, create, move_to, record_job_facts};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_messaging::api::sender_line;
-use askhava_ops::api::{Actor as AuditActor, export_audit};
-use askhava_picks::api::{ConfirmSettings, HoldAsk, PagePick, hold_ask, notice_sent, page_pick};
-use askhava_portals::api::{
-    ActionKind, ActionLinkError, ActionTarget, BUSY_DAYS_ERROR, CookieJar, PortalsError,
-    SIGNIN_LINK_ROUTE, SignIn, SignInAddress, SignInMail, csrf_token, ensure_pre_session,
-    mint_action_link, mint_text_confirm_link, open_action_link, send_sign_in_link, signin_post,
-    use_action_link,
-};
-use askhava_portals::api::{
-    CardDetach, CodeAddress, CodeFuture, CodeSent, CodeTo, ConfirmCodes, SESSION_COOKIE,
-    business_principal, leave, set_inbox_shared,
-};
-use askhava_privacy::api::{Vault, mailbox_for};
-use askhava_quotes::api::{
-    CardBusiness, CardFacts, CardJob, CardParts, DEFAULT_MIN_WORDS, OfferTown, Place, Price,
-    build_card, card_digest, keep_card, mark_card_sent, quoted_prices, send_cards, stored_facts,
-};
-use askhava_server::action_links::LinkCodeAddress;
-use askhava_server::business_signup::IdentityCodes;
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{HeaderMap, Method, Request, header};
@@ -94,12 +58,48 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{
+    AdapterError, CodeChannel, IdempotencyKey, MaskedPool, TwilioConfig, VerifyAdapter,
+};
+use laftly_businesses::api::{
+    AccountStatus, Acting, Capability, CapabilityAnswers, Checks, Event, LargestJob, PauseReason,
+    Roles, add_member, add_owner, apply, away_until, business, busy_until,
+    create as create_business, record_session_step_up, remove_member, save_capability, set_roles,
+    waiting_phones,
+};
+use laftly_calls::api::{
+    Connected, assign_number, call_start_confirmed, link_after_dial, pending_link,
+};
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::{Guarded, Settings, SystemClock};
+use laftly_jobs::api::{JobStatus, create, move_to, record_job_facts};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_messaging::api::sender_line;
+use laftly_ops::api::{Actor as AuditActor, export_audit};
+use laftly_picks::api::{ConfirmSettings, HoldAsk, PagePick, hold_ask, notice_sent, page_pick};
+use laftly_portals::api::{
+    ActionKind, ActionLinkError, ActionTarget, BUSY_DAYS_ERROR, CookieJar, PortalsError,
+    SIGNIN_LINK_ROUTE, SignIn, SignInAddress, SignInMail, csrf_token, ensure_pre_session,
+    mint_action_link, mint_text_confirm_link, open_action_link, send_sign_in_link, signin_post,
+    use_action_link,
+};
+use laftly_portals::api::{
+    CardDetach, CodeAddress, CodeFuture, CodeSent, CodeTo, ConfirmCodes, SESSION_COOKIE,
+    business_principal, leave, set_inbox_shared,
+};
+use laftly_privacy::api::{Vault, mailbox_for};
+use laftly_quotes::api::{
+    CardBusiness, CardFacts, CardJob, CardParts, DEFAULT_MIN_WORDS, OfferTown, Place, Price,
+    build_card, card_digest, keep_card, mark_card_sent, quoted_prices, send_cards, stored_facts,
+};
+use laftly_server::action_links::LinkCodeAddress;
+use laftly_server::business_signup::IdentityCodes;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.example";
+const HOST: &str = "laftly.example";
 
 /// A token no link was minted with.
 const UNISSUED: &str = "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f";
@@ -159,7 +159,7 @@ struct World {
 
 /// The assembled router with no optional part (D-481).
 fn router(pool: PgPool) -> Router {
-    askhava_server::build_router(pool, Router::new(), (None, None, None, None))
+    laftly_server::build_router(pool, Router::new(), (None, None, None, None))
 }
 
 /// Sends `method path` signed out, with `extra` form fields.
@@ -384,7 +384,7 @@ fn object_for(w: &World, kind: ActionKind) -> Uuid {
     }
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_44_every_kind_get_shows_its_page_twice_and_changes_nothing(pool: PgPool) {
     let w = world(&pool).await;
     for kind in ActionKind::ALL {
@@ -412,7 +412,7 @@ async fn td_sec_44_every_kind_get_shows_its_page_twice_and_changes_nothing(pool:
     assert!(form.text.contains("/static/portals/forms.css"));
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_44_wrong_kind_object_person_expired_and_removed_are_not_found(pool: PgPool) {
     let w = world(&pool).await;
     let now = Timestamp::now();
@@ -490,8 +490,8 @@ async fn removed_member_link(w: &World, now: Timestamp) -> String {
 /// Each returned hit includes this test's increment, rolled back here. Include
 /// the previous hour in case the clock crossed the boundary during the POST.
 async fn assert_quote_hits(w: &World, expected: i32) {
-    use askhava_core::api::{RateDecision, ip_bucket, rate_limit_hit_on};
-    use askhava_portals::api::{QUOTES_PER_BUSINESS, QUOTES_PER_IP};
+    use laftly_core::api::{RateDecision, ip_bucket, rate_limit_hit_on};
+    use laftly_portals::api::{QUOTES_PER_BUSINESS, QUOTES_PER_IP};
 
     let business = format!("{}:id:{}", QUOTES_PER_BUSINESS.scope, w.team.business);
     // The fixture has no client header or ConnectInfo.
@@ -519,7 +519,7 @@ async fn assert_quote_hits(w: &World, expected: i32) {
 
 /// L-0009: one checkout must suffice even for overlapping submissions. A returned form
 /// keeps both admission hits while leaving the link usable for a later valid submission.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn quote_admission_with_one_connection(pool: PgPool) {
     let single = sqlx::postgres::PgPoolOptions::new()
         .max_connections(1)
@@ -553,7 +553,7 @@ async fn quote_admission_with_one_connection(pool: PgPool) {
     assert_eq!(prices[0].price, Some(Price::VisitFee(32_500)));
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_44_the_quote_form_acts_once_and_bounces_a_phone_number(pool: PgPool) {
     let w = world(&pool).await;
     let path = path_of(&live(&w, ActionKind::Quote, w.job).await);
@@ -675,7 +675,7 @@ fn owner_acting(w: &World) -> Acting {
 
 /// TD-SEC-44, SEC-025, SEC-026, D-5316: a used link of a removed member, of a member who lost
 /// the role, and one past its window are the one not-found answer, and nothing more is stored.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_44_a_used_link_of_a_removed_or_role_less_member_or_past_its_end_is_not_found(
     pool: PgPool,
 ) {
@@ -704,7 +704,7 @@ async fn td_sec_44_a_used_link_of_a_removed_or_role_less_member_or_past_its_end_
 
 /// TD-SEC-44, SEC-025, D-5316: a used Pause link pressed by another signed-in member of the same
 /// business is the one not-found answer and changes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_44_a_used_session_link_of_another_person_is_not_found(pool: PgPool) {
     let w = world(&pool).await;
     let (me, jar) = signed_in(&w).await;
@@ -734,7 +734,7 @@ impl CardDetach for NoCards {
 /// TD-SEC-44, BIZ-051, SEC-026, D-5758: leaving uses up every unused link of the business without
 /// pressing it, so a Hold or Confirm link nobody pressed is then the one not-found answer, never
 /// "already used" nor the Confirm 303.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_44_a_link_cancelled_by_leaving_is_not_found(pool: PgPool) {
     let w = world(&pool).await;
     let answer = not_found(&w, &Method::POST).await;
@@ -771,7 +771,7 @@ const SESSION_ACTS: [ActionKind; 7] = [
     ActionKind::Approve,
 ];
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_44_every_other_kind_post_is_not_found_and_uses_nothing(pool: PgPool) {
     let w = world(&pool).await;
     let answer = not_found(&w, &Method::POST).await;
@@ -790,7 +790,7 @@ async fn td_sec_44_every_other_kind_post_is_not_found_and_uses_nothing(pool: PgP
     }
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_44_a_cross_site_or_wrong_token_post_is_refused(pool: PgPool) {
     let w = world(&pool).await;
     let path = path_of(&live(&w, ActionKind::Quote, w.job).await);
@@ -833,7 +833,7 @@ async fn largest_job(w: &World, largest: LargestJob) {
 }
 
 /// PICK-039, D-3672: the warned form, priced, shows its fee lines.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_50_a_quote_over_the_largest_job_is_warned_then_sent_once(pool: PgPool) {
     let w = world(&pool).await;
     largest_job(&w, LargestJob::Cents(20_000)).await;
@@ -867,7 +867,7 @@ async fn td_biz_50_a_quote_over_the_largest_job_is_warned_then_sent_once(pool: P
     assert!(!unused(&w, &path).await, "the confirmed quote is sent once");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_50_a_business_with_no_capability_row_is_never_warned(pool: PgPool) {
     let w = world(&pool).await;
     let path = path_of(&live(&w, ActionKind::Quote, w.job).await);
@@ -990,7 +990,7 @@ async fn act(w: &World, path: &str, site: Site, jar: &CookieJar) -> Reply {
     send_as(w, (&Method::POST, path, ""), site, jar).await
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_44_pause_and_resume_act_once_with_the_persons_session(pool: PgPool) {
     let w = world(&pool).await;
     let (me, jar) = signed_in(&w).await;
@@ -1041,7 +1041,7 @@ async fn td_sec_44_pause_and_resume_act_once_with_the_persons_session(pool: PgPo
     assert_eq!(status(&w).await, ("paused", Some("owner")));
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_44_another_persons_link_or_no_charge_is_not_found(pool: PgPool) {
     let w = world(&pool).await;
     let (me, jar) = signed_in(&w).await;
@@ -1088,7 +1088,7 @@ async fn held(w: &World, pick: Uuid) -> bool {
 /// TD-SEC-44, PICK-043, BIZ-038, D-3890: the Hold link's `GET`, twice, changes nothing; a
 /// cross-site `POST` is refused; its own `POST` holds the pick by the link alone, once, and
 /// names the new end; the used link is then the one not-found answer.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_44_the_hold_link_holds_the_pick_once(pool: PgPool) {
     let w = world(&pool).await;
     let pick = waiting_pick(&w).await;
@@ -1113,7 +1113,7 @@ async fn td_sec_44_the_hold_link_holds_the_pick_once(pool: PgPool) {
 
 /// TD-SEC-44, PICK-043, SEC-025, D-252, D-1956: a second Hold says why (409) and changes
 /// nothing, its link unused; a removed member's Hold link is the one not-found answer.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_44_a_refused_hold_says_why_and_uses_nothing(pool: PgPool) {
     let w = world(&pool).await;
     let pick = waiting_pick(&w).await;
@@ -1149,7 +1149,7 @@ async fn away_end(w: &World) -> Option<Timestamp> {
         .expect("away read")
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_44_the_away_link_sets_the_time_once_with_the_persons_session(pool: PgPool) {
     let w = world(&pool).await;
     let (me, jar) = signed_in(&w).await;
@@ -1192,7 +1192,7 @@ async fn td_sec_44_the_away_link_sets_the_time_once_with_the_persons_session(poo
     assert_eq!(away_end(&w).await, end, "the end is set once");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_44_another_persons_or_businesss_away_link_is_not_found(pool: PgPool) {
     let w = world(&pool).await;
     let (me, _) = signed_in(&w).await;
@@ -1218,7 +1218,7 @@ async fn busy_end(w: &World) -> Option<Timestamp> {
         .expect("busy read")
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_44_the_busy_link_pauses_once_with_the_persons_session(pool: PgPool) {
     let w = world(&pool).await;
     let (me, jar) = signed_in(&w).await;
@@ -1285,7 +1285,7 @@ async fn td_sec_44_the_busy_link_pauses_once_with_the_persons_session(pool: PgPo
     assert_eq!(busy_end(&w).await, Some(end), "the end is set once");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_44_another_persons_or_businesss_busy_link_is_not_found(pool: PgPool) {
     let w = world(&pool).await;
     let (me, _) = signed_in(&w).await;
@@ -1365,9 +1365,9 @@ fn with_codes(mut w: World, to: impl CodeAddress) -> (World, Arc<AtomicUsize>, S
     let fake = FakeVerify(Arc::clone(&count), Arc::clone(&sends));
     let key = SecretString::from("a-fake-key-of-thirty-two-bytes-00");
     let codes = ConfirmCodes::new(IdentityCodes::new(fake), to, key);
-    let parts = askhava_server::RouterParts::from((None, None, None, None));
+    let parts = laftly_server::RouterParts::from((None, None, None, None));
     let parts = parts.with_confirm_link_codes(codes);
-    w.app = askhava_server::build_router(w.pool.clone(), Router::new(), parts);
+    w.app = laftly_server::build_router(w.pool.clone(), Router::new(), parts);
     (w, count, sends)
 }
 
@@ -1400,7 +1400,7 @@ async fn landed(w: &World, path: &str, extra: &str, jar: &CookieJar) -> (u16, St
 /// TD-SEC-44, SEC-004, BIZ-038, PICK-021, D-3675: signed out, the Confirm link's first press
 /// texts one code and uses nothing; a wrong code uses nothing; the right code uses the link,
 /// signs that device in as the link's person and answers 303 to the Confirm page, once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_44_the_confirm_link_asks_for_a_code_then_signs_that_device_in(pool: PgPool) {
     let (w, sends) = coded(&pool, true).await;
     let pick = Uuid::new_v4();
@@ -1454,7 +1454,7 @@ async fn td_sec_44_the_confirm_link_asks_for_a_code_then_signs_that_device_in(po
 /// TD-SEC-44, SEC-004, SEC-027, BIZ-038: the link's own person's live session needs no code
 /// (303, link used, nothing sent); another person's link in that session, and their own once
 /// "This inbox is shared" is on, get the code step and use nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_44_a_live_session_skips_the_code_unless_the_inbox_is_shared(pool: PgPool) {
     let (w, sends) = coded(&pool, true).await;
     let (member, jar) = signed_in(&w).await;
@@ -1498,7 +1498,7 @@ async fn td_sec_44_a_live_session_skips_the_code_unless_the_inbox_is_shared(pool
 /// sends, checks and uses nothing and says the code could not be sent; a person with no phone
 /// that gets texts is emailed one code at their sign-in address, none by text or call, with the
 /// link unused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_44_without_codes_or_a_texting_phone_the_confirm_link_uses_nothing(pool: PgPool) {
     let bare = world(&pool).await;
     let path = path_of(&live(&bare, ActionKind::Confirm, Uuid::new_v4()).await);
@@ -1528,7 +1528,7 @@ async fn td_sec_44_without_codes_or_a_texting_phone_the_confirm_link_uses_nothin
 
 /// TD-BIZ-25, SEC-004, D-5315: an email-only person's right emailed code signs that browser in
 /// as the link's person and uses the link once (303 to the Confirm page); a replay sends nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_25_the_right_emailed_code_signs_in_and_uses_the_link_once(pool: PgPool) {
     let (w, _, sends) = with_codes(world(&pool).await, FakeAddress(false));
     let pick = Uuid::new_v4();
@@ -1549,7 +1549,7 @@ async fn td_biz_25_the_right_emailed_code_signs_in_and_uses_the_link_once(pool: 
 }
 
 /// TD-BIZ-25, SEC-004, D-5315: a wrong emailed code is the code step again and uses nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_25_a_wrong_emailed_code_uses_nothing(pool: PgPool) {
     let (w, _, _) = with_codes(world(&pool).await, FakeAddress(false));
     let path = path_of(&live(&w, ActionKind::Confirm, Uuid::new_v4()).await);
@@ -1562,7 +1562,7 @@ async fn td_biz_25_a_wrong_emailed_code_uses_nothing(pool: PgPool) {
 /// TD-BIZ-25, SEC-027, D-5315: an email-only person whose inbox is marked shared (set straight
 /// through `set_inbox_shared` with a fake phone, since the switch refuses an email-only person)
 /// gets no email, and neither a signed-out press nor a code uses the link.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_25_a_shared_inbox_gets_no_emailed_code(pool: PgPool) {
     let (w, _, sends) = with_codes(world(&pool).await, FakeAddress(false));
     let (member, jar) = signed_in(&w).await;
@@ -1579,7 +1579,7 @@ async fn td_biz_25_a_shared_inbox_gets_no_emailed_code(pool: PgPool) {
 
 /// TD-BIZ-25, SEC-004, D-5315: the real `LinkCodeAddress` opens a member's vault-sealed fake
 /// sign-in address: one email there, and the right code uses that member's link.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_25_the_link_code_address_emails_the_sealed_sign_in_address(pool: PgPool) {
     let w = world(&pool).await;
     let address = "member.sealed@example.com";
@@ -1617,19 +1617,19 @@ const BLOCKED: [&str; 2] = ["+19285550187", "+19285550164"];
 /// A one-number masked pool of fake settings.
 fn masked_pool() -> MaskedPool {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -1642,7 +1642,7 @@ fn masked_pool() -> MaskedPool {
 /// A vault of fake keys: it only keys the blocked phones' digests here.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x73), &key(0x74), &url).expect("vault")
 }
 
@@ -1681,7 +1681,7 @@ async fn phones(w: &World, caller: &str) -> (bool, usize) {
     )
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_44_the_link_phone_link_links_once_with_the_persons_session(pool: PgPool) {
     let w = world(&pool).await;
     let (me, jar) = signed_in(&w).await;
@@ -1737,7 +1737,7 @@ async fn td_sec_44_the_link_phone_link_links_once_with_the_persons_session(pool:
     );
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_44_a_refused_link_phone_link_says_so_and_uses_nothing(pool: PgPool) {
     let w = world(&pool).await;
     let (me, jar) = signed_in(&w).await;
@@ -1771,7 +1771,7 @@ async fn td_sec_44_a_refused_link_phone_link_says_so_and_uses_nothing(pool: PgPo
     }
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_44_a_returned_note_is_audited_without_its_text(pool: PgPool) {
     let w = world(&pool).await;
     let path = path_of(&live(&w, ActionKind::Quote, w.job).await);
@@ -1847,7 +1847,7 @@ async fn home(w: &World, jar: &CookieJar) -> u16 {
 
 /// TD-SEC-80, SEC-004, PICK-033, D-4425: a text-minted Confirm link passed with the code starts a
 /// session that ends 30 minutes after the code: live at 29:59, refused at 30:00 as no session is.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_80_a_text_started_session_lasts_30_minutes(pool: PgPool) {
     let (w, sends) = coded(&pool, true).await;
     let pick = Uuid::new_v4();
@@ -1869,7 +1869,7 @@ async fn td_sec_80_a_text_started_session_lasts_30_minutes(pool: PgPool) {
 
 /// TD-SEC-80, SEC-004, D-3675: an emailed Confirm link passed with the code still starts a
 /// 30-day session, which answers at 29 days.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_80_an_emailed_confirm_session_still_answers_at_29_days(pool: PgPool) {
     let (w, _) = coded(&pool, true).await;
     let path = path_of(&live(&w, ActionKind::Confirm, Uuid::new_v4()).await);
@@ -1880,7 +1880,7 @@ async fn td_sec_80_an_emailed_confirm_session_still_answers_at_29_days(pool: PgP
 }
 
 /// TD-SEC-80, D-4425: only a text-minted link's grant is `text_started`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_80_only_a_text_minted_grant_is_text_started(pool: PgPool) {
     let w = world(&pool).await;
     let pick = Uuid::new_v4();
@@ -1920,7 +1920,7 @@ fn elsewhere(path: &str, pick: Uuid, token: &str) -> Vec<String> {
 
 /// TD-SEC-80, SEC-025, D-4425: a text-minted token under another kind or object, or with
 /// anything appended, is the one not-found answer, uses nothing and starts no session.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_80_a_text_token_elsewhere_or_appended_is_not_found(pool: PgPool) {
     let (w, sends) = coded(&pool, true).await;
     let pick = Uuid::new_v4();
@@ -1973,7 +1973,7 @@ async fn td_sec_80_a_text_token_elsewhere_or_appended_is_not_found(pool: PgPool)
 
 /// TD-SEC-80, D-4425: a token that is not 64 lower-case hex characters is refused before any
 /// read (in a broken transaction, where a read would fail as a store error).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_80_a_misshapen_token_is_refused_before_any_read(pool: PgPool) {
     let mut tx = pool.begin().await.expect("tx");
     let broken = sqlx::query!("SELECT 1 / $1::int AS x", 0)
@@ -2004,7 +2004,7 @@ async fn td_sec_80_a_misshapen_token_is_refused_before_any_read(pool: PgPool) {
 }
 
 /// TD-SEC-80, D-4425: minting any kind but Confirm by text is refused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_80_only_confirm_is_minted_by_text(pool: PgPool) {
     let w = world(&pool).await;
     for kind in ActionKind::ALL {
@@ -2063,7 +2063,7 @@ async fn held_at(w: &World, jar: &CookieJar, member: Uuid, at: Timestamp) -> boo
 /// "This inbox is shared" on passes a text-minted, then an emailed, Confirm link with the right
 /// code: each link is used, no new session cookie is set, and the session they held is kept as
 /// it was, still live at 29 days, never shortened to 30 minutes or started again.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_80_a_shared_inbox_code_keeps_the_live_session(pool: PgPool) {
     let (w, sends) = coded(&pool, true).await;
     let (member, jar) = signed_in(&w).await;
@@ -2087,12 +2087,12 @@ async fn td_sec_80_a_shared_inbox_code_keeps_the_live_session(pool: PgPool) {
 
 /// L-2922: even a live Quote link cannot authorize a departed account.
 /// Isolate the account transition without the portal's later link cleanup.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn departure_vetoes_a_still_unused_quote_link(pool: PgPool) {
     let w = world(&pool).await;
     let path = path_of(&live(&w, ActionKind::Quote, w.job).await);
     let mut tx = pool.begin().await.expect("departure");
-    askhava_businesses::api::leave(&mut tx, w.team.business, Timestamp::now())
+    laftly_businesses::api::leave(&mut tx, w.team.business, Timestamp::now())
         .await
         .expect("left");
     tx.commit().await.expect("commit removal");

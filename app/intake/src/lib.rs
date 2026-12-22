@@ -1,4 +1,4 @@
-//! Intake (`askhava-intake`, layer 7): inbound requests, conversation state and homeowner consent
+//! Intake (`laftly-intake`, layer 7): inbound requests, conversation state and homeowner consent
 //! (docs/architecture.md section 3).
 //!
 //! T038 built the first reply: the consent text first on every path, after the 911 text on a

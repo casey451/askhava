@@ -30,7 +30,7 @@ export function keyedUrl(): string {
   return `http://127.0.0.1:${String(keyedPort())}`;
 }
 
-/** The keyed binary's `ASKHAVA_ID_SECRET`, for a spec that makes an ID or link it checks. */
+/** The keyed binary's `LAFTLY_ID_SECRET`, for a spec that makes an ID or link it checks. */
 export function keyedIdSecret(): string {
   return keyedSecrets().idSecret;
 }
@@ -203,7 +203,7 @@ function verifySeedContact(contact: string, job: string, fixture: SeedContact): 
   }
 }
 
-const SESSION = "__Host-askhava-session";
+const SESSION = "__Host-laftly-session";
 /** `payments::api::AUTHORIZATION_VERSION`: a Confirm needs an acceptance of at least it (`required_version`). */
 const AUTHORIZATION_VERSION = 2;
 /** The server's waiting line once a press is paid but not yet released. */

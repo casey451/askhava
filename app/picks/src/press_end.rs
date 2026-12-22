@@ -19,7 +19,7 @@ pub(crate) async fn close_intent(
     pick: Uuid,
     at: Timestamp,
 ) -> Result<(), PicksError> {
-    askhava_payments::api::end_pick_intent(tx, pick, at)
+    laftly_payments::api::end_pick_intent(tx, pick, at)
         .await
         .map_err(|_| PicksError::Database)
         .map(drop)
@@ -43,7 +43,7 @@ pub async fn end_intent_if_ended(
     .await
     .map_err(|_| PicksError::Database)?;
     if ended == Some(true) {
-        askhava_payments::api::end_pick_intent(tx, pick, at)
+        laftly_payments::api::end_pick_intent(tx, pick, at)
             .await
             .map_err(|_| PicksError::Database)?;
     }

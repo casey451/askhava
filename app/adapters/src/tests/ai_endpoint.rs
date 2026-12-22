@@ -3,7 +3,7 @@
 use std::io::{self, Write};
 use std::sync::{Arc, Mutex};
 
-use askhava_core::api::{Settings, SettingsError};
+use laftly_core::api::{Settings, SettingsError};
 use secrecy::SecretString;
 use serde_json::json;
 
@@ -16,26 +16,23 @@ const SENTINEL: &str = "fixture-ai-credential-sentinel";
 
 fn config(env: &str, extra: &[(&str, &str)]) -> Result<AiEndpointConfig, SettingsError> {
     let mut pairs = vec![
-        ("ASKHAVA_APP_ENV", env),
+        ("LAFTLY_APP_ENV", env),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@db.example.com/fake"),
         (
-            "ASKHAVA_DATABASE_URL",
-            "postgres://fake@db.example.com/fake",
-        ),
-        (
-            "ASKHAVA_ALLOW_LIST_TEST",
+            "LAFTLY_ALLOW_LIST_TEST",
             "twilio:ACtestfake,stripe:acct_testfake,resend:testfake.example.com,bucket:testfake",
         ),
         (
-            "ASKHAVA_ALLOW_LIST_LIVE",
+            "LAFTLY_ALLOW_LIST_LIVE",
             "twilio:AClivefake,stripe:acct_livefake,resend:livefake.example.com,bucket:livefake",
         ),
     ];
     if env == "live" {
         pairs.extend([
-            ("ASKHAVA_TWILIO_ACCOUNT_SID", "AClivefake"),
-            ("ASKHAVA_STRIPE_ACCOUNT_ID", "acct_livefake"),
-            ("ASKHAVA_RESEND_DOMAIN", "livefake.example.com"),
-            ("ASKHAVA_STORAGE_BUCKET", "livefake"),
+            ("LAFTLY_TWILIO_ACCOUNT_SID", "AClivefake"),
+            ("LAFTLY_STRIPE_ACCOUNT_ID", "acct_livefake"),
+            ("LAFTLY_RESEND_DOMAIN", "livefake.example.com"),
+            ("LAFTLY_STORAGE_BUCKET", "livefake"),
         ]);
     }
     pairs.extend_from_slice(extra);

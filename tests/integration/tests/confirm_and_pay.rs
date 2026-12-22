@@ -15,24 +15,24 @@
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
-use askhava_adapters::api::{
+use hmac::{Hmac, KeyInit, Mac};
+use jiff::Timestamp;
+use laftly_adapters::api::{
     AdapterError, Charge, Delivery, IdempotencyKey, IntentMetadata, PaymentIntent, PaymentsAdapter,
     WebhookVendor, verify_webhook,
 };
-use askhava_core::api::brand;
-use askhava_payments::api::{
+use laftly_core::api::brand;
+use laftly_payments::api::{
     BusinessId, ChargeError, ChargeOutcome, DESCRIPTOR_MAX, EntryKind, IntentStripe, IntentText,
     LATE_KIND, LATE_SUCCESS_ALERT, LedgerEntry, NewEntry, PickNow, Press, ReleaseError,
     StripeAccount, VerifiedStripeEvent, confirm_and_pay, ledger_append, no_fee_release,
     paid_release,
 };
-use askhava_payments::api::{
+use laftly_payments::api::{
     FeeJob, FeeMode, FeeQuote, PeriodJob, RecurringCap, Service, VisitTier, fee_at_pick,
     fix_fee_at_pick,
 };
-use askhava_privacy::api::ReleaseBasis;
-use hmac::{Hmac, KeyInit, Mac};
-use jiff::Timestamp;
+use laftly_privacy::api::ReleaseBasis;
 use secrecy::SecretString;
 use sha2::Sha256;
 use sqlx::PgPool;
@@ -273,7 +273,7 @@ async fn late_rows(pool: &PgPool) -> (i64, i64) {
 /// TD-FEE-38 (FEE-042, FEE-015, D-1478): a successful press writes one evidence record of IDs and
 /// timestamps at charge time, with the authorization version accepted before the press (not one
 /// accepted after); a verified success arriving later writes no second one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_38_a_success_writes_one_evidence_record(pool: PgPool) {
     let outcome = pressed(&pool, "succeeded").await.expect("press");
     assert_eq!(outcome, ChargeOutcome::Succeeded(INTENT.to_owned()));
@@ -308,7 +308,7 @@ async fn td_fee_38_a_success_writes_one_evidence_record(pool: PgPool) {
 }
 
 /// TD-FEE-38 (FEE-042): the app role may never change or remove an evidence record (42501).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_38_evidence_is_append_only(pool: PgPool) {
     pressed(&pool, "succeeded").await.expect("press");
     for sql in [
@@ -317,7 +317,7 @@ async fn td_fee_38_evidence_is_append_only(pool: PgPool) {
         "TRUNCATE payments.charge_evidence",
     ] {
         let mut tx = pool.begin().await.expect("transaction");
-        sqlx::query("SET LOCAL ROLE askhava_app")
+        sqlx::query("SET LOCAL ROLE laftly_app")
             .execute(&mut *tx)
             .await
             .expect("role");
@@ -331,7 +331,7 @@ async fn td_fee_38_evidence_is_append_only(pool: PgPool) {
 
 /// TD-FEE-25, TD-SEC-27 (PICK-022, SEC-049): a press Stripe has not settled is cleared only once
 /// the verified event's re-fetch says succeeded, which also stores the success and its evidence.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_27_only_a_refetched_success_clears(pool: PgPool) {
     assert_eq!(
         pressed(&pool, "processing").await,
@@ -355,7 +355,7 @@ async fn td_sec_27_only_a_refetched_success_clears(pool: PgPool) {
 /// TD-SEC-18 (SEC-039): a test-mode event in live, an event from another account, an amount one
 /// cent off the server fee, metadata naming another pick, another event type, another intent and
 /// an intent that does not say its mode each clear nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_18_a_mismatched_event_clears_nothing(pool: PgPool) {
     pressed(&pool, "processing").await.expect("press");
     let at = Timestamp::from_second(NOW + 60).expect("time");
@@ -409,7 +409,7 @@ async fn td_sec_18_a_mismatched_event_clears_nothing(pool: PgPool) {
 /// TD-FEE-25, TD-SEC-18 (FEE-018, FEE-020, FEE-021, FEE-041, FEE-042, JOB-014, D-1478, D-3007):
 /// once the pick has ended, a verified success event for its own intent clears nothing; the
 /// verified success and its evidence are stored and one late-success refund is queued.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_25_an_ended_pick_is_never_cleared(pool: PgPool) {
     pressed(&pool, "processing").await.expect("press");
     sqlx::query("UPDATE payments.pick_intent SET ended_at = to_timestamp($2) WHERE pick_id = $1")
@@ -436,7 +436,7 @@ async fn td_fee_25_an_ended_pick_is_never_cleared(pool: PgPool) {
 /// passed the same parties is cleared. Since T337 the paid pick is refused on its stored pair
 /// before its PaymentIntent is looked at, so the PaymentIntent case now lives in
 /// `no_fee_release_binding.rs` (D-2832).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_25_a_paid_pick_is_never_cleared_as_no_fee(pool: PgPool) {
     pressed(&pool, "processing").await.expect("press");
     let other = Uuid::from_u128(0x189_0243);
@@ -512,7 +512,7 @@ fn td_sec_11_only_a_stripe_webhook_is_a_stripe_event() {
 
 /// TD-FEE-25, TD-SEC-11 (FEE-036, PICK-022): a pick is cleared with no fee only on a recorded $0
 /// decision for its business and job; a charge entry or none clears nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_25_a_recorded_no_fee_decision_clears(pool: PgPool) {
     let mut conn = pool.acquire().await.expect("connection");
     fee_free(&mut conn, PICK, Uuid::from_u128(0x189_0242)).await;

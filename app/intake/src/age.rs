@@ -9,7 +9,7 @@
 //! aquí"). Every candidate, and the school form, joins one choice: the lowest age wins.
 
 use crate::age_school::school_stop;
-use askhava_privacy::api::REMOVED;
+use laftly_privacy::api::REMOVED;
 
 /// The age a sender stated (INT-038).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

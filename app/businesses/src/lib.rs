@@ -1,4 +1,4 @@
-//! Businesses (`askhava-businesses`, layer 4): each business account and the records matching
+//! Businesses (`laftly-businesses`, layer 4): each business account and the records matching
 //! reads (D-112).
 //!
 //! T041 added the account status (BIZ-009) with its moves in `status`, the towns, the job-type

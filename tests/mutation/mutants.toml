@@ -31,7 +31,7 @@ cargo_mutants_files = [
 [[group]]
 rule = "License filter"
 file = "app/quotes/src/rules.rs"
-package = "askhava-quotes"
+package = "laftly-quotes"
 tests = ["tests::matching_examples", "tests::prop_matching_props", "tests::radius_matching"]
 mutants = [
   { name = "covers every candidate job type -> covers any", find = "            Eligibility::NoCard(reason) => return CardDecision::Skip(Skip::NotCovered(reason)),", replace = "            Eligibility::NoCard(reason) if !job.candidates.iter().any(|c| { let mut h = business.licenses.clone(); h.roc_covers = map.covers(&classes, &c.category, &c.job_type); !matches!(eligibility_for_request(c, &h, &request), Eligibility::NoCard(_)) }) => return CardDecision::Skip(Skip::NotCovered(reason)),\n            Eligibility::NoCard(_) => {}" },
@@ -41,16 +41,16 @@ mutants = [
 [[group]]
 rule = "License filter"
 file = "app/licensing/src/class_map.rs"
-package = "askhava-licensing"
+package = "laftly-licensing"
 tests = ["tests::class_map"]
 mutants = [
-  { name = "sub-license treated as its full class (R-39R as R-39, LIC-035)", find = "let in_scope = row.scope.as_ref().is_none_or(", replace = "let in_scope = true || row.scope.as_ref().is_none_or(" },
+  { name = "sub-license treated as its full class (R-39R as R-39, LIC-035)", find = "if let Some(scope) = &row.scope {", replace = "if let Some(scope) = row.scope.as_ref().filter(|_| false) {" },
 ]
 
 [[group]]
 rule = "License filter"
 file = "app/licensing/src/rules.rs"
-package = "askhava-licensing"
+package = "laftly-licensing"
 tests = ["tests::agency_rules", "tests::prop_rules", "tests::scope_examples", "tests::prop_handyman_never_gas", "tests::handyman"]
 mutants = [
   { name = "handyman_allowed ignored", find = "if !(job.handyman_allowed && holder.handyman) {", replace = "if !(holder.handyman) {" },
@@ -61,7 +61,7 @@ mutants = [
 [[group]]
 rule = "License filter"
 file = "app/licensing/src/handyman.rs"
-package = "askhava-licensing"
+package = "laftly-licensing"
 tests = ["tests::handyman", "tests::prop_handyman_never_gas"]
 mutants = [
   { name = "handyman limit >= 1000 -> > 1000", find = "top >= HANDYMAN_LIMIT_CENTS => Err(QuoteRefusal::OverHandymanLimit)", replace = "top > HANDYMAN_LIMIT_CENTS => Err(QuoteRefusal::OverHandymanLimit)" },
@@ -72,7 +72,7 @@ mutants = [
 
 [[group]]
 rule = "License filter"
-package = "askhava-integration"
+package = "laftly-integration"
 mutants = [
   { name = "card sent when the latest daily check is not Active", file = "app/licensing/src/service.rs", find = "r.status == \"active\" && r.fresh))\n}\n\n/// Whether the business's latest ROC check overall", replace = "r.fresh))\n}\n\n/// Whether the business's latest ROC check overall", target = "--test license_imports", tests = ["card_needs_latest_daily_check_active"] },
   { name = "license end date ignored", file = "app/licensing/src/handlers.rs", find = "[license_ends_on, bond_cancelled_on]", replace = "[None, bond_cancelled_on]", target = "--test license_lookup_failures", tests = ["end_and_bond_cancel_dates_pause_from_arizona_midnight"] },
@@ -81,7 +81,7 @@ mutants = [
 [[group]]
 rule = "License filter"
 file = "app/intake/src/matching.rs"
-package = "askhava-intake"
+package = "laftly-intake"
 tests = ["tests::twin_warnings_regression", "tests::prop_keyword_boundary"]
 mutants = [
   { name = "plain-keyword job types dropped after a trade answer (twin C1, D-102)", find = "for (t, j) in read.chain(named_jobs) {", replace = "for (t, j) in read.chain(named_jobs.filter(|_| false)) {" },
@@ -90,11 +90,11 @@ mutants = [
 [[group]]
 rule = "License filter"
 file = "app/picks/src/confirm.rs"
-package = "askhava-picks"
+package = "laftly-picks"
 tests = ["tests::confirm::td_pick_09_license_at_the_pick"]
 mutants = [
   { name = "license check at pick skipped: an inactive license confirms (TD-PICK-09, D-479)", find = "LookupOutcome::Inactive => LicenseAtPick::Ineligible,", replace = "LookupOutcome::Inactive => LicenseAtPick::Eligible," },
-  { name = "license check at pick skipped: the live lookup's answer ignored (TD-PICK-09, D-479)", find = "    Ok(license_at_pick(lookup, daily))", replace = "    let _ = (lookup, daily);\n    Ok(LicenseAtPick::Eligible)", package = "askhava-integration", target = "--test confirm_window", tests = ["td_pick_09_license_at_the_pick_and_at_confirm"] },
+  { name = "license check at pick skipped: the live lookup's answer ignored (TD-PICK-09, D-479)", find = "    Ok(license_at_pick(lookup, daily))", replace = "    let _ = (lookup, daily);\n    Ok(LicenseAtPick::Eligible)", package = "laftly-integration", target = "--test confirm_window", tests = ["td_pick_09_license_at_the_pick_and_at_confirm"] },
 ]
 
 # ---------------------------------------------------------------------------------------------
@@ -104,7 +104,7 @@ mutants = [
 [[group]]
 rule = "4-month rule"
 file = "app/payments/src/rules.rs"
-package = "askhava-payments"
+package = "laftly-payments"
 tests = ["tests::recurring", "tests::worked_examples", "tests::fee_at_pick"]
 mutants = [
   { name = "multiplier 4 -> 3", find = "pub const RECURRING_MONTHS: u128 = 4;", replace = "pub const RECURRING_MONTHS: u128 = 3;" },
@@ -129,7 +129,7 @@ mutants = [
 [[group]]
 rule = "Fee tiers"
 file = "app/payments/src/rules.rs"
-package = "askhava-payments"
+package = "laftly-payments"
 tests = ["tests::fee_tiers", "tests::worked_examples", "tests::prop_fee_props", "tests::recurring", "tests::fee_at_pick"]
 mutants = [
   { name = "< 500 -> <= 500", find = "if basis_cents < MEDIUM_FROM_CENTS {", replace = "if basis_cents <= MEDIUM_FROM_CENTS {" },
@@ -140,8 +140,8 @@ mutants = [
   { name = "$75 tier changed by a cent", find = "Self::Medium => 7_500,", replace = "Self::Medium => 7_501," },
   { name = "range midpoint rounding down -> half up (D-033)", find = "low / 2 + high / 2 + (low % 2 + high % 2) / 2", replace = "low / 2 + high / 2 + (low % 2 + high % 2 + 1) / 2" },
   { name = "4-month basis rounding down -> half up (D-033)", find = "sum * times * RECURRING_MONTHS / (per * halves)", replace = "(sum * times * RECURRING_MONTHS + per * halves / 2) / (per * halves)" },
-  { name = "range basis from the high end", find = "Ok(Some(midpoint(low, high)))", replace = "Ok(Some(high))" },
-  { name = "range basis from the low end", find = "Ok(Some(midpoint(low, high)))", replace = "Ok(Some(low))" },
+  { name = "range basis from the high end", find = "if low <= high => Ok(Some(midpoint(low, high)))", replace = "if low <= high => Ok(Some(high))" },
+  { name = "range basis from the low end", find = "if low <= high => Ok(Some(midpoint(low, high)))", replace = "if low <= high => Ok(Some(low))" },
   { name = "recurring range basis from the high end", find = "(u128::from(low) + u128::from(high), 2)", replace = "(u128::from(high), 1)" },
   { name = "trip-fee quote priced from its amount instead of the set tier (FEE-004)", find = "FeeQuote::Hourly { hours: None, .. } | FeeQuote::DiagnosticVisit { .. } => Ok(None),", replace = "FeeQuote::Hourly { hours: None, .. } => Ok(None),\n        FeeQuote::DiagnosticVisit { visit_fee } => Ok(Some(visit_fee))," },
   { name = "a fee-free job type charged (TD-FEE-28, FEE-045, D-493)", find = "if job.fee_free {", replace = "if false && job.fee_free {", tests = ["tests::fee_tiers::td_fee_28_fee_free_job_types_pay_nothing", "tests::prop_fee_props::td_fee_28_fee_free_is_always_zero"] },
@@ -151,10 +151,10 @@ mutants = [
 [[group]]
 rule = "Fee tiers"
 file = "app/payments/src/free_wins.rs"
-package = "askhava-integration"
+package = "laftly-integration"
 mutants = [
-  { name = "a repeat customer charged (TD-FEE-09)", find = "if is_repeat(conn, &check).await? {", replace = "if false && is_repeat(conn, &check).await? {", target = "--test repeat_customer", tests = ["td_fee_09_"] },
-  { name = "a second free first win for the same entity key (TD-FEE-08)", find = "|| win_blocked(conn, check.business).await? {", replace = "|| (false && win_blocked(conn, check.business).await?) {", target = "--test free_wins", tests = ["td_fee_08_one_win_per_entity_key"] },
+  { name = "a repeat customer charged (TD-FEE-09)", find = "if is_repeat(conn, standing).await? {", replace = "if false && is_repeat(conn, standing).await? {", target = "--test repeat_customer", tests = ["td_fee_09_"] },
+  { name = "a second free first win for the same entity key (TD-FEE-08)", find = "|| win_blocked(conn, standing.business).await? {", replace = "|| (false && win_blocked(conn, standing.business).await?) {", target = "--test free_wins", tests = ["td_fee_08_one_win_per_entity_key"] },
 ]
 
 # ---------------------------------------------------------------------------------------------
@@ -164,14 +164,14 @@ mutants = [
 rule = "Card and summary gates"
 file = "app/intake/src/summary_step.rs"
 mutants = [
-  { name = "a card sent that the homeowner wasn't shown (TD-AI-17)", find = "Ok(now == Some(format!(\"sent.{}\", card_digest(card.text()))))", replace = "Ok(now.is_some_and(|n| n.starts_with(\"sent.\")))", package = "askhava-integration", target = "--test summary_step", tests = ["td_int_23_send_ok_or_yes_sends_the_card_she_was_shown"] },
-  { name = "a changed card digests as the shown one (TD-AI-17)", find = "sha256_hex(card)[..32].to_owned()", replace = "sha256_hex(card.trim_end())[..32].to_owned()", package = "askhava-intake", tests = ["tests::summary_step::td_ai_17_one_changed_character_is_another_card"] },
+  { name = "a card sent that the homeowner wasn't shown (TD-AI-17)", find = "Ok(now == Some(format!(\"sent.{}\", card_digest(card.text()))))", replace = "Ok(now.is_some_and(|n| n.starts_with(\"sent.\")))", package = "laftly-integration", target = "--test summary_step", tests = ["td_int_23_send_ok_or_yes_sends_the_card_she_was_shown"] },
+  { name = "a changed card digests as the shown one (TD-AI-17)", find = "sha256_hex(card)[..32].to_owned()", replace = "sha256_hex(card.trim_end())[..32].to_owned()", package = "laftly-intake", tests = ["tests::summary_step::td_ai_17_one_changed_character_is_another_card"] },
 ]
 
 [[group]]
 rule = "Card and summary gates"
 file = "app/quotes/src/quote_card.rs"
-package = "askhava-quotes"
+package = "laftly-quotes"
 tests = ["tests::quote_card::td_pick_29_summary_off_by_default_and_never_adds_a_claim"]
 mutants = [
   { name = "an AI summary shown with the setting off (TD-PICK-29)", find = "if setting == SummarySetting::Off || summary.trim().is_empty() {", replace = "if summary.trim().is_empty() {" },
@@ -183,7 +183,7 @@ mutants = [
 [[group]]
 rule = "Consent and opt-out"
 file = "app/messaging/src/rules.rs"
-package = "askhava-messaging"
+package = "laftly-messaging"
 tests = ["tests::optout_words", "tests::prop_optout_props"]
 mutants = [
   { name = "opt-out word removed: stop", find = "    \"stop\",\n", replace = "    \"stop-x\",\n" },
@@ -207,7 +207,7 @@ mutants = [
 [[group]]
 rule = "Consent and opt-out"
 file = "app/messaging/src/optout.rs"
-package = "askhava-integration"
+package = "laftly-integration"
 target = "--test optout_flow"
 tests = ["td_con_05", "td_con_20", "td_con_13"]
 mutants = [
@@ -219,7 +219,7 @@ mutants = [
 [[group]]
 rule = "Consent and opt-out"
 file = "app/intake/src/rules.rs"
-package = "askhava-intake"
+package = "laftly-intake"
 tests = ["tests::consent", "tests::prop_consent_first", "tests::close_cancel", "tests::prop_optout_no_close"]
 mutants = [
   { name = "a non-consent text first: the consent text dropped", find = "    if consent_sent {", replace = "    if true {" },
@@ -233,11 +233,11 @@ mutants = [
 [[group]]
 rule = "Consent and opt-out"
 file = "app/intake/src/service.rs"
-package = "askhava-intake"
+package = "laftly-intake"
 tests = ["tests::prop_optout_no_close", "tests::prop_optout_no_close::td_con_06_an_opt_out_changes_no_job_status"]
 mutants = [
   { name = "a sole-word CANCEL with a live job not pausing the job", find = "Some(Detected::Word(\"cancel\" | \"cancelar\"))", replace = "Some(Detected::Word(\"cancel-x\" | \"cancelar-x\"))" },
-  { name = "a job card sent before consent", find = "Ok(!models::consent_records(db, conversation).await?.is_empty())", replace = "Ok(models::consent_records(db, conversation).await.is_ok())", package = "askhava-integration", target = "--test consent_records", tests = ["td_con_03"] },
+  { name = "a job card sent before consent", find = "Ok(!models::consent_records(db, conversation).await?.is_empty())", replace = "Ok(models::consent_records(db, conversation).await.is_ok())", package = "laftly-integration", target = "--test consent_records", tests = ["td_con_03"] },
 ]
 
 # ---------------------------------------------------------------------------------------------
@@ -246,7 +246,7 @@ mutants = [
 [[group]]
 rule = "Quiet hours"
 file = "app/messaging/src/rules.rs"
-package = "askhava-messaging"
+package = "laftly-messaging"
 tests = ["tests::quiet_hours", "tests::prop_quiet_hours_props"]
 mutants = [
   { name = "end 20:00 -> 21:00 (the superseded v9.3 window)", find = "const CLOSE_HOUR: i8 = 20;", replace = "const CLOSE_HOUR: i8 = 21;" },

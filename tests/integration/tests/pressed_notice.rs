@@ -5,16 +5,16 @@
 //! is still recorded as `expired`, also when an earlier pick of the same job was pressed before
 //! this one was made (the `since` cutoff, D-4932). PostgreSQL through each module's API; fake data only.
 
-use askhava_businesses::api::add_owner;
-use askhava_core::api::{Guarded, MIGRATOR};
-use askhava_jobs::api::{JobStatus, current, move_to, record_job_facts};
-use askhava_ops::api::Actor;
-use askhava_picks::api::{
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
+use laftly_businesses::api::add_owner;
+use laftly_core::api::{Guarded, MIGRATOR};
+use laftly_jobs::api::{JobStatus, current, move_to, record_job_facts};
+use laftly_ops::api::Actor;
+use laftly_picks::api::{
     ConfirmMove, ConfirmSettings, PagePick, PendingEnd, PicksError, confirm_move, end_pending,
     notice_sent, page_pick,
 };
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -33,14 +33,14 @@ async fn step(db: &mut PgConnection, job: Uuid, arrow: (JobStatus, JobStatus), m
 
 /// A business with its owner and a job in Quotes ready with its one quote: the job.
 async fn quoted(db: &mut PgConnection) -> Uuid {
-    let business = askhava_businesses::api::create(db, false, at(0)).await;
+    let business = laftly_businesses::api::create(db, false, at(0)).await;
     let business = business.expect("business");
     add_owner(db, business, Uuid::new_v4(), at(0))
         .await
         .expect("owner");
-    let job = askhava_jobs::api::create(db, at(0), false, Actor::System).await;
+    let job = laftly_jobs::api::create(db, at(0), false, Actor::System).await;
     let job = job.expect("job");
-    askhava_catalog::api::load_embedded(db)
+    laftly_catalog::api::load_embedded(db)
         .await
         .expect("catalog");
     let types = ["AC not cooling".to_owned()];

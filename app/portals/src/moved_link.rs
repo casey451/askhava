@@ -10,13 +10,13 @@
 
 use std::sync::Arc;
 
-use askhava_core::api::{IdSecret, LinkToken};
-use askhava_jobs::api::quote_token::{Browser, moved_to};
 use axum::extract::{Request, State};
 use axum::http::StatusCode;
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Redirect, Response};
 use axum_extra::extract::cookie::CookieJar;
+use laftly_core::api::{IdSecret, LinkToken};
+use laftly_jobs::api::quote_token::{Browser, moved_to};
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 

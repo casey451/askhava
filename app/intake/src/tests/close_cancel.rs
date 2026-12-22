@@ -1,7 +1,7 @@
 //! Closing at the homeowner's word, pure cases (TD-JOB-05: JOB-018 to JOB-023). The database
 //! cases, the close button and "Close which?", are `tests/integration/tests/close_which.rs`.
 
-use askhava_messaging::api::{Language, render};
+use laftly_messaging::api::{Language, render};
 
 use crate::api::rules::{CloseReading, CloseTarget, close_reading, number_named};
 use crate::api::{
@@ -148,7 +148,7 @@ fn td_job_05_number_named_picks_an_open_number() {
 /// `text` with the brand file's names in place of its brand tokens, the Spanish names when
 /// `spanish` (WORD-001, WORD-008, D-1932).
 fn branded(text: &str, spanish: bool) -> String {
-    askhava_core::api::brand()
+    laftly_core::api::brand()
         .fill(text, spanish)
         .expect("the brand fills")
 }

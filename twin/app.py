@@ -1,10 +1,10 @@
 """
-The Ask Hava app as specified in Plan v9 / Technical Blueprint v9 - the system under test.
+The Laftly app as specified in Plan v9 / Technical Blueprint v9 - the system under test.
 It talks to the outside world ONLY through the vendor objects (sim.sms, sim.ai_intake, sim.stripe, sim.voice, ...),
 exactly as the real app would talk to Twilio, Stripe, the AI provider and the ROC site.
 """
 import re, math, json, os
-import rules_bridge as RB   # T074: the app's own rules when ASKHAVA_RULES_BRIDGE names the binary (D-491)
+import rules_bridge as RB   # T074: the app's own rules when LAFTLY_RULES_BRIDGE names the binary (D-491)
 
 # homeowner texts that have an approved Spanish version (drafts in templates_es.json, for native-speaker review)
 SPANISH_KINDS = {k for k in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "templates_es.json"))) if not k.startswith("_")}
@@ -322,7 +322,7 @@ class App:
             self.log("text_suppressed_pause", kind=kind)
             hid = self.phone_to_ho.get(phone)
             if self.cfg.get("fixes", {}).get("email_fallback") and hid and self.homeowners[hid].get("email"):
-                self.sim.email.send(self.homeowners[hid]["email"], "Ask Hava update", body)
+                self.sim.email.send(self.homeowners[hid]["email"], "Laftly update", body)
                 self.sim.email_deliveries.append(dict(t=self.sim.now, phone=phone, kind=kind, ref=ref))
                 self.sim.homeowners[phone].on_email(dict(kind=kind, body=body, meta=dict(ref=ref)))
             return None
@@ -359,7 +359,7 @@ class App:
             if fx.get("email_fallback") and critical:
                 hid = self.phone_to_ho.get(m["phone"])
                 if hid and self.homeowners[hid].get("email"):
-                    self.sim.email.send(self.homeowners[hid]["email"], "Ask Hava update", m["body"])
+                    self.sim.email.send(self.homeowners[hid]["email"], "Laftly update", m["body"])
                     self.sim.email_deliveries.append(dict(t=self.sim.now, phone=m["phone"], kind=m["kind"], ref=m["ref"]))
                     self.sim.homeowners[m["phone"]].on_email(m)
             if m["kind"] in ("pick_confirm_request", "connect_contractor") and m["failed"] == 1:
@@ -393,7 +393,7 @@ class App:
         if up in STOP_WORDS:
             self.stopped.add(frm)
             self.log("stop", phone=frm)
-            self.text(frm, "You're unsubscribed from Ask Hava texts. Reply START to resume.", "stop_confirm", conversational=True)
+            self.text(frm, "You're unsubscribed from Laftly texts. Reply START to resume.", "stop_confirm", conversational=True)
             if frm in self.phone_to_co:
                 co = self.contractors[self.phone_to_co[frm]]
                 if all(p in self.stopped for p in co["phones"]):
@@ -411,7 +411,7 @@ class App:
         if self.fx("v93") and NATURAL_OPTOUT.search(b):
             # FCC: people may revoke consent by any reasonable means, not only the exact keywords
             self.optout_natural = getattr(self, "optout_natural", set()); self.optout_natural.add(frm)
-            self.text(frm, "Ask Hava: you won't get more texts from us. Reply START to resume.", "optout_confirm", None, conversational=True)
+            self.text(frm, "Laftly: you won't get more texts from us. Reply START to resume.", "optout_confirm", None, conversational=True)
             self.stopped.add(frm)
             self.log("stop", phone=frm, natural=True)
             if frm in self.phone_to_co:
@@ -442,7 +442,7 @@ class App:
             if self.emergency_words(b):
                 self.alert("critical", "call_back", f"Opted-out number texted what may be an emergency: call now", phone)
             elif h.get("email"):
-                self.sim.email.send(h["email"], "Ask Hava", "You turned off our texts earlier. Text START to turn them back on, then send your request again.")
+                self.sim.email.send(h["email"], "Laftly", "You turned off our texts earlier. Text START to turn them back on, then send your request again.")
                 self.sim.email_deliveries.append(dict(t=self.sim.now, phone=phone, kind="opted_out_notice", ref=None))
                 self.sim.homeowners[phone].on_email(dict(kind="opted_out_notice", body="", meta={}))
             elif self.sim.now - h.get("_optout_callback_at", -1e9) > DAY:
@@ -469,7 +469,7 @@ class App:
                 return self.run_intake(h, phone)
             if not cv.get("reprompted"):
                 cv["reprompted"] = True
-                self.text(phone, "Got it. Reply OK to start (it's free; terms: askhava.example/terms).", "consent_again", conversational=True)
+                self.text(phone, "Got it. Reply OK to start (it's free; terms: laftly.example/terms).", "consent_again", conversational=True)
             return
         em_ = EMAIL_RE.search(b) if self.fx("v93") and len(b.split()) <= 10 else None
         if em_:
@@ -663,14 +663,14 @@ class App:
         return []
 
     def consent_text(self):
-        base = "Hi, this is Ask Hava. We gather quotes so you don't have to make the calls. It's free, and we'll never ask you for money or card details. Reply OK to start (terms: askhava.example/terms)."
+        base = "Hi, this is Laftly. We gather quotes so you don't have to make the calls. It's free, and we'll never ask you for money or card details. Reply OK to start (terms: laftly.example/terms)."
         if self.fx("v93"):
             # carrier (CTIA / 10DLC) opt-in disclosures: brand, frequency, rates, STOP and HELP, terms and privacy
-            base += " Msg frequency varies by request. Msg & data rates may apply. Reply STOP to opt out, HELP for help. Privacy: askhava.example/privacy"
+            base += " Msg frequency varies by request. Msg & data rates may apply. Reply STOP to opt out, HELP for help. Privacy: laftly.example/privacy"
         return base
 
     def help_text(self):
-        return "Ask Hava: we gather home-repair quotes. Help: help@askhava.example or (928) 555-0100, askhava.example/help. Reply STOP to opt out."
+        return "Laftly: we gather home-repair quotes. Help: help@laftly.example or (928) 555-0100, laftly.example/help. Reply STOP to opt out."
 
     def safety(self, h, phone):
         self.text(phone, "If you smell gas, see sparks or smoke, or water is near electricity: leave the area and call 911, or UniSource Energy / your utility now. We can't send a contractor for emergencies.", "safety", conversational=True)
@@ -949,7 +949,7 @@ class App:
             self.cards[kid] = dict(id=kid, req=r["id"], co=c["id"], at=self.sim.now, photos=card_photos, desc=r["desc"])
             r["cards"].append(kid)
             c["cards_sent"] += 1
-            self.text(c["phones"][0], f"New {r['trade']} job {r['id']} in {r['town']} {r['zip']}{' (URGENT)' if r['urgent'] else ''}: {r['desc'][:120]} Quote: askhava.example/j/{kid}", "job_card", r["id"], media=card_photos)
+            self.text(c["phones"][0], f"New {r['trade']} job {r['id']} in {r['town']} {r['zip']}{' (URGENT)' if r['urgent'] else ''}: {r['desc'][:120]} Quote: laftly.example/j/{kid}", "job_card", r["id"], media=card_photos)
         if not widen:
             start = self.next_open(self.sim.now)
             self.schedule_at(self.add_business(start, 60), "t_nudge", r["id"])
@@ -1092,7 +1092,7 @@ class App:
             if len(r["quotes"]) >= 3 or self.sim.now >= r.get("cmp_deadline", 1e18):
                 self.quotes_ready(r)
         elif r["status"] in ("QUOTES_READY", "AWAITING_YES"):
-            self.text(self.phone_of(r), f"Another quote was added to request {r['id']}: askhava.example/q/{r['token']}", "more_quotes", r["id"])
+            self.text(self.phone_of(r), f"Another quote was added to request {r['id']}: laftly.example/q/{r['token']}", "more_quotes", r["id"])
 
     def quote_label(self, q):
         if q["type"] == "trip":
@@ -1117,7 +1117,7 @@ class App:
             self.schedule_in(3 * DAY, "t_quotes_stale", r["id"])
 
     def send_quote_link(self, r, conversational=False):
-        self.text(self.phone_of(r), f"Your quotes for request {r['id']} are ready ({len(r['quotes'])} so far): askhava.example/q/{r['token']} Reply LIST to get them by text.", "quote_link", r["id"], conversational=conversational)
+        self.text(self.phone_of(r), f"Your quotes for request {r['id']} are ready ({len(r['quotes'])} so far): laftly.example/q/{r['token']} Reply LIST to get them by text.", "quote_link", r["id"], conversational=conversational)
 
     def t_quotes_stale(self, rid):
         r = self.requests[rid]
@@ -1152,7 +1152,7 @@ class App:
                 self.sim.costs.add("otp", 0.05)
                 code = f"{self.sim.rng.randrange(10**6):06d}"
                 r["pending_code"] = dict(code=code, qid=qid, at=self.sim.now, tries=0)
-            self.text(self.phone_of(r), f"Your Ask Hava code is {code}. Enter it on the quote page to choose. Don't share it.", "pick_code", rid)
+            self.text(self.phone_of(r), f"Your Laftly code is {code}. Enter it on the quote page to choose. Don't share it.", "pick_code", rid)
             return "code_sent"
         r["pending_choice"] = dict(qid=qid, at=self.sim.now)
         self.set_status(r, "AWAITING_YES")
@@ -1236,7 +1236,7 @@ class App:
             r.setdefault("rejected_quotes", []).append(qid)
             rest = self.visible_quotes(r)
             self.set_status(r, "QUOTES_READY" if rest else "CLOSED_NONE")
-            self.text(self.phone_of(r), f"Sorry, {c0['business']} can't take new jobs right now." + (f" Please choose another quote: askhava.example/q/{r['token']}" if rest else " Text us anytime to try again."), "reoffer" if rest else "reoffer_none", r["id"], conversational=True)
+            self.text(self.phone_of(r), f"Sorry, {c0['business']} can't take new jobs right now." + (f" Please choose another quote: laftly.example/q/{r['token']}" if rest else " Text us anytime to try again."), "reoffer" if rest else "reoffer_none", r["id"], conversational=True)
             return
         r["fee"] = fee_by_job_size(q)                     # FEE-005: from the chosen quote alone, no AI flag
         n_prev = sum(1 for x in self.picks.values() if x["req"] == r["id"] and x["co"] == q["co"])
@@ -1250,7 +1250,7 @@ class App:
             r["onsite_asked"] = True
             self.text(self.phone_of(r), f"Will you be the one meeting the contractor for request {r['id']}? Reply ME, or the first name of who will (they must agree to be called).", "onsite_q", r["id"], conversational=True)
         c = self.contractors[q["co"]]
-        self.text(c["phones"][0], f"You were picked for job {r['id']} (${r['fee']}{', FREE first win' if not c['first_win_used'] else ''}). Tap Confirm within 2 business hours: askhava.example/c/{pid} or reply CONFIRM {r['id']}.", "pick_confirm_request", r["id"])
+        self.text(c["phones"][0], f"You were picked for job {r['id']} (${r['fee']}{', FREE first win' if not c['first_win_used'] else ''}). Tap Confirm within 2 business hours: laftly.example/c/{pid} or reply CONFIRM {r['id']}.", "pick_confirm_request", r["id"])
         self.schedule_at(deadline, "t_confirm_deadline", pid)
 
     def t_confirm_deadline(self, pid):
@@ -1266,7 +1266,7 @@ class App:
             return
         if rest:
             self.set_status(r, "QUOTES_READY")
-            self.text(self.phone_of(r), f"{self.contractors[p['co']]['business']} couldn't take request {r['id']}. You can choose another quote: askhava.example/q/{r['token']}", "reoffer", r["id"])
+            self.text(self.phone_of(r), f"{self.contractors[p['co']]['business']} couldn't take request {r['id']}. You can choose another quote: laftly.example/q/{r['token']}", "reoffer", r["id"])
         else:
             if r["status"] in ("AWAITING_CONFIRM", "PAYMENT_PENDING"):
                 self.set_status(r, "QUOTES_READY")        # JOB-002, JOB-025: the app's arrows close a failed pick from Quotes ready
@@ -1305,7 +1305,7 @@ class App:
             return self.release(p)
         if not c["card_on_file"]:
             p["status"] = "needs_card"
-            self.text(c["phones"][0], f"Add a card to accept job {rid}: askhava.example/billing", "needs_card", rid, conversational=(via == "sms"))
+            self.text(c["phones"][0], f"Add a card to accept job {rid}: laftly.example/billing", "needs_card", rid, conversational=(via == "sms"))
             if self.cfg.get("fixes", {}).get("card_deadline"):
                 self.schedule_at(self.add_business(self.sim.now, 60), "t_payment_fix_deadline", p["id"])
             return
@@ -1401,12 +1401,12 @@ class App:
         elif ev["type"] == "payment_intent.payment_failed":
             if p["status"] in ("charging", "auth_needed") and (not H or p.get("charge") in (None, pi["id"])):
                 p["status"] = "payment_failed"; p["attempt_failed"] = True
-                self.text(self.contractors[p["co"]]["phones"][0], f"Your card didn't go through for job {r['id']}. Update it within 1 business hour: askhava.example/billing", "payment_failed", r["id"])
+                self.text(self.contractors[p["co"]]["phones"][0], f"Your card didn't go through for job {r['id']}. Update it within 1 business hour: laftly.example/billing", "payment_failed", r["id"])
                 self.schedule_at(self.add_business(self.sim.now, 60), "t_payment_fix_deadline", pid)
         elif ev["type"] == "payment_intent.requires_action":
             if p["status"] == "charging":
                 p["status"] = "auth_needed"
-                self.text(self.contractors[p["co"]]["phones"][0], f"Your bank needs you to approve the charge for job {r['id']}: askhava.example/billing", "auth_needed", r["id"])
+                self.text(self.contractors[p["co"]]["phones"][0], f"Your bank needs you to approve the charge for job {r['id']}: laftly.example/billing", "auth_needed", r["id"])
                 p["pi"] = pi["id"]
                 self.schedule_at(self.add_business(self.sim.now, 60), "t_payment_fix_deadline", pid)
         elif ev["type"] == "charge.refunded":
@@ -1430,7 +1430,7 @@ class App:
         c = self.contractors[coid]
         res = self.sim.stripe.setup_card(c["stripe"], card)
         if not res["ok"] and self.cfg.get("fixes", {}).get("card_deadline"):
-            self.text(c["phones"][0], "That card didn't work. Try another card or a bank account: askhava.example/billing", "card_setup_failed", None, conversational=True)
+            self.text(c["phones"][0], "That card didn't work. Try another card or a bank account: laftly.example/billing", "card_setup_failed", None, conversational=True)
         if res["ok"]:
             c["card_on_file"] = True
             for p in self.picks.values():
@@ -1580,7 +1580,7 @@ class App:
                 p = self.picks[r["pick"]]
                 if up == "DONE":
                     self.set_status(r, "DONE")
-                    self.text(phone, f"Glad it's fixed. If you'd like, leave {self.contractors[p['co']]['business']} a review: askhava.example/review/{rid}" + ("" if self.fx("v93") else ". Save this number for next time."), "review_request", rid, conversational=True)
+                    self.text(phone, f"Glad it's fixed. If you'd like, leave {self.contractors[p['co']]['business']} a review: laftly.example/review/{rid}" + ("" if self.fx("v93") else ". Save this number for next time."), "review_request", rid, conversational=True)
                     self.sim.reviews_requested.append(rid)
                 elif up.startswith("PROBLEM"):
                     c = self.contractors[p["co"]]
@@ -1718,7 +1718,7 @@ class App:
         if self.fx("v93") and not c.get("welcomed"):
             c["welcomed"] = True
             c["welcome_at"] = self.sim.now if self.in_business() else self.next_open(self.sim.now) + 11      # quiet hours hold it until 8 a.m.
-            self.text(c["phones"][0], "Ask Hava: you're set up to get job cards for the job types you picked. Msg frequency varies. Msg & data rates may apply. "
+            self.text(c["phones"][0], "Laftly: you're set up to get job cards for the job types you picked. Msg frequency varies. Msg & data rates may apply. "
                       "Reply PAUSE to pause job cards, STOP to opt out, HELP for help.", "co_welcome", None)
 
     def recheck_all(self):

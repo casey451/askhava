@@ -8,18 +8,6 @@
 use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
-use askhava_catalog::api::load_embedded;
-use askhava_jobs::api::rules::CheckIn;
-use askhava_jobs::api::{Answer, PROBLEM_ALERT, create, job_number, record_check_in_answer};
-use askhava_ops::api::{Actor, NewAlert, Severity, digest_sent, latest_digest, raise_alert};
-use askhava_portals::api::{
-    CookieJar, OWNER_DIGEST_ROUTE, OwnerAuth, Realm, SecondFactor, bootstrap_owner, owner_sign_in,
-    start_session,
-};
-use askhava_privacy::api::{
-    CommonWords, Known, NameMemory, NewContact, Vault, keep_problem_words, scrub, store_contact,
-};
-use askhava_server::{RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -28,6 +16,18 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
+use laftly_catalog::api::load_embedded;
+use laftly_jobs::api::rules::CheckIn;
+use laftly_jobs::api::{Answer, PROBLEM_ALERT, create, job_number, record_check_in_answer};
+use laftly_ops::api::{Actor, NewAlert, Severity, digest_sent, latest_digest, raise_alert};
+use laftly_portals::api::{
+    CookieJar, OWNER_DIGEST_ROUTE, OwnerAuth, Realm, SecondFactor, bootstrap_owner, owner_sign_in,
+    start_session,
+};
+use laftly_privacy::api::{
+    CommonWords, Known, NameMemory, NewContact, Vault, keep_problem_words, scrub, store_contact,
+};
+use laftly_server::{RouterParts, build_router};
 use secrecy::{ExposeSecret, SecretString};
 use sha1::Sha1;
 use sqlx::types::Uuid;
@@ -35,7 +35,7 @@ use sqlx::{PgConnection, PgPool};
 use totp_rs::Secret;
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const TOKEN: &str = "fake-t815-bootstrap-token-0123456789";
 const PASSWORD: &str = "fake t815 owner pass phrase";
 const WORDS: &str = "the sample porch light they fitted flickers again";
@@ -59,7 +59,7 @@ async fn owner_jar(pool: &PgPool) -> Jar {
     let base32 = enrolment.expect("bootstrap").totp_secret;
     let secret = Secret::try_from_base32(base32.expose_secret()).expect("base32");
     let code = totp_code(secret.as_bytes(), now);
-    let auth = OwnerAuth::new(HOST, "https://askhava.test").expect("party");
+    let auth = OwnerAuth::new(HOST, "https://laftly.test").expect("party");
     let factor = (PASSWORD, SecondFactor::Totp(&code));
     let jar = owner_sign_in(&mut db, CookieJar::new(), factor, &auth, now).await;
     own_jar(&jar.expect("owner signed in"))
@@ -144,7 +144,7 @@ async fn problem(db: &mut PgConnection) -> (i64, String) {
 /// A fictional homeowner's vault contact; returns its ID.
 async fn contact(db: &mut PgConnection) -> Uuid {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     let vault = Vault::new(&key(0x61), &key(0x62), &url).expect("vault");
     let new = NewContact {
         name: Some(SecretString::from(NAME.to_owned())),
@@ -166,7 +166,7 @@ async fn opened(pool: &PgPool) -> Option<Timestamp> {
 
 /// D-5319: signed out and a business session get the 401 and mark nothing; the owner sees the
 /// counts and the PROBLEM words, marks the digest opened, and sees no vault field.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn t815_only_the_owner_sees_the_digest_and_opens_it(pool: PgPool) {
     let jar = owner_jar(&pool).await;
     let mut db = pool.acquire().await.expect("db");

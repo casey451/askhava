@@ -1,4 +1,4 @@
-//! Jobs (`askhava-jobs`, layer 4): the job lifecycle state machine (JOB-001 to JOB-003, JOB-005,
+//! Jobs (`laftly-jobs`, layer 4): the job lifecycle state machine (JOB-001 to JOB-003, JOB-005,
 //! JOB-006; `docs/architecture.md` section 6).
 //!
 //! Every job holds one of twelve statuses and moves only along the section 6 arrows; each move

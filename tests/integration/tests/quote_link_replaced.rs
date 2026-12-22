@@ -9,34 +9,34 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use askhava_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
-use askhava_core::api::{IdSecret, LinkKind, LinkToken, ManualClock, brand, link_token};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
-    JobStart, Opened, TextIn, begin_job, receive_text, store_web_update_address,
-};
-use askhava_jobs::api::quote_token::{issue, live_or_issue, resolve, revoke};
-use askhava_jobs::api::{JobStatus, current, lock_for_quote_change, move_to};
-use askhava_messaging::api::{
-    DailyLimit, EmailError, EmailTo, MailboxKind, NewText, PostalAddress, Relation, UpdateChannel,
-    queue_update_email, send_email, set_update_footer,
-};
-use askhava_ops::api::Actor;
-use askhava_portals::api::quote_page_routes_with;
-use askhava_privacy::api::{NewContact, Vault, store_contact, update_status};
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, header};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
+use laftly_core::api::{IdSecret, LinkKind, LinkToken, ManualClock, brand, link_token};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
+    JobStart, Opened, TextIn, begin_job, receive_text, store_web_update_address,
+};
+use laftly_jobs::api::quote_token::{issue, live_or_issue, resolve, revoke};
+use laftly_jobs::api::{JobStatus, current, lock_for_quote_change, move_to};
+use laftly_messaging::api::{
+    DailyLimit, EmailError, EmailTo, MailboxKind, NewText, PostalAddress, Relation, UpdateChannel,
+    queue_update_email, send_email, set_update_footer,
+};
+use laftly_ops::api::Actor;
+use laftly_portals::api::quote_page_routes_with;
+use laftly_privacy::api::{NewContact, Vault, store_contact, update_status};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tokio::task::JoinHandle;
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const WRONG: &str = "choice=email&email=stranger%40mail.test";
 const RIGHT: &str = "choice=email&email=pat%40mail.test";
 const SENT: &str = "We sent a confirm link to that email.";
@@ -55,7 +55,7 @@ fn secret() -> IdSecret {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x76), &key(0x05), &url).expect("vault")
 }
 
@@ -190,7 +190,7 @@ fn path(token: &LinkToken) -> String {
 
 /// The correction: the old link is dead for a stranger's browser, who can't close the job or move
 /// her updates; hers is sent to the page under the new link, whose forms carry it and confirm.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_corrected_address_shuts_the_stranger_out_and_not_her(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (contact, job, old) = open_job(&mut db).await;
@@ -243,7 +243,7 @@ async fn a_corrected_address_shuts_the_stranger_out_and_not_her(pool: PgPool) {
 
 /// A second press, the back button and a stale tab send her browser on; once the link is shut off
 /// or replaced on purpose, it is a 404 for her too.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn her_browser_is_sent_on_until_a_deliberate_shut_off(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, job, old) = open_job(&mut db).await;
@@ -267,7 +267,7 @@ async fn her_browser_is_sent_on_until_a_deliberate_shut_off(pool: PgPool) {
 }
 
 /// Two presses at the same moment make one replacement, and both land on her page.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_double_press_makes_one_replacement(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, job, old) = open_job(&mut db).await;
@@ -290,7 +290,7 @@ async fn a_double_press_makes_one_replacement(pool: PgPool) {
 }
 
 /// A first address, the same one again (any spacing or case) and going back to text keep the link.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_first_or_unchanged_address_keeps_the_link(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, job, token) = open_job(&mut db).await;
@@ -309,7 +309,7 @@ async fn a_first_or_unchanged_address_keeps_the_link(pool: PgPool) {
 
 /// The address is one per homeowner, so her other request's link, which it may have been sent too,
 /// is replaced with it; another homeowner's is not.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn every_job_of_hers_gets_a_new_link(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (contact, _, first) = open_job(&mut db).await;
@@ -376,7 +376,7 @@ async fn queue(db: &mut PgConnection, (contact, job): (Uuid, Uuid), template: &s
 
 /// An email queued for the old address is never sent, to either address, and holds no live link;
 /// the next one goes to the new address with the live link.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn nothing_queued_for_the_old_address_carries_a_live_link(pool: PgPool) {
     let postal = PostalAddress::new("PO Box 0760, Sample City, AZ 86400", MailboxKind::PoBox);
     set_update_footer(postal.expect("postal"));
@@ -411,7 +411,7 @@ async fn nothing_queued_for_the_old_address_carries_a_live_link(pool: PgPool) {
 
 /// INT-050: the web chat's address choice follows the same rule; it has no page to send on, so the
 /// link is revoked and the next message makes a new one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_web_chats_correction_revokes_the_link(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (contact, job, old) = open_job(&mut db).await;
@@ -461,7 +461,7 @@ fn correcting(pool: &PgPool, her: Browser, old: &LinkToken) -> JoinHandle<Answer
 /// The lock order: a quote update holds the job (`quote_update_step` does) and then takes its link
 /// while she corrects her address. Both finish: the update sends the link it found, and then the
 /// correction kills it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_quote_update_meanwhile_never_stops_her_correction(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, job, old) = open_job(&mut db).await;
@@ -482,7 +482,7 @@ async fn a_quote_update_meanwhile_never_stops_her_correction(pool: PgPool) {
 
 /// SEC-037: a revoke waits for a message in flight and shuts off the token it made, whether it
 /// replaced one or was the job's first.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_revoke_waits_for_a_message_and_shuts_its_link_off(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, job, _) = open_job(&mut db).await;

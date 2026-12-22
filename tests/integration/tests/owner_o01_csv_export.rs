@@ -1,6 +1,6 @@
 //! CR-OWNER O01; tests-first, no task ID assigned; TD-SEC-48, SEC-043, FEE-046; D-2128, D-4728. Fake data only.
 
-use askhava_portals::api::{
+use laftly_portals::api::{
     CookieJar, OwnerAuth, Realm, SecondFactor, bootstrap_owner, owner_sign_in, start_session,
 };
 use std::collections::BTreeMap;
@@ -25,7 +25,7 @@ use sqlx::types::Uuid;
 use totp_rs::Secret;
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const TOKEN: &str = "fake-owner-regression-token-0123456789";
 const PASSWORD: &str = "fake owner regression pass phrase";
 const VENDOR: &str = "Zelda Test Supplies";
@@ -51,7 +51,7 @@ async fn world(pool: &PgPool) -> World {
         .expect("bootstrap");
     let secret = Secret::try_from_base32(enrollment.totp_secret.expose_secret()).expect("secret");
     let code = totp_code(secret.as_bytes(), now);
-    let auth = OwnerAuth::new(HOST, "https://askhava.test").expect("auth");
+    let auth = OwnerAuth::new(HOST, "https://laftly.test").expect("auth");
     let jar = owner_sign_in(
         &mut db,
         CookieJar::new(),
@@ -154,17 +154,17 @@ const CSV: &str = "/owner/money/csv";
 async fn seeded(pool: &PgPool) -> World {
     let w = world(pool).await;
     let now = Timestamp::now();
-    let date = now.to_zoned(askhava_core::api::arizona()).date();
-    let expense = askhava_payments::api::NewExpense::new(date, VENDOR, 1250, "Software", "")
-        .expect("expense");
-    askhava_payments::api::add_expense(pool, &expense, now)
+    let date = now.to_zoned(laftly_core::api::arizona()).date();
+    let expense =
+        laftly_payments::api::NewExpense::new(date, VENDOR, 1250, "Software", "").expect("expense");
+    laftly_payments::api::add_expense(pool, &expense, now)
         .await
         .expect("seed expense");
     w
 }
 
 /// Fresh TOTP owner can export the seeded month.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o01_fresh_totp_can_export(pool: PgPool) {
     let w = seeded(&pool).await;
     let csv = get(&w, CSV, &w.jar).await;
@@ -177,12 +177,12 @@ async fn refused(w: &World, jar: &Jar) -> Reply {
     let csv = get(w, CSV, jar).await;
     assert!((400..500).contains(&csv.status));
     assert!(!csv.attachment && !csv.text.contains(VENDOR));
-    assert!(!csv.text.contains(askhava_payments::api::CSV_HEADER));
+    assert!(!csv.text.contains(laftly_payments::api::CSV_HEADER));
     csv
 }
 
 /// A six-minute factor remains within idle life but cannot export.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o01_six_minute_factor_requires_step_up(pool: PgPool) {
     let w = seeded(&pool).await;
     sqlx::query("UPDATE portals.owner_session SET factor_at = now() - interval '6 minutes'")
@@ -198,9 +198,9 @@ async fn o01_six_minute_factor_requires_step_up(pool: PgPool) {
 }
 
 /// Recovery-code sign-in after enrolling a second factor starts stale and cannot export.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o01_recovery_sign_in_cannot_export(pool: PgPool) {
-    use askhava_portals::api::{add_owner_totp, owner_principal};
+    use laftly_portals::api::{add_owner_totp, owner_principal};
     let w = seeded(&pool).await;
     let mut db = pool.acquire().await.expect("db");
     let now = Timestamp::now();
@@ -218,7 +218,7 @@ async fn o01_recovery_sign_in_cannot_export(pool: PgPool) {
     add_owner_totp(&mut db, &owner, "/owner/settings", now)
         .await
         .expect("second factor");
-    let auth = OwnerAuth::new(HOST, "https://askhava.test").expect("auth");
+    let auth = OwnerAuth::new(HOST, "https://laftly.test").expect("auth");
     let recovery = owner_sign_in(
         &mut db,
         prior,
@@ -239,7 +239,7 @@ async fn o01_recovery_sign_in_cannot_export(pool: PgPool) {
 }
 
 /// Anonymous, business, homeowner and expired owner sessions cannot export.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o01_other_realms_and_expired_owner_are_refused(pool: PgPool) {
     let w = seeded(&pool).await;
     for jar in [
@@ -256,7 +256,7 @@ async fn o01_other_realms_and_expired_owner_are_refused(pool: PgPool) {
 
 /// L-0163 (SEC-040): a refused owner sign-in try reads no owner factor. With `owner_factor` locked,
 /// the per-address refusal still answers, the same page as a wrong password.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn l0163_limiter_refusal_does_not_read_owner_factor(pool: PgPool) {
     const SIGN_IN: &str = "/owner/sign-in";
     let w = world(&pool).await;
@@ -272,10 +272,10 @@ async fn l0163_limiter_refusal_does_not_read_owner_factor(pool: PgPool) {
     let mut headers = HeaderMap::new();
     let value = HeaderValue::from_str(&line.join("; ")).expect("cookie header");
     headers.insert(header::COOKIE, value);
-    let csrf = askhava_portals::api::csrf_token(&CookieJar::from_headers(&headers)).expect("csrf");
+    let csrf = laftly_portals::api::csrf_token(&CookieJar::from_headers(&headers)).expect("csrf");
     let body = format!("csrf={csrf}&password=wrong-password&code=000000");
     let mut wrong = String::new();
-    for _ in 0..askhava_portals::api::OWNER_TRIES_PER_IP.max {
+    for _ in 0..laftly_portals::api::OWNER_TRIES_PER_IP.max {
         let reply = answer(&w, request("POST", SIGN_IN, &jar, body.clone())).await;
         assert_eq!(reply.status, 401);
         wrong = reply.text;

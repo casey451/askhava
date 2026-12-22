@@ -6,6 +6,8 @@ be taken out of everything before go-live. This plan says what changes, in which
 stays. Counts by file are in `old-brand-inventory.md`, written by
 `python3 tests/docs/old_brand_inventory.py`.
 
+**Status, December 22, 2026:** steps 1 to 3 are done. The sweep ran as one plan-change pull request (D-7603), not as task T1010. T1011 (step 4) is queued, and steps 5 and 6 are open.
+
 ## Tools
 
 - **Inventory:** `python3 tests/docs/old_brand_inventory.py` rewrites `old-brand-inventory.md`
@@ -61,7 +63,7 @@ window before the account checkpoint T127 completes, when no other build task ca
    - The GitHub repo `casey451/askhava`, its URLs and the STATUS link. GitHub redirects old
      URLs, but the runner and routines name the repo.
    - Workflow and check names that branch rules pin (`.github/workflows/`, protected).
-6. **Go-live line.** `old_brand_inventory.py --zero` passes: only history, sources, the
+6. **Go-live line.** `old_brand_rename.py --check` passes (it skips the lines that record the rename, which `old_brand_inventory.py --zero` counts): only history, sources, the
    on-purpose files and the external names above remain, and then those external names too.
 
 ## Needs care

@@ -9,9 +9,9 @@
 -- also writes an audit row naming the switch row's UUID (SEC-006). All tables are new and empty.
 
 CREATE SCHEMA IF NOT EXISTS ops;
-GRANT USAGE ON SCHEMA ops TO askhava_app;
+GRANT USAGE ON SCHEMA ops TO laftly_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA ops
-  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO askhava_app;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO laftly_app;
 
 CREATE TABLE ops.audit_log (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -27,7 +27,7 @@ CREATE TABLE ops.audit_log (
   CHECK ((actor_kind = 'system') = (actor_id IS NULL)),
   CHECK ((from_status IS NULL) = (to_status IS NULL))
 );
-REVOKE UPDATE, DELETE, TRUNCATE ON ops.audit_log FROM askhava_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON ops.audit_log FROM laftly_app;
 CREATE INDEX audit_log_subject_idx ON ops.audit_log (subject_kind, subject_id, id);
 
 CREATE TABLE ops.alert (
@@ -63,4 +63,4 @@ CREATE TABLE ops.switch_history (
   actor_id uuid,
   CHECK ((actor_kind = 'system') = (actor_id IS NULL))
 );
-REVOKE UPDATE, DELETE, TRUNCATE ON ops.switch_history FROM askhava_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON ops.switch_history FROM laftly_app;

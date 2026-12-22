@@ -1,4 +1,4 @@
-//! Portals (`askhava-portals`, layer 8): the homeowner, business and owner portals and the shared
+//! Portals (`laftly-portals`, layer 8): the homeowner, business and owner portals and the shared
 //! web security every browser-facing page uses (docs/architecture.md section 3).
 //!
 //! T051 built the shared web security: sessions and their `__Host-` cookies, CSRF tokens, the

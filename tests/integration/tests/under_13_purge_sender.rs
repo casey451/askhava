@@ -1,16 +1,16 @@
 //! T899; TD-INT-62, TD-INT-44, INT-038 (D-6047, D-6062, D-6087, D-6090, D-6102).
 //! Fake data only. Historical fixtures preserve durable job links.
 
-use askhava_intake::api::rules::{AgeStop, Inbound, Settings};
-use askhava_intake::api::{
-    JobStart, Opened, RawReply, Reply, TextIn, answer_close, begin_job, receive_raw_reply,
-    stop_if_under_18,
-};
-use askhava_jobs::api::current;
-use askhava_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
+use laftly_intake::api::rules::{AgeStop, Inbound, Settings};
+use laftly_intake::api::{
+    JobStart, Opened, RawReply, Reply, TextIn, answer_close, begin_job, receive_raw_reply,
+    stop_if_under_18,
+};
+use laftly_jobs::api::current;
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 
@@ -30,7 +30,7 @@ fn secret() -> SecretString {
 /// Fake vault keys.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x57), &key(0x58), &url).expect("vault")
 }
 
@@ -222,7 +222,7 @@ async fn content_counts(db: &mut Db, req: Uuid, job: Uuid) -> [i64; 6] {
 
 /// Real timeout closer that reaches close_if_done (INT-019).
 async fn timeout_close(db: &mut Db, req: Uuid, j: Uuid, minute: i64) {
-    use askhava_intake::api::{NoReply, Wait, no_reply_step};
+    use laftly_intake::api::{NoReply, Wait, no_reply_step};
     let from = current(db, j).await.expect("job").timer_from;
     let wait = Wait {
         job: j,
@@ -237,7 +237,7 @@ async fn timeout_close(db: &mut Db, req: Uuid, j: Uuid, minute: i64) {
 }
 
 /// Sender-wide content purge and unrelated control.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_62_an_under_13_stop_purges_every_request_table_by_table(mut db: Db) {
     let (who, a, ja, b, jb) = pair(&mut db, 11).await;
     let other = contact(&mut db, 12).await;
@@ -266,7 +266,7 @@ async fn td_int_62_an_under_13_stop_purges_every_request_table_by_table(mut db: 
 }
 
 /// Closed earlier ALSO job via durable link.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_62_a_closed_requests_second_job_is_cancelled(mut db: Db) {
     let who = contact(&mut db, 13).await;
     let a = request(&mut db, who, 0).await;
@@ -305,7 +305,7 @@ async fn td_int_62_a_closed_requests_second_job_is_cancelled(mut db: Db) {
 }
 
 /// D-6087 own closed Connected second job.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_62_a_stop_on_a_closed_request_cancels_its_connected_second_job(mut db: Db) {
     let who = contact(&mut db, 14).await;
     let a = request(&mut db, who, 0).await;
@@ -335,7 +335,7 @@ async fn td_int_62_a_stop_on_a_closed_request_cancels_its_connected_second_job(m
 }
 
 /// Stop on old request closes newer one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_62_a_newer_open_request_closes_under_the_same_lock(mut db: Db) {
     let (who, a, _, b, jb) = pair(&mut db, 15).await;
     assert!(!closed(&mut db, b).await);
@@ -348,7 +348,7 @@ async fn td_int_62_a_newer_open_request_closes_under_the_same_lock(mut db: Db) {
 }
 
 /// Teen stop cancels but retains content.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_62_a_13_to_17_stop_cancels_other_jobs_and_purges_nothing(mut db: Db) {
     let (who, a, ja, b, jb) = pair(&mut db, 16).await;
     content(&mut db, a, ja).await;
@@ -366,7 +366,7 @@ async fn td_int_62_a_13_to_17_stop_cancels_other_jobs_and_purges_nothing(mut db:
 }
 
 /// Under13 PaymentPending own vs other.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_62_under13_paymentpending_own_vs_other(mut db: Db) {
     let (who, _, ja, b, jb) = pair(&mut db, 20).await;
     status(&mut db, ja, "payment_pending").await;
@@ -383,7 +383,7 @@ async fn td_int_62_under13_paymentpending_own_vs_other(mut db: Db) {
 }
 
 /// Under13 Connected own vs other.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_62_under13_connected_own_vs_other(mut db: Db) {
     let (who, _, ja, b, jb) = pair(&mut db, 21).await;
     status(&mut db, ja, "connected").await;
@@ -400,7 +400,7 @@ async fn td_int_62_under13_connected_own_vs_other(mut db: Db) {
 }
 
 /// Under18 PaymentPending own vs other.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_62_under18_paymentpending_own_vs_other(mut db: Db) {
     let (who, _, ja, b, jb) = pair(&mut db, 22).await;
     status(&mut db, ja, "payment_pending").await;
@@ -417,7 +417,7 @@ async fn td_int_62_under18_paymentpending_own_vs_other(mut db: Db) {
 }
 
 /// Under18 Connected own vs other.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_62_under18_connected_own_vs_other(mut db: Db) {
     let (who, _, ja, b, jb) = pair(&mut db, 23).await;
     status(&mut db, ja, "connected").await;
@@ -434,7 +434,7 @@ async fn td_int_62_under18_connected_own_vs_other(mut db: Db) {
 }
 
 /// Real closing path.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_62_a_request_closed_by_closing_still_purges(mut db: Db) {
     let who = contact(&mut db, 25).await;
     let a = request(&mut db, who, 0).await;
@@ -451,7 +451,7 @@ async fn td_int_62_a_request_closed_by_closing_still_purges(mut db: Db) {
 }
 
 /// Replay identical inbox.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_62_the_same_inbound_twice_writes_one_outbox_row(mut db: Db) {
     let who = contact(&mut db, 26).await;
     let a = request(&mut db, who, 0).await;
@@ -462,7 +462,7 @@ async fn td_int_62_the_same_inbound_twice_writes_one_outbox_row(mut db: Db) {
 }
 
 /// F21 actual timeout closer + replay.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_62_f21_a_repeat_after_close_if_done_is_some_twice_with_one_row(mut db: Db) {
     let who = contact(&mut db, 27).await;
     let a = request(&mut db, who, 0).await;
@@ -482,7 +482,7 @@ async fn td_int_62_f21_a_repeat_after_close_if_done_is_some_twice_with_one_row(m
 }
 
 /// D-5982 consent refusal.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_62_a_refused_stop_text_still_purges(mut db: Db) {
     let who = contact(&mut db, 28).await;
     let a = request(&mut db, who, 0).await;
@@ -504,7 +504,7 @@ async fn td_int_62_a_refused_stop_text_still_purges(mut db: Db) {
 }
 
 /// INT-002 emergency ordering.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_62_gas_smell_gets_the_911_text_first(mut db: Db) {
     let who = contact(&mut db, 29).await;
     let a = request(&mut db, who, 0).await;
@@ -540,10 +540,10 @@ async fn td_int_62_gas_smell_gets_the_911_text_first(mut db: Db) {
 }
 
 /// HELP keyword boundary.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_62_help_with_an_age_stops_bare_help_and_stop_do_not(mut db: Db) {
-    use askhava_intake::api::rules::age_stop;
-    use askhava_messaging::api::{detect_opt_out, keyword as help_keyword};
+    use laftly_intake::api::rules::age_stop;
+    use laftly_messaging::api::{detect_opt_out, keyword as help_keyword};
     let keyword = |words: &str| {
         help_keyword(words)
             .map(|_| ())
@@ -564,7 +564,7 @@ async fn td_int_62_help_with_an_age_stops_bare_help_and_stop_do_not(mut db: Db) 
 }
 
 /// Language hint does not decide age.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_62_the_stop_reads_age_stop_alone(mut db: Db) {
     for (n, hint) in [(31, None), (32, Some(true)), (33, Some(false))] {
         let who = contact(&mut db, n).await;
@@ -580,7 +580,7 @@ async fn td_int_62_the_stop_reads_age_stop_alone(mut db: Db) {
 }
 
 /// F22 second-request fault rollback.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_62_f22_a_purge_fault_on_the_second_request_rolls_everything_back(mut db: Db) {
     let (who, a, ja, b, jb) = pair(&mut db, 34).await;
     content(&mut db, a, ja).await;
@@ -626,13 +626,13 @@ async fn td_int_62_f22_a_purge_fault_on_the_second_request_rolls_everything_back
 /// The fake code step for the verified page fixture; nothing leaves the test.
 struct FakeVerify;
 
-impl askhava_intake::api::CodeStep for FakeVerify {
+impl laftly_intake::api::CodeStep for FakeVerify {
     /// Accept a fake send.
     async fn send(
         &self,
         _number: &SecretString,
         _key: &str,
-    ) -> Result<(), askhava_intake::api::ChatError> {
+    ) -> Result<(), laftly_intake::api::ChatError> {
         Ok(())
     }
     /// Accept only the fake code.
@@ -640,7 +640,7 @@ impl askhava_intake::api::CodeStep for FakeVerify {
         &self,
         _number: &SecretString,
         code: &str,
-    ) -> Result<bool, askhava_intake::api::ChatError> {
+    ) -> Result<bool, laftly_intake::api::ChatError> {
         Ok(code == "246810")
     }
 }
@@ -648,7 +648,7 @@ impl askhava_intake::api::CodeStep for FakeVerify {
 /// A verified web-chat request for fake number +1 928 555 01`n` (T874's page fixture):
 /// (request, session, contact).
 async fn page_request(db: &mut Db, n: u8, minute: i64) -> (Uuid, Uuid, Uuid) {
-    use askhava_intake::api::{
+    use laftly_intake::api::{
         ChatIn, ChatSettings, Checked, chat_contact, chat_message, check_code, send_code,
         start_chat,
     };
@@ -663,7 +663,7 @@ async fn page_request(db: &mut Db, n: u8, minute: i64) -> (Uuid, Uuid, Uuid) {
         received_at: at(minute + 1),
     };
     let s = ChatSettings {
-        language: askhava_messaging::api::Language::En,
+        language: laftly_messaging::api::Language::En,
         settings: Settings::default(),
         ip: None,
     };
@@ -705,9 +705,9 @@ async fn outbox_rows(db: &mut Db) -> i64 {
 /// the current and the earlier request purged, the own job cancelled, the earlier request's
 /// non-final job cancelled and its Connected job left, Under13, another homeowner untouched,
 /// zero new outbox rows against the fixture's own baseline.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_62_the_page_stop_takes_the_same_sender_wide_path(mut db: Db) {
-    use askhava_intake::api::stop_if_under_18_for_page;
+    use laftly_intake::api::stop_if_under_18_for_page;
     let who = contact(&mut db, 61).await;
     let a = request(&mut db, who, 0).await;
     let ja = job(&mut db, a, "plumbing", 1).await;
@@ -753,10 +753,10 @@ async fn td_int_62_the_page_stop_takes_the_same_sender_wide_path(mut db: Db) {
 }
 
 /// TD-INT-62: real routing closer followed by a stop on that closed request.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_62_a_request_closed_by_routing_still_purges(mut db: Db) {
-    use askhava_intake::api::{Outcome, Request, Routing, apply_routing};
-    use askhava_messaging::api::Language;
+    use laftly_intake::api::{Outcome, Request, Routing, apply_routing};
+    use laftly_messaging::api::Language;
     let who = contact(&mut db, 35).await;
     let a = request(&mut db, who, 0).await;
     let j = job(&mut db, a, "plumbing", 1).await;
@@ -791,8 +791,8 @@ async fn td_int_62_a_request_closed_by_routing_still_purges(mut db: Db) {
 
 /// Open help via the public API and keep one fake body under its ID (T839 fixture).
 async fn help_words(db: &mut Db, who: Uuid) -> Uuid {
-    use askhava_ops::api::{Asker, HelpLimits, HelpOpened, open_help_request};
     use jiff::SignedDuration;
+    use laftly_ops::api::{Asker, HelpLimits, HelpOpened, open_help_request};
     let inbox = Uuid::new_v4();
     let key = (inbox, at(23), at(23) + SignedDuration::from_hours(24));
     let HelpOpened::Opened { request, .. } =
@@ -812,7 +812,7 @@ async fn help_words(db: &mut Db, who: Uuid) -> Uuid {
 }
 
 /// TD-INT-44 / D-5399: job bodies from both requests and help bodies, not another sender's.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_44_her_message_bodies_go_anothers_stay(mut db: Db) {
     let (who, a, ja, b, jb) = pair(&mut db, 36).await;
     let other = contact(&mut db, 37).await;
@@ -912,7 +912,7 @@ async fn kept_counts(db: &mut Db, req: Uuid, j: Uuid) -> [i64; 8] {
 }
 
 /// TD-INT-62: retained financial, pause, audit, consent and IDs-only rows.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_62_kept_rows_survive_sender_wide_purge(mut db: Db) {
     let (who, a, ja, b, jb) = pair(&mut db, 38).await;
     for (r, j) in [(a, ja), (b, jb)] {
@@ -926,7 +926,7 @@ async fn td_int_62_kept_rows_survive_sender_wide_purge(mut db: Db) {
 }
 
 /// TD-INT-62: a previously suppressed contact's opt-out records survive an under-13 stop.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_62_optout_records_survive(mut db: Db) {
     let who = contact(&mut db, 39).await;
     let a = request(&mut db, who, 0).await;
@@ -955,7 +955,7 @@ async fn td_int_62_optout_records_survive(mut db: Db) {
 }
 
 /// INT-038, PRIV-007: a mismatched recipient cannot close or purge either sender.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_62_mismatched_recipient_cannot_purge(mut db: Db) {
     let who = contact(&mut db, 46).await;
     let other = contact(&mut db, 47).await;
@@ -984,11 +984,11 @@ async fn td_int_62_mismatched_recipient_cannot_purge(mut db: Db) {
 #[path = r"../../../app/server/src/inbound_text.rs"]
 mod inbound_text;
 
-use askhava_core::api::{Environment, ManualClock};
 use axum::body::Body;
 use axum::http::{Request as HttpRequest, StatusCode};
 use hmac::{Hmac, KeyInit, Mac};
 use inbound_text::{INBOUND_PATH, Webhooks, routes};
+use laftly_core::api::{Environment, ManualClock};
 use sha1::Sha1;
 use sqlx::PgPool;
 use std::sync::Arc;
@@ -1063,7 +1063,7 @@ async fn route_text_with(
 }
 
 /// INT-038, CON-008, CON-018: bare keywords keep their carrier effects, not an age stop.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_62_bare_help_and_stop_keep_the_carrier_effects(pool: PgPool) {
     let h = hooks(&pool);
     let phone = "+19285550148";

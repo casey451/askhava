@@ -1,4 +1,4 @@
-//! In-crate tests for `askhava-privacy`.
+//! In-crate tests for `laftly-privacy`.
 
 mod business_address;
 mod photo_checks;

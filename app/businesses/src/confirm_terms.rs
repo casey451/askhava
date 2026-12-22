@@ -83,8 +83,8 @@ impl ConfirmTerms<'static, &'static str> {
     /// Only a local stand-in preview before the first publication may use the draft.
     #[must_use]
     pub fn served(
-        environment: askhava_core::api::Environment,
-        mode: askhava_adapters::api::AdapterMode,
+        environment: laftly_core::api::Environment,
+        mode: laftly_adapters::api::AdapterMode,
     ) -> Option<Self> {
         resolve(
             BUSINESS_TEXT,
@@ -96,7 +96,7 @@ impl ConfirmTerms<'static, &'static str> {
     /// TERMS-033: bind the submitted form to the full document linked on the served page.
     #[must_use]
     pub fn digest(&self) -> String {
-        askhava_core::api::sha256_hex(self.published_text)
+        laftly_core::api::sha256_hex(self.published_text)
     }
 }
 
@@ -123,7 +123,7 @@ fn resolve<'a>(text: &'a str, archive: &str, preview: bool) -> Option<ConfirmTer
     let row = matching.next()?;
     if matching.next().is_some()
         || row["text"] != text
-        || row["sha256"] != askhava_core::api::sha256_hex(text)
+        || row["sha256"] != laftly_core::api::sha256_hex(text)
     {
         return None;
     }
@@ -139,7 +139,7 @@ fn confirm_requires_the_exact_registered_version() {
     let text = "Version 1.2\nBusiness terms\n";
     let entry = serde_json::json!({
         "document": "business-terms", "version": "1.2", "text": text,
-        "sha256": askhava_core::api::sha256_hex(text)
+        "sha256": laftly_core::api::sha256_hex(text)
     });
     let registry = serde_json::json!([entry]).to_string();
     let terms = resolve(text, &registry, false).expect("published version");
@@ -160,18 +160,18 @@ fn confirm_requires_the_exact_registered_version() {
 
 /// TERMS-034: pre-publication previews are local to dev or CI stand-ins.
 fn allows_preview(
-    environment: askhava_core::api::Environment,
-    mode: askhava_adapters::api::AdapterMode,
+    environment: laftly_core::api::Environment,
+    mode: laftly_adapters::api::AdapterMode,
 ) -> bool {
-    use askhava_core::api::Environment;
+    use laftly_core::api::Environment;
     matches!(environment, Environment::Dev | Environment::Ci)
-        && mode == askhava_adapters::api::AdapterMode::StandIn
+        && mode == laftly_adapters::api::AdapterMode::StandIn
 }
 
 #[test]
 fn only_local_stand_ins_preview_the_draft() {
-    use askhava_adapters::api::AdapterMode::{Live, Sandbox, StandIn};
-    use askhava_core::api::Environment;
+    use laftly_adapters::api::AdapterMode::{Live, Sandbox, StandIn};
+    use laftly_core::api::Environment;
     for env in [
         Environment::Dev,
         Environment::Ci,

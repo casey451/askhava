@@ -12,25 +12,25 @@
 
 use std::sync::Mutex;
 
-use askhava_adapters::api::{
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{
     AdapterError, Charge, IdempotencyKey, IntentMetadata, PaymentIntent, PaymentsAdapter,
 };
-use askhava_core::api::Guarded;
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{JobStart, Opened, PublishedTerms, TextIn, answer_text_pick};
-use askhava_intake::api::{begin_job, receive_text};
-use askhava_jobs::api::{JobStatus, move_to, record_job_facts};
-use askhava_ops::api::Actor;
-use askhava_payments::api::{
+use laftly_core::api::Guarded;
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{JobStart, Opened, PublishedTerms, TextIn, answer_text_pick};
+use laftly_intake::api::{begin_job, receive_text};
+use laftly_jobs::api::{JobStatus, move_to, record_job_facts};
+use laftly_ops::api::Actor;
+use laftly_payments::api::{
     AUTHORIZATION_TEXT, AUTHORIZATION_VERSION, Appended, BusinessId, ChargeError, ChargeOutcome,
     ConfirmError, Confirmed, FeeJob, FeeMode, FeeQuote, FeeTerms, IntentStripe, PeriodJob,
     PickFeeError, PickNow, PickedFee, Press, RecurringCap, Service, VisitTier,
     accept_authorization, confirm_and_pay, fee_at_pick, fee_terms_in_force, fix_fee_at_pick,
     may_confirm, open_intent, pick_fee, record_fee_at_confirm, switch_fee_mode,
 };
-use askhava_picks::api::{PagePick, PicksError, page_pick};
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
+use laftly_picks::api::{PagePick, PicksError, page_pick};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -206,7 +206,7 @@ async fn job_ready(db: &mut PgConnection, her: Uuid, cents: &[i64]) -> Uuid {
     let Ok(Opened::Created(job)) = begin_job(db, &start).await else {
         panic!("a new job");
     };
-    askhava_catalog::api::load_embedded(db)
+    laftly_catalog::api::load_embedded(db)
         .await
         .expect("catalog");
     let types = ["leak repair".to_owned()];
@@ -269,7 +269,7 @@ async fn page_picked(pool: &PgPool, job: Uuid, n: usize) -> Result<PagePick, Pic
 /// TD-FEE-48 (FEE-007, D-072, D-1871): the stored terms start at tiers and
 /// `AUTHORIZATION_VERSION`; a switch stores the next terms with one audit row, and
 /// `fee_terms_in_force` reads them back; choosing the mode in force changes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_48_the_terms_in_force_are_stored_with_each_switch(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let start = FeeTerms::new(FeeMode::Tiers, AUTHORIZATION_VERSION);
@@ -296,7 +296,7 @@ async fn td_fee_48_the_terms_in_force_are_stored_with_each_switch(pool: PgPool) 
 /// TD-FEE-48 (FEE-005, FEE-007, D-1415, D-1871): a text pick stores one fee in tiers mode, and a
 /// page pick made after the switch to flat one in flat mode, each in the pick's transaction with
 /// the fee `fee_at_pick` gives for the chosen quote and the terms version in force.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_48_a_text_pick_and_a_page_pick_each_fix_one_fee(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let her = Uuid::from_u128(0x0287_0001);
@@ -371,7 +371,7 @@ async fn td_fee_48_a_text_pick_and_a_page_pick_each_fix_one_fee(pool: PgPool) {
 /// TD-FEE-48 (FEE-005, D-1871, D-2332): a page pick of a tiered quote that names no tier has no
 /// one price, so its fee can't be fixed: the pick fails, its transaction rolls back and no pick,
 /// fee or move is stored (a pick naming its tier is TD-FEE-63's, `tier_and_visit_pick.rs`).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_48_a_pick_whose_fee_cannot_be_fixed_stores_no_pick(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let job = job_ready(&mut db, Uuid::from_u128(0x0287_0003), &[]).await;
@@ -401,7 +401,7 @@ async fn td_fee_48_a_pick_whose_fee_cannot_be_fixed_stores_no_pick(pool: PgPool)
 /// TD-FEE-48 (FEE-005, D-1871): the fee is written once; a repeat with the same values writes
 /// nothing, other values or a fee fixed under another mode are refused, and the app role can
 /// neither update nor delete a stored fee (SQLSTATE 42501).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_48_a_fee_is_fixed_once_and_never_changed(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (pick, job) = (Uuid::from_u128(0x0287_0010), Uuid::from_u128(0x0287_0110));
@@ -427,7 +427,7 @@ async fn td_fee_48_a_fee_is_fixed_once_and_never_changed(pool: PgPool) {
         "DELETE FROM payments.pick_fee",
     ] {
         let mut tx = pool.begin().await.expect("tx");
-        sqlx::query("SET LOCAL ROLE askhava_app")
+        sqlx::query("SET LOCAL ROLE laftly_app")
             .execute(&mut *tx)
             .await
             .expect("role");
@@ -449,7 +449,7 @@ async fn td_fee_48_a_fee_is_fixed_once_and_never_changed(pool: PgPool) {
 /// business or job, on a $0 fee, or one cent above or below the stored fee is `FeeMismatch` from
 /// both `open_intent` and `confirm_and_pay`, and so is a press on a pick whose PaymentIntent was
 /// opened for another amount; Stripe is never called.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_48_a_press_must_match_the_stored_fee(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     ready(&mut db, AUTHORIZATION_VERSION).await;
@@ -547,7 +547,7 @@ async fn td_fee_48_a_press_must_match_the_stored_fee(pool: PgPool) {
 /// switch to flat is `FeeModeChanged` at the gate, whatever the business accepted, so no
 /// PaymentIntent is opened and no ledger row written; a pick made after the switch needs the new
 /// authorization version before it may confirm (D-072).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_48_a_switch_after_the_pick_is_refused_before_any_charge(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     ready(&mut db, AUTHORIZATION_VERSION).await;
@@ -637,7 +637,7 @@ async fn td_fee_48_a_switch_after_the_pick_is_refused_before_any_charge(pool: Pg
 /// TD-FEE-48 (FEE-005, FEE-007, FEE-016, D-1415, D-1871): a switch committed after the gate
 /// passed leaves that press's charge and its ledger entry at the stored fee, and
 /// `record_fee_at_confirm` writes it; a proof for another pick is still `Mismatch`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_48_a_switch_after_the_gate_changes_nothing_for_that_pick(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     ready(&mut db, AUTHORIZATION_VERSION).await;

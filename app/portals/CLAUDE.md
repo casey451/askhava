@@ -1,4 +1,4 @@
-# askhava-portals: portals and the shared web security
+# laftly-portals: portals and the shared web security
 
 ## Purpose
 The layer-8 crate for the homeowner, business and owner portals (`docs/architecture.md` section 3).

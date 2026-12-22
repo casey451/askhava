@@ -28,15 +28,15 @@
 
 use std::sync::Arc;
 
-use askhava_adapters::api::{MessageBody, SmsBodyRead};
-use askhava_core::api::{Claimed, Clock, HandlerError, Registry};
-use askhava_intake::api::rules::Settings as IntakeSettings;
-use askhava_messaging::api::{
+use jiff::Timestamp;
+use laftly_adapters::api::{MessageBody, SmsBodyRead};
+use laftly_core::api::{Claimed, Clock, HandlerError, Registry};
+use laftly_intake::api::rules::Settings as IntakeSettings;
+use laftly_messaging::api::{
     AreaCodes, ProviderKeyword, SendWindow, inbox_after, inbox_message, window,
 };
-use askhava_ops::api::{Actor, AuditEntry, Change, alert_open, audit_once, audited};
-use askhava_privacy::api::Vault;
-use jiff::Timestamp;
+use laftly_ops::api::{Actor, AuditEntry, Change, alert_open, audit_once, audited};
+use laftly_privacy::api::Vault;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool, Postgres, Transaction};
@@ -247,10 +247,10 @@ async fn admit<R: SmsBodyRead + Sync>(
     let mut found = Newer::None;
     loop {
         let mut tx = pool.begin().await.map_err(|_| DB_FAILED)?;
-        askhava_messaging::api::lock_inbound_sender(
+        laftly_messaging::api::lock_inbound_sender(
             &mut tx,
             vault,
-            askhava_messaging::api::InboundDelivery::Retry,
+            laftly_messaging::api::InboundDelivery::Retry,
             from,
         )
         .await

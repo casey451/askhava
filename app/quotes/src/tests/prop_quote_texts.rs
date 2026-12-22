@@ -11,7 +11,7 @@ use proptest::prelude::*;
 use crate::api::{
     DayPart, Listed, Notice, Period, Price, Reader, Sent, UPDATE_GAP, list_texts_from, notice,
 };
-use askhava_messaging::api::Language;
+use laftly_messaging::api::Language;
 
 const READER: Reader = Reader {
     wanted: Language::En,

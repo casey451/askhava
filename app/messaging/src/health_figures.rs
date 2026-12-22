@@ -324,7 +324,7 @@ mod tests {
     }
 
     /// L-2143, OPS-037: a send before the window keeps a later in-window resend out of the medians.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn l_2143_pre_window_send_excludes_in_window_resend(pool: PgPool) {
         let mut db = pool.acquire().await.expect("db");
         notice(
@@ -364,7 +364,7 @@ mod tests {
     }
 
     /// L-2143, OPS-037: later recipients of one card keep the earliest opening and act.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn l_2143_later_recipients_keep_first_open_and_act_minima(pool: PgPool) {
         let mut db = pool.acquire().await.expect("db");
         notice(

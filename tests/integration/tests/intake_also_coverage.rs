@@ -1,27 +1,27 @@
 //! T760 / INT-032, INT-017; D-4360, D-4777, D-5670. No assigned new TD row;
 //! TD-INT-54 existing behavior pinned. Real SMS entry and PostgreSQL; fake data only.
-use askhava_businesses::api::{
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use jiff::civil::date;
+use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
     set_job_types, set_towns, welcome_sent,
 };
-use askhava_catalog::api::load_embedded;
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
+use laftly_catalog::api::load_embedded;
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
     COUNT_MANY_TEMPLATE, COUNT_ONE_TEMPLATE, Handled, JobStart, NOT_COVERED_KIND,
     NOT_COVERED_TEMPLATE, Opened, PEST_CONTROL, PEST_OFF_TEMPLATE, RawReply, Reply, Request,
     Routing, TextIn, ZIP_QUESTION_TEMPLATE, begin_job, receive_raw_reply, recruiting_demand,
     tell_coverage,
 };
-use askhava_integration::set_app_role;
-use askhava_jobs::api::{JobStatus, current, move_to};
-use askhava_licensing::api::import_city_list;
-use askhava_ops::api::Actor;
-use askhava_privacy::api::Vault;
-use askhava_quotes::api::Coverage;
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
-use jiff::civil::date;
+use laftly_integration::set_app_role;
+use laftly_jobs::api::{JobStatus, current, move_to};
+use laftly_licensing::api::import_city_list;
+use laftly_ops::api::Actor;
+use laftly_privacy::api::Vault;
+use laftly_quotes::api::Coverage;
 use secrecy::SecretString;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -45,7 +45,7 @@ fn secret() -> SecretString {
 /// Fake vault keys.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x73), &key(0x74), &url).expect("vault")
 }
 /// Fixed fixture clock.
@@ -91,7 +91,7 @@ async fn setup(db: &mut PgConnection) {
     import_city_list(db, date(2026, 11, 1), CITY)
         .await
         .expect("city list");
-    set_app_role(db).await.expect("SET ROLE askhava_app");
+    set_app_role(db).await.expect("SET ROLE laftly_app");
 }
 /// The `n`th (0 or 1) active, welcomed handyman business serving the town, ticking door repair.
 async fn business(db: &mut PgConnection, n: usize) {
@@ -187,7 +187,7 @@ async fn before_zip(db: &mut PgConnection, contact: u128) -> Uuid {
     id
 }
 /// T760: preserve the two-job behavior; coverage is told on the ZIP turn, not before.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn also_before_zip_gets_coverage_once(mut db: Db) {
     let contact = 0x0555_0760;
     let id = before_zip(&mut db, contact).await;
@@ -198,7 +198,7 @@ async fn also_before_zip_gets_coverage_once(mut db: Db) {
     );
     assert_eq!(coverage_count(&mut db, contact).await, 2);
     let second = linked(&mut db, id, "job.plumbing_repair.none").await;
-    let status = askhava_jobs::api::current(&mut db, second)
+    let status = laftly_jobs::api::current(&mut db, second)
         .await
         .expect("second job");
     assert_eq!(status.status.code(), "not_covered");
@@ -211,7 +211,7 @@ async fn also_before_zip_gets_coverage_once(mut db: Db) {
 
 /// L-1792, LIC-018, LIC-012, OPS-041: neither a prohibited service nor switched-off
 /// pest control is a gap the owner could fill by recruiting more businesses.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn policy_refusals_keep_the_first_job_live_without_recruiting(mut db: Db) {
     let contact = 0x0555_0764;
     setup(&mut db).await;
@@ -280,7 +280,7 @@ async fn add_switched_off_pest(db: &mut PgConnection, conversation: Uuid) -> Uui
         .await
         .expect("owner role");
     let owner = Actor::Owner(Uuid::from_u128(0x0e1));
-    askhava_catalog::api::set_category_enabled(db, PEST_CONTROL, false, owner)
+    laftly_catalog::api::set_category_enabled(db, PEST_CONTROL, false, owner)
         .await
         .expect("switched off");
     set_app_role(db).await.expect("app role");
@@ -288,7 +288,7 @@ async fn add_switched_off_pest(db: &mut PgConnection, conversation: Uuid) -> Uui
 }
 
 /// T760/D-5670: a linked third pre-ZIP job outside place.trades[1] must also be checked.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn linked_job_outside_tell_also_gets_coverage(mut db: Db) {
     let contact = 0x0555_0761;
     let id = before_zip(&mut db, contact).await;
@@ -318,7 +318,7 @@ async fn linked_job_outside_tell_also_gets_coverage(mut db: Db) {
     );
     let second = linked(&mut db, id, "job.plumbing_repair.none").await;
     for job in [second, third] {
-        let status = askhava_jobs::api::current(&mut db, job)
+        let status = laftly_jobs::api::current(&mut db, job)
             .await
             .expect("linked job");
         assert_eq!(status.status.code(), "not_covered");
@@ -368,7 +368,7 @@ async fn distinct_coverage_subjects(
 /// T760/D-6464: when the first job's check closes the request through `routing::apply_with`
 /// (handyman switched off between ALSO and the ZIP, LIC-003, so its route is `TradeNotOpen`),
 /// the linked ALSO job gets no coverage line: one refusal, every linked job out of intake.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn first_job_close_tells_linked_jobs_nothing(mut db: Db) {
     let contact = 0x0555_0763;
     let id = before_zip(&mut db, contact).await;
@@ -381,15 +381,15 @@ async fn first_job_close_tells_linked_jobs_nothing(mut db: Db) {
         .await
         .expect("owner role");
     let owner = Actor::Owner(Uuid::from_u128(0x0e1));
-    askhava_catalog::api::set_category_enabled(&mut db, "handyman", false, owner)
+    laftly_catalog::api::set_category_enabled(&mut db, "handyman", false, owner)
         .await
         .expect("switched off");
-    set_app_role(&mut db).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut db).await.expect("SET ROLE laftly_app");
     let zip = sent(&mut db, contact, HOME_ZIP, 2).await;
     assert_eq!(zip, [NOT_COVERED_TEMPLATE]);
     assert_eq!(coverage_count(&mut db, contact).await, 1);
     for job in jobs {
-        let status = askhava_jobs::api::current(&mut db, job).await.expect("job");
+        let status = laftly_jobs::api::current(&mut db, job).await.expect("job");
         assert!(status.status.is_final(), "every linked job left intake");
     }
     sent(&mut db, contact, "2", 3).await;
@@ -397,7 +397,7 @@ async fn first_job_close_tells_linked_jobs_nothing(mut db: Db) {
 }
 
 /// T760: an already checked live job never gets another line on a later answer.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn already_checked_live_job_is_not_told_again(mut db: Db) {
     let contact = 0x0555_0762;
     let id = before_zip(&mut db, contact).await;
@@ -405,7 +405,7 @@ async fn already_checked_live_job_is_not_told_again(mut db: Db) {
     let zip = sent(&mut db, contact, HOME_ZIP, 2).await;
     assert_eq!(count(&zip, COUNT_MANY_TEMPLATE), 1);
     assert_eq!(coverage_count(&mut db, contact).await, 2);
-    let status = askhava_jobs::api::current(&mut db, first)
+    let status = laftly_jobs::api::current(&mut db, first)
         .await
         .expect("first job");
     assert!(!status.status.is_final());
@@ -441,7 +441,7 @@ async fn uncovered(
     let routing = Routing {
         conversation,
         msg,
-        language: askhava_messaging::api::Language::En,
+        language: laftly_messaging::api::Language::En,
         spanish_on: false,
         label: trade,
         job_type: None,
@@ -482,7 +482,7 @@ async fn backend(db: &mut PgConnection) -> i32 {
 }
 
 /// L-1865: the target reaches a final status after the coverage call starts.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn coverage_losing_to_a_final_move_has_no_effects(pool: sqlx::PgPool) {
     let contact = 0x0555_0765;
     let mut db = pool.acquire().await.expect("db");
@@ -515,7 +515,7 @@ async fn coverage_losing_to_a_final_move_has_no_effects(pool: sqlx::PgPool) {
 }
 
 /// L-1865, INT-032: two sibling decisions must agree which one closes the request.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn concurrent_coverage_closes_the_last_sibling_once(pool: sqlx::PgPool) {
     let contact = 0x0555_0766;
     let mut db = pool.acquire().await.expect("db");
@@ -547,9 +547,9 @@ async fn concurrent_coverage_closes_the_last_sibling_once(pool: sqlx::PgPool) {
 
 /// L-1862: begin_job has linked a sibling but has not committed. A standalone
 /// whole-request refusal must wait before listing links and include that sibling.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn whole_request_closure_includes_a_job_committed_while_waiting(pool: sqlx::PgPool) {
-    use askhava_intake::api::{Outcome, apply_routing, route};
+    use laftly_intake::api::{Outcome, apply_routing, route};
 
     let contact = 0x0555_0767;
     let mut db = pool.acquire().await.expect("db");
@@ -582,7 +582,7 @@ async fn whole_request_closure_includes_a_job_committed_while_waiting(pool: sqlx
     let routing = Routing {
         conversation,
         msg: &msg,
-        language: askhava_messaging::api::Language::En,
+        language: laftly_messaging::api::Language::En,
         spanish_on: false,
         label: "handyman",
         job_type: None,

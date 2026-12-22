@@ -31,22 +31,6 @@
 use std::sync::Arc;
 
 use crate::business_portal::not_found;
-use askhava_core::api::{Clock, IdSecret, SystemClock};
-use askhava_jobs::api::job_number;
-use askhava_picks::api::accepted_pick;
-use askhava_portals::api::RequestSite as Site;
-use askhava_portals::api::{
-    BusinessPrincipal, ButtonForm, CookieJar, CsrfForm, JOB_RELEASE_ROUTE, JobPageLinks, Need,
-    NotAFitChoice, OwnQuote, QuoteControls, SESSION_COOKIE, SecurityEvent, SecurityEventKind,
-    WebSecurity, admit_security_event, business_principal, csrf_token, job_details_page_choice,
-    no_store, not_a_fit_action, note_request_site, record_security_event, refuse_cross_site,
-    signed_out,
-};
-use askhava_privacy::api::{issue_link, photo_path};
-use askhava_quotes::api::{
-    JobPage, PageParts, QuoteStanding, Withdrawal, carded_job, carded_job_id, job_page,
-    quote_standing, sent_card, withdraw_quote,
-};
 use axum::Router;
 use axum::extract::{Extension, FromRef, Path, State};
 use axum::http::StatusCode;
@@ -55,6 +39,22 @@ use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use jiff::Timestamp;
+use laftly_core::api::{Clock, IdSecret, SystemClock};
+use laftly_jobs::api::job_number;
+use laftly_picks::api::accepted_pick;
+use laftly_portals::api::RequestSite as Site;
+use laftly_portals::api::{
+    BusinessPrincipal, ButtonForm, CookieJar, CsrfForm, JOB_RELEASE_ROUTE, JobPageLinks, Need,
+    NotAFitChoice, OwnQuote, QuoteControls, SESSION_COOKIE, SecurityEvent, SecurityEventKind,
+    WebSecurity, admit_security_event, business_principal, csrf_token, job_details_page_choice,
+    no_store, not_a_fit_action, note_request_site, record_security_event, refuse_cross_site,
+    signed_out,
+};
+use laftly_privacy::api::{issue_link, photo_path};
+use laftly_quotes::api::{
+    JobPage, PageParts, QuoteStanding, Withdrawal, carded_job, carded_job_id, job_page,
+    quote_standing, sent_card, withdraw_quote,
+};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -112,7 +112,7 @@ impl Asked {
 }
 
 /// CARD-023, SEC-034, PRIV-014: `GET` [`JOB_PAGE_ROUTE`] over `pool`, behind `no-store` and the
-/// cross-site refusal; `id_secret` (`ASKHAVA_ID_SECRET`, given only with the photo keys, whose
+/// cross-site refusal; `id_secret` (`LAFTLY_ID_SECRET`, given only with the photo keys, whose
 /// link secret it keys as version 1) issues the photo links, and without it the page shows none.
 pub fn routes(pool: PgPool, id_secret: Option<&SecretString>) -> Router {
     let photo_links = id_secret.and_then(|s| IdSecret::new(1, s.clone()).ok());

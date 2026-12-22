@@ -3,22 +3,22 @@
 //! AI-003, AI-004, PRIV-006: the AI request holds no vault name word but the INT-038 ones.
 //! PRIV-023: a sealed photo opens only through a live link; `/photos/<token>` asks no sign-in
 //! (SEC-004 covers business sign-in only; D-6222), and a purged or deleted photo's link opens nothing.
-use askhava_adapters::api::LocalStorage;
-use askhava_ai::api::{
-    AiConfig, Endpoint, Fault, IntakeCall, OpenTrades, Origin, Reply, Transport, read_intake,
-};
-use askhava_core::api::{Environment, IdSecret, LinkToken};
-use askhava_integration::set_app_role;
-use askhava_privacy::api::{
-    CleanPhoto, CommonWords, InboundWords, Known, LINK_TTL_SECS, NameMemory, NewContact,
-    PhotoError, PhotoSeal, Vault, clean, delete_photo, find_by_phone, issue_link, open_link,
-    photo_path, purge_photos_at, read_inbound_for, scrub, store_contact, store_photo,
-};
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::LocalStorage;
+use laftly_ai::api::{
+    AiConfig, Endpoint, Fault, IntakeCall, OpenTrades, Origin, Reply, Transport, read_intake,
+};
+use laftly_core::api::{Environment, IdSecret, LinkToken};
+use laftly_integration::set_app_role;
+use laftly_privacy::api::{
+    CleanPhoto, CommonWords, InboundWords, Known, LINK_TTL_SECS, NameMemory, NewContact,
+    PhotoError, PhotoSeal, Vault, clean, delete_photo, find_by_phone, issue_link, open_link,
+    photo_path, purge_photos_at, read_inbound_for, scrub, store_contact, store_photo,
+};
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
@@ -44,7 +44,7 @@ fn key(version: u8, byte: u8) -> String {
 
 /// Test fixture or assertion helper.
 fn vault(seal: &str, index: &str) -> Vault {
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&seal.to_owned().into(), &index.to_owned().into(), &url).expect("vault")
 }
 
@@ -123,7 +123,7 @@ struct Kit {
 
 /// Test fixture or assertion helper.
 fn kit(test: &str) -> Kit {
-    let root = std::env::temp_dir().join(format!("askhava-open-{test}-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("laftly-open-{test}-{}", std::process::id()));
     let _fresh = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).expect("temporary directory");
     let storage = LocalStorage::new(&format!("file://{}", root.display())).expect("storage");
@@ -154,7 +154,7 @@ fn at() -> Timestamp {
 
 async fn app(pool: &PgPool) -> PgConnection {
     let mut conn = pool.acquire().await.expect("connection").detach();
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     conn
 }
 
@@ -214,7 +214,7 @@ async fn recorded(pool: &PgPool, name: &str, raw: &str) -> String {
 }
 
 /// V08: known one-letter vault name must not reach actual AI request; other words must survive.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn v08_single_letter_known_name(pool: PgPool) {
     let body = recorded(&pool, "Q", "The wall in Q's garage is cracked").await;
     assert!(
@@ -228,7 +228,7 @@ async fn v08_single_letter_known_name(pool: PgPool) {
 }
 
 /// V08: AI-003 explicitly keeps fixed age words; this is a spec pin, not a proposed defect.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn v08_age_word_spec_pin(pool: PgPool) {
     let body = recorded(&pool, "Seven", "The wall in Seven garage is cracked").await;
     assert!(
@@ -238,7 +238,7 @@ async fn v08_age_word_spec_pin(pool: PgPool) {
 }
 
 /// V08: the ordinary known-name removal still works and job words are not thrown away.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn v08_ordinary_name_control(pool: PgPool) {
     let body = recorded(&pool, "Zelda", "The wall in Zelda's garage is cracked").await;
     assert!(body.contains("garage") && body.contains("cracked"));
@@ -262,7 +262,7 @@ fn v08_debug_redacts_processed_words() {
 }
 
 /// D-6222, D-6311: a live anonymous bearer link serves exactly the cleaned photo.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn v09_signed_out_live_link(pool: PgPool) {
     let kit = kit("anonymous");
     let mut db = app(&pool).await;
@@ -313,7 +313,7 @@ async fn served_refused(pool: &PgPool, kit: &Kit, token: &LinkToken, id: Uuid, b
 }
 
 /// V09: after purge, a previously live token cannot open and produces no new open audit.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn v09_purged_photo_link_refused(pool: PgPool) {
     let kit = kit("purge");
     let mut db = app(&pool).await;
@@ -328,7 +328,7 @@ async fn v09_purged_photo_link_refused(pool: PgPool) {
 }
 
 /// V09: deletion revokes a live link; storage deletion need not have run yet.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn v09_deleted_photo_link_refused(pool: PgPool) {
     let kit = kit("delete");
     let mut db = app(&pool).await;
@@ -348,7 +348,7 @@ async fn v09_deleted_photo_link_refused(pool: PgPool) {
 
 /// V09, D-6392: an open racing an uncommitted delete waits on `lock_live_link`'s share lock and,
 /// once the delete commits, is refused with no open audit.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn v09_open_racing_a_delete_is_refused(pool: PgPool) {
     let kit = kit("race");
     let mut db = app(&pool).await;

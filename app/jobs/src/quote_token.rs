@@ -19,10 +19,10 @@
 //! new token's foreign key needs), [`revoke`] and [`replace_for`] take it alone (`FOR UPDATE`), so
 //! a shut-off waits for every message in flight and then sees the token it made.
 
-use askhava_core::api::{IdSecret, LinkKind, LinkSalt, LinkToken, link_token};
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::{IdSecret, LinkKind, LinkSalt, LinkToken, link_token};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 use thiserror::Error;

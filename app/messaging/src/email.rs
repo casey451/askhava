@@ -20,16 +20,16 @@
 use std::fmt;
 
 use askama::Template;
-use askhava_adapters::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{
     AdapterError, Email, EmailAdapter, IdempotencyKey, VerifiedWebhook, WebhookVendor,
 };
-use askhava_core::api::brand;
-use askhava_ops::api::{NewAlert, Severity, raise_alert, raise_kind_once};
-use askhava_privacy::api::{
+use laftly_core::api::brand;
+use laftly_ops::api::{NewAlert, Severity, raise_alert, raise_kind_once};
+use laftly_privacy::api::{
     ConversationAddress, Field, Purpose, Reader, Vault, VaultError, read_contact,
     read_conversation_for_send, read_update_address,
 };
-use jiff::{SignedDuration, Timestamp};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool, Postgres, pool::PoolConnection};
@@ -107,7 +107,7 @@ pub const EMAIL_ACTION: &str = "email.send";
 /// How long a provider limit refusal waits while today's count is still under the daily limit.
 const PROVIDER_PAUSE: SignedDuration = SignedDuration::from_mins(1);
 
-/// What kind of mailbox Ask Hava LLC's postal address is (SEC-028). There is no home-address kind.
+/// What kind of mailbox Laftly LLC's postal address is (SEC-028). There is no home-address kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MailboxKind {
     /// A post office box ("PO Box" and its number in the line).
@@ -116,7 +116,7 @@ pub enum MailboxKind {
     PrivateMailbox,
 }
 
-/// Ask Hava LLC's checked postal address for the footer: never empty, and a P.O. box or private
+/// Laftly LLC's checked postal address for the footer: never empty, and a P.O. box or private
 /// mailbox, never a home address (SEC-028, TD-BIZ-26).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PostalAddress(String);

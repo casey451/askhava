@@ -5,16 +5,16 @@
 //! Cancelled; with two open jobs a cancel-intent message gets "Close which?" and closes nothing
 //! until answered; "I had to cancel the plumber" gets the JOB-023 line; an opt-out changes no job.
 
-use askhava_core::api::brand;
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
+use jiff::Timestamp;
+use laftly_core::api::brand;
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
     CLOSE_MENTION_TEMPLATE, CLOSE_WHICH_TEMPLATE, Closing, JOB_CLOSED_TEMPLATE,
     JOBS_CLOSED_TEMPLATE, JobStart, Opened, TextIn, answer_close, begin_job, close_from_page,
     conversation, receive_text,
 };
-use askhava_jobs::api::{JobStatus, current, job_number, move_to};
-use askhava_ops::api::Actor;
-use jiff::Timestamp;
+use laftly_jobs::api::{JobStatus, current, job_number, move_to};
+use laftly_ops::api::Actor;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 
@@ -81,7 +81,7 @@ async fn body(db: &mut Db, outbox: Uuid) -> String {
 
 /// TD-JOB-05 (JOB-019, JOB-022): "CLOSE <number>" and a cancel-intent message close the one open
 /// job and say so; the request closes with it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_05_close_number_and_cancel_intent_close(mut db: Db) {
     for (contact, words) in [
         (0x9001, "CLOSE"),
@@ -117,7 +117,7 @@ async fn td_job_05_close_number_and_cancel_intent_close(mut db: Db) {
 
 /// TD-JOB-05 (JOB-020, JOB-023, D-005): "cancel" as an opt-out changes no job and sends nothing;
 /// "I had to cancel the plumber" gets the JOB-023 line once and closes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_05_cancel_alone_or_mentioned_closes_nothing(mut db: Db) {
     let (_, jobs) = request(&mut db, 0x9101, &["plumbing"]).await;
     let (job, number) = jobs[0];
@@ -146,7 +146,7 @@ async fn td_job_05_cancel_alone_or_mentioned_closes_nothing(mut db: Db) {
 /// TD-JOB-05 (JOB-021): with two open jobs a cancel-intent message gets "Close which?" with both
 /// numbers and ALL, and closes nothing until the answer; the number answer closes that job only,
 /// and ALL closes the rest.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_05_two_open_jobs_ask_close_which(mut db: Db) {
     let (id, jobs) = request(&mut db, 0x9201, &["plumbing", "hvac"]).await;
     let numbers: Vec<i64> = jobs.iter().map(|j| j.1).collect();
@@ -180,7 +180,7 @@ async fn td_job_05_two_open_jobs_ask_close_which(mut db: Db) {
 }
 
 /// TD-JOB-05 (JOB-021): "all" in answer to "Close which?" closes every open job with one text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_05_close_which_all(mut db: Db) {
     let (_, jobs) = request(&mut db, 0x9301, &["plumbing", "hvac"]).await;
     let ask = text(0x9301, "never mind", 10);
@@ -200,7 +200,7 @@ async fn td_job_05_close_which_all(mut db: Db) {
 
 /// TD-JOB-05 (JOB-018, JOB-019): the quote page's close button cancels a job from any status
 /// before Done, once; a pressed-again or final job is left alone.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_05_the_page_button_closes(mut db: Db) {
     let (id, jobs) = request(&mut db, 0x9401, &["plumbing"]).await;
     let job = jobs[0].0;
@@ -224,7 +224,7 @@ async fn td_job_05_the_page_button_closes(mut db: Db) {
 /// TD-JOB-05 (JOB-021, D-1203): a "Close which?" never answered does not take a later lone number
 /// that is not an open request (a ZIP code), nor anything once the jobs are answered; an open
 /// number still answers it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_05_close_which_ignores_numbers_not_open(mut db: Db) {
     let (_, jobs) = request(&mut db, 0x9501, &["plumbing", "hvac"]).await;
     let ask = text(0x9501, "never mind", 10);
@@ -256,7 +256,7 @@ async fn td_job_05_close_which_ignores_numbers_not_open(mut db: Db) {
 
 /// TD-JOB-05 (JOB-023, D-1203): "cancel <number>" with several open jobs gets the how-to line for
 /// that number, not the newest, and closes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_05_mention_names_the_number_written(mut db: Db) {
     let (_, jobs) = request(&mut db, 0x9601, &["plumbing", "hvac"]).await;
     let first = jobs[0].1;

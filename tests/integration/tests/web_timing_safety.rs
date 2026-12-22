@@ -1,30 +1,30 @@
 //! T873, TD-INT-01/10/13/15/16, D-5989, D-5997, D-6101, D-6145; fake data only.
-use askhava_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings};
-use askhava_intake::api::{
-    ChatError, ChatIn, ChatSettings, Checked, CodeStep, PageReply, TextIn, chat_contact,
-    chat_message, check_code, check_code_replay, safe_hold, send_code, start_chat, web_dispatch,
-};
-use askhava_messaging::api::Language;
-use askhava_privacy::api::Vault;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
+use laftly_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings};
+use laftly_intake::api::{
+    ChatError, ChatIn, ChatSettings, Checked, CodeStep, PageReply, TextIn, chat_contact,
+    chat_message, check_code, check_code_replay, safe_hold, send_code, start_chat, web_dispatch,
+};
+use laftly_messaging::api::Language;
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;
 use std::collections::BTreeSet;
 
-use askhava_businesses::api::{
+use jiff::civil::date;
+use laftly_businesses::api::{
     Acting, Checks, EMERGENCY_YES_LIFE, Event, JobTypeChoice, add_owner, apply, create,
     record_alert_answer, request_welcome, save_business_name, send_emergency_test, set_after_hours,
     set_emergency_emails, set_job_types, set_towns, welcome_sent,
 };
-use askhava_catalog::api::load_embedded;
-use askhava_integration::set_app_role;
-use askhava_licensing::api::import_city_list;
-use askhava_ops::api::Actor;
-use jiff::civil::date;
+use laftly_catalog::api::load_embedded;
+use laftly_integration::set_app_role;
+use laftly_licensing::api::import_city_list;
+use laftly_ops::api::Actor;
 const TOWN: &str = "lake_havasu_city";
 const CITY: &str = "license_number,business_name,trade_name,owner_name,issued_on\n\
 CL-7301,Sample Fixit One LLC,,,2019-03-04\nCL-7302,Sample Fixit Two LLC,,,2019-03-04\n";
@@ -53,7 +53,7 @@ fn secret() -> SecretString {
 /// Test fixture or assertion helper.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x31), &key(0x32), &url).expect("vault")
 }
 
@@ -150,7 +150,7 @@ async fn verify_fixture(
         .expect("replay");
         assert_eq!(
             templates(&replies),
-            [askhava_intake::api::ZIP_QUESTION_TEMPLATE]
+            [laftly_intake::api::ZIP_QUESTION_TEMPLATE]
         );
         checked
     } else {
@@ -263,11 +263,11 @@ async fn setup(db: &mut PgConnection, night: bool) {
     listed.expect("city list");
     business(db, 0, night).await;
     business(db, 1, night).await;
-    set_app_role(db).await.expect("SET ROLE askhava_app");
+    set_app_role(db).await.expect("SET ROLE laftly_app");
 }
 
 /// Page gas hold persists, repeated hazards do not restamp, and only SAFE releases.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_keyword_hold_and_safe(mut db: Db) {
     let ids = web_request(&mut db, 21, "my sink leaks").await;
     let before = deliveries(&mut db).await;
@@ -300,13 +300,13 @@ async fn page_keyword_hold_and_safe(mut db: Db) {
 }
 
 /// INT-037: alarm answer holds; chirp and non-answer never stamp an alarm hold.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_beep_answers(mut db: Db) {
     for (k, answer, hold) in [(22, "2", true), (23, "1", false), (24, "purple", false)] {
         let ids = web_request(&mut db, k, "my sink leaks").await;
         let before = deliveries(&mut db).await;
         let asked = page(&mut db, ids, "smoke detector beeping", 5).await;
-        assert!(templates(&asked).contains(&askhava_intake::api::BEEP_TEMPLATE));
+        assert!(templates(&asked).contains(&laftly_intake::api::BEEP_TEMPLATE));
         assert_eq!(stamp(&mut db, ids.1).await, None);
         let got = page(&mut db, ids, answer, 6).await;
         assert_eq!(safe_hold(&mut db, ids.1).await.expect("hold"), hold);
@@ -319,7 +319,7 @@ async fn page_beep_answers(mut db: Db) {
 }
 
 /// Page authorization rejects another session before any answer or hold is kept.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_wrong_session_rolls_back(mut db: Db) {
     let ids = web_request(&mut db, 25, "my sink leaks").await;
     let other = web_request(&mut db, 26, "my sink leaks").await;
@@ -338,11 +338,11 @@ async fn page_wrong_session_rolls_back(mut db: Db) {
 }
 
 /// D-5989: first carrier hazard on web-only request remains safety then consent.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn first_carrier_web_only_safety_then_consent(mut db: Db) {
     let ids = web_request(&mut db, 27, "my sink leaks").await;
     let msg = text(ids.2, 0x90002, "smell gas", 5);
-    let got = askhava_intake::api::receive_text(&mut db, &secret(), &msg, Settings::default())
+    let got = laftly_intake::api::receive_text(&mut db, &secret(), &msg, Settings::default())
         .await
         .expect("carrier");
     let codes: Vec<_> = got.texts.iter().map(|q| q.template).collect();
@@ -350,40 +350,40 @@ async fn first_carrier_web_only_safety_then_consent(mut db: Db) {
         &codes[..2],
         &[
             SAFETY_TEMPLATE,
-            askhava_intake::api::rules::consent_template(Settings::default().safety_call_on)
+            laftly_intake::api::rules::consent_template(Settings::default().safety_call_on)
         ]
     );
     assert_eq!(stamp(&mut db, ids.1).await.as_deref(), Some("text"));
 }
 
 /// A page warning is not sent again by the carrier path; carrier SAFE clears it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_hold_blocks_text_warning(mut db: Db) {
     let ids = web_request(&mut db, 28, "my sink leaks").await;
     page(&mut db, ids, "smell gas", 5).await;
     let msg = text(ids.2, 0x90003, "smell gas", 6);
-    let got = askhava_intake::api::receive_text(&mut db, &secret(), &msg, Settings::default())
+    let got = laftly_intake::api::receive_text(&mut db, &secret(), &msg, Settings::default())
         .await
         .expect("carrier");
     assert!(!got.texts.iter().any(|q| q.template == SAFETY_TEMPLATE));
     assert_eq!(stamp(&mut db, ids.1).await.as_deref(), Some("page"));
     let safe = text(ids.2, 0x90004, "SAFE", 7);
-    askhava_intake::api::receive_text(&mut db, &secret(), &safe, Settings::default())
+    laftly_intake::api::receive_text(&mut db, &secret(), &safe, Settings::default())
         .await
         .expect("SAFE");
     assert!(!safe_hold(&mut db, ids.1).await.expect("hold"));
 }
 
 /// Answer 4 asks date and stores a weekday on the real page seam.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_how_soon_and_date(mut db: Db) {
     setup(&mut db, false).await;
     let ids = web_request(&mut db, 29, "my front door is sticking badly").await;
     let before = deliveries(&mut db).await;
     let zip = page(&mut db, ids, "86403", 5).await;
-    assert!(templates(&zip).contains(&askhava_intake::api::HOW_SOON_TEMPLATE));
+    assert!(templates(&zip).contains(&laftly_intake::api::HOW_SOON_TEMPLATE));
     let date = page(&mut db, ids, "4", 6).await;
-    assert!(templates(&date).contains(&askhava_intake::api::NEEDED_BY_TEMPLATE));
+    assert!(templates(&date).contains(&laftly_intake::api::NEEDED_BY_TEMPLATE));
     page(&mut db, ids, "Wednesday", 7).await;
     let code: String = sqlx::query_scalar("SELECT choice FROM intake.intake_answer WHERE conversation_id=$1 AND question_id='needed_by'")
         .bind(ids.1).fetch_one(&mut *db).await.expect("day");
@@ -392,20 +392,20 @@ async fn page_how_soon_and_date(mut db: Db) {
 }
 
 /// Night zero and above use the existing after-hours business fixture, never SMS.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_night_zero(mut db: Db) {
     setup(&mut db, false).await;
     let ids = web_request_at(&mut db, 30, "my front door is sticking badly", 655).await;
     let before = deliveries(&mut db).await;
     page(&mut db, ids, "86403", 660).await;
     let got = page(&mut db, ids, "1", 661).await;
-    assert!(templates(&got).contains(&askhava_intake::api::NIGHT_NONE_TEMPLATE));
-    assert!(!templates(&got).contains(&askhava_intake::api::CHOICE_TEMPLATE));
+    assert!(templates(&got).contains(&laftly_intake::api::NIGHT_NONE_TEMPLATE));
+    assert!(!templates(&got).contains(&laftly_intake::api::CHOICE_TEMPLATE));
     assert_eq!(deliveries(&mut db).await, before);
 }
 
 /// Positive night coverage offers the choice following the count.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_night_many(mut db: Db) {
     setup(&mut db, true).await;
     let ids = web_request_at(&mut db, 31, "my front door is sticking badly", 655).await;
@@ -415,17 +415,14 @@ async fn page_night_many(mut db: Db) {
     let codes = templates(&got);
     let n = codes
         .iter()
-        .position(|t| *t == askhava_intake::api::NIGHT_MANY_TEMPLATE)
+        .position(|t| *t == laftly_intake::api::NIGHT_MANY_TEMPLATE)
         .expect("night count");
-    assert_eq!(
-        codes.get(n + 1),
-        Some(&askhava_intake::api::CHOICE_TEMPLATE)
-    );
+    assert_eq!(codes.get(n + 1), Some(&laftly_intake::api::CHOICE_TEMPLATE));
     assert_eq!(deliveries(&mut db).await, before);
 }
 /// INT-004, INT-005: a 911-list description replayed at the code POST starts one page-warned
 /// SAFE hold, so the next page answer gets only the INT-004 words, not the ZIP step (D-6533).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn replay_hazard_starts_page_hold(mut db: Db) {
     let (secret, vault, k, words) = (secret(), vault(), 32, "I smell gas");
     start_chat(&mut db, &key(k), None, at(0))

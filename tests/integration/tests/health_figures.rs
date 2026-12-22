@@ -10,16 +10,16 @@
 //! the planted fake body, subject or card words. Rows are seeded straight into each module's
 //! tables (fake IDs and fake words only); the readers run as the app role.
 
-use askhava_ai::api::{AiFigures, ai_figures};
-use askhava_integration::set_app_role;
-use askhava_messaging::api::{
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
+use laftly_ai::api::{AiFigures, ai_figures};
+use laftly_integration::set_app_role;
+use laftly_messaging::api::{
     EmailFigures, NoticeTiming, PerAudience, TextFigures, email_figures, emails_sent,
     notice_timing, text_figures,
 };
-use askhava_payments::api::{PaymentErrors, payment_errors};
-use askhava_quotes::api::{CardFigures, SpotCard, card_figures, spot_check_cards};
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
+use laftly_payments::api::{PaymentErrors, payment_errors};
+use laftly_quotes::api::{CardFigures, SpotCard, card_figures, spot_check_cards};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -44,7 +44,7 @@ fn at(text: &str) -> Timestamp {
 /// A pooled connection running as the app role.
 async fn app(pool: &PgPool) -> sqlx::pool::PoolConnection<sqlx::Postgres> {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     conn
 }
 
@@ -90,7 +90,7 @@ async fn text(db: &mut PgConnection, kind: &str, status: &str, when: &str, event
     }
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn texts_give_delivery_rates_and_failures_per_audience(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let d = &["sent", "delivered"];
@@ -181,7 +181,7 @@ async fn email(db: &mut PgConnection, kind: &str, sent: &str, events: &[&str]) {
     }
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn emails_give_delivered_bounced_and_complained_rates_and_sent_counts(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let day = "2026-11-15T17:00:00Z";
@@ -274,7 +274,7 @@ async fn notice(db: &mut PgConnection, (kind, job): (&str, &str), times: [&str; 
     .await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_12_weekly_medians_include_twenty_and_sixty_minutes(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     // (kind, job, [sent, first opened, acted]); TD-OPS-12's card has a second address.
@@ -347,7 +347,7 @@ async fn quote(db: &mut PgConnection, job: Uuid, business: Uuid, withdrawn: bool
     .await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn biz_044_cards_ended_without_a_quote_count_a_withdrawn_quote_as_none(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (quoted, unquoted, withdrawn, open) = (
@@ -382,7 +382,7 @@ async fn biz_044_cards_ended_without_a_quote_count_a_withdrawn_quote_as_none(poo
     assert_eq!(none, CardFigures::default());
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn ops_009_spot_check_draws_ten_distinct_cards_of_the_month_or_fewer(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     for day in 1..=12 {
@@ -475,7 +475,7 @@ async fn charge(
     }
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn payment_errors_count_failed_and_undecided_charges_and_failed_refunds(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (inside, decided) = ("2026-11-12T17:00:00Z", "2026-11-12T17:05:00Z");
@@ -515,7 +515,7 @@ async fn payment_errors_count_failed_and_undecided_charges_and_failed_refunds(po
     assert_eq!(none, PaymentErrors::default());
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn ai_figures_count_calls_and_errors_but_not_daily_cap_refusals(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let inside = "2026-11-12T17:00:00Z";
@@ -638,7 +638,7 @@ async fn candidate_history_rows(db: &mut PgConnection, from: Timestamp, to: Time
 }
 
 /// L-2143: unrelated historical groups do not enter `notice_timing`'s first-send aggregate.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn l_2143_historical_groups_do_not_expand_aggregate_input(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     plant_l_2143_window(&mut db).await;

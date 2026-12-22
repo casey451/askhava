@@ -5,20 +5,20 @@
 
 use std::sync::Arc;
 
-use askhava_adapters::api::{MaskedPool, TwilioConfig};
-use askhava_calls::api::{greeting_twiml, hangup_twiml};
-use askhava_core::api::{Environment, ManualClock, Settings};
-use askhava_intake::api::rules::Settings as IntakeSettings;
-use askhava_privacy::api::Vault;
-use askhava_server::inbound_text::Webhooks;
-use askhava_server::inbound_voice::{VOICE_PATH, VoiceHooks, routes};
-use askhava_server::{Hooks, RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
+use laftly_adapters::api::{MaskedPool, TwilioConfig};
+use laftly_calls::api::{greeting_twiml, hangup_twiml};
+use laftly_core::api::{Environment, ManualClock, Settings};
+use laftly_intake::api::rules::Settings as IntakeSettings;
+use laftly_privacy::api::Vault;
+use laftly_server::inbound_text::Webhooks;
+use laftly_server::inbound_voice::{VOICE_PATH, VoiceHooks, routes};
+use laftly_server::{Hooks, RouterParts, build_router};
 use secrecy::SecretString;
 use sha1::Sha1;
 use sqlx::PgPool;
@@ -33,19 +33,19 @@ const CALLER: &str = "+19285550174";
 
 fn masked_pool() -> MaskedPool {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", TOKEN),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", TOKEN),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", POOL_NUMBER),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", POOL_NUMBER),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -59,7 +59,7 @@ fn masked_pool() -> MaskedPool {
 
 fn voice_hooks(db: &PgPool) -> Arc<VoiceHooks> {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     let text = Webhooks {
         pool: db.clone(),
         clock: Arc::new(ManualClock::new(
@@ -75,7 +75,7 @@ fn voice_hooks(db: &PgPool) -> Arc<VoiceHooks> {
     Arc::new(VoiceHooks {
         hooks: Arc::new(text),
         pool: masked_pool(),
-        wait: askhava_calls::api::PinWait::default(),
+        wait: laftly_calls::api::PinWait::default(),
     })
 }
 
@@ -121,7 +121,7 @@ async fn call(router: Router, to: &str, token: &str) -> (StatusCode, String) {
 
 /// TD-CALL-29 (CALL-020, D-227): a call to the main number hears the English then Spanish
 /// greeting with the 911 line and a hang-up, and no `Record`, `Dial` or voicemail verb.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_29_the_main_number_hears_the_greeting(db: PgPool) {
     let (status, body) = call(assembled(&db), MAIN, TOKEN).await;
     assert_eq!(status, StatusCode::OK);
@@ -137,7 +137,7 @@ async fn td_call_29_the_main_number_hears_the_greeting(db: PgPool) {
 }
 
 /// TD-CALL-29 (CALL-020): a call to a number neither the main number nor in the pool hangs up.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_29_an_unknown_number_still_hangs_up(db: PgPool) {
     let (status, body) = call(assembled(&db), UNKNOWN, TOKEN).await;
     assert_eq!(status, StatusCode::OK);
@@ -146,7 +146,7 @@ async fn td_call_29_an_unknown_number_still_hangs_up(db: PgPool) {
 
 /// TD-CALL-29 (CALL-020): `inbound_voice::routes` served without `build_router`'s layer has no
 /// main number, so a call to it hangs up as before.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_29_the_bare_route_hangs_up_on_the_main_number(db: PgPool) {
     for to in [MAIN, UNKNOWN] {
         let (status, body) = call(routes(voice_hooks(&db)), to, TOKEN).await;
@@ -157,7 +157,7 @@ async fn td_call_29_the_bare_route_hangs_up_on_the_main_number(db: PgPool) {
 
 /// TD-CALL-29 (SEC-016): an unsigned (wrongly signed) call to the main number is refused and
 /// hears no greeting.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_29_an_unsigned_call_is_refused(db: PgPool) {
     let (status, body) = call(assembled(&db), MAIN, "not_the_auth_token").await;
     assert_eq!(status, StatusCode::FORBIDDEN);

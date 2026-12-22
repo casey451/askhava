@@ -861,7 +861,7 @@ pub(crate) async fn close_request(
     .await
     .map_err(|_| IntakeError::Database)?;
     if request_jobs(db, conversation).await?.is_empty() {
-        askhava_quotes::api::purge_job_text(db, conversation)
+        laftly_quotes::api::purge_job_text(db, conversation)
             .await
             .map_err(|_| IntakeError::Quotes)?;
     }

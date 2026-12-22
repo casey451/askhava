@@ -1,9 +1,9 @@
 //! TD-SEC-33 (FEE-028, FEE-042; D-092, D-1495): after every migration, the app role's privileges
 //! on the `payments` schema are exactly what the money rules allow. The schema's default ACL gives
-//! `askhava_app` SELECT and INSERT on new tables and nothing more (`migrations/0098`); each pinned
+//! `laftly_app` SELECT and INSERT on new tables and nothing more (`migrations/0098`); each pinned
 //! table's privileges equal its allow-list entry; no table grants TRUNCATE, REFERENCES or TRIGGER;
 //! and every table, pinned or not, holds no more than SELECT, INSERT and what an explicit
-//! `GRANT ... TO askhava_app` statement in `migrations/` gives it. A table a later task adds
+//! `GRANT ... TO laftly_app` statement in `migrations/` gives it. A table a later task adds
 //! (T066, T067, T210) needs no edit here: a forgotten REVOKE or an extra privilege its migration
 //! does not grant by name fails `Ci`.
 //!
@@ -78,13 +78,13 @@ async fn actual_grants(conn: &mut PgConnection) -> Grants {
         "SELECT c.relname::text, a.privilege_type FROM pg_class c \
          JOIN pg_namespace n ON n.oid = c.relnamespace CROSS JOIN LATERAL aclexplode(c.relacl) a \
          WHERE n.nspname = 'payments' AND c.relkind IN ('r', 'p') \
-         AND a.grantee = 'askhava_app'::regrole \
+         AND a.grantee = 'laftly_app'::regrole \
          UNION ALL \
          SELECT c.relname::text, a.privilege_type || '(' || att.attname || ')' FROM pg_attribute att \
          JOIN pg_class c ON c.oid = att.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace \
          CROSS JOIN LATERAL aclexplode(att.attacl) a \
          WHERE n.nspname = 'payments' AND c.relkind IN ('r', 'p') AND att.attnum > 0 \
-         AND NOT att.attisdropped AND a.grantee = 'askhava_app'::regrole",
+         AND NOT att.attisdropped AND a.grantee = 'laftly_app'::regrole",
     )
     .fetch_all(&mut *conn)
     .await
@@ -135,12 +135,12 @@ fn privilege_list(list: &str) -> BTreeSet<String> {
 }
 
 /// One whitespace-folded, lower-case statement to its privileges and `payments` tables, when it is
-/// a `GRANT ... ON [TABLE] payments.x[, ...] TO askhava_app`.
+/// a `GRANT ... ON [TABLE] payments.x[, ...] TO laftly_app`.
 fn grant_parts(statement: &str) -> Option<(BTreeSet<String>, Vec<String>)> {
     let rest = statement.strip_prefix("grant ")?;
     let (privileges, rest) = rest.split_once(" on ")?;
     let (objects, grantee) = rest.rsplit_once(" to ")?;
-    if grantee.split_whitespace().next() != Some("askhava_app") {
+    if grantee.split_whitespace().next() != Some("laftly_app") {
         return None;
     }
     let objects = objects.strip_prefix("table ").unwrap_or(objects);
@@ -152,7 +152,7 @@ fn grant_parts(statement: &str) -> Option<(BTreeSet<String>, Vec<String>)> {
     (!tables.is_empty()).then(|| (privilege_list(privileges), tables))
 }
 
-/// Adds what the explicit `GRANT ... TO askhava_app` statements in `sql` give each payments table.
+/// Adds what the explicit `GRANT ... TO laftly_app` statements in `sql` give each payments table.
 fn parse_grants(sql: &str, into: &mut Grants) {
     let text: Vec<&str> = sql
         .lines()
@@ -206,7 +206,7 @@ fn table_problems(table: &str, held: &BTreeSet<String>, granted: &Grants) -> Vec
 }
 
 /// TD-SEC-33 (FEE-028, FEE-042): every payments table's grants after all migrations.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn every_payments_table_holds_only_its_allowed_privileges(pool: PgPool) {
     let mut conn = pool.acquire().await.expect("conn");
     let held = actual_grants(&mut conn).await;
@@ -229,14 +229,14 @@ async fn every_payments_table_holds_only_its_allowed_privileges(pool: PgPool) {
 }
 
 /// TD-SEC-33 (D-1495): the schema's default ACL gives the app role SELECT and INSERT only.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn payments_default_privileges_are_select_and_insert(pool: PgPool) {
     let privileges: Vec<String> = sqlx::query_scalar(
         "SELECT a.privilege_type FROM pg_default_acl d \
          JOIN pg_namespace n ON n.oid = d.defaclnamespace \
          CROSS JOIN LATERAL aclexplode(d.defaclacl) a \
          WHERE n.nspname = 'payments' AND d.defaclobjtype = 'r' \
-         AND a.grantee = 'askhava_app'::regrole",
+         AND a.grantee = 'laftly_app'::regrole",
     )
     .fetch_all(&pool)
     .await
@@ -249,7 +249,7 @@ async fn payments_default_privileges_are_select_and_insert(pool: PgPool) {
 
 /// TD-SEC-33 (FEE-028, D-092): a table the migration role creates now gets SELECT and INSERT only,
 /// and the app role cannot update, delete from or truncate it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_new_payments_table_is_append_only_for_the_app_role(pool: PgPool) {
     let mut conn = pool.acquire().await.expect("conn");
     sqlx::query("CREATE TABLE payments.t245_probe (id bigint PRIMARY KEY, note text)")
@@ -258,7 +258,7 @@ async fn a_new_payments_table_is_append_only_for_the_app_role(pool: PgPool) {
         .expect("create probe");
     let held = actual_grants(&mut conn).await;
     assert_eq!(held.get("t245_probe"), Some(&set(&DEFAULT)));
-    sqlx::query("SET ROLE askhava_app")
+    sqlx::query("SET ROLE laftly_app")
         .execute(&mut *conn)
         .await
         .expect("set role");
@@ -288,13 +288,13 @@ async fn a_new_payments_table_is_append_only_for_the_app_role(pool: PgPool) {
 fn the_grant_parser_reads_the_forms_migrations_use() {
     let mut grants = Grants::new();
     parse_grants(
-        "-- GRANT DELETE ON payments.a TO askhava_app;\n\
-         GRANT SELECT, INSERT ON payments.a, payments.b\n  TO askhava_app;\n\
-         GRANT UPDATE (removed_at, note) ON payments.c TO askhava_app; -- trailing\n\
-         GRANT ALL ON TABLE payments.d TO askhava_app;\n\
+        "-- GRANT DELETE ON payments.a TO laftly_app;\n\
+         GRANT SELECT, INSERT ON payments.a, payments.b\n  TO laftly_app;\n\
+         GRANT UPDATE (removed_at, note) ON payments.c TO laftly_app; -- trailing\n\
+         GRANT ALL ON TABLE payments.d TO laftly_app;\n\
          GRANT DELETE ON payments.a TO someone_else;\n\
-         GRANT USAGE ON SCHEMA payments TO askhava_app;\n\
-         REVOKE INSERT ON payments.b FROM askhava_app;",
+         GRANT USAGE ON SCHEMA payments TO laftly_app;\n\
+         REVOKE INSERT ON payments.b FROM laftly_app;",
         &mut grants,
     );
     assert_eq!(grants.get("a"), Some(&set(&DEFAULT)));

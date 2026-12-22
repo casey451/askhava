@@ -13,16 +13,6 @@ use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_catalog::api::{category_list, load_embedded};
-use askhava_core::api::MIGRATOR;
-use askhava_ops::api::{EXPORT_PAGE_MAX, OWNER_ACK_ACTION, Severity, Switch, export_audit};
-use askhava_ops::api::{is_paused, raise_alert_once, record_push};
-use askhava_portals::api::{
-    CookieJar, OwnerAuth, Realm, SecondFactor, bootstrap_owner, csrf_token, ensure_pre_session,
-    owner_sign_in, start_session,
-};
-use askhava_privacy::api::Vault;
-use askhava_server::{RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -31,6 +21,16 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
+use laftly_catalog::api::{category_list, load_embedded};
+use laftly_core::api::MIGRATOR;
+use laftly_ops::api::{EXPORT_PAGE_MAX, OWNER_ACK_ACTION, Severity, Switch, export_audit};
+use laftly_ops::api::{is_paused, raise_alert_once, record_push};
+use laftly_portals::api::{
+    CookieJar, OwnerAuth, Realm, SecondFactor, bootstrap_owner, csrf_token, ensure_pre_session,
+    owner_sign_in, start_session,
+};
+use laftly_privacy::api::Vault;
+use laftly_server::{RouterParts, build_router};
 use secrecy::{ExposeSecret, SecretString};
 use sha1::Sha1;
 use sqlx::PgPool;
@@ -38,7 +38,7 @@ use sqlx::types::Uuid;
 use totp_rs::Secret;
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const TOKEN: &str = "fake-t310-bootstrap-token-0123456789";
 const PASSWORD: &str = "fake t310 owner pass phrase";
 const HOME: &str = "/owner/home";
@@ -82,7 +82,7 @@ struct Reply {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x52), &key(0x62), &url).expect("vault")
 }
 
@@ -133,7 +133,7 @@ fn csrf(jar: &Jar) -> String {
 async fn owner_at(w: &World, at: Timestamp) -> Jar {
     let mut db = w.pool.acquire().await.expect("db");
     let code = totp_code(&w.secret, at);
-    let auth = OwnerAuth::new("askhava.test", "https://askhava.test").expect("party");
+    let auth = OwnerAuth::new("laftly.test", "https://laftly.test").expect("party");
     let factor = (PASSWORD, SecondFactor::Totp(&code));
     let jar = owner_sign_in(&mut db, CookieJar::new(), factor, &auth, at).await;
     own_jar(&jar.expect("owner signed in"))

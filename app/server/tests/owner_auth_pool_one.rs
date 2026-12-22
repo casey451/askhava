@@ -4,12 +4,6 @@
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_core::api::{MIGRATOR, brand};
-use askhava_portals::api::{
-    CookieJar, OwnerAuth, SecondFactor, bootstrap_owner, csrf_token, finish_passkey_registration,
-    owner_principal, owner_sign_in, passkey_registration_options,
-};
-use askhava_server::{RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -18,6 +12,12 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD as B64;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::{MIGRATOR, brand};
+use laftly_portals::api::{
+    CookieJar, OwnerAuth, SecondFactor, bootstrap_owner, csrf_token, finish_passkey_registration,
+    owner_principal, owner_sign_in, passkey_registration_options,
+};
+use laftly_server::{RouterParts, build_router};
 use rustls::SignatureScheme;
 use rustls::crypto::aws_lc_rs::sign::any_ecdsa_type;
 use rustls::pki_types::{PrivateKeyDer, PrivateSec1KeyDer};
@@ -182,8 +182,8 @@ async fn send(
     let mut request = Request::builder()
         .method(method)
         .uri(path)
-        .header(header::HOST, "askhava.test")
-        .header(header::ORIGIN, "https://askhava.test")
+        .header(header::HOST, "laftly.test")
+        .header(header::ORIGIN, "https://laftly.test")
         .header("sec-fetch-site", "same-origin")
         .header(header::COOKIE, cookies.join("; "))
         .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
@@ -385,7 +385,7 @@ async fn bad_assertion(pool: PgPool, max: u32) {
     let checked = password_checks(&w);
     let reply = passkey_sign_in(&w, &jar, v4(50), true).await;
     assert_eq!(reply.status, 401);
-    assert!(!reply.set.contains_key("__Host-askhava-session"));
+    assert!(!reply.set.contains_key("__Host-laftly-session"));
     assert_eq!(auth_failures(&w), before + 1);
     assert_eq!(password_checks(&w), checked);
 }
@@ -402,7 +402,7 @@ async fn good_step(pool: PgPool, max: u32) {
     assert!(
         !reply
             .set
-            .get("__Host-askhava-session")
+            .get("__Host-laftly-session")
             .is_some_and(String::is_empty)
     );
     assert_eq!(auth_failures(&w), before);

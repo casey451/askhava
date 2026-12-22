@@ -11,12 +11,12 @@
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
-use askhava_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
-use askhava_payments::api::{
+use jiff::Timestamp;
+use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
+use laftly_payments::api::{
     MoneyEventError, REFUND_UNCONFIRMED_ALERT, RefundOutcome, RefundReason, RefundTrigger,
     StripeRefund, refund_in_full, request_refund,
 };
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -238,7 +238,7 @@ fn request_cases() -> [Case; 4] {
 /// leaves the answer: booked at the $75 charge with one unconfirmed alert. A re-read `succeeded`
 /// for the pick's own PaymentIntent replaces it (booked at its $25, no unconfirmed alert). An
 /// answer with its amount is never re-read. Every arm of the re-read runs in this one binary.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_59_a_missing_amount_is_reread_once_and_only_a_matching_success_replaces_it(
     pool: PgPool,
 ) {
@@ -262,7 +262,7 @@ async fn td_fee_59_a_missing_amount_is_reread_once_and_only_a_matching_success_r
 
 /// TD-FEE-59 (FEE-026, FEE-028; D-2067): a `pending` answer is not re-read and books nothing; the
 /// request is not refunded yet.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_59_a_pending_answer_is_not_reread(pool: PgPool) {
     let paid = PAID[4];
     charged(&pool, paid).await;
@@ -298,7 +298,7 @@ async fn succeeded_without_entry(pool: &PgPool, paid: Paid) {
 /// `MoneyEventError::Stripe`, never a guessed `true`. A ledger refund at the charge still reads
 /// Stripe (`NotSent` is `true`); one at another amount is `false` with no read. Every arm runs in
 /// this one binary.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_59_refund_in_full_judges_the_ledger_then_stripe(pool: PgPool) {
     let [first, full, part, .., unrefunded] = PAID;
     charged(&pool, unrefunded).await;

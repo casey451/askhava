@@ -4,9 +4,9 @@
 //! The pure cases walk every quarter-hour window against every minute of the day; the database
 //! cases run on a fresh database with fake IDs only.
 
-use askhava_ops::api::{Actor, EXPORT_PAGE_MAX, export_audit};
 use jiff::Timestamp;
 use jiff::civil::{Time, time};
+use laftly_ops::api::{Actor, EXPORT_PAGE_MAX, export_audit};
 use sqlx::types::Uuid;
 
 use crate::api::{
@@ -98,7 +98,7 @@ async fn active(db: &mut Db) -> Uuid {
 
 /// TD-BIZ-02 (BIZ-010): the business pauses and resumes itself; a pause for another reason is
 /// never self-resumed; an unknown business is refused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_02_business_pauses_and_resumes_itself(mut db: Db) {
     let id = active(&mut db).await;
     let paused = pause_self(&mut db, id, at(2)).await.expect("pause");
@@ -128,7 +128,7 @@ async fn td_biz_02_business_pauses_and_resumes_itself(mut db: Db) {
 
 /// TD-BIZ-02 (BIZ-010, D-085): own quiet times are stored, read back and cleared, each change
 /// with one audit row naming the field.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_02_own_quiet_times_are_stored(mut db: Db) {
     let id = active(&mut db).await;
     assert_eq!(own_hours(&mut db, id).await, Ok(None));
@@ -174,10 +174,10 @@ async fn set_raw(
 /// TD-QH-03 (BIZ-010, D-085): the table itself refuses a window wider than 8 a.m. to 8 p.m., empty,
 /// backwards or half set, even from the app role, by `business_own_hours_check` (SQLSTATE 23514);
 /// a valid narrower window from the same role is stored.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_qh_03_the_table_refuses_a_wider_window(mut db: Db) {
     let id = active(&mut db).await;
-    sqlx::query!("SET ROLE askhava_app")
+    sqlx::query!("SET ROLE laftly_app")
         .execute(&mut *db)
         .await
         .expect("role");
@@ -215,7 +215,7 @@ async fn td_qh_03_the_table_refuses_a_wider_window(mut db: Db) {
 /// `self` reason with one audit row and never replaces another rule's; the business can then no
 /// longer resume itself; an active business is paused for the rule; a removed business's own quiet
 /// times are never changed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_02_a_rule_pause_replaces_a_self_pause(mut db: Db) {
     let id = active(&mut db).await;
     pause_self(&mut db, id, at(2)).await.expect("pause");
@@ -261,7 +261,7 @@ async fn td_biz_02_a_rule_pause_replaces_a_self_pause(mut db: Db) {
 
 /// TD-BIZ-02 (BIZ-010, D-028): there is no weekly card limit: no column of the business record
 /// caps cards per week.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_02_no_weekly_card_limit(mut db: Db) {
     let n = sqlx::query_scalar!(
         "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'businesses' \

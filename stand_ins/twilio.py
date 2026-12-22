@@ -47,7 +47,7 @@ from typing import Any
 from stand_ins.common import Reply, fake_id
 
 VALID_FROM = "+15005550006"
-BUSINESS_FROM = "+12025550199"  # The fake business sending number (`ASKHAVA_BUSINESS_NUMBER`, D-6317), a second From (D-6694).
+BUSINESS_FROM = "+12025550199"  # The fake business sending number (`LAFTLY_BUSINESS_NUMBER`, D-6317), a second From (D-6694).
 MAGIC_TO = {
     "+15005550001": (21211, "The 'To' number {to} is not a valid phone number."),
     "+15005550002": (

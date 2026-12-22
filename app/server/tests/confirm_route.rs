@@ -13,45 +13,6 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_adapters::api::{
-    AdapterError, AdapterMode, CardFacts, Charge, ConfirmedIntent, IdempotencyKey, IntentMetadata,
-    MaskedPool, PaymentIntent, PaymentsAdapter, StripePayments, TwilioConfig,
-};
-use askhava_businesses::api::{
-    AccountStatus, Acting, Checks, ConfirmTerms, Event, Roles, SignUpForm, add_member, add_owner,
-    apply, confirm_assent_line, record_confirm_terms, record_session_step_up, sign_up,
-};
-use askhava_core::api::{
-    Claimed, ClientIpPolicy, Guarded, MIGRATOR, ManualClock, Settings, SystemClock, WorkerId, claim,
-};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{JobStart, Opened, TextIn, begin_job, on_opt_out, receive_text};
-use askhava_jobs::api::{JobStatus, TEXT_KIND, move_to, record_job_facts};
-use askhava_licensing::api::{
-    ClassMap, DailyCheck, Holder, Job, LicenseKind, arizona_day, check_license, import_roc_list,
-};
-use askhava_ops::api::Actor;
-use askhava_payments::api::{
-    AUTHORIZATION_TEXT, BusinessId, FeeJob, FeeMode, FeeQuote, IntentStripe, PeriodJob,
-    RecurringCap, SavedCard, Service, StripeAccount, StripeWebhook, VisitTier,
-    accept_authorization, ensure_customer, fee_at_pick, fee_terms_in_force, save_card, saved_cards,
-    set_fee_limit, switch_fee_mode,
-};
-use askhava_picks::api::{BUSINESS_NOTICE_KIND, PagePick, page_pick};
-use askhava_portals::api::{
-    Answer, ApprovalSecret, CARD_OFF_LINE, CONFIRM_CONTENT_SECURITY_POLICY,
-    CONTENT_SECURITY_POLICY, CodeTo, ConfirmFee, ConfirmRoute, ConfirmSettings, ConfirmedPick,
-    CookieJar, FEE_TERMS_LINE, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SecretAnswer, SignIn,
-    SignInAddress, SignInMail, business_principal, confirm_routes, csrf_token, decide_at_confirm,
-    ensure_pre_session, security_headers, set_inbox_shared, signin_post, signin_request,
-};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::{
-    CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, Submitted, parse_quote,
-    send_cards, submit_quote,
-};
-use askhava_server::release_sink::PickReleaser;
-use askhava_server::{RouterParts, build_router, confirm_settings};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -61,12 +22,51 @@ use axum::routing::post;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{
+    AdapterError, AdapterMode, CardFacts, Charge, ConfirmedIntent, IdempotencyKey, IntentMetadata,
+    MaskedPool, PaymentIntent, PaymentsAdapter, StripePayments, TwilioConfig,
+};
+use laftly_businesses::api::{
+    AccountStatus, Acting, Checks, ConfirmTerms, Event, Roles, SignUpForm, add_member, add_owner,
+    apply, confirm_assent_line, record_confirm_terms, record_session_step_up, sign_up,
+};
+use laftly_core::api::{
+    Claimed, ClientIpPolicy, Guarded, MIGRATOR, ManualClock, Settings, SystemClock, WorkerId, claim,
+};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{JobStart, Opened, TextIn, begin_job, on_opt_out, receive_text};
+use laftly_jobs::api::{JobStatus, TEXT_KIND, move_to, record_job_facts};
+use laftly_licensing::api::{
+    ClassMap, DailyCheck, Holder, Job, LicenseKind, arizona_day, check_license, import_roc_list,
+};
+use laftly_ops::api::Actor;
+use laftly_payments::api::{
+    AUTHORIZATION_TEXT, BusinessId, FeeJob, FeeMode, FeeQuote, IntentStripe, PeriodJob,
+    RecurringCap, SavedCard, Service, StripeAccount, StripeWebhook, VisitTier,
+    accept_authorization, ensure_customer, fee_at_pick, fee_terms_in_force, save_card, saved_cards,
+    set_fee_limit, switch_fee_mode,
+};
+use laftly_picks::api::{BUSINESS_NOTICE_KIND, PagePick, page_pick};
+use laftly_portals::api::{
+    Answer, ApprovalSecret, CARD_OFF_LINE, CONFIRM_CONTENT_SECURITY_POLICY,
+    CONTENT_SECURITY_POLICY, CodeTo, ConfirmFee, ConfirmRoute, ConfirmSettings, ConfirmedPick,
+    CookieJar, FEE_TERMS_LINE, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SecretAnswer, SignIn,
+    SignInAddress, SignInMail, business_principal, confirm_routes, csrf_token, decide_at_confirm,
+    ensure_pre_session, security_headers, set_inbox_shared, signin_post, signin_request,
+};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::{
+    CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, Submitted, parse_quote,
+    send_cards, submit_quote,
+};
+use laftly_server::release_sink::PickReleaser;
+use laftly_server::{RouterParts, build_router, confirm_settings};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const ID_SECRET: &str = "test-only-id-secret-not-a-real-key-t261";
 const CLIENT_SECRET: &str = "pi_fake261_secret_fake";
 
@@ -76,25 +76,25 @@ fn now() -> Timestamp {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x61), &key(0x62), &url).expect("vault")
 }
 
 fn masked() -> MaskedPool {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -477,7 +477,7 @@ fn card(business: Uuid) -> (CardJob, CardBusiness) {
 /// (FEE-005).
 async fn quoted(pool: &PgPool, (business, job): (Uuid, Uuid)) {
     let mut db = pool.acquire().await.expect("db");
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     let types = ["AC not cooling".to_owned()];
@@ -552,7 +552,7 @@ async fn new_business(
         up.expect("signed up").business
     } else {
         let mut db = pool.acquire().await.expect("db");
-        let made = askhava_businesses::api::create(&mut db, false, now()).await;
+        let made = laftly_businesses::api::create(&mut db, false, now()).await;
         made.expect("business")
     }
 }
@@ -1097,17 +1097,14 @@ async fn td_fee_58_a_zero_confirm_releases_once_through_the_production_sink(pool
 fn main_needs_the_confirm_keys_in_test_and_live() {
     let pairs = |env: &str, extra: &[(&str, &str)]| -> Vec<(String, String)> {
         let base = [
-            ("ASKHAVA_APP_ENV", env),
-            ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+            ("LAFTLY_APP_ENV", env),
+            ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
+            ("LAFTLY_STORAGE_BASE_URL", "file:///nonexistent/laftly-fake"),
             (
-                "ASKHAVA_STORAGE_BASE_URL",
-                "file:///nonexistent/askhava-fake",
+                "LAFTLY_ALLOW_LIST_TEST",
+                "twilio:ACtestfake01,stripe:acct_testfake,resend:test.example.com,bucket:laftly-test",
             ),
-            (
-                "ASKHAVA_ALLOW_LIST_TEST",
-                "twilio:ACtestfake01,stripe:acct_testfake,resend:test.example.com,bucket:askhava-test",
-            ),
-            ("ASKHAVA_ID_SECRET", ID_SECRET),
+            ("LAFTLY_ID_SECRET", ID_SECRET),
         ];
         base.iter()
             .chain(extra)
@@ -1121,15 +1118,15 @@ fn main_needs_the_confirm_keys_in_test_and_live() {
             .map(|part| part.is_some())
             .map_err(|e| e.to_string())
     };
-    let key = ("ASKHAVA_STRIPE_PUBLISHABLE_KEY", "pk_test_fake261");
-    let launch = ("ASKHAVA_LAUNCH_DATE", "2026-12-01T07:00:00Z");
+    let key = ("LAFTLY_STRIPE_PUBLISHABLE_KEY", "pk_test_fake261");
+    let launch = ("LAFTLY_LAUNCH_DATE", "2026-12-01T07:00:00Z");
     assert_eq!(
         built("test", &[launch]),
-        Err("missing ASKHAVA_STRIPE_PUBLISHABLE_KEY".to_owned())
+        Err("missing LAFTLY_STRIPE_PUBLISHABLE_KEY".to_owned())
     );
     assert_eq!(
         built("test", &[key]),
-        Err("missing ASKHAVA_LAUNCH_DATE".to_owned())
+        Err("missing LAFTLY_LAUNCH_DATE".to_owned())
     );
     assert_eq!(built("test", &[key, launch]), Ok(true));
     assert_eq!(built("dev", &[]), Ok(false));

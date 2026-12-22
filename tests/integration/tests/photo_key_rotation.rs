@@ -7,24 +7,24 @@
 //! version and its own job and photo ID; a failed old-object delete leaves the row moved; a row moved
 //! meanwhile is left alone; a connection inside a transaction is refused. The fixture is a made-up 2 by 2 PNG, the keys are fake.
 
-use askhava_adapters::api::{
-    AdapterError, IdempotencyKey, LocalStorage, StorageAdapter, StorageDelete,
-};
-use askhava_core::api::IdSecret;
-use askhava_integration::set_app_role;
-use askhava_privacy::api::{
-    NewContact, PhotoError, PhotoSeal, Vault, clean, issue_link, open_link, rotate_batch,
-    rotate_photos, store_contact, store_photo,
-};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
+use laftly_adapters::api::{
+    AdapterError, IdempotencyKey, LocalStorage, StorageAdapter, StorageDelete,
+};
+use laftly_core::api::IdSecret;
+use laftly_integration::set_app_role;
+use laftly_privacy::api::{
+    NewContact, PhotoError, PhotoSeal, Vault, clean, issue_link, open_link, rotate_batch,
+    rotate_photos, store_contact, store_photo,
+};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
 const JOB: Uuid = Uuid::from_u128(0x0000_7e57_0000_0000_0000_0000_0000_0354);
-const DB_URL: &str = "postgres://askhava_app@db.invalid:5432/askhava";
+const DB_URL: &str = "postgres://laftly_app@db.invalid:5432/laftly";
 const PNG_HEX: &str = "89504e470d0a1a0a0000000d4948445200000002000000020802000000fdd49a730000001049444154\
                        789c6338a1a101440c100a00212e04611ee06dc20000000049454e44ae426082";
 const ID_SECRET: &str = "fake-id-secret-for-photo-rotation-0123456789";
@@ -56,7 +56,7 @@ impl Drop for Dir {
 }
 
 fn dir(test: &str) -> Dir {
-    let root = std::env::temp_dir().join(format!("askhava-rotate-{test}-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("laftly-rotate-{test}-{}", std::process::id()));
     let _fresh = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).expect("temporary directory");
     let storage = LocalStorage::new(&format!("file://{}", root.display())).expect("storage");
@@ -157,7 +157,7 @@ fn at() -> Timestamp {
 
 async fn app(pool: &PgPool) -> PgConnection {
     let mut conn = pool.acquire().await.expect("connection").detach();
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     conn
 }
 
@@ -207,7 +207,7 @@ async fn audits(pool: &PgPool, photo: Uuid, action: &str) -> i64 {
 /// TD-PRIV-24, PRIV-023, PRIV-024: a v1 photo, the drill with `2:K2,1:K1` until `rotate_batch` and
 /// `rotate_photos` both return 0, then `2:K2` alone: the link opens the same bytes and the v1
 /// object is gone. Fails on a `main` without `rotate_photos`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_v1_photo_opens_after_the_drill_drops_the_old_key(pool: PgPool) {
     let store = dir("drill");
     let mut conn = app(&pool).await;
@@ -248,7 +248,7 @@ async fn a_v1_photo_opens_after_the_drill_drops_the_old_key(pool: PgPool) {
 }
 
 /// TD-PRIV-24, PRIV-024: with no photo under an older version, a run moves nothing and returns 0.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_run_with_no_old_photos_returns_0(pool: PgPool) {
     let store = dir("none");
     let mut conn = app(&pool).await;
@@ -261,7 +261,7 @@ async fn a_run_with_no_old_photos_returns_0(pool: PgPool) {
 
 /// TD-PRIV-24, PRIV-023, D-1793: a re-seal stopped after its new object is written leaves the row
 /// and its v1 object as they were (the photo opens) and one orphan; a rerun finishes the move.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_reseal_stopped_after_the_new_object_leaves_the_photo_readable(pool: PgPool) {
     let store = dir("stopped");
     let mut conn = app(&pool).await;
@@ -285,7 +285,7 @@ async fn a_reseal_stopped_after_the_new_object_leaves_the_photo_readable(pool: P
 
 /// TD-PRIV-24, PRIV-023: the re-sealed object names v2 and opens only under its row's version and
 /// its own photo ID: under another photo's row, or with its row set back to v1, it fails.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_new_object_opens_only_under_its_rows_version_and_aad(pool: PgPool) {
     let store = dir("bound");
     let mut conn = app(&pool).await;
@@ -318,7 +318,7 @@ async fn the_new_object_opens_only_under_its_rows_version_and_aad(pool: PgPool) 
 
 /// TD-PRIV-24, PRIV-023, D-1793: a failed delete of the old object returns `Storage` with the row
 /// already on v2 and its new object, which opens under `2:K2` alone; the old object is an orphan.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_failed_old_object_delete_leaves_the_row_moved(pool: PgPool) {
     let store = dir("nodelete");
     let mut conn = app(&pool).await;
@@ -338,7 +338,7 @@ async fn a_failed_old_object_delete_leaves_the_row_moved(pool: PgPool) {
 /// TD-PRIV-24, PRIV-023, D-3542: a row moved to another object while it is re-sealed is left alone:
 /// the run returns 0, the row keeps v1 and the other object, the old object stays, and the new
 /// object is one extra orphan.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_row_moved_meanwhile_is_left_alone(pool: PgPool) {
     let store = dir("moved");
     let mut conn = app(&pool).await;
@@ -357,7 +357,7 @@ async fn a_row_moved_meanwhile_is_left_alone(pool: PgPool) {
 
 /// TD-PRIV-24, PRIV-023, D-3545: a connection inside a transaction is refused before any row or
 /// object changes, so an outer rollback can never undo a move whose old object is gone.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_connection_inside_a_transaction_is_refused(pool: PgPool) {
     let store = dir("intx");
     let mut conn = app(&pool).await;

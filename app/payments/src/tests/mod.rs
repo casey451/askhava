@@ -1,4 +1,4 @@
-//! In-crate tests for `askhava-payments`.
+//! In-crate tests for `laftly-payments`.
 
 mod authorization_floor;
 mod charge;

@@ -11,13 +11,13 @@
 //! Rows are seeded straight into each module's tables (fake IDs only); the readers run as the app
 //! role.
 
-use askhava_integration::set_app_role;
-use askhava_jobs::api::{Finished, finished_counts};
-use askhava_payments::api::{business_statement, saved_cards};
-use askhava_picks::api::pick_numbers;
-use askhava_portals::api::{PaymentMethod, billing_page};
-use askhava_quotes::api::{median_tenths, quote_numbers};
 use jiff::Timestamp;
+use laftly_integration::set_app_role;
+use laftly_jobs::api::{Finished, finished_counts};
+use laftly_payments::api::{business_statement, saved_cards};
+use laftly_picks::api::pick_numbers;
+use laftly_portals::api::{PaymentMethod, billing_page};
+use laftly_quotes::api::{median_tenths, quote_numbers};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -39,7 +39,7 @@ fn at(text: &str) -> Timestamp {
 /// A pooled connection running as the app role.
 async fn app(pool: &PgPool) -> sqlx::pool::PoolConnection<sqlx::Postgres> {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     conn
 }
 
@@ -166,7 +166,7 @@ async fn finished(pool: &PgPool, business: Uuid, month: (Timestamp, Timestamp)) 
 
 /// BIZ-025, D-331: cards, cards ended without a quote and quotes count this business's own rows
 /// in this month only; a card still inside its 24 hours has not ended.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn cards_and_quotes_count_this_month_and_this_business_only(pool: PgPool) {
     let (a, b) = (Uuid::new_v4(), Uuid::new_v4());
     let jobs: Vec<Uuid> = (0..4).map(|_| Uuid::new_v4()).collect();
@@ -222,7 +222,7 @@ async fn quotes_on(db: &mut PgConnection, job: Uuid, n: usize) {
 /// D-331: per trade of this business's cards, the median over every job of that trade sent this
 /// month: plumbing [0, 2, 5] (odd) is 2.0, roofing [1, 4] (even) is 2.5; a trade it got no card
 /// in and last month's jobs are not counted.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn typical_quotes_per_trade_is_the_median(pool: PgPool) {
     let a = Uuid::new_v4();
     let mut db = pool.acquire().await.expect("connection");
@@ -255,7 +255,7 @@ async fn typical_quotes_per_trade_is_the_median(pool: PgPool) {
 }
 
 /// BIZ-025, D-284: picks, confirms and lapsed picks of this month and business only.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn picks_confirms_and_lapsed_picks(pool: PgPool) {
     let (a, b) = (Uuid::new_v4(), Uuid::new_v4());
     let mut db = pool.acquire().await.expect("connection");
@@ -285,7 +285,7 @@ async fn picks_confirms_and_lapsed_picks(pool: PgPool) {
 
 /// D-250, D-143: Connected to Done, Quotes ready and Closed land in DONE, NO and the third
 /// figure; a job another business's pick connected lands in none of this business's.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn each_move_out_of_connected_lands_in_its_figure(pool: PgPool) {
     let (a, b) = (Uuid::new_v4(), Uuid::new_v4());
     let mut db = pool.acquire().await.expect("connection");
@@ -306,7 +306,7 @@ async fn each_move_out_of_connected_lands_in_its_figure(pool: PgPool) {
 
 /// D-250: A's pick connects, NO returns the job to Quotes ready, B's pick connects it again and
 /// it finishes: A gets NO, B gets DONE.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_reconnect_under_another_pick_is_never_credited_to_the_first(pool: PgPool) {
     let (a, b) = (Uuid::new_v4(), Uuid::new_v4());
     let mut db = pool.acquire().await.expect("connection");
@@ -329,7 +329,7 @@ async fn a_reconnect_under_another_pick_is_never_credited_to_the_first(pool: PgP
 
 /// D-250: a job picked on the last day of October and finished on November 2nd counts in
 /// November only.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_finish_counts_in_the_month_it_happened(pool: PgPool) {
     let a = Uuid::new_v4();
     let mut db = pool.acquire().await.expect("connection");
@@ -381,7 +381,7 @@ async fn save_card(db: &mut PgConnection, business: Uuid, card: (&str, &str), re
 
 /// FEE-014, BIZ-015: only the business's own saved cards not removed, brand and last four only,
 /// and the billing page never shows a `pm_` ID.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn saved_cards_show_brand_and_last_four_only(pool: PgPool) {
     let (a, b) = (Uuid::new_v4(), Uuid::new_v4());
     let mut db = pool.acquire().await.expect("connection");

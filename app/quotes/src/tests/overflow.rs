@@ -7,8 +7,8 @@
 
 use std::collections::BTreeSet;
 
-use askhava_businesses::api::AccountStatus;
-use askhava_licensing::api::Holder;
+use laftly_businesses::api::AccountStatus;
+use laftly_licensing::api::Holder;
 use sqlx::types::Uuid;
 
 use super::matching_examples::{catalog, job, map};

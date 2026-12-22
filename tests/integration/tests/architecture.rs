@@ -5,8 +5,8 @@
 //! does not stop: a first-party dependency the layer table does not allow (followed through
 //! `package =` renames and direct paths), a dependency without `workspace = true` or missing from
 //! `[workspace.dependencies]`, a member that does not inherit `unsafe_code = "forbid"`, a feature
-//! or `optional = true` dependency (only `test-control` on `core` is allowed), a package not named `askhava-<module>` (test-layer
-//! crates have fixed names; `tests/recovery` is `askhava-recovery-tests`), an `unsafe` keyword, the
+//! or `optional = true` dependency (only `test-control` on `core` is allowed), a package not named `laftly-<module>` (test-layer
+//! crates have fixed names; `tests/recovery` is `laftly-recovery-tests`), an `unsafe` keyword, the
 //! release and session mints named outside their crates, the payments adapter named outside
 //! `payments`, a route input that is not a `deny_unknown_fields` struct, and an adapter trait method
 //! that acts outside without an idempotency key (D-453, D-479, D-488, D-491).
@@ -37,10 +37,10 @@ const MINTS: [(&str, &[&str]); 4] = [
 
 /// Test-layer crates: folder under `tests/` and fixed package name (D-488).
 const TEST_CRATES: [(&str, &str); 4] = [
-    ("integration", "askhava-integration"),
-    ("security", "askhava-security"),
-    ("recovery", "askhava-recovery-tests"),
-    ("fixtures", "askhava-fixtures"),
+    ("integration", "laftly-integration"),
+    ("security", "laftly-security"),
+    ("recovery", "laftly-recovery-tests"),
+    ("fixtures", "laftly-fixtures"),
 ];
 
 /// Crates that may name the payments adapter: its home, its one user and the composition root that
@@ -220,11 +220,11 @@ fn resolve(ws: &Workspace, m: &Member, key: &str, spec: &Value) -> String {
 }
 
 /// What a member may depend on: the layer table's `calls` plus `always_allowed`; `server` every
-/// module, `core` none, test-layer crates every module, `askhava-fixtures` as a dev-dependency
+/// module, `core` none, test-layer crates every module, `laftly-fixtures` as a dev-dependency
 /// (SEC-029, D-479, D-488).
 fn allowed(ws: &Workspace, m: &Member, section: &str, name: &str) -> bool {
-    let target = name.trim_start_matches("askhava-");
-    if name == "askhava-fixtures" {
+    let target = name.trim_start_matches("laftly-");
+    if name == "laftly-fixtures" {
         return m.test_layer || section == "dev-dependencies";
     }
     let is_module = ws.layers.modules.contains(target);
@@ -271,7 +271,7 @@ fn check_dep(ws: &Workspace, m: &Member, section: &str, key: &str, spec: &Value)
             "{at}: dependency `{key}` is a rename of package `{name}`"
         ));
     }
-    if name.starts_with("askhava-") && !allowed(ws, m, section, &name) {
+    if name.starts_with("laftly-") && !allowed(ws, m, section, &name) {
         let module = &m.module;
         out.push(format!(
             "{at}: `{name}` is not a dependency the layer table allows for `{module}`"
@@ -288,7 +288,7 @@ fn check_deps(ws: &Workspace, m: &Member, out: &mut Vec<String>) {
     }
 }
 
-/// Package names: `askhava-<module>` for a module in the layer table or `server`; fixed names for the
+/// Package names: `laftly-<module>` for a module in the layer table or `server`; fixed names for the
 /// test-layer crates (D-484, D-488).
 fn check_name(ws: &Workspace, m: &Member, out: &mut Vec<String>) {
     let expected = if m.test_layer {
@@ -297,7 +297,7 @@ fn check_name(ws: &Workspace, m: &Member, out: &mut Vec<String>) {
             .find(|(dir, _)| *dir == m.module)
             .map(|(_, name)| (*name).to_string())
     } else if m.module == "server" || ws.layers.modules.contains(&m.module) {
-        Some(format!("askhava-{}", m.module))
+        Some(format!("laftly-{}", m.module))
     } else {
         None
     };
@@ -518,7 +518,7 @@ fn params(t: &[String], at: usize) -> &[String] {
     }
 }
 
-/// Identifiers and globs of the path after `askhava_adapters` (a `use` tree or a qualified name).
+/// Identifiers and globs of the path after `laftly_adapters` (a `use` tree or a qualified name).
 fn path_idents(t: &[String]) -> Vec<&str> {
     let mut depth = 0;
     let mut out = Vec::new();
@@ -598,7 +598,7 @@ fn check_payments_adapter(m: &Member, f: &Source, out: &mut Vec<String>) {
         w == "payments" || w.contains("stripe") || w == "as" || w == "*"
     };
     let hit = (0..t.len())
-        .filter(|&i| t[i] == "askhava_adapters")
+        .filter(|&i| t[i] == "laftly_adapters")
         .any(|i| path_idents(&t[i + 1..]).iter().any(names_adapter));
     if hit {
         out.push(format!(
@@ -699,9 +699,9 @@ fn td_sec_10_workspace_obeys_the_layer_table() {
 }
 
 const ROOT_MANIFEST: &str = "[workspace]\nmembers = [\"app/*\", \"tests/recovery\"]\n\n\
-[workspace.dependencies]\naskhava-core = { path = \"app/core\" }\n\
-askhava-adapters = { path = \"app/adapters\" }\naskhava-payments = { path = \"app/payments\" }\n\
-askhava-jobs = { path = \"app/jobs\" }\naskhava-picks = { path = \"app/picks\" }\nserde = \"1\"\n\n\
+[workspace.dependencies]\nlaftly-core = { path = \"app/core\" }\n\
+laftly-adapters = { path = \"app/adapters\" }\nlaftly-payments = { path = \"app/payments\" }\n\
+laftly-jobs = { path = \"app/jobs\" }\nlaftly-picks = { path = \"app/picks\" }\nserde = \"1\"\n\n\
 [workspace.lints.rust]\nunsafe_code = \"forbid\"\n";
 
 /// A planted member manifest: package name, `[dependencies]` lines, then anything after.
@@ -727,14 +727,14 @@ macro_rules! pkg {
 #[rustfmt::skip]
 const BASE: [(&str, &str); 10] = [
     ("Cargo.toml", ROOT_MANIFEST),
-    ("app/core/Cargo.toml", pkg!("askhava-core", "", "\n[features]\ntest-control = []\n")),
-    ("app/adapters/Cargo.toml", pkg!("askhava-adapters", "askhava-core = { workspace = true }")),
-    ("app/payments/Cargo.toml", pkg!("askhava-payments", "askhava-adapters = { workspace = true }")),
-    ("app/jobs/Cargo.toml", pkg!("askhava-jobs", "serde = { workspace = true }")),
-    ("app/picks/Cargo.toml", pkg!("askhava-picks", "askhava-jobs = { workspace = true }\naskhava-payments = { workspace = true }")),
-    ("tests/recovery/Cargo.toml", pkg!("askhava-recovery-tests", "")),
+    ("app/core/Cargo.toml", pkg!("laftly-core", "", "\n[features]\ntest-control = []\n")),
+    ("app/adapters/Cargo.toml", pkg!("laftly-adapters", "laftly-core = { workspace = true }")),
+    ("app/payments/Cargo.toml", pkg!("laftly-payments", "laftly-adapters = { workspace = true }")),
+    ("app/jobs/Cargo.toml", pkg!("laftly-jobs", "serde = { workspace = true }")),
+    ("app/picks/Cargo.toml", pkg!("laftly-picks", "laftly-jobs = { workspace = true }\nlaftly-payments = { workspace = true }")),
+    ("tests/recovery/Cargo.toml", pkg!("laftly-recovery-tests", "")),
     ("app/adapters/src/lib.rs", "pub trait Payments {\n    fn create_charge(&self, idempotency_key: &str);\n    fn fetch_charge(&self, id: &str);\n}\n"),
-    ("app/payments/src/lib.rs", "use askhava_adapters::api::payments::Stripe;\npub fn wire() { let _m = release_mint(); }\n"),
+    ("app/payments/src/lib.rs", "use laftly_adapters::api::payments::Stripe;\npub fn wire() { let _m = release_mint(); }\n"),
     ("app/jobs/src/routes.rs", "// release_mint, unsafe\n#[derive(Deserialize)]\n#[serde(deny_unknown_fields)]\npub struct NewJob { title: String }\nasync fn create(Form(f): Form<NewJob>) -> Json<Out> { let s = \"unsafe { ReleaseMint }\"; let r = r#\"SessionMint\"#; let c = '\\''; }\n"),
 ];
 
@@ -747,26 +747,26 @@ const FORBID_OFF: &str =
 /// must give, each a substring of one finding and nothing more (TD-SEC-10, TD-FEE-16, TD-SEC-03).
 #[rustfmt::skip]
 const CASES: [(&str, &str, &str, &[&str]); 24] = [
-    ("upward", JOBS, pkg!("askhava-jobs", "askhava-picks = { workspace = true }"), &["app/jobs: `askhava-picks` is not a dependency the layer table allows for `jobs`"]),
-    ("rename", JOBS, pkg!("askhava-jobs", "pk = { workspace = true, package = \"askhava-picks\" }"), &["`pk` is a rename of package `askhava-picks`", "allows for `jobs`"]),
-    ("path", JOBS, pkg!("askhava-jobs", "pk = { path = \"../picks\" }"), &["`pk` lacks `workspace = true`", "`pk` is a rename", "allows for `jobs`"]),
-    ("not_workspace", JOBS, pkg!("askhava-jobs", "serde = \"1\""), &["app/jobs: dependency `serde` lacks `workspace = true`"]),
-    ("unlisted", JOBS, pkg!("askhava-jobs", "regex = { workspace = true }"), &["app/jobs: dependency `regex` is not in [workspace.dependencies]"]),
-    ("core_upward", "app/core/Cargo.toml", pkg!("askhava-core", "askhava-adapters = { workspace = true }"), &["app/core: `askhava-adapters` is not a dependency the layer table allows for `core`"]),
-    ("no_lints", JOBS, "[package]\nname = \"askhava-jobs\"\n", &["app/jobs: unsafe_code = \"forbid\" not inherited"]),
+    ("upward", JOBS, pkg!("laftly-jobs", "laftly-picks = { workspace = true }"), &["app/jobs: `laftly-picks` is not a dependency the layer table allows for `jobs`"]),
+    ("rename", JOBS, pkg!("laftly-jobs", "pk = { workspace = true, package = \"laftly-picks\" }"), &["`pk` is a rename of package `laftly-picks`", "allows for `jobs`"]),
+    ("path", JOBS, pkg!("laftly-jobs", "pk = { path = \"../picks\" }"), &["`pk` lacks `workspace = true`", "`pk` is a rename", "allows for `jobs`"]),
+    ("not_workspace", JOBS, pkg!("laftly-jobs", "serde = \"1\""), &["app/jobs: dependency `serde` lacks `workspace = true`"]),
+    ("unlisted", JOBS, pkg!("laftly-jobs", "regex = { workspace = true }"), &["app/jobs: dependency `regex` is not in [workspace.dependencies]"]),
+    ("core_upward", "app/core/Cargo.toml", pkg!("laftly-core", "laftly-adapters = { workspace = true }"), &["app/core: `laftly-adapters` is not a dependency the layer table allows for `core`"]),
+    ("no_lints", JOBS, "[package]\nname = \"laftly-jobs\"\n", &["app/jobs: unsafe_code = \"forbid\" not inherited"]),
     ("forbid_off", "Cargo.toml", FORBID_OFF, &["app/core: unsafe_code = \"forbid\" not inherited"]),
-    ("feature", JOBS, pkg!("askhava-jobs", "", "\n[features]\ntesting = []\n"), &["app/jobs: feature `testing` is not allowed"]),
-    ("optional_dep", JOBS, pkg!("askhava-jobs", "serde = { workspace = true, optional = true }"), &["app/jobs: optional dependency `serde` is a feature"]),
-    ("bad_name", "app/picks/Cargo.toml", pkg!("picks", ""), &["app/picks: package must be named `askhava-picks`"]),
-    ("recovery_name", "tests/recovery/Cargo.toml", pkg!("askhava-recovery", ""), &["tests/recovery: package must be named `askhava-recovery-tests`"]),
-    ("unknown_module", "app/billing/Cargo.toml", pkg!("askhava-billing", ""), &["app/billing: not a module in kit/layers.json"]),
+    ("feature", JOBS, pkg!("laftly-jobs", "", "\n[features]\ntesting = []\n"), &["app/jobs: feature `testing` is not allowed"]),
+    ("optional_dep", JOBS, pkg!("laftly-jobs", "serde = { workspace = true, optional = true }"), &["app/jobs: optional dependency `serde` is a feature"]),
+    ("bad_name", "app/picks/Cargo.toml", pkg!("picks", ""), &["app/picks: package must be named `laftly-picks`"]),
+    ("recovery_name", "tests/recovery/Cargo.toml", pkg!("laftly-recovery", ""), &["tests/recovery: package must be named `laftly-recovery-tests`"]),
+    ("unknown_module", "app/billing/Cargo.toml", pkg!("laftly-billing", ""), &["app/billing: not a module in kit/layers.json"]),
     ("unsafe", JOBS_SRC, "fn f() { unsafe { } }\n", &["app/jobs/src/lib.rs: `unsafe` is forbidden"]),
-    ("release_mint", JOBS_SRC, "fn f() { let _m = askhava_privacy::api::release_mint(); }\n", &["app/jobs/src/lib.rs: `release_mint` named outside"]),
+    ("release_mint", JOBS_SRC, "fn f() { let _m = laftly_privacy::api::release_mint(); }\n", &["app/jobs/src/lib.rs: `release_mint` named outside"]),
     ("session_mint", "tests/recovery/tests/drill.rs", "fn f(m: SessionMint) {}\n", &["tests/recovery/tests/drill.rs: `SessionMint` named outside"]),
-    ("payments_adapter", JOBS_SRC, "use askhava_adapters::api::{sms, payments::Charge};\n", &["app/jobs/src/lib.rs: imports the payments adapter"]),
-    ("stripe_adapter", "app/picks/src/lib.rs", "fn f(c: askhava_adapters::api::StripeClient) {}\n", &["app/picks/src/lib.rs: imports the payments adapter"]),
-    ("alias_adapter", JOBS_SRC, "use askhava_adapters as ad;\n", &["app/jobs/src/lib.rs: imports the payments adapter"]),
-    ("glob_adapter", JOBS_SRC, "use askhava_adapters::api::*;\n", &["app/jobs/src/lib.rs: imports the payments adapter"]),
+    ("payments_adapter", JOBS_SRC, "use laftly_adapters::api::{sms, payments::Charge};\n", &["app/jobs/src/lib.rs: imports the payments adapter"]),
+    ("stripe_adapter", "app/picks/src/lib.rs", "fn f(c: laftly_adapters::api::StripeClient) {}\n", &["app/picks/src/lib.rs: imports the payments adapter"]),
+    ("alias_adapter", JOBS_SRC, "use laftly_adapters as ad;\n", &["app/jobs/src/lib.rs: imports the payments adapter"]),
+    ("glob_adapter", JOBS_SRC, "use laftly_adapters::api::*;\n", &["app/jobs/src/lib.rs: imports the payments adapter"]),
     ("loose_input", JOBS_SRC, "#[derive(Deserialize)]\npub struct Loose { a: u8 }\nasync fn h(Form(f): Form<Loose>) {}\n", &["app/jobs/src/lib.rs: route input `Loose` is not a deny_unknown_fields struct"]),
     ("map_input", JOBS_SRC, "async fn h(Query(q): Query<HashMap<String, String>>) {}\n", &["app/jobs/src/lib.rs: route input `HashMap`"]),
     ("no_idempotency", "app/adapters/src/sms.rs", "pub trait Sms {\n    async fn send_text(&self, to: &str);\n}\n", &["app/adapters/src/sms.rs: adapter method `send_text` takes no idempotency key"]),

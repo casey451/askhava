@@ -591,10 +591,10 @@ pub fn scrub(raw: &str, known: &Known<'_>, memory: &mut NameMemory) -> ScrubbedT
 }
 
 /// Every invisible formatting character, `core`'s one list (D-7425); `messaging` reads it too.
-pub use askhava_core::api::is_invisible as is_format;
+pub use laftly_core::api::is_invisible as is_format;
 /// NFKC, invisible characters dropped, every script's digits as ASCII, curly apostrophes
 /// straight, every dash and the minus sign as `-` ("12–34" is a code, AI-020, D-6166) and the
-/// ideographic full stop as `.`: `core`'s one normalization (`askhava_core::api::unify_text`),
+/// ideographic full stop as `.`: `core`'s one normalization (`laftly_core::api::unify_text`),
 /// which every text screen reads through, so the scrubber, [`crate::models::phone_shaped`] and
 /// the AI, business and quote screens never disagree on a spelling (D-7425). So "৯২৮" reads
 /// "928", "928‒555" and "12―34" are one run, and a joiner or selector inside a word leaves it
@@ -603,7 +603,7 @@ pub use askhava_core::api::is_invisible as is_format;
 /// Before D-7425 its own short lists missed Bengali or Thai digits, a figure dash and a combining
 /// grapheme joiner (Hermes L-0886, L-0887, L-2601); `phone_shaped`'s joiners are dashes (D-6388).
 pub(crate) fn normalize(raw: &str) -> String {
-    askhava_core::api::unify_text(raw)
+    laftly_core::api::unify_text(raw)
 }
 
 /// The whitespace-split words of `text`, each noting whether a line break follows it (D-6090).

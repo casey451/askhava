@@ -12,18 +12,18 @@
 
 use std::sync::Mutex;
 
-use askhava_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
-use askhava_payments::api::{
+use hmac::{Hmac, KeyInit, Mac};
+use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
+use laftly_payments::api::{
     DisputeOpened, OwnerSubmission, RefundOutcome, StripeRefund, record_dispute,
 };
-use askhava_portals::api::{
+use laftly_portals::api::{
     CookieJar, EvidenceForm, OWNER_EVIDENCE_ACTION, OWNER_REFUND_ACTION, OWNER_REFUND_AUDIT_ALERT,
     OwnerAuth, OwnerPrincipal, OwnerToolError, ReviewNotice, SecondFactor, bootstrap_owner,
     owner_audit_log_page, owner_dispute_evidence, owner_principal, owner_refund, owner_refund_page,
     owner_sign_in,
 };
-use hmac::{Hmac, KeyInit, Mac};
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sha1::Sha1;
 use sqlx::types::Uuid;
@@ -104,7 +104,7 @@ async fn signed_in(db: &mut PgConnection) -> CookieJar {
         .await
         .expect("secret");
     let code = totp_code(&secret, at(0));
-    let auth = OwnerAuth::new("askhava.test", "https://askhava.test").expect("relying party");
+    let auth = OwnerAuth::new("laftly.test", "https://laftly.test").expect("relying party");
     let factor = (PASSWORD, SecondFactor::Totp(&code));
     owner_sign_in(db, CookieJar::new(), factor, &auth, at(0))
         .await
@@ -194,7 +194,7 @@ async fn state(pool: &PgPool, id: &str) -> (Option<i64>, Option<String>, bool) {
 
 /// TD-FEE-14 (FEE-026, SEC-006, SEC-043): a stale factor refunds nothing; a replayed owner press
 /// gives one Stripe refund, one ledger row and one owner audit row about the pick.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_14_a_replayed_owner_refund_gives_one_refund(pool: PgPool) {
     let (pick, _) = charged(&pool, "R").await;
     let stripe = FakeStripe::default();
@@ -240,7 +240,7 @@ async fn one_connection(pool: &PgPool) -> PgPool {
 
 /// L-0473, FEE-026: concurrent presses must complete with just one pool slot.
 /// Either press can win the claim, but only one can send or book the refund.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn concurrent_refund_presses_share_one_connection(pool: PgPool) {
     let (pick, intent) = charged(&pool, "S").await;
     let stripe = FakeStripe::default();
@@ -302,7 +302,7 @@ async fn written(pool: &PgPool, pick: Uuid) -> (i64, i64, i64) {
 /// L-0472 (SEC-006, FEE-026): a failed audit write after the refund went through answers the
 /// refund, with one alert; once the audit write works again a second press writes the row and
 /// refunds nothing more.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_lost_audit_row_never_hides_a_refund_that_went_through(pool: PgPool) {
     let (pick, _) = charged(&pool, "A").await;
     break_refund_audit(&pool).await;
@@ -344,7 +344,7 @@ async fn step_up(db: &mut PgConnection, t: i64) {
 
 /// TD-FEE-14 (FEE-026): a disputed charge's review step offers no refund, and an owner press is
 /// `Blocked`: nothing goes to Stripe and no refund row is booked.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_14_a_disputed_charge_refund_is_blocked(pool: PgPool) {
     let (pick, intent) = charged(&pool, "D").await;
     open(&pool, "dp_FakeT205D", &intent).await;
@@ -389,7 +389,7 @@ async fn press(pool: &PgPool, jar: &CookieJar, pick: Uuid, dispute: &str) -> Own
 /// nothing; P's own records once with one owner
 /// audit row about P and one countering fee, and a replay writes neither again. The audit log
 /// viewer shows the row with its owner actor.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_74_the_evidence_press_is_scoped_to_its_pick(pool: PgPool) {
     let ((p, p_intent), (q, q_intent)) = (charged(&pool, "P").await, charged(&pool, "Q").await);
     open(&pool, "dp_FakeT205P", &p_intent).await;

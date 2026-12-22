@@ -1,12 +1,12 @@
-# Production image for Ask Hava: one image, two commands (web and worker).
+# Production image for Laftly: one image, two commands (web and worker).
 # SEC-021, SEC-045: every base image is pinned by digest; Dependabot's `docker`
 # ecosystem proposes new digests. There is deliberately no `# syntax=` line
-# (it would pull another image, D-491). Web: `askhava-server` (the default).
+# (it would pull another image, D-491). Web: `laftly-server` (the default).
 # Worker: start the same image with the entrypoint `worker`. Never enable
 # `test-control` here (SEC-035). Running the worker needs the entrypoint override.
 # The `browser` stage compiles the small browser scripts (`app/<crate>/static/*.ts`, `tsc --strict`
 # through `npm run build`, D-453) and the runtime keeps only the `.js`, under
-# /srv/askhava/static/<crate>/, the `/static/<crate>/` paths the templates load (T173, D-1281).
+# /srv/laftly/static/<crate>/, the `/static/<crate>/` paths the templates load (T173, D-1281).
 # Node, npm and node_modules never reach the runtime image.
 
 FROM node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS browser
@@ -35,10 +35,10 @@ FROM chef AS builder
 # SQLx must never reach for a database during the build (offline query data).
 ENV SQLX_OFFLINE=true
 COPY --from=planner /app/recipe.json recipe.json
-RUN cargo chef cook --release --locked --recipe-path recipe.json -p askhava-server
+RUN cargo chef cook --release --locked --recipe-path recipe.json -p laftly-server
 COPY . .
-RUN cargo build --release --locked -p askhava-server --bins \
-    && cp target/release/server /usr/local/bin/askhava-server \
+RUN cargo build --release --locked -p laftly-server --bins \
+    && cp target/release/server /usr/local/bin/laftly-server \
     && cp target/release/worker /usr/local/bin/worker
 
 # PostgreSQL 16's client tools (pg_dump, pg_restore, psql) for the nightly export (T109, OPS-013,
@@ -62,12 +62,12 @@ RUN apt-get update \
     && apt-get update \
     && apt-get install -y --no-install-recommends postgresql-client-16 \
     && rm -rf /var/lib/apt/lists/* \
-    && useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin askhava
+    && useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin laftly
 # The export's path helper takes the first PostgreSQL 16 binary on PATH (D-4708); /usr/bin/pg_dump is
 # Debian's pg_wrapper, so PostgreSQL 16's own folder comes first.
 ENV PATH="/usr/lib/postgresql/16/bin:${PATH}"
-COPY --from=builder /usr/local/bin/askhava-server /usr/local/bin/askhava-server
+COPY --from=builder /usr/local/bin/laftly-server /usr/local/bin/laftly-server
 COPY --from=builder /usr/local/bin/worker /usr/local/bin/worker
-COPY --from=browser /out/static /srv/askhava/static
+COPY --from=browser /out/static /srv/laftly/static
 USER 10001
-ENTRYPOINT ["askhava-server"]
+ENTRYPOINT ["laftly-server"]

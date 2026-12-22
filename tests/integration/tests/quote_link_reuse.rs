@@ -8,22 +8,22 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use askhava_core::api::{IdSecret, LinkToken, ManualClock, brand};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
-    JobStart, JobText, JobTextKeys, JobTextStep, Opened, TextIn, begin_job, job_text_step,
-    receive_text,
-};
-use askhava_jobs::api::quote_token::{TokenError, issue, live_or_issue, resolve, revoke};
-use askhava_jobs::api::{JobStatus, create, current, move_to};
-use askhava_ops::api::Actor;
-use askhava_portals::api::quote_page_routes;
-use askhava_privacy::api::{NewContact, Vault, store_contact};
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::{IdSecret, LinkToken, ManualClock, brand};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
+    JobStart, JobText, JobTextKeys, JobTextStep, Opened, TextIn, begin_job, job_text_step,
+    receive_text,
+};
+use laftly_jobs::api::quote_token::{TokenError, issue, live_or_issue, resolve, revoke};
+use laftly_jobs::api::{JobStatus, create, current, move_to};
+use laftly_ops::api::Actor;
+use laftly_portals::api::quote_page_routes;
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -73,7 +73,7 @@ async fn counts(db: &mut PgConnection, job: Uuid) -> (i64, i64) {
 /// What `GET /q/<token>` answers at `now`.
 async fn opens(pool: &PgPool, token: &LinkToken, now: Timestamp) -> StatusCode {
     let request = Request::get(format!("/q/{}", token.as_str()))
-        .header(header::HOST, "askhava.test")
+        .header(header::HOST, "laftly.test")
         .body(Body::empty())
         .expect("request");
     quote_page_routes(pool.clone(), Arc::new(ManualClock::new(now)) as _)
@@ -84,7 +84,7 @@ async fn opens(pool: &PgPool, token: &LinkToken, now: Timestamp) -> StatusCode {
 }
 
 /// SEC-037, PICK-010: a second message gets the first one's token, writing nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_second_message_carries_the_same_link(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let job = new_job(&mut db).await;
@@ -98,7 +98,7 @@ async fn a_second_message_carries_the_same_link(pool: PgPool) {
 
 /// SEC-037, TD-SEC-16: a link shut off or replaced on purpose stays dead; the next message
 /// carries a new one after a revoke, and the replacement after an explicit issue.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_link_shut_off_on_purpose_never_comes_back(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let job = new_job(&mut db).await;
@@ -116,7 +116,7 @@ async fn a_link_shut_off_on_purpose_never_comes_back(pool: PgPool) {
 
 /// SEC-037: after an `ID_SECRET` change, under a new version or the same one, the next message
 /// issues a token under the new key and revokes the old row; later messages reuse the new one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_changed_secret_replaces_the_link_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     for version in [1, 2] {
@@ -160,7 +160,7 @@ async fn until_blocked(pool: &PgPool) {
 
 /// SEC-037: two first messages at once; the one that loses the one-live-token race returns the
 /// winner's token instead of failing, and issues its own when the winner rolls back.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_loser_of_a_first_issue_race_shares_the_winners_link(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     for commits in [true, false] {
@@ -183,7 +183,7 @@ async fn the_loser_of_a_first_issue_race_shares_the_winners_link(pool: PgPool) {
 
 /// SEC-037: a message that waited while another session replaced the live row returns that
 /// replacement; it never revokes it. Once for an explicit issue, once for a changed secret.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_message_waiting_on_a_replacement_never_revokes_it(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     for key in [secret(), rotated(2)] {
@@ -206,7 +206,7 @@ async fn a_message_waiting_on_a_replacement_never_revokes_it(pool: PgPool) {
 }
 
 /// SEC-037: a message that waited on a revoke carries a new link, never the revoked one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_message_waiting_on_a_revoke_gets_a_new_link(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let job = new_job(&mut db).await;
@@ -224,7 +224,7 @@ async fn a_message_waiting_on_a_revoke_gets_a_new_link(pool: PgPool) {
 
 /// PICK-011: a message sent after the job closed carries the same link and doesn't extend it: it
 /// opens until 30 days after the close.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_closed_jobs_link_still_ends_30_days_after_the_close(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let job = new_job(&mut db).await;
@@ -246,7 +246,7 @@ async fn a_closed_jobs_link_still_ends_30_days_after_the_close(pool: PgPool) {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x54), &key(0x64), &url).expect("vault")
 }
 
@@ -331,7 +331,7 @@ async fn sent_link(
 
 /// SEC-037, PICK-010, TXT-016, TXT-042: the link in her first-quote text still opens her page
 /// after the all-quotes-in text goes, and both texts carry the same link.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn her_first_link_still_opens_after_the_next_text(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let job = quotes_ready(&mut db).await;

@@ -1,4 +1,4 @@
-//! Leaving Ask Hava and the optional reason on a fresh database (TD-BIZ-32's leaving and reason
+//! Leaving Laftly and the optional reason on a fresh database (TD-BIZ-32's leaving and reason
 //! cases; BIZ-051, BIZ-054; D-446, D-463, D-491). Fake IDs, card IDs and wording only.
 //!
 //! A signed-in owner's business has a waiting pick on job A (her backup is quote 3), a waiting
@@ -14,23 +14,23 @@
 use std::path::Path;
 use std::sync::Mutex;
 
-use askhava_adapters::api::AdapterError;
-use askhava_businesses::api::{
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::AdapterError;
+use laftly_businesses::api::{
     Acting, LeaveReason, ReasonAnswer, add_owner, create, pause_self, reason_asked,
     record_session_step_up,
 };
-use askhava_core::api::Guarded;
-use askhava_jobs::api::{JobStatus, current, move_to, record_job_facts};
-use askhava_ops::api::Actor;
-use askhava_payments::api::{BusinessId, SavedCard, save_card, saved_card_of};
-use askhava_picks::api::{Backup, PagePick, bind_backup, choose_backup, page_pick};
-use askhava_portals::api::{
+use laftly_core::api::Guarded;
+use laftly_jobs::api::{JobStatus, current, move_to, record_job_facts};
+use laftly_ops::api::Actor;
+use laftly_payments::api::{BusinessId, SavedCard, save_card, saved_card_of};
+use laftly_picks::api::{Backup, PagePick, bind_backup, choose_backup, page_pick};
+use laftly_portals::api::{
     BUSINESS_SESSION_LIFE, BusinessPrincipal, CardDetach, CookieJar, DETACH_KIND, LeaveError,
     LeaveScreen, Realm, business_principal, leave, leave_page, pause_reason, run_card_detach,
     start_session,
 };
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -83,10 +83,10 @@ async fn count(db: &mut PgConnection, sql: &'static str, id: Uuid) -> i64 {
 
 /// A job in Quotes ready with confirmed quotes 1 (`first`'s), 2 and 3.
 async fn quoted(db: &mut PgConnection, first: Uuid) -> Uuid {
-    let job = askhava_jobs::api::create(db, at(0), false, Actor::System)
+    let job = laftly_jobs::api::create(db, at(0), false, Actor::System)
         .await
         .expect("job");
-    askhava_catalog::api::load_embedded(db)
+    laftly_catalog::api::load_embedded(db)
         .await
         .expect("catalog");
     let types = ["leak repair".to_owned()];
@@ -278,7 +278,7 @@ async fn detach_tasks(db: &mut PgConnection) -> Vec<serde_json::Value> {
 
 /// L-0213: after the request vanishes between cards, the worker skips the finished card,
 /// detaches the other and does nothing on replay. The local departure stays committed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn interrupted_leave_recovers_only_the_outstanding_card(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (who, jar, principal) = signed_in(&mut db, 0x228d1).await;
@@ -328,7 +328,7 @@ async fn interrupted_leave_recovers_only_the_outstanding_card(pool: PgPool) {
 /// withdraws every quote (past Confirm too), moves the waiting picks, removes the cards, ends
 /// sessions and links, and keeps the ledger; another business's card, session and link stay; a
 /// second leave changes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_32_leaving_withdraws_moves_removes_and_ends(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (who, jar, principal) = signed_in(&mut db, 0x228d1).await;
@@ -473,7 +473,7 @@ fn td_biz_32_the_reason_is_optional_with_busy_first() {
 /// TD-BIZ-32 (BIZ-054): only the business's own pause asks, only after more than 14 days, once (a
 /// pause for complaints never asks); the answer changes no status or pause, a later leave keeps
 /// it, and no code but this task's reads it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_32_a_long_pause_asks_once_and_changes_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (who, _, principal) = signed_in(&mut db, 0x228d1).await;
@@ -566,7 +566,7 @@ fn files_naming(dir: &Path, word: &str) -> Vec<String> {
 
 /// L-2922: a sent card for a business without a quote yet.
 async fn sent_card(db: &mut PgConnection, business: Uuid) -> Uuid {
-    let job = askhava_jobs::api::create(db, at(0), false, Actor::System)
+    let job = laftly_jobs::api::create(db, at(0), false, Actor::System)
         .await
         .expect("create");
     let open = (JobStatus::Intake, JobStatus::Open);
@@ -587,8 +587,8 @@ async fn sent_card(db: &mut PgConnection, business: Uuid) -> Uuid {
     job
 }
 
-fn first_price() -> askhava_quotes::api::Quote {
-    use askhava_quotes::api::{Format, Price, QuoteForm, QuoteRules, parse_quote};
+fn first_price() -> laftly_quotes::api::Quote {
+    use laftly_quotes::api::{Format, Price, QuoteForm, QuoteRules, parse_quote};
     let form = QuoteForm {
         price: Price::Firm(32_500),
         notes: "Parts included.".to_owned(),
@@ -599,7 +599,7 @@ fn first_price() -> askhava_quotes::api::Quote {
     let rules = QuoteRules {
         format: Format::Firm,
         construction_type: false,
-        license: askhava_licensing::api::LicenseKind::None,
+        license: laftly_licensing::api::LicenseKind::None,
         handyman: false,
         certified: false,
     };
@@ -633,9 +633,9 @@ async fn overlap<T>(
 }
 
 /// BIZ-051, L-2922: departure must enumerate the just-committed first quote.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn first_quote_before_departure_is_withdrawn(pool: PgPool) {
-    use askhava_quotes::api::{Submitted, submit_quote};
+    use laftly_quotes::api::{Submitted, submit_quote};
     let mut db = pool.acquire().await.expect("db");
     let (who, _, owner) = signed_in(&mut db, 0x2922).await;
     record_session_step_up(&mut db, who, owner.session(), at(10))
@@ -665,9 +665,9 @@ async fn first_quote_before_departure_is_withdrawn(pool: PgPool) {
 
 /// BIZ-051, L-2922: after enumeration a waiting schedule save cannot create
 /// a quote. This portal fixture has no saved cards to detach.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn departure_before_first_quote_refuses_the_save(pool: PgPool) {
-    use askhava_quotes::api::{Saved, Submitted, save_quote};
+    use laftly_quotes::api::{Saved, Submitted, save_quote};
     let mut db = pool.acquire().await.expect("db");
     let (who, _, owner) = signed_in(&mut db, 0x2923).await;
     record_session_step_up(&mut db, who, owner.session(), at(10))
@@ -689,7 +689,7 @@ async fn departure_before_first_quote_refuses_the_save(pool: PgPool) {
 
 /// BIZ-051, SEC-038, L-0212: a failed freshness read cannot tell the owner
 /// to verify again. Roll back the simulated outage before checking state.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn leave_step_up_read_failure_is_a_database_error(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (who, jar, principal) = signed_in(&mut db, 0x212).await;
@@ -741,7 +741,7 @@ async fn commit_when_waiting(mut tx: sqlx::Transaction<'_, sqlx::Postgres>, wait
 
 /// L-0281: a waiting pick on the later job must not move its lock ahead
 /// of the earlier quoted job during departure.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn departure_locks_quoted_jobs_in_order_before_ending_picks(pool: PgPool) {
     let mut db = pool.acquire().await.expect("departure");
     let (who, _, principal) = signed_in(&mut db, 0x281).await;
@@ -788,9 +788,9 @@ async fn departure_locks_quoted_jobs_in_order_before_ending_picks(pool: PgPool) 
 
 /// BIZ-054, L-0701: the first writer on the business row determines whether
 /// the pause is still eligible when its one answer is recorded.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pause_answer_serializes_with_resume(pool: PgPool) {
-    use askhava_businesses::api::{AccountStatus, resume_self};
+    use laftly_businesses::api::{AccountStatus, resume_self};
 
     let mut db = pool.acquire().await.expect("connection");
     let waiter = sqlx::query_scalar("SELECT pg_backend_pid()")
@@ -855,9 +855,9 @@ async fn release_both(mut gate: sqlx::Transaction<'_, sqlx::Postgres>, writers: 
 
 /// L-0215, BIZ-051: simultaneous clicks after the pause question was already
 /// answered give one removal and one repeat, with one detach per card.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn concurrent_leave_reports_already_left(pool: PgPool) {
-    use askhava_businesses::api::{AskedBy, record_reason};
+    use laftly_businesses::api::{AskedBy, record_reason};
 
     let mut a = pool.acquire().await.expect("first");
     let mut b = pool.acquire().await.expect("second");
@@ -900,9 +900,9 @@ async fn concurrent_leave_reports_already_left(pool: PgPool) {
 }
 
 /// L-0215: a pause can win the same status race without removing the account.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn concurrent_leave_does_not_report_a_pause_as_removal(pool: PgPool) {
-    use askhava_businesses::api::AccountStatus;
+    use laftly_businesses::api::AccountStatus;
 
     let mut db = pool.acquire().await.expect("connection");
     let (who, _, principal) = signed_in(&mut db, 0x215a).await;
@@ -927,9 +927,9 @@ async fn concurrent_leave_does_not_report_a_pause_as_removal(pool: PgPool) {
 
 /// TD-BIZ-32 (BIZ-051, BIZ-054, L-2790): optional feedback cannot block departure.
 /// Strip NUL before trimming and counting the characters kept beside "Something else".
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_32_nul_in_optional_feedback_does_not_block_leaving(pool: PgPool) {
-    use askhava_businesses::api::OTHER_MAX;
+    use laftly_businesses::api::OTHER_MAX;
 
     let mut db = pool.acquire().await.expect("db");
     let stripe = FakeDetach::default();

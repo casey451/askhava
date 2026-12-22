@@ -10,19 +10,19 @@
 
 use std::path::PathBuf;
 
-use askhava_adapters::api::LicenseLists;
-use askhava_businesses::api::{
+use jiff::Timestamp;
+use jiff::civil::date;
+use laftly_adapters::api::LicenseLists;
+use laftly_businesses::api::{
     ContactKind, Flag, SignupRecord, create, save_business_name, signup_record,
 };
-use askhava_core::api::{MIGRATOR, Settings};
-use askhava_integration::log_capture::{self, Capture};
-use askhava_integration::set_app_role;
-use askhava_licensing::api::{
+use laftly_core::api::{MIGRATOR, Settings};
+use laftly_integration::log_capture::{self, Capture};
+use laftly_integration::set_app_role;
+use laftly_licensing::api::{
     RECORD_HEADER, RECORD_UNREADABLE_ALERT, RecordList, RecordRead, check_license,
     city_match_number, import_city_list, import_roc_list, names_agree, read_own_record,
 };
-use jiff::Timestamp;
-use jiff::civil::date;
 use secrecy::ExposeSecret;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -65,7 +65,7 @@ struct Fixtures(PathBuf);
 
 impl Fixtures {
     fn new() -> Self {
-        let dir = std::env::temp_dir().join(format!("askhava-records-{}", Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("laftly-records-{}", Uuid::new_v4()));
         for list in ["roc", "city"] {
             std::fs::create_dir_all(dir.join("record").join(list)).expect("fixture dir");
         }
@@ -121,7 +121,7 @@ fn now() -> Timestamp {
 
 async fn app(pool: &PgPool) -> sqlx::pool::PoolConnection<sqlx::Postgres> {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     conn
 }
 
@@ -391,7 +391,7 @@ async fn business(conn: &mut PgConnection, trades: &[&str], name: Option<&str>) 
 
 async fn catalog_and_lists(pool: &PgPool) -> sqlx::pool::PoolConnection<sqlx::Postgres> {
     let mut admin = pool.acquire().await.expect("connection");
-    askhava_catalog::api::load_embedded(&mut admin)
+    laftly_catalog::api::load_embedded(&mut admin)
         .await
         .expect("catalog");
     let mut conn = app(pool).await;
@@ -545,20 +545,20 @@ async fn td_lic_30_landline_record_shows_the_landline(pool: PgPool) {
     );
 }
 
-/// TD-LIC-30 (D-493, D-2954): the settings parser accepts `ASKHAVA_LICENSE_BASE_URL`; absent in
+/// TD-LIC-30 (D-493, D-2954): the settings parser accepts `LAFTLY_LICENSE_BASE_URL`; absent in
 /// `ci`, no source is built and every read is `Unreadable`.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_lic_30_setting_accepted_and_absent_reads_unreadable(pool: PgPool) {
     let pairs = |extra: Option<&str>| {
         let mut p = vec![
-            ("ASKHAVA_APP_ENV".to_owned(), "ci".to_owned()),
+            ("LAFTLY_APP_ENV".to_owned(), "ci".to_owned()),
             (
-                "ASKHAVA_DATABASE_URL".to_owned(),
+                "LAFTLY_DATABASE_URL".to_owned(),
                 "postgres://fake@localhost/fake".to_owned(),
             ),
         ];
         if let Some(url) = extra {
-            p.push(("ASKHAVA_LICENSE_BASE_URL".to_owned(), url.to_owned()));
+            p.push(("LAFTLY_LICENSE_BASE_URL".to_owned(), url.to_owned()));
         }
         p
     };
@@ -640,21 +640,21 @@ struct ObservedSource {
     called: std::sync::atomic::AtomicBool,
 }
 
-impl askhava_adapters::api::LicenseRecords for ObservedSource {
+impl laftly_adapters::api::LicenseRecords for ObservedSource {
     async fn lookup_record(
         &self,
         list: &str,
         number: &str,
-    ) -> Result<Vec<u8>, askhava_adapters::api::AdapterError> {
+    ) -> Result<Vec<u8>, laftly_adapters::api::AdapterError> {
         self.called.store(true, std::sync::atomic::Ordering::SeqCst);
-        askhava_adapters::api::LicenseRecords::lookup_record(&self.source, list, number).await
+        laftly_adapters::api::LicenseRecords::lookup_record(&self.source, list, number).await
     }
 }
 
 /// L-1423: neither a missing record nor a failed source may mask a missing sign-up.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn bound_license_without_signup_never_reads_the_record(pool: PgPool) {
-    use askhava_businesses::api::BusinessesError;
+    use laftly_businesses::api::BusinessesError;
 
     let fixtures = Fixtures::new();
     let mut conn = catalog_and_lists(&pool).await;

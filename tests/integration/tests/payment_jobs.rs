@@ -2,7 +2,7 @@
 //! `payments` jobs run in the production worker registry against PostgreSQL and the stand-in
 //! Stripe (`python3 -m stand_ins.server`, started per test on a free port).
 //!
-//! The registry is `askhava_server::worker_registry` itself: from dev settings without a Stripe
+//! The registry is `laftly_server::worker_registry` itself: from dev settings without a Stripe
 //! key (every payments kind is registered and a run ends done), and for the money cases from dev
 //! settings holding the Stripe settings that name the stand-in, so its own `stripe_client` hands
 //! `payment_jobs::register` the client (D-3624). The composition root is compiled in place as
@@ -22,21 +22,21 @@ use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 
-use askhava_adapters::api::{
-    AdapterError, Charge, Delivery, IdempotencyKey, PaymentIntent, PaymentsAdapter, TwilioConfig,
-    WebhookVendor, verify_webhook,
-};
-use askhava_core::api::{Clock, Lease, ManualClock, NewTask, Registry, Settings, WorkerId, claim};
-use askhava_payments::api::{
-    CHECK_KIND, LATE_SUCCESS_ALERT, REFUND_CHECK_KIND, ReleaseError, StripeAccount, TIMER_KIND,
-    VerifiedStripeEvent, paid_release,
-};
-use askhava_picks::api::{ConfirmSettings, Released};
-use askhava_privacy::api::Vault;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{
+    AdapterError, Charge, Delivery, IdempotencyKey, PaymentIntent, PaymentsAdapter, TwilioConfig,
+    WebhookVendor, verify_webhook,
+};
+use laftly_core::api::{Clock, Lease, ManualClock, NewTask, Registry, Settings, WorkerId, claim};
+use laftly_payments::api::{
+    CHECK_KIND, LATE_SUCCESS_ALERT, REFUND_CHECK_KIND, ReleaseError, StripeAccount, TIMER_KIND,
+    VerifiedStripeEvent, paid_release,
+};
+use laftly_picks::api::{ConfirmSettings, Released};
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sha2::Sha256;
@@ -107,10 +107,10 @@ fn client(base: &str) -> release_sink::StripeHooks {
 fn stripe_pairs(base: &str) -> Vec<(String, String)> {
     let key = |b: u8| format!("1:{}", STANDARD.encode([b; 32]));
     let stripe = [
-        ("ASKHAVA_STRIPE_WEBHOOK_SECRET", HOOK_SECRET.to_owned()),
-        ("ASKHAVA_STRIPE_SECRET_KEY", "sk_test_fake".to_owned()),
-        ("ASKHAVA_STRIPE_BASE_URL", base.to_owned()),
-        ("ASKHAVA_STRIPE_ACCOUNT_ID", "acct_testfake".to_owned()),
+        ("LAFTLY_STRIPE_WEBHOOK_SECRET", HOOK_SECRET.to_owned()),
+        ("LAFTLY_STRIPE_SECRET_KEY", "sk_test_fake".to_owned()),
+        ("LAFTLY_STRIPE_BASE_URL", base.to_owned()),
+        ("LAFTLY_STRIPE_ACCOUNT_ID", "acct_testfake".to_owned()),
         ("VAULT_KEY", key(0x59)),
         ("VAULT_INDEX_KEY", key(0x69)),
     ];
@@ -151,16 +151,16 @@ fn registry(clock: Arc<dyn Clock>, stripe: Option<&str>) -> Registry {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("t433-{}", Uuid::new_v4()));
     std::fs::create_dir_all(&dir).expect("storage dir");
     let base = [
-        ("ASKHAVA_APP_ENV", "dev".to_owned()),
+        ("LAFTLY_APP_ENV", "dev".to_owned()),
         (
-            "ASKHAVA_DATABASE_URL",
+            "LAFTLY_DATABASE_URL",
             "postgres://fake@localhost/fake".into(),
         ),
         (
-            "ASKHAVA_STORAGE_BASE_URL",
+            "LAFTLY_STORAGE_BASE_URL",
             format!("file://{}", dir.display()),
         ),
-        ("ASKHAVA_ID_SECRET", ID_SECRET.into()),
+        ("LAFTLY_ID_SECRET", ID_SECRET.into()),
     ];
     let mut pairs: Vec<(String, String)> = stripe.map(stripe_pairs).unwrap_or_default();
     pairs.retain(|(k, _)| !base.iter().any(|(b, _)| b == k));
@@ -192,7 +192,7 @@ async fn run_due(pool: &PgPool, registry: &Registry, clock: &ManualClock) {
 
 async fn queue(pool: &PgPool, kind: &'static str, payload: Value, when: Timestamp) {
     let mut conn = pool.acquire().await.expect("conn");
-    askhava_core::api::enqueue(&mut conn, &NewTask::new(kind, payload, when))
+    laftly_core::api::enqueue(&mut conn, &NewTask::new(kind, payload, when))
         .await
         .expect("enqueue");
 }
@@ -308,7 +308,7 @@ async fn assert_refunded_once(pool: &PgPool) {
 /// TD-FEE-52 (FEE-018, FEE-019, FEE-021, FEE-026): the four-hour end, then the check round finds
 /// the success; the late refund's ledger write fails once after the stand-in refunded (the worker
 /// stopped there), and the retry finishes it with one refund and one ledger row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_52_check_round_late_success_survives_a_stop(pool: PgPool) {
     let server = stand_in();
     let clock = Arc::new(ManualClock::new(at(0)));
@@ -342,7 +342,7 @@ async fn td_fee_52_check_round_late_success_survives_a_stop(pool: PgPool) {
 
 /// TD-FEE-52 (FEE-018, FEE-021): the four-hour end, then the webhook's success (twice, as Stripe
 /// resends): nothing is cleared and the worker refunds once with one alert.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_52_webhook_late_success_refunds_once(pool: PgPool) {
     let server = stand_in();
     let (clock, stripe) = (Arc::new(ManualClock::new(at(0))), client(&server.1));
@@ -399,57 +399,57 @@ async fn moved_on_success_is_refunded_unreleased(pool: PgPool, ended: Option<&st
 }
 
 /// TD-FEE-52: the success for an unknown pick (no `picks.pick` row).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_52_picks_moved_on_success_is_refunded_unreleased(pool: PgPool) {
     moved_on_success_is_refunded_unreleased(pool, None).await;
 }
 
 /// TD-FEE-52 (PICK-032): the success for a pick replaced before its Confirm (`cancelled`).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_52_cancelled_pick_success_is_refunded_unreleased(pool: PgPool) {
     moved_on_success_is_refunded_unreleased(pool, Some("cancelled")).await;
 }
 
 /// TD-FEE-52 (PICK-019): the success for a pick whose Confirm window ran out (`expired`).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_52_expired_pick_success_is_refunded_unreleased(pool: PgPool) {
     moved_on_success_is_refunded_unreleased(pool, Some("expired")).await;
 }
 
 /// TD-FEE-52 (FEE-018, FEE-020): the success for a pick `payments` ended (`payment_failed`).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_52_payment_failed_pick_success_is_refunded_unreleased(pool: PgPool) {
     moved_on_success_is_refunded_unreleased(pool, Some("payment_failed")).await;
 }
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x59), &key(0x69), &url).expect("vault")
 }
 
 fn twilio_pairs() -> Vec<(String, String)> {
     [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
     .collect()
 }
 
-fn masked() -> askhava_adapters::api::MaskedPool {
+fn masked() -> laftly_adapters::api::MaskedPool {
     let pairs = twilio_pairs();
     let settings = Settings::from_pairs(pairs.clone()).expect("settings");
     TwilioConfig::from_settings(&settings, pairs)
@@ -460,7 +460,7 @@ fn masked() -> askhava_adapters::api::MaskedPool {
 
 /// TD-FEE-52 (FEE-029, JOB-006): two starts seed one reconcile; its run queues the next night
 /// under the key a later start seeds, so a third start adds nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_52_two_starts_seed_one_reconcile(pool: PgPool) {
     let server = stand_in();
     let mut conn = pool.acquire().await.expect("conn");
@@ -491,7 +491,7 @@ async fn td_fee_52_two_starts_seed_one_reconcile(pool: PgPool) {
 
 /// TD-FEE-52 (D-3134): without a Stripe key (dev and CI) every payments kind is registered and
 /// a run ends done, never dead-lettered.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_52_every_kind_is_registered_and_done_without_stripe(pool: PgPool) {
     let clock = Arc::new(ManualClock::new(at(0)));
     for kind in payment_jobs::KINDS {
@@ -506,7 +506,7 @@ async fn td_fee_52_every_kind_is_registered_and_done_without_stripe(pool: PgPool
 /// TD-FEE-52 (FEE-019, FEE-026, D-1753): the check round stores a current pick's success with
 /// its evidence and releases nothing itself; a refund still `pending` here that the stand-in
 /// already made is moved on by `payments.refund_check` to `succeeded` with one ledger row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_52_check_round_and_refund_check(pool: PgPool) {
     let server = stand_in();
     let (clock, stripe) = (Arc::new(ManualClock::new(at(0))), client(&server.1));
@@ -551,7 +551,7 @@ async fn td_fee_52_check_round_and_refund_check(pool: PgPool) {
 /// commits with the evidence); after the restart the retry stores the one success: one intent,
 /// one attempt, one evidence row, no refund and exactly one ledger row, the pick's own `charge`
 /// entry of the intent's 7500 cents under its per-pick key (TD-FEE-64, D-3658).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_52_check_round_stop_after_stripe_charges_once(pool: PgPool) {
     let server = stand_in();
     let clock = Arc::new(ManualClock::new(at(0)));
@@ -601,7 +601,7 @@ async fn td_fee_52_check_round_stop_after_stripe_charges_once(pool: PgPool) {
 
 /// TD-FEE-52, L-0167. A worker five hours late must still schedule the next
 /// regular night at 10 UTC. Restarting after the handler must keep that one task.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn delayed_reconcile_keeps_next_night_at_ten_utc_after_restart(pool: PgPool) {
     let server = stand_in();
     let due: Timestamp = "2026-11-08T10:00:00Z".parse().expect("due");
@@ -636,7 +636,7 @@ async fn delayed_reconcile_keeps_next_night_at_ten_utc_after_restart(pool: PgPoo
 /// startup lands exactly on the hour.
 #[test]
 fn regular_reconcile_uses_the_next_ten_utc_boundary() {
-    use askhava_payments::api::next_reconcile_task;
+    use laftly_payments::api::next_reconcile_task;
 
     let due: Timestamp = "1970-01-02T10:00:00Z".parse().expect("due");
     let before = next_reconcile_task(due - SignedDuration::from_secs(1)).expect("today");

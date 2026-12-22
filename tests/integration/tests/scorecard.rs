@@ -6,16 +6,16 @@
 //! person answered, feeds the weekly minutes form into minutes per paid introduction, shows T622's
 //! panels and the ladder, and writes nothing (D-396).
 
-use askhava_core::api::Settings;
-use askhava_ops::api::{NotAFit, NotAFitReason, record_not_a_fit};
-use askhava_portals::api::{
+use hmac::{Hmac, KeyInit, Mac};
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
+use laftly_core::api::Settings;
+use laftly_ops::api::{NotAFit, NotAFitReason, record_not_a_fit};
+use laftly_portals::api::{
     CookieJar, MinutesForm, MinutesNotice, OwnerAuth, OwnerToolError, ScorecardInputs,
     ScorecardLines, SecondFactor, bootstrap_owner, owner_principal, owner_record_minutes,
     owner_scorecard_page, owner_sign_in,
 };
-use hmac::{Hmac, KeyInit, Mac};
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use sha1::Sha1;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -196,8 +196,8 @@ async fn plant_calls_and_panels(db: &mut PgConnection) {
 
 fn inputs() -> ScorecardInputs {
     let pairs = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
     ];
     let settings =
         Settings::from_pairs(pairs.map(|(k, v)| (k.to_owned(), v.to_owned()))).expect("settings");
@@ -289,7 +289,7 @@ async fn writes(db: &mut PgConnection) -> i64 {
 
 /// TD-OPS-15, TD-CALL-10, TD-OPS-21: every trade and the total, colors at the lines, the masked
 /// calls answered, minutes per paid introduction from the form, the ladder and T622's panels.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_15_the_scorecard_shows_each_trade_colored_against_its_lines(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     plant(&mut db).await;
@@ -416,7 +416,7 @@ fn the_derived_figures_split_the_week_from_the_pilot(html: &str) {
 
 /// OPS-039: before any data each figure reads "No data yet" uncolored, and a refused minutes form
 /// comes back with an error summary and the values as typed; a saved one says so.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_empty_scorecard_and_the_minutes_notices(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let typed = MinutesForm {
@@ -453,7 +453,7 @@ async fn an_empty_scorecard_and_the_minutes_notices(pool: PgPool) {
 
 /// OPS-039, D-458, L-0775: one lifetime ranking feeds both windows and every trade.
 /// Count executions on this connection only, independent of other test databases.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn lifetime_first_wins_are_ranked_once_per_scorecard(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     plant(&mut db).await;
@@ -493,7 +493,7 @@ async fn lifetime_first_wins_are_ranked_once_per_scorecard(pool: PgPool) {
 
 /// L-0530 (OPS-039): immediately before launch the scorecard is pre-launch and ungraded; at the
 /// launch instant it shows week one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn l_0530_a_future_pilot_start_is_pre_launch_not_week_one(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     plant(&mut db).await;

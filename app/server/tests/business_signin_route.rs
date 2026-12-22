@@ -10,21 +10,6 @@ use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_adapters::api::{
-    AdapterError, CodeChannel, Email, EmailAdapter, IdempotencyKey, VerifyAdapter,
-};
-use askhava_businesses::api::{
-    Acting, ConsentChannel, Roles, add_member, add_owner, create, link_phone, record_consent,
-    remove_member,
-};
-use askhava_core::api::{IdSecret, MIGRATOR, ManualClock, Settings};
-use askhava_intake::api::Admission;
-use askhava_messaging::api::{DailyLimit, MailboxKind, SignInLinkSender};
-use askhava_portals::api::{DeviceCodes, admit_code_try, admit_sign_in_link};
-use askhava_privacy::api::{Vault, mailbox_for};
-use askhava_server::business_contacts::ContactDirectory;
-use askhava_server::business_signin::{MemberCodeAddress, ServedSignIn, SignInMailer};
-use askhava_server::{RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -32,11 +17,26 @@ use axum::http::{Request, header};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
+use laftly_adapters::api::{
+    AdapterError, CodeChannel, Email, EmailAdapter, IdempotencyKey, VerifyAdapter,
+};
+use laftly_businesses::api::{
+    Acting, ConsentChannel, Roles, add_member, add_owner, create, link_phone, record_consent,
+    remove_member,
+};
+use laftly_core::api::{IdSecret, MIGRATOR, ManualClock, Settings};
+use laftly_intake::api::Admission;
+use laftly_messaging::api::{DailyLimit, MailboxKind, SignInLinkSender};
+use laftly_portals::api::{DeviceCodes, admit_code_try, admit_sign_in_link};
+use laftly_privacy::api::{Vault, mailbox_for};
+use laftly_server::business_contacts::ContactDirectory;
+use laftly_server::business_signin::{MemberCodeAddress, ServedSignIn, SignInMailer};
+use laftly_server::{RouterParts, build_router};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const SECRET: &str = "test-only-id-secret-not-a-real-key-0001";
 const RIGHT: &str = "123456";
 /// The test project's fake vendor allow list.
@@ -47,7 +47,7 @@ fn key(b: u8) -> String {
 }
 
 fn vault() -> Vault {
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     let (seal, index) = (key(0x53).into(), key(0x63).into());
     Vault::new(&seal, &index, &url).expect("vault")
 }
@@ -142,7 +142,7 @@ struct World {
 
 fn served(pool: &PgPool, verify: &FakeVerify, mail: &FakeMail, now: Timestamp) -> Router {
     let secret = || SecretString::from(SECRET.to_owned());
-    let clock: Arc<dyn askhava_core::api::Clock> = Arc::new(ManualClock::new(now));
+    let clock: Arc<dyn laftly_core::api::Clock> = Arc::new(ManualClock::new(now));
     let vault = Some(Arc::new(vault()));
     let postal = ("PO Box 1234, Faketown, AZ 00000", MailboxKind::PoBox);
     let limit = DailyLimit::new(100, 90).expect("limit");
@@ -259,7 +259,7 @@ impl Browser {
     }
 
     fn signed_in(&self) -> bool {
-        self.0.contains_key("__Host-askhava-session")
+        self.0.contains_key("__Host-laftly-session")
     }
 }
 
@@ -292,7 +292,7 @@ async fn code_step(w: &World, link: &str, n: u8) -> Browser {
 async fn td_sec_40_no_code_configuration_refuses_to_start() {
     let base = [
         (
-            "ASKHAVA_DATABASE_URL",
+            "LAFTLY_DATABASE_URL",
             "postgres://fake@127.0.0.1:1/none".to_owned(),
         ),
         ("VAULT_KEY", key(1)),
@@ -303,11 +303,11 @@ async fn td_sec_40_no_code_configuration_refuses_to_start() {
         .expect("lazy pool");
     let cases = [
         vec![
-            ("ASKHAVA_APP_ENV", "test".to_owned()),
-            ("ASKHAVA_ID_SECRET", SECRET.to_owned()),
-            ("ASKHAVA_ALLOW_LIST_TEST", ALLOWED.to_owned()),
+            ("LAFTLY_APP_ENV", "test".to_owned()),
+            ("LAFTLY_ID_SECRET", SECRET.to_owned()),
+            ("LAFTLY_ALLOW_LIST_TEST", ALLOWED.to_owned()),
         ],
-        vec![("ASKHAVA_APP_ENV", "dev".to_owned())],
+        vec![("LAFTLY_APP_ENV", "dev".to_owned())],
     ];
     for extra in cases {
         let pairs: Vec<(String, String)> = base
@@ -396,7 +396,7 @@ async fn d_3220_an_encoded_code_field_name_still_counts_as_a_try(pool: PgPool) {
 async fn exhaust<F, Fut>(admit: F)
 where
     F: Fn(u8) -> Fut,
-    Fut: Future<Output = Result<Admission, askhava_intake::api::LimitError>>,
+    Fut: Future<Output = Result<Admission, laftly_intake::api::LimitError>>,
 {
     for n in 100..=250 {
         if matches!(admit(n).await, Ok(Admission::Refused(_))) {

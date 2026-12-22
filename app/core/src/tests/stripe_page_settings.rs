@@ -7,35 +7,35 @@
 
 use crate::settings::{Settings, SettingsError};
 
-const PUBLISHABLE: &str = "ASKHAVA_STRIPE_PUBLISHABLE_KEY";
-const LAUNCH: &str = "ASKHAVA_LAUNCH_DATE";
+const PUBLISHABLE: &str = "LAFTLY_STRIPE_PUBLISHABLE_KEY";
+const LAUNCH: &str = "LAFTLY_LAUNCH_DATE";
 const ENVIRONMENTS: [&str; 4] = ["dev", "ci", "test", "live"];
 
 /// The pairs `env` needs to start, plus `extra`; test and live get fake allow-lists and accounts.
 fn pairs(env: &str, extra: &[(&str, String)]) -> Vec<(String, String)> {
     let test_list =
-        "twilio:ACtestfake01,stripe:acct_testfake,resend:test.example.com,bucket:askhava-test";
+        "twilio:ACtestfake01,stripe:acct_testfake,resend:test.example.com,bucket:laftly-test";
     let live_list =
-        "twilio:AClivefake01,stripe:acct_livefake,resend:mail.example.com,bucket:askhava-live";
+        "twilio:AClivefake01,stripe:acct_livefake,resend:mail.example.com,bucket:laftly-live";
     let mut all = vec![
-        ("ASKHAVA_APP_ENV", env.to_owned()),
+        ("LAFTLY_APP_ENV", env.to_owned()),
         (
-            "ASKHAVA_DATABASE_URL",
+            "LAFTLY_DATABASE_URL",
             "postgres://fake@localhost/fake".to_owned(),
         ),
     ];
     if env == "test" || env == "live" {
-        all.push(("ASKHAVA_ALLOW_LIST_TEST", test_list.to_owned()));
+        all.push(("LAFTLY_ALLOW_LIST_TEST", test_list.to_owned()));
     }
     if env == "live" {
         all.extend([
-            ("ASKHAVA_ALLOW_LIST_LIVE", live_list.to_owned()),
-            ("ASKHAVA_TWILIO_ACCOUNT_SID", "AClivefake01".to_owned()),
-            ("ASKHAVA_STRIPE_ACCOUNT_ID", "acct_livefake".to_owned()),
-            ("ASKHAVA_RESEND_DOMAIN", "mail.example.com".to_owned()),
-            ("ASKHAVA_STORAGE_BUCKET", "askhava-live".to_owned()),
+            ("LAFTLY_ALLOW_LIST_LIVE", live_list.to_owned()),
+            ("LAFTLY_TWILIO_ACCOUNT_SID", "AClivefake01".to_owned()),
+            ("LAFTLY_STRIPE_ACCOUNT_ID", "acct_livefake".to_owned()),
+            ("LAFTLY_RESEND_DOMAIN", "mail.example.com".to_owned()),
+            ("LAFTLY_STORAGE_BUCKET", "laftly-live".to_owned()),
             (
-                "ASKHAVA_PUBLIC_BASE_URL",
+                "LAFTLY_PUBLIC_BASE_URL",
                 "https://app.example.com".to_owned(),
             ),
         ]);

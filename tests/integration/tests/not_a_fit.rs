@@ -9,22 +9,22 @@
 //! month; a minutes entry is stored and read back per Arizona week; and the app role can only
 //! read and add rows in both tables.
 
-use askhava_businesses::api::business_statement;
-use askhava_integration::{is_permission_denied, set_app_role};
-use askhava_jobs::api::{JobStatus, create, move_to};
-use askhava_ops::api::{
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
+use laftly_businesses::api::business_statement;
+use laftly_integration::{is_permission_denied, set_app_role};
+use laftly_jobs::api::{JobStatus, create, move_to};
+use laftly_ops::api::{
     Actor, NotAFitCount, NotAFitReason, WeekMinutes, minutes_for_week, not_a_fit_counts,
     record_minutes,
 };
-use askhava_portals::api::{
+use laftly_portals::api::{
     JobPageLinks, NOT_A_FIT_ROUTE, NotAFitChoice, NotAFitOutcome, NotAFitState, answer_not_a_fit,
     job_details_page_choice, not_a_fit_action, not_a_fit_page, parse_reason,
 };
-use askhava_quotes::api::{
+use laftly_quotes::api::{
     CardParts, DEFAULT_MIN_WORDS, PageParts, Place, Timing, build_card, job_page,
 };
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 
@@ -126,7 +126,7 @@ async fn answer(
 
 /// TD-WORD-30, PICK-057, CARD-020: every job card page offers the four not-a-fit reasons, each one
 /// button posting to the not-a-fit route, under the business statement.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_word_30_every_job_card_page_offers_the_four_reasons(mut db: Db) {
     let job = carded_job(&mut db, "plumbing").await;
     let page = job_page(&mut db, (job, business(1)), &parts())
@@ -179,7 +179,7 @@ fn askama_escape(text: &str) -> String {
 /// TD-WORD-30, PICK-057: an answer writes its own row and nothing else, so no routing or fee
 /// changes; a second answer by the same business for the same job adds nothing; a business with no
 /// card for the job stores nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_word_30_an_answer_changes_no_routing_or_fee_and_counts_once(mut db: Db) {
     let job = carded_job(&mut db, "plumbing").await;
     let before = everything_else(&mut db).await;
@@ -223,7 +223,7 @@ async fn td_word_30_an_answer_changes_no_routing_or_fee_and_counts_once(mut db: 
 
 /// TD-WORD-30, PICK-057, OPS-039: the monthly count per trade and reason covers the Arizona
 /// calendar month only (an answer at 11:30 p.m. on October 31, Arizona time, is October's).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_word_30_the_monthly_count_by_trade_and_reason_is_right(mut db: Db) {
     let pipes = carded_job(&mut db, "plumbing").await;
     let roof = carded_job(&mut db, "roofing").await;
@@ -266,7 +266,7 @@ async fn td_word_30_the_monthly_count_by_trade_and_reason_is_right(mut db: Db) {
 
 /// OPS-039: a minutes entry is stored and read back for its Arizona week (Monday to Sunday); a
 /// later entry for the week replaces it; a week with none reads `None`; no part over a week.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn ops_039_a_minutes_entry_is_stored_and_read_back_per_week(mut db: Db) {
     let first = WeekMinutes::new(90, 240).expect("minutes");
     record_minutes(&mut db, OWNER, first, at("2026-11-18T17:00:00Z"))
@@ -293,11 +293,11 @@ async fn ops_039_a_minutes_entry_is_stored_and_read_back_per_week(mut db: Db) {
 
 /// PICK-057, OPS-039, D-493: the app role reads and adds rows in both tables but cannot change or
 /// remove one, so an answer and an entry stand as given.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn ops_039_the_app_role_only_reads_and_adds_scorecard_inputs(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let job = carded_job(&mut db, "plumbing").await;
-    set_app_role(&mut db).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut db).await.expect("SET ROLE laftly_app");
     let saved = answer(
         &mut db,
         job,

@@ -4,43 +4,43 @@
 use std::collections::BTreeSet;
 use std::sync::Mutex;
 
-use askhava_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
+use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, add_owner, apply, create, pause_self, request_welcome,
     save_business_name, set_job_types, set_towns, welcome_sent,
 };
-use askhava_catalog::api::load_embedded;
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
+use laftly_catalog::api::load_embedded;
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
     CardsOutKeys, CardsSent, ChatError, ChatIn, ChatSettings, Checked, CodeStep, JobStart, Opened,
     TextIn, WebUpdateMark, ZipStep, answer_zip, answer_zip_for_page, ask_zip, ask_zip_for_page,
     begin_job, chat_contact, chat_message, check_code, close_from_page, has_web_update_mark,
     mark_web_update, receive_text, send_approved, send_code, start_chat, store_web_update_address,
     web_dispatch,
 };
-use askhava_integration::set_app_role;
-use askhava_licensing::api::import_city_list;
-use askhava_messaging::api::{
+use laftly_integration::set_app_role;
+use laftly_licensing::api::import_city_list;
+use laftly_messaging::api::{
     DailyLimit, EmailSent, EmailTo, Language, MailboxKind, PostalAddress, UpdateChannel,
     send_email, set_update_channel, set_update_footer, update_channel,
 };
-use askhava_ops::api::Actor;
-use askhava_privacy::api::{
+use laftly_ops::api::Actor;
+use laftly_privacy::api::{
     CommonWords, Known, NameMemory, NewContact, UpdateAddress, Vault, confirm_update_address,
     mark_update_bounced, scrub, store_contact, store_shared_email, store_update_address,
     update_status,
 };
 
-use askhava_quotes::api::{
-    CardFacts, CardParts, DEFAULT_MIN_WORDS, JobCard, Place, build_card, card_digest, keep_card,
-    keep_description,
-};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use jiff::civil::date;
 use jiff_sqlx::ToSqlx;
+use laftly_quotes::api::{
+    CardFacts, CardParts, DEFAULT_MIN_WORDS, JobCard, Place, build_card, card_digest, keep_card,
+    keep_description,
+};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
@@ -68,7 +68,7 @@ fn later(s: &str, minutes: i64) -> Timestamp {
 /// Vault.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x51), &key(0x61), &url).expect("vault")
 }
 
@@ -264,7 +264,7 @@ async fn setup(pool: &PgPool) -> PgConnection {
     import_city_list(&mut db, date(2026, 11, 1), CITY)
         .await
         .expect("city list");
-    set_app_role(&mut db).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut db).await.expect("SET ROLE laftly_app");
     db
 }
 
@@ -386,7 +386,7 @@ async fn approved(db: &mut PgConnection, r: Request) -> String {
     sqlx::query("INSERT INTO intake.intake_answer (conversation_id, question_id, choice, answered_at) VALUES ($1, $2, $3, now())")
         .bind(r.conversation).bind(question).bind(choice).execute(&mut *db).await.expect("approval fixture");
     assert!(
-        askhava_intake::api::approved_card(db, (r.conversation, r.job), &card)
+        laftly_intake::api::approved_card(db, (r.conversation, r.job), &card)
             .await
             .expect("approved")
     );
@@ -450,7 +450,7 @@ async fn assert_email(db: &mut PgConnection, r: Request, row: Uuid, confirm: boo
 }
 
 /// Email channel, unconfirmed address, exactly one update; replay creates no second email.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_40_email_unconfirmed_and_replay(pool: PgPool) {
     let (mut db, r, digest) = fixture(&pool, true).await;
     let row = address(&mut db, r).await;
@@ -464,7 +464,7 @@ async fn td_txt_40_email_unconfirmed_and_replay(pool: PgPool) {
 }
 
 /// Both channel and confirmed address get the same email with no confirm link.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_40_both_confirmed_no_confirm_link(pool: PgPool) {
     let (mut db, r, digest) = fixture(&pool, true).await;
     let row = address(&mut db, r).await;
@@ -481,7 +481,7 @@ async fn td_txt_40_both_confirmed_no_confirm_link(pool: PgPool) {
 }
 
 /// No stored address means no email even if the stored channel is Email.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_40_no_address_no_email(pool: PgPool) {
     let (mut db, r, digest) = fixture(&pool, true).await;
     set_update_channel(&mut db, r.her, UpdateChannel::Email, ts(DAY))
@@ -492,7 +492,7 @@ async fn td_txt_40_no_address_no_email(pool: PgPool) {
 }
 
 /// A bounced address cannot receive cards-out even if its channel is still Email.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_40_bounced_no_email(pool: PgPool) {
     let (mut db, r, digest) = fixture(&pool, true).await;
     let row = address(&mut db, r).await;
@@ -509,7 +509,7 @@ async fn td_txt_40_bounced_no_email(pool: PgPool) {
 }
 
 /// A stored Text choice cannot receive the new email even with an address.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_40_text_channel_no_email(pool: PgPool) {
     let (mut db, r, digest) = fixture(&pool, true).await;
     address(&mut db, r).await;
@@ -521,7 +521,7 @@ async fn td_txt_40_text_channel_no_email(pool: PgPool) {
 }
 
 /// SMS request remains outside the web-only email branch.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_40_sms_request_no_cards_out_email(pool: PgPool) {
     let (mut db, r, digest) = fixture(&pool, false).await;
     address(&mut db, r).await;
@@ -533,7 +533,7 @@ async fn td_txt_40_sms_request_no_cards_out_email(pool: PgPool) {
 }
 
 /// Fault injection proves card rows and notice tasks roll back if the email insert fails.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_40_email_failure_rolls_back_cards_transaction(pool: PgPool) {
     let (mut db, r, digest) = fixture(&pool, true).await;
     let row = address(&mut db, r).await;
@@ -567,7 +567,7 @@ async fn td_txt_40_email_failure_rolls_back_cards_transaction(pool: PgPool) {
 #[test]
 fn td_txt_40_quote_update_templates_unchanged() {
     assert_eq!(
-        askhava_messaging::api::UPDATE_TEMPLATES,
+        laftly_messaging::api::UPDATE_TEMPLATES,
         ["first_quote", "quote_update", "all_quotes_in"]
     );
 }
@@ -741,16 +741,16 @@ async fn choice_vector(pool: PgPool, channel: UpdateChannel, choice: &str) {
     drain_update(&mut db, r).await;
     assert_eq!(homeowner_sms(&mut db, r.her).await, sms_before);
 }
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_40_earlier_email_then_skip(pool: PgPool) {
     choice_vector(pool, UpdateChannel::Email, "SKIP").await;
 }
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_40_earlier_both_then_text(pool: PgPool) {
     choice_vector(pool, UpdateChannel::Both, "2").await;
 }
 /// Independent of T878: the queued prefix resolves the update address, never the pick address.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_40_real_drain_uses_update_address(pool: PgPool) {
     let (mut db, r, digest) = fixture(&pool, true).await;
     let row = address(&mut db, r).await;

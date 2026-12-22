@@ -5,7 +5,7 @@
 //! digits, decomposed accents, punctuation-joined number words, invisible and bidi characters and
 //! the Spanish license words are all read. Fake text only.
 
-use askhava_core::api::{fold_text, text_disguises};
+use laftly_core::api::{fold_text, text_disguises};
 
 use crate::about_us::{
     AboutUsRefusal, CHANNELS, CLAIMS, CONTACT, LICENSED, NUMBER_WORDS, screen, screen_public_name,

@@ -14,12 +14,12 @@
 //! suppression list: `server`'s opt-out screen hands it here, and `picks::api::opted_out_yes`
 //! stores a pick with channel `page` and queues no text (PICK-030, CON-013, D-1614).
 
-use askhava_core::api::homeowner_terms;
-use askhava_messaging::api::{alert_contact, inbox_message};
-use askhava_ops::api::Actor;
-use askhava_picks::api::rules::read_text_pick;
-use askhava_picks::api::{OptedOutYes, PicksError, TextPickDone, opted_out_yes};
 use jiff::Timestamp;
+use laftly_core::api::homeowner_terms;
+use laftly_messaging::api::{alert_contact, inbox_message};
+use laftly_ops::api::Actor;
+use laftly_picks::api::rules::read_text_pick;
+use laftly_picks::api::{OptedOutYes, PicksError, TextPickDone, opted_out_yes};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};

@@ -17,20 +17,6 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 
-use askhava_adapters::api::{TwilioConfig, TwilioMessageReader};
-use askhava_core::api::{
-    Clock, Environment, Lease, ManualClock, Registry, Settings, WorkerId, claim,
-};
-use askhava_intake::api::rules::{CONSENT_TEMPLATE, Settings as IntakeSettings};
-use askhava_integration::set_app_role;
-use askhava_messaging::api::{
-    Missing, SPANISH_SWITCH_ACTION, SpanishChange, SpanishRecords, spanish_switch,
-    spanish_template_versions, turn_spanish_off, turn_spanish_on,
-};
-use askhava_portals::api::{
-    CookieJar, OwnerAuth, SecondFactor, bootstrap_owner, csrf_token, owner_sign_in,
-};
-use askhava_privacy::api::Vault;
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -39,6 +25,20 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{TwilioConfig, TwilioMessageReader};
+use laftly_core::api::{
+    Clock, Environment, Lease, ManualClock, Registry, Settings, WorkerId, claim,
+};
+use laftly_intake::api::rules::{CONSENT_TEMPLATE, Settings as IntakeSettings};
+use laftly_integration::set_app_role;
+use laftly_messaging::api::{
+    Missing, SPANISH_SWITCH_ACTION, SpanishChange, SpanishRecords, spanish_switch,
+    spanish_template_versions, turn_spanish_off, turn_spanish_on,
+};
+use laftly_portals::api::{
+    CookieJar, OwnerAuth, SecondFactor, bootstrap_owner, csrf_token, owner_sign_in,
+};
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use serde_json::json;
 use sha1::Sha1;
@@ -80,7 +80,7 @@ type Jar = BTreeMap<String, String>;
 
 fn vault() -> Vault {
     let key = |b: u8| format!("1:{}", STANDARD.encode([b; 32]));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x48).into(), &key(0x49).into(), &url).expect("vault")
 }
 
@@ -229,7 +229,7 @@ async fn consents(pool: &PgPool, language: &str) -> i64 {
 
 /// TD-TXT-26, TD-TXT-28 (TXT-039, TXT-043, D-427): each missing record refuses the turn-on,
 /// names what is missing and stores nothing; the switch stays off.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_26_td_txt_28_each_missing_record_refuses_and_stores_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     assert!(!spanish_switch(&mut db).await.expect("read").is_on());
@@ -296,7 +296,7 @@ async fn td_txt_26_td_txt_28_each_missing_record_refuses_and_stores_nothing(pool
 /// TD-TXT-26, TD-TXT-28 (TXT-039, TXT-043, SEC-043): the settings page shows the switch off; a
 /// stale factor gets the step-up form and a turn-on with no records is a 400 naming each missing
 /// record; neither stores anything. With every record the served route turns it on.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_28_the_served_switch_needs_a_fresh_factor_and_every_record(pool: PgPool) {
     let app = app(&pool).await;
     let now = Timestamp::now();
@@ -416,7 +416,7 @@ async fn text(h: &Arc<server::inbound_text::Webhooks>, sid: u32, from: &str, wor
 /// TD-TXT-26, TD-TXT-28 (TXT-039, CON-031): the route reads the stored switch per message: a
 /// Spanish text gets the English consent text while off, the Spanish one once on, and English
 /// again once off. Each change is one row and one audit row; the table is append-only.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_28_the_inbound_route_follows_the_stored_switch(pool: PgPool) {
     let now: Timestamp = MORNING.parse().expect("instant");
     let h = hooks(&pool, &Arc::new(ManualClock::new(now)));
@@ -439,7 +439,7 @@ async fn td_txt_28_the_inbound_route_follows_the_stored_switch(pool: PgPool) {
         (2, 1)
     );
     assert_eq!(stored(&pool).await, (2, 2, 0));
-    sqlx::query("SET ROLE askhava_app")
+    sqlx::query("SET ROLE laftly_app")
         .execute(&mut *db)
         .await
         .expect("app role");
@@ -522,21 +522,21 @@ async fn unreadable_sms(port: u16, words: &str) -> Vec<(String, String)> {
 fn worker(port: u16, clock: &Arc<ManualClock>) -> Registry {
     let base = format!("http://127.0.0.1:{port}/twilio");
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "ci"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "ci"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", AUTH),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", AUTH),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_NUMBERS", "+19285550110,+19285550111"),
-        ("ASKHAVA_MASKED_POOL_SIZE", "2"),
-        ("ASKHAVA_TWILIO_BASE_URL", &base),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", &base),
+        ("LAFTLY_MASKED_NUMBERS", "+19285550110,+19285550111"),
+        ("LAFTLY_MASKED_POOL_SIZE", "2"),
+        ("LAFTLY_TWILIO_BASE_URL", &base),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", &base),
     ]
     .iter()
     .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
@@ -555,7 +555,7 @@ fn worker(port: u16, clock: &Arc<ManualClock>) -> Registry {
     registry
 }
 
-/// Runs every task due at the clock's now through `registry` on an `askhava_app` pool (R9).
+/// Runs every task due at the clock's now through `registry` on a `laftly_app` pool (R9).
 async fn run_due(pool: &PgPool, registry: &Registry, clock: &ManualClock) {
     let app = PgPoolOptions::new()
         .max_connections(2)
@@ -578,7 +578,7 @@ async fn run_due(pool: &PgPool, registry: &Registry, clock: &ManualClock) {
 /// TD-TXT-28 (TXT-039, D-3889): the retry reads the stored switch when it runs, not when the text
 /// came in: a Spanish text stopped while the switch was off and retried after it was turned on
 /// gets the Spanish consent text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_28_the_retry_reads_the_switch_when_it_runs(pool: PgPool) {
     let (fake, clock) = (
         stand_in(),

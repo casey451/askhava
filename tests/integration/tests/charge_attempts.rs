@@ -15,21 +15,21 @@
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
-use askhava_adapters::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{
     AdapterError, Charge, IdempotencyKey, IntentMetadata, PaymentIntent, PaymentsAdapter,
 };
-use askhava_core::api::{Claimed, HandlerError, arizona};
-use askhava_ops::api::{Actor, Switch, set_switch};
-use askhava_payments::api::{
+use laftly_core::api::{Claimed, HandlerError, arizona};
+use laftly_ops::api::{Actor, Switch, set_switch};
+use laftly_payments::api::{
     ATTEMPT_ACTION, BusinessId, ChargeError, ChargeOutcome, INTENT_ACTION, IntentStripe, PickNow,
     Press, attempt_label, confirm_and_pay, intent_label, open_intent, run_charge_check,
     run_pause_watch, run_pay_timer, set_fee_limit, sync_pause,
 };
-use askhava_payments::api::{
+use laftly_payments::api::{
     FeeJob, FeeMode, FeeQuote, PeriodJob, RecurringCap, Service, VisitTier, fee_at_pick,
     fix_fee_at_pick,
 };
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use serde_json::Value;
 use sqlx::PgPool;
@@ -225,7 +225,7 @@ async fn tasks(pool: &PgPool, kind: &str) -> Vec<(Value, Timestamp)> {
 /// TD-FEE-11, TD-FEE-32 (FEE-016, FEE-047): a decline then a press from another session reach
 /// one PaymentIntent, created once under pick-<id>-intent, with two confirms keyed try1 and try2;
 /// the repeated first press and a press after the success charge nothing more.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_11_td_fee_32_one_intent_and_a_key_per_attempt(pool: PgPool) {
     with_customer(&pool).await;
     let stripe = FakeStripe::new(
@@ -262,12 +262,12 @@ async fn td_fee_11_td_fee_32_one_intent_and_a_key_per_attempt(pool: PgPool) {
         ]
     );
     assert_eq!(attempt_label(pick, 1), format!("pick-{pick}-try1"));
-    let notices = tasks(&pool, askhava_payments::api::CARD_FIX_KIND).await;
+    let notices = tasks(&pool, laftly_payments::api::CARD_FIX_KIND).await;
     assert_eq!(notices.len(), 1, "one FEE-020 notice for the decline");
 }
 
 /// TD-FEE-11 (FEE-017): a press after the job moved on charges nothing and calls no confirm.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_11_a_press_after_the_job_moved_on_charges_nothing(pool: PgPool) {
     with_customer(&pool).await;
     let stripe = FakeStripe::new(vec![], vec![]);
@@ -282,7 +282,7 @@ async fn td_fee_11_a_press_after_the_job_moved_on_charges_nothing(pool: PgPool) 
 
 /// TD-FEE-11 (FEE-018): Stripe unreachable starts the 4-hour release; its timer releases the
 /// pick at 4 hours, and not before.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_11_stripe_down_4_hours_releases_the_pick(pool: PgPool) {
     with_customer(&pool).await;
     let stripe = FakeStripe::new(vec![Err(AdapterError::NotSent)], vec![]);
@@ -291,7 +291,7 @@ async fn td_fee_11_stripe_down_4_hours_releases_the_pick(pool: PgPool) {
         pay(&pool, &stripe, &p, az(3, 9, 0)).await,
         ChargeOutcome::StripeDown
     );
-    let timers = tasks(&pool, askhava_payments::api::TIMER_KIND).await;
+    let timers = tasks(&pool, laftly_payments::api::TIMER_KIND).await;
     let (payload, due) = timers.first().expect("the 4-hour timer").clone();
     assert_eq!(due, az(3, 13, 0));
     assert!(
@@ -302,13 +302,13 @@ async fn td_fee_11_stripe_down_4_hours_releases_the_pick(pool: PgPool) {
     run_pay_timer(&pool, &stripe, &payload, due)
         .await
         .expect("timer");
-    let ended = tasks(&pool, askhava_payments::api::PICK_ENDED_KIND).await;
+    let ended = tasks(&pool, laftly_payments::api::PICK_ENDED_KIND).await;
     assert_eq!(ended.len(), 1);
     assert_eq!(ended[0].0["reason"], "stripe-down");
 }
 
 /// TD-FEE-11 (FEE-019): no notice 30 minutes after a processing charge, the check asks Stripe.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_11_no_notice_in_30_minutes_asks_stripe_directly(pool: PgPool) {
     with_customer(&pool).await;
     let stripe = FakeStripe::new(vec![intent("processing")], vec![intent("succeeded")]);
@@ -317,7 +317,7 @@ async fn td_fee_11_no_notice_in_30_minutes_asks_stripe_directly(pool: PgPool) {
         pay(&pool, &stripe, &p, az(3, 9, 0)).await,
         ChargeOutcome::Pending
     );
-    let checks = tasks(&pool, askhava_payments::api::CHECK_KIND).await;
+    let checks = tasks(&pool, laftly_payments::api::CHECK_KIND).await;
     assert_eq!(checks.len(), 1);
     assert_eq!(checks[0].1, az(3, 9, 30));
     run_charge_check(&pool, &stripe, &checks[0].0, az(3, 9, 30))
@@ -333,7 +333,7 @@ async fn td_fee_11_no_notice_in_30_minutes_asks_stripe_directly(pool: PgPool) {
 
 /// TD-FEE-11 (FEE-020, D-270): a decline at 7:30 p.m. gets 30 minutes that evening and 30 from
 /// 8:00 a.m.; the window's end, after Stripe is asked again, ends the pick.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_11_a_decline_at_7_30_pm_gets_one_business_hour(pool: PgPool) {
     with_customer(&pool).await;
     let declined = || intent("requires_payment_method");
@@ -341,7 +341,7 @@ async fn td_fee_11_a_decline_at_7_30_pm_gets_one_business_hour(pool: PgPool) {
     let p = press(0x1046, 1, 7500);
     let outcome = pay(&pool, &stripe, &p, az(3, 19, 30)).await;
     assert_eq!(outcome, ChargeOutcome::Declined(Some(az(4, 8, 30))));
-    let (payload, due) = tasks(&pool, askhava_payments::api::TIMER_KIND).await[0].clone();
+    let (payload, due) = tasks(&pool, laftly_payments::api::TIMER_KIND).await[0].clone();
     run_pay_timer(&pool, &stripe, &payload, due)
         .await
         .expect("timer");
@@ -349,7 +349,7 @@ async fn td_fee_11_a_decline_at_7_30_pm_gets_one_business_hour(pool: PgPool) {
         stripe.calls().contains(&"fetch pi_FakeT062".to_owned()),
         "asked again"
     );
-    let ended = tasks(&pool, askhava_payments::api::PICK_ENDED_KIND).await;
+    let ended = tasks(&pool, laftly_payments::api::PICK_ENDED_KIND).await;
     assert_eq!(ended[0].0["reason"], "card-fix");
     let late = press(0x1046, 2, 7500);
     assert_eq!(
@@ -360,11 +360,11 @@ async fn td_fee_11_a_decline_at_7_30_pm_gets_one_business_hour(pool: PgPool) {
 
 /// TD-FEE-24 (FEE-020, PICK-044): a declined card on an emergency job at 22:00 has 60 clock
 /// minutes; the picks handler queues the business's card-fix notice with that deadline.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_24_an_emergency_decline_at_22_00_has_60_clock_minutes(pool: PgPool) {
     with_customer(&pool).await;
     let mut conn = pool.acquire().await.expect("conn");
-    let job = askhava_jobs::api::create(&mut conn, az(3, 21, 0), true, Actor::System)
+    let job = laftly_jobs::api::create(&mut conn, az(3, 21, 0), true, Actor::System)
         .await
         .expect("job");
     let stripe = FakeStripe::new(
@@ -378,17 +378,17 @@ async fn td_fee_24_an_emergency_decline_at_22_00_has_60_clock_minutes(pool: PgPo
     (p.emergency, p.job) = (true, job);
     let outcome = pay(&pool, &stripe, &p, az(3, 22, 0)).await;
     assert_eq!(outcome, ChargeOutcome::Declined(Some(az(3, 23, 0))));
-    let (event, _) = tasks(&pool, askhava_payments::api::CARD_FIX_KIND).await[0].clone();
+    let (event, _) = tasks(&pool, laftly_payments::api::CARD_FIX_KIND).await[0].clone();
     let task = Claimed {
         id: 1,
         kind: String::new(),
         payload: event,
         attempts: 1,
     };
-    askhava_picks::api::run_card_fix_notice(pool.clone(), task)
+    laftly_picks::api::run_card_fix_notice(pool.clone(), task)
         .await
         .expect("notice");
-    let (notice, _) = tasks(&pool, askhava_picks::api::BUSINESS_NOTICE_KIND).await[0].clone();
+    let (notice, _) = tasks(&pool, laftly_picks::api::BUSINESS_NOTICE_KIND).await[0].clone();
     assert_eq!(notice["template"], "card_fix_notice");
     assert_eq!(notice["values"]["time"], az(3, 23, 0).as_second());
     assert!(notice["values"]["job"].as_i64().is_some_and(|n| n >= 1001));
@@ -396,7 +396,7 @@ async fn td_fee_24_an_emergency_decline_at_22_00_has_60_clock_minutes(pool: PgPo
 
 /// TD-FEE-20 (FEE-037, D-153): a timed-out try1 blocks try2 while Stripe says nothing or
 /// processing; once Stripe says it failed, try2 goes; a try1 found succeeded means no try2.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_20_no_try2_until_stripe_says_try1_failed(pool: PgPool) {
     with_customer(&pool).await;
     let fetches = vec![intent("processing"), intent("requires_payment_method")];
@@ -450,7 +450,7 @@ async fn td_fee_20_no_try2_until_stripe_says_try1_failed(pool: PgPool) {
 
 /// TD-FEE-20 (FEE-038, D-135): the charging switch stops the card-fix timer with its time left,
 /// refuses a press meanwhile, and resumes the timer with that time.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_20_the_charging_pause_stops_and_resumes_the_card_fix_timer(pool: PgPool) {
     with_customer(&pool).await;
     let stripe = FakeStripe::new(vec![intent("requires_payment_method")], vec![]);
@@ -462,7 +462,7 @@ async fn td_fee_20_the_charging_pause_stops_and_resumes_the_card_fix_timer(pool:
         .await
         .expect("pause");
     sync_pause(&pool, az(3, 10, 20)).await.expect("stop");
-    let (first, due) = tasks(&pool, askhava_payments::api::TIMER_KIND).await[0].clone();
+    let (first, due) = tasks(&pool, laftly_payments::api::TIMER_KIND).await[0].clone();
     run_pay_timer(&pool, &stripe, &first, due)
         .await
         .expect("a stopped timer does nothing");
@@ -474,14 +474,14 @@ async fn td_fee_20_the_charging_pause_stops_and_resumes_the_card_fix_timer(pool:
         .await
         .expect("resume");
     sync_pause(&pool, az(3, 15, 0)).await.expect("resume");
-    let timers = tasks(&pool, askhava_payments::api::TIMER_KIND).await;
+    let timers = tasks(&pool, laftly_payments::api::TIMER_KIND).await;
     assert_eq!(
         timers.last().expect("resumed").1,
         az(3, 15, 40),
         "40 minutes left"
     );
     assert!(
-        tasks(&pool, askhava_payments::api::PICK_ENDED_KIND)
+        tasks(&pool, laftly_payments::api::PICK_ENDED_KIND)
             .await
             .is_empty()
     );
@@ -489,7 +489,7 @@ async fn td_fee_20_the_charging_pause_stops_and_resumes_the_card_fix_timer(pool:
 
 /// TD-FEE-21, TD-FEE-36 (FEE-041, D-204): with a $100 limit and $75 charged this month, a $25
 /// press is charged; a further one is not, ends its pick at once and calls no confirm.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_21_td_fee_36_a_press_over_the_monthly_limit_is_not_charged(pool: PgPool) {
     with_customer(&pool).await;
     let mut conn = pool.acquire().await.expect("conn");
@@ -520,7 +520,7 @@ async fn td_fee_21_td_fee_36_a_press_over_the_monthly_limit_is_not_charged(pool:
             .count(),
         2
     );
-    let ended = tasks(&pool, askhava_payments::api::PICK_ENDED_KIND).await;
+    let ended = tasks(&pool, laftly_payments::api::PICK_ENDED_KIND).await;
     assert_eq!(ended.len(), 1);
     assert_eq!(ended[0].0["reason"], "fee-limit");
 }
@@ -567,7 +567,7 @@ fn claimed(payload: Value) -> Claimed {
 /// TD-FEE-20 (FEE-016, FEE-037): a second press while the first confirm may still be on its way
 /// sees an intent that still wants a card and waits, never recording a decline; a minute on,
 /// the same answer is a failure and try2 goes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_20_a_press_while_a_confirm_is_in_flight_waits(pool: PgPool) {
     with_customer(&pool).await;
     let wants = || intent("requires_payment_method");
@@ -592,7 +592,7 @@ async fn td_fee_20_a_press_while_a_confirm_is_in_flight_waits(pool: PgPool) {
 
 /// TD-FEE-20 (FEE-016, FEE-019): a success from Stripe always wins: a decline Stripe later
 /// reports as succeeded becomes the success at the card-fix window's end, and the pick stays.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_20_a_later_success_replaces_a_decline(pool: PgPool) {
     with_customer(&pool).await;
     let stripe = FakeStripe::new(
@@ -601,13 +601,13 @@ async fn td_fee_20_a_later_success_replaces_a_decline(pool: PgPool) {
     );
     let pick = 0x1055;
     pay(&pool, &stripe, &press(pick, 1, 2500), az(3, 10, 0)).await;
-    let (payload, due) = tasks(&pool, askhava_payments::api::TIMER_KIND).await[0].clone();
+    let (payload, due) = tasks(&pool, laftly_payments::api::TIMER_KIND).await[0].clone();
     run_pay_timer(&pool, &stripe, &payload, due)
         .await
         .expect("timer");
     assert_eq!(attempt_codes(&pool, pick).await, ["succeeded"]);
     assert!(
-        tasks(&pool, askhava_payments::api::PICK_ENDED_KIND)
+        tasks(&pool, laftly_payments::api::PICK_ENDED_KIND)
             .await
             .is_empty()
     );
@@ -621,7 +621,7 @@ async fn td_fee_20_a_later_success_replaces_a_decline(pool: PgPool) {
 /// one: the pick is not released as Stripe down; the card-fix window opens instead, and its
 /// notice is queued. At the window's end with Stripe unreachable, the pick is not ended either:
 /// the window asks again 5 minutes on (FEE-019, D-153).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_11_a_stripe_answer_at_the_release_opens_the_card_fix_window(pool: PgPool) {
     with_customer(&pool).await;
     let stripe = FakeStripe::new(
@@ -630,12 +630,12 @@ async fn td_fee_11_a_stripe_answer_at_the_release_opens_the_card_fix_window(pool
     );
     let pick = 0x1056;
     pay(&pool, &stripe, &press(pick, 1, 2500), az(3, 9, 0)).await;
-    let (payload, due) = tasks(&pool, askhava_payments::api::TIMER_KIND).await[0].clone();
+    let (payload, due) = tasks(&pool, laftly_payments::api::TIMER_KIND).await[0].clone();
     run_pay_timer(&pool, &stripe, &payload, due)
         .await
         .expect("release");
     assert!(
-        tasks(&pool, askhava_payments::api::PICK_ENDED_KIND)
+        tasks(&pool, laftly_payments::api::PICK_ENDED_KIND)
             .await
             .is_empty()
     );
@@ -644,12 +644,12 @@ async fn td_fee_11_a_stripe_answer_at_the_release_opens_the_card_fix_window(pool
         Some(az(3, 14, 0))
     );
     assert_eq!(
-        tasks(&pool, askhava_payments::api::CARD_FIX_KIND)
+        tasks(&pool, laftly_payments::api::CARD_FIX_KIND)
             .await
             .len(),
         1
     );
-    let (payload, due) = tasks(&pool, askhava_payments::api::TIMER_KIND)
+    let (payload, due) = tasks(&pool, laftly_payments::api::TIMER_KIND)
         .await
         .last()
         .expect("card-fix timer")
@@ -658,7 +658,7 @@ async fn td_fee_11_a_stripe_answer_at_the_release_opens_the_card_fix_window(pool
         .await
         .expect("asks again later");
     assert!(
-        tasks(&pool, askhava_payments::api::PICK_ENDED_KIND)
+        tasks(&pool, laftly_payments::api::PICK_ENDED_KIND)
             .await
             .is_empty()
     );
@@ -670,16 +670,16 @@ async fn td_fee_11_a_stripe_answer_at_the_release_opens_the_card_fix_window(pool
 
 /// TD-FEE-11 (FEE-019): a check that finds the attempt still processing queues the next round,
 /// so a processing attempt never blocks the pick without a check.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_11_a_still_processing_attempt_is_checked_again(pool: PgPool) {
     with_customer(&pool).await;
     let stripe = FakeStripe::new(vec![intent("processing")], vec![intent("processing")]);
     pay(&pool, &stripe, &press(0x1057, 1, 2500), az(3, 9, 0)).await;
-    let first = tasks(&pool, askhava_payments::api::CHECK_KIND).await[0].clone();
+    let first = tasks(&pool, laftly_payments::api::CHECK_KIND).await[0].clone();
     run_charge_check(&pool, &stripe, &first.0, first.1)
         .await
         .expect("check");
-    let checks = tasks(&pool, askhava_payments::api::CHECK_KIND).await;
+    let checks = tasks(&pool, laftly_payments::api::CHECK_KIND).await;
     assert_eq!(checks.len(), 2);
     assert_eq!(
         (checks[1].0["round"].as_i64(), checks[1].1),
@@ -689,19 +689,19 @@ async fn td_fee_11_a_still_processing_attempt_is_checked_again(pool: PgPool) {
 
 /// L-0656 (FEE-019): an omitted round still queues round one, while a maximum, out-of-range or
 /// malformed round returns a fixed error without a successor task or an extra Stripe call.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn l_0656_check_round_limits_are_controlled(pool: PgPool) {
     with_customer(&pool).await;
     let stripe = FakeStripe::new(vec![intent("processing")], vec![intent("processing")]);
     pay(&pool, &stripe, &press(0x1079, 1, 2500), az(3, 9, 0)).await;
-    let checks = tasks(&pool, askhava_payments::api::CHECK_KIND).await;
+    let checks = tasks(&pool, laftly_payments::api::CHECK_KIND).await;
     let (first, due) = checks[0].clone();
     let mut omitted = first.clone();
     omitted.as_object_mut().expect("object").remove("round");
     run_charge_check(&pool, &stripe, &omitted, due)
         .await
         .expect("omitted round");
-    let checks = tasks(&pool, askhava_payments::api::CHECK_KIND).await;
+    let checks = tasks(&pool, laftly_payments::api::CHECK_KIND).await;
     assert_eq!(checks.len(), 2);
     assert_eq!(
         (checks[1].0["round"].as_i64(), checks[1].1),
@@ -722,7 +722,7 @@ async fn l_0656_check_round_limits_are_controlled(pool: PgPool) {
             Err(HandlerError("payments check task has a bad round"))
         );
         assert_eq!(
-            tasks(&pool, askhava_payments::api::CHECK_KIND).await.len(),
+            tasks(&pool, laftly_payments::api::CHECK_KIND).await.len(),
             2
         );
         assert_eq!(stripe.calls().len(), calls);
@@ -732,14 +732,14 @@ async fn l_0656_check_round_limits_are_controlled(pool: PgPool) {
 /// TD-FEE-20 (FEE-038, D-135): the pause watch stops a running card-fix timer when the charging
 /// switch goes on and resumes it with its time left when it goes off, with no call from the
 /// switch's own code.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_20_the_pause_watch_follows_the_charging_switch(pool: PgPool) {
     with_customer(&pool).await;
     let stripe = FakeStripe::new(vec![intent("requires_payment_method")], vec![]);
     let pick = 0x1058;
     pay(&pool, &stripe, &press(pick, 1, 2500), az(3, 10, 0)).await;
     assert!(
-        !tasks(&pool, askhava_payments::api::PAUSE_KIND)
+        !tasks(&pool, laftly_payments::api::PAUSE_KIND)
             .await
             .is_empty()
     );
@@ -762,7 +762,7 @@ async fn td_fee_20_the_pause_watch_follows_the_charging_switch(pool: PgPool) {
 
 /// TD-FEE-11 (FEE-016, FEE-017): a confirm Stripe refuses with a 400 charged nothing: the intent
 /// read again says the pick is paid; and a press from another business charges nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_11_a_refused_confirm_reads_the_intent_and_another_business_is_refused(
     pool: PgPool,
 ) {
@@ -791,11 +791,11 @@ async fn td_fee_11_a_refused_confirm_reads_the_intent_and_another_business_is_re
 
 /// TD-FEE-24 (FEE-020): the card-fix notice is not queued for a pick that ended before the
 /// handler ran, and a bank approval uses its own notice.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_24_no_card_fix_notice_for_an_ended_pick_and_an_approval_notice(pool: PgPool) {
     with_customer(&pool).await;
     let mut conn = pool.acquire().await.expect("conn");
-    let job = askhava_jobs::api::create(&mut conn, az(3, 9, 0), false, Actor::System)
+    let job = laftly_jobs::api::create(&mut conn, az(3, 9, 0), false, Actor::System)
         .await
         .expect("job");
     let declined = || intent("requires_payment_method");
@@ -806,27 +806,27 @@ async fn td_fee_24_no_card_fix_notice_for_an_ended_pick_and_an_approval_notice(p
     let mut p = press(0x1061, 1, 2500);
     p.job = job;
     pay(&pool, &stripe, &p, az(3, 10, 0)).await;
-    let (payload, due) = tasks(&pool, askhava_payments::api::TIMER_KIND).await[0].clone();
+    let (payload, due) = tasks(&pool, laftly_payments::api::TIMER_KIND).await[0].clone();
     run_pay_timer(&pool, &stripe, &payload, due)
         .await
         .expect("ends");
-    let (event, _) = tasks(&pool, askhava_payments::api::CARD_FIX_KIND).await[0].clone();
-    askhava_picks::api::run_card_fix_notice(pool.clone(), claimed(event))
+    let (event, _) = tasks(&pool, laftly_payments::api::CARD_FIX_KIND).await[0].clone();
+    laftly_picks::api::run_card_fix_notice(pool.clone(), claimed(event))
         .await
         .expect("notice");
     assert!(
-        tasks(&pool, askhava_picks::api::BUSINESS_NOTICE_KIND)
+        tasks(&pool, laftly_picks::api::BUSINESS_NOTICE_KIND)
             .await
             .is_empty()
     );
     let mut q = press(0x1062, 1, 2500);
     q.job = job;
     pay(&pool, &stripe, &q, az(3, 10, 0)).await;
-    let (event, _) = tasks(&pool, askhava_payments::api::CARD_FIX_KIND).await[1].clone();
-    askhava_picks::api::run_card_fix_notice(pool.clone(), claimed(event))
+    let (event, _) = tasks(&pool, laftly_payments::api::CARD_FIX_KIND).await[1].clone();
+    laftly_picks::api::run_card_fix_notice(pool.clone(), claimed(event))
         .await
         .expect("notice");
-    let (notice, _) = tasks(&pool, askhava_picks::api::BUSINESS_NOTICE_KIND).await[0].clone();
+    let (notice, _) = tasks(&pool, laftly_picks::api::BUSINESS_NOTICE_KIND).await[0].clone();
     assert_eq!(notice["template"], "card_approval_notice");
 }
 
@@ -837,7 +837,7 @@ fn refused<T: std::fmt::Debug>(result: Result<T, ChargeError>) {
 /// TD-FEE-11, TD-FEE-32 (FEE-016, FEE-041, FEE-047): a press with a card ID that is not `pm_…`
 /// or a $0 fee, a $0 intent, a Stripe answer that is not `pi_…` and a $0 limit are refused before
 /// anything is stored; a limit can be removed again.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_11_bad_fields_are_refused_and_a_limit_is_removed(pool: PgPool) {
     with_customer(&pool).await;
     let mut odd = FakeStripe::new(vec![], vec![]);
@@ -874,7 +874,7 @@ async fn td_fee_11_bad_fields_are_refused_and_a_limit_is_removed(pool: PgPool) {
 
 /// TD-FEE-36 (FEE-041): a press over the limit on a pick whose Confirm page already made the
 /// PaymentIntent ends that pick once and confirms nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_36_over_the_limit_after_the_page_made_the_intent(pool: PgPool) {
     with_customer(&pool).await;
     let stripe = FakeStripe::new(vec![], vec![]);
@@ -892,14 +892,14 @@ async fn td_fee_36_over_the_limit_after_the_page_made_the_intent(pool: PgPool) {
         ChargeOutcome::OverLimit
     );
     assert_eq!(count(&stripe, "confirm"), 0);
-    let ended = tasks(&pool, askhava_payments::api::PICK_ENDED_KIND).await;
+    let ended = tasks(&pool, laftly_payments::api::PICK_ENDED_KIND).await;
     assert_eq!(ended.len(), 1);
     assert_eq!(ended[0].0["reason"], "fee-limit");
 }
 
 /// TD-FEE-11 (FEE-016, FEE-018, FEE-019): a second unreachable press keeps the running 4-hour
 /// release (one timer); a repeated press of an undecided attempt asks Stripe and sends nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_11_a_second_unreachable_press_keeps_the_release_and_a_repeat_asks(pool: PgPool) {
     with_customer(&pool).await;
     let down = FakeStripe::new(
@@ -917,7 +917,7 @@ async fn td_fee_11_a_second_unreachable_press_keeps_the_release_and_a_repeat_ask
         ["unreachable", "unreachable"]
     );
     assert_eq!(
-        tasks(&pool, askhava_payments::api::TIMER_KIND).await.len(),
+        tasks(&pool, laftly_payments::api::TIMER_KIND).await.len(),
         1
     );
     assert_eq!(
@@ -947,7 +947,7 @@ async fn td_fee_11_a_second_unreachable_press_keeps_the_release_and_a_repeat_ask
 /// an answer that decides nothing, and at a bank-approval window's end Stripe says processing:
 /// neither ends the pick, both ask again 5 minutes on; at a decline's window end Stripe's
 /// processing cannot undo the decline, so the pick ends.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_20_timer_ends_wait_on_an_answer_that_decides_nothing(pool: PgPool) {
     with_customer(&pool).await;
     let stripe = FakeStripe::new(
@@ -955,7 +955,7 @@ async fn td_fee_20_timer_ends_wait_on_an_answer_that_decides_nothing(pool: PgPoo
         vec![intent("something_new")],
     );
     pay(&pool, &stripe, &press(0x1074, 1, 2500), az(3, 9, 0)).await;
-    let (payload, due) = tasks(&pool, askhava_payments::api::TIMER_KIND).await[0].clone();
+    let (payload, due) = tasks(&pool, laftly_payments::api::TIMER_KIND).await[0].clone();
     run_pay_timer(&pool, &stripe, &payload, due)
         .await
         .expect("timer");
@@ -967,7 +967,7 @@ async fn td_fee_20_timer_ends_wait_on_an_answer_that_decides_nothing(pool: PgPoo
     let mut bank = FakeStripe::new(vec![intent("requires_action")], vec![intent("processing")]);
     bank.intent_id = "pi_FakeT062e".to_owned();
     pay(&pool, &bank, &press(0x1075, 1, 2500), az(3, 10, 0)).await;
-    let timers = tasks(&pool, askhava_payments::api::TIMER_KIND).await;
+    let timers = tasks(&pool, laftly_payments::api::TIMER_KIND).await;
     let (payload, due) = timers.last().expect("card-fix timer").clone();
     run_pay_timer(&pool, &bank, &payload, due)
         .await
@@ -984,13 +984,13 @@ async fn td_fee_20_timer_ends_wait_on_an_answer_that_decides_nothing(pool: PgPoo
     );
     card.intent_id = "pi_FakeT062f".to_owned();
     pay(&pool, &card, &press(0x1076, 1, 2500), az(3, 10, 0)).await;
-    let timers = tasks(&pool, askhava_payments::api::TIMER_KIND).await;
+    let timers = tasks(&pool, laftly_payments::api::TIMER_KIND).await;
     let (payload, due) = timers.last().expect("card-fix timer").clone();
     run_pay_timer(&pool, &card, &payload, due)
         .await
         .expect("timer");
     assert_eq!(attempt_codes(&pool, 0x1076).await, ["declined"]);
-    let ended = tasks(&pool, askhava_payments::api::PICK_ENDED_KIND).await;
+    let ended = tasks(&pool, laftly_payments::api::PICK_ENDED_KIND).await;
     assert_eq!(ended.len(), 1);
     assert_eq!(ended[0].0["reason"], "card-fix");
 }
@@ -998,11 +998,11 @@ async fn td_fee_20_timer_ends_wait_on_an_answer_that_decides_nothing(pool: PgPoo
 /// TD-FEE-20 (FEE-019, FEE-038, D-135): a timer task with no due time is refused; a check for an
 /// attempt that is no longer the latest asks nothing; a timer that fires while charges are paused
 /// stops with its time left; the pause watch with no open timer queues no next round.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_20_stale_tasks_a_paused_timer_and_an_idle_watch(pool: PgPool) {
     run_pause_watch(&pool, az(3, 8, 0)).await.expect("watch");
     assert!(
-        tasks(&pool, askhava_payments::api::PAUSE_KIND)
+        tasks(&pool, laftly_payments::api::PAUSE_KIND)
             .await
             .is_empty()
     );
@@ -1026,7 +1026,7 @@ async fn td_fee_20_stale_tasks_a_paused_timer_and_an_idle_watch(pool: PgPool) {
     set_switch(&mut conn, Switch::All, true, owner)
         .await
         .expect("safe mode");
-    let (payload, due) = tasks(&pool, askhava_payments::api::TIMER_KIND).await[0].clone();
+    let (payload, due) = tasks(&pool, laftly_payments::api::TIMER_KIND).await[0].clone();
     run_pay_timer(&pool, &stripe, &payload, due)
         .await
         .expect("stopped");
@@ -1035,7 +1035,7 @@ async fn td_fee_20_stale_tasks_a_paused_timer_and_an_idle_watch(pool: PgPool) {
 }
 
 /// L-1089: the timer asks on try one but the shared intent succeeds on try two.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_20_delayed_timer_only_counts_the_successful_press(pool: PgPool) {
     with_customer(&pool).await;
     let mut conn = pool.acquire().await.expect("conn");
@@ -1055,7 +1055,7 @@ async fn td_fee_20_delayed_timer_only_counts_the_successful_press(pool: PgPool) 
     let (entered, release) = stripe.gate.as_ref().expect("gate");
     let pick = 0x1089;
     pay(&pool, &stripe, &press(pick, 1, 2500), az(3, 10, 0)).await;
-    let (payload, due) = tasks(&pool, askhava_payments::api::TIMER_KIND).await[0].clone();
+    let (payload, due) = tasks(&pool, laftly_payments::api::TIMER_KIND).await[0].clone();
     let second = press(pick, 2, 2500);
     let retry = async {
         entered.notified().await;
@@ -1085,7 +1085,7 @@ async fn td_fee_20_delayed_timer_only_counts_the_successful_press(pool: PgPool) 
 }
 
 /// L-1089: even pre-existing duplicated successes contribute one pick fee to the cap.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_36_historical_duplicate_success_counts_once(pool: PgPool) {
     with_customer(&pool).await;
     let mut conn = pool.acquire().await.expect("conn");

@@ -18,11 +18,11 @@
 //! or body sits in a row, key, audit row or log line. The route that calls both is T357's.
 
 use askama::Template;
-use askhava_adapters::api::IdempotencyKey;
-use askhava_core::api::arizona_time;
-use askhava_ops::api::{Actor, AuditEntry, Change, audit_once};
-use askhava_privacy::api::{Field, Purpose, Reader, Vault, VaultError, read_contact};
 use jiff::Timestamp;
+use laftly_adapters::api::IdempotencyKey;
+use laftly_core::api::arizona_time;
+use laftly_ops::api::{Actor, AuditEntry, Change, audit_once};
+use laftly_privacy::api::{Field, Purpose, Reader, Vault, VaultError, read_contact};
 use secrecy::SecretString;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -43,7 +43,7 @@ pub const WROTE_AGAIN_ACTION: &str = "messaging.optout_wrote_again";
 /// The homeowner's "Manage email notices" link (SEC-028).
 const MANAGE: OnDomain = OnDomain("/h");
 
-/// The email key secret, Ask Hava LLC's checked postal line for the footer (SEC-028) and the vault
+/// The email key secret, Laftly LLC's checked postal line for the footer (SEC-028) and the vault
 /// her email on file is checked in (PRIV-004).
 pub struct OptOutEmailSender {
     secret: SecretString,

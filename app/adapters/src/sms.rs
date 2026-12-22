@@ -2,7 +2,7 @@
 //!
 //! Sends one rendered text; consent, quiet hours, the suppression list and the
 //! template choice are `messaging`'s work before it calls here. The derived key
-//! rides in `X-Askhava-Message-Key`, a stand-in-only marker Twilio ignores
+//! rides in `X-Laftly-Message-Key`, a stand-in-only marker Twilio ignores
 //! (OPS-017; recovery matches Twilio's list by `To`, `From` and `DateSent`,
 //! D-2764). With a status URL set ([`TwilioSms::with_status_callback`]) every
 //! create carries `StatusCallback`, the only way Twilio posts a message's
@@ -75,7 +75,7 @@ pub struct TwilioSms {
 
 impl TwilioSms {
     /// The same client with every create asking Twilio to post the message's status to `url`
-    /// (TXT-013, TXT-014, CARD-019, D-2761). The composition passes `ASKHAVA_PUBLIC_BASE_URL`
+    /// (TXT-013, TXT-014, CARD-019, D-2761). The composition passes `LAFTLY_PUBLIC_BASE_URL`
     /// plus the status route's path, exactly the URL that route rebuilds to check Twilio's
     /// signature (SEC-016); without a public base URL it is never called and no callback is
     /// asked for.
@@ -479,13 +479,13 @@ fn read_answer(status: u16, bytes: &[u8]) -> Result<MessageBody, AdapterError> {
 #[cfg(test)]
 mod tests {
     use std::io::{BufRead, BufReader, Write};
-    use std::net::{SocketAddr, TcpListener, TcpStream};
+    use std::net::{TcpListener, TcpStream};
     use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::{Arc, Mutex};
+    use std::sync::{Arc, Mutex, Weak};
     use std::thread::JoinHandle;
     use std::time::{Duration, Instant};
 
-    use askhava_core::api::{Settings, TEST_CONTROL_COMPILED};
+    use laftly_core::api::{Settings, TEST_CONTROL_COMPILED};
 
     use super::*;
     use crate::api::twilio_clients;
@@ -499,7 +499,7 @@ mod tests {
     struct FakeTwilio {
         base: String,
         seen: Seen,
-        port: u16,
+        listener: Weak<TcpListener>,
         stop: Arc<AtomicBool>,
         worker: Option<JoinHandle<()>>,
     }
@@ -513,9 +513,11 @@ mod tests {
                 started.elapsed() < Duration::from_secs(2),
                 "teardown waited for the hang delay"
             );
-            let addr = SocketAddr::from(([127, 0, 0, 1], self.port));
-            let still_open = TcpStream::connect_timeout(&addr, Duration::from_millis(200));
-            assert!(still_open.is_err(), "listener still open after teardown");
+            // Its own listener, not its port: another test may have been given that port (D-7607).
+            assert!(
+                self.listener.upgrade().is_none(),
+                "listener still open after teardown"
+            );
         }
 
         fn stop_worker(&mut self) {
@@ -534,19 +536,20 @@ mod tests {
 
     /// A recording fake Twilio answering `status` and `body`, or nothing for 5 s when `hang`.
     fn fake(status: &'static str, body: Vec<u8>, hang: bool) -> FakeTwilio {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let listener = Arc::new(TcpListener::bind("127.0.0.1:0").unwrap());
         let port = listener.local_addr().unwrap().port();
+        let open = Arc::downgrade(&listener);
         let seen = Seen::default();
         let stop = Arc::new(AtomicBool::new(false));
         let worker = std::thread::spawn({
             let record = Arc::clone(&seen);
             let stop = Arc::clone(&stop);
-            move || serve(listener, stop, record, status, body, hang)
+            move || serve(&listener, &stop, record, status, body, hang)
         });
         FakeTwilio {
             base: format!("http://127.0.0.1:{port}/twilio"),
             seen,
-            port,
+            listener: open,
             stop,
             worker: Some(worker),
         }
@@ -554,8 +557,8 @@ mod tests {
 
     /// Accepts until `stop`, polling so teardown can interrupt a wait with no request.
     fn serve(
-        listener: TcpListener,
-        stop: Arc<AtomicBool>,
+        listener: &TcpListener,
+        stop: &AtomicBool,
         record: Seen,
         status: &'static str,
         body: Vec<u8>,
@@ -566,7 +569,7 @@ mod tests {
             match listener.accept() {
                 Ok((stream, _)) => {
                     stream.set_nonblocking(false).unwrap();
-                    answer(stream, &record, status, &body, hang, Some(stop.as_ref()));
+                    answer(stream, &record, status, &body, hang, Some(stop));
                 }
                 Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => {
                     std::thread::sleep(Duration::from_millis(5));
@@ -619,18 +622,18 @@ mod tests {
     fn config(env: &str, mode: &str, base: &str) -> Option<TwilioConfig> {
         let pool: Vec<String> = (100..110).map(|n| format!("+1500555{n:04}")).collect();
         let pairs: Vec<(String, String)> = [
-            ("ASKHAVA_APP_ENV", env),
-            ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
-            ("ASKHAVA_TWILIO_ACCOUNT_SID", AC),
-            ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+            ("LAFTLY_APP_ENV", env),
+            ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
+            ("LAFTLY_TWILIO_ACCOUNT_SID", AC),
+            ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
             (
-                "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+                "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
                 "VA00000000000000000000000000000001",
             ),
-            ("ASKHAVA_MASKED_NUMBERS", &pool.join(",")),
-            ("ASKHAVA_ADAPTER_MODE_TWILIO", mode),
-            ("ASKHAVA_TWILIO_BASE_URL", base),
-            ("ASKHAVA_TWILIO_VERIFY_BASE_URL", base),
+            ("LAFTLY_MASKED_NUMBERS", &pool.join(",")),
+            ("LAFTLY_ADAPTER_MODE_TWILIO", mode),
+            ("LAFTLY_TWILIO_BASE_URL", base),
+            ("LAFTLY_TWILIO_VERIFY_BASE_URL", base),
         ]
         .iter()
         .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))

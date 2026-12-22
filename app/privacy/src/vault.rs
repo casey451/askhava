@@ -17,12 +17,12 @@ use std::sync::LazyLock;
 
 use aes_gcm::aead::{Aead, Generate, Nonce, Payload};
 use aes_gcm::{Aes256Gcm, Key};
-use askhava_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
 use secrecy::{ExposeSecret, SecretString};
 use sha2::Sha256;
 use sqlx::types::Uuid;
@@ -567,11 +567,11 @@ pub(crate) async fn in_transaction(db: &mut PgConnection) -> Result<bool, sqlx::
     if db.is_in_transaction() {
         return Ok(true);
     }
-    sqlx::query_scalar!("SELECT set_config('askhava.vault_probe', 'open', true)")
+    sqlx::query_scalar!("SELECT set_config('laftly.vault_probe', 'open', true)")
         .fetch_one(&mut *db)
         .await?;
     sqlx::query_scalar!(
-        r#"SELECT coalesce(current_setting('askhava.vault_probe', true), '') = 'open' AS "open!""#
+        r#"SELECT coalesce(current_setting('laftly.vault_probe', true), '') = 'open' AS "open!""#
     )
     .fetch_one(&mut *db)
     .await
@@ -1230,9 +1230,9 @@ impl Vault {
 
 #[cfg(test)]
 mod shared_email_tests {
-    use askhava_ops::api::export_audit;
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
+    use laftly_ops::api::export_audit;
     use secrecy::{ExposeSecret, SecretString};
     use sqlx::types::Uuid;
     use sqlx::{PgConnection, PgPool};
@@ -1243,7 +1243,7 @@ mod shared_email_tests {
 
     fn vault() -> Vault {
         let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-        let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+        let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
         Vault::new(&key(0x52), &key(0x62), &url).expect("keys")
     }
 
@@ -1275,7 +1275,7 @@ mod shared_email_tests {
             .map(|e| e.expose_secret().to_owned())
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_pick_52_the_email_is_sealed_in_her_contact_with_one_row(pool: PgPool) {
         let (vault, mut db) = (vault(), pool.acquire().await.expect("connection"));
         let id = contact(&mut db, &vault, "928-555-0191").await;
@@ -1295,7 +1295,7 @@ mod shared_email_tests {
         assert_eq!(got.as_deref(), Some("testa.shared@example.com"));
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_pick_52_an_unknown_contact_or_a_failed_audit_stores_nothing(pool: PgPool) {
         let (vault, mut db) = (vault(), pool.acquire().await.expect("connection"));
         let mail = s("testa.shared@example.com");
@@ -1303,15 +1303,15 @@ mod shared_email_tests {
         assert!(matches!(unknown, Err(VaultError::NotFound)));
         let id = contact(&mut db, &vault, "928-555-0192").await;
         // The migrator role may update the contact but write no audit row (D-3352).
-        sqlx::query!("GRANT USAGE ON SCHEMA privacy TO askhava_migrator")
+        sqlx::query!("GRANT USAGE ON SCHEMA privacy TO laftly_migrator")
             .execute(&mut *db)
             .await
             .expect("usage");
-        sqlx::query!("GRANT SELECT, UPDATE ON privacy.contact TO askhava_migrator")
+        sqlx::query!("GRANT SELECT, UPDATE ON privacy.contact TO laftly_migrator")
             .execute(&mut *db)
             .await
             .expect("grant");
-        sqlx::query!("SET ROLE askhava_migrator")
+        sqlx::query!("SET ROLE laftly_migrator")
             .execute(&mut *db)
             .await
             .expect("role");
@@ -1352,7 +1352,7 @@ mod index_versions_tests {
 
     #[test]
     fn the_configured_index_versions_come_ascending() {
-        let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+        let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
         let vault = Vault::new(&keys(&[(1, 0x71)]), &keys(&[(3, 0x83), (1, 0x81)]), &url);
         let vault = vault.expect("keys");
         assert_eq!(vault.index_versions(), [1, 3]);

@@ -11,9 +11,9 @@
 //! address (each function takes it again), and, in a transaction that also picks, her waiting picks
 //! and jobs before the pick (`portals`' `pick_flow::store`).
 
-use askhava_core::api::IdSecret;
-use askhava_jobs::api::quote_token::{Browser, replace_for, revoke};
 use jiff::Timestamp;
+use laftly_core::api::IdSecret;
+use laftly_jobs::api::quote_token::{Browser, replace_for, revoke};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 

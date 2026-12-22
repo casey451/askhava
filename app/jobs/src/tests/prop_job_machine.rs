@@ -7,9 +7,9 @@
 //! exactly one history row and one audit row per applied change. The timer firing cases with a
 //! database are in `transitions.rs`; the per-status timer values are TD-JOB-03's (D-492).
 
-use askhava_core::api::Guarded;
-use askhava_ops::api::Actor;
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::Guarded;
+use laftly_ops::api::Actor;
 use proptest::prelude::*;
 use proptest::strategy::ValueTree;
 use proptest::test_runner::TestRunner;
@@ -206,7 +206,7 @@ async fn drive(
 /// TD-JOB-01 against the database: random event runs through `move_to` write exactly one
 /// `jobs.status_history` row and one `status_changed` audit row per applied change, in order, and
 /// nothing for a refused one (JOB-002, JOB-005).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn every_applied_move_writes_one_audit_row(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let mut runner = TestRunner::deterministic();

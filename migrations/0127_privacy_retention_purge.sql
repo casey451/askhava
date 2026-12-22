@@ -16,5 +16,5 @@ CREATE TABLE privacy.retention_hold (
 );
 CREATE INDEX retention_hold_open_idx ON privacy.retention_hold (job_id) WHERE released_at IS NULL;
 
-GRANT UPDATE (released_at) ON privacy.retention_hold TO askhava_app;
-GRANT DELETE ON privacy.photo, privacy.photo_link TO askhava_app;
+GRANT UPDATE (released_at) ON privacy.retention_hold TO laftly_app;
+GRANT DELETE ON privacy.photo, privacy.photo_link TO laftly_app;

@@ -6,20 +6,20 @@
 
 use std::net::IpAddr;
 
-use askhava_core::api::ClientIpPolicy;
-use askhava_intake::api::{
+use axum::http::{HeaderMap, HeaderValue};
+use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::ClientIpPolicy;
+use laftly_intake::api::{
     ALERT_TRIES, Admission, Key, Limit, LimitError, REQUESTS_ALL, REQUESTS_PER_IP,
     REQUESTS_PER_PHONE, admit, admit_new_request,
 };
-use askhava_portals::api::{
+use laftly_portals::api::{
     CODE_SENDS_PER_IP, CODE_SENDS_PER_NUMBER, CODE_SENDS_UNKNOWN, CODE_TRIES_PER_BUSINESS,
     CODE_TRIES_PER_IP, LINKS_PER_BUSINESS, LINKS_PER_IP_AND_BUSINESS, OWNER_TRIES_ALL,
     OWNER_TRIES_PER_IP, OwnerAuth, QUOTES_PER_BUSINESS, SIGNUPS_ALL, admit_code_send,
     admit_code_try, admit_owner_password, admit_quote, admit_sign_in_link, admit_sign_up,
     passkey_sign_in_options, verify_all,
 };
-use axum::http::{HeaderMap, HeaderValue};
-use jiff::{SignedDuration, Timestamp};
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::types::Uuid;
@@ -61,7 +61,7 @@ async fn alerts(pool: &PgPool, kind: &str) -> Vec<String> {
         .expect("alerts")
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_02_five_new_requests_per_phone_per_hour_and_the_sixth_is_refused(pool: PgPool) {
     let mut outcomes = Vec::new();
     for n in 0..6 {
@@ -79,7 +79,7 @@ async fn td_sec_02_five_new_requests_per_phone_per_hour_and_the_sixth_is_refused
     assert_eq!(next_hour.expect("counted"), Admission::Admitted);
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_02_a_burst_of_100_fake_requests_in_an_hour_is_blocked_and_alerted(pool: PgPool) {
     let mut spread = Vec::new();
     for n in 0..100 {
@@ -114,7 +114,7 @@ async fn td_sec_02_a_burst_of_100_fake_requests_in_an_hour_is_blocked_and_alerte
     assert_eq!(alerts(&pool, REQUESTS_PER_IP.scope).await.len(), 1);
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_02_brute_force_on_codes_links_and_owner_sign_in_stops_at_the_limits(pool: PgPool) {
     let mut tries = Vec::new();
     for _ in 0..25 {
@@ -166,7 +166,7 @@ async fn td_sec_02_brute_force_on_codes_links_and_owner_sign_in_stops_at_the_lim
     );
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_19_twenty_concurrent_requests_on_two_processes_admit_exactly_five(pool: PgPool) {
     let other = PgPoolOptions::new()
         .connect_with(pool.connect_options().as_ref().clone())
@@ -200,11 +200,11 @@ fn headers(pairs: &[(&'static str, &str)]) -> HeaderMap {
     map
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_19_the_client_ip_comes_only_from_the_header_the_setting_names(pool: PgPool) {
     let settings = [
-        ("ASKHAVA_CLIENT_IP_HEADER", "x-edge-client"),
-        ("ASKHAVA_PROXIED_HOSTS", "proxied.askhava.test"),
+        ("LAFTLY_CLIENT_IP_HEADER", "x-edge-client"),
+        ("LAFTLY_PROXIED_HOSTS", "proxied.laftly.test"),
     ];
     let policy = ClientIpPolicy::from_pairs(settings.map(|(k, v)| (k.to_owned(), v.to_owned())))
         .expect("policy");
@@ -231,7 +231,7 @@ async fn td_sec_19_the_client_ip_comes_only_from_the_header_the_setting_names(po
     );
     let cf = ("cf-connecting-ip", "192.0.2.77");
     let dns_only = headers(&[
-        ("host", "askhava.test"),
+        ("host", "laftly.test"),
         ("x-edge-client", "173.245.48.5"),
         cf,
     ]);
@@ -240,7 +240,7 @@ async fn td_sec_19_the_client_ip_comes_only_from_the_header_the_setting_names(po
         IpAddr::from([173, 245, 48, 5])
     );
     let from_cf = headers(&[
-        ("host", "proxied.askhava.test"),
+        ("host", "proxied.laftly.test"),
         ("x-edge-client", "173.245.48.5"),
         cf,
     ]);
@@ -249,7 +249,7 @@ async fn td_sec_19_the_client_ip_comes_only_from_the_header_the_setting_names(po
         IpAddr::from([192, 0, 2, 77])
     );
     let not_cf = headers(&[
-        ("host", "proxied.askhava.test"),
+        ("host", "proxied.laftly.test"),
         ("x-edge-client", "198.51.100.9"),
         cf,
     ]);
@@ -259,7 +259,7 @@ async fn td_sec_19_the_client_ip_comes_only_from_the_header_the_setting_names(po
     );
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_19_the_passkey_path_is_never_hard_locked_by_password_throttling(pool: PgPool) {
     for n in 0..25 {
         admit_owner_password(&pool, ip(n), at(0))
@@ -270,7 +270,7 @@ async fn td_sec_19_the_passkey_path_is_never_hard_locked_by_password_throttling(
         .await
         .expect("counted");
     assert_eq!(refused, Admission::Refused(OWNER_TRIES_ALL));
-    let auth = OwnerAuth::new("askhava.test", "https://askhava.test").expect("relying party");
+    let auth = OwnerAuth::new("laftly.test", "https://laftly.test").expect("relying party");
     let mut db = pool.acquire().await.expect("connection");
     let options = passkey_sign_in_options(&mut db, &auth, at(1)).await;
     assert!(
@@ -279,7 +279,7 @@ async fn td_sec_19_the_passkey_path_is_never_hard_locked_by_password_throttling(
     );
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_36_portal_code_sends_are_capped_per_number_and_globally(pool: PgPool) {
     let mut sends = Vec::new();
     for n in 0..6 {
@@ -309,7 +309,7 @@ async fn td_pick_36_portal_code_sends_are_capped_per_number_and_globally(pool: P
     assert_eq!(alerts(&pool, verify_all(3).scope).await, ["high"]);
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_02_fifty_sign_ups_a_day_and_quotes_per_business(pool: PgPool) {
     let mut signups = Vec::new();
     for n in 0..55 {
@@ -331,7 +331,7 @@ async fn td_sec_02_fifty_sign_ups_a_day_and_quotes_per_business(pool: PgPool) {
     assert_eq!(admitted(&quotes), QUOTES_PER_BUSINESS.max as usize);
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_36_unknown_and_known_numbers_spend_the_same_counter_writes(pool: PgPool) {
     let known = admit_code_send(&pool, (ip(1), Some(id(7))), (at(0), 500)).await;
     assert_eq!(known.expect("counted"), Admission::Admitted);
@@ -348,7 +348,7 @@ async fn td_pick_36_unknown_and_known_numbers_spend_the_same_counter_writes(pool
     assert!(alerts(&pool, CODE_SENDS_UNKNOWN.scope).await.is_empty());
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_02_an_alert_that_cannot_be_written_is_an_error_not_a_silent_refusal(pool: PgPool) {
     let broken = Limit::hourly("intake.Not-A-Code-Name", 1);
     let checks = [(broken, Key::All)];
@@ -364,11 +364,11 @@ async fn td_sec_02_an_alert_that_cannot_be_written_is_an_error_not_a_silent_refu
 
 /// L-0384, SEC-020, SEC-040: owner per-address limits key an IPv6 client by its /64, so one
 /// host cannot spread its tries across its own prefix; a different /64 keeps its own bucket.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn l0384_owner_ip_limits_group_ipv6_by_prefix(pool: PgPool) {
     use std::net::Ipv6Addr;
 
-    use askhava_portals::api::admit_owner_ip;
+    use laftly_portals::api::admit_owner_ip;
 
     let in_prefix = |n: u16| IpAddr::V6(Ipv6Addr::new(0x2001, 0x0db8, 0, 0, 0, 0, 0, n));
     let max = u16::try_from(OWNER_TRIES_PER_IP.max).expect("cap");
@@ -400,7 +400,7 @@ async fn l0384_owner_ip_limits_group_ipv6_by_prefix(pool: PgPool) {
 
 /// L-0383 (PICK-055, SEC-014): a non-positive configured Verify threshold clamps to one send a
 /// day, so it never refuses every valid code send.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn l0383_non_positive_verify_threshold_keeps_a_send(pool: PgPool) {
     for threshold in [0, -9] {
         let limit = verify_all(threshold);
@@ -420,9 +420,9 @@ async fn l0383_non_positive_verify_threshold_keeps_a_send(pool: PgPool) {
 /// L-3189 (SEC-014, SEC-004): one address that knows an owner's email can't use up the business's
 /// sign-in links: it is refused after its own few, whatever addresses it takes inside its IPv6
 /// /64, and the owner at another address is still sent one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn l3189_one_address_cannot_use_up_a_business_sign_in_links(pool: PgPool) {
-    use askhava_portals::api::LINKS_PER_LIFE;
+    use laftly_portals::api::LINKS_PER_LIFE;
     use std::net::Ipv6Addr;
 
     let host = |n: u16| IpAddr::V6(Ipv6Addr::new(0x2001, 0x0db8, 0, 7, 0, 0, 0, n));
@@ -452,9 +452,9 @@ async fn l3189_one_address_cannot_use_up_a_business_sign_in_links(pool: PgPool) 
 /// SEC-014, SEC-040: every per-IP limit counts an IPv6 client by its /64, an IPv4-mapped address
 /// as its IPv4 one, and another /64 apart; sign-ups stand for the limits that don't narrow the
 /// address themselves.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn every_ip_limit_groups_ipv6_by_prefix(pool: PgPool) {
-    use askhava_portals::api::SIGNUPS_PER_IP;
+    use laftly_portals::api::SIGNUPS_PER_IP;
 
     let max = usize::try_from(SIGNUPS_PER_IP.max).expect("cap");
     let ask = async |client: String| {
@@ -476,9 +476,9 @@ async fn every_ip_limit_groups_ipv6_by_prefix(pool: PgPool) {
 
 /// SEC-004, SEC-014: what is left of an address's own link limit is the same after asking for an
 /// email on file for no one, one business or two, so it never tells whether an email is on file.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_address_link_limit_never_tells_what_is_on_file(pool: PgPool) {
-    use askhava_portals::api::{LINKS_PER_IP, admit_sign_in_link_on};
+    use laftly_portals::api::{LINKS_PER_IP, admit_sign_in_link_on};
 
     let mut db = pool.acquire().await.expect("db");
     let on_file = [vec![], vec![id(71)], vec![id(72), id(73)]];

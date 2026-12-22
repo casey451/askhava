@@ -7,8 +7,8 @@
 //! `stand_ins/provider_optout.json` (T167's), which has no YES; and the confirmation template is
 //! the bare CON-009 text in both languages.
 
-use askhava_core::api::brand;
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::brand;
 use serde_json::Value;
 use sqlx::types::Uuid;
 

@@ -1,5 +1,5 @@
 -- payments (T245): narrow the payments schema's default privileges to SELECT, INSERT for the app
--- role (FEE-028, FEE-042, D-092, D-1495). 0090 gave askhava_app SELECT, INSERT, UPDATE and DELETE
+-- role (FEE-028, FEE-042, D-092, D-1495). 0090 gave laftly_app SELECT, INSERT, UPDATE and DELETE
 -- on every future payments table, so a money table stayed append-only only while its own migration
 -- remembered a REVOKE. From here a new payments table gets SELECT, INSERT only; any wider privilege
 -- is an explicit GRANT in the migration that creates the table, which
@@ -9,4 +9,4 @@
 -- removed_at. Revoking a default privilege that is already gone is a no-op, so this is idempotent.
 
 ALTER DEFAULT PRIVILEGES IN SCHEMA payments
-  REVOKE UPDATE, DELETE ON TABLES FROM askhava_app;
+  REVOKE UPDATE, DELETE ON TABLES FROM laftly_app;

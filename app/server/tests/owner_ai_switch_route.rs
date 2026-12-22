@@ -10,13 +10,6 @@
 use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
-use askhava_ai::api::{AiMode, ai_mode};
-use askhava_core::api::{Environment, MIGRATOR};
-use askhava_ops::api::{AuditRow, EXPORT_PAGE_MAX, export_audit};
-use askhava_portals::api::{
-    CookieJar, OwnerAuth, SecondFactor, bootstrap_owner, csrf_token, owner_sign_in,
-};
-use askhava_server::{RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -24,6 +17,13 @@ use axum::http::{HeaderMap, HeaderValue, Request, header};
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::tz::{TimeZone, offset};
 use jiff::{SignedDuration, Timestamp};
+use laftly_ai::api::{AiMode, ai_mode};
+use laftly_core::api::{Environment, MIGRATOR};
+use laftly_ops::api::{AuditRow, EXPORT_PAGE_MAX, export_audit};
+use laftly_portals::api::{
+    CookieJar, OwnerAuth, SecondFactor, bootstrap_owner, csrf_token, owner_sign_in,
+};
+use laftly_server::{RouterParts, build_router};
 use secrecy::ExposeSecret;
 use sha1::Sha1;
 use sqlx::PgPool;
@@ -31,7 +31,7 @@ use sqlx::types::Uuid;
 use totp_rs::Secret;
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const TOKEN: &str = "fake-t737-bootstrap-token-0123456789";
 const PASSWORD: &str = "fake t737 owner pass phrase";
 const PAGE: &str = "/owner/ai";
@@ -82,7 +82,7 @@ fn totp_code(secret: &[u8], at: Timestamp) -> String {
 async fn owner_at(w: &World, at: Timestamp) -> Jar {
     let mut db = w.pool.acquire().await.expect("db");
     let code = totp_code(&w.secret, at);
-    let auth = OwnerAuth::new("askhava.test", "https://askhava.test").expect("party");
+    let auth = OwnerAuth::new("laftly.test", "https://laftly.test").expect("party");
     let factor = (PASSWORD, SecondFactor::Totp(&code));
     let jar = owner_sign_in(&mut db, CookieJar::new(), factor, &auth, at).await;
     let jar = jar.expect("owner signed in");

@@ -41,17 +41,17 @@ def _named(steps: list[dict[str, Any]], name: str) -> dict[str, Any]:
 
 
 def _target(debug: Path) -> Path:
-    for rel in ("deps/libserde-0123456789abcdef.rlib", "deps/libaskhava_core-0123456789abcdef.rlib",
+    for rel in ("deps/libserde-0123456789abcdef.rlib", "deps/liblaftly_core-0123456789abcdef.rlib",
                 "deps/payments-0123456789abcdef", ".fingerprint/serde-0123456789abcdef/lib",
-                ".fingerprint/askhava-core-0123456789abcdef/lib", "build/ring-0123456789abcdef/out/x.o",
-                "build/askhava-server-0123456789abcdef/out/y", "incremental/askhava_core-1abc/s-x/q.bin",
-                "askhava-server", "examples/demo-0123456789abcdef", ".cargo-lock", "deps/README"):
+                ".fingerprint/laftly-core-0123456789abcdef/lib", "build/ring-0123456789abcdef/out/x.o",
+                "build/laftly-server-0123456789abcdef/out/y", "incremental/laftly_core-1abc/s-x/q.bin",
+                "laftly-server", "examples/demo-0123456789abcdef", ".cargo-lock", "deps/README"):
         (debug / rel).parent.mkdir(parents=True, exist_ok=True)
         (debug / rel).write_text("x")
     return debug
 
 
-MEMBERS = {"askhava-core", "askhava-server", "payments"}
+MEMBERS = {"laftly-core", "laftly-server", "payments"}
 
 
 def _metadata(names: set[str]) -> str:
@@ -122,7 +122,7 @@ def test_standard_output_holds_only_key_value_lines(tmp_path: Path, capsys: pyte
 
 
 def _smoke(root: Path) -> Path:
-    for rel in ("debug/incremental/askhava_core-1abc/s-x/q.bin", "x86_64-unknown-linux-gnu/debug/incremental/a/b.bin",
+    for rel in ("debug/incremental/laftly_core-1abc/s-x/q.bin", "x86_64-unknown-linux-gnu/debug/incremental/a/b.bin",
                 "debug/deps/libserde-0123456789abcdef.rlib", "debug/build/incremental/keep.bin", "smoke.json"):
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         (root / rel).write_text("x" * 100)

@@ -7,13 +7,13 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
 use std::sync::mpsc::Receiver;
 
-use askhava_adapters::api::{CallPlan, IdempotencyKey, TwilioConfig, VoiceAdapter, twilio_clients};
-use askhava_calls::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{CallPlan, IdempotencyKey, TwilioConfig, VoiceAdapter, twilio_clients};
+use laftly_calls::api::{
     AnsweredBy, Caller, Connected, FinishedCall, assign_number, call_log, dial_twiml,
     log_finished_call,
 };
-use askhava_core::api::Settings;
-use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::Settings;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -24,21 +24,21 @@ const SID: &str = "CA00000000000000000000000000000078";
 /// A Twilio config in `ci` whose API base is `base`, with one fake pool number.
 fn config(base: &str) -> TwilioConfig {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "ci"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "ci"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_TWILIO_BASE_URL", base),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", base),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_TWILIO_BASE_URL", base),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", base),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -179,7 +179,7 @@ fn call(
 /// TD-CALL-04 (CALL-007, CALL-008, D-141): every finished call is logged once with who called,
 /// who answered, its length and the 45-second mark; a repeated callback logs nothing; the log is
 /// append-only for the app role.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_04_each_finished_call_is_logged_once(db: PgPool) {
     let mut db = db.acquire().await.expect("connection");
     let pool = config("http://127.0.0.1:9/twilio").pool().clone();
@@ -252,7 +252,7 @@ async fn td_call_04_each_finished_call_is_logged_once(db: PgPool) {
         5,
     );
     assert!(log_finished_call(&mut db, &stray).await.is_err());
-    sqlx::query("SET ROLE askhava_app")
+    sqlx::query("SET ROLE laftly_app")
         .execute(&mut *db)
         .await
         .expect("role");

@@ -10,22 +10,22 @@
 //! only beside a configured one and refuses, deleting nothing, when a contact has none. Fake
 //! numbers and keys only.
 
-use askhava_integration::set_app_role;
-use askhava_messaging::api::{
-    RevokeChannel, SuppressionVersionsError, check_suppression_versions, suppress,
-};
-use askhava_privacy::api::{
-    IndexPurpose, IndexVersionsError, NewContact, Vault, find_by_phone, phone_digests,
-    rotate_batch, settle_index_versions, store_contact,
-};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
+use laftly_integration::set_app_role;
+use laftly_messaging::api::{
+    RevokeChannel, SuppressionVersionsError, check_suppression_versions, suppress,
+};
+use laftly_privacy::api::{
+    IndexPurpose, IndexVersionsError, NewContact, Vault, find_by_phone, phone_digests,
+    rotate_batch, settle_index_versions, store_contact,
+};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{Connection as _, PgConnection, PgPool};
 
-const DB_URL: &str = "postgres://askhava_app@db.invalid:5432/askhava";
+const DB_URL: &str = "postgres://laftly_app@db.invalid:5432/laftly";
 const PHONE: &str = "928-555-0141";
 const OTHER: &str = "928-555-0142";
 const NORMAL: &str = "+19285550141";
@@ -71,7 +71,7 @@ fn with_phone(phone: &str) -> NewContact {
 
 async fn app_conn(pool: &PgPool) -> sqlx::pool::PoolConnection<sqlx::Postgres> {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     conn
 }
 
@@ -137,7 +137,7 @@ fn td_priv_31_index_versions_lists_every_configured_version() {
 }
 
 /// TD-PRIV-31, CON-035: an empty list passes with any key set.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_31_an_empty_list_passes_with_any_key_set(pool: PgPool) {
     let mut conn = app_conn(&pool).await;
     for keys in [v1(), both(), v2()] {
@@ -147,7 +147,7 @@ async fn td_priv_31_an_empty_list_passes_with_any_key_set(pool: PgPool) {
 
 /// TD-PRIV-31, PRIV-024: a contact stored before v2 holds a v1 and a v2 digest after
 /// `rotate_batch`; one stored after holds both at once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_31_every_phone_contact_holds_a_digest_per_configured_version(pool: PgPool) {
     let mut conn = app_conn(&pool).await;
     let before = store(&mut conn, &v1(), PHONE).await;
@@ -172,7 +172,7 @@ async fn td_priv_31_every_phone_contact_holds_a_digest_per_configured_version(po
 
 /// TD-PRIV-31, PRIV-024: re-indexing a contact whose index names an earlier number (the phone
 /// changed) replaces both digests with the sealed number's.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_31_a_phone_change_replaces_both_digests(pool: PgPool) {
     let mut conn = app_conn(&pool).await;
     let id = store(&mut conn, &v1(), PHONE).await;
@@ -201,7 +201,7 @@ async fn td_priv_31_a_phone_change_replaces_both_digests(pool: PgPool) {
 
 /// TD-PRIV-31, PRIV-024: a contact whose only digest is under a dropped version is picked by the
 /// next `rotate_batch` and left with exactly the configured ones.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_31_a_digest_under_a_dropped_version_is_rebuilt(pool: PgPool) {
     let mut conn = app_conn(&pool).await;
     let id = store(&mut conn, &v1(), PHONE).await;
@@ -223,7 +223,7 @@ async fn td_priv_31_a_digest_under_a_dropped_version_is_rebuilt(pool: PgPool) {
 
 /// TD-PRIV-31, CON-013, CON-035: a number listed with only v1 passes with v1 and with v1 plus
 /// v2, and fails naming version 1 with only v2; the refusal names versions only.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_31_a_v1_listing_refuses_a_key_set_without_v1(pool: PgPool) {
     let mut conn = app_conn(&pool).await;
     list(&mut conn, &v1(), PHONE).await;
@@ -241,7 +241,7 @@ async fn td_priv_31_a_v1_listing_refuses_a_key_set_without_v1(pool: PgPool) {
 
 /// TD-PRIV-31, CON-035: a listing made with v1 and v2 configured holds a v1 row, so it passes
 /// with both and fails with only v2.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_31_a_listing_under_both_still_holds_v1(pool: PgPool) {
     let mut conn = app_conn(&pool).await;
     list(&mut conn, &both(), PHONE).await;
@@ -252,7 +252,7 @@ async fn td_priv_31_a_listing_under_both_still_holds_v1(pool: PgPool) {
 
 /// TD-PRIV-31, D-4473: `phone_digests` equals `blind_index` of the number, highest version
 /// first; a contact with no phone gives none; it reads inside an open transaction.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_31_phone_digests_read_the_stored_index(pool: PgPool) {
     let mut conn = app_conn(&pool).await;
     let id = store(&mut conn, &both(), PHONE).await;
@@ -276,7 +276,7 @@ async fn td_priv_31_phone_digests_read_the_stored_index(pool: PgPool) {
 
 /// TD-PRIV-31, D-4473: with only v2 configured the start step deletes a contact's v1
 /// homeowner-phone row beside its v2 one, keeps every `sender-dir` and `email` row, and passes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_31_settle_prunes_a_dropped_version_beside_a_configured_one(pool: PgPool) {
     let mut conn = app_conn(&pool).await;
     let id = store(&mut conn, &both(), PHONE).await;
@@ -297,7 +297,7 @@ async fn td_priv_31_settle_prunes_a_dropped_version_beside_a_configured_one(pool
 
 /// TD-PRIV-31, D-4473: with only v2 configured a contact holding only a v1 homeowner-phone row
 /// refuses the start, naming the configured versions and the count only, and nothing is deleted.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_31_settle_refuses_a_contact_left_unindexed(pool: PgPool) {
     let mut conn = app_conn(&pool).await;
     let id = store(&mut conn, &v1(), PHONE).await;

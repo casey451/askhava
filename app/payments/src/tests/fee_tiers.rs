@@ -94,7 +94,7 @@ fn td_fee_27_diagnostic_visit_set_tier() {
         cents(FeeQuote::DiagnosticVisit { visit_fee: 0 }, job),
         7_500
     );
-    let catalog = askhava_catalog::api::parse(CATEGORIES).expect("catalog parses");
+    let catalog = laftly_catalog::api::parse(CATEGORIES).expect("catalog parses");
     for def in &catalog.categories {
         assert!(
             VisitTier::from_dollars(def.trip_fee_tier).is_ok(),
@@ -171,7 +171,7 @@ fn assert_fee_free_by_catalog(job_types: &[String], fee_free_job_types: &[String
 /// kind of quote; the general condition inspection and every other pest job type are charged.
 #[test]
 fn td_fee_28_fee_free_job_types_pay_nothing() {
-    let catalog = askhava_catalog::api::parse(CATEGORIES).expect("catalog parses");
+    let catalog = laftly_catalog::api::parse(CATEGORIES).expect("catalog parses");
     let find = |id: &str| {
         catalog
             .categories

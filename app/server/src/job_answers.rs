@@ -6,7 +6,7 @@
 //! `intake::api::job_answers` codes, worded from the job's own category set in the question bank
 //! (`catalog::api`, D-6117 F3). The contact questions are never included (PRIV-001).
 
-use askhava_portals::api::{PortalsError, bank_answer_pairs};
+use laftly_portals::api::{PortalsError, bank_answer_pairs};
 use sqlx::{PgConnection, types::Uuid};
 
 /// CARD-023, PICK-022: `(question, answer)` pairs for `job`, in question-bank order, on the

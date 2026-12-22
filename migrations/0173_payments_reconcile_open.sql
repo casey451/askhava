@@ -32,7 +32,7 @@ CREATE TABLE payments.reconcile_open (
 CREATE INDEX reconcile_open_unsettled_idx ON payments.reconcile_open (first_seen)
   WHERE settled_at IS NULL;
 
-GRANT SELECT, INSERT ON payments.reconcile_open TO askhava_app;
+GRANT SELECT, INSERT ON payments.reconcile_open TO laftly_app;
 GRANT UPDATE (last_tried, tries, last_code, alerted_at, settled_at)
-  ON payments.reconcile_open TO askhava_app;
-REVOKE DELETE, TRUNCATE ON payments.reconcile_open FROM askhava_app;
+  ON payments.reconcile_open TO laftly_app;
+REVOKE DELETE, TRUNCATE ON payments.reconcile_open FROM laftly_app;

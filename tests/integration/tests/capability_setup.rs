@@ -9,24 +9,24 @@
 
 use std::collections::BTreeMap;
 
-use askhava_businesses::api::{
+use jiff::Timestamp;
+use laftly_businesses::api::{
     AccountStatus, BusinessesError, Capability, CapabilityAnswers, JobTypeChoice, LargestJob,
     OfferRow, TradeOffer, capabilities, checklist_offer, create, is_recurring, job_types,
     pre_ticked, save_capability,
 };
-use askhava_catalog::api::{Catalog, parse};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_ops::api::Actor;
-use askhava_portals::api::{
+use laftly_catalog::api::{Catalog, parse};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_ops::api::Actor;
+use laftly_portals::api::{
     CapabilityPage, CapabilityStep, CapabilityValues, FactsForm, QuoteFormFacts, capability_page,
     largest_job_warning, quote_form_page_warned,
 };
-use askhava_quotes::api::rules::match_job;
-use askhava_quotes::api::{
+use laftly_quotes::api::rules::match_job;
+use laftly_quotes::api::{
     CapabilitySkip, CardBusiness, CardJob, JobFit, OfferTown, OwnerPauses, Pool, Pooled, Price,
     band_floor_cents, capability_skip, capable_pool,
 };
-use jiff::Timestamp;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -154,7 +154,7 @@ fn page(step: CapabilityStep, offer: &[TradeOffer], values: &CapabilityValues) -
 
 /// TD-BIZ-29 (BIZ-004, CARD-001, LIC-043): unticking panel upgrade stops those cards; a licensed
 /// job type outside the license is refused with nothing stored; a no-license one is added.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_29_untick_stops_cards_and_only_no_license_extras_add(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let id = create(&mut db, false, now()).await.expect("business");
@@ -196,7 +196,7 @@ async fn td_biz_29_untick_stops_cards_and_only_no_license_extras_add(pool: sqlx:
 /// TD-BIZ-29 (BIZ-049, CARD-001): a $1,500 largest job skips a card whose band floor is $5,000,
 /// not one whose floor is $1,500; a recurring "no" removes the recurring job types and skips a
 /// recurring job.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_29_largest_job_and_recurring_answers_skip(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let id = create(&mut db, false, now()).await.expect("business");

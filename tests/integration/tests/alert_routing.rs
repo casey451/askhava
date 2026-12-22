@@ -7,7 +7,7 @@
 //! done and sends nothing when nothing is open; the email-limit alert pushes once a day with the
 //! upgrade wording; and a raised pushing alert reaches the fake email provider through the worker,
 //! as an email only, with a critical alert's call task queued even when the email fails, while the webhook-silence check runs
-//! hourly. The worker cases run `askhava_server::worker_registry`, compiled in place as
+//! hourly. The worker cases run `laftly_server::worker_registry`, compiled in place as
 //! `session_sweep.rs` does (D-2853's exception, logged for this file in D-4083), against a local
 //! recording server shaped as the Resend stand-in. The Stripe and health alerts are planted rows,
 //! as T518 raises them (D-3877). Fake data only.
@@ -17,28 +17,28 @@ use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering::SeqCst;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
-use askhava_core::api::{
-    Clock, DEFAULT_MAX_ATTEMPTS, Lease, ManualClock, Outcome, Registry, Settings, WorkerId, claim,
-};
-use askhava_messaging::api::{
-    ALERT_PUSH_KIND, CALL_BACK_ALERT, EmailLimits, HOURLY_CHECKS_KIND, OWNER_ALERT_CALL_KIND,
-    WEBHOOKS_SILENT_ALERT, check_email_use, ensure_alert_push, ensure_hourly_checks,
-    schedule_alert_push, schedule_hourly_checks,
-};
-use askhava_ops::api::{
-    EMAIL_LIMIT_ALERT, FAILED_TEXT_CALL_BACK_ALERT, HEALTH_ALERT, LEDGER_ALERT, VENDOR_ALERT,
-    VOLUME_HIGH_ALERT, acknowledge_cleared, add_push_item, alerts_to_push, away_until,
-    daytime_push_due, mark_push_item_done, push_slot, record_daytime_push, record_push,
-    set_away_until, vendor_quiet,
-};
-use askhava_payments::api::{ReconcileStripe, StripeCharge, reconcile};
-use askhava_picks::api::ConfirmSettings;
 use axum::Router;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::routing::post;
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
+use laftly_core::api::{
+    Clock, DEFAULT_MAX_ATTEMPTS, Lease, ManualClock, Outcome, Registry, Settings, WorkerId, claim,
+};
+use laftly_messaging::api::{
+    ALERT_PUSH_KIND, CALL_BACK_ALERT, EmailLimits, HOURLY_CHECKS_KIND, OWNER_ALERT_CALL_KIND,
+    WEBHOOKS_SILENT_ALERT, check_email_use, ensure_alert_push, ensure_hourly_checks,
+    schedule_alert_push, schedule_hourly_checks,
+};
+use laftly_ops::api::{
+    EMAIL_LIMIT_ALERT, FAILED_TEXT_CALL_BACK_ALERT, HEALTH_ALERT, LEDGER_ALERT, VENDOR_ALERT,
+    VOLUME_HIGH_ALERT, acknowledge_cleared, add_push_item, alerts_to_push, away_until,
+    daytime_push_due, mark_push_item_done, push_slot, record_daytime_push, record_push,
+    set_away_until, vendor_quiet,
+};
+use laftly_payments::api::{ReconcileStripe, StripeCharge, reconcile};
+use laftly_picks::api::ConfirmSettings;
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -95,7 +95,7 @@ async fn pushed(pool: &PgPool, now: Timestamp) -> Vec<Uuid> {
     due.into_iter().map(|a| a.id).collect()
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_08_only_the_ops_029_kinds_push(pool: PgPool) {
     let now = at(NIGHT);
     let mut pushes = Vec::new();
@@ -128,7 +128,7 @@ async fn td_ops_08_only_the_ops_029_kinds_push(pool: PgPool) {
     assert_eq!(due, pushes, "the OPS-029 kinds and nothing else");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_08_a_health_check_that_recovers_never_pushes_and_one_still_failing_does(
     pool: PgPool,
 ) {
@@ -167,7 +167,7 @@ async fn td_ops_08_a_health_check_that_recovers_never_pushes_and_one_still_faili
     );
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_08_cleared_alerts_are_acknowledged_by_kind_and_only_a_match_clears_a_ledger(
     pool: PgPool,
 ) {
@@ -204,7 +204,7 @@ async fn td_ops_08_cleared_alerts_are_acknowledged_by_kind_and_only_a_match_clea
     );
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_09_a_ledger_difference_pushes_only_when_still_there_the_next_night(pool: PgPool) {
     let night_one = at(NIGHT);
     let first = plant(&pool, LEDGER_ALERT, "high", night_one).await;
@@ -259,7 +259,7 @@ impl ReconcileStripe for ListOnly {
     }
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_08_only_a_matched_reconcile_acknowledges_the_ledger_alert(pool: PgPool) {
     let ledger = plant(&pool, LEDGER_ALERT, "high", at(NIGHT)).await;
     let secret = SecretString::from("fake-id-secret-t204".to_owned());
@@ -295,7 +295,7 @@ async fn td_ops_08_only_a_matched_reconcile_acknowledges_the_ledger_alert(pool: 
     assert_eq!(count(&pool, open, ledger).await, 0);
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_09_the_daytime_push_lists_open_items_until_done(pool: PgPool) {
     assert_eq!(
         push_slot(at(AFTERNOON) - MIN),
@@ -373,7 +373,7 @@ async fn td_ops_09_the_daytime_push_lists_open_items_until_done(pool: PgPool) {
 
 /// TD-OPS-09, INT-023: a 911-list request whose texts all fail with no email on file leaves a High
 /// `messaging.call_back_due` alert, which the next 9:00 push lists; a no-rush (Normal) one is not.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_09_an_urgent_failed_text_call_back_is_in_the_daytime_push(pool: PgPool) {
     assert_eq!(
         FAILED_TEXT_CALL_BACK_ALERT, CALL_BACK_ALERT,
@@ -402,7 +402,7 @@ async fn td_ops_09_an_urgent_failed_text_call_back_is_in_the_daytime_push(pool: 
     );
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_08_the_away_date_is_stored_and_cleared(pool: PgPool) {
     let mut conn = pool.acquire().await.expect("conn");
     assert_eq!(away_until(&mut conn).await.expect("read"), None);
@@ -460,18 +460,18 @@ fn registry(clock: Arc<dyn Clock>, base: &str, name: &str) -> Registry {
     std::fs::create_dir_all(&dir).expect("storage dir");
     let storage = format!("file://{}", dir.display());
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "ci"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
-        ("ASKHAVA_STORAGE_BASE_URL", storage.as_str()),
+        ("LAFTLY_APP_ENV", "ci"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_STORAGE_BASE_URL", storage.as_str()),
         (
-            "ASKHAVA_ID_SECRET",
+            "LAFTLY_ID_SECRET",
             "test-only-id-secret-for-t204-not-a-real-key",
         ),
-        ("ASKHAVA_RESEND_DOMAIN", "testfake.example.com"),
-        ("ASKHAVA_RESEND_API_KEY", "re_fake_key_never_real_0204"),
-        ("ASKHAVA_RESEND_BASE_URL", base),
-        ("ASKHAVA_POSTAL_ADDRESS", "PO Box 1234, Faketown, AZ 00000"),
-        ("ASKHAVA_ALERT_EMAIL", ALERT_TO),
+        ("LAFTLY_RESEND_DOMAIN", "testfake.example.com"),
+        ("LAFTLY_RESEND_API_KEY", "re_fake_key_never_real_0204"),
+        ("LAFTLY_RESEND_BASE_URL", base),
+        ("LAFTLY_POSTAL_ADDRESS", "PO Box 1234, Faketown, AZ 00000"),
+        ("LAFTLY_ALERT_EMAIL", ALERT_TO),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -507,7 +507,7 @@ fn emails(seen: &Seen) -> Vec<(String, String)> {
     seen.lock().unwrap_or_else(PoisonError::into_inner).clone()
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_10_a_critical_alert_reaches_the_email_provider_through_the_worker(pool: PgPool) {
     let seen = Seen::default();
     let base = recorder(Arc::clone(&seen)).await;
@@ -571,7 +571,7 @@ async fn td_ops_10_a_critical_alert_reaches_the_email_provider_through_the_worke
     assert_eq!(next, 1, "the next hour's check is queued");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_10_the_call_is_queued_when_the_email_fails(pool: PgPool) {
     let clock = Arc::new(ManualClock::new(at(NIGHT)));
     let registry = registry(clock.clone(), "http://127.0.0.1:9/resend", "down");
@@ -599,7 +599,7 @@ async fn td_ops_10_the_call_is_queued_when_the_email_fails(pool: PgPool) {
     assert_eq!(count(&pool, push_row, safety).await, 0);
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_10_one_failed_email_does_not_stop_the_rest(pool: PgPool) {
     let seen = Seen::default();
     let base = failing_recorder(Arc::clone(&seen), 1).await;
@@ -656,7 +656,7 @@ async fn sent_emails(pool: &PgPool, n: i32, sent: Timestamp, tag: &str) {
     .expect("sent rows");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_13_email_use_pushes_once_a_day_with_the_upgrade_wording(pool: PgPool) {
     let limits = EmailLimits::new(100, 3_000).expect("limits");
     assert_eq!(limits.alert_percent(69, 0), None, "69 of 100: no alert");
@@ -743,7 +743,7 @@ async fn probing_provider(pool: PgPool, calls: Arc<AtomicUsize>) -> String {
 
 /// OPS-029, OPS-032, L-2067: one immediate alert and one daytime slot. Neither
 /// holds the checkout during the provider call or repeats on the next tick.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn alert_and_daytime_send_release_the_only_connection(pool: PgPool) {
     let one = sqlx::postgres::PgPoolOptions::new()
         .max_connections(1)
@@ -857,7 +857,7 @@ async fn recover_alert_chain(pool: &PgPool, registry: &Registry, clock: &ManualC
     assert_eq!(counts, (3, 1, 1, 1), "total, dead, done, next period");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn critical_push_recovers_without_restart(pool: PgPool) {
     let seen = Seen::default();
     let base = recorder(Arc::clone(&seen)).await;
@@ -873,7 +873,7 @@ async fn critical_push_recovers_without_restart(pool: PgPool) {
     assert_eq!(count(&pool, call, safety).await, 1);
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn hourly_checks_recover_without_restart(pool: PgPool) {
     let base = recorder(Seen::default()).await;
     let clock = Arc::new(ManualClock::new(at(NIGHT)));
@@ -922,12 +922,12 @@ async fn check_usage_window(pool: PgPool, limits: EmailLimits, below: i32) {
     );
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn daily_usage_stops_at_the_observation(pool: PgPool) {
     check_usage_window(pool, EmailLimits::new(10, 100).expect("limits"), 6).await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn monthly_usage_stops_at_the_observation(pool: PgPool) {
     check_usage_window(pool, EmailLimits::new(100, 10).expect("limits"), 7).await;
 }

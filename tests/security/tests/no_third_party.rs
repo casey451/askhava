@@ -12,7 +12,7 @@
 
 use std::path::{Path, PathBuf};
 
-use askhava_portals::api::CONTENT_SECURITY_POLICY;
+use laftly_portals::api::CONTENT_SECURITY_POLICY;
 
 const LOADING_TAGS: [&str; 9] = [
     "script", "link", "img", "iframe", "source", "audio", "video", "embed", "object",

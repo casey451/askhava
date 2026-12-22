@@ -2,10 +2,10 @@
 //! OPS-038; T469, D-3750, D-3890).
 //!
 //! [`email_provider`] builds an [`EmailProvider`]: the Resend client from
-//! `adapters::api::ResendConfig`, the email key (`ASKHAVA_ID_SECRET`, as `notice_senders` uses
+//! `adapters::api::ResendConfig`, the email key (`LAFTLY_ID_SECRET`, as `notice_senders` uses
 //! it), the footer postal line (`settings.postal_address()`) and one `messaging::api::DailyLimit`
-//! from `ASKHAVA_EMAIL_DAILY_LIMIT` (default 100, Resend's free-tier daily quota, SEC-025) and
-//! `ASKHAVA_EMAIL_BULK_HOLD_PERCENT` (default 90, OPS-038), plus `ASKHAVA_EMAIL_MONTHLY_LIMIT`
+//! from `LAFTLY_EMAIL_DAILY_LIMIT` (default 100, Resend's free-tier daily quota, SEC-025) and
+//! `LAFTLY_EMAIL_BULK_HOLD_PERCENT` (default 90, OPS-038), plus `LAFTLY_EMAIL_MONTHLY_LIMIT`
 //! (default 3,000, the free-tier monthly quota) for the health page. Every mailer built from it
 //! shares that one limit, so every email counts against the one daily quota (`send_email` reads
 //! the day's sent count). In dev and CI a missing API key, sending domain, ID secret or postal
@@ -15,15 +15,15 @@
 
 use std::io;
 
-use askhava_adapters::api::{ResendConfig, ResendEmail};
-use askhava_core::api::{Environment, Settings, SettingsError};
-use askhava_messaging::api::{DailyLimit, MailboxKind, PostalAddress, SignInLinkSender};
+use laftly_adapters::api::{ResendConfig, ResendEmail};
+use laftly_core::api::{Environment, Settings, SettingsError};
+use laftly_messaging::api::{DailyLimit, MailboxKind, PostalAddress, SignInLinkSender};
 use secrecy::SecretString;
 
-const ID_SECRET: &str = "ASKHAVA_ID_SECRET";
-const DAILY: &str = "ASKHAVA_EMAIL_DAILY_LIMIT";
-const MONTHLY: &str = "ASKHAVA_EMAIL_MONTHLY_LIMIT";
-const HOLD: &str = "ASKHAVA_EMAIL_BULK_HOLD_PERCENT";
+const ID_SECRET: &str = "LAFTLY_ID_SECRET";
+const DAILY: &str = "LAFTLY_EMAIL_DAILY_LIMIT";
+const MONTHLY: &str = "LAFTLY_EMAIL_MONTHLY_LIMIT";
+const HOLD: &str = "LAFTLY_EMAIL_BULK_HOLD_PERCENT";
 /// Resend's free-tier daily quota (SEC-025).
 const DEFAULT_DAILY: u32 = 100;
 /// Resend's free-tier monthly quota (SEC-025, D-3890).
@@ -47,7 +47,7 @@ impl EmailProvider {
         &self.client
     }
 
-    /// The email key, `ASKHAVA_ID_SECRET` (SEC-018); never logged.
+    /// The email key, `LAFTLY_ID_SECRET` (SEC-018); never logged.
     #[must_use]
     pub fn secret(&self) -> &SecretString {
         &self.secret
@@ -84,7 +84,7 @@ impl EmailProvider {
             (postal, kind),
             self.daily,
         )
-        .map_err(|_| invalid("ASKHAVA_POSTAL_ADDRESS"))
+        .map_err(|_| invalid("LAFTLY_POSTAL_ADDRESS"))
     }
 }
 
@@ -109,7 +109,7 @@ where
     };
     let client = config
         .client()
-        .map_err(|_| invalid("ASKHAVA_RESEND_BASE_URL"))?;
+        .map_err(|_| invalid("LAFTLY_RESEND_BASE_URL"))?;
     let kind = match PostalAddress::new(postal, MailboxKind::PoBox) {
         Ok(_) => MailboxKind::PoBox,
         Err(_) => MailboxKind::PrivateMailbox,

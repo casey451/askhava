@@ -17,4 +17,4 @@ CREATE TABLE messaging.suppression_recovery (
     PRIMARY KEY (request_id, ordinal)
 );
 CREATE INDEX suppression_recovery_number ON messaging.suppression_recovery (index_version, digest);
-GRANT DELETE ON messaging.suppression_recovery TO askhava_app;
+GRANT DELETE ON messaging.suppression_recovery TO laftly_app;

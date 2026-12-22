@@ -8,8 +8,8 @@
 
 use std::sync::Mutex;
 
-use askhava_adapters::api::AdapterError;
-use askhava_payments::api::{
+use laftly_adapters::api::AdapterError;
+use laftly_payments::api::{
     MoneyEventError, ThreeDs, ThreeDsStripe, record_three_ds, three_ds_authenticated,
 };
 use sqlx::PgPool;
@@ -93,7 +93,7 @@ async fn authenticated(pool: &PgPool, n: u128) -> bool {
 }
 
 /// TD-FEE-69: authenticated stores true; `attempt_acknowledged` and no 3-D Secure store false.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_69_each_result_is_stored_as_read(pool: PgPool) {
     let cases = [
         (1, Some("authenticated"), true),
@@ -114,7 +114,7 @@ async fn td_fee_69_each_result_is_stored_as_read(pool: PgPool) {
 }
 
 /// TD-FEE-69: a second record asks nothing and changes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_69_a_second_record_changes_nothing(pool: PgPool) {
     charged(&pool, 4).await;
     let mut conn = pool.acquire().await.expect("conn");
@@ -132,7 +132,7 @@ async fn td_fee_69_a_second_record_changes_nothing(pool: PgPool) {
 }
 
 /// TD-FEE-69: no row reads false; no charge evidence and a failed read store nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_69_unknown_is_never_authenticated(pool: PgPool) {
     charged(&pool, 5).await;
     assert!(!authenticated(&pool, 5).await);
@@ -149,11 +149,11 @@ async fn td_fee_69_unknown_is_never_authenticated(pool: PgPool) {
 }
 
 /// TD-FEE-69: the app role may insert and select, never update or delete a stored result.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_69_the_stored_result_is_append_only(pool: PgPool) {
     charged(&pool, 7).await;
     let mut conn = pool.acquire().await.expect("conn");
-    sqlx::query("SET ROLE askhava_app")
+    sqlx::query("SET ROLE laftly_app")
         .execute(&mut *conn)
         .await
         .expect("role");

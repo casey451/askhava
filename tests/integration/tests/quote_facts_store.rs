@@ -5,18 +5,18 @@
 //! `submit_quote` refuses stores no answers; an edit replaces them; `stored_facts` reads them with
 //! the quote's earliest visit; `last_facts` gives the business's latest answers on one job type.
 
-use askhava_core::api::Guarded;
-use askhava_jobs::api::{JobStatus, create, move_to, record_job_facts};
-use askhava_licensing::api::LicenseKind;
-use askhava_ops::api::Actor;
-use askhava_quotes::api::{
+use jiff::Timestamp;
+use jiff::civil::{Date, date};
+use jiff_sqlx::ToSqlx;
+use laftly_core::api::Guarded;
+use laftly_jobs::api::{JobStatus, create, move_to, record_job_facts};
+use laftly_licensing::api::LicenseKind;
+use laftly_ops::api::Actor;
+use laftly_quotes::api::{
     DayPart, Format, Parts, Permit, Price, Quote, QuoteFacts, QuoteForm, QuoteRules, Spanish,
     Submitted, TripFee, last_facts, parse_quote, stored_facts, submit_quote,
     submit_quote_with_facts,
 };
-use jiff::Timestamp;
-use jiff::civil::{Date, date};
-use jiff_sqlx::ToSqlx;
 use sqlx::types::Uuid;
 
 type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;
@@ -102,7 +102,7 @@ async fn rows(db: &mut Db, table: &str, job: Uuid) -> i64 {
 
 /// TD-PICK-63: a quote and its five facts are stored together and read back with the quote's
 /// earliest visit; an edit replaces them; a quote with no facts row reads none.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_63_facts_stored_with_the_quote_and_replaced_by_an_edit(mut db: Db) {
     let id = job(&mut db, &[JobStatus::Open], Some("fake_leak")).await;
     let a = card(&mut db, id, 1, at("03T08:00:00")).await;
@@ -143,7 +143,7 @@ async fn td_pick_63_facts_stored_with_the_quote_and_replaced_by_an_edit(mut db: 
 
 /// TD-PICK-63: a quote `submit_quote` refuses (window closed, job not taking quotes, an edit after
 /// a pick) stores no facts, and a refused edit keeps the earlier ones.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_63_a_refused_quote_stores_no_facts(mut db: Db) {
     let f = facts(TripFee::DoesNotCount, Spanish::Phone);
     let open = job(&mut db, &[JobStatus::Open], Some("fake_leak")).await;
@@ -192,7 +192,7 @@ async fn td_pick_63_a_refused_quote_stores_no_facts(mut db: Db) {
 
 /// TD-PICK-63: `last_facts` gives the business's most recent answers on the job's type, none for
 /// another type or another business, and a job with no type is never read for a pre-fill.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_63_last_facts_per_business_and_job_type(mut db: Db) {
     let older = facts(TripFee::Counts, Spanish::OnSite);
     let newer = facts(TripFee::None, Spanish::Both);
@@ -231,7 +231,7 @@ async fn td_pick_63_last_facts_per_business_and_job_type(mut db: Db) {
 }
 
 /// TD-PICK-63, PICK-051: the app role may replace a quote's facts but never delete them.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_63_facts_are_never_deleted(mut db: Db) {
     let id = job(&mut db, &[JobStatus::Open], Some("fake_leak")).await;
     let a = card(&mut db, id, 1, at("03T08:00:00")).await;
@@ -239,7 +239,7 @@ async fn td_pick_63_facts_are_never_deleted(mut db: Db) {
     let saved =
         submit_quote_with_facts(&mut db, (id, a), &quote(32_500), &f, at("03T09:00:00")).await;
     assert_eq!(saved, Ok(Submitted::Saved));
-    sqlx::query("SET ROLE askhava_app")
+    sqlx::query("SET ROLE laftly_app")
         .execute(&mut *db)
         .await
         .expect("role");

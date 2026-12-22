@@ -13,7 +13,7 @@ would do on its own (an inbound text, the code on the phone, a status callback, 
 letter's next tracking step, a signed webhook for an event), and so does Stripe's
 `/v1/payment_intents/{id}/stand_in_authenticate` (the bank's 3-D Secure answer, D-1754); a real
 vendor has none of them. The
-derived key of a text travels in the `X-Askhava-Message-Key` header; the Messages list takes
+derived key of a text travels in the `X-Laftly-Message-Key` header; the Messages list takes
 Twilio's own filters `To`, `From`, `DateSent`, `DateSent<` and `DateSent>` (`YYYY-MM-DD`, UTC,
 inclusive), which recovery matches on (OPS-017, D-2764), and the test-only `MessageKey`, which
 Twilio cannot store: only `core::test_control` uses it, never app code. The provider's own opt-out
@@ -138,7 +138,7 @@ def stripe_params(pairs: dict[str, str]) -> dict[str, Any]:
 def twilio_send(s: StandIns, req: Request, m: re.Match[str]) -> Out:
     """A message create; a sticky `twilio` fault answers Twilio's 500 or 21606 and stores nothing (D-3940)."""
     f = req.form()
-    key = req.headers.get("x-askhava-message-key")
+    key = req.headers.get("x-laftly-message-key")
     to, frm, body = f.get("To", ""), f.get("From", ""), f.get("Body", "")
     if s.faults.get("twilio") == "fail":
         return (*twilio.error(20500, "An internal server error has occurred", 500), {})

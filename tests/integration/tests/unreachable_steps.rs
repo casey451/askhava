@@ -6,22 +6,22 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use askhava_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
-use askhava_core::api::{Claimed, Guarded};
-use askhava_jobs::api::{JobStatus, current, move_to};
-use askhava_messaging::api::{RevokeChannel, suppress};
-use askhava_ops::api::Actor;
-use askhava_payments::api::FRAUD_WARNING_KIND;
-use askhava_picks::api::{
-    ContactChoice, RELEASE_STEPS, Step, StepParts, UNREACHABLE_STEP_KIND, record_contact_choice,
-    run_fraud_warning, run_unreachable_step, schedule_steps,
-};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::civil::date;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
+use laftly_core::api::{Claimed, Guarded};
+use laftly_jobs::api::{JobStatus, current, move_to};
+use laftly_messaging::api::{RevokeChannel, suppress};
+use laftly_ops::api::Actor;
+use laftly_payments::api::FRAUD_WARNING_KIND;
+use laftly_picks::api::{
+    ContactChoice, RELEASE_STEPS, Step, StepParts, UNREACHABLE_STEP_KIND, record_contact_choice,
+    run_fraud_warning, run_unreachable_step, schedule_steps,
+};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::PgPool;
@@ -71,9 +71,9 @@ fn vault() -> Vault {
 }
 
 fn parts(refunds: bool) -> Arc<StepParts<FakeStripe>> {
-    let postal = askhava_messaging::api::PostalAddress::new(
+    let postal = laftly_messaging::api::PostalAddress::new(
         "PO Box 1234, Lake Havasu City, AZ 86405",
-        askhava_messaging::api::MailboxKind::PoBox,
+        laftly_messaging::api::MailboxKind::PoBox,
     )
     .expect("postal");
     Arc::new(StepParts {
@@ -121,10 +121,10 @@ fn released_at() -> Timestamp {
 /// A fake business with a public name and her fake vault contact (a fresh 555 number).
 async fn people(db: &mut sqlx::PgConnection, seed: &Seed) -> (Uuid, Uuid, String) {
     let at = az(1, 9, 0);
-    let business = askhava_businesses::api::create(db, false, at)
+    let business = laftly_businesses::api::create(db, false, at)
         .await
         .expect("business");
-    askhava_businesses::api::save_business_name(db, business, ("Fake Plumbing", None), None)
+    laftly_businesses::api::save_business_name(db, business, ("Fake Plumbing", None), None)
         .await
         .expect("name");
     let n = NEXT.fetch_add(1, Ordering::Relaxed);
@@ -143,7 +143,7 @@ async fn people(db: &mut sqlx::PgConnection, seed: &Seed) -> (Uuid, Uuid, String
 /// A job moved through its arrows to `seed.status`.
 async fn job_at(db: &mut sqlx::PgConnection, seed: &Seed) -> Uuid {
     let at = az(1, 9, 0);
-    let job = askhava_jobs::api::create(db, at, seed.emergency, Actor::System)
+    let job = laftly_jobs::api::create(db, at, seed.emergency, Actor::System)
         .await
         .expect("job");
     let path = [
@@ -277,7 +277,7 @@ const DECISION_EMAIL: &str =
 
 /// TD-JOB-14: the release's transaction queues the steps at + 24, + 48, + 72 and + 96 hours,
 /// each once, however often it runs.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_14_a_release_queues_each_step_once(pool: PgPool) {
     let case = seeded(&pool, REGULAR).await;
     for _ in 0..2 {
@@ -311,7 +311,7 @@ async fn td_job_14_a_release_queues_each_step_once(pool: PgPool) {
 }
 
 /// TD-JOB-14 (TXT-026): the reminders go at 24 and 48 hours, unless a business call came first.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_14_reminders_unless_a_business_call_came_first(pool: PgPool) {
     let p = parts(true);
     let silent = seeded(&pool, REGULAR).await;
@@ -333,7 +333,7 @@ async fn td_job_14_reminders_unless_a_business_call_came_first(pool: PgPool) {
 /// TD-JOB-14 (TXT-030, QH-004): a first unanswered call at 9 p.m. queues the missed-call text
 /// only at 8 a.m. Arizona time on a regular job, and at once on an emergency; a number that can't
 /// be texted gets the email copy instead, once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_14_the_missed_call_text_at_its_send_time(pool: PgPool) {
     let p = parts(true);
     let regular = seeded(&pool, REGULAR).await;
@@ -382,7 +382,7 @@ async fn td_job_14_the_missed_call_text_at_its_send_time(pool: PgPool) {
 /// TD-JOB-14 (FEE-035, JOB-013, JOB-027): at + 72 hours a call-contact job with no call returns
 /// to Quotes ready as a no-show; an email-contact job gets the emailed question once; its day-3
 /// NO from T277 records the no-show (`Step::DayThreeNo`, D-3488).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_14_the_72_hour_step_by_contact(pool: PgPool) {
     let p = parts(true);
     let by_call = seeded(&pool, REGULAR).await;
@@ -409,7 +409,7 @@ async fn td_job_14_the_72_hour_step_by_contact(pool: PgPool) {
 
 /// TD-JOB-14 (FEE-022, JOB-027): a failed refund at + 96 hours closes nothing and runs the step
 /// again an hour later; that run refunds, closes and emails once; an email YES keeps the fee.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_14_a_waiting_refund_runs_again_and_decides_once(pool: PgPool) {
     let case = seeded(&pool, REGULAR).await;
     log_call(&pool, &case, "nobody", az(2, 10, 0)).await;
@@ -457,7 +457,7 @@ async fn td_job_14_a_waiting_refund_runs_again_and_decides_once(pool: PgPool) {
 
 /// TD-JOB-14 (D-2204): a 96-hour run that refunded and closed but failed before the decision
 /// email was queued is retried; the closed job still gets the email, once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_14_a_retry_after_the_close_queues_the_decision_email_once(pool: PgPool) {
     let case = seeded(&pool, REGULAR).await;
     log_call(&pool, &case, "nobody", az(2, 10, 0)).await;
@@ -485,7 +485,7 @@ async fn td_job_14_a_retry_after_the_close_queues_the_decision_email_once(pool: 
 /// Connected, as the settle leaves it) whose refund is in flight changes nothing and runs again an
 /// hour later; once the refund succeeded the job returns to Quotes ready and the pick ends
 /// fraud-refunded; a released pick changes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_14_the_fraud_warning_task(pool: PgPool) {
     let unreleased = Seed {
         released: false,
@@ -535,7 +535,7 @@ async fn two_calls(pool: &PgPool, case: &Case) {
 /// TD-JOB-14 (FEE-022, TXT-030, D-3487): the 96-hour step counts the missed-call notice only once
 /// it is queued: at night it waits for 8 a.m., then queues the text and refunds; a number that
 /// can't be texted, with no email on file, gets no refund.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_14_no_refund_without_a_queued_missed_call_notice(pool: PgPool) {
     let night = seeded(&pool, REGULAR).await;
     two_calls(&pool, &night).await;
@@ -577,7 +577,7 @@ async fn td_job_14_no_refund_without_a_queued_missed_call_notice(pool: PgPool) {
 /// TD-JOB-14 (FEE-022, TXT-030, D-3490): a missed-call text queued at its step stays attempted:
 /// she opts out on day 3 and the 96-hour run at night still refunds at once, with no late email
 /// copy though an email is on file.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_14_a_queued_notice_counts_after_an_opt_out(pool: PgPool) {
     let p = parts(true);
     let case = seeded(
@@ -605,7 +605,7 @@ async fn td_job_14_a_queued_notice_counts_after_an_opt_out(pool: PgPool) {
 
 /// TD-JOB-14 (FEE-022, JOB-027, D-3488): a NO to the 72-hour emailed question is only stored: the
 /// pick stays, and the 96-hour step still refunds.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_14_a_no_to_the_emailed_question_keeps_the_refund(pool: PgPool) {
     let case = seeded(
         &pool,
@@ -642,10 +642,10 @@ async fn next_pick(pool: &PgPool, first: &Case, email: bool) -> Case {
         .execute(&mut *db)
         .await
         .expect("close");
-    let business = askhava_businesses::api::create(&mut db, false, at)
+    let business = laftly_businesses::api::create(&mut db, false, at)
         .await
         .expect("business");
-    askhava_businesses::api::save_business_name(&mut db, business, ("Fake Roofing", None), None)
+    laftly_businesses::api::save_business_name(&mut db, business, ("Fake Roofing", None), None)
         .await
         .expect("name");
     let pick = paid_pick(&mut db, (first.job, business)).await;
@@ -672,7 +672,7 @@ async fn next_pick(pool: &PgPool, first: &Case, email: bool) -> Case {
 }
 
 /// TD-JOB-14 (JOB-027, D-3488): each email-contact pick on one job gets its own 72-hour question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_14_each_pick_on_a_job_gets_its_own_question(pool: PgPool) {
     let email = Seed {
         email: true,
@@ -688,7 +688,7 @@ async fn td_job_14_each_pick_on_a_job_gets_its_own_question(pool: PgPool) {
 /// TD-JOB-14 (PRIV-005, TXT-030, D-3486, D-3490): an ended pick's steps do nothing on the job's
 /// next pick: no missed-call text from the next pick's calls, no question, no move; the next pick
 /// reads only its own line.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_14_an_ended_pick_never_acts_on_the_next_one(pool: PgPool) {
     let p = parts(true);
     let first = seeded(&pool, REGULAR).await;
@@ -709,7 +709,7 @@ async fn td_job_14_an_ended_pick_never_acts_on_the_next_one(pool: PgPool) {
 
 /// TD-JOB-14 (FEE-022, D-3490): a pick whose refund succeeded on a job that went to Done (her
 /// DONE reply) gets no decision email from a later 96-hour step.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_14_no_decision_email_on_a_job_done(pool: PgPool) {
     let case = seeded(&pool, REGULAR).await;
     two_calls(&pool, &case).await;

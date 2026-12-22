@@ -1,13 +1,13 @@
 //! CR-WEBCHAT W05_ADMISSION; SEC-014, SEC-040, TD-AI-10, TD-SEC-74; D-4292. Fake data only.
 //! Tests-first against main 3cb8aef; no implementation changes.
 
-use askhava_intake::api::rules::Settings;
-use askhava_intake::api::{
-    ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, check_code, send_code_pooled,
-};
-use askhava_privacy::api::Vault;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use jiff::Timestamp;
+use laftly_intake::api::rules::Settings;
+use laftly_intake::api::{
+    ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, check_code, send_code_pooled,
+};
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use sqlx::{PgConnection, PgPool, types::Uuid};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -56,7 +56,7 @@ fn vault() -> Vault {
     Vault::new(
         &k(0x31),
         &k(0x32),
-        &SecretString::from("postgres://askhava_app@db.invalid/askhava"),
+        &SecretString::from("postgres://laftly_app@db.invalid/laftly"),
     )
     .expect("vault")
 }
@@ -77,15 +77,15 @@ async fn no_effects(db: &mut PgConnection) {
     }
 }
 
-use askhava_core::api::Environment;
-use askhava_intake::api::{RawReply, chat_raw_message};
-use askhava_privacy::api::{CommonWords, Known, NameMemory, scrub};
-use askhava_site::api::{ChatClientIp, ChatCsrf, ChatKeys, ChatRead, chat_routes};
 use axum::{
     Router,
     body::{Body, to_bytes},
     http::{Request, header},
 };
+use laftly_core::api::Environment;
+use laftly_intake::api::{RawReply, chat_raw_message};
+use laftly_privacy::api::{CommonWords, Known, NameMemory, scrub};
+use laftly_site::api::{ChatClientIp, ChatCsrf, ChatKeys, ChatRead, chat_routes};
 use secrecy::ExposeSecret;
 use std::{
     net::{IpAddr, Ipv4Addr},
@@ -293,7 +293,7 @@ fn reads(c: &Calls) -> usize {
 // and at most ten pre-code message turns per session, with no Verify or intake effects.
 const ALLOW: usize = 10;
 /// Normal first message and a follow-up proceed without code or request effects.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w05_small_chat_control(pool: PgPool) {
     let calls = Arc::new(Calls::default());
     let app = router(&pool, calls.clone());
@@ -311,7 +311,7 @@ async fn w05_small_chat_control(pool: PgPool) {
     assert_eq!(calls.code.checks.load(Ordering::SeqCst), 0);
 }
 /// Opening a page without a message spends no session allowance.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w05_get_does_not_create_session(pool: PgPool) {
     let calls = Arc::new(Calls::default());
     let app = router(&pool, calls.clone());
@@ -336,7 +336,7 @@ async fn w05_get_does_not_create_session(pool: PgPool) {
 }
 /// Refuse the eleventh distinct session before the scrubber and session insert.
 // BLOCKED: if admission is implemented in the assembled server guard, repeat there with real cookie and trusted edge header.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w05_new_session_ip_allowance(pool: PgPool) {
     let calls = Arc::new(Calls::default());
     let app = router(&pool, calls.clone());
@@ -375,7 +375,7 @@ async fn w05_new_session_ip_allowance(pool: PgPool) {
     );
 }
 /// Repeated pre-code turns have their own work cap, not just a row cap.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w05_repeated_turn_allowance(pool: PgPool) {
     let calls = Arc::new(Calls::default());
     let app = router(&pool, calls.clone());

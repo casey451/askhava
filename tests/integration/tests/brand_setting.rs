@@ -5,7 +5,7 @@
 //! a business text in English and Spanish, a homeowner and a business email, the receipt email, the
 //! quote page and the site layout, the voice greeting, the intent description and statement
 //! descriptor, a question-bank text and a quote-card label. Each holds the fake name or domain and
-//! none holds "Ask Hava", `askhava.com` or the whole word ASKHAVA.
+//! none holds "Laftly", `laftly.com` or the whole word LAFTLY.
 //!
 //! The legal records keep their words until they are re-issued (TERMS-016): the compiled-in
 //! homeowner Terms, `AUTHORIZATION_TEXT` and the WORD-022 list each name the embedded brand's legal
@@ -15,30 +15,28 @@
 
 use std::sync::{Arc, Once};
 
-use askhava_ai::api::{INTAKE_READING, WriteSources};
-use askhava_calls::api::{greeting_en, greeting_es};
-use askhava_catalog::api::question_bank;
-use askhava_core::api::{Brand, IdSecret, LinkToken, ManualClock, brand, install_brand};
-use askhava_intake::api::{AiTurn, BankRun, BankSettings, Next};
-use askhava_jobs::api::quote_token::issue;
-use askhava_jobs::api::{JobStatus, create, move_to};
-use askhava_licensing::api::{CardLanguage, CardLine};
-use askhava_messaging::api::{
-    Audience, FROM, Language, MailboxKind, Notice, PostalAddress, ReceiptFacts, ReceiptSender,
-    Recipient, render, render_email, render_receipt,
-};
-use askhava_ops::api::Actor;
-use askhava_payments::api::{AUTHORIZATION_TEXT, AUTHORIZATION_VERSION, IntentText};
-use askhava_picks::api::terms_line;
-use askhava_portals::api::quote_page_routes;
-use askhava_privacy::api::{CommonWords, Known, NameMemory, scrub};
-use askhava_quotes::api::{
-    DayPart, Format, Parts, Permit, QuoteCard, QuoteFacts, Spanish, TripFee,
-};
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
 use jiff::Timestamp;
 use jiff::civil::date;
+use laftly_ai::api::{INTAKE_READING, WriteSources};
+use laftly_calls::api::{greeting_en, greeting_es};
+use laftly_catalog::api::question_bank;
+use laftly_core::api::{Brand, IdSecret, LinkToken, ManualClock, brand, install_brand};
+use laftly_intake::api::{AiTurn, BankRun, BankSettings, Next};
+use laftly_jobs::api::quote_token::issue;
+use laftly_jobs::api::{JobStatus, create, move_to};
+use laftly_licensing::api::{CardLanguage, CardLine};
+use laftly_messaging::api::{
+    Audience, FROM, Language, MailboxKind, Notice, PostalAddress, ReceiptFacts, ReceiptSender,
+    Recipient, render, render_email, render_receipt,
+};
+use laftly_ops::api::Actor;
+use laftly_payments::api::{AUTHORIZATION_TEXT, AUTHORIZATION_VERSION, IntentText};
+use laftly_picks::api::terms_line;
+use laftly_portals::api::quote_page_routes;
+use laftly_privacy::api::{CommonWords, Known, NameMemory, scrub};
+use laftly_quotes::api::{DayPart, Format, Parts, Permit, QuoteCard, QuoteFacts, Spanish, TripFee};
 use secrecy::SecretString;
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
@@ -65,7 +63,7 @@ const FAKE: &str = r#"{
   }
 }"#;
 
-/// The compiled-in homeowner Terms (`askhava_server`'s `HOMEOWNER_TERMS`, the same file).
+/// The compiled-in homeowner Terms (`laftly_server`'s `HOMEOWNER_TERMS`, the same file).
 const HOMEOWNER_TERMS: &str = include_str!("../../../docs/legal/homeowner-terms.md");
 /// The WORD-022 list `ai` compiles in (`output_checks.rs`'s `WORD_022_FILE`, the same file).
 const WORD_022_LIST: &str = include_str!("../../../app/ai/data/word_022_phrases.json");
@@ -107,15 +105,15 @@ fn rebranded(what: &str, text: &str) {
         "{what} lacks the fake brand: {text}"
     );
     let lower = text.to_lowercase();
-    assert!(!lower.contains("ask hava"), "{what} names Ask Hava: {text}");
+    assert!(!lower.contains("laftly"), "{what} names Laftly: {text}");
     assert!(
-        !lower.contains("askhava.com"),
-        "{what} names askhava.com: {text}"
+        !lower.contains("laftly.com"),
+        "{what} names laftly.com: {text}"
     );
     let whole = text
         .split(|c: char| !c.is_ascii_alphanumeric())
-        .any(|word| word == "ASKHAVA");
-    assert!(!whole, "{what} holds ASKHAVA: {text}");
+        .any(|word| word == "LAFTLY");
+    assert!(!whole, "{what} holds LAFTLY: {text}");
 }
 
 /// The legal records that do not name `b`'s legal or display name (TERMS-016).
@@ -351,7 +349,7 @@ async fn open_job(pool: &PgPool, now: Timestamp) -> LinkToken {
 }
 
 /// TD-WORD-38 (WORD-001, WEB-001): the quote page and the site layout around it take the fake brand.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_word_38_quote_page_and_layout_take_the_fake_brand(pool: PgPool) {
     fake_brand();
     let now: Timestamp = "2026-11-02T21:00:00-07:00".parse().expect("time");

@@ -21,12 +21,12 @@
 
 use std::sync::Arc;
 
-use askhava_adapters::api::{SentText, SmsAdapter};
-use askhava_core::api::{Claimed, HandlerError, NewTask, enqueue as enqueue_task};
-use askhava_ops::api::{NewAlert, Severity, Switch, is_paused, raise_alert, raise_kind_once};
-use askhava_privacy::api::{IndexPurpose, Vault, normalize_phone};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{SentText, SmsAdapter};
+use laftly_core::api::{Claimed, HandlerError, NewTask, enqueue as enqueue_task};
+use laftly_ops::api::{NewAlert, Severity, Switch, is_paused, raise_alert, raise_kind_once};
+use laftly_privacy::api::{IndexPurpose, Vault, normalize_phone};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
@@ -54,7 +54,7 @@ pub enum RevokeChannel {
     Text,
     /// An email to the help address.
     Email,
-    /// A reply to an Ask Hava email.
+    /// A reply to a Laftly email.
     EmailReply,
     /// A message on the help page's form.
     HelpForm,
@@ -90,7 +90,7 @@ pub struct InboundText<'a> {
     pub inbox_id: Uuid,
     /// The sender's vault contact ID, to whom a confirmation goes.
     pub contact: Uuid,
-    /// Who the sender is to Ask Hava (TXT-009).
+    /// Who the sender is to Laftly (TXT-009).
     pub relation: Relation,
     /// The `From` number.
     pub phone: &'a str,

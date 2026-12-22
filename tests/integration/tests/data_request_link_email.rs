@@ -5,18 +5,18 @@
 
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
-use askhava_messaging::api::{
-    DATA_REQUEST_TEMPLATE, DailyLimit, DataLinkKind, EmailError, EmailSent, EmailTo, Language,
-    LinkEmail, MailboxKind, PostalAddress, queue_data_request_link, send_email,
-};
-use askhava_privacy::api::{
-    NewContact, UpdateAddress, Vault, confirm_update_address, store_contact, store_update_address,
-};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
+use laftly_messaging::api::{
+    DATA_REQUEST_TEMPLATE, DailyLimit, DataLinkKind, EmailError, EmailSent, EmailTo, Language,
+    LinkEmail, MailboxKind, PostalAddress, queue_data_request_link, send_email,
+};
+use laftly_privacy::api::{
+    NewContact, UpdateAddress, Vault, confirm_update_address, store_contact, store_update_address,
+};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -39,7 +39,7 @@ fn key() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x81), &key(0x16), &url).expect("vault")
 }
 
@@ -159,7 +159,7 @@ async fn no_address_stored(pool: &PgPool) {
 /// PRIV-031, TXT-018: a confirmed update address gets one English email with the link, the
 /// SEC-028 footer and no code, once for a repeat, sent to the update address and never the
 /// conversation email.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_confirmed_address_gets_one_email_with_the_link(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let contact = homeowner(&mut db, 1, Some(true)).await;
@@ -192,7 +192,7 @@ async fn a_confirmed_address_gets_one_email_with_the_link(pool: PgPool) {
 
 /// PRIV-031: an unconfirmed or missing update address answers `NoConfirmedAddress` and stores
 /// nothing; the conversation email is never a fallback.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_unconfirmed_or_missing_address_stores_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let unconfirmed = homeowner(&mut db, 3, Some(false)).await;
@@ -206,7 +206,7 @@ async fn an_unconfirmed_or_missing_address_stores_nothing(pool: PgPool) {
 
 /// TXT-003, TXT-039, D-5340: a Spanish copy link is in Spanish, and an address replaced between
 /// queue and send (its `confirmed_at` cleared) drops the email unsent.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_spanish_link_for_a_replaced_address_is_never_sent(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let contact = homeowner(&mut db, 6, Some(true)).await;

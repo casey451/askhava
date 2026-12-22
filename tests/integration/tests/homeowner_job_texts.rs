@@ -6,21 +6,21 @@
 //! `jobs` queues its `jobs.homeowner_text` events the real way; each case runs
 //! `job_text_step` at a chosen instant and reads the outbox and the task queue.
 
-use askhava_core::api::{IdSecret, LinkToken, WorkerId, brand, claim, finish};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
-    JobStart, JobText, JobTextKeys, JobTextSkip, JobTextStep, Opened, TextIn, begin_job,
-    job_text_step, parse_job_text, receive_text,
-};
-use askhava_jobs::api::quote_token::resolve;
-use askhava_jobs::api::rules::Windows;
-use askhava_jobs::api::{JobStatus, TEXT_KIND, TIMER_KIND, all_windows_ended, move_to, run_timer};
-use askhava_messaging::api::{RevokeChannel, suppress};
-use askhava_ops::api::Actor;
-use askhava_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::{IdSecret, LinkToken, WorkerId, brand, claim, finish};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
+    JobStart, JobText, JobTextKeys, JobTextSkip, JobTextStep, Opened, TextIn, begin_job,
+    job_text_step, parse_job_text, receive_text,
+};
+use laftly_jobs::api::quote_token::resolve;
+use laftly_jobs::api::rules::Windows;
+use laftly_jobs::api::{JobStatus, TEXT_KIND, TIMER_KIND, all_windows_ended, move_to, run_timer};
+use laftly_messaging::api::{RevokeChannel, suppress};
+use laftly_ops::api::Actor;
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use serde_json::Value;
 use sqlx::types::Uuid;
@@ -50,7 +50,7 @@ const MORNING: &str = "2026-11-03T15:00:00Z";
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x54), &key(0x64), &url).expect("vault")
 }
 
@@ -160,7 +160,7 @@ async fn step(db: &mut PgConnection, text: &JobText, now: &str) -> JobTextStep {
 /// TD-JOB-03, TD-QH-01 (TXT-042, QH-001, QH-006, SEC-037, TXT-040): at 9 p.m. the all-quotes-in
 /// text is held and queued again for 8 a.m.; then exactly one text goes, with the counts and a
 /// quote-page link that opens her job; a second run queues nothing and keeps that link live.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_03_all_quotes_in_held_to_8_am_then_sent_once_with_her_link(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (her, job) = quotes_ready(&mut db, ARIZONA).await;
@@ -201,7 +201,7 @@ async fn td_job_03_all_quotes_in_held_to_8_am_then_sent_once_with_her_link(pool:
 
 /// TD-QH-01 (QH-001, QH-006): a Pacific number at 08:30 Arizona in January (07:30 Pacific) is
 /// held to 08:00 Pacific, the area-code zone `messaging` reads from the vault.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_qh_01_a_pacific_number_waits_for_8_am_pacific(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (her, job) = quotes_ready(&mut db, PACIFIC).await;
@@ -225,7 +225,7 @@ async fn fire(pool: &PgPool, now: Timestamp) {
 
 /// TD-JOB-03, QH-007 (JOB-012): once the 3-day close has run, the held all-quotes-in text is
 /// dropped, while the close text, held at night, still goes at 8 a.m. with the JOB-012 words.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_03_a_held_text_is_dropped_after_the_close_but_the_close_text_goes(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (her, job) = quotes_ready(&mut db, ARIZONA).await;
@@ -253,7 +253,7 @@ async fn td_job_03_a_held_text_is_dropped_after_the_close_but_the_close_text_goe
 
 /// CON-021, CON-028: a homeowner with no consent record, or whose number opted out, gets no
 /// job text; the opted-out job keeps going by email and the quote page.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn con_021_and_con_028_no_text_without_consent_or_after_an_opt_out(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (her, job) = quotes_ready(&mut db, ARIZONA).await;
@@ -291,7 +291,7 @@ async fn held_notice(db: &mut PgConnection, job: Uuid, until: Timestamp) -> JobT
 
 /// L-1735, D-7605: two linked notices reach the morning window together. The second waits for
 /// the first carrier result, then carries the same link, which stays live.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn linked_job_notices_wait_for_dispatch_and_share_one_link(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (her, job) = quotes_ready(&mut db, ARIZONA).await;

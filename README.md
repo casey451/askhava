@@ -49,4 +49,4 @@ The app is written in Rust: one web program, one background worker and one Postg
 | Run the live service | [docs/owner-guide.md](docs/owner-guide.md), [docs/runbook.md](docs/runbook.md) |
 | Pick up the build where it stopped | [docs/CONTINUE-HERE.md](docs/CONTINUE-HERE.md) |
 
-The code still uses the old internal name `askhava`; a planned rename will change it. The repository is public only to avoid build costs and becomes private when the build is done.
+The GitHub repository keeps its old name, `askhava`, for now. It is public only to avoid build costs and becomes private when the build is done.

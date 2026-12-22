@@ -15,9 +15,9 @@
 //! give [`Heard::Safety911`], the caller's INT-004 text and hold; a smell answer and the smell
 //! list are never skipped, so that check always runs. Nothing here sends or stores.
 
-use askhava_ai::api::{WriteSources, accept_question};
-use askhava_catalog::api::{Question, QuestionSet};
-use askhava_core::api::brand;
+use laftly_ai::api::{WriteSources, accept_question};
+use laftly_catalog::api::{Question, QuestionSet};
+use laftly_core::api::brand;
 
 use crate::reply_words;
 use crate::rules::fold;

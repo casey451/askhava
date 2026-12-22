@@ -5,13 +5,13 @@
 
 use std::sync::Arc;
 
-use askhava_core::api::{Clock, Lease, ManualClock, Outcome, Registry, WorkerId, claim};
-use askhava_messaging::api::{
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
+use laftly_core::api::{Clock, Lease, ManualClock, Outcome, Registry, WorkerId, claim};
+use laftly_messaging::api::{
     DEFERRAL_ALERT, DEFERRAL_CHECK_KIND, EmailDay, WINDOW_DAYS, check_deferrals, email_days,
     register_deferral_check, schedule_deferral_check,
 };
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use sqlx::{PgConnection, PgPool};
 
 const DAY: SignedDuration = SignedDuration::from_hours(24);
@@ -76,7 +76,7 @@ fn day(days: &[EmailDay], index: usize) -> (i64, i64, i64, i64) {
 
 /// TD-OPS-21 (OPS-046): each daily figure comes from its planted rows, a provider retrying one
 /// email counts once, a quiet day is zeros, and the window ends after 6 weeks.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_21_each_daily_figure_comes_from_planted_rows(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     assert!(
@@ -112,7 +112,7 @@ async fn td_ops_21_each_daily_figure_comes_from_planted_rows(pool: PgPool) {
 }
 
 /// TD-OPS-21 (OPS-046): 5 deferrals in 100 sends raise nothing; a sixth raises one High alert.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_21_five_percent_raises_nothing_and_six_one_alert(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     sends(&mut db, "a", 100, at(0, 1)).await;
@@ -161,11 +161,11 @@ async fn run_due(pool: &PgPool, registry: &Registry, clock: &ManualClock) -> usi
 /// TD-OPS-21 (OPS-046, D-3883): the daily task queues its next run and alerts once a day; the
 /// clock only moves forward, and the earlier alert's Arizona day is moved back a day to stand
 /// for a new database day (`raise_alert_once_a_day` reads the database clock).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_21_the_daily_check_alerts_once_a_day(pool: PgPool) {
     let clock = Arc::new(ManualClock::new(at(0, 0)));
     let mut registry = Registry::new();
-    registry.register(askhava_ops::api::STREAM_KIND, |_, _| async { Ok(()) });
+    registry.register(laftly_ops::api::STREAM_KIND, |_, _| async { Ok(()) });
     register_deferral_check(&mut registry, Arc::clone(&clock) as Arc<dyn Clock>);
     let mut db = pool.acquire().await.expect("conn");
     sends(&mut db, "a", 50, at(0, 1)).await;
@@ -203,11 +203,11 @@ async fn td_ops_21_the_daily_check_alerts_once_a_day(pool: PgPool) {
 
 /// L-2287: a late worker sees two earlier breaches despite a quiet yesterday. Rechecking
 /// after the alert limit resets must not announce the same breaches a second time.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn delayed_check_records_each_missed_breach_once(pool: PgPool) {
     let clock = Arc::new(ManualClock::new(at(0, 0)));
     let mut registry = Registry::new();
-    registry.register(askhava_ops::api::STREAM_KIND, |_, _| async { Ok(()) });
+    registry.register(laftly_ops::api::STREAM_KIND, |_, _| async { Ok(()) });
     register_deferral_check(&mut registry, Arc::clone(&clock) as Arc<dyn Clock>);
     let mut db = pool.acquire().await.expect("conn");
     schedule_deferral_check(&mut db, clock.now())

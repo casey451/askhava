@@ -11,22 +11,22 @@
 use std::sync::Mutex;
 use std::time::Duration;
 
-use askhava_adapters::api::{
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{
     AdapterError, Charge, IdempotencyKey, IntentMetadata, PaymentIntent, PaymentsAdapter,
 };
-use askhava_core::api::Guarded;
-use askhava_jobs::api::{JobStatus, TEXT_KIND, current, move_to, record_job_facts, text_due};
-use askhava_ops::api::Actor;
-use askhava_payments::api::{
+use laftly_core::api::Guarded;
+use laftly_jobs::api::{JobStatus, TEXT_KIND, current, move_to, record_job_facts, text_due};
+use laftly_ops::api::Actor;
+use laftly_payments::api::{
     BusinessId, ChargeOutcome, FeeMode, IntentStripe, PickNow, Press, confirm_and_pay, pick_fee,
     switch_fee_mode,
 };
-use askhava_picks::api::{
+use laftly_picks::api::{
     Backup, Browser, PagePick, bind_backup, cant_take, choose_backup, end_for_fee_terms,
     ended_businesses, page_pick,
 };
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -59,10 +59,10 @@ fn secret() -> SecretString {
 
 /// A job at Quotes ready with three confirmed $190 quotes by quoters 1 to 3.
 async fn quotes_ready(db: &mut PgConnection) -> Uuid {
-    let job = askhava_jobs::api::create(db, at(0), false, Actor::System)
+    let job = laftly_jobs::api::create(db, at(0), false, Actor::System)
         .await
         .expect("job");
-    askhava_catalog::api::load_embedded(db)
+    laftly_catalog::api::load_embedded(db)
         .await
         .expect("catalog");
     let types = ["leak repair".to_owned()];
@@ -234,7 +234,7 @@ async fn lock_waiters(pool: &PgPool, n: i64) -> bool {
 /// intent and every open timer ended, its fee row unchanged and no charge; with no backup the job
 /// returns to Quotes ready and one current-version PICK-046 event is queued, which the job-text
 /// step's version check sends; a repeat queues none.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_switched_pick_ends_and_her_lapsed_text_is_queued(pool: PgPool) {
     let (job, pick) = picked(&pool, None, true).await;
     intent(&pool, (job, pick), &["declined"]).await;
@@ -270,7 +270,7 @@ async fn a_switched_pick_ends_and_her_lapsed_text_is_queued(pool: PgPool) {
 
 /// PICK-047: with a named available backup the pick moves to it at once, the new pick has its own
 /// fee under the terms in force, and no PICK-046 event is queued; a paused job queues none.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_switched_pick_moves_to_her_backup_and_a_paused_job_gets_no_text(pool: PgPool) {
     let (job, pick) = picked(&pool, Some(3), true).await;
     let Backup::Moved(new) = end(&pool, (job, pick), false).await else {
@@ -308,7 +308,7 @@ async fn flip(pool: &PgPool, mode: &mut FeeMode) {
 
 /// D-1871 (3), (4): with the mode unchanged, an attempt that may still succeed, the job in
 /// Payment pending, or no waiting pick, the answer is `Done` and nothing changes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_pick_whose_terms_stand_or_whose_charge_may_succeed_is_left(pool: PgPool) {
     let (job, pick) = picked(&pool, None, false).await;
     let before = rows(&pool).await;
@@ -360,7 +360,7 @@ async fn a_pick_whose_terms_stand_or_whose_charge_may_succeed_is_left(pool: PgPo
 }
 
 /// D-1871: a waiting pick with no stored fee is never ended for its terms.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_pick_with_no_stored_fee_is_left(pool: PgPool) {
     let (job, pick) = picked(&pool, None, true).await;
     sqlx::query("DELETE FROM payments.pick_fee WHERE pick_id = $1")
@@ -374,7 +374,7 @@ async fn a_pick_with_no_stored_fee_is_left(pool: PgPool) {
 }
 
 /// A pick with no PaymentIntent record ends with no payments write.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_pick_with_no_intent_ends_with_no_payments_write(pool: PgPool) {
     let (job, pick) = picked(&pool, None, true).await;
     let payments = text(&pool, PAYMENTS).await;
@@ -472,7 +472,7 @@ fn press(job: Uuid, pick: Uuid, cents: u64) -> Press<'static> {
 
 /// FEE-016, FEE-017, D-3722: the end holds the intent lock while a press runs: the press waits,
 /// then finds the intent ended and starts no attempt and no Stripe confirm; the pick has ended.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_press_after_the_end_is_refused_before_any_stripe_confirm(pool: PgPool) {
     let (job, pick) = picked(&pool, None, true).await;
     sqlx::query("INSERT INTO payments.customer (business_id, stripe_customer_id) VALUES ($1, $2)")
@@ -514,7 +514,7 @@ async fn a_press_after_the_end_is_refused_before_any_stripe_confirm(pool: PgPool
 /// FEE-016, D-1871 (4), D-3722: a press holds the intent lock first and commits its `sent` attempt
 /// only once the end waits on that lock: the end's separate statement after the lock sees it, so
 /// the end answers `Done` and the pick stays waiting; a pick already charged is left too.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_press_first_charges_and_the_end_leaves_the_pick(pool: PgPool) {
     let (job, pick) = picked(&pool, None, true).await;
     intent(&pool, (job, pick), &["declined"]).await;
@@ -547,7 +547,7 @@ async fn a_press_first_charges_and_the_end_leaves_the_pick(pool: PgPool) {
 
 /// PICK-050, PICK-046: "Can't take it" still writes `cant_take` and with no backup now queues one
 /// current-version `pick_lapsed` event.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn cant_take_with_no_backup_queues_her_lapsed_text(pool: PgPool) {
     let (job, pick) = picked(&pool, None, false).await;
     let mut tx = pool.begin().await.expect("tx");
@@ -567,7 +567,7 @@ async fn cant_take_with_no_backup_queues_her_lapsed_text(pool: PgPool) {
 
 /// PICK-046, PICK-035, D-3571: `ended_businesses` names a `cant_take` and a `fee_terms_changed`
 /// business and never a `replaced` or `paused` one; the constraint refuses any other reason.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn ended_businesses_names_cant_take_and_fee_terms_changed(pool: PgPool) {
     let job = Uuid::from_u128(0x0467_0900);
     let reasons = ["cant_take", "fee_terms_changed", "replaced", "paused"];
@@ -629,7 +629,7 @@ fn cant_take_row() -> (String, Option<String>, bool) {
 /// L-3111 (PICK-050, FEE-021): "Can't take it" in Awaiting confirm ends the PaymentIntent the
 /// Confirm page opened, with its timers, whatever attempt it holds, so no charge can follow the
 /// ended pick unrefunded; the pick still moves to her backup.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn l3111_cant_take_in_awaiting_confirm_ends_the_intent(pool: PgPool) {
     for attempts in [&[][..], &["declined"], &["processing"]] {
         let (job, pick) = picked(&pool, Some(3), false).await;
@@ -644,7 +644,7 @@ async fn l3111_cant_take_in_awaiting_confirm_ends_the_intent(pool: PgPool) {
 /// L-3109 (PICK-050, PICK-046, FEE-021, D-4748): between a job's final move and its
 /// `jobs.final_status` event the pick still waits: "Can't take it" then ends the pick and its
 /// intent only, with no backup, no job move and no "couldn't take it" text for a closed job.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn l3109_cant_take_on_a_final_job_sends_her_nothing(pool: PgPool) {
     let (job, pick) = picked(&pool, Some(3), false).await;
     intent(&pool, (job, pick), &["processing"]).await;

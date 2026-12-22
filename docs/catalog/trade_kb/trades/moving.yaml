@@ -1,6 +1,6 @@
-# Ask Hava trade knowledge file: moving
+# Laftly trade knowledge file: moving
 # Schema: foundation/schema.yaml (v2). Items marked [judgment] are not from a cited source;
-# [unverified] = could not confirm in an official source. Ask Hava never diagnoses, prices, recommends or supervises work.
+# [unverified] = could not confirm in an official source. Laftly never diagnoses, prices, recommends or supervises work.
 trade: moving
 display_name: Moving Help
 summary: Local and long-distance household moves, labor-only loading/unloading of trucks or PODS-style containers,

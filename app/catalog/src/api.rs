@@ -1,4 +1,4 @@
-//! The public face of `askhava-catalog`: everything other crates may call (D-481).
+//! The public face of `laftly-catalog`: everything other crates may call (D-481).
 //!
 //! Load the reviewed catalog file, read a category with its job types, license rule and fee rule,
 //! list the categories that are on, test the not-offered kinds, and switch a category as the owner
@@ -8,7 +8,7 @@
 //! not-offered names for the site, [`category_list`] (WEB-015, WEB-023, D-3879). No function takes a license class: classes come from the file
 //! only.
 
-use askhava_ops::api::Actor;
+use laftly_ops::api::Actor;
 use sqlx::PgConnection;
 
 use crate::{loader, markets, service};

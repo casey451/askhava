@@ -10,16 +10,16 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
-use askhava_adapters::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{
     AdapterError, IdempotencyKey, SmsAdapter, SmsSentLog, TwilioConfig, TwilioSms, twilio_clients,
 };
-use askhava_core::api::Settings;
-use askhava_messaging::api::{
+use laftly_core::api::Settings;
+use laftly_messaging::api::{
     LaunchChannel, Line, Lines, NewText, Relation, SendingNumber, enqueue,
 };
-use askhava_payments::api::{ChargePage, Rebuilt, StripeCharge};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use jiff::{SignedDuration, Timestamp};
+use laftly_payments::api::{ChargePage, Rebuilt, StripeCharge};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -66,20 +66,20 @@ fn sms(base: &str) -> TwilioSms {
     let api = format!("{base}/twilio");
     let pool: Vec<String> = (0..10).map(|i| format!("+1500555{:04}", 100 + i)).collect();
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "ci"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "ci"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_NUMBERS", &pool.join(",")),
-        ("ASKHAVA_TWILIO_BASE_URL", &api),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", &api),
+        ("LAFTLY_MASKED_NUMBERS", &pool.join(",")),
+        ("LAFTLY_TWILIO_BASE_URL", &api),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", &api),
     ]
     .iter()
     .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
@@ -95,7 +95,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |k: &str| SecretString::from(format!("1:{k}"));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     let (a, b) = ("UVFR".repeat(10) + "UVE=", "YWFh".repeat(10) + "YWE=");
     Vault::new(&key(&a), &key(&b), &url).expect("vault")
 }
@@ -228,7 +228,7 @@ async fn run(
 /// TD-OPS-04 (OPS-017, D-2764, D-3155): a text Twilio sent whose outbox row the restore lost as
 /// `queued` is found without any key filter and marked sent, never resent; a second run changes
 /// nothing; a row Twilio has no text for is left to the sender.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_04_a_text_sent_before_the_restore_is_found_and_not_resent(pool: PgPool) {
     let server = stand_in();
     let sms = sms(&server.1);
@@ -253,7 +253,7 @@ async fn td_ops_04_a_text_sent_before_the_restore_is_found_and_not_resent(pool: 
 
 /// TD-OPS-04 (OPS-017, D-2764): one listed text that fits two outbox rows is listed for Casey
 /// for both and resends neither.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_04_an_ambiguous_match_is_listed_for_casey_and_not_resent(pool: PgPool) {
     let server = stand_in();
     let sms = sms(&server.1);
@@ -278,7 +278,7 @@ async fn td_ops_04_an_ambiguous_match_is_listed_for_casey_and_not_resent(pool: P
 /// TD-OPS-04 (OPS-016, D-3889): Stripe unreachable is waited for and retried; an unmatched and a
 /// refunded charge are booked nowhere and flagged in `recovery.replay_item`, which the app role
 /// cannot change; Stripe unreachable through every retry fails the run.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_04_stripe_is_retried_and_unmatched_charges_are_flagged(pool: PgPool) {
     let sms = sms("http://127.0.0.1:1");
     let charges = vec![
@@ -300,7 +300,7 @@ async fn td_ops_04_stripe_is_retried_and_unmatched_charges_are_flagged(pool: PgP
         ]
     );
     let mut db = pool.acquire().await.expect("connection");
-    sqlx::query!("SET ROLE askhava_app")
+    sqlx::query!("SET ROLE laftly_app")
         .execute(&mut *db)
         .await
         .expect("role");
@@ -320,7 +320,7 @@ async fn td_ops_04_stripe_is_retried_and_unmatched_charges_are_flagged(pool: PgP
 
 /// TD-OPS-04 (OPS-016, D-3753): charges on every page of Stripe's list reach
 /// `rebuild_charge`, and the list starts `CHARGE_MARGIN` before the restored backup's time.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_04_every_page_is_replayed_from_before_the_backup(pool: PgPool) {
     let sms = sms("http://127.0.0.1:1");
     let pages = vec![

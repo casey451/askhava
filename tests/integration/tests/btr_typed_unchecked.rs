@@ -11,22 +11,22 @@
 
 use std::collections::BTreeSet;
 
-use askhava_businesses::api::{
+use jiff::Timestamp;
+use jiff::civil::date;
+use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, set_job_types,
     set_towns, welcome_sent,
 };
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::MIGRATOR;
-use askhava_integration::set_app_role;
-use askhava_licensing::api::{
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::MIGRATOR;
+use laftly_integration::set_app_role;
+use laftly_licensing::api::{
     Agency, CardFacts, ClassMap, Eligibility, HolderError, HolderInputs, Issuer, Job, LicenseKind,
     card_facts, eligibility, holder_for, import_roc_list, record_agency_license,
     record_typed_agency_number,
 };
-use askhava_ops::api::Actor;
-use askhava_quotes::api::{CardFacts as Request, Coverage, request_coverage};
-use jiff::Timestamp;
-use jiff::civil::date;
+use laftly_ops::api::Actor;
+use laftly_quotes::api::{CardFacts as Request, Coverage, request_coverage};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -53,7 +53,7 @@ fn map() -> &'static ClassMap {
 /// The catalog, then the app role, as production runs.
 async fn setup(db: &mut PgConnection) {
     load_embedded(db).await.expect("catalog");
-    set_app_role(db).await.expect("SET ROLE askhava_app");
+    set_app_role(db).await.expect("SET ROLE laftly_app");
 }
 
 /// An active, welcomed business serving the town and ticking `job` (category, job type).
@@ -136,7 +136,7 @@ async fn verification(db: &mut PgConnection, business: Uuid) -> Vec<String> {
 /// TD-LIC-32 (LIC-013, LIC-015, LIC-034, CARD-015, INT-017): a typed BTR number is stored
 /// unchecked, gives no inspection or alarm card (R-67 included), no LIC-034 line and no INT-017
 /// count.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_32_a_typed_btr_number_gives_no_card_line_or_count(mut db: Db) {
     setup(&mut db).await;
     import_roc_list(&mut db, date(2026, 11, 1), ROC)
@@ -175,7 +175,7 @@ async fn td_lic_32_a_typed_btr_number_gives_no_card_line_or_count(mut db: Db) {
 
 /// TD-LIC-32 (LIC-034, CARD-015, WORD-003): an `agency_record` row, as a BTR source writes it,
 /// gives the card and the line dated that row's check day, never the sign-up day.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_32_an_agency_record_row_still_gives_the_card_and_its_check_day(mut db: Db) {
     setup(&mut db).await;
     import_roc_list(&mut db, date(2026, 11, 1), ROC)
@@ -264,7 +264,7 @@ async fn td_lic_32_the_migration_moves_typed_rows_to_unchecked(pool: PgPool) {
 /// TD-LIC-32 (LIC-015, PRIV-028): `record_typed_agency_number` refuses pest, septage hauler, a
 /// blank and a 65-character number, and a second row for the same agency; its one audit row names
 /// the agency, never the number.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_32_the_typed_writer_refuses_bad_records(mut db: Db) {
     setup(&mut db).await;
     let b = active_business(&mut db, INSPECTION).await;

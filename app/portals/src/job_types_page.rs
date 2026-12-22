@@ -12,7 +12,7 @@
 use std::collections::BTreeSet;
 
 use askama::Template;
-use askhava_businesses::api::{JobTypeChoice, TradeOffer};
+use laftly_businesses::api::{JobTypeChoice, TradeOffer};
 
 /// BIZ-004: the Job types page's route; reachable by URL, no served page links to it yet (D-3890).
 pub const JOB_TYPES_ROUTE: &str = "/b/job-types";

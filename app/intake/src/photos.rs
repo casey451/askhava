@@ -20,13 +20,13 @@
 //! [`press_photo`] checks and writes in one transaction under `models::lock_homeowner`, and
 //! [`confirmed_photos`] names only photos stored on the job asked about (D-5084).
 
-use askhava_catalog::api::photo_asks;
-use askhava_core::api::{IdSecret, brand};
-use askhava_jobs::api::job_number;
-use askhava_messaging::api::Language;
-use askhava_privacy::api::{PhotoTaken, delete_photo, issue_link, job_photos, photo_path};
-use askhava_quotes::api::{HomeownerAnswer, LeftOff};
 use jiff::Timestamp;
+use laftly_catalog::api::photo_asks;
+use laftly_core::api::{IdSecret, brand};
+use laftly_jobs::api::job_number;
+use laftly_messaging::api::Language;
+use laftly_privacy::api::{PhotoTaken, delete_photo, issue_link, job_photos, photo_path};
+use laftly_quotes::api::{HomeownerAnswer, LeftOff};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
@@ -1064,7 +1064,7 @@ pub(crate) async fn reshow(
                 return Ok(Vec::new());
             }
             let template = crate::rules::NAME_ADDRESS_TEMPLATE;
-            let body = askhava_messaging::api::render(template, language, about.spanish_on, &[])
+            let body = laftly_messaging::api::render(template, language, about.spanish_on, &[])
                 .map_err(|_| IntakeError::Template)?
                 .body;
             (template, body)
@@ -1166,9 +1166,9 @@ pub async fn lock_photo_upload(
     if !open || card_went_out(tx, job).await? {
         return Ok(Some(false));
     }
-    match askhava_jobs::api::lock_for_quote_change(tx, job).await {
+    match laftly_jobs::api::lock_for_quote_change(tx, job).await {
         Ok(status) => Ok(Some(!status.is_final())),
-        Err(askhava_jobs::api::JobsError::NotFound) => Ok(None),
+        Err(laftly_jobs::api::JobsError::NotFound) => Ok(None),
         Err(_) => Err(IntakeError::Database),
     }
 }

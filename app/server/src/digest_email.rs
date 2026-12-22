@@ -6,7 +6,7 @@
 //! went out in the last 7 days it records one (`ops::api::digest_sent`) and queues the email of
 //! `portals::api::weekly_digest` for the week before through `messaging::api::queue_account_email`
 //! to `OWNER_INBOX`, keyed by the digest row, so a repeat stores nothing; the drain sends it to
-//! `ASKHAVA_OWNER_INBOX_EMAIL`. A digest still unopened 4 days after it went out is re-sent once
+//! `LAFTLY_OWNER_INBOX_EMAIL`. A digest still unopened 4 days after it went out is re-sent once
 //! (`digest_reminded`, OPS-033). The email holds counts, job numbers and the one owner-portal link
 //! (`OWNER_DIGEST_ROUTE`), never a vault field or a PROBLEM reply's words (PRIV-006). It keeps the
 //! shared business footer (D-5526). The restore actions are T648's (`recovery::api`, D-4932).
@@ -14,14 +14,14 @@
 use std::io;
 use std::sync::Arc;
 
-use askhava_core::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::{
     Clock, HandlerError, NewTask, Registry, Settings, TaskError, brand, enqueue,
 };
-use askhava_messaging::api::{MailboxKind, OWNER_INBOX, OnDomain, queue_account_email};
-use askhava_ops::api::{digest_reminded, digest_sent, latest_digest};
-use askhava_portals::api::{DIGEST_WEEK, Digest, OWNER_DIGEST_ROUTE, weekly_digest};
-use askhava_recovery::api::{RESTORE_FAILED_ACTION, RESTORE_PASSED_ACTION};
-use jiff::{SignedDuration, Timestamp};
+use laftly_messaging::api::{MailboxKind, OWNER_INBOX, OnDomain, queue_account_email};
+use laftly_ops::api::{digest_reminded, digest_sent, latest_digest};
+use laftly_portals::api::{DIGEST_WEEK, Digest, OWNER_DIGEST_ROUTE, weekly_digest};
+use laftly_recovery::api::{RESTORE_FAILED_ACTION, RESTORE_PASSED_ACTION};
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::{Connection, PgConnection};
@@ -174,7 +174,7 @@ async fn queue(
 /// OPS-030: the email's paragraphs: the week, one line per item, and the owner-portal link.
 #[must_use]
 pub fn digest_lines(digest: &Digest) -> Vec<String> {
-    let day = |t: Timestamp| askhava_core::api::arizona_time(t).date().to_string();
+    let day = |t: Timestamp| laftly_core::api::arizona_time(t).date().to_string();
     let mut lines = vec![format!("Week {} to {}", day(digest.from), day(digest.to))];
     for l in &digest.lines {
         let count = l

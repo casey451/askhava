@@ -1,4 +1,4 @@
-//! The public face of `askhava-picks`: everything other crates may call (D-481).
+//! The public face of `laftly-picks`: everything other crates may call (D-481).
 //!
 //! T054: [`send_code`] and [`check_code`] are the page pick's Verify code (PICK-013, PICK-014,
 //! PICK-055); [`text_pick`] handles a "<number> YES" text inside `intake`'s transaction (PICK-015,

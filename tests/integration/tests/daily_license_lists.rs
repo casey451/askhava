@@ -18,18 +18,18 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
-use askhava_adapters::api::{AdapterError, LicenseLists, LicenseSource};
-use askhava_businesses::api::{active_license_numbers, create, run_active_check};
-use askhava_core::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{AdapterError, LicenseLists, LicenseSource};
+use laftly_businesses::api::{active_license_numbers, create, run_active_check};
+use laftly_core::api::{
     Claimed, DEFAULT_MAX_ATTEMPTS, Lease, Outcome, SettingsError, WorkerId, claim, fail, finish,
 };
-use askhava_licensing::api::{
+use laftly_licensing::api::{
     ACTIVE_CHECK_KIND, ActiveLicenses, CITY_HEADER, DAILY_LISTS_KIND, DailyList, DailyListSettings,
     FailureLimits, ImportError, LIST_HOUR_KEY, LIST_RETRY_KEY, LOOKUP_BATCH_KEY, ListFailureAlert,
     ListRun, ROC_HEADER, check_license, latest_check_active, next_slot, run_daily_list,
     schedule_daily_lists,
 };
-use jiff::{SignedDuration, Timestamp};
 use serde_json::json;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -159,7 +159,7 @@ async fn bound(pool: &PgPool, number: &str, pending: bool, now: Timestamp) -> Uu
 
 /// TD-LIC-28: the day's ROC and city lists are recorded once, the next run is the next day's at
 /// the run hour, and a second run for the same list date records nothing new.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_28_the_days_lists_are_recorded_once(pool: PgPool) {
     let dir = fixtures();
     let lists = source(&dir);
@@ -215,7 +215,7 @@ async fn hourly(pool: &PgPool, lists: &LicenseLists, start: Timestamp, hours: i6
 /// TD-LIC-28: a ROC list missing from 6 a.m. raises the listed alert once at 12 hours, in that
 /// hour's re-run, and the push alert once at 24; each active business is looked up once a day in
 /// capped, throttled batches and its status follows; the next good list ends the failure.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_28_a_missing_list_alerts_once_and_looks_up_in_capped_batches(pool: PgPool) {
     let dir = fixtures();
     let lists = source(&dir);
@@ -283,7 +283,7 @@ async fn assert_good_list_ends_the_failure(
 /// TD-LIC-28: a list never recorded carries its failure start in the payload: the listed alert
 /// once at 12 hours, the push alert once at 24, and the recorded ROC list runs daily meanwhile; a
 /// start-up seed every hour (a deploy) never lands on the chain's slots or drops its state (D-3416).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_28_a_list_never_recorded_alerts_from_its_first_failure(pool: PgPool) {
     let dir = fixtures();
     std::fs::remove_file(dir.join("city")).expect("no city list yet");
@@ -341,7 +341,7 @@ fn td_lic_28_the_run_settings_are_read_by_key() {
             .collect()
     };
     let read = |list: &[(&str, &str)]| DailyListSettings::from_pairs(pairs(list));
-    let empty = [(LIST_HOUR_KEY, " "), ("ASKHAVA_OTHER", "1")];
+    let empty = [(LIST_HOUR_KEY, " "), ("LAFTLY_OTHER", "1")];
     assert_eq!(read(&empty), Ok(DailyListSettings::default()));
     let set = read(&[
         (LIST_HOUR_KEY, "5"),
@@ -367,7 +367,7 @@ fn td_lic_28_the_run_settings_are_read_by_key() {
 
 /// TD-LIC-28: a list with a changed header is a failing list; a retried run (same payload, its next
 /// slot already queued) raises nothing twice; a payload naming no list is refused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_28_a_refused_list_fails_and_a_retry_raises_nothing_twice(pool: PgPool) {
     let dir = fixtures();
     std::fs::write(dir.join("roc"), "number,kind\nROC937101,R-11\n").expect("changed layout");
@@ -458,7 +458,7 @@ async fn active_checks(pool: &PgPool, day: &str) -> i64 {
 
 /// TD-LIC-28, LIC-007, LIC-039: resume at the third business even when the source is
 /// down. A delayed copy of the same task on the next day must download a fresh list.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn recorded_roc_checks_resume_offline_until_rollover(pool: PgPool) {
     let lists = source(&fixtures());
     let six = first_day(&pool, &lists).await;
@@ -500,7 +500,7 @@ async fn recorded_roc_checks_resume_offline_until_rollover(pool: PgPool) {
 }
 
 /// LIC-007: a cursor without a matching import cannot skip businesses on a fresh download.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn missing_import_discards_the_check_cursor(pool: PgPool) {
     let lists = source(&fixtures());
     let six = first_day(&pool, &lists).await;
@@ -520,7 +520,7 @@ async fn missing_import_discards_the_check_cursor(pool: PgPool) {
 /// TD-LIC-28, D-3416: lookups that hang past the handler's timeout lose nothing: the next run (with
 /// the cursor past the batch) and the 12-hour alert are committed first; the retry raises nothing
 /// and repeats no lookup; a run's lookups stop at its time budget.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_28_hanging_lookups_never_lose_the_next_run_or_the_alerts(pool: PgPool) {
     let dir = fixtures();
     let lists = Hanging(source(&dir));
@@ -569,7 +569,7 @@ async fn td_lic_28_hanging_lookups_never_lose_the_next_run_or_the_alerts(pool: P
 
 /// TD-LIC-28, D-3416: a chain lost to a dead letter is seeded again at start-up (a live one is
 /// not), and the seed's run, with no last run, raises the alert that fell due while it was lost.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_28_a_dead_chain_is_seeded_again_and_alerts(pool: PgPool) {
     let dir = fixtures();
     let lists = source(&dir);
@@ -600,7 +600,7 @@ async fn td_lic_28_a_dead_chain_is_seeded_again_and_alerts(pool: PgPool) {
 
 /// TD-LIC-28, D-3416: a list that comes back between midnight and the run hour is recorded as the
 /// previous day's, and the run hour's list is still recorded as its own day's.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_28_a_list_back_before_the_run_hour_is_the_previous_days(pool: PgPool) {
     let dir = fixtures();
     let lists = source(&dir);
@@ -679,7 +679,7 @@ async fn retry_due(pool: &PgPool, owner: WorkerId, now: Timestamp, id: Uuid) -> 
 
 /// L-1988: exhaust the isolated task. Without reseeding, tomorrow's daily chain survives
 /// and checks the other businesses again.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn active_check_exhaustion_keeps_the_daily_successor(pool: PgPool) {
     let lists = source(&fixtures());
     let (now, id) = failed_business(&pool, &lists).await;
@@ -717,7 +717,7 @@ async fn active_check_exhaustion_keeps_the_daily_successor(pool: PgPool) {
 }
 
 /// L-1988: the failed business catches up from the stored list exactly once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn active_check_recovers_once_without_refetch(pool: PgPool) {
     let (now, id) = failed_business(&pool, &source(&fixtures())).await;
     let owner = WorkerId::new(&pool).await.expect("worker");
@@ -735,7 +735,7 @@ async fn active_check_recovers_once_without_refetch(pool: PgPool) {
 }
 
 /// L-1988: even the first page read can fail. The next daily task already exists.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn active_page_failure_cannot_break_the_schedule(pool: PgPool) {
     struct BrokenPage;
     impl ActiveLicenses for BrokenPage {
@@ -761,7 +761,7 @@ async fn active_page_failure_cannot_break_the_schedule(pool: PgPool) {
 
 /// LIC-039, L-1981: a missing ROC list at 11 p.m. leaves one business for
 /// midnight. Cover that tail first, then the whole earlier page exactly once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn fallback_wraps_after_midnight_without_skipping_the_head(pool: PgPool) {
     let dir = fixtures();
     let lists = source(&dir);
@@ -825,7 +825,7 @@ async fn page_reads(db: &mut PgConnection) -> i64 {
 
 /// LIC-039, L-2694: the middle 128 active businesses have never been checked.
 /// The caller stops between two matches on the same final page.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn sparse_active_checks_resume_from_the_last_match(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let ids: Vec<_> = (1..=260).map(Uuid::from_u128).collect();

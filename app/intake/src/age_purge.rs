@@ -1,8 +1,8 @@
 //! INT-038, D-6047, D-6087: sender-wide age-stop job links and under-13 purge.
 //! Durable links survive a request closing. Consent, opt-out and IDs-only records stay.
 
-use askhava_privacy::api::{purge_contact, purge_photos};
 use jiff::Timestamp;
+use laftly_privacy::api::{purge_contact, purge_photos};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -34,31 +34,31 @@ pub(crate) async fn purge_sender(
         purge_photos(tx, job)
             .await
             .map_err(|_| IntakeError::Vault)?;
-        askhava_quotes::api::purge_job_text(tx, job)
+        laftly_quotes::api::purge_job_text(tx, job)
             .await
             .map_err(|_| IntakeError::Quotes)?;
-        askhava_privacy::api::delete_job_words(tx, job)
+        laftly_privacy::api::delete_job_words(tx, job)
             .await
             .map_err(|_| IntakeError::Vault)?;
     }
     for request in crate::api::conversations_of_contact(tx, contact).await? {
-        askhava_quotes::api::purge_job_text(tx, request)
+        laftly_quotes::api::purge_job_text(tx, request)
             .await
             .map_err(|_| IntakeError::Quotes)?;
-        askhava_privacy::api::delete_job_words(tx, request)
+        laftly_privacy::api::delete_job_words(tx, request)
             .await
             .map_err(|_| IntakeError::Vault)?;
         models::purge_request(tx, request, homeowner).await?;
     }
-    let helps = askhava_ops::api::help_requests_of_homeowner(tx, contact)
+    let helps = laftly_ops::api::help_requests_of_homeowner(tx, contact)
         .await
         .map_err(|_| IntakeError::Database)?;
     for help in helps {
-        askhava_privacy::api::delete_job_words(tx, help)
+        laftly_privacy::api::delete_job_words(tx, help)
             .await
             .map_err(|_| IntakeError::Vault)?;
     }
-    askhava_messaging::api::queue_contact_body_deletes_now(tx, contact, at)
+    laftly_messaging::api::queue_contact_body_deletes_now(tx, contact, at)
         .await
         .map_err(|_| IntakeError::Outbox)?;
     // The web caller must detach its current marker before this sender-wide delete.

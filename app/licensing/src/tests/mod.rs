@@ -1,4 +1,4 @@
-//! In-crate tests for `askhava-licensing`.
+//! In-crate tests for `laftly-licensing`.
 
 mod agency_rules;
 mod class_limits;

@@ -3,25 +3,6 @@
 
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
-use askhava_core::api::{Clock, IdSecret, ManualClock};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
-    JobStart, Opened, TextIn, answer_opted_out_pick, begin_job, receive_text,
-};
-use askhava_jobs::api::quote_token::issue;
-use askhava_jobs::api::{JobStatus, move_to, record_job_facts};
-use askhava_messaging::api::{RevokeChannel, SendingNumber, suppress};
-use askhava_ops::api::Actor;
-use askhava_picks::api::{OptedOutYes, record_terms_line};
-use askhava_portals::api::{
-    CODE_SENDS_PER_IP, PRE_SESSION_COOKIE, PickCodeKeys, admit_code_send, pick_flow_routes,
-    quote_page_routes,
-};
-use askhava_privacy::api::{
-    InboundWords, NewContact, UpdateAddress, Vault, read_inbound_for, store_contact,
-    store_update_address,
-};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
@@ -29,6 +10,25 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_core::api::{Clock, IdSecret, ManualClock};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
+    JobStart, Opened, TextIn, answer_opted_out_pick, begin_job, receive_text,
+};
+use laftly_jobs::api::quote_token::issue;
+use laftly_jobs::api::{JobStatus, move_to, record_job_facts};
+use laftly_messaging::api::{RevokeChannel, SendingNumber, suppress};
+use laftly_ops::api::Actor;
+use laftly_picks::api::{OptedOutYes, record_terms_line};
+use laftly_portals::api::{
+    CODE_SENDS_PER_IP, PRE_SESSION_COOKIE, PickCodeKeys, admit_code_send, pick_flow_routes,
+    quote_page_routes,
+};
+use laftly_privacy::api::{
+    InboundWords, NewContact, UpdateAddress, Vault, read_inbound_for, store_contact,
+    store_update_address,
+};
 use secrecy::SecretString;
 use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;
@@ -50,7 +50,7 @@ fn ts(s: &str) -> Timestamp {
 /// Vault.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x46), &key(0x56), &url).expect("vault")
 }
 
@@ -141,7 +141,7 @@ impl Page {
 
     /// Posts `pairs` to `/q/<token><tail>` as the browser would; returns status and body.
     async fn post(&self, tail: &str, pairs: &[(&str, &str)]) -> (StatusCode, String) {
-        let csrf: String = Sha256::digest(format!("askhava.csrf.pre\0{COOKIE}").as_bytes())
+        let csrf: String = Sha256::digest(format!("laftly.csrf.pre\0{COOKIE}").as_bytes())
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect();
@@ -150,8 +150,8 @@ impl Page {
             body.push_str(&format!("&{k}={v}"));
         }
         let request = Request::post(format!("/q/{}{tail}", self.token))
-            .header(header::HOST, "askhava.test")
-            .header(header::ORIGIN, "https://askhava.test")
+            .header(header::HOST, "laftly.test")
+            .header(header::ORIGIN, "https://laftly.test")
             .header("sec-fetch-site", "same-origin")
             .header(header::COOKIE, format!("{PRE_SESSION_COOKIE}={COOKIE}"))
             .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
@@ -243,7 +243,7 @@ async fn ready(db: &mut PgConnection, quotes: u128) -> (Uuid, Uuid, String) {
 /// Stores the catalog and records `job`'s facts, plumbing repair and leak repair: not fee-free,
 /// the default visit tier, one-time (FEE-005, D-2331).
 async fn facts(db: &mut PgConnection, job: Uuid) {
-    askhava_catalog::api::load_embedded(db)
+    laftly_catalog::api::load_embedded(db)
         .await
         .expect("catalog");
     let types = ["leak repair".to_owned()];
@@ -316,7 +316,7 @@ fn sent_to(page: &Page, address: &str, channel: CodeChannel) {
 }
 
 /// An opted-out homeowner receives the code only at the captured conversation address.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_13_opted_out_conversation_email(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (her, _, token) = ready(&mut db, 2).await;
@@ -336,7 +336,7 @@ async fn td_pick_13_opted_out_conversation_email(pool: PgPool) {
 }
 
 /// D-6325: replacing the address voids the outstanding code until a fresh send.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_13_replaced_address_does_not_retarget_check(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (her, _, token) = ready(&mut db, 2).await;
@@ -369,7 +369,7 @@ async fn td_pick_13_replaced_address_does_not_retarget_check(pool: PgPool) {
 }
 
 /// An update address typed on the quote page never receives a pick code; no call is offered.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_13_quote_page_address_is_not_a_conversation_address(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (her, _, token) = ready(&mut db, 2).await;
@@ -388,7 +388,7 @@ async fn td_pick_13_quote_page_address_is_not_a_conversation_address(pool: PgPoo
 }
 
 /// Opt-out with no address: page refuses a code but the real text-pick entry still works.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_76_opted_out_no_address_still_accepts_yes(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (her, job, token) = ready(&mut db, 2).await;
@@ -421,7 +421,7 @@ async fn td_pick_76_opted_out_no_address_still_accepts_yes(pool: PgPool) {
 }
 
 /// Before Gate C, the existing unconfigured page fixture still uses Verify SMS.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_76_before_gate_c_sms_pin(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, _, token) = ready(&mut db, 2).await;
@@ -434,7 +434,7 @@ async fn td_pick_76_before_gate_c_sms_pin(pool: PgPool) {
     assert!(body.contains(DONE));
 }
 /// TD-PICK-76: texting unavailable, no address, explicit call and no messages.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_76_tapped_call_without_address(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (her, _, token) = ready(&mut db, 2).await;
@@ -457,7 +457,7 @@ async fn td_pick_76_tapped_call_without_address(pool: PgPool) {
 }
 
 /// TD-PICK-13: after Gate C, an unavailable sender uses the conversation email.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_13_web_email_mode(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (her, _, token) = ready(&mut db, 2).await;
@@ -479,7 +479,7 @@ async fn td_pick_13_web_email_mode(pool: PgPool) {
 }
 
 /// TD-PICK-76: a tapped call after 9 p.m. is refused without an email field.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_76_call_quiet_hours(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (her, _, token) = ready(&mut db, 2).await;
@@ -546,31 +546,31 @@ async fn line_case(pool: &PgPool, (on, state): (bool, &str), channel: CodeChanne
 }
 
 /// TXT-021: the homeowner texting switch is off.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_13_switched_off_line_emails(pool: PgPool) {
     line_case(&pool, (false, "working"), CodeChannel::Email).await;
 }
 
 /// TXT-024: the homeowner number is suspended.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_13_suspended_line_emails(pool: PgPool) {
     line_case(&pool, (true, "suspended"), CodeChannel::Email).await;
 }
 
 /// TXT-024, D-5848: restored but not yet switched back on is paused, treated as suspended.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_13_paused_line_emails(pool: PgPool) {
     line_case(&pool, (true, "restored"), CodeChannel::Email).await;
 }
 
 /// The opposite branch: a working, switched-on line after Gate C keeps the Verify SMS.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_13_live_line_keeps_the_sms(pool: PgPool) {
     line_case(&pool, (true, "working"), CodeChannel::Sms).await;
 }
 
 /// D-6325: a mode flip alone never voids a code; the check follows the attempt's email channel.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_13_mode_flip_keeps_the_emailed_code(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (her, _, token) = ready(&mut db, 2).await;
@@ -590,7 +590,7 @@ async fn td_pick_13_mode_flip_keeps_the_emailed_code(pool: PgPool) {
 
 /// TD-PICK-76, PICK-055: at the voice cap (3 calls to her number today) the tapped call is not
 /// placed; the page says so, points to the help page and shows no email field.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_76_call_voice_cap(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (her, _, token) = ready(&mut db, 2).await;
@@ -635,7 +635,7 @@ async fn fill_ip_limit(pool: &PgPool, page: &Page) {
 
 /// PICK-029, PICK-013, SEC-014, D-6749: at the per-IP limit in web-and-email mode a new email code
 /// shows the daily-limit line with the form, like the SMS path, and her emailed code still works.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_13_email_mode_ip_limit_keeps_the_form(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (her, _, token) = ready(&mut db, 2).await;
@@ -660,7 +660,7 @@ async fn td_pick_13_email_mode_ip_limit_keeps_the_form(pool: PgPool) {
 
 /// TD-PICK-76, SEC-014, D-6749: the plain call offer sends nothing, so the per-IP limit does not
 /// take it away; only the tapped call is counted.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_76_call_offer_not_counted(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, _, token) = ready(&mut db, 2).await;
@@ -681,7 +681,7 @@ async fn td_pick_76_call_offer_not_counted(pool: PgPool) {
 
 /// TD-PICK-13, CON-029 (D-6749): after Gate C in web-and-email mode a homeowner-paused job
 /// gets no code, and its refusal never says "text".
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_13_paused_job_after_gate_c_never_says_text(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (her, job, token) = ready(&mut db, 2).await;
@@ -705,7 +705,7 @@ async fn td_pick_13_paused_job_after_gate_c_never_says_text(pool: PgPool) {
 
 /// PICK-029, TXT-034 (D-6807): in web-and-email mode a capped email send leaves no attempt; the
 /// Finish that follows (no code to check) never tells her to use a code "from our text".
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_13_capped_email_then_finish_never_says_our_text(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (her, _, token) = ready(&mut db, 2).await;

@@ -6,7 +6,7 @@
 -- is only the final Pick's tick; once the same browser's 6-digit code is verified a new row with
 -- `pick_id` binds it to the pick in the transaction that stores the pick. Only an unticked box is
 -- never stored: the final Pick refuses it. Quote numbers, hashes and IDs only, no contact value
--- (PRIV-002). Append-only for askhava_app; new and empty.
+-- (PRIV-002). Append-only for laftly_app; new and empty.
 
 CREATE TABLE picks.share_consent (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -19,8 +19,8 @@ CREATE TABLE picks.share_consent (
 CREATE INDEX share_consent_job_idx ON picks.share_consent (job_id, for_quote, set_at);
 CREATE INDEX share_consent_pick_idx ON picks.share_consent (pick_id)
   WHERE pick_id IS NOT NULL;
-GRANT SELECT, INSERT ON picks.share_consent TO askhava_app;
-REVOKE UPDATE, DELETE, TRUNCATE ON picks.share_consent FROM askhava_app;
+GRANT SELECT, INSERT ON picks.share_consent TO laftly_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON picks.share_consent FROM laftly_app;
 
 -- "Can't take it" (PICK-050) cancels the waiting pick as 'cant_take', with no fee and not counted
 -- against the business; the backup move (PICK-047) then runs on it.

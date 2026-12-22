@@ -11,40 +11,6 @@ use std::collections::BTreeSet;
 use std::net::SocketAddr;
 use std::sync::Arc;
 
-use askhava_adapters::api::{
-    AdapterError, AdapterMode, Charge, IdempotencyKey, MaskedPool, PaymentIntent, PaymentsAdapter,
-    TwilioConfig,
-};
-use askhava_businesses::api::{AccountStatus, add_owner};
-use askhava_calls::api::job_had_line;
-use askhava_core::api::{
-    Claimed, ClientIpPolicy, Guarded, MIGRATOR, ManualClock, Settings, WorkerId, claim,
-};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{
-    ADDRESS_IN_KIND, AskedAgain, JobStart, Opened, Taken, TextIn, ZipStep, answer_zip, ask_again,
-    begin_job, receive_text, run_address_needed, take_name_address,
-};
-use askhava_jobs::api::{JobStatus, current, job_number, move_to, record_job_facts};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_ops::api::{Actor, export_audit};
-use askhava_payments::api::{
-    BusinessId, ChargeOutcome, Contact, EmailCheck, EntryKind, IntentStripe, LedgerEntry, NewEntry,
-    PickNow, Press, RefundTrigger, STRIPE_WEBHOOK_PATH, StripeAccount, StripeWebhook,
-    confirm_and_pay, ensure_customer, ledger_append, no_fee_release, request_refund,
-    stripe_webhook_routes,
-};
-use askhava_picks::api::{
-    ADDRESS_NEEDED_KIND, BUSINESS_NOTICE_KIND, PagePick, Released, ReleasedPick, ViewAnswer,
-    no_call_at_72_hours, page_pick, released_view,
-};
-use askhava_privacy::api::{NewContact, Vault, purge_contact, set_name_address, store_contact};
-use askhava_quotes::api::{
-    CardBusiness, CardJob, Format, OfferTown, Price, Quote, QuoteForm, QuoteRules, Submitted,
-    parse_quote, send_cards, submit_quote,
-};
-use askhava_server::release_sink::{PickReleaser, address_in};
-use askhava_server::session_minter;
 use axum::body::Body;
 use axum::extract::ConnectInfo;
 use axum::http::{Request, StatusCode};
@@ -52,6 +18,40 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{
+    AdapterError, AdapterMode, Charge, IdempotencyKey, MaskedPool, PaymentIntent, PaymentsAdapter,
+    TwilioConfig,
+};
+use laftly_businesses::api::{AccountStatus, add_owner};
+use laftly_calls::api::job_had_line;
+use laftly_core::api::{
+    Claimed, ClientIpPolicy, Guarded, MIGRATOR, ManualClock, Settings, WorkerId, claim,
+};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{
+    ADDRESS_IN_KIND, AskedAgain, JobStart, Opened, Taken, TextIn, ZipStep, answer_zip, ask_again,
+    begin_job, receive_text, run_address_needed, take_name_address,
+};
+use laftly_jobs::api::{JobStatus, current, job_number, move_to, record_job_facts};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_ops::api::{Actor, export_audit};
+use laftly_payments::api::{
+    BusinessId, ChargeOutcome, Contact, EmailCheck, EntryKind, IntentStripe, LedgerEntry, NewEntry,
+    PickNow, Press, RefundTrigger, STRIPE_WEBHOOK_PATH, StripeAccount, StripeWebhook,
+    confirm_and_pay, ensure_customer, ledger_append, no_fee_release, request_refund,
+    stripe_webhook_routes,
+};
+use laftly_picks::api::{
+    ADDRESS_NEEDED_KIND, BUSINESS_NOTICE_KIND, PagePick, Released, ReleasedPick, ViewAnswer,
+    no_call_at_72_hours, page_pick, released_view,
+};
+use laftly_privacy::api::{NewContact, Vault, purge_contact, set_name_address, store_contact};
+use laftly_quotes::api::{
+    CardBusiness, CardJob, Format, OfferTown, Price, Quote, QuoteForm, QuoteRules, Submitted,
+    parse_quote, send_cards, submit_quote,
+};
+use laftly_server::release_sink::{PickReleaser, address_in};
+use laftly_server::session_minter;
 use secrecy::{ExposeSecret, SecretString};
 use sha2::Sha256;
 use sqlx::PgPool;
@@ -74,26 +74,26 @@ fn id_secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x55), &key(0x65), &url).expect("vault")
 }
 
 /// A masked pool of one fake number.
 fn masked() -> MaskedPool {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -163,7 +163,7 @@ async fn her_request(pool: &PgPool, n: u128, (at, emergency): (Timestamp, bool))
 
 async fn new_business(pool: &PgPool) -> (Uuid, Uuid) {
     let mut db = pool.acquire().await.expect("db");
-    let business = askhava_businesses::api::create(&mut db, false, now())
+    let business = laftly_businesses::api::create(&mut db, false, now())
         .await
         .expect("business");
     let person = add_owner(&mut db, business, Uuid::new_v4(), now())
@@ -223,7 +223,7 @@ fn quote() -> Quote {
 /// Her emergency `job`, opened, carded to `business` and quoted, so it is in Quotes ready.
 async fn emergency_job(pool: &PgPool, (business, job): (Uuid, Uuid)) {
     let mut db = pool.acquire().await.expect("db");
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     let types = ["AC not cooling".to_owned()];
@@ -447,7 +447,7 @@ async fn fields_set(pool: &PgPool) -> usize {
     let mut db = pool.acquire().await.expect("db");
     let rows = export_audit(&mut db, 0, 1000).await.expect("export");
     rows.iter()
-        .filter(|r| r.action == askhava_privacy::api::CONTACT_FIELDS_SET)
+        .filter(|r| r.action == laftly_privacy::api::CONTACT_FIELDS_SET)
         .count()
 }
 
@@ -569,7 +569,7 @@ async fn td_int_39_a_pick_that_left_free_releases_nothing(pool: PgPool) {
         business,
         business_name: "Fake Cooling",
         homeowner: Uuid::from_u128(0x255),
-        language: (askhava_messaging::api::Language::En, false),
+        language: (laftly_messaging::api::Language::En, false),
     };
     let facts = (Contact::Call, EmailCheck::NoReply, now(), &[][..]);
     let ended = no_call_at_72_hours(

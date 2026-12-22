@@ -6,22 +6,22 @@
 //! nothing, a mention getting the JOB-023 line on top of the usual handling; "never mind, I smell
 //! gas" keeps its 911 text and closes nothing; a CLOSE text never reaches the name-and-address step.
 
-use askhava_core::api::{Claimed, Guarded};
-use askhava_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings};
-use askhava_intake::api::{
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use laftly_core::api::{Claimed, Guarded};
+use laftly_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings};
+use laftly_intake::api::{
     CLOSE_MENTION_TEMPLATE, CLOSE_WHICH_TEMPLATE, Closing, Handled, JOB_CLOSED_TEMPLATE,
     JOBS_CLOSED_TEMPLATE, JobStart, Opened, RawReply, Reply, Screened, TextIn,
     ZIP_QUESTION_TEMPLATE, begin_job, close_from_page, name_address_open, receive_raw_reply,
     receive_text,
 };
-use askhava_jobs::api::{
+use laftly_jobs::api::{
     JobStatus, LINE_CLOSE_KIND, TIMER_KIND, current, job_number, move_to, run_timer,
 };
-use askhava_ops::api::Actor;
-use askhava_privacy::api::Vault;
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
+use laftly_ops::api::Actor;
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 
@@ -33,7 +33,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x57), &key(0x58), &url).expect("vault")
 }
 
@@ -127,7 +127,7 @@ fn templates(handled: &Handled) -> Vec<&'static str> {
 
 /// TD-JOB-05 (JOB-018, JOB-019, JOB-022, D-4051): "CLOSE <number>" closes that open job with its
 /// audit row and texts `job_closed`; so does "please cancel my request" with one open job.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_05_close_number_and_intent_close_by_text(mut db: Db) {
     for (contact, words) in [
         (0xa001, None),
@@ -157,7 +157,7 @@ async fn td_job_05_close_number_and_intent_close_by_text(mut db: Db) {
 }
 
 /// TD-JOB-05 (JOB-019, JOB-021): "CLOSE ALL" with two open jobs closes both and texts `jobs_closed`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_05_close_all_by_text(mut db: Db) {
     let (_, jobs) = request(&mut db, 0xa101, &["plumbing", "hvac"]).await;
     let Reply::Closed(done, sent) = reply(&mut db, &text(0xa101, "CLOSE ALL", 10)).await else {
@@ -240,7 +240,7 @@ async fn line_closes(db: &mut Db, job: Uuid) -> i64 {
 }
 
 /// JOB-018: the Open timer leaves a cancellable job. The Intake timer ends it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn page_close_observes_timer_result(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     for (contact, open) in [(0xa161, true), (0xa162, false)] {
@@ -283,7 +283,7 @@ async fn quotes_ready(db: &mut Db, job: Uuid) {
 }
 
 /// JOB-021: confirm only the job the command cancelled, never the one its timer ended.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn close_all_after_timer_names_only_applied_jobs(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, jobs) = request(&mut db, 0xa163, &["plumbing", "hvac"]).await;
@@ -305,7 +305,7 @@ async fn close_all_after_timer_names_only_applied_jobs(pool: sqlx::PgPool) {
 }
 
 /// JOB-022: an explicit close lost to a final transition must not restart intake.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn final_job_consumes_close_without_confirmation(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, jobs) = request(&mut db, 0xa164, &["plumbing"]).await;
@@ -319,7 +319,7 @@ async fn final_job_consumes_close_without_confirmation(pool: sqlx::PgPool) {
 
 /// TD-JOB-05 (JOB-021): with two open jobs a cancel-intent text gets "Close which?" and closes
 /// nothing; a following lone open number closes that one only.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_05_close_which_by_text(mut db: Db) {
     let (_, jobs) = request(&mut db, 0xa201, &["plumbing", "hvac"]).await;
     let numbers: Vec<i64> = jobs.iter().map(|j| j.1).collect();
@@ -343,7 +343,7 @@ async fn td_job_05_close_which_by_text(mut db: Db) {
 
 /// TD-JOB-05 (JOB-020, D-005): "cancel" alone is an opt-out `messaging` answered; it closes no job
 /// and no close text goes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_05_cancel_alone_closes_nothing_by_text(mut db: Db) {
     let (_, jobs) = request(&mut db, 0xa301, &["plumbing"]).await;
     let mut stop = text(0xa301, "cancel", 10);
@@ -354,7 +354,7 @@ async fn td_job_05_cancel_alone_closes_nothing_by_text(mut db: Db) {
 }
 
 /// TD-JOB-05 (JOB-023): "how do I cancel" gets the JOB-023 line and closes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_05_how_do_i_cancel_gets_the_close_line(mut db: Db) {
     let (_, jobs) = request(&mut db, 0xa401, &["plumbing"]).await;
     let (job, number) = jobs[0];
@@ -371,7 +371,7 @@ async fn td_job_05_how_do_i_cancel_gets_the_close_line(mut db: Db) {
 
 /// TD-JOB-05 (JOB-023, D-4051): a mention inside a longer intake answer gets the JOB-023 line and
 /// is still handled by `receive_text` as it would be without the line.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_05_a_mention_in_an_answer_is_still_taken(mut db: Db) {
     let words = "I had to cancel the plumber and the sink still drips";
     let (_, jobs) = request(&mut db, 0xa501, &["plumbing"]).await;
@@ -397,7 +397,7 @@ async fn td_job_05_a_mention_in_an_answer_is_still_taken(mut db: Db) {
 
 /// TD-JOB-05 (INT-002, D-4064): "never mind, I smell gas" with one open job reads as intent but
 /// is not clear: it goes to `receive_text`, whose 911 text is queued, and no job closes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_05_never_mind_i_smell_gas_keeps_the_911_text(mut db: Db) {
     let (_, jobs) = request(&mut db, 0xa601, &["plumbing"]).await;
     let msg = text(0xa601, "never mind, I smell gas", 10);
@@ -411,7 +411,7 @@ async fn td_job_05_never_mind_i_smell_gas_keeps_the_911_text(mut db: Db) {
 /// TD-JOB-05 (JOB-019, INT-027, D-3703): while the name-and-address question is open, a CLOSE
 /// text closes its job and a CLOSE for a number not open gets the JOB-023 line; neither is taken
 /// as her name and address.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_05_close_never_reaches_the_name_and_address_step(mut db: Db) {
     for (contact, closes) in [(0xa701_u128, true), (0xa702, false)] {
         let (id, jobs) = request(&mut db, contact, &["plumbing"]).await;
@@ -441,7 +441,7 @@ async fn td_job_05_close_never_reaches_the_name_and_address_step(mut db: Db) {
 
 /// L-1633, L-1635, JOB-018: an Open timer wins the job lock and advances to
 /// No quotes yet. A numbered text must still cancel it before confirming.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn numbered_close_cancels_after_a_nonfinal_timer_move(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, jobs) = request(&mut db, 0xa165, &["plumbing", "hvac"]).await;
@@ -468,7 +468,7 @@ async fn numbered_close_cancels_after_a_nonfinal_timer_move(pool: sqlx::PgPool) 
 
 /// JOB-019, L-1883, L-1884: a conditional update or a reduction in scope
 /// leaves the only job open. An explicit cancellation still closes it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn conditional_and_partial_updates_keep_the_only_job_open(mut db: Db) {
     for (contact, words) in [
         (0xa801, "Si no lo necesito, te aviso"),
@@ -501,7 +501,7 @@ async fn address_question(db: &mut Db, contact: u128) -> (Uuid, Uuid) {
     .execute(&mut **db)
     .await
     .expect("property");
-    let ask = askhava_intake::api::ask_name_address(db, &secret(), &msg, id, false)
+    let ask = laftly_intake::api::ask_name_address(db, &secret(), &msg, id, false)
         .await
         .expect("ask")
         .expect("question queued");
@@ -511,10 +511,10 @@ async fn address_question(db: &mut Db, contact: u128) -> (Uuid, Uuid) {
 
 /// JOB-023, INT-027, L-1849: the explanation precedes the address re-ask,
 /// both on a missed answer and when the reply clears a safety hold.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn cancellation_mention_during_address_question(mut db: Db) {
-    use askhava_intake::api::Taken;
-    use askhava_intake::api::rules::NAME_ADDRESS_TEMPLATE;
+    use laftly_intake::api::Taken;
+    use laftly_intake::api::rules::NAME_ADDRESS_TEMPLATE;
     for (contact, safe) in [(0xa703, false), (0xa704, true)] {
         let (job, first) = address_question(&mut db, contact).await;
         let words = if safe {

@@ -57,14 +57,14 @@ test("SEC-004 D-3674: on the keyed binary a sign-in link sends a Verify code to 
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("You're signed in");
   const names = (await page.context().cookies(keyedUrl())).map((cookie) => cookie.name);
-  expect(names).toContain("__Host-askhava-session");
+  expect(names).toContain("__Host-laftly-session");
 });
 
 test("A11Y-002 D-3674: a cookie an Ally seed returns reaches the keyed binary on the next request", async ({ page }) => {
   const value = randomBytes(16).toString("hex");
-  const url = seededUrl({ url: `${keyedUrl()}/b/sign-in`, cookies: [{ name: "__Host-askhava-probe", value }] });
+  const url = seededUrl({ url: `${keyedUrl()}/b/sign-in`, cookies: [{ name: "__Host-laftly-probe", value }] });
   const sent = page.waitForRequest((request) => request.url() === url);
   await open(page, url, 1280);
   const cookie = (await (await sent).allHeaders()).cookie ?? "";
-  expect(cookie.split("; ")).toContain(`__Host-askhava-probe=${value}`);
+  expect(cookie.split("; ")).toContain(`__Host-laftly-probe=${value}`);
 });

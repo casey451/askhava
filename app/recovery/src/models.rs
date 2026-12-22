@@ -1,14 +1,14 @@
 //! The nightly export's settings and `recovery`'s error (OPS-013, OPS-051, PRIV-024, SEC-052;
 //! D-4293, D-4707).
 //!
-//! [`ExportSettings`] holds the offline recipient's public key and the `askhava_backup` role's URL,
+//! [`ExportSettings`] holds the offline recipient's public key and the `laftly_backup` role's URL,
 //! both parsed once from `Settings`. The recipient is X25519 only: an `ssh-` recipient or any
 //! passphrase form is refused at load, and no identity, passphrase or private key is ever a
 //! setting, so the host can encrypt an export but never decrypt one (PRIV-024, TD-PRIV-09).
 
 use std::str::FromStr;
 
-use askhava_core::api::Settings;
+use laftly_core::api::Settings;
 use secrecy::SecretString;
 use thiserror::Error;
 
@@ -91,8 +91,8 @@ impl std::fmt::Debug for ExportSettings {
 }
 
 impl ExportSettings {
-    /// PRIV-024, D-4293, D-4707: the export settings from `ASKHAVA_EXPORT_RECIPIENT` (an X25519
-    /// `age1` recipient only) and `ASKHAVA_BACKUP_DATABASE_URL`.
+    /// PRIV-024, D-4293, D-4707: the export settings from `LAFTLY_EXPORT_RECIPIENT` (an X25519
+    /// `age1` recipient only) and `LAFTLY_BACKUP_DATABASE_URL`.
     ///
     /// # Errors
     ///
@@ -100,10 +100,10 @@ impl ExportSettings {
     pub fn from_settings(settings: &Settings) -> Result<Self, RecoveryError> {
         let recipient = settings
             .export_recipient()
-            .map_err(|_| RecoveryError::Settings("ASKHAVA_EXPORT_RECIPIENT"))?;
+            .map_err(|_| RecoveryError::Settings("LAFTLY_EXPORT_RECIPIENT"))?;
         let backup_url = settings
             .backup_database_url()
-            .map_err(|_| RecoveryError::Settings("ASKHAVA_BACKUP_DATABASE_URL"))?
+            .map_err(|_| RecoveryError::Settings("LAFTLY_BACKUP_DATABASE_URL"))?
             .clone();
         Ok(Self {
             recipient: parse_recipient(recipient)?,
@@ -115,5 +115,5 @@ impl ExportSettings {
 /// PRIV-024: an X25519 recipient, or [`RecoveryError::Settings`] for anything else.
 pub(crate) fn parse_recipient(raw: &str) -> Result<age::x25519::Recipient, RecoveryError> {
     age::x25519::Recipient::from_str(raw.trim())
-        .map_err(|_| RecoveryError::Settings("ASKHAVA_EXPORT_RECIPIENT"))
+        .map_err(|_| RecoveryError::Settings("LAFTLY_EXPORT_RECIPIENT"))
 }

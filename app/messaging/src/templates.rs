@@ -14,7 +14,7 @@
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
-use askhava_core::api::{Brand, brand};
+use laftly_core::api::{Brand, brand};
 use serde::Deserialize;
 
 /// A template language.

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT coalesce(current_setting('askhava.vault_probe', true), '') = 'open' AS \"open!\"",
+  "query": "SELECT coalesce(current_setting('laftly.vault_probe', true), '') = 'open' AS \"open!\"",
   "describe": {
     "columns": [
       {
@@ -17,5 +17,5 @@
       null
     ]
   },
-  "hash": "a3c001ae3ac3a879558895a51188362e3e98cddad740282f2ab8ee9b52ca97a3"
+  "hash": "be16b2313828bde4123c1cd735b2aad3c374588ed88003b927180b698b753d50"
 }
