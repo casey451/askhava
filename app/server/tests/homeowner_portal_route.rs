@@ -43,6 +43,10 @@ use sqlx::PgPool;
 use sqlx::types::Uuid;
 use tower::ServiceExt;
 
+#[path = "support/clear_hour.rs"]
+mod clear_hour;
+use clear_hour::clear_of_the_hour;
+
 /// Her fake number, address, and the right fake code.
 const HER: (&str, &str) = ("+19285550111", "12 Example Way");
 /// Another homeowner's fake number and address.
@@ -600,6 +604,7 @@ async fn td_priv_21_cross_site_and_wrong_token_posts_are_refused_and_logged(pool
 /// it a number on file gets the same page and no code.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_priv_21_a_send_past_the_limit_sends_nothing(pool: PgPool) {
+    clear_of_the_hour().await;
     let verify = FakeVerify::default();
     let app = app(&pool, &verify);
     contact(&pool, HER).await;
@@ -631,6 +636,7 @@ async fn td_priv_21_a_send_past_the_limit_sends_nothing(pool: PgPool) {
 /// real send calls no Verify and signs nobody in.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_priv_21_a_check_past_the_limit_calls_no_verify(pool: PgPool) {
+    clear_of_the_hour().await;
     let verify = FakeVerify::default();
     let app = app(&pool, &verify);
     contact(&pool, HER).await;
@@ -924,6 +930,7 @@ async fn td_priv_21_a_delete_request_acts_only_after_its_code(pool: PgPool) {
 /// try limit even the right code on a sent request calls no Verify and hands nothing over.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
 async fn td_priv_21_request_codes_past_the_limits_send_and_check_nothing(pool: PgPool) {
+    clear_of_the_hour().await;
     let verify = FakeVerify::default();
     let app = app(&pool, &verify);
     let her = contact(&pool, HER).await;

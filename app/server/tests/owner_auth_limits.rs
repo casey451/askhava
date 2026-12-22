@@ -34,6 +34,10 @@ use sqlx::types::Uuid;
 use totp_rs::Secret;
 use tower::ServiceExt;
 
+#[path = "support/clear_hour.rs"]
+mod clear_hour;
+use clear_hour::clear_of_the_hour;
+
 const TOKEN: &str = "fake-t651-bootstrap-token-0123456789";
 const PASSWORD: &str = "fake t651 owner pass phrase";
 const SIGN_IN: &str = "/owner/sign-in";
@@ -372,6 +376,7 @@ async fn passkey_sign_in(w: &World, jar: &Jar, ip: IpAddr, bad: bool) -> Reply {
 /// today; the sixth try, even with the right code, checks no code and ends the session.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_sec_75_step_up_tries_past_the_limit_end_the_session(pool: PgPool) {
+    clear_of_the_hour().await;
     let w = world(&pool).await;
     let jar = owner_at(&w, Timestamp::now() - SignedDuration::from_mins(2)).await;
     let wrong = wrong_code(&w.secret);
@@ -406,6 +411,7 @@ async fn td_sec_75_step_up_tries_past_the_limit_end_the_session(pool: PgPool) {
 /// verified passkey answer from it signs in.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_sec_75_junk_passwords_never_lock_the_passkey_path(pool: PgPool) {
+    clear_of_the_hour().await;
     let w = world(&pool).await;
     register_passkey(&w).await;
     let jar = visitor(&w).await;
@@ -478,6 +484,7 @@ async fn td_sec_75_a_failed_assertion_checks_no_password(pool: PgPool) {
 /// an IPv6 client counts by its /64.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_sec_75_passkey_challenges_are_limited_per_address(pool: PgPool) {
+    clear_of_the_hour().await;
     let w = world(&pool).await;
     register_passkey(&w).await;
     let jar = visitor(&w).await;

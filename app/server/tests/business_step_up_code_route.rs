@@ -33,6 +33,10 @@ use secrecy::{ExposeSecret, SecretString};
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
+#[path = "support/clear_hour.rs"]
+mod clear_hour;
+use clear_hour::clear_of_the_hour;
+
 const HOST: &str = "askhava.test";
 const RIGHT: &str = "246810";
 
@@ -383,6 +387,7 @@ async fn a_right_code_records_the_step_up_once(pool: PgPool) {
 
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn sends_past_the_member_or_ip_limit_are_refused(pool: PgPool) {
+    clear_of_the_hour().await;
     let verify = FakeVerify::default();
     let app = app(&pool, &verify);
     let one = owner(&pool, "one@x.example").await;

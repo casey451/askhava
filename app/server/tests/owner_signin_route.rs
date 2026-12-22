@@ -37,6 +37,10 @@ use sqlx::types::Uuid;
 use totp_rs::Secret;
 use tower::ServiceExt;
 
+#[path = "support/clear_hour.rs"]
+mod clear_hour;
+use clear_hour::clear_of_the_hour;
+
 const HOST: &str = "askhava.test";
 /// A fake bootstrap token (32 or more characters) and a fake pass phrase (15 or more, not breached).
 const TOKEN: &str = "fake-t303-bootstrap-token-0123456789";
@@ -534,6 +538,7 @@ async fn td_sec_46_passkey_routes(pool: PgPool) {
 /// password and code sign no one in, no `auth_failed` event is added, and the code stays unused for another address.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_sec_46_password_tries_past_the_limit_are_refused_first(pool: PgPool) {
+    clear_of_the_hour().await;
     let w = world(&pool).await;
     let jar = visitor(&w).await;
     let wrong = wrong_code(&w.secret);
