@@ -59,7 +59,7 @@ use crate::confirm::{
 };
 use crate::confirm_reminders::{Extension, extend_once, lapse};
 use crate::connect::{PendingEnd, end_pending};
-use crate::emergency_emails::{emergency_pick_plan, night_mailboxes};
+use crate::emergency_emails::{at_once_until, emergency_pick_plan, night_mailboxes};
 use crate::models::{self, PicksError};
 use crate::money_notices::BUSINESS_NOTICE_KIND;
 use crate::pick_ended::queue_backup_text;
@@ -90,7 +90,8 @@ pub(crate) fn id(payload: &Value, name: &str) -> Result<Uuid, HandlerError> {
 /// D-6764: `texts` lists the approved phones [`pick_texts`] finds; `to` stays the email list.
 /// PICK-044, D-7580: an emergency picked at night of a business without after-hours waits from
 /// 8 a.m. ([`wait_for_morning`]). QH-004, BIZ-037: an emergency's `night_to` lists the people
-/// `messaging` emails at once when the notice is sent at night ([`night_mailboxes`]).
+/// `messaging` emails at once when the notice is sent at night ([`night_mailboxes`]). PICK-044,
+/// D-7599: `at_once_until` lets a day pick's notice go just after 8 p.m. ([`at_once_until`]).
 ///
 /// # Errors
 /// A fixed sentence for a malformed event or a failed statement; the queue tries again.
@@ -112,13 +113,15 @@ pub async fn run_pick_notice(
     let to = notice_addresses(&mut tx, business, NoticePurpose::PicksAndRelease)
         .await
         .map_err(|_| DB_FAILED)?;
-    let night_to = if emergency {
+    let (night_to, at_once) = if emergency {
+        let picked = picked_at(&mut tx, pick).await.map_err(|_| DB_FAILED)?;
         let waits = wait_for_morning(&mut tx, pick).await;
         waits.map_err(|_| DB_FAILED)?;
         let people = night_mailboxes(&mut tx, business).await;
-        people.map_err(|_| DB_FAILED)?
+        let until = at_once_until(picked).map(Timestamp::as_second);
+        (people.map_err(|_| DB_FAILED)?, until)
     } else {
-        Vec::new()
+        (Vec::new(), None)
     };
     let texts = pick_texts(&mut tx, business).await?;
     let number = job_number(&mut tx, job).await.map_err(|_| DB_FAILED)?;
@@ -129,7 +132,7 @@ pub async fn run_pick_notice(
     let window = settings.window_minutes;
     let payload = json!({
         "template": template, "business": business, "pick": pick, "to": to, "texts": texts,
-        "night_to": night_to,
+        "night_to": night_to, "at_once_until": at_once,
         "values": {"job": number, "window": window, "cant_take": cant_take_link(pick)},
     });
     let mut notice = NewTask::new(BUSINESS_NOTICE_KIND, payload, Timestamp::now());

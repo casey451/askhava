@@ -19,7 +19,8 @@
 //! (QH-004, BIZ-037) and queued the rest for 8 a.m. (T313, D-2203), and except an EMERGENCY pick
 //! notice whose `night_to` lists the people switched on at a business ticked after-hours: it goes
 //! at once by email to exactly those people, with no text and nothing to the others (PICK-044,
-//! D-2011 (4)). In the window `{time}` is set at the
+//! D-2011 (4)). An EMERGENCY pick made by day whose notice runs just after 8 p.m. goes at once too,
+//! by email to everyone, until its `at_once_until` (PICK-044, D-7599). In the window `{time}` is set at the
 //! send (D-1828): a card's `quote_hours` from now, a pick's "Accept by" from the composition's
 //! [`SendChecks::accept_by`], a null time by the notice's `_untimed` variant. Each text candidate is
 //! checked through [`SendChecks::may_text`] (`businesses::api::may_text`, read now, D-1715,
@@ -280,9 +281,22 @@ struct Parsed {
     /// QH-004, BIZ-037: who an EMERGENCY pick notice is emailed to at night; empty (a missing or
     /// any other template's list too) holds it to 8 a.m.
     night_to: Vec<Uuid>,
+    /// PICK-044, D-7599: the second until which an EMERGENCY pick made by day goes at once whatever
+    /// the hour; none on any other notice.
+    at_once_until: Option<i64>,
 }
 
 impl Parsed {
+    /// PICK-044, QH-004, D-7599: whether this notice still goes at once at `now`, past 8 p.m.; it
+    /// then goes to everyone by email only. False changes nothing.
+    fn goes_at_once(&mut self, now: Timestamp) -> bool {
+        let goes = self.at_once_until.is_some_and(|t| now.as_second() <= t);
+        if goes {
+            self.texts.clear();
+        }
+        goes
+    }
+
     /// QH-004, BIZ-037: keeps only the `night_to` people and no text; false, changing nothing,
     /// when there are none.
     fn narrow_to_night(&mut self) -> bool {
@@ -362,6 +376,11 @@ fn parse(p: &Value) -> Option<Parsed> {
         true => ids(&p["night_to"])?,
         false => Vec::new(),
     };
+    let at_once_until = match &p["at_once_until"] {
+        Value::Number(t) if template == EMERGENCY_PICK_TEMPLATE => Some(t.as_i64()?),
+        Value::Null | Value::Number(_) => None,
+        _ => return None,
+    };
     Some(Parsed {
         text_template: p["text_template"].as_str().unwrap_or(&template).to_owned(),
         template,
@@ -381,6 +400,7 @@ fn parse(p: &Value) -> Option<Parsed> {
         card,
         emergency,
         night_to,
+        at_once_until,
     })
 }
 
@@ -692,7 +712,8 @@ fn untimed(n: &mut Parsed) -> Result<(), EmailError> {
 
 /// The [`BUSINESS_NOTICE_KIND`] notice at `now` (see the module docs): held as a whole at night
 /// unless it is an EMERGENCY card (CARD-021, QH-004, QH-005, BIZ-037) or an EMERGENCY pick notice
-/// with people to email at night, which goes to them alone (PICK-044), otherwise every text and
+/// with people to email at night, which goes to them alone, or one just made by day, which goes to
+/// everyone by email (PICK-044, D-7599), otherwise every text and
 /// email stored; safe to run twice (JOB-006, SEC-018).
 ///
 /// # Errors
@@ -708,6 +729,7 @@ pub async fn business_notice(
     if n.emergency.is_none()
         && let Some(until) = held_until(now)
         && !n.narrow_to_night()
+        && !n.goes_at_once(now)
     {
         let mut again = NewTask::new(BUSINESS_NOTICE_KIND, payload.clone(), until);
         again.dedupe_key = Some(format!("{BUSINESS_NOTICE_KIND}.held.{task_id}"));
@@ -827,6 +849,7 @@ mod token_tests {
             card: None,
             emergency: None,
             night_to: Vec::new(),
+            at_once_until: None,
         };
         let link = Some("https://example.test/s/fake-link");
         let mail = render(&sender, &notice, link).expect("renders");
@@ -844,7 +867,8 @@ mod token_tests {
 mod night_tests {
     //! QH-004, BIZ-037, D-7591: who an emergency pick notice is narrowed to at night. Fake IDs.
 
-    use serde_json::json;
+    use jiff::Timestamp;
+    use serde_json::{Value, json};
     use sqlx::types::Uuid;
 
     use super::{Parsed, parse};
@@ -852,13 +876,16 @@ mod night_tests {
     const DAY: Uuid = Uuid::from_u128(0xd1);
     const NIGHT: Uuid = Uuid::from_u128(0xd2);
 
-    fn notice(template: &str, night_to: &[Uuid]) -> Parsed {
+    fn body(template: &str, night_to: &[Uuid]) -> Value {
         let texts = json!([{"mailbox": DAY, "phone": Uuid::from_u128(0xf1)}]);
-        let payload = json!({
+        json!({
             "template": template, "business": Uuid::from_u128(0xb1), "to": [DAY, NIGHT],
             "texts": texts, "night_to": night_to, "values": {"job": 1042},
-        });
-        parse(&payload).expect("a notice")
+        })
+    }
+
+    fn notice(template: &str, night_to: &[Uuid]) -> Parsed {
+        parse(&body(template, night_to)).expect("a notice")
     }
 
     /// Only the switched-on people, by email: the texts of a business that chose text go too.
@@ -880,6 +907,36 @@ mod night_tests {
             let mut n = notice(template, night);
             assert!(!n.narrow_to_night(), "{template}");
             assert_eq!((n.to.len(), n.texts.len()), (2, 1), "{template}");
+        }
+    }
+    /// D-7599: a day pick's notice goes until its last second, then is held; `to` stays whole and no
+    /// text goes.
+    #[test]
+    fn a_day_pick_goes_at_once_until_its_time_with_no_text() {
+        let second = |t: i64| Timestamp::from_second(t).expect("second");
+        let grace = |template: &str| {
+            let mut payload = body(template, &[]);
+            payload["at_once_until"] = json!(1_000);
+            parse(&payload).expect("a notice")
+        };
+        let mut late = grace("pick_notice_emergency");
+        assert!(!late.goes_at_once(second(1_001)));
+        assert_eq!(late.texts.len(), 1, "held whole");
+        let mut in_time = grace("pick_notice_emergency");
+        assert!(in_time.goes_at_once(second(1_000)));
+        assert_eq!(in_time.to, [DAY, NIGHT]);
+        assert!(in_time.texts.is_empty(), "no text at night");
+        assert!(!grace("pick_notice").goes_at_once(second(1_000)), "held");
+        assert!(!notice("pick_notice_emergency", &[]).goes_at_once(second(0)));
+    }
+
+    /// A time that is not a whole second is a malformed notice.
+    #[test]
+    fn a_malformed_time_is_refused() {
+        for bad in [json!("soon"), json!(1.5)] {
+            let mut payload = body("pick_notice_emergency", &[]);
+            payload["at_once_until"] = bad;
+            assert!(parse(&payload).is_none());
         }
     }
 }
