@@ -99,7 +99,10 @@ def test_lookalikes_and_hava_alone_are_never_rewritten(line: str) -> None:
     "line",
     ["git clone https://github.com/casey451/askhava.git", "the routine \"Ask Hava build runner\"",
      "environment `ask-hava-build`", "the repository `askhava`", "add **askhava** to the app",
-     "from the old askhava project"],
+     "from the old askhava project",
+     "Source: `sources/03_business_and_design/Ask_Hava_Prototype_Revision_Notes_for_ChatGPT.md:45`.",
+     "f1  sources/03_business_and_design/website_prototype/ask-hava-clearwater-modern-prototype/es/404.html",
+     "invite listings (`Ask_Hava_Quotes_Brand_and_Copy_Brief.md`)"],
 )
 def test_external_names_are_kept(line: str) -> None:
     got, found = line_of(line)
@@ -111,6 +114,18 @@ def test_record_lines_keep_prose_but_not_identifiers() -> None:
     got, found = line_of("Laftly (formerly Ask Hava) reads ASKHAVA_KEY", keep_prose=True)
     assert got == "Laftly (formerly Ask Hava) reads LAFTLY_KEY"
     assert found == {ren.RECORD_FORM: 1, "env var ASKHAVA_*": 1}
+
+
+def test_record_lines_keep_the_old_domain_only_beside_the_old_prose_name() -> None:
+    line = "Laftly replaces \"Ask Hava\" and askhava.com"
+    assert line_of(line, keep_prose=True)[0] == line
+    assert line_of("Laftly mail comes from askhava.com", keep_prose=True)[0] == "Laftly mail comes from laftly.com"
+
+
+def test_the_task_list_keeps_the_old_name_on_record_lines_and_other_kit_files_do_not() -> None:
+    line = "Laftly replaces Ask Hava; read ASKHAVA_KEY"
+    assert ren.rewrite_text(line, True)[0] == "Laftly replaces Ask Hava; read LAFTLY_KEY"
+    assert ren.rewrite_text(line, False)[0] == "Laftly replaces Laftly; read LAFTLY_KEY"
 
 
 @pytest.mark.parametrize(("old", "new"), [("askhava", "laftly"), ("ASKHAVA", "LAFTLY"), ("AskHava", "Laftly"),

@@ -32,11 +32,13 @@ REPORT = Path("docs/reviews/old-brand-inventory.md")
 
 # The external names that stay Casey's steps (switch plan step 5): the GitHub repository
 # casey451/askhava, its URLs and the repo named alone, the routine "Ask Hava build runner", the cloud
-# environment ask-hava-build, and Casey's other, older askhava project. scripts/old_brand_rename.py
-# never rewrites a span this matches.
+# environment ask-hava-build, Casey's other, older askhava project, and the names of frozen files in
+# sources/ (their paths, and the prototype folder and briefs named alone), which kit/sources.sha256 and
+# requirement citations must match. scripts/old_brand_rename.py never rewrites a span this matches.
 EXTERNAL = re.compile(
     r"casey451/askhava\b|\bAsk Hava build runner\b|\bask-hava-build\b|`askhava`|\*\*askhava\*\*"
-    r"|\bold askhava\b")
+    r"|\bold askhava\b|\bsources/[\w./-]*[Aa]sk[_-][Hh]ava[\w./-]*|\bAsk_Hava_[A-Z]\w*\.md\b"
+    r"|\bask-hava-clearwater-modern-prototype\b")
 # "Hava" on its own is never rewritten, only reported (WEB-025, brand.json forbidden_alone).
 HAVA_ALONE = re.compile(r"(?<![Aa]sk )(?<!ask-)\b(?:Hava|HAVA)\b")
 
@@ -65,8 +67,9 @@ FORMS: list[tuple[str, re.Pattern[str], str]] = [
 AREAS: list[tuple[str, re.Pattern[str]]] = [
     ("keeps it on purpose", re.compile(
         r"^(app/core/data/brand\.json|app/ai/data/word_022_phrases\.json|scripts/(trace_spec|old_brand_rename)\.py"
-        r"|tests/test_old_brand_rename\.py"
+        r"|scripts/pii_scan\.py|kit/superseded_decisions\.json|tests/test_old_brand_rename\.py"
         r"|tests/docs/(test_brand_literals|test_old_brand|old_brand_inventory)\.py"
+        r"|tests/docs/(test_runbook|test_wording_scan|test_word_022_phrases)\.py"
         r"|docs/reviews/old-brand-[a-z-]+\.md)$")),
     ("history (stays as written)", re.compile(
         r"^docs/(decisions\.md|decisions-current\.md|for-casey-review\.md|handoff/|audit/|audits/|reviews/"
