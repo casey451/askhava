@@ -8,6 +8,7 @@
 //! here. Every address, ID and token is fake.
 
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use axum::Router;
@@ -425,10 +426,12 @@ async fn td_a11y_02_a_failed_submit_keeps_the_value(pool: PgPool) {
     assert!(w.mail.links().is_empty());
 }
 
-/// A mail side whose one on-file address gets `owner@x.example`; every send takes `delay`.
+/// A mail side whose one on-file address gets `owner@x.example`; every send takes `delay`,
+/// then marks `sent`.
 struct SlowMail {
     business: Uuid,
     delay: std::time::Duration,
+    sent: AtomicBool,
 }
 
 impl SignInMail for SlowMail {
@@ -454,6 +457,7 @@ impl SignInMail for SlowMail {
         _link: &SecretString,
     ) -> Result<(), PortalsError> {
         tokio::time::sleep(self.delay).await;
+        self.sent.store(true, Ordering::SeqCst);
         Ok(())
     }
 }
@@ -467,12 +471,15 @@ async fn l0201_slow_send_does_not_mark_on_file_addresses(pool: PgPool) {
     let mail = Arc::new(SlowMail {
         business: w.x,
         delay: std::time::Duration::from_millis(600),
+        sent: AtomicBool::new(false),
     });
     let routes = Router::new().route(
         SIGNIN_ROUTE,
         get(signin_form).post(signin_request::<SlowMail>),
     );
-    let app = SignIn::new_link_only_for_tests(pool, clock, mail).into_router(routes);
+    let app = SignIn::new_link_only_for_tests(pool, clock, mail)
+        .with_reply_window_for_tests()
+        .into_router(routes);
     let mut browser = Browser::default();
     let started = std::time::Instant::now();
     let (on_file, _) = browser
@@ -495,6 +502,29 @@ async fn l0201_slow_send_does_not_mark_on_file_addresses(pool: PgPool) {
         diff < std::time::Duration::from_millis(150),
         "reply time marks on-file: on-file {on_file_time:?}, unknown {unknown_time:?}"
     );
+}
+
+/// D-7606: a link-only test's reply waits for a send slower than the served reply window, so a test
+/// that reads the link next finds it on a stalled runner.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn d7606_a_link_only_reply_waits_for_a_slow_send(pool: PgPool) {
+    let w = world(&pool).await;
+    let clock = Arc::new(ManualClock::new(start()));
+    let mail = Arc::new(SlowMail {
+        business: w.x,
+        delay: std::time::Duration::from_millis(600),
+        sent: AtomicBool::new(false),
+    });
+    let routes = Router::new().route(
+        SIGNIN_ROUTE,
+        get(signin_form).post(signin_request::<SlowMail>),
+    );
+    let app = SignIn::new_link_only_for_tests(pool, clock, Arc::clone(&mail)).into_router(routes);
+    let (page, _) = Browser::default()
+        .press(&app, "/b/sign-in", "/b/sign-in", "&email=owner@x.example")
+        .await;
+    assert!(page.contains("Check your email"), "the sent page");
+    assert!(mail.sent.load(Ordering::SeqCst), "the reply came first");
 }
 
 /// A mail side whose one on-file address gets `owner@x.example`; every send fails.
