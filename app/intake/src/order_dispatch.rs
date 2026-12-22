@@ -121,6 +121,7 @@ use askhava_messaging::api::render;
 
 use askhava_quotes::api::Coverage;
 
+use crate::ai_turn;
 use crate::consent_guard::{TextKind, may_queue};
 use crate::conversation::{ADDRESS_CONTACT, name_address_open, queue_text};
 use crate::emergency::{self, Hazard, Urgency};
@@ -715,23 +716,29 @@ pub(crate) async fn page_steps(
     Ok(replies)
 }
 
-/// INT-043, D-6091, D-7602: the open question for a turn the caller rolls back (LIST, a retried
-/// post): [`page_steps`] with `again`, but nothing while the reading of her description has not
-/// been taken, so no AI step is handed off or taken in work that is undone.
+/// INT-043, D-6091, INT-021, D-7602: the open question for LIST and a retried post: [`page_steps`]
+/// with `again` in a savepoint rolled back, so nothing is applied; nothing while the reading of her
+/// description is still out. Once that hand-off is overdue (its process stopped) the step it left is
+/// taken for good, on the AI-off path.
 pub(crate) async fn page_preview(
     tx: &mut PgConnection,
     session: Uuid,
     r: (&TextIn<'_>, Uuid),
     settings: Settings,
 ) -> Result<Vec<PageReply>, IntakeError> {
-    if let Some(place) = place(tx, r.1).await?
-        && place.town.is_some()
-        && !place.trades.is_empty()
-        && trade_opinion::awaits_reading(tx, r.1, &place).await?
-    {
-        return Ok(Vec::new());
+    if let Some(place) = place(tx, r.1).await?.filter(|p| p.town.is_some()) {
+        let since = ai_turn::pending_since(tx, r.1).await?;
+        if since.is_some_and(|since| ai_turn::overdue(since, r.0.received_at)) {
+            return page_steps(tx, session, r, settings, true).await;
+        }
+        if !place.trades.is_empty() && trade_opinion::awaits_reading(tx, r.1, &place).await? {
+            return Ok(Vec::new());
+        }
     }
-    page_steps(tx, session, r, settings, true).await
+    let mut point = tx.begin().await.map_err(|_| IntakeError::Database)?;
+    let replies = page_steps(&mut point, session, r, settings, true).await;
+    point.rollback().await.map_err(|_| IntakeError::Database)?;
+    replies
 }
 
 /// INT-043, INT-032: asks the open step's question in the turn step 5 told the coverage: nothing
@@ -954,6 +961,7 @@ pub(crate) async fn ai_answer(
         return Ok(None);
     };
     if place.waiting_safe || !may_queue(tx, conversation, TextKind::Request).await? {
+        trade_opinion::hold_pick(tx, conversation, &place, msg.received_at).await?;
         crate::request_wait::schedule(tx, conversation).await?;
         return Ok(None);
     }
@@ -993,8 +1001,11 @@ pub(crate) async fn ai_page_answer(
     let Some(place) = locked(tx, conversation).await? else {
         return Ok(None);
     };
-    if place.waiting_safe
-        || crate::ai_turn::page_stopped(tx, (session, vault), msg, conversation).await?
+    if place.waiting_safe {
+        trade_opinion::hold_pick(tx, conversation, &place, msg.received_at).await?;
+        return Ok(None);
+    }
+    if crate::ai_turn::page_stopped(tx, (session, vault), msg, conversation).await?
         || !crate::ai_turn::claim(tx, conversation, msg).await?
     {
         return Ok(None);
@@ -2198,9 +2209,10 @@ pub(crate) async fn kept_words(tx: &mut PgConnection, job: Uuid) -> Result<Strin
 /// INT-014, INT-015, D-4441, INT-005 (D-7288): the open step-5 question again with no row
 /// written: `trade_ask` once asked while no trade is read, else the trade question
 /// ([`trade_opinion::again`]) or "Which fits best?" while asked and not answered; else nothing. An
-/// AI-turn hand-off a 911 hold kept pending is claimed here (no later turn or backstop sends it)
-/// and its step taken: with no trade read the trade question, never asked, is asked as
-/// [`ask_trade`] asks it; with one, step 5 runs as it would have ([`trade_check`], D-7602).
+/// AI-turn hand-off a 911 hold kept pending has its step taken here (no later turn or backstop sends
+/// it): with no trade read the trade question, never asked, is asked as [`ask_trade`] asks it; with
+/// one, step 5 runs on the reading the hold kept, or waits for one still out
+/// ([`trade_opinion::gate`], D-7602).
 async fn open_question_again<S: Seam>(
     tx: &mut PgConnection,
     sink: &S,
@@ -2209,8 +2221,9 @@ async fn open_question_again<S: Seam>(
     settings: Settings,
 ) -> Result<Vec<S::Out>, IntakeError> {
     let conversation = request.1;
-    let pending = crate::ai_turn::claim_pending(tx, conversation, request.0.received_at).await?;
     let Some(trade) = place.trades.first() else {
+        let at = request.0.received_at;
+        let pending = crate::ai_turn::claim_pending(tx, conversation, at).await?;
         if asked(tx, conversation, TRADE_ASK).await? == 0 {
             if pending {
                 return ask_trade(tx, sink, request, settings).await;
@@ -2219,7 +2232,8 @@ async fn open_question_again<S: Seam>(
         }
         return Ok(vec![send_trade_ask(tx, sink, request, settings).await?]);
     };
-    if let Some(town) = place.town.as_deref().filter(|_| pending)
+    if let Some(town) = place.town.as_deref()
+        && ai_turn::pending_since(tx, conversation).await?.is_some()
         && trade_opinion::awaits_reading(tx, conversation, place).await?
     {
         let reached = (town, place.zip.as_deref());

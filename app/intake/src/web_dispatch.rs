@@ -1021,17 +1021,15 @@ pub(crate) async fn finish(
     Ok(replies)
 }
 
-/// D-6091: render the current question in a rolled-back savepoint, never apply the retry.
+/// D-6091: render the current question, never apply the retry (`page_preview`).
 async fn retry_page(
     db: &mut PgConnection,
     session: Uuid,
     request: (&TextIn<'_>, Uuid),
     settings: Settings,
 ) -> Result<Vec<PageReply>, IntakeError> {
-    let mut sp = db.begin().await.map_err(|_| IntakeError::Database)?;
-    let again = page_preview(&mut sp, session, request, settings).await;
-    sp.rollback().await.map_err(|_| IntakeError::Database)?;
-    finish(db, (request.1, session), again?, settings).await
+    let again = page_preview(db, session, request, settings).await?;
+    finish(db, (request.1, session), again, settings).await
 }
 
 /// INT-043, INT-038: a turn's screening, answer and page markers commit together.

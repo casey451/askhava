@@ -37,7 +37,7 @@ use askhava_intake::api::{
     AiPick, ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, HandOff, IntakeError,
     PagePhotoAction, PagePhotoPost, PageReply, PageRetry, PageUpload, RawReply, SharedAi, TextIn,
     WebTurn, apply_page, chat_contact, chat_raw_message, check_code, check_code_replay_pooled,
-    hides_as_address, list_ask, lock_chat_page, name_address_open, open_request_jobs,
+    hides_as_address, list_ask, lock_chat_page, name_address_open, open_request_jobs, overdue_page,
     page_handing_off, page_retry, read_page, send_code_pooled, web_dispatch_rendered_with_number,
     web_dispatch_with_secret, web_photo_turn,
 };
@@ -305,7 +305,8 @@ impl ChatKeys for ChatParts {
     /// client the step that reads the request is handed off: this phase commits and releases its
     /// connection, the reading is awaited with none held, then [`Self::applied_page`] re-locks the
     /// page and applies it, and the page shows both phases' replies. A retried `POST` whose
-    /// hand-off waits re-renders the committed page with no call, apply or step.
+    /// hand-off waits re-renders the committed page with no call, apply or step; once that hand-off
+    /// is overdue (this process stopped between the phases) it shows the step, AI off (D-7602).
     async fn rendered_turn(
         &self,
         pool: &PgPool,
@@ -329,10 +330,16 @@ impl ChatKeys for ChatParts {
             return Err(ChatError::Vault);
         }
         let retry = page_retry(&mut tx, request, id).await?;
-        if retry == PageRetry::Waiting {
-            return Ok(Some(render(&read.words, &committed(request))?));
-        }
         let msg = page_message(id, contact, &read.words, self.clock.now());
+        if retry == PageRetry::Waiting {
+            let mut page = committed(request);
+            if let Some(hand) = overdue_page(&mut tx, (request, session), &msg).await? {
+                let shown = apply_page(&mut tx, (session, vault), &hand, (None, intake)).await?;
+                page.replies = shown.unwrap_or_default();
+                tx.commit().await.map_err(|_| IntakeError::Database)?;
+            }
+            return Ok(Some(render(&read.words, &page)?));
+        }
         let input = (&msg, RawReply { raw, vault }, &self.secret);
         let render_page = |page: &WebTurn| Ok((render(&read.words, page)?, self.clock.now()));
         let turn = web_dispatch_rendered_with_number(

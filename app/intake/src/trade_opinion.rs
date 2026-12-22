@@ -11,7 +11,7 @@
 //!
 //! The state is `intake.intake_answer` rows holding catalog codes only, never her words:
 //! `trade_opinion` (`asked` at each asking, then one of `none`, `agreed`, `named`, `chosen` or
-//! `fallback`), `trade_option`, `trade_fallback`, `trade_ai_job` and `trade_was`. Another trade
+//! `fallback`), `trade_option`, `trade_fallback`, `trade_ai_job`, `trade_held` and `trade_was`. Another trade
 //! chosen moves the same job ([`retrade`]): before the coverage line only answer rows name a
 //! job's trade, so its number, its emergency flag and its kept words stay.
 
@@ -19,7 +19,7 @@ use jiff::{SignedDuration, Timestamp};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
-use crate::ai_turn::{AiPick, hand_off, read_pick};
+use crate::ai_turn::{AiPick, claim_pending, hand_off, overdue, pending_since, read_pick};
 use crate::matching::{PairKind, TradeAnswer, TradeQuestion, TradeStep, pair_kind, trade_label};
 use crate::models::{self, IntakeError};
 use crate::order::without_zip;
@@ -48,6 +48,8 @@ const OPTION: &str = "trade_option";
 const FALLBACK_TRADE: &str = "trade_fallback";
 /// The job type the AI was sure of, folded as `order_dispatch::write_pairs` folds a label.
 const AI_JOB: &str = "trade_ai_job";
+/// The trade of a reading that came back during a 911 hold, or [`NONE`].
+const HELD: &str = "trade_held";
 /// The first trade before a re-trade, for the record.
 const WAS: &str = "trade_was";
 
@@ -105,8 +107,7 @@ pub(crate) async fn awaits_reading(
 }
 
 /// INT-013, INT-040, INT-021, AI-011, AI-028, AI-029, D-7602: the second opinion on the first
-/// trade of `place`, as the module comment says. None is taken when an ALSO already opened the
-/// second trade's job (she confirmed both) or she already chose an emergency.
+/// trade of `place`, as the module comment says; none when [`none_needed`].
 pub(crate) async fn gate<S: Seam>(
     tx: &mut PgConnection,
     sink: &S,
@@ -125,22 +126,11 @@ pub(crate) async fn gate<S: Seam>(
     if state.asked > 0 {
         return answer(tx, sink, request, (place, state.asked), settings).await;
     }
-    let second = place.trades.get(1);
-    let confirmed = second.is_some_and(|t| place.job_trades.contains(t));
-    let none_needed = confirmed
-        || !awaits_reading(tx, conversation, place).await?
-        || models::latest_answer(tx, conversation, CHOICE)
-            .await?
-            .is_some();
-    if !none_needed {
-        let words = kept_words(tx, place.job.unwrap_or(conversation)).await?;
-        let about = (conversation, sink.page_session());
-        if hand_off(tx, msg, about, &without_zip(&words)).await? {
-            return Ok(Gate::HandedOff);
-        }
-    }
+    let Look::Now(pick) = look(tx, sink, request, place).await? else {
+        return Ok(Gate::HandedOff);
+    };
     let at = msg.received_at;
-    let mark = match read_pick().filter(|_| !none_needed) {
+    let mark = match pick {
         None => NONE,
         Some(pick) if pick.trade == *first => {
             agree(tx, conversation, (place, &pick), at).await?;
@@ -153,6 +143,101 @@ pub(crate) async fn gate<S: Seam>(
     };
     models::insert_plain(tx, conversation, (OPINION, mark), at).await?;
     Ok(Gate::Go(place.clone()))
+}
+
+/// What [`look`] found.
+enum Look {
+    /// A reading is out, or handed off now: the AI turn takes the step.
+    Later,
+    /// The reading to use now, if any.
+    Now(Option<AiPick>),
+}
+
+/// AI-028, AI-029, INT-021, INT-005, D-7602: the one reading of her description: this turn's, one a
+/// 911 hold kept ([`hold_pick`]), one still out, or, when none was made yet, one handed off now.
+/// A hand-off past its backstop is not made again: the step goes on with none (AI off).
+async fn look<S: Seam>(
+    tx: &mut PgConnection,
+    sink: &S,
+    (msg, conversation): (&TextIn<'_>, Uuid),
+    place: &Place,
+) -> Result<Look, IntakeError> {
+    let at = msg.received_at;
+    if none_needed(tx, conversation, place).await? {
+        claim_pending(tx, conversation, at).await?;
+        return Ok(Look::Now(None));
+    }
+    if let Some(pick) = read_pick() {
+        return Ok(Look::Now(Some(pick)));
+    }
+    if let Some(trade) = models::latest_answer(tx, conversation, HELD).await? {
+        claim_pending(tx, conversation, at).await?;
+        let job_type = models::latest_answer(tx, conversation, AI_JOB).await?;
+        let pick = (trade != NONE).then_some(AiPick { trade, job_type });
+        return Ok(Look::Now(pick));
+    }
+    if let Some(since) = pending_since(tx, conversation).await? {
+        if !overdue(since, at) {
+            return Ok(Look::Later);
+        }
+        claim_pending(tx, conversation, at).await?;
+        return Ok(Look::Now(None));
+    }
+    let words = kept_words(tx, place.job.unwrap_or(conversation)).await?;
+    let about = (conversation, sink.page_session());
+    let handed = hand_off(tx, msg, about, &without_zip(&words)).await?;
+    Ok(if handed { Look::Later } else { Look::Now(None) })
+}
+
+/// D-7602: whether no opinion is taken: an ALSO already opened the second trade's job, step 5 was
+/// past its first question before this rule, or she already chose an emergency.
+async fn none_needed(
+    tx: &mut PgConnection,
+    conversation: Uuid,
+    place: &Place,
+) -> Result<bool, IntakeError> {
+    let second = place.trades.get(1);
+    Ok(second.is_some_and(|t| place.job_trades.contains(t))
+        || !awaits_reading(tx, conversation, place).await?
+        || models::latest_answer(tx, conversation, CHOICE)
+            .await?
+            .is_some())
+}
+
+/// INT-005, D-7288, D-7602: keeps the reading of a turn a 911 hold stopped, codes only and once
+/// (`none` for no sure trade), so SAFE goes on with it and makes no second call (AI-028).
+pub(crate) async fn hold_pick(
+    tx: &mut PgConnection,
+    conversation: Uuid,
+    place: &Place,
+    at: Timestamp,
+) -> Result<(), IntakeError> {
+    if place.trades.is_empty()
+        || !awaits_reading(tx, conversation, place).await?
+        || models::latest_answer(tx, conversation, HELD)
+            .await?
+            .is_some()
+    {
+        return Ok(());
+    }
+    let pick = read_pick();
+    let trade = pick.as_ref().map_or(NONE, |p| p.trade.as_str());
+    models::insert_plain(tx, conversation, (HELD, trade), at).await?;
+    keep_ai_job(tx, conversation, pick.as_ref(), at).await
+}
+
+/// Stores the job type the AI was sure of, folded, if any.
+async fn keep_ai_job(
+    tx: &mut PgConnection,
+    conversation: Uuid,
+    pick: Option<&AiPick>,
+    at: Timestamp,
+) -> Result<(), IntakeError> {
+    let Some(job) = pick.and_then(|p| p.job_type.as_deref()) else {
+        return Ok(());
+    };
+    let code = crate::order_dispatch::label_code(job);
+    models::insert_plain(tx, conversation, (AI_JOB, &code), at).await
 }
 
 /// INT-016, D-7602: records that her trade answer (or the AI's reading with none) named the
@@ -206,11 +291,7 @@ async fn store_question(
     insert_in_order(tx, conversation, (OPTION, &question.options), at).await?;
     let fallback = (FALLBACK_TRADE, question.fallback.as_str());
     models::insert_plain(tx, conversation, fallback, at).await?;
-    if let Some(job) = &pick.job_type {
-        let code = crate::order_dispatch::label_code(job);
-        models::insert_plain(tx, conversation, (AI_JOB, &code), at).await?;
-    }
-    Ok(())
+    keep_ai_job(tx, conversation, Some(pick), at).await
 }
 
 /// The stored question (D-103).
@@ -300,8 +381,9 @@ async fn retrade(
     let Some(was) = was.filter(|_| !old.job_trades.iter().any(|t| t == trade)) else {
         return Ok(old.clone());
     };
-    let trades = moved(&old.trades, trade);
     let mut pairs = every_pair(tx, conversation, old).await?;
+    let behind_license = pairs.iter().any(|(t, j)| t == was && licensed(t, j));
+    let trades = moved(&old.trades, trade, behind_license);
     pairs.retain(|(t, j)| trades.contains(t) || licensed(t, j));
     let offered = stored_question(tx, conversation).await?.options;
     if offered.first().is_some_and(|ai| ai == trade) {
@@ -318,12 +400,14 @@ async fn retrade(
         .ok_or(IntakeError::UnknownRequest)
 }
 
-/// D-7602, INT-032: the request's trades with `trade` first. A second keyword trade stays; when it
-/// is the one chosen the two change places, so ALSO still starts the other as `two_jobs` told
-/// her; otherwise `trade` replaces the first.
-fn moved(old: &[String], trade: &str) -> Vec<String> {
+/// D-7602, INT-032, D-105: the request's trades with `trade` first. A second keyword trade she did
+/// not choose stays, so ALSO still starts it as `two_jobs` told her. The first goes, except that it
+/// changes places with a chosen second one, unless it named a job type `behind_license`: a trade
+/// that stays keeps its pairs to itself (`order_dispatch::legacy_rows`), and that one must stay a
+/// candidate of this job, so "Which fits best?" asks about it.
+fn moved(old: &[String], trade: &str, behind_license: bool) -> Vec<String> {
     let mut trades = vec![trade.to_owned()];
-    let swapped = old.iter().any(|t| t == trade);
+    let swapped = !behind_license && old.iter().any(|t| t == trade);
     let rest = old.iter().skip(usize::from(!swapped));
     trades.extend(rest.filter(|t| *t != trade).cloned());
     trades
@@ -431,12 +515,15 @@ mod tests {
 
     #[test]
     fn td_int_22_the_chosen_trade_comes_first() {
-        for (old, chosen, new) in [
-            (&["a"][..], "c", &["c"][..]),
-            (&["a", "b"], "c", &["c", "b"]),
-            (&["a", "b"], "b", &["b", "a"]),
+        for (old, chosen, licensed, new) in [
+            (&["a"][..], "c", false, &["c"][..]),
+            (&["a", "b"], "c", false, &["c", "b"]),
+            (&["a", "b"], "c", true, &["c", "b"]),
+            (&["a", "b"], "b", false, &["b", "a"]),
+            (&["a", "b"], "b", true, &["b"]),
         ] {
-            assert_eq!(moved(&owned(old), chosen), owned(new), "{old:?} + {chosen}");
+            let got = moved(&owned(old), chosen, licensed);
+            assert_eq!(got, owned(new), "{old:?} + {chosen}, {licensed}");
         }
     }
 

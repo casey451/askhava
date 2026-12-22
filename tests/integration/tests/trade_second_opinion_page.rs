@@ -24,7 +24,7 @@ use askhava_privacy::api::Vault;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use covering_handyman::covering_handyman;
-use jiff::Timestamp;
+use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
@@ -187,9 +187,14 @@ fn templates(replies: &[PageReply]) -> Vec<&'static str> {
 impl Page {
     /// Phase one: page message `words` at `minute` inside the hand-off scope.
     async fn send(&self, words: &str, minute: i64) -> (Vec<PageReply>, Option<HandOff>) {
+        self.send_at(words, at(minute)).await
+    }
+
+    /// [`Self::send`] at an instant.
+    async fn send_at(&self, words: &str, now: Timestamp) -> (Vec<PageReply>, Option<HandOff>) {
         let mut db = self.pool.acquire().await.expect("db");
         let msg = TextIn {
-            inbox_id: Uuid::from_u128(0x7602_1000 + u128::try_from(minute).expect("small")),
+            inbox_id: Uuid::from_u128(u128::try_from(now.as_second()).expect("after 1970")),
             contact: self.contact,
             inbound: Inbound {
                 words,
@@ -198,7 +203,7 @@ impl Page {
                 emergency: false,
                 ai_spanish: None,
             },
-            received_at: at(minute),
+            received_at: now,
         };
         let turn = web_dispatch(&mut db, (self.session, self.request), &msg, OFF);
         let (turn, hand) = page_handing_off(turn).await;
@@ -207,6 +212,11 @@ impl Page {
 
     /// Phase two of a handed-off message: the reading, then the step on a new transaction.
     async fn finish(&self, hand: &HandOff) -> Vec<PageReply> {
+        self.apply(hand).await.expect("the step was taken")
+    }
+
+    /// The reading and the apply; `None` when nothing was taken.
+    async fn apply(&self, hand: &HandOff) -> Option<Vec<PageReply>> {
         let config = AiConfig::from_pairs([]).expect("config");
         let client = Arc::new(TurnClient::new(self.ai, config)) as SharedAi;
         let ai = (&*client, Environment::Test);
@@ -221,7 +231,7 @@ impl Page {
             .await
             .expect("apply");
         tx.commit().await.expect("commit");
-        replies.expect("the step was taken")
+        replies
     }
 
     /// Both phases of a message that must hand off, showing nothing before the reading.
@@ -288,19 +298,86 @@ async fn td_int_22_list_shows_the_open_question_again(pool: PgPool) {
     assert_eq!(p.strings(OPINION).await, ["asked"]);
 }
 
-/// TXT-031, AI-029, D-7602: LIST while the reading has not been taken (its turn died) hands nothing
-/// off from the work it rolls back, and tells no coverage; her next message is read.
+/// TXT-031, AI-028, AI-029, D-7602: LIST or another message while the reading is out hands nothing off
+/// and tells no coverage; the first turn still takes the step.
 #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
-async fn td_int_22_list_before_the_reading_hands_nothing_off(pool: PgPool) {
+async fn td_int_22_the_page_waits_for_the_reading_that_is_out(pool: PgPool) {
     let p = page(pool, LEAK, 0.9).await;
     let (_, first) = p.send(ZIP, 4).await;
-    assert!(first.is_some());
+    let first = first.expect("handed off");
+    for (n, words) in [(5, "LIST"), (9, "it drips on the rug")] {
+        let now = at(4) + SignedDuration::from_secs(n);
+        let (shown, hand) = p.send_at(words, now).await;
+        assert!(hand.is_none(), "{words}");
+        assert!(shown.iter().all(|r| !r.template.starts_with("coverage")));
+        assert_eq!(p.strings(WAITING).await.len(), 1, "still claimable");
+    }
+    assert_eq!(templates(&p.finish(&first).await), ["trade_question"]);
+    assert_eq!(p.ai.bodies.lock().expect("bodies").len(), 1);
+}
+
+/// The page went on with the AI off: the coverage line and "How soon?", once, with no call.
+async fn went_on(p: &Page, shown: &[PageReply], first: &HandOff) {
+    let shown = templates(shown);
+    assert!(
+        shown.ends_with(&["coverage_count_one", "how_soon"]),
+        "{shown:?}"
+    );
+    assert_eq!(p.strings(OPINION).await, ["none"]);
+    assert!(p.strings(WAITING).await.is_empty(), "taken");
+    assert!(p.ai.bodies.lock().expect("bodies").is_empty(), "no call");
+    let mut tx = p.pool.begin().await.expect("tx");
+    let late = apply_page(&mut tx, (p.session, &vault()), first, (None, OFF)).await;
+    assert!(
+        late.expect("apply").is_none(),
+        "the late turn takes nothing"
+    );
+}
+
+/// INT-021, TXT-031, D-7602: LIST a minute after a turn that never finished takes its step, AI off.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_22_list_after_a_stopped_turn_goes_on(pool: PgPool) {
+    let p = page(pool, WALL, 0.9).await;
+    let (_, first) = p.send(ZIP, 4).await;
     let (shown, hand) = p.send("LIST", 5).await;
-    assert!(hand.is_none(), "nothing handed off from undone work");
-    assert!(shown.iter().all(|r| !r.template.starts_with("coverage")));
-    assert_eq!(p.strings(WAITING).await.len(), 1, "still waiting");
-    let shown = p.turn("hello?", 6).await;
-    assert_eq!(templates(&shown), ["trade_question"]);
+    assert!(hand.is_none());
+    went_on(&p, &shown, &first.expect("handed off")).await;
+}
+
+/// INT-021, D-7602: so does her next message.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_22_a_message_after_a_stopped_turn_goes_on(pool: PgPool) {
+    let p = page(pool, WALL, 0.9).await;
+    let (_, first) = p.send(ZIP, 4).await;
+    let (shown, hand) = p.send("hello?", 5).await;
+    assert!(hand.is_none());
+    went_on(&p, &shown, &first.expect("handed off")).await;
+}
+
+/// INT-005, AI-028: a 911 hold when the page's reading comes back: nothing shows, and SAFE goes on with
+/// the reading made.
+#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+async fn td_int_22_the_page_keeps_the_reading_a_hold_stopped(pool: PgPool) {
+    let p = page(pool, LEAK, 0.9).await;
+    let (_, first) = p.send(ZIP, 4).await;
+    sqlx::query(
+        "INSERT INTO intake.emergency_event (conversation_id, inbox_id, matched, text_queued_at, \
+         warned_by, created_at) VALUES ($1, gen_random_uuid(), 'gas', now(), 'page', now())",
+    )
+    .bind(p.request)
+    .execute(&p.pool)
+    .await
+    .expect("911 hold");
+    let first = first.expect("handed off");
+    assert!(p.apply(&first).await.is_none(), "nothing during the hold");
+    let (shown, hand) = p.send("SAFE", 5).await;
+    assert!(hand.is_none());
+    assert!(
+        templates(&shown).contains(&"trade_question"),
+        "{:?}",
+        templates(&shown)
+    );
+    assert_eq!(p.ai.bodies.lock().expect("bodies").len(), 1);
 }
 
 /// INT-032, AI-029, D-7602: ALSO while the reading has not been taken confirms both trades: the step

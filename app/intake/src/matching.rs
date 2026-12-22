@@ -611,19 +611,28 @@ impl TradeQuestion {
 
     /// Reads a reply (INT-012, D-103): a lone option number, the whole words of exactly one option
     /// (its trade's keywords or its label's non-generic words), or, naming no option, "Not sure";
-    /// anything else is unusable.
+    /// anything else is unusable. An option she refuses ("not plumbing", "not 2") is not named, so
+    /// the other one is never guessed from it (D-7602).
     #[must_use]
     pub fn read(&self, words: &str) -> TradeAnswer {
-        let folded = fold(words);
-        let padded = format!(" {folded} ");
-        if let Some(trade) = lone_number(&folded, &self.options) {
-            return TradeAnswer::Trade(trade.clone());
-        }
-        let hits: Vec<&String> = self
-            .options
-            .iter()
-            .filter(|o| option_named(&padded, o))
+        let said = reply_words::fold_words(words);
+        let said: Vec<&str> = said.iter().map(String::as_str).collect();
+        let bare = reply_words::bare(&said);
+        // Whether each word, clause marks left out, is refused where it stands.
+        let refused: Vec<bool> = (0..said.len())
+            .filter(|&i| said[i] != reply_words::CLAUSE)
+            .map(|i| reply_words::trade_negated(&said, i))
             .collect();
+        let folded = bare.join(" ");
+        if let Some(trade) = lone_number(&folded, &self.options) {
+            let digits = |w: &&str| w.bytes().all(|b| b.is_ascii_digit());
+            return match bare.iter().position(digits) {
+                Some(at) if refused[at] => TradeAnswer::Unusable,
+                _ => TradeAnswer::Trade(trade.clone()),
+            };
+        }
+        let named = |o: &&String| option_places(&bare, o).any(|at| !refused[at]);
+        let hits: Vec<&String> = self.options.iter().filter(named).collect();
         match hits.as_slice() {
             [one] => TradeAnswer::Trade((*one).clone()),
             [] if not_sure(&folded) => TradeAnswer::NotSure,
@@ -655,13 +664,19 @@ fn lone_number<'a, T>(folded: &str, options: &'a [T]) -> Option<&'a T> {
     }
 }
 
-/// Whether the reply holds, as whole words, a keyword of `trade` (longest phrase first) or a
-/// non-generic word of its label.
-fn option_named(padded: &str, trade: &str) -> bool {
+/// Where the folded reply `words` names `trade`, as word places: each non-generic word of its label,
+/// and the first word of each keyword phrase of the trade (longest phrase first).
+fn option_places(words: &[&str], trade: &str) -> impl Iterator<Item = usize> {
     let label = fold(&trade_label(trade));
-    let label_words: Vec<&str> = label.split(' ').filter(|w| !GENERIC.contains(w)).collect();
-    first_at(padded, &label_words).is_some()
-        || rule_hits(padded).iter().any(|(_, r)| r.trade == trade)
+    let text = words.join(" ");
+    let padded = format!(" {text} ");
+    let in_label = |w: &str| !GENERIC.contains(&w) && label.split(' ').any(|l| l == w);
+    let mut places: Vec<usize> = (0..words.len()).filter(|&i| in_label(words[i])).collect();
+    let hits = rule_hits(&text)
+        .into_iter()
+        .filter(|(_, r)| r.trade == trade);
+    places.extend(hits.map(|(at, _)| padded[..at].matches(' ').count()));
+    places.into_iter()
 }
 
 /// The candidate job types after the trade is known (D-102, D-105, CARD-001).

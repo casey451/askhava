@@ -29,9 +29,10 @@
 //! code, AI-021) and, on its own connection after `web_chat::lock_chat_page`, applies with
 //! [`apply_page`], which shows nothing new while a 911 text waits for SAFE, for an age-stopped or
 //! opted-out session, or once the marker is taken or superseded. A page backstop shows and sends
-//! nothing: it purges the held words and leaves the marker waiting, so her next page message is
-//! read as the trade answer (a new hand-off supersedes the old marker) and SAFE's
-//! [`claim_pending`] asks the trade question once. Each scope hands off only its own sink.
+//! nothing: it purges the held words and leaves the marker waiting. Once it is [`overdue`], the same
+//! `POST` again ([`overdue_page`]), LIST and, with a keyword trade read, her next message take the
+//! step on the AI-off path (D-7602); with none read, her next message is read as the trade answer (a
+//! new hand-off supersedes the old marker). SAFE's [`claim_pending`] asks the trade question once. Each scope hands off only its own sink.
 
 use std::future::Future;
 use std::pin::Pin;
@@ -332,6 +333,61 @@ pub(crate) async fn claim(
         models::insert_plain(tx, conversation, (&key, TAKEN), msg.received_at).await?;
     }
     Ok(free)
+}
+
+/// AI-029, D-7602: when the newest hand-off of `conversation` still pending (waiting, not taken) was
+/// made; `None` when none is.
+///
+/// # Errors
+///
+/// [`IntakeError::Database`].
+pub(crate) async fn pending_since(
+    tx: &mut PgConnection,
+    conversation: Uuid,
+) -> Result<Option<Timestamp>, IntakeError> {
+    sqlx::query_scalar!(
+        r#"SELECT max(w.answered_at) FROM intake.intake_answer w
+            WHERE w.conversation_id = $1 AND w.question_id LIKE 'ai_turn.%' AND w.choice = $2
+              AND NOT EXISTS (SELECT 1 FROM intake.intake_answer t
+                WHERE t.conversation_id = $1 AND t.question_id = w.question_id
+                  AND t.choice = $3)"#,
+        conversation,
+        WAITING,
+        TAKEN
+    )
+    .fetch_one(tx)
+    .await
+    .map(|at| at.map(|at| at.to_jiff()))
+    .map_err(|_| IntakeError::Database)
+}
+
+/// AI-029, INT-021, D-7602: whether a hand-off made at `since` is overdue at `now`: past its
+/// backstop, so no reading of it is still out and the step is taken on the AI-off path.
+pub(crate) fn overdue(since: Timestamp, now: Timestamp) -> bool {
+    now >= since + BACKSTOP_AFTER
+}
+
+/// INT-021, INT-043, D-7602: the hand-off of page message `msg` of request `conversation` when it
+/// still waits and is [`overdue`] at the message's time, for a repeated `POST`: the process stopped
+/// between the page's two phases, so [`apply_page`] with no pick shows the step.
+///
+/// # Errors
+///
+/// [`IntakeError::Database`].
+pub async fn overdue_page(
+    tx: &mut PgConnection,
+    (conversation, session): (Uuid, Uuid),
+    msg: &TextIn<'_>,
+) -> Result<Option<HandOff>, IntakeError> {
+    let since = models::latest_answer_time(tx, conversation, &marker(msg.inbox_id)).await?;
+    let since = since.filter(|since| overdue(*since, msg.received_at));
+    Ok(since.map(|received_at| HandOff {
+        conversation,
+        message: msg.inbox_id,
+        contact: msg.contact,
+        received_at,
+        session: Some(session),
+    }))
 }
 
 /// AI-029, INT-005, JOB-006 (D-7288): claims every hand-off of `conversation` still pending (its
