@@ -5,6 +5,7 @@
 
 use std::sync::Mutex;
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
 use laftly_businesses::api::{
     IDENTITY_CODE_TRIES, RecordContacts, RecordSeen, Returned, Step, business, check_code,
@@ -12,7 +13,6 @@ use laftly_businesses::api::{
     may_get_notices, number_is_old, record_match, request_welcome, resume_on_new_record, send_code,
     send_code_pooled, send_code_seen, start_signup_check, welcome_sent,
 };
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

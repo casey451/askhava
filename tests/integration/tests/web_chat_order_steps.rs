@@ -1,4 +1,7 @@
 //! T858, TD-INT-30 (INT-043, D-446), D-5989, D-6091, D-6101, D-5997, D-5848. Fake data only.
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_intake::api::TextIn;
 use laftly_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings, UNDER_18_TEMPLATE};
 use laftly_intake::api::{
@@ -7,9 +10,6 @@ use laftly_intake::api::{
 };
 use laftly_messaging::api::Language;
 use laftly_privacy::api::Vault;
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::{PgConnection, types::Uuid};
 type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;
@@ -206,6 +206,7 @@ async fn markers(db: &mut PgConnection, id: Uuid, question: &str) -> i64 {
 }
 const ANSWERS: &str = "SELECT count(*) FROM intake.intake_answer WHERE conversation_id = $1";
 const SESSION: &str = "SELECT count(*) FROM intake.web_chat_session WHERE id = $1";
+use jiff::civil::date;
 use laftly_businesses::api::{
     Acting, Checks, EMERGENCY_YES_LIFE, Event, JobTypeChoice, add_owner, apply, create,
     record_alert_answer, request_welcome, save_business_name, send_emergency_test, set_after_hours,
@@ -222,7 +223,6 @@ use laftly_intake::api::{
 use laftly_integration::set_app_role;
 use laftly_licensing::api::{ROC_HEADER, import_city_list, import_roc_list};
 use laftly_ops::api::Actor;
-use jiff::civil::date;
 use std::collections::BTreeSet;
 const TOWN: &str = "lake_havasu_city";
 /// A Lake Havasu City ZIP (INT-048).

@@ -12,10 +12,10 @@
 
 use std::fmt;
 
-use laftly_core::api::arizona;
 use jiff::civil::Date;
 use jiff::{Span, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::arizona;
 use sqlx::PgPool;
 
 use crate::models::MoneyView;

@@ -1,6 +1,12 @@
 //! T870; TD-PRIV-15, PRIV-031, SEC-046; D-5972, D-5399, D-6145. Fake data only.
 //! Real signed-in download and verified copy through the composition root, PostgreSQL and vault.
 //! T862 provides the sealed conversation address and the audited own-record read.
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::http::{Request, header};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
 use laftly_core::api::{Settings, TestControl};
 use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
@@ -10,12 +16,6 @@ use laftly_privacy::api::{
     InboundWords, NewContact, UpdateAddress, Vault, read_inbound_for, store_contact,
     store_shared_email, store_update_address,
 };
-use axum::Router;
-use axum::body::{Body, to_bytes};
-use axum::http::{Request, header};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use serde_json::Value;
 use sqlx::types::Uuid;

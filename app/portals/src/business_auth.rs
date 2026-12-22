@@ -61,13 +61,6 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use askama::Template;
-use laftly_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
-use laftly_businesses::api::businesses_of_mailbox;
-use laftly_businesses::api::{business_not_left, capabilities, lock_business_not_left, members};
-use laftly_core::api::{
-    Claimed, Clock, HandlerError, IdSecret, LinkKind, LinkSalt, LinkToken, link_token,
-};
-use laftly_privacy::api::{BusinessSessionProof, SessionMint};
 use axum::Router;
 use axum::extract::{FromRef, Path, RawQuery, State};
 use axum::http::StatusCode;
@@ -76,6 +69,13 @@ use axum::response::{Html, IntoResponse, Redirect, Response};
 use axum_extra::extract::cookie::{Cookie, CookieJar};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_businesses::api::businesses_of_mailbox;
+use laftly_businesses::api::{business_not_left, capabilities, lock_business_not_left, members};
+use laftly_core::api::{
+    Claimed, Clock, HandlerError, IdSecret, LinkKind, LinkSalt, LinkToken, link_token,
+};
+use laftly_privacy::api::{BusinessSessionProof, SessionMint};
 use secrecy::{ExposeSecret, SecretString};
 use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;
@@ -1424,8 +1424,8 @@ impl<M: SignInMail> SignIn<M> {
 mod signin_guard_tests {
     //! Sign-in router construction requires device codes (L-0194, SEC-004).
 
-    use laftly_core::api::ManualClock;
     use jiff::Timestamp;
+    use laftly_core::api::ManualClock;
     use secrecy::SecretString;
     use sqlx::PgConnection;
 

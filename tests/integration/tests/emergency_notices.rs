@@ -15,6 +15,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
 use laftly_businesses::api::{
     Acting, Checks, EMERGENCY_YES_LIFE, Event, JobTypeChoice, Roles, add_member, add_owner, apply,
@@ -34,7 +35,6 @@ use laftly_quotes::api::{
     CardNotice, EMERGENCY_FIRST_LINE, emergency_card_subject, queue_card_notice,
     queue_emergency_card,
 };
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use serde_json::Value;
 use sqlx::PgPool;

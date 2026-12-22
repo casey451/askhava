@@ -5,6 +5,10 @@
 
 use std::sync::{Arc, Mutex};
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
 use laftly_messaging::api::{
     DATA_REQUEST_TEMPLATE, DailyLimit, DataLinkKind, EmailError, EmailSent, EmailTo, Language,
@@ -13,10 +17,6 @@ use laftly_messaging::api::{
 use laftly_privacy::api::{
     NewContact, UpdateAddress, Vault, confirm_update_address, store_contact, store_update_address,
 };
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

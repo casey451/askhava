@@ -15,13 +15,13 @@ use std::io;
 use std::sync::OnceLock;
 use std::time::Duration;
 
-use laftly_core::api::{QueueHealth, queue_health};
 use axum::Router;
 use axum::extract::State;
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::{QueueHealth, queue_health};
 use sqlx::PgPool;
 
 /// The setting for how long due work may wait before the worker counts as down (D-3144).

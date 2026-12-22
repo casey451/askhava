@@ -10,10 +10,10 @@
 //! (T669, D-4349): the intent ends through `payments`' own pick end, so a later success is
 //! refunded (FEE-021) and nothing is released, and the job returns to Quotes ready.
 
+use jiff::Timestamp;
 use laftly_core::api::Guarded;
 use laftly_jobs::api::{JobStatus, current, move_to};
 use laftly_ops::api::Actor;
-use jiff::Timestamp;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 

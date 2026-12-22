@@ -10,6 +10,9 @@
 //! only beside a configured one and refuses, deleting nothing, when a contact has none. Fake
 //! numbers and keys only.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_integration::set_app_role;
 use laftly_messaging::api::{
     RevokeChannel, SuppressionVersionsError, check_suppression_versions, suppress,
@@ -18,9 +21,6 @@ use laftly_privacy::api::{
     IndexPurpose, IndexVersionsError, NewContact, Vault, find_by_phone, phone_digests,
     rotate_batch, settle_index_versions, store_contact,
 };
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{Connection as _, PgConnection, PgPool};

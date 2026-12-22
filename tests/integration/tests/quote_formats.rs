@@ -5,6 +5,8 @@
 //! field and a visit fee on it bounces; a per-visit price needs its visit schedule, stored with
 //! the quote, and "Other: enter the monthly amount" stores a monthly price with no schedule.
 
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use laftly_core::api::Guarded;
 use laftly_jobs::api::{JobStatus, create, move_to};
 use laftly_licensing::api::LicenseKind;
@@ -15,8 +17,6 @@ use laftly_quotes::api::{
     QuoteRules, Saved, Submitted, VisitSchedule, format_for, parse_price, parse_quote, save_quote,
     submit_quote, visit_schedule_of,
 };
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use sqlx::types::Uuid;
 
 type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;

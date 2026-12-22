@@ -5,13 +5,13 @@
 //! the fixtures fix the fee at each pick and pass the pick to `may_confirm`. All IDs and amounts
 //! are fake.
 
+use jiff::Timestamp;
 use laftly_payments::api::{
     AUTHORIZATION_TEXT, AUTHORIZATION_VERSION, BusinessId, ConfirmError, Confirmed,
     FEE_MODE_ACTION, FEE_MODE_ID, FeeJob, FeeMode, FeeQuote, FeeTerms, PeriodJob, PickedFee,
     RecurringCap, Service, VisitTier, accept_authorization, fee_at_pick, fix_fee_at_pick,
     may_confirm, record_fee_at_confirm, switch_fee_mode,
 };
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;

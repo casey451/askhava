@@ -21,12 +21,12 @@
 
 use std::sync::Arc;
 
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{SentText, SmsAdapter};
 use laftly_core::api::{Claimed, HandlerError, NewTask, enqueue as enqueue_task};
 use laftly_ops::api::{NewAlert, Severity, Switch, is_paused, raise_alert, raise_kind_once};
 use laftly_privacy::api::{IndexPurpose, Vault, normalize_phone};
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};

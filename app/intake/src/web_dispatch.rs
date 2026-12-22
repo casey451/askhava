@@ -18,6 +18,8 @@ use crate::service::{Asked, Screened, TextIn, request_language, screen_for_page}
 use crate::summary_step::{self, AUTO_SEND_AFTER, CARD_SHOWN_TEMPLATE, CARD_SLOT};
 use crate::web_chat::{ChatError, ChatIn};
 use crate::web_update_choice::Choice;
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use laftly_core::api::IdSecret;
 use laftly_messaging::api::{Language, render};
 use laftly_privacy::api::{InboundWords, Vault, VaultError, read_inbound_for};
@@ -25,8 +27,6 @@ use laftly_privacy::api::{PhotoTaken, issue_link, photo_path};
 use laftly_quotes::api::{
     CardsOut, JobCard, Reader, SLOW_AT_MOST, cards_out_text, sent_card, unsent_cards,
 };
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use secrecy::{ExposeSecret, SecretString};
 use sha2::{Digest, Sha256};
 use sqlx::{Connection, PgConnection, types::Uuid};

@@ -25,6 +25,9 @@
 
 use std::time::Duration;
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_intake::api::{SweepStep, due_number, sweep_consent, sweep_number};
 use laftly_integration::{is_permission_denied, set_app_role};
 use laftly_messaging::api::{
@@ -36,9 +39,6 @@ use laftly_privacy::api::{
     IndexPurpose, NewContact, PhoneClear, Vault, VaultError, clear_consent_phone, rotate_batch,
     store_contact,
 };
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{Connection as _, PgConnection, PgPool};

@@ -5,6 +5,8 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
+use jiff::civil::{Date, date};
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::LicenseLists;
 use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, active_license_numbers, add_owner, apply, create,
@@ -23,8 +25,6 @@ use laftly_quotes::api::{
     CardFacts, CardParts, DEFAULT_MIN_WORDS, Place, build_card, card_digest, card_pool,
     card_pool_at, keep_card, late_cards, mark_card_sent,
 };
-use jiff::civil::{Date, date};
-use jiff::{SignedDuration, Timestamp};
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

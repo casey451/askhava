@@ -17,11 +17,11 @@
 //! honored at once by [`may_recruit`]. No contact value is stored here, only opaque IDs and keyed
 //! digests (PRIV-001).
 
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use laftly_core::api::{NewTask, brand, enqueue};
 use laftly_messaging::api::{FROM, MailboxKind, PostalAddress, detect_opt_out, keyword};
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use serde_json::json;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};

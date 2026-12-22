@@ -11,8 +11,8 @@
 //! and a business that talked to the homeowner is never a no-show (D-1531). FEE-026's retry and
 //! its block on a disputed charge are T066's (`refunds.rs`, `disputes.rs`), not modelled here.
 
-use laftly_core::api::is_business_hours;
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::is_business_hours;
 use sqlx::types::Uuid;
 
 /// FEE-022: business attempts count only inside this long after the release.

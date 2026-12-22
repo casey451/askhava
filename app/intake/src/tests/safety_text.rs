@@ -5,10 +5,10 @@
 //! `on_text` on a fresh database with fake IDs and fake `555-01xx` numbers only. The stem matcher
 //! is T039's (TD-INT-16): here the caller hands over the 911-list match as `emergency: true`.
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_messaging::api::{
     AreaCodes, Decision, Encoding, Language, count_segments, decide, render,
 };
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 

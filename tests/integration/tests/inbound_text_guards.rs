@@ -14,6 +14,14 @@
 
 use std::sync::Arc;
 
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use hmac::{Hmac, KeyInit, Mac};
+use inbound_text::{INBOUND_PATH, Webhooks, routes};
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use laftly_core::api::{Environment, ManualClock};
 use laftly_intake::api::REQUESTS_PER_PHONE;
 use laftly_intake::api::rules::Settings as IntakeSettings;
@@ -24,14 +32,6 @@ use laftly_privacy::api::Vault;
 use laftly_quotes::api::{
     DayPart, Format, Price, QuoteForm, QuoteRules, parse_quote, submit_quote,
 };
-use axum::body::Body;
-use axum::http::{Request, StatusCode};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use hmac::{Hmac, KeyInit, Mac};
-use inbound_text::{INBOUND_PATH, Webhooks, routes};
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use sha1::Sha1;
 use sqlx::PgPool;

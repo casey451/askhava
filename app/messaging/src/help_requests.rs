@@ -13,11 +13,11 @@
 
 use std::sync::Arc;
 
+use jiff::Timestamp;
 use laftly_adapters::api::EmailAdapter;
 use laftly_core::api::{
     Claimed, Clock, HandlerError, NewTask, Ran, Registry, TaskError, arizona_time, brand, enqueue,
 };
-use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool, types::Uuid};

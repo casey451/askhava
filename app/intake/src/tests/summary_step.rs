@@ -1,8 +1,8 @@
 //! The card approval step's pure rules (TD-INT-23: INT-041, CARD-007; TD-AI-17). Fake card text
 //! only.
 
-use laftly_messaging::api::{Language, count_segments};
 use jiff::SignedDuration;
+use laftly_messaging::api::{Language, count_segments};
 
 use crate::api::{
     AUTO_SEND_AFTER, CARD_LINK_TEMPLATE, CARD_SHOWN_TEMPLATE, CardReply, card_digest, card_reply,

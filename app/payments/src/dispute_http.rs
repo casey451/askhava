@@ -35,8 +35,8 @@ mod tests {
     //! TD-FEE-61 from Rust: `impl DisputeStripe for StripePayments` against the stand-in, and
     //! the dispute it opened read back through `ReconcileStripe` (fake data only, D-2305).
 
-    use laftly_adapters::api::{AdapterError, EvidenceState};
     use jiff::Timestamp;
+    use laftly_adapters::api::{AdapterError, EvidenceState};
 
     use crate::disputes::DisputeStripe;
     use crate::reconcile::ReconcileStripe;

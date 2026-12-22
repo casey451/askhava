@@ -1,13 +1,13 @@
 //! CR-WEBCHAT W07_SOURCE_CODE; INT-047, BIZ-053, PRIV-001, TD-INT-09; D-457. Fake data only.
 //! Tests-first against main 3cb8aef; no implementation changes.
 
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use jiff::Timestamp;
 use laftly_intake::api::rules::Settings;
 use laftly_intake::api::{
     ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, check_code, send_code_pooled,
 };
 use laftly_privacy::api::Vault;
-use base64::{Engine as _, engine::general_purpose::STANDARD};
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::{PgConnection, PgPool, types::Uuid};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -62,15 +62,15 @@ fn vault() -> Vault {
     .expect("vault")
 }
 
-use laftly_core::api::Environment;
-use laftly_intake::api::{RawReply, chat_raw_message};
-use laftly_privacy::api::{CommonWords, Known, NameMemory, scrub};
-use laftly_site::api::{ChatClientIp, ChatCsrf, ChatKeys, ChatRead, chat_routes};
 use axum::{
     Router,
     body::{Body, to_bytes},
     http::{Request, header},
 };
+use laftly_core::api::Environment;
+use laftly_intake::api::{RawReply, chat_raw_message};
+use laftly_privacy::api::{CommonWords, Known, NameMemory, scrub};
+use laftly_site::api::{ChatClientIp, ChatCsrf, ChatKeys, ChatRead, chat_routes};
 use secrecy::ExposeSecret;
 use std::{
     net::{IpAddr, Ipv4Addr},

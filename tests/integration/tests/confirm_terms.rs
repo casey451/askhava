@@ -6,6 +6,7 @@
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::{Arc, Mutex};
 
+use jiff::Timestamp;
 use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
 use laftly_businesses::api::{
     ConfirmTerms, add_owner, confirm_assent_line, create, record_confirm_terms,
@@ -17,7 +18,6 @@ use laftly_portals::api::{
     PortalsError, check_confirm_code, confirm_code_needed, confirm_page_with_code,
     open_confirm_page, send_confirm_code,
 };
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

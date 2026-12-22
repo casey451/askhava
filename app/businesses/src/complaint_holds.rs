@@ -9,8 +9,8 @@
 //! purge holds it and a closed one lets it go. Each event's dedupe key is the complaint and its
 //! state, so a complaint is held once and released once.
 
-use laftly_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue};
 use jiff::Timestamp;
+use laftly_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue};
 use serde_json::json;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

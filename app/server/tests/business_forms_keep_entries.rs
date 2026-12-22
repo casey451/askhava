@@ -7,6 +7,9 @@
 //! but ticks neither box; a fresh form binds no value and ticks nothing. Every answer is
 //! `no-store` and mints no mailbox. All data is fake; no setting is a real key.
 
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::http::{Request, StatusCode, header};
 use laftly_catalog::api::{load, parse};
 use laftly_core::api::{MIGRATOR, Settings, TestControl};
 use laftly_messaging::api::{
@@ -16,9 +19,6 @@ use laftly_portals::api::{CONSENT_AGAIN, SIGNUP_FORM_ROUTE, SIGNUP_ROUTE};
 use laftly_privacy::api::{Vault, mailboxes_of};
 use laftly_server::business_signup::ServedSignUp;
 use laftly_server::{RouterParts, build_router};
-use axum::Router;
-use axum::body::{Body, to_bytes};
-use axum::http::{Request, StatusCode, header};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;

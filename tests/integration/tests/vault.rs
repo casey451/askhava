@@ -11,16 +11,16 @@
 //! transaction, even one a raw `BEGIN` opened (D-753). The export and the runbook's key inventory are
 //! the nightly export's and T117's cases of TD-PRIV-09. All data and keys are fake.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use laftly_integration::set_app_role;
 use laftly_ops::api::export_audit;
 use laftly_privacy::api::{
     BASELINE_HOURS, Field, IndexPurpose, NewContact, Purpose, Reader, Vault, VaultError,
     check_read_rates, find_by_phone, read_contact, rotate_batch, store_contact,
 };
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

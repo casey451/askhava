@@ -5,6 +5,9 @@
 //! `submit_quote` refuses stores no answers; an edit replaces them; `stored_facts` reads them with
 //! the quote's earliest visit; `last_facts` gives the business's latest answers on one job type.
 
+use jiff::Timestamp;
+use jiff::civil::{Date, date};
+use jiff_sqlx::ToSqlx;
 use laftly_core::api::Guarded;
 use laftly_jobs::api::{JobStatus, create, move_to, record_job_facts};
 use laftly_licensing::api::LicenseKind;
@@ -14,9 +17,6 @@ use laftly_quotes::api::{
     Submitted, TripFee, last_facts, parse_quote, stored_facts, submit_quote,
     submit_quote_with_facts,
 };
-use jiff::Timestamp;
-use jiff::civil::{Date, date};
-use jiff_sqlx::ToSqlx;
 use sqlx::types::Uuid;
 
 type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;

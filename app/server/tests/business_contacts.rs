@@ -3,6 +3,9 @@
 //! made through module APIs; mailboxes and numbers are touched at the database's clock, so each
 //! sweep runs at a `now` days ahead of it. Fake addresses (`example.com`) and 555-01xx numbers only.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
 use laftly_businesses::api::{
     Acting, ContactIds, Roles, add_member, add_owner, change_phone, confirm_mailbox,
@@ -19,9 +22,6 @@ use laftly_privacy::api::{
     read_staff_phone,
 };
 use laftly_server::business_contacts::{ContactDirectory, sweep_business_contacts};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

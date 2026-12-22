@@ -13,13 +13,13 @@
 
 use std::collections::BTreeSet;
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{DEFAULT_SPOT_CHECK_EVERY_DAYS, MAX_SPOT_CHECK_EVERY_DAYS, Settings};
 use laftly_integration::set_app_role;
 use laftly_portals::api::{
     AccountIds, DEFAULT_QUOTED_WITHIN, HealthInputs, OwnerToolError, SecretLine,
     UPTIME_HISTORY_URL, owner_health_page,
 };
-use jiff::{SignedDuration, Timestamp};
 use secrecy::ExposeSecret;
 use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;
@@ -319,10 +319,7 @@ async fn a_sentinel_secrets_value_length_and_hash_appear_nowhere(pool: PgPool) {
     let settings = Settings::from_pairs(
         [
             ("LAFTLY_APP_ENV", "dev"),
-            (
-                "LAFTLY_DATABASE_URL",
-                "postgres://fake:fake@localhost/fake",
-            ),
+            ("LAFTLY_DATABASE_URL", "postgres://fake:fake@localhost/fake"),
             ("LAFTLY_STRIPE_SECRET_KEY", SENTINEL),
         ]
         .map(|(k, v)| (k.to_owned(), v.to_owned())),

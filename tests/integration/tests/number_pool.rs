@@ -6,6 +6,9 @@
 //! `TwilioConfig::from_settings`, and gives connected jobs their numbers with
 //! `calls::api::assign_number`, then reads `calls.number_pool`, `ops.alert` and `ops.audit_log`.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_adapters::api::{DEFAULT_POOL_SIZE, MaskedPool, TwilioConfig};
 use laftly_calls::api::{
     ASSIGNED_ACTION, AutomatedCall, CallGate, CallsError, Connected, Line, POOL_ALERT,
@@ -14,9 +17,6 @@ use laftly_calls::api::{
 use laftly_core::api::Settings;
 use laftly_messaging::api::{RevokeChannel, suppress};
 use laftly_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

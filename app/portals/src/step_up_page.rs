@@ -27,10 +27,10 @@
 //! code in the same transaction as `record_session_step_up`, so a code confirms one step-up once.
 
 use askama::Template;
-use laftly_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
-use laftly_businesses::api::{Acting, has_fresh_step_up, record_session_step_up, step_up_record};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_businesses::api::{Acting, has_fresh_step_up, record_session_step_up, step_up_record};
 use secrecy::{ExposeSecret, SecretString};
 use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;

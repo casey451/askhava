@@ -9,12 +9,12 @@
 //! after its Stripe call and before it marks the evidence in. Every row is fake (fake UUIDs and
 //! fake Stripe IDs); no contact detail is seeded.
 
+use jiff::Timestamp;
 use laftly_adapters::api::{AdapterError, EvidenceState, IdempotencyKey};
 use laftly_payments::api::{
     DISPUTE_FEE_CENTS, DisputeOpened, DisputeStripe, OwnerSubmission, disputes_of,
     mark_auto_submit, record_dispute, record_pick_owner_submission, run_dispute_submit,
 };
-use jiff::Timestamp;
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::PgPool;

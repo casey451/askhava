@@ -9,10 +9,10 @@
 //! start (`schedule_request_counts`, one dedupe key per hour, so a restart queues nothing more);
 //! each run queues the next.
 
-use laftly_core::api::{HandlerError, NewTask, TaskError, enqueue};
-use laftly_ops::api::record_request_counts;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::{HandlerError, NewTask, TaskError, enqueue};
+use laftly_ops::api::record_request_counts;
 use serde_json::json;
 use sqlx::{PgConnection, PgPool};
 

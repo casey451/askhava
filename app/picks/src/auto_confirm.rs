@@ -17,6 +17,7 @@
 //! records it at $0; a success is released, as for a press, only from Stripe's
 //! verified event (PICK-022).
 
+use jiff::Timestamp;
 use laftly_businesses::api::members;
 use laftly_core::api::{NewTask, enqueue};
 use laftly_payments::api::{
@@ -27,7 +28,6 @@ use laftly_quotes::api::{
     AUTO_CONFIRM_VERSION, AutoConfirmTick, Untick, auto_confirm_of, stripe_answer_filed,
     untick_auto_confirm,
 };
-use jiff::Timestamp;
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::types::Uuid;

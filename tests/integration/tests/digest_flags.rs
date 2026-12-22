@@ -8,6 +8,10 @@
 //! moves the test-control clock; every row is planted before the time the digest is read at
 //! (D-4053). Every word, name, number and address is fictional.
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_businesses::api::{
     AskedBy, NewComplaint, ReasonAnswer, list_closed, record_complaint, record_reason, reply,
 };
@@ -28,10 +32,6 @@ use laftly_privacy::api::{
     CommonWords, Known, NameMemory, NewContact, Vault, keep_problem_words, scrub, store_contact,
 };
 use laftly_recovery::api::{RESTORE_FAILED_ACTION, RESTORE_PASSED_ACTION};
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

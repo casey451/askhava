@@ -73,6 +73,14 @@ use std::net::IpAddr;
 use std::pin::Pin;
 use std::sync::{Arc, LazyLock};
 
+use axum::Router;
+use axum::extract::{FromRef, FromRequest, Query, Request, State};
+use axum::http::header::{CACHE_CONTROL, HOST, HeaderValue, LOCATION, RETRY_AFTER, SET_COOKIE};
+use axum::http::{HeaderMap, StatusCode, Uri};
+use axum::middleware::{from_fn, from_fn_with_state};
+use axum::response::{Html, IntoResponse, Response};
+use axum::routing::{get, post};
+use jiff::Timestamp;
 use laftly_adapters::api::{
     AdapterError, Charge, CodeChannel, EmailAdapter, IdempotencyKey, LicenseLists, LicenseRecords,
     PaymentIntent, PaymentsAdapter, ResendEmail, StripePayments, TwilioConfig, VerifyAdapter,
@@ -131,14 +139,6 @@ use laftly_privacy::api::{
     BusinessContactError, BusinessPurpose, Vault, mailbox_for, normalize_phone,
     read_business_mailbox,
 };
-use axum::Router;
-use axum::extract::{FromRef, FromRequest, Query, Request, State};
-use axum::http::header::{CACHE_CONTROL, HOST, HeaderValue, LOCATION, RETRY_AFTER, SET_COOKIE};
-use axum::http::{HeaderMap, StatusCode, Uri};
-use axum::middleware::{from_fn, from_fn_with_state};
-use axum::response::{Html, IntoResponse, Response};
-use axum::routing::{get, post};
-use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;

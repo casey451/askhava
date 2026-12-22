@@ -7,8 +7,8 @@
 //! business's consent (CON-019), never marketing; its words are composed in `picks`
 //! (`open_cards_email.rs`), since only `quotes` knows the counts.
 
-use laftly_core::api::arizona_time;
 use jiff::Timestamp;
+use laftly_core::api::arizona_time;
 
 /// BIZ-044's two settings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

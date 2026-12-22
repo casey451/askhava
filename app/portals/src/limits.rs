@@ -18,8 +18,8 @@
 
 use std::net::{IpAddr, Ipv6Addr};
 
-use laftly_intake::api::{Admission, Key, Limit, LimitError, admit, admit_with};
 use jiff::Timestamp;
+use laftly_intake::api::{Admission, Key, Limit, LimitError, admit, admit_with};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 

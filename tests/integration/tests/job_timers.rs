@@ -8,6 +8,7 @@
 //! `messaging`'s own rule. JOB-008's checks before Open are `intake`'s; here a job walks the
 //! arrows `intake` will drive. All data is fake (the phone is a 555 number).
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{Claimed, Guarded, WorkerId, brand, claim, finish};
 use laftly_jobs::api::rules::{CheckIn, Contact, Reply, Windows, WindowsEnd};
 use laftly_jobs::api::{
@@ -18,7 +19,6 @@ use laftly_messaging::api::{
     AreaCodes, Channel, Decision, Kind, Language, Outgoing, decide, render,
 };
 use laftly_ops::api::Actor;
-use jiff::{SignedDuration, Timestamp};
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

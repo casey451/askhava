@@ -12,6 +12,9 @@
 //! `problem_complaint.rs` does (D-2853's exception, logged for this file in D-5956). Every address
 //! is under the reserved `.test` or `example.com` domains and every phone is a 555-01xx number.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_ops::api::export_audit;
 use laftly_privacy::api::{
     CONVERSATION_EMAIL_STORED, Field, InboundWords, NewContact, Purpose, Reader, UpdateAddress,
@@ -19,9 +22,6 @@ use laftly_privacy::api::{
     read_conversation_for_pick_code, read_for_pick_code, read_inbound_for,
     read_own_conversation_email, store_contact, store_shared_email, store_update_address,
 };
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

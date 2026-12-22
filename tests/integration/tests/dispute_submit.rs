@@ -12,6 +12,10 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{AdapterError, EvidenceState, IdempotencyKey, ThreeDs};
 use laftly_core::api::{Lease, ManualClock, Registry, WorkerId, claim};
 use laftly_ops::api::Actor;
@@ -21,10 +25,6 @@ use laftly_payments::api::{
 };
 use laftly_picks::api::{StepParts, run_dispute_opened};
 use laftly_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;

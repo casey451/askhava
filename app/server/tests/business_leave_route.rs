@@ -16,6 +16,12 @@ use std::collections::BTreeSet;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex, PoisonError};
 
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::extract::ConnectInfo;
+use axum::http::{HeaderMap, Method, Request, header};
+use axum::routing::post;
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{
     AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter, StripeCardDetach,
 };
@@ -47,12 +53,6 @@ use laftly_quotes::api::{
 };
 use laftly_server::business_leave_routes::ServedDetach;
 use laftly_server::{Hooks, RouterParts, build_router};
-use axum::Router;
-use axum::body::{Body, to_bytes};
-use axum::extract::ConnectInfo;
-use axum::http::{HeaderMap, Method, Request, header};
-use axum::routing::post;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

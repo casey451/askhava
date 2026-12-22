@@ -10,13 +10,13 @@
 //! texted before consent; and that only a pick stores a terms acceptance, with every TERMS-033
 //! field. All IDs, numbers and texts are fake.
 
+use jiff::Timestamp;
 use laftly_intake::api::rules::{Inbound, Settings, Then};
 use laftly_intake::api::{
     IntakeError, TermsAcceptance, TermsChannel, TextIn, card_allowed, consent_records, may_text,
     receive_text, record_terms_acceptance, terms_acceptances,
 };
 use laftly_messaging::api::Language;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sha2::{Digest, Sha256};
 use sqlx::PgConnection;

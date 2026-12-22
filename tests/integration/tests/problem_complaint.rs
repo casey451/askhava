@@ -8,6 +8,8 @@
 //! `pick_ended.rs` does (D-2853's exception, logged for this file in D-5377); nothing here builds a
 //! release mint or a vendor client. Every word is fictional.
 
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_businesses::api::{BOX_CLOSED_KIND, Counted, PROBLEM_COUNTED_ACTION, has_safety_word};
 use laftly_jobs::api::rules::{CheckIn, Contact};
 use laftly_jobs::api::{Answer, Inbound, JobStatus, answer_check_in, create, job_number, move_to};
@@ -16,8 +18,6 @@ use laftly_portals::api::{CountRefused, count_problem_as_complaint, problem_repo
 use laftly_privacy::api::{
     CommonWords, Known, NameMemory, OwnerSessionProof, cut_problem_words, keep_problem_words, scrub,
 };
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 

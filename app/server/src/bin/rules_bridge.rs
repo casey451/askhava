@@ -20,6 +20,7 @@
 use std::collections::BTreeSet;
 use std::io::{self, BufRead, Write};
 
+use jiff::Timestamp;
 use laftly_businesses::api::AccountStatus;
 use laftly_catalog::api::{Catalog, parse};
 use laftly_jobs::api::{JobStatus, rules::check_move};
@@ -29,7 +30,6 @@ use laftly_payments::api::{
     FeeJob, FeeQuote, Period, PeriodJob, RecurringCap, Service, VisitTier, period_fee_for,
 };
 use laftly_quotes::api::{CardBusiness, CardDecision, CardJob, OfferTown, rules::card_for};
-use jiff::Timestamp;
 use serde_json::{Map, Value, json};
 use sqlx::types::Uuid;
 

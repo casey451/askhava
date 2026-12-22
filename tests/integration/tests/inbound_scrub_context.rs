@@ -12,6 +12,13 @@
 
 use std::sync::{Arc, Mutex};
 
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use hmac::{Hmac, KeyInit, Mac};
+use inbound_text::{INBOUND_PATH, Webhooks, routes};
+use jiff::Timestamp;
 use laftly_ai::api::{
     AiConfig, Endpoint, Fault, IntakeCall, OpenTrades, Origin, Reply, Transport, read_intake,
 };
@@ -21,13 +28,6 @@ use laftly_privacy::api::{
     InboundWords, NewContact, Vault, delete_my_data, find_by_phone, purge_contact,
     read_inbound_for, rotate_batch, store_contact,
 };
-use axum::body::Body;
-use axum::http::{Request, StatusCode};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use hmac::{Hmac, KeyInit, Mac};
-use inbound_text::{INBOUND_PATH, Webhooks, routes};
-use jiff::Timestamp;
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sha1::Sha1;

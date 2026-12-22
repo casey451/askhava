@@ -8,15 +8,15 @@
 //! failure returns no bytes and writes no open row. The photo is a made-up 2 by 2 PNG and the
 //! keys are fake.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::LocalStorage;
 use laftly_core::api::{IdSecret, LinkToken};
 use laftly_integration::set_app_role;
 use laftly_privacy::api::{
     CleanPhoto, LINK_TTL_SECS, PhotoError, PhotoSeal, clean, issue_link, open_link, store_photo,
 };
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};

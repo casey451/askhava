@@ -14,11 +14,11 @@
 use std::sync::Arc;
 
 use askama::Template;
-use laftly_core::api::Environment;
 use axum::Router;
 use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
+use laftly_core::api::Environment;
 use pulldown_cmark::{CowStr, Event, HeadingLevel, Options, Parser, Tag, TagEnd, html};
 use sqlx::PgPool;
 

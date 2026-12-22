@@ -10,9 +10,9 @@
 
 use std::sync::Arc;
 
+use axum::Router;
 use laftly_core::api::Clock;
 use laftly_portals::api::checkin_routes;
-use axum::Router;
 use sqlx::PgPool;
 
 /// TXT-034, SEC-026: the check-in answer page's routes over `pool`, timed by `clock`.

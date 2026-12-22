@@ -10,9 +10,9 @@
 //! block is rendered by the page function that reads the settings, never a hand-built template
 //! struct. Fake values only.
 
-use laftly_core::api::{Settings, brand};
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
+use laftly_core::api::{Settings, brand};
 use sqlx::PgPool;
 use tower::ServiceExt;
 

@@ -32,6 +32,7 @@
 //! Connected before the pick moves (`connect::connect_on_settle`); a job not in Awaiting confirm
 //! or Payment pending ends the pick through `connect::end_pending` and answers [`Settled::Left`].
 
+use jiff::Timestamp;
 use laftly_adapters::api::MaskedPool;
 use laftly_calls::api::{
     CallsError, Connected, assign_number, hold_line_assignments, job_line, pick_has_line,
@@ -40,7 +41,6 @@ use laftly_core::api::{Claimed, HandlerError, NewTask, enqueue};
 use laftly_jobs::api::lock_for_quote_change;
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use laftly_payments::api::Releasable;
-use jiff::Timestamp;
 use serde_json::json;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
@@ -365,11 +365,11 @@ mod tests {
     //! D-2017: `retry_line` opens a released pick's line only while the pick is paid or free.
     //! The pick and release rows are seeded in this crate's own schema; fake IDs and numbers.
 
+    use jiff::Timestamp;
     use laftly_adapters::api::{MaskedPool, TwilioConfig};
     use laftly_calls::api::job_had_line;
     use laftly_core::api::{Claimed, Settings};
     use laftly_ops::api::Actor;
-    use jiff::Timestamp;
     use serde_json::json;
     use sqlx::types::Uuid;
     use sqlx::{PgConnection, PgPool};

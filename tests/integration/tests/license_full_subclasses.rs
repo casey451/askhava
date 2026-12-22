@@ -1,9 +1,9 @@
 //! T957, D-6333: TD-LIC-04, TD-LIC-19 and TD-LIC-28. Full subclass storage and narrow mapping.
 //! Fake data only; the 128-character unknown class is a storage boundary, not a licence grant.
 
+use jiff::civil::date;
 use laftly_integration::set_app_role;
 use laftly_licensing::api::{ClassMap, import_roc_list, read_back};
-use jiff::civil::date;
 use sqlx::PgPool;
 use sqlx::pool::PoolConnection;
 

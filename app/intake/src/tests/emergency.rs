@@ -8,8 +8,8 @@
 //! mid-conversation opens through the carrier entry that writes its `sms` record, as production
 //! does; bare `on_text` stays only for the no-record refusal case (T873, D-6145).
 
-use laftly_messaging::api::{Language, Registry, render};
 use jiff::{SignedDuration, Timestamp};
+use laftly_messaging::api::{Language, Registry, render};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 

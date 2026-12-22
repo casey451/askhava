@@ -12,15 +12,15 @@
 
 use std::sync::Arc;
 
+use axum::extract::{MatchedPath, Request, State};
+use axum::http::StatusCode;
+use axum::middleware::Next;
+use axum::response::Response;
 use laftly_core::api::Clock;
 use laftly_portals::api::{
     SecurityEvent, SecurityEventKind, admit_security_event, record_security_event,
     security_event_client,
 };
-use axum::extract::{MatchedPath, Request, State};
-use axum::http::StatusCode;
-use axum::middleware::Next;
-use axum::response::Response;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 

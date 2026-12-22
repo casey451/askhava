@@ -50,6 +50,14 @@ use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::http::{HeaderMap, Method, Request, header};
+use axum::routing::post;
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::tz::TimeZone;
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{
     AdapterError, CodeChannel, IdempotencyKey, MaskedPool, TwilioConfig, VerifyAdapter,
 };
@@ -86,14 +94,6 @@ use laftly_quotes::api::{
 };
 use laftly_server::action_links::LinkCodeAddress;
 use laftly_server::business_signup::IdentityCodes;
-use axum::Router;
-use axum::body::{Body, to_bytes};
-use axum::http::{HeaderMap, Method, Request, header};
-use axum::routing::post;
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::tz::TimeZone;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

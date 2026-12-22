@@ -15,9 +15,9 @@
 //! Verify idempotency key and the letter code and resets the wrong-code count, so an identical
 //! retry keeps its key and a new record phone, email or address gets a new one.
 
+use jiff::Timestamp;
 use laftly_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
 use laftly_ops::api::Actor;
-use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};

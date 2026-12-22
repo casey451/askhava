@@ -4,6 +4,8 @@
 //! source, a text request counts as "text", and the readers without a trade count only the job
 //! IDs they are passed. Fake IDs, codes and times only; no contact detail is planted.
 
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_businesses::api::{
     SignupRoutes, SignupSource, complaints_for_jobs, create, signup_routes, signups_by_source,
 };
@@ -12,8 +14,6 @@ use laftly_intake::api::{
     CardApprovals, SourceCount, StopCount, cards_approved, intake_completion, requests_by_source,
 };
 use laftly_jobs::api::{TradeJobs, WeekRequests, jobs_by_trade, requests_per_week};
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 

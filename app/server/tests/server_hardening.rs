@@ -3,12 +3,12 @@
 //! server keeps answering; `LAFTLY_PUBLIC_BASE_URL` with a path stops start-up naming the key.
 //! Fake data only.
 
-use laftly_core::api::Settings;
-use laftly_server::{Hooks, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
 use axum::routing::get;
+use laftly_core::api::Settings;
+use laftly_server::{Hooks, build_router};
 use sqlx::postgres::PgPoolOptions;
 use tower::ServiceExt;
 

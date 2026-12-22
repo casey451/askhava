@@ -6,6 +6,7 @@
 //! fields only, and reads them back on the check screen. The catalog sync stores the markets with
 //! no launch time, and every market town passes INT-022's Arizona check. Fake data only.
 
+use jiff::Timestamp;
 use laftly_businesses::api::{
     ServiceArea, ServiceAreaProblem, create, save_service_area, service_area, set_towns,
 };
@@ -17,7 +18,6 @@ use laftly_portals::api::{
     AreaEntered, CapabilityPage, CapabilityStep, CapabilityValues, PageLanguage, Parts,
     RADIUS_QUESTION, Screen, capability_page, fee_numbers, signup_can_finish, signup_page,
 };
-use jiff::Timestamp;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 

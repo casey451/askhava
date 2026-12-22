@@ -7,6 +7,7 @@
 
 use std::sync::{Mutex, PoisonError};
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{
     AdapterError, Charge, Email, EmailAdapter, IdempotencyKey, PaymentIntent, PaymentsAdapter,
 };
@@ -19,7 +20,6 @@ use laftly_messaging::api::{
 use laftly_portals::api::{
     LINKS_PER_LIFE, PortalsError, SignInAddress, SignInMail, send_sign_in_link,
 };
-use jiff::{SignedDuration, Timestamp};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

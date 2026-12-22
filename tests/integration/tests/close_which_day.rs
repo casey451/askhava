@@ -2,12 +2,12 @@
 //! Manual clock tests exercise the real SMS close service, preserving the earlier consent guard.
 //! New checked SQL queries need workspace test-target SQLx metadata prepared by the worker.
 
+use jiff::Timestamp;
 use laftly_intake::api::rules::{Inbound, Settings};
 use laftly_intake::api::{
     Closing, JobStart, Opened, TextIn, answer_close, begin_job, receive_text,
 };
 use laftly_jobs::api::{current, job_number};
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

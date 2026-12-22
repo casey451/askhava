@@ -2,6 +2,7 @@
 //! D-5989, D-5995, D-5997, D-6037, D-6101, D-6146). Fake data only.
 //! Prepared verified page dispatch follows T864/T858/T875 drafts; never switches the served chat.
 //! The fixture acknowledges a successful server render; the served route remains T801-owned.
+use jiff::civil::date;
 use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
     set_job_types, set_towns, welcome_sent,
@@ -22,7 +23,6 @@ use laftly_messaging::api::{Language, UpdateChannel, set_update_channel};
 use laftly_ops::api::Actor;
 use laftly_privacy::api::{UpdateAddress, mark_update_bounced, store_update_address};
 use laftly_quotes::api::{CardParts, NOT_UPDATE_TEXTS, Place, Shape, UPDATE_TEXTS, scan};
-use jiff::civil::date;
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -41,12 +41,12 @@ const NOTICE: &str = "cards_out_web";
 fn at(minute: i64) -> Timestamp {
     az("2026-11-02T11:00:00-07:00") + SignedDuration::from_mins(minute)
 }
-use laftly_intake::api::TextIn;
-use laftly_intake::api::rules::{Inbound, Settings};
-use laftly_privacy::api::Vault;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_intake::api::TextIn;
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

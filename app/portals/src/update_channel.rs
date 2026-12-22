@@ -21,16 +21,16 @@
 //! keys (`quote_page_routes`) both `POST`s pass the token rules and CSRF, still ask and check the
 //! address, and store nothing.
 
+use axum::extract::{Path, State};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use axum_extra::extract::cookie::CookieJar;
 use laftly_core::api::{IdSecret, LinkKind, LinkToken, link_token};
 use laftly_intake::api::job_homeowner;
 use laftly_messaging::api::{UpdateChannel, set_update_channel, update_channel};
 use laftly_privacy::api::{
     UpdateAddress, UpdateStatus, Vault, confirm_update_address, store_update_address, update_status,
 };
-use axum::extract::{Path, State};
-use axum::http::StatusCode;
-use axum::response::{IntoResponse, Response};
-use axum_extra::extract::cookie::CookieJar;
 use sqlx::types::Uuid;
 use sqlx::{Acquire, PgConnection};
 

@@ -18,6 +18,12 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::http::{HeaderMap, HeaderValue, Request, header};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
 use laftly_core::api::{IdSecret, LinkKind, LinkSalt, Settings, TestControl, link_token};
 use laftly_messaging::api::{MailboxKind, PostalAddress, RevokeChannel, suppress};
@@ -28,12 +34,6 @@ use laftly_privacy::api::{
     DELETE_CONFIRMATION, NewContact, UpdateAddress, Vault, confirm_update_address, store_contact,
     store_update_address,
 };
-use axum::Router;
-use axum::body::{Body, to_bytes};
-use axum::http::{HeaderMap, HeaderValue, Request, header};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;

@@ -1,5 +1,6 @@
 //! T718 / TD-INT-55 (D-4441, D-5553, D-6037): two-job intake, approvals and per-job state.
 //! Fake data only. Real raw reply, persisted tasks and production worker composition.
+use jiff::civil::date;
 use laftly_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
 use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
@@ -17,7 +18,6 @@ use laftly_integration::set_app_role;
 use laftly_licensing::api::{ROC_HEADER, import_city_list, import_roc_list};
 use laftly_messaging::api::{OutboxSender, SendingNumber, run_send_due};
 use laftly_ops::api::Actor;
-use jiff::civil::date;
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::sync::Mutex;
@@ -34,13 +34,13 @@ const CARDS: &str = "SELECT count(*) FROM quotes.job_card WHERE job_id = $1";
 fn at(minute: i64) -> Timestamp {
     az("2026-11-02T11:00:00-07:00") + SignedDuration::from_mins(minute)
 }
-use laftly_intake::api::rules::{Inbound, Settings};
-use laftly_intake::api::{Handled, RawReply, Reply, TextIn, receive_raw_reply};
-use laftly_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{Handled, RawReply, Reply, TextIn, receive_raw_reply};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

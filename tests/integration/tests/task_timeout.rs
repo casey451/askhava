@@ -2,10 +2,10 @@
 
 use std::time::Duration;
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{
     Lease, ManualClock, NewTask, Outcome, Registry, TIMED_OUT, WorkerId, claim, enqueue,
 };
-use jiff::{SignedDuration, Timestamp};
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use tokio::sync::{mpsc, oneshot};
 

@@ -3,6 +3,8 @@
 //! Lists are recorded with `import_roc_list`, businesses bound to a number with `check_license`.
 //! Fake data only: invented license numbers, no names, phones or addresses.
 
+use jiff::Timestamp;
+use jiff::civil::Date;
 use laftly_businesses::api::{
     BusinessesError, Capability, CapabilityAnswers, JobTypeChoice, Known, LICENSE_CHANGE_KIND,
     LargestJob, NewComplaint, REAPPLY_KIND, apply_lists, business, checklist_offer, create,
@@ -15,8 +17,6 @@ use laftly_licensing::api::{
     report_pest_license_wrong,
 };
 use laftly_ops::api::Actor;
-use jiff::Timestamp;
-use jiff::civil::Date;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 

@@ -10,6 +10,11 @@
 //! `received_at` is the injected instant, not the database's clock (D-863); and that an
 //! ill-shaped delivery is refused. All data is fake.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use hmac::{Hmac, KeyInit, Mac};
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{
     AdapterError, Delivery, IdempotencyKey, SentText, SmsAdapter, VerifiedWebhook, WebhookVendor,
     verify_webhook,
@@ -18,11 +23,6 @@ use laftly_messaging::api::{
     Callback, InboxError, NewText, Relation, To, delivery_status, enqueue, receive_inbound,
     receive_status, send,
 };
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use hmac::{Hmac, KeyInit, Mac};
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use sha1::Sha1;
 use sqlx::PgPool;

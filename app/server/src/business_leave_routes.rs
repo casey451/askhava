@@ -28,6 +28,13 @@ use std::io;
 use std::pin::Pin;
 use std::sync::Arc;
 
+use axum::Router;
+use axum::extract::{FromRef, State};
+use axum::http::StatusCode;
+use axum::http::header::{HeaderValue, LOCATION, SET_COOKIE};
+use axum::middleware::{from_fn, from_fn_with_state};
+use axum::response::{Html, IntoResponse, Response};
+use axum::routing::get;
 use laftly_adapters::api::{AdapterError, StripeCardDetach};
 use laftly_businesses::api::{PAUSE_ASK_AFTER_DAYS, ReasonAnswer, pause_ask_due, reason_asked};
 use laftly_core::api::{Clock, Environment, Registry, Settings, SystemClock, check_base_url};
@@ -37,13 +44,6 @@ use laftly_portals::api::{
     PAUSE_REASON_ROUTE, SESSION_COOKIE, WebSecurity, business_principal, csrf_token, leave,
     leave_page, no_store, pause_reason, refuse_cross_site, run_card_detach, signed_out,
 };
-use axum::Router;
-use axum::extract::{FromRef, State};
-use axum::http::StatusCode;
-use axum::http::header::{HeaderValue, LOCATION, SET_COOKIE};
-use axum::middleware::{from_fn, from_fn_with_state};
-use axum::response::{Html, IntoResponse, Response};
-use axum::routing::get;
 use secrecy::SecretString;
 use sqlx::PgPool;
 

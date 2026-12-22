@@ -6,6 +6,9 @@
 
 use std::sync::Mutex;
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{
     AdapterError, CallPlan, CallState, IdempotencyKey, MaskedPool, PoolNumber, TwilioConfig,
     VoiceAdapter,
@@ -23,9 +26,6 @@ use laftly_intake::api::rules::{Check, Hazard, check, safety_call_trigger};
 use laftly_intake::api::{SafetyCallAsk, enqueue_safety_call};
 use laftly_ops::api::{ALERT_ACKNOWLEDGED_ACTION, NewAlert, Severity, raise_alert};
 use laftly_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};

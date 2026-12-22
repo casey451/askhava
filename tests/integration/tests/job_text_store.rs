@@ -9,6 +9,9 @@
 //! words; the PRIV-008 text stage and "Delete my data" (`portals::api::delete_her_data`) delete
 //! the rows. Every write runs as `laftly_app`. Every name, phone, email and address is fake.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::Claimed;
 use laftly_integration::{PERMISSION_DENIED, set_app_role, wait_for_lock_waiters};
 use laftly_portals::api::delete_her_data;
@@ -21,9 +24,6 @@ use laftly_quotes::api::{
     description, keep_card, keep_description, mark_card_sent, run_text_purge, sent_card,
     stored_card, unsent_cards,
 };
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::postgres::PgPoolOptions;

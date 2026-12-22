@@ -1,6 +1,8 @@
 //! CR-WEBCHAT W01_IDENTITY_RACE; SEC-055, TD-CON-10, TD-INT-43; D-2348, D-4294. Fake data only.
 //! Tests-first against main 3cb8aef; no implementation changes.
 
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use jiff::Timestamp;
 use laftly_intake::api::rules::Settings;
 use laftly_intake::api::{
     ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, chat_message, check_code,
@@ -8,8 +10,6 @@ use laftly_intake::api::{
 };
 use laftly_messaging::api::Language;
 use laftly_privacy::api::Vault;
-use base64::{Engine as _, engine::general_purpose::STANDARD};
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::{PgConnection, PgPool, types::Uuid};
 use std::sync::atomic::{AtomicUsize, Ordering};

@@ -6,6 +6,8 @@
 //! "Cards and quotes" member's, never a phone waiting for approval) and whose `to` is the email
 //! list as before; an email-only business, or the switch off, gets an empty `texts`.
 
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use laftly_businesses::api::{
     Acting, NoticeChannel, Roles, add_member, add_owner, create, set_notice_channel,
 };
@@ -16,8 +18,6 @@ use laftly_messaging::api::{
 };
 use laftly_ops::api::Actor;
 use laftly_picks::api::{BUSINESS_NOTICE_KIND, ConfirmSettings, run_pick_notice};
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

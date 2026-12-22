@@ -10,8 +10,8 @@
 //! than guessing. `fetch_charge` overrides the trait's provided body (which would page the whole
 //! history per open charge) with the adapter's `GET /v1/charges/{id}` (D-3538).
 
-use laftly_adapters::api::{AdapterError, ListedCharge, StripePayments};
 use jiff::Timestamp;
+use laftly_adapters::api::{AdapterError, ListedCharge, StripePayments};
 use sqlx::types::Uuid;
 
 use crate::models::StripeCharge;
@@ -100,8 +100,8 @@ pub(crate) mod tests {
     use std::process::{Child, Command, Stdio};
     use std::time::Duration;
 
-    use laftly_adapters::api::{IdempotencyKey, ListedCharge, PaymentsAdapter, StripePayments};
     use jiff::Timestamp;
+    use laftly_adapters::api::{IdempotencyKey, ListedCharge, PaymentsAdapter, StripePayments};
     use secrecy::SecretString;
     use serde_json::Value;
 

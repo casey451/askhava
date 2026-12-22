@@ -8,6 +8,7 @@
 
 use std::collections::BTreeSet;
 
+use jiff::Timestamp;
 use laftly_businesses::api::AccountStatus;
 use laftly_intake::api::{
     Decision, NOT_CERTAIN, Reading, UnsureReach, after_fit, candidates, catalog_version, decide,
@@ -15,7 +16,6 @@ use laftly_intake::api::{
 };
 use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
 use laftly_quotes::api::{CardBusiness, CardJob, OfferTown, OwnerPauses, Pool, Pooled, rules};
-use jiff::Timestamp;
 use sqlx::types::Uuid;
 
 const TOWN: &str = "lake_havasu_city";

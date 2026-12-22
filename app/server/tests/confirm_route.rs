@@ -13,6 +13,15 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::extract::ConnectInfo;
+use axum::http::{HeaderMap, HeaderValue, Method, Request, header};
+use axum::middleware::from_fn;
+use axum::routing::post;
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{
     AdapterError, AdapterMode, CardFacts, Charge, ConfirmedIntent, IdempotencyKey, IntentMetadata,
     MaskedPool, PaymentIntent, PaymentsAdapter, StripePayments, TwilioConfig,
@@ -52,15 +61,6 @@ use laftly_quotes::api::{
 };
 use laftly_server::release_sink::PickReleaser;
 use laftly_server::{RouterParts, build_router, confirm_settings};
-use axum::Router;
-use axum::body::{Body, to_bytes};
-use axum::extract::ConnectInfo;
-use axum::http::{HeaderMap, HeaderValue, Method, Request, header};
-use axum::middleware::from_fn;
-use axum::routing::post;
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -1099,10 +1099,7 @@ fn main_needs_the_confirm_keys_in_test_and_live() {
         let base = [
             ("LAFTLY_APP_ENV", env),
             ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
-            (
-                "LAFTLY_STORAGE_BASE_URL",
-                "file:///nonexistent/laftly-fake",
-            ),
+            ("LAFTLY_STORAGE_BASE_URL", "file:///nonexistent/laftly-fake"),
             (
                 "LAFTLY_ALLOW_LIST_TEST",
                 "twilio:ACtestfake01,stripe:acct_testfake,resend:test.example.com,bucket:laftly-test",

@@ -17,12 +17,12 @@ use std::sync::LazyLock;
 
 use aes_gcm::aead::{Aead, Generate, Nonce, Payload};
 use aes_gcm::{Aes256Gcm, Key};
-use laftly_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
 use secrecy::{ExposeSecret, SecretString};
 use sha2::Sha256;
 use sqlx::types::Uuid;
@@ -1218,9 +1218,9 @@ pub async fn check_read_rates(db: &mut PgConnection, hour: Timestamp) -> Result<
 /// TD-PICK-52 vault cases (T266, D-1761): fake data only.
 #[cfg(test)]
 mod shared_email_tests {
-    use laftly_ops::api::export_audit;
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
+    use laftly_ops::api::export_audit;
     use secrecy::{ExposeSecret, SecretString};
     use sqlx::types::Uuid;
     use sqlx::{PgConnection, PgPool};

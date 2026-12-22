@@ -19,6 +19,7 @@
 //! [`approved_card`] holds: the card the businesses get equals, character for character, the card
 //! she was shown (TD-INT-23, TD-AI-17).
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{
     Claimed, Clock, HandlerError, NewTask, SystemClock, enqueue as enqueue_task, sha256_hex,
 };
@@ -26,7 +27,6 @@ use laftly_jobs::api::job_number;
 use laftly_messaging::api::{Language, count_segments, delivery_status, render};
 use laftly_ops::api::Actor;
 use laftly_quotes::api::JobCard;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;

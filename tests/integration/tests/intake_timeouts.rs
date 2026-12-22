@@ -5,6 +5,8 @@
 //! hours with the INT-019 text, also when `jobs`' own Intake timer closed it first; a reply
 //! restarts the wait. LIST and LISTA get `quotes`' LIST lines; two quoted jobs get the which text.
 
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use laftly_core::api::Claimed;
 use laftly_intake::api::rules::{Inbound, Settings};
 use laftly_intake::api::{
@@ -18,8 +20,6 @@ use laftly_ops::api::Actor;
 use laftly_quotes::api::{
     DayPart, Format, Price, QuoteForm, QuoteRules, parse_quote, submit_quote,
 };
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::types::Uuid;

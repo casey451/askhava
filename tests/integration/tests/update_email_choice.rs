@@ -15,6 +15,12 @@
 
 use std::sync::Arc;
 
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::http::{Request, header};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_core::api::{IdSecret, LinkKind, LinkToken, ManualClock, link_token};
 use laftly_intake::api::rules::{Inbound, Settings};
 use laftly_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
@@ -30,12 +36,6 @@ use laftly_privacy::api::{
     mark_update_bounced, purge_contact, read_contact, read_update_address, store_update_address,
     update_status,
 };
-use axum::Router;
-use axum::body::{Body, to_bytes};
-use axum::http::{Request, header};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::PgPool;
 use sqlx::types::Uuid;

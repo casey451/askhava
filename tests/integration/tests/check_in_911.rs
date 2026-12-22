@@ -4,6 +4,9 @@
 //! `intake.emergency_event` row, is no `Reply::CheckedIn` and leaves the check-in due; a text
 //! with no match is answered as before. Every name, phone and word is fictional (555-01xx).
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
 use laftly_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings};
 use laftly_intake::api::{
     JobStart, Opened, RawReply, Reply, Screened, TextIn, begin_job, receive_raw_reply, receive_text,
@@ -11,9 +14,6 @@ use laftly_intake::api::{
 use laftly_jobs::api::{JobStatus, current, move_to};
 use laftly_ops::api::Actor;
 use laftly_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

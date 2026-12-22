@@ -10,6 +10,9 @@
 
 use std::sync::{Arc, Mutex};
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
 use laftly_calls::api::{Approval, Conditions, SAFETY_CALL_KIND, SafetySwitch};
 use laftly_intake::api::rules::{Check, check, safety_call_trigger};
@@ -22,9 +25,6 @@ use laftly_messaging::api::{
 use laftly_ops::api::{Actor, Switch, set_switch};
 use laftly_picks::api::{CodeRoute, EmailFrom, Texting, code_route};
 use laftly_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};

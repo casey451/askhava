@@ -10,6 +10,10 @@
 //! run here the same way, since a test crate may not depend on `server` (D-736). Every handler
 //! runs as `laftly_app`. Every name, phone and word is fake.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_core::api::Claimed;
 use laftly_integration::{PERMISSION_DENIED, set_app_role};
 use laftly_jobs::api::feedback::{shown, store};
@@ -21,10 +25,6 @@ use laftly_privacy::api::{
     HoldSource, NewContact, PURGE_KIND, Vault, is_held, place_hold, release_hold, run_purge_due,
     store_contact,
 };
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::postgres::PgPoolOptions;

@@ -5,6 +5,12 @@
 //! The controls: the current preview, another homeowner's request and a card already shown.
 //! ChatGPT's TESTS-PORTALS draft, copied and checked against the goal; fake data only.
 
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::http::{Request, header};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::LocalStorage;
 use laftly_core::api::{Settings, TestControl};
 use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
@@ -15,12 +21,6 @@ use laftly_portals::api::{CookieJar, Realm, csrf_token, start_session};
 use laftly_privacy::api::{NewContact, Vault, job_photos, store_contact};
 use laftly_server::homeowner_portal::PhotoParts;
 use laftly_server::{RouterParts, build_router, webhooks};
-use axum::Router;
-use axum::body::{Body, to_bytes};
-use axum::http::{Request, header};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;

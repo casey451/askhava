@@ -7,13 +7,13 @@
 //! have one effect, and verified Twilio status callbacks queued, sent, delivered, delivered have 3,
 //! through a probe module table built as `laftly_core::api::Dedupe` documents. All data is fake.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use hmac::{Hmac, KeyInit, Mac};
 use laftly_adapters::api::{
     Delivery, SignatureError, VerifiedWebhook, WebhookVendor, verify_webhook,
 };
 use laftly_core::api::{Dedupe, EventKey};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use hmac::{Hmac, KeyInit, Mac};
 use secrecy::SecretString;
 use sha1::Sha1;
 use sha2::Sha256;

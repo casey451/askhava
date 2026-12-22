@@ -5,13 +5,13 @@
 //! a caller pair other than the stored one, a stored pair with only a charge entry, or a pick with
 //! a PaymentIntent is refused. On a fresh database; every ID is fake.
 
+use jiff::Timestamp;
 use laftly_payments::api::{
     BusinessId, EntryKind, FeeJob, FeeMode, FeeQuote, LedgerEntry, NewEntry, PeriodJob,
     RecurringCap, ReleaseError, Service, VisitTier, fee_at_pick, fix_fee_at_pick, ledger_append,
     no_fee_release,
 };
 use laftly_privacy::api::ReleaseBasis;
-use jiff::Timestamp;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 

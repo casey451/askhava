@@ -10,6 +10,8 @@
 
 use std::path::PathBuf;
 
+use jiff::Timestamp;
+use jiff::civil::date;
 use laftly_adapters::api::LicenseLists;
 use laftly_businesses::api::{
     ContactKind, Flag, SignupRecord, create, save_business_name, signup_record,
@@ -21,8 +23,6 @@ use laftly_licensing::api::{
     RECORD_HEADER, RECORD_UNREADABLE_ALERT, RecordList, RecordRead, check_license,
     city_match_number, import_city_list, import_roc_list, names_agree, read_own_record,
 };
-use jiff::Timestamp;
-use jiff::civil::date;
 use secrecy::ExposeSecret;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

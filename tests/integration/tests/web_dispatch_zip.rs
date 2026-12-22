@@ -1,4 +1,7 @@
 //! T864; INT-043, INT-022, INT-016, INT-017, INT-002, INT-038, PRIV-008, TXT-034; D-5848, D-6036, D-6091; TD-AI-30 (the EDIT-state case, AI-003, AI-020, D-6689). Fake data only.
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_intake::api::rules::NAME_ADDRESS_TEMPLATE;
 use laftly_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings, UNDER_18_TEMPLATE};
 use laftly_intake::api::{
@@ -9,9 +12,6 @@ use laftly_intake::api::{
 use laftly_intake::api::{TextIn, receive_text};
 use laftly_messaging::api::Language;
 use laftly_privacy::api::{InboundWords, Vault, read_inbound_for};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::{PgConnection, types::Uuid};
 type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;
@@ -201,6 +201,7 @@ const CONSENT: &str = "SELECT count(*) FROM intake.consent_record WHERE web_chat
 const SESSION: &str = "SELECT count(*) FROM intake.web_chat_session WHERE id = $1";
 const MARKER: &str = "SELECT count(*) FROM intake.web_chat_session WHERE id = $1 AND contact_id IS NULL AND age_stopped";
 const PROPERTY: &str = "SELECT count(*) FROM intake.property WHERE contact_id = $1";
+use jiff::civil::date;
 use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
     set_job_types, set_towns, welcome_sent,
@@ -215,7 +216,6 @@ use laftly_integration::set_app_role;
 use laftly_licensing::api::{ROC_HEADER, import_city_list, import_roc_list};
 use laftly_ops::api::Actor;
 use laftly_privacy::api::{NewContact, store_contact};
-use jiff::civil::date;
 use std::collections::BTreeSet;
 const TOWN: &str = "lake_havasu_city";
 const CITY: &str = "license_number,business_name,trade_name,owner_name,issued_on\n\

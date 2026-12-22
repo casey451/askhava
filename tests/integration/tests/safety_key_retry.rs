@@ -9,6 +9,13 @@
 
 use std::sync::Arc;
 
+use axum::body::Body;
+use axum::http::Request;
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use hmac::{Hmac, KeyInit, Mac};
+use inbound_text::Webhooks;
+use jiff::Timestamp;
 use laftly_calls::api::{
     SAFETY_KEY_LOST_ALERT, SAFETY_KEY_PATH, SAFETY_KEY_RETRY_ATTEMPTS, SAFETY_KEY_RETRY_KIND,
     SafetyCall, hangup_twiml, queue_safety_key_retry, recover_safety_key_alerts,
@@ -19,13 +26,6 @@ use laftly_intake::api::rules::Settings as IntakeSettings;
 use laftly_integration::log_capture;
 use laftly_ops::api::{NewAlert, Severity, raise_alert};
 use laftly_privacy::api::{NewContact, Vault, store_contact};
-use axum::body::Body;
-use axum::http::Request;
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use hmac::{Hmac, KeyInit, Mac};
-use inbound_text::Webhooks;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use serde_json::Value;
 use sqlx::PgPool;
@@ -699,8 +699,7 @@ async fn failed_mark_then_retries_apply_nine_once(pool: PgPool) {
 
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn failed_mark_then_retries_apply_ordinary_key_once(pool: PgPool) {
-    failed_mark_then_overlapping_retries(&pool, "2", laftly_calls::api::SAFETY_KEY_ACTION, 0)
-        .await;
+    failed_mark_then_overlapping_retries(&pool, "2", laftly_calls::api::SAFETY_KEY_ACTION, 0).await;
 }
 
 /// L-2438, CALL-022: one coded receipt survives retries and the final failure.

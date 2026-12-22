@@ -12,6 +12,9 @@
 
 use std::time::Duration;
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_messaging::api::{
     InboundText, ListingKey, ProviderKeyword, Relation, RevokeChannel, listing_key,
     on_inbound_text, still_unlisted, suppress,
@@ -20,9 +23,6 @@ use laftly_ops::api::export_audit;
 use laftly_privacy::api::{
     IndexPurpose, NewContact, Vault, phone_digests, rotate_batch, store_contact,
 };
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::pool::PoolConnection;
 use sqlx::types::Uuid;

@@ -10,6 +10,8 @@
 //! search and logs no demand. The leaving, saved-card, session, link and name cases are T165's and
 //! T228's; the wrong-license report is T389's. All names, numbers and texts are fake.
 
+use jiff::Timestamp;
+use jiff::civil::date;
 use laftly_businesses::api::{
     Known, PestIdentity, create, holding, pest_identity, record_pest_match,
 };
@@ -26,8 +28,6 @@ use laftly_licensing::api::{
     PestRecordCategory, eligibility, import_city_list, record_pest_attestation,
 };
 use laftly_ops::api::Actor;
-use jiff::Timestamp;
-use jiff::civil::date;
 use secrecy::SecretString;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

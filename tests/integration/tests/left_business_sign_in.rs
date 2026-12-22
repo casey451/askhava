@@ -27,7 +27,6 @@ mod business_signin;
     reason = "the test constructs the provider with a fake adapter"
 )]
 mod email_provider;
-use laftly_core::api::Environment;
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -38,6 +37,7 @@ use business_signin::{MemberCodeAddress, ServedSignIn, SignInMailer};
 use jiff::SignedDuration;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::Environment;
 use secrecy::SecretString;
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;

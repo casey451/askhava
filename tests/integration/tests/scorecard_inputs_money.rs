@@ -5,6 +5,8 @@
 //! quotes received before its end, and an empty window gives `None`. A returned note writes one
 //! audit row with no note text and is counted once. All IDs, amounts and notes are fake.
 
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_core::api::{Settings, SettingsError};
 use laftly_licensing::api::LicenseKind;
 use laftly_ops::api::export_audit;
@@ -18,8 +20,6 @@ use laftly_quotes::api::{
     notes_returned, parse_quote, quotes_per_business, record_note_returned, request_quotes,
     requests_with_quotes, save_quote,
 };
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 

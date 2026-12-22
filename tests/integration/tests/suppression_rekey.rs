@@ -13,6 +13,9 @@ use std::fmt::Write as _;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use base64::Engine as _;
+use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
+use jiff::Timestamp;
 use laftly_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
 use laftly_integration::set_app_role;
 use laftly_messaging::api::{
@@ -22,9 +25,6 @@ use laftly_messaging::api::{
 };
 use laftly_ops::api::export_audit;
 use laftly_privacy::api::{IndexPurpose, NewContact, Vault, rotate_batch, store_contact};
-use base64::Engine as _;
-use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::pool::PoolConnection;
 use sqlx::types::Uuid;

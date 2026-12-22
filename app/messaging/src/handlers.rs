@@ -17,10 +17,10 @@
 //! ([`report_delivery`], OPS-004, OPS-023, OPS-025, D-493), counted in the same transaction under
 //! a per-line lock. The shared alert transition remains serialized in `ops` (L-2140).
 
+use jiff::Timestamp;
 use laftly_adapters::api::{VerifiedWebhook, WebhookVendor};
 use laftly_core::api::{Claimed, EventKey, HandlerError, NewTask, enqueue};
 use laftly_ops::api::{Audience, DeliveryCounts, record_delivery_counts};
-use jiff::Timestamp;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 

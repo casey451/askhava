@@ -1,6 +1,9 @@
 //! T899; TD-INT-62, TD-INT-44, INT-038 (D-6047, D-6062, D-6087, D-6090, D-6102).
 //! Fake data only. Historical fixtures preserve durable job links.
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_intake::api::rules::{AgeStop, Inbound, Settings};
 use laftly_intake::api::{
     JobStart, Opened, RawReply, Reply, TextIn, answer_close, begin_job, receive_raw_reply,
@@ -8,9 +11,6 @@ use laftly_intake::api::{
 };
 use laftly_jobs::api::current;
 use laftly_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 
@@ -791,8 +791,8 @@ async fn td_int_62_a_request_closed_by_routing_still_purges(mut db: Db) {
 
 /// Open help via the public API and keep one fake body under its ID (T839 fixture).
 async fn help_words(db: &mut Db, who: Uuid) -> Uuid {
-    use laftly_ops::api::{Asker, HelpLimits, HelpOpened, open_help_request};
     use jiff::SignedDuration;
+    use laftly_ops::api::{Asker, HelpLimits, HelpOpened, open_help_request};
     let inbox = Uuid::new_v4();
     let key = (inbox, at(23), at(23) + SignedDuration::from_hours(24));
     let HelpOpened::Opened { request, .. } =
@@ -984,11 +984,11 @@ async fn td_int_62_mismatched_recipient_cannot_purge(mut db: Db) {
 #[path = r"../../../app/server/src/inbound_text.rs"]
 mod inbound_text;
 
-use laftly_core::api::{Environment, ManualClock};
 use axum::body::Body;
 use axum::http::{Request as HttpRequest, StatusCode};
 use hmac::{Hmac, KeyInit, Mac};
 use inbound_text::{INBOUND_PATH, Webhooks, routes};
+use laftly_core::api::{Environment, ManualClock};
 use sha1::Sha1;
 use sqlx::PgPool;
 use std::sync::Arc;

@@ -15,10 +15,10 @@
 //! T384 (PICK-051): [`ShownCard`] (read by [`shown_card`]) adds "Updated <time>" in Arizona time
 //! after the business's own words for an edited quote, on the homeowner's card and the preview.
 
-use laftly_core::api::{brand, is_invisible};
-use laftly_licensing::api::{CardLanguage, CardLine};
 use jiff::Timestamp;
 use jiff::civil::Date;
+use laftly_core::api::{brand, is_invisible};
+use laftly_licensing::api::{CardLanguage, CardLine};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 

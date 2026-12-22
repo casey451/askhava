@@ -8,6 +8,9 @@
 //! a safety phrase keep their paths; the cost answer's amounts equal `payments`' tiers; and the
 //! four non-text opt-out channels list the number at `messaging::api::suppress` with no text.
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::brand;
 use laftly_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings};
 use laftly_intake::api::{
@@ -22,9 +25,6 @@ use laftly_messaging::api::{
 use laftly_ops::api::HelpOpened;
 use laftly_payments::api::Tier;
 use laftly_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 

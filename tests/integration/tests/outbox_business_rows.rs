@@ -14,6 +14,9 @@
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
 use laftly_businesses::api::{ConsentChannel, add_owner, create, may_text, record_consent};
 use laftly_core::api::{Clock, ManualClock, WorkerId, claim};
@@ -25,9 +28,6 @@ use laftly_messaging::api::{
 use laftly_privacy::api::{
     BusinessContactError, BusinessPurpose, Vault, read_staff_phone, store_staff_phone,
 };
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

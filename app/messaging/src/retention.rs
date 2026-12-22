@@ -13,9 +13,9 @@
 //! opt-out keeps how it was detected and its inbox row in `messaging.optout_event`, which nothing
 //! here touches (CON-036). [`CUT_KIND`] is the daily task that runs the cut.
 
-use laftly_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue, sha256_hex};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue, sha256_hex};
 use serde_json::json;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

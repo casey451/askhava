@@ -12,9 +12,6 @@
 
 use std::sync::{Arc, Mutex};
 
-use laftly_core::api::{Environment, ManualClock};
-use laftly_intake::api::rules::Settings as IntakeSettings;
-use laftly_privacy::api::Vault;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use base64::Engine as _;
@@ -22,6 +19,9 @@ use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use inbound_text::{FAILED_ALERT, INBOUND_PATH, Webhooks, routes};
 use jiff::Timestamp;
+use laftly_core::api::{Environment, ManualClock};
+use laftly_intake::api::rules::Settings as IntakeSettings;
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use sha1::Sha1;
 use sqlx::PgPool;

@@ -1,6 +1,9 @@
 //! T892 / INT-050, TXT-018, TXT-034, INT-038; D-5995, D-5997, D-6037, D-6039.
 //! No assigned TD row. PostgreSQL, real verified web session; fake data only.
 //! T892 public state/store API; outbox assertions use the fixture baseline (D-6311).
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_intake::api::rules::{AgeStop, Inbound, Settings};
 use laftly_intake::api::{
     ChatError, ChatIn, ChatSettings, Checked, CodeStep, TextIn, WebUpdateMark as Mark,
@@ -10,9 +13,6 @@ use laftly_intake::api::{
 use laftly_integration::set_app_role;
 use laftly_messaging::api::{Language, UpdateChannel, update_channel};
 use laftly_privacy::api::{Vault, read_conversation_for_pick_code, read_update_address};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};

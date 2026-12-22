@@ -5,6 +5,8 @@
 //! A job's card goes to a few fake businesses, some quote, one is picked and its pick marked paid;
 //! the loss notices are the `messaging.business_notice` tasks queued for the others.
 
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use laftly_businesses::api::{add_owner, create};
 use laftly_core::api::{Guarded, brand};
 use laftly_jobs::api::{JobStatus, move_to};
@@ -15,8 +17,6 @@ use laftly_picks::api::{
     live_pick_reply, loss_template, lost_notices, no_longer_active, refused_after_confirm,
 };
 use laftly_quotes::api::{Period, Price};
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use serde_json::Value;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

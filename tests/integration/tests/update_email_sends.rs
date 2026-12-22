@@ -16,6 +16,14 @@
 
 use std::sync::{Arc, Mutex};
 
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::http::{Request, header};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use hmac::{Hmac, KeyInit, Mac};
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{
     AdapterError, Delivery, Email, EmailAdapter, IdempotencyKey, VerifiedWebhook, WebhookVendor,
     verify_webhook,
@@ -38,14 +46,6 @@ use laftly_privacy::api::{
     store_contact, store_update_address, update_status,
 };
 use laftly_quotes::api::UPDATE_TEXTS;
-use axum::Router;
-use axum::body::{Body, to_bytes};
-use axum::http::{Request, header};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use hmac::{Hmac, KeyInit, Mac};
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use sha2::Sha256;
 use sqlx::types::Uuid;

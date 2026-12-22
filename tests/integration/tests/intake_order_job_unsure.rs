@@ -5,6 +5,10 @@
 //! audience is CARD-001's; no copy changes here (TXT-003, WORD-028).
 use std::collections::BTreeSet;
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use jiff::civil::date;
 use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
     set_job_types, set_towns, welcome_sent,
@@ -21,10 +25,6 @@ use laftly_licensing::api::{ROC_HEADER, import_city_list, import_roc_list};
 use laftly_ops::api::Actor;
 use laftly_privacy::api::Vault;
 use laftly_quotes::api::NOT_UPDATE_TEXTS;
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
-use jiff::civil::date;
 use secrecy::SecretString;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -591,12 +591,6 @@ mod picture_regression {
     use super::inbound_text::{INBOUND_PATH, Webhooks, routes};
     use super::{AC, COOLING, HOME_ZIP, HVAC, UNSURE, at, notice, post, request, secret, vault};
     use super::{COUNT_ONE_TEMPLATE, WHICH_FITS_TEMPLATE};
-    use laftly_adapters::api::{AdapterError, FetchError, IdempotencyKey, LocalStorage};
-    use laftly_core::api::{Claimed, Environment, HandlerError, ManualClock};
-    use laftly_intake::api::rules::{SAFETY_TEMPLATE, Settings as IntakeSettings};
-    use laftly_intake::api::{PICTURE_TEXT_KIND, PictureKeys, PictureSource, run_picture_text_at};
-    use laftly_privacy::api::{NewContact, PhotoError, PhotoSeal, PictureText, PictureTextMedia};
-    use laftly_privacy::api::{store_contact, take_picture_text};
     use axum::body::Body;
     use axum::http::{Request, StatusCode};
     use base64::Engine as _;
@@ -604,6 +598,12 @@ mod picture_regression {
     use hmac::{Hmac, KeyInit, Mac};
     use jiff::Timestamp;
     use jiff_sqlx::ToSqlx;
+    use laftly_adapters::api::{AdapterError, FetchError, IdempotencyKey, LocalStorage};
+    use laftly_core::api::{Claimed, Environment, HandlerError, ManualClock};
+    use laftly_intake::api::rules::{SAFETY_TEMPLATE, Settings as IntakeSettings};
+    use laftly_intake::api::{PICTURE_TEXT_KIND, PictureKeys, PictureSource, run_picture_text_at};
+    use laftly_privacy::api::{NewContact, PhotoError, PhotoSeal, PictureText, PictureTextMedia};
+    use laftly_privacy::api::{store_contact, take_picture_text};
     use secrecy::SecretString;
     use serde_json::Value;
     use sha1::Sha1;

@@ -16,11 +16,11 @@
 //! A homeowner's quote update goes by email instead of, or beside, the text when she chose it
 //! (TXT-018, `update_emails`), routed in the one insert both enqueues share (D-5585).
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
 use laftly_privacy::api::{
     Field, IndexPurpose, Purpose, Reader, Vault, VaultError, normalize_phone, read_contact,
 };
-use jiff::{SignedDuration, Timestamp};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};

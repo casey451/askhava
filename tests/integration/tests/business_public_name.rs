@@ -8,9 +8,9 @@
 //! alert naming the business ID only, however often it is read. A business with no stored name
 //! is left out with one alert; an unknown business is left out with none.
 
+use jiff::Timestamp;
 use laftly_businesses::api::{PUBLIC_NAME_ALERT, create, public_names, save_business_name};
 use laftly_integration::set_app_role;
-use jiff::Timestamp;
 use sqlx::types::Uuid;
 
 type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;

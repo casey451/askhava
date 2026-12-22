@@ -14,6 +14,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::sync::Mutex;
 
+use jiff::Timestamp;
 use laftly_adapters::api::{
     AdapterError, Charge, EvidenceState, IdempotencyKey, PaymentIntent, PaymentsAdapter,
 };
@@ -24,7 +25,6 @@ use laftly_payments::api::{
     mark_auto_submit, record_dispute, record_owner_submission, refund_failed, request_refund,
     run_dispute_submit, run_refund_retry,
 };
-use jiff::Timestamp;
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::PgPool;

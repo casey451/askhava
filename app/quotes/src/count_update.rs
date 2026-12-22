@@ -11,9 +11,9 @@
 //! (the dedupe key). The handler that applies TXT-017's 3-hour gap and sends the text is T583's;
 //! until then the kind is listed in `tests/task_kinds_deferred.json`.
 
+use jiff::Timestamp;
 use laftly_core::api::{NewTask, enqueue};
 use laftly_jobs::api::JobStatus;
-use jiff::Timestamp;
 use serde_json::json;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

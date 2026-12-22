@@ -8,14 +8,14 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use jiff::civil::date;
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{AdapterError, LicenseSource};
 use laftly_integration::set_app_role;
 use laftly_licensing::api::{
     Freshness, LookupOutcome, check_license, check_license_at, import_roc_list, lookup_at_pick,
     roc_check_allows_card,
 };
-use jiff::civil::date;
-use jiff::{SignedDuration, Timestamp};
 use sqlx::PgPool;
 use sqlx::pool::PoolConnection;
 use sqlx::types::Uuid;

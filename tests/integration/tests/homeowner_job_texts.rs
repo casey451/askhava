@@ -6,6 +6,9 @@
 //! `jobs` queues its `jobs.homeowner_text` events the real way; each case runs
 //! `job_text_step` at a chosen instant and reads the outbox and the task queue.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{IdSecret, LinkToken, WorkerId, brand, claim, finish};
 use laftly_intake::api::rules::{Inbound, Settings};
 use laftly_intake::api::{
@@ -18,9 +21,6 @@ use laftly_jobs::api::{JobStatus, TEXT_KIND, TIMER_KIND, all_windows_ended, move
 use laftly_messaging::api::{RevokeChannel, suppress};
 use laftly_ops::api::Actor;
 use laftly_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use serde_json::Value;
 use sqlx::types::Uuid;

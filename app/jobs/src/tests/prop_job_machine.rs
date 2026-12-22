@@ -7,9 +7,9 @@
 //! exactly one history row and one audit row per applied change. The timer firing cases with a
 //! database are in `transitions.rs`; the per-status timer values are TD-JOB-03's (D-492).
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::Guarded;
 use laftly_ops::api::Actor;
-use jiff::{SignedDuration, Timestamp};
 use proptest::prelude::*;
 use proptest::strategy::ValueTree;
 use proptest::test_runner::TestRunner;

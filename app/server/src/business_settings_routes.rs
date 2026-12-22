@@ -20,6 +20,13 @@
 use std::net::IpAddr;
 use std::sync::Arc;
 
+use axum::Router;
+use axum::extract::{Extension, FromRef, Request, State};
+use axum::http::header::{CONTENT_DISPOSITION, CONTENT_TYPE};
+use axum::http::{HeaderValue, StatusCode};
+use axum::middleware::{Next, from_fn, from_fn_with_state};
+use axum::response::{Html, IntoResponse, Response};
+use axum::routing::{get, post};
 use laftly_adapters::api::PoolNumber;
 use laftly_businesses::api::{service_area, sign_in_lines};
 use laftly_core::api::{Clock, SystemClock};
@@ -31,13 +38,6 @@ use laftly_portals::api::{
     record_security_event, refuse_cross_site, security_event_client, service_area_settings_page,
     set_inbox_shared, signed_out,
 };
-use axum::Router;
-use axum::extract::{Extension, FromRef, Request, State};
-use axum::http::header::{CONTENT_DISPOSITION, CONTENT_TYPE};
-use axum::http::{HeaderValue, StatusCode};
-use axum::middleware::{Next, from_fn, from_fn_with_state};
-use axum::response::{Html, IntoResponse, Response};
-use axum::routing::{get, post};
 use secrecy::SecretString;
 use sqlx::PgPool;
 

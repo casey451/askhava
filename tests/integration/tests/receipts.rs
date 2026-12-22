@@ -6,6 +6,7 @@
 //! receipt is a Dashboard setting (payments brain section 13), so only the receipt's line saying it
 //! comes is checked here. All IDs, amounts and addresses are fake.
 
+use jiff::Timestamp;
 use laftly_core::api::{Claimed, MIGRATOR, brand};
 use laftly_messaging::api::{
     Audience, Language, MailboxKind, Notice, PostalAddress, RECEIPT_EMAIL_KIND, ReceiptSender,
@@ -17,7 +18,6 @@ use laftly_payments::api::{
 };
 use laftly_picks::api::{RECEIPT_NO_RECIPIENT_ALERT, run_receipt_notice};
 use laftly_portals::api::{Basis, WHY_CHARGED_ROUTE, WhyCharged, why_charged_page};
-use jiff::Timestamp;
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::PgPool;

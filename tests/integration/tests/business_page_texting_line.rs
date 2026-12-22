@@ -7,14 +7,14 @@
 //! number or a failed read shows the switch-off line. The switch goes on as T526's tests turn it:
 //! a fake allowed provider answer is filed first. Every ID, answer and number is fake.
 
+use axum::body::{Body, to_bytes};
+use axum::http::{Request, StatusCode};
 use laftly_catalog::api::load_embedded;
 use laftly_core::api::brand;
 use laftly_messaging::api::{
     Audience, BusinessEligibility, SendingNumber, file_business_eligibility, switch_on,
 };
 use laftly_site::api::{SitePages, page_routes};
-use axum::body::{Body, to_bytes};
-use axum::http::{Request, StatusCode};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;

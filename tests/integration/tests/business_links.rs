@@ -11,6 +11,9 @@
 //! Yelp search link are refused (D-3037). The guarded fetch
 //! itself is `adapters`' `ssrf_guard.rs` (TD-SEC-20); here a fake opener answers.
 
+use jiff::Timestamp;
+use jiff::civil::date;
+use jiff_sqlx::ToSqlx;
 use laftly_businesses::api::{
     BusinessNames, BusinessesError, LinkOpener, LinkRefusal, LinksError, NameRefusal, ReviewSite,
     business_names, check_links, create, on_site, review_links, save_business_name,
@@ -29,9 +32,6 @@ use laftly_quotes::api::{
     CardSource, DayPart, Format, Parts, Permit, Price, QuoteFacts, QuoteForm, QuoteRules, Spanish,
     TripFee, parse_quote, quote_card, submit_quote,
 };
-use jiff::Timestamp;
-use jiff::civil::date;
-use jiff_sqlx::ToSqlx;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 

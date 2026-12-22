@@ -8,9 +8,9 @@
 
 use std::collections::HashMap;
 
-use laftly_payments::api::Share;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_payments::api::Share;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 

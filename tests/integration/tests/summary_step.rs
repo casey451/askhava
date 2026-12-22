@@ -7,6 +7,7 @@
 //! approved-card check the card sender runs. The wait starts once the text is seen sent; each
 //! show is its own text and timer; SEND is audited as the homeowner, the auto-send as the system.
 
+use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::brand;
 use laftly_intake::api::rules::{Inbound, Settings};
 use laftly_intake::api::{
@@ -17,7 +18,6 @@ use laftly_intake::api::{
 };
 use laftly_jobs::api::job_number;
 use laftly_quotes::api::{CardParts, DEFAULT_MIN_WORDS, JobCard, Place, Timing, build_card};
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use serde_json::Value;
 use sqlx::types::Uuid;

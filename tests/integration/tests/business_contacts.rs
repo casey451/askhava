@@ -10,15 +10,15 @@
 //! readable and findable, a duplicate address skipped, its read still audited and counted, and
 //! reported. The module logs nothing, so no log line can hold a value. All data and keys are fake.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
 use laftly_integration::set_app_role;
 use laftly_privacy::api::{
     BusinessContactError, BusinessPurpose, Vault, email_index, forget_unused, mailbox_for,
     mailboxes_of, read_business_mailbox, read_staff_phone, rotate_business_batch,
     store_staff_phone,
 };
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::pool::PoolConnection;
 use sqlx::types::Uuid;

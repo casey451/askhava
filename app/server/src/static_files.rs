@@ -14,12 +14,12 @@
 
 use std::path::PathBuf;
 
-use laftly_core::api::{Environment, Settings};
 use axum::Router;
 use axum::extract::Request;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::Response;
+use laftly_core::api::{Environment, Settings};
 use tower_http::services::ServeDir;
 
 /// The image's folder of built files, `/srv/<internal name>/static`, one `<crate>/` folder each

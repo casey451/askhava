@@ -15,10 +15,10 @@
 //! registry. The words say "picked": the homeowner picks, the business accepts (`docs/voice.md`).
 
 use askama::Template;
+use jiff::Timestamp;
 use laftly_adapters::api::IdempotencyKey;
 use laftly_core::api::brand;
 use laftly_privacy::api::Vault;
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

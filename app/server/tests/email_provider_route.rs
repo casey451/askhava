@@ -9,14 +9,6 @@
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use laftly_businesses::api::{Acting, Roles, add_member, add_owner, create};
-use laftly_core::api::{MIGRATOR, Settings};
-use laftly_messaging::api::DailyLimit;
-use laftly_portals::api::admit_sign_in_link;
-use laftly_privacy::api::{Vault, mailbox_for};
-use laftly_server::business_signin::ServedSignIn;
-use laftly_server::email_provider::email_provider;
-use laftly_server::{RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::{ConnectInfo, State};
@@ -25,6 +17,14 @@ use axum::routing::post;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
+use laftly_businesses::api::{Acting, Roles, add_member, add_owner, create};
+use laftly_core::api::{MIGRATOR, Settings};
+use laftly_messaging::api::DailyLimit;
+use laftly_portals::api::admit_sign_in_link;
+use laftly_privacy::api::{Vault, mailbox_for};
+use laftly_server::business_signin::ServedSignIn;
+use laftly_server::email_provider::email_provider;
+use laftly_server::{RouterParts, build_router};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use tower::ServiceExt;
@@ -277,10 +277,7 @@ fn a_missing_key_stops_test_and_live_and_the_limits_default() {
         let pairs = pairs(env, &[]);
         let settings = Settings::from_pairs(pairs.clone()).expect("fake settings");
         let error = email_provider(&settings, pairs).err().expect("refused");
-        assert!(
-            error.to_string().contains("LAFTLY_RESEND_API_KEY"),
-            "{env}"
-        );
+        assert!(error.to_string().contains("LAFTLY_RESEND_API_KEY"), "{env}");
     }
     let pairs = pairs("test", &[("LAFTLY_RESEND_API_KEY", API_KEY)]);
     let settings = Settings::from_pairs(pairs.clone()).expect("fake settings");

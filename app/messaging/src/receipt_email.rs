@@ -12,9 +12,9 @@
 use std::sync::Arc;
 
 use askama::Template;
+use jiff::Timestamp;
 use laftly_adapters::api::IdempotencyKey;
 use laftly_core::api::{Claimed, HandlerError};
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;

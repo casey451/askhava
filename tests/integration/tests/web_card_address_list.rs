@@ -1,4 +1,8 @@
 //! T875, INT-027, INT-041, INT-043, INT-038, TXT-031. Fake data only.
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use jiff::civil::date;
 use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
     set_job_types, set_towns, welcome_sent,
@@ -20,10 +24,6 @@ use laftly_messaging::api::Language;
 use laftly_ops::api::Actor;
 use laftly_privacy::api::Vault;
 use laftly_quotes::api::{CardParts, Place, stored_card};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
-use jiff::civil::date;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

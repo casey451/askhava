@@ -18,6 +18,9 @@ use laftly_core::api::{
     Claimed, Clock, Lease, ManualClock, Outcome, Registry, WorkerId, claim, fail,
 };
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
 use laftly_integration::{is_permission_denied, set_app_role};
 use laftly_messaging::api::{
     Audience, BUSINESS_OPTOUT_ALERT, CONSENT_KEEP_YEARS, HOMEOWNER_OPTOUT_ALERT,
@@ -25,9 +28,6 @@ use laftly_messaging::api::{
     cut_bodies, register_optout_rate_check, schedule_optout_rate_check, weekly_optout_rates,
 };
 use laftly_privacy::api::{IndexPurpose, Vault, normalize_phone};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
