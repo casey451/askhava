@@ -95,6 +95,18 @@ impl AccountStatus {
         }
     }
 
+    /// Whether the sign-up is still `Pending`, so the same form posted again may go on with it
+    /// (BIZ-001, L-3318).
+    #[must_use]
+    pub const fn sign_up_open(self) -> bool {
+        match self {
+            Self::Pending => true,
+            Self::NeedsReview | Self::Active | Self::Paused | Self::Waitlist | Self::Removed => {
+                false
+            }
+        }
+    }
+
     /// Whether an identity code may be sent or checked in this status (BIZ-002, D-1703): only a
     /// sign-up still waiting, `Pending` or `NeedsReview` (Casey's approval needs the code too).
     #[must_use]

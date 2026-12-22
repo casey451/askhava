@@ -188,6 +188,16 @@ impl AttemptStatus {
         }
     }
 
+    /// True when Stripe's answer says money was sent or the bank must approve it, so the answer
+    /// stands even if storing it failed (FEE-037, L-3202).
+    #[must_use]
+    pub const fn sent_or_waiting(self) -> bool {
+        match self {
+            Self::Succeeded | Self::Processing | Self::NeedsAction => true,
+            Self::Sent | Self::Declined | Self::Unreachable => false,
+        }
+    }
+
     /// True for a paid attempt.
     #[must_use]
     pub const fn paid(self) -> bool {

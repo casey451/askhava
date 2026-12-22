@@ -2127,9 +2127,7 @@ fn stripes_answer(
 ) -> Result<ChargeOutcome, ChargeError> {
     let answered = answered.map(|(status, intent)| (AttemptStatus::from_intent(&status), intent));
     match (paid, answered) {
-        (Err(ChargeError::Database), Some((status, intent)))
-            if ["succeeded", "processing", "needs_action"].contains(&status.code()) =>
-        {
+        (Err(ChargeError::Database), Some((status, intent))) if status.sent_or_waiting() => {
             tracing::warn!("confirm press answered; storing Stripe's answer failed");
             Ok(status.outcome(None, &intent))
         }
@@ -2551,8 +2549,8 @@ mod tests {
     /// for money sent or waiting for the bank.
     #[test]
     fn l3202_only_a_failure_after_stripe_takes_stripes_answer() {
-        let after = |status: &str| {
-            let answered = Some((status.to_owned(), "pi_FakeL3202".to_owned()));
+        let after = |stripe: &str| {
+            let answered = Some((stripe.to_owned(), "pi_FakeL3202".to_owned()));
             stripes_answer(Err(ChargeError::Database), answered)
         };
         let paid = ChargeOutcome::Succeeded("pi_FakeL3202".to_owned());

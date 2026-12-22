@@ -105,7 +105,7 @@ pub async fn same_pending_signup(
     (name, trade_name, city_license): (&str, Option<&str>, Option<&str>),
 ) -> Result<bool, BusinessesError> {
     match models::read(conn, business).await {
-        Ok(found) if found.status.code() == "pending" => {}
+        Ok(found) if found.status.sign_up_open() => {}
         Ok(_) | Err(BusinessesError::UnknownBusiness) => return Ok(false),
         Err(error) => return Err(error),
     }
