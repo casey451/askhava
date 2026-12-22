@@ -1,6 +1,6 @@
 # Ask Hava build status
 
-Updated 2026-12-22T16:43:37Z by runner 10a1efc58514 (manual).
+Updated 2026-12-22T17:07:45Z by runner 4fe1ecd3cf01 (manual).
 
 **Idle since 15:54Z; 901 of 1006 done; week 77% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-22T16:43:37Z by runner 10a1efc58514 (manual).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 15:54Z (no task in progress)
 - **Week:** 77% used, 40.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 16:01Z, 41 min before this update
+- **Last run:** 16:47Z, 20 min before this update
 - **Keeper:** last ran 14:50Z, next wake 15:10Z
 
 ## Needs attention
@@ -27,31 +27,31 @@ Updated 2026-12-22T16:43:37Z by runner 10a1efc58514 (manual).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 488 of 736 (66.3%) · partial 243 · unstarted 5
+**Requirements verified:** 429 of 736 (58.3%) · partial 302 · unstarted 5
 **Tasks merged (throughput only):** 901 of 1006
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 32 | 3 | 0 | 35 |
-| ai | 15 | 13 | 1 | 29 |
-| businesses | 37 | 20 | 1 | 58 |
-| calls | 19 | 6 | 0 | 25 |
-| consent | 28 | 7 | 0 | 35 |
-| fees | 23 | 29 | 0 | 52 |
-| intake | 23 | 21 | 0 | 44 |
-| job-cards | 17 | 7 | 0 | 24 |
-| licensing | 24 | 24 | 0 | 48 |
-| lifecycle | 27 | 1 | 0 | 28 |
-| messaging | 32 | 13 | 0 | 45 |
-| ops-recovery | 32 | 21 | 1 | 54 |
-| privacy | 10 | 21 | 0 | 31 |
+| accessibility | 27 | 8 | 0 | 35 |
+| ai | 14 | 14 | 1 | 29 |
+| businesses | 34 | 23 | 1 | 58 |
+| calls | 13 | 12 | 0 | 25 |
+| consent | 24 | 11 | 0 | 35 |
+| fees | 21 | 31 | 0 | 52 |
+| intake | 11 | 33 | 0 | 44 |
+| job-cards | 16 | 8 | 0 | 24 |
+| licensing | 23 | 25 | 0 | 48 |
+| lifecycle | 26 | 2 | 0 | 28 |
+| messaging | 25 | 20 | 0 | 45 |
+| ops-recovery | 31 | 22 | 1 | 54 |
+| privacy | 7 | 24 | 0 | 31 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 32 | 24 | 0 | 56 |
+| quotes-pick | 27 | 29 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 27 | 26 | 2 | 55 |
+| security | 23 | 30 | 2 | 55 |
 | terms | 35 | 0 | 0 | 35 |
-| website | 30 | 0 | 0 | 30 |
-| wording | 30 | 2 | 0 | 32 |
+| website | 28 | 2 | 0 | 30 |
+| wording | 29 | 3 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
