@@ -48,8 +48,9 @@ pub(crate) async fn follow_moved(
         return response;
     }
     match live_link(&links, old, &jar).await {
-        Some(token) => Redirect::to(&format!("/q/{}", token.as_str())).into_response(),
-        None => response,
+        Ok(Some(token)) => Redirect::to(&format!("/q/{}", token.as_str())).into_response(),
+        Ok(None) => response,
+        Err(status) => status.into_response(),
     }
 }
 
@@ -59,17 +60,23 @@ fn dead_token(path: &str) -> Option<LinkToken> {
     LinkToken::parse(raw).ok()
 }
 
-/// The live link made for the browser of `jar`; a failed read is logged once and keeps the 404.
+/// The live link made for the browser of `jar`. A failed read is not "no link": it is logged and
+/// answered as the quote page answers one of its own, so she can try again (D-7412).
 async fn live_link(
     links: &MovedLinks,
     old: Option<LinkToken>,
     jar: &CookieJar,
-) -> Option<LinkToken> {
-    let (secret, old, csrf) = (links.secret.as_ref()?, old?, csrf_token(jar)?);
-    let mut db = links.pool.acquire().await.ok()?;
+) -> Result<Option<LinkToken>, StatusCode> {
+    let (Some(secret), Some(old), Some(csrf)) = (links.secret.as_ref(), old, csrf_token(jar))
+    else {
+        return Ok(None);
+    };
+    let failed = |err: &dyn std::fmt::Display| {
+        tracing::warn!(error = %err, "replaced quote link not followed");
+        StatusCode::INTERNAL_SERVER_ERROR
+    };
+    let mut db = links.pool.acquire().await.map_err(|err| failed(&err))?;
     moved_to(&mut db, secret, &old, &browser(&csrf))
         .await
-        .inspect_err(|err| tracing::warn!(error = %err, "replaced quote link not followed"))
-        .ok()
-        .flatten()
+        .map_err(|err| failed(&err))
 }

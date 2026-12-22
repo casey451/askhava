@@ -480,6 +480,22 @@ async fn a_quote_update_meanwhile_never_stops_her_correction(pool: PgPool) {
     assert_eq!(resolve(&mut db, &old).await, Ok(None));
 }
 
+/// D-7412, D-7605: when the read for her new link fails, she gets the page's error, which she can
+/// try again, never "not found" as if there were no link.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_failed_read_of_her_new_link_is_an_error_not_a_404(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (_, _, old) = open_job(&mut db).await;
+    let her = Browser::new(&pool, &old).await;
+    her.choose(&pool, &old, WRONG).await;
+    her.choose(&pool, &old, RIGHT).await;
+    sqlx::query!("ALTER TABLE jobs.quote_token RENAME COLUMN issued_to TO gone")
+        .execute(&mut *db)
+        .await
+        .expect("break the read");
+    assert_eq!(her.get(&pool, &path(&old)).await.status, 500);
+}
+
 /// SEC-037: a revoke waits for a message in flight and shuts off the token it made, whether it
 /// replaced one or was the job's first.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
