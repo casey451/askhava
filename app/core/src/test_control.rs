@@ -15,17 +15,13 @@
 //! read the same "now" (D-740). Delivered messages are read from the Twilio
 //! stand-in's own sent log (`GET .../Messages.json`, T167), never from the
 //! `messaging` tables, so a test sees what the carrier received (D-491).
-//!
-//! An advance waits for a quiet worker ([`TestControl::router_for`]): a jump past a running
-//! handler's lease cancels it mid-send, which no real clock does, and leaves its message `unknown`.
 //! `GET /__test/perf/db` answers the process's database metrics snapshot, numbers only
 //! (statements, acquire waits and buckets, pool size), for the route benchmark and the war games
 //! (D-3292, D-3298).
 
 use std::sync::Arc;
 
-use axum::{Extension, Router};
-use sqlx::PgPool;
+use axum::Router;
 use thiserror::Error;
 
 use crate::clock::Clock;
@@ -81,10 +77,10 @@ impl TestControl {
     }
 
     /// [`TestControl::router`] over the queue in `pool`: a clock advance waits until no task is
-    /// running, so it never cancels a handler mid-send (SEC-035, JOB-006); empty in the release
-    /// build.
-    pub fn router_for(&self, pool: PgPool) -> Router {
-        self.router().layer(Extension(pool))
+    /// running (SEC-035, JOB-006, D-7585). A jump past a handler's lease would cancel it mid-send,
+    /// which no real clock does, and leave its message `unknown`. Empty in the release build.
+    pub fn router_for(&self, pool: sqlx::PgPool) -> Router {
+        self.router().layer(axum::Extension(pool))
     }
 
     /// The clock every process must read "now" from, so an advance moves timers too.
