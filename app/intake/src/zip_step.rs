@@ -60,6 +60,9 @@ const ZIP_ASKS: &str = "zip";
 /// and an out-of-area close writes no demand row, so this code is checked and never stored.
 const NO_TOWN: &str = "out_of_area";
 
+/// How many digits a ZIP has (INT-049).
+const ZIP_DIGITS: usize = 5;
+
 /// Where a ZIP lies (INT-048, INT-049).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ZipPlace {
@@ -99,6 +102,74 @@ pub fn read_zip(words: &str) -> Option<&str> {
         .filter(|run| run.len() == 5);
     let first = found.next()?;
     found.all(|other| other == first).then_some(first)
+}
+
+/// INT-049, AI-028: `words` with no ZIP, on the scrubber's normalized copy (`unify_text`, so
+/// full-width digits read as digits). A word holding a run of exactly five digits goes whole
+/// ("86403-1234", "AZ86403", a model number too), and so do digit words in a row that make
+/// exactly five digits ("86 403", "8 6 4 0 3"). A price with a dollar sign stays ("$12500",
+/// "$ 12500"); a bare five-digit amount goes, since it cannot be told from a ZIP. Not caught: a ZIP
+/// in words, one joined by dashes or dots inside ("86-403"), or a spaced one beside another
+/// number ("86 403 3 rooms"). Call it on scrubbed words only: the scrubber needs the house number
+/// this cuts (`order::without_zip`, D-7601).
+#[must_use]
+pub(crate) fn strip_zip(words: &str) -> String {
+    let text = askhava_core::api::unify_text(words);
+    let tokens: Vec<&str> = text.split_whitespace().collect();
+    let priced = |i: usize| i > 0 && tokens[i - 1].ends_with('$');
+    let mut cut: Vec<bool> = (0..tokens.len())
+        .map(|i| holds_zip(tokens[i], priced(i)))
+        .collect();
+    let mut start = 0;
+    while start < tokens.len() {
+        let (len, digits) = digit_group(&tokens[start..]);
+        if digits == ZIP_DIGITS && !priced(start) {
+            cut[start..start + len].fill(true);
+        }
+        start += len.max(1);
+    }
+    let kept = tokens.iter().zip(cut).filter(|(_, gone)| !gone);
+    kept.map(|(token, _)| *token).collect::<Vec<_>>().join(" ")
+}
+
+/// Whether `token` holds a run of exactly five digits that no dollar sign makes a price; `priced`
+/// when the word before it ends in one.
+fn holds_zip(token: &str, priced: bool) -> bool {
+    let mut dollar = priced;
+    let mut rest = token;
+    while !rest.is_empty() {
+        let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
+        if digits == ZIP_DIGITS && !dollar {
+            return true;
+        }
+        let after = &rest[digits..];
+        let next = after
+            .find(|c: char| c.is_ascii_digit())
+            .unwrap_or(after.len());
+        dollar = after[..next].ends_with('$');
+        rest = &after[next..];
+    }
+    false
+}
+
+/// The words at the start of `tokens` that are each fewer than five digits and nothing else but
+/// punctuation around the group ("(86 403)."): how many, and their digits in all.
+fn digit_group(tokens: &[&str]) -> (usize, usize) {
+    let (mut len, mut digits) = (0, 0);
+    for token in tokens {
+        let open = token.trim_start_matches(|c: char| c.is_ascii_punctuation() && c != '$');
+        let core = open.trim_end_matches(|c: char| c.is_ascii_punctuation());
+        let small = (1..ZIP_DIGITS).contains(&core.len());
+        let plain = small && core.bytes().all(|b| b.is_ascii_digit());
+        if !plain || (len > 0 && open.len() < token.len()) {
+            break;
+        }
+        (len, digits) = (len + 1, digits + core.len());
+        if core.len() < open.len() {
+            break;
+        }
+    }
+    (len, digits)
 }
 
 /// INT-048, INT-049, INT-022: where `zip` lies in the compiled-in markets and centroid table.

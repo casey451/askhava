@@ -3,8 +3,9 @@
 //! The dispatcher (`order_dispatch`) runs inside the webhook's transaction, so it never awaits the
 //! AI. The inbound route wraps its transaction in [`handing_off`]; when a text reaches the step
 //! that reads the request (step 5's trade answer, the only step that makes an AI call as the
-//! code stands), [`hand_off`] writes an `ai_turn.<inbox>` marker (`waiting`), holds her scrubbed
-//! words under the inbox ID (`quotes.job_description`, purged at every turn, taken or not) and queues one
+//! code stands), [`hand_off`] writes an `ai_turn.<inbox>` marker (`waiting`), holds the scrubbed
+//! text to read under the inbox ID (`quotes.job_description`, purged at every turn, taken or not;
+//! her description and this reply, never a ZIP, INT-049, D-7601) and queues one
 //! [`AI_TURN_KIND`] backstop task for [`BACKSTOP_AFTER`] later, all in that transaction, and sends
 //! nothing. After the commit the route runs [`run_ai_turn`]: the reading through
 //! `service::read_message` (no connection held while the AI answers, AI-029; no call before the
@@ -41,7 +42,7 @@ use askhava_core::api::{
     Claimed, Environment, HandlerError, NewTask, Registry, enqueue as enqueue_task,
 };
 use askhava_messaging::api::{listing_key, still_unlisted};
-use askhava_privacy::api::{CommonWords, Known, NameMemory, Vault, phone_digests, scrub};
+use askhava_privacy::api::{CommonWords, Known, NameMemory, REMOVED, Vault, phone_digests, scrub};
 use askhava_quotes::api::{description, purge_job_text};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
@@ -242,14 +243,21 @@ pub(crate) fn read_pick() -> Option<AiPick> {
     .unwrap_or_default()
 }
 
+/// Whether `text` holds a letter once the scrubber's [`REMOVED`] marks are taken out.
+pub(crate) fn has_letter(text: &str) -> bool {
+    text.replace(REMOVED, " ").chars().any(char::is_alphabetic)
+}
+
 fn marker(message: Uuid) -> String {
     format!("{MARKER}{}", message.simple())
 }
 
 /// AI-029, PRIV-008, R11: inside [`handing_off`] (text, `session` `None`) or
 /// [`page_handing_off`] (page, `session` the chat session), hands `msg`'s reading step off as the
-/// module comment says and returns `true`; elsewhere, or in the other sink's scope, returns
-/// `false` and writes nothing.
+/// module comment says and returns `true`; elsewhere, in the other sink's scope, or when `text`
+/// has nothing to read (no letter outside the scrubber's mark), returns `false` and writes nothing.
+/// `text` is all the AI is given and what the step then reads as her words; the caller cuts any
+/// ZIP from it (`order::without_zip`; INT-049, AI-028, D-7601).
 ///
 /// # Errors
 ///
@@ -257,24 +265,18 @@ fn marker(message: Uuid) -> String {
 pub(crate) async fn hand_off(
     tx: &mut PgConnection,
     msg: &TextIn<'_>,
-    conversation: Uuid,
-    session: Option<Uuid>,
+    (conversation, session): (Uuid, Option<Uuid>),
+    text: &str,
 ) -> Result<bool, IntakeError> {
-    if !TURN
+    let ours = TURN
         .try_with(|t| matches!(t, Turn::Hand(_, page) if *page == session.is_some()))
-        .unwrap_or(false)
-    {
+        .unwrap_or(false);
+    if !ours || !has_letter(text) {
         return Ok(false);
     }
     let (message, at) = (msg.inbox_id, msg.received_at);
     models::insert_plain(tx, conversation, (&marker(message), WAITING), at).await?;
-    keep_words(
-        tx,
-        (conversation, message),
-        message,
-        (msg.inbound.words, at),
-    )
-    .await?;
+    keep_words(tx, (conversation, message), message, (text, at)).await?;
     let hand = HandOff {
         conversation,
         message,
@@ -486,7 +488,8 @@ async fn apply(
 }
 
 impl HandOff {
-    /// The handed-off message as the step reads it: her held `words`, no keyword flags.
+    /// The handed-off message as the step reads it: the held `words` (her description and this
+    /// reply), no keyword flags.
     fn message_in<'w>(&self, words: &'w str) -> TextIn<'w> {
         TextIn {
             inbox_id: self.message,

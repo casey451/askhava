@@ -836,7 +836,9 @@ pub(crate) async fn request_jobs(
 }
 
 /// Closes request `conversation` at `at` and drops its job links (INT-038); `false` if it was
-/// already closed. Its `intake.request_job` rows stay (D-4748).
+/// already closed. Its `intake.request_job` rows stay (D-4748). PRIV-008, D-7601: a request
+/// that opened no job also loses the words held for one under its own ID (`order_dispatch`); once
+/// a job opened, the hold is already its kept words, which stay with the job.
 pub(crate) async fn close_request(
     db: &mut PgConnection,
     conversation: Uuid,
@@ -855,9 +857,14 @@ pub(crate) async fn close_request(
         "DELETE FROM intake.intake_answer WHERE conversation_id = $1 AND question_id LIKE 'job.%'",
         conversation
     )
-    .execute(db)
+    .execute(&mut *db)
     .await
     .map_err(|_| IntakeError::Database)?;
+    if request_jobs(db, conversation).await?.is_empty() {
+        askhava_quotes::api::purge_job_text(db, conversation)
+            .await
+            .map_err(|_| IntakeError::Quotes)?;
+    }
     Ok(done.rows_affected() > 0)
 }
 

@@ -530,6 +530,10 @@ async fn td_ai_25_a_verified_turn_reads_once_and_shows_the_next_question(pool: P
     for part in SENTINELS {
         assert!(!bodies.contains(part), "{part} reached the AI (AI-004)");
     }
+    assert!(
+        !bodies.contains("86403"),
+        "the ZIP reached the AI (INT-049)"
+    );
     k.say_as(id, ZIP_TURN).await;
     assert_eq!(k.relay.calls(), 1, "no second call for the same message ID");
     assert_eq!((k.count(HANDYMAN).await, k.count(TAKEN).await), (1, 1));

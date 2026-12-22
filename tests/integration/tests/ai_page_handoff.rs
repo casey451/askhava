@@ -455,6 +455,7 @@ async fn a_page_hand_off_is_read_and_applied_once(pool: PgPool) {
         for part in SENTINELS {
             assert!(!body.contains(part), "{part} reached the AI (AI-004)");
         }
+        assert!(!body.contains("86403"), "the ZIP reached the AI (INT-049)");
     }
     let replies = p.apply(&hand, pick.clone()).await.expect("applied");
     assert!(!replies.is_empty(), "the next step shows");

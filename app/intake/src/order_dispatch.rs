@@ -84,6 +84,13 @@
 //! scrubbed words held under the request's own ID until the ZIP's turn keeps them for its job
 //! ([`keep_held_words`], D-5400).
 //!
+//! What the AI reads at step 5 (D-7601; INT-049, AI-028): a first text of more than two words
+//! naming no keyword trade is held the same way, any ZIP cut ([`read_first`]). The hand-off holds
+//! that description and the reply's words less any ZIP ([`named_trade`]), so a bare ZIP with
+//! nothing held makes no call. The hold becomes the job's kept words when the trade answer opens
+//! the job (LIC-017 reads them), and `models::close_request` deletes the hold
+//! of a request that opened no job.
+//!
 //! A ZIP reply, a trade answer, a "Which fits best?" reply, ALSO or SPLIT is never kept as words
 //! (INT-049). No words or ZIP are logged.
 
@@ -120,7 +127,7 @@ use crate::matching::{
 use crate::models::{self, IntakeError, Warned};
 use crate::order::{
     BankTurn, CardIn, NEEDED_BY, TRADE_QUESTION_TEMPLATE, answer_day, bank_turn, choose_with_card,
-    keep_words, show_built_card, spanish_line,
+    keep_words, show_built_card, spanish_line, without_zip,
 };
 use crate::photos::{PhotoJob, confirmed_photos, photo_steps, picture_request};
 use crate::question_bank::starts_now;
@@ -741,7 +748,9 @@ async fn page_zip_again(
     sink.body(tx, request, template, &body).await
 }
 
-/// Shared first-message trade reading and description persistence.
+/// Shared first-message trade reading and description persistence. A text of more than two words
+/// that names no trade is held under the request's own ID with any ZIP cut, for step 5's reading
+/// (INT-007, INT-049, PRIV-008, D-7601).
 async fn read_first(
     tx: &mut PgConnection,
     (msg, conversation): (&TextIn<'_>, Uuid),
@@ -762,6 +771,11 @@ async fn read_first(
         keep_words(tx, (conversation, job), msg.inbox_id, (words, at)).await?;
     } else if !trades.is_empty() {
         keep_words(tx, (conversation, conversation), msg.inbox_id, (words, at)).await?;
+    } else {
+        let held = without_zip(words);
+        if opens_job(&held, false) {
+            keep_words(tx, (conversation, conversation), msg.inbox_id, (&held, at)).await?;
+        }
     }
     Ok(())
 }
@@ -1762,7 +1776,7 @@ async fn zip_answer<S: Seam>(
 /// request's own first job and its first `trade_reading` trade; a short first text that read a
 /// trade but opened no job opens it now, keyed with her new property, its held words kept as the
 /// job's ([`keep_held_words`], D-5400); with no trade read, this reply is read as the trade answer
-/// ([`trade_answer`]), else `trade_ask` is asked ([`ask_trade`]). "Which fits best?" comes first
+/// ([`named_trade`]), else `trade_ask` is asked ([`ask_trade`]). "Which fits best?" comes first
 /// when the candidates call for it ([`fit_turn`]); then the coverage is told, and an ALSO second
 /// job's right after it ([`tell_also`], D-4441); empty when nothing went.
 async fn trade_check<S: Seam>(
@@ -1785,15 +1799,14 @@ async fn trade_check<S: Seam>(
                 keep_held_words(tx, (conversation, job), at).await?,
             )
         }
-        (None, _)
-            if crate::ai_turn::hand_off(tx, msg, conversation, sink.page_session()).await? =>
-        {
-            return Ok(Vec::new());
+        (None, _) => {
+            let ids = (place.homeowner, conversation);
+            match named_trade(tx, msg, ids, sink.page_session()).await? {
+                Named::HandedOff => return Ok(Vec::new()),
+                Named::Trade(trade, job, words) => (trade, job, words),
+                Named::Nothing => return ask_trade(tx, sink, (msg, conversation), settings).await,
+            }
         }
-        (None, _) => match trade_answer(tx, msg, (place.homeowner, conversation)).await? {
-            Some((trade, job)) => (trade, job, msg.inbound.words.to_owned()),
-            None => return ask_trade(tx, sink, (msg, conversation), settings).await,
-        },
     };
     let request = (msg, conversation);
     let pairs = if waits(tx, conversation, &trade).await? {
@@ -2574,8 +2587,8 @@ async fn final_pairs(
     Ok(rebuilt(trade, &pairs).job_types)
 }
 
-/// D-5400, PRIV-008, INT-007: on the ZIP's turn that opens a short first text's `job`, keeps the
-/// scrubbed words [`first_text`] held under the request's own ID as the job's description, keyed
+/// D-5400, D-7601, PRIV-008, INT-007: on the turn that opens the request's first `job`, keeps the
+/// scrubbed words [`read_first`] held under the request's own ID as the job's description, keyed
 /// with the request's first message (scrubbed again, as `order::keep_words` always does), and
 /// deletes the held row, in the same transaction. Returns the words; empty when none were held.
 async fn keep_held_words(
@@ -2599,6 +2612,52 @@ async fn keep_held_words(
         .await
         .map_err(|_| IntakeError::Quotes)?;
     Ok(held)
+}
+
+/// What step 5's reading of a request with no trade came to ([`named_trade`]).
+enum Named {
+    /// The AI turn takes the step after the commit (AI-029).
+    HandedOff,
+    /// The trade, its new job and the words the coverage step reads.
+    Trade(String, Uuid, String),
+    /// No trade was named.
+    Nothing,
+}
+
+/// AI-029, AI-028, INT-049, LIC-017, PRIV-008 (D-5178, D-7601): step 5 with no trade read. The AI
+/// turn gets her held description and this reply, each with any ZIP cut; else the reply is read as
+/// the trade answer ([`trade_answer`]). When that opens the job, the held description becomes the
+/// job's kept words and the coverage step reads it with the reply, which is still never kept.
+async fn named_trade(
+    tx: &mut PgConnection,
+    msg: &TextIn<'_>,
+    (homeowner, conversation): (Uuid, Uuid),
+    session: Option<Uuid>,
+) -> Result<Named, IntakeError> {
+    let held = kept_words(tx, conversation).await?;
+    let text = step_words(&without_zip(&held), &without_zip(msg.inbound.words));
+    if crate::ai_turn::hand_off(tx, msg, (conversation, session), &text).await? {
+        return Ok(Named::HandedOff);
+    }
+    let Some((trade, job)) = trade_answer(tx, msg, (homeowner, conversation)).await? else {
+        return Ok(Named::Nothing);
+    };
+    let held = keep_held_words(tx, (conversation, job), msg.received_at).await?;
+    let words = step_words(&held, msg.inbound.words);
+    Ok(Named::Trade(trade, job, words))
+}
+
+/// D-7601: her `held` description and this turn's `reply` as one text: the reply alone when nothing
+/// is held or it already holds the description (the AI turn's text does), the description alone
+/// when the reply has no letter (a bare ZIP).
+fn step_words(held: &str, reply: &str) -> String {
+    if held.is_empty() || reply.contains(held) {
+        reply.to_owned()
+    } else if crate::ai_turn::has_letter(reply) {
+        format!("{held} {reply}")
+    } else {
+        held.to_owned()
+    }
 }
 
 /// INT-016, INT-043, INT-009, D-4441: her reply read as the trade answer; its first keyword trade
@@ -3566,7 +3625,7 @@ mod tests {
     use sqlx::types::Uuid;
 
     use super::hold_911;
-    use super::{decode_pairs, replace_pairs, stored_pairs};
+    use super::{decode_pairs, replace_pairs, step_words, stored_pairs};
 
     thread_local! {
         /// Catalog label reads made by [`super::catalog_labels`] on this test thread (L-1786).
@@ -3583,6 +3642,30 @@ mod tests {
         CATALOG_LABEL_READS.with(|n| n.set(0));
         let got = decode_pairs(db, pair_rows(rows)).await.expect("decode");
         (got, CATALOG_LABEL_READS.with(std::cell::Cell::get))
+    }
+
+    /// TD-INT-22 (INT-049, AI-028, LIC-017, D-7601): her held description and this turn's reply as
+    /// one text, neither twice; a reply with no letter outside the scrubber's mark adds nothing.
+    #[test]
+    fn td_int_22_her_description_and_reply_are_one_text() {
+        for (held, reply, text) in [
+            ("", "movers", "movers"),
+            ("", "", ""),
+            ("bees in the wall", "", "bees in the wall"),
+            ("bees in the wall", "2 [removed]", "bees in the wall"),
+            (
+                "bees in the wall",
+                "a big nest",
+                "bees in the wall a big nest",
+            ),
+            (
+                "bees in the wall",
+                "bees in the wall a nest",
+                "bees in the wall a nest",
+            ),
+        ] {
+            assert_eq!(step_words(held, reply), text, "{held} + {reply}");
+        }
     }
 
     /// L-1786, D-4618: catalog-only fallback labels decode in stored order, licensed-only labels
