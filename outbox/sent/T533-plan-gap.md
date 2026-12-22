@@ -2,11 +2,12 @@
 id: T533-plan-gap
 title: T533: plan gap reported, blocked for a plan fix
 kind: blocked
+dispatched: 2026-12-22
 ---
 T533's worker reported that only a plan change can unblock it; the task is BLOCKED and is not retried on its unchanged prompt.
 
-PLAN GAP: outside ownership: tests/e2e/j1_full.ts, tests/e2e/j2_full.ts. j2_full.ts:533 PICKED requires the /webhooks/twilio/sms route in captureStage (j2.pay :265), which web-and-email J2 never posts; j1_full.ts:715 webMarker needs private proofState trace (:91-100) only postForm sends, so j1.pay capturePreRelease fails on the web channel. Smallest plan change: j1_full.ts exports its trace or accepts a web marker; j2_full.ts captureStage accepts the keyed-web activity marker. Reviewer confirmed (head d13e1899ac7364da56046cb84d875c929aabbddf). Also unresolved: axe incomplete at 320px on /request, and request sent before SEND after email-updates answer (unconfirmed whether app or spec is wrong).
+PLAN GAP: outside ownership: tests/e2e/journey_proof.ts. proveJourney (journey_proof.ts:226-229, T955) demands a preRelease webLog capture for every surface, but the keyed-web log is 0 bytes in web-and-email journeys (D-6923 narrows it); J1 stops at "journey proof: missing webLog capture". Reviewer (head 747645058d91294702102845e96d88007093c1bc) confirmed this half. Licensing half (license_check.checked_at uses clock_timestamp(), migration 0050:55; service.rs:310-317, :353; confirm.rs:164 freshness by app clock, J2 Confirm refused after J1 moves the clock ~28h) is NOT confirmed as outside ownership: reviewer suggests running J2 before J1 in the owned spec (J1 seedHvac stamps checks with the app clock, j1_full.ts:239,268) and dropping freshRoc's long jump; unproven.
 
-This attempt's work is kept on `claude/wip/T533-a2` at `d13e1899ac7364da56046cb84d875c929aabbddf`; a `--plan-fix` requeue offers it to the next attempt (D-6020).
+This attempt's work is kept on `claude/wip/T533-a3` at `747645058d91294702102845e96d88007093c1bc`; a `--plan-fix` requeue offers it to the next attempt (D-6020).
 
 Check the cited file, owner or contradiction. If the plan is wrong, change it (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T533 --plan-fix D-### --reason "..."`. If the report is mistaken, `python3 -m runner --requeue T533 --reason "..."` brings it back with the attempts it has left (D-2859).
