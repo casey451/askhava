@@ -158,12 +158,7 @@ impl Vault {
     }
 
     /// Opens a value sealed for `column` of contact `id` under whichever key version it names.
-    pub(crate) fn open(
-        &self,
-        column: &str,
-        id: Uuid,
-        sealed: &[u8],
-    ) -> Result<SecretString, VaultError> {
+    fn open(&self, column: &str, id: Uuid, sealed: &[u8]) -> Result<SecretString, VaultError> {
         self.open_at((CONTACT_TABLE, column), id, sealed)
     }
 
@@ -1221,6 +1216,18 @@ pub async fn check_read_rates(db: &mut PgConnection, hour: Timestamp) -> Result<
 }
 
 /// TD-PICK-52 vault cases (T266, D-1761): fake data only.
+impl Vault {
+    /// Opens contact `contact`'s sealed `email` field, for `replaces_shared_email`'s comparison
+    /// only (D-7605): the caller keeps the address inside `privacy`.
+    pub(crate) fn open_email(
+        &self,
+        contact: Uuid,
+        sealed: &[u8],
+    ) -> Result<SecretString, VaultError> {
+        self.open(Field::Email.column(), contact, sealed)
+    }
+}
+
 #[cfg(test)]
 mod shared_email_tests {
     use askhava_ops::api::export_audit;

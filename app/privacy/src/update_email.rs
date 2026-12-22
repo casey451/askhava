@@ -170,8 +170,7 @@ pub async fn replaces_shared_email(
         let new = email.expose_secret();
         old.expose_secret().eq_ignore_ascii_case(new)
     };
-    let column = Field::Email.column();
-    Ok(held.is_some_and(|old| !vault.open(column, contact, &old).is_ok_and(same)))
+    Ok(held.is_some_and(|old| !vault.open_email(contact, &old).is_ok_and(same)))
 }
 
 /// Where an update address was typed: the value of `privacy.update_email.source` (migration 0220).
