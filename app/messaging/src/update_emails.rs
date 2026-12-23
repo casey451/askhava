@@ -20,7 +20,7 @@
 //! text gate (TXT-034's web-and-email mode among them) stops an update (D-5639, D-5640).
 //! [`queue_data_request_link`] stores PRIV-031's single-use delete-or-copy confirm link for
 //! `portals` (T804) as a [`DATA_REQUEST_TEMPLATE`] email, only while her update address is
-//! confirmed; `email.rs` checks it again at send (T816, D-5339, D-5340, D-5670).
+//! confirmed; `email/delivery.rs` checks it again at send (T816, D-5339, D-5340, D-5670).
 
 use std::sync::OnceLock;
 
@@ -435,7 +435,7 @@ pub(crate) fn is_update_email(template: &str) -> bool {
 /// [`DATA_REQUEST_TEMPLATE`] email to homeowner `contact` in `language` holding `link`, keyed on
 /// the template, `contact` and `request` (a repeat stores nothing), only when her update address
 /// is stored and confirmed; else [`LinkEmail::NoConfirmedAddress`] and nothing is stored. Only the
-/// address state is read here, with no plaintext; the address opens at send (`email.rs`).
+/// address state is read here, with no plaintext; the address opens at send (`email/delivery.rs`).
 ///
 /// # Errors
 ///
