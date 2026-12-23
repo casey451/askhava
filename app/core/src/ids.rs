@@ -22,7 +22,7 @@ use thiserror::Error;
 pub enum IdError {
     /// The secret is shorter than [`IdSecret::MIN_LEN`] bytes, or its version is 0
     /// or over [`IdSecret::MAX_VERSION`] (SEC-037).
-    #[error("the ID secret is too short or its version is out of range")]
+    #[error("the ID secret is too short or has no version")]
     WeakSecret,
     /// A stored salt is not 16 bytes.
     #[error("a link salt must be 16 bytes")]
