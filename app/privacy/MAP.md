@@ -19,7 +19,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/released_reader.rs`: The released view's read: a released pick's name, address and (when she chose email contact) email, again, for the signed-in business, through `picks` only.
 - `src/rotation_backlog.rs`: How many rows each key rotation batch still has to move.
 - `src/scrub.rs`: The plain-code scrubber and `ScrubbedText`: the order of the passes, the tokens and the output.
-- `src/scrub/ages.rs`: Marks a stated age or school year, so no other scan of the scrubber cuts it.
+- `src/scrub/ages.rs`: Marks a stated age or school year, so the number, street and code passes leave it.
 - `src/scrub/names.rs`: Cuts names: the ones a text states or signs, the vault's, and those stated earlier.
 - `src/scrub/numbers.rs`: Cuts phone-shaped numbers, emails, handles, links, domains and gate codes.
 - `src/scrub/streets.rs`: Cuts street numbers with their street names, and a house number with no street word.

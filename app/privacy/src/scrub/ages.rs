@@ -1,6 +1,7 @@
-//! Marks a stated age or school year, so no other scan of the scrubber cuts it.
+//! Marks a stated age or school year, so the number, street and code passes leave it.
 //!
-//! [`age_guard`] is built once, before any scan, and every number and street scan reads it.
+//! [`age_guard`] is built once, before any pass; the digit-run, spelled-email, street, house and
+//! code passes read it.
 //! Requirements: AI-002, INT-038.
 
 use super::names::never_a_name;
