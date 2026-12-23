@@ -414,3 +414,22 @@ fn td_int_22_what_is_no_refusal() {
         assert!(heard(reply).0.is_empty(), "{reply}");
     }
 }
+
+/// TD-INT-04 (INT-012, L-1748, D-7632): a number beside another option's name is no answer; beside its
+/// own option's words, or words that name none, or a refused one, the number stands.
+#[test]
+fn td_int_04_a_number_and_another_options_name_is_unusable() {
+    let q = question(&["plumbing_repair", "hvac_repair"], "plumbing_repair");
+    for words in ["2 plumbing", "plumbing, 2", "2 plumber", "1 the AC"] {
+        assert_eq!(q.read(words), TradeAnswer::Unusable, "{words}");
+    }
+    for (words, option) in [
+        ("2", "hvac_repair"),
+        ("1 plumbing", "plumbing_repair"),
+        ("option 2 please", "hvac_repair"),
+        ("2, not plumbing", "hvac_repair"),
+        ("2, my AC leaks", "hvac_repair"),
+    ] {
+        assert_eq!(q.read(words), trade(option), "{words}");
+    }
+}
