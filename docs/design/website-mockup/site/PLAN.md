@@ -2449,3 +2449,9 @@ once, after the page has loaded; pause, sound, skip, watch again; pauses off scr
 slogan (the h1) and the ZIP box under it. Reduced motion, data saver or blocked autoplay: opens on the last frame.
 ZIP box is on the first screen from the start. Checks: scan7 0/0/0 of 327, light24 clean, axe 0, layout shift 0, no script errors.
 Not checked: real phone, Safari, Firefox, screen reader. Lower pictures (services, close) are still the older style.
+
+## 42. Round 30 (every picture is from the film)
+
+Backup: ../site3-round29. assets/hero is now 14 pictures made by house/film/pics.py from the film's own stills and clips, plus three
+new stills (gate, clean, yard). Same names as before where a slot kept its job; new: cmp-a / cmp-b (before and after slider, same
+camera), close (night porch), card (workshops lit at night, behind the privacy card). eg.lamps is now "The lights won't come on."

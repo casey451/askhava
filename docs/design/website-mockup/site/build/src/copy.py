@@ -84,7 +84,7 @@ EN={
 'eg.fan':'The ceiling fan stopped working.',
 'eg.ac':'The AC blows warm air.',
 'eg.garage':'The garage door won’t go up.',
-'eg.lamps':'Half the lights are out.',
+'eg.lamps':'The lights won’t come on.',
 'eg.gate':'The gate won’t latch.',
 'see.a':'Before.',
 'see.b':'After.',
@@ -140,7 +140,7 @@ EN={
 'fee.3':'Over $1,500',
 
 'close.h':'There’s always something. <em>Say it once.</em>',
-'close.alt':'The same small home, its windows lit.',
+'close.alt':'A wooden figure in a yellow cardigan sits on a porch step at night, typing on a phone.',
 'who.911':'Laftly isn’t an emergency service. In an emergency, call 911.',
 'who.link':'Who runs Laftly',
 
@@ -192,8 +192,8 @@ EN={
 'hw.3p':'You hire the business directly. If nothing fits, pick no one. Laftly doesn’t rank businesses, so check each one yourself.',  # FIXED: the repo's own page wording (app/site/templates), town name removed
 'hw.3n':'The business you pick then has to confirm. It has 4 daytime hours (8 a.m. to 8 p.m.), or 60 minutes if urgent. If it doesn’t, you’re back to your other quotes.',
 'hw.card':'Example job card, made up','hw.cardk':'Job 1038','hw.row1':'Job','hw.row2':'Door','hw.row2v':'Two-car, with an opener.','hw.row3':'When','hw.row3v':'In the next week',
-'hw.alt1':'A small model home. Its garage door hangs crooked, stuck part of the way up.',
-'hw.alt3':'The same garage with the door open all the way.',
+'hw.alt1':'Seen from inside a garage: someone on a ladder works on a door stuck part of the way up, while the homeowner waits outside.',
+'hw.alt3':'The same garage with the door open all the way. The homeowner spreads both arms, delighted.',
 'hw.ph':'What stays <em>private</em>',
 'hw.p1':'Your number is never shared. Your first name and address go only to the business you pick.',  # FIXED WORD-007
 'hw.p2':'If the business asks for your number on that call, you can say no. Laftly never gives it to any business.',  # FIXED WORD-018
@@ -388,7 +388,7 @@ ES={
 'eg.fan':'El ventilador de techo dejó de funcionar.',
 'eg.ac':'El aire acondicionado echa aire caliente.',
 'eg.garage':'La puerta del garaje no sube.',
-'eg.lamps':'La mitad de las luces no enciende.',
+'eg.lamps':'Las luces no encienden.',
 'eg.gate':'El portón no cierra bien.',
 'see.a':'Antes.',
 'see.b':'Después.',
@@ -444,7 +444,7 @@ ES={
 'fee.3':'Más de $1,500',
 
 'close.h':'Siempre hay algo que arreglar. <em>Dígalo una vez.</em>',
-'close.alt':'La misma casita, con las ventanas encendidas.',
+'close.alt':'Una figura de madera con suéter amarillo escribe en su teléfono, sentada de noche en la entrada de su casa.',
 'who.911':'Laftly no es un servicio de emergencias. En una emergencia, llame al 911.',
 'who.link':'Quién opera Laftly',
 
@@ -496,8 +496,8 @@ ES={
 'hw.3p':'Usted contrata directamente al negocio. Si nada le convence, no tiene que elegir. Laftly no pone a un negocio por encima de otro, así que revise cada uno por su cuenta.',
 'hw.3n':'El negocio que usted elija tiene que confirmar. Tiene 4 horas de día (de 8 a.m. a 8 p.m.), o 60 minutos si es urgente. Si no confirma, usted vuelve a sus otras cotizaciones.',
 'hw.card':'Tarjeta de trabajo de ejemplo, inventada','hw.cardk':'Trabajo 1038','hw.row1':'Trabajo','hw.row2':'Puerta','hw.row2v':'Para dos autos, con motor.','hw.row3':'Cuándo','hw.row3v':'En la próxima semana',
-'hw.alt1':'Una pequeña casa de maqueta. La puerta del garaje cuelga chueca, atorada a medio subir.',
-'hw.alt3':'El mismo garaje con la puerta abierta por completo.',
+'hw.alt1':'Visto desde adentro del garaje: alguien en una escalera repara una puerta atorada a medio subir, mientras el dueño de la casa espera afuera.',
+'hw.alt3':'El mismo garaje con la puerta abierta por completo. El dueño de la casa abre los brazos, feliz.',
 'hw.ph':'Lo que se mantiene <em>privado</em>',
 'hw.p1':'Su número nunca se comparte. Su nombre de pila y su dirección van solo al negocio que usted elija.',
 'hw.p2':'Si el negocio le pide su número en esa llamada, usted puede decir que no. Laftly nunca se lo da a ningún negocio.',

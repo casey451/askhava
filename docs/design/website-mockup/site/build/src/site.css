@@ -406,16 +406,15 @@ section{scroll-margin-top:var(--hh)}
 .on-night em{color:#BFD8CC}
 .on-night :focus-visible{outline-color:var(--ivory)}
 .on-night .more{color:inherit}
-.close{overflow:hidden;padding-top:clamp(56px,10vh,120px)}
+.close{overflow:hidden;padding-block:clamp(48px,8vh,96px)}
 .close-grid{display:grid;gap:8px}
 .close .btn{margin-top:26px}
 .close-p{margin-top:16px;max-width:28em;opacity:.9}
-.close-pic{display:block;margin:0 calc(var(--pad)*-1) -6%}
-.close-pic img{width:100%;height:auto}
+.close-pic{display:block}
+.close-pic img{width:100%;height:auto;border-radius:28px}
 @media(min-width:900px){
-  .close{padding-top:clamp(24px,5vh,56px)}
+  .close{padding-block:clamp(40px,7vh,80px)}
   .close-grid{grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:center}
-  .close-pic{margin:0 calc(var(--pad)*-1) -5% -8%}
 }
 /* the name moment (home and About) */
 .joinery{position:relative;width:min(86%,34rem);aspect-ratio:382.1/102;margin:7% auto}
@@ -482,7 +481,7 @@ html:not(.js) .calc{display:none}
 .view-1.on{opacity:1}
 .view-say{position:relative;z-index:1;display:grid;justify-items:end;gap:10px;margin:-34px 12px 0}
 /* the example keeps room for its longest line, so a longer one never moves anything */
-.view-say .bub{min-height:calc(2.4em + 32px);display:grid;align-content:center}
+.view-say .bub{font-size:clamp(1.25rem,1.1rem + .6vw,1.625rem);padding:12px 18px;min-height:calc(2.4em + 24px);display:grid;align-content:center}
 @media(min-width:900px){.svc-grid{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}.view-say{position:absolute;inset:auto 20px 20px;margin:0}.view-say .bub{min-height:0}}
 /* what stays private: the story's own job card, with what a business cannot see covered */
 .priv-grid{display:grid;gap:clamp(24px,5vw,64px)}
@@ -683,8 +682,6 @@ html:not(.js) .ptog{display:none}
 .qv .qv-q{width:min(72%,19rem);padding:10px 16px;margin:8px 12px 0}
 .qv .qv-q.qv-on{margin-top:-40px;z-index:1}
 @media(max-width:999px){
-  /* closer on the door and on the person at it */
-  .rw-bg img{transform:scale(1.3);transform-origin:40% 24%}
   .rw-v .jcard dl{padding-block:2px}
   .rw-v .jcard dl div{padding:8px 0;grid-template-columns:5.5rem 1fr}
   .rw-t .h2{font-size:clamp(1.9rem,1.3rem + 2.6vw,3rem)}
