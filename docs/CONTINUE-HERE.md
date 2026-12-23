@@ -68,8 +68,9 @@ The rename (section 5) is done. The clean-up lane starts moving code only when n
 ## 7. Resuming the build
 
 1. `main`'s head has `Ci`, `Twin` and `Ally` green, `bash scripts/smoke.sh` green, and `python3 scripts/check_plan_lock.py` matching.
-2. Re-enable `backup-runner` and `nightly-main` in GitHub Actions (Casey's click, or his named words to an overseer).
-3. The overseer watches the first cycle; then the held items in section 4.
+2. The files in `CEILINGS` (`scripts/check_file_size.py`) that queued tasks own are split, or each such task has a new module path in its `owns` (D-7613). Otherwise a task can need more lines than its file has left, with nowhere allowed to put them.
+3. Re-enable `backup-runner` and `nightly-main` in GitHub Actions (Casey's click, or his named words to an overseer).
+4. The overseer watches the first cycle; then the held items in section 4.
 
 ## 8. Never (without Casey's explicit go)
 

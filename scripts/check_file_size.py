@@ -1,7 +1,7 @@
 """No code file grows without limit (D-7613).
 
-Counts lines in every tracked product or tooling code file: `app/*/src/**/*.rs`, `app/*/static/*.ts`
-and the Python in `runner/`, `scripts/`, `stand_ins/`, `twin/` and `dev/`. A file may hold LIMIT lines.
+Counts lines in every tracked product or tooling code file: `app/*/src/**/*.rs`, `app/*/static/**/*.ts`
+and the Python in `runner/`, `scripts/`, `stand_ins/`, `twin/`, `perf/` and `dev/`. A file may hold LIMIT lines.
 The files already over it are listed in CEILINGS with the most lines each may reach: its length when
 listed, rounded up to the next 50 with at least 20 to spare, so a line of wiring or a small fix still
 fits and a new feature goes into a new module. Test files are left out: a long list of cases reads
@@ -22,7 +22,7 @@ from pathlib import Path
 
 LIMIT = 800
 STEP, SPARE = 50, 20
-CHECKED = re.compile(r"^(?:app/[^/]+/src/.+\.rs|app/[^/]+/static/[^/]+\.ts|(?:runner|scripts|stand_ins|twin|dev)/.+\.py)$")
+CHECKED = re.compile(r"^(?:app/[^/]+/src/.+\.rs|app/[^/]+/static/.+\.ts|(?:runner|scripts|stand_ins|twin|dev|perf)/.+\.py)$")
 TESTS = re.compile(r"/tests/|/tests\.rs$|(?:^|/)test_[^/]+\.py$")
 CEILINGS: dict[str, int] = {
     "app/adapters/src/payments.rs": 1550,

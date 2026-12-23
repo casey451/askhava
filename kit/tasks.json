@@ -38249,7 +38249,7 @@
    "id": "T988",
    "slug": "owner-expense-idempotency",
    "title": "Owner expense: durable press dedupe and audit (O02)",
-   "goal": "Plan change D-6390 (CR-OWNER; 17 red assertions and 14 green controls reported on main f56e94b by overseer). Final Q1 A: generate random UUID submission_id on each new owner expense form render; hidden field name=\"submission_id\" value=\"...\" matches unchanged test parser, retain on invalid-entry redisplay, require well-formed ID after owner and CSRF gates; never generate a replacement server-side for a missing ID on POST. Add migration 0288 with nullable owner ID/submission UUID for pre-existing immutable rows, pair consistency and unique (owner, submission_id); no update/delete grant. New served rows must carry both. Retain principal, parse/validate date and fields, use payments API accepting authenticated owner UUID and submission ID. One transaction inserts expense with ON CONFLICT DO NOTHING, reads existing row on replay after concurrent winner commits (no updates), rejects changed normalized payload under same ID, returns original result/month for identical replay, writes exactly one IDs-only audit with subject_kind payments.expense and subject UUID from bigint ID (same from_u64_pair convention as ai checklist). Audit failure rolls back insert. Keep the durable owner/UUID key while its expense exists. Independent renders permit identical purchases; no dedupe by amount/vendor, no ledger writes, no plaintext audit. Keep low-level non-portal callers explicit/test-only as appropriate, no unaudited served path. Update owned older fixtures only for actual form ID and authenticated actor plumbing, not assertions. Keep existing validation/error value retention and 303 behavior. Plan change D-7613: this task's new migration is `migrations/0289_payments_expense_submission.sql`; any other number given for it, here or in an older note, is out of date.",
+   "goal": "Plan change D-6390 (CR-OWNER; 17 red assertions and 14 green controls reported on main f56e94b by overseer). Final Q1 A: generate random UUID submission_id on each new owner expense form render; hidden field name=\"submission_id\" value=\"...\" matches unchanged test parser, retain on invalid-entry redisplay, require well-formed ID after owner and CSRF gates; never generate a replacement server-side for a missing ID on POST. Add migration 0289 with nullable owner ID/submission UUID for pre-existing immutable rows, pair consistency and unique (owner, submission_id); no update/delete grant. New served rows must carry both. Retain principal, parse/validate date and fields, use payments API accepting authenticated owner UUID and submission ID. One transaction inserts expense with ON CONFLICT DO NOTHING, reads existing row on replay after concurrent winner commits (no updates), rejects changed normalized payload under same ID, returns original result/month for identical replay, writes exactly one IDs-only audit with subject_kind payments.expense and subject UUID from bigint ID (same from_u64_pair convention as ai checklist). Audit failure rolls back insert. Keep the durable owner/UUID key while its expense exists. Independent renders permit identical purchases; no dedupe by amount/vendor, no ledger writes, no plaintext audit. Keep low-level non-portal callers explicit/test-only as appropriate, no unaudited served path. Update owned older fixtures only for actual form ID and authenticated actor plumbing, not assertions. Keep existing validation/error value retention and 303 behavior. Plan change D-7613: this task's new migration is `migrations/0289_payments_expense_submission.sql`; any other number given for it, here or in an older note, is out of date.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -42560,7 +42560,7 @@
    "id": "T142",
    "slug": "cleanup-stage6",
    "title": "Stage 6 cleanup: dead code, duplicates, docs up to date (end of Phase 2)",
-   "goal": "Scan-driven cleanup, fixing only what the tools flag: an unused-dependency check (`cargo machete` is not pinned, so `cargo tree` plus `python3 scripts/check_crates.py`), the duplicate-function scan `python3 scripts/check_duplicates.py --strict` (T516, D-3870), `python3 scripts/check_rust_rules.py`, `python3 scripts/check_code_docs.py`, a grep for commented-out code, and docs/architecture.md sections 7 to 12 brought up to date with the stage's merges. Done means every scan prints zero findings in the task report and the stage's exit test in docs/build-readiness.md section 3 is recorded as passed with its evidence (D-479). Plan change D-3856: the end-of-phase documentation pass of T498 to T514 repeats for phase 2: `docs/decisions-current.md` is brought current (`python3 scripts/check_decision_digest.py` passes with no number pending), the documents phase 2 grew (crate `NOTES.md`, `docs/architecture.md` sections 7 to 12, `docs/build-notes.md`; the phase-1 maps' `left` items go to T625 and T626 or to `docs/for-casey-review.md`, D-6769) are compacted under `python3 scripts/check_doc_compaction.py --map docs/reviews/doc-maps/T142.json` with nothing lost and no cited line changed, and `python3 scripts/check_doc_budgets.py` reports nothing over a failing limit; a limit is raised in `kit/doc_budgets.json` only with the reason in the task report. Plan change D-4360: also after T678. D-6342: ordered after overlapping web-chat fixes; preserve and rerun applicable W01–W08 regressions if touching their paths. D-6390: O01–O07 remain Gate C blockers until T989 records successful served proof of final Q1 A/Q2 A/Q3 A; T991 and T992 are additional stage 6 Gate C blockers until served 401 and quote-card proofs pass. No waiver of money, privacy or consent proofs. D-6390: preserve O01–O07 fixes and rerun affected owner regressions unchanged if touching those paths. Preserve T991/T992 behavior and rerun applicable served UI checks if touching their paths. D-6761: the phase-2 documentation pass is split out: T625 compacts the crate `NOTES.md` files and T626 the digest, `docs/build-notes.md`, the architecture notes and the remaining `left` fields; T142 keeps the scans, `check_doc_budgets.py` and the exit test, and touches `docs/decisions-current.md`, `docs/build-notes.md` and its map only for what merged after T626. sections 7 to 12 means the interim index notes in `docs/architecture.md` until the parts are common paths; the part files are reads only. D-3891: in `docs/architecture.md` no line is added or removed between the start of section 7 and the last line cited outside `docs/decisions.md` (`:543` at the GROK-PF6 audit; recompute at claim); shorten in place there. Also reword the \"until T441\" comments in `app/picks/src/service.rs` to say what holds now, with no change to behaviour (D-7371); the two integration test files with such comments are not T142's to change.",
+   "goal": "Scan-driven cleanup, fixing only what the tools flag: an unused-dependency check (`cargo machete` is not pinned, so `cargo tree` plus `python3 scripts/check_crates.py`), the duplicate-function scan `python3 scripts/check_duplicates.py --strict` (T516, D-3870), `python3 scripts/check_rust_rules.py`, `python3 scripts/check_code_docs.py`, a grep for commented-out code, and docs/architecture.md sections 7 to 12 brought up to date with the stage's merges. Done means every scan prints zero findings in the task report and the stage's exit test in docs/build-readiness.md section 3 is recorded as passed with its evidence (D-479). Plan change D-3856: the end-of-phase documentation pass of T498 to T514 repeats for phase 2: `docs/decisions-current.md` is brought current (`python3 scripts/check_decision_digest.py` passes with no number pending), the documents phase 2 grew (crate `NOTES.md`, `docs/architecture.md` sections 7 to 12, `docs/build-notes.md`; the phase-1 maps' `left` items go to T625 and T626 or to `docs/for-casey-review.md`, D-6769) are compacted under `python3 scripts/check_doc_compaction.py --map docs/reviews/doc-maps/T142.json` with nothing lost and no cited line changed, and `python3 scripts/check_doc_budgets.py` reports nothing over a failing limit; a limit is raised in `kit/doc_budgets.json` only with the reason in the task report. Plan change D-4360: also after T678. D-6342: ordered after overlapping web-chat fixes; preserve and rerun applicable W01–W08 regressions if touching their paths. D-6390: O01–O07 remain Gate C blockers until T989 records successful served proof of final Q1 A/Q2 A/Q3 A; T991 and T992 are additional stage 6 Gate C blockers until served 401 and quote-card proofs pass. No waiver of money, privacy or consent proofs. D-6390: preserve O01–O07 fixes and rerun affected owner regressions unchanged if touching those paths. Preserve T991/T992 behavior and rerun applicable served UI checks if touching their paths. D-6761: the phase-2 documentation pass is split out: T625 compacts the crate `NOTES.md` files and T626 the digest, `docs/build-notes.md`, the architecture notes and the remaining `left` fields; T142 keeps the scans, `check_doc_budgets.py` and the exit test, and touches `docs/decisions-current.md`, `docs/build-notes.md` and its map only for what merged after T626. sections 7 to 12 means the interim index notes in `docs/architecture.md` until the parts are common paths; the part files are reads only. D-3891: in `docs/architecture.md` no line is added or removed between the start of section 7 and the last line cited outside `docs/decisions.md` (`:543` at the GROK-PF6 audit; recompute at claim); shorten in place there. Also reword the \"until T441\" comments in `app/picks/src/service.rs` to say what holds now, with no change to behaviour (D-7371); the two integration test files with such comments are not T142's to change. Plan change D-7613: when a file listed in `CEILINGS` in `scripts/check_file_size.py` drops to 800 lines or fewer, remove its entry and rewrite `kit/plan.lock`.",
    "type": "cleanup",
    "phase": 2,
    "stage": "6",
@@ -42669,7 +42669,8 @@
     "docs/decisions-current.md",
     "docs/reviews/doc-maps/T142.json",
     "kit/doc_budgets.json",
-    "docs/build-notes.md"
+    "docs/build-notes.md",
+    "scripts/check_file_size.py"
    ],
    "reads": [
     "docs/architecture.md",
@@ -42695,13 +42696,14 @@
     "D-6762",
     "D-6767",
     "D-6769",
-    "D-7332"
+    "D-7332",
+    "D-7613"
    ],
    "cites": [
     "BUILD_BRIEF.md:488"
    ],
    "budget": {
-    "files": 6,
+    "files": 7,
     "lines": 400,
     "context_pct": 51
    },
@@ -71178,7 +71180,7 @@
    "id": "T1015",
    "slug": "server-route-names",
    "title": "server (harness): five HTTP modules renamed to `_routes.rs`, part 1",
-   "goal": "Plan change D-7332. Moves only, no logic change. In `app/server/src`, `git mv` these to `<name>_routes.rs`: `action_links`, `business_signup`, `checkin`; and `cant_take_route`, `job_page_route` to `cant_take_routes`, `job_page_routes` (T1017 renames the other five). Update `pub mod` lines and every use of the old module paths (about 32 files under `app/server/`, one import line each; this file count is planned and is not a budget gap). Then `rg` each old path across the repository outside history (`docs/handoff/`, `docs/reviews/`, `docs/audit/`, `docs/audits/`, `docs/decisions.md`, `docs/for-casey-review.md`) and fix every hit: `tests/mutation/mutants.toml`, `tests/coverage_floor.json`, crate `CLAUDE.md` and `NOTES.md`, `docs/architecture/`, `tests/README.md`, workflows (`AGENTS.md` is T1016's). `kit/tasks.json` is not owned (5 MB, past any context budget): the five old paths are listed under `deletes` (`planned_gone`, D-2922), so DONE tasks that own them do not hold later claims; list any hit in a task that is not DONE in the report for a plan change. Regenerate prompts, rewrite `kit/plan.lock`, append the decision entry. `bash scripts/smoke.sh` green before and after; the public item list of `cargo doc -p <server package>` differs only by these five module names.",
+   "goal": "Plan change D-7332. Moves only, no logic change. In `app/server/src`, `git mv` these to `<name>_routes.rs`: `action_links`, `business_signup`, `checkin`; and `cant_take_route`, `job_page_route` to `cant_take_routes`, `job_page_routes` (T1017 renames the other five). Update `pub mod` lines and every use of the old module paths (about 32 files under `app/server/`, one import line each; this file count is planned and is not a budget gap). Then `rg` each old path across the repository outside history (`docs/handoff/`, `docs/reviews/`, `docs/audit/`, `docs/audits/`, `docs/decisions.md`, `docs/for-casey-review.md`) and fix every hit: `tests/mutation/mutants.toml`, `tests/coverage_floor.json`, crate `CLAUDE.md` and `NOTES.md`, `docs/architecture/`, `tests/README.md`, workflows (`AGENTS.md` is T1016's). `kit/tasks.json` is not owned (5 MB, past any context budget): the five old paths are listed under `deletes` (`planned_gone`, D-2922), so DONE tasks that own them do not hold later claims; list any hit in a task that is not DONE in the report for a plan change. Regenerate prompts, rewrite `kit/plan.lock`, append the decision entry. `bash scripts/smoke.sh` green before and after; the public item list of `cargo doc -p <server package>` differs only by these five module names. Plan change D-7613: rename the moved files' entries in `CEILINGS` in `scripts/check_file_size.py`, same ceilings, and rewrite `kit/plan.lock`.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -71202,7 +71204,8 @@
     "app/server/src/business_signup.rs",
     "app/server/src/checkin.rs",
     "app/server/src/cant_take_route.rs",
-    "app/server/src/job_page_route.rs"
+    "app/server/src/job_page_route.rs",
+    "scripts/check_file_size.py"
    ],
    "reads": [
     "docs/code-docs.md"
@@ -71211,7 +71214,8 @@
    "tests": [],
    "decisions": [
     "D-7332",
-    "D-3856"
+    "D-3856",
+    "D-7613"
    ],
    "cites": [],
    "budget": {
@@ -71239,7 +71243,7 @@
    "id": "T1017",
    "slug": "server-route-names-2",
    "title": "server (harness): five HTTP modules renamed to `_routes.rs`, part 2",
-   "goal": "Plan change D-7332. Moves only, no logic change. In `app/server/src`, `git mv` these to `<name>_routes.rs`: `address_changes`, `business_portal`, `homeowner_portal`, `owner_portal`, `phone_approval` (T1015 renamed the other five). Update `pub mod` lines and every use of the old module paths (about 32 files under `app/server/`, one import line each; this file count is planned and is not a budget gap). Then `rg` each old path across the repository outside history (`docs/handoff/`, `docs/reviews/`, `docs/audit/`, `docs/audits/`, `docs/decisions.md`, `docs/for-casey-review.md`) and fix every hit: `tests/mutation/mutants.toml`, `tests/coverage_floor.json`, crate `CLAUDE.md` and `NOTES.md`, `docs/architecture/`, `tests/README.md`, workflows (`AGENTS.md` is T1016's). `kit/tasks.json` is not owned (5 MB, past any context budget): the five old paths are listed under `deletes` (`planned_gone`, D-2922), so DONE tasks that own them do not hold later claims; list any hit in a task that is not DONE in the report for a plan change. Add to `app/server/CLAUDE.md` `## Purpose`: '`portals` and other crates build pages and rules; each `server/src/*_routes.rs` serves one of them over HTTP.' Regenerate prompts, rewrite `kit/plan.lock`, append the decision entry. `bash scripts/smoke.sh` green before and after; the public item list of `cargo doc -p <server package>` differs only by these five module names.",
+   "goal": "Plan change D-7332. Moves only, no logic change. In `app/server/src`, `git mv` these to `<name>_routes.rs`: `address_changes`, `business_portal`, `homeowner_portal`, `owner_portal`, `phone_approval` (T1015 renamed the other five). Update `pub mod` lines and every use of the old module paths (about 32 files under `app/server/`, one import line each; this file count is planned and is not a budget gap). Then `rg` each old path across the repository outside history (`docs/handoff/`, `docs/reviews/`, `docs/audit/`, `docs/audits/`, `docs/decisions.md`, `docs/for-casey-review.md`) and fix every hit: `tests/mutation/mutants.toml`, `tests/coverage_floor.json`, crate `CLAUDE.md` and `NOTES.md`, `docs/architecture/`, `tests/README.md`, workflows (`AGENTS.md` is T1016's). `kit/tasks.json` is not owned (5 MB, past any context budget): the five old paths are listed under `deletes` (`planned_gone`, D-2922), so DONE tasks that own them do not hold later claims; list any hit in a task that is not DONE in the report for a plan change. Add to `app/server/CLAUDE.md` `## Purpose`: '`portals` and other crates build pages and rules; each `server/src/*_routes.rs` serves one of them over HTTP.' Regenerate prompts, rewrite `kit/plan.lock`, append the decision entry. `bash scripts/smoke.sh` green before and after; the public item list of `cargo doc -p <server package>` differs only by these five module names. Plan change D-7613: rename the moved files' entries in `CEILINGS` in `scripts/check_file_size.py`, same ceilings, and rewrite `kit/plan.lock`.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -71262,7 +71266,8 @@
     "app/server/src/homeowner_portal.rs",
     "app/server/src/owner_portal.rs",
     "app/server/src/address_changes.rs",
-    "app/server/src/phone_approval.rs"
+    "app/server/src/phone_approval.rs",
+    "scripts/check_file_size.py"
    ],
    "reads": [
     "docs/code-docs.md"
@@ -71271,7 +71276,8 @@
    "tests": [],
    "decisions": [
     "D-7332",
-    "D-3856"
+    "D-3856",
+    "D-7613"
    ],
    "cites": [],
    "budget": {
