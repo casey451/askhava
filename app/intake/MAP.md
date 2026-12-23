@@ -33,7 +33,11 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/opted_out_live.rs`: The handler on `intake.opted_out_live_job`.
 - `src/order.rs`: INT-043's one intake order for the four text paths, and the steps of it that write the card's facts.
 - `src/order_dispatch.rs`: The one walker of INT-043's order on the text paths after the consent text.
-- `src/photos.rs`: The photo asks of a request.
+- `src/photos.rs`: The photo asks of a request: sending them, showing each photo, her replies and the picture task's step.
+- `src/photos/confirmation.rs`: Which photos of a job she confirmed, and her upload page's presses and upload check.
+- `src/photos/page.rs`: Steps 9 and 10 on the web page: shows the open question and takes her answer.
+- `src/photos/stage.rs`: Where steps 9 and 10 of a request stand, read from its marker rows.
+- `src/photos/wording.rs`: The words of every photo text, in English and draft Spanish.
 - `src/picture_text.rs`: The `intake.picture_text` task: a homeowner's picture text taken off the texting provider outside the webhook's transaction.
 - `src/purge.rs`: `intake`'s part of the retention purge.
 - `src/question_bank.rs`: The request's question set, one question at a time.
