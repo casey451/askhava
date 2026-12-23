@@ -22,7 +22,7 @@ one such job exists; and `git diff --no-renames C HEAD` touches neither the rule
 including any git, HTTP, timeout, JSON or paging doubt, is unproven and the flag stays true.
 
 A second, narrower mode serves the required check `Ally` (D-7647), in the `changes` step of a11y.yml only:
-`python3 scripts/ci_proven.py --job Ally --identical-tree .github/workflows/a11y.yml`. It reads no rule and no
+`python3 -I scripts/ci_proven.py --job Ally --identical-tree .github/workflows/a11y.yml`. It reads no rule and no
 `EXTRA`, because the trees must be the same: proven only when HEAD has exactly two parents, HEAD^2 is on
 origin/main's first-parent line, HEAD^{tree} equals HEAD^1^{tree}, and every push run of that workflow on HEAD^1 has
 the job of that exact name completed with `success` in every attempt, at least one such run existing. HEAD^1 is the

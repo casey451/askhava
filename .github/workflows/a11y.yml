@@ -76,16 +76,20 @@ jobs:
           if ! git fetch --no-tags --depth=200 "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" main:refs/remotes/origin/main; then run=true; fi
           if ! base="$(git merge-base origin/main HEAD)"; then run=true; fi
           if ! git diff --no-renames --name-only "$base" HEAD > "$RUNNER_TEMP/changed-files.txt"; then run=true; fi
+          doubt=$run  # true only when one of the three commands above failed
           < "$RUNNER_TEMP/changed-files.txt" grep -Eq '^(app/|migrations/|docs/legal/|docs/catalog/|docs/architecture\.md|docs/copy/mail-app-steps\.md|schemas/|stand_ins/|tests/(e2e|a11y|perf)/|tests/security/(Cargo\.toml|tests/(perf_db_route|control_router_absent)\.rs)|perf/|package(-lock)?\.json|tsconfig|Cargo\.(toml|lock)|rust-toolchain\.toml|\.sqlx/|\.github/workflows/(ci|a11y)\.yml)' && run=true
           why="no Ally input changed"
           # Identical-tree pass (D-7647): a true run goes back to false only on an exact proven= line, for an update
-          # merge whose tree is HEAD^1's own, where every attempt of every push run of this workflow passed.
+          # merge whose tree is HEAD^1's own, where every attempt of every push run of this workflow passed. Not tried
+          # when a command above failed. -I: Python never imports a module this branch planted beside the script.
           proven() {
-            line="$(python3 scripts/ci_proven.py --job "$1" --identical-tree .github/workflows/a11y.yml || true)"
+            line="$(python3 -I scripts/ci_proven.py --job "$1" --identical-tree .github/workflows/a11y.yml || true)"
             echo "$1: $line"
             [[ "$line" =~ ^proven=[0-9a-f]{40}$ ]]
           }
-          if [ "$run" = true ] && proven "Ally"; then run=false; why="Ally passed on HEAD^1, whose tree is identical"; fi
+          if [ "$doubt" = true ]; then
+            echo "Ally: unproven: the fetch, merge-base or diff failed"
+          elif [ "$run" = true ] && proven "Ally"; then run=false; why="Ally passed on HEAD^1, whose tree is identical"; fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
           if [ "$run" = true ]; then echo "run=true: this change touches what Ally tests"; else echo "run=false: $why, so the build and suite are skipped and Ally passes"; fi
 

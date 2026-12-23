@@ -390,9 +390,11 @@ def test_ally_trusts_only_a_proven_line_of_the_identical_tree_mode_after_the_ful
     `proven=<40 hex>` line sets run back to false; the job still has no `if`, so the name Ally always reports."""
     (step,) = [s for s in _flow("a11y.yml")["jobs"]["a11y"]["steps"] if s.get("id") == "changes"]
     text = step["run"]
-    assert 'line="$(python3 scripts/ci_proven.py --job "$1" --identical-tree .github/workflows/a11y.yml || true)"' in text
+    assert 'line="$(python3 -I scripts/ci_proven.py --job "$1" --identical-tree .github/workflows/a11y.yml || true)"' in text
     assert '[[ "$line" =~ ^proven=[0-9a-f]{40}$ ]]' in text and text.count("ci_proven.py") == 1
-    assert 'if [ "$run" = true ] && proven "Ally"; then run=false; ' in text and text.count("run=false;") == 1
+    assert text.index("changed-files.txt\"; then run=true; fi") < text.index("doubt=$run ") < text.index("grep -Eq")
+    assert 'if [ "$doubt" = true ]; then\n' in text
+    assert 'elif [ "$run" = true ] && proven "Ally"; then run=false; ' in text and text.count("run=false;") == 1
     assert text.index(FULL_RUN) < text.index("grep -Eq") < text.index("proven()") < text.index('echo "run=$run"')
     assert _flow("a11y.yml")["jobs"]["a11y"]["name"] == "Ally"
 

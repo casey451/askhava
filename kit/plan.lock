@@ -65,7 +65,7 @@
   "scripts/check_pr_change.py": "5f94c373bc4a18bd6b0b6063582b98df87b428d1e9f7415ea2aaf0174021bc62",
   "scripts/check_rust_rules.py": "559029dff80fed3f8a701527b115660bbb19edf05e548b7d4d1caf86d57a573d",
   "scripts/check_state.py": "eb0afa5a32a4648d2a0bf24bc972e00ff6d2347c7f0be81aff384b39f9df0393",
-  "scripts/ci_proven.py": "0e50bd7a83f032acd2ea82348ed017f88e29531321d6018a5c7c3afc6ac87770",
+  "scripts/ci_proven.py": "7b03f234610e876771101e1b08d12032094f0a81af35220afb0c38297af3f1e1",
   "scripts/coverage_floor.py": "5696f17ac2d81e0038104c7c9209e52c683a8c42e709b4fdecf7d51276317cdb",
   "scripts/e2e_late.sh": "58c66d4fb702a1da52e26b985b0f0076a04d8f59967e6883c5e590dc356b25a9",
   "scripts/gen_prompts.py": "4cb13149ab8fd3feb6c768845975bfb21a5ae84b41c8531ecaec9160899a1005",

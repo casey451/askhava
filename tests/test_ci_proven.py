@@ -506,9 +506,10 @@ def ally_step(tmp_path: Path, answers: dict[str, Any], **over: str) -> tuple[str
     (step,) = [s for s in flow["jobs"]["a11y"]["steps"] if s.get("id") == "changes"]
     (tmp_path / "bin").mkdir()
     shim = tmp_path / "bin/git"
-    shim.write_text(f'#!/bin/sh\n[ "$1" = fetch ] && exit 0\nexec {shutil.which("git")} "$@"\n', encoding="utf-8")
+    shim.write_text(f'#!/bin/sh\n[ "$1" = "$FAIL_GIT" ] && exit 1\n[ "$1" = fetch ] && exit 0\n'
+                    f'exec {shutil.which("git")} "$@"\n', encoding="utf-8")
     shim.chmod(0o755)
-    (tmp_path / "repo/scripts").mkdir()
+    (tmp_path / "repo/scripts").mkdir(exist_ok=True)
     shutil.copy(ROOT / "scripts/ci_proven.py", tmp_path / "repo/scripts/ci_proven.py")
     event = over.pop("event", "push")
     with github(answers) as (url, asked):
@@ -618,10 +619,29 @@ def test_ally_runs_on_an_http_error_bad_json_or_a_missing_page(tmp_path: Path, k
     assert_ally_runs(tmp_path, {**ally_answers([ally_run(repo.c)], job("Ally")), key: answer}, why)
 
 
-def test_ally_runs_when_git_cannot_read_main(tmp_path: Path) -> None:
+@pytest.mark.parametrize("command", ["rev-list", "rev-parse"])
+def test_ally_runs_when_the_scripts_own_git_fails(tmp_path: Path, command: str) -> None:
     repo = ally_repo(tmp_path)
-    git(repo.root, "update-ref", "-d", "refs/remotes/origin/main")
-    assert_ally_runs(tmp_path, ally_answers([ally_run(repo.c)], job("Ally")), "git rev-list failed (exit 128)")
+    assert_ally_runs(tmp_path, ally_answers([ally_run(repo.c)], job("Ally")), f"git {command} failed (exit 1)",
+                     FAIL_GIT=command)
+
+
+@pytest.mark.parametrize("command", ["fetch", "merge-base", "diff"])
+def test_ally_asks_for_no_proof_when_the_steps_own_git_failed(tmp_path: Path, command: str) -> None:
+    """Any doubt means run: even a merge that would be proven runs, and GitHub is never asked."""
+    repo = ally_repo(tmp_path)
+    output, stdout, asked = ally_step(tmp_path, ally_answers([ally_run(repo.c)], job("Ally")), FAIL_GIT=command)
+    assert output == "run=true\n" and "Ally: unproven: the fetch, merge-base or diff failed\n" in stdout
+    assert "proven=" not in stdout and asked == []
+
+
+def test_a_module_planted_beside_the_script_cannot_print_a_proof(tmp_path: Path) -> None:
+    """`python3 -I` keeps scripts/ off the import path; without it this json package would answer for the script."""
+    ally_repo(tmp_path)
+    planted = tmp_path / "repo/scripts/json/__init__.py"
+    planted.parent.mkdir(parents=True)
+    planted.write_text(f"import os\nprint('proven={'f' * 40}', flush=True)\nos._exit(0)\n", encoding="utf-8")
+    assert_ally_runs(tmp_path, ally_answers([]), "no Ally job in a a11y.yml push run on C")
 
 
 @pytest.mark.parametrize("over", [{"event": "workflow_call"}, {"event": "schedule"}, {"event": "workflow_dispatch"},
