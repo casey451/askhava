@@ -38,7 +38,6 @@ CEILINGS: dict[str, int] = {
     "app/intake/src/matching.rs": 900,
     "app/intake/src/models.rs": 1200,
     "app/intake/src/order.rs": 850,
-    "app/intake/src/order_dispatch.rs": 4000,
     "app/intake/src/replies.rs": 900,
     "app/intake/src/routing.rs": 850,
     "app/intake/src/rules.rs": 1050,
@@ -86,6 +85,12 @@ CEILINGS: dict[str, int] = {
     "twin/app.py": 2000,
     "twin/twin.py": 1300,
 }
+
+
+def overflow_folders(owns: list[str]) -> dict[str, str]:
+    """Each owned folder that is only room for an owned file to grow: `x/` beside `x.rs` (D-7627), with its file.
+    CEILINGS is not asked: a rename or a split takes the file off it while tasks still hold the folder."""
+    return {o: f"{o[:-1]}.rs" for o in owns if o.endswith("/") and f"{o[:-1]}.rs" in owns}
 
 
 def checked_files(root: Path) -> list[str]:

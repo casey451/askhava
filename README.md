@@ -45,7 +45,8 @@ The app is written in Rust: one web program, one background worker and one Postg
 | Find your way around, as a person or an AI agent | [AGENTS.md](AGENTS.md) |
 | Make a change | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Know what the product must do | [docs/spec/index.md](docs/spec/index.md) |
-| Understand the design | [docs/architecture.md](docs/architecture.md) |
+| See the design in four pictures | [docs/architecture/pictures.md](docs/architecture/pictures.md) |
+| Understand the design in full | [docs/architecture.md](docs/architecture.md) |
 | Run the live service | [docs/owner-guide.md](docs/owner-guide.md), [docs/runbook.md](docs/runbook.md) |
 | Pick up the build where it stopped | [docs/CONTINUE-HERE.md](docs/CONTINUE-HERE.md) |
 
