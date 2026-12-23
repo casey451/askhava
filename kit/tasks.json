@@ -41859,6 +41859,7 @@
     "T899",
     "T821",
     "T825",
+    "T1026",
     "T867",
     "T868",
     "T907",
@@ -42638,6 +42639,7 @@
     "T899",
     "T821",
     "T825",
+    "T1026",
     "T867",
     "T868",
     "T907",
@@ -58918,7 +58920,7 @@
    "id": "T825",
    "slug": "spanish-trade-names",
    "title": "catalog and intake: Spanish texts name the trade and category in Spanish",
-   "goal": "Plan change D-5401 (Spanish review job 15, finding S-trades; TXT-002, TXT-003, INT-012, INT-013). `intake::matching::trade_label` (`app/intake/src/matching.rs:157` to `:163`) and the catalog's category names (`docs/catalog/categories.yaml`) are English only, and Spanish texts interpolate them: `two_jobs` (`app/intake/src/order_dispatch.rs:275` to `:276`), the routing replies (`app/intake/src/routing.rs:610`), `offer_choice` (`app/intake/src/service.rs:640`), `request_out` (`app/intake/src/cards_out.rs:559`, rendered by `quotes::notify`) and the trade question's options and other labels in `order_dispatch.rs` (`:808`, `:933`, `:972`, `:1037`). This task: (1) each category in `docs/catalog/categories.yaml` gains `name_es`, its Spanish display name (a draft for native-speaker review, TXT-003, said in the file's field notes), read by `app/catalog/src/models.rs` and exposed through the shared `catalog::api`; `scripts/check_catalog.py` passes; (2) `matching::trade_label_es` beside `trade_label` (both kept), whose words, less the generic ones, also answer the trade question (INT-012), so a Spanish option is answerable in Spanish; (3) every call site above passes the Spanish value when the text's language is Spanish and the English one otherwise. The business notice `job_card_notice` (`app/messaging/src/business_notices.rs:333`) stays English (BIZ-018; the business language setting, D-063, and `business_notices`' use of `clock()` are a known gap in `docs/for-casey-review.md`, D-5401). Tests in the new `tests/integration/tests/spanish_trade_names.rs` (PostgreSQL, fake data only): for every enabled category and trade, each Spanish text above carries its Spanish name and no English trade or category name; the English texts are unchanged; a Spanish reply naming a Spanish option chooses it. Every intake, routing and card test passes unchanged. Opus worker and review. Update the `catalog` and `intake` notes and `docs/decisions.md`. Plan change D-5526 (pre-flight, Nov 22, 2026): `name_es` lives on `CategoryDef` only (`app/catalog/src/models.rs:51`), read from the embedded catalog (`loader::embedded`, `app/catalog/src/loader.rs:50`); `Category` (`models.rs:123`), `app/catalog/src/service.rs` and migrations are unchanged. Plan change D-5568 (Grok systemic check, verified on main bd3e4e9c): this task writes words a homeowner or business reads, so it is flagged `copy` and its prompt carries the copy steps instead of \"Customer copy: none changed ... stop and report\". Plan change D-5676 (token efficiency and phase-2 pre-flight, checked on `main` 025855b2): the task runs at medium effort (no money, privacy, security or recovery work); Opus writes and reviews it. D-6758: `app/intake/src/web_dispatch.rs` (owned) passes the Spanish trade to its web-chat text and two emails (`:897`, `:909`, `:935`, `:940`); `name_es` is optional (`#[serde(default)]`, English fallback), so catalog fixtures without it load. Anchors on a16e117: `trade_label` `app/intake/src/matching.rs:281`, two-jobs `app/intake/src/order_dispatch.rs:772`, routing `app/intake/src/routing.rs:677`, `offer_choice` `app/intake/src/service.rs:1133`, `request_out` `app/intake/src/cards_out.rs:674`, `job_card_notice` `app/messaging/src/business_notices.rs:69`; find the rest by name. Plan change D-7612 (December 22, 2026; D-7602, D-7614): the numbered trade question now lives in `app/intake/src/trade_opinion.rs` (newly owned): `send` (`:368`) puts English `trade_label` names after the Spanish stem. It passes the Spanish names when the request's language is Spanish, and the Spanish option words must answer it: `app/intake/src/trade_reply.rs` reads the reply (read it, no change needed). Today \"no es plomería\" and \"no quiero plomero\" refuse plumbing and \"plomería\" alone chooses nothing, since its `REFUSED_NAMES` only refuse. Give `matching::names_trade` the Spanish label's words beside the English ones: each then chooses its option and, negated, still refuses it. `trade_opinion.rs` stores codes only, never a label. Anchors on this change: `trade_label` `app/intake/src/matching.rs:359`; its uses in `app/intake/src/order_dispatch.rs` `:871`, `:2253`, `:2338`, `:2821`, `:3235`, `:3341`, `:3412`, `:3622`, `:3646`. A finished test that pins an English option in a Spanish question (`trade_second_opinion.rs`, `td_int_22_a_spanish_request_gets_the_spanish_question`) changes only in those option names, logged in `docs/decisions.md` (rule 6).",
+   "goal": "Plan change D-5401 (Spanish review job 15, finding S-trades; TXT-002, TXT-003, INT-012, INT-013). `intake::matching::trade_label` (`app/intake/src/matching.rs:157` to `:163`) and the catalog's category names (`docs/catalog/categories.yaml`) are English only, and Spanish texts interpolate them: the routing replies (`app/intake/src/routing.rs:610`), `offer_choice` (`app/intake/src/service.rs:640`), `request_out` (`app/intake/src/cards_out.rs:559`, rendered by `quotes::notify`) and the trade question's options (`trade_opinion.rs`). The dispatcher's own `trade_label` calls (`order_dispatch.rs` and `order_dispatch/`) are T1026's (D-7626). This task: (1) each category in `docs/catalog/categories.yaml` gains `name_es`, its Spanish display name (a draft for native-speaker review, TXT-003, said in the file's field notes), read by `app/catalog/src/models.rs` and exposed through the shared `catalog::api`; `scripts/check_catalog.py` passes; (2) `matching::trade_label_es` beside `trade_label` (both kept), whose words, less the generic ones, also answer the trade question (INT-012), so a Spanish option is answerable in Spanish; (3) every call site in this task's files passes the Spanish value when the text's language is Spanish and the English one otherwise. The business notice `job_card_notice` (`app/messaging/src/business_notices.rs:333`) stays English (BIZ-018; the business language setting, D-063, and `business_notices`' use of `clock()` are a known gap in `docs/for-casey-review.md`, D-5401). Tests in the new `tests/integration/tests/spanish_trade_names.rs` (PostgreSQL, fake data only): for every enabled category and trade, each Spanish text above carries its Spanish name and no English trade or category name (a trade label the dispatcher passes in stays English until T1026); the English texts are unchanged; a Spanish reply naming a Spanish option chooses it. Every intake, routing and card test passes unchanged. Opus worker and review. Update the `catalog` and `intake` notes and `docs/decisions.md`. Plan change D-5526 (pre-flight, Nov 22, 2026): `name_es` lives on `CategoryDef` only (`app/catalog/src/models.rs:51`), read from the embedded catalog (`loader::embedded`, `app/catalog/src/loader.rs:50`); `Category` (`models.rs:123`), `app/catalog/src/service.rs` and migrations are unchanged. Plan change D-5568 (Grok systemic check, verified on main bd3e4e9c): this task writes words a homeowner or business reads, so it is flagged `copy` and its prompt carries the copy steps instead of \"Customer copy: none changed ... stop and report\". Plan change D-5676 (token efficiency and phase-2 pre-flight, checked on `main` 025855b2): the task runs at medium effort (no money, privacy, security or recovery work); Opus writes and reviews it. D-6758: `app/intake/src/web_dispatch.rs` (owned) passes the Spanish trade to its web-chat text and two emails (`:897`, `:909`, `:935`, `:940`); `name_es` is optional (`#[serde(default)]`, English fallback), so catalog fixtures without it load. Anchors on a16e117: `trade_label` `app/intake/src/matching.rs:281`, routing `app/intake/src/routing.rs:677`, `offer_choice` `app/intake/src/service.rs:1133`, `request_out` `app/intake/src/cards_out.rs:674`, `job_card_notice` `app/messaging/src/business_notices.rs:69`; find the rest by name. Plan change D-7612 (December 22, 2026; D-7602, D-7614): the numbered trade question now lives in `app/intake/src/trade_opinion.rs` (newly owned): `send` (`:368`) puts English `trade_label` names after the Spanish stem. It passes the Spanish names when the request's language is Spanish, and the Spanish option words must answer it: `app/intake/src/trade_reply.rs` reads the reply (read it, no change needed). Today \"no es plomería\" and \"no quiero plomero\" refuse plumbing and \"plomería\" alone chooses nothing, since its `REFUSED_NAMES` only refuse. Give `matching::names_trade` the Spanish label's words beside the English ones: each then chooses its option and, negated, still refuses it. `trade_opinion.rs` stores codes only, never a label. Anchors on this change: `trade_label` `app/intake/src/matching.rs:359`. A finished test that pins an English option in a Spanish question (`trade_second_opinion.rs`, `td_int_22_a_spanish_request_gets_the_spanish_question`) changes only in those option names, logged in `docs/decisions.md` (rule 6).",
    "type": "build",
    "phase": 2,
    "stage": "6",
@@ -58943,13 +58945,13 @@
     "docs/catalog/categories.yaml",
     "app/catalog/src/models.rs",
     "app/intake/src/matching.rs",
-    "app/intake/src/order_dispatch.rs",
     "app/intake/src/trade_opinion.rs",
     "app/intake/src/routing.rs",
     "app/intake/src/service.rs",
     "app/intake/src/cards_out.rs",
+    "app/intake/src/web_dispatch.rs",
     "tests/integration/tests/spanish_trade_names.rs",
-    "app/intake/src/web_dispatch.rs"
+    "tests/integration/tests/trade_second_opinion.rs"
    ],
    "reads": [
     "docs/architecture.md",
@@ -58973,7 +58975,8 @@
     "D-5568",
     "D-5676",
     "D-6758",
-    "D-7612"
+    "D-7612",
+    "D-7626"
    ],
    "cites": [],
    "budget": {
@@ -58988,7 +58991,68 @@
    ],
    "branch": "claude/task/T825-spanish-trade-names",
    "prompt": "kit/prompts/T825.md",
-   "acceptance": "`tests/integration/tests/spanish_trade_names.rs` passes against PostgreSQL; no Spanish homeowner text carries an English trade or category name; `scripts/check_catalog.py` and every intake test pass unchanged, but for the Spanish option names of the trade question (D-7612).",
+   "acceptance": "`tests/integration/tests/spanish_trade_names.rs` passes against PostgreSQL; no Spanish homeowner text built in this task's files carries an English trade or category name; `scripts/check_catalog.py` and every intake test pass unchanged, but for the Spanish option names of the trade question (D-7612).",
+   "copy": true
+  },
+  {
+   "id": "T1026",
+   "slug": "spanish-trade-names-dispatch",
+   "title": "intake: the dispatcher's Spanish texts name the trade in Spanish",
+   "goal": "Follow-on of T825 (D-5401, D-7626; TXT-002, TXT-003, INT-012, INT-013): the nine `trade_label` calls of the intake dispatcher, split off because a build task owns at most 10 files. Find them with `grep -rn 'trade_label(' app/intake/src/order_dispatch.rs app/intake/src/order_dispatch/`: `tell_two_jobs`, `refuse_card`, `timer_next`, `tell`, `ask_step`, `timing_answer`, `question_turn`, `open_question_again` and `ask_fit`'s \"other\" options. Each passes `matching::trade_label_es` (T825) when the text it goes into is Spanish (the language the function already reads with `request_language`, and the Spanish switch, as beside each call) and `trade_label` otherwise; where a function has no language in hand, read it as its neighbours do. Change nothing else: no key, stored code or template. Tests in the new `tests/integration/tests/spanish_trade_names_dispatch.rs` (PostgreSQL, the stand-ins, fake data only): for every enabled trade, the Spanish `two_jobs` text, the \"other\" options, the coverage line, the `job_unsure` text and a second job's question prefix carry the Spanish name and no English trade name; the English texts are unchanged. This task writes words a homeowner reads, so it is flagged `copy` (D-5568). Opus worker and review. Update `app/intake/NOTES.md` and `docs/decisions.md`.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "intake",
+   "deps": [
+    "T825"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "compliance"
+   ],
+   "owns": [
+    "app/intake/src/order_dispatch.rs",
+    "app/intake/src/order_dispatch/cards.rs",
+    "app/intake/src/order_dispatch/coverage.rs",
+    "app/intake/src/order_dispatch/timing.rs",
+    "app/intake/src/order_dispatch/trade_questions.rs",
+    "tests/integration/tests/spanish_trade_names_dispatch.rs"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "docs/architecture/02-intake.md",
+    "docs/code-docs.md",
+    "docs/spec/messaging.md",
+    "docs/spec/intake.md"
+   ],
+   "requirements": [
+    "TXT-002",
+    "TXT-003",
+    "INT-012",
+    "INT-013"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-5401",
+    "D-5568",
+    "D-7626"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 6,
+    "lines": 300,
+    "context_pct": 38
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1026-spanish-trade-names-dispatch",
+   "prompt": "kit/prompts/T1026.md",
+   "acceptance": "`tests/integration/tests/spanish_trade_names_dispatch.rs` passes against PostgreSQL; no Spanish homeowner text carries an English trade name; every intake test passes unchanged.",
    "copy": true
   },
   {
@@ -70608,7 +70672,7 @@
    "id": "T1004",
    "slug": "ai-writing-intake",
    "title": "intake and quotes (harness): the AI writing calls asked from the turn, the bank and the card step, and the project file kept with the card",
-   "goal": "Plan change D-7278 (split from T394; IC-53's intake half, D-990, D-3080): T394 builds the four writing instructions and one gated writing entry in `app/ai/src/writing.rs` (its hand-in names the function); this task asks for them and applies them, and closes IC-53. Today the bank turn runs with the AI off and an empty AI turn (`app/intake/src/order.rs:636`, `:649`), and the card is built and shown inside the dispatcher's transaction (`order.rs` `show_built_card` and `show_built_card_for_page`, called by `app/intake/src/order_dispatch.rs` on its transaction). (1) Each of the four calls is asked with no database connection or open transaction held (AI-029) and applied only if its step is still current, as T299's turn applies a reading; a refusal, a spent budget or a failure takes the AI-off path with nothing said (INT-021). The reword is asked after the reading has applied (a skipped question is never reworded; `question_bank.rs` `skip_reading`), for the next question `BankRun::next` would pick, and gets only what is left of the turn's AI-023 budget after the reading (none left: the bank's fixed wording at once); the follow-up where the set's brief allows one (INT-039). The turn passes `BankSettings` with `ai_on` from the AI-008 switch and the reword and follow-up into the bank turn in `order.rs`, carried beside `AiTurn` and `BankSettings`, never as a new field of either (the finished tests in `app/intake/src/tests/question_bank.rs` build both as full literals). A reworded question or a follow-up is stored under its own question ID so the dispatcher's replay stays in step (D-4360). (2) The card and the project file are asked after the dispatcher's commit (AI-029) and applied by re-locking the request, on the text path and on the page path, reusing T299's and T1000's after-commit hand-off through `ai_turn.rs` and `order_dispatch.rs`; needing `app/server/src/inbound_text.rs`, `app/intake/src/web_dispatch.rs`, `app/server/src/chat_codes.rs` or `app/site/src/chat.rs` is a `PLAN GAP:`. Only `ScrubbedText` goes to the AI (AI-004). (3) The project file's store: a new migration adds a nullable `project_file` text column to `quotes.shown_card` (`migrations/0154_quotes_job_text.sql:29`), written for the kept card through a new sibling function or a separate update of the kept row (`app/quotes/src/job_text.rs`), since `keep_card`, `CardFacts`, `show_built_card` and `show_built_card_for_page` keep their signatures (about 20 finished tests call them as they are, for example `tests/integration/tests/job_text_store.rs:117`, `cards_out.rs:178`, `card_pool_license_check.rs:296`, `app/server/tests/job_page_route.rs:347`), shown with the card for her approval (INT-045), replaced with the card on each EDIT and deleted with it (`purge_job_text` deletes the whole row, so the purge needs no change; no privacy export reads `quotes.shown_card`); `quotes::job_page` reads it from the sent row and applies it through `with_design` (`app/quotes/src/job_page.rs:103`, today `project_file: None` at `:171`; CARD-023), so the business page's existing `page.project_file()` shows it. The call is made only in `design: true` categories (`app/intake/src/design.rs`); elsewhere no call and no value; without the AI the column holds her scrubbed look description. The 17 finished integration tests that insert `quotes.shown_card` rows keep working, the column being nullable. (4) INT-020 (D-7278): no AI call is made for a message that would otherwise open a new request (TD-INT-09's case). Tests in `tests/integration/tests/ai_writing.rs` (this task's TD-AI-29 cases: a conversation through the stand-in gets an AI reword, one follow-up, a card and a project file, each fallback gets the AI-off text, a pool of one connection stays free while a writing call is in flight, a sentinel name and phone in her texts never reach a request body, and the project file is kept and shown with the card) and TD-INT-09's no-call case, PostgreSQL and the stand-ins, fake data only. Every existing intake, quotes, `ai_wiring` and `ai_wiring_chat` test passes unchanged. Update `app/intake/CLAUDE.md`, `app/quotes/CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`, and name in the hand-in the commit and tests that close IC-53. Plan change D-7613: this task's new migration is `migrations/0292_quotes_card_project_file.sql`; any other number given for it, here or in an older note, is out of date. Plan change D-7612 (December 22, 2026; D-7601, D-7602, D-7609, D-7614): since this goal was written, step 5 makes one AI reading per request, of her description and never of a ZIP, also when her words name a trade: `trade_opinion::gate` (`app/intake/src/trade_opinion.rs`, read it, don't change it) hands it off through `ai_turn::hand_off` before any job type question, coverage line or card, and may ask `trade_question`. A writing call never replaces, repeats or delays that reading, and counts beside it toward AI-028. `service::still_current` has a second-opinion clause: that reading stays current after a newer message while its own `ai_turn` marker waits and no `trade_opinion` row exists. A writing call must not use the clause: its step is current only by the plain rule (the request open, no newer answer). A hand-off of a writing call keeps markers of its own kind, so `ai_turn::pending_since`, `claim_pending` and `order_dispatch::page_preview` never take it for a reading still out. The `trade_second_opinion` and `trade_second_opinion_page` tests pass unchanged.",
+   "goal": "Plan change D-7278 (split from T394; IC-53's intake half, D-990, D-3080): T394 builds the four writing instructions and one gated writing entry in `app/ai/src/writing.rs` (its hand-in names the function); this task asks for them and applies them, and closes IC-53. Today the bank turn runs with the AI off and an empty AI turn (`app/intake/src/order.rs:636`, `:649`), and the card is built and shown inside the dispatcher's transaction (`order.rs` `show_built_card` and `show_built_card_for_page`, called by `app/intake/src/order_dispatch/cards.rs` on its transaction). (1) Each of the four calls is asked with no database connection or open transaction held (AI-029) and applied only if its step is still current, as T299's turn applies a reading; a refusal, a spent budget or a failure takes the AI-off path with nothing said (INT-021). The reword is asked after the reading has applied (a skipped question is never reworded; `question_bank.rs` `skip_reading`), for the next question `BankRun::next` would pick, and gets only what is left of the turn's AI-023 budget after the reading (none left: the bank's fixed wording at once); the follow-up where the set's brief allows one (INT-039). The turn passes `BankSettings` with `ai_on` from the AI-008 switch and the reword and follow-up into the bank turn in `order.rs`, carried beside `AiTurn` and `BankSettings`, never as a new field of either (the finished tests in `app/intake/src/tests/question_bank.rs` build both as full literals). A reworded question or a follow-up is stored under its own question ID so the dispatcher's replay stays in step (D-4360). (2) The card and the project file are asked after the dispatcher's commit (AI-029) and applied by re-locking the request, on the text path and on the page path, reusing T299's and T1000's after-commit hand-off through `ai_turn.rs`, `order_dispatch.rs` and `order_dispatch/`; needing `app/server/src/inbound_text.rs`, `app/intake/src/web_dispatch.rs`, `app/server/src/chat_codes.rs` or `app/site/src/chat.rs` is a `PLAN GAP:`. Only `ScrubbedText` goes to the AI (AI-004). (3) The project file's store: a new migration adds a nullable `project_file` text column to `quotes.shown_card` (`migrations/0154_quotes_job_text.sql:29`), written for the kept card through a new sibling function or a separate update of the kept row (`app/quotes/src/job_text.rs`), since `keep_card`, `CardFacts`, `show_built_card` and `show_built_card_for_page` keep their signatures (about 20 finished tests call them as they are, for example `tests/integration/tests/job_text_store.rs:117`, `cards_out.rs:178`, `card_pool_license_check.rs:296`, `app/server/tests/job_page_route.rs:347`), shown with the card for her approval (INT-045), replaced with the card on each EDIT and deleted with it (`purge_job_text` deletes the whole row, so the purge needs no change; no privacy export reads `quotes.shown_card`); `quotes::job_page` reads it from the sent row and applies it through `with_design` (`app/quotes/src/job_page.rs:103`, today `project_file: None` at `:171`; CARD-023), so the business page's existing `page.project_file()` shows it. The call is made only in `design: true` categories (`app/intake/src/design.rs`); elsewhere no call and no value; without the AI the column holds her scrubbed look description. The 17 finished integration tests that insert `quotes.shown_card` rows keep working, the column being nullable. (4) INT-020 (D-7278): no AI call is made for a message that would otherwise open a new request (TD-INT-09's case). Tests in `tests/integration/tests/ai_writing.rs` (this task's TD-AI-29 cases: a conversation through the stand-in gets an AI reword, one follow-up, a card and a project file, each fallback gets the AI-off text, a pool of one connection stays free while a writing call is in flight, a sentinel name and phone in her texts never reach a request body, and the project file is kept and shown with the card) and TD-INT-09's no-call case, PostgreSQL and the stand-ins, fake data only. Every existing intake, quotes, `ai_wiring` and `ai_wiring_chat` test passes unchanged. Update `app/intake/CLAUDE.md`, `app/quotes/CLAUDE.md`, `docs/architecture.md` and `docs/decisions.md`, and name in the hand-in the commit and tests that close IC-53. Plan change D-7613: this task's new migration is `migrations/0292_quotes_card_project_file.sql`; any other number given for it, here or in an older note, is out of date. Plan change D-7612 (December 22, 2026; D-7601, D-7602, D-7609, D-7614): since this goal was written, step 5 makes one AI reading per request, of her description and never of a ZIP, also when her words name a trade: `trade_opinion::gate` (`app/intake/src/trade_opinion.rs`, read it, don't change it) hands it off through `ai_turn::hand_off` before any job type question, coverage line or card, and may ask `trade_question`. A writing call never replaces, repeats or delays that reading, and counts beside it toward AI-028. `service::still_current` has a second-opinion clause: that reading stays current after a newer message while its own `ai_turn` marker waits and no `trade_opinion` row exists. A writing call must not use the clause: its step is current only by the plain rule (the request open, no newer answer). A hand-off of a writing call keeps markers of its own kind, so `ai_turn::pending_since`, `claim_pending` and `order_dispatch::page_preview` never take it for a reading still out. The `trade_second_opinion` and `trade_second_opinion_page` tests pass unchanged.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -70617,7 +70681,8 @@
     "T394",
     "T299",
     "T825",
-    "T1000"
+    "T1000",
+    "T1026"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -70631,6 +70696,7 @@
     "app/intake/src/ai_turn.rs",
     "app/intake/src/order.rs",
     "app/intake/src/order_dispatch.rs",
+    "app/intake/src/order_dispatch/",
     "app/intake/src/summary_step.rs",
     "app/intake/src/question_bank.rs",
     "app/quotes/src/job_text.rs",
@@ -70678,7 +70744,7 @@
    ],
    "cites": [],
    "budget": {
-    "files": 9,
+    "files": 10,
     "lines": 800,
     "context_pct": 45
    },
