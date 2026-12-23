@@ -69,7 +69,6 @@ CEILINGS: dict[str, int] = {
     "app/portals/src/owner_portal.rs": 2000,
     "app/portals/src/pick_flow.rs": 2150,
     "app/privacy/src/business_contacts.rs": 900,
-    "app/privacy/src/scrub.rs": 1550,
     "app/privacy/src/vault.rs": 1400,
     "app/recovery/src/backup.rs": 900,
     "app/server/src/action_links.rs": 1750,
