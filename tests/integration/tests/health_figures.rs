@@ -12,7 +12,7 @@
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
-use laftly_ai::api::{AiFigures, ai_figures};
+use laftly_ai::api::{AiFigures, ai_figures, weekly_counts};
 use laftly_integration::set_app_role;
 use laftly_messaging::api::{
     EmailFigures, NoticeTiming, PerAudience, TextFigures, email_figures, emails_sent,
@@ -524,6 +524,7 @@ async fn ai_figures_count_calls_and_errors_but_not_daily_cap_refusals(pool: PgPo
         ("ok", inside),
         ("timed_out", inside),
         ("schema", inside),
+        ("no_trade", inside),
         ("daily_cap", inside),
         ("http_error", "2026-11-02T17:00:00Z"),
     ] {
@@ -544,7 +545,7 @@ async fn ai_figures_count_calls_and_errors_but_not_daily_cap_refusals(pool: PgPo
     assert_eq!(
         got,
         AiFigures {
-            calls: 4,
+            calls: 5,
             errors: 2
         }
     );
@@ -553,6 +554,23 @@ async fn ai_figures_count_calls_and_errors_but_not_daily_cap_refusals(pool: PgPo
         .await
         .expect("ai");
     assert_eq!(none, AiFigures::default());
+}
+
+/// AI-014, D-7611: the weekly summary counts a "no category fits" answer as a call and not an error.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_no_trade_answer_is_a_call_and_not_an_error_in_the_week(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    for outcome in ["ok", "no_trade", "catalog", "budget"] {
+        seed(
+            &mut db,
+            "INSERT INTO ai.call_stat (subject_id, job, instruction_version, model, outcome, attempts)
+             VALUES (gen_random_uuid(), 'intake_reading', 'fake_v1', 'claude-fake-model', $1, 1)",
+            &[outcome],
+        )
+        .await;
+    }
+    let week = weekly_counts(&mut *app(&pool).await).await.expect("week");
+    assert_eq!((week.calls, week.ended), (3, 1));
 }
 
 /// The production `notice_timing` SQL, read from the messaging source so the plan check tracks it.
