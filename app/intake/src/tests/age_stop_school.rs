@@ -710,6 +710,13 @@ school_vectors! {
     l1609_lead_before_a_question: "Is it ok if I'm in? High school kids broke my fence" => NO;
     l1609_go_to_before_another_sentence: "That is the store I go to. High school kids broke my fence" => NO;
     l1609_form_split_by_a_sentence: "I'm in high. School kids broke my fence" => NO;
+    l1609_william_dot: "I go to Wm. Penn High School" => U18;
+    l1609_george_dot: "I go to Geo. Washington Middle School" => U18;
+    l1609_general_dot: "I go to Gen. Test High School" => U18;
+    l1609_student_name_dot: "I'm a student at Wm. Test High School" => U18;
+    l1609_attend_name_dot: "I attend Wm. Test Elementary" => U13;
+    l1609_lower_case_after_dot: "im in. high school" => U18;
+    l1609_lower_case_go_to: "i go to. high school" => U18;
     l1609_ordinal_dot: "I'm in 8th. grade" => U18;
     l1609_comma: "I'm, like, in high school" => U18;
     l1609_emoji: "I'm in 😭 high school" => U18;

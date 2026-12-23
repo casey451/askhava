@@ -27,8 +27,10 @@ struct Word {
     cut: bool,
     /// A clause ends right after it.
     clause_end: bool,
-    /// A sentence ends right after it ([`ends_sentence`]).
+    /// A `!` or `?` ends the sentence right after it.
     sentence_end: bool,
+    /// One `.` stands right after it, which may end the sentence ([`one_dot`], [`own_sentence`]).
+    dot: bool,
 }
 
 /// Hedges between `estoy` and `en` (D-6102), folded.
@@ -172,11 +174,13 @@ fn read(words: &str) -> Vec<Word> {
         if key.is_empty() {
             if let Some(last) = out.last_mut().filter(|_| ends_clause(raw)) {
                 last.clause_end = true;
-                last.sentence_end |= ends_sentence(&last.key, raw);
+                last.sentence_end |= raw.contains(['!', '?']);
+                last.dot |= one_dot(&last.key, raw);
             }
             continue;
         }
-        let sentence_end = ends_sentence(&key, tail);
+        let sentence_end = tail.contains(['!', '?']);
+        let dot = one_dot(&key, tail);
         let cut = raw == REMOVED;
         let name_like = cut || raw.chars().next().is_some_and(char::is_uppercase);
         out.push(Word {
@@ -185,6 +189,7 @@ fn read(words: &str) -> Vec<Word> {
             cut,
             clause_end,
             sentence_end,
+            dot,
         });
     }
     out
@@ -198,11 +203,21 @@ fn ends_clause(marks: &str) -> bool {
         .any(|c| CLAUSE_MARKS.contains(&c) || !(c.is_ascii() || QUIET.contains(&c)))
 }
 
-/// Whether the marks after the word `key` end a sentence: a `!` or `?`, or one `.` that is not an
-/// abbreviation's ([`DOTTED`]). An ellipsis is a pause ("I'm in... high school"; L-1609, D-7632).
-fn ends_sentence(key: &str, marks: &str) -> bool {
+/// Whether the marks after the word `key` hold one `.` that is not an abbreviation's ([`DOTTED`]). An
+/// ellipsis is a pause ("I'm in... high school"; L-1609, D-7632).
+fn one_dot(key: &str, marks: &str) -> bool {
     let dotted = key.chars().count() == 1 || DOTTED.contains(&key) || en_ordinal(key).is_some();
-    marks.contains(['!', '?']) || (marks.matches('.').count() == 1 && !dotted)
+    marks.matches('.').count() == 1 && !dotted
+}
+
+/// The words from the start to the end of the sentence word `i` stands in (L-1609, D-7632): a `!` or
+/// `?`, or a `.` before a capitalised word and not after one, since a school's name may be
+/// shortened ("I go to Wm. Penn High School") and "im in. high school" is one sentence typed fast.
+fn own_sentence(w: &[Word], i: usize) -> &[Word] {
+    let new = |n: usize| w.get(n + 1).is_some_and(|next| next.name_like);
+    let ends = |n: &usize| w[*n].sentence_end || (w[*n].dot && !w[*n].name_like && new(*n));
+    let end = (i..w.len()).find(ends);
+    &w[..end.map_or(w.len(), |n| n + 1)]
 }
 
 /// `raw` cut before and after each scrubber [`REMOVED`] inside it, so the cut stays one word.
@@ -322,8 +337,7 @@ fn skip_hedges(w: &[Word], mut j: usize) -> usize {
 /// An English form whose lead starts at `i`: `I'm in`, `I'm in the`, `I'm attending`, `I'm a`,
 /// `I go to` or `I attend` (INT-038), read to the end of its own sentence only (L-1609, D-7632).
 fn english_at(w: &[Word], i: usize) -> Option<AgeStop> {
-    let end = (i..w.len()).find(|&n| w[n].sentence_end);
-    let w = &w[..end.map_or(w.len(), |n| n + 1)];
+    let w = own_sentence(w, i);
     if let Some(j) = im_form(w, i) {
         let k = skip_hedges(w, j);
         return match key(w, k) {
