@@ -209,8 +209,40 @@ fn td_int_01_no_false_matches() {
         "my car alarm keeps beeping",
         "alarm clock beeping",
         "la alarma del carro está pitando",
+        "non-smoking household, need a painter",
+        "Non smoking home, the switch plate is cracked",
+        "no smoking please, need a painter",
+        "replace the no-smoking sign by the outlet",
+        "I smoked a brisket and now the sink drain is clogged",
+        "smoked ribs grease clogged my drain",
+        "casa de no fumar, necesito pintor",
     ] {
         assert_eq!(check(words, false), Check::Clear, "{words}");
+    }
+}
+
+/// INT-002, D-7632 (L-1650): "no smoking" and smoked food hide no smoke said beside them, and a bare
+/// "smoked" or "smoking" is still smoke, in English and Spanish.
+#[test]
+fn td_int_01_no_smoking_and_smoked_food_hide_no_smoke() {
+    for (words, hazard) in [
+        ("the oven is smoking", Hazard::SmokeFire),
+        ("the dryer smoked and then quit", Hazard::SmokeFire),
+        ("my oven smoked up the kitchen", Hazard::SmokeFire),
+        ("the oven smoked the turkey", Hazard::SmokeFire),
+        (
+            "I smoked a brisket and the vent is smoking",
+            Hazard::SmokeFire,
+        ),
+        ("non-smoking house but I see smoke", Hazard::SmokeFire),
+        ("non smoking house, outlet is smoking", Hazard::Electrical),
+        ("No. Smoking outlet in the hall", Hazard::Electrical),
+        ("is it hot? no, smoking", Hazard::SmokeFire),
+        ("the outlet smoked", Hazard::Electrical),
+        ("casa de no fumar pero hay humo", Hazard::SmokeFire),
+        ("sale humo del horno", Hazard::SmokeFire),
+    ] {
+        assert_eq!(check(words, false), Check::Match(hazard), "{words}");
     }
 }
 

@@ -110,7 +110,8 @@ const BATTERY_CLUES: &[&str] = &[
     "cada minuto",
 ];
 /// Phrases that never count as smoke or fire by themselves (INT-002): the detectors and alarms,
-/// the fire features INT-002 names and a fire extinguisher (D-982).
+/// the fire features INT-002 names, a fire extinguisher (D-982), "no smoking" and smoked food
+/// (D-7632). A bare "smoked" ("the dryer smoked") still counts.
 const NOT_SMOKE: &[&str] = &[
     "smoke detector",
     "smoke detectors",
@@ -134,6 +135,24 @@ const NOT_SMOKE: &[&str] = &[
     "fire sprinklers",
     "fire extinguisher",
     "fire extinguishers",
+    "non smoking",
+    "no smoking",
+    "smoked brisket",
+    "smoked a brisket",
+    "smoked some brisket",
+    "smoked ribs",
+    "smoked some ribs",
+    "smoked a turkey",
+    "smoked turkey",
+    "smoked pork",
+    "smoked a pork",
+    "smoked meat",
+    "smoked meats",
+    "smoked some meat",
+    "smoked a ham",
+    "smoked salmon",
+    "smoked sausage",
+    "smoked fish",
 ];
 /// Words beginning with a smoke stem that name no smoke (D-982).
 const NOT_SMOKE_WORDS: &[&str] = &["smoker", "smokers", "smokeless", "nonsmoker"];
