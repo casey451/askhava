@@ -246,7 +246,7 @@ const SPANISH_HAZARDS: &[&str] = &[
     "fugas de gas",
     "incendios",
     "chispea el enchufe",
-    "huele a gas en 210 Smoketree Ave",
+    "huele a gas en 100 Smoketree Test Ave",
     "hay humo en Smoketree Ave",
 ];
 /// Messages whose INT-004 text is English unless the conversation is Spanish (TD-INT-67).
@@ -261,7 +261,7 @@ const ENGLISH_HAZARDS: &[&str] = &[
     "power line down",
     "my CO detector is going off",
     "quemador",
-    "my CO detector is ringing at 12 Fuego Dr",
+    "my CO detector is ringing at 12 Fuego Test Dr",
     "Fuego restaurant CO detector is ringing",
     "clogged sink at Fuego restaurant",
     "gas grill at El Fuego",
