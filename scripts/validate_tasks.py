@@ -151,6 +151,8 @@ ALLOWED_SHARED = frozenset(
         "package-lock.json",
         "kit/plan.lock",  # the blueprint fingerprint, rewritten by any PR that changes a locked file (D-479)
         "app/core/src/settings.rs",  # typed settings: T011 creates it, each later task adds its own keys (D-493)
+        "app/core/src/settings/keys.rs",  # the key names and defaults, split out of settings.rs (D-7621)
+        "app/core/src/settings/parse.rs",  # the value checks, split out of settings.rs (D-7621)
         "tests/a11y/fixtures.ts",  # the Ally page-state registry until T267 moves it out (D-1772); dropped after T267 (D-1788)
         "tests/a11y/page_states.ts",  # the Ally page-state registry after T267: a task adding a GET route appends its PAGE_STATES entry (D-1788)
     }
