@@ -274,8 +274,11 @@ fn stripe_id_ok(id: &str) -> bool {
         && rest.bytes().all(|b| b.is_ascii_alphanumeric())
 }
 
+/// The longest idempotency key `payments.ledger_entry` stores.
+pub(crate) const KEY_MAX: usize = 200;
+
 fn key_ok(key: &str) -> bool {
-    (1..=200).contains(&key.len())
+    (1..=KEY_MAX).contains(&key.len())
         && key
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b".:_-".contains(&b))

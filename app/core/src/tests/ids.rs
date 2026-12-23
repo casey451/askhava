@@ -131,6 +131,14 @@ fn weak_secrets_are_refused_and_nothing_secret_is_printed() {
     let shown = format!("{salt:?}");
     assert_eq!(shown, "LinkSalt([redacted])");
     assert!(!shown.contains("171") && !shown.contains("ab"));
+    let top = IdSecret::MAX_VERSION;
+    let key = || SecretString::from("fake-id-secret-for-tests-00000000".to_owned());
+    assert!(IdSecret::new(top, key()).is_ok());
+    assert_eq!(
+        IdSecret::new(top + 1, key()).unwrap_err(),
+        IdError::WeakSecret,
+        "the tables keep the version as smallint (L-1255)"
+    );
 }
 
 /// CON-005, D-3844: sha256_hex returns the exact 64-character lowercase hex digest for empty,

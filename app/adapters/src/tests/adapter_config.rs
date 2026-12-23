@@ -155,6 +155,26 @@ fn masked_pool_is_a_fixed_list_sized_by_settings() {
     assert!(matches!(dup, Err(SettingsError::Invalid(_))));
 }
 
+/// TD-CALL-01, L-2523, L-2524: a size no list can have is a named error, not a panic, and a number
+/// whose country code starts with 0 is refused.
+#[test]
+fn a_huge_pool_size_or_a_zero_country_code_is_refused() {
+    let nine = pool(9);
+    let huge = usize::MAX.to_string();
+    let zero = pool(9).replacen('+', "+0", 1);
+    for (size, numbers) in [(huge.as_str(), &nine), ("9", &zero)] {
+        let got = config(
+            "dev",
+            &[
+                ("LAFTLY_MASKED_POOL_SIZE", size),
+                ("LAFTLY_MASKED_NUMBERS", numbers.as_str()),
+            ],
+        );
+        let refused = matches!(got, Err(SettingsError::Invalid("LAFTLY_MASKED_NUMBERS")));
+        assert!(refused, "{size}");
+    }
+}
+
 /// TD-CALL-01; CALL-017: the voice adapter has no method that buys, provisions or releases a number.
 #[test]
 fn voice_adapter_has_no_buy_number_method() {

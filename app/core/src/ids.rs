@@ -20,8 +20,9 @@ use thiserror::Error;
 /// Why an ID secret, salt or token was refused. No variant carries the value (PRIV-016).
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum IdError {
-    /// The secret is shorter than [`IdSecret::MIN_LEN`] bytes or its version is 0 (SEC-037).
-    #[error("the ID secret is too short or has no version")]
+    /// The secret is shorter than [`IdSecret::MIN_LEN`] bytes, or its version is 0
+    /// or over [`IdSecret::MAX_VERSION`] (SEC-037).
+    #[error("the ID secret is too short or its version is out of range")]
     WeakSecret,
     /// A stored salt is not 16 bytes.
     #[error("a link salt must be 16 bytes")]
@@ -45,13 +46,18 @@ impl IdSecret {
     /// The shortest secret accepted, in bytes (256 bits of key).
     pub const MIN_LEN: usize = 32;
 
+    /// The highest version: the tables keep it as `smallint` (Hermes L-1255).
+    pub const MAX_VERSION: u16 = i16::MAX.unsigned_abs();
+
     /// Wraps `key` as version `version` of `ID_SECRET` (SEC-037).
     ///
     /// # Errors
     ///
-    /// [`IdError::WeakSecret`] for a key under [`Self::MIN_LEN`] bytes or version 0.
+    /// [`IdError::WeakSecret`] for a key under [`Self::MIN_LEN`] bytes, version 0 or one over
+    /// [`Self::MAX_VERSION`].
     pub fn new(version: u16, key: SecretString) -> Result<Self, IdError> {
-        if version == 0 || key.expose_secret().len() < Self::MIN_LEN {
+        let version_ok = (1..=Self::MAX_VERSION).contains(&version);
+        if !version_ok || key.expose_secret().len() < Self::MIN_LEN {
             return Err(IdError::WeakSecret);
         }
         Ok(Self { version, key })

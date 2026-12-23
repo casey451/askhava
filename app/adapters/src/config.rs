@@ -227,7 +227,8 @@ fn verify_service(raw: Option<String>) -> Result<String, SettingsError> {
     Ok(sid)
 }
 
-/// CALL-017, D-160: exactly `size` distinct E.164 numbers, size 10 unless set.
+/// CALL-017, D-160: exactly `size` distinct E.164 numbers, size 10 unless set. `size` is only
+/// compared, never reserved, so a huge one is an error and not a panic (Hermes L-2523).
 fn parse_pool(size: Option<String>, numbers: Option<String>) -> Result<MaskedPool, SettingsError> {
     let size = size.map_or(Ok(DEFAULT_POOL_SIZE), |raw| {
         raw.parse::<usize>()
@@ -236,10 +237,13 @@ fn parse_pool(size: Option<String>, numbers: Option<String>) -> Result<MaskedPoo
             .ok_or(SettingsError::Invalid(POOL_SIZE))
     })?;
     let numbers = numbers.ok_or(SettingsError::Missing(POOL_NUMBERS))?;
-    let mut pool: Vec<PoolNumber> = Vec::with_capacity(size);
+    let mut pool: Vec<PoolNumber> = Vec::new();
     for number in numbers.split(',').map(str::trim) {
         let digits = number.strip_prefix('+').unwrap_or_default();
-        let valid = (8..=15).contains(&digits.len()) && digits.bytes().all(|b| b.is_ascii_digit());
+        // No country code starts with 0 (Hermes L-2524).
+        let valid = (8..=15).contains(&digits.len())
+            && !digits.starts_with('0')
+            && digits.bytes().all(|b| b.is_ascii_digit());
         if !valid || pool.iter().any(|known| known.0 == number) {
             return Err(SettingsError::Invalid(POOL_NUMBERS));
         }

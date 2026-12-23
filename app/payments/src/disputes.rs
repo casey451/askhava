@@ -25,14 +25,14 @@ use std::future::Future;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{AdapterError, EvidenceState, IdempotencyKey};
-use laftly_core::api::{HandlerError, NewTask, enqueue};
+use laftly_core::api::{HandlerError, NewTask, enqueue, sha256_hex};
 use laftly_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
 
-use crate::ledger::{EntryKind, LedgerEntry, LedgerError, NewEntry, ledger_append};
+use crate::ledger::{EntryKind, KEY_MAX, LedgerEntry, LedgerError, NewEntry, ledger_append};
 use crate::models::{DisputeOpened, DisputeView, EvidencePack, MoneyEventError, OwnerSubmission};
 
 /// FEE-027, FEE-050: Stripe's dispute fee, recorded with the disputed amount, and the countering
@@ -73,6 +73,18 @@ fn db<T>(result: Result<T, sqlx::Error>) -> Result<T, MoneyEventError> {
     result.map_err(|_| MoneyEventError::Database)
 }
 
+/// The ledger key of `step` for `dispute`, the same on every resend (JOB-006, SEC-018). A dispute ID
+/// too long for a ledger key beside its step gives its SHA-256 instead, so an ID the dispute table
+/// takes always posts (FEE-027, Hermes L-0643); every shorter ID keeps the key it always had.
+pub(crate) fn dispute_key(step: &str, dispute: &str) -> String {
+    let key = format!("{step}.{dispute}");
+    if key.len() <= KEY_MAX {
+        key
+    } else {
+        format!("{step}.sha256.{}", sha256_hex(dispute))
+    }
+}
+
 /// FEE-027: records a `charge.dispute.created` once. A new dispute writes one ledger `dispute`
 /// entry of the amount plus [`DISPUTE_FEE_CENTS`], an audit row, a High alert to Casey and the
 /// [`SUBMIT_KIND`] task at the due date less [`SUBMIT_BEFORE`], and two [`DISPUTE_OPENED_KIND`]
@@ -110,7 +122,7 @@ pub async fn record_dispute(
     let Some(id) = inserted else {
         return Ok(false);
     };
-    let key = format!("dispute.{}", opened.dispute);
+    let key = dispute_key("dispute", opened.dispute);
     let entry = LedgerEntry::new(NewEntry {
         kind: EntryKind::Dispute,
         business: Some(business),
@@ -383,7 +395,7 @@ async fn submitted(
     let Some(row) = row else {
         return Ok(false);
     };
-    let key = format!("countering.{dispute}");
+    let key = dispute_key("countering", dispute);
     let entry = LedgerEntry::new(NewEntry {
         kind: EntryKind::CounteringFee,
         business: Some(row.business_id),

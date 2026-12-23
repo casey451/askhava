@@ -287,6 +287,22 @@ async fn delete_and_list_objects_by_prefix() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// L-2553: a listing never returns a name this store refuses to read or delete, file or folder.
+#[tokio::test]
+async fn a_listing_holds_only_names_the_store_can_address() {
+    let dir = fresh_dir("addressable");
+    let store = LocalStorage::new(&format!("file://{}", dir.display())).unwrap();
+    let (fits, over) = ("a".repeat(MAX_PART), "b".repeat(MAX_PART + 1));
+    std::fs::create_dir_all(dir.join("photos").join(&over)).unwrap();
+    std::fs::write(dir.join("photos").join(&over).join("in.bin"), b"x").unwrap();
+    std::fs::write(dir.join("photos").join(&fits), b"x").unwrap();
+    std::fs::write(dir.join("photos").join("c".repeat(MAX_PART + 1)), b"x").unwrap();
+    let names = store.list_objects("photos/").await.unwrap();
+    assert_eq!(names, [format!("photos/{fits}")]);
+    assert!(store.read_object(&names[0]).await.is_ok());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// SEC-032, D-2158: a name part longer than `MAX_PART` bytes is `InvalidId`
 /// before any write, since its temporary file name could never be created;
 /// a part of exactly `MAX_PART` bytes is written and read back.
