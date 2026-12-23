@@ -11,7 +11,7 @@ use laftly_calls::api::{
     VoiceKeys, VoiceReply, assign_number, stored_pin, voice_turn,
 };
 use laftly_core::api::Settings;
-use laftly_privacy::api::Vault;
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -93,10 +93,20 @@ fn other_than(pins: &[JobPin]) -> JobPin {
 /// One wrong-PIN turn from `caller` on call `sid` at `at`.
 async fn wrong_try(
     db: &mut PgConnection,
-    (pool, wrong): (&MaskedPool, JobPin),
+    dialed: (&MaskedPool, JobPin),
     (sid, caller): (&str, &str),
     at: Timestamp,
 ) -> VoiceReply {
+    turn(db, dialed, (sid, caller, 1), at).await.expect("turn")
+}
+
+/// Try `try_no` of call `sid` from `caller` with `pin` at `at`.
+async fn turn(
+    db: &mut PgConnection,
+    (pool, pin): (&MaskedPool, JobPin),
+    (sid, caller, try_no): (&str, &str, u8),
+    at: Timestamp,
+) -> Result<VoiceReply, CallsError> {
     let caller = SecretString::from(caller.to_owned());
     let keys = VoiceKeys {
         id_secret: &secret(),
@@ -110,12 +120,10 @@ async fn wrong_try(
         },
         call_sid: sid,
         attestation: Attestation::A,
-        try_no: 1,
-        entered: Some(wrong),
+        try_no,
+        entered: Some(pin),
     };
-    voice_turn(db, &vault(), &keys, &call, at)
-        .await
-        .expect("turn")
+    voice_turn(db, &vault(), &keys, &call, at).await
 }
 
 fn sid(n: u32) -> String {
@@ -274,4 +282,128 @@ async fn td_call_13_the_same_callsid_and_digits_are_not_another_try(db: PgPool) 
     assert_eq!(count(&mut db, calls, &sid(1)).await, 1);
     let digest = "SELECT count(*) FROM calls.pin_try WHERE encode(caller_digest, 'escape') LIKE $1";
     assert_eq!(count(&mut db, digest, "%5550163%").await, 0);
+}
+
+/// An open line whose homeowner has a phone in the vault, so its PIN really dials; its PIN.
+async fn dialable_line(db: &mut PgConnection, pool: &MaskedPool) -> JobPin {
+    let new = NewContact {
+        phone: Some(SecretString::from("+19285550164".to_owned())),
+        ..NewContact::default()
+    };
+    let job = Connected {
+        job: Uuid::new_v4(),
+        homeowner: store_contact(db, &vault(), &new).await.expect("contact"),
+        business: Uuid::new_v4(),
+    };
+    let line = assign_number(db, pool, job, ts(DAY)).await.expect("line");
+    let pin = stored_pin(db, line.id()).await.expect("read");
+    pin.expect("pin")
+}
+
+/// Waits (10 seconds at most) until `n` connections of this database wait for a lock or `done`.
+async fn until_waiting(db: &mut PgConnection, n: i64, done: impl Fn() -> bool) {
+    for _ in 0..200 {
+        let waiting: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM pg_stat_activity \
+             WHERE datname = current_database() AND wait_event_type = 'Lock'",
+        )
+        .fetch_one(&mut *db)
+        .await
+        .expect("waiting");
+        if waiting >= n || done() {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    panic!("no {n} waiting turns");
+}
+
+/// TD-CALL-13, CALL-025, D-7639, L-2398: seven calls from one number at once, six wrong PINs and
+/// then the right one: the first is held before it can finish, so all seven are under way together.
+/// Six PINs are compared; the seventh call is refused with its PIN unread, never dialed.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_call_13_seven_calls_at_once_compare_six_pins(db: PgPool) {
+    let wide = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(10)
+        .connect_with((*db.connect_options()).clone())
+        .await
+        .expect("pool");
+    let pool = one_number_pool();
+    let mut conn = wide.acquire().await.expect("connection");
+    let right = dialable_line(&mut conn, &pool).await;
+    let wrong = other_than(&[right]);
+    let mut held = wide.begin().await.expect("holder");
+    sqlx::query("LOCK TABLE calls.pin_call IN SHARE MODE")
+        .execute(&mut *held)
+        .await
+        .expect("hold every try's record");
+    let mut calls = Vec::new();
+    for n in 1..=7_u32 {
+        let (wide, pool) = (wide.clone(), pool.clone());
+        let pin = if n == 7 { right } else { wrong };
+        calls.push(tokio::spawn(async move {
+            let mut conn = wide.acquire().await.expect("connection");
+            turn(&mut conn, (&pool, pin), (&sid(n), STRANGER, 1), ts(DAY)).await
+        }));
+        let last = calls.last().expect("a call");
+        until_waiting(&mut conn, i64::from(n), || last.is_finished()).await;
+    }
+    held.commit().await.expect("release");
+    let mut hung_up = 0;
+    for call in calls {
+        match call.await.expect("task").expect("turn") {
+            VoiceReply::HangUp => hung_up += 1,
+            VoiceReply::AskPin => {}
+            _ => panic!("a seventh PIN was compared and connected"),
+        }
+    }
+    assert_eq!(hung_up, 2, "the sixth wrong try and the refused call");
+    assert_eq!(tries(&mut conn).await, [6]);
+    let alerts = "SELECT count(*) FROM ops.alert WHERE kind = $1";
+    assert_eq!(count(&mut conn, alerts, PIN_ALERT).await, 1);
+    let call = sid(8);
+    let next = (&*call, STRANGER, 1);
+    let day_after = turn(&mut conn, (&pool, right), next, ts(NEXT_DAY)).await;
+    assert!(matches!(day_after, Ok(VoiceReply::Dial(_))));
+}
+
+/// TD-CALL-13, CALL-025, D-7639, L-2395: when the abuse alert cannot be written, the try that
+/// raises it is not kept either, so the same turn again hangs up and raises the one alert.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_call_13_a_failed_alert_keeps_no_counted_try(db: PgPool) {
+    let mut db = db.acquire().await.expect("connection");
+    let pool = one_number_pool();
+    let wrong = other_than(&[dialable_line(&mut db, &pool).await]);
+    for try_no in 1..=2 {
+        let reply = turn(
+            &mut db,
+            (&pool, wrong),
+            (&sid(1), STRANGER, try_no),
+            ts(DAY),
+        )
+        .await;
+        assert!(matches!(reply, Ok(VoiceReply::AskPin)));
+    }
+    sqlx::query("ALTER TABLE ops.alert RENAME TO alert_l2395")
+        .execute(&mut *db)
+        .await
+        .expect("break the alerts");
+    let call = sid(1);
+    let third = (&*call, STRANGER, 3);
+    let failed = turn(&mut db, (&pool, wrong), third, ts(DAY)).await;
+    assert!(matches!(failed, Err(CallsError::Ops)));
+    let rows = "SELECT count(*) FROM calls.pin_call WHERE call_sid = $1";
+    assert_eq!(count(&mut db, rows, &sid(1)).await, 2);
+    assert_eq!(tries(&mut db).await, [2]);
+    sqlx::query("ALTER TABLE ops.alert_l2395 RENAME TO alert")
+        .execute(&mut *db)
+        .await
+        .expect("mend the alerts");
+    for _ in 0..2 {
+        let again = turn(&mut db, (&pool, wrong), third, ts(DAY)).await;
+        assert!(matches!(again, Ok(VoiceReply::HangUp)));
+    }
+    assert_eq!(tries(&mut db).await, [3]);
+    let alerts = "SELECT count(*) FROM ops.alert WHERE kind = $1";
+    assert_eq!(count(&mut db, alerts, PIN_ALERT).await, 1);
 }
