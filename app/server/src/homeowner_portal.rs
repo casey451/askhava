@@ -109,6 +109,7 @@ use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
 use super::code_provider_log::{data_code_page, provider_failed, sign_in_page_after};
+use super::form_body::{broke_off, still_open};
 use crate::inbound_text::Webhooks;
 
 /// A boxed Verify answer, so the part can be any [`VerifyAdapter`].
@@ -878,7 +879,6 @@ async fn data_code(
         ),
         Err(RequestError::NoRequest) => ended(),
         Err(RequestError::Database) => failed("data code"),
-        // A wrong code and a provider that can't be reached show the same page (L-0306).
         Err(error) => data_code_page(error, request_screen(&jar, (kind, id), true)),
     }
 }
@@ -1198,7 +1198,7 @@ async fn upload_fields(mut parts: Multipart) -> (PhotoPost, bool) {
     let mut post = PhotoPost::default();
     let mut seen: Vec<String> = Vec::new();
     let mut known = true;
-    while let Some(field) = still_open(parts.next_field().await, (&mut post, &mut known)) {
+    while let Some(field) = still_open(parts.next_field().await, (&mut post.over, &mut known)) {
         let name = field.name().unwrap_or_default().to_owned();
         if !UPLOAD_PARTS.contains(&name.as_str()) || seen.contains(&name) {
             known = false;
@@ -1209,7 +1209,7 @@ async fn upload_fields(mut parts: Multipart) -> (PhotoPost, bool) {
         } else {
             match field.bytes().await {
                 Ok(bytes) => post.photo = Some(bytes.to_vec()),
-                Err(error) => broke_off(&error, (&mut post, &mut known)),
+                Err(error) => broke_off(&error, (&mut post.over, &mut known)),
             }
         }
         seen.push(name);
@@ -1484,34 +1484,6 @@ fn json_file(file: String) -> Response {
     let kind = (CONTENT_TYPE, "application/json; charset=utf-8");
     let saved = (CONTENT_DISPOSITION, "attachment; filename=\"my-data.json\"");
     (StatusCode::OK, [kind, saved], file).into_response()
-}
-
-/// The `next` part of an upload; `None` at its end and once the body broke off, noted by
-/// [`broke_off`].
-fn still_open<'a>(
-    next: Result<
-        Option<axum::extract::multipart::Field<'a>>,
-        axum::extract::multipart::MultipartError,
-    >,
-    seen: (&mut PhotoPost, &mut bool),
-) -> Option<axum::extract::multipart::Field<'a>> {
-    next.unwrap_or_else(|error| {
-        broke_off(&error, seen);
-        None
-    })
-}
-
-/// Marks an upload whose body ended early: `over` past the body limit; for any other reason refused
-/// like an unknown part, never called too big (SEC-010, PRIV-025, Hermes L-0126).
-fn broke_off(
-    error: &axum::extract::multipart::MultipartError,
-    (post, known): (&mut PhotoPost, &mut bool),
-) {
-    if error.status() == StatusCode::PAYLOAD_TOO_LARGE {
-        post.over = true;
-    } else if !post.over {
-        *known = false;
-    }
 }
 
 #[cfg(test)]

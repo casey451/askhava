@@ -6,6 +6,7 @@
 //! Requirements: SEC-010, SEC-014, SEC-042.
 
 use axum::body::{Body, Bytes};
+use axum::extract::multipart::{Field, MultipartError};
 use axum::extract::{DefaultBodyLimit, FromRequest, Request};
 use axum::http::StatusCode;
 use axum::http::request::Parts;
@@ -25,6 +26,28 @@ pub(crate) async fn whole_body(
     Bytes::from_request(request, &())
         .await
         .map_err(|rejection| rejection.status())
+}
+
+/// The `next` part of an upload; `None` at its end and once the body broke off, noted by
+/// [`broke_off`].
+pub(crate) fn still_open<'a>(
+    next: Result<Option<Field<'a>>, MultipartError>,
+    seen: (&mut bool, &mut bool),
+) -> Option<Field<'a>> {
+    next.unwrap_or_else(|error| {
+        broke_off(&error, seen);
+        None
+    })
+}
+
+/// Marks an upload whose body ended early: `over` past the body limit; for any other reason refused
+/// like a part that is not `known`, never called too big (SEC-010, PRIV-025, Hermes L-0126).
+pub(crate) fn broke_off(error: &MultipartError, (over, known): (&mut bool, &mut bool)) {
+    if error.status() == StatusCode::PAYLOAD_TOO_LARGE {
+        *over = true;
+    } else if !*over {
+        *known = false;
+    }
 }
 
 #[cfg(test)]
