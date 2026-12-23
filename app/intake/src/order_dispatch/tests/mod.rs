@@ -8,7 +8,8 @@ use sqlx::types::Uuid;
 
 use super::pairs::{decode_pairs, replace_pairs, stored_pairs};
 use super::timing::hold_911;
-use super::trade_questions::step_words;
+use super::trade_questions::{keep_held_words, step_words};
+use crate::models::IntakeError;
 
 thread_local! {
     /// Catalog label reads made by [`super::pairs::catalog_labels`] on this test thread (L-1786).
@@ -221,4 +222,29 @@ async fn a_refused_smell_text_still_holds(mut db: Db) {
     let matched = ("intake.conversation", id);
     let audit = audited(&mut db, "intake.emergency_matched", matched).await;
     assert!(audit.expect("audit"));
+}
+
+/// L-1790, PRIV-008: a failed delete of the held first-text words is a database failure.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_failed_held_words_delete_is_a_database_error(mut db: Db) {
+    let secret = SecretString::from("test-only-id-secret-not-a-real-key".to_owned());
+    let first = text(1, "my furnace");
+    let opened = on_text(&mut db, &secret, &first, Settings::default()).await;
+    let id = opened.expect("open").conversation.expect("request");
+    sqlx::query(
+        "INSERT INTO quotes.job_description (request_id, job_id, message_id, words, recorded_at) \
+         VALUES ($1, $1, $2, 'my furnace', now())",
+    )
+    .bind(id)
+    .bind(first.inbox_id)
+    .execute(&mut *db)
+    .await
+    .expect("held words");
+    sqlx::query("ALTER TABLE quotes.shown_card RENAME TO shown_card_away_for_test")
+        .execute(&mut *db)
+        .await
+        .expect("fixture");
+    let job = Uuid::from_u128(0x1790);
+    let got = keep_held_words(&mut db, (id, job), first.received_at).await;
+    assert!(matches!(got, Err(IntakeError::Database)), "{got:?}");
 }

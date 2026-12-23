@@ -65,6 +65,7 @@ use serde_json::{Value, json};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
 
+use crate::check_in_replies::job_err;
 use crate::consent_guard::{TextKind, may_queue};
 use crate::models::{self, IntakeError};
 use crate::rules::language_from_code;
@@ -150,7 +151,7 @@ pub(crate) async fn schedule_no_reply(
     db: &mut PgConnection,
     (job, conversation): (Uuid, Uuid),
 ) -> Result<(), IntakeError> {
-    let row = current(db, job).await.map_err(|_| IntakeError::Job)?;
+    let row = current(db, job).await.map_err(job_err)?;
     if row.status.code() != "intake" {
         return Ok(());
     }
@@ -177,7 +178,7 @@ pub(crate) async fn restart_no_reply(
 ) -> Result<(), IntakeError> {
     let moved = restart_timer(db, job, (JobStatus::Intake, at))
         .await
-        .map_err(|_| IntakeError::Job)?;
+        .map_err(job_err)?;
     if moved.applied().is_some() {
         schedule_no_reply(db, (job, conversation)).await?;
     }

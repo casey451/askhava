@@ -349,7 +349,7 @@ pub(crate) async fn way(
     let channel = if UPDATE_TEMPLATES.contains(&template) {
         update_channel(db, contact)
             .await
-            .map_err(|_| IntakeError::Outbox)?
+            .map_err(|_| IntakeError::Database)?
     } else {
         UpdateChannel::Text
     };
