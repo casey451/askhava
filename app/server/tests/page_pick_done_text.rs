@@ -384,22 +384,6 @@ async fn a_new_page_pick_texts_done_once_naming_the_business(pool: PgPool) {
     assert!(emails(&pool, &j).await.is_empty());
 }
 
-/// L-1733, D-7632: a business with no public name still gets her the text, under a plain name.
-#[sqlx::test(migrator = "MIGRATOR")]
-async fn a_pick_of_a_business_with_no_public_name_still_texts_done(pool: PgPool) {
-    let j = Journey::new(&pool, false).await;
-    j.pick(&pool, 0).await;
-    sqlx::query("DELETE FROM businesses.business_name")
-        .execute(&pool)
-        .await
-        .expect("fixture: no public name");
-    work(&pool, &j).await;
-    assert_eq!(
-        texts(&pool, &j).await,
-        [expected("The business you picked")]
-    );
-}
-
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn a_re_pick_texts_only_the_new_business(pool: PgPool) {
     let j = Journey::new(&pool, false).await;

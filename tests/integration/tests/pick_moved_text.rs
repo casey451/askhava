@@ -32,7 +32,7 @@ use laftly_ops::api::Actor;
 use laftly_payments::api::PICK_ENDED_KIND;
 use laftly_picks::api::{
     Browser, ConfirmSettings, PagePick, bind_backup, cant_take, choose_backup, end_for_leaving,
-    page_pick,
+    page_pick, queue_page_pick_done,
 };
 use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
@@ -606,4 +606,27 @@ async fn pick_047_the_moved_text_with_no_public_name_in_spanish(pool: PgPool) {
         "{short}: El negocio que eligió no pudo tomar el trabajo, así que pasamos su elección a su segunda opción, el otro negocio que eligió. Le avisaremos por texto cuando acepte."
     );
     assert_eq!(unnamed(&pool, "es", true, "pick_moved").await, vec![want]);
+}
+
+/// PICK-045, L-1733, D-7632: a page pick of a business with no public name still texts her "Done".
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn pick_045_a_business_with_no_public_name_still_gets_her_the_done_text(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let job = quotes_ready(&mut db, false, ts(DAY)).await;
+    let pick = picked(&mut db, job, false, ts(DAY)).await;
+    sqlx::query("DELETE FROM businesses.business_name")
+        .execute(&mut *db)
+        .await
+        .expect("fixture: no public name");
+    let mut tx = db.begin().await.expect("tx");
+    queue_page_pick_done(&mut tx, (job, pick, business(1)), ts(DAY))
+        .await
+        .expect("done event");
+    tx.commit().await.expect("commit");
+    let clock = Arc::new(ManualClock::new(ts(DAY)));
+    run_due(&pool, &registry(clock.clone()), &clock).await;
+    let short = brand().fill("{brand_short}", false).expect("brand");
+    let start = format!("{short}: Done. The business you picked has your pick. ");
+    let got = sent(&mut db, "page_pick_done").await;
+    assert!(got.len() == 1 && got[0].starts_with(&start), "{got:?}");
 }

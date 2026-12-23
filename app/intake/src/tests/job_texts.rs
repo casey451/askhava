@@ -155,11 +155,18 @@ async fn td_job_03_run_job_text_refuses_a_bad_payload() {
 /// L-1727, TXT-018: a failed read of her update channel is a database failure, not an outbox refusal.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_failed_update_channel_read_is_a_database_error(pool: PgPool) {
-    let mut db = pool.acquire().await.expect("connection");
-    sqlx::query("ALTER TABLE messaging.update_channel RENAME TO update_channel_away_for_test")
+    let mut db = pool.begin().await.expect("transaction");
+    sqlx::query!("SET ROLE laftly_app")
         .execute(&mut *db)
         .await
-        .expect("fixture");
+        .expect("role");
+    let refused = sqlx::query!("DELETE FROM intake.consent_record")
+        .execute(&mut *db)
+        .await;
+    assert!(
+        refused.is_err(),
+        "every later read in this transaction fails"
+    );
     let ids = (Uuid::from_u128(0x1727), Uuid::from_u128(0x1728));
     let now = "2026-11-02T17:00:00Z".parse().expect("time");
     let got = way(&mut db, &fake_keys(), (ids, "first_quote"), now).await;
