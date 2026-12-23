@@ -193,16 +193,16 @@ paper copy is the only recovery copy of `VAULT_KEY`.
 
 `VAULT_KEY` and `VAULT_INDEX_KEY` are each a comma list of
 `<version>:<base64 of 32 bytes>`, the highest version active
-(`app/privacy/src/vault.rs:69` to `:71`), for example `2:<v2>,1:<v1>` during
+(`app/privacy/src/vault.rs:64` to `:66`), for example `2:<v2>,1:<v1>` during
 a rotation.
 
 The server and the worker run `check_index_keys` at start
 (`app/server/src/main.rs:55`, `app/server/src/bin/worker.rs:46`,
 `app/server/src/lib.rs:752` to `:767`) and refuse to start when contacts
 hold phone digests only under a version no longer configured
-(`app/privacy/src/vault.rs:985`) or opt-outs are held under an unconfigured
-version (`app/messaging/src/suppression_versions.rs:39`). Put the missing
-version back on the list; never delete rows to get past it.
+(`app/privacy/src/vault/index.rs:167`) or opt-outs are held under an
+unconfigured version (`app/messaging/src/suppression_versions.rs:39`). Put the
+missing version back on the list; never delete rows to get past it.
 
 ### Rotation (`app/messaging/src/suppression_rekey.rs:6` to `:8`)
 
@@ -218,7 +218,7 @@ version back on the list; never delete rows to get past it.
    it and the start check passes; note the count and ask the developer.
    Never delete those rows by hand.
 5. Run `server rotate-keys` once more; it removes the stale v1 phone digests
-   (`app/privacy/src/vault.rs:761` to `:762`).
+   (`app/privacy/src/vault/rotation.rs:27` to `:28`).
 6. Drop v1 from both lists only after a `rotate-keys` run in which all four
    batches printed 0 moved and 0 skipped and none was refused. Redeploy.
 
