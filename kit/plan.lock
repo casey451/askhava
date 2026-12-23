@@ -45,7 +45,7 @@
   "kit/prompts/TEMPLATE.md": "ba80f18fc33d220493ba5fc18864ef021a6333be31e8efb60c15cac066e3f858",
   "kit/runner.json": "edcba69763e3def27c34cb31816a0b78d2b0ed31d4c8f5160bd7fd197827afac",
   "kit/sources.sha256": "853b7f37d6e04259ad9d7b64e16e6cb0111ee4499e37af46aeb3183748c7f335",
-  "kit/tasks.json": "9fa838d0515ae7b6d172ae4c9c71b6f9402c03a20d686d04901033373ffcc0b9",
+  "kit/tasks.json": "652f4b0b89ff32b6c743c1768710dd7c925d848415bb56f3fc7adfbe2bcd9ebb",
   "scripts/advisory_watch.py": "a40b4be1779ecca46765b3ec1c7daa3ca074727353a4c9f7c423c64f3e42d777",
   "scripts/brand.py": "13d78b9984835e09b072aa5386a2429ba9f65395a6c2ca03677f7ac8c1173d8d",
   "scripts/build_stage05.py": "567a6093da2140dd008a216228f12547fc0ee5c42058bde1e7b880e862eb1452",
@@ -58,7 +58,7 @@
   "scripts/check_decision_digest.py": "fe03f047d739ff4bfc39f952acce51d090276940180af7bd8af2aece0f681ca3",
   "scripts/check_doc_compaction.py": "4f3b3edea2edb98ceb7bf8c1c76e25d1967d711cf2836ce5efcde55c23f181b9",
   "scripts/check_duplicates.py": "8563cc14b301d84fa986857fb51820b12ff3e23d650ee4e69b28796c5f37756f",
-  "scripts/check_file_size.py": "a63ca7eb31cd400e17918c364d08177b11931b18dccbafd820a8cef0265d73c3",
+  "scripts/check_file_size.py": "c6b37959b46f07d5351867980393fefe8689906163294a3fc78b07ab133e01b1",
   "scripts/check_include_paths.py": "243b422ec726b9e6be70f2143db027d6ddb4c8de98715f80a5c56a6da33c5b06",
   "scripts/check_legal_docs.py": "e86692535d84a3c74f3459c1b9dca7aad1ae1d874fb9ca6f3816582013e4e647",
   "scripts/check_plan_lock.py": "01af59601701a42fbb826d0e3f15a685dc8e9a5baa2b7d0e95a36508210c9c23",
@@ -89,7 +89,7 @@
   "scripts/test_timeout.sh": "f0d9a05d8d24f63ecba9f0b0e7c5b8273b704284b697f15c65ce1cf56c7346bb",
   "scripts/trace_spec.py": "b02fc82e47428091cf86b6413fe86d782c23a81f45923aec1dec67b93701aacd",
   "scripts/trade_sweep.py": "bb3b8dc01a697b0087ea8a8c289af38fbecee2f918e661ea1191cea23526f674",
-  "scripts/validate_tasks.py": "84f3f5cbb176ad9851bfac87b0719f62baa00189167f792256a60fed7b539528"
+  "scripts/validate_tasks.py": "c36683bb8fa185cf6ec9e5abae99a8876e6b38b3711bc2c10b01af213214f704"
  },
  "note": "Fingerprints of the approved blueprint; see scripts/check_plan_lock.py and docs/governance.md.",
  "schema": 1
