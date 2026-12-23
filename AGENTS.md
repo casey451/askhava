@@ -2,7 +2,7 @@
 
 Laftly is a home-services quote service for Lake Havasu City: a homeowner asks for quotes by text or web chat, eligible local businesses answer, and the business the homeowner picks pays an introduction fee when it confirms. The code is Rust (Axum, Askama, SQLx, PostgreSQL 16). Internal names say `laftly` too (D-7603).
 
-Resuming the paused build? Read `docs/CONTINUE-HERE.md` first. Rules for every session are in `CLAUDE.md`. This file only says where things are. If the two disagree, `CLAUDE.md` wins.
+**Were you asked for a change directly, with no `T###` task?** Follow `CONTRIBUTING.md`: it is the whole path, and it says what you can skip. Resuming the paused build? Read `docs/CONTINUE-HERE.md` first. Rules for every session are in `CLAUDE.md`. This file only says where things are. If the two disagree, `CLAUDE.md` wins.
 
 ## Folder map
 
@@ -40,7 +40,7 @@ Resuming the paused build? Read `docs/CONTINUE-HERE.md` first. Rules for every s
 ## Before you edit
 
 - Locked files (`scripts/check_plan_lock.py`) change only through a plan change: `docs/ai-operating-manual.md` section 7. Protected paths (`protected_paths` in `kit/tasks.json`) change only in a harness task or a plan change.
-- Never add or remove lines above a line another file cites as `path:N`; `scripts/trace_spec.py` checks those citations.
+- Never add or remove lines above a line another file cites as `path:N`, or move the citations with it: `rg -n --no-ignore '<path>:[0-9]' docs/spec kit/tasks.json docs/test-design.md` lists them. `scripts/trace_spec.py` and `scripts/validate_tasks.py` fail only when a cited line turns out wrong or blank, so a green run does not prove they still fit.
 - Customer-facing words take the brand from `app/core/data/brand.json`, never a literal (`tests/docs/test_brand_literals.py` fails on one).
 
 ## Finding where a change goes
@@ -48,7 +48,7 @@ Resuming the paused build? Read `docs/CONTINUE-HERE.md` first. Rules for every s
 1. Find the requirement in `docs/spec/` and note its ID.
 2. `rg -n '<ID>' app tests` finds the code and its tests.
 3. The crate's `MAP.md` names the file; its `CLAUDE.md` says what must not break.
-4. `grep -n '(change)' app/<crate>/NOTES.md` lists the crate's step-by-step recipes, such as changing a fee tier (`payments`), adding a category (`catalog`), editing a text (`messaging`) or adding a setting or migration (`core`).
+4. `grep -n '(change)' app/<crate>/NOTES.md` lists the crate's step-by-step recipes, such as changing a fee tier (`payments`), adding a category (`catalog`), editing a text (`messaging`; some questions, such as the ZIP one, are in `intake`) or adding a setting or migration (`core`).
 
 Search `app/`, `docs/spec/` and `tests/` first. `docs/handoff/` and `kit/prompts/` are session history and generated prompts: they repeat rules, sometimes with old values. The root `.ignore` hides the generated prompts from `rg`; add `--no-ignore` to search them.
 

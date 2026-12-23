@@ -15,9 +15,10 @@ The whole codebase is maintained by AI. There is no human programmer to ask. Eve
 | **Reviewer** | the runner, after a worker | the diff and the task's spec files only | nothing; you report findings |
 | **Audit** | a task of type `audit` | its prompt | its report file |
 | **Plan-change** | Casey, in chat, naming the change | this manual, `docs/governance.md` section 1 | the blueprint, with `kit/plan.lock` rewritten and a `D-###` entry |
+| **Direct change** | anyone who asks for a change in chat, with no `T###` task and no plan change named | `CONTRIBUTING.md` | whatever the change needs, through a pull request; a locked file or a rule in `docs/spec/` makes it a plan change (section 7) |
 | **Cold start** (after "Finished") | Casey, with a change request | `docs/README.md`, then this manual | whatever the change needs, through a pull request that passes every check |
 
-If you are not sure which you are, you are a plan-change session with no plan change authorised: read, report, change nothing.
+If nobody asked you for a change and you are not sure which you are, you are a plan-change session with no plan change authorised: read, report, change nothing.
 
 ## 2. Start routine (every session, in this order)
 
