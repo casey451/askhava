@@ -171,3 +171,116 @@ fn indiana_574_has_both_clocks_and_keeps_the_send_window() {
     assert!(sends(phone, "2026-07-15T19:59:59-04:00"));
     assert!(!sends(phone, "2026-07-15T20:00:00-04:00"));
 }
+
+/// L-2041, D-7633, QH-003: Phenix City, Alabama (334) is Central by law and keeps Eastern clocks,
+/// so 334 is judged in both and closes at 8 p.m. Eastern.
+#[test]
+fn alabama_334_counts_the_eastern_clocks_kept_in_practice() {
+    let table = AreaCodes::embedded().expect("table");
+    let phone = "+13345550123";
+    let zones = table.zones_for(phone).expect("Alabama");
+    assert_eq!(zones, ["America/Chicago", "America/New_York"]);
+    assert!(sends(phone, "2026-07-15T19:59:59-04:00"));
+    assert!(!sends(phone, "2026-07-15T20:00:00-04:00"));
+}
+
+/// L-2044, L-2045, L-2047, L-2050, D-7633, QH-003: an overlay code serves the same places as the
+/// code it overlays, so both have the same zones. The groups are NANPA's overlay complexes whose
+/// area spans zones (the NPA report, <https://reports.nanpa.com/public/npa_report.csv>); 604 is
+/// left out of British Columbia's because it is the Vancouver area alone.
+#[test]
+fn overlay_codes_have_every_zone_of_the_code_they_overlay() {
+    let table = AreaCodes::embedded().expect("table");
+    let both = ["America/Chicago", "America/New_York"].as_slice();
+    let mountain = ["America/Denver", "America/Los_Angeles"].as_slice();
+    let columbia = [
+        "America/Dawson_Creek",
+        "America/Edmonton",
+        "America/Vancouver",
+    ];
+    let groups: [(&[&str], &[&str]); 9] = [
+        (&["208", "986"], mountain),
+        (&["541", "458"], mountain),
+        (&["270", "364"], both),
+        (&["812", "930"], both),
+        (&["850", "448"], both),
+        (&["250", "236", "257", "672", "778"], &columbia),
+        (
+            &["418", "367", "581"],
+            &["America/Halifax", "America/Toronto"],
+        ),
+        (
+            &["306", "639", "474"],
+            &["America/Regina", "America/Winnipeg"],
+        ),
+        (&["709", "879"], &["America/Goose_Bay", "America/St_Johns"]),
+    ];
+    for (codes, expected) in groups {
+        for code in codes {
+            let mut zones = table
+                .zones_for(&format!("+1{code}5550123"))
+                .expect("zone")
+                .to_vec();
+            zones.sort_unstable();
+            assert_eq!(zones, expected, "{code}");
+        }
+    }
+    let vancouver = table.zones_for("+16045550123").expect("604");
+    assert_eq!(vancouver, ["America/Vancouver"]);
+}
+
+/// L-2044, L-2050, D-7633, QH-001: 7:30 p.m. in Arizona is 8:30 p.m. in Ontario, Oregon (458) and
+/// in Cranbrook, British Columbia; 4:30 p.m. is 8:30 p.m. on the Magdalen Islands (367, 581).
+#[test]
+fn overlay_codes_close_with_the_zone_that_was_missing() {
+    for code in ["458", "250", "236", "257", "672", "778"] {
+        let phone = format!("+1{code}5550123");
+        assert!(sends(&phone, "2026-07-15T18:59:59-07:00"), "{code}");
+        assert!(!sends(&phone, "2026-07-15T19:30:00-07:00"), "{code}");
+    }
+    for code in ["367", "581"] {
+        let phone = format!("+1{code}5550123");
+        assert!(sends(&phone, "2026-07-15T15:59:59-07:00"), "{code}");
+        assert!(!sends(&phone, "2026-07-15T16:30:00-07:00"), "{code}");
+    }
+    assert!(sends("+16045550123", "2026-07-15T19:30:00-07:00"), "604");
+}
+
+/// L-2048, D-7633, QH-003: 423 (Marion County, Tennessee) and 606 (Clinton County, Kentucky) also
+/// serve Central time; Eastern still closes first and Arizona still opens last.
+#[test]
+fn tennessee_423_and_kentucky_606_have_both_clocks() {
+    let table = AreaCodes::embedded().expect("table");
+    for phone in ["+14235550123", "+16065550123"] {
+        let zones = table.zones_for(phone).expect("zone");
+        assert_eq!(zones, ["America/Chicago", "America/New_York"]);
+        assert!(sends(phone, "2026-07-15T08:00:00-07:00"));
+        assert!(sends(phone, "2026-07-15T19:59:59-04:00"));
+        assert!(!sends(phone, "2026-07-15T20:00:00-04:00"));
+    }
+}
+
+/// D-7633, QH-001, QH-003: 219 also serves Pulaski County, Indiana, on Eastern time, so its texts
+/// stop at 8 p.m. Eastern.
+#[test]
+fn indiana_219_closes_with_its_eastern_county() {
+    let table = AreaCodes::embedded().expect("table");
+    let phone = "+12195550123";
+    let zones = table.zones_for(phone).expect("Indiana");
+    assert_eq!(zones, ["America/Chicago", "America/New_York"]);
+    assert!(sends(phone, "2026-07-15T19:59:59-04:00"));
+    assert!(!sends(phone, "2026-07-15T20:00:00-04:00"));
+}
+
+/// D-7633, QH-001, QH-003: Creighton and Denare Beach, Saskatchewan, keep Manitoba's clocks in
+/// practice, so all year 306, 639 and 474 stop at 8 p.m. there, 7 p.m. in Regina.
+#[test]
+fn saskatchewan_counts_the_manitoba_clocks_kept_in_practice() {
+    for code in ["306", "639", "474"] {
+        let phone = format!("+1{code}5550123");
+        for day in ["2027-01-15", "2027-07-15"] {
+            assert!(sends(&phone, &format!("{day}T19:59:59-05:00")), "{code}");
+            assert!(!sends(&phone, &format!("{day}T20:00:00-05:00")), "{code}");
+        }
+    }
+}
