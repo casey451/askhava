@@ -572,6 +572,20 @@ async fn pick_046_a_business_with_no_public_name_still_gets_her_the_lapse_text(p
     let got = unnamed(&pool, "en", false, "pick_lapsed").await;
     let start = format!("{short}: The business you picked couldn't take it this time. ");
     assert!(got.len() == 1 && got[0].starts_with(&start), "{got:?}");
+    let listed = got[0].lines().filter(|l| l.contains("A business"));
+    assert_eq!(listed.count(), 2, "both other quotes are listed: {got:?}");
+}
+
+/// PICK-046, TXT-003, L-1733, D-7632: the lapse text and its two listed quotes in Spanish (a draft).
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn pick_046_the_lapse_text_with_no_public_names_in_spanish(pool: PgPool) {
+    let got = unnamed(&pool, "es", false, "pick_lapsed").await;
+    assert!(
+        got.len() == 1 && got[0].contains(": El negocio que eligió no pudo"),
+        "{got:?}"
+    );
+    let listed = got[0].lines().filter(|l| l.contains("Un negocio"));
+    assert_eq!(listed.count(), 2, "both other quotes are listed: {got:?}");
 }
 
 /// PICK-047, L-1733, D-7632: a pick moved between two businesses with no public name still texts her.
@@ -589,7 +603,7 @@ async fn pick_047_businesses_with_no_public_name_still_get_her_the_moved_text(po
 async fn pick_047_the_moved_text_with_no_public_name_in_spanish(pool: PgPool) {
     let short = brand().fill("{brand_short}", true).expect("brand");
     let want = format!(
-        "{short}: La empresa que eligió no pudo tomar el trabajo, así que pasamos su elección a su segunda opción, la otra empresa que eligió. Le avisaremos por texto cuando acepte."
+        "{short}: El negocio que eligió no pudo tomar el trabajo, así que pasamos su elección a su segunda opción, el otro negocio que eligió. Le avisaremos por texto cuando acepte."
     );
     assert_eq!(unnamed(&pool, "es", true, "pick_moved").await, vec![want]);
 }

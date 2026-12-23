@@ -870,7 +870,7 @@ async fn moved_body(
 const fn picked_name(language: Language) -> &'static str {
     match language {
         Language::En => "The business you picked",
-        Language::Es => "La empresa que eligió",
+        Language::Es => "El negocio que eligió",
     }
 }
 
@@ -878,7 +878,15 @@ const fn picked_name(language: Language) -> &'static str {
 const fn backup_name(language: Language) -> &'static str {
     match language {
         Language::En => "the other business you chose",
-        Language::Es => "la otra empresa que eligió",
+        Language::Es => "el otro negocio que eligió",
+    }
+}
+
+/// PICK-046, TXT-031, D-7632: the same for a business still in her quote list (Spanish is a draft).
+const fn listed_name(language: Language) -> &'static str {
+    match language {
+        Language::En => "A business",
+        Language::Es => "Un negocio",
     }
 }
 
@@ -941,10 +949,16 @@ async fn lapsed_parts(
         .filter(|(_, b)| !ended.contains(b))
         .collect();
     let others = lapse_plan((now, false), business, &quotes).others;
-    let names = public_names(&mut *tx, &ids)
+    let mut names = public_names(&mut *tx, &ids)
         .await
         .map_err(|_| IntakeError::Database)?;
     let name = name_or(&names, business, picked_name(language)).to_owned();
+    // `list_lines` refuses a pickable quote with no name.
+    for id in ids {
+        if names.iter().all(|(named, _)| *named != id) {
+            names.push((id, listed_name(language).to_owned()));
+        }
+    }
     let lines: Vec<String> = list_lines(&mut *tx, text.job, language, &names)
         .await
         .map_err(|_| IntakeError::Quotes)?
