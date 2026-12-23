@@ -58,3 +58,9 @@ Captions, third try (2:27 pm; owner on the first two: "needs work", "None of it 
 Breaks: Great. / Perfect. / Wonderful. Middle: Say what's wrong. Once. / Local businesses can send you quotes. / You pick. Or you don't. Fixes: Great. / Perfect. / Wonderful. Then Laftly and the slogan.
 
 Captions, fourth version (2:29 pm, from the owner's own idea): no words while things break. Then: Nobody wants to spend their day chasing quotes. / So let Laftly do the legwork. / You just pick the right fit. No words during the fixes. Laftly, slogan.
+
+## First full cut (2026-12-23)
+- 51 seconds, 12 scenes, sound and score. `laftly_film.mp4` (1080p), `laftly_film_720.mp4` (small copy).
+- Lettering is DM Sans SemiBold, same family as the wordmark. Order, lengths and sound levels are in `shots.json`; `edit.py` cuts it.
+- The garage door scene is trimmed: the raw clip drops shut before it opens.
+- The prices are made up and labelled "Made-up example" on screen.

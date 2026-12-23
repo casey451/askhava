@@ -1,0 +1,79 @@
+[
+ {
+  "clip": "s01_a",
+  "in": 0,
+  "len": 3.2
+ },
+ {
+  "clip": "f02",
+  "in": 0,
+  "len": 4.0
+ },
+ {
+  "clip": "f03",
+  "in": 0,
+  "len": 5.0,
+  "vol": 0.6
+ },
+ {
+  "clip": "f05",
+  "in": 0,
+  "len": 4.0,
+  "cap": "Nobody wants to spend their day chasing quotes.",
+  "capin": 0.3,
+  "vol": 0.45
+ },
+ {
+  "clip": "f06",
+  "in": 0,
+  "len": 4.0,
+  "cap": "So let Laftly do the legwork.",
+  "capin": 0.3
+ },
+ {
+  "clip": "f07",
+  "in": 0,
+  "len": 4.0,
+  "cap": "You just pick the right fit.",
+  "capin": 0.6,
+  "cards": [
+   0.35,
+   0.75,
+   1.15
+  ],
+  "pick": 3.05,
+  "vol": 0.28
+ },
+ {
+  "clip": "f08",
+  "in": 0,
+  "len": 4.0
+ },
+ {
+  "clip": "f09c",
+  "in": 0,
+  "len": 2.8
+ },
+ {
+  "clip": "f10a",
+  "in": 0,
+  "len": 3.0
+ },
+ {
+  "clip": "f10b",
+  "in": 0,
+  "len": 3.0
+ },
+ {
+  "clip": "f10c",
+  "in": 0,
+  "len": 4.0
+ },
+ {
+  "clip": "s12_a",
+  "in": 0,
+  "len": 10.0,
+  "hold": 3.0,
+  "logo": 4.9
+ }
+]
