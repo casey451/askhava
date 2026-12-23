@@ -53,3 +53,6 @@ Before calling it done: a fresh viewer who knows nothing says back what happened
 Owner: "I don't think people are going to understand the wood falling down. What if ... it was like a sigh or something every time something breaks?"
 Story now: garage door jams (sigh), water heater leaks (sigh, lower), AC then lights go (sigh, drops into the chair); porch at night, types it once on a phone; town street at night, three workshop lights come on; morning, three quotes, picks one; repair person arrives; door fixed; plumber, electrician, AC tech, homeowner stands taller each time; one big breath of relief; two timbers become the logo, held.
 Pictures: film/stills/n01 to n12. Preview: story_preview.mp4. Rule learned: show the owner the still preview before paying for motion.
+
+Captions, third try (2:27 pm; owner on the first two: "needs work", "None of it is very good"): the homeowner's own sarcastic words when things break, the same words meant sincerely when each is fixed.
+Breaks: Great. / Perfect. / Wonderful. Middle: Say what's wrong. Once. / Local businesses can send you quotes. / You pick. Or you don't. Fixes: Great. / Perfect. / Wonderful. Then Laftly and the slogan.
