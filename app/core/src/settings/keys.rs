@@ -1,4 +1,4 @@
-//! The name of every `LAFTLY_*` setting, and the defaults of the optional ones.
+//! The name of every `LAFTLY_*` setting, and the defaults of most optional ones.
 //!
 //! The parser refuses a name that is not on [`KEYS`], so each new setting starts here (D-493).
 //! Requirements: SEC-001, SEC-002, FEE-046, OPS-009, OPS-039, OPS-040, WEB-028.

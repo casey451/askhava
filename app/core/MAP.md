@@ -15,7 +15,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/queue_health.rs`: The worker's health as the task queue shows it, for `/healthz`.
 - `src/rate_limit.rs`: Rate-limit counters and the client IP they are keyed on.
 - `src/settings.rs`: Validated settings, parsed once at startup from `LAFTLY_*` pairs.
-- `src/settings/keys.rs`: The name of every `LAFTLY_*` setting, and the defaults of the optional ones.
+- `src/settings/keys.rs`: The name of every `LAFTLY_*` setting, and the defaults of most optional ones.
 - `src/settings/parse.rs`: Reads and checks each value; an error names the key and never echoes the value.
 - `src/task_queries.rs`: Checks unfinished tasks by key prefix and verifies an exact key for a task ID.
 - `src/tasks.rs`: The database task queue: every timer and event a worker runs.
