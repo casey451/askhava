@@ -48,7 +48,7 @@ const FALLBACK: &str = "fallback";
 const OPTION: &str = "trade_option";
 /// The trade INT-015's fallback applies.
 const FALLBACK_TRADE: &str = "trade_fallback";
-/// An option an unusable reply only refused (D-7609).
+/// An option a reply that chose none refused (D-7609).
 const REFUSED: &str = "trade_refused";
 /// The job type the AI was sure of, folded as `order_dispatch::write_pairs` folds a label.
 const AI_JOB: &str = "trade_ai_job";
@@ -56,7 +56,7 @@ const AI_JOB: &str = "trade_ai_job";
 const UNSURE: &str = "trade_ai_unsure";
 /// The trade of a reading that came back during a 911 hold, or [`NONE`].
 const HELD: &str = "trade_held";
-/// The first trade before a re-trade, for the record.
+/// The one trade her words named before a re-trade to another (D-7609).
 const WAS: &str = "trade_was";
 
 /// What step 5 does after the second opinion.
@@ -377,8 +377,8 @@ async fn send<S: Seam>(
 }
 
 /// INT-015, INT-012, D-103, D-7602: her reply to the question asked `asked` times: an option moves
-/// the job to it, an unusable one asks once more, a second one or "Not sure" applies the fallback;
-/// a second one never applies a trade she refused while another is left (D-7609).
+/// the job to it, an unusable one asks once more, a second one or "Not sure" applies the fallback,
+/// but never a trade she refused in either reply while another is left (D-7609).
 /// A picture or an empty reply that names no option is no answer and does not count.
 async fn answer<S: Seam>(
     tx: &mut PgConnection,
@@ -395,8 +395,7 @@ async fn answer<S: Seam>(
     {
         return Ok(Gate::Asked(Vec::new()));
     }
-    let unusable = read == TradeAnswer::Unusable;
-    if unusable {
+    if !matches!(read, TradeAnswer::Trade(_)) {
         let refused = question.refused(msg.inbound.words);
         insert_in_order(tx, conversation, (REFUSED, &refused), msg.received_at).await?;
     }
@@ -405,7 +404,7 @@ async fn answer<S: Seam>(
             return Ok(Gate::Asked(vec![ask(tx, sink, request, settings).await?]));
         }
         TradeStep::Chosen(trade) => (CHOSEN, trade),
-        TradeStep::Fallback(_) if unusable => {
+        TradeStep::Fallback(_) => {
             let refused = codes(tx, conversation, REFUSED).await?;
             // A trade her own words named too is hers to fall back to (D-7614).
             let unsure = unsure_trade(tx, conversation).await?;
@@ -415,7 +414,6 @@ async fn answer<S: Seam>(
                 question.fallback_without(&refused, never.as_deref()),
             )
         }
-        TradeStep::Fallback(trade) => (FALLBACK, trade),
     };
     models::insert_plain(tx, conversation, (OPINION, mark), msg.received_at).await?;
     retrade(tx, conversation, (place, &trade), msg.received_at)
@@ -450,15 +448,18 @@ async fn retrade(
     if let Some(job) = old.job {
         rename_link(tx, conversation, (job, trade)).await?;
     }
-    models::insert_plain(tx, conversation, (WAS, was), at).await?;
+    // Of two trades she named, the one left may be a job of its own (INT-010, D-7609).
+    if old.trades.len() == 1 {
+        models::insert_plain(tx, conversation, (WAS, was), at).await?;
+    }
     place(tx, conversation)
         .await?
         .ok_or(IntakeError::UnknownRequest)
 }
 
 /// INT-010, D-7609: the trade the keyword rules read before a re-trade gave the request's job
-/// `trade`; `None` when `trade` is not the request's first or was never moved. Her later words about
-/// the same work still read as that trade.
+/// `trade`; `None` when `trade` is not the request's first, was never moved, or her words had named
+/// two trades. Her later words about the same work still read as that one trade.
 pub(crate) async fn was_read_as(
     tx: &mut PgConnection,
     conversation: Uuid,
