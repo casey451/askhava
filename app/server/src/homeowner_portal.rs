@@ -64,7 +64,6 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::body::Body;
-use axum::extract::multipart::MultipartError;
 use axum::extract::{
     DefaultBodyLimit, Extension, FromRef, FromRequest, Multipart, Path, Request, State,
 };
@@ -1178,22 +1177,12 @@ const UPLOAD_PARTS: [&str; 2] = ["csrf", "photo"];
 
 /// The fields of a multipart upload, and whether every part was one the served form posts, each
 /// once (SEC-010, D-5410). A file past the body limit is `over`, never kept; an unknown or
-/// repeated part is read past, never kept, so the caller still checks the CSRF token first. A body
-/// that breaks off for any other reason is refused the same way, never called too big (L-0126).
+/// repeated part is read past, never kept, so the caller still checks the CSRF token first.
 async fn upload_fields(mut parts: Multipart) -> (PhotoPost, bool) {
     let mut post = PhotoPost::default();
     let mut seen: Vec<String> = Vec::new();
     let mut known = true;
-    let too_big = |e: &MultipartError| e.status() == StatusCode::PAYLOAD_TOO_LARGE;
-    loop {
-        let field = match parts.next_field().await {
-            Ok(Some(field)) => field,
-            Ok(None) => break,
-            Err(error) => {
-                (post.over, known) = (too_big(&error), known && too_big(&error));
-                break;
-            }
-        };
+    while let Some(field) = next_part(&mut parts, (&mut post, &mut known)).await {
         let name = field.name().unwrap_or_default().to_owned();
         if !UPLOAD_PARTS.contains(&name.as_str()) || seen.contains(&name) {
             known = false;
@@ -1204,9 +1193,7 @@ async fn upload_fields(mut parts: Multipart) -> (PhotoPost, bool) {
         } else {
             match field.bytes().await {
                 Ok(bytes) => post.photo = Some(bytes.to_vec()),
-                Err(error) => {
-                    (post.over, known) = (too_big(&error), known && too_big(&error));
-                }
+                Err(error) => broke_off(&error, (&mut post, &mut known)),
             }
         }
         seen.push(name);
@@ -1481,6 +1468,33 @@ fn json_file(file: String) -> Response {
     let kind = (CONTENT_TYPE, "application/json; charset=utf-8");
     let saved = (CONTENT_DISPOSITION, "attachment; filename=\"my-data.json\"");
     (StatusCode::OK, [kind, saved], file).into_response()
+}
+
+/// The next part of an upload; `None` at its end and once the body broke off, noted by [`broke_off`].
+async fn next_part<'a>(
+    parts: &'a mut Multipart,
+    seen: (&mut PhotoPost, &mut bool),
+) -> Option<axum::extract::multipart::Field<'a>> {
+    match parts.next_field().await {
+        Ok(field) => field,
+        Err(error) => {
+            broke_off(&error, seen);
+            None
+        }
+    }
+}
+
+/// Marks an upload whose body ended early: `over` past the body limit; for any other reason refused
+/// like an unknown part, never called too big (SEC-010, PRIV-025, Hermes L-0126).
+fn broke_off(
+    error: &axum::extract::multipart::MultipartError,
+    (post, known): (&mut PhotoPost, &mut bool),
+) {
+    if error.status() == StatusCode::PAYLOAD_TOO_LARGE {
+        post.over = true;
+    } else if !post.over {
+        *known = false;
+    }
 }
 
 #[cfg(test)]
