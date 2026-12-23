@@ -41,6 +41,7 @@ fn trade_text(kb_trade: &str) -> Option<&'static str> {
         "boat_dock" => include_str!("../../../docs/catalog/trade_kb/trades/boat_dock.yaml"),
         "electrical" => include_str!("../../../docs/catalog/trade_kb/trades/electrical.yaml"),
         "flooring" => include_str!("../../../docs/catalog/trade_kb/trades/flooring.yaml"),
+        "garage_doors" => include_str!("../../../docs/catalog/trade_kb/trades/garage_doors.yaml"),
         "gutter_solar_cleaning" => {
             include_str!("../../../docs/catalog/trade_kb/trades/gutter_solar_cleaning.yaml")
         }

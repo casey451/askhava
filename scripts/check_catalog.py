@@ -129,7 +129,7 @@ CATEGORY_KEYS = (
     "review",
 )
 LICENSE_KINDS = frozenset({"none", "roc", "state_agency", "roc_and_state_agency"})
-MUST_BE_OFF = frozenset({"garage_doors", "junk_removal"})  # LIC-005
+MUST_BE_OFF = frozenset({"junk_removal"})  # LIC-005 (garage doors on: D-7629)
 NOT_AT_LAUNCH = frozenset(
     {  # LIC-004
         "childcare",

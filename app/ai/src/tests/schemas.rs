@@ -272,7 +272,7 @@ fn every_golden_answer_parses() {
         let expected = (row.trade.clone(), row.job_type.to_lowercase());
         assert_eq!(read, Ok(expected), "{}", row.id);
     }
-    assert_eq!(golden.rows.len(), 370);
+    assert_eq!(golden.rows.len(), 381);
 }
 
 /// TD-AI-13 (AI-024, AI-001): the model ID comes from the setting, Haiku 5.5 by default; a

@@ -2,6 +2,19 @@
 
 These are decisions Claude made on its own and logged so the build never waits (`BUILD_BRIEF.md:542`). Older entries below may have been superseded by a later decision (the own-or-rent question, the 12-month price lock and then any price lock (D-1494), the 1-business-day reply, the call window, the heat text and 211 lines); the spec in `docs/spec/` and the latest `D-###` win (D-482). None of them blocks anything. Each item names its entry in `docs/decisions.md`, which has the exact source lines. The ones most worth a second look come first.
 
+## Garage doors are on at launch (D-7629, December 23, 2026)
+
+You asked for this. Fable worked out the license rule. Two things below need your answer.
+
+- **Why it was off.** Arizona's contractor rules have no license class with "garage door" in its name, so the build kept the trade shut until someone confirmed a class.
+- **What we found.** Arizona garage door companies hold the Finish Carpentry license (CR-60 or R-60), which covers "metal doors" and "automatic door closers". All seven companies we checked showed it.
+- **The rule now.** Garage door jobs go to businesses whose state record shows Finish Carpentry (R-60, CR-60), Carpentry (R-7, CR-7) or a general residential license (B, B-3, KB-1, KB-2). Handymen don't get these jobs, because springs and cables are dangerous. A new outlet for an opener goes to an electrician.
+- **Other states.** This list is Arizona's. Each new state needs its own list before garage doors opens there.
+- **What the homeowner sees.** Six short questions and up to three photos. The spring question and the photo requests tell her to look from the floor and not to touch the springs or cables. Nothing tells her to fix anything herself.
+- **Needs you: one question to the Registrar of Contractors.** We have not asked them. Please send, or have a lawyer send: "Which residential classification covers installing and repairing residential garage doors, springs and openers? Do R-61 and R-62 cover it within their dollar limits?" If they name a different class, changing the list is one line.
+- **Needs you: someone hurt by a door.** In October you ruled that only gas, smoke, fire, a carbon monoxide alarm and downed power lines get the "call 911" text. A text saying a person is trapped or hurt by a garage door gets no 911 text today. Say so if you want that added.
+- **Still off:** junk removal.
+
 ## What counts as reading a homeowner's details (D-7623, December 23, 2026)
 
 Fable decided this for you; nothing needs you now, but it narrows the plain wording of a privacy rule, so tell us if you disagree.

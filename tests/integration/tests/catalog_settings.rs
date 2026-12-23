@@ -1,7 +1,7 @@
 //! The catalog loaded into its tables, and category switches (TD-LIC-01; LIC-001 to LIC-005, AI-017).
 //!
 //! Proves, as the app role on a fresh database, that every category's fields, job types, license
-//! rule and fee tier load; that garage doors and junk removal are off and estate cleanouts and
+//! rule and fee tier load; that junk removal is off and garage doors, estate cleanouts and
 //! donation pickup on; that a category not in the file is not stored; that the eight not-offered
 //! kinds are known and cannot be switched on; that a licensed category with no resolved class
 //! cannot be switched on; that only the owner switches, and each real switch is one audit row;
@@ -132,18 +132,19 @@ async fn a_category_loads_with_its_fields(pool: PgPool) {
     );
 }
 
-/// TD-LIC-01, LIC-003, LIC-005: garage doors and junk removal are off; cleanouts and donation pickup on.
+/// TD-LIC-01, LIC-003, LIC-005 (D-7629): junk removal is off; garage doors, cleanouts and donation
+/// pickup on.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
-async fn garage_doors_and_junk_removal_are_off(pool: PgPool) {
+async fn junk_removal_is_off_and_garage_doors_are_on(pool: PgPool) {
     let mut conn = loaded(&pool).await;
-    for code in ["garage_doors", "junk_removal", "window_tint"] {
+    for code in ["junk_removal", "window_tint"] {
         assert!(!is_enabled(&mut conn, code).await.expect("read"), "{code}");
     }
-    for code in ["estate_cleanout", "donation_pickup"] {
+    for code in ["garage_doors", "estate_cleanout", "donation_pickup"] {
         assert!(is_enabled(&mut conn, code).await.expect("read"), "{code}");
     }
     let on = enabled_categories(&mut conn).await.expect("list");
-    assert_eq!(on.len(), 37);
+    assert_eq!(on.len(), 38);
 }
 
 /// TD-LIC-01, LIC-004: the eight not-offered kinds are known by any spelling and never switch on.
@@ -210,20 +211,28 @@ async fn switching_a_category_is_logged(pool: PgPool) {
 }
 
 /// TD-LIC-01, LIC-003, AI-017: a ROC category with no resolved class and a non-owner stay refused;
-/// loading again keeps the owner's switch.
+/// loading again keeps the owner's switch. The file has no unresolved ROC category since D-7629,
+/// so the case empties garage doors' classes in a reload, which switches it off (one logged row).
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_unresolved_class_and_a_non_owner_cannot_switch_on(pool: PgPool) {
     let mut conn = loaded(&pool).await;
     let owner = Actor::Owner(OWNER);
     assert_eq!(
-        set_category_enabled(&mut conn, "garage_doors", true, owner).await,
-        Err(CatalogError::LicenseUnresolved)
-    );
-    assert_eq!(
         set_category_enabled(&mut conn, "junk_removal", true, Actor::System).await,
         Err(CatalogError::OwnerOnly)
     );
     assert_eq!(switch_rows(&mut conn).await, 0);
+    reload_with(&mut conn, |c| {
+        let def = c.categories.iter_mut().find(|d| d.id == "garage_doors");
+        def.expect("listed").license.classes = vec![];
+    })
+    .await;
+    assert_eq!(
+        set_category_enabled(&mut conn, "garage_doors", true, owner).await,
+        Err(CatalogError::LicenseUnresolved)
+    );
+    assert!(!is_enabled(&mut conn, "garage_doors").await.expect("read"));
+    assert_eq!(switch_rows(&mut conn).await, 1);
     assert_eq!(
         set_category_enabled(&mut conn, "junk_removal", true, owner).await,
         Ok(true)
@@ -302,5 +311,5 @@ async fn a_category_dropped_from_the_file_is_switched_off(pool: PgPool) {
     reload_with(&mut conn, |c| c.categories.retain(|d| d.id != "handyman")).await;
     assert!(!is_enabled(&mut conn, "handyman").await.expect("read"));
     assert_eq!(switch_rows(&mut conn).await, 1);
-    assert_eq!(enabled_categories(&mut conn).await.expect("list").len(), 36);
+    assert_eq!(enabled_categories(&mut conn).await.expect("list").len(), 37);
 }

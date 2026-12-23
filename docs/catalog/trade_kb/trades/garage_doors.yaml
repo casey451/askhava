@@ -8,8 +8,9 @@ summary: 'Garage door springs, cables, rollers, tracks, panels, openers and remo
   should have safety cables through them [judgment]. A broken spring often sounds like a loud bang and the door
   becomes very heavy [judgment]. Federal rules (16 CFR 1211) require openers to reverse and to have photo eyes or
   edge sensors, and require manuals to warn that springs, cables and hardware are under high tension and should
-  be fixed by qualified people. Arizona has no separate garage door license class; door work fits ROC R-7 (carpentry,
-  metal doors, hardware) and opener wiring R-11. Confirm with ROC.'
+  be fixed by qualified people. Arizona has no separate garage door license class; Laftly sends this work to ROC
+  R-60 or R-7 holders and to B and B-3 general contractors (D-7629), and a new outlet or circuit to R-11. The
+  Registrar has not confirmed the class in writing.'
 job_types:
 - id: broken_spring
   label: Broken spring
@@ -206,15 +207,15 @@ site_visit_usually_needed:
 - New door orders (exact measure, headroom)
 photos_to_request:
 - id: p1
-  ask: Whole door from inside, closed
+  ask: The whole door from inside the garage, taken from a few steps back
   for_job_types:
   - all
 - id: p2
-  ask: Above the door (springs on bar)
+  ask: The area above the door, taken from the floor (please don't touch the springs or cables)
   for_job_types:
   - all
 - id: p3
-  ask: Side tracks and cables
+  ask: The side tracks and cables, taken from a few steps back (please don't touch them)
   for_job_types:
   - all
 - id: p4
@@ -290,17 +291,16 @@ license_classes:
   - panel_repair
   - tune_up
   classes:
-  - R-7
   - R-60
+  - R-7
   - B
   - B-3
-  - R-61
-  - R-14
-  citation: A.A.C. R4-9-103 [S2] R-7; [T-roc_classes] [judgment on mapping]
+  citation: A.A.C. R4-9-103 [S2] R-60, R-7, B-3; docs/decisions.md D-7629 [judgment on mapping]
   other_agency: none
-  notes: 'No dedicated ROC garage door class. Door, spring and hardware work most likely fits ROC R-7 Carpentry
-    (metal doors, hardware) or R-60 Finish Carpentry (metal doors, automatic door closers), or B/B-3/R-61 [judgment].
-    Automatic driveway gates are a named class: R-14. Confirm classification with ROC.'
+  notes: 'No dedicated ROC garage door class. R-60 Finish Carpentry (metal doors, automatic door closers) is the
+    class Arizona garage door companies commonly hold (seven checked on December 23, 2026 all showed CR-60); R-7
+    Carpentry names hardware and metal doors, and B-3 includes the R-7 scope [judgment]. R-61 and R-62 wait for the
+    Registrar. Automatic driveway gates are a named class: R-14. Confirm classification with ROC.'
 - job_type:
   - opener_install
   - opener_repair

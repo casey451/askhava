@@ -166,8 +166,8 @@ const fn bounds(
 /// these rows.
 #[test]
 fn golden_first_messages_reach_their_floors() {
-    within(&golden(None), &bounds(370, 327, 6, 286, 2));
-    within(&golden(Some("es")), &bounds(111, 101, 0, 92, 0));
+    within(&golden(None), &bounds(381, 338, 6, 295, 2));
+    within(&golden(Some("es")), &bounds(115, 105, 0, 96, 0));
 }
 
 /// AI-011: every enabled trade reads at least 5 of its golden rows right.

@@ -16,14 +16,15 @@
 //! (INT-014, D-1003). [`two_trades`] and [`starts_second`] are INT-032's two-job detection and its
 //! ALSO / TAMBIÉN reply.
 //!
-//! The rules are this file's and then `trade_rules`'. A near rule's word counts only where one of
-//! its near words stands within [`NEAR_WORDS`] words of it, and where it counts it is taken before
-//! a plain rule's same word (D-7597).
+//! The rules are this file's, then `trade_rules`' and `trade_rules_garage`'s. A near rule's word
+//! counts only where one of its near words stands within [`NEAR_WORDS`] words of it, and where it
+//! counts it is taken before a plain rule's same word (D-7597).
 
 use crate::reply_words;
 use crate::rules::fold;
 use crate::trade_reply;
 use crate::trade_rules::TRADE_RULES;
+use crate::trade_rules_garage::GARAGE_RULES;
 
 /// How many words away a near rule's near word may stand.
 const NEAR_WORDS: usize = 4;
@@ -75,9 +76,9 @@ const ELECTRICAL: &str = "electrical";
 const HANDYMAN: &str = "handyman";
 const POOL: &str = "pool_repair";
 
-/// Every keyword rule: [`RULES`], then [`TRADE_RULES`].
+/// Every keyword rule: [`RULES`], then [`TRADE_RULES`], then [`GARAGE_RULES`].
 fn rules() -> impl Iterator<Item = &'static Rule> {
-    RULES.iter().chain(TRADE_RULES)
+    RULES.iter().chain(TRADE_RULES).chain(GARAGE_RULES)
 }
 
 /// The first keyword rules; job type names are the catalog's (`docs/catalog/categories.yaml`).
@@ -382,15 +383,18 @@ const LICENSED_ONLY: &[(&str, &str)] = &[
 ];
 
 /// The job types "Which fits best?" lists for `trade` (D-102): those of the first rules; for a
-/// trade the first rules never name, those of `trade_rules`. A trade the first rules name keeps
-/// the list it had, an empty one included: its card then goes with every catalog type (D-5876).
+/// trade the first rules never name, those of `trade_rules` and `trade_rules_garage`. A trade the
+/// first rules name keeps the list it had, an empty one included: its card then goes with every
+/// catalog type (D-5876).
 #[must_use]
 pub fn job_types_of(trade: &str) -> Vec<&'static str> {
     let first = RULES.iter().any(|r| r.trade == trade);
     let table = if first { RULES } else { TRADE_RULES };
+    let later: &[Rule] = if first { &[] } else { GARAGE_RULES };
     let mut jobs = Vec::new();
     for job in table
         .iter()
+        .chain(later)
         .filter(|r| r.trade == trade)
         .filter_map(|r| r.job_type)
     {

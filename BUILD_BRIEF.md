@@ -457,7 +457,7 @@ The list below is the minimum, not the whole set:
 **Routing**
 - Licensing per the category list: pest, alarm, inspection and septic jobs go to licensees only.
 - Handyman cap on each job's own price (no split-job check, D-2407), gas and permit block, and the disclosure line.
-- Junk removal and garage doors are off at launch.
+- Junk removal is off at launch; garage doors are on for the license classes in the license map (D-7629).
 - The Spanish tag is shown only to businesses that ticked "We speak Spanish." There is no tenant flag (D-437).
 
 **Switches and terms**

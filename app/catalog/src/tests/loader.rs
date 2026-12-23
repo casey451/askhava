@@ -21,9 +21,10 @@ fn the_embedded_file_loads_every_category() {
     assert_eq!(catalog.not_offered_at_launch.len(), 8);
 }
 
-/// TD-LIC-01, LIC-005: garage doors and junk removal are off, estate cleanouts and donation pickup on.
+/// TD-LIC-01, LIC-005 (D-7629): junk removal is off; garage doors, estate cleanouts and donation
+/// pickup are on, garage doors with its Arizona classes.
 #[test]
-fn garage_doors_and_junk_removal_are_off_and_cleanouts_are_on() {
+fn junk_removal_is_off_and_garage_doors_and_cleanouts_are_on() {
     let catalog = embedded().expect("parses");
     let on = |id: &str| {
         catalog
@@ -33,8 +34,12 @@ fn garage_doors_and_junk_removal_are_off_and_cleanouts_are_on() {
             .expect("listed")
             .enabled
     };
-    assert!(!on("garage_doors") && !on("junk_removal"));
-    assert!(on("estate_cleanout") && on("donation_pickup"));
+    assert!(!on("junk_removal"));
+    assert!(on("garage_doors") && on("estate_cleanout") && on("donation_pickup"));
+    let garage = catalog.categories.iter().find(|c| c.id == "garage_doors");
+    let garage = garage.expect("listed");
+    assert_eq!(garage.license.classes, ["R-60", "R-7"]);
+    assert!(!garage.handyman_allowed);
 }
 
 /// TD-LIC-01, LIC-003: an unconfirmed category in the file stays off.

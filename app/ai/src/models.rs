@@ -114,6 +114,7 @@ macro_rules! catalog_list {
          painting: paint touch-up; interior painting; exterior painting; cabinet painting\n\
          local_moving: in-town move; loading help; in-state move\n\
          appliance_repair: washer; dryer; refrigerator; dishwasher repair\n\
+         garage_doors: spring repair; cable or track repair; opener repair; opener replacement; door replacement\n\
          dryer_vent_cleaning: dryer vent cleaning\n\
          holiday_lights: plug-in light hanging; take-down\n\
          estate_cleanout: whole-house cleanout; sorting for donation\n\

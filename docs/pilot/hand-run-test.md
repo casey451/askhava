@@ -67,7 +67,7 @@ Write these into the sheet's first tab before the first post, and don't change t
 1. **An inbox.** Make a free Gmail address for the test, for example askhava.quotes@gmail.com. Use it for everything below. Turn on 2-step verification, and turn off Gmail's smart features and Gemini in Settings, since this inbox will hold homeowners' details.
 2. **The request form (homeowners).** A free Google Form named "Ask Hava: get quotes". Questions:
    - What do you need done? (paragraph)
-   - Which kind of work is it? (dropdown of the enabled trades in `docs/catalog/categories.yaml`, which leaves out junk removal and garage doors, plus "Not sure")
+   - Which kind of work is it? (dropdown of the enabled trades in `docs/catalog/categories.yaml`, which leaves out junk removal, plus "Not sure")
    - How soon? (Today, it's urgent / This week / This month / Just getting prices)
    - Is the job in Lake Havasu City? (Yes / Another town)
    - How did you hear about Ask Hava? (required: I know Casey, or someone asked me to try it / A property manager, host or realtor / A Facebook post or group / A friend who used it / Other)

@@ -6,7 +6,7 @@ Through D-4081. Reader layer over the append-only `docs/decisions.md` (D-3856, D
 
 - D-018 (product) The directory-era /chat page goes; the request web chat is built as the fallback channel.
 - D-028, D-189, D-464 (product) No weekly maximum, cap, rotation or "trade full" waitlist; volume via job types, towns, pause; OPS-027 only flags crowded trades (5+ active businesses, median 4+ quotes per calendar month; settings; no automatic action).
-- D-031 (product) The catalog starts at 39 categories; garage doors and junk removal are listed and off, the "left out" kinds are listed as not offered, pest control is on but never advertised.
+- D-031 (product) The catalog starts at 39 categories; junk removal is listed and off (garage doors on since D-7629), the "left out" kinds are listed as not offered, pest control is on but never advertised.
 - D-082 (product) Any move that starts or ends outside Arizona is refused.
 - D-086 (product) The service area is a towns list in settings, starting with Lake Havasu City; requests from other towns close early.
 - D-172, D-268 (product) Pages take every number and offer from the spec, never the prototype (WEB-018); the pitch and flyers are fixed by hand outside the repo.
@@ -168,7 +168,7 @@ Through D-4081. Reader layer over the append-only `docs/decisions.md` (D-3856, D
 - D-376, D-402, D-403, D-417 (licensing) Pest control only for attested Department of Agriculture licensees (cards say not independently verified), never advertised; inspections only by certified inspectors, sale-related ones fee-free; LIC-042 no warranties.
 - D-392 (licensing) `docs/catalog/license_map.yaml` maps classes to job types (LIC-043: CR- includes its R-, KB includes B, B and B-3 never trade types); LIC-044: commercial-only licenses not activated; LIC-035 reads subclasses.
 - D-393 (licensing) BIZ-049: job types come pre-ticked from the license, plus towns, largest job, recurring and after-hours; BIZ-050: a license change drops types at once, offers new ones unticked; no card for partial coverage.
-- D-404 (licensing) Garage doors and junk removal stay off; an unconfirmed category stays off (LIC-005).
+- D-404 (licensing) Junk removal stays off; an unconfirmed category stays off (LIC-005). Garage doors: on since D-7629.
 - D-439 (licensing) BIZ-052: optional Google and Yelp links (domain-checked) and every license number held, shown on every quote card.
 - D-457 (licensing) BIZ-053 and INT-047 record where sign-ups and requests came from (`g` code or "text"); codes never name a person or reach routing.
 - D-463 (licensing) BIZ-054: one optional reason question when a business leaves or pauses over 14 days; answers only go to the weekly digest.

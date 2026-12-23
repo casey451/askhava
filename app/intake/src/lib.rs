@@ -80,6 +80,7 @@ mod text_pick_reply;
 mod trade_opinion;
 mod trade_reply;
 mod trade_rules;
+mod trade_rules_garage;
 mod web_chat;
 mod web_dispatch;
 mod web_update_choice;

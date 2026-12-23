@@ -24,12 +24,12 @@ def test_the_keyword_port_matches_the_rust_counts() -> None:
     """The counts app/intake/src/tests/trade_recognition.rs reaches; drift in the rules fails here."""
     golden = ts.keyword_counts([r for r in CASES if r.group == "golden"], READ)
     held = ts.keyword_counts([r for r in CASES if r.group == "held-out"], READ)
-    assert golden == {"right": 327, "wrong": 6, "none": 37}
+    assert golden == {"right": 338, "wrong": 6, "none": 37}
     assert held == {"right": 284, "wrong": 83, "none": 198}
 
 
 def test_row_ids_are_unique() -> None:
-    assert len(READ) == len(CASES) == 935
+    assert len(READ) == len(CASES) == 946
 
 
 @pytest.mark.parametrize(
