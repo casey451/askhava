@@ -16,7 +16,9 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/consent_purge.rs`: The daily consent sweep, `intake.consent_sweep`.
 - `src/conversation.rs`: What opens a job, duplicates, exact answers, the name and address, and the under-18 reply.
 - `src/design.rs`: Design categories: the look pictures, the project file and the concept image's rounds.
-- `src/emergency.rs`: The 911-list stem matcher and the pure answers of the emergency flow.
+- `src/emergency.rs`: The 911-list stem matcher: its word lists, the address screen and the match.
+- `src/emergency/answers.rs`: Reads her answers in the emergency flow: SAFE, how soon, emergency or regular, and the beep.
+- `src/emergency/safety_call.rs`: Decides whether a message may trigger the safety voice call, and queues it.
 - `src/emergency_count.rs`: The INT-033 night count and the texts that offer the emergency-or-regular choice.
 - `src/flag_inputs.rs`: The repeat-requester flag's input, read-only.
 - `src/golden_run.rs`: The intake golden run.
