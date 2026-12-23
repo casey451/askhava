@@ -10868,7 +10868,12 @@
     "app/intake/src/closing.rs",
     "app/intake/src/handlers.rs",
     "app/intake/src/job_texts.rs",
-    "tests/integration/tests/quiet_exempt_producers.rs"
+    "tests/integration/tests/quiet_exempt_producers.rs",
+    "app/intake/src/routing/",
+    "app/intake/src/conversation/",
+    "app/intake/src/service/",
+    "app/intake/src/handlers/",
+    "app/intake/src/job_texts/"
    ],
    "reads": [
     "docs/architecture.md",
@@ -10964,7 +10969,9 @@
    "owns": [
     "app/picks/src/service.rs",
     "app/server/src/inbound_text.rs",
-    "tests/integration/tests/quiet_exempt_pick_replies.rs"
+    "tests/integration/tests/quiet_exempt_pick_replies.rs",
+    "app/picks/src/service/",
+    "app/server/src/inbound_text/"
    ],
    "reads": [
     "docs/architecture.md",
@@ -32123,7 +32130,9 @@
     "app/messaging/src/mode.rs",
     "app/intake/src/service.rs",
     "app/portals/src/owner_portal.rs",
-    "tests/integration/tests/web_chat_emergency_alert.rs"
+    "tests/integration/tests/web_chat_emergency_alert.rs",
+    "app/intake/src/service/",
+    "app/portals/src/owner_portal/"
    ],
    "reads": [
     "docs/architecture.md",
@@ -32188,7 +32197,8 @@
     "app/server/src/router/pages.rs",
     "app/server/src/registry_calls.rs",
     "app/site/src/chat.rs",
-    "tests/integration/tests/web_chat_safety_switch.rs"
+    "tests/integration/tests/web_chat_safety_switch.rs",
+    "app/site/src/chat/"
    ],
    "reads": [
     "docs/architecture.md",
@@ -37195,7 +37205,8 @@
     "app/adapters/src/sms.rs",
     "app/adapters/src/verify.rs",
     "tests/contract/test_sandbox_t129.py",
-    "tests/contract/conftest.py"
+    "tests/contract/conftest.py",
+    "app/adapters/src/sms/"
    ],
    "reads": [
     "docs/architecture.md",
@@ -37419,7 +37430,10 @@
     "app/payments/src/charge.rs",
     "app/portals/src/confirm_pay.rs",
     "tests/contract/test_stripe_confirm.py",
-    "tests/integration/tests/begin_attempt_races.rs"
+    "tests/integration/tests/begin_attempt_races.rs",
+    "app/adapters/src/payments/",
+    "app/payments/src/charge/",
+    "app/portals/src/confirm_pay/"
    ],
    "reads": [
     "docs/architecture.md",
@@ -38027,7 +38041,8 @@
    ],
    "owns": [
     "app/portals/src/owner_portal.rs",
-    "app/server/tests/owner_o03_refund_pool.rs"
+    "app/server/tests/owner_o03_refund_pool.rs",
+    "app/portals/src/owner_portal/"
    ],
    "reads": [
     "docs/spec/fees.md",
@@ -38090,7 +38105,9 @@
     "app/portals/src/owner_portal.rs",
     "app/payments/src/refunds.rs",
     "app/payments/src/api.rs",
-    "tests/integration/tests/owner_o04_refund_audit.rs"
+    "tests/integration/tests/owner_o04_refund_audit.rs",
+    "app/portals/src/owner_portal/",
+    "app/payments/src/refunds/"
    ],
    "reads": [
     "docs/spec/security.md",
@@ -38434,7 +38451,9 @@
     "app/site/src/api.rs",
     "app/server/src/business_signup.rs",
     "app/portals/src/confirm_pay.rs",
-    "tests/a11y/page_states.ts"
+    "tests/a11y/page_states.ts",
+    "app/server/src/business_signup/",
+    "app/portals/src/confirm_pay/"
    ],
    "reads": [
     "app/site/templates/base.html",
@@ -40625,7 +40644,9 @@
     "app/server/src/action_links.rs",
     "app/portals/src/business_actions.rs",
     "tests/e2e/j2_full_variants.spec.ts",
-    "app/server/tests/handyman_certification_route.rs"
+    "app/server/tests/handyman_certification_route.rs",
+    "app/server/src/action_links/",
+    "app/portals/src/business_actions/"
    ],
    "reads": [
     "docs/spec/licensing.md",
@@ -40690,7 +40711,8 @@
     "app/messaging/src/business_notices.rs",
     "app/messaging/templates/en.json",
     "app/messaging/templates/es.json",
-    "tests/integration/tests/notice_action_links.rs"
+    "tests/integration/tests/notice_action_links.rs",
+    "app/messaging/src/business_notices/"
    ],
    "reads": [
     "docs/code-docs.md",
@@ -40763,7 +40785,9 @@
     "tests/e2e/j1_full.ts",
     "tests/e2e/j2_full.ts",
     "tests/e2e/j2_full_variants.spec.ts",
-    "tests/e2e/j1_j2_web_email.spec.ts"
+    "tests/e2e/j1_j2_web_email.spec.ts",
+    "app/messaging/src/business_notices/",
+    "app/server/src/action_links/"
    ],
    "reads": [
     "docs/test-design.md",
@@ -40879,7 +40903,8 @@
     "tests/e2e/j4_outage.spec.ts",
     "app/messaging/src/portal_notice.rs",
     "app/server/src/homeowner_portal.rs",
-    "tests/e2e/sentinel_inventory.ts"
+    "tests/e2e/sentinel_inventory.ts",
+    "app/server/src/homeowner_portal/"
    ],
    "reads": [
     "docs/test-design.md",
@@ -41354,7 +41379,10 @@
     "app/portals/templates/owner_source_codes.html",
     "tests/integration/tests/identity_chain.rs",
     "tests/integration/tests/scorecard_inputs_requests.rs",
-    "app/server/tests/owner_source_codes.rs"
+    "app/server/tests/owner_source_codes.rs",
+    "app/businesses/src/signup/",
+    "app/server/src/owner_portal/",
+    "app/portals/src/owner_portal/"
    ],
    "reads": [
     "docs/spec/businesses.md",
@@ -41436,7 +41464,9 @@
     "app/portals/templates/business_signup.html",
     "app/portals/templates/es_business_signup.html",
     "app/server/tests/business_signup_source.rs",
-    "app/portals/src/business_signup.rs"
+    "app/portals/src/business_signup.rs",
+    "app/server/src/business_signup/",
+    "app/portals/src/business_signup/"
    ],
    "reads": [
     "docs/spec/businesses.md"
@@ -41628,7 +41658,8 @@
     "app/messaging/templates/en.json",
     "app/messaging/templates/es.json",
     "app/server/tests/opted_out_pick_emails.rs",
-    "app/messaging/src/optout_email.rs"
+    "app/messaging/src/optout_email.rs",
+    "app/server/src/inbound_text/"
    ],
    "reads": [
     "docs/code-docs.md",
@@ -41693,7 +41724,10 @@
     "app/intake/src/service.rs",
     "app/intake/src/text_pick_reply.rs",
     "app/picks/src/email_code.rs",
-    "tests/integration/tests/qjcl_q01_text_live_lookup.rs"
+    "tests/integration/tests/qjcl_q01_text_live_lookup.rs",
+    "app/server/src/inbound_text/",
+    "app/intake/src/replies/",
+    "app/intake/src/service/"
    ],
    "reads": [
     "docs/code-docs.md",
@@ -44016,7 +44050,8 @@
     "app/messaging/src/business_notices.rs",
     "app/messaging/src/email_timing.rs",
     "tests/integration/tests/text_retries.rs",
-    "tests/integration/tests/email_suppressed.rs"
+    "tests/integration/tests/email_suppressed.rs",
+    "app/messaging/src/business_notices/"
    ],
    "reads": [
     "docs/architecture.md",
@@ -44090,7 +44125,9 @@
     "tests/integration/tests/refund_lifecycle.rs",
     "tests/integration/tests/refund_key_expiry.rs",
     "tests/contract/test_stripe_refund_retry.py",
-    "stand_ins/server.py"
+    "stand_ins/server.py",
+    "app/adapters/src/payments/",
+    "app/payments/src/refunds/"
    ],
    "reads": [
     "docs/architecture.md",
@@ -44440,7 +44477,8 @@
     "tests/integration/tests/dispute_inquiry.rs",
     "tests/contract/test_stripe_inquiry.py",
     "stand_ins/server.py",
-    "tests/contract/test_stand_in_server.py"
+    "tests/contract/test_stand_in_server.py",
+    "app/payments/src/routes/"
    ],
    "reads": [
     "docs/architecture.md",
@@ -44864,7 +44902,9 @@
     "app/portals/src/business_auth.rs",
     "tests/integration/tests/verify_max_tries.rs",
     "app/server/src/business_signin.rs",
-    "app/server/tests/notice_signin_limit.rs"
+    "app/server/tests/notice_signin_limit.rs",
+    "app/picks/src/service/",
+    "app/portals/src/business_auth/"
    ],
    "reads": [
     "docs/architecture.md",
@@ -45644,7 +45684,7 @@
    "id": "T395",
    "slug": "gate-c-preconditions",
    "title": "Gate C preconditions (harness): the runner opens Gate C and accepts 'go live' only when scripts/gate_c_ready.py passes",
-   "goal": "D-3080 (the external 80-point audit's items 11, 70, 71 and 80; owner actions P0; reconciliation N-02, A-01, A-02): Gate C (T145) had a one-line goal and nothing checked what must be true before real customer data, live texts and live charges. (1) `scripts/gate_c_ready.py` (standard library only, no network, reading only files on `main` and `kit/state.json`, never a secret, an account ID or a vendor API) checks T145's preconditions and prints one line per unmet one, exiting 1 when any is unmet: with `--ask`, (a) each owner action P0 item 1 to 14 in `docs/compliance/owner-actions.md` has an `operating` row in `docs/compliance/evidence-register.md` naming it `OA-<n>` with a date, who recorded it and a pointer; (b) `docs/integration-closure.md` has no row whose area is `money`, `privacy` or `security` with status `open` or `tracked`, and row IC-53 is closed (D-5214: Laftly does not launch with the AI off, so no written acceptance of going live without AI-written text passes, superseding that alternative of D-3080); (c) `docs/phase2/sentinel-trace.md` (T392) ends \"Verdict: clean\"; (d) `docs/phase2/restore-drill.md` (T139) records the measured restore time and data-loss window, each met against Casey's targets or accepted by him in writing; (e) the newest record in `docs/releases/` follows `docs/release-record.md` (T141, A-02) with every field filled, a source SHA on `main` and Casey's dated sign-off (OPS-043); (f) `docs/build-readiness.md` records a verdict re-issued for Gate C, dated after the stage 6 exit proof in `kit/state.json` and not before that release record (`docs/governance.md` section 10). With `--go-live`, also (g) an `operating` row `GC-ALERT` records that in the real-phone rehearsal a real alert reached a real person: one High test alert raised on the live project pushed to Casey's alert address and was seen on his phone (OPS-029, OPS-035), by date and alert ID only. (2) In `runner/cycle.py` the runner opens the `gate-c` ask only when `--ask` passes on its `main` checkout; otherwise it opens nothing and writes one `blocked` outbox note listing the unmet lines, rewritten only when the list changes; and it applies a 'go live' answer only when `--go-live` passes, otherwise it keeps the reply in the gate's answers, leaves the gate waiting and writes one `info` note naming what is missing; a kept reply never clears the gate: Casey must say 'go live' again after `--go-live` passes. No task owns `docs/compliance/evidence-register.md` or `docs/releases/`, and Casey's answers come only through owner issues: Casey sends each `OA-<n>` fact, the `GC-ALERT` date and alert ID and his release sign-off in his owner-issue reply, and a plan-change session records the row or the release record from that answer (as T141's release records), never a task and never the runner; recording a row never says 'go live' for him. Casey's own stop is unchanged: he enters the keys, runs the rehearsal and says 'go live'; this adds preconditions and never clears the gate for him. No other gate changes. Tests in `tests/test_gate_c_ready.py` and `tests/test_runner_gate_c.py` (TD-OPS-39); every existing runner test passes unchanged. Update `docs/decisions.md`.",
+   "goal": "D-3080 (the external 80-point audit's items 11, 70, 71 and 80; owner actions P0; reconciliation N-02, A-01, A-02): Gate C (T145) had a one-line goal and nothing checked what must be true before real customer data, live texts and live charges. (1) `scripts/gate_c_ready.py` (standard library only, no network, reading only files on `main` and `kit/state.json`, never a secret, an account ID or a vendor API) checks T145's preconditions and prints one line per unmet one, exiting 1 when any is unmet: with `--ask`, (a) each owner action P0 item 1 to 14 in `docs/compliance/owner-actions.md` has an `operating` row in `docs/compliance/evidence-register.md` naming it `OA-<n>` with a date, who recorded it and a pointer; (b) `docs/integration-closure.md` has no row whose area is `money`, `privacy` or `security` with status `open` or `tracked`, and row IC-53 is closed (D-5214: Laftly does not launch with the AI off, so no written acceptance of going live without AI-written text passes, superseding that alternative of D-3080); (c) `docs/phase2/sentinel-trace.md` (T392) ends \"Verdict: clean\"; (d) `docs/phase2/restore-drill.md` (T139) records the measured restore time and data-loss window, each met against Casey's targets or accepted by him in writing; (e) the newest record in `docs/releases/` follows `docs/release-record.md` (T141, A-02) with every field filled, a source SHA on `main` and Casey's dated sign-off (OPS-043); (f) `docs/build-readiness.md` records a verdict re-issued for Gate C, dated after the stage 6 exit proof in `kit/state.json` and not before that release record (`docs/governance.md` section 10). With `--go-live`, also (g) an `operating` row `GC-ALERT` records that in the real-phone rehearsal a real alert reached a real person: one High test alert raised on the live project pushed to Casey's alert address and was seen on his phone (OPS-029, OPS-035), by date and alert ID only. (2) In `runner/cycle.py` the runner opens the `gate-c` ask only when `--ask` passes on its `main` checkout; otherwise it opens nothing and writes one `blocked` outbox note listing the unmet lines, rewritten only when the list changes; and it applies a 'go live' answer only when `--go-live` passes, otherwise it keeps the reply in the gate's answers, leaves the gate waiting and writes one `info` note naming what is missing; a kept reply never clears the gate: Casey must say 'go live' again after `--go-live` passes. No task owns `docs/compliance/evidence-register.md` or `docs/releases/`, and Casey's answers come only through owner issues: Casey sends each `OA-<n>` fact, the `GC-ALERT` date and alert ID and his release sign-off in his owner-issue reply, and a plan-change session records the row or the release record from that answer (as T141's release records), never a task and never the runner; recording a row never says 'go live' for him. Casey's own stop is unchanged: he enters the keys, runs the rehearsal and says 'go live'; this adds preconditions and never clears the gate for him. No other gate changes. Tests in `tests/test_gate_c_ready.py` and `tests/test_runner_gate_c.py` (TD-OPS-39); every existing runner test passes unchanged. Update `docs/decisions.md`. D-7627: `runner/cycle.py` may not pass 3550 lines, so the new logic goes in the new `runner/cycle_gate_c.py`, and `runner/cycle.py` only calls it.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -45679,7 +45719,8 @@
     "scripts/gate_c_ready.py",
     "tests/test_gate_c_ready.py",
     "runner/cycle.py",
-    "tests/test_runner_gate_c.py"
+    "tests/test_runner_gate_c.py",
+    "runner/cycle_gate_c.py"
    ],
    "reads": [
     "docs/governance.md",
@@ -45705,7 +45746,7 @@
    ],
    "cites": [],
    "budget": {
-    "files": 4,
+    "files": 5,
     "lines": 500,
     "context_pct": 39
    },
@@ -50865,7 +50906,9 @@
     "app/quotes/src/after_hours_watch.rs",
     "app/messaging/src/business_notices.rs",
     "app/server/src/action_links.rs",
-    "tests/integration/tests/after_hours_suspension.rs"
+    "tests/integration/tests/after_hours_suspension.rs",
+    "app/messaging/src/business_notices/",
+    "app/server/src/action_links/"
    ],
    "reads": [
     "docs/architecture.md",
@@ -50952,7 +50995,8 @@
     "app/payments/src/charge_time.rs",
     "tests/integration/tests/cancel_refund.rs",
     "tests/integration/tests/under_13_purge.rs",
-    "tests/integration/tests/under_13_purge_sender.rs"
+    "tests/integration/tests/under_13_purge_sender.rs",
+    "app/intake/src/conversation/"
    ],
    "reads": [
     "docs/architecture.md",
@@ -51175,7 +51219,8 @@
     "app/server/src/inbound_text.rs",
     "app/picks/src/text_confirm.rs",
     "app/businesses/src/phone_approval.rs",
-    "app/server/tests/business_yes_text.rs"
+    "app/server/tests/business_yes_text.rs",
+    "app/server/src/inbound_text/"
    ],
    "reads": [
     "docs/architecture.md",
@@ -51467,7 +51512,8 @@
     "app/server/tests/project_limit_route.rs",
     "app/quotes/src/quote_facts.rs",
     "app/server/tests/per_visit_quote_route.rs",
-    "app/quotes/src/formats.rs"
+    "app/quotes/src/formats.rs",
+    "app/server/src/action_links/"
    ],
    "reads": [
     "docs/architecture.md",
@@ -51607,7 +51653,9 @@
     "app/picks/src/auto_confirm.rs",
     "app/payments/src/off_session.rs",
     "app/adapters/src/payments.rs",
-    "tests/integration/tests/auto_confirm_wiring.rs"
+    "tests/integration/tests/auto_confirm_wiring.rs",
+    "app/portals/src/pick_flow/",
+    "app/adapters/src/payments/"
    ],
    "reads": [
     "docs/architecture.md",
@@ -52136,7 +52184,9 @@
     "app/businesses/src/main_line.rs",
     "app/privacy/src/business_contacts.rs",
     "app/portals/src/owner_complaint.rs",
-    "tests/integration/tests/complaint_reply_text.rs"
+    "tests/integration/tests/complaint_reply_text.rs",
+    "app/intake/src/job_texts/",
+    "app/privacy/src/business_contacts/"
    ],
    "reads": [
     "docs/architecture.md",
@@ -53641,7 +53691,8 @@
    "owns": [
     "app/server/src/action_links.rs",
     "app/server/tests/door_matrix.rs",
-    "app/server/tests/auto_confirm_box_route.rs"
+    "app/server/tests/auto_confirm_box_route.rs",
+    "app/server/src/action_links/"
    ],
    "reads": [
     "docs/architecture.md",
@@ -53948,7 +53999,8 @@
     "app/messaging/src/business_notices.rs",
     "app/portals/templates/business_home.html",
     "app/server/tests/business_towns_hours_route.rs",
-    "tests/integration/tests/business_own_hours.rs"
+    "tests/integration/tests/business_own_hours.rs",
+    "app/messaging/src/business_notices/"
    ],
    "reads": [
     "docs/architecture.md",
@@ -54443,7 +54495,8 @@
     "app/server/tests/help_forms_route.rs",
     "tests/e2e/help_forms_served.spec.ts",
     "app/portals/src/tests/help_form_reply.rs",
-    "tests/e2e/owner_reports_served.spec.ts"
+    "tests/e2e/owner_reports_served.spec.ts",
+    "app/portals/src/help/"
    ],
    "reads": [
     "docs/architecture.md",
@@ -54525,7 +54578,8 @@
     "app/ops/src/help_requests.rs",
     "app/privacy/src/reader.rs",
     "migrations/0281_ops_help_email_sender.sql",
-    "tests/integration/tests/help_email_sender.rs"
+    "tests/integration/tests/help_email_sender.rs",
+    "app/intake/src/handlers/"
    ],
    "reads": [
     "docs/architecture.md",
@@ -56552,7 +56606,10 @@
     "app/payments/src/models.rs",
     "app/portals/src/owner_portal.rs",
     "tests/integration/tests/stripe_webhook_dispatch.rs",
-    "tests/integration/tests/dispute_before_success.rs"
+    "tests/integration/tests/dispute_before_success.rs",
+    "app/payments/src/routes/",
+    "app/payments/src/models/",
+    "app/portals/src/owner_portal/"
    ],
    "reads": [
     "docs/architecture.md",
@@ -56973,7 +57030,8 @@
     "app/messaging/src/business_notices.rs",
     "app/picks/src/reminder_run.rs",
     "tests/integration/tests/business_notice_zones.rs",
-    "tests/integration/tests/confirm_reminders_sent.rs"
+    "tests/integration/tests/confirm_reminders_sent.rs",
+    "app/messaging/src/business_notices/"
    ],
    "reads": [
     "docs/architecture.md",
@@ -57042,7 +57100,9 @@
     "app/messaging/src/models.rs",
     "app/messaging/src/business_notices.rs",
     "migrations/0283_messaging_email_quiet.sql",
-    "tests/integration/tests/email_quiet_drain.rs"
+    "tests/integration/tests/email_quiet_drain.rs",
+    "app/messaging/src/models/",
+    "app/messaging/src/business_notices/"
    ],
    "reads": [
     "docs/architecture.md",
@@ -57228,7 +57288,8 @@
    "owns": [
     "app/payments/src/reconcile.rs",
     "tests/integration/tests/reconcile_partial_refund.rs",
-    "migrations/0284_payments_reconcile_partial_alert.sql"
+    "migrations/0284_payments_reconcile_partial_alert.sql",
+    "app/payments/src/reconcile/"
    ],
    "reads": [
     "docs/architecture.md",
@@ -57294,7 +57355,9 @@
    "owns": [
     "app/payments/src/refunds.rs",
     "app/payments/src/reconcile.rs",
-    "tests/integration/tests/refund_status_guard.rs"
+    "tests/integration/tests/refund_status_guard.rs",
+    "app/payments/src/refunds/",
+    "app/payments/src/reconcile/"
    ],
    "reads": [
     "docs/architecture.md",
@@ -58950,7 +59013,10 @@
     "app/intake/src/cards_out.rs",
     "app/intake/src/web_dispatch.rs",
     "tests/integration/tests/spanish_trade_names.rs",
-    "tests/integration/tests/trade_second_opinion.rs"
+    "tests/integration/tests/trade_second_opinion.rs",
+    "app/intake/src/matching/",
+    "app/intake/src/routing/",
+    "app/intake/src/web_dispatch/"
    ],
    "reads": [
     "docs/architecture.md",
@@ -64134,7 +64200,8 @@
     "tests/integration/tests/emergency_card_email.rs",
     "tests/integration/tests/cards_out.rs",
     "tests/integration/tests/outbox_business_rows.rs",
-    "tests/integration/tests/confirm_reminders_sent.rs"
+    "tests/integration/tests/confirm_reminders_sent.rs",
+    "app/messaging/src/business_notices/"
    ],
    "reads": [
     "docs/architecture.md",
@@ -65368,7 +65435,9 @@
     "app/portals/src/homeowner_portal.rs",
     "app/portals/src/data_download.rs",
     "app/portals/src/confirm_pay.rs",
-    "tests/integration/tests/code_purpose_overlap.rs"
+    "tests/integration/tests/code_purpose_overlap.rs",
+    "app/portals/src/data_download/",
+    "app/portals/src/confirm_pay/"
    ],
    "reads": [
     "docs/code-docs.md",
@@ -66688,7 +66757,8 @@
     "app/server/tests/qjcl_q02_current_eligibility.rs",
     "app/server/tests/qjcl_q03_handyman_confirm.rs",
     "app/quotes/CLAUDE.md",
-    "app/picks/src/auto_confirm.rs"
+    "app/picks/src/auto_confirm.rs",
+    "app/picks/src/service/"
    ],
    "reads": [
     "docs/code-docs.md",
@@ -66817,7 +66887,9 @@
     "app/portals/src/pick_flow.rs",
     "app/picks/src/api.rs",
     "tests/integration/tests/qjcl_q01_live_lookup.rs",
-    "app/picks/CLAUDE.md"
+    "app/picks/CLAUDE.md",
+    "app/picks/src/service/",
+    "app/portals/src/pick_flow/"
    ],
    "reads": [
     "docs/code-docs.md",
@@ -67126,7 +67198,9 @@
     "app/privacy/src/purge.rs",
     "tests/integration/tests/retention_r02_explicit_delete.rs",
     "app/intake/CLAUDE.md",
-    "app/portals/CLAUDE.md"
+    "app/portals/CLAUDE.md",
+    "app/intake/src/models/",
+    "app/portals/src/data_download/"
    ],
    "reads": [
     "docs/code-docs.md",
@@ -67358,7 +67432,8 @@
     "app/jobs/src/purge_events.rs",
     "tests/integration/tests/retention_r05_sibling_contact.rs",
     "app/intake/CLAUDE.md",
-    "tests/integration/tests/retention_r04_jobless_text.rs"
+    "tests/integration/tests/retention_r04_jobless_text.rs",
+    "app/intake/src/models/"
    ],
    "reads": [
     "docs/code-docs.md",
@@ -67458,7 +67533,8 @@
     "migrations/0288_messaging_replay_hold.sql",
     "tests/integration/tests/bsac_b01_replay_hold.rs",
     "app/messaging/CLAUDE.md",
-    "app/recovery/CLAUDE.md"
+    "app/recovery/CLAUDE.md",
+    "app/messaging/src/models/"
    ],
    "reads": [
     "docs/code-docs.md",
@@ -67567,7 +67643,10 @@
     "app/intake/src/limits.rs",
     "app/server/tests/bsac_b02_code_send_limits.rs",
     "app/intake/CLAUDE.md",
-    "app/site/CLAUDE.md"
+    "app/site/CLAUDE.md",
+    "app/site/src/chat/",
+    "app/server/src/chat_codes/",
+    "app/intake/src/web_chat/"
    ],
    "reads": [
     "docs/code-docs.md",
@@ -67728,7 +67807,8 @@
     "app/recovery/src/tests/mod.rs",
     "app/recovery/src/tests/bsac_b04_command_args.rs",
     "app/recovery/NOTES.md",
-    "app/recovery/CLAUDE.md"
+    "app/recovery/CLAUDE.md",
+    "app/recovery/src/backup/"
    ],
    "reads": [
     "docs/code-docs.md",
@@ -67741,8 +67821,7 @@
     "docs/handoff/drafts/TESTS-BSAC/bsac_b04_command_args.rs.txt"
    ],
    "requirements": [
-    "SEC-001",
-    "SEC-052"
+    "SEC-001"
    ],
    "tests": [],
    "decisions": [
@@ -67836,7 +67915,10 @@
     "app/adapters/src/payments.rs",
     "tests/integration/tests/confirm_get_ended_intent.rs",
     "app/portals/CLAUDE.md",
-    "app/payments/CLAUDE.md"
+    "app/payments/CLAUDE.md",
+    "app/portals/src/confirm_pay/",
+    "app/payments/src/charge/",
+    "app/adapters/src/payments/"
    ],
    "reads": [
     "docs/code-docs.md",
@@ -70704,7 +70786,8 @@
     "app/quotes/src/job_text.rs",
     "app/quotes/src/job_page.rs",
     "migrations/0292_quotes_card_project_file.sql",
-    "tests/integration/tests/ai_writing.rs"
+    "tests/integration/tests/ai_writing.rs",
+    "app/intake/src/order/"
    ],
    "reads": [
     "docs/architecture.md",
@@ -71271,7 +71354,7 @@
    "id": "T1015",
    "slug": "server-route-names",
    "title": "server (harness): five HTTP modules renamed to `_routes.rs`, part 1",
-   "goal": "Plan change D-7332. Moves only, no logic change. In `app/server/src`, `git mv` these to `<name>_routes.rs`: `action_links`, `business_signup`, `checkin`; and `cant_take_route`, `job_page_route` to `cant_take_routes`, `job_page_routes` (T1017 renames the other five). Update `pub mod` lines and every use of the old module paths (about 32 files under `app/server/`, one import line each; this file count is planned and is not a budget gap). Then `rg` each old path across the repository outside history (`docs/handoff/`, `docs/reviews/`, `docs/audit/`, `docs/audits/`, `docs/decisions.md`, `docs/for-casey-review.md`) and fix every hit: `tests/mutation/mutants.toml`, `tests/coverage_floor.json`, crate `CLAUDE.md` and `NOTES.md`, `docs/architecture/`, `tests/README.md`, workflows (`AGENTS.md` is T1016's). `kit/tasks.json` is not owned (5 MB, past any context budget): the five old paths are listed under `deletes` (`planned_gone`, D-2922), so DONE tasks that own them do not hold later claims; list any hit in a task that is not DONE in the report for a plan change. Regenerate prompts, rewrite `kit/plan.lock`, append the decision entry. `bash scripts/smoke.sh` green before and after; the public item list of `cargo doc -p <server package>` differs only by these five module names. Plan change D-7613: rename the moved files' entries in `CEILINGS` in `scripts/check_file_size.py`, same ceilings, and rewrite `kit/plan.lock`.",
+   "goal": "Plan change D-7332. Moves only, no logic change. In `app/server/src`, `git mv` these to `<name>_routes.rs`: `action_links`, `business_signup`, `checkin`; and `cant_take_route`, `job_page_route` to `cant_take_routes`, `job_page_routes` (T1017 renames the other five). Update `pub mod` lines and every use of the old module paths (about 32 files under `app/server/`, one import line each; this file count is planned and is not a budget gap). Then `rg` each old path across the repository outside history (`docs/handoff/`, `docs/reviews/`, `docs/audit/`, `docs/audits/`, `docs/decisions.md`, `docs/for-casey-review.md`) and fix every hit: `tests/mutation/mutants.toml`, `tests/coverage_floor.json`, crate `CLAUDE.md` and `NOTES.md`, `docs/architecture/`, `tests/README.md`, workflows (`AGENTS.md` is T1016's). `kit/tasks.json` is not owned (5 MB, past any context budget): the five old paths are listed under `deletes` (`planned_gone`, D-2922), so DONE tasks that own them do not hold later claims; list any hit in a task that is not DONE in the report for a plan change. Regenerate prompts, rewrite `kit/plan.lock`, append the decision entry. `bash scripts/smoke.sh` green before and after; the public item list of `cargo doc -p <server package>` differs only by these five module names. Plan change D-7613: rename the moved files' entries in `CEILINGS` in `scripts/check_file_size.py`, same ceilings, and rewrite `kit/plan.lock`. D-7627: if a renamed file has its own folder by then (`x/` beside `x.rs`), `git mv` the folder with it.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -71334,7 +71417,7 @@
    "id": "T1017",
    "slug": "server-route-names-2",
    "title": "server (harness): five HTTP modules renamed to `_routes.rs`, part 2",
-   "goal": "Plan change D-7332. Moves only, no logic change. In `app/server/src`, `git mv` these to `<name>_routes.rs`: `address_changes`, `business_portal`, `homeowner_portal`, `owner_portal`, `phone_approval` (T1015 renamed the other five). Update `pub mod` lines and every use of the old module paths (about 32 files under `app/server/`, one import line each; this file count is planned and is not a budget gap). Then `rg` each old path across the repository outside history (`docs/handoff/`, `docs/reviews/`, `docs/audit/`, `docs/audits/`, `docs/decisions.md`, `docs/for-casey-review.md`) and fix every hit: `tests/mutation/mutants.toml`, `tests/coverage_floor.json`, crate `CLAUDE.md` and `NOTES.md`, `docs/architecture/`, `tests/README.md`, workflows (`AGENTS.md` is T1016's). `kit/tasks.json` is not owned (5 MB, past any context budget): the five old paths are listed under `deletes` (`planned_gone`, D-2922), so DONE tasks that own them do not hold later claims; list any hit in a task that is not DONE in the report for a plan change. Add to `app/server/CLAUDE.md` `## Purpose`: '`portals` and other crates build pages and rules; each `server/src/*_routes.rs` serves one of them over HTTP.' Regenerate prompts, rewrite `kit/plan.lock`, append the decision entry. `bash scripts/smoke.sh` green before and after; the public item list of `cargo doc -p <server package>` differs only by these five module names. Plan change D-7613: rename the moved files' entries in `CEILINGS` in `scripts/check_file_size.py`, same ceilings, and rewrite `kit/plan.lock`.",
+   "goal": "Plan change D-7332. Moves only, no logic change. In `app/server/src`, `git mv` these to `<name>_routes.rs`: `address_changes`, `business_portal`, `homeowner_portal`, `owner_portal`, `phone_approval` (T1015 renamed the other five). Update `pub mod` lines and every use of the old module paths (about 32 files under `app/server/`, one import line each; this file count is planned and is not a budget gap). Then `rg` each old path across the repository outside history (`docs/handoff/`, `docs/reviews/`, `docs/audit/`, `docs/audits/`, `docs/decisions.md`, `docs/for-casey-review.md`) and fix every hit: `tests/mutation/mutants.toml`, `tests/coverage_floor.json`, crate `CLAUDE.md` and `NOTES.md`, `docs/architecture/`, `tests/README.md`, workflows (`AGENTS.md` is T1016's). `kit/tasks.json` is not owned (5 MB, past any context budget): the five old paths are listed under `deletes` (`planned_gone`, D-2922), so DONE tasks that own them do not hold later claims; list any hit in a task that is not DONE in the report for a plan change. Add to `app/server/CLAUDE.md` `## Purpose`: '`portals` and other crates build pages and rules; each `server/src/*_routes.rs` serves one of them over HTTP.' Regenerate prompts, rewrite `kit/plan.lock`, append the decision entry. `bash scripts/smoke.sh` green before and after; the public item list of `cargo doc -p <server package>` differs only by these five module names. Plan change D-7613: rename the moved files' entries in `CEILINGS` in `scripts/check_file_size.py`, same ceilings, and rewrite `kit/plan.lock`. D-7627: if a renamed file has its own folder by then (`x/` beside `x.rs`), `git mv` the folder with it.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -71560,7 +71643,7 @@
    "id": "T1020",
    "slug": "hermes-intake-cycle",
    "title": "runner (harness): claim, branch and finish Hermes HX tasks in the cycle, switch still off (D-7427, part 2; D-7471)",
-   "goal": "D-7427 part 2, split by D-7471: wire T1019's `runner/hermes_intake.py` (and D-7435) into the cycle dark (`kit/runner.json` stays false; T1025 switches it on) as `docs/reviews/hermes-intake-design.md` sections 3 to 5 assign, only that. (1) Claiming (section 4): `runner/cycle.py` drops HX ids from `st.eligible`'s list and adds one back only under the section 4 policy, its stage the open stage of the tasks in flight, claimed only through `lanes.compatible_ids` and `lanes.exclusive_ids`; FIX-MAIN keeps its priority, plan tasks their order; `plan_health_pass` exempts HX ids as it does FIX-MAIN (`cycle.py:2422`). Read `getattr(cfg, \"hermes_intake\", False)` and `getattr(cfg, \"hermes_git\", None)` (`cycle.Config` gains no field). (2) Branch (section 3): before `prepare_branch`, only when the entry has no `patch_commit`, push the runner-authored patch commit to `claude/task/HX####-hermes-l-####`, so `base_sha` is that commit; a `prepare_branch` result that is `{}`, has `renamed_from` (a fresh `-a<n>` branch) or whose `base_sha` does not descend from `patch_commit` (origin's branch gone: `_fresh` from main) BLOCKS the HX task with the reason, never handed to a worker. The HX entry's `goal` is T1019's `handoff_prompt` fed the manifest from `git.read_commit(tip).message`, the patch from `git.tree_diff(base, tip)`, and the batch row: the L-ID's line (`id`) of `docs/claude-diagnostics/hermes-issue-queue/batches/<batch>`, `<batch>` from its `triage-status.csv` row, both by `env.text_at(main, ...)`, empty when missing. `hx_entry` also carries `model` (`cycle.py:402` reads `task[\"model\"]`); attempts and worker model follow the harness rule. (3) Outcome (section 5): DONE keeps `finding` and `merged_sha`; DONE or final BLOCKED deletes the ready branch, leased on the kept intake tip; a BLOCKED L-ID is never taken in again and its outbox note names it; `runner/status.py` gives HX tasks a short `STATUS.md` block. (4) Hand-in base: main merged in by `prepare_branch` (`github_env.py:2846`) must not fail the hand-in; `__main__.py` stays unchanged. The cycle records `prepare_branch`'s `base_sha` and `remote_sha` (never branch content) on the state entry as `hx_base` and `hx_remote`, which `after_handoff`'s task dict carries to `collect`; `handin_refusal` diffs from `hx_base` only when it is 40 hex with `patch_commit` its ancestor and `hx_remote` is absent or passes `handin_check` on `patch_commit..hx_remote`, else from `patch_commit` (fail closed). HX ids get no WIP (`wip.py:41` `WIP_REF` matches only `T[0-9]+`). (5) Pushes (D-7458): add `push_task_branch` and `delete_ready` to `HermesGit` and `CliGit`; nothing else in `runner/hermes_intake.py` changes but `hx_entry`'s `model` and (4). `push_task_branch` builds the commit on `main` with the patch applied, tree built exactly as `main_diff` builds it (scratch index, `--binary` patch, `apply --cached`), message naming the L-ID and tip, and pushes only when `ls-remote` on the token URL shows no such branch, never forcing; `delete_ready` runs `git push --force-with-lease=refs/heads/hermes/ready/L-####:<intake tip>`. Both push to `https://github.com/<repo>.git`, never `origin` (D-4800), repo only from `GITHUB_REPOSITORY` (`[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+`), run git with `-c core.hooksPath=/dev/null`, `GIT_TERMINAL_PROMPT=0` and `_git_token_env`'s credential env (`github_env.py:711`, `:839`), `:1141`'s identity fallback, and return None or False with no git call unless `RUNNER_PUSH_TOKEN` and a valid `GITHUB_REPOSITORY` are set, or on a name not exactly `claude/task/HX\\d{4}-hermes-l-\\d{4}` or `hermes/ready/L-\\d{4}` or a lease sha not 40 hex. Any git failure gives None or False: task BLOCKED or ready branch kept, one log line. (6) Validated main: the cycle skips the HX scan and the push unless the checkout's `git rev-parse HEAD` equals `env.main_head()`; `push_task_branch` takes `main=env.main_head()` and returns None otherwise. Tests in new `tests/test_runner_hermes_cycle.py`, fake data only. Real git (temporary bare origin, own fixture, fake token and repository): the pushed commit's parent is main, tree equal to `main_diff`'s, message naming L-ID and tip; a bad name or lease sha, unset token or repository, or HEAD not main: no git call; an existing task branch is kept; a patch that does not apply pushes nothing; `delete_ready` removes the ready branch at the kept tip and leaves a newer one; `handin_refusal` passes a head with main merged after the recorded base, falls back to `patch_commit` on a malformed or unrelated base, and refuses a retry whose attempt 1 pushed an unowned file and failed unsubmitted. Fakes (Envs, git interface, graphs): a valid tip with no plan task eligible is claimed on a compatible lane with the patch commit as `base_sha`; a plan task eligible, red `main`, `build_hold`, a stage gate, the switch off or another HX in flight: no HX claim; a QUEUED HX never reaches the normal claim path; `{}`, `renamed_from` or a base not descending from `patch_commit` blocks it; an HX entry with a `wip` record is offered no WIP; DONE records the L-ID and deletes with the lease; a BLOCKED L-ID is not taken in again. Existing tests pass unchanged; an unowned file to change is a plan gap. Run `python3 -m pytest tests/test_runner_hermes_cycle.py tests/test_runner_hermes_intake.py tests/test_runner_logic.py tests/test_failure_drills.py -q`, `python3 scripts/validate_tasks.py` (0 errors), `python3 scripts/gen_prompts.py --check`, then `scripts/prehandin.sh --quick`.",
+   "goal": "D-7427 part 2, split by D-7471: wire T1019's `runner/hermes_intake.py` (and D-7435) into the cycle dark (`kit/runner.json` stays false; T1025 switches it on) as `docs/reviews/hermes-intake-design.md` sections 3 to 5 assign, only that. (1) Claiming (section 4): `runner/cycle.py` drops HX ids from `st.eligible`'s list and adds one back only under the section 4 policy, its stage the open stage of the tasks in flight, claimed only through `lanes.compatible_ids` and `lanes.exclusive_ids`; FIX-MAIN keeps its priority, plan tasks their order; `plan_health_pass` exempts HX ids as it does FIX-MAIN (`cycle.py:2422`). Read `getattr(cfg, \"hermes_intake\", False)` and `getattr(cfg, \"hermes_git\", None)` (`cycle.Config` gains no field). (2) Branch (section 3): before `prepare_branch`, only when the entry has no `patch_commit`, push the runner-authored patch commit to `claude/task/HX####-hermes-l-####`, so `base_sha` is that commit; a `prepare_branch` result that is `{}`, has `renamed_from` (a fresh `-a<n>` branch) or whose `base_sha` does not descend from `patch_commit` (origin's branch gone: `_fresh` from main) BLOCKS the HX task with the reason, never handed to a worker. The HX entry's `goal` is T1019's `handoff_prompt` fed the manifest from `git.read_commit(tip).message`, the patch from `git.tree_diff(base, tip)`, and the batch row: the L-ID's line (`id`) of `docs/claude-diagnostics/hermes-issue-queue/batches/<batch>`, `<batch>` from its `triage-status.csv` row, both by `env.text_at(main, ...)`, empty when missing. `hx_entry` also carries `model` (`cycle.py:402` reads `task[\"model\"]`); attempts and worker model follow the harness rule. (3) Outcome (section 5): DONE keeps `finding` and `merged_sha`; DONE or final BLOCKED deletes the ready branch, leased on the kept intake tip; a BLOCKED L-ID is never taken in again and its outbox note names it; `runner/status.py` gives HX tasks a short `STATUS.md` block. (4) Hand-in base: main merged in by `prepare_branch` (`github_env.py:2846`) must not fail the hand-in; `__main__.py` stays unchanged. The cycle records `prepare_branch`'s `base_sha` and `remote_sha` (never branch content) on the state entry as `hx_base` and `hx_remote`, which `after_handoff`'s task dict carries to `collect`; `handin_refusal` diffs from `hx_base` only when it is 40 hex with `patch_commit` its ancestor and `hx_remote` is absent or passes `handin_check` on `patch_commit..hx_remote`, else from `patch_commit` (fail closed). HX ids get no WIP (`wip.py:41` `WIP_REF` matches only `T[0-9]+`). (5) Pushes (D-7458): add `push_task_branch` and `delete_ready` to `HermesGit` and `CliGit`; nothing else in `runner/hermes_intake.py` changes but `hx_entry`'s `model` and (4). `push_task_branch` builds the commit on `main` with the patch applied, tree built exactly as `main_diff` builds it (scratch index, `--binary` patch, `apply --cached`), message naming the L-ID and tip, and pushes only when `ls-remote` on the token URL shows no such branch, never forcing; `delete_ready` runs `git push --force-with-lease=refs/heads/hermes/ready/L-####:<intake tip>`. Both push to `https://github.com/<repo>.git`, never `origin` (D-4800), repo only from `GITHUB_REPOSITORY` (`[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+`), run git with `-c core.hooksPath=/dev/null`, `GIT_TERMINAL_PROMPT=0` and `_git_token_env`'s credential env (`github_env.py:711`, `:839`), `:1141`'s identity fallback, and return None or False with no git call unless `RUNNER_PUSH_TOKEN` and a valid `GITHUB_REPOSITORY` are set, or on a name not exactly `claude/task/HX\\d{4}-hermes-l-\\d{4}` or `hermes/ready/L-\\d{4}` or a lease sha not 40 hex. Any git failure gives None or False: task BLOCKED or ready branch kept, one log line. (6) Validated main: the cycle skips the HX scan and the push unless the checkout's `git rev-parse HEAD` equals `env.main_head()`; `push_task_branch` takes `main=env.main_head()` and returns None otherwise. Tests in new `tests/test_runner_hermes_cycle.py`, fake data only. Real git (temporary bare origin, own fixture, fake token and repository): the pushed commit's parent is main, tree equal to `main_diff`'s, message naming L-ID and tip; a bad name or lease sha, unset token or repository, or HEAD not main: no git call; an existing task branch is kept; a patch that does not apply pushes nothing; `delete_ready` removes the ready branch at the kept tip and leaves a newer one; `handin_refusal` passes a head with main merged after the recorded base, falls back to `patch_commit` on a malformed or unrelated base, and refuses a retry whose attempt 1 pushed an unowned file and failed unsubmitted. Fakes (Envs, git interface, graphs): a valid tip with no plan task eligible is claimed on a compatible lane with the patch commit as `base_sha`; a plan task eligible, red `main`, `build_hold`, a stage gate, the switch off or another HX in flight: no HX claim; a QUEUED HX never reaches the normal claim path; `{}`, `renamed_from` or a base not descending from `patch_commit` blocks it; an HX entry with a `wip` record is offered no WIP; DONE records the L-ID and deletes with the lease; a BLOCKED L-ID is not taken in again. Existing tests pass unchanged; an unowned file to change is a plan gap. Run `python3 -m pytest tests/test_runner_hermes_cycle.py tests/test_runner_hermes_intake.py tests/test_runner_logic.py tests/test_failure_drills.py -q`, `python3 scripts/validate_tasks.py` (0 errors), `python3 scripts/gen_prompts.py --check`, then `scripts/prehandin.sh --quick`. D-7627: `runner/cycle.py` may not pass 3550 lines, so the new logic goes in the new `runner/cycle_hermes.py`, and `runner/cycle.py` only calls it.",
    "deps": [
     "T1019",
     "T1021"
@@ -71569,14 +71652,15 @@
     "runner/cycle.py",
     "runner/status.py",
     "runner/hermes_intake.py",
-    "tests/test_runner_hermes_cycle.py"
+    "tests/test_runner_hermes_cycle.py",
+    "runner/cycle_hermes.py"
    ],
    "reads": [
     "docs/reviews/hermes-intake-design.md",
     "docs/code-docs.md"
    ],
    "budget": {
-    "files": 4,
+    "files": 5,
     "lines": 800,
     "context_pct": 39
    },

@@ -103,6 +103,15 @@ def test_an_empty_owned_folder_is_a_miss(tmp_path: Path) -> None:
     assert st.entry(env.store, "T001")["owned_gap"]["problems"] == ["T001: app/t001/templates/ missing on main"]
 
 
+def test_an_unused_folder_beside_its_owned_file_is_no_miss(tmp_path: Path) -> None:
+    """D-7627: `purge/` only gives `purge.rs` room to grow, so leaving it empty is no gap; the file still is one."""
+    owns = ["app/t001/src/purge.rs", "app/t001/src/purge/"]
+    env, _ = close_t001(tmp_path, commit({"T001": owns}, ["app/t001/src/purge.rs"]))
+    assert cycle.owned_problems(env, "T001", env.head, env.head) == []
+    env.commits[env.head] = commit({"T001": owns}, ["app/t001/src/other.rs"])
+    assert cycle.owned_problems(env, "T001", env.head, env.head) == ["T001: app/t001/src/purge.rs missing on main"]
+
+
 def test_a_route_row_still_naming_the_task_is_a_miss(tmp_path: Path) -> None:
     env, cfg = close_t001(tmp_path, commit({"T001": ["app/t001/src/purge.rs"]}, ["app/t001/src/purge.rs"], wired="T001"))
     assert cycle.run_cycle(cfg, env, NOW + timedelta(minutes=10)) == st.MERGE_PENDING  # T001 closed, T002 claimed

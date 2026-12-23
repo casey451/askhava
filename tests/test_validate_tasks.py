@@ -623,6 +623,28 @@ def test_only_cleanup_or_harness_may_own_a_directory(tmp_path: Path) -> None:
     assert_error(errors_for(tmp_path, tasks), "only cleanup and harness tasks may own a directory")
 
 
+CEILING_FILE = "app/intake/src/order.rs"
+
+
+def ceiling_errors(tmp_path: Path, owns: list[str], files: int) -> list[str]:
+    tasks = valid_tasks()
+    t = task(tasks, "T001")
+    t["owns"] = [*owns, "tests/unit/fake/test_rules.py"]
+    t["budget"]["files"] = files
+    return [e for e in errors_for(tmp_path, tasks) if "directory" in e or "owned" in e]
+
+
+def test_a_build_task_may_own_the_folder_of_a_file_at_its_ceiling(tmp_path: Path) -> None:
+    """D-7627: `x/` beside an owned `x.rs` in CEILINGS is room to grow, and is not counted as a path or a file."""
+    assert ceiling_errors(tmp_path, [CEILING_FILE, "app/intake/src/order/"], 2) == []
+
+
+@pytest.mark.parametrize("owns", [["app/intake/src/order/"], ["app/intake/src/short.rs", "app/intake/src/short/"]])
+def test_no_other_folder_is_let_through(tmp_path: Path, owns: list[str]) -> None:
+    """D-7627: not without owning the file, and not beside a file that has no ceiling."""
+    assert_error(ceiling_errors(tmp_path, owns, len(owns) + 1), "only cleanup and harness tasks may own a directory")
+
+
 def test_cleanup_owning_app_needs_opus(tmp_path: Path) -> None:
     tasks = valid_tasks()
     cleanup = make_task("T010", "fake-cleanup", type="cleanup", deps=["T001"], owns=["app/"])

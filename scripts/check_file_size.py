@@ -87,6 +87,12 @@ CEILINGS: dict[str, int] = {
 }
 
 
+def overflow_folders(owns: list[str]) -> dict[str, str]:
+    """Each owned folder that is only room for an owned file at its ceiling: `x/` beside `x.rs` in CEILINGS (D-7627).
+    A task puts there, in new modules, what the file has no lines left for; it may leave the folder empty."""
+    return {o: f"{o[:-1]}.rs" for o in owns if o.endswith("/") and f"{o[:-1]}.rs" in CEILINGS and f"{o[:-1]}.rs" in owns}
+
+
 def checked_files(root: Path) -> list[str]:
     done = subprocess.run(["git", "-C", str(root), "ls-files", "-z"], capture_output=True, text=True, check=True)
     names = [n for n in done.stdout.split("\0") if CHECKED.match(n) and not TESTS.search(n)]
