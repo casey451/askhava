@@ -142,6 +142,8 @@ mutants = [
   { name = "4-month basis rounding down -> half up (D-033)", find = "sum * times * RECURRING_MONTHS / (per * halves)", replace = "(sum * times * RECURRING_MONTHS + per * halves / 2) / (per * halves)" },
   { name = "range basis from the high end", find = "if low <= high => Ok(Some(midpoint(low, high)))", replace = "if low <= high => Ok(Some(high))" },
   { name = "range basis from the low end", find = "if low <= high => Ok(Some(midpoint(low, high)))", replace = "if low <= high => Ok(Some(low))" },
+  { name = "hourly estimate basis from the high end", find = "times(hi)?);\n            Ok(Some(midpoint(low, high)))", replace = "times(hi)?);\n            Ok(Some(low.max(high)))" },
+  { name = "hourly estimate basis from the low end", find = "times(hi)?);\n            Ok(Some(midpoint(low, high)))", replace = "times(hi)?);\n            Ok(Some(low.min(high)))" },
   { name = "recurring range basis from the high end", find = "(u128::from(low) + u128::from(high), 2)", replace = "(u128::from(high), 1)" },
   { name = "trip-fee quote priced from its amount instead of the set tier (FEE-004)", find = "FeeQuote::Hourly { hours: None, .. } | FeeQuote::DiagnosticVisit { .. } => Ok(None),", replace = "FeeQuote::Hourly { hours: None, .. } => Ok(None),\n        FeeQuote::DiagnosticVisit { visit_fee } => Ok(Some(visit_fee))," },
   { name = "a fee-free job type charged (TD-FEE-28, FEE-045, D-493)", find = "if job.fee_free {", replace = "if false && job.fee_free {", tests = ["tests::fee_tiers::td_fee_28_fee_free_job_types_pay_nothing", "tests::prop_fee_props::td_fee_28_fee_free_is_always_zero"] },

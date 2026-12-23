@@ -17,7 +17,7 @@
   "docs/catalog/worked_examples.yaml": "c5d5946ba706f3a2fb83e9c5d80c9bb1bd77ad76663cb92c1e9a5859a8194e22",
   "docs/code-docs.md": "073a465f5d5251c1f68b5889d20cd7047e669c562ec3fcf0fd935146cad9c865",
   "docs/constitution.md": "7f9a7435f74c1ec7d213742c7e7a5c8f87173ef8e2ea1b25adc8aef16dee3841",
-  "docs/governance.md": "5c20b949f9ce1dd3b768a99c00c57afef8d56a9e851ed4454a7a62446780df10",
+  "docs/governance.md": "e73ae8de167e27a923b07227b2525a54c5eb2c5206f43e1852e2cc6b27be7bb7",
   "docs/sources.md": "a479053beaf3198a1412a8d827c9d8f47fc91df1e5776a31e6a616c1af39e85e",
   "docs/spec/accessibility.md": "d173a8460042a9dd1a5343c1a6d18e587d46b6a27170d22fe565953ec4088646",
   "docs/spec/ai.md": "744a590b7922ba47ae5f805de25cba5f42858b0ff675047bf483359f25d3e517",
@@ -45,7 +45,7 @@
   "kit/prompts/TEMPLATE.md": "ba80f18fc33d220493ba5fc18864ef021a6333be31e8efb60c15cac066e3f858",
   "kit/runner.json": "edcba69763e3def27c34cb31816a0b78d2b0ed31d4c8f5160bd7fd197827afac",
   "kit/sources.sha256": "853b7f37d6e04259ad9d7b64e16e6cb0111ee4499e37af46aeb3183748c7f335",
-  "kit/tasks.json": "9163ef3ab56307a0b6e56ae45a7a98c472e1c8cade7aa924ba79ab47d57645a7",
+  "kit/tasks.json": "fd82512f79a7a28758eecd45315a57f1d9d988aeeeea28a912e9627bf13ed5b0",
   "scripts/advisory_watch.py": "a40b4be1779ecca46765b3ec1c7daa3ca074727353a4c9f7c423c64f3e42d777",
   "scripts/brand.py": "13d78b9984835e09b072aa5386a2429ba9f65395a6c2ca03677f7ac8c1173d8d",
   "scripts/build_stage05.py": "567a6093da2140dd008a216228f12547fc0ee5c42058bde1e7b880e862eb1452",
@@ -58,6 +58,7 @@
   "scripts/check_decision_digest.py": "fe03f047d739ff4bfc39f952acce51d090276940180af7bd8af2aece0f681ca3",
   "scripts/check_doc_compaction.py": "4f3b3edea2edb98ceb7bf8c1c76e25d1967d711cf2836ce5efcde55c23f181b9",
   "scripts/check_duplicates.py": "8563cc14b301d84fa986857fb51820b12ff3e23d650ee4e69b28796c5f37756f",
+  "scripts/check_file_size.py": "40c45d2771ea6886ea1554318ff772c4c491efbe7e766373b5de4d424ecef3b0",
   "scripts/check_include_paths.py": "243b422ec726b9e6be70f2143db027d6ddb4c8de98715f80a5c56a6da33c5b06",
   "scripts/check_legal_docs.py": "e86692535d84a3c74f3459c1b9dca7aad1ae1d874fb9ca6f3816582013e4e647",
   "scripts/check_plan_lock.py": "01af59601701a42fbb826d0e3f15a685dc8e9a5baa2b7d0e95a36508210c9c23",
@@ -76,7 +77,7 @@
   "scripts/plan_pages.py": "ef642769630d2d3b91d8c56107d77eb848bb2a000eb2d38af83a3a8cb23c9068",
   "scripts/plan_pins.py": "582c52c071b58cdba5dc0933ff8e714855aa87ce4e6e623885f85d9c85cd61fb",
   "scripts/plan_symbols.py": "77dfb2676cd1b08ba5fec84c089d0307146d032370464c5e2f8d959842626b7e",
-  "scripts/prehandin.sh": "d00192f572c2a77c491c3d76e4aed759e580800c1a9e8e651ba4e3792d47b94a",
+  "scripts/prehandin.sh": "e9d5c02c55a083dd91033c7e1fc28b43f6c13ad65c2bc0d51026b6cb6b6b82fe",
   "scripts/prehandin_ally.py": "37fb5a6daed3e21728bac1e20f07ffdca2b2d319dc1af2ef731b8ed49f514d86",
   "scripts/progress.py": "6a31a132e709c974e5e71468a8e6fa8c212b753bad7501713250f39c0e5d08be",
   "scripts/quota_probe.py": "170dea64111ec1d981a89bbbb8189ac1451f17f097eb0c3afa8a141c40538895",
@@ -87,7 +88,7 @@
   "scripts/stage_exit.py": "06d0c202d7e8850c5574e99c4286ba4bb97934541249409e2dd054e831ccf799",
   "scripts/test_timeout.sh": "f0d9a05d8d24f63ecba9f0b0e7c5b8273b704284b697f15c65ce1cf56c7346bb",
   "scripts/trace_spec.py": "b02fc82e47428091cf86b6413fe86d782c23a81f45923aec1dec67b93701aacd",
-  "scripts/validate_tasks.py": "cda7db2e2c21d890bcdbb014d064ee304204f3adcb152f45d560dfec0d81407f"
+  "scripts/validate_tasks.py": "84f3f5cbb176ad9851bfac87b0719f62baa00189167f792256a60fed7b539528"
  },
  "note": "Fingerprints of the approved blueprint; see scripts/check_plan_lock.py and docs/governance.md.",
  "schema": 1

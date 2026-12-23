@@ -258,6 +258,10 @@ jobs:
         run: |
           python3 scripts/check_crates.py
 
+      - name: No code file grows past its limit (D-7613)
+        run: |
+          python3 scripts/check_file_size.py
+
       - name: Every compiled-in file makes the Rust rules fire (include_str! and CARGO_MANIFEST_DIR paths, D-1867)
         run: |
           python3 scripts/check_include_paths.py
