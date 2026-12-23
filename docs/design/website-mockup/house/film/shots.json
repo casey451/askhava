@@ -13,7 +13,8 @@
   "clip": "f03",
   "in": 0,
   "len": 5.0,
-  "vol": 0.6
+  "vol": 0.6,
+  "fo": 0.4
  },
  {
   "clip": "f05",
@@ -21,14 +22,16 @@
   "len": 4.0,
   "cap": "Nobody wants to spend their day chasing quotes.",
   "capin": 0.3,
-  "vol": 0.45
+  "vol": 0.45,
+  "fi": 0.4
  },
  {
   "clip": "f06",
   "in": 0,
   "len": 4.0,
   "cap": "So let Laftly do the legwork.",
-  "capin": 0.3
+  "capin": 0.3,
+  "fo": 0.4
  },
  {
   "clip": "f07",
@@ -37,12 +40,13 @@
   "cap": "You just pick the right fit.",
   "capin": 0.6,
   "cards": [
-   0.35,
-   0.75,
-   1.15
+   0.55,
+   0.9,
+   1.25
   ],
   "pick": 3.05,
-  "vol": 0.28
+  "vol": 0.28,
+  "fi": 0.5
  },
  {
   "clip": "f08",

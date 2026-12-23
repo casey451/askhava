@@ -37,7 +37,8 @@ for k,s in enumerate(SHOTS):
     if s.get('cap'): caption(s['cap'],f'film/cut/cap{k}.png'); add(f'film/cut/cap{k}.png',s.get('capin',.25),None if s.get('capkeep') else L-.35)
     if s.get('logo'): add('film/cut/logo.png',s['logo'],None,16); add('film/cut/slogan.png',s['logo']+.7,None,10)
     vol=s.get('vol',.8); af=f"[0:a]aresample=48000,volume={vol},afade=in:d=0.04,apad,atrim=0:{L},afade=out:st={L-.12}:d=0.12[a]"
-    run([*inp,'-filter_complex',vf+f';[{cur}]format=yuv420p[v];'+af,'-map','[v]','-map','[a]','-t',str(L),'-c:v','libx264','-crf','14','-preset','fast','-c:a','pcm_s16le',out.replace('.mp4','.mov')]); parts.append(out.replace('.mp4','.mov'))
+    fx=''.join([f",fade=in:d={s['fi']}" if s.get('fi') else '',f",fade=out:st={L-s['fo']}:d={s['fo']}" if s.get('fo') else ''])
+    run([*inp,'-filter_complex',vf+f';[{cur}]format=yuv420p{fx}[v];'+af,'-map','[v]','-map','[a]','-t',str(L),'-c:v','libx264','-crf','14','-preset','fast','-c:a','pcm_s16le',out.replace('.mp4','.mov')]); parts.append(out.replace('.mp4','.mov'))
 open('film/cut/list.txt','w').write(''.join(f"file '{os.path.basename(p)}'\n" for p in parts))
 run(['-f','concat','-safe','0','-i','film/cut/list.txt','-c','copy','film/cut/all.mov'])
 T=sum(s['len'] for s in SHOTS); print('length',T)
