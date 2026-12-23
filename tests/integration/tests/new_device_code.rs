@@ -224,12 +224,13 @@ impl Browser {
 
 /// Asks for a sign-in link for `address`; returns its path.
 async fn link_for(w: &World, address: &str) -> String {
+    let before = sent_links(w).len();
     let field = format!("&email={address}");
     Browser::default()
         .press(&w.app, SIGNIN_ROUTE, SIGNIN_ROUTE, &field)
         .await;
-    let sent = w.mail.sent.lock().unwrap_or_else(PoisonError::into_inner);
-    sent.last().expect("a link").clone()
+    let sent = settled(|| sent_links(w), |s| s.len() > before).await;
+    sent.get(before).expect("a link").clone()
 }
 
 fn sends(w: &World) -> Vec<(String, CodeChannel)> {
@@ -393,3 +394,13 @@ async fn one_code_per_link_and_wrong_codes_are_capped(pool: PgPool) {
     let reopened = Browser::default().send(&w.app, "GET", &link, "").await;
     assert!(reopened.contains("This sign-in link has stopped working"));
 }
+
+/// Every link emailed so far.
+fn sent_links(w: &World) -> Vec<String> {
+    let sent = w.mail.sent.lock().unwrap_or_else(PoisonError::into_inner);
+    sent.clone()
+}
+
+#[path = "../../../app/server/tests/support/settled.rs"]
+mod settled;
+use settled::settled;

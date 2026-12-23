@@ -4074,3 +4074,4 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - When the AI is not sure enough, the word rules' choice still goes out without a question.
 - Every request now waits for that reading right after the ZIP code: 3 seconds at most by default.
 - The Spanish line is a draft and waits for your native-speaker review with the other Spanish texts.
+- **D-7615** (December 22, 2026): PR #55, the October expert library, is closed without merging and its branch is kept. Queued for when the build resumes: the AI's one follow-up question, which intake allows but never asks today. Open for the lawyer: whether an alarm business that holds only a BTR certificate may sign up.

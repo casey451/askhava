@@ -269,7 +269,7 @@ async fn ask(w: &World, address: &str, n: u8) -> Option<String> {
     let form = format!("&email={address}");
     let (_, page) = Browser::at(n).press(&w.app, "/b/sign-in", &form).await;
     assert!(page.contains("Check your email"), "the same reply always");
-    let sent = w.mail.sent();
+    let sent = settled(|| w.mail.sent(), |s| s.len() > before).await;
     let (to, text) = sent.get(before)?;
     assert_eq!(to, address, "the link goes to the address asked for");
     let token = text.split("/b/sign-in/").nth(1).expect("a link");
@@ -372,9 +372,9 @@ async fn td_sec_40_the_link_and_try_caps_hold_through_the_route(pool: PgPool) {
     );
     assert_eq!(w.verify.checks(), 5, "the sixth try reaches no Verify");
     for n in 0..5 {
-        ask(&w, "owner@x.example", 10 + n).await;
+        ask_now(&w, "owner@x.example", 10 + n).await;
     }
-    assert_eq!(w.mail.sent().len(), 5, "five links a member in 15 minutes");
+    assert_eq!(emails(&w, 5).await, 5, "five links a member in 15 minutes");
 }
 
 #[sqlx::test(migrator = "MIGRATOR")]
@@ -414,14 +414,14 @@ async fn td_sec_40_the_limits_refuse_before_any_email_or_verify(pool: PgPool) {
     let mut browser = code_step(&w, &link, 2).await;
     exhaust(|_| admit_sign_in_link(&pool, (ip(3), None), now)).await;
     assert_eq!(
-        ask(&w, "owner@x.example", 3).await,
-        None,
+        ask_now(&w, "owner@x.example", 3).await,
+        0,
         "past the per-IP limit"
     );
     exhaust(|n| admit_sign_in_link(&pool, (ip(n), Some(business)), now)).await;
     assert_eq!(
-        ask(&w, "owner@x.example", 4).await,
-        None,
+        ask_now(&w, "owner@x.example", 4).await,
+        0,
         "past the per-business limit"
     );
     assert_eq!(w.mail.sent().len(), 1, "no email past a limit");
@@ -467,8 +467,8 @@ async fn d_3562_the_code_goes_to_the_members_own_line_else_own_address(pool: PgP
         "own texting line, else own address; never main"
     );
     assert_eq!(
-        ask(&w, "c@x.example", 1).await,
-        None,
+        ask_now(&w, "c@x.example", 1).await,
+        0,
         "a removed member gets no link"
     );
 }
@@ -545,3 +545,27 @@ async fn sign_in_releases_the_connection_during_delivery(pool: PgPool) {
     assert!(link.is_some());
     assert_eq!(w.mail.sent().len(), 1);
 }
+
+/// Asks as [`ask`] does where no email is due, without waiting for one; how many had gone to anyone
+/// by the reply.
+async fn ask_now(w: &World, address: &str, n: u8) -> usize {
+    let before = w.mail.sent().len();
+    let form = format!("&email={address}");
+    let (_, page) = Browser::at(n).press(&w.app, "/b/sign-in", &form).await;
+    assert!(page.contains("Check your email"), "the same reply always");
+    w.mail.sent().len() - before
+}
+
+/// How many emails have gone, once at least `due` have (D-7608): each to the owner, with a link.
+async fn emails(w: &World, due: usize) -> usize {
+    let sent = settled(|| w.mail.sent(), |s| s.len() >= due).await;
+    for (to, text) in &sent {
+        assert_eq!(to, "owner@x.example", "to the address asked for");
+        assert!(text.contains("/b/sign-in/"), "it carries the link");
+    }
+    sent.len()
+}
+
+#[path = "support/settled.rs"]
+mod settled;
+use settled::settled;
