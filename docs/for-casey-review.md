@@ -2,6 +2,14 @@
 
 These are decisions Claude made on its own and logged so the build never waits (`BUILD_BRIEF.md:542`). Older entries below may have been superseded by a later decision (the own-or-rent question, the 12-month price lock and then any price lock (D-1494), the 1-business-day reply, the call window, the heat text and 211 lines); the spec in `docs/spec/` and the latest `D-###` win (D-482). None of them blocks anything. Each item names its entry in `docs/decisions.md`, which has the exact source lines. The ones most worth a second look come first.
 
+## What counts as reading a homeowner's details (D-7623, December 23, 2026)
+
+Fable decided this for you; nothing needs you now, but it narrows the plain wording of a privacy rule, so tell us if you disagree.
+
+- **The rule** says every read of a homeowner's stored contact details is logged. Four places open a stored email or name without logging it. Three check whether an address she typed matches the one on file. One removes names she gave us from text before the AI sees it.
+- **The decision:** these don't count as reads, because the detail never leaves the locked part of the app and nobody sees it. Anything that hands a detail to another part of the app or to a person is still logged.
+- **The safeguard:** a new test fails if any other code starts opening these details without being on the list.
+
 ## Code files can't keep growing (D-7613, December 22, 2026)
 
 Part of the clean-up you approved; nothing needs you.
