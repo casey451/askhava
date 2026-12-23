@@ -396,7 +396,7 @@ def test_another_tasks_train_tip_and_a_malformed_name_are_ignored(tmp_path: Path
                                                                   monkeypatch: pytest.MonkeyPatch) -> None:
     repo = make(tmp_path)
     xs = [train(tmp_path, repo, ref) for ref in (name(repo, "T641"), name(repo, "T64"), name(repo) + "0",
-                                                 f"claude/train/T640-{repo.main[:12].upper()}", "claude/train/T640-x")]
+                                                 f"claude/train/T640-A{repo.main[:11]}", "claude/train/T640-x")]
     api = by_sha({repo.c: [run(repo.c)], **{x: [run(x, id=12)] for x in xs}}, {11: [job("Checks", "failure")],
                                                                               12: [job("Checks")]})
     assert decide(tmp_path, monkeypatch, api, env=train_env(tmp_path)) == "unproven: Checks on C is completed/failure"
