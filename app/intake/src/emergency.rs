@@ -68,10 +68,10 @@ pub enum Check {
 
 const GAS_WORDS: &[&str] = &["gas", "propane", "propano"];
 /// The signs a gas word needs, English and Spanish stems, anywhere in the message ("huelo gas en
-/// la cocina", "hay una fuga en la tuberia de gas", D-4777).
+/// la cocina", "hay una fuga en la tuberia de gas", D-4777; "el medidor de gas silba", D-7628).
 const GAS_SIGNS: &[&str] = &[
     "leak", "hiss", "whistl", "smell", "odor", "odour", "stink", "fume", "huel", "olor", "fuga",
-    "escap",
+    "escap", "silb", "sise", "chifl",
 ];
 const GAS_PHRASES: &[&str] = &[
     "rotten egg",
@@ -456,7 +456,7 @@ fn burning_smell(text: &Folded) -> bool {
 
 /// Whether a folded word is a Spanish burning word: any `BURN_STEM_ES` form but the
 /// `NOT_BURNT_ES` words (INT-002, D-4777).
-fn quem_word(word: &str) -> bool {
+pub(crate) fn quem_word(word: &str) -> bool {
     !NOT_BURNT_ES.contains(&word) && BURN_STEM_ES.iter().any(|s| word.starts_with(s))
 }
 

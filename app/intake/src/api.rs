@@ -233,6 +233,7 @@ pub mod rules {
         joins_open_job, language_code, language_from_code, number_named, opens_job, pick_option,
         plan, reads_spanish, shares_words, split_name_address, wanted_language,
     };
+    pub use crate::safety_text::safety_language;
 }
 
 /// PRIV-011, D-3189: every request (open or closed) of the homeowner whose vault contact is

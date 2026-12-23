@@ -96,7 +96,8 @@ use laftly_calls::api::{CallsError, link_pin, link_reply, safety_switch};
 use laftly_core::api::{Clock, Environment, NewTask, enqueue as enqueue_task};
 use laftly_intake::api::StartResult;
 use laftly_intake::api::rules::{
-    Check, Inbound, Settings as IntakeSettings, check, safety_call_trigger, wanted_language,
+    Check, Inbound, Settings as IntakeSettings, check, safety_call_trigger, safety_language,
+    wanted_language,
 };
 use laftly_intake::api::{
     Admission, Handled, IntakeError, LimitError, MAX_PICTURES, RawReply, Reply, SafetyCallAsk,
@@ -710,7 +711,7 @@ async fn paused_emergency(
         let cause = BannerBy::System("messaging.inbox", msg.inbox_id);
         show_banner(db, cause, now).await.map_err(ops_halt)?;
     }
-    let language = wanted_language(msg.text, None);
+    let language = safety_language(msg.text, None, None);
     queue_paused_safety(db, pair, language, now)
         .await
         .map_err(mode_halt)?;

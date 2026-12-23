@@ -13,8 +13,69 @@
 use jiff::{SignedDuration, Timestamp};
 use laftly_messaging::api::{Channel, Kind, Language, Outgoing, render};
 
+use crate::emergency::quem_word;
 use crate::models::IntakeError;
-use crate::rules::SAFETY_TEMPLATE;
+use crate::rules::{SAFETY_TEMPLATE, fold, wanted_language};
+
+/// Spanish words of the 911 list (INT-002), folded and whole. `escape`, `sale`, `gas`, `detector`
+/// and `pita` are left out: they are English words too (D-7628).
+const HAZARD_ES: &[&str] = &[
+    "huele",
+    "huelo",
+    "olor",
+    "fuga",
+    "propano",
+    "humo",
+    "fuego",
+    "incendio",
+    "llamas",
+    "podrido",
+    "suena",
+    "sonando",
+    "alarma",
+    "chispa",
+    "chispas",
+    "caido",
+    "silbando",
+    "siseando",
+    "chiflando",
+];
+/// English 911-list stems and whole words: with one of these a lone Spanish word is a name ("gas
+/// smell at Fuego restaurant") or the writer mixes both, and English stays (D-7628).
+const HAZARD_EN_STEMS: &[&str] = &[
+    "leak", "hiss", "whistl", "smell", "stink", "fume", "smok", "flame", "burn", "spark", "rotten",
+    "sulfur", "sulphur",
+];
+const HAZARD_EN: &[&str] = &["fire", "odor", "odour", "alarm", "line", "wire", "going"];
+
+/// The language of the INT-004 text only (D-7628): Spanish when the conversation is `stored` as
+/// Spanish, when the message reads as Spanish ([`wanted_language`], D-065), or when it has one
+/// Spanish 911-list word and no English one, since "huele a gas" is too short for D-065's two
+/// words. Every other text keeps D-065's rule.
+#[must_use]
+pub fn safety_language(
+    words: &str,
+    ai_spanish: Option<bool>,
+    stored: Option<Language>,
+) -> Language {
+    if stored == Some(Language::Es) || wanted_language(words, ai_spanish) == Language::Es {
+        return Language::Es;
+    }
+    let folded = fold(words);
+    let english =
+        |w: &str| HAZARD_EN.contains(&w) || HAZARD_EN_STEMS.iter().any(|s| w.starts_with(s));
+    if folded.split(' ').any(english) {
+        return Language::En;
+    }
+    if folded
+        .split(' ')
+        .any(|w| HAZARD_ES.contains(&w) || quem_word(w))
+    {
+        Language::Es
+    } else {
+        Language::En
+    }
+}
 
 /// How long after the homeowner's message the INT-004 text may take to go, at any hour (INT-004).
 pub const SAFETY_WITHIN: SignedDuration = SignedDuration::from_mins(5);
