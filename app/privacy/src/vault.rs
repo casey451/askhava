@@ -7,9 +7,7 @@
 //! `VAULT_INDEX_KEY` (`homeowner-phone|v1`), never by its plaintext (postgres brain P12). Every key
 //! version stays readable, so rows sealed under v1 open while v2 is active and [`rotate_batch`]
 //! moves them over (PRIV-024). Every plaintext read handed to a reader writes one `ops.audit_log`
-//! row per field in the read's own transaction and counts toward the hourly SEC-047 check,
-//! [`check_read_rates`]. An in-crate comparison or scrub that returns no plaintext is not a read
-//! (PRIV-003, D-7623); `tests/security/tests/vault_unaudited_opens.rs` lists the four that exist.
+//! row per field in its own transaction and counts toward the SEC-047 check, [`check_read_rates`].
 //! A homeowner's stated names (`privacy.stated_name`, D-1752) are sealed the same way, their
 //! associated data naming that table and the contact, found by a `stated-name|vN` digest, and
 //! moved to the active versions by [`rotate_batch`] too.
