@@ -526,6 +526,15 @@ async fn td_int_64_emergency_first_after_stop(pool: PgPool) {
     );
     assert_eq!(marker(&pool, &chat).await, (true, true));
     still_stopped(&chat).await;
+    // TD-INT-67, D-7628: the 911 words follow this message, the age line the session.
+    let shown = ours(&chat.say("huele a gas").await);
+    assert_eq!(
+        shown,
+        vec![
+            body(SAFETY_TEMPLATE, Language::Es, false),
+            body(UNDER_18_TEMPLATE, Language::En, false)
+        ]
+    );
 }
 
 /// TD-INT-64, PRIV-008, D-6716: the detached marker keeps the first message's language code, so
