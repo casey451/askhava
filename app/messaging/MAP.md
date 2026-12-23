@@ -12,7 +12,10 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/consent_alerts.rs`: Consent records kept, never exported, and each Arizona week's opt-out rate by audience with its alert.
 - `src/consent_purge.rs`: The `messaging` half of the CON-022 five-year purge.
 - `src/coverage_email.rs`: The owner-inbox email of one request no business covers.
-- `src/email.rs`: The email pipeline every sender uses.
+- `src/email.rs`: The email pipeline every sender uses: the sender, addresses, notices, daily limit and queueing.
+- `src/email/delivery.rs`: Sends one queued email: claims its row, reads the address, calls the provider, records the answer.
+- `src/email/webhooks.rs`: Stores the email provider's events once each and notices when they stop coming.
+- `src/email/wording.rs`: What each email says: the subject, the lines and the footer, rendered in the one layout.
 - `src/email_due.rs`: The queued-email drain: the `messaging.email_due` worker task that sends every queued email no handler sends itself.
 - `src/email_timing.rs`: The per-job notice log and its timing record.
 - `src/handlers.rs`: Twilio's inbound-text and status webhooks, de-duplicated by message ID.
