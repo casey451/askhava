@@ -219,9 +219,10 @@ def bullets(items: list[str], empty: str = NONE_NOTE) -> str:
 def owned_block(owns: list[str]) -> str:
     """The owned paths, then where new code goes for each owned file that has a folder to grow into (D-7627)."""
     room = overflow_folders(owns)
-    lines = [f"- `{f}` may not pass {CEILINGS.get(f, LIMIT)} lines (`wc -l` it first). Put what does not fit in a new module"
-             f" in `{o}`, with one `mod` line in the file and a `//!` header; it does not count toward the file budget."
-             f" If everything fits, add no file there."
+    lines = [f"- You also own `{o}`: change the files already there as the task needs. `{f}` may not pass"
+             f" {CEILINGS.get(f, LIMIT)} lines (`wc -l` it first), so put what does not fit in a new module in `{o}`, with one"
+             f" `mod` line in the file and a `//!` header. Files there do not count toward the file budget. If everything"
+             f" fits, add no file there."
              for o, f in room.items()]
     listed = bullets([o for o in owns if o not in room], "none (no files are owned; report only)")
     return "\n".join([listed, *lines])
