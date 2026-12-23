@@ -132,7 +132,8 @@ pub use crate::confirm_waiver::{
 pub use crate::data_download::{
     ANSWER_WITHIN, Acted, DATA_CODE_ROUTE, DATA_REQUEST_ROUTE, DOWNLOAD_ROUTE, DataRequest,
     DataRequestKind, DeleteError, DownloadOwner, HeldItem, RequestError, Section, confirm_request,
-    delete_her_data, download_file, open_request, own_conversation_item, resend_request_code,
+    delete_her_data, download_file, her_open_request, open_request, own_conversation_item,
+    resend_request_code,
 };
 pub use crate::data_download::{download_file_for_contact, more_held_items};
 pub use crate::data_request_link::{

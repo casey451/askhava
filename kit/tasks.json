@@ -66050,7 +66050,7 @@
     "app/privacy/src/scrub_context.rs:47",
     "app/ai/src/service.rs:200",
     "app/privacy/src/photos.rs:461",
-    "app/server/src/homeowner_portal.rs:1328"
+    "app/server/src/homeowner_portal.rs:1344"
    ],
    "budget": {
     "files": 6,
