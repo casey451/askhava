@@ -26,7 +26,7 @@ Both programs are built from the same modules. In local runs and tests, `stand_i
 
 ## 2. The modules
 
-From `kit/layers.json`, which a test enforces. A module may use the ones below it, never one above or beside it.
+From `kit/layers.json`, which a test enforces. A module may use only modules below it, and only those `kit/layers.json` lists for it.
 
 ```mermaid
 flowchart TB

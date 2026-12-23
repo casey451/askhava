@@ -2,7 +2,7 @@
 
 Fable's ruling: test the guides before rewriting any, then fix only the top three causes. This is not T171, the official drill at the end of the build.
 
-**Method.** A fresh Claude Sonnet agent got a local copy, `AGENTS.md` and one plain request. It could not push, compile Rust or use a database, so no Rust it wrote was compiled or tested here. "Read" is the tool output, in tokens at four characters each, before its first edit; the finish line in the readiness report is 25,000.
+**Method.** A fresh Claude Sonnet agent got a local copy, `AGENTS.md` and one plain request. It could not push, compile Rust or use a database, so no Rust it wrote was compiled or tested here. "Read" is the tool output, in tokens at four characters each, before its first edit; the target of 25,000 comes from the December 21 readiness report written for Casey, which is not in this repository.
 
 | Request | Read, first run | Read, after the fixes |
 |---|---|---|

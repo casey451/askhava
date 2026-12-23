@@ -40,7 +40,7 @@ Laftly is a home-services quote service for Lake Havasu City: a homeowner asks f
 ## Before you edit
 
 - Locked files (`scripts/check_plan_lock.py`) change only through a plan change: `docs/ai-operating-manual.md` section 7. Protected paths (`protected_paths` in `kit/tasks.json`) change only in a harness task or a plan change.
-- Never add or remove lines above a line another file cites as `path:N`, or move the citations with it: `rg -n --no-ignore '<path>:[0-9]' docs/spec kit/tasks.json docs/test-design.md` lists them. `scripts/trace_spec.py` and `scripts/validate_tasks.py` fail only when a cited line turns out wrong or blank, so a green run does not prove they still fit.
+- Never add or remove lines above a line another file cites as `path:N`, or move the citations with it: `rg -n --no-ignore '<path>:[0-9]' docs/spec kit/tasks.json docs/test-design.md docs/runbook.md` lists them. `scripts/trace_spec.py` and `scripts/validate_tasks.py` fail only when a cited line is blank, past the end or in a missing file, so a green run does not prove it still says the right thing.
 - Customer-facing words take the brand from `app/core/data/brand.json`, never a literal (`tests/docs/test_brand_literals.py` fails on one).
 
 ## Finding where a change goes
