@@ -85,12 +85,7 @@ html:not(.has-zip) .lang{margin-left:auto}
 @media(min-width:1800px){html{font-size:calc(16px + (100vw - 1800px)*.0085)}}
 @media(min-width:1240px){.has-zip .hdr-cta.hdr-biz{display:inline-flex}}
 /*@home-top*/
-.hero{padding-block:clamp(14px,2vh,48px) clamp(16px,2vh,48px);overflow-x:clip}
-.hero-grid{display:grid;gap:14px clamp(20px,4vw,40px)}
-.hero-text{min-width:0;position:relative;z-index:2}
-.hero .display{font-size:clamp(2.1rem,9.6vw,4.6rem)}
-.hero .lede{margin-top:clamp(10px,1.8vh,24px);max-width:30em}
-.start{margin-top:clamp(12px,2.4vh,30px);max-width:31rem}
+.hero .start{max-width:none}
 .card{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:clamp(14px,2.2vw,24px);box-shadow:0 22px 40px -28px rgba(30,41,38,.3)}
 .card label,.state-h{display:block;font-family:var(--serif);font-size:clamp(1.3rem,1.1rem + .8vw,1.5rem);line-height:1.2;letter-spacing:-.01em}
 .state-h b{font-weight:400;color:var(--green)}
@@ -119,158 +114,110 @@ html:not(.has-zip) .lang{margin-left:auto}
 .cost{color:var(--soft);text-wrap:balance}
 @keyframes nudge{50%{transform:scale(1.02)}}
 @media(prefers-reduced-motion:no-preference){.nudge .card{animation:nudge .8s var(--io) 2}}
-/* The home. It sits in the page and scrolls with it; no frame, its own background is the page colour. */
-.stage{min-width:0;position:relative;z-index:1;margin-top:-14px}
-.stage-pic{position:relative;aspect-ratio:3/2;margin-inline:calc(var(--pad)*-1);contain:layout paint}
-.plate,.st-wide,.st-l,.veil{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.plate{transform-origin:0 0;transition:transform .45s var(--io);will-change:transform}
-.st-l{opacity:0;transition:opacity .45s ease}
-.st-l.on{opacity:1}
-.st-l.cut{transition:none}
-/* a change of camera dips to the page colour and back, so two houses never overlap */
-.veil{z-index:998;background:var(--ivory);opacity:0;transition:opacity .16s ease;pointer-events:none}
-.veil.on{opacity:1}
-.fx{position:absolute;opacity:0;transition:opacity .7s ease}
-.fx.on{opacity:1}
-.fx.all{inset:0;width:100%;height:100%;transition-duration:1.2s}
-/* a mark on each problem: a ring while it is wrong, a check once it is fixed */
-.pin{position:absolute;width:22px;height:22px;margin:-11px;border-radius:50%;border:3px solid #B5532F;background:var(--paper);transform:scale(0);transition:transform .4s var(--ease) calc(var(--n)*90ms + .3s),background-color .3s,border-color .3s}
-.marked .pin{transform:scale(.62)}
-.pin.ok{border-color:var(--green);background:var(--green) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.6 8.4l2.9 2.9 5.9-6.4' fill='none' stroke='%23F7F5F0' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
-/* --- cut-out and frame ---
-   The whole home stands on the page itself. A close-up is a picture in one rounded frame, always the same one:
-   5.2% in from the sides and 7.75% from top and bottom of the filmed picture, which is also just inside the soft
-   edge the first clips have baked in. Pictures without that edge drop in with nothing to change. */
-.pics{position:absolute;inset:0;isolation:isolate;clip-path:inset(0 0 round 0);transition:clip-path .34s var(--io),transform .34s var(--io)}
-.framed .pics{clip-path:inset(7.75% 5.2% round 28px)}
-.framed .plate{visibility:hidden}
-.plate{transition:transform .45s var(--io),visibility 0s .34s}
-.framed .plate{transition:transform .45s var(--io),visibility 0s}
-.framed.fcut .pics,.fcut .pics{transition:none}
-.fcut .plate{transition:transform .45s var(--io)}
-#st-v{z-index:997}
-.frm,.ov,.ba{position:absolute;left:5.2%;right:5.2%;top:7.75%;bottom:7.75%}
-.frm{z-index:996;border-radius:28px;box-shadow:inset 0 0 0 1px rgba(30,41,38,.13);opacity:0;transition:opacity .3s ease;pointer-events:none}
-.framed .frm{opacity:1}
-/* round the cut-out, the ground's own shadow runs out into the page instead of stopping at the picture's edge */
-.rim{position:absolute;inset:0;z-index:995;pointer-events:none;transition:opacity .3s ease;
-  background:linear-gradient(90deg,var(--ivory),rgba(247,245,240,0)) 0 0/12% 62% no-repeat,linear-gradient(90deg,var(--ivory),rgba(247,245,240,0)) 0 100%/2.4% 100% no-repeat,
-    linear-gradient(270deg,var(--ivory) 6%,rgba(247,245,240,0)) 100% 100%/8.5% 50.5% no-repeat,linear-gradient(270deg,var(--ivory),rgba(247,245,240,0)) 100% 0/3% 100% no-repeat,
-    linear-gradient(0deg,var(--ivory) 8%,rgba(247,245,240,0)) 0 100%/100% 11% no-repeat,linear-gradient(180deg,var(--ivory),rgba(247,245,240,0)) 0 0/100% 4% no-repeat}
-/* the closing piece throws a longer shadow */
-[data-beat=end] .rim{background:linear-gradient(270deg,var(--ivory) 5%,rgba(247,245,240,0)) 100% 0/15% 100% no-repeat,linear-gradient(90deg,var(--ivory),rgba(247,245,240,0)) 0 0/6% 100% no-repeat,linear-gradient(0deg,var(--ivory) 8%,rgba(247,245,240,0)) 0 100%/100% 10% no-repeat,linear-gradient(180deg,var(--ivory),rgba(247,245,240,0)) 0 0/100% 6% no-repeat}
-.framed .rim{opacity:0}
-/* words and cards lie along the bottom of the picture, inside the frame */
-.ov{z-index:1000;margin:clamp(8px,1.1vw,16px);pointer-events:none}
-.ov>*{position:absolute;opacity:0;transform:translateY(10px);transition:opacity .35s ease,transform .45s var(--ease)}
-.ov-tag{top:0;left:0;background:var(--ink);color:var(--ivory);padding:2px 10px;border-radius:10px}
-.ov-msg{right:0;bottom:0;max-width:90%;background:var(--green);color:var(--ivory);padding:10px 14px;border-radius:16px 16px 5px 16px;line-height:1.3;box-shadow:0 14px 26px -14px rgba(30,41,38,.5)}
-.ov-quotes{left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(5px,.8vw,10px)}
-/* each quote has its own coloured edge; the first is the gold of the van's stripe */
-.ov-q,.ov-ptag{background:linear-gradient(90deg,var(--tab) 6px,var(--paper) 6px);--tab:#C99A3A}
-.ov-q+.ov-q{--tab:#5F7D95}
-.ov-q+.ov-q+.ov-q{--tab:#A4533A}
-.ov-q{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:2px;border-radius:12px;padding:7px 6px 7px 13px;box-shadow:0 14px 26px -14px rgba(30,41,38,.5),0 0 0 0 var(--green);transition:opacity .4s ease,transform .5s var(--io),box-shadow .3s}
-.ov-q b{font:400 1.0625rem/1.1 var(--serif);text-wrap:balance}
-.ov-q>span{font:400 1.25rem/1 var(--serif);font-variant-numeric:lining-nums}
-.ov-q i{font-style:normal;color:var(--soft);line-height:1.3}
-.ov-picked{font-style:normal;font-weight:600;color:var(--green);line-height:1.3}
-.ov-q .ov-picked{display:none}
-.ov-picked::before{content:"";display:inline-block;width:.42em;height:.8em;margin:0 .5em .05em .15em;border:solid currentColor;border-width:0 2.5px 2.5px 0;transform:rotate(40deg)}
-.ov-ptag{left:0;top:38px;display:flex;align-items:baseline;gap:8px;white-space:nowrap;border-radius:10px;padding:7px 12px 7px 16px;line-height:1.3;box-shadow:0 10px 20px -12px rgba(30,41,38,.5);transform-origin:0 100%}
-.ov-ptag b,.ov-ptag span{font:400 1.125rem/1.3 var(--serif);font-variant-numeric:lining-nums}
-[data-beat=say] .ov-msg,[data-beat=ask] .ov-msg,[data-beat=quotes] .ov-quotes,[data-beat=pick] .ov-quotes,[data-beat=quotes] .ov-tag,[data-beat=pick] .ov-tag,[data-beat=work] .ov-tag,[data-beat=work] .ov-ptag{opacity:1;transform:none}
-/* the quotes arrive one by one (--t is set from the film), one is picked, the others leave, and the picked one then
-   shrinks to a tag so the people in the picture are seen. All of it stops with the pause button. */
-@keyframes card{from{opacity:0;transform:translateY(16px)}}
-@keyframes shrink{to{opacity:0;transform:translate(-6%,-60%) scale(.72)}}
-@keyframes tagin{from{opacity:0;transform:translateY(46px) scale(1.12)}to{opacity:1;transform:none}}
-[data-beat=quotes] .ov-q{animation:card .5s var(--ease) var(--t,0s) backwards}
-[data-beat=pick] #ov-q0{box-shadow:0 14px 26px -14px rgba(30,41,38,.5),0 0 0 2px var(--green);animation:shrink .45s var(--io) 1.35s forwards}
-[data-beat=pick] .ov-q .ov-picked{display:block}
-[data-beat=pick] #ov-q0 i{display:none}
-[data-beat=pick] .ov-q+.ov-q{opacity:0;transform:translateY(24px)}
-[data-beat=work] .ov-q,[data-beat=work] #ov-q0{opacity:0;transition:none}
-[data-beat=pick] .ov-ptag{animation:tagin .45s var(--io) 1.4s both}
-.still .ov-q,.still #ov-q0,.still .ov-ptag{animation:none}
-.paused .ov *,.off .ov *,.hold .ov *{animation-play-state:paused!important}
-/* Before and After sit on the picture they change */
-.ba{display:none;z-index:1001;right:auto;top:auto;margin:clamp(8px,1.1vw,16px);gap:4px}
-[data-beat=see] .ba{display:flex}
-.ba .seg{box-shadow:0 8px 18px -10px rgba(30,41,38,.6)}
-/* the story's controls are laid out from the first paint (no shift when the script arrives); without script they are not shown */
-html:not(.js) .story{display:none}
-.prog{display:flex;gap:4px;margin-top:6px;min-height:3px}
-.prog i{flex:1;height:3px;border-radius:2px;background:var(--line);overflow:hidden}
-.prog b{display:block;height:100%;background:var(--green);transform:scaleX(0);transform-origin:0 50%}
-.prog .was b{transform:none}
-@keyframes fill{to{transform:none}}
-.prog .now b{animation:fill linear forwards}
-.hold .prog .now b{animation:none}
-.paused .prog b,.off .prog b,[data-beat=see] .prog b,[data-beat=ask] .prog b{animation-play-state:paused}
-.still .prog .now b{animation:none;transform:none}
-.story-row{display:flex;align-items:center;gap:6px;margin-top:6px}
-.cap{text-wrap:balance;flex:1;min-height:2.3em;display:flex;align-items:center;font-family:var(--serif);font-size:clamp(1.2rem,1.05rem + .8vw,1.7rem);line-height:1.15;letter-spacing:-.01em}
-.st-btn{flex:none;width:44px;height:44px;border:1px solid var(--line);border-radius:50%;background:var(--paper);display:grid;place-items:center;color:var(--ink)}
-.st-btn svg{width:14px;height:14px;fill:currentColor}
-.st-btn[aria-pressed=true] .i-pause,.st-btn[aria-pressed=false] .i-play{display:none}
-/* while one problem is open the three story buttons give way to Whole home */
 .seg{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:22px;background:var(--paper);font-weight:500;white-space:nowrap}
 .seg[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--ivory)}
-.see-x{display:none;flex:none}
-[data-beat=see] .see-x{display:block}
-[data-beat=see] .st-btn{display:none}
-.story .chips{margin-top:6px;gap:5px}
-.story .chip{padding:0 10px 0 28px;position:relative;white-space:nowrap}
-.story .chip::before{content:"";position:absolute;left:9px;top:50%;width:13px;height:13px;margin-top:-6.5px;border-radius:50%;border:2px solid #B5532F}
-.story .chip.ok::before{border-color:var(--green);background:var(--green)}
-.story .chip[aria-pressed=true]::before{border-color:var(--ivory)}
-.story .chip[aria-pressed=true].ok::before{background:var(--ivory)}
+/* The film: the first screen. A 16:9 picture (4:5 on phones) that keeps its width and is trimmed a little at top and
+   bottom to fit the window, so anything laid on it by percentage stays on the same thing in the picture. */
+@font-face{font-family:"DM";src:url(assets/fonts/dmsans.woff2) format("woff2");font-weight:600;font-display:swap}
+.hero{--dm:"DM","HK Arial",sans-serif;position:relative;display:grid;grid-template-columns:minmax(0,1fr);background:#14241E;color:#F6EFE1;overflow:hidden}
+.fm{grid-area:1/1;position:relative;overflow:hidden;--top:62%;height:min(125vw,max(104vw,calc(100svh - var(--hh) - 208px)))}
+.fm-pic{position:absolute;left:0;width:100%;aspect-ratio:4/5;top:var(--top);transform:translateY(calc(var(--top)*-1))}
+.fm-pic picture,.fm-pic picture img,.fm-pic video,.fm-last{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.fm-pic video{opacity:0}
+.live .fm-pic video{opacity:1}
+[data-f=wait] .fm-last{opacity:0}
+.fm-shade{position:absolute;inset:auto 0 0;height:9.5rem;background:linear-gradient(0deg,rgba(9,17,13,.82),rgba(9,17,13,.5) 45%,rgba(9,17,13,0));opacity:0;transition:opacity .35s ease;pointer-events:none}
+.hero:is([data-cap="1"],[data-cap="2"],[data-cap="3"]) .fm-shade{opacity:1}
+.fm-low{position:absolute;inset:auto 0 0;padding:0 16px 12px;display:grid;gap:10px}
+.fm-cap{display:grid;align-items:end;font:600 clamp(1.35rem,5.6vw,2.6rem)/1.18 var(--dm);letter-spacing:-.012em;text-align:center;text-wrap:balance;text-shadow:0 1px 14px rgba(0,0,0,.55)}
+.fm-cap span{grid-area:1/1;opacity:0;transition:opacity .3s ease}
+[data-cap="1"] [data-c="1"],[data-cap="2"] [data-c="2"],[data-cap="3"] [data-c="3"]{opacity:1}
+.fm-ctl{display:flex;justify-content:flex-end;gap:8px}
+.fb{display:grid;place-items:center;min-width:44px;height:44px;padding:0;border:1px solid rgba(246,239,225,.5);border-radius:22px;background:rgba(14,24,20,.72);color:#F6EFE1;font-weight:600;transition:background-color .2s}
+.fb:hover{background:#0E1814}
+.fb:focus-visible{outline-color:#F6EFE1;border-radius:22px;outline-offset:2px}
+.fb svg{width:24px;height:24px;fill:currentColor}
+.fb-w{padding:0 16px}
+.i-play,.paused .i-pause,.i-on,.loud .i-off{display:none}
+.paused .i-play,.loud .i-on{display:block}
+html:not(.js) .fm-ctl{display:none}
+/* three quotes land on the picture, one is picked */
+.fm-q{position:absolute;left:3.5%;right:3.5%;top:55%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;color:var(--ink);opacity:0}
+.quotes .fm-q{opacity:1;transition:opacity .3s ease}
+.fq{--c:#D9A441;position:relative;display:grid;align-content:start;gap:3px;padding:9px 8px 9px 12px;border-radius:12px;background:linear-gradient(90deg,var(--c) 5px,#FBF8F1 5px);box-shadow:0 12px 24px -10px rgba(10,20,15,.55)}
+.fq:nth-child(2){--c:#5B7C99}
+.fq:nth-child(3){--c:#A5533F}
+.fq b{font:600 1.35rem/1 var(--dm)}
+.fq span{line-height:1.2;color:#4B5650}
+.fq-tag{justify-self:start;grid-column:1/-1;order:-1;padding:2px 12px;border-radius:14px;background:rgba(18,28,23,.86);color:#F6EFE1}
+@keyframes land{from{opacity:0;transform:translateY(26px)}}
+.quotes .fq{animation:land .45s var(--ease) backwards}
+.quotes .fq:nth-child(2){animation-delay:.35s}
+.quotes .fq:nth-child(3){animation-delay:.7s}
+.paused .fq{animation-play-state:paused!important}
+.fq::after{content:"";position:absolute;inset:-3px;border-radius:15px;border:3px solid var(--c);opacity:0;transition:opacity .2s}
+.picked .fq:first-child::after{opacity:1}
+/* the ending: the name, the slogan, and the ZIP box under them */
+.fm-side{display:contents}
+.fm-end{grid-area:1/1;align-self:start;z-index:1;padding:clamp(18px,6vw,44px) 20px 0;text-align:center;pointer-events:none;opacity:0;transform:translateY(12px)}
+.named .fm-end{opacity:1;transform:none}
+[data-f=play].named .fm-end{transition:opacity .6s ease,transform .8s var(--ease)}
+.fm-word{width:min(46vw,15rem);height:auto;margin-inline:auto;fill:#F6EFE1}
+.fm-h{margin-top:clamp(2px,.8vw,8px);font:600 clamp(1.15rem,5.3vw,2rem)/1.2 var(--dm);letter-spacing:-.012em;text-wrap:balance}
+.fm-h .ln{display:inline;white-space:normal}
+.fm-h em{font-style:normal}
+[data-f=play] .fm-h{opacity:0}
+[data-f=play].named .fm-h{opacity:1;transition:opacity .6s ease .7s}
+html:not(.js) .fm-end{opacity:1;transform:none}
+.hero .start{position:relative;z-index:2;color:var(--ink);background:var(--ivory);padding:12px var(--pad) 4px}
+.said{padding-block:clamp(12px,2.5vw,34px) clamp(14px,2.5vw,34px)}
+.said-row{display:grid;gap:8px clamp(24px,5vw,80px)}
+.said .lede{color:var(--ink)}
 @media(max-width:999px){
-  /* one row of buttons that slides sideways and fades out at its right edge, which says there is more */
-  .slide,.story .chips{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
-  .slide::-webkit-scrollbar,.story .chips::-webkit-scrollbar{display:none}
-  .slide .chip,.story .chip{flex:none}
-  .slide{margin-inline:calc(var(--pad)*-.5);padding-inline:calc(var(--pad)*.5)}
-  .story .chips{margin-inline:calc(var(--pad)*-1);padding:3px 34px 3px var(--pad);margin-block:3px 0;position:relative;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 34px),transparent)}
-  .ov-q i{display:none}
-  /* the caption always has room for two lines beside the buttons, so nothing under it ever moves */
-  .cap{font-size:clamp(1.0625rem,.9rem + .8vw,1.375rem);min-height:44px}
+  .hero .card{border:0;background:none;box-shadow:none;padding:0}
+  .slide{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin-inline:calc(var(--pad)*-1);padding-inline:var(--pad) 18%;-webkit-mask-image:linear-gradient(90deg,#000 82%,transparent);mask-image:linear-gradient(90deg,#000 82%,transparent)}
+  .slide::-webkit-scrollbar{display:none}
+  .slide .chip{flex:none}
 }
-@media(max-width:479px){
-  .ov-q b{font-size:1rem}
-  /* on a phone the tag is just the colour and the word, beside the example tag, clear of the door and the worker */
-  .ov-ptag{left:auto;right:0;top:0;padding:4px 10px 4px 14px;transform-origin:100% 100%}
-  .ov-ptag b,.ov-ptag span{display:none}
-  #zip{flex-basis:6.5rem}
-  .field-row .btn{padding-inline:14px}
-  .slide{-webkit-mask-image:linear-gradient(90deg,#000 82%,transparent);mask-image:linear-gradient(90deg,#000 82%,transparent);padding-right:18%}
+@media(max-width:479px){#zip{flex-basis:6.5rem}.field-row .btn{padding-inline:14px}}
+@media(min-width:700px){
+  .fm{--top:60%;height:clamp(calc(100vw/2.1),calc(100svh - var(--hh) - 170px),56.25vw)}
+  .fm-pic{aspect-ratio:16/9}
+  .fm-low{padding:0 clamp(16px,3vw,48px) clamp(12px,2vw,28px);grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:20px}
+  .fm-cap{text-align:left}
+  .fq-tag{order:0;grid-column:auto}
+  .fm-shade{height:min(46%,24rem)}
+  .fm-q{left:auto;right:4.5%;top:17%;width:27%;grid-template-columns:minmax(0,1fr);gap:1vw}
+  .fq{padding:1vw 1.2vw 1vw 1.7vw;gap:.3vw;border-radius:16px;background:linear-gradient(90deg,var(--c) 8px,#FBF8F1 8px)}
+  .fq::after{border-radius:19px}
+  .fq b{font-size:clamp(1.35rem,2.2vw,2.9rem)}
+  .fq span{font-size:clamp(1rem,1.25vw,1.6rem)}
+  .fm-end{justify-self:end;width:34%;padding:9vw 4.5% 0 0;text-align:left}
+  .fm-word{width:100%;margin:0}
+  .fm-h{margin-top:.5vw;font-size:clamp(1.05rem,2.75vw,2.2rem);line-height:1.18}
+  .fm-h .ln:first-child{white-space:nowrap}
 }
 @media(min-width:1000px){
-  .hero-grid{grid-template-columns:minmax(0,41fr) minmax(0,59fr);grid-template-rows:auto 1fr;align-items:start}
-  .hero{padding-block:clamp(16px,3.5vh,48px) clamp(24px,4vh,48px)}
-  .hero-text{padding-top:clamp(0px,3.5vh,56px)}
-  .hero .display{font-size:min(5.25rem,5.4vw,10.5vh)}
-  :lang(es) .hero .display{font-size:min(4.6rem,4.7vw,9.6vh)}   /* the longer Spanish lines stay clear of the picture */
-  .cost{grid-column:1;grid-row:2}
-  /* the model fills the stage; the stage is as large as leaves the words and buttons on the first screen */
-  .stage{grid-column:2;grid-row:1/3;margin:0 0 0 -6%;container-type:inline-size;--w:max(26rem,min(calc(100cqw + var(--pad)),calc((100svh - var(--hh) - 205px)*1.5)))}
-  .stage-pic{width:var(--w);margin-inline:auto calc(var(--pad)*-1)}
-  /* the frame's right edge is the page's right edge; the caption, the bar and the buttons share its left edge */
-  .pics{transform-origin:94.8% 50%}
-  .framed .pics{transform:translate(calc(5.2% - var(--pad)),4%) scale(.953)}
-  .frm,.ov{left:auto;right:var(--pad);width:85.4%;top:13.7%;bottom:5.7%}
-  .ov{width:calc(85.4% - 2*clamp(8px,1.1vw,16px))}
-  .ba{left:calc(14.6% - var(--pad));bottom:5.7%}
-  .story{width:min(100%,calc(var(--w)*.854));margin-left:auto}
-  @media(min-width:1240px){.ov-q{padding:11px 12px 11px 19px}.ov-q b{font-size:1.1875rem}.ov-q>span{font-size:1.5rem}.ov-msg{font-size:1.375rem;padding:14px 20px}.ov-tag{font-size:1.0625rem;padding:4px 12px}.ov-ptag{top:44px}}
-  .cap{font-size:1.375rem;min-height:1.6em}
-  /* seven problem buttons on one line, in Spanish too */
-  .story .chips{gap:4px}
-  @media(max-width:1239px){.story .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;position:relative;padding:3px 34px 3px 3px;margin:3px 0 0 -3px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 34px),transparent)}.story .chip{flex:none}}
-  .story .chip{padding:0 8px 0 23px}
-  .story .chip::before{left:6px}
+  /* the ZIP box lies on the film from the first moment, bottom right; the name and slogan arrive just above it */
+  .fm{height:clamp(calc(100vw/2.36),calc(100svh - var(--hh)),56.25vw)}
+  .fm-side{grid-area:1/1;align-self:end;justify-self:end;display:grid;width:clamp(18.75rem,29.5vw,40rem);margin:0 4.5vw clamp(20px,3.2vw,60px) 0;gap:clamp(12px,1.7vw,34px);z-index:2;pointer-events:none}
+  .fm-side>*{pointer-events:auto}
+  .fm-end{grid-area:auto;width:auto;padding:0;justify-self:stretch;pointer-events:none}
+  .fm-word{width:min(100%,25vw)}
+  .fm-h{margin-top:.6vw;font-size:clamp(1.5rem,2.75vw,3.6rem)}
+  .fm-h .ln:not(:first-child){display:inline}
+  .hero .start{background:none;padding:0}
+  .hero .card{border-color:transparent;box-shadow:0 26px 50px -22px rgba(5,12,9,.7)}
+  .fm-low{right:calc(clamp(18.75rem,29.5vw,40rem) + 6vw);padding-left:4vw;grid-template-columns:minmax(0,1fr)}
+  .fm-cap{font-size:clamp(1.7rem,2.9vw,3.8rem);text-align:left}
+  .fm-ctl{position:absolute;left:4vw;bottom:clamp(20px,3.2vw,60px);justify-content:flex-start}
+  .fm-cap{padding-bottom:calc(clamp(20px,3.2vw,60px) + 40px)}
+  /* once the box is open for a job it needs the height: the name steps back, the slogan stays */
+  .has-zip .fm-word{display:none}
+  .has-zip .fm-h{margin-top:0}
+  .said-row{grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:center}
 }
+@media(prefers-reduced-motion:reduce){.hero *{animation:none!important;transition:none!important}}
 /*@about-top*/
 .ab-hero{padding-block:clamp(28px,5vh,64px) clamp(32px,5vh,64px);overflow-x:clip}
 .ab-grid{display:grid;gap:clamp(8px,3vw,40px);align-items:center}

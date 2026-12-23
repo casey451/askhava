@@ -1,0 +1,60 @@
+ 09:03:52 up  3:16,  0 user,  load average: 3.01, 2.75, 2.59
+index.html     desktop  broadband cpu x1 | first view  145.6 KB in 9 req, after idle  201.9 KB | FCP   384 LCP   384 (IMG.st-wide) CLS 0.0000 | long tasks in load [] | third-party 0
+index.html     desktop  slow 4G   cpu x1 | first view  145.6 KB in 9 req, after idle  201.9 KB | FCP   512 LCP  1052 (IMG.st-wide) CLS 0.0000 | long tasks in load [] | third-party 0
+index.html     phone    broadband cpu x1 | first view  128.2 KB in 9 req, after idle  184.5 KB | FCP   296 LCP   296 (IMG.st-wide) CLS 0.0101 | long tasks in load [] | third-party 0
+index.html     phone    slow 4G   cpu x4 | first view  128.2 KB in 9 req, after idle  184.5 KB | FCP   748 LCP  1104 (IMG.st-wide) CLS 0.0101 | long tasks in load [54, 135, 57, 100] | third-party 0
+about.html     desktop  broadband cpu x1 | first view   97.4 KB in 8 req, after idle  114.0 KB | FCP   268 LCP   268 (IMG.) CLS 0.0000 | long tasks in load [] | third-party 0
+about.html     desktop  slow 4G   cpu x1 | first view   97.4 KB in 8 req, after idle  114.0 KB | FCP   500 LCP   888 (IMG.) CLS 0.0001 | long tasks in load [] | third-party 0
+about.html     phone    broadband cpu x1 | first view   97.4 KB in 8 req, after idle  100.5 KB | FCP   180 LCP   180 (IMG.) CLS 0.0000 | long tasks in load [] | third-party 0
+about.html     phone    slow 4G   cpu x4 | first view   97.4 KB in 8 req, after idle  100.5 KB | FCP   960 LCP  1012 (IMG.) CLS 0.0000 | long tasks in load [] | third-party 0
+index.es.html  desktop  broadband cpu x1 | first view  146.2 KB in 9 req, after idle  202.6 KB | FCP   416 LCP   416 (IMG.st-wide) CLS 0.0000 | long tasks in load [] | third-party 0
+index.es.html  desktop  slow 4G   cpu x1 | first view  146.2 KB in 9 req, after idle  202.6 KB | FCP   468 LCP  1020 (IMG.st-wide) CLS 0.0000 | long tasks in load [] | third-party 0
+index.es.html  phone    broadband cpu x1 | first view  128.9 KB in 9 req, after idle  185.2 KB | FCP   200 LCP   200 (IMG.st-wide) CLS 0.0061 | long tasks in load [] | third-party 0
+index.es.html  phone    slow 4G   cpu x4 | first view  128.9 KB in 9 req, after idle  185.2 KB | FCP  1004 LCP  1256 (IMG.st-wide) CLS 0.0061 | long tasks in load [51, 61, 96] | third-party 0
+how-it-works.html desktop  broadband cpu x1 | first view   97.9 KB in 8 req, after idle  121.7 KB | FCP   360 LCP   360 (IMG.) CLS 0.0000 | long tasks in load [] | third-party 0
+how-it-works.html desktop  slow 4G   cpu x1 | first view   97.9 KB in 8 req, after idle  121.7 KB | FCP   444 LCP   904 (IMG.) CLS 0.0005 | long tasks in load [53] | third-party 0
+how-it-works.html phone    broadband cpu x1 | first view   97.9 KB in 8 req, after idle  121.7 KB | FCP   208 LCP   308 (IMG.) CLS 0.0000 | long tasks in load [] | third-party 0
+how-it-works.html phone    slow 4G   cpu x4 | first view  118.5 KB in 9 req, after idle  121.7 KB | FCP   688 LCP  1004 (IMG.) CLS 0.0000 | long tasks in load [56, 85] | third-party 0
+business.html  desktop  broadband cpu x1 | first view   98.5 KB in 8 req, after idle  101.7 KB | FCP   400 LCP   400 (IMG.) CLS 0.0000 | long tasks in load [] | third-party 0
+business.html  desktop  slow 4G   cpu x1 | first view   98.5 KB in 8 req, after idle  101.7 KB | FCP   440 LCP   912 (IMG.) CLS 0.0001 | long tasks in load [] | third-party 0
+business.html  phone    broadband cpu x1 | first view   98.5 KB in 8 req, after idle  101.7 KB | FCP   256 LCP   256 (IMG.) CLS 0.0000 | long tasks in load [] | third-party 0
+business.html  phone    slow 4G   cpu x4 | first view   98.5 KB in 8 req, after idle  101.7 KB | FCP  1000 LCP  1220 (IMG.) CLS 0.0000 | long tasks in load [67, 58, 82] | third-party 0
+  1440 x4 scene heater   slowest ['pointerdown', 240, 26, 21, 'SPAN']
+  1440 x4 scene garage   slowest ['pointerdown', 160, 14, 0, 'SPAN']
+  1440 x4 next beat      slowest ['pointerdown', 152, 23, 14, {}]
+  1440 x4 pause          slowest ['pointerdown', 72, 9, 1, {}]
+  1440 x4 to ES          slowest ['pointerdown', 48, 5, 16, 'A']
+  1440 x4 to EN          slowest ['pointerdown', 72, 30, 3, 'A']
+  1440 x4 type zip       slowest ['keydown', 48, 19, 0, 'zip']
+  1440 x4 enter zip      slowest ['keydown', 144, 0, 0, 'zip']
+  1440 x4 chip plumbing  slowest ['pointerdown', 144, 23, 1, 'chip']
+  1440 x4 type job       slowest ['keydown', 200, 28, 0, 'job']
+  1440 x4 service view   slowest ['pointerdown', 176, 64, 10, 'SPAN']
+  1440 x4 service view 2 slowest ['pointerdown', 168, 40, 19, 'svc-b']
+1440 cpu x 4 WORST 240
+  390 x4 scene heater   slowest ['pointerdown', 144, 29, 5, 'SPAN']
+  390 x4 scene garage   slowest ['pointerdown', 112, 11, 2, 'SPAN']
+  390 x4 next beat      slowest ['pointerdown', 104, 11, 2, {}]
+  390 x4 pause          slowest ['pointerdown', 48, 3, 1, {}]
+  390 x4 to ES          slowest ['pointerdown', 64, 31, 2, 'A']
+  390 x4 to EN          slowest ['pointerdown', 32, 4, 3, 'A']
+  390 x4 type zip       slowest ['keydown', 56, 11, 1, 'zip']
+  390 x4 enter zip      slowest ['keydown', 128, 2, 0, 'zip']
+  390 x4 chip plumbing  slowest ['pointerdown', 72, 17, 3, 'chip']
+  390 x4 type job       slowest ['keydown', 56, 7, 2, 'job']
+  390 x4 service view   slowest ['pointerdown', 80, 20, 10, 'SPAN']
+  390 x4 service view 2 slowest ['pointerdown', 104, 60, 11, 'svc-b']
+390 cpu x 4 WORST 144
+scroll index.html   desktop  cpu x4 | frames 149 | worst frame 150 ms | over 34 ms: 8 | over 50 ms: 6 | long tasks [50] | CLS in scroll 0.0000
+scroll index.html   desktop  cpu x6 | frames 137 | worst frame 317 ms | over 34 ms: 16 | over 50 ms: 9 | long tasks [55, 56, 55] | CLS in scroll 0.0000
+scroll index.html   phone    cpu x4 | frames 191 | worst frame 150 ms | over 34 ms: 28 | over 50 ms: 15 | long tasks [73, 65, 69, 101, 69, 76, 52, 58] | CLS in scroll 0.0000
+scroll index.html   phone    cpu x6 | frames 168 | worst frame 117 ms | over 34 ms: 37 | over 50 ms: 24 | long tasks [68, 52, 62, 52, 61, 69, 61, 94, 68, 50, 63, 52, 60, 53, 72] | CLS in scroll 0.0000
+scroll about.html   desktop  cpu x4 | frames 134 | worst frame 100 ms | over 34 ms: 17 | over 50 ms: 7 | long tasks [55, 84, 56] | CLS in scroll 0.0000
+scroll about.html   desktop  cpu x6 | frames 126 | worst frame 67 ms | over 34 ms: 7 | over 50 ms: 1 | long tasks [65] | CLS in scroll 0.0000
+scroll about.html   phone    cpu x4 | frames 191 | worst frame 67 ms | over 34 ms: 5 | over 50 ms: 2 | long tasks [] | CLS in scroll 0.0000
+scroll about.html   phone    cpu x6 | frames 186 | worst frame 83 ms | over 34 ms: 29 | over 50 ms: 15 | long tasks [52, 65, 58, 50, 56, 57, 54, 56] | CLS in scroll 0.0000
+scroll business.html desktop  cpu x4 | frames 129 | worst frame 83 ms | over 34 ms: 10 | over 50 ms: 3 | long tasks [58] | CLS in scroll 0.0000
+scroll business.html desktop  cpu x6 | frames 127 | worst frame 67 ms | over 34 ms: 9 | over 50 ms: 3 | long tasks [] | CLS in scroll 0.0000
+scroll business.html phone    cpu x4 | frames 193 | worst frame 50 ms | over 34 ms: 6 | over 50 ms: 1 | long tasks [] | CLS in scroll 0.0000
+scroll business.html phone    cpu x6 | frames 181 | worst frame 83 ms | over 34 ms: 6 | over 50 ms: 1 | long tasks [] | CLS in scroll 0.0000
+ 09:07:23 up  3:19,  0 user,  load average: 5.85, 4.18, 3.18

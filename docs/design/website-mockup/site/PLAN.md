@@ -2439,3 +2439,13 @@ running (load 5 to 6 on 2 cores) and mean little: worst 100 to 400 ms new, 150 t
 **Seen once:** one beat's bar ended the moment it began (the "work" beat was skipped in 1 of about 6 runs). Not reproduced;
 the bar now starts only when its clip shows, and a beat that ends far too early keeps its time by the clock.
 **Note:** this sandbox swaps x264 "slow" for "veryfast", so clips re-encoded here are not the best that size allows.
+
+## 41. Round 29 (the film is the first screen)
+
+Backup: ../site3-round28. The home-page story (stage, chips, beats) is gone; the film replaces it. assets/film: film.mp4 (1600x900,
+6.7 MB) and film.m.mp4 (800x1000, 4.4 MB, follows the action), made by house/film/web.py; first and last frames as stills.
+Words are HTML (keys film.*), so EN and ES share one film; times are in home.js (CAPS, QUOTES, PICK, NAME). Muted autoplay
+once, after the page has loaded; pause, sound, skip, watch again; pauses off screen; rests on the last frame with the name, the
+slogan (the h1) and the ZIP box under it. Reduced motion, data saver or blocked autoplay: opens on the last frame.
+ZIP box is on the first screen from the start. Checks: scan7 0/0/0 of 327, light24 clean, axe 0, layout shift 0, no script errors.
+Not checked: real phone, Safari, Firefox, screen reader. Lower pictures (services, close) are still the older style.

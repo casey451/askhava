@@ -14,8 +14,9 @@
 <link rel="alternate" hreflang="x-default" href="index.html">
 <link rel="preload" href="assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/hanken.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="assets/fonts/newsreader-italic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" as="image" type="image/avif" imagesrcset="assets/hero/home-800.avif 800w, assets/hero/home-1200.avif 1200w" imagesizes="(min-width:1000px) 60vw, 100vw" fetchpriority="high">
+<link rel="preload" as="image" type="image/avif" href="assets/film/first.m.avif" media="(max-width:699px)" fetchpriority="high">
+<link rel="preload" as="image" type="image/avif" imagesrcset="assets/film/first-1000.avif 1000w, assets/film/first-1920.avif 1920w" imagesizes="100vw" media="(min-width:700px)" fetchpriority="high">
+<link rel="preload" href="assets/fonts/dmsans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="icon" href="assets/img/favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="assets/img/laftly-app-icon-180.png">
 <style>@css(base,home-top)</style>
@@ -25,11 +26,35 @@
 @header
 <main id="main">
 
-<section class="hero" aria-labelledby="hero-h">
-  <div class="shell hero-grid">
-    <div class="hero-text">
-      <h1 class="display" id="hero-h" data-t="hero.h1"></h1>
-      <p class="lede" data-t="hero.lede"></p>
+<section class="hero" id="film" data-f="wait" aria-labelledby="hero-h">
+  <div class="fm">
+    <div class="fm-pic">
+      <picture><source media="(max-width:699px)" type="image/avif" srcset="assets/film/first.m.avif"><source media="(max-width:699px)" srcset="assets/film/first.m.webp"><source type="image/avif" srcset="assets/film/first-1000.avif 1000w, assets/film/first-1920.avif 1920w" sizes="100vw"><img id="fm-first" src="assets/film/first-1000.webp" width="1920" height="1080" alt="" fetchpriority="high" decoding="async"></picture>
+      <video id="fm-v" muted playsinline preload="none" tabindex="-1" aria-hidden="true"></video>
+      <img class="fm-last" id="fm-last" width="1920" height="1080" alt="" decoding="async" hidden>
+      <div class="fm-q" aria-hidden="true">
+        <p class="fq"><b>$265</b><span data-t="film.job"></span></p>
+        <p class="fq"><b>$310</b><span data-t="film.job"></span></p>
+        <p class="fq"><b>$295</b><span data-t="film.job"></span></p>
+        <p class="fq-tag" data-t="st.tag"></p>
+      </div>
+    </div>
+    <div class="fm-shade"></div>
+    <div class="fm-low">
+      <p class="fm-cap" aria-hidden="true"><span data-c="1" data-t="film.c1"></span><span data-c="2" data-t="film.c2"></span><span data-c="3" data-t="film.c3"></span></p>
+      <p class="fm-ctl" role="group" data-ta="aria-label=film.name">
+        <button type="button" class="fb" id="fm-play" data-ta="aria-label=film.pause"><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5l11 7-11 7z"/></svg></button>
+        <button type="button" class="fb" id="fm-snd" data-ta="aria-label=film.snd"><svg class="i-off" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9.5h3.5L12 6v12l-4.500-3.500H4zM15.300 9.200l1.300-1.300 2 2 2-2 1.300 1.300-2 2 2 2-1.300 1.300-2-2-2 2-1.300-1.300 2-2z"/></svg><svg class="i-on" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9.500h3.500L12 6v12l-4.500-3.500H4zM14.500 8.200a5 5 0 0 1 0 7.600l1.200 1.300a6.800 6.800 0 0 0 0-10.200z"/></svg></button>
+        <button type="button" class="fb fb-w" id="fm-skip" data-t="film.skip"></button>
+        <button type="button" class="fb fb-w" id="fm-again" hidden><span data-t="film.again"></span></button>
+      </p>
+    </div>
+  </div>
+  <div class="fm-side">
+    <div class="fm-end">
+      <svg class="fm-word" viewBox="-0.500 0 262.900 102" aria-hidden="true" focusable="false"><path transform="translate(-6.900 80)" d="M75.9 1.2Q69.6 1.2 65.5 -0.85Q61.4 -2.9 59.45 -6.35Q57.5 -9.8 57.5 -14Q57.5 -18.6 59.85 -22.1Q62.2 -25.6 66.95 -27.6Q71.7 -29.6 78.9 -29.6H91.4Q91.4 -33.3 90.4 -35.75Q89.4 -38.2 87.3 -39.4Q85.2 -40.6 81.7 -40.6Q77.9 -40.6 75.25 -38.95Q72.6 -37.3 72 -33.9H58.9Q59.4 -39.3 62.45 -43.25Q65.5 -47.2 70.55 -49.4Q75.6 -51.6 81.8 -51.6Q88.9 -51.6 94.1 -49.2Q99.3 -46.8 102.1 -42.3Q104.9 -37.8 104.9 -31.2V0H93.5L92 -7.7Q90.9 -5.7 89.4 -4.1Q87.9 -2.5 85.9 -1.3Q83.9 -0.1 81.4 0.55Q78.9 1.2 75.9 1.2ZM217 22 229.2 -5.6H226.2L206 -50.4H220.7L235.1 -17.9L248.1 -50.4H262.4L231.3 22ZM6.9 0V-70H20.4V-10.5H51.1V0ZM116.3 0V-39.1H109.4V-50.4H116.3V-54.9Q116.3 -61.2 118.4 -64.9Q120.5 -68.6 124.45 -70.3Q128.4 -72 133.7 -72H139.9V-60.5H135.7Q132.5 -60.5 131.15 -59.25Q129.8 -58 129.8 -54.9V-50.4H140.7V-39.1H129.8V0ZM170.3 0Q165 0 161.05 -1.65Q157.1 -3.3 154.9 -7.15Q152.7 -11 152.7 -17.7V-39.1H144.1V-50.4H152.7L154.2 -64.1H166.2V-50.4H179.5V-39.1H166.2V-17.5Q166.2 -14.1 167.7 -12.8Q169.2 -11.5 172.8 -11.5H179.4V0ZM187.4 0V-72H200.9V0ZM79.1 -9.2Q81.7 -9.2 83.75 -10.15Q85.8 -11.1 87.3 -12.75Q88.8 -14.4 89.65 -16.55Q90.5 -18.7 90.8 -21.2V-21.3H80.5Q77.4 -21.3 75.45 -20.55Q73.5 -19.8 72.6 -18.4Q71.7 -17 71.7 -15.2Q71.7 -13.2 72.6 -11.9Q73.5 -10.6 75.2 -9.9Q76.9 -9.2 79.1 -9.2Z"/></svg>
+      <h1 class="fm-h" id="hero-h" data-t="hero.h1"></h1>
+    </div>
       <div class="start" id="start">
         <form class="card" id="zip-form" action="request.html" method="get" novalidate>
           <label for="zip" data-t="zip.label"></label>
@@ -73,50 +98,15 @@
           <p class="wait-more"><a class="link" href="#business" data-t="wait.biz"></a><button type="button" class="link" data-zip-change data-t="wait.again"></button></p>
         </div>
       </div>
-    </div>
-    <div class="stage" id="stage" role="group" data-ta="aria-label=stage.label">
-      <div class="stage-pic">
-        <div class="plate" id="st-plate">
-          <img class="st-wide" src="assets/hero/home-800.webp" srcset="assets/hero/home-800.avif 800w, assets/hero/home-1200.avif 1200w" sizes="(min-width:1000px) 60vw, 100vw" width="1200" height="800" data-ta="alt=stage.alt" alt="" fetchpriority="high" decoding="async">
-        </div>
-        <div class="pics">
-          <img class="st-l" id="st-a" alt="" width="960" height="640" decoding="async" hidden>
-          <img class="st-l" id="st-b" alt="" width="960" height="640" decoding="async" hidden>
-          <video class="st-l" id="st-v" muted playsinline preload="none" hidden></video>
-        </div>
-        <div class="rim"></div>
-        <div class="frm"></div>
-        <div class="veil" id="st-veil"></div>
-        <div class="ov" aria-hidden="true">
-          <p class="ov-tag" data-t="st.tag"></p>
-          <p class="ov-msg" id="ov-msg"></p>
-          <div class="ov-quotes">
-            <p class="ov-q" id="ov-q0"><b data-qn="0"></b><span>$185</span><i data-t="q.d1"></i><em class="ov-picked" data-t="st.picked"></em></p>
-            <p class="ov-q"><b data-qn="1"></b><span>$240</span><i data-t="q.d2"></i></p>
-            <p class="ov-q"><b data-qn="2"></b><span>$210</span><i data-t="q.d3"></i></p>
-          </div>
-          <p class="ov-ptag"><em class="ov-picked" data-t="st.picked"></em> <b data-qn="0"></b> <span>$185</span></p>
-        </div>
-        <span class="ba" role="group" data-ta="aria-label=see.tl"><button type="button" class="seg" id="see-a" aria-pressed="false" data-t="see.before"></button><button type="button" class="seg" id="see-b" aria-pressed="false" data-t="see.after"></button></span>
-      </div>
-      <div class="story" id="story">
-        <div class="prog" id="st-prog" aria-hidden="true"></div>
-        <div class="story-row">
-          <p class="cap" id="st-cap" aria-hidden="true"></p>
-          <button type="button" class="seg see-x" id="see-x" data-t="see.back"></button>
-          <button type="button" class="st-btn" id="st-pause" aria-pressed="false" data-ta="aria-label=stage.pause"><svg class="i-pause" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 1h3.5v12H2zM8.5 1H12v12H8.5z"/></svg><svg class="i-play" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1l10 6-10 6z"/></svg></button>
-          <button type="button" class="st-btn" id="st-next" data-ta="aria-label=st.next"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 1l7 6-7 6zM10 1h2.5v12H10z"/></svg></button>
-          <button type="button" class="st-btn" id="st-replay" data-ta="aria-label=st.replay"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2.5a4.5 4.5 0 1 1-4.3 3.2M2 1.5v4.2h4.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-        </div>
-        <p class="chips" id="st-chips">
-          @scenes
-        </p>
-      </div>
-      <p class="vh" id="st-say" role="status"></p>
-    </div>
+  </div>
+  <p class="vh" data-t="film.alt"></p>
+</section>
+<div class="said">
+  <div class="shell said-row">
+    <p class="lede" data-t="hero.lede"></p>
     <p class="cost" data-t="hero.cost"></p>
   </div>
-</section>
+</div>
 <link rel="stylesheet" href="assets/home.css">
 
 <section class="how" id="how" aria-labelledby="how-h">

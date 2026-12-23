@@ -1,0 +1,31 @@
+  1440 x4 scene heater   slowest ['pointerdown', 104, 16, 4, 'chip']
+  1440 x4 scene garage   slowest ['pointerdown', 72, 10, 2, 'chip']
+  1440 x4 next beat      slowest ['pointerdown', 200, 21, 17, {}]
+  1440 x4 pause          slowest ['pointerdown', 64, 8, 2, {}]
+  1440 x4 to ES          slowest ['pointerdown', 32, 12, 2, 'A']
+  1440 x4 to EN          slowest ['pointerdown', 24, 14, 4, 'A']
+  1440 x4 type zip       slowest ['keydown', 48, 2, 0, 'zip']
+  1440 x4 enter zip      slowest ['keydown', 112, 4, 0, 'zip']
+  1440 x4 chip plumbing  slowest ['pointerdown', 160, 11, 4, 'chip']
+  1440 x4 type job       slowest ['keyup', 120, 11, 0, 'job']
+  1440 x4 service view   slowest ['pointerdown', 96, 25, 1, 'SPAN']
+  1440 x4 service view 2 slowest ['pointerdown', 88, 31, 6, 'svc-b']
+1440 cpu x 4 WORST 200
+  390 x4 scene heater   slowest ['pointerdown', 136, 28, 5, 'chip']
+  390 x4 scene garage   slowest ['pointerdown', 56, 1, 0, 'chip']
+  390 x4 next beat      slowest ['pointerdown', 48, 2, 0, {}]
+  390 x4 pause          slowest ['pointerdown', 56, 7, 7, {}]
+  390 x4 to ES          slowest ['pointerdown', 32, 13, 2, 'A']
+  390 x4 to EN          slowest ['pointerdown', 64, 28, 2, 'A']
+  390 x4 type zip       slowest ['keydown', 80, 6, 11, 'zip']
+  390 x4 enter zip      slowest ['keydown', 96, 9, 0, 'zip']
+  390 x4 chip plumbing  slowest ['pointerup', 40, 7, 0, 'chip']
+  390 x4 type job       slowest ['keyup', 104, 58, 0, 'job']
+  390 x4 service view   slowest ['pointerdown', 48, 27, 2, 'SPAN']
+  390 x4 service view 2 slowest ['pointerdown', 56, 27, 1, 'svc-b']
+390 cpu x 4 WORST 136
+index.html     desktop  broadband cpu x1 | first view  181.4 KB in 11 req, after idle  220.3 KB | FCP   320 LCP   320 (IMG.st-wide) CLS 0.0000 | long tasks in load [] | third-party 0
+index.html     desktop  slow 4G   cpu x1 | first view  143.4 KB in 9 req, after idle  220.3 KB | FCP   432 LCP  1000 (IMG.st-wide) CLS 0.0000 | long tasks in load [] | third-party 0
+index.html     phone    broadband cpu x1 | first view  143.4 KB in 10 req, after idle  182.3 KB | FCP   196 LCP   196 (IMG.st-wide) CLS 0.0000 | long tasks in load [] | third-party 0
+index.html     phone    slow 4G   cpu x4 | first view  126.0 KB in 9 req, after idle  182.3 KB | FCP   876 LCP  1128 (IMG.st-wide) CLS 0.0000 | long tasks in load [56] | third-party 0
+ 08:21:14 up  2:33,  0 user,  load average: 3.49, 3.31, 2.64

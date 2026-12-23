@@ -1,7 +1,7 @@
 """Light pass: 8 pages, four widths, folds open: sideways scroll, axe at 390 and 1440, a few screenshots."""
 import sys,json
 from playwright.sync_api import sync_playwright
-B='http://127.0.0.1:8771/';OUT='/tmp/claude-0/s/471770139541/scratchpad/shots24/'
+B='http://127.0.0.1:8772/';OUT='/tmp/claude-0/s/471770139541/scratchpad/shots24/'
 import os;os.makedirs(OUT,exist_ok=True)
 axe=open('build/vendor/axe.min.js').read()
 pages=['index','about','how-it-works','business']
