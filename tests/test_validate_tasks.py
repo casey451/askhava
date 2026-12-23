@@ -879,6 +879,22 @@ def test_v9_migrations_rise_in_serial_order(tmp_path: Path) -> None:
     assert not [e for e in errors_for(tmp_path, tasks) if "migration" in e]
 
 
+def test_v9_a_queued_migration_number_is_free_and_above_the_files_no_task_owns(tmp_path: Path) -> None:
+    tasks = valid_tasks()
+    task(tasks, "T001")["owns"] = ["app/fake/rules.py", "tests/unit/fake/test_rules.py", "migrations/0040_fake_queued.sql"]
+    task(tasks, "T001")["budget"] = {"files": 3, "lines": 200, "context_pct": 10}
+    folder = tmp_path / "migrations"
+    folder.mkdir()
+    (folder / "0039_fix.sql").write_text("SELECT 1;\n", encoding="utf-8")
+    assert not [e for e in errors_for(tmp_path, tasks) if "migration" in e]
+    (folder / "0040_fix.sql").write_text("SELECT 1;\n", encoding="utf-8")
+    assert_error(errors_for(tmp_path, tasks), "0040_fake_queued.sql has the number of migrations/0040_fix.sql")
+    (folder / "0040_fix.sql").rename(folder / "0041_fix.sql")
+    assert_error(errors_for(tmp_path, tasks), "0040_fake_queued.sql would run before migrations/0041_fix.sql")
+    (folder / "0040_fake_queued.sql").write_text("SELECT 1;\n", encoding="utf-8")
+    assert not [e for e in errors_for(tmp_path, tasks) if "migration" in e], "a written migration is not queued"
+
+
 def test_v11_a_rows_case_needs_a_builder_that_runs_first_or_shares_the_row(tmp_path: Path) -> None:
     """A task listing a row whose covered requirement is owned only by later tasks that do not list the row fails (D-491)."""
     tasks = valid_tasks()

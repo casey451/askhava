@@ -2,6 +2,14 @@
 
 These are decisions Claude made on its own and logged so the build never waits (`BUILD_BRIEF.md:542`). Older entries below may have been superseded by a later decision (the own-or-rent question, the 12-month price lock and then any price lock (D-1494), the 1-business-day reply, the call window, the heat text and 211 lines); the spec in `docs/spec/` and the latest `D-###` win (D-482). None of them blocks anything. Each item names its entry in `docs/decisions.md`, which has the exact source lines. The ones most worth a second look come first.
 
+## Code files can't keep growing (D-7613, December 22, 2026)
+
+Part of the clean-up you approved; nothing needs you.
+
+- **A size limit on code files.** No file may pass 800 lines. The 68 files already longer get a little room for small fixes and can't grow past it. They come off the list as they are split.
+- **Eleven waiting tasks had out-of-date database file numbers.** Two of the numbers were already taken, so those tasks would have failed. All eleven have new numbers, and a check now catches this.
+- **The fee on an hourly estimate is better protected.** Two new checks prove that a mistake in it would be caught.
+
 ## The old name is out of the code (D-7603, December 22, 2026)
 
 Fable decided this for you; nothing needs you now.

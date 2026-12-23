@@ -970,8 +970,10 @@ def serial_order(tasks: list[Task]) -> list[Task]:
     return order
 
 
-def check_migration_order(graph: Graph) -> list[str]:
-    """V9: migration numbers rise in the runner's serial order, so a later task never adds a lower number."""
+def check_migration_order(root: Path, graph: Graph) -> list[str]:
+    """V9: migration numbers rise in the runner's serial order, so a later task never adds a lower number.
+
+    A migration already on disk keeps its number; only a queued one is asked to move (D-7613)."""
     errors: list[str] = []
     highest, highest_by = -1, ""
     for task in serial_order(graph.tasks):
@@ -980,6 +982,8 @@ def check_migration_order(graph: Graph) -> list[str]:
             if not match:
                 continue
             number = int(match["number"])
+            if number <= highest and (root / path).is_file():
+                continue
             if number <= highest:
                 errors.append(
                     f"{where(task)}: migration {path} is numbered at or below {highest:04d}"
@@ -987,6 +991,30 @@ def check_migration_order(graph: Graph) -> list[str]:
                 )
             else:
                 highest, highest_by = number, task["id"]
+    return errors
+
+
+def check_migration_free(root: Path, graph: Graph) -> list[str]:
+    """V9: a migration still to be written has a number no file on disk uses, above every one no task owns.
+
+    Fixes merged outside the plan take the next number, so without this a queued task ends up with a taken
+    number, or with one that runs before a table change it was written after (D-7613)."""
+    owned = {path: where(task) for task in graph.tasks for path in task["owns"] if MIGRATION.match(path)}
+    on_disk = {f"migrations/{p.name}": int(p.name[:4]) for p in (root / "migrations").glob("[0-9]*_*.sql")}
+    outside = max((n for path, n in on_disk.items() if path not in owned), default=-1)
+    taken = {number: path for path, number in on_disk.items()}
+    errors: list[str] = []
+    for path, who in owned.items():
+        number = int(path.removeprefix("migrations/")[:4])
+        if path in on_disk:
+            continue
+        if number in taken:
+            errors.append(f"{who}: migration {path} has the number of {taken[number]}; move the queued ones up in a plan change")
+        elif number < outside:
+            errors.append(
+                f"{who}: migration {path} would run before {taken[outside]}, which no task owns; give that file the next"
+                " free number below the queued ones, or move the queued ones up in a plan change"
+            )
     return errors
 
 
@@ -1193,7 +1221,7 @@ def run(root: Path, tasks_path: Path | None = None) -> Report:
     errors += check_gate_order(graph) + check_stage_order(graph) + check_rename_sweep(graph, models)
     req_files = {r.req_id: r.spec_file for r in spec.requirements}
     errors += check_spec_reads(graph, req_files) + check_mutant_killers(root, graph)
-    errors += check_harness_order(graph) + check_migration_order(graph)
+    errors += check_harness_order(graph) + check_migration_order(root, graph) + check_migration_free(root, graph)
     errors += check_row_cases_have_a_builder(root, graph) + check_crate_exists_before_its_files(graph)
     return Report(tasks, len(req_ids), len(td_ids), errors)
 
