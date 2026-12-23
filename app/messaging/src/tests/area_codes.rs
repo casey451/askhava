@@ -198,7 +198,7 @@ fn overlay_codes_have_every_zone_of_the_code_they_overlay() {
         "America/Edmonton",
         "America/Vancouver",
     ];
-    let groups: [(&[&str], &[&str]); 8] = [
+    let groups: [(&[&str], &[&str]); 9] = [
         (&["208", "986"], mountain),
         (&["541", "458"], mountain),
         (&["270", "364"], both),
@@ -208,6 +208,10 @@ fn overlay_codes_have_every_zone_of_the_code_they_overlay() {
         (
             &["418", "367", "581"],
             &["America/Halifax", "America/Toronto"],
+        ),
+        (
+            &["306", "639", "474"],
+            &["America/Regina", "America/Winnipeg"],
         ),
         (&["709", "879"], &["America/Goose_Bay", "America/St_Johns"]),
     ];
@@ -253,5 +257,28 @@ fn tennessee_423_and_kentucky_606_have_both_clocks() {
         assert!(sends(phone, "2026-07-15T08:00:00-07:00"));
         assert!(sends(phone, "2026-07-15T19:59:59-04:00"));
         assert!(!sends(phone, "2026-07-15T20:00:00-04:00"));
+    }
+}
+
+/// D-7633, QH-001, QH-003: 219 also serves Pulaski County, Indiana, on Eastern time, so its texts
+/// stop at 8 p.m. Eastern.
+#[test]
+fn indiana_219_closes_with_its_eastern_county() {
+    let table = AreaCodes::embedded().expect("table");
+    let phone = "+12195550123";
+    let zones = table.zones_for(phone).expect("Indiana");
+    assert_eq!(zones, ["America/Chicago", "America/New_York"]);
+    assert!(sends(phone, "2026-07-15T19:59:59-04:00"));
+    assert!(!sends(phone, "2026-07-15T20:00:00-04:00"));
+}
+
+/// D-7633, QH-001, QH-003: Creighton and Denare Beach, Saskatchewan, keep Manitoba's clocks in
+/// practice, so in summer 306, 639 and 474 stop at 8 p.m. there, 7 p.m. in Regina.
+#[test]
+fn saskatchewan_counts_the_manitoba_clocks_kept_in_practice() {
+    for code in ["306", "639", "474"] {
+        let phone = format!("+1{code}5550123");
+        assert!(sends(&phone, "2026-07-15T19:59:59-05:00"), "{code}");
+        assert!(!sends(&phone, "2026-07-15T20:00:00-05:00"), "{code}");
     }
 }
