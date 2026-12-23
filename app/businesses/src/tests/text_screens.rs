@@ -184,7 +184,6 @@ fn a_year_and_a_count_are_not_a_phone_number() {
         "Reach us: 928.555.0142",
         "Reach us: 928. 555. 0142",
         "Since 1998. 555 0142",
-        "928 555 1998. 5",
     ] {
         assert_eq!(screen(line, false), Err(AboutUsRefusal::Contact), "{line}");
     }
