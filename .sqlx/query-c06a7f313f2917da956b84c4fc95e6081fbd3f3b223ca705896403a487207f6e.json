@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO picks.code_attempt (id, job_id, contact_id, channel, dest_digest, sent_at) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
+  "query": "INSERT INTO picks.code_attempt (id, job_id, contact_id, channel, dest_digest, sent_at, tries) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id",
   "describe": {
     "columns": [
       {
@@ -22,12 +22,13 @@
         "Uuid",
         "Text",
         "Bytea",
-        "Timestamptz"
+        "Timestamptz",
+        "Int4"
       ]
     },
     "nullable": [
       false
     ]
   },
-  "hash": "26a2823baf842725229890f7e560be8c5f95e76229aadecd9b10cd77edc917a0"
+  "hash": "c06a7f313f2917da956b84c4fc95e6081fbd3f3b223ca705896403a487207f6e"
 }
