@@ -1,6 +1,6 @@
 //! The second opinion on a keyword trade, and the numbered trade question.
-//! Requirements: INT-013, INT-015, INT-012, INT-040, INT-021, INT-032, INT-005, INT-049, INT-007,
-//! AI-011, AI-028, AI-029, TXT-003 (TD-INT-22). Decisions: D-7602, D-103, D-104, D-105.
+//! Requirements: INT-013, INT-015, INT-012, INT-040, INT-021, INT-032, INT-005, INT-049, INT-007, INT-010,
+//! AI-011, AI-028, AI-029, TXT-003 (TD-INT-22). Decisions: D-7602, D-7609, D-7614, D-103, D-104, D-105.
 //!
 //! Through the real inbound-text route (`app/server/src/inbound_text.rs`, compiled in with
 //! `#[path]`) and the real AI client (`TurnClient`) against PostgreSQL, over an in-process
@@ -10,6 +10,7 @@
 
 mod covering_handyman;
 
+use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -23,21 +24,27 @@ use hmac::{Hmac, KeyInit, Mac};
 use inbound_text::{INBOUND_PATH, Webhooks, routes};
 use jiff::SignedDuration;
 use laftly_ai::api::{AiConfig, Endpoint, Fault, Reply, Transport};
+use laftly_businesses::api::{
+    Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
+    set_job_types, set_towns, welcome_sent,
+};
 use laftly_core::api::{Claimed, Clock, Environment, ManualClock};
 use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
 use laftly_intake::api::{
     AI_TURN_KIND, RawReply, SharedAi, TextIn, TurnClient, keyword_reading, receive_raw_reply,
     run_ai_turn_at,
 };
+use laftly_licensing::api::{ROC_HEADER, import_roc_list};
 use laftly_messaging::api::{
     SpanishChange, SpanishRecords, spanish_template_versions, turn_spanish_on,
 };
+use laftly_ops::api::Actor;
 use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sha1::Sha1;
 use sqlx::types::Uuid;
-use sqlx::{PgPool, Row};
+use sqlx::{PgConnection, PgPool, Row};
 use tower::ServiceExt;
 
 /// The route under test, compiled into this test crate.
@@ -65,6 +72,8 @@ const WALL_TOILET: &str = "the drywall needs a patch and the toilet runs";
 /// Reads as plumbing and is on the 911 list.
 const GAS: &str = "I smell gas and the pipe is leaking";
 const HANDYMAN: Script = Script::Reads("handyman", 0.9, "drywall patch", 0.9);
+/// Fairly sure of the trade: enough to ask, not to act (D-7614).
+const FAIRLY: Script = Script::Reads("handyman", 0.6, "drywall patch", 0.9);
 const PLUMBING: Script = Script::Reads("plumbing_repair", 0.9, "leak repair", 0.9);
 const STEM: &str =
     "Laftly: What kind of work is this mostly? Reply with the number or a few words.";
@@ -166,6 +175,42 @@ async fn route(pool: &PgPool, ai: Option<&'static Scripted>) -> App {
     let config = AiConfig::from_pairs([]).expect("config");
     let client = Arc::new(TurnClient::new(transport, config)) as SharedAi;
     (clock, router.layer(Extension(client)))
+}
+
+/// One active, welcomed R-37 plumber serving the town and ticking toilet repair.
+async fn covering_plumber(db: &mut PgConnection) {
+    let at = "2026-11-01T18:00:00Z".parse().expect("instant");
+    let roc = format!("{ROC_HEADER}\nROC900137,R-37,Active,2012-05-01\n");
+    let listed = "2026-11-01".parse().expect("date");
+    import_roc_list(db, listed, &roc).await.expect("roc list");
+    let b = create(db, false, at).await.expect("business");
+    sqlx::query(
+        "INSERT INTO licensing.license_check (business_id, source, license_number, list_date, \
+         status, checked_at) VALUES ($1, 'roc', 'ROC900137', '2026-11-01', 'active', now())",
+    )
+    .bind(b)
+    .execute(&mut *db)
+    .await
+    .expect("license");
+    add_owner(db, b, Uuid::new_v4(), at).await.expect("owner");
+    let ok = Checks {
+        code_done: true,
+        match_passed: true,
+        flagged: false,
+    };
+    let checked = apply(db, b, Event::Checked(ok), Actor::System, at).await;
+    checked.expect("active");
+    request_welcome(db, b, at).await.expect("welcome");
+    welcome_sent(db, b, at).await.expect("sent");
+    let name = ("Sample Pipe LLC", None);
+    save_business_name(db, b, name, None).await.expect("name");
+    let actor = Actor::Business(b);
+    let towns = set_towns(db, b, &["lake_havasu_city"], actor).await;
+    towns.expect("towns");
+    let choice = JobTypeChoice::new("plumbing_repair", "toilet repair");
+    let allowed: BTreeSet<_> = [choice.clone()].into();
+    let ticked = set_job_types(db, b, &[choice], &allowed, actor).await;
+    ticked.expect("job types");
 }
 
 /// Every request body so far; none may hold a ZIP (INT-049).
@@ -490,11 +535,20 @@ async fn td_int_22_no_trade_read_changes_nothing(pool: PgPool) {
     same_as_inline(pool, Some(Script::Reads("none", 0.9, "leak repair", 0.9))).await;
 }
 
-/// B7 (INT-040): another trade read below 0.8.
+/// B7 (INT-040, D-7614): another trade read below 0.5.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_an_unsure_reading_changes_nothing(pool: PgPool) {
-    let unsure = Script::Reads("plumbing_repair", 0.79, "leak repair", 0.9);
+    let unsure = Script::Reads("plumbing_repair", 0.49, "leak repair", 0.9);
     same_as_inline(pool, Some(unsure)).await;
+}
+
+/// B7 (INT-040, D-7614): just under 0.8 the other trade is asked about, after hers.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_22_a_reading_just_under_sure_asks(pool: PgPool) {
+    let nearly = Script::Reads("plumbing_repair", 0.79, "leak repair", 0.9);
+    drop(walked(&pool, nearly, &[WALL_ONLY, ZIP]).await);
+    assert_eq!(sent(&pool).await, [question("1) handyman 2) plumbing")]);
+    assert_eq!(strings(&pool, OPINION).await, ["asked"]);
 }
 
 /// B7 (INT-021): the call fails.
@@ -733,6 +787,217 @@ async fn td_int_22_a_refused_option_asks_again(pool: PgPool) {
     assert_eq!(strings(&pool, OPINION).await, ["asked", "asked"]);
     assert_eq!(strings(&pool, TRADES).await, ["plumbing_repair"]);
     assert_eq!(count(&pool, OUT).await, 0);
+}
+
+/// The trades her two unusable replies `words` end on, after the handyman-or-plumbing question.
+async fn ends_on(pool: &PgPool, words: [&str; 2]) -> Vec<String> {
+    drop(walked(pool, HANDYMAN, &[LEAK, ZIP, words[0], words[1]]).await);
+    let marks = ["asked", "asked", "fallback"];
+    assert_eq!(strings(pool, OPINION).await, marks);
+    strings(pool, TRADES).await
+}
+
+/// INT-015, INT-012, D-7609: refused twice, the keyword trade is not applied: the AI's is.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_22_a_trade_refused_twice_is_not_applied(pool: PgPool) {
+    let trades = ends_on(&pool, ["not plumbing", "not plumbing"]).await;
+    assert_eq!(trades, ["handyman"]);
+    assert_eq!(strings(&pool, LINKS).await, ["handyman"]);
+}
+
+/// INT-015, INT-012, D-7609: a refusal in the first reply still counts at the second.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_22_the_first_refusal_is_remembered(pool: PgPool) {
+    let trades = ends_on(&pool, ["not plumbing", "neither"]).await;
+    assert_eq!(trades, ["handyman"]);
+    let refused = "SELECT choice FROM intake.intake_answer WHERE question_id = 'trade_refused'";
+    assert_eq!(strings(&pool, refused).await, ["plumbing_repair"]);
+}
+
+/// INT-015, D-7609: with every option refused, the stored fallback applies as INT-015 reads.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_22_every_trade_refused_keeps_the_fallback(pool: PgPool) {
+    let trades = ends_on(&pool, ["not the handyman", "not plumbing"]).await;
+    assert_eq!(trades, ["plumbing_repair"]);
+}
+
+/// INT-015, INT-012, D-7609: "not sure" after a refusal, or with one, honors it, in both languages.
+async fn not_sure_honors(pool: PgPool, replies: &[&str]) {
+    let mut words = vec![LEAK, ZIP];
+    words.extend(replies);
+    drop(walked(&pool, HANDYMAN, &words).await);
+    let marks = strings(&pool, OPINION).await;
+    assert_eq!(marks.last().map(String::as_str), Some("fallback"));
+    assert_eq!(strings(&pool, TRADES).await, ["handyman"], "{replies:?}");
+}
+
+/// D-7609: see [`not_sure_honors`].
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_22_not_sure_after_a_refusal_honors_it(pool: PgPool) {
+    not_sure_honors(pool, &["I don't want a plumber", "not sure"]).await;
+}
+
+/// D-7609: see [`not_sure_honors`].
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_22_not_sure_with_a_refusal_honors_it(pool: PgPool) {
+    not_sure_honors(pool, &["not sure, but not plumbing"]).await;
+}
+
+/// D-7609: see [`not_sure_honors`].
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_22_no_se_after_a_spanish_refusal_honors_it(pool: PgPool) {
+    not_sure_honors(pool, &["no es plomería", "no sé"]).await;
+}
+
+/// Walks `words`, whose first job ends up a drywall patch, to its sent card; then sends `late` three
+/// hours on. The trades of her jobs, oldest first.
+async fn three_hours_on(pool: &PgPool, script: Script, words: &[&str], late: &str) -> Vec<String> {
+    let mut all = words.to_vec();
+    all.extend(TO_CARD);
+    let (app, _) = walked(pool, script, &all).await;
+    assert_eq!(strings(pool, CARDS_SENT).await.len(), 1);
+    app.0.advance(SignedDuration::from_hours(3));
+    assert_eq!(text(&app, 40, late).await, StatusCode::OK);
+    let read = "SELECT count(*) FROM intake.intake_answer WHERE question_id LIKE 'follow_up.%'";
+    assert_eq!(count(pool, read).await, 1, "read as a follow-up");
+    strings(pool, LINKS).await
+}
+
+/// The card markers of the cards sent.
+const CARDS_SENT: &str = "SELECT question_id FROM intake.intake_answer \
+                          WHERE question_id LIKE 'card.%' AND choice LIKE 'sent.%'";
+
+/// From "How soon?" of a drywall patch to its approved card.
+const TO_CARD: [&str; 8] = [
+    "2",
+    "drywall patch",
+    "1",
+    "not sure",
+    "it is soft at the edge",
+    "no",
+    "Zelda 12 Test St",
+    "SEND",
+];
+
+/// INT-010, D-7609: she named two problems and chose the second, the AI's: the first, licensed one is
+/// dropped from the job, so a late text about it opens a job of its own.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_22_a_late_text_about_a_dropped_problem_opens_its_own_job(pool: PgPool) {
+    let words = [TOILET_WALL, ZIP, "1", "1"];
+    let jobs = three_hours_on(&pool, HANDYMAN, &words, "the toilet still runs").await;
+    assert_eq!(jobs, ["handyman", "plumbing_repair"]);
+}
+
+/// INT-010, D-7609: the same when the two change places: the drywall behind the plumbing she chose is
+/// no part of the plumber's job.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_22_a_late_text_about_a_swapped_problem_opens_its_own_job(pool: PgPool) {
+    let ai = scripted(PLUMBING);
+    let app = route(&pool, Some(ai)).await;
+    covering_plumber(&mut pool.acquire().await.expect("db")).await;
+    let words = [
+        WALL_TOILET,
+        ZIP,
+        "1",
+        "2",
+        "2",
+        "not sure",
+        "not sure",
+        "not sure",
+        "it runs all night",
+        "no",
+        "Zelda 12 Test St",
+        "SEND",
+    ];
+    walk(&app, &words).await;
+    assert_eq!(strings(&pool, CARDS_SENT).await.len(), 1);
+    app.0.advance(SignedDuration::from_hours(3));
+    let late = "the drywall still needs a patch";
+    assert_eq!(text(&app, 40, late).await, StatusCode::OK);
+    assert_eq!(strings(&pool, LINKS).await, ["plumbing_repair", "handyman"]);
+}
+
+/// INT-010, D-7609: she named two problems and chose a third trade only the AI read: which of hers it
+/// replaced is not known, so a late text about the first opens a job of its own.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_22_a_late_text_after_a_third_trade_opens_its_own_job(pool: PgPool) {
+    let words = [TWO, ZIP, "1", "1"];
+    let jobs = three_hours_on(&pool, HANDYMAN, &words, "the toilet still runs").await;
+    assert_eq!(jobs, ["handyman", "plumbing_repair"]);
+}
+
+/// INT-010, D-7609: after a re-trade her later words still read as the first trade; three hours on
+/// they stay with the same job.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_22_a_late_follow_up_joins_a_moved_job(pool: PgPool) {
+    let late = "the hall ceiling leak is worse";
+    assert_eq!(keyword_reading(late).trades, ["plumbing_repair"]);
+    let jobs = three_hours_on(&pool, HANDYMAN, &[LEAK, ZIP, "1", "1"], late).await;
+    assert_eq!(jobs, ["handyman"]);
+    assert_eq!(count(&pool, JOBS).await, 1);
+}
+
+/// D-7614 (INT-013, INT-014): a fairly sure other trade is offered after hers; "2" moves the job to it
+/// with no AI job type stored, so "Which fits best?" lists every job type.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_22_a_fairly_sure_reading_asks_her_trade_first(pool: PgPool) {
+    let (app, ai) = walked(&pool, FAIRLY, &[LEAK, ZIP]).await;
+    assert_eq!(sent(&pool).await, [question("1) plumbing 2) handyman")]);
+    assert_eq!(count(&pool, OUT).await, 0, "nothing for a business yet");
+    assert_eq!(text(&app, 3, "2").await, StatusCode::OK);
+    assert_eq!(strings(&pool, LINKS).await, ["handyman"]);
+    assert_eq!(strings(&pool, PAIRS).await, ["plumbing_repair:leak_repair"]);
+    let texts = sent(&pool).await;
+    assert!(texts[1].contains("Which fits best?"), "{texts:?}");
+    assert!(texts[1].contains("door repair"), "{texts:?}");
+    assert_eq!(bodies(ai).len(), 1);
+}
+
+/// D-7614 (INT-015): two unusable replies, a refusal of hers included, never apply the trade only the
+/// AI read and was not sure of.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_22_a_fairly_sure_trade_is_not_the_fallback(pool: PgPool) {
+    drop(walked(&pool, FAIRLY, &[LEAK, ZIP, "both", "not plumbing"]).await);
+    let marks = ["asked", "asked", "fallback"];
+    assert_eq!(strings(&pool, OPINION).await, marks);
+    assert_eq!(strings(&pool, TRADES).await, ["plumbing_repair"]);
+}
+
+/// D-7614 (INT-032): fairly sure of her second keyword trade: both of hers are asked, the first one
+/// first. Refusing it lands on the second, which her own words named.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_22_a_fairly_sure_second_trade_asks_two_options(pool: PgPool) {
+    let (app, _) = walked(&pool, FAIRLY, &[TOILET_WALL, ZIP]).await;
+    assert_eq!(sent(&pool).await, [question("1) plumbing 2) handyman")]);
+    for n in [3, 4] {
+        assert_eq!(text(&app, n, "not plumbing").await, StatusCode::OK);
+    }
+    assert_eq!(strings(&pool, TRADES).await, ["handyman"]);
+}
+
+/// D-7614 (INT-016, INT-040): with no trade in her words, a fairly sure reading is not used: she is
+/// asked what kind of work it is.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_22_a_fairly_sure_reading_never_acts_alone(pool: PgPool) {
+    let words = ["please come and look at the thing", ZIP];
+    let (_, ai) = walked(&pool, FAIRLY, &words).await;
+    assert_eq!(bodies(ai).len(), 1);
+    assert!(strings(&pool, TRADES).await.is_empty());
+    assert_eq!(count(&pool, JOBS).await, 0, "no job without a trade");
+    let asked = "SELECT template_id FROM messaging.outbox WHERE template_id LIKE 'trade%'";
+    assert_eq!(strings(&pool, asked).await, ["trade_ask"]);
+}
+
+/// D-7614 (INT-005, D-7288): a 911 hold keeps how sure the reading was: after SAFE the AI's trade still
+/// comes last.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_22_a_hold_keeps_a_fairly_sure_reading_so(pool: PgPool) {
+    let (app, ai) = walked(&pool, FAIRLY, &[LEAK]).await;
+    *ai.hold.lock().expect("hold") = Some(pool.clone());
+    assert_eq!(text(&app, 2, ZIP).await, StatusCode::OK);
+    assert_eq!(text(&app, 3, "SAFE").await, StatusCode::OK);
+    assert_eq!(sent(&pool).await, [question("1) plumbing 2) handyman")]);
+    assert_eq!(bodies(ai).len(), 1, "one reading");
 }
 
 /// Takes the place of a process that stopped: `ZIP` is handed off and its turn never runs.

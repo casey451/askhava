@@ -41,7 +41,6 @@ pub(crate) fn intake_schema() -> Value {
 
 /// The answer a model gives when no category fits (D-7596). It is no category code, so
 /// [`parse_reading`] discards the reading and the step runs on the AI-off path (AI-005, INT-021).
-#[cfg(test)]
 pub(crate) const NO_TRADE: &str = "none";
 
 /// The compiled-in catalog's enabled categories with their job types, in catalog order (LIC-003).
@@ -214,6 +213,20 @@ pub(crate) enum Discard {
     Schema,
     /// Its trade is not open, or its job type is not under that trade.
     Catalog,
+    /// Its trade is [`NO_TRADE`], the answer the instruction asks for when no category fits: no
+    /// reading, and no fault (D-7611).
+    NoTrade,
+}
+
+impl Discard {
+    /// The `ai.call_stat.outcome` code (AI-024).
+    pub(crate) fn code(self) -> &'static str {
+        match self {
+            Self::Schema => "schema",
+            Self::Catalog => "catalog",
+            Self::NoTrade => "no_trade",
+        }
+    }
 }
 
 /// Trims and lower-cases an enum value before matching (AI-005).
@@ -226,7 +239,7 @@ pub(crate) const MAX_MISSING_INFO: usize = 8;
 
 /// Parses the model's JSON text into a checked reading (AI-005, AI-010, AI-022). The schema lists
 /// the allowed trades and job types but cannot say which belong together, so that pair, and
-/// whether the category is open now, are checked here; a `none` trade is never open (D-7596).
+/// whether the category is open now, are checked here; a `none` trade is a discard of its own (D-7596, D-7611).
 pub(crate) fn parse_reading(text: &str, open: &OpenTrades) -> Result<IntakeReading, Discard> {
     let raw: RawReading = serde_json::from_str(text).map_err(|_| Discard::Schema)?;
     let in_range = |c: f64| (0.0..=1.0).contains(&c);
@@ -251,6 +264,9 @@ pub(crate) fn parse_reading(text: &str, open: &OpenTrades) -> Result<IntakeReadi
         return Err(Discard::Schema);
     }
     let (trade, job_type) = (normalize(&raw.trade), normalize(&raw.job_type));
+    if trade == NO_TRADE {
+        return Err(Discard::NoTrade);
+    }
     if !open.allows(&trade, &job_type) {
         return Err(Discard::Catalog);
     }

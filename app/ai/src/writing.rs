@@ -371,8 +371,7 @@ fn outcome(end: CallEnd) -> &'static str {
         CallEnd::Refusal => "refusal",
         CallEnd::MaxTokens => "max_tokens",
         CallEnd::OtherStop => "other_stop",
-        CallEnd::Discarded(Discard::Schema) => "schema",
-        CallEnd::Discarded(Discard::Catalog) => "catalog",
+        CallEnd::Discarded(why) => why.code(),
     }
 }
 

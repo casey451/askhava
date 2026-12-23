@@ -160,7 +160,7 @@ pub(crate) fn emergency_negated(words: &[&str], at: usize) -> bool {
 /// INT-012, D-7602: whether the trade word at `at` is refused ("not plumbing", "it's not actually a
 /// plumbing thing", "no es de plomeria"), with the usual clause and link limits.
 pub(crate) fn trade_negated(words: &[&str], at: usize) -> bool {
-    negated_with(words, at, &["actually", "about", "de", "realmente"])
+    negated_with(words, at, &["actually", "about", "de", "del", "realmente"])
 }
 
 /// Whether `phrase` appears in the folded words with no negation on it ([`negated_at`]); a

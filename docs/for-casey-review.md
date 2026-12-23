@@ -4074,4 +4074,13 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - When the AI is not sure enough, the word rules' choice still goes out without a question.
 - Every request now waits for that reading right after the ZIP code: 3 seconds at most by default.
 - The Spanish line is a draft and waits for your native-speaker review with the other Spanish texts.
+- When she turns down a kind of work ("not plumbing", "I don't want a plumber", "no es plomería"), she is asked once more. If her next answer still names none, or she says "not sure", this happens (D-7609, D-7614):
+  - Another kind on the list was named by her own words, or the AI was very sure of it: Laftly goes with that one.
+  - The only other kind is one the AI was less sure of: Laftly still goes with the kind she turned down, because the AI's less sure guess is never picked for her.
+  - She turned down every kind: Laftly goes with the one it would have used anyway, normally the kind her own words named.
+  - Each time she is told which kind it is, and she can text CLOSE.
+- After she switches the kind of work, a later text about the same problem stays with her job. If her first message named two problems, a later text about the one left out opens a job of its own.
+- She is now also asked which kind of work it is when the AI is fairly sure, not only very sure, that it is something else (D-7614). In a first test this caught about a third of the requests that would have gone to the wrong kind of business; about 1 request in 100 gets a question it did not need. The AI's less sure guess is listed last, and Laftly never picks it for her.
+- If she mistypes her email and then presses "Get updates by text only" instead of correcting it, whoever got that email now loses her quote page at once (D-7610). Her own browser is taken to the new link. Emails still carry the link before she confirms the address, because that link is how she confirms it.
+- When the AI answers "this fits none of our kinds of work", the health page no longer counts that as an AI error (D-7611). Real errors still show.
 - **D-7615** (December 22, 2026): PR #55, the October expert library, is closed without merging and its branch is kept. Queued for when the build resumes: the AI's one follow-up question, which intake allows but never asks today. Open for the lawyer: whether an alarm business that holds only a BTR certificate may sign up.

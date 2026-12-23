@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT count(*) FILTER (WHERE outcome <> 'daily_cap') AS \"calls!\",\n                  count(*) FILTER (WHERE outcome NOT IN ('ok', 'daily_cap')) AS \"errors!\"\n             FROM ai.call_stat WHERE at >= $1 AND at < $2",
+  "query": "SELECT count(*) FILTER (WHERE outcome <> 'daily_cap') AS \"calls!\",\n                  count(*) FILTER (WHERE outcome NOT IN ('ok', 'daily_cap', 'no_trade')) AS \"errors!\"\n             FROM ai.call_stat WHERE at >= $1 AND at < $2",
   "describe": {
     "columns": [
       {
@@ -27,5 +27,5 @@
       null
     ]
   },
-  "hash": "971949e0ddaf4f2d25934b6637180957da945f831568decd7b9759cac8637d1d"
+  "hash": "2d0ec37245527e90672f9a2cff0a56648a798a9f9f9f3d462ea893d03f707b8e"
 }

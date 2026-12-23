@@ -17,6 +17,10 @@ use crate::matching::{FitStep, KeywordReading, Opinion, Reading, TradeQuestion, 
 
 /// The high-confidence setting's default (INT-040, D-1270): both readings at or above it.
 pub const HIGH_CONFIDENCE: f64 = 0.8;
+/// INT-040, INT-013, D-7614: from this confidence an AI trade that differs from her words' is worth
+/// the trade question; below [`HIGH_CONFIDENCE`] it is offered only, never applied for her. A first
+/// value from a small measurement, checked again by T137.
+pub const ASK_CONFIDENCE: f64 = 0.5;
 /// The card marker for a job sent with every remaining candidate (INT-040, CARD-007).
 pub const NOT_CERTAIN: &str = "Job type not certain";
 /// The keyword rules' confidence for one trade and one job type named (D-1270).

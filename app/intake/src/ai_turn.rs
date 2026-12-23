@@ -11,8 +11,8 @@
 //! `service::read_message` (no connection held while the AI answers, AI-029; no call before the
 //! consent text and the area check, AI-028; the AI-008 switch, the AI-021 cap and the AI-023
 //! budget inside it), then, in a new transaction, `order_dispatch::ai_answer` takes the step: the
-//! reading's [`AiPick`] when it came back current with a trade it is sure of (INT-040, D-7596),
-//! else the keyword reading (the AI-off path at once, INT-021). A process stopped between the commit and the turn loses nothing: the backstop
+//! reading's [`AiPick`] when it came back current with a trade it is sure of (INT-040, D-7596), or
+//! fairly sure of, which only the second opinion's question uses (D-7614), else the keyword reading (the AI-off path at once, INT-021). A process stopped between the commit and the turn loses nothing: the backstop
 //! ([`run_ai_turn_at`]) runs the AI-off path, since the 3-second reply budget is long gone when it
 //! runs. The marker is claimed once (`taken`) under the homeowner lock, so the route and the
 //! backstop never both send; a newer hand-off in the same request supersedes an older one.
@@ -56,7 +56,7 @@ use crate::handlers::PageReply;
 use crate::matching::KeywordReading;
 use crate::models::{self, IntakeError};
 use crate::order::keep_words;
-use crate::routing_confidence::HIGH_CONFIDENCE;
+use crate::routing_confidence::{ASK_CONFIDENCE, HIGH_CONFIDENCE};
 use crate::rules::{Inbound, Settings};
 use crate::service::{MessageCall, MessageReading, Queued, TextIn, read_message};
 
@@ -161,8 +161,9 @@ impl HandOff {
     }
 }
 
-/// What an AI reading contributes to the step (AI-010, INT-040, D-7596): catalog names only, each
-/// kept only when its own confidence is at least [`HIGH_CONFIDENCE`].
+/// What an AI reading contributes to the step (AI-010, INT-040, D-7596, D-7614): catalog names only.
+/// The trade is kept from [`ASK_CONFIDENCE`], which may ask her about it; only a `sure` one, from
+/// [`HIGH_CONFIDENCE`], acts alone or brings a job type, itself at least [`HIGH_CONFIDENCE`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AiPick {
     /// The category code the AI read.
@@ -170,15 +171,31 @@ pub struct AiPick {
     /// The job type of `trade` it read, lower-case; `None` when it was not sure, which leaves
     /// every job type of the trade open.
     pub job_type: Option<String>,
+    /// Whether the trade's confidence is at least [`HIGH_CONFIDENCE`]; if not, it is only offered.
+    pub sure: bool,
 }
 
 impl AiPick {
-    /// INT-040: the pick in `reading`, or `None` when its trade confidence is low: the step then
-    /// runs on the AI-off path, as for no reading (INT-021).
+    /// INT-040, D-7614: the pick in `reading`, or `None` when its trade confidence is under
+    /// [`ASK_CONFIDENCE`]: the step then runs on the AI-off path, as for no reading (INT-021).
     fn of(reading: IntakeReading) -> Option<Self> {
-        (reading.trade_confidence >= HIGH_CONFIDENCE).then(|| Self {
-            trade: reading.trade,
-            job_type: (reading.job_type_confidence >= HIGH_CONFIDENCE).then_some(reading.job_type),
+        Self::graded(
+            (reading.trade, reading.trade_confidence),
+            (reading.job_type, reading.job_type_confidence),
+        )
+    }
+
+    /// [`Self::of`] over the (trade, confidence) and (job type, confidence) read.
+    pub(crate) fn graded(
+        (trade, trade_confidence): (String, f64),
+        (job_type, job_confidence): (String, f64),
+    ) -> Option<Self> {
+        let sure = trade_confidence >= HIGH_CONFIDENCE;
+        let job_sure = sure && job_confidence >= HIGH_CONFIDENCE;
+        (trade_confidence >= ASK_CONFIDENCE).then(|| Self {
+            trade,
+            job_type: job_sure.then_some(job_type),
+            sure,
         })
     }
 

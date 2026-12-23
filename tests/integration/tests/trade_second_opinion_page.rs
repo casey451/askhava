@@ -1,6 +1,6 @@
 //! The second opinion and the trade question on the web chat page.
 //! Requirements: INT-013, INT-015, INT-021, INT-040, INT-043, INT-049, AI-028, AI-029, TXT-031
-//! (TD-INT-22). Decisions: D-7602, D-7308, D-6091.
+//! (TD-INT-22). Decisions: D-7602, D-7609, D-7614, D-7308, D-6091.
 //!
 //! Drives a verified page request through `intake::api::web_dispatch`, `page_handing_off`,
 //! `read_page` and `apply_page` against PostgreSQL, with the real AI client over an in-process
@@ -39,6 +39,9 @@ const LEAK: &str = "the hall ceiling is leaking again";
 const WALL: &str = "the drywall needs a patch badly";
 const ASKED: &str = "Laftly: What kind of work is this mostly? Reply with the number or a few words. \
                      1) handyman 2) plumbing";
+/// The question when the AI is only fairly sure of handyman (D-7614).
+const ASKED_LAST: &str = "Laftly: What kind of work is this mostly? Reply with the number or a few \
+                          words. 1) plumbing 2) handyman";
 const OFF: IntakeSettings = IntakeSettings {
     spanish_conversations_on: false,
     safety_call_on: false,
@@ -272,14 +275,27 @@ async fn td_int_22_the_page_asks_the_trade_and_moves_the_job(pool: PgPool) {
     assert!(bodies[0].contains(LEAK) && !bodies[0].contains(ZIP));
 }
 
-/// B7 (INT-021, INT-040): an unsure reading of another trade asks nothing: the coverage line and "How
-/// soon?" show, as with AI off.
+/// B7 (INT-021, INT-040, D-7614): a reading of her own trade under 0.8 asks nothing: the coverage line
+/// and "How soon?" show, as with AI off; it counts as agreeing.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_an_unsure_page_reading_asks_nothing(pool: PgPool) {
     let p = page(pool, WALL, 0.79).await;
     let shown = p.turn(ZIP, 4).await;
     assert_eq!(templates(&shown), ["coverage_count_one", "how_soon"]);
-    assert_eq!(p.strings(OPINION).await, ["none"]);
+    assert_eq!(p.strings(OPINION).await, ["agreed"]);
+}
+
+/// D-7614 (INT-013): on the page a fairly sure other trade is offered after hers; "2" moves the job.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_22_a_fairly_sure_page_reading_asks_her_trade_first(pool: PgPool) {
+    let p = page(pool, LEAK, 0.6).await;
+    let shown = p.turn(ZIP, 4).await;
+    assert_eq!(templates(&shown), ["trade_question"]);
+    assert_eq!(shown[0].body, ASKED_LAST);
+    let (shown, hand) = p.send("2", 5).await;
+    assert!(hand.is_none());
+    assert_eq!(templates(&shown), ["which_fits"]);
+    assert_eq!(p.strings(LINKS).await, ["handyman"]);
 }
 
 /// TXT-031, D-6091: LIST while the question is open shows it again, uncounted; the next answer is
@@ -342,6 +358,37 @@ async fn td_int_22_list_after_a_stopped_turn_goes_on(pool: PgPool) {
     let (shown, hand) = p.send("LIST", 5).await;
     assert!(hand.is_none());
     went_on(&p, &shown, &first.expect("handed off")).await;
+}
+
+/// Every answer row but the marker that a page message was handled, which LIST writes itself.
+const ROWS: &str = "SELECT question_id || ':' || coalesce(choice, '') FROM intake.intake_answer \
+                    WHERE question_id NOT LIKE 'page_turn.%' ORDER BY 1";
+
+/// INT-043, D-7609: a hand-off a newer message took over from stays waiting. Once the request is
+/// past the trade step, LIST only shows the open question and stores nothing, here the marker of a
+/// photo question whose own marker a fixture takes away.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_22_list_past_the_trade_step_stores_nothing(pool: PgPool) {
+    let p = page(pool, "please come and look at the thing", 0.9).await;
+    let (_, first) = p.send(ZIP, 4).await;
+    let first = first.expect("handed off");
+    let (_, second) = p.send("it is by the hall window", 5).await;
+    let shown = p.finish(&second.expect("handed off")).await;
+    assert_eq!(templates(&shown), ["coverage_count_one", "how_soon"]);
+    assert!(p.apply(&first).await.is_none(), "taken over");
+    assert_eq!(p.strings(WAITING).await.len(), 1, "left waiting");
+    let answers = ["2", "drywall patch", "1", "not sure", "it is soft"];
+    for (minute, words) in (6..).zip(answers) {
+        p.send(words, minute).await;
+    }
+    let undone =
+        "DELETE FROM intake.intake_answer WHERE question_id = 'photo_ask' RETURNING choice";
+    assert_eq!(p.strings(undone).await, ["yes"], "fixture");
+    let before = p.strings(ROWS).await;
+    let (shown, hand) = p.send("LIST", 11).await;
+    assert!(hand.is_none());
+    assert!(templates(&shown).contains(&"photo_ask"), "{shown:?}");
+    assert_eq!(p.strings(ROWS).await, before);
 }
 
 /// INT-021, D-7602: so does her next message.
