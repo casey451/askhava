@@ -190,7 +190,7 @@ pub(crate) fn check_output(
     let names = against.business_names.iter().map(|n| fold(n));
     if names
         .filter(|n| !n.is_empty())
-        .any(|n| has_phrase(&folded, &n))
+        .any(|n| occurs(&folded, &n, false))
     {
         return Err(CheckHit::BusinessName);
     }
@@ -238,15 +238,23 @@ fn is_word(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
 }
 
-/// Whether `phrase` occurs in `hay` between word edges; a trailing `*` lets word letters follow.
+/// Whether the listed `phrase` occurs in `hay` between word edges; a trailing `*` lets word letters
+/// follow. A business name is no pattern: check it with [`occurs`] (Hermes L-2585).
 fn has_phrase(hay: &str, phrase: &str) -> bool {
-    let (stem, wild) = phrase
+    phrase
         .strip_suffix('*')
-        .map_or((phrase, false), |s| (s, true));
-    hay.match_indices(stem).any(|(at, _)| {
-        let before = hay[..at].chars().next_back().is_none_or(|c| !is_word(c));
-        let after = hay[at + stem.len()..].chars().next();
-        before && (wild || after.is_none_or(|c| !is_word(c)))
+        .map_or_else(|| occurs(hay, phrase, false), |s| occurs(hay, s, true))
+}
+
+/// Whether `stem` occurs in `hay` as written, starting at a word edge and ending at one unless
+/// `wild`. Every start is looked at, overlapping ones too, so "bo bo" is found in "xbo bo bo"
+/// (AI-019, Hermes L-2584).
+fn occurs(hay: &str, stem: &str, wild: bool) -> bool {
+    let mut before = None;
+    hay.char_indices().any(|(at, c)| {
+        let edge = before.replace(c).is_none_or(|b| !is_word(b));
+        let rest = hay[at..].strip_prefix(stem).filter(|_| edge);
+        rest.is_some_and(|r| wild || r.chars().next().is_none_or(|n| !is_word(n)))
     })
 }
 
@@ -282,8 +290,40 @@ pub(crate) fn word_022() -> Option<&'static [String]> {
         .as_deref()
 }
 
-/// AI-019's "adds no fact": a digit run (any script), or a capitalized word, that her words,
-/// answers and photo notes do not hold (D-988). A word starting a line or following `.`, `!`, `?`
+/// The numbers of `text`, each folded and whole: digits joined by `.` or `,`, with the commas of
+/// thousands dropped, so "1,500" is 1500 and never holds a 500 (AI-019, Hermes L-2595). More marks
+/// than one number can hold ("928,555,0142") make a list, read part by part.
+fn numbers(text: &str) -> Vec<String> {
+    let mut all = Vec::new();
+    for run in text.split(|c| !(is_digit(c) || matches!(c, '.' | ','))) {
+        let run = run.trim_matches(['.', ',']);
+        let whole = run.split('.').next().unwrap_or_default();
+        let mut groups = whole.split(',');
+        let first = groups.next().map_or(0, |g| g.chars().count());
+        let thousands = (1..=3).contains(&first) && groups.all(|g| g.chars().count() == 3);
+        let points = run.matches('.').count();
+        if thousands && points <= 1 && !run.contains(".,") {
+            all.push(fold(&run.replace(',', "")));
+        } else if run.matches([',', '.']).count() <= 1 {
+            all.push(fold(run));
+        } else {
+            all.extend(run.split([',', '.']).map(fold));
+        }
+    }
+    all.retain(|number| !number.is_empty());
+    all
+}
+
+/// Whether the word after `token` starts a sentence: the token ends in `.`, `!`, `?` or `:`, with
+/// any closing quote or bracket after the mark left aside (AI-019, Hermes L-2589).
+fn ends_sentence(token: &str) -> bool {
+    token
+        .trim_end_matches(['"', '\'', '”', '’', '»', ')', ']'])
+        .ends_with(['.', '!', '?', ':'])
+}
+
+/// AI-019's "adds no fact": a number (any script, read whole by [`numbers`]), or a capitalized
+/// word, that her words, answers and photo notes do not hold (D-988). A word starting a line or following `.`, `!`, `?`
 /// or `:` (a label such as "Note:" too) counts unless it is an ordinary opener ([`is_opener`]), so
 /// "Rheem unit is leaking." and "Rheem: unit is leaking." add a fact (D-2209, D-3083). A word
 /// joined by `-` or `'` is known when each part is, as her words are split there ("Wi-Fi", D-3227).
@@ -298,8 +338,8 @@ fn adds_fact(text: &str, sources: &[&str]) -> bool {
         })
         .collect();
     let unknown = |w: &str| !w.is_empty() && !known.contains(&fold(w));
-    let numbers = text.split(|c: char| !is_digit(c));
-    if numbers.filter(|n| !n.is_empty()).any(unknown) {
+    let given: HashSet<String> = sources.iter().flat_map(|s| numbers(s)).collect();
+    if numbers(text).iter().any(|n| !given.contains(n)) {
         return true;
     }
     text.lines().any(|line| {
@@ -310,7 +350,7 @@ fn adds_fact(text: &str, sources: &[&str]) -> bool {
                 && word != "I"
                 && !(starts && is_opener(word))
                 && !is_brand_word(word);
-            starts = token.ends_with(['.', '!', '?', ':']);
+            starts = ends_sentence(token);
             named && word.split(|c| !is_word(c)).any(unknown)
         })
     })

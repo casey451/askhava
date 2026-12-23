@@ -109,6 +109,23 @@ pub fn code_state(row: &CodeRow, now: Timestamp) -> CodeState {
     }
 }
 
+/// The tries a code sent at `now` starts with, given the `latest` one (PICK-013, SEC-055, D-7636):
+/// a live code's wrong tries carry over, so asking again never buys more guesses; a used or ended
+/// code, or none, leaves all five.
+///
+/// # Errors
+/// [`SendRefused::CoolingDown`] while the latest code's cooldown runs.
+pub fn tries_carried(latest: Option<&CodeRow>, now: Timestamp) -> Result<i32, SendRefused> {
+    let Some(row) = latest else {
+        return Ok(0);
+    };
+    match code_state(row, now) {
+        CodeState::Open { .. } => Ok(row.tries),
+        CodeState::Expired | CodeState::Used => Ok(0),
+        CodeState::CoolingDown { until } => Err(SendRefused::CoolingDown(until)),
+    }
+}
+
 /// How a code is to reach the homeowner.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CodeVia {
