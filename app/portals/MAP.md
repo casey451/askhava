@@ -49,6 +49,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/quote_cards.rs`: The quote cards on the served quote page.
 - `src/quote_page.rs`: The homeowner's quote page at `/q/{token}`.
 - `src/receipts_page.rs`: The business's "Why was I charged?" page for one charge.
+- `src/refused_page.rs`: The status of a form page shown again after a refused send.
 - `src/scorecard.rs`: The owner's pilot scorecard page and its weekly minutes form.
 - `src/scorecard_lines.rs`: OPS-039's go and stop lines and their pure color judge.
 - `src/scorecard_panels.rs`: OPS-046's first-six-weeks email panel and OPS-047's figures per pushed trade, as plain view structs for T158's scorecard page.
