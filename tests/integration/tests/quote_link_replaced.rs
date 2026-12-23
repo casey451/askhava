@@ -1,10 +1,11 @@
 //! Correcting a mistyped update address takes the page away from whoever got the link.
-//! Requirements: TXT-018, SEC-037, SEC-042, INT-050, PICK-010. Decisions: D-7605.
+//! Requirements: TXT-018, SEC-037, SEC-042, INT-050, PICK-010. Decisions: D-7605, D-7610.
 //!
 //! Her links go to an update address before anyone confirms it. Replacing it with a different one
 //! replaces the live link of all her jobs: the old one is a 404 for a stranger and a redirect for
-//! her browser. A first entry and the same address again keep the link; an email still queued for
-//! the old address is dropped. Fake data only.
+//! her browser. "Text only" does the same while the address is unconfirmed. A first entry, the same
+//! address again and leaving a confirmed one keep the link; an email still queued for the old address
+//! is dropped. Fake data only.
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -25,11 +26,13 @@ use laftly_jobs::api::quote_token::{issue, live_or_issue, resolve, revoke};
 use laftly_jobs::api::{JobStatus, current, lock_for_quote_change, move_to};
 use laftly_messaging::api::{
     DailyLimit, EmailError, EmailTo, MailboxKind, NewText, PostalAddress, Relation, UpdateChannel,
-    queue_update_email, send_email, set_update_footer,
+    queue_update_email, send_email, set_update_footer, update_channel,
 };
 use laftly_ops::api::Actor;
 use laftly_portals::api::quote_page_routes_with;
-use laftly_privacy::api::{NewContact, Vault, store_contact, update_status};
+use laftly_privacy::api::{
+    NewContact, Vault, confirm_update_address, store_contact, update_status,
+};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -289,11 +292,12 @@ async fn a_double_press_makes_one_replacement(pool: PgPool) {
     assert_eq!(rows, 2);
 }
 
-/// A first address, the same one again (any spacing or case) and going back to text keep the link.
+/// A first address and the same one again (any spacing or case) keep the link; so does going back to
+/// text once the address is confirmed (D-7610).
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_first_or_unchanged_address_keeps_the_link(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
-    let (_, job, token) = open_job(&mut db).await;
+    let (contact, job, token) = open_job(&mut db).await;
     let her = Browser::new(&pool, &token).await;
     for form in [
         RIGHT,
@@ -302,8 +306,56 @@ async fn a_first_or_unchanged_address_keeps_the_link(pool: PgPool) {
         "choice=text",
         RIGHT,
     ] {
+        if form == "choice=text" {
+            confirm(&mut db, contact).await;
+        }
         assert_eq!(her.choose(&pool, &token, form).await.status, 200, "{form}");
         assert_eq!(live(&mut db, job).await, token, "{form}");
+    }
+}
+
+/// Her current address, confirmed as her press on "Confirm this email" does.
+async fn confirm(db: &mut PgConnection, contact: Uuid) {
+    let row = update_status(db, contact).await.expect("status");
+    let row = row.expect("an address").row;
+    let done = confirm_update_address(db, row, day()).await;
+    assert!(done.expect("confirm"));
+}
+
+/// D-7610: "text only" over an address she never confirmed takes the page from whoever got the link
+/// there; her browser is sent to the new one, and her updates go by text.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn text_only_over_an_unconfirmed_address_shuts_the_stranger_out(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (contact, job, old) = open_job(&mut db).await;
+    let her = Browser::new(&pool, &old).await;
+    let stranger = Browser::new(&pool, &old).await;
+    her.choose(&pool, &old, WRONG).await;
+    let left = her.choose(&pool, &old, "choice=text").await;
+    let new = live(&mut db, job).await;
+    assert_ne!(new, old);
+    assert_eq!((left.status, left.to), (303, path(&new)));
+    let channel = update_channel(&mut db, contact).await;
+    assert_eq!(channel.expect("channel"), UpdateChannel::Text);
+    let refused = stranger.get(&pool, &path(&old)).await;
+    assert_eq!((refused.status, refused.to.as_str()), (404, ""));
+    assert_eq!(her.get(&pool, &path(&new)).await.status, 200);
+}
+
+/// D-7610: "text only" with no address, or over one she confirmed, keeps the link.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn text_only_with_nobody_to_shut_out_keeps_the_link(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (contact, job, token) = open_job(&mut db).await;
+    let her = Browser::new(&pool, &token).await;
+    for confirmed in [false, true] {
+        if confirmed {
+            her.choose(&pool, &token, RIGHT).await;
+            confirm(&mut db, contact).await;
+        }
+        let page = her.choose(&pool, &token, "choice=text").await;
+        assert_eq!(page.status, 200, "confirmed: {confirmed}");
+        assert_eq!(live(&mut db, job).await, token, "confirmed: {confirmed}");
     }
 }
 

@@ -15,7 +15,9 @@
 //! stranger. Replacing it with a different one therefore replaces the live link of all her jobs in
 //! the same transaction (SEC-037, D-7605); the token in the URL is then dead, the answer is a 404,
 //! and `moved_link::follow_moved` turns it into a redirect to the new link for her browser only.
-//! A first entry and the same address again keep the link.
+//! A first entry and the same address again keep the link. "Text only" over an address nobody
+//! confirmed replaces it the same way, since she may be leaving a mistyped one (D-7610); over a
+//! confirmed one, or none, it keeps the link.
 //!
 //! Until it is confirmed the page says "We sent a confirm link to that email." and shows no
 //! button. Only when the page is opened with `?confirm=<token>`, the first update email's link
@@ -312,7 +314,7 @@ async fn answer_choice(
         "email" => (UpdateChannel::Email, "email"),
         "both" => (UpdateChannel::Both, "both"),
         "text" => {
-            set_text(&mut db, page, contact).await?;
+            set_text(&mut db, page, (contact, &form.csrf)).await?;
             return Ok(Some(Said::default()));
         }
         _ => return Ok(Some(Said::default())),
@@ -354,14 +356,35 @@ fn malformed(choice: &'static str, typed: &str, tries: &str) -> Said {
     }
 }
 
-/// TXT-018: "Get updates by text only" sets `Text` (with keys only).
-async fn set_text(db: &mut PgConnection, page: &QuotePage, contact: Uuid) -> Result<(), PageError> {
-    if page.keys.is_none() {
+/// TXT-018: "Get updates by text only" sets `Text` (with keys only). SEC-037, D-7610: leaving an
+/// address she never confirmed also replaces her live quote links, as [`store`] does, in the same
+/// transaction.
+async fn set_text(
+    db: &mut PgConnection,
+    page: &QuotePage,
+    (contact, csrf): (Uuid, &str),
+) -> Result<(), PageError> {
+    let Some(keys) = page.keys.as_deref() else {
         return Ok(());
-    }
-    set_update_channel(db, contact, UpdateChannel::Text, page.clock.now())
+    };
+    let now = page.clock.now();
+    let mut tx = db.begin().await.map_err(|_| PageError::Update)?;
+    // First, as in `store` (`jobs`' `quote_token` states the lock order).
+    lock_homeowner_of(&mut tx, contact)
         .await
-        .map_err(|_| PageError::Update)
+        .map_err(|_| PageError::Update)?;
+    let status = update_status(&mut tx, contact)
+        .await
+        .map_err(|_| PageError::Update)?;
+    if status.is_some_and(|s| !s.confirmed) {
+        replace_quote_links(&mut tx, &keys.secret, (contact, &browser(csrf)), now)
+            .await
+            .map_err(|_| PageError::Update)?;
+    }
+    set_update_channel(&mut tx, contact, UpdateChannel::Text, now)
+        .await
+        .map_err(|_| PageError::Update)?;
+    tx.commit().await.map_err(|_| PageError::Update)
 }
 
 /// TXT-018, PRIV-001: seals `address` as her update address and sets `channel`, in one
