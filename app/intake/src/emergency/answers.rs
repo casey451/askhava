@@ -112,7 +112,16 @@ const NEGATED: &[&str] = &[
     "no hoy",
     "no es emergencia",
     "no es una emergencia",
+    "nothing urgent",
+    "nada urgente",
+    "doesnt need to be today",
+    "doesnt have to be today",
+    "dont need it today",
+    "no tiene que ser hoy",
+    "no necesita ser hoy",
 ];
+/// The words of answer 1, each also the start of a longer one ("urgently").
+const TODAY_WORDS: &[&str] = &["today", "urgent", "hoy", "urgente"];
 /// Complete weekday and month names, plus the abbreviations people type (INT-030, D-292, D-982).
 /// Whole-word match only: "maybe" is not May (L-1663).
 const DAY_NAMES: &[&str] = &[
@@ -178,12 +187,24 @@ const DAY_NAMES: &[&str] = &[
 const RELATIVE_DAYS: &[&str] = &["tomorrow", "next", "end", "manana"];
 
 /// The reply folded with its negated answers removed, and its first word (an option number counts
-/// only as the first word, so "by 12/1" is not answer 1).
+/// only as the first word, so "by 12/1" is not answer 1). An answer 1 word goes where a negation
+/// stands on it in its own clause ("not very urgent", D-7632), and the [`NEGATED`] phrases go too.
 fn answer_text(words: &str) -> (Folded, String) {
+    let owned = reply_words::fold_words(words);
+    let all: Vec<&str> = owned.iter().map(String::as_str).collect();
+    let negated = |i: usize| {
+        TODAY_WORDS.iter().any(|w| all[i].starts_with(w)) && reply_words::urgent_negated(&all, i)
+    };
+    // A letter takes its place, so "not today, sure" never becomes "not sure".
+    let said: Vec<&str> = (0..all.len())
+        .map(|i| if negated(i) { "x" } else { all[i] })
+        .collect();
     // The urgency options match stems, so their negations must too ("not urgently").
-    let answer = NEGATED.iter().fold(Folded::new(words).0, |text, p| {
-        text.replace(&format!(" {p}"), " ")
-    });
+    let answer = NEGATED
+        .iter()
+        .fold(Folded::new(&said.join(" ")).0, |text, p| {
+            text.replace(&format!(" {p}"), " ")
+        });
     let text = Folded::new(&answer);
     let first = text.words().next().unwrap_or_default().to_owned();
     (text, first)
@@ -210,7 +231,7 @@ pub fn urgency(words: &str) -> Option<Urgency> {
     let pick = |n: &str, words: &[&str]| first == n || text.any_phrase(words);
     if pick("4", &["certain day", "by a day", "un dia"]) || names_a_day(&text) {
         Some(Urgency::ByDay)
-    } else if pick("1", &["today", "urgent", "hoy", "urgente"]) {
+    } else if pick("1", TODAY_WORDS) {
         Some(Urgency::Today)
     } else if pick("2", &["next few days", "few days", "unos dias"]) {
         Some(Urgency::FewDays)

@@ -15,6 +15,7 @@ use crate::api::{
     consent_records, conversation, hear, joining_job, receive_text, record_answer,
     stop_if_under_18, take_name_address,
 };
+use crate::conversation::shows_business_intent;
 use crate::conversation::text_unless_refused;
 use crate::models::IntakeError;
 use crate::rules::{
@@ -652,4 +653,61 @@ async fn short_leak_request_opens_one_job(mut db: Db) {
     assert_eq!(begin_job(&mut db, &again).await, Ok(Opened::Existing(job)));
     let stop = start(id, "stop my request", "plumbing", 3);
     assert_eq!(begin_job(&mut db, &stop).await, Ok(Opened::Refused));
+}
+
+/// L-1648, INT-020, D-7632: a business phrase she refuses is no business intent, so her request opens;
+/// a business that says "why don't you" or negates something else still is.
+#[test]
+fn a_refused_business_phrase_is_no_business_intent() {
+    for words in [
+        "dont put me on your list, just fix my AC",
+        "Please don't add me to your list. My sink leaks",
+        "I'm not looking for leads, I need a plumber",
+        "I don't want to get on your list, I need my AC fixed",
+        "don't want you to send me jobs, I need a roofer",
+        "no soy contratista, necesito un plomero",
+        "no quiero registrar mi negocio, tengo una fuga",
+    ] {
+        assert!(!shows_business_intent(words), "{words}");
+    }
+    for words in [
+        "put me on your list",
+        "why don't you send me jobs",
+        "can't you add me to your list?",
+        "I can't get on your list",
+        "we cannot get on your list, help",
+        "No, I'm a contractor",
+        "no im a contractor",
+        "I'm not a homeowner, I'm a contractor",
+        "not enough work, send me leads",
+        "dont put me on hold, put me on your list",
+        "No, soy contratista",
+        "soy contratista",
+    ] {
+        assert!(shows_business_intent(words), "{words}");
+    }
+}
+
+/// L-1874, INT-007, INT-008, D-7632: "don't forget it" asks for the repair; "forget it" still cancels.
+#[test]
+fn dont_forget_it_is_no_cancellation() {
+    for words in [
+        "need a plumber, dont forget it is leaking",
+        "I need a plumber, don't forget it is leaking",
+        "Do not forget it, the sink still leaks",
+    ] {
+        assert!(!cancel_like(words), "{words}");
+        assert!(opens_job(words, false), "{words}");
+    }
+    for words in [
+        "forget it, I fixed the sink",
+        "it still doesn't. Forget it please",
+        "if you don't, forget it all",
+        "don't forget it is leaking, no, forget it",
+        "don't come, never mind the sink",
+        "olvidalo, ya no gotea",
+    ] {
+        assert!(cancel_like(words), "{words}");
+        assert!(!opens_job(words, true), "{words}");
+    }
 }

@@ -32,6 +32,7 @@ use crate::address_wait::address_arrived;
 use crate::handlers::{PageReply, page_reply, queue_body, restart_no_reply, schedule_no_reply};
 use crate::models::{self, IntakeError};
 use crate::order::{Path, Step, order};
+use crate::reply_words;
 use crate::rules::{
     AgeStop, NAME_ADDRESS_TEMPLATE, UNDER_18_TEMPLATE, accepts_word_answer, age_stop,
     joins_open_job, opens_job, pick_option, split_name_address, wanted_language,
@@ -971,13 +972,55 @@ const BUSINESS_PHRASES: &[&str] = &[
     "registrar mi negocio",
 ];
 
+/// What may stand between a negation and the business phrase it refuses ("don't WANT TO get on your
+/// list", L-1648), longest first. A bare "you" is not here: "why don't you send me jobs" asks for them.
+const REFUSAL_LINKS: &[&str] = &[
+    "want you to",
+    "need you to",
+    "want to",
+    "need to",
+    "please",
+    "ever",
+    "quiero",
+    "necesito",
+];
+
 /// INT-020, CON-001, D-132: whether scrubbed `words` show business intent by the phrase list, as
-/// whole words (the AI second opinion ships with T394, D-3881). "I need a contractor" does not.
+/// whole words (the AI second opinion ships with T394, D-3881). "I need a contractor" does not, and
+/// neither does a phrase she refuses ([`refused_phrase`]).
 #[must_use]
 pub fn shows_business_intent(words: &str) -> bool {
-    let folded = format!(" {} ", crate::rules::fold(words));
-    folded == " work for you "
-        || BUSINESS_PHRASES
+    let owned = reply_words::fold_words(words);
+    let all: Vec<&str> = owned.iter().map(String::as_str).collect();
+    let said = reply_words::bare(&all);
+    let places: Vec<usize> = (0..all.len())
+        .filter(|&i| all[i] != reply_words::CLAUSE)
+        .collect();
+    let meant =
+        |p: &str| reply_words::starts_of(&said, p).any(|i| !refused_phrase(&all[..places[i]], p));
+    said == ["work", "for", "you"] || BUSINESS_PHRASES.iter().any(|p| meant(p))
+}
+
+/// Whether the words `before` a business phrase refuse it: a negation in the same clause, right
+/// before it or before one of [`REFUSAL_LINKS`] ("don't put me on your list", L-1648, D-7632). "I can't
+/// get on your list" asks for help, and a bare "no" refuses only a Spanish phrase, since "no im a
+/// contractor" answers a question.
+fn refused_phrase(before: &[&str], phrase: &str) -> bool {
+    let link = REFUSAL_LINKS.iter().find_map(|link| {
+        let head = before.len().checked_sub(link.split(' ').count())?;
+        before[head..]
             .iter()
-            .any(|p| folded.contains(&format!(" {p} ")))
+            .copied()
+            .eq(link.split(' '))
+            .then_some(head)
+    });
+    let spanish = ["soy ", "somos ", "mandame ", "registrar "]
+        .iter()
+        .any(|start| phrase.starts_with(start));
+    let last = before[..link.unwrap_or(before.len())].last();
+    last.is_some_and(|w| match *w {
+        "cant" | "cannot" => false,
+        "no" => spanish,
+        w => reply_words::NEGATIONS.contains(&w),
+    })
 }

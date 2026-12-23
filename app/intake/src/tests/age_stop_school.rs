@@ -701,3 +701,42 @@ vault_vectors! {
     l3383_vault_unos: "unos";
     l3383_vault_unas: "unas";
 }
+
+// L-1609, INT-038, D-7632: an English lead and its school stand in one sentence; a comma, an emoji,
+// an ellipsis or an abbreviation's dot inside it still stops.
+school_vectors! {
+    l1609_lead_before_another_sentence: "Text me before I'm in. High school kids broke my fence" => NO;
+    l1609_lead_before_an_exclamation: "Call when I'm in! Middle school kids broke my fence" => NO;
+    l1609_lead_before_a_question: "Is it ok if I'm in? High school kids broke my fence" => NO;
+    l1609_go_to_before_another_sentence: "That is the store I go to. High school kids broke my fence" => NO;
+    l1609_form_split_by_a_sentence: "I'm in high. School kids broke my fence" => NO;
+    l1609_william_dot: "I go to Wm. Penn High School" => U18;
+    l1609_george_dot: "I go to Geo. Washington Middle School" => U18;
+    l1609_general_dot: "I go to Gen. Test High School" => U18;
+    l1609_student_name_dot: "I'm a student at Wm. Test High School" => U18;
+    l1609_attend_name_dot: "I attend Wm. Test Elementary" => U13;
+    l1609_lower_case_after_dot: "im in. high school" => U18;
+    l1609_lower_case_go_to: "i go to. high school" => U18;
+    l1609_double_space_high: "I'm in. High school" => U18;
+    l1609_double_space_middle: "I'm in. Middle school, can you help" => U18;
+    l1609_double_space_named: "I go to. Lincoln High School" => U18;
+    l1609_double_space_grade: "I'm in the. Fifth grade. My sink leaks" => U13;
+    l1609_double_space_then_and: "I'm in. High school and my sink leaks" => U18;
+    l1609_double_space_elementary: "I attend. Testville Elementary School" => U13;
+    l1609_double_space_typo: "I'm in. High school adn my sink leaks" => U18;
+    l1609_double_space_lunch: "I go to. High school with her lunch" => U18;
+    l1609_double_space_errand: "I go to. High school pick up at 3" => NO;
+    l1609_double_space_named_kids: "I go to. Testville Elementary School kids broke it" => NO;
+    l1609_double_space_teacher: "Text me when I'm in. High school teachers live here" => NO;
+    l1609_double_space_kids: "I'm in. High school kids broke my fence" => NO;
+    l1609_ordinal_dot: "I'm in 8th. grade" => U18;
+    l1609_comma: "I'm, like, in high school" => U18;
+    l1609_emoji: "I'm in 😭 high school" => U18;
+    l1609_ellipsis: "I'm in... high school" => U18;
+    l1609_junior_dot: "I'm in jr. high" => U18;
+    l1609_saint_dot: "I go to St. Test Elementary" => U13;
+    l1609_initial_dot: "I go to J. Test Elementary" => U13;
+    l1609_new_line: "I'm in\nhigh school" => U18;
+    l1609_own_school_after_a_sentence: "My sink leaks. I'm in high school. Can you come?" => U18;
+    l1609_own_school_then_a_sentence: "I'm in 5th grade. My mom is out" => U13;
+}

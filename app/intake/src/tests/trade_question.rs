@@ -71,6 +71,13 @@ fn td_int_04_no_se_is_not_sure_only_alone() {
         q.read("no se puede cerrar la puerta del patio"),
         TradeAnswer::Unusable
     );
+    // L-1749: "it can't be done" is no "I don't know", however short.
+    for words in ["no se puede", "No se puede.", "no se pudo", "no se pueden"] {
+        assert_eq!(q.read(words), TradeAnswer::Unusable, "{words}");
+    }
+    for words in ["no sé.", "pues no sé", "no sé bien"] {
+        assert_eq!(q.read(words), TradeAnswer::NotSure, "{words}");
+    }
     assert_eq!(q.read("the AC, no sé"), trade("hvac_repair"));
     assert_eq!(q.read("not sure, maybe the handyman"), trade("handyman"));
 }
@@ -405,5 +412,24 @@ fn td_int_22_what_is_no_refusal() {
         "I don't want the roof to get worse",
     ] {
         assert!(heard(reply).0.is_empty(), "{reply}");
+    }
+}
+
+/// TD-INT-04 (INT-012, L-1748, D-7632): a number beside another option's name is no answer; beside its
+/// own option's words, or words that name none, or a refused one, the number stands.
+#[test]
+fn td_int_04_a_number_and_another_options_name_is_unusable() {
+    let q = question(&["plumbing_repair", "hvac_repair"], "plumbing_repair");
+    for words in ["2 plumbing", "plumbing, 2", "2 plumber", "1 the AC"] {
+        assert_eq!(q.read(words), TradeAnswer::Unusable, "{words}");
+    }
+    for (words, option) in [
+        ("2", "hvac_repair"),
+        ("1 plumbing", "plumbing_repair"),
+        ("option 2 please", "hvac_repair"),
+        ("2, not plumbing", "hvac_repair"),
+        ("2, my AC leaks", "hvac_repair"),
+    ] {
+        assert_eq!(q.read(words), trade(option), "{words}");
     }
 }

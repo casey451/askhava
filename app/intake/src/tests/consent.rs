@@ -14,7 +14,8 @@ use sqlx::types::Uuid;
 
 use crate::api::{Handled, TextIn, conversation, disclosure, on_text};
 use crate::rules::{
-    CONSENT_TEMPLATE, Inbound, Send, Settings, Then, consent_template, plan, wanted_language,
+    CONSENT_TEMPLATE, Inbound, Send, Settings, Then, asks_who, consent_template, plan,
+    wanted_language,
 };
 
 const CON_031_EN: &str = "{brand_short}: Got it. Next, a few quick questions. {brand} is not a contractor; you hire the business you pick directly. Automated texts about your request. Msg frequency varies. Msg & data rates may apply. Reply STOP to opt out, HELP for help. Terms: {domain}/terms Privacy: {domain}/privacy";
@@ -193,6 +194,50 @@ fn td_con_11_replies_after_the_consent_text_are_conversation_steps() {
                 Then::Nothing
             );
         }
+    }
+}
+
+/// TD-CON-14 (CON-027, L-1878, D-7632): a "who" or "real" phrase that goes on about something else is
+/// an ordinary reply; one that ends its clause, or goes on about who is texting, gets the line.
+#[test]
+fn td_con_14_only_a_question_about_us_gets_the_disclosure() {
+    for words in [
+        "is this real estate covered",
+        "who is this plumber you are sending",
+        "who are you sending",
+        "¿quién es el técnico?",
+        "mi mamá es una persona mayor",
+    ] {
+        assert!(!asks_who(words), "{words}");
+    }
+    for words in [
+        "who is this",
+        "sorry, who is this? my sink leaks",
+        "who is this please",
+        "who is this texting me",
+        "who is this and how did you get my number",
+        "who are you guys",
+        "is this real or a scam",
+        "is this real",
+        "are you real",
+        "are you real person",
+        "is this real person",
+        "is this real human",
+        "who is this what do you want",
+        "who is this on my phone",
+        "who is this sending me texts",
+        "who is this lol",
+        "quién es esta persona",
+        "quién es ud",
+        "quién es el que me manda mensajes",
+        "is this a real person i am texting",
+        "are you a bot or what",
+        "quién es usted",
+        "¿quién habla?",
+        "¿es una persona?",
+        "es una persona real o un robot",
+    ] {
+        assert!(asks_who(words), "{words}");
     }
 }
 

@@ -16,6 +16,7 @@
 use jiff::{SignedDuration, Timestamp};
 use laftly_messaging::api::Language;
 
+use crate::reply_words;
 use crate::safety_text::safety_language;
 
 /// The CON-031 consent text's template ID (`messaging` templates).
@@ -240,13 +241,43 @@ const WHO_PHRASES: &[&str] = &[
     "es un robot",
 ];
 
-/// Whether a reply asks who this is or whether it is a person (CON-027).
+/// The [`WHO_PHRASES`] that may go on about something else ("is this real estate covered", L-1878).
+const OPEN_PHRASES: &[&str] = &[
+    "who is this",
+    "whos this",
+    "who are you",
+    "is this real",
+    "are you real",
+    "quien es",
+    "quien habla",
+    "es una persona",
+];
+/// The next words that keep an [`OPEN_PHRASES`] question about who is texting (L-1878, D-7632).
+#[rustfmt::skip]
+const WHO_TAILS: &[&str] = &[
+    "please", "and", "or", "again", "really", "exactly", "texting", "messaging", "contacting",
+    "from", "with", "guys", "people", "company", "number", "i", "im", "my", "usted", "ustedes",
+    "este", "esta", "esto", "ud", "uds", "ahi", "por", "y", "o", "real", "de", "que", "el que", "me",
+    "person", "human", "bot", "on", "what", "how", "why", "sending me", "calling", "lol", "now",
+    "then",
+];
+
+/// Whether a reply asks who this is or whether it is a person (CON-027). An [`OPEN_PHRASES`] phrase
+/// counts only at the end of its clause or before one of [`WHO_TAILS`] (L-1878, D-7632).
 #[must_use]
 pub fn asks_who(words: &str) -> bool {
-    let folded = format!(" {} ", fold(words));
+    let owned = reply_words::fold_words(words);
+    let all: Vec<&str> = owned.iter().map(String::as_str).collect();
+    let about_us = |p: &str, at: usize| {
+        let rest = &all[at + p.split(' ').count()..];
+        let tail = |t: &&str| reply_words::starts_of(rest, t).next() == Some(0);
+        !OPEN_PHRASES.contains(&p)
+            || rest.first().is_none_or(|w| *w == reply_words::CLAUSE)
+            || WHO_TAILS.iter().any(tail)
+    };
     WHO_PHRASES
         .iter()
-        .any(|p| folded.contains(&format!(" {p} ")))
+        .any(|p| reply_words::starts_of(&all, p).any(|at| about_us(p, at)))
 }
 
 /// Lower case, Spanish accents folded, apostrophes dropped, every other non-letter a space, and
@@ -309,13 +340,23 @@ const CANCEL_WORDS: &[&str] = &[
     "nvm",
     "parar",
 ];
-/// Phrases that make a message cancel-like anywhere in it, folded.
-const CANCEL_PHRASES: &[&str] = &["never mind", "forget it", "olvidalo", "no quiero nada"];
+/// Phrases that make a message cancel-like anywhere in it, folded; [`forget_it`] reads one more.
+const CANCEL_PHRASES: &[&str] = &["never mind", "olvidalo", "no quiero nada"];
 /// The longest message that is cancel-like by holding a cancel word anywhere in it.
 const CANCEL_SHORT: usize = 4;
 
+/// Whether the message says "forget it" and not "don't forget it" (INT-008, L-1874, D-7632), a
+/// negation in the clause before never reaching it ("if you don't, forget it").
+fn forget_it(words: &str) -> bool {
+    let owned = reply_words::fold_words(words);
+    let all: Vec<&str> = owned.iter().map(String::as_str).collect();
+    let reminder = |i: usize| all[..i].ends_with(&["dont"]) || all[..i].ends_with(&["do", "not"]);
+    reply_words::starts_of(&all, "forget it").any(|i| !reminder(i))
+}
+
 /// INT-008: cancellation phrases, leading cancel words and short messages with a cancel word.
-/// Keep a clear request to stop a physical problem eligible for a job (L-1875).
+/// Keep a clear request to stop a physical problem eligible for a job (L-1875), and one that says
+/// "don't forget it" (L-1874, D-7632).
 #[must_use]
 pub fn cancel_like(words: &str) -> bool {
     let folded = fold(words);
@@ -326,7 +367,7 @@ pub fn cancel_like(words: &str) -> bool {
     let phrase = CANCEL_PHRASES
         .iter()
         .any(|p| padded.contains(&format!(" {p} ")));
-    phrase || ((first || short) && !repair_stop(words, &tokens))
+    phrase || forget_it(words) || ((first || short) && !repair_stop(words, &tokens))
 }
 
 /// Whether a message opens a new job (INT-007, INT-008, D-138): more than two words, or any length
