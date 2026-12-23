@@ -246,8 +246,6 @@ const NOT_ELECTRIC: &[&str] = &[
     "spark plugs",
     "sparkling clean",
     "sparkling new",
-    "sparkling white",
-    "sparkling water",
     "cuanto toma",
     "cuanto tiempo toma",
 ];
@@ -257,7 +255,8 @@ const ELECTRIC_STEMS: &[&str] = &["spark", "smok", "chispa", "quema"];
 const BURNERS_ES: &[&str] = &["quemador", "quemadores"];
 /// Burning as a whole word, so a stove "burner" is not burning (D-982).
 const BURNING: &[&str] = &["burn", "burns", "burning", "burned", "burnt"];
-/// Alarms that are never a CO or smoke alarm going off (D-982), in either language (D-7632).
+/// Alarms that are never a CO or smoke alarm going off (D-982), in either language (D-7632). "Alarma de
+/// seguridad" is not here: it also means a safety alarm.
 const NOT_HOME_ALARM: &[&str] = &[
     "car alarm",
     "car alarms",
@@ -284,8 +283,6 @@ const NOT_HOME_ALARM: &[&str] = &[
     "alarma de mi troca",
     "alarmas de carros",
     "alarmas de coches",
-    "alarma de seguridad",
-    "alarmas de seguridad",
     "alarma antirrobo",
     "alarma de robo",
     "alarma contra robo",
@@ -295,8 +292,8 @@ const NOT_HOME_ALARM: &[&str] = &[
 /// Carbon monoxide named beside a [`NOT_HOME_ALARM`] alarm: a security alarm can sense it, so then
 /// no alarm is left out (D-7632).
 const CO_STEMS: &[&str] = &["monoxid"];
-/// The same said as "CO" in Spanish; "co" alone is also a company's or a co-op's.
-const CO_PHRASES: &[&str] = &["de co"];
+/// The same as whole words. "Co" is also a company's or a co-op's; that errs toward 911.
+const CO_WORDS: &[&str] = &["co", "carbon"];
 const POWER_LINE: &[&str] = &[
     "power line down",
     "power lines down",
@@ -423,7 +420,7 @@ pub(crate) const WORD_LISTS: &[&[&str]] = &[
     BURNING,
     NOT_HOME_ALARM,
     CO_STEMS,
-    CO_PHRASES,
+    CO_WORDS,
     POWER_LINE,
     NOT_POWER_LINE,
     STREET_SUFFIXES,
@@ -505,7 +502,7 @@ fn electrical(text: &Folded) -> bool {
 /// The message without its car, burglar and security alarms and alarm clocks ([`NOT_HOME_ALARM`]),
 /// whole when it names carbon monoxide (INT-002, INT-037, D-982, D-7632).
 fn home_alarms(text: &Folded) -> Folded {
-    if text.any_stem(CO_STEMS) || text.any_whole_phrase(CO_PHRASES) {
+    if text.any_stem(CO_STEMS) || text.any_word(CO_WORDS) {
         return Folded(text.0.clone(), None);
     }
     Folded::new(&text.without(NOT_HOME_ALARM))

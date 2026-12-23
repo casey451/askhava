@@ -203,7 +203,6 @@ fn td_int_01_no_false_matches() {
         "planta de tomate quemada por el sol",
         "la alarma del carro está sonando",
         "la alarma de mi coche no para, suena toda la noche",
-        "suena la alarma de seguridad",
         "la alarma contra robo está sonando",
         "la alarma del despertador suena",
         "my car alarm keeps beeping",
@@ -256,6 +255,10 @@ fn td_int_01_a_car_or_security_alarm_hides_no_home_alarm() {
         "la alarma de la cocina suena, no es la alarma del carro",
         "suena la alarma del garaje",
         "la alarma de monóxido está sonando",
+        "suena la alarma de seguridad",
+        "las alarmas de seguridad están sonando",
+        "My security alarm says CO and is going off",
+        "the burglar alarm panel reads carbon and is going off",
         "la alarma de seguridad de monóxido está sonando",
         "la alarma de seguridad de CO está sonando",
         "the security alarm says carbon monoxide and is going off",
@@ -271,6 +274,8 @@ fn td_int_01_a_car_or_security_alarm_hides_no_home_alarm() {
     for words in [
         "the smoke alarm beeps, not my car alarm",
         "la alarma pita",
+        "la alarma de seguridad está pitando",
+        "My security alarm keeps beeping CO",
         "la alarma del carro no, la alarma de humo está pitando",
         "the security alarm for carbon monoxide is beeping",
     ] {
@@ -291,6 +296,8 @@ fn td_int_01_words_near_an_electric_stem_hide_no_hazard() {
         "el tomacorriente se está quemando",
         "¿cuánto tiempo toma venir? la toma echa chispas",
         "my outlet is sparkling",
+        "the outlet is sparkling white and hot",
+        "the outlet is sparkling water got in it",
         "the new outlet sparks",
         "sparkling new outlet is sparking",
         "the outlet is sparkling. New smell too",
@@ -453,6 +460,26 @@ fn td_int_13_negated_answers_are_not_today() {
     assert_ne!(urgency("not urgent"), Some(Urgency::Today));
     assert_ne!(urgency("not urgently"), Some(Urgency::Today));
     assert_eq!(urgency("not today, in a few days"), Some(Urgency::FewDays));
+    assert_eq!(urgency("by 12/1"), Some(Urgency::ByDay));
+    assert_eq!(urgency("by Friday please"), Some(Urgency::ByDay));
+    assert_eq!(urgency("by May"), Some(Urgency::ByDay));
+    assert_eq!(urgency("by Friday"), Some(Urgency::ByDay));
+    assert_eq!(urgency("by Fri"), Some(Urgency::ByDay));
+    assert_eq!(urgency("para mayo"), Some(Urgency::ByDay));
+    assert_eq!(urgency("by tomorrow"), Some(Urgency::ByDay));
+    assert_eq!(urgency("by next week"), Some(Urgency::ByDay));
+    assert_ne!(urgency("by maybe"), Some(Urgency::ByDay));
+    assert_ne!(urgency("by maybe next week"), Some(Urgency::ByDay));
+    assert_eq!(urgency("1) today"), Some(Urgency::Today));
+    assert_eq!(choice("not an emergency, regular"), Some(Choice::Regular));
+    assert_eq!(choice("not an emergency"), None);
+    assert_eq!(choice("emergency please"), Some(Choice::Emergency));
+}
+
+/// TD-INT-13 (INT-030, D-7632, L-1667): a "today" or "urgent" word with a negation on it in its own
+/// clause is not Today; a negation of something else leaves it Today.
+#[test]
+fn td_int_13_a_negation_near_urgent_is_read_in_its_clause() {
     for words in [
         "not very urgent",
         "not super urgent",
@@ -488,20 +515,6 @@ fn td_int_13_negated_answers_are_not_today() {
     ] {
         assert_eq!(urgency(words), Some(Urgency::Today), "{words}");
     }
-    assert_eq!(urgency("by 12/1"), Some(Urgency::ByDay));
-    assert_eq!(urgency("by Friday please"), Some(Urgency::ByDay));
-    assert_eq!(urgency("by May"), Some(Urgency::ByDay));
-    assert_eq!(urgency("by Friday"), Some(Urgency::ByDay));
-    assert_eq!(urgency("by Fri"), Some(Urgency::ByDay));
-    assert_eq!(urgency("para mayo"), Some(Urgency::ByDay));
-    assert_eq!(urgency("by tomorrow"), Some(Urgency::ByDay));
-    assert_eq!(urgency("by next week"), Some(Urgency::ByDay));
-    assert_ne!(urgency("by maybe"), Some(Urgency::ByDay));
-    assert_ne!(urgency("by maybe next week"), Some(Urgency::ByDay));
-    assert_eq!(urgency("1) today"), Some(Urgency::Today));
-    assert_eq!(choice("not an emergency, regular"), Some(Choice::Regular));
-    assert_eq!(choice("not an emergency"), None);
-    assert_eq!(choice("emergency please"), Some(Choice::Emergency));
 }
 
 /// TD-INT-10 (INT-025, D-128, D-419): the safe replies, and what does not count.
