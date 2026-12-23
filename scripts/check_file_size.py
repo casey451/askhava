@@ -33,7 +33,6 @@ CEILINGS: dict[str, int] = {
     "app/calls/src/voice.rs": 900,
     "app/core/src/settings.rs": 1300,
     "app/core/src/tasks.rs": 850,
-    "app/intake/src/age.rs": 1350,
     "app/intake/src/conversation.rs": 1050,
     "app/intake/src/handlers.rs": 1150,
     "app/intake/src/job_texts.rs": 1150,

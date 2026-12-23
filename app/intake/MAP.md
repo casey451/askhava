@@ -4,7 +4,12 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 
 - `src/accepted_quote.rs`: The `picks.accepted_quote` handler: the homeowner's copy of the quote she accepted, by email after the Confirm.
 - `src/address_wait.rs`: The emergency address asked again, and the event once it arrives.
-- `src/age.rs`: The INT-038 own-age check.
+- `src/age.rs`: The INT-038 own-age check: `age_stop`, the tiers, the grammar's types and the lexer.
+- `src/age/claims.rs`: Reads the number after a lead and decides whether it claims an age, corrections included.
+- `src/age/leads.rs`: The leads of a stated age ("I'm", "my age", "tengo", "soy"), each handed to a claim.
+- `src/age/limits.rs`: What may follow an age: the boundaries, and the exclusions that drop durations and comparisons.
+- `src/age/units.rs`: Reads the unit after a number: years, months, or a unit that is no age.
+- `src/age/words.rs`: The own-age check's word lists: hedges, leads, units, number words and the exclusions' words.
 - `src/age_purge.rs`: Sender-wide age-stop job links and under-13 purge.
 - `src/age_school.rs`: The school and grade half of the INT-038 age check.
 - `src/ai_on.rs`: Whether the AI-008 switch lets the AI run now, for the pages that describe it.
