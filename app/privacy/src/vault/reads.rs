@@ -2,6 +2,8 @@
 //!
 //! [`read_audited`] writes one `ops.audit_log` row per field in the read's own transaction; an
 //! unregistered reader is refused and raises an alert.
+//! An in-crate comparison or scrub that hands on no plaintext is not a read (D-7623);
+//! `tests/security/tests/vault_unaudited_opens.rs` lists the four that exist.
 //! Requirements: PRIV-003, PRIV-004, SEC-047.
 
 use std::sync::LazyLock;

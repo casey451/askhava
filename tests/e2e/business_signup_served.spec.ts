@@ -36,11 +36,11 @@ function psql(sql: string): string {
   return done.stdout.trim();
 }
 
-/** Stores the fixture's ROC row as today's list when no ROC list is stored yet (LIC-007). */
+/** Stores the fixture's ROC row as today's list when no ROC list is stored yet (LIC-007). D-6981: the daily list run may insert the same (source, list_date) first; the seed then yields to it. */
 function storeRocList(): void {
   psql(`WITH i AS (INSERT INTO licensing.list_import (source, list_date, rows_recorded, rows_skipped)
       SELECT 'roc', current_date, 1, 0 WHERE NOT EXISTS (SELECT 1 FROM licensing.list_import WHERE source = 'roc')
-      RETURNING id)
+      ON CONFLICT (source, list_date) DO NOTHING RETURNING id)
     INSERT INTO licensing.agency_record (import_id, source, list_date, license_number, class_code, status, issued_on)
     SELECT id, 'roc', current_date, 'ROC100001', 'R-37', 'active', '2015-06-01' FROM i`);
 }
