@@ -4,7 +4,7 @@
 //! `businesses` cannot call `quotes`, so the PICK-007 contact rule and the channel rule are
 //! applied here: no phone number (seven or more digits, three number words in a row, or seven
 //! digits and number words mixed), no link or email, no "call me"-style contact wording, no
-//! direction to another channel ("find us on", search, Google, Facebook, Yelp), none of the WORD-003 claims, no carrier-restricted phrase (CARD-010) and, on a
+//! direction to another channel ("find us on", "follow us", search, Google, Facebook, Yelp), none of the WORD-003 claims, no carrier-restricted phrase (CARD-010) and, on a
 //! no-license card, no license claim in English or Spanish ("licensed", "con licencia", a license
 //! number). Word lists match whole words, so "Asbestos" is not "best" (D-1703). A refused line
 //! goes back with its reason.
@@ -42,7 +42,16 @@ pub(crate) const CONTACT: &[&str] = &[
     "llamame",
     "mi numero",
 ];
-pub(crate) const CHANNELS: &[&str] = &["find us on", "search", "google", "facebook", "yelp"];
+pub(crate) const CHANNELS: &[&str] = &[
+    "find us on",
+    "search",
+    "google",
+    "facebook",
+    "yelp",
+    "follow us",
+    "siguenos",
+    "siganos",
+];
 /// Link words matched as whole words; `@` and `.com` are also caught anywhere in the text.
 const LINK_WORDS: &[&str] = &["http", "https", "www"];
 /// Endings that make a word a domain ("example.us"); "1998.Usually" is not one.
@@ -53,12 +62,30 @@ pub(crate) const CLAIMS: &[&str] = &[
     "best",
     "top",
     "number one",
+    "number 1",
+    "no 1",
+    "numero uno",
+    "numero 1",
     "mejor",
     "mejores",
     "verificado",
     "verificada",
     "verificados",
     "verificadas",
+];
+/// Names of materials and work places that hold "top" and rank nothing (Hermes L-2681); a claim
+/// beside one is still a claim.
+const TOP_TERMS: &[&str] = &[
+    "top coat",
+    "top coats",
+    "top soil",
+    "counter top",
+    "stove top",
+    "roof top",
+];
+/// The number words of a Spanish range such as "uno o dos pisos", where "o" is "or".
+const SPANISH_NUMBERS: &[&str] = &[
+    "cero", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez",
 ];
 /// Spoken digits (D-1025's list in `quotes::gate`, copied since `businesses` cannot call it).
 pub(crate) const NUMBER_WORDS: &[&str] = &[
@@ -125,15 +152,21 @@ impl AboutUsRefusal {
     }
 }
 
+/// The longest run of digits, across the marks a phone number is written with. A year ending a
+/// sentence ends the run: "Since 1998. 500 homes served" holds no phone number (Hermes L-2680).
 fn digits_in_a_row(text: &str) -> usize {
     let mut best = 0;
-    let mut run = 0;
-    for c in text.chars() {
+    let mut run = String::new();
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        let year = run.len() == 4 && (run.starts_with("19") || run.starts_with("20"));
         if c.is_ascii_digit() {
-            run += 1;
-            best = best.max(run);
-        } else if !matches!(c, ' ' | '-' | '.' | '(' | ')') {
-            run = 0;
+            run.push(c);
+            best = best.max(run.len());
+        } else if !matches!(c, ' ' | '-' | '.' | '(' | ')')
+            || (c == '.' && year && chars.peek() == Some(&' '))
+        {
+            run.clear();
         }
     }
     best
@@ -162,9 +195,13 @@ fn has_phrase(words: &[&str], list: &[&str]) -> bool {
 fn spoken_number(lower: &str) -> bool {
     let (mut said, mut digits) = (0, 0);
     let keys = lower.split(|c: char| !(c.is_alphanumeric() || c == '-'));
-    for key in keys.map(|k| k.trim_matches('-')).filter(|k| !k.is_empty()) {
+    let keys = keys.map(|k| k.trim_matches('-')).filter(|k| !k.is_empty());
+    let keys: Vec<&str> = keys.collect();
+    for (i, key) in keys.iter().enumerate() {
         let parts: Vec<&str> = key.split('-').collect();
-        if parts.iter().all(|p| NUMBER_WORDS.contains(p)) {
+        if spanish_or(&keys, i) {
+            (said, digits) = (0, 0);
+        } else if parts.iter().all(|p| NUMBER_WORDS.contains(p)) {
             said += parts.len();
         } else if key.chars().all(|c| c.is_ascii_digit() || c == '-') {
             digits += key.chars().filter(char::is_ascii_digit).count();
@@ -178,14 +215,43 @@ fn spoken_number(lower: &str) -> bool {
     false
 }
 
-/// A link or email: `@`, `.com`, a link word, or a word ending in a domain ending after a letter
-/// or digit ("example.us", not "1998.Usually").
+/// Whether word `i` is the Spanish "or" of a range that ends there ("uno o dos pisos"), not a spoken
+/// zero: a Spanish number on each side and none after the second (Hermes L-2673).
+fn spanish_or(keys: &[&str], i: usize) -> bool {
+    let number = |at: Option<usize>| at.and_then(|at| keys.get(at));
+    let spanish = |at| number(at).is_some_and(|k| SPANISH_NUMBERS.contains(k));
+    let counts = |k: &&str| {
+        k.starts_with(|c: char| c.is_ascii_digit())
+            || k.split('-').any(|p| NUMBER_WORDS.contains(&p))
+    };
+    keys[i] == "o"
+        && spanish(i.checked_sub(1))
+        && spanish(Some(i + 1))
+        && !number(Some(i + 2)).is_some_and(counts)
+}
+
+/// WORD-003: whether `words` hold a claim once the [`TOP_TERMS`] are left out.
+fn claims(words: &[&str]) -> bool {
+    let mut left = words.to_vec();
+    for term in TOP_TERMS {
+        let term: Vec<&str> = term.split(' ').collect();
+        for at in 0..left.len() {
+            if left[at..].starts_with(&term) {
+                left[at..at + term.len()].fill("");
+            }
+        }
+    }
+    has_phrase(&left, CLAIMS)
+}
+
+/// A link or email: `@`, `.com`, a link word, or a word ending in a domain ending after a part
+/// that holds a letter or digit ("example.us", not "1998.Usually" or "(.us)", Hermes L-2684).
 fn link(lower: &str, words: &[&str]) -> bool {
     let domain = |token: &str| {
         let parts: Vec<&str> = token.split('.').collect();
         parts.windows(2).any(|p| {
             let end = p[1].trim_end_matches(|c: char| !c.is_alphanumeric());
-            !p[0].is_empty() && DOMAIN_ENDS.contains(&end)
+            p[0].contains(char::is_alphanumeric) && DOMAIN_ENDS.contains(&end)
         })
     };
     lower.contains('@')
@@ -221,7 +287,7 @@ pub fn screen(line: &str, no_license: bool) -> Result<(), AboutUsRefusal> {
         return Err(AboutUsRefusal::Contact);
     }
     let restricted = restricted_match(&visible_text(line)).is_some();
-    if lower.contains("#1") || has_phrase(&words, CLAIMS) || restricted {
+    if lower.contains("#1") || claims(&words) || restricted {
         return Err(AboutUsRefusal::Claim);
     }
     if no_license && claims_license(&words) {

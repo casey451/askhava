@@ -413,3 +413,58 @@ fn every_listed_word_is_folded() {
         assert_eq!(fold(word), *word, "{word} is not folded");
     }
 }
+
+/// The hit of the job card `text`, whose name guard knows `name` and whose source is `words`.
+fn card_hit(text: &str, words: &str, name: &str) -> Option<CheckHit> {
+    let words = scrubbed(words);
+    let names = [name.to_owned()];
+    let sources = WriteSources {
+        words: &words,
+        answers: &[],
+        photo_notes: &[],
+        business_names: &names,
+    };
+    accept_document(Document::JobCard, text, &sources).hit()
+}
+
+/// TD-AI-08 (AI-019, L-2584, L-2585): a name is found at every start, overlapping ones too, and is
+/// read as written: its star is no wildcard.
+#[test]
+fn a_business_name_is_found_as_written() {
+    let hit = Some(CheckHit::BusinessName);
+    assert_eq!(card_hit("xbo bo bo came", "xbo bo bo came", "bo bo"), hit);
+    assert_eq!(card_hit("xbo box came", "xbo box came", "bo bo"), None);
+    assert_eq!(card_hit("star* came", "star* came", "Star*"), hit);
+    for name in ["Star*", "*"] {
+        assert_eq!(
+            card_hit("the starter broke", "the starter broke", name),
+            None
+        );
+    }
+}
+
+/// TD-AI-08 (AI-019, L-2595): a number is compared whole, so part of hers is not hers; the same
+/// amount with or without its thousands comma is.
+#[test]
+fn part_of_a_number_is_not_her_number() {
+    let said = "the roof is 1,500 square feet and 3.5 stories, in 2 parts";
+    for text in [
+        "the roof is 500 square feet",
+        "the roof is 1 square feet",
+        "the roof is 5 stories",
+        "the roof is 3,500 square feet",
+    ] {
+        assert_eq!(
+            card_hit(text, said, "x"),
+            Some(CheckHit::AddedFact),
+            "{text}"
+        );
+    }
+    for text in [
+        "the roof is 1,500 square feet",
+        "the roof is 1500 square feet, 3.5 stories.",
+        "the roof is in 2 parts, 3.5 stories",
+    ] {
+        assert_eq!(card_hit(text, said, "x"), None, "{text}");
+    }
+}

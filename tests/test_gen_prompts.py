@@ -96,6 +96,17 @@ def test_render_empty_lists_use_note() -> None:
     assert "areas: none" in text
 
 
+def test_a_file_with_a_folder_says_where_new_code_goes() -> None:
+    """D-7627: the folder beside an owned file is shown as room to grow, not as a file to change."""
+    order = "app/intake/src/order"
+    text = gp.owned_block([f"{order}.rs", f"{order}/", "tests/x.rs"])
+    assert text.startswith(f"- `{order}.rs`\n- `tests/x.rs`\n- You also own `{order}/`: change the files already there")
+    assert f"`{order}.rs` may not pass {gp.CEILINGS[order + '.rs']} lines" in text
+    assert "do not count toward the file budget" in text
+    assert "`app/x/src/y.rs` may not pass 800 lines" in gp.owned_block(["app/x/src/y.rs", "app/x/src/y/"])
+    assert gp.owned_block(["app/x/"]) == "- `app/x/`"
+
+
 def test_template_wording_rules() -> None:
     lowered = TEMPLATE_TEXT.lower()
     assert "introduction fee by job size" in lowered

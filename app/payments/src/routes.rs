@@ -72,7 +72,7 @@ use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
 use crate::disputes::{DISPUTE_EARLY_ALERT, record_dispute};
-use crate::ledger::{EntryKind, LedgerEntry, LedgerError, NewEntry, ledger_append};
+use crate::ledger::{EntryKind, LedgerEntry, LedgerError, NewEntry, dispute_key, ledger_append};
 use crate::models::{DisputeOpened, MoneyEventError};
 use crate::refund_stripe::{RefundState, RefundStripe};
 use crate::refunds::{FRAUD_WARNING_ALERT, refund_canceled, refund_failed, refund_succeeded};
@@ -658,7 +658,7 @@ async fn dispute_won(conn: &mut PgConnection, dispute: &str) -> Result<(), OpsOr
     .fetch_one(&mut *conn)
     .await?;
     if let Some(cents) = row.countering {
-        let key = format!("countering-return.{dispute}");
+        let key = dispute_key("countering-return", dispute);
         let entry = LedgerEntry::new(NewEntry {
             kind: EntryKind::CounteringFeeReturn,
             business: Some(row.business_id),
@@ -669,7 +669,7 @@ async fn dispute_won(conn: &mut PgConnection, dispute: &str) -> Result<(), OpsOr
         })?;
         ledger_append(conn, &entry).await?;
     }
-    let key = format!("dispute-reversal.{dispute}");
+    let key = dispute_key("dispute-reversal", dispute);
     let (business, job) = (row.business_id, row.job_id);
     let entry = LedgerEntry::dispute_reversal(business, job, row.amount_cents, dispute, &key)?;
     ledger_append(conn, &entry).await?;

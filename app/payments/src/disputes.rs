@@ -32,7 +32,7 @@ use serde_json::{Value, json};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
 
-use crate::ledger::{EntryKind, LedgerEntry, LedgerError, NewEntry, ledger_append};
+use crate::ledger::{EntryKind, LedgerEntry, LedgerError, NewEntry, dispute_key, ledger_append};
 use crate::models::{DisputeOpened, DisputeView, EvidencePack, MoneyEventError, OwnerSubmission};
 
 /// FEE-027, FEE-050: Stripe's dispute fee, recorded with the disputed amount, and the countering
@@ -110,7 +110,7 @@ pub async fn record_dispute(
     let Some(id) = inserted else {
         return Ok(false);
     };
-    let key = format!("dispute.{}", opened.dispute);
+    let key = dispute_key("dispute", opened.dispute);
     let entry = LedgerEntry::new(NewEntry {
         kind: EntryKind::Dispute,
         business: Some(business),
@@ -383,7 +383,7 @@ async fn submitted(
     let Some(row) = row else {
         return Ok(false);
     };
-    let key = format!("countering.{dispute}");
+    let key = dispute_key("countering", dispute);
     let entry = LedgerEntry::new(NewEntry {
         kind: EntryKind::CounteringFee,
         business: Some(row.business_id),

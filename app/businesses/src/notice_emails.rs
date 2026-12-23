@@ -32,7 +32,6 @@ use laftly_messaging::api::{
     EmailError, EmailSent, EmailTo, Language, queue_account_email_in, send_email,
 };
 use secrecy::{ExposeSecret, SecretString};
-use serde_json::Value;
 use sqlx::{Connection, PgConnection, PgPool, types::Uuid};
 
 use crate::account_emails::{AccountMailer, NO_ACCOUNT_SENDER};
@@ -693,7 +692,8 @@ fn license(task: &Claimed, spanish: bool) -> Result<[String; 2], HandlerError> {
     let dropped = task.payload["dropped_classes"]
         .as_array()
         .ok_or(MALFORMED)?;
-    let dropped: Vec<&str> = dropped.iter().filter_map(Value::as_str).collect();
+    let dropped = dropped.iter().map(|class| class.as_str().ok_or(MALFORMED));
+    let dropped = dropped.collect::<Result<Vec<&str>, HandlerError>>()?;
     let change = Reapplied {
         removed: pairs("removed")?,
         offered: pairs("offered")?,
@@ -837,5 +837,33 @@ async fn send<E: EmailAdapter + Send + Sync, P: NoticeParts>(
         | Err(EmailError::Refused | EmailError::RecipientKind) => Ok(Ran::Done),
         Ok(EmailSent::Waiting(until)) => Ok(Ran::WaitUntil(until)),
         Err(_) => Err(FAILED),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    //! L-2836: a license-change task naming a class of the wrong type is refused, never sent short.
+
+    use laftly_core::api::Claimed;
+    use serde_json::{Value, json};
+
+    use super::{LICENSE_CHANGE_KIND, license};
+
+    fn words(dropped: Value) -> bool {
+        let payload =
+            json!({"removed": [], "offered": [], "paused": false, "dropped_classes": dropped});
+        let task = Claimed {
+            id: 1,
+            kind: LICENSE_CHANGE_KIND.to_owned(),
+            payload,
+            attempts: 1,
+        };
+        license(&task, false).is_ok()
+    }
+
+    #[test]
+    fn every_dropped_class_must_be_a_word() {
+        assert!(words(json!([])) && words(json!(["R-37"])));
+        assert!(!words(json!(["R-37", 11])) && !words(json!([null])));
     }
 }

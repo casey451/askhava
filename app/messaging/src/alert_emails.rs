@@ -444,15 +444,13 @@ async fn run_hourly_checks(
     schedule_hourly_checks(&mut conn, now)
         .await
         .map_err(|_| FAILED)?;
-    check_webhook_silence(&mut conn, now)
-        .await
-        .map_err(|_| FAILED)?;
-    if let Some(limits) = limits {
-        check_email_use(&mut conn, limits, now)
-            .await
-            .map_err(|_| FAILED)?;
-    }
-    Ok(())
+    // Each check runs whatever the other did (L-2066).
+    let silence = check_webhook_silence(&mut conn, now).await.map(drop);
+    let used = match limits {
+        Some(limits) => check_email_use(&mut conn, limits, now).await.map(drop),
+        None => Ok(()),
+    };
+    silence.map_err(|_| FAILED).and(used.map_err(|_| FAILED))
 }
 
 /// L-2067: acquire only for the database operation. Never hold a checkout across alert delivery.

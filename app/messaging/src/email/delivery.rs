@@ -15,6 +15,7 @@ use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool, Postgres, pool::PoolConnection};
 
+use super::webhooks::MAX_PROVIDER_ID;
 use super::{DailyLimit, FROM, Rendered, day_start, email_key, next_reset, reply_to};
 use crate::models::{self, EmailError};
 use crate::update_emails::{DATA_REQUEST_TEMPLATE, is_update_email};
@@ -135,6 +136,7 @@ async fn provider_answer(
 ) -> Result<EmailSent, EmailError> {
     let status = match answer {
         Ok(provider_id) => {
+            let provider_id = storable_id(id, provider_id);
             models::mark_email_sent(db, id, &provider_id, now).await?;
             return Ok(EmailSent::Sent(provider_id));
         }
@@ -177,6 +179,19 @@ async fn provider_answer(
             Err(EmailError::Provider)
         }
     }
+}
+
+/// The provider's email ID as `messaging.email_outbox` can store it. The email went out, so an
+/// empty or overlong ID must not leave the row unsettled to be sent again: `unreadable.<row ID>`
+/// stands in and the fault is logged by row ID alone. No provider event names a stand-in, so the
+/// row reads as sent with no word of delivery (SEC-018, PRIV-016, Hermes L-2204).
+fn storable_id(row: Uuid, provider_id: String) -> String {
+    let length = provider_id.chars().count();
+    if (1..=MAX_PROVIDER_ID).contains(&length) && !provider_id.contains('\0') {
+        return provider_id;
+    }
+    tracing::error!(email = %row, length, "the email provider's ID can't be stored");
+    format!("unreadable.{row}")
 }
 
 /// The stored kind a send destination must match.
