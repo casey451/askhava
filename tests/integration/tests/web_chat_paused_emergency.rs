@@ -203,6 +203,33 @@ async fn a_paused_line_raises_one_alert_and_the_banner(pool: sqlx::PgPool) {
     assert_eq!(outbox(&mut db).await, 0);
 }
 
+/// TD-INT-67 (INT-004, D-7628): "huele a gas" while the line is paused: the page's words and the
+/// follow-up are both Spanish.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_short_spanish_match_on_a_paused_line_is_answered_in_spanish(pool: sqlx::PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    let _ = verified(&mut db, 45).await;
+    suspend(&mut db).await;
+    let msg = said(0x4505, "huele a gas", 5);
+    let answer = chat_message(&mut db, &secret(), &key(45), &msg, ON)
+        .await
+        .expect("chat");
+    let body = render(SAFETY_TEMPLATE, Language::Es, false, &[])
+        .expect("render")
+        .body;
+    let ChatAnswer::Page(replies) = answer else {
+        panic!("a page answer")
+    };
+    assert!(replies.iter().any(|r| r.body == body), "{replies:?}");
+    let asked: String =
+        sqlx::query_scalar("SELECT payload->>'language' FROM core.task WHERE kind = $1")
+            .bind(PAUSED_SAFETY_KIND)
+            .fetch_one(&mut *db)
+            .await
+            .expect("task");
+    assert_eq!(asked, "es");
+}
+
 /// TXT-024: an open line, or a paused line and no 911-list match, changes nothing.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_open_line_or_no_match_raises_nothing(pool: sqlx::PgPool) {

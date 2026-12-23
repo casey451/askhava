@@ -383,6 +383,53 @@ async fn td_txt_33_switched_off_an_emergency_alerts_once_and_texts_nothing(pool:
     assert_eq!(count(&pool, tasks).await, 2);
 }
 
+/// TD-INT-67 (INT-004, D-7628): the follow-up to a text on a paused line is in the match's language.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_67_a_short_spanish_text_on_a_paused_line_asks_for_spanish(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    contact(&mut db, HOME, None).await;
+    switch_off(&mut db, Audience::Homeowner, (CASEY, at()))
+        .await
+        .expect("off");
+    let hooks = hooks(&pool);
+    assert_eq!(text(&hooks, 1, HOME, "huele a gas").await, StatusCode::OK);
+    let asked: Vec<String> =
+        sqlx::query_scalar("SELECT payload->>'language' FROM core.task WHERE kind = $1")
+            .bind(PAUSED_SAFETY_KIND)
+            .fetch_all(&pool)
+            .await
+            .expect("tasks");
+    assert_eq!(asked, ["es"]);
+}
+
+/// TD-INT-67 (INT-004, D-7628): an English match in an open Spanish request asks for Spanish too.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_67_a_paused_line_follows_the_open_requests_language(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    contact(&mut db, HOME, None).await;
+    let hooks = hooks(&pool);
+    assert_eq!(
+        text(&hooks, 1, HOME, "Necesito un plomero").await,
+        StatusCode::OK
+    );
+    let set = sqlx::query("UPDATE intake.conversation SET language = 'es'")
+        .execute(&pool)
+        .await
+        .expect("spanish");
+    assert_eq!(set.rows_affected(), 1);
+    switch_off(&mut db, Audience::Homeowner, (CASEY, at()))
+        .await
+        .expect("off");
+    assert_eq!(text(&hooks, 2, HOME, GAS).await, StatusCode::OK);
+    let asked: String =
+        sqlx::query_scalar("SELECT payload->>'language' FROM core.task WHERE kind = $1")
+            .bind(PAUSED_SAFETY_KIND)
+            .fetch_one(&pool)
+            .await
+            .expect("task");
+    assert_eq!(asked, "es");
+}
+
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_33_a_restore_keeps_texting_off_and_only_casey_clears_the_banner(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");

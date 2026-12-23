@@ -16,6 +16,8 @@
 use jiff::{SignedDuration, Timestamp};
 use laftly_messaging::api::Language;
 
+use crate::safety_text::safety_language;
+
 /// The CON-031 consent text's template ID (`messaging` templates).
 pub const CONSENT_TEMPLATE: &str = "consent";
 /// The consent text with CALL-022's recorded-call sentence, used only while the safety voice call
@@ -111,7 +113,11 @@ pub fn plan(consent_sent: bool, msg: &Inbound<'_>, settings: Settings) -> Plan {
     let wanted = wanted_language(msg.words, msg.ai_spanish);
     let mut texts = Vec::with_capacity(2);
     if msg.emergency {
-        texts.push(Send::Safety(wanted));
+        texts.push(Send::Safety(safety_language(
+            msg.words,
+            msg.ai_spanish,
+            None,
+        )));
     }
     texts.push(Send::Consent {
         template: consent_template(settings.safety_call_on),

@@ -62,6 +62,7 @@ use crate::rules::{
     Send, Settings, Then, consent_language, language_code, language_from_code, plan,
     wanted_language,
 };
+use crate::safety_text::{keep_page_language, safety_language, stored_language};
 
 /// The INT-037 question to a smoke or CO alarm said only to beep.
 pub const BEEP_TEMPLATE: &str = "beep_question";
@@ -688,11 +689,9 @@ async fn screen(
     step: &Step<'_, '_>,
     id: Uuid,
 ) -> Result<(Screened, Vec<Said>), IntakeError> {
-    let msg = step.msg;
-    let wanted = wanted_language(msg.inbound.words, msg.inbound.ai_spanish);
     let mut said = Vec::new();
     let screened = match step.check {
-        Check::Match(hazard) => match_reply(tx, step, (id, wanted), hazard, &mut said).await?,
+        Check::Match(hazard) => match_reply(tx, step, id, hazard, &mut said).await?,
         Check::BeepQuestion => {
             let row = models::conversation(tx, id)
                 .await?
@@ -727,8 +726,7 @@ async fn clear_reply(
     if !alarm {
         return Ok(Screened::Clear);
     }
-    let wanted = wanted_language(msg.inbound.words, msg.inbound.ai_spanish);
-    match_reply(tx, step, (id, wanted), Hazard::CoAlarm, said).await
+    match_reply(tx, step, id, Hazard::CoAlarm, said).await
 }
 
 /// A 911-list match in a reply (INT-004, INT-005, D-982): the INT-004 warning goes once per hold,
@@ -741,7 +739,7 @@ async fn clear_reply(
 async fn match_reply(
     tx: &mut PgConnection,
     step: &Step<'_, '_>,
-    (id, language): (Uuid, Language),
+    id: Uuid,
     hazard: Hazard,
     said: &mut Vec<Said>,
 ) -> Result<Screened, IntakeError> {
@@ -755,6 +753,12 @@ async fn match_reply(
         Out::Text => warning(tx, id, step.safety).await?,
     };
     if warned != Warned::None {
+        let msg = &step.msg.inbound;
+        let stored = stored_language(tx, id).await?;
+        let language = safety_language(msg.words, msg.ai_spanish, stored);
+        if warned == Warned::Page {
+            keep_page_language(tx, id, language, step.msg.received_at).await?;
+        }
         said.push(say(tx, step, id, (SAFETY_TEMPLATE, language), &[]).await?);
     }
     record_match(tx, step, id, hazard, warned).await
@@ -812,7 +816,7 @@ pub async fn screen_for_page(
     };
     let (screened, said) = screen(&mut tx, &step, conversation).await?;
     if matches!(step.check, Check::Match(_)) {
-        paused_page_emergency(&mut tx, msg, settings).await?;
+        paused_page_emergency(&mut tx, conversation, msg, settings).await?;
     }
     tx.commit().await.map_err(|_| IntakeError::Database)?;
     Ok(PageScreened {
@@ -833,6 +837,7 @@ pub async fn screen_for_page(
 /// open line changes nothing.
 async fn paused_page_emergency(
     tx: &mut PgConnection,
+    conversation: Uuid,
     msg: &TextIn<'_>,
     settings: Settings,
 ) -> Result<(), IntakeError> {
@@ -865,7 +870,8 @@ async fn paused_page_emergency(
             .await
             .map_err(alert)?;
     }
-    let language = wanted_language(words, None);
+    let stored = stored_language(tx, conversation).await?;
+    let language = safety_language(words, None, stored);
     queue_paused_safety(tx, pair, language, msg.received_at)
         .await
         .map_err(|_| IntakeError::Database)?;
