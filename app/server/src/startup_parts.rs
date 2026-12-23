@@ -1,7 +1,7 @@
 //! What `main` and `worker` build from the settings before they serve: keys, vault and webhook parts.
 //!
 //! An error names a key, never its value.
-//! Requirements: PRIV-002, PRIV-024, SEC-001, SEC-016.
+//! Requirements: PICK-046, PRIV-002, PRIV-024, SEC-014, SEC-016, SEC-040.
 
 use std::io;
 use std::sync::Arc;
@@ -96,8 +96,8 @@ fn checked_postal(line: &str) -> io::Result<laftly_messaging::api::PostalAddress
 }
 
 /// The version of the published homeowner Terms (`core::api::homeowner_terms`, TERMS-016).
-/// `pub(crate)` so this file's own tests still find it when
-/// `tests/integration/tests/task_registry.rs` compiles the file in place (T327).
+/// `pub(crate)` so `tests.rs` still finds it when
+/// `tests/integration/tests/task_registry.rs` compiles `lib.rs` in place (T327).
 pub(crate) fn terms_version() -> String {
     laftly_core::api::homeowner_terms().0.to_owned()
 }

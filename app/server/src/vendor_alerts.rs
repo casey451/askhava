@@ -3,7 +3,7 @@
 //!
 //! OPS-004 alerts Casey when "Stripe or webhook errors last over 30 minutes". Two parts:
 //!
-//! - [`layer`], on the merged `/webhooks` routers (`lib.rs` `webhook_routes`), writes one `ops`
+//! - [`layer`], on the merged `/webhooks` routers (`router.rs` `webhook_routes`), writes one `ops`
 //!   audit row [`WEBHOOK_ERROR_ACTION`] (the route's code name as subject kind, a fresh UUID as
 //!   subject, no body, no sender) for each 5xx answer, and one [`WEBHOOK_OK_ACTION`] row for a
 //!   route's first 2xx in each 5-minute window through `ops::api::audit_once` (subject ID from the

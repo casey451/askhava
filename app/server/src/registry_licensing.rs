@@ -1,6 +1,6 @@
 //! The worker's licensing handlers: the daily state and city lists and what follows from them.
 //!
-//! Requirements: LIC-010.
+//! Requirements: BIZ-042, BIZ-050, LIC-007, LIC-008, LIC-039.
 
 use std::io;
 use std::sync::Arc;

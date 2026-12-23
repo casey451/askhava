@@ -1,6 +1,6 @@
 //! Backup, restore and the Stripe webhook replay: the worker's handlers and `server replay`.
 //!
-//! Requirements: FEE-014, OPS-013, OPS-018, OPS-019.
+//! Requirements: OPS-013, OPS-018, OPS-019, PRIV-024, PRIV-029.
 
 use std::io;
 use std::sync::Arc;

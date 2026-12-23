@@ -80,22 +80,29 @@ pub mod voice_status;
 pub mod watch_checks;
 pub mod webhook_refusals;
 
-pub use env_pairs::env_pairs;
-pub use registry::{register_handlers, worker_registry};
-pub use registry_emails::{data_link_postal, email_drain_ready, set_update_footer_from};
-pub use registry_notices::{PickWaiver, notice_directory, notice_may_text, pick_email};
-pub use registry_purges::alert_if_last;
-pub use registry_recovery::replay_drill;
+/// The public names of the files below, at the crate root where `main` and `worker` look.
+#[allow(
+    unused_imports,
+    reason = "integration tests compile this file in place as a private module, and none uses every name"
+)]
+pub use self::{
+    env_pairs::env_pairs,
+    registry::{register_handlers, worker_registry},
+    registry_emails::{data_link_postal, email_drain_ready, set_update_footer_from},
+    registry_notices::{PickWaiver, notice_directory, notice_may_text, pick_email},
+    registry_purges::alert_if_last,
+    registry_recovery::replay_drill,
+    registry_texts::{business_number, homeowner_number},
+    router::{Hooks, RouterParts, build_router, build_router_with_clock},
+    startup_parts::{
+        check_index_keys, confirm_settings, job_text_keys, pick_code_keys, quote_page_keys,
+        voice_hooks, webhooks, webhooks_with_clock,
+    },
+};
 use registry_recovery::stripe_client;
-pub use registry_texts::{business_number, homeowner_number};
 use request_timeout::RequestTimeout;
-pub use router::{Hooks, RouterParts, build_router, build_router_with_clock};
 use startup_parts::ID_SECRET;
 pub(crate) use startup_parts::vault_from;
-pub use startup_parts::{
-    check_index_keys, confirm_settings, job_text_keys, pick_code_keys, quote_page_keys,
-    voice_hooks, webhooks, webhooks_with_clock,
-};
 use static_files::StaticRoot;
 
 /// Installs rustls' aws-lc-rs provider as the process default, so sqlx and

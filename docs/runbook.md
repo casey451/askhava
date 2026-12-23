@@ -146,12 +146,13 @@ export key (PRIV-024).
    `/healthz`, then start the worker.
 10. Opt-out check before ending the pause: `server replay` rebuilds only from
     Twilio's sent log and Stripe's charges
-    (`app/server/src/registry_recovery.rs:55`), never opt-outs (OPS-015, `docs/spec/ops-recovery.md:19`; CON-035). Read
-    Twilio's inbound log from the backup time to now for opt-out words
-    (CON-008 to CON-011), and the email and web opt-outs received in the
-    same window (the email provider's inbound log, the help-page messages),
-    and check each number against the suppression list. Record any missing
-    one with `/owner/opt-out` before texting resumes.
+    (`app/server/src/registry_recovery.rs:55`), never opt-outs (OPS-015,
+    `docs/spec/ops-recovery.md:19`; CON-035). Read Twilio's inbound log from
+    the backup time to now for opt-out words (CON-008 to CON-011), and the
+    email and web opt-outs received in the same window (the email provider's
+    inbound log, the help-page messages), and check each number against the
+    suppression list. Record any missing one with `/owner/opt-out` before
+    texting resumes.
 11. If step 6 put v1 back: redo the rotation (section 9, steps 2 to 5),
     then drop v1.
 12. Read the replay's list for Casey (OPS-019), then end the pauses. Record

@@ -2,7 +2,7 @@
 //!
 //! [`build_router`] keeps the security headers as its outermost layer (SEC-012); a new route is
 //! merged here or in the page group it belongs to (D-481).
-//! Requirements: SEC-012, SEC-029, SEC-034.
+//! Requirements: SEC-012, SEC-016, SEC-029, SEC-035, SEC-039.
 
 use std::sync::Arc;
 
