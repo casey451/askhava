@@ -37,8 +37,10 @@ async function arizonaDay(control: Control): Promise<string> {
 function seedHvacBusinesses(day: string): void {
   rows(`UPDATE businesses.business SET status = 'removed', status_changed_at = now()
     WHERE status <> 'removed' AND id IN (SELECT business_id FROM businesses.business_name WHERE business_name LIKE 'Sample E2E Cooling %')`);
+  // D-6981: the daily list run may insert the same (source, list_date) first; the seed then yields to it.
   rows(`INSERT INTO licensing.list_import (source, list_date, rows_recorded, rows_skipped)
-    SELECT 'roc', '${day}'::date, 0, 0 WHERE NOT EXISTS (SELECT 1 FROM licensing.list_import WHERE source = 'roc')`);
+    SELECT 'roc', '${day}'::date, 0, 0 WHERE NOT EXISTS (SELECT 1 FROM licensing.list_import WHERE source = 'roc')
+    ON CONFLICT (source, list_date) DO NOTHING`);
   for (const n of [1, 2]) {
     const license = `ROC${String(100_000 + Math.floor(Math.random() * 899_999))}`;
     rows(`WITH b AS (INSERT INTO businesses.business (id, status, after_hours, created_at, status_changed_at)
