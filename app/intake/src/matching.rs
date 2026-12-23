@@ -35,7 +35,7 @@ const NEAR_WORDS: usize = 4;
 pub(crate) struct Rule {
     pub(crate) trade: &'static str,
     pub(crate) job_type: Option<&'static str>,
-    words: &'static [&'static str],
+    pub(crate) words: &'static [&'static str],
     boundary: bool,
     near: &'static [&'static str],
 }

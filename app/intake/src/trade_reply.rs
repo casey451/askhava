@@ -125,10 +125,16 @@ fn turned_down(before: &[&str], verbs: &[&str], after_no: &[&str]) -> bool {
     let head = &before[..before.len() - skipped];
     let negated = |list: &[&str], no: bool| {
         list.iter()
-            .filter_map(|verb| before_verb(head, verb))
-            .any(|word| NEGATIONS.contains(&word) || (no && word == "no"))
+            .filter_map(|verb| before_verb(head, verb).map(|word| (*verb, word)))
+            .filter(|(verb, word)| !amazed(verb, word))
+            .any(|(_, word)| NEGATIONS.contains(&word) || (no && word == "no"))
     };
     negated(verbs, false) || negated(after_no, true)
+}
+
+/// "I can't believe it's the plumbing" is surprise, not a denial.
+fn amazed(verb: &str, word: &str) -> bool {
+    verb.starts_with("believe") && matches!(word, "cant" | "cannot")
 }
 
 /// The word before `verb` when `head` ends in it, less [`ADVERBS`] between.
@@ -145,20 +151,30 @@ fn refuses(said: &[Said], naming: Naming) -> bool {
     word.denied || (naming.own_name && word.unwanted)
 }
 
+/// Whether a wish at `naming` is about what happens to it ("I don't want the roof to get worse"): it
+/// chooses nothing and refuses nothing.
+fn about_what_happens(said: &[Said], naming: Naming) -> bool {
+    let next = said.get(naming.at + 1);
+    !said[naming.at].denied && next.is_some_and(|w| w.word == "to")
+}
+
 /// Where the reply names `trade`: each non-generic word of its label, and the first word of each
-/// keyword phrase of the trade (longest phrase first).
+/// keyword phrase of the trade (longest phrase first). A trade's own name counts at every place
+/// ("I don't need a plumber tomorrow, I need a plumber today").
 fn namings(words: &[&str], trade: &str) -> Vec<Naming> {
     let text = words.join(" ");
     let padded = format!(" {text} ");
     let mut found = at_words(words, |w| names_trade(w, trade));
     let hits = rule_hits(&text).into_iter();
-    found.extend(hits.filter(|(_, r)| r.trade == trade).map(|(at, r)| {
-        let at = padded[..at].matches(' ').count();
-        Naming {
-            at,
+    for (at, r) in hits.filter(|(_, r)| r.trade == trade) {
+        found.push(Naming {
+            at: padded[..at].matches(' ').count(),
             own_name: r.job_type.is_none(),
+        });
+        if r.job_type.is_none() {
+            found.extend(at_words(words, |w| r.words.contains(&w)));
         }
-    }));
+    }
     found
 }
 
@@ -209,7 +225,8 @@ pub(crate) fn refused(options: &[String], reply: &str) -> Vec<String> {
         for (_, names) in others {
             found.extend(at_words(&words, |w| names.contains(&w)));
         }
-        !found.is_empty() && found.iter().all(|n| refuses(&said, *n))
+        let refusal = |n: &Naming| refuses(&said, *n) && !about_what_happens(&said, *n);
+        !found.is_empty() && found.iter().all(refusal)
     };
     options.iter().filter(only_refused).cloned().collect()
 }

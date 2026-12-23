@@ -390,12 +390,20 @@ fn td_int_22_what_is_no_refusal() {
         "I don't want it leaking anymore",
         "can't find a plumber",
         "I don't want the roof, plumbing",
+        "I don't need a plumber tomorrow, I need a plumber today",
+        "I can't believe it's the plumbing",
     ] {
         let (refused, read) = heard(reply);
         assert!(!refused.contains(&"plumbing_repair".to_owned()), "{reply}");
         assert_eq!(read, trade("plumbing_repair"), "{reply}");
     }
-    for reply in ["no sé", "no, quiero plomero", "plomería", "quiero plomero"] {
+    for reply in [
+        "no sé",
+        "no, quiero plomero",
+        "plomería",
+        "quiero plomero",
+        "I don't want the roof to get worse",
+    ] {
         assert!(heard(reply).0.is_empty(), "{reply}");
     }
 }
