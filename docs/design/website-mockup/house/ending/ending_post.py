@@ -1,25 +1,28 @@
-"""Flat finishing for the ending: the pan off the home, the dust, the settle, wood to evergreen, the word and the slogan.
+"""Flat finishing for the ending: the pan off the home, the dust, the settle, the letters "aftly", the slogan.
 
   python3 ending_post.py --src rough  --size 960x640  --lang en   --home wip/home_last.png --out wip/c_en
   python3 ending_post.py --src frames --size 1200x800 --lang es   --home <last frame of 12_finale> --out final/c_es
-  --lang none  = mark only, no word, no slogan (text-free master: a page can set real text over it)
-  --mode site  = mark only, held 1.2 s, then the same pan back to the home (the page's version)
+  --lang none  = the word, no slogan          --mode site = the word, held 1.2 s, then the same pan back to the home (the page's version)
+  --l wood|ink|green  = what the L is in the last frame (default wood)
 
-Reads e_NNNN.png (RGBA, shadow in alpha) from --src; missing frames use the nearest one (the rough has every 2nd).
-Writes PNG frames f_NNNN.png to --out; encode with ffmpeg (see STORYBOARD.md, drawing plan).
-Frame numbers are the ending's own, 30 a second: see ending.py. After 129:
- 129-140 the wooden mark, held still             140-156 the wood takes the logo's evergreen
- 146-168 the mark rises to its place in the logo 160-174 the word Laftly
- 168-184 the slogan                              184 = the still that holds (identical to the vector logo)"""
+Reads e_NNNN.png (RGBA, shadow in alpha) and e_NNNN_page.png from --src; missing frames use the nearest one (the rough has every 2nd).
+Writes PNG frames f_NNNN.png to --out. Frame numbers are the ending's own, 30 a second: see ending.py. After 124:
+ 124-139 the wooden L, alone and still            139-167 a, f, t, l, y are set down, left to right
+ 160-165 the five close up to the L, a small settle
+ 164-180 the slogan                               180 = the still that holds"""
 import sys, os, re, io, argparse
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAGE = np.array((0xF7, 0xF5, 0xF0), np.float32)
 GREEN, INK = '#245849', '#1E2926'
-LAND_U, LAND_B, CLOSED, LAST, END = 26, 58, 112, 129, 184
-C0, C1, M0, M1, W0, W1, S0, S1 = 140, 156, 146, 168, 160, 174, 168, 184     # colour, move, word, slogan
-FW_M = (1 / 0.672) * 0.9 * 1.5                 # metres across the 3:2 frame (ending.py)
+LAND_U, LAND_B, CLOSED, LAST, END = 26, 56, 106, 124, 180
+A0, A_STEP, A_LEN = 139, 4, 12              # "aftly": first letter starts, frames between letters, frames each takes to come down
+N0, N1 = 160, 165                           # the five letters close up to the L
+S0, S1 = 164, 180                           # the slogan
+WORD_W, CAP_Y, WORD_CX = 0.64, 0.45, (6.9 + 262.4) / 2      # the same layout as ending.py
+SHADOW = 0.14                               # the faint contact shadow the flat letters keep, so they sit on the same table as the wood
+L_END = 'wood'                              # 'wood' = the L stays timber to the last frame; 'ink' or 'green' = it turns into the flat letter (frames 166-178)
 SLOGAN = {'en': 'Good work starts with a good fit.', 'es': 'El buen trabajo empieza cuando todo encaja.'}
 STACKED = os.path.join(HERE, '..', 'logo', 'svg', 'laftly-logo-stacked-color.svg')
 SERIF_WOFF = os.path.join(HERE, '..', 'site3', 'assets', 'fonts', 'newsreader.woff2')
@@ -43,30 +46,58 @@ def svg_png(svg, w, h):
     return Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode(), output_width=w, output_height=h))).convert('RGBA')
 
 
+def letters():
+    """The wordmark's own outlines, one path per letter, from the logo file. Units: baseline 0, cap height 70, y down."""
+    src = open(STACKED).read()
+    d = re.findall(r'<path fill="#1E2926"[^>]*d="([^"]+)"', src)[0]
+    sub = re.findall(r'M[^M]*', d)
+    pick = lambda *heads: ''.join(x for x in sub if x.startswith(heads))
+    return {'L': pick('M6.9 0V-70'), 'a': pick('M75.9 1.2', 'M79.1 -9.2'), 'f': pick('M116.3 0'), 't': pick('M170.3 0'), 'l': pick('M187.4 0'), 'y': pick('M217 22')}
+
+
 class Art:
     def __init__(s, W, H, lang):
         s.W, s.H = W, H
-        src = open(STACKED).read()
-        d = re.search(r'<path fill="#245849"[^>]*d="([^"]+)"', src).group(1)
-        u = W / (FW_M * 446.0)                                     # pixels per unit of the mark's own drawing
-        s.big = svg_png('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d"><path fill="%s" transform="translate(%f %f) scale(%f) translate(-223 -199.5)" d="%s"/></svg>'
-                        % (W, H, GREEN, W / 2, H / 2, u, d), W, H)
-        hl = round(0.52 * H); k = hl / 242.0; wl = round(255.5 * k)
-        s.x0, s.y0 = (W - wl) // 2, round((0.125 if lang in SLOGAN else 0.2) * H)
-        logo = np.asarray(svg_png(src, wl, hl)).copy()
-        logo[:round(134 * k)] = 0                                  # keep the word only; the mark is the wood
-        s.word = Image.fromarray(logo)
-        s.sf = 0.30075 * k / u
-        s.cx, s.cy = s.x0 + (60.68 + 223 * 0.30075) * k, s.y0 + 199.5 * 0.30075 * k
+        s.u = u = WORD_W * W / 255.5                               # pixels per unit of the wordmark
+        s.ax, s.yb = W / 2 - WORD_CX * u, CAP_Y * H + 35 * u       # where the wordmark's origin and baseline fall
+        G = letters()
+        one = lambda d, fill: svg_png('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d"><path fill="%s" transform="translate(%f %f) scale(%f)" d="%s"/></svg>'
+                                      % (W, H, fill, s.ax, s.yb, u, d), W, H)
+        s.L = {'ink': one(G['L'], INK), 'green': one(G['L'], GREEN)}
+        s.glyph = []
+        for ch in 'aftly':
+            im = one(G[ch], INK); bb = im.getbbox()
+            s.glyph.append((im, ((bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2)))
         s.slogan = None
         if lang in SLOGAN:
-            t = SLOGAN[lang]; px = round(0.062 * H)
-            im = Image.new('RGBA', (W, round(0.12 * H)), (0, 0, 0, 0)); dr = ImageDraw.Draw(im)
+            t = SLOGAN[lang]; px = round(0.066 * H)
+            im = Image.new('RGBA', (W, round(0.13 * H)), (0, 0, 0, 0)); dr = ImageDraw.Draw(im)
             f = serif(px); tw = dr.textlength(t, font=f)
-            if tw > 0.7 * W:                                        # the Spanish line is longer: same measure, smaller letters
-                f = serif(round(px * 0.7 * W / tw)); tw = dr.textlength(t, font=f)
+            if tw > 0.72 * W:                                       # the Spanish line is longer: same measure, smaller letters
+                f = serif(round(px * 0.72 * W / tw)); tw = dr.textlength(t, font=f)
             dr.text(((W - tw) / 2, 0.012 * H), t, font=f, fill=INK)
-            s.slogan = im; s.sy = s.y0 + hl + round(0.05 * H)
+            s.slogan = im; s.sy = round(s.yb + 22 * u + 0.055 * H)
+
+
+def set_down(img, art, f, W, H):
+    """"aftly": each letter is lowered onto the page from above, left to right, the way the timbers were: seen from straight above that
+    is a letter a little too large whose shadow runs in under it. Then the five close up to the L by a hair, and the table takes it."""
+    u = art.u
+    gx = 1.5 * u * (1 - ease(f, N0, N1))
+    for i, (im, (cx, cy)) in enumerate(art.glyph):
+        t0 = A0 + A_STEP * i
+        if f < t0: continue
+        p = ease(f, t0, t0 + A_LEN); vis = min(1.0, (f - t0 + 1) / 4.0)
+        lay = im
+        if p < 1:
+            z = 1 / (1 + 0.06 * (1 - p))
+            lay = im.transform((W, H), Image.AFFINE, (z, 0, cx - z * cx, 0, z, cy - z * cy), Image.BICUBIC)
+        off = u * (0.35 + 5.0 * (1 - p))
+        sh = np.asarray(lay.getchannel('A').filter(ImageFilter.GaussianBlur(u * (0.35 + 2.2 * (1 - p))))).astype(np.float32) / 255
+        sh = np.roll(sh, (round(off * 0.8), round(off + gx)), (0, 1)) * (SHADOW + 0.10 * (1 - p)) * vis
+        img = img * (1 - sh[..., None]) + np.array((70, 66, 60), np.float32) * sh[..., None]
+        img = over(img, lay, gx, 0, vis)
+    return img
 
 
 def over(base, rgba, dx=0.0, dy=0.0, op=1.0):
@@ -134,7 +165,7 @@ def timber_frame(P, f, W):
     if f >= LAND_B and f - LAND_B <= 22:
         pb = np.clip(P.get(LAND_B)[1] - pu, 0, 1)
         rgb = dust(rgb, obj, pb, f - LAND_B, W)
-    for land, amp in ((LAND_U, 1.0), (LAND_B, 1.0), (CLOSED, 0.6)):   # the table takes the weight: two frames, a pixel or two
+    for land, amp in ((LAND_U, 0.6), (LAND_B, 0.6), (CLOSED, 0.4)):   # the table takes the weight: two frames, a pixel or two
         k = f - land
         if k in (0, 1, 2): rgb = shift(rgb, 0, W * 0.003 * amp * (1.0, -0.4, 0.15)[k])
     return rgb
@@ -157,20 +188,21 @@ def pan(home, tim, s, W, ds=0.0):
 
 
 def main():
+    global L_END
     ap = argparse.ArgumentParser()
     ap.add_argument('--src', default='rough'); ap.add_argument('--size', default='960x640'); ap.add_argument('--lang', default='en')
     ap.add_argument('--mode', default='film'); ap.add_argument('--home', required=True); ap.add_argument('--out', required=True)
-    ap.add_argument('--only', default='')
-    a = ap.parse_args()
+    ap.add_argument('--only', default=''); ap.add_argument('--l', default=L_END)
+    a = ap.parse_args(); L_END = a.l
     W, H = (int(x) for x in a.size.split('x'))
     lang = 'none' if a.mode == 'site' else a.lang
     art = Art(W, H, lang); P = Plates(os.path.join(HERE, a.src), W, H)
     home = np.asarray(Image.open(a.home).convert('RGB').resize((W, H), Image.LANCZOS)).astype(np.float32)
     os.makedirs(a.out, exist_ok=True)
     page = np.empty((H, W, 3), np.float32); page[:] = PAGE
-    flat_big = over(page.copy(), art.big)
     wood = P.get(LAST)[0]
-    HOLD = C1 + 36
+    flat = over(page.copy(), art.L[L_END]) if L_END in art.L else None
+    HOLD = N1 + 36
     end = END if a.mode == 'film' else HOLD + 27
     want = [int(x) for x in a.only.split(',')] if a.only else range(end + 1)
     for f in want:
@@ -178,20 +210,16 @@ def main():
             img = timber_frame(P, f, W)
             if f < 27: img = pan(home, img, ease(f, 0, 27), W, ease(f + 0.25, 0, 27) - ease(f - 0.25, 0, 27))
         else:
-            c = ease(f, C0, C1)
-            img = wood * (1 - c) + flat_big * c
-            if a.mode == 'film' and lang in SLOGAN:
-                m = ease(f, M0, M1)
-                if m > 0:
-                    sc = 1 + (art.sf - 1) * m
-                    img = zoom(img, sc, W / 2 + (art.cx - W / 2) * m, H / 2 + (art.cy - H / 2) * m, W, H)
-                w = ease(f, W0, W1)
-                if w > 0: img = over(img, _place(art.word, art.x0, art.y0, W, H), 0, round((1 - w) * H * 0.012), w)
-                if art.slogan is not None:
-                    q = ease(f, S0, S1)
-                    if q > 0: img = over(img, _place(art.slogan, 0, art.sy, W, H), 0, round((1 - q) * H * 0.008), q)
-            elif f > HOLD:
-                img = pan(home, flat_big, 1 - ease(f, HOLD, HOLD + 27), W, ease(f + 0.25, HOLD, HOLD + 27) - ease(f - 0.25, HOLD, HOLD + 27))
+            img = wood
+            if flat is not None:
+                c = ease(f, 166, 178); img = wood * (1 - c) + flat * c
+            img = set_down(img, art, min(f, HOLD), W, H)
+            if f in (N1, N1 + 1): img = shift(img, 0, W * 0.0018 * (1.0, -0.4)[f - N1])
+            if art.slogan is not None:
+                q = ease(f, S0, S1)
+                if q > 0: img = over(img, _place(art.slogan, 0, art.sy, W, H), 0, round((1 - q) * H * 0.008), q)
+            if a.mode == 'site' and f > HOLD:
+                img = pan(home, img, 1 - ease(f, HOLD, HOLD + 27), W, ease(f + 0.25, HOLD, HOLD + 27) - ease(f - 0.25, HOLD, HOLD + 27))
         Image.fromarray(np.clip(img + 0.5, 0, 255).astype('uint8')).save(os.path.join(a.out, 'f_%04d.png' % f))
     print('done', a.out, end)
 

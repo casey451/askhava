@@ -50,7 +50,7 @@ def tale():
         +fr('19','','fetchpriority="high"')+fr('00',' fr0','')+'</div><img class="mk2" src="assets/img/laftly-mark-evergreen.svg" width="446" height="399" alt=""></div>\n      '+ctl+'\n    </div>\n')
 
 def have():
-    return sorted(f[:-5] for f in os.listdir(OUT+'assets/hero') if f.endswith('.avif') or re.match(r'\d\d_.*\.webp$',f))+sorted(f for f in os.listdir(OUT+'assets/hero') if f.endswith('.mp4'))
+    return sorted(f[:-5] for f in os.listdir(OUT+'assets/hero') if f.endswith('.avif') or re.match(r'\d\d[a-z]?_.*\.webp$',f))+sorted(f for f in os.listdir(OUT+'assets/hero') if f.endswith('.mp4'))
 def scene_ids():
     ids=re.search(r"scenes:\[([^\]]*)\]",rd('boot.js')).group(1).replace("'",'').split(',')
     return [i for i in ids if i+'-a' in have() and i+'-b' in have()]
@@ -75,13 +75,17 @@ def table(m):
     """The privacy card's place in the home: the kitchen-table picture, once it has been rendered."""
     return pic(re.match(r'(.*)',"card; loading=\"lazy\" decoding=\"async\"; ptable")) if os.path.exists(OUT+'assets/hero/card.avif') else ''
 
+def art(f):
+    p=HERE+'/art/'+f; return open(p).read().replace(' ','') if os.path.exists(p) else '{}'
 def page(name,lang,css):
     s=rd(name+'.html'); c=COPY[lang]
     title=re.search(r'<title>@t\(([\w.]+)\)',s).group(1)
-    s=s.replace('@header',rd('header.html').strip().replace('<a class="btn btn-sm hdr-cta" href="index.html#start" data-t="hdr.cta"></a>','<a class="btn btn-sm hdr-cta hdr-biz" href="business-signup.html" data-soon data-t="biz.go"></a>') if name=='business' else rd('header.html').strip()).replace('@footer',rd('footer.html').strip().replace('data-t="ftr.state"','data-t="bz.ftr"') if name=='business' else rd('footer.html').strip())
+    s=s.replace('@header',rd('header.html').strip().replace('<a class="btn btn-sm hdr-cta" href="index.html#start" data-t="hdr.cta"></a>','<a class="btn btn-sm hdr-cta hdr-biz" href="business-signup.html" data-soon data-t="biz.go"></a>').replace('<a class="btn menu-cta" href="index.html#start" data-t="hdr.cta"></a>','<a class="btn menu-cta" href="business-signup.html" data-soon data-t="biz.go"></a>') if name=='business' else rd('header.html').strip()).replace('@footer',rd('footer.html').strip().replace('data-t="ftr.state"','data-t="bz.ftr"') if name=='business' else rd('footer.html').strip())
     s=re.sub(r'@pic\(([^)]*)\)',pic,s); s=re.sub(r'@first\(([^)]*)\)',lambda m:_first(m.group(1)),s); s=re.sub(r'@r\(([^)]*)\)',ratio,s); s=re.sub(r'@table',table,s)
     s=s.replace('@tale',tale()).replace('@joinery!',joinery(True)).replace('@joinery',joinery()).replace('@scenes',scenes()).replace('@arr',ARR)
     s=s.replace('@lead',re.search(r"lead:'(\w+)'",rd('boot.js')).group(1))
+    # one timber moment a page: once the film has its closing piece, the name section keeps its two timbers still
+    if name=='index' and '15_ending_site.mp4' in have(): s=s.replace('id="name" data-go ','id="name" ')
     s=re.sub(r'@css\(([\w,-]+)\)',lambda m:''.join(css[k] for k in m.group(1).split(',')),s)
     s=s.replace(f'hreflang="{lang}" lang="{lang}"',f'hreflang="{lang}" lang="{lang}" aria-current="true"')
     s=s.replace('@lang',lang).replace('@en',name+'.html').replace('@es',name+'.es.html')
@@ -91,7 +95,7 @@ def page(name,lang,css):
     s=re.sub(r'(<[a-z0-9]+\b[^>]*\bdata-t="([\w.]+)"[^>]*>)(</)',lambda m:m.group(1)+c[m.group(2)]+m.group(3),s)
     # the lead job's words are in the page before any script runs
     lead=re.search(r"lead:'(\w+)'",rd('boot.js')).group(1); names=c['qn.'+lead].split('|')
-    for pat,val in ((r'( id="ov-msg">)(</)',c['eg.'+lead]),(r'( data-qn="0">)(</)',names[0]),(r'( data-qn="1">)(</)',names[1])):
+    for pat,val in ((r'( id="ov-msg">)(</)',c['eg.'+lead]),(r'( data-qn="0">)(</)',names[0]),(r'( data-qn="1">)(</)',names[1]),(r'( data-qn="2">)(</)',names[2])):
         s=re.sub(pat,lambda m:m.group(1)+val+m.group(2),s)
     def attrs(m):
         tag=m.group(0)
@@ -106,7 +110,7 @@ def page(name,lang,css):
     # the page's own language is already in its HTML: only the words the scripts use travel twice (boot.js reads the rest back from the page)
     data={l:{k:v for k,v in COPY[l].items() if k in (js_keys|{title} if l==lang else keep)} for l in COPY}; data['_page']={'lang':lang,'title':title}
     blob=json.dumps(data,ensure_ascii=False,separators=(',',':')).replace('</','<\\/')
-    s=s.replace('@copy',blob).replace('@boot',minjs(rd('boot.js')).replace('@have',json.dumps(have(),separators=(',',':'))).replace('@cues',(open(HERE+'/art/clips.cue.json').read().replace(' ','') if os.path.exists(HERE+'/art/clips.cue.json') else '{}')).replace('@secs',(open(HERE+'/art/clips.json').read().replace(' ','') if os.path.exists(HERE+'/art/clips.json') else '{}')).replace('@spots',open(HERE+'/art/spots.json').read().replace(' ','')))
+    s=s.replace('@copy',blob).replace('@boot',minjs(rd('boot.js')).replace('@have',json.dumps(have(),separators=(',',':'))).replace('@cues',(open(HERE+'/art/clips.cue.json').read().replace(' ','') if os.path.exists(HERE+'/art/clips.cue.json') else '{}')).replace('@secs',(open(HERE+'/art/clips.json').read().replace(' ','') if os.path.exists(HERE+'/art/clips.json') else '{}')).replace('@cams',art('clips.cam.json')).replace('@story',art('clips.story.json')).replace('@spots',open(HERE+'/art/spots.json').read().replace(' ','')))
     if lang=='es':   # Spanish pages link to Spanish pages; only the EN switch and the alternates point back
         s=re.sub(r'href="(%s)\.html'%'|'.join(PAGES),r'href="\1.es.html',s)
         s=re.sub(r'(hreflang="(?:en|x-default)" href=")([\w-]+)\.es\.html',r'\1\2.html',s)

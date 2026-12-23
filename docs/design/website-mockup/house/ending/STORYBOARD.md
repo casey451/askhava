@@ -160,103 +160,115 @@ so H stands **left of the mailbox, between the door's right jamb and the hoop si
 
 ---
 
-## PART 2. The ending
+## PART 2. The ending (second version, after the owner saw the first rough)
 
-Sheet: `ending/storyboard_ending.jpg`. Rough films: `ending/rough_films/`.
+The owner liked two timbers and asked: "Can the logs come together for the L on Laftly and then the slogan." This part is
+rewritten for that. The first version (timbers make the logo mark, mark above the word) is kept in `ending/v1_mark/`.
+Sheet: `ending/storyboard_ending.jpg`. Last still at 1200 px and at phone size: `ending/still_sheet.jpg`.
+Rough films: `ending/rough_films/`.
 
 ### 2.1 How a log corner really goes up, and what the picture borrows
 
 A log is lifted on ropes, swung over its place a little out of level, lowered slowly, and let go for the last inch. It lands
-with a short drop, the notch bites, a breath of dust comes out of the seam, and the strip of light under it shuts. Then the
-builder knocks it along its length until the corner is tight. Lower, drop, settle, drive home. The ending uses those four
-things and nothing else: two timbers, each lowered slightly tilted, each landing with a small drop, dust and a closing
-shadow; then one is driven into the other.
+with a short drop, a breath of dust comes out along it, and the strip of light under it shuts. Then the builder knocks it
+along its length until the corner is tight. Lower, drop, settle, drive home. The ending uses those four things and nothing
+else, first for two timbers, then, in the same way, for five letters.
 
-### 2.2 Three endings
+### 2.2 The finding that shaped it: the logo mark is not an L
 
-**A. One table (chosen).** The finished home sits on the page as it always has: a model on a table. The camera slides right
-along that table. The home leaves; on the same surface, in the same light, a timber is being lowered. It lands. A second is
-lowered beside it. It is driven home into the first while the camera rises, and from straight above the two are the mark, in
-wood. The wood takes the logo's green, the mark lifts into its place, "Laftly" arrives, then the slogan. 6.1 s.
-Why it wins: one world, one light, one move that means something (the home is fine; here is what holds it together). Nothing
-fades for want of an idea. It is honest to the logo, which is two timbers and not a wall.
+I first set the logo mark where the L goes ("[mark]aftly"), upright, taller, turned so its bar lies flat, in green and in
+wood. It never reads as "Laftly". It reads as "Caftly", "6aftly" or "logo, then aftly", at every size (`ending/wip/m1.png`).
+The mark's bar meets its upright halfway up and climbs away; an L's foot lies on the baseline.
 
-**B. Raise the corner.** Match cut from the corner of the home to a real cabin corner: three courses go up, round logs with
-saddle notches, the last two being the mark's timbers; the camera rises. Truest to "building a log cabin". Rejected: seen
-from above, the lower logs stick out past the mark and spoil it, so the reveal is weaker exactly where it must be strongest;
-it needs ten seconds and a new scene; and a wall under the logo says "construction company", which Laftly is not.
+So the two timbers are cut to **the brand's own letter L**, the outline of the L in the Laftly wordmark, split into a stem and
+a foot that meet in a stepped corner joint. That is truer to the name than the mark was: a laft is the corner where two logs
+are cut to fit, and the corner of this L is exactly that. Because the wood has the letter's exact outline, weight, height
+and place, "aftly" set beside it makes the ordinary wordmark with a wooden first letter. It reads as one word at once.
 
-**C. The home becomes the mark.** The home shrinks toward the centre and its two roofs turn into the two halves of the mark.
-Quick, all flat, clever. Rejected: it is a logo trick, the flashy kind, and it says the house is Laftly's.
+### 2.3 Three endings considered
 
-### 2.3 "One table", beat by beat (30 frames a second; frame 0 is the first frame the home moves)
+**A. The laft is the L (chosen).** One table: the camera slides off the finished home; on the same surface a long timber is
+being lowered. It lands. A shorter one is lowered to its right and driven home into the first one's corner while the camera
+rises and draws back. From straight above, the two are a wooden L, sitting on the baseline of a word that is not there yet.
+Half a second of stillness. Then a, f, t, l, y are set down beside it, one after another, the way the timbers were; the five
+close up to the L by a hair; the slogan arrives underneath. About 6 s.
+
+**B. The mark as the L.** The first rough's two mark timbers, shrunk to letter height and placed before "aftly". Rejected: it
+does not read (2.2).
+
+**C. Mark first, then the word beside it.** The first version with the lockup turned sideways. Rejected: it is not what was
+asked, and it is two ideas (a logo, then a name) where A is one.
+
+### 2.4 Beat by beat (30 frames a second; frame 0 is the first frame the home moves)
 
 | Frames | Seconds | What |
 |---|---|---|
 | before 0 | 0.8 | The finished home, still (the hold after `12_finale`) |
-| 0 to 27 | 0.0 to 0.9 | The pan. Eased at both ends, smeared sideways like a real pan. The upright timber is already on its way down as it comes into view, tilted about 2 degrees |
-| 22 to 26 | | Let go for the last 4 cm. **Lands at 26**, as the pan stops: the camera arrives and the timber arrives |
-| 26 to 48 | | The table takes the weight: the picture dips 3 pixels and comes back in two frames. A breath of dust along the contact line, spreading and gone in 0.7 s. Camera locked |
-| 30 to 58 | 1.0 to 1.9 | The bar comes down from above the frame at its waiting place, tilted the other way; its shadow runs in from the right to meet it. **Lands at 58**, same drop, dust, dip |
-| 56 to 129 | 1.9 to 4.3 | The camera rises from the low view to straight above, the sun lifting with it |
-| 64 to 112 | 2.1 to 3.7 | The bar is driven home along its own length. The gap's shadow narrows to the mark's own channel. **Closed at 112**, a smaller dip, no dust |
-| 129 to 140 | 4.3 to 4.7 | Straight above: the mark, in wood, perfectly still. This is the breath |
-| 140 to 156 | 4.7 to 5.2 | The wood takes the logo's evergreen and its shadow goes. The outline does not move by a pixel: wood and logo are registered |
-| 146 to 168 | 4.9 to 5.6 | The mark rises and shrinks to its place in the stacked logo (the camera keeps rising) |
-| 160 to 174 | 5.3 to 5.8 | "Laftly" comes up 10 pixels into place |
-| 168 to 184 | 5.6 to 6.1 | The slogan, in the page's serif, under it. English: "Good work starts with a good fit." Spanish: "El buen trabajo empieza cuando todo encaja." |
-| 184 | 6.1 | The still. It is exactly the vector stacked logo plus one line of type on the page colour, so it can hold for ever and a page can replace it with the real logo and real text without a jump |
+| 0 to 27 | 0.0 to 0.9 | The pan along the table, eased, smeared sideways like a real pan. The stem timber is already on its way down as it comes into view, tilted a little. We are close and low, looking at the corner that is about to be made |
+| 22 to 26 | | Let go for the last 4 cm. **Lands at 26**, as the pan stops |
+| 26 to 48 | | The table takes the weight (the picture dips a pixel or two and comes back). A breath of dust along the contact line, gone in 0.7 s. Camera locked |
+| 30 to 56 | 1.0 to 1.9 | The foot timber comes down from above the frame, to the right of its place, tilted the other way; its shadow runs in to meet it. **Lands at 56** |
+| 54 to 124 | 1.8 to 4.1 | The camera rises to straight above and draws back until the timbers are the size of a letter; the sun climbs with it, so the shadow under the finished letter is short and snug |
+| 62 to 106 | 2.1 to 3.5 | The foot is driven home into the stem's corner. **Closed at 106**, a small settle |
+| 124 to 139 | 4.1 to 4.6 | Straight above: a wooden L, left of centre, on an empty line. **Held still. This is the best moment and it is not hurried** |
+| 139 to 167 | 4.6 to 5.6 | a, f, t, l, y are set down, left to right, four frames apart. Seen from above, a thing being lowered is a little too large and its shadow runs in under it; each letter does exactly that, in the brand's ink. No bounce |
+| 160 to 165 | 5.3 to 5.5 | The five letters close up to the L by a hair (1.5 units, about 4 pixels), and the table takes it once more. This is the "good fit" beat: small enough to feel, not to notice |
+| 164 to 180 | 5.5 to 6.0 | The slogan in the page's serif, centred under the word. English: "Good work starts with a good fit." Spanish: "El buen trabajo empieza cuando todo encaja." |
+| 180 | 6.0 | The still that holds |
 
-No sound, no flash, no bounce, no sparkle. The only fast things are two 4 cm drops.
+### 2.5 Craft decisions
 
-### 2.4 Two uses
+- **Wood to the end.** I tried the L staying wood, turning brand ink, and turning evergreen (`still_sheet.jpg`). Wood wins for
+  the film: it is the picture the owner asked for, the grain carries the idea into the last frame, and an L that turns into
+  ordinary type a second after it is built throws the build away. The switch is one option (`L_END=ink` or `green`) if he
+  prefers otherwise; nothing is redrawn.
+- **How it reads as one word.** The wood's top faces are the letter's exact outline at its exact place: same cap height, same
+  baseline, same space before the a as in the wordmark. The flat letters keep a very faint contact shadow so they lie on the
+  same table as the wood instead of floating over it.
+- **Size.** The word is 64% of the frame width (cap height 17.5% of the width). Larger, the timbers stop looking like timbers;
+  smaller, the wooden L goes pale on a phone.
+- **The seam.** Stem and foot meet in a small stepped joint at the corner, an echo of the step in the logo mark. From above it
+  is a hairline of shadow in the L's corner: you can see that the letter is two pieces.
 
-**The film (English and Spanish).** As above, joined after the 0.8 s hold on the last frame of `12_finale`. Text is in the
-picture because a video file cannot carry page text. A third, text-free cut (`15_ending_none`) stops at the mark for anyone who
-sets the film in a page and wants real text under it; the lockup still gives the positions (word: stacked logo, 52% of frame
-height, top at 12.5%; slogan: 6.2% of frame height, 5% below the logo, centred).
+### 2.6 Is the last still the official logo? No.
 
-**The home page. Decision: the picture goes to the mark and comes back; no word, no slogan, never a dead end.**
-The slogan is already the headline beside the picture and the name is in the header, so the page's cut carries the mark only.
-1. The story reaches the pristine home ("That's how it works." is the caption) and rests 1.4 s.
-2. `15_ending_site` plays in the same stage: pan, two timbers, driven home, mark in wood, mark in evergreen (5.2 s), held 1.2 s.
+The last still is the Laftly wordmark with its L in wood, and the slogan. It has no mark above it and the L is a picture, so
+it is **not** the official lockup. My recommendation: treat it as the film's end card only. Everything else (site header,
+favicon, share image, print) keeps the official mark and wordmark unchanged. If one frame is needed that is strictly
+on-brand, `L_END=ink` ends on the official wordmark itself, in ink, with the slogan: correct, but plainer. The owner's wish
+decides the film; this note is only so the wooden L does not drift into use as a second logo.
+
+### 2.7 Two uses
+
+**The film (English and Spanish).** As above, joined after the 0.8 s hold on the last frame of `12_finale`.
+
+**The home page. Decision: the word appears, the slogan does not, and the picture comes back.**
+An L alone means nothing, so the page's cut must finish the word; the slogan is already the headline beside the picture.
+1. The story reaches the pristine home ("That's how it works.") and rests 1.4 s.
+2. `15_ending_site` plays in the same stage: pan, two timbers, the wooden L, "aftly" set down (5.5 s), held 1.2 s.
 3. **The same pan in reverse brings the home back** (0.9 s) and it is the live home again: idle loop, buttons, "Your turn.
-   What needs doing?" and the ZIP nudge. The clip already contains steps 2 and 3 (7.3 s in all); the page only swaps to the
-   idle loop at its last frame, which is the home's own last frame.
-4. **It never blocks.** Any tap on the picture or a button, any key, or scrolling the stage out of view cuts straight to the
-   live home with a 0.2 s cross-fade. It plays once per page load, only when the story ran to its end; "Start over" does not
-   replay it.
-5. **Reduced motion, Save-Data, 2G:** the page shows no ending at all. Its last still is the pristine home, which is the
-   picture a visitor can use. (For the film file, the poster and the reduced-motion still is `ending_still_en/es.png`.)
-6. All words stay page text. Nothing in `15_ending_site` contains a letter, so one file serves both languages.
-7. The "name" section lower on the page keeps its still timbers and its sentence; it should not animate a second time on a
-   visit where the hero ending has played. One timber moment a page.
+   What needs doing?". The clip contains steps 2 and 3 (7.6 s in all) and ends on the home's own last frame.
+4. **It never blocks.** Any tap on the picture or a button, any key, or scrolling the stage away cuts straight to the live
+   home with a 0.2 s cross-fade. Once per page load, only when the story ran to its end.
+5. **Reduced motion, Save-Data, 2G:** no ending on the page; its last still is the pristine home. (For the film file the
+   poster and reduced-motion still is `ending_still_en/es.png`.)
+6. The word in the clip is a picture of the name, the same in both languages; the page marks it as decoration, because the
+   name is already real text in the header. No sentence is ever in the picture.
+7. The "name" section lower on the page keeps its timbers and the mark; it should not animate again on a visit where this
+   has played.
 
-### 2.5 Drawing plan (not started)
+### 2.8 Drawing plan (not started)
 
 | | |
 |---|---|
 | Size | 1200 x 800, 30 frames a second, 96 samples with the denoiser (as the timber stills) |
-| New 3D frames | **130** (frames 0 to 129). Frames 27 to 29 are identical and frames 130 on are flat work, so nothing else is drawn |
-| Flat work | Pan, dust, dip, colour, move, word, slogan: `ending_post.py`, about 1 minute per version on this machine. Four versions: en, es, none, site |
-| Reused | The timber scene itself (wood, joint, light, render settings: `timbers.build`, untouched). The last frame of `12_finale` as the home plate. The stacked logo SVG and the site's Newsreader for the lockup. The 20 timber stills are not reused frame for frame: they are 10:9 and this needs a wider 3:2 plate so the long shadows are not cut by the frame edge, but frame 129 is the same picture as `timbers_19` with more room round it |
-| Time on the owner's RTX 3050 Ti | 1600 x 1440 took about 35 s a picture; 1200 x 800 is 42% of the pixels: about 15 to 18 s each. **130 frames: about 35 to 45 minutes.** Peak card memory is the same small scene as the stills, well under 4 GB; the same restart-then-processor fallback is in place |
-| Time here (2 slow shared cores, no card) | Measured: 7 to 13 s a frame at 480 x 320, 16 samples. Full size and quality is about 25 to 35 times that: 3 to 6 minutes a frame, **7 to 12 hours** for 130, with the lock held throughout. Do it on the laptop |
-| Memory | Under 1 GB here in the rough run; one Blender at a time under `hero4/wip/render.lock` |
-| Run | `LAFTLY_DEV=OPTIX ./make_ending.sh` in `ending/` (or `LAFTLY_SRC=<kit>/src` if `timbers.py` lives elsewhere; the kit's older `timbers.py` works unchanged). Resumable. Output in `ending/final/`: `15_ending_en.mp4`, `15_ending_es.mp4`, `15_ending_none.mp4`, `15_ending_site.mp4`, `ending_still_*.png` |
-| When the new cut's `12_finale` is final | Pass its last frame as `HOME_FRAME=...`; only the first 27 flat frames are remade, no 3D |
+| New 3D frames | **125** (frames 0 to 124; five fewer than the first version). Everything after 124 is flat work on frame 124 |
+| Flat work | Pan, dust, settle, the five letters, the slogan: `ending_post.py`, one to two minutes a version here. Four versions: en, es, none (word, no slogan), site |
+| Reused | The timber scene (wood, light, camera, render settings, card switch and memory fallback: `timbers.build` and `timbers.render`, untouched; only the two outlines are new). The last frame of `12_finale` as the home plate. The wordmark's own outlines from `logo/svg`, and the site's Newsreader for the slogan |
+| Not reused | The 20 mark stills and the first version's frames: the timbers are a different shape now |
+| Time on the owner's RTX 3050 Ti | The mark stills took about 35 s at 1600 x 1440; 1200 x 800 is 42% of the pixels and the scene is lighter: about 15 s a frame. **125 frames: about 30 to 40 minutes.** Card memory well under 4 GB |
+| Time here (2 slow shared cores, no card) | 3 to 6 minutes a frame at full quality: **6 to 12 hours**, lock held throughout. Do it on the laptop |
+| Run | `LAFTLY_DEV=OPTIX ./make_ending.sh` in `ending/` (`LAFTLY_SRC=<kit>/src` if `timbers.py` lives elsewhere; the kit's older `timbers.py` works). Resumable. Output in `ending/final/`: `15_ending_en.mp4`, `15_ending_es.mp4`, `15_ending_none.mp4`, `15_ending_site.mp4`, `ending_still_*.png` |
+| When the new cut's `12_finale` is final | `HOME_FRAME=<its last frame>`; only the first 27 flat frames are remade, no 3D |
 
-Files: `ending/ending.py` (3D choreography only), `ending/ending_post.py` (flat finishing), `ending/make_ending.sh`.
-
-### 2.6 What still bothers me about the ending
-
-- The rough was drawn at 480 pixels with 16 samples and every second frame, then enlarged. Timing is real; the wood is soft
-  and the dust is only a first guess. The dust needs one look at full size before the final run (it is flat work, so changing
-  it costs a minute, not a redraw).
-- In the low view the bar's tongue shows as a small block ahead of it (frame 5 on the sheet). It is true joinery, but check at
-  full size that it does not read as a loose piece.
-- 6.1 s is at the top of the asked 4 to 6 s. The half second of still wood before the colour is the part I would not give up.
-- The old lockup files in `logo/` (`laftly-logo-slogan-*.svg/png`, `slogan.txt`) still carry the previous slogan, "Say it
-  once. See what fits." The ending sets the approved line in type instead. Those files should be rebuilt.
-- The Spanish line is longer, so it is set smaller than the English (same measure). It reads, but the two endings are not
-  twins.
+Files: `ending/ending.py` (3D choreography), `ending/ending_post.py` (flat finishing), `ending/make_ending.sh`.

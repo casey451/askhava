@@ -44,7 +44,10 @@ var cmp=$('#cmp-r');
 if(cmp)cmp.addEventListener('input',function(){cmp.parentNode.style.setProperty('--p',cmp.value)});
 var steps=$('.rows[data-step]');
 if(steps&&'IntersectionObserver' in window){
-var sio=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting)steps.dataset.step=e.target.dataset.n})},{rootMargin:'-45% 0px -45% 0px'});
+var past={},sio=new IntersectionObserver(function(es){
+es.forEach(function(e){past[e.target.dataset.n]=e.isIntersecting});
+steps.dataset.step=past[3]?3:past[2]?2:1;
+},{rootMargin:'99999px 0px -50% 0px'});
 $$('.rw-t',steps).forEach(function(e,i){e.dataset.n=i+1;sio.observe(e)});
 }
 var tale=$('#tale');
@@ -74,12 +77,19 @@ N=+seq.dataset.n;fr[N-1]=seq.children[0];fr[0]=seq.children[1];
 fr[0].style.zIndex=0;fr[N-1].style.zIndex=N-1;
 ['pointerdown','focus','keydown'].forEach(function(e){tr.addEventListener(e,frames)});
 }
-tr.addEventListener('input',function(){cancelAnimationFrame(raf);raf=-1;setq(tr.value/1000)});
+var rest;
+tr.addEventListener('input',function(){
+cancelAnimationFrame(raf);raf=-1;clearTimeout(rest);setq(tr.value/1000);
+if(N)rest=setTimeout(function(){
+var from=tr.value/1000,to=stop(near())/1000,t0=performance.now();
+(function step(n){var p=Math.min(1,Math.max(0,(n-t0)/70));setq(from+(to-from)*p);raf=p<1?requestAnimationFrame(step):-1})(t0);
+},45);
+});
 var stop=function(i){return i>=N?1000:Math.round(i*850/(N-1))},near=function(){var v=+tr.value;return v>925?N:Math.round(v*(N-1)/850)},
 glide=function(to){
 var from=+tr.value,t0=performance.now();
-cancelAnimationFrame(raf);
-(function step(n){var p=Math.min(1,(n-t0)/160),v=from+(to-from)*p;tr.value=v;setq(v/1000);if(p<1)raf=requestAnimationFrame(step);else raf=-1})(t0);
+cancelAnimationFrame(raf);clearTimeout(rest);
+(function step(n){var p=Math.min(1,Math.max(0,(n-t0)/110)),v=from+(to-from)*p;tr.value=v;setq(v/1000);if(p<1)raf=requestAnimationFrame(step);else raf=-1})(t0);
 };
 if(N){
 tr.addEventListener('change',function(){glide(stop(near()))});
@@ -100,6 +110,7 @@ if(raf<0)return;
 var t0=performance.now(),ms=N?4200:2800;
 (function step(n){
 var p=Math.min(1,Math.max(0,(n-t0-500)/ms)),e=p<.5?2*p*p:1-2*(1-p)*(1-p);
+if(N)e*=.85;
 setq(e);tr.value=e*1000;
 if(p<1)raf=requestAnimationFrame(step);
 })(t0);

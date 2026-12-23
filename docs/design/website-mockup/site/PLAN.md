@@ -1,6 +1,6 @@
 # Laftly website rework: plan
 
-> **Read section 35 (round 23), 34 (round 22), 33 (round 21), 32 (round 20), 31 (round 19), 30 (round 18), 29 (round 17), 28 (round 16, short), 27 (round 15: the reader's report and the required lines), 26 (round 14), 25 (round 13: the two reviews), 24 (round 12), 23 (what is decided and what is still the owner's) and 22 (round 11: clips) first, then 21, 20, 19 and 18.** Round 10 answered the two critics (design 8.0, copy 7.0) point by point.
+> **Read section 40 (round 28) first; then 39 to 36,** and: **section 35 (round 23), 34 (round 22), 33 (round 21), 32 (round 20), 31 (round 19), 30 (round 18), 29 (round 17), 28 (round 16, short), 27 (round 15: the reader's report and the required lines), 26 (round 14), 25 (round 13: the two reviews), 24 (round 12), 23 (what is decided and what is still the owner's) and 22 (round 11: clips) first, then 21, 20, 19 and 18.** Round 10 answered the two critics (design 8.0, copy 7.0) point by point.
 >
 > Round 9 note: Round 9 fixed the published review and added the How it works and For businesses pages.
 >
@@ -2405,3 +2405,37 @@ dusk, page_business, page_privacy, how_wide / how_wide_work, clean, heater, fan,
 - Story: clips.cue.json (from manifest "cue", seconds) overrides the 37% cue per clip; lengths already come from the
   manifest, so longer redrawn clips drop in. Captions are keyed by scene in copy.py, order by boot.js "scenes".
 - encode.py: NO_CLIPS=1 imports stills only.
+
+## 40. Round 28 (design_round27.md list, clean frames, ready for the new film)
+
+Backup: ../site3-round27. Checks: scan7 0 / 0 / 0 of 315; light28.py (8 pages, 320/390/1024/1440, folds open): no sideways
+scroll, axe 0 at 390 and 1440; keys28.py (Tab order, Enter, Escape, pause holds clock and clip, axe with a problem open,
+quotes up, card opened, menu open, reduced motion): clean; story28.py: whole story at 1440 and 390 in English and 390 in
+Spanish, every caption with its clip, no errors. Not checked: real phone, Safari, Firefox, a screen reader.
+
+**Frames.** The whole home is a cut-out; every close-up is one rounded frame (28 px, hairline). On Home the frame is a
+clip-path at 5.2% / 7.75% of the filmed picture, just inside the soft edge baked into today's clips, the same for every
+clip, so nothing jumps and edge-free clips need no change. When it closes or opens is read from the clips by encode.py
+(clips.cam.json) and followed by the clip's own clock. `.rim` runs the ground shadow out into the page (this was the grey
+line). encode.py now makes the close-up STILLS from hero4's clear masters (raw/<name>.png), so they have no soft edge at all.
+**Quotes.** Three cards, coloured edges (gold, slate, brick), arriving at `cards` seconds; one picked, two leave, the
+picked one shrinks to a tag after 1.35 s (on phones just "Picked" beside the example tag). All CSS animation, so pause holds it.
+**Film slots** (src/boot.js `clips`): "new|old" and "a clip that does not loop plays once" let 02_say, 02b_quotes, 02c_pick,
+05b_fit, 15_yard and 15_ending_site (from ending/final) take their places by name. Tried with stand-ins, then removed.
+hero4's manifest may add per clip "cue", "cam", and "_story": {"beats","also","cards"}. `<scene>_green.png` becomes the
+"after" picture used once the lawn is green. Closing piece: storyboard 2.7 (once a page load, only if the story ran by
+itself; tap, key, button or scroll goes to the live home); with it the name section keeps its timbers still.
+**Fan** left the automatic story. TRIM in encode.py cuts the bedroom off the old 10_fix_lamps; it never touches a redrawn clip.
+**Words.** Fix lines name the trade. Spanish names the trade, not the person ("Plomería: ..."), because three of the
+workers are women and a masculine noun would be wrong. hw.3p's licence and review sentence moved, unchanged in fact, into
+hw.2x; hw.1n and hw.3n are behind plus buttons. These lines are marked FIXED from the repo's page: same facts, new place.
+**How it works.** Phone: a picture above each step, card hanging 40 px off it, no pinning. The step is counted from page
+position (a jump lands right). **About:** rests on the real joined timbers (850); settles within about 115 ms.
+**Speed.** Causes found: (1) scrolling under a resting mouse fired pointerenter and changed the services picture (a decode
+and the 0.02 shift): now only a moving mouse does, and the phone bubble keeps two lines of room; (2) a mask on the video;
+(3) phones decoded 1200 px posters: now 800. look/ab.py, old against new in turn, phone, CPU x6: main-thread work
+1,265-1,483 -> 952-1,042 ms, worst task 30-41 -> 22-35 ms, shift 0.0216 -> 0. Wall-clock frames were taken with a render
+running (load 5 to 6 on 2 cores) and mean little: worst 100 to 400 ms new, 150 to 200 old. Measure again on a quiet machine.
+**Seen once:** one beat's bar ended the moment it began (the "work" beat was skipped in 1 of about 6 runs). Not reproduced;
+the bar now starts only when its clip shows, and a beat that ends far too early keeps its time by the clock.
+**Note:** this sandbox swaps x264 "slow" for "veryfast", so clips re-encoded here are not the best that size allows.

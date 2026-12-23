@@ -79,9 +79,13 @@
         <div class="plate" id="st-plate">
           <img class="st-wide" src="assets/hero/home-800.webp" srcset="assets/hero/home-800.avif 800w, assets/hero/home-1200.avif 1200w" sizes="(min-width:1000px) 60vw, 100vw" width="1200" height="800" data-ta="alt=stage.alt" alt="" fetchpriority="high" decoding="async">
         </div>
-        <img class="st-l" id="st-a" alt="" width="800" height="640" decoding="async" hidden>
-        <img class="st-l" id="st-b" alt="" width="800" height="640" decoding="async" hidden>
-        <video class="st-l" id="st-v" muted playsinline preload="none" hidden></video>
+        <div class="pics">
+          <img class="st-l" id="st-a" alt="" width="960" height="640" decoding="async" hidden>
+          <img class="st-l" id="st-b" alt="" width="960" height="640" decoding="async" hidden>
+          <video class="st-l" id="st-v" muted playsinline preload="none" hidden></video>
+        </div>
+        <div class="rim"></div>
+        <div class="frm"></div>
         <div class="veil" id="st-veil"></div>
         <div class="ov" aria-hidden="true">
           <p class="ov-tag" data-t="st.tag"></p>
@@ -89,14 +93,17 @@
           <div class="ov-quotes">
             <p class="ov-q" id="ov-q0"><b data-qn="0"></b><span>$185</span><i data-t="q.d1"></i><em class="ov-picked" data-t="st.picked"></em></p>
             <p class="ov-q"><b data-qn="1"></b><span>$240</span><i data-t="q.d2"></i></p>
+            <p class="ov-q"><b data-qn="2"></b><span>$210</span><i data-t="q.d3"></i></p>
           </div>
+          <p class="ov-ptag"><em class="ov-picked" data-t="st.picked"></em> <b data-qn="0"></b> <span>$185</span></p>
         </div>
+        <span class="ba" role="group" data-ta="aria-label=see.tl"><button type="button" class="seg" id="see-a" aria-pressed="false" data-t="see.before"></button><button type="button" class="seg" id="see-b" aria-pressed="false" data-t="see.after"></button></span>
       </div>
       <div class="story" id="story">
         <div class="prog" id="st-prog" aria-hidden="true"></div>
         <div class="story-row">
           <p class="cap" id="st-cap" aria-hidden="true"></p>
-          <span class="see-ctl" role="group" data-ta="aria-label=stage.label"><button type="button" class="seg" id="see-a" aria-pressed="false" data-t="see.before"></button><button type="button" class="seg" id="see-b" aria-pressed="false" data-t="see.after"></button><button type="button" class="seg" id="see-x" data-t="see.back"></button></span>
+          <button type="button" class="seg see-x" id="see-x" data-t="see.back"></button>
           <button type="button" class="st-btn" id="st-pause" aria-pressed="false" data-ta="aria-label=stage.pause"><svg class="i-pause" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 1h3.5v12H2zM8.5 1H12v12H8.5z"/></svg><svg class="i-play" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1l10 6-10 6z"/></svg></button>
           <button type="button" class="st-btn" id="st-next" data-ta="aria-label=st.next"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 1l7 6-7 6zM10 1h2.5v12H10z"/></svg></button>
           <button type="button" class="st-btn" id="st-replay" data-ta="aria-label=st.replay"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2.5a4.5 4.5 0 1 1-4.3 3.2M2 1.5v4.2h4.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -139,10 +146,12 @@
       </ul>
       <p class="svc-foot"><span data-t="svc.note"></span> <a class="more" href="coverage.html" data-soon data-t="svc.all"></a></p>
     </div>
-    <div class="view r@r(heater-a)" id="view">
-      @pic(heater-a; class="view-0" loading="lazy" decoding="async")
-      <img class="view-1" id="view-1" alt="" width="800" height="640" decoding="async" hidden>
-      <img class="view-1" id="view-2" alt="" width="800" height="640" decoding="async" hidden>
+    <div class="view" id="view">
+      <div class="view-pic">
+        @pic(heater-a; class="view-0" loading="lazy" decoding="async")
+        <img class="view-1" id="view-1" alt="" width="960" height="640" decoding="async" hidden>
+        <img class="view-1" id="view-2" alt="" width="960" height="640" decoding="async" hidden>
+      </div>
       <div class="view-say">
         <p class="bub" id="view-eg" data-t="eg.heater"></p>
         <a class="btn btn-sm" id="view-use" href="#start"><span data-t="svc.use"></span> @arr</a>
@@ -158,7 +167,7 @@
       <p class="lede" data-t="priv.lede"></p>
       <ul class="pts"><li data-t="priv.1"></li></ul>
     </div>
-    <div class="pwrap" data-r>
+    <div class="pwrap">
     @table
     <p class="ptog" role="group" data-ta="aria-label=priv.tl"><button type="button" class="seg" id="p-0" aria-pressed="true" data-t="priv.t0"></button><button type="button" class="seg" id="p-1" aria-pressed="false" data-t="priv.t1"></button></p>
     <article class="pcard" id="pcard" aria-labelledby="pcard-h">

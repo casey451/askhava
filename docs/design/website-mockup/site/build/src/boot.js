@@ -8,20 +8,25 @@
      home-800 / home-1200  the whole home as the story opens      done-800 / done-1200  with nothing wrong
    "lead" is the job the story follows from start to finish. Garage doors are a launch service
    (owner, December 23, 2026). To tell the story with another job, change the one word, for example to 'heater'.
-   "scenes" is the order of the buttons and of the quick fixes after the lead job; "also" caps how many
-   quick fixes the story shows, so it stays near 25 seconds.
-   "clips" lists, for a beat (open, say, quotes, pick, work, done, home, or a scene id for its quick fix), the
-   videos to play in order, by hero4's file names without ".mp4"; a star means it loops until the beat ends.
-   A clip that is not in the folder is skipped and the beat shows its still, so the list can be ahead of the
-   renders. "film" is the lead job the clips were shot for; with another lead they are not used. "stills"
+   "scenes" is the order of the buttons; "also" is the order of the quick fixes the story shows after the lead
+   job (round 28: the fan keeps its button and is not in the story).
+   "clips" lists, for a beat (open, say, quotes, pick, work, done, end, home, or a scene id for its quick fix),
+   the videos to play in order, by hero4's file names without ".mp4"; a star means it loops until the beat ends.
+   "new|old" plays the first of the two that is in the folder, and a clip that does not loop is only ever played
+   by the first beat that names it, so the list holds the old film and the new one at once and each new clip
+   takes its place the day it lands. A clip that is in no folder is skipped and the beat shows its still.
+   hero4's manifest can replace any of this ("_story", see build/art/encode.py); it arrives as "film_".
+   "end" is the closing piece of the film. It plays once a visit, only when the story ran to its end by itself,
+   and any tap, key or scroll away goes straight back to the home. With no such clip there is no such beat.
+   "cards" is when each quote arrives, in seconds from the start of its beat. "cams" (made by encode.py) says for
+   each clip whether it opens and closes on the whole home (a cut-out on the page) or in the rounded frame, and
+   when that changes. "film" is the lead job the clips were shot for; with another lead they are not used. "stills"
    names, per beat, the clip whose first frame stands in for it (under the clip, and instead of it with reduced
    motion or on a slow or saving connection). "secs" is each clip's length, filled in by the build from hero4's
    manifest. "ms" is how long each beat stays up; a beat with clips stays at least as long as they run.
    "cue" is how far into a quick fix's clip its cure begins (hero4: glide 20 frames, cure 22, hold 12 of 54);
    the fix's words and its tick appear then, not when the camera starts to move. "hold" is how long, in ms,
    the page stays on a quick fix's last frame before the next clip (hero4 asks for 0.8 s).
-   Final clip lengths (hero4, 30 fps): 03_van 2.0 s under "You pick."; 04_door 2.8 s (the walk up the drive)
-   and 05_repair 2.0 s under "does the work"; 06_carin 6.7 s under "Done."; each quick fix 1.8 s plus the hold.
    A beat always lasts its clips, so nothing here needs changing when a clip's length does.
    "yard" names the seventh repair, the lawn: it has no close-up; its clip is the finale, where the
    sprinklers come on, and it gets its own words, mark and button.
@@ -38,17 +43,22 @@ var LAFTLY={
     dir:'assets/hero/',
     lead:'garage',
     scenes:['garage','heater','fan','lamps','ac','gate'],
-    also:5,
+    also:['heater','lamps','ac','gate'],
     film:'garage',
-    clips:{say:['01_pushin','02_stuck_loop*'],quotes:['02_stuck_loop*'],pick:['03_van'],work:['04_door','05_repair'],done:['06_carin'],more:['07_pullback'],
-           heater:['08_fix_heater'],fan:['09_fix_fan'],lamps:['10_fix_lamps'],ac:['11_fix_ac'],gate:['14_fix_gate'],lawn:['12_finale'],home:['13_idle_loop*']},
+    clips:{say:['01_pushin','02_say|02_stuck_loop*'],quotes:['02b_quotes|02_stuck_loop*'],pick:['02c_pick|03_van'],
+           work:['03_van','04_door','05_repair'],done:['05b_fit','06_carin'],more:['07_pullback'],
+           heater:['08_fix_heater'],fan:['09_fix_fan'],lamps:['10_fix_lamps'],ac:['11_fix_ac'],gate:['14_fix_gate'],
+           lawn:['15_yard','12_finale'],end:['15_ending_site'],home:['13_idle_loop*']},
+    cards:[.2,1.1,2.3],
+    film_:@story,
+    cams:@cams,
     yard:'lawn',
     cue:.37,
     hold:1000,
     stills:{say:'02_stuck_loop',quotes:'02_stuck_loop',pick:'04_door',work:'05_repair',done:'07_pullback',more:''},
     secs:@secs,
     cues:@cues,
-    ms:{open:2600,say:3200,quotes:4800,pick:2600,work:2800,done:2800,more:2200,also:2800,yard:2400,home:4200},
+    ms:{open:2600,say:3200,quotes:4600,pick:3000,work:2800,done:2800,more:2200,also:2800,yard:2400,rest:1400,end:1000,home:4200},
     fit:[0,0,1],
     have:@have,
     spots:@spots

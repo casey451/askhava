@@ -54,7 +54,7 @@ button{cursor:pointer}
 .hdr-row{display:flex;align-items:center;gap:clamp(8px,1.6vw,22px);height:var(--hh)}
 .brand{flex:none;display:flex;align-items:center;min-height:44px;min-width:44px}
 .nav{display:none;gap:clamp(14px,2vw,30px);margin-left:clamp(8px,2vw,34px)}
-.nav a,.menu-panel a{text-decoration:none;font-weight:500;display:flex;align-items:center;min-height:44px}
+.nav a,.menu-panel a:not(.btn){text-decoration:none;font-weight:500;display:flex;align-items:center;min-height:44px}
 .nav a{white-space:nowrap}
 .nav a:hover{color:var(--green)}
 .area{margin-left:auto;display:flex;align-items:center;gap:7px;font-variant-numeric:tabular-nums;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:22px;text-decoration:none;white-space:nowrap;background:var(--paper)}
@@ -69,8 +69,10 @@ html:not(.has-zip) .lang{margin-left:auto}
 .menu summary::-webkit-details-marker{display:none}
 .burger{width:22px;height:14px;border-block:2px solid var(--ink);position:relative}
 .burger::after{content:"";position:absolute;inset:4px 0 auto;border-top:2px solid var(--ink)}
-.menu-panel{position:absolute;left:0;right:0;top:100%;min-height:calc(100vh - var(--hh));min-height:calc(100dvh - var(--hh));background:var(--paper);border-top:1px solid var(--line);padding:8px var(--pad) 20px;display:grid;align-content:start}
-.menu-panel a{min-height:52px;border-bottom:1px solid var(--line-2);font-size:1.125rem}
+.menu-panel{position:absolute;left:0;right:0;top:100%;min-height:calc(100vh - var(--hh));min-height:calc(100dvh - var(--hh));background:var(--paper);border-top:1px solid var(--line);padding:8px var(--pad) max(28px,env(safe-area-inset-bottom));display:grid}
+.menu-panel{grid-template-rows:repeat(5,auto) 1fr;align-content:stretch}
+.menu-panel a:not(.btn){min-height:64px;border-bottom:1px solid var(--line-2);font:400 1.75rem/1.15 var(--serif);letter-spacing:-.012em}
+.menu-cta{align-self:end;min-height:56px;font-size:1.125rem}
 @media(max-width:399px){.area-c{display:none}}
 @media(max-width:1179px){.area-town{display:none}}
 @media(max-width:519px){.brand img{display:none}.brand::before{content:"";width:34px;height:30px;background:url(assets/img/laftly-mark-evergreen.svg) center/contain no-repeat}html:not(.has-zip) .brand img{display:block}html:not(.has-zip) .brand::before{display:none}}
@@ -83,7 +85,7 @@ html:not(.has-zip) .lang{margin-left:auto}
 @media(min-width:1800px){html{font-size:calc(16px + (100vw - 1800px)*.0085)}}
 @media(min-width:1240px){.has-zip .hdr-cta.hdr-biz{display:inline-flex}}
 /*@home-top*/
-.hero{padding-block:clamp(16px,3.5vh,48px) clamp(24px,4vh,48px);overflow-x:clip}
+.hero{padding-block:clamp(14px,2vh,48px) clamp(16px,2vh,48px);overflow-x:clip}
 .hero-grid{display:grid;gap:14px clamp(20px,4vw,40px)}
 .hero-text{min-width:0;position:relative;z-index:2}
 .hero .display{font-size:clamp(2.1rem,9.6vw,4.6rem)}
@@ -118,7 +120,7 @@ html:not(.has-zip) .lang{margin-left:auto}
 @keyframes nudge{50%{transform:scale(1.02)}}
 @media(prefers-reduced-motion:no-preference){.nudge .card{animation:nudge .8s var(--io) 2}}
 /* The home. It sits in the page and scrolls with it; no frame, its own background is the page colour. */
-.stage{min-width:0;position:relative;z-index:1;margin-top:-22px}
+.stage{min-width:0;position:relative;z-index:1;margin-top:-14px}
 .stage-pic{position:relative;aspect-ratio:3/2;margin-inline:calc(var(--pad)*-1);contain:layout paint}
 .plate,.st-wide,.st-l,.veil{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .plate{transform-origin:0 0;transition:transform .45s var(--io);will-change:transform}
@@ -135,28 +137,67 @@ html:not(.has-zip) .lang{margin-left:auto}
 .pin{position:absolute;width:22px;height:22px;margin:-11px;border-radius:50%;border:3px solid #B5532F;background:var(--paper);transform:scale(0);transition:transform .4s var(--ease) calc(var(--n)*90ms + .3s),background-color .3s,border-color .3s}
 .marked .pin{transform:scale(.62)}
 .pin.ok{border-color:var(--green);background:var(--green) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.6 8.4l2.9 2.9 5.9-6.4' fill='none' stroke='%23F7F5F0' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
-/* H.264 cannot hold the page colour exactly, so the clip's rim is masked and the real page shows there */
-/* the clip's ground is a shade off the page's, so its edges fade out */
-#st-v{z-index:997;-webkit-mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent),linear-gradient(transparent,#000 3%,#000 97%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent),linear-gradient(transparent,#000 3%,#000 97%,transparent);mask-composite:intersect}
-/* words and cards lie along the bottom edge of the picture, over the ground, where they hide nothing */
-.ov{position:absolute;z-index:1000;inset:0 var(--pad);pointer-events:none}
+/* --- cut-out and frame ---
+   The whole home stands on the page itself. A close-up is a picture in one rounded frame, always the same one:
+   5.2% in from the sides and 7.75% from top and bottom of the filmed picture, which is also just inside the soft
+   edge the first clips have baked in. Pictures without that edge drop in with nothing to change. */
+.pics{position:absolute;inset:0;isolation:isolate;clip-path:inset(0 0 round 0);transition:clip-path .34s var(--io),transform .34s var(--io)}
+.framed .pics{clip-path:inset(7.75% 5.2% round 28px)}
+.framed .plate{visibility:hidden}
+.plate{transition:transform .45s var(--io),visibility 0s .34s}
+.framed .plate{transition:transform .45s var(--io),visibility 0s}
+.framed.fcut .pics,.fcut .pics{transition:none}
+.fcut .plate{transition:transform .45s var(--io)}
+#st-v{z-index:997}
+.frm,.ov,.ba{position:absolute;left:5.2%;right:5.2%;top:7.75%;bottom:7.75%}
+.frm{z-index:996;border-radius:28px;box-shadow:inset 0 0 0 1px rgba(30,41,38,.13);opacity:0;transition:opacity .3s ease;pointer-events:none}
+.framed .frm{opacity:1}
+/* round the cut-out, the ground's own shadow runs out into the page instead of stopping at the picture's edge */
+.rim{position:absolute;inset:0;z-index:995;pointer-events:none;transition:opacity .3s ease;
+  background:linear-gradient(90deg,var(--ivory),rgba(247,245,240,0)) 0 0/12% 62% no-repeat,linear-gradient(90deg,var(--ivory),rgba(247,245,240,0)) 0 100%/2.4% 100% no-repeat,
+    linear-gradient(270deg,var(--ivory) 6%,rgba(247,245,240,0)) 100% 100%/8.5% 50.5% no-repeat,linear-gradient(270deg,var(--ivory),rgba(247,245,240,0)) 100% 0/3% 100% no-repeat,
+    linear-gradient(0deg,var(--ivory) 8%,rgba(247,245,240,0)) 0 100%/100% 11% no-repeat,linear-gradient(180deg,var(--ivory),rgba(247,245,240,0)) 0 0/100% 4% no-repeat}
+/* the closing piece throws a longer shadow */
+[data-beat=end] .rim{background:linear-gradient(270deg,var(--ivory) 5%,rgba(247,245,240,0)) 100% 0/15% 100% no-repeat,linear-gradient(90deg,var(--ivory),rgba(247,245,240,0)) 0 0/6% 100% no-repeat,linear-gradient(0deg,var(--ivory) 8%,rgba(247,245,240,0)) 0 100%/100% 10% no-repeat,linear-gradient(180deg,var(--ivory),rgba(247,245,240,0)) 0 0/100% 6% no-repeat}
+.framed .rim{opacity:0}
+/* words and cards lie along the bottom of the picture, inside the frame */
+.ov{z-index:1000;margin:clamp(8px,1.1vw,16px);pointer-events:none}
 .ov>*{position:absolute;opacity:0;transform:translateY(10px);transition:opacity .35s ease,transform .45s var(--ease)}
-.ov-tag{top:3%;left:0;background:var(--ink);color:var(--ivory);padding:2px 10px;border-radius:10px}
-.ov-msg{right:0;bottom:2%;max-width:90%;background:var(--green);color:var(--ivory);padding:10px 14px;border-radius:16px 16px 5px 16px;line-height:1.3;box-shadow:0 14px 26px -14px rgba(30,41,38,.5)}
-.ov-quotes{left:0;right:0;bottom:2%;display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.ov-q{display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:baseline;background:var(--paper);border:2px solid transparent;border-radius:14px;padding:7px 12px;box-shadow:0 14px 26px -14px rgba(30,41,38,.5);transition:opacity .4s ease,border-color .3s}
-.ov-q b{font:400 1.125rem/1.2 var(--serif)}
+.ov-tag{top:0;left:0;background:var(--ink);color:var(--ivory);padding:2px 10px;border-radius:10px}
+.ov-msg{right:0;bottom:0;max-width:90%;background:var(--green);color:var(--ivory);padding:10px 14px;border-radius:16px 16px 5px 16px;line-height:1.3;box-shadow:0 14px 26px -14px rgba(30,41,38,.5)}
+.ov-quotes{left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(5px,.8vw,10px)}
+/* each quote has its own coloured edge; the first is the gold of the van's stripe */
+.ov-q,.ov-ptag{background:linear-gradient(90deg,var(--tab) 6px,var(--paper) 6px);--tab:#C99A3A}
+.ov-q+.ov-q{--tab:#5F7D95}
+.ov-q+.ov-q+.ov-q{--tab:#A4533A}
+.ov-q{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:2px;border-radius:12px;padding:7px 6px 7px 13px;box-shadow:0 14px 26px -14px rgba(30,41,38,.5),0 0 0 0 var(--green);transition:opacity .4s ease,transform .5s var(--io),box-shadow .3s}
+.ov-q b{font:400 1.0625rem/1.1 var(--serif);text-wrap:balance}
 .ov-q>span{font:400 1.25rem/1 var(--serif);font-variant-numeric:lining-nums}
-.ov-picked{display:none;grid-column:1/-1;justify-self:start;font-style:normal;font-weight:600;color:var(--green);line-height:1.3}
+.ov-q i{font-style:normal;color:var(--soft);line-height:1.3}
+.ov-picked{font-style:normal;font-weight:600;color:var(--green);line-height:1.3}
+.ov-q .ov-picked{display:none}
 .ov-picked::before{content:"";display:inline-block;width:.42em;height:.8em;margin:0 .5em .05em .15em;border:solid currentColor;border-width:0 2.5px 2.5px 0;transform:rotate(40deg)}
-.ov-q i{grid-column:1/-1;font-style:normal;color:var(--soft);line-height:1.3}
-[data-beat=say] .ov-msg,[data-beat=ask] .ov-msg,[data-beat=quotes] .ov-quotes,[data-beat=pick] .ov-quotes,[data-beat=work] .ov-quotes,[data-beat=quotes] .ov-tag,[data-beat=pick] .ov-tag,[data-beat=work] .ov-tag{opacity:1;transform:none}
-/* the picked quote keeps its outline and its "Picked" label while the business does the work */
-[data-beat=pick] #ov-q0,[data-beat=work] #ov-q0{border-color:var(--green)}
-[data-beat=pick] .ov-picked,[data-beat=work] .ov-picked{display:block}
-[data-beat=pick] #ov-q0 i,[data-beat=work] #ov-q0 i{display:none}
-[data-beat=pick] .ov-q+.ov-q{opacity:.45}
-[data-beat=work] .ov-q+.ov-q{opacity:0}
+.ov-ptag{left:0;top:38px;display:flex;align-items:baseline;gap:8px;white-space:nowrap;border-radius:10px;padding:7px 12px 7px 16px;line-height:1.3;box-shadow:0 10px 20px -12px rgba(30,41,38,.5);transform-origin:0 100%}
+.ov-ptag b,.ov-ptag span{font:400 1.125rem/1.3 var(--serif);font-variant-numeric:lining-nums}
+[data-beat=say] .ov-msg,[data-beat=ask] .ov-msg,[data-beat=quotes] .ov-quotes,[data-beat=pick] .ov-quotes,[data-beat=quotes] .ov-tag,[data-beat=pick] .ov-tag,[data-beat=work] .ov-tag,[data-beat=work] .ov-ptag{opacity:1;transform:none}
+/* the quotes arrive one by one (--t is set from the film), one is picked, the others leave, and the picked one then
+   shrinks to a tag so the people in the picture are seen. All of it stops with the pause button. */
+@keyframes card{from{opacity:0;transform:translateY(16px)}}
+@keyframes shrink{to{opacity:0;transform:translate(-6%,-60%) scale(.72)}}
+@keyframes tagin{from{opacity:0;transform:translateY(46px) scale(1.12)}to{opacity:1;transform:none}}
+[data-beat=quotes] .ov-q{animation:card .5s var(--ease) var(--t,0s) backwards}
+[data-beat=pick] #ov-q0{box-shadow:0 14px 26px -14px rgba(30,41,38,.5),0 0 0 2px var(--green);animation:shrink .45s var(--io) 1.35s forwards}
+[data-beat=pick] .ov-q .ov-picked{display:block}
+[data-beat=pick] #ov-q0 i{display:none}
+[data-beat=pick] .ov-q+.ov-q{opacity:0;transform:translateY(24px)}
+[data-beat=work] .ov-q,[data-beat=work] #ov-q0{opacity:0;transition:none}
+[data-beat=pick] .ov-ptag{animation:tagin .45s var(--io) 1.4s both}
+.still .ov-q,.still #ov-q0,.still .ov-ptag{animation:none}
+.paused .ov *,.off .ov *,.hold .ov *{animation-play-state:paused!important}
+/* Before and After sit on the picture they change */
+.ba{display:none;z-index:1001;right:auto;top:auto;margin:clamp(8px,1.1vw,16px);gap:4px}
+[data-beat=see] .ba{display:flex}
+.ba .seg{box-shadow:0 8px 18px -10px rgba(30,41,38,.6)}
 /* the story's controls are laid out from the first paint (no shift when the script arrives); without script they are not shown */
 html:not(.js) .story{display:none}
 .prog{display:flex;gap:4px;margin-top:6px;min-height:3px}
@@ -165,66 +206,68 @@ html:not(.js) .story{display:none}
 .prog .was b{transform:none}
 @keyframes fill{to{transform:none}}
 .prog .now b{animation:fill linear forwards}
-.paused .prog b,.off .prog b,.hold .prog b,[data-beat=see] .prog b,[data-beat=ask] .prog b{animation-play-state:paused}
+.hold .prog .now b{animation:none}
+.paused .prog b,.off .prog b,[data-beat=see] .prog b,[data-beat=ask] .prog b{animation-play-state:paused}
 .still .prog .now b{animation:none;transform:none}
 .story-row{display:flex;align-items:center;gap:6px;margin-top:6px}
-.cap{flex:1;min-height:2.3em;display:flex;align-items:center;font-family:var(--serif);font-size:clamp(1.2rem,1.05rem + .8vw,1.7rem);line-height:1.15;letter-spacing:-.01em}
+.cap{text-wrap:balance;flex:1;min-height:2.3em;display:flex;align-items:center;font-family:var(--serif);font-size:clamp(1.2rem,1.05rem + .8vw,1.7rem);line-height:1.15;letter-spacing:-.01em}
 .st-btn{flex:none;width:44px;height:44px;border:1px solid var(--line);border-radius:50%;background:var(--paper);display:grid;place-items:center;color:var(--ink)}
 .st-btn svg{width:14px;height:14px;fill:currentColor}
 .st-btn[aria-pressed=true] .i-pause,.st-btn[aria-pressed=false] .i-play{display:none}
-/* while one problem is open the three story buttons give way to Before, After and Whole home */
-.see-ctl{display:none;gap:4px}
-.seg{min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:22px;background:var(--paper);font-weight:500;white-space:nowrap}
+/* while one problem is open the three story buttons give way to Whole home */
+.seg{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:22px;background:var(--paper);font-weight:500;white-space:nowrap}
 .seg[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--ivory)}
-[data-beat=see] .see-ctl{display:flex}
+.see-x{display:none;flex:none}
+[data-beat=see] .see-x{display:block}
 [data-beat=see] .st-btn{display:none}
 .story .chips{margin-top:6px;gap:5px}
-.story .chip{padding:0 10px 0 28px;position:relative}
+.story .chip{padding:0 10px 0 28px;position:relative;white-space:nowrap}
 .story .chip::before{content:"";position:absolute;left:9px;top:50%;width:13px;height:13px;margin-top:-6.5px;border-radius:50%;border:2px solid #B5532F}
 .story .chip.ok::before{border-color:var(--green);background:var(--green)}
 .story .chip[aria-pressed=true]::before{border-color:var(--ivory)}
+.story .chip[aria-pressed=true].ok::before{background:var(--ivory)}
 @media(max-width:999px){
+  /* one row of buttons that slides sideways and fades out at its right edge, which says there is more */
+  .slide,.story .chips{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+  .slide::-webkit-scrollbar,.story .chips::-webkit-scrollbar{display:none}
+  .slide .chip,.story .chip{flex:none}
+  .slide{margin-inline:calc(var(--pad)*-.5);padding-inline:calc(var(--pad)*.5)}
+  .story .chips{margin-inline:calc(var(--pad)*-1);padding:3px 34px 3px var(--pad);margin-block:3px 0;position:relative;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 34px),transparent)}
   .ov-q i{display:none}
-  .ov-q{grid-template-columns:1fr;padding:6px 10px}
-  /* one row of services that slides sideways, so the open panel stays short and the home stays in reach */
-  .slide{flex-wrap:nowrap;overflow-x:auto;margin-inline:calc(var(--pad)*-.5);padding-inline:calc(var(--pad)*.5);scrollbar-width:none}
-  .slide .chip{flex:none}
-  [data-beat=see] .cap{font-size:1.125rem}
-  /* the caption always has room for two lines, so the buttons under it never move */
-  .cap{min-height:2.4em}
+  /* the caption always has room for two lines beside the buttons, so nothing under it ever moves */
+  .cap{font-size:clamp(1.0625rem,.9rem + .8vw,1.375rem);min-height:44px}
 }
 @media(max-width:479px){
-  /* the words keep the full width and two fixed lines; the buttons sit on their own row under them */
-  .story-row{flex-wrap:wrap;justify-content:flex-end}
-  .cap{flex:0 0 100%}
+  .ov-q b{font-size:1rem}
+  /* on a phone the tag is just the colour and the word, beside the example tag, clear of the door and the worker */
+  .ov-ptag{left:auto;right:0;top:0;padding:4px 10px 4px 14px;transform-origin:100% 100%}
+  .ov-ptag b,.ov-ptag span{display:none}
   #zip{flex-basis:6.5rem}
   .field-row .btn{padding-inline:14px}
-}
-@media(max-width:479px){
-  /* Before / After / Whole home get their own row; the caption keeps the full width */
-  [data-beat=see] .story-row{flex-wrap:wrap}
-  [data-beat=see] .cap{flex:0 0 100%}
-  [data-beat=see] .see-ctl{flex:1}
-  [data-beat=see] .seg{flex:1}
-  /* the sliding row fades at its right edge, which says there is more */
   .slide{-webkit-mask-image:linear-gradient(90deg,#000 82%,transparent);mask-image:linear-gradient(90deg,#000 82%,transparent);padding-right:18%}
 }
 @media(min-width:1000px){
   .hero-grid{grid-template-columns:minmax(0,41fr) minmax(0,59fr);grid-template-rows:auto 1fr;align-items:start}
+  .hero{padding-block:clamp(16px,3.5vh,48px) clamp(24px,4vh,48px)}
   .hero-text{padding-top:clamp(0px,3.5vh,56px)}
   .hero .display{font-size:min(5.25rem,5.4vw,10.5vh)}
+  :lang(es) .hero .display{font-size:min(4.6rem,4.7vw,9.6vh)}   /* the longer Spanish lines stay clear of the picture */
   .cost{grid-column:1;grid-row:2}
   /* the model fills the stage; the stage is as large as leaves the words and buttons on the first screen */
-  .stage{grid-column:2;grid-row:1/3;margin:0 0 0 -6%}
-  .stage-pic{width:min(calc(100% + var(--pad)),calc((100svh - var(--hh) - 205px)*1.5));min-width:26rem;margin-inline:auto calc(var(--pad)*-1)}
-  .ov{inset:0 var(--pad) 0 12%}
-  .ov-quotes{left:auto;width:min(100%,36rem)}
-  @media(min-width:1100px){.ov-quotes{grid-template-columns:repeat(2,minmax(260px,1fr))}}
-  @media(min-width:1240px){.ov-quotes{grid-template-columns:repeat(2,minmax(280px,1fr));width:min(100%,40rem);gap:10px}.ov-q{padding:12px 16px}.ov-q b{font-size:1.3125rem}.ov-q>span{font-size:1.625rem}.ov-msg{font-size:1.375rem;padding:14px 20px}.ov-tag{font-size:1.0625rem;padding:4px 12px}}
-  .story{padding-left:12%}
+  .stage{grid-column:2;grid-row:1/3;margin:0 0 0 -6%;container-type:inline-size;--w:max(26rem,min(calc(100cqw + var(--pad)),calc((100svh - var(--hh) - 205px)*1.5)))}
+  .stage-pic{width:var(--w);margin-inline:auto calc(var(--pad)*-1)}
+  /* the frame's right edge is the page's right edge; the caption, the bar and the buttons share its left edge */
+  .pics{transform-origin:94.8% 50%}
+  .framed .pics{transform:translate(calc(5.2% - var(--pad)),4%) scale(.953)}
+  .frm,.ov{left:auto;right:var(--pad);width:85.4%;top:13.7%;bottom:5.7%}
+  .ov{width:calc(85.4% - 2*clamp(8px,1.1vw,16px))}
+  .ba{left:calc(14.6% - var(--pad));bottom:5.7%}
+  .story{width:min(100%,calc(var(--w)*.854));margin-left:auto}
+  @media(min-width:1240px){.ov-q{padding:11px 12px 11px 19px}.ov-q b{font-size:1.1875rem}.ov-q>span{font-size:1.5rem}.ov-msg{font-size:1.375rem;padding:14px 20px}.ov-tag{font-size:1.0625rem;padding:4px 12px}.ov-ptag{top:44px}}
   .cap{font-size:1.375rem;min-height:1.6em}
   /* seven problem buttons on one line, in Spanish too */
-  .story .chips{gap:4px;margin-left:-40px}
+  .story .chips{gap:4px}
+  @media(max-width:1239px){.story .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;position:relative;padding:3px 34px 3px 3px;margin:3px 0 0 -3px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 34px),transparent)}.story .chip{flex:none}}
   .story .chip{padding:0 8px 0 23px}
   .story .chip::before{left:6px}
 }
@@ -236,11 +279,12 @@ html:not(.js) .story{display:none}
 .ab-hero .lede{margin-top:clamp(18px,3vh,30px);max-width:32em;color:var(--ink)}
 .ab-why{margin-top:14px;max-width:34em;color:var(--soft)}
 .ab-pic{max-width:30rem;margin-inline:auto}
+@media(max-width:479px){.ab-hero .ln{white-space:normal}}
 @media(max-width:699px){.ab-pic{max-width:15rem;margin-block:-8px -4px}.ab-hero{padding-bottom:20px}}
 .ab-pic img{width:100%;height:auto;-webkit-mask-image:radial-gradient(closest-side,#000 82%,transparent);mask-image:radial-gradient(closest-side,#000 82%,transparent)}
-.facts{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:18px clamp(16px,4.5vw,72px);margin-top:clamp(24px,5vh,56px);padding-top:22px;border-top:1px solid var(--line)}
-.facts dt{color:var(--soft)}
-.facts dd{font-family:var(--serif);font-size:clamp(1.25rem,.9rem + 1.5vw,2.2rem);line-height:1.1}
+.facts{display:grid;grid-template-columns:auto auto minmax(max-content,1fr);gap:18px clamp(14px,2.3vw,34px);margin-top:clamp(24px,5vh,56px);padding-top:22px;border-top:1px solid var(--line)}
+.facts dt{color:var(--soft);white-space:nowrap}
+.facts dd{font-family:var(--serif);font-size:clamp(1.125rem,.85rem + .9vw,1.7rem);line-height:1.15;white-space:nowrap}
 @media(min-width:1000px){
   .ab-grid{grid-template-columns:minmax(0,55fr) minmax(0,45fr)}
   .ab-text{position:relative;z-index:1;min-width:0}
@@ -254,13 +298,20 @@ html:not(.js) .story{display:none}
 #tale .wm{opacity:clamp(0,calc(var(--q)*6.6 - 5.6),1);transform:none;transition:none}
 .tale-ctl{display:flex;align-items:center;justify-content:center;gap:14px;width:100%;margin-top:clamp(70px,12vw,140px);padding:8px 16px 14px;color:var(--soft);font-weight:500}
 .tale-ctl span{white-space:nowrap}
-.tale-ctl input{flex:1 1 6rem;max-width:20rem;min-width:0;height:44px;margin:0;accent-color:var(--green);cursor:ew-resize;touch-action:pan-y}
+.tale-ctl input{flex:1 1 6rem;max-width:22rem;min-width:0;height:44px;margin:0;background:none;-webkit-appearance:none;appearance:none;cursor:ew-resize;touch-action:pan-y}
+/* a handle that asks to be slid: 28 px to see, 44 px to touch */
+.tale-ctl input::-webkit-slider-runnable-track{height:44px;background:linear-gradient(rgba(30,41,38,.3),rgba(30,41,38,.3)) center/100% 2px no-repeat}
+.tale-ctl input::-moz-range-track{height:2px;background:rgba(30,41,38,.3)}
+.tale-ctl input::-webkit-slider-thumb{-webkit-appearance:none;width:44px;height:44px;border:0;background:var(--thumb)}
+.tale-ctl input::-moz-range-thumb{width:44px;height:44px;border:0;background:var(--thumb)}
+.tale-ctl{--thumb:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Ccircle cx='22' cy='22' r='15' fill='%23245849'/%3E%3Cpath d='M19 17l-5 5 5 5M25 17l5 5-5 5' fill='none' stroke='%23F7F5F0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/44px no-repeat}
 html:not(.js) .tale-ctl{display:none}
 #tale .wood0{opacity:clamp(0,calc(1 - var(--q)*4),1)}
 .joinery{position:relative;aspect-ratio:382.1/102}
 .jn,.jn>svg{position:absolute;inset:0;width:100%;height:100%}
 .wood{position:absolute;left:-7.2%;top:-22.5%;width:40.7%}
 .wood img{width:100%;height:auto;-webkit-mask-image:radial-gradient(closest-side,#000 80%,transparent);mask-image:radial-gradient(closest-side,#000 80%,transparent)}
+@media(max-width:359px){.facts{grid-template-columns:auto 1fr}}
 @media(min-width:900px){.tale{margin-top:0}.ab-hero .display{font-size:min(3.9vw,4.4rem)}}
 /* the twenty-picture version: no card, large, on the page itself */
 .seqt{background:none;padding:0;border-radius:0;overflow:visible;contain:none;position:relative;margin-inline:calc(var(--pad)*-.6)}
@@ -281,20 +332,23 @@ html:not(.js) .fr0{display:none}
   .ab-grid:has(.seqt) .display{font-size:min(3.5vw,4rem)}
 }
 /*@page-top*/
+/* a fine line closes the frame where the picture's own ground is the colour of the page */
+.pg-pic::after,.rw-bg::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(30,41,38,.13);pointer-events:none}
+.pg-pic{position:relative}
 .pg-hero{padding-block:clamp(24px,5vh,64px) clamp(28px,5vh,64px);overflow-x:clip}
 .pg-grid{display:grid;gap:clamp(8px,3vw,40px);align-items:center}
 .pg-hero .display{margin-top:12px;font-size:min(clamp(2.2rem,1.1rem + 3.6vw,4.6rem),10vw)}
 .pg-hero .lede{margin-top:clamp(16px,2.6vh,28px);max-width:31em;color:var(--ink)}
 .pg-two{margin-top:12px;max-width:34em;color:var(--soft)}
 .pg-go{margin-top:clamp(18px,3vh,30px)}
-.pg-pic{margin-inline:calc(var(--pad)*-1);aspect-ratio:5/4}
+.pg-pic{aspect-ratio:3/2;border-radius:28px;overflow:hidden}
 .pg-pic img{width:100%;height:100%;object-fit:cover}
-.pg-pic.r32{aspect-ratio:3/2}
 .soft{color:var(--soft)}
 @media(min-width:1000px){
-  .pg-grid{grid-template-columns:minmax(0,52fr) minmax(0,48fr)}
-  .pg-pic{margin-inline:-4% calc(var(--pad)*-1)}
+  .pg-grid{grid-template-columns:minmax(0,47fr) minmax(0,53fr)}
   .pg-text{position:relative;z-index:1}
+  :lang(es) .pg-hero:not(.bz-hero) .display{font-size:min(3.9vw,4rem)}
+  .bz-hero .pg-grid{grid-template-columns:minmax(0,52fr) minmax(0,48fr)}
 }
 .cmp{position:relative;aspect-ratio:3/2;overflow:hidden;--p:50}
 .cmp picture,.cmp img{display:block;width:100%;height:100%;object-fit:cover}
@@ -306,8 +360,8 @@ html:not(.js) .fr0{display:none}
 .cmp-h i::after{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px;border-radius:50%;background:var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 7l-5 5 5 5M15 7l5 5-5 5' fill='none' stroke='%231E2926' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/22px no-repeat;box-shadow:0 6px 16px -6px rgba(30,41,38,.6)}
 .cmp-r{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
 .cmp:focus-within .cmp-h i::after{outline:3px solid var(--green);outline-offset:3px}
-.cmp-l{position:absolute;top:8%;background:var(--ink);color:var(--ivory);padding:2px 12px;border-radius:12px;pointer-events:none}
-.cmp-l0{left:8%}.cmp-l1{right:8%}
+.cmp-l{position:absolute;top:16px;background:var(--ink);color:var(--ivory);padding:2px 12px;border-radius:12px;pointer-events:none}
+.cmp-l0{left:16px}.cmp-l1{right:16px}
 html:not(.js) .cmp-r,html:not(.js) .cmp-h{display:none}
 /*@biz-top*/
 .fee{background:var(--deep);border-radius:20px;padding:clamp(20px,3vw,34px)}
@@ -332,7 +386,7 @@ html:not(.js) .calc{display:none}
 .fee-n{margin-top:18px;padding-top:16px;border-top:1px solid rgba(247,245,240,.16)}
 .fee-rows dt{max-width:16em}
 .bz-hero .pg-grid{align-items:start}
-@media(min-width:900px){.bz-hero .display{font-size:min(4.3vw,4.4rem)}}
+@media(min-width:900px){.bz-hero .display{font-size:min(3.8vw,4rem)}}
 @media(max-width:899px){.bz-hero .display{font-size:min(clamp(2.2rem,1.1rem + 3.6vw,4.6rem),8.6vw)}}
 .pg-free{display:block;margin-top:12px;color:var(--soft)}
 .fee.solo{position:relative;color:var(--ivory);width:min(100%,28rem);margin-top:-3.5rem;padding:clamp(16px,2vw,24px) clamp(18px,2.4vw,28px)}
@@ -349,7 +403,6 @@ html:not(.js) .calc{display:none}
 .fee.solo .fee-rows dd{font-size:clamp(1.9rem,1.5rem + 1.2vw,2.5rem)}
 .fee.solo .calc{margin-top:10px;padding-bottom:12px}
 @media(min-width:900px){
-  .bz-hero .pg-pic{margin-inline:6% calc(var(--pad)*-1)}
   .fee.solo{margin:-8rem 0 0 -5%}
 }
 /*@below*/
@@ -471,13 +524,19 @@ html:not(.js) .calc{display:none}
 .svc-b svg{width:26px;height:26px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .svc-b[aria-pressed=true]{color:var(--green);transform:translateX(10px)}
 .svc-foot{color:var(--soft);margin-top:14px}
-.view{position:relative;aspect-ratio:5/4;margin-inline:calc(var(--pad)*-1);contain:layout paint}
-.view img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.view.r32{aspect-ratio:3/2}
+/* the picture in its frame; on a phone the example and its button hang off the bottom edge, so the picture is seen */
+.view{position:relative}
+.view-pic,.ptable{border-radius:28px;overflow:hidden}
+.view-pic{position:relative;aspect-ratio:3/2;contain:layout paint}
+.view-pic::after,.ptable::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(30,41,38,.13);pointer-events:none}
+.ptable{position:relative}
+.view-pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .view-1{opacity:0;transition:opacity .4s ease}
-.view-say{z-index:1000;position:absolute;left:var(--pad);right:var(--pad);bottom:4%;display:grid;justify-items:end;gap:10px}
 .view-1.on{opacity:1}
-@media(min-width:900px){.svc-grid{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}.view{margin-inline:0 calc(var(--pad)*-.5)}}
+.view-say{position:relative;z-index:1;display:grid;justify-items:end;gap:10px;margin:-34px 12px 0}
+/* the example keeps room for its longest line, so a longer one never moves anything */
+.view-say .bub{min-height:calc(2.4em + 32px);display:grid;align-content:center}
+@media(min-width:900px){.svc-grid{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}.view-say{position:absolute;inset:auto 20px 20px;margin:0}.view-say .bub{min-height:0}}
 /* what stays private: the story's own job card, with what a business cannot see covered */
 .priv-grid{display:grid;gap:clamp(24px,5vw,64px)}
 .priv .lede{margin-top:18px;max-width:28em}
@@ -494,23 +553,17 @@ html:not(.js) .calc{display:none}
 .pcard .pnote{font:400 1.0625rem/1.4 var(--sans);color:var(--green)}
 .pwrap{min-width:0;position:relative}
 /* when the kitchen-table picture exists, the card lies on the table in it */
-.ptable{display:block;margin-inline:calc(var(--pad)*-1) calc(var(--pad)*-.5)}
+.ptable{display:block}
 .ptable img{width:100%;height:auto}
-.ptable~.ptog{position:absolute;z-index:2;top:14px;left:0;margin:0}
+.ptable~.ptog{position:absolute;z-index:2;top:12px;left:12px;margin:0}
 .ptable~.pcard{position:relative;width:min(100%,30rem);margin:-22% auto 0}
-@media(min-width:1000px){.ptable{margin-inline:-6% calc(var(--pad)*-1)}.ptable~.pcard{margin-top:-34%}.ptable~.ptog{left:2%}}
+@media(min-width:1000px){.ptable~.pcard{margin-top:-34%}.ptable~.ptog{top:16px;left:16px}}
 .ptog{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px}
 html:not(.js) .ptog{display:none}
 .cover{position:relative;display:inline-block;user-select:none}
 .cover>span[aria-hidden]{opacity:0;transition:opacity .3s ease}
 .cover::after{content:"";position:absolute;inset:8% -6px;background:var(--ink);border-radius:5px;transform-origin:0 50%;transition:transform .5s var(--ease)}
-/* as the card comes into view the three private lines are covered, one after another */
-.js .pwrap:not(.in) .cover>span[aria-hidden]{opacity:1}
-.js .pwrap:not(.in) .cover::after{transform:scaleX(0)}
-.pwrap.in .cover>span[aria-hidden]{transition-delay:.9s}
-.pwrap.in div:nth-child(2) .cover::after{transition-delay:.5s}
-.pwrap.in div:nth-child(3) .cover::after{transition-delay:.7s}
-.pwrap.in div:nth-child(4) .cover::after{transition-delay:.9s}
+/* the three private lines are covered from the start; choosing "after" opens the two that a pick opens */
 /* after the pick: the first name and the address are shown; the number stays covered */
 .pwrap .pcard.picked .c-open>span[aria-hidden]{opacity:1;transition-delay:.15s}
 .pcard.picked .c-open::after{transform:scaleX(0);transition-delay:0s!important}
@@ -643,7 +696,7 @@ html:not(.js) .ptog{display:none}
 
 /* Business: the picture, with the fee calculator set into it, is the first thing on the page */
 .bz-hero .pg-grid{align-items:start}
-@media(min-width:900px){.bz-hero .display{font-size:min(4.3vw,4.4rem)}}
+@media(min-width:900px){.bz-hero .display{font-size:min(3.8vw,4rem)}}
 @media(max-width:899px){.bz-hero .display{font-size:min(clamp(2.2rem,1.1rem + 3.6vw,4.6rem),8.6vw)}}
 .pg-free{display:block;margin-top:12px;color:var(--soft)}
 .fee.solo{position:relative;color:var(--ivory);width:min(100%,28rem);margin-top:-3.5rem;padding:clamp(16px,2vw,24px) clamp(18px,2.4vw,28px)}
@@ -663,30 +716,50 @@ html:not(.js) .ptog{display:none}
 .terms+.fold{margin-top:6px;padding-top:6px;border-top:1px solid var(--line);max-width:none}
 .terms+.fold+.fold{margin-top:0;max-width:none}
 @media(min-width:900px){
-  .bz-hero .pg-pic{margin-inline:6% calc(var(--pad)*-1)}
   .fee.solo{margin:-8rem 0 0 -5%}
   .stick{position:sticky;top:calc(var(--hh) + 24px);align-self:start}
 }
-/* How it works: on a wide screen the three steps share one picture that stays beside them and changes with
-   the step being read. Sticky, so the page scrolls as it always does. Phones, reduced motion and no script
-   get the plain stack. */
-.rw-bg{display:none}
+/* How it works. One picture for each step, in the frame, with that step's card hanging off its lower edge. On a wide
+   screen the three steps share one picture that stays beside them and changes with the step being read. Sticky, so
+   the page scrolls as it always does. Phones, reduced motion and no script get a picture above each step. */
+.rw{gap:18px clamp(18px,4vw,64px)}
+.rw-v{position:relative;order:-1;justify-items:end}
+.rw-bg{position:relative;width:100%;aspect-ratio:16/10;border-radius:28px;overflow:hidden}
+.rw-bg picture{position:absolute;inset:0}
+.rw-bg img{width:100%;height:100%;object-fit:cover}
+.rw-bg2{opacity:0}
+.ex{position:absolute;top:12px;left:12px;background:var(--ink);color:var(--ivory);padding:2px 12px;border-radius:12px}
+.rw-v .bub,.rw-v .jcard,.qv .qv-q{position:relative;z-index:1}
+.rw-v .bub{margin:-34px 12px 0 0;font-size:clamp(1.3rem,1rem + 1vw,1.8rem)}
+.rw-v .jcard{width:min(calc(100% - 24px),24rem);margin:-40px 12px 0}
+.rw-v.qv{width:100%;gap:0;justify-self:stretch}
+.qv .qv-q{width:min(72%,19rem);padding:10px 16px;margin:8px 12px 0}
+.qv .qv-q.qv-on{margin-top:-40px;z-index:1}
+@media(max-width:999px){
+  /* closer on the door and on the person at it */
+  .rw-bg img{transform:scale(1.3);transform-origin:40% 24%}
+  .rw-v .jcard dl{padding-block:2px}
+  .rw-v .jcard dl div{padding:8px 0;grid-template-columns:5.5rem 1fr}
+  .rw-t .h2{font-size:clamp(1.9rem,1.3rem + 2.6vw,3rem)}
+  .rw-t{column-gap:12px}
+  .rw-t .num{grid-row:auto;font-size:inherit;font-size:clamp(1.9rem,1.3rem + 2.6vw,3rem);line-height:1.05}
+  .rw-t>p,.rw-t>.fold{grid-column:1/-1}
+  .rw-t>.fold{margin-top:4px}
+}
 @media(min-width:1000px) and (prefers-reduced-motion:no-preference){
   .js .rows{grid-template-columns:minmax(0,5fr) minmax(0,6fr);column-gap:clamp(32px,5vw,80px);row-gap:0}
   .js .rw{display:contents}
   .js .rw .rw-t,.js .rw:nth-child(even) .rw-t{order:0;grid-column:1;min-height:max(56vh,23rem);align-content:center}
-  .js .rw-v{grid-column:2;grid-row:1/4;position:sticky;top:calc(var(--hh) + max(20px,(100vh - var(--hh) - 30rem)/2));align-self:start;aspect-ratio:3/2;min-height:23rem;width:100%;display:grid;place-items:end;padding:0 0 4% 0}
-  .js .rw-v.qv{width:100%;justify-self:stretch;align-content:end;justify-items:end}
+  .js .rw-v{order:0;grid-column:2;grid-row:1/4;position:sticky;top:calc(var(--hh) + max(20px,(100vh - var(--hh) - 30rem)/2));align-self:start;aspect-ratio:3/2;min-height:23rem;width:100%;display:grid;place-items:end;padding:0 20px 20px;pointer-events:none}
   .js .rw-v>*{opacity:0;transition:opacity .45s ease}
-  .js .rw-bg{display:block;position:absolute;inset:0 calc(var(--pad)*-1) 0 0;z-index:-1;opacity:1}
-  .js .rw-bg img{width:100%;height:100%;object-fit:cover;object-position:0 50%}
-  .js .rw-bg2{opacity:0}
-  .js [data-step="3"] .rw-bg2,.js [data-step="1"] .rw:nth-child(1) .rw-v>*:not(.rw-bg2),.js [data-step="2"] .rw:nth-child(2) .rw-v>*,.js [data-step="3"] .rw:nth-child(3) .rw-v>*{opacity:1}
-  .js .rw-v .bub{align-self:end;justify-self:start;margin:0 0 5% 5%;font-size:clamp(1.3rem,1rem + 1vw,1.8rem)}
-  .js .rw:nth-child(2) .rw-v{transform:translateY(28%)}
-  .js .rw-v .jcard{width:min(84%,23rem)}
-  .js .rw-v.qv{padding:0;transform:translateY(34%)}
-  .js .rw-v .qv-q{width:min(80%,19rem);padding:12px 16px}
-  .js .rw-v .qv-q+.qv-q{margin-left:0}
-  .js .rw-v .qv-n{background:var(--paper);padding:2px 12px;border-radius:12px}
+  .js .rw-bg{position:absolute;inset:0;aspect-ratio:auto;z-index:-1;opacity:1}
+  .js .rw-own{display:none}
+  .js .rw-bg2{transition:opacity .45s ease}
+  .js [data-step="3"] .rw-bg2,.js [data-step="1"] .rw:nth-child(1) .rw-v>*,.js [data-step="2"] .rw:nth-child(2) .rw-v>*,.js [data-step="3"] .rw:nth-child(3) .rw-v>*{opacity:1}
+  .js .rw-v .bub{align-self:end;justify-self:start;margin:0}
+  /* the job card hangs below the picture, so the door above it is seen; the last step's cards stay inside it */
+  .js .rw-v .jcard{width:min(84%,23rem);margin:0;transform:translateY(34%)}
+  .js .rw-v.qv{align-content:end;row-gap:10px}
+  .js .qv .qv-q,.js .qv .qv-q.qv-on{width:min(80%,19rem);padding:12px 16px;margin:0}
+  .js .ex{top:16px;left:16px}
 }
