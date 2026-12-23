@@ -484,7 +484,7 @@ fn place_burning(text: &Folded) -> bool {
 
 /// INT-002, D-165, D-982, D-2202, D-3438: strip a street name and suffix in any case.
 /// [`street_start`] protects hazard words. Keep line breaks between the remaining words.
-fn strip_addresses(words: &str) -> String {
+pub(crate) fn strip_addresses(words: &str) -> String {
     let mut kept = Vec::new();
     let mut lines = Vec::new();
     for (line, token) in line_tokens(words) {

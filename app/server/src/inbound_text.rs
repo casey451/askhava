@@ -104,7 +104,8 @@ use laftly_intake::api::{
     SharedAi, TextIn, admit_new_request, answer_opted_out_pick, business_help,
     count_emergency_request, enqueue_safety_call, handing_off, hides_as_address, list_ask,
     name_address_open, note_help, note_picture_text, on_opt_out, on_start, open_request_jobs,
-    pause_on_repeat_cancel, queue_picture_text, receive_raw_reply, run_ai_turn,
+    open_request_language, pause_on_repeat_cancel, queue_picture_text, receive_raw_reply,
+    run_ai_turn,
 };
 use laftly_messaging::api::{
     APP_OPT_OUT_WORDS, Detected, EmergencyFacts, FollowUp, HelpSettings, InboundText, InboxError,
@@ -711,7 +712,10 @@ async fn paused_emergency(
         let cause = BannerBy::System("messaging.inbox", msg.inbox_id);
         show_banner(db, cause, now).await.map_err(ops_halt)?;
     }
-    let language = safety_language(msg.text, None, None);
+    let stored = open_request_language(db, msg.contact)
+        .await
+        .map_err(intake_halt)?;
+    let language = safety_language(msg.text, None, stored);
     queue_paused_safety(db, pair, language, now)
         .await
         .map_err(mode_halt)?;

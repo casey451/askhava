@@ -12,46 +12,55 @@
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_messaging::api::{Channel, Kind, Language, Outgoing, render};
+use sqlx::PgConnection;
+use sqlx::types::Uuid;
 
-use crate::emergency::quem_word;
-use crate::models::IntakeError;
-use crate::rules::{SAFETY_TEMPLATE, fold, wanted_language};
+use crate::emergency::{quem_word, strip_addresses};
+use crate::models::{self, IntakeError};
+use crate::rules::{SAFETY_TEMPLATE, fold, language_code, language_from_code, wanted_language};
 
-/// Spanish words of the 911 list (INT-002), folded and whole. `escape`, `sale`, `gas`, `detector`
-/// and `pita` are left out: they are English words too (D-7628).
+/// How long after the homeowner's message the INT-004 text may take to go, at any hour (INT-004).
+pub const SAFETY_WITHIN: SignedDuration = SignedDuration::from_mins(5);
+
+/// The stored row that keeps the language of a warning shown on the page (`en` or `es`, D-7628).
+const SAFETY_LANGUAGE: &str = "safety_language";
+/// Spanish 911-list stems (INT-002, D-7628), folded: a word that starts with one.
+const HAZARD_ES_STEMS: &[&str] = &[
+    "huel", "olor", "fuga", "silb", "sise", "chifl", "incendi", "chisp",
+];
+/// Spanish 911-list words, folded and whole. `escape`, `sale`, `gas`, `detector` and `pita` are left
+/// out: they are English words too ([`HAZARD_ES_PHRASES`] reads the first two beside gas).
 const HAZARD_ES: &[&str] = &[
-    "huele",
-    "huelo",
-    "olor",
-    "fuga",
     "propano",
     "humo",
     "fuego",
-    "incendio",
     "llamas",
     "podrido",
     "suena",
     "sonando",
     "alarma",
-    "chispa",
-    "chispas",
     "caido",
-    "silbando",
-    "siseando",
-    "chiflando",
+    "escapa",
+    "escapando",
 ];
-/// English 911-list stems and whole words: with one of these a lone Spanish word is a name ("gas
-/// smell at Fuego restaurant") or the writer mixes both, and English stays (D-7628).
-const HAZARD_EN_STEMS: &[&str] = &[
+/// INT-002's Spanish phrases of words that are English apart.
+const HAZARD_ES_PHRASES: &[&str] = &["escape de gas", "sale gas"];
+/// English 911-list stems, and whole words of an English report: beside one, a lone Spanish word is
+/// a name ("gas smell at Fuego restaurant") or the writer mixes both, and English stays.
+const ENGLISH_STEMS: &[&str] = &[
     "leak", "hiss", "whistl", "smell", "stink", "fume", "smok", "flame", "burn", "spark", "rotten",
     "sulfur", "sulphur",
 ];
-const HAZARD_EN: &[&str] = &["fire", "odor", "odour", "alarm", "line", "wire", "going"];
+const ENGLISH: &[&str] = &[
+    "fire", "odor", "odour", "alarm", "line", "wire", "going", "sounding", "ringing", "loud",
+    "down", "the", "my", "is", "at",
+];
 
 /// The language of the INT-004 text only (D-7628): Spanish when the conversation is `stored` as
 /// Spanish, when the message reads as Spanish ([`wanted_language`], D-065), or when it has one
 /// Spanish 911-list word and no English one, since "huele a gas" is too short for D-065's two
-/// words. Every other text keeps D-065's rule.
+/// words. Street addresses are taken out first, as the 911 list does, so "Smoketree Ave" is not
+/// "smoke". Every other text keeps D-065's rule.
 #[must_use]
 pub fn safety_language(
     words: &str,
@@ -61,15 +70,16 @@ pub fn safety_language(
     if stored == Some(Language::Es) || wanted_language(words, ai_spanish) == Language::Es {
         return Language::Es;
     }
-    let folded = fold(words);
-    let english =
-        |w: &str| HAZARD_EN.contains(&w) || HAZARD_EN_STEMS.iter().any(|s| w.starts_with(s));
-    if folded.split(' ').any(english) {
+    let folded = fold(&strip_addresses(words));
+    let any = |found: &dyn Fn(&str) -> bool| folded.split(' ').any(found);
+    if any(&|w| ENGLISH.contains(&w) || ENGLISH_STEMS.iter().any(|s| w.starts_with(s))) {
         return Language::En;
     }
-    if folded
-        .split(' ')
-        .any(|w| HAZARD_ES.contains(&w) || quem_word(w))
+    let padded = format!(" {folded} ");
+    let phrase = |p: &&str| padded.contains(&format!(" {p} "));
+    let stem = |w: &str| HAZARD_ES_STEMS.iter().any(|s| w.starts_with(s));
+    if HAZARD_ES_PHRASES.iter().any(phrase)
+        || any(&|w| HAZARD_ES.contains(&w) || stem(w) || quem_word(w))
     {
         Language::Es
     } else {
@@ -77,8 +87,57 @@ pub fn safety_language(
     }
 }
 
-/// How long after the homeowner's message the INT-004 text may take to go, at any hour (INT-004).
-pub const SAFETY_WITHIN: SignedDuration = SignedDuration::from_mins(5);
+/// Request `id`'s language, `None` when there is no such request: a 911 text never fails for want
+/// of a language (INT-004).
+pub(crate) async fn stored_language(
+    db: &mut PgConnection,
+    id: Uuid,
+) -> Result<Option<Language>, IntakeError> {
+    let row = models::conversation(db, id).await?;
+    Ok(row.map(|row| language_from_code(&row.language)))
+}
+
+/// The language the page repeats request `id`'s INT-004 warning in: the shown warning's when it was
+/// kept ([`keep_page_language`]), else the request's (D-7628).
+pub(crate) async fn page_warning_language(
+    db: &mut PgConnection,
+    id: Uuid,
+) -> Result<Language, IntakeError> {
+    if let Some(code) = models::latest_answer(db, id, SAFETY_LANGUAGE).await? {
+        return Ok(language_from_code(&code));
+    }
+    Ok(stored_language(db, id).await?.unwrap_or(Language::En))
+}
+
+/// The language of the open request of the homeowner with vault contact `contact`, if she has one,
+/// for the 911 follow-up while her line is paused (INT-004, TXT-023, D-7628).
+///
+/// # Errors
+///
+/// [`IntakeError::Database`].
+pub async fn open_request_language(
+    db: &mut PgConnection,
+    contact: Uuid,
+) -> Result<Option<Language>, IntakeError> {
+    match models::open_conversation(db, contact).await? {
+        Some(id) => stored_language(db, id).await,
+        None => Ok(None),
+    }
+}
+
+/// Keeps `language`, which the INT-004 warning is shown in on request `id`'s page now, when the page
+/// would repeat it in another one until SAFE (`web_dispatch::finish`, D-7628).
+pub(crate) async fn keep_page_language(
+    db: &mut PgConnection,
+    id: Uuid,
+    language: Language,
+    at: Timestamp,
+) -> Result<(), IntakeError> {
+    if page_warning_language(db, id).await? == language {
+        return Ok(());
+    }
+    models::insert_plain(db, id, (SAFETY_LANGUAGE, language_code(language)), at).await
+}
 
 /// The INT-004 text in `language`, exactly as its template holds it (INT-004, D-436). The Spanish
 /// template is marked to stay on, so a Spanish-language match gets the Spanish text even while

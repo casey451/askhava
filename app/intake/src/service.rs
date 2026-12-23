@@ -62,7 +62,7 @@ use crate::rules::{
     Send, Settings, Then, consent_language, language_code, language_from_code, plan,
     wanted_language,
 };
-use crate::safety_text::safety_language;
+use crate::safety_text::{keep_page_language, safety_language, stored_language};
 
 /// The INT-037 question to a smoke or CO alarm said only to beep.
 pub const BEEP_TEMPLATE: &str = "beep_question";
@@ -753,12 +753,12 @@ async fn match_reply(
         Out::Text => warning(tx, id, step.safety).await?,
     };
     if warned != Warned::None {
-        let row = models::conversation(tx, id)
-            .await?
-            .ok_or(IntakeError::Database)?;
-        let stored = Some(language_from_code(&row.language));
         let msg = &step.msg.inbound;
+        let stored = stored_language(tx, id).await?;
         let language = safety_language(msg.words, msg.ai_spanish, stored);
+        if warned == Warned::Page {
+            keep_page_language(tx, id, language, step.msg.received_at).await?;
+        }
         said.push(say(tx, step, id, (SAFETY_TEMPLATE, language), &[]).await?);
     }
     record_match(tx, step, id, hazard, warned).await
@@ -816,7 +816,7 @@ pub async fn screen_for_page(
     };
     let (screened, said) = screen(&mut tx, &step, conversation).await?;
     if matches!(step.check, Check::Match(_)) {
-        paused_page_emergency(&mut tx, msg, settings).await?;
+        paused_page_emergency(&mut tx, conversation, msg, settings).await?;
     }
     tx.commit().await.map_err(|_| IntakeError::Database)?;
     Ok(PageScreened {
@@ -837,6 +837,7 @@ pub async fn screen_for_page(
 /// open line changes nothing.
 async fn paused_page_emergency(
     tx: &mut PgConnection,
+    conversation: Uuid,
     msg: &TextIn<'_>,
     settings: Settings,
 ) -> Result<(), IntakeError> {
@@ -869,7 +870,8 @@ async fn paused_page_emergency(
             .await
             .map_err(alert)?;
     }
-    let language = safety_language(words, None, None);
+    let stored = stored_language(tx, conversation).await?;
+    let language = safety_language(words, None, stored);
     queue_paused_safety(tx, pair, language, msg.received_at)
         .await
         .map_err(|_| IntakeError::Database)?;
