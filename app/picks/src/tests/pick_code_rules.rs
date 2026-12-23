@@ -6,7 +6,7 @@ use sqlx::types::Uuid;
 
 use crate::rules::{
     CodeRow, CodeState, CodeVia, JobView, Plan, SendAsk, SendCounts, SendRefused, Stage, TextPick,
-    code_state, parse_code, plan_text_pick, read_text_pick, send_allowed,
+    code_state, parse_code, plan_text_pick, read_text_pick, send_allowed, tries_carried,
 };
 
 fn at(seconds: i64) -> Timestamp {
@@ -256,4 +256,23 @@ fn td_con_12_a_paused_job_is_not_counted_as_open() {
         plan_text_pick(pick(1), &three),
         Plan::Which(vec![1002, 1003])
     );
+}
+
+/// TD-PICK-06, PICK-013, SEC-055, L-3143: only a live code hands its wrong tries to the next one; a
+/// new code is refused exactly while the 15-minute cooldown runs.
+#[test]
+fn td_pick_06_only_a_live_code_hands_on_its_tries() {
+    let four = sent(4, Some(30));
+    assert_eq!(tries_carried(None, at(0)), Ok(0));
+    assert_eq!(tries_carried(Some(&four), at(599)), Ok(4));
+    assert_eq!(tries_carried(Some(&four), at(600)), Ok(0));
+    let used = CodeRow {
+        verified: true,
+        ..four
+    };
+    assert_eq!(tries_carried(Some(&used), at(40)), Ok(0));
+    let five = sent(5, Some(30));
+    let refused = SendRefused::CoolingDown(at(930));
+    assert_eq!(tries_carried(Some(&five), at(929)), Err(refused));
+    assert_eq!(tries_carried(Some(&five), at(930)), Ok(0));
 }
