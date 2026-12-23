@@ -64,3 +64,4 @@ Captions, fourth version (2:29 pm, from the owner's own idea): no words while th
 - Lettering is DM Sans SemiBold, same family as the wordmark. Order, lengths and sound levels are in `shots.json`; `edit.py` cuts it.
 - The garage door scene is trimmed: the raw clip drops shut before it opens.
 - The prices are made up and labelled "Made-up example" on screen.
+- Opening reshot (`clips/f01.mp4`): the reused `s01_a` clip had a beam falling in its last moments. Do not use `s01_a`. Length is now 51.8 seconds.
