@@ -74,7 +74,7 @@ fn db<T>(result: Result<T, sqlx::Error>) -> Result<T, MoneyEventError> {
 }
 
 /// The ledger key of `step` for `dispute`, the same on every resend (JOB-006, SEC-018). A dispute ID
-/// too long for a ledger key beside its step gives its SHA-256 instead, so an ID the dispute table
+/// too long for a ledger key beside its step gives its SHA256 instead, so an ID the dispute table
 /// takes always posts (FEE-027, Hermes L-0643); every shorter ID keeps the key it always had.
 pub(crate) fn dispute_key(step: &str, dispute: &str) -> String {
     let key = format!("{step}.{dispute}");
