@@ -553,6 +553,23 @@ def test_ally_runs_when_the_second_parent_is_off_mains_first_parent_line(tmp_pat
                      "HEAD^2 is not on origin/main's first-parent line (or beyond the fetch)")
 
 
+def test_ally_runs_when_the_second_parent_is_an_inner_commit_of_main(tmp_path: Path) -> None:
+    """Reachable from main is not enough: HEAD^2 must be a commit main itself pointed at."""
+    repo = ally_repo(tmp_path)
+    git(repo.root, "checkout", "-q", "-b", "side", repo.main)
+    inner = commit(repo.root, "side", {})
+    git(repo.root, "update-ref", "refs/remotes/origin/main", merge(repo.root, repo.main, inner))
+    merge(repo.root, repo.c, inner)
+    assert git(repo.root, "rev-parse", "HEAD^{tree}") == git(repo.root, "rev-parse", "HEAD^1^{tree}")
+    assert_ally_runs(tmp_path, ally_answers([ally_run(repo.c)], job("Ally")),
+                     "HEAD^2 is not on origin/main's first-parent line (or beyond the fetch)")
+
+
+def test_ally_runs_when_the_api_answers_for_another_commit(tmp_path: Path) -> None:
+    ally_repo(tmp_path)
+    assert_ally_runs(tmp_path, ally_answers([ally_run("f" * 40)], job("Ally")), "a run answered for another commit")
+
+
 @pytest.mark.parametrize("path", ["docs/readme.md", "tests/test_something.py"])
 def test_ally_runs_when_one_byte_differs_even_where_ci_would_be_proven(tmp_path: Path, path: str) -> None:
     repo = ally_repo(tmp_path)
