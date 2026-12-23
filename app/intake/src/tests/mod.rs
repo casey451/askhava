@@ -8,6 +8,7 @@ mod ai_pick;
 mod close_cancel;
 mod consent;
 mod conversation;
+mod door_injury;
 mod emergency;
 mod emergency_screen_shapes;
 mod emergency_streets;

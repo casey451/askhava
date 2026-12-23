@@ -63,6 +63,8 @@ pub enum Danger {
     Electrical,
     /// A downed or sparking power line.
     PowerLine,
+    /// A person or pet hurt or trapped by a garage door (D-7643); the card names only the door.
+    GarageDoor,
 }
 
 /// What a card is built from (CARD-007). Every text here is already scrubbed or fixed wording.
@@ -265,5 +267,6 @@ fn danger_text(danger: Danger) -> &'static str {
         Danger::SmokeOrFire => "smoke or fire",
         Danger::Electrical => "electrical",
         Danger::PowerLine => "power line",
+        Danger::GarageDoor => "garage door",
     }
 }

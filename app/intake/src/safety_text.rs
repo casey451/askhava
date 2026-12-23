@@ -42,6 +42,8 @@ const HAZARD_ES: &[&str] = &[
     "caido",
     "escapa",
     "escapando",
+    "cochera",
+    "garaje",
 ];
 /// INT-002's Spanish phrases of words that are English apart.
 const HAZARD_ES_PHRASES: &[&str] = &["escape de gas", "sale gas"];

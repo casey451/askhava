@@ -160,6 +160,12 @@ fn td_card_08_fixed_911_and_timing_lines() {
             "How soon: Needed by Wed",
         ),
         (
+            Some(Danger::GarageDoor),
+            Timing::Today,
+            "911 text sent: garage door",
+            "How soon: Today, it's urgent",
+        ),
+        (
             None,
             Timing::NextFewDays,
             "Where",

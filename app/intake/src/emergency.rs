@@ -6,7 +6,8 @@
 //! patterns first so "100 Smoketree Test Ave" is not smoke (D-165), and never looks at the answer to the
 //! name-and-address question. It holds only the INT-004 911 list: a gas or propane smell or hiss, a
 //! CO alarm or detector going off, smoke, fire, flames or a burning smell (D-4777), a sparking, smoking or burning outlet,
-//! plug, cord, switch, breaker or panel, and a downed power line. Floods, heat, no heat, symptoms
+//! plug, cord, switch, breaker or panel, a downed power line, and a person or pet hurt or trapped by
+//! a garage door (D-7643). Floods, heat, no heat, symptoms
 //! and a detector that chirps are not on it (D-436); a smoke or CO alarm said only to beep gets the
 //! INT-037 question instead. The AI's emergency field never stands in for this match (INT-026).
 //!
@@ -19,11 +20,13 @@
 //! handles to place the safety voice call, since intake may not call `calls`.
 
 mod answers;
+mod door_injury;
 mod safety_call;
 
 #[cfg(test)]
 pub(crate) use answers::BEEP_TWO_LISTS;
 pub use answers::{Choice, Urgency, beep_is_alarm, choice, is_safe_reply, urgency};
+use door_injury::door_injury;
 pub use safety_call::{SAFETY_CALL_KIND, SafetyCallAsk, enqueue_safety_call, safety_call_trigger};
 
 /// One entry of the 911 list (INT-002); [`Hazard::code`] is stored in `intake.emergency_event`.
@@ -39,6 +42,8 @@ pub enum Hazard {
     Electrical,
     /// A downed or sparking power line.
     PowerLine,
+    /// A person or pet hurt or trapped by a garage door (D-7643).
+    DoorInjury,
 }
 
 impl Hazard {
@@ -51,6 +56,7 @@ impl Hazard {
             Self::SmokeFire => "smoke_fire",
             Self::Electrical => "electrical",
             Self::PowerLine => "power_line",
+            Self::DoorInjury => "door_injury",
         }
     }
 }
@@ -361,6 +367,15 @@ pub(crate) const WORD_LISTS: &[&[&str]] = &[
     HAZARD_ENDINGS,
     STREET_NAME_STEMS,
     STREET_NAME_ENDINGS,
+    door_injury::DOOR_ROOMS,
+    door_injury::DOOR_WORDS,
+    door_injury::LIVING,
+    door_injury::HARMED,
+    door_injury::HARM_LINKS,
+    door_injury::HARMS,
+    door_injury::HARM_FILLERS,
+    door_injury::UNDER,
+    door_injury::HARM_ME,
 ];
 
 /// The 911-list check of one message (INT-002, INT-037, D-165, D-361, D-436): `address_answer`
@@ -388,12 +403,13 @@ type HazardTest = fn(&Folded) -> bool;
 /// The 911-list entries in the order [`hazard`] reports them, each with its own test (INT-002,
 /// D-982). Every test reads the whole message, so [`safety_call_trigger`] can ask for each entry
 /// whatever comes first (CALL-022, D-7414).
-const HAZARD_TESTS: [(Hazard, HazardTest); 5] = [
+const HAZARD_TESTS: [(Hazard, HazardTest); 6] = [
     (Hazard::PowerLine, power_line),
     (Hazard::Gas, gas),
     (Hazard::Electrical, electrical),
     (Hazard::CoAlarm, alarm_going_off),
     (Hazard::SmokeFire, smoke_fire),
+    (Hazard::DoorInjury, door_injury),
 ];
 
 /// The first 911-list entry the folded message names (INT-002, D-982): the stored code of the

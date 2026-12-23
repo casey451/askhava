@@ -526,6 +526,7 @@ async fn danger(tx: &mut PgConnection, conversation: Uuid) -> Result<Option<Dang
         (Hazard::SmokeFire, Danger::SmokeOrFire),
         (Hazard::Electrical, Danger::Electrical),
         (Hazard::PowerLine, Danger::PowerLine),
+        (Hazard::DoorInjury, Danger::GarageDoor),
     ];
     let events = models::events(tx, conversation).await?;
     let sent = events.iter().rev().find(|e| e.text_queued_at.is_some());

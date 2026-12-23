@@ -2,6 +2,15 @@
 
 These are decisions Claude made on its own and logged so the build never waits (`BUILD_BRIEF.md:542`). Older entries below may have been superseded by a later decision (the own-or-rent question, the 12-month price lock and then any price lock (D-1494), the 1-business-day reply, the call window, the heat text and 211 lines); the spec in `docs/spec/` and the latest `D-###` win (D-482). None of them blocks anything. Each item names its entry in `docs/decisions.md`, which has the exact source lines. The ones most worth a second look come first.
 
+## Someone hurt by a garage door gets the 911 text (D-7643, draft, December 23, 2026)
+
+This waits for your yes. In October you ruled "Fire-truck list only", so it isn't merged without you.
+
+- **What it adds.** When a homeowner texts that a person or pet is hurt or trapped by a garage door, she gets the same 911 text as for a gas smell. No business gets the job until she replies SAFE.
+- **Why.** Garage doors are on at launch. The door is heavy, and today a text like "the garage door fell on my leg" just starts a normal job.
+- **What stays the same.** The words of the 911 text don't change. A broken door, a snapped spring or a door that fell on a car is still a normal job. No other injury or health words are added.
+- **One limit.** The text talks about gas, smoke and power lines, then says to get everyone out and call 911. It doesn't mention a door. Changing those words would be a separate decision.
+
 ## What counts as reading a homeowner's details (D-7623, December 23, 2026)
 
 Fable decided this for you; nothing needs you now, but it narrows the plain wording of a privacy rule, so tell us if you disagree.

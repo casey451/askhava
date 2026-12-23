@@ -93,7 +93,7 @@ Through D-4081. Reader layer over the append-only `docs/decisions.md` (D-3856, D
 - D-432 (intake) INT-044: photos from day one, never required, never asked in a 911 situation; stripped, screened on Laftly's server, reviewed by her before the card goes; provider copies deleted once stored.
 - D-433 (intake) INT-045 inspiration images in `design: true` categories; INT-046 one concept image from the written project file only, labeled "AI-generated, not exact, may not be feasible", behind an owner switch.
 - D-435 (intake) Once the trade is known she hears the business count or "We don't cover <trade> jobs yet"; OPS-041 emails the owner each uncovered request.
-- D-436 (intake) 911 text only for the fire-truck list (gas smell or hiss, CO alarm, smoke or fire, sparking electrics, downed line), with SAFE hold; no health, heat, water or utility advice; floods and AC out go urgent.
+- D-436 (intake) 911 text only for the fire-truck list (gas smell or hiss, CO alarm, smoke or fire, sparking electrics, downed line; a person or pet hurt or trapped by a garage door since D-7643), with SAFE hold; no health, heat, water or utility advice; floods and AC out go urgent.
 - D-437 (intake) No own-or-rent question and no rental flag (INT-028, TXT-028, CARD-011 withdrawn).
 - D-460 (intake) The ZIP and area check comes right after the first reply; INT-041 auto-sends after 30 minutes (a setting); updates go by text, email optional on the quote page.
 - D-800, D-803 (intake) The scrubber drops up to two uncommon words after a name phrase (and later repeats), streets and codes; spelled digits count; over-removal is accepted; `Ci` needs 99% on the corpus.
