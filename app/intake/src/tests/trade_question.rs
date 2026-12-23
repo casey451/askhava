@@ -16,6 +16,10 @@ fn question(options: &[&str], fallback: &str) -> TradeQuestion {
     }
 }
 
+fn owned(trades: &[&str]) -> Vec<String> {
+    trades.iter().map(|t| (*t).to_owned()).collect()
+}
+
 fn hvac_or_handyman() -> TradeQuestion {
     question(&["hvac_repair", "handyman"], "hvac_repair")
 }
@@ -290,7 +294,41 @@ fn td_int_22_a_refused_fallback_gives_way() {
         (&three, &[k2], a),
         (&three, &[k1, a, k2], a),
     ] {
-        let refused: Vec<String> = refused.iter().map(|t| (*t).to_owned()).collect();
-        assert_eq!(q.fallback_without(&refused), applied, "{refused:?}");
+        assert_eq!(
+            q.fallback_without(&owned(refused), None),
+            applied,
+            "{refused:?}"
+        );
+    }
+}
+
+/// TD-INT-22 (INT-013, INT-015, D-7614): a trade the AI is only fairly sure of comes after the trades
+/// her words named, once, and the first of those is the fallback.
+#[test]
+fn td_int_22_a_fairly_sure_trade_is_offered_last() {
+    let (a, k1, k2) = ("roof_repair", "plumbing_repair", "electrical");
+    for (ai, keywords, options) in [
+        (a, &[k1][..], &[k1, a][..]),
+        (a, &[k1, k2], &[k1, k2, a]),
+        (k2, &[k1, k2], &[k1, k2]),
+    ] {
+        let q = TradeQuestion::offering_unsure(ai, keywords);
+        assert_eq!((q.options, q.fallback.as_str()), (owned(options), k1));
+    }
+}
+
+/// TD-INT-22 (INT-015, D-7609, D-7614): a refusal never lands on the trade only the AI read, unsure.
+#[test]
+fn td_int_22_a_fairly_sure_trade_is_never_applied_for_her() {
+    let (a, k1, k2) = ("roof_repair", "plumbing_repair", "electrical");
+    for (keywords, refused, applied) in [
+        (&[k1][..], &[k1][..], k1),
+        (&[k1, k2], &[k1], k2),
+        (&[k1, k2], &[k1, k2], k1),
+        (&[k1, k2], &[a], k1),
+    ] {
+        let q = TradeQuestion::offering_unsure(a, keywords);
+        let got = q.fallback_without(&owned(refused), Some(a));
+        assert_eq!(got, applied, "{keywords:?} refused {refused:?}");
     }
 }

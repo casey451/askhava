@@ -1,6 +1,6 @@
 //! The second opinion and the trade question on the web chat page.
 //! Requirements: INT-013, INT-015, INT-021, INT-040, INT-043, INT-049, AI-028, AI-029, TXT-031
-//! (TD-INT-22). Decisions: D-7602, D-7609, D-7308, D-6091.
+//! (TD-INT-22). Decisions: D-7602, D-7609, D-7614, D-7308, D-6091.
 //!
 //! Drives a verified page request through `intake::api::web_dispatch`, `page_handing_off`,
 //! `read_page` and `apply_page` against PostgreSQL, with the real AI client over an in-process
@@ -39,6 +39,9 @@ const LEAK: &str = "the hall ceiling is leaking again";
 const WALL: &str = "the drywall needs a patch badly";
 const ASKED: &str = "Laftly: What kind of work is this mostly? Reply with the number or a few words. \
                      1) handyman 2) plumbing";
+/// The question when the AI is only fairly sure of handyman (D-7614).
+const ASKED_LAST: &str = "Laftly: What kind of work is this mostly? Reply with the number or a few \
+                          words. 1) plumbing 2) handyman";
 const OFF: IntakeSettings = IntakeSettings {
     spanish_conversations_on: false,
     safety_call_on: false,
@@ -272,14 +275,27 @@ async fn td_int_22_the_page_asks_the_trade_and_moves_the_job(pool: PgPool) {
     assert!(bodies[0].contains(LEAK) && !bodies[0].contains(ZIP));
 }
 
-/// B7 (INT-021, INT-040): an unsure reading of another trade asks nothing: the coverage line and "How
-/// soon?" show, as with AI off.
+/// B7 (INT-021, INT-040, D-7614): a reading of her own trade under 0.8 asks nothing: the coverage line
+/// and "How soon?" show, as with AI off; it counts as agreeing.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_an_unsure_page_reading_asks_nothing(pool: PgPool) {
     let p = page(pool, WALL, 0.79).await;
     let shown = p.turn(ZIP, 4).await;
     assert_eq!(templates(&shown), ["coverage_count_one", "how_soon"]);
-    assert_eq!(p.strings(OPINION).await, ["none"]);
+    assert_eq!(p.strings(OPINION).await, ["agreed"]);
+}
+
+/// D-7614 (INT-013): on the page a fairly sure other trade is offered after hers; "2" moves the job.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_22_a_fairly_sure_page_reading_asks_her_trade_first(pool: PgPool) {
+    let p = page(pool, LEAK, 0.6).await;
+    let shown = p.turn(ZIP, 4).await;
+    assert_eq!(templates(&shown), ["trade_question"]);
+    assert_eq!(shown[0].body, ASKED_LAST);
+    let (shown, hand) = p.send("2", 5).await;
+    assert!(hand.is_none());
+    assert_eq!(templates(&shown), ["which_fits"]);
+    assert_eq!(p.strings(LINKS).await, ["handyman"]);
 }
 
 /// TXT-031, D-6091: LIST while the question is open shows it again, uncounted; the next answer is

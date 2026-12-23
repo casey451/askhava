@@ -2762,7 +2762,7 @@ fn step_words(held: &str, reply: &str) -> String {
 /// INT-009 lookup (INT-007 governs a message's own words, not the order opening the job her answer
 /// named, so a one-word "plumbing" opens it too), then its `trade_reading` row and its keyword
 /// pairs ([`store_pairs`], codes only) are written; her words are never kept (D-4360, D-4441).
-/// INT-040, D-105, D-7596: a trade the AI is sure of comes before the keyword one, and its job type
+/// INT-040, D-105, D-7596, D-7614: a trade the AI is sure of (never a less sure one) comes before the keyword one, and its job type
 /// joins the stored pairs (`AiPick::pair`); the keyword pairs all stay.
 async fn trade_answer(
     tx: &mut PgConnection,
@@ -2770,7 +2770,7 @@ async fn trade_answer(
     (homeowner, conversation): (Uuid, Uuid),
 ) -> Result<Option<(String, Uuid)>, IntakeError> {
     let reading = keyword_reading(msg.inbound.words);
-    let ai = crate::ai_turn::read_pick();
+    let ai = crate::ai_turn::read_pick().filter(|pick| pick.sure);
     let read = ai.as_ref().map(|pick| pick.trade.as_str());
     let Some(trade) = read.or_else(|| reading.trades.first().copied()) else {
         return Ok(None);

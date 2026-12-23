@@ -609,6 +609,15 @@ impl TradeQuestion {
         }
     }
 
+    /// INT-013, INT-015, D-7614: the question when the AI is only fairly sure of `ai`: up to two
+    /// `keywords` trades first, then `ai`, each once; its fallback is the first keyword trade.
+    #[must_use]
+    pub fn offering_unsure<T: AsRef<str>>(ai: &str, keywords: &[T]) -> Self {
+        let mut read: Vec<&str> = keywords.iter().map(AsRef::as_ref).take(2).collect();
+        read.push(ai);
+        Self::offering::<&str>(&read, &[])
+    }
+
     /// Reads a reply (INT-012, D-103): a lone option number, the whole words of exactly one option
     /// (its trade's keywords or its label's non-generic words), or, naming no option, "Not sure";
     /// anything else is unusable. An option she refuses ("not plumbing", "not 2") is not named, so
@@ -650,12 +659,13 @@ impl TradeQuestion {
 
     /// INT-015, INT-012, D-7609: the trade a second unusable reply applies when she refused
     /// `refused`: the fallback, else the first option she did not refuse; the fallback again when
-    /// she refused them all.
+    /// none is left. `never` is a trade only the AI read and was not sure of: she may choose it, but
+    /// it is never applied for her (D-7614).
     #[must_use]
-    pub fn fallback_without(&self, refused: &[String]) -> String {
+    pub fn fallback_without(&self, refused: &[String], never: Option<&str>) -> String {
         std::iter::once(&self.fallback)
             .chain(&self.options)
-            .find(|trade| !refused.contains(trade))
+            .find(|trade| !refused.contains(trade) && never != Some(trade.as_str()))
             .unwrap_or(&self.fallback)
             .clone()
     }

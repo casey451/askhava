@@ -1,6 +1,6 @@
 //! The second opinion on a keyword trade, and the numbered trade question.
 //! Requirements: INT-013, INT-015, INT-012, INT-040, INT-021, INT-032, INT-005, INT-049, INT-007, INT-010,
-//! AI-011, AI-028, AI-029, TXT-003 (TD-INT-22). Decisions: D-7602, D-7609, D-103, D-104, D-105.
+//! AI-011, AI-028, AI-029, TXT-003 (TD-INT-22). Decisions: D-7602, D-7609, D-7614, D-103, D-104, D-105.
 //!
 //! Through the real inbound-text route (`app/server/src/inbound_text.rs`, compiled in with
 //! `#[path]`) and the real AI client (`TurnClient`) against PostgreSQL, over an in-process
@@ -65,6 +65,8 @@ const WALL_TOILET: &str = "the drywall needs a patch and the toilet runs";
 /// Reads as plumbing and is on the 911 list.
 const GAS: &str = "I smell gas and the pipe is leaking";
 const HANDYMAN: Script = Script::Reads("handyman", 0.9, "drywall patch", 0.9);
+/// Fairly sure of the trade: enough to ask, not to act (D-7614).
+const FAIRLY: Script = Script::Reads("handyman", 0.6, "drywall patch", 0.9);
 const PLUMBING: Script = Script::Reads("plumbing_repair", 0.9, "leak repair", 0.9);
 const STEM: &str =
     "Laftly: What kind of work is this mostly? Reply with the number or a few words.";
@@ -490,11 +492,20 @@ async fn td_int_22_no_trade_read_changes_nothing(pool: PgPool) {
     same_as_inline(pool, Some(Script::Reads("none", 0.9, "leak repair", 0.9))).await;
 }
 
-/// B7 (INT-040): another trade read below 0.8.
+/// B7 (INT-040, D-7614): another trade read below 0.5.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_an_unsure_reading_changes_nothing(pool: PgPool) {
-    let unsure = Script::Reads("plumbing_repair", 0.79, "leak repair", 0.9);
+    let unsure = Script::Reads("plumbing_repair", 0.49, "leak repair", 0.9);
     same_as_inline(pool, Some(unsure)).await;
+}
+
+/// B7 (INT-040, D-7614): just under 0.8 the other trade is asked about, after hers.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_22_a_reading_just_under_sure_asks(pool: PgPool) {
+    let nearly = Script::Reads("plumbing_repair", 0.79, "leak repair", 0.9);
+    drop(walked(&pool, nearly, &[WALL_ONLY, ZIP]).await);
+    assert_eq!(sent(&pool).await, [question("1) handyman 2) plumbing")]);
+    assert_eq!(strings(&pool, OPINION).await, ["asked"]);
 }
 
 /// B7 (INT-021): the call fails.
@@ -794,6 +805,69 @@ async fn td_int_22_a_late_follow_up_joins_a_moved_job(pool: PgPool) {
     assert_eq!(count(&pool, joined).await, 1, "read as a follow-up");
     assert_eq!(count(&pool, JOBS).await, 1);
     assert_eq!(strings(&pool, LINKS).await, ["handyman"]);
+}
+
+/// D-7614 (INT-013, INT-014): a fairly sure other trade is offered after hers; "2" moves the job to it
+/// with no AI job type stored, so "Which fits best?" lists every job type.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_22_a_fairly_sure_reading_asks_her_trade_first(pool: PgPool) {
+    let (app, ai) = walked(&pool, FAIRLY, &[LEAK, ZIP]).await;
+    assert_eq!(sent(&pool).await, [question("1) plumbing 2) handyman")]);
+    assert_eq!(count(&pool, OUT).await, 0, "nothing for a business yet");
+    assert_eq!(text(&app, 3, "2").await, StatusCode::OK);
+    assert_eq!(strings(&pool, LINKS).await, ["handyman"]);
+    assert_eq!(strings(&pool, PAIRS).await, ["plumbing_repair:leak_repair"]);
+    let texts = sent(&pool).await;
+    assert!(texts[1].contains("Which fits best?"), "{texts:?}");
+    assert!(texts[1].contains("door repair"), "{texts:?}");
+    assert_eq!(bodies(ai).len(), 1);
+}
+
+/// D-7614 (INT-015): two unusable replies, a refusal of hers included, never apply the trade only the
+/// AI read and was not sure of.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_22_a_fairly_sure_trade_is_not_the_fallback(pool: PgPool) {
+    drop(walked(&pool, FAIRLY, &[LEAK, ZIP, "both", "not plumbing"]).await);
+    let marks = ["asked", "asked", "fallback"];
+    assert_eq!(strings(&pool, OPINION).await, marks);
+    assert_eq!(strings(&pool, TRADES).await, ["plumbing_repair"]);
+}
+
+/// D-7614 (INT-032): fairly sure of her second keyword trade: both of hers are asked, the first one
+/// first. Refusing it lands on the second, which her own words named.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_22_a_fairly_sure_second_trade_asks_two_options(pool: PgPool) {
+    let (app, _) = walked(&pool, FAIRLY, &[TOILET_WALL, ZIP]).await;
+    assert_eq!(sent(&pool).await, [question("1) plumbing 2) handyman")]);
+    for n in [3, 4] {
+        assert_eq!(text(&app, n, "not plumbing").await, StatusCode::OK);
+    }
+    assert_eq!(strings(&pool, TRADES).await, ["handyman"]);
+}
+
+/// D-7614 (INT-016, INT-040): with no trade in her words, a fairly sure reading is not used: she is
+/// asked what kind of work it is.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_22_a_fairly_sure_reading_never_acts_alone(pool: PgPool) {
+    let words = ["please come and look at the thing", ZIP];
+    let (_, ai) = walked(&pool, FAIRLY, &words).await;
+    assert_eq!(bodies(ai).len(), 1);
+    assert!(strings(&pool, TRADES).await.is_empty());
+    assert_eq!(count(&pool, JOBS).await, 0, "no job without a trade");
+    let asked = "SELECT template_id FROM messaging.outbox WHERE template_id LIKE 'trade%'";
+    assert_eq!(strings(&pool, asked).await, ["trade_ask"]);
+}
+
+/// D-7614 (INT-005, D-7288): a 911 hold keeps how sure the reading was: after SAFE the AI's trade still
+/// comes last.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_22_a_hold_keeps_a_fairly_sure_reading_so(pool: PgPool) {
+    let (app, ai) = walked(&pool, FAIRLY, &[LEAK]).await;
+    *ai.hold.lock().expect("hold") = Some(pool.clone());
+    assert_eq!(text(&app, 2, ZIP).await, StatusCode::OK);
+    assert_eq!(text(&app, 3, "SAFE").await, StatusCode::OK);
+    assert_eq!(sent(&pool).await, [question("1) plumbing 2) handyman")]);
+    assert_eq!(bodies(ai).len(), 1, "one reading");
 }
 
 /// Takes the place of a process that stopped: `ZIP` is handed off and its turn never runs.
