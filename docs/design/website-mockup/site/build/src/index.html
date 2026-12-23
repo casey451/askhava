@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="@lang">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#F7F5F0">
+<title>@t(meta.title)</title>
+<meta name="description" content="@t(meta.desc)">
+<meta property="og:title" content="@t(meta.title)">
+<meta property="og:description" content="@t(meta.desc)">
+<meta property="og:image" content="assets/img/laftly-share-image.png">
+<link rel="alternate" hreflang="en" href="index.html">
+<link rel="alternate" hreflang="es" href="index.es.html">
+<link rel="alternate" hreflang="x-default" href="index.html">
+<link rel="preload" href="assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/hanken.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/newsreader-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" as="image" type="image/avif" imagesrcset="assets/hero/home-800.avif 800w, assets/hero/home-1200.avif 1200w" imagesizes="(min-width:1000px) 60vw, 100vw" fetchpriority="high">
+<link rel="icon" href="assets/img/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="assets/img/laftly-app-icon-180.png">
+<style>@css(base,home-top)</style>
+<script>document.documentElement.className='js'</script>
+</head>
+<body>
+@header
+<main id="main">
+
+<section class="hero" aria-labelledby="hero-h">
+  <div class="shell hero-grid">
+    <div class="hero-text">
+      <h1 class="display" id="hero-h" data-t="hero.h1"></h1>
+      <p class="lede" data-t="hero.lede"></p>
+      <div class="start" id="start">
+        <form class="card" id="zip-form" action="request.html" method="get" novalidate>
+          <label for="zip" data-t="zip.label"></label>
+          <p class="hint-row"><span class="hint" id="zip-hint" data-t="zip.hint"></span><span class="err" id="zip-err" role="alert"></span></p>
+          <div class="field-row">
+            <input id="zip" name="zip" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="5" pattern="[0-9]{5}" required aria-describedby="zip-hint zip-err">
+            <button class="btn" type="submit"><span data-t="zip.go"></span></button>
+          </div>
+        </form>
+        <div class="card" id="zip-open" hidden>
+          <p class="state-h" id="open-h" tabindex="-1" data-t="open.h"></p>
+          <form id="job-form" action="request.html" method="get">
+            <input type="hidden" name="zip">
+            <label class="vh" for="job" data-t="job.label"></label>
+            <p class="hint" id="job-hint"><span data-t="job.label"></span> <span data-t="job.hint"></span></p>
+            <p class="chips slide" id="svc-chips" role="group" data-ta="aria-label=nav.services">
+              <button type="button" class="chip" data-svc="plumbing" data-eg="heater" data-scene="heater" aria-pressed="false" data-t="svc.plumbing"></button>
+              <button type="button" class="chip" data-svc="ac" data-eg="ac" data-scene="ac" aria-pressed="false" data-t="svc.ac"></button>
+              <button type="button" class="chip" data-svc="electrical" data-eg="lamps" data-scene="lamps" aria-pressed="false" data-t="svc.electrical"></button>
+              <button type="button" class="chip" data-svc="garage" data-eg="garage" data-scene="garage" aria-pressed="false" data-t="svc.garage"></button>
+              <button type="button" class="chip" data-svc="handyman" data-eg="gate" data-scene="gate" aria-pressed="false" data-t="svc.handyman"></button>
+              <button type="button" class="chip" data-svc="cleaning" data-eg="cleaning" aria-pressed="false" data-t="svc.cleaning"></button>
+              <button type="button" class="chip" data-svc="yard" data-eg="yard" aria-pressed="false" data-t="svc.yard"></button>
+            </p>
+            <textarea id="job" name="job" rows="2" maxlength="600" aria-describedby="job-hint"></textarea>
+            <div class="row"><button class="btn" type="submit"><span data-t="job.go"></span> @arr</button><button type="button" class="link" data-zip-change data-t="zip.change"></button></div>
+            <p class="note" id="job-note" role="status"></p>
+          </form>
+        </div>
+        <div class="card" id="zip-wait" hidden>
+          <p class="state-h" id="wait-h" tabindex="-1" data-t="wait.h"></p>
+          <p class="wait-p" data-t="wait.p"></p>
+          <form id="tell-form" novalidate>
+            <label class="vh" for="email" data-t="wait.label"></label>
+            <div class="field-row">
+              <input id="email" name="email" type="email" autocomplete="email" required data-ta="placeholder=wait.label" aria-describedby="tell-note">
+              <button class="btn" type="submit"><span data-t="wait.go"></span></button>
+            </div>
+            <p class="note" id="tell-note" role="status"></p>
+          </form>
+          <p class="wait-more"><a class="link" href="#business" data-t="wait.biz"></a><button type="button" class="link" data-zip-change data-t="wait.again"></button></p>
+        </div>
+      </div>
+    </div>
+    <div class="stage" id="stage" role="group" data-ta="aria-label=stage.label">
+      <div class="stage-pic">
+        <div class="plate" id="st-plate">
+          <img class="st-wide" src="assets/hero/home-800.webp" srcset="assets/hero/home-800.avif 800w, assets/hero/home-1200.avif 1200w" sizes="(min-width:1000px) 60vw, 100vw" width="1200" height="800" data-ta="alt=stage.alt" alt="" fetchpriority="high" decoding="async">
+        </div>
+        <img class="st-l" id="st-a" alt="" width="800" height="640" decoding="async" hidden>
+        <img class="st-l" id="st-b" alt="" width="800" height="640" decoding="async" hidden>
+        <video class="st-l" id="st-v" muted playsinline preload="none" hidden></video>
+        <div class="veil" id="st-veil"></div>
+        <div class="ov" aria-hidden="true">
+          <p class="ov-tag" data-t="st.tag"></p>
+          <p class="ov-msg" id="ov-msg"></p>
+          <div class="ov-quotes">
+            <p class="ov-q" id="ov-q0"><b data-qn="0"></b><span>$185</span><i data-t="q.d1"></i><em class="ov-picked" data-t="st.picked"></em></p>
+            <p class="ov-q"><b data-qn="1"></b><span>$240</span><i data-t="q.d2"></i></p>
+          </div>
+        </div>
+      </div>
+      <div class="story" id="story">
+        <div class="prog" id="st-prog" aria-hidden="true"></div>
+        <div class="story-row">
+          <p class="cap" id="st-cap" aria-hidden="true"></p>
+          <span class="see-ctl" role="group" data-ta="aria-label=stage.label"><button type="button" class="seg" id="see-a" aria-pressed="false" data-t="see.before"></button><button type="button" class="seg" id="see-b" aria-pressed="false" data-t="see.after"></button><button type="button" class="seg" id="see-x" data-t="see.back"></button></span>
+          <button type="button" class="st-btn" id="st-pause" aria-pressed="false" data-ta="aria-label=stage.pause"><svg class="i-pause" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 1h3.5v12H2zM8.5 1H12v12H8.5z"/></svg><svg class="i-play" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1l10 6-10 6z"/></svg></button>
+          <button type="button" class="st-btn" id="st-next" data-ta="aria-label=st.next"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 1l7 6-7 6zM10 1h2.5v12H10z"/></svg></button>
+          <button type="button" class="st-btn" id="st-replay" data-ta="aria-label=st.replay"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2.5a4.5 4.5 0 1 1-4.3 3.2M2 1.5v4.2h4.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+        <p class="chips" id="st-chips">
+          @scenes
+        </p>
+      </div>
+      <p class="vh" id="st-say" role="status"></p>
+    </div>
+    <p class="cost" data-t="hero.cost"></p>
+  </div>
+</section>
+<link rel="stylesheet" href="assets/home.css">
+
+<section class="how" id="how" aria-labelledby="how-h">
+  <div class="shell how-row">
+    <h2 class="how-h" id="how-h" data-t="how.h"></h2>
+    <ol class="how-list">
+      <li><span class="num" aria-hidden="true">1</span><span data-t="how.1"></span></li>
+      <li><span class="num" aria-hidden="true">2</span><span><span data-t="how.2"></span> <span class="soft" data-t="how.2p"></span></span></li>
+      <li><span class="num" aria-hidden="true">3</span><span data-t="how.3"></span></li>
+    </ol>
+    <a class="more" href="how-it-works.html" data-t="more"></a>
+  </div>
+</section>
+
+<section class="svc sec" id="services" aria-labelledby="svc-h">
+  <div class="shell svc-grid">
+    <div class="svc-text">
+      <h2 class="h2" id="svc-h" data-r data-t="svc.h"></h2>
+      <ul class="svc-list" id="svc-list">
+        <li><button type="button" class="svc-b" data-view="heater" data-eg="heater" aria-pressed="true"><svg viewBox="0 0 26 26" aria-hidden="true"><path d="M13 3c4 5 7 8.5 7 12.5a7 7 0 0 1-14 0C6 11.5 9 8 13 3Z"/></svg><span data-t="svc.plumbing"></span></button></li>
+        <li><button type="button" class="svc-b" data-view="ac" data-eg="ac" aria-pressed="false"><svg viewBox="0 0 26 26" aria-hidden="true"><path d="M13 3v20M4.3 8l17.4 10M21.7 8L4.3 18M10 4.5l3 2.5 3-2.5M10 21.5l3-2.5 3 2.5"/></svg><span data-t="svc.ac"></span></button></li>
+        <li><button type="button" class="svc-b" data-view="lamps" data-eg="lamps" aria-pressed="false"><svg viewBox="0 0 26 26" aria-hidden="true"><path d="M14.5 3L6 14.5h6L11 23l9-12h-6.5Z"/></svg><span data-t="svc.electrical"></span></button></li>
+        <li><button type="button" class="svc-b" data-view="garage" data-eg="garage" aria-pressed="false"><svg viewBox="0 0 26 26" aria-hidden="true"><path d="M3 11l10-6 10 6v11H3ZM7 22v-8h12v8M7 17h12M7 20h12"/></svg><span data-t="svc.garage"></span></button></li>
+        <li><button type="button" class="svc-b" data-view="gate" data-eg="gate" aria-pressed="false"><svg viewBox="0 0 26 26" aria-hidden="true"><path d="M5 9l4-4h7l3 3-3 1-2-1h-2v3M12 11v11M10 22h4"/></svg><span data-t="svc.handyman"></span></button></li>
+        <li><button type="button" class="svc-b" data-view="clean" data-eg="cleaning" aria-pressed="false"><svg viewBox="0 0 26 26" aria-hidden="true"><path d="M9 3v6M6 6h6M18 5v4M16 7h4M14 12l1.8 4.7L20.5 18.5l-4.7 1.8L14 25l-1.8-4.7L7.5 18.5l4.7-1.8Z"/></svg><span data-t="svc.cleaning"></span></button></li>
+        <li><button type="button" class="svc-b" data-view="yard" data-eg="yard" aria-pressed="false"><svg viewBox="0 0 26 26" aria-hidden="true"><path d="M5 21c0-9 5-15 16-16 0 10-5 16-16 16ZM5 21l9-9"/></svg><span data-t="svc.yard"></span></button></li>
+      </ul>
+      <p class="svc-foot"><span data-t="svc.note"></span> <a class="more" href="coverage.html" data-soon data-t="svc.all"></a></p>
+    </div>
+    <div class="view r@r(heater-a)" id="view">
+      @pic(heater-a; class="view-0" loading="lazy" decoding="async")
+      <img class="view-1" id="view-1" alt="" width="800" height="640" decoding="async" hidden>
+      <img class="view-1" id="view-2" alt="" width="800" height="640" decoding="async" hidden>
+      <div class="view-say">
+        <p class="bub" id="view-eg" data-t="eg.heater"></p>
+        <a class="btn btn-sm" id="view-use" href="#start"><span data-t="svc.use"></span> @arr</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="priv sec" id="private" aria-labelledby="priv-h">
+  <div class="shell priv-grid">
+    <div class="priv-text">
+      <h2 class="h2" id="priv-h" data-r data-t="priv.h"></h2>
+      <p class="lede" data-t="priv.lede"></p>
+      <ul class="pts"><li data-t="priv.1"></li></ul>
+    </div>
+    <div class="pwrap" data-r>
+    @table
+    <p class="ptog" role="group" data-ta="aria-label=priv.tl"><button type="button" class="seg" id="p-0" aria-pressed="true" data-t="priv.t0"></button><button type="button" class="seg" id="p-1" aria-pressed="false" data-t="priv.t1"></button></p>
+    <article class="pcard" id="pcard" aria-labelledby="pcard-h">
+      <p class="pcard-h"><span id="pcard-h" data-t="priv.cardk"></span><span data-t="priv.tag"></span></p>
+      <dl>
+        <div><dt data-t="priv.job"></dt><dd><span data-t="eg.@lead"></span></dd><dd class="pnote" data-t="priv.job2"></dd></div>
+        <div><dt data-t="priv.name"></dt><dd><span class="cover c-open"><span class="vh" data-t="priv.hid"></span><span aria-hidden="true">Dana</span></span></dd><dd class="pnote" data-t="priv.name2"></dd></div>
+        <div><dt data-t="priv.mobile"></dt><dd><span class="cover"><span class="vh" data-t="priv.hid"></span><span aria-hidden="true">(555) 555-0142</span></span></dd><dd class="pnote" data-t="priv.mobile2"></dd></div>
+        <div><dt data-t="priv.addr"></dt><dd><span class="cover c-open"><span class="vh" data-t="priv.hid"></span><span aria-hidden="true">2140 Sample Drive</span></span></dd><dd class="pnote" data-t="priv.addr2"></dd></div>
+      </dl>
+    </article>
+    </div>
+  </div>
+</section>
+
+<section class="name" id="name" data-go aria-labelledby="name-h">
+  <div class="shell name-grid">
+    <h2 class="vh" id="name-h" data-t="name.h"></h2>
+    <div class="joinery" role="img" aria-label="Laftly"><div class="jn">@joinery</div></div>
+    <div class="name-text">
+      <p class="lede" data-t="name.p"></p>
+      <p><a class="more" href="about.html#name" data-t="name.more"></a></p>
+    </div>
+  </div>
+</section>
+
+<section class="biz on-green" id="business" aria-labelledby="biz-h">
+  <div class="shell biz-grid">
+    <div>
+      <p class="kicker" data-t="biz.k"></p>
+      <h2 class="h2" id="biz-h" data-r data-t="biz.h"></h2>
+      <p class="lede" data-t="biz.lede"></p>
+      <p class="biz-links"><a class="btn btn-ivory" href="business-signup.html" data-soon><span data-t="biz.go"></span> @arr</a><a class="more" href="business.html" data-t="biz.more"></a></p>
+    </div>
+    <div class="fee" data-r>
+      <h3 class="fee-h" data-t="fee.h"></h3>
+      <div class="calc" data-calc>
+        <label for="calc-q" data-t="calc.q"></label>
+        <span class="calc-in"><span aria-hidden="true">$</span><input id="calc-q" inputmode="numeric" autocomplete="off" maxlength="6" value="350"></span>
+        <label class="calc-m"><input type="checkbox" id="calc-m" aria-describedby="calc-h"> <span data-t="calc.m"></span></label>
+        <p class="calc-h" id="calc-h" data-t="calc.h"></p>
+        <output class="calc-out" for="calc-q calc-m"></output>
+      </div>
+      <dl class="fee-rows">
+        <div><dt data-t="fee.1"></dt><dd>$25</dd></div>
+        <div><dt data-t="fee.2"></dt><dd>$75</dd></div>
+        <div><dt data-t="fee.3"></dt><dd>$199</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section class="close on-night" id="close" aria-labelledby="close-h">
+  <div class="shell close-grid">
+    <div class="close-text">
+      <h2 class="h2" id="close-h" data-r data-t="close.h"></h2>
+      <p><a class="btn btn-ivory" href="#start"><span data-t="zip.go"></span> @arr</a></p>
+    </div>
+    @pic(dusk-cut|home-cut; data-ta="alt=close.alt" loading="lazy" decoding="async"; close-pic)
+  </div>
+</section>
+
+<div class="who">
+  <div class="shell who-line">
+    <p data-t="who.911"></p>
+    <p><a class="more" href="about.html#who" data-t="who.link"></a></p>
+  </div>
+</div>
+
+</main>
+@footer
+<script type="application/json" id="copy">@copy</script>
+<script>@boot</script>
+<script src="assets/site.js" defer></script>
+<script src="assets/home.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="@lang">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#F7F5F0">
+<title>@t(hw.title)</title>
+<meta name="description" content="@t(hw.desc)">
+<meta property="og:title" content="@t(hw.title)">
+<meta property="og:description" content="@t(hw.desc)">
+<meta property="og:image" content="assets/img/laftly-share-image.png">
+<link rel="alternate" hreflang="en" href="how-it-works.html">
+<link rel="alternate" hreflang="es" href="how-it-works.es.html">
+<link rel="alternate" hreflang="x-default" href="how-it-works.html">
+<link rel="preload" href="assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/hanken.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/newsreader-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" as="image" type="image/avif" href="assets/hero/garage-b.avif" fetchpriority="high">
+<link rel="icon" href="assets/img/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="assets/img/laftly-app-icon-180.png">
+<style>@css(base,page-top)</style>
+<script>document.documentElement.className='js'</script>
+</head>
+<body>
+@header
+<main id="main">
+
+<section class="pg-hero" aria-labelledby="pg-h">
+  <div class="shell pg-grid">
+    <div class="pg-text">
+      <p class="kicker" data-t="hw.k"></p>
+      <h1 class="display" id="pg-h" data-t="hw.h1"></h1>
+      <p class="lede" data-t="hw.lede"></p>
+      <p class="pg-go"><a class="btn" href="index.html#start"><span data-t="zip.go"></span> @arr</a></p>
+    </div>
+    <div class="pg-pic cmp" id="cmp" style="--p:50">
+      <picture><source type="image/avif" srcset="assets/hero/garage-b.avif"><img src="assets/hero/garage-b.webp" width="800" height="533" data-ta="alt=hw.alt3" alt="" fetchpriority="high" decoding="async"></picture>
+      <div class="cmp-a"><picture><source type="image/avif" srcset="assets/hero/garage-a.avif"><img src="assets/hero/garage-a.webp" width="800" height="533" data-ta="alt=hw.alt1" alt="" decoding="async"></picture></div>
+      <span class="cmp-l cmp-l0" aria-hidden="true" data-t="see.before"></span><span class="cmp-l cmp-l1" aria-hidden="true" data-t="see.after"></span>
+      <span class="cmp-h" aria-hidden="true"><i></i></span>
+      <input class="cmp-r" id="cmp-r" type="range" min="0" max="100" value="50" data-ta="aria-label=hw.cmp">
+    </div>
+  </div>
+</section>
+<link rel="stylesheet" href="assets/pages.css">
+
+<section class="sec" aria-labelledby="steps-h">
+  <div class="shell">
+    <h2 class="vh" id="steps-h" data-t="hw.steps"></h2>
+    <ol class="rows" data-step="1">
+      <li class="rw">
+        <div class="rw-t"><span class="num" aria-hidden="true">1</span><h3 class="h2" data-r data-t="hw.1"></h3><p data-t="hw.1p"></p><p class="rw-note" data-t="hw.1n"></p></div>
+        <div class="rw-v">@pic(how-a|garage-a; loading="lazy" decoding="async"; rw-bg)@pic(how-w|garage-w; loading="lazy" decoding="async"; rw-bg rw-bg2)<p class="bub" aria-hidden="true" data-t="eg.@lead"></p></div>
+      </li>
+      <li class="rw">
+        <div class="rw-t"><span class="num" aria-hidden="true">2</span><h3 class="h2" data-r data-t="hw.2"></h3><p data-t="hw.2p"></p><details class="fold"><summary data-t="hw.2d"></summary><p data-t="hw.2x"></p></details></div>
+        <div class="rw-v">
+          <article class="jcard" data-ta="aria-label=hw.card">
+            <p class="jcard-h"><span data-t="hw.cardh"></span><span data-t="hw.cardk"></span></p>
+            <dl><div><dt data-t="hw.row1"></dt><dd data-t="eg.@lead"></dd></div><div><dt data-t="hw.row2"></dt><dd data-t="hw.row2v"></dd></div><div><dt data-t="hw.row3"></dt><dd data-t="hw.row3v"></dd></div><div><dt data-t="bz.c4"></dt><dd data-t="bz.c4v"></dd></div></dl>
+            <p class="jcard-f" data-t="st.tag"></p>
+          </article>
+        </div>
+      </li>
+      <li class="rw">
+        <div class="rw-t"><span class="num" aria-hidden="true">3</span><h3 class="h2" data-r data-t="hw.3"></h3><p data-t="hw.3p"></p><p class="rw-note" data-t="hw.3n"></p></div>
+        <div class="rw-v qv" aria-hidden="true">
+          <p class="qv-q qv-on"><b data-qn="0"></b><span>$185</span><i data-t="q.d1"></i><em data-t="st.picked"></em></p>
+          <p class="qv-q"><b data-qn="1"></b><span>$240</span><i data-t="q.d2"></i></p>
+          <p class="qv-n" data-t="st.tag"></p>
+        </div>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section class="sec on-green" aria-labelledby="pv-h">
+  <div class="shell two">
+    <h2 class="h2" id="pv-h" data-r data-t="hw.ph"></h2>
+    <ul class="lines"><li data-t="hw.p1"></li><li data-t="hw.p3"></li><li data-t="hw.p2"></li></ul>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="gk-h">
+  <div class="shell two">
+    <h2 class="h2" id="gk-h" data-r data-t="hw.gh"></h2>
+    <ul class="lines"><li data-t="hw.c1"></li><li data-t="hw.q1"></li><li data-t="hw.q3"></li></ul>
+  </div>
+</section>
+
+<section class="cta on-night" aria-labelledby="go-h">
+  <div class="shell cta-row">
+    <p class="h3" id="go-h" data-t="hw.sp"></p>
+    <a class="btn btn-ivory" href="index.html#start"><span data-t="zip.go"></span> @arr</a>
+  </div>
+</section>
+
+<div class="who">
+  <div class="shell who-line">
+    <p data-t="who.911"></p>
+    <p><a class="more" href="about.html#who" data-t="who.link"></a></p>
+  </div>
+</div>
+
+</main>
+@footer
+<script type="application/json" id="copy">@copy</script>
+<script>@boot</script>
+<script src="assets/site.js" defer></script>
+</body>
+</html>

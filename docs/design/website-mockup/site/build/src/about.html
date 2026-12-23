@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="@lang">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#F7F5F0">
+<title>@t(about.title)</title>
+<meta name="description" content="@t(about.desc)">
+<meta property="og:title" content="@t(about.title)">
+<meta property="og:description" content="@t(about.desc)">
+<meta property="og:image" content="assets/img/laftly-share-image.png">
+<link rel="alternate" hreflang="en" href="about.html">
+<link rel="alternate" hreflang="es" href="about.es.html">
+<link rel="alternate" hreflang="x-default" href="about.html">
+<link rel="preload" href="assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/hanken.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/newsreader-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" as="image" type="image/avif" href="assets/img/joint.avif" fetchpriority="high">
+<link rel="icon" href="assets/img/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="assets/img/laftly-app-icon-180.png">
+<style>@css(base,about-top)</style>
+<script>document.documentElement.className='js'</script>
+</head>
+<body>
+@header
+<main id="main">
+
+<section class="ab-hero" aria-labelledby="ab-h">
+  <div class="shell ab-grid">
+    <div class="ab-text">
+      <p class="kicker" data-t="ab.k"></p>
+      <h1 class="display" id="ab-h" data-t="ab.h1"></h1>
+      <p class="lede" data-t="ab.why"></p>
+      <dl class="facts">
+        <div><dt data-t="ab.f1k"></dt><dd data-t="ab.f1"></dd></div>
+        <div><dt data-t="ab.f2k"></dt><dd data-t="ab.f2"></dd></div>
+        <div><dt data-t="ab.f3k"></dt><dd data-t="ab.f3"></dd></div>
+      </dl>
+    </div>
+    <div class="tale" id="tale">
+      <div class="joinery" role="img" aria-label="" data-ta="aria-label=ab.alt"><div class="jn">@joinery!</div></div>
+      <p class="tale-ctl"><span aria-hidden="true" data-t="ab.s0"></span><input type="range" min="0" max="100" value="100" data-ta="aria-label=ab.sl"><span aria-hidden="true" data-t="ab.s1"></span></p>
+    </div>
+  </div>
+</section>
+<link rel="stylesheet" href="assets/about.css">
+
+<section class="mission on-green" id="mission" aria-labelledby="mission-k">
+  <div class="shell mission-grid">
+    <div>
+      <h2 class="kicker" id="mission-k" data-r data-t="ab.mk"></h2>
+      <p class="mission-line" data-r data-t="ab.m"></p>
+    </div>
+    <div class="sides">
+      <div class="side"><p class="kicker" data-t="ab.hk"></p><h3 class="h3" data-t="ab.hh"></h3><p data-t="ab.hp"></p></div>
+      <div class="side"><p class="kicker" data-t="ab.bk"></p><h3 class="h3" data-t="ab.bh"></h3><p data-t="ab.bp"></p></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec name-sec" id="name" aria-labelledby="nm-h">
+  <div class="shell nm-grid">
+    <div class="entry">
+      <p class="entry-w" lang="no" data-t="ab.e1"></p>
+      <p class="entry-m" data-t="ab.e2"></p>
+      <p class="entry-d" data-t="ab.e3"></p>
+    </div>
+    <div>
+      <p class="kicker" data-t="ab.nk"></p>
+      <h2 class="h2" id="nm-h" data-r data-t="ab.nh"></h2>
+      <p class="nm-p" data-t="ab.np"></p>
+      <p class="src" data-t="ab.src"></p>
+    </div>
+  </div>
+</section>
+
+<section class="sec linen rules-sec" aria-labelledby="rules-h">
+  <div class="shell">
+    <h2 class="h2" id="rules-h" data-r data-t="ab.rh"></h2>
+    <ul class="rules" data-r style="--d:1"><li data-t="ab.r1"></li><li data-t="ab.r2"></li><li data-t="ab.r4"></li></ul>
+  </div>
+</section>
+
+<section class="sec" id="who" aria-labelledby="where-h">
+  <div class="shell where-grid">
+    <div data-r>
+      <h2 class="h3" id="where-h" data-t="ab.wh"></h2>
+      <p data-t="ab.wp"></p>
+      <a class="btn" href="index.html#start"><span data-t="zip.go"></span> @arr</a>
+    </div>
+    <div data-r style="--d:1">
+      <h2 class="h3" data-t="ab.who"></h2>
+      <p data-t="ab.whop"></p>
+      <p data-t="who.help"></p>
+    </div>
+  </div>
+</section>
+
+</main>
+@footer
+<script type="application/json" id="copy">@copy</script>
+<script>@boot</script>
+<script src="assets/site.js" defer></script>
+</body>
+</html>
