@@ -454,7 +454,6 @@ async fn server_replay_refuses_wrong_arguments() {
 
 /// L-0156: isolated Unix child so a crafted process environment cannot leak into other tests.
 const L0156_CASE: &str = "L0156_STARTUP_CASE";
-const L0156_CHILD: &str = "tests::l0156_startup_child";
 const L0156_BAD_VALUE: &str = "nope-SECRETVALUE";
 
 fn l0156_output(out: &std::process::Output) -> String {
@@ -465,13 +464,20 @@ fn l0156_output(out: &std::process::Output) -> String {
     )
 }
 
+/// The child test's full name, read from this module's own path so that moving the file keeps it.
+#[cfg(unix)]
+fn l0156_child() -> String {
+    let module = module_path!().split_once("::").map_or("", |(_, rest)| rest);
+    format!("{module}::l0156_startup_child")
+}
+
 #[cfg(unix)]
 fn l0156_spawn(case: &str, extra: impl FnOnce(&mut std::process::Command)) -> std::process::Output {
     let mut cmd = std::process::Command::new(std::env::current_exe().expect("test binary"));
     cmd.env(L0156_CASE, case)
         .env("LAFTLY_APP_ENV", "ci")
         .env("LAFTLY_DATABASE_URL", "postgres://fake@127.0.0.1:1/none")
-        .args(["--exact", L0156_CHILD, "--nocapture"]);
+        .args(["--exact", &l0156_child(), "--nocapture"]);
     extra(&mut cmd);
     cmd.output().expect("spawn isolated startup child")
 }
@@ -479,7 +485,7 @@ fn l0156_spawn(case: &str, extra: impl FnOnce(&mut std::process::Command)) -> st
 /// `lib.rs` is also compiled into integration crates with `#[path]`, where `crate::Hooks`
 /// is a different type. These spawn tests run only in this crate's unit-test binary.
 fn l0156_in_server_unit_tests() -> bool {
-    module_path!() == "laftly_server::tests"
+    module_path!().starts_with("laftly_server::")
 }
 
 fn l0156_router() {
