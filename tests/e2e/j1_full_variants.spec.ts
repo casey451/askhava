@@ -45,7 +45,7 @@ function registry(key: string, values: Record<string, string> = {}): RegExp {
   return fixed(words, { brand_short: SHORT, brand: BRAND.display_name, domain: BRAND.domain, ...values });
 }
 
-// Intake-local Spanish words, as the intake crate fixes them (zip_step.rs:43-55, photos.rs:139-180,
+// Intake-local Spanish words, as the intake crate fixes them (zip_step.rs:43-55, photos/wording.rs TEXTS,
 // docs/catalog/question_bank.yaml hvac_repair), each opening with the brand's Spanish short name.
 const LOCAL: Record<string, string> = {
   zip_question: "¿Cuál es el código postal de donde es el trabajo? Lo usamos para encontrar negocios que atienden su zona.",
