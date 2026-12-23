@@ -71,6 +71,13 @@ fn td_int_04_no_se_is_not_sure_only_alone() {
         q.read("no se puede cerrar la puerta del patio"),
         TradeAnswer::Unusable
     );
+    // L-1749: "it can't be done" is no "I don't know", however short.
+    for words in ["no se puede", "No se puede.", "no se pudo", "no se pueden"] {
+        assert_eq!(q.read(words), TradeAnswer::Unusable, "{words}");
+    }
+    for words in ["no sé.", "pues no sé", "no sé bien"] {
+        assert_eq!(q.read(words), TradeAnswer::NotSure, "{words}");
+    }
     assert_eq!(q.read("the AC, no sé"), trade("hvac_repair"));
     assert_eq!(q.read("not sure, maybe the handyman"), trade("handyman"));
 }
