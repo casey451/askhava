@@ -64,6 +64,7 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::body::Body;
+use axum::extract::multipart::MultipartError;
 use axum::extract::{
     DefaultBodyLimit, Extension, FromRef, FromRequest, Multipart, Path, Request, State,
 };
@@ -1177,12 +1178,22 @@ const UPLOAD_PARTS: [&str; 2] = ["csrf", "photo"];
 
 /// The fields of a multipart upload, and whether every part was one the served form posts, each
 /// once (SEC-010, D-5410). A file past the body limit is `over`, never kept; an unknown or
-/// repeated part is read past, never kept, so the caller still checks the CSRF token first.
+/// repeated part is read past, never kept, so the caller still checks the CSRF token first. A body
+/// that breaks off for any other reason is refused the same way, never called too big (L-0126).
 async fn upload_fields(mut parts: Multipart) -> (PhotoPost, bool) {
     let mut post = PhotoPost::default();
     let mut seen: Vec<String> = Vec::new();
     let mut known = true;
-    while let Ok(Some(field)) = parts.next_field().await {
+    let too_big = |e: &MultipartError| e.status() == StatusCode::PAYLOAD_TOO_LARGE;
+    loop {
+        let field = match parts.next_field().await {
+            Ok(Some(field)) => field,
+            Ok(None) => break,
+            Err(error) => {
+                (post.over, known) = (too_big(&error), known && too_big(&error));
+                break;
+            }
+        };
         let name = field.name().unwrap_or_default().to_owned();
         if !UPLOAD_PARTS.contains(&name.as_str()) || seen.contains(&name) {
             known = false;
@@ -1193,7 +1204,9 @@ async fn upload_fields(mut parts: Multipart) -> (PhotoPost, bool) {
         } else {
             match field.bytes().await {
                 Ok(bytes) => post.photo = Some(bytes.to_vec()),
-                Err(_) => post.over = true,
+                Err(error) => {
+                    (post.over, known) = (too_big(&error), known && too_big(&error));
+                }
             }
         }
         seen.push(name);
@@ -1528,5 +1541,35 @@ mod tests {
         let (post, known) = fields(&["stray", "csrf"]).await;
         assert!(!known);
         assert_eq!(post.csrf, "fake");
+    }
+
+    /// L-0126: a file over the limit is `over`; a body that breaks off inside the file is refused as
+    /// broken, not as too big, and the token before it is still read for the CSRF check.
+    #[tokio::test]
+    async fn a_broken_upload_is_not_called_too_big() {
+        let head = format!(
+            "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"csrf\"\r\n\r\nfake\r\n\
+             --{BOUNDARY}\r\nContent-Disposition: form-data; name=\"photo\"\r\n\r\n"
+        );
+        let whole = format!("{head}{}\r\n--{BOUNDARY}--\r\n", "x".repeat(2_000));
+        for (body, over) in [(whole, true), (format!("{head}cut off"), false)] {
+            let mut request = Request::builder()
+                .method("POST")
+                .header(
+                    CONTENT_TYPE,
+                    format!("multipart/form-data; boundary={BOUNDARY}"),
+                )
+                .body(Body::from(body))
+                .expect("fake request");
+            DefaultBodyLimit::max(1_000).apply(&mut request);
+            let parts = Multipart::from_request(request, &())
+                .await
+                .expect("multipart");
+            let (post, known) = upload_fields(parts).await;
+            assert_eq!((post.over, known), (over, over));
+            // One buffered piece is refused whole; a real upload streams, its token first.
+            assert_eq!(post.csrf, if over { "" } else { "fake" });
+            assert!(post.photo.is_none());
+        }
     }
 }

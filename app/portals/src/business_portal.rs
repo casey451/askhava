@@ -1087,7 +1087,7 @@ mod tests {
         )));
         assert!(bad.contains(&format!("<p id=\"{field}-error\">Error: Write a reply")));
         assert!(bad.contains(&format!("hint-{} {field}-error\" aria-invalid", c.id)));
-        assert!(bad.contains(&format!(">{long}</textarea>")));
+        assert!(bad.contains(&format!(">\n{long}</textarea>")));
         assert!(bad.contains(&format!("action=\"/b/complaints/{}/reply\"", c.id)));
         let lost = Some(refused(ComplaintError::Database, "We came."));
         let again = complaints_page(std::slice::from_ref(&c), (open_at, lost), "t");

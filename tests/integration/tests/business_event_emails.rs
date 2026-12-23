@@ -46,6 +46,7 @@ struct Took {
     to: String,
     subject: String,
     text: String,
+    html: String,
 }
 
 /// The fake provider: records each email it took.
@@ -61,6 +62,7 @@ impl EmailAdapter for FakeMail {
             to: e.to.to_owned(),
             subject: e.subject.to_owned(),
             text: e.text.to_owned(),
+            html: e.html.to_owned(),
         });
         Ok(format!("re_{:08}", sent.len()))
     }
@@ -442,6 +444,29 @@ async fn td_biz_45_each_kind_is_emailed_once_in_spanish(pool: PgPool) {
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_45_each_person_gets_their_own_language(pool: PgPool) {
     every_kind_once(pool, (false, true)).await;
+}
+
+/// TD-BIZ-45, BIZ-018, L-2840: the whole email is in its reader's language: page language, reason and
+/// link label, not only the subject and words.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_biz_45_the_layout_is_in_the_readers_language(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let t = team(&mut db).await;
+    queue_all(&mut db, &t).await;
+    let m = mailer(vec![t.member.member]);
+    run_due(&pool, &registry(&m)).await;
+    let sent = m.provider.sent.lock().expect("lock").clone();
+    let (mut english, mut spanish) = (0, 0);
+    for took in &sent {
+        let es = took.html.contains("<html lang=\"es\">");
+        assert_ne!(es, took.html.contains("<html lang=\"en\">"), "{took:?}");
+        for part in [&took.html, &took.text] {
+            assert_eq!(es, part.contains("Administrar avisos"), "{took:?}");
+            assert_eq!(!es, part.contains("Manage email notices"), "{took:?}");
+        }
+        *(if es { &mut spanish } else { &mut english }) += 1;
+    }
+    assert!(english > 0 && spanish > 0, "both languages: {sent:?}");
 }
 
 /// TD-BIZ-45 (L-2829): each kind's handler takes one connection at a time, so on a pool that

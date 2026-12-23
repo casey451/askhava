@@ -28,7 +28,8 @@
 <p><label for="text">Your reply</label></p>
 <p id="text-hint">Up to {{ max }} characters. No phone numbers, emails or addresses. It goes out by text. After 8 p.m. it waits until 8 a.m.</p>
 {% if failed %}{% if let Some(line) = line %}<p id="text-error">Error: {{ line }}</p>
-{% endif %}{% endif %}<p><textarea id="text" name="text" rows="4" aria-describedby="text-hint{% if failed %} text-error{% endif %}"{% if failed %} aria-invalid="true"{% endif %}>{{ typed }}</textarea></p>
+{% endif %}{% endif %}<p><textarea id="text" name="text" rows="4" aria-describedby="text-hint{% if failed %} text-error{% endif %}"{% if failed %} aria-invalid="true"{% endif %}>
+{{ typed }}</textarea></p>
 <p><button type="submit" id="reply-button">Send reply</button></p>
 </form>
 <form method="post" action="{{ routes[2] }}" novalidate>

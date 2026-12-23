@@ -1650,7 +1650,7 @@ mod tests {
             assert_eq!(status, StatusCode::OK);
             assert!(page.contains("over 1,000 characters, so we didn") && TOO_LONG.1);
             assert!(page.contains("aria-invalid=\"true\""));
-            assert!(page.contains(&format!(">{}</textarea>", "a".repeat(WORDS_MAX_CHARS))));
+            assert!(page.contains(&format!(">\n{}</textarea>", "a".repeat(WORDS_MAX_CHARS))));
             assert!(!page.contains("aZ"), "never echoes past the limit");
         }
         let g = "g=".to_owned() + &"a".repeat(super::FIELD_MAX_BYTES + 1);
@@ -1746,7 +1746,7 @@ mod tests {
             assert!(input.contains("aria-invalid=\"true\""), "{field}");
             assert!(input.contains(&format!("aria-describedby=\"{field}-hint chat-notice\"")));
             let kept = match ask {
-                Ask::Message => html.contains(&format!(">{WORDS}</textarea>")),
+                Ask::Message => html.contains(&format!(">\n{WORDS}</textarea>")),
                 Ask::Number => input.contains(&format!("value=\"{TYPED}\"")),
                 Ask::Code => !input.contains("value="),
                 Ask::Live => false,

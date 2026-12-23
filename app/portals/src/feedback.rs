@@ -274,6 +274,15 @@ fn page_response(jar: CookieJar, view: &FeedbackView) -> Response {
     }
 }
 
+/// The [`page_response`] of a refused send: a 422, or still the 500 it is when the page can't be
+/// drawn, which must not read as her mistake (Hermes L-0342).
+fn refused(mut response: Response) -> Response {
+    if response.status().is_success() {
+        *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
+    }
+    response
+}
+
 /// `GET /f/{token}`: the form, or the thanks once feedback is stored; a bare 404 when the page is
 /// not open (JOB-017, SEC-037). Changes nothing but the pre-session cookie (SEC-042).
 async fn show(
@@ -363,7 +372,7 @@ async fn send(
                 error: Some(problem.message()),
                 ..FeedbackView::form(request, raw.clone(), csrf)
             };
-            return (StatusCode::UNPROCESSABLE_ENTITY, page_response(jar, &view)).into_response();
+            return refused(page_response(jar, &view));
         }
     };
     let Ok(mut db) = page.pool.acquire().await else {
@@ -398,7 +407,33 @@ mod tests {
     use sqlx::PgConnection;
     use sqlx::types::Uuid;
 
-    use super::{FeedbackView, Kept, MAX_CHARS, Problem, check, keep, scrubbed, share_label};
+    use axum::http::StatusCode;
+    use axum::response::IntoResponse;
+    use axum_extra::extract::CookieJar;
+
+    use super::{
+        FeedbackView, Kept, MAX_CHARS, Problem, check, keep, page_response, refused, scrubbed,
+        share_label,
+    };
+
+    /// L-0342, L-0595: a refused send is a 422 whose box keeps a leading blank line, and a page that
+    /// can't be drawn stays a 500.
+    #[test]
+    fn a_refused_send_is_422_and_a_failed_page_stays_500() {
+        let view = FeedbackView {
+            body: "\nSample: fine".to_owned(),
+            ..form()
+        };
+        assert!(
+            view.render()
+                .expect("page")
+                .contains(">\n\nSample: fine</textarea>")
+        );
+        let shown = refused(page_response(CookieJar::new(), &view));
+        assert_eq!(shown.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        let failed = refused(StatusCode::INTERNAL_SERVER_ERROR.into_response());
+        assert_eq!(failed.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    }
 
     /// `text` with its English brand tokens filled from the brand file (WORD-001, D-1932).
     fn fill(text: &str) -> String {
@@ -476,7 +511,7 @@ mod tests {
         assert!(html.contains("<title>Error: "));
         assert!(html.contains("role=\"alert\""));
         assert!(html.contains("<a href=\"#feedback-body\">Keep it to 2,000 characters"));
-        assert!(html.contains(">Sample words</textarea>"));
+        assert!(html.contains(">\nSample words</textarea>"));
         assert!(html.contains("value=\"yes\" checked"));
         assert!(html.contains("aria-invalid=\"true\""));
         assert_eq!(

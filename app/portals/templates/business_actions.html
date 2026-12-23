@@ -125,7 +125,8 @@
 <label for="notes">Note for the homeowner (optional, up to 300 characters)</label>
 <p id="notes-hint">Keep it about the job. Leave out your phone number, email, links and any request to pay outside {{ laftly_core::api::brand().display_name() }}. If the homeowner picks your quote and you accept the introduction, {{ laftly_core::api::brand().display_name() }} puts you in touch.</p>
 {% if let Some(m) = pr.note_error() %}<p id="notes-error" class="field-error">Error: {{ m }}</p>
-{% endif %}<textarea id="notes" name="notes" maxlength="300" aria-describedby="notes-hint{% if pr.note_problem.is_some() %} notes-error{% endif %}">{{ pr.note }}</textarea>
+{% endif %}<textarea id="notes" name="notes" maxlength="300" aria-describedby="notes-hint{% if pr.note_problem.is_some() %} notes-error{% endif %}">
+{{ pr.note }}</textarea>
 {% endif %}<fieldset id="trip_fee"{% call errby(f, "trip_fee") %}{% endcall %}><legend>Trip fee counts toward the repair</legend>
 {% call err(f, "trip_fee") %}{% endcall %}
 {% call radio("trip_fee", "counts", "Yes", f.values.trip_fee.as_str()) %}{% endcall %}

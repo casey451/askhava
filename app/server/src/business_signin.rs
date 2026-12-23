@@ -37,10 +37,10 @@ use std::sync::Arc;
 
 use axum::Form;
 use axum::Router;
-use axum::body::{Body, Bytes, to_bytes};
+use axum::body::{Body, Bytes};
 use axum::extract::{FromRequest, Request};
 use axum::http::header::CONTENT_TYPE;
-use axum::http::{HeaderMap, Method, StatusCode};
+use axum::http::{HeaderMap, Method};
 use axum::middleware::{Next, from_fn};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
@@ -63,6 +63,8 @@ use laftly_privacy::api::{
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool, Postgres, pool::PoolConnection};
+
+use crate::form_body::whole_body;
 
 /// The largest sign-in form body read (an address or a code and the CSRF token).
 const FORM_LIMIT: usize = 16 * 1024;
@@ -151,8 +153,9 @@ impl ServedSignIn {
 async fn note_client(request: Request, next: Next) -> Response {
     let ip = security_event_client(&request);
     let (parts, body) = request.into_parts();
-    let Ok(bytes) = to_bytes(body, FORM_LIMIT).await else {
-        return StatusCode::PAYLOAD_TOO_LARGE.into_response();
+    let bytes = match whole_body(&parts, body, FORM_LIMIT).await {
+        Ok(bytes) => bytes,
+        Err(status) => return status.into_response(),
     };
     let code_try = parts.method == Method::POST && has_code(&parts.headers, &bytes).await;
     let request = Request::from_parts(parts, Body::from(bytes));

@@ -251,6 +251,24 @@ struct AccountView<'a> {
 /// [`EmailError::PostalAddress`], [`EmailError::Template`] or [`EmailError::Database`].
 pub async fn queue_account_email(
     db: &mut sqlx::PgConnection,
+    keys: (&secrecy::SecretString, (&str, MailboxKind)),
+    ids: (&str, sqlx::types::Uuid, &[sqlx::types::Uuid]),
+    words: (&str, &[String]),
+    now: jiff::Timestamp,
+) -> Result<(sqlx::types::Uuid, bool), EmailError> {
+    queue_account_email_in(db, Language::En, keys, ids, words, now).await
+}
+
+/// BIZ-018: [`queue_account_email`] for a person whose words are in `language`: the page language, the
+/// footer and the legal line are in it too, so a screen reader reads the whole email in one voice
+/// (Hermes L-2840). The key is the same in either language, so a repeat still stores nothing.
+///
+/// # Errors
+///
+/// As [`queue_account_email`].
+pub async fn queue_account_email_in(
+    db: &mut sqlx::PgConnection,
+    language: Language,
     (secret, (postal, kind)): (&secrecy::SecretString, (&str, MailboxKind)),
     (template_id, mailbox, subject_ids): (&str, sqlx::types::Uuid, &[sqlx::types::Uuid]),
     (subject, lines): (&str, &[String]),
@@ -258,13 +276,16 @@ pub async fn queue_account_email(
 ) -> Result<(sqlx::types::Uuid, bool), EmailError> {
     use askama::Template;
     PostalAddress::new(postal, kind)?;
-    let (why, manage_label) = crate::email::footer_lines(Audience::Business, Language::En);
+    let (why, manage_label) = crate::email::footer_lines(Audience::Business, language);
     let (portal, legal) = (
         OnDomain("/b").to_string(),
-        crate::email::legal_name(Language::En),
+        crate::email::legal_name(language),
     );
     let view = AccountView {
-        lang: "en",
+        lang: match language {
+            Language::En => "en",
+            Language::Es => "es",
+        },
         subject,
         lines,
         why: &why,
