@@ -55,7 +55,7 @@ use crate::models::{self, PicksError};
 use crate::press_end::close_intent;
 use crate::rules::{
     CODE_TRIES, COOLDOWN, CodeState, CodeVia, JobView, Plan, SendAsk, SendRefused, Stage,
-    code_state, parse_code, plan_text_pick, read_text_pick, send_allowed,
+    code_state, parse_code, plan_text_pick, read_text_pick, send_allowed, tries_carried,
 };
 use crate::status::{pick_move, stage};
 
@@ -1174,10 +1174,10 @@ fn arizona() -> TimeZone {
 
 /// Sends a 6-digit pick code by Verify (PICK-013, PICK-055, D-366): a text, or a voice call only
 /// when `ask.via` is her tap. The cooldown, then the caps of [`send_allowed`] are checked and the
-/// send recorded in one short transaction, under the contact's lock and then the Arizona day's
-/// (D-2335), so the global cap holds under concurrency; a global cap hit raises one High alert
-/// per Arizona day. Verify is called after the commit, under a key derived from the send's row
-/// (SEC-018).
+/// send recorded, keeping a live code's wrong tries ([`tries_carried`]), in one short transaction,
+/// under the contact's lock and then the Arizona day's (D-2335), so the global cap holds under
+/// concurrency; a global cap hit raises one High alert per Arizona day. Verify is called after the
+/// commit, under a key derived from the send's row (SEC-018).
 ///
 /// # Errors
 ///
@@ -1199,11 +1199,11 @@ pub async fn send_code<V: VerifyAdapter>(
     let mut tx = pool.begin().await.map_err(|_| PicksError::Database)?;
     models::lock_contact(&mut tx, to.contact).await?;
     let ids = (to.job, to.contact);
-    if let Some((_, row, _, _)) = models::latest_code(&mut tx, ids).await?
-        && let CodeState::CoolingDown { until } = code_state(&row, at)
-    {
-        return Ok(CodeSent::Refused(SendRefused::CoolingDown(until)));
-    }
+    let latest = models::latest_code(&mut tx, ids).await?;
+    let tries = match tries_carried(latest.as_ref().map(|code| &code.1), at) {
+        Ok(tries) => tries,
+        Err(refused) => return Ok(CodeSent::Refused(refused)),
+    };
     lock_verify_day(&mut tx, &day.to_string()).await?;
     let counts = models::send_counts(&mut tx, ids, since).await?;
     let ask = SendAsk {
@@ -1223,7 +1223,8 @@ pub async fn send_code<V: VerifyAdapter>(
         CodeVia::Text => (CodeChannel::Sms, "sms"),
         CodeVia::CallTapped => (CodeChannel::Call, "call"),
     };
-    let row = models::insert_code(&mut tx, ids, (Uuid::new_v4(), stored, None), at).await?;
+    let row =
+        models::insert_code(&mut tx, ids, (Uuid::new_v4(), stored, None), (at, tries)).await?;
     tx.commit().await.map_err(|_| PicksError::Database)?;
     let key = IdempotencyKey::derive(secret, "verify.send", &[&row.to_string()]);
     verify

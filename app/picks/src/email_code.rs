@@ -24,8 +24,8 @@ use sqlx::{PgConnection, PgPool};
 
 use crate::models::{self, PicksError};
 use crate::rules::{
-    CodeState, CodeVia, Plan, SendAsk, SendRefused, code_state, plan_text_pick, read_text_pick,
-    send_allowed,
+    CodeVia, Plan, SendAsk, SendRefused, plan_text_pick, read_text_pick, send_allowed,
+    tries_carried,
 };
 use crate::service::{
     CodeCheck, CodeSent, CodeTo, PageCodeKeys, PagePick, bound_pick, cap_alert, check_bound_code,
@@ -103,7 +103,8 @@ fn arizona_day(at: Timestamp) -> Result<(String, Timestamp), PicksError> {
 }
 
 /// Sends a 6-digit pick code by Verify's email channel to `to` for `(job, contact)` (PICK-029,
-/// PICK-013, PICK-055): the cooldown and the caps are checked and the send recorded in one short
+/// PICK-013, PICK-055): the cooldown and the caps are checked and the send recorded, keeping a live
+/// code's wrong tries ([`tries_carried`]), in one short
 /// transaction (the row's channel is `email`, with a keyed digest, D-6325); a global cap hit raises
 /// the one High alert a day. Verify is called after the commit, keyed by the row (SEC-018).
 ///
@@ -121,11 +122,11 @@ pub async fn send_email_code<V: VerifyAdapter>(
     let (day, since) = arizona_day(at)?;
     let mut tx = pool.begin().await.map_err(|_| PicksError::Database)?;
     models::lock_contact(&mut tx, contact).await?;
-    if let Some((_, row, _, _)) = models::latest_code(&mut tx, (job, contact)).await?
-        && let CodeState::CoolingDown { until } = code_state(&row, at)
-    {
-        return Ok(CodeSent::Refused(SendRefused::CoolingDown(until)));
-    }
+    let latest = models::latest_code(&mut tx, (job, contact)).await?;
+    let tries = match tries_carried(latest.as_ref().map(|code| &code.1), at) {
+        Ok(tries) => tries,
+        Err(refused) => return Ok(CodeSent::Refused(refused)),
+    };
     lock_verify_day(&mut tx, &day).await?;
     let counts = models::send_counts(&mut tx, (job, contact), since).await?;
     let ask = SendAsk {
@@ -146,7 +147,7 @@ pub async fn send_email_code<V: VerifyAdapter>(
         &mut tx,
         (job, contact),
         (id, "email", Some(digest.as_slice())),
-        at,
+        (at, tries),
     )
     .await?;
     tx.commit().await.map_err(|_| PicksError::Database)?;
