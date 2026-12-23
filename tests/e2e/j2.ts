@@ -27,12 +27,12 @@ const STRIPE_AUTH = { authorization: `Bearer sk_test_${"e2e".repeat(4)}` };
 /** The Twilio stand-in's account SID (stand_ins/twilio.py), as the Basic user it asks for. */
 const TWILIO_SID = `AC${"0".repeat(32)}`;
 
-/** Stores the fixture's ROC row as today's list when no ROC list is stored yet (LIC-007). */
+/** Stores the fixture's ROC row as today's list when no ROC list is stored yet (LIC-007). D-6981: the daily list run may insert the same (source, list_date) first; the seed then yields to it. */
 export function storeRocList(at?: string): void {
   const day = at === undefined ? "current_date" : `(${instantSql(at)} AT TIME ZONE 'America/Phoenix')::date`;
   psql(`WITH i AS (INSERT INTO licensing.list_import (source, list_date, rows_recorded, rows_skipped)
       SELECT 'roc', ${day}, 1, 0 WHERE NOT EXISTS (SELECT 1 FROM licensing.list_import WHERE source = 'roc')
-      RETURNING id)
+      ON CONFLICT (source, list_date) DO NOTHING RETURNING id)
     INSERT INTO licensing.agency_record (import_id, source, list_date, license_number, class_code, status, issued_on)
     SELECT id, 'roc', ${day}, 'ROC100001', 'R-37', 'active', '2015-06-01' FROM i`);
 }

@@ -170,8 +170,10 @@ async function spanishEvidence(j: Journey): Promise<void> {
 function candidate(category: string, kind: string, cls: string, at: string): string {
   const id = randomUUID();
   const license = `ROC${String(100000 + Math.floor(Math.random() * 899999))}`;
+  // D-6981: the daily list run may insert the same (source, list_date) first; the seed then yields to it.
   psql(`INSERT INTO licensing.list_import (source,list_date,rows_recorded,rows_skipped)
-    SELECT 'roc', ('${at}'::timestamptz AT TIME ZONE 'America/Phoenix')::date,0,0 WHERE NOT EXISTS (SELECT 1 FROM licensing.list_import WHERE source='roc')`);
+    SELECT 'roc', ('${at}'::timestamptz AT TIME ZONE 'America/Phoenix')::date,0,0 WHERE NOT EXISTS (SELECT 1 FROM licensing.list_import WHERE source='roc')
+    ON CONFLICT (source, list_date) DO NOTHING`);
   psql(`WITH b AS (INSERT INTO businesses.business (id,status,after_hours,created_at,status_changed_at) VALUES ('${id}','active',true,'${at}','${at}') RETURNING id),
     m AS (INSERT INTO businesses.team_member (business_id,mailbox_id,is_owner,cards_and_quotes,confirm_and_billing,added_at) SELECT id,gen_random_uuid(),true,true,true,'${at}' FROM b RETURNING id,business_id),
     es AS (INSERT INTO businesses.emergency_switch (member_id,business_id,switch_on,test_sent_at,yes_at) SELECT id,business_id,true,'${at}','${at}' FROM m),
