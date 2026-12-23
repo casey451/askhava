@@ -69,7 +69,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pii_scan  # sibling scripts, imported after their folder is on the path
 import trace_spec
 import validate_tasks
-from check_file_size import CEILINGS, overflow_folders
+from check_file_size import CEILINGS, LIMIT, overflow_folders
 
 TASKS_FILE = Path("kit/tasks.json")
 TEMPLATE_FILE = Path("kit/prompts/TEMPLATE.md")
@@ -217,10 +217,11 @@ def bullets(items: list[str], empty: str = NONE_NOTE) -> str:
 
 
 def owned_block(owns: list[str]) -> str:
-    """The owned paths, then where new code goes for each owned file at its ceiling (D-7627)."""
+    """The owned paths, then where new code goes for each owned file that has a folder to grow into (D-7627)."""
     room = overflow_folders(owns)
-    lines = [f"- `{f}` is at its ceiling: it may not pass {CEILINGS[f]} lines (`wc -l` it first). Put what does not fit"
-             f" in a new module in `{o}`, with one `mod` line in the file and a `//!` header; else leave `{o}` empty."
+    lines = [f"- `{f}` may not pass {CEILINGS.get(f, LIMIT)} lines (`wc -l` it first). Put what does not fit in a new module"
+             f" in `{o}`, with one `mod` line in the file and a `//!` header; it does not count toward the file budget."
+             f" If everything fits, add no file there."
              for o, f in room.items()]
     listed = bullets([o for o in owns if o not in room], "none (no files are owned; report only)")
     return "\n".join([listed, *lines])

@@ -88,9 +88,9 @@ CEILINGS: dict[str, int] = {
 
 
 def overflow_folders(owns: list[str]) -> dict[str, str]:
-    """Each owned folder that is only room for an owned file at its ceiling: `x/` beside `x.rs` in CEILINGS (D-7627).
-    A task puts there, in new modules, what the file has no lines left for; it may leave the folder empty."""
-    return {o: f"{o[:-1]}.rs" for o in owns if o.endswith("/") and f"{o[:-1]}.rs" in CEILINGS and f"{o[:-1]}.rs" in owns}
+    """Each owned folder that is only room for an owned file to grow: `x/` beside `x.rs` (D-7627), with its file.
+    CEILINGS is not asked: a rename or a split takes the file off it while tasks still hold the folder."""
+    return {o: f"{o[:-1]}.rs" for o in owns if o.endswith("/") and f"{o[:-1]}.rs" in owns}
 
 
 def checked_files(root: Path) -> list[str]:

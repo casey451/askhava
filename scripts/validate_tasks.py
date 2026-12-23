@@ -493,7 +493,7 @@ def check_size(task: Task, models: Models = Models()) -> list[str]:
     if not all(isinstance(v, int) and not isinstance(v, bool) for v in (files, lines, ctx)):
         return [f"{where(task)}: budget needs integer files, lines and context_pct"]
     assert isinstance(files, int) and isinstance(lines, int) and isinstance(ctx, int)
-    room = overflow_folders(task["owns"])  # space beside a file at its ceiling, not counted as a path (D-7627)
+    room = overflow_folders(task["owns"])  # room for an owned file to grow, not counted as a path (D-7627)
     owned = [p for p in task["owns"] if p not in room]
     has_dir = any(p.endswith("/") for p in owned)
     build = task["type"] == "build"
@@ -520,7 +520,7 @@ def check_size(task: Task, models: Models = Models()) -> list[str]:
         )
     if has_dir and task["type"] not in ("cleanup", "harness"):
         errors.append(f"{where(task)}: only cleanup and harness tasks may own a directory")
-    if has_dir and task["reviewer_model"] not in models.opus:
+    if (has_dir or room) and task["reviewer_model"] not in models.opus:
         errors.append(f"{where(task)}: a task owning a directory needs an Opus reviewer")
     return errors
 
