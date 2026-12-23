@@ -40,6 +40,7 @@ mod tests {
 
     use axum::http::StatusCode;
     use axum::response::{IntoResponse, Response};
+    use laftly_core::api::{DbMetrics, log_subscriber};
     use laftly_portals::api::{HomeownerError, RequestError};
 
     use super::{data_code_page, provider_failed, sign_in_page_after};
@@ -63,9 +64,8 @@ mod tests {
     fn logged(run: impl FnOnce(Response) -> Response) -> String {
         let lines = Lines::default();
         let writer = lines.clone();
-        let subscriber = tracing_subscriber::fmt()
-            .with_writer(move || writer.clone())
-            .finish();
+        let metrics = Arc::new(DbMetrics::new());
+        let subscriber = log_subscriber(tracing::Level::INFO, move || writer.clone(), &metrics);
         let page = tracing::subscriber::with_default(subscriber, || {
             run(StatusCode::IM_A_TEAPOT.into_response())
         });
