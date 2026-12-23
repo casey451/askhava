@@ -200,9 +200,9 @@ The server and the worker run `check_index_keys` at start
 (`app/server/src/main.rs:55`, `app/server/src/bin/worker.rs:46`,
 `app/server/src/lib.rs:752` to `:767`) and refuse to start when contacts
 hold phone digests only under a version no longer configured
-(`app/privacy/src/vault/index.rs:167`) or opt-outs are held under an unconfigured
-version (`app/messaging/src/suppression_versions.rs:39`). Put the missing
-version back on the list; never delete rows to get past it.
+(`app/privacy/src/vault/index.rs:167`) or opt-outs are held under an
+unconfigured version (`app/messaging/src/suppression_versions.rs:39`). Put the
+missing version back on the list; never delete rows to get past it.
 
 ### Rotation (`app/messaging/src/suppression_rekey.rs:6` to `:8`)
 
