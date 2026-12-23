@@ -234,10 +234,15 @@ const ELECTRIC_PARTS: &[&str] = &[
     "interruptor",
 ];
 /// Words beginning with the part "toma" that name no outlet: the verb "tomar" and "tomate"
-/// (D-7632). Every other form still counts as one ("tomas", "tomacorriente").
-const NOT_OUTLET_STEMS: &[&str] = &[
-    "tomar", "tomat", "tomam", "toman", "tomad", "tomab", "tomast",
-];
+/// (D-7632). Every other form still counts as one ("tomas", "tomada", "tomacorriente").
+const NOT_OUTLET_STEMS: &[&str] = &["tomar", "tomat", "tomam", "toman", "tomab", "tomast"];
+/// The same as whole words: "tomada" is an outlet, "tomado" is not.
+const NOT_OUTLET: &[&str] = &["tomado", "tomados"];
+/// "Corriente", also misspelled: inside or after a "tomar" word it makes the word an outlet
+/// ("tomarcorriente", "la tomar de corriente").
+const CURRENT_STEMS: &[&str] = &["corri", "corie"];
+/// Words before a "tomar" word that make it a noun, a misspelled "toma" ("la toman").
+const ARTICLES_ES: &[&str] = &["la", "las", "el", "los", "una", "un", "mi", "esta", "esa"];
 /// Phrases that are not an electrical hazard however they are described: a spark plug (D-982),
 /// "sparkling" as clean or new, and the verb "toma" (D-7632). "My outlet is sparkling" may mean
 /// sparking, so it still matches.
@@ -290,10 +295,11 @@ const NOT_HOME_ALARM: &[&str] = &[
     "alarma del despertador",
 ];
 /// Carbon monoxide named beside a [`NOT_HOME_ALARM`] alarm: a security alarm can sense it, so then
-/// no alarm is left out (D-7632).
-const CO_STEMS: &[&str] = &["monoxid"];
-/// The same as whole words. "Co" is also a company's or a co-op's; that errs toward 911.
-const CO_WORDS: &[&str] = &["co", "carbon"];
+/// no alarm is left out (D-7632). Read anywhere in a word, so a slip of the space bar still counts.
+const CO_PARTS: &[&str] = &["monox", "arbon"];
+/// The same as whole words ("C.O." folds to "c o"). "Co" is also a company's or a co-op's; that errs
+/// toward 911.
+const CO_WORDS: &[&str] = &["co", "co2", "c o", "c0", "c02"];
 const POWER_LINE: &[&str] = &[
     "power line down",
     "power lines down",
@@ -414,12 +420,15 @@ pub(crate) const WORD_LISTS: &[&[&str]] = &[
     SMELL_STEMS,
     ELECTRIC_PARTS,
     NOT_OUTLET_STEMS,
+    NOT_OUTLET,
+    CURRENT_STEMS,
+    ARTICLES_ES,
     NOT_ELECTRIC,
     ELECTRIC_STEMS,
     BURNERS_ES,
     BURNING,
     NOT_HOME_ALARM,
-    CO_STEMS,
+    CO_PARTS,
     CO_WORDS,
     POWER_LINE,
     NOT_POWER_LINE,
@@ -494,15 +503,33 @@ fn electrical(text: &Folded) -> bool {
     let wiring = Folded::new(&text.without_equipment(NOT_ELECTRIC));
     let wiring = Folded::new(&wiring.without(BURNERS_ES));
     let damaged = wiring.any_word(BURNING) || wiring.smoke_or(ELECTRIC_STEMS);
-    let verb = |w: &str| NOT_OUTLET_STEMS.iter().any(|s| w.starts_with(s));
-    let part = |w: &str| ELECTRIC_PARTS.iter().any(|s| w.starts_with(s)) && !verb(w);
-    damaged && wiring.words().any(part)
+    // "No smoking outlet", typed without its stop, may answer "No" and then report.
+    let smoking = |p: &&str| text.any_phrase(&[&format!("no smoking {p}")]);
+    let words: Vec<&str> = wiring.words().collect();
+    let part = |i: usize| {
+        ELECTRIC_PARTS.iter().any(|s| words[i].starts_with(s)) && !names_no_outlet(&words, i)
+    };
+    (damaged && (0..words.len()).any(part)) || ELECTRIC_PARTS.iter().any(smoking)
+}
+
+/// Whether the "toma" word at `i` is the verb "tomar" or "tomate", not an outlet, misspelled ones
+/// included (INT-002, D-7632, L-1655).
+fn names_no_outlet(words: &[&str], i: usize) -> bool {
+    let word = words[i];
+    let after = words[i + 1..].iter().find(|w| **w != "de");
+    let current = CURRENT_STEMS
+        .iter()
+        .any(|s| word.contains(s) || after.is_some_and(|w| w.starts_with(s)));
+    let noun = !word.starts_with("tomat") && i > 0 && ARTICLES_ES.contains(&words[i - 1]);
+    let verb = NOT_OUTLET.contains(&word) || NOT_OUTLET_STEMS.iter().any(|s| word.starts_with(s));
+    verb && !current && !noun
 }
 
 /// The message without its car, burglar and security alarms and alarm clocks ([`NOT_HOME_ALARM`]),
 /// whole when it names carbon monoxide (INT-002, INT-037, D-982, D-7632).
 fn home_alarms(text: &Folded) -> Folded {
-    if text.any_stem(CO_STEMS) || text.any_word(CO_WORDS) {
+    let named = |w: &str| CO_PARTS.iter().any(|part| w.contains(part));
+    if text.words().any(named) || text.any_whole_phrase(CO_WORDS) {
         return Folded(text.0.clone(), None);
     }
     Folded::new(&text.without(NOT_HOME_ALARM))
