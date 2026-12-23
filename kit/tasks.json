@@ -36869,7 +36869,11 @@
    ],
    "branch": "claude/task/T552-for-casey-archive",
    "prompt": "kit/prompts/T552.md",
-   "acceptance": "If sections moved: `python3 scripts/check_doc_compaction.py --map docs/reviews/doc-maps/T552.json` passes; no line before the last line cited outside `docs/decisions.md` moved; every moved section needs nothing from Casey. If nothing was movable (D-7233): the only changed file is `docs/reviews/doc-efficiency-plan.md`, whose `docs/for-casey-review.md` row names the base SHA, the last cited line and its section. Either way every backticked `docs/for-casey-review.md:N` citation still shows its text."
+   "acceptance": "If sections moved: `python3 scripts/check_doc_compaction.py --map docs/reviews/doc-maps/T552.json` passes; no line before the last line cited outside `docs/decisions.md` moved; every moved section needs nothing from Casey. If nothing was movable (D-7233): the only changed file is `docs/reviews/doc-efficiency-plan.md`, whose `docs/for-casey-review.md` row names the base SHA, the last cited line and its section. Either way every backticked `docs/for-casey-review.md:N` citation still shows its text.",
+   "deletes": [
+    "docs/archive/for-casey-review-phase1.md",
+    "docs/reviews/doc-maps/T552.json"
+   ]
   },
   {
    "id": "T514",
