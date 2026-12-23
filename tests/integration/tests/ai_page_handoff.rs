@@ -445,6 +445,7 @@ async fn a_page_hand_off_is_read_and_applied_once(pool: PgPool) {
     let read = AiPick {
         trade: "handyman".to_owned(),
         job_type: Some("drywall patch".to_owned()),
+        sure: true,
     };
     assert_eq!(pick, Some(read));
     assert_eq!(p.relay.calls(), 1, "one reading");

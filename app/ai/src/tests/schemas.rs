@@ -216,12 +216,13 @@ fn read_open(trade: &str, job_type: &str) -> Result<(String, String), Discard> {
     parse_reading(&text, &open).map(|r| (r.trade, r.job_type))
 }
 
-/// TD-AI-02 (AI-005, D-7596): `none`, the answer when no category fits, is no category, so the
-/// reading is discarded and the step runs on the AI-off path.
+/// TD-AI-02 (AI-005, D-7596, D-7611): `none`, the answer when no category fits, is no category, so
+/// the reading is discarded and the step runs on the AI-off path; it is told apart from a fault.
 #[test]
-fn a_none_trade_is_discarded_as_catalog() {
+fn a_none_trade_is_discarded_as_no_trade() {
     assert!(enabled_catalog().iter().all(|(code, _)| code != NO_TRADE));
-    assert_eq!(read_open(NO_TRADE, "leak repair"), Err(Discard::Catalog));
+    assert_eq!(read_open(NO_TRADE, "leak repair"), Err(Discard::NoTrade));
+    assert_eq!(read_open(" None ", "leak repair"), Err(Discard::NoTrade));
 }
 
 /// TD-AI-02 (AI-005, D-7596): every pair the instruction lists is read as itself, and a job type
