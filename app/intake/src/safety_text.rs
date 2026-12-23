@@ -53,7 +53,7 @@ const ENGLISH_STEMS: &[&str] = &[
 ];
 const ENGLISH: &[&str] = &[
     "fire", "odor", "odour", "alarm", "line", "wire", "going", "sounding", "ringing", "loud",
-    "down", "the", "my", "is", "at",
+    "down", "the", "is", "at",
 ];
 
 /// The language of the INT-004 text only (D-7628): Spanish when the conversation is `stored` as

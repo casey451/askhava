@@ -667,6 +667,21 @@ async fn address_answer(db: &mut PgConnection, from: (Uuid, Relation), t: Said<'
     name_address_open(db, from.0).await.map_err(intake_halt)
 }
 
+/// TXT-023, INT-004, D-7628: asks for the paused line's 911 follow-up in `safety_language`'s language.
+async fn paused_follow_up(
+    db: &mut PgConnection,
+    msg: &InboundText<'_>,
+    now: Timestamp,
+) -> Step<()> {
+    let stored = open_request_language(db, msg.contact)
+        .await
+        .map_err(intake_halt)?;
+    let language = safety_language(msg.text, None, stored);
+    queue_paused_safety(db, (msg.contact, msg.inbox_id), language, now)
+        .await
+        .map_err(mode_halt)
+}
+
 /// TXT-021 to TXT-024, INT-004, WEB-007, CALL-019, D-1805, D-2187: a homeowner's emergency text
 /// while her line is paused (switched off, suspended, restored and waiting for Casey, or the `ops`
 /// `texting` or `all` pause on, which `send_on_line` also obeys; the line's number is the `To` she
@@ -712,13 +727,7 @@ async fn paused_emergency(
         let cause = BannerBy::System("messaging.inbox", msg.inbox_id);
         show_banner(db, cause, now).await.map_err(ops_halt)?;
     }
-    let stored = open_request_language(db, msg.contact)
-        .await
-        .map_err(intake_halt)?;
-    let language = safety_language(msg.text, None, stored);
-    queue_paused_safety(db, pair, language, now)
-        .await
-        .map_err(mode_halt)?;
+    paused_follow_up(db, msg, now).await?;
     let Some(alert) = raised.alert else {
         return Ok(());
     };

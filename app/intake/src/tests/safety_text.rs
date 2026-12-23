@@ -220,56 +220,60 @@ async fn td_con_26_start_return_path_queues_safety_then_consent(
     assert_eq!(row.language, "en");
 }
 
+/// Messages whose INT-004 text is Spanish in any conversation (TD-INT-67).
+const SPANISH_HAZARDS: &[&str] = &[
+    "huele my fuerte a gas",
+    "huele a gas",
+    "fuga de gas",
+    "olor a gas",
+    "hay humo",
+    "FUEGO",
+    "incendio",
+    "cable caído",
+    "se quema la casa",
+    "suena el detector",
+    "Mi medidor de gas está silbando",
+    "necesito ayuda, huele a gas",
+    "el medidor de gas silba",
+    "el tubo de gas sisea",
+    "la tubería del gas chifla",
+    "escape de gas",
+    "hay un escape de gas",
+    "sale gas",
+    "se escapa el gas",
+    "huelen a gas",
+    "olores a gas",
+    "fugas de gas",
+    "incendios",
+    "chispea el enchufe",
+    "huele a gas en 210 Smoketree Ave",
+    "hay humo en Smoketree Ave",
+];
+/// Messages whose INT-004 text is English unless the conversation is Spanish (TD-INT-67).
+const ENGLISH_HAZARDS: &[&str] = &[
+    "I smell gas",
+    "gas leak",
+    "gas smell at Fuego restaurant",
+    "Fuego restaurant is on fire",
+    "smoke, hay humo",
+    "escape room smells like gas",
+    "gas whistling",
+    "power line down",
+    "my CO detector is going off",
+    "quemador",
+    "my CO detector is ringing at 12 Fuego Dr",
+    "Fuego restaurant CO detector is ringing",
+    "clogged sink at Fuego restaurant",
+    "gas grill at El Fuego",
+    "2",
+    "",
+];
+
 /// TD-INT-67 (INT-004, D-7628): one Spanish 911-list word is enough, an English one keeps English,
 /// and a Spanish conversation wins.
 #[test]
 fn td_int_67_the_911_texts_language() {
-    let es = [
-        "huele a gas",
-        "fuga de gas",
-        "olor a gas",
-        "hay humo",
-        "FUEGO",
-        "incendio",
-        "cable caído",
-        "se quema la casa",
-        "suena el detector",
-        "Mi medidor de gas está silbando",
-        "necesito ayuda, huele a gas",
-        "el medidor de gas silba",
-        "el tubo de gas sisea",
-        "la tubería del gas chifla",
-        "escape de gas",
-        "hay un escape de gas",
-        "sale gas",
-        "se escapa el gas",
-        "huelen a gas",
-        "olores a gas",
-        "fugas de gas",
-        "incendios",
-        "chispea el enchufe",
-        "huele a gas en 210 Smoketree Ave",
-        "hay humo en Smoketree Ave",
-    ];
-    let en = [
-        "I smell gas",
-        "gas leak",
-        "gas smell at Fuego restaurant",
-        "Fuego restaurant is on fire",
-        "smoke, hay humo",
-        "escape room smells like gas",
-        "gas whistling",
-        "power line down",
-        "my CO detector is going off",
-        "quemador",
-        "my CO detector is ringing at 12 Fuego Dr",
-        "Fuego restaurant CO detector is ringing",
-        "clogged sink at Fuego restaurant",
-        "gas grill at El Fuego",
-        "2",
-        "",
-    ];
-    for words in es {
+    for words in SPANISH_HAZARDS {
         assert_eq!(safety_language(words, None, None), Language::Es, "{words}");
         let english = Some(Language::En);
         assert_eq!(
@@ -278,7 +282,7 @@ fn td_int_67_the_911_texts_language() {
             "{words}"
         );
     }
-    for words in en {
+    for words in ENGLISH_HAZARDS {
         assert_eq!(safety_language(words, None, None), Language::En, "{words}");
         let spanish = Some(Language::Es);
         assert_eq!(
