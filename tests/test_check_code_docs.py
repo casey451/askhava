@@ -107,6 +107,20 @@ def test_unfinished_task_is_not_traced_yet(tmp_path: Path) -> None:
     assert ccd.run(root) == []
 
 
+def test_a_requirement_named_in_an_owned_files_folder_is_traced(tmp_path: Path) -> None:
+    """D-7627: rule code a task puts in the folder of a full file counts as its own."""
+    root = fake_repo(tmp_path)
+    (root / "kit").mkdir()
+    (root / "app/payments/src/big").mkdir()
+    (root / "app/payments/src/big.rs").write_text("//! A full file.\n", encoding="utf-8")
+    task = {"id": "T059", "type": "build", "owns": ["app/payments/src/big.rs", "app/payments/src/big/"],
+            "requirements": ["FEE-001"]}
+    (root / "kit/tasks.json").write_text(json.dumps({"tasks": [task]}), encoding="utf-8")
+    assert any("FEE-001 is named in none" in p for p in ccd.check_trace(root))
+    (root / "app/payments/src/big/part.rs").write_text("//! The rest (FEE-001).\n", encoding="utf-8")
+    assert ccd.check_trace(root) == []
+
+
 def test_main_reports_problems(tmp_path: Path, capsys) -> None:  # type: ignore[no-untyped-def]
     root = fake_repo(tmp_path)
     (root / "app/payments/CLAUDE.md").unlink()

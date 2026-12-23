@@ -23,6 +23,10 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from check_file_size import overflow_folders  # sibling script, imported after its folder is on the path
+
 HEADINGS = ("## Purpose", "## Never break", "## Detail")  # D-3474: the rest lives in the crate's NOTES.md
 MAX_CRATE_DOC_LINES = 120
 # D-3474: Claude Code loads a crate's CLAUDE.md into every session that reads a file in the crate, so it
@@ -160,6 +164,7 @@ def check_trace(root: Path) -> list[str]:
         files = [root / p for p in task.get("owns", []) if not p.endswith("/")]
         if task.get("type") != "build" or not files or not all(p.is_file() for p in files):
             continue
+        files += [p for o in overflow_folders(task["owns"]) for p in sorted((root / o).rglob("*.rs"))]  # D-7627
         text = "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in files)
         for req in task.get("requirements", []):
             if not re.search(rf"\b{re.escape(req)}\b", text):

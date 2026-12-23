@@ -68,7 +68,7 @@ const ALLOWED: &[Allowed] = &[
          refused either way",
     ),
     (
-        "intake/src/order_dispatch.rs",
+        "intake/src/order_dispatch/follow_up.rs",
         SKIP_ON_ERROR,
         1,
         "a stored job ID that does not parse as a UUID is skipped; no read fails there",
