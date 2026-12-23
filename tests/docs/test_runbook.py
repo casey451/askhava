@@ -152,13 +152,13 @@ def test_d_3889_inbound_mail_retention_is_recorded() -> None:
 def test_d_5412_1_key_format() -> None:
     body = section("Key format")
     assert not has_all(body, ["`<version>:<base64 of 32 bytes>`", "highest version active",
-                              "app/privacy/src/vault.rs:69"])
+                              "app/privacy/src/vault.rs:64"])
 
 
 def test_d_5412_2_start_check_refusals() -> None:
     body = section("Key format")
     assert not has_all(body, ["`check_index_keys`", "app/server/src/main.rs:55",
-                              "app/server/src/bin/worker.rs:46", "app/privacy/src/vault.rs:985",
+                              "app/server/src/bin/worker.rs:46", "app/privacy/src/vault/index.rs:167",
                               "app/messaging/src/suppression_versions.rs:39"])
 
 

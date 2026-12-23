@@ -109,7 +109,7 @@ No premises; providers' facilities are inherited through 5.19 to 5.23. Owner end
 | 8.21 | Network services | Yes | Webhook signatures | — | SEC-049 | T | `webhook_forgery.rs`, `replay.rs` | Not yet | Designed, CI-tested |
 | 8.22 | Network segregation | Yes | Test and live separated | — | SEC-003 | C | `docs/architecture/09-environments.md` section 9, environments table | Not yet | Designed |
 | 8.23 | Web filtering | No (proposed) | No staff browsing estate | — | — | C | — | — | Proposed exclusion |
-| 8.24 | Cryptography | Yes | Vault, photos, export, links | — | PRIV-002, PRIV-023, PRIV-024; T354 | T + C | `vault.rs`; TD-PRIV-09 | Not yet | Designed, CI-tested (app) |
+| 8.24 | Cryptography | Yes | Vault, photos, export, links | — | PRIV-002, PRIV-023, PRIV-024; T354 | T + C | `vault.rs`, `vault/`; TD-PRIV-09 | Not yet | Designed, CI-tested (app) |
 | 8.25 | Secure development life cycle | Yes | — | — | `BUILD_BRIEF.md` s.12 | T | `docs/governance.md` | Build env only | Designed, CI-tested |
 | 8.26 | Application security requirements | Yes | ASVS L2 | — | `docs/spec/security.md` | T | `docs/threat-model.md` s.5 | Build env only | Designed, CI-tested |
 | 8.27 | Secure architecture | Yes | Module layers, vault isolation | — | `kit/layers.json` | T | `docs/architecture.md` s.3–6 | Build env only | Designed, CI-tested |
