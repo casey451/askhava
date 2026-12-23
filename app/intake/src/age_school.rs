@@ -347,6 +347,11 @@ fn skip_hedges(w: &[Word], mut j: usize) -> usize {
 /// turns two spaces into a `.` and a capital, so a form past such a `.` still counts unless it goes
 /// on about [`OTHERS`]: "I'm in. High school", never "I'm in. High school kids broke my fence".
 fn english_at(w: &[Word], i: usize) -> Option<AgeStop> {
+    // Only a lead reads on to the end of its sentence, so a long message stays linear.
+    let lead = key(w, i) == "i" && matches!(key(w, i + 1), "go" | "attend");
+    if !lead && im_form(w, i).is_none() {
+        return None;
+    }
     english_in(own_sentence(w, i, false), i).or_else(|| {
         let far = own_sentence(w, i, true);
         let stop = english_in(far, i)?;
