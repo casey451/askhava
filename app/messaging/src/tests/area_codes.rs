@@ -273,12 +273,14 @@ fn indiana_219_closes_with_its_eastern_county() {
 }
 
 /// D-7633, QH-001, QH-003: Creighton and Denare Beach, Saskatchewan, keep Manitoba's clocks in
-/// practice, so in summer 306, 639 and 474 stop at 8 p.m. there, 7 p.m. in Regina.
+/// practice, so all year 306, 639 and 474 stop at 8 p.m. there, 7 p.m. in Regina.
 #[test]
 fn saskatchewan_counts_the_manitoba_clocks_kept_in_practice() {
     for code in ["306", "639", "474"] {
         let phone = format!("+1{code}5550123");
-        assert!(sends(&phone, "2026-07-15T19:59:59-05:00"), "{code}");
-        assert!(!sends(&phone, "2026-07-15T20:00:00-05:00"), "{code}");
+        for day in ["2027-01-15", "2027-07-15"] {
+            assert!(sends(&phone, &format!("{day}T19:59:59-05:00")), "{code}");
+            assert!(!sends(&phone, &format!("{day}T20:00:00-05:00")), "{code}");
+        }
     }
 }
