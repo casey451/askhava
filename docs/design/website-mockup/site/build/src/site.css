@@ -20,6 +20,7 @@ html{-webkit-text-size-adjust:100%;scroll-padding-top:calc(var(--hh) + 16px)}
 body{margin:0;background:var(--ivory);color:var(--ink);font:400 1.0625rem/1.6 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:clip}
 h1,h2,h3,p,ol,ul,dl,dd,table{margin:0;padding:0}
 ol,ul{list-style:none}
+p,li,dd,label{text-wrap:pretty}
 img,svg,video{display:block;max-width:100%}
 a{color:inherit}
 button,input,textarea{font:inherit;color:inherit}
@@ -39,7 +40,7 @@ button{cursor:pointer}
 .display em,.h2 em,.h3 em{font-style:italic;color:var(--green)}
 .on-green em{color:inherit}
 .lede{font-size:clamp(1.125rem,1rem + .5vw,1.375rem);line-height:1.5;color:var(--soft);text-wrap:pretty}
-.kicker{font-weight:600;letter-spacing:.01em;color:var(--green)}
+.kicker{font-size:1.0625rem;font-weight:600;letter-spacing:.01em;color:var(--green)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:8px 24px;border:0;border-radius:12px;background:var(--green);color:var(--ivory);font-weight:600;line-height:1.25;text-align:center;text-decoration:none;transition:background-color .2s,transform .15s var(--ease)}
 .btn:hover{background:var(--deep)}
 .btn:active{transform:scale(.98)}
@@ -116,12 +117,12 @@ html:not(.has-zip) .lang{margin-left:auto}
 @media(prefers-reduced-motion:no-preference){.nudge .card{animation:nudge .8s var(--io) 2}}
 .seg{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:22px;background:var(--paper);font-weight:500;white-space:nowrap}
 .seg[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--ivory)}
-/* The film: the first screen. A 16:9 picture (4:5 on phones) that keeps its width and is trimmed a little at top and
+/* The film: the first screen. A 16:9 picture (10:9 on phones) that keeps its width and is trimmed a little at top and
    bottom to fit the window, so anything laid on it by percentage stays on the same thing in the picture. */
 @font-face{font-family:"DM";src:url(assets/fonts/dmsans.woff2) format("woff2");font-weight:600;font-display:swap}
 .hero{--dm:"DM","HK Arial",sans-serif;position:relative;display:grid;grid-template-columns:minmax(0,1fr);background:#14241E;color:#F6EFE1;overflow:hidden}
-.fm{grid-area:1/1;position:relative;overflow:hidden;--top:62%;height:min(125vw,max(104vw,calc(100svh - var(--hh) - 208px)))}
-.fm-pic{position:absolute;left:0;width:100%;aspect-ratio:4/5;top:var(--top);transform:translateY(calc(var(--top)*-1))}
+.fm{grid-area:1/1;position:relative;overflow:hidden;background:#14241E;--top:62%;height:90vw}
+.fm-pic{position:absolute;left:0;width:100%;aspect-ratio:10/9;top:var(--top);transform:translateY(calc(var(--top)*-1))}
 .fm-pic picture,.fm-pic picture img,.fm-pic video,.fm-last{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .fm-pic video{opacity:0}
 .live .fm-pic video{opacity:1}
@@ -142,7 +143,7 @@ html:not(.has-zip) .lang{margin-left:auto}
 .paused .i-play,.loud .i-on{display:block}
 html:not(.js) .fm-ctl{display:none}
 /* three quotes land on the picture, one is picked */
-.fm-q{position:absolute;left:3.5%;right:3.5%;top:55%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;color:var(--ink);opacity:0}
+.fm-q{position:absolute;left:3.5%;right:3.5%;top:40%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;color:var(--ink);opacity:0}
 .quotes .fm-q{opacity:1;transition:opacity .3s ease}
 .fq{--c:#D9A441;position:relative;display:grid;align-content:start;gap:3px;padding:9px 8px 9px 12px;border-radius:12px;background:linear-gradient(90deg,var(--c) 5px,#FBF8F1 5px);box-shadow:0 12px 24px -10px rgba(10,20,15,.55)}
 .fq:nth-child(2){--c:#5B7C99}
@@ -159,11 +160,12 @@ html:not(.js) .fm-ctl{display:none}
 .picked .fq:first-child::after{opacity:1}
 /* the ending: the name, the slogan, and the ZIP box under them */
 .fm-side{display:contents}
-.fm-end{grid-area:1/1;align-self:start;z-index:1;padding:clamp(18px,6vw,44px) 20px 0;text-align:center;pointer-events:none;opacity:0;transform:translateY(12px)}
+.fm-end{grid-area:1/1;align-self:start;z-index:1;padding:clamp(10px,3.4vw,30px) 20px 0;text-align:center;pointer-events:none;opacity:0;transform:translateY(12px)}
 .named .fm-end{opacity:1;transform:none}
 [data-f=play].named .fm-end{transition:opacity .6s ease,transform .8s var(--ease)}
-.fm-word{width:min(46vw,15rem);height:auto;margin-inline:auto;fill:#F6EFE1}
+.fm-word{width:min(40vw,17rem);height:auto;margin-inline:auto;fill:#F6EFE1}
 .fm-h{margin-top:clamp(2px,.8vw,8px);font:600 clamp(1.15rem,5.3vw,2rem)/1.2 var(--dm);letter-spacing:-.012em;text-wrap:balance}
+@media(max-width:699px){:lang(es) .fm-word{width:33vw}:lang(es) .fm-h{font-size:clamp(1.05rem,4.7vw,2rem)}}
 .fm-h .ln{display:inline;white-space:normal}
 .fm-h em{font-style:normal}
 [data-f=play] .fm-h{opacity:0}
@@ -218,6 +220,22 @@ html:not(.js) .fm-end{opacity:1;transform:none}
   .said-row{grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:center}
 }
 @media(prefers-reduced-motion:reduce){.hero *{animation:none!important;transition:none!important}}
+@media(max-width:999px){.hero{background:var(--ivory)}}
+@media(max-width:699px){
+  /* phone: the three quotes are prices under one line that says what they are for, so the person stays in view */
+  .fm-shade{height:7.5rem}
+  .fm-q{top:auto;bottom:29%;gap:7px}
+  .fq{padding:10px 8px 10px 16px;justify-items:center;border-radius:11px}
+  .fq span{display:none}
+  .fq-tag{justify-self:center;padding:2px 14px}
+  /* at the end the replay button is a circle in the free corner, clear of the two people */
+  [data-f=end] .fm-low{inset:0 0 auto;padding:12px 12px 0}
+  [data-f=end] .fm-cap{display:none}
+  #fm-again{width:44px;padding:0}
+  #fm-again span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .hero .start{padding-top:20px}
+}
+@media(min-width:700px){.fq-j,#fm-again svg{display:none}}
 /*@about-top*/
 .ab-hero{padding-block:clamp(28px,5vh,64px) clamp(32px,5vh,64px);overflow-x:clip}
 .ab-grid{display:grid;gap:clamp(8px,3vw,40px);align-items:center}
@@ -323,7 +341,7 @@ html:not(.js) .calc{display:none}
 .calc-m{display:flex;align-items:center;gap:10px;min-height:44px}
 .calc-h{margin:-6px 0 0 34px;opacity:.86}
 .calc-out{display:block;min-height:1.3em;margin-top:8px;font-family:var(--serif);font-size:clamp(1.25rem,1.1rem + .6vw,1.5rem);line-height:1.25}
-.calc-m input{width:24px;height:24px;flex:none;accent-color:var(--ivory)}
+.calc-m input{margin:0;width:24px;height:24px;flex:none;accent-color:var(--ivory)}
 .fee.live .fee-rows div{opacity:.62;transition:opacity .25s ease}
 .fee.live .fee-rows div.on{opacity:1}
 .fee.live .fee-rows .on dd{transform:scale(1.08);transform-origin:100% 60%}
@@ -444,7 +462,7 @@ html:not(.js) .calc{display:none}
 .calc-m{display:flex;align-items:center;gap:10px;min-height:44px}
 .calc-h{margin:-6px 0 0 34px;opacity:.86}
 .calc-out{display:block;min-height:1.3em;margin-top:8px;font-family:var(--serif);font-size:clamp(1.25rem,1.1rem + .6vw,1.5rem);line-height:1.25}
-.calc-m input{width:24px;height:24px;flex:none;accent-color:var(--ivory)}
+.calc-m input{margin:0;width:24px;height:24px;flex:none;accent-color:var(--ivory)}
 .fee.live .fee-rows div{opacity:.62;transition:opacity .25s ease}
 .fee.live .fee-rows div.on{opacity:1}
 .fee.live .fee-rows .on dd{transform:scale(1.08);transform-origin:100% 60%}
@@ -508,7 +526,7 @@ html:not(.js) .calc{display:none}
 html:not(.js) .ptog{display:none}
 .cover{position:relative;display:inline-block;user-select:none}
 .cover>span[aria-hidden]{opacity:0;transition:opacity .3s ease}
-.cover::after{content:"";position:absolute;inset:8% -6px;background:var(--ink);border-radius:5px;transform-origin:0 50%;transition:transform .5s var(--ease)}
+.cover::after{content:"";position:absolute;inset:8% -6px 8% 0;background:var(--ink);border-radius:5px;transform-origin:0 50%;transition:transform .5s var(--ease)}
 /* the three private lines are covered from the start; choosing "after" opens the two that a pick opens */
 /* after the pick: the first name and the address are shown; the number stays covered */
 .pwrap .pcard.picked .c-open>span[aria-hidden]{opacity:1;transition-delay:.15s}
@@ -526,6 +544,24 @@ html:not(.js) .ptog{display:none}
 .biz .h2{margin-top:14px}
 .bl{display:block}
 .biz .lede{margin-top:20px;max-width:30em}
+.how-list li>span{text-wrap:balance}
+@media(max-width:899px){
+  /* phone: the picture comes right under the heading and the seven services sit under it as buttons, two to a row,
+     so a tap and what it changes are on the screen together */
+  .svc-text{display:contents}
+  .svc-grid{gap:0}
+  .view{order:1;margin-top:18px}
+  .svc-list{order:2;margin-top:22px;border:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .svc-foot{order:3;margin-top:16px;display:flex;flex-wrap:wrap;align-items:center;gap:0 12px}
+  .svc-b{height:100%;min-height:54px;gap:9px;padding:6px 10px;border:1px solid var(--line);border-radius:14px;background:var(--paper);color:var(--ink);font:500 1.0625rem/1.2 var(--sans);letter-spacing:0}
+  .svc-b svg{width:22px;height:22px;color:var(--green)}
+  .svc-b[aria-pressed=true]{transform:none;background:var(--green);border-color:var(--green);color:var(--ivory)}
+  .svc-b[aria-pressed=true] svg{color:inherit}
+  @media(max-width:389px){.svc-b{gap:7px;padding:6px 7px;font-size:1rem}.svc-b svg{width:19px;height:19px}}
+  .svc-list li:last-child:nth-child(odd){grid-column:1/-1}
+  .close-grid{gap:30px}
+}
+@media(max-width:479px){.ptable~.ptog{left:10px;right:10px;gap:6px;flex-wrap:nowrap}.ptable~.ptog .seg{padding:0 10px;flex:1 1 auto;white-space:normal;line-height:1.15;min-height:46px}}
 /*@about*/
 /* mission and the two costs share the green band */
 .mission-grid{display:grid;gap:clamp(36px,6vw,88px);align-items:end}
@@ -569,6 +605,7 @@ html:not(.js) .ptog{display:none}
 @media(min-width:800px){.where-grid{grid-template-columns:1fr 1fr}}
 .two{display:grid;gap:clamp(20px,4vw,64px)}
 @media(min-width:900px){.two{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+.nm-grid .kicker{margin-bottom:8px}
 /*@pages*/
 /* step 3: two sample quotes, one picked, so the step has its picture */
 .qv{display:grid;gap:12px;width:min(100%,26rem);justify-self:end}
@@ -707,3 +744,6 @@ html:not(.js) .ptog{display:none}
   .js .qv .qv-q,.js .qv .qv-q.qv-on{width:min(80%,19rem);padding:12px 16px;margin:0}
   .js .ex{top:16px;left:16px}
 }
+.jcard dl div:last-child{border-bottom:0}
+@media(max-width:899px){.pg-grid{gap:26px}.pg-pic{margin-top:0}.rw{gap:26px}.qv .qv-q{width:min(84%,19rem)}}
+.h2 em{display:inline-block}

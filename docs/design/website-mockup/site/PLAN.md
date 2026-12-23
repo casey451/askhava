@@ -2455,3 +2455,9 @@ Not checked: real phone, Safari, Firefox, screen reader. Lower pictures (service
 Backup: ../site3-round29. assets/hero is now 14 pictures made by house/film/pics.py from the film's own stills and clips, plus three
 new stills (gate, clean, yard). Same names as before where a slot kept its job; new: cmp-a / cmp-b (before and after slider, same
 camera), close (night porch), card (workshops lit at night, behind the privacy card). eg.lamps is now "The lights won't come on."
+
+## 43. Round 31 (phone pass; shorter film)
+
+Backup: ../site3-round30. Film: the chair fall is cut, the dark-room scene ends on the sigh (50.5 s; web cuts 48.9 s). Phone cut is now
+10:9 (was 4:5). Phone: replay is a circle in the top corner; quotes are three prices under one line; services picture sits under the
+heading with the seven services as buttons below it; spacing, line breaks and small alignments evened out on all four pages.
