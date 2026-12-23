@@ -13,10 +13,12 @@ use secrecy::SecretString;
 use sqlx::types::Uuid;
 
 use crate::api::{
-    Handled, SAFETY_WITHIN, TextIn, conversation, on_text, safety_outgoing, safety_text,
-    sent_in_time,
+    ChatAnswer, Handled, SAFETY_WITHIN, TextIn, conversation, on_text, safety_outgoing,
+    safety_text, sent_in_time,
 };
+use crate::emergency::{Check, Hazard, check};
 use crate::rules::{CONSENT_TEMPLATE, Inbound, SAFETY_TEMPLATE, Send, Settings, Then, plan};
+use crate::safety_text::safety_language;
 
 const INT_004_EN: &str = "{brand_short}: {brand} isn't an emergency service. If you smell gas, see smoke or fire, a CO alarm is going off, or a power line is down, get everyone out and call 911 from outside. Reply SAFE when you're safe.";
 const INT_004_ES: &str = "{brand_short}: {brand} no es un servicio de emergencia. Si huele a gas, ve humo o fuego, suena una alarma de monóxido de carbono (CO) o hay un cable de luz caído, saque a todos y llame al 911 desde afuera. Responda SEGURO cuando esté a salvo.";
@@ -216,4 +218,98 @@ async fn td_con_26_start_return_path_queues_safety_then_consent(
     assert_ne!(id, old);
     let row = conversation(&mut db, id).await.expect("read").expect("row");
     assert_eq!(row.language, "en");
+}
+
+/// Messages whose INT-004 text is Spanish in any conversation (TD-INT-67).
+const SPANISH_HAZARDS: &[&str] = &[
+    "huele my fuerte a gas",
+    "huele a gas",
+    "fuga de gas",
+    "olor a gas",
+    "hay humo",
+    "FUEGO",
+    "incendio",
+    "cable caído",
+    "se quema la casa",
+    "suena el detector",
+    "Mi medidor de gas está silbando",
+    "necesito ayuda, huele a gas",
+    "el medidor de gas silba",
+    "el tubo de gas sisea",
+    "la tubería del gas chifla",
+    "escape de gas",
+    "hay un escape de gas",
+    "sale gas",
+    "se escapa el gas",
+    "huelen a gas",
+    "olores a gas",
+    "fugas de gas",
+    "incendios",
+    "chispea el enchufe",
+    "huele a gas en 100 Smoketree Test Ave",
+    "hay humo en Smoketree Ave",
+];
+/// Messages whose INT-004 text is English unless the conversation is Spanish (TD-INT-67).
+const ENGLISH_HAZARDS: &[&str] = &[
+    "I smell gas",
+    "gas leak",
+    "gas smell at Fuego restaurant",
+    "Fuego restaurant is on fire",
+    "smoke, hay humo",
+    "escape room smells like gas",
+    "gas whistling",
+    "power line down",
+    "my CO detector is going off",
+    "quemador",
+    "my CO detector is ringing at 12 Fuego Test Dr",
+    "Fuego restaurant CO detector is ringing",
+    "clogged sink at Fuego restaurant",
+    "gas grill at El Fuego",
+    "2",
+    "",
+];
+
+/// TD-INT-67 (INT-004, D-7628): one Spanish 911-list word is enough, an English one keeps English,
+/// and a Spanish conversation wins.
+#[test]
+fn td_int_67_the_911_texts_language() {
+    for words in SPANISH_HAZARDS {
+        assert_eq!(safety_language(words, None, None), Language::Es, "{words}");
+        let english = Some(Language::En);
+        assert_eq!(
+            safety_language(words, None, english),
+            Language::Es,
+            "{words}"
+        );
+    }
+    for words in ENGLISH_HAZARDS {
+        assert_eq!(safety_language(words, None, None), Language::En, "{words}");
+        let spanish = Some(Language::Es);
+        assert_eq!(
+            safety_language(words, None, spanish),
+            Language::Es,
+            "{words}"
+        );
+    }
+    assert_eq!(safety_language("gas", Some(true), None), Language::Es);
+}
+
+/// TD-INT-67 (INT-002, D-7628): a hissing gas meter is a 911 match in Spanish as in English, and
+/// the first text's plan and the page before the code use the same rule.
+#[test]
+fn td_int_67_the_rule_is_used_where_the_text_is_chosen() {
+    for words in [
+        "Mi medidor de gas está silbando",
+        "el tubo de gas sisea",
+        "la tubería del gas chifla",
+        "gas whistling",
+    ] {
+        assert_eq!(check(words, false), Check::Match(Hazard::Gas), "{words}");
+    }
+    assert_eq!(check("se quemó el motor", false), Check::Clear);
+    let first = plan(false, &emergency("huele a gas"), Settings::default());
+    assert_eq!(first.texts[0], Send::Safety(Language::Es));
+    let page = crate::web_chat::screen("huele a gas", Settings::default()).expect("page");
+    let words = safety_text(Language::Es).expect("es");
+    assert_eq!(page, ChatAnswer::Shown(SAFETY_TEMPLATE, words));
 }

@@ -158,7 +158,9 @@ pub use crate::routing_confidence::{
     ASK_CONFIDENCE, Decision, HIGH_CONFIDENCE, NOT_CERTAIN, Outgoing, Scored, UnsureReach,
     after_fit, decide, keyword_scored, unsure_reach,
 };
-pub use crate::safety_text::{SAFETY_WITHIN, safety_outgoing, safety_text, sent_in_time};
+pub use crate::safety_text::{
+    SAFETY_WITHIN, open_request_language, safety_outgoing, safety_text, sent_in_time,
+};
 pub use crate::scorecard_inputs::{
     CardApprovals, IntakeCompletion, SourceCount, StopCount, cards_approved, intake_completion,
     requests_by_source,
@@ -233,6 +235,7 @@ pub mod rules {
         joins_open_job, language_code, language_from_code, number_named, opens_job, pick_option,
         plan, reads_spanish, shares_words, split_name_address, wanted_language,
     };
+    pub use crate::safety_text::safety_language;
 }
 
 /// PRIV-011, D-3189: every request (open or closed) of the homeowner whose vault contact is
