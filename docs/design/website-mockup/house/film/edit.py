@@ -34,6 +34,7 @@ for k,s in enumerate(SHOTS):
         for i,st in enumerate(s['cards']): add(f'film/cut/c{i}.png',st,None,40)
         add('film/cut/sel.png',s['pick'])
     if s.get('cap'): caption(s['cap'],f'film/cut/cap{k}.png'); add(f'film/cut/cap{k}.png',s.get('capin',.25),None if s.get('capkeep') else L-.35)
+    for m,(t_,a_,b_) in enumerate(s.get('caps',[])): caption(t_,f'film/cut/cap{k}_{m}.png'); add(f'film/cut/cap{k}_{m}.png',a_,b_-.3)
     if s.get('logo'): add('film/cut/logo.png',s['logo'],None,16); add('film/cut/slogan.png',s['logo']+.7,None,10)
     vol=s.get('vol',.8); af=f"[0:a]aresample=48000,volume={vol},afade=in:d=0.04,apad,atrim=0:{L},afade=out:st={L-.12}:d=0.12[a]"
     fx=''.join([f",fade=in:d={s['fi']}" if s.get('fi') else '',f",fade=out:st={L-s['fo']}:d={s['fo']}" if s.get('fo') else ''])
@@ -41,4 +42,4 @@ for k,s in enumerate(SHOTS):
 open('film/cut/list.txt','w').write(''.join(f"file '{os.path.basename(p)}'\n" for p in parts))
 run(['-f','concat','-safe','0','-i','film/cut/list.txt','-c','copy','film/cut/all.mov'])
 T=sum(s['len'] for s in SHOTS); print('length',T)
-run(['-i','film/cut/all.mov','-i','film/score.mp3','-filter_complex',f"[1:a]aresample=48000,volume=0.55,apad,atrim=0:{T},afade=out:st={T-2}:d=2[m];[0:a][m]amix=inputs=2:normalize=0,alimiter=limit=0.89,loudnorm=I=-16:TP=-1.5:LRA=11[a]",'-map','0:v','-map','[a]','-c:v','libx264','-crf','17','-preset','slow','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-ar','48000','-movflags','+faststart','film/Laftly film.mp4'])
+run(['-i','film/cut/all.mov','-i','film/score.mp3','-filter_complex',f"[1:a]atempo=0.925,aresample=48000,volume=0.55,apad,atrim=0:{T},afade=out:st={T-2}:d=2[m];[0:a][m]amix=inputs=2:normalize=0,alimiter=limit=0.89,loudnorm=I=-16:TP=-1.5:LRA=11[a]",'-map','0:v','-map','[a]','-c:v','libx264','-crf','17','-preset','slow','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-ar','48000','-movflags','+faststart','film/Laftly film.mp4'])

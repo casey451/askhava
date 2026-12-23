@@ -26,27 +26,47 @@
   "fi": 0.4
  },
  {
-  "clip": "f06",
+  "clip": "f06s",
   "in": 0,
-  "len": 4.0,
-  "cap": "So let Laftly do the legwork.",
-  "capin": 0.3,
-  "fo": 0.4
+  "len": 6.0,
+  "fo": 0.4,
+  "caps": [
+   [
+    "So let Laftly do the legwork.",
+    0.3,
+    2.3
+   ],
+   [
+    "We ask local businesses to quote your job.",
+    2.55,
+    5.65
+   ]
+  ]
  },
  {
-  "clip": "f07",
+  "clip": "f07h",
   "in": 0,
-  "len": 4.0,
-  "cap": "You just pick the right fit.",
-  "capin": 0.6,
+  "len": 5.0,
   "cards": [
-   0.55,
-   0.9,
-   1.25
+   0.5,
+   0.85,
+   1.2
   ],
-  "pick": 3.05,
+  "pick": 4.05,
   "vol": 0.28,
-  "fi": 0.5
+  "fi": 0.5,
+  "caps": [
+   [
+    "You see every quote in one place.",
+    0.45,
+    2.45
+   ],
+   [
+    "You just pick the right fit.",
+    2.65,
+    4.75
+   ]
+  ]
  },
  {
   "clip": "f08",

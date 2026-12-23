@@ -82,7 +82,7 @@ var film=(function(){
   var box=$('#film'),V=$('#fm-v'),last=$('#fm-last'),play=$('#fm-play'),snd=$('#fm-snd'),skip=$('#fm-skip'),again=$('#fm-again'),
       tall=!matchMedia('(min-width:700px)').matches,D='assets/film/',ready=false,held=false,off=false,done=false;
   /* seconds: when each line, the quotes, the pick and the name come and go (runway/web.py prints the scene starts) */
-  var CAPS=[[12.05,15.45],[15.95,19.35],[20.25,23.45]],QUOTES=[20.15,23.65],PICK=22.7,NAME=45.35;
+  var CAPS=[[12.05,15.45],[15.95,17.95],[18.2,21.3],[22.1,24.1],[24.3,26.45]],QUOTES=[22.15,26.65],PICK=25.7,NAME=48.35;
   /* The film plays clean. A tap on it (or a mouse moving over it, or the keyboard reaching a button) brings the
      buttons up; they go again after three seconds, and stay as long as the film is paused. */
   var ctlT=0;

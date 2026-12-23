@@ -67,3 +67,4 @@ Captions, fourth version (2:29 pm, from the owner's own idea): no words while th
 - Opening reshot (`clips/f01.mp4`): the reused `s01_a` clip had a beam falling in its last moments. Do not use `s01_a`. Length is now 51.8 seconds.
 - Lights-out scene cut at 3.65 s, on the sigh; the fall into the chair is gone. Length is now 50.5 seconds.
 - The quote cards show the price only.
+- Dec 23, round 33: 53.45 s. Two explaining lines added over the town (f06s, slowed) and the porch (f07h, held 1 s).

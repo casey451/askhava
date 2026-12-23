@@ -2469,3 +2469,9 @@ Backup: ../site3-round31. Quotes show the price only, in the film too. The made-
 the pause button left, in the top corner. Tested with text 20 and 30% larger (ph.py), because his phone enlarges text.
 The film's buttons are hidden while it plays: a tap, a moving mouse or the keyboard brings them up for three seconds; they stay while
 paused (build/tap32.py). With them hidden the line and the prices sit 44 px lower. The replay button at the end is always there.
+
+## 45. Round 33: what the legwork is, plain copy, one layout measure (Dec 23)
+- Film: five lines. Chasing quotes / legwork / "We ask local businesses to quote your job." / "You see every quote in one place." / "You just pick the right fit." The town scene is slowed 1.5x and the porch scene held 1 s to give them room. No new footage.
+- Copy: about 80 lines rewritten EN and ES in plain words. The fee sentence left the home hero; it stays on How it works, About and For businesses.
+- "laft" checked: noun, no E. "lafte" is the verb.
+- Phone layout: one set of section padding, heading size, text size and gaps for every section (end of the @home part of site.css). `build/gibberish.py` swaps every word for nonsense and shoots the pages.
