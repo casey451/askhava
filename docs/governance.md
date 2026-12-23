@@ -39,6 +39,7 @@ A rule enforced only by a document is a rule a tired session can skip. The matri
 | A check that exists on `main` cannot be skipped by deleting its inputs | `Ci` (the skip guard on `Cargo.toml`, lock files, `rust-toolchain.toml`, `deny.toml`, `tests/coverage_floor.json`) |
 | Rust: formatted, clippy clean with warnings denied and no `#[allow]` without a reason, `unsafe` forbidden, no wildcard arm in a status module, no TODO or `dbg!`, tests green, dependencies audited and licensed, lock files committed | `Ci` (`cargo fmt`, `clippy -D warnings -F clippy::allow_attributes_without_reason`, `scripts/check_rust_rules.py`, `cargo test`, `cargo audit`, `cargo deny`) |
 | Only approved crates | `Ci` (`scripts/check_crates.py` against the protected `kit/allowed_crates.txt`) |
+| No code file passes 800 lines; the files already longer have a ceiling in the script and leave the list once split (D-7613) | `Ci` (`scripts/check_file_size.py`) |
 | Only `api` is public across crates; the layer table is `kit/layers.json`; no cross-schema query or foreign key; `ReleaseProof` cannot be built outside `payments`; status enums are exhaustively matched | Compiler plus the architecture test and trybuild cases (T009, SEC-029 to SEC-031) |
 | Coverage never drops; 95% branch floor on money, privacy, licensing | `Ci` from T169, which now precedes the first vault and licensing code |
 | The end-to-end journeys and the accessibility suite are required checks | `Ci` e2e job and `Ally` from T173 |
