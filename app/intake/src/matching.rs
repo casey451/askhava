@@ -340,7 +340,7 @@ pub fn pair_kind(trade: &str, job: &str) -> PairKind {
 
 /// Label words too generic to name one option ("just a small repair" must not pick appliance
 /// repair or roof repair, D-103).
-pub(crate) const GENERIC: &[&str] = &[
+const GENERIC: &[&str] = &[
     "repair",
     "replacement",
     "cleaning",
@@ -362,6 +362,13 @@ pub fn trade_label(trade: &str) -> String {
         HVAC => "heating/AC".to_owned(),
         _ => trade.replace('_', " "),
     }
+}
+
+/// Whether the folded `word` is a non-generic word of the trade's option label, so it answers the
+/// trade question (INT-012, D-103; `trade_reply`).
+pub(crate) fn names_trade(word: &str, trade: &str) -> bool {
+    let label = fold(&trade_label(trade));
+    !GENERIC.contains(&word) && label.split(' ').any(|l| l == word)
 }
 
 /// The catalog's licensed-only job types (a category's `refused` list in

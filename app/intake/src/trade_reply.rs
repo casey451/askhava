@@ -8,9 +8,8 @@
 //! name: "I don't want a leak" still tells of a leak. "I don't know, plumbing I guess" refuses nothing.
 //! "Which fits best?" (`matching::Candidates::fit_step`) reads its replies without any of this.
 
-use crate::matching::{GENERIC, TradeAnswer, lone_number, not_sure, rule_hits, trade_label};
+use crate::matching::{TradeAnswer, lone_number, names_trade, not_sure, rule_hits};
 use crate::reply_words::{self, CLAUSE, NEGATIONS, trade_negated};
-use crate::rules::fold;
 
 /// Words that may stand between a denial or a wish and the option it refuses.
 const FILLERS: &[&str] = &[
@@ -73,7 +72,7 @@ const WISHES_NO: &[&str] = &[
 ];
 
 /// Spanish and other names of a trade that refuse it here but do not choose it: the option labels
-/// are English until T825, and "techo" is a ceiling too.
+/// are English until T825 (`matching::names_trade`), and "techo" is a ceiling too.
 const REFUSED_NAMES: &[(&str, &[&str])] = &[
     (
         "plumbing_repair",
@@ -149,11 +148,9 @@ fn refuses(said: &[Said], naming: Naming) -> bool {
 /// Where the reply names `trade`: each non-generic word of its label, and the first word of each
 /// keyword phrase of the trade (longest phrase first).
 fn namings(words: &[&str], trade: &str) -> Vec<Naming> {
-    let label = fold(&trade_label(trade));
     let text = words.join(" ");
     let padded = format!(" {text} ");
-    let in_label = |w: &str| !GENERIC.contains(&w) && label.split(' ').any(|l| l == w);
-    let mut found = at_words(words, in_label);
+    let mut found = at_words(words, |w| names_trade(w, trade));
     let hits = rule_hits(&text).into_iter();
     found.extend(hits.filter(|(_, r)| r.trade == trade).map(|(at, r)| {
         let at = padded[..at].matches(' ').count();

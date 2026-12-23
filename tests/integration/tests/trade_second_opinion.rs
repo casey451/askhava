@@ -894,7 +894,7 @@ async fn td_int_22_a_late_text_about_a_dropped_problem_opens_its_own_job(pool: P
 async fn td_int_22_a_late_text_about_a_swapped_problem_opens_its_own_job(pool: PgPool) {
     let ai = scripted(PLUMBING);
     let app = route(&pool, Some(ai)).await;
-    covering_plumber(&mut *pool.acquire().await.expect("db")).await;
+    covering_plumber(&mut pool.acquire().await.expect("db")).await;
     let words = [
         WALL_TOILET,
         ZIP,
