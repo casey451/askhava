@@ -19,11 +19,13 @@
 //! handles to place the safety voice call, since intake may not call `calls`.
 
 mod answers;
+mod folded;
 mod safety_call;
 
 #[cfg(test)]
 pub(crate) use answers::BEEP_TWO_LISTS;
 pub use answers::{Choice, Urgency, beep_is_alarm, choice, is_safe_reply, urgency};
+use folded::Folded;
 pub use safety_call::{SAFETY_CALL_KIND, SafetyCallAsk, enqueue_safety_call, safety_call_trigger};
 
 /// One entry of the 911 list (INT-002); [`Hazard::code`] is stored in `intake.emergency_event`.
@@ -691,111 +693,6 @@ fn hazard_word(word: &str) -> bool {
                     .is_some_and(|end| HAZARD_ENDINGS.contains(&end))
             })
     })
-}
-
-/// A message folded for matching: lower case, accents folded, apostrophes dropped, every other
-/// non-letter a space, padded with one space each side. For the 911 screen,
-/// a second form also keeps clause boundaries for equipment exclusions.
-struct Folded(String, Option<String>);
-
-impl Folded {
-    fn new(words: &str) -> Self {
-        let mapped: String = words
-            .to_lowercase()
-            .chars()
-            .filter(|c| !matches!(c, '\'' | '\u{2019}'))
-            .map(|c| match c {
-                'á' => 'a',
-                'é' => 'e',
-                'í' => 'i',
-                'ó' => 'o',
-                'ú' | 'ü' => 'u',
-                'ñ' => 'n',
-                c if c.is_alphanumeric() => c,
-                _ => ' ',
-            })
-            .collect();
-        let text = mapped.split_whitespace().collect::<Vec<_>>().join(" ");
-        Self(format!(" {text} "), None)
-    }
-
-    fn words(&self) -> impl Iterator<Item = &str> {
-        self.0.split_whitespace()
-    }
-
-    /// A whole word from `list`.
-    fn any_word(&self, list: &[&str]) -> bool {
-        self.words().any(|w| list.contains(&w))
-    }
-
-    /// A word beginning with a stem from `list`.
-    fn any_stem(&self, list: &[&str]) -> bool {
-        self.words().any(|w| list.iter().any(|s| w.starts_with(s)))
-    }
-
-    /// A word beginning with a stem from `list`, not counting the smoke-stem words that name no
-    /// smoke ("smoker", D-982).
-    fn smoke_or(&self, list: &[&str]) -> bool {
-        self.words()
-            .filter(|w| !NOT_SMOKE_WORDS.contains(w))
-            .any(|w| list.iter().any(|s| w.starts_with(s)))
-    }
-
-    /// A run of whole words from `list` (a phrase may also be the start of the last word).
-    fn any_phrase(&self, list: &[&str]) -> bool {
-        list.iter().any(|p| self.0.contains(&format!(" {p}")))
-    }
-
-    /// Require both word boundaries, including after the last word.
-    fn any_whole_phrase(&self, list: &[&str]) -> bool {
-        list.iter().any(|p| self.0.contains(&format!(" {p} ")))
-    }
-
-    /// INT-002, CALL-022: exclude whole phrases only. "fire alarming" still reports fire.
-    /// The folded text ends in a space, so the same boundary check works at the end and
-    /// between adjacent devices ("fire alarm fire alarm").
-    fn without(&self, list: &[&str]) -> String {
-        Self::remove(&self.0, list, &[])
-    }
-
-    /// An equipment name cannot span clauses. Keep ordinary folding for all
-    /// other matches, including gas phrases, and allow hyphenated device names.
-    fn screen(words: &str) -> Self {
-        let mut text = Self::new(words);
-        let boundary = [
-            '.', ',', ';', ':', '!', '?', '\n', '…', '—', '–', '。', '，', '！', '？',
-        ];
-        if words.contains(boundary) {
-            let clauses = words.split(boundary).map(|part| Self::new(part).0);
-            text.1 = Some(clauses.collect::<Vec<_>>().join("|"));
-        }
-        text
-    }
-
-    fn without_equipment(&self, other: &[&str]) -> String {
-        Self::remove(self.1.as_ref().unwrap_or(&self.0), NOT_SMOKE, other)
-    }
-
-    /// Check both lists against the original words. Removing one phrase first
-    /// could join unrelated words into another exclusion and hide a real hazard.
-    fn remove(text: &str, list: &[&str], other: &[&str]) -> String {
-        let mut rest = text.trim_start();
-        let mut kept = String::with_capacity(rest.len());
-        while let Some((word, tail)) = rest.split_once(' ') {
-            if let Some(after) = list
-                .iter()
-                .chain(other)
-                .find_map(|p| rest.strip_prefix(*p)?.strip_prefix(' '))
-            {
-                rest = after;
-            } else {
-                kept.push_str(word);
-                kept.push(' ');
-                rest = tail;
-            }
-        }
-        kept
-    }
 }
 
 /// Preserve line breaks for equipment names without changing which street
