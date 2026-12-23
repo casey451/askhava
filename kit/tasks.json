@@ -10705,7 +10705,7 @@
     "D-6200"
    ],
    "cites": [
-    "app/server/src/inbound_text.rs:600",
+    "app/server/src/inbound_text.rs:601",
     "app/messaging/src/models.rs:391"
    ],
    "budget": {
@@ -48571,7 +48571,7 @@
     "D-4726"
    ],
    "cites": [
-    "app/intake/src/web_chat.rs:263",
+    "app/intake/src/web_chat.rs:264",
     "app/intake/src/conversation.rs:289"
    ],
    "budget": {
@@ -61696,7 +61696,9 @@
     "INT-037",
     "TXT-034"
    ],
-   "tests": [],
+   "tests": [
+    "TD-INT-67"
+   ],
    "decisions": [
     "D-5848",
     "D-5989",
@@ -64717,7 +64719,7 @@
    "cites": [
     "stand_ins/twilio.py:235",
     "stand_ins/server.py:216",
-    "app/server/src/inbound_text.rs:883",
+    "app/server/src/inbound_text.rs:884",
     "app/server/src/picture_media.rs:26",
     "app/privacy/src/media_fetch.rs:116",
     "tests/e2e/webserver.ts:120",
@@ -65688,7 +65690,7 @@
     "D-6470"
    ],
    "cites": [
-    "app/intake/src/rules.rs:422",
+    "app/intake/src/rules.rs:426",
     "app/privacy/src/models.rs:256",
     "app/core/src/logging.rs:195"
    ],
