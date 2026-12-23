@@ -25,14 +25,14 @@ use std::future::Future;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{AdapterError, EvidenceState, IdempotencyKey};
-use laftly_core::api::{HandlerError, NewTask, enqueue, sha256_hex};
+use laftly_core::api::{HandlerError, NewTask, enqueue};
 use laftly_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
 
-use crate::ledger::{EntryKind, KEY_MAX, LedgerEntry, LedgerError, NewEntry, ledger_append};
+use crate::ledger::{EntryKind, LedgerEntry, LedgerError, NewEntry, dispute_key, ledger_append};
 use crate::models::{DisputeOpened, DisputeView, EvidencePack, MoneyEventError, OwnerSubmission};
 
 /// FEE-027, FEE-050: Stripe's dispute fee, recorded with the disputed amount, and the countering
@@ -71,18 +71,6 @@ pub trait DisputeStripe {
 
 fn db<T>(result: Result<T, sqlx::Error>) -> Result<T, MoneyEventError> {
     result.map_err(|_| MoneyEventError::Database)
-}
-
-/// The ledger key of `step` for `dispute`, the same on every resend (JOB-006, SEC-018). A dispute ID
-/// too long for a ledger key beside its step gives its SHA256 instead, so an ID the dispute table
-/// takes always posts (FEE-027, Hermes L-0643); every shorter ID keeps the key it always had.
-pub(crate) fn dispute_key(step: &str, dispute: &str) -> String {
-    let key = format!("{step}.{dispute}");
-    if key.len() <= KEY_MAX {
-        key
-    } else {
-        format!("{step}.sha256.{}", sha256_hex(dispute))
-    }
 }
 
 /// FEE-027: records a `charge.dispute.created` once. A new dispute writes one ledger `dispute`

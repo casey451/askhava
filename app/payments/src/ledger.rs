@@ -6,6 +6,7 @@
 //! by a new entry, never an edit. Amounts are whole cents, never negative; the [`EntryKind`] says
 //! which way the money went. The caller's idempotency key makes a repeated task append once.
 
+use laftly_core::api::sha256_hex;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -275,13 +276,25 @@ fn stripe_id_ok(id: &str) -> bool {
 }
 
 /// The longest idempotency key `payments.ledger_entry` stores.
-pub(crate) const KEY_MAX: usize = 200;
+const KEY_MAX: usize = 200;
 
 fn key_ok(key: &str) -> bool {
     (1..=KEY_MAX).contains(&key.len())
         && key
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b".:_-".contains(&b))
+}
+
+/// The ledger key of `step` for `dispute`, the same on every resend (JOB-006, SEC-018). A dispute ID
+/// too long for a ledger key beside its step gives its SHA256 instead, so an ID the dispute table
+/// takes always posts (FEE-027, Hermes L-0643); every shorter ID keeps the key it always had.
+pub(crate) fn dispute_key(step: &str, dispute: &str) -> String {
+    let key = format!("{step}.{dispute}");
+    if key.len() <= KEY_MAX {
+        key
+    } else {
+        format!("{step}.sha256.{}", sha256_hex(dispute))
+    }
 }
 
 /// What [`ledger_append`] did.
