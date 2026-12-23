@@ -40,22 +40,21 @@ type Allowed = (&'static str, &'static str, usize, &'static str);
 /// Every kept site, each reviewed for D-7412.
 const ALLOWED: &[Allowed] = &[
     (
-        "server/src/lib.rs",
+        "server/src/registry_calls.rs",
         "ok-flatten",
-        3,
+        2,
         "two owner-call alert reads (`alert_facts`) where none and a failed read both end the call \
-         as OWNER_CALL_FAILED, an error; and NoticeChecks::accept_by, L-1477, which PR #2181 \
-         changes to return its error (drop to 2 once it merges)",
+         as OWNER_CALL_FAILED, an error",
     ),
     (
-        "server/src/lib.rs",
+        "server/src/registry_notices.rs",
         "err-to-ok-none",
         1,
         "fee_due: the waiver check's refusals (an empty entity key, the ledger, the no-fee \
          release) after its read errors (join dates, the free-win database) are returned as errors",
     ),
     (
-        "server/src/lib.rs",
+        "server/src/registry_notices.rs",
         "err-return-ok-none",
         1,
         "pick_email: a refused mint (ended window, role without the action, no hold) after the \

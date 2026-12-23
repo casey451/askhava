@@ -943,7 +943,7 @@ function photoUploadSeed(state: PageState): Seeded {
   return { url, cookies: [{ name: "__Host-laftly-session", value: token }] };
 }
 
-/** The router's fallback (`.fallback(not_found)` in app/server/src/lib.rs, T615, D-4252): an unknown path's 404 page. */
+/** The router's fallback (`.fallback(not_found)` in app/server/src/router.rs, T615, D-4252): an unknown path's 404 page. */
 const NOT_FOUND_ROUTE = "fallback(not_found)";
 
 /** The styled 404 page, opened at a path no route serves; it answers 404, not 200 (WEB-027). */

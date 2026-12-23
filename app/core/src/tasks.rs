@@ -14,7 +14,7 @@
 //! once a [`REAP_EVERY`] on the injected clock whatever was claimed, a full worker included (T778,
 //! D-5081 F35, D-5526), so a busy queue never hides such a task.
 //! Every "now" comes from the injected clock and each lease end is computed here in Rust (D-491).
-//! [`Registry`] maps a kind to its handler; `app/server/src/lib.rs` builds it in
+//! [`Registry`] maps a kind to its handler; `app/server/src/registry.rs` builds it in
 //! `register_handlers()`; [`Worker::run`] is the claim loop, which `app/server/src/bin/worker.rs`
 //! starts with that registry and the shutdown signal (D-710). Every handler
 //! first re-checks the current status and does nothing if the job has moved on (JOB-006), so a

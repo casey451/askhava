@@ -58,7 +58,7 @@ Search `app/`, `docs/spec/` and `tests/` first. `docs/handoff/` and `kit/prompts
 - **`_at` functions** take the time as an input, so a test can choose it. The version without `_at` usually reads the clock.
 - **`_for_page` functions** do for the web chat what the plain version does for a text.
 - **Errors:** modules return their own named error type. `server`, which wires the programs together, mostly uses `std::io::Error`.
-- **Events:** a lower module never calls a higher one. It queues a `core.task`, and `register_handlers` in `app/server/src/lib.rs` says which module handles it.
+- **Events:** a lower module never calls a higher one. It queues a `core.task`, and `register_handlers` in `app/server/src/registry.rs` says which module handles it.
 
 ## Commands
 

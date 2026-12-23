@@ -20,7 +20,7 @@ renders or checks, nothing when none can:
 - Rust: any source of a page crate (a crate with an `.html` template and a `.route(` call outside its tests:
   its handlers build the page views); any other source file that holds a `.route(` call on the head or the
   base (`ROUTES` in `tests/a11y/fixtures.ts` is read from every `.route(` in `app/*/src`); and the router
-  composition, `app/server/src/lib.rs` and `main.rs` (whether a route is served at all).
+  composition, `app/server/src/lib.rs`, `main.rs`, `router.rs` and `router/` (whether a route is served at all).
 
 Not a trigger: `docs/architecture.md` section 13. The suite never reads it; the route a row flips to `yes`
 reaches `Ally` through the `.route(` call that serves it, which is a trigger.
@@ -56,7 +56,8 @@ ALLY_PATHS = re.compile(
     r"|package(-lock)?\.json$|\.github/workflows/a11y\.yml$)"
 )
 RUST_SOURCE = re.compile(r"^app/([^/]+)/src/(.+\.rs)$")
-COMPOSITION = ("app/server/src/lib.rs", "app/server/src/main.rs")
+COMPOSITION = ("app/server/src/lib.rs", "app/server/src/main.rs", "app/server/src/router.rs",
+               "app/server/src/router/pages.rs", "app/server/src/router/parts.rs")
 ROUTE_CALL = ".route("
 MAX_FAILURES = 20
 MAX_ITEMS = 3

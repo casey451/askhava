@@ -33,7 +33,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/inbound_voice.rs`: Twilio's inbound voice webhook for the masked pool numbers.
 - `src/job_answers.rs`: The job's own intake answers as `quotes::api::PageParts.answers` pairs for the Quote link's page (`action_links`) and the card's job page (`job_page_route`).
 - `src/job_page_route.rs`: The served business job page, `GET /b/jobs/{j}`.
-- `src/lib.rs`: The composition root both binaries share, including registration of opt-out recovery.
+- `src/lib.rs`: The composition root both binaries share: the module list, start-up, the two mints and the shutdown signal.
 - `src/liveness.rs`: The liveness exits of `web` and `worker`.
 - `src/main.rs`: The `web` process: the `server` binary.
 - `src/no_handler_alert.rs`: The hourly dead-letter check.
@@ -46,10 +46,23 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/payment_jobs.rs`: The production worker's `payments` jobs.
 - `src/phone_approval.rs`: The served owner's waiting-phones page.
 - `src/picture_media.rs`: The production picture-text media at Twilio: [`TwilioPictureMedia`] is the `privacy::api::PictureTextMedia` the composition hands to `take_picture_text`.
+- `src/registry.rs`: The worker's task registry: every `core.task` handler, registered once by kind.
+- `src/registry_calls.rs`: The worker's call handlers: the safety call, the owner's calls, "who's calling" and unreachable steps.
+- `src/registry_emails.rs`: The worker's email handlers and the mailers with their footer postal line.
+- `src/registry_licensing.rs`: The worker's licensing handlers: the daily state and city lists and what follows from them.
+- `src/registry_notices.rs`: The worker's business notices: the send-time checks, the pick email and the business-account events.
+- `src/registry_pictures.rs`: The worker's picture-text handlers and the source that fetches a texted photo.
+- `src/registry_purges.rs`: The worker's retention handlers: the daily purges and sweeps, and the stage tasks after a job.
+- `src/registry_recovery.rs`: Backup, restore and the Stripe webhook replay: the worker's handlers and `server replay`.
+- `src/registry_texts.rs`: The worker's text handlers and the outbox sender: masked lines, opt-out follow-ups and card texts.
 - `src/release_hold.rs`: The held release.
 - `src/release_sink.rs`: The production release: `payments`' cleared pick becomes a paid or free pick, a proof and one release.
 - `src/request_timeout.rs`: The web process's whole-request time limit and panic answer.
 - `src/rotate_keys.rs`: `server rotate-keys` and `server retire-index-version <version>`: the vault key rotation run to the end, for the runbook's rotation step.
+- `src/router.rs`: The app's router: the parts `main` hands it, and every module's routes merged once.
+- `src/router/pages.rs`: The page groups [`super::build_router`] merges: the owner's, the businesses', and the public ones.
+- `src/router/parts.rs`: Building [`RouterParts`]: one method for each optional part `main` adds.
+- `src/startup_parts.rs`: What `main` and `worker` build from the settings before they serve: keys, vault and webhook parts.
 - `src/static_files.rs`: The built browser files at `/static/<crate>/`.
 - `src/text_consent.rs`: The served business text-consent page.
 - `src/vendor_alerts.rs`: The Stripe-or-webhook-errors alert.

@@ -67,7 +67,7 @@ Before "Finished", T171 runs a cold-start drill: a fresh session given only the 
 As in section 2, a shared file merges by itself only when each task adds whole lines of its own (D-3474).
 
 - `src/api.rs` holds its `//!` comment and one-line `pub use` and `pub mod` re-exports. No per-task changelog paragraph there (put it in `NOTES.md` or the working module's `//!`), and no new definition: define it in its own module and re-export it, one line each, also when a goal says "add it to `api.rs`". Existing paragraphs and definitions stay.
-- In `app/server/src/lib.rs`, a new worker-task registration goes in its crate's block, in alphabetical order of its kind constant (a new crate's block among the others by crate name), never just at the end of `register_handlers` or `worker_registry`; more than one `registry.register` statement goes in a `register_<name>` function in the task's own module, called from one line. Existing registrations stay.
+- In `app/server/src/registry.rs` and the `registry_*.rs` files (D-7624), a new worker-task registration goes in its crate's block, in alphabetical order of its kind constant (a new crate's block among the others by crate name), never just at the end of `register_handlers` or `worker_registry`; more than one `registry.register` statement goes in a `register_<name>` function in the task's own module, called from one line. Existing registrations stay.
 - A new `app/server/src` module that serves HTTP is named `<thing>_routes.rs`.
 
 ## 10. Writing standard for upkeep documents (D-3856)
