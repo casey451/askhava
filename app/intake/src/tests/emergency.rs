@@ -201,8 +201,48 @@ fn td_int_01_no_false_matches() {
         "¿Cuánto tiempo toma cambiar un foco quemado?",
         "el foco está quemado, puedo tomar una foto",
         "planta de tomate quemada por el sol",
+        "la alarma del carro está sonando",
+        "la alarma de mi coche no para, suena toda la noche",
+        "suena la alarma de seguridad",
+        "la alarma contra robo está sonando",
+        "la alarma del despertador suena",
+        "my car alarm keeps beeping",
+        "alarm clock beeping",
+        "la alarma del carro está pitando",
     ] {
         assert_eq!(check(words, false), Check::Clear, "{words}");
+    }
+}
+
+/// INT-002, INT-037, D-982, D-7632 (L-1654, L-1657): a car, burglar or security alarm said in either
+/// language hides no home alarm beside it, and one that senses carbon monoxide counts.
+#[test]
+fn td_int_01_a_car_or_security_alarm_hides_no_home_alarm() {
+    for words in [
+        "la alarma está sonando",
+        "la alarma de la casa está sonando",
+        "la alarma de la cocina suena, no es la alarma del carro",
+        "suena la alarma del garaje",
+        "la alarma de monóxido está sonando",
+        "la alarma de seguridad de monóxido está sonando",
+        "la alarma de seguridad de CO está sonando",
+        "the security alarm says carbon monoxide and is going off",
+        "car alarm and CO alarm going off",
+        "el detector está sonando",
+    ] {
+        assert_eq!(
+            check(words, false),
+            Check::Match(Hazard::CoAlarm),
+            "{words}"
+        );
+    }
+    for words in [
+        "the smoke alarm beeps, not my car alarm",
+        "la alarma pita",
+        "la alarma del carro no, la alarma de humo está pitando",
+        "the security alarm for carbon monoxide is beeping",
+    ] {
+        assert_eq!(check(words, false), Check::BeepQuestion, "{words}");
     }
 }
 

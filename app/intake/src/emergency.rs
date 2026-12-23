@@ -238,7 +238,7 @@ const ELECTRIC_STEMS: &[&str] = &["spark", "smok", "chispa", "quema"];
 const BURNERS_ES: &[&str] = &["quemador", "quemadores"];
 /// Burning as a whole word, so a stove "burner" is not burning (D-982).
 const BURNING: &[&str] = &["burn", "burns", "burning", "burned", "burnt"];
-/// Alarms that are never a CO or smoke alarm going off (D-982).
+/// Alarms that are never a CO or smoke alarm going off (D-982), in either language (D-7632).
 const NOT_HOME_ALARM: &[&str] = &[
     "car alarm",
     "car alarms",
@@ -248,7 +248,36 @@ const NOT_HOME_ALARM: &[&str] = &[
     "security alarms",
     "alarm clock",
     "alarm clocks",
+    "alarma del carro",
+    "alarma de carro",
+    "alarma de mi carro",
+    "alarma de un carro",
+    "alarma del coche",
+    "alarma de coche",
+    "alarma de mi coche",
+    "alarma de un coche",
+    "alarma del auto",
+    "alarma de auto",
+    "alarma de mi auto",
+    "alarma de la camioneta",
+    "alarma de mi camioneta",
+    "alarma de la troca",
+    "alarma de mi troca",
+    "alarmas de carros",
+    "alarmas de coches",
+    "alarma de seguridad",
+    "alarmas de seguridad",
+    "alarma antirrobo",
+    "alarma de robo",
+    "alarma contra robo",
+    "alarma contra robos",
+    "alarma del despertador",
 ];
+/// Carbon monoxide named beside a [`NOT_HOME_ALARM`] alarm: a security alarm can sense it, so then
+/// no alarm is left out (D-7632).
+const CO_STEMS: &[&str] = &["monoxid"];
+/// The same said as "CO" in Spanish; "co" alone is also a company's or a co-op's.
+const CO_PHRASES: &[&str] = &["de co"];
 const POWER_LINE: &[&str] = &[
     "power line down",
     "power lines down",
@@ -374,6 +403,8 @@ pub(crate) const WORD_LISTS: &[&[&str]] = &[
     BURNERS_ES,
     BURNING,
     NOT_HOME_ALARM,
+    CO_STEMS,
+    CO_PHRASES,
     POWER_LINE,
     NOT_POWER_LINE,
     STREET_SUFFIXES,
@@ -395,7 +426,7 @@ pub fn check(words: &str, address_answer: bool) -> Check {
     if let Some(hazard) = hazard(&text) {
         return Check::Match(hazard);
     }
-    let beeps = text.any_stem(BEEP_WORDS) && text.any_stem(ALARM_WORDS);
+    let beeps = text.any_stem(BEEP_WORDS) && home_alarms(&text).any_stem(ALARM_WORDS);
     if beeps && !text.any_stem(CHIRP_WORDS) && !text.any_whole_phrase(BATTERY_CLUES) {
         Check::BeepQuestion
     } else {
@@ -452,9 +483,18 @@ fn electrical(text: &Folded) -> bool {
     damaged && wiring.words().any(part)
 }
 
+/// The message without its car, burglar and security alarms and alarm clocks ([`NOT_HOME_ALARM`]),
+/// whole when it names carbon monoxide (INT-002, INT-037, D-982, D-7632).
+fn home_alarms(text: &Folded) -> Folded {
+    if text.any_stem(CO_STEMS) || text.any_whole_phrase(CO_PHRASES) {
+        return Folded(text.0.clone(), None);
+    }
+    Folded::new(&text.without(NOT_HOME_ALARM))
+}
+
 /// A home alarm or detector going off, or loud with no chirp or beep (INT-002, INT-037, D-982).
 fn alarm_going_off(text: &Folded) -> bool {
-    let alarms = Folded::new(&text.without(NOT_HOME_ALARM));
+    let alarms = home_alarms(text);
     let going_off = alarms.any_phrase(GOING_OFF)
         || (alarms.any_stem(&["loud"])
             && !alarms.any_stem(CHIRP_WORDS)
