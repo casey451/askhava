@@ -173,10 +173,11 @@ def test_no_scan_lock_rule_or_python_step_depends_on_the_flags() -> None:
     assert not any("steps.changes" in str(s.get("if", "")) for s in jobs["python"]["steps"])
 
 
-def test_the_nightly_ci_call_grants_what_ci_asks() -> None:
-    """D-3795, D-4281: a called workflow gets no more than its caller grants, so a missing grant stops the nightly."""
+@pytest.mark.parametrize(("job", "flow"), [("ci", "ci.yml"), ("a11y", "a11y.yml")])
+def test_the_nightly_call_grants_what_ci_and_ally_ask(job: str, flow: str) -> None:
+    """D-3795, D-4281, D-7647: a called workflow gets no more than its caller grants, so a missing grant stops the nightly."""
     nightly = yaml.safe_load((ROOT / ".github/workflows/nightly-main.yml").read_text(encoding="utf-8"))
-    granted, asked = nightly["jobs"]["ci"]["permissions"], _ci()["permissions"]
+    granted, asked = nightly["jobs"][job]["permissions"], _flow(flow)["permissions"]
     assert asked == {"contents": "read", "actions": "read"}
     assert all(granted.get(scope) == level for scope, level in asked.items())
 
@@ -381,7 +382,21 @@ def test_twin_and_ally_run_their_changes_step_first_and_gate_every_later_step(fl
     text = steps[1]["run"]
     assert text.count(FULL_RUN) == 1 and text.index(FULL_RUN) < text.index("grep -Eq")
     assert text[text.index(FULL_RUN):].splitlines()[1].strip().startswith('echo "run=true" >> "$GITHUB_OUTPUT";')
-    assert "proven" not in text and "ci_proven" not in str(steps)
+    assert flow == "a11y.yml" or ("proven" not in text and "ci_proven" not in str(steps))
+
+
+def test_ally_trusts_only_a_proven_line_of_the_identical_tree_mode_after_the_full_run_exit() -> None:
+    """D-7647: the one call names this workflow and no rule, comes after the early exit, and only an exact
+    `proven=<40 hex>` line sets run back to false; the job still has no `if`, so the name Ally always reports."""
+    (step,) = [s for s in _flow("a11y.yml")["jobs"]["a11y"]["steps"] if s.get("id") == "changes"]
+    text = step["run"]
+    assert 'line="$(python3 -I scripts/ci_proven.py --job "$1" --identical-tree .github/workflows/a11y.yml || true)"' in text
+    assert '[[ "$line" =~ ^proven=[0-9a-f]{40}$ ]]' in text and text.count("ci_proven.py") == 1
+    assert text.index("changed-files.txt\"; then run=true; fi") < text.index("doubt=$run ") < text.index("grep -Eq")
+    assert 'if [ "$doubt" = true ]; then\n' in text
+    assert 'elif [ "$run" = true ] && proven "Ally"; then run=false; ' in text and text.count("run=false;") == 1
+    assert text.index(FULL_RUN) < text.index("grep -Eq") < text.index("proven()") < text.index('echo "run=$run"')
+    assert _flow("a11y.yml")["jobs"]["a11y"]["name"] == "Ally"
 
 
 def test_allys_rule_is_e2es_and_e2e_and_npm_name_their_added_paths() -> None:
