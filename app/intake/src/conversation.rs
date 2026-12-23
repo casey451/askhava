@@ -1002,8 +1002,9 @@ pub fn shows_business_intent(words: &str) -> bool {
 }
 
 /// Whether the words `before` a business phrase refuse it: a negation in the same clause, right
-/// before it or before one of [`REFUSAL_LINKS`] ("don't put me on your list", L-1648, D-7632). A bare
-/// "no" refuses only a Spanish phrase, since "no im a contractor" answers a question.
+/// before it or before one of [`REFUSAL_LINKS`] ("don't put me on your list", L-1648, D-7632). "I can't
+/// get on your list" asks for help, and a bare "no" refuses only a Spanish phrase, since "no im a
+/// contractor" answers a question.
 fn refused_phrase(before: &[&str], phrase: &str) -> bool {
     let link = REFUSAL_LINKS.iter().find_map(|link| {
         let head = before.len().checked_sub(link.split(' ').count())?;
@@ -1017,5 +1018,9 @@ fn refused_phrase(before: &[&str], phrase: &str) -> bool {
         .iter()
         .any(|start| phrase.starts_with(start));
     let last = before[..link.unwrap_or(before.len())].last();
-    last.is_some_and(|w| reply_words::NEGATIONS.contains(w) || (spanish && *w == "no"))
+    last.is_some_and(|w| match *w {
+        "cant" | "cannot" => false,
+        "no" => spanish,
+        w => reply_words::NEGATIONS.contains(&w),
+    })
 }

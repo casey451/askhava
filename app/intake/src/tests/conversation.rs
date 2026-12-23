@@ -674,6 +674,8 @@ fn a_refused_business_phrase_is_no_business_intent() {
         "put me on your list",
         "why don't you send me jobs",
         "can't you add me to your list?",
+        "I can't get on your list",
+        "we cannot get on your list, help",
         "No, I'm a contractor",
         "no im a contractor",
         "I'm not a homeowner, I'm a contractor",
