@@ -141,6 +141,13 @@ const DASHES: [char; 4] = ['-', '\u{2010}', '\u{2011}', '\u{2013}'];
 /// ASCII marks that end a clause; any other non-ASCII mark but [`QUIET`] ends one too (an emoji,
 /// an em dash, `¿`, D-6285).
 const CLAUSE_MARKS: [char; 9] = [',', '.', ';', ':', '!', '?', '(', ')', '-'];
+/// Words right after a school form that make it about other people, read only past a phone's `.`
+/// ([`english_at`]); a word not here, a typo too, still stops.
+#[rustfmt::skip]
+const OTHERS: &[&str] = &[
+    "kid", "kids", "students", "teen", "teens", "teenagers", "boys", "girls", "children",
+    "teacher", "teachers", "staff", "team", "football", "basketball", "baseball", "soccer",
+];
 /// Words written with a dot that ends no sentence ("jr. high", "St. Test Elementary"); one letter
 /// and a grade ordinal ("8th. grade") are read so too (L-1609, D-7632).
 const DOTTED: &[&str] = &["jr", "sr", "st", "ste", "mt", "ft", "dr", "mr", "mrs", "ms"];
@@ -211,12 +218,13 @@ fn one_dot(key: &str, marks: &str) -> bool {
 }
 
 /// The words from the start to the end of the sentence word `i` stands in (L-1609, D-7632): a `!` or
-/// `?`, or a `.` before a capitalised word and not after one, since a school's name may be
-/// shortened ("I go to Wm. Penn High School") and "im in. high school" is one sentence typed fast.
-fn own_sentence(w: &[Word], i: usize) -> &[Word] {
+/// `?`, or, unless `past_dots`, a `.` before a capitalised word and not after one, since a school's
+/// name may be shortened ("I go to Wm. Penn High School") and "im in. high school" is one sentence
+/// typed fast.
+fn own_sentence(w: &[Word], i: usize, past_dots: bool) -> &[Word] {
     let new = |n: usize| w.get(n + 1).is_some_and(|next| next.name_like);
-    let ends = |n: &usize| w[*n].sentence_end || (w[*n].dot && !w[*n].name_like && new(*n));
-    let end = (i..w.len()).find(ends);
+    let dot = |n: usize| !past_dots && w[n].dot && !w[n].name_like && new(n);
+    let end = (i..w.len()).find(|&n| w[n].sentence_end || dot(n));
     &w[..end.map_or(w.len(), |n| n + 1)]
 }
 
@@ -335,9 +343,22 @@ fn skip_hedges(w: &[Word], mut j: usize) -> usize {
 }
 
 /// An English form whose lead starts at `i`: `I'm in`, `I'm in the`, `I'm attending`, `I'm a`,
-/// `I go to` or `I attend` (INT-038), read to the end of its own sentence only (L-1609, D-7632).
+/// `I go to` or `I attend` (INT-038), read to the end of its own sentence (L-1609, D-7632). A phone
+/// turns two spaces into a `.` and a capital, so a form past such a `.` still counts unless it goes
+/// on about [`OTHERS`]: "I'm in. High school", never "I'm in. High school kids broke my fence".
 fn english_at(w: &[Word], i: usize) -> Option<AgeStop> {
-    let w = own_sentence(w, i);
+    english_in(own_sentence(w, i, false), i).or_else(|| {
+        let far = own_sentence(w, i, true);
+        let stop = english_in(far, i)?;
+        let last = (i..far.len()).find(|&n| english_in(&far[..=n], i).is_some())?;
+        let next = last + 1 + usize::from(key(far, last + 1) == "school");
+        let others = !far[next - 1].clause_end && OTHERS.contains(&key(far, next));
+        (!others).then_some(stop)
+    })
+}
+
+/// [`english_at`] in the words `w` alone.
+fn english_in(w: &[Word], i: usize) -> Option<AgeStop> {
     if let Some(j) = im_form(w, i) {
         let k = skip_hedges(w, j);
         return match key(w, k) {
