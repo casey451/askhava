@@ -78,6 +78,7 @@ use crate::rules::{
     AgeStop, Inbound, SAFETY_TEMPLATE, Settings, UNDER_18_TEMPLATE, age_stop, consent_language,
     consent_template, language_code, language_from_code, wanted_language,
 };
+use crate::safety_text::safety_language;
 use crate::service::{Queued, TextIn, audit_action, consent_version};
 use crate::web_dispatch::{Replay, replay, unrendered_turn, web_dispatch_with_secret};
 
@@ -656,7 +657,8 @@ fn stopped_answer(s: &Session, words: &str, settings: Settings) -> Result<ChatAn
     if !matches!(check(words, false), Check::Match(_)) {
         return Ok(ChatAnswer::Shown(UNDER_18_TEMPLATE, age));
     }
-    let safety = rendered(SAFETY_TEMPLATE, language, spanish_on)?;
+    let safety = safety_language(words, None, Some(language));
+    let safety = rendered(SAFETY_TEMPLATE, safety, spanish_on)?;
     let conversation = s.conversation.unwrap_or_default();
     let reply = |template, body| PageReply {
         conversation,
@@ -1034,7 +1036,11 @@ pub fn screen(words: &str, settings: Settings) -> Result<ChatAnswer, IntakeError
     let wanted = wanted_language(words, None);
     let spanish_on = settings.spanish_conversations_on;
     if matches!(check(words, false), Check::Match(_)) {
-        return shown(SAFETY_TEMPLATE, wanted, spanish_on);
+        return shown(
+            SAFETY_TEMPLATE,
+            safety_language(words, None, None),
+            spanish_on,
+        );
     }
     if let Some(how) = detect_opt_out(words) {
         return confirmation(how, wanted);
