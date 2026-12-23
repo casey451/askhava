@@ -214,9 +214,28 @@ const ELECTRIC_PARTS: &[&str] = &[
     "cable",
     "interruptor",
 ];
-/// Parts that are not an electrical hazard however they are described (D-982).
-const NOT_ELECTRIC: &[&str] = &["spark plug", "spark plugs"];
+/// Words beginning with the part "toma" that name no outlet: the verb "tomar" and "tomate"
+/// (D-7632). Every other form still counts as one ("tomas", "tomacorriente").
+const NOT_OUTLET_STEMS: &[&str] = &[
+    "tomar", "tomat", "tomam", "toman", "tomad", "tomab", "tomast",
+];
+/// Phrases that are not an electrical hazard however they are described: a spark plug (D-982),
+/// "sparkling" as clean or new, and the verb "toma" (D-7632). "My outlet is sparkling" may mean
+/// sparking, so it still matches.
+const NOT_ELECTRIC: &[&str] = &[
+    "spark plug",
+    "spark plugs",
+    "sparkling clean",
+    "sparkling new",
+    "sparkling white",
+    "sparkling water",
+    "cuanto toma",
+    "cuanto tiempo toma",
+];
 const ELECTRIC_STEMS: &[&str] = &["spark", "smok", "chispa", "quema"];
+/// Stove burners, which hold the stem "quema" and name no burning (D-7632); "quemadura" is not
+/// here, since a scorch mark beside a part is a hazard.
+const BURNERS_ES: &[&str] = &["quemador", "quemadores"];
 /// Burning as a whole word, so a stove "burner" is not burning (D-982).
 const BURNING: &[&str] = &["burn", "burns", "burning", "burned", "burnt"];
 /// Alarms that are never a CO or smoke alarm going off (D-982).
@@ -349,8 +368,10 @@ pub(crate) const WORD_LISTS: &[&[&str]] = &[
     BURNING_LINKS,
     SMELL_STEMS,
     ELECTRIC_PARTS,
+    NOT_OUTLET_STEMS,
     NOT_ELECTRIC,
     ELECTRIC_STEMS,
+    BURNERS_ES,
     BURNING,
     NOT_HOME_ALARM,
     POWER_LINE,
@@ -420,11 +441,15 @@ fn gas(text: &Folded) -> bool {
     (text.any_word(GAS_WORDS) && text.any_stem(GAS_SIGNS)) || text.any_phrase(GAS_PHRASES)
 }
 
-/// INT-002: spark plugs and smoke equipment names alone do not signal electrical damage.
+/// INT-002: spark plugs, smoke equipment names, stove burners and the verb "tomar" alone do not
+/// signal electrical damage (D-982, D-7632).
 fn electrical(text: &Folded) -> bool {
     let wiring = Folded::new(&text.without_equipment(NOT_ELECTRIC));
+    let wiring = Folded::new(&wiring.without(BURNERS_ES));
     let damaged = wiring.any_word(BURNING) || wiring.smoke_or(ELECTRIC_STEMS);
-    wiring.any_stem(ELECTRIC_PARTS) && damaged
+    let verb = |w: &str| NOT_OUTLET_STEMS.iter().any(|s| w.starts_with(s));
+    let part = |w: &str| ELECTRIC_PARTS.iter().any(|s| w.starts_with(s)) && !verb(w);
+    damaged && wiring.words().any(part)
 }
 
 /// A home alarm or detector going off, or loud with no chirp or beep (INT-002, INT-037, D-982).

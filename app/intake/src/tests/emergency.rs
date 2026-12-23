@@ -193,8 +193,41 @@ fn td_int_01_no_false_matches() {
         "spark plugs and shock absorbers",
         "car alarms going off",
         "internet lines down",
+        "El quemador de la estufa no prende, revisen el cable",
+        "cambiar los quemadores y un interruptor",
+        "Install a sparkling new outlet",
+        "I want the switch plates sparkling clean",
+        "Cuanto tiempo toma arreglar el quemador?",
+        "¿Cuánto tiempo toma cambiar un foco quemado?",
+        "el foco está quemado, puedo tomar una foto",
+        "planta de tomate quemada por el sol",
     ] {
         assert_eq!(check(words, false), Check::Clear, "{words}");
+    }
+}
+
+/// INT-002, D-7632 (L-1653, L-1655): a burner, "sparkling new" and the verb "tomar" never hide a
+/// sparking, smoking or burning part said beside them, and a scorch mark still counts.
+#[test]
+fn td_int_01_words_near_an_electric_stem_hide_no_hazard() {
+    for words in [
+        "el quemador echa chispas por el cable",
+        "el quemador funciona pero el cable se quema",
+        "el enchufe tiene marcas de quemaduras",
+        "la toma echa chispas",
+        "las tomas están quemadas",
+        "el tomacorriente se está quemando",
+        "¿cuánto tiempo toma venir? la toma echa chispas",
+        "my outlet is sparkling",
+        "the new outlet sparks",
+        "sparkling new outlet is sparking",
+        "the outlet is sparkling. New smell too",
+    ] {
+        assert_eq!(
+            check(words, false),
+            Check::Match(Hazard::Electrical),
+            "{words}"
+        );
     }
 }
 
