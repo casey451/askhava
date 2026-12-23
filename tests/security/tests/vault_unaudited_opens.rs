@@ -27,13 +27,21 @@ const NOT_READS: [(&str, &str); 4] = [
 /// The openers of an email or a stated name.
 const NAMED: [&str; 2] = ["open_email", "open_stated"];
 /// The openers beneath and beside them.
-const INNER: [&str; 4] = [".open(", "open_at(", "open_row(", "open_business("];
+const INNER: [&str; 5] = [
+    ".open(",
+    "open_at(",
+    "open_row(",
+    "open_business(",
+    "open_as_row(",
+];
 /// Every caller of [`INNER`]: the wrappers in `vault.rs`, and functions whose own read or rotation
 /// writes the audit row.
-const INNER_CALLERS: [(&str, &str); 10] = [
+const INNER_CALLERS: [(&str, &str); 12] = [
     ("business_contacts.rs", "open_one"),
     ("business_contacts.rs", "reseal"),
     ("photos.rs", "open_as_row"),
+    ("photos.rs", "open_link"),
+    ("photos.rs", "reseal_photo"),
     ("vault.rs", "open"),
     ("vault.rs", "open_business"),
     ("vault.rs", "open_email"),
