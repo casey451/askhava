@@ -1,4 +1,4 @@
-//! Every plaintext read of a contact: its grant, its audit row and the hourly read-rate check.
+//! The audited plaintext reads of a contact: the grant, the audit rows and the hourly read-rate check.
 //!
 //! [`read_audited`] writes one `ops.audit_log` row per field in the read's own transaction; an
 //! unregistered reader is refused and raises an alert.

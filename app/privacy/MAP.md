@@ -29,6 +29,6 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/update_email.rs`: The homeowner's update address, from her quote page or the web chat.
 - `src/vault.rs`: The contact vault: the keys, sealing and opening, and storing a contact.
 - `src/vault/index.rs`: The blind index of homeowner phones: storing and finding a digest, and the index key versions.
-- `src/vault/reads.rs`: Every plaintext read of a contact: its grant, its audit row and the hourly read-rate check.
+- `src/vault/reads.rs`: The audited plaintext reads of a contact: the grant, the audit rows and the hourly read-rate check.
 - `src/vault/rotation.rs`: Key rotation: moves sealed rows and digests to the active key versions, one batch at a time.
 - `src/tests/`: in-crate tests (12 files).
