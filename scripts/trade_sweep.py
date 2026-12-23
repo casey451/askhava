@@ -52,6 +52,7 @@ RULE = re.compile(
     r"\s*&\[(.*?)\],\s*(?:&\[(.*?)\],\s*)?(?:true|false),?\s*\)",
     re.DOTALL,
 )
+CLAUSE_MARKS = r"[,.;:!?\u00a1\u00bf\n]"  # reply_words::CLAUSE_MARKS
 ACCENTS = str.maketrans("áéíóúüñ", "aeiouun", "'\u2019")
 
 
@@ -104,6 +105,10 @@ class Keywords:
         if reach is None:
             raise ValueError(f"no NEAR_WORDS in {RULES}")
         self.reach = int(reach[1])
+        panels = re.search(r"const OTHER_PANELS: &\[&str\] = &\[(.*?)\];", matching)
+        if panels is None:
+            raise ValueError(f"no OTHER_PANELS in {RULES}")
+        self.other_panels = re.compile(rf"(?<= )({'|'.join(re.findall(r'\w+', panels[1]))}) panel(?= )")
         self.rules = [self._rule(found, names) for found in RULE.finditer(table)]
         phrases = [(phrase, rule) for rule in self.rules for phrase in rule.words]
         self.phrases = sorted(phrases, key=lambda p: (-len(p[0].encode()), not p[1].near))
@@ -139,7 +144,10 @@ class Keywords:
 
     def trades(self, text: str) -> list[str]:
         """The trades `text` names, first-named first."""
-        original = working = f" {fold(text)} "
+        original = f" {fold(text)} "
+        clauses = (f" {fold(clause)} " for clause in re.split(CLAUSE_MARKS, text) if fold(clause))
+        blanked = "".join(self.other_panels.sub(r"\1      ", clause)[1:] for clause in clauses)
+        working = f" {blanked}" if blanked else original
         hits: dict[int, tuple[int, str]] = {}
         for phrase, rule in self.phrases:
             working, at = self._take(working, original, phrase, rule.near)

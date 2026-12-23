@@ -1,11 +1,12 @@
 //! How her reply to the numbered trade question reads: the option it names, or the ones it refuses.
 //! Requirements: INT-012, INT-013, INT-015. Decisions: D-103, D-7602, D-7609.
 //!
-//! An option is named by its number alone, a non-generic word of its label or a keyword phrase of its
-//! trade. Three ways of refusing one are read, each inside its own clause: a negation right before it
-//! ("not plumbing", "no es plomeria"), a denial ("I don't think it's plumbing", any naming), and a
-//! wish ("I don't want a plumber", "no quiero plomero"). A wish counts only against a trade's own
-//! name: "I don't want a leak" still tells of a leak. "I don't know, plumbing I guess" refuses nothing.
+//! An option is named by its number, unless the words name only another one, or by a non-generic word
+//! of its label or a keyword phrase of its trade. Three ways of refusing one are read, each inside
+//! its own clause: a negation right before it ("not plumbing", "no es plomeria"), a denial ("I don't
+//! think it's plumbing", any naming), and a wish ("I don't want a plumber", "no quiero plomero"). A
+//! wish counts only against a trade's own name: "I don't want a leak" still tells of a leak. "I don't
+//! know, plumbing I guess" refuses nothing.
 //! "Which fits best?" (`matching::Candidates::fit_step`) reads its replies without any of this.
 
 use crate::matching::{TradeAnswer, lone_number, names_trade, not_sure, rule_hits};
@@ -198,14 +199,17 @@ pub(crate) fn read(options: &[String], reply: &str) -> TradeAnswer {
     let said = said(reply);
     let words: Vec<&str> = said.iter().map(|s| s.word.as_str()).collect();
     let folded = words.join(" ");
+    let named = |o: &&String| namings(&words, o).iter().any(|n| !refuses(&said, *n));
+    let hits: Vec<&String> = options.iter().filter(named).collect();
     if let Some(trade) = lone_number(&folded, options) {
+        // "2 plumbing", where 2 is another option, chooses neither (L-1748, D-7632).
+        let other = !hits.is_empty() && !hits.contains(&trade);
         return match number(&words) {
             Some(naming) if refuses(&said, naming) => TradeAnswer::Unusable,
+            _ if other => TradeAnswer::Unusable,
             _ => TradeAnswer::Trade(trade.clone()),
         };
     }
-    let named = |o: &&String| namings(&words, o).iter().any(|n| !refuses(&said, *n));
-    let hits: Vec<&String> = options.iter().filter(named).collect();
     match hits.as_slice() {
         [one] => TradeAnswer::Trade((*one).clone()),
         [] if not_sure(&folded) => TradeAnswer::NotSure,

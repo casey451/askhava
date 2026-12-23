@@ -7,16 +7,17 @@
 //! pool number at most [`PIN_DRAWS`] times; the partial unique index on (number, PIN) of open
 //! lines backs it. The line ID never gives the PIN: [`stored_pin`] reads the stored column.
 //!
-//! [`voice_turn`] answers one turn of an incoming call. Wrong tries are counted in
-//! `calls.pin_try` per calling number (an HMAC-SHA256 digest under `ID_SECRET` with the label
-//! [`PIN_TRY_LABEL`], never the number, PRIV-002, PRIV-024), pool number and Arizona day, by one
-//! atomic upsert that never passes [`TRIES_PER_DAY`], so concurrent wrong tries cannot pass 6 a
-//! day. Each try of a call is recorded by (CallSid, try number) with the count it was judged on,
-//! so a repeated Twilio callback answers the same step and counts nothing (SEC-017). On a connect
-//! the homeowner's phone is read for the bridge and the call's start is stored once per parent
-//! CallSid in `calls.call_start` (D-1836). T271 (D-3118): [`voice_turn_reporting`] and
-//! [`voice_confirm_reporting`] name the dialed leg's status-callback URL in the dial;
-//! [`dialed_line`] finds the line of a dialed leg whose start was lost.
+//! [`voice_turn`] answers one turn of an incoming call. Wrong tries are counted in `calls.pin_try`
+//! per calling number (an HMAC-SHA256 digest under `ID_SECRET` with the label [`PIN_TRY_LABEL`],
+//! never the number, PRIV-002, PRIV-024), pool number and Arizona day. A try is compared, counted
+//! and, at the limit, alerted in one transaction under an advisory lock on those three, so calls
+//! at once never compare more than 6 wrong PINs a day (D-7639). Each try of a call is recorded by
+//! (CallSid, try number) with the count it was judged on, so a repeated Twilio callback answers
+//! the same step and counts nothing (SEC-017). On a connect the homeowner's phone is read for the
+//! bridge and the call's start is stored once per parent CallSid in `calls.call_start` (D-1836).
+//! T271 (D-3118): [`voice_turn_reporting`] and [`voice_confirm_reporting`] name the dialed leg's
+//! status-callback URL in the dial; [`dialed_line`] finds the line of a dialed leg whose start was
+//! lost.
 //!
 //! The line a read-back names is bound to its try: `calls.pin_call.readback_line` is written by
 //! the insert that records the try, Twilio's resend of that turn reads the stored line back, never
@@ -52,7 +53,7 @@ use crate::handlers::{DIALED_STATUS_PATH, dial_twiml};
 use crate::models::{self, CallsError, TryKey};
 use crate::routing::{
     Attestation, CallTurn, IncomingCall, JobPin, Party, READBACK_AFTER, RoutedLine, Step,
-    TRIES_PER_DAY, lines_on, party_of, pin_alert, route_rule,
+    TRIES_PER_CALL, TRIES_PER_DAY, lines_on, party_of, pin_alert, route_rule,
 };
 
 /// How many PINs one assignment draws before it gives up (CALL-003, D-1755).
@@ -283,40 +284,23 @@ pub async fn voice_turn_reporting(
     if let (Some(line), false) = (started, required) {
         return connect(db, vault, (keys, status_url), (party, v), line, now).await;
     }
-    let judged = judged_count(db, keys, (party, v), started, now).await?;
-    if let Some(line) = judged.bound {
+    let (step, bound) = judge(db, keys, (party, v), started, now).await?;
+    if let Some(line) = bound {
         return read_back_bound(db, vault, (party, v), line).await;
-    }
-    let turn = CallTurn {
-        attestation: v.attestation,
-        tries_call: v.try_no.saturating_sub(1),
-        tries_today: judged.before,
-        entered: v.entered,
-    };
-    let (step, first) = step_for(db, (party, v.call.pool_number), (turn, required)).await?;
-    if step == Step::HangUp && judged.fresh {
-        pin_alert(db, first).await?;
     }
     reply(db, vault, (keys, status_url), (party, v), step, now).await
 }
 
-/// How one turn was judged (SEC-017, CALL-025, CALL-005, D-2201).
-struct Judged {
-    /// The day's wrong-try count the turn is judged on.
-    before: u8,
-    /// Whether this is a new turn (alerts only then), not a repeated callback.
-    fresh: bool,
-    /// The line this try read back, as stored with the try (`calls.pin_call.readback_line`).
-    bound: Option<Uuid>,
-}
+/// How a turn was judged: its step, and the line its try read back, as stored with the try
+/// (`calls.pin_call.readback_line`; SEC-017, CALL-005, D-2201).
+type Judged = (Step, Option<Uuid>);
 
-/// The day's count this turn is judged on, whether it is a new turn, and the line its read-back
-/// named: the recorded count and line for a repeated (CallSid, try); else today's count, and for a
-/// wrong PIN the count before this try after counting it once, with the read-back line chosen
-/// before the row is written stored in that same row (SEC-017, CALL-025, CALL-005, D-2201). A
-/// signed Try (`try_no >= 1`) is PIN-required: missing digits are counted once too, and a call
-/// already started on line `started` reads back no other line (D-6295, D-6343).
-async fn judged_count(
+/// Judges one turn, committed before it returns, so no vault read or dial runs inside (CALL-025,
+/// D-7639). A signed Try (`try_no >= 1`) reads the day's count, compares its PIN, counts a wrong
+/// one and raises the abuse alert in one transaction under the caller's day lock: calls at once
+/// are judged one after another, so no more than [`TRIES_PER_DAY`] wrong PINs are ever compared,
+/// and a try is never kept without the alert it owes. Any other turn only reads the count.
+async fn judge(
     db: &mut PgConnection,
     keys: &VoiceKeys<'_>,
     (party, v): (Party, &VoiceCall<'_>),
@@ -330,72 +314,90 @@ async fn judged_count(
         number: v.call.pool_number,
         day: arizona_day(now),
     };
+    if v.try_no == 0 {
+        let today = models::tries_today(db, &key).await?;
+        let lines = lines_on(db, v.call.pool_number).await?;
+        let step = step_of((party, v), today, &lines);
+        if step == Step::HangUp {
+            pin_alert(db, first_line(&lines)).await?;
+        }
+        return Ok((step, None));
+    }
+    let mut tx = db.begin().await.map_err(|_| CallsError::Database)?;
+    models::lock_tries(&mut tx, &key).await?;
+    let judged = judge_try(&mut tx, &key, (party, v), started).await?;
+    tx.commit().await.map_err(|_| CallsError::Database)?;
+    Ok(judged)
+}
+
+/// [`judge`] for a signed Try, under the caller's day lock in `tx`. A wrong PIN, missing digits
+/// included, is recorded for (CallSid, try) with the count before it and the line it reads back,
+/// then counted once, and a hang-up raises its alert (SEC-017, CALL-025, CALL-005, D-2201,
+/// D-6295). A call already started on line `started` reads back no other line (D-6343). A try
+/// already recorded is judged again on its stored count and line: nothing is counted or alerted.
+/// Where a wrong PIN would hang up ([`last_chance`]) the alert is written before the PIN is
+/// compared, in a savepoint a right PIN rolls back: an alert that cannot be written fails right
+/// and wrong PINs alike, so no uncounted guess learns anything (D-7639).
+async fn judge_try(
+    tx: &mut PgConnection,
+    key: &TryKey<'_>,
+    (party, v): (Party, &VoiceCall<'_>),
+    started: Option<Uuid>,
+) -> Result<Judged, CallsError> {
     let id = (v.call_sid, i16::from(v.try_no));
-    let required = v.try_no >= 1;
-    if required && let Some(before) = models::call_try(db, id).await? {
-        let bound = readback_line(db, id).await?;
-        return Ok(judged(before, false, bound));
+    if let Some(before) = models::call_try(tx, id).await? {
+        return judge_again(tx, (party, v), before).await;
     }
-    let today = count(models::tries_today(db, &key).await?);
-    let fresh = Judged {
-        before: today,
-        fresh: true,
-        bound: None,
-    };
-    if !required {
-        return Ok(fresh);
+    let today = models::tries_today(tx, key).await?;
+    let lines = lines_on(tx, v.call.pool_number).await?;
+    let mut alerted = tx.begin().await.map_err(|_| CallsError::Database)?;
+    if last_chance(v.try_no, today) {
+        pin_alert(&mut alerted, first_line(&lines)).await?;
     }
-    let turn = CallTurn {
-        attestation: v.attestation,
-        tries_call: v.try_no.saturating_sub(1),
-        tries_today: today,
-        entered: v.entered,
+    let step = step_of((party, v), today, &lines);
+    let kept = if step == Step::HangUp {
+        alerted.commit().await
+    } else {
+        alerted.rollback().await
     };
-    let (step, _) = step_for(db, (party, v.call.pool_number), (turn, true)).await?;
+    kept.map_err(|_| CallsError::Database)?;
     let line = match step {
-        Step::Connect(_) | Step::Refuse | Step::AskPin => return Ok(fresh),
+        Step::Connect(_) | Step::Refuse | Step::AskPin => return Ok((step, None)),
         Step::ReadBack(line) => Some(line).filter(|l| started.is_none_or(|s| s == *l)),
         Step::WrongPin | Step::HangUp => None,
     };
-    count_once(db, &key, id, line).await
-}
-
-/// A [`Judged`] from a stored count.
-fn judged(before: i16, fresh: bool, bound: Option<Uuid>) -> Judged {
-    Judged {
-        before: count(before),
-        fresh,
-        bound,
-    }
-}
-
-/// Counts one wrong try and records it for (CallSid, try) in one transaction, with `line` when the
-/// try reads that line back and the count still allows the read-back (the confirm's own test,
-/// CALL-005, D-2201); a try already recorded rolls the count back and returns the recorded count
-/// and line (SEC-017).
-async fn count_once(
-    db: &mut PgConnection,
-    key: &TryKey<'_>,
-    id: (&str, i16),
-    line: Option<Uuid>,
-) -> Result<Judged, CallsError> {
-    let cap = i16::from(TRIES_PER_DAY);
-    let mut tx = db.begin().await.map_err(|_| CallsError::Database)?;
-    let after = models::count_try(&mut tx, key, cap).await?;
-    let before = after.map_or(cap, |n| n - 1);
-    let line = line.filter(|_| after.is_some_and(|n| n < cap));
     let recorded = match line {
-        Some(l) => record_readback_try(&mut tx, id, before, l).await?,
-        None => models::record_call_try(&mut tx, id, before).await?,
+        Some(l) => record_readback_try(tx, id, today, l).await?,
+        None => models::record_call_try(tx, id, today).await?,
     };
-    if recorded {
-        tx.commit().await.map_err(|_| CallsError::Database)?;
-        return Ok(judged(before, true, line));
+    if !recorded {
+        // The same try was recorded meanwhile under another day's lock (Arizona midnight).
+        let before = models::call_try(tx, id).await?;
+        return judge_again(tx, (party, v), before.ok_or(CallsError::Database)?).await;
     }
-    tx.rollback().await.map_err(|_| CallsError::Database)?;
-    let stored = models::call_try(db, id).await?.unwrap_or(cap);
-    let bound = readback_line(db, id).await?;
-    Ok(judged(stored, false, bound))
+    let counted = models::count_try(tx, key, i16::from(TRIES_PER_DAY)).await?;
+    counted.ok_or(CallsError::Database)?;
+    Ok((step, line))
+}
+
+/// Whether a wrong PIN at try `try_no`, after `today` wrong tries that day, hangs up and owes the
+/// alert (CALL-025): the call's third try or the day's sixth. A day already used up is refused
+/// with nothing compared.
+fn last_chance(try_no: u8, today: i16) -> bool {
+    let day = count(today);
+    day < TRIES_PER_DAY && (try_no >= TRIES_PER_CALL || day + 1 >= TRIES_PER_DAY)
+}
+
+/// A repeated callback of a recorded try: the step of the count `before` it was judged on, and
+/// the line it read back (SEC-017, CALL-005, D-2201).
+async fn judge_again(
+    tx: &mut PgConnection,
+    turn: (Party, &VoiceCall<'_>),
+    before: i16,
+) -> Result<Judged, CallsError> {
+    let bound = readback_line(tx, (turn.1.call_sid, i16::from(turn.1.try_no))).await?;
+    let lines = lines_on(tx, turn.1.call.pool_number).await?;
+    Ok((step_of(turn, before, &lines), bound))
 }
 
 /// Records read-back try `try_no` of call `sid`, judged on `before`, with the line read back, in
@@ -498,18 +500,27 @@ fn count(n: i16) -> u8 {
     u8::try_from(n.clamp(0, i16::from(TRIES_PER_DAY))).unwrap_or(TRIES_PER_DAY)
 }
 
-/// The routing step for `turn` on the stored PINs (`required`: a signed Try, D-6295), reading
-/// nothing from the vault, with the number's first open line (the hang-up alert's subject).
-async fn step_for(
-    db: &mut PgConnection,
-    (party, number): (Party, &str),
-    (turn, required): (CallTurn, bool),
-) -> Result<(Step, Option<Uuid>), CallsError> {
-    let stored = lines_on(db, number).await?;
+/// The routing step for turn `v` on the number's open `stored` lines and their PINs and the day's
+/// count `today` (a signed Try is PIN-required, D-6295).
+fn step_of(
+    (party, v): (Party, &VoiceCall<'_>),
+    today: i16,
+    stored: &[(RoutedLine, Option<JobPin>)],
+) -> Step {
+    let turn = CallTurn {
+        attestation: v.attestation,
+        tries_call: v.try_no.saturating_sub(1),
+        tries_today: count(today),
+        entered: v.entered,
+    };
     let lines: Vec<_> = stored.iter().map(|(l, _)| *l).collect();
     let pin_of = |l: &RoutedLine| stored.iter().find(|(s, _)| s.line == l.line)?.1;
-    let step = route_rule(party, &lines, (turn, required), pin_of);
-    Ok((step, lines.first().map(|l| l.line)))
+    route_rule(party, &lines, (turn, v.try_no >= 1), pin_of)
+}
+
+/// The number's first open line, the hang-up alert's subject.
+fn first_line(stored: &[(RoutedLine, Option<JobPin>)]) -> Option<Uuid> {
+    stored.first().map(|(l, _)| l.line)
 }
 
 /// The webhook's reply for `step`; a connect dials (CALL-002, D-1836). A read-back reaches here
