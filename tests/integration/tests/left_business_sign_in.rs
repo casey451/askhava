@@ -245,7 +245,7 @@ async fn ask(w: &World, address: &str, n: u8) -> Option<String> {
     let (status, page) = Browser::at(n).press(&w.app, "/b/sign-in", &form).await;
     assert_eq!(status, 200);
     assert!(page.contains("Check your email"), "the same reply always");
-    let sent = w.mail.sent();
+    let sent = settled(|| w.mail.sent(), |s| s.len() > before).await;
     let (to, text) = sent.get(before)?;
     assert!(to == address, "the link goes to the address asked for");
     let token = text.split("/b/sign-in/").nth(1).expect("a link");
@@ -413,7 +413,7 @@ async fn c06_mailbox_discovery_excludes_left_business(pool: PgPool) {
 async fn c06_left_only_mailbox_gets_no_link(pool: PgPool) {
     let w = world(&pool).await;
     let _ended = depart(&w).await;
-    assert!(ask(&w, ADDRESS, 1).await.is_none());
+    assert_eq!(ask_now(&w, ADDRESS, 1).await, 0);
     assert_eq!(w.mail.sent().len(), 0);
     let n: i64 =
         sqlx::query_scalar("SELECT count(*) FROM portals.login_link WHERE business_id = $1")
@@ -698,7 +698,7 @@ async fn c06_notice_post_shared_mailbox_links_staying_business_only(pool: PgPool
     let _ended = depart(&w).await;
     let before = links(&pool, w.owner.business).await;
     notice_press(&w).await;
-    assert_eq!(w.mail.sent().len(), 1);
+    assert_eq!(emails(&w, 1).await, 1);
     assert_eq!(links(&pool, stay).await, 1);
     assert_eq!(links(&pool, w.owner.business).await, before);
 }
@@ -733,3 +733,22 @@ async fn c06_final_admission_waits_on_the_status_change_alone(pool: PgPool) {
     assert_eq!(member_sessions(&pool, w.owner.member).await, 0);
     assert_eq!(sessions(&pool, w.owner.business).await, 0);
 }
+
+/// Asks as [`ask`] does where no email is due, without waiting for one; how many had gone to anyone
+/// by the reply.
+async fn ask_now(w: &World, address: &str, n: u8) -> usize {
+    let before = w.mail.sent().len();
+    let form = format!("&email={address}");
+    let (_, page) = Browser::at(n).press(&w.app, "/b/sign-in", &form).await;
+    assert!(page.contains("Check your email"), "the same reply always");
+    w.mail.sent().len() - before
+}
+
+/// How many emails have gone, once at least `due` have (D-7608).
+async fn emails(w: &World, due: usize) -> usize {
+    settled(|| w.mail.sent().len(), |n| *n >= due).await
+}
+
+#[path = "../../../app/server/tests/support/settled.rs"]
+mod settled;
+use settled::settled;
