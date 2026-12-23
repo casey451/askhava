@@ -739,7 +739,8 @@ async fn c06_final_admission_waits_on_the_status_change_alone(pool: PgPool) {
 async fn ask_now(w: &World, address: &str, n: u8) -> usize {
     let before = w.mail.sent().len();
     let form = format!("&email={address}");
-    let (_, page) = Browser::at(n).press(&w.app, "/b/sign-in", &form).await;
+    let (status, page) = Browser::at(n).press(&w.app, "/b/sign-in", &form).await;
+    assert_eq!(status, 200);
     assert!(page.contains("Check your email"), "the same reply always");
     w.mail.sent().len() - before
 }
