@@ -241,13 +241,39 @@ const WHO_PHRASES: &[&str] = &[
     "es un robot",
 ];
 
-/// Whether a reply asks who this is or whether it is a person (CON-027).
+/// The [`WHO_PHRASES`] that may go on about something else ("is this real estate covered", L-1878).
+const OPEN_PHRASES: &[&str] = &[
+    "who is this",
+    "whos this",
+    "who are you",
+    "is this real",
+    "are you real",
+    "quien es",
+    "quien habla",
+    "es una persona",
+];
+/// The next words that keep an [`OPEN_PHRASES`] question about who is texting (L-1878, D-7632).
+#[rustfmt::skip]
+const WHO_TAILS: &[&str] = &[
+    "please", "and", "or", "again", "really", "exactly", "texting", "messaging", "contacting",
+    "from", "with", "guys", "people", "company", "number", "i", "im", "my", "usted", "ustedes",
+    "este", "esto", "ahi", "por", "y", "o", "real", "de", "que", "me",
+];
+
+/// Whether a reply asks who this is or whether it is a person (CON-027). An [`OPEN_PHRASES`] phrase
+/// counts only at the end of its clause or before one of [`WHO_TAILS`] (L-1878, D-7632).
 #[must_use]
 pub fn asks_who(words: &str) -> bool {
-    let folded = format!(" {} ", fold(words));
+    let owned = reply_words::fold_words(words);
+    let all: Vec<&str> = owned.iter().map(String::as_str).collect();
+    let about_us = |p: &str, at: usize| {
+        let next = all.get(at + p.split(' ').count());
+        !OPEN_PHRASES.contains(&p)
+            || next.is_none_or(|w| *w == reply_words::CLAUSE || WHO_TAILS.contains(w))
+    };
     WHO_PHRASES
         .iter()
-        .any(|p| folded.contains(&format!(" {p} ")))
+        .any(|p| reply_words::starts_of(&all, p).any(|at| about_us(p, at)))
 }
 
 /// Lower case, Spanish accents folded, apostrophes dropped, every other non-letter a space, and
