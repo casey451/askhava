@@ -6,8 +6,8 @@ This is the short path for a person, or an agent working outside the build runne
 2. **Find the code.** Run `rg -n 'FEE-001' app tests`. Searching by ID beats searching by a number or a common word, which finds years of history. The module's `MAP.md` lists its files, and its `CLAUDE.md` lists what must never break.
 3. **Look for a recipe.** Run `grep -n '(change)' app/<module>/NOTES.md`.
 4. **Branch from the latest `main`** as `claude/<short-name>`. The checks run on that prefix. `claude/task/` is only for the build runner.
-5. **Change the code and its test together.** Use fake data only. Never weaken a test to make it pass.
-6. **Check it.** Run `make test MODULE=payments` as you go, then `make check` before you push.
+5. **Change the code and its test together.** Use fake data only. Never weaken a test to make it pass. (The rule about tests you don't own is for numbered build tasks.)
+6. **Check it.** Run `make test MODULE=payments` as you go, then `make check` before you push. With no PostgreSQL or Rust, run `bash scripts/prehandin.sh --quick --base origin/main` and `python3 -m pytest tests/docs -q`, and say in the pull request what did not run.
 7. **Open a small pull request** that says what changed, why, and what you ran.
 
 ## What needs more care
