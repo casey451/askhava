@@ -33,7 +33,7 @@ try_from server/src/business_guarded_changes.rs Posted | return Err(format!("unk
 const CLASSIFIED: &str = "
 provider-webhook payments/src/routes.rs receive checked
 provider-webhook payments/src/release_proof.rs from_webhook
-provider-webhook messaging/src/email.rs parse_event
+provider-webhook messaging/src/email/webhooks.rs parse_event
 provider-webhook privacy/src/reader.rs read_inbound_email
 provider-webhook adapters/src/signatures.rs json_id form_pairs
 provider-webhook server/src/call_status.rs status

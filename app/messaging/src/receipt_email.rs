@@ -93,7 +93,7 @@ struct ReceiptView<'a> {
 }
 
 /// The receipt's words in `language`: subject (opening with the brand's short name, D-1932), tax
-/// line, one-charge line and link label (FEE-031); the footer is `email.rs`'s business footer
+/// line, one-charge line and link label (FEE-031); the footer is `email/wording.rs`'s business footer
 /// (SEC-028). Spanish is a draft (TXT-003).
 fn words(language: Language, job: i64) -> (String, [&'static str; 3]) {
     let short = short_name(language);

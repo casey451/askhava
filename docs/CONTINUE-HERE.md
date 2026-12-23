@@ -37,11 +37,11 @@ Casey has one session merging pull requests, one fixing the reported bugs, and o
 |---|---|---|
 | Bug fixes | `app/`, `tests/`, `migrations/`, `.sqlx/`, and the notes and decisions those need | Root documents, `dev/` |
 | Merging | Combining and merging reviewed pull requests | New edits of its own |
-| Clean-up | Root documents, `dev/`, this file | Everything under `app/` and `tests/`, `docs/decisions.md`, `docs/architecture.md`, locked files, until the bug-fix pull requests are merged |
+| Clean-up | Root documents, `dev/`, this file | Any file another lane has claimed or an open pull request touches |
 
-The rename (section 5) is done. The clean-up lane starts moving code only when no bug-fix pull request is open. It then takes one module at a time, in pull requests that move code and change nothing else.
+The rename (section 5) is done. The clean-up lane splits long files one at a time (D-7616), in pull requests that move code and change nothing else. It claims each file on issue #2213 for 24 hours and skips any file an open pull request touches. A bug fix that needs the file first wins.
 
-**Two rules for every lane (D-7613).** No code file may pass 800 lines, and the 68 files already longer may not pass their ceiling in `scripts/check_file_size.py`: put new code in a new module. A new migration takes the next free number below 0281, because queued tasks hold 0281 to 0292.
+**Two rules for every lane (D-7613).** No code file may pass 800 lines, and the files listed in `CEILINGS` in `scripts/check_file_size.py` may not pass the length given there: put new code in a new module. A new migration takes the next free number below 0281, because queued tasks hold 0281 to 0292.
 
 ## 4. Held items to pick up on resume
 
