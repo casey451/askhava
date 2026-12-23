@@ -193,8 +193,8 @@ async fn choose(pool: &PgPool, b: &Browser, token: &LinkToken, form: &str) -> St
     post(pool, b, (UPDATES_ROUTE, token), form).await
 }
 
-/// D-7605: posts a different address over a stored one: the answer is a redirect to her page under
-/// a new link, whose token this returns.
+/// D-7605, D-7610: posts a different address, or "text only", over an unconfirmed one: the answer is
+/// a redirect to her page under a new link, whose token this returns.
 async fn correct(pool: &PgPool, b: &Browser, token: &LinkToken, form: &str) -> LinkToken {
     let request = Request::post(UPDATES_ROUTE.replace("{token}", token.as_str()))
         .header(header::HOST, HOST)
@@ -365,7 +365,8 @@ async fn td_txt_38_text_only_and_the_bounce_note(pool: PgPool) {
     let (token, contact) = open_job(&pool, 0x7294).await;
     let b = browser(&pool, &token, true).await;
     choose(&pool, &b, &token, "choice=both&email=pat%40mail.test").await;
-    let page = choose(&pool, &b, &token, "choice=text").await;
+    let token = correct(&pool, &b, &token, "choice=text").await;
+    let page = get(&pool, &b, &format!("/q/{}", token.as_str())).await;
     assert_eq!(channel(&pool, contact).await, UpdateChannel::Text);
     assert!(
         page.contains("Get updates by email instead</button>"),

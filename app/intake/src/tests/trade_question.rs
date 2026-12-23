@@ -16,6 +16,10 @@ fn question(options: &[&str], fallback: &str) -> TradeQuestion {
     }
 }
 
+fn owned(trades: &[&str]) -> Vec<String> {
+    trades.iter().map(|t| (*t).to_owned()).collect()
+}
+
 fn hvac_or_handyman() -> TradeQuestion {
     question(&["hvac_repair", "handyman"], "hvac_repair")
 }
@@ -248,4 +252,158 @@ fn td_int_22_a_refused_option_is_not_chosen() {
         );
     }
     assert_eq!(ask.read("not sure"), TradeAnswer::NotSure);
+}
+
+/// TD-INT-22 (INT-012, D-7609): the options a reply only refuses; one it also names plainly, or a
+/// reply that names none, refuses nothing.
+#[test]
+fn td_int_22_the_options_a_reply_refuses() {
+    let q = question(&["roof_repair", "plumbing_repair"], "plumbing_repair");
+    let (roof, plumbing) = ("roof_repair", "plumbing_repair");
+    for (words, refused) in [
+        ("not plumbing", &[plumbing][..]),
+        ("not 2", &[plumbing]),
+        ("not roofing, it isn't the roof", &[roof]),
+        ("not plumbing, not the roof", &[roof, plumbing]),
+        ("not plumbing, the plumbing one", &[]),
+        ("no, plumbing", &[]),
+        ("neither", &[]),
+        ("both", &[]),
+        ("2", &[]),
+    ] {
+        assert_eq!(q.refused(words), refused, "{words}");
+    }
+    assert_eq!(q.read("no, plumbing"), trade(plumbing));
+}
+
+/// TD-INT-22 (INT-015, INT-012, D-7609): the fallback stands unless she refused it; then the first
+/// offered trade she did not refuse; with every one refused, the fallback.
+#[test]
+fn td_int_22_a_refused_fallback_gives_way() {
+    let (a, k, k1, k2) = ("roof_repair", "plumbing_repair", "electrical", "handyman");
+    let two = question(&[a, k], k);
+    let three = question(&[a, k1, k2], a);
+    for (q, refused, applied) in [
+        (&two, &[][..], k),
+        (&two, &[k], a),
+        (&two, &[a], k),
+        (&two, &[a, k], k),
+        (&three, &[a], k1),
+        (&three, &[a, k1], k2),
+        (&three, &[k1], a),
+        (&three, &[k2], a),
+        (&three, &[k1, a, k2], a),
+    ] {
+        assert_eq!(
+            q.fallback_without(&owned(refused), None),
+            applied,
+            "{refused:?}"
+        );
+    }
+}
+
+/// TD-INT-22 (INT-013, INT-015, D-7614): a trade the AI is only fairly sure of comes after the trades
+/// her words named, once, and the first of those is the fallback.
+#[test]
+fn td_int_22_a_fairly_sure_trade_is_offered_last() {
+    let (a, k1, k2) = ("roof_repair", "plumbing_repair", "electrical");
+    for (ai, keywords, options) in [
+        (a, &[k1][..], &[k1, a][..]),
+        (a, &[k1, k2], &[k1, k2, a]),
+        (k2, &[k1, k2], &[k1, k2]),
+    ] {
+        let q = TradeQuestion::offering_unsure(ai, keywords);
+        assert_eq!((q.options, q.fallback.as_str()), (owned(options), k1));
+    }
+}
+
+/// TD-INT-22 (INT-015, D-7609, D-7614): a refusal never lands on the trade only the AI read, unsure.
+#[test]
+fn td_int_22_a_fairly_sure_trade_is_never_applied_for_her() {
+    let (a, k1, k2) = ("roof_repair", "plumbing_repair", "electrical");
+    for (keywords, refused, applied) in [
+        (&[k1][..], &[k1][..], k1),
+        (&[k1, k2], &[k1], k2),
+        (&[k1, k2], &[k1, k2], k1),
+        (&[k1, k2], &[a], k1),
+    ] {
+        let q = TradeQuestion::offering_unsure(a, keywords);
+        let got = q.fallback_without(&owned(refused), Some(a));
+        assert_eq!(got, applied, "{keywords:?} refused {refused:?}");
+    }
+}
+
+/// The options roof repair and plumbing, plumbing the fallback, and what `reply` refuses and reads as.
+fn heard(reply: &str) -> (Vec<String>, TradeAnswer) {
+    let q = question(&["roof_repair", "plumbing_repair"], "plumbing_repair");
+    (q.refused(reply), q.read(reply))
+}
+
+/// TD-INT-22 (INT-012, INT-015, D-7609): the ways a homeowner turns an option down, in both languages.
+#[test]
+fn td_int_22_refusals_in_both_languages() {
+    let (roof, plumbing) = ("roof_repair", "plumbing_repair");
+    for (reply, refused) in [
+        ("I don't want a plumber", plumbing),
+        ("I do not need a plumber", plumbing),
+        ("i dont really need any plumbing", plumbing),
+        ("we're not looking for a plumber", plumbing),
+        ("no need for a plumber", plumbing),
+        ("I don't think it's plumbing", plumbing),
+        ("I don't think it's a leak", plumbing),
+        ("I don't want 2", plumbing),
+        ("not roofing", roof),
+        ("I don't need a roofer", roof),
+        ("no es plomería", plumbing),
+        ("No es de plomería.", plumbing),
+        ("no quiero plomero", plumbing),
+        ("no necesito un plomero", plumbing),
+        ("no creo que sea plomería", plumbing),
+        ("no quiero el 2", plumbing),
+        ("no es el techo", roof),
+        ("no es del techo", roof),
+    ] {
+        let want = (vec![refused.to_owned()], TradeAnswer::Unusable);
+        assert_eq!(heard(reply), want, "{reply}");
+    }
+    assert_eq!(heard("not sure, but not plumbing").0, [plumbing]);
+    assert_eq!(heard("not sure, but not plumbing").1, TradeAnswer::NotSure);
+}
+
+/// TD-INT-22 (INT-012, D-7609): doubt, a request, a question or a wish about the problem refuses
+/// nothing, and still chooses what it chose before.
+#[test]
+fn td_int_22_what_is_no_refusal() {
+    for reply in [
+        "I don't know, plumbing I guess",
+        "i dont know plumbing i guess",
+        "not sure, maybe plumbing",
+        "no I need a plumber",
+        "no, I need a plumber",
+        "no need a plumber",
+        "no it's plumbing",
+        "no it is the plumbing",
+        "why don't you send a plumber",
+        "don't you think it's plumbing",
+        "I don't know, I think it's plumbing",
+        "I don't want the leak to get worse",
+        "I don't want it leaking anymore",
+        "can't find a plumber",
+        "I don't want the roof, plumbing",
+        "I don't need a plumber tomorrow, I need a plumber today",
+        "I can't believe it's the plumbing",
+    ] {
+        let (refused, read) = heard(reply);
+        assert!(!refused.contains(&"plumbing_repair".to_owned()), "{reply}");
+        assert_eq!(read, trade("plumbing_repair"), "{reply}");
+    }
+    for reply in [
+        "no sé",
+        "no, quiero plomero",
+        "plomería",
+        "quiero plomero",
+        "I don't want the roof to get worse",
+    ] {
+        assert!(heard(reply).0.is_empty(), "{reply}");
+    }
 }

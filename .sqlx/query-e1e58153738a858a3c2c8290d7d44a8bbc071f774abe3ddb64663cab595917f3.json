@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT\n          (SELECT count(*) FROM ai.call_stat WHERE at > now() - interval '7 days'\n             AND outcome NOT IN ('daily_cap', 'budget')) AS \"calls!\",\n          (SELECT count(*) FROM ai.call_stat WHERE at > now() - interval '7 days'\n             AND outcome NOT IN ('ok', 'daily_cap', 'budget')) AS \"ended!\",\n          count(*) AS \"readings!\", count(*) FILTER (WHERE emergency) AS \"emergencies!\",\n          count(*) FILTER (WHERE spanish) AS \"spanish!\"\n        FROM ai.reading WHERE at > now() - interval '7 days'",
+  "query": "SELECT\n          (SELECT count(*) FROM ai.call_stat WHERE at > now() - interval '7 days'\n             AND outcome NOT IN ('daily_cap', 'budget')) AS \"calls!\",\n          (SELECT count(*) FROM ai.call_stat WHERE at > now() - interval '7 days'\n             AND outcome NOT IN ('ok', 'daily_cap', 'budget', 'no_trade')) AS \"ended!\",\n          count(*) AS \"readings!\", count(*) FILTER (WHERE emergency) AS \"emergencies!\",\n          count(*) FILTER (WHERE spanish) AS \"spanish!\"\n        FROM ai.reading WHERE at > now() - interval '7 days'",
   "describe": {
     "columns": [
       {
@@ -45,5 +45,5 @@
       null
     ]
   },
-  "hash": "3a1229c61518247b73ba1e3a009cf72c6c39855d7fdeebf50bec8150657aea66"
+  "hash": "e1e58153738a858a3c2c8290d7d44a8bbc071f774abe3ddb64663cab595917f3"
 }

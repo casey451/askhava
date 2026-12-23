@@ -228,7 +228,8 @@ pub async fn read_intake<T: Transport>(
 pub struct WeeklyCounts {
     /// AI calls made (daily-cap and budget refusals excluded, AI-028).
     pub calls: i64,
-    /// Calls that ended without a reading, so the step ran on the AI-off path.
+    /// Calls that ended in an error, so the step ran on the AI-off path. One answered "no category
+    /// fits" (`no_trade`) ran on it too but is a call, not an error (D-7611).
     pub ended: i64,
     /// Readings recorded.
     pub readings: i64,
@@ -249,7 +250,7 @@ pub async fn weekly_counts(db: &mut PgConnection) -> Result<WeeklyCounts, AiErro
           (SELECT count(*) FROM ai.call_stat WHERE at > now() - interval '7 days'
              AND outcome NOT IN ('daily_cap', 'budget')) AS "calls!",
           (SELECT count(*) FROM ai.call_stat WHERE at > now() - interval '7 days'
-             AND outcome NOT IN ('ok', 'daily_cap', 'budget')) AS "ended!",
+             AND outcome NOT IN ('ok', 'daily_cap', 'budget', 'no_trade')) AS "ended!",
           count(*) AS "readings!", count(*) FILTER (WHERE emergency) AS "emergencies!",
           count(*) FILTER (WHERE spanish) AS "spanish!"
         FROM ai.reading WHERE at > now() - interval '7 days'"#

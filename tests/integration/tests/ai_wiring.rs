@@ -572,7 +572,7 @@ async fn a_none_trade_asks_the_bank_question(pool: PgPool) {
     let (trades, _, asks) = scripted(&pool, RAIN, ("none", "leak repair"), (1.0, 1.0)).await;
     assert!(trades.is_empty(), "{trades:?}");
     assert_eq!(asks, 2);
-    let discarded = "SELECT count(*) FROM ai.call_stat WHERE outcome = 'catalog'";
+    let discarded = "SELECT count(*) FROM ai.call_stat WHERE outcome = 'no_trade'";
     assert!(scalar(&pool, discarded).await >= 1, "discarded in code");
 }
 

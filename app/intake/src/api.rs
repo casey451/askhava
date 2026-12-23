@@ -155,8 +155,8 @@ pub use crate::routing::{
     recruiting_demand, route, split_request, tell_coverage, tell_coverage_for_page, trade_is_open,
 };
 pub use crate::routing_confidence::{
-    Decision, HIGH_CONFIDENCE, NOT_CERTAIN, Outgoing, Scored, UnsureReach, after_fit, decide,
-    keyword_scored, unsure_reach,
+    ASK_CONFIDENCE, Decision, HIGH_CONFIDENCE, NOT_CERTAIN, Outgoing, Scored, UnsureReach,
+    after_fit, decide, keyword_scored, unsure_reach,
 };
 pub use crate::safety_text::{SAFETY_WITHIN, safety_outgoing, safety_text, sent_in_time};
 pub use crate::scorecard_inputs::{

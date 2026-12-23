@@ -108,8 +108,8 @@ impl CallEnd {
             Self::Refusal => "refusal",
             Self::MaxTokens => "max_tokens",
             Self::OtherStop => "other_stop",
-            Self::Discarded(Discard::Schema) => "schema",
-            Self::Discarded(Discard::Catalog) => "catalog",
+            // AI-005, D-7611: a fault, or the answer that no category fits.
+            Self::Discarded(why) => why.code(),
         }
     }
 }
