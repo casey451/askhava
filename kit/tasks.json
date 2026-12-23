@@ -58947,7 +58947,6 @@
     "app/intake/src/matching.rs",
     "app/intake/src/trade_opinion.rs",
     "app/intake/src/routing.rs",
-    "app/intake/src/service.rs",
     "app/intake/src/cards_out.rs",
     "app/intake/src/web_dispatch.rs",
     "tests/integration/tests/spanish_trade_names.rs",
@@ -58980,7 +58979,7 @@
    ],
    "cites": [],
    "budget": {
-    "files": 10,
+    "files": 9,
     "lines": 560,
     "context_pct": 38
    },
