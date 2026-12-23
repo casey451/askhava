@@ -153,4 +153,4 @@
 - [SEC-014 SEC-040] (fix) D-7592. `rate_limit::ip_bucket` counts an IPv6 client by its /64 and an IPv4-mapped address as its IPv4 address.
 - [SEC-001 SEC-002 SEC-036] (owns) D-7621: `src/settings.rs` is split. It keeps `Settings`, its getters and `from_pairs`, `Environment`, `Vendor` and `SettingsError`. The key names and defaults are in `src/settings/keys.rs`, the value checks (`check_base_url`, `public_base_url` and the rest) in `src/settings/parse.rs`. `crate::settings::` paths are unchanged, and both files are shared paths as `src/settings.rs` is.
 - [-] (change) A setting to copy: `LAFTLY_SPOT_CHECK_EVERY_DAYS`, a whole number with a default and a range. `rg -n -i spot_check app/core/src app/server/src/owner_tools.rs` shows every place a setting touches; you need read no other settings code.
-- [-] (change) A migration to copy: `migrations/0257_jobs_quote_token_issued_to.sql` adds one column to an existing table.
+- [-] (change) A migration to copy: `migrations/0257_jobs_quote_token_issued_to.sql` adds one column to an existing table. With no task of your own, line 1 names the newest task that added a migration, and line 2 says so, as that file does.
