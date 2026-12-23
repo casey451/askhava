@@ -9,7 +9,7 @@ with sync_playwright() as p:
         cx=b.new_context(viewport={'width':w,'height':h},has_touch=True,is_mobile=True,device_scale_factor=1.5);pg=cx.new_page();pg.goto(f'http://127.0.0.1:8772/index{l}.html');pg.wait_for_timeout(1200)
         if z!=1:pg.evaluate(Z,z)
         pg.evaluate("s=>new Promise(r=>{const v=document.querySelector('#fm-v');v.pause();v.onseeked=r;v.currentTime=s})",22.0);pg.evaluate("document.querySelector('#fm-v').play()");pg.wait_for_timeout(1500)
-        g=pg.evaluate("[Math.max(...[...document.querySelectorAll('.fq')].map(e=>e.getBoundingClientRect().bottom)),(()=>{const r=document.createRange();r.selectNodeContents(document.querySelector('[data-c=\"4\"]'));return r.getBoundingClientRect().top})(),document.querySelector('#ask .btn').getBoundingClientRect().bottom]")
+        g=pg.evaluate("[Math.max(...[...document.querySelectorAll('.fq')].map(e=>e.getBoundingClientRect().bottom)),(()=>{const r=document.createRange();r.selectNodeContents(document.querySelector('.fm-cap .on'));return r.getBoundingClientRect().top})(),document.querySelector('#ask .btn').getBoundingClientRect().bottom]")
         print(w,h,z,l,'gap',round(g[1]-g[0],1),'button bottom',round(g[2]),'of',h,'snap',pg.evaluate("document.documentElement.classList.contains('snap')"))
         f=O+f'{len(sh)}.png';pg.screenshot(path=f);sh.append(f)
         if len(sh)==1:

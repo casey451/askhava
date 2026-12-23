@@ -134,7 +134,7 @@ button{cursor:pointer}
 .fm-low{position:absolute;inset:auto 0 0;padding:0 16px 12px;display:grid;gap:10px}
 .fm-cap{display:grid;align-items:end;font:600 clamp(1.35rem,5.6vw,2.6rem)/1.18 var(--dm);letter-spacing:-.012em;text-align:center;text-wrap:balance;text-shadow:0 1px 14px rgba(0,0,0,.55)}
 .fm-cap span{grid-area:1/1;opacity:0;transition:opacity .3s ease}
-[data-cap="1"] [data-c="1"],[data-cap="2"] [data-c="2"],[data-cap="3"] [data-c="3"],[data-cap="4"] [data-c="4"],[data-cap="5"] [data-c="5"]{opacity:1}
+.fm-cap .on{opacity:1}
 .fm-ctl{display:flex;justify-content:flex-end;gap:8px}
 .fb{display:grid;place-items:center;min-width:44px;height:44px;padding:0;border:1px solid rgba(246,239,225,.5);border-radius:22px;background:rgba(14,24,20,.72);color:#F6EFE1;font-weight:600;transition:background-color .2s}
 .fb:hover{background:#0E1814}

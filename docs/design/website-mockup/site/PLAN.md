@@ -2488,3 +2488,6 @@ paused (build/tap32.py). With them hidden the line and the prices sit 44 px lowe
 - Each part answers the next question a homeowner has: what do I do (box), do they do my kind of job (eight tiles, "You don't need to know who to call"), what happens after I ask (three steps, one useful sentence each), will I be flooded with calls (the card). Business and legal share the last screen.
 - Film on phones: the prices stand in line above the words in the same stack, so they cannot overlap at any text size.
 - Tests: build/screens35.py (nine phones), build/film36.py (enlarged text, keyboard, desktop).
+
+## 48. Round 36: the film's full script (Dec 23)
+Twelve lines, three jobs. The pain (call around, explain it over and over, wait), how it works (tell us once, we ask, you see, you pick), the worries (address, number, one place, free). Two moments stay silent on purpose: the lights coming back on, and the timbers coming together, so the slogan lands alone. "Then you wait." sits on the lights going out.

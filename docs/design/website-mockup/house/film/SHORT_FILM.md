@@ -68,3 +68,4 @@ Captions, fourth version (2:29 pm, from the owner's own idea): no words while th
 - Lights-out scene cut at 3.65 s, on the sigh; the fall into the chair is gone. Length is now 50.5 seconds.
 - The quote cards show the price only.
 - Dec 23, round 33: 53.45 s. Two explaining lines added over the town (f06s, slowed) and the porch (f07h, held 1 s).
+- Dec 23, round 36: the full script, twelve lines; the lights scene and the timbers stay silent on purpose.

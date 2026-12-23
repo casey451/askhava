@@ -2,28 +2,54 @@
  {
   "clip": "f01",
   "in": 0,
-  "len": 4.0
+  "len": 4.0,
+  "caps": [
+   [
+    "When something breaks, you call around.",
+    0.5,
+    3.7
+   ]
+  ]
  },
  {
   "clip": "f02",
   "in": 0,
-  "len": 4.0
+  "len": 4.0,
+  "caps": [
+   [
+    "You explain it over and over.",
+    0.3,
+    3.7
+   ]
+  ]
  },
  {
   "clip": "f03",
   "in": 0,
   "len": 3.65,
   "vol": 0.6,
-  "fo": 0.35
+  "fo": 0.35,
+  "caps": [
+   [
+    "Then you wait.",
+    0.5,
+    3.25
+   ]
+  ]
  },
  {
   "clip": "f05",
   "in": 0,
   "len": 4.0,
-  "cap": "Nobody wants to spend their day chasing quotes.",
-  "capin": 0.3,
   "vol": 0.45,
-  "fi": 0.4
+  "fi": 0.4,
+  "caps": [
+   [
+    "Nobody wants to spend their day chasing quotes.",
+    0.4,
+    3.8
+   ]
+  ]
  },
  {
   "clip": "f06s",
@@ -32,14 +58,14 @@
   "fo": 0.4,
   "caps": [
    [
-    "So let Laftly do the legwork.",
-    0.3,
-    2.3
+    "Tell Laftly once. We’ll do the legwork.",
+    0.25,
+    2.8
    ],
    [
     "We ask local businesses to quote your job.",
-    2.55,
-    5.65
+    3.05,
+    5.7
    ]
   ]
  },
@@ -64,24 +90,45 @@
    [
     "You just pick the right fit.",
     2.65,
-    4.75
+    4.8
    ]
   ]
  },
  {
   "clip": "f08",
   "in": 0,
-  "len": 4.0
+  "len": 4.0,
+  "caps": [
+   [
+    "Only the business you pick gets your address.",
+    0.35,
+    3.75
+   ]
+  ]
  },
  {
   "clip": "f09c",
   "in": 0,
-  "len": 2.8
+  "len": 2.8,
+  "caps": [
+   [
+    "And nobody gets your number.",
+    0.25,
+    2.6
+   ]
+  ]
  },
  {
   "clip": "f10a",
   "in": 0,
-  "len": 3.0
+  "len": 3.0,
+  "caps": [
+   [
+    "One place to ask, whatever breaks next.",
+    0.3,
+    2.8
+   ]
+  ]
  },
  {
   "clip": "f10b",
@@ -91,7 +138,14 @@
  {
   "clip": "f10c",
   "in": 0,
-  "len": 4.0
+  "len": 4.0,
+  "caps": [
+   [
+    "And it’s free for homeowners.",
+    0.45,
+    3.65
+   ]
+  ]
  },
  {
   "clip": "s12_a",

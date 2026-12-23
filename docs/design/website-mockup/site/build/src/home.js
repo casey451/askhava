@@ -113,7 +113,7 @@ var film=(function(){
   /* on a phone the three prices stand in line above the words, so neither can ever lie on the other */
   if(tall)$('.fm-low',box).insertBefore($('.fm-q',box),$('.fm-cap',box));
   /* seconds: when each line, the quotes, the pick and the name come and go (runway/web.py prints the scene starts) */
-  var CAPS=[[12.05,15.45],[15.95,17.95],[18.2,21.3],[22.1,24.1],[24.3,26.45]],QUOTES=[22.15,26.65],PICK=25.7,NAME=48.35;
+  var CAPS=[[0.5,3.7],[4.3,7.7],[8.5,11.25],[12.05,15.45],[15.9,18.45],[18.7,21.35],[22.1,24.1],[24.3,26.45],[27.0,30.4],[30.9,33.25],[33.75,36.25],[39.9,43.1]],QUOTES=[22.15,26.65],PICK=25.7,NAME=48.35;
   /* The film plays clean. A tap on it (or a mouse moving over it, or the keyboard reaching a button) brings the
      buttons up; they go again after three seconds, and stay as long as the film is paused. */
   var ctlT=0;
@@ -138,7 +138,7 @@ var film=(function(){
   function show(){
     var s=V.currentTime,n=0;
     CAPS.forEach(function(c,i){if(s>=c[0]&&s<c[1])n=i+1});
-    if(+box.dataset.cap!==n)box.dataset.cap=n;
+    if(+box.dataset.cap!==n){box.dataset.cap=n;$$('.fm-cap span',box).forEach(function(e,i){e.classList.toggle('on',i===n-1)})}
     box.classList.toggle('quotes',s>=QUOTES[0]&&s<QUOTES[1]);
     box.classList.toggle('picked',s>=PICK&&s<QUOTES[1]);
     box.classList.toggle('named',done||s>=NAME);
