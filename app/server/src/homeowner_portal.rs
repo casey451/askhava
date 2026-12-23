@@ -108,6 +108,7 @@ use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
+use super::code_provider_log::{data_code_page, provider_failed, sign_in_page_after};
 use crate::inbound_text::Webhooks;
 
 /// A boxed Verify answer, so the part can be any [`VerifyAdapter`].
@@ -419,7 +420,7 @@ async fn check(
             (jar, (StatusCode::SEE_OTHER, [(LOCATION, to)])).into_response()
         }
         Err(HomeownerError::Database) => failed("sign-in check"),
-        Err(HomeownerError::Refused | HomeownerError::Verify) => code_page(&jar, &form.phone, true),
+        Err(error) => sign_in_page_after(error, code_page(&jar, &form.phone, true)),
     }
 }
 
@@ -799,7 +800,7 @@ async fn data_request(
     let keys = (verify.as_ref(), &hooks.id_secret);
     match open_request(&state.pool, keys, &her, (kind, state.clock.now())).await {
         Ok(request) => request_screen(&jar, (kind, request.id), false),
-        Err(RequestError::Verify) => not_sent(),
+        Err(RequestError::Verify) => provider_failed("data code send", not_sent()),
         Err(_) => failed("data request"),
     }
 }
@@ -826,7 +827,7 @@ async fn data_resend(
     match resend_request_code(&state.pool, keys, &her, (id, state.clock.now())).await {
         Ok(request) => request_screen(&jar, (request.kind, request.id), false),
         Err(RequestError::NoRequest) => ended(),
-        Err(RequestError::Verify) => not_sent(),
+        Err(RequestError::Verify) => provider_failed("data code send", not_sent()),
         Err(_) => failed("data resend"),
     }
 }
@@ -861,9 +862,8 @@ async fn data_code(
         ),
         Err(RequestError::NoRequest) => ended(),
         Err(RequestError::Database) => failed("data code"),
-        Err(RequestError::WrongCode | RequestError::NoLiveCode | RequestError::Verify) => {
-            request_screen(&jar, (kind, id), true)
-        }
+        // A wrong code and a provider that can't be reached show the same page (L-0306).
+        Err(error) => data_code_page(error, request_screen(&jar, (kind, id), true)),
     }
 }
 
