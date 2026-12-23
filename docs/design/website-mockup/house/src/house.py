@@ -829,13 +829,16 @@ def extras(M):
     # doormat-style stone threshold at the open edge of the living room
 
 
+DIAL_SWAPPED = True        # red is now on the side the needle rests on when the unit is dead
+
+
 def thermometer(M):
     """Big garden dial on the siding by the AC: needle in the red when the unit is dead, in the green when it runs."""
     x, y, z, r = MX1 + 0.035, 1.12, 1.95, 0.2
     lathe('th_rim', [(r - 0.02, 0.0), (r, 0.0), (r, 0.035), (r - 0.02, 0.03)], (x, y, z), M['brass'], 48, axis='x', ring=True)
     cyl('th_face', (x, y, z), r - 0.018, 0.012, M['paper'], axis='x', bev=0)
     a0, a1 = math.radians(215), math.radians(-35)
-    for (f0, f1, col) in ((0.0, 0.42, '#245849'), (0.44, 0.64, '#C8A24E'), (0.66, 1.0, '#B8402E')):
+    for (f0, f1, col) in ((0.0, 0.42, '#B8402E'), (0.44, 0.64, '#C8A24E'), (0.66, 1.0, '#245849')):
         n = 14
         pts = []
         for i in range(n + 1):

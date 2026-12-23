@@ -178,7 +178,7 @@ def PAIR(view, which):
     if view == 'ac':
         # NOTE the dial is mirrored in the model (green is on the right as seen from outside), so for the still the needle is
         # sent to the side that reads correctly: red when broken, green when fixed. The clips still use the story value.
-        st = dict(st, haze=1.0, flowers=0.3) if which == 'broken' else dict(st, ac=3.0, flowers=1.25)
+        st = dict(st, haze=1.0, flowers=0.3) if which == 'broken' else dict(st, ac=3.0, flowers=0.6)
         if not getattr(house, 'DIAL_SWAPPED', False):      # until the model's dial is corrected, point the needle at the side that reads right
             st['ac_temp'] = 1.0 if which == 'broken' else 0.0      # needle red + wilted box / needle green + box in flower
     return st
