@@ -48,3 +48,8 @@ Said once (the plane). Not every workshop answers. Three quotes come at differen
 Clarity rules: every beam is seen landing, right after the thing breaks. Every fix is seen taking a beam away. Short captions carry the meaning with the sound off:
 1 "The garage door." 2 "The water heater." 3 "The lights. The AC." 4 "It adds up." 5 "Say what's wrong, once." 6-7 "Businesses that want the job send a quote. Pick one, or none." 8 "And it starts to lift." 11 "A weight off your shoulders." 12 Laftly + slogan.
 Before calling it done: a fresh viewer who knows nothing says back what happened, with captions and without.
+
+# CHANGED 2:19 pm: no wood, no paper plane
+Owner: "I don't think people are going to understand the wood falling down. What if ... it was like a sigh or something every time something breaks?"
+Story now: garage door jams (sigh), water heater leaks (sigh, lower), AC then lights go (sigh, drops into the chair); porch at night, types it once on a phone; town street at night, three workshop lights come on; morning, three quotes, picks one; repair person arrives; door fixed; plumber, electrician, AC tech, homeowner stands taller each time; one big breath of relief; two timbers become the logo, held.
+Pictures: film/stills/n01 to n12. Preview: story_preview.mp4. Rule learned: show the owner the still preview before paying for motion.
