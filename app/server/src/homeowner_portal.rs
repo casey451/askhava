@@ -1182,7 +1182,7 @@ async fn upload_fields(mut parts: Multipart) -> (PhotoPost, bool) {
     let mut post = PhotoPost::default();
     let mut seen: Vec<String> = Vec::new();
     let mut known = true;
-    while let Some(field) = next_part(&mut parts, (&mut post, &mut known)).await {
+    while let Some(field) = still_open(parts.next_field().await, (&mut post, &mut known)) {
         let name = field.name().unwrap_or_default().to_owned();
         if !UPLOAD_PARTS.contains(&name.as_str()) || seen.contains(&name) {
             known = false;
@@ -1470,18 +1470,19 @@ fn json_file(file: String) -> Response {
     (StatusCode::OK, [kind, saved], file).into_response()
 }
 
-/// The next part of an upload; `None` at its end and once the body broke off, noted by [`broke_off`].
-async fn next_part<'a>(
-    parts: &'a mut Multipart,
+/// The `next` part of an upload; `None` at its end and once the body broke off, noted by
+/// [`broke_off`].
+fn still_open<'a>(
+    next: Result<
+        Option<axum::extract::multipart::Field<'a>>,
+        axum::extract::multipart::MultipartError,
+    >,
     seen: (&mut PhotoPost, &mut bool),
 ) -> Option<axum::extract::multipart::Field<'a>> {
-    match parts.next_field().await {
-        Ok(field) => field,
-        Err(error) => {
-            broke_off(&error, seen);
-            None
-        }
-    }
+    next.unwrap_or_else(|error| {
+        broke_off(&error, seen);
+        None
+    })
 }
 
 /// Marks an upload whose body ended early: `over` past the body limit; for any other reason refused
