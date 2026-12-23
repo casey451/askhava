@@ -36,6 +36,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import trace_spec  # sibling script, imported after its folder is on the path
+from check_file_size import overflow_folders
 
 TASKS_FILE = Path("kit/tasks.json")
 TEST_DESIGN = Path("docs/test-design.md")
@@ -492,11 +493,13 @@ def check_size(task: Task, models: Models = Models()) -> list[str]:
     if not all(isinstance(v, int) and not isinstance(v, bool) for v in (files, lines, ctx)):
         return [f"{where(task)}: budget needs integer files, lines and context_pct"]
     assert isinstance(files, int) and isinstance(lines, int) and isinstance(ctx, int)
-    has_dir = any(p.endswith("/") for p in task["owns"])
+    room = overflow_folders(task["owns"])  # room for an owned file to grow, not counted as a path (D-7627)
+    owned = [p for p in task["owns"] if p not in room]
+    has_dir = any(p.endswith("/") for p in owned)
     build = task["type"] == "build"
     max_files = MAX_FILES if build else NON_BUILD_LIMITS["files"]
     sized = () if task["id"] in RENAME_SWEEP else (  # the sweep's waiver (D-7316)
-        (len(task["owns"]), MAX_OWNS if build else NON_BUILD_LIMITS["owns"], "owned paths"),
+        (len(owned), MAX_OWNS if build else NON_BUILD_LIMITS["owns"], "owned paths"),
         (files, MAX_DIR_FILES if has_dir else max_files, "budget files"),
         (lines, MAX_LINES if build else NON_BUILD_LIMITS["lines"], "budget lines"),
         (ctx, context_limit(task), "budget context_pct"),
@@ -510,14 +513,14 @@ def check_size(task: Task, models: Models = Models()) -> list[str]:
         for value, limit, name in limits
         if value > limit
     ]
-    if task["type"] != "gate" and not has_dir and files != len(task["owns"]):
+    if task["type"] != "gate" and not has_dir and files != len(owned):
         errors.append(
             f"{where(task)}: budget files {files} does not match"
-            f" the {len(task['owns'])} owned files"
+            f" the {len(owned)} owned files"
         )
     if has_dir and task["type"] not in ("cleanup", "harness"):
         errors.append(f"{where(task)}: only cleanup and harness tasks may own a directory")
-    if has_dir and task["reviewer_model"] not in models.opus:
+    if (has_dir or room) and task["reviewer_model"] not in models.opus:
         errors.append(f"{where(task)}: a task owning a directory needs an Opus reviewer")
     return errors
 

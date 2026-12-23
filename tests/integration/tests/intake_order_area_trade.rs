@@ -258,7 +258,19 @@ async fn td_int_45_a_town_zip_stores_the_property_and_tells_the_count(mut db: Db
         0,
         "step markers carry no inbox ID"
     );
-    let source = include_str!("../../../app/intake/src/order_dispatch.rs");
+    let source = concat!(
+        include_str!("../../../app/intake/src/order_dispatch.rs"),
+        include_str!("../../../app/intake/src/order_dispatch/cards.rs"),
+        include_str!("../../../app/intake/src/order_dispatch/coverage.rs"),
+        include_str!("../../../app/intake/src/order_dispatch/follow_up.rs"),
+        include_str!("../../../app/intake/src/order_dispatch/page.rs"),
+        include_str!("../../../app/intake/src/order_dispatch/pairs.rs"),
+        include_str!("../../../app/intake/src/order_dispatch/second_job.rs"),
+        include_str!("../../../app/intake/src/order_dispatch/sinks.rs"),
+        include_str!("../../../app/intake/src/order_dispatch/timing.rs"),
+        include_str!("../../../app/intake/src/order_dispatch/trade_questions.rs"),
+        include_str!("../../../app/intake/src/order_dispatch/unsure.rs"),
+    );
     for logger in [
         "tracing::",
         "info!",

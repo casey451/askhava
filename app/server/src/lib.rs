@@ -34,6 +34,7 @@ pub mod cant_take_route;
 pub mod catalog_start;
 pub mod chat_codes;
 pub mod checkin;
+mod code_provider_log;
 pub mod digest_email;
 pub mod email_due;
 pub mod email_provider;

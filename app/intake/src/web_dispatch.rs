@@ -1007,7 +1007,7 @@ pub(crate) async fn finish(
             .first()
             .is_some_and(|r| r.template == SAFETY_TEMPLATE)
     {
-        let language = request_language(db, ids.0).await?;
+        let language = crate::safety_text::page_warning_language(db, ids.0).await?;
         let body = render(
             SAFETY_TEMPLATE,
             language,

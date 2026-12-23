@@ -310,7 +310,8 @@ impl Parsed {
 }
 
 fn ids(v: &Value) -> Option<Vec<Uuid>> {
-    let list = v.as_array().map_or(&[][..], Vec::as_slice);
+    // Only a missing list is empty; one of another shape would lose everyone in it (L-2080).
+    let list = if v.is_null() { &[][..] } else { v.as_array()? };
     list.iter()
         .map(|x| x.as_str().and_then(|s| Uuid::parse_str(s).ok()))
         .collect()
@@ -947,6 +948,32 @@ mod night_tests {
             let mut payload = body("pick_notice_emergency", &[]);
             payload["at_once_until"] = bad;
             assert!(parse(&payload).is_none());
+        }
+    }
+}
+
+#[cfg(test)]
+mod list_tests {
+    //! L-2080: a recipient list of the wrong shape fails the notice, never empties it.
+
+    use serde_json::json;
+    use sqlx::types::Uuid;
+
+    use super::ids;
+
+    #[test]
+    fn only_a_missing_list_reads_as_empty() {
+        let id = Uuid::from_u128(7);
+        assert_eq!(ids(&json!([id.to_string()])), Some(vec![id]));
+        assert_eq!(ids(&json!([])), Some(Vec::new()));
+        assert_eq!(ids(&json!(null)), Some(Vec::new()));
+        for wrong in [
+            json!(id.to_string()),
+            json!({"0": id}),
+            json!(7),
+            json!([7]),
+        ] {
+            assert_eq!(ids(&wrong), None, "{wrong}");
         }
     }
 }

@@ -40,6 +40,16 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/opted_out_live.rs`: The handler on `intake.opted_out_live_job`.
 - `src/order.rs`: INT-043's one intake order for the four text paths, and the steps of it that write the card's facts.
 - `src/order_dispatch.rs`: The one walker of INT-043's order on the text paths after the consent text.
+- `src/order_dispatch/cards.rs`: Step 12: her card built, shown, edited, shown again, and the timer that sends it.
+- `src/order_dispatch/coverage.rs`: Step 5: her town, the trade, and the coverage line for each of her jobs.
+- `src/order_dispatch/follow_up.rs`: A description sent after her card: more about the same job, or a new one.
+- `src/order_dispatch/page.rs`: The walker's page path: her first description, each later step and an open question shown again.
+- `src/order_dispatch/pairs.rs`: The stored trade and job type pairs of a request: written, read back and rebuilt.
+- `src/order_dispatch/second_job.rs`: A request's second job: SPLIT, ALSO and TAMBIÉN, and what a reply to its questions does.
+- `src/order_dispatch/sinks.rs`: Where a step's messages go: her phone by text, or the page's own reply.
+- `src/order_dispatch/timing.rs`: Steps 6 to 8 and 11: how soon, the emergency choice, the trade questions and a smell answer.
+- `src/order_dispatch/trade_questions.rs`: Step 5's questions when her words leave the trade or the job type open.
+- `src/order_dispatch/unsure.rs`: INT-040's clarification: when it waits, what it asks and the demand it records.
 - `src/photos.rs`: The photo asks of a request: sending them, showing each photo, her replies and the picture task's step.
 - `src/photos/confirmation.rs`: Which photos of a job she confirmed, and her upload page's presses and upload check.
 - `src/photos/page.rs`: Steps 9 and 10 on the web page: shows the open question and takes her answer.

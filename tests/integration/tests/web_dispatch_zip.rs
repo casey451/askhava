@@ -10,7 +10,7 @@ use laftly_intake::api::{
     start_chat, web_dispatch, web_dispatch_rendered,
 };
 use laftly_intake::api::{TextIn, receive_text};
-use laftly_messaging::api::Language;
+use laftly_messaging::api::{Language, render};
 use laftly_privacy::api::{InboundWords, Vault, read_inbound_for};
 use secrecy::SecretString;
 use sqlx::{PgConnection, types::Uuid};
@@ -658,6 +658,25 @@ async fn a_stated_name_and_a_cued_address_in_a_911_replay_persist_nothing(mut db
         assert_eq!(outbox(&mut db).await, base);
     }
     // T862 is merged; architecture.md documents the conversation_email table.
+}
+/// TD-INT-67 (INT-004, INT-005, D-7628): the page repeats the 911 words before each reply until
+/// SAFE in the language it first showed them in, whatever the request's language.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn the_repeated_911_words_keep_their_language(mut db: Db) {
+    setup(&mut db, &PLUMBERS).await;
+    for (k, words, language) in [
+        (21, "huele a gas", Language::Es),
+        (22, "I smell gas", Language::En),
+    ] {
+        let warning = render(SAFETY_TEMPLATE, language, false, &[])
+            .expect("render")
+            .body;
+        let (x, shown) = open(&mut db, k, words, 0).await;
+        assert_eq!(shown[0].body, warning, "{words}");
+        let minute = i64::from(k);
+        let turn = dispatch(&mut db, x, "ok wait", minute).await.expect("turn");
+        assert_eq!(turn.replies[0].body, warning, "after {words}");
+    }
 }
 /// Stated ages stop before opening; a third-person age does not.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
