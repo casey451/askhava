@@ -66,3 +66,4 @@ Captions, fourth version (2:29 pm, from the owner's own idea): no words while th
 - The prices are made up and labelled "Made-up example" on screen.
 - Opening reshot (`clips/f01.mp4`): the reused `s01_a` clip had a beam falling in its last moments. Do not use `s01_a`. Length is now 51.8 seconds.
 - Lights-out scene cut at 3.65 s, on the sigh; the fall into the chair is gone. Length is now 50.5 seconds.
+- The quote cards show the price only.

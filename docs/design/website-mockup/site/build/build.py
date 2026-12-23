@@ -81,6 +81,7 @@ def page(name,lang,css):
     s=rd(name+'.html'); c=COPY[lang]
     title=re.search(r'<title>@t\(([\w.]+)\)',s).group(1)
     s=s.replace('@header',rd('header.html').strip().replace('<a class="btn btn-sm hdr-cta" href="index.html#start" data-t="hdr.cta"></a>','<a class="btn btn-sm hdr-cta hdr-biz" href="business-signup.html" data-soon data-t="biz.go"></a>').replace('<a class="btn menu-cta" href="index.html#start" data-t="hdr.cta"></a>','<a class="btn menu-cta" href="business-signup.html" data-soon data-t="biz.go"></a>') if name=='business' else rd('header.html').strip()).replace('@footer',rd('footer.html').strip().replace('data-t="ftr.state"','data-t="bz.ftr"') if name=='business' else rd('footer.html').strip())
+    if name=='index': s=s.replace('<p class="ftr-base" data-t="ftr.base"></p>','<p class="ftr-base"><span data-t="ftr.base"></span> <span data-t="film.note"></span></p>')
     s=re.sub(r'@pic\(([^)]*)\)',pic,s); s=re.sub(r'@first\(([^)]*)\)',lambda m:_first(m.group(1)),s); s=re.sub(r'@r\(([^)]*)\)',ratio,s); s=re.sub(r'@table',table,s)
     s=s.replace('@tale',tale()).replace('@joinery!',joinery(True)).replace('@joinery',joinery()).replace('@scenes',scenes()).replace('@arr',ARR)
     s=s.replace('@lead',re.search(r"lead:'(\w+)'",rd('boot.js')).group(1))

@@ -2461,3 +2461,11 @@ camera), close (night porch), card (workshops lit at night, behind the privacy c
 Backup: ../site3-round30. Film: the chair fall is cut, the dark-room scene ends on the sigh (50.5 s; web cuts 48.9 s). Phone cut is now
 10:9 (was 4:5). Phone: replay is a circle in the top corner; quotes are three prices under one line; services picture sits under the
 heading with the seven services as buttons below it; spacing, line breaks and small alignments evened out on all four pages.
+
+## 44. Round 32 (owner's notes from his phone)
+
+Backup: ../site3-round31. Quotes show the price only, in the film too. The made-up-example line left the picture; the home footer now says
+"Prices in the film are examples." (film.note). Phone ending: name centred, slogan in the green to the right of the first timber, only
+the pause button left, in the top corner. Tested with text 20 and 30% larger (ph.py), because his phone enlarges text.
+The film's buttons are hidden while it plays: a tap, a moving mouse or the keyboard brings them up for three seconds; they stay while
+paused (build/tap32.py). With them hidden the line and the prices sit 44 px lower. The replay button at the end is always there.

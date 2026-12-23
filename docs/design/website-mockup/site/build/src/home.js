@@ -83,6 +83,16 @@ var film=(function(){
       tall=!matchMedia('(min-width:700px)').matches,D='assets/film/',ready=false,held=false,off=false,done=false;
   /* seconds: when each line, the quotes, the pick and the name come and go (runway/web.py prints the scene starts) */
   var CAPS=[[12.05,15.45],[15.95,19.35],[20.25,23.45]],QUOTES=[20.15,23.65],PICK=22.7,NAME=45.35;
+  /* The film plays clean. A tap on it (or a mouse moving over it, or the keyboard reaching a button) brings the
+     buttons up; they go again after three seconds, and stay as long as the film is paused. */
+  var ctlT=0;
+  function ctl(on){
+    clearTimeout(ctlT);box.classList.toggle('ctl',on);
+    if(on)ctlT=setTimeout(function(){ctl(held||!!$('.fm-ctl :focus-visible',box))},3000);
+  }
+  $('.fm',box).addEventListener('click',function(e){ctl(e.target.closest('.fb')?true:!box.classList.contains('ctl')||held)});
+  $('.fm',box).addEventListener('pointermove',function(e){if(e.pointerType==='mouse')ctl(true)});
+  $('.fm-ctl',box).addEventListener('focusin',function(e){if(e.target.matches(':focus-visible'))ctl(true)});
   function lastPic(){
     if(last.src)return;
     var f=D+'last'+(tall?'.m':innerWidth*(devicePixelRatio||1)>1100?'-1920':'-1000');

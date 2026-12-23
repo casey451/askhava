@@ -142,15 +142,20 @@ html:not(.has-zip) .lang{margin-left:auto}
 .i-play,.paused .i-pause,.i-on,.loud .i-off{display:none}
 .paused .i-play,.loud .i-on{display:block}
 html:not(.js) .fm-ctl{display:none}
+.fm{cursor:pointer}
+.fm-cap{pointer-events:none}
+[data-f=end] .fm{cursor:auto}
+.fm-ctl,.fm-cap,.fm-q{transition:opacity .25s ease,transform .3s var(--ease)}
+.hero:not(.ctl):not([data-f=end]) .fm-ctl{opacity:0;pointer-events:none}
+.hero:not(.ctl) .fm-cap{transform:translateY(44px)}
 /* three quotes land on the picture, one is picked */
 .fm-q{position:absolute;left:3.5%;right:3.5%;top:40%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;color:var(--ink);opacity:0}
-.quotes .fm-q{opacity:1;transition:opacity .3s ease}
+.quotes .fm-q{opacity:1}
+.hero:not(.quotes) .fm-q{transition:none}
 .fq{--c:#D9A441;position:relative;display:grid;align-content:start;gap:3px;padding:9px 8px 9px 12px;border-radius:12px;background:linear-gradient(90deg,var(--c) 5px,#FBF8F1 5px);box-shadow:0 12px 24px -10px rgba(10,20,15,.55)}
 .fq:nth-child(2){--c:#5B7C99}
 .fq:nth-child(3){--c:#A5533F}
 .fq b{font:600 1.35rem/1 var(--dm)}
-.fq span{line-height:1.2;color:#4B5650}
-.fq-tag{justify-self:start;grid-column:1/-1;order:-1;padding:2px 12px;border-radius:14px;background:rgba(18,28,23,.86);color:#F6EFE1}
 @keyframes land{from{opacity:0;transform:translateY(26px)}}
 .quotes .fq{animation:land .45s var(--ease) backwards}
 .quotes .fq:nth-child(2){animation-delay:.35s}
@@ -165,7 +170,6 @@ html:not(.js) .fm-ctl{display:none}
 [data-f=play].named .fm-end{transition:opacity .6s ease,transform .8s var(--ease)}
 .fm-word{width:min(40vw,17rem);height:auto;margin-inline:auto;fill:#F6EFE1}
 .fm-h{margin-top:clamp(2px,.8vw,8px);font:600 clamp(1.15rem,5.3vw,2rem)/1.2 var(--dm);letter-spacing:-.012em;text-wrap:balance}
-@media(max-width:699px){:lang(es) .fm-word{width:33vw}:lang(es) .fm-h{font-size:clamp(1.05rem,4.7vw,2rem)}}
 .fm-h .ln{display:inline;white-space:normal}
 .fm-h em{font-style:normal}
 [data-f=play] .fm-h{opacity:0}
@@ -187,13 +191,11 @@ html:not(.js) .fm-end{opacity:1;transform:none}
   .fm-pic{aspect-ratio:16/9}
   .fm-low{padding:0 clamp(16px,3vw,48px) clamp(12px,2vw,28px);grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:20px}
   .fm-cap{text-align:left}
-  .fq-tag{order:0;grid-column:auto}
   .fm-shade{height:min(46%,24rem)}
-  .fm-q{left:auto;right:4.5%;top:17%;width:27%;grid-template-columns:minmax(0,1fr);gap:1vw}
-  .fq{padding:1vw 1.2vw 1vw 1.7vw;gap:.3vw;border-radius:16px;background:linear-gradient(90deg,var(--c) 8px,#FBF8F1 8px)}
+  .fm-q{left:auto;right:4.5%;top:20%;width:19%;grid-template-columns:minmax(0,1fr);gap:1vw}
+  .fq{padding:1.3vw 1.2vw 1.3vw 1.9vw;border-radius:16px;background:linear-gradient(90deg,var(--c) 8px,#FBF8F1 8px)}
   .fq::after{border-radius:19px}
-  .fq b{font-size:clamp(1.35rem,2.2vw,2.9rem)}
-  .fq span{font-size:clamp(1rem,1.25vw,1.6rem)}
+  .fq b{font-size:clamp(1.5rem,2.7vw,3.4rem)}
   .fm-end{justify-self:end;width:34%;padding:9vw 4.5% 0 0;text-align:left}
   .fm-word{width:100%;margin:0}
   .fm-h{margin-top:.5vw;font-size:clamp(1.05rem,2.75vw,2.2rem);line-height:1.18}
@@ -225,17 +227,24 @@ html:not(.js) .fm-end{opacity:1;transform:none}
   /* phone: the three quotes are prices under one line that says what they are for, so the person stays in view */
   .fm-shade{height:7.5rem}
   .fm-q{top:auto;bottom:29%;gap:7px}
+  .hero:not(.ctl) .fm-q{transform:translateY(44px)}
   .fq{padding:10px 8px 10px 16px;justify-items:center;border-radius:11px}
-  .fq span{display:none}
-  .fq-tag{justify-self:center;padding:2px 14px}
+  [data-cap="3"] .fm-shade{height:27%}
+  .hero[data-cap="3"]:not(.ctl) .fm-shade{height:17%}
+  :lang(es) .fm-cap{font-size:4.5vw}
+  /* the ending: the name centred over the picture, the slogan in the open green to the right of the first timber */
+  .fm-end{height:90vw;width:100%;padding:3.6vw 0 0;position:relative}
+  .fm-word{width:46vw}
+  .fm-h{position:absolute;left:51%;top:29%;width:48%;margin:0;text-align:left;font-size:4.6vw;line-height:1.22;text-wrap:balance}
+  /* once the name is up only the pause button is left, in the corner the replay button takes */
+  .named .fm-low{inset:0 0 auto;padding:12px 12px 0}
+  .named .fm-cap,.named #fm-snd,.named #fm-skip{display:none}
   /* at the end the replay button is a circle in the free corner, clear of the two people */
-  [data-f=end] .fm-low{inset:0 0 auto;padding:12px 12px 0}
-  [data-f=end] .fm-cap{display:none}
   #fm-again{width:44px;padding:0}
   #fm-again span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .hero .start{padding-top:20px}
 }
-@media(min-width:700px){.fq-j,#fm-again svg{display:none}}
+@media(min-width:700px){#fm-again svg{display:none}}
 /*@about-top*/
 .ab-hero{padding-block:clamp(28px,5vh,64px) clamp(32px,5vh,64px);overflow-x:clip}
 .ab-grid{display:grid;gap:clamp(8px,3vw,40px);align-items:center}
@@ -544,6 +553,7 @@ html:not(.js) .ptog{display:none}
 .biz .h2{margin-top:14px}
 .bl{display:block}
 .biz .lede{margin-top:20px;max-width:30em}
+.ftr-base{display:flex;flex-wrap:wrap;gap:4px 24px}
 .how-list li>span{text-wrap:balance}
 @media(max-width:899px){
   /* phone: the picture comes right under the heading and the seven services sit under it as buttons, two to a row,
