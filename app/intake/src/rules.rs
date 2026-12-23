@@ -257,7 +257,9 @@ const OPEN_PHRASES: &[&str] = &[
 const WHO_TAILS: &[&str] = &[
     "please", "and", "or", "again", "really", "exactly", "texting", "messaging", "contacting",
     "from", "with", "guys", "people", "company", "number", "i", "im", "my", "usted", "ustedes",
-    "este", "esto", "ahi", "por", "y", "o", "real", "de", "que", "me",
+    "este", "esta", "esto", "ud", "uds", "ahi", "por", "y", "o", "real", "de", "que", "el que", "me",
+    "person", "human", "bot", "on", "what", "how", "why", "sending me", "calling", "lol", "now",
+    "then",
 ];
 
 /// Whether a reply asks who this is or whether it is a person (CON-027). An [`OPEN_PHRASES`] phrase
@@ -267,9 +269,11 @@ pub fn asks_who(words: &str) -> bool {
     let owned = reply_words::fold_words(words);
     let all: Vec<&str> = owned.iter().map(String::as_str).collect();
     let about_us = |p: &str, at: usize| {
-        let next = all.get(at + p.split(' ').count());
+        let rest = &all[at + p.split(' ').count()..];
+        let tail = |t: &&str| reply_words::starts_of(rest, t).next() == Some(0);
         !OPEN_PHRASES.contains(&p)
-            || next.is_none_or(|w| *w == reply_words::CLAUSE || WHO_TAILS.contains(w))
+            || rest.first().is_none_or(|w| *w == reply_words::CLAUSE)
+            || WHO_TAILS.iter().any(tail)
     };
     WHO_PHRASES
         .iter()
