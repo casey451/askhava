@@ -2378,3 +2378,30 @@ speed measurements. One full-page screenshot run was killed for memory; full-pag
   how_wide_work -> how-a/-w, plus the existing biz, card, dusk-cut, yard-a/-b.
 - Story run: every caption matched its clip; quick-fix ticks land about 0.6 to 0.7 s into each clip; each repair
   beat 2.8 s, yard 3.07 s, more 2.2 s.
+
+## 38. Round 26 (timber sequence, business headline)
+
+Backup: ../site3-round25. About's top is built for the twenty-position timber sequence: encode.py reads
+hero4/stills/raw/timbers_00_page.png .. timbers_19_page.png (all twenty or none) into assets/tim/NN.avif|webp (960) and
+NN.m.* (600); build.py's @tale uses them when assets/tim/19.avif exists, else the single joint render as before.
+Slider 0..1000: 0 to 850 scrubs the twenty pictures (each eased in over the one before, opacity only), 850 to 1000 turns
+the last one into the flat mark, laid at 16.9/14.7/67/66.8% of the frame. First and last come with the page; the other
+eighteen after the load event or at first touch; plays once when ready. Reduced motion and no script: the last wood
+position. On phones the picture sits right under the headline. Tested with stand-ins (TIM_SRC=...), then removed.
+Checks with stand-ins and without: scan 0/0/0 of 311; light24 clean (no sideways scroll, axe 0); every slider position
+stepped: never more than one part-shown picture, none missing, no script errors.
+Business headline: "See the job first. Pay only when a homeowner picks you and you confirm." (EN; biz.h and bz.h1).
+
+## 39. Round 27 (finals in, tuned by eye, speed measured)
+
+Backup: ../site3-round26. Imported: all 14 final clips (wide 1200 and phone 800 cuts; byte cap TOP raised to 700/380 KB
+so the 6.7 s clip 06 keeps crf 34), twenty timber positions (assets/tim, 277 KB wide set / 134 KB phone set in AVIF),
+dusk, page_business, page_privacy, how_wide / how_wide_work, clean, heater, fan, lamps, ac, gate, yard pairs.
+- How it works: bubble lower left, job card and quote cards lower right, half below the picture: the door shows in all
+  three steps.
+- About slider: at rest always one whole position (glides to the nearest on letting go; arrow keys move one position);
+  only the showing picture and the one easing in are drawn.
+- Business: hero rules moved into the page (new css group biz-top): CLS 0.149 -> 0.000.
+- Story: clips.cue.json (from manifest "cue", seconds) overrides the 37% cue per clip; lengths already come from the
+  manifest, so longer redrawn clips drop in. Captions are keyed by scene in copy.py, order by boot.js "scenes".
+- encode.py: NO_CLIPS=1 imports stills only.

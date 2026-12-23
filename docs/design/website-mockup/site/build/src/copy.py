@@ -122,7 +122,7 @@ EN={
 'name.more':'About Laftly',
 
 'biz.k':'For businesses',
-'biz.h':'<span class="bl">See the job first.</span> <span class="bl">Pay only for a pick <em>you confirm.</em></span>',
+'biz.h':'<span class="bl">See the job first.</span> <span class="bl">Pay only when a homeowner picks you <em>and you confirm.</em></span>',
 'biz.lede':'You quote once. No bidding rounds, no paid placement.',
 'biz.go':'Sign up free',
 'biz.town':'Bring Laftly to your town',
@@ -196,7 +196,7 @@ EN={
 'hw.sp':'That’s all of it. Where’s the job?',
 'bz.title':'Laftly for businesses',
 'bz.desc':'See the whole job before you spend anything. Quote the jobs that fit. Pay one set introduction fee, by job size, only when a homeowner picks you and you confirm.',
-'bz.h1':'<span class="ln">See the job first.</span> <span class="ln">Pay only for a pick</span> <span class="ln"><em>you confirm.</em></span>',
+'bz.h1':'<span class="ln">See the job first.</span> <span class="ln">Pay only when</span> <span class="ln">a homeowner picks you</span> <span class="ln"><em>and you confirm.</em></span>',
 'bz.lede':'A homeowner tells us what needs doing. If it’s your kind of work, you get a job card with the details. Read it, then quote or pass.',  # FIXED: the repo's own page wording (app/site/templates), town name removed
 'bz.w1':'You quote once. No bidding rounds, no paid placement.',  # FIXED WORD-017
 'bz.w2':'Every card says how many businesses got it.',  # FIXED WORD-017

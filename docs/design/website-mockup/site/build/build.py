@@ -38,6 +38,17 @@ def joinery(first=False):
     return (pics+f'<svg class="mk" {vb}><path fill="#245849" transform="{mark[0]}" d="{mark[1]}"/></svg>'
         +f'<svg class="wm" {vb}><path fill="#1E2926" transform="{word[0]}" d="{word[1]}"/></svg>')
 
+TALE='    <div class="tale" id="tale">\n      <div class="joinery" role="img" aria-label="" data-ta="aria-label=ab.alt"><div class="jn">@joinery!</div></div>\n      <p class="tale-ctl"><span aria-hidden="true" data-t="ab.s0"></span><input type="range" min="0" max="1000" value="1000" data-ta="aria-label=ab.sl"><span aria-hidden="true" data-t="ab.s1"></span></p>\n    </div>\n'
+def tale():
+    """About's top picture. With the twenty timber pictures in assets/tim it is that sequence (last and first in
+    the page, the rest fetched by the script); without them, the single joint render as before."""
+    if not os.path.exists(OUT+'assets/tim/19.avif'): return TALE
+    def fr(n,cls,load): return (f'<picture class="fr{cls}"><source media="(max-width:699px)" type="image/avif" srcset="assets/tim/{n}.m.avif"><source type="image/avif" srcset="assets/tim/{n}.avif">'
+        f'<source media="(max-width:699px)" type="image/webp" srcset="assets/tim/{n}.m.webp"><img src="assets/tim/{n}.webp" width="960" height="864" alt="" {load} decoding="async"></picture>')
+    ctl=re.search(r'<p class="tale-ctl">.*?</p>',TALE,re.S).group(0)
+    return ('    <div class="tale seqt" id="tale">\n      <div class="seq" role="img" aria-label="" data-ta="aria-label=ab.alt"><div class="seq-w" data-n="20">'
+        +fr('19','','fetchpriority="high"')+fr('00',' fr0','')+'</div><img class="mk2" src="assets/img/laftly-mark-evergreen.svg" width="446" height="399" alt=""></div>\n      '+ctl+'\n    </div>\n')
+
 def have():
     return sorted(f[:-5] for f in os.listdir(OUT+'assets/hero') if f.endswith('.avif') or re.match(r'\d\d_.*\.webp$',f))+sorted(f for f in os.listdir(OUT+'assets/hero') if f.endswith('.mp4'))
 def scene_ids():
@@ -69,7 +80,7 @@ def page(name,lang,css):
     title=re.search(r'<title>@t\(([\w.]+)\)',s).group(1)
     s=s.replace('@header',rd('header.html').strip().replace('<a class="btn btn-sm hdr-cta" href="index.html#start" data-t="hdr.cta"></a>','<a class="btn btn-sm hdr-cta hdr-biz" href="business-signup.html" data-soon data-t="biz.go"></a>') if name=='business' else rd('header.html').strip()).replace('@footer',rd('footer.html').strip().replace('data-t="ftr.state"','data-t="bz.ftr"') if name=='business' else rd('footer.html').strip())
     s=re.sub(r'@pic\(([^)]*)\)',pic,s); s=re.sub(r'@first\(([^)]*)\)',lambda m:_first(m.group(1)),s); s=re.sub(r'@r\(([^)]*)\)',ratio,s); s=re.sub(r'@table',table,s)
-    s=s.replace('@joinery!',joinery(True)).replace('@joinery',joinery()).replace('@scenes',scenes()).replace('@arr',ARR)
+    s=s.replace('@tale',tale()).replace('@joinery!',joinery(True)).replace('@joinery',joinery()).replace('@scenes',scenes()).replace('@arr',ARR)
     s=s.replace('@lead',re.search(r"lead:'(\w+)'",rd('boot.js')).group(1))
     s=re.sub(r'@css\(([\w,-]+)\)',lambda m:''.join(css[k] for k in m.group(1).split(',')),s)
     s=s.replace(f'hreflang="{lang}" lang="{lang}"',f'hreflang="{lang}" lang="{lang}" aria-current="true"')
@@ -95,7 +106,7 @@ def page(name,lang,css):
     # the page's own language is already in its HTML: only the words the scripts use travel twice (boot.js reads the rest back from the page)
     data={l:{k:v for k,v in COPY[l].items() if k in (js_keys|{title} if l==lang else keep)} for l in COPY}; data['_page']={'lang':lang,'title':title}
     blob=json.dumps(data,ensure_ascii=False,separators=(',',':')).replace('</','<\\/')
-    s=s.replace('@copy',blob).replace('@boot',minjs(rd('boot.js')).replace('@have',json.dumps(have(),separators=(',',':'))).replace('@secs',(open(HERE+'/art/clips.json').read().replace(' ','') if os.path.exists(HERE+'/art/clips.json') else '{}')).replace('@spots',open(HERE+'/art/spots.json').read().replace(' ','')))
+    s=s.replace('@copy',blob).replace('@boot',minjs(rd('boot.js')).replace('@have',json.dumps(have(),separators=(',',':'))).replace('@cues',(open(HERE+'/art/clips.cue.json').read().replace(' ','') if os.path.exists(HERE+'/art/clips.cue.json') else '{}')).replace('@secs',(open(HERE+'/art/clips.json').read().replace(' ','') if os.path.exists(HERE+'/art/clips.json') else '{}')).replace('@spots',open(HERE+'/art/spots.json').read().replace(' ','')))
     if lang=='es':   # Spanish pages link to Spanish pages; only the EN switch and the alternates point back
         s=re.sub(r'href="(%s)\.html'%'|'.join(PAGES),r'href="\1.es.html',s)
         s=re.sub(r'(hreflang="(?:en|x-default)" href=")([\w-]+)\.es\.html',r'\1\2.html',s)

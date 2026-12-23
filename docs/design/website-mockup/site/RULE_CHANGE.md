@@ -125,3 +125,4 @@ Round 25 wording: business headline is now "See the job first. Pay only for a pi
 fee only on a confirmed pick). About no longer says "Laftly LLC runs Laftly."; the company name stays in the facts row
 and footer (WEB-008/WEB-021: lawyer to confirm that is enough). New lead line over the launch-offer terms: "Your first
 pick is free." (terms under it unchanged, FEE-010/WEB-005).
+Round 26 wording: business headline is now "See the job first. Pay only when a homeowner picks you and you confirm."

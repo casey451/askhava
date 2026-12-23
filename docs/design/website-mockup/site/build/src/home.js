@@ -231,7 +231,7 @@ var story=(function(){
       if(at!==i||seeing)return;
       if(cur!==b[1]){cur=b[1];++cuts;layers(b[1],true)}
       box.classList.remove('hold');
-      if(wait)later(land,(H.secs[clipList(b[2])[0]]||1.5)*1000*H.cue);
+      if(wait){var f0=clipList(b[2])[0];later(land,(H.cues[f0]!=null?H.cues[f0]:(H.secs[f0]||1.5)*H.cue)*1000)}
     });
     /* A quick fix's words change with the picture; its tick waits for its cure: the clip first travels to the problem (see "cue").
        Without a clip, or if the clip is slow to come, they land at once or after a moment. */

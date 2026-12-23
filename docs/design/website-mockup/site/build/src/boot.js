@@ -47,6 +47,7 @@ var LAFTLY={
     hold:1000,
     stills:{say:'02_stuck_loop',quotes:'02_stuck_loop',pick:'04_door',work:'05_repair',done:'07_pullback',more:''},
     secs:@secs,
+    cues:@cues,
     ms:{open:2600,say:3200,quotes:4800,pick:2600,work:2800,done:2800,more:2200,also:2800,yard:2400,home:4200},
     fit:[0,0,1],
     have:@have,

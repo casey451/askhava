@@ -50,6 +50,18 @@ put(find('hero',alpha=True),'home-cut',1200,58,80,alpha=True)
 put(find('dusk',alpha=True),'dusk-cut',1200,58,80,alpha=True)   # evening home, no ground: the dark closing band
 put(find('page_business'),'biz',800,58,80)                      # top of For businesses
 put(find('timbers_apart'),'timbers-a',960,58,80); put(find('timbers_joined'),'timbers-b',960,58,80)   # About: the name story
+# About's showpiece: twenty positions of the two timbers coming together, 960 wide and a 600 phone set.
+# All twenty or none (a part set would stutter). TIM_SRC names another folder for trying stand-ins.
+TS=os.environ.get('TIM_SRC'); tim=[(TS+'/timbers_%02d_page.png'%i if TS else find('timbers_%02d'%i)) for i in range(20)]
+if all(p and os.path.exists(p) for p in tim):
+    TO=OUT+'../tim/'; os.makedirs(TO,exist_ok=True)
+    for i,p in enumerate(tim):
+        for suf,w,qa,qw in (('',960,60,78),('.m',600,56,76)):
+            o=TO+'%02d%s.avif'%(i,suf)
+            if os.path.exists(o) and os.path.getmtime(o)>os.path.getmtime(p) and '--all' not in sys.argv: continue
+            im=open_rgb(p); im=im.resize((w,round(w*im.height/im.width)),Image.LANCZOS)
+            im.save(o,quality=qa,speed=3); im.save(o[:-5]+'.webp',quality=qw,method=6)
+    print('timbers',sum(os.path.getsize(TO+f) for f in os.listdir(TO) if f.endswith('.avif') and '.m.' not in f)//1024,'KB avif 960;',sum(os.path.getsize(TO+f) for f in os.listdir(TO) if f.endswith('.m.avif'))//1024,'KB avif 600')
 put(find('how_wide'),'how-a',1200,58,80); put(find('how_wide_work'),'how-w',1200,58,80)            # How it works: the steps' picture
 put(find('page_privacy'),'card',800,58,80)                      # the kitchen table with a blank card: the privacy card's place
 names=set(re.sub(r'(_page)?\.png$','',f) for d in (S,S+'raw/') if os.path.isdir(d) for f in os.listdir(d) if f.endswith('.png'))
@@ -93,7 +105,7 @@ if wrong and prist:
 # picture. With these caps the whole story is at most about 4 MB wide and 2.3 MB on a phone, fetched one beat
 # ahead and never in the first view.
 import glob,shutil,subprocess
-CAP={'':200,'.m':110}; FLOOR={'':150,'.m':90}; TOP={'':400,'.m':240}; CRF=range(22,39,2)
+CAP={'':200,'.m':110}; FLOOR={'':150,'.m':90}; TOP={'':700,'.m':380}; CRF=range(22,39,2)
 def fit(src,dst,cap):
     """Copies src to dst if it is within cap bytes, else re-encodes it (H.264, no sound, same size and rate)."""
     if os.path.getsize(src)<=cap: shutil.copy2(src,dst); return 'as is'
@@ -106,6 +118,7 @@ def fit(src,dst,cap):
 def length(path,name,man):
     m=json.load(open(man)).get(name,{}) if os.path.exists(man) else {}
     return m.get('seconds') or round(float(subprocess.run(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',path],capture_output=True,text=True).stdout),2)
+if os.environ.get('NO_CLIPS'): sys.exit()   # stills only, while hero4 is still writing clips
 best={}
 for src in glob.glob(S+'../web/story/[0-9][0-9]_*.mp4')+glob.glob(S+'../web/animatic/[0-9][0-9]_*.mp4'):   # these two folders only: hero4 keeps trial encodes elsewhere
     n=os.path.basename(src)[:-4]; rank=('animatic' not in src,os.path.getmtime(src))
@@ -129,4 +142,7 @@ for n,(_,src) in sorted(best.items()):
                 subprocess.run(['ffmpeg','-v','error','-y','-i',dst,'-frames:v','1',OUT+base+'.png'],check=True)
                 im=Image.open(OUT+base+'.png').convert('RGB'); im.thumbnail((1200,800)); im.save(OUT+base+'.webp',quality=80,method=6); os.remove(OUT+base+'.png')
 if secs: json.dump(secs,open(H+'/clips.json','w')); json.dump(seen,open(stamp,'w'))
+# A clip's manifest entry may say when its cure begins ("cue", seconds from its start): the tick lands then.
+_m=S+'../web/story/manifest.json'; _man=json.load(open(_m)) if os.path.exists(_m) else {}
+json.dump({k:v['cue'] for k,v in _man.items() if isinstance(v,dict) and 'cue' in v and not k.endswith('.m')},open(H+'/clips.cue.json','w'))
 print(' '.join(sorted(f[:-5] for f in os.listdir(OUT) if f.endswith('.avif'))))

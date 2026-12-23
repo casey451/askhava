@@ -183,7 +183,7 @@ var c=clip(key(b),function(){
 if(at!==i||seeing)return;
 if(cur!==b[1]){cur=b[1];++cuts;layers(b[1],true)}
 box.classList.remove('hold');
-if(wait)later(land,(H.secs[clipList(b[2])[0]]||1.5)*1000*H.cue);
+if(wait){var f0=clipList(b[2])[0];later(land,(H.cues[f0]!=null?H.cues[f0]:(H.secs[f0]||1.5)*H.cue)*1000)}
 });
 function land(){if(at!==i||!wait)return;wait=false;fix(b[2],true);if(kind==='yard')pristine(true)}
 wait=!!b[2]&&c===1;

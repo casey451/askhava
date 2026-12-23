@@ -48,13 +48,15 @@ TH = 0.34                          # timber depth (the mark is 1 m wide, so thes
 N_POS = 20
 
 
-def spruce(name):
+def spruce(name, offset=None):
     """Solid spruce: growth rings are real cylinders round a pith that runs along the timber's local X, so every cut face shows what
     it should: rings on the ends, straight or cathedral grain on the faces, drying checks that follow the rays."""
     m, nt, out = lib.new_mat(name)
     N = lib._n
     tc = N(nt, 'ShaderNodeTexCoord')
     P = tc.outputs['Object']
+    if offset:                         # a different stretch of the tree for each log (used by the story's ending; the stills pass none)
+        P = N(nt, 'ShaderNodeVectorMath', {0: P, 1: offset}, operation='ADD').outputs[0]
     wob = N(nt, 'ShaderNodeTexNoise', {'Vector': N(nt, 'ShaderNodeMapping', {'Vector': P, 'Scale': (0.9, 2.2, 2.2)}).outputs[0], 'Scale': 1.0, 'Detail': 2.0})
     wsc = N(nt, 'ShaderNodeVectorMath', {0: wob.outputs['Color'], 'Scale': 0.022}, operation='SCALE')
     pw = N(nt, 'ShaderNodeVectorMath', {0: P, 1: wsc.outputs[0]}, operation='ADD')
@@ -111,11 +113,11 @@ def spruce(name):
     return m
 
 
-def timber(name, poly, ang, centre):
+def timber(name, poly, ang, centre, offset=None):
     """Extrude an outline into a beam whose local X runs along its length (so the wood's rings follow it)."""
     ca, sa = math.cos(-ang), math.sin(-ang)
     loc = [((x - centre[0]) * ca - (y - centre[1]) * sa, (x - centre[0]) * sa + (y - centre[1]) * ca) for x, y in poly]
-    o = lib.prism(name, loc, 0.0, TH, spruce('spruce_' + name), 'z', 0)
+    o = lib.prism(name, loc, 0.0, TH, spruce('spruce_' + name, offset), 'z', 0)
     o.rotation_euler = (0, 0, ang); o.location = (centre[0], centre[1], 0.0)
     return o
 

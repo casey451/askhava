@@ -262,6 +262,24 @@ html:not(.js) .tale-ctl{display:none}
 .wood{position:absolute;left:-7.2%;top:-22.5%;width:40.7%}
 .wood img{width:100%;height:auto;-webkit-mask-image:radial-gradient(closest-side,#000 80%,transparent);mask-image:radial-gradient(closest-side,#000 80%,transparent)}
 @media(min-width:900px){.tale{margin-top:0}.ab-hero .display{font-size:min(3.9vw,4.4rem)}}
+/* the twenty-picture version: no card, large, on the page itself */
+.seqt{background:none;padding:0;border-radius:0;overflow:visible;contain:none;position:relative;margin-inline:calc(var(--pad)*-.6)}
+.seq{position:relative;width:100%;aspect-ratio:10/9;-webkit-mask-image:radial-gradient(closest-side,#000 86%,transparent);mask-image:radial-gradient(closest-side,#000 86%,transparent)}
+.seq-w{position:absolute;inset:0;opacity:clamp(0,calc(10 - var(--q)*10),1)}
+html:not(.js) .seqt{--q:.85}
+.fr{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+.fr:first-child{opacity:1}
+.fr img{display:block;width:100%;height:100%}
+html:not(.js) .fr0{display:none}
+/* the flat mark lies exactly on the timbers seen from above */
+.mk2{position:absolute;left:16.9%;top:14.7%;width:67%;height:66.8%;opacity:clamp(0,calc(var(--q)*10 - 8.5),1)}
+.seqt .tale-ctl{margin-top:-6px;padding-bottom:0}
+@media(max-width:899px){.ab-grid{grid-template-columns:minmax(0,1fr)}.ab-text{display:contents}.ab-grid .tale{order:1}.ab-grid .lede,.ab-grid .facts{order:2}.ab-grid .seqt{margin-block:-8px 4px}}
+@media(min-width:900px){
+  .ab-grid:has(.seqt){grid-template-columns:minmax(0,44fr) minmax(0,56fr)}
+  .seqt{margin-inline:0 calc(var(--pad)*-.7);width:min(108%,(100svh - var(--hh) - 96px)*1.111);justify-self:center}
+  .ab-grid:has(.seqt) .display{font-size:min(3.5vw,4rem)}
+}
 /*@page-top*/
 .pg-hero{padding-block:clamp(24px,5vh,64px) clamp(28px,5vh,64px);overflow-x:clip}
 .pg-grid{display:grid;gap:clamp(8px,3vw,40px);align-items:center}
@@ -291,6 +309,49 @@ html:not(.js) .tale-ctl{display:none}
 .cmp-l{position:absolute;top:8%;background:var(--ink);color:var(--ivory);padding:2px 12px;border-radius:12px;pointer-events:none}
 .cmp-l0{left:8%}.cmp-l1{right:8%}
 html:not(.js) .cmp-r,html:not(.js) .cmp-h{display:none}
+/*@biz-top*/
+.fee{background:var(--deep);border-radius:20px;padding:clamp(20px,3vw,34px)}
+.fee-h{font-weight:600}
+.fee-rows div{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:16px 0;border-bottom:1px solid rgba(247,245,240,.16)}
+.fee-rows div:last-child{border:0;padding-bottom:0}
+.fee-rows dd{font-family:var(--serif);font-size:clamp(2.2rem,1.6rem + 2vw,3.4rem);line-height:1;font-variant-numeric:lining-nums}
+.calc{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;align-items:center;margin-top:14px;padding-bottom:16px;border-bottom:1px solid rgba(247,245,240,.16)}
+html:not(.js) .calc{display:none}
+.calc-in{display:flex;align-items:center;gap:6px;background:var(--paper);color:var(--ink);border-radius:12px;padding:0 14px;font-family:var(--serif);font-size:1.5rem;font-variant-numeric:lining-nums}
+.calc-in input{flex:1;min-width:0;width:100%;min-height:48px;border:0;background:none;font:inherit;color:inherit}
+.calc-m{display:flex;align-items:center;gap:10px;min-height:44px}
+.calc-h{margin:-6px 0 0 34px;opacity:.86}
+.calc-out{display:block;min-height:1.3em;margin-top:8px;font-family:var(--serif);font-size:clamp(1.25rem,1.1rem + .6vw,1.5rem);line-height:1.25}
+.calc-m input{width:24px;height:24px;flex:none;accent-color:var(--ivory)}
+.fee.live .fee-rows div{opacity:.62;transition:opacity .25s ease}
+.fee.live .fee-rows div.on{opacity:1}
+.fee.live .fee-rows .on dd{transform:scale(1.08);transform-origin:100% 60%}
+.fee-rows dd{transition:transform .3s var(--ease)}
+.offer{margin-top:22px;padding:16px 20px;border:1px solid var(--line);border-radius:14px;max-width:32em}
+.on-green .offer{border-color:rgba(247,245,240,.4)}
+.fee-n{margin-top:18px;padding-top:16px;border-top:1px solid rgba(247,245,240,.16)}
+.fee-rows dt{max-width:16em}
+.bz-hero .pg-grid{align-items:start}
+@media(min-width:900px){.bz-hero .display{font-size:min(4.3vw,4.4rem)}}
+@media(max-width:899px){.bz-hero .display{font-size:min(clamp(2.2rem,1.1rem + 3.6vw,4.6rem),8.6vw)}}
+.pg-free{display:block;margin-top:12px;color:var(--soft)}
+.fee.solo{position:relative;color:var(--ivory);width:min(100%,28rem);margin-top:-3.5rem;padding:clamp(16px,2vw,24px) clamp(18px,2.4vw,28px)}
+.bz-hero .pg-pic{aspect-ratio:3/2}
+.fee.solo .calc-h{display:none}
+.fee.solo .calc-m:has(input:checked)+.calc-h{display:block}
+.fee.solo .calc-out{margin-top:2px;font-size:1.25rem}
+.fee.solo .fee-h{font-size:1.0625rem;line-height:1.3}
+.offer b{display:block;font:400 clamp(1.5rem,1.2rem + 1vw,2rem)/1.15 var(--serif);margin-bottom:6px}
+.bz-hero .offer{margin-top:clamp(24px,4vh,40px)}
+.see-grid .jcard{margin-top:clamp(20px,3.5vh,40px)}
+.fee.solo :focus-visible{outline-color:var(--ivory)}
+.fee.solo .fee-rows div{padding:7px 0}
+.fee.solo .fee-rows dd{font-size:clamp(1.9rem,1.5rem + 1.2vw,2.5rem)}
+.fee.solo .calc{margin-top:10px;padding-bottom:12px}
+@media(min-width:900px){
+  .bz-hero .pg-pic{margin-inline:6% calc(var(--pad)*-1)}
+  .fee.solo{margin:-8rem 0 0 -5%}
+}
 /*@below*/
 section{scroll-margin-top:var(--hh)}
 .sec{padding-block:clamp(40px,6vh,72px)}
@@ -582,6 +643,8 @@ html:not(.js) .ptog{display:none}
 
 /* Business: the picture, with the fee calculator set into it, is the first thing on the page */
 .bz-hero .pg-grid{align-items:start}
+@media(min-width:900px){.bz-hero .display{font-size:min(4.3vw,4.4rem)}}
+@media(max-width:899px){.bz-hero .display{font-size:min(clamp(2.2rem,1.1rem + 3.6vw,4.6rem),8.6vw)}}
 .pg-free{display:block;margin-top:12px;color:var(--soft)}
 .fee.solo{position:relative;color:var(--ivory);width:min(100%,28rem);margin-top:-3.5rem;padding:clamp(16px,2vw,24px) clamp(18px,2.4vw,28px)}
 .bz-hero .pg-pic{aspect-ratio:3/2}
@@ -619,7 +682,9 @@ html:not(.js) .ptog{display:none}
   .js .rw-bg img{width:100%;height:100%;object-fit:cover;object-position:0 50%}
   .js .rw-bg2{opacity:0}
   .js [data-step="3"] .rw-bg2,.js [data-step="1"] .rw:nth-child(1) .rw-v>*:not(.rw-bg2),.js [data-step="2"] .rw:nth-child(2) .rw-v>*,.js [data-step="3"] .rw:nth-child(3) .rw-v>*{opacity:1}
-  .js .rw-v .bub{align-self:start;margin-top:6%}
+  .js .rw-v .bub{align-self:end;justify-self:start;margin:0 0 5% 5%;font-size:clamp(1.3rem,1rem + 1vw,1.8rem)}
+  .js .rw:nth-child(2) .rw-v{transform:translateY(28%)}
+  .js .rw-v .jcard{width:min(84%,23rem)}
   .js .rw-v.qv{padding:0;transform:translateY(34%)}
   .js .rw-v .qv-q{width:min(80%,19rem);padding:12px 16px}
   .js .rw-v .qv-q+.qv-q{margin-left:0}
