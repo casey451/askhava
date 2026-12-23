@@ -370,7 +370,24 @@ def red_c_green_x(repo: Repo, x: str, x_job: dict[str, Any] | None = None) -> Ap
 
 
 def name(repo: Repo, task: str = "T640") -> str:
-    return f"claude/train/{task}-{repo.main[:12]}"
+    return train_name(repo.main, task)
+
+
+def train_name(main: str, task: str = "T640") -> str:
+    """The well-formed train ref name for main's sha."""
+    return f"claude/train/{task}-{main[:12]}"
+
+
+def malformed_name(main: str) -> str:
+    """12 characters of upper-case hex, always with a letter: upper() alone changes nothing when all are digits."""
+    return f"claude/train/T640-A{main[1:12].upper()}"
+
+
+@pytest.mark.parametrize("prefix", ["123456789012", "a1b2c3d4e5f6"])
+def test_the_malformed_name_is_malformed_whatever_mains_sha(prefix: str) -> None:
+    good, bad = train_name(prefix), malformed_name(prefix)
+    assert good != bad and len(good) == len(bad)
+    assert ci_proven.TRAIN_REF.match(f"refs/heads/{good}") and not ci_proven.TRAIN_REF.match(f"refs/heads/{bad}")
 
 
 def test_a_train_tip_with_the_same_compiled_inputs_proves_the_head(tmp_path: Path,
@@ -396,7 +413,7 @@ def test_another_tasks_train_tip_and_a_malformed_name_are_ignored(tmp_path: Path
                                                                   monkeypatch: pytest.MonkeyPatch) -> None:
     repo = make(tmp_path)
     xs = [train(tmp_path, repo, ref) for ref in (name(repo, "T641"), name(repo, "T64"), name(repo) + "0",
-                                                 f"claude/train/T640-A{repo.main[:11]}", "claude/train/T640-x")]
+                                                 malformed_name(repo.main), "claude/train/T640-x")]
     api = by_sha({repo.c: [run(repo.c)], **{x: [run(x, id=12)] for x in xs}}, {11: [job("Checks", "failure")],
                                                                               12: [job("Checks")]})
     assert decide(tmp_path, monkeypatch, api, env=train_env(tmp_path)) == "unproven: Checks on C is completed/failure"
