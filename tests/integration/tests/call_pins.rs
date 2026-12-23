@@ -137,6 +137,13 @@ async fn tries(db: &mut PgConnection) -> Vec<i16> {
         .expect("tries")
 }
 
+/// Every caller's count, smallest first.
+async fn tries_by_size(db: &mut PgConnection) -> Vec<i16> {
+    let mut all = tries(db).await;
+    all.sort_unstable();
+    all
+}
+
 /// TD-CALL-13 (CALL-003, CALL-004, D-1755): 500 lines on one pool number get stored PINs unique
 /// among its open lines, and a known line ID does not give its PIN (no arithmetic relation).
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
@@ -368,12 +375,15 @@ async fn td_call_13_seven_calls_at_once_compare_six_pins(db: PgPool) {
 }
 
 /// TD-CALL-13, CALL-025, D-7639, L-2395: when the abuse alert cannot be written, the try that
-/// raises it is not kept either, so the same turn again hangs up and raises the one alert.
+/// raises it is not kept either, so the same turn again hangs up and raises the one alert. A right
+/// PIN at that step gets the same error, so no guess learns anything; once alerts work again it
+/// dials and raises none.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_13_a_failed_alert_keeps_no_counted_try(db: PgPool) {
     let mut db = db.acquire().await.expect("connection");
     let pool = one_number_pool();
-    let wrong = other_than(&[dialable_line(&mut db, &pool).await]);
+    let right = dialable_line(&mut db, &pool).await;
+    let wrong = other_than(&[right]);
     for try_no in 1..=2 {
         let reply = turn(
             &mut db,
@@ -384,6 +394,10 @@ async fn td_call_13_a_failed_alert_keeps_no_counted_try(db: PgPool) {
         .await;
         assert!(matches!(reply, Ok(VoiceReply::AskPin)));
     }
+    let busy = "+19285550165";
+    for n in 11..=15 {
+        wrong_try(&mut db, (&pool, wrong), (&sid(n), busy), ts(DAY)).await;
+    }
     sqlx::query("ALTER TABLE ops.alert RENAME TO alert_l2395")
         .execute(&mut *db)
         .await
@@ -392,18 +406,34 @@ async fn td_call_13_a_failed_alert_keeps_no_counted_try(db: PgPool) {
     let third = (&*call, STRANGER, 3);
     let failed = turn(&mut db, (&pool, wrong), third, ts(DAY)).await;
     assert!(matches!(failed, Err(CallsError::Ops)));
+    let guessed = turn(&mut db, (&pool, right), third, ts(DAY)).await;
+    assert!(
+        matches!(guessed, Err(CallsError::Ops)),
+        "a right PIN tells no more"
+    );
+    let sixth = sid(16);
+    let guessed = turn(&mut db, (&pool, right), (&sixth, busy, 1), ts(DAY)).await;
+    assert!(
+        matches!(guessed, Err(CallsError::Ops)),
+        "nor at the day's sixth"
+    );
     let rows = "SELECT count(*) FROM calls.pin_call WHERE call_sid = $1";
     assert_eq!(count(&mut db, rows, &sid(1)).await, 2);
-    assert_eq!(tries(&mut db).await, [2]);
+    assert_eq!(tries_by_size(&mut db).await, [2, 5]);
     sqlx::query("ALTER TABLE ops.alert_l2395 RENAME TO alert")
         .execute(&mut *db)
         .await
         .expect("mend the alerts");
+    let alerts = "SELECT count(*) FROM ops.alert WHERE kind = $1";
+    let other = sid(2);
+    let dials = turn(&mut db, (&pool, right), (&other, STRANGER, 3), ts(DAY)).await;
+    assert!(matches!(dials, Ok(VoiceReply::Dial(_))));
+    assert_eq!(count(&mut db, alerts, PIN_ALERT).await, 0, "a right PIN");
+    assert_eq!(tries_by_size(&mut db).await, [2, 5]);
     for _ in 0..2 {
         let again = turn(&mut db, (&pool, wrong), third, ts(DAY)).await;
         assert!(matches!(again, Ok(VoiceReply::HangUp)));
     }
-    assert_eq!(tries(&mut db).await, [3]);
-    let alerts = "SELECT count(*) FROM ops.alert WHERE kind = $1";
+    assert_eq!(tries_by_size(&mut db).await, [3, 5]);
     assert_eq!(count(&mut db, alerts, PIN_ALERT).await, 1);
 }
