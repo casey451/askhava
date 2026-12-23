@@ -157,6 +157,18 @@ pub(crate) fn emergency_negated(words: &[&str], at: usize) -> bool {
     negated_with(words, start, &["actually"])
 }
 
+/// INT-030, D-7632: whether the "today" or "urgent" word at `at` is negated ("not super urgent", "no
+/// es tan urgente"), with the usual clause and link limits. "Not just urgent" says more than urgent.
+pub(crate) fn urgent_negated(words: &[&str], at: usize) -> bool {
+    let more = at > 0 && words[at - 1] == "just";
+    !more
+        && negated_with(
+            words,
+            at,
+            &["super", "too", "all", "particularly", "terribly"],
+        )
+}
+
 /// INT-012, D-7602: whether the trade word at `at` is refused ("not plumbing", "it's not actually a
 /// plumbing thing", "no es de plomeria"), with the usual clause and link limits.
 pub(crate) fn trade_negated(words: &[&str], at: usize) -> bool {

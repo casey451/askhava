@@ -453,6 +453,41 @@ fn td_int_13_negated_answers_are_not_today() {
     assert_ne!(urgency("not urgent"), Some(Urgency::Today));
     assert_ne!(urgency("not urgently"), Some(Urgency::Today));
     assert_eq!(urgency("not today, in a few days"), Some(Urgency::FewDays));
+    for words in [
+        "not very urgent",
+        "not super urgent",
+        "it's not all that urgent",
+        "nothing urgent",
+        "doesn't need to be today",
+        "it doesn't have to be today, not very urgent",
+        "I don't need it today",
+        "no es muy urgente",
+        "no es tan urgente",
+        "nada urgente",
+        "no tiene que ser hoy",
+        "not today, sure",
+    ] {
+        assert_eq!(urgency(words), None, "{words}");
+    }
+    assert_eq!(
+        urgency("not very urgent, in the next few days"),
+        Some(Urgency::FewDays)
+    );
+    for words in [
+        "very urgent",
+        "it's not just urgent, it's an emergency",
+        "no water, urgent",
+        "no hot water today",
+        "I can't wait, it's urgent",
+        "toilet does not flush, need it today",
+        "no, it's urgent",
+        "not sure what broke but it's urgent",
+        "no tengo agua, es urgente",
+        "no puedo esperar, hoy",
+        "es muy urgente",
+    ] {
+        assert_eq!(urgency(words), Some(Urgency::Today), "{words}");
+    }
     assert_eq!(urgency("by 12/1"), Some(Urgency::ByDay));
     assert_eq!(urgency("by Friday please"), Some(Urgency::ByDay));
     assert_eq!(urgency("by May"), Some(Urgency::ByDay));
