@@ -262,7 +262,7 @@ async fn td_pick_51_a_signed_link_opens_sign_in_with_the_job_page_next(pool: PgP
         "the link signs no one in"
     );
     assert_eq!(sessions(&pool).await, 0);
-    let emailed = last_link(&mail).expect("a one-time link");
+    let emailed = link_after(&mail, 0).await.expect("a one-time link");
     assert!(emailed.ends_with(&format!("?job={JOB}")), "{emailed}");
     let code = b.press(&app, &emailed, &emailed, "").await;
     assert!(
@@ -323,7 +323,7 @@ async fn td_pick_51_another_signed_in_person_gets_plain_sign_in(pool: PgPool) {
     let mut b = Browser::default();
     let ask = "&email=crew@x.example";
     b.press(&app, SIGNIN_ROUTE, SIGNIN_ROUTE, ask).await;
-    let emailed = last_link(&mail).expect("crew link");
+    let emailed = link_after(&mail, 0).await.expect("crew link");
     b.press(&app, &emailed, &emailed, "").await;
     let done = b
         .press(&app, SIGNIN_ROUTE, &emailed, &format!("&code={CODE}"))
@@ -356,8 +356,10 @@ async fn td_pick_51_another_signed_in_person_gets_plain_sign_in(pool: PgPool) {
 async fn crew_sign_in(app: &Router, mail: &FakeMail, query: &str) -> (Browser, String) {
     let mut b = Browser::default();
     let ask = "&email=crew@x.example";
+    let before = sent_links(mail).len();
     b.press(app, SIGNIN_ROUTE, SIGNIN_ROUTE, ask).await;
-    let url = format!("{}{query}", last_link(mail).expect("crew link"));
+    let emailed = link_after(mail, before).await.expect("crew link");
+    let url = format!("{emailed}{query}");
     let code = b.press(app, &url, &url, "").await;
     assert!(
         code.contains("name=\"code\""),
@@ -430,3 +432,19 @@ async fn without_notice_links_a_notice_link_opens_plain_sign_in(pool: PgPool) {
     assert_eq!(last_link(&mail), None, "no link emailed");
     assert_eq!(sessions(&pool).await, 0);
 }
+
+/// Every one-time link emailed so far.
+fn sent_links(mail: &FakeMail) -> Vec<String> {
+    let sent = mail.sent.lock().unwrap_or_else(PoisonError::into_inner);
+    sent.clone()
+}
+
+/// The one-time link emailed after the first `before`, once it has gone (D-7608).
+async fn link_after(mail: &FakeMail, before: usize) -> Option<String> {
+    let sent = settled(|| sent_links(mail), |s| s.len() > before).await;
+    sent.get(before).cloned()
+}
+
+#[path = "../../../app/server/tests/support/settled.rs"]
+mod settled;
+use settled::settled;

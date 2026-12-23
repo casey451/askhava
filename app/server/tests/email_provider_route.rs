@@ -192,7 +192,8 @@ async fn a_member_gets_one_sign_in_email_and_none_past_the_cap(pool: PgPool) {
     let app = served(&pool, pairs("ci", &extra));
     let business = business(&pool).await;
     ask(&app, MEMBER, 1).await;
-    let sent = seen.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    let read = || seen.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    let sent = settled(read, |s| !s.is_empty()).await;
     assert_eq!(sent.len(), 1, "one email per admitted request");
     assert_eq!(sent[0].0, MEMBER, "to the member's own address");
     assert!(sent[0].1.contains("/b/sign-in/"), "it carries the link");
@@ -300,3 +301,7 @@ fn a_missing_key_stops_test_and_live_and_the_limits_default() {
     let error = email_provider(&settings, bad).err().expect("refused");
     assert!(error.to_string().contains("LAFTLY_EMAIL_DAILY_LIMIT"));
 }
+
+#[path = "support/settled.rs"]
+mod settled;
+use settled::settled;

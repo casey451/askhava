@@ -293,22 +293,25 @@ impl Browser {
     }
 }
 
-/// Asks for a sign-in link for `address`; the last link emailed.
-async fn link_for(w: &World, address: &str) -> String {
+/// Asks for a sign-in link for `address`, without waiting for its email.
+async fn ask(w: &World, address: &str) {
     let field = format!("&email={address}");
     Browser::default()
         .press(&w.app, SIGNIN_ROUTE, SIGNIN_ROUTE, &field)
         .await;
-    let sent = w.mail.sent.lock().unwrap_or_else(PoisonError::into_inner);
-    sent.last().expect("a link").clone()
 }
 
-fn emailed(w: &World) -> usize {
-    w.mail
-        .sent
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .len()
+/// Asks for a sign-in link for `address`; the link emailed for it, once it has gone (D-7608).
+async fn link_for(w: &World, address: &str) -> String {
+    let before = sent_links(w).len();
+    ask(w, address).await;
+    let sent = settled(|| sent_links(w), |s| s.len() > before).await;
+    sent.get(before).expect("a link").clone()
+}
+
+/// How many links have been emailed, once at least `due` have (D-7608).
+async fn emailed(w: &World, due: usize) -> usize {
+    settled(|| sent_links(w).len(), |n| *n >= due).await
 }
 
 async fn count(pool: &PgPool, sql: &'static str) -> i64 {
@@ -355,7 +358,7 @@ async fn td_sec_38_twenty_link_requests_with_one_left_send_one(pool: PgPool) {
         .many(&w.app, 20, SIGNIN_ROUTE, "&email=owner@x.example")
         .await;
     assert!(replies.iter().all(|r| r.contains("Check your email")));
-    assert_eq!(emailed(&w), 5, "one email for the one link left");
+    assert_eq!(emailed(&w, 5).await, 5, "one email for the one link left");
     let links: i64 =
         sqlx::query_scalar("SELECT count(*) FROM portals.login_link WHERE member_id = $1")
             .bind(w.owner)
@@ -378,9 +381,13 @@ async fn td_sec_38_new_device_sign_in_then_five_links_all_send(pool: PgPool) {
     assert!(done.contains("You're signed in"));
     w.clock.advance(SignedDuration::from_mins(2));
     for _ in 0..=LINKS_PER_LIFE {
-        link_for(&w, "owner@x.example").await;
+        ask(&w, "owner@x.example").await;
     }
-    assert_eq!(emailed(&w), 6, "the first link, then 5 of 6 requests");
+    assert_eq!(
+        emailed(&w, 6).await,
+        6,
+        "the first link, then 5 of 6 requests"
+    );
 }
 
 /// TD-SEC-38 (D-1777, D-1837, SEC-048): 20 simultaneous checks on a link with one try left reach
@@ -645,3 +652,13 @@ async fn td_sec_38_hanging_verify_leaves_the_pool_free(pool: PgPool) {
     assert_eq!(idle_in_transaction(&pool).await, 0);
     hung.abort_all();
 }
+
+/// Every link emailed so far.
+fn sent_links(w: &World) -> Vec<String> {
+    let sent = w.mail.sent.lock().unwrap_or_else(PoisonError::into_inner);
+    sent.clone()
+}
+
+#[path = "../../../app/server/tests/support/settled.rs"]
+mod settled;
+use settled::settled;
