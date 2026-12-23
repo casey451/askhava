@@ -374,11 +374,7 @@ async fn td_sec_40_the_link_and_try_caps_hold_through_the_route(pool: PgPool) {
     for n in 0..5 {
         ask_now(&w, "owner@x.example", 10 + n).await;
     }
-    assert_eq!(
-        owner_emails(&w, 5).await,
-        5,
-        "five links a member in 15 minutes"
-    );
+    assert_eq!(emails(&w, 5).await, 5, "five links a member in 15 minutes");
 }
 
 #[sqlx::test(migrator = "MIGRATOR")]
@@ -561,7 +557,7 @@ async fn ask_now(w: &World, address: &str, n: u8) -> usize {
 }
 
 /// How many emails have gone, once at least `due` have (D-7608): each to the owner, with a link.
-async fn owner_emails(w: &World, due: usize) -> usize {
+async fn emails(w: &World, due: usize) -> usize {
     let sent = settled(|| w.mail.sent(), |s| s.len() >= due).await;
     for (to, text) in &sent {
         assert_eq!(to, "owner@x.example", "to the address asked for");
