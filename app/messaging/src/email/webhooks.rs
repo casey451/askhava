@@ -100,7 +100,7 @@ pub async fn receive_email_event(
 }
 
 /// The longest provider email ID `messaging.email_event` stores (its `provider_id` check).
-const MAX_PROVIDER_ID: usize = 128;
+pub(super) const MAX_PROVIDER_ID: usize = 128;
 /// The longest event name after `email.` that `messaging.email_event` stores (its `kind` check).
 const MAX_EVENT_NAME: usize = 32;
 

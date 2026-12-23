@@ -110,7 +110,9 @@ pub async fn run(
             rotate_keys(db, &vault()?, photos.as_ref(), out).await
         }
         [word, version] if word == "retire-index-version" => {
-            let version: u16 = version.trim().parse().map_err(|_| usage())?;
+            // Key versions are kept as `smallint`; a higher one is a mistyped command (L-1561).
+            let version: i16 = version.trim().parse().map_err(|_| usage())?;
+            let version = u16::try_from(version).map_err(|_| usage())?;
             retire(db, &vault()?, version, out).await
         }
         _ => Err(usage()),

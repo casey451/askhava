@@ -128,6 +128,8 @@ enum Mode {
     OnePage,
     /// Every page names the same next cursor.
     Stuck,
+    /// Three pages name each other in turn (L-0709).
+    Cycle,
 }
 
 struct Probe<'a> {
@@ -179,6 +181,16 @@ impl ReconcileStripe for Probe<'_> {
                 charges: Vec::new(),
                 next: Some("ch_FakeT334stuck".to_owned()),
             }),
+            Mode::Cycle => {
+                let mut seen = self.seen.lock().expect("lock");
+                seen.push((0, 0));
+                assert!(seen.len() < 10, "a cycle of cursors is read for ever");
+                let next = ["ch_FakeCycleA", "ch_FakeCycleB", "ch_FakeCycleC"][seen.len() % 3];
+                Ok(ChargePage {
+                    charges: Vec::new(),
+                    next: Some(next.to_owned()),
+                })
+            }
             Mode::Paged => {
                 let page = self.inner.list_charges_page(since, after, limit).await?;
                 let held = entries(&self.pool, "charge").await;
@@ -467,6 +479,14 @@ async fn td_fee_60_a_failed_run_leaves_the_checkpoint(pool: PgPool) {
     *stripe.down_after.lock().expect("lock") = None;
     let failed = reconcile(&pool, &stuck, &secret(), night(3)).await;
     assert!(matches!(failed, Err(MoneyEventError::Stripe)), "{failed:?}");
+    assert_eq!(checkpoint(&pool).await, Some(night(0).as_second()));
+    let cycle = Probe {
+        mode: Mode::Cycle,
+        ..stuck
+    };
+    let failed = reconcile(&pool, &cycle, &secret(), night(3)).await;
+    assert!(matches!(failed, Err(MoneyEventError::Stripe)), "{failed:?}");
+    assert_eq!(cycle.seen.lock().expect("lock").len(), 4, "L-0709");
     assert_eq!(checkpoint(&pool).await, Some(night(0).as_second()));
     let report = run(&pool, &stripe, night(4)).await;
     assert_eq!(stripe.reads().last(), Some(&night(-3).as_second()));

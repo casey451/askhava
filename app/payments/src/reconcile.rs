@@ -1057,19 +1057,24 @@ async fn listed(
     // A failed list retry still sees the growing outage, without moving the original window.
     let since = read_from(pool, checked_at).await?.min(now - LOOKBACK);
     let mut report = ReconcileReport::default();
-    let mut cursor: Option<String> = None;
+    let mut cursors: Vec<String> = Vec::new();
     loop {
         let page = stripe
-            .list_charges_page(since, cursor.as_deref(), PAGE_SIZE)
+            .list_charges_page(since, cursors.last().map(String::as_str), PAGE_SIZE)
             .await
             .map_err(|_| MoneyEventError::Stripe)?;
+        // Any cursor seen before, not only the last, would read the same pages for ever (L-0709).
+        if page
+            .next
+            .as_ref()
+            .is_some_and(|next| cursors.contains(next))
+        {
+            return Err(MoneyEventError::Stripe);
+        }
         one_page(pool, stripe, id_secret, (&page.charges, now), &mut report).await?;
         match page.next {
             None => break,
-            Some(next) if cursor.as_deref() == Some(next.as_str()) => {
-                return Err(MoneyEventError::Stripe);
-            }
-            Some(next) => cursor = Some(next),
+            Some(next) => cursors.push(next),
         }
     }
     Ok(report)

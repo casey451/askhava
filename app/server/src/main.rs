@@ -34,6 +34,7 @@ use tokio::net::TcpListener;
 
 #[tokio::main]
 async fn main() -> io::Result<()> {
+    check_command(&std::env::args().skip(1).collect::<Vec<_>>())?;
     laftly_server::install_crypto_provider()?;
     let (settings, _log_guard) = laftly_server::start_up()?;
     let pairs = laftly_server::env_pairs()?;
@@ -84,6 +85,23 @@ async fn main() -> io::Result<()> {
         .into_iter()
         .fold(app, |app, ai| app.layer(axum::Extension(ai)));
     serve_until_stop(listener, app, watch).await
+}
+
+/// Refuses, before anything starts, a command this binary does not have or one with words it does not
+/// take, so a mistyped `migrate` never serves and `migrate --dry-run` never migrates (OPS-013,
+/// Hermes L-1487). The message holds none of the words given. No word at all serves.
+fn check_command(args: &[String]) -> io::Result<()> {
+    let words: Vec<&str> = args.iter().map(String::as_str).collect();
+    match words[..] {
+        []
+        | ["migrate" | "bootstrap-owner" | "rotate-keys"]
+        | ["retire-index-version", _]
+        | ["replay", ..] => Ok(()),
+        _ => Err(io::Error::other(
+            "usage: server [migrate | bootstrap-owner | replay <options> | rotate-keys | \
+             retire-index-version <version>]",
+        )),
+    }
 }
 
 /// Serves `app` until SIGINT/SIGTERM or the liveness watch fails.
@@ -474,5 +492,49 @@ mod l1496_echo {
         }
         let password = read_password().expect("pipe read");
         println!("L1496_PIPE:{password}");
+    }
+}
+
+#[cfg(test)]
+mod command_tests {
+    //! OPS-013, L-1487: only a command this binary has goes on; anything else serves nothing.
+
+    use super::check_command;
+
+    fn ok(words: &[&str]) -> bool {
+        let args: Vec<String> = words.iter().map(|w| (*w).to_owned()).collect();
+        check_command(&args).is_ok()
+    }
+
+    #[test]
+    fn only_known_commands_go_on() {
+        for words in [
+            &[][..],
+            &["migrate"],
+            &["bootstrap-owner"],
+            &["rotate-keys"],
+            &["retire-index-version", "1"],
+            &["replay", "--any", "thing"],
+        ] {
+            assert!(ok(words), "{words:?}");
+        }
+        for words in [
+            &["migrat"][..],
+            &[""],
+            &["serve"],
+            &["migrate", "--dry-run"],
+            &["bootstrap-owner", "now"],
+            &["rotate-keys", "1"],
+            &["retire-index-version"],
+        ] {
+            assert!(!ok(words), "{words:?}");
+        }
+    }
+
+    #[test]
+    fn a_refusal_repeats_no_word_it_was_given() {
+        let error = check_command(&["fake-secret".to_owned()]).expect_err("refused");
+        assert!(!error.to_string().contains("fake-secret"));
+        assert!(error.to_string().starts_with("usage: server"));
     }
 }

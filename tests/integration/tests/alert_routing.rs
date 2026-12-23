@@ -931,3 +931,36 @@ async fn daily_usage_stops_at_the_observation(pool: PgPool) {
 async fn monthly_usage_stops_at_the_observation(pool: PgPool) {
     check_usage_window(pool, EmailLimits::new(100, 10).expect("limits"), 7).await;
 }
+
+/// L-2066 (SEC-051, OPS-004): the two hourly checks do not wait on each other: with the webhook
+/// check failing, email use at its limit still raises its alert, the next run is still queued and the
+/// failed run stays to be tried again.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_failed_webhook_check_does_not_skip_the_email_use_check(pool: PgPool) {
+    let base = recorder(Seen::default()).await;
+    let clock = Arc::new(ManualClock::new(at(NIGHT)));
+    let registry = registry(clock.clone(), &base, "l2066");
+    sent_emails(&pool, 90, at(NIGHT) - HOUR * 2, "c").await;
+    let mut conn = pool.acquire().await.expect("conn");
+    schedule_hourly_checks(&mut conn, clock.now() - HOUR)
+        .await
+        .expect("seed");
+    sqlx::query("ALTER TABLE messaging.email_event RENAME TO email_event_gone")
+        .execute(&pool)
+        .await
+        .expect("break the webhook check");
+    run_due(&pool, &registry, &clock, false).await;
+    let alerts: i64 = sqlx::query_scalar("SELECT count(*) FROM ops.alert WHERE kind = $1")
+        .bind(EMAIL_LIMIT_ALERT)
+        .fetch_one(&pool)
+        .await
+        .expect("alerts");
+    assert_eq!(alerts, 1, "the email-use check ran");
+    let waiting: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM core.task WHERE kind = $1 AND done_at IS NULL")
+            .bind(HOURLY_CHECKS_KIND)
+            .fetch_one(&pool)
+            .await
+            .expect("tasks");
+    assert_eq!(waiting, 2, "the failed run and the next one");
+}
