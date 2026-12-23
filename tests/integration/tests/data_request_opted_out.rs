@@ -423,6 +423,81 @@ async fn td_priv_32_no_confirmed_address_gets_the_help_email_answer(pool: PgPool
     assert_eq!(verify.sends().await, 0);
 }
 
+/// The request ID on the code step `page`.
+fn request_id(page: &str) -> String {
+    let (_, rest) = page
+        .split_once("name=\"request\" value=\"")
+        .expect("a request ID");
+    rest.split('"').next().expect("ID").to_owned()
+}
+
+/// Her code step's "Text me the code again" press for request `id`.
+async fn resend(app: &Router, jar: &CookieJar, id: &str) -> Reply {
+    let form = format!("&request={id}");
+    call(app, "/h/my-data/resend", jar, (Some(&form), Site::Own)).await
+}
+
+/// TD-PRIV-32, CON-035, L-0118: a request opened by code before she turned texts off is not
+/// texted again: the resend answers as a listed number's first request does, with a link to her
+/// confirmed address, or the help-email answer when she has none. A request that is not hers
+/// gets the closed answer and no email.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_priv_32_a_resend_after_texts_off_sends_no_code(pool: PgPool) {
+    let verify = FakeVerify::default();
+    let app = app(&pool, &verify);
+    let people = [("+19285550184", Some(true)), ("+19285550185", None)];
+    for (n, (phone, address)) in (1..).zip(people) {
+        let her = Her {
+            phone,
+            listed: false,
+            address,
+        };
+        let (_, jar) = homeowner(&pool, her).await;
+        let id = request_id(&ask(&app, &jar, "delete").await.text);
+        assert_eq!(verify.sends().await, n, "the first code");
+        let off = call(&app, "/h/texts-off", &jar, (Some(""), Site::Own)).await;
+        assert_eq!(off.status, 200);
+        let closed = resend(&app, &jar, "999999").await;
+        assert_eq!(closed.status, 404, "{}", closed.text);
+        let emails = link_emails(&pool).await;
+        let again = resend(&app, &jar, &id).await;
+        assert_eq!(verify.sends().await, n, "no code once texts are off");
+        let first = ask(&app, &jar, "delete").await;
+        assert_eq!((again.status, &again.text), (first.status, &first.text));
+        let sent = i64::from(address.is_some());
+        assert_eq!(link_emails(&pool).await, emails + sent);
+    }
+    let open = call(
+        &app,
+        &link_path(&pool).await,
+        &CookieJar::new(),
+        (None, Site::Own),
+    )
+    .await;
+    assert!(open.text.contains("You asked us to delete your data."));
+}
+
+/// TD-PRIV-32, CON-035, L-0118: when the suppression list cannot be read, a resend sends nothing.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_priv_32_a_resend_with_an_unreadable_list_sends_nothing(pool: PgPool) {
+    let verify = FakeVerify::default();
+    let app = app(&pool, &verify);
+    let her = Her {
+        phone: HER.0,
+        listed: false,
+        address: Some(true),
+    };
+    let (_, jar) = homeowner(&pool, her).await;
+    let id = request_id(&ask(&app, &jar, "copy").await.text);
+    assert_eq!(verify.sends().await, 1);
+    sqlx::query("ALTER TABLE messaging.suppression RENAME TO suppression_l0118")
+        .execute(&pool)
+        .await
+        .expect("hide the list");
+    assert_eq!(resend(&app, &jar, &id).await.status, 500);
+    assert_eq!((verify.sends().await, link_emails(&pool).await), (1, 0));
+}
+
 /// TD-PRIV-32: an unlisted number keeps the code path: one Verify send, the code step, no link.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_32_unlisted_number_keeps_the_code(pool: PgPool) {

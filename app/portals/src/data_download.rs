@@ -215,7 +215,7 @@ pub async fn resend_request_code<V: VerifyAdapter>(
     on_file: &OnFile,
     (request_id, now): (i64, Timestamp),
 ) -> Result<DataRequest, RequestError> {
-    let request = open_one(pool, on_file, request_id, now).await?;
+    let request = her_open_request(pool, on_file, request_id, now).await?;
     send_request_code(pool, (verify, key), on_file, (request, now)).await?;
     Ok(request)
 }
@@ -262,9 +262,12 @@ async fn send_request_code<V: VerifyAdapter>(
         .map_err(|_| RequestError::Verify)
 }
 
-/// Her stored request `request_id` while not past its due date at `now`, on a connection held
-/// only for the read.
-async fn open_one(
+/// PRIV-031: her stored request `request_id` while not past its due date at `now`, on a connection
+/// held only for the read.
+///
+/// # Errors
+/// [`RequestError::NoRequest`] or [`RequestError::Database`].
+pub async fn her_open_request(
     pool: &PgPool,
     on_file: &OnFile,
     request_id: i64,
@@ -330,7 +333,7 @@ pub async fn confirm_request<V: VerifyAdapter>(
     on_file: &OnFile,
     (request_id, code, now): (i64, &str, Timestamp),
 ) -> Result<Acted, RequestError> {
-    let request = open_one(pool, on_file, request_id, now).await?;
+    let request = her_open_request(pool, on_file, request_id, now).await?;
     let code = parse_code(code).ok_or(RequestError::WrongCode)?;
     let reserved = reserve_try(pool, challenge_of(&request), now).await;
     let challenge = reserved

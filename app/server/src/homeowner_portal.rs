@@ -26,14 +26,14 @@
 //! `portals`' `more_held_items`: job descriptions, intake answers, feedback, and opt-out, START and
 //! HELP records; T820, D-5399). `POST`
 //! [`DATA_REQUEST_ROUTE`] opens a copy or delete request and texts its code, `POST`
-//! [`DATA_RESEND_ROUTE`] texts it again, and `POST` [`DATA_CODE_ROUTE`] acts only on her open
-//! request with the right code: a copy answers the same file, a delete the PRIV-011 sentence. Each
+//! [`DATA_RESEND_ROUTE`] texts it again (never to a number listed since), and `POST`
+//! [`DATA_CODE_ROUTE`] acts only on her open request with the right code: a copy answers the same file, a delete the PRIV-011 sentence. Each
 //! send passes `admit_code_send` (the IP, then her contact) and each check `admit_code_try`
 //! first; a refused or impossible send answers [`not_sent`] and sends nothing.
 //!
 //! The data-request link (T804, D-5281, D-5332, D-5339, D-5340; PRIV-031, SEC-014, SEC-026,
-//! SEC-037): for a number on the suppression list [`data_request`] sends no code; after the same
-//! send limits [`link_request`] has `portals` email a 15-minute single-use link to her confirmed
+//! SEC-037): for a number on the suppression list [`data_request`] and
+//! [`data_resend`] send no code; after the same send limits [`link_request`] has `portals` email a 15-minute single-use link to her confirmed
 //! update address (the footer postal line is `RouterParts::with_data_link_postal`'s), or answers
 //! [`email_help`] when she has none. `GET` [`DATA_LINK_ROUTE`] (under `/help`, no session) shows
 //! the confirm page or the one generic page, always a 200, changing nothing; its `POST`, after the
@@ -95,8 +95,8 @@ use laftly_portals::api::{
     RequestError, Section, TEXTS_OFF_ROUTE, TOO_BIG_ERROR, UploadScreen, VERIFY_DAILY_THRESHOLD,
     WebSecurity, admit_code_send, admit_code_try, confirm_data_link, confirm_request, csrf_matches,
     csrf_token, current_session, data_link_page, download_file, ensure_pre_session, finish_sign_in,
-    homeowner_page, more_held_items, no_store, number_listed, open_data_link, open_request,
-    own_conversation_item, photo_upload_page, refuse_cross_site, resend_request_code,
+    her_open_request, homeowner_page, more_held_items, no_store, number_listed, open_data_link,
+    open_request, own_conversation_item, photo_upload_page, refuse_cross_site, resend_request_code,
     security_event_client, send_request_link, send_sign_in_code, turn_texts_off, upload_screen,
 };
 use laftly_privacy::api::{
@@ -805,7 +805,8 @@ async fn data_request(
 }
 
 /// `POST` [`DATA_RESEND_ROUTE`] (PRIV-031, SEC-014, D-2348): texts her open request's code again
-/// after the send limits.
+/// after the send limits. A number on the suppression list by now gets no code: [`link_resend`]
+/// answers as her first request would (CON-035).
 async fn data_resend(
     State(state): State<Portal>,
     Extension(ClientIp(ip)): Extension<ClientIp>,
@@ -819,6 +820,11 @@ async fn data_resend(
     let Some(id) = form.request() else {
         return StatusCode::BAD_REQUEST.into_response();
     };
+    match listed(&state, &her).await {
+        Ok(true) => return link_resend(&state, ip, &her, id).await,
+        Ok(false) => {}
+        Err(answer) => return *answer,
+    }
     let Some((hooks, verify)) = admitted_send(&state, ip, &her).await else {
         return not_sent();
     };
@@ -827,6 +833,16 @@ async fn data_resend(
         Ok(request) => request_screen(&jar, (request.kind, request.id), false),
         Err(RequestError::NoRequest) => ended(),
         Err(RequestError::Verify) => not_sent(),
+        Err(_) => failed("data resend"),
+    }
+}
+
+/// CON-035, PRIV-031: a listed number's resend: [`link_request`] for the kind of her open request
+/// `id`; one that is not hers or has ended sends nothing.
+async fn link_resend(state: &Portal, ip: IpAddr, her: &OnFile, id: i64) -> Response {
+    match her_open_request(&state.pool, her, id, state.clock.now()).await {
+        Ok(request) => link_request(state, ip, her, request.kind).await,
+        Err(RequestError::NoRequest) => ended(),
         Err(_) => failed("data resend"),
     }
 }
