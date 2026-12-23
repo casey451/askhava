@@ -96,7 +96,7 @@ fn checked_postal(line: &str) -> io::Result<laftly_messaging::api::PostalAddress
 }
 
 /// The version of the published homeowner Terms (`core::api::homeowner_terms`, TERMS-016).
-/// `pub(crate)` so `tests.rs` still finds it when
+/// `pub(crate)` so `tests/composition.rs` still finds it when
 /// `tests/integration/tests/task_registry.rs` compiles `lib.rs` in place (T327).
 pub(crate) fn terms_version() -> String {
     laftly_core::api::homeowner_terms().0.to_owned()

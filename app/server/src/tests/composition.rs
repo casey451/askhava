@@ -276,7 +276,7 @@ fn page_pick_keys_need_the_vault_the_id_secret_and_twilio() {
     assert!(message.contains("LAFTLY_TWILIO_AUTH_TOKEN"), "{message}");
     let half = picks("dev", &full, (true, false)).expect_err("refused");
     assert_eq!(half.to_string(), "VAULT_KEY set without VAULT_INDEX_KEY");
-    assert_ne!(super::startup_parts::terms_version(), "unversioned");
+    assert_ne!(super::super::startup_parts::terms_version(), "unversioned");
 }
 
 /// `notice_senders` over `env`'s fake pairs plus `LAFTLY_POSTAL_ADDRESS` when given.
@@ -288,7 +288,7 @@ fn senders(env: &str, postal: Option<&str>) -> std::io::Result<bool> {
         .collect();
     let all = pairs(env, &[lists.as_slice(), extra.as_slice()].concat());
     let settings = Settings::from_pairs(all).expect("settings");
-    super::registry_notices::notice_senders(&settings, &id_secret()).map(|s| s.is_some())
+    super::super::registry_notices::notice_senders(&settings, &id_secret()).map(|s| s.is_some())
 }
 
 /// T356 (D-3149): without `LAFTLY_HOMEOWNER_NUMBER` dev and CI have no homeowner sender and
@@ -302,13 +302,13 @@ fn the_homeowner_number_is_required_in_test_and_live() {
         let extra: Vec<(String, String)> = value
             .map(|v| {
                 (
-                    super::registry_texts::HOMEOWNER_NUMBER.to_owned(),
+                    super::super::registry_texts::HOMEOWNER_NUMBER.to_owned(),
                     v.to_owned(),
                 )
             })
             .into_iter()
             .collect();
-        super::homeowner_number(&settings, &extra).map(|n| n.is_some())
+        super::super::homeowner_number(&settings, &extra).map(|n| n.is_some())
     };
     for env in ["dev", "ci"] {
         assert!(!number(env, None).expect("no number"), "{env}");
@@ -381,7 +381,7 @@ fn owner_calls(env: &str, omit: &str, main_only: bool) -> std::io::Result<()> {
     let all = pairs(env, &entries);
     let settings = Settings::from_pairs(all.clone()).expect("settings");
     let config = laftly_adapters::api::TwilioConfig::from_settings(&settings, all).expect("Twilio");
-    super::registry_calls::register_owner_calls(
+    super::super::registry_calls::register_owner_calls(
         &mut laftly_core::api::Registry::new(),
         &settings,
         (&config, &id_secret()),
@@ -427,7 +427,7 @@ fn the_texting_client_asks_for_status_callbacks_only_with_a_public_base_url() {
             laftly_adapters::api::twilio_clients(&twilio.expect("config")).expect("clients");
         format!(
             "{:?}",
-            super::registry_texts::with_status_url(&settings, sms)
+            super::super::registry_texts::with_status_url(&settings, sms)
         )
     };
     let with = client(&[BASE]);
@@ -446,7 +446,7 @@ async fn server_replay_refuses_wrong_arguments() {
     let settings = Settings::from_pairs(pairs("ci", &lists)).expect("settings");
     let arg = |a: &[&str]| a.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
     for args in [arg(&[]), arg(&["fake.dump", "exports/1.age", "yesterday"])] {
-        let refused = super::replay_drill(&settings, Vec::new(), &args).await;
+        let refused = super::super::replay_drill(&settings, Vec::new(), &args).await;
         let said = refused.expect_err("refused").to_string();
         assert!(said.starts_with("usage: server replay"), "{said}");
     }
@@ -491,9 +491,9 @@ fn l0156_router() {
         let pool = sqlx::postgres::PgPoolOptions::new()
             .connect_lazy("postgres://fake@127.0.0.1:1/none")
             .expect("lazy pool");
-        let _ = super::owner_portal::routes(pool.clone(), None, None, 4);
-        let hooks: super::Hooks = (None, None, None, None);
-        let _ = super::build_router(pool, axum::Router::new(), hooks);
+        let _ = super::super::owner_portal::routes(pool.clone(), None, None, 4);
+        let hooks: super::super::Hooks = (None, None, None, None);
+        let _ = super::super::build_router(pool, axum::Router::new(), hooks);
     });
 }
 
@@ -507,11 +507,11 @@ fn l0156_startup_child() {
     match case.as_str() {
         "unrelated" => {
             let (_settings, _guard) =
-                super::start_up().expect("unrelated non-Unicode must not abort start-up");
+                super::super::start_up().expect("unrelated non-Unicode must not abort start-up");
             l0156_router();
             println!("l0156-ok");
         }
-        "invalid-unicode" | "invalid-number" => match super::start_up() {
+        "invalid-unicode" | "invalid-number" => match super::super::start_up() {
             Ok(_) => {
                 eprintln!("recognized setting must fail start-up");
                 std::process::exit(3);

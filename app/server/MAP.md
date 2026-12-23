@@ -69,4 +69,5 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/voice_status.rs`: Twilio's callbacks about the calls the app places: their progress and the safety call's key press.
 - `src/watch_checks.rs`: The hourly vault-read check and the daily database-volume check.
 - `src/webhook_refusals.rs`: Webhook refusals as security events.
+- `src/tests/`: in-crate tests (1 file).
 - `tests/`: 81 files.
