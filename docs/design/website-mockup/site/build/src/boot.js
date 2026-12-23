@@ -27,15 +27,11 @@ LAFTLY.area=function(zip){
   for(var i=0;i<LAFTLY.areas.length;i++)if(LAFTLY.areas[i].zips.indexOf(zip)>-1)return LAFTLY.areas[i];
   return null;
 };
-/* Shows the ZIP state everywhere it appears: the header chip and, on the home page, the three panels. */
+/* The town and ZIP named in an answer. */
 LAFTLY.showZip=function(zip){
-  var a=zip&&LAFTLY.area(zip),d=document,chip=d.getElementById('area'),on=function(id,v){var e=d.getElementById(id);if(e)e.hidden=!v};
+  var a=zip&&LAFTLY.area(zip),d=document;
   d.querySelectorAll('[data-town]').forEach(function(e){e.textContent=a?a.town:''});
   d.querySelectorAll('[data-zip]').forEach(function(e){e.textContent=zip||''});
-  d.querySelectorAll('input[name=zip][type=hidden]').forEach(function(e){e.value=zip||''});
-  chip.hidden=!zip;
-  on('zip-form',!zip);on('zip-open',a);on('zip-wait',zip&&!a);
-  d.documentElement.classList.toggle('has-zip',!!zip);
 };
 LAFTLY.showLang=function(l){
   var d=document,c=LAFTLY.copy[l];
@@ -59,8 +55,8 @@ LAFTLY.showLang=function(l){
   d.documentElement.lang=l;
   d.querySelectorAll('.lang a').forEach(function(a){a.hreflang===l?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current')});
 };
+/* First visit: the page opens in the language the phone or browser is set to, when the site has it. */
 (function(){
-  var l=LAFTLY.get('lang'),z=LAFTLY.get('zip');
-  LAFTLY.showLang(LAFTLY.copy[l]?l:LAFTLY.now);
-  LAFTLY.showZip(/^\d{5}$/.test(z||'')?z:'');
+  var l=LAFTLY.get('lang')||(navigator.language||'').slice(0,2).toLowerCase();
+  LAFTLY.showLang(LAFTLY.copy[l]&&l!=='_page'?l:LAFTLY.now);
 })();

@@ -13,7 +13,7 @@
   --brass:#A98548;--line:rgba(30,41,38,.16);--line-2:rgba(30,41,38,.09);--red:#8C2B1F;--wood:#D9BC8F;
   --serif:"Newsreader","NR Georgia","NR Noto",serif;--sans:"Hanken","HK Arial","HK Roboto",sans-serif;
   --ease:cubic-bezier(.22,.8,.24,1);--io:cubic-bezier(.65,0,.2,1);
-  --pad:clamp(20px,5.2vw,5.5rem);--max:82.5rem;--hh:68px;
+  --pad:clamp(16px,5.2vw,5.5rem);--max:82.5rem;--hh:60px;
 }
 *,*::before,*::after{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:calc(var(--hh) + 16px)}
@@ -58,63 +58,65 @@ button{cursor:pointer}
 .nav a,.menu-panel a:not(.btn){text-decoration:none;font-weight:500;display:flex;align-items:center;min-height:44px}
 .nav a{white-space:nowrap}
 .nav a:hover{color:var(--green)}
-.area{margin-left:auto;display:flex;align-items:center;gap:7px;font-variant-numeric:tabular-nums;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:22px;text-decoration:none;white-space:nowrap;background:var(--paper)}
-.area-c{color:var(--green);font-weight:600;text-decoration:underline;text-underline-offset:3px}
-.lang{display:flex;flex:none;border:1px solid var(--line);border-radius:25px;padding:2px;background:var(--paper)}
-html:not(.has-zip) .lang{margin-left:auto}
-.lang a{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;border-radius:22px;text-decoration:none;font-weight:600;color:var(--soft)}
-.lang a[aria-current]{background:var(--green);color:var(--ivory)}
-.hdr-cta{display:none}
+.hdr-cta{margin-left:auto}
+.box-in .hdr-cta{visibility:hidden}
+/* the language link shows only the language the page is not in */
+.lang a[aria-current]{display:none}
+.lang a{display:inline-flex;align-items:center;min-height:44px;color:var(--green);font-weight:600;text-underline-offset:4px}
+.menu-panel .lang a:not(.btn){font:600 1.0625rem/1 var(--sans);letter-spacing:0;border:0;color:var(--green);text-decoration:underline;min-height:56px}
+.tl{border:0;background:none;padding:0;min-height:24px;color:var(--green);font-weight:600;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
 .menu{flex:none}
 .menu summary{list-style:none;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:10px;cursor:pointer}
 .menu summary::-webkit-details-marker{display:none}
 .burger{width:22px;height:14px;border-block:2px solid var(--ink);position:relative}
 .burger::after{content:"";position:absolute;inset:4px 0 auto;border-top:2px solid var(--ink)}
 .menu-panel{position:absolute;left:0;right:0;top:100%;min-height:calc(100vh - var(--hh));min-height:calc(100dvh - var(--hh));background:var(--paper);border-top:1px solid var(--line);padding:8px var(--pad) max(28px,env(safe-area-inset-bottom));display:grid}
-.menu-panel{grid-template-rows:repeat(5,auto) 1fr;align-content:stretch}
+.menu-panel{grid-template-rows:repeat(6,auto) 1fr;align-content:stretch}
 .menu-panel a:not(.btn){min-height:64px;border-bottom:1px solid var(--line-2);font:400 1.75rem/1.15 var(--serif);letter-spacing:-.012em}
 .menu-cta{align-self:end;min-height:56px;font-size:1.125rem}
-@media(max-width:399px){.area-c{display:none}}
-@media(max-width:1179px){.area-town{display:none}}
-@media(max-width:519px){.brand img{display:none}.brand::before{content:"";width:34px;height:30px;background:url(assets/img/laftly-mark-evergreen.svg) center/contain no-repeat}html:not(.has-zip) .brand img{display:block}html:not(.has-zip) .brand::before{display:none}}
+@media(max-width:479px){.hdr-biz{display:none}.hdr-biz+.menu{margin-left:auto}}
 @media(min-width:960px){
   :root{--hh:76px}
   .nav{display:flex}.menu{display:none}
-  html:not(.has-zip) .hdr-cta{display:inline-flex}
 }
 .ln{display:block;white-space:nowrap}
 @media(min-width:1800px){html{font-size:calc(16px + (100vw - 1800px)*.0085)}}
-@media(min-width:1240px){.has-zip .hdr-cta.hdr-biz{display:inline-flex}}
 /*@home-top*/
-.hero .start{max-width:none}
-.card{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:clamp(14px,2.2vw,24px);box-shadow:0 22px 40px -28px rgba(30,41,38,.3)}
-.card label,.state-h{display:block;font-family:var(--serif);font-size:clamp(1.3rem,1.1rem + .8vw,1.5rem);line-height:1.2;letter-spacing:-.01em}
-.state-h b{font-weight:400;color:var(--green)}
-.state-h:focus{outline:0}
+/* the request box: one frame holds the words, the ZIP and the button */
+.start{scroll-margin-top:-10px}
+.ask-h{display:block;font-family:var(--serif);font-size:clamp(1.6rem,7.2vw,1.9rem);line-height:1.12;letter-spacing:-.018em;text-wrap:balance}
+.ask-h b{font-weight:400;color:var(--green)}
+.ask-h:focus{outline:0}
 .hint{color:var(--soft)}
 /* The hint and the error share one line, so an error never moves the page. */
-.hint-row{display:grid;margin-top:2px}
+.hint-row{display:grid;line-height:1.4;margin-top:3px}
 .hint-row>*{grid-area:1/1}
-.err{color:var(--red);font-weight:600}
+.err,[aria-invalid=true]~.err{color:var(--red);font-weight:600}
+.err{pointer-events:none}
 .bad .hint{visibility:hidden}
-.field-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
-.field-row input,.card textarea{min-width:0;flex:1 1 7rem;min-height:52px;padding:0 16px;border:1.5px solid #6B7773;border-radius:12px;background:#fff}
-.field-row input:focus-visible,.card textarea:focus-visible{outline-offset:1px;border-radius:12px}
-.field-row .btn{flex:1 0 auto;white-space:nowrap}
-#zip{flex:0 1 8rem;font-size:1.25rem;letter-spacing:.08em;font-variant-numeric:tabular-nums}
-.card textarea{display:block;width:100%;padding:12px 16px;resize:vertical;margin-top:12px;line-height:1.45}
-.note{color:var(--soft);min-height:1.6em;margin-top:8px}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.chip{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:22px;background:var(--paper);font-weight:500;transition:background-color .15s,color .15s}
-.chip:hover{border-color:var(--green)}
-.chip[aria-pressed=true]{background:var(--green);border-color:var(--green);color:var(--ivory)}
-.row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 22px;margin-top:14px}
-.wait-p{color:var(--soft);margin-top:8px}
-.wait-more{display:flex;flex-wrap:wrap;gap:0 22px;margin-top:4px}
-.wait-more a{display:inline-flex;align-items:center}
-.cost{color:var(--soft);text-wrap:balance}
-@keyframes nudge{50%{transform:scale(1.02)}}
-@media(prefers-reduced-motion:no-preference){.nudge .card{animation:nudge .8s var(--io) 2}}
+.ask-b{margin-top:10px;padding:6px;background:#fff;border:1.5px solid #6B7773;border-radius:18px;box-shadow:0 18px 34px -26px rgba(30,41,38,.5);transition:border-color .15s}
+.ask-b:focus-within{border-color:var(--green);box-shadow:0 0 0 2px var(--green)}
+.ask-b textarea{display:block;width:100%;border:0;background:none;padding:8px 10px;line-height:1.4;resize:none;field-sizing:content;min-height:calc(2.8em + 16px);max-height:9.5em;border-radius:12px}
+.ask-b :is(textarea,input):focus-visible{outline:0}
+::placeholder{color:#66726E;opacity:1}
+.ask-r{display:flex;gap:8px}
+.ask-r .btn{flex:1 1 auto;padding-inline:16px;white-space:nowrap}
+.zf{flex:0 1 8.5rem;display:flex;align-items:center;gap:8px;min-width:0;min-height:52px;padding:0 6px 0 12px;border-radius:12px;background:var(--linen);cursor:text}
+.zf span{color:var(--soft);font-weight:600}
+.zf input{width:100%;min-width:0;min-height:44px;padding:0;border:0;background:none;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.ask>.ask-r{margin-top:12px}
+.ask>.ask-r input{flex:1 1 9rem;min-width:0;min-height:52px;padding:0 14px;border:1.5px solid #6B7773;border-radius:12px;background:#fff}
+.said{margin-top:6px;color:var(--soft);line-height:1.45;overflow-wrap:anywhere}
+.soon{border:0;margin:12px 0;padding:0;min-width:0}
+.soon legend{padding:0;font-weight:600}
+.soon div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
+.soon label{position:relative;display:grid}
+.soon input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.soon span{display:grid;place-items:center;min-height:48px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--paper);font-weight:500;line-height:1.15;text-align:center}
+.soon input:checked+span{background:var(--deep);border-color:var(--deep);color:var(--ivory)}
+.soon input:focus-visible+span{outline:3px solid var(--green);outline-offset:2px}
+#ask-open>.btn{width:100%}
+.note{color:var(--soft);min-height:1.5em;margin-top:6px}
 .seg{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:22px;background:var(--paper);font-weight:500;white-space:nowrap}
 .seg[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--ivory)}
 /* The film: the first screen. A 16:9 picture (10:9 on phones) that keeps its width and is trimmed a little at top and
@@ -175,19 +177,7 @@ html:not(.js) .fm-ctl{display:none}
 [data-f=play] .fm-h{opacity:0}
 [data-f=play].named .fm-h{opacity:1;transition:opacity .6s ease .7s}
 html:not(.js) .fm-end{opacity:1;transform:none}
-.hero .start{grid-row:3;position:relative;z-index:2;color:var(--ink);background:var(--ivory);padding:0 var(--pad) 32px;max-width:none}
-/* what Laftly does, in one line to read first and one to read next */
-.said{grid-column:1;grid-row:2;background:var(--ivory);color:var(--ink);padding-block:clamp(26px,3vw,44px)}
-.said-row{display:grid;gap:8px clamp(24px,5vw,80px);width:100%}
-.say{font-family:var(--serif);font-size:clamp(1.65rem,1.2rem + 1.9vw,2.7rem);line-height:1.12;letter-spacing:-.015em;text-wrap:balance}
-.say-p{font-size:clamp(1.0625rem,1rem + .35vw,1.3125rem);line-height:1.5;color:var(--soft);text-wrap:pretty;max-width:34em}
-@media(max-width:999px){
-  .hero .card{border:0;background:none;box-shadow:none;padding:0}
-  .slide{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin-inline:calc(var(--pad)*-1);padding-inline:var(--pad) 18%;-webkit-mask-image:linear-gradient(90deg,#000 82%,transparent);mask-image:linear-gradient(90deg,#000 82%,transparent)}
-  .slide::-webkit-scrollbar{display:none}
-  .slide .chip{flex:none}
-}
-@media(max-width:479px){#zip{flex-basis:6.5rem}.field-row .btn{padding-inline:14px}}
+.hero .start{grid-row:2;position:relative;z-index:2;color:var(--ink);background:var(--ivory);padding:14px var(--pad) 22px}
 @media(min-width:700px){
   .fm{--top:60%;height:clamp(calc(100vw/2.1),calc(100svh - var(--hh) - 170px),56.25vw)}
   .fm-pic{aspect-ratio:16/9}
@@ -212,36 +202,40 @@ html:not(.js) .fm-end{opacity:1;transform:none}
   .fm-word{width:min(100%,25vw)}
   .fm-h{margin-top:.6vw;font-size:clamp(1.5rem,2.75vw,3.6rem)}
   .fm-h .ln:not(:first-child){display:inline}
-  .hero .start{background:none;padding:0;grid-row:auto}
-  .hero .card{border-color:transparent;box-shadow:0 26px 50px -22px rgba(5,12,9,.7)}
+  .hero .start{background:var(--ivory);padding:clamp(14px,1.4vw,24px);grid-row:auto;border-radius:22px;box-shadow:0 26px 50px -22px rgba(5,12,9,.7)}
   .fm-low{right:calc(clamp(18.75rem,29.5vw,40rem) + 6vw);padding-left:4vw;grid-template-columns:minmax(0,1fr)}
   .fm-cap{font-size:clamp(1.7rem,2.9vw,3.8rem);text-align:left}
   .fm-ctl{position:absolute;left:4vw;bottom:clamp(20px,3.2vw,60px);justify-content:flex-start}
   .fm-cap{padding-bottom:calc(clamp(20px,3.2vw,60px) + 40px)}
-  /* once the box is open for a job it needs the height: the name steps back, the slogan stays */
-  .has-zip .fm-word{display:none}
-  .has-zip .fm-h{margin-top:0}
-  .said-row{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);align-items:center}
 }
 @media(prefers-reduced-motion:reduce){.hero *{animation:none!important;transition:none!important}}
 @media(max-width:999px){.hero{background:var(--ivory)}}
 @media(max-width:699px){
-  /* phone: the three quotes are prices under one line that says what they are for, so the person stays in view */
-  .fm-shade{height:7.5rem}
-  .fm-q{top:auto;bottom:29%;gap:7px}
-  .hero:not(.ctl) .fm-q{transform:translateY(44px)}
-  .fq{padding:10px 8px 10px 16px;justify-items:center;border-radius:11px}
-  .quotes .fm-shade{height:27%}
-  .hero.quotes:not(.ctl) .fm-shade{height:17%}
-  :lang(es) .fm-cap{font-size:4.5vw}
+  /* phone: the film is a picture in the page's own margins, short enough that the whole request box is on the first
+     screen under it. --w is its width; everything laid on it is measured from that. */
+  .hero{--w:calc(100vw - var(--pad)*2);padding-top:8px}
+  .fm{margin-inline:var(--pad);height:auto;aspect-ratio:4/3;border-radius:20px;--top:46%}
+  /* the words sit at the foot, the buttons in the top corner, so neither ever moves for the other */
+  .fm-low{inset:0;padding:0;display:block;pointer-events:none}
+  .fm-cap{position:absolute;inset:auto 10px 12px}
+  .hero:not(.ctl) .fm-cap{transform:none}
+  .fm-ctl{position:absolute;top:8px;right:8px;pointer-events:auto}
+  #fm-play{order:1}
+  .fm-cap{font-size:calc(var(--w)*.056)}
+  :lang(es) .fm-cap{font-size:calc(var(--w)*.049)}
+  .fm-shade{height:42%}
+  .fm-q{top:auto;bottom:25%;gap:6px}
+  /* as the name arrives the picture eases up a little, so the two people stand whole under it */
+  .named .fm-pic{transform:translateY(calc(var(--top)*-1 - 4.6%))}
+  [data-f=play] .fm-pic{transition:transform 1.2s var(--ease)}
+  .fq{padding:9px 6px 9px 13px;justify-items:center;border-radius:11px}
+  .quotes .fm-shade{height:30%}
+  .hero.quotes .fm-shade{height:22%}
   /* the ending: the name centred over the picture, the slogan in the open green to the right of the first timber */
-  .fm-end{height:90vw;width:100%;padding:3.6vw 0 0;position:relative}
-  .fm-word{width:46vw}
-  .fm-h{position:absolute;left:51%;top:29%;width:48%;margin:0;text-align:left;font-size:4.6vw;line-height:1.22;text-wrap:balance}
-  /* once the name is up only the pause button is left, in the corner the replay button takes */
-  .named .fm-low{inset:0 0 auto;padding:12px 12px 0}
+  .fm-end{height:calc(var(--w)*.75);width:var(--w);margin-inline:var(--pad);padding:calc(var(--w)*.022) 0 0;position:relative}
+  .fm-word{width:36%}
+  .fm-h{position:absolute;left:53%;top:23.5%;width:45%;margin:0;text-align:left;font-size:calc(var(--w)*.0465);line-height:1.2;text-wrap:balance}
   .named .fm-cap,.named #fm-snd,.named #fm-skip{display:none}
-  /* at the end the replay button is a circle in the free corner, clear of the two people */
   #fm-again{width:44px;padding:0}
   #fm-again span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
@@ -312,7 +306,8 @@ html:not(.js) .fr0{display:none}
 .pg-pic{position:relative}
 .pg-hero{padding-block:clamp(24px,5vh,64px) clamp(28px,5vh,64px);overflow-x:clip}
 .pg-grid{display:grid;gap:clamp(8px,3vw,40px);align-items:center}
-.pg-hero .display{margin-top:12px;font-size:min(clamp(2.2rem,1.1rem + 3.6vw,4.6rem),10vw)}
+@media(max-width:899px){.pg-hero{padding-block:22px 6px}}
+.pg-hero .display{margin-top:6px;font-size:min(clamp(2.2rem,1.1rem + 3.6vw,4.6rem),10vw)}
 .pg-hero .lede{margin-top:clamp(16px,2.6vh,28px);max-width:31em;color:var(--ink)}
 .pg-two{margin-top:12px;max-width:34em;color:var(--soft)}
 .pg-go{margin-top:clamp(18px,3vh,30px)}
@@ -381,7 +376,6 @@ html:not(.js) .calc{display:none}
   .fee.solo{margin:-8rem 0 0 -5%}
 }
 /*@below*/
-section{scroll-margin-top:var(--hh)}
 .sec{padding-block:clamp(40px,6vh,72px)}
 .linen{background:var(--linen)}
 .on-green{background:var(--green);color:var(--ivory)}
@@ -392,16 +386,14 @@ section{scroll-margin-top:var(--hh)}
 /* Round 14: blocks no longer rise into place. After a fast jump down the page the rise was seen late, with a
    heading sitting on the line below it for most of a second. Nothing on the page now moves unless it is the
    point of the moment (the story, the covers, the timbers). */
-.who{padding-block:28px;border-top:1px solid var(--line-2)}
-.who-line{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 28px}
-.ftr{background:var(--linen);padding-block:clamp(40px,7vh,72px) 28px}
-.ftr-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px 16px}
+.ftr{background:var(--linen);padding-block:clamp(28px,6vh,64px) 14px}
+.ftr-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px 16px}
 .ftr-grid>div{grid-column:1/-1}
-.ftr-state{color:var(--soft);max-width:34em;margin-top:16px}
+.ftr-state{color:var(--soft);max-width:34em;margin-top:10px;font-size:1rem;line-height:1.5}
 .ftr-h{font-weight:600;margin-bottom:4px}
 .ftr li a{display:inline-flex;align-items:center;min-height:44px;min-width:44px;text-decoration:none}
 .ftr li a:hover{text-decoration:underline}
-.ftr-base{color:var(--soft);margin-top:28px;padding-top:20px;border-top:1px solid var(--line)}
+.ftr-base{display:flex;align-items:center;justify-content:space-between;gap:16px;color:var(--soft);margin-top:16px;padding-top:8px;border-top:1px solid var(--line)}
 @media(min-width:760px){.ftr-grid{grid-template-columns:2fr 1fr 1fr;gap:48px}.ftr-grid>div{grid-column:auto}}
 .toast{position:fixed;left:16px;right:16px;bottom:22px;margin-inline:auto;width:fit-content;z-index:30;transform:translateY(120px);background:var(--ink);color:var(--ivory);padding:14px 20px;border-radius:12px;transition:transform .35s var(--ease),visibility 0s .35s;visibility:hidden;max-width:calc(100vw - 32px);text-align:center}
 .toast.on{transform:none;visibility:visible;transition-delay:0s}
@@ -481,112 +473,50 @@ html:not(.js) .calc{display:none}
 [data-go]{overflow-x:clip}
 .cta-alt{width:100%}
 /*@home*/
-/* how it works: three lines, because the home above has just told it */
-.how{padding-block:clamp(40px,5vw,64px);border-block:1px solid var(--line-2);background:var(--paper)}
-.how-row{display:grid;gap:22px 40px}
-.how-h{font:600 1.0625rem/1.4 var(--sans);color:var(--green)}
-.how-list{display:grid;gap:20px 40px}
-.how-list li{display:grid;grid-template-columns:2.75rem minmax(0,1fr);column-gap:14px;align-content:start}
-.how-list .num{grid-row:1/3;width:2.75rem;height:2.75rem;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-size:1.375rem;line-height:1}
-.how-t{font-family:var(--serif);font-size:clamp(1.3rem,1.2rem + .4vw,1.6rem);line-height:1.2;text-wrap:balance}
-.how-list .soft{font-size:1.0625rem;line-height:1.45;color:var(--soft);margin-top:3px;text-wrap:pretty}
-@media(min-width:900px){.how-list{grid-template-columns:repeat(3,minmax(0,1fr))}.how-row{grid-template-columns:1fr auto;align-items:baseline}.how-list{grid-column:1/-1;grid-row:2}}
-.svc-grid{display:grid;gap:clamp(20px,4vw,56px);align-items:center}
-.svc-list{margin-top:clamp(18px,3vh,32px);border-top:1px solid var(--line)}
-.svc-b{display:flex;align-items:center;gap:14px;width:100%;min-height:60px;padding:6px 10px 6px 0;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;font-family:var(--serif);font-size:clamp(1.45rem,1.2rem + 1vw,2.1rem);line-height:1.1;letter-spacing:-.012em;color:var(--soft);transition:color .2s,transform .35s var(--ease)}
-.svc-b svg{width:26px;height:26px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.svc-b[aria-pressed=true]{color:var(--green);transform:translateX(10px)}
-.svc-foot{color:var(--soft);margin-top:14px}
-/* the picture in its frame; on a phone the example and its button hang off the bottom edge, so the picture is seen */
-.view{position:relative}
-.view-pic,.ptable{border-radius:28px;overflow:hidden}
-.view-pic{position:relative;aspect-ratio:3/2;contain:layout paint}
-.view-pic::after,.ptable::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(30,41,38,.13);pointer-events:none}
-.ptable{position:relative}
-.view-pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.view-1{opacity:0;transition:opacity .4s ease}
-.view-1.on{opacity:1}
-.view-say{position:relative;z-index:1;display:grid;justify-items:end;gap:10px;margin:-34px 12px 0}
-/* the example keeps room for its longest line, so a longer one never moves anything */
-.view-say .bub{font-size:clamp(1.25rem,1.1rem + .6vw,1.625rem);padding:12px 18px;min-height:calc(2.4em + 24px);display:grid;align-content:center}
-@media(min-width:900px){.svc-grid{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}.view-say{position:absolute;inset:auto 20px 20px;margin:0}.view-say .bub{min-height:0}}
-/* what stays private: the story's own job card, with what a business cannot see covered */
-.priv-grid{display:grid;gap:clamp(24px,5vw,64px)}
-.priv .lede{margin-top:18px;max-width:28em}
-.pts{margin-top:clamp(18px,3vh,32px)}
-.pts li{font-family:var(--serif);font-size:clamp(1.3rem,1.1rem + .7vw,1.7rem);line-height:1.2;padding:14px 0;border-top:1px solid var(--line)}
-.pcard{background:var(--paper);border-radius:22px;overflow:hidden;box-shadow:0 30px 50px -32px rgba(30,41,38,.5);transform:rotate(-1.2deg)}
-.pcard-h{display:flex;justify-content:space-between;gap:16px;background:var(--ink);color:var(--ivory);font-weight:600;padding:14px clamp(16px,2.4vw,28px)}
-.pcard-h span+span{font-weight:400;opacity:.8}
-.pcard dl{padding:4px clamp(16px,2.4vw,28px) 10px}
-.pcard dl div{display:grid;grid-template-columns:5.5rem 1fr;gap:2px 14px;padding:14px 0;border-bottom:1px solid var(--line-2)}
+/* The home page is for the person with a job to get done. Under the box: common jobs to tap, the three steps, what stays private. */
+.sm{font-family:var(--serif);font-weight:400;font-size:clamp(1.4rem,1.2rem + .9vw,2rem);line-height:1.15;letter-spacing:-.014em}
+.svc{padding-block:4px clamp(28px,4vw,56px)}
+@media(min-width:1000px){.svc{padding-top:clamp(32px,3.4vw,56px)}}
+.tiles{display:flex;gap:10px;margin:12px calc(var(--pad)*-1) 0;padding:0 var(--pad) 4px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding-inline:var(--pad);scrollbar-width:none}
+.tiles::-webkit-scrollbar{display:none}
+.tiles li{flex:0 0 min(38vw,11rem);scroll-snap-align:start}
+.tile{display:block;width:100%;padding:0;border:0;background:none;text-align:left;font-weight:600;line-height:1.25}
+.tile picture{display:block;border-radius:16px;overflow:hidden;aspect-ratio:5/4;contain:paint}
+.tile img{width:100%;height:100%;object-fit:cover;transition:transform .5s var(--ease)}
+.tile span{display:block;padding:8px 2px 0}
+.tile:hover img{transform:scale(1.05)}
+.tile:active picture{transform:scale(.98)}
+.tile:focus-visible{outline-offset:4px;border-radius:16px}
+@media(min-width:1000px){.tiles{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:clamp(10px,1.2vw,20px);margin-inline:0;padding-inline:0;overflow:visible}}
+.how{padding-block:clamp(28px,4vw,56px);background:var(--linen)}
+.how-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px clamp(12px,4vw,56px);margin-top:16px}
+.how-list .num{display:grid;place-items:center;width:2.5rem;height:2.5rem;border-radius:50%;background:var(--green);color:var(--ivory);font:600 1.125rem/1 var(--sans)}
+.how-list p{margin-top:10px;font-weight:600;line-height:1.3;text-wrap:balance}
+.how .more{margin-top:8px}
+@media(min-width:900px){.how-list li{display:flex;align-items:center;gap:16px}.how-list p{margin:0;font-size:1.25rem}}
+.priv{padding-block:clamp(32px,5vw,80px)}
+.priv-grid{display:grid;gap:18px clamp(24px,6vw,96px)}
+.priv .lede{margin-top:10px;max-width:28em}
+.pcard{position:relative;max-width:34rem;background:var(--paper);border:1px solid var(--line);border-radius:20px;overflow:hidden;box-shadow:0 26px 44px -34px rgba(30,41,38,.5)}
+.ptable img{width:100%;height:clamp(7.5rem,22vw,13rem);object-fit:cover;object-position:50% 62%}
+.ptog{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:6px}
+html:not(.js) .ptog{display:none}
+.ptog .seg{flex:1 1 0;padding:0 8px;line-height:1.15;white-space:normal}
+.pcard-h{margin:0;background:var(--ink);color:var(--ivory);font:600 1.0625rem/1.3 var(--sans);padding:10px 16px}
+.pcard dl{padding:0 16px}
+.pcard dl div{display:grid;grid-template-columns:5.6rem minmax(0,1fr);gap:0 12px;padding:10px 0;border-bottom:1px solid var(--line-2)}
 .pcard dl div:last-child{border:0}
 .pcard dt{color:var(--soft);grid-row:span 2}
-.pcard dd{font-family:var(--serif);font-size:clamp(1.25rem,1.1rem + .6vw,1.6rem);line-height:1.25}
-.pcard .pnote{font:400 1.0625rem/1.4 var(--sans);color:var(--green)}
-.pwrap{min-width:0;position:relative}
-/* when the kitchen-table picture exists, the card lies on the table in it */
-.ptable{display:block}
-.ptable img{width:100%;height:auto}
-.ptable~.ptog{position:absolute;z-index:2;top:12px;left:12px;margin:0}
-.ptable~.pcard{position:relative;width:min(100%,30rem);margin:-22% auto 0}
-@media(min-width:1000px){.ptable~.pcard{margin-top:-34%}.ptable~.ptog{top:16px;left:16px}}
-.ptog{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px}
-html:not(.js) .ptog{display:none}
-.cover{position:relative;display:inline-block;user-select:none}
+.pcard dd{font-family:var(--serif);font-size:1.25rem;line-height:1.3}
+.pcard .pnote{font:400 1rem/1.35 var(--sans);color:var(--green);margin-top:2px}
+.cover{white-space:nowrap;position:relative;display:inline-block;user-select:none}
 .cover>span[aria-hidden]{opacity:0;transition:opacity .3s ease}
-.cover::after{content:"";position:absolute;inset:8% -6px 8% 0;background:var(--ink);border-radius:5px;transform-origin:0 50%;transition:transform .5s var(--ease)}
-/* the three private lines are covered from the start; choosing "after" opens the two that a pick opens */
+.cover::after{content:"";position:absolute;inset:10% -6px 10% 0;background:var(--ink);border-radius:5px;transform-origin:0 50%;transition:transform .5s var(--ease)}
 /* after the pick: the first name and the address are shown; the number stays covered */
-.pwrap .pcard.picked .c-open>span[aria-hidden]{opacity:1;transition-delay:.15s}
-.pcard.picked .c-open::after{transform:scaleX(0);transition-delay:0s!important}
-@media(min-width:1000px){.priv-grid{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:center}}
-/* the name: the timbers, then the mark, then the word */
-.name{padding-block:clamp(48px,8vh,96px);overflow:hidden}
-.name-grid{display:grid;gap:clamp(18px,4vw,56px);align-items:center}
-.name .lede{max-width:26em;margin-top:14px}
-.name .lede em{font-family:var(--serif);font-size:1.12em;color:var(--ink)}
-.name .more{margin-top:8px}
-@media(min-width:900px){.name-grid{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}}
-/* for businesses */
-.biz{padding-block:clamp(64px,11vh,136px)}
-.biz .h2{margin-top:14px}
-.bl{display:block}
-.biz .lede{margin-top:20px;max-width:30em}
-.ftr-base{display:flex;flex-wrap:wrap;gap:4px 24px}
-@media(max-width:899px){
-  /* phone: the picture comes right under the heading and the seven services sit under it as buttons, two to a row,
-     so a tap and what it changes are on the screen together */
-  .svc-text{display:contents}
-  .svc-grid{gap:0}
-  .view{order:1;margin-top:18px}
-  .svc-list{order:2;margin-top:22px;border:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-  .svc-foot{order:3;margin-top:16px;display:flex;flex-wrap:wrap;align-items:center;gap:0 12px}
-  .svc-b{height:100%;min-height:54px;gap:9px;padding:6px 10px;border:1px solid var(--line);border-radius:14px;background:var(--paper);color:var(--ink);font:500 1.0625rem/1.2 var(--sans);letter-spacing:0}
-  .svc-b svg{width:22px;height:22px;color:var(--green)}
-  .svc-b[aria-pressed=true]{transform:none;background:var(--green);border-color:var(--green);color:var(--ivory)}
-  .svc-b[aria-pressed=true] svg{color:inherit}
-  @media(max-width:389px){.svc-b{gap:7px;padding:6px 7px;font-size:1rem}.svc-b svg{width:19px;height:19px}}
-  .svc-list li:last-child:nth-child(odd){grid-column:1/-1}
-  .close-grid{gap:30px}
-}
-@media(max-width:479px){.ptable~.ptog{left:10px;right:10px;gap:6px;flex-wrap:nowrap}.ptable~.ptog .seg{padding:0 10px;flex:1 1 auto;white-space:normal;line-height:1.15;min-height:46px}}
-/* one measure for every section on a phone: the same space above and below, one heading size, one text size,
-   the same gap between a heading, its text and what follows. Only the words differ from section to section. */
-@media(max-width:899px){
-  .sec,.name,.biz,.close,.how{padding-block:52px}
-  .who{padding-block:32px}
-  .h2,.biz .h2{font-size:clamp(2rem,8.6vw,2.6rem);line-height:1.08;margin-top:0}
-  .kicker+.h2,.biz .kicker+.h2{margin-top:8px}
-  .lede,.priv .lede,.biz .lede,.name .lede{font-size:1.0625rem;line-height:1.55;margin-top:14px;max-width:none}
-  .priv .lede+.lede{margin-top:12px}
-  .more,.svc-foot{font-size:1.0625rem}
-  .biz-links,.close .btn{margin-top:24px}
-  .priv-grid,.biz-grid,.close-grid{gap:30px}
-  .name-grid{gap:26px}
-  .name .joinery{width:min(68%,16rem);margin:0}
-  .how-row{gap:20px}
-}
+.pcard.picked .c-open>span[aria-hidden]{opacity:1;transition-delay:.15s}
+.pcard.picked .c-open::after{transform:scaleX(0)}
+@media(min-width:900px){.priv-grid{grid-template-columns:minmax(0,1fr) minmax(0,34rem);align-items:center}}
+.forbiz{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:0 10px;padding:8px var(--pad);border-top:1px solid var(--line-2)}
 /*@about*/
 /* mission and the two costs share the green band */
 .mission-grid{display:grid;gap:clamp(36px,6vw,88px);align-items:end}
@@ -631,6 +561,16 @@ html:not(.js) .ptog{display:none}
 .two{display:grid;gap:clamp(20px,4vw,64px)}
 @media(min-width:900px){.two{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
 .nm-grid .kicker{margin-bottom:8px}
+@media(max-width:899px){
+  .sec,.name-sec,.mission{padding-block:36px}
+  .ab-hero{padding-block:22px 18px}
+  .ab-hero .display{margin-top:6px}
+  .facts{gap:12px 10px;margin-top:18px;padding-top:14px;justify-content:space-between}
+  .mission-grid{gap:22px}.mission-line{margin-top:8px}.mission .sides{gap:18px}.side{padding-top:14px}
+  .nm-grid{gap:18px}.nm-p,.src{margin-top:12px}
+  .rules{margin-top:12px}.rules li{padding:12px 0}
+  .where-grid .btn{margin-top:14px}.where-grid p{margin-top:8px}
+}
 /*@pages*/
 /* step 3: two sample quotes, one picked, so the step has its picture */
 .qv{display:grid;gap:12px;width:min(100%,26rem);justify-self:end}
@@ -772,3 +712,16 @@ html:not(.js) .ptog{display:none}
 .jcard dl div:last-child{border-bottom:0}
 @media(max-width:899px){.pg-grid{gap:26px}.pg-pic{margin-top:0}.rw{gap:26px}.qv .qv-q{width:min(84%,19rem)}}
 .h2 em{display:inline-block}
+@media(max-width:899px){
+  .sec{padding-block:36px}
+  .cta{padding-block:30px}
+  .lines li,.terms div{padding:12px 0}
+  .terms,.lines{margin-top:0}
+  .two{gap:12px}
+  .rows{gap:34px}
+  .rw{gap:16px}
+  .reach{margin-top:4px}
+  .see-grid{gap:20px}
+}
+/* on a phone step 2 shows what a business gets, not the same house a second time */
+@media(max-width:999px){.rw:nth-child(2) .rw-own{display:none}.rw:nth-child(2) .rw-v{justify-items:stretch}.rw:nth-child(2) .jcard{width:100%;margin:0}}

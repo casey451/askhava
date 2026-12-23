@@ -5,22 +5,9 @@
 var d=document,L=LAFTLY,$=function(s,r){return (r||d).querySelector(s)},$$=function(s,r){return (r||d).querySelectorAll(s)};
 L.quiet=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/* EN | ES: one tap swaps every word in place and is remembered. The switch itself changes in the same
-   frame as the tap; the words follow in the next one, so a slow phone still answers at once.
-   Without script the two links open the other page. */
-var langs=$$('.lang a');
-langs.forEach(function(a){
-  a.addEventListener('click',function(e){
-    e.preventDefault();
-    var l=a.hreflang;
-    if(l===L.now)return;
-    langs.forEach(function(x){x===a?x.setAttribute('aria-current','true'):x.removeAttribute('aria-current')});
-    requestAnimationFrame(function(){setTimeout(function(){
-      L.set('lang',l);L.showLang(l);L.showZip(L.get('zip')||'');
-      d.dispatchEvent(new Event('laftly:lang'));
-    },0)});
-  });
-});
+/* The language link (menu and footer) swaps every word in place and is remembered. Without script it opens the other page. */
+L.setLang=function(l){L.set('lang',l);L.showLang(l);L.showZip(L.zip||'');d.dispatchEvent(new Event('laftly:lang'))};
+$$('.lang a').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();L.setLang(a.hreflang)})});
 
 /* The phone menu is a native <details>; close it after a choice or with Escape. */
 var menu=$('.menu');

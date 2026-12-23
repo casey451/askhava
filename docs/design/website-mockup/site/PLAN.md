@@ -2475,3 +2475,10 @@ paused (build/tap32.py). With them hidden the line and the prices sit 44 px lowe
 - Copy: about 80 lines rewritten EN and ES in plain words. The fee sentence left the home hero; it stays on How it works, About and For businesses.
 - "laft" checked: noun, no E. "lafte" is the verb.
 - Phone layout: one set of section padding, heading size, text size and gaps for every section (end of the @home part of site.css). `build/gibberish.py` swaps every word for nonsense and shoots the pages.
+
+## 46. Round 34: the request box comes first (Dec 23)
+- Owner's direction: the site exists to be used; the film is an add-on. The home page is for homeowners only; businesses get one line and their own page.
+- Phone first screen: film in the page margins at 4:3, then "What do you need done?", the text box, ZIP and "Get quotes" in one frame, all above the fold at 360x640 with enlarged text. The keyboard brings the box to the top.
+- Under it: common jobs as pictures that start the request, three steps, the privacy card. Gone from home: ZIP-only step, services picker, name section, business and fee section, closing band, 911 strip (now in every footer), "example" labels, film price note.
+- Language: no EN/ES switch. The page opens in the browser's language, and typing in Spanish (or English) changes the whole page, with one tap back. The word lists are in home.js; another language is one more list and one more set of copy. The language link stays in the menu and footer.
+- Rule to check at build time: footer 911 line replaces the page strip; the photo and follow-up questions still belong to the chat step.

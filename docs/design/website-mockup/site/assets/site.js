@@ -2,19 +2,8 @@
 'use strict';
 var d=document,L=LAFTLY,$=function(s,r){return (r||d).querySelector(s)},$$=function(s,r){return (r||d).querySelectorAll(s)};
 L.quiet=matchMedia('(prefers-reduced-motion: reduce)').matches;
-var langs=$$('.lang a');
-langs.forEach(function(a){
-a.addEventListener('click',function(e){
-e.preventDefault();
-var l=a.hreflang;
-if(l===L.now)return;
-langs.forEach(function(x){x===a?x.setAttribute('aria-current','true'):x.removeAttribute('aria-current')});
-requestAnimationFrame(function(){setTimeout(function(){
-L.set('lang',l);L.showLang(l);L.showZip(L.get('zip')||'');
-d.dispatchEvent(new Event('laftly:lang'));
-},0)});
-});
-});
+L.setLang=function(l){L.set('lang',l);L.showLang(l);L.showZip(L.zip||'');d.dispatchEvent(new Event('laftly:lang'))};
+$$('.lang a').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();L.setLang(a.hreflang)})});
 var menu=$('.menu');
 menu.addEventListener('click',function(e){if(e.target.closest('a'))menu.open=false});
 d.addEventListener('keydown',function(e){if(e.key==='Escape'&&menu.open){menu.open=false;$('summary',menu).focus()}});
