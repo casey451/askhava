@@ -2,8 +2,8 @@ import subprocess,os,sys
 from PIL import Image,ImageDraw,ImageFont,ImageFilter
 os.chdir('/tmp/claude-0/s/471770139541/scratchpad/runway')
 F='../ending/wip/newsreader.ttf'; W,H=1280,720
-S=[('n01','*Great.',2.8),('n02','*Perfect.',2.6),('n03','*Wonderful.',3),('n05','Say what’s wrong. Once.',3),('n06','Local businesses can send you quotes.',3),
-('n07','You pick. Or you don’t.',3.4),('n08','',2.4),('n09','*Great.',2.6),('n10a','*Perfect.',2.4),('n10b','*Wonderful.',2.4),('n10c','',2.2),('n11','',3),('n12','',4.5)]
+S=[('n01','',2.8),('n02','',2.4),('n03','',2.8),('n05','Nobody wants to spend their day chasing quotes.',3.6),('n06','So let Laftly do the legwork.',3.2),
+('n07','You just pick the right fit.',3.6),('n08','',2.4),('n09','',2.4),('n10a','',1.8),('n10b','',1.8),('n10c','',1.8),('n11','',2.8),('n12','',5)]
 def cards(im):
     d=ImageDraw.Draw(im); f=ImageFont.truetype(F,32); g=ImageFont.truetype(F,20)
     for i,(c,p) in enumerate([('#D9A441','$265'),('#5B7C99','$310'),('#A5533F','$295')]):
@@ -15,7 +15,7 @@ for n,c,t in S:
     im=Image.open(f'film/stills/{n}.png').convert('RGB').resize((W,H),Image.LANCZOS)
     if n=='n07': cards(im)
     if c:
-        big=c[0]=='*'; c=c.lstrip('*'); f=ImageFont.truetype('../ending/wip/newsreader-i.ttf' if big and os.path.exists('../ending/wip/newsreader-i.ttf') else F,84 if big else 50); o=Image.new('L',(W,H),0); d=ImageDraw.Draw(o); w=d.textlength(c,font=f); d.text(((W-w)/2,H-(142 if big else 104)),c,font=f,fill=255)
+        big=c[:1]=='*'; c=c.lstrip('*'); f=ImageFont.truetype('../ending/wip/newsreader-i.ttf' if big and os.path.exists('../ending/wip/newsreader-i.ttf') else F,84 if big else 50); o=Image.new('L',(W,H),0); d=ImageDraw.Draw(o); w=d.textlength(c,font=f); d.text(((W-w)/2,H-(142 if big else 104)),c,font=f,fill=255)
         g=Image.new('L',(W,H),0); ImageDraw.Draw(g).rectangle((0,H-170,W,H),fill=150); g=g.filter(ImageFilter.GaussianBlur(45))
         im.paste((10,18,15),mask=g); im.paste((250,245,234),mask=o)
     p=f'film/an/{n}.png'; im.save(p); L.append((p,t))

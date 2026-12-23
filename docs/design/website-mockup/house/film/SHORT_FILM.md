@@ -56,3 +56,5 @@ Pictures: film/stills/n01 to n12. Preview: story_preview.mp4. Rule learned: show
 
 Captions, third try (2:27 pm; owner on the first two: "needs work", "None of it is very good"): the homeowner's own sarcastic words when things break, the same words meant sincerely when each is fixed.
 Breaks: Great. / Perfect. / Wonderful. Middle: Say what's wrong. Once. / Local businesses can send you quotes. / You pick. Or you don't. Fixes: Great. / Perfect. / Wonderful. Then Laftly and the slogan.
+
+Captions, fourth version (2:29 pm, from the owner's own idea): no words while things break. Then: Nobody wants to spend their day chasing quotes. / So let Laftly do the legwork. / You just pick the right fit. No words during the fixes. Laftly, slogan.
