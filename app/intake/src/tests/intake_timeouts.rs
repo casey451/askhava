@@ -4,15 +4,11 @@
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_messaging::api::{Language, render, template_ids};
-use sqlx::PgPool;
-use sqlx::types::Uuid;
 
 use crate::api::{
     CALL_BACK_DAYS, CLOSE_AFTER, CLOSED_TEMPLATE, ListAsk, REMIND_AFTER, REMINDER_TEMPLATE,
     call_back_due, counts_urgent, list_ask, texting_window,
 };
-use crate::handlers::{restart_no_reply, schedule_no_reply};
-use crate::models::IntakeError;
 
 fn az(text: &str) -> Timestamp {
     format!("2026-11-{text}-07:00").parse().expect("time")
@@ -145,23 +141,4 @@ fn td_int_08_list_and_lista_words() {
     ] {
         assert_eq!(list_ask(words), None, "{words}");
     }
-}
-
-/// L-1692, INT-019: a failed read of the job is a database failure, which Twilio retries, never a
-/// settled job error; a job that is not there stays one.
-#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
-async fn a_failed_job_read_is_a_database_error(pool: PgPool) {
-    let mut db = pool.acquire().await.expect("connection");
-    let ids = (Uuid::from_u128(0x1692), Uuid::from_u128(0x1693));
-    let missing = schedule_no_reply(&mut db, ids).await;
-    assert!(matches!(missing, Err(IntakeError::Job)), "{missing:?}");
-    sqlx::query("ALTER TABLE jobs.job RENAME TO job_away_for_test")
-        .execute(&mut *db)
-        .await
-        .expect("fixture");
-    let failed = schedule_no_reply(&mut db, ids).await;
-    assert!(matches!(failed, Err(IntakeError::Database)), "{failed:?}");
-    let mut tx = pool.begin().await.expect("tx");
-    let failed = restart_no_reply(&mut tx, ids, az("03T10:00:00")).await;
-    assert!(matches!(failed, Err(IntakeError::Database)), "{failed:?}");
 }

@@ -241,7 +241,7 @@ pub(super) async fn keep_held_words(
     keep_words(tx, (conversation, job), first, (&held, at)).await?;
     purge_job_text(tx, conversation)
         .await
-        .map_err(|_| IntakeError::Database)?;
+        .map_err(|_| IntakeError::Quotes)?;
     Ok(held)
 }
 

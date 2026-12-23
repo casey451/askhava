@@ -213,7 +213,7 @@ async fn her_jobs(db: &mut PgConnection, contact: Uuid) -> Result<Vec<Uuid>, Int
 
 /// A `jobs` error as `intake`'s: a failed statement is [`IntakeError::Database`] (the delivery
 /// rolls back and Twilio resends), anything else [`IntakeError::Job`].
-pub(crate) fn job_err(e: laftly_jobs::api::JobsError) -> IntakeError {
+fn job_err(e: laftly_jobs::api::JobsError) -> IntakeError {
     if matches!(e, laftly_jobs::api::JobsError::Database) {
         IntakeError::Database
     } else {
