@@ -74,7 +74,6 @@ CEILINGS: dict[str, int] = {
     "app/server/src/chat_codes.rs": 1050,
     "app/server/src/homeowner_portal.rs": 1600,
     "app/server/src/inbound_text.rs": 1550,
-    "app/server/src/lib.rs": 4350,
     "app/server/src/owner_portal.rs": 950,
     "app/site/src/chat.rs": 1950,
     "app/site/src/pages.rs": 1500,

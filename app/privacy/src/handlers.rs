@@ -1,7 +1,7 @@
 //! The retention purge's `core.task` handlers (PRIV-007 to PRIV-009, D-013, D-491).
 //!
 //! `jobs` queues one task per [`PurgeStage`] at the job's close date plus the stage's age, with the
-//! payload `{"job", "stage"}`; the composition (`app/server/src/lib.rs`) runs `businesses`' and
+//! payload `{"job", "stage"}`; the composition (`app/server/src/registry_purges.rs`) runs `businesses`' and
 //! `payments`' hold steps and then [`run_purge_due`]. Photos go at once. The contact stage first
 //! waits an hour ([`RECHECK_KIND`]) so the complaint hold events just queued are applied, then,
 //! while a hold is open, checks again daily; once free it queues [`PURGE_KIND`], which `intake`

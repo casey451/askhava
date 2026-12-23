@@ -362,7 +362,12 @@ async fn td_sec_53_webhook_refusals_are_capped(pool: PgPool) {
 /// voice and Twilio call-callback routers, and on no other.
 #[test]
 fn td_sec_53_the_layer_is_on_the_four_webhook_routers() {
-    let lib = include_str!("../../../app/server/src/lib.rs");
+    let lib = concat!(
+        include_str!("../../../app/server/src/lib.rs"),
+        include_str!("../../../app/server/src/router.rs"),
+        include_str!("../../../app/server/src/router/pages.rs"),
+        include_str!("../../../app/server/src/router/parts.rs"),
+    );
     for wired in [
         "refused(inbound_text::routes(h))",
         "refused(inbound_voice::routes(v))",

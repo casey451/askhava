@@ -124,8 +124,11 @@ async fn contact_pages_are_never_stored() {
 /// TD-SEC-04 (SEC-012): `build_router` layers the headers outermost, over every route it merges.
 #[test]
 fn the_server_layers_the_headers_over_the_whole_app() {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../app/server/src/lib.rs");
-    let source = std::fs::read_to_string(path).expect("server lib.rs");
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../app/server/src/router.rs"
+    );
+    let source = std::fs::read_to_string(path).expect("server router.rs");
     let body = source
         .split("pub fn build_router(")
         .nth(1)

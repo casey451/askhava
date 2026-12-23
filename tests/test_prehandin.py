@@ -758,6 +758,7 @@ def test_the_ally_selector_names_only_paths_that_can_change_what_ally_renders(tm
         "app/portals/src/view.rs", "app/portals/src/tests/view.rs", "app/payments/src/routes.rs", "app/payments/src/fees.rs",
         "app/payments/src/old_routes.rs", "app/portals/templates/page.html", "app/portals/static/quote_page.ts",
         "app/messaging/templates/en.json", "app/core/src/kernel.rs", "app/server/src/lib.rs", "migrations/0099_x.sql",
+        "app/server/src/router/pages.rs", "app/server/src/startup_parts.rs", "app/server/src/registry.rs",
         "tests/a11y/page_states.ts", "tests/e2e/webserver.ts", "tests/e2e/other.spec.ts", "docs/architecture.md",
         "docs/decisions.md", "package-lock.json", "stand_ins/stripe.py", ".github/workflows/a11y.yml", "scripts/x.py", "",
         "docs/legal/terms.md", "docs/copy/pages.md", "docs/catalog/markets.yaml", "app/intake/data/towns.json", "Cargo.lock",
@@ -768,7 +769,8 @@ def test_the_ally_selector_names_only_paths_that_can_change_what_ally_renders(tm
     assert done.stdout.split() == [
         "app/portals/src/view.rs", "app/payments/src/routes.rs", "app/payments/src/old_routes.rs",
         "app/portals/templates/page.html", "app/portals/static/quote_page.ts", "app/server/src/lib.rs",
-        "migrations/0099_x.sql", "tests/a11y/page_states.ts", "tests/e2e/webserver.ts", "package-lock.json",
+        "migrations/0099_x.sql", "app/server/src/router/pages.rs", "app/server/src/startup_parts.rs",
+        "tests/a11y/page_states.ts", "tests/e2e/webserver.ts", "package-lock.json",
         "stand_ins/stripe.py", ".github/workflows/a11y.yml", "docs/legal/terms.md", "docs/copy/pages.md",
         "docs/catalog/markets.yaml", "app/intake/data/towns.json", "Cargo.lock", "app/core/Cargo.toml",
         "app/portals/templates/parts/card.html",
