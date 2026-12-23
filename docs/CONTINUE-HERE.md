@@ -52,7 +52,7 @@ Casey has one session merging pull requests, one fixing the reported bugs, and o
 ## 4. Held items to pick up on resume
 
 - **T1020** (runner: Hermes HX tasks in the cycle) was BLOCKED on a plan gap. The plan fix, D-7471, merged on December 21 (#2354): T1020 wires everything with the `hermes_intake` switch off, and **T1025** turns it on. (T1024 is a different task, the check on the optional leaving reason.) On resume, if kit-state still shows T1020 as BLOCKED: `--requeue T1020 --plan-fix D-7471`.
-- **T1023** (harness, D-7464) QUEUED: fixes the flaky `tests/test_ci_proven.py` train-name case that cost T1006 a reviewed attempt.
+- **T1023** (harness, D-7464) QUEUED: its one fix, the flaky `tests/test_ci_proven.py` train-name case, is already made under D-7647, so it has nothing left to change.
 - **Known gap** (Fable, D-7464): when a reviewer-approved attempt's hand-in smoke goes red and the task is requeued (not BLOCKED), the runner keeps no WIP (`runner/cycle.py` `_ending_kind`). Plan it if another reviewed attempt is lost this way. A related loss: a WIP save is skipped when the PII scan matches a test's fake sentinel data (T1000 attempt 1, `wip_skipped`).
 - PR #2231 (D-7465, a T1000 cite) was closed as moot: T1000 is DONE.
 

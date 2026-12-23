@@ -9,9 +9,14 @@ from __future__ import annotations
 import importlib.util
 import io
 import json
+import shutil
 import subprocess
+import threading
 import urllib.error
+from collections.abc import Iterator
+from contextlib import contextmanager
 from email.message import Message
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
@@ -441,3 +446,200 @@ def test_a_failed_fetch_drops_only_that_candidate(tmp_path: Path, monkeypatch: p
     git(tmp_path / "other", "push", "-q", "origin", f":refs/heads/{second}")
     line = decide(tmp_path, monkeypatch, api, env=train_env(tmp_path))
     assert line == f"unproven: Checks on C is completed/failure; {first}: fetch failed (exit 1)"
+
+
+# The identical-tree mode of `Ally` (D-7647). Each case runs the real `changes` step of a11y.yml with bash and the
+# real script in a real repository whose change is under app/ (so the rule alone says run=true); only `git fetch`
+# (a shim) and GitHub's REST API (a server on localhost) are faked.
+A11Y = ".github/workflows/a11y.yml"
+
+
+def ally_repo(tmp_path: Path) -> Repo:
+    """The branch already holds main's change, so the update merge's tree is C's own."""
+    repo = make(tmp_path)
+    git(repo.root, "checkout", "-q", "branch")
+    repo.c = commit(repo.root, "the same change main has", {"docs/readme.md": "b\n"})
+    repo.head = merge(repo.root, repo.c, repo.main)
+    assert git(repo.root, "rev-parse", "HEAD^{tree}") == git(repo.root, "rev-parse", "HEAD^1^{tree}")
+    return repo
+
+
+def ally_run(sha: str, **over: Any) -> dict[str, Any]:
+    return run(sha, **{"workflow_id": 9, "path": A11Y, "run_attempt": 1, **over})
+
+
+def ally_answers(runs: list[dict[str, Any]], *jobs: dict[str, Any]) -> dict[str, Any]:
+    """Path fragment -> the JSON answer, or an HTTP status to fail with; every run lists the same jobs."""
+    return {"/actions/workflows/a11y.yml": {"id": 9, "path": A11Y},
+            "/jobs?filter=all&": {"total_count": len(jobs), "jobs": list(jobs)},
+            "/actions/runs?head_sha=": {"total_count": len(runs), "workflow_runs": runs}}
+
+
+@contextmanager
+def github(answers: dict[str, Any]) -> Iterator[tuple[str, list[str]]]:
+    """A fake REST API on localhost: its URL and the paths asked for."""
+    asked: list[str] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            asked.append(self.path)
+            answer = next((value for key, value in answers.items() if key in self.path), 404)
+            self.send_response(answer if isinstance(answer, int) else 200)
+            self.end_headers()
+            self.wfile.write(b"" if isinstance(answer, int) else json.dumps(answer).encode())
+
+        def log_message(self, format: str, *args: Any) -> None:
+            """Silent."""
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}", asked
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def ally_step(tmp_path: Path, answers: dict[str, Any], **over: str) -> tuple[str, str, list[str]]:
+    """(GITHUB_OUTPUT, stdout, the API paths asked for) of a11y.yml's `changes` step run at the repository's HEAD."""
+    flow = yaml.safe_load((ROOT / A11Y).read_text(encoding="utf-8"))
+    (step,) = [s for s in flow["jobs"]["a11y"]["steps"] if s.get("id") == "changes"]
+    (tmp_path / "bin").mkdir()
+    shim = tmp_path / "bin/git"
+    shim.write_text(f'#!/bin/sh\n[ "$1" = fetch ] && exit 0\nexec {shutil.which("git")} "$@"\n', encoding="utf-8")
+    shim.chmod(0o755)
+    (tmp_path / "repo/scripts").mkdir()
+    shutil.copy(ROOT / "scripts/ci_proven.py", tmp_path / "repo/scripts/ci_proven.py")
+    event = over.pop("event", "push")
+    with github(answers) as (url, asked):
+        env = {"PATH": f"{tmp_path / 'bin'}:/usr/bin:/bin", "GITHUB_OUTPUT": str(tmp_path / "out"),
+               "RUNNER_TEMP": str(tmp_path), "EVENT_NAME": event, "GITHUB_EVENT_NAME": event,
+               "GITHUB_REF_NAME": BRANCH, "GITHUB_WORKFLOW_REF": f"{REPO}/{A11Y}@refs/heads/{BRANCH}",
+               "GH_TOKEN": "fake-token-not-a-secret", "GITHUB_REPOSITORY": REPO, "GITHUB_API_URL": url, **over}
+        done = subprocess.run(["bash", "-e", "-c", step["run"]], cwd=tmp_path / "repo", env=env, capture_output=True,
+                              text=True, check=False)
+    assert done.returncode == 0, done.stderr
+    assert "fake-token" not in done.stdout + done.stderr
+    return (tmp_path / "out").read_text(encoding="utf-8"), done.stdout, asked
+
+
+def assert_ally_runs(tmp_path: Path, answers: dict[str, Any], why: str, **over: str) -> None:
+    """The script prints `unproven` for exactly this reason and the flag stays true."""
+    output, stdout, _asked = ally_step(tmp_path, answers, **over)
+    assert f"Ally: unproven: {why}\n" in stdout and "proven=" not in stdout
+    assert output == "run=true\n" and "run=true: this change touches what Ally tests" in stdout
+
+
+def test_ally_is_skipped_for_an_update_merge_with_the_very_tree_it_passed_on(tmp_path: Path) -> None:
+    repo = ally_repo(tmp_path)
+    output, stdout, asked = ally_step(tmp_path, ally_answers([ally_run(repo.c)], job("Ally")))
+    assert f"Ally: proven={repo.c}\n" in stdout and output == "run=false\n"
+    assert "run=false: Ally passed on HEAD^1, whose tree is identical" in stdout
+    assert len(asked) == 3 and any(f"head_sha={repo.c}&" in path for path in asked)
+
+
+def test_ally_runs_when_head_has_one_parent(tmp_path: Path) -> None:
+    repo = ally_repo(tmp_path)
+    commit(repo.root, "the same tree again", {})
+    assert_ally_runs(tmp_path, ally_answers([ally_run(repo.c)], job("Ally")), "HEAD has 1 parent(s), not 2")
+
+
+def test_ally_runs_when_the_second_parent_is_off_mains_first_parent_line(tmp_path: Path) -> None:
+    repo = ally_repo(tmp_path)
+    git(repo.root, "checkout", "-q", "-b", "side", repo.main)
+    merge(repo.root, repo.c, commit(repo.root, "side", {}))
+    assert git(repo.root, "rev-parse", "HEAD^{tree}") == git(repo.root, "rev-parse", "HEAD^1^{tree}")
+    assert_ally_runs(tmp_path, ally_answers([ally_run(repo.c)], job("Ally")),
+                     "HEAD^2 is not on origin/main's first-parent line (or beyond the fetch)")
+
+
+@pytest.mark.parametrize("path", ["docs/readme.md", "tests/test_something.py"])
+def test_ally_runs_when_one_byte_differs_even_where_ci_would_be_proven(tmp_path: Path, path: str) -> None:
+    repo = ally_repo(tmp_path)
+    (repo.root / path).parent.mkdir(exist_ok=True)
+    (repo.root / path).write_text("c\n", encoding="utf-8")
+    git(repo.root, "add", "-A")
+    git(repo.root, "commit", "-q", "--amend", "--no-edit")
+    assert len(git(repo.root, "rev-list", "--parents", "-n", "1", "HEAD").split()) == 3
+    assert_ally_runs(tmp_path, ally_answers([ally_run(repo.c)], job("Ally")), "HEAD's tree is not HEAD^1's")
+
+
+def test_ally_runs_when_the_parent_has_no_run(tmp_path: Path) -> None:
+    ally_repo(tmp_path)
+    assert_ally_runs(tmp_path, ally_answers([]), "no Ally job in a a11y.yml push run on C")
+
+
+def test_ally_runs_when_only_ci_ran_on_the_parent(tmp_path: Path) -> None:
+    """Even a job named Ally in a ci.yml run proves nothing."""
+    repo = ally_repo(tmp_path)
+    assert_ally_runs(tmp_path, ally_answers([run(repo.c)], job("Ally")), "no Ally job in a a11y.yml push run on C")
+
+
+@pytest.mark.parametrize(("runs", "jobs", "why"), [
+    ([{"run_attempt": 2}], [job("Ally", "failure"), {**job("Ally"), "run_attempt": 2}], "Ally on C is completed/failure"),
+    ([{}], [job("Ally", "cancelled")], "Ally on C is completed/cancelled"),
+    ([{"run_attempt": 2}], [job("Ally")], "an attempt of a a11y.yml run on C has no Ally job"),
+    ([{}], [job("a11y / Ally")], "an attempt of a a11y.yml run on C has no Ally job"),
+    ([{"run_attempt": None}], [job("Ally")], "an attempt of a a11y.yml run on C has no Ally job"),
+    ([{}, {"id": 12, "status": "in_progress"}], [job("Ally")], "a a11y.yml run on C is in_progress"),
+    ([{"event": "schedule"}], [job("Ally")], "no Ally job in a a11y.yml push run on C"),
+])
+def test_ally_runs_unless_every_attempt_of_every_push_run_passed(
+        tmp_path: Path, runs: list[dict[str, Any]], jobs: list[dict[str, Any]], why: str) -> None:
+    repo = ally_repo(tmp_path)
+    assert_ally_runs(tmp_path, ally_answers([ally_run(repo.c, **over) for over in runs], *jobs), why)
+
+
+@pytest.mark.parametrize(("key", "answer", "why"), [
+    ("/actions/workflows/a11y.yml", 404, "HTTP 404"), ("/actions/runs?head_sha=", 403, "HTTP 403"),
+    ("/jobs?filter=all&", 500, "HTTP 500"), ("/actions/runs?head_sha=", [], "malformed JSON"),
+    ("/actions/runs?head_sha=", {"total_count": 101, "workflow_runs": []}, "a page of workflow_runs may be incomplete"),
+    ("/jobs?filter=all&", {"total_count": 2, "jobs": [job("Ally")]}, "a page of jobs may be incomplete"),
+])
+def test_ally_runs_on_an_http_error_bad_json_or_a_missing_page(tmp_path: Path, key: str, answer: Any, why: str) -> None:
+    repo = ally_repo(tmp_path)
+    assert_ally_runs(tmp_path, {**ally_answers([ally_run(repo.c)], job("Ally")), key: answer}, why)
+
+
+def test_ally_runs_when_git_cannot_read_main(tmp_path: Path) -> None:
+    repo = ally_repo(tmp_path)
+    git(repo.root, "update-ref", "-d", "refs/remotes/origin/main")
+    assert_ally_runs(tmp_path, ally_answers([ally_run(repo.c)], job("Ally")), "git rev-list failed (exit 128)")
+
+
+@pytest.mark.parametrize("over", [{"event": "workflow_call"}, {"event": "schedule"}, {"event": "workflow_dispatch"},
+                                  {"GITHUB_REF_NAME": "main"}])
+def test_ally_never_asks_for_a_proof_in_a_full_run(tmp_path: Path, over: dict[str, str]) -> None:
+    repo = ally_repo(tmp_path)
+    output, stdout, asked = ally_step(tmp_path, ally_answers([ally_run(repo.c)], job("Ally")), **over)
+    assert output == "run=true\n" and "run=true: a full run" in stdout and "proven" not in stdout and asked == []
+
+
+def test_ally_runs_when_another_workflow_calls_it_on_a_push(tmp_path: Path) -> None:
+    """Under workflow_call the event is the caller's, so a push would pass the step's early exit; the script refuses."""
+    repo = ally_repo(tmp_path)
+    assert_ally_runs(tmp_path, ally_answers([ally_run(repo.c)], job("Ally")), "not a push run of a11y.yml itself",
+                     GITHUB_WORKFLOW_REF=f"{REPO}/.github/workflows/other.yml@refs/heads/{BRANCH}")
+
+
+@pytest.mark.parametrize(("over", "why"), [
+    *[({"GITHUB_EVENT_NAME": event}, "not a push run of a11y.yml itself")
+      for event in ("workflow_call", "schedule", "workflow_dispatch", "")],
+    *[({"GITHUB_REF_NAME": ref}, "main, a claude/train/ ref or an unnamed ref proves nothing")
+      for ref in ("main", "claude/train/T640-0123456789ab", "")],
+    ({"GH_TOKEN": ""}, "GITHUB_REPOSITORY or GH_TOKEN is not set")])
+def test_the_identical_tree_mode_itself_refuses_a_full_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                           over: dict[str, str], why: str) -> None:
+    """The step exits before the script in these runs; the script says no on its own too."""
+    repo = ally_repo(tmp_path)
+    monkeypatch.chdir(repo.root)
+    monkeypatch.setattr(ci_proven.urllib.request, "urlopen", lambda *_args, **_kw: pytest.fail("no API call expected"))
+    env = {**ENV, "GITHUB_EVENT_NAME": "push", "GITHUB_REF_NAME": BRANCH,
+           "GITHUB_WORKFLOW_REF": f"{REPO}/{A11Y}@refs/heads/{BRANCH}", **over}
+    assert ci_proven.decide_tree("Ally", A11Y, env) == f"unproven: {why}"
+
+
+def test_the_two_modes_never_mix(capsys: pytest.CaptureFixture[str]) -> None:
+    for args in (["--flag", "run"], ["--step-script", "x"], ["--identical-tree", A11Y, "--flag", "run"]):
+        assert ci_proven.main(["--job", "Ally", *args]) == 0
+    assert capsys.readouterr().out.splitlines() == ["unproven: bad arguments"] * 3
