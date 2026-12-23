@@ -16,7 +16,7 @@ This is the short path for a person, or an agent working outside the build runne
 - **Protected folders** (`.github/`, `.claude/`, `runner/`, `stand_ins/`, `sources/`): these change only in a harness task or a plan change.
 - **Moving a file:** first run `rg -l --hidden --no-ignore '<old path>'`. Tests, coverage floors and queued tasks name files by path.
 - **Decisions:** a changed rule, limit, wording or default needs one entry at the end of `docs/decisions.md`; a bug fix that only makes the code do what the rule says does not. Reserve the number with `python3 -m runner --reserve-decision --reason "<what changes>"`, the only runner command you may use. If you can't reach GitHub, take the highest number in the file plus 1, and say in the pull request that it was not reserved.
-- **A changed rule in `docs/spec/`:** the task prompts repeat it, so run `python3 scripts/gen_prompts.py`, then `python3 scripts/check_plan_lock.py --write`. Hundreds of changed files under `kit/prompts/` are normal.
+- **A changed rule in `docs/spec/`:** the task prompts repeat it, so run `python3 scripts/gen_prompts.py`, then `python3 scripts/check_plan_lock.py --write`. Hundreds of changed files under `kit/prompts/` are normal. The same goes for a cited line you moved in `kit/tasks.json`. End the newest commit's message, and the pull request's text, with `Plan-Change: D-####`, the new decision's number, or `Ci` fails.
 
 ## Commands
 
