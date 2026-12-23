@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE jobs.quote_token SET revoked_at = GREATEST($2, issued_at) WHERE id = $1 AND revoked_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a57e8bd1f960500876ffab74a189e03f202a7ca9d7118e3cb3d977a5c45d92c6"
+}

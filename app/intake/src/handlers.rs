@@ -675,11 +675,7 @@ pub(crate) async fn list_question_again(
             .body;
         return Ok(vec![page_reply(db, (id, session), (template, body)).await?]);
     }
-    let mut point = db.begin().await.map_err(|_| IntakeError::Database)?;
-    let replies =
-        crate::order_dispatch::page_steps(&mut point, session, (msg, id), settings, true).await;
-    point.rollback().await.map_err(|_| IntakeError::Database)?;
-    replies
+    crate::order_dispatch::page_preview(db, session, (msg, id), settings).await
 }
 
 /// The request's jobs with a shown quote, with their numbers; only number `wanted` when given.

@@ -289,10 +289,10 @@ async fn held_notice(db: &mut PgConnection, job: Uuid, until: Timestamp) -> JobT
     parse_job_text(&payload).expect("event")
 }
 
-/// L-1735: two linked notices reach the morning window together. The second
-/// waits for the first carrier result before replacing the first token.
+/// L-1735, D-7605: two linked notices reach the morning window together. The second waits for
+/// the first carrier result, then carries the same link, which stays live.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
-async fn linked_job_notices_wait_for_dispatch_before_replacement(pool: PgPool) {
+async fn linked_job_notices_wait_for_dispatch_and_share_one_link(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (her, job) = quotes_ready(&mut db, ARIZONA).await;
     let all = all_quotes_in(&mut db, job).await;
@@ -348,6 +348,6 @@ async fn linked_job_notices_wait_for_dispatch_before_replacement(pool: PgPool) {
         .fetch_one(&mut *db)
         .await
         .expect("second body");
-    assert_eq!(resolve(&mut db, &original).await, Ok(None));
-    assert_eq!(resolve(&mut db, &queued_token(&body)).await, Ok(Some(job)));
+    assert_eq!(resolve(&mut db, &original).await, Ok(Some(job)));
+    assert_eq!(queued_token(&body), original);
 }

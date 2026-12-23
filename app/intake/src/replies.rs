@@ -45,7 +45,7 @@
 
 use jiff::Timestamp;
 use laftly_core::api::{IdSecret, brand};
-use laftly_jobs::api::quote_token::issue;
+use laftly_jobs::api::quote_token::live_or_issue;
 use laftly_jobs::api::{current, job_number};
 use laftly_messaging::api::{
     AUTO_ANSWERED_ACTION, CLOSE_ANSWER, COST_ANSWER, HelpAsked, HelpQuestion, JobStanding,
@@ -837,7 +837,8 @@ async fn newest_job(
     Ok(newest)
 }
 
-/// Her quote page `https://<domain>/q/<token>` with a token issued now (PICK-010, SEC-037).
+/// Her quote page `https://<domain>/q/<token>` with the job's live token, or one issued now when it has
+/// none (PICK-010, SEC-037, D-7605).
 pub(crate) async fn quote_link(
     tx: &mut PgConnection,
     secret: &SecretString,
@@ -845,7 +846,7 @@ pub(crate) async fn quote_link(
     at: Timestamp,
 ) -> Result<String, IntakeError> {
     let key = IdSecret::new(1, secret.clone()).map_err(|_| IntakeError::Job)?;
-    let token = issue(tx, &key, job, at)
+    let token = live_or_issue(tx, &key, job, at)
         .await
         .map_err(|_| IntakeError::Job)?;
     Ok(format!("https://{}/q/{}", brand().domain(), token.as_str()))

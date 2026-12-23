@@ -212,3 +212,40 @@ fn td_int_35_two_trades_and_the_also_reply() {
     assert!(!starts_second("also the door"));
     assert!(!starts_second("ok"));
 }
+
+/// TD-INT-22 (INT-012, INT-015, D-7602): an option she refuses is not named, and the other one is not
+/// guessed from it; an option said plainly beside a refused one is the answer.
+#[test]
+fn td_int_22_a_refused_option_is_not_chosen() {
+    let ask = TradeQuestion {
+        options: vec!["roof_repair".to_owned(), "plumbing_repair".to_owned()],
+        fallback: "plumbing_repair".to_owned(),
+    };
+    for words in [
+        "not plumbing",
+        "Not the plumbing one",
+        "it isn't really plumbing",
+        "no es plomeria",
+        "no plumbing",
+        "not a leak",
+        "not 2",
+        "not plumbing, not the roof",
+    ] {
+        assert_eq!(ask.read(words), TradeAnswer::Unusable, "{words}");
+    }
+    for (words, trade) in [
+        ("plumbing", "plumbing_repair"),
+        ("no, plumbing", "plumbing_repair"),
+        ("not plumbing, the roof", "roof_repair"),
+        ("the roof, not plumbing", "roof_repair"),
+        ("the pipe is not dripping now", "plumbing_repair"),
+        ("2", "plumbing_repair"),
+    ] {
+        assert_eq!(
+            ask.read(words),
+            TradeAnswer::Trade(trade.to_owned()),
+            "{words}"
+        );
+    }
+    assert_eq!(ask.read("not sure"), TradeAnswer::NotSure);
+}

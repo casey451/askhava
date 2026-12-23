@@ -17,16 +17,19 @@ use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
-use laftly_core::api::{IdSecret, ManualClock};
+use laftly_core::api::{IdSecret, LinkToken, ManualClock};
 use laftly_intake::api::rules::{Inbound, Settings};
 use laftly_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
-use laftly_jobs::api::quote_token::issue;
-use laftly_jobs::api::{JobStatus, move_to, record_job_facts};
+use laftly_jobs::api::quote_token::{issue, resolve};
+use laftly_jobs::api::{JobStatus, lock_for_quote_change, move_to, record_job_facts};
 use laftly_ops::api::{Actor, export_audit};
 use laftly_picks::api::{ContactChoice, contact_choice};
-use laftly_portals::api::{PRE_SESSION_COOKIE, PickCodeKeys, pick_flow_routes};
+use laftly_portals::api::{
+    PRE_SESSION_COOKIE, PickCodeKeys, pick_flow_routes, quote_page_routes_with,
+};
 use laftly_privacy::api::{
-    Field, NewContact, Purpose, Reader, SHARED_AT_PICK, Vault, read_contact, store_contact,
+    Field, NewContact, Purpose, Reader, SHARED_AT_PICK, UpdateAddress, Vault, read_contact,
+    store_contact, store_shared_email, store_update_address,
 };
 use secrecy::{ExposeSecret, SecretString};
 use sha2::{Digest, Sha256};
@@ -360,6 +363,110 @@ async fn td_pick_52_a_re_pick_keeps_the_first_choice_and_email(pool: PgPool) {
     let (email, shared) = vaulted(&mut db, her).await;
     assert_eq!(email.as_deref(), Some(EMAIL));
     assert_eq!(shared, [("homeowner".to_owned(), "email".to_owned())]);
+}
+
+/// Finishes a pick sharing [`EMAIL`] with `on_file` already on file; whether her link still opens
+/// the job, and what a post on it answers.
+async fn shares_over(pool: &PgPool, on_file: &str) -> (bool, StatusCode) {
+    let mut db = pool.acquire().await.expect("db");
+    let (her, job, token) = ready(&mut db).await;
+    let on_file = SecretString::from(on_file.to_owned());
+    store_shared_email(&mut db, &vault(), her, &on_file)
+        .await
+        .expect("fixture: an email on file");
+    let page = Page::new(pool, token.clone());
+    let (_, body) = page.finish(CODE, "email").await;
+    assert!(body.contains(DONE), "{body}");
+    let link = LinkToken::parse(&token).expect("token");
+    let live = resolve(&mut db, &link).await.expect("resolve");
+    let (status, _) = page.post("/pick", &[("quote", "1")]).await;
+    (live == Some(job), status)
+}
+
+/// PICK-018, SEC-037, D-7605: sharing a different email than the one on file, which PICK-046's
+/// email may have sent her link to, replaces the link, and her browser is sent on.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn sharing_a_different_email_replaces_her_link(pool: PgPool) {
+    let got = shares_over(&pool, "stranger.t266@example.com").await;
+    assert_eq!(got, (false, StatusCode::SEE_OTHER));
+}
+
+/// Posts a different update address on `token`'s page, from the same browser as [`Page`].
+async fn correct_address(pool: PgPool, token: String) -> (StatusCode, String) {
+    let clock = Arc::new(ManualClock::new(ts(DAY)));
+    let link = IdSecret::new(1, secret()).expect("id");
+    let app = quote_page_routes_with(pool, clock.clone(), Some((vault(), link)));
+    let page = Page { app, token, clock };
+    let form = [("choice", "email"), ("email", "pat.t266@example.com")];
+    page.post("/updates", &form).await
+}
+
+/// Waits, up to 10 seconds, until `n` sessions in this test's database wait on a lock.
+async fn until_waiting(pool: &PgPool, n: i64) {
+    for _ in 0..200 {
+        let waiting: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM pg_stat_activity \
+             WHERE datname = current_database() AND wait_event_type = 'Lock'",
+        )
+        .fetch_one(pool)
+        .await
+        .expect("activity");
+        if waiting >= n {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    panic!("{n} sessions never waited");
+}
+
+/// D-7605's lock order: in one tab she finishes a pick sharing a different email, in another she
+/// corrects her update address, and both wait on her job. Neither is aborted once it is free.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_pick_and_a_correction_in_two_tabs_both_finish(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (her, job, token) = ready(&mut db).await;
+    let on_file = SecretString::from("stranger.t266@example.com".to_owned());
+    store_shared_email(&mut db, &vault(), her, &on_file)
+        .await
+        .expect("fixture: an email on file");
+    let wrong = UpdateAddress::parse("stranger.t266@example.com").expect("address");
+    store_update_address(&mut db, &vault(), her, &wrong, ts(DAY))
+        .await
+        .expect("fixture: an update address");
+    let page = Page::new(&pool, token.clone());
+    let picked = [("quote", "1"), ("share", "yes")];
+    assert_eq!(page.post("/pick", &picked).await.0, StatusCode::OK);
+    let mut other = pool.begin().await.expect("tx");
+    lock_for_quote_change(&mut other, job).await.expect("job");
+    let finish = tokio::spawn(async move {
+        let form = [
+            ("quote", "1"),
+            ("code", CODE),
+            ("reach", "email"),
+            ("email", EMAIL),
+            ("send", "pick"),
+        ];
+        page.post("/code", &form).await
+    });
+    until_waiting(&pool, 1).await;
+    let correction = tokio::spawn(correct_address(pool.clone(), token.clone()));
+    until_waiting(&pool, 2).await;
+    other.commit().await.expect("commit");
+    let (status, body) = finish.await.expect("join");
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains(DONE), "{body}");
+    let (status, _) = correction.await.expect("join");
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    let old = LinkToken::parse(&token).expect("token");
+    assert_eq!(resolve(&mut db, &old).await, Ok(None));
+    assert_eq!(vaulted(&mut db, her).await.0.as_deref(), Some(EMAIL));
+}
+
+/// D-7605: sharing the email already on file, in any letter case, keeps the link.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn sharing_the_email_on_file_keeps_her_link(pool: PgPool) {
+    let got = shares_over(&pool, "TestA.T266@example.com").await;
+    assert_eq!(got, (true, StatusCode::OK));
 }
 
 /// Every log line's message and fields, for the test's thread.

@@ -1873,13 +1873,25 @@ async fn read_facts(
 
 /// Whether the step a reading was asked for is still current (AI-029): the request is open and
 /// has no answer newer than the message.
+///
+/// AI-028, D-7602: the second opinion on a keyword trade reads her first description, which no later
+/// message replaces, so its reading also stands while its own hand-off waits, untaken, and the trade
+/// is unsettled; `ai_turn::claim` still lets one turn take the step.
 async fn still_current(db: &mut PgConnection, msg: &MessageCall<'_>) -> Result<bool, IntakeError> {
     sqlx::query_scalar!(
         r#"SELECT EXISTS (SELECT 1 FROM intake.conversation c WHERE c.id = $1
-             AND c.closed_at IS NULL AND NOT EXISTS (SELECT 1 FROM intake.intake_answer a
-               WHERE a.conversation_id = c.id AND a.answered_at > $2)) AS "current!""#,
+             AND c.closed_at IS NULL AND (NOT EXISTS (SELECT 1 FROM intake.intake_answer a
+               WHERE a.conversation_id = c.id AND a.answered_at > $2)
+             OR (EXISTS (SELECT 1 FROM intake.intake_answer a WHERE a.conversation_id = c.id
+                 AND a.question_id = 'trade_reading')
+               AND EXISTS (SELECT 1 FROM intake.intake_answer a WHERE a.conversation_id = c.id
+                 AND a.question_id = $3)
+               AND NOT EXISTS (SELECT 1 FROM intake.intake_answer a WHERE a.conversation_id = c.id
+                 AND (a.question_id = 'trade_opinion'
+                   OR (a.question_id = $3 AND a.choice = 'taken')))))) AS "current!""#,
         msg.conversation,
-        msg.received_at.to_sqlx() as _
+        msg.received_at.to_sqlx() as _,
+        format!("ai_turn.{}", msg.message.simple())
     )
     .fetch_one(db)
     .await
