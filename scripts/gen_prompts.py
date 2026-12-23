@@ -69,6 +69,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pii_scan  # sibling scripts, imported after their folder is on the path
 import trace_spec
 import validate_tasks
+from check_file_size import CEILINGS, LIMIT, overflow_folders
 
 TASKS_FILE = Path("kit/tasks.json")
 TEMPLATE_FILE = Path("kit/prompts/TEMPLATE.md")
@@ -213,6 +214,18 @@ def bullets(items: list[str], empty: str = NONE_NOTE) -> str:
     if not items:
         return empty
     return "\n".join(f"- `{item}`" for item in items)
+
+
+def owned_block(owns: list[str]) -> str:
+    """The owned paths, then where new code goes for each owned file that has a folder to grow into (D-7627)."""
+    room = overflow_folders(owns)
+    lines = [f"- You also own `{o}`: change the files already there as the task needs. `{f}` may not pass"
+             f" {CEILINGS.get(f, LIMIT)} lines (`wc -l` it first), so put what does not fit in a new module in `{o}`, with one"
+             f" `mod` line in the file and a `//!` header. Files there do not count toward the file budget. If everything"
+             f" fits, add no file there."
+             for o, f in room.items()]
+    listed = bullets([o for o in owns if o not in room], "none (no files are owned; report only)")
+    return "\n".join([listed, *lines])
 
 
 def require_keys(task: dict[str, Any]) -> None:
@@ -505,7 +518,7 @@ def render(template: Template, task: dict[str, Any], src: Sources | None = None)
         "goal": task["goal"],
         "acceptance_section": f"Acceptance: {acceptance}\n\n" if acceptance else "",
         "tests_done": TESTS_DONE if task["tests"] else NO_TESTS_DONE,
-        "owns": bullets(task["owns"], "none (no files are owned; report only)"),
+        "owns": owned_block(task["owns"]),
         "reads": bullets(task["reads"]),
         "requirements": paste_requirements(src, task["requirements"]),
         "tests": paste_tests(src, task["tests"]),

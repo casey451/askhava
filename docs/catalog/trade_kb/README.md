@@ -78,7 +78,7 @@ Class codes: R- residential (A.A.C. R4-9-103 [S2]), CR-/KA- dual (R4-9-104 [S3])
 **License classes**
 3. **CR-41 typo**: the copy of R4-9-104 repeats the welding (C-56/R-56) text under "CR-41 Septic Tanks and Systems". Treated as dual C-41/R-41 [judgment].
 4. **Solar PV**: whether ROC requires a separate solar qualification or exam on top of R-11/CR-11 for PV (A.R.S. 32-1170.01 refers to a solar contractor qualification) is unverified; CR-78 / R-37R solar liquid-only classes are not in the license master.
-5. **Garage doors**: no garage-door class is named in the rule. On at launch for R-60, R-7, B and B-3 (and their dual classes) by D-7629: seven Arizona garage door businesses checked on December 23, 2026 all showed CR-60 Finish Carpentry. R-11 (opener circuit) and R-14 (automatic gates) as before. The Registrar has not confirmed the class in writing.
+5. **Garage doors**: no garage-door class is named in the rule. On at launch for R-60, R-7, B and B-3 (and their dual classes) by D-7629: the seven Arizona garage door businesses read on December 23, 2026 showed CR-60 Finish Carpentry on their Thumbtack license badges, which are not state records and not a survey; one was also seen with "B General Residential". R-11 (opener circuit) and R-14 (automatic gates) as before. The Registrar has not confirmed the class in writing.
 6. **Locksmith**: no Arizona state locksmith license found; third-party sources only.
 7. **Appliance repair**: whether a repair-only visit on an existing appliance needs R-63 is unverified.
 8. **Generators / EV chargers**: R-11 plus R-37 for the gas side is [judgment].

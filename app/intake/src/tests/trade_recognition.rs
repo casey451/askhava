@@ -166,7 +166,7 @@ const fn bounds(
 /// these rows.
 #[test]
 fn golden_first_messages_reach_their_floors() {
-    within(&golden(None), &bounds(381, 338, 6, 295, 2));
+    within(&golden(None), &bounds(381, 339, 5, 297, 2));
     within(&golden(Some("es")), &bounds(115, 105, 0, 96, 0));
 }
 

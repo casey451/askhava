@@ -623,6 +623,28 @@ def test_only_cleanup_or_harness_may_own_a_directory(tmp_path: Path) -> None:
     assert_error(errors_for(tmp_path, tasks), "only cleanup and harness tasks may own a directory")
 
 
+def folder_errors(tmp_path: Path, owns: list[str], files: int, reviewer: str = OPUS) -> list[str]:
+    tasks = valid_tasks()
+    t = task(tasks, "T001")
+    t["owns"], t["reviewer_model"] = [*owns, "tests/unit/fake/test_rules.py"], reviewer
+    t["budget"]["files"] = files
+    return [e for e in errors_for(tmp_path, tasks) if "directory" in e or "owned" in e]
+
+
+@pytest.mark.parametrize("name", ["app/intake/src/order", "app/fake/src/renamed_routes"])
+def test_a_build_task_may_own_the_folder_of_a_file_it_owns(tmp_path: Path, name: str) -> None:
+    """D-7627: `x/` beside an owned `x.rs` is room to grow, not counted as a path or a file, and stays so once
+    a rename or a split takes `x.rs` off CEILINGS (the second name is not there)."""
+    assert folder_errors(tmp_path, [f"{name}.rs", f"{name}/"], 2) == []
+    assert_error(folder_errors(tmp_path / "s", [f"{name}.rs", f"{name}/"], 2, "claude-sonnet-5-5"), "needs an Opus reviewer")
+
+
+@pytest.mark.parametrize("owns", [["app/intake/src/order/"], ["app/intake/src/order.rs", "app/intake/src/orders/"]])
+def test_no_other_folder_is_let_through(tmp_path: Path, owns: list[str]) -> None:
+    """D-7627: not without owning the file of the same name."""
+    assert_error(folder_errors(tmp_path, owns, len(owns) + 1), "only cleanup and harness tasks may own a directory")
+
+
 def test_cleanup_owning_app_needs_opus(tmp_path: Path) -> None:
     tasks = valid_tasks()
     cleanup = make_task("T010", "fake-cleanup", type="cleanup", deps=["T001"], owns=["app/"])
