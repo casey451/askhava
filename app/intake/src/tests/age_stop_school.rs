@@ -701,3 +701,23 @@ vault_vectors! {
     l3383_vault_unos: "unos";
     l3383_vault_unas: "unas";
 }
+
+// L-1609, INT-038, D-7632: an English lead and its school stand in one sentence; a comma, an emoji,
+// an ellipsis or an abbreviation's dot inside it still stops.
+school_vectors! {
+    l1609_lead_before_another_sentence: "Text me before I'm in. High school kids broke my fence" => NO;
+    l1609_lead_before_an_exclamation: "Call when I'm in! Middle school kids broke my fence" => NO;
+    l1609_lead_before_a_question: "Is it ok if I'm in? High school kids broke my fence" => NO;
+    l1609_go_to_before_another_sentence: "That is the store I go to. High school kids broke my fence" => NO;
+    l1609_form_split_by_a_sentence: "I'm in high. School kids broke my fence" => NO;
+    l1609_ordinal_dot: "I'm in 8th. grade" => U18;
+    l1609_comma: "I'm, like, in high school" => U18;
+    l1609_emoji: "I'm in 😭 high school" => U18;
+    l1609_ellipsis: "I'm in... high school" => U18;
+    l1609_junior_dot: "I'm in jr. high" => U18;
+    l1609_saint_dot: "I go to St. Test Elementary" => U13;
+    l1609_initial_dot: "I go to J. Test Elementary" => U13;
+    l1609_new_line: "I'm in\nhigh school" => U18;
+    l1609_own_school_after_a_sentence: "My sink leaks. I'm in high school. Can you come?" => U18;
+    l1609_own_school_then_a_sentence: "I'm in 5th grade. My mom is out" => U13;
+}

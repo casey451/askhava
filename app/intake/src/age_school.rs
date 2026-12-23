@@ -27,6 +27,8 @@ struct Word {
     cut: bool,
     /// A clause ends right after it.
     clause_end: bool,
+    /// A sentence ends right after it ([`ends_sentence`]).
+    sentence_end: bool,
 }
 
 /// Hedges between `estoy` and `en` (D-6102), folded.
@@ -137,6 +139,9 @@ const DASHES: [char; 4] = ['-', '\u{2010}', '\u{2011}', '\u{2013}'];
 /// ASCII marks that end a clause; any other non-ASCII mark but [`QUIET`] ends one too (an emoji,
 /// an em dash, `¿`, D-6285).
 const CLAUSE_MARKS: [char; 9] = [',', '.', ';', ':', '!', '?', '(', ')', '-'];
+/// Words written with a dot that ends no sentence ("jr. high", "St. Test Elementary"); one letter
+/// and a grade ordinal ("8th. grade") are read so too (L-1609, D-7632).
+const DOTTED: &[&str] = &["jr", "sr", "st", "ste", "mt", "ft", "dr", "mr", "mrs", "ms"];
 /// Non-ASCII marks that end no clause: quotes and the degree sign of `6°`.
 const QUIET: [char; 7] = [
     '\u{2018}', '\u{2019}', '\u{201C}', '\u{201D}', '«', '»', '°',
@@ -167,9 +172,11 @@ fn read(words: &str) -> Vec<Word> {
         if key.is_empty() {
             if let Some(last) = out.last_mut().filter(|_| ends_clause(raw)) {
                 last.clause_end = true;
+                last.sentence_end |= ends_sentence(&last.key, raw);
             }
             continue;
         }
+        let sentence_end = ends_sentence(&key, tail);
         let cut = raw == REMOVED;
         let name_like = cut || raw.chars().next().is_some_and(char::is_uppercase);
         out.push(Word {
@@ -177,6 +184,7 @@ fn read(words: &str) -> Vec<Word> {
             name_like,
             cut,
             clause_end,
+            sentence_end,
         });
     }
     out
@@ -188,6 +196,13 @@ fn ends_clause(marks: &str) -> bool {
     marks
         .chars()
         .any(|c| CLAUSE_MARKS.contains(&c) || !(c.is_ascii() || QUIET.contains(&c)))
+}
+
+/// Whether the marks after the word `key` end a sentence: a `!` or `?`, or one `.` that is not an
+/// abbreviation's ([`DOTTED`]). An ellipsis is a pause ("I'm in... high school"; L-1609, D-7632).
+fn ends_sentence(key: &str, marks: &str) -> bool {
+    let dotted = key.chars().count() == 1 || DOTTED.contains(&key) || en_ordinal(key).is_some();
+    marks.contains(['!', '?']) || (marks.matches('.').count() == 1 && !dotted)
 }
 
 /// `raw` cut before and after each scrubber [`REMOVED`] inside it, so the cut stays one word.
@@ -305,8 +320,10 @@ fn skip_hedges(w: &[Word], mut j: usize) -> usize {
 }
 
 /// An English form whose lead starts at `i`: `I'm in`, `I'm in the`, `I'm attending`, `I'm a`,
-/// `I go to` or `I attend` (INT-038).
+/// `I go to` or `I attend` (INT-038), read to the end of its own sentence only (L-1609, D-7632).
 fn english_at(w: &[Word], i: usize) -> Option<AgeStop> {
+    let end = (i..w.len()).find(|&n| w[n].sentence_end);
+    let w = &w[..end.map_or(w.len(), |n| n + 1)];
     if let Some(j) = im_form(w, i) {
         let k = skip_hedges(w, j);
         return match key(w, k) {
