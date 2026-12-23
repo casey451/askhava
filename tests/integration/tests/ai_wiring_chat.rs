@@ -729,3 +729,29 @@ async fn td_ai_25_a_chat_turn_logs_no_key_body_name_or_phone(pool: PgPool) {
         "no body logged"
     );
 }
+
+/// INT-021, AI-029, D-7602: the same `POST` again (a page reload) once the hand-off it left is overdue,
+/// its process having stopped between the phases, takes the step with the AI off: the bank question
+/// shows, with no second call, and a further reload takes nothing more.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_22_a_reload_after_a_stopped_turn_shows_the_next_step(pool: PgPool) {
+    let k = kit(pool.clone(), Environment::Test, "3").await;
+    k.verified().await;
+    let id = Uuid::new_v4();
+    let first = k.held_turn(id).await;
+    first.abort();
+    assert!(first.await.is_err(), "dropped");
+    k.hold(false);
+    sqlx::query(
+        "UPDATE intake.intake_answer SET answered_at = answered_at - interval '1 minute' \
+         WHERE question_id LIKE 'ai_turn.%'",
+    )
+    .execute(&pool)
+    .await
+    .expect("a minute passes");
+    let page = k.say_as(id, ZIP_TURN).await;
+    assert!(asks_trade(&page), "the bank question: {:?}", ours(&page));
+    assert_eq!((k.count(TAKEN).await, k.relay.calls()), (1, 1));
+    k.say_as(id, ZIP_TURN).await;
+    assert_eq!((k.count(TAKEN).await, k.relay.calls()), (1, 1));
+}

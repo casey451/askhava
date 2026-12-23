@@ -93,24 +93,25 @@ use axum_extra::extract::cookie::{Cookie, CookieJar};
 use jiff::Timestamp;
 use laftly_adapters::api::{CodeChannel, VerifyAdapter};
 use laftly_businesses::api::{homeowner_texting_number, public_names};
-use laftly_core::api::{ClientIpPolicy, Clock, LinkToken};
+use laftly_core::api::{ClientIpPolicy, Clock, IdSecret, LinkToken};
 use laftly_intake::api::{
     Admission, JobHomeowner, TermsAcceptance, TermsChannel, job_homeowner, job_language,
-    paused_by_homeowner, paused_under_lock, record_terms_acceptance,
+    locked_jobs_of, paused_by_homeowner, paused_under_lock, record_terms_acceptance,
+    replace_quote_links,
 };
 use laftly_jobs::api::quote_token::resolve;
-use laftly_jobs::api::{JobStatus, current, job_number};
+use laftly_jobs::api::{JobStatus, JobsError, current, job_number, lock_for_quote_change};
 use laftly_messaging::api::{Language, SendWindow, SendingNumber, send_window};
 use laftly_ops::api::Actor;
 use laftly_picks::api::rules::{CodeVia, SendAsk, SendRefused, Stage, parse_code, stage};
 use laftly_picks::api::{
     Browser, ChosenTier, CodeCheck, CodeSent, ContactChoice, PageCodeKeys, PagePick, TierPick,
     backup_changed, bind_backup, bind_share, bound_pick, check_page_code, choose_backup,
-    conversation_address, page_code_channel, page_pick_tier, queue_page_pick_done,
-    record_contact_choice, send_email_code, send_page_code, share_ticked, tick_share,
-    waiting_quote,
+    conversation_address, lock_waiting_picks_on, page_code_channel, page_pick_tier,
+    queue_page_pick_done, record_contact_choice, send_email_code, send_page_code, share_ticked,
+    tick_share, waiting_quote,
 };
-use laftly_privacy::api::{Vault, store_shared_email};
+use laftly_privacy::api::{Vault, replaces_shared_email, store_shared_email};
 use secrecy::SecretString;
 use sha2::{Digest, Sha256};
 use sqlx::pool::PoolConnection;
@@ -118,6 +119,7 @@ use sqlx::types::Uuid;
 use sqlx::{PgPool, Postgres};
 
 use crate::limits::{admit_code_send, admit_code_try};
+use crate::moved_link::{MovedLinks, browser, follow_moved};
 use crate::quote_page::{Numbered, QUOTE_PAGE_ROUTE, quote_packages, shown_page, token_expired};
 use crate::security::{CsrfField, CsrfForm, WebSecurity, no_store, refuse_cross_site};
 use crate::session::csrf_token;
@@ -452,6 +454,14 @@ where
     V: VerifyAdapter + Send + Sync + 'static,
 {
     let security = WebSecurity::new(pool.clone(), Arc::clone(&clock));
+    // D-7605: `None` too for an `ID_SECRET` too short to key a token.
+    let secret = keys
+        .as_ref()
+        .and_then(|k| IdSecret::new(1, k.secret.clone()).ok());
+    let links = MovedLinks {
+        pool: pool.clone(),
+        secret: secret.map(Arc::new),
+    };
     let state = PickFlow {
         pool,
         clock,
@@ -463,6 +473,7 @@ where
         .route(PICK_ROUTE, post(final_pick::<V>))
         .route(CODE_ROUTE, post(code_step::<V>))
         .with_state(state)
+        .layer(from_fn_with_state(links, follow_moved))
         .layer(from_fn(no_store))
         .layer(from_fn_with_state(security, refuse_cross_site))
 }
@@ -745,11 +756,6 @@ fn refused(mut view: ReviewView, form: &PickForm, backups: &[(usize, usize)]) ->
     view.others = others;
     view.share_error = true;
     view
-}
-
-/// The browser a backup choice belongs to: the SHA256 of the page's CSRF token (D-2661).
-fn browser(csrf: &str) -> Browser {
-    Sha256::digest(csrf.as_bytes()).into()
 }
 
 /// PICK-047, PICK-049, D-400, D-2661, D-3032: stores the backup posted with the final Pick of the
@@ -1758,6 +1764,8 @@ async fn store<V>(
     let paused = paused_under_lock(&mut tx, owner.conversation, job)
         .await
         .map_err(|_| failed("pause"))?;
+    let kept = (asked, owner.contact, keys);
+    let replaced = replaces_email(&mut tx, kept).await?;
     let picked = store_pick(&mut tx, (job, paused, bound), tier, (owner.contact, now)).await?;
     let (pick, new) = match picked {
         Ok(TierPick::Page(PagePick::Picked(pick))) => (pick, true),
@@ -1768,8 +1776,7 @@ async fn store<V>(
         }
         Err(_) => return Err(failed("pick")),
     };
-    let kept = (asked, owner.contact, &keys.vault);
-    bind(&mut tx, pick, kept, now).await?;
+    bind(&mut tx, pick, (kept, replaced), now).await?;
     if new {
         accept_terms(&mut tx, keys, (job, owner.conversation, pick), now).await?;
         queue_page_pick_done(&mut tx, (job, pick, bound.business), now)
@@ -1778,6 +1785,36 @@ async fn store<V>(
     }
     tx.commit().await.map_err(|_| failed("commit"))?;
     Ok(Stored::Done)
+}
+
+/// SEC-037, D-7605: whether the email she shares would replace a different one on file, so
+/// [`bind`] must replace her links. If so, her waiting picks and then all her jobs are locked here,
+/// before the pick locks its own job: the lock order `jobs`' `quote_token` module states.
+async fn replaces_email<V>(
+    tx: &mut sqlx::PgConnection,
+    (asked, contact, keys): (&Asked, Uuid, &PickCodeKeys<V>),
+) -> Result<bool, StatusCode> {
+    let Some(email) = &asked.email else {
+        return Ok(false);
+    };
+    let replaced = replaces_shared_email(tx, &keys.vault, contact, email)
+        .await
+        .map_err(|_| failed("shared email"))?;
+    if replaced {
+        let jobs = locked_jobs_of(tx, contact)
+            .await
+            .map_err(|_| failed("her jobs"))?;
+        lock_waiting_picks_on(tx, &jobs)
+            .await
+            .map_err(|_| failed("her picks"))?;
+        for job in jobs {
+            match lock_for_quote_change(tx, job).await {
+                Ok(_) | Err(JobsError::NotFound) => {}
+                Err(_) => return Err(failed("job lock")),
+            }
+        }
+    }
+    Ok(replaced)
 }
 
 /// PICK-045, PICK-053: resolve the final page-pick result before any Done event is queued.
@@ -1869,11 +1906,13 @@ struct Asked {
 /// PICK-047, PICK-049, PICK-018, PRIV-001, D-2661, D-3032, D-1761: binds the browser's backup and
 /// share tick and her contact choice to the pick, new or kept, in the transaction that stores it;
 /// a newly stored email choice seals the address into her vault contact `contact`, and nowhere
-/// else. A kept pick that already has a choice keeps it, and its vault email too.
-async fn bind(
+/// else. A kept pick that already has a choice keeps it, and its vault email too. PICK-046's email
+/// and a failed text's copy carry her links to that address, so replacing a different one replaces
+/// her live links too (SEC-037, D-7605); her browser is sent on by `moved_link`.
+async fn bind<V>(
     tx: &mut sqlx::PgConnection,
     pick: Uuid,
-    (kept, contact, vault): (&Asked, Uuid, &Vault),
+    ((kept, contact, keys), replaced): ((&Asked, Uuid, &PickCodeKeys<V>), bool),
     now: jiff::Timestamp,
 ) -> Result<(), StatusCode> {
     bind_backup(tx, pick, &kept.browser, now)
@@ -1890,7 +1929,13 @@ async fn bind(
         .await
         .map_err(|_| failed("contact choice"))?;
     if let (true, Some(email)) = (stored, &kept.email) {
-        store_shared_email(tx, vault, contact, email)
+        if replaced {
+            let secret = IdSecret::new(1, keys.secret.clone()).map_err(|_| failed("secret"))?;
+            replace_quote_links(tx, &secret, (contact, &kept.browser), now)
+                .await
+                .map_err(|_| failed("quote links"))?;
+        }
+        store_shared_email(tx, &keys.vault, contact, email)
             .await
             .map_err(|_| failed("shared email"))?;
     }

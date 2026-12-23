@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT choice AS \"choice!\" FROM intake.intake_answer WHERE conversation_id = $1\n             AND question_id = $2 AND choice IS NOT NULL ORDER BY answered_at, id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "choice!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "intake.intake_answer",
+            "name": "choice"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "70ed3565ee39cc63eebbe445f39fde1f3c0a45ca2b33336d6ec44c663b527a11"
+}

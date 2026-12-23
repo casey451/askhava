@@ -289,6 +289,12 @@
     "segments": 1,
     "text": "{brand_short}: ¿Qué trabajo necesita? Con unas palabras basta."
   },
+  "trade_question": {
+    "audience": "homeowner",
+    "draft": true,
+    "segments": 2,
+    "text": "{brand_short}: ¿Qué tipo de trabajo es, más que nada? Responda con el número o unas palabras."
+  },
   "quote_update": {
     "audience": "homeowner",
     "draft": true,

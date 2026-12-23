@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (SELECT 1 FROM intake.conversation c WHERE c.id = $1\n             AND c.closed_at IS NULL AND (NOT EXISTS (SELECT 1 FROM intake.intake_answer a\n               WHERE a.conversation_id = c.id AND a.answered_at > $2)\n             OR (EXISTS (SELECT 1 FROM intake.intake_answer a WHERE a.conversation_id = c.id\n                 AND a.question_id = 'trade_reading')\n               AND EXISTS (SELECT 1 FROM intake.intake_answer a WHERE a.conversation_id = c.id\n                 AND a.question_id = $3)\n               AND NOT EXISTS (SELECT 1 FROM intake.intake_answer a WHERE a.conversation_id = c.id\n                 AND (a.question_id = 'trade_opinion'\n                   OR (a.question_id = $3 AND a.choice = 'taken')))))) AS \"current!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "current!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "5d2b4a37601ac3f64a544f8f213c6db00fe5472bc8d04b3190ebd9ffe31b3510"
+}
