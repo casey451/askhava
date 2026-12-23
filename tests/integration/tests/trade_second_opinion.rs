@@ -1,6 +1,6 @@
 //! The second opinion on a keyword trade, and the numbered trade question.
-//! Requirements: INT-013, INT-015, INT-012, INT-040, INT-021, INT-032, INT-005, INT-049, INT-007,
-//! AI-011, AI-028, AI-029, TXT-003 (TD-INT-22). Decisions: D-7602, D-103, D-104, D-105.
+//! Requirements: INT-013, INT-015, INT-012, INT-040, INT-021, INT-032, INT-005, INT-049, INT-007, INT-010,
+//! AI-011, AI-028, AI-029, TXT-003 (TD-INT-22). Decisions: D-7602, D-7609, D-103, D-104, D-105.
 //!
 //! Through the real inbound-text route (`app/server/src/inbound_text.rs`, compiled in with
 //! `#[path]`) and the real AI client (`TurnClient`) against PostgreSQL, over an in-process
@@ -733,6 +733,67 @@ async fn td_int_22_a_refused_option_asks_again(pool: PgPool) {
     assert_eq!(strings(&pool, OPINION).await, ["asked", "asked"]);
     assert_eq!(strings(&pool, TRADES).await, ["plumbing_repair"]);
     assert_eq!(count(&pool, OUT).await, 0);
+}
+
+/// The trades her two unusable replies `words` end on, after the handyman-or-plumbing question.
+async fn ends_on(pool: &PgPool, words: [&str; 2]) -> Vec<String> {
+    drop(walked(pool, HANDYMAN, &[LEAK, ZIP, words[0], words[1]]).await);
+    let marks = ["asked", "asked", "fallback"];
+    assert_eq!(strings(pool, OPINION).await, marks);
+    strings(pool, TRADES).await
+}
+
+/// INT-015, INT-012, D-7609: refused twice, the keyword trade is not applied: the AI's is.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_22_a_trade_refused_twice_is_not_applied(pool: PgPool) {
+    let trades = ends_on(&pool, ["not plumbing", "not plumbing"]).await;
+    assert_eq!(trades, ["handyman"]);
+    assert_eq!(strings(&pool, LINKS).await, ["handyman"]);
+}
+
+/// INT-015, INT-012, D-7609: a refusal in the first reply still counts at the second.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_22_the_first_refusal_is_remembered(pool: PgPool) {
+    let trades = ends_on(&pool, ["not plumbing", "neither"]).await;
+    assert_eq!(trades, ["handyman"]);
+    let refused = "SELECT choice FROM intake.intake_answer WHERE question_id = 'trade_refused'";
+    assert_eq!(strings(&pool, refused).await, ["plumbing_repair"]);
+}
+
+/// INT-015, D-7609: with every option refused, the stored fallback applies as INT-015 reads.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_22_every_trade_refused_keeps_the_fallback(pool: PgPool) {
+    let trades = ends_on(&pool, ["not the handyman", "not plumbing"]).await;
+    assert_eq!(trades, ["plumbing_repair"]);
+}
+
+/// INT-010, D-7609: after a re-trade her later words still read as the first trade; three hours on
+/// they stay with the same job.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_22_a_late_follow_up_joins_a_moved_job(pool: PgPool) {
+    let to_card = [
+        LEAK,
+        ZIP,
+        "1",
+        "1",
+        "2",
+        "drywall patch",
+        "1",
+        "not sure",
+        "it is soft at the edge",
+        "no",
+        "Zelda 12 Test St",
+        "SEND",
+    ];
+    let (app, _) = walked(&pool, HANDYMAN, &to_card).await;
+    app.0.advance(SignedDuration::from_hours(3));
+    let late = "the hall ceiling leak is worse";
+    assert_eq!(keyword_reading(late).trades, ["plumbing_repair"]);
+    assert_eq!(text(&app, 40, late).await, StatusCode::OK);
+    let joined = "SELECT count(*) FROM intake.intake_answer WHERE question_id LIKE 'follow_up.%'";
+    assert_eq!(count(&pool, joined).await, 1, "read as a follow-up");
+    assert_eq!(count(&pool, JOBS).await, 1);
+    assert_eq!(strings(&pool, LINKS).await, ["handyman"]);
 }
 
 /// Takes the place of a process that stopped: `ZIP` is handed off and its turn never runs.

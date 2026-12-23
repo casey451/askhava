@@ -1,6 +1,6 @@
 //! The second opinion and the trade question on the web chat page.
 //! Requirements: INT-013, INT-015, INT-021, INT-040, INT-043, INT-049, AI-028, AI-029, TXT-031
-//! (TD-INT-22). Decisions: D-7602, D-7308, D-6091.
+//! (TD-INT-22). Decisions: D-7602, D-7609, D-7308, D-6091.
 //!
 //! Drives a verified page request through `intake::api::web_dispatch`, `page_handing_off`,
 //! `read_page` and `apply_page` against PostgreSQL, with the real AI client over an in-process
@@ -342,6 +342,37 @@ async fn td_int_22_list_after_a_stopped_turn_goes_on(pool: PgPool) {
     let (shown, hand) = p.send("LIST", 5).await;
     assert!(hand.is_none());
     went_on(&p, &shown, &first.expect("handed off")).await;
+}
+
+/// Every answer row but the marker that a page message was handled, which LIST writes itself.
+const ROWS: &str = "SELECT question_id || ':' || coalesce(choice, '') FROM intake.intake_answer \
+                    WHERE question_id NOT LIKE 'page_turn.%' ORDER BY 1";
+
+/// INT-043, D-7609: a hand-off a newer message took over from stays waiting. Once the request is
+/// past the trade step, LIST only shows the open question and stores nothing, here the marker of a
+/// photo question whose own marker a fixture takes away.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_22_list_past_the_trade_step_stores_nothing(pool: PgPool) {
+    let p = page(pool, "please come and look at the thing", 0.9).await;
+    let (_, first) = p.send(ZIP, 4).await;
+    let first = first.expect("handed off");
+    let (_, second) = p.send("it is by the hall window", 5).await;
+    let shown = p.finish(&second.expect("handed off")).await;
+    assert_eq!(templates(&shown), ["coverage_count_one", "how_soon"]);
+    assert!(p.apply(&first).await.is_none(), "taken over");
+    assert_eq!(p.strings(WAITING).await.len(), 1, "left waiting");
+    let answers = ["2", "drywall patch", "1", "not sure", "it is soft"];
+    for (minute, words) in (6..).zip(answers) {
+        p.send(words, minute).await;
+    }
+    let undone =
+        "DELETE FROM intake.intake_answer WHERE question_id = 'photo_ask' RETURNING choice";
+    assert_eq!(p.strings(undone).await, ["yes"], "fixture");
+    let before = p.strings(ROWS).await;
+    let (shown, hand) = p.send("LIST", 11).await;
+    assert!(hand.is_none());
+    assert!(templates(&shown).contains(&"photo_ask"), "{shown:?}");
+    assert_eq!(p.strings(ROWS).await, before);
 }
 
 /// INT-021, D-7602: so does her next message.

@@ -4066,3 +4066,4 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - When the AI is not sure enough, the word rules' choice still goes out without a question.
 - Every request now waits for that reading right after the ZIP code: 3 seconds at most by default.
 - The Spanish line is a draft and waits for your native-speaker review with the other Spanish texts.
+- If she answers "not plumbing" and her next answer names no choice either, Laftly no longer goes with plumbing: it takes the other kind of work it offered (D-7609). If she turns down every choice, it still goes with the one her own words named, tells her so, and she can text CLOSE. A later text about the same problem now stays with her job after she switched the kind of work.

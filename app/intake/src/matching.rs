@@ -615,18 +615,11 @@ impl TradeQuestion {
     /// the other one is never guessed from it (D-7602).
     #[must_use]
     pub fn read(&self, words: &str) -> TradeAnswer {
-        let said = reply_words::fold_words(words);
-        let said: Vec<&str> = said.iter().map(String::as_str).collect();
-        let bare = reply_words::bare(&said);
-        // Whether each word, clause marks left out, is refused where it stands.
-        let refused: Vec<bool> = (0..said.len())
-            .filter(|&i| said[i] != reply_words::CLAUSE)
-            .map(|i| reply_words::trade_negated(&said, i))
-            .collect();
+        let (said, refused) = with_refusals(words);
+        let bare: Vec<&str> = said.iter().map(String::as_str).collect();
         let folded = bare.join(" ");
         if let Some(trade) = lone_number(&folded, &self.options) {
-            let digits = |w: &&str| w.bytes().all(|b| b.is_ascii_digit());
-            return match bare.iter().position(digits) {
+            return match digits_at(&bare) {
                 Some(at) if refused[at] => TradeAnswer::Unusable,
                 _ => TradeAnswer::Trade(trade.clone()),
             };
@@ -638,6 +631,33 @@ impl TradeQuestion {
             [] if not_sure(&folded) => TradeAnswer::NotSure,
             _ => TradeAnswer::Unusable,
         }
+    }
+
+    /// INT-012, INT-015, D-7609: the options this reply only refuses ("not plumbing", "not 2"), in
+    /// offered order. One it also names plainly is not refused.
+    #[must_use]
+    pub fn refused(&self, words: &str) -> Vec<String> {
+        let (said, refused) = with_refusals(words);
+        let bare: Vec<&str> = said.iter().map(String::as_str).collect();
+        let numbered = lone_number(&bare.join(" "), &self.options);
+        let only_refused = |option: &&String| {
+            let number = digits_at(&bare).filter(|_| numbered == Some(*option));
+            let mut places = option_places(&bare, option).chain(number).peekable();
+            places.peek().is_some() && places.all(|at| refused[at])
+        };
+        self.options.iter().filter(only_refused).cloned().collect()
+    }
+
+    /// INT-015, INT-012, D-7609: the trade a second unusable reply applies when she refused
+    /// `refused`: the fallback, else the first option she did not refuse; the fallback again when
+    /// she refused them all.
+    #[must_use]
+    pub fn fallback_without(&self, refused: &[String]) -> String {
+        std::iter::once(&self.fallback)
+            .chain(&self.options)
+            .find(|trade| !refused.contains(trade))
+            .unwrap_or(&self.fallback)
+            .clone()
     }
 
     /// The step after the `asked`-th asking (1 or 2) got `answer` (INT-015, D-103): "Not sure" or
@@ -652,6 +672,24 @@ impl TradeQuestion {
             }
         }
     }
+}
+
+/// The reply's folded words without clause marks, and whether each is refused where it stands.
+fn with_refusals(words: &str) -> (Vec<String>, Vec<bool>) {
+    let said = reply_words::fold_words(words);
+    let places: Vec<&str> = said.iter().map(String::as_str).collect();
+    let refused = (0..places.len())
+        .filter(|&i| places[i] != reply_words::CLAUSE)
+        .map(|i| reply_words::trade_negated(&places, i))
+        .collect();
+    let bare = reply_words::bare(&places);
+    (bare.into_iter().map(str::to_owned).collect(), refused)
+}
+
+/// Where the first word of digits alone stands.
+fn digits_at(words: &[&str]) -> Option<usize> {
+    let digits = |w: &&str| w.bytes().all(|b| b.is_ascii_digit());
+    words.iter().position(digits)
 }
 
 /// The option a reply names by one number alone, counted from 1 (INT-012).

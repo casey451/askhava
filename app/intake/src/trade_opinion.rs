@@ -1,19 +1,20 @@
 //! The second opinion on a keyword trade at step 5, and the numbered trade question.
 //! Requirements: INT-013, INT-015, INT-012, INT-040, INT-021, INT-032, AI-011, AI-028, AI-029.
-//! Decisions: D-7602, D-103, D-104, D-105, D-7596.
+//! Decisions: D-7602, D-7609, D-103, D-104, D-105, D-7596.
 //!
 //! `order_dispatch::trade_check` calls [`gate`] first, before any job type question, coverage
 //! line, card or release. Once per request it hands her kept words, scrubbed and then with any
 //! ZIP cut (`order::without_zip`, D-7601), to the AI turn (`ai_turn::hand_off`). When the AI is
 //! sure of another trade than the request's first, `gate` asks `trade_question`: the AI's trade
-//! first, then the keyword trades, at most three, asked at most twice, with INT-015's fallback.
+//! first, then the keyword trades, at most three, asked at most twice, with INT-015's fallback; one
+//! she refused by name gives way to the first option she did not (D-7609).
 //! No reading, or the same trade, goes on as before.
 //!
 //! The state is `intake.intake_answer` rows holding catalog codes only, never her words:
 //! `trade_opinion` (`asked` at each asking, then one of `none`, `agreed`, `named`, `chosen` or
-//! `fallback`), `trade_option`, `trade_fallback`, `trade_ai_job`, `trade_held` and `trade_was`. Another trade
-//! chosen moves the same job ([`retrade`]): before the coverage line only answer rows name a
-//! job's trade, so its number, its emergency flag and its kept words stay.
+//! `fallback`), `trade_option`, `trade_fallback`, `trade_refused`, `trade_ai_job`, `trade_held` and
+//! `trade_was`. Another trade chosen moves the same job ([`retrade`]): before the coverage line only
+//! answer rows name a job's trade, so its number, its emergency flag and its kept words stay.
 
 use jiff::{SignedDuration, Timestamp};
 use sqlx::PgConnection;
@@ -46,6 +47,8 @@ const FALLBACK: &str = "fallback";
 const OPTION: &str = "trade_option";
 /// The trade INT-015's fallback applies.
 const FALLBACK_TRADE: &str = "trade_fallback";
+/// An option an unusable reply only refused (D-7609).
+const REFUSED: &str = "trade_refused";
 /// The job type the AI was sure of, folded as `order_dispatch::write_pairs` folds a label.
 const AI_JOB: &str = "trade_ai_job";
 /// The trade of a reading that came back during a 911 hold, or [`NONE`].
@@ -294,20 +297,29 @@ async fn store_question(
     keep_ai_job(tx, conversation, Some(pick), at).await
 }
 
+/// Every code stored under `question`, in order.
+async fn codes(
+    tx: &mut PgConnection,
+    conversation: Uuid,
+    question: &str,
+) -> Result<Vec<String>, IntakeError> {
+    sqlx::query_scalar!(
+        r#"SELECT choice AS "choice!" FROM intake.intake_answer WHERE conversation_id = $1
+             AND question_id = $2 AND choice IS NOT NULL ORDER BY answered_at, id"#,
+        conversation,
+        question
+    )
+    .fetch_all(tx)
+    .await
+    .map_err(|_| IntakeError::Database)
+}
+
 /// The stored question (D-103).
 async fn stored_question(
     tx: &mut PgConnection,
     conversation: Uuid,
 ) -> Result<TradeQuestion, IntakeError> {
-    let options = sqlx::query_scalar!(
-        r#"SELECT choice AS "choice!" FROM intake.intake_answer WHERE conversation_id = $1
-             AND question_id = $2 AND choice IS NOT NULL ORDER BY answered_at, id"#,
-        conversation,
-        OPTION
-    )
-    .fetch_all(&mut *tx)
-    .await
-    .map_err(|_| IntakeError::Database)?;
+    let options = codes(tx, conversation, OPTION).await?;
     let fallback = models::latest_answer(tx, conversation, FALLBACK_TRADE)
         .await?
         .ok_or(IntakeError::Database)?;
@@ -338,7 +350,8 @@ async fn send<S: Seam>(
 }
 
 /// INT-015, INT-012, D-103, D-7602: her reply to the question asked `asked` times: an option moves
-/// the job to it, an unusable one asks once more, a second one or "Not sure" applies the fallback.
+/// the job to it, an unusable one asks once more, a second one or "Not sure" applies the fallback;
+/// a second one never applies a trade she refused while another is left (D-7609).
 /// A picture or an empty reply that names no option is no answer and does not count.
 async fn answer<S: Seam>(
     tx: &mut PgConnection,
@@ -355,11 +368,20 @@ async fn answer<S: Seam>(
     {
         return Ok(Gate::Asked(Vec::new()));
     }
+    let unusable = read == TradeAnswer::Unusable;
+    if unusable {
+        let refused = question.refused(msg.inbound.words);
+        insert_in_order(tx, conversation, (REFUSED, &refused), msg.received_at).await?;
+    }
     let (mark, trade) = match question.step(read, u8::try_from(asked).unwrap_or(2)) {
         TradeStep::AskAgain(_) => {
             return Ok(Gate::Asked(vec![ask(tx, sink, request, settings).await?]));
         }
         TradeStep::Chosen(trade) => (CHOSEN, trade),
+        TradeStep::Fallback(_) if unusable => {
+            let refused = codes(tx, conversation, REFUSED).await?;
+            (FALLBACK, question.fallback_without(&refused))
+        }
         TradeStep::Fallback(trade) => (FALLBACK, trade),
     };
     models::insert_plain(tx, conversation, (OPINION, mark), msg.received_at).await?;
@@ -398,6 +420,21 @@ async fn retrade(
     place(tx, conversation)
         .await?
         .ok_or(IntakeError::UnknownRequest)
+}
+
+/// INT-010, D-7609: the trade the keyword rules read before a re-trade gave the request's job
+/// `trade`; `None` when `trade` is not the request's first or was never moved. Her later words about
+/// the same work still read as that trade.
+pub(crate) async fn was_read_as(
+    tx: &mut PgConnection,
+    conversation: Uuid,
+    trade: &str,
+) -> Result<Option<String>, IntakeError> {
+    let trades = codes(tx, conversation, TRADE_READING).await?;
+    if trades.first().is_none_or(|first| first != trade) {
+        return Ok(None);
+    }
+    models::latest_answer(tx, conversation, WAS).await
 }
 
 /// D-7602, INT-032, D-105: the request's trades with `trade` first. A second keyword trade she did

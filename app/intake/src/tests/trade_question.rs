@@ -249,3 +249,48 @@ fn td_int_22_a_refused_option_is_not_chosen() {
     }
     assert_eq!(ask.read("not sure"), TradeAnswer::NotSure);
 }
+
+/// TD-INT-22 (INT-012, D-7609): the options a reply only refuses; one it also names plainly, or a
+/// reply that names none, refuses nothing.
+#[test]
+fn td_int_22_the_options_a_reply_refuses() {
+    let q = question(&["roof_repair", "plumbing_repair"], "plumbing_repair");
+    let (roof, plumbing) = ("roof_repair", "plumbing_repair");
+    for (words, refused) in [
+        ("not plumbing", &[plumbing][..]),
+        ("not 2", &[plumbing]),
+        ("not roofing, it isn't the roof", &[roof]),
+        ("not plumbing, not the roof", &[roof, plumbing]),
+        ("not plumbing, the plumbing one", &[]),
+        ("no, plumbing", &[]),
+        ("neither", &[]),
+        ("both", &[]),
+        ("2", &[]),
+    ] {
+        assert_eq!(q.refused(words), refused, "{words}");
+    }
+    assert_eq!(q.read("no, plumbing"), trade(plumbing));
+}
+
+/// TD-INT-22 (INT-015, INT-012, D-7609): the fallback stands unless she refused it; then the first
+/// offered trade she did not refuse; with every one refused, the fallback.
+#[test]
+fn td_int_22_a_refused_fallback_gives_way() {
+    let (a, k, k1, k2) = ("roof_repair", "plumbing_repair", "electrical", "handyman");
+    let two = question(&[a, k], k);
+    let three = question(&[a, k1, k2], a);
+    for (q, refused, applied) in [
+        (&two, &[][..], k),
+        (&two, &[k], a),
+        (&two, &[a], k),
+        (&two, &[a, k], k),
+        (&three, &[a], k1),
+        (&three, &[a, k1], k2),
+        (&three, &[k1], a),
+        (&three, &[k2], a),
+        (&three, &[k1, a, k2], a),
+    ] {
+        let refused: Vec<String> = refused.iter().map(|t| (*t).to_owned()).collect();
+        assert_eq!(q.fallback_without(&refused), applied, "{refused:?}");
+    }
+}

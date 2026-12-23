@@ -719,7 +719,7 @@ pub(crate) async fn page_steps(
 /// INT-043, D-6091, INT-021, D-7602: the open question for LIST and a retried post: [`page_steps`]
 /// with `again` in a savepoint rolled back, so nothing is applied; nothing while the reading of her
 /// description is still out. Once that hand-off is overdue (its process stopped) the step it left is
-/// taken for good, on the AI-off path.
+/// taken for good, on the AI-off path; a request already past that step only previews (D-7609).
 pub(crate) async fn page_preview(
     tx: &mut PgConnection,
     session: Uuid,
@@ -728,10 +728,11 @@ pub(crate) async fn page_preview(
 ) -> Result<Vec<PageReply>, IntakeError> {
     if let Some(place) = place(tx, r.1).await?.filter(|p| p.town.is_some()) {
         let since = ai_turn::pending_since(tx, r.1).await?;
-        if since.is_some_and(|since| ai_turn::overdue(since, r.0.received_at)) {
+        let awaits = trade_opinion::awaits_reading(tx, r.1, &place).await?;
+        if awaits && since.is_some_and(|since| ai_turn::overdue(since, r.0.received_at)) {
             return page_steps(tx, session, r, settings, true).await;
         }
-        if !place.trades.is_empty() && trade_opinion::awaits_reading(tx, r.1, &place).await? {
+        if awaits && !place.trades.is_empty() {
             return Ok(Vec::new());
         }
     }
@@ -1227,7 +1228,7 @@ async fn follow_up_action(
 ) -> Result<Option<(Uuid, Vec<Queued>)>, IntakeError> {
     let (msg, conversation) = request;
     if let Some((job, trade, last)) = prior
-        && joins_prior_job(tx, msg, job, (&trade, last), reading).await?
+        && joins_prior_job(tx, request, job, (&trade, last), reading).await?
     {
         keep_words(
             tx,
@@ -1246,20 +1247,26 @@ async fn follow_up_action(
         .map(Some)
 }
 
-/// INT-010: compare the current reading with the stored job description.
+/// INT-010, D-7609: compare the current reading with the stored job description. A job the trade
+/// question moved also counts as the trade her words read as before.
 async fn joins_prior_job(
     tx: &mut PgConnection,
-    msg: &TextIn<'_>,
+    (msg, conversation): (&TextIn<'_>, Uuid),
     job: Uuid,
     (trade, last): (&str, Timestamp),
     reading: &KeywordReading,
 ) -> Result<bool, IntakeError> {
     let description = kept_words(tx, job).await?;
+    let was = trade_opinion::was_read_as(tx, conversation, trade).await?;
+    let same_trade = reading
+        .trades
+        .iter()
+        .any(|t| *t == trade || Some(*t) == was.as_deref());
     Ok(follow_up_joins(
         last,
         msg.received_at,
         JOIN_WINDOW,
-        reading.trades.contains(&trade),
+        same_trade,
         msg.inbound.words,
         &description,
         JOIN_SHARE_PERCENT,
