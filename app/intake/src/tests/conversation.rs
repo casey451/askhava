@@ -685,3 +685,27 @@ fn a_refused_business_phrase_is_no_business_intent() {
         assert!(shows_business_intent(words), "{words}");
     }
 }
+
+/// L-1874, INT-007, INT-008, D-7632: "don't forget it" asks for the repair; "forget it" still cancels.
+#[test]
+fn dont_forget_it_is_no_cancellation() {
+    for words in [
+        "need a plumber, dont forget it is leaking",
+        "I need a plumber, don't forget it is leaking",
+        "Do not forget it, the sink still leaks",
+    ] {
+        assert!(!cancel_like(words), "{words}");
+        assert!(opens_job(words, false), "{words}");
+    }
+    for words in [
+        "forget it, I fixed the sink",
+        "it still doesn't. Forget it please",
+        "if you don't, forget it all",
+        "don't forget it is leaking, no, forget it",
+        "don't come, never mind the sink",
+        "olvidalo, ya no gotea",
+    ] {
+        assert!(cancel_like(words), "{words}");
+        assert!(!opens_job(words, true), "{words}");
+    }
+}

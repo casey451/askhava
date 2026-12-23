@@ -16,6 +16,7 @@
 use jiff::{SignedDuration, Timestamp};
 use laftly_messaging::api::Language;
 
+use crate::reply_words;
 use crate::safety_text::safety_language;
 
 /// The CON-031 consent text's template ID (`messaging` templates).
@@ -309,13 +310,23 @@ const CANCEL_WORDS: &[&str] = &[
     "nvm",
     "parar",
 ];
-/// Phrases that make a message cancel-like anywhere in it, folded.
-const CANCEL_PHRASES: &[&str] = &["never mind", "forget it", "olvidalo", "no quiero nada"];
+/// Phrases that make a message cancel-like anywhere in it, folded; [`forget_it`] reads one more.
+const CANCEL_PHRASES: &[&str] = &["never mind", "olvidalo", "no quiero nada"];
 /// The longest message that is cancel-like by holding a cancel word anywhere in it.
 const CANCEL_SHORT: usize = 4;
 
+/// Whether the message says "forget it" and not "don't forget it" (INT-008, L-1874, D-7632), a
+/// negation in the clause before never reaching it ("if you don't, forget it").
+fn forget_it(words: &str) -> bool {
+    let owned = reply_words::fold_words(words);
+    let all: Vec<&str> = owned.iter().map(String::as_str).collect();
+    let reminder = |i: usize| all[..i].ends_with(&["dont"]) || all[..i].ends_with(&["do", "not"]);
+    reply_words::starts_of(&all, "forget it").any(|i| !reminder(i))
+}
+
 /// INT-008: cancellation phrases, leading cancel words and short messages with a cancel word.
-/// Keep a clear request to stop a physical problem eligible for a job (L-1875).
+/// Keep a clear request to stop a physical problem eligible for a job (L-1875), and one that says
+/// "don't forget it" (L-1874, D-7632).
 #[must_use]
 pub fn cancel_like(words: &str) -> bool {
     let folded = fold(words);
@@ -326,7 +337,7 @@ pub fn cancel_like(words: &str) -> bool {
     let phrase = CANCEL_PHRASES
         .iter()
         .any(|p| padded.contains(&format!(" {p} ")));
-    phrase || ((first || short) && !repair_stop(words, &tokens))
+    phrase || forget_it(words) || ((first || short) && !repair_stop(words, &tokens))
 }
 
 /// Whether a message opens a new job (INT-007, INT-008, D-138): more than two words, or any length
