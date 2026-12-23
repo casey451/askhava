@@ -171,3 +171,15 @@ fn indiana_574_has_both_clocks_and_keeps_the_send_window() {
     assert!(sends(phone, "2026-07-15T19:59:59-04:00"));
     assert!(!sends(phone, "2026-07-15T20:00:00-04:00"));
 }
+
+/// L-2041, D-7633, QH-003: Phenix City, Alabama (334) is Central by law and keeps Eastern clocks,
+/// so 334 is judged in both and closes at 8 p.m. Eastern.
+#[test]
+fn alabama_334_counts_the_eastern_clocks_kept_in_practice() {
+    let table = AreaCodes::embedded().expect("table");
+    let phone = "+13345550123";
+    let zones = table.zones_for(phone).expect("Alabama");
+    assert_eq!(zones, ["America/Chicago", "America/New_York"]);
+    assert!(sends(phone, "2026-07-15T19:59:59-04:00"));
+    assert!(!sends(phone, "2026-07-15T20:00:00-04:00"));
+}
