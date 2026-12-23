@@ -55,8 +55,9 @@ LAFTLY.showLang=function(l){
   d.documentElement.lang=l;
   d.querySelectorAll('.lang a').forEach(function(a){a.hreflang===l?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current')});
 };
-/* First visit: the page opens in the language the phone or browser is set to, when the site has it. */
+/* First visit to the main address: the page opens in the language the phone or browser is set to, when the site has it.
+   A link to the Spanish page stays Spanish. */
 (function(){
-  var l=LAFTLY.get('lang')||(navigator.language||'').slice(0,2).toLowerCase();
+  var l=LAFTLY.get('lang')||(LAFTLY.now==='en'?(navigator.language||'').slice(0,2).toLowerCase():'');
   LAFTLY.showLang(LAFTLY.copy[l]&&l!=='_page'?l:LAFTLY.now);
 })();

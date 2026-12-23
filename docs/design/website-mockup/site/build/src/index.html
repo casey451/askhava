@@ -93,6 +93,7 @@
 <section class="svc" id="services" aria-labelledby="svc-h">
   <div class="shell">
     <h2 class="sm" id="svc-h" data-t="svc.h"></h2>
+    <p class="sub" data-t="svc.sub"></p>
     <ul class="tiles">
       <li><button type="button" class="tile" data-svc="plumbing"><picture><source type="image/avif" srcset="assets/hero/heater-t.avif"><img src="assets/hero/heater-t.webp" width="440" height="352" alt="" decoding="async"></picture><span data-t="svc.plumbing"></span></button></li>
       <li><button type="button" class="tile" data-svc="ac"><picture><source type="image/avif" srcset="assets/hero/ac-t.avif"><img src="assets/hero/ac-t.webp" width="440" height="352" alt="" decoding="async"></picture><span data-t="svc.ac"></span></button></li>
@@ -101,43 +102,42 @@
       <li><button type="button" class="tile" data-svc="handyman"><picture><source type="image/avif" srcset="assets/hero/gate-t.avif"><img src="assets/hero/gate-t.webp" width="440" height="352" alt="" decoding="async"></picture><span data-t="svc.handyman"></span></button></li>
       <li><button type="button" class="tile" data-svc="cleaning"><picture><source type="image/avif" srcset="assets/hero/clean-t.avif"><img src="assets/hero/clean-t.webp" width="440" height="352" alt="" decoding="async"></picture><span data-t="svc.cleaning"></span></button></li>
       <li><button type="button" class="tile" data-svc="yard"><picture><source type="image/avif" srcset="assets/hero/yard-t.avif"><img src="assets/hero/yard-t.webp" width="440" height="352" alt="" decoding="async"></picture><span data-t="svc.yard"></span></button></li>
+      <li><button type="button" class="tile tile-x" data-svc=""><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg><span data-t="svc.other"></span></button></li>
     </ul>
   </div>
 </section>
 
 <section class="how" id="how" aria-labelledby="how-h">
   <div class="shell">
-    <h2 class="sm" id="how-h" data-t="how.h"></h2>
+    <div class="sm-row"><h2 class="sm" id="how-h" data-t="how.h"></h2><a class="more" href="how-it-works.html" data-t="more"></a></div>
     <ol class="how-list">
-      <li><span class="num" aria-hidden="true">1</span><p data-t="how.1"></p></li>
-      <li><span class="num" aria-hidden="true">2</span><p data-t="how.2"></p></li>
-      <li><span class="num" aria-hidden="true">3</span><p data-t="how.3"></p></li>
+      <li>@pic(step-1; loading="lazy" decoding="async")<span class="num" aria-hidden="true">1</span><div><h3 data-t="how.1"></h3><p data-t="how.1p"></p></div></li>
+      <li>@pic(step-2; loading="lazy" decoding="async")<span class="num" aria-hidden="true">2</span><div><h3 data-t="how.2"></h3><p data-t="how.2p"></p></div></li>
+      <li>@pic(step-3; loading="lazy" decoding="async")<span class="num" aria-hidden="true">3</span><div><h3 data-t="how.3"></h3><p data-t="how.3p"></p></div></li>
     </ol>
-    <a class="more" href="how-it-works.html" data-t="more"></a>
   </div>
 </section>
 
 <section class="priv" id="private" aria-labelledby="priv-h">
   <div class="shell priv-grid">
     <div class="priv-text">
-      <h2 class="h2" id="priv-h" data-t="priv.h"></h2>
-      <p class="lede" data-t="priv.lede"></p>
+      <h2 class="h2" id="priv-h" data-t="call.h"></h2>
+      <p class="lede" data-t="call.p"></p>
     </div>
     <article class="pcard" id="pcard" aria-labelledby="pcard-h">
+      <h3 class="pcard-h" id="pcard-h" data-t="priv.cardk"></h3>
       @table
       <p class="ptog" role="group" data-ta="aria-label=priv.tl"><button type="button" class="seg" id="p-0" aria-pressed="true" data-t="priv.t0"></button><button type="button" class="seg" id="p-1" aria-pressed="false" data-t="priv.t1"></button></p>
-      <h3 class="pcard-h" id="pcard-h" data-t="priv.cardk"></h3>
       <dl>
         <div><dt data-t="priv.job"></dt><dd data-t="eg.@lead"></dd></div>
-        <div><dt data-t="priv.name"></dt><dd><span class="cover c-open"><span class="vh" data-t="priv.hid"></span><span aria-hidden="true">Dana</span></span></dd><dd class="pnote" data-t="priv.name2"></dd></div>
-        <div><dt data-t="priv.addr"></dt><dd><span class="cover c-open"><span class="vh" data-t="priv.hid"></span><span aria-hidden="true">2140 Sample Dr</span></span></dd><dd class="pnote" data-t="priv.addr2"></dd></div>
-        <div><dt data-t="priv.mobile"></dt><dd><span class="cover"><span class="vh" data-t="priv.hid"></span><span aria-hidden="true">(555) 555-0142</span></span></dd><dd class="pnote" data-t="priv.mobile2"></dd></div>
+        <div><dt data-t="priv.name"></dt><dd><span class="cover c-open"><span class="vh" data-t="priv.hid"></span><span aria-hidden="true">Dana</span></span></dd></div>
+        <div><dt data-t="priv.addr"></dt><dd><span class="cover c-open"><span class="vh" data-t="priv.hid"></span><span aria-hidden="true">2140 Sample Dr</span></span></dd></div>
+        <div><dt data-t="priv.mobile"></dt><dd><span class="cover"><span class="vh" data-t="priv.hid"></span><span aria-hidden="true">(555) 555-0142</span></span></dd></div>
       </dl>
     </article>
   </div>
 </section>
 
-<p class="forbiz"><span data-t="home.biz"></span> <a class="more" href="business.html" data-t="home.biz2"></a></p>
 
 </main>
 @footer

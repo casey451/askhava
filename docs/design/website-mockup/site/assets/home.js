@@ -40,10 +40,31 @@ var tag='';
 function own(w){return tag&&w.indexOf(tag.trim())===0?w.slice(tag.trim().length).trim():w.trim()}
 $$('.tile').forEach(function(b){b.addEventListener('click',function(){
 var rest=own(job.value);
+if(!b.dataset.svc){tag='';job.value=rest;panel(ask);toBox(job);return}
 tag=t('svc.'+b.dataset.svc)+': ';job.value=tag+rest;bad('');panel(ask);toBox(job);
 job.setSelectionRange(job.value.length,job.value.length);
 })});
 if('IntersectionObserver' in window)new IntersectionObserver(function(es){d.documentElement.classList.toggle('box-in',es[0].isIntersecting)}).observe($('#start'));
+var parts=$$('.hero,main>section:not(.hero),.ftr'),de=d.documentElement;
+function fit(){
+de.classList.remove('snap');
+parts.forEach(function(p){var s=$('.shell',p);if(s)s.style.zoom=''});
+if(!small)return;
+var room=innerHeight-$('.hdr').offsetHeight+4,ok=true;
+parts.forEach(function(p){
+var s=$('.shell',p),z=1;
+if(p.id==='film'){   
+var w=$('.fm',p).offsetWidth,f=w*1.02;
+p.style.setProperty('--film',f+'px');
+if(p.offsetHeight>room)p.style.setProperty('--film',Math.max(w*.5,f-(p.offsetHeight-room))+'px');
+}
+while(s&&p.offsetHeight>room&&z>.87){z-=.035;s.style.zoom=z.toFixed(3)}
+if(p.offsetHeight>room)ok=false;
+});
+de.classList.toggle('snap',ok);
+}
+addEventListener('resize',fit);d.addEventListener('laftly:lang',fit);
+d.fonts&&d.fonts.ready?d.fonts.ready.then(fit):fit();
 var WORDS={
 es:'el la los las un una unos unas mi mis su del de en con para por que se es está esta estoy hay al y pero muy necesito necesita quiero quisiera tengo tiene puedo ayuda favor hola casa puerta agua aire luz luces baño cocina techo jardín pasto césped garaje cochera calentador tubería fuga gotea goteando roto rota descompuesto descompuesta sirve funciona prende enciende abre cierra sale arreglar reparar limpiar limpieza instalar cambiar pintar cortar',
 en:'the my is are was it its this that and but of to for with in on at not isn’t won’t doesn’t need needs want have has can please help hello house door water light lights bathroom kitchen roof yard lawn garage heater pipe leak leaks leaking broken broke works working fix repair clean cleaning install replace paint mow open close'
@@ -68,6 +89,7 @@ $('#lang-back').addEventListener('click',function(){stay=true;L.setLang(L.now===
 var film=(function(){
 var box=$('#film'),V=$('#fm-v'),last=$('#fm-last'),play=$('#fm-play'),snd=$('#fm-snd'),skip=$('#fm-skip'),again=$('#fm-again'),
 tall=!matchMedia('(min-width:700px)').matches,D='assets/film/',ready=false,held=false,off=false,done=false;
+if(tall)$('.fm-low',box).insertBefore($('.fm-q',box),$('.fm-cap',box));
 var CAPS=[[12.05,15.45],[15.95,17.95],[18.2,21.3],[22.1,24.1],[24.3,26.45]],QUOTES=[22.15,26.65],PICK=25.7,NAME=48.35;
 var ctlT=0;
 function ctl(on){

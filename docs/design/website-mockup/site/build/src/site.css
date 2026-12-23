@@ -83,7 +83,7 @@ button{cursor:pointer}
 @media(min-width:1800px){html{font-size:calc(16px + (100vw - 1800px)*.0085)}}
 /*@home-top*/
 /* the request box: one frame holds the words, the ZIP and the button */
-.start{scroll-margin-top:-10px}
+.start{scroll-margin-top:0}
 .ask-h{display:block;font-family:var(--serif);font-size:clamp(1.6rem,7.2vw,1.9rem);line-height:1.12;letter-spacing:-.018em;text-wrap:balance}
 .ask-h b{font-weight:400;color:var(--green)}
 .ask-h:focus{outline:0}
@@ -213,11 +213,15 @@ html:not(.js) .fm-end{opacity:1;transform:none}
 @media(max-width:699px){
   /* phone: the film is a picture in the page's own margins, short enough that the whole request box is on the first
      screen under it. --w is its width; everything laid on it is measured from that. */
-  .hero{--w:calc(100vw - var(--pad)*2);padding-top:8px}
-  .fm{margin-inline:var(--pad);height:auto;aspect-ratio:4/3;border-radius:20px;--top:46%}
+  html{scroll-padding-top:calc(var(--hh) + 1px)}
+  .hero{--w:calc(100vw - var(--pad)*2);padding-top:8px;min-height:calc(100svh - var(--hh) - 1px);grid-template-rows:minmax(calc(var(--w)*.5),var(--film,clamp(var(--w)*.5,100svh - var(--hh) - 9px - 14.4rem,var(--w)*1.02))) auto}
+  .fm{margin-inline:var(--pad);height:auto;min-height:0;border-radius:20px;container-type:size;--p:.46}
+  /* the picture is 10:9; what does not fit is trimmed, --p of it from the top. As the name arrives it eases up. */
+  .fm-pic{top:0;left:50%;width:auto;height:max(100cqh,90cqw);transform:translate(-50%,calc((100cqh - 100%)*var(--p)))}
+  .named .fm-pic{--p:.73}
+  [data-f=play] .fm-pic{transition:transform 1.2s var(--ease)}
   /* the words sit at the foot, the buttons in the top corner, so neither ever moves for the other */
-  .fm-low{inset:0;padding:0;display:block;pointer-events:none}
-  .fm-cap{position:absolute;inset:auto 10px 12px}
+  .fm-low{inset:0;padding:0 10px 12px;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;pointer-events:none}
   .hero:not(.ctl) .fm-cap{transform:none}
   .fm-ctl{position:absolute;top:8px;right:8px;pointer-events:auto}
   #fm-play{order:1}
@@ -225,17 +229,19 @@ html:not(.js) .fm-end{opacity:1;transform:none}
   :lang(es) .fm-cap{font-size:calc(var(--w)*.049)}
   .fm-shade{height:42%}
   .fm-q{top:auto;bottom:25%;gap:6px}
-  /* as the name arrives the picture eases up a little, so the two people stand whole under it */
-  .named .fm-pic{transform:translateY(calc(var(--top)*-1 - 4.6%))}
-  [data-f=play] .fm-pic{transition:transform 1.2s var(--ease)}
   .fq{padding:9px 6px 9px 13px;justify-items:center;border-radius:11px}
-  .quotes .fm-shade{height:30%}
-  .hero.quotes .fm-shade{height:22%}
+  .fm-q{position:static}
+  .quotes .fm-shade{height:36%}
   /* the ending: the name centred over the picture, the slogan in the open green to the right of the first timber */
-  .fm-end{height:calc(var(--w)*.75);width:var(--w);margin-inline:var(--pad);padding:calc(var(--w)*.022) 0 0;position:relative}
-  .fm-word{width:36%}
-  .fm-h{position:absolute;left:53%;top:23.5%;width:45%;margin:0;text-align:left;font-size:calc(var(--w)*.0465);line-height:1.2;text-wrap:balance}
+  .fm-end{align-self:stretch;width:var(--w);margin-inline:var(--pad);padding:0;position:relative}
+  .fm-word{position:absolute;left:32%;width:36%;top:max(var(--w)*.022,30% - var(--w)*.203)}
+  .fm-h{position:absolute;left:53%;top:min(73% - var(--w)*.371,31.8%);width:45%;margin:0;text-align:left;font-size:calc(var(--w)*.0465);line-height:1.2;text-wrap:balance}
   .named .fm-cap,.named #fm-snd,.named #fm-skip{display:none}
+  /* the request box takes the rest of the first screen; spare height goes to the writing space */
+  .hero .start{display:flex;flex-direction:column;padding-bottom:16px}
+  #ask{flex:1;display:flex;flex-direction:column}
+  .ask-b{flex:1;display:flex;flex-direction:column}
+  .ask-b textarea{flex:1;max-height:none}
   #fm-again{width:44px;padding:0}
   #fm-again span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
@@ -393,6 +399,8 @@ html:not(.js) .calc{display:none}
 .ftr-h{font-weight:600;margin-bottom:4px}
 .ftr li a{display:inline-flex;align-items:center;min-height:44px;min-width:44px;text-decoration:none}
 .ftr li a:hover{text-decoration:underline}
+.ftr-legal{display:flex;flex-wrap:wrap;gap:0 20px;margin-top:10px;color:var(--soft)}
+.ftr-legal a{display:inline-flex;align-items:center;min-height:44px;text-underline-offset:4px;text-decoration-thickness:1px}
 .ftr-base{display:flex;align-items:center;justify-content:space-between;gap:16px;color:var(--soft);margin-top:16px;padding-top:8px;border-top:1px solid var(--line)}
 @media(min-width:760px){.ftr-grid{grid-template-columns:2fr 1fr 1fr;gap:48px}.ftr-grid>div{grid-column:auto}}
 .toast{position:fixed;left:16px;right:16px;bottom:22px;margin-inline:auto;width:fit-content;z-index:30;transform:translateY(120px);background:var(--ink);color:var(--ivory);padding:14px 20px;border-radius:12px;transition:transform .35s var(--ease),visibility 0s .35s;visibility:hidden;max-width:calc(100vw - 32px);text-align:center}
@@ -475,38 +483,46 @@ html:not(.js) .calc{display:none}
 /*@home*/
 /* The home page is for the person with a job to get done. Under the box: common jobs to tap, the three steps, what stays private. */
 .sm{font-family:var(--serif);font-weight:400;font-size:clamp(1.4rem,1.2rem + .9vw,2rem);line-height:1.15;letter-spacing:-.014em}
-.svc{padding-block:4px clamp(28px,4vw,56px)}
-@media(min-width:1000px){.svc{padding-top:clamp(32px,3.4vw,56px)}}
-.tiles{display:flex;gap:10px;margin:12px calc(var(--pad)*-1) 0;padding:0 var(--pad) 4px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding-inline:var(--pad);scrollbar-width:none}
-.tiles::-webkit-scrollbar{display:none}
-.tiles li{flex:0 0 min(38vw,11rem);scroll-snap-align:start}
-.tile{display:block;width:100%;padding:0;border:0;background:none;text-align:left;font-weight:600;line-height:1.25}
-.tile picture{display:block;border-radius:16px;overflow:hidden;aspect-ratio:5/4;contain:paint}
-.tile img{width:100%;height:100%;object-fit:cover;transition:transform .5s var(--ease)}
-.tile span{display:block;padding:8px 2px 0}
+.svc,.how{padding-block:clamp(28px,4vw,56px)}
+.how{background:var(--linen)}
+.sub{color:var(--soft);line-height:1.4;margin-top:4px;text-wrap:pretty}
+.sm-row{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
+.tile{position:relative;display:block;width:100%;height:100%;min-height:6.5rem;padding:0;border:0;border-radius:16px;overflow:hidden;background:var(--deep);color:#fff;text-align:left;font-weight:600;line-height:1.2}
+.tile picture{position:absolute;inset:0}
+.tile img{width:100%;height:100%;object-fit:cover;object-position:50% 35%;transition:transform .5s var(--ease)}
+.tile span{position:absolute;inset:auto 0 0;padding:26px 11px 9px;background:linear-gradient(0deg,rgba(9,17,13,.88),rgba(9,17,13,.66) 48%,rgba(9,17,13,0))}
 .tile:hover img{transform:scale(1.05)}
-.tile:active picture{transform:scale(.98)}
-.tile:focus-visible{outline-offset:4px;border-radius:16px}
-@media(min-width:1000px){.tiles{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:clamp(10px,1.2vw,20px);margin-inline:0;padding-inline:0;overflow:visible}}
-.how{padding-block:clamp(28px,4vw,56px);background:var(--linen)}
-.how-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px clamp(12px,4vw,56px);margin-top:16px}
-.how-list .num{display:grid;place-items:center;width:2.5rem;height:2.5rem;border-radius:50%;background:var(--green);color:var(--ivory);font:600 1.125rem/1 var(--sans)}
-.how-list p{margin-top:10px;font-weight:600;line-height:1.3;text-wrap:balance}
-.how .more{margin-top:8px}
-@media(min-width:900px){.how-list li{display:flex;align-items:center;gap:16px}.how-list p{margin:0;font-size:1.25rem}}
+.tile:active{transform:scale(.98)}
+.tile:focus-visible{outline-offset:3px;border-radius:16px}
+.tile-x{background:var(--green)}
+.tile-x span{background:none}
+.tile-x svg{position:absolute;right:10px;top:10px;width:28px;height:28px;fill:none;stroke:#F6EFE1;stroke-width:1.6;stroke-linecap:round}
+@media(min-width:700px){.tile{aspect-ratio:5/4}}
+@media(min-width:1000px){.tiles{grid-template-columns:repeat(8,minmax(0,1fr));gap:clamp(8px,1vw,16px)}.tile{aspect-ratio:1}}
+.how-list{display:grid;gap:12px;margin-top:10px}
+.how-list li{position:relative;display:grid;grid-template-columns:minmax(0,40fr) minmax(0,60fr);background:var(--paper);border:1px solid var(--line-2);border-radius:18px;overflow:hidden}
+.how-list picture{position:relative;display:block;min-height:6rem}
+.how-list img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.how-list div{align-self:center;padding:12px 14px}
+.how-list h3{font:400 1.375rem/1.15 var(--serif);letter-spacing:-.012em}
+.how-list p{margin-top:5px;font-size:1rem;line-height:1.38;color:var(--soft);text-wrap:pretty}
+.how-list .num{position:absolute;z-index:1;left:10px;top:10px;display:grid;place-items:center;width:2rem;height:2rem;border-radius:50%;background:var(--green);color:var(--ivory);font:600 1rem/1 var(--sans);box-shadow:0 0 0 3px rgba(247,245,240,.9)}
+@media(min-width:700px){.how-list{grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,1.6vw,24px)}.how-list li{grid-template-columns:minmax(0,1fr);align-content:start}.how-list picture{aspect-ratio:3/2}.how-list div{padding:16px 20px 20px}.how-list h3{font-size:1.625rem}.how-list p{font-size:1.0625rem}}
 .priv{padding-block:clamp(32px,5vw,80px)}
 .priv-grid{display:grid;gap:18px clamp(24px,6vw,96px)}
 .priv .lede{margin-top:10px;max-width:28em}
 .pcard{position:relative;max-width:34rem;background:var(--paper);border:1px solid var(--line);border-radius:20px;overflow:hidden;box-shadow:0 26px 44px -34px rgba(30,41,38,.5)}
-.ptable img{width:100%;height:clamp(7.5rem,22vw,13rem);object-fit:cover;object-position:50% 62%}
-.ptog{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:6px}
+.ptable img{width:100%;height:clamp(7.5rem,16vw,11rem);object-fit:cover;object-position:50% 62%}
+.ptog{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:12px 16px 2px;padding:3px;border-radius:14px;background:var(--linen)}
 html:not(.js) .ptog{display:none}
-.ptog .seg{flex:1 1 0;padding:0 8px;line-height:1.15;white-space:normal}
+.ptog .seg{border:0;border-radius:11px;background:none}
+.ptog .seg[aria-pressed=true]{background:var(--ink)}
 .pcard-h{margin:0;background:var(--ink);color:var(--ivory);font:600 1.0625rem/1.3 var(--sans);padding:10px 16px}
 .pcard dl{padding:0 16px}
-.pcard dl div{display:grid;grid-template-columns:5.6rem minmax(0,1fr);gap:0 12px;padding:10px 0;border-bottom:1px solid var(--line-2)}
+.pcard dl div{display:grid;align-content:center;grid-template-columns:max-content minmax(0,1fr);gap:0 12px;padding:10px 0;border-bottom:1px solid var(--line-2)}
 .pcard dl div:last-child{border:0}
-.pcard dt{color:var(--soft);grid-row:span 2}
+.pcard dt{color:var(--soft);grid-row:span 2;width:5.7rem;white-space:nowrap}
 .pcard dd{font-family:var(--serif);font-size:1.25rem;line-height:1.3}
 .pcard .pnote{font:400 1rem/1.35 var(--sans);color:var(--green);margin-top:2px}
 .cover{white-space:nowrap;position:relative;display:inline-block;user-select:none}
@@ -516,7 +532,46 @@ html:not(.js) .ptog{display:none}
 .pcard.picked .c-open>span[aria-hidden]{opacity:1;transition-delay:.15s}
 .pcard.picked .c-open::after{transform:scaleX(0)}
 @media(min-width:900px){.priv-grid{grid-template-columns:minmax(0,1fr) minmax(0,34rem);align-items:center}}
-.forbiz{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:0 10px;padding:8px var(--pad);border-top:1px solid var(--line-2)}
+/* the one place on the home page that speaks to a business: a picture that opens its own page */
+.forbiz{position:relative;display:flex;align-items:flex-end;min-height:5.5rem;overflow:hidden;background:var(--deep);color:#fff;text-decoration:none;line-height:1.25}
+.forbiz picture{position:absolute;inset:0}
+.forbiz img{width:100%;height:100%;object-fit:cover;object-position:50% 30%}
+.forbiz>span{position:relative;width:100%;padding:44px var(--pad) 14px;background:linear-gradient(0deg,rgba(9,17,13,.9),rgba(9,17,13,.7) 55%,rgba(9,17,13,0))}
+.forbiz b{display:block;font:400 1.5rem/1.15 var(--serif);letter-spacing:-.014em}
+.fb-go{display:inline-flex;align-items:center;gap:10px;margin-top:3px;font-weight:600;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+.forbiz:focus-visible{outline-offset:-5px;outline-color:#fff}
+@media(min-width:700px){.forbiz{width:min(100% - var(--pad)*2,var(--max) - var(--pad)*2);margin:0 auto clamp(28px,4vw,48px);height:11rem;align-items:center;border-radius:22px;background:var(--green)}.forbiz picture{inset:0 0 0 auto;width:34%}.forbiz>span{padding:0 32px;background:none}.forbiz b{font-size:2rem}.fb-go{margin-top:8px}}
+/* phones: every part is one whole screen under the header, its content filling it, and scrolling rests on a whole part */
+@media(max-width:699px){
+  main>section:not(.hero){min-height:calc(100dvh - var(--hh) - 1px);display:flex;flex-direction:column;padding-block:20px}
+  main>section:not(.hero)>.shell{flex:1;width:100%;display:flex;flex-direction:column}
+  .tiles{flex:1;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(4.9rem,1fr);gap:8px;margin-top:10px}
+  .tile{min-height:0}
+  .how-list{flex:1;grid-auto-rows:minmax(6.5rem,1fr)}
+  .how-list li{grid-template-columns:minmax(0,34fr) minmax(0,66fr)}
+  .how-list div{padding:9px 12px}
+  .how-list p{margin-top:3px;line-height:1.35}
+  .priv-grid{gap:14px}
+  .priv .lede{margin-top:6px;line-height:1.45}
+  .pcard{flex:1;display:flex;flex-direction:column}
+  .pcard .ptable{flex:1 1 0;min-height:0;overflow:hidden}
+  .pcard .ptable img{height:100%}
+  .pcard dl{flex:1 0 auto;display:grid;grid-auto-rows:minmax(max-content,1fr)}
+  .pcard dl div{padding:7px 0}
+  .ftr{min-height:calc(100dvh - var(--hh) - 1px);display:flex;flex-direction:column;padding-block:0 6px}
+  .forbiz{flex:1 1 5.5rem}
+  .ftr:has(.forbiz)>.shell{flex:none;padding-top:18px}
+  .ftr-legal{margin-top:0}
+  .ftr-base{margin-top:4px}
+  .ftr-state{font-size:.9375rem;line-height:1.42;margin-top:8px}
+  .ftr-grid{gap:12px 16px;margin-bottom:10px}
+  .ftr li a{min-height:40px}
+  .hero,main>section,.ftr{scroll-snap-align:start}
+}
+@media(max-width:699px) and (max-height:689px){.pcard .ptable{display:none}}
+/* a very short phone: the name is in the header already, so the last picture carries the slogan alone */
+@media(max-width:699px) and (max-height:590px){.fm-word{display:none}.hero .fm-h{top:5%;left:38%;width:44%}}
+@media(max-width:699px){html.snap:not(:has(#start :is(textarea,[type=text],[type=email]):focus)){scroll-snap-type:y mandatory}}
 /*@about*/
 /* mission and the two costs share the green band */
 .mission-grid{display:grid;gap:clamp(36px,6vw,88px);align-items:end}

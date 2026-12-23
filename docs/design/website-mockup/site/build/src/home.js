@@ -47,11 +47,36 @@ var tag='';
 function own(w){return tag&&w.indexOf(tag.trim())===0?w.slice(tag.trim().length).trim():w.trim()}
 $$('.tile').forEach(function(b){b.addEventListener('click',function(){
   var rest=own(job.value);
+  if(!b.dataset.svc){tag='';job.value=rest;panel(ask);toBox(job);return}
   tag=t('svc.'+b.dataset.svc)+': ';job.value=tag+rest;bad('');panel(ask);toBox(job);
   job.setSelectionRange(job.value.length,job.value.length);
 })});
 /* the header's button is there only while the box is out of sight */
 if('IntersectionObserver' in window)new IntersectionObserver(function(es){d.documentElement.classList.toggle('box-in',es[0].isIntersecting)}).observe($('#start'));
+
+/* ---------- Phones: each part of the page is one screen, and scrolling settles on a whole one. Only while every part
+   really fits (very large text or a very small phone can make one taller): then the page scrolls freely instead. */
+var parts=$$('.hero,main>section:not(.hero),.ftr'),de=d.documentElement;
+function fit(){
+  de.classList.remove('snap');
+  parts.forEach(function(p){var s=$('.shell',p);if(s)s.style.zoom=''});
+  if(!small)return;
+  var room=innerHeight-$('.hdr').offsetHeight+4,ok=true;
+  parts.forEach(function(p){
+    var s=$('.shell',p),z=1;
+    if(p.id==='film'){   /* the film gives way until the whole request box is on the first screen */
+      var w=$('.fm',p).offsetWidth,f=w*1.02;
+      p.style.setProperty('--film',f+'px');
+      if(p.offsetHeight>room)p.style.setProperty('--film',Math.max(w*.5,f-(p.offsetHeight-room))+'px');
+    }
+    /* a small phone, or large text: the part is drawn a little smaller, never below 86% */
+    while(s&&p.offsetHeight>room&&z>.87){z-=.035;s.style.zoom=z.toFixed(3)}
+    if(p.offsetHeight>room)ok=false;
+  });
+  de.classList.toggle('snap',ok);
+}
+addEventListener('resize',fit);d.addEventListener('laftly:lang',fit);
+d.fonts&&d.fonts.ready?d.fonts.ready.then(fit):fit();
 
 /* ---------- The page answers in the language she writes in. Common short words of each language are counted, on the
    page only; two or more, and clearly ahead, and every word on the page changes over. A new language is one more
@@ -85,6 +110,8 @@ $('#lang-back').addEventListener('click',function(){stay=true;L.setLang(L.now===
 var film=(function(){
   var box=$('#film'),V=$('#fm-v'),last=$('#fm-last'),play=$('#fm-play'),snd=$('#fm-snd'),skip=$('#fm-skip'),again=$('#fm-again'),
       tall=!matchMedia('(min-width:700px)').matches,D='assets/film/',ready=false,held=false,off=false,done=false;
+  /* on a phone the three prices stand in line above the words, so neither can ever lie on the other */
+  if(tall)$('.fm-low',box).insertBefore($('.fm-q',box),$('.fm-cap',box));
   /* seconds: when each line, the quotes, the pick and the name come and go (runway/web.py prints the scene starts) */
   var CAPS=[[12.05,15.45],[15.95,17.95],[18.2,21.3],[22.1,24.1],[24.3,26.45]],QUOTES=[22.15,26.65],PICK=25.7,NAME=48.35;
   /* The film plays clean. A tap on it (or a mouse moving over it, or the keyboard reaching a button) brings the

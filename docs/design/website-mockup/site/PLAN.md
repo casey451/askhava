@@ -2482,3 +2482,9 @@ paused (build/tap32.py). With them hidden the line and the prices sit 44 px lowe
 - Under it: common jobs as pictures that start the request, three steps, the privacy card. Gone from home: ZIP-only step, services picker, name section, business and fee section, closing band, 911 strip (now in every footer), "example" labels, film price note.
 - Language: no EN/ES switch. The page opens in the browser's language, and typing in Spanish (or English) changes the whole page, with one tap back. The word lists are in home.js; another language is one more list and one more set of copy. The language link stays in the menu and footer.
 - Rule to check at build time: footer 911 line replaces the page strip; the photo and follow-up questions still belong to the chat step.
+
+## 47. Round 35: one part, one screen (Dec 23)
+- Phones: every part of the home page is exactly one screen under the header (100dvh minus the header) and scrolling settles on a whole part. The film gives up height first so "Get quotes" is always on screen one. fit() in home.js draws a part up to 14% smaller when a small phone or large text needs it; if a part still cannot fit, settling is turned off and the page scrolls freely.
+- Each part answers the next question a homeowner has: what do I do (box), do they do my kind of job (eight tiles, "You don't need to know who to call"), what happens after I ask (three steps, one useful sentence each), will I be flooded with calls (the card). Business and legal share the last screen.
+- Film on phones: the prices stand in line above the words in the same stack, so they cannot overlap at any text size.
+- Tests: build/screens35.py (nine phones), build/film36.py (enlarged text, keyboard, desktop).
