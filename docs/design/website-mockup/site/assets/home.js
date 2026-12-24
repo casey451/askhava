@@ -21,7 +21,7 @@ w=w.replace(/(smoke|fire|carbon monoxide|co)( and (carbon monoxide|smoke|co))? (
 w=w.replace(/propan[eo]/g,'gas').replace(/pilot lights?|(hot|warm) (water|tub)|agua (caliente|tibia)/g,' ');
 if(!/smell|odou?r|huele|olor|oler|hiss|fuga de gas|leaking gas|gas leak/.test(w))w=w.replace(/gas (hot )?(water )?(heater|furnace|dryer|boiler)|(calentador|calent[oó]n|boiler|secadora|calefacci[oó]n)( de agua)? (de|a) gas/g,' heater ');
 var has=function(a,b){return a.test(w)&&b.test(w)};
-if(has(/\b(outlets?|sockets?|(breaker|electric(al)?|fuse) (box|panel)|panel|breakers?|switch(es)?|wir(e|es|ing)|plugs?|contactos?|enchufes?|apagador(es)?|interruptor(es)?|cables?|pastillas?)\b/,/\b(hot|warm to the touch|buzz(es|ing)?|sizzl(es|ing)|melt(s|ed|ing)?|scorched|smok(es|y)|caliente|zumba(ndo)?|derreti(d[oa]|endo)?|quemad[oa]s?)\b/)||
+if(has(/\b(outlets?|sockets?|(breaker|electric(al)?|fuse) (box|panel)|panel|breakers?|switch(es)?|wir(e|es|ing)|plugs?|contactos?|enchufes?|apagador(es)?|interruptor(es)?|cables?|pastillas?|tablero)\b/,/\b(hot|warm to the touch|buzz(es|ing)?|sizzl(es|ing)|melt(s|ed|ing)?|scorched|burn(t|ed)|smok(es|y)|caliente|zumba(ndo)?|derreti(d[oa]|endo)?|quemad[oa]s?)\b/)||
 /\b(shocked|electrocuted|shocks? me|got (a |an )?(electric(al)? )?shock)\b|se cay[oó] (un|el) cable|cables?[^.]{0,20}(tirado|colgando)|\b(da|dan|dio|dando) toques\b/.test(w))return 'fire';
 if(has(/\bgas\b/,/\b(leak(s|ing|ed)?|hiss(es|ing)?|smell(s|ing|ed)?|odou?r|fuga|huele|olor|oler|tira|tirando|sale|saliendo|goteando|gotea|escap[ae])\b/)||
 has(/\b(smell(s|ing|ed)?|odou?r)\b/,/\b(burn(s|t|ing)?|smoky|rotten eggs?|gas)\b/)||has(/\b(huele|olor|oler)\b/,/(gas|quemad|humo|huevos? podrido)/)||

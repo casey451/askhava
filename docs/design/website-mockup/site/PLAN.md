@@ -2541,3 +2541,4 @@ Every judge listed each point still missing, with its fix. Scores at the start o
 - Garage doors are treated like any other service (Casey, December 24). The film keeps its prices.
 - A small pause button always shows (WCAG 2.2.2).
 - The build stops if a button's message is missing from a page.
+- Final look (round 5): customer 9.5, content 9.7, film words 9.7 English and 9.6 Spanish, Spanish 9.45, copy 9.4, truth 9.4, access and speed 9.4, design 9.35, business 9.1, film 9.0. Their last page fixes were made after that. What is left needs new film shots (someone phoning; the electrician and customer in the same room), a real iPhone and Android, a native Spanish reader, published terms, or launch.

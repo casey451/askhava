@@ -66,13 +66,13 @@ def figure(i):
     m=np.median(np.stack(ST[max(0,i-3):i+4]),0).astype(np.uint8); m=cv2.warpAffine(m,A[i],(W,H))
     m=np.where(m>127,255,0).astype(np.uint8)
     cv2.ellipse(m,((HX[i],HY[i]),(HA[i]+1,HB[i]+1),HT[i]),255,-1)
-    z=zoom[i]; cv2.line(m,(int(HX[i]-6*z),int(HY[i]+30*z)),(int(HX[i]-14*z),int(HY[i]+84*z)),255,int(34*z))
+    z=zoom[i]; cv2.line(m,(int(HX[i]-6*z),int(HY[i]+30*z)),(int(HX[i]-14*z),int(HY[i]+84*z)),255,int(34*z)); cv2.line(m,(int(HX[i]-14*z),int(HY[i]+84*z)),(int(HX[i]-4*z),int(HY[i]+128*z)),255,int(30*z))
     # the lamp-lit edges of the cardigan, and the far hand, are often missed: near the cutout, anything as strongly
     # coloured as wool or wood belongs to the figure (siding, door trim and post are far paler)
     x=cv2.GaussianBlur(F[i],(0,0),1.2).astype(np.float32); B,G,R=x[...,0],x[...,1],x[...,2]; X=np.arange(W)[None]; yy=np.arange(H)[:,None]
     sat=(R-B)/np.maximum(R,1); near=cv2.dilate(m,np.ones((3,3),np.uint8),iterations=26)>0
     up=yy<HY[i]+262*z
-    add=near&up&(R>62)&(R>G+12)&(sat>np.where(X>HX[i]+20*z,.27 if 26<=i<=38 else .37,.45))
+    add=near&up&(R>62)&(R>G+12)&(sat>np.where(X>HX[i]+20*z,.27 if 24<=i<=48 else .37,.45))
     add&=~(cv2.warpAffine(POST,A[i],(W,H))>127); add&=~((cv2.warpAffine(TRIM,A[i],(W,H))>127)&(sat<.62)); add&=~((cv2.warpAffine(LOW,A[i],(W,H))>127)&(sat<.46)); add&=~(cv2.warpAffine(MAT,A[i],(W,H))>127)
     add=cv2.morphologyEx(add.astype(np.uint8)*255,cv2.MORPH_OPEN,np.ones((3,3),np.uint8))
     m=cv2.morphologyEx(cv2.bitwise_or(m,add),cv2.MORPH_CLOSE,np.ones((9,9),np.uint8))
