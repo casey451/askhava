@@ -90,7 +90,7 @@ var film=(function(){
 var box=$('#film'),V=$('#fm-v'),last=$('#fm-last'),play=$('#fm-play'),snd=$('#fm-snd'),skip=$('#fm-skip'),again=$('#fm-again'),
 tall=!matchMedia('(min-width:700px)').matches,D='assets/film/',ready=false,held=false,off=false,done=false;
 if(tall)$('.fm-low',box).insertBefore($('.fm-q',box),$('.fm-cap',box));
-var CAPS=[[0.5,3.7],[4.3,7.7],[8.5,11.25],[12.05,15.45],[15.9,18.45],[18.7,21.35],[22.1,24.1],[24.3,26.45],[27.0,30.4],[30.9,33.25],[33.75,36.25],[39.9,43.1]],QUOTES=[22.15,26.65],PICK=25.7,NAME=48.35;
+var CAPS=[[0.5,3.7],[4.3,7.7],[8.5,11.25],[12.05,15.45],[15.9,18.45],[18.7,21.35],[22.1,24.1],[24.3,26.45],[27.0,30.4],[30.9,33.25],[33.7,36.25],[36.7,39.25],[39.9,43.1]],QUOTES=[22.15,26.65],PICK=25.7,NAME=48.35;
 var ctlT=0;
 function ctl(on){
 clearTimeout(ctlT);box.classList.toggle('ctl',on);

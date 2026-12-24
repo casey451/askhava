@@ -2491,3 +2491,6 @@ paused (build/tap32.py). With them hidden the line and the prices sit 44 px lowe
 
 ## 48. Round 36: the film's full script (Dec 23)
 Twelve lines, three jobs. The pain (call around, explain it over and over, wait), how it works (tell us once, we ask, you see, you pick), the worries (address, number, one place, free). Two moments stay silent on purpose: the lights coming back on, and the timbers coming together, so the slogan lands alone. "Then you wait." sits on the lights going out.
+
+## 49. Round 37: the rest never call (Dec 23)
+Owner's point: other quote sites get you called by everyone, even after you have picked. New film line after the number line, "Pick one, and the rest never call.", and the same reason on the calls screen. "One place to ask" moves to the lights scene; only the timbers stay silent.

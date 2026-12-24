@@ -113,7 +113,7 @@ var film=(function(){
   /* on a phone the three prices stand in line above the words, so neither can ever lie on the other */
   if(tall)$('.fm-low',box).insertBefore($('.fm-q',box),$('.fm-cap',box));
   /* seconds: when each line, the quotes, the pick and the name come and go (runway/web.py prints the scene starts) */
-  var CAPS=[[0.5,3.7],[4.3,7.7],[8.5,11.25],[12.05,15.45],[15.9,18.45],[18.7,21.35],[22.1,24.1],[24.3,26.45],[27.0,30.4],[30.9,33.25],[33.75,36.25],[39.9,43.1]],QUOTES=[22.15,26.65],PICK=25.7,NAME=48.35;
+  var CAPS=[[0.5,3.7],[4.3,7.7],[8.5,11.25],[12.05,15.45],[15.9,18.45],[18.7,21.35],[22.1,24.1],[24.3,26.45],[27.0,30.4],[30.9,33.25],[33.7,36.25],[36.7,39.25],[39.9,43.1]],QUOTES=[22.15,26.65],PICK=25.7,NAME=48.35;
   /* The film plays clean. A tap on it (or a mouse moving over it, or the keyboard reaching a button) brings the
      buttons up; they go again after three seconds, and stay as long as the film is paused. */
   var ctlT=0;

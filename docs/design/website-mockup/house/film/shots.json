@@ -124,8 +124,8 @@
   "len": 3.0,
   "caps": [
    [
-    "One place to ask, whatever breaks next.",
-    0.3,
+    "Pick one, and the rest never call.",
+    0.25,
     2.8
    ]
   ]
@@ -133,7 +133,14 @@
  {
   "clip": "f10b",
   "in": 0,
-  "len": 3.0
+  "len": 3.0,
+  "caps": [
+   [
+    "One place to ask, whatever breaks next.",
+    0.25,
+    2.8
+   ]
+  ]
  },
  {
   "clip": "f10c",
