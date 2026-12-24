@@ -331,11 +331,9 @@ mod tests {
     }
 
     fn sources(dir: &Path, found: &mut Vec<PathBuf>) {
-        let Ok(entries) = std::fs::read_dir(dir) else {
-            return;
-        };
-        for entry in entries.flatten() {
-            let path = entry.path();
+        let entries = std::fs::read_dir(dir).unwrap_or_else(|e| panic!("read {dir:?}: {e}"));
+        for entry in entries {
+            let path = entry.unwrap_or_else(|e| panic!("read {dir:?}: {e}")).path();
             if path.is_dir() && !path.ends_with("target") {
                 sources(&path, found);
             } else if path.extension().is_some_and(|e| e == "rs") {
@@ -344,12 +342,134 @@ mod tests {
         }
     }
 
+    fn source(file: &Path) -> String {
+        std::fs::read_to_string(file).unwrap_or_else(|e| panic!("read {file:?}: {e}"))
+    }
+
     /// The source without its `//` comments: docs may name the re-clear, code may not (D-3349).
+    /// Literals and block comments are kept whole, so a `//` inside one hides nothing (L-0695).
     fn code_of(text: &str) -> String {
-        let code = text
-            .lines()
-            .map(|l| l.split("//").next().unwrap_or_default());
-        code.collect::<Vec<_>>().join("\n")
+        let (mut code, mut rest) = (String::new(), text);
+        while let Some(next) = rest.chars().next() {
+            if rest.starts_with("//") {
+                rest = &rest[rest.find('\n').unwrap_or(rest.len())..];
+                continue;
+            }
+            let in_word = code.ends_with(|c: char| c.is_alphanumeric() || c == '_');
+            let (kept, after) = rest.split_at(whole_len(rest, in_word).unwrap_or(next.len_utf8()));
+            code.push_str(kept);
+            rest = after;
+        }
+        code
+    }
+
+    /// The length of the string, character or block comment `rest` starts with, all of `rest`
+    /// when it never closes; `None` for anything else, a lifetime too. `in_word`: `rest` goes on
+    /// from a name, so an `r` there starts no raw string.
+    fn whole_len(rest: &str, in_word: bool) -> Option<usize> {
+        let to = |from: usize, close: &str| {
+            let found = rest.get(from..).and_then(|r| r.find(close));
+            Some(found.map_or(rest.len(), |at| from + at + close.len()))
+        };
+        if rest.starts_with("/*") {
+            return Some(block_len(rest));
+        }
+        if let Some(body) = rest.strip_prefix('\'') {
+            let mut chars = body.chars();
+            let first = chars.next()?;
+            if first == '\\' {
+                return to(2 + chars.next().map_or(0, char::len_utf8), "'");
+            }
+            return chars
+                .as_str()
+                .starts_with('\'')
+                .then_some(2 + first.len_utf8());
+        }
+        if let Some(body) = rest.strip_prefix('"') {
+            let mut escaped = false;
+            let end = body.find(|c| {
+                let closes = c == '"' && !escaped;
+                escaped = c == '\\' && !escaped;
+                closes
+            });
+            return Some(end.map_or(rest.len(), |at| at + 2));
+        }
+        let prefix = ["r", "br", "cr"].into_iter().find(|p| {
+            let marks = rest.strip_prefix(p).unwrap_or_default();
+            !in_word && marks.trim_start_matches('#').starts_with('"')
+        })?;
+        let marks = &rest[prefix.len()..];
+        let hashes = marks.len() - marks.trim_start_matches('#').len();
+        let close = format!("\"{}", "#".repeat(hashes));
+        to(prefix.len() + hashes + 1, &close)
+    }
+
+    /// The length of the block comment `rest` starts with, the ones nested in it included.
+    fn block_len(rest: &str) -> usize {
+        let (mut at, mut depth) = (0, 0);
+        while at < rest.len() {
+            let mark = rest.as_bytes().get(at..at + 2).unwrap_or_default();
+            match mark {
+                b"/*" => (at, depth) = (at + 2, depth + 1),
+                b"*/" => (at, depth) = (at + 2, depth - 1),
+                _ => at += 1,
+            }
+            if depth == 0 {
+                return at;
+            }
+        }
+        rest.len()
+    }
+
+    /// L-0695: only a comment is cut. A `//` in a string, a raw string, a character or a block
+    /// comment ends nothing, so a call after it on the line is still read.
+    #[test]
+    fn the_scan_reads_code_after_a_literal_with_slashes() {
+        let call = "reclear_release(db, pick)";
+        for before in [
+            r#"let u = "https://x";"#,
+            r#"let u = "a \" // b";"#,
+            r#"let u = "a \\"; let v = "//";"#,
+            "let u = \"two\n// lines\";",
+            "let u = r\"\\\"; let v = \"//\";",
+            "let u = r##\"a \"# // b\"##;",
+            "let u = br#\"a \" // b\"#;",
+            r#"let u = b"//";"#,
+            r#"let u = ('"', "//");"#,
+            r#"let u = ('\'', '"', "//");"#,
+            r#"let u = ('\u{22}', "//");"#,
+            r#"fn f<'a>(u: &'a str) { g("//") }"#,
+            r#"let r#type = "//";"#,
+            r#"/* a " /* nested */ // */ let u = "//";"#,
+        ] {
+            let line = format!("{before} {call}");
+            assert!(code_of(&line).contains("reclear_release"), "{line}");
+            let line = format!("{before} // {call}\nnext()");
+            let code = code_of(&line);
+            assert!(!code.contains("reclear_release"), "{line}");
+            assert!(code.ends_with("\nnext()"), "{line}");
+        }
+        for comment in ["/// reclear_release", "//! reclear_release", "// it's \" x"] {
+            assert_eq!(code_of(comment), "", "{comment}");
+        }
+        for open in ["\"// open", "r#\"// open\"", "/* // open", "'\\// open"] {
+            assert_eq!(code_of(open), open, "an unfinished literal is kept");
+        }
+    }
+
+    /// L-0698: a file or a folder the scan cannot read fails it.
+    #[test]
+    #[should_panic(expected = "no_such_file.rs")]
+    fn the_scan_fails_on_a_file_it_cannot_read() {
+        source(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src/no_such_file.rs"));
+    }
+
+    /// L-0698: as above, for a folder.
+    #[test]
+    #[should_panic(expected = "no_such_folder")]
+    fn the_scan_fails_on_a_folder_it_cannot_read() {
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/no_such_folder");
+        sources(&folder, &mut Vec::new());
     }
 
     /// D-3358: only the re-clear, the `api` export, `server`'s sink and its test name
@@ -370,7 +490,7 @@ mod tests {
         ];
         let mut wrong = Vec::new();
         for file in files {
-            let text = code_of(&std::fs::read_to_string(&file).unwrap_or_default());
+            let text = code_of(&source(&file));
             let name = file.strip_prefix(&root).unwrap_or(&file).to_string_lossy();
             let name = name.replace('\\', "/");
             if text.contains("reclear_release") && !allowed.contains(&name.as_str()) {
