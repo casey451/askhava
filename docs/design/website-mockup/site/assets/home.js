@@ -136,7 +136,7 @@ var film=(function(){
 var box=$('#film'),V=$('#fm-v'),last=$('#fm-last'),play=$('#fm-play'),snd=$('#fm-snd'),skip=$('#fm-skip'),again=$('#fm-again'),
 tall=!matchMedia('(min-width:700px)').matches,D='assets/film/',ready=false,held=false,off=false,done=false;
 if(tall)$('.fm-low',box).insertBefore($('.fm-q',box),$('.fm-cap',box));
-var CAPS=[[0.5,3.7],[4.9,7.7],[8.5,11.25],[12.1,15.4],[15.9,18.3],[18.65,21.35],[22.0,23.7],[24.05,25.65],[26.0,28.0],[28.35,30.6],[30.95,33.25],[33.7,36.15],[36.6,39.2],[39.85,42.55]],QUOTES=[22.15,27.85],PICK=26.95,SAY=[12.6,15.4],NAG=[5,5.8,6.6,7.7],CHIP=[1,1.8,2.6,3.7],NAME=46.15;
+var CAPS=[[0.5,3.7],[4.9,7.7],[8.5,11.25],[12.1,15.4],[15.9,18.3],[18.65,21.35],[22.0,23.7],[24.05,25.65],[26.0,28.0],[28.35,30.6],[30.95,33.25],[33.7,36.15],[36.6,39.2],[39.85,42.55]],QUOTES=[22.15,27.85],PICK=26.95,SAY=[12.6,15.4],NAG=[5,5.8,6.6,7.7],CHIP=[0.8,1.8,2.7,3.8],NAME=46.15;
 var ctlT=0;
 function ctl(on){
 clearTimeout(ctlT);box.classList.toggle('ctl',on);

@@ -5,8 +5,8 @@ os.chdir('/tmp/claude-0/s/471770139541/scratchpad/runway')
 S=json.load(open('film/shots.json')); W='film/web/'
 def run(*a): subprocess.run(['ffmpeg','-v','error','-y',*map(str,a)],check=True)
 # centre of the 10:9 window (share of the width); a move is (from,to,start,end) in seconds
-PAN={'f01':.52,'f02':.56,'f03':.50,'f05k':.42,'f06s':.36,'f07i':.45,'f08':(.50,.45,1.5,2.4),'f09c':.3125,'f10a':(.42,.62,.1,1.0),'f10w':(.33,.50,.88,.89),'f10d':(.36,.62,.5,1.4)}
-ALT={'f10w':'f10e'}   # phones: a closer version of the same shot
+PAN={'f01':.52,'f02':.56,'n1k':.56,'n2':.42,'f03':.50,'f05k':.42,'f06s':.36,'f07i':.45,'f08':(.50,.45,1.5,2.4),'f09c':.3125,'f10a':(.42,.62,.1,1.0),'f10w':(.33,.50,.88,.89),'f10d':(.36,.62,.5,1.4)}
+ALT={}   # phones: a closer version of the same shot
 def x(p):
     if not isinstance(p,tuple): return f'{p*1920-600:.0f}'
     a,b,s,e=p; u=f'clip((t-{s})/{e-s},0,1)'; return f"'{a*1920-600:.0f}+{(b-a)*1920:.0f}*({u}*{u}*(3-2*{u}))'"

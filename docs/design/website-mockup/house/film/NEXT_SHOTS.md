@@ -1,4 +1,4 @@
-# Two new film shots (Casey said yes, Dec 24, 2:52 p.m.). Waiting on credits: balance 1.
+# Two new film shots: DONE Dec 24, 2026 (film v19). n1k replaces f02, n2 replaces f10w and f10e. Phone light removed by phone.py. Plan as it was:
 Order: stills first (4 credits each), show Casey, then 5 s 1080p clips (360 each). One take, check, retake only if broken.
 Keep: faceless wooden heads, same outfits, 16:9, no text or logos, no spoken words, stop-motion look, lower quarter clear for captions.
 

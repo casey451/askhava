@@ -48,7 +48,7 @@ for k,s in enumerate(SHOTS):
         for i,st in enumerate(s['cards']): add(f'film/cut/c{i}.png',st,s['pick'] if i<2 else None,40)
         for i in (0,1): add(f'film/cut/d{i}.png',s['pick'])
         add('film/cut/sel.png',s['pick'])
-    for i,st in enumerate(s.get('chip',[])): add(f'film/cut/chip{i}.png',st,3.6,24)
+    for i,st in enumerate(s.get('chip',[])): add(f'film/cut/chip{i}.png',st,3.65,24)
     for i,st in enumerate(s.get('nag',[])): add(f'film/cut/nag{i}.png',st,3.6,24)
     if s.get('say'): add('film/cut/say.png',s['say'][0],s['say'][1],30)
     if s.get('cap'): caption(s['cap'],f'film/cut/cap{k}.png'); add(f'film/cut/cap{k}.png',s.get('capin',.25),None if s.get('capkeep') else L-.35)
