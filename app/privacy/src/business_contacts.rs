@@ -97,17 +97,20 @@ pub enum BusinessPurpose {
     Notice,
     /// A queued business text's send (T573, D-4913; BIZ-037): the linked phone only.
     BusinessText,
+    /// A homeowner's call back over her masked line (CALL-002, D-7659): the linked phone only.
+    CallBack,
 }
 
 impl BusinessPurpose {
     /// Every purpose.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::SignInLink,
         Self::SignInCode,
         Self::AccountEmail,
         Self::PhoneApproval,
         Self::Notice,
         Self::BusinessText,
+        Self::CallBack,
     ];
 
     /// The audit action and read-count label, `vault_read.server.<purpose>` (SEC-047).
@@ -120,14 +123,16 @@ impl BusinessPurpose {
             Self::PhoneApproval => "vault_read.server.phone_approval",
             Self::Notice => "vault_read.server.notice",
             Self::BusinessText => "vault_read.server.business_text",
+            Self::CallBack => "vault_read.server.call_back",
         }
     }
 
-    /// Whether this purpose may open a texting phone: only the person's own code (SEC-004) and a
-    /// queued business text's send (BIZ-037, D-4913).
+    /// Whether this purpose may open a texting phone: only the person's own code (SEC-004), a
+    /// queued business text's send (BIZ-037, D-4913) and a homeowner's masked call back (CALL-002,
+    /// D-7659).
     #[must_use]
     pub const fn opens_phone(self) -> bool {
-        matches!(self, Self::SignInCode | Self::BusinessText)
+        matches!(self, Self::SignInCode | Self::BusinessText | Self::CallBack)
     }
 }
 
@@ -399,8 +404,8 @@ pub async fn read_business_mailbox(
 }
 
 /// Opens the texting phone of `line` for `purpose`, as [`read_business_mailbox`]; only
-/// [`BusinessPurpose::SignInCode`] and [`BusinessPurpose::BusinessText`] may: any other purpose
-/// reads nothing and raises one High `privacy.vault_read_unregistered` alert naming the purpose and the line (SEC-004, SEC-047).
+/// [`BusinessPurpose::SignInCode`], [`BusinessPurpose::BusinessText`] and
+/// [`BusinessPurpose::CallBack`] may: any other purpose reads nothing and raises one High `privacy.vault_read_unregistered` alert naming the purpose and the line (SEC-004, SEC-047).
 ///
 /// # Errors
 ///
@@ -697,7 +702,11 @@ mod tests {
         let long = format!("{}@example.com", "a".repeat(250));
         assert_eq!(bare_address(&long), Err(E::BadAddress));
         let phones = BusinessPurpose::ALL.into_iter().filter(|p| p.opens_phone());
-        let named = [BusinessPurpose::SignInCode, BusinessPurpose::BusinessText];
+        let named = [
+            BusinessPurpose::SignInCode,
+            BusinessPurpose::BusinessText,
+            BusinessPurpose::CallBack,
+        ];
         assert_eq!(phones.collect::<Vec<_>>(), named);
     }
 

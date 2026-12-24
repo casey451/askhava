@@ -25,6 +25,10 @@ use crate::rules::{AnsweredBy, Caller, answered_by, reached_report_mark};
 /// base URL (CALL-008, FEE-022, D-1836, D-3118): `server`'s `call_status` route serves it.
 pub const DIALED_STATUS_PATH: &str = "/webhooks/twilio/voice/dialed-status";
 
+/// The query a homeowner's own call puts on its status-callback URL, so the route logs the call as
+/// hers (CALL-007, CALL-008, D-7659). Twilio signs the query, so no caller can change it.
+pub const HOMEOWNER_CALL_QUERY: &str = "caller=homeowner";
+
 /// CALL-006, CALL-008: the TwiML that dials `to` from the pool number `caller_id`, never recorded,
 /// with the provider's machine detection so the log can say who answered (D-1690), and the dialed
 /// leg's `initiated` and final status callbacks posted to `status_url` (the public base plus

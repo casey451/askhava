@@ -29,6 +29,10 @@
 //! turn that returned its reply hands the connection back to the pool, and a dropped turn future
 //! (request timeout, Twilio hang-up) or an error closes it, so the parent CallSid's session lock
 //! `calls` takes never stays on a pooled connection.
+//! D-7659 (CALL-002): the homeowner's own call to her line rings the business. `calls` answers
+//! `CallBack` with the line and business; [`call_business`] tries that business's approved phones,
+//! the main one first, opens one number under `BusinessPurpose::CallBack` and dials it. With no
+//! phone to ring she hears one line in English and Spanish and one warn line is logged.
 
 use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
@@ -40,11 +44,14 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Extension, Router};
 use laftly_adapters::api::{MaskedPool, VerifiedWebhook};
+use laftly_businesses::api::call_back_lines;
 use laftly_calls::api::{
-    Attestation, CallsError, DIALED_STATUS_PATH, IncomingCall, JobPin, PinWait, TRIES_PER_CALL,
-    VoiceCall, VoiceKeys, VoiceReply, greeting_twiml, hangup_twiml, link_after_dial,
-    pin_prompt_twiml, readback_twiml, voice_confirm_reporting, voice_turn_reporting,
+    Attestation, CallBack, CallsError, DIALED_STATUS_PATH, IncomingCall, JobPin, PinWait,
+    TRIES_PER_CALL, VoiceCall, VoiceKeys, VoiceReply, call_back_dial, call_back_unavailable_twiml,
+    greeting_twiml, hangup_twiml, link_after_dial, pin_prompt_twiml, readback_twiml,
+    voice_confirm_reporting, voice_turn_reporting,
 };
+use laftly_privacy::api::{BusinessContactError, BusinessPurpose, read_staff_phone};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::pool::PoolConnection;
 use sqlx::{PgConnection, PgPool, Postgres};
@@ -261,10 +268,39 @@ async fn run_turn(
     };
     let status_url = format!("{}{DIALED_STATUS_PATH}", v.hooks.public_base);
     let (vault, dialing) = (&v.hooks.vault, (&keys, status_url.as_str()));
-    match turn {
-        Turn::Confirm(_) => voice_confirm_reporting(db, vault, dialing, call, (pressed, now)).await,
-        Turn::First | Turn::Try(_) => voice_turn_reporting(db, vault, dialing, call, now).await,
+    let reply = match turn {
+        Turn::Confirm(_) => {
+            voice_confirm_reporting(db, vault, dialing, call, (pressed, now)).await?
+        }
+        Turn::First | Turn::Try(_) => voice_turn_reporting(db, vault, dialing, call, now).await?,
+    };
+    match reply {
+        VoiceReply::CallBack(back) => call_business(db, (v, dialing), call, back, now).await,
+        reply => Ok(reply),
     }
+}
+
+/// CALL-002, D-7659: rings the first of the business's approved phones that has a stored number
+/// for the homeowner's call; [`VoiceReply::CallBack`] comes back when none has.
+async fn call_business(
+    db: &mut sqlx::PgConnection,
+    (v, dialing): (&VoiceHooks, (&VoiceKeys<'_>, &str)),
+    call: &VoiceCall<'_>,
+    back: CallBack,
+    now: jiff::Timestamp,
+) -> Result<VoiceReply, CallsError> {
+    let lines = call_back_lines(db, back.business)
+        .await
+        .map_err(|_| CallsError::Database)?;
+    for line in lines {
+        match read_staff_phone(db, &v.hooks.vault, BusinessPurpose::CallBack, line).await {
+            Ok(phone) => return call_back_dial(db, dialing, call, (back, &phone), now).await,
+            Err(BusinessContactError::NotFound) => {}
+            Err(_) => return Err(CallsError::Database),
+        }
+    }
+    tracing::warn!("a homeowner called back and the business has no phone to ring");
+    Ok(VoiceReply::CallBack(back))
 }
 
 /// CALL-011, D-3079: the LINK step after a dial; a failure is one log line naming the error variant
@@ -298,6 +334,7 @@ fn render(wait: PinWait, turn: Turn, reply: VoiceReply) -> String {
             readback_twiml(&words, wait, &action)
                 .map_or_else(prompt, |x| x.expose_secret().to_owned())
         }
+        VoiceReply::CallBack(_) => call_back_unavailable_twiml(),
         VoiceReply::HangUp => hangup_twiml(),
     }
 }
