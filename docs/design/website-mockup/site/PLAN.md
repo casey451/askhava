@@ -2518,3 +2518,15 @@ Owner's line: after "Pick the one that fits.", "Go by price, timing or reviews."
 
 ## 57. Round 45: phones that darken light sites (Dec 23)
 Owner saw the preview recoloured on his phone, the logo nearly gone. Every page now says `:root{color-scheme:only light}` (Chrome's forced dark obeys it) and has `<meta name="color-scheme" content="light dark">` (the tag Samsung Internet is documented to read). Test: `build/dark45.py`. Samsung Internet itself is unproven; carry both lines into the real site.
+
+## Round 46 (December 24, 2026): ten judges, two looks
+
+Casey asked for a judging team for design, content, copy and whatever else matters, then for the film and its words too. Ten judges reported; every finding was checked before it was acted on. Scores before, then after a second look where one was made (the last fixes came after that look): customer 5 to 7.5; film 6.5 to 7.5; design 7.5 to 8; copy 7.5 to 8; content 7; business owner 6; Spanish 7; truth 7; access and speed 7; film words 8 English, 6.5 Spanish.
+
+- Bug fixed: on phones the first tap on Get quotes after typing often missed, because the page settled back to a whole screen as the field lost focus.
+- Request form: what happens next, urgent and danger notes, no answer picked in advance, text kept through Back and reload.
+- Film: three gray "The water heater is leaking." bubbles against one green message to Laftly; the pick is not the cheapest; one complaint line cut; phone crops; sound peaks held under -1 dB.
+- Pages: before/after slider removed, distinct job pictures, numbered steps for businesses, fuller quote contents, Spanish corrections, sideways phones, very large text, menu focus.
+- Not done, on purpose: pause and skip stay hidden until a tap (Casey, December 23), which fails WCAG 2.2.2 and must be settled before launch; "No flood of calls" stays; the joint keeps the gap the logo has. New film scenes wait for money: phoning around, a dark porch after the power cut, one house throughout.
+- For the lawyer: garage door licence class and "Handyman" under Arizona's limit; Laftly LLC status; text consent wording; refund and launch-offer terms; licensing and terms outside Arizona.
+- Not tested: a real phone, Safari, Firefox, Samsung Internet, a screen reader. The sound was measured, not listened to.

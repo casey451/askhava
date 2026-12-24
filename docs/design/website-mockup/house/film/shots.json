@@ -18,9 +18,14 @@
   "caps": [
    [
     "You explain it again. And again.",
-    0.3,
+    0.9,
     3.7
    ]
+  ],
+  "nag": [
+   1.0,
+   1.8,
+   2.6
   ]
  },
  {
@@ -38,16 +43,20 @@
   ]
  },
  {
-  "clip": "f05",
+  "clip": "f05i",
   "in": 0,
   "len": 4.0,
   "vol": 0.45,
   "fi": 0.4,
+  "say": [
+   0.95,
+   3.75
+  ],
   "caps": [
    [
-    "Nobody wants to spend their day chasing quotes.",
-    0.4,
-    3.8
+    "Tell Laftly once.",
+    0.45,
+    3.75
    ]
   ]
  },
@@ -58,13 +67,13 @@
   "fo": 0.4,
   "caps": [
    [
-    "Tell Laftly once. We’ll do the legwork.",
+    "We’ll do the legwork.",
     0.25,
-    2.8
+    2.65
    ],
    [
     "We ask local businesses to quote your job.",
-    3.05,
+    3.0,
     5.7
    ]
   ]
@@ -84,17 +93,17 @@
   "caps": [
    [
     "Every quote, in one place.",
-    0.45,
-    2.2
+    0.35,
+    2.05
    ],
    [
     "Pick the one that fits.",
-    2.35,
+    2.4,
     4.0
    ],
    [
     "Go by price, timing or reviews.",
-    4.15,
+    4.35,
     6.35
    ]
   ]
@@ -105,9 +114,9 @@
   "len": 2.5,
   "caps": [
    [
-    "Only they get your address.",
-    0.25,
-    2.35
+    "Only your pick gets your address.",
+    0.2,
+    2.45
    ]
   ]
  },
@@ -118,7 +127,7 @@
   "caps": [
    [
     "And only they can call you.",
-    0.25,
+    0.3,
     2.6
    ]
   ]
@@ -131,7 +140,7 @@
    [
     "So your day stays yours.",
     0.25,
-    2.8
+    2.7
    ]
   ]
  },
@@ -142,20 +151,20 @@
   "caps": [
    [
     "Whatever breaks next, just ask.",
-    0.25,
-    2.8
+    0.15,
+    2.75
    ]
   ]
  },
  {
-  "clip": "f10c",
+  "clip": "f10d",
   "in": 0,
   "len": 4.0,
   "caps": [
    [
     "And Laftly costs you nothing!",
-    0.45,
-    3.65
+    0.4,
+    3.45
    ]
   ]
  },

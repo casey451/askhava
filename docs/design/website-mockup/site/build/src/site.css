@@ -40,6 +40,8 @@ button{cursor:pointer}
 .display em,.h2 em,.h3 em{font-style:italic;color:var(--green)}
 .on-green em{color:inherit}
 .lede{font-size:clamp(1.125rem,1rem + .5vw,1.375rem);line-height:1.5;color:var(--soft);text-wrap:pretty}
+.pg-text .kicker,.ab-text .kicker{margin-bottom:16px}
+.ab-hero .ab-text .display{margin-top:0}
 .kicker{font-size:1.0625rem;font-weight:600;letter-spacing:.01em;color:var(--green)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:8px 24px;border:0;border-radius:12px;background:var(--green);color:var(--ivory);font-weight:600;line-height:1.25;text-align:center;text-decoration:none;transition:background-color .2s,transform .15s var(--ease)}
 .btn:hover{background:var(--deep)}
@@ -58,7 +60,7 @@ button{cursor:pointer}
 .nav a,.menu-panel a:not(.btn){text-decoration:none;font-weight:500;display:flex;align-items:center;min-height:44px}
 .nav a{white-space:nowrap}
 .nav a:hover{color:var(--green)}
-.hdr-cta{margin-left:auto}
+.hdr-cta{margin-left:auto;font-size:min(1rem,4.6vw);padding-inline:min(1.125rem,5vw)}
 .box-in .hdr-cta{visibility:hidden}
 /* the language link shows only the language the page is not in */
 .lang a[aria-current]{display:none}
@@ -102,6 +104,7 @@ button{cursor:pointer}
 .ask-r{display:flex;gap:8px}
 .ask-r .btn{flex:1 1 auto;padding-inline:16px;white-space:nowrap}
 .zf{flex:0 1 8.5rem;display:flex;align-items:center;gap:8px;min-width:0;min-height:52px;padding:0 6px 0 12px;border-radius:12px;background:var(--linen);cursor:text}
+.zf:focus-within{box-shadow:inset 0 0 0 2px var(--green)}
 .zf span{color:var(--soft);font-weight:600}
 .zf input{width:100%;min-width:0;min-height:44px;padding:0;border:0;background:none;font-variant-numeric:tabular-nums;letter-spacing:.04em}
 .ask>.ask-r{margin-top:12px}
@@ -164,7 +167,18 @@ html:not(.js) .fm-ctl{display:none}
 .quotes .fq:nth-child(3){animation-delay:.7s}
 .paused .fq{animation-play-state:paused!important}
 .fq::after{content:"";position:absolute;inset:-3px;border-radius:15px;border:3px solid var(--c);opacity:0;transition:opacity .2s}
-.picked .fq:first-child::after{opacity:1}
+.picked .fq:nth-child(3)::after{opacity:1}
+.fq{transition:opacity .25s}
+.picked .fq:not(:nth-child(3)){opacity:.5}
+/* the pick gets a check mark, not just an outline */
+.fq:nth-child(3)::before{content:"";position:absolute;z-index:1;top:-10px;right:-6px;width:24px;height:24px;border-radius:50%;background:var(--c) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 12.5l3.4 3.4L17 9'/%3E%3C/svg%3E") center/100%;opacity:0;transform:scale(.4);transition:opacity .15s,transform .3s var(--ease)}
+.picked .fq:nth-child(3)::before{opacity:1;transform:none}
+/* the message going to Laftly from the phone in the picture */
+.fm-say{position:absolute;right:12px;top:42%;max-width:44%;pointer-events:none;margin:0;padding:9px 13px;border-radius:16px 16px 16px 4px;background:#235A47;color:#FBF8F1;font:600 clamp(1rem,4.2vw,1.2rem)/1.2 var(--dm);box-shadow:0 12px 24px -8px rgba(5,12,9,.7);opacity:0;transform:translateY(16px) scale(.92);transform-origin:0 100%;transition:opacity .25s,transform .4s var(--ease)}
+.fm-nag{position:absolute;right:10px;top:9%;display:grid;gap:8px;justify-items:end;pointer-events:none}
+.fm-nag p{margin:0;padding:8px 12px;border-radius:14px 14px 14px 4px;background:#59615D;color:#fff;font:600 clamp(.9rem,3.9vw,1.05rem)/1.2 var(--dm);box-shadow:0 10px 20px -8px rgba(5,12,9,.7);opacity:0;transform:translateY(12px) scale(.94);transform-origin:0 100%;transition:opacity .2s,transform .3s var(--ease)}
+.fm-nag .on{opacity:1;transform:none}
+.said-it .fm-say{opacity:1;transform:none}
 /* the ending: the name, the slogan, and the ZIP box under them */
 .fm-side{display:contents}
 .fm-end{grid-area:1/1;align-self:start;z-index:1;padding:clamp(10px,3.4vw,30px) 20px 0;text-align:center;pointer-events:none;opacity:0;transform:translateY(12px)}
@@ -187,6 +201,9 @@ html:not(.js) .fm-end{opacity:1;transform:none}
   .fm-q{left:auto;right:4.5%;top:20%;width:19%;grid-template-columns:minmax(0,1fr);gap:1vw}
   .fq{padding:1.3vw 1.2vw 1.3vw 1.9vw;border-radius:16px;background:linear-gradient(90deg,var(--c) 8px,#FBF8F1 8px)}
   .fq::after{border-radius:19px}
+  .fq:nth-child(3)::before{width:2.4vw;height:2.4vw}
+  .fm-nag{right:auto;left:49%;top:12%;gap:.9vw;justify-items:start}.fm-nag p{font-size:clamp(1.05rem,1.9vw,2.4rem);padding:.9vw 1.4vw;border-radius:20px 20px 20px 6px}
+  .fm-say{right:auto;left:41%;top:47%;max-width:none;padding:1.1vw 1.6vw;font-size:clamp(1.15rem,2.2vw,2.8rem);border-radius:22px 22px 22px 6px}
   .fq b{font-size:clamp(1.5rem,2.7vw,3.4rem)}
   .fm-end{justify-self:end;width:34%;padding:9vw 4.5% 0 0;text-align:left}
   .fm-word{width:100%;margin:0}
@@ -226,7 +243,7 @@ html:not(.js) .fm-end{opacity:1;transform:none}
   .fm-ctl{position:absolute;top:8px;right:8px;pointer-events:auto}
   #fm-play{order:1}
   .fm-cap{font-size:calc(var(--w)*.056)}
-  :lang(es) .fm-cap{font-size:calc(var(--w)*.049)}
+  :lang(es) .fm-cap{font-size:max(1.0625rem,calc(var(--w)*.049))}
   .fm-shade{height:42%}
   .fm-q{top:auto;bottom:25%;gap:6px}
   .fq{padding:9px 6px 9px 13px;justify-items:center;border-radius:11px}
@@ -241,11 +258,43 @@ html:not(.js) .fm-end{opacity:1;transform:none}
   .hero .start{display:flex;flex-direction:column;padding-bottom:16px}
   #ask{flex:1;display:flex;flex-direction:column}
   .ask-b{flex:1;display:flex;flex-direction:column}
-  .ask-b textarea{flex:1;max-height:none}
+  /* ...up to about seven lines; past that it spreads out as room around the words, a taller row and a taller film */
+  .ask-b textarea{flex:1 1 auto;max-height:none}
+  .hero .start{padding-top:clamp(12px,2.3dvh,24px)}
+  .hint-row{margin-top:clamp(3px,.9dvh,9px)}
+  .hero #ask .ask-b{margin-top:clamp(9px,1.6dvh,16px)}
+  .hero #ask .ask-r>*{min-height:clamp(52px,7.4dvh,66px)}
   #fm-again{width:44px;padding:0}
   #fm-again span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
 @media(min-width:700px){#fm-again svg{display:none}}
+.u911{display:none;margin:0 0 12px;padding-left:12px;border-left:3px solid var(--red);font-weight:500;line-height:1.4}
+.soon:has([value=urgent]:checked)+.u911{display:block}
+.u911.dng:not([hidden]){display:block}
+.nxt{margin-top:12px;line-height:1.45}
+/* very large text: labels wrap instead of running off */
+.ptog .seg{white-space:normal;line-height:1.15;padding:4px 8px;min-width:0}
+.pcard dd{overflow-wrap:anywhere;min-width:0}
+.pcard .cover,.pcard .cover span{white-space:normal;max-width:100%}
+.pcard dl div>*{min-width:0}
+@media(max-width:699px){.pcard dl div{grid-template-columns:minmax(0,max-content) minmax(9.2rem,1fr)}}
+/* a phone held sideways: the film and the request box side by side, both in view */
+@media(min-width:560px) and (max-height:500px) and (orientation:landscape){
+  .hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .hero .fm{grid-area:1/1;height:calc(100svh - var(--hh));min-height:15rem;width:auto;margin:0;border-radius:0}
+  .hero .start{grid-area:1/2;width:auto;max-width:none;margin:0;align-self:stretch;border-radius:0;box-shadow:none;padding:12px 20px;display:flex;flex-direction:column;justify-content:center}
+  .hero .fm-pic{width:auto;height:100%;top:0;left:50%;transform:translateX(-50%)}
+  .hero .fm-q{left:auto;right:calc(50% - 25vw + 14px);top:14%;width:25%;gap:6px}
+  .hero .fq{padding:9px 10px 9px 16px}.hero .fq b{font-size:1.25rem}
+  .hero .fm-cap{font-size:1.25rem!important}
+  .hero .fq:nth-child(3)::before{width:22px;height:22px;right:-4px}
+  .hero .fm-nag{left:auto;right:10px;top:8%;gap:6px}.hero .fm-nag p{font-size:.9rem;padding:6px 10px}
+  .hero .fm-say{left:auto;right:12px;top:20%;max-width:60%;font-size:1rem;padding:8px 12px}
+  .hero .fm-end{display:none}
+  .hero .fm-low{position:absolute;inset:0;padding:0 16px 14px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-end;pointer-events:none}
+  .hero .fm-cap,.hero:not(.ctl) .fm-cap{transform:none;padding:0;text-align:left}
+  .hero .fm-ctl{position:absolute;top:8px;right:8px;pointer-events:auto}
+}
 /*@about-top*/
 .ab-hero{padding-block:clamp(28px,5vh,64px) clamp(32px,5vh,64px);overflow-x:clip}
 .ab-grid{display:grid;gap:clamp(8px,3vw,40px);align-items:center}
@@ -286,12 +335,12 @@ html:not(.js) .tale-ctl{display:none}
 .jn,.jn>svg{position:absolute;inset:0;width:100%;height:100%}
 .wood{position:absolute;left:-7.2%;top:-22.5%;width:40.7%}
 .wood img{width:100%;height:auto;-webkit-mask-image:radial-gradient(closest-side,#000 80%,transparent);mask-image:radial-gradient(closest-side,#000 80%,transparent)}
-@media(max-width:359px){.facts{grid-template-columns:auto 1fr}}
+@media(max-width:699px){.facts{grid-template-columns:minmax(0,1fr);gap:0}.facts div{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:9px 0;border-bottom:1px solid var(--line-2)}.facts div:last-child{border-bottom:0}}
 @media(min-width:900px){.tale{margin-top:0}.ab-hero .display{font-size:min(3.9vw,4.4rem)}}
 /* the twenty-picture version: no card, large, on the page itself */
 .seqt{background:none;padding:0;border-radius:0;overflow:visible;contain:none;position:relative;margin-inline:calc(var(--pad)*-.6)}
-.seq{position:relative;width:100%;aspect-ratio:10/9;-webkit-mask-image:radial-gradient(closest-side,#000 86%,transparent);mask-image:radial-gradient(closest-side,#000 86%,transparent)}
-.seq-w{position:absolute;inset:0;opacity:clamp(0,calc(10 - var(--q)*10),1)}
+.seq{position:relative;width:100%;aspect-ratio:10/9}
+.seq-w{position:absolute;inset:0;transform:scale(calc(.86 + min(var(--q),.85)*.165));--m1:linear-gradient(90deg,transparent,#000 1.2%,#000 84%,transparent 99%);--m2:linear-gradient(180deg,transparent,#000 9%,#000 88%,transparent 99%);-webkit-mask:var(--m1),var(--m2);-webkit-mask-composite:source-in;mask:var(--m1) intersect,var(--m2);opacity:clamp(0,calc(10 - var(--q)*10),1)}
 html:not(.js) .seqt{--q:.85}
 .fr{position:absolute;inset:0;width:100%;height:100%;opacity:0}
 .fr:first-child{opacity:1}
@@ -403,7 +452,7 @@ html:not(.js) .calc{display:none}
 .ftr-legal a{display:inline-flex;align-items:center;min-height:44px;text-underline-offset:4px;text-decoration-thickness:1px}
 .ftr-base{display:flex;align-items:center;justify-content:space-between;gap:16px;color:var(--soft);margin-top:16px;padding-top:8px;border-top:1px solid var(--line)}
 @media(min-width:760px){.ftr-grid{grid-template-columns:2fr 1fr 1fr;gap:48px}.ftr-grid>div{grid-column:auto}}
-.toast{position:fixed;left:16px;right:16px;bottom:22px;margin-inline:auto;width:fit-content;z-index:30;transform:translateY(120px);background:var(--ink);color:var(--ivory);padding:14px 20px;border-radius:12px;transition:transform .35s var(--ease),visibility 0s .35s;visibility:hidden;max-width:calc(100vw - 32px);text-align:center}
+.toast{position:fixed;left:16px;right:16px;top:calc(var(--hh) + 12px);margin-inline:auto;width:fit-content;z-index:30;transform:translateY(-160px);background:var(--ink);color:var(--ivory);padding:14px 20px;border-radius:12px;transition:transform .35s var(--ease),visibility 0s .35s;visibility:hidden;max-width:calc(100vw - 32px);text-align:center}
 .toast.on{transform:none;visibility:visible;transition-delay:0s}
 /* shared by more than one page */
 .bub{justify-self:end;max-width:22em;background:var(--green);color:var(--ivory);padding:16px 22px;border-radius:24px 24px 6px 24px;font-family:var(--serif);font-size:clamp(1.4rem,1.1rem + 1.4vw,2.2rem);line-height:1.2;box-shadow:0 22px 40px -24px rgba(30,41,38,.5)}
@@ -412,7 +461,7 @@ html:not(.js) .calc{display:none}
 .lens th,.lens td{text-align:left;vertical-align:top;font-size:clamp(1.0625rem,1rem + .35vw,1.25rem);padding:clamp(13px,1.6vw,22px) clamp(12px,1.8vw,26px);border-bottom:1px solid var(--line-2);font-weight:400}
 .lens thead th{font-weight:600;border-bottom-color:var(--line)}
 .lens tbody th{color:var(--soft);width:7rem}
-.lens td:nth-child(2){font-family:var(--serif)}
+
 .lens tr>:last-child{background:var(--deep);color:var(--ivory);border-bottom-color:rgba(247,245,240,.14);width:42%}
 .lens tr:last-child>*{border-bottom:0}
 @media(max-width:599px){.lens:not(.keep) tr>:first-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0;border:0}.lens tr>:last-child{width:50%}}
@@ -482,7 +531,7 @@ html:not(.js) .calc{display:none}
 .cta-alt{width:100%}
 /*@home*/
 /* The home page is for the person with a job to get done. Under the box: common jobs to tap, the three steps, what stays private. */
-.sm{font-family:var(--serif);font-weight:400;font-size:clamp(1.4rem,1.2rem + .9vw,2rem);line-height:1.15;letter-spacing:-.014em}
+.sm,.priv .h2{font-family:var(--serif);font-weight:400;font-size:clamp(1.8rem,1.35rem + 1.9vw,3rem);line-height:1.15;letter-spacing:-.014em}
 .svc,.how{padding-block:clamp(28px,4vw,56px)}
 .how{background:var(--linen)}
 .sub{color:var(--soft);line-height:1.4;margin-top:4px;text-wrap:pretty}
@@ -499,13 +548,13 @@ html:not(.js) .calc{display:none}
 .tile-x span{background:none}
 .tile-x svg{position:absolute;right:10px;top:10px;width:28px;height:28px;fill:none;stroke:#F6EFE1;stroke-width:1.6;stroke-linecap:round}
 @media(min-width:700px){.tile{aspect-ratio:5/4}}
-@media(min-width:1000px){.tiles{grid-template-columns:repeat(8,minmax(0,1fr));gap:clamp(8px,1vw,16px)}.tile{aspect-ratio:1}}
+@media(min-width:1000px){.tiles{gap:clamp(10px,1.2vw,18px)}.tile{aspect-ratio:4/3;font-size:1.125rem}}
 .how-list{display:grid;gap:12px;margin-top:10px}
 .how-list li{position:relative;display:grid;grid-template-columns:minmax(0,40fr) minmax(0,60fr);background:var(--paper);border:1px solid var(--line-2);border-radius:18px;overflow:hidden}
 .how-list picture{position:relative;display:block;min-height:6rem}
 .how-list img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .how-list div{align-self:center;padding:12px 14px}
-.how-list h3{font:400 1.375rem/1.15 var(--serif);letter-spacing:-.012em}
+.how-list h3{font:400 1.3125rem/1.15 var(--serif);letter-spacing:-.012em}
 .how-list p{margin-top:5px;font-size:1rem;line-height:1.38;color:var(--soft);text-wrap:pretty}
 .how-list .num{position:absolute;z-index:1;left:10px;top:10px;display:grid;place-items:center;width:2rem;height:2rem;border-radius:50%;background:var(--green);color:var(--ivory);font:600 1rem/1 var(--sans);box-shadow:0 0 0 3px rgba(247,245,240,.9)}
 @media(min-width:700px){.how-list{grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,1.6vw,24px)}.how-list li{grid-template-columns:minmax(0,1fr);align-content:start}.how-list picture{aspect-ratio:3/2}.how-list div{padding:16px 20px 20px}.how-list h3{font-size:1.625rem}.how-list p{font-size:1.0625rem}}
@@ -566,7 +615,7 @@ html:not(.js) .ptog{display:none}
   .pcard dl div{padding:7px 0}
   .ftr{min-height:calc(100dvh - var(--hh) - 1px);display:flex;flex-direction:column;padding-block:0 6px}
   .forbiz{flex:1 1 5.5rem}
-  .ftr:has(.forbiz)>.shell{flex:none;padding-top:18px}
+  .ftr:has(.forbiz)>.shell{flex:none;padding-top:26px}
   .ftr-legal{margin-top:0}
   .ftr-base{margin-top:4px}
   .ftr-state{font-size:.9375rem;line-height:1.42;margin-top:8px}
@@ -577,7 +626,7 @@ html:not(.js) .ptog{display:none}
 @media(max-width:699px) and (max-height:689px){.pcard .ptable{display:none}}
 /* a very short phone: the name is in the header already, so the last picture carries the slogan alone */
 @media(max-width:699px) and (max-height:590px){.fm-word{display:none}.hero .fm-h{top:5%;left:38%;width:44%}}
-@media(max-width:699px){html.snap:not(:has(#start :is(textarea,[type=text],[type=email]):focus)){scroll-snap-type:y mandatory}}
+@media(max-width:699px){html.snap:not(.typing){scroll-snap-type:y mandatory}}
 /*@about*/
 /* mission and the two costs share the green band */
 .mission-grid{display:grid;gap:clamp(36px,6vw,88px);align-items:end}
@@ -621,17 +670,20 @@ html:not(.js) .ptog{display:none}
 @media(min-width:800px){.where-grid{grid-template-columns:1fr 1fr}}
 .two{display:grid;gap:clamp(20px,4vw,64px)}
 @media(min-width:900px){.two{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+@media(min-width:800px){.where-grid{margin-inline:auto}}
 .nm-grid .kicker{margin-bottom:8px}
 @media(max-width:899px){
   .sec,.name-sec,.mission{padding-block:36px}
   .ab-hero{padding-block:22px 18px}
   .ab-hero .display{margin-top:6px}
-  .facts{gap:12px 10px;margin-top:18px;padding-top:14px;justify-content:space-between}
+  .facts{margin-top:16px;padding-top:6px}
   .mission-grid{gap:22px}.mission-line{margin-top:8px}.mission .sides{gap:18px}.side{padding-top:14px}
   .nm-grid{gap:18px}.nm-p,.src{margin-top:12px}
   .rules{margin-top:12px}.rules li{padding:12px 0}
   .where-grid .btn{margin-top:14px}.where-grid p{margin-top:8px}
 }
+/* very large text */
+@media(max-width:699px){.facts dt,.facts dd{white-space:normal;min-width:0;overflow-wrap:anywhere}.facts dd{text-align:right}.tale-ctl{flex-wrap:wrap}.tale-ctl span{white-space:normal}.ab-grid{overflow-x:clip}}
 /*@pages*/
 /* step 3: two sample quotes, one picked, so the step has its picture */
 .qv{display:grid;gap:12px;width:min(100%,26rem);justify-self:end}
@@ -675,7 +727,7 @@ html:not(.js) .ptog{display:none}
 .jcard{width:min(100%,30rem);background:var(--paper);border-radius:18px;overflow:hidden;box-shadow:0 26px 44px -30px rgba(30,41,38,.45)}
 .jcard-h{display:flex;justify-content:space-between;gap:16px;background:var(--ink);color:var(--ivory);font-weight:600;padding:12px 20px}
 .jcard dl{padding:6px 20px}
-.jcard dl div{display:grid;grid-template-columns:7rem 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--line-2)}
+.jcard dl div{align-items:baseline;display:grid;grid-template-columns:7rem 1fr;gap:12px;padding:12px 0;border-bottom:1px solid var(--line-2)}
 .jcard dt{color:var(--soft)}
 .jcard dd{font-family:var(--serif);font-size:1.1875rem;line-height:1.3}
 .jcard-f{padding:12px 20px 16px;color:var(--soft)}
@@ -786,3 +838,10 @@ html:not(.js) .ptog{display:none}
 }
 /* on a phone step 2 shows what a business gets, not the same house a second time */
 @media(max-width:999px){.rw:nth-child(2) .rw-own{display:none}.rw:nth-child(2) .rw-v{justify-items:stretch}.rw:nth-child(2) .jcard{width:100%;margin:0}}
+.nlist{list-style:none;counter-reset:n}
+.nlist li{counter-increment:n;display:grid;grid-template-columns:2.4rem 1fr;align-items:baseline}
+.nlist li::before{content:counter(n);font:400 1.75rem/1 var(--serif);color:var(--green)}
+/* on a phone the page has just opened on a picture, so step 1 starts with what she said */
+@media(max-width:999px){.rw:nth-child(1) .rw-bg{display:none}.rw:nth-child(1) .rw-v .bub{margin:0;justify-self:start}.rw:nth-child(1) .rw-v{justify-items:start}}
+/* very large text */
+@media(max-width:699px){.see-grid,.two{grid-template-columns:minmax(0,1fr)}.see-grid>*,.rw>*,.two>*{min-width:0}.jcard dl div,.rw-v .jcard dl div{grid-template-columns:minmax(0,34fr) minmax(0,66fr)}.jcard dt,.jcard dd{min-width:0;overflow-wrap:anywhere}.jcard-h{flex-wrap:wrap}.see-grid .h2 em{max-width:100%}.lens.keep{table-layout:fixed;width:100%}.lens.keep th,.lens.keep td{font-size:min(1.0625rem,5.6vw);padding-inline:7px;overflow-wrap:break-word}.lens.keep tr>:first-child,.lens.keep tr>:last-child{width:32%}}

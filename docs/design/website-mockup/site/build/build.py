@@ -106,7 +106,7 @@ def page(name,lang,css):
             tag=tag[:-1]+f' {a}="{v}">'
         return tag
     s=re.sub(r'<[a-z0-9]+\b[^>]*\bdata-ta="([^"]+)"[^>]*>',attrs,s)
-    js_keys={k for k in c if re.match(r'(zip\.err|ask\.err|svc\.|wait\.err|mock|soon|st\.|sc\.|eg\.|fx\.|see\.|qn\.|film\.(?:pause|play|snd|mute)|calc\.say)',k)} if name=='index' else {'soon','calc.say','calc.saym','qn.'+re.search(r"lead:'(\w+)'",rd('boot.js')).group(1)}
+    js_keys={k for k in c if re.match(r'(zip\.err|ask\.err|ask\.pick|svc\.|wait\.err|mock|soon|st\.|sc\.|eg\.|fx\.|see\.|qn\.|film\.(?:pause|play|snd|mute)|calc\.say)',k)} if name=='index' else {'soon','calc.say','calc.saym','qn.'+re.search(r"lead:'(\w+)'",rd('boot.js')).group(1)}
     keep=used|js_keys|{title}
     # the page's own language is already in its HTML: only the words the scripts use travel twice (boot.js reads the rest back from the page)
     data={l:{k:v for k,v in COPY[l].items() if k in (js_keys|{title} if l==lang else keep)} for l in COPY}; data['_page']={'lang':lang,'title':title}

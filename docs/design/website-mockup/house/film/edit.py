@@ -22,7 +22,15 @@ def card(i,p,sel):
     im.save(p)
 def run(a): subprocess.run(['ffmpeg','-v','error','-y',*a],check=True)
 for i in range(3): card(i,f'film/cut/c{i}.png',False)
-card(0,'film/cut/sel.png',True)
+card(2,'film/cut/sel.png',True)
+for i in (0,1):  # once one is picked, the other two step back
+    q=Image.open(f'film/cut/c{i}.png'); q.putalpha(q.getchannel('A').point(lambda a:int(a*.5))); q.save(f'film/cut/d{i}.png')
+def say(t,p,x=790,y=520,h=108,fs=52,c='#235A47'):
+    im=Image.new('RGBA',(W,H),(0,0,0,0)); f=F(fs); w=int(ImageDraw.Draw(im).textlength(t,font=f))+76
+    s=Image.new('RGBA',(W,H),(0,0,0,0)); ImageDraw.Draw(s).rounded_rectangle((x,y+10,x+w,y+h+10),34,fill=(5,12,9,130)); im.alpha_composite(s.filter(ImageFilter.GaussianBlur(16)))
+    d=ImageDraw.Draw(im); d.rounded_rectangle((x,y,x+w,y+h),34,fill=c); d.polygon([(x+30,y+h-6),(x+84,y+h-6),(x+14,y+h+34)],fill=c); d.text((x+38,y+h/2),t,font=f,fill='#FBF8F1',anchor='lm'); im.save(p)
+say('The garage door won’t go up.','film/cut/say.png')
+for i in range(3): say('The water heater is leaking.',f'film/cut/nag{i}.png',940,130+i*142,96,46,'#59615D')
 parts=[]
 for k,s in enumerate(SHOTS):
     out=f'film/cut/{k:02d}.mp4'; L=s['len']; inp=['-ss',str(s['in']),'-t',str(L-s.get('hold',0)),'-i',f"film/clips/{s['clip']}.mp4"]
@@ -31,8 +39,11 @@ for k,s in enumerate(SHOTS):
         global n,cur,vf,inp
         inp+=['-loop','1','-t',str(L),'-i',png]; vf+=f";[{n}:v]format=rgba,fade=in:st={st}:d=0.35:alpha=1"+(f",fade=out:st={en}:d=0.3:alpha=1" if en else '')+f"[p{n}];[{cur}][p{n}]overlay=0:'{rise}*pow(max(0,1-(t-{st})/0.4),3)':eof_action=pass[v{n}]"; cur=f'v{n}'; n+=1
     if s.get('cards'):
-        for i,st in enumerate(s['cards']): add(f'film/cut/c{i}.png',st,None,40)
+        for i,st in enumerate(s['cards']): add(f'film/cut/c{i}.png',st,s['pick'] if i<2 else None,40)
+        for i in (0,1): add(f'film/cut/d{i}.png',s['pick'])
         add('film/cut/sel.png',s['pick'])
+    for i,st in enumerate(s.get('nag',[])): add(f'film/cut/nag{i}.png',st,3.6,24)
+    if s.get('say'): add('film/cut/say.png',s['say'][0],s['say'][1],30)
     if s.get('cap'): caption(s['cap'],f'film/cut/cap{k}.png'); add(f'film/cut/cap{k}.png',s.get('capin',.25),None if s.get('capkeep') else L-.35)
     for m,(t_,a_,b_) in enumerate(s.get('caps',[])): caption(t_,f'film/cut/cap{k}_{m}.png'); add(f'film/cut/cap{k}_{m}.png',a_,b_-.3)
     if s.get('logo'): add('film/cut/logo.png',s['logo'],None,16); add('film/cut/slogan.png',s['logo']+.7,None,10)
@@ -55,4 +66,4 @@ MUS=['-i','film/cut/all.mov','-i','film/score.mp3','-i','film/score2t.wav']
 r=subprocess.run(['ffmpeg','-hide_banner','-nostats',*MUS,'-filter_complex',af+',ebur128[a]','-map','[a]','-f','null','-'],capture_output=True,text=True).stderr
 I=float(re.findall(r'I:\s+(-?[\d.]+) LUFS',r)[-1]); print('loudness before',I)
 # one fixed gain, so the quiet start stays quieter than the happy half
-run([*MUS,'-filter_complex',af+f',volume={-16-I}dB,alimiter=limit=0.84:level=false[a]','-map','0:v','-map','[a]','-c:v','libx264','-crf','17','-preset','slow','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-ar','48000','-movflags','+faststart','film/Laftly film.mp4'])
+run([*MUS,'-filter_complex',af+f',volume={-16-I}dB,alimiter=limit=0.76:level=false[a]','-map','0:v','-map','[a]','-c:v','libx264','-crf','17','-preset','slow','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-ar','48000','-movflags','+faststart','film/Laftly film.mp4'])

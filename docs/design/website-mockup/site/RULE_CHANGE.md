@@ -126,3 +126,6 @@ fee only on a confirmed pick). About no longer says "Laftly LLC runs Laftly."; t
 and footer (WEB-008/WEB-021: lawyer to confirm that is enough). New lead line over the launch-offer terms: "Your first
 pick is free." (terms under it unchanged, FEE-010/WEB-005).
 Round 26 wording: business headline is now "See the job first. Pay only when a homeowner picks you and you confirm."
+
+## Round 46: business wording that now differs from the repo's fixed lines
+The email line, the reach line, the steps and the fee questions on the business page were rewritten for clarity (site/build/src/copy.py, keys bz.*). When the site is folded in, the matching fixed lines (WEB-024 and its neighbours) need the same words or a decision to keep the old ones.
