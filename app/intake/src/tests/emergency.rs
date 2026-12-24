@@ -193,8 +193,135 @@ fn td_int_01_no_false_matches() {
         "spark plugs and shock absorbers",
         "car alarms going off",
         "internet lines down",
+        "El quemador de la estufa no prende, revisen el cable",
+        "cambiar los quemadores y un interruptor",
+        "Install a sparkling new outlet",
+        "I want the switch plates sparkling clean",
+        "Cuanto tiempo toma arreglar el quemador?",
+        "¿Cuánto tiempo toma cambiar un foco quemado?",
+        "el foco está quemado, puedo tomar una foto",
+        "planta de tomate quemada por el sol",
+        "ya hemos tomado fotos del foco quemado",
+        "la alarma del carro está sonando",
+        "la alarma de mi coche no para, suena toda la noche",
+        "la alarma contra robo está sonando",
+        "la alarma del despertador suena",
+        "my car alarm keeps beeping",
+        "alarm clock beeping",
+        "la alarma del carro está pitando",
+        "non-smoking household, need a painter",
+        "Non smoking home, the switch plate is cracked",
+        "no smoking please, need a painter",
+        "replace the no-smoking sign by the outlet",
+        "I smoked a brisket and now the sink drain is clogged",
+        "smoked ribs grease clogged my drain",
+        "casa de no fumar, necesito pintor",
     ] {
         assert_eq!(check(words, false), Check::Clear, "{words}");
+    }
+}
+
+/// INT-002, D-7632 (L-1650): "no smoking" and smoked food hide no smoke said beside them, and a bare
+/// "smoked" or "smoking" is still smoke, in English and Spanish.
+#[test]
+fn td_int_01_no_smoking_and_smoked_food_hide_no_smoke() {
+    for (words, hazard) in [
+        ("the oven is smoking", Hazard::SmokeFire),
+        ("the dryer smoked and then quit", Hazard::SmokeFire),
+        ("my oven smoked up the kitchen", Hazard::SmokeFire),
+        ("the oven smoked the turkey", Hazard::SmokeFire),
+        (
+            "I smoked a brisket and the vent is smoking",
+            Hazard::SmokeFire,
+        ),
+        ("non-smoking house but I see smoke", Hazard::SmokeFire),
+        ("non smoking house, outlet is smoking", Hazard::Electrical),
+        ("No. Smoking outlet in the hall", Hazard::Electrical),
+        ("is it hot? no, smoking", Hazard::SmokeFire),
+        ("the outlet smoked", Hazard::Electrical),
+        ("casa de no fumar pero hay humo", Hazard::SmokeFire),
+        ("sale humo del horno", Hazard::SmokeFire),
+    ] {
+        assert_eq!(check(words, false), Check::Match(hazard), "{words}");
+    }
+}
+
+/// INT-002, INT-037, D-982, D-7632 (L-1654, L-1657): a car, burglar or security alarm said in either
+/// language hides no home alarm beside it, and one that senses carbon monoxide counts.
+#[test]
+fn td_int_01_a_car_or_security_alarm_hides_no_home_alarm() {
+    for words in [
+        "la alarma está sonando",
+        "la alarma de la casa está sonando",
+        "la alarma de la cocina suena, no es la alarma del carro",
+        "suena la alarma del garaje",
+        "la alarma de monóxido está sonando",
+        "suena la alarma de seguridad",
+        "las alarmas de seguridad están sonando",
+        "My security alarm says CO and is going off",
+        "the burglar alarm panel reads carbon and is going off",
+        "la alarma de seguridad de monóxido está sonando",
+        "la alarma de seguridad de CO está sonando",
+        "the security alarm says carbon monoxide and is going off",
+        "car alarm and CO alarm going off",
+        "el detector está sonando",
+    ] {
+        assert_eq!(
+            check(words, false),
+            Check::Match(Hazard::CoAlarm),
+            "{words}"
+        );
+    }
+    for words in [
+        "the smoke alarm beeps, not my car alarm",
+        "la alarma pita",
+        "la alarma de seguridad está pitando",
+        "My security alarm keeps beeping CO",
+        "My security alarm keeps beeping carbonmonoxide",
+        "My security alarm keeps beeping C.O.",
+        "My security alarm keeps beeping CO2",
+        "My security alarm keeps beeping C0",
+        "My security alarm keeps beeping carbo nmonoxide",
+        "la alarma del carro no, la alarma de humo está pitando",
+        "the security alarm for carbon monoxide is beeping",
+    ] {
+        assert_eq!(check(words, false), Check::BeepQuestion, "{words}");
+    }
+}
+
+/// INT-002, D-7632 (L-1653, L-1655): a burner, "sparkling new" and the verb "tomar" never hide a
+/// sparking, smoking or burning part said beside them, and a scorch mark still counts.
+#[test]
+fn td_int_01_words_near_an_electric_stem_hide_no_hazard() {
+    for words in [
+        "el quemador echa chispas por el cable",
+        "el quemador funciona pero el cable se quema",
+        "el enchufe tiene marcas de quemaduras",
+        "la toma echa chispas",
+        "las tomas están quemadas",
+        "la tomada echa chispas",
+        "el tomarcorriente echa chispas",
+        "la tomar corriente saca chispas",
+        "la tomar de corriente saca chispas",
+        "la tomar echa chispas",
+        "la toman echa chispas",
+        "las tomara estan quemadas",
+        "No Smoking outlet in the hall",
+        "el tomarcoriente echa chispas",
+        "el tomacorriente se está quemando",
+        "¿cuánto tiempo toma venir? la toma echa chispas",
+        "my outlet is sparkling",
+        "the outlet is sparkling white and hot",
+        "the outlet is sparkling water got in it",
+        "the new outlet sparks",
+        "sparkling new outlet is sparking",
+        "the outlet is sparkling. New smell too",
+    ] {
+        assert_eq!(
+            check(words, false),
+            Check::Match(Hazard::Electrical),
+            "{words}"
+        );
     }
 }
 
@@ -362,6 +489,47 @@ fn td_int_13_negated_answers_are_not_today() {
     assert_eq!(choice("not an emergency, regular"), Some(Choice::Regular));
     assert_eq!(choice("not an emergency"), None);
     assert_eq!(choice("emergency please"), Some(Choice::Emergency));
+}
+
+/// TD-INT-13 (INT-030, D-7632, L-1667): a "today" or "urgent" word with a negation on it in its own
+/// clause is not Today; a negation of something else leaves it Today.
+#[test]
+fn td_int_13_a_negation_near_urgent_is_read_in_its_clause() {
+    for words in [
+        "not very urgent",
+        "not super urgent",
+        "it's not all that urgent",
+        "nothing urgent",
+        "doesn't need to be today",
+        "it doesn't have to be today, not very urgent",
+        "I don't need it today",
+        "no es muy urgente",
+        "no es tan urgente",
+        "nada urgente",
+        "no tiene que ser hoy",
+        "not today, sure",
+    ] {
+        assert_eq!(urgency(words), None, "{words}");
+    }
+    assert_eq!(
+        urgency("not very urgent, in the next few days"),
+        Some(Urgency::FewDays)
+    );
+    for words in [
+        "very urgent",
+        "it's not just urgent, it's an emergency",
+        "no water, urgent",
+        "no hot water today",
+        "I can't wait, it's urgent",
+        "toilet does not flush, need it today",
+        "no, it's urgent",
+        "not sure what broke but it's urgent",
+        "no tengo agua, es urgente",
+        "no puedo esperar, hoy",
+        "es muy urgente",
+    ] {
+        assert_eq!(urgency(words), Some(Urgency::Today), "{words}");
+    }
 }
 
 /// TD-INT-10 (INT-025, D-128, D-419): the safe replies, and what does not count.

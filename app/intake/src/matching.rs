@@ -457,12 +457,33 @@ fn first_at(padded: &str, words: &[&str]) -> Option<usize> {
         .min()
 }
 
+/// Words right before "panel" that make it no electrical panel, so it names no licensed panel upgrade
+/// (CARD-001, D-105, L-1747, D-7632). "alarm panel" is an `alarm_systems` phrase already.
+const OTHER_PANELS: &[&str] = &["fence", "door", "solar"];
+
+/// The folded words, space-padded, with each [`OTHER_PANELS`] "panel" blanked; one in the next
+/// clause ("fix the door, panel is old") stays.
+fn without_other_panels(words: &str) -> String {
+    let all = reply_words::fold_words(words);
+    let mut out = String::from(" ");
+    for (i, word) in all
+        .iter()
+        .enumerate()
+        .filter(|(_, w)| *w != reply_words::CLAUSE)
+    {
+        let other = i > 0 && word == "panel" && OTHER_PANELS.contains(&all[i - 1].as_str());
+        out.push_str(if other { "     " } else { word });
+        out.push(' ');
+    }
+    out
+}
+
 /// Each rule's first whole-word match, longest phrase first and a near rule before a plain one of
 /// equal length: a matched phrase is blanked out, so a shorter phrase inside it ("heater" in
 /// "water heater") never matches there.
 pub(crate) fn rule_hits(words: &str) -> Vec<(usize, &'static Rule)> {
     let original = format!(" {} ", fold(words));
-    let mut working = original.clone();
+    let mut working = without_other_panels(words);
     let mut phrases: Vec<(&str, &'static Rule)> = rules()
         .flat_map(|r| r.words.iter().map(move |w| (*w, r)))
         .collect();
