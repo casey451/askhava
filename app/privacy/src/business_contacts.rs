@@ -702,7 +702,11 @@ mod tests {
         let long = format!("{}@example.com", "a".repeat(250));
         assert_eq!(bare_address(&long), Err(E::BadAddress));
         let phones = BusinessPurpose::ALL.into_iter().filter(|p| p.opens_phone());
-        let named = [BusinessPurpose::SignInCode, BusinessPurpose::BusinessText];
+        let named = [
+            BusinessPurpose::SignInCode,
+            BusinessPurpose::BusinessText,
+            BusinessPurpose::CallBack,
+        ];
         assert_eq!(phones.collect::<Vec<_>>(), named);
     }
 
