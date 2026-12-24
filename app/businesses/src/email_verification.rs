@@ -467,7 +467,34 @@ pub async fn request_change(
 pub async fn confirm(
     conn: &mut PgConnection,
     secret: &SecretString,
-    (business, mailbox): (Uuid, Uuid),
+    of: (Uuid, Uuid),
+    code: &str,
+    now: Timestamp,
+) -> Result<bool, EmailCheckError> {
+    take(conn, secret, (of, None), code, now).await
+}
+
+/// SEC-024, BIZ-040 (L-0183): as [`confirm`], but only for the notice change opened for `member`.
+/// An open check of any other person, or the sign-up email's, is as no open check at all: nothing
+/// is confirmed, no try is counted and `false` comes back.
+///
+/// # Errors
+/// As [`confirm`].
+pub async fn confirm_change_for(
+    conn: &mut PgConnection,
+    secret: &SecretString,
+    (business, member, mailbox): (Uuid, Uuid, Uuid),
+    code: &str,
+    now: Timestamp,
+) -> Result<bool, EmailCheckError> {
+    take(conn, secret, ((business, mailbox), Some(member)), code, now).await
+}
+
+/// [`confirm`] of the open check of `mailbox`, and with `only` just when it is that member's change.
+async fn take(
+    conn: &mut PgConnection,
+    secret: &SecretString,
+    ((business, mailbox), only): ((Uuid, Uuid), Option<Uuid>),
     code: &str,
     now: Timestamp,
 ) -> Result<bool, EmailCheckError> {
@@ -483,6 +510,9 @@ pub async fn confirm(
     let Some(row) = db(q.fetch_optional(&mut *tx).await)? else {
         return Ok(false);
     };
+    if only.is_some() && row.change_for != only {
+        return Ok(false);
+    }
     let sent = row.sent_at.to_jiff();
     let live = row.tries < CHECK_TRIES && now.duration_since(sent) <= CODE_LIFE;
     let want = code_of(secret, row.id, sent);

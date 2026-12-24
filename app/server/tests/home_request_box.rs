@@ -527,6 +527,16 @@ struct FlipCode {
 }
 
 impl CodeStep for FlipCode {
+    /// This fake counts no send.
+    async fn admit_send(
+        &self,
+        _: &mut sqlx::PgConnection,
+        _: Option<sqlx::types::Uuid>,
+        _: jiff::Timestamp,
+    ) -> Result<bool, laftly_intake::api::ChatError> {
+        Ok(true)
+    }
+
     async fn live_number(&self, db: &mut PgConnection) -> Result<Option<String>, ChatError> {
         homeowner_texting_number(db, fake_texting(self.launch), Timestamp::now())
             .await

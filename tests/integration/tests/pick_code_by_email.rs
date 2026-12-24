@@ -1,6 +1,7 @@
 //! T863; TD-PICK-13 and TD-PICK-76; D-5848, D-5997, D-050. Served pick routes,
 //! fake Verify, fixed clock, fake data only. T862 capture via existing read_inbound_for.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use axum::Router;
@@ -16,9 +17,13 @@ use laftly_intake::api::rules::{Inbound, Settings};
 use laftly_intake::api::{
     JobStart, Opened, TextIn, answer_opted_out_pick, begin_job, receive_text,
 };
+use laftly_integration::log_capture;
 use laftly_jobs::api::quote_token::issue;
 use laftly_jobs::api::{JobStatus, move_to, record_job_facts};
-use laftly_messaging::api::{RevokeChannel, SendingNumber, suppress};
+use laftly_messaging::api::{
+    RevokeChannel, SendingNumber, SpanishRecords, spanish_template_versions, suppress,
+    turn_spanish_on,
+};
 use laftly_ops::api::Actor;
 use laftly_picks::api::{OptedOutYes, record_terms_line};
 use laftly_portals::api::{
@@ -59,9 +64,10 @@ fn secret() -> SecretString {
     SecretString::from("test-only-id-secret-not-a-real-key-246".to_owned())
 }
 
-/// A Verify stand-in: counts sends and passes only [`CODE`].
+/// A Verify stand-in: counts sends and passes only [`CODE`]; while `down` every send fails.
 #[derive(Clone, Default)]
 struct FakeVerify {
+    down: Arc<AtomicBool>,
     sent: Arc<Mutex<Vec<(String, CodeChannel)>>>,
     checked: Arc<Mutex<Vec<String>>>,
 }
@@ -74,6 +80,9 @@ impl VerifyAdapter for FakeVerify {
         to: &str,
         channel: CodeChannel,
     ) -> Result<String, AdapterError> {
+        if self.down.load(Ordering::SeqCst) {
+            return Err(AdapterError::NotSent);
+        }
         self.sent
             .lock()
             .expect("lock")
@@ -190,9 +199,14 @@ async fn read(response: axum::response::Response) -> (StatusCode, String) {
 /// A homeowner texts in, gets a plumbing job in Quotes ready with `quotes` confirmed quotes and a
 /// quote-page token; returns the request, the job and the token.
 async fn ready(db: &mut PgConnection, quotes: u128) -> (Uuid, Uuid, String) {
+    ready_for(db, quotes, PHONE).await
+}
+
+/// [`ready`] for a homeowner whose phone is `phone`.
+async fn ready_for(db: &mut PgConnection, quotes: u128, phone: &str) -> (Uuid, Uuid, String) {
     let new = NewContact {
         name: None,
-        phone: Some(SecretString::from(PHONE.to_owned())),
+        phone: Some(SecretString::from(phone.to_owned())),
         email: None,
         address: None,
         onsite_contact: None,
@@ -723,4 +737,235 @@ async fn td_pick_13_capped_email_then_finish_never_says_our_text(pool: PgPool) {
     assert!(body.contains("the 6-digit code we sent you"), "{body}");
     assert_eq!(page.sends(), 0);
     assert!(page.verify.checked.lock().expect("lock").is_empty());
+}
+
+/// TXT-039: her request reads as Spanish and Spanish conversations are on, with a fake review of
+/// every Spanish template.
+async fn in_spanish(db: &mut PgConnection) {
+    let records = SpanishRecords {
+        reviewed_on: Some("2026-11-01".parse().expect("date")),
+        reviewer: "FAKE-REVIEWER-3237".to_owned(),
+        reviewed: spanish_template_versions().expect("versions"),
+        note_on: Some("2026-11-02".parse().expect("date")),
+        note_reference: "FAKE-CAMPAIGN-3237".to_owned(),
+        sample: "FAKE-SAMPLE-3237 Hola, recibimos su solicitud.".to_owned(),
+    };
+    turn_spanish_on(db, Uuid::from_u128(0x0a), &records, ts(DAY))
+        .await
+        .expect("spanish on");
+    sqlx::query("UPDATE intake.conversation SET language = 'es'")
+        .execute(db)
+        .await
+        .expect("spanish request");
+}
+
+/// L-3237, L-3238, L-3230, L-3231, L-3247 (TXT-039, PICK-013): on a Spanish request the texted
+/// code's page has its headings, line, code hint and new-code button in Spanish, and so do the
+/// daily-limit line and an error page; a code message names the button the page shows.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3237_the_texted_code_page_is_spanish(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (_, _, token) = ready(&mut db, 2).await;
+    in_spanish(&mut db).await;
+    let page = Page::new(&pool, token);
+    let shown = page.pick("2").await;
+    sent_to(&page, PHONE, CodeChannel::Sms);
+    let (_, wrong) = page.finish("2", "654321").await;
+    fill_ip_limit(&pool, &page).await;
+    let (_, capped) = page.post("/code", &[("quote", "2"), ("send", "new")]).await;
+    for body in [&shown, &wrong, &capped] {
+        for said in [
+            "<h1 lang=\"es\">Termine de elegir para la solicitud ",
+            "<p lang=\"es\">Usted eligió la cotización #2.</p>",
+            "id=\"new-code\" lang=\"es\">Enviar otro código</button>",
+        ] {
+            assert!(body.contains(said), "{said}: {body}");
+        }
+        for english in [
+            "<h1>Finish your pick for",
+            "You picked quote",
+            "Send a new code",
+        ] {
+            assert!(!body.contains(english), "{english}: {body}");
+        }
+    }
+    assert!(shown.contains(
+        "<p id=\"code-sent\" lang=\"es\" tabindex=\"-1\" autofocus>Le mandamos un código"
+    ));
+    assert!(shown.contains("<p id=\"code-hint\" lang=\"es\">Escriba o pegue el código de nuestro"));
+    assert!(wrong.contains("<h2 lang=\"es\">Corrija esto para terminar de elegir</h2>"));
+    assert!(capped.contains("Ya mandamos todos los códigos que podemos hoy."));
+    assert!(shown.contains("<title>Finish your pick for request "));
+    page.clock.advance(jiff::SignedDuration::from_mins(11));
+    let (_, expired) = page.finish("2", CODE).await;
+    let named = "Press &#34;<span lang=\"es\">Enviar otro código</span>&#34; to get another one.";
+    assert_eq!(expired.matches(named).count(), 2, "{expired}");
+}
+
+/// A11Y-004: on a Spanish request with no text to send, the call offer, its button, the message
+/// for an empty code and the help link are each marked Spanish.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a11y_004_the_call_path_marks_its_spanish(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (_, _, token) = ready(&mut db, 2).await;
+    in_spanish(&mut db).await;
+    let page = Page::with_gate(&pool, token, Some(ts(DAY)));
+    let call = [("quote", "2"), ("send", "call")];
+    let offer = page.pick("2").await;
+    assert!(offer.contains("value=\"call\" lang=\"es\">Llámenme con el código</button>"));
+    assert!(offer.contains("autofocus>Le podemos llamar para leerle el código.</p>"));
+    let (_, sent) = page.post("/code", &call).await;
+    assert!(sent.contains("lang=\"es\" tabindex=\"-1\" autofocus>Le llamamos con un código"));
+    let (_, empty) = page.finish("2", "").await;
+    let said = "<span lang=\"es\">Ingrese el código de 6 dígitos que escuchó.</span>";
+    assert_eq!(empty.matches(said).count(), 2, "{empty}");
+    page.verify.down.store(true, Ordering::SeqCst);
+    page.clock.advance(jiff::SignedDuration::from_mins(2));
+    let (_, down) = page.post("/code", &call).await;
+    assert!(
+        down.contains("/help\" lang=\"es\">Pida ayuda</a>"),
+        "{down}"
+    );
+}
+
+/// L-3236 (PICK-013, PICK-029): after 5 wrong codes on the call path, the line and the code
+/// message name the button that page shows, in English and Spanish.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3236_a_call_cooldown_names_the_call_button(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (_, _, token) = ready(&mut db, 2).await;
+    let page = Page::with_gate(&pool, token, Some(ts(DAY)));
+    page.pick("2").await;
+    let call = [("quote", "2"), ("send", "call")];
+    let (_, sent) = page.post("/code", &call).await;
+    assert!(sent.contains("We called your phone"), "{sent}");
+    for _ in 0..5 {
+        page.clock.advance(jiff::SignedDuration::from_secs(1));
+        page.finish("2", "654321").await;
+    }
+    let (_, body) = page.post("/code", &call).await;
+    assert!(
+        body.contains("After that, press &#34;Call me with a new code&#34;."),
+        "{body}"
+    );
+    assert!(!body.contains("Send a new code"), "{body}");
+    in_spanish(&mut db).await;
+    let (_, body) = page.post("/code", &call).await;
+    assert!(
+        body.contains("Después, toque &#34;Llámenme con otro código&#34;."),
+        "{body}"
+    );
+    assert!(!body.contains("Enviar otro código"), "{body}");
+}
+
+/// L-3228 (PICK-029, QH-003, D-6749): before Gate C a number that can't be texted (a fake one
+/// with an area code in no US time zone) gets the line that says so, and no code.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3228_before_gate_c_an_untextable_number_is_told_so(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (_, _, token) = ready_for(&mut db, 2, "+18765550151").await;
+    let page = Page::new(&pool, token);
+    let body = page.pick("2").await;
+    assert!(
+        body.contains("can&#39;t text your phone right now"),
+        "{body}"
+    );
+    assert!(!body.contains("can&#39;t send your code here"), "{body}");
+    assert!(!body.contains("name=\"code\""), "no form: {body}");
+    assert_eq!(page.sends(), 0);
+}
+
+/// L-3239 (PICK-055, PICK-029): when her conversation address can't be read, no page claims an
+/// email was tried; the failure is a bare 500, logged once with no value.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3239_an_unread_address_is_never_a_failed_email(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (_, _, token) = ready(&mut db, 2).await;
+    let page = Page::with_gate(&pool, token, Some(ts(DAY)));
+    sqlx::query("ALTER TABLE privacy.conversation_email RENAME TO conversation_email_away")
+        .execute(&mut *db)
+        .await
+        .expect("away");
+    let logs = log_capture::start_skipping("sqlx");
+    let pick = [("quote", "2"), ("share", "yes")];
+    let (status, body) = page.post("/pick", &pick).await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{body}");
+    assert!(!body.contains("email the code"), "{body}");
+    let all = logs.all();
+    assert_eq!(all.matches("conversation address").count(), 1, "{all}");
+    assert!(!all.contains("5550151"), "{all}");
+    assert_eq!(page.sends(), 0);
+}
+
+/// D-7646 (PICK-055, PRIV-016): a code send that fails, by email or by the tapped call, is logged
+/// once, with no phone, address or code in any line; the page still says what happened.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_failed_code_send_is_logged_once_with_no_value(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (her, _, token) = ready(&mut db, 2).await;
+    let page = Page::with_gate(&pool, token, Some(ts(DAY)));
+    page.verify.down.store(true, Ordering::SeqCst);
+    for (send, said) in [
+        ("call", "can&#39;t place the call"),
+        ("new", "email the code"),
+    ] {
+        if send == "new" {
+            capture(&mut db, her, EMAIL).await;
+        }
+        let logs = log_capture::start_skipping("sqlx");
+        let (_, body) = page.post("/code", &[("quote", "2"), ("send", send)]).await;
+        assert!(body.contains(said), "{body}");
+        let all = logs.all();
+        assert_eq!(all.matches("code send").count(), 1, "{send}: {all}");
+        for value in ["5550151", EMAIL, CODE] {
+            assert!(!all.contains(value), "{send}: {all}");
+        }
+    }
+}
+
+/// L-3234 (PICK-029, PICK-013): the last code's channel only words the page, so when it can't be
+/// read an empty code still gets its message, in words that name no channel, never a bare 500.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3234_an_unread_channel_never_fails_the_page(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (_, _, token) = ready(&mut db, 2).await;
+    let page = Page::new(&pool, token);
+    page.pick("2").await;
+    sqlx::query("ALTER TABLE picks.code_attempt RENAME TO code_attempt_away")
+        .execute(&mut *db)
+        .await
+        .expect("away");
+    let logs = log_capture::start_skipping("sqlx");
+    let (status, body) = page.finish("2", "").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(body.contains("Error: Enter the 6-digit code."), "{body}");
+    assert!(body.contains("the 6-digit code we sent you"), "{body}");
+    assert_eq!(logs.all().matches("code channel").count(), 1);
+}
+
+/// L-3233, L-3235 (PICK-013): a new-code press reads her language once, and a Finish with a right
+/// code never reads the code's channel for words it does not show; a wrong one still names it.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3233_a_code_press_repeats_no_read(pool: PgPool) {
+    const CHANNEL: &str = "SELECT id, sent_at, tries, last_try_at, channel";
+    let mut db = pool.acquire().await.expect("db");
+    let (_, _, token) = ready(&mut db, 2).await;
+    let page = Page::new(&pool, token);
+    page.pick("2").await;
+    page.clock.advance(jiff::SignedDuration::from_mins(2));
+    let logs = log_capture::start();
+    let (_, body) = page.post("/code", &[("quote", "2"), ("send", "new")]).await;
+    assert!(body.contains("We texted a 6-digit code"), "{body}");
+    assert_eq!(
+        logs.all().matches("FROM messaging.spanish_switch").count(),
+        1
+    );
+    let logs = log_capture::start();
+    let (_, body) = page.finish("2", "654321").await;
+    assert!(body.contains("code from our text"), "{body}");
+    let wrong = logs.all().matches(CHANNEL).count();
+    let logs = log_capture::start();
+    let (_, body) = page.finish("2", CODE).await;
+    assert!(body.contains(DONE), "{body}");
+    assert_eq!(logs.all().matches(CHANNEL).count() + 1, wrong);
 }

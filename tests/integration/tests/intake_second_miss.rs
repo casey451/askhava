@@ -609,6 +609,16 @@ fn td_int_11_house_number_is_ascii_digits_followed_by_street() {
 /// Fake Verify for a real web-opened conversation, not a fabricated SMS consent row.
 struct WebVerify;
 impl laftly_intake::api::CodeStep for WebVerify {
+    /// This fake counts no send.
+    async fn admit_send(
+        &self,
+        _: &mut sqlx::PgConnection,
+        _: Option<sqlx::types::Uuid>,
+        _: jiff::Timestamp,
+    ) -> Result<bool, laftly_intake::api::ChatError> {
+        Ok(true)
+    }
+
     /// A fake send.
     async fn send(&self, _: &SecretString, _: &str) -> Result<(), laftly_intake::api::ChatError> {
         Ok(())

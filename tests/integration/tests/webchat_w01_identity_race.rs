@@ -26,6 +26,16 @@ struct Verify {
     fail_check: bool,
 }
 impl CodeStep for Verify {
+    /// This fake counts no send.
+    async fn admit_send(
+        &self,
+        _: &mut sqlx::PgConnection,
+        _: Option<sqlx::types::Uuid>,
+        _: jiff::Timestamp,
+    ) -> Result<bool, laftly_intake::api::ChatError> {
+        Ok(true)
+    }
+
     /// Record a send, optionally failing definitively.
     async fn send(&self, _: &SecretString, _: &str) -> Result<(), ChatError> {
         self.sends.fetch_add(1, Ordering::SeqCst);
@@ -142,6 +152,16 @@ struct Gate {
     checks: AtomicUsize,
 }
 impl CodeStep for Gate {
+    /// This fake counts no send.
+    async fn admit_send(
+        &self,
+        _: &mut sqlx::PgConnection,
+        _: Option<sqlx::types::Uuid>,
+        _: jiff::Timestamp,
+    ) -> Result<bool, laftly_intake::api::ChatError> {
+        Ok(true)
+    }
+
     /// No external sends.
     async fn send(&self, _: &SecretString, _: &str) -> Result<(), ChatError> {
         Ok(())

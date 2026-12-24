@@ -84,7 +84,7 @@ function expected(template: string): RegExp {
     ...(template === "coverage_count_many" ? { count: "2" } : {}) });
 }
 
-/** Her Spanish vectors for T222's locale-neutral steps; the quote and pick pages are English apart from the Terms line and the code page's call words (pick_flow.rs:139-147, pick_code.html). */
+/** Her Spanish vectors for T222's locale-neutral steps; the quote and pick pages are English apart from the Terms line and the code page's headings, status lines, code hint and code buttons (D-7646, pick_code.html). */
 const SPANISH: Locale = { ...ENGLISH,
   consent: registry("consent"), noConfirmation: /(?:responda|envíe)\s+(?:S[IÍ]|ACEPTO|CONFIRMO)(?![\p{L}\p{N}_])/iu,
   zipQuestion: fixed(`${SHORT}: ${LOCAL.zip_question ?? ""}`, {}),
@@ -94,7 +94,7 @@ const SPANISH: Locale = { ...ENGLISH,
   details: "Nada más", photoAsk: expected("photo_ask"), photoCheck: expected("photo_check"), photoYes: "SI",
   nameAddress: registry("name_address"), card: expected("card_link"), send: "ENVIAR", cardsOut: expected("request_out"),
   free: /Es gratis para usted\./, list: /Responda LISTA/, done: "LISTO", checkIn: expected("check_in_day3"), feedback: expected("feedback_request"),
-  terms: /^Al elegir, usted acepta los Términos$/, callInstead: "Llámenme con el código", called: "Te llamamos con un código de 6 dígitos",
+  terms: /^Al elegir, usted acepta los Términos$/, finishHeading: /^Termine de elegir para la solicitud \d+$/, callInstead: "Llámenme con el código", called: "Le llamamos con un código de 6 dígitos",
 };
 
 /** Open the served owner switch after a real fresh factor. */

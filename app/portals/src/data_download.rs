@@ -610,7 +610,7 @@ const MASKED: &str = "[removed]";
 pub(crate) fn mask_contact_details(words: &str) -> String {
     let (mut out, mut run) = (String::new(), String::new());
     for ch in words.chars() {
-        if is_run_digit(ch) || joins_run(ch) {
+        if digits_in(ch) > 0 || joins_run(ch) {
             run.push(ch);
         } else {
             flush_run(&mut out, &mut run);
@@ -693,21 +693,19 @@ fn sentences(word: &str) -> Vec<String> {
     out
 }
 
-/// Where a host ends or a scheme, label or wrapper sits around one (D-3266).
-const HOST_CUTS: &[char] = &[
-    ':', '/', '?', '#', '\'', '"', '(', ')', '<', '>', '[', ']', '\u{2018}', '\u{2019}',
-    '\u{201c}', '\u{201d}',
-];
-
-/// PRIV-031, D-3265, D-3266: some piece of the word, cut at a scheme, port, path, query, fragment,
-/// apostrophe or wrapping bracket or quote, is two or more dot-separated labels of letters, digits
-/// or dashes (any script) whose last is 2 to 24 letters of any script or a punycode label
-/// (`core`'s `is_top_label`, D-7425); "3.5", "$1,250.00", "Dr.", "e.g." and "p.m." are not.
+/// PRIV-031, D-3265, D-3266: some piece of the word, cut at every character a host name can't hold
+/// (a scheme, port, path, comma, bracket, quote or any other mark) and at an ellipsis (L-0264), is
+/// two or more dot-separated labels of letters, digits or dashes (any script) whose last is 2 to 24
+/// letters of any script or a punycode label (`core`'s `is_top_label`, D-7425); "3.5",
+/// "$1,250.00", "Dr.", "e.g." and "p.m." are not.
 fn is_domain(word: &str) -> bool {
-    word.split(HOST_CUTS).any(is_host)
+    word.split(|c: char| !(c.is_alphanumeric() || c == '-' || c == '.'))
+        .flat_map(|piece| piece.split(".."))
+        .any(is_host)
 }
 
-/// Whether `piece`, without wrapping punctuation, is a host name of two or more labels.
+/// Whether `piece`, without wrapping punctuation, is a host name of two or more labels, also with
+/// words joined after it by a dash of any kind, each of which `unify_text` reads as `-` (L-0264).
 fn is_host(piece: &str) -> bool {
     let host = piece.trim_matches(|c: char| !c.is_alphanumeric());
     let labels: Vec<&str> = host.split('.').collect();
@@ -716,7 +714,10 @@ fn is_host(piece: &str) -> bool {
         && labels
             .iter()
             .all(|l| !l.is_empty() && l.chars().all(|c| c.is_alphanumeric() || c == '-'))
-        && laftly_core::api::is_top_label(last)
+        && [Some(last), last.split('-').next()]
+            .into_iter()
+            .flatten()
+            .any(laftly_core::api::is_top_label)
 }
 
 /// The punctuation that continues a digit run (D-3592); `,`, `:`, `$` and every other character
@@ -731,15 +732,24 @@ fn joins_run(ch: char) -> bool {
     RUN_SEPARATORS.contains(&ch) || ch.is_whitespace() || dash(ch) || invisible(ch)
 }
 
-/// PRIV-031, D-3592, D-7425: a decimal digit of any script, fullwidth included (`core`'s
-/// `ascii_digit`).
-fn is_run_digit(ch: char) -> bool {
-    laftly_core::api::ascii_digit(ch).is_some()
+/// PRIV-031, D-3592, D-7425: the decimal digits `ch` stands for as `core`'s `unify_text` reads it:
+/// one for a digit of any script, fullwidth, circled or superscript, two for a circled ten and so
+/// on (L-3216), none for anything else, a fraction or a Han numeral included.
+fn digits_in(ch: char) -> usize {
+    if ch.is_ascii() || ch.is_alphabetic() {
+        return usize::from(ch.is_ascii_digit());
+    }
+    let read = laftly_core::api::unify_text(ch.encode_utf8(&mut [0; 4]));
+    if read.bytes().all(|b| b.is_ascii_digit()) {
+        read.len()
+    } else {
+        0
+    }
 }
 
 /// PRIV-031: writes `run` to `out`, masked when it holds 7 or more digits, its outer whitespace kept.
 fn flush_run(out: &mut String, run: &mut String) {
-    if run.chars().filter(|&c| is_run_digit(c)).count() >= 7 {
+    if run.chars().map(digits_in).sum::<usize>() >= 7 {
         let lead = run.len() - run.trim_start().len();
         let tail = run.trim_end().len();
         out.push_str(&run[..lead]);

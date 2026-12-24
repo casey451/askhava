@@ -9,7 +9,7 @@
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
 use axum::Router;
@@ -31,6 +31,7 @@ use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tokio::task::JoinSet;
 use tower::ServiceExt;
+use tracing_subscriber::layer::SubscriberExt;
 
 const HOST: &str = "laftly.test";
 const CODE: &str = "246810";
@@ -390,10 +391,55 @@ async fn td_sec_38_new_device_sign_in_then_five_links_all_send(pool: PgPool) {
     );
 }
 
-/// TD-SEC-38 (D-1777, D-1837, SEC-048): 20 simultaneous checks on a link with one try left reach
-/// Verify once; each wrong check is one `auth_failed` event; the link has then stopped working.
+/// The reasons logged with a refused link, by thread: one subscriber for the whole binary, so a
+/// callsite another test reaches first is never cached as off; each test reads its own thread's.
+#[derive(Clone, Default)]
+struct Reasons(Arc<Mutex<Vec<(std::thread::ThreadId, String)>>>);
+
+impl Reasons {
+    /// Installed on first use.
+    fn captured() -> Self {
+        static ONE: OnceLock<Reasons> = OnceLock::new();
+        ONE.get_or_init(|| {
+            let reasons = Reasons::default();
+            let layered = tracing_subscriber::registry().with(reasons.clone());
+            tracing::subscriber::set_global_default(layered).expect("one global subscriber");
+            reasons
+        })
+        .clone()
+    }
+
+    /// How many links this test saw refused for `reason`.
+    fn count(&self, reason: &str) -> i64 {
+        let me = std::thread::current().id();
+        let all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let ours = all.iter().filter(|(t, r)| *t == me && r == reason).count();
+        i64::try_from(ours).expect("small")
+    }
+}
+
+impl tracing::field::Visit for Reasons {
+    fn record_str(&mut self, field: &tracing::field::Field, value: &str) {
+        if field.name() == "reason" {
+            let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            all.push((std::thread::current().id(), value.to_owned()));
+        }
+    }
+    fn record_debug(&mut self, _: &tracing::field::Field, _: &dyn std::fmt::Debug) {}
+}
+
+impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for Reasons {
+    fn on_event(&self, event: &tracing::Event<'_>, _: tracing_subscriber::layer::Context<'_, S>) {
+        event.record(&mut self.clone());
+    }
+}
+
+/// TD-SEC-38 (D-1777, D-1837, D-7646, SEC-004, SEC-048): 20 simultaneous checks on a link with one
+/// try left reach Verify once; each wrong check is one `auth_failed` event with the reason "wrong
+/// code", never more than the 5 tries; the link has then stopped working.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_38_twenty_checks_with_one_try_left_reach_verify_once(pool: PgPool) {
+    let reasons = Reasons::captured();
     let w = world(&pool, 8).await;
     let link = link_for(&w, "owner@x.example").await;
     let mut phone = Browser::default();
@@ -414,16 +460,58 @@ async fn td_sec_38_twenty_checks_with_one_try_left_reach_verify_once(pool: PgPoo
     );
     let tries = count(&pool, "SELECT count(*) FROM portals.code_try").await;
     assert_eq!(tries, CODE_TRIES);
+    assert_eq!(
+        reasons.count("wrong code"),
+        CODE_TRIES,
+        "one event per wrong check"
+    );
     let events = "SELECT count(*) FROM portals.security_event \
                   WHERE kind = 'auth_failed' AND actor_ref IS NOT NULL";
     assert_eq!(
         count(&pool, events).await,
-        CODE_TRIES,
-        "one event per wrong check"
+        CODE_TRIES + reasons.count("tries used up"),
+        "every other event that names the link says its tries were spent"
     );
     let late = phone.press(&w.app, &link, &link, RIGHT).await;
     assert!(late.contains("This sign-in link has stopped working"));
     assert_eq!(w.fake.checks.load(Ordering::SeqCst), 5);
+}
+
+/// L-0702 (SEC-048, D-1777, D-7646): once a link's tries are used up, the next press is refused with
+/// one more `auth_failed` event naming that link's row ID, with the reason "tries used up"; it
+/// is no sixth try. An unknown link is named by nothing and gets no reason.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l0702_a_used_up_link_is_named_in_its_refusal(pool: PgPool) {
+    let reasons = Reasons::captured();
+    let w = world(&pool, 4).await;
+    let link = link_for(&w, "owner@x.example").await;
+    let id: Uuid = sqlx::query_scalar("SELECT id FROM portals.login_link")
+        .fetch_one(&pool)
+        .await
+        .expect("the link");
+    let mut phone = Browser::default();
+    phone.press(&w.app, &link, &link, "").await;
+    for _ in 0..CODE_TRIES {
+        phone.press(&w.app, &link, &link, WRONG).await;
+    }
+    assert_eq!(reasons.count("tries used up"), 0);
+    let refused = phone.press(&w.app, &link, &link, RIGHT).await;
+    assert!(refused.contains("This sign-in link has stopped working"));
+    let unknown = format!("/b/sign-in/{}", "0".repeat(64));
+    phone.press(&w.app, &link, &unknown, RIGHT).await;
+    let told = (reasons.count("wrong code"), reasons.count("tries used up"));
+    assert_eq!(told, (CODE_TRIES, 1));
+    let tries = count(&pool, "SELECT count(*) FROM portals.code_try").await;
+    assert_eq!(tries, CODE_TRIES, "no sixth try");
+    let named: Vec<Option<Uuid>> = sqlx::query_scalar(
+        "SELECT actor_ref FROM portals.security_event WHERE kind = 'auth_failed' ORDER BY at, id",
+    )
+    .fetch_all(&pool)
+    .await
+    .expect("events");
+    let ours = named.iter().filter(|n| **n == Some(id)).count();
+    let tries = usize::try_from(CODE_TRIES).expect("small");
+    assert_eq!((ours, named.len()), (tries + 1, tries + 2), "{named:?}");
 }
 
 /// TD-SEC-38 (D-1837): a Verify failure, a timeout and a crash between reservation and check each
