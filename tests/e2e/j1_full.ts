@@ -949,15 +949,28 @@ async function sentinelPreRelease(j: Journey, b: Candidate, p: Page): Promise<vo
 /**
  * The messages after the press: her masked-call text, the picked business's receipt and release
  * notice, the other quoter's PICK-026 notice, and day three's license-change email to every
- * business `seedHvac` made active (the fourth is paused).
+ * business `seedHvac` made active (the fourth is paused); then `sentinelLate`'s three.
  */
 function sentinelClosing(j: Journey, inventory: Inventory): void {
-  inventory.homeowner(0, j.contact, j.job, [{ surface: "sms", template: "whos_calling", subjects: [j.job, j.pick] }]);
+  inventory.homeowner(0, j.contact, j.job, [{ surface: "sms", template: "whos_calling", subjects: [j.job, j.pick] }, ...textsAbout(j.job, ["feedback_request"])]);
   for (const [i, c] of j.businesses.entries()) {
-    const picked = c.id === j.selected?.id ? [mailTo("charge_receipt", [j.pick]), mailTo("release_notice", [c.id, j.pick])] : [];
-    const lost = i === 0 ? [mailTo("pick_lost", [c.id, j.job])] : [];
+    const picked = c.id === j.selected?.id ? [mailTo("charge_receipt", [j.pick]), mailTo("release_notice", [c.id, j.pick]), mailTo("unreachable_no_talked", [c.id, j.job, j.pick])] : [];
+    const lost = i === 0 ? [mailTo("pick_lost", [c.id, j.job]), mailTo("job_no_longer_active", [c.id, j.job])] : [];
     inventory.business(c.id, j.job, [...picked, ...lost, ...(i === 3 ? [] : [mailTo("business_license_change", [c.id])])]);
   }
+}
+/**
+ * D-7632: three messages still queued when `closingChecks` ends, so the closing checkpoint passed only if it beat the
+ * senders: her feedback request after DONE (JOB-017), the picked business's 96-hour refund decision, no refund since a
+ * person answered (FEE-022), and the other quoter's "no longer active" (PICK-026). Moves the app clock a minute a try until all are sent.
+ */
+async function sentinelLate(j: Journey): Promise<void> {
+  await expect.poll(async () => {
+    await j.control.advanceClock(60);
+    return psql(`SELECT string_agg(template_id || ':' || status, ',' ORDER BY template_id) FROM (
+      SELECT template_id, status, subject_ids FROM messaging.outbox UNION ALL SELECT template_id, status, subject_ids FROM messaging.email_outbox) m
+      WHERE template_id IN ('feedback_request', 'job_no_longer_active', 'unreachable_no_talked') AND '${j.job}'::uuid = ANY(subject_ids)`);
+  }, { timeout: 90_000, intervals: [1_000] }).toBe("feedback_request:sent,job_no_longer_active:sent,unreachable_no_talked:sent");
 }
 /** The J1 spec's steps for the sentinel fixture, then the closing checkpoint after its closing checks. */
 export async function runSentinelJourney(options: JourneyOptions): Promise<void> {
@@ -980,6 +993,7 @@ export async function runSentinelJourney(options: JourneyOptions): Promise<void>
     sentinelClosing(j, inventory);
     // D-7125: the ROC run's license-change emails name no job; let that due work finish first.
     await dueDone(j.control, "kind IN ('businesses.license_change','licensing.daily_lists')");
+    await sentinelLate(j);
     await inventory.checkpoint("closing");
   } finally {
     sentinels.delete(j);

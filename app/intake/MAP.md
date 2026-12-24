@@ -23,6 +23,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/design.rs`: Design categories: the look pictures, the project file and the concept image's rounds.
 - `src/emergency.rs`: The 911-list stem matcher: its word lists, the address screen and the match.
 - `src/emergency/answers.rs`: Reads her answers in the emergency flow: SAFE, how soon, emergency or regular, and the beep.
+- `src/emergency/folded.rs`: A message folded for the 911-list matcher, and the word, stem and phrase tests over it.
 - `src/emergency/safety_call.rs`: Decides whether a message may trigger the safety voice call, and queues it.
 - `src/emergency_count.rs`: The INT-033 night count and the texts that offer the emergency-or-regular choice.
 - `src/flag_inputs.rs`: The repeat-requester flag's input, read-only.
