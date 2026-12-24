@@ -38,6 +38,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/rules.rs`: Who receives a job card.
 - `src/scorecard_inputs.rs`: The pilot scorecard's quote inputs and PICK-052's returned-note record, read-only apart from [`record_note_returned`].
 - `src/service.rs`: Choosing and recording a job's card recipients.
+- `src/split_domain.rs`: Whether a piece of a quote's text completes a domain split by white space.
 - `src/update_texts.rs`: The TXT-040 check on the homeowner's update texts after intake.
 - `src/withdrawn_quotes.rs`: The withdrawn quotes still held on a homeowner's jobs, for her "Download my data" file.
-- `src/tests/`: in-crate tests (13 files).
+- `src/tests/`: in-crate tests (14 files).
