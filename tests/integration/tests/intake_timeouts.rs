@@ -11,8 +11,8 @@ use laftly_core::api::Claimed;
 use laftly_intake::api::rules::{Inbound, Settings};
 use laftly_intake::api::{
     CALL_BACK_ALERT, CALL_BACK_DAYS, CALL_BACK_URGENT_ALERT, CLOSED_TEMPLATE, JobStart,
-    NO_REPLY_KIND, NoReply, Opened, REMINDER_TEMPLATE, TextIn, Wait, answer_list, begin_job,
-    conversation, hear, no_reply_step, queue_call_back, receive_text,
+    NO_REPLY_KIND, NoReply, Opened, REMINDER_TEMPLATE, SAFE_REMINDER_TEMPLATE, TextIn, Wait,
+    answer_list, begin_job, conversation, hear, no_reply_step, queue_call_back, receive_text,
 };
 use laftly_jobs::api::{JobStatus, TIMER_KIND, current, move_to, run_timer};
 use laftly_licensing::api::LicenseKind;
@@ -179,6 +179,37 @@ async fn no_hold_and_no_retry(db: &mut Db, contact: u128) {
             "{kind}"
         );
     }
+}
+
+/// TD-INT-69 (INT-019, INT-025, D-7635): while a 911 text's hold waits, the job's one reminder says to
+/// reply SAFE, not to answer the last question.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_69_the_reminder_in_a_hold_names_safe(mut db: Db) {
+    let from = az("02T10:00:00");
+    let (id, job) = request(&mut db, 0x8069, from).await;
+    let gas = text(0x8069, "now I smell gas", az("02T10:05:00"));
+    receive_text(&mut db, &secret(), &gas, Settings::default())
+        .await
+        .expect("hazard");
+    let remind = wait(id, job, NoReply::Remind, from);
+    for _ in 0..2 {
+        let sent = no_reply_step(&mut db, &secret(), &remind, az("03T10:00:00")).await;
+        let sent = sent.expect("remind").expect("the reminder");
+        assert_eq!(sent.template, SAFE_REMINDER_TEMPLATE);
+        assert_eq!(
+            body(&mut db, sent.outbox_id).await,
+            "Laftly: Your request is waiting. Reply SAFE when everyone is safe."
+        );
+    }
+    let sent: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM messaging.outbox WHERE recipient_id = $1 AND template_id = ANY($2)",
+    )
+    .bind(Uuid::from_u128(0x8069))
+    .bind(vec![SAFE_REMINDER_TEMPLATE, REMINDER_TEMPLATE])
+    .fetch_one(&mut *db)
+    .await
+    .expect("count");
+    assert_eq!(sent, 1, "one reminder");
 }
 
 /// TD-INT-08 (INT-019, QH-001, QH-008): quiet hours are checked again when a step runs, so a

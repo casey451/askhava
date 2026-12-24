@@ -64,7 +64,7 @@
 //! count), never `begin_job` (which refuses a one-word reply) or `routing::split_request`, answer
 //! no step and get the open question again ([`ask_open_again`]); an ALSO's coverage line goes
 //! through `routing::tell_coverage` at once when step 5 is done, else right after the first job's.
-//! Any other ALSO or SPLIT goes on as any other reply; nothing is sent during a SAFE hold.
+//! Any other ALSO or SPLIT goes on as any other reply; no step sends during a SAFE hold (`safe_again` does).
 //!
 //! Step 12 (T673, D-4360, D-4880, D-5039): `replies::answer_name_address` calls
 //! [`show_card_step`] once her name and address are stored. It builds the card from her kept words

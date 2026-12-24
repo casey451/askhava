@@ -289,6 +289,22 @@ async fn td_int_56_two_word_before_zip_reminder_and_close_once(pool: PgPool) {
     assert_close_audit(&mut db, req).await;
     assert_eq!(count(&mut db, LINKS, req).await, 0);
 }
+/// TD-INT-69 (INT-019, INT-025, D-7635): a request with no job whose 911 text waits for SAFE is
+/// reminded of that, not of her last question.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_69_a_request_in_a_hold_is_reminded_of_safe(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let from = az("2026-11-02T10:00:00-07:00");
+    let (her, req) = open(&mut db, "I smell something like rotten eggs", from).await;
+    let remind_at = from + SignedDuration::from_hours(24);
+    let remind = due(&mut db, req, "remind", remind_at).await;
+    run_task(&pool, remind, remind_at).await;
+    assert!(bodies(&mut db, her, REMIND).await.is_empty());
+    assert_eq!(
+        bodies(&mut db, her, "safe_reminder").await,
+        ["Laftly: Your request is waiting. Reply SAFE when everyone is safe."]
+    );
+}
 /// A no-trade request after its ZIP has a new wait from the heard ZIP, not the opening instant.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_56_no_trade_after_zip_restarts_wait(pool: PgPool) {

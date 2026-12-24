@@ -26,7 +26,8 @@ use laftly_intake::api::rules::{
 };
 use laftly_intake::api::{
     BEEP_TEMPLATE, COUNT_MANY_TEMPLATE, Handled, NOT_COVERED_TEMPLATE, RawReply, Reply,
-    TRADE_ASK_TEMPLATE, TextIn, ZIP_AGAIN_TEMPLATE, ZIP_QUESTION_TEMPLATE, receive_raw_reply,
+    SAFE_AGAIN_TEMPLATE, TRADE_ASK_TEMPLATE, TextIn, ZIP_AGAIN_TEMPLATE, ZIP_QUESTION_TEMPLATE,
+    receive_raw_reply,
 };
 use laftly_integration::set_app_role;
 use laftly_licensing::api::import_city_list;
@@ -259,13 +260,14 @@ async fn td_int_52_first_texts_that_get_no_zip_question(mut db: Db) {
 }
 
 /// TD-INT-52 (INT-005, INT-025, INT-049): on a 911-list first text a ZIP before SAFE answers
-/// nothing (no text, no property), and SAFE then gets the ZIP question.
+/// nothing (no property) and only gets the text that asks for SAFE again (D-7635), and SAFE then gets
+/// the ZIP question.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_52_a_zip_before_safe_answers_nothing(mut db: Db) {
     setup(&mut db).await;
     sent(&mut db, 0x0555_0204, "I smell gas in the kitchen", 0).await;
     let early = sent(&mut db, 0x0555_0204, HOME_ZIP, 1).await;
-    assert!(early.is_empty(), "{early:?}");
+    assert_eq!(early, [SAFE_AGAIN_TEMPLATE]);
     let id = request(&mut db, 0x0555_0204).await;
     assert_eq!(count(&mut db, PROPERTIES, id).await, 0, "no ZIP stored");
     assert_eq!(count(&mut db, ZIP_ROWS, id).await, 0, "not asked yet");
