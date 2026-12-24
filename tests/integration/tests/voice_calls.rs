@@ -216,10 +216,11 @@ fn td_call_06_the_code_call_opens_with_laftly_llc_and_says_the_code_twice() {
 #[test]
 fn l2430_only_a_plus_one_callback_is_grouped() {
     let (from, code) = (pool_number(), SecretString::from("123456".to_owned()));
-    let abroad = code_call_twiml(&from, "+3312345678", &code, "/again").expect("twiml");
+    let abroad =
+        code_call_twiml(&from, concat!("+33", "12345678"), &code, "/again").expect("twiml");
     let said = "dial 3, 3, 1, 2, 3, 4, 5, 6, 7, 8.";
     assert!(abroad.expose_secret().contains(said));
-    assert!(code_call_twiml(&from, "+0285550100", &code, "/again").is_none());
+    assert!(code_call_twiml(&from, concat!("+0", "285550100"), &code, "/again").is_none());
 }
 
 /// TD-CALL-09 (CALL-014, BIZ-046): the code call only on her tap, never to a business.

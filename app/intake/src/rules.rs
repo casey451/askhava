@@ -16,7 +16,6 @@
 use jiff::{SignedDuration, Timestamp};
 use laftly_messaging::api::Language;
 
-use crate::emergency::STREET_SUFFIXES;
 use crate::reply_words;
 use crate::safety_text::safety_language;
 
@@ -203,33 +202,16 @@ const SPANISH_WORDS: &[&str] = &[
     "huele",
 ];
 
-/// [`SPANISH_WORDS`] that English street names use as well ("El Dorado Ave", "Del Sol Dr").
-const STREET_ARTICLES: &[&str] = &["el", "los", "las", "del"];
-/// How many words around an article are read for a street address.
-const ADDRESS_REACH: usize = 3;
-
-/// Whether the word at `at` is an article of a street address, not a sign of Spanish (L-1877): at
-/// most [`ADDRESS_REACH`] words after a house number, or before an English street suffix.
-fn street_article(words: &[&str], at: usize) -> bool {
-    let house = |w: &&str| (3..=5).contains(&w.len()) && w.bytes().all(|b| b.is_ascii_digit());
-    let before = &words[at.saturating_sub(ADDRESS_REACH)..at];
-    let after = &words[at + 1..words.len().min(at + 1 + ADDRESS_REACH)];
-    STREET_ARTICLES.contains(&words[at])
-        && (before.iter().any(house) || after.iter().any(|w| STREET_SUFFIXES.contains(w)))
-}
-
-/// The keyword rule of D-065: two different Spanish words, or a letter only Spanish uses here. An
-/// article in a street address is not counted (L-1877).
+/// The keyword rule of D-065: two different Spanish words, or a letter only Spanish uses here.
 #[must_use]
 pub fn reads_spanish(words: &str) -> bool {
     if words.chars().any(|c| matches!(c, 'ñ' | 'Ñ' | '¿' | '¡')) {
         return true;
     }
     let folded = fold(words);
-    let all: Vec<&str> = folded.split(' ').collect();
-    let mut found: Vec<&str> = (0..all.len())
-        .filter(|&at| SPANISH_WORDS.contains(&all[at]) && !street_article(&all, at))
-        .map(|at| all[at])
+    let mut found: Vec<&str> = crate::street_words::without_street_articles(&folded)
+        .into_iter()
+        .filter(|w| SPANISH_WORDS.contains(w))
         .collect();
     found.sort_unstable();
     found.dedup();
