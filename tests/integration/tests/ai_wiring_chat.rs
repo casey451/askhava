@@ -780,7 +780,7 @@ async fn a_failed_verified_turn_is_logged_once(pool: PgPool) {
     warnings.take();
     let page = k.say("fakemarker under the cabinet").await;
     assert!(page.contains("Something went wrong on our side."));
-    assert!(page.contains(">fakemarker under the cabinet</textarea>"));
+    assert!(page.contains(">\nfakemarker under the cabinet</textarea>"));
     let lines = warnings.take();
     assert_eq!(lines.len(), 1, "{lines:?}");
     assert!(lines[0].contains("verified turn") && !lines[0].contains("fakemarker"));

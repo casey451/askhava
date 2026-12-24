@@ -168,7 +168,7 @@ async fn a_failed_message_joins_the_chat_only_when_it_is_answered(pool: PgPool) 
         let (status, failed, _) = send(&app, "POST", &cookie, say("")).await;
         assert_eq!(status, 200);
         assert!(failed.contains("Something went wrong on our side."));
-        assert!(failed.contains(&format!(">{words}</textarea>")), "{words}");
+        assert!(failed.contains(&format!(">\n{words}</textarea>")), "{words}");
         assert_eq!(hidden(&failed, "said"), "", "not in the chat yet");
         sqlx::query("ALTER TABLE intake.web_chat_session DROP CONSTRAINT fake_fault")
             .execute(&pool)
