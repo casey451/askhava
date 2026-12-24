@@ -48,12 +48,26 @@ fn at() -> Timestamp {
     "2026-11-10T17:15:00Z".parse().expect("time")
 }
 
+/// Fake vault keys, all zero bytes and all one bytes.
+fn vault() -> laftly_privacy::api::Vault {
+    let text = |s: String| secrecy::SecretString::from(s);
+    let seal = text(format!("1:{}=", "A".repeat(43)));
+    let index = text(format!("1:{}AQE=", "AQEB".repeat(10)));
+    let url = text("postgres://laftly_app@db.invalid/laftly".to_owned());
+    laftly_privacy::api::Vault::new(&seal, &index, &url).expect("vault")
+}
+
 /// The bootstrapped owner's row ID.
 async fn owned(db: &mut PgConnection) -> sqlx::types::Uuid {
     let token = Some("fake-bootstrap-token-for-tests-only-0001");
-    bootstrap_owner(db, token, "fake long owner passphrase 0405", at())
-        .await
-        .expect("owner");
+    bootstrap_owner(
+        db,
+        (token, &vault()),
+        "fake long owner passphrase 0405",
+        at(),
+    )
+    .await
+    .expect("owner");
     (m::owner_password(db).await.expect("read"))
         .expect("owner")
         .0

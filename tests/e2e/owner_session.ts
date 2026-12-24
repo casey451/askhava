@@ -17,7 +17,7 @@
 // password try only when `GET /owner/step-up` answers 401 with it (none kept, idle 30 minutes,
 // older than 12 hours or signed out), so the run's owner specs share one try per live session.
 //
-// The server takes each TOTP step once (`use_totp_step`, app/portals/src/models.rs) and accepts the
+// The server takes each TOTP step once (`use_totp_step`, app/portals/src/owner_totp.rs) and accepts the
 // step before and after its own (totp-rs's skew of one), so `ownerCode` uses the current step, or
 // the next one when the current one was used, and waits for the clock to reach the step before a
 // step it may use when both were used. A database that already has an owner this run did not make
@@ -29,7 +29,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { controlSecret, webPort } from "./webserver";
+import { controlSecret, keyedPort, keyedSecrets } from "./webserver";
 
 const REPO_ROOT = join(import.meta.dirname, "..", "..");
 const STEP_SECONDS = 30;
@@ -62,7 +62,10 @@ function psql(sql: string): string {
   return done.stdout.trim();
 }
 
-/** The environment `bootstrap-owner` runs with: the suite's CI settings and a fake token. */
+/**
+ * The environment `bootstrap-owner` runs with: the suite's CI settings, a fake token and the keyed
+ * binary's vault keys, which seal the authenticator secret (L-0393, D-7663).
+ */
 function bootstrapEnv(): NodeJS.ProcessEnv {
   const database = process.env.DATABASE_URL ?? "";
   const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("LAFTLY_") && !key.startsWith("E2E_KEYED_")));
@@ -72,6 +75,8 @@ function bootstrapEnv(): NodeJS.ProcessEnv {
     LAFTLY_DATABASE_URL: database,
     LAFTLY_MIGRATION_DATABASE_URL: database,
     LAFTLY_OWNER_BOOTSTRAP_TOKEN: randomBytes(24).toString("hex"),
+    VAULT_KEY: keyedSecrets().vaultKey,
+    VAULT_INDEX_KEY: keyedSecrets().vaultIndexKey,
   };
 }
 
@@ -158,11 +163,12 @@ async function keepSession(page: Page): Promise<void> {
 }
 
 /**
- * Signs the run's owner in on `page` at `baseUrl` (the suite's web binary by default; `keyedUrl()`
- * for the Stripe steps), ending on the step-up page: with the kept session when the owner door
- * still takes it, else with the password and a fresh TOTP code (one password try).
+ * Signs the run's owner in on `page` at `baseUrl`, ending on the step-up page: with the kept
+ * session when the owner door still takes it, else with the password and a fresh TOTP code (one
+ * password try). The keyed binary by default: only it holds the vault keys that open the
+ * authenticator secret (D-7663); the session and its cookie serve both binaries.
  */
-export async function signInOwner(page: Page, baseUrl = `http://127.0.0.1:${String(webPort())}`): Promise<void> {
+export async function signInOwner(page: Page, baseUrl = `http://127.0.0.1:${String(keyedPort())}`): Promise<void> {
   if (await sessionLive(page, baseUrl)) {
     await page.goto(`${baseUrl}/owner/step-up`);
     return;

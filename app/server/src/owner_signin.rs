@@ -50,6 +50,7 @@ use laftly_portals::api::{
     passkey_registered, passkey_sign_in_options, record_security_event, refuse_cross_site,
     security_event_client, sign_out_everywhere,
 };
+use laftly_privacy::api::Vault;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 
@@ -127,9 +128,9 @@ struct Issued {
 
 /// The owner routes `build_router` merges, with the relying party from the brand file's domain
 /// (D-3844). L-0157: a refused domain still serves sign-out, step-up and password sign-in; its
-/// passkey challenge and answer answer 503.
-pub fn routes(pool: PgPool) -> Router {
-    routes_for_domain(pool, brand().domain())
+/// passkey challenge and answer answer 503. `vault` opens the authenticator secret (L-0393).
+pub fn routes(pool: PgPool, vault: Option<Arc<Vault>>) -> Router {
+    routes_for_domain(pool, brand().domain(), vault)
 }
 
 /// The routes over `pool`, timed by `clock`, behind `no-store` and the cross-site refusal.
@@ -504,7 +505,7 @@ async fn sign_out_all(
 /// The owner routes for `domain`, as [`routes`] uses the brand's domain (D-3844, L-0157). When
 /// webauthn-rs refuses `domain`, passkey challenge and answer answer 503, while sign-out, step-up
 /// and password sign-in stay served.
-pub fn routes_for_domain(pool: PgPool, domain: &str) -> Router {
+pub fn routes_for_domain(pool: PgPool, domain: &str, vault: Option<Arc<Vault>>) -> Router {
     let auth = match OwnerAuth::new(domain, &format!("https://{domain}")) {
         Ok(auth) => auth,
         Err(error) => {
@@ -512,7 +513,7 @@ pub fn routes_for_domain(pool: PgPool, domain: &str) -> Router {
             OwnerAuth::unavailable()
         }
     };
-    served(pool, Arc::new(SystemClock), auth)
+    served(pool, Arc::new(SystemClock), auth.with_vault(vault))
 }
 
 /// L-0157: the 503 a passkey challenge or answer returns when the relying party is unavailable.

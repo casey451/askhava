@@ -29,6 +29,7 @@ use zeroize::Zeroizing;
 use crate::models::{Field, IndexPurpose, NewContact, VaultError, normalize_phone};
 
 mod index;
+mod owner_totp;
 mod reads;
 mod rotation;
 

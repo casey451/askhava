@@ -14,10 +14,13 @@
 //! The queries live in `models.rs`. No route is served yet (D-1921). Homeowner sign-in (SEC-008)
 //! is not here: it is phone plus texted code, never this password.
 
+use std::sync::Arc;
+
 use askama::Template;
 use axum_extra::extract::cookie::{Cookie, CookieJar};
 use jiff::{SignedDuration, Timestamp};
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};
+use laftly_privacy::api::Vault;
 use rand::TryRng;
 use rand::rngs::SysRng;
 use secrecy::SecretString;
@@ -31,6 +34,7 @@ use webauthn_rs::prelude::{
 };
 
 use crate::models as m;
+use crate::owner_totp::{new_totp, totp_ok};
 use crate::security::{SecurityEvent, SecurityEventKind, record_security_event};
 use crate::session::{Realm, SESSION_COOKIE, start_session};
 
@@ -98,6 +102,9 @@ pub enum OwnerAuthError {
     /// Hashing the password failed.
     #[error("hashing the password failed")]
     Hash,
+    /// No vault keys, or the authenticator secret could not be sealed or opened (L-0393).
+    #[error("the owner's authenticator secret needs VAULT_KEY and VAULT_INDEX_KEY")]
+    Vault,
     /// A database call failed.
     #[error("an owner database call failed")]
     Database,
@@ -194,10 +201,11 @@ pub struct OwnerEnrolment {
     pub recovery_codes: Vec<SecretString>,
 }
 
-/// The passkey relying party: Laftly's domain and origin (D-098).
-#[derive(Debug)]
+/// What checks the owner's second factor: the passkey relying party, Laftly's domain and origin
+/// (D-098), and the vault that opens an authenticator's secret (L-0393).
 pub struct OwnerAuth {
     webauthn: Option<Webauthn>,
+    vault: Option<Arc<Vault>>,
 }
 
 impl OwnerAuth {
@@ -215,7 +223,16 @@ impl OwnerAuth {
             .build();
         Ok(Self {
             webauthn: Some(webauthn.map_err(|_| OwnerAuthError::Passkey)?),
+            vault: None,
         })
+    }
+
+    /// Adds the vault authenticator secrets are sealed under; without it every authenticator code
+    /// fails with [`OwnerAuthError::Vault`] (L-0393).
+    #[must_use]
+    pub fn with_vault(mut self, vault: Option<Arc<Vault>>) -> Self {
+        self.vault = vault;
+        self
     }
 }
 
@@ -258,7 +275,7 @@ fn owner_session_end(created: Timestamp, now: Timestamp) -> Timestamp {
     idle_end.min(created + OWNER_SESSION_LIFE)
 }
 
-fn random<const N: usize>() -> Result<[u8; N], OwnerAuthError> {
+pub(crate) fn random<const N: usize>() -> Result<[u8; N], OwnerAuthError> {
     let mut bytes = [0u8; N];
     SysRng
         .try_fill_bytes(&mut bytes)
@@ -274,7 +291,7 @@ fn sha256(text: &str) -> Vec<u8> {
     Sha256::digest(text.as_bytes()).to_vec()
 }
 
-fn db<T, E>(result: Result<T, E>) -> Result<T, OwnerAuthError> {
+pub(crate) fn db<T, E>(result: Result<T, E>) -> Result<T, OwnerAuthError> {
     result.map_err(|_| OwnerAuthError::Database)
 }
 
@@ -308,10 +325,6 @@ fn normal_code(code: &str) -> String {
         .to_lowercase()
 }
 
-fn totp(secret: Vec<u8>) -> Option<totp_rs::Totp> {
-    totp_rs::Builder::new().with_secret(secret).build().ok()
-}
-
 async fn record(conn: &mut PgConnection, entry: AuditEntry) -> Result<(), OwnerAuthError> {
     db(audit(conn, &entry).await).map(|_| ())
 }
@@ -328,7 +341,7 @@ fn owner_entry(owner: Uuid, action: &'static str, subject: (&'static str, Uuid))
 
 /// Creates the one owner from the bootstrap command (SEC-044, SEC-007, D-1918): needs a token of
 /// at least 32 characters from [`BOOTSTRAP_TOKEN_VAR`], a password [`password_problem`] passes and
-/// no owner yet. Stores the argon2id hash, one TOTP authenticator and [`RECOVERY_CODE_COUNT`]
+/// no owner yet. Stores the argon2id hash, one TOTP authenticator (sealed by `vault`, L-0393) and [`RECOVERY_CODE_COUNT`]
 /// recovery codes (hashed) with a system audit row, in one transaction, and returns the secrets
 /// once. Run as the migration role: the app role cannot insert an owner.
 ///
@@ -339,7 +352,7 @@ fn owner_entry(owner: Uuid, action: &'static str, subject: (&'static str, Uuid))
 /// nothing is stored then.
 pub async fn bootstrap_owner(
     conn: &mut PgConnection,
-    token: Option<&str>,
+    (token, vault): (Option<&str>, &Vault),
     password: &str,
     now: Timestamp,
 ) -> Result<OwnerEnrolment, OwnerAuthError> {
@@ -353,8 +366,7 @@ pub async fn bootstrap_owner(
     let mut tx = db(conn.begin().await)?;
     let owner = db(m::insert_owner(&mut tx, &hash, now).await)?
         .ok_or(OwnerAuthError::AlreadyBootstrapped)?;
-    let secret = random::<20>()?;
-    db(m::insert_totp(&mut tx, owner, &secret, now).await)?;
+    let (_, secret) = new_totp(&mut tx, vault, owner, now).await?;
     let mut recovery_codes = Vec::with_capacity(RECOVERY_CODE_COUNT);
     for _ in 0..RECOVERY_CODE_COUNT {
         let code = hex(&random::<10>()?);
@@ -374,22 +386,6 @@ pub async fn bootstrap_owner(
         totp_secret,
         recovery_codes,
     })
-}
-
-async fn totp_ok(
-    conn: &mut PgConnection,
-    owner: Uuid,
-    code: &str,
-    now: Timestamp,
-) -> Result<bool, OwnerAuthError> {
-    let secs = u64::try_from(now.as_second()).unwrap_or(0);
-    for (factor, secret) in db(m::totp_factors(conn, owner).await)? {
-        let step = totp(secret).and_then(|t| t.check(code.trim(), secs));
-        if let Some(step) = step.and_then(|s| i64::try_from(s).ok()) {
-            return db(m::use_totp_step(conn, factor, step).await);
-        }
-    }
-    Ok(false)
 }
 
 async fn passkey_ok(
@@ -446,7 +442,7 @@ async fn factor_ok(
     now: Timestamp,
 ) -> Result<bool, OwnerAuthError> {
     match factor {
-        SecondFactor::Totp(code) => totp_ok(conn, owner, code, now).await,
+        SecondFactor::Totp(code) => totp_ok(conn, owner, (auth.vault.as_deref(), code), now).await,
         SecondFactor::Passkey {
             challenge,
             credential,
@@ -774,13 +770,12 @@ pub async fn change_owner_password(
 pub async fn add_owner_totp(
     conn: &mut PgConnection,
     principal: &OwnerPrincipal,
-    route: &str,
+    (route, vault): (&str, &Vault),
     now: Timestamp,
 ) -> Result<SecretString, OwnerAuthError> {
     require_owner_step_up(conn, principal, (OwnerAction::Settings, route), now).await?;
-    let secret = random::<20>()?;
     let mut tx = db(conn.begin().await)?;
-    let factor = db(m::insert_totp(&mut tx, principal.owner, &secret, now).await)?;
+    let (factor, secret) = new_totp(&mut tx, vault, principal.owner, now).await?;
     let entry = owner_entry(
         principal.owner,
         "portals.owner_factor_added",
@@ -1021,6 +1016,9 @@ impl OwnerAuth {
     /// sign-out and sign-out everywhere stay served while passkey routes answer 503.
     #[must_use]
     pub fn unavailable() -> Self {
-        Self { webauthn: None }
+        Self {
+            webauthn: None,
+            vault: None,
+        }
     }
 }

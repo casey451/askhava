@@ -821,7 +821,8 @@ fn router(pool: PgPool) -> Router {
         .expect("sign-up part");
     let parts = laftly_server::RouterParts::from((webhooks, voice, pick_keys, stripe))
         .with_sign_in(signin)
-        .with_sign_up(signup);
+        .with_sign_up(signup)
+        .with_vault(Some(vault()));
     laftly_server::build_router(pool, control.router(), parts)
 }
 
@@ -1181,7 +1182,8 @@ struct OwnerKey {
 /// phrase; its base32 authenticator secret decoded (SEC-005, SEC-044; D-1917, D-3155).
 async fn bootstrapped_owner(pool: &PgPool, now: Timestamp) -> OwnerKey {
     let mut db = pool.acquire().await.expect("db");
-    let enrolment = bootstrap_owner(&mut db, Some(OWNER_TOKEN), OWNER_PASSWORD, now).await;
+    let enrolment =
+        bootstrap_owner(&mut db, (Some(OWNER_TOKEN), &vault()), OWNER_PASSWORD, now).await;
     let base32 = enrolment.expect("bootstrap").totp_secret;
     let secret = Secret::try_from_base32(base32.expose_secret()).expect("base32");
     let secret = secret.as_bytes().to_vec();
@@ -1214,7 +1216,9 @@ async fn owner_jar(db: &mut PgConnection, key: &OwnerKey) -> CookieJar {
     let k = key.signins.fetch_add(1, Ordering::SeqCst);
     let at = Timestamp::now() - SignedDuration::from_mins(20) + SignedDuration::from_secs(30 * k);
     let code = totp_code(&key.secret, at);
-    let auth = OwnerAuth::new("laftly.example", "https://laftly.example").expect("party");
+    let auth = OwnerAuth::new("laftly.example", "https://laftly.example")
+        .expect("party")
+        .with_vault(Some(std::sync::Arc::new(vault())));
     let factor = (OWNER_PASSWORD, SecondFactor::Totp(&code));
     let jar = owner_sign_in(db, CookieJar::new(), factor, &auth, at).await;
     jar.expect("owner signed in")

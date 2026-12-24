@@ -42,7 +42,7 @@ async fn main() -> io::Result<()> {
         return run_migrations(&settings).await;
     }
     if std::env::args().nth(1).as_deref() == Some("bootstrap-owner") {
-        return bootstrap_owner(&settings).await;
+        return bootstrap_owner(&settings, pairs).await;
     }
     if std::env::args().nth(1).as_deref() == Some("replay") {
         let args: Vec<String> = std::env::args().skip(2).collect();
@@ -283,12 +283,18 @@ async fn run_migrations(settings: &laftly_core::api::Settings) -> io::Result<()>
 
 /// Creates the one owner (SEC-044, D-1918): the token from the host variable, the password as one
 /// line on standard input (not echoed on a terminal), over the migration role's URL (the app role
-/// cannot insert an owner). A second run fails. The enrolment secrets go to standard output once, for Casey's own
+/// cannot insert an owner). It needs the server's vault keys, which seal the authenticator secret
+/// (L-0393). A second run fails. The enrolment secrets go to standard output once, for Casey's own
 /// terminal; errors name no value.
-async fn bootstrap_owner(settings: &laftly_core::api::Settings) -> io::Result<()> {
+async fn bootstrap_owner(
+    settings: &laftly_core::api::Settings,
+    pairs: Vec<(String, String)>,
+) -> io::Result<()> {
     use laftly_portals::api::{BOOTSTRAP_TOKEN_VAR, bootstrap_owner};
     use secrecy::ExposeSecret;
     use sqlx::Connection;
+    let vault = laftly_server::business_portal::vault_from_settings(settings, pairs)?
+        .ok_or_else(|| io::Error::other("this command needs VAULT_KEY and VAULT_INDEX_KEY"))?;
     let token = std::env::var(BOOTSTRAP_TOKEN_VAR).ok();
     let password = read_password()?;
     let url = settings
@@ -299,7 +305,7 @@ async fn bootstrap_owner(settings: &laftly_core::api::Settings) -> io::Result<()
         .map_err(|_| io::Error::other("the migration database is unreachable"))?;
     let password = password.trim_end_matches(['\r', '\n']);
     let now = jiff::Timestamp::now();
-    let enrolment = bootstrap_owner(&mut db, token.as_deref(), password, now)
+    let enrolment = bootstrap_owner(&mut db, (token.as_deref(), &vault), password, now)
         .await
         .map_err(io::Error::other)?;
     let mut out = format!(

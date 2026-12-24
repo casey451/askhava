@@ -211,7 +211,9 @@ missing version back on the list; never delete rows to get past it.
    `VAULT_KEY` and `VAULT_INDEX_KEY`, and redeploy.
 2. Run `server rotate-keys` until every batch is 0. It prints one line per
    batch: contacts and stated names, photos, staff phones and mailboxes,
-   opt-outs, each with rows moved and rows skipped.
+   opt-outs, each with rows moved and rows skipped, then the owner's
+   authenticator secret. That last one also needs
+   `LAFTLY_MIGRATION_DATABASE_URL` set (D-7663).
 3. Run `server retire-index-version 1`.
 4. If it refuses because v1 opt-outs have no v2 listing (a listing whose
    phone no contact holds, `app/messaging/src/suppression_rekey.rs:212` to
@@ -220,8 +222,8 @@ missing version back on the list; never delete rows to get past it.
    Never delete those rows by hand.
 5. Run `server rotate-keys` once more; it removes the stale v1 phone digests
    (`app/privacy/src/vault/rotation.rs:27` to `:28`).
-6. Drop v1 from both lists only after a `rotate-keys` run in which all four
-   batches printed 0 moved and 0 skipped and none was refused. Redeploy.
+6. Drop v1 from both lists only after a `rotate-keys` run in which all five
+   lines printed 0 moved and 0 skipped and none was refused. Redeploy.
 
 ### Keeping retired keys (OPS-013)
 
