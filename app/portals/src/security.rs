@@ -355,8 +355,10 @@ async fn store_refusal(pool: PgPool, refusal: Refusal, cookies: Option<CookieJar
     };
     if let Some(jar) = cookies {
         // The session's row ID only, never the phone or name behind it (SEC-048).
-        let session = current_session(&mut db, &jar, now).await;
-        event.actor_ref = session.ok().flatten().map(|session| session.id());
+        event.actor_ref = match current_session(&mut db, &jar, now).await {
+            Ok(session) => session.map(|session| session.id()),
+            Err(_) => None,
+        };
     }
     if let Err(error) = record_security_event(&mut db, &event, now).await {
         event.log_failure(&error);
