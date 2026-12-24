@@ -21,10 +21,10 @@
       "plumbing_repair", "hvac_repair", "hvac_replacement", "electrical", "pool_repair", "handyman", "pool_cleaning",
       "landscape_maintenance", "house_cleaning", "pest_control", "dog_waste_pickup", "trash_can_cleaning",
       "turnover_cleaning", "car_detailing", "boat_detailing", "boat_repair", "window_cleaning", "pressure_washing",
-      "solar_screens", "roof_repair", "painting", "local_moving", "appliance_repair", "dryer_vent_cleaning",
-      "holiday_lights", "estate_cleanout", "donation_pickup", "septic_pumping", "alarm_systems", "security_cameras",
-      "home_inspection", "home_watch", "water_treatment", "gutters", "insulation", "pavers_hardscape", "epoxy_floors",
-      "none"
+      "solar_screens", "roof_repair", "painting", "local_moving", "appliance_repair", "garage_doors",
+      "dryer_vent_cleaning", "holiday_lights", "estate_cleanout", "donation_pickup", "septic_pumping", "alarm_systems",
+      "security_cameras", "home_inspection", "home_watch", "water_treatment", "gutters", "insulation",
+      "pavers_hardscape", "epoxy_floors", "none"
     ]},
     "trade_confidence": {"type": "number", "description": "A confidence from 0 to 1; the range is checked in code, not here (D-2760)."},
     "job_type": {"type": "string", "enum": [
@@ -41,7 +41,8 @@
       "canvas and upholstery repair", "inside and outside windows", "screens", "hard-water removal", "driveway",
       "patio", "house wash", "solar screens", "window film", "tile replacement", "re-roof", "paint touch-up",
       "interior painting", "exterior painting", "cabinet painting", "in-town move", "loading help", "in-state move",
-      "washer", "dryer", "refrigerator", "dishwasher repair", "dryer vent cleaning", "plug-in light hanging",
+      "washer", "dryer", "refrigerator", "dishwasher repair", "spring repair", "cable or track repair", "opener repair",
+      "opener replacement", "door replacement", "dryer vent cleaning", "plug-in light hanging",
       "take-down", "whole-house cleanout", "sorting for donation", "furniture donation pickup", "tank pumping",
       "tank inspection", "alarm install", "alarm monitoring setup", "camera install", "doorbell camera",
       "home condition inspection (no sale or refinance)", "buyer inspection", "pre-listing inspection",

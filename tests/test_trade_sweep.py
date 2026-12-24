@@ -24,8 +24,35 @@ def test_the_keyword_port_matches_the_rust_counts() -> None:
     """The counts app/intake/src/tests/trade_recognition.rs reaches; drift in the rules fails here."""
     golden = ts.keyword_counts([r for r in CASES if r.group == "golden"], READ)
     held = ts.keyword_counts([r for r in CASES if r.group == "held-out"], READ)
-    assert golden == {"right": 327, "wrong": 6, "none": 37}
+    assert golden == {"right": 339, "wrong": 5, "none": 37}
     assert held == {"right": 284, "wrong": 83, "none": 198}
+
+
+def test_a_garage_door_fault_is_one_trade() -> None:
+    """Every trade counts here, not only the first, so one fault is never two jobs (LIC-005, D-7629)."""
+    garage = [r for r in CASES if r.trade == "garage_doors"]
+    assert len(garage) == 11
+    assert {r.id: READ[r.id] for r in garage} == {r.id: ["garage_doors"] for r in garage}
+
+
+@pytest.mark.parametrize(
+    ("text", "trade"),
+    [
+        ("garage door will not open", "garage_doors"),
+        ("a car hit my garage door", "garage_doors"),
+        ("Backed into garage door panel is bent", "garage_doors"),
+        ("la puerta de la cochera no sube", "garage_doors"),
+        ("la puerta del garaje no funciona", "garage_doors"),
+        ("opener just clicks, door doesnt move", "garage_doors"),
+        ("door reverses every time it closes", "garage_doors"),
+        ("Paint the garage door, it looks slow and heavy", "painting"),
+        ("paint new garage door", "painting"),
+        ("replace the garage door seal", "handyman"),
+        ("the door to the garage wont close", "handyman"),
+    ],
+)
+def test_garage_door_words_name_one_trade(text: str, trade: str) -> None:
+    assert KEYWORDS.trades(text) == [trade]
 
 
 @pytest.mark.parametrize(
@@ -41,7 +68,7 @@ def test_the_port_reads_only_an_electrical_panel(words: str, trades: list[str]) 
 
 
 def test_row_ids_are_unique() -> None:
-    assert len(READ) == len(CASES) == 935
+    assert len(READ) == len(CASES) == 946
 
 
 @pytest.mark.parametrize(

@@ -9,7 +9,7 @@ The layer-3 crate that decides, from a business's licenses alone, whether it may
 - A refused job type never reaches a handyman or no-license business: `src/tests/agency_rules.rs::appliances_and_pools_split_between_licensed_handyman_and_no_license`.
 - `Agency` stays equal to the license map's `agencies`, the catalog's agency kinds and the migration's codes: `src/tests/scope_examples.rs`.
 - Matching examples M09 to M12 hold: `src/tests/scope_examples.rs::matching_examples_for_agency_rules_hold`.
-- A gas, smoke-alarm, sprinkler or permit-type request never gets a `HandymanCard`, and an unreadable gas list blocks every one: `src/tests/prop_handyman_never_gas.rs`, `src/tests/handyman.rs::malformed_gas_file_is_refused`.
+- A gas, smoke-alarm, sprinkler, permit-type or garage door request never gets a `HandymanCard`, and an unreadable gas list blocks every one: `src/tests/prop_handyman_never_gas.rs`, `src/tests/handyman.rs::malformed_gas_file_is_refused`, `src/tests/garage_door.rs::garage_door_work_never_reaches_a_handyman` (D-7629).
 - The older `eligibility` (in `src/api.rs`, from `rules`) does not apply the AI-012, LIC-021, LIC-022 handyman block; code that chooses recipients must call `eligibility_for_request`.
 - The gas list keeps every AI-012 word: `src/tests/handyman.rs::gas_list_holds_ai_012_words_and_catches_d_157_cases`.
 - `Holder::roc_covers` means the license map covers this job type (T153); this crate never reads a class name to decide ROC cover outside `class_map`, and `class_map` reads only the map: `src/tests/class_map.rs::td_lic_19_golden_rows`, `td_lic_19_matching_examples_agree`.

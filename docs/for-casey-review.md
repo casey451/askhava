@@ -2,6 +2,18 @@
 
 These are decisions Claude made on its own and logged so the build never waits (`BUILD_BRIEF.md:542`). Older entries below may have been superseded by a later decision (the own-or-rent question, the 12-month price lock and then any price lock (D-1494), the 1-business-day reply, the call window, the heat text and 211 lines); the spec in `docs/spec/` and the latest `D-###` win (D-482). None of them blocks anything. Each item names its entry in `docs/decisions.md`, which has the exact source lines. The ones most worth a second look come first.
 
+## Garage doors are on at launch (D-7629, December 23, 2026)
+
+You asked for this. Fable worked out the license rule. Nothing below waits for you.
+
+- **Why it was off.** Arizona's contractor rules have no license class with "garage door" in its name, so the build kept the trade shut until someone confirmed a class.
+- **What we found.** The seven Arizona garage door companies we looked at showed the Finish Carpentry license (CR-60) on their Thumbtack profiles. Its rule text covers "metal doors" and "automatic door closers". One was also seen with a general residential license (B). These are badges on Thumbtack, not state records, and seven is a small sample.
+- **The rule now.** Garage door jobs go to businesses whose state record shows Finish Carpentry (R-60, CR-60), Carpentry (R-7, CR-7) or a general residential license (B, B-3, KB-1, KB-2). Handymen don't get these jobs, because springs and cables are dangerous, and the app now checks her words for that, in English and Spanish. A handyman can still replace a rubber seal or trim. A new outlet for an opener goes to an electrician.
+- **Other states.** This list is Arizona's. Each new state needs its own list before garage doors opens there.
+- **What the homeowner sees.** Six short questions and up to three photos. The spring question and the photo requests tell her to look from the floor and not to touch the springs or cables. Nothing tells her to fix anything herself.
+- **You decided, December 24:** garage doors are "going to be treated just like any other service." So the trade opens like the others and does not wait for the state's written answer, and there is no separate 911 text for garage door injuries (your October ruling stands).
+- **Worth checking before launch, like any license question:** ask the Registrar of Contractors, "Which residential classification covers installing and repairing residential garage doors, springs and openers? Does it also cover a hard-wired opener, and the low-voltage wiring for its wall button and safety sensors, or does that need R-11 or R-67? Do R-61 and R-62 cover garage door work within their limits?" If they name a different class, changing the list is one line.
+- **Still off:** junk removal.
 ## When "safe" ends an emergency hold (D-7635, December 23, 2026)
 
 Fable decided this for you. It changes wording you approved earlier, so please read it; nothing waits for you.

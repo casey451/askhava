@@ -11,6 +11,7 @@ mod conversation;
 mod emergency;
 mod emergency_screen_shapes;
 mod emergency_streets;
+mod garage_doors;
 mod golden_run;
 mod intake_timeouts;
 mod job_texts;

@@ -29,7 +29,7 @@
 | Electrical (panels, outlets, wiring, lighting) | `trades/electrical.yaml` | 12 | R-11 CR-11 R-16 |
 | Swamp coolers (evaporative coolers) | `trades/evaporative_coolers.yaml` | 11 | R-39 R-39R CR-39 CR-58 C-58 CR-79 R-42 R-45 |
 | Flooring | `trades/flooring.yaml` | 7 | R-8 CR-8 B-3 R-48 CR-48 R-60 |
-| Garage Doors | `trades/garage_doors.yaml` | 9 | R-7 R-60 B-3 R-61 R-14 R-11 |
+| Garage Doors | `trades/garage_doors.yaml` | 9 | R-60 R-7 B B-3 R-11 |
 | Gas lines (natural gas and propane piping) | `trades/gas_lines.yaml` | 8 | UniSource owns meter/service line: R-37 CR-37 CR-77 R-37R |
 | Generators and EV chargers | `trades/generator_ev.yaml` | 6 | R-11 CR-11 R-37 CR-77 |
 | Golf cart repair | `trades/golf_cart.yaml` | 8 | Cart repair: no ROC [judgment]; charger circuits: R-11 |
@@ -78,7 +78,7 @@ Class codes: R- residential (A.A.C. R4-9-103 [S2]), CR-/KA- dual (R4-9-104 [S3])
 **License classes**
 3. **CR-41 typo**: the copy of R4-9-104 repeats the welding (C-56/R-56) text under "CR-41 Septic Tanks and Systems". Treated as dual C-41/R-41 [judgment].
 4. **Solar PV**: whether ROC requires a separate solar qualification or exam on top of R-11/CR-11 for PV (A.R.S. 32-1170.01 refers to a solar contractor qualification) is unverified; CR-78 / R-37R solar liquid-only classes are not in the license master.
-5. **Garage doors**: no garage-door class found; R-7 / R-60 (door), R-11 (opener circuit), R-14 (automatic gates) is [judgment].
+5. **Garage doors**: no garage-door class is named in the rule. On at launch for R-60, R-7, B and B-3 (and their dual classes) by D-7629: the seven Arizona garage door businesses read on December 23, 2026 showed CR-60 Finish Carpentry on their Thumbtack license badges, which are not state records and not a survey; one was also seen with "B General Residential". R-11 (opener circuit) and R-14 (automatic gates) as before. The Registrar has not confirmed the class in writing.
 6. **Locksmith**: no Arizona state locksmith license found; third-party sources only.
 7. **Appliance repair**: whether a repair-only visit on an existing appliance needs R-63 is unverified.
 8. **Generators / EV chargers**: R-11 plus R-37 for the gas side is [judgment].

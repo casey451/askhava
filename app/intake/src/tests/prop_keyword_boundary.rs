@@ -105,7 +105,7 @@ fn td_int_06_only_an_electrical_panel_names_the_panel_upgrade() {
         ("the door panel is cracked", &["handyman"]),
         ("a bird broke my solar panel", &[]),
         ("the alarm panel is dead", &["alarm_systems"]),
-        ("garage door panel is dented", &["handyman"]),
+        ("garage door panel is dented", &["garage_doors"]),
     ] {
         let kw = keyword_reading(words);
         assert!(!kw.boundary.contains(&upgrade), "{words}");

@@ -58,7 +58,7 @@ Gate items and other pre-launch requirements:
 **Routing fixed by law.**
 - Pest control and pre-emergent or advertised weed control only to Arizona Department of Agriculture licensees; pest control is **never advertised**. (LIC-012, LIC-047, WEB-010; `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:203`)
 - Alarms only to Board-certified alarm businesses with an ROC low-voltage class; home inspections only to Board-certified inspectors; septic pumping only to ADEQ-licensed septage haulers. (LIC-013, LIC-015, LIC-016)
-- Moves leaving Arizona refused; home watch and turnover cleaning never include rent collection, tenant-finding or leasing; garage doors and junk removal off at launch. (LIC-017, LIC-018, LIC-005)
+- Moves leaving Arizona refused; home watch and turnover cleaning never include rent collection, tenant-finding or leasing; junk removal off at launch; garage doors on, to R-60, R-7 and general-class licensees only, never handymen (D-7629). (LIC-017, LIC-018, LIC-005)
 
 **Handyman** (A.R.S. 32-1121): construction-type quotes under $1,000 total with no permit; no split-job check (D-2407); gas, hardwired smoke alarms, fire sprinklers and permit-type jobs never go to handymen; every card shows "Not a licensed contractor. Only for jobs under $1,000 total with no permit."; each quote certified as the full-job price. (LIC-019 to LIC-025)
 

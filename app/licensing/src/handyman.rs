@@ -1,7 +1,7 @@
 //! The handyman limits: the $1,000 construction limit judged on the top of any range, the
-//! certification box, the gas, smoke-alarm, sprinkler and permit-type block that overrides the AI,
-//! and the handyman card line (AI-012, LIC-019 to LIC-025, LIC-036). There is no split-job check:
-//! each handyman job is judged only by its own price (LIC-023, D-2407).
+//! certification box, the gas, smoke-alarm, sprinkler, permit-type and garage door block that
+//! overrides the AI, and the handyman card line (AI-012, LIC-005, LIC-019 to LIC-025, LIC-036).
+//! There is no split-job check: each handyman job is judged only by its own price (LIC-023, D-2407).
 //!
 //! Pure functions, no database. `quotes` calls [`check_quote`] when a quote is submitted and [`never_handyman`] (through `rules::eligibility_for_request`) when it chooses
 //! recipients. Every refusal is a [`QuoteRefusal`] variant; the words a business reads are the
@@ -11,6 +11,7 @@ use std::sync::LazyLock;
 
 use serde::Deserialize;
 
+use crate::garage_door;
 use crate::models::LicenseKind;
 
 /// The handyman limit in cents: a quote must be under $1,000.00 (LIC-019, D-035).
@@ -184,6 +185,8 @@ pub enum NeverHandyman {
     Sprinkler,
     /// A permit-type job (LIC-022).
     PermitType,
+    /// Garage door work: springs, cables, tracks, openers or the door (LIC-005, D-7629).
+    GarageDoor,
 }
 
 /// What intake knows of a request: the homeowner's scrubbed words and the candidate job types.
@@ -195,10 +198,11 @@ pub struct JobRequest<'a> {
     pub candidates: &'a [String],
 }
 
-/// AI-012, LIC-021, LIC-022, D-2637: whether a request is work no handyman may take, read from
+/// AI-012, LIC-005, LIC-021, LIC-022, D-2637: whether a request is work no handyman may take, read from
 /// the request text and every candidate job type, never from the AI's handyman reading. Gas comes
 /// first; when the gas list cannot be read every request counts as gas (fail closed). Smoke
 /// alarms, fire sprinklers and permit phrases are read in the text as well as the candidates.
+/// Garage door work comes last (`garage_door`, D-7629).
 #[must_use]
 pub fn never_handyman(request: &JobRequest<'_>) -> Option<NeverHandyman> {
     let mut texts: Vec<_> = readings(request.text).collect();
@@ -229,7 +233,16 @@ pub fn never_handyman(request: &JobRequest<'_>) -> Option<NeverHandyman> {
         || texts[request_len..]
             .iter()
             .any(|candidate| PERMIT_TYPE.iter().any(|p| words(p) == *candidate));
+    if !permit && is_garage_door(&texts[..request_len], &texts[request_len..]) {
+        return Some(NeverHandyman::GarageDoor);
+    }
     permit.then_some(NeverHandyman::PermitType)
+}
+
+/// LIC-005, D-7629: whether any reading of the request or of a candidate is garage door work.
+fn is_garage_door(request: &[Vec<String>], candidates: &[Vec<String>]) -> bool {
+    request.iter().any(|text| garage_door::in_request(text))
+        || candidates.iter().any(|c| garage_door::in_candidate(c))
 }
 
 /// A quote's price as the business entered it, in cents.

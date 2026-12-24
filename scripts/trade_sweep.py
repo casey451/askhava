@@ -29,6 +29,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 RULES = Path("app/intake/src/matching.rs")
 TRADE_RULES = Path("app/intake/src/trade_rules.rs")
+GARAGE_RULES = Path("app/intake/src/trade_rules_garage.rs")  # read after TRADE_RULES (D-7629)
 GOLDEN = Path("docs/catalog/intake_golden.yaml")
 HELD_OUT = Path("app/intake/src/tests/data/openers_heldout.yaml")
 ACT_BARS = "0.6,0.7,0.8,0.9"
@@ -100,6 +101,8 @@ class Keywords:
         table = table[: table.index("\n];")]
         more = (root / TRADE_RULES).read_text(encoding="utf-8")
         table += more[more.index("const TRADE_RULES") :]
+        garage = (root / GARAGE_RULES).read_text(encoding="utf-8")
+        table += garage[garage.index("const GARAGE_RULES") :]
         names = dict(re.findall(r'const (\w+): &str = "(\w+)";', matching))
         reach = re.search(r"const NEAR_WORDS: usize = (\d+);", matching)
         if reach is None:
