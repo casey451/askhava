@@ -2500,3 +2500,6 @@ Opening score kept. At "Tell Laftly once" a second score in C major takes over (
 
 ## 51. Round 39: tighter script, nobody shut out (Dec 23)
 Customer-facing copy no longer says "homeowner": renters and people looking after a relative's place ask too (changes file section 2 item 9: tenants' requests go out normally). The business page keeps the word, some of it is fixed legal wording. The film's last line says Laftly costs nothing, so the repair itself never sounds free. Script cut from 84 words to 72; "pick" is said once.
+
+## 52. Round 40: once-over of every line (Dec 23)
+About: "Who runs Laftly" did not say who, so it is "Need help?" and only the help text; mission and "why" lines smoothed. Home step 2 reads "Local businesses in that trade have 24 hours to quote." Spanish film: "Toca" (also "tap" on a phone) and "pregunte" (ask a question) replaced; "nombre de pila" matches the promise elsewhere. Last "homeowner" gone from customer pages' picture descriptions.
