@@ -15,7 +15,7 @@ use super::keys::{
     DEFAULT_SET_ASIDE_BASIS_POINTS, DEFAULT_SPOT_CHECK_EVERY_DAYS, EXPORT_RECIPIENT, GOLDEN_TARGET,
     KEYS, LAUNCH_DATE, LICENSE_BASE_URL, LIVE_MARKERS, LOG_LEVEL, MAIN_NUMBER, PREFIX,
     PUBLIC_BASE_URL, REQUEST_TIMEOUT_SECS, SCORECARD_DEFAULTS, SECURITY_EVENTS_PER_MINUTE,
-    SET_ASIDE, SPOT_CHECK_EVERY_DAYS, STRIPE_PUBLISHABLE_KEY, TEST_MARKERS,
+    SET_ASIDE, SPOT_CHECK_EVERY_DAYS, STRIPE_PUBLISHABLE_KEY, STRIPE_SECRET_KEY, TEST_MARKERS,
 };
 use super::{AllowList, Environment, OwnerFlagLimits, SettingsError, Vendor};
 
@@ -306,6 +306,27 @@ pub(super) fn log_level(raw: Option<String>) -> Result<tracing::Level, SettingsE
             .parse()
             .map_err(|_| SettingsError::Invalid(LOG_LEVEL))
     })
+}
+
+/// SEC-002: the Stripe secret key without the white space a paste leaves around it; only a live
+/// key in live. A key with anything but printable ASCII inside fits no request header, so it
+/// stops startup here instead of failing every Stripe call (L-2645).
+pub(super) fn stripe_key(
+    environment: Environment,
+    raw: Option<String>,
+) -> Result<Option<SecretString>, SettingsError> {
+    let Some(raw) = raw else {
+        return Ok(None);
+    };
+    let key = raw.trim();
+    if !key.bytes().all(|b| b.is_ascii_graphic()) {
+        return Err(SettingsError::Invalid(STRIPE_SECRET_KEY));
+    }
+    let live = key.starts_with("sk_live_") || key.starts_with("rk_live_");
+    if environment == Environment::Live && !live {
+        return Err(SettingsError::TestKeyInLive(STRIPE_SECRET_KEY));
+    }
+    Ok(Some(SecretString::from(key)))
 }
 
 /// SEC-002: a publishable key is a `pk_test_` or `pk_live_` value; which one fits the environment

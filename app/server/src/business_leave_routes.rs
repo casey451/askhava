@@ -37,7 +37,7 @@ use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
 use laftly_adapters::api::{AdapterError, StripeCardDetach};
 use laftly_businesses::api::{PAUSE_ASK_AFTER_DAYS, ReasonAnswer, pause_ask_due, reason_asked};
-use laftly_core::api::{Clock, Environment, Registry, Settings, SystemClock, check_base_url};
+use laftly_core::api::{Clock, Environment, Registry, Settings, SystemClock};
 use laftly_portals::api::{
     BUSINESS_HOME_ROUTE, BUSINESS_STEP_UP_ROUTE, BusinessPrincipal, CardDetach, CookieJar,
     CsrfField, CsrfForm, DETACH_KIND, LEAVE_ROUTE, LeaveError, LeaveScreen, Need,
@@ -47,10 +47,7 @@ use laftly_portals::api::{
 use secrecy::SecretString;
 use sqlx::PgPool;
 
-/// The stand-in Stripe's base URL, as `release_sink` defaults it (D-453).
-const STAND_IN_STRIPE: &str = "http://127.0.0.1:4010/stripe";
-/// Stripe's API.
-const STRIPE_API: &str = "https://api.stripe.com";
+use crate::release_sink::{STRIPE_BASE_URL, STRIPE_MODE, stripe_base, stripe_mode};
 
 type DetachFuture = Pin<Box<dyn Future<Output = Result<(), AdapterError>> + Send>>;
 type DetachFn = dyn Fn(String) -> DetachFuture + Send + Sync;
@@ -106,12 +103,13 @@ pub(crate) fn register_detach(registry: &mut Registry, detach: ServedDetach) {
     });
 }
 
-/// BIZ-051, SEC-032: the detach from the Stripe settings `release_sink` reads: the secret key,
-/// `LAFTLY_STRIPE_BASE_URL` (else the stand-in for `stand_in` mode outside live, else Stripe's
-/// API), checked by `check_base_url`. With no key in dev or CI it is none.
+/// BIZ-051, SEC-032: the detach from the Stripe settings `release_sink` reads, by its own rules:
+/// the mode (`stripe_mode`), the secret key and the base URL (`stripe_base`). With no key in dev
+/// or CI it is none. Both processes build this one at start, so a mode that is unknown or does
+/// not fit the environment always stops them, key or no key (SEC-002, L-0031).
 ///
 /// # Errors
-/// A missing key in test or live, or a bad base URL, named, never a value.
+/// A bad mode, a missing key in test or live, or a bad base URL, named, never a value.
 pub fn card_detach<I>(settings: &Settings, pairs: I) -> io::Result<ServedDetach>
 where
     I: IntoIterator<Item = (String, String)>,
@@ -124,6 +122,7 @@ where
             .map(|(_, v)| v.trim().to_owned())
     };
     let environment = settings.environment();
+    let mode = stripe_mode(environment, get(STRIPE_MODE).as_deref())?;
     let Some(key) = settings.stripe_secret_key() else {
         return match environment {
             Environment::Dev | Environment::Ci => Ok(ServedDetach::default()),
@@ -132,18 +131,7 @@ where
             }
         };
     };
-    let stand_in = environment != Environment::Live
-        && get(crate::release_sink::STRIPE_MODE).is_none_or(|m| m == "stand_in");
-    let base = get(crate::release_sink::STRIPE_BASE_URL).unwrap_or_else(|| {
-        (if stand_in {
-            STAND_IN_STRIPE
-        } else {
-            STRIPE_API
-        })
-        .to_owned()
-    });
-    let key_name = crate::release_sink::STRIPE_BASE_URL;
-    check_base_url(environment, key_name, &base).map_err(io::Error::other)?;
+    let base = stripe_base(environment, mode, get(STRIPE_BASE_URL))?;
     let key = SecretString::from(secrecy::ExposeSecret::expose_secret(key).to_owned());
     let client = StripeCardDetach::new(&base, key).map_err(io::Error::other)?;
     Ok(ServedDetach::stripe(client))
@@ -411,5 +399,33 @@ mod tests {
             Ok(true),
             "https works in test"
         );
+    }
+
+    /// L-0031 (SEC-002): a mode that is no mode, or not this environment's, stops startup, with or
+    /// without a key or a base URL; it never means Stripe's own API.
+    #[test]
+    fn l_0031_an_unknown_stripe_mode_is_refused() {
+        let base = (STRIPE_BASE_URL, "http://127.0.0.1:4010/stripe");
+        for (environment, mode) in [
+            ("dev", "standin"),
+            ("ci", "Stand_In"),
+            ("test", "sandbox1"),
+            ("dev", "live"),
+        ] {
+            for extra in [vec![(STRIPE_MODE, mode)], vec![(STRIPE_MODE, mode), base]] {
+                let error = built(environment, &extra).expect_err("refused");
+                assert!(error.contains(STRIPE_MODE), "{error}");
+                assert!(!error.contains(mode), "{error}");
+            }
+        }
+        let mut no_key = pairs("dev", &[(STRIPE_MODE, "standin")]);
+        no_key.retain(|(k, _)| k != "LAFTLY_STRIPE_SECRET_KEY");
+        let settings = Settings::from_pairs(no_key.clone()).expect("settings");
+        assert!(card_detach(&settings, no_key).is_err(), "no key, bad mode");
+        let mut no_key = pairs("dev", &[]);
+        no_key.retain(|(k, _)| k != "LAFTLY_STRIPE_SECRET_KEY");
+        let settings = Settings::from_pairs(no_key.clone()).expect("settings");
+        assert!(card_detach(&settings, no_key).is_ok(), "no key, no mode");
+        assert_eq!(built("test", &[(STRIPE_MODE, "sandbox")]), Ok(true));
     }
 }

@@ -531,7 +531,7 @@ fn missing(key: &str) -> io::Error {
 
 /// The Stripe adapter mode: unset is `live` in live and `stand_in` elsewhere; `live` only in
 /// live, and never `stand_in` or `sandbox` in live (SEC-002).
-fn stripe_mode(environment: Environment, raw: Option<&str>) -> io::Result<AdapterMode> {
+pub(crate) fn stripe_mode(environment: Environment, raw: Option<&str>) -> io::Result<AdapterMode> {
     let live = environment == Environment::Live;
     let mode = match raw {
         None if live => AdapterMode::Live,
@@ -548,6 +548,21 @@ fn stripe_mode(environment: Environment, raw: Option<&str>) -> io::Result<Adapte
     Ok(mode)
 }
 
+/// The Stripe API's base URL, checked (SEC-032): the one set, else the stand-in's or Stripe's own
+/// by `mode`. The one place that picks it, for the client here and the card detach (L-0031).
+pub(crate) fn stripe_base(
+    environment: Environment,
+    mode: AdapterMode,
+    base: Option<String>,
+) -> io::Result<String> {
+    let base = base.unwrap_or_else(|| match mode {
+        AdapterMode::StandIn => STAND_IN_STRIPE.to_owned(),
+        AdapterMode::Sandbox | AdapterMode::Live => STRIPE_API.to_owned(),
+    });
+    check_base_url(environment, STRIPE_BASE_URL, &base).map_err(io::Error::other)?;
+    Ok(base)
+}
+
 /// The Stripe client: the secret key from the settings and the base URL, checked (SEC-032).
 fn stripe_client(
     settings: &Settings,
@@ -557,11 +572,7 @@ fn stripe_client(
     let key = settings
         .stripe_secret_key()
         .ok_or_else(|| missing("LAFTLY_STRIPE_SECRET_KEY"))?;
-    let base = base.unwrap_or_else(|| match mode {
-        AdapterMode::StandIn => STAND_IN_STRIPE.to_owned(),
-        AdapterMode::Sandbox | AdapterMode::Live => STRIPE_API.to_owned(),
-    });
-    check_base_url(settings.environment(), STRIPE_BASE_URL, &base).map_err(io::Error::other)?;
+    let base = stripe_base(settings.environment(), mode, base)?;
     StripePayments::new(&base, key.clone()).map_err(io::Error::other)
 }
 
@@ -574,7 +585,10 @@ mod tests {
     use laftly_core::api::{Environment, Settings};
     use sqlx::postgres::PgPoolOptions;
 
-    use super::{STRIPE_MODE, WEBHOOK_SECRET, stripe_mode, stripe_webhook};
+    use super::{
+        STAND_IN_STRIPE, STRIPE_API, STRIPE_BASE_URL, STRIPE_MODE, WEBHOOK_SECRET, stripe_base,
+        stripe_mode, stripe_webhook,
+    };
 
     const TEST_LIST: &str =
         "twilio:ACtestfake01,stripe:acct_testfake,resend:test.example.com,bucket:laftly-test";
@@ -626,6 +640,29 @@ mod tests {
         ];
         let error = built("dev", &bad_mode).expect_err("live outside live");
         assert!(error.contains(STRIPE_MODE), "{error}");
+    }
+
+    /// SEC-032 (L-0031): with no base URL set only the stand-in mode picks the stand-in, and only
+    /// a real mode picks Stripe's API; a set one is used, and refused when remote over http.
+    #[test]
+    fn the_stripe_base_url_follows_the_mode() {
+        let (test, live) = (Environment::Test, Environment::Live);
+        let base = |env, mode, set: Option<&str>| {
+            stripe_base(env, mode, set.map(str::to_owned)).map_err(|e| e.to_string())
+        };
+        for (env, mode, want) in [
+            (test, AdapterMode::StandIn, STAND_IN_STRIPE),
+            (test, AdapterMode::Sandbox, STRIPE_API),
+            (live, AdapterMode::Live, STRIPE_API),
+        ] {
+            assert_eq!(base(env, mode, None).as_deref(), Ok(want));
+        }
+        let set = "http://127.0.0.1:4999/stripe";
+        let got = base(test, AdapterMode::Sandbox, Some(set));
+        assert_eq!(got.as_deref(), Ok(set));
+        let error = base(test, AdapterMode::StandIn, Some("http://evil.example"))
+            .expect_err("remote http refused");
+        assert!(error.contains(STRIPE_BASE_URL), "{error}");
     }
 
     /// SEC-002: live only in live; stand-in by default elsewhere; an unknown mode is refused.

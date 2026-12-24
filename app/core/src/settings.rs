@@ -31,7 +31,7 @@ use parse::{
     above_zero, check_accounts, check_key_markers, code_names, collect, e164, export_keys,
     launch_date, license_base_url, log_level, main_number, owner_flags, owner_reports, per_minute,
     pool_max, public_base_url, publishable_key, request_timeout_secs, required, scorecard,
-    set_aside, volume_bytes,
+    set_aside, stripe_key, volume_bytes,
 };
 
 /// Why startup refused the settings. Each variant names a key, never its value (SEC-001).
@@ -260,13 +260,7 @@ impl Settings {
         let mut raw = collect(pairs)?;
         let environment = Environment::parse(&required(&mut raw, APP_ENV)?)?;
         check_key_markers(environment, &raw)?;
-        let stripe_secret_key = raw.remove(STRIPE_SECRET_KEY);
-        if environment == Environment::Live
-            && let Some(key) = &stripe_secret_key
-            && !(key.starts_with("sk_live_") || key.starts_with("rk_live_"))
-        {
-            return Err(SettingsError::TestKeyInLive(STRIPE_SECRET_KEY));
-        }
+        let stripe_secret_key = stripe_key(environment, raw.remove(STRIPE_SECRET_KEY))?;
         let accounts = check_accounts(environment, &mut raw)?;
         let public_base_url = public_base_url(environment, raw.remove(PUBLIC_BASE_URL))?;
         Ok(Self {
@@ -277,7 +271,7 @@ impl Settings {
             db_pool_max: pool_max(raw.remove(DB_POOL_MAX))?,
             log_level: log_level(raw.remove(LOG_LEVEL))?,
             sentry_dsn: raw.remove(SENTRY_DSN).map(SecretString::from),
-            stripe_secret_key: stripe_secret_key.map(SecretString::from),
+            stripe_secret_key,
             accounts,
             public_base_url,
             request_timeout_secs: request_timeout_secs(raw.remove(REQUEST_TIMEOUT_SECS))?,
@@ -351,7 +345,7 @@ impl Settings {
         self.sentry_dsn.as_ref()
     }
 
-    /// The Stripe secret key, already matched to the environment (SEC-002).
+    /// The Stripe secret key, trimmed and already matched to the environment (SEC-002).
     #[must_use]
     pub fn stripe_secret_key(&self) -> Option<&SecretString> {
         self.stripe_secret_key.as_ref()

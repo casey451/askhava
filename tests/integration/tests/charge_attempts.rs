@@ -897,6 +897,200 @@ async fn td_fee_36_over_the_limit_after_the_page_made_the_intent(pool: PgPool) {
     assert_eq!(ended[0].0["reason"], "fee-limit");
 }
 
+/// TD-FEE-36 (FEE-041, FEE-020; L-0626): the card-fix window ends the pick while a press over the
+/// limit is still asking Stripe about the earlier try. The press answers that the pick moved on,
+/// and the pick keeps the one end, with its reason, that the window wrote.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_fee_36_a_pick_ended_while_an_over_limit_press_asks_ends_once(pool: PgPool) {
+    with_customer(&pool).await;
+    let declined = || intent("requires_payment_method");
+    let stripe = FakeStripe::new(
+        vec![declined(), Err(AdapterError::OutcomeUnknown)],
+        vec![declined()],
+    );
+    let pick = 0x1072;
+    pay(&pool, &stripe, &press(pick, 1, 2500), az(3, 10, 0)).await;
+    pay(&pool, &stripe, &press(pick, 2, 2500), az(3, 10, 30)).await;
+    assert_eq!(attempt_codes(&pool, pick).await, ["declined", "sent"]);
+    let mut conn = pool.acquire().await.expect("conn");
+    set_fee_limit(&mut conn, BUSINESS, Some(2000))
+        .await
+        .expect("limit");
+    drop(conn);
+    let (payload, due) = tasks(&pool, laftly_payments::api::TIMER_KIND).await[0].clone();
+    let mut asked = FakeStripe::new(vec![], vec![declined()]);
+    asked.gate = Some(Default::default());
+    let (entered, release) = asked.gate.as_ref().expect("gate");
+    let late = press(pick, 3, 2500);
+    let window = async {
+        entered.notified().await;
+        run_pay_timer(&pool, &stripe, &payload, due)
+            .await
+            .expect("the window ends the pick");
+        release.notify_one();
+    };
+    let (outcome, ()) = tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        tokio::join!(pay(&pool, &asked, &late, due), window)
+    })
+    .await
+    .expect("the press asks Stripe and holds no lock while it does");
+    assert_eq!(outcome, ChargeOutcome::MovedOn);
+    assert_eq!(count(&asked, "confirm"), 0);
+    let ended = tasks(&pool, laftly_payments::api::PICK_ENDED_KIND).await;
+    assert_eq!(ended.len(), 1);
+    assert_eq!(ended[0].0["reason"], "card-fix");
+    assert_eq!(end_rows(&pool, pick).await, 1, "one end in the audit log");
+    let unmade = press(0x1073, 1, 2500);
+    assert_eq!(
+        pay(&pool, &asked, &unmade, due).await,
+        ChargeOutcome::OverLimit
+    );
+    assert_eq!(end_rows(&pool, 0x1073).await, 1, "no intent, still ended");
+    let again = press(0x1073, 2, 2500);
+    assert_eq!(
+        pay(&pool, &asked, &again, due).await,
+        ChargeOutcome::OverLimit
+    );
+    assert_eq!(end_rows(&pool, 0x1073).await, 1, "pressed again, one end");
+    let ended = tasks(&pool, laftly_payments::api::PICK_ENDED_KIND).await;
+    assert_eq!(ended.len(), 2, "one event for each pick");
+}
+
+/// Presses `pick` a second time under a `limit` set after its first try asked for the bank's
+/// approval. Runs `held` (it takes a lock the press needs) first and `change` once the press waits
+/// on that lock, then commits both and gives the press's answer.
+async fn pressed_during(
+    pool: &PgPool,
+    (pick, cents, limit): (u128, u32, u32),
+    held: &'static str,
+    change: &'static str,
+) -> ChargeOutcome {
+    with_customer(pool).await;
+    let stripe = FakeStripe::new(vec![intent("requires_action")], vec![]);
+    let first = pay(pool, &stripe, &press(pick, 1, cents), az(3, 10, 0)).await;
+    assert!(
+        matches!(first, ChargeOutcome::NeedsApproval(_)),
+        "{first:?}"
+    );
+    let mut other = pool.begin().await.expect("begin");
+    set_fee_limit(&mut other, BUSINESS, Some(limit))
+        .await
+        .expect("limit");
+    other.commit().await.expect("commit");
+    let second = press(pick, 2, cents);
+    fixed(pool, &second).await;
+    let mut other = pool.begin().await.expect("begin");
+    sqlx::raw_sql(held).execute(&mut *other).await.expect(held);
+    let key = secret();
+    let answer = confirm_and_pay(pool, &stripe, &key, &second, az(3, 10, 5));
+    let meanwhile = async {
+        until_a_press_waits(pool).await;
+        sqlx::query(change)
+            .bind(second.pick)
+            .execute(&mut *other)
+            .await
+            .expect(change);
+        other.commit().await.expect("commit");
+    };
+    let (outcome, ()) = tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        tokio::join!(answer, meanwhile)
+    })
+    .await
+    .expect("the press goes on once the lock is free");
+    assert_eq!(count(&stripe, "confirm"), 1, "only the first try is sent");
+    outcome.expect("press")
+}
+
+/// Waits until a connection of this database is waiting for a lock.
+async fn until_a_press_waits(pool: &PgPool) {
+    for _ in 0..500 {
+        let waiting: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database()
+             AND wait_event_type = 'Lock'",
+        )
+        .fetch_one(pool)
+        .await
+        .expect("activity");
+        if waiting > 0 {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    panic!("the press never waited for the lock");
+}
+
+/// Nothing ended `pick`: no `ended_at`, no audit row, no event, and no refund is queued.
+async fn assert_not_ended(pool: &PgPool, pick: u128) {
+    let open: bool =
+        sqlx::query_scalar("SELECT ended_at IS NULL FROM payments.pick_intent WHERE pick_id = $1")
+            .bind(Uuid::from_u128(pick))
+            .fetch_one(pool)
+            .await
+            .expect("intent");
+    let refunds = tasks(pool, laftly_payments::api::LATE_KIND).await.len();
+    let events = tasks(pool, laftly_payments::api::PICK_ENDED_KIND)
+        .await
+        .len();
+    let ends = end_rows(pool, pick).await;
+    assert_eq!((open, ends, events, refunds), (true, 0, 0, 0));
+}
+
+const LOCK_PICKS: &str = "SELECT 1 FROM payments.pick_intent FOR UPDATE";
+const APPROVED: &str = "UPDATE payments.charge_attempt SET status = 'succeeded' WHERE pick_id = $1";
+
+/// TD-FEE-36 (FEE-041, FEE-017, FEE-021; D-7656): the bank's approval commits while a press over
+/// the limit waits for the pick: the paid pick is not ended and its fee is not refunded.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_fee_36_an_over_limit_press_never_ends_a_pick_paid_meanwhile(pool: PgPool) {
+    let pick = 0x1074;
+    let got = pressed_during(&pool, (pick, 2500, 2000), LOCK_PICKS, APPROVED).await;
+    assert_eq!(got, ChargeOutcome::AlreadyPaid);
+    assert_not_ended(&pool, pick).await;
+}
+
+/// TD-FEE-36 (FEE-041, FEE-037; D-7656): as above, with another press's try just sent: the pick
+/// waits for Stripe's answer to that one.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_fee_36_an_over_limit_press_waits_for_a_try_in_flight(pool: PgPool) {
+    let pick = 0x1075;
+    let sent = "INSERT INTO payments.charge_attempt (pick_id, try_no, press_id, status, started_at)
+         VALUES ($1, 2, gen_random_uuid(), 'sent', now())";
+    let got = pressed_during(&pool, (pick, 2500, 2000), LOCK_PICKS, sent).await;
+    assert_eq!(got, ChargeOutcome::Pending);
+    assert_not_ended(&pool, pick).await;
+}
+
+/// TD-FEE-36 (FEE-041; D-7656): a $75 pick paid just before the limit is summed is not counted
+/// twice: under a $100 limit the press is not over it, and it says the pick is paid.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_fee_36_a_picks_own_success_is_not_added_to_its_fee(pool: PgPool) {
+    let pick = 0x1076;
+    let held = "LOCK TABLE payments.fee_limit IN ACCESS EXCLUSIVE MODE";
+    let got = pressed_during(&pool, (pick, 7500, 10_000), held, APPROVED).await;
+    assert_eq!(got, ChargeOutcome::AlreadyPaid);
+    assert_not_ended(&pool, pick).await;
+}
+
+/// TD-FEE-11 (FEE-017; D-7656): a pick ended just before a press within the limit starts its try
+/// says it moved on; the page never says a payment was sent.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_fee_11_a_pick_ended_before_the_try_starts_moved_on(pool: PgPool) {
+    let held = "LOCK TABLE payments.fee_limit IN ACCESS EXCLUSIVE MODE";
+    let ended = "UPDATE payments.pick_intent SET ended_at = now() WHERE pick_id = $1";
+    let got = pressed_during(&pool, (0x1077, 7500, 10_000), held, ended).await;
+    assert_eq!(got, ChargeOutcome::MovedOn);
+}
+
+/// The audit rows that say `pick` ended.
+async fn end_rows(pool: &PgPool, pick: u128) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM ops.audit_log WHERE action = $1 AND subject_id = $2")
+        .bind(laftly_payments::api::PICK_ENDED_KIND)
+        .bind(Uuid::from_u128(pick))
+        .fetch_one(pool)
+        .await
+        .expect("audit")
+}
+
 /// TD-FEE-11 (FEE-016, FEE-018, FEE-019): a second unreachable press keeps the running 4-hour
 /// release (one timer); a repeated press of an undecided attempt asks Stripe and sends nothing.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
