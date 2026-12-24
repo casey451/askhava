@@ -42,7 +42,7 @@ use laftly_picks::api::rules::parse_code;
 use laftly_privacy::api::{
     HomeownerSessionProof, Vault, VaultError, delete_my_data, read_own_conversation_email,
 };
-use laftly_quotes::api::{description, forget_requests};
+use laftly_quotes::api::{forget_requests, whole_description};
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::{Map, Value, json};
 use sqlx::types::Uuid;
@@ -808,7 +808,7 @@ async fn job_items(
         words,
     };
     let mut items = Vec::new();
-    if let Some(text) = description(db, job).await.map_err(|_| "job text")? {
+    if let Some(text) = whole_description(db, job).await.map_err(|_| "job text")? {
         let words = format!("What you told us about the job: {}", text.parts().join(" "));
         items.push(held(Section::Jobs, at, words));
     }

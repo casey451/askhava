@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH c AS (SELECT job_id, min(sent_at) AS first_card, max(sent_at) AS last_card\n                        FROM quotes.job_card GROUP BY job_id),\n                q AS (SELECT job_id, count(*) AS n, min(received_at) AS first_quote\n                        FROM quotes.quote WHERE confirmed GROUP BY job_id)\n           SELECT count(*) AS \"requests!\", min(c.first_card) AS \"from\", max(c.last_card) AS \"to\",\n                  coalesce(sum(q.n), 0)::bigint AS \"quotes!\",\n                  (percentile_cont(0.5) WITHIN GROUP (ORDER BY\n                     (extract(epoch FROM q.first_quote - c.first_card) * 1000000)::float8)\n                   * 1000)::bigint AS median_ns,\n                  CASE WHEN count(*) >= $1 THEN array_agg(c.job_id) END AS jobs\n             FROM c LEFT JOIN q ON q.job_id = c.job_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "requests!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "from",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "to",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "quotes!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "median_ns",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "jobs",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "89a0175cd15c87da6be88cdc4f242615cd744ce7846844bc5665627352e3922a"
+}

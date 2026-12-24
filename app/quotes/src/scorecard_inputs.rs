@@ -12,7 +12,7 @@
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
-use laftly_ops::api::{Actor, AuditEntry, Change, audit, audit_subjects};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit, audit_count};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
@@ -21,6 +21,9 @@ use crate::notes::NoteProblem;
 
 /// The audit action of a note sent back to its business (PICK-052, D-3844).
 pub const NOTE_RETURNED_ACTION: &str = "quotes.note_returned";
+
+/// The subject kind of a returned note's row.
+const JOB_KIND: &str = "jobs.job";
 
 const DB: QuotesError = QuotesError::Database;
 
@@ -51,7 +54,7 @@ pub async fn record_note_returned(
     let entry = AuditEntry {
         actor: Actor::Business(business),
         action: NOTE_RETURNED_ACTION,
-        subject_kind: "jobs.job",
+        subject_kind: JOB_KIND,
         subject_id: job,
         change: Change::Field(problem_code(problem)),
     };
@@ -60,7 +63,7 @@ pub async fn record_note_returned(
 }
 
 /// OPS-039, PICK-052, D-3844: notes returned to businesses on `jobs` in the window, from the
-/// audit log through `ops::api::audit_subjects`; `None` with none.
+/// audit log through `ops::api::audit_count`; `None` with none.
 ///
 /// # Errors
 ///
@@ -71,11 +74,10 @@ pub async fn notes_returned(
     from: Timestamp,
     to: Timestamp,
 ) -> Result<Option<i64>, QuotesError> {
-    let rows = audit_subjects(db, NOTE_RETURNED_ACTION, from, to)
+    let on = (JOB_KIND, jobs);
+    let count = audit_count(db, NOTE_RETURNED_ACTION, on, (from, to))
         .await
         .map_err(|_| DB)?;
-    let count = rows.iter().filter(|r| jobs.contains(&r.subject_id)).count();
-    let count = i64::try_from(count).map_err(|_| DB)?;
     Ok((count > 0).then_some(count))
 }
 

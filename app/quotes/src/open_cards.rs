@@ -10,8 +10,11 @@
 //! businesses holding any card whose window is open, the run's worklist. Nothing here reads or
 //! returns a homeowner detail, and nothing is changed.
 
+use std::collections::BTreeMap;
+
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_jobs::api::current_statuses;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -56,7 +59,8 @@ pub async fn card_businesses(
 }
 
 /// CARD-022, BIZ-038, PICK-001, D-5017: each card `business` holds and has not quoted whose
-/// window is open at `now`, on a job still taking quotes, oldest card first.
+/// window is open at `now`, on a job still taking quotes, oldest card first. One read gives every
+/// job's status, and each trade's name is read once (L-3010).
 ///
 /// # Errors
 ///
@@ -81,18 +85,28 @@ pub async fn open_cards(
     .fetch_all(&mut *db)
     .await
     .map_err(|_| QuotesError::Database)?;
+    let jobs: Vec<Uuid> = rows.iter().map(|r| r.job_id).collect();
+    let statuses = current_statuses(db, &jobs)
+        .await
+        .map_err(|_| QuotesError::Job)?;
+    let mut trades = BTreeMap::new();
     let mut open = Vec::new();
-    for r in rows {
-        let job = laftly_jobs::api::current(db, r.job_id).await;
-        if job.map_err(|_| QuotesError::Job)?.status.takes_quotes() {
-            let ends = r.sent_at.to_jiff().saturating_add(QUOTE_WINDOW);
-            open.push(OpenCardFacts {
-                job: r.job_id,
-                trade: trade_name(db, &r.category).await?,
-                town: r.town,
-                ends: ends.map_err(|_| QuotesError::Database)?,
-            });
+    for (r, _) in rows
+        .into_iter()
+        .zip(statuses)
+        .filter(|(_, status)| status.takes_quotes())
+    {
+        if !trades.contains_key(&r.category) {
+            let name = trade_name(db, &r.category).await?;
+            trades.insert(r.category.clone(), name);
         }
+        let ends = r.sent_at.to_jiff().saturating_add(QUOTE_WINDOW);
+        open.push(OpenCardFacts {
+            job: r.job_id,
+            trade: trades[&r.category].clone(),
+            town: r.town,
+            ends: ends.map_err(|_| QuotesError::Database)?,
+        });
     }
     Ok(open)
 }

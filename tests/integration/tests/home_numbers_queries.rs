@@ -325,3 +325,32 @@ async fn the_served_home_page_keeps_its_numbers_for_the_window(test_pool: PgPool
     assert_eq!(statements, 3, "the banner and the numbers again");
     assert!(later.contains("Requests sent to businesses: 4"));
 }
+
+/// WEB-028, L-2982, L-2980: the database's median equals [`median_wait`]'s to the half microsecond,
+/// for an odd and an even count, waits over a day and jobs with no quote; at one below the
+/// threshold there is no answer.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn home_numbers_median_is_exact(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let sent = at(FIRST_CARD);
+    let mut waits = Vec::new();
+    let steps = [7, 90_000_000_001, 3, 172_800_000_000, 10, 5_000_000];
+    for (n, us) in (1_u32..).zip(steps) {
+        let job = new_job(&mut db).await;
+        facts(&mut db, job, 1, TRADES[0], &["fake_a"]).await;
+        card(&mut db, job, sent).await;
+        card(&mut db, job, sent + SignedDuration::from_mins(5)).await;
+        let wait = SignedDuration::from_micros(us);
+        quote(&mut db, job, sent + wait, true).await;
+        waits.push(wait);
+        let unquoted = new_job(&mut db).await;
+        card(&mut db, unquoted, sent).await;
+        let found = home_numbers(&mut db, 2 * n).await.expect("read");
+        let found = found.expect("at the threshold");
+        assert_eq!(found.median_first_quote, median_wait(waits.clone()), "{n}");
+        assert_eq!(found.quotes_per_request_tenths, 5);
+        assert_eq!((found.requests, found.trades), (2 * n, 1));
+        assert_eq!(found.cards_to, sent + SignedDuration::from_mins(5));
+        assert_eq!(home_numbers(&mut db, 2 * n + 1).await, Ok(None));
+    }
+}

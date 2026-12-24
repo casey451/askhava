@@ -689,3 +689,4 @@
 - [INT-025 CON-034] (rules) D-7635: after HELP, `replies::after_help` leaves the safe reply of a waiting hold to the screen, so SAFE ends the hold instead of opening a help request.
 - [INT-002] (rules) D-7635 (L-3423): `HAZARD_ENDINGS` holds the informal endings too ("smokin", "smokn", "flamez"); a joined street name must end otherwise ("smoketree").
 - [INT-038] (rules) D-7635: `age_school::OTHERS` holds no word a pupil says of herself, so "boys" and "girls" are out ("I'm in. High school girls soccer player" stops); "I'm in. High school girls broke my fence" stops too, wrongly.
+- [TXT-017] (rules) D-7644, L-3032: `quote_updates` keys the update and its `quote_told` row on the job's confirmed quotes, withdrawn ones too, while the text tells the shown count. Tests: `tests/integration/tests/quote_update_texts.rs`.
