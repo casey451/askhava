@@ -135,6 +135,18 @@ pub async fn enabled_categories(db: &mut PgConnection) -> Result<Vec<String>, Ca
     service::enabled_codes(db).await
 }
 
+/// The categories switched on, sorted by code, each with its job type names, sorted; one statement
+/// for all of them, as intake asks on every message the AI reads (LIC-003, AI-005, L-2565).
+///
+/// # Errors
+///
+/// [`CatalogError::Database`].
+pub async fn enabled_job_types(
+    db: &mut PgConnection,
+) -> Result<Vec<(String, Vec<String>)>, CatalogError> {
+    service::enabled_job_types(db).await
+}
+
 /// True when `name` is one of the kinds not offered at launch, so intake gives the not-offered
 /// reply (LIC-004, TD-LIC-01).
 ///

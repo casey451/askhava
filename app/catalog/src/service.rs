@@ -236,6 +236,21 @@ pub(crate) async fn enabled_codes(conn: &mut PgConnection) -> Result<Vec<String>
     )
 }
 
+/// The categories now switched on, sorted, each with its job type names (LIC-003, L-2565).
+pub(crate) async fn enabled_job_types(
+    conn: &mut PgConnection,
+) -> Result<Vec<(String, Vec<String>)>, CatalogError> {
+    let rows = db(sqlx::query!(
+        "SELECT c.code, coalesce(array_agg(j.name ORDER BY j.name) \
+         FILTER (WHERE j.name IS NOT NULL), '{}') AS \"jobs!\" \
+         FROM catalog.category c LEFT JOIN catalog.job_type j ON j.category_id = c.id \
+         WHERE c.enabled GROUP BY c.code ORDER BY c.code"
+    )
+    .fetch_all(conn)
+    .await)?;
+    Ok(rows.into_iter().map(|r| (r.code, r.jobs)).collect())
+}
+
 /// True when `name` (any case, `_` or space) is one of the kinds not offered at launch (LIC-004).
 pub(crate) async fn is_not_offered(
     conn: &mut PgConnection,
