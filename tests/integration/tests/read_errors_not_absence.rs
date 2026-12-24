@@ -74,6 +74,13 @@ const ALLOWED: &[Allowed] = &[
         "a stored job ID that does not parse as a UUID is skipped; no read fails there",
     ),
     (
+        "portals/src/pick_flow.rs",
+        "unwrap-or-none",
+        1,
+        "worded: which channel her last code took only chooses the page's words; a failed read is \
+         logged and falls to the words that name no channel (L-3234)",
+    ),
+    (
         "portals/src/owner_auth.rs",
         SKIP_ON_ERROR,
         1,

@@ -317,7 +317,7 @@ tokio::task_local! {
 /// no request is in hand; `None` when it was not a UUID, so no other text can reach the event
 /// (PRIV-016), or outside a route behind [`refuse_cross_site`].
 pub(crate) fn current_request_id() -> Option<Uuid> {
-    REQUEST_ID.try_with(|id| *id).ok().flatten()
+    REQUEST_ID.try_with(|id| *id).unwrap_or_default()
 }
 
 /// The request's `x-request-id`, when it is a UUID (SEC-048, PRIV-016).
