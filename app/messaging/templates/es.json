@@ -632,7 +632,7 @@
     "audience": "business",
     "draft": true,
     "segments": 3,
-    "text": "{brand_short}: El propietario canceló el trabajo {job}, así que el número de llamadas de ese trabajo ya no funciona. Esto no cuenta en su contra. No tiene que hacer nada."
+    "text": "{brand_short}: El propietario canceló el trabajo {job}, así que el número de teléfono de ese trabajo ya no funciona. Esto no cuenta en su contra. No tiene que hacer nada."
   },
   "link_this_phone": {
     "audience": "business",

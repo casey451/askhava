@@ -209,8 +209,8 @@ pub fn reads_spanish(words: &str) -> bool {
         return true;
     }
     let folded = fold(words);
-    let mut found: Vec<&str> = folded
-        .split(' ')
+    let mut found: Vec<&str> = crate::street_words::without_street_articles(&folded)
+        .into_iter()
         .filter(|w| SPANISH_WORDS.contains(w))
         .collect();
     found.sort_unstable();

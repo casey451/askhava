@@ -40,7 +40,8 @@ use jiff::civil::Date;
 use jiff::tz::{TimeZone, offset};
 use laftly_adapters::api::PoolNumber;
 use laftly_privacy::api::{
-    Field, Purpose, Readback, Reader, Vault, read_contact, read_for_readback,
+    Field, Purpose, Readback, Reader, Vault, VaultError, find_by_phone, read_contact,
+    read_for_readback,
 };
 use rand::TryRng;
 use rand::rngs::SysRng;
@@ -199,8 +200,12 @@ pub async fn dialed_line(
     pool_number: &str,
     dialed: &SecretString,
 ) -> Result<Option<Uuid>, CallsError> {
-    let Party::Homeowner(her) = party_of(db, vault, dialed).await? else {
-        return Ok(None);
+    // Her own contact, even when the phone is also a business's: `party_of` would answer the
+    // business first (L-2397).
+    let her = match find_by_phone(db, vault, dialed.expose_secret()).await {
+        Ok(Some(contact)) => contact,
+        Ok(None) | Err(VaultError::BadPhone) => return Ok(None),
+        Err(_) => return Err(CallsError::Database),
     };
     let lines = lines_on(db, pool_number).await?;
     let mut hers = lines.iter().filter(|(l, _)| l.homeowner == her);

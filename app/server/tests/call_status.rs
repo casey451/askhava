@@ -478,6 +478,24 @@ async fn td_call_16_a_lost_start_is_created_by_the_callback(db: PgPool) {
     assert_eq!(written(&db, line, 3).await.1, Some((line, later())));
 }
 
+/// TD-CALL-16 (D-1836), L-2397: the lost start is found on her line even when her phone is also a
+/// business's.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l2397_a_lost_start_is_found_when_her_phone_is_also_a_business_phone(db: PgPool) {
+    let line = setup(&db).await;
+    let mut conn = db.acquire().await.expect("db");
+    let hers = create_business(&mut conn, false, at())
+        .await
+        .expect("business");
+    sender_add(&mut conn, &vault(), (hers, Uuid::new_v4()), HER)
+        .await
+        .expect("link");
+    drop(conn);
+    let v = hooks(&db, later());
+    assert_eq!(callback(&v, 4, "initiated", TOKEN).await, StatusCode::OK);
+    assert_eq!(written(&db, line, 4).await.1, Some((line, later())));
+}
+
 /// TD-CALL-16 (SEC-016): a forged signature gets 403 and writes nothing.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_call_16_a_forged_signature_gets_403_and_writes_nothing(db: PgPool) {
