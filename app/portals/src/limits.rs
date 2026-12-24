@@ -53,6 +53,10 @@ pub const CHAT_CODE_SENDS_PER_IP_AND_NUMBER: Limit =
 /// Web-chat code sends for everyone per Arizona day: well under the shared [`verify_all`], so
 /// numbers typed in the chat can't stop the portals' and Confirm's codes (PICK-055, D-7638).
 pub const CHAT_CODE_SENDS_ALL: Limit = Limit::daily("portals.chat_code_sends_all", 200);
+/// New-device sign-in code sends per member per Arizona day, apart from [`CODE_SENDS_PER_NUMBER`]
+/// so they never use up the member's Confirm and step-up codes (SEC-014, PICK-055, D-7640).
+pub const SIGNIN_CODE_SENDS_PER_MEMBER: Limit =
+    Limit::daily("portals.signin_code_sends_per_member", 5);
 /// Owner password tries per client IP per hour (SEC-020, SEC-040).
 pub const OWNER_TRIES_PER_IP: Limit = Limit::hourly("portals.owner_tries_per_ip", 5);
 /// Owner password tries on the one owner account per hour, from any IP (SEC-040).
@@ -238,6 +242,26 @@ pub async fn admit_chat_code_send_on(
         (verify_all(threshold), Key::All),
     ];
     admit_with(conn, &checks, now).await
+}
+
+/// SEC-014, PICK-055, D-7640: a new-device sign-in code send to `member` from `ip`: the address,
+/// then the member's own [`SIGNIN_CODE_SENDS_PER_MEMBER`], then the global `threshold` that
+/// [`admit_code_send`] counts too.
+///
+/// # Errors
+///
+/// [`LimitError`]: send nothing.
+pub async fn admit_signin_code_send(
+    pool: &PgPool,
+    (ip, member): (IpAddr, Uuid),
+    (now, threshold): (Timestamp, i32),
+) -> Result<Admission, LimitError> {
+    let checks = [
+        (CODE_SENDS_PER_IP, Key::Ip(ip)),
+        (SIGNIN_CODE_SENDS_PER_MEMBER, Key::Record(member)),
+        (verify_all(threshold), Key::All),
+    ];
+    admit(pool, &checks, now).await
 }
 
 /// SEC-020, SEC-040: one owner password try from `ip`, by IP then for the account: the same

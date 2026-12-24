@@ -9,8 +9,10 @@
 // `test` and `expect` from here instead of from @playwright/test. `sentEmails` alone goes to the
 // Python stand-in's own origin (STAND_IN_ORIGIN, its /_stand_in/resend/emails route) and sends no
 // bearer secret; so do `setFaults` and `clearFaults` (its /_stand_in/faults route, D-3940), and the
-// fixture clears every fault when each test ends, so each test starts and ends with none. Fake data only.
+// fixture clears every fault when each test ends, so each test starts and ends with none. Each spec file
+// that uses these fixtures starts with its own hour of code sends (`freshCodeHour`, D-7640). Fake data only.
 import { test as base, expect, type APIRequestContext } from "@playwright/test";
+import { psql } from "./keyed";
 
 /** One text the Twilio stand-in accepted, as its Messages list returns it. */
 export interface SentText {
@@ -149,8 +151,26 @@ function makeControl(request: APIRequestContext, secret: string): Control {
   };
 }
 
-/** Playwright's `test` with the `control` fixture and the `controlSecret` option. */
-export const test = base.extend<ControlFixtures, ControlOptions>({
+/** The spec file whose hour of code sends this Playwright worker last started. */
+let countedFor = "";
+/**
+ * SEC-014, D-7640: starts `file`'s own hour of code sends. Every spec comes from one loopback address, which may ask for 10
+ * codes an hour (`CODE_SENDS_PER_IP`), and the whole `main` project asks for more, so without this the later files in the
+ * order are refused. Clears that one counter once a file, as D-5998 did for one test: a file that asks for more than 10 is
+ * still refused, and every other limit still counts for the whole run.
+ */
+function freshCodeHour(file: string): void {
+  if (file === countedFor) return;
+  psql("DELETE FROM core.rate_limit WHERE bucket = 'portals.code_sends_per_ip:ip:127.0.0.1'");
+  countedFor = file;
+}
+
+/** Playwright's `test` with the `control` fixture, the `controlSecret` option and each file's own hour of code sends. */
+export const test = base.extend<ControlFixtures & { codeHour: undefined }, ControlOptions>({
+  codeHour: [async ({}, use, info) => {
+    freshCodeHour(info.file);
+    await use(undefined);
+  }, { auto: true }],
   controlSecret: ["", { option: true, scope: "worker" }],
   control: async ({ request, controlSecret }, use) => {
     if (controlSecret.length < 32) {
