@@ -47,7 +47,8 @@ pub use crate::settings::{
     MAX_SPOT_CHECK_EVERY_DAYS, OwnerFlagLimits, Settings, SettingsError, Vendor, check_base_url,
 };
 pub use crate::task_queries::{
-    dead_health_slot, has_live_task, missing_task_hour, task_dedupe_key, task_has_key, unfinished,
+    dead_health_slot, enqueue_all, has_live_task, missing_task_hour, task_dedupe_key, task_has_key,
+    unfinished,
 };
 pub use crate::tasks::{
     ClaimTick, Claimed, DEFAULT_MAX_ATTEMPTS, HandlerError, HandlerFuture, LEASE_EXPIRED, Lease,

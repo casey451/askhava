@@ -305,3 +305,76 @@ async fn w01_send_paused_then_check(pool: PgPool) {
     let _sent = sending.await;
     invariant(&mut db).await;
 }
+/// L-1933 (SEC-055, PRIV-001): first sends of one new number by chats `n` and `m` at once. Both are
+/// held at the blind-index write after finding no contact, then let go together.
+async fn race_first_sends(pool: &PgPool, f: &Verify, (n, m): (u8, u8)) {
+    let mut db = pool.acquire().await.expect("db");
+    let mut one = pool.acquire().await.expect("one");
+    let mut two = pool.acquire().await.expect("two");
+    let mut lock = pool.begin().await.expect("lock connection");
+    sqlx::query("LOCK TABLE privacy.contact_index IN SHARE MODE")
+        .execute(&mut *lock)
+        .await
+        .expect("lock");
+    let release = async {
+        let held = "SELECT count(*) FROM pg_locks WHERE NOT granted \
+                    AND relation = 'privacy.contact_index'::regclass";
+        while count(&mut db, held).await < 2 {
+            tokio::task::yield_now().await;
+        }
+        lock.commit().await.expect("release");
+    };
+    let sends = async { tokio::join!(send(&mut one, f, n, A, 1), send(&mut two, f, m, A, 1)) };
+    let both = async { tokio::join!(sends, release).0 };
+    let (first, second) = tokio::time::timeout(Duration::from_secs(30), both)
+        .await
+        .expect("both sends wait at the blind-index write, then end");
+    assert!(first.is_ok() && second.is_ok(), "{first:?} {second:?}");
+}
+/// L-1933: two tabs give one new number at once: each gets its code, one contact is stored, and the
+/// tab that is verified leaves one request with one consent record.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn w01_two_first_sends_of_one_number(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let f = Verify::default();
+    for n in [1, 2] {
+        start(&mut db, n, None).await;
+    }
+    race_first_sends(&pool, &f, (1, 2)).await;
+    assert_eq!(f.sends.load(Ordering::SeqCst), 2, "one code for each tab");
+    for table in [
+        "SELECT count(*) FROM privacy.contact",
+        "SELECT count(*) FROM privacy.contact_index",
+    ] {
+        assert_eq!(count(&mut db, table).await, 1, "{table}");
+    }
+    for (n, want) in [(2, 1), (1, 2)] {
+        let checked = check(&mut db, &f, n, A, RIGHT, 2).await;
+        assert!(matches!(checked, Ok(Checked::Verified(..))), "chat {n}");
+        let records = "SELECT count(*) FROM intake.consent_record";
+        assert_eq!(count(&mut db, records).await, want, "one for each chat");
+    }
+    for table in [
+        "SELECT count(*) FROM intake.homeowner",
+        "SELECT count(*) FROM intake.conversation",
+    ] {
+        assert_eq!(count(&mut db, table).await, 1, "{table}");
+    }
+}
+/// L-1933: the number form pressed twice in one chat stores one contact and one consent record.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn w01_one_chat_sending_twice_at_once(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let f = Verify::default();
+    start(&mut db, 1, None).await;
+    race_first_sends(&pool, &f, (1, 1)).await;
+    let checked = check(&mut db, &f, 1, A, RIGHT, 2).await;
+    assert!(matches!(checked, Ok(Checked::Verified(..))));
+    for table in [
+        "SELECT count(*) FROM privacy.contact",
+        "SELECT count(*) FROM intake.conversation",
+        "SELECT count(*) FROM intake.consent_record",
+    ] {
+        assert_eq!(count(&mut db, table).await, 1, "{table}");
+    }
+}

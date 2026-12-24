@@ -1273,6 +1273,9 @@ fn verify_to(number: &UsPhone) -> SecretString {
     SecretString::from(number.e164().to_owned())
 }
 
+/// The vault contact of `number`, stored on her first send. Two first sends of one new number can
+/// both find none (L-1933): the one whose write is refused uses the contact the other stored, as the
+/// text route does (D-1751), so both get their code.
 async fn contact_of(
     db: &mut PgConnection,
     vault: &Vault,
@@ -1292,7 +1295,13 @@ async fn contact_of(
         phone: Some(verify_to(number)),
         ..NewContact::default()
     };
-    store_contact(db, vault, &new).await.map_err(vault_err)
+    match store_contact(db, vault, &new).await {
+        Err(VaultError::PhoneTaken) => find_by_phone(db, vault, number.e164())
+            .await
+            .map_err(vault_err)?
+            .ok_or(ChatError::Vault),
+        stored => stored.map_err(vault_err),
+    }
 }
 
 /// CON-025, TXT-038, SEC-014, D-1951, D-4044: checks the typed `code` for `number`. A missing

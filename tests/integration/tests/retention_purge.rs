@@ -668,3 +668,48 @@ async fn l_0828_event_recheck_deadline_overflow_is_controlled(pool: PgPool) {
         (false, false, false, false, 1)
     );
 }
+
+/// Tasks queued for ended requests under the key and due time the sweep has always given them.
+const SWEPT: &str = "SELECT count(*) + 0 * count($1::uuid) FROM core.task t JOIN intake.conversation c
+    ON t.dedupe_key = 'intake.request_purge:' || c.id || ':' || floor(extract(epoch FROM c.closed_at))::bigint
+    WHERE t.kind = 'intake.request_purge' AND t.payload = jsonb_build_object('conversation', c.id)
+    AND t.run_at = c.closed_at + interval '4320 hours'";
+
+/// L-1827 (PRIV-007, D-7666): the sweep of more ended requests than one page queues each once; a run
+/// that fails part way keeps the pages before the failure, and the next run queues every other one.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_priv_03_a_sweep_that_stops_part_way_goes_on_next_time(pool: PgPool) {
+    seeded(&pool).await;
+    sqlx::query(
+        "INSERT INTO intake.conversation (homeowner_id, language, first_inbox_id, consent_template,
+           consent_sent_at, opened_at, closed_at)
+         SELECT '00000000-0000-0000-0000-00000000092b', 'en', gen_random_uuid(), 'consent_first',
+           now() - interval '300 days', now() - interval '300 days', now() - make_interval(mins => n)
+         FROM generate_series(1, 1201) n",
+    )
+    .execute(&pool)
+    .await
+    .expect("ended requests");
+    for sql in [
+        "CREATE FUNCTION public.d7666_stop() RETURNS trigger LANGUAGE plpgsql AS
+           $$ BEGIN RAISE EXCEPTION 'stop'; END $$",
+        "DO $$ BEGIN EXECUTE format('CREATE TRIGGER d7666_stop BEFORE INSERT ON core.task FOR EACH ROW
+           WHEN (NEW.payload->>''conversation'' = %L) EXECUTE FUNCTION public.d7666_stop()',
+           (SELECT id::text FROM intake.conversation WHERE job_id IS NULL ORDER BY id OFFSET 700 LIMIT 1));
+           END $$",
+    ] {
+        sqlx::query(sql).execute(&pool).await.expect("fault");
+    }
+    let (mut conn, now) = (app(&pool).await, Timestamp::now());
+    assert!(sweep_requests(&mut conn, now).await.is_err());
+    assert_eq!(count(&pool, SWEPT).await, 500, "the page before the fault");
+    sqlx::query("DROP TRIGGER d7666_stop ON core.task")
+        .execute(&pool)
+        .await
+        .expect("fault gone");
+    assert_eq!(sweep_requests(&mut conn, now).await, Ok(701));
+    assert_eq!(sweep_requests(&mut conn, now).await, Ok(0));
+    assert_eq!(count(&pool, SWEPT).await, 1201, "every request, once");
+    let all = "SELECT count(*) + 0 * count($1::uuid) FROM core.task";
+    assert_eq!(count(&pool, all).await, 1201, "and nothing else");
+}

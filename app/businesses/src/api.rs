@@ -27,6 +27,8 @@
 //! win's join facts, [`join_facts`] (FEE-010, D-152, D-3779; T486); the `g` code registry,
 //! [`resolve_source_code`] and [`register_source_code`] (BIZ-053, INT-047, D-6342; T977).
 
+use std::collections::BTreeMap;
+
 use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
@@ -407,6 +409,18 @@ pub mod rules {
 /// [`BusinessesError::UnknownBusiness`] or [`BusinessesError::Database`].
 pub async fn business(db: &mut PgConnection, id: Uuid) -> Result<Business, BusinessesError> {
     crate::models::read(db, id).await
+}
+
+/// The "We speak Spanish" tick of each known business in `ids`, in one read (BIZ-006, CARD-012).
+///
+/// # Errors
+///
+/// [`BusinessesError::Database`].
+pub async fn speaks_spanish(
+    db: &mut PgConnection,
+    ids: &[Uuid],
+) -> Result<BTreeMap<Uuid, bool>, BusinessesError> {
+    crate::models::read_speaks_spanish(db, ids).await
 }
 
 /// The towns a business serves, sorted (BIZ-010).

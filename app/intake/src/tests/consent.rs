@@ -476,3 +476,69 @@ async fn consent_queued_again(
     };
     enqueue(db, &secret(), &text).await.expect("enqueue")
 }
+
+/// English texts naming places of Arizona, Lake Havasu and California (and Las Vegas, El Paso).
+const ENGLISH_WITH_PLACES: &[&str] = &[
+    "my sink leaks at 1200 Paseo del Test, El Paso",
+    "1200 Paseo del Test, El Paso",
+    "1200 Paseo del Test, El Paso TX 79912",
+    "My AC is not cooling, I'm in El Dorado near Las Vegas",
+    "AC con not working in Los Angeles",
+    "Need a plumber, moving from Las Vegas to El Mirage",
+    "water heater out in Casa Grande, off Las Palmas",
+    "Clogged toilet at Casa del Sol apartments",
+    "my yard in Agua Fria needs work, corner of El Camino",
+    "garage door broken near Puerta del Sol, Lake Havasu City",
+    "house in Lake Havasu, off El Dorado and Los Lagos",
+    "Hola! my dishwasher leaks, El Cajon",
+    "Buenos dias, need a roof repair in Las Flores",
+    "do me a favor and send someone, my place is on El Toro",
+    "pros and cons of a new unit? Del Mar and Los Altos homes",
+    "Comfort Aire unit is out at my Las Palmas rental",
+    "my sink is leaking next to La Cocina del Test. Gracias",
+    "the drain in Del Rio backed up, mis-quoted by El Centro guy",
+    "I have two houses, Los Banos and Las Cruces",
+    "need tile work for a house, Rancho del Test, El Segundo",
+];
+
+/// Short real Spanish texts, most holding only words that place names hold too.
+const SHORT_SPANISH: &[&str] = &[
+    "Hola, mi lavabo gotea",
+    "necesito plomero para el bano",
+    "el calentador no funciona",
+    "fuga de agua",
+    "tengo una fuga",
+    "se rompio la puerta del garaje",
+    "no hay agua en la casa",
+    "no hay luz en la casa",
+    "el inodoro del pasillo no baja",
+    "los cables del panel",
+    "los cables del panel de 200 amperios",
+    "2 focos del cuarto y el ventilador",
+    "el walk in cooler del negocio no prende",
+    "se cayo el arbol de los vecinos",
+    "la llave del agua no cierra",
+    "el aire de la casa no enfria",
+    "hola, el triturador no sirve",
+    "buenas tardes, la puerta no abre",
+    "vivo en Las Vegas, el inodoro no baja",
+    "por favor, un electricista",
+    "hola, puerta rota, gracias",
+    "el aire esta tirando agua",
+    "Necesito ayuda con mi casa en El Mirage",
+    "el piso de la cocina, una loseta rota",
+];
+
+/// CON-026, D-065, D-7666 (L-1877): the Spanish words of a place name do not make an English text
+/// Spanish, and a short Spanish text stays Spanish, in any case and without its accents.
+#[test]
+fn con_026_place_names_do_not_make_a_text_spanish() {
+    let wrong = |table: &[&'static str], want: Language| -> Vec<&'static str> {
+        let reads = |w: &str| wanted_language(w, None) == want;
+        let bad = |w: &&&str| !reads(w) || !reads(&w.to_uppercase()) || !reads(&w.to_lowercase());
+        table.iter().filter(bad).copied().collect()
+    };
+    let none: Vec<&str> = Vec::new();
+    assert_eq!(wrong(ENGLISH_WITH_PLACES, Language::En), none);
+    assert_eq!(wrong(SHORT_SPANISH, Language::Es), none);
+}

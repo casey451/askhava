@@ -70,6 +70,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/safety_text.rs`: The one INT-004 911 text.
 - `src/scorecard_inputs.rs`: The pilot scorecard's request inputs from `intake`.
 - `src/service.rs`: The first reply to a request, the 911-list screen on every message, its consent record and the terms acceptance at a pick.
+- `src/spanish_words.rs`: The keyword rule that reads a text as Spanish.
 - `src/status.rs`: Intake's reading of other modules' status enums: every `match` on one lives here and names every variant, so a new status does not build until it is handled.
 - `src/summary_step.rs`: The homeowner's card approval step: she sees the job card before it goes out.
 - `src/text_failed_urgency.rs`: A failed text's call-back urgency.

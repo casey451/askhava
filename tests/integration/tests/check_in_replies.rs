@@ -502,3 +502,61 @@ async fn a_lost_problem_race_keeps_only_the_receipt(pool: PgPool) {
     assert!(problem_alerts(&pool).await.is_empty());
     assert_eq!(answer_count(&pool, job).await, 0);
 }
+
+/// Adds `job` (Connected at `connected`, no pick) to her closed request, as its first job or, with
+/// `linked`, as a stored job link.
+async fn another_request(db: &mut PgConnection, connected: Timestamp, linked: bool) -> Uuid {
+    let job: Uuid = sqlx::query_scalar(
+        "INSERT INTO jobs.job (status, emergency, created_at, status_at, timer_from) \
+         VALUES ('connected', false, $1, $1, $1) RETURNING id",
+    )
+    .bind(connected.to_sqlx())
+    .fetch_one(&mut *db)
+    .await
+    .expect("job");
+    let request: Uuid = sqlx::query_scalar(
+        "INSERT INTO intake.conversation (homeowner_id, job_id, language, first_inbox_id, \
+         consent_template, consent_sent_at, opened_at, closed_at) SELECT id, $1, 'en', \
+         gen_random_uuid(), 'consent', $2, $2, $2 FROM intake.homeowner RETURNING id",
+    )
+    .bind((!linked).then_some(job))
+    .bind(connected.to_sqlx())
+    .fetch_one(&mut *db)
+    .await
+    .expect("request");
+    if linked {
+        sqlx::query(
+            "INSERT INTO intake.intake_answer (conversation_id, question_id, choice, answered_at) \
+             VALUES ($1, 'job.' || $2, $2, $3)",
+        )
+        .bind(request)
+        .bind(job.simple().to_string())
+        .bind(connected.to_sqlx())
+        .execute(&mut *db)
+        .await
+        .expect("link");
+    }
+    job
+}
+
+/// TD-JOB-12 (JOB-015; L-1626, L-1630): with jobs in several requests, first jobs and linked ones, each
+/// NO answers the latest connection whose check-in is due, then the next; one not due is passed over.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_job_12_the_latest_due_connection_answers_across_requests(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    let oldest = connected_job(&mut db, days_ago(9)).await;
+    let not_due = another_request(&mut db, days_ago(1), false).await;
+    let latest = another_request(&mut db, days_ago(5), true).await;
+    let middle = another_request(&mut db, days_ago(7), false).await;
+    drop(db);
+    let h = hooks(&pool);
+    let mut closed = Vec::new();
+    for (n, job) in [(31, latest), (32, middle), (33, oldest)] {
+        assert_eq!(text(&h, n, "NO").await, StatusCode::OK);
+        closed.push(job);
+        for job in [latest, middle, oldest, not_due] {
+            let want = closed.contains(&job);
+            assert_eq!(status(&pool, job).await == "closed", want, "text {n}");
+        }
+    }
+}

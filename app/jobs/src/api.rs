@@ -88,6 +88,18 @@ pub async fn current(db: &mut PgConnection, id: Uuid) -> Result<JobRow, JobsErro
     crate::models::load(db, id).await
 }
 
+/// [`current`] of every job in `ids` (each once), in one read, by ID (JOB-015, D-7666).
+///
+/// # Errors
+///
+/// [`JobsError::NotFound`] when any of them is no job, or [`JobsError::Database`].
+pub async fn current_all(
+    db: &mut PgConnection,
+    ids: &[Uuid],
+) -> Result<Vec<(Uuid, JobRow)>, JobsError> {
+    crate::models::load_all(db, ids).await
+}
+
 /// The homeowner text the first-quote move sends (TXT-016; English and Spanish templates, T047).
 const FIRST_QUOTE: &str = "first_quote";
 /// How many times [`first_quote`] re-reads the job after losing a race to another move.

@@ -45,6 +45,7 @@ use std::sync::Arc;
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_businesses::api::speaks_spanish;
 use laftly_core::api::{Claimed, Guarded, HandlerError, NewTask, enqueue};
 use laftly_jobs::api::{JobStatus, job_number, lock_for_quote_change, move_to, record_job_facts};
 use laftly_messaging::api::{
@@ -620,11 +621,12 @@ async fn notices(
         prefers_spanish: language == "es",
         fee_free: pool.fee_free,
     };
+    let ids: Vec<Uuid> = new.iter().map(|r| r.business).collect();
+    let spanish = speaks_spanish(tx, &ids)
+        .await
+        .map_err(|_| IntakeError::Quotes)?;
     for r in new {
-        let speaks = laftly_businesses::api::business(tx, r.business)
-            .await
-            .map_err(|_| IntakeError::Quotes)?
-            .speaks_spanish;
+        let speaks = *spanish.get(&r.business).ok_or(IntakeError::Quotes)?;
         let card = stored.card.text_for(&lines, speaks);
         let notice = CardNotice {
             number,

@@ -74,6 +74,7 @@ mod safe_again;
 mod safety_text;
 mod scorecard_inputs;
 mod service;
+mod spanish_words;
 mod status;
 mod summary_step;
 mod text_failed_urgency;

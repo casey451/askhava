@@ -826,13 +826,15 @@ pub(crate) async fn request_jobs(
     .fetch_all(db)
     .await
     .map_err(|_| IntakeError::Database)?;
-    Ok(links
-        .into_iter()
-        .flatten()
-        .filter_map(|h| Uuid::parse_str(&h).ok())
-        .collect::<std::collections::BTreeSet<_>>()
-        .into_iter()
-        .collect())
+    Ok(linked_jobs(links))
+}
+
+/// The jobs stored job links name, each once, by ID; a link that is no ID is passed over.
+pub(crate) fn linked_jobs(links: Vec<Option<String>>) -> Vec<Uuid> {
+    let ids = links.iter().flatten();
+    let jobs: std::collections::BTreeSet<Uuid> =
+        ids.filter_map(|h| Uuid::parse_str(h).ok()).collect();
+    jobs.into_iter().collect()
 }
 
 /// Closes request `conversation` at `at` and drops its job links (INT-038); `false` if it was

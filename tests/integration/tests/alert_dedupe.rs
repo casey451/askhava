@@ -8,7 +8,9 @@
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_messaging::api::{WEBHOOKS_SILENT_ALERT, check_webhook_silence};
-use laftly_ops::api::{NewAlert, Severity, raise_alert, raise_alert_once, raise_kind_once};
+use laftly_ops::api::{
+    NewAlert, Severity, raise_alert, raise_alert_as, raise_alert_once, raise_kind_once,
+};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -161,4 +163,24 @@ async fn td_ops_34_raise_alert_opens_one_per_call(pool: PgPool) {
         raise_alert(&mut db, &alert).await.expect("second");
     }
     assert_eq!(open(&mut db, SUBJECT_KIND).await, 4);
+}
+
+/// L-1741 (SEC-015, D-7666): `raise_alert_as` stores one alert however often its ID is written, and
+/// another ID is another alert; a kind that is no code name stores none.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_ops_34_one_id_is_one_alert(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    let alert = |kind| NewAlert {
+        kind,
+        severity: Severity::High,
+        subject: Some(SUBJECT),
+    };
+    for id in [1, 1, 1, 2] {
+        raise_alert_as(&mut db, Uuid::from_u128(id), &alert(SUBJECT_KIND))
+            .await
+            .expect("raise");
+    }
+    assert_eq!(open(&mut db, SUBJECT_KIND).await, 2);
+    let bad = raise_alert_as(&mut db, Uuid::from_u128(3), &alert("Not A Code")).await;
+    assert!(bad.is_err());
 }

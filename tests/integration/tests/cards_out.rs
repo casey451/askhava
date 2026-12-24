@@ -937,3 +937,41 @@ async fn a_different_sent_card_is_not_a_replay(pool: PgPool) {
     assert_eq!(counts(&mut db, r.job).await, (0, 0));
     assert!(cards_out_texts(&mut db, r.her).await.is_empty());
 }
+
+/// TD-CARD-14 (CARD-012, BIZ-006; L-1623): of three businesses sent a Spanish request's card at once,
+/// only the one that ticked "We speak Spanish" is told she prefers it.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_card_14_only_a_spanish_speaking_business_is_told(pool: PgPool) {
+    let mut db = setup(&pool).await;
+    let mut all = Vec::new();
+    for n in 1..=3 {
+        all.push(business(&mut db, n, Shape::default()).await);
+    }
+    sqlx::query("UPDATE businesses.business SET speaks_spanish = (id = $1)")
+        .bind(all[1])
+        .execute(&mut db)
+        .await
+        .expect("tick");
+    let r = request(&mut db, "+19285550157", ts(DAY)).await;
+    sqlx::query("UPDATE intake.conversation SET language = 'es' WHERE id = $1")
+        .bind(r.conversation)
+        .execute(&mut db)
+        .await
+        .expect("language");
+    store(&mut db, r, r.job, true).await;
+    send_emergency(&mut db, &keys(), r.conversation, ts(DAY))
+        .await
+        .expect("sent");
+    let told: Vec<(bool, bool)> = notices(&mut db, r.job)
+        .await
+        .iter()
+        .map(|n| {
+            let whole = n.to_string();
+            let speaks = whole.contains(&all[1].to_string());
+            (speaks, whole.contains("prefers Spanish"))
+        })
+        .collect();
+    assert_eq!(told.len(), 3, "{told:?}");
+    assert!(told.iter().all(|(speaks, line)| speaks == line), "{told:?}");
+    assert!(told.contains(&(true, true)), "{told:?}");
+}

@@ -5,9 +5,11 @@
 //! hold it would place may not be in `privacy.retention_hold` yet, so the purge keeps the contact.
 //! [`unfinished`] answers that from `core.task` alone, by kind and dedupe-key prefix.
 
+use jiff_sqlx::ToSqlx;
 use sqlx::PgConnection;
+use sqlx::types::JsonValue;
 
-use crate::tasks::{Claimed, TaskError};
+use crate::tasks::{Claimed, NewTask, TaskError};
 
 /// PRIV-007, D-1839: true while any `core.task` of `kind` whose dedupe key starts with
 /// `key_prefix` has not finished: still due, running, or dead-lettered after its last attempt
@@ -28,6 +30,36 @@ pub async fn unfinished(
     )
     .fetch_one(db)
     .await
+    .map_err(|_| TaskError::Db)
+}
+
+/// JOB-006, D-7666: [`enqueue`](crate::tasks::enqueue) for many tasks in one statement, in their
+/// order: all are stored or, on an error, none; one whose dedupe key exists is passed over. Returns
+/// how many were new. The caller hands over a bounded number at a time.
+///
+/// # Errors
+/// [`TaskError::Db`] when the insert fails.
+pub async fn enqueue_all(db: &mut PgConnection, tasks: &[NewTask]) -> Result<u64, TaskError> {
+    let kinds: Vec<String> = tasks.iter().map(|t| t.kind.to_owned()).collect();
+    let payloads: Vec<JsonValue> = tasks.iter().map(|t| t.payload.clone()).collect();
+    let run_at: Vec<jiff_sqlx::Timestamp> = tasks.iter().map(|t| t.run_at.to_sqlx()).collect();
+    let max_attempts: Vec<i32> = tasks.iter().map(|t| t.max_attempts).collect();
+    let keys: Vec<Option<String>> = tasks.iter().map(|t| t.dedupe_key.clone()).collect();
+    sqlx::query!(
+        "INSERT INTO core.task (kind, payload, run_at, max_attempts, dedupe_key) \
+         SELECT t.kind, t.payload, t.run_at, t.max_attempts, t.dedupe_key \
+         FROM unnest($1::text[], $2::jsonb[], $3::timestamptz[], $4::integer[], $5::text[]) \
+         WITH ORDINALITY AS t (kind, payload, run_at, max_attempts, dedupe_key, at) ORDER BY t.at \
+         ON CONFLICT (dedupe_key) DO NOTHING",
+        &kinds,
+        &payloads,
+        run_at as _,
+        &max_attempts,
+        keys as _,
+    )
+    .execute(db)
+    .await
+    .map(|done| done.rows_affected())
     .map_err(|_| TaskError::Db)
 }
 

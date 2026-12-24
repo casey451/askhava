@@ -4,6 +4,8 @@
 //! (PRIV-001). Each function takes the caller's connection, so `service` can group them in one
 //! transaction with the audit row (JOB-005).
 
+use std::collections::BTreeMap;
+
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use sqlx::PgConnection;
@@ -118,6 +120,22 @@ pub(crate) async fn read(db: &mut PgConnection, id: Uuid) -> Result<Business, Bu
         after_hours: row.after_hours,
         status_changed_at: row.status_changed_at.to_jiff(),
     })
+}
+
+/// The "We speak Spanish" tick of each known business in `ids`, in one read (BIZ-006, CARD-012).
+pub(crate) async fn read_speaks_spanish(
+    db: &mut PgConnection,
+    ids: &[Uuid],
+) -> Result<BTreeMap<Uuid, bool>, BusinessesError> {
+    let rows = self::db(
+        sqlx::query!(
+            "SELECT id, speaks_spanish FROM businesses.business WHERE id = ANY($1)",
+            ids
+        )
+        .fetch_all(db)
+        .await,
+    )?;
+    Ok(rows.into_iter().map(|r| (r.id, r.speaks_spanish)).collect())
 }
 
 /// Moves the status only if it is still `from` (JOB-004); false when it moved on.

@@ -18,6 +18,7 @@ use laftly_messaging::api::Language;
 
 use crate::reply_words;
 use crate::safety_text::safety_language;
+pub use crate::spanish_words::reads_spanish;
 
 /// The CON-031 consent text's template ID (`messaging` templates).
 pub const CONSENT_TEMPLATE: &str = "consent";
@@ -160,62 +161,6 @@ pub fn wanted_language(words: &str, ai_spanish: Option<bool>) -> Language {
     } else {
         Language::En
     }
-}
-
-/// Common Spanish words that are not English words, folded (no accents, lower case).
-const SPANISH_WORDS: &[&str] = &[
-    "hola",
-    "buenos",
-    "buenas",
-    "mis",
-    "necesito",
-    "tengo",
-    "tiene",
-    "por",
-    "favor",
-    "gracias",
-    "el",
-    "los",
-    "las",
-    "del",
-    "una",
-    "que",
-    "con",
-    "para",
-    "esta",
-    "gotea",
-    "fuga",
-    "agua",
-    "casa",
-    "bano",
-    "cocina",
-    "funciona",
-    "puede",
-    "rompio",
-    "aire",
-    "calentador",
-    "lavabo",
-    "techo",
-    "puerta",
-    "luz",
-    "estufa",
-    "huele",
-];
-
-/// The keyword rule of D-065: two different Spanish words, or a letter only Spanish uses here.
-#[must_use]
-pub fn reads_spanish(words: &str) -> bool {
-    if words.chars().any(|c| matches!(c, 'ñ' | 'Ñ' | '¿' | '¡')) {
-        return true;
-    }
-    let folded = fold(words);
-    let mut found: Vec<&str> = folded
-        .split(' ')
-        .filter(|w| SPANISH_WORDS.contains(w))
-        .collect();
-    found.sort_unstable();
-    found.dedup();
-    found.len() >= 2
 }
 
 /// Questions about who is texting (CON-027), folded, matched as whole words in order.
