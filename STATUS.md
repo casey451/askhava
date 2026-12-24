@@ -1,14 +1,14 @@
 # Laftly build status
 
-Updated 2026-12-24T21:12:31Z by runner 0bd0019068a2 (manual).
+Updated 2026-12-24T22:32:15Z by runner 16e620434c7b (manual).
 
-**Idle since 15:54Z; 901 of 1008 done; week 77% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
+**Idle since 15:54Z; 901 of 1011 done; week 77% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 901 of 1008 build tasks (owner gates not counted)
+- **Tasks done:** 901 of 1011 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 15:54Z (no task in progress)
 - **Week:** 77% used, 40.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:11Z, 0 min before this update
+- **Last run:** 21:13Z, 78 min before this update
 - **Keeper:** last ran 14:50Z, next wake 15:10Z
 
 ## Needs attention
@@ -17,41 +17,41 @@ Updated 2026-12-24T21:12:31Z by runner 0bd0019068a2 (manual).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 29 problem(s) on tasks still to run (+230 on DONE tasks); first: T704: stored context_pct 39% but it measures 43%; regenerate
+- Strict plan check red: 29 problem(s) on tasks still to run (+232 on DONE tasks); first: T704: stored context_pct 39% but it measures 43%; regenerate
 
 ## Last 24 hours
 - no attempt ended in the last 24 hours
 
 ### Plan and harness merges on main
-- none
+- 22:25Z Plan: automatic job confirmation, with its seven bug fixes (D-7655) (#2411)
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 0 of 736 (0.0%) · partial 731 · unstarted 5
+**Requirements verified:** 483 of 736 (65.6%) · partial 248 · unstarted 5
 **Tasks merged (throughput only):** 901 of 1011
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 0 | 35 | 0 | 35 |
-| ai | 0 | 28 | 1 | 29 |
-| businesses | 0 | 57 | 1 | 58 |
-| calls | 0 | 25 | 0 | 25 |
-| consent | 0 | 35 | 0 | 35 |
-| fees | 0 | 52 | 0 | 52 |
-| intake | 0 | 44 | 0 | 44 |
-| job-cards | 0 | 24 | 0 | 24 |
-| licensing | 0 | 48 | 0 | 48 |
-| lifecycle | 0 | 28 | 0 | 28 |
-| messaging | 0 | 45 | 0 | 45 |
-| ops-recovery | 0 | 53 | 1 | 54 |
-| privacy | 0 | 31 | 0 | 31 |
-| quiet-hours | 0 | 9 | 0 | 9 |
-| quotes-pick | 0 | 56 | 0 | 56 |
-| recurring | 0 | 11 | 0 | 11 |
-| security | 0 | 53 | 2 | 55 |
-| terms | 0 | 35 | 0 | 35 |
-| website | 0 | 30 | 0 | 30 |
-| wording | 0 | 32 | 0 | 32 |
+| accessibility | 32 | 3 | 0 | 35 |
+| ai | 15 | 13 | 1 | 29 |
+| businesses | 37 | 20 | 1 | 58 |
+| calls | 19 | 6 | 0 | 25 |
+| consent | 28 | 7 | 0 | 35 |
+| fees | 21 | 31 | 0 | 52 |
+| intake | 22 | 22 | 0 | 44 |
+| job-cards | 17 | 7 | 0 | 24 |
+| licensing | 24 | 24 | 0 | 48 |
+| lifecycle | 26 | 2 | 0 | 28 |
+| messaging | 32 | 13 | 0 | 45 |
+| ops-recovery | 32 | 21 | 1 | 54 |
+| privacy | 10 | 21 | 0 | 31 |
+| quiet-hours | 5 | 4 | 0 | 9 |
+| quotes-pick | 31 | 25 | 0 | 56 |
+| recurring | 10 | 1 | 0 | 11 |
+| security | 27 | 26 | 2 | 55 |
+| terms | 35 | 0 | 0 | 35 |
+| website | 30 | 0 | 0 | 30 |
+| wording | 30 | 2 | 0 | 32 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
