@@ -138,7 +138,9 @@ fn chat_box(html: &str) -> String {
         .nth(1)
         .expect("the chat box");
     let inner = rest.split_once('>').expect("its tag").1;
-    unescaped(inner.split("</textarea>").next().expect("its end"))
+    let value = inner.split("</textarea>").next().expect("its end");
+    // As a browser does, the first line break after the tag is dropped (L-0595).
+    unescaped(value.strip_prefix('\n').unwrap_or(value))
 }
 
 fn unescaped(text: &str) -> String {

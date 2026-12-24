@@ -39,6 +39,7 @@ pub mod digest_email;
 pub mod email_due;
 pub mod email_provider;
 mod env_pairs;
+mod form_body;
 pub mod health_watch;
 pub mod healthz;
 pub mod help_forms;

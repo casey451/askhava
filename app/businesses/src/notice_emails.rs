@@ -28,7 +28,9 @@ use std::sync::Arc;
 use jiff::Timestamp;
 use laftly_adapters::api::EmailAdapter;
 use laftly_core::api::{Claimed, HandlerError, Ran, arizona_time, brand};
-use laftly_messaging::api::{EmailError, EmailSent, EmailTo, queue_account_email, send_email};
+use laftly_messaging::api::{
+    EmailError, EmailSent, EmailTo, Language, queue_account_email_in, send_email,
+};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::{Connection, PgConnection, PgPool, types::Uuid};
 
@@ -236,8 +238,9 @@ pub fn phone_linked_words(
 }
 
 /// One email to send: its template ID, the person whose language it uses, the mailboxes it goes
-/// to, and its words once rendered.
+/// to, and its words once rendered, in Spanish when `spanish` (BIZ-018).
 struct Planned {
+    spanish: bool,
     template: &'static str,
     to: Vec<Uuid>,
     words: [String; 2],
@@ -382,7 +385,7 @@ async fn store<E, P: NoticeParts>(
         let email = (planned.template, [business, task_id], &planned.words);
         let to = on_file(addresses, *mailbox);
         let to = to.ok_or(HandlerError("a recipient's address is not on file"))?;
-        let (row, made) = queue(&mut tx, mailer, *mailbox, email).await?;
+        let (row, made) = queue(&mut tx, mailer, (*mailbox, planned.spanish), email).await?;
         new |= made;
         rows.push((row, to));
     }
@@ -433,6 +436,7 @@ async fn plan<E, P: NoticeParts>(
         return Ok(None);
     }
     Ok(Some(Planned {
+        spanish,
         template,
         to,
         words,
@@ -525,6 +529,7 @@ fn returned_plan(
     let address = address.ok_or(HandlerError("the returned address is not on file"))?;
     let words = returned_words(spanish, address.expose_secret());
     Ok(Some(Planned {
+        spanish,
         template: "business_address_returned",
         to,
         words,
@@ -787,15 +792,17 @@ const ADDRESS_CHANGED: &str = "business_address_changed";
 async fn queue<E, P: NoticeParts>(
     db: &mut PgConnection,
     mailer: &AccountMailer<E, P>,
-    mailbox: Uuid,
+    (mailbox, spanish): (Uuid, bool),
     (template, subject_ids, [subject, body]): (&str, [Uuid; 2], &[String; 2]),
 ) -> Result<(Uuid, bool), HandlerError> {
     let (postal, kind) = (mailer.postal.0.as_str(), mailer.postal.1);
     let lines: Vec<String> = body.split("\n\n").map(str::to_owned).collect();
     let ids = (template, mailbox, subject_ids.as_slice());
     let now = mailer.clock.now();
-    let (row, new) = queue_account_email(
+    let language = if spanish { Language::Es } else { Language::En };
+    let (row, new) = queue_account_email_in(
         db,
+        language,
         (&mailer.secret, (postal, kind)),
         ids,
         (subject, &lines),

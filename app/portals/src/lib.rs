@@ -78,6 +78,7 @@ mod pick_flow;
 mod quote_cards;
 mod quote_page;
 mod receipts_page;
+mod refused_page;
 mod scorecard;
 mod scorecard_lines;
 mod scorecard_panels;
