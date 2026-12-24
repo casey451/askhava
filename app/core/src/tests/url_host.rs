@@ -73,6 +73,32 @@ fn a_local_host_in_any_spelling_the_client_reads_stops_live() {
     }
 }
 
+/// SEC-032 (L-2651, D-7651): a URL with white space or a control character anywhere is refused by
+/// its key alone, in every environment, since the client drops some of them and a check may not.
+#[test]
+fn a_url_with_white_space_or_a_control_character_is_refused() {
+    for url in [
+        "https://localhost ",
+        "https://127.0.0.1 ",
+        "https://127.0.0.1\u{a0}",
+        "https://local\thost",
+        "https://localhost\n",
+        "https://api.example.com ",
+        "https://api.example.com/v1 x",
+        "https://api.example.com\u{0}",
+    ] {
+        for environment in [Environment::Live, Environment::Test, Environment::Ci] {
+            assert_eq!(
+                check_base_url(environment, KEY, url),
+                Err(SettingsError::Invalid(KEY)),
+                "{url:?}"
+            );
+        }
+    }
+    let folder = "file:///tmp/stand in";
+    assert_eq!(check_base_url(Environment::Ci, KEY, folder), Ok(()));
+}
+
 /// Class guard: for any host text the client parses, a live startup is refused exactly when the
 /// client would reach a local host.
 fn host_text() -> impl Strategy<Value = String> {
