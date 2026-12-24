@@ -872,3 +872,5 @@ html:not(.js) .ptog{display:none}
 @media(min-width:360px){.lens.keep tbody th{white-space:nowrap}}
 .fold summary::before{flex-shrink:0}
 .terms+.fold,.terms+.fold~.fold{border-top:1px solid var(--line);margin:0;padding:6px 0;max-width:none}
+@media(max-width:359px){.lens.keep tbody th{font-size:.875rem;padding-inline:8px}}
+.reach>details{grid-column:1/-1}

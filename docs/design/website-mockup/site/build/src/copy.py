@@ -228,7 +228,7 @@ EN={
 'hw.ph':'Your info stays <em>yours</em>',
 'hw.p1':'Your number is never shared. Your first name and address go only to the business you pick.',  # FIXED WORD-007
 'hw.p2':'If the business asks for your number on that call, you can say no. Laftly never gives it to any business.',  # FIXED WORD-018
-'hw.p3':'It calls you on a private line. If you’d rather email, it gets your email address too.',
+'hw.p3':'Your pick calls you on a private line. If you’d rather email, it gets your email address too.',
 'hw.q1':'You see every quote, in the order it came in. #1 means first received, not first choice. If a business can no longer be picked, its quote says “no longer available.”',  # FIXED WORD-005
 'hw.q2':'Laftly doesn’t rank or rate businesses.',
 'hw.c1':'Laftly is a quote-request service, and it costs you nothing. The business you pick pays a set introduction fee: $25, $75 or $199, by job size.',  # FIXED WEB-026
@@ -369,7 +369,7 @@ EN={
 'q.w2':'On top of the repair price.',
 'bz.k4':'Is the pick real?',
 'bz.a4':'The homeowner confirms with a one-time code, or a text from their own phone. Only then do we ask you to pay.',
-'bz.comp':'Every job card says how many businesses got it. Quotes show in the order they arrive. No bidding rounds, no paid placement.',
+'bz.comp':'Quotes show in the order they arrive. Every job card says how many businesses got it. No bidding rounds, no paid placement.',
 'ab.chk':'Check',
 'ask.area':'We’re opening one area at a time.',
 'bz.vf':'Quoting a visit fee? You pay $25.',
@@ -602,7 +602,7 @@ ES={
 'hw.ph':'Sus datos <em>son suyos</em>',
 'hw.p1':'Su número nunca se comparte. Su nombre de pila y su dirección van solo al negocio que usted elija.',
 'hw.p2':'Si el negocio le pide su número en esa llamada, usted puede decir que no. Laftly nunca se lo da a ningún negocio.',
-'hw.p3':'Le llama por una línea privada. Si usted prefiere el correo electrónico, el negocio también recibe su dirección de correo.',
+'hw.p3':'El negocio que elija le llama por una línea privada. Si usted prefiere el correo electrónico, también recibe su dirección de correo.',
 'hw.q1':'Usted ve todas las cotizaciones, en el orden en que llegaron. La número 1 es la primera que llegó, no la preferida. Si ya no se puede elegir a un negocio, su cotización dice “ya no está disponible”.',
 'hw.q2':'Laftly no clasifica ni califica negocios.',
 'hw.c1':'Laftly es un servicio para pedir cotizaciones, y a usted no le cuesta nada. El negocio que usted elija le paga a Laftly una tarifa fija de presentación: $25, $75 o $199, según el tamaño del trabajo.',
@@ -617,7 +617,7 @@ ES={
 'bz.cardk':'Trabajo 1042','bz.c1':'Trabajo','bz.c1v':'El calentador de agua está goteando.','bz.c2':'Calentador','bz.c2v':'De gas, junto a la lavadora.','bz.c3':'Cuándo','bz.c3v':'En la próxima semana','bz.c4':'Enviada a','bz.c4v':'3 negocios',
 'bz.not':'Laftly no es contratista. Transmite esta solicitud y le avisa a quién eligió el cliente. Si lo eligen, el cliente lo contrata a usted directamente. Laftly no dirige, programa, supervisa ni paga el trabajo.',
 'bz.t0':'Datos','bz.t1':'Antes de que lo elijan','bz.t2':'Después de que usted confirma',
-'bz.tn':'Nombre de pila','bz.tn1':'No se muestra','bz.tn2':'Se muestra',
+'bz.tn':'Nombre','bz.tn1':'No se muestra','bz.tn2':'Se muestra',
 'bz.tm':'Teléfono','bz.tm1':'Nunca se comparte','bz.tm2':'Nunca se comparte',
 'bz.ta':'Dirección','bz.ta1':'No se muestra','bz.ta2':'Se muestra',
 'bz.tj':'Trabajo','bz.tj1':'Se muestra','bz.tj2':'Se muestra',
@@ -730,7 +730,7 @@ ES={
 'ask.err2':'Agregue unas palabras sobre el trabajo.',
 'ask.urg':'Las solicitudes urgentes salen de inmediato. De 8 p.m. a 8 a.m., solo las reciben los negocios que aceptan trabajos de noche. Las cotizaciones pueden tardar hasta 24 horas. En una emergencia, <a href="tel:911">llame al 911</a>.',
 'ask.pick':'Elija para cuándo.',
-'ask.danger':'¿Huele a gas o a quemado, hay humo, fuego o chispas, un contacto caliente, una descarga, un cable de luz caído, o suena la alarma de monóxido? Salga, aléjese y <a href="tel:911">llame primero al 911</a>.',
+'ask.danger':'¿Huele a gas o a quemado? ¿Hay humo, fuego o chispas? ¿Un contacto caliente, toques eléctricos o un cable de luz caído? ¿Suena la alarma de monóxido? Salga, aléjese y <a href="tel:911">llame primero al 911</a>.',
 'film.skipa':'Saltar la película',
 'ask.hcl':'¿Una sola vez o seguido? ¿Cuántas recámaras?',
 'ask.wet':'¿Hay agua cerca de luces o contactos? No se acerque. En una emergencia, <a href="tel:911">llame al 911</a>.',
