@@ -136,7 +136,7 @@ def test_each_changes_step_passes_its_own_rule_and_trusts_only_a_proven_line() -
         step, name = _changes(job), _ci()["jobs"][job]["name"]
         text = step["run"]
         assert step["env"]["GH_TOKEN"] == "${{ github.token }}", job
-        assert 'line="$(python3 scripts/ci_proven.py --job "$1" --flag "$2" --step-script "$0" || true)"' in text
+        assert 'line="$(python3 -I scripts/ci_proven.py --job "$1" --flag "$2" --step-script "$0" || true)"' in text
         assert '[[ "$line" =~ ^proven=[0-9a-f]{40}$ ]]' in text and text.count("ci_proven.py") == 1, job
         flags = [flag for _rule, flag in rule_of.findall(text)]
         assert sorted(flags) == sorted(flag for _name, flag in calls) and len(set(flags)) == len(flags), job

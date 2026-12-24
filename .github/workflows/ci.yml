@@ -241,7 +241,7 @@ jobs:
           < "$RUNNER_TEMP/changed-files.txt" grep -Eq '^(package(-lock)?\.json|tsconfig|eslint\.config|tests/(e2e|a11y)/|app/[^/]+/static/.*\.ts$|scripts/npm_audit\.py|\.github/workflows/ci\.yml)' && npm=true
           # Proven-parent pass (D-4281): a flag set true may go back to false only on an exact proven= line.
           proven() {
-            line="$(python3 scripts/ci_proven.py --job "$1" --flag "$2" --step-script "$0" || true)"
+            line="$(python3 -I scripts/ci_proven.py --job "$1" --flag "$2" --step-script "$0" || true)"
             echo "$1 $2: $line"
             [[ "$line" =~ ^proven=[0-9a-f]{40}$ ]]
           }
@@ -469,7 +469,7 @@ jobs:
           < "$RUNNER_TEMP/changed-files.txt" grep -Eq '^(app/|tests/(integration|security|recovery|fixtures|mutation)/|scripts/run_named_mutants\.py|migrations/|docs/legal/|docs/catalog/|docs/architecture\.md|docs/copy/mail-app-steps\.md|schemas/|scripts/pii_scan\.py|scripts/bootstrap_roles\.sql|stand_ins/|kit/layers\.json|kit/allowed_crates\.txt|Cargo\.(toml|lock)|rust-toolchain\.toml|clippy\.toml|deny\.toml|\.sqlx/|\.github/workflows/ci\.yml)' && rust=true
           # Proven-parent pass (D-4281): a flag set true may go back to false only on an exact proven= line.
           proven() {
-            line="$(python3 scripts/ci_proven.py --job "$1" --flag "$2" --step-script "$0" || true)"
+            line="$(python3 -I scripts/ci_proven.py --job "$1" --flag "$2" --step-script "$0" || true)"
             echo "$1 $2: $line"
             [[ "$line" =~ ^proven=[0-9a-f]{40}$ ]]
           }
@@ -653,7 +653,7 @@ jobs:
           < "$RUNNER_TEMP/changed-files.txt" grep -Eq '^(app/|tests/(integration|security|recovery|fixtures|coverage_floor\.json)|scripts/coverage_floor\.py|migrations/|docs/legal/|docs/catalog/|docs/architecture\.md|docs/copy/mail-app-steps\.md|schemas/|scripts/pii_scan\.py|scripts/bootstrap_roles\.sql|stand_ins/|kit/layers\.json|kit/allowed_crates\.txt|Cargo\.(toml|lock)|rust-toolchain\.toml|clippy\.toml|deny\.toml|\.sqlx/|\.github/workflows/ci\.yml)' && rust=true
           # Proven-parent pass (D-4281): a flag set true may go back to false only on an exact proven= line.
           proven() {
-            line="$(python3 scripts/ci_proven.py --job "$1" --flag "$2" --step-script "$0" || true)"
+            line="$(python3 -I scripts/ci_proven.py --job "$1" --flag "$2" --step-script "$0" || true)"
             echo "$1 $2: $line"
             [[ "$line" =~ ^proven=[0-9a-f]{40}$ ]]
           }
@@ -807,7 +807,7 @@ jobs:
           < "$RUNNER_TEMP/changed-files.txt" grep -Eq '^(app/|migrations/|docs/legal/|docs/catalog/|docs/architecture\.md|docs/copy/mail-app-steps\.md|schemas/|stand_ins/|tests/(e2e|a11y|perf)/|tests/security/(Cargo\.toml|tests/(perf_db_route|control_router_absent)\.rs)|perf/|package(-lock)?\.json|tsconfig|Cargo\.(toml|lock)|rust-toolchain\.toml|\.sqlx/|\.github/workflows/(ci|a11y)\.yml)' && run=true
           # Proven-parent pass (D-4281): a flag set true may go back to false only on an exact proven= line.
           proven() {
-            line="$(python3 scripts/ci_proven.py --job "$1" --flag "$2" --step-script "$0" || true)"
+            line="$(python3 -I scripts/ci_proven.py --job "$1" --flag "$2" --step-script "$0" || true)"
             echo "$1 $2: $line"
             [[ "$line" =~ ^proven=[0-9a-f]{40}$ ]]
           }
