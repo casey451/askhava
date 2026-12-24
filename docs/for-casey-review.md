@@ -315,7 +315,7 @@ Casey asked Fable to decide these; nothing needs you now.
 - **Not wired yet (D-2593).** The daily list import does not call this yet and no sender delivers the email.
 ## The homeowner calls contact card (T199, D-2409 to D-2413, November 10)
 
-- **Copy still to fix.** The welcome email's third line still says "Save the attached contact card", but the card is now a link to the download in the business portal, not an attachment. The line is pinned word for word by a test another task owns (`tests/integration/tests/business_consent.rs`), so a follow-up task that owns that test rewrites it (for example "Save the contact card from your business account"). Nothing is sent to a real business before then.
+- **Copy fixed (D-7645, December 23, 2026).** The welcome email's third line said "Save the attached contact card", but the card is a link, not an attachment. It now says "Save the contact card linked at the end of this email".
 
 ## Handyman split jobs: your ruling (plan change, D-2407 and D-2408, November 10)
 
@@ -4097,3 +4097,4 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - The 911 text no longer goes out for a stove burner in Spanish, a "sparkling new" outlet, a non-smoking home, a smoked brisket, or a car or burglar alarm said in Spanish (D-7632). A Spanish "alarma de seguridad" still gets it, because it also means a safety alarm. "My outlet is sparkling" still gets it, because she may mean sparking.
 - **D-7633** (December 23, 2026): texts now stop earlier in the evening for some out-of-town area codes, because part of each area is an hour or more ahead: 334 (Alabama), 219 (Indiana), 458 (Oregon), 250, 236, 257, 672 and 778 (British Columbia), 367 and 581 (Quebec), and 306, 639 and 474 (Saskatchewan). Phenix City, Alabama is in the Central zone by law but runs on Eastern time, so we go by the clock people there use. Arizona numbers are not affected.
 - **D-7647** (December 23, 2026): the accessibility check, which takes about 30 minutes, no longer repeats itself when a branch takes in the newest main and not one byte of the branch changes. It still runs in full whenever anything differs, whenever GitHub can't be read, and on main every night.
+- **D-7645** (December 23, 2026): the welcome email told a new business to save the "attached" contact card, but nothing is attached: the card is a link. It now says "Save the contact card linked at the end of this email". The email is in English only, so there is no Spanish to check. Also, a Google link with a profile number is now saved as that number alone, so a search added to it is never shown, and a business whose state record has no usable phone number is offered the email or letter step instead of a text that could never arrive.

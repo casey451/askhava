@@ -31,7 +31,8 @@ pub use crate::alerts::{
 pub use crate::audit_subjects::{AuditSubject, audit_subjects, audited_ids};
 pub use crate::digest_rows::{
     DigestAlert, DigestRow, StatusChangeRow, TradeActive, digest_alerts, digest_opened,
-    digest_reminded, digest_sent, latest_digest, system_status_changes, trade_active_counts,
+    digest_reminded, digest_sent, latest_digest, system_moved_to, system_status_changes,
+    trade_active_counts,
 };
 pub use crate::help_keyword_of::{contact_created_at, help_keyword_of};
 pub use crate::help_request_keys::help_requests_of_homeowner;

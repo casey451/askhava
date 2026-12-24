@@ -7,12 +7,12 @@
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
 use laftly_businesses::api::{
-    BusinessesError, Capability, CapabilityAnswers, JobTypeChoice, LICENSE_CHANGE_KIND, LargestJob,
-    Reapplied, business, checklist_offer, create, job_types, license_change_words, pause_self,
-    pre_ticked, reapply_license, save_capability,
+    BusinessesError, Capability, CapabilityAnswers, JobTypeChoice, Known, LICENSE_CHANGE_KIND,
+    LargestJob, Reapplied, business, checklist_offer, create, job_types, license_change_words,
+    pause_self, pre_ticked, reapply_license, save_capability,
 };
 use laftly_catalog::api::{Catalog, parse};
-use laftly_licensing::api::ClassMap;
+use laftly_licensing::api::{ClassMap, import_roc_list};
 use laftly_ops::api::Actor;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -36,6 +36,18 @@ fn when() -> (Date, Timestamp) {
 
 const WINDOWS: (&str, &str) = ("window_cleaning", "inside and outside windows");
 
+/// Records an ROC list with one R-11 license and answers what its holder is known by.
+async fn r11_known(db: &mut PgConnection) -> Known<'static> {
+    let list = "license_number,class,status,issued_on\nROC900011,R-11,Active,2014-02-03\n";
+    import_roc_list(db, "2026-11-09".parse().expect("fake date"), list)
+        .await
+        .expect("ROC list");
+    Known {
+        roc_license: Some("ROC900011"),
+        city_names: None,
+    }
+}
+
 /// An active R-11 business with every electrical job type ticked, plus `extra` if given.
 async fn r11_business(db: &mut PgConnection, extra: Option<(&str, &str)>) -> Uuid {
     laftly_catalog::api::load(db, &catalog())
@@ -54,7 +66,8 @@ async fn r11_business(db: &mut PgConnection, extra: Option<(&str, &str)>) -> Uui
         },
         after_hours: false,
     };
-    save_capability(db, id, &offer, &answers, (Actor::System, now()))
+    let known = r11_known(db).await;
+    save_capability(db, id, known, &answers, (Actor::System, now()))
         .await
         .expect("saved");
     sqlx::query("UPDATE businesses.business SET status = 'active' WHERE id = $1")

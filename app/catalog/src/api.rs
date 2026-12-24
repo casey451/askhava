@@ -172,3 +172,16 @@ pub async fn lock_enabled_categories(
 ) -> Result<Vec<String>, CatalogError> {
     service::lock_enabled(tx, codes).await
 }
+
+/// LIC-001: whether any stored category of `codes` has a license kind in `kinds`, in one read (a
+/// sign-up's trades against the ROC kinds).
+///
+/// # Errors
+/// [`CatalogError::Database`].
+pub async fn any_license_kind(
+    db: &mut PgConnection,
+    codes: &[String],
+    kinds: &[&str],
+) -> Result<bool, CatalogError> {
+    service::any_license_kind(db, codes, kinds).await
+}

@@ -27,7 +27,7 @@ use laftly_adapters::api::{LicenseRecords, VerifyAdapter};
 use laftly_core::api::{
     Claimed, Clock, HandlerError, NewTask, SettingsError, due_or_running, enqueue,
 };
-use laftly_licensing::api::{DailyListSettings, next_slot, roc_lists};
+use laftly_licensing::api::{DailyListSettings, latest_roc_list, next_slot};
 use laftly_messaging::api::{AreaCodes, SendWindow, window};
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::json;
@@ -73,15 +73,18 @@ where
     }
 }
 
-/// Queues the run due [`RESUME_LAG`] after the next daily list run hour, carrying `payload`, once
-/// per day (dedupe key by the slot). Returns whether it was queued now.
+/// Queues the next run due after `now`, [`RESUME_LAG`] after a daily list run hour, carrying
+/// `payload`, once per day (dedupe key by the slot). A call between the list hour and its run takes
+/// today's run, not tomorrow's (Hermes L-2859). Returns whether it was queued now.
 async fn queue_run(
     conn: &mut PgConnection,
     now: Timestamp,
     lists: DailyListSettings,
     payload: serde_json::Value,
 ) -> Result<bool, BusinessesError> {
-    let slot = next_slot(now, lists.run_hour, DAY).ok_or(BusinessesError::Database)?;
+    let since = now.checked_sub(RESUME_LAG);
+    let since = since.map_err(|_| BusinessesError::Database)?;
+    let slot = next_slot(since, lists.run_hour, DAY).ok_or(BusinessesError::Database)?;
     let due = slot.checked_add(RESUME_LAG);
     let due = due.map_err(|_| BusinessesError::Database)?;
     let mut task = NewTask::new(RESUME_KIND, payload, due);
@@ -93,8 +96,9 @@ async fn queue_run(
 /// BIZ-026, JOB-006: seeds the run chain with no list acted on yet; a no-op while any run of the
 /// chain is due or running (`core::api::due_or_running`), so a start-up never takes the key the
 /// live chain's next run needs, even with an overdue run not yet claimed. Otherwise it queues the
-/// run whose due time ([`RESUME_LAG`] after the slot) is next, so a seed between the list hour and
-/// its run takes today's key, not tomorrow's. A chain lost to a dead letter is seeded again.
+/// next run (`queue_run`). A chain lost to a dead letter is seeded again. The check and the queue
+/// hold one lock, so of two workers starting at once the second sees the first one's run (Hermes
+/// L-2857); a running chain needs no lock, since its task stays live until its next run is queued.
 ///
 /// # Errors
 /// [`BusinessesError::Database`].
@@ -103,14 +107,19 @@ pub async fn schedule_record_resume(
     now: Timestamp,
     lists: DailyListSettings,
 ) -> Result<(), BusinessesError> {
+    let mut tx = db(conn.begin().await)?;
+    let lock = sqlx::query!(
+        "SELECT pg_advisory_xact_lock(hashtextextended($1, 690))",
+        RESUME_KIND
+    );
+    db(lock.execute(&mut *tx).await)?;
     let prefix = format!("{RESUME_KIND}.");
-    let live = due_or_running(conn, RESUME_KIND, &prefix).await;
+    let live = due_or_running(&mut tx, RESUME_KIND, &prefix).await;
     if live.map_err(|_| BusinessesError::Database)? {
         return Ok(());
     }
-    let since = now.checked_sub(RESUME_LAG);
-    let since = since.map_err(|_| BusinessesError::Database)?;
-    queue_run(conn, since, lists, json!({})).await.map(|_| ())
+    queue_run(&mut tx, now, lists, json!({})).await?;
+    db(tx.commit().await)
 }
 
 /// The [`RESUME_KIND`] handler (BIZ-026, JOB-006): when the latest ROC list is not the one its
@@ -146,9 +155,9 @@ pub async fn run_record_resume(
 
 /// The latest recorded ROC list's date, as `YYYY-MM-DD`.
 async fn latest_list(conn: &mut PgConnection) -> Result<Option<String>, BusinessesError> {
-    let lists = roc_lists(conn).await;
-    let lists = lists.map_err(|_| BusinessesError::Database)?;
-    Ok(lists.last().map(|l| l.list_date.to_string()))
+    let latest = latest_roc_list(conn).await;
+    let latest = latest.map_err(|_| BusinessesError::Database)?;
+    Ok(latest.map(|day| day.to_string()))
 }
 
 /// BIZ-026: for ROC list `list`, queues one [`RESUME_ONE_KIND`] task per waiting sign-up, at most

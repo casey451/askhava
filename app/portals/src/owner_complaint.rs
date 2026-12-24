@@ -8,7 +8,7 @@
 //! never takes the report, D-7421) and runs
 //! `businesses::api::count_problem`, which records at most one complaint per job. [`problem_reports`]
 //! lists the PROBLEM alerts raised in the last 30 days with job number, kept words, safety mark and
-//! whether the job is counted; no homeowner contact field (PRIV-006). Neither sends a text.
+//! whether its business is counted for the job; no homeowner contact field (PRIV-006). Neither sends a text.
 //!
 //! T712 (D-4423, D-3890): [`owner_problem_reports_page`] renders `owner_problem_reports.html` from
 //! those rows: each uncounted one has a form posting the CSRF token, the alert ID and a kind
@@ -138,7 +138,8 @@ pub struct ProblemReport {
     pub words: String,
     /// True for a `jobs.problem_report_safety` alert (OPS-005).
     pub safety: bool,
-    /// True when the job already has a complaint (JOB-016).
+    /// True when the business the report is about already has a complaint for the job (JOB-016,
+    /// D-7421).
     pub counted: bool,
 }
 
@@ -154,7 +155,7 @@ impl fmt::Debug for ProblemReport {
 }
 
 /// JOB-016, PRIV-006, TXT-020, D-4423: every PROBLEM alert raised in the 30 days before `now`,
-/// newest first, with its job number, kept words, safety mark and whether its job is counted. An
+/// newest first, with its job number, kept words, safety mark and whether it is counted. An
 /// alert resolved inside the window but raised before it is left out, and so is one whose words
 /// are no longer kept. Reads only.
 ///
@@ -176,23 +177,36 @@ pub async fn problem_reports(
             found.push(row);
         }
     }
-    let jobs: Vec<Uuid> = found.iter().map(|(job, _)| *job).collect();
+    let jobs: Vec<Uuid> = found.iter().map(|(about, _)| about.job).collect();
     let counted = counted_jobs(conn, &jobs).await?;
     Ok(found
         .into_iter()
-        .map(|(job, mut row)| {
-            row.counted = counted.contains(&job);
+        .map(|(about, mut row)| {
+            row.counted = counted.iter().any(|pair| about.is(*pair));
             row
         })
         .collect())
 }
 
-/// One listed report with its job, or `None` when its words are no longer kept.
+/// What a report is about: its job and the business a press would count it against (D-7421);
+/// `None` for a job with no settled pick by then, which any complaint on the job marks counted.
+struct About {
+    job: Uuid,
+    business: Option<Uuid>,
+}
+
+impl About {
+    fn is(&self, (job, business): (Uuid, Uuid)) -> bool {
+        self.job == job && self.business.is_none_or(|b| b == business)
+    }
+}
+
+/// One listed report with what it is about, or `None` when its words are no longer kept.
 async fn report(
     conn: &mut PgConnection,
     proof: &OwnerSessionProof,
     a: &DigestAlert,
-) -> Result<Option<(Uuid, ProblemReport)>, CountRefused> {
+) -> Result<Option<(About, ProblemReport)>, CountRefused> {
     let Some((INBOX, inbox)) = a.subject.as_ref().map(|(k, id)| (k.as_str(), *id)) else {
         return Ok(None);
     };
@@ -205,6 +219,13 @@ async fn report(
     let number = job_number(conn, kept.job)
         .await
         .map_err(|_| CountRefused::Database)?;
+    let pick = settled_pick(conn, kept.job, a.raised_at)
+        .await
+        .map_err(|_| CountRefused::Database)?;
+    let about = About {
+        job: kept.job,
+        business: pick.map(|p| p.business),
+    };
     let row = ProblemReport {
         alert: a.id,
         raised_at: a.raised_at,
@@ -213,7 +234,7 @@ async fn report(
         safety: a.kind == PROBLEM_SAFETY_ALERT,
         counted: false,
     };
-    Ok(Some((kept.job, row)))
+    Ok(Some((about, row)))
 }
 
 /// A press the page refused: why, the alert ID it named (when it was one) and the kind as posted,

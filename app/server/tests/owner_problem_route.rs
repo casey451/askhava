@@ -31,7 +31,7 @@ use laftly_jobs::api::{
 use laftly_licensing::api::{ClassMap, Holder, Job as LicensedJob, LicenseKind};
 use laftly_ops::api::{Actor, EXPORT_PAGE_MAX, digest_alerts, export_audit};
 use laftly_payments::api::{EntryKind, LedgerEntry, NewEntry, ledger_append, no_fee_release};
-use laftly_picks::api::{PagePick, Settled, page_pick, settle};
+use laftly_picks::api::{PagePick, Settled, page_pick, settle, settled_pick};
 use laftly_portals::api::{
     CookieJar, OwnerAuth, Realm, SecondFactor, bootstrap_owner, csrf_token, ensure_pre_session,
     owner_sign_in, start_session,
@@ -427,7 +427,10 @@ async fn td_biz_59_the_owner_counts_a_report_once(pool: PgPool) {
     assert_eq!((done.status, done.location.as_str()), (303, LIST));
     assert_eq!(recorded(&w).await, 1, "one complaint");
     let mut db = pool.acquire().await.expect("db");
-    assert_eq!(counted_jobs(&mut db, &[job]).await.expect("read"), [job]);
+    let picked = settled_pick(&mut db, job, Timestamp::now()).await;
+    let firm = picked.expect("read").expect("picked").business;
+    let counted = counted_jobs(&mut db, &[job]).await;
+    assert_eq!(counted.expect("read"), [(job, firm)]);
     let list = get(&w, LIST, &w.jar).await;
     assert_eq!(list.text.matches("Counted as a complaint").count(), 1);
     assert_eq!(
