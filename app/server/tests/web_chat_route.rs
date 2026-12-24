@@ -337,9 +337,9 @@ async fn td_sec_72_a_broken_photo_post_is_still_checked_for_its_token(pool: PgPo
     let w = world(&pool);
     let (cookie, token, _) = opened(&w, 30).await;
     let zeros = "0".repeat(64);
-    let photos = |status: &str| {
+    let photos = |code: &str| {
         let all = w.events.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let want = [status.to_owned(), "/request/photos".to_owned()];
+        let want = [code.to_owned(), "/request/photos".to_owned()];
         all.iter().filter(|e| **e == want).count()
     };
     let form = "multipart/form-data; boundary=fake";
