@@ -56,6 +56,32 @@ pub async fn audit_subjects(
         .collect())
 }
 
+/// OPS-039, D-3844: how many `action` rows about the `kind` records `ids` were written at or after
+/// `from` and before `to`, counted by the database, so no row is read (L-3037).
+///
+/// # Errors
+///
+/// [`OpsError::Database`].
+pub async fn audit_count(
+    db: &mut PgConnection,
+    action: &str,
+    (kind, ids): (&str, &[Uuid]),
+    (from, to): (Timestamp, Timestamp),
+) -> Result<i64, OpsError> {
+    sqlx::query_scalar!(
+        "SELECT count(*) AS \"n!\" FROM ops.audit_log WHERE subject_kind = $1 AND action = $2 \
+         AND subject_id = ANY($3) AND at >= $4 AND at < $5",
+        kind,
+        action,
+        ids,
+        from.to_sqlx(),
+        to.to_sqlx()
+    )
+    .fetch_one(db)
+    .await
+    .map_err(|_| OpsError::Database)
+}
+
 /// JOB-006: the subset of these record IDs with an audit mark for this action
 /// and subject kind. Multiple matching marks still return the ID only once.
 ///

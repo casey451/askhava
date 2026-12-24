@@ -19,6 +19,7 @@ use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
 use crate::models::{self, QuotesError};
+use crate::notify::QuotesIn;
 
 /// The `core.task` kind of the quote-count update event (TXT-017); its handler is T583's.
 pub const COUNT_UPDATE_KIND: &str = "quotes.count_update";
@@ -60,4 +61,23 @@ pub(crate) async fn queue_if_new(
         .await
         .map_err(|_| QuotesError::Database)?;
     Ok(())
+}
+
+/// TXT-017, D-7644: the job's quotes her page shows, and every one ever confirmed, by its shown
+/// number, which no edit or withdrawal clears (migration 0202).
+pub(crate) async fn quotes_in(db: &mut PgConnection, job: Uuid) -> Result<QuotesIn, QuotesError> {
+    let row = sqlx::query!(
+        "SELECT count(shown_number) AS \"confirmed!\", \
+         count(*) FILTER (WHERE confirmed AND withdrawn_at IS NULL) AS \"shown!\" \
+         FROM quotes.quote WHERE job_id = $1",
+        job
+    )
+    .fetch_one(db)
+    .await
+    .map_err(|_| QuotesError::Database)?;
+    let count = |v: i64| u32::try_from(v).unwrap_or(u32::MAX);
+    Ok(QuotesIn {
+        shown: count(row.shown),
+        confirmed: count(row.confirmed),
+    })
 }
