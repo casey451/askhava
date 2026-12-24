@@ -40,7 +40,8 @@ use jiff::civil::Date;
 use jiff::tz::{TimeZone, offset};
 use laftly_adapters::api::PoolNumber;
 use laftly_privacy::api::{
-    Field, Purpose, Readback, Reader, Vault, read_contact, read_for_readback,
+    Field, Purpose, Readback, Reader, Vault, VaultError, find_by_phone, read_contact,
+    read_for_readback,
 };
 use rand::TryRng;
 use rand::rngs::SysRng;
@@ -138,8 +139,8 @@ pub fn caller_digest(secret: &SecretString, version: u16, caller: &SecretString)
     let number = caller.expose_secret().trim();
     let e164 = number
         .strip_prefix('+')
-        .is_some_and(|d| (8..=15).contains(&d.len()) && d.bytes().all(|b| b.is_ascii_digit()));
         .filter(|d| !d.starts_with('0'))
+        .is_some_and(|d| (8..=15).contains(&d.len()) && d.bytes().all(|b| b.is_ascii_digit()));
     let normal = if e164 { number } else { "anonymous" };
     let mut mac = <Hmac<Sha256> as KeyInit>::new_from_slice(secret.expose_secret().as_bytes())
         .unwrap_or_else(|_| unreachable!("HMAC accepts a key of any length"));
@@ -188,8 +189,9 @@ pub async fn call_start(
 
 /// FEE-022, D-1836, D-3118: the open line on pool number `pool_number` whose homeowner has the
 /// phone `dialed` (the dialed leg's `To`), when exactly one open line on that number is hers;
-/// `None` otherwise. The status route creates a start whose webhook write was lost on it. Call it
-/// outside a transaction (the vault refuses a read inside one).
+/// `None` otherwise. The status route creates a start whose webhook write was lost on it. Her
+/// phone is looked up in the vault's index only, never the business directory: a homeowner whose
+/// phone is also a business's is still her (D-3527, L-2397).
 ///
 /// # Errors
 ///
