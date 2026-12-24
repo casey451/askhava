@@ -5,7 +5,7 @@
   "len": 4.0,
   "caps": [
    [
-    "When something breaks, you call around.",
+    "Something breaks. You call around.",
     0.5,
     3.7
    ]
@@ -17,7 +17,7 @@
   "len": 4.0,
   "caps": [
    [
-    "You explain it over and over.",
+    "You explain it again. And again.",
     0.3,
     3.7
    ]
@@ -31,7 +31,7 @@
   "fo": 0.35,
   "caps": [
    [
-    "Then you wait.",
+    "And then you wait.",
     0.5,
     3.25
    ]
@@ -83,12 +83,12 @@
   "fi": 0.5,
   "caps": [
    [
-    "You see every quote in one place.",
+    "Every quote, in one place.",
     0.45,
     2.45
    ],
    [
-    "You just pick the right fit.",
+    "Pick the one that fits.",
     2.65,
     4.8
    ]
@@ -100,7 +100,7 @@
   "len": 4.0,
   "caps": [
    [
-    "Only the business you pick gets your address.",
+    "Only they get your address.",
     0.35,
     3.75
    ]
@@ -112,7 +112,7 @@
   "len": 2.8,
   "caps": [
    [
-    "And nobody gets your number.",
+    "Nobody gets your number.",
     0.25,
     2.6
    ]
@@ -124,7 +124,7 @@
   "len": 3.0,
   "caps": [
    [
-    "Pick one, and the rest never call.",
+    "So the rest never call.",
     0.25,
     2.8
    ]
@@ -136,7 +136,7 @@
   "len": 3.0,
   "caps": [
    [
-    "One place to ask, whatever breaks next.",
+    "Whatever breaks next, just ask.",
     0.25,
     2.8
    ]
@@ -148,7 +148,7 @@
   "len": 4.0,
   "caps": [
    [
-    "And it’s free for homeowners!",
+    "And Laftly costs you nothing!",
     0.45,
     3.65
    ]

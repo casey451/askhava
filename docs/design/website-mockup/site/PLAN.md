@@ -2497,3 +2497,6 @@ Owner's point: other quote sites get you called by everyone, even after you have
 
 ## 50. Round 38: the music turns (Dec 23)
 Opening score kept. At "Tell Laftly once" a second score in C major takes over (house/film/score2.mp3, 13 credits): drums with the shop lights, the full melody with the arrival, last chord with the name, rung on by tail.py. One fixed loudness gain, so the happy half stays about 6 dB above the opening. Owner asked for "And it's free for homeowners!" (the one exclamation mark; the AI-smell scan flags it, kept).
+
+## 51. Round 39: tighter script, nobody shut out (Dec 23)
+Customer-facing copy no longer says "homeowner": renters and people looking after a relative's place ask too (changes file section 2 item 9: tenants' requests go out normally). The business page keeps the word, some of it is fixed legal wording. The film's last line says Laftly costs nothing, so the repair itself never sounds free. Script cut from 84 words to 72; "pick" is said once.

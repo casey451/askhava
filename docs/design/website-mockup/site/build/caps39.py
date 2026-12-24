@@ -4,7 +4,7 @@ from playwright.sync_api import sync_playwright
 from PIL import Image
 O='/tmp/claude-0/s/471770139541/scratchpad/shots29/cap-'
 Z="z=>{const a=[...document.querySelectorAll('body *')].map(e=>[e,parseFloat(getComputedStyle(e).fontSize)]);a.forEach(([e,f])=>e.style.fontSize=f*z+'px');dispatchEvent(new Event('resize'))}"
-T=(28.5,32,35,38,41.5)
+T=(35,38)
 def shot(b,w,h,l,z,sel,n,cols):
     pg=b.new_context(viewport={'width':w,'height':h},device_scale_factor=1.5 if w<700 else 1).new_page();er=[];pg.on('pageerror',lambda e:er.append(str(e)))
     pg.goto(f'http://127.0.0.1:8772/index{l}.html');pg.wait_for_timeout(1200)
