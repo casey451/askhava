@@ -30,13 +30,17 @@
 //! included, gets [`CONTENT_SECURITY_POLICY`]. Guarded by `src/tests/csp_marker.rs`.
 
 use std::collections::HashMap;
+use std::convert::Infallible;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError, RwLock};
 
-use axum::extract::{ConnectInfo, Form, FromRef, FromRequest, MatchedPath, Request, State};
+use axum::extract::{
+    ConnectInfo, Form, FromRef, FromRequest, FromRequestParts, MatchedPath, Request, State,
+};
 use axum::http::header::{self, HeaderName, HeaderValue};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::request::Parts;
+use axum::http::{Extensions, HeaderMap, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, IntoResponseParts, Response, ResponseParts};
 use axum_extra::extract::cookie::CookieJar;
@@ -127,15 +131,32 @@ pub fn configure_security_events(setting: Option<u32>, client_ip: ClientIpPolicy
 /// the socket peer (`0.0.0.0` when the router was served without connect info).
 #[must_use]
 pub fn security_event_client(request: &Request) -> IpAddr {
-    let peer = request
-        .extensions()
+    client_of(request.headers(), request.extensions())
+}
+
+/// [`security_event_client`] as a handler's argument, for a limit counted per address (SEC-014,
+/// SEC-040, D-7640).
+#[derive(Debug, Clone, Copy)]
+pub struct ClientAddress(pub(crate) IpAddr);
+
+impl<S: Send + Sync> FromRequestParts<S> for ClientAddress {
+    type Rejection = Infallible;
+
+    async fn from_request_parts(parts: &mut Parts, _: &S) -> Result<Self, Infallible> {
+        Ok(Self(client_of(&parts.headers, &parts.extensions)))
+    }
+}
+
+/// The client address of a request with `headers` and `extensions` (SEC-040).
+fn client_of(headers: &HeaderMap, extensions: &Extensions) -> IpAddr {
+    let peer = extensions
         .get::<ConnectInfo<SocketAddr>>()
         .map_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED), |info| info.0.ip());
     let policy = CLIENT_IP.read().unwrap_or_else(PoisonError::into_inner);
     match policy.as_ref() {
-        Some(policy) => policy.client_ip(request.headers(), peer),
+        Some(policy) => policy.client_ip(headers, peer),
         None => ClientIpPolicy::from_pairs(std::iter::empty())
-            .map_or(peer, |policy| policy.client_ip(request.headers(), peer)),
+            .map_or(peer, |policy| policy.client_ip(headers, peer)),
     }
 }
 

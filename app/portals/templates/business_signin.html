@@ -1,9 +1,10 @@
 {% extends "base.html" %}
-{#- Business sign-in (T084; SEC-004, SEC-026, A11Y-030, A11Y-031; D-1724 to D-1726). Five screens:
+{#- Business sign-in (T084; SEC-004, SEC-026, A11Y-030, A11Y-031; D-1724 to D-1726). Six screens:
     "form" asks for the sign-in email (a failed submit puts "Error: " in the title, a focused
     summary first in main, before the h1 (T657, D-4326), with a link to the field, and keeps the value); "sent" says the same thing
     whether or not the address is on file; "open" is the emailed link's page, whose one button
-    signs in (opening the link changes nothing); "ended" is a used, expired or unknown link;
+    signs in (opening the link changes nothing); "limited" is that page after a press past a
+    code-send limit, with Confirm's line in place of "Press the button" (D-7640); "ended" is a used, expired or unknown link;
     "done" is a finished sign-in, with one more line linking to the capability step for an owner
     whose business has no saved capability yet (T464, BIZ-049, D-3676). Forms post with novalidate and never disable their button. -#}
 {% block title %}{% if failed %}Error: {% endif %}{% if screen == "sent" %}Check your email{% else if screen == "ended" %}This sign-in link has stopped working{% else if screen == "done" %}You're signed in{% else %}Sign in to your business account{% endif %}{% endblock %}
@@ -11,9 +12,10 @@
 {% if screen == "sent" %}<h1 id="signin-sent" tabindex="-1" autofocus>Check your email</h1>
 <p>If that email belongs to a business account, we've just sent a sign-in link to it.</p>
 <p>You can use the link once, and it runs out after 15 minutes. If it doesn't come, check your spam folder or <a href="/b/sign-in">ask for a new one</a>.</p>
-{% else if screen == "open" %}<h1>Sign in to your business account</h1>
-<p>Press the button to finish signing in.</p>
-<form method="post" action="/b/sign-in/{{ token }}" novalidate>
+{% else if screen == "open" || screen == "limited" %}<h1>Sign in to your business account</h1>
+{% if screen == "limited" %}<p id="signin-limited" role="status">You've asked for too many codes. Try again in an hour, or tomorrow if you see this again.</p>
+{% else %}<p>Press the button to finish signing in.</p>
+{% endif %}<form method="post" action="/b/sign-in/{{ token }}" novalidate>
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <p><button type="submit" id="signin-button">Sign in</button></p>
 </form>
