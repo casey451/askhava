@@ -16,8 +16,10 @@
 //! a listed word ("joes.beer.biz") is cut whole before the list could split it. Words are matched
 //! as a reader sees them, through `core`'s `visible_text` (D-7425); the text kept is as written.
 
-use laftly_catalog::api::RESTRICTED_WORDS;
+use laftly_catalog::api::{RESTRICTED_WORDS, same_phrase};
 use laftly_core::api::{is_invisible, visible_text};
+
+use crate::split_domain::{ADDED_WORD_ENDINGS, WORD_ENDINGS};
 
 /// Cues that put a name or on-site contact next: fire unless an everyday word follows.
 const NAME_CUES: &str = "ask for|talk to|speak to|speak with|meet|pregunte por";
@@ -45,9 +47,19 @@ const ROLES: &str =
 const STREET_WORDS: &str = "st street ave avenue dr drive rd road ln lane blvd way ct court pl place cir circle pkwy hwy highway trl trail ter loop box calle avenida camino";
 const NUMBER_WORDS: &str = "zero oh o one two three four five six seven eight nine ten eleven twelve twenty thirty forty fifty sixty seventy eighty ninety hundred thousand double triple cero uno dos tres cuatro cinco seis siete ocho nueve diez";
 /// Words that put a gate or door code next (CARD-008, D-2622).
-const CODE_CUES: &str = "code codigo código gate pin clave portón";
+const CODE_CUES: &str = "code codigo código gate pin clave portón porton";
+/// The cues that also name the thing itself: "New gate 1,500 plus tax" (D-7641).
+const GATES: &str = "gate portón porton";
 /// Words after a [`CODE_CUES`] cue within which the code's digits may start.
 const CODE_REACH: usize = 3;
+/// Words that may stand between a cue and a code with a comma ("clave del portón 4,412"); so
+/// may a lone sign ("gate code # 4,412"); after any other word it is an amount (D-7641).
+const CODE_LINKS: &str =
+    "is es number número numero no the to for del de la el door puerta be now will";
+/// Domain endings hardly any sentence starts with, so after a full stop they still spell a domain
+/// (D-3021, D-7641).
+pub(crate) const HOST_ENDINGS: [&str; 9] =
+    ["com", "org", "biz", "io", "edu", "xyz", "dev", "ly", "gg"];
 /// Words after which a `.` never ends a sentence: titles, street directions ("1234 N. Lake"), "P.O.".
 const NO_STOP: &str = "mr mrs ms dr sr sra n s e w ne nw se sw p.o";
 
@@ -104,7 +116,9 @@ fn strip_spans(line: &str, spans: &[(usize, usize)]) -> String {
     for entry in &entries {
         let phrase: Vec<&str> = entry.split(' ').collect();
         for (i, window) in lower.windows(phrase.len()).enumerate() {
-            let free = !cut[i..i + phrase.len()].contains(&true);
+            let place = &spans[i..i + phrase.len()];
+            let free = !cut[i..i + phrase.len()].contains(&true)
+                && place.windows(2).all(|p| same_phrase(&line[p[0].1..p[1].0]));
             if free && window.iter().zip(&phrase).all(|(w, p)| w == p) {
                 cut[i..i + phrase.len()].fill(true);
                 tracing::info!(entry = *entry, "restricted phrase removed from a job card");
@@ -116,12 +130,61 @@ fn strip_spans(line: &str, spans: &[(usize, usize)]) -> String {
     }
     let mut out = String::new();
     let mut from = 0;
+    let mut places = Vec::new();
     for (&(start, end), _) in spans.iter().zip(&cut).filter(|(_, c)| **c) {
         out.push_str(&line[from..start]);
+        places.push(out.len());
         from = end;
     }
     out.push_str(&line[from..]);
-    tidy(&out)
+    tidy_places(&out, &places)
+}
+
+/// `line` with only the stretch around each removal in `places` tidied ([`tidy`]): from the word
+/// before it to the word after it; all other text stays as written (CARD-010, L-2952).
+fn tidy_places(line: &str, places: &[usize]) -> String {
+    let tokens = token_spans(line);
+    let word = |t: &&(usize, usize)| line[t.0..t.1].contains(char::is_alphanumeric);
+    let mut stretches: Vec<(usize, usize)> = Vec::new();
+    for &place in places {
+        let before = &tokens[..tokens.partition_point(|t| t.0 < place)];
+        let after = &tokens[tokens.partition_point(|t| t.1 <= place)..];
+        let whole = |t: &&(usize, usize)| word(t) && !fragment(&line[t.0..t.1]);
+        let start = before.iter().rev().find(whole).map_or(0, |t| t.0);
+        let end = after.iter().find(word).map_or(line.len(), |t| t.1);
+        match stretches.last_mut().filter(|last| start <= last.1) {
+            Some(last) => last.1 = end,
+            None => stretches.push((start, end)),
+        }
+    }
+    let mut out = String::new();
+    let mut from = 0;
+    for (start, end) in stretches {
+        out.push_str(&line[from..start]);
+        out.push_str(&tidy(&line[start..end]));
+        from = end;
+    }
+    out.push_str(&line[from..]);
+    out.trim().to_owned()
+}
+
+/// The byte ranges of the tokens of `line`, cut at white space.
+fn token_spans(line: &str) -> Vec<(usize, usize)> {
+    let mut spans = Vec::new();
+    let mut at = 0;
+    for piece in line.split_inclusive(char::is_whitespace) {
+        let token = piece.trim_end();
+        if !token.is_empty() {
+            spans.push((at, at + token.len()));
+        }
+        at += piece.len();
+    }
+    spans
+}
+
+/// Whether a removal left only the front of `token` ("e-" from "e-cigarette").
+fn fragment(token: &str) -> bool {
+    token.trim_end_matches(['.', '!', '?']).ends_with('-')
 }
 
 /// The byte ranges of the runs of letters and digits in `line`, the words the list matches; with
@@ -148,8 +211,7 @@ fn word_spans(line: &str, joined: bool) -> Vec<(usize, usize)> {
 fn tidy(text: &str) -> String {
     let mut kept: Vec<String> = Vec::new();
     for token in text.split_whitespace() {
-        let fragment = token.trim_end_matches(['.', '!', '?']).ends_with('-');
-        if !fragment && token.chars().any(char::is_alphanumeric) {
+        if !fragment(token) && token.chars().any(char::is_alphanumeric) {
             kept.push(token.to_owned());
         } else if let (Some(stop), Some(last)) =
             (token.chars().rfind(|c| ".!?".contains(*c)), kept.last_mut())
@@ -278,32 +340,91 @@ fn hit(words: &[&str], keys: &[String], i: usize) -> bool {
         || domain(k)
         || spelled
         || street(words, keys, i)
-        || word_first_street(keys, i)
+        || word_first_street(words, keys, i)
         || number_run(keys, i)
-        || code_run(keys, i)
+        || code_run(words, keys, i)
 }
 
-/// A code cue at word `i` followed, within [`CODE_REACH`] words, by a run of digit-only words
-/// holding 3 or more digits ("gate code 44 12"; "error code 41" and "code E4" stay) (CARD-008,
-/// D-2622).
-fn code_run(keys: &[String], i: usize) -> bool {
-    let digits = |k: &String| {
-        let numeric = !k.is_empty() && k.chars().all(|c| c.is_ascii_digit() || "-./#".contains(c));
-        if numeric {
-            k.chars().filter(char::is_ascii_digit).count()
-        } else {
-            0
-        }
+/// A code cue at word `i` followed, within [`CODE_REACH`] words, by a run of code words
+/// ([`code_digits`]) holding 3 or more digits ("gate code 44 12"; "error code 41" and "code E4"
+/// stay). One number word and one 2-digit word are a count and a size ("two 10 foot panels")
+/// (CARD-008, D-2622, D-7641). A word with a comma is an amount and ends the run after a bare
+/// gate, after "to code" (building rules, [`rules_cue`]) and after any word that is no
+/// [`CODE_LINKS`] ("Code upgrade 1,200"). A number of up to 3 digits before a measure ends it
+/// after a bare gate ("Porton corredizo 600 kg"); 4 digits are a code's size, and so is a number
+/// that goes on from other digits ("gate 44 12 ft") or stands before one of [`TIMES`].
+fn code_run(words: &[&str], keys: &[String], i: usize) -> bool {
+    let cue = |n: usize| keys.get(n).is_some_and(|k| listed(CODE_CUES, k));
+    let bare = listed(GATES, &keys[i]) && !cue(i + 1);
+    let commas = !bare && !rules_cue(words, keys, i);
+    let link = |n: usize| keys[n].is_empty() || cue(n) || listed(CODE_LINKS, &keys[n]);
+    let amount =
+        |start: usize, n: usize| keys[n].contains(',') && !(commas && (i + 1..start).all(link));
+    let measured = |n: usize| {
+        bare && keys[n].chars().filter(char::is_ascii_digit).count() < 4
+            && !words[n].ends_with(['.', ',', ';', ':'])
+            && !keys[n - 1].starts_with(|c: char| c.is_ascii_digit())
+            && keys
+                .get(n + 1)
+                .is_some_and(|next| listed(MEASURES, next) && !listed(TIMES, next))
     };
-    if !listed(CODE_CUES, &keys[i]) {
-        return false;
+    cue(i)
+        && (i + 1..=i + CODE_REACH).any(|start| {
+            let run: Vec<usize> = (start..keys.len())
+                .take_while(|&n| !amount(start, n) && !measured(n))
+                .map_while(|n| code_digits(words, keys, n))
+                .collect();
+            let counted = run.len() == 2 && run[1] == 2 && listed(NUMBER_WORDS, &keys[start]);
+            run.first() > Some(&0) && run.iter().sum::<usize>() >= 3 && !counted
+        })
+}
+
+/// Whether the "code" at word `i` is the building rules: "to code", "per code", "según código".
+/// "A code" is a gate's, but "a código" is "to code". So is any "code" that ends its clause with a
+/// comma ("to city code, 1,500 extra"), unless a gate or a door comes right before it
+/// (D-7641, L-2958).
+fn rules_cue(words: &[&str], keys: &[String], i: usize) -> bool {
+    let before = match keys[i].as_str() {
+        "code" => "to per",
+        "codigo" | "código" => "a según segun",
+        _ => return false,
+    };
+    let last = i.checked_sub(1).map(|n| keys[n].as_str());
+    let door = last.is_some_and(|k| listed(CODE_CUES, k) || listed("door puerta", k));
+    last.is_some_and(|k| listed(before, k)) || (words[i].ends_with(',') && !door)
+}
+
+/// The [`MEASURES`] of time: "gate 412 hours 8 to 5" is a code and its hours (D-7641).
+const TIMES: &str = "hour hours hr hrs min minutes day days week weeks month months year years hora horas día días dia dias semana semanas mes meses";
+
+/// Words that make the number before them a measure, not a code or a house number.
+const MEASURES: &str = "ft feet foot sq square yd yds yard yards inch inches mile miles lb lbs kg gal gallon gallons hour hours hr hrs min minutes day days week weeks month months year years amp amps volt volts watt watts vatio vatios btu psi pie pies pulgada pulgadas metro metros yarda yardas libra libras galón galones milla millas hora horas día días dia dias semana semanas mes meses total dollars dólares";
+
+/// The digits word `n` adds to a code: digits joined by `-./#,`, a number word counting one, or
+/// none for any other word, which ends the code (D-3316, D-7641, L-2958). An amount with a
+/// comma is no code after a "$" or before a measure ("$1,200", "code 4,000 sq ft"). "o", also
+/// Spanish for "or", adds nothing and is passed over only between single digits, so "4 o 1 2" is
+/// a code and "41 o 42" is not.
+fn code_digits(words: &[&str], keys: &[String], n: usize) -> Option<usize> {
+    let k = keys.get(n).filter(|k| !k.is_empty())?;
+    if k == "o" {
+        let single = |m: usize| {
+            keys.get(m)
+                .is_some_and(|k| k.len() == 1 && k.chars().all(|c| c.is_ascii_digit()))
+        };
+        return (single(n - 1) && single(n + 1)).then_some(0);
     }
-    let rest = &keys[i + 1..];
-    let Some(first) = rest.iter().take(CODE_REACH).position(|k| digits(k) > 0) else {
-        return false;
-    };
-    let run = rest[first..].iter().map(digits).take_while(|&d| d > 0);
-    run.sum::<usize>() >= 3
+    let measured = || keys.get(n + 1).is_some_and(|next| listed(MEASURES, next));
+    if k.contains(',') && (words[n].contains('$') || measured()) {
+        return None;
+    }
+    let parts = k.split(|c| "-./#,".contains(c)).filter(|p| !p.is_empty());
+    parts
+        .map(|p| match p.chars().all(|c| c.is_ascii_digit()) {
+            true => Some(p.len()),
+            false => listed(NUMBER_WORDS, p).then_some(1),
+        })
+        .sum()
 }
 
 /// A name after a name cue, a self-introduction, a title or a contact verb (CARD-005).
@@ -326,13 +447,82 @@ fn named(words: &[&str], keys: &[String], i: usize) -> bool {
     asked || intro || titled || verb
 }
 
-/// A street number: up to 6 digits before a street word, or 3 to 6 before a capitalised word.
+/// Words after an ROC license number that are its class or say what the license is; a class with
+/// a digit ("K-11", "CR-37") needs no entry (D-7641).
+const LICENSE_WORDS: &str = "a b class clase licensed bonded insured";
+
+/// A street number: up to 6 digits before a street word, or 3 to 6 before a capitalised word. A
+/// price with "$" that ends its clause is none before a capitalised word ("$150. City
+/// inspection"), but before a street word it is one ("$4521 Test Street"). A license number right
+/// after "ROC" is none before its class ("ROC #312345 K-11") (D-7641).
 fn street(words: &[&str], keys: &[String], i: usize) -> bool {
     let k = keys[i].as_str();
     let digits = !k.is_empty() && k.len() <= 6 && k.chars().all(|c| c.is_ascii_digit());
     let worded = (1..=4).any(|n| keys.get(i + n).is_some_and(|s| listed(STREET_WORDS, s)));
-    let named = k.len() >= 3 && words.get(i + 1).is_some_and(|w| capitalised(w));
-    digits && (worded || named)
+    let dollars = words[i].contains('$');
+    let priced = dollars && words[i].ends_with(['.', ',', ';']);
+    let class = |n: &String| n.contains(|c: char| c.is_ascii_digit()) || listed(LICENSE_WORDS, n);
+    let license = i > 0 && keys[i - 1] == "roc" && keys.get(i + 1).is_some_and(class);
+    let named =
+        !priced && !license && k.len() >= 3 && words.get(i + 1).is_some_and(|w| capitalised(w));
+    (digits && (worded || named)) || (!dollars && odd_street(words, keys, i))
+}
+
+/// Street words that are also everyday words ("a 200A service in place").
+const LOOSE_STREETS: &str = "drive way place court circle loop";
+
+/// Letters that make a number a measure: volts, watts, kelvins, pounds, gallons and the like.
+const UNIT_LETTERS: &str = "vwkglpfmhsx";
+
+/// A house number with a unit letter ("4521a", "4521-b"), as the number and the letter.
+fn lettered(k: &str) -> Option<(&str, char)> {
+    let letter = k.chars().last().filter(char::is_ascii_lowercase)?;
+    let number = k.strip_suffix(letter)?;
+    let number = number.strip_suffix('-').unwrap_or(number);
+    ((1..=6).contains(&number.len()) && number.chars().all(|c| c.is_ascii_digit()))
+        .then_some((number, letter))
+}
+
+/// Whether a lettered number is a house number even before a street in small letters: 4 digits,
+/// or 3 that are no round size ("452b"), and never with a unit's letter ("208v", "200a").
+fn surely_house((number, letter): (&str, char)) -> bool {
+    let sized = UNIT_LETTERS.contains(letter) || (letter == 'a' && number.len() < 4);
+    !sized && (number.len() >= 4 || (number.len() == 3 && !number.ends_with(['0', '5'])))
+}
+
+/// A house number with a unit letter ("4521A Test St") or written as a range ("120-122 Test St")
+/// from word `i`, with a named street within 4 words. Amps, days and prices have these shapes too
+/// ("a 208V feed from the street", "2-3 days"), so those need their street in capitals, and
+/// none goes before a measure or a "box" (CARD-005, D-7641, L-2962).
+fn odd_street(words: &[&str], keys: &[String], i: usize) -> bool {
+    let k = keys[i].as_str();
+    let digits = |p: &str| (1..=6).contains(&p.len()) && p.chars().all(|c| c.is_ascii_digit());
+    let range = k
+        .split_once('-')
+        .filter(|(low, high)| digits(low) && digits(high) && low.len().min(high.len()) >= 2);
+    if lettered(k).is_none() && range.is_none() {
+        return false;
+    }
+    let capital = |n: usize| words.get(i + n).is_some_and(|w| capitalised(w));
+    let plain = |n: usize, street: &str| match range {
+        Some((low, high)) => {
+            n <= 2 && low.len().min(high.len()) >= 3 && !listed(LOOSE_STREETS, street)
+        }
+        None => lettered(k).is_some_and(|house| {
+            surely_house(house)
+                && (!listed(LOOSE_STREETS, street) || (house.0.len() >= 4 && n == 2))
+        }),
+    };
+    (1..=4)
+        .take_while(|&n| n == 1 || keys.get(i + n - 1).is_some_and(|k| !listed(MEASURES, k)))
+        .any(|n| {
+            keys.get(i + n).is_some_and(|s| {
+                (n > 1 || listed(LEADING_STREETS, s))
+                    && s != "box"
+                    && listed(STREET_WORDS, s)
+                    && ((capital(1) && capital(n)) || plain(n, s))
+            })
+        })
 }
 
 /// Mail boxes, which put their number right after.
@@ -345,26 +535,56 @@ const NOT_A_STREET_NAME: &str = "con hay tiene tengo son hace que y";
 /// An address written word first, from word `i`: a mail box and its number ("PO Box 4521"), or a
 /// Spanish street word with a number of up to 6 digits within 4 words ("Calle de la Luna 45",
 /// "Avenida Juarez 1200"); "breaker box 3" and "la calle con 3 metros" stay (CARD-008, L-2968).
-fn word_first_street(keys: &[String], i: usize) -> bool {
-    let number =
-        |k: &String| !k.is_empty() && k.len() <= 6 && k.chars().all(|c| c.is_ascii_digit());
-    let mail = cue_at(keys, i, MAIL_BOXES).is_some_and(|len| keys.get(i + len).is_some_and(number));
+/// A number with a unit's letter needs the street and its name in capitals ("Calle Luna 4521K",
+/// never "en la calle luces 3000K", D-7641).
+fn word_first_street(words: &[&str], keys: &[String], i: usize) -> bool {
+    let number = |n: usize| {
+        let k = keys[n].as_str();
+        let capital = capitalised(words[i]) && capitalised(words[n - 1]);
+        (!k.is_empty() && k.len() <= 6 && k.chars().all(|c| c.is_ascii_digit()))
+            || lettered(k).is_some_and(|house| {
+                surely_house(house) || (n > i + 1 && capital && house.0.len() >= 3)
+            })
+    };
+    let mail =
+        cue_at(keys, i, MAIL_BOXES).is_some_and(|len| i + len < keys.len() && number(i + len));
     let named = || {
-        let mut rest = keys[i + 1..].iter().take(4);
-        rest.find(|k| number(k) || listed(NOT_A_STREET_NAME, k))
+        (i + 1..keys.len().min(i + 5))
+            .find(|&n| number(n) || listed(NOT_A_STREET_NAME, &keys[n]))
             .is_some_and(number)
     };
     mail || (listed(LEADING_STREETS, &keys[i]) && named())
 }
 
-/// A domain-shaped word ("example.com", "pat.lee"): 2 or more letters or digits, a dot, then 2
-/// or more letters; "a.m.", "e.g." and "3.5" are not domains (CARD-008).
+/// A domain-shaped word ("x.com", "example.com", "pat.lee"): 1 or more letters or digits, a dot,
+/// then 2 or more letters; "a.m.", "e.g." and "3.5" are not domains (CARD-008, D-1025, D-7641).
+/// One character before the dot is a host only as the word's first letter ("a.m.to" and "A.C.unit"
+/// are abbreviations, "p.ej." is Spanish for "e.g.", "1.Remove" a step) or before one of
+/// [`HOST_ENDINGS`] (L-2963). Every part between slashes is read, but after a slash only a listed ending counts ("photos/example.com",
+/// never "3/4in.PVC", L-2967).
 fn domain(key: &str) -> bool {
-    let host = key.split('/').next().unwrap_or_default();
-    let parts: Vec<&str> = host.split('.').collect();
-    parts.windows(2).any(|p| {
-        p[0].chars().filter(|c| c.is_alphanumeric()).count() >= 2
-            && p[1].chars().take(2).filter(|c| c.is_alphabetic()).count() == 2
+    key.split('/')
+        .enumerate()
+        .any(|(at, host)| host_shaped(host, at == 0))
+}
+
+/// [`domain`] for one part of a word between slashes, `leads` for the first.
+fn host_shaped(host: &str, leads: bool) -> bool {
+    let labels: Vec<&str> = host.split('.').collect();
+    labels.windows(2).enumerate().any(|(n, p)| {
+        let ending: String = p[1].chars().take_while(|c| c.is_alphabetic()).collect();
+        let first_letter =
+            leads && n == 0 && p[0].chars().all(char::is_alphabetic) && p != ["p", "ej"];
+        let host = match p[0].chars().filter(|c| c.is_alphanumeric()).count() {
+            0 => false,
+            1 => first_letter || HOST_ENDINGS.contains(&ending.as_str()),
+            _ => true,
+        };
+        let listed = || {
+            let lists = [&HOST_ENDINGS[..], &WORD_ENDINGS, &ADDED_WORD_ENDINGS];
+            lists.iter().any(|list| list.contains(&ending.as_str()))
+        };
+        host && ending.chars().count() >= 2 && (leads || listed())
     })
 }
 
@@ -374,26 +594,79 @@ fn digit_like(c: char) -> bool {
 }
 
 /// Three number words in a row, or 7 or more digits and number words, from word `i` (CARD-008).
-/// A word is cut into number words at any punctuation, so "nine,two,eight" and "nine-two-eight"
-/// are three (D-7426, Hermes L-2672).
+/// A word is read part by part ([`number_parts`]), so "nine,two,eight" is three words and
+/// "five-5-five-0142" seven digits (D-7426, Hermes L-2672, L-2961).
 fn number_run(keys: &[String], i: usize) -> bool {
+    // A lone sign starts no run: the run of the next word is the same one (L-2964).
+    if keys[i].is_empty() {
+        return false;
+    }
     let (mut words, mut digits) = (0, 0);
-    for k in &keys[i..] {
-        let parts: Vec<&str> = k.split(|c: char| !c.is_alphanumeric()).collect();
-        if parts.iter().all(|p| listed(NUMBER_WORDS, p)) {
-            words += parts.len();
-        } else if k.chars().any(|c| c.is_ascii_digit())
-            && k.chars().all(|c| digit_like(c) || "()-+./#".contains(c))
-        {
-            digits += k.chars().filter(|&c| digit_like(c)).count();
-        } else if k.chars().filter(char::is_ascii_digit).count() >= 7 {
+    for (n, k) in keys.iter().enumerate().skip(i) {
+        if k.chars().filter(char::is_ascii_digit).count() >= 7 {
             return true;
-        } else if !k.is_empty() {
-            break;
+        }
+        match number_parts(k, keys.get(n + 1)) {
+            Some((said, typed)) => (words, digits) = (words + said, digits + typed),
+            None if k.is_empty() => {}
+            None => break,
         }
         if words >= 3 || words + digits >= 7 {
             return true;
         }
     }
     false
+}
+
+/// Signs that make a word a price, a share or a measure, never part of a phone number.
+const MEASURE_SIGNS: &str = "$%'\"\u{201d}\u{2032}\u{2033}\u{d7}\u{b0}=";
+
+/// The number words and the digits in `k`, cut at any punctuation, or none when a part is neither
+/// or `k` is an amount or a time ([`amount_or_time`]). `next` is the word after it: "555,123" is
+/// a thousands amount until 4 digits follow ("555,123 4567") (D-1025, D-7641, L-2966).
+fn number_parts(k: &str, next: Option<&String>) -> Option<(usize, usize)> {
+    let typed = k.chars().any(|c| c.is_ascii_digit());
+    let phone = || {
+        let area = k.starts_with(|c: char| ('2'..='9').contains(&c));
+        let grouped = k.len() == 7 && k.find(',') == Some(3) && !k.ends_with("000");
+        let last = |n: &String| n.len() == 4 && n.chars().all(|c| c.is_ascii_digit());
+        area && grouped && next.is_some_and(last)
+    };
+    if typed && (k.contains(|c| MEASURE_SIGNS.contains(c)) || (amount_or_time(k) && !phone())) {
+        return None;
+    }
+    let mut counts = None;
+    for part in k.split(|c: char| !c.is_alphanumeric()) {
+        let (words, digits) = counts.unwrap_or((0, 0));
+        counts = match part {
+            "" => continue,
+            p if typed && p.chars().all(digit_like) => Some((words, digits + p.len())),
+            p if listed(NUMBER_WORDS, p) => Some((words + 1, digits)),
+            _ => return None,
+        };
+    }
+    counts
+}
+
+/// Whether `k` holds an amount with a thousands comma ("1,200", "900-1,200.50") or a clock time
+/// ("8:30-4:30").
+fn amount_or_time(k: &str) -> bool {
+    let number = |p: &str| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit());
+    let amount = |p: &str| {
+        let mut groups = p.split('.').next().unwrap_or_default().split(',');
+        let first = groups.next().is_some_and(|g| number(g) && g.len() <= 3);
+        let mut rest = groups.peekable();
+        first && rest.peek().is_some() && rest.all(|g| number(g) && g.len() == 3)
+    };
+    let time = |p: &str| {
+        p.split_once(':').is_some_and(|(hour, rest)| {
+            number(hour)
+                && hour.parse().is_ok_and(|h: u8| h <= 24)
+                && rest
+                    .split(':')
+                    .all(|m| number(m) && m.len() == 2 && m < "60")
+        })
+    };
+    k.split(|c| "-\u{2013}\u{2014}+/()#".contains(c))
+        .any(|p| amount(p) || time(p))
 }

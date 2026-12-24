@@ -1,6 +1,7 @@
 //! In-crate tests for `laftly-quotes`.
 
 mod card_lines;
+mod gate_review;
 mod matching_examples;
 mod overflow;
 mod price_fields;

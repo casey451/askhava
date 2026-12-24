@@ -15,12 +15,23 @@
 
 use sqlx::types::Uuid;
 
+use laftly_core::api::fold_text;
+
 use crate::gate::{final_gate, word_count};
 use crate::models::CardLines;
 
 /// CARD-009's default: a gated description with fewer words than this becomes the fallback line.
 /// The caller passes the setting's value to [`build_card`].
 pub const DEFAULT_MIN_WORDS: usize = 5;
+
+/// CARD-012: the line for a business that speaks Spanish.
+const SPANISH_LINE: &str = "Homeowner prefers Spanish.";
+/// FEE-045: the line of a fee-free job type.
+const FEE_FREE_LINE: &str = "No introduction fee for this job.";
+/// INT-030, D-436, INT-046: what the card's own timing, 911 and picture lines start with.
+const TIMING_LABEL: &str = "How soon";
+const DANGER_LABEL: &str = "911 text sent";
+const PICTURE_LABEL: &str = "Example picture";
 
 /// The kind of place a job is at, the only location detail besides the town (CARD-006).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -191,10 +202,10 @@ impl JobCard {
     pub fn text_for(&self, lines: &CardLines, speaks_spanish: bool) -> String {
         let mut out = vec![self.text.clone()];
         if lines.prefers_spanish && speaks_spanish {
-            out.push("Homeowner prefers Spanish.".to_owned());
+            out.push(SPANISH_LINE.to_owned());
         }
         if lines.fee_free {
-            out.push("No introduction fee for this job.".to_owned());
+            out.push(FEE_FREE_LINE.to_owned());
         }
         out.push(match lines.sent_to {
             1 => "Sent to 1 business.".to_owned(),
@@ -209,7 +220,7 @@ impl JobCard {
 /// on the gate's fixed point, so the stored description is the one counted.
 #[must_use]
 pub fn build_card(parts: &CardParts, min_words: usize) -> JobCard {
-    let description = final_gate(&parts.description);
+    let description = own_words(&final_gate(&split_lines(&final_gate(&parts.description))));
     let mut lines = vec![if word_count(&description) < min_words {
         format!("{} job (details on the job page)", parts.category)
     } else {
@@ -222,18 +233,18 @@ pub fn build_card(parts: &CardParts, min_words: usize) -> JobCard {
         parts
             .timing
             .as_ref()
-            .map(|t| format!("How soon: {}", timing_text(t))),
+            .map(|t| format!("{TIMING_LABEL}: {}", timing_text(t))),
     );
     lines.extend(
         parts
             .danger
-            .map(|d| format!("911 text sent: {}", danger_text(d))),
+            .map(|d| format!("{DANGER_LABEL}: {}", danger_text(d))),
     );
     lines.extend(
         parts
             .concept
             .as_ref()
-            .map(|(_, l)| format!("Example picture: {l}")),
+            .map(|(_, l)| format!("{PICTURE_LABEL}: {l}")),
     );
     let gated: Vec<String> = lines.iter().map(|l| final_gate(l)).collect();
     let mut photos = parts.photos.clone();
@@ -244,6 +255,50 @@ pub fn build_card(parts: &CardParts, min_words: usize) -> JobCard {
         photos,
         text: final_gate(&gated.join("\n")),
     }
+}
+
+/// `text` with every other line separator a reader sees as a new line made one. The gate reads line
+/// by line, so it runs before this too: a phone number split by one is still one (CARD-008).
+fn split_lines(text: &str) -> String {
+    text.replace(
+        ['\r', '\u{b}', '\u{c}', '\u{85}', '\u{2028}', '\u{2029}'],
+        "\n",
+    )
+}
+
+/// The gated description without any line that reads as one of the card's own fixed lines, so a
+/// business can trust each of those as Laftly's (CARD-012, CARD-019, FEE-045, L-2938).
+fn own_words(description: &str) -> String {
+    let lines = description.lines().filter(|l| !reads_as_fixed(l));
+    lines.collect::<Vec<_>>().join("\n")
+}
+
+/// Whether `line`, read without case, accents, signs or spacing, is one of the fixed lines
+/// [`JobCard::text_for`] and [`build_card`] add.
+fn reads_as_fixed(line: &str) -> bool {
+    let words = |text: &str| -> Vec<String> {
+        let folded = fold_text(text);
+        let parts = folded.split(|c: char| !c.is_alphanumeric());
+        parts.filter(|w| !w.is_empty()).map(str::to_owned).collect()
+    };
+    let folded = fold_text(line);
+    let labelled = folded.split_once(':').is_some_and(|(label, _)| {
+        let label = words(label);
+        [TIMING_LABEL, DANGER_LABEL, PICTURE_LABEL]
+            .iter()
+            .any(|fixed| label == words(fixed))
+    });
+    let line = words(line);
+    let sent_to = match line.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+        ["sent", "to", ref count @ .., "business" | "businesses"] => {
+            count == ["one"]
+                || (!count.is_empty()
+                    && count.iter().all(|n| n.chars().all(|c| c.is_ascii_digit())))
+        }
+        _ => false,
+    };
+    let same = |fixed: &str| line == words(fixed);
+    labelled || sent_to || same(SPANISH_LINE) || same(FEE_FREE_LINE) || same("no introduction fee")
 }
 
 /// The card wording of each "How soon?" answer (INT-030, D-292).
