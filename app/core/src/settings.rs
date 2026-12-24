@@ -26,7 +26,7 @@ use keys::{
     SENTRY_DSN, SET_ASIDE, STATIC_DIR, STRIPE_PUBLISHABLE_KEY, STRIPE_SECRET_KEY,
 };
 pub use keys::{DEFAULT_GOLDEN_TARGET_PERCENT, DEFAULT_SPOT_CHECK_EVERY_DAYS};
-pub use parse::{MAX_SPOT_CHECK_EVERY_DAYS, check_base_url};
+pub use parse::{MAX_SPOT_CHECK_EVERY_DAYS, check_base_url, is_local_base_url};
 use parse::{
     above_zero, check_accounts, check_key_markers, code_names, collect, e164, export_keys,
     launch_date, license_base_url, log_level, main_number, owner_flags, owner_reports, per_minute,

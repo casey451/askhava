@@ -473,6 +473,61 @@ async fn td_ops_10_the_automated_call_names_kind_and_job_at_night(pool: PgPool) 
     );
 }
 
+/// A Twilio that answers every request with a server fault, and how many calls it was asked to place.
+async fn faulty_twilio() -> (u16, Arc<std::sync::atomic::AtomicUsize>) {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind");
+    let port = listener.local_addr().expect("address").port();
+    let dials = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let seen = Arc::clone(&dials);
+    tokio::spawn(async move {
+        while let Ok((mut stream, _)) = listener.accept().await {
+            let mut head = vec![0; 16 * 1024];
+            let read = stream.read(&mut head).await.unwrap_or(0);
+            if String::from_utf8_lossy(&head[..read]).contains("/Calls.json") {
+                seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            }
+            let answer = "HTTP/1.1 500 Fault\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            let _ = stream.write_all(answer.as_bytes()).await;
+        }
+    });
+    (port, dials)
+}
+
+/// OPS-035, OPS-028, JOB-006, D-7650: an alert call nobody can confirm is dialled twice and its task
+/// ends as a dead letter, which raises the High alert, never as done; a bridge press nobody can
+/// confirm is dialled once and its task is done at the next run.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn an_unconfirmed_alert_call_is_a_dead_letter_and_a_bridge_is_not(pool: PgPool) {
+    let (port, dials) = faulty_twilio().await;
+    let dialed = || dials.load(std::sync::atomic::Ordering::SeqCst);
+    let clock = Arc::new(ManualClock::new(at(0)));
+    let registry = worker(port, Some(CASEY), clock.clone());
+    let mut db = pool.acquire().await.expect("conn");
+    let (alert, _) = alerted(&mut db).await;
+    queue_call(&mut db, alert).await;
+    for run in 1..=5 {
+        assert_eq!(
+            run_due(&pool, &registry, &clock).await,
+            vec![false],
+            "{run}"
+        );
+        clock.advance(SignedDuration::from_hours(6));
+    }
+    assert!(run_due(&pool, &registry, &clock).await.is_empty());
+    let dead = "SELECT count(*) FROM core.task WHERE kind = 'calls.owner_alert_call' \
+                AND dead_at IS NOT NULL AND done_at IS NULL";
+    assert_eq!((count(&mut db, dead).await, dialed()), (1, 2));
+    let press = json!({ "alert": alert, "press": Uuid::from_u128(0x0b20) });
+    let task = NewTask::new(OWNER_BRIDGE_KIND, press, clock.now());
+    enqueue(&mut db, &task).await.expect("queued");
+    assert_eq!(run_due(&pool, &registry, &clock).await, vec![false]);
+    clock.advance(SignedDuration::from_hours(6));
+    assert_eq!(run_due(&pool, &registry, &clock).await, vec![true]);
+    assert_eq!(dialed(), 3, "one dial for the press");
+}
+
 /// Queues `alert`'s automated call as T204 does: the alert ID only, once per alert.
 async fn queue_call(db: &mut PgConnection, alert: Uuid) {
     let mut task = NewTask::new(OWNER_ALERT_CALL_KIND, json!({ "alert": alert }), at(0));

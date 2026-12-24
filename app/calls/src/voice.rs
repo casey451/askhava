@@ -40,6 +40,7 @@ use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
 
 use crate::models::CallsError;
+use crate::owner_calls::dial_failure;
 use crate::routing::{Party, xml_escape};
 use crate::rules::AnsweredBy;
 use crate::service::{AutomatedCall, CallGate, automated_call_gate};
@@ -84,6 +85,12 @@ pub enum VoiceError {
     /// The adapter did not confirm placement. The audit distinguishes the outcome.
     #[error("the voice provider did not confirm placement")]
     Provider,
+    /// The provider was never reached or refused the call, so none was placed (D-7650).
+    #[error("the call was not placed")]
+    NotPlaced,
+    /// As many dials as are allowed had unknown outcomes: nothing dialled now (D-7650).
+    #[error("the call was never confirmed and is not dialled again")]
+    Unconfirmed,
     /// The call's script could not be built, so no call was placed (D-2762).
     #[error("the call's script could not be built")]
     Script,
@@ -673,14 +680,14 @@ async fn mark(
 }
 
 /// OPS-028, D-1707, D-2762: rings Casey's phone from the Laftly pool number `from` for the alert
-/// `alert` (one call per alert and press, by `press`); the call runs [`owner_bridge_twiml`] for
+/// `alert` and the press `press` (each run is a real call; `bridge_owner` counts them); the call runs [`owner_bridge_twiml`] for
 /// `homeowner` and `safety_words` inline, so her number is never in a URL, and posts its progress to
 /// [`SAFETY_STATUS_PATH`]`?bridge=<alert>` on `public_base`, which changes nothing.
 ///
 /// # Errors
 ///
 /// [`VoiceError::Script`] when her number is not E.164 (nothing dialled), else
-/// [`VoiceError::Provider`].
+/// [`VoiceError::NotPlaced`] or [`VoiceError::Provider`].
 pub async fn ring_owner<V: VoiceAdapter>(
     voice: &V,
     secret: &SecretString,
@@ -698,7 +705,7 @@ pub async fn ring_owner<V: VoiceAdapter>(
     let state = voice
         .open_call(&key, owner_phone.expose_secret(), from, &plan)
         .await
-        .map_err(|_| VoiceError::Provider)?;
+        .map_err(|error| dial_failure(&error))?;
     Ok(state.sid)
 }
 

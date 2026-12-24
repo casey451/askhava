@@ -6,6 +6,7 @@
 
 mod alerts;
 pub mod api;
+mod audit_attempts;
 mod audit_subjects;
 mod digest_rows;
 mod help_keyword_of;

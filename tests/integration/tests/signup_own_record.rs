@@ -177,6 +177,28 @@ async fn td_lic_30_own_record_reads_names_and_contacts(pool: PgPool) {
     assert_eq!(unreadable_alerts(&pool).await, 0);
 }
 
+/// BIZ-002, L-2011: a record without its town or its ZIP has no address a letter could reach.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn an_address_without_a_town_or_zip_offers_no_letter(pool: PgPool) {
+    let (fixtures, mut conn) = (Fixtures::new(), app(&pool).await);
+    let source = fixtures.source();
+    for (place, whole) in [
+        (",", false),
+        ("Fake Town, ", false),
+        (" ,86403", false),
+        ("Fake Town,86403", true),
+    ] {
+        let row = format!("ROC100001,Fake Co,,,,,100 Test Street,{place}");
+        fixtures.record("roc", "ROC100001", &format!("{RECORD_HEADER}\n{row}\n"));
+        let RecordRead::Found(record) = read(&mut conn, &source, "ROC100001").await else {
+            panic!("the record is found");
+        };
+        let address = record.mailing_address();
+        let address = address.as_ref().map(ExposeSecret::expose_secret);
+        assert_eq!(address, whole.then_some("100 Test Street, Fake Town 86403"));
+    }
+}
+
 /// TD-LIC-30 (D-366): a landline record gives no texting phone and shows the landline; a missing
 /// record is `NotFound`.
 #[sqlx::test(migrator = "MIGRATOR")]

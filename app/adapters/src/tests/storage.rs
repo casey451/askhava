@@ -17,7 +17,9 @@ use crate::api::{
     AdapterError, IdempotencyKey, LocalStorage, SmsAdapter, SmsBodyDelete, StorageAdapter,
     StorageDelete, TwilioConfig, twilio_clients,
 };
-use crate::storage::{MAX_PART, Step, write_once_observed};
+use crate::storage::{
+    COMPARE_CHUNK, MAX_PART, Step, holds_exactly, remove_once, write_once, write_once_observed,
+};
 
 /// Large enough that a partly written object would be seen by the reader.
 const SIZE: usize = 1 << 20;
@@ -463,4 +465,125 @@ async fn swept(store: &LocalStorage, cutoff: std::time::SystemTime) -> Vec<Strin
     let (listed, names) = tokio::join!(store.sweep_photos(&sweep_key, cutoff, pages), collect);
     listed.expect("sweep");
     names
+}
+
+/// L-2542: a storage root that is a regular file stops the start; a folder not made yet does not,
+/// and the first write makes it.
+#[tokio::test]
+async fn a_file_as_the_storage_root_is_a_bad_setting() {
+    let dir = fresh_dir("root");
+    std::fs::write(dir.join("file"), b"x").unwrap();
+    let store = |name: &str| LocalStorage::new(&format!("file://{}", dir.join(name).display()));
+    assert_eq!(store("file").err(), Some(AdapterError::BadConfig));
+    let made = store("later").unwrap();
+    let k = key("storage.put", "root-1");
+    made.put_object(&k, "a.bin", b"fake".to_vec())
+        .await
+        .unwrap();
+    assert_eq!(made.read_object("a.bin").await.unwrap(), b"fake");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// One [`write_once`] with a recorded folder sync that works or `fails`; the folders it reached,
+/// under `root`.
+fn synced_write(root: &Path, name: &str, fails: bool) -> (Outcome, Vec<PathBuf>) {
+    let mut seen = Vec::new();
+    let sync = &mut |folder: &Path| {
+        seen.push(folder.strip_prefix(root).unwrap().to_owned());
+        (!fails).then_some(()).ok_or(AdapterError::OutcomeUnknown)
+    };
+    let outcome = write_once((root, &root.join(name)), b"sealed", false, sync);
+    (outcome, seen)
+}
+
+/// L-2544, L-2545: a first write syncs every folder up to the root; a failed sync is not a stored
+/// object, and the retry that finds the same bytes syncs them all again before it says stored.
+#[test]
+fn a_write_is_stored_only_once_its_folders_are_synced() {
+    let root = fresh_dir("write-sync");
+    let all: Vec<PathBuf> = ["a/b", "a", ""].iter().map(PathBuf::from).collect();
+    let unknown = Err(AdapterError::OutcomeUnknown);
+    let (first, seen) = synced_write(&root, "a/b/c.bin", true);
+    assert_eq!((first, seen.as_slice()), (unknown, &all[..1]));
+    assert!(
+        root.join("a/b/c.bin").exists(),
+        "published, not yet durable"
+    );
+    assert_eq!(synced_write(&root, "a/b/c.bin", false), (Ok(()), all));
+    std::fs::write(root.join("a/b/other.bin"), b"others").unwrap();
+    let (other, seen) = synced_write(&root, "a/b/other.bin", false);
+    assert_eq!((other, seen), (Err(AdapterError::ObjectExists), Vec::new()));
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+/// PRIV-009, L-2548: a delete and its retry both sync the folder; a failed sync is unknown, a folder
+/// that is not there needs none, and what cannot be removed is an error.
+#[test]
+fn a_delete_is_done_only_once_its_folder_is_synced() {
+    let root = fresh_dir("delete-sync");
+    let path = root.join("photo.bin");
+    std::fs::write(&path, b"sealed").unwrap();
+    let mut seen = 0;
+    let failed = remove_once(&path, &mut |_| {
+        seen += 1;
+        Err(AdapterError::OutcomeUnknown)
+    });
+    assert_eq!(
+        (failed, path.exists()),
+        (Err(AdapterError::OutcomeUnknown), false)
+    );
+    let mut count = |folder: &Path| {
+        assert_eq!(folder, root);
+        seen += 1;
+        Ok(())
+    };
+    assert_eq!(remove_once(&path, &mut count), Ok(()));
+    assert_eq!(remove_once(&root.join("none/x.bin"), &mut count), Ok(()));
+    assert_eq!(seen, 2, "the delete and its retry");
+    let folder = remove_once(&root, &mut |_| Ok(()));
+    assert_eq!(folder, Err(AdapterError::NotSent));
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+/// Counts the bytes read from it.
+struct Counted<'a>(&'a [u8], &'a mut usize);
+
+impl std::io::Read for Counted<'_> {
+    fn read(&mut self, into: &mut [u8]) -> std::io::Result<usize> {
+        let read = self.0.read(into)?;
+        *self.1 += read;
+        Ok(read)
+    }
+}
+
+/// L-2552: a retry compares a chunk at a time and stops at the first that differs; a differing last
+/// byte, a shorter and a longer object are all other bytes.
+#[test]
+fn a_retry_compares_in_chunks_and_stops_at_the_first_difference() {
+    let bytes = vec![b'a'; SIZE];
+    let compare = |stored: &[u8]| {
+        let mut read = 0;
+        let same = holds_exactly(Counted(stored, &mut read), &bytes).unwrap();
+        (same, read)
+    };
+    let (mut first, mut last) = (bytes.clone(), bytes.clone());
+    first[0] = b'b';
+    last[SIZE - 1] = b'b';
+    assert_eq!(compare(&bytes), (true, SIZE));
+    assert_eq!(compare(&first), (false, COMPARE_CHUNK));
+    assert_eq!(compare(&last), (false, SIZE));
+    assert_eq!(compare(&bytes[1..]), (false, SIZE - 1));
+    assert_eq!(
+        compare(&[bytes.as_slice(), b"a"].concat()),
+        (false, SIZE + 1)
+    );
+    let dir = fresh_dir("compare");
+    let path = dir.join("export.age");
+    let write = |bytes: &[u8]| write_once_observed(&path, bytes, false, &mut |_, _| {});
+    assert_eq!(write(&bytes), Ok(()));
+    assert_eq!(write(&bytes), Ok(()));
+    for other in [&last[..], &bytes[1..]] {
+        assert_eq!(write(other), Err(AdapterError::ObjectExists));
+    }
+    std::fs::remove_dir_all(dir).unwrap();
 }

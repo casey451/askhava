@@ -93,9 +93,7 @@ pub async fn import_roc_list(
     let Some(id) = start_import(&mut tx, "roc", list_date, &list, before).await? else {
         return existing_summary(&mut tx, "roc", list_date).await;
     };
-    for row in &list.rows {
-        insert_roc_row(&mut tx, id, list_date, row).await?;
-    }
+    insert_roc_rows(&mut tx, id, list_date, &list.rows).await?;
     db(tx.commit().await)?;
     Ok(summary(&list, before))
 }
@@ -118,9 +116,7 @@ pub async fn import_city_list(
     let Some(id) = start_import(&mut tx, "city", list_date, &list, before).await? else {
         return existing_summary(&mut tx, "city", list_date).await;
     };
-    for row in &list.rows {
-        insert_city_row(&mut tx, id, list_date, row).await?;
-    }
+    insert_city_rows(&mut tx, id, list_date, &list.rows).await?;
     db(tx.commit().await)?;
     Ok(summary(&list, before))
 }
@@ -198,48 +194,79 @@ pub(crate) async fn stored_summary(
     }))
 }
 
-async fn insert_roc_row(
+/// The most rows one insert statement carries, so a long list never makes one huge message.
+const ROWS_PER_INSERT: usize = 1_000;
+
+/// LIC-006, L-2026: the list's rows, [`ROWS_PER_INSERT`] to a statement, in the caller's transaction.
+async fn insert_roc_rows(
     tx: &mut PgConnection,
     import_id: Uuid,
     list_date: Date,
-    row: &RocRow,
+    rows: &[RocRow],
 ) -> Result<(), ImportError> {
-    db(sqlx::query!(
-        "INSERT INTO licensing.agency_record \
-         (import_id, source, list_date, license_number, class_code, status, issued_on) \
-         VALUES ($1, 'roc', $2, $3, $4, $5, $6)",
-        import_id,
-        list_date.to_sqlx() as _,
-        row.license_number,
-        row.class_code,
-        row.status.code(),
-        row.issued_on.map(ToSqlx::to_sqlx) as _,
-    )
-    .execute(&mut *tx)
-    .await)?;
+    for rows in rows.chunks(ROWS_PER_INSERT) {
+        let numbers: Vec<&str> = rows.iter().map(|r| r.license_number.as_str()).collect();
+        let classes: Vec<&str> = rows.iter().map(|r| r.class_code.as_str()).collect();
+        let statuses: Vec<&str> = rows.iter().map(|r| r.status.code()).collect();
+        let issued: Vec<_> = rows
+            .iter()
+            .map(|r| r.issued_on.map(ToSqlx::to_sqlx))
+            .collect();
+        db(sqlx::query!(
+            "INSERT INTO licensing.agency_record \
+             (import_id, source, list_date, license_number, class_code, status, issued_on) \
+             SELECT $1, 'roc', $2, r.number, r.class, r.status, r.issued \
+             FROM unnest($3::text[], $4::text[], $5::text[], $6::date[]) \
+             AS r (number, class, status, issued)",
+            import_id,
+            list_date.to_sqlx() as _,
+            &numbers[..] as _,
+            &classes[..] as _,
+            &statuses[..] as _,
+            &issued[..] as _,
+        )
+        .execute(&mut *tx)
+        .await)?;
+    }
     Ok(())
 }
 
-async fn insert_city_row(
+/// LIC-010, L-2026: as [`insert_roc_rows`], for the city list.
+async fn insert_city_rows(
     tx: &mut PgConnection,
     import_id: Uuid,
     list_date: Date,
-    row: &CityRow,
+    rows: &[CityRow],
 ) -> Result<(), ImportError> {
-    let r = &row.record;
-    db(sqlx::query!(
-        "INSERT INTO licensing.city_license_entry (import_id, source, list_date, license_number, \
-         business_name, trade_name, owner_name, issued_on) VALUES ($1, 'city', $2, $3, $4, $5, $6, $7)",
-        import_id,
-        list_date.to_sqlx() as _,
-        r.license_number,
-        r.business_name,
-        r.trade_name,
-        r.owner_name,
-        row.issued_on.map(ToSqlx::to_sqlx) as _,
-    )
-    .execute(&mut *tx)
-    .await)?;
+    for rows in rows.chunks(ROWS_PER_INSERT) {
+        let of = |field: fn(&CityRecord) -> Option<&str>| -> Vec<Option<&str>> {
+            rows.iter().map(|r| field(&r.record)).collect()
+        };
+        let numbers = of(|r| r.license_number.as_deref());
+        let names = of(|r| Some(&r.business_name));
+        let trades = of(|r| r.trade_name.as_deref());
+        let owners = of(|r| r.owner_name.as_deref());
+        let issued: Vec<_> = rows
+            .iter()
+            .map(|r| r.issued_on.map(ToSqlx::to_sqlx))
+            .collect();
+        db(sqlx::query!(
+            "INSERT INTO licensing.city_license_entry (import_id, source, list_date, \
+             license_number, business_name, trade_name, owner_name, issued_on) \
+             SELECT $1, 'city', $2, r.number, r.name, r.trade, r.owner, r.issued \
+             FROM unnest($3::text[], $4::text[], $5::text[], $6::text[], $7::date[]) \
+             AS r (number, name, trade, owner, issued)",
+            import_id,
+            list_date.to_sqlx() as _,
+            &numbers[..] as _,
+            &names[..] as _,
+            &trades[..] as _,
+            &owners[..] as _,
+            &issued[..] as _,
+        )
+        .execute(&mut *tx)
+        .await)?;
+    }
     Ok(())
 }
 
