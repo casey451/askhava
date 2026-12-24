@@ -22,7 +22,7 @@ use laftly_core::api::Environment;
 use pulldown_cmark::{CowStr, Event, HeadingLevel, Options, Parser, Tag, TagEnd, html};
 use sqlx::PgPool;
 
-use crate::routes::banner_shown;
+use crate::routes::{banner_and_ai, banner_shown};
 
 /// Both terms documents on one page (D-3144).
 pub const TERMS_PATH: &str = "/terms";
@@ -350,8 +350,7 @@ async fn data_html(
     page: DataPage,
     es: bool,
 ) -> Result<String, askama::Error> {
-    let banner_shown = banner_shown(pool).await;
-    let ai_on = ai_on(pool, env).await;
+    let (banner_shown, ai_on) = banner_and_ai(pool, env).await;
     match page {
         DataPage::Homeowner => YourDataPage {
             banner_shown,
@@ -366,19 +365,6 @@ async fn data_html(
         }
         .render(),
     }
-}
-
-/// AI-018: whether the AI switch is on; a failed read shows the switched-off wording and logs one
-/// warning with no values (R5).
-async fn ai_on(pool: &PgPool, env: Environment) -> bool {
-    let read = match pool.acquire().await {
-        Ok(mut db) => laftly_intake::api::ai_on(&mut db, env).await.ok(),
-        Err(_) => None,
-    };
-    read.unwrap_or_else(|| {
-        tracing::warn!("AI switch read failed; the page shows the switched-off wording");
-        false
-    })
 }
 
 /// A rendered page, or a bare 500 that names nothing (R4, R5).
@@ -498,6 +484,8 @@ mod tests {
             html.matches("<p class=\"legal-version\">Version ").count(),
             2
         );
+        let draft = "Draft prepared with AI research; not reviewed by a lawyer.";
+        assert_eq!(html.matches(draft).count(), 2, "one draft note each");
         assert!(html.contains("<h2>Laftly Homeowner Terms</h2>"));
         assert!(html.contains("<h3>1. What Laftly is</h3>"));
         assert!(!html.contains("<h1>Laftly"));

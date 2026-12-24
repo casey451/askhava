@@ -58,7 +58,7 @@ use laftly_portals::api::{
 };
 use laftly_privacy::api::{
     CommonWords, DEFAULT_MIN_SHORT_SIDE, InboundWords, Known, MAX_PHOTO_BYTES, NameMemory,
-    PhotoSeal, PhotoTaken, Vault, VaultError, read_inbound_for, scrub, take_upload,
+    PhotoError, PhotoSeal, PhotoTaken, Vault, VaultError, read_inbound_for, scrub, take_upload,
 };
 use laftly_quotes::api::quoted_prices;
 use laftly_site::api::{
@@ -501,7 +501,10 @@ impl PageUpload for ChatPhotoStore {
             now,
         )
         .await
-        .map_err(|_| IntakeError::Database)
+        .map_err(|error| match error {
+            PhotoError::Database => IntakeError::Database,
+            _ => IntakeError::Photo,
+        })
     }
 }
 
