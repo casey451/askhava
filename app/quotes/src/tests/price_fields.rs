@@ -3,7 +3,8 @@
 //! today's words. Package names and amounts are made up.
 
 use crate::api::{
-    Format, PackagePart, Period, Price, PriceFields, PriceProblem, RangeEnd, parse_price,
+    Format, PACKAGE_NAME_LIMIT, PackagePart, Period, Price, PriceFields, PriceProblem, RangeEnd,
+    parse_price,
 };
 
 const PACKAGE_WORDS: &str = "Give each package a name and a price in dollars.";
@@ -147,4 +148,31 @@ fn grouped_quote_amounts_keep_exact_cents() {
     ] {
         assert_eq!(parse_price(format, &fields), Ok((price, None)));
     }
+}
+
+/// PICK-053, A11Y-030, L-2988: a package name over the limit is refused by its own field before
+/// anything reads it word by word; one at the limit, accents counted as one character each, passes.
+#[test]
+fn l2988_a_long_package_name_names_its_field() {
+    let long = |n: usize| "\u{f1}".repeat(n);
+    let over = [PACKAGE_NAME_LIMIT + 1, 10_000];
+    for name in over.map(long) {
+        for (tiers, field) in [
+            ([(name.as_str(), "100"), ("", ""), ("", "")], "tier1_name"),
+            (
+                [("Basic", "100"), ("", ""), (name.as_str(), "")],
+                "tier3_name",
+            ),
+        ] {
+            let got = named(Format::Tiers, &packages(tiers));
+            assert_eq!(
+                got,
+                (field, "Keep each package name to 100 characters or fewer.")
+            );
+        }
+    }
+    let full = long(PACKAGE_NAME_LIMIT);
+    let fields = packages([(full.as_str(), "100"), ("", ""), ("", "")]);
+    let price = Price::Tiers(vec![(full.clone(), 10_000)]);
+    assert_eq!(parse_price(Format::Tiers, &fields), Ok((price, None)));
 }
