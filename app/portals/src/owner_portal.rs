@@ -869,12 +869,12 @@ pub async fn owner_refund(
     Ok(outcome)
 }
 
-/// SEC-006, FEE-026 (L-0472): the refund went through but its owner audit row was not written.
-/// The refund's own record (`payments.refund`, trigger `owner`) stands, so the press still answers
-/// its outcome; one High [`OWNER_REFUND_AUDIT_ALERT`] about the pick, in its own write, tells Casey
+/// SEC-006, FEE-026 (L-0472): the refund press was answered (refunded, blocked, failed or nothing
+/// left to refund, L-3227) but its owner audit row was not written. What `payments` recorded
+/// stands, so the press still answers its outcome; one High [`OWNER_REFUND_AUDIT_ALERT`] about the pick, in its own write, tells Casey
 /// the row is missing (a later press writes it, `audit_once`). A failed alert is logged.
 async fn refund_audit_lost(pool: &PgPool, pick: Uuid) {
-    tracing::warn!("owner refund done; its audit row was not written");
+    tracing::warn!("owner refund press answered; its audit row was not written");
     let raised = async {
         let mut conn = pool.acquire().await.ok()?;
         let subject = ("picks.pick", pick);

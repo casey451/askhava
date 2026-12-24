@@ -22,7 +22,8 @@
 //! or twenty times at once, sends one; a failed send can be pressed again. A check needs that
 //! code sent, then reserves one of [`CODE_TRIES`] numbered tries (`portals.code_try`) before
 //! Verify is called; a try never finished still counts, and with none left the link is used up
-//! (D-1777, D-1837). Each wrong code or failed check is an `auth_failed` event naming the link.
+//! (D-1777, D-1837). Each wrong code or failed check is an `auth_failed` event naming the link,
+//! and so is the press that finds its tries used up; the log says which (D-7646).
 //! No transaction or pooled connection is held across a Verify call or the link email: the link
 //! cap's count and insert commit under the member's advisory lock first (T272, D-1837, D-2349,
 //! PT-04). Each person signs in as themself
@@ -84,13 +85,12 @@ use subtle::ConstantTimeEq;
 
 use crate::business_signup::CAPABILITY_ROUTE;
 use crate::models;
-use crate::security::{
-    CsrfField, CsrfForm, SecurityEvent, SecurityEventKind, WebSecurity, no_store,
-    record_security_event, refuse_cross_site,
-};
+pub use crate::notice_query::NoticeQuery;
+use crate::security::{CsrfField, CsrfForm, WebSecurity, no_store, refuse_cross_site};
 use crate::session::{
     PortalsError, Realm, csrf_token, current_session, ensure_pre_session, start_session,
 };
+use crate::signin_refusal::{Reason, auth_failed};
 
 /// The sign-in form (SEC-004).
 pub const SIGNIN_ROUTE: &str = "/b/sign-in";
@@ -494,50 +494,6 @@ pub async fn signin_form(jar: CookieJar) -> Response {
     page(jar, "form", ("", ""), false)
 }
 
-/// The sign-in routes' query: a notice link's `p`, `j`, `e` and `t`, or the next `job` an emailed
-/// link carries (D-1761). Read leniently from the raw query ([`NoticeQuery::from_raw`]): an
-/// unknown field is ignored and a repeated or bad value counts as absent, so a bad value is plain
-/// sign-in, never a 400 (D-3028).
-#[derive(Default)]
-pub struct NoticeQuery {
-    p: Option<String>,
-    j: Option<String>,
-    e: Option<String>,
-    t: Option<String>,
-    job: Option<String>,
-}
-
-impl NoticeQuery {
-    /// The fields of a raw query string (no percent-decoding: every value the routes accept is
-    /// digits, hex or a UUID, so an encoded one is a bad value). A field given twice is absent.
-    #[must_use]
-    pub fn from_raw(raw: Option<&str>) -> Self {
-        let mut q = Self::default();
-        let mut seen: Vec<&str> = Vec::new();
-        for (key, value) in raw
-            .unwrap_or("")
-            .split('&')
-            .filter_map(|kv| kv.split_once('='))
-        {
-            let slot = match key {
-                "p" => &mut q.p,
-                "j" => &mut q.j,
-                "e" => &mut q.e,
-                "t" => &mut q.t,
-                "job" => &mut q.job,
-                _ => continue,
-            };
-            *slot = if seen.contains(&key) {
-                None
-            } else {
-                Some(value.to_owned())
-            };
-            seen.push(key);
-        }
-        q
-    }
-}
-
 /// A job number from the URL: ASCII digits only, positive, no sign (D-3026, D-3028).
 fn job_number(raw: &str) -> Option<i64> {
     if raw.is_empty() || !raw.bytes().all(|b| b.is_ascii_digit()) {
@@ -847,8 +803,8 @@ impl CsrfField for CodeForm {
 
 /// What the link's button does next (SEC-004).
 enum Step {
-    /// A used, expired or unknown link.
-    Refused,
+    /// A used, expired or unknown link; the link's row ID when its tries are used up.
+    Refused(Option<Uuid>),
     /// The code field; `phone` when the code went by text, `failed` after a wrong code.
     Code { phone: bool, failed: bool },
     /// Sign in; `remember` marks the browser a known device.
@@ -876,13 +832,17 @@ pub async fn signin_post<M: SignInMail>(
     let now = state.clock.now();
     let pool = &state.pool;
     let step = match (state.codes.device_codes(), well_formed(&token)) {
-        (_, false) => Ok(Step::Refused),
+        (_, false) => Ok(Step::Refused(None)),
         (None, true) => Ok(Step::SignIn { remember: false }),
         (Some(codes), true) => device_step(codes, pool, (&jar, &token), &form.code, now).await,
     };
+    let mut spent = None;
     let signed = match step {
         Ok(Step::SignIn { remember }) => start(pool, jar.clone(), &token, now, remember).await,
-        Ok(Step::Refused) => Ok(None),
+        Ok(Step::Refused(link)) => {
+            spent = link.map(|link| (link, Reason::TriesUsedUp));
+            Ok(None)
+        }
         Ok(Step::Code { phone, failed }) => {
             return code_page(jar, &with_next(&token, next), phone, failed);
         }
@@ -893,25 +853,10 @@ pub async fn signin_post<M: SignInMail>(
             Some(job) => (jar, job_page(job)).into_response(),
             None => done_page(jar, unset),
         },
-        Ok(None) if auth_failed(pool, None, now).await => page(jar, "ended", ("", ""), false),
+        Ok(None) if auth_failed(pool, spent, now).await => page(jar, "ended", ("", ""), false),
         Ok(None) => failure("security event"),
         Err(_) => failure("sign-in"),
     }
-}
-
-/// Records one `auth_failed` event on the link route, naming the link's row ID when known (an
-/// opaque record ID, never the token); `false` when that failed (SEC-048, D-1777).
-async fn auth_failed(pool: &PgPool, link: Option<Uuid>, now: Timestamp) -> bool {
-    let Ok(mut db) = pool.acquire().await else {
-        return false;
-    };
-    let event = SecurityEvent {
-        kind: SecurityEventKind::AuthFailed,
-        route: SIGNIN_LINK_ROUTE,
-        request_id: None,
-        actor_ref: link,
-    };
-    record_security_event(&mut db, &event, now).await.is_ok()
 }
 
 /// The new-device step for an open link: a known device signs in; otherwise an empty `code`
@@ -932,7 +877,7 @@ async fn device_step(
             .await
             .map_err(|_| "link read")?
         else {
-            return Ok(Step::Refused);
+            return Ok(Step::Refused(None));
         };
         if known_device(&mut db, jar, member, now)
             .await
@@ -954,7 +899,7 @@ async fn device_step(
     }
     Ok(
         match check_once(codes, pool, (link, &to), code, now).await? {
-            None => Step::Refused,
+            None => Step::Refused(Some(link)),
             Some(true) => Step::SignIn { remember: true },
             Some(false) => Step::Code {
                 phone,
@@ -1009,7 +954,7 @@ async fn check_once(
         .await
         .map_err(|_| "send read")?
     {
-        return if auth_failed(pool, Some(link), now).await {
+        return if auth_failed(pool, Some((link, Reason::NoCodeSent)), now).await {
             Ok(Some(false))
         } else {
             Err("security event")
@@ -1036,7 +981,7 @@ async fn check_once(
     models::finish_try(pool, (link, try_no), outcome)
         .await
         .map_err(|_| "try record")?;
-    if checked != Some(true) && !auth_failed(pool, Some(link), now).await {
+    if checked != Some(true) && !auth_failed(pool, Some((link, Reason::WrongCode)), now).await {
         return Err("security event");
     }
     checked.map(Some).ok_or("code check")

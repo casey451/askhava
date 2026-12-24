@@ -26,7 +26,7 @@ use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
 use thiserror::Error;
 use webauthn_rs::prelude::{
-    Passkey, PasskeyAuthentication, PasskeyRegistration, PublicKeyCredential,
+    AuthenticationResult, Passkey, PasskeyAuthentication, PasskeyRegistration, PublicKeyCredential,
     RegisterPublicKeyCredential, Url, Webauthn, WebauthnBuilder,
 };
 
@@ -409,13 +409,27 @@ async fn passkey_ok(
     let Ok(result) = auth.finish_passkey_authentication(&answer, &state) else {
         return Ok(false);
     };
-    for (factor, json) in db(m::passkeys(conn, owner).await)? {
-        let Ok(mut key) = serde_json::from_value::<Passkey>(json) else {
+    store_use(conn, owner, &result).await
+}
+
+/// SEC-005, D-098 (L-0405): stores what `result` says of the passkey that signed: `false` when the
+/// owner has none with its ID. The rows are read locked and written in one short transaction, so
+/// of two sign-ins at once the second starts from the first one's row and the stored signature
+/// counter never goes back.
+pub(crate) async fn store_use(
+    conn: &mut PgConnection,
+    owner: Uuid,
+    result: &AuthenticationResult,
+) -> Result<bool, OwnerAuthError> {
+    let mut tx = db(conn.begin().await)?;
+    for (factor, json) in db(m::passkeys_locked(&mut tx, owner).await)? {
+        let Some(mut key) = readable(factor, json) else {
             continue;
         };
-        if key.update_credential(&result).is_some() {
+        if key.update_credential(result).is_some() {
             let json = db(serde_json::to_value(&key))?;
-            db(m::update_passkey(conn, factor, json).await)?;
+            db(m::update_passkey(&mut tx, factor, json).await)?;
+            db(tx.commit().await)?;
             return Ok(true);
         }
     }
@@ -771,13 +785,23 @@ pub async fn add_owner_totp(
     ))
 }
 
+/// The stored passkey `factor`, or `None` when its JSON can't be read: logged with the factor's row
+/// ID only, since the passkey button is then gone and nothing else says why (SEC-007, L-0436).
+fn readable(factor: Uuid, json: serde_json::Value) -> Option<Passkey> {
+    let key = serde_json::from_value(json).ok();
+    if key.is_none() {
+        tracing::warn!(%factor, "a stored owner passkey can't be read");
+    }
+    key
+}
+
 async fn owner_passkeys(conn: &mut PgConnection) -> Result<Vec<Passkey>, OwnerAuthError> {
     let Some((owner, _)) = db(m::owner_password(conn).await)? else {
         return Ok(Vec::new());
     };
     Ok(db(m::passkeys(conn, owner).await)?
         .into_iter()
-        .filter_map(|(_, json)| serde_json::from_value(json).ok())
+        .filter_map(|(factor, json)| readable(factor, json))
         .collect())
 }
 
@@ -837,7 +861,7 @@ pub async fn passkey_registration_options(
     require_owner_step_up(conn, principal, (OwnerAction::Settings, route), now).await?;
     let known: Vec<_> = db(m::passkeys(conn, principal.owner).await)?
         .into_iter()
-        .filter_map(|(_, json)| serde_json::from_value::<Passkey>(json).ok())
+        .filter_map(|(factor, json)| readable(factor, json))
         .map(|key| key.cred_id().clone())
         .collect();
     let shown = format!("{} owner", laftly_core::api::brand().display_name());
@@ -973,7 +997,7 @@ impl OwnerAuth {
         &self,
         answer: &PublicKeyCredential,
         state: &PasskeyAuthentication,
-    ) -> Result<webauthn_rs::prelude::AuthenticationResult, OwnerAuthError> {
+    ) -> Result<AuthenticationResult, OwnerAuthError> {
         self.passkey()?
             .finish_passkey_authentication(answer, state)
             .map_err(|_| OwnerAuthError::Passkey)
