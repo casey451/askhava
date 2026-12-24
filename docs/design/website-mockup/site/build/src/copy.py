@@ -128,7 +128,7 @@ EN={
 'svc.other':'Something else',
 'svc.sub':'Tap one to start. You don’t need to know who to call.',
 'call.h':'No flood of <em>calls</em>',
-'call.p':'Businesses see the job, not you. Only the one you pick gets your first name and address. Nobody gets your number, so the rest never call.',
+'call.p':'Businesses see the job, not you. Only the one you pick gets your first name, your address and a private line to call you. The rest never call.',
 'svc.all':'See all services',
 'svc.note':'Services vary by area.',
 
@@ -145,6 +145,7 @@ EN={
 'priv.name':'First name',
 'priv.name2':'If you pick them',
 'priv.mobile':'Phone',
+'priv.line':'Can call you on a private line',
 'priv.mobile2':'Never shared',
 'priv.addr':'Address',
 'priv.addr2':'If you pick them',
@@ -459,7 +460,7 @@ ES={
 'svc.other':'Otra cosa',
 'svc.sub':'Toque uno para empezar. No tiene que saber a quién llamar.',
 'call.h':'Sin lluvia de <em>llamadas</em>',
-'call.p':'Los negocios ven el trabajo, no a usted. Solo el que elija recibe su nombre de pila y su dirección. Nadie recibe su número, así que los demás nunca llaman.',
+'call.p':'Los negocios ven el trabajo, no a usted. Solo el que elija recibe su nombre de pila, su dirección y una línea privada para llamarle. Los demás nunca llaman.',
 'svc.all':'Ver todos los servicios',
 'svc.note':'Los servicios cambian según la zona.',
 
@@ -476,6 +477,7 @@ ES={
 'priv.name':'Nombre',
 'priv.name2':'Si usted lo elige',
 'priv.mobile':'Teléfono',
+'priv.line':'Puede llamarle por una línea privada',
 'priv.mobile2':'Nunca se comparte',
 'priv.addr':'Dirección',
 'priv.addr2':'Si usted lo elige',

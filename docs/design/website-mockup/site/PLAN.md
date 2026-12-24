@@ -2503,3 +2503,6 @@ Customer-facing copy no longer says "homeowner": renters and people looking afte
 
 ## 52. Round 40: once-over of every line (Dec 23)
 About: "Who runs Laftly" did not say who, so it is "Need help?" and only the help text; mission and "why" lines smoothed. Home step 2 reads "Local businesses in that trade have 24 hours to quote." Spanish film: "Toca" (also "tap" on a phone) and "pregunte" (ask a question) replaced; "nombre de pila" matches the promise elsewhere. Last "homeowner" gone from customer pages' picture descriptions.
+
+## 53. Round 41: how the picked business reaches her (Dec 23)
+Owner read the covered phone row as "they can't call". The After state now says "Can call you on a private line". Rule unchanged (PRIV-005, D-214, D-299, blueprint 6): the business never gets the number itself. Owner asked whether to keep it that way.
