@@ -129,3 +129,20 @@ fn openers_hold_no_brand_or_market_name() {
         }
     }
 }
+
+/// TD-AI-26 (AI-019, L-2589): a closing quote or bracket after the mark still ends the sentence, so
+/// an ordinary opener passes and a new name does not.
+#[test]
+fn a_closing_quote_or_bracket_ends_a_sentence() {
+    for end in [".\"", ".\u{201d}", ".)", "?\u{bb}"] {
+        let pass = format!("it broke{end} This water heater drips.");
+        assert!(is_opener("This") && !WITHOUT.contains("this"));
+        assert_eq!(hits(&pass, WITHOUT), [None; 2], "{pass}");
+        let added = format!("it broke{end} Rheem water heater drips.");
+        assert_eq!(
+            hits(&added, WITHOUT),
+            [Some(CheckHit::AddedFact); 2],
+            "{added}"
+        );
+    }
+}

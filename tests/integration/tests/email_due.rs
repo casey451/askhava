@@ -59,6 +59,8 @@ type Call = (String, String, String);
 struct Rec {
     calls: Arc<Mutex<Vec<Call>>>,
     answers: Arc<Mutex<VecDeque<AdapterError>>>,
+    /// The email IDs to answer with, in turn, before the ordinary `re_fake_<n>`.
+    ids: Arc<Mutex<VecDeque<String>>>,
     gate: Option<Arc<(Notify, Notify)>>,
 }
 
@@ -93,7 +95,10 @@ impl EmailAdapter for Rec {
         }
         match self.answers.lock().expect("lock").pop_front() {
             Some(e) => Err(e),
-            None => Ok(format!("re_fake_{n}")),
+            None => {
+                let planted = self.ids.lock().expect("lock").pop_front();
+                Ok(planted.unwrap_or_else(|| format!("re_fake_{n}")))
+            }
         }
     }
     async fn remove_suppression(&self, _: &IdempotencyKey, _: &str) -> Result<(), AdapterError> {
@@ -790,6 +795,41 @@ async fn unstarted_bulk_lease_does_not_cross_utc_midnight(pool: PgPool) {
     assert_eq!(state(&mut db, id).await.2, Some(reset));
     f.run_at(reset + mins(2)).await;
     assert_eq!(status(&mut db, id).await, "sent");
+}
+
+/// L-2204, SEC-018: an accepted email whose ID can't be stored is still sent once: its row settles,
+/// its words go and no later run sends it again. An ID of the longest length kept is kept as given.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn an_unusable_provider_id_never_sends_an_email_twice(pool: PgPool) {
+    let f = Fix::plain(&pool);
+    let mut db = f.db().await;
+    let (b, _, _, om, _) = team(&mut db, &f.vault).await;
+    let longest = "r".repeat(128);
+    for (n, given) in [String::new(), "r".repeat(129), longest.clone()]
+        .into_iter()
+        .enumerate()
+    {
+        f.mail.ids.lock().expect("lock").push_back(given.clone());
+        let id = bulk_email(&mut db, om, b).await;
+        f.run_at(0).await;
+        f.run_at(mins(30)).await;
+        assert_eq!(f.mail.calls().len(), n + 1, "sent once");
+        let (status, kept, cleared): (String, String, bool) = sqlx::query_as(
+            "SELECT status, provider_id, subject IS NULL AND html IS NULL AND plain IS NULL \
+             FROM messaging.email_outbox WHERE id = $1",
+        )
+        .bind(id)
+        .fetch_one(&mut *db)
+        .await
+        .expect("row");
+        assert_eq!((status.as_str(), cleared), ("sent", true));
+        let expected = if given == longest {
+            given
+        } else {
+            format!("unreadable.{id}")
+        };
+        assert_eq!(kept, expected);
+    }
 }
 
 /// L-2119: first unsure is the idempotency deadline anchor, not the latest

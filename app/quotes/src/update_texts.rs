@@ -79,9 +79,10 @@ impl Shape {
 /// TXT-040: every homeowner update template after intake about her quotes, and its shape, then
 /// the other texts after intake held to the 20-word limit only (D-1293, D-1842); the
 /// who's-calling texts are `Capped`: TXT-027 fixes their words (T318, TD-TXT-29).
-pub const UPDATE_TEXTS: [(&str, Shape); 28] = [
+pub const UPDATE_TEXTS: [(&str, Shape); 29] = [
     ("first_quote", Shape::Fixed),
     ("quote_update", Shape::Update),
+    ("quote_update_one", Shape::Update),
     ("text_pick_package", Shape::Update),
     ("all_quotes_in", Shape::Fixed),
     ("quote_list", Shape::List),
@@ -116,7 +117,7 @@ pub const UPDATE_TEXTS: [(&str, Shape); 28] = [
 /// intake; `job_unsure` is INT-040's, cold-read under WORD-028), the card review texts
 /// (INT-041), and the command replies that are not updates (CLOSE, LIST-which, the other
 /// `text_pick_*` replies, the missed-call note). A template is in this list or in [`UPDATE_TEXTS`], never both (`src/tests/update_texts.rs`).
-pub const NOT_UPDATE_TEXTS: [&str; 66] = [
+pub const NOT_UPDATE_TEXTS: [&str; 68] = [
     "consent",
     "consent_safety_call",
     "who_is_this",
@@ -127,6 +128,8 @@ pub const NOT_UPDATE_TEXTS: [&str; 66] = [
     "help_reply_away",
     "help_reply_away_ca",
     "emergency_911",
+    "safe_again",
+    "safe_reminder",
     "spanish_not_yet",
     "under_18",
     "caller_missed",

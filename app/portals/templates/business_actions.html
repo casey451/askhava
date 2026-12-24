@@ -106,7 +106,7 @@
 {% else if pr.code() == "tiers" %}<fieldset id="tiers"><legend>Packages (up to 3)</legend>
 {% for (name, cents) in pr.fields.tiers %}{% let i = loop.index %}{% let n = format!("tier{i}_name") %}{% let c = format!("tier{i}_price") %}{% let l = format!("Package {i} price ($)") %}<label for="{{ n }}">Package {{ loop.index }} name</label>
 {% if let Some(m) = pr.error_for(n.as_str()) %}<p id="{{ n }}-error" class="field-error">Error: {{ m }}</p>
-{% endif %}<input type="text" id="{{ n }}" name="{{ n }}" value="{{ name }}"{% if pr.error_for(n.as_str()).is_some() %} aria-describedby="{{ n }}-error" aria-invalid="true"{% endif %}>
+{% endif %}<input type="text" id="{{ n }}" name="{{ n }}" maxlength="100" value="{{ name }}"{% if pr.error_for(n.as_str()).is_some() %} aria-describedby="{{ n }}-error" aria-invalid="true"{% endif %}>
 {% call money(pr, c.as_str(), l.as_str(), cents) %}{% endcall %}{% endfor %}</fieldset>
 {% else if pr.code() == "monthly" %}{% call money(pr, "amount", "Price ($)", pr.fields.amount) %}{% endcall %}<fieldset id="per"{% if pr.error_for("per").is_some() %} aria-describedby="per-error"{% endif %}><legend>What does this price cover?</legend>
 {% if let Some(m) = pr.error_for("per") %}<p id="per-error" class="field-error">Error: {{ m }}</p>
@@ -125,7 +125,8 @@
 <label for="notes">Note for the homeowner (optional, up to 300 characters)</label>
 <p id="notes-hint">Keep it about the job. Leave out your phone number, email, links and any request to pay outside {{ laftly_core::api::brand().display_name() }}. If the homeowner picks your quote and you accept the introduction, {{ laftly_core::api::brand().display_name() }} puts you in touch.</p>
 {% if let Some(m) = pr.note_error() %}<p id="notes-error" class="field-error">Error: {{ m }}</p>
-{% endif %}<textarea id="notes" name="notes" maxlength="300" aria-describedby="notes-hint{% if pr.note_problem.is_some() %} notes-error{% endif %}">{{ pr.note }}</textarea>
+{% endif %}<textarea id="notes" name="notes" maxlength="300" aria-describedby="notes-hint{% if pr.note_problem.is_some() %} notes-error{% endif %}">
+{{ pr.note }}</textarea>
 {% endif %}<fieldset id="trip_fee"{% call errby(f, "trip_fee") %}{% endcall %}><legend>Trip fee counts toward the repair</legend>
 {% call err(f, "trip_fee") %}{% endcall %}
 {% call radio("trip_fee", "counts", "Yes", f.values.trip_fee.as_str()) %}{% endcall %}

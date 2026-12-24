@@ -108,6 +108,8 @@ use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
+use super::code_provider_log::{data_code_page, provider_failed, sign_in_page_after};
+use super::form_body::{broke_off, still_open};
 use crate::inbound_text::Webhooks;
 
 /// A boxed Verify answer, so the part can be any [`VerifyAdapter`].
@@ -419,7 +421,7 @@ async fn check(
             (jar, (StatusCode::SEE_OTHER, [(LOCATION, to)])).into_response()
         }
         Err(HomeownerError::Database) => failed("sign-in check"),
-        Err(HomeownerError::Refused | HomeownerError::Verify) => code_page(&jar, &form.phone, true),
+        Err(error) => sign_in_page_after(error, code_page(&jar, &form.phone, true)),
     }
 }
 
@@ -799,7 +801,7 @@ async fn data_request(
     let keys = (verify.as_ref(), &hooks.id_secret);
     match open_request(&state.pool, keys, &her, (kind, state.clock.now())).await {
         Ok(request) => request_screen(&jar, (kind, request.id), false),
-        Err(RequestError::Verify) => not_sent(),
+        Err(RequestError::Verify) => provider_failed("data code send", not_sent()),
         Err(_) => failed("data request"),
     }
 }
@@ -832,7 +834,7 @@ async fn data_resend(
     match resend_request_code(&state.pool, keys, &her, (id, state.clock.now())).await {
         Ok(request) => request_screen(&jar, (request.kind, request.id), false),
         Err(RequestError::NoRequest) => ended(),
-        Err(RequestError::Verify) => not_sent(),
+        Err(RequestError::Verify) => provider_failed("data code send", not_sent()),
         Err(_) => failed("data resend"),
     }
 }
@@ -877,9 +879,7 @@ async fn data_code(
         ),
         Err(RequestError::NoRequest) => ended(),
         Err(RequestError::Database) => failed("data code"),
-        Err(RequestError::WrongCode | RequestError::NoLiveCode | RequestError::Verify) => {
-            request_screen(&jar, (kind, id), true)
-        }
+        Err(error) => data_code_page(error, request_screen(&jar, (kind, id), true)),
     }
 }
 
@@ -1198,7 +1198,7 @@ async fn upload_fields(mut parts: Multipart) -> (PhotoPost, bool) {
     let mut post = PhotoPost::default();
     let mut seen: Vec<String> = Vec::new();
     let mut known = true;
-    while let Ok(Some(field)) = parts.next_field().await {
+    while let Some(field) = still_open(parts.next_field().await, (&mut post.over, &mut known)) {
         let name = field.name().unwrap_or_default().to_owned();
         if !UPLOAD_PARTS.contains(&name.as_str()) || seen.contains(&name) {
             known = false;
@@ -1209,7 +1209,7 @@ async fn upload_fields(mut parts: Multipart) -> (PhotoPost, bool) {
         } else {
             match field.bytes().await {
                 Ok(bytes) => post.photo = Some(bytes.to_vec()),
-                Err(_) => post.over = true,
+                Err(error) => broke_off(&error, (&mut post.over, &mut known)),
             }
         }
         seen.push(name);
@@ -1544,5 +1544,35 @@ mod tests {
         let (post, known) = fields(&["stray", "csrf"]).await;
         assert!(!known);
         assert_eq!(post.csrf, "fake");
+    }
+
+    /// L-0126: a file over the limit is `over`; a body that breaks off inside the file is refused as
+    /// broken, not as too big, and the token before it is still read for the CSRF check.
+    #[tokio::test]
+    async fn a_broken_upload_is_not_called_too_big() {
+        let head = format!(
+            "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"csrf\"\r\n\r\nfake\r\n\
+             --{BOUNDARY}\r\nContent-Disposition: form-data; name=\"photo\"\r\n\r\n"
+        );
+        let whole = format!("{head}{}\r\n--{BOUNDARY}--\r\n", "x".repeat(2_000));
+        for (body, over) in [(whole, true), (format!("{head}cut off"), false)] {
+            let mut request = Request::builder()
+                .method("POST")
+                .header(
+                    CONTENT_TYPE,
+                    format!("multipart/form-data; boundary={BOUNDARY}"),
+                )
+                .body(Body::from(body))
+                .expect("fake request");
+            DefaultBodyLimit::max(1_000).apply(&mut request);
+            let parts = Multipart::from_request(request, &())
+                .await
+                .expect("multipart");
+            let (post, known) = upload_fields(parts).await;
+            assert_eq!((post.over, known), (over, over));
+            // One buffered piece is refused whole; a real upload streams, its token first.
+            assert_eq!(post.csrf, if over { "" } else { "fake" });
+            assert!(post.photo.is_none());
+        }
     }
 }

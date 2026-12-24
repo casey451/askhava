@@ -22,12 +22,14 @@
 //! which posts to `/request`, and marks them `no-store` (T593, D-4098).
 
 use std::io;
-use std::net::IpAddr;
+use std::net::{IpAddr, Ipv4Addr};
 use std::sync::Arc;
 
+use super::chat_code_limits::CountedCodes;
+use super::form_body::whole_body;
 use crate::inbound_text::answer_words;
 use axum::Router;
-use axum::body::{Body, to_bytes};
+use axum::body::Body;
 use axum::extract::{DefaultBodyLimit, FromRequest, Multipart, Request, State};
 use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::middleware::{Next, from_fn, from_fn_with_state};
@@ -112,6 +114,16 @@ impl CodeStep for ChatCodes {
         let to = number.expose_secret();
         let sent = self.verify.send_code(&key, to, CodeChannel::Sms).await;
         sent.map(Some).map_err(|_| ChatError::CodeStep)
+    }
+
+    /// SEC-014, D-7638: no client address is known here, so no send goes; [`CountedCodes`] sends.
+    async fn admit_send(
+        &self,
+        _: &mut PgConnection,
+        _: Option<Uuid>,
+        _: Timestamp,
+    ) -> Result<bool, ChatError> {
+        Ok(false)
     }
 
     async fn check(&self, number: &SecretString, code: &str) -> Result<bool, ChatError> {
@@ -245,15 +257,19 @@ impl ChatKeys for ChatParts {
         .map_err(ChatError::from)
     }
 
+    /// SEC-014, D-7638: with no trusted address every caller shares the unspecified address's
+    /// count, as `admit_web_chat` shares one bucket.
     async fn send(
         &self,
         pool: &PgPool,
         key: &SecretString,
-        number: &SecretString,
+        (number, ip): (&SecretString, Option<IpAddr>),
         now: Timestamp,
     ) -> Result<bool, ChatError> {
-        let code = self.code.as_ref().ok_or(ChatError::CodeStep)?;
-        send_code_pooled(pool, (self.vault()?, code), key, number, now).await
+        let codes = self.code.as_ref().ok_or(ChatError::CodeStep)?;
+        let ip = ip.unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED));
+        let code = CountedCodes { codes, ip };
+        send_code_pooled(pool, (self.vault()?, &code), key, number, now).await
     }
 
     async fn check(
@@ -717,8 +733,9 @@ async fn check_token(State(pool): State<PgPool>, request: Request, next: Next) -
         let photo = request.uri().path() == REQUEST_PHOTOS;
         let limit = if photo { PHOTO_FORM_LIMIT } else { FORM_LIMIT };
         let (parts, body) = request.into_parts();
-        let Ok(bytes) = to_bytes(body, limit).await else {
-            return StatusCode::PAYLOAD_TOO_LARGE.into_response();
+        let bytes = match whole_body(&parts, body, limit).await {
+            Ok(bytes) => bytes,
+            Err(status) => return status.into_response(),
         };
         if photo {
             let request = Request::from_parts(parts, Body::from(bytes));

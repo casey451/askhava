@@ -94,18 +94,23 @@ pub async fn count_problem(
     Ok(Counted::Recorded(recorded))
 }
 
-/// JOB-016, D-4423: the jobs among `jobs` that have a complaint, each once. Reads only.
+/// JOB-016, D-4423, D-7421: each job of `jobs` with a business that has a complaint for it, each
+/// pair once. Reads only.
 ///
 /// # Errors
 /// [`ComplaintError::Database`].
 pub async fn counted_jobs(
     conn: &mut PgConnection,
     jobs: &[Uuid],
-) -> Result<Vec<Uuid>, ComplaintError> {
-    db(sqlx::query_scalar!(
-        "SELECT DISTINCT job_id FROM businesses.complaint WHERE job_id = ANY($1)",
+) -> Result<Vec<(Uuid, Uuid)>, ComplaintError> {
+    let rows = db(sqlx::query!(
+        "SELECT DISTINCT job_id, business_id FROM businesses.complaint WHERE job_id = ANY($1)",
         jobs
     )
     .fetch_all(conn)
-    .await)
+    .await)?;
+    Ok(rows
+        .into_iter()
+        .map(|r| (r.job_id, r.business_id))
+        .collect())
 }

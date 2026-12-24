@@ -88,18 +88,39 @@ pub const RESTRICTED_WORDS: &[&str] = &[
     "opioids",
 ];
 
-/// The first list entry `text` holds as whole words, or none (CARD-010, AI-021).
+/// Whether the words on either side of `gap` can belong to one phrase: "white power" and
+/// "white-power", never "white. Power" or "white, power", where a sentence or clause ends
+/// (CARD-010, AI-021, D-7641, L-2954).
+#[must_use]
+pub fn same_phrase(gap: &str) -> bool {
+    let ends = |c: char| ".,;:!?\u{a1}\u{bf}\u{2026}()[]\"\u{201c}\u{201d}\u{ab}\u{bb}".contains(c);
+    !(gap.contains(ends) && gap.contains(char::is_whitespace))
+}
+
+/// The first list entry `text` holds as whole words of one phrase ([`same_phrase`]), or none
+/// (CARD-010, AI-021).
 #[must_use]
 pub fn restricted_match(text: &str) -> Option<&'static str> {
     let lower = text.to_lowercase();
-    let words: Vec<&str> = lower
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|word| !word.is_empty())
-        .collect();
+    let mut words: Vec<&str> = Vec::new();
+    // What stands between each word and the next.
+    let mut gaps: Vec<String> = Vec::new();
+    let mark = |c: char| !c.is_alphanumeric();
+    for piece in lower.split_inclusive(mark) {
+        let word = piece.trim_end_matches(mark);
+        if !word.is_empty() {
+            words.push(word);
+            gaps.push(String::new());
+        }
+        if let Some(gap) = gaps.last_mut() {
+            gap.push_str(&piece[word.len()..]);
+        }
+    }
     RESTRICTED_WORDS.iter().copied().find(|entry| {
         let phrase: Vec<&str> = entry.split(' ').collect();
-        words
-            .windows(phrase.len())
-            .any(|window| window == phrase.as_slice())
+        words.windows(phrase.len()).enumerate().any(|(i, window)| {
+            let inner = &gaps[i..i + phrase.len() - 1];
+            window == phrase.as_slice() && inner.iter().all(|gap| same_phrase(gap))
+        })
     })
 }

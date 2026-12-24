@@ -9,7 +9,7 @@ use jiff::civil::{Date, date};
 use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::LicenseLists;
 use laftly_businesses::api::{
-    Checks, Event, JobTypeChoice, active_license_numbers, add_owner, apply, create,
+    Checks, Event, JobTypeChoice, active_license_numbers, add_owner, apply, create, pause_self,
     request_welcome, set_job_types, set_towns, welcome_sent,
 };
 use laftly_catalog::api::load_embedded;
@@ -315,4 +315,46 @@ async fn td_lic_33_late_cards_need_the_fresh_check(pool: PgPool) {
     let fresh = late_cards(&mut db, b, ts(T0) + hours(1)).await;
     assert_eq!(fresh.expect("run"), vec![job]);
     assert_eq!(count(&mut db, cards, b).await, 1);
+}
+
+/// TD-CARD-17, TD-LIC-33 (CARD-004, D-1018, L-3073): a plumber that holds the card and pauses gets
+/// no more daily checks, and four days later it still keeps overflow off; a job nobody holds goes
+/// to the business with overflow on, and so does the held one once a later check is not Active.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3073_a_holder_paused_for_four_days_still_covers_its_job(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("conn").detach();
+    let holder = licensed(&mut db).await;
+    let covered = open_job(&mut db).await;
+    check(&mut db, holder, "active", "2026-11-05", ts(T0)).await;
+    let got = late_cards(&mut db, holder, ts(T0) + hours(1)).await;
+    assert_eq!(got.expect("run"), vec![covered]);
+    let paused = pause_self(&mut db, holder, ts(T0) + hours(2)).await;
+    paused.expect("paused");
+    let open = open_job(&mut db).await;
+    let other = plumber(&mut db).await;
+    let choice = JobTypeChoice::new(PIPE.0, "leak repair");
+    let allowed: BTreeSet<_> = [choice.clone()].into();
+    let ticked = set_job_types(&mut db, other, &[choice], &allowed, Actor::System).await;
+    ticked.expect("job types");
+    sqlx::query("UPDATE businesses.business SET overflow_on = true WHERE id = $1")
+        .bind(other)
+        .execute(&mut db)
+        .await
+        .expect("overflow on");
+    let later = ts(T0) + hours(98);
+    check(&mut db, other, "active", "2026-11-09", later).await;
+    let sent = late_cards(&mut db, other, later).await;
+    assert_eq!(
+        sent.expect("run"),
+        vec![open],
+        "the holder covers the other"
+    );
+    let ended = later + hours(1);
+    check(&mut db, holder, "inactive", "2026-11-09", ended).await;
+    let sent = late_cards(&mut db, other, ended).await;
+    assert_eq!(
+        sent.expect("run"),
+        vec![covered],
+        "a later inactive check ends the holder's cover"
+    );
 }

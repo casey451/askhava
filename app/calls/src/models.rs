@@ -212,6 +212,20 @@ pub(crate) struct TryKey<'a> {
     pub(crate) day: jiff::civil::Date,
 }
 
+/// Holds `key`'s transaction lock, so one caller's tries on one pool number and day are compared
+/// and counted one at a time (CALL-025, D-7639).
+pub(crate) async fn lock_tries(tx: &mut PgConnection, key: &TryKey<'_>) -> Result<(), CallsError> {
+    db(sqlx::query_scalar!(
+        r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_xact_lock(hashtextextended(encode($1::bytea, 'hex') || ':' || $2::text || ':' || $3::date::text, 7639))) AS lock"#,
+        key.digest,
+        key.number,
+        key.day.to_sqlx() as _
+    )
+    .fetch_one(tx)
+    .await)
+    .map(|_| ())
+}
+
 /// The wrong tries counted today for `key` (0 when none).
 pub(crate) async fn tries_today(
     conn: &mut PgConnection,

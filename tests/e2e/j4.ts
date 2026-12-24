@@ -11,7 +11,7 @@ import { ownerCode, signInOwner } from "./owner_session";
 import { captureLog, logBoundary, proveJourney, type Capture, type Expected, type Sentinel } from "./journey_proof";
 import { keyedSecrets } from "./webserver";
 import { fixtureAt, seedContact, type Canary, type JourneyOptions } from "./sentinel_helpers";
-import { cardNotice, contactByPhone, contactOfJob, Inventory, textsAbout } from "./sentinel_inventory";
+import { cardNotice, contactByPhone, contactOfJob, Inventory, lapseNotice, textsAbout } from "./sentinel_inventory";
 import { keyedTextIn } from "./twilio_signature";
 const BASE = keyedUrl();
 const STRIPE_AUTH = { authorization: `Bearer sk_test_${"e2e".repeat(4)}` };
@@ -110,10 +110,14 @@ export async function restore(browser: Browser, was: Before): Promise<void> {
     expect(before()).toEqual(was);
   } finally { await context.close(); }
 }
+/**
+ * To the next 9 a.m. Arizona unless it is 9 a.m. to 4 p.m. now. Step 1 moves the clock over half an hour with a card still
+ * unquoted, so a later start would reach the 5 p.m. open-cards email (CARD-022), as J1's `cardDay` avoids (D-7632).
+ */
 async function sendingHours(control: Control): Promise<void> {
   const d = new Date(await control.now());
   const seconds = ((d.getUTCHours() + 17) % 24) * HOUR + d.getUTCMinutes() * MINUTE + d.getUTCSeconds();
-  if (seconds < 9 * HOUR || seconds > 17 * HOUR) await control.advanceClock((9 * HOUR - seconds + 24 * HOUR) % (24 * HOUR));
+  if (seconds < 9 * HOUR || seconds > 16 * HOUR) await control.advanceClock((9 * HOUR - seconds + 24 * HOUR) % (24 * HOUR));
 }
 /**
  * Precondition, as J1's `seedHvacBusinesses`: retires earlier fixture coolers, then one active HVAC business in town, R-39 on
@@ -399,6 +403,8 @@ export async function step3Stripe(j: J4): Promise<void> {
     VALUES ('${seeded.job}', '${alternate}', 'firm', 19000, false, '', 'Sample alternative quote', false, true, '${quoteAt}')`);
   const intent = await unreachableConfirm(j, seeded);
   await fourHourRelease(j, seeded);
+  // PICK-046, FEE-018, D-7632: her released pick's one notice, by email.
+  run?.homeowner(3, contactOfJob(seeded.job), seeded.job, [lapseNotice(seeded.job, seeded.pick)]);
   await j.control.setFaults({ stripe: null });
   expect((await j.page.request.delete(`${STAND_IN}/_stand_in/stripe/confirm_fault?payment_intent=${intent}`)).status()).toBe(200);
   const late = await j.page.request.post(`${STAND_IN}/stripe/v1/payment_intents/${intent}/confirm`, {

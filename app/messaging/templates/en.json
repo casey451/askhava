@@ -51,8 +51,21 @@
   },
   "emergency_911": {
     "audience": "homeowner",
+    "safety_desk": true,
     "segments": 2,
     "text": "{brand_short}: {brand} isn't an emergency service. If you smell gas, see smoke or fire, a CO alarm is going off, or a power line is down, get everyone out and call 911 from outside. Reply SAFE when you're safe."
+  },
+  "safe_again": {
+    "audience": "homeowner",
+    "safety_desk": true,
+    "segments": 1,
+    "text": "{brand_short}: We can't send help. If anyone is in danger, call 911. Your request waits until you reply SAFE."
+  },
+  "safe_reminder": {
+    "audience": "homeowner",
+    "safety_desk": true,
+    "segments": 1,
+    "text": "{brand_short}: Your request is waiting. Reply SAFE when everyone is safe."
   },
   "spanish_not_yet": {
     "audience": "homeowner",
@@ -243,6 +256,11 @@
     "audience": "homeowner",
     "segments": 2,
     "text": "{brand_short}: You now have {quoted} quotes for request {job}. {quoted} of {count} businesses have quoted so far. See them here: {link} Can't open links? Reply LIST."
+  },
+  "quote_update_one": {
+    "audience": "homeowner",
+    "segments": 2,
+    "text": "{brand_short}: You now have 1 quote for request {job}. 1 of {count} businesses has quoted so far. See it here: {link} Can't open links? Reply LIST."
   },
   "quote_list": {
     "audience": "homeowner",

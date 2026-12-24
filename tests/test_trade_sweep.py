@@ -55,6 +55,18 @@ def test_garage_door_words_name_one_trade(text: str, trade: str) -> None:
     assert KEYWORDS.trades(text) == [trade]
 
 
+@pytest.mark.parametrize(
+    ("words", "trades"),
+    [
+        ("Replace a fence panel", ["handyman"]),
+        ("a bird broke my solar panel", []),
+        ("fix the back door, panel is old too", ["handyman", "electrical"]),
+    ],
+)
+def test_the_port_reads_only_an_electrical_panel(words: str, trades: list[str]) -> None:
+    assert KEYWORDS.trades(words) == trades
+
+
 def test_row_ids_are_unique() -> None:
     assert len(READ) == len(CASES) == 946
 

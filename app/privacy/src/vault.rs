@@ -329,7 +329,12 @@ fn associated_data((table, column): (&str, &str), id: Uuid, version: u16) -> Str
     format!("{table}|{column}|{id}|v{version}")
 }
 
-/// Parses `<version>:<base64>` entries, each a distinct version from 1 and a 32-byte key.
+/// The highest key version: the tables keep versions as `smallint`, so a higher one would seal
+/// values and then fail at every write (PRIV-024, Hermes L-2321).
+const KEY_VERSION_MAX: u16 = i16::MAX.unsigned_abs();
+
+/// Parses `<version>:<base64>` entries, each a distinct version from 1 to [`KEY_VERSION_MAX`] and a
+/// 32-byte key.
 fn parse_keys(value: &str) -> Result<BTreeMap<u16, KeyBytes>, VaultError> {
     let mut keys = BTreeMap::new();
     for entry in value.split(',').map(str::trim) {
@@ -347,7 +352,10 @@ fn parse_keys(value: &str) -> Result<BTreeMap<u16, KeyBytes>, VaultError> {
         let key: [u8; 32] = bytes[..]
             .try_into()
             .map_err(|_| VaultError::Keys("not 32 bytes"))?;
-        if version == 0 || keys.insert(version, Zeroizing::new(key)).is_some() {
+        if version == 0
+            || version > KEY_VERSION_MAX
+            || keys.insert(version, Zeroizing::new(key)).is_some()
+        {
             return Err(VaultError::Keys("bad or repeated version"));
         }
     }

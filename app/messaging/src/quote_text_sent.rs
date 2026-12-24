@@ -40,7 +40,7 @@ pub struct QuoteTextSent {
     pub template_id: String,
     /// Its delivery time, else its send time, else its queue time.
     pub at: Timestamp,
-    /// The count it told: 1 for `first_quote`, else the count in its `subject_ids`; `None` for a
+    /// The quotes in when it went (`intake`'s key, D-7644): 1 for `first_quote`, else the count in its `subject_ids`; `None` for a
     /// row that carries none (the caller falls back to its own record).
     pub quoted: Option<u32>,
 }

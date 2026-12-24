@@ -455,3 +455,34 @@ async fn td_biz_58_problem_reports_list_the_last_30_days(pool: PgPool) {
         job_number(&mut db, job).await.expect("number")
     );
 }
+
+/// TD-BIZ-58 (JOB-016, D-7421; Hermes L-2850): a report about the business picked after a no-show
+/// is not shown as counted because an earlier report about the first business was; each is counted
+/// once its own business has the complaint.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_biz_58_a_report_on_the_re_pick_is_not_shown_as_counted(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    let now = Timestamp::now();
+    let (firm, next) = (business(&mut db, now).await, business(&mut db, now).await);
+    let job = connected(&mut db, now).await;
+    pick(&mut db, (job, firm), "no_show", now - days(5)).await;
+    let first = problem(&mut db, job, WORDS, now).await;
+    sqlx::query("UPDATE ops.alert SET raised_at = $2 WHERE id = $1")
+        .bind(first)
+        .bind((now - days(4)).to_sqlx())
+        .execute(&mut *db)
+        .await
+        .expect("raised earlier");
+    pick(&mut db, (job, next), "paid", now - days(3)).await;
+    let second = another_problem(&mut db, job).await;
+    count(&mut db, first, "no_show", now).await;
+    let later = now + SignedDuration::from_secs(5);
+    let marks = async |db: &mut PgConnection| -> Vec<(Uuid, bool)> {
+        let listed = problem_reports(db, &proof(), later).await.expect("list");
+        listed.iter().map(|r| (r.alert, r.counted)).collect()
+    };
+    assert_eq!(marks(&mut db).await, [(second, false), (first, true)]);
+    count(&mut db, second, "conduct", later).await;
+    assert_eq!(marks(&mut db).await, [(second, true), (first, true)]);
+    assert_eq!(written(&pool).await, (2, 2));
+}

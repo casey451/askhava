@@ -138,7 +138,9 @@ fn chat_box(html: &str) -> String {
         .nth(1)
         .expect("the chat box");
     let inner = rest.split_once('>').expect("its tag").1;
-    unescaped(inner.split("</textarea>").next().expect("its end"))
+    let value = inner.split("</textarea>").next().expect("its end");
+    // As a browser does, the first line break after the tag is dropped (L-0595).
+    unescaped(value.strip_prefix('\n').unwrap_or(value))
 }
 
 fn unescaped(text: &str) -> String {
@@ -525,6 +527,16 @@ struct FlipCode {
 }
 
 impl CodeStep for FlipCode {
+    /// This fake counts no send.
+    async fn admit_send(
+        &self,
+        _: &mut sqlx::PgConnection,
+        _: Option<sqlx::types::Uuid>,
+        _: jiff::Timestamp,
+    ) -> Result<bool, laftly_intake::api::ChatError> {
+        Ok(true)
+    }
+
     async fn live_number(&self, db: &mut PgConnection) -> Result<Option<String>, ChatError> {
         homeowner_texting_number(db, fake_texting(self.launch), Timestamp::now())
             .await

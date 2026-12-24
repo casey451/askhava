@@ -23,6 +23,16 @@ const REPLACEMENT: &str = "zelda.other@example.com";
 /// The fake code step: [`RIGHT`] is the right code; nothing leaves the test.
 struct FakeVerify;
 impl CodeStep for FakeVerify {
+    /// This fake counts no send.
+    async fn admit_send(
+        &self,
+        _: &mut sqlx::PgConnection,
+        _: Option<sqlx::types::Uuid>,
+        _: jiff::Timestamp,
+    ) -> Result<bool, laftly_intake::api::ChatError> {
+        Ok(true)
+    }
+
     /// Fake send; no provider.
     async fn send(&self, _number: &SecretString, _key: &str) -> Result<(), ChatError> {
         Ok(())

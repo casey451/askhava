@@ -21,7 +21,10 @@ use laftly_businesses::api::{
     signup_record, waiting_on_record,
 };
 use laftly_core::api::{Claimed, MIGRATOR, ManualClock};
-use laftly_licensing::api::{DailyListSettings, RECORD_HEADER, check_license, import_roc_list};
+use laftly_licensing::api::{
+    DailyListSettings, RECORD_HEADER, check_license, import_city_list, import_roc_list,
+    latest_roc_list, roc_lists,
+};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -744,4 +747,61 @@ async fn a_changed_license_discards_the_old_record_contact(pool: PgPool) {
     assert_eq!(records.reads(), reads + 1);
     assert!(waiting(&pool, business).await);
     assert!(verify.sent().is_empty());
+}
+
+/// BIZ-026, JOB-006 (Hermes L-2859): a run held up past the next day's list hour but claimed
+/// before that day's run is due queues that day's run, not the one after, whether or not it found
+/// a new list.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_biz_56_a_late_run_keeps_the_same_days_run(pool: PgPool) {
+    let records = Records::new();
+    parked(&pool, &records, 1).await;
+    assert_eq!(queue(&pool, at("2026-11-21T13:10:00Z")).await, 1);
+    assert_eq!(chain(&pool).await[1].1, "11-21 13:30", "with a new list");
+    assert_eq!(queue(&pool, at("2026-11-22T13:10:00Z")).await, 0);
+    assert_eq!(chain(&pool).await[2].1, "11-22 13:30", "with no new list");
+    assert_eq!(queue(&pool, at("2026-11-22T13:30:00Z")).await, 0);
+    assert_eq!(chain(&pool).await[3].1, "11-23 13:30", "on time");
+}
+
+/// BIZ-026, JOB-006 (Hermes L-2857): two workers starting at once on either side of the run's due
+/// time seed one chain: the second waits for the first and then sees its run.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_biz_56_two_seeds_at_once_leave_one_run(pool: PgPool) {
+    let mut first = pool.begin().await.expect("first worker");
+    schedule_record_resume(&mut first, at("2026-11-20T13:29:59Z"), lists())
+        .await
+        .expect("seeded");
+    let p = pool.clone();
+    let second = tokio::spawn(async move {
+        let mut c = p.acquire().await.expect("second worker");
+        schedule_record_resume(&mut c, at("2026-11-20T13:30:01Z"), lists()).await
+    });
+    let waited = laftly_integration::wait_for_lock_waiters(&pool, 1).await;
+    first.commit().await.expect("commit");
+    second.await.expect("task").expect("seeded");
+    let runs = chain(&pool).await;
+    assert_eq!(runs.len(), 1, "one live run");
+    assert_eq!(runs[0].1, "11-20 13:30");
+    assert!(waited, "the second seed waits for the first");
+}
+
+/// BIZ-026, LIC-006 (Hermes L-2858): the latest ROC list's date is read alone, whatever order the
+/// lists were recorded in; a city list is not one, and before any list there is none.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn the_latest_roc_list_is_the_newest_by_date(pool: PgPool) {
+    let mut conn = pool.acquire().await.expect("connection");
+    assert_eq!(latest_roc_list(&mut conn).await, Ok(None));
+    for day in [19, 21, 20] {
+        import(&mut conn, day, 1).await;
+    }
+    let city = "license_number,business_name,trade_name,owner_name,issued_on\n\
+                CL-100001,Sample Yard Care LLC,,,2020-02-03\n";
+    import_city_list(&mut conn, date(2026, 11, 22), city)
+        .await
+        .expect("city list");
+    let latest = latest_roc_list(&mut conn).await;
+    assert_eq!(latest, Ok(Some(date(2026, 11, 21))));
+    let all = roc_lists(&mut conn).await.expect("lists");
+    assert_eq!(all.last().map(|l| l.list_date), latest.expect("read"));
 }

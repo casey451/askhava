@@ -1544,3 +1544,68 @@ async fn l3342_a_failed_ledger_write_in_the_fee_check_fails_the_pick_email(pool:
     let sent = server::pick_email(&mut db, ask, &waiver(None)).await;
     assert_eq!(sent.err(), Some(EmailError::Database));
 }
+
+/// CARD-019, TD-TXT-22, L-2925: the count over holders with every kind of notice: an email sent,
+/// all emails bounced, one of two bounced, a text sent, an email still queued, none at all, and one
+/// sent for another job.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l2925_sent_count_reads_every_kind_of_notice(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let (job, other) = (Uuid::from_u128(0x2925), Uuid::from_u128(0x2926));
+    assert_eq!(sent_count(&mut db, job).await, Ok(0), "no holder");
+    for n in 1..=7 {
+        for job in [job, other] {
+            sqlx::query("INSERT INTO quotes.job_card (job_id, business_id, handyman, sent_at) VALUES ($1, $2, false, now())")
+                .bind(job).bind(Uuid::from_u128(n)).execute(&mut *db).await.expect("card");
+        }
+    }
+    for (n, job, status, provider) in [
+        (1, job, "sent", Some("fake-1")),
+        (2, job, "sent", Some("fake-2")),
+        (3, job, "sent", Some("fake-3a")),
+        (3, job, "sent", Some("fake-3b")),
+        (5, job, "queued", None),
+        (7, other, "sent", Some("fake-7")),
+    ] {
+        sqlx::query(
+            "INSERT INTO messaging.email_outbox (idempotency_key, template_id, recipient_id, \
+             recipient_kind, subject_ids, class, status, not_before, provider_id, queued_at, sent_at, \
+             subject, html, plain) \
+             VALUES (encode(sha256(gen_random_uuid()::text::bytea), 'hex'), 'job_card_notice', \
+             gen_random_uuid(), 'business', ARRAY[$1, $2], 'notice', $3, now(), $4, now(), \
+             CASE WHEN $3 = 'sent' THEN now() END, CASE WHEN $3 = 'queued' THEN 'Fake' END, \
+             CASE WHEN $3 = 'queued' THEN 'Fake' END, CASE WHEN $3 = 'queued' THEN 'Fake' END)",
+        )
+        .bind(job)
+        .bind(Uuid::from_u128(n))
+        .bind(status)
+        .bind(provider)
+        .execute(&mut *db)
+        .await
+        .expect("email");
+    }
+    for bounced in ["fake-2", "fake-3a"] {
+        sqlx::query(
+            "INSERT INTO messaging.email_event (provider_id, kind, event_at, received_at) \
+             VALUES ($1, 'email.bounced', now(), now())",
+        )
+        .bind(bounced)
+        .execute(&mut *db)
+        .await
+        .expect("bounce");
+    }
+    sqlx::query(
+        "INSERT INTO messaging.outbox (idempotency_key, template_id, recipient_id, recipient_kind, \
+         subject_ids, body, status, provider_sid, sent_at) \
+         VALUES (encode(sha256(gen_random_uuid()::text::bytea), 'hex'), 'job_card_notice', \
+         gen_random_uuid(), 'business', ARRAY[$1, $2], NULL, 'sent', \
+         'SM' || md5(gen_random_uuid()::text), now())",
+    )
+    .bind(job)
+    .bind(Uuid::from_u128(4))
+    .execute(&mut *db)
+    .await
+    .expect("text");
+    assert_eq!(sent_count(&mut db, job).await, Ok(3), "1, 3 and 4");
+    assert_eq!(sent_count(&mut db, other).await, Ok(1), "7");
+}

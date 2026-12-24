@@ -305,7 +305,7 @@ async fn an_edited_repeat_keeps_the_draft_under_a_new_press(pool: PgPool) {
         "{page}"
     );
     assert!(!page.contains("Reply saved."));
-    assert!(page.contains(&format!(">{edit}</textarea>")));
+    assert!(page.contains(&format!(">\n{edit}</textarea>")));
     assert_eq!(count(&pool, REPLIES).await, 1);
     assert_eq!(count(&pool, OUTBOX).await, 1);
     let (_, input) = page.split_once(r#"name="press" value=""#).expect("press");
@@ -314,7 +314,7 @@ async fn an_edited_repeat_keeps_the_draft_under_a_new_press(pool: PgPool) {
     assert_ne!(fresh, press);
     let (status, page) = reply(&app, &jar, (request, Some(fresh)), edit).await;
     assert!(status == 200 && page.contains("Reply saved."), "{page}");
-    assert!(!page.contains(&format!(">{edit}</textarea>")));
+    assert!(!page.contains(&format!(">\n{edit}</textarea>")));
     assert_eq!(count(&pool, REPLIES).await, 2);
     assert_eq!(count(&pool, OUTBOX).await, 2);
     let bodies: Vec<String> = sqlx::query_scalar("SELECT body FROM messaging.outbox")

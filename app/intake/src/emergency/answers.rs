@@ -1,68 +1,11 @@
-//! Reads her answers in the emergency flow: SAFE, how soon, emergency or regular, and the beep.
-//! Requirements: INT-006, INT-015, INT-025, INT-030, INT-037.
+//! Reads her answers in the emergency flow: how soon, emergency or regular, and the beep. SAFE is
+//! `safe_reply`'s (D-7635).
+//! Requirements: INT-006, INT-015, INT-030, INT-037.
 //!
-//! An unclear, questioned or negated reply is never taken as "safe"; the tests for those are
-//! `reply_words`' (D-7406).
+//! The tests for an unclear, questioned or negated answer are `reply_words`' (D-7406).
 
 use super::{Folded, GOING_OFF};
 use crate::reply_words;
-
-/// The safe words of INT-025 (D-128).
-const SAFE_WORDS: &[&str] = &["safe", "seguro", "segura", "seguros", "seguras"];
-/// The words that, after "we're", "I'm" and the like, make the safe reply (D-419).
-const OK_WORDS: &[&str] = &["ok", "okay", "fine"];
-/// The words before an [`OK_WORDS`] word that make it the safe reply ("we're ok").
-const OK_SUBJECTS: &[&str] = &["were", "are", "im", "am"];
-/// The words a negation turns into "not safe" anywhere in a reply ("I'm ok but we're not ok",
-/// "no estamos bien", D-7406).
-const DENIED_WORDS: &[&str] = &[
-    "safe", "seguro", "segura", "seguros", "seguras", "ok", "okay", "fine", "bien",
-];
-/// The one-word safe replies (D-419).
-const ONE_WORD: &[&str] = &["ok", "okay", "yes", "si", "yep", "yeah"];
-/// Phrases that take back a safe word said earlier ("safe, well not really", D-7406).
-const TAKE_BACK: &[&str] = &[
-    "not really",
-    "not anymore",
-    "not quite",
-    "not exactly",
-    "but not",
-    "pero no",
-    "ya no",
-    "no tanto",
-    "no realmente",
-];
-
-/// Whether a reply is the safe reply (INT-025, D-128, D-419, D-982, D-7406): safe, seguro or
-/// segura, "we're safe", "we're ok" or "we're fine", or a plain OK or Yes. An unclear reply never
-/// is: a question (a "?" or "¿" anywhere, "ok?" too, or a first word such as "is" or "can"), a
-/// not-sure or hedged one ("not sure", "I think so", "creo que sí"), one with a negation ("not",
-/// "don't", "no", "nadie", ...) anywhere before a safe word, or one that negates or takes back a
-/// safe or ok word later ("I'm ok but we're not safe", "safe, well not really"). Read with
-/// [`reply_words`], as every safety-answer reader is.
-#[must_use]
-pub fn is_safe_reply(words: &str) -> bool {
-    let folded = reply_words::fold_words(words);
-    let all: Vec<&str> = folded.iter().map(String::as_str).collect();
-    let unclear = reply_words::asks(words, &all)
-        || reply_words::unsure(&all)
-        || reply_words::hedged(&all)
-        || reply_words::holds(&all, TAKE_BACK);
-    if unclear {
-        return false;
-    }
-    if matches!(reply_words::bare(&all).as_slice(), [one] if ONE_WORD.contains(one)) {
-        return true;
-    }
-    let negated = |i: usize| all[..i].iter().any(|w| reply_words::negation(w));
-    let safe_at = |i: usize| {
-        let ok = OK_WORDS.contains(&all[i]) && i > 0 && OK_SUBJECTS.contains(&all[i - 1]);
-        SAFE_WORDS.contains(&all[i]) || ok
-    };
-    let said = (0..all.len()).any(|i| safe_at(i) && !negated(i));
-    let denied = (0..all.len()).any(|i| DENIED_WORDS.contains(&all[i]) && negated(i));
-    said && !denied
-}
 
 /// An answer to "How soon do you need this?" (INT-030, D-208, D-292).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -112,7 +55,16 @@ const NEGATED: &[&str] = &[
     "no hoy",
     "no es emergencia",
     "no es una emergencia",
+    "nothing urgent",
+    "nada urgente",
+    "doesnt need to be today",
+    "doesnt have to be today",
+    "dont need it today",
+    "no tiene que ser hoy",
+    "no necesita ser hoy",
 ];
+/// The words of answer 1, each also the start of a longer one ("urgently").
+const TODAY_WORDS: &[&str] = &["today", "urgent", "hoy", "urgente"];
 /// Complete weekday and month names, plus the abbreviations people type (INT-030, D-292, D-982).
 /// Whole-word match only: "maybe" is not May (L-1663).
 const DAY_NAMES: &[&str] = &[
@@ -178,12 +130,24 @@ const DAY_NAMES: &[&str] = &[
 const RELATIVE_DAYS: &[&str] = &["tomorrow", "next", "end", "manana"];
 
 /// The reply folded with its negated answers removed, and its first word (an option number counts
-/// only as the first word, so "by 12/1" is not answer 1).
+/// only as the first word, so "by 12/1" is not answer 1). An answer 1 word goes where a negation
+/// stands on it in its own clause ("not very urgent", D-7632), and the [`NEGATED`] phrases go too.
 fn answer_text(words: &str) -> (Folded, String) {
+    let owned = reply_words::fold_words(words);
+    let all: Vec<&str> = owned.iter().map(String::as_str).collect();
+    let negated = |i: usize| {
+        TODAY_WORDS.iter().any(|w| all[i].starts_with(w)) && reply_words::urgent_negated(&all, i)
+    };
+    // A letter takes its place, so "not today, sure" never becomes "not sure".
+    let said: Vec<&str> = (0..all.len())
+        .map(|i| if negated(i) { "x" } else { all[i] })
+        .collect();
     // The urgency options match stems, so their negations must too ("not urgently").
-    let answer = NEGATED.iter().fold(Folded::new(words).0, |text, p| {
-        text.replace(&format!(" {p}"), " ")
-    });
+    let answer = NEGATED
+        .iter()
+        .fold(Folded::new(&said.join(" ")).0, |text, p| {
+            text.replace(&format!(" {p}"), " ")
+        });
     let text = Folded::new(&answer);
     let first = text.words().next().unwrap_or_default().to_owned();
     (text, first)
@@ -210,7 +174,7 @@ pub fn urgency(words: &str) -> Option<Urgency> {
     let pick = |n: &str, words: &[&str]| first == n || text.any_phrase(words);
     if pick("4", &["certain day", "by a day", "un dia"]) || names_a_day(&text) {
         Some(Urgency::ByDay)
-    } else if pick("1", &["today", "urgent", "hoy", "urgente"]) {
+    } else if pick("1", TODAY_WORDS) {
         Some(Urgency::Today)
     } else if pick("2", &["next few days", "few days", "unos dias"]) {
         Some(Urgency::FewDays)

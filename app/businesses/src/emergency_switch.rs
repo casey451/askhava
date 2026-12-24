@@ -131,7 +131,8 @@ async fn queue(
         payload["reason"] = json!(reason);
     }
     let mut task = NewTask::new(kind, payload, now);
-    task.dedupe_key = Some(format!("{kind}.{member}.{}", now.as_second()));
+    let event = reason.unwrap_or("test");
+    task.dedupe_key = Some(format!("{kind}.{member}.{event}.{}", now.as_second()));
     enqueue(tx, &task)
         .await
         .map(|_| ())

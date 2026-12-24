@@ -48,6 +48,16 @@ const NOW: &str = "web_updates_email_now";
 /// No provider is contacted.
 struct FakeVerify;
 impl CodeStep for FakeVerify {
+    /// This fake counts no send.
+    async fn admit_send(
+        &self,
+        _: &mut sqlx::PgConnection,
+        _: Option<sqlx::types::Uuid>,
+        _: jiff::Timestamp,
+    ) -> Result<bool, laftly_intake::api::ChatError> {
+        Ok(true)
+    }
+
     /// Accept the send locally.
     async fn send(&self, _: &SecretString, _: &str) -> Result<(), ChatError> {
         Ok(())

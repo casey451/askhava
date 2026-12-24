@@ -30544,7 +30544,7 @@
     "D-5551"
    ],
    "cites": [
-    "app/server/src/business_signup.rs:1317",
+    "app/server/src/business_signup.rs:1318",
     "app/licensing/src/holder.rs:120",
     "app/licensing/src/card_facts.rs:136",
     "app/server/tests/business_signup_route.rs:673"
@@ -30766,8 +30766,8 @@
     "D-5117"
    ],
    "cites": [
-    "app/quotes/src/card_pool.rs:227",
-    "app/quotes/src/card_pool.rs:256",
+    "app/quotes/src/card_pool.rs:270",
+    "app/quotes/src/card_pool.rs:302",
     "app/licensing/src/service.rs:288"
    ],
    "budget": {
@@ -48450,7 +48450,7 @@
     "D-2440"
    ],
    "cites": [
-    "app/portals/src/security.rs:334",
+    "app/portals/src/security.rs:348",
     "app/portals/src/security.rs:80",
     "app/server/tests/door_matrix.rs:446"
    ],
@@ -48618,8 +48618,8 @@
     "D-4726"
    ],
    "cites": [
-    "app/intake/src/web_chat.rs:264",
-    "app/intake/src/conversation.rs:289"
+    "app/intake/src/web_chat.rs:282",
+    "app/intake/src/conversation.rs:290"
    ],
    "budget": {
     "files": 5,
@@ -48682,8 +48682,8 @@
     "D-5533"
    ],
    "cites": [
-    "app/site/src/chat.rs:296",
-    "app/intake/src/limits.rs:109"
+    "app/site/src/chat.rs:297",
+    "app/intake/src/limits.rs:121"
    ],
    "budget": {
     "files": 3,
@@ -52472,7 +52472,9 @@
     "INT-016"
    ],
    "tests": [
-    "TD-INT-52"
+    "TD-INT-52",
+    "TD-INT-68",
+    "TD-INT-69"
    ],
    "decisions": [
     "D-982",
@@ -64931,10 +64933,10 @@
     "app/server/src/business_signup.rs:636",
     "app/server/src/business_signup.rs:705",
     "app/server/src/business_signup.rs:788",
-    "app/server/src/business_signup.rs:1288",
-    "app/businesses/src/links.rs:437",
-    "app/businesses/src/links.rs:452",
-    "app/portals/src/business_portal.rs:349",
+    "app/server/src/business_signup.rs:1289",
+    "app/businesses/src/links.rs:444",
+    "app/businesses/src/links.rs:459",
+    "app/portals/src/business_portal.rs:352",
     "app/core/src/test_control.rs:32",
     "app/portals/src/business_signup.rs:419"
    ],
@@ -65829,7 +65831,7 @@
     "D-6470"
    ],
    "cites": [
-    "app/intake/src/rules.rs:426",
+    "app/intake/src/rules.rs:467",
     "app/privacy/src/models.rs:256",
     "app/core/src/logging.rs:195"
    ],
@@ -66123,8 +66125,8 @@
     "D-6226"
    ],
    "cites": [
-    "app/quotes/src/intake.rs:651",
-    "app/quotes/src/intake.rs:664"
+    "app/quotes/src/intake.rs:631",
+    "app/quotes/src/intake.rs:644"
    ],
    "budget": {
     "files": 2,
@@ -66286,8 +66288,8 @@
    ],
    "cites": [
     "app/payments/src/models.rs:214",
-    "app/businesses/src/signup.rs:281",
-    "app/portals/src/confirm_pay.rs:2065"
+    "app/businesses/src/signup.rs:279",
+    "app/portals/src/confirm_pay.rs:2069"
    ],
    "budget": {
     "files": 4,
@@ -66517,7 +66519,7 @@
    "cites": [
     "app/businesses/src/api.rs:224",
     "app/portals/src/business_auth.rs:309",
-    "app/portals/src/business_auth.rs:1176"
+    "app/portals/src/business_auth.rs:1121"
    ],
    "budget": {
     "files": 4,
@@ -66608,7 +66610,7 @@
     "D-6377"
    ],
    "cites": [
-    "app/calls/src/models.rs:290"
+    "app/calls/src/models.rs:304"
    ],
    "budget": {
     "files": 5,

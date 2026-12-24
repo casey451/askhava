@@ -183,6 +183,10 @@ fn the_vault_keys_are_separate_from_the_database_credential() {
         Some(VaultError::Keys("bad or repeated version")),
         "a well-formed key at version 0"
     );
+    // The tables keep a key version as smallint (L-2321).
+    let (top, over) = (key(32_767, 0x11), key(32_768, 0x11));
+    assert_eq!(refused(&top, &key(1, 0x21), &secret(DB_URL)), None);
+    assert!(refused(&over, &key(1, 0x21), &secret(DB_URL)).is_some());
     let repeated = format!("{},{}", key(1, 0x11), key(1, 0x12));
     assert!(refused(&repeated, &key(1, 0x21), &secret(DB_URL)).is_some());
 }

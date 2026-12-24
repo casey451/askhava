@@ -144,14 +144,12 @@ fn labelled(
     codes: &[&str],
     label: impl Fn(&str) -> Option<&'static str>,
 ) -> Vec<(String, &'static str)> {
-    let mut seen: Vec<&str> = Vec::new();
+    let mut seen: BTreeSet<&str> = BTreeSet::new();
     let mut out = Vec::new();
     for c in codes {
-        if seen.contains(c) {
-            continue;
+        if seen.insert(c) {
+            out.extend(label(c).map(|l| ((*c).to_owned(), l)));
         }
-        seen.push(c);
-        out.extend(label(c).map(|l| ((*c).to_owned(), l)));
     }
     out
 }
@@ -205,7 +203,7 @@ pub struct SignedUp {
     pub business: Uuid,
     /// On the waitlist (show [`waitlist_line`]).
     pub waitlist: bool,
-    /// The Stripe customer was made; when false the caller retries `ensure_customer` (BIZ-001).
+    /// The Stripe customer was made; when false the Confirm press makes it (BIZ-001).
     pub customer_ready: bool,
 }
 
@@ -930,7 +928,8 @@ pub async fn sign_up(
 }
 
 /// BIZ-001, FEE-036, R11: the Stripe customer with no card for a committed sign-up; when the call
-/// fails, `customer_ready` is false and the caller retries `ensure_customer`.
+/// fails, `customer_ready` is false: the caller logs it and the Confirm press retries
+/// `ensure_customer` (Hermes L-3317).
 pub async fn with_customer(
     pool: &PgPool,
     (stripe, id_secret): (&impl PaymentsAdapter, &SecretString),

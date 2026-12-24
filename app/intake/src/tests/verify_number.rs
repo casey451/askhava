@@ -40,6 +40,16 @@ impl Recording {
 }
 
 impl CodeStep for Recording {
+    /// This fake counts no send.
+    async fn admit_send(
+        &self,
+        _: &mut sqlx::PgConnection,
+        _: Option<sqlx::types::Uuid>,
+        _: jiff::Timestamp,
+    ) -> Result<bool, crate::api::ChatError> {
+        Ok(true)
+    }
+
     async fn send(&self, number: &SecretString, _key: &str) -> Result<(), ChatError> {
         self.keep(number);
         Ok(())
@@ -116,6 +126,16 @@ async fn verify_gets_the_number_her_contact_was_found_by(mut db: Db) {
 struct PoolStep(sqlx::PgPool);
 
 impl CodeStep for PoolStep {
+    /// This fake counts no send.
+    async fn admit_send(
+        &self,
+        _: &mut sqlx::PgConnection,
+        _: Option<sqlx::types::Uuid>,
+        _: jiff::Timestamp,
+    ) -> Result<bool, crate::api::ChatError> {
+        Ok(true)
+    }
+
     async fn send(&self, _number: &SecretString, _key: &str) -> Result<(), ChatError> {
         let held = self.0.acquire().await;
         held.map(drop).map_err(|_| ChatError::CodeStep)

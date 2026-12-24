@@ -93,11 +93,11 @@ pub use crate::job_texts::{
     paused_under_lock, run_job_text,
 };
 pub use crate::limits::PRE_CODE_TURNS;
-pub use crate::limits::WEB_CHATS_PER_IP;
 pub use crate::limits::{
     ALERT_TRIES, Admission, Key, Limit, LimitError, REQUESTS_ALL, REQUESTS_PER_IP,
     REQUESTS_PER_PHONE, Window, admit, admit_new_request, admit_with, count_emergency_request,
 };
+pub use crate::limits::{CODE_TRIES_PER_NUMBER, WEB_CHATS_PER_IP};
 pub use crate::link_shutoff::{locked_jobs_of, replace_quote_links};
 pub use crate::matching::{
     Candidates, FitStep, KeywordReading, Opinion, PairKind, Reading, TradeAnswer, TradeQuestion,
@@ -158,6 +158,7 @@ pub use crate::routing_confidence::{
     ASK_CONFIDENCE, Decision, HIGH_CONFIDENCE, NOT_CERTAIN, Outgoing, Scored, UnsureReach,
     after_fit, decide, keyword_scored, unsure_reach,
 };
+pub use crate::safe_again::{SAFE_AGAIN_TEMPLATE, SAFE_REMINDER_TEMPLATE};
 pub use crate::safety_text::{
     SAFETY_WITHIN, open_request_language, safety_outgoing, safety_text, sent_in_time,
 };

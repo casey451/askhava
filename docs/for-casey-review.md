@@ -4,16 +4,28 @@ These are decisions Claude made on its own and logged so the build never waits (
 
 ## Garage doors are on at launch (D-7629, December 23, 2026)
 
-You asked for this. Fable worked out the license rule. Two things below need your answer.
+You asked for this. Fable worked out the license rule. Nothing below waits for you.
 
 - **Why it was off.** Arizona's contractor rules have no license class with "garage door" in its name, so the build kept the trade shut until someone confirmed a class.
 - **What we found.** The seven Arizona garage door companies we looked at showed the Finish Carpentry license (CR-60) on their Thumbtack profiles. Its rule text covers "metal doors" and "automatic door closers". One was also seen with a general residential license (B). These are badges on Thumbtack, not state records, and seven is a small sample.
 - **The rule now.** Garage door jobs go to businesses whose state record shows Finish Carpentry (R-60, CR-60), Carpentry (R-7, CR-7) or a general residential license (B, B-3, KB-1, KB-2). Handymen don't get these jobs, because springs and cables are dangerous, and the app now checks her words for that, in English and Spanish. A handyman can still replace a rubber seal or trim. A new outlet for an opener goes to an electrician.
 - **Other states.** This list is Arizona's. Each new state needs its own list before garage doors opens there.
 - **What the homeowner sees.** Six short questions and up to three photos. The spring question and the photo requests tell her to look from the floor and not to touch the springs or cables. Nothing tells her to fix anything herself.
-- **Needs you: one question to the Registrar of Contractors.** We have not asked them. Please send, or have a lawyer send: "Which residential classification covers installing and repairing residential garage doors, springs and openers? Does it also cover a hard-wired opener, and the low-voltage wiring for its wall button and safety sensors, or does that need R-11 or R-67? Do R-61 and R-62 cover garage door work within their limits?" If they name a different class, changing the list is one line.
-- **Needs you: someone hurt by a door.** In October you ruled that only gas, smoke, fire, a carbon monoxide alarm and downed power lines get the "call 911" text. A text saying a person is trapped or hurt by a garage door gets no 911 text today. We are preparing that as a separate draft change; it stays unmerged until you say yes.
+- **You decided, December 24:** garage doors are "going to be treated just like any other service." So the trade opens like the others and does not wait for the state's written answer, and there is no separate 911 text for garage door injuries (your October ruling stands).
+- **Worth checking before launch, like any license question:** ask the Registrar of Contractors, "Which residential classification covers installing and repairing residential garage doors, springs and openers? Does it also cover a hard-wired opener, and the low-voltage wiring for its wall button and safety sensors, or does that need R-11 or R-67? Do R-61 and R-62 cover garage door work within their limits?" If they name a different class, changing the list is one line.
 - **Still off:** junk removal.
+## When "safe" ends an emergency hold (D-7635, December 23, 2026)
+
+Fable decided this for you. It changes wording you approved earlier, so please read it; nothing waits for you.
+
+- **What changes from what you approved.** After a gas, smoke or fire message we hold the job until she says she is safe. You approved letting a plain "ok" or "yes" count (D-128, "Fix it all"). They no longer do, because "ok" may only mean "got it".
+- **Why.** "I'm ok but my son isn't" used to end the hold. Adding more danger words did not fix it. Now a reply counts only when we know every word in it: "we're safe", "we're all fine, thanks", "my kids and I are safe". Anything else, a typo included, keeps the hold.
+- **What it costs.** Some honest replies are asked again, like "we're safe, my husband shut off the gas". She replies SAFE and it goes on.
+- **A new text, sent once:** "Laftly: We can't send help. If anyone is in danger, call 911. Your request waits until you reply SAFE." If she answers it with only "ok" or "yes", it goes one more time.
+- **A new reminder after 24 hours:** "Laftly: Your request is waiting. Reply SAFE when everyone is safe."
+- **The Spanish is a draft** for the native speaker: "Laftly: No podemos enviar ayuda. Si alguien está en peligro, llame al 911. Su solicitud espera hasta que responda SEGURO." and "Laftly: Su solicitud está en espera. Responda SEGURO cuando todos estén a salvo."
+- **Add both texts to the fire and gas desk check,** with the 911 text.
+- **Two faults found on the way, both fixed.** "I'm safe" was read as a name and cut, so it never counted. After HELP, SAFE went to your help inbox and did not end the hold.
 
 ## What counts as reading a homeowner's details (D-7623, December 23, 2026)
 
@@ -328,7 +340,7 @@ Casey asked Fable to decide these; nothing needs you now.
 - **Not wired yet (D-2593).** The daily list import does not call this yet and no sender delivers the email.
 ## The homeowner calls contact card (T199, D-2409 to D-2413, November 10)
 
-- **Copy still to fix.** The welcome email's third line still says "Save the attached contact card", but the card is now a link to the download in the business portal, not an attachment. The line is pinned word for word by a test another task owns (`tests/integration/tests/business_consent.rs`), so a follow-up task that owns that test rewrites it (for example "Save the contact card from your business account"). Nothing is sent to a real business before then.
+- **Copy fixed (D-7645, December 23, 2026).** The welcome email's third line said "Save the attached contact card", but the card is a link, not an attachment. It now says "Save the contact card linked at the end of this email".
 
 ## Handyman split jobs: your ruling (plan change, D-2407 and D-2408, November 10)
 
@@ -4106,3 +4118,44 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - When the AI answers "this fits none of our kinds of work", the health page no longer counts that as an AI error (D-7611). Real errors still show.
 - **D-7615** (December 22, 2026): PR #55, the October expert library, is closed without merging and its branch is kept. Queued for when the build resumes: the AI's one follow-up question, which intake allows but never asks today. Open for the lawyer: whether an alarm business that holds only a BTR certificate may sign up.
 - **D-7628** (December 23, 2026): a homeowner who texts only "huele a gas" now gets the 911 text in Spanish; before, it went in English. "Mi medidor de gas está silbando" (the meter is hissing) now counts as an emergency too. If you ever want the 911 text to carry both languages at once, that is a wording change for you to approve; it is not planned.
+- **D-7632** (December 23, 2026): when a business has no name we can show, her text about that pick used to never go out. It now says "The business you picked" (Spanish "El negocio que eligió"), "the other business you chose" ("el otro negocio que eligió") for her backup, or "A business" ("Un negocio") in her list of quotes. The Spanish is a draft for your native-speaker review.
+- The 911 text no longer goes out for a stove burner in Spanish, a "sparkling new" outlet, a non-smoking home, a smoked brisket, or a car or burglar alarm said in Spanish (D-7632). A Spanish "alarma de seguridad" still gets it, because it also means a safety alarm. "My outlet is sparkling" still gets it, because she may mean sparking.
+- **D-7633** (December 23, 2026): texts now stop earlier in the evening for some out-of-town area codes, because part of each area is an hour or more ahead: 334 (Alabama), 219 (Indiana), 458 (Oregon), 250, 236, 257, 672 and 778 (British Columbia), 367 and 581 (Quebec), and 306, 639 and 474 (Saskatchewan). Phenix City, Alabama is in the Central zone by law but runs on Eastern time, so we go by the clock people there use. Arizona numbers are not affected.
+- **D-7647** (December 23, 2026): the accessibility check, which takes about 30 minutes, no longer repeats itself when a branch takes in the newest main and not one byte of the branch changes. It still runs in full whenever anything differs, whenever GitHub can't be read, and on main every night.
+- **D-7645** (December 23, 2026): the welcome email told a new business to save the "attached" contact card, but nothing is attached: the card is a link. It now says "Save the contact card linked at the end of this email". The email is in English only, so there is no Spanish to check. Also, a Google link with a profile number is now saved as that number alone, so a search added to it is never shown, and a business whose state record has no usable phone number is offered the email or letter step instead of a text that could never arrive.
+- **D-7641** (December 23, 2026): the check that keeps phone numbers, addresses, gate codes and links off job cards and quote notes now catches more ways of writing them, such as "Gate code 4,412", "x.com/joe" and "4521A Elm Street". It no longer bounces "Pump replaced. Net price below" or "Walls are white. Power washing needed." A homeowner can no longer add a line that looks like Laftly's own, such as "No introduction fee for this job."
+  - New words on the quote form: "Keep each package name to 100 characters or fewer." The quote form is in English only today. The Spanish, for when it has a Spanish version, is a draft for your native-speaker review: "Use 100 caracteres o menos en el nombre de cada paquete."
+- **D-7644** (December 23, 2026): when a business withdraws its quote and another business sends one, the homeowner is now texted about the new quote; before, she heard nothing because the count was the same. New text for this, English and a Spanish draft for your native-speaker review:
+  - "You now have 1 quote for request 1001. 1 of 4 businesses has quoted so far. See it here: ..."
+  - "Ya tiene 1 cotización de la solicitud 1001. 1 de 4 negocios ha cotizado hasta ahora. Véala aquí: ..."
+  - Also, a business that pauses after getting a job card still counts as covering that job, so its card no longer goes to businesses that asked only for jobs nobody else covers.
+- **D-7646** (December 23, 2026): on a Spanish request, the page where she types her pick code now shows its headings, its status lines, the hint for a texted code and the "Send a new code" button in Spanish. All of it is a draft for your native-speaker review. The field labels, the error messages by the fields and "Finish my pick" on that page are still in English; they wait for your redesign. The new Spanish, with the English it stands for:
+  - "Finish your pick for request 1042" / "Termine de elegir para la solicitud 1042" (the browser tab's title stays English, like the rest of the page)
+  - "You picked quote #2." / "Usted eligió la cotización #2."
+  - "Fix this to finish your pick" / "Corrija esto para terminar de elegir"
+  - "Send a new code" / "Enviar otro código"; "Send a new code by email" / "Enviar otro código por correo"
+  - "Call me with the code instead" / "Llámenme con el código"; "Call me with a new code" / "Llámenme con otro código" (the reader is the one speaking)
+  - "Get help" / "Pida ayuda"
+  - "Type or paste the code from our text, or your phone may fill it in. It works for 10 minutes. If it runs out, press "Send a new code". You won't lose your answers." / "Escriba o pegue el código de nuestro mensaje de texto, o su teléfono puede ponerlo solo. Sirve por 10 minutos. Si se vence, toque "Enviar otro código". No perderá sus respuestas."
+  - "Type or paste the 6-digit code we sent you. ..." / "Escriba o pegue el código de 6 dígitos que le mandamos. Sirve por 10 minutos. Puede pedir otro sin perder sus respuestas."
+  - "Enter the code from our email. ..." / "Ingrese el código del correo. Es válido por 10 minutos. Puede pedir otro sin perder sus respuestas."
+  - "Enter the code you heard. ..." / "Ingrese el código que escuchó. Es válido por 10 minutos. Puede pedir otro sin perder sus respuestas."
+  - "Enter the 6-digit code from our email." / "Ingrese el código de 6 dígitos del correo."; "Enter the 6-digit code you heard." / "Ingrese el código de 6 dígitos que escuchó."
+  - "Nothing was picked, and no code was sent. Picking on this page isn't open yet." / "No se eligió nada y no se mandó ningún código. Todavía no se puede elegir en esta página."
+  - "We texted a 6-digit code to your phone. Type it below to finish your pick." / "Le mandamos un código de 6 dígitos por mensaje de texto. Escríbalo abajo para terminar de elegir."
+  - "We emailed you a 6-digit code. Enter it below to finish your pick." / "Le mandamos un código de 6 dígitos por correo. Escríbalo abajo para terminar de elegir."
+  - "We called your phone with a 6-digit code. Enter it below to finish your pick." / "Le llamamos con un código de 6 dígitos. Escríbalo abajo para terminar de elegir."
+  - "We can't send your code here. You haven't picked a quote yet." / "No podemos mandarle el código aquí. Todavía no ha elegido ninguna cotización."
+  - "We can call your phone and read you the code." / "Le podemos llamar para leerle el código."
+  - "We can't place the call right now. Calls stop at night and after a daily limit." / "No podemos llamarle ahora. Las llamadas paran de noche y después de un límite diario."
+  - "We can't text your phone right now, so no code was sent and nothing was picked." / "Ahora no podemos mandarle mensajes de texto, así que no se mandó ningún código y no se eligió nada."
+  - "You already have a pick, and that business has accepted it. Your pick stays as it is." / "Usted ya eligió, y ese negocio ya aceptó. Su elección se queda como está."
+  - "That code didn't match 5 times, so new codes are paused for 15 minutes. After that, press "Send a new code"." / "Ya van 5 códigos incorrectos, así que los códigos nuevos están en pausa por 15 minutos. Después, toque "Enviar otro código"."
+  - The same line after a called code (new in English too): it ends "press "Call me with a new code"." / "toque "Llámenme con otro código"."
+  - "That's 5 wrong codes. Wait 15 minutes, then ask for a new code by email." / "Ya van 5 códigos incorrectos. Espere 15 minutos y pida otro por correo."
+  - "We've sent as many codes as we can today. Please try again tomorrow." / "Ya mandamos todos los códigos que podemos hoy. Inténtelo de nuevo mañana."
+  - "We couldn't send the code. Press "Send a new code" to try again." / "No pudimos mandar el código. Toque "Enviar otro código" para intentarlo otra vez."
+  - "We couldn't email the code. Press "Send a new code by email" to try again." / "No pudimos mandar el código por correo. Toque "Enviar otro código por correo" para intentarlo otra vez."
+  - "This quote can't be picked right now, so your pick didn't go through. Go back to your quotes to see where things stand." / "Ahora no se puede elegir esta cotización, así que su elección no se guardó. Vuelva a sus cotizaciones para ver cómo va todo."
+- **D-7646**: Spanish now says "usted" everywhere, in texts, emails and pages. The pick-code page was the one place that said "tú". The rule is in the voice guide (`docs/voice.md`).
+- When a business ticks "Save this card" and that box can't be checked because of a fault on our side, the payment now goes through and the page says the card wasn't saved (D-7646). Before, the press failed after the job had already moved.

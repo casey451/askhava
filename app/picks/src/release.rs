@@ -287,7 +287,7 @@ async fn whos_calling_later(
     at: Timestamp,
 ) {
     let Ok(mut conn) = pool.acquire().await else {
-        return;
+        return lost("who's-calling task", pick);
     };
     let ids = (pick, contact, basis, email_chosen);
     if queue_released(&mut conn, ids, at).await.is_err() {
@@ -299,7 +299,7 @@ async fn whos_calling_later(
             subject,
         )
         .await
-        .ok();
+        .map_or_else(|_| lost("who's-calling alert", pick), drop);
     }
 }
 
@@ -368,8 +368,8 @@ async fn open_line(
 /// claim (the vault read) also queues the retry, so its line still opens; one that failed before
 /// the claim (no `picks.release` row yet) queues nothing, so the one dedupe key is never spent on
 /// a retry with nothing to open (D-2017). The release stands or fails regardless, so a failed
-/// write is dropped here (CALL-001, D-1688, D-1739).
-async fn line_later(pool: &PgPool, pick: Uuid, at: Timestamp, failed: bool) {
+/// write is only logged here, by pick ID ([`lost`]; CALL-001, D-1688, D-1739).
+pub(crate) async fn line_later(pool: &PgPool, pick: Uuid, at: Timestamp, failed: bool) {
     let alert = NewAlert {
         kind: RELEASE_LINE_FAILED_ALERT,
         severity: Severity::High,
@@ -378,16 +378,16 @@ async fn line_later(pool: &PgPool, pick: Uuid, at: Timestamp, failed: bool) {
     let mut retry = NewTask::new(LINE_RETRY_KIND, json!({"pick": pick}), at);
     retry.dedupe_key = Some(format!("{LINE_RETRY_KIND}.{pick}"));
     let Ok(mut tx) = pool.begin().await else {
-        return;
+        return lost("line retry", pick);
     };
-    if !matches!(is_released(&mut tx, pick).await, Ok(true)) {
+    if !claimed(&mut tx, pick).await {
         return;
     }
     if failed && raise_alert(&mut tx, &alert).await.is_err() {
-        return;
+        return lost("line alert", pick);
     }
-    if enqueue(&mut tx, &retry).await.is_ok() {
-        tx.commit().await.ok();
+    if enqueue(&mut tx, &retry).await.is_err() || tx.commit().await.is_err() {
+        lost("line retry", pick);
     }
 }
 
@@ -692,6 +692,22 @@ async fn notify_business(
             .map_err(|_| PicksError::Database)?;
     }
     Ok(())
+}
+
+/// [`is_released`] for [`line_later`]: a failed read is no claim, and is logged.
+async fn claimed(conn: &mut PgConnection, pick: Uuid) -> bool {
+    let claimed = is_released(conn, pick).await;
+    claimed.unwrap_or_else(|_| {
+        lost("line retry", pick);
+        false
+    })
+}
+
+/// Logs a write about released pick `pick` that failed after the release stood: nothing else says so
+/// when the database is what failed, and the business would wait on a line that never opens
+/// (CALL-001, PICK-022, R5). It names the pick's ID only (PRIV-016).
+fn lost(what: &'static str, pick: Uuid) {
+    tracing::error!(what, %pick, "a write after the release failed");
 }
 
 #[cfg(test)]

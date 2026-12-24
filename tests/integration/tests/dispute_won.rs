@@ -116,7 +116,12 @@ fn hooks(pool: PgPool) -> Hooks {
 
 /// Sends `charge.dispute.closed` event `id` for the dispute with `status`, signed.
 async fn closed(hooks: &Hooks, id: &str, status: &str) -> StatusCode {
-    let object = json!({"id": DISPUTE, "status": status, "amount": AMOUNT});
+    closed_as(hooks, DISPUTE, (id, status)).await
+}
+
+/// [`closed`] for `dispute`.
+async fn closed_as(hooks: &Hooks, dispute: &str, (id, status): (&str, &str)) -> StatusCode {
+    let object = json!({"id": dispute, "status": status, "amount": AMOUNT});
     let kind = "charge.dispute.closed";
     let body = json!({"id": id, "type": kind, "livemode": false, "data": {"object": object}});
     let body = body.to_string();
@@ -142,6 +147,11 @@ async fn closed(hooks: &Hooks, id: &str, status: &str) -> StatusCode {
 /// One paid $75 pick with its FEE-042 evidence record, disputed in full; its evidence submitted
 /// by Casey (and so its countering fee recorded) when `submitted`.
 async fn disputed(pool: &PgPool, submitted: bool) {
+    disputed_as(pool, submitted, DISPUTE).await;
+}
+
+/// [`disputed`] under the ID `dispute`.
+async fn disputed_as(pool: &PgPool, submitted: bool, dispute: &str) {
     for sql in [
         "INSERT INTO payments.pick_intent (pick_id, business_id, job_id, amount_cents,
            stripe_intent_id, emergency, created_at) VALUES ($1, $2, $3, 7500, $4, false, to_timestamp($5))",
@@ -164,7 +174,7 @@ async fn disputed(pool: &PgPool, submitted: bool) {
             .expect("seed");
     }
     let opened = DisputeOpened {
-        dispute: DISPUTE,
+        dispute,
         payment_intent: INTENT,
         amount_cents: AMOUNT,
         due_at: at(10 * DAY),
@@ -172,7 +182,7 @@ async fn disputed(pool: &PgPool, submitted: bool) {
     assert!(record_dispute(pool, &opened, at(0)).await.expect("dispute"));
     if submitted {
         let mut conn = pool.acquire().await.expect("conn");
-        let fee = record_owner_submission(&mut conn, DISPUTE, at(DAY)).await;
+        let fee = record_owner_submission(&mut conn, dispute, at(DAY)).await;
         assert!(fee.expect("submission"));
     }
 }
@@ -239,6 +249,29 @@ async fn td_fee_65_a_won_dispute_returns_its_countering_fee_and_amount_once(pool
     );
     let audits = "SELECT count(*) FROM ops.audit_log WHERE action = $1";
     assert_eq!(count(&pool, audits, DISPUTE_CLOSED_ACTION).await, 1);
+}
+
+/// L-0643 (FEE-027, FEE-050, JOB-006): a dispute ID as long as the dispute table takes posts all four
+/// ledger rows, each once, though its ID leaves no room for the step in a ledger key.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn the_longest_dispute_id_posts_every_ledger_row_once(pool: PgPool) {
+    let long = format!("dp_{}", "F".repeat(200));
+    disputed_as(&pool, true, &long).await;
+    let hooks = hooks(pool.clone());
+    for event in ["evt_FakeLongA", "evt_FakeLongB"] {
+        let answer = closed_as(&hooks, &long, (event, "won")).await;
+        assert_eq!(answer, StatusCode::OK);
+    }
+    let rows = ledger(&pool).await;
+    let kinds: Vec<&str> = rows.iter().map(|row| row.0.as_str()).collect();
+    let expected = [
+        "dispute",
+        "countering-fee",
+        "countering-fee-return",
+        DISPUTE_REVERSAL_CODE,
+    ];
+    assert_eq!(kinds, expected);
+    assert!(rows.iter().all(|row| row.2.as_deref() == Some(&long)));
 }
 
 /// TD-FEE-65 (FEE-027, FEE-050): a lost dispute keeps its amount and fees; only the audit row and

@@ -70,6 +70,7 @@ mod resubscribe;
 mod routing;
 mod routing_confidence;
 mod rules;
+mod safe_again;
 mod safety_text;
 mod scorecard_inputs;
 mod service;

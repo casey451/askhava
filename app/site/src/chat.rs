@@ -174,12 +174,13 @@ pub trait ChatKeys: Send + Sync + 'static {
     ) -> impl Future<Output = Result<WebTurn, ChatError>> + Send {
         async { Err(ChatError::UnknownSession) }
     }
-    /// T103's `send_code` for the session of `key`, on `pool` (none held across Verify): whether a code went.
+    /// T103's `send_code` for the session of `key`, on `pool` (none held across Verify), counted
+    /// for the client's address (SEC-014, D-7638): whether a code went.
     fn send(
         &self,
         pool: &PgPool,
         key: &SecretString,
-        number: &SecretString,
+        to: (&SecretString, Option<IpAddr>),
         now: Timestamp,
     ) -> impl Future<Output = Result<bool, ChatError>> + Send;
     /// T103's `check_code` for the session of `key`, the number and the typed code.
@@ -957,7 +958,7 @@ impl<C: ChatKeys> Chat<C> {
         match form.step.as_str() {
             "number" => {
                 drop(db);
-                self.number(turn).await
+                self.number(turn, ip).await
             }
             "code" => {
                 drop(db);
@@ -1188,22 +1189,23 @@ impl<C: ChatKeys> Chat<C> {
     }
 
     /// CON-025, D-3744: the typed number gets a Verify code; without keys nothing is sent,
-    /// stored or shown back.
-    async fn number(&self, turn: &mut Turn) -> Step {
+    /// stored or shown back. A send past SEC-014's limits shows the same try-later line (D-7638).
+    async fn number(&self, turn: &mut Turn, ip: Option<IpAddr>) -> Step {
         let Some(keys) = self.keys.as_ref().filter(|keys| keys.has_codes()) else {
             turn.number.clear();
             return Ok((Ask::Number, Some(NO_CODES)));
         };
         let number = SecretString::from(turn.number.clone());
         match keys
-            .send(&self.pool, &turn.key(), &number, keys.now())
+            .send(&self.pool, &turn.key(), (&number, ip), keys.now())
             .await
         {
             Ok(true) => Ok((Ask::Code, None)),
             Ok(false) => Ok((Ask::Message, None)),
             Err(ChatError::BadNumber) => Ok((Ask::Number, Some(BAD_NUMBER))),
             Err(ChatError::OptedOut) => Ok((Ask::Number, Some(OPTED_OUT))),
-            Err(ChatError::CodeStep) => Ok((Ask::Number, Some(NO_CODES))),
+            Err(ChatError::SendLimitLive) => Ok((Ask::Code, Some(NO_CODES))),
+            Err(ChatError::CodeStep | ChatError::SendLimit) => Ok((Ask::Number, Some(NO_CODES))),
             Err(error) => Err(error),
         }
     }
@@ -1517,7 +1519,7 @@ mod tests {
             &self,
             _: &PgPool,
             _: &SecretString,
-            _: &SecretString,
+            _: (&SecretString, Option<std::net::IpAddr>),
             _: Timestamp,
         ) -> Result<bool, ChatError> {
             unreachable!("no code is sent without the part")
@@ -1650,7 +1652,7 @@ mod tests {
             assert_eq!(status, StatusCode::OK);
             assert!(page.contains("over 1,000 characters, so we didn") && TOO_LONG.1);
             assert!(page.contains("aria-invalid=\"true\""));
-            assert!(page.contains(&format!(">{}</textarea>", "a".repeat(WORDS_MAX_CHARS))));
+            assert!(page.contains(&format!(">\n{}</textarea>", "a".repeat(WORDS_MAX_CHARS))));
             assert!(!page.contains("aZ"), "never echoes past the limit");
         }
         let g = "g=".to_owned() + &"a".repeat(super::FIELD_MAX_BYTES + 1);
@@ -1746,7 +1748,7 @@ mod tests {
             assert!(input.contains("aria-invalid=\"true\""), "{field}");
             assert!(input.contains(&format!("aria-describedby=\"{field}-hint chat-notice\"")));
             let kept = match ask {
-                Ask::Message => html.contains(&format!(">{WORDS}</textarea>")),
+                Ask::Message => html.contains(&format!(">\n{WORDS}</textarea>")),
                 Ask::Number => input.contains(&format!("value=\"{TYPED}\"")),
                 Ask::Code => !input.contains("value="),
                 Ask::Live => false,

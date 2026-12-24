@@ -158,6 +158,33 @@ pub async fn system_status_changes(
         .collect())
 }
 
+/// D-969, D-5185 (Hermes L-2804): whether the system actor moved one subject `(kind, id)` into
+/// status `to` at or after `from` and before `until`: [`system_status_changes`] asked about one
+/// record, over the audit log's subject index.
+///
+/// # Errors
+///
+/// [`OpsError::Database`].
+pub async fn system_moved_to(
+    db: &mut PgConnection,
+    (kind, id): (&str, Uuid),
+    to: &str,
+    (from, until): (Timestamp, Timestamp),
+) -> Result<bool, OpsError> {
+    sqlx::query_scalar!(
+        "SELECT EXISTS (SELECT 1 FROM ops.audit_log WHERE subject_kind = $1 AND subject_id = $2 \
+         AND actor_kind = 'system' AND to_status = $3 AND at >= $4 AND at < $5) AS \"moved!\"",
+        kind,
+        id,
+        to,
+        from.to_sqlx(),
+        until.to_sqlx()
+    )
+    .fetch_one(db)
+    .await
+    .map_err(|_| OpsError::Database)
+}
+
 /// One weekly digest sent to Casey: when it was sent, opened and reminded (OPS-030, D-3883).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DigestRow {

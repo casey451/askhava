@@ -149,6 +149,83 @@ fn td_pick_58_phone_shaped_number_lists_bounce() {
     }
 }
 
+/// Every place bounces each of `split` as a contact and takes each of `plain`.
+fn split_and_plain(split: &[&str], plain: &[&str]) {
+    for place in PLACES {
+        for text in split {
+            let got = check(text, place);
+            assert_eq!(got, Err(Bounce::Contact), "{place:?} {text:?}");
+        }
+        for text in plain {
+            assert_eq!(check(text, place), Ok(()), "{place:?} {text:?}");
+        }
+    }
+}
+
+/// TD-PICK-58 (PICK-007, D-3021, D-7641, L-2987): a sentence starting "Net", "Info", "Us" or "Co" after
+/// a full stop on the same line is not a split domain; a domain split there still bounces.
+#[test]
+fn td_pick_58_a_sentence_after_a_full_stop_is_no_domain() {
+    split_and_plain(
+        &[
+            "Visit examplepools. com now",
+            "Visit Examplepools. Com now",
+            "Visit examplepools. net now",
+            "Visit examplepools.\tnet",
+            "Visit examplepools. Net",
+            "examplepools.\nNet",
+            "fotos en examplepools. com",
+        ],
+        &[
+            "Pump replaced. Net price below",
+            "Done. Info: parts extra",
+            "Quoted in full. Net 30 days",
+            "Alarm tested. CO detector included.",
+            "Bomba cambiada. Net 30 d\u{ed}as",
+            "Listo. Info: piezas aparte",
+        ],
+    );
+}
+
+/// TD-PICK-58 (PICK-007, D-3021, D-7641, L-2985): a domain split before one of the added endings bounces,
+/// with a path too; a sentence that starts with one of those letters does not.
+#[test]
+fn td_pick_58_more_split_endings_bounce() {
+    split_and_plain(
+        &[
+            "examplepools.\nedu",
+            "examplepools.\ngov",
+            "examplepools.\nxyz",
+            "examplepools. dev",
+            "examplepools.\nai",
+            "examplepools.\ntv",
+            "examplepools.\ncc",
+            "bit.\nly/abc",
+            "examplepools. gg",
+            "examplepools.\nmx",
+            "examplepools.\nca",
+            "examplepools.co.\nuk",
+            "examplepools.d\nev",
+            "See examplepools. ai",
+            "examplepools. com/fotos",
+            "x.\ncom",
+        ],
+        &[
+            "Bracket mounted.\nTV not included",
+            "Bracket mounted. TV not included",
+            "we mount it. tv not included",
+            "Work done.\nCA license on file",
+            "Permit pulled.\nGov fee included",
+            "Pay after.\nCC fee is 3%",
+            "Pump replaced.\nParts included",
+            "Soporte instalado.\nTV no incluida",
+            "Work starts at 8 a.m.\ntv mount first",
+            "Pump replaced.\nShop time included",
+            "Pump replaced.\nMe and one helper",
+        ],
+    );
+}
+
 /// TD-PICK-58 (CARD-008, D-2334): the card gate is unchanged, so a card keeps its lines.
 #[test]
 fn td_pick_58_card_keeps_its_lines() {

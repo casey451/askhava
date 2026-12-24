@@ -64,58 +64,67 @@ impl Reader {
     }
 }
 
-/// The previous quote text on a job: when it was delivered and how many quotes it told of.
+/// A job's quotes now (TXT-017, D-7644).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct QuotesIn {
+    /// Those her page shows: confirmed and not withdrawn.
+    pub shown: u32,
+    /// Every quote ever confirmed, one withdrawn or edited since included, so it never falls and a
+    /// new quote always raises it.
+    pub confirmed: u32,
+}
+
+/// The previous quote text on a job: when it was delivered and what it counted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Sent {
     /// The delivery time of the first-quote or update text (TXT-017).
     pub at: Timestamp,
-    /// The quotes that text counted.
-    pub quoted: u32,
+    /// The confirmed quotes in when that text went ([`QuotesIn::confirmed`]; 1 for the first).
+    pub confirmed: u32,
 }
 
 /// What the homeowner is due to be told about quotes now (TXT-016, TXT-017).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Notice {
-    /// No quote yet, or none beyond what the last text told.
+    /// No quote to show, or none new since the last text.
     Nothing,
     /// The first quote is in and no quote text has gone: send the TXT-016 text.
     First,
-    /// More quotes are in and the gap has passed: send the update with this count.
-    Update {
-        /// The quotes now in.
-        quoted: u32,
-    },
-    /// More quotes are in but the gap has not passed; try again at `until`.
+    /// A new quote is in and the gap has passed: send the update telling of these.
+    Update(QuotesIn),
+    /// A new quote is in but the gap has not passed; try again at `until`.
     Held {
         /// The earliest delivery time of the next update.
         until: Timestamp,
     },
 }
 
-/// TXT-016, TXT-017, D-012: the first quote gets the first-quote text; later counts go at most once
+/// TXT-016, TXT-017, D-012, D-7644: the first quote gets the first-quote text; after it, a new quote
+/// is any rise in the job's confirmed quotes, ones later withdrawn included, so one that replaces
+/// a withdrawn quote is told too (L-3032). Updates go at most once
 /// per [`UPDATE_GAP`] from the previous text's delivery (the first-quote text counts as the
 /// previous text, D-1190), 2:59:59 later is held and 3:00:00 later is sent.
 #[must_use]
-pub fn notice(quoted: u32, previous: Option<Sent>, now: Timestamp) -> Notice {
+pub fn notice(quotes: QuotesIn, previous: Option<Sent>, now: Timestamp) -> Notice {
     let Some(last) = previous else {
-        return if quoted == 0 {
+        return if quotes.shown == 0 {
             Notice::Nothing
         } else {
             Notice::First
         };
     };
-    if quoted <= last.quoted {
+    if quotes.shown == 0 || quotes.confirmed <= last.confirmed {
         return Notice::Nothing;
     }
     let due = last.at.saturating_add(UPDATE_GAP).unwrap_or(last.at);
     if now < due {
         Notice::Held { until: due }
     } else {
-        Notice::Update { quoted }
+        Notice::Update(quotes)
     }
 }
 
-/// TXT-016, TXT-017: [`notice`] for the job's shown quotes now (confirmed, not withdrawn).
+/// TXT-016, TXT-017: [`notice`] for the job's quotes now.
 ///
 /// # Errors
 ///
@@ -126,9 +135,8 @@ pub async fn notice_for(
     previous: Option<Sent>,
     now: Timestamp,
 ) -> Result<Notice, QuotesError> {
-    let shown = models::shown_quotes(db, job).await?;
-    let quoted = u32::try_from(shown.len()).unwrap_or(u32::MAX);
-    Ok(notice(quoted, previous, now))
+    let quotes = crate::count_update::quotes_in(db, job).await?;
+    Ok(notice(quotes, previous, now))
 }
 
 /// Renders one template for `reader`.
@@ -158,7 +166,7 @@ pub struct Counts<'a> {
 }
 
 /// TXT-017, TXT-032: "You now have <k> quotes ... <k> of <N> businesses have quoted so far" and the
-/// page `link`.
+/// page `link`; one quote has its own words (D-7644).
 ///
 /// # Errors
 ///
@@ -171,7 +179,15 @@ pub fn update_text(reader: Reader, counts: Counts<'_>, link: &str) -> Result<Str
         ("count", &sent),
         ("link", link),
     ];
-    Ok(text("quote_update", reader, &values)?.body)
+    let template = match counts.quoted {
+        1 => "quote_update_one",
+        _ => "quote_update",
+    };
+    let used = values
+        .iter()
+        .filter(|(k, _)| counts.quoted != 1 || *k != "quoted");
+    let used: Vec<_> = used.copied().collect();
+    Ok(text(template, reader, &used)?.body)
 }
 
 /// A pickable quote as the LIST text states it (TXT-031).

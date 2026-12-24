@@ -78,6 +78,10 @@ export function textsAbout(job: string, templates: readonly string[]): Declared[
 export function cardNotice(business: string, job: string): Declared {
   return { surface: "email", template: "job_card_notice", subjects: [id(business), id(job)] };
 }
+/** PICK-046's one notice that her pick ended with no backup, by email because she never texted in (D-3880, D-7632): it names the job and the pick. */
+export function lapseNotice(job: string, pick: string): Declared {
+  return { surface: "email", template: "pick_lapsed_email", subjects: [id(job), id(pick)] };
+}
 /** Releases of `jobs` read from the real `picks.release` row and its pick, never synthesized. */
 export function releasesOf(jobs: readonly string[]): Release[] {
   return jobs.flatMap((job) => dbRows(`SELECT r.pick_id || '|' || r.business_id || '|' || r.basis || '|' || r.mail_chosen || '|' || p.status

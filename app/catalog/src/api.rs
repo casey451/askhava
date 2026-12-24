@@ -22,7 +22,7 @@ pub use crate::markets::{
 pub use crate::models::{Catalog, CatalogError, Category, JobType};
 pub use crate::photo_asks::photo_asks;
 pub use crate::question_bank::{AskIf, Question, QuestionBank, QuestionSet};
-pub use crate::restricted_words::{RESTRICTED_WORDS, restricted_match};
+pub use crate::restricted_words::{RESTRICTED_WORDS, restricted_match, same_phrase};
 pub use crate::service::trades_opened;
 
 /// Parses the catalog file compiled into the build and stores it (LIC-001). Run it at start-up and
@@ -171,4 +171,17 @@ pub async fn lock_enabled_categories(
     codes: &[String],
 ) -> Result<Vec<String>, CatalogError> {
     service::lock_enabled(tx, codes).await
+}
+
+/// LIC-001: whether any stored category of `codes` has a license kind in `kinds`, in one read (a
+/// sign-up's trades against the ROC kinds).
+///
+/// # Errors
+/// [`CatalogError::Database`].
+pub async fn any_license_kind(
+    db: &mut PgConnection,
+    codes: &[String],
+    kinds: &[&str],
+) -> Result<bool, CatalogError> {
+    service::any_license_kind(db, codes, kinds).await
 }

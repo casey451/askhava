@@ -20,6 +20,11 @@ import { blindIndex, keyedUrl, psql } from "./keyed";
 
 test.use({ javaScriptEnabled: false });
 
+/** SEC-014, D-7638: the chat's code sends share this loopback address's hourly budget with every earlier spec (as D-5998). */
+test.beforeEach(() => {
+  psql("DELETE FROM core.rate_limit WHERE bucket = 'portals.code_sends_per_ip:ip:127.0.0.1'");
+});
+
 /** The brand file the app embeds (app/core/data/brand.json, D-1932): expected brand words come from it. */
 const BRAND = JSON.parse(readFileSync("app/core/data/brand.json", "utf8")) as { display_name: string; short_name: string };
 

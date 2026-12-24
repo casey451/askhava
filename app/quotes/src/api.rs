@@ -89,8 +89,8 @@ pub use crate::emergency_card_notice::{
 };
 pub use crate::flag_inputs::{MonthQuotes, month_quotes};
 pub use crate::formats::{
-    OTHER_SCHEDULE, PackagePart, PriceFields, PriceProblem, RangeEnd, VisitSchedule, format_for,
-    parse_price, visit_schedule_of,
+    OTHER_SCHEDULE, PACKAGE_NAME_LIMIT, PackagePart, PriceFields, PriceProblem, RangeEnd,
+    VisitSchedule, format_for, parse_price, visit_schedule_of,
 };
 pub use crate::gate::final_gate;
 pub use crate::handlers::{WINDOWS_KIND, WindowsCheck, run_windows_end, windows_ended};
@@ -104,9 +104,9 @@ pub use crate::intake::{
 pub use crate::intake_report::{IntakeReportIds, MoreInfoQuote, intake_report_ids};
 pub use crate::job_page::{JobPage, PageParts, job_page, job_trade};
 pub use crate::job_text::{
-    CardFacts, JobDescription, KeptCard, StoredCard, card_digest, description, forget_requests,
-    keep_card, keep_description, mark_card_sent, purge_job_text, run_text_purge, sent_card,
-    stored_card, unsent_cards,
+    CardFacts, JobDescription, KeptCard, MAX_DESCRIPTION_TEXTS, StoredCard, card_digest,
+    description, forget_requests, keep_card, keep_description, mark_card_sent, purge_job_text,
+    run_text_purge, sent_card, stored_card, unsent_cards, whole_description,
 };
 pub use crate::late_cards::{late_cards, run_became_eligible};
 pub use crate::models::shown_numbers;
@@ -119,7 +119,7 @@ pub use crate::notes::{
     NOTE_LIMIT, NoteFlag, NoteProblem, NoteScreener, OFF_PLATFORM, check_note, screen_note,
 };
 pub use crate::notify::{
-    CardsOut, Counts, LIST_PAGE, Listed, Notice, Reader, SLOW_AT_MOST, Sent, UPDATE_GAP,
+    CardsOut, Counts, LIST_PAGE, Listed, Notice, QuotesIn, Reader, SLOW_AT_MOST, Sent, UPDATE_GAP,
     arizona_time, cards_out_text, first_quote_text, list_texts, list_texts_from, notice,
     notice_for, update_text, updated_line, which_job_text,
 };

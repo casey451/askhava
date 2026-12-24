@@ -455,14 +455,16 @@ async fn no_or_other(
 ///
 /// # Errors
 ///
-/// [`DigestError::Database`] when a reader fails.
+/// [`DigestError::Database`] when a reader fails, or when the window setting reaches back past
+/// the first time a clock can hold (L-0327).
 pub async fn owner_flags(
     conn: &mut PgConnection,
     now: Timestamp,
     limits: &OwnerFlagLimits,
 ) -> Result<OwnerFlags, DigestError> {
     let days = i64::from(limits.window_days);
-    let window = (now - SignedDuration::from_hours(days * 24), now);
+    let since = read(now.checked_sub(SignedDuration::from_hours(days * 24)))?;
+    let window = (since, now);
     let lapsed = laftly_picks::api::lapsed_businesses(conn, window, limits.lapsed_picks.into());
     let lapsed = read(lapsed.await)?;
     let min = i64::from(limits.repeat_requests);

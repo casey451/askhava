@@ -334,11 +334,11 @@ async fn queued(pool: &PgPool, kind: &str) -> Vec<serde_json::Value> {
         .collect()
 }
 
-/// The security events every test thread logs, by thread and kind (SEC-048). The binary's one
+/// The security events every test thread logs, by thread, kind and request ID (SEC-048). The binary's one
 /// global subscriber, not a thread's default: a callsite another test's thread registers first
 /// would otherwise stay cached as "never" for this thread (as in `home_request_box.rs`).
 #[derive(Clone, Default)]
-struct Events(Arc<Mutex<Vec<(ThreadId, String)>>>);
+struct Events(Arc<Mutex<Vec<(ThreadId, String, String)>>>);
 
 impl Events {
     /// The global subscriber, installed on first use.
@@ -359,7 +359,14 @@ impl Events {
     fn count(&self, kind: &str) -> usize {
         let me = std::thread::current().id();
         let all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        all.iter().filter(|(t, k)| *t == me && k == kind).count()
+        all.iter().filter(|(t, k, _)| *t == me && k == kind).count()
+    }
+
+    /// The kinds of the events logged under request ID `id`.
+    fn under(&self, id: Uuid) -> Vec<String> {
+        let all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let named = all.iter().filter(|(_, _, r)| *r == id.to_string());
+        named.map(|(_, kind, _)| kind.clone()).collect()
     }
 }
 
@@ -401,10 +408,12 @@ impl tracing::Subscriber for Events {
         };
         if get("message").as_deref() == Some("security event") {
             let kind = get("kind").unwrap_or_default();
-            self.0
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .push((std::thread::current().id(), kind));
+            let id = get("request_id").unwrap_or_default();
+            self.0.lock().unwrap_or_else(PoisonError::into_inner).push((
+                std::thread::current().id(),
+                kind,
+                id,
+            ));
         }
     }
 
@@ -534,6 +543,75 @@ async fn td_sec_71_a_notice_change_mails_the_new_address_and_tells_the_old(pool:
     let told = queued(&pool, CHANGED_KIND).await;
     assert_eq!(told.len(), 1, "the old address is told");
     assert_eq!(told[0]["old"], serde_json::json!(x.mailbox));
+}
+
+/// L-0282 (SEC-048, PRIV-016): a change refused for want of a fresh code is one `authz_denied`
+/// event under the request's own ID; an ID that is no UUID is never put in the event.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l0282_a_step_up_refusal_names_its_request(pool: PgPool) {
+    let x = person(&pool, None, "owner@x.example").await;
+    let app = app(&pool, &FakeMail::default());
+    let events = Events::captured();
+    let body = form("notice", x.by.member, "new@x.example");
+    let ask = |id: &str| {
+        let mut asked = request("/b/addresses/request", &x.jar, (Site::Own, &body));
+        let id = id.parse().expect("header");
+        asked.headers_mut().insert("x-request-id", id);
+        asked
+    };
+    let id = Uuid::new_v4();
+    assert_eq!(answer(&app, ask(&id.to_string())).await.status, 303);
+    assert_eq!(events.under(id), ["authz_denied"]);
+    let before = events.count("authz_denied");
+    assert_eq!(answer(&app, ask("928-555-0142")).await.status, 303);
+    assert_eq!(events.count("authz_denied"), before + 1);
+    let all = events.0.lock().unwrap_or_else(PoisonError::into_inner);
+    assert!(all.iter().all(|(_, _, id)| !id.contains("928-555-0142")));
+}
+
+/// L-0183 (SEC-024, D-5298): the owner opens a change for member B. Member A, holding its right
+/// code, posts their own ID with B's new address and changes nothing and uses no try; the owner,
+/// naming B, completes it.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l0183_only_the_change_of_the_named_member_is_confirmed(pool: PgPool) {
+    let mail = FakeMail::default();
+    let owner = person(&pool, None, "owner@x.example").await;
+    let a = person(&pool, Some(owner.by), "a@x.example").await;
+    let b = person(&pool, Some(owner.by), "b@x.example").await;
+    let app = app(&pool, &mail);
+    stepped_up(&pool, &owner, SignedDuration::from_mins(1)).await;
+    let for_b = form("notice", b.by.member, "newb@x.example");
+    let r = post_own(&app, "/b/addresses/request", &owner, &for_b).await;
+    assert_eq!(r.status, 200);
+    let code = mail.code_to("newb@x.example");
+    let (before, new) = (
+        card_notices(&pool, owner.by.business).await,
+        minted(&pool, "newb@x.example").await,
+    );
+    let as_a = format!(
+        "{}&code={code}",
+        form("notice", a.by.member, "newb@x.example")
+    );
+    for _ in 0..6 {
+        let r = post_own(&app, "/b/addresses/confirm", &a, &as_a).await;
+        assert!(
+            r.status == 200 && r.text.contains("That code didn't work"),
+            "{}",
+            r.status
+        );
+    }
+    assert_eq!(card_notices(&pool, owner.by.business).await, before);
+    assert!(queued(&pool, CHANGED_KIND).await.is_empty());
+    let by_owner = format!("{for_b}&code={code}");
+    let r = post_own(&app, "/b/addresses/confirm", &owner, &by_owner).await;
+    assert!(
+        r.status == 200 && r.text.contains("Done. Your notices now go"),
+        "{}",
+        r.status
+    );
+    let after = card_notices(&pool, owner.by.business).await;
+    assert!(after.contains(&new) && !after.contains(&b.mailbox));
+    assert_eq!(queued(&pool, CHANGED_KIND).await.len(), 1);
 }
 
 /// TD-SEC-71 (BIZ-043, SEC-038): a backup gets its code alone and, once confirmed, every card

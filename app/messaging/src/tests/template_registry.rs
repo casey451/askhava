@@ -96,6 +96,18 @@ fn the_required_stay_on_texts_are_flagged() {
     }
 }
 
+/// TD-INT-69 (INT-004, INT-025, D-7635): the texts about danger, and no other, carry the safety desk
+/// mark in both languages.
+#[test]
+fn td_int_69_the_danger_texts_are_marked_for_the_safety_desk() {
+    let marked: Vec<String> = template_ids()
+        .expect("ids")
+        .into_iter()
+        .filter(|id| registry().for_safety_desk(id))
+        .collect();
+    assert_eq!(marked, ["emergency_911", "safe_again", "safe_reminder"]);
+}
+
 /// TD-TXT-01, BIZ-018: language is per person; the owner phone English and a team phone Spanish.
 #[test]
 fn business_language_is_per_phone_and_english_while_spanish_is_off() {

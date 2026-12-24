@@ -391,7 +391,8 @@ fn discard_if_present(
     }
 }
 
-/// Visits each object file under `directory`, named `<folders><part>/…`;
+/// Visits each object file under `directory`, named `<folders><part>/…`: only names this store can
+/// read and delete (Hermes L-2553), without one removed while it lists (Hermes L-2556);
 /// during the photo sweep also reclaim old unused staging files. Do not follow links.
 fn list_under(
     directory: &Path,
@@ -411,7 +412,7 @@ fn list_under(
         let Some(part) = entry.file_name().to_str().map(str::to_owned) else {
             continue;
         };
-        if !is_safe_name(&part) {
+        if !is_storable_part(&part) {
             if let Some(before) = cutoff
                 && is_staging_name(&part)
             {
@@ -419,7 +420,10 @@ fn list_under(
             }
             continue;
         }
-        let kind = entry.file_type()?;
+        let kind = match entry.file_type() {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+            other => other?,
+        };
         let name = format!("{folders}{part}");
         if kind.is_dir() {
             list_under(&entry.path(), &format!("{name}/"), visit, cutoff)?;

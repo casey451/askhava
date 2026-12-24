@@ -188,13 +188,20 @@ fn parse_record(list: RecordList, number: &str, answer: &[u8]) -> Option<OwnReco
     (list.normalise(own) == number).then(|| OwnRecord {
         business_name: name,
         trade_name: given(trade),
-        phone: given(phone).map(SecretString::from),
+        phone: given(phone).filter(|p| is_phone(p)).map(SecretString::from),
         landline,
         email: given(email).map(SecretString::from),
         street: given(street).map(SecretString::from),
         town: town.trim().to_owned(),
         zip: zip.trim().to_owned(),
     })
+}
+
+/// BIZ-002, BIZ-026 (Hermes L-1410): whether a record phone is a number a code could reach, ten
+/// digits or eleven from a leading 1; "N/A" or a number with an extension reads as no phone.
+fn is_phone(text: &str) -> bool {
+    let digits: String = text.chars().filter(char::is_ascii_digit).collect();
+    digits.len() == 10 || (digits.len() == 11 && digits.starts_with('1'))
 }
 
 /// `text` trimmed, or none when blank.

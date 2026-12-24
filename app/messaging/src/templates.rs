@@ -47,6 +47,8 @@ struct Entry {
     draft: bool,
     #[serde(default)]
     spanish_stays_on: bool,
+    #[serde(default)]
+    safety_desk: bool,
 }
 
 /// A rendered text.
@@ -226,6 +228,15 @@ impl Registry {
     #[must_use]
     pub fn audience(&self, id: &str) -> Option<Audience> {
         self.en.get(id).map(|e| e.audience)
+    }
+
+    /// Whether both languages of a template are marked for the safety desk check before launch: a text
+    /// about danger that someone who knows fire and gas safety must read (INT-004, D-7635).
+    #[must_use]
+    pub fn for_safety_desk(&self, id: &str) -> bool {
+        [&self.en, &self.es]
+            .iter()
+            .all(|map| map.get(id).is_some_and(|e| e.safety_desk))
     }
 
     /// The raw template text and its recorded segment count (TXT-044).
