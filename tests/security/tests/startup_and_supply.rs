@@ -43,7 +43,8 @@ provider-webhook server/src/voice_status.rs status key key_query
 own-query calls/src/voice.rs from_query
 own-query server/src/inbound_voice.rs parse
 webauthn portals/src/owner_auth.rs passkey_ok finish_passkey_registration
-raw-query portals/src/business_auth.rs signin_page signin_open signin_post from_raw
+raw-query portals/src/business_auth.rs signin_page signin_open signin_post
+raw-query portals/src/notice_query.rs from_raw
 raw-query portals/src/quote_page.rs show page_query
 raw-query server/src/business_signup.rs from_query
 raw-query portals/src/update_channel.rs confirm_query
@@ -53,7 +54,7 @@ names-refused server/src/business_signup.rs same_site
 names-refused server/src/homeowner_portal.rs upload_fields
 outbound-response adapters/src/base.rs post_form json twilio_answer vendor_error
 outbound-response adapters/src/sms.rs fetch_message_from error_answer read_answer
-stored portals/src/owner_auth.rs owner_passkeys passkey_registration_options
+stored portals/src/owner_auth.rs readable passkey_registration_options
 stored server/src/offdb_stream.rs verify_audit_chain
 stored messaging/src/help_requests.rs run_help_notice
 stored messaging/src/spanish_switch.rs latest
