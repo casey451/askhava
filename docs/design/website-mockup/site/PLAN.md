@@ -2515,3 +2515,6 @@ Owner's line: after "Pick the one that fits.", "Go by price, timing or reviews."
 
 ## 56. Round 44: the calls line, said as a gain (Dec 23)
 "The rest never will." is now "So your day stays yours." It answers "Nobody wants to spend their day chasing quotes."
+
+## 57. Round 45: phones that darken light sites (Dec 23)
+Owner saw the preview recoloured on his phone, the logo nearly gone. Every page now says `:root{color-scheme:only light}` (Chrome's forced dark obeys it) and has `<meta name="color-scheme" content="light dark">` (the tag Samsung Internet is documented to read). Test: `build/dark45.py`. Samsung Internet itself is unproven; carry both lines into the real site.
