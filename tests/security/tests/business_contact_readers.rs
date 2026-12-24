@@ -13,11 +13,13 @@ use std::path::{Path, PathBuf};
 const READS: [&str; 2] = ["read_business_mailbox", "read_staff_phone"];
 const ALLOWED: [&str; 2] = ["privacy", "server"];
 /// The vault's homeowner seal and open calls `business_contacts.rs` must never make.
-const HOMEOWNER_CALLS: [&str; 6] = [
+const HOMEOWNER_CALLS: [&str; 8] = [
     ".seal(",
     ".open(",
     "seal_stated",
     "open_stated",
+    "seal_address",
+    "open_address",
     "seal_at",
     "open_at",
 ];

@@ -44,6 +44,17 @@ const PROXIED_HOSTS: &str = "LAFTLY_PROXIED_HOSTS";
 pub const DEFAULT_CLIENT_IP_HEADER: &str = "x-real-ip";
 /// Cloudflare's header with the visitor's IP, honoured only as [`ClientIpPolicy`] allows.
 pub const CF_CONNECTING_IP: &str = "cf-connecting-ip";
+/// Headers a client can write itself, so none may be the edge header (SEC-040; Hermes L-1363,
+/// L-1365): the forwarding headers, and [`CF_CONNECTING_IP`], which [`ClientIpPolicy::client_ip`]
+/// reads only on a proxied hostname from Cloudflare's ranges.
+const CLIENT_WRITTEN: [&str; 6] = [
+    "x-forwarded-for",
+    "forwarded",
+    "x-client-ip",
+    "x-original-forwarded-for",
+    "true-client-ip",
+    CF_CONNECTING_IP,
+];
 /// Cloudflare's published ranges (<https://www.cloudflare.com/ips/>); re-check them before any
 /// hostname is proxied (SEC-040, SEC-053).
 pub const CLOUDFLARE_RANGES: &[&str] = &[
@@ -126,7 +137,8 @@ impl ClientIpPolicy {
     ///
     /// # Errors
     ///
-    /// [`RateLimitError::Invalid`] when the header name is not a valid header name.
+    /// [`RateLimitError::Invalid`] when the header name is not a valid header name, or is one of
+    /// [`CLIENT_WRITTEN`], so a wrong setting stops the start instead of opening every per-IP limit.
     pub fn from_pairs<I>(pairs: I) -> Result<Self, RateLimitError>
     where
         I: IntoIterator<Item = (String, String)>,
@@ -140,10 +152,12 @@ impl ClientIpPolicy {
             }
         }
         let edge_header = HeaderName::try_from(header.trim().to_ascii_lowercase())
-            .map_err(|_| RateLimitError::Invalid(CLIENT_IP_HEADER))?;
+            .ok()
+            .filter(|name| !CLIENT_WRITTEN.contains(&name.as_str()))
+            .ok_or(RateLimitError::Invalid(CLIENT_IP_HEADER))?;
         let proxied_hosts = hosts
             .split(',')
-            .map(|h| h.trim().to_ascii_lowercase())
+            .map(|h| host_name(h.trim()))
             .filter(|h| !h.is_empty())
             .collect();
         let cloudflare = CLOUDFLARE_RANGES
@@ -162,7 +176,9 @@ impl ClientIpPolicy {
     /// `X-Forwarded-For` is never read.
     #[must_use]
     pub fn client_ip(&self, headers: &HeaderMap, peer: IpAddr) -> IpAddr {
-        let edge = header_ip(headers, &self.edge_header).unwrap_or(peer);
+        let edge = header_ip(headers, &self.edge_header)
+            .unwrap_or(peer)
+            .to_canonical();
         let host = headers
             .get(header::HOST)
             .and_then(|h| h.to_str().ok())
@@ -176,11 +192,15 @@ impl ClientIpPolicy {
     }
 }
 
+/// The address header `name` holds; an IPv4 address written as IPv6 is its IPv4 address, so the
+/// range check sees it (SEC-040, Hermes L-1375).
 fn header_ip(headers: &HeaderMap, name: &HeaderName) -> Option<IpAddr> {
-    headers.get(name)?.to_str().ok()?.trim().parse().ok()
+    let ip: IpAddr = headers.get(name)?.to_str().ok()?.trim().parse().ok()?;
+    Some(ip.to_canonical())
 }
 
-/// The `Host` header's hostname, lower-cased, without a port.
+/// A hostname as `Host` or `LAFTLY_PROXIED_HOSTS` writes it, lower-cased, without a port or the root
+/// dot, so both spell one host the same way (SEC-040).
 fn host_name(host: &str) -> String {
     let name = host.rsplit_once(':').map_or(host, |(name, port)| {
         if port.bytes().all(|b| b.is_ascii_digit()) {
@@ -189,7 +209,7 @@ fn host_name(host: &str) -> String {
             host
         }
     });
-    name.to_ascii_lowercase()
+    name.trim_end_matches('.').to_ascii_lowercase()
 }
 
 /// The bucket for one scope's per-IP limit, for example `intake:ip:198.51.100.7` (SEC-014); an

@@ -78,7 +78,13 @@ async fn the_marked_page_adds_only_stripe() {
     assert!(!confirm.contains("'unsafe-inline'") && !confirm.contains("'unsafe-eval'"));
     let stripe = "https://js.stripe.com";
     assert_eq!(sources(confirm, "script-src"), Some(vec!["'self'", stripe]));
-    assert_eq!(sources(confirm, "frame-src"), Some(vec!["'self'", stripe]));
+    // Stripe's documented frame for a bank's approval step, which `confirm_pay.ts` opens.
+    let approval = "https://hooks.stripe.com";
+    assert_eq!(
+        sources(confirm, "frame-src"),
+        Some(vec!["'self'", stripe, approval]),
+        "FEE-014, L-0549"
+    );
     let api = "https://api.stripe.com";
     assert_eq!(sources(confirm, "connect-src"), Some(vec!["'self'", api]));
     assert_eq!(sources(CONTENT_SECURITY_POLICY, "frame-src"), None);

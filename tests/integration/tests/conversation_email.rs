@@ -20,7 +20,8 @@ use laftly_privacy::api::{
     CONVERSATION_EMAIL_STORED, Field, InboundWords, NewContact, Purpose, Reader, UpdateAddress,
     Vault, VaultError, grant_for, keep_conversation_address, purge_contact,
     read_conversation_for_pick_code, read_for_pick_code, read_inbound_for,
-    read_own_conversation_email, store_contact, store_shared_email, store_update_address,
+    read_own_conversation_email, read_update_address, store_contact, store_shared_email,
+    store_update_address,
 };
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
@@ -324,4 +325,57 @@ async fn a_read_inside_a_transaction_is_refused(pool: PgPool) {
     let mut tx = sqlx::Acquire::begin(&mut *db).await.expect("tx");
     let read = read_conversation_for_pick_code(&mut tx, &vault(), a).await;
     assert_eq!(read.err(), Some(VaultError::InTransaction));
+}
+
+/// PRIV-002, L-1353, L-0821: an address row pointed at another contact, or copied into the other
+/// address table, never opens; put back, it opens for its own contact.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn an_address_row_moved_to_another_contact_never_opens(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let a = her(&mut db, "+19285550161").await;
+    let b = her(&mut db, "+19285550162").await;
+    keep_conversation_address(&mut db, &vault(), a, "ana@example.com")
+        .await
+        .expect("kept");
+    let update = UpdateAddress::parse("ana@example.com").expect("address");
+    store_update_address(&mut db, &vault(), a, &update, Timestamp::now())
+        .await
+        .expect("stored");
+    point_at(&mut db, (a, b)).await;
+    let code = read_conversation_for_pick_code(&mut db, &vault(), b).await;
+    assert_eq!(code.err(), Some(VaultError::Sealed), "conversation");
+    let sent = read_update_address(&mut db, &vault(), b).await;
+    assert_eq!(sent.err(), Some(VaultError::Sealed), "update");
+    point_at(&mut db, (b, a)).await;
+    assert_eq!(
+        for_code(&mut db, a).await.as_deref(),
+        Some("ana@example.com")
+    );
+    sqlx::query(
+        "UPDATE privacy.conversation_email c SET id = u.id, email = u.email \
+         FROM privacy.update_email u WHERE u.contact_id = c.contact_id",
+    )
+    .execute(&mut *db)
+    .await
+    .expect("copied");
+    let copied = read_conversation_for_pick_code(&mut db, &vault(), a).await;
+    assert_eq!(
+        copied.err(),
+        Some(VaultError::Sealed),
+        "copied across tables"
+    );
+}
+
+/// Points both address rows of contact `from` at contact `to`, as a stray write could.
+async fn point_at(db: &mut PgConnection, (from, to): (Uuid, Uuid)) {
+    for table in ["conversation_email", "update_email"] {
+        let sql = format!("UPDATE privacy.{table} SET contact_id = $2 WHERE contact_id = $1");
+        let moved = sqlx::query(sqlx::AssertSqlSafe(sql))
+            .bind(from)
+            .bind(to)
+            .execute(&mut *db)
+            .await
+            .expect("moved");
+        assert_eq!(moved.rows_affected(), 1, "{table}");
+    }
 }

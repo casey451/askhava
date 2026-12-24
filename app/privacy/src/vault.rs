@@ -231,6 +231,28 @@ impl Vault {
         self.open_at((STATED_TABLE, "name"), contact, sealed)
     }
 
+    /// Seals the typed address `plain` for row `row` of `contact` in `table` under the active key.
+    /// The associated data names the table, the contact and the row, so a row pointed at another
+    /// contact, or copied between the address tables, never opens (PRIV-002, D-7662).
+    pub(crate) fn seal_address(
+        &self,
+        table: AddressTable,
+        (row, contact): (Uuid, Uuid),
+        plain: &str,
+    ) -> Result<Vec<u8>, VaultError> {
+        self.seal_at((table.name(), &address_column(contact)), row, plain)
+    }
+
+    /// Opens an address [`Vault::seal_address`] sealed for the same table, row and contact.
+    pub(crate) fn open_address(
+        &self,
+        table: AddressTable,
+        (row, contact): (Uuid, Uuid),
+        sealed: &[u8],
+    ) -> Result<SecretString, VaultError> {
+        self.open_at((table.name(), &address_column(contact)), row, sealed)
+    }
+
     /// The active `stated-name|vN` digest of `word` and its index key version (PRIV-024, D-1752).
     ///
     /// # Errors
@@ -257,6 +279,34 @@ impl Vault {
             })
             .collect()
     }
+}
+
+/// The tables holding one address a homeowner typed, sealed by [`Vault::seal_address`] (PRIV-002,
+/// D-5340, D-5972, D-7662).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum AddressTable {
+    /// `privacy.conversation_email`: typed in her own conversation.
+    Conversation,
+    /// `privacy.update_email`: typed for update emails.
+    Update,
+}
+
+impl AddressTable {
+    /// Both, in the order the key rotation takes them.
+    pub(crate) const ALL: [Self; 2] = [Self::Conversation, Self::Update];
+
+    /// The table named in the associated data and the audit row.
+    pub(crate) const fn name(self) -> &'static str {
+        match self {
+            Self::Conversation => "privacy.conversation_email",
+            Self::Update => "privacy.update_email",
+        }
+    }
+}
+
+/// The `email` column of `contact`'s address, as the associated data names it.
+fn address_column(contact: Uuid) -> String {
+    format!("email|{contact}")
 }
 
 /// The business-contact places the vault seals, apart from the homeowner contact (D-3262): the
