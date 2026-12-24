@@ -558,3 +558,46 @@ fn net_per_introduction_checks_only_the_final_quotient() {
     totals.refunded_cents = -i64::MAX;
     assert_eq!(totals.net_per_introduction_cents(0), None);
 }
+
+/// OPS-039, PICK-052, D-3844, L-3037: over three jobs, two windows and other audit rows, each count
+/// of returned notes is the rows of those jobs in that window, its start in and its end out.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3037_returned_notes_count_their_own_jobs_and_window(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let start: Timestamp = "2026-11-02T07:00:00Z".parse().expect("time");
+    let day = |n: i64| start + SignedDuration::from_hours(24 * n);
+    for (job, action, on) in [
+        (1, "quotes.note_returned", 0),
+        (1, "quotes.note_returned", 3),
+        (1, "quotes.note_returned", 7),
+        (2, "quotes.note_returned", 6),
+        (2, "quotes.other", 3),
+        (3, "quotes.note_returned", 3),
+    ] {
+        sqlx::query(
+            "INSERT INTO ops.audit_log (at, actor_kind, action, subject_kind, subject_id, field) \
+             VALUES ($1, 'system', $2, 'jobs.job', $3, 'contact')",
+        )
+        .bind(day(on).to_sqlx())
+        .bind(action)
+        .bind(id(job))
+        .execute(&mut *db)
+        .await
+        .expect("row");
+    }
+    let (week, next) = ((day(0), day(7)), (day(7), day(14)));
+    for (jobs, w, want) in [
+        (vec![1], week, Some(2)),
+        (vec![1, 2], week, Some(3)),
+        (vec![1, 2, 2], week, Some(3)),
+        (vec![1, 2, 3], week, Some(4)),
+        (vec![1, 2, 3], next, Some(1)),
+        (vec![2, 3], next, None),
+        (vec![4], week, None),
+        (vec![], week, None),
+    ] {
+        let ids: Vec<Uuid> = jobs.iter().map(|n| id(*n)).collect();
+        let got = notes_returned(&mut db, &ids, w.0, w.1).await;
+        assert_eq!(got, Ok(want), "{jobs:?}");
+    }
+}

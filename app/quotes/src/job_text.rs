@@ -79,7 +79,8 @@ impl std::fmt::Debug for JobDescription {
 }
 
 /// PRIV-008, D-3118: stores `words` of inbound `message` for `job` of `request`; `true` when
-/// stored, `false` for a repeat of the same message and job. Takes only a [`ScrubbedText`].
+/// stored, `false` for a repeat of the same message and job or for no words at all, as a picture
+/// sent alone has (L-3050). Takes only a [`ScrubbedText`].
 ///
 /// # Errors
 /// [`QuotesError::Database`].
@@ -90,6 +91,9 @@ pub async fn keep_description(
     words: &ScrubbedText,
     at: Timestamp,
 ) -> Result<bool, QuotesError> {
+    if words.as_str().is_empty() {
+        return Ok(false);
+    }
     let done = db(sqlx::query!(
         "INSERT INTO quotes.job_description (request_id, job_id, message_id, words, recorded_at)
          VALUES ($1, $2, $3, $4, $5) ON CONFLICT (message_id, job_id) DO NOTHING",
@@ -104,11 +108,42 @@ pub async fn keep_description(
     Ok(done.rows_affected() == 1)
 }
 
-/// PRIV-008, CARD-007: `job`'s stored words in time order, or `None` when none are stored.
+/// The most texts [`description`] reads, half of them the first and half the newest: far more than
+/// a job has, so only a flood is cut (D-7644, L-3049).
+pub const MAX_DESCRIPTION_TEXTS: i64 = 200;
+
+/// PRIV-008, CARD-007: `job`'s stored words in time order, or `None` when none are stored. Past
+/// [`MAX_DESCRIPTION_TEXTS`] texts, the middle ones are left out, so how the job began and her
+/// latest change are both read.
 ///
 /// # Errors
 /// [`QuotesError::Database`].
 pub async fn description(
+    db_conn: &mut PgConnection,
+    job: Uuid,
+) -> Result<Option<JobDescription>, QuotesError> {
+    let words = db(sqlx::query_scalar!(
+        r#"SELECT words AS "words!" FROM (
+             (SELECT id, recorded_at, words FROM quotes.job_description WHERE job_id = $1
+               ORDER BY recorded_at, id LIMIT $2)
+             UNION
+             (SELECT id, recorded_at, words FROM quotes.job_description WHERE job_id = $1
+               ORDER BY recorded_at DESC, id DESC LIMIT $2)) ends
+           ORDER BY recorded_at, id"#,
+        job,
+        MAX_DESCRIPTION_TEXTS / 2,
+    )
+    .fetch_all(db_conn)
+    .await)?;
+    Ok((!words.is_empty()).then_some(JobDescription(words)))
+}
+
+/// PRIV-011, PRIV-008: every stored text of `job`, for her own data download, which leaves none
+/// out; other readers use [`description`].
+///
+/// # Errors
+/// [`QuotesError::Database`].
+pub async fn whole_description(
     db_conn: &mut PgConnection,
     job: Uuid,
 ) -> Result<Option<JobDescription>, QuotesError> {

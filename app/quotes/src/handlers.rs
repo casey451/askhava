@@ -11,8 +11,8 @@
 
 use jiff::Timestamp;
 use laftly_core::api::{Claimed, Guarded, HandlerError, NewTask, enqueue};
-use laftly_jobs::api::all_windows_ended;
 use laftly_jobs::api::rules::WindowsEnd;
+use laftly_jobs::api::{all_windows_ended, lock_for_quote_change};
 use serde_json::json;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -67,7 +67,9 @@ async fn enqueue_at(db: &mut PgConnection, job: Uuid, end: Timestamp) -> Result<
 /// TXT-042, JOB-025, PICK-001, D-491: once every card's 24 hours have ended by `at`, passes the
 /// job's counts (`quoted` and `sent` for the text, `choosable` for the close) to
 /// `jobs::api::all_windows_ended`, stamped at the last window's end; while one is still open it
-/// schedules itself for that end instead.
+/// schedules itself for that end instead. It takes the job's row lock before it counts, as
+/// `submit_quote` does, so a quote sent just inside the window and still being stored is counted
+/// (L-2974). Call it in a transaction.
 ///
 /// # Errors
 ///
@@ -77,6 +79,9 @@ pub async fn windows_ended(
     job: Uuid,
     at: Timestamp,
 ) -> Result<WindowsCheck, QuotesError> {
+    lock_for_quote_change(db, job)
+        .await
+        .map_err(|_| QuotesError::Job)?;
     let state = models::window_state(db, job).await?;
     let Some(end) = last_end(&state) else {
         return Ok(WindowsCheck::NoCards);

@@ -316,6 +316,12 @@
     "segments": 3,
     "text": "{brand_short}: Ya tiene {quoted} cotizaciones de la solicitud {job}. {quoted} de {count} negocios han cotizado hasta ahora. Véalas aquí: {link} ¿No puede abrir enlaces? Responda LISTA."
   },
+  "quote_update_one": {
+    "audience": "homeowner",
+    "draft": true,
+    "segments": 3,
+    "text": "{brand_short}: Ya tiene 1 cotización de la solicitud {job}. 1 de {count} negocios ha cotizado hasta ahora. Véala aquí: {link} ¿No puede abrir enlaces? Responda LISTA."
+  },
   "quote_list": {
     "audience": "homeowner",
     "draft": true,

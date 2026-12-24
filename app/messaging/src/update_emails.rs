@@ -40,7 +40,13 @@ use crate::service::{NewText, Relation};
 use crate::templates::{Audience, Language};
 
 /// TXT-018, D-5533: the proactive quote updates that go by email when she chose it.
-pub const UPDATE_TEMPLATES: [&str; 3] = ["first_quote", "quote_update", "all_quotes_in"];
+/// `quote_update_one` is `quote_update`'s wording for one quote, stored under that name (D-7644).
+pub const UPDATE_TEMPLATES: [&str; 4] = [
+    "first_quote",
+    "quote_update",
+    "quote_update_one",
+    "all_quotes_in",
+];
 
 /// TXT-018, TXT-027, D-5533: the update texts that stay text whatever she chose: direct replies
 /// to her own texts, the who's-calling texts, texts that ask for a text answer and the

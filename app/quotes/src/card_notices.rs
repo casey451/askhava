@@ -10,12 +10,12 @@
 //! `messaging` sends it by email, and by text only to phones that may get one at send time.
 //! The "Quote by" time is set when the notice is sent ([`QUOTE_HOURS`] on), never when queued.
 //! [`sent_count`] is CARD-019's N: the card holders whose card notice the email or texting
-//! provider accepted and that did not all hard-bounce (`messaging::api::card_notice_accepted`).
+//! provider accepted and that did not all hard-bounce (`messaging::api::card_notices_accepted`).
 
 use jiff::Timestamp;
 use laftly_businesses::api::{NoticePurpose, business_statement, may_get_cards, notice_recipients};
 use laftly_core::api::{NewTask, brand, enqueue};
-use laftly_messaging::api::{BUSINESS_NOTICE_KIND, JOB_CARD_TEMPLATE, card_notice_accepted};
+use laftly_messaging::api::{BUSINESS_NOTICE_KIND, JOB_CARD_TEMPLATE, card_notices_accepted};
 use serde_json::{Value, json};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -115,14 +115,8 @@ pub async fn queue_card_notice(
 /// # Errors
 /// [`QuotesError::Database`].
 pub async fn sent_count(db: &mut PgConnection, job: Uuid) -> Result<u32, QuotesError> {
-    let mut n = 0;
-    for business in models::card_holders(db, job).await? {
-        if card_notice_accepted(db, job, business)
-            .await
-            .map_err(|_| QuotesError::Database)?
-        {
-            n += 1;
-        }
-    }
-    Ok(n)
+    let holders = models::card_holders(db, job).await?;
+    card_notices_accepted(db, job, &holders)
+        .await
+        .map_err(|_| QuotesError::Database)
 }
