@@ -2506,3 +2506,6 @@ About: "Who runs Laftly" did not say who, so it is "Need help?" and only the hel
 
 ## 53. Round 41: how the picked business reaches her (Dec 23)
 Owner read the covered phone row as "they can't call". The After state now says "Can call you on a private line". Rule unchanged (PRIV-005, D-214, D-299, blueprint 6): the business never gets the number itself. Owner asked whether to keep it that way.
+
+## 54. Round 42: only the one you pick can call (Dec 23)
+"Nobody gets your number." made the owner think the picked business could not call. Film lines 10 and 11 are now "And only they can call you." / "The rest never will." Not "only they get your number": the business never sees it (PRIV-005).

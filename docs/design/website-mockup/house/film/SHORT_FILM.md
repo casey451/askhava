@@ -72,3 +72,4 @@ Captions, fourth version (2:29 pm, from the owner's own idea): no words while th
 - Dec 23, round 37: thirteen lines. "Pick one, and the rest never call." added; only the timbers stay silent.
 - Dec 23, round 38: a second score (score2.mp3, run tail.py first) takes over at "Tell Laftly once".
 - Dec 23, round 39: tighter script; the last line is "And Laftly costs you nothing!".
+- Dec 23, round 42: lines 10 and 11 are "And only they can call you." / "The rest never will." The old "Nobody gets your number." read as if the picked business could not call.
