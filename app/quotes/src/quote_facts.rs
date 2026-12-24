@@ -9,6 +9,8 @@
 //! [`last_facts`] read it from there, and the visit inside the `facts` argument is never stored.
 //! The answers are the business's own statements; nothing here sets or checks them (PICK-040).
 
+use std::collections::HashMap;
+
 use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff_sqlx::ToSqlx;
@@ -72,7 +74,8 @@ pub async fn submit_quote_with_facts(
 
 /// PICK-040: the quote facts of `business`'s quote on `job`: its stored answers with the quote's
 /// earliest visit, or none when the quote has no facts row or no earliest visit (a card is then
-/// not built, D-3134). Withdrawn or unconfirmed quotes are read too; the card read decides what
+/// not built, D-3134). No page calls it: it stays for the tests that ask about one quote in many
+/// places, through the statement the quote cards run (D-7660). Withdrawn or unconfirmed quotes are read too; the card read decides what
 /// is shown.
 ///
 /// # Errors
@@ -83,20 +86,40 @@ pub async fn stored_facts(
     job: Uuid,
     business: Uuid,
 ) -> Result<Option<QuoteFacts>, QuotesError> {
-    let row = sqlx::query!(
-        "SELECT f.trip_fee, f.parts, f.permit, f.may_change, f.spanish, \
+    let mut stored = stored_facts_of(conn, job, &[business]).await?;
+    Ok(stored.remove(&business))
+}
+
+/// PICK-040, D-7660: [`stored_facts`] of each of `businesses`' quotes on `job`, by business, read in
+/// one statement; a quote with none is absent.
+///
+/// # Errors
+///
+/// [`QuotesError::Database`].
+pub async fn stored_facts_of(
+    conn: &mut PgConnection,
+    job: Uuid,
+    businesses: &[Uuid],
+) -> Result<HashMap<Uuid, QuoteFacts>, QuotesError> {
+    let rows = sqlx::query!(
+        "SELECT f.business_id, f.trip_fee, f.parts, f.permit, f.may_change, f.spanish, \
          q.earliest_visit::text AS visit, q.visit_part \
          FROM quotes.quote_facts f JOIN quotes.quote q USING (job_id, business_id) \
-         WHERE f.job_id = $1 AND f.business_id = $2",
+         WHERE f.job_id = $1 AND f.business_id = ANY($2)",
         job,
-        business
+        businesses
     )
-    .fetch_optional(conn)
+    .fetch_all(conn)
     .await
     .map_err(|_| QuotesError::Database)?;
-    let Some(r) = row else { return Ok(None) };
-    let answers = (r.trip_fee, r.parts, r.permit, r.may_change, r.spanish);
-    facts_of(&answers, r.visit.as_deref(), r.visit_part.as_deref())
+    let mut stored = HashMap::with_capacity(rows.len());
+    for r in rows {
+        let answers = (r.trip_fee, r.parts, r.permit, r.may_change, r.spanish);
+        if let Some(facts) = facts_of(&answers, r.visit.as_deref(), r.visit_part.as_deref())? {
+            stored.insert(r.business_id, facts);
+        }
+    }
+    Ok(stored)
 }
 
 /// PICK-040, D-233, D-283: the facts of `business`'s most recently recorded quote on a job of

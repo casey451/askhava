@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, homeowner_id, job_id, language, first_inbox_id, consent_template, consent_sent_at, opened_at, closed_at FROM intake.conversation WHERE id = $1",
+  "query": "SELECT id, homeowner_id, job_id, language, first_inbox_id, consent_template, consent_sent_at, opened_at, closed_at FROM intake.conversation WHERE id = ANY($1) ORDER BY opened_at, id",
   "describe": {
     "columns": [
       {
@@ -105,7 +105,7 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "UuidArray"
       ]
     },
     "nullable": [
@@ -120,5 +120,5 @@
       true
     ]
   },
-  "hash": "039a1757e88187db90b9b38fa346f5c8b3e83ecf45564c20cb904c8a42c7d02c"
+  "hash": "d7e6e499c687b85f3a97d7b750a1bb2136136c393d3b58a6a12594397c24079e"
 }

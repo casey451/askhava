@@ -7,6 +7,8 @@
 //! Switching on stores `switched_on_at`, which [`trades_opened`] reads for the free first win's
 //! join dates (FEE-010, D-195, D-3779).
 
+use std::collections::HashMap;
+
 use jiff::Timestamp;
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use sqlx::types::Uuid;
@@ -225,6 +227,27 @@ pub(crate) async fn category(
         trip_fee_tier: r.trip_fee_tier,
         job_types,
     }))
+}
+
+/// The name of each stored category of `codes` ([`crate::api::category`]'s), by code, read in one
+/// statement; a code the catalog does not hold is absent (LIC-001, OPS-040, D-7660).
+///
+/// # Errors
+///
+/// [`CatalogError::Database`].
+pub async fn category_names(
+    conn: &mut PgConnection,
+    codes: &[String],
+) -> Result<HashMap<String, String>, CatalogError> {
+    let rows = db(sqlx::query!(
+        "SELECT c.code, c.name FROM catalog.category c \
+         JOIN catalog.license_rule l ON l.category_id = c.id \
+         JOIN catalog.fee_rule f ON f.category_id = c.id WHERE c.code = ANY($1)",
+        codes
+    )
+    .fetch_all(conn)
+    .await)?;
+    Ok(rows.into_iter().map(|r| (r.code, r.name)).collect())
 }
 
 /// The codes of the categories now switched on, sorted (LIC-003).

@@ -70,8 +70,8 @@ pub use crate::emergency_count::{
 };
 pub use crate::flag_inputs::repeat_requesters;
 pub use crate::golden_run::{
-    GoldenRow, catalog_version, golden_results, golden_rows, reaches, run_golden, run_golden_for,
-    score,
+    GoldenRow, catalog_version, golden_rows, latest_golden_result, reaches, run_golden,
+    run_golden_for, score,
 };
 pub use crate::handlers::{
     CALL_BACK_ALERT, CALL_BACK_DAYS, CALL_BACK_URGENT_ALERT, CHARGE_QUESTION, CLOSE_AFTER,
@@ -82,7 +82,7 @@ pub use crate::handlers::{
     texting_window,
 };
 pub use crate::handlers::{PageReply, page_reply};
-pub use crate::job_answers::{JobAnswer, job_answers};
+pub use crate::job_answers::{JobAnswer, job_answers, job_answers_of};
 pub use crate::job_consent::job_sms_consented;
 pub use crate::job_language::job_language;
 pub use crate::job_texts::run_job_text_at;
@@ -174,10 +174,10 @@ pub use crate::service::{
     Answered, Asked, BEEP_TEMPLATE, EMERGENCY_RELEASED_KIND, HOW_SOON_TEMPLATE, Handled,
     NEEDED_BY_TEMPLATE, OPTED_OUT_LIVE_KIND, OptOutJobs, PublishedTerms, Queued, Screened,
     TermsAcceptance, TermsChannel, TextIn, Trade, answer_choice, answer_how_soon, answer_text_pick,
-    ask_how_soon, card_allowed, consent_records, conversation, disclosure, emergency_events,
-    how_soon, may_text, offer_emergency_choice, on_opt_out, paused_by_homeowner, receive_answer,
-    receive_text, record_terms_acceptance, release_emergency, safe_hold, sole_cancel,
-    terms_acceptances,
+    ask_how_soon, card_allowed, consent_records, consent_records_of, conversation, conversations,
+    disclosure, emergency_events, how_soon, may_text, offer_emergency_choice, on_opt_out,
+    paused_by_homeowner, receive_answer, receive_text, record_terms_acceptance, release_emergency,
+    safe_hold, sole_cancel, terms_acceptances,
 };
 pub use crate::service::{MessageCall, MessageReading, read_message};
 pub use crate::service::{

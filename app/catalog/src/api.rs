@@ -23,7 +23,7 @@ pub use crate::models::{Catalog, CatalogError, Category, JobType};
 pub use crate::photo_asks::photo_asks;
 pub use crate::question_bank::{AskIf, Question, QuestionBank, QuestionSet};
 pub use crate::restricted_words::{RESTRICTED_WORDS, restricted_match, same_phrase};
-pub use crate::service::trades_opened;
+pub use crate::service::{category_names, trades_opened};
 
 /// Parses the catalog file compiled into the build and stores it (LIC-001). Run it at start-up and
 /// after the file changes; it is safe to run again and never changes an existing category's switch,

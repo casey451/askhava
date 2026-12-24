@@ -10,6 +10,7 @@
 //! ([`run_words_purge`]) and with "Delete my data" for each of her jobs and help requests
 //! ([`delete_job_words`], PRIV-011, D-4765).
 
+use std::collections::HashMap;
 use std::fmt;
 
 use jiff::{SignedDuration, Timestamp};
@@ -79,28 +80,34 @@ pub async fn keep_problem_words(
     Ok(added.rows_affected() == 1)
 }
 
-/// JOB-016, PRIV-006: the kept words of inbox row `inbox` (the subject of the PROBLEM alert), for
-/// Casey's owner session only; `None` when none are kept (never kept, or already deleted).
+/// JOB-016, PRIV-006, OPS-036, D-7660: the kept words of each of `inboxes` (the subjects of PROBLEM
+/// alerts, or a help thread's messages), by inbox row, read in one statement for Casey's owner
+/// session only; a row with none kept (never kept, or already deleted) is absent.
 ///
 /// # Errors
 /// [`VaultError::Database`].
 pub async fn problem_words(
     db: &mut PgConnection,
     _owner: &OwnerSessionProof,
-    inbox: Uuid,
-) -> Result<Option<ProblemWords>, VaultError> {
-    let row = sqlx::query!(
-        "SELECT job_id, words, safety FROM privacy.message_body WHERE inbox_id = $1",
-        inbox
+    inboxes: &[Uuid],
+) -> Result<HashMap<Uuid, ProblemWords>, VaultError> {
+    let rows = sqlx::query!(
+        "SELECT inbox_id, job_id, words, safety FROM privacy.message_body \
+         WHERE inbox_id = ANY($1)",
+        inboxes
     )
-    .fetch_optional(db)
+    .fetch_all(db)
     .await
     .map_err(|_| VaultError::Database)?;
-    Ok(row.map(|r| ProblemWords {
-        job: r.job_id,
-        words: r.words,
-        safety: r.safety,
-    }))
+    let kept = rows.into_iter().map(|r| {
+        let words = ProblemWords {
+            job: r.job_id,
+            words: r.words,
+            safety: r.safety,
+        };
+        (r.inbox_id, words)
+    });
+    Ok(kept.collect())
 }
 
 /// TXT-020: deletes every kept word row made more than 30 days before `now`; the count deleted.

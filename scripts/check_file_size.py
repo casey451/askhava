@@ -37,7 +37,6 @@ CEILINGS: dict[str, int] = {
     "app/intake/src/job_texts.rs": 1150,
     "app/intake/src/matching.rs": 900,
     "app/intake/src/models.rs": 1200,
-    "app/intake/src/order.rs": 850,
     "app/intake/src/replies.rs": 900,
     "app/intake/src/routing.rs": 850,
     "app/intake/src/rules.rs": 1050,

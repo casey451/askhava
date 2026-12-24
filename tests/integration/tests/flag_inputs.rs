@@ -1,5 +1,5 @@
 //! TD-OPS-08's day-3 NO-or-OTHER input (T523; OPS-031, D-3881, D-4037, D-4053) on a real
-//! database: `jobs::api::connected_answers` counts the planted connections of a month and, of
+//! database: `jobs::api::connected_by_window` counts the planted connections of a month and, of
 //! them, only the `day3_no` and `day3_other` rows of that connection (never a later one's); 31 of
 //! 100 is over 30%, 30 of 100 is not; an applied check-in answer writes one `jobs.check_in_answer`
 //! row and a repeat none; a texted email-contact day-3 NO, through `intake::api::receive_reply`,
@@ -16,7 +16,7 @@ use laftly_intake::api::{JobStart, Opened, Reply, TextIn, begin_job, receive_rep
 use laftly_jobs::api::rules::{CheckIn, Contact};
 use laftly_jobs::api::{
     Answer, CHECK_IN_ANSWER, ConnectedAnswers, Inbound, JobStatus, answer_check_in,
-    connected_answers, move_to,
+    connected_by_window, move_to,
 };
 use laftly_ops::api::Actor;
 use laftly_picks::api::{ContactChoice, record_contact_choice};
@@ -86,7 +86,8 @@ async fn read(
     jobs: &[Uuid],
     window: (Timestamp, Timestamp),
 ) -> ConnectedAnswers {
-    connected_answers(db, jobs, window).await.expect("read")
+    let read = connected_by_window(db, &[jobs], &[window]).await;
+    read.expect("read").remove(0).remove(0)
 }
 
 /// TD-OPS-08 (OPS-031, D-4037): of one row of each day-3 and day-14 answer, only `day3_no` and

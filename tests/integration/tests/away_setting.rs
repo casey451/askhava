@@ -20,6 +20,7 @@ use laftly_businesses::api::{
     create, review_links,
 };
 use laftly_core::api::{WorkerId, claim};
+use laftly_integration::one_connection;
 use laftly_jobs::api::{BACKSTOP_KIND, schedule_backstop};
 use laftly_messaging::api::{
     BODY_SCAN_KIND, HelpSettings, InboundText, ProviderKeyword, Relation, reply_to_help,
@@ -275,16 +276,16 @@ async fn biz_052_a_link_on_another_domain_is_refused(pool: PgPool) {
         ),
         (YELP, "", ReviewSite::Google),
     ] {
-        let tried = save_home_links(&mut db, &Opens, &boss, (Some(google), Some(yelp))).await;
+        let tried = save_home_links(&pool, &Opens, &boss, (Some(google), Some(yelp))).await;
         let refused = LinksChangeError::Refused(LinkRefusal::WrongSite(site));
         assert_eq!(tried.expect_err("refused"), refused, "{google} {yelp}");
     }
     let stored = review_links(&mut db, business).await.expect("links");
     assert_eq!((stored.google(), stored.yelp()), (None, None));
     let staff = principal(&mut db, cards).await;
-    let tried = save_home_links(&mut db, &Opens, &staff, (Some(GOOGLE), None)).await;
+    let tried = save_home_links(&pool, &Opens, &staff, (Some(GOOGLE), None)).await;
     assert_eq!(tried.expect_err("not the owner"), LinksChangeError::Role);
-    save_home_links(&mut db, &Opens, &boss, (Some(GOOGLE), Some(YELP)))
+    save_home_links(&pool, &Opens, &boss, (Some(GOOGLE), Some(YELP)))
         .await
         .expect("saved");
     let stored = review_links(&mut db, business).await.expect("links");
@@ -295,6 +296,33 @@ async fn biz_052_a_link_on_another_domain_is_refused(pool: PgPool) {
         ..HomeExtras::default()
     });
     assert!(page.starts_with("<!") && page.contains("Error: ") && page.contains(refusal.reason()));
+}
+
+/// An opener that needs the database itself: every link opens only while the pool can still answer.
+struct Asks(PgPool);
+
+impl LinkOpener for Asks {
+    async fn opens(&self, _site: ReviewSite, _url: &str) -> bool {
+        sqlx::query("SELECT 1").execute(&self.0).await.is_ok()
+    }
+}
+
+/// BIZ-052, SEC-041, L-0284 (D-7660): no database connection is held while the two links are
+/// opened on the outside: on a pool of one connection, another read still runs meanwhile.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l0284_the_link_checks_hold_no_connection(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let business = create(&mut db, false, at(0)).await.expect("business");
+    let member = add_owner(&mut db, business, Uuid::from_u128(0xe1), at(0)).await;
+    let member = member.expect("owner");
+    let boss = principal(&mut db, Acting { business, member }).await;
+    let one = one_connection(&pool).await;
+    let links = (Some(GOOGLE), Some(YELP));
+    save_home_links(&one, &Asks(one.clone()), &boss, links)
+        .await
+        .expect("both opened and stored");
+    let stored = review_links(&mut db, business).await.expect("links");
+    assert_eq!((stored.google(), stored.yelp()), links);
 }
 
 /// A statement of one $199 fee disputed (the dispute line carries Stripe's fee), and, when `won`,
