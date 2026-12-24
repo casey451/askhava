@@ -160,6 +160,20 @@ fn l3009_a_disguised_off_platform_phrase_is_refused() {
     assert_eq!(crate::api::check_note(plain), Ok(()));
 }
 
+/// BIZ-022, PICK-052, L-2678: the About us line refuses every contact phrase a quote's note does,
+/// so the two lists cannot drift apart. The cash phrases are the note's own rule.
+#[test]
+fn l2678_about_us_refuses_every_contact_phrase_of_a_note() {
+    use laftly_businesses::api::{AboutUsRefusal, screen_about_us};
+    let paying = ["cash", "venmo", "zelle", "off the app"];
+    let phrases = crate::api::OFF_PLATFORM.into_iter();
+    for phrase in phrases.filter(|p| !paying.iter().any(|w| p.contains(w))) {
+        let line = format!("Good work, {phrase} today");
+        let got = screen_about_us(&line, false);
+        assert_eq!(got, Err(AboutUsRefusal::Contact), "{line}");
+    }
+}
+
 /// PICK-007, D-3022, L-2989, L-2991: each start of a long number list is read only as far as 11
 /// digits, and the answers stay: the list passes, and a phone number at its end still bounces.
 #[test]
