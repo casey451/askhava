@@ -25,18 +25,19 @@ for i in range(3): card(i,f'film/cut/c{i}.png',False)
 card(2,'film/cut/sel.png',True)
 for i in (0,1):  # once one is picked, the other two step back
     q=Image.open(f'film/cut/c{i}.png'); q.putalpha(q.getchannel('A').point(lambda a:int(a*.5))); q.save(f'film/cut/d{i}.png')
-def say(t,p,x=790,y=520,h=108,fs=52,c='#235A47'):
-    im=Image.new('RGBA',(W,H),(0,0,0,0)); f=F(fs); w=int(ImageDraw.Draw(im).textlength(t,font=f))+76
-    s=Image.new('RGBA',(W,H),(0,0,0,0)); ImageDraw.Draw(s).rounded_rectangle((x,y+10,x+w,y+h+10),34,fill=(5,12,9,130)); im.alpha_composite(s.filter(ImageFilter.GaussianBlur(16)))
-    d=ImageDraw.Draw(im); d.rounded_rectangle((x,y,x+w,y+h),34,fill=c); d.polygon([(x+30,y+h-6),(x+84,y+h-6),(x+14,y+h+34)],fill=c); d.text((x+38,y+h/2),t,font=f,fill='#FBF8F1',anchor='lm'); im.save(p)
-say('The garage door won’t go up.','film/cut/say.png')
-for i in range(3): say('The garage door won’t go up.',f'film/cut/nag{i}.png',1226,70+i*134,92,42,'#59615D')
-def chip(t,p,x,y):   # what the phone says back
-    im=Image.new('RGBA',(W,H),(0,0,0,0)); f=F(44); w=int(ImageDraw.Draw(im).textlength(t,font=f))+132; h=92
-    s=Image.new('RGBA',(W,H),(0,0,0,0)); ImageDraw.Draw(s).rounded_rectangle((x,y+10,x+w,y+h+10),46,fill=(5,12,9,130)); im.alpha_composite(s.filter(ImageFilter.GaussianBlur(16)))
-    d=ImageDraw.Draw(im); d.rounded_rectangle((x,y,x+w,y+h),46,fill='#59615D')
-    im.alpha_composite(Image.open('film/cut/phone.png').convert('RGBA').resize((54,54),Image.LANCZOS),(x+30,y+19)); d.text((x+96,y+h/2),t,font=f,fill='#FBF8F1',anchor='lm'); im.save(p)
-for i,t in enumerate(['No answer.','Voicemail.','Maybe next week.']): chip(t,f'film/cut/chip{i}.png',960,130+i*126)
+GREEN='#237A4B'
+def bubble(p,t=None,lit=None,x=800,y=500,h=112,fs=52):   # the text he sends: typing dots, then the words; tail at the phone
+    K=3; im=Image.new('RGBA',(W*K,H*K),(0,0,0,0)); f=F(fs*K); d=ImageDraw.Draw(im); T=t.split('|') if t else []; w=max(d.textlength(a,font=f) for a in T)/K+84 if t else 172
+    if t: h=176; y-=64
+    B=lambda *a:[v*K for v in a]
+    d.rounded_rectangle(B(x,y,x+w,y+h),50*K,fill=GREEN)
+    q=[(x-24,y+h),(x-8,y+h-3),(x+3,y+h-14),(x+7,y+h-32),(x+6,y+h-62),(x+60,y+h-50),(x+60,y+h)]; d.polygon([(a*K,b*K) for a,b in q],fill=GREEN)
+    for i,a in enumerate(T): d.text(((x+42)*K,(y+h/2-32+i*64)*K),a,font=f,fill='#FFFFFF',anchor='lm')
+    if not t:
+        for i in range(3): cx=x+46+i*40; cy=y+h/2-(6 if i==lit else 0); d.ellipse(B(cx-13,cy-13,cx+13,cy+13),fill='#FFFFFF' if i==lit else '#9CC4AE')
+    im.resize((W,H),Image.LANCZOS).save(p)
+bubble('film/cut/say.png','The garage door|won’t go up.')
+for i in range(3): bubble(f'film/cut/dot{i}.png',lit=i)
 parts=[]
 for k,s in enumerate(SHOTS):
     out=f'film/cut/{k:02d}.mp4'; L=s['len']; inp=['-ss',str(s['in']),'-t',str(L-s.get('hold',0)),'-i',f"film/clips/{s['clip']}.mp4"]
@@ -48,9 +49,11 @@ for k,s in enumerate(SHOTS):
         for i,st in enumerate(s['cards']): add(f'film/cut/c{i}.png',st,s['pick'] if i<2 else None,40)
         for i in (0,1): add(f'film/cut/d{i}.png',s['pick'])
         add('film/cut/sel.png',s['pick'])
-    for i,st in enumerate(s.get('chip',[])): add(f'film/cut/chip{i}.png',st,3.65,24)
-    for i,st in enumerate(s.get('nag',[])): add(f'film/cut/nag{i}.png',st,3.6,24)
-    if s.get('say'): add('film/cut/say.png',s['say'][0],s['say'][1],30)
+    if s.get('say'):
+        a,b,c=s['say']
+        for i in range(3):
+            inp+=['-loop','1','-t',str(L),'-i',f'film/cut/dot{i}.png']; vf+=f";[{cur}][{n}:v]overlay=0:0:enable='gte(t,{a})*lt(t,{b})*eq(mod(floor((t-{a})/0.2),3),{i})'[v{n}]"; cur=f'v{n}'; n+=1
+        inp+=['-loop','1','-t',str(L),'-i','film/cut/say.png']; vf+=f";[{n}:v]format=rgba,fade=out:st={c-.3}:d=0.3:alpha=1[p{n}];[{cur}][p{n}]overlay=0:'10*pow(max(0,1-(t-{b})/0.25),3)':enable='gte(t,{b})'[v{n}]"; cur=f'v{n}'; n+=1
     if s.get('cap'): caption(s['cap'],f'film/cut/cap{k}.png'); add(f'film/cut/cap{k}.png',s.get('capin',.25),None if s.get('capkeep') else L-.35)
     for m,(t_,a_,b_) in enumerate(s.get('caps',[])): caption(t_,f'film/cut/cap{k}_{m}.png'); add(f'film/cut/cap{k}_{m}.png',a_,b_-.3)
     if s.get('logo'): add('film/cut/logo.png',s['logo'],None,16); add('film/cut/slogan.png',s['logo']+.7,None,10)

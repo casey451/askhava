@@ -178,15 +178,17 @@ html:not(.js) .fm-ctl{display:none}
 .fq:nth-child(3)::before{content:"";position:absolute;z-index:1;top:-10px;right:-6px;width:24px;height:24px;border-radius:50%;background:var(--c) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 12.5l3.4 3.4L17 9'/%3E%3C/svg%3E") center/100%;opacity:0;transform:scale(.4);transition:opacity .15s,transform .3s var(--ease)}
 .picked .fq:nth-child(3)::before{opacity:1;transform:none}
 /* the message going to Laftly from the phone in the picture */
-.fm-say{position:absolute;right:12px;top:42%;max-width:52%;text-wrap:balance;pointer-events:none;margin:0;padding:9px 13px;border-radius:16px 16px 16px 4px;background:#235A47;color:#FBF8F1;font:600 clamp(1rem,4.2vw,1.2rem)/1.2 var(--dm);box-shadow:0 12px 24px -8px rgba(5,12,9,.7);opacity:0;transform:translateY(16px) scale(.92);transform-origin:0 100%;transition:opacity .25s,transform .4s var(--ease)}
-.fm-nag{position:absolute;right:10px;top:max(9%,60px);display:grid;gap:8px;justify-items:end;pointer-events:none}
-.fm-nag p{margin:0;padding:8px 12px;border-radius:14px 14px 14px 4px;background:#59615D;color:#fff;font:600 clamp(.9rem,3.9vw,1.05rem)/1.2 var(--dm);box-shadow:0 10px 20px -8px rgba(5,12,9,.7);opacity:0;transform:translateY(12px) scale(.94);transform-origin:0 100%;transition:opacity .2s,transform .3s var(--ease)}
-.fm-nag .on{opacity:1;transform:none}
-.fm-chip p{display:flex;align-items:center;gap:8px;border-radius:22px}.fm-chip svg{width:1.05em;height:1.05em;flex:none;fill:currentColor}
-.fm-chip{justify-items:end;right:10px}.fm-nag p{white-space:nowrap;font-size:min(1.05rem,4.1vw)}
+/* the one thing on top of the picture: the text being typed and sent, its tail at the phone */
+.fm-txt{position:absolute;left:47%;right:10px;bottom:43%;display:grid;align-items:end;justify-items:start;pointer-events:none;--b:#237A4B}
+.fm-txt p{grid-area:1/1;position:relative;margin:0;padding:.55em .85em;border-radius:1.15em;background:var(--b);color:#fff;font:600 clamp(1rem,4.2vw,1.2rem)/1.25 var(--dm);box-sizing:border-box;max-width:9.8em;text-wrap:balance;opacity:0;transform:scale(.7);transform-origin:0 100%;transition:opacity .15s,transform .3s var(--ease)}
+.fm-txt p::before{content:"";position:absolute;left:-.42em;bottom:0;width:1.1em;height:1.05em;background:var(--b);clip-path:path("M0 17C6 17 9 13 8 2L18 6V17Z");z-index:-1}
+.fm-txt p{isolation:isolate}.fm-typ{display:flex;gap:.32em;align-items:center;min-height:2.35em}
+.fm-typ i{width:.5em;height:.5em;border-radius:50%;background:#fff;opacity:.45}.typing .fm-typ i{animation:fmdot .9s infinite}.fm-typ i:nth-child(2){animation-delay:.15s!important}.fm-typ i:nth-child(3){animation-delay:.3s!important}
+@media(max-width:359px){.fm-txt{left:45%;right:4px}.fm-txt p{font-size:.95rem}}
+@keyframes fmdot{0%,60%,100%{opacity:.45;transform:none}30%{opacity:1;transform:translateY(-.18em)}}
+.typing .fm-typ,.said-it .fm-say{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){.typing .fm-typ i{animation:none}}
 .ask-area{color:var(--soft);font-size:.9375rem;margin-top:10px}
-.fm-rep{top:10px;right:60px;gap:6px}
-.said-it .fm-say{opacity:1;transform:none}
 /* the ending: the name, the slogan, and the ZIP box under them */
 .fm-side{display:contents}
 .fm-end{grid-area:1/1;align-self:start;z-index:1;padding:clamp(10px,3.4vw,30px) 20px 0;text-align:center;pointer-events:none;opacity:0;transform:translateY(12px)}
@@ -210,8 +212,7 @@ html:not(.js) .fm-end{opacity:1;transform:none}
   .fq{padding:1.3vw 1.2vw 1.3vw 1.9vw;border-radius:16px;background:linear-gradient(90deg,var(--c) 8px,#FBF8F1 8px)}
   .fq::after{border-radius:19px}
   .fq:nth-child(3)::before{width:2.4vw;height:2.4vw}
-  .fm-nag,.fm-chip{right:auto;left:49%;top:12%;gap:.9vw;justify-items:start}.fm-nag p{font-size:clamp(1.05rem,1.9vw,2.4rem)}.fm-rep{left:65%;top:5%}.fm-nag p{font-size:clamp(1.05rem,1.9vw,2.4rem);padding:.9vw 1.4vw;border-radius:20px 20px 20px 6px}
-  .fm-say{right:auto;left:41%;top:47%;max-width:none;padding:1.1vw 1.6vw;font-size:clamp(1.15rem,2.2vw,2.8rem);border-radius:22px 22px 22px 6px}
+  .fm-txt{left:40.5%;right:auto;bottom:43%}.fm-txt p{font-size:clamp(1.15rem,2vw,2.6rem)}
   .fq b{font-size:clamp(1.5rem,2.7vw,3.4rem)}
   .fm-end{justify-self:end;width:34%;padding:9vw 4.5% 0 0;text-align:left}
   .fm-word{width:100%;margin:0}
@@ -303,8 +304,7 @@ html:not(.js) .fm-end{opacity:1;transform:none}
   .hero .fq{padding:9px 10px 9px 16px}.hero .fq b{font-size:1.25rem}
   .hero .fm-cap{font-size:1.25rem!important}
   .hero .fq:nth-child(3)::before{width:22px;height:22px;right:-4px}
-  .hero .fm-nag{left:auto;right:10px;top:58px;gap:6px;justify-items:end}.hero .fm-rep{top:10px;right:60px}.hero .fm-nag p{font-size:.9rem;padding:6px 10px}
-  .hero .fm-say{left:auto;right:12px;top:20%;max-width:60%;font-size:1rem;padding:8px 12px}
+  .hero .fm-txt p{font-size:1rem}
   .hero .fm-end{display:none}
   .hero .fm-low{position:absolute;inset:0;padding:0 16px 14px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-end;pointer-events:none}
   .hero .fm-cap,.hero:not(.ctl) .fm-cap{transform:none;padding:0;text-align:left}

@@ -3,11 +3,6 @@
   "clip": "n1k",
   "in": 0.4,
   "len": 4.0,
-  "chip": [
-   0.8,
-   1.8,
-   2.7
-  ],
   "caps": [
    [
     "Something breaks. You call around.",
@@ -21,11 +16,6 @@
   "clip": "f01",
   "in": 0,
   "len": 4.0,
-  "nag": [
-   1.0,
-   1.8,
-   2.6
-  ],
   "caps": [
    [
     "You explain it again. And again.",
@@ -55,7 +45,8 @@
   "vol": 0.45,
   "fi": 0.4,
   "say": [
-   0.95,
+   0.6,
+   1.5,
    3.75
   ],
   "caps": [
