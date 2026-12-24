@@ -14,16 +14,17 @@
 //!
 //! Under the lock it reads the previous quote update (`messaging::api::last_quote_text`, text or
 //! update email, sent or still queued, never a failed, dropped or bounced one) and the count it
-//! told, read from that row's subject IDs (a `first_quote` told 1); a row with none falls back to
+//! went by, read from that row's subject IDs (every confirmed quote then, withdrawn ones too, D-7644; a
+//! `first_quote` is 1); a row with none falls back to
 //! the latest `intake.intake_answer` row of her request with question ID `quote_told.<job simple>`
 //! (codes only, one row per job and count, written only when the update was newly stored). A
 //! `First` whose `update.first_quote` email bounced or was dropped sends the first-quote text now
 //! through `job_texts`' gates (held in quiet hours) instead of [`first_held`]. `quotes::api::notice_for` then
 //! answers: `Held { until }` queues the same event again at `until`, keyed on the job and that
 //! instant (`core.task.dedupe_key` is unique for all time, so `quotes`' own key is never reused);
-//! `Update { quoted }` renders `quotes::api::update_text` with her `/q/` link (a token issued in
-//! the transaction, SEC-037) and queues one outbox row keyed on template, contact, job and count
-//! (the count as the second subject ID, `Uuid::from_u128`); `Nothing` and `First` send nothing (the
+//! `Update` renders `quotes::api::update_text` with the shown count and her `/q/` link (a token issued in
+//! the transaction, SEC-037) and queues one outbox row keyed on template, contact, job and the
+//! confirmed count (as the second subject ID, `Uuid::from_u128`); `Nothing` and `First` send nothing (the
 //! first-quote text is `jobs.homeowner_text`'s). The count is read at send time, so several events
 //! released at one instant send one text with the latest count and the rest find nothing new.
 //!
@@ -42,8 +43,8 @@ use laftly_messaging::api::{
     untold_first_quote_email,
 };
 use laftly_quotes::api::{
-    COUNT_UPDATE_KIND, Counts, Notice, Reader, Sent, notice_for, sent_count, shown_quotes,
-    update_text,
+    COUNT_UPDATE_KIND, Counts, Notice, QuotesIn, Reader, Sent, notice_for, sent_count,
+    shown_quotes, update_text,
 };
 use serde_json::json;
 use sqlx::types::Uuid;
@@ -142,7 +143,7 @@ pub async fn quote_update_step(
         .map_err(|_| IntakeError::Job)?;
     let step = match notice {
         Notice::Held { until } => hold(&mut tx, job, until, false).await?,
-        Notice::Update { quoted } => update(&mut tx, keys, (&her, job), quoted, (now, way)).await?,
+        Notice::Update(quotes) => update(&mut tx, keys, (&her, job), quotes, (now, way)).await?,
         Notice::First if untold_first(&mut tx, &her, job).await? => {
             drop(tx);
             return first_now(db, keys, (&her, job), (now, retry)).await;
@@ -223,8 +224,8 @@ async fn previous(
         return Ok(None);
     };
     let conversation = her.conversation;
-    let quoted = match last.quoted {
-        Some(quoted) => quoted.max(1),
+    let confirmed = match last.quoted {
+        Some(counted) => counted.max(1),
         None if last.template_id == UPDATE_TEMPLATE => {
             models::latest_answer(tx, conversation, &told_question(job))
                 .await?
@@ -236,7 +237,7 @@ async fn previous(
     };
     Ok(Some(Sent {
         at: last.at,
-        quoted,
+        confirmed,
     }))
 }
 
@@ -247,11 +248,11 @@ async fn update(
     tx: &mut PgConnection,
     keys: &JobTextKeys,
     (her, job): (&JobHomeowner, Uuid),
-    quoted: u32,
+    quotes: QuotesIn,
     (now, way): (Timestamp, Way),
 ) -> Result<QuoteUpdateStep, IntakeError> {
     let Way::Text(opens) = way else {
-        return send(tx, keys, (her, job), quoted, (now, By::Email)).await;
+        return send(tx, keys, (her, job), quotes, (now, By::Email)).await;
     };
     let emergency = current(&mut *tx, job)
         .await
@@ -260,10 +261,10 @@ async fn update(
     match (emergency, opens) {
         (true, _) => {
             let by = By::Text(Some(Exemption::EmergencyJob));
-            send(tx, keys, (her, job), quoted, (now, by)).await
+            send(tx, keys, (her, job), quotes, (now, by)).await
         }
         (false, Some(until)) => hold(tx, job, until, false).await,
-        (false, None) => send(tx, keys, (her, job), quoted, (now, By::Text(None))).await,
+        (false, None) => send(tx, keys, (her, job), quotes, (now, By::Text(None))).await,
     }
 }
 
@@ -322,19 +323,19 @@ async fn hold(
 }
 
 /// TXT-017, TXT-018, TXT-032, SEC-037, D-5640: renders "You now have <k> quotes" in her language
-/// with her `/q/` link and stores it `by` text (keyed on template, contact, job and count) or
-/// by her update email alone, with the told row for `quoted` only when this call stored it; a row
+/// with her `/q/` link and stores it `by` text (keyed on template, contact, job and the
+/// confirmed count, D-7644) or by her update email alone, with the told row for that count only when this call stored it; a row
 /// already stored gives [`QuoteUpdateStep::Nothing`] and no email stored
 /// [`JobTextSkip::NoUpdateEmail`] (its transaction rolls back). `Queued`'s ID is then the email's.
 async fn send(
     tx: &mut PgConnection,
     keys: &JobTextKeys,
     (her, job): (&JobHomeowner, Uuid),
-    quoted: u32,
+    quotes: QuotesIn,
     (now, by): (Timestamp, By),
 ) -> Result<QuoteUpdateStep, IntakeError> {
-    let body = body(tx, keys, (her, job), quoted, now).await?;
-    let subject = [job, Uuid::from_u128(u128::from(quoted))];
+    let body = body(tx, keys, (her, job), quotes.shown, now).await?;
+    let subject = [job, Uuid::from_u128(u128::from(quotes.confirmed))];
     let new = NewText {
         template_id: UPDATE_TEMPLATE,
         subject: &subject,
@@ -358,7 +359,7 @@ async fn send(
     if !created {
         return Ok(QuoteUpdateStep::Nothing);
     }
-    let told = quoted.to_string();
+    let told = quotes.confirmed.to_string();
     models::insert_plain(tx, her.conversation, (&told_question(job), &told), now).await?;
     Ok(QuoteUpdateStep::Queued(Queued {
         outbox_id,

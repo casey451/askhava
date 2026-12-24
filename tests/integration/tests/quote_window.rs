@@ -332,3 +332,45 @@ async fn l2971_an_end_later_in_the_same_second_is_still_scheduled(mut db: Db) {
     assert_eq!(queued.len(), 2);
     assert_eq!(queued[1]["at"], later.to_string());
 }
+
+/// TD-JOB-03 (PICK-001, TXT-042, JOB-025, L-2974): a quote sent just inside the last window and
+/// still being stored when the window ends is counted: the check waits for it, closes nothing and
+/// tells her of both quotes.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l2974_a_quote_still_being_stored_at_the_end_is_counted(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let id = job_at(&mut db, &[JobStatus::Open], at("02T21:00:00")).await;
+    let a = card(&mut db, id, 1, at("03T08:00:00")).await;
+    let b = card(&mut db, id, 2, at("03T08:00:00")).await;
+    let saved = submit_quote(&mut db, (id, a), &quote(false), at("03T09:00:00")).await;
+    assert_eq!(saved, Ok(Submitted::Saved));
+    sqlx::query("UPDATE quotes.quote SET withdrawn_at = now() WHERE job_id = $1")
+        .bind(id)
+        .execute(&mut *db)
+        .await
+        .expect("a's quote is withdrawn");
+    let mut storing = pool.begin().await.expect("storing");
+    let last = at("04T07:59:59.999");
+    let late = submit_quote(&mut storing, (id, b), &quote(false), last).await;
+    assert_eq!(late, Ok(Submitted::Saved));
+    let task = Claimed {
+        id: 2974,
+        kind: WINDOWS_KIND.to_owned(),
+        payload: serde_json::json!({"job": id, "at": at("04T08:00:00").to_string()}),
+        attempts: 1,
+    };
+    let check = tokio::spawn(run_windows_end(pool.clone(), task));
+    let waited = laftly_integration::wait_for_lock_waiters(&pool, 1).await;
+    storing.commit().await.expect("stored");
+    assert_eq!(check.await.expect("check"), Ok(()));
+    assert!(waited, "the check waits for the quote");
+    let status = current(&mut db, id).await.expect("status").status;
+    assert_eq!(status.code(), "quotes_ready", "not closed as none left");
+    let told = tasks(&mut db, "jobs.homeowner_text", id).await;
+    let end = told.iter().find(|t| t["template"] == "all_quotes_in");
+    assert_eq!(
+        end.expect("the all-quotes-in text")["values"]["quoted"],
+        2,
+        "{told:?}"
+    );
+}

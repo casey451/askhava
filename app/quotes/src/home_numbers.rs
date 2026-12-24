@@ -33,7 +33,8 @@ pub struct HomeNumbers {
 }
 
 /// WEB-028, D-466, D-468: the home page's numbers, or `None` while fewer than `min_jobs` jobs have
-/// had a card sent. Two statements at most, however many jobs exist (D-4098).
+/// had a card sent. Two statements at most, however many jobs exist (D-4098), and
+/// the database counts: one row comes back, with the job IDs only at the threshold (L-2982).
 ///
 /// # Errors
 ///
@@ -42,47 +43,37 @@ pub async fn home_numbers(
     db: &mut PgConnection,
     min_jobs: u32,
 ) -> Result<Option<HomeNumbers>, QuotesError> {
-    let rows = sqlx::query!(
+    let r = sqlx::query!(
         r#"WITH c AS (SELECT job_id, min(sent_at) AS first_card, max(sent_at) AS last_card
                         FROM quotes.job_card GROUP BY job_id),
                 q AS (SELECT job_id, count(*) AS n, min(received_at) AS first_quote
                         FROM quotes.quote WHERE confirmed GROUP BY job_id)
-           SELECT c.job_id AS "job!", c.first_card AS "first_card!",
-                  c.last_card AS "last_card!", coalesce(q.n, 0) AS "quotes!",
-                  q.first_quote AS "first_quote"
-             FROM c LEFT JOIN q ON q.job_id = c.job_id ORDER BY c.first_card, c.job_id"#
+           SELECT count(*) AS "requests!", min(c.first_card) AS "from", max(c.last_card) AS "to",
+                  coalesce(sum(q.n), 0)::bigint AS "quotes!",
+                  (percentile_cont(0.5) WITHIN GROUP (ORDER BY
+                     (extract(epoch FROM q.first_quote - c.first_card) * 1000000)::float8)
+                   * 1000)::bigint AS median_ns,
+                  CASE WHEN count(*) >= $1 THEN array_agg(c.job_id) END AS jobs
+             FROM c LEFT JOIN q ON q.job_id = c.job_id"#,
+        i64::from(min_jobs)
     )
-    .fetch_all(&mut *db)
+    .fetch_one(&mut *db)
     .await
     .map_err(|_| QuotesError::Database)?;
-    let requests = u32::try_from(rows.len()).unwrap_or(u32::MAX);
-    if requests == 0 || requests < min_jobs {
+    let requests = u32::try_from(r.requests).unwrap_or(u32::MAX);
+    let (Some(jobs), Some(from), Some(to)) = (r.jobs, r.from, r.to) else {
         return Ok(None);
-    }
-    let jobs: Vec<_> = rows.iter().map(|r| r.job).collect();
+    };
     let trades = laftly_jobs::api::categories_of(db, &jobs)
         .await
         .map_err(|_| QuotesError::Job)?;
-    let waits = rows.iter().filter_map(|r| {
-        let quote = r.first_quote.as_ref()?.to_jiff();
-        Some(quote.duration_since(r.first_card.to_jiff()))
-    });
-    let quotes: i64 = rows.iter().map(|r| r.quotes).sum();
     Ok(Some(HomeNumbers {
         requests,
-        median_first_quote: median_wait(waits.collect()),
-        quotes_per_request_tenths: u32::try_from(quotes.saturating_mul(10) / i64::from(requests))
+        median_first_quote: r.median_ns.map(SignedDuration::from_nanos),
+        quotes_per_request_tenths: u32::try_from(r.quotes.saturating_mul(10) / r.requests)
             .unwrap_or(u32::MAX),
-        cards_from: rows
-            .iter()
-            .map(|r| r.first_card.to_jiff())
-            .min()
-            .unwrap_or_default(),
-        cards_to: rows
-            .iter()
-            .map(|r| r.last_card.to_jiff())
-            .max()
-            .unwrap_or_default(),
+        cards_from: from.to_jiff(),
+        cards_to: to.to_jiff(),
         trades: u32::try_from(trades.len()).unwrap_or(u32::MAX),
     }))
 }
