@@ -21,6 +21,14 @@ repository's ci.yml on C has the job of that exact name completed with `success`
 one such job exists; and `git diff --no-renames C HEAD` touches neither the rule nor `EXTRA`. Anything else,
 including any git, HTTP, timeout, JSON or paging doubt, is unproven and the flag stays true.
 
+A second, narrower mode serves the required check `Ally` (D-7647), in the `changes` step of a11y.yml only:
+`python3 -I scripts/ci_proven.py --job Ally --identical-tree .github/workflows/a11y.yml`. It reads no rule and no
+`EXTRA`, because the trees must be the same: proven only when HEAD has exactly two parents, HEAD^2 is on
+origin/main's first-parent line, HEAD^{tree} equals HEAD^1^{tree}, and every push run of that workflow on HEAD^1 has
+the job of that exact name completed with `success` in every attempt, at least one such run existing. HEAD^1 is the
+only candidate (no train tips), and it proves nothing outside a push run of that workflow itself (GITHUB_EVENT_NAME,
+and GITHUB_WORKFLOW_REF, which names the caller under workflow_call), on main or on a `claude/train/` ref.
+
 Prints exactly one line, `proven=<40-hex sha>` or `unproven: <why>`, and always exits 0. Standard library only;
 the token (GH_TOKEN) is sent in a header and never printed.
 """
@@ -36,6 +44,7 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from typing import Any
 
 WORKFLOW = ".github/workflows/ci.yml"
@@ -150,41 +159,49 @@ def listed(data: dict[str, Any], key: str) -> list[dict[str, Any]]:
     return items
 
 
-def ours(run: dict[str, Any], workflow_id: Any, repo: str) -> bool:
-    """A push run of this repository's ci.yml (by id or exact path), from this repository."""
-    return ((run.get("workflow_id") == workflow_id or run.get("path") == WORKFLOW) and run.get("event") == "push"
+def ours(run: dict[str, Any], workflow_id: Any, repo: str, workflow: str = WORKFLOW) -> bool:
+    """A push run of this repository's `workflow` (by id or exact path), from this repository."""
+    return ((run.get("workflow_id") == workflow_id or run.get("path") == workflow) and run.get("event") == "push"
             and (run.get("repository") or {}).get("full_name") == repo
             and (run.get("head_repository") or {}).get("full_name") == repo)
 
 
-def green_jobs(api: str, repo: str, token: str, run: dict[str, Any], job: str) -> int:
-    """How many jobs named `job` the run has over every attempt; Unproven unless each one succeeded."""
+def green_jobs(api: str, repo: str, token: str, run: dict[str, Any], job: str, workflow: str = WORKFLOW,
+               each_attempt: bool = False) -> int:
+    """How many jobs named `job` the run has over every attempt; Unproven unless each one succeeded and, with
+    `each_attempt` (D-7647), unless each of the run's attempts has one."""
     if run.get("status") != "completed":
-        raise Unproven(f"a ci.yml run on C is {run.get('status')}")
+        raise Unproven(f"a {os.path.basename(workflow)} run on C is {run.get('status')}")
     jobs = listed(get(f"{api}/repos/{repo}/actions/runs/{run.get('id')}/jobs?filter=all&per_page={PER_PAGE}",
                       token), "jobs")
     named = [j for j in jobs if j.get("name") == job]
     for item in named:
         if item.get("status") != "completed" or item.get("conclusion") != "success":
             raise Unproven(f"{job} on C is {item.get('status')}/{item.get('conclusion')}")
+    attempts = run.get("run_attempt")
+    if each_attempt and (not isinstance(attempts, int) or attempts < 1
+                         or {j.get("run_attempt") for j in named} != set(range(1, attempts + 1))):
+        raise Unproven(f"an attempt of a {os.path.basename(workflow)} run on C has no {job} job")
     return len(named)
 
 
-def proven_on(api: str, repo: str, token: str, sha: str, job: str) -> None:
-    """Unproven unless every ci.yml push run on `sha` has `job` green and at least one such job exists."""
-    workflow_id = get(f"{api}/repos/{repo}/actions/workflows/ci.yml", token).get("id")
+def proven_on(api: str, repo: str, token: str, sha: str, job: str, workflow: str = WORKFLOW,
+              each_attempt: bool = False) -> None:
+    """Unproven unless every push run of `workflow` on `sha` has `job` green and at least one such job exists."""
+    name = os.path.basename(workflow)
+    workflow_id = get(f"{api}/repos/{repo}/actions/workflows/{name}", token).get("id")
     if not isinstance(workflow_id, int):
         raise Unproven("malformed JSON")
     runs = listed(get(f"{api}/repos/{repo}/actions/runs?head_sha={sha}&per_page={PER_PAGE}", token),
                   "workflow_runs")
     count = 0
     for run in runs:
-        if ours(run, workflow_id, repo):
+        if ours(run, workflow_id, repo, workflow):
             if run.get("head_sha") != sha:
                 raise Unproven("a run answered for another commit")
-            count += green_jobs(api, repo, token, run, job)
+            count += green_jobs(api, repo, token, run, job, workflow, each_attempt)
     if count == 0:
-        raise Unproven(f"no {job} job in a ci.yml push run on C")
+        raise Unproven(f"no {job} job in a {name} push run on C")
 
 
 def git_env(env: dict[str, str]) -> dict[str, str]:
@@ -260,10 +277,28 @@ def judge(job: str, flag: str, script: str, env: dict[str, str]) -> str:
     raise Unproven("; ".join(reasons))
 
 
-def decide(job: str, flag: str, script: str, env: dict[str, str]) -> str:
+def judge_tree(job: str, workflow: str, env: dict[str, str]) -> str:
+    """HEAD^1 when HEAD is an update merge with the very same tree and `workflow` passed on it (D-7647)."""
+    repo, ref = env.get("GITHUB_REPOSITORY"), env.get("GITHUB_REF_NAME", "")
+    if not repo or not env.get("GH_TOKEN"):
+        raise Unproven("GITHUB_REPOSITORY or GH_TOKEN is not set")
+    if env.get("GITHUB_EVENT_NAME") != "push" or not env.get("GITHUB_WORKFLOW_REF", "").startswith(f"{repo}/{workflow}@"):
+        raise Unproven(f"not a push run of {os.path.basename(workflow)} itself")
+    if ref in ("", "main") or ref.startswith("claude/train/"):
+        raise Unproven("main, a claude/train/ ref or an unnamed ref proves nothing")
+    parent, head = candidate()
+    trees = [git("rev-parse", "--verify", f"{sha}^{{tree}}").decode().strip() for sha in (parent, head)]
+    if not SHA.match(trees[0]) or trees[0] != trees[1]:
+        raise Unproven("HEAD's tree is not HEAD^1's")
+    proven_on(env.get("GITHUB_API_URL", "https://api.github.com"), repo, env["GH_TOKEN"], parent, job, workflow,
+              each_attempt=True)
+    return parent
+
+
+def answer(prove: Callable[[], str]) -> str:
     """The one line this script prints."""
     try:
-        sha = judge(job, flag, script, env)
+        sha = prove()
     except Unproven as why:
         return f"unproven: {why}"
     except Exception as err:  # noqa: BLE001  # reason: any surprise must leave the flag true, never fail the step
@@ -271,17 +306,34 @@ def decide(job: str, flag: str, script: str, env: dict[str, str]) -> str:
     return f"proven={sha}"
 
 
+def decide(job: str, flag: str, script: str, env: dict[str, str]) -> str:
+    """The line for a flag of ci.yml."""
+    return answer(lambda: judge(job, flag, script, env))
+
+
+def decide_tree(job: str, workflow: str, env: dict[str, str]) -> str:
+    """The line for a whole job of `workflow` on an identical tree (D-7647)."""
+    return answer(lambda: judge_tree(job, workflow, env))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--job", required=True, help="the job's exact name, e.g. Checks")
-    parser.add_argument("--flag", required=True, help="the flag the step's rule sets: rust, npm or run")
-    parser.add_argument("--step-script", required=True, help='the step\'s own script file ("$0")')
+    parser.add_argument("--flag", help="the flag the step's rule sets: rust, npm or run")
+    parser.add_argument("--step-script", help='the step\'s own script file ("$0")')
+    parser.add_argument("--identical-tree", metavar="WORKFLOW", help="instead of --flag and --step-script (D-7647)")
     try:
         args = parser.parse_args(argv)
+        given = [args.flag is not None, args.step_script is not None]
+        if any(given) if args.identical_tree is not None else not all(given):
+            parser.error("give --flag and --step-script, or --identical-tree alone")
     except SystemExit:
         print("unproven: bad arguments")
         return 0
-    print(decide(args.job, args.flag, args.step_script, dict(os.environ)))
+    if args.identical_tree is not None:
+        print(decide_tree(args.job, args.identical_tree, dict(os.environ)))
+    else:
+        print(decide(args.job, args.flag, args.step_script, dict(os.environ)))
     return 0
 
 

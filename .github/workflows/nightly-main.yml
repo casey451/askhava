@@ -17,6 +17,10 @@ jobs:
     uses: ./.github/workflows/twin.yml
   a11y:
     uses: ./.github/workflows/a11y.yml
+    # a11y.yml asks for actions: read (its identical-tree pass, D-7647), so the call must grant it, as ci's does.
+    permissions:
+      contents: read
+      actions: read
   named-mutants:
     # Every entry of tests/mutation/mutants.toml, applied in place; any survivor fails the night and so
     # makes main red (BUILD_BRIEF.md:472, docs/test-design.md section 4, D-481).
