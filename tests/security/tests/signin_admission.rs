@@ -8,22 +8,25 @@
 //! connection is held while Verify hangs. Every address, number, ID and code is fake.
 
 use std::collections::BTreeMap;
+use std::net::IpAddr;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
 use axum::Router;
 use axum::body::{Body, to_bytes};
-use axum::http::{Request, header};
+use axum::http::{Request, StatusCode, header};
 use axum::routing::get;
 use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
 use laftly_businesses::api::{Acting, Roles, add_member, add_owner, create};
-use laftly_core::api::{ManualClock, brand};
+use laftly_core::api::{Clock, ManualClock, brand};
+use laftly_intake::api::Admission;
 use laftly_portals::api::{
-    CODE_TRIES, CodeAddress, CodeFuture, CodeTo, DeviceCodes, LINKS_PER_LIFE, PortalsError,
-    SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn, SignInAddress, SignInMail, signin_form, signin_open,
-    signin_post, signin_request,
+    CODE_SENDS_PER_NUMBER, CODE_TRIES, CodeAddress, CodeFuture, CodeTo, DeviceCodes,
+    LINKS_PER_LIFE, PortalsError, SIGNIN_CODE_SENDS_PER_MEMBER, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE,
+    SignIn, SignInAddress, SignInMail, admit_code_send, signin_form, signin_open, signin_post,
+    signin_request,
 };
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::postgres::PgPoolOptions;
@@ -37,6 +40,9 @@ const HOST: &str = "laftly.test";
 const CODE: &str = "246810";
 const WRONG: &str = "&code=111111";
 const RIGHT: &str = "&code=246810";
+/// The line a press past a code-send limit gets (D-7640).
+const TOO_MANY: &str =
+    "You've asked for too many codes. Try again in an hour, or tomorrow if you see this again.";
 
 /// What the fake Verify does with the next send or check.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -226,6 +232,18 @@ async fn call(
     cookie: String,
     form: String,
 ) -> (Vec<String>, String) {
+    let (_, cookies, body) = answer(app, method, uri, cookie, form).await;
+    (cookies, body)
+}
+
+/// One request; the response's status, cookies and body.
+async fn answer(
+    app: Router,
+    method: &str,
+    uri: &str,
+    cookie: String,
+    form: String,
+) -> (StatusCode, Vec<String>, String) {
     let request = Request::builder()
         .method(method)
         .uri(uri)
@@ -237,12 +255,13 @@ async fn call(
         .body(Body::from(form))
         .expect("request");
     let response = app.oneshot(request).await.expect("response");
+    let status = response.status();
     let cookies = response.headers().get_all(header::SET_COOKIE).iter();
     let cookies = cookies
         .map(|c| c.to_str().expect("ascii").to_owned())
         .collect();
     let body = to_bytes(response.into_body(), 1 << 20).await.expect("body");
-    (cookies, String::from_utf8_lossy(&body).into_owned())
+    (status, cookies, String::from_utf8_lossy(&body).into_owned())
 }
 
 /// One browser: its cookies and its form's CSRF token, ready for many posts at once.
@@ -739,6 +758,119 @@ async fn td_sec_38_hanging_verify_leaves_the_pool_free(pool: PgPool) {
     assert!(page.contains("Sign in"), "another request is served");
     assert_eq!(idle_in_transaction(&pool).await, 0);
     hung.abort_all();
+}
+
+/// TD-SEC-38, SEC-014, D-7640, L-0387: with a Verify that keeps failing, presses on any of a
+/// member's links reach it 5 times a day at most, also once it answers again. Those presses fill
+/// the address's 10 an hour too; the next hour another member there gets a code.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_sec_38_failed_sends_stop_at_the_daily_limit(pool: PgPool) {
+    let w = world(&pool, 4).await;
+    let most = usize::try_from(SIGNIN_CODE_SENDS_PER_MEMBER.max).expect("a limit");
+    w.fake.set(Mode::Fail, Mode::Answer);
+    let mut phone = Browser::default();
+    for _ in 0..2 {
+        let link = link_for(&w, "owner@x.example").await;
+        for _ in 0..most {
+            let failed = phone.press(&w.app, &link, &link, "").await;
+            assert!(!failed.contains("one-time-code"));
+        }
+    }
+    assert_eq!(w.fake.sends.load(Ordering::SeqCst), most);
+    w.fake.set(Mode::Answer, Mode::Answer);
+    let link = link_for(&w, "owner@x.example").await;
+    let refused = phone.press(&w.app, &link, &link, "").await;
+    assert!(!refused.contains("one-time-code"), "no code, no code field");
+    assert!(refused.contains(TOO_MANY));
+    let form = format!("csrf={}", phone.csrf);
+    let (status, _, page) = answer(w.app.clone(), "POST", &link, phone.line(), form).await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+    assert!(page.contains(TOO_MANY) && page.contains(&format!("action=\"{link}\"")));
+    assert_eq!(w.fake.sends.load(Ordering::SeqCst), most);
+    let link = link_for(&w, "crew@x.example").await;
+    let same_hour = phone.press(&w.app, &link, &link, "").await;
+    assert!(
+        same_hour.contains(TOO_MANY),
+        "11 due sends from one address this hour"
+    );
+    w.clock.advance(SignedDuration::from_hours(1));
+    let link = link_for(&w, "crew@x.example").await;
+    let sent = phone.press(&w.app, &link, &link, "").await;
+    assert!(sent.contains("one-time-code"));
+    assert_eq!(w.fake.sends.load(Ordering::SeqCst), most + 1);
+}
+
+/// TD-SEC-38, SEC-014, D-7640: only a send that is due counts. Presses on a link whose code went
+/// use nothing up, and a member at the day's limit still signs in with the code they hold and on
+/// the browser that is then remembered.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_sec_38_the_send_limit_never_blocks_a_working_code(pool: PgPool) {
+    let w = world(&pool, 4).await;
+    let most = usize::try_from(SIGNIN_CODE_SENDS_PER_MEMBER.max).expect("a limit");
+    let held = link_for(&w, "owner@x.example").await;
+    let mut phone = Browser::default();
+    for _ in 0..12 {
+        let page = phone.press(&w.app, &held, &held, "").await;
+        assert!(page.contains("one-time-code"));
+    }
+    assert_eq!(w.fake.sends.load(Ordering::SeqCst), 1);
+    w.fake.set(Mode::Fail, Mode::Answer);
+    let other = link_for(&w, "owner@x.example").await;
+    for _ in 0..=most {
+        phone.press(&w.app, &other, &other, "").await;
+    }
+    assert_eq!(w.fake.sends.load(Ordering::SeqCst), most, "one, then four");
+    let again = phone.press(&w.app, &held, &held, "").await;
+    assert!(again.contains("one-time-code"), "the code field stays");
+    let done = phone.press(&w.app, &held, &held, RIGHT).await;
+    assert!(done.contains("You're signed in"));
+    let known = link_for(&w, "owner@x.example").await;
+    let done = phone.press(&w.app, &known, &known, "").await;
+    assert!(done.contains("You're signed in"), "a known browser");
+}
+
+/// TD-SEC-38, SEC-014, PICK-055, D-7640: a member's failed sign-in sends use up none of the 5 a day
+/// that Confirm and step-up share, so a paid Confirm still gets its code, nor do those use up
+/// sign-in's.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_sec_38_sign_in_sends_never_block_confirm_or_step_up(pool: PgPool) {
+    let w = world(&pool, 4).await;
+    w.fake.set(Mode::Fail, Mode::Answer);
+    let link = link_for(&w, "owner@x.example").await;
+    let mut phone = Browser::default();
+    for _ in 0..SIGNIN_CODE_SENDS_PER_MEMBER.max {
+        phone.press(&w.app, &link, &link, "").await;
+    }
+    let shared = "SELECT COALESCE(SUM(hits), 0)::bigint FROM core.rate_limit \
+                  WHERE bucket LIKE 'portals.code\\_sends\\_per\\_number:%'";
+    let elsewhere = IpAddr::from([198, 51, 100, 7]);
+    let send = async || {
+        let who = (elsewhere, Some(w.owner));
+        let sent = admit_code_send(&pool, who, (w.clock.now(), 500)).await;
+        sent.expect("counted")
+    };
+    assert_eq!(
+        send().await,
+        Admission::Admitted,
+        "a Confirm code still goes"
+    );
+    assert_eq!(
+        count(&pool, shared).await,
+        1,
+        "sign-in counted nothing there"
+    );
+    for _ in 1..CODE_SENDS_PER_NUMBER.max {
+        assert_eq!(send().await, Admission::Admitted);
+    }
+    assert_eq!(send().await, Admission::Refused(CODE_SENDS_PER_NUMBER));
+    w.clock.advance(SignedDuration::from_hours(24));
+    for _ in 0..=CODE_SENDS_PER_NUMBER.max {
+        send().await;
+    }
+    w.fake.set(Mode::Answer, Mode::Answer);
+    let link = link_for(&w, "owner@x.example").await;
+    let page = phone.press(&w.app, &link, &link, "").await;
+    assert!(page.contains("one-time-code"), "nor do they block sign-in");
 }
 
 /// Every link emailed so far.

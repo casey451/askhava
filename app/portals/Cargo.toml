@@ -43,6 +43,8 @@ webauthn-rs = { workspace = true, features = ["danger-allow-state-serialisation"
 
 [dev-dependencies]
 proptest = { workspace = true }
+# The paused clock for the sign-in reply's timing tests (SEC-004, D-7640).
+tokio = { workspace = true, features = ["test-util"] }
 tower = { workspace = true }
 
 [lints]
