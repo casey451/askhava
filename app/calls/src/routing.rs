@@ -481,6 +481,29 @@ async fn business_party(
     })
 }
 
+/// Line `line` when it is open on `number`: one row, however many lines the number carries
+/// (CALL-002, L-2401).
+pub(crate) async fn open_line_on(
+    db: &mut PgConnection,
+    number: &str,
+    line: Uuid,
+) -> Result<Option<RoutedLine>, CallsError> {
+    let row = sqlx::query!(
+        "SELECT id, homeowner_id, business_id FROM calls.number_pool \
+         WHERE id = $1 AND pool_number = $2 AND closed_at IS NULL",
+        line,
+        number
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(|_| CallsError::Database)?;
+    Ok(row.map(|r| RoutedLine {
+        line: r.id,
+        homeowner: r.homeowner_id,
+        business: r.business_id,
+    }))
+}
+
 /// The open lines on `number`, in assignment order, each with its stored PIN (`None` for a line
 /// assigned before T262's migration, which no PIN reaches).
 pub(crate) async fn lines_on(

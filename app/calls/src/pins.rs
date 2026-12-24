@@ -54,7 +54,7 @@ use crate::handlers::{DIALED_STATUS_PATH, dial_twiml};
 use crate::models::{self, CallsError, TryKey};
 use crate::routing::{
     Attestation, CallTurn, IncomingCall, JobPin, Party, READBACK_AFTER, RoutedLine, Step,
-    TRIES_PER_CALL, TRIES_PER_DAY, lines_on, party_of, pin_alert, route_rule,
+    TRIES_PER_CALL, TRIES_PER_DAY, lines_on, open_line_on, party_of, pin_alert, route_rule,
 };
 
 /// How many PINs one assignment draws before it gives up (CALL-003, D-1755).
@@ -202,8 +202,10 @@ pub async fn dialed_line(
     pool_number: &str,
     dialed: &SecretString,
 ) -> Result<Option<Uuid>, CallsError> {
-    let Party::Homeowner(her) = party_of(db, vault, dialed).await? else {
-        return Ok(None);
+    let her = match find_by_phone(db, vault, dialed.expose_secret()).await {
+        Ok(Some(her)) => her,
+        Ok(None) | Err(VaultError::BadPhone) => return Ok(None),
+        Err(_) => return Err(CallsError::Database),
     };
     let lines = lines_on(db, pool_number).await?;
     let mut hers = lines.iter().filter(|(l, _)| l.homeowner == her);
@@ -451,11 +453,8 @@ async fn still_bound(
     (business, number): (Uuid, &str),
     line: Uuid,
 ) -> Result<Option<RoutedLine>, CallsError> {
-    let lines = lines_on(db, number).await?;
-    Ok(lines
-        .into_iter()
-        .map(|(l, _)| l)
-        .find(|l| l.line == line && l.business == business))
+    let open = open_line_on(db, number, line).await?;
+    Ok(open.filter(|l| l.business == business))
 }
 
 /// The read-back of the bound `line` (a new turn or Twilio's resend of it): its homeowner's first
