@@ -427,7 +427,7 @@ async fn td_call_23_a_wrong_pin_hang_up_queues_and_stores_nothing(db: PgPool) {
 }
 
 /// TD-CALL-23 (CALL-011): the business's linked phone is dialed on its one line without a PIN and
-/// the homeowner's own call is answered without one (D-2093); neither queues a notice nor stores a
+/// the homeowner's own call is answered without one (D-7659); neither queues a notice nor stores a
 /// pending link, while a blocked call after them does.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_23_a_homeowner_or_linked_business_phone_stores_nothing(db: PgPool) {
