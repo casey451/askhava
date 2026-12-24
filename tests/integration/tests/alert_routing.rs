@@ -28,13 +28,13 @@ use laftly_core::api::{
 };
 use laftly_messaging::api::{
     ALERT_PUSH_KIND, CALL_BACK_ALERT, EmailLimits, HOURLY_CHECKS_KIND, OWNER_ALERT_CALL_KIND,
-    WEBHOOKS_SILENT_ALERT, check_email_use, ensure_alert_push, ensure_hourly_checks,
+    WEBHOOKS_SILENT_ALERT, alert_lines, check_email_use, ensure_alert_push, ensure_hourly_checks,
     schedule_alert_push, schedule_hourly_checks,
 };
 use laftly_ops::api::{
-    EMAIL_LIMIT_ALERT, FAILED_TEXT_CALL_BACK_ALERT, HEALTH_ALERT, LEDGER_ALERT, VENDOR_ALERT,
-    VOLUME_HIGH_ALERT, acknowledge_cleared, add_push_item, alerts_to_push, away_until,
-    daytime_push_due, mark_push_item_done, push_slot, record_daytime_push, record_push,
+    EMAIL_LIMIT_ALERT, FAILED_TEXT_CALL_BACK_ALERT, HEALTH_ALERT, LEDGER_ALERT, PushAlert,
+    VENDOR_ALERT, VOLUME_HIGH_ALERT, acknowledge_cleared, add_push_item, alerts_to_push,
+    away_until, daytime_push_due, mark_push_item_done, push_slot, record_daytime_push, record_push,
     set_away_until, vendor_quiet,
 };
 use laftly_payments::api::{ReconcileStripe, StripeCharge, reconcile};
@@ -716,6 +716,31 @@ async fn td_ops_13_email_use_pushes_once_a_day_with_the_upgrade_wording(pool: Pg
     assert_eq!(alert, 1, "below High, so never safe mode");
 }
 
+/// L-2060 (OPS-004): an email-limit alert pushed after the count fell back below both alert levels
+/// says so and names no share; one pushed while it is over names the share counted.
+#[test]
+fn a_late_email_limit_alert_names_no_made_up_share() {
+    let alert = PushAlert {
+        id: Uuid::from_u128(0x2060),
+        kind: EMAIL_LIMIT_ALERT.to_owned(),
+        severity: "normal".to_owned(),
+        subject_id: None,
+    };
+    let (_, late) = alert_lines(&alert, None);
+    let late = late.join("\n");
+    assert!(!late.contains('%'), "{late}");
+    assert!(
+        late.contains("email use passed its alert level earlier and is below it now."),
+        "{late}"
+    );
+    let (_, over) = alert_lines(&alert, Some(82));
+    let over = over.join("\n");
+    assert!(
+        over.contains("email use is at 82% of the plan limit."),
+        "{over}"
+    );
+}
+
 /// L-2067: a fake provider that cannot respond until an independent query gets the
 /// worker's sole connection. Both kinds of push must release it after the claim.
 async fn probing_provider(pool: PgPool, calls: Arc<AtomicUsize>) -> String {
@@ -777,6 +802,81 @@ async fn alert_and_daytime_send_release_the_only_connection(pool: PgPool) {
     .expect("sent once");
     assert_eq!(sent, 2);
     one.close().await;
+}
+
+/// L-2061: a provider that takes 25 seconds of the worker's clock for each email and notes how many
+/// owner calls were already queued when the email reached it.
+async fn slow_provider(
+    pool: PgPool,
+    clock: Arc<ManualClock>,
+    calls: Arc<Mutex<Vec<i64>>>,
+) -> String {
+    type Shared = (PgPool, Arc<ManualClock>, Arc<Mutex<Vec<i64>>>);
+    async fn reply(State((db, clock, calls)): State<Shared>) -> String {
+        let queued: i64 = sqlx::query_scalar("SELECT count(*) FROM core.task WHERE kind = $1")
+            .bind(OWNER_ALERT_CALL_KIND)
+            .fetch_one(&db)
+            .await
+            .expect("calls");
+        clock.advance(SignedDuration::from_secs(25));
+        let mut calls = calls.lock().unwrap_or_else(PoisonError::into_inner);
+        calls.push(queued);
+        format!("{{\"id\":\"re_fake_slow_{}\"}}", calls.len())
+    }
+    let app = Router::new()
+        .route("/resend/emails", post(reply))
+        .with_state((pool, clock, calls));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind");
+    let address = listener.local_addr().expect("address");
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    format!("http://{address}/resend")
+}
+
+/// L-2061 (OPS-029, OPS-032, OPS-035, D-3880): with a slow provider and four older alerts, the
+/// critical alert's call is queued before the first email goes; the run stops its alert emails after
+/// a minute, so the daytime push still goes in it, and the next run emails the rest.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_slow_provider_holds_back_no_call_and_no_daytime_push(pool: PgPool) {
+    // The critical alert came after 9:00, so the daytime push does not list it.
+    let clock = Arc::new(ManualClock::new(at(NEXT_MORNING) + MIN * 2));
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    let base = slow_provider(pool.clone(), clock.clone(), calls.clone()).await;
+    let registry = registry(clock.clone(), &base, "slow");
+    for n in 0..4 {
+        let raised = at(NIGHT) + MIN * n;
+        plant(&pool, "messaging.number_suspended", "high", raised).await;
+    }
+    let raised = at(NEXT_MORNING) + MIN;
+    let safety = plant(&pool, "jobs.problem_report_safety", "critical", raised).await;
+    plant(&pool, CALL_BACK, "high", at(NIGHT)).await;
+    let mut conn = pool.acquire().await.expect("conn");
+    schedule_alert_push(&mut conn, clock.now() - MIN)
+        .await
+        .expect("seed");
+    let owner = WorkerId::new(&pool).await.expect("worker");
+    let push_row = "SELECT count(*) FROM ops.alert_push WHERE alert_id = $1";
+    // Three alert emails (at 0, 25 and 50 seconds) and the daytime push; then the other two.
+    for (emails, critical_pushed) in [(4, 0), (6, 1)] {
+        let due = claim(&pool, owner, clock.now(), MIN * 10, 50)
+            .await
+            .expect("claim");
+        for task in due.into_iter().filter(|t| t.kind == ALERT_PUSH_KIND) {
+            let run = registry.run(&pool, clock.as_ref(), owner, task, Lease::WORKER);
+            run.await.expect("run");
+        }
+        let queued = calls.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        assert_eq!(queued, vec![1; emails], "one call, before every email");
+        assert_eq!(count(&pool, push_row, safety).await, critical_pushed);
+    }
+    let slots: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM messaging.email_outbox WHERE template_id = 'owner_daytime_push'",
+    )
+    .fetch_one(&pool)
+    .await
+    .expect("daytime");
+    assert_eq!(slots, 1, "the 9:00 push went in the first run");
 }
 
 /// L-2068: run the watcher's check independently of the worker's claim.

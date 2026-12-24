@@ -714,6 +714,7 @@ async fn clear_reply(
 ) -> Result<Screened, IntakeError> {
     let msg = step.msg;
     if is_safe_reply(msg.inbound.words) && models::mark_safe(tx, id, msg.received_at).await? {
+        crate::safe_again::expire_asks(tx, id).await?;
         audit_action(tx, Actor::System, "intake.safe_reply", id).await?;
         return Ok(Screened::Safe);
     }

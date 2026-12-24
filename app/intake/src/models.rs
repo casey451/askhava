@@ -838,7 +838,8 @@ pub(crate) async fn request_jobs(
 /// Closes request `conversation` at `at` and drops its job links (INT-038); `false` if it was
 /// already closed. Its `intake.request_job` rows stay (D-4748). PRIV-008, D-7601: a request
 /// that opened no job also loses the words held for one under its own ID (`order_dispatch`); once
-/// a job opened, the hold is already its kept words, which stay with the job.
+/// a job opened, the hold is already its kept words, which stay with the job. A text that asks for
+/// SAFE and still waits to go is expired: nothing waits for SAFE any more (INT-025, D-7649).
 pub(crate) async fn close_request(
     db: &mut PgConnection,
     conversation: Uuid,
@@ -860,6 +861,7 @@ pub(crate) async fn close_request(
     .execute(&mut *db)
     .await
     .map_err(|_| IntakeError::Database)?;
+    crate::safe_again::expire_asks(db, conversation).await?;
     if request_jobs(db, conversation).await?.is_empty() {
         laftly_quotes::api::purge_job_text(db, conversation)
             .await

@@ -293,12 +293,13 @@ async fn strings(pool: &PgPool, sql: &'static str) -> Vec<String> {
     sqlx::query_scalar(sql).fetch_all(pool).await.expect(sql)
 }
 
-/// The bodies sent, turn by turn (one turn's share a time, so by words), of the texts after the ZIP question and consent.
+/// The bodies sent, turn by turn (one turn's share a time, so by words), of the texts after the ZIP question and consent;
+/// an expired one has none (D-7649).
 async fn sent(pool: &PgPool) -> Vec<String> {
     strings(
         pool,
         "SELECT body FROM messaging.outbox WHERE template_id NOT IN ('consent', 'zip_question', \
-         'two_jobs') ORDER BY created_at, body",
+         'two_jobs') AND status <> 'expired' ORDER BY created_at, body",
     )
     .await
 }
