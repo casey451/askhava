@@ -66,6 +66,8 @@ pub enum RevokeChannel {
     Carrier,
     /// A message typed in the web chat once its phone code is verified (CON-035, D-4292).
     WebChat,
+    /// Key 9 pressed on the one safety call (CALL-022, L-2437).
+    Voice,
 }
 
 impl RevokeChannel {
@@ -80,6 +82,7 @@ impl RevokeChannel {
             Self::Owner => "owner",
             Self::Carrier => "carrier",
             Self::WebChat => "web_chat",
+            Self::Voice => "voice",
         }
     }
 }

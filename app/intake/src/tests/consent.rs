@@ -162,6 +162,26 @@ fn td_txt_24_spanish_first_message_gets_english_while_spanish_is_off() {
     assert_eq!(wanted_language("my sink", Some(true)), Language::Es);
 }
 
+/// TD-TXT-24 (TXT-039, D-065), L-1877: a Spanish street name in an English message is not
+/// Spanish; the same words outside an address still are.
+#[test]
+fn l1877_a_spanish_street_name_does_not_make_the_message_spanish() {
+    for words in [
+        "leaking sink at 2140 El Dorado Ave near Del Sol Dr",
+        "my AC quit, 3300 Los Lagos, cross street is Del Rio Ln",
+        "Water heater, 1521 El Camino Del Rio",
+    ] {
+        assert_eq!(wanted_language(words, None), Language::En, "{words}");
+    }
+    for words in [
+        "el inodoro del pasillo no sirve",
+        "gotea el lavabo en 2140 El Dorado Ave",
+        "2140 El Dorado Ave, hola, necesito un plomero",
+    ] {
+        assert_eq!(wanted_language(words, None), Language::Es, "{words}");
+    }
+}
+
 /// TD-CON-11, TD-CON-14 (CON-027): after the consent text, "what?", "fine", "go ahead" and "de
 /// acuerdo" are intake replies with no text; "is this a real person?" gets the disclosure line
 /// then the next question; STOP and HELP are never answered with the consent text.

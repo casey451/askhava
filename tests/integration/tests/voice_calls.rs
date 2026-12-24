@@ -211,6 +211,17 @@ fn td_call_06_the_code_call_opens_with_laftly_llc_and_says_the_code_twice() {
     }
 }
 
+/// TD-CALL-09 (CALL-014), L-2429, L-2430: only a +1 number is said in the 3-3-4 groups, another
+/// country's ten digits one by one, and a number whose country code starts with 0 is refused.
+#[test]
+fn l2430_only_a_plus_one_callback_is_grouped() {
+    let (from, code) = (pool_number(), SecretString::from("123456".to_owned()));
+    let abroad = code_call_twiml(&from, "+3312345678", &code, "/again").expect("twiml");
+    let said = "dial 3, 3, 1, 2, 3, 4, 5, 6, 7, 8.";
+    assert!(abroad.expose_secret().contains(said));
+    assert!(code_call_twiml(&from, "+0285550100", &code, "/again").is_none());
+}
+
 /// TD-CALL-09 (CALL-014, BIZ-046): the code call only on her tap, never to a business.
 #[test]
 fn td_call_09_the_code_call_goes_only_on_her_tap_and_never_to_a_business() {
@@ -631,6 +642,8 @@ async fn td_call_09_one_safety_call_from_a_non_main_number_and_press_9_stops_cal
         safety_call_key(&mut db, &vault(), &call, "9", now).await,
         Ok(true)
     );
+    let channel = "SELECT count(*) FROM messaging.optout_event WHERE channel = $1";
+    assert_eq!(count(&mut db, channel, "voice").await, 1, "L-2437");
     let after = place_safety_call(&pool, &vault(), &dialer, &call, &ManualClock::new(now)).await;
     assert_eq!(after, Ok(SafetyOutcome::Refused(CallGate::OptedOut)));
     assert_eq!(voice.calls().len(), 1);
