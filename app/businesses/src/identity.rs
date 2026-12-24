@@ -341,26 +341,84 @@ pub async fn check_code(
     record: &RecordContacts,
     (code, now): (&str, Timestamp),
 ) -> Result<bool, SignupError> {
-    waiting(db, business).await?;
-    let state = models::signup_state(db, business).await?;
-    let Some(attempt) = take_try(db, business).await? else {
+    let Some(checking) = Checking::begin(db, business).await? else {
         return Ok(false);
     };
-    let right = match state.step.as_deref().and_then(Step::from_code) {
-        Some(Step::Text) => check(verify, record.texting_phone.as_ref(), code).await?,
-        Some(Step::Email) => check(verify, record.email.as_ref(), code).await?,
-        Some(Step::Letter) => {
-            let want = episode_letter_code(secret, business, attempt);
-            bool::from(want.as_bytes().ct_eq(code.as_bytes()))
-        }
-        None => false,
+    let right = checking.right((verify, secret), business, record, code);
+    Ok(right.await? && checking.taken(db, business, now).await?)
+}
+
+/// As [`check_code`], taking a connection from `pool` for the steps before the check and another
+/// for recording it, so none is held while Verify checks (D-2349; L-3184).
+///
+/// # Errors
+/// As [`check_code`]; a connection that cannot be taken is [`SignupError::Businesses`].
+pub async fn check_code_pooled(
+    pool: &PgPool,
+    keys: (&impl VerifyAdapter, &SecretString),
+    business: Uuid,
+    record: &RecordContacts,
+    (code, now): (&str, Timestamp),
+) -> Result<bool, SignupError> {
+    let take = || async { pool.acquire().await.map_err(|_| BusinessesError::Database) };
+    let Some(checking) = Checking::begin(&mut *take().await?, business).await? else {
+        return Ok(false);
     };
-    let checked = (attempt, state.step.as_deref());
-    if !right || !models::set_code_done(db, business, checked).await? {
+    if !checking.right(keys, business, record, code).await? {
         return Ok(false);
     }
-    settle(db, business, now).await?;
-    Ok(true)
+    checking.taken(&mut *take().await?, business, now).await
+}
+
+/// One identity code check: the episode it took a try of and the step reached when it began.
+struct Checking {
+    attempt: i32,
+    step: Option<String>,
+}
+
+impl Checking {
+    /// The steps before the check: the sign-up still waiting and a try taken; `None` with no try
+    /// left (D-1703).
+    async fn begin(db: &mut PgConnection, business: Uuid) -> Result<Option<Self>, SignupError> {
+        waiting(db, business).await?;
+        let step = models::signup_state(db, business).await?.step;
+        let attempt = take_try(db, business).await?;
+        Ok(attempt.map(|attempt| Self { attempt, step }))
+    }
+
+    /// Whether `code` is right for the step; no database call.
+    async fn right(
+        &self,
+        (verify, secret): (&impl VerifyAdapter, &SecretString),
+        business: Uuid,
+        record: &RecordContacts,
+        code: &str,
+    ) -> Result<bool, SignupError> {
+        match self.step.as_deref().and_then(Step::from_code) {
+            Some(Step::Text) => check(verify, record.texting_phone.as_ref(), code).await,
+            Some(Step::Email) => check(verify, record.email.as_ref(), code).await,
+            Some(Step::Letter) => {
+                let want = episode_letter_code(secret, business, self.attempt);
+                Ok(bool::from(want.as_bytes().ct_eq(code.as_bytes())))
+            }
+            None => Ok(false),
+        }
+    }
+
+    /// The code done and the status settled, while the episode and step are unchanged.
+    async fn taken(
+        &self,
+        db: &mut PgConnection,
+        business: Uuid,
+        now: Timestamp,
+    ) -> Result<bool, SignupError> {
+        let checked = (self.attempt, self.step.as_deref());
+        if !models::set_code_done(db, business, checked).await? {
+            return Ok(false);
+        }
+        settle(db, business, now).await?;
+        Ok(true)
+    }
 }
 
 /// D-1703, D-1756: takes one of the episode's [`IDENTITY_CODE_TRIES`] in one guarded `UPDATE`

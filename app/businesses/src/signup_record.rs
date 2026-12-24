@@ -17,8 +17,8 @@ use laftly_licensing::api::{
     read_own_record, read_own_record_pooled,
 };
 use secrecy::SecretString;
-use sqlx::PgConnection;
 use sqlx::types::Uuid;
+use sqlx::{PgConnection, PgPool};
 
 use crate::identity::{Flag, RecordContacts, Step, next_step};
 use crate::links::{BusinessNames, business_names};
@@ -109,10 +109,7 @@ pub async fn signup_record(
 ) -> Result<SignupRecord, BusinessesError> {
     let target = record_target(conn, business).await?;
     let Some(number) = target.number.as_deref() else {
-        return Ok(match target.list {
-            RecordList::Roc => SignupRecord::Unbound,
-            RecordList::City => SignupRecord::NoContact,
-        });
+        return Ok(target.no_number());
     };
     let read = read_own_record(conn, source, target.list, number)
         .await
@@ -122,6 +119,36 @@ pub async fn signup_record(
         RecordRead::NotFound => Ok(SignupRecord::NoContact),
         RecordRead::Unreadable => Ok(SignupRecord::Unreadable),
     }
+}
+
+/// L-3184: as [`signup_record`], with no checkout of `pool` held during the provider call. A
+/// sign-up whose names or number changed meanwhile is [`SignupRecord::Unreadable`]: nothing
+/// changes and the business tries again (LIC-008).
+///
+/// # Errors
+///
+/// As [`signup_record`]; a connection that cannot be taken is [`BusinessesError::Database`].
+pub async fn signup_record_pooled(
+    pool: &PgPool,
+    source: &impl LicenseRecords,
+    business: Uuid,
+) -> Result<SignupRecord, BusinessesError> {
+    let take = || async { pool.acquire().await.map_err(db) };
+    let target = record_target(&mut *take().await?, business).await?;
+    let Some(number) = target.number.as_deref() else {
+        return Ok(target.no_number());
+    };
+    let read = read_own_record_pooled(pool, source, target.list, number).await;
+    let record = match read.map_err(db)? {
+        RecordRead::Found(record) => record,
+        RecordRead::NotFound => return Ok(SignupRecord::NoContact),
+        RecordRead::Unreadable => return Ok(SignupRecord::Unreadable),
+    };
+    let mut conn = take().await?;
+    if target != record_target(&mut conn, business).await? {
+        return Ok(SignupRecord::Unreadable);
+    }
+    target.complete(&mut conn, &record).await
 }
 
 /// Only the stored binding may select a record. Keep the names and number in memory.
@@ -162,11 +189,19 @@ pub(crate) async fn record_target(
 }
 
 impl RecordTarget {
+    /// What a sign-up with no number to read under gives (BIZ-002, LIC-011).
+    const fn no_number(&self) -> SignupRecord {
+        match self.list {
+            RecordList::Roc => SignupRecord::Unbound,
+            RecordList::City => SignupRecord::NoContact,
+        }
+    }
+
     /// L-2865: no checkout during the provider call. A worker skips missing
     /// or unreadable records until the next list.
     pub(crate) async fn lookup(
         &self,
-        pool: &sqlx::PgPool,
+        pool: &PgPool,
         source: &impl LicenseRecords,
     ) -> Result<Option<OwnRecord>, BusinessesError> {
         let Some(number) = self.number.as_deref() else {

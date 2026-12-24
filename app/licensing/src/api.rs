@@ -81,7 +81,7 @@ pub use crate::handyman::{
 };
 pub use crate::holder::{
     HolderError, HolderInputs, HolderParts, holder_for, record_agency_license,
-    record_pest_attestation, record_typed_agency_number,
+    record_pest_attestation, record_typed_agency_number, same_typed_licenses,
 };
 pub use crate::imports::{
     CITY_HEADER, CityRow, ImportError, ParsedList, ROC_HEADER, RocRow, RocStatus,

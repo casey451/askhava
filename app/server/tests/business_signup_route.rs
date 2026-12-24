@@ -994,7 +994,18 @@ impl EmailAdapter for FakeMail {
 
 /// As [`app_coding`], the email code and the sign-in link emailed through `mail` (T461).
 fn app_mailing(pool: &PgPool, records: &Records, verify: &FakeVerify, mail: &FakeMail) -> Router {
-    let pairs = pairs(Some(&records.0.display().to_string()));
+    let base = format!("file://{}", records.0.display());
+    app_served(pool, &base, verify, mail)
+}
+
+/// The sign-up over `pool`, its records under `base`, its codes and emails through the fakes.
+fn app_served<V, E>(pool: &PgPool, base: &str, verify: &V, mail: &E) -> Router
+where
+    V: VerifyAdapter + Clone + Send + Sync + 'static,
+    E: EmailAdapter + Clone + Send + Sync + 'static,
+{
+    let mut pairs = pairs(None);
+    pairs.push(("LAFTLY_LICENSE_BASE_URL".to_owned(), base.to_owned()));
     let settings = Settings::from_pairs(pairs.clone()).expect("fake settings");
     let control = TestControl::from_settings(&settings, pairs.clone()).expect("test control");
     let secret = || SecretString::from(SECRET.to_owned());
@@ -1769,12 +1780,9 @@ async fn signup_checkout_failure_keeps_the_committed_binding(pool: PgPool) {
             .expect("owner"),
         [business]
     );
-    assert!(
-        business_names(&mut db, business)
-            .await
-            .expect("names")
-            .is_none()
-    );
+    let names = business_names(&mut db, business).await.expect("names");
+    let names = names.expect("L-3451: stored with the sign-up");
+    assert_eq!(names.business_name, "Example Plumbing Co");
     drop(db);
     let binding = cookies
         .iter()
@@ -1784,6 +1792,10 @@ async fn signup_checkout_failure_keeps_the_committed_binding(pool: PgPool) {
     let (status, cache, html) = press(&app(&pool), (&b, binding), CODE_SEND_ROUTE, &[]).await;
     assert_eq!((status, cache.as_str()), (StatusCode::OK, "no-store"));
     assert!(html.contains("Your sign-up is saved"));
+    assert!(
+        in_review(&pool, business).await,
+        "L-3451: the step records the match"
+    );
 }
 
 /// L-0229, BIZ-049: a stale town invalidates review and direct save. Keep
@@ -1951,4 +1963,314 @@ async fn a_failed_stripe_customer_is_logged_once_and_the_sign_up_goes_on(pool: P
     for value in [&business.to_string(), "owner@example.test", "ROC100001"] {
         assert!(!warned[0].contains(value));
     }
+}
+
+/// L-3464 (BIZ-040): one code send reads the sign-up mailbox once, so the code is opened for the
+/// mailbox it is mailed to.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn a_code_send_reads_the_sign_up_mailbox_once(pool: PgPool) {
+    store_lists(&pool).await;
+    let (records, verify, mail) = (Records::new(), FakeVerify::default(), FakeMail::default());
+    let app = app_mailing(&pool, &records, &verify, &mail);
+    let (b, binding, _) = signed(&app, &[], &[]).await;
+    let at = (&b, binding.as_str());
+    coded(&app, at).await;
+    let (status, ..) = press(&app, at, SERVICE_AREA_ROUTE, &AREA).await;
+    assert_eq!(status, StatusCode::OK);
+    // As in the Stripe warning test: a listener for every thread keeps the statement log on.
+    let _ = tracing::subscriber::set_global_default(Events::default());
+    let events = Events::default();
+    let guard = tracing::subscriber::set_default(events.clone());
+    let (status, ..) = press(&app, at, EMAIL_RESEND_ROUTE, &[]).await;
+    drop(guard);
+    assert_eq!((status, mail.sent().len()), (StatusCode::OK, 2));
+    let logged = events.0.lock().expect("events").clone();
+    let read = "SELECT mailbox_id FROM businesses.signup";
+    assert_eq!(logged.iter().filter(|l| l.contains(read)).count(), 1);
+}
+
+/// A pool of one connection that waits a second for it: a call made while the caller holds it
+/// fails (L-3442, L-3184).
+fn pool_of_one(pool: &PgPool) -> PgPool {
+    sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(1))
+        .connect_lazy_with(pool.connect_options().as_ref().clone())
+}
+
+/// An outside service that answers only while the route holds no connection of its pool of one.
+#[derive(Clone)]
+struct NeedsPool<T>(PgPool, T);
+
+impl<T> NeedsPool<T> {
+    async fn free(&self) -> Result<&T, AdapterError> {
+        let taken = self.0.acquire().await;
+        taken.map(|_| &self.1).map_err(|_| AdapterError::NotSent)
+    }
+}
+
+impl EmailAdapter for NeedsPool<FakeMail> {
+    async fn send_email(&self, k: &IdempotencyKey, e: &Email<'_>) -> Result<String, AdapterError> {
+        self.free().await?.send_email(k, e).await
+    }
+
+    async fn remove_suppression(&self, _: &IdempotencyKey, _: &str) -> Result<(), AdapterError> {
+        Ok(())
+    }
+}
+
+/// L-3442 (BIZ-040, D-2206): the first email code and a resend go out while the route holds no
+/// database connection.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn an_email_code_goes_out_with_no_connection_held(pool: PgPool) {
+    store_lists(&pool).await;
+    let (records, verify, mail) = (Records::new(), FakeVerify::default(), FakeMail::default());
+    let app = app_mailing(&pool, &records, &verify, &mail);
+    let (b, binding, _) = signed(&app, &[], &[]).await;
+    let at = (&b, binding.as_str());
+    coded(&app, at).await;
+    let one = pool_of_one(&pool);
+    let base = format!("file://{}", records.0.display());
+    let app = app_served(&one, &base, &verify, &NeedsPool(one.clone(), mail.clone()));
+    for (n, route) in [(1, SERVICE_AREA_ROUTE), (2, EMAIL_RESEND_ROUTE)] {
+        let fields: &[(&str, &str)] = if n == 1 { &AREA } else { &[] };
+        let (status, _, html) = press(&app, at, route, fields).await;
+        assert!(
+            status == StatusCode::OK && html.contains(EMAIL_SCREEN),
+            "{route}"
+        );
+        assert_eq!(mail.sent().len(), n, "{route}");
+    }
+}
+
+impl VerifyAdapter for NeedsPool<FakeVerify> {
+    async fn send_code(
+        &self,
+        key: &IdempotencyKey,
+        to: &str,
+        channel: CodeChannel,
+    ) -> Result<String, AdapterError> {
+        self.free().await?.send_code(key, to, channel).await
+    }
+
+    async fn check_code(&self, to: &str, code: &str) -> Result<bool, AdapterError> {
+        self.free().await?.check_code(to, code).await
+    }
+}
+
+/// The outside license records on 127.0.0.1, answering the plumber's record only while a
+/// connection of `one` is free, else the 500 that reads as unreadable (LIC-008); its base URL.
+async fn records_needing(one: &PgPool) -> String {
+    let source = NeedsPool(one.clone(), format!("{RECORD_HEADER}\n{FULL}\n"));
+    let answer = move || {
+        let source = source.clone();
+        async move {
+            let read = source.free().await.cloned();
+            read.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+        }
+    };
+    let app = Router::new().route("/record/roc/ROC100001", axum::routing::get(answer));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await;
+    let listener = listener.expect("listener");
+    let at = listener.local_addr().expect("address");
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    format!("http://{at}")
+}
+
+/// L-3184 (BIZ-002, LIC-008): the form, the same form again and every identity step read the
+/// outside record, and send and check the code, while the route holds no database connection.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn the_record_lookup_holds_no_connection(pool: PgPool) {
+    store_lists(&pool).await;
+    let one = pool_of_one(&pool);
+    let base = records_needing(&one).await;
+    let verify = NeedsPool(one.clone(), FakeVerify::default());
+    let app = app_served(&one, &base, &verify, &FakeMail::default());
+    let (b, binding, id) = signed(&app, &[], &[]).await;
+    let at = (&b, binding.as_str());
+    let cookie = format!("{}; {binding}", b.pre);
+    let fields = typed(&b, &[], &[]);
+    let again = post_to(&app, (SIGNUP_FORM_ROUTE, &cookie), &fields, "same-origin").await;
+    assert!(again.0 == StatusCode::OK && again.3.contains("(•••) •••-0142"));
+    coded(&app, at).await;
+    assert_eq!(progress(&pool, id).await, (Some(Step::Text), true));
+    let (b, binding, _) = signed(&app, &[], &[]).await;
+    let (status, _, html) = press(&app, (&b, &binding), NUMBER_OLD_ROUTE, &[]).await;
+    assert!(status == StatusCode::OK && html.contains("Your sign-up is saved"));
+}
+
+/// Mail whose provider, on the sign-in link, closes the route's pool: the business is active and
+/// every read after it fails (L-3446).
+#[derive(Clone)]
+struct ClosesPool(PgPool, FakeMail);
+
+impl EmailAdapter for ClosesPool {
+    async fn send_email(&self, k: &IdempotencyKey, e: &Email<'_>) -> Result<String, AdapterError> {
+        if e.text.contains("/b/sign-in/") {
+            self.0.close().await;
+        }
+        self.1.send_email(k, e).await
+    }
+
+    async fn remove_suppression(&self, _: &IdempotencyKey, _: &str) -> Result<(), AdapterError> {
+        Ok(())
+    }
+}
+
+/// L-3446 (BIZ-016, BIZ-031, BIZ-040, SEC-019): a right email code whose done screen could not be
+/// read shows it when the same browser posts the same code again, and clears the cookie; a wrong
+/// code, another step or a browser without the cookie still gets the 403, and no second sign-in
+/// link goes out.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn a_right_email_code_posted_again_reaches_the_done_screen(pool: PgPool) {
+    store_lists(&pool).await;
+    let (records, verify, mail) = (Records::new(), FakeVerify::default(), FakeMail::default());
+    let app = app_mailing(&pool, &records, &verify, &mail);
+    let (b, binding, id) = signed(&app, &[], &[]).await;
+    let at = (&b, binding.as_str());
+    coded(&app, at).await;
+    let (status, ..) = press(&app, at, SERVICE_AREA_ROUTE, &AREA).await;
+    assert_eq!(status, StatusCode::OK);
+    let code = code_in(&mail.sent()[0].1);
+    let one = pool_of_one(&pool);
+    let base = format!("file://{}", records.0.display());
+    let closing = app_served(&one, &base, &verify, &ClosesPool(one.clone(), mail.clone()));
+    let (status, ..) = email_post(&closing, at, &code).await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(status_of(&pool, id).await, "active");
+    let wrong = if code == "000000" { "000001" } else { "000000" };
+    for (at, code) in [(at, wrong), ((&b, ""), code.as_str())] {
+        let (status, ..) = email_post(&app, at, code).await;
+        assert_eq!(status, StatusCode::FORBIDDEN);
+    }
+    for route in [SERVICE_AREA_ROUTE, EMAIL_RESEND_ROUTE] {
+        let (status, ..) = press(&app, at, route, &[]).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{route}");
+    }
+    let (status, cookies, html) = email_post(&app, at, &code).await;
+    assert!(status == StatusCode::OK && html.contains("signed up</h1>"));
+    assert!(cookies.iter().any(|c| c.contains("Max-Age=0")), "cleared");
+    assert_eq!(mail.sent().len(), 2, "one code, one sign-in link");
+}
+
+/// L-3446 (BIZ-016, BIZ-020): the same for a flagged sign-up: its review screen again.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn a_right_email_code_posted_again_shows_the_review_screen(pool: PgPool) {
+    store_lists(&pool).await;
+    let (records, verify, mail) = (Records::new(), FakeVerify::default(), FakeMail::default());
+    let app = app_mailing(&pool, &records, &verify, &mail);
+    let named = [("business_name", "Fake Fixers")];
+    let (b, binding, _) = signed(&app, &named, &["business_name"]).await;
+    let at = (&b, binding.as_str());
+    coded(&app, at).await;
+    let (status, ..) = press(&app, at, SERVICE_AREA_ROUTE, &AREA).await;
+    assert_eq!(status, StatusCode::OK);
+    let code = code_in(&mail.sent()[0].1);
+    for _ in 0..2 {
+        let (status, _, html) = email_post(&app, at, &code).await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(html.contains("wait for a review by hand"));
+    }
+}
+
+/// L-3451 (BIZ-016, LIC-008, SEC-019): a sign-up whose record could not be read is finished by
+/// its own browser from any identity step: the step records the match, and the right codes make
+/// the business active.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn an_identity_step_records_the_match_the_form_could_not(pool: PgPool) {
+    store_lists(&pool).await;
+    let (records, verify, mail) = (Records::new(), FakeVerify::default(), FakeMail::default());
+    let app = app_mailing(&pool, &records, &verify, &mail);
+    let record = records.0.join("record").join("roc").join("ROC100001");
+    let good = std::fs::read(&record).expect("record");
+    std::fs::write(&record, "license_number\n").expect("bad record");
+    let b = browser(&app).await;
+    let (status, cookies, ..) = post(&app, &b, &typed(&b, &[], &[]), "same-origin").await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    std::fs::write(&record, good).expect("good record");
+    let line = cookies.iter().find(|c| c.starts_with(SIGNUP_COOKIE));
+    let binding = line.and_then(|l| l.split(';').next()).expect("binding");
+    let at = (&b, binding);
+    coded(&app, at).await;
+    let (status, ..) = press(&app, at, SERVICE_AREA_ROUTE, &AREA).await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, _, html) = email_post(&app, at, &code_in(&mail.sent()[0].1)).await;
+    assert!(status == StatusCode::OK && html.contains("signed up</h1>"));
+    let id = signed_up(&cookies).expect("bound");
+    assert_eq!(status_of(&pool, id).await, "active");
+}
+
+/// D-7642 (BIZ-040, SEC-004): the request that took the right email code ended before any sign-in
+/// link was made; the same code again sends the one link and shows the done screen, and a third
+/// post sends no other.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn a_right_email_code_posted_again_sends_the_link_never_made(pool: PgPool) {
+    store_lists(&pool).await;
+    let (records, verify, mail) = (Records::new(), FakeVerify::default(), FakeMail::default());
+    let app = app_mailing(&pool, &records, &verify, &mail);
+    let (b, binding, id) = signed(&app, &[], &[]).await;
+    let at = (&b, binding.as_str());
+    coded(&app, at).await;
+    let (status, ..) = press(&app, at, SERVICE_AREA_ROUTE, &AREA).await;
+    assert_eq!(status, StatusCode::OK);
+    let code = code_in(&mail.sent()[0].1);
+    let mailbox = mailboxes(&pool, "owner@example.test").await[0];
+    let mut db = pool.acquire().await.expect("db");
+    let key = SecretString::from(SECRET.to_owned());
+    let to = (id, mailbox);
+    let taken =
+        laftly_businesses::api::confirm_mailbox(&mut db, &key, to, &code, Timestamp::now()).await;
+    assert_eq!(taken, Ok(true));
+    drop(db);
+    assert_eq!(status_of(&pool, id).await, "active");
+    for _ in 0..2 {
+        let (status, _, html) = email_post(&app, at, &code).await;
+        assert!(status == StatusCode::OK && html.contains("signed up</h1>"));
+        let sent = mail.sent();
+        assert_eq!(sent.len(), 2, "one code, one sign-in link");
+        assert!(sent[1].1.contains("/b/sign-in/"));
+    }
+}
+
+/// D-7642 (BIZ-040, SEC-004, SEC-014): two presses of the taken code at once, both waiting on the
+/// member's link lock, send one sign-in link between them, and both show the done screen.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn two_presses_of_a_taken_code_send_one_link(pool: PgPool) {
+    store_lists(&pool).await;
+    let (records, verify, mail) = (Records::new(), FakeVerify::default(), FakeMail::default());
+    let app = app_mailing(&pool, &records, &verify, &mail);
+    let (b, binding, id) = signed(&app, &[], &[]).await;
+    let at = (&b, binding.as_str());
+    coded(&app, at).await;
+    let (status, ..) = press(&app, at, SERVICE_AREA_ROUTE, &AREA).await;
+    assert_eq!(status, StatusCode::OK);
+    let code = code_in(&mail.sent()[0].1);
+    let (owner, to) = owner_of(&pool, id).await;
+    let mut hold = pool.begin().await.expect("transaction");
+    let key = SecretString::from(SECRET.to_owned());
+    let of = (id, to.mailbox);
+    let taken =
+        laftly_businesses::api::confirm_mailbox(&mut hold, &key, of, &code, Timestamp::now()).await;
+    assert_eq!(taken, Ok(true));
+    hold.commit().await.expect("code taken, no link made");
+    let mut hold = pool.begin().await.expect("transaction");
+    sqlx::query!(
+        r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_xact_lock(hashtextextended('portals.login_link:' || $1::uuid::text, 0))) AS lock"#,
+        owner.member,
+    )
+    .fetch_one(&mut *hold)
+    .await
+    .expect("the member's link lock");
+    let (first, second, ()) = tokio::join!(
+        email_post(&app, at, &code),
+        email_post(&app, at, &code),
+        async {
+            wait_for_waiters(&mut hold, 2).await;
+            hold.commit().await.expect("release the lock");
+        }
+    );
+    for (status, _, html) in [first, second] {
+        assert!(status == StatusCode::OK && html.contains("signed up</h1>"));
+    }
+    assert_eq!(mail.sent().len(), 2, "one code, one sign-in link");
 }

@@ -93,7 +93,8 @@ pub use crate::email_verification::{
     Returned, SOFT_SPAN_DAYS, STEP_UP_LIFE, confirm as confirm_mailbox,
     confirm_change_for as confirm_notice_change, log_notice_change, mark_returned, may_get_notices,
     record_session_step_up, record_step_up, request_change as request_notice_change, returned_line,
-    returned_mailboxes, signup_mailbox, start_signup_check, step_up_record, verified_by_link,
+    returned_mailboxes, signup_check_to_mail, signup_code_taken, signup_mailbox,
+    start_signup_check, step_up_record, verified_by_link,
 };
 pub use crate::emergency_switch::{
     AFTER_HOURS_OFF_KIND, AfterHoursTick, EMERGENCY_TEST_KIND, EMERGENCY_YES_LIFE, MISSED_IN_A_ROW,
@@ -105,8 +106,9 @@ pub use crate::emergency_switch::{
 };
 pub use crate::holding::{HANDYMAN_CATEGORY, Known, holding};
 pub use crate::identity::{
-    Flag, IDENTITY_CODE_TRIES, RecordContacts, Step, approve, check_code, episode_letter_code,
-    letter_code, next_step, record_match, send_code, send_code_pooled, send_code_seen, settle,
+    Flag, IDENTITY_CODE_TRIES, RecordContacts, Step, approve, check_code, check_code_pooled,
+    episode_letter_code, letter_code, next_step, record_match, send_code, send_code_pooled,
+    send_code_seen, settle,
 };
 pub use crate::join_date::{JoinFacts, join_facts};
 pub use crate::leaving::{
@@ -174,8 +176,10 @@ pub use crate::signup::{
     review_target, review_target_line, review_told, sign_up, stored_category_list, trade_count,
     waiting_on_record, waitlist_line, waitlisted,
 };
-pub use crate::signup_record::{RecordFound, SignupRecord, signup_record};
-pub use crate::signup_view::{SignupProgress, same_pending_signup, signup_progress};
+pub use crate::signup_record::{RecordFound, SignupRecord, signup_record, signup_record_pooled};
+pub use crate::signup_view::{
+    SignupProgress, match_recorded, same_pending_signup, signup_progress,
+};
 /// BIZ-053, INT-047, D-6342 (T977): the `g` code registry, registered here, not in `lib.rs`.
 #[path = "source_codes.rs"]
 mod source_codes;
