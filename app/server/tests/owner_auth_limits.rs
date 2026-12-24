@@ -127,10 +127,11 @@ fn auth_failures(w: &World) -> usize {
 
 async fn world(pool: &PgPool) -> World {
     let mut db = pool.acquire().await.expect("db");
-    let enrolment = bootstrap_owner(&mut db, Some(TOKEN), PASSWORD, Timestamp::now()).await;
+    let enrolment =
+        bootstrap_owner(&mut db, (Some(TOKEN), &vault()), PASSWORD, Timestamp::now()).await;
     let base32 = enrolment.expect("bootstrap").totp_secret;
     let secret = Secret::try_from_base32(base32.expose_secret()).expect("base32");
-    let parts = RouterParts::from((None, None, None, None));
+    let parts = RouterParts::from((None, None, None, None)).with_vault(Some(vault()));
     let logs = Logs::default();
     World {
         app: build_router(pool.clone(), Router::new(), parts),
@@ -223,7 +224,9 @@ async fn sign_in(w: &World, jar: &Jar, (password, code): (&str, &str), ip: IpAdd
 
 fn relying_party() -> OwnerAuth {
     let domain = brand().domain();
-    OwnerAuth::new(domain, &format!("https://{domain}")).expect("relying party")
+    OwnerAuth::new(domain, &format!("https://{domain}"))
+        .expect("relying party")
+        .with_vault(Some(std::sync::Arc::new(vault())))
 }
 
 /// An owner session started through `portals` at `at` (a TOTP step before any the routes use).
@@ -522,4 +525,15 @@ async fn td_sec_75_passkey_challenges_are_limited_per_address(pool: PgPool) {
         send(&w, ("POST", PASSKEY), &jar, "", v6(6, 1)).await.status,
         200
     );
+}
+
+/// Fake vault keys; they seal the owner's authenticator secret (L-0393).
+fn vault() -> laftly_privacy::api::Vault {
+    use base64::Engine as _;
+    let key = |b: u8| {
+        let text = base64::engine::general_purpose::STANDARD.encode([b; 32]);
+        secrecy::SecretString::from(format!("1:{text}"))
+    };
+    let url = secrecy::SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
+    laftly_privacy::api::Vault::new(&key(0x39), &key(0x93), &url).expect("vault")
 }

@@ -45,15 +45,22 @@ fn totp_code(secret: &[u8], now: Timestamp) -> String {
 
 /// The bootstrapped owner signed in at 0 with a TOTP code; the session's jar.
 async fn signed_in(db: &mut PgConnection) -> CookieJar {
-    bootstrap_owner(db, Some(TOKEN), PASSWORD, at(0))
+    bootstrap_owner(db, (Some(TOKEN), &vault()), PASSWORD, at(0))
         .await
         .expect("bootstrap");
-    let secret: Vec<u8> = sqlx::query_scalar("SELECT totp_secret FROM portals.owner_factor")
-        .fetch_one(&mut *db)
-        .await
-        .expect("secret");
+    let (factor, owner, sealed): (sqlx::types::Uuid, sqlx::types::Uuid, Vec<u8>) =
+        sqlx::query_as("SELECT id, owner_id, totp_secret FROM portals.owner_factor")
+            .fetch_one(&mut *db)
+            .await
+            .expect("secret");
+    let secret = vault()
+        .open_owner_totp((factor, owner), &sealed)
+        .expect("opened")
+        .to_vec();
     let code = totp_code(&secret, at(0));
-    let auth = OwnerAuth::new("laftly.test", "https://laftly.test").expect("relying party");
+    let auth = OwnerAuth::new("laftly.test", "https://laftly.test")
+        .expect("relying party")
+        .with_vault(Some(std::sync::Arc::new(vault())));
     let factor = (PASSWORD, SecondFactor::Totp(&code));
     owner_sign_in(db, CookieJar::new(), factor, &auth, at(0))
         .await
@@ -270,4 +277,15 @@ async fn td_pick_41_only_the_newest_release_of_a_job_is_resent(pool: PgPool) {
         .expect("keys");
     assert_eq!(keys, vec![resend_key(newer, press_id)]);
     assert_ne!(keys[0], resend_key(older, press_id));
+}
+
+/// Fake vault keys; they seal the owner's authenticator secret (L-0393).
+fn vault() -> laftly_privacy::api::Vault {
+    use base64::Engine as _;
+    let key = |b: u8| {
+        let text = base64::engine::general_purpose::STANDARD.encode([b; 32]);
+        secrecy::SecretString::from(format!("1:{text}"))
+    };
+    let url = secrecy::SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
+    laftly_privacy::api::Vault::new(&key(0x39), &key(0x93), &url).expect("vault")
 }

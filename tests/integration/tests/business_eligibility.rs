@@ -155,21 +155,28 @@ fn totp_code(secret: &[u8], now: Timestamp) -> String {
 /// The served router after the owner was bootstrapped.
 async fn app(pool: &PgPool) -> Router {
     let mut db = pool.acquire().await.expect("db");
-    bootstrap_owner(&mut db, Some(TOKEN), PASSWORD, Timestamp::now())
+    bootstrap_owner(&mut db, (Some(TOKEN), &vault()), PASSWORD, Timestamp::now())
         .await
         .expect("bootstrap");
-    let parts = server::RouterParts::from((None, None, None, None));
+    let parts = server::RouterParts::from((None, None, None, None)).with_vault(Some(vault()));
     server::build_router(pool.clone(), Router::new(), parts)
 }
 
 /// The owner signed in at `at` with a TOTP code (fresh for 5 minutes from `at`).
 async fn owner_at(pool: &PgPool, at: Timestamp) -> Jar {
     let mut db = pool.acquire().await.expect("db");
-    let secret: Vec<u8> = sqlx::query_scalar("SELECT totp_secret FROM portals.owner_factor")
-        .fetch_one(&mut *db)
-        .await
-        .expect("secret");
-    let auth = OwnerAuth::new(HOST, &format!("https://{HOST}")).expect("relying party");
+    let (factor, owner, sealed): (sqlx::types::Uuid, sqlx::types::Uuid, Vec<u8>) =
+        sqlx::query_as("SELECT id, owner_id, totp_secret FROM portals.owner_factor")
+            .fetch_one(&mut *db)
+            .await
+            .expect("secret");
+    let secret = vault()
+        .open_owner_totp((factor, owner), &sealed)
+        .expect("opened")
+        .to_vec();
+    let auth = OwnerAuth::new(HOST, &format!("https://{HOST}"))
+        .expect("relying party")
+        .with_vault(Some(std::sync::Arc::new(vault())));
     let code = totp_code(&secret, at);
     let factor = (PASSWORD, SecondFactor::Totp(&code));
     let jar = owner_sign_in(&mut db, CookieJar::new(), factor, &auth, at).await;
@@ -296,4 +303,15 @@ async fn nul_in_each_filing_field_leaves_the_active_answer_unchanged(pool: PgPoo
         .await
         .expect("blank campaign is allowed");
     assert_eq!(lines(&mut db).await, (true, false));
+}
+
+/// Fake vault keys; they seal the owner's authenticator secret (L-0393).
+fn vault() -> laftly_privacy::api::Vault {
+    use base64::Engine as _;
+    let key = |b: u8| {
+        let text = base64::engine::general_purpose::STANDARD.encode([b; 32]);
+        secrecy::SecretString::from(format!("1:{text}"))
+    };
+    let url = secrecy::SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
+    laftly_privacy::api::Vault::new(&key(0x39), &key(0x93), &url).expect("vault")
 }

@@ -125,10 +125,20 @@ async fn command(
     pairs: Vec<(String, String)>,
     args: &[&str],
 ) -> (Result<(), String>, String) {
+    command_with(pool, &settings(), pairs, args).await
+}
+
+/// As [`command`], with `settings` (the owner's step reads the migration role's URL from them).
+async fn command_with(
+    pool: &PgPool,
+    settings: &Settings,
+    pairs: Vec<(String, String)>,
+    args: &[&str],
+) -> (Result<(), String>, String) {
     let mut conn = app(pool).await;
     let args: Vec<String> = args.iter().map(|a| (*a).to_owned()).collect();
     let mut out = Vec::new();
-    let result = run(&settings(), pairs, &mut conn, &args, &mut out).await;
+    let result = run(settings, pairs, &mut conn, &args, &mut out).await;
     (
         result.map_err(|e| e.to_string()),
         String::from_utf8(out).expect("utf-8"),
@@ -234,7 +244,7 @@ async fn a_two_version_rotation_runs_to_the_end_and_retires_v1(pool: PgPool) {
     let mut said = String::new();
     let (done, out) = command(&pool, pairs(&[2, 1], Some(&dir.url())), &["rotate-keys"]).await;
     assert_eq!(done, Ok(()), "{out}");
-    assert_eq!(out.lines().count(), 4, "{out}");
+    assert_eq!(out.lines().count(), 5, "{out}");
     assert!(out.lines().all(|l| l.ends_with(", 0 skipped")), "{out}");
     said.push_str(&out);
     assert_eq!(backlog(&pool).await, (0, 0, 0, 0), "every row under v2");
@@ -485,4 +495,64 @@ async fn every_sealed_privacy_column_is_rotated(pool: PgPool) {
             "{table} has no key version for the rotation to select by"
         );
     }
+}
+
+/// [`settings`] with this test database's own URL as the migration role's.
+fn migrator_settings(pool: &PgPool) -> Settings {
+    let options = pool.connect_options();
+    let name = options.get_database().expect("a named database");
+    let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
+    let (server, _) = url.rsplit_once('/').expect("a database in the URL");
+    let pairs = [
+        ("LAFTLY_APP_ENV", "dev".to_owned()),
+        ("LAFTLY_DATABASE_URL", DB_URL.to_owned()),
+        ("LAFTLY_MIGRATION_DATABASE_URL", format!("{server}/{name}")),
+    ];
+    Settings::from_pairs(pairs.map(|(k, v)| (k.to_owned(), v))).expect("settings")
+}
+
+/// RFC 6238's 6-digit SHA-1 code for `secret` at `at` (30-second steps).
+fn totp_code(secret: &[u8], at: Timestamp) -> String {
+    use hmac::{Hmac, KeyInit, Mac};
+    let step = u64::try_from(at.as_second() / 30).expect("step");
+    let mut mac = <Hmac<sha1::Sha1> as KeyInit>::new_from_slice(secret).expect("key");
+    mac.update(&step.to_be_bytes());
+    let hash = mac.finalize().into_bytes();
+    let offset = usize::from(hash[19] & 0x0f);
+    let word = u32::from_be_bytes(hash[offset..offset + 4].try_into().expect("four bytes"));
+    format!("{:06}", (word & 0x7fff_ffff) % 1_000_000)
+}
+
+/// L-0393, PRIV-024: the owner's authenticator secret moves to the new key over the migration
+/// role's URL, and he then signs in with the old key gone; with no such URL the command fails, so
+/// the old key is not dropped while the secret still needs it.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn the_rotation_moves_the_owner_authenticator_secret(pool: PgPool) {
+    use laftly_portals::api as portals;
+    let mut db = pool.acquire().await.expect("db");
+    let token = Some("fake-bootstrap-token-0123456789abcdef");
+    let (pass, now) = ("fake owner pass phrase 2026", Timestamp::now());
+    let made = portals::bootstrap_owner(&mut db, (token, &vault(&[1])), pass, now).await;
+    let base32 = made.expect("bootstrap").totp_secret;
+    let secret = totp_rs::Secret::try_from_base32(base32.expose_secret()).expect("base32");
+    let left = async || {
+        let mut conn = app(&pool).await;
+        portals::owner_totp_backlog(&mut conn, &vault(&[2, 1])).await
+    };
+    let (failed, _) = command(&pool, pairs(&[2, 1], None), &["rotate-keys"]).await;
+    assert!(failed.is_err(), "no migration role URL");
+    assert_eq!(left().await, Ok(1), "nothing moved");
+    let settings = migrator_settings(&pool);
+    let args = ["rotate-keys"];
+    let (done, out) = command_with(&pool, &settings, pairs(&[2, 1], None), &args).await;
+    assert_eq!(done, Ok(()), "{out}");
+    let line = "owner authenticator secrets: 1 moved, 0 skipped";
+    assert!(out.contains(line), "{out}");
+    assert_eq!(left().await, Ok(0));
+    let party = portals::OwnerAuth::new("laftly.test", "https://laftly.test").expect("party");
+    let party = party.with_vault(Some(std::sync::Arc::new(vault(&[2]))));
+    let code = totp_code(secret.as_bytes(), now);
+    let factor = (pass, portals::SecondFactor::Totp(&code));
+    let jar = portals::owner_sign_in(&mut db, portals::CookieJar::new(), factor, &party, now).await;
+    assert!(jar.is_ok(), "signed in with v2 alone");
 }

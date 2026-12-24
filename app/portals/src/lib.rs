@@ -73,6 +73,7 @@ mod owner_help;
 mod owner_portal;
 mod owner_release;
 mod owner_step_up_page;
+mod owner_totp;
 mod phone_approval;
 mod photo_upload;
 mod pick_code_words;

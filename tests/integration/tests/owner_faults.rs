@@ -22,13 +22,16 @@ fn at(secs: i64) -> Timestamp {
 
 /// The bootstrapped owner's TOTP secret.
 async fn bootstrapped(db: &mut PgConnection) -> Vec<u8> {
-    bootstrap_owner(db, Some(TOKEN), PASSWORD, at(0))
+    bootstrap_owner(db, (Some(TOKEN), &vault()), PASSWORD, at(0))
         .await
         .expect("bootstrap");
-    sqlx::query_scalar("SELECT totp_secret FROM portals.owner_factor")
-        .fetch_one(db)
-        .await
-        .expect("secret")
+    let (factor, owner, sealed): (Uuid, Uuid, Vec<u8>) =
+        sqlx::query_as("SELECT id, owner_id, totp_secret FROM portals.owner_factor")
+            .fetch_one(db)
+            .await
+            .expect("secret");
+    let secret = vault().open_owner_totp((factor, owner), &sealed);
+    secret.expect("opened").to_vec()
 }
 
 /// L-0436 (SEC-005, SEC-007): a stored passkey that can't be read still counts as none, and is one
@@ -69,7 +72,9 @@ fn totp_code(secret: &[u8], now: Timestamp) -> String {
 async fn signed_in(db: &mut PgConnection) -> OwnerPrincipal {
     let secret = bootstrapped(db).await;
     let code = totp_code(&secret, at(0));
-    let auth = OwnerAuth::new("laftly.test", "https://laftly.test").expect("relying party");
+    let auth = OwnerAuth::new("laftly.test", "https://laftly.test")
+        .expect("relying party")
+        .with_vault(Some(std::sync::Arc::new(vault())));
     let factor = (PASSWORD, SecondFactor::Totp(&code));
     let jar = owner_sign_in(db, CookieJar::new(), factor, &auth, at(0)).await;
     let owner = owner_principal(db, &jar.expect("signed in"), at(10)).await;
@@ -108,4 +113,15 @@ async fn l3222_a_failed_off_switches_nothing(pool: PgPool) {
             assert_eq!(moved(&mut db).await, (1, 1));
         }
     }
+}
+
+/// Fake vault keys; they seal the owner's authenticator secret (L-0393).
+fn vault() -> laftly_privacy::api::Vault {
+    use base64::Engine as _;
+    let key = |b: u8| {
+        let text = base64::engine::general_purpose::STANDARD.encode([b; 32]);
+        secrecy::SecretString::from(format!("1:{text}"))
+    };
+    let url = secrecy::SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
+    laftly_privacy::api::Vault::new(&key(0x39), &key(0x93), &url).expect("vault")
 }
