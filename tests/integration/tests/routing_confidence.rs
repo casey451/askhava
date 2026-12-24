@@ -12,7 +12,7 @@ use jiff::Timestamp;
 use laftly_businesses::api::AccountStatus;
 use laftly_intake::api::{
     Decision, NOT_CERTAIN, Reading, UnsureReach, after_fit, candidates, catalog_version, decide,
-    golden_results, golden_rows, keyword_reading, run_golden, run_golden_for, unsure_reach,
+    golden_rows, keyword_reading, latest_golden_result, run_golden, run_golden_for, unsure_reach,
 };
 use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
 use laftly_quotes::api::{CardBusiness, CardJob, OfferTown, OwnerPauses, Pool, Pooled, rules};
@@ -144,13 +144,23 @@ async fn td_int_22_a_catalog_version_runs_the_golden_set_once_and_stores_its_sha
         .await
         .expect("run");
     assert!(changed.is_some(), "a changed version runs again");
-    let stored = golden_results(&mut db).await.expect("results");
+    let latest = latest_golden_result(&mut db).await.expect("latest");
+    assert_eq!(latest, changed, "the newest of the two");
+    let stored: Vec<(String, i32, i32)> = sqlx::query_as(
+        "SELECT catalog_version, rows_right, rows_total FROM intake.golden_result ORDER BY ran_at",
+    )
+    .fetch_all(&mut *db)
+    .await
+    .expect("results");
     assert_eq!(stored.len(), 2);
-    assert_eq!(stored[0].catalog_version, "test-version-2");
-    assert_eq!(
-        stored[1].share_percent(),
-        first.rows_right * 100 / first.rows_total
+    let kept = (
+        first.catalog_version.clone(),
+        first.rows_right,
+        first.rows_total,
     );
+    assert_eq!(stored[0], kept, "the first run is kept as it was");
+    let share = first.rows_right * 100 / first.rows_total;
+    assert_eq!(first.share_percent(), share);
 }
 
 /// OPS-040, D-493: the app role may add a golden run but never change or remove one

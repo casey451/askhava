@@ -14,7 +14,7 @@ use jiff::{SignedDuration, Timestamp};
 use laftly_businesses::api::{
     Acting, BOX_CLOSED_KIND, Checks, ComplaintError, DIGEST_ALERT, Event, NewComplaint,
     PHONE_LINKED_KIND, REPLY_BOX, ReplyFacts, Roles, SAFETY_ALERT, SenderLink, TeamError,
-    add_member, add_owner, apply, business, complaints, create, for_casey, has_safety_word,
+    add_member, add_owner, apply, business, casey_views, complaints, create, has_safety_word,
     link_phone, list_closed, phone_linked_line, record_complaint, reply, run_box_closed,
 };
 use laftly_core::api::{Claimed, brand};
@@ -181,7 +181,7 @@ async fn td_biz_11_safety_alert_at_once_and_digest_after_the_box_closes(pool: Pg
     assert_eq!(alerts(&mut db, plain, DIGEST_ALERT).await, 1);
     let unknown = list_closed(&mut db, Uuid::from_u128(1), at(6 * DAY)).await;
     assert_eq!(unknown, Err(ComplaintError::Unknown));
-    let view = for_casey(&mut db, unsafe_one).await.expect("view");
+    let view = &casey_views(&mut db, &[unsafe_one]).await.expect("view")[&unsafe_one];
     assert!(view.safety && view.listed_at.is_none());
     let by_system = "SELECT count(*) FROM ops.audit_log WHERE subject_id = $1 \
                      AND action = 'businesses.complaint_recorded' AND actor_kind = 'system'";
@@ -263,10 +263,10 @@ async fn biz_029_reply_box_open_five_days(pool: PgPool) {
     assert_eq!(again, Err(ComplaintError::Closed));
     let late = reply(&mut db, (b, second), "Late", at(5 * DAY + 60)).await;
     assert_eq!(late, Err(ComplaintError::Closed));
-    let view = for_casey(&mut db, first).await.expect("view");
+    let view = &casey_views(&mut db, &[first]).await.expect("view")[&first];
     assert_eq!(view.reply.as_deref(), Some("We came at 9 as agreed."));
     assert_eq!((view.business, view.kind.as_str()), (b, "no_show"));
-    let unknown = for_casey(&mut db, Uuid::from_u128(3)).await;
+    let unknown = casey_views(&mut db, &[Uuid::from_u128(3)]).await;
     assert_eq!(unknown, Err(ComplaintError::Unknown));
 }
 

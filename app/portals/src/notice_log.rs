@@ -9,6 +9,8 @@
 //! call is placed, D-344); no homeowner detail is read or shown; no tracking pixel or redirect.
 //! The addresses are the business's own, read from the vault by the composition and handed in.
 
+use std::collections::HashMap;
+
 use askama::Template;
 use jiff::Timestamp;
 use laftly_core::api::arizona_time;
@@ -72,15 +74,15 @@ fn acted(e: &NoticeEntry) -> Option<String> {
     e.acted.map(|at| format!("{label} {}", when(at)))
 }
 
-fn row(e: &NoticeEntry, addresses: &[(Uuid, String)]) -> Row {
-    let to = addresses.iter().find(|(id, _)| *id == e.mailbox);
+fn row(e: &NoticeEntry, addresses: &HashMap<Uuid, &str>) -> Row {
+    let to = addresses.get(&e.mailbox);
     Row {
         what: what(e.kind),
         when: match e.sending {
             Sending::Sent(at) => format!("Sent {}", when(at)),
             Sending::Held(until) => format!("Held by quiet hours until {}", when(until)),
         },
-        to: to.map_or_else(|| "an address you removed".to_owned(), |(_, a)| a.clone()),
+        to: to.map_or_else(|| "an address you removed".to_owned(), |a| (*a).to_owned()),
         server_said: e
             .status
             .map_or("No word from your mail server yet", ProviderStatus::line),
@@ -138,7 +140,10 @@ pub fn notice_log_view(
     entries: &[NoticeEntry],
     addresses: &[(Uuid, String)],
 ) -> Result<String, PortalsError> {
-    let rows = entries.iter().map(|e| row(e, addresses)).collect();
+    // Reversed, so a mailbox listed twice keeps its first address.
+    let addresses = addresses.iter().rev().map(|(id, a)| (*id, a.as_str()));
+    let addresses: HashMap<Uuid, &str> = addresses.collect();
+    let rows = entries.iter().map(|e| row(e, &addresses)).collect();
     NoticeLogView { job: number, rows }
         .render()
         .map_err(|_| PortalsError::Database)

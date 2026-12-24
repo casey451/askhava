@@ -375,10 +375,8 @@ pub async fn quote_card(
     (job, business): (Uuid, Uuid),
     source: CardSource,
 ) -> Result<Option<QuoteCard>, QuotesError> {
-    let Some(stored) = models::stored_card(db, job, business).await? else {
-        return Ok(None);
-    };
-    card_of(db, business, stored, source).await.map(Some)
+    let shown = shown_card(db, (job, business), source).await?;
+    Ok(shown.map(|shown| shown.card))
 }
 
 /// BIZ-052, PICK-041: the business's Google and Yelp links as plain link lines ("Google",
@@ -397,34 +395,26 @@ pub fn review_lines(links: &laftly_businesses::api::ReviewLinks) -> Vec<CardLine
         .collect()
 }
 
-/// The card of `business`'s `stored` quote, with its after-hours tick read from `businesses::api`
-/// (BIZ-007, PICK-044) and its saved Google and Yelp links after the license lines
-/// ([`review_lines`], BIZ-052).
-async fn card_of(
-    db: &mut PgConnection,
-    business: Uuid,
+/// The card of a business's `stored` quote, with its `after_hours` tick (BIZ-007, PICK-044) and
+/// its saved Google and Yelp `links` after the license lines ([`review_lines`], BIZ-052).
+fn card_of(
     stored: models::StoredCard,
     source: CardSource,
-) -> Result<QuoteCard, QuotesError> {
-    let record = laftly_businesses::api::business(db, business)
-        .await
-        .map_err(|_| QuotesError::Business)?;
-    let links = laftly_businesses::api::review_links(db, business)
-        .await
-        .map_err(|_| QuotesError::Business)?;
+    (after_hours, links): (bool, &laftly_businesses::api::ReviewLinks),
+) -> QuoteCard {
     let mut facts = source.facts;
     facts.earliest_visit = stored.earliest_visit.unwrap_or(facts.earliest_visit);
     let mut license_lines = source.license_lines;
-    license_lines.extend(review_lines(&links));
-    Ok(QuoteCard {
+    license_lines.extend(review_lines(links));
+    QuoteCard {
         business_name: source.business_name,
         license_lines,
-        after_hours: record.after_hours,
+        after_hours,
         format: stored.format,
         facts,
         original: stored.original,
         summary: None,
-    })
+    }
 }
 
 /// A shown quote's card with its last edit time (PICK-051): what the homeowner sees and the
@@ -468,12 +458,42 @@ pub async fn shown_card(
     (job, business): (Uuid, Uuid),
     source: CardSource,
 ) -> Result<Option<ShownCard>, QuotesError> {
-    let Some(stored) = models::stored_card(db, job, business).await? else {
-        return Ok(None);
-    };
-    let updated_at = stored.edited_at;
-    let card = card_of(db, business, stored, source).await?;
-    Ok(Some(ShownCard { card, updated_at }))
+    let mut shown = shown_cards(db, job, vec![(business, source)]).await?;
+    Ok(shown.pop().map(|(_, card)| card))
+}
+
+/// PICK-003, PICK-051, D-7660: [`shown_card`] of each business of `sources` on `job`, in that order,
+/// the quotes, businesses and links each read once for all of them; a business with no confirmed,
+/// unwithdrawn quote is left out.
+///
+/// # Errors
+///
+/// As [`shown_card`].
+pub async fn shown_cards(
+    db: &mut PgConnection,
+    job: Uuid,
+    sources: Vec<(Uuid, CardSource)>,
+) -> Result<Vec<(Uuid, ShownCard)>, QuotesError> {
+    let asked: Vec<Uuid> = sources.iter().map(|(id, _)| *id).collect();
+    let mut stored = models::stored_cards(db, job, &asked).await?;
+    let quoted: Vec<Uuid> = stored.keys().copied().collect();
+    let records = laftly_businesses::api::businesses(db, &quoted)
+        .await
+        .map_err(|_| QuotesError::Business)?;
+    let mut links = laftly_businesses::api::review_links_of(db, &quoted)
+        .await
+        .map_err(|_| QuotesError::Business)?;
+    let mut cards = Vec::with_capacity(quoted.len());
+    for (business, source) in sources {
+        let (Some(quote), Some(record)) = (stored.remove(&business), records.get(&business)) else {
+            continue;
+        };
+        let updated_at = quote.edited_at;
+        let links = links.remove(&business).unwrap_or_default();
+        let card = card_of(quote, source, (record.after_hours, &links));
+        cards.push((business, ShownCard { card, updated_at }));
+    }
+    Ok(cards)
 }
 
 /// `text` with its `{brand}` token filled from the brand file, Spanish names when `spanish`

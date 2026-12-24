@@ -82,8 +82,8 @@ use laftly_adapters::api::{
 use laftly_businesses::api::public_names;
 use laftly_core::api::{Clock, Environment, IdSecret, LinkToken, Settings, SystemClock};
 use laftly_intake::api::{
-    Admission, PhotoPress, card_went_out, consent_records, conversation, conversations_of_contact,
-    jobs_of_contact, photo_answer, photo_job_is_hers, press_photo,
+    Admission, PhotoPress, card_went_out, consent_records_of, conversation, conversations,
+    conversations_of_contact, jobs_of_contact, photo_answer, photo_job_is_hers, press_photo,
 };
 use laftly_jobs::api::job_by_number;
 use laftly_messaging::api::{Language, PostalAddress, held_words};
@@ -576,19 +576,18 @@ fn item(contact: Uuid, section: Section, at: Timestamp, words: String) -> HeldIt
 }
 
 /// PRIV-031: her requests (`intake::api::conversations_of_contact`) and each one's consent
-/// records (`consent_records`).
+/// records, both read once for all of them (`consent_records_of`, L-0111).
 async fn request_items(
     db: &mut PgConnection,
     contact: Uuid,
 ) -> Result<Vec<HeldItem>, &'static str> {
-    let mut items = Vec::new();
-    for id in conversations_of_contact(db, contact)
+    let ids = conversations_of_contact(db, contact)
         .await
-        .map_err(|_| "requests")?
-    {
-        let Some(row) = conversation(db, id).await.map_err(|_| "request")? else {
-            continue;
-        };
+        .map_err(|_| "requests")?;
+    let rows = conversations(db, &ids).await.map_err(|_| "request")?;
+    let consent = consent_records_of(db, &ids).await.map_err(|_| "consent")?;
+    let mut items = Vec::new();
+    for row in rows {
         let language = if row.language == "es" {
             "Spanish"
         } else {
@@ -600,13 +599,13 @@ async fn request_items(
         );
         let words = format!("Job request, texts in {language}, {state}");
         items.push(item(contact, Section::Requests, row.opened_at, words));
-        for record in consent_records(db, id).await.map_err(|_| "consent")? {
+        for record in consent.iter().filter(|r| r.conversation_id == row.id) {
             let by = if record.channel == "web_chat" {
                 "web chat"
             } else {
                 "replying to a text"
             };
-            let version = record.consent_version;
+            let version = &record.consent_version;
             let words = format!("You agreed to our texts by {by} (wording {version})");
             items.push(item(contact, Section::Consent, record.consented_at, words));
         }

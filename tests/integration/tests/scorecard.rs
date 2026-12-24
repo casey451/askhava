@@ -10,6 +10,7 @@ use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use laftly_core::api::Settings;
+use laftly_integration::{executed, one_connection};
 use laftly_ops::api::{NotAFit, NotAFitReason, record_not_a_fit};
 use laftly_portals::api::{
     CookieJar, MinutesForm, MinutesNotice, OwnerAuth, OwnerToolError, ScorecardInputs,
@@ -523,5 +524,26 @@ async fn l_0530_a_future_pilot_start_is_pre_launch_not_week_one(pool: PgPool) {
     assert!(
         launched.contains("Pilot week 1"),
         "at launch the page shows week one: {launched}"
+    );
+}
+
+/// OPS-039, L-0528 (D-7660): the page reads the routable jobs and the weekly requests once for
+/// each window, the week and the pilot to date, not again for each trade.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l0528_the_unscoped_reads_run_once_a_window(pool: PgPool) {
+    plant(&mut pool.acquire().await.expect("db")).await;
+    let one = one_connection(&pool).await;
+    let mut db = one.acquire().await.expect("one");
+    let html = owner_scorecard_page(&mut db, &inputs(), ("fake-csrf", None), now()).await;
+    let html = html.expect("page");
+    drop(db);
+    for trade in ["electrical", "plumbing", "pool"] {
+        assert!(html.contains(&format!("Trade: {trade}")), "{trade}");
+    }
+    let routable = "%array_agg(j.id ORDER BY j.created_at, j.id)%";
+    let weekly = "%date_trunc('week', j.created_at%";
+    assert_eq!(
+        (executed(&one, routable).await, executed(&one, weekly).await),
+        (2, 2)
     );
 }

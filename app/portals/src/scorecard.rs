@@ -376,28 +376,47 @@ async fn money_figs(
     Ok((figs, paid))
 }
 
+/// A window's routable jobs and requests started, each trade with its count, read once for every
+/// scope (L-0528, D-7660).
+struct Asked {
+    routable: Vec<(String, usize)>,
+    started: Vec<(Option<String>, i64)>,
+}
+
+impl Asked {
+    async fn read(c: &mut PgConnection, w: Window) -> Result<Self, OwnerToolError> {
+        let routable = read!(routable_jobs(c, w)).into_iter();
+        let started = read!(requests_per_week(c, w)).into_iter();
+        Ok(Self {
+            routable: routable.map(|t| (t.trade, t.jobs.len())).collect(),
+            started: started.map(|r| (r.trade, r.requests)).collect(),
+        })
+    }
+
+    /// The routable jobs and the requests started of `trade`, or of all with `None`.
+    fn of(&self, trade: Option<&str>) -> (usize, i64) {
+        let in_trade = |t: Option<&str>| trade.is_none_or(|want| t == Some(want));
+        let routable = self.routable.iter().filter(|(t, _)| in_trade(Some(t)));
+        let started = (self.started.iter()).filter(|(t, _)| in_trade(t.as_deref()));
+        (
+            routable.map(|(_, n)| n).sum(),
+            started.map(|(_, n)| n).sum(),
+        )
+    }
+}
+
 /// OPS-039, CALL-024, BIZ-053: calls, complaints per 20 routable requests, cards, sign-ups of
 /// `trade` (all with `None`) and requests started per week in `w`.
 async fn people_figs(
     c: &mut PgConnection,
     (jobs, trade): (&[Uuid], Option<&str>),
-    w: Window,
+    (w, asked): (Window, &Asked),
 ) -> Result<Vec<Fig>, OwnerToolError> {
     let calls = read!(calls_answered(c, jobs, w));
     let complaints = read!(complaints_for_jobs(c, jobs, w));
     let cards = read!(cards_approved(c, jobs, w));
     let signups = read!(signup_routes(c, w, trade));
-    let in_trade = |t: Option<&str>| trade.is_none_or(|want| t == Some(want));
-    let routable: usize = read!(routable_jobs(c, w))
-        .iter()
-        .filter(|t| in_trade(Some(&t.trade)))
-        .map(|t| t.jobs.len())
-        .sum();
-    let started: i64 = read!(requests_per_week(c, w))
-        .iter()
-        .filter(|r| in_trade(r.trade.as_deref()))
-        .map(|r| r.requests)
-        .sum();
+    let (routable, started) = asked.of(trade);
     let routable = i64::try_from(routable).map_err(db)?;
     let n = signups.signups;
     Ok(vec![
@@ -424,7 +443,7 @@ async fn people_figs(
 async fn scope_figs(
     c: &mut PgConnection,
     (jobs, trade): (&[Uuid], Option<&str>),
-    w: Window,
+    (w, asked): (Window, &Asked),
     set_aside: u16,
     free: Option<Share>,
 ) -> Result<Vec<Fig>, OwnerToolError> {
@@ -432,7 +451,7 @@ async fn scope_figs(
     figs.extend(pick_figs(c, jobs, w).await?);
     let (money, paid) = money_figs(c, jobs, w, set_aside, free).await?;
     figs.extend(money);
-    figs.extend(people_figs(c, (jobs, trade), w).await?);
+    figs.extend(people_figs(c, (jobs, trade), (w, asked)).await?);
     if trade.is_none() {
         let intake = read!(intake_completion(c, w));
         figs.push(share(
@@ -617,12 +636,13 @@ async fn scopes(
     let named = trades
         .iter()
         .map(|t| (t.jobs.as_slice(), Some(t.trade.as_str())));
+    let (asked_week, asked_pilot) = (Asked::read(c, week).await?, Asked::read(c, pilot).await?);
     let mut scopes = Vec::with_capacity(trades.len() + 1);
     for scope in std::iter::once((all, None)).chain(named) {
         let [weekly, to_date] = shares.for_jobs(scope.0);
         let rate = inputs.set_aside_basis_points;
-        let w = scope_figs(c, scope, week, rate, weekly).await?;
-        let p = scope_figs(c, scope, pilot, rate, to_date).await?;
+        let w = scope_figs(c, scope, (week, &asked_week), rate, weekly).await?;
+        let p = scope_figs(c, scope, (pilot, &asked_pilot), rate, to_date).await?;
         let rows = w.into_iter().zip(p).map(|(w, p)| Row {
             label: label(w.measure),
             week: cell(w, pilot_week, &inputs.lines),

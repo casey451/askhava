@@ -9,6 +9,7 @@
 //! links on the brand's own domain are set aside. The form's one-time `press` ID is the
 //! reply's `body_ref`, so a double submit sends once.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use askama::Template;
@@ -28,8 +29,8 @@ use laftly_ops::api::{
     Asker, HelpRequest, add_owner_reply, help_request, open_help_requests, set_help_closed,
 };
 use laftly_privacy::api::{
-    CommonWords, Known, NameMemory, OwnerSessionProof, SessionMint, keep_problem_words,
-    problem_words, scrub,
+    CommonWords, Known, NameMemory, OwnerSessionProof, ProblemWords, SessionMint,
+    keep_problem_words, problem_words, scrub,
 };
 use laftly_quotes::api::final_gate;
 use secrecy::SecretString;
@@ -151,26 +152,32 @@ async fn language_of(
     proof: Option<&OwnerSessionProof>,
     one: &HelpRequest,
 ) -> Result<Language, ReplyRefusal> {
-    for (body_ref, _, _) in one.messages.iter().rev().filter(|m| !m.1) {
-        if let Some(words) = kept_words(db, proof, *body_ref).await? {
-            return Ok(wanted_language(&words, None));
-        }
-    }
-    Ok(Language::En)
+    let kept = kept_words(db, proof, one).await?;
+    let hers = one.messages.iter().rev().filter(|m| !m.1);
+    let newest = hers
+        .filter_map(|(body_ref, _, _)| kept.get(body_ref))
+        .next();
+    Ok(newest.map_or(Language::En, |k| wanted_language(&k.words, None)))
 }
 
-/// PRIV-006: the kept words of `body_ref`, read only under the owner's proof; `None` without
-/// one (a router built with no session mint) or once the 30-day cut removed them.
+/// PRIV-006: the kept words of `one`'s messages by `body_ref`, read once for all of them (L-0499)
+/// and only under the owner's proof; none without one (a router built with no session mint), and
+/// a message the 30-day cut took is absent.
 async fn kept_words(
     db: &mut PgConnection,
     proof: Option<&OwnerSessionProof>,
-    body_ref: Uuid,
-) -> Result<Option<String>, ReplyRefusal> {
+    one: &HelpRequest,
+) -> Result<HashMap<Uuid, ProblemWords>, ReplyRefusal> {
     let Some(proof) = proof else {
-        return Ok(None);
+        return Ok(HashMap::new());
     };
-    let kept = problem_words(db, proof, body_ref).await;
-    Ok(kept.map_err(|_| ReplyRefusal::Failed)?.map(|k| k.words))
+    let refs: Vec<Uuid> = one
+        .messages
+        .iter()
+        .map(|(body_ref, _, _)| *body_ref)
+        .collect();
+    let kept = problem_words(db, proof, &refs).await;
+    kept.map_err(|_| ReplyRefusal::Failed)
 }
 
 /// OPS-036, D-4726: sends `typed` on `request` in one transaction: the screen, the homeowner
@@ -274,15 +281,14 @@ async fn one_view(
     let Some(one) = one.map_err(|_| ReplyRefusal::Failed)? else {
         return Ok(None);
     };
-    let mut messages = Vec::new();
-    for (body_ref, from_owner, at) in one.messages {
-        let words = kept_words(db, proof, body_ref).await?;
-        messages.push(MessageRow {
-            from_owner,
-            at: arizona(at),
-            words,
-        });
-    }
+    let kept = kept_words(db, proof, &one).await?;
+    let messages = one.messages.into_iter();
+    let messages = messages.map(|(body_ref, from_owner, at)| MessageRow {
+        from_owner,
+        at: arizona(at),
+        words: kept.get(&body_ref).map(|k| k.words.clone()),
+    });
+    let messages = messages.collect();
     Ok(Some(OneView {
         id: one.id,
         asker: one.asker,

@@ -17,6 +17,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/consent.rs`: A business's notice consent and the messages around it.
 - `src/contact_ids.rs`: The mailbox and staff phone IDs a business still uses, for the daily contact sweep.
 - `src/coverage_notice.rs`: The owner-inbox email for each request no business covers.
+- `src/current_member.rs`: One current member of a business, read by ID without the rest of the team.
 - `src/deliverability_check.rs`: The inbox check after sign-up and the sample pick step.
 - `src/digest_counts.rs`: The weekly digest's business counts.
 - `src/email_verification.rs`: Verified notice addresses.

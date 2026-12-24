@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, homeowner_id, conversation_id, channel, inbox_id, web_chat_session, consent_version, consented_at FROM intake.consent_record WHERE conversation_id = $1 ORDER BY consented_at, id",
+  "query": "SELECT id, business_id, job_id, kind, safety, received_at, reply, listed_at FROM businesses.complaint WHERE id = ANY($1)",
   "describe": {
     "columns": [
       {
@@ -9,92 +9,92 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "intake.consent_record",
+            "table": "businesses.complaint",
             "name": "id"
           }
         }
       },
       {
         "ordinal": 1,
-        "name": "homeowner_id",
+        "name": "business_id",
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "intake.consent_record",
-            "name": "homeowner_id"
+            "table": "businesses.complaint",
+            "name": "business_id"
           }
         }
       },
       {
         "ordinal": 2,
-        "name": "conversation_id",
+        "name": "job_id",
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "intake.consent_record",
-            "name": "conversation_id"
+            "table": "businesses.complaint",
+            "name": "job_id"
           }
         }
       },
       {
         "ordinal": 3,
-        "name": "channel",
+        "name": "kind",
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "intake.consent_record",
-            "name": "channel"
+            "table": "businesses.complaint",
+            "name": "kind"
           }
         }
       },
       {
         "ordinal": 4,
-        "name": "inbox_id",
-        "type_info": "Uuid",
+        "name": "safety",
+        "type_info": "Bool",
         "origin": {
           "Table": {
-            "table": "intake.consent_record",
-            "name": "inbox_id"
+            "table": "businesses.complaint",
+            "name": "safety"
           }
         }
       },
       {
         "ordinal": 5,
-        "name": "web_chat_session",
-        "type_info": "Uuid",
+        "name": "received_at",
+        "type_info": "Timestamptz",
         "origin": {
           "Table": {
-            "table": "intake.consent_record",
-            "name": "web_chat_session"
+            "table": "businesses.complaint",
+            "name": "received_at"
           }
         }
       },
       {
         "ordinal": 6,
-        "name": "consent_version",
+        "name": "reply",
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "intake.consent_record",
-            "name": "consent_version"
+            "table": "businesses.complaint",
+            "name": "reply"
           }
         }
       },
       {
         "ordinal": 7,
-        "name": "consented_at",
+        "name": "listed_at",
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
-            "table": "intake.consent_record",
-            "name": "consented_at"
+            "table": "businesses.complaint",
+            "name": "listed_at"
           }
         }
       }
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "UuidArray"
       ]
     },
     "nullable": [
@@ -102,11 +102,11 @@
       false,
       false,
       false,
-      true,
-      true,
       false,
-      false
+      false,
+      true,
+      true
     ]
   },
-  "hash": "a28699d4bea06e10e6a72d361f42ee9a81bfa65c25a8a5374a28d6899e83ba95"
+  "hash": "4ec0ebd53b805949061ab1b8601f9f7dad5f3f7debfc40e7b21c9c2747026549"
 }
