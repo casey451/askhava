@@ -1,8 +1,13 @@
 [
  {
-  "clip": "f01",
+  "clip": "f02",
   "in": 0,
   "len": 4.0,
+  "chip": [
+   1.0,
+   1.8,
+   2.6
+  ],
   "caps": [
    [
     "Something breaks. You call around.",
@@ -12,20 +17,20 @@
   ]
  },
  {
-  "clip": "f02",
+  "clip": "f01",
   "in": 0,
   "len": 4.0,
+  "nag": [
+   1.0,
+   1.8,
+   2.6
+  ],
   "caps": [
    [
     "You explain it again. And again.",
     0.9,
     3.7
    ]
-  ],
-  "nag": [
-   1.0,
-   1.8,
-   2.6
   ]
  },
  {
@@ -43,7 +48,7 @@
   ]
  },
  {
-  "clip": "f05i",
+  "clip": "f05k",
   "in": 0,
   "len": 4.0,
   "vol": 0.45,
@@ -145,7 +150,7 @@
   ]
  },
  {
-  "clip": "f10b",
+  "clip": "f10e",
   "in": 0,
   "len": 3.0,
   "caps": [
@@ -159,20 +164,20 @@
  {
   "clip": "f10d",
   "in": 0,
-  "len": 4.0,
+  "len": 3.35,
   "caps": [
    [
     "And Laftly costs you nothing!",
     0.4,
-    3.45
+    3.1
    ]
   ]
  },
  {
   "clip": "s12_a",
-  "in": 0,
-  "len": 10.0,
+  "in": 1.55,
+  "len": 8.45,
   "hold": 3.0,
-  "logo": 4.9
+  "logo": 3.35
  }
 ]

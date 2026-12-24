@@ -2530,3 +2530,14 @@ Casey asked for a judging team for design, content, copy and whatever else matte
 - Not done, on purpose: pause and skip stay hidden until a tap (Casey, December 23), which fails WCAG 2.2.2 and must be settled before launch; "No flood of calls" stays; the joint keeps the gap the logo has. New film scenes wait for money: phoning around, a dark porch after the power cut, one house throughout.
 - For the lawyer: garage door licence class and "Handyman" under Arizona's limit; Laftly LLC status; text consent wording; refund and launch-offer terms; licensing and terms outside Arizona.
 - Not tested: a real phone, Safari, Firefox, Samsung Internet, a screen reader. The sound was measured, not listened to.
+
+## Round 47 (December 24, 2026): "get all those numbers up to 9.5 at least"
+
+Every judge listed each point still missing, with its fix. Scores at the start of this day, after round 46, and on the version before the last fixes: customer 5, 7.8, 8.8; content 7, 8.6, 9.4; copy 7.5, 8.6, 8.8; design 7.5, 8.1, 8.9; business 6, 7.5, 8.8; truth 7, 8.0, 9.0; Spanish 7, 8.2, 8.9; access and speed 7, 8.6, 9.3; film 6.5, 7.8, 8.2; film words English 8, 9.3, 9.6, Spanish 6.5, 8.8, 9.2.
+
+- Film: new order (leak and failed calls, then the garage door sentence three times, then once to Laftly); the porch made dark by masking (runway/dark.py, clip f05k, checked on all 96 pictures); the lights come back in the same living room (f10e); shorter AC shot and ending; the second score one bar shorter.
+- About: the joint now closes (runway/close_joint.py, pictures 20 to 24) and the ZIP is checked in place.
+- Request form: arrival from other pages lands on the box; danger words widened and false alarms removed (27 dangerous and 30 ordinary phrases tested); nothing chosen in advance.
+- Garage doors are treated like any other service (Casey, December 24). The film keeps its prices.
+- A small pause button always shows (WCAG 2.2.2).
+- The build stops if a button's message is missing from a page.

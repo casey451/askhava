@@ -41,7 +41,8 @@
       </div>
     </div>
     <div class="fm-shade"></div>
-    <div class="fm-nag" aria-hidden="true"><p data-t="film.nag"></p><p data-t="film.nag"></p><p data-t="film.nag"></p></div>
+    <div class="fm-nag fm-chip" aria-hidden="true"><p><svg viewBox="0 0 24 24" focusable="false"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.100.4 2.300.6 3.600.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.600 21 3 13.400 3 4c0-.6.4-1 1-1h3.500c.6 0 1 .4 1 1 0 1.200.2 2.400.6 3.600.1.4 0 .8-.2 1z"/></svg><span data-t="film.chip1"></span></p><p><svg viewBox="0 0 24 24" focusable="false"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.100.4 2.300.6 3.600.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.600 21 3 13.400 3 4c0-.6.4-1 1-1h3.500c.6 0 1 .4 1 1 0 1.200.2 2.400.6 3.600.1.4 0 .8-.2 1z"/></svg><span data-t="film.chip2"></span></p><p><svg viewBox="0 0 24 24" focusable="false"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.100.4 2.300.6 3.600.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.600 21 3 13.400 3 4c0-.6.4-1 1-1h3.500c.6 0 1 .4 1 1 0 1.200.2 2.400.6 3.600.1.4 0 .8-.2 1z"/></svg><span data-t="film.chip3"></span></p></div>
+    <div class="fm-nag fm-rep" aria-hidden="true"><p data-t="film.nag"></p><p data-t="film.nag"></p><p data-t="film.nag"></p></div>
     <p class="fm-say" aria-hidden="true" data-t="eg.@lead"></p>
     <div class="fm-low">
       <p class="fm-cap" aria-hidden="true"><span data-t="film.c1"></span><span data-t="film.c2"></span><span data-t="film.c3"></span><span data-t="film.c4"></span><span data-t="film.c5"></span><span data-t="film.c6"></span><span data-t="film.c7"></span><span data-t="film.c8"></span><span data-t="film.c9"></span><span data-t="film.c10"></span><span data-t="film.c11"></span><span data-t="film.c12"></span><span data-t="film.c13"></span><span data-t="film.c14"></span></p>
@@ -66,18 +67,20 @@
           <textarea id="job" name="job" rows="2" maxlength="600" data-ta="placeholder=ask.ph" aria-describedby="ask-note"></textarea>
           <div class="ask-r">
             <label class="zf"><span>ZIP</span><input id="zip" name="zip" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="5" aria-describedby="ask-err"></label>
-            <button class="btn" type="submit"><span data-t="hdr.cta"></span></button>
+            <button class="btn" type="submit"><span data-t="zip.go"></span></button>
           </div>
         </div>
+        <p class="ask-area" data-t="ask.area"></p>
       </form>
       <form class="ask" id="ask-open" hidden>
         <p class="ask-h" id="open-h" tabindex="-1" data-t="open.h"></p>
         <p class="said"><span id="said"></span> <button type="button" class="tl" data-ask-change data-t="zip.change"></button></p>
-        <fieldset class="soon"><legend data-t="ask.soon"></legend><div>
+        <fieldset class="soon"><legend data-t="ask.soon"></legend><p class="err" id="soon-err" role="alert"></p><div>
           <label><input type="radio" name="soon" value="urgent"><span data-t="ask.s1"></span></label><label><input type="radio" name="soon" value="week"><span data-t="ask.s2"></span></label><label><input type="radio" name="soon" value="any"><span data-t="ask.s3"></span></label>
         </div></fieldset>
         <p class="u911" data-t="ask.urg"></p>
         <p class="u911 dng" id="danger" role="alert" data-t="ask.danger" hidden></p>
+        <p class="u911 dng" id="wet" role="alert" data-t="ask.wet" hidden></p>
         <p class="note" id="job-note" role="status"></p>
         <button class="btn" type="submit"><span data-t="job.go"></span></button>
         <p class="nxt" data-t="ask.next"></p>
@@ -86,7 +89,7 @@
         <p class="ask-h" id="wait-h" tabindex="-1" data-t="wait.h"></p>
         <p class="said"><span data-t="wait.p"></span> <button type="button" class="tl" data-ask-change data-t="wait.again"></button></p>
         <div class="ask-r">
-          <input id="email" name="email" type="email" autocomplete="email" data-ta="placeholder=wait.label aria-label=wait.label" aria-describedby="tell-note">
+          <input id="email" name="email" type="email" autocomplete="email" data-ta="placeholder=wait.label aria-label=wait.full" aria-describedby="tell-note">
           <button class="btn" type="submit"><span data-t="wait.go"></span></button>
         </div>
         <p class="note" id="tell-note" role="status"></p>

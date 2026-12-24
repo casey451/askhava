@@ -76,7 +76,8 @@ button{cursor:pointer}
 .menu-panel{grid-template-rows:repeat(6,auto) 1fr;align-content:stretch}
 .menu-panel a:not(.btn){min-height:64px;border-bottom:1px solid var(--line-2);font:400 1.75rem/1.15 var(--serif);letter-spacing:-.012em}
 .menu-cta{align-self:end;min-height:56px;font-size:1.125rem}
-@media(max-width:479px){.hdr-biz{display:none}.hdr-biz+.menu{margin-left:auto}}
+@media(max-width:379px){.hdr-biz{padding-inline:12px;font-size:.875rem}}
+@media(max-width:339px){.hdr-biz{display:none}.hdr-biz+.menu{margin-left:auto}}
 @media(min-width:960px){
   :root{--hh:76px}
   .nav{display:flex}.menu{display:none}
@@ -132,7 +133,7 @@ button{cursor:pointer}
 .fm-pic video{opacity:0}
 .live .fm-pic video{opacity:1}
 [data-f=wait] .fm-last{opacity:0}
-.fm-shade{position:absolute;inset:auto 0 0;height:9.5rem;background:linear-gradient(0deg,rgba(9,17,13,.82),rgba(9,17,13,.5) 45%,rgba(9,17,13,0));opacity:0;transition:opacity .35s ease;pointer-events:none}
+.fm-shade{position:absolute;inset:auto 0 0;height:9.5rem;background:linear-gradient(0deg,rgba(9,17,13,.9),rgba(9,17,13,.62) 45%,rgba(9,17,13,0));opacity:0;transition:opacity .35s ease;pointer-events:none}
 .hero[data-cap]:not([data-cap="0"]) .fm-shade{opacity:1}
 .fm-low{position:absolute;inset:auto 0 0;padding:0 16px 12px;display:grid;gap:10px}
 .fm-cap{display:grid;align-items:end;font:600 clamp(1.35rem,5.6vw,2.6rem)/1.18 var(--dm);letter-spacing:-.012em;text-align:center;text-wrap:balance;text-shadow:0 1px 14px rgba(0,0,0,.55)}
@@ -150,9 +151,12 @@ html:not(.js) .fm-ctl{display:none}
 .fm{cursor:pointer}
 .fm-cap{pointer-events:none}
 [data-f=end] .fm{cursor:auto}
-.fm-ctl,.fm-cap,.fm-q{transition:opacity .25s ease,transform .3s var(--ease)}
-.hero:not(.ctl):not([data-f=end]) .fm-ctl{opacity:0;pointer-events:none}
-.hero:not(.ctl) .fm-cap{transform:translateY(44px)}
+.fm-cap,.fm-q{transition:opacity .25s ease,transform .3s var(--ease)}
+/* a small pause button is always there (WCAG 2.2.2); sound and skip join it when the picture is tapped */
+.fm-ctl .fb{transition:opacity .25s ease,background-color .2s}
+.hero:not(.ctl):not([data-f=end]) .fm-ctl .fb:not(#fm-play){opacity:0;pointer-events:none}
+.hero:not(.ctl) #fm-play{background:rgba(14,24,20,.5);border-color:transparent}
+.hero:not(.ctl) #fm-play svg{width:20px;height:20px}
 /* three quotes land on the picture, one is picked */
 .fm-q{position:absolute;left:3.5%;right:3.5%;top:40%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;color:var(--ink);opacity:0}
 .quotes .fm-q{opacity:1}
@@ -174,10 +178,14 @@ html:not(.js) .fm-ctl{display:none}
 .fq:nth-child(3)::before{content:"";position:absolute;z-index:1;top:-10px;right:-6px;width:24px;height:24px;border-radius:50%;background:var(--c) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 12.5l3.4 3.4L17 9'/%3E%3C/svg%3E") center/100%;opacity:0;transform:scale(.4);transition:opacity .15s,transform .3s var(--ease)}
 .picked .fq:nth-child(3)::before{opacity:1;transform:none}
 /* the message going to Laftly from the phone in the picture */
-.fm-say{position:absolute;right:12px;top:42%;max-width:44%;pointer-events:none;margin:0;padding:9px 13px;border-radius:16px 16px 16px 4px;background:#235A47;color:#FBF8F1;font:600 clamp(1rem,4.2vw,1.2rem)/1.2 var(--dm);box-shadow:0 12px 24px -8px rgba(5,12,9,.7);opacity:0;transform:translateY(16px) scale(.92);transform-origin:0 100%;transition:opacity .25s,transform .4s var(--ease)}
-.fm-nag{position:absolute;right:10px;top:9%;display:grid;gap:8px;justify-items:end;pointer-events:none}
+.fm-say{position:absolute;right:12px;top:42%;max-width:52%;text-wrap:balance;pointer-events:none;margin:0;padding:9px 13px;border-radius:16px 16px 16px 4px;background:#235A47;color:#FBF8F1;font:600 clamp(1rem,4.2vw,1.2rem)/1.2 var(--dm);box-shadow:0 12px 24px -8px rgba(5,12,9,.7);opacity:0;transform:translateY(16px) scale(.92);transform-origin:0 100%;transition:opacity .25s,transform .4s var(--ease)}
+.fm-nag{position:absolute;right:10px;top:max(9%,60px);display:grid;gap:8px;justify-items:end;pointer-events:none}
 .fm-nag p{margin:0;padding:8px 12px;border-radius:14px 14px 14px 4px;background:#59615D;color:#fff;font:600 clamp(.9rem,3.9vw,1.05rem)/1.2 var(--dm);box-shadow:0 10px 20px -8px rgba(5,12,9,.7);opacity:0;transform:translateY(12px) scale(.94);transform-origin:0 100%;transition:opacity .2s,transform .3s var(--ease)}
 .fm-nag .on{opacity:1;transform:none}
+.fm-chip p{display:flex;align-items:center;gap:8px;border-radius:22px}.fm-chip svg{width:1.05em;height:1.05em;flex:none;fill:currentColor}
+.fm-chip{justify-items:end;right:10px}.fm-nag p{white-space:nowrap;font-size:min(1.05rem,4.1vw)}
+.ask-area{color:var(--soft);font-size:.9375rem;margin-top:10px}
+.fm-rep{top:10px;right:60px;gap:6px}
 .said-it .fm-say{opacity:1;transform:none}
 /* the ending: the name, the slogan, and the ZIP box under them */
 .fm-side{display:contents}
@@ -202,7 +210,7 @@ html:not(.js) .fm-end{opacity:1;transform:none}
   .fq{padding:1.3vw 1.2vw 1.3vw 1.9vw;border-radius:16px;background:linear-gradient(90deg,var(--c) 8px,#FBF8F1 8px)}
   .fq::after{border-radius:19px}
   .fq:nth-child(3)::before{width:2.4vw;height:2.4vw}
-  .fm-nag{right:auto;left:49%;top:12%;gap:.9vw;justify-items:start}.fm-nag p{font-size:clamp(1.05rem,1.9vw,2.4rem);padding:.9vw 1.4vw;border-radius:20px 20px 20px 6px}
+  .fm-nag,.fm-chip{right:auto;left:49%;top:12%;gap:.9vw;justify-items:start}.fm-nag p{font-size:clamp(1.05rem,1.9vw,2.4rem)}.fm-rep{left:65%;top:5%}.fm-nag p{font-size:clamp(1.05rem,1.9vw,2.4rem);padding:.9vw 1.4vw;border-radius:20px 20px 20px 6px}
   .fm-say{right:auto;left:41%;top:47%;max-width:none;padding:1.1vw 1.6vw;font-size:clamp(1.15rem,2.2vw,2.8rem);border-radius:22px 22px 22px 6px}
   .fq b{font-size:clamp(1.5rem,2.7vw,3.4rem)}
   .fm-end{justify-self:end;width:34%;padding:9vw 4.5% 0 0;text-align:left}
@@ -231,7 +239,7 @@ html:not(.js) .fm-end{opacity:1;transform:none}
   /* phone: the film is a picture in the page's own margins, short enough that the whole request box is on the first
      screen under it. --w is its width; everything laid on it is measured from that. */
   html{scroll-padding-top:calc(var(--hh) + 1px)}
-  .hero{--w:calc(100vw - var(--pad)*2);padding-top:8px;min-height:calc(100svh - var(--hh) - 1px);grid-template-rows:minmax(calc(var(--w)*.5),var(--film,clamp(var(--w)*.5,100svh - var(--hh) - 9px - 14.4rem,var(--w)*1.02))) auto}
+  .hero{--w:calc(100vw - var(--pad)*2);padding-top:8px;min-height:calc(100svh - var(--hh) - 1px);grid-template-rows:minmax(calc(var(--w)*.5),var(--film,clamp(var(--w)*.5,100svh - var(--hh) - 9px - 14.4rem,var(--w)*1.06))) auto}
   .fm{margin-inline:var(--pad);height:auto;min-height:0;border-radius:20px;container-type:size;--p:.46}
   /* the picture is 10:9; what does not fit is trimmed, --p of it from the top. As the name arrives it eases up. */
   .fm-pic{top:0;left:50%;width:auto;height:max(100cqh,90cqw);transform:translate(-50%,calc((100cqh - 100%)*var(--p)))}
@@ -243,7 +251,7 @@ html:not(.js) .fm-end{opacity:1;transform:none}
   .fm-ctl{position:absolute;top:8px;right:8px;pointer-events:auto}
   #fm-play{order:1}
   .fm-cap{font-size:calc(var(--w)*.056)}
-  :lang(es) .fm-cap{font-size:max(1.0625rem,calc(var(--w)*.049))}
+  :lang(es) .fm-cap{font-size:max(1.0625rem,calc(var(--w)*.053))}
   .fm-shade{height:42%}
   .fm-q{top:auto;bottom:25%;gap:6px}
   .fq{padding:9px 6px 9px 13px;justify-items:center;border-radius:11px}
@@ -256,13 +264,14 @@ html:not(.js) .fm-end{opacity:1;transform:none}
   .named .fm-cap,.named #fm-snd,.named #fm-skip{display:none}
   /* the request box takes the rest of the first screen; spare height goes to the writing space */
   .hero .start{display:flex;flex-direction:column;padding-bottom:16px}
-  #ask{flex:1;display:flex;flex-direction:column}
-  .ask-b{flex:1;display:flex;flex-direction:column}
+  #ask:not([hidden]){flex:1;display:flex;flex-direction:column}
+  .ask-b{flex:0 1 auto;display:flex;flex-direction:column}
   /* ...up to about seven lines; past that it spreads out as room around the words, a taller row and a taller film */
-  .ask-b textarea{flex:1 1 auto;max-height:none}
+  .ask-b textarea{flex:1 1 auto;height:clamp(3.4rem,calc(34dvh - 9.6rem),9.5rem);min-height:3.4rem}
   .hero .start{padding-top:clamp(12px,2.3dvh,24px)}
   .hint-row{margin-top:clamp(3px,.9dvh,9px)}
   .hero #ask .ask-b{margin-top:clamp(9px,1.6dvh,16px)}
+  .ask-area{margin-block:auto;padding-top:8px}
   .hero #ask .ask-r>*{min-height:clamp(52px,7.4dvh,66px)}
   #fm-again{width:44px;padding:0}
   #fm-again span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -271,6 +280,11 @@ html:not(.js) .fm-end{opacity:1;transform:none}
 .u911{display:none;margin:0 0 12px;padding-left:12px;border-left:3px solid var(--red);font-weight:500;line-height:1.4}
 .soon:has([value=urgent]:checked)+.u911{display:block}
 .u911.dng:not([hidden]){display:block}
+#ask-open.risk .u911:not(.dng){display:none}
+.u911 a{display:inline-block;padding:10px 0;margin:-10px 0;color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+#soon-err{min-height:0;margin:2px 0 6px}#soon-err:empty{display:none}
+#job-note:empty{display:none}#job-note{margin:0 0 12px}
+.ask-r .btn{white-space:normal;line-height:1.15}
 .nxt{margin-top:12px;line-height:1.45}
 /* very large text: labels wrap instead of running off */
 .ptog .seg{white-space:normal;line-height:1.15;padding:4px 8px;min-width:0}
@@ -288,12 +302,13 @@ html:not(.js) .fm-end{opacity:1;transform:none}
   .hero .fq{padding:9px 10px 9px 16px}.hero .fq b{font-size:1.25rem}
   .hero .fm-cap{font-size:1.25rem!important}
   .hero .fq:nth-child(3)::before{width:22px;height:22px;right:-4px}
-  .hero .fm-nag{left:auto;right:10px;top:8%;gap:6px}.hero .fm-nag p{font-size:.9rem;padding:6px 10px}
+  .hero .fm-nag{left:auto;right:10px;top:58px;gap:6px;justify-items:end}.hero .fm-rep{top:10px;right:60px}.hero .fm-nag p{font-size:.9rem;padding:6px 10px}
   .hero .fm-say{left:auto;right:12px;top:20%;max-width:60%;font-size:1rem;padding:8px 12px}
   .hero .fm-end{display:none}
   .hero .fm-low{position:absolute;inset:0;padding:0 16px 14px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-end;pointer-events:none}
   .hero .fm-cap,.hero:not(.ctl) .fm-cap{transform:none;padding:0;text-align:left}
   .hero .fm-ctl{position:absolute;top:8px;right:8px;pointer-events:auto}
+  .hero #fm-play{order:1}
 }
 /*@about-top*/
 .ab-hero{padding-block:clamp(28px,5vh,64px) clamp(32px,5vh,64px);overflow-x:clip}
@@ -339,8 +354,8 @@ html:not(.js) .tale-ctl{display:none}
 @media(min-width:900px){.tale{margin-top:0}.ab-hero .display{font-size:min(3.9vw,4.4rem)}}
 /* the twenty-picture version: no card, large, on the page itself */
 .seqt{background:none;padding:0;border-radius:0;overflow:visible;contain:none;position:relative;margin-inline:calc(var(--pad)*-.6)}
-.seq{position:relative;width:100%;aspect-ratio:10/9}
-.seq-w{position:absolute;inset:0;transform:scale(calc(.86 + min(var(--q),.85)*.165));--m1:linear-gradient(90deg,transparent,#000 1.2%,#000 84%,transparent 99%);--m2:linear-gradient(180deg,transparent,#000 9%,#000 88%,transparent 99%);-webkit-mask:var(--m1),var(--m2);-webkit-mask-composite:source-in;mask:var(--m1) intersect,var(--m2);opacity:clamp(0,calc(10 - var(--q)*10),1)}
+.seq{position:relative;width:100%;aspect-ratio:10/9;transform:scale(.95)}
+.seq-w{position:absolute;inset:0;--f:calc(min(var(--q),.85)*13% + 1.2%);--m1:linear-gradient(90deg,transparent 0,#000 var(--f),#000 80%,transparent 97%);--m2:linear-gradient(180deg,transparent 0,#000 14%,#000 82%,transparent 97%);-webkit-mask:var(--m1),var(--m2);-webkit-mask-composite:source-in;mask:var(--m1) intersect,var(--m2);opacity:clamp(0,calc(10 - var(--q)*10),1)}
 html:not(.js) .seqt{--q:.85}
 .fr{position:absolute;inset:0;width:100%;height:100%;opacity:0}
 .fr:first-child{opacity:1}
@@ -670,7 +685,8 @@ html:not(.js) .ptog{display:none}
 @media(min-width:800px){.where-grid{grid-template-columns:1fr 1fr}}
 .two{display:grid;gap:clamp(20px,4vw,64px)}
 @media(min-width:900px){.two{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
-@media(min-width:800px){.where-grid{margin-inline:auto}}
+@media(min-width:800px){.where-grid{margin-inline:auto;width:min(100% - var(--pad)*2,var(--max) - var(--pad)*2)}}
+.zchk{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;align-items:stretch}.where-grid .zchk .btn,.where-grid .zchk{margin-top:0}.where-grid form.zchk,.where-grid span.zchk{margin-top:14px}.zchk .zf{flex:0 1 10rem;display:flex;align-items:center;gap:8px;min-height:52px;padding:0 6px 0 16px;border:1px solid var(--line);border-radius:12px;background:var(--linen);font-weight:500}.zchk .zf input{flex:1;min-width:0;width:100%;min-height:50px;border:0;background:none;font:inherit;color:inherit;outline:0}.zchk .zf:focus-within{box-shadow:0 0 0 2px var(--green)}.zchk .err{flex:1 0 100%;margin:0}.zchk .err:empty{display:none}.zchk input[type=email]{flex:1 1 12rem;min-width:0;min-height:52px;padding:0 16px;border:1px solid var(--line);border-radius:12px;background:var(--paper);font:inherit;color:inherit}.where-grid .zans{font:400 1.375rem/1.25 var(--serif);color:var(--ink);margin-top:18px}
 .nm-grid .kicker{margin-bottom:8px}
 @media(max-width:899px){
   .sec,.name-sec,.mission{padding-block:36px}
@@ -688,9 +704,10 @@ html:not(.js) .ptog{display:none}
 /* step 3: two sample quotes, one picked, so the step has its picture */
 .qv{display:grid;gap:12px;width:min(100%,26rem);justify-self:end}
 .qv-q{display:grid;grid-template-columns:1fr auto;gap:2px 14px;align-items:baseline;background:var(--paper);border:2px solid transparent;border-radius:16px;padding:16px 20px;box-shadow:0 22px 40px -26px rgba(30,41,38,.5)}
-.qv-q b{font:400 1.375rem/1.2 var(--serif)}
+.qv-q b{font:400 1.375rem/1.2 var(--serif);font-weight:400}
 .qv-q>span{font:400 1.75rem/1 var(--serif);font-variant-numeric:lining-nums}
-.qv-q i{grid-column:1/-1;font-style:normal;color:var(--soft)}
+.qv-q i{grid-column:1/-1;font-style:normal;color:var(--soft);line-height:1.35}.qv-q u{text-decoration:none}.qv-q u+u::before{content:"· "}
+.qv-q b{font-size:1.1875rem;min-width:0}.qv-q b small{font:600 .9375rem/1 var(--sans);color:var(--soft)}
 .qv-q em{display:none}
 .qv-on{border-color:var(--green)}
 .qv-on em{display:block;grid-column:1/-1;font-style:normal;font-weight:600;color:var(--green)}
@@ -698,7 +715,9 @@ html:not(.js) .ptog{display:none}
 .qv-q{width:92%}
 .qv-q+.qv-q{margin-left:8%}
 .qv-n{color:var(--soft)}
-.reach{margin-top:clamp(18px,3vw,28px);max-width:40em;font-size:1.1875rem;grid-column:1/-1}
+.reach{margin-top:clamp(18px,3vw,28px);font-size:1.125rem;grid-column:1/-1;display:grid;gap:14px clamp(28px,5vw,72px)}@media(min-width:900px){.reach{grid-template-columns:1fr 1fr}}
+.sub-h{font:400 1.5rem/1.2 var(--serif);margin:26px 0 10px}
+.who-pic{margin-top:18px;aspect-ratio:11/7;border-radius:20px;overflow:hidden;max-width:30rem}.who-pic img{width:100%;height:100%;object-fit:cover}
 /* the point first; the rest opens if wanted. Nothing that costs anyone money is ever inside one of these. */
 .fold{margin-top:14px;max-width:34em}
 .fold summary{display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;font-weight:600;color:var(--green);list-style:none}
@@ -812,7 +831,7 @@ html:not(.js) .ptog{display:none}
   .js .rw-v{order:0;grid-column:2;grid-row:1/4;position:sticky;top:calc(var(--hh) + max(20px,(100vh - var(--hh) - 30rem)/2));align-self:start;aspect-ratio:3/2;min-height:23rem;width:100%;display:grid;place-items:end;padding:0 20px 20px;pointer-events:none}
   .js .rw-v>*{opacity:0;transition:opacity .45s ease}
   .js .rw-bg{position:absolute;inset:0;aspect-ratio:auto;z-index:-1;opacity:1}
-  .js .rw-own{display:none}
+  .js .rw-own{display:none}.js .rw:nth-child(2) .rw-own{display:block;opacity:0;transition:opacity .45s ease}
   .js .rw-bg2{transition:opacity .45s ease}
   .js [data-step="3"] .rw-bg2,.js [data-step="1"] .rw:nth-child(1) .rw-v>*,.js [data-step="2"] .rw:nth-child(2) .rw-v>*,.js [data-step="3"] .rw:nth-child(3) .rw-v>*{opacity:1}
   .js .rw-v .bub{align-self:end;justify-self:start;margin:0}
@@ -823,7 +842,7 @@ html:not(.js) .ptog{display:none}
   .js .ex{top:16px;left:16px}
 }
 .jcard dl div:last-child{border-bottom:0}
-@media(max-width:899px){.pg-grid{gap:26px}.pg-pic{margin-top:0}.rw{gap:26px}.qv .qv-q{width:min(84%,19rem)}}
+@media(max-width:899px){.pg-grid{gap:26px}.pg-pic{margin-top:0}.rw{gap:28px}.qv .qv-q{width:min(84%,19rem)}}
 .h2 em{display:inline-block}
 @media(max-width:899px){
   .sec{padding-block:36px}
@@ -831,8 +850,8 @@ html:not(.js) .ptog{display:none}
   .lines li,.terms div{padding:12px 0}
   .terms,.lines{margin-top:0}
   .two{gap:12px}
-  .rows{gap:34px}
-  .rw{gap:16px}
+  .rows{gap:64px}
+  .rw{gap:28px}
   .reach{margin-top:4px}
   .see-grid{gap:20px}
 }
@@ -844,4 +863,8 @@ html:not(.js) .ptog{display:none}
 /* on a phone the page has just opened on a picture, so step 1 starts with what she said */
 @media(max-width:999px){.rw:nth-child(1) .rw-bg{display:none}.rw:nth-child(1) .rw-v .bub{margin:0;justify-self:start}.rw:nth-child(1) .rw-v{justify-items:start}}
 /* very large text */
-@media(max-width:699px){.see-grid,.two{grid-template-columns:minmax(0,1fr)}.see-grid>*,.rw>*,.two>*{min-width:0}.jcard dl div,.rw-v .jcard dl div{grid-template-columns:minmax(0,34fr) minmax(0,66fr)}.jcard dt,.jcard dd{min-width:0;overflow-wrap:anywhere}.jcard-h{flex-wrap:wrap}.see-grid .h2 em{max-width:100%}.lens.keep{table-layout:fixed;width:100%}.lens.keep th,.lens.keep td{font-size:min(1.0625rem,5.6vw);padding-inline:7px;overflow-wrap:break-word}.lens.keep tr>:first-child,.lens.keep tr>:last-child{width:32%}}
+@media(max-width:699px){.see-grid,.two{grid-template-columns:minmax(0,1fr)}.see-grid>*,.rw>*,.two>*{min-width:0}.jcard dl div,.rw-v .jcard dl div{grid-template-columns:minmax(0,34fr) minmax(0,66fr)}.jcard dt,.jcard dd{min-width:0;overflow-wrap:anywhere}.jcard-h{flex-wrap:wrap}.see-grid .h2 em{max-width:100%}.lens.keep{table-layout:fixed;width:100%}.lens.keep th,.lens.keep td{font-size:min(1.0625rem,5.6vw);padding-inline:clamp(8px,3.4vw,14px);overflow-wrap:break-word}.lens.keep tr>:first-child,.lens.keep tr>:last-child{width:32%}}
+.fee-v{margin-top:10px;padding-top:12px;border-top:1px solid rgba(247,245,240,.16);opacity:.9}
+.help-p{margin-top:18px;color:var(--soft)}
+.reach .fold p+p{margin-top:10px}
+@media(max-width:599px){.lens.keep th,.lens.keep td{font-size:1rem;padding-inline:12px}.lens.keep tr>:first-child{width:27%}.lens.keep tr>:nth-child(2){width:37%}.lens.keep tr>:last-child{width:36%}}

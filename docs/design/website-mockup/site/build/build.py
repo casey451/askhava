@@ -42,12 +42,12 @@ TALE='    <div class="tale" id="tale">\n      <div class="joinery" role="img" ar
 def tale():
     """About's top picture. With the twenty timber pictures in assets/tim it is that sequence (last and first in
     the page, the rest fetched by the script); without them, the single joint render as before."""
-    if not os.path.exists(OUT+'assets/tim/19.avif'): return TALE
+    if not os.path.exists(OUT+'assets/tim/24.avif'): return TALE
     def fr(n,cls,load): return (f'<picture class="fr{cls}"><source media="(max-width:699px)" type="image/avif" srcset="assets/tim/{n}.m.avif"><source type="image/avif" srcset="assets/tim/{n}.avif">'
         f'<source media="(max-width:699px)" type="image/webp" srcset="assets/tim/{n}.m.webp"><img src="assets/tim/{n}.webp" width="960" height="864" alt="" {load} decoding="async"></picture>')
     ctl=re.search(r'<p class="tale-ctl">.*?</p>',TALE,re.S).group(0)
-    return ('    <div class="tale seqt" id="tale">\n      <div class="seq" role="img" aria-label="" data-ta="aria-label=ab.alt"><div class="seq-w" data-n="20">'
-        +fr('19','','fetchpriority="high"')+fr('00',' fr0','')+'</div><img class="mk2" src="assets/img/laftly-mark-evergreen.svg" width="446" height="399" alt=""></div>\n      '+ctl+'\n    </div>\n')
+    return ('    <div class="tale seqt" id="tale">\n      <div class="seq" role="img" aria-label="" data-ta="aria-label=ab.alt"><div class="seq-w" data-n="25">'
+        +fr('24','','fetchpriority="high"')+fr('00',' fr0','')+'</div><img class="mk2" src="assets/img/laftly-mark-evergreen.svg" width="446" height="399" alt=""></div>\n      '+ctl+'\n    </div>\n')
 
 def have():
     return sorted(f[:-5] for f in os.listdir(OUT+'assets/hero') if f.endswith('.avif') or re.match(r'\d\d[a-z]?_.*\.webp$',f))+sorted(f for f in os.listdir(OUT+'assets/hero') if f.endswith('.mp4'))
@@ -80,7 +80,7 @@ def art(f):
 def page(name,lang,css):
     s=rd(name+'.html'); c=COPY[lang]
     title=re.search(r'<title>@t\(([\w.]+)\)',s).group(1)
-    s=s.replace('@header',rd('header.html').strip().replace('<a class="btn btn-sm hdr-cta" href="index.html#start" data-t="hdr.cta"></a>','<a class="btn btn-sm hdr-cta hdr-biz" href="business-signup.html" data-soon data-t="biz.go"></a>').replace('<a class="btn menu-cta" href="index.html#start" data-t="hdr.cta"></a>','<a class="btn menu-cta" href="business-signup.html" data-soon data-t="biz.go"></a>') if name=='business' else rd('header.html').strip()).replace('@footer',rd('footer.html').strip().replace('data-t="ftr.state"','data-t="bz.ftr"') if name=='business' else rd('footer.html').strip())
+    s=s.replace('@header',rd('header.html').strip().replace('<a class="btn btn-sm hdr-cta" href="index.html#start" data-t="hdr.cta"></a>','<a class="btn btn-sm hdr-cta hdr-biz" href="business-signup.html" data-soon="soon.biz" data-t="biz.go"></a>').replace('<a class="btn menu-cta" href="index.html#start" data-t="zip.go"></a>','<a class="btn menu-cta" href="business-signup.html" data-soon="soon.biz" data-t="biz.go"></a>') if name=='business' else rd('header.html').strip()).replace('@footer',rd('footer.html').strip().replace('data-t="ftr.state"','data-t="bz.ftr"') if name=='business' else rd('footer.html').strip())
     if name=='index': s=s.replace('<footer class="ftr">','<footer class="ftr">\n  <a class="forbiz" href="business.html">@pic(biz; loading="lazy" decoding="async")<span><b data-t="home.biz"></b><span class="fb-go"><span data-t="home.biz2"></span> @arr</span></span></a>')
     s=re.sub(r'@pic\(([^)]*)\)',pic,s); s=re.sub(r'@first\(([^)]*)\)',lambda m:_first(m.group(1)),s); s=re.sub(r'@r\(([^)]*)\)',ratio,s); s=re.sub(r'@table',table,s)
     s=s.replace('@tale',tale()).replace('@joinery!',joinery(True)).replace('@joinery',joinery()).replace('@scenes',scenes()).replace('@arr',ARR)
@@ -106,8 +106,11 @@ def page(name,lang,css):
             tag=tag[:-1]+f' {a}="{v}">'
         return tag
     s=re.sub(r'<[a-z0-9]+\b[^>]*\bdata-ta="([^"]+)"[^>]*>',attrs,s)
-    js_keys={k for k in c if re.match(r'(zip\.err|ask\.err|ask\.pick|svc\.|wait\.err|mock|soon|st\.|sc\.|eg\.|fx\.|see\.|qn\.|film\.(?:pause|play|snd|mute)|calc\.say)',k)} if name=='index' else {'soon','calc.say','calc.saym','qn.'+re.search(r"lead:'(\w+)'",rd('boot.js')).group(1)}
+    js_keys={k for k in c if re.match(r'(zip\.err|ask\.err|ask\.pick|ask\.hint|ask\.hcl|svc\.|wait\.err|mock|soon|st\.|sc\.|eg\.|fx\.|see\.|qn\.|film\.(?:pause|play|snd|mute)|calc\.say)',k)} if name=='index' else {'zip.err','wait.err','mock','soon','soon.biz','calc.say','calc.saym','qn.'+re.search(r"lead:'(\w+)'",rd('boot.js')).group(1)}
     keep=used|js_keys|{title}
+    # every message a button can ask for must travel with the page (an empty one reached the preview once)
+    need=set(re.findall(r'data-soon="([\w.]+)"',s))|(set(re.findall(r"\bt\((?:\w+\?)?'([\w.]+)'(?=[):])",rd('home.js'))) if name=='index' else set())
+    assert need<=js_keys,(name,need-js_keys)
     # the page's own language is already in its HTML: only the words the scripts use travel twice (boot.js reads the rest back from the page)
     data={l:{k:v for k,v in COPY[l].items() if k in (js_keys|{title} if l==lang else keep)} for l in COPY}; data['_page']={'lang':lang,'title':title}
     blob=json.dumps(data,ensure_ascii=False,separators=(',',':')).replace('</','<\\/')

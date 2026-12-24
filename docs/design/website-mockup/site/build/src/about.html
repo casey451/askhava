@@ -17,7 +17,8 @@
 <link rel="preload" href="assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/hanken.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/newsreader-italic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" as="image" type="image/avif" href="assets/img/joint.avif" fetchpriority="high">
+<link rel="preload" as="image" type="image/avif" href="assets/tim/00.m.avif" media="(max-width:699px)" fetchpriority="high">
+<link rel="preload" as="image" type="image/avif" href="assets/tim/00.avif" media="(min-width:700px)" fetchpriority="high">
 <link rel="icon" href="assets/img/favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="assets/img/laftly-app-icon-180.png">
 <style>@css(base,about-top)</style>
@@ -85,7 +86,9 @@
     <div data-r>
       <h2 class="h3" id="where-h" data-t="ab.wh"></h2>
       <p data-t="ab.wp"></p>
-      <a class="btn" href="index.html#start"><span data-t="zip.go"></span> @arr</a>
+      <form class="zchk" id="zchk" novalidate><label class="zf"><span>ZIP</span><input id="zchk-in" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="5" aria-describedby="zchk-err"></label><button class="btn" type="submit"><span data-t="ab.chk"></span></button><p class="err" id="zchk-err" role="alert"></p></form>
+      <div id="zchk-yes" role="status" hidden><p class="zans" data-t="open.h"></p><a class="btn" href="index.html#start"><span data-t="zip.go"></span> @arr</a></div>
+      <form id="zchk-no" role="status" novalidate hidden><p class="zans" data-t="wait.h"></p><p data-t="wait.p"></p><span class="zchk"><input id="zchk-em" type="email" autocomplete="email" data-ta="placeholder=wait.label aria-label=wait.full"><button class="btn" type="submit"><span data-t="wait.go"></span></button></span><p class="note" id="zchk-note" role="status"></p></form>
     </div>
     <div data-r style="--d:1">
       <h2 class="h3" data-t="ab.who"></h2>

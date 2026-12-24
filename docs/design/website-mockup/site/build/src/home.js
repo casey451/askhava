@@ -5,12 +5,12 @@
 'use strict';
 var d=document,L=LAFTLY,$=function(s,r){return (r||d).querySelector(s)},$$=function(s,r){return (r||d).querySelectorAll(s)};
 var t=L.t;
-var conn=navigator.connection||{},lean=!!conn.saveData||/2g/.test(conn.effectiveType||''),still=L.quiet||lean;
+var conn=navigator.connection||{},lean=!!conn.saveData||/2g|3g/.test(conn.effectiveType||''),still=L.quiet||lean;
 
 /* ---------- The request box: what is needed, the ZIP, one button. Checked on the page; nothing typed is sent. */
 var ask=$('#ask'),job=$('#job'),zip=$('#zip'),err=$('#ask-err'),open=$('#ask-open'),wait=$('#ask-wait'),small=!matchMedia('(min-width:700px)').matches;
 function bad(msg,at){err.textContent=msg;ask.classList.toggle('bad',!!msg);[job,zip].forEach(function(f){f===at?f.setAttribute('aria-invalid','true'):f.removeAttribute('aria-invalid')});if(at)at.focus({preventScroll:true})}
-function panel(p){[ask,open,wait].forEach(function(x){x.hidden=x!==p})}
+function panel(p){[ask,open,wait].forEach(function(x){x.hidden=x!==p});$('#services').hidden=p!==ask;$('#soon-err').textContent=''}
 function toBox(f){$('#start').scrollIntoView({behavior:L.quiet?'auto':'smooth',block:small?'start':'center'});f.focus({preventScroll:true})}
 zip.value=L.get('zip')||'';
 zip.addEventListener('input',function(){
@@ -22,10 +22,26 @@ zip.addEventListener('input',function(){
 /* Once she is typing, the page stops settling on whole screens until she scrolls on. Leaving a field to tap the
    button used to bring the settling back, and the page jumped out from under the tap. */
 [job,zip].forEach(function(f){f.addEventListener('focus',function(){d.documentElement.classList.add('typing');if(small)setTimeout(function(){$('#start').scrollIntoView({behavior:L.quiet?'auto':'smooth',block:'start'})},60)})});
-/* words that mean danger now, not a job for next week; asking for a new detector is an ordinary job */
+/* Words that mean danger now, not a job for next week. Ordinary jobs that share a word (a new smoke detector, spark
+   plugs, a fireplace) are taken out first; an alarm that is sounding is checked before that. */
 function danger(w){
-  w=w.replace(/smoke (and carbon monoxide )?detectors?|smoke alarms?|carbon monoxide detectors?|(detector|detectores|alarma|alarmas) de (humo|mon[oó]xido de carbono)/gi,'');
-  return /\b(gas (leak|smell|odou?r)|(smell|odou?r)( of| like)? gas|leaking gas|smell(s|ing)?( of| like)? (gas|smoke|burning)|burn(ing|t) (smell|odou?r)|smoke|smoking|on fire|fire in|caught fire|flames?|sparks?|sparking|carbon monoxide|rotten eggs?|fuga de gas|(huele|olor|oler) (como )?a (gas|humo|quemado|huevos? podridos?)|humo|humeando|fuego|incendio|llamas|chispas?|chispea|mon[oó]xido de carbono)\b/i.test(w)||/alarma de mon[oó]xido/i.test(arguments[0]);
+  w=w.toLowerCase().replace(/[’']/g,"'");
+  if(/(alarm|detector)[^.]{0,30}(going off|went off|won't stop|sounding|beeping nonstop)|(suena|sonando|sonar)[^.]{0,20}(alarma|detector)|(alarma|detector)[^.]{0,30}(suena|sonando|sonar)/.test(w)&&!/(door|car|burglar|security) alarm|alarma (del? )?(carro|auto|puerta)/.test(w))return 'fire';
+  w=w.replace(/(smoke|fire|carbon monoxide|co)( and (carbon monoxide|smoke|co))? (detectors?|alarms?)|spark ?plugs?|smoke damage|fire ?(place|pit|wood|extinguisher)s?|gas ?(fireplace|grill|stove|station|range)|(detector|detectores|alarma|alarmas) de (humo|gas|incendios?|mon[oó]xido( de carbono)?)|bujías?|chimenea|dañ[oa]s? (por|de) humo|foco quemado/g,' ');
+  w=w.replace(/propan[eo]/g,'gas').replace(/pilot lights?|(hot|warm) (water|tub)|agua (caliente|tibia)/g,' ');
+  /* a gas appliance that leaks water is plumbing; one that smells or hisses is not */
+  if(!/smell|odou?r|huele|olor|oler|hiss|fuga de gas|leaking gas|gas leak/.test(w))w=w.replace(/gas (hot )?(water )?(heater|furnace|dryer|boiler)|(calentador|calent[oó]n|boiler|secadora|calefacci[oó]n)( de agua)? (de|a) gas/g,' heater ');
+  var has=function(a,b){return a.test(w)&&b.test(w)};
+  if(has(/\b(outlets?|sockets?|(breaker|electric(al)?|fuse) (box|panel)|panel|breakers?|switch(es)?|wir(e|es|ing)|plugs?|contactos?|enchufes?|apagador(es)?|interruptor(es)?|cables?|pastillas?)\b/,/\b(hot|warm to the touch|buzz(es|ing)?|sizzl(es|ing)|melt(s|ed|ing)?|scorched|smok(es|y)|caliente|zumba(ndo)?|derreti(d[oa]|endo)?|quemad[oa]s?)\b/)||
+    /\b(shocked|electrocuted|shocks? me|got (a |an )?(electric(al)? )?shock)\b|se cay[oó] (un|el) cable|cables?[^.]{0,20}(tirado|colgando)|\b(da|dan|dio|dando) toques\b/.test(w))return 'fire';
+  if(has(/\bgas\b/,/\b(leak(s|ing|ed)?|hiss(es|ing)?|smell(s|ing|ed)?|odou?r|fuga|huele|olor|oler|tira|tirando|sale|saliendo|goteando|gotea|escap[ae])\b/)||
+    has(/\b(smell(s|ing|ed)?|odou?r)\b/,/\b(burn(s|t|ing)?|smoky|rotten eggs?|gas)\b/)||has(/\b(huele|olor|oler)\b/,/(gas|quemad|humo|huevos? podrido)/)||
+    /\b(smoke|smoking|on fire|caught fire|flames?|sparks?|sparked|sparking|carbon monoxide|downed (power )?lines?|(power )?lines? (is |are )?down|(kitchen|house|electrical|grease|dryer|garage|attic|bedroom|stove|oven) fire|fire in)\b/.test(w)||
+    /(\bhumo\b|humeando|\bfuego\b|incendi|\bllamas\b|chispa|chispea|quem[aá]ndo|\blumbre\b|mon[oó]xido|cables? (de (la )?luz )?(ca[ií]do|en el suelo))/.test(w))return 'fire';
+  var E='(lights?|outlets?|sockets?|electric(al)? (panel|box)|breaker( box)?|light fixture|wiring|contactos?|enchufes?|focos?|l[aá]mparas?|panel el[eé]ctrico)\\b';
+  w=w.replace(/water (heater|filter|line|softener)s?/g,' ');
+  if(new RegExp('\\b(water|flood(ed|ing)?|leak(s|ing)?|dripping|pouring|agua|gotea|goteando|fuga)\\b.{0,40}\\b(near|on|onto|over|into|inside|by|through|from|next to|cerca de|sobre|en|dentro de|por|junto a)\\b.{0,16}\\b'+E).test(w)||new RegExp('\\b'+E+'.{0,14}\\b(is |are |got |est[aá] )?(wet|leaking|dripping|mojad[oa]s?)\\b').test(w))return 'wet';
+  return '';
 }
 ask.addEventListener('submit',function(e){
   e.preventDefault();
@@ -34,7 +50,7 @@ ask.addEventListener('submit',function(e){
   if(!/^\d{5}$/.test(v))return bad(t('zip.err'),zip);
   bad('');L.zip=v;L.set('zip',v);L.showZip(v);$('#said').textContent='“'+w+'”';
   var on=L.area(v);panel(on?open:wait);
-  $('#danger').hidden=!danger(w);
+  var risk=danger(w);$('#danger').hidden=risk!=='fire';$('#wet').hidden=risk!=='wet';open.classList.toggle('risk',!!risk);
   /* the phone's Back button returns to the box, still filled in; the film rests while she finishes */
   if(!(history.state||{}).ask)history.pushState({ask:1},'');
   d.dispatchEvent(new Event('laftly:busy'));
@@ -45,17 +61,22 @@ addEventListener('popstate',function(){if(ask.hidden){panel(ask);job.focus({prev
 open.addEventListener('submit',function(e){
   e.preventDefault();
   var on=$('input[name=soon]:checked',open);
-  $('#job-note').textContent=t(on?'mock':'ask.pick');
+  $('#soon-err').textContent=on?'':t('ask.pick');$('#job-note').textContent=on?t('mock'):'';
   if(!on)$('input[name=soon]',open).focus({preventScroll:true});
 });
-open.addEventListener('change',function(){$('#job-note').textContent=''});
+open.addEventListener('change',function(){$('#job-note').textContent=$('#soon-err').textContent=''});
+/* the whole first screen, film and box, is where a request starts; asked for again once the letters and the layout have settled */
+function home(){
+  var go=function(){if(scrollY>4&&ask.hidden===false&&d.activeElement!==job&&d.activeElement!==zip){d.documentElement.classList.remove('snap');small?scrollTo(0,0):$('#start').scrollIntoView({block:'center'});if(typeof fit==='function')fit()}};
+  go();setTimeout(go,60);setTimeout(go,400);if(d.fonts&&d.fonts.ready)d.fonts.ready.then(function(){setTimeout(go,30)});
+}
 /* coming back from another page, or after a reload, the words are still there and the box is what she sees */
 try{
   job.addEventListener('input',function(){sessionStorage.setItem('laftly-job',job.value)});
   addEventListener('pagehide',function(){sessionStorage.setItem('laftly-job',job.value)});
   addEventListener('pageshow',function(){
     if(!own(job.value))job.value=sessionStorage.getItem('laftly-job')||'';
-    if(own(job.value)&&!location.hash)setTimeout(function(){$('#start').scrollIntoView({block:'end'});if(small)scrollTo(0,0)},60);
+    if(own(job.value)||location.hash==='#start')home();
   });
 }catch(e){}
 wait.addEventListener('submit',function(e){
@@ -81,6 +102,7 @@ function names(){return [tag.trim().toLowerCase()].concat([].map.call($$('.tile[
 $$('.tile').forEach(function(b){b.addEventListener('click',function(){
   var rest=own(job.value);
   if(!b.dataset.svc){tag='';job.value=rest;panel(ask);toBox(job);return}
+  $('#ask-hint').textContent=t(b.dataset.svc==='cleaning'?'ask.hcl':'ask.hint');
   tag=t('svc.'+b.dataset.svc)+': ';job.value=tag+rest;bad('');panel(ask);toBox(job);
   job.setSelectionRange(job.value.length,job.value.length);
 })});
@@ -98,7 +120,7 @@ function fit(){
   parts.forEach(function(p){
     var s=$('.shell',p),z=1;
     if(p.id==='film'){   /* the film gives way until the whole request box is on the first screen */
-      var w=$('.fm',p).offsetWidth,f=w*1.24;
+      var w=$('.fm',p).offsetWidth,f=w*1.06;
       p.style.setProperty('--film',f+'px');
       if(p.offsetHeight>room)p.style.setProperty('--film',Math.max(w*.5,f-(p.offsetHeight-room))+'px');
     }
@@ -146,7 +168,7 @@ var film=(function(){
   /* on a phone the three prices stand in line above the words, so neither can ever lie on the other */
   if(tall)$('.fm-low',box).insertBefore($('.fm-q',box),$('.fm-cap',box));
   /* seconds: when each line, the quotes, the pick and the name come and go (runway/web.py prints the scene starts) */
-  var CAPS=[[0.5,3.7],[4.9,7.7],[8.5,11.25],[12.1,15.4],[15.9,18.3],[18.65,21.35],[22.0,23.7],[24.05,25.65],[26.0,28.0],[28.35,30.6],[30.95,33.25],[33.7,36.15],[36.6,39.2],[39.85,42.9]],QUOTES=[22.15,27.85],PICK=26.95,SAY=[12.6,15.4],NAG=[5,5.8,6.6,7.7],NAME=48.35;
+  var CAPS=[[0.5,3.7],[4.9,7.7],[8.5,11.25],[12.1,15.4],[15.9,18.3],[18.65,21.35],[22.0,23.7],[24.05,25.65],[26.0,28.0],[28.35,30.6],[30.95,33.25],[33.7,36.15],[36.6,39.2],[39.85,42.55]],QUOTES=[22.15,27.85],PICK=26.95,SAY=[12.6,15.4],NAG=[5,5.8,6.6,7.7],CHIP=[1,1.8,2.6,3.7],NAME=46.15;
   /* The film plays clean. A tap on it (or a mouse moving over it, or the keyboard reaching a button) brings the
      buttons up; they go again after three seconds, and stay as long as the film is paused. */
   var ctlT=0;
@@ -174,7 +196,7 @@ var film=(function(){
     if(+box.dataset.cap!==n){box.dataset.cap=n;$$('.fm-cap span',box).forEach(function(e,i){e.classList.toggle('on',i===n-1)})}
     box.classList.toggle('quotes',s>=QUOTES[0]&&s<QUOTES[1]);
     box.classList.toggle('picked',s>=PICK&&s<QUOTES[1]);
-    $$('.fm-nag p',box).forEach(function(e,i){e.classList.toggle('on',s>=NAG[i]&&s<NAG[3])});
+    [['.fm-rep p',NAG],['.fm-chip p',CHIP]].forEach(function(g){$$(g[0],box).forEach(function(e,i){e.classList.toggle('on',s>=g[1][i]&&s<g[1][3])})});
     box.classList.toggle('said-it',s>=SAY[0]&&s<SAY[1]);
     box.classList.toggle('named',done||s>=NAME);
     if(s>30)lastPic();

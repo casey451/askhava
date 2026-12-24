@@ -30,7 +30,13 @@ def say(t,p,x=790,y=520,h=108,fs=52,c='#235A47'):
     s=Image.new('RGBA',(W,H),(0,0,0,0)); ImageDraw.Draw(s).rounded_rectangle((x,y+10,x+w,y+h+10),34,fill=(5,12,9,130)); im.alpha_composite(s.filter(ImageFilter.GaussianBlur(16)))
     d=ImageDraw.Draw(im); d.rounded_rectangle((x,y,x+w,y+h),34,fill=c); d.polygon([(x+30,y+h-6),(x+84,y+h-6),(x+14,y+h+34)],fill=c); d.text((x+38,y+h/2),t,font=f,fill='#FBF8F1',anchor='lm'); im.save(p)
 say('The garage door won’t go up.','film/cut/say.png')
-for i in range(3): say('The water heater is leaking.',f'film/cut/nag{i}.png',940,130+i*142,96,46,'#59615D')
+for i in range(3): say('The garage door won’t go up.',f'film/cut/nag{i}.png',1226,70+i*134,92,42,'#59615D')
+def chip(t,p,x,y):   # what the phone says back
+    im=Image.new('RGBA',(W,H),(0,0,0,0)); f=F(44); w=int(ImageDraw.Draw(im).textlength(t,font=f))+132; h=92
+    s=Image.new('RGBA',(W,H),(0,0,0,0)); ImageDraw.Draw(s).rounded_rectangle((x,y+10,x+w,y+h+10),46,fill=(5,12,9,130)); im.alpha_composite(s.filter(ImageFilter.GaussianBlur(16)))
+    d=ImageDraw.Draw(im); d.rounded_rectangle((x,y,x+w,y+h),46,fill='#59615D')
+    im.alpha_composite(Image.open('film/cut/phone.png').convert('RGBA').resize((54,54),Image.LANCZOS),(x+30,y+19)); d.text((x+96,y+h/2),t,font=f,fill='#FBF8F1',anchor='lm'); im.save(p)
+for i,t in enumerate(['No answer.','Voicemail.','Maybe next week.']): chip(t,f'film/cut/chip{i}.png',960,130+i*126)
 parts=[]
 for k,s in enumerate(SHOTS):
     out=f'film/cut/{k:02d}.mp4'; L=s['len']; inp=['-ss',str(s['in']),'-t',str(L-s.get('hold',0)),'-i',f"film/clips/{s['clip']}.mp4"]
@@ -42,6 +48,7 @@ for k,s in enumerate(SHOTS):
         for i,st in enumerate(s['cards']): add(f'film/cut/c{i}.png',st,s['pick'] if i<2 else None,40)
         for i in (0,1): add(f'film/cut/d{i}.png',s['pick'])
         add('film/cut/sel.png',s['pick'])
+    for i,st in enumerate(s.get('chip',[])): add(f'film/cut/chip{i}.png',st,3.6,24)
     for i,st in enumerate(s.get('nag',[])): add(f'film/cut/nag{i}.png',st,3.6,24)
     if s.get('say'): add('film/cut/say.png',s['say'][0],s['say'][1],30)
     if s.get('cap'): caption(s['cap'],f'film/cut/cap{k}.png'); add(f'film/cut/cap{k}.png',s.get('capin',.25),None if s.get('capkeep') else L-.35)
@@ -55,12 +62,12 @@ run(['-f','concat','-safe','0','-i','film/cut/list.txt','-c','copy','film/cut/al
 T=sum(s['len'] for s in SHOTS); print('length',T)
 # Music: the first score (C minor) carries the trouble; from "Tell Laftly once" a second one (C major) carries the help.
 # Second score, 109 BPM, bars of 2.2018 s on 2.191+k*bar: drums at 8.80, melody at 17.60, last chord at 35.21. It starts on
-# the bar at 6.59 so the drums meet the shop lights and the melody meets the arrival; bars G,F are played twice so the
+# the bar at 6.59 so the drums meet the shop lights and the melody meets the arrival; bar F is played twice so the
 # last chord meets the name.
 TURN=15.66; b=lambda k:2.191+k*240/109-.012
 af=(f"[1:a]atempo=0.925,aresample=48000,volume=0.55,atrim=0:{TURN+.5},afade=out:st={TURN-1.3}:d=1.6[m1];"
- f"[2:a]aresample=48000,asplit[a][b];[a]atrim={b(2)}:{b(11)+.03},asetpts=PTS-STARTPTS,afade=in:d=0.05[a1];[b]atrim={b(9)-.03}:43,asetpts=PTS-STARTPTS[b1];"
- f"[a1][b1]acrossfade=d=0.06:c1=qsin:c2=qsin,volume='0.575*if(gt(t,{b(15)-b(2)+2*240/109-.02}),1.7,1)':eval=frame,adelay={int(TURN*1000)}:all=1[m2];"
+ f"[2:a]aresample=48000,asplit[a][b];[a]atrim={b(2)}:{b(11)+.03},asetpts=PTS-STARTPTS,afade=in:d=0.05[a1];[b]atrim={b(10)-.03}:43,asetpts=PTS-STARTPTS[b1];"
+ f"[a1][b1]acrossfade=d=0.06:c1=qsin:c2=qsin,volume='0.575*if(gt(t,{b(15)-b(2)+240/109-.02}),1.7,1)':eval=frame,adelay={int(TURN*1000)}:all=1[m2];"
  f"[0:a][m1][m2]amix=inputs=3:normalize=0:duration=first,afade=out:st={T-1.2}:d=1.2")
 MUS=['-i','film/cut/all.mov','-i','film/score.mp3','-i','film/score2t.wav']
 r=subprocess.run(['ffmpeg','-hide_banner','-nostats',*MUS,'-filter_complex',af+',ebur128[a]','-map','[a]','-f','null','-'],capture_output=True,text=True).stderr

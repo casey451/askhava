@@ -4,16 +4,16 @@ L=[('Something breaks. You call around.', 'Algo falla. A llamar a medio mundo.',
 ('You explain it again. And again.', 'Lo explica una vez. Y otra. Y otra.', 4.9, 7.7),
 ('And then you wait.', 'Y después, a esperar.', 8.5, 11.25),
 ('Tell Laftly once.', 'Dígaselo a Laftly una\u00a0vez.', 12.1, 15.4),
-('We’ll do the legwork.', 'Nosotros buscamos.', 15.9, 18.3),
+('We’ll do the legwork.', 'Nosotros nos encargamos.', 15.9, 18.3),
 ('We ask local businesses to quote your job.', 'Pedimos cotizaciones a negocios locales.', 18.65, 21.35),
-('Every quote, in one place.', 'Sus cotizaciones, juntas.', 22.0, 23.7),
+('Every quote, in one place.', 'Todas en un solo lugar.', 22.0, 23.7),
 ('Pick the one that fits.', 'Elija la que le convenga.', 24.05, 25.65),
 ('Go by price, timing or reviews.', 'Por precio, fecha o reseñas.', 26.0, 28.0),
 ('Only your pick gets your address.', 'Solo el que elija recibe su dirección.', 28.35, 30.6),
 ('And only they can call you.', 'Y solo ese negocio puede llamarle.', 30.95, 33.25),
 ('So your day stays yours.', 'Así, su día sigue siendo suyo.', 33.7, 36.15),
-('Whatever\u00a0breaks\u00a0next, just\u00a0ask.', 'Si falla otra cosa, nada más díganos.', 36.6, 39.2),
-('And Laftly costs you nothing!', '¡Y Laftly no le cuesta nada!', 39.85, 42.9)]
+('Whatever\u00a0breaks\u00a0next, just\u00a0ask.', 'Cuando algo más falle, díganos.', 36.6, 39.2),
+('And Laftly costs you nothing!', '¡Y Laftly no le cuesta nada!', 39.85, 42.55)]
 p=S+'site3/build/src/copy.py';c=open(p).read();i=c.index('ES={');E,Q=c[:i],c[i:]
 def cap(t,n):
     t=re.sub(r"'film\.c\d+':'[^']*',\n",'',t);assert "film.c1" not in t
