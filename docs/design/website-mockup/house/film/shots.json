@@ -70,39 +70,44 @@
   ]
  },
  {
-  "clip": "f07h",
+  "clip": "f07i",
   "in": 0,
-  "len": 5.0,
+  "len": 6.5,
   "cards": [
    0.5,
    0.85,
    1.2
   ],
-  "pick": 4.05,
+  "pick": 5.3,
   "vol": 0.28,
   "fi": 0.5,
   "caps": [
    [
     "Every quote, in one place.",
     0.45,
-    2.45
+    2.2
    ],
    [
     "Pick the one that fits.",
-    2.65,
-    4.8
+    2.35,
+    4.0
+   ],
+   [
+    "Go by price, timing or reviews.",
+    4.15,
+    6.35
    ]
   ]
  },
  {
   "clip": "f08",
-  "in": 0,
-  "len": 4.0,
+  "in": 1.5,
+  "len": 2.5,
   "caps": [
    [
     "Only they get your address.",
-    0.35,
-    3.75
+    0.25,
+    2.35
    ]
   ]
  },

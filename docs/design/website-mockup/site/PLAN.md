@@ -2509,3 +2509,6 @@ Owner read the covered phone row as "they can't call". The After state now says 
 
 ## 54. Round 42: only the one you pick can call (Dec 23)
 "Nobody gets your number." made the owner think the picked business could not call. Film lines 10 and 11 are now "And only they can call you." / "The rest never will." Not "only they get your number": the business never sees it (PRIV-005).
+
+## 55. Round 43: how to choose (Dec 23)
+Owner's line: after "Pick the one that fits.", "Go by price, timing or reviews." The porch scene runs 1.5 s longer (f07h slowed 1.3x as f07i) and the arrival scene starts 1.5 s later, so the music and every later scene keep their times. The tick lands at the end of the new line. Fourteen lines.
