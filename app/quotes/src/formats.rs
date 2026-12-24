@@ -91,6 +91,9 @@ impl VisitSchedule {
 /// The schedule choice that turns a per-visit price into a monthly one (D-1407).
 pub const OTHER_SCHEDULE: &str = "other";
 
+/// The most characters a package name may hold (PICK-053, D-7641, L-2988).
+pub const PACKAGE_NAME_LIMIT: usize = 100;
+
 /// The price fields as the quote form posts them; empty when left blank. `Debug` leaves out
 /// the tier names, which the business typed (rust brain R6).
 #[derive(Clone, Default, PartialEq, Eq)]
@@ -160,6 +163,8 @@ pub enum RangeEnd {
 pub enum PackagePart {
     /// The package has a price but no name, or no package was filled in.
     Name,
+    /// The package's name is over [`PACKAGE_NAME_LIMIT`] characters.
+    LongName,
     /// The package has a name and no price, or a price that is not an amount.
     Price,
 }
@@ -188,7 +193,7 @@ impl PriceProblem {
                     _ => 0,
                 };
                 let column = match part {
-                    PackagePart::Name => 0,
+                    PackagePart::Name | PackagePart::LongName => 0,
                     PackagePart::Price => 1,
                 };
                 TIER_FIELDS[row as usize][column]
@@ -209,6 +214,10 @@ impl PriceProblem {
             Self::Schedule => {
                 "Choose how often you'll visit, or choose Other and enter the monthly amount."
             }
+            Self::Tiers {
+                part: PackagePart::LongName,
+                ..
+            } => "Keep each package name to 100 characters or fewer.",
             Self::Tiers { .. } => "Give each package a name and a price in dollars.",
             Self::Setup => "Enter the setup charge in dollars, or leave it empty.",
         }
@@ -291,7 +300,8 @@ fn monthly(
 }
 
 /// A11Y-030, D-4326: the packages with a name and a price; a half-filled one names its missing or
-/// unreadable part, and none at all names package 1's name.
+/// unreadable part, a name over [`PACKAGE_NAME_LIMIT`] its name (L-2988), and none at all names
+/// package 1's name.
 fn tiers(fields: &PriceFields) -> Result<Vec<(String, u64)>, PriceProblem> {
     let mut out = Vec::new();
     for (package, (name, price)) in (1..=3).zip(&fields.tiers) {
@@ -299,6 +309,9 @@ fn tiers(fields: &PriceFields) -> Result<Vec<(String, u64)>, PriceProblem> {
         match (name.trim(), price.trim()) {
             ("", "") => {}
             ("", _) => return Err(fault(PackagePart::Name)),
+            (n, _) if n.chars().count() > PACKAGE_NAME_LIMIT => {
+                return Err(fault(PackagePart::LongName));
+            }
             (n, p) => out.push((n.to_owned(), dollars(p, fault(PackagePart::Price))?)),
         }
     }

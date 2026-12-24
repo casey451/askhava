@@ -532,7 +532,7 @@ fn td_int_13_a_negation_near_urgent_is_read_in_its_clause() {
     }
 }
 
-/// TD-INT-10 (INT-025, D-128, D-419): the safe replies, and what does not count.
+/// TD-INT-10 (INT-025, D-128, D-7635): the safe replies, and what does not count.
 #[test]
 fn td_int_10_safe_replies() {
     for words in [
@@ -546,8 +546,9 @@ fn td_int_10_safe_replies() {
     ] {
         assert!(is_safe_reply(words), "{words}");
     }
+    // D-7635: a bare yes or ok may only mean "got it", so she is asked again.
     for words in ["ok", "OK", "yes", "Yes"] {
-        assert!(is_safe_reply(words), "{words}");
+        assert!(!is_safe_reply(words), "{words}");
     }
     for words in [
         "not safe",
@@ -747,7 +748,11 @@ async fn td_int_01_a_match_mid_conversation_holds_cards_until_safe(mut db: Db) {
     let still = send(&mut db, first, 3, "what do I do").await;
     assert_eq!((still.texts.len(), still.screened), (0, Screened::Clear));
     assert!(safe_hold(&mut db, id).await.expect("hold"));
-    let safe = send(&mut db, first, 4, "ok").await;
+    // D-7635: a bare "ok" may only mean "got it", so the hold stays.
+    let ok = send(&mut db, first, 4, "ok").await;
+    assert_eq!(ok.screened, Screened::Clear);
+    assert!(safe_hold(&mut db, id).await.expect("hold"));
+    let safe = send(&mut db, first, 5, "we're ok").await;
     assert_eq!(safe.screened, Screened::Safe);
     assert!(
         safe.texts.is_empty(),

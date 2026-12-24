@@ -2,6 +2,19 @@
 
 These are decisions Claude made on its own and logged so the build never waits (`BUILD_BRIEF.md:542`). Older entries below may have been superseded by a later decision (the own-or-rent question, the 12-month price lock and then any price lock (D-1494), the 1-business-day reply, the call window, the heat text and 211 lines); the spec in `docs/spec/` and the latest `D-###` win (D-482). None of them blocks anything. Each item names its entry in `docs/decisions.md`, which has the exact source lines. The ones most worth a second look come first.
 
+## When "safe" ends an emergency hold (D-7635, December 23, 2026)
+
+Fable decided this for you. It changes wording you approved earlier, so please read it; nothing waits for you.
+
+- **What changes from what you approved.** After a gas, smoke or fire message we hold the job until she says she is safe. You approved letting a plain "ok" or "yes" count (D-128, "Fix it all"). They no longer do, because "ok" may only mean "got it".
+- **Why.** "I'm ok but my son isn't" used to end the hold. Adding more danger words did not fix it. Now a reply counts only when we know every word in it: "we're safe", "we're all fine, thanks", "my kids and I are safe". Anything else, a typo included, keeps the hold.
+- **What it costs.** Some honest replies are asked again, like "we're safe, my husband shut off the gas". She replies SAFE and it goes on.
+- **A new text, sent once:** "Laftly: We can't send help. If anyone is in danger, call 911. Your request waits until you reply SAFE." If she answers it with only "ok" or "yes", it goes one more time.
+- **A new reminder after 24 hours:** "Laftly: Your request is waiting. Reply SAFE when everyone is safe."
+- **The Spanish is a draft** for the native speaker: "Laftly: No podemos enviar ayuda. Si alguien está en peligro, llame al 911. Su solicitud espera hasta que responda SEGURO." and "Laftly: Su solicitud está en espera. Responda SEGURO cuando todos estén a salvo."
+- **Add both texts to the fire and gas desk check,** with the 911 text.
+- **Two faults found on the way, both fixed.** "I'm safe" was read as a name and cut, so it never counted. After HELP, SAFE went to your help inbox and did not end the hold.
+
 ## What counts as reading a homeowner's details (D-7623, December 23, 2026)
 
 Fable decided this for you; nothing needs you now, but it narrows the plain wording of a privacy rule, so tell us if you disagree.
@@ -4098,3 +4111,5 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - **D-7633** (December 23, 2026): texts now stop earlier in the evening for some out-of-town area codes, because part of each area is an hour or more ahead: 334 (Alabama), 219 (Indiana), 458 (Oregon), 250, 236, 257, 672 and 778 (British Columbia), 367 and 581 (Quebec), and 306, 639 and 474 (Saskatchewan). Phenix City, Alabama is in the Central zone by law but runs on Eastern time, so we go by the clock people there use. Arizona numbers are not affected.
 - **D-7647** (December 23, 2026): the accessibility check, which takes about 30 minutes, no longer repeats itself when a branch takes in the newest main and not one byte of the branch changes. It still runs in full whenever anything differs, whenever GitHub can't be read, and on main every night.
 - **D-7645** (December 23, 2026): the welcome email told a new business to save the "attached" contact card, but nothing is attached: the card is a link. It now says "Save the contact card linked at the end of this email". The email is in English only, so there is no Spanish to check. Also, a Google link with a profile number is now saved as that number alone, so a search added to it is never shown, and a business whose state record has no usable phone number is offered the email or letter step instead of a text that could never arrive.
+- **D-7641** (December 23, 2026): the check that keeps phone numbers, addresses, gate codes and links off job cards and quote notes now catches more ways of writing them, such as "Gate code 4,412", "x.com/joe" and "4521A Elm Street". It no longer bounces "Pump replaced. Net price below" or "Walls are white. Power washing needed." A homeowner can no longer add a line that looks like Laftly's own, such as "No introduction fee for this job."
+  - New words on the quote form: "Keep each package name to 100 characters or fewer." The quote form is in English only today. The Spanish, for when it has a Spanish version, is a draft for your native-speaker review: "Use 100 caracteres o menos en el nombre de cada paquete."
