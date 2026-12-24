@@ -59,6 +59,16 @@ fn vault() -> Vault {
 /// Fake code verifier that never calls a vendor.
 struct FakeCode;
 impl CodeStep for FakeCode {
+    /// This fake counts no send.
+    async fn admit_send(
+        &self,
+        _: &mut sqlx::PgConnection,
+        _: Option<sqlx::types::Uuid>,
+        _: jiff::Timestamp,
+    ) -> Result<bool, laftly_intake::api::ChatError> {
+        Ok(true)
+    }
+
     /// Accept a fake send.
     async fn send(&self, _: &SecretString, _: &str) -> Result<(), ChatError> {
         Ok(())

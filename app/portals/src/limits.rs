@@ -39,6 +39,20 @@ pub const CODE_TRIES_PER_BUSINESS: Limit = Limit::hourly("portals.code_tries_per
 pub const CODE_SENDS_PER_IP: Limit = Limit::hourly("portals.code_sends_per_ip", 10);
 /// Portal Verify sends per destination (her vault contact) per Arizona day (PICK-055).
 pub const CODE_SENDS_PER_NUMBER: Limit = Limit::daily("portals.code_sends_per_number", 5);
+/// Web-chat code sends per destination (her vault contact) per Arizona day (PICK-055): the portals'
+/// ceiling on a counter of its own. The chat shows a refusal and the sign-in counts only numbers on
+/// file, so one shared counter would tell a stranger which numbers are on file (SEC-008, D-7638).
+pub const CHAT_CODE_SENDS_PER_NUMBER: Limit = Limit::daily(
+    "portals.chat_code_sends_per_number",
+    CODE_SENDS_PER_NUMBER.max,
+);
+/// Web-chat code sends one client IP may ask for one destination per Arizona day: under
+/// [`CHAT_CODE_SENDS_PER_NUMBER`], so one address can't use up her codes (SEC-014, D-7638).
+pub const CHAT_CODE_SENDS_PER_IP_AND_NUMBER: Limit =
+    Limit::daily("portals.chat_code_sends_per_ip_and_number", 4).quiet();
+/// Web-chat code sends for everyone per Arizona day: well under the shared [`verify_all`], so
+/// numbers typed in the chat can't stop the portals' and Confirm's codes (PICK-055, D-7638).
+pub const CHAT_CODE_SENDS_ALL: Limit = Limit::daily("portals.chat_code_sends_all", 200);
 /// Owner password tries per client IP per hour (SEC-020, SEC-040).
 pub const OWNER_TRIES_PER_IP: Limit = Limit::hourly("portals.owner_tries_per_ip", 5);
 /// Owner password tries on the one owner account per hour, from any IP (SEC-040).
@@ -185,6 +199,45 @@ pub async fn admit_code_send(
         ],
     };
     admit(pool, &checks, now).await
+}
+
+/// SEC-014, D-7638: the first check of a web-chat code send: the portals' per-IP counter alone,
+/// before the typed number is looked up or stored. Counted on the caller's own connection `conn`
+/// (D-3041).
+///
+/// # Errors
+///
+/// [`LimitError`]: send nothing.
+pub async fn admit_chat_code_ip_on(
+    conn: &mut PgConnection,
+    ip: IpAddr,
+    now: Timestamp,
+) -> Result<Admission, LimitError> {
+    admit_with(conn, &[(CODE_SENDS_PER_IP, Key::Ip(ip))], now).await
+}
+
+/// SEC-014, PICK-055, D-7638: the rest of a web-chat code send's checks, after
+/// [`admit_chat_code_ip_on`]: this address for this `contact`, the contact, the chat's own total,
+/// then the portals' global `threshold`.
+///
+/// # Errors
+///
+/// [`LimitError`]: send nothing.
+pub async fn admit_chat_code_send_on(
+    conn: &mut PgConnection,
+    (ip, contact): (IpAddr, Uuid),
+    (now, threshold): (Timestamp, i32),
+) -> Result<Admission, LimitError> {
+    let checks = [
+        (
+            CHAT_CODE_SENDS_PER_IP_AND_NUMBER,
+            Key::IpRecord(ip, contact),
+        ),
+        (CHAT_CODE_SENDS_PER_NUMBER, Key::Record(contact)),
+        (CHAT_CODE_SENDS_ALL, Key::All),
+        (verify_all(threshold), Key::All),
+    ];
+    admit_with(conn, &checks, now).await
 }
 
 /// SEC-020, SEC-040: one owner password try from `ip`, by IP then for the account: the same

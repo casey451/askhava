@@ -57,6 +57,16 @@ const HANDYMAN: Trade<'static> = Trade {
 struct FakeVerify;
 
 impl CodeStep for FakeVerify {
+    /// This fake counts no send.
+    async fn admit_send(
+        &self,
+        _: &mut sqlx::PgConnection,
+        _: Option<sqlx::types::Uuid>,
+        _: jiff::Timestamp,
+    ) -> Result<bool, crate::api::ChatError> {
+        Ok(true)
+    }
+
     /// Stand-in verification send: no provider is called.
     async fn send(&self, _number: &SecretString, _key: &str) -> Result<(), ChatError> {
         Ok(())

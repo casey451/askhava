@@ -33,6 +33,8 @@ use sqlx::types::Uuid;
 use sqlx::{Acquire, Connection, PgConnection, PgPool, Postgres};
 use thiserror::Error;
 
+use crate::web_chat::MAX_CODE_TRIES;
+
 /// New requests one phone (her vault contact) may open per hour (SEC-014); its refusal is one
 /// homeowner, not a burst, so its alert is Normal (the weekly digest, D-1953).
 pub const REQUESTS_PER_PHONE: Limit = Limit::hourly("intake.requests_per_phone", 5).quiet();
@@ -43,7 +45,15 @@ pub const REQUESTS_PER_IP: Limit = Limit::hourly("intake.requests_per_ip", 10);
 pub const REQUESTS_ALL: Limit = Limit::hourly("intake.requests_all", 40);
 /// New web-chat sessions one trusted client IP may start per clock hour, apart from the
 /// new-request and code-send counters (SEC-014, SEC-040, D-6342).
-pub const WEB_CHATS_PER_IP: Limit = Limit::hourly("intake.web_chats_per_ip", 10).quiet();
+pub const WEB_CHATS_PER_IP: Limit = Limit::hourly("intake.web_chats_per_ip", 10);
+/// Code tries on one number (her vault contact) per code life, every web chat together: the tries
+/// the homeowner sign-in gives one challenge (SEC-020, SEC-055, D-2348, D-7638).
+pub const CODE_TRIES_PER_NUMBER: Limit = Limit {
+    scope: "intake.chat_code_tries_per_number",
+    max: MAX_CODE_TRIES,
+    window: Window::CodeLife,
+    alert: Severity::High,
+};
 /// Message turns one web-chat session is admitted before its request opens (D-6342).
 pub const PRE_CODE_TURNS: i32 = 10;
 
@@ -61,6 +71,8 @@ pub enum LimitError {
 /// How long a limit's window is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Window {
+    /// Ten clock minutes, as long as a texted code lives (SEC-055, D-2348).
+    CodeLife,
     /// A clock hour.
     Hour,
     /// An Arizona calendar day (UTC-7 all year).
@@ -149,6 +161,7 @@ fn bucket(limit: Limit, key: Key) -> String {
 /// hours.
 fn span(now: Timestamp, window: Window) -> (Timestamp, SignedDuration) {
     match window {
+        Window::CodeLife => (now, SignedDuration::from_mins(10)),
         Window::Hour => (now, SignedDuration::from_hours(1)),
         Window::ArizonaDay => (
             now - SignedDuration::from_hours(7),

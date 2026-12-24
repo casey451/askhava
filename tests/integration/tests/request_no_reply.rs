@@ -683,6 +683,16 @@ async fn assert_close_audit(db: &mut PgConnection, req: Uuid) {
 
 struct Verify;
 impl laftly_intake::api::CodeStep for Verify {
+    /// This fake counts no send.
+    async fn admit_send(
+        &self,
+        _: &mut sqlx::PgConnection,
+        _: Option<sqlx::types::Uuid>,
+        _: jiff::Timestamp,
+    ) -> Result<bool, laftly_intake::api::ChatError> {
+        Ok(true)
+    }
+
     async fn send(&self, _: &SecretString, _: &str) -> Result<(), laftly_intake::api::ChatError> {
         Ok(())
     }
