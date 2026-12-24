@@ -501,7 +501,7 @@ async fn a_press_after_the_end_is_refused_before_any_stripe_confirm(pool: PgPool
         );
         tx.commit().await.expect("commit");
     });
-    assert_eq!(charged, Ok(ChargeOutcome::Pending));
+    assert_eq!(charged, Ok(ChargeOutcome::MovedOn));
     assert!(
         stripe.calls().iter().all(|c| !c.starts_with("confirm")),
         "{:?}",

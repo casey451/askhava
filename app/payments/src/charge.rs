@@ -223,7 +223,10 @@ pub async fn confirm_and_pay(
     let mut conn = db(pool.acquire().await)?;
     let try_no = match begin_attempt(&mut conn, press, at).await? {
         Begun::Started(try_no) => try_no,
-        Begun::Held => return Ok(ChargeOutcome::Pending),
+        Begun::Held => {
+            let stop = pick_record(&mut conn, press).await?;
+            return Ok(stop.unwrap_or(ChargeOutcome::Pending));
+        }
         stop => return Ok(stop.outcome()),
     };
     drop(conn);
@@ -407,25 +410,43 @@ async fn before_attempt(
     let mut conn = db(pool.acquire().await)?;
     if over_limit(&mut conn, press, at, false).await? {
         let mut tx = db(sqlx::Connection::begin(&mut *conn).await)?;
-        end_over_limit(&mut tx, press, at).await?;
+        let stop = end_over_limit(&mut tx, press, at).await?;
         db(tx.commit().await)?;
-        return Ok(Some(ChargeOutcome::OverLimit));
+        return Ok(Some(stop));
     }
     Ok(None)
 }
 
 /// Ends the pick of a press over the monthly fee limit at once, with its one ended event, also
-/// when no PaymentIntent was made yet (FEE-041, D-1427).
+/// when no PaymentIntent was made yet (FEE-041, D-1427). The press read the pick before it asked
+/// Stripe and summed the month, so all is read again under the pick's row lock, as
+/// [`begin_attempt`] does: a pick paid or ended since answers from [`pick_record`], one with a try
+/// in flight waits, and neither is ended or refunded (FEE-017, FEE-037, D-7656).
 async fn end_over_limit(
     tx: &mut PgConnection,
     press: &Press<'_>,
     at: Timestamp,
-) -> Result<(), ChargeError> {
-    if !end_pick(tx, press.pick, EndReason::FeeLimit, at).await? {
+) -> Result<ChargeOutcome, ChargeError> {
+    let made = db(sqlx::query_scalar!(
+        "SELECT pick_id FROM payments.pick_intent WHERE pick_id = $1 FOR UPDATE",
+        press.pick
+    )
+    .fetch_optional(&mut *tx)
+    .await)?;
+    if made.is_none() {
         let parties = (press.business.0, press.job);
         announce_end(tx, press.pick, parties, EndReason::FeeLimit, at).await?;
+        return Ok(ChargeOutcome::OverLimit);
     }
-    Ok(())
+    // A lock wait can outlive the statement snapshot, so these are fresh statements.
+    if let Some(stop) = pick_record(tx, press).await? {
+        return Ok(stop);
+    }
+    if !no_active_attempt(tx, press.pick).await? {
+        return Ok(ChargeOutcome::Pending);
+    }
+    end_pick(tx, press.pick, EndReason::FeeLimit, at).await?;
+    Ok(ChargeOutcome::OverLimit)
 }
 
 /// `payments`' own record of the pick (FEE-017): another business's pick, a paid one or an
@@ -546,16 +567,16 @@ async fn over_limit(
         .map_err(|_| ChargeError::BadField)?;
     let counted = db(sqlx::query_scalar!(
         r#"SELECT coalesce(sum(i.amount_cents), 0)::bigint AS "sum!" FROM payments.pick_intent i
-           WHERE i.business_id = $1 AND EXISTS (SELECT 1 FROM payments.charge_attempt a
+           WHERE i.business_id = $1 AND i.pick_id <> $4
+           AND EXISTS (SELECT 1 FROM payments.charge_attempt a
              WHERE a.pick_id = i.pick_id AND a.started_at >= $2 AND a.started_at < $3
-             AND (a.status = 'succeeded'
-                  OR (a.pick_id <> $4 AND (a.status IN ('sent', 'processing')
-                      OR (a.status = 'needs_action' AND i.ended_at IS NULL
-                          AND NOT EXISTS (SELECT 1 FROM payments.charge_attempt b
-                            WHERE b.pick_id = a.pick_id AND b.try_no > a.try_no)
-                          AND EXISTS (SELECT 1 FROM payments.pay_timer t
-                            WHERE t.pick_id = a.pick_id AND t.kind = 'card-fix'
-                              AND t.ended_at IS NULL))))))"#,
+             AND (a.status IN ('succeeded', 'sent', 'processing')
+                  OR (a.status = 'needs_action' AND i.ended_at IS NULL
+                      AND NOT EXISTS (SELECT 1 FROM payments.charge_attempt b
+                        WHERE b.pick_id = a.pick_id AND b.try_no > a.try_no)
+                      AND EXISTS (SELECT 1 FROM payments.pay_timer t
+                        WHERE t.pick_id = a.pick_id AND t.kind = 'card-fix'
+                          AND t.ended_at IS NULL))))"#,
         press.business.0,
         first.timestamp().to_sqlx() as _,
         next.timestamp().to_sqlx() as _,
@@ -567,7 +588,7 @@ async fn over_limit(
 }
 
 /// What [`begin_attempt`] did: `Started(n)` inserted try `n`, undecided, its fee reserved under the
-/// limit; `Held`: another press holds the pick, or it is paid or ended, and the page waits;
+/// limit; `Held`: another press holds the pick, or it is paid or ended ([`pick_record`] says so);
 /// `OverLimit`: over the month's limit, the pick ended; `CardChanged`: see [`stop_before`].
 enum Begun {
     Started(i32),
@@ -601,7 +622,8 @@ async fn begin_attempt(
     let begun = if let Some(stop) = stop_before(&mut tx, press, free).await? {
         stop
     } else if over_limit(&mut tx, press, at, true).await? {
-        end_over_limit(&mut tx, press, at).await?;
+        // Open under the row lock taken above, so this is its one end.
+        end_pick(&mut tx, press.pick, EndReason::FeeLimit, at).await?;
         Begun::OverLimit
     } else {
         insert_attempt(&mut tx, press, at)

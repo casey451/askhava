@@ -189,6 +189,35 @@ async fn an_empty_money_window_gives_none(pool: PgPool) {
     assert_eq!(none.net_per_introduction_cents(860), None);
 }
 
+/// OPS-039 (L-0774): a business paid again only when its other charge came before this one, up to
+/// 60 days before: two charges recorded at one moment, whichever is asked about, are no repeat.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn paying_again_needs_an_earlier_charge(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    entry(&mut db, "charge", (6, 61), 11, 7_500).await;
+    entry(&mut db, "charge", (6, 62), 11, 2_500).await;
+    entry(&mut db, "charge", (7, 71), 11, 7_500).await;
+    entry(&mut db, "charge", (7, 72), 12, 2_500).await;
+    entry(&mut db, "charge", (8, 81), 11 - 60, 7_500).await;
+    entry(&mut db, "charge", (8, 82), 11, 2_500).await;
+    entry(&mut db, "charge", (9, 91), 11 - 61, 7_500).await;
+    entry(&mut db, "charge", (9, 92), 11, 2_500).await;
+    let (from, to) = (at(WINDOW.0, 0), at(WINDOW.1, 0));
+    for (jobs, part, what) in [
+        (vec![61], 0, "the first of two at one moment"),
+        (vec![62], 0, "the second of two at one moment"),
+        (vec![61, 62], 0, "both of two at one moment"),
+        (vec![71], 0, "the other came a day later"),
+        (vec![72], 1, "the other came a day earlier"),
+        (vec![82], 1, "the other came exactly 60 days earlier"),
+        (vec![92], 0, "the other came 61 days earlier"),
+    ] {
+        let jobs: Vec<Uuid> = jobs.into_iter().map(id).collect();
+        let again = paying_again(&mut db, &jobs, from, to).await.expect(what);
+        assert_eq!(again, Some(Share { part, whole: 1 }), "{what}");
+    }
+}
+
 /// A job's sent card in `trade` on day `d` at 08:00, with a photo when `photo`.
 async fn card(db: &mut PgConnection, job: u128, trade: &str, d: i64, photo: bool) {
     let photos: Vec<Uuid> = if photo { vec![id(700)] } else { vec![] };
