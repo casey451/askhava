@@ -75,6 +75,16 @@ struct CountCode {
 }
 
 impl CodeStep for CountCode {
+    /// This fake counts no send.
+    async fn admit_send(
+        &self,
+        _: &mut sqlx::PgConnection,
+        _: Option<sqlx::types::Uuid>,
+        _: jiff::Timestamp,
+    ) -> Result<bool, laftly_intake::api::ChatError> {
+        Ok(true)
+    }
+
     /// Records a send.
     async fn send(&self, _: &SecretString, _: &str) -> Result<(), ChatError> {
         self.sends.fetch_add(1, Ordering::SeqCst);
@@ -88,6 +98,16 @@ impl CodeStep for CountCode {
 }
 
 impl CodeStep for FakeCode {
+    /// This fake counts no send.
+    async fn admit_send(
+        &self,
+        _: &mut sqlx::PgConnection,
+        _: Option<sqlx::types::Uuid>,
+        _: jiff::Timestamp,
+    ) -> Result<bool, laftly_intake::api::ChatError> {
+        Ok(true)
+    }
+
     /// Accepts a fake send.
     async fn send(&self, _: &SecretString, _: &str) -> Result<(), ChatError> {
         Ok(())
@@ -736,6 +756,16 @@ struct BlockedCode {
 }
 
 impl CodeStep for BlockedCode {
+    /// This fake counts no send.
+    async fn admit_send(
+        &self,
+        _: &mut sqlx::PgConnection,
+        _: Option<sqlx::types::Uuid>,
+        _: jiff::Timestamp,
+    ) -> Result<bool, laftly_intake::api::ChatError> {
+        Ok(true)
+    }
+
     async fn send(&self, _: &SecretString, _: &str) -> Result<(), ChatError> {
         Ok(())
     }

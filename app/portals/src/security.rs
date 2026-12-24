@@ -308,19 +308,33 @@ struct EventSite {
     client: IpAddr,
 }
 
+tokio::task_local! {
+    /// The ID of the request this task is answering, as [`refuse_cross_site`] read it.
+    static REQUEST_ID: Option<Uuid>;
+}
+
+/// SEC-048 (L-0282): the `x-request-id` of the request being answered, for an event stored where
+/// no request is in hand; `None` when it was not a UUID, so no other text can reach the event
+/// (PRIV-016), or outside a route behind [`refuse_cross_site`].
+pub(crate) fn current_request_id() -> Option<Uuid> {
+    REQUEST_ID.try_with(|id| *id).unwrap_or_default()
+}
+
+/// The request's `x-request-id`, when it is a UUID (SEC-048, PRIV-016).
+fn request_id_of(headers: &HeaderMap) -> Option<Uuid> {
+    let id = headers.get("x-request-id")?;
+    Uuid::try_parse_ascii(id.as_bytes()).ok()
+}
+
 impl EventSite {
     fn of(request: &Request) -> Self {
         let route = request
             .extensions()
             .get::<MatchedPath>()
             .map_or("unmatched", MatchedPath::as_str);
-        let request_id = request
-            .headers()
-            .get("x-request-id")
-            .and_then(|id| Uuid::try_parse_ascii(id.as_bytes()).ok());
         Self {
             route: route.to_owned(),
-            request_id,
+            request_id: request_id_of(request.headers()),
             jar: CookieJar::from_headers(request.headers()),
             client: security_event_client(request),
         }
@@ -361,7 +375,8 @@ pub fn is_cross_site(headers: &HeaderMap, host: Option<&str>) -> bool {
 }
 
 /// Middleware: a cross-site POST, PUT, PATCH or DELETE is refused with a 403 and a
-/// `csrf_rejected` security event (SEC-042, SEC-048, TD-SEC-21).
+/// `csrf_rejected` security event (SEC-042, SEC-048, TD-SEC-21). Every other request is answered
+/// with its ID kept for [`current_request_id`].
 pub async fn refuse_cross_site(
     State(security): State<WebSecurity>,
     request: Request,
@@ -373,7 +388,8 @@ pub async fn refuse_cross_site(
         .and_then(|host| host.to_str().ok())
         .or_else(|| request.uri().authority().map(|a| a.as_str()));
     if request.method().is_safe() || !is_cross_site(request.headers(), host) {
-        return next.run(request).await;
+        let id = request_id_of(request.headers());
+        return REQUEST_ID.scope(id, next.run(request)).await;
     }
     let site = EventSite::of(&request);
     security.refuse(SecurityEventKind::CsrfRejected, site).await
@@ -579,10 +595,7 @@ pub struct RequestSite {
 /// Notes the request's [`RequestSite`] in its extensions for the handlers behind this route layer
 /// (SEC-048, SEC-040).
 pub async fn note_request_site(mut request: Request, next: Next) -> Response {
-    let request_id = request
-        .headers()
-        .get("x-request-id")
-        .and_then(|id| Uuid::try_parse_ascii(id.as_bytes()).ok());
+    let request_id = request_id_of(request.headers());
     let client = security_event_client(&request);
     request
         .extensions_mut()

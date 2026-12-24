@@ -19,6 +19,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/call_status.rs`: Twilio's status callbacks about the dialed leg of a masked call.
 - `src/cant_take_route.rs`: The served "Can't take it" page and button.
 - `src/catalog_start.rs`: The catalog file stored at start-up.
+- `src/chat_code_limits.rs`: The web chat's code send for one client's address, counted.
 - `src/chat_codes.rs`: The web chat's code step and its request checks.
 - `src/checkin.rs`: The check-in answer page, served.
 - `src/code_provider_log.rs`: The log line a failed call to the code provider (Verify) leaves behind a homeowner page.

@@ -25,8 +25,8 @@ use laftly_ops::api::{
     latest_digest, open_help_request, raise_alert, record_delivery_counts,
 };
 use laftly_portals::api::{
-    CrowdedTrade, DigestInputs, OWNER_DIGEST_ROUTE, OwnerDigestView, is_crowded, is_no_or_other,
-    owner_digest_view, owner_flags,
+    CrowdedTrade, DigestError, DigestInputs, OWNER_DIGEST_ROUTE, OwnerDigestView, is_crowded,
+    is_no_or_other, owner_digest_view, owner_flags,
 };
 use laftly_privacy::api::{
     CommonWords, Known, NameMemory, NewContact, Vault, keep_problem_words, scrub, store_contact,
@@ -487,6 +487,19 @@ async fn td_ops_08_flags_read_the_last_full_months_on_postgres(pool: PgPool) {
     assert_eq!(flags.crowded, vec![painting]);
     assert_eq!(flags.no_or_other, vec!["painting".to_owned()]);
     assert_eq!(flags.repeat_requests, vec![3]);
+}
+
+/// L-0327 (OPS-034): a window setting longer than recorded time is an error the page can answer,
+/// never a panic.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l0327_an_endless_window_is_an_error(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    let endless = OwnerFlagLimits {
+        window_days: u32::MAX,
+        ..OwnerFlagLimits::default()
+    };
+    let flags = owner_flags(&mut db, Timestamp::now(), &endless).await;
+    assert_eq!(flags.err(), Some(DigestError::Database));
 }
 
 /// TD-OPS-08 (OPS-034, D-284): 3 lapsed picks in 30 days flag the business for Casey, 2 do not,
