@@ -8,16 +8,20 @@ use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
 use laftly_portals::api::{
     CookieJar, OwnerAction, OwnerAuth, OwnerAuthError, OwnerPower, PasswordProblem, Realm,
-    SecondFactor, add_owner_totp, bootstrap_owner, change_owner_password, current_session,
-    finish_passkey_registration, owner_power, owner_principal, owner_sign_in, owner_sign_out,
-    owner_signin_page, owner_step_up, passkey_registered, passkey_registration_options,
-    passkey_sign_in_options, password_problem, require_owner_step_up, sign_out_everywhere,
-    start_session,
+    SecondFactor, SecurityEventKind, add_owner_totp, bootstrap_owner, change_owner_password,
+    current_session, finish_passkey_registration, owner_power, owner_principal, owner_sign_in,
+    owner_sign_out, owner_signin_page, owner_step_up, passkey_registered,
+    passkey_registration_options, passkey_sign_in_options, password_problem, require_owner_step_up,
+    sign_out_everywhere, start_session,
 };
 use secrecy::ExposeSecret;
 use sha1::Sha1;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
+
+#[path = "support/failed_alert.rs"]
+mod failed_alert;
+use failed_alert::{alert_will_fail, earlier_events, kept};
 
 const PASSWORD: &str = "fake owner pass phrase 2026";
 const TOKEN: &str = "fake-bootstrap-token-0123456789abcdef";
@@ -457,4 +461,25 @@ async fn passkey_answers_must_be_real_and_fresh(pool: PgPool) {
     );
     let other = OwnerAuth::new("laftly.test", "https://elsewhere.example");
     assert_eq!(other.err(), Some(OwnerAuthError::Passkey));
+}
+
+/// SEC-005, SEC-043, SEC-048, D-7661: when only the burst alert can't be raised, a wrong sign-in is
+/// still refused as one and a stale factor still asks for a fresh one; each event is stored.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_failed_alert_changes_no_refusal(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (secret, _) = bootstrapped(&mut db).await;
+    let jar = sign_in(&mut db, &secret, 0).await;
+    let owner = owner_principal(&mut db, &jar, at(301)).await;
+    let owner = owner.expect("read").expect("owner");
+    alert_will_fail(&mut db, SecurityEventKind::AuthFailed, at(0)).await;
+    let wrong = (PASSWORD, SecondFactor::Totp("123456x"));
+    let refused = owner_sign_in(&mut db, CookieJar::new(), wrong, &auth(), at(301)).await;
+    assert_eq!(refused.err(), Some(OwnerAuthError::Refused));
+    assert_eq!(kept(&mut db, SecurityEventKind::AuthFailed).await, (50, 0));
+    earlier_events(&mut db, SecurityEventKind::AuthzDenied, at(0)).await;
+    let action = (OwnerAction::Refund, ROUTE);
+    let stale = require_owner_step_up(&mut db, &owner, action, at(301)).await;
+    assert_eq!(stale, Err(OwnerAuthError::NeedsFreshFactor));
+    assert_eq!(kept(&mut db, SecurityEventKind::AuthzDenied).await, (50, 0));
 }

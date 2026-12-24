@@ -25,6 +25,10 @@ use sqlx::types::Uuid;
 use totp_rs::Secret;
 use tower::ServiceExt;
 
+#[path = "../../../app/server/tests/support/clear_hour.rs"]
+mod clear_hour;
+use clear_hour::clear_of_the_hour;
+
 const HOST: &str = "laftly.test";
 const TOKEN: &str = "fake-owner-regression-token-0123456789";
 const PASSWORD: &str = "fake owner regression pass phrase";
@@ -166,6 +170,7 @@ async fn seeded(pool: &PgPool) -> World {
 /// Fresh TOTP owner can export the seeded month.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o01_fresh_totp_can_export(pool: PgPool) {
+    clear_of_the_hour().await;
     let w = seeded(&pool).await;
     let csv = get(&w, CSV, &w.jar).await;
     assert_eq!(csv.status, 200);
@@ -259,7 +264,12 @@ async fn o01_other_realms_and_expired_owner_are_refused(pool: PgPool) {
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn l0163_limiter_refusal_does_not_read_owner_factor(pool: PgPool) {
     const SIGN_IN: &str = "/owner/sign-in";
-    let w = world(&pool).await;
+    // D-7661: a stopped clock, so an hour that ends part-way can't start the count again.
+    let clock = std::sync::Arc::new(laftly_core::api::ManualClock::new(Timestamp::now()));
+    let w = World {
+        app: owner_signin::routes_at(pool.clone(), clock),
+        ..world(&pool).await
+    };
     let first = request("GET", SIGN_IN, &Jar::new(), String::new());
     let response = w.app.clone().oneshot(first).await.expect("sign-in page");
     let mut jar = Jar::new();

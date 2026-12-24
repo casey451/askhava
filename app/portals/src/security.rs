@@ -655,6 +655,27 @@ pub async fn record_security_event(
     Ok(alert)
 }
 
+/// [`record_security_event`] for a refusal whose answer waits on its record: a failed burst alert is
+/// logged here and is no error, since the row is stored and the next event retries the alert, so the
+/// person still gets the refusal's own answer, never a failure page (SEC-048, D-7661).
+///
+/// # Errors
+///
+/// [`PortalsError::Database`]: the row is not stored.
+pub(crate) async fn store_security_event(
+    db: &mut PgConnection,
+    event: &SecurityEvent<'_>,
+    now: Timestamp,
+) -> Result<(), PortalsError> {
+    match record_security_event(db, event, now).await {
+        Err(error @ PortalsError::Alert) => {
+            event.log_failure(&error);
+            Ok(())
+        }
+        recorded => recorded.map(|_| ()),
+    }
+}
+
 /// Raises the High burst alert of `kind`; false when its insert failed (SEC-048).
 async fn raise_burst(db: &mut PgConnection, kind: SecurityEventKind) -> bool {
     let burst = NewAlert {

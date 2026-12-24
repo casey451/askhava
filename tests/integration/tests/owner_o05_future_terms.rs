@@ -28,6 +28,10 @@ use sqlx::PgPool;
 use totp_rs::Secret;
 use tower::ServiceExt;
 
+#[path = "../../../app/server/tests/support/clear_hour.rs"]
+mod clear_hour;
+use clear_hour::clear_of_the_hour;
+
 const HOST: &str = "laftly.test";
 const TOKEN: &str = "fake-t737-bootstrap-token-0123456789";
 const PASSWORD: &str = "fake t737 owner pass phrase";
@@ -44,6 +48,7 @@ struct World {
 
 /// Test fixture helper.
 async fn world(pool: &PgPool) -> World {
+    clear_of_the_hour().await;
     let mut db = pool.acquire().await.expect("db");
     let enrolment = bootstrap_owner(&mut db, Some(TOKEN), PASSWORD, Timestamp::now()).await;
     let base32 = enrolment.expect("bootstrap").totp_secret;

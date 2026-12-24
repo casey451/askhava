@@ -1050,7 +1050,7 @@ mod tests {
         opened.expect("open")
     }
 
-    /// TD-PRIV-15: her four sections, no other person's record.
+    /// TD-PRIV-15: her own records only, no other person's in any of the seven sections.
     #[test]
     fn the_file_holds_only_her_records() {
         let items = [
@@ -1059,6 +1059,8 @@ mod tests {
             item(7, Section::Consent, "Texts on"),
             item(8, Section::Messages, "Someone else's words"),
         ];
+        let theirs = Section::ALL.map(|section| item(8, section, "Someone else's words"));
+        let items = [items.as_slice(), theirs.as_slice()].concat();
         let file = download_file(&her(), &items);
         assert!(file.contains("Leaky kitchen faucet") && file.contains("Example Plumbing"));
         assert!(file.contains("\"messages\":[]") && file.contains("Texts on"));
@@ -1082,6 +1084,25 @@ mod tests {
             assert!(!file.contains(gone), "{gone}");
         }
         assert!(!format!("{:?}", items[0]).contains("Plumbing"));
+    }
+
+    /// TD-PRIV-15, L-0308: every section that can hold a business's or free words is masked, the
+    /// job, answer and feedback ones too; her own request and consent words are left as they are.
+    #[test]
+    fn each_section_with_free_words_is_masked() {
+        let words = "Sample: 928-555-0145, office@plumbing.example, https://plumbing.example";
+        let file = download_file(&her(), &Section::ALL.map(|s| item(7, s, words)));
+        let file: serde_json::Value = serde_json::from_str(&file).expect("json");
+        for key in ["quotes", "messages", "jobs", "answers", "feedback"] {
+            let shown = file[key][0]["words"].as_str().expect(key);
+            assert!(shown.contains("Sample: [removed]"), "{key}: {shown}");
+            for gone in ["555", "@", "http"] {
+                assert!(!shown.contains(gone), "{key}: {shown}");
+            }
+        }
+        for key in ["requests", "consent"] {
+            assert_eq!(file[key][0]["words"], words, "{key}");
+        }
     }
 
     /// TD-PRIV-15, SEC-055: received as stored and due 30 days later; a wrong code acts on

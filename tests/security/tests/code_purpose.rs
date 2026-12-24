@@ -23,7 +23,8 @@ use laftly_adapters::api::{
 };
 use laftly_core::api::Settings;
 use laftly_portals::api::{
-    CookieJar, HomeownerError, Realm, current_session, finish_sign_in, send_sign_in_code,
+    CookieJar, HomeownerError, Realm, SecurityEventKind, current_session, finish_sign_in,
+    send_sign_in_code,
 };
 use laftly_privacy::api::{NewContact, UsPhone, Vault, store_contact};
 use secrecy::SecretString;
@@ -31,6 +32,10 @@ use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 use tokio::sync::Barrier;
 use tokio::task::JoinSet;
+
+#[path = "support/failed_alert.rs"]
+mod failed_alert;
+use failed_alert::{alert_will_fail, kept};
 
 const PHONE: &str = "+19285550100";
 
@@ -367,4 +372,18 @@ async fn td_sec_60_a_hanging_verify_leaves_the_pool_free(pool: PgPool) {
         [(5, false)]
     );
     hanging.abort_all();
+}
+
+/// SEC-008, SEC-048, D-7661: when only the burst alert can't be raised, a homeowner's wrong code is
+/// still the wrong-code answer, never a failure, and her right code still signs her in.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_failed_alert_is_still_a_wrong_code(pool: PgPool) {
+    let w = world(&pool).await;
+    send(&w, &pool, t0()).await;
+    let mut db = pool.acquire().await.expect("db");
+    alert_will_fail(&mut db, SecurityEventKind::AuthFailed, t0()).await;
+    let wrong = check(&w, &pool, WRONG, t0()).await;
+    assert_eq!(wrong.err(), Some(HomeownerError::Refused));
+    assert_eq!(kept(&mut db, SecurityEventKind::AuthFailed).await, (50, 0));
+    assert!(check(&w, &pool, &right_code(PHONE), t0()).await.is_ok());
 }

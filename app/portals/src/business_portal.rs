@@ -47,9 +47,7 @@ use sqlx::types::Uuid;
 
 use crate::business_auth::{BusinessPrincipal, CodeTo, Need};
 use crate::confirm_pay::money;
-use crate::security::{
-    SecurityEvent, SecurityEventKind, current_request_id, record_security_event,
-};
+use crate::security::{SecurityEvent, SecurityEventKind, current_request_id, store_security_event};
 
 /// The portal home's path.
 pub const BUSINESS_HOME_ROUTE: &str = "/b";
@@ -110,7 +108,9 @@ pub enum StepUpError {
 /// SEC-038, SEC-048, D-480, D-5314: `Ok` only when `principal` passed a Verify code in its own
 /// session no more than 5 minutes before `now`; else one `authz_denied` event for `route` with
 /// the member as actor and the ID of the request being answered, and one log line naming `change`
-/// (no value).
+/// (no value). When only that event's burst alert can't be raised, the event is stored and the
+/// answer is still [`StepUpError::NeedsCode`], so the person gets the code step, never an error
+/// page (D-7661).
 ///
 /// The refusal's event is written on `db`, so call this on a connection whose work is kept, never
 /// inside a transaction the caller rolls back when this refuses: the rollback would drop the
@@ -139,7 +139,7 @@ pub async fn require_step_up(
         request_id: current_request_id(),
         actor_ref: Some(principal.member),
     };
-    record_security_event(db, &event, now)
+    store_security_event(db, &event, now)
         .await
         .map_err(|_| StepUpError::Database)?;
     Err(StepUpError::NeedsCode)

@@ -28,6 +28,10 @@ use secrecy::ExposeSecret;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
+#[path = "../../../app/server/tests/support/clear_hour.rs"]
+mod clear_hour;
+use clear_hour::clear_of_the_hour;
+
 const FULL: &str = "ROC100001,Example Plumbing Co,Sample Pipes,928-555-0142,mobile,office@example.test,100 Sample Way,Lake Havasu City,86403";
 const SPARSE: &str = "ROC100002,Sample Drains LLC,,928-555-0143,,,,,";
 const LANDLINE: &str =
@@ -308,6 +312,7 @@ async fn seed_alert(pool: &PgPool, offset: &str) {
 /// a new one be raised; one from earlier the same Arizona day suppresses it.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_lic_30_unreadable_alert_follows_the_arizona_day(pool: PgPool) {
+    clear_of_the_hour().await;
     let (fixtures, mut conn) = (Fixtures::new(), app(&pool).await);
     let source = fixtures.source();
     let cases = [("-12 hours", 2), ("-1 hour", 2), ("0 seconds", 1)];

@@ -51,16 +51,20 @@ use sqlx::{PgConnection, PgPool};
 use std::collections::BTreeSet;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use tower::ServiceExt;
 const HOST: &str = "laftly.test";
 const ID_SECRET: &str = "test-only-id-secret-not-a-real-key-t746-money";
 
-/// 22:00 Arizona fixture time for both the route and sign-in.
+/// 22:00 Arizona fixture time for both the route and sign-in. Read once, so a test that runs
+/// across 5 p.m. in Arizona, when the UTC day changes, keeps one time (D-7661).
 fn now() -> Timestamp {
-    // 05:00 UTC is 22:00 in Arizona, on the preceding local day.
-    let seconds = Timestamp::now().as_second();
-    Timestamp::from_second(seconds.div_euclid(86_400) * 86_400 + 18_000).expect("fixture time")
+    static NOW: OnceLock<Timestamp> = OnceLock::new();
+    *NOW.get_or_init(|| {
+        // 05:00 UTC is 22:00 in Arizona, on the preceding local day.
+        let seconds = Timestamp::now().as_second();
+        Timestamp::from_second(seconds.div_euclid(86_400) * 86_400 + 18_000).expect("fixture time")
+    })
 }
 
 /// Fake vault.

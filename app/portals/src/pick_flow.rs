@@ -2039,11 +2039,11 @@ mod real_time_tests {
     #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn a_try_is_counted_at_real_time(pool: PgPool) {
         let ip = IpAddr::from([192, 0, 2, 7]);
+        let at: Timestamp = "2026-11-02T17:00:00Z".parse().expect("time");
         for _ in 0..CODE_TRIES_PER_IP.max {
-            let at = Timestamp::now();
             admit_code_try(&pool, (ip, None), at).await.expect("count");
         }
-        let clock: Arc<dyn Clock> = Arc::new(Ahead);
+        let clock: Arc<dyn Clock> = Arc::new(Ahead(at));
         let flow = PickFlow::<()> {
             security: WebSecurity::new(pool.clone(), Arc::clone(&clock)),
             pool,
