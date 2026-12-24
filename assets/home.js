@@ -136,7 +136,7 @@ var film=(function(){
 var box=$('#film'),V=$('#fm-v'),last=$('#fm-last'),play=$('#fm-play'),snd=$('#fm-snd'),skip=$('#fm-skip'),again=$('#fm-again'),
 tall=!matchMedia('(min-width:700px)').matches,D='assets/film/',ready=false,held=false,off=false,done=false;
 if(tall)$('.fm-low',box).insertBefore($('.fm-q',box),$('.fm-cap',box));
-var CAPS=[[0.5,3.7],[4.9,7.7],[8.5,11.25],[12.1,15.4],[15.9,18.3],[18.65,21.35],[22.0,23.7],[24.05,25.65],[26.0,28.0],[28.35,30.6],[30.95,33.25],[33.7,36.15],[36.6,39.2],[39.85,42.55]],QUOTES=[22.15,27.85],PICK=26.95,SAY=[12.6,15.4],NAG=[5,5.8,6.6,7.7],CHIP=[0.8,1.8,2.7,3.8],NAME=46.15;
+var CAPS=[[0.5,3.7],[4.9,7.7],[8.5,11.25],[12.1,15.4],[15.9,18.3],[18.65,21.35],[22.0,23.7],[24.05,25.65],[26.0,28.0],[28.35,30.6],[30.95,33.25],[33.7,36.15],[36.6,39.2],[39.85,42.55]],QUOTES=[22.15,27.85],PICK=26.95,SAY=[12.25,13.15,15.4],NAME=46.15;
 var ctlT=0;
 function ctl(on){
 clearTimeout(ctlT);box.classList.toggle('ctl',on);
@@ -162,8 +162,7 @@ CAPS.forEach(function(c,i){if(s>=c[0]&&s<c[1])n=i+1});
 if(+box.dataset.cap!==n){box.dataset.cap=n;$$('.fm-cap span',box).forEach(function(e,i){e.classList.toggle('on',i===n-1)})}
 box.classList.toggle('quotes',s>=QUOTES[0]&&s<QUOTES[1]);
 box.classList.toggle('picked',s>=PICK&&s<QUOTES[1]);
-[['.fm-rep p',NAG],['.fm-chip p',CHIP]].forEach(function(g){$$(g[0],box).forEach(function(e,i){e.classList.toggle('on',s>=g[1][i]&&s<g[1][3])})});
-box.classList.toggle('said-it',s>=SAY[0]&&s<SAY[1]);
+box.classList.toggle('typing',s>=SAY[0]&&s<SAY[1]);box.classList.toggle('said-it',s>=SAY[1]&&s<SAY[2]);
 box.classList.toggle('named',done||s>=NAME);
 if(s>30)lastPic();
 }
