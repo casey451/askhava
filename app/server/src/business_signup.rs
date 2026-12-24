@@ -96,10 +96,10 @@ use laftly_businesses::api::{
 };
 use laftly_businesses::api::{
     ConsentChannel, ContactKind, Flag, MaskedContact, NameRefusal, RecordFound, SignUpForm,
-    SignupError, SignupRecord, SignupSettings, Step, business as stored_business, check_code,
-    check_stored_signup, next_step, number_is_old, record_match, save_business_name, screen_names,
-    send_code_pooled, signup_progress, signup_record, stored_category_list, stored_enabled,
-    waiting_on_record,
+    SignedUp, SignupError, SignupRecord, SignupSettings, Step, business as stored_business,
+    check_code, check_stored_signup, next_step, number_is_old, record_match, save_business_name,
+    screen_names, send_code_pooled, signup_progress, signup_record, stored_category_list,
+    stored_enabled, waiting_on_record,
 };
 use laftly_businesses::api::{
     GuardedOpener, LinkOpener, LinkRefusal, ReviewLinks, ReviewSite, check_links,
@@ -816,7 +816,8 @@ impl Form {
         };
         let stripe = Customers(self.start.stripe.as_ref());
         let keys = (&stripe, &self.start.id_secret, map);
-        match submit_stored_signup((&self.pool, tx), keys, (&form, &links), consent, now).await {
+        let sent = submit_stored_signup((&self.pool, tx), keys, (&form, &links), consent, now);
+        match warn_no_customer(sent.await) {
             Ok(up) if up.waitlist => self.waitlist(up.business, csrf).await,
             Ok(up) => self.stored(up.business, posted, csrf, now).await,
             Err(refusal) => self.refused(&refusal, entered, csrf).await,
@@ -1889,9 +1890,20 @@ impl CsrfField for CapabilityForm {
     }
 }
 
-/// What the capability step offers one business: the checklist and the towns as (code, name).
+/// BIZ-001, FEE-036, R11 (Hermes L-3317): one warning, naming no value, when the committed
+/// sign-up's Stripe customer was not made; the Confirm press makes it.
+fn warn_no_customer(sent: Result<SignedUp, SignupRefusal>) -> Result<SignedUp, SignupRefusal> {
+    if sent.as_ref().is_ok_and(|up| !up.customer_ready) {
+        tracing::warn!("sign-up stored without its Stripe customer; Confirm retries it");
+    }
+    sent
+}
+
+/// What the capability step offers one business: the checklist, the city names it was read with
+/// and the towns as (code, name).
 struct Checklist {
     offer: Vec<TradeOffer>,
+    city: Option<CityRecord>,
     towns: Vec<(String, String)>,
 }
 
@@ -1914,7 +1926,7 @@ async fn checklist(db: &mut PgConnection, business: Uuid) -> Option<Checklist> {
     let offer = offer_for(db, business, known, (map, catalog)).await.ok()?;
     let towns = service_area_towns().ok()?;
     let towns = towns.into_iter().map(|t| (t.code, t.name)).collect();
-    Some(Checklist { offer, towns })
+    Some(Checklist { offer, city, towns })
 }
 
 /// The screen a `?step=` names; none or an unknown one is the one-page form (BIZ-049).
@@ -2007,11 +2019,17 @@ async fn capability_post(
         }
     };
     let by = (Actor::Business(business), Timestamp::now());
-    match save_capability(&mut db, business, &list.offer, &answers, by).await {
+    let known = Known {
+        roc_license: None,
+        city_names: list.city.as_ref(),
+    };
+    match save_capability(&mut db, business, known, &answers, by).await {
         Ok(_) => see_other(INBOX_CHECK_ROUTE),
-        Err(BusinessesError::NotCovered) => {
-            capability_shown(&list, (CapabilityStep::All, &values, &[]), &csrf)
-        }
+        // L-2716: the offer changed since `list` was read, so draw the form from what holds now.
+        Err(BusinessesError::NotCovered) => match checklist(&mut db, business).await {
+            Some(list) => capability_shown(&list, (CapabilityStep::All, &values, &[]), &csrf),
+            None => failure("capability checklist"),
+        },
         Err(_) => failure("capability save"),
     }
 }

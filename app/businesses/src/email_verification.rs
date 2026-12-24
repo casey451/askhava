@@ -100,7 +100,8 @@ struct Opening {
 
 /// Opens (or resends) the check of the mailbox and returns the code to email; `None` when it is
 /// verified, not returned and no change asks for it. A resend makes the earlier code stop working
-/// but keeps the wrong-code count within [`CODE_LIFE`] of the window's first send (D-1850).
+/// but keeps the wrong-code count within [`CODE_LIFE`] of the window's first send (D-1850), also
+/// when another address was asked for in between; only a right code ends it early (D-7645).
 async fn open_check(
     db_: &mut PgConnection,
     secret: &SecretString,
@@ -114,8 +115,10 @@ async fn open_check(
         "INSERT INTO businesses.mailbox_check AS c (business_id, mailbox_id, change_for, replaces, \
          requested_by, sent_at, window_at) VALUES ($1, $2, $3, $4, $5, $6, $6) \
          ON CONFLICT (business_id, mailbox_id) DO UPDATE SET \
-         tries = CASE WHEN c.open AND c.window_at > $7 THEN c.tries ELSE 0 END, \
-         window_at = CASE WHEN c.open AND c.window_at > $7 THEN c.window_at ELSE $6 END, \
+         tries = CASE WHEN c.window_at > $7 AND (c.open OR c.verified_at IS NULL \
+           OR c.verified_at < c.window_at) THEN c.tries ELSE 0 END, \
+         window_at = CASE WHEN c.window_at > $7 AND (c.open OR c.verified_at IS NULL \
+           OR c.verified_at < c.window_at) THEN c.window_at ELSE $6 END, \
          sent_at = $6, open = true, change_for = $3, replaces = $4, requested_by = $5 \
          WHERE c.verified_at IS NULL OR c.returned_at IS NOT NULL OR $4::uuid IS NOT NULL \
          RETURNING id AS \"id!\"",
@@ -312,9 +315,24 @@ async fn log(
     log_notice_change(conn, business, who, (action, "mailbox_id")).await
 }
 
+/// SEC-024, BIZ-042 (Hermes L-3315): holds `business`'s row as the foreign key of a row written
+/// later in the transaction will. Take it before any member row, the order
+/// `emergency_switch::record_alert_answer` takes them, or the two can deadlock.
+pub(crate) async fn hold_business(
+    tx: &mut PgConnection,
+    business: Uuid,
+) -> Result<(), EmailCheckError> {
+    let q = sqlx::query_scalar!(
+        "SELECT id FROM businesses.business WHERE id = $1 FOR KEY SHARE",
+        business
+    );
+    db(q.fetch_optional(tx).await).map(|_| ())
+}
+
 /// SEC-024, SEC-038: whether `by` may change `member`'s notice address now: the owner, or the
 /// member for their own address, with a Verify code no older than [`STEP_UP_LIFE`] and not from
-/// the future.
+/// the future. Locks the actor's row as [`request_change`] locks the member's, so two requests for
+/// one's own address queue instead of deadlocking (Hermes L-3315).
 async fn may_change(
     conn: &mut PgConnection,
     by: Acting,
@@ -323,7 +341,7 @@ async fn may_change(
 ) -> Result<(), EmailCheckError> {
     let q = sqlx::query!(
         "SELECT is_owner, step_up_at FROM businesses.team_member \
-         WHERE id = $1 AND business_id = $2 AND removed_at IS NULL FOR SHARE",
+         WHERE id = $1 AND business_id = $2 AND removed_at IS NULL FOR NO KEY UPDATE",
         by.member,
         by.business
     );
@@ -389,6 +407,7 @@ pub async fn request_change(
     now: Timestamp,
 ) -> Result<Option<String>, EmailCheckError> {
     let mut tx = db(conn.begin().await)?;
+    hold_business(&mut tx, by.business).await?;
     let who = (by.member, member);
     if let Err(e) = may_change(&mut tx, by, member, now).await {
         log(
@@ -403,7 +422,7 @@ pub async fn request_change(
     }
     let q = sqlx::query_scalar!(
         "SELECT mailbox_id FROM businesses.team_member \
-         WHERE id = $1 AND business_id = $2 AND removed_at IS NULL FOR UPDATE",
+         WHERE id = $1 AND business_id = $2 AND removed_at IS NULL FOR NO KEY UPDATE",
         member,
         by.business
     );

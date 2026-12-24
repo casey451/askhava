@@ -10,8 +10,8 @@ use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use laftly_ops::api::{
     CoverageCount, CoverageScope, DigestAlert, StatusChangeRow, digest_alerts, digest_opened,
-    digest_reminded, digest_sent, latest_digest, record_business_counts, system_status_changes,
-    trade_active_counts,
+    digest_reminded, digest_sent, latest_digest, record_business_counts, system_moved_to,
+    system_status_changes, trade_active_counts,
 };
 use sqlx::types::Uuid;
 
@@ -307,4 +307,28 @@ async fn td_ops_09_digest_row_sent_opened_and_reminded(mut db: Db) {
             .expect("unknown")
     );
     assert_no_contact(&format!("{row:?}"));
+}
+
+/// TD-OPS-09, D-969 (Hermes L-2804): one record's own system move into a status, in
+/// `[from, until)`: another record's move, a person's, another status, another kind and a move at
+/// the end are not it.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_ops_09_one_records_system_move_in_the_window(mut db: Db) {
+    for row in AUDIT_ROWS {
+        audit(&mut db, row).await;
+    }
+    for (n, to, moved) in [
+        (1, "active", true),
+        (1, "paused", false),
+        (2, "paused", true),
+        (3, "paused", false),
+        (4, "paused", false),
+        (5, "active", false),
+        (6, "paused", false),
+        (7, "closed", false),
+    ] {
+        let window = (at(FROM), at(TO));
+        let got = system_moved_to(&mut db, (SUBJECT, id(n)), to, window).await;
+        assert_eq!(got.expect("read"), moved, "{n} {to}");
+    }
 }

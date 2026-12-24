@@ -269,7 +269,7 @@ pub async fn stored_enabled(conn: &mut PgConnection) -> Result<BTreeSet<String>,
 
 /// BIZ-049, BIZ-004, LIC-027, D-3101: [`holder_offer`] for business `id`, its holder read once
 /// through [`holding`] (with what the caller `known`s) and the categories through
-/// [`stored_enabled`]; what the served sign-up and the portal show and pass to [`save_capability`].
+/// [`stored_enabled`]; what the served sign-up and the portal show.
 ///
 /// # Errors
 ///
@@ -377,33 +377,30 @@ pub fn kept_ticks(offer: &[TradeOffer], answers: &CapabilityAnswers) -> Vec<JobT
 }
 
 /// BIZ-049, BIZ-004, BIZ-007, BIZ-010, LIC-043: stores the step's answers for business `id` in
-/// one transaction with their audit rows: the ticks ([`kept_ticks`]) allowed only from `offer`,
-/// the towns, the after-hours answer through `set_after_hours` at `now` with
-/// [`EMERGENCY_YES_LIFE`] (a "yes" ticks only while `covered`, else it is held back and the tick
-/// left as stored, T369), then the largest job and recurring answer. Last, against the offer
-/// rebuilt server-side (never `offer`), a `no_covered_job_type` pause is lifted as in
-/// [`save_job_types`] (D-2730).
+/// one transaction with their audit rows: the ticks ([`kept_ticks`]) allowed only from the offer
+/// rebuilt under the business lock as in [`save_job_types`] (with what the caller `known`s; never
+/// the one the page showed, D-7645), the towns, the after-hours answer through `set_after_hours`
+/// at `now` with [`EMERGENCY_YES_LIFE`] (a "yes" ticks only while `covered`, else it is held back
+/// and the tick left as stored, T369), then the largest job and recurring answer. Last, a
+/// `no_covered_job_type` pause is lifted as in [`save_job_types`] (D-2730).
 ///
 /// # Errors
 ///
-/// [`BusinessesError::NotCovered`] for a tick outside `offer` (nothing is stored), `BadCode`,
-/// `UnknownBusiness`, `MovedOn`, `Refused`, `Database` or `Audit`.
+/// [`BusinessesError::NotCovered`] for a tick outside the rebuilt offer (nothing is stored),
+/// `BadCode`, `UnknownBusiness`, `MovedOn`, `Refused`, `Database` or `Audit`.
 pub async fn save_capability(
     conn: &mut PgConnection,
     id: Uuid,
-    offer: &[TradeOffer],
+    known: Known<'_>,
     answers: &CapabilityAnswers,
     (actor, now): (Actor, Timestamp),
 ) -> Result<CapabilitySaved, BusinessesError> {
-    let allowed: BTreeSet<JobTypeChoice> = offer
-        .iter()
-        .flat_map(|t| t.rows.iter().map(|r| r.choice.clone()))
-        .collect();
-    let kept = kept_ticks(offer, answers);
     let towns: Vec<&str> = answers.towns.iter().map(String::as_str).collect();
     let mut tx = db(conn.begin().await)?;
     lock(&mut tx, id).await?;
-    set_job_types(&mut tx, id, &kept, &allowed, actor).await?;
+    let (offer, parts) = rebuilt(&mut tx, id, known, shipped()?).await?;
+    let kept = kept_ticks(&offer, answers);
+    set_job_types(&mut tx, id, &kept, &choices(&offer), actor).await?;
     set_towns(&mut tx, id, &towns, actor).await?;
     let b = models::read(&mut tx, id).await?;
     let ticks = Ticks {
@@ -425,7 +422,6 @@ pub async fn save_capability(
     audit(&mut tx, &entry)
         .await
         .map_err(|_| BusinessesError::Audit)?;
-    let (offer, parts) = rebuilt(&mut tx, id, Known::default(), shipped()?).await?;
     lift_no_cover(&mut tx, id, (&offer, &parts), now).await?;
     db(tx.commit().await)?;
     Ok(CapabilitySaved {
@@ -456,11 +452,7 @@ pub async fn save_job_types(
     let mut tx = db(conn.begin().await)?;
     lock(&mut tx, id).await?;
     let (offer, parts) = rebuilt(&mut tx, id, known, maps).await?;
-    let allowed: BTreeSet<JobTypeChoice> = offer
-        .iter()
-        .flat_map(|t| t.rows.iter().map(|r| r.choice.clone()))
-        .collect();
-    set_job_types(&mut tx, id, ticks, &allowed, actor).await?;
+    set_job_types(&mut tx, id, ticks, &choices(&offer), actor).await?;
     lift_no_cover(&mut tx, id, (&offer, &parts), now).await?;
     let status = models::read(&mut tx, id).await?.status;
     db(tx.commit().await)?;
@@ -475,6 +467,12 @@ async fn lock(tx: &mut PgConnection, id: Uuid) -> Result<(), BusinessesError> {
     );
     db(lock.fetch_optional(&mut *tx).await)?.ok_or(BusinessesError::UnknownBusiness)?;
     Ok(())
+}
+
+/// LIC-043: every job type `offer` allows.
+fn choices(offer: &[TradeOffer]) -> BTreeSet<JobTypeChoice> {
+    let rows = offer.iter().flat_map(|t| &t.rows);
+    rows.map(|r| r.choice.clone()).collect()
 }
 
 /// D-2730: the offer rebuilt server-side from what business `id` holds and the stored switch,

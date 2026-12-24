@@ -16,15 +16,15 @@ use std::collections::BTreeSet;
 use jiff::Timestamp;
 use jiff::civil::date;
 use laftly_businesses::api::{
-    Capability, CapabilityAnswers, JobTypeChoice, Known, LargestJob, TradeOffer, checklist_offer,
-    create, job_types, offer_for, pre_ticked, reapply_license, save_capability,
+    BusinessesError, Capability, CapabilityAnswers, JobTypeChoice, Known, LargestJob, TradeOffer,
+    checklist_offer, create, job_types, offer_for, pre_ticked, reapply_license, save_capability,
     stored_category_list, stored_enabled,
 };
 use laftly_catalog::api::{Catalog, load, parse, set_category_enabled};
 use laftly_integration::set_app_role;
 use laftly_licensing::api::{
-    Agency, CityRecord, ClassMap, PestAttestation, import_city_list, import_roc_list,
-    record_agency_license, record_pest_attestation,
+    Agency, CityRecord, ClassMap, PestAttestation, check_license, import_city_list,
+    import_roc_list, record_agency_license, record_pest_attestation,
 };
 use laftly_ops::api::Actor;
 use sqlx::PgConnection;
@@ -113,11 +113,11 @@ fn extras(offer: &[TradeOffer]) -> BTreeSet<JobTypeChoice> {
         .collect()
 }
 
-/// Saves `ticked` from `offer` and returns what is stored.
+/// Saves `ticked` for a business `known` as its checklist read it, and returns what is stored.
 async fn save(
     conn: &mut PgConnection,
     id: Uuid,
-    offer: &[TradeOffer],
+    known: Known<'_>,
     ticked: Vec<JobTypeChoice>,
 ) -> BTreeSet<JobTypeChoice> {
     let answers = CapabilityAnswers {
@@ -129,7 +129,7 @@ async fn save(
         },
         after_hours: false,
     };
-    save_capability(conn, id, offer, &answers, (Actor::Business(id), now()))
+    save_capability(conn, id, known, &answers, (Actor::Business(id), now()))
         .await
         .expect("saved");
     job_types(conn, id)
@@ -149,7 +149,7 @@ async fn pre_ticks_and_stores(
     let ticked = pre_ticked(&offer);
     assert_eq!(ticked.iter().cloned().collect::<BTreeSet<_>>(), expected);
     assert!(!trades(&offer).contains(&"handyman"));
-    assert_eq!(save(conn, id, &offer, ticked).await, expected);
+    assert_eq!(save(conn, id, Known::default(), ticked).await, expected);
 }
 
 /// TD-BIZ-46 (LIC-015, LIC-016, BIZ-049, LIC-027): a septage hauler and a certified inspector get
@@ -237,7 +237,7 @@ async fn td_biz_46_city_list_handyman_gets_handyman_extras(pool: sqlx::PgPool) {
         "no gas line work or gas pool heater"
     );
     assert!(!trades(&offer).contains(&"electrical"));
-    let stored = save(&mut conn, id, &offer, vec![faucet.clone(), camera.clone()]).await;
+    let stored = save(&mut conn, id, known, vec![faucet.clone(), camera.clone()]).await;
     assert_eq!(stored, [faucet, camera].into_iter().collect());
 }
 
@@ -370,4 +370,46 @@ async fn signup_rechecks_choices_after_preflight(pool: sqlx::PgPool) {
         .await
         .expect("businesses");
     assert_eq!(rows, 0);
+}
+
+/// TD-BIZ-46 (BIZ-049, BIZ-050, LIC-043, LIC-002; Hermes L-2716): a job type the checklist showed
+/// but the license or the category switch no longer allows when the step is saved is refused, and
+/// nothing is stored.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_biz_46_a_tick_lost_after_the_checklist_was_shown_is_refused(pool: sqlx::PgPool) {
+    let mut conn = app(&pool).await;
+    let id = business(&mut conn, &["plumbing_repair"]).await;
+    check_license(&mut conn, id, "ROC900037")
+        .await
+        .expect("checked");
+    let shown = offer(&mut conn, id, Known::default()).await;
+    let plumbing = pre_ticked(&shown);
+    assert!(!plumbing.is_empty());
+    let pool_work = JobTypeChoice::new("pool_cleaning", "weekly pool service");
+    assert!(extras(&shown).contains(&pool_work));
+    let moved = ROC.replace("ROC900037,R-37", "ROC900037,R-11");
+    import_roc_list(&mut conn, date(2026, 11, 11), &moved)
+        .await
+        .expect("next list");
+    let when = (date(2026, 11, 11), now());
+    let classes: (&[&str], &[&str]) = (&["R-37"], &["R-11"]);
+    reapply_license(&mut conn, id, (map(), &catalog()), classes, when)
+        .await
+        .expect("re-applied");
+    switch(&mut conn, "pool_cleaning", false).await;
+    for ticked in [plumbing, vec![pool_work]] {
+        let answers = CapabilityAnswers {
+            ticked,
+            towns: vec!["lake_havasu_city".to_owned()],
+            capability: Capability {
+                largest: LargestJob::NoLimit,
+                recurring: true,
+            },
+            after_hours: false,
+        };
+        let by = (Actor::Business(id), now());
+        let saved = save_capability(&mut conn, id, Known::default(), &answers, by).await;
+        assert_eq!(saved, Err(BusinessesError::NotCovered));
+        assert_eq!(job_types(&mut conn, id).await.expect("read"), vec![]);
+    }
 }

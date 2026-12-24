@@ -58,7 +58,8 @@
 
 pub use crate::card_facts::{CardFacts, CardFactsError, card_facts};
 pub use crate::class_changes::{
-    ClassChange, RocList, bound_businesses, class_changes, latest_check_active, roc_lists,
+    ClassChange, RocList, bound_businesses, class_changes, latest_check_active, latest_roc_list,
+    roc_lists,
 };
 pub use crate::class_map::{
     ClassMap, ClassMapError, JobTypeKey, Opening, ProjectLimitRefusal, RequestIntake,
@@ -67,7 +68,7 @@ pub use crate::class_map::{
 pub use crate::daily_lists::{
     ACTIVE_CHECK_KIND, ActiveLicenses, DAILY_LISTS_KIND, DailyList, DailyListSettings,
     LIST_HOUR_KEY, LIST_RETRY_KEY, LOOKUP_BATCH_KEY, ListRun, RocStanding, lock_checks, next_slot,
-    recheck_paused, roc_standing, run_daily_list, schedule_daily_lists,
+    recheck_paused, roc_standing, run_daily_list, schedule_daily_lists, unknown_since,
 };
 pub use crate::handlers::{
     FailureLimits, LIST_FAILING_ALERT, LIST_STILL_FAILING_ALERT, ListFailureAlert, LookupOutcome,

@@ -62,8 +62,8 @@ use laftly_adapters::api::{
     AdapterError, CodeChannel, IdempotencyKey, MaskedPool, TwilioConfig, VerifyAdapter,
 };
 use laftly_businesses::api::{
-    AccountStatus, Acting, Capability, CapabilityAnswers, Checks, Event, LargestJob, PauseReason,
-    Roles, add_member, add_owner, apply, away_until, business, busy_until,
+    AccountStatus, Acting, Capability, CapabilityAnswers, Checks, Event, Known, LargestJob,
+    PauseReason, Roles, add_member, add_owner, apply, away_until, business, busy_until,
     create as create_business, record_session_step_up, remove_member, save_capability, set_roles,
     waiting_phones,
 };
@@ -825,7 +825,7 @@ async fn largest_job(w: &World, largest: LargestJob) {
     let saved = save_capability(
         &mut db,
         w.team.business,
-        &[],
+        Known::default(),
         &answers,
         (AuditActor::System, Timestamp::now()),
     );

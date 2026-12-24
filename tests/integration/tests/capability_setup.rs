@@ -11,12 +11,12 @@ use std::collections::BTreeMap;
 
 use jiff::Timestamp;
 use laftly_businesses::api::{
-    AccountStatus, BusinessesError, Capability, CapabilityAnswers, JobTypeChoice, LargestJob,
-    OfferRow, TradeOffer, capabilities, checklist_offer, create, is_recurring, job_types,
-    pre_ticked, save_capability,
+    AccountStatus, BusinessesError, Capability, CapabilityAnswers, JobTypeChoice, Known,
+    LargestJob, OfferRow, TradeOffer, capabilities, checklist_offer, create, is_recurring,
+    job_types, pre_ticked, save_capability,
 };
 use laftly_catalog::api::{Catalog, parse};
-use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind, import_roc_list};
 use laftly_ops::api::Actor;
 use laftly_portals::api::{
     CapabilityPage, CapabilityStep, CapabilityValues, FactsForm, QuoteFormFacts, capability_page,
@@ -39,6 +39,22 @@ fn catalog() -> Catalog {
 fn r11_offer() -> Vec<TradeOffer> {
     let map = ClassMap::shipped().expect("license map loads");
     checklist_offer(map, &catalog(), &["R-11"])
+}
+
+/// Stores the catalog and an ROC list with one R-11 license, and answers what its holder is known
+/// by, so a save's own offer is [`r11_offer`]'s.
+async fn r11_known(db: &mut PgConnection) -> Known<'static> {
+    laftly_catalog::api::load(db, &catalog())
+        .await
+        .expect("catalog stored");
+    let list = "license_number,class,status,issued_on\nROC900011,R-11,Active,2014-02-03\n";
+    import_roc_list(db, "2026-11-10".parse().expect("fake date"), list)
+        .await
+        .expect("ROC list");
+    Known {
+        roc_license: Some("ROC900011"),
+        city_names: None,
+    }
 }
 
 fn towns() -> Vec<(String, String)> {
@@ -157,6 +173,7 @@ fn page(step: CapabilityStep, offer: &[TradeOffer], values: &CapabilityValues) -
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_29_untick_stops_cards_and_only_no_license_extras_add(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
+    let known = r11_known(&mut db).await;
     let id = create(&mut db, false, now()).await.expect("business");
     let offer = r11_offer();
     let mut ticked = pre_ticked(&offer);
@@ -165,7 +182,7 @@ async fn td_biz_29_untick_stops_cards_and_only_no_license_extras_add(pool: sqlx:
     let refused = save_capability(
         &mut db,
         id,
-        &offer,
+        known,
         &answers(plumbing, LargestJob::NoLimit, true),
         (Actor::System, now()),
     )
@@ -174,7 +191,7 @@ async fn td_biz_29_untick_stops_cards_and_only_no_license_extras_add(pool: sqlx:
     assert!(job_types(&mut db, id).await.expect("read").is_empty());
     ticked.push(pick("window_cleaning", "inside and outside windows"));
     let all = answers(ticked, LargestJob::NoLimit, true);
-    save_capability(&mut db, id, &offer, &all, (Actor::System, now()))
+    save_capability(&mut db, id, known, &all, (Actor::System, now()))
         .await
         .expect("saved");
     let stored = job_types(&mut db, id).await.expect("read");
@@ -199,13 +216,14 @@ async fn td_biz_29_untick_stops_cards_and_only_no_license_extras_add(pool: sqlx:
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_29_largest_job_and_recurring_answers_skip(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
+    let known = r11_known(&mut db).await;
     let id = create(&mut db, false, now()).await.expect("business");
     let offer = r11_offer();
     let weekly = pick("pool_cleaning", "weekly pool service");
     let green = pick("pool_cleaning", "green pool cleanup");
     let ticked = [pre_ticked(&offer), vec![weekly.clone(), green.clone()]].concat();
     let a = answers(ticked, LargestJob::Cents(150_000), false);
-    save_capability(&mut db, id, &offer, &a, (Actor::System, now()))
+    save_capability(&mut db, id, known, &a, (Actor::System, now()))
         .await
         .expect("saved");
     let stored = job_types(&mut db, id).await.expect("read");

@@ -22,7 +22,7 @@ use sqlx::{Connection, PgConnection, Postgres, Transaction};
 use subtle::ConstantTimeEq;
 
 use crate::email_verification::{
-    CHECK_TRIES, CODE_LIFE, EmailCheckError, STEP_UP_LIFE, log_notice_change,
+    CHECK_TRIES, CODE_LIFE, EmailCheckError, STEP_UP_LIFE, hold_business, log_notice_change,
 };
 use crate::team::{Acting, NoticePurpose, TeamError, lock_mailbox, members};
 
@@ -190,6 +190,31 @@ pub async fn request_backup(
     Ok(code_of(secret, id, now))
 }
 
+/// SEC-048, BIZ-040, D-7645: the wrong tries that count against `mailbox`'s backup codes at `now`:
+/// those on every request in the business sent within [`CODE_LIFE`], replaced and removed ones too,
+/// except the ones a member made before their own right code for it. So a new code never brings new
+/// tries, a teammate's right code clears only the teammate's, and the count ends by itself
+/// [`CODE_LIFE`] after the sends the tries were made on. Read under `team::lock_mailbox`.
+async fn wrong_tries(
+    tx: &mut PgConnection,
+    (business, mailbox): (Uuid, Uuid),
+    now: Timestamp,
+) -> Result<i64, EmailCheckError> {
+    let since = now
+        .checked_sub(CODE_LIFE)
+        .map_err(|_| EmailCheckError::Database)?;
+    let q = sqlx::query_scalar!(
+        "SELECT COALESCE(sum(b.tries), 0) AS \"tries!\" FROM businesses.backup_address b \
+         WHERE b.business_id = $1 AND b.mailbox_id = $2 AND b.sent_at >= $3 \
+         AND NOT EXISTS (SELECT 1 FROM businesses.backup_address v WHERE v.business_id = $1 \
+         AND v.mailbox_id = $2 AND v.member_id = b.member_id AND v.verified_at >= b.sent_at)",
+        business,
+        mailbox,
+        since.to_sqlx() as _
+    );
+    db(q.fetch_one(tx).await)
+}
+
 /// BIZ-040: counts one wrong or late try on the request `id` and commits it.
 async fn count_try(
     mut tx: sqlx::Transaction<'_, sqlx::Postgres>,
@@ -227,11 +252,12 @@ async fn verify(
 }
 
 /// BIZ-043, BIZ-040: takes the code emailed to `member`'s newest backup request. Right, within
-/// [`CODE_LIFE`] and [`CHECK_TRIES`], while the member is current: the backup is verified, an
-/// earlier verified one is removed, the change is audit-logged and the main address told, in one
-/// transaction. Returns whether the code was taken. A right code is refused, nothing written,
-/// when the mailbox has meanwhile become the main address of a current member (checked again
-/// under `team::lock_mailbox`, so a racing `add_member` waits; D-3175).
+/// [`CODE_LIFE`] and [`CHECK_TRIES`] over all the mailbox's codes (D-7645), while the member is
+/// current: the backup is verified, an earlier verified one is removed, the change is audit-logged
+/// and the main address told, in one transaction. Returns whether the code was taken. A right code
+/// is refused, nothing written, when the mailbox has meanwhile become the main address of a
+/// current member (checked again under `team::lock_mailbox`, so a racing `add_member` waits;
+/// D-3175).
 ///
 /// # Errors
 /// [`EmailCheckError::NotAllowed`] or `Database`.
@@ -244,7 +270,7 @@ pub async fn confirm_backup(
 ) -> Result<bool, EmailCheckError> {
     let mut tx = db(conn.begin().await)?;
     let q = sqlx::query!(
-        "SELECT b.id, b.mailbox_id, b.requested_by, b.sent_at, b.tries \
+        "SELECT b.id, b.mailbox_id, b.requested_by, b.sent_at \
          FROM businesses.backup_address b \
          JOIN businesses.team_member m ON m.id = b.member_id AND m.removed_at IS NULL \
          WHERE b.business_id = $1 AND b.member_id = $2 AND b.verified_at IS NULL \
@@ -256,12 +282,15 @@ pub async fn confirm_backup(
         return Ok(false);
     };
     let sent = row.sent_at.to_jiff();
-    let live = row.tries < CHECK_TRIES && now.duration_since(sent) <= CODE_LIFE;
+    db(lock_mailbox(&mut tx, business, row.mailbox_id).await)?;
+    if wrong_tries(&mut tx, (business, row.mailbox_id), now).await? >= i64::from(CHECK_TRIES) {
+        return Ok(false);
+    }
+    let live = now.duration_since(sent) <= CODE_LIFE;
     let want = code_of(secret, row.id, sent);
     if !(live && bool::from(want.as_bytes().ct_eq(code.as_bytes()))) {
         return count_try(tx, row.id).await;
     }
-    db(lock_mailbox(&mut tx, business, row.mailbox_id).await)?;
     if is_main_address(&mut tx, business, row.mailbox_id).await? {
         return Err(EmailCheckError::NotAllowed);
     }
@@ -274,7 +303,8 @@ pub async fn confirm_backup(
 }
 
 /// BIZ-043, SEC-024, SEC-038: removes `member`'s backup (verified or pending); the main address is
-/// told when a verified one went. Returns whether a verified backup was removed.
+/// told when a verified one went, and either is audit-logged. Returns whether a verified backup was
+/// removed.
 ///
 /// # Errors
 /// As [`request_backup`].
@@ -293,10 +323,13 @@ pub async fn remove_backup(
         member,
         now.to_sqlx() as _
     );
-    let removed = db(q.fetch_all(&mut *tx).await)?.into_iter().any(|v| v);
-    if removed {
+    let gone = db(q.fetch_all(&mut *tx).await)?;
+    let removed = gone.contains(&true);
+    if !gone.is_empty() {
         let action = ("businesses.backup_removed", FIELD);
         log_notice_change(&mut tx, by.business, (by.member, member), action).await?;
+    }
+    if removed {
         tell_main(&mut tx, (by.business, member, member), now).await?;
     }
     db(tx.commit().await)?;
@@ -377,16 +410,18 @@ pub async fn notice_addresses(
     Ok(pairs.into_iter().map(|p| p.mailbox).collect())
 }
 
-/// SEC-038, BIZ-043: the write's own transaction checks [`allowed`] again, holding the acting
-/// member's row until it commits, so a removal or a lapsed code committed after [`checked`] is
-/// still refused (that refusal is not logged: the first check passed); then false when `mailbox`
-/// is a current member's main address ([`is_main_address`]).
+/// SEC-038, BIZ-043: the write's own transaction holds the business row, then (that order,
+/// [`hold_business`]) checks [`allowed`] again, holding the acting member's row until it commits,
+/// so a removal or a lapsed code committed after [`checked`] is still refused (that refusal is not
+/// logged: the first check passed); then false when `mailbox` is a current member's main address
+/// ([`is_main_address`]).
 async fn may_request(
     tx: &mut PgConnection,
     by: Acting,
     (member, mailbox): (Uuid, Uuid),
     now: Timestamp,
 ) -> Result<bool, EmailCheckError> {
+    hold_business(tx, by.business).await?;
     allowed(tx, by, member, now).await?;
     // L-2706: self changes already hold the member. For another member,
     // follow team management's owner-then-member order. Take the lock in

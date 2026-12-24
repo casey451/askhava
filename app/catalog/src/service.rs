@@ -344,3 +344,20 @@ pub(crate) async fn lock_enabled(
     .fetch_all(conn)
     .await)
 }
+
+/// LIC-001 (Hermes L-1419): whether any stored category of `codes` has a license kind in `kinds`.
+pub(crate) async fn any_license_kind(
+    conn: &mut PgConnection,
+    codes: &[String],
+    kinds: &[&str],
+) -> Result<bool, CatalogError> {
+    db(sqlx::query_scalar!(
+        "SELECT EXISTS (SELECT 1 FROM catalog.category c \
+         JOIN catalog.license_rule l ON l.category_id = c.id \
+         WHERE c.code = ANY($1) AND l.kind = ANY($2)) AS \"any!\"",
+        codes,
+        kinds as &[&str]
+    )
+    .fetch_one(conn)
+    .await)
+}
