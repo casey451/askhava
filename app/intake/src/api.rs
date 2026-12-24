@@ -93,11 +93,11 @@ pub use crate::job_texts::{
     paused_under_lock, run_job_text,
 };
 pub use crate::limits::PRE_CODE_TURNS;
-pub use crate::limits::WEB_CHATS_PER_IP;
 pub use crate::limits::{
     ALERT_TRIES, Admission, Key, Limit, LimitError, REQUESTS_ALL, REQUESTS_PER_IP,
     REQUESTS_PER_PHONE, Window, admit, admit_new_request, admit_with, count_emergency_request,
 };
+pub use crate::limits::{CODE_TRIES_PER_NUMBER, WEB_CHATS_PER_IP};
 pub use crate::link_shutoff::{locked_jobs_of, replace_quote_links};
 pub use crate::matching::{
     Candidates, FitStep, KeywordReading, Opinion, PairKind, Reading, TradeAnswer, TradeQuestion,

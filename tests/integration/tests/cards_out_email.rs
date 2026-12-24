@@ -284,6 +284,16 @@ async fn counts(db: &mut PgConnection, job: Uuid) -> (i64, i64) {
 /// Verify stand-in used by the existing web chat harness.
 struct ChatVerify;
 impl CodeStep for ChatVerify {
+    /// This fake counts no send.
+    async fn admit_send(
+        &self,
+        _: &mut sqlx::PgConnection,
+        _: Option<sqlx::types::Uuid>,
+        _: jiff::Timestamp,
+    ) -> Result<bool, laftly_intake::api::ChatError> {
+        Ok(true)
+    }
+
     /// Record-free fake send.
     async fn send(&self, _: &SecretString, _: &str) -> Result<(), ChatError> {
         Ok(())

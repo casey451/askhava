@@ -32,6 +32,7 @@ pub mod business_text_phone;
 pub mod call_status;
 pub mod cant_take_route;
 pub mod catalog_start;
+mod chat_code_limits;
 pub mod chat_codes;
 pub mod checkin;
 mod code_provider_log;
