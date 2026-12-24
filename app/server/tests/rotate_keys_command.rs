@@ -246,6 +246,7 @@ async fn a_two_version_rotation_runs_to_the_end_and_retires_v1(pool: PgPool) {
     for refused in [
         ["retire-index-version", "2"],
         ["retire-index-version", "abc"],
+        ["retire-index-version", "40000"],
     ] {
         let (done, out) = command(&pool, pairs(&[2, 1], None), &refused).await;
         said.push_str(&done.expect_err("refused"));
