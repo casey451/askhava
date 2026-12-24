@@ -4117,3 +4117,33 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
   - "You now have 1 quote for request 1001. 1 of 4 businesses has quoted so far. See it here: ..."
   - "Ya tiene 1 cotización de la solicitud 1001. 1 de 4 negocios ha cotizado hasta ahora. Véala aquí: ..."
   - Also, a business that pauses after getting a job card still counts as covering that job, so its card no longer goes to businesses that asked only for jobs nobody else covers.
+- **D-7646** (December 23, 2026): on a Spanish request, the page where she types her pick code now shows its headings, its status lines, the hint for a texted code and the "Send a new code" button in Spanish. All of it is a draft for your native-speaker review. The field labels, the error messages by the fields and "Finish my pick" on that page are still in English; they wait for your redesign. The new Spanish, with the English it stands for:
+  - "Finish your pick for request 1042" / "Termine de elegir para la solicitud 1042" (the browser tab's title stays English, like the rest of the page)
+  - "You picked quote #2." / "Usted eligió la cotización #2."
+  - "Fix this to finish your pick" / "Corrija esto para terminar de elegir"
+  - "Send a new code" / "Enviar otro código"; "Send a new code by email" / "Enviar otro código por correo"
+  - "Call me with the code instead" / "Llámenme con el código"; "Call me with a new code" / "Llámenme con otro código" (the reader is the one speaking)
+  - "Get help" / "Pida ayuda"
+  - "Type or paste the code from our text, or your phone may fill it in. It works for 10 minutes. If it runs out, press "Send a new code". You won't lose your answers." / "Escriba o pegue el código de nuestro mensaje de texto, o su teléfono puede ponerlo solo. Sirve por 10 minutos. Si se vence, toque "Enviar otro código". No perderá sus respuestas."
+  - "Type or paste the 6-digit code we sent you. ..." / "Escriba o pegue el código de 6 dígitos que le mandamos. Sirve por 10 minutos. Puede pedir otro sin perder sus respuestas."
+  - "Enter the code from our email. ..." / "Ingrese el código del correo. Es válido por 10 minutos. Puede pedir otro sin perder sus respuestas."
+  - "Enter the code you heard. ..." / "Ingrese el código que escuchó. Es válido por 10 minutos. Puede pedir otro sin perder sus respuestas."
+  - "Enter the 6-digit code from our email." / "Ingrese el código de 6 dígitos del correo."; "Enter the 6-digit code you heard." / "Ingrese el código de 6 dígitos que escuchó."
+  - "Nothing was picked, and no code was sent. Picking on this page isn't open yet." / "No se eligió nada y no se mandó ningún código. Todavía no se puede elegir en esta página."
+  - "We texted a 6-digit code to your phone. Type it below to finish your pick." / "Le mandamos un código de 6 dígitos por mensaje de texto. Escríbalo abajo para terminar de elegir."
+  - "We emailed you a 6-digit code. Enter it below to finish your pick." / "Le mandamos un código de 6 dígitos por correo. Escríbalo abajo para terminar de elegir."
+  - "We called your phone with a 6-digit code. Enter it below to finish your pick." / "Le llamamos con un código de 6 dígitos. Escríbalo abajo para terminar de elegir."
+  - "We can't send your code here. You haven't picked a quote yet." / "No podemos mandarle el código aquí. Todavía no ha elegido ninguna cotización."
+  - "We can call your phone and read you the code." / "Le podemos llamar para leerle el código."
+  - "We can't place the call right now. Calls stop at night and after a daily limit." / "No podemos llamarle ahora. Las llamadas paran de noche y después de un límite diario."
+  - "We can't text your phone right now, so no code was sent and nothing was picked." / "Ahora no podemos mandarle mensajes de texto, así que no se mandó ningún código y no se eligió nada."
+  - "You already have a pick, and that business has accepted it. Your pick stays as it is." / "Usted ya eligió, y ese negocio ya aceptó. Su elección se queda como está."
+  - "That code didn't match 5 times, so new codes are paused for 15 minutes. After that, press "Send a new code"." / "Ya van 5 códigos incorrectos, así que los códigos nuevos están en pausa por 15 minutos. Después, toque "Enviar otro código"."
+  - The same line after a called code (new in English too): it ends "press "Call me with a new code"." / "toque "Llámenme con otro código"."
+  - "That's 5 wrong codes. Wait 15 minutes, then ask for a new code by email." / "Ya van 5 códigos incorrectos. Espere 15 minutos y pida otro por correo."
+  - "We've sent as many codes as we can today. Please try again tomorrow." / "Ya mandamos todos los códigos que podemos hoy. Inténtelo de nuevo mañana."
+  - "We couldn't send the code. Press "Send a new code" to try again." / "No pudimos mandar el código. Toque "Enviar otro código" para intentarlo otra vez."
+  - "We couldn't email the code. Press "Send a new code by email" to try again." / "No pudimos mandar el código por correo. Toque "Enviar otro código por correo" para intentarlo otra vez."
+  - "This quote can't be picked right now, so your pick didn't go through. Go back to your quotes to see where things stand." / "Ahora no se puede elegir esta cotización, así que su elección no se guardó. Vuelva a sus cotizaciones para ver cómo va todo."
+- **D-7646**: Spanish now says "usted" everywhere, in texts, emails and pages. The pick-code page was the one place that said "tú". The rule is in the voice guide (`docs/voice.md`).
+- When a business ticks "Save this card" and that box can't be checked because of a fault on our side, the payment now goes through and the page says the card wasn't saved (D-7646). Before, the press failed after the job had already moved.

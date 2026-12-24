@@ -14,7 +14,7 @@
 use askama::Template;
 use jiff::Timestamp;
 use laftly_businesses::api::{
-    Acting, EmailCheckError, confirm_backup, confirm_mailbox, members, remove_backup,
+    Acting, EmailCheckError, confirm_backup, confirm_notice_change, members, remove_backup,
     request_backup, request_notice_change,
 };
 use laftly_privacy::api::{BusinessContactError, Vault, mailbox_for};
@@ -168,7 +168,7 @@ pub async fn request_address_change(
 
 /// BIZ-040, BIZ-043: takes the code emailed for `member`'s change to `address` (a notice change's
 /// mailbox minted again, D-3892; a backup's newest request); returns whether it was taken. A
-/// wrong or old code confirms nothing.
+/// wrong or old code, or one for another member's change (SEC-024, L-0183), confirms nothing.
 ///
 /// # Errors
 /// [`AddressChangeError::Taken`], `BadAddress` or `Database`.
@@ -184,7 +184,7 @@ pub async fn confirm_address_change(
     let taken = match kind {
         AddressKind::Notice => {
             let mailbox = minted(db, vault, address).await?;
-            confirm_mailbox(db, secret, (business, mailbox), code, now).await
+            confirm_notice_change(db, secret, (business, member, mailbox), code, now).await
         }
         AddressKind::Backup => confirm_backup(db, secret, (business, member), code, now).await,
     };

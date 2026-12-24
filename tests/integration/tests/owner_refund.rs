@@ -15,6 +15,7 @@ use std::sync::Mutex;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
+use laftly_integration::log_capture;
 use laftly_payments::api::{
     DisputeOpened, OwnerSubmission, RefundOutcome, StripeRefund, record_dispute,
 };
@@ -331,6 +332,29 @@ async fn a_lost_audit_row_never_hides_a_refund_that_went_through(pool: PgPool) {
         1,
         "one Stripe refund"
     );
+}
+
+/// L-3227 (SEC-006, FEE-026): when a blocked refund's audit row is lost, the log says a press was
+/// answered and never that a refund was done; nothing went to Stripe and the alert still stands.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3227_a_blocked_refund_is_never_logged_as_done(pool: PgPool) {
+    let (pick, intent) = charged(&pool, "A").await;
+    open(&pool, "du_FakeL3227", &intent).await;
+    break_refund_audit(&pool).await;
+    let stripe = FakeStripe::default();
+    let mut db = pool.acquire().await.expect("db");
+    let jar = signed_in(&mut db).await;
+    let fresh = owner(&mut db, &jar, 10).await;
+    drop(db);
+    let logs = log_capture::start_skipping("sqlx");
+    let pressed = owner_refund(&pool, (&stripe, &secret()), &fresh, pick, at(10)).await;
+    assert_eq!(pressed, Ok(RefundOutcome::Blocked));
+    let all = logs.all();
+    let said = "owner refund press answered; its audit row was not written";
+    assert_eq!(all.matches(said).count(), 1, "{all}");
+    assert!(!all.contains("refund done"), "{all}");
+    assert_eq!(audit_alerts(&pool, pick).await, 1);
+    assert!(stripe.sent.lock().expect("lock").is_empty());
 }
 
 /// The session's second factor moved to `t` seconds, as a fresh step-up would.

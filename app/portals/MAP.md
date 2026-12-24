@@ -34,6 +34,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/money_view.rs`: The owner money view page, its expense entry and its monthly CSV.
 - `src/not_a_fit.rs`: "Not a fit for us" on the business job page.
 - `src/notice_log.rs`: The notice log on each portal job page.
+- `src/notice_query.rs`: The query of the business sign-in routes, read leniently.
 - `src/notice_settings.rs`: The business's notice-address and channel page.
 - `src/owner_ai_switch.rs`: The owner's AI page: what the "AI on scrubbed text" switch still needs, the two account checklist forms and the switch itself.
 - `src/owner_auth.rs`: Casey's owner sign-in.
@@ -45,6 +46,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/owner_step_up_page.rs`: The owner's step-up page and the owner door's own paths.
 - `src/phone_approval.rs`: The owner's waiting-phones page.
 - `src/photo_upload.rs`: The homeowner's photo upload page on her portal.
+- `src/pick_code_words.rs`: The lines at the top of the quote page's code step, in English and Spanish.
 - `src/pick_flow.rs`: The quote page's pick review step and the pick result.
 - `src/quote_cards.rs`: The quote cards on the served quote page.
 - `src/quote_page.rs`: The homeowner's quote page at `/q/{token}`.
@@ -55,6 +57,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/scorecard_panels.rs`: OPS-046's first-six-weeks email panel and OPS-047's figures per pushed trade, as plain view structs for T158's scorecard page.
 - `src/security.rs`: The shared web security every browser-facing router uses.
 - `src/session.rs`: Portal sessions, their `__Host-` cookies and the CSRF tokens bound to them.
+- `src/signin_refusal.rs`: The `auth_failed` event of a refused business sign-in link, and why the link was refused.
 - `src/status.rs`: The job-status checks of the portals.
 - `src/step_up_page.rs`: The business step-up code page and its code.
 - `src/team_page.rs`: The business team page.

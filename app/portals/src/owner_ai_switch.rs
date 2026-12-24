@@ -323,14 +323,20 @@ async fn policy(conn: &mut PgConnection, form: &PolicyForm, owner: sqlx::types::
     }
 }
 
+/// AI-008, D-5690: the press on the switch. What "off" has to say is read before it is stored, so
+/// a read that fails changes nothing and the failure Casey sees is true (L-0414, L-3222).
 async fn switch(conn: &mut PgConnection, on: bool, owner: sqlx::types::Uuid) -> Made {
+    let done = if on {
+        "AI on scrubbed text is now on."
+    } else {
+        match zero_retention_in_force(conn).await {
+            Ok(true) => STILL_ON,
+            Ok(false) => "AI on scrubbed text is now off.",
+            Err(_) => return Err(OwnerToolError::Database),
+        }
+    };
     match set_ai_switch(conn, on, owner).await {
-        Ok(()) if on => Ok(Ok("AI on scrubbed text is now on.")),
-        Ok(()) => match zero_retention_in_force(conn).await {
-            Ok(true) => Ok(Ok(STILL_ON)),
-            Ok(false) => Ok(Ok("AI on scrubbed text is now off.")),
-            Err(_) => Err(OwnerToolError::Database),
-        },
+        Ok(()) => Ok(Ok(done)),
         Err(SwitchError::Refused(missing)) => {
             let (field, words) = missing_words(missing);
             let why = format!("AI can't be turned on yet. {words}");

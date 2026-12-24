@@ -128,6 +128,21 @@ pub(crate) fn page_for(
     render(facts, shown).map(Some)
 }
 
+/// BIZ-013 (L-0599): the `mailto:` link to `address`, with every byte but a letter, a digit and
+/// `@ . - _ ~ +` percent-encoded (RFC 6068), so nothing typed in an address can add a recipient, a
+/// subject or a body, or cut the address short.
+pub(crate) fn mailto(address: &str) -> String {
+    let mut link = "mailto:".to_owned();
+    for byte in address.bytes() {
+        if byte.is_ascii_alphanumeric() || b"@.-_~+".contains(&byte) {
+            link.push(char::from(byte));
+        } else {
+            link.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    link
+}
+
 #[derive(Template)]
 #[template(path = "job_release.html")]
 struct ReleaseView<'a> {
@@ -233,6 +248,29 @@ mod tests {
         assert!(page.contains(EMAIL_CHOSEN_LINE) && page.contains("testa@example.test"));
         let gone = render(facts(&[]), None).expect("page");
         assert!(gone.contains("We removed") && !gone.contains(TIP_LINE));
+    }
+
+    /// L-0599 (BIZ-013): an address with URI marks in its name links to itself alone; the words
+    /// she typed are shown as they are, and a plain address keeps its plain link.
+    #[test]
+    fn l0599_the_email_link_holds_one_address_and_nothing_else() {
+        let page = |mail| {
+            let shown = Shown {
+                first_name: "Testa",
+                address: None,
+                email: Some(mail),
+            };
+            render(facts(&[]), Some(shown)).expect("page")
+        };
+        let odd = page("x?bcc=other@evil.test&body=1%23#a@example.test");
+        let href = odd.split("href=\"mailto:").nth(1).expect("link");
+        let href = href.split('"').next().expect("href");
+        assert_eq!(
+            href,
+            "x%3Fbcc%3Dother@evil.test%26body%3D1%2523%23a@example.test"
+        );
+        assert!(odd.contains(">x?bcc=other@evil.test&#38;body=1%23#a@example.test</a>"));
+        assert!(page("te.st+a_b-c@example.test").contains("\"mailto:te.st+a_b-c@example.test\""));
     }
 
     /// TD-BIZ-12 call-log case (BIZ-035): each attempt's time, window, answer and text state, no

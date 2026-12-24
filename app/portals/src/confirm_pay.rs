@@ -1401,7 +1401,11 @@ where
             tx.commit().await.map_err(|_| ())?;
             (card_section(route, mine, now, visit.opening).await?, false)
         }
-        Some((_, true)) => ((None, None), true),
+        Some((_, true)) => {
+            // L-0244: ends the job's lock and gives the connection back before the next one.
+            tx.rollback().await.map_err(|_| ())?;
+            ((None, None), true)
+        }
         None => {
             let reply = attempt_state(&mut tx, mine.pick, (None, now)).await?;
             tx.rollback().await.map_err(|_| ())?;
@@ -2030,7 +2034,7 @@ where
     R: ReleaseSink,
 {
     let pool = &route.hooks.pool;
-    let plan = save_plan(pool, mine, attempt).await?;
+    let plan = save_plan(pool, mine, attempt).await;
     let (outcome, client, kept) = confirm_once(route, settings, mine, (plan, attempt)).await?;
     let saved = match (&outcome, kept) {
         (ChargeOutcome::Succeeded(_), Some((method, charge))) => {
@@ -2184,6 +2188,8 @@ enum SavePlan {
     Change,
     /// A saved card exists and no step-up passed: nothing is sent for saving.
     NeedsCode,
+    /// The box's own reads failed (L-0251): nothing is sent for saving.
+    Unread,
 }
 
 impl SavePlan {
@@ -2193,10 +2199,22 @@ impl SavePlan {
     }
 }
 
-/// SEC-038, FEE-014: the plan for `attempt`'s save box; a change of a saved card without a
-/// fresh code is refused and logged by `require_step_up` (an `authz_denied` event, kept apart
-/// from any transaction), and the payment still goes ahead.
-async fn save_plan(pool: &PgPool, mine: &Mine, attempt: Attempt<'_>) -> Result<SavePlan, ()> {
+/// SEC-038, FEE-014, FEE-048 (L-0251): the plan for `attempt`'s save box. It is read after the
+/// press has moved the job, so a database error here, logged once, is [`SavePlan::Unread`] and
+/// never stops the payment or the $0 answer; the reply says the card was not saved.
+async fn save_plan(pool: &PgPool, mine: &Mine, attempt: Attempt<'_>) -> SavePlan {
+    read_save_plan(pool, mine, attempt)
+        .await
+        .unwrap_or_else(|()| {
+            tracing::warn!("saved card: the save box could not be checked");
+            SavePlan::Unread
+        })
+}
+
+/// [`save_plan`]'s reads; a change of a saved card without a fresh code is refused and logged by
+/// `require_step_up` (an `authz_denied` event, kept apart from any transaction), and the payment
+/// still goes ahead.
+async fn read_save_plan(pool: &PgPool, mine: &Mine, attempt: Attempt<'_>) -> Result<SavePlan, ()> {
     if !attempt.save {
         return Ok(SavePlan::Not);
     }
@@ -2213,9 +2231,7 @@ async fn save_plan(pool: &PgPool, mine: &Mine, attempt: Attempt<'_>) -> Result<S
     }
 }
 
-/// FEE-048, SEC-038, T541: a released $0 Confirm's save plan and whether its card was stored; the
-/// pick is already released, so a database error while planning (only when the box is ticked)
-/// answers "card not saved" (`SavePlan::New`, not stored) rather than failing the press.
+/// FEE-048, SEC-038, T541: a released $0 Confirm's save plan and whether its card was stored.
 async fn plan_and_save_unpaid<S, R>(
     route: &ConfirmRoute<S, R>,
     settings: &ConfirmSettings,
@@ -2226,13 +2242,9 @@ where
     S: IntentStripe + Send + Sync,
     R: ReleaseSink,
 {
-    match save_plan(&route.hooks.pool, mine, attempt).await {
-        Ok(plan) => (
-            plan,
-            save_unpaid(route, settings, mine, (plan, attempt)).await,
-        ),
-        Err(()) => (SavePlan::New, false),
-    }
+    let plan = save_plan(&route.hooks.pool, mine, attempt).await;
+    let saved = save_unpaid(route, settings, mine, (plan, attempt)).await;
+    (plan, saved)
 }
 
 /// FEE-048, FEE-036: a $0 Confirm's card set up through an off-session SetupIntent; the card
@@ -2302,7 +2314,7 @@ async fn store_reported<S, R>(
             SavePlan::Change => change_saved_card(&mut db, &mine.who, &card, now)
                 .await
                 .is_ok(),
-            SavePlan::Not | SavePlan::NeedsCode => false,
+            SavePlan::Not | SavePlan::NeedsCode | SavePlan::Unread => false,
         };
     if !stored {
         tracing::warn!("saved card: not stored");
@@ -2761,6 +2773,7 @@ mod tests {
             ("waiting", SavePlan::New, true, "before"),
             ("waiting", SavePlan::NeedsCode, false, PAID_CODE_LINE),
             ("waiting", SavePlan::Change, false, PAID_NOT_SAVED_LINE),
+            ("waiting", SavePlan::Unread, false, PAID_NOT_SAVED_LINE),
             (
                 "approve",
                 SavePlan::NeedsCode,
@@ -2780,6 +2793,7 @@ mod tests {
         }
         assert!(SavePlan::New.stores() && SavePlan::Change.stores());
         assert!(!SavePlan::Not.stores() && !SavePlan::NeedsCode.stores());
+        assert!(!SavePlan::Unread.stores());
     }
 
     /// L-0255: `with_save` keeps a missing link missing, except the documented step-up exception.

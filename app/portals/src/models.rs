@@ -514,6 +514,22 @@ pub(crate) async fn passkeys(
     Ok(rows.into_iter().map(|r| (r.id, r.passkey)).collect())
 }
 
+/// [`passkeys`], each row locked until the caller's transaction ends, so a second sign-in waits
+/// and then reads what the first one stored (L-0405).
+pub(crate) async fn passkeys_locked(
+    tx: &mut PgConnection,
+    owner: Uuid,
+) -> Result<Vec<(Uuid, serde_json::Value)>, sqlx::Error> {
+    let rows = sqlx::query!(
+        "SELECT id, passkey AS \"passkey!\" FROM portals.owner_factor \
+         WHERE owner_id = $1 AND kind = 'passkey' ORDER BY created_at, id FOR UPDATE",
+        owner
+    )
+    .fetch_all(tx)
+    .await?;
+    Ok(rows.into_iter().map(|r| (r.id, r.passkey)).collect())
+}
+
 /// Stores a passkey's updated counter and flags after a sign-in.
 pub(crate) async fn update_passkey(
     conn: &mut PgConnection,
