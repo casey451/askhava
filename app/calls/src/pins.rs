@@ -49,6 +49,7 @@ use sha2::Sha256;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
+use crate::call_back::{self, CallBack};
 use crate::handlers::{DIALED_STATUS_PATH, dial_twiml};
 use crate::models::{self, CallsError, TryKey};
 use crate::routing::{
@@ -225,12 +226,15 @@ pub struct VoiceCall<'a> {
 
 /// What the webhook answers (CALL-002 to CALL-005, CALL-025).
 pub enum VoiceReply {
-    /// Bridge with this TwiML (holds her number: answer it, never log it); the start is stored.
+    /// Bridge with this TwiML (holds a phone number: answer it, never log it); the start is stored.
     Dial(SecretString),
     /// Ask for the PIN (again).
     AskPin,
     /// Read these words back; connect only on the caller's confirm (CALL-005).
     ReadBack(Readback),
+    /// The homeowner calls her own open line: ring this business with `call_back_dial`, once its
+    /// phone is opened; nothing is stored yet (CALL-002, D-7659).
+    CallBack(CallBack),
     /// Hang up: too many tries, refused for the day, or nothing to dial.
     HangUp,
 }
@@ -597,8 +601,8 @@ pub async fn voice_confirm_reporting(
 }
 
 /// Dials the homeowner of `line` from its pool number and stores the call's start once per
-/// parent CallSid (CALL-002, FEE-022, D-1836). The homeowner herself calling is not dialled: no
-/// business phone number is stored where `calls` can read it (D-2093). A parent CallSid binds to
+/// parent CallSid (CALL-002, FEE-022, D-1836). The homeowner herself calling is answered with
+/// [`VoiceReply::CallBack`], for `server` to ring the business (D-7659). A parent CallSid binds to
 /// one line for good: under its advisory lock (taken before any contact read, released on every
 /// returned path; held past its 2 s bound, the turn hangs up, D-6377), a call already started on
 /// another line hangs up with nothing read, and a replay re-bridges its own line only while that
@@ -611,8 +615,8 @@ async fn connect(
     line: Uuid,
     now: Timestamp,
 ) -> Result<VoiceReply, CallsError> {
-    if matches!(party, Party::Homeowner(_)) {
-        return Ok(VoiceReply::HangUp);
+    if let Party::Homeowner(her) = party {
+        return call_back::offer(db, v, (her, line)).await;
     }
     if !models::lock_parent(db, v.call_sid).await? {
         return Ok(VoiceReply::HangUp);

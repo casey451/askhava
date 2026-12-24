@@ -28,12 +28,13 @@
 //! [`place_owner_alert_call`], OPS-035's say-only call to Casey per critical alert, and
 //! [`bridge_owner`], the owner portal's bridge press, with [`alert_facts`] (OPS-028, D-3890).
 
+pub use crate::call_back::{CallBack, call_back_dial, call_back_unavailable_twiml};
 pub use crate::close_tasks::{
     CLOSE_EXPIRED_KIND, run_close_expired_at, run_close_line, schedule_close_expired,
 };
 pub use crate::handlers::{
-    DIALED_STATUS_PATH, FinishedCall, LoggedCall, call_log, call_start_confirmed, dial_twiml,
-    finished_call, line_parties, log_finished_call,
+    DIALED_STATUS_PATH, FinishedCall, HOMEOWNER_CALL_QUERY, LoggedCall, call_log,
+    call_start_confirmed, dial_twiml, finished_call, line_parties, log_finished_call,
 };
 pub use crate::lifecycle::{
     BUSINESS_NOTICE_KIND, CANCELLED_TEMPLATE, CloseReason, LINE_DAYS, LINK_TEMPLATE, LINK_TEXT_TO,

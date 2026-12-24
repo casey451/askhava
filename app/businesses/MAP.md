@@ -8,6 +8,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/api.rs`: The public face of `laftly-businesses`: everything other crates may call.
 - `src/away_busy.rs`: A business's "Away until <time>" end.
 - `src/backup_address.rs`: Each person's backup notice address.
+- `src/call_back_lines.rs`: The phones a homeowner's call back may ring, as opaque IDs.
 - `src/capability.rs`: Sign-up capability setup.
 - `src/channel_preference.rs`: The business's notice channel (email, text or both) and the recipients of one notice with each person's channels.
 - `src/complaint_holds.rs`: Complaint holds on the retention purge.
