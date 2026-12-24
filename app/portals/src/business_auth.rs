@@ -57,6 +57,7 @@
 //! (SEC-046, D-1739); this file names no vault read.
 
 use std::future::Future;
+use std::net::IpAddr;
 use std::pin::Pin;
 use std::sync::Arc;
 
@@ -75,6 +76,7 @@ use laftly_businesses::api::{business_not_left, capabilities, lock_business_not_
 use laftly_core::api::{
     Claimed, Clock, HandlerError, IdSecret, LinkKind, LinkSalt, LinkToken, link_token,
 };
+use laftly_intake::api::Admission;
 use laftly_privacy::api::{BusinessSessionProof, SessionMint};
 use secrecy::{ExposeSecret, SecretString};
 use sha2::{Digest, Sha256};
@@ -83,9 +85,11 @@ use sqlx::{PgConnection, PgPool, Postgres, pool::PoolConnection};
 use subtle::ConstantTimeEq;
 
 use crate::business_signup::CAPABILITY_ROUTE;
+use crate::limits::admit_signin_code_send;
 use crate::models;
+use crate::pick_flow::VERIFY_DAILY_THRESHOLD;
 use crate::security::{
-    CsrfField, CsrfForm, SecurityEvent, SecurityEventKind, WebSecurity, no_store,
+    ClientAddress, CsrfField, CsrfForm, SecurityEvent, SecurityEventKind, WebSecurity, no_store,
     record_security_event, refuse_cross_site,
 };
 use crate::session::{
@@ -433,7 +437,7 @@ impl<M: SignInMail> SignIn<M> {
     }
 }
 
-/// `templates/business_signin.html`: one of the five screens. `capability` is the done screen's
+/// `templates/business_signin.html`: one of the six screens. `capability` is the done screen's
 /// link to the capability step, for an owner with no saved capability row (BIZ-049, D-3676).
 #[derive(Template)]
 #[template(path = "business_signin.html")]
@@ -458,6 +462,16 @@ fn done_page(jar: CookieJar, unset: bool) -> Response {
         ("", ""),
         (false, unset.then_some(CAPABILITY_ROUTE)),
     )
+}
+
+/// The link's page at a code-send limit: `token`'s button under Confirm's "too many codes" line,
+/// a 429 (SEC-014, D-7640).
+fn limited_page(jar: CookieJar, token: &str) -> Response {
+    let mut answer = page(jar, "limited", ("", token), false);
+    if answer.status().is_success() {
+        *answer.status_mut() = StatusCode::TOO_MANY_REQUESTS;
+    }
+    answer
 }
 
 fn shown(
@@ -716,6 +730,7 @@ pub async fn signin_request<M: SignInMail>(
     jar: CookieJar,
     CsrfForm(form): CsrfForm<AddressForm>,
 ) -> Response {
+    let started = tokio::time::Instant::now();
     let email = form.email.trim();
     if !plausible(email) {
         return page(jar, "form", (email, ""), true);
@@ -732,8 +747,8 @@ pub async fn signin_request<M: SignInMail>(
         let (pool, mail) = (state.pool.clone(), Arc::clone(&state.mail));
         deliveries.push(tokio::spawn(deliver_link(pool, mail, to, (now, None))));
     }
-    wait_for_reply(deliveries, state.codes.longest_wait()).await;
-    // The floor hides whether any address was on file and how slow the mail is.
+    wait_for_reply(started, deliveries, state.codes.longest_wait()).await;
+    // The floor hides whether any address was on file and how slow the lookup and mail are.
     // Sends that outlast the floor finish in the background and log a failure.
     // The reply is the same page either way (SEC-004, SEC-026).
     page(jar, "sent", ("", ""), false)
@@ -851,6 +866,8 @@ enum Step {
     Refused,
     /// The code field; `phone` when the code went by text, `failed` after a wrong code.
     Code { phone: bool, failed: bool },
+    /// Past a code-send limit: no code went (SEC-014, D-7640).
+    Limited,
     /// Sign in; `remember` marks the browser a known device.
     SignIn { remember: bool },
 }
@@ -865,6 +882,7 @@ pub async fn signin_post<M: SignInMail>(
     State(state): State<SignIn<M>>,
     Path(token): Path<String>,
     RawQuery(raw): RawQuery,
+    ClientAddress(ip): ClientAddress,
     jar: CookieJar,
     CsrfForm(form): CsrfForm<CodeForm>,
 ) -> Response {
@@ -878,7 +896,9 @@ pub async fn signin_post<M: SignInMail>(
     let step = match (state.codes.device_codes(), well_formed(&token)) {
         (_, false) => Ok(Step::Refused),
         (None, true) => Ok(Step::SignIn { remember: false }),
-        (Some(codes), true) => device_step(codes, pool, (&jar, &token), &form.code, now).await,
+        (Some(codes), true) => {
+            device_step(codes, pool, (&jar, &token), &form.code, (ip, now)).await
+        }
     };
     let signed = match step {
         Ok(Step::SignIn { remember }) => start(pool, jar.clone(), &token, now, remember).await,
@@ -886,6 +906,7 @@ pub async fn signin_post<M: SignInMail>(
         Ok(Step::Code { phone, failed }) => {
             return code_page(jar, &with_next(&token, next), phone, failed);
         }
+        Ok(Step::Limited) => return limited_page(jar, &with_next(&token, next)),
         Err(what) => return failure(what),
     };
     match signed {
@@ -924,9 +945,9 @@ async fn device_step(
     pool: &PgPool,
     (jar, token): (&CookieJar, &str),
     code: &str,
-    now: Timestamp,
+    (ip, now): (IpAddr, Timestamp),
 ) -> Result<Step, &'static str> {
-    let (link, to) = {
+    let (link, member, to) = {
         let mut db = pool.acquire().await.map_err(|_| "database")?;
         let Some((link, member)) = open_link(&mut db, token, now)
             .await
@@ -941,15 +962,19 @@ async fn device_step(
             return Ok(Step::SignIn { remember: false });
         }
         let to = codes.to.code_to(&mut db, member).await;
-        (link, to.map_err(|_| "code address")?)
+        (link, member, to.map_err(|_| "code address")?)
     };
     let phone = to.channel() == CodeChannel::Sms;
     let code = code.trim();
     if code.is_empty() {
-        send_once(codes, pool, link, &to, now).await?;
-        return Ok(Step::Code {
-            phone,
-            failed: false,
+        let went = send_once(codes, pool, (link, member, ip), &to, now).await?;
+        return Ok(if went {
+            Step::Code {
+                phone,
+                failed: false,
+            }
+        } else {
+            Step::Limited
         });
     }
     Ok(
@@ -969,27 +994,37 @@ async fn device_step(
 /// press finds it reserved or sent and sends nothing. Verify is then called with no transaction
 /// and no connection held, and the outcome recorded: a failed send can be pressed again, and a
 /// reservation a crash left `pending` is retaken after [`SEND_STALE`] (SEC-004, SEC-018, D-1776,
-/// D-2349).
+/// D-2349). A reserved send is then counted by [`admit_signin_code_send`] for the address and the
+/// member (SEC-014, D-7640), so a press that finds the code sent counts nothing; past a limit nothing
+/// is sent and the answer is `false`; a count that failed ends as a failed send does.
 async fn send_once(
     codes: &DeviceCodes,
     pool: &PgPool,
-    link: Uuid,
+    (link, member, ip): (Uuid, Uuid, IpAddr),
     to: &CodeTo,
     now: Timestamp,
-) -> Result<(), &'static str> {
+) -> Result<bool, &'static str> {
     let stale = now.checked_sub(SEND_STALE).map_err(|_| "time")?;
     if !models::reserve_code_send(pool, link, (now, stale))
         .await
         .map_err(|_| "code record")?
     {
-        return Ok(());
+        return Ok(true);
     }
+    let threshold = i32::try_from(VERIFY_DAILY_THRESHOLD).unwrap_or(i32::MAX);
+    let admitted = admit_signin_code_send(pool, (ip, member), (now, threshold)).await;
+    let due = matches!(admitted, Ok(Admission::Admitted));
     let key = IdempotencyKey::derive(&codes.key, "verify.signin_code", &[&link.to_string()]);
-    let sent = codes.verify.send(&key, to).await;
+    let sent = due && codes.verify.send(&key, to).await;
     models::finish_code_send(pool, (link, now), sent)
         .await
         .map_err(|_| "code record")?;
-    if sent { Ok(()) } else { Err("code not sent") }
+    match (sent, admitted) {
+        (true, _) => Ok(true),
+        (false, Ok(Admission::Admitted)) => Err("code not sent"),
+        (false, Ok(Admission::Refused(_))) => Ok(false),
+        (false, Err(_)) => Err("code send limit"),
+    }
 }
 
 /// Checks `code` for `link`. A link whose code was not sent reaches no Verify and uses no try: it
@@ -1326,14 +1361,14 @@ async fn deliver_link<M: SignInMail>(
     }
 }
 
-/// Waits for the started deliveries until the reply window ends; any still running keep going
-/// in the background, and the reply is never sent before the window ends (SEC-004, SEC-026,
-/// L-0201). `longest` is [`REPLY_WINDOW`] itself except in link-only tests (D-7606).
+/// Waits for the deliveries until the reply window, counted from `started`, ends; any still running
+/// keep going in the background, and the reply is never sent before the window ends (SEC-004,
+/// SEC-026, L-0201). `longest` is [`REPLY_WINDOW`] itself except in link-only tests (D-7606).
 async fn wait_for_reply(
+    started: tokio::time::Instant,
     deliveries: Vec<tokio::task::JoinHandle<()>>,
     longest: std::time::Duration,
 ) {
-    let started = tokio::time::Instant::now();
     let drain = async {
         for delivery in deliveries {
             let _ = delivery.await;
@@ -1342,6 +1377,10 @@ async fn wait_for_reply(
     let _ = tokio::time::timeout_at(started + longest, drain).await;
     tokio::time::sleep_until(started + REPLY_WINDOW).await;
 }
+
+#[cfg(test)]
+#[path = "tests/signin_reply.rs"]
+mod signin_reply;
 
 #[cfg(test)]
 mod session_tests {

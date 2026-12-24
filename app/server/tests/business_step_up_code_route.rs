@@ -271,10 +271,11 @@ async fn a_second_send_reuses_the_record_and_its_tries(pool: PgPool) {
         5,
         "the sixth try never reached Verify"
     );
-    assert_eq!(
-        send(&app, &jar, 2).await.0,
-        429,
-        "a used-up record refuses a send until it ends"
+    let (status, refused) = send(&app, &jar, 2).await;
+    assert_eq!(status, 429, "a used-up record refuses a send until it ends");
+    assert!(
+        refused.contains("Try again in an hour, or tomorrow if you see this again."),
+        "{refused}"
     );
     assert_eq!(verify.sends.load(Ordering::SeqCst), 1);
 }
