@@ -23,7 +23,7 @@ use laftly_core::api::{
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
-use crate::contact_shapes::{domain, split_phone, zeros};
+use crate::contact_shapes::{domain, national, split_phone, zeros};
 use crate::models;
 use crate::signup::SignupError;
 
@@ -101,16 +101,17 @@ pub(crate) const CONTACT: &[&str] = &[
     "mi celular",
     "nuestro celular",
 ];
-/// Words after a [`CONTACT`] phrase that make it a turn of speech: "call us old-fashioned",
-/// "our number one rule", "llámanos anticuados" (L-2678).
+/// The [`CONTACT`] phrases a [`FIGURES_OF_SPEECH`] word may turn into a figure of speech.
+const FIGURE_PHRASES: &[&str] = &["call me", "call us", "llamame", "llamanos"];
+/// What makes one a figure of speech right after it: "call us old-fashioned", "llámanos
+/// anticuados" (L-2678). Anything else, "old homes" or a new sentence, leaves it contact wording.
 const FIGURES_OF_SPEECH: &[&str] = &[
-    "old",
+    "old fashioned",
+    "old school",
     "crazy",
     "picky",
     "fussy",
     "perfectionists",
-    "one",
-    "uno",
     "anticuado",
     "anticuada",
     "anticuados",
@@ -118,6 +119,8 @@ const FIGURES_OF_SPEECH: &[&str] = &[
     "exigentes",
     "perfeccionistas",
 ];
+/// "Our number one rule" is a ranking, which [`CLAIMS`] refuses with its own reason.
+const RANKED: &[&str] = &["our number", "nuestro numero"];
 pub(crate) const CHANNELS: &[&str] = &[
     "find us on",
     "search",
@@ -359,15 +362,31 @@ fn link(shown: &str, lower: &str, words: &[&str]) -> bool {
         || domain(shown, words)
 }
 
-/// PICK-007, L-2678: a [`CONTACT`] phrase that no [`FIGURES_OF_SPEECH`] word follows.
-fn contact_wording(words: &[&str]) -> bool {
+/// PICK-007, L-2678: a [`CONTACT`] phrase in `lower`, unless a [`FIGURES_OF_SPEECH`] entry follows
+/// with only a space between.
+fn contact_wording(lower: &str, words: &[&str]) -> bool {
     CONTACT.iter().any(|entry| {
         let phrase: Vec<&str> = entry.split(' ').collect();
+        let figure = FIGURE_PHRASES.contains(entry);
         words.windows(phrase.len()).enumerate().any(|(at, w)| {
-            let next = words.get(at + phrase.len());
-            w == phrase.as_slice() && !next.is_some_and(|n| FIGURES_OF_SPEECH.contains(n))
+            let next = at + phrase.len();
+            let ranked = RANKED.contains(entry)
+                && words.get(next).is_some_and(|n| ["one", "uno"].contains(n));
+            w == phrase.as_slice() && !ranked && !(figure && figurative(lower, words, next))
         })
     })
+}
+
+/// Whether the words from `at` are a [`FIGURES_OF_SPEECH`] entry after nothing but white space.
+/// The words are slices of `lower`, so the text between two of them is read in place.
+fn figurative(lower: &str, words: &[&str], at: usize) -> bool {
+    let place = |n: usize| words[n].as_ptr() as usize - lower.as_ptr() as usize;
+    let rest = words.get(at..).unwrap_or_default();
+    let listed = FIGURES_OF_SPEECH.iter().any(|figure| {
+        let figure: Vec<&str> = figure.split(' ').collect();
+        rest.starts_with(&figure)
+    });
+    listed && lower[place(at - 1) + words[at - 1].len()..place(at)].trim().is_empty()
 }
 
 /// PICK-007, PICK-041, D-336: a phone number, link or channel direction in a public name or line.
@@ -380,6 +399,16 @@ fn contact_or_channel(text: &str, lower: &str) -> Option<AboutUsRefusal> {
         return Some(AboutUsRefusal::Contact);
     }
     has_phrase(&words, CHANNELS).then_some(AboutUsRefusal::Channel)
+}
+
+/// LIC-011, BIZ-022, D-7653: whether a city license number is no license number but a way to reach
+/// the business: an address or domain ([`link`]), or digits that alone read as a US phone number
+/// ([`national`]). Real numbers hold 7 and more digits ("2024-00123"), so [`split_phone`] does not
+/// apply.
+pub(crate) fn contact_in_license_number(number: &str) -> bool {
+    let lower = fold_text(number);
+    let digits: String = lower.chars().filter(char::is_ascii_digit).collect();
+    national(&digits) || link(&unify_text(number), &lower, &words(&lower))
 }
 
 /// BIZ-022, WORD-003, LIC-019: screens an About us line; `no_license` for a no-license card.
@@ -396,7 +425,7 @@ pub fn screen(line: &str, no_license: bool) -> Result<(), AboutUsRefusal> {
         return Err(r);
     }
     let words = words(&lower);
-    if contact_wording(&words) {
+    if contact_wording(&lower, &words) {
         return Err(AboutUsRefusal::Contact);
     }
     let restricted = restricted_match(&visible_text(line)).is_some();

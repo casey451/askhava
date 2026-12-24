@@ -28,6 +28,8 @@ fn l2582_a_number_in_tens_words_is_a_contact() {
         "noventa y dos ochenta y cinco cincuenta y cinco",
         "veintid\u{f3}s, diecis\u{e9}is, quince",
         "nueve dos ocho",
+        "diez y seis, veinte y dos, diez y ocho",
+        "treinta y uno dos tres",
         "NOVENTA/VEINTE/OCHENTA",
     ] {
         let text = format!("Water pools on the floor, {number}.");
@@ -72,6 +74,7 @@ fn honest_number_words_stay() {
         "The house is twenty-five years old, built in 1998.",
         "Twelve windows, fifteen screens and one door.",
         "Una casa de treinta y cinco a\u{f1}os.",
+        "Una entrada de diez y seis por veinte y dos pies.",
         "Entre veinte y treinta y cinco pies.",
         "Dos o tres d\u{ed}as sin agua.",
         "De 10 o 12 pies de alto.",

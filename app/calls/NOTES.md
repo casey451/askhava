@@ -181,4 +181,4 @@
 - [CALL-011 CALL-025] (fix) L-2373, D-7653: `link_reply::lock_phone` takes one advisory lock per index-key version of the phone, ascending by digest, so instances with different keys share one during a rotation.
 - [CALL-017] (fix) L-2383, D-7653: `models::number_loads` counts the open lines per pool number in the database; `service::choose` weighs those counts.
 - [CALL-025 CALL-008 CALL-002] (fix) L-2390, L-2397, L-2401, D-7653: `caller_digest` reads "+0..." as anonymous; `dialed_line` looks in the vault index only; `routing::open_line_on` reads one open line by ID and number for a bridge or a bound read-back.
-- [CALL-002 CALL-005 PRIV-016] (fix) L-2403, D-7653: `models::contact_error` maps a failed contact read: `Database`, `Ops` (audit) or `Contact` (erased, sealed, refused). The voice route answers 500 for `Database` only and hangs up on the rest.
+- [CALL-002 CALL-005 PRIV-016] (fix) L-2403, D-7653: `models::contact_error` maps a failed contact read: `Database` (a failed audit write too) or `Contact` (erased, sealed, refused). The voice route answers 500 for `Database` only and hangs up on the rest.

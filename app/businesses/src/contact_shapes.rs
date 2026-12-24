@@ -18,8 +18,15 @@ const HOST_ENDS: &[&str] = &["com", "org", "biz", "io", "edu", "xyz", "dev", "ly
 /// Endings that are also words a sentence starts with; after a full stop they need a small letter
 /// or the end of the sentence ("Work is done right. Us locals know it" stays).
 const WORD_ENDS: &[&str] = &["net", "us"];
-/// Words before a license number ("ROC 312345, 15 years").
-const LICENSE_CUES: &[&str] = &["roc", "license", "licence", "licencia", "lic"];
+/// Endings that only ever name a domain, so "dot" before one spells it out. The rest of
+/// [`DOMAIN_ENDS`] are words and abbreviations ("Red Dot Co", "Blue Dot TV Mounting") and need an
+/// "at" or "arroba" before.
+const SPELLED_ENDS: &[&str] = &[
+    "com", "net", "org", "biz", "io", "edu", "gov", "xyz", "dev", "ly", "gg", "mx", "uk", "app",
+];
+/// Everyday words that also end domains: refused only as written in a domain ("acme.app"), not
+/// with a capital after a missing space ("Done right.Me and my crew").
+const PLAIN_ENDS: &[&str] = &["app", "shop", "me"];
 /// Marks drawn like a full stop: inside a word they are one before a [`HOST_ENDS`] ending
 /// ("acme\u{B7}com"); between words they are bullets ("Paint \u{2022} TV mounting").
 const DOTS: [char; 6] = [
@@ -51,9 +58,7 @@ struct Group<'a> {
     digits: &'a str,
     /// The text between the group before and this one.
     gap: &'a str,
-    /// The character after it.
-    after: Option<char>,
-    /// It is a price, an amount, a time, a date or a license number, never part of a phone number.
+    /// It is a price, an amount, a time or a date, never part of a phone number.
     out: bool,
 }
 
@@ -62,14 +67,14 @@ impl Group<'_> {
         self.digits.len()
     }
 
-    /// A year as a business writes it: "Since 1998".
-    fn is_year(&self) -> bool {
-        self.len() == 4 && (self.digits.starts_with("19") || self.digits.starts_with("20"))
+    fn value(&self) -> u32 {
+        self.digits.parse().unwrap_or(u32::MAX)
     }
 
-    /// Whether a letter stands between this group and the one before, which ends a number.
+    /// Whether a letter stands between this group and the one before, which ends a number; an "x"
+    /// alone may split one ("928x555x0142").
     fn starts_anew(&self) -> bool {
-        self.gap.contains(char::is_alphabetic)
+        self.gap.trim() != "x" && self.gap.contains(char::is_alphabetic)
     }
 }
 
@@ -81,58 +86,32 @@ fn groups(text: &str) -> Vec<Group<'_>> {
         match (c.is_ascii_digit(), start) {
             (true, None) => start = Some(at),
             (false, Some(from)) => {
-                let gap = &text[end..from];
-                all.push(Group {
-                    digits: &text[from..at],
-                    gap,
-                    after: text[at..].chars().next(),
-                    out: priced(gap),
-                });
+                let (digits, gap) = (&text[from..at], &text[end..from]);
+                let out = priced(gap) && !digits.starts_with('0');
+                all.push(Group { digits, gap, out });
                 (start, end) = (None, at);
             }
             _ => {}
         }
     }
-    mark_licenses(&mut all);
     mark_amounts(&mut all);
     mark_times_and_dates(&mut all);
     all
 }
 
-/// "$" right before a number, unless digits run into it ("928$555").
+/// "$" right before a number, unless other marks tie it to the digits before ("555/ $1234").
 fn priced(gap: &str) -> bool {
-    gap.strip_suffix('$')
-        .is_some_and(|rest| rest.is_empty() || rest.ends_with([' ', '(', '-']))
+    gap.strip_suffix('$').is_some_and(|rest| {
+        let tied = rest.trim_end().chars().last();
+        (rest.is_empty() || rest.ends_with([' ', '(', '-']))
+            && tied.is_none_or(|c| c.is_alphabetic() || ",;.!?(-".contains(c))
+    })
 }
 
-/// Whether the words right before a number say it is a license number ("ROC #", "lic. no. ").
-fn licensed(gap: &str) -> bool {
-    let mut words = gap
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|w| !w.is_empty())
-        .rev();
-    let mut last = words.next();
-    if last.is_some_and(|w| ["number", "numero", "num", "no"].contains(&w)) {
-        last = words.next();
-    }
-    last.is_some_and(|w| LICENSE_CUES.contains(&w))
-}
-
-/// Marks license numbers `out`, but not one that 4 more digits run on from ("ROC 928555/0142").
-fn mark_licenses(all: &mut [Group<'_>]) {
-    for i in 0..all.len() {
-        let runs_on = all
-            .get(i + 1)
-            .is_some_and(|g| g.len() == 4 && !g.is_year() && !g.gap.contains(char::is_whitespace));
-        all[i].out |= licensed(all[i].gap) && !runs_on;
-    }
-}
-
-/// Marks a percentage and an amount with thousands commas ("1,200", "1,000,000") `out`. "928,555"
-/// with 4 digits after it is a phone number, as the quote gate reads it (D-7641).
+/// Marks an amount with thousands commas ("1,200", "1,000,000") `out`. "928,555" with 4 digits
+/// after it is a phone number, as the quote gate reads it (D-7641).
 fn mark_amounts(all: &mut [Group<'_>]) {
     for i in 0..all.len() {
-        all[i].out |= all[i].after == Some('%');
         let comma = |n: usize| all.get(n).is_some_and(|g| g.gap == "," && g.len() == 3);
         let first = i == 0 || all[i].gap != ",";
         if !first || all[i].len() > 3 || !comma(i + 1) {
@@ -152,82 +131,83 @@ fn mark_amounts(all: &mut [Group<'_>]) {
     }
 }
 
-/// Marks clock times ("8:00-5:00"), "24/7" and dates with a year ("1/15/2004") `out`.
+/// Marks clock times ("8:00-5:00") and dates with a year ("1/15/2004") `out`. "5:55" between 3 and
+/// 4 more digits is the middle of a phone number ("928 5:55 0142").
 fn mark_times_and_dates(all: &mut [Group<'_>]) {
     for i in 1..all.len() {
         let (before, this) = (&all[i - 1], &all[i]);
-        let value = |g: &Group<'_>| g.digits.parse::<u32>().unwrap_or(u32::MAX);
-        let time = this.gap == ":" && this.len() == 2 && value(before) <= 24 && value(this) < 60;
-        let always = this.gap == "/" && before.digits == "24" && this.digits == "7";
-        if time || always {
+        let time =
+            this.gap == ":" && this.len() == 2 && before.value() <= 24 && this.value() < 60;
+        let inside = i >= 2
+            && all[i - 2].len() == 3
+            && !before.starts_anew()
+            && all
+                .get(i + 1)
+                .is_some_and(|g| g.len() == 4 && !g.starts_anew());
+        if time && !inside {
             (all[i - 1].out, all[i].out) = (true, true);
             continue;
         }
-        let day = |g: &Group<'_>| g.len() <= 2 && value(g) <= 31;
-        let slash = |g: &Group<'_>| ["/", "-", "."].contains(&g.gap);
-        if i >= 2
-            && this.is_year()
-            && slash(this)
-            && slash(before)
-            && day(before)
-            && day(&all[i - 2])
-        {
+        let day = |g: &Group<'_>| g.len() <= 2 && g.value() <= 31;
+        let tied = |g: &Group<'_>| ["/", "-", "."].contains(&g.gap);
+        let year = this.len() == 4 && ["19", "20"].iter().any(|c| this.digits.starts_with(c));
+        if i >= 2 && year && tied(this) && tied(before) && day(before) && day(&all[i - 2]) {
             all[i - 2..=i].iter_mut().for_each(|g| g.out = true);
         }
     }
 }
 
-/// PICK-007, L-2670: whether 7, 10 or 11 digits stand together, split by any marks but letters, as
-/// a phone number does. A list no one dials is none ([`listed`]), nor is one that starts with a
-/// year ("1998, 500 homes"). Each start is read over at most 11 digits.
+/// Whether `digits` are a US phone number: 10, or 11 starting with 1, the area code and the
+/// exchange each starting 2 to 9.
+pub(crate) fn national(digits: &str) -> bool {
+    let digits = match digits.len() {
+        11 => digits.strip_prefix('1').unwrap_or_default(),
+        10 => digits,
+        _ => "",
+    };
+    let opens = |at: usize| matches!(digits.as_bytes().get(at), Some(b'2'..=b'9'));
+    opens(0) && opens(3)
+}
+
+/// PICK-007, L-2670: whether digit groups that stand together, split by any marks but letters,
+/// read as a phone number ([`dialable`]). Each start is read over at most 11 digits.
 pub(crate) fn split_phone(typed: &str) -> bool {
     let all = groups(typed);
     (0..all.len()).any(|start| {
-        if all[start].is_year() {
-            return false;
-        }
-        let mut digits = 0;
+        let mut digits = String::new();
         for (n, group) in all[start..].iter().enumerate() {
-            if group.out || (n > 0 && group.starts_anew()) {
+            if group.out || (n > 0 && group.starts_anew()) || digits.len() + group.len() > 11 {
                 return false;
             }
-            digits += group.len();
-            let whole =
-                digits == 7 || digits == 10 || (digits == 11 && all[start].digits.starts_with('1'));
-            if whole && !listed(&all[start..=start + n]) {
+            digits.push_str(group.digits);
+            if dialable(&digits, &all[start..=start + n]) {
                 return true;
-            }
-            if digits >= 11 {
-                return false;
             }
         }
         false
     })
 }
 
-/// Whether `run` is a list of sizes, counts or Arizona ZIP codes, not one number in pieces: ZIPs;
-/// round hundreds ("500, 1000 gallon"); or, when not grouped as phones are, numbers that never go
-/// down ("5, 10, 15, 20") or all end in 0 ("30, 20, 10, 5" is no such list).
-fn listed(run: &[Group<'_>]) -> bool {
-    let all = |test: &dyn Fn(&str) -> bool| run.len() > 1 && run.iter().all(|g| test(g.digits));
-    let size = |d: &str| !d.starts_with('0');
-    if all(&|d| d.len() == 5 && (d.starts_with("85") || d.starts_with("86")))
-        || all(&|d| size(d) && d.ends_with("00"))
-    {
-        return true;
+/// Whether `run`, whose digits are `digits`, is a phone number in pieces: a possible number (7
+/// digits, or [`national`]) grouped as people write one (3-4, 3-3-4, 1-3-3-4, or its middle split
+/// as a time), digit by digit with one mark throughout, or with a piece no count or size starts
+/// with ("92,85,55,01,42"). Digits that only add up are a list: sizes, prices, hours, roads. So
+/// are round hundreds ("500, 1000 gallon") and digits that only climb ("2, 3, 4, 5, 6, 7, 8").
+fn dialable(digits: &str, run: &[Group<'_>]) -> bool {
+    let local = digits.len() == 7 && digits.starts_with(|c| ('2'..='9').contains(&c));
+    if !(local || national(digits)) || run.iter().all(|g| g.digits.ends_with("00") && !g.digits.starts_with('0')) {
+        return false;
     }
     let lengths: Vec<usize> = run.iter().map(Group::len).collect();
-    let area = |g: &Group<'_>| !g.digits.starts_with(['0', '1']);
-    let grouped = match lengths[..] {
-        [3, 4] => area(&run[0]),
-        [3, 3, 4] => area(&run[0]) && area(&run[1]),
-        [1, 3, 3, 4] => area(&run[1]) && area(&run[2]),
-        _ => false,
-    };
-    let value = |g: &Group<'_>| g.digits.parse::<u64>().unwrap_or(0);
-    let climbs = run.windows(2).all(|w| value(&w[0]) <= value(&w[1]));
-    let small = all(&|d| size(d) && d.len() <= 4);
-    !grouped && small && (climbs || all(&|d| d.ends_with('0')))
+    let grouped = matches!(
+        lengths[..],
+        [3, 4] | [3, 3, 4] | [1, 3, 3, 4] | [3, 1, 2, 4]
+    );
+    let climbs = run.windows(2).all(|w| w[0].value() <= w[1].value());
+    let even = run[1..].windows(2).all(|w| w[0].gap == w[1].gap);
+    let single = lengths.iter().all(|&len| len == 1) && even && !climbs;
+    let padded = run.len() > 1 && run.iter().any(|g| g.len() > 1 && g.digits.starts_with('0'));
+    grouped || single || padded
 }
 
 /// `token` without its outer marks and any path, in small letters, when it is one of `ends`.
@@ -247,10 +227,17 @@ pub(crate) fn domain(shown: &str, words: &[&str]) -> bool {
             .windows(2)
             .any(|p| p[0].contains(char::is_alphanumeric) && ending(p[1], ends))
     };
+    // "acme.Me" may be a sentence that lost its space; "acme.me" and "ACME.ME" are domains.
+    let titled = |token: &str| {
+        let end = token.rsplit('.').next().unwrap_or_default();
+        end.starts_with(char::is_uppercase) && end.contains(char::is_lowercase)
+    };
     let tokens: Vec<&str> = shown.split_whitespace().collect();
-    tokens
-        .iter()
-        .any(|t| glued(t, DOMAIN_ENDS) || glued(&t.replace(DOTS, "."), HOST_ENDS))
+    tokens.iter().any(|t| {
+        glued(t, DOMAIN_ENDS)
+            || (glued(t, PLAIN_ENDS) && !titled(t))
+            || glued(&t.replace(DOTS, "."), HOST_ENDS)
+    })
         || (1..tokens.len()).any(|i| spaced(&tokens, i))
         || spelled(words)
 }
@@ -280,7 +267,7 @@ fn spaced(tokens: &[&str], i: usize) -> bool {
     host && (ending(this, HOST_ENDS) || (ending(this, WORD_ENDS) && (small || last)))
 }
 
-/// Whether `words` spell a domain or an email: "acme dot com", "acme dotcom", "pat arroba acme",
+/// Whether `words` spell a domain or an email: "acme dot com" ([`SPELLED_ENDS`]), "acme dotcom", "pat arroba acme",
 /// or "at" with a name of 1 or 2 words, "dot" or "punto" and a word ("at 8 on the dot" stays).
 fn spelled(words: &[&str]) -> bool {
     let dot = |w: &str| w == "dot" || w == "punto";
@@ -289,7 +276,7 @@ fn spelled(words: &[&str]) -> bool {
         let joined = ["dotcom", "puntocom"]
             .iter()
             .any(|end| word.ends_with(end) && (i > 0 || word.len() > end.len()));
-        let ends = after.first().is_some_and(|w| DOMAIN_ENDS.contains(w))
+        let ends = after.first().is_some_and(|w| SPELLED_ENDS.contains(w))
             || after.starts_with(&["c", "o", "m"]);
         let email = word == "at"
             && (1..=2).any(|n| after.get(n).is_some_and(|w| dot(w)) && after.len() > n + 1);

@@ -5,8 +5,8 @@
 //! city license number a no-license business entered, then writes or replaces the one
 //! `businesses.business_name` row with an audit row naming the field only (PRIV-028). A name with
 //! a phone number, a link or a direction to another channel is refused with its reason and
-//! nothing is stored ([`screen_public_name`]); the city license number goes through the same
-//! screen (D-3037). [`check_links`] accepts only a Google Business Profile link shape
+//! nothing is stored ([`screen_public_name`]); the city license number has its own screen
+//! ([`screen_city_license`], D-7653). [`check_links`] accepts only a Google Business Profile link shape
 //! ([`GOOGLE_SHAPES`]) and a Yelp business page ([`YELP_SHAPES`]) with no phone number and no
 //! link inside it, and only when it opens through the SEC-041 guard ([`GuardedOpener`] over
 //! `adapters::api::fetch_untrusted`); only a
@@ -16,13 +16,13 @@
 use std::time::Duration;
 
 use laftly_adapters::api::{FetchError, FetchPolicy, WebLink, fetch_untrusted};
-use laftly_core::api::unify_text;
+use laftly_core::api::{is_invisible, unify_text};
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 use thiserror::Error;
 
-use crate::about_us::{AboutUsRefusal, screen_public_name};
+use crate::about_us::{AboutUsRefusal, contact_in_license_number, screen_public_name};
 use crate::models::BusinessesError;
 
 /// The longest business name or trade name (D-2943).
@@ -68,9 +68,10 @@ pub enum NameRefusal {
     Screened(AboutUsRefusal),
     /// The city license number is over [`CITY_LICENSE_MAX`] characters.
     CityLicense,
-    /// The city license number holds a phone number, a link or a direction to another channel
-    /// (D-3037).
+    /// The city license number is a phone number, an address or a domain (D-7653).
     CityLicenseScreened(AboutUsRefusal),
+    /// The city license number holds a character no license number has (D-7653).
+    CityLicenseCharacters,
 }
 
 impl NameRefusal {
@@ -83,6 +84,10 @@ impl NameRefusal {
             Self::Screened(r) | Self::CityLicenseScreened(r) => r.reason(),
             Self::CityLicense => {
                 "Keep the city license number to 64 characters or fewer.".to_owned()
+            }
+            Self::CityLicenseCharacters => {
+                "Use only letters, numbers, spaces and - / . # in the city license number."
+                    .to_owned()
             }
         }
     }
@@ -181,8 +186,29 @@ fn given(text: Option<&str>) -> Option<&str> {
     text.map(str::trim).filter(|t| !t.is_empty())
 }
 
-/// BIZ-022, PICK-041, D-336, D-2943, D-2954, D-3037: checks the names and the city license
-/// number (length, then the same phone, link and channel screen); the trimmed values on success.
+/// LIC-011, BIZ-022, D-7653: the city license number's own screen: at most [`CITY_LICENSE_MAX`]
+/// characters, no phone number, address or domain, and only letters, digits, spaces and `-/.#`.
+/// The public-name screen refused real license numbers, so it does not apply.
+fn screen_city_license(number: &str) -> Result<(), NameRefusal> {
+    if number.chars().count() > CITY_LICENSE_MAX {
+        return Err(NameRefusal::CityLicense);
+    }
+    if contact_in_license_number(number) {
+        return Err(NameRefusal::CityLicenseScreened(AboutUsRefusal::Contact));
+    }
+    let known = |c: char| {
+        (c.is_alphabetic() && !is_invisible(c)) || c.is_ascii_digit() || " -/.#".contains(c)
+    };
+    if number.chars().all(known) {
+        Ok(())
+    } else {
+        Err(NameRefusal::CityLicenseCharacters)
+    }
+}
+
+/// BIZ-022, LIC-011, PICK-041, D-336, D-2943, D-2954: checks the names (length, then the phone,
+/// link and channel screen) and the city license number ([`screen_city_license`]); the trimmed
+/// values on success.
 ///
 /// # Errors
 /// The first [`NameRefusal`].
@@ -201,10 +227,7 @@ pub fn screen_names<'a>(
     }
     let city = given(city_license);
     if let Some(c) = city {
-        if c.chars().count() > CITY_LICENSE_MAX {
-            return Err(NameRefusal::CityLicense);
-        }
-        screen_public_name(c).map_err(NameRefusal::CityLicenseScreened)?;
+        screen_city_license(c)?;
     }
     Ok((name, trade, city))
 }
@@ -734,7 +757,58 @@ mod tests {
         }
     }
 
-    /// BIZ-022, D-3037: the city license number gets the public-name screen; a plain number passes.
+    /// LIC-011, BIZ-022, D-7653: a real license number passes, however the city writes it, also one
+    /// with 7 or more digits; a US phone number, an address, a domain and any other mark do not.
+    #[test]
+    fn td_biz_32_real_city_license_numbers_pass() {
+        let long = "9".repeat(64);
+        for city in [
+            "CL-7001",
+            "2024-00123",
+            "24/00123",
+            "BL 2024.00123",
+            "#24-00123",
+            "HAV 1234567",
+            "20240012345",
+            "0285550142",
+            "928-155-0142",
+            "24-001 / 24-002",
+            "LIC. NO. CA 4521",
+            long.as_str(),
+        ] {
+            let got = screen_names("Sample Plumbing", None, Some(city));
+            assert_eq!(got, Ok(("Sample Plumbing", None, Some(city))), "{city}");
+        }
+        for city in [
+            "928-555-0142",
+            "928 555 0142",
+            "9285550142",
+            "928/555/0142",
+            "CL 928.555.0142",
+            "1 928 555 0142",
+            "1 (928) 555 0142",
+            "\u{FF19}28-555-0142",
+            "pat@acme",
+            "acme.us",
+            "acme . com",
+            "www acme",
+            "acme dot com",
+            "24_00123",
+            "24,00123",
+            "24-00123!",
+            "24\u{200B}00123",
+            "24\u{2022}00123",
+        ] {
+            let got = screen_names("Sample Plumbing", None, Some(city));
+            assert!(got.is_err(), "{city}");
+            assert_eq!(
+                got,
+                screen_names("Sample Plumbing", Some("Sample"), Some(city))
+            );
+        }
+    }
+
+    /// BIZ-022, LIC-011, D-7653: the city license number's own screen; a plain number passes.
     #[test]
     fn td_biz_32_city_license_number_is_screened() {
         let ok = screen_names("Sample Plumbing", None, Some(" CL-7001 "));
@@ -743,7 +817,6 @@ mod tests {
             ("928-555-0100", AboutUsRefusal::Contact),
             ("sampleplumbing.com", AboutUsRefusal::Contact),
             ("https://example.com", AboutUsRefusal::Contact),
-            ("search us on Google", AboutUsRefusal::Channel),
         ];
         for (city, why) in cases {
             let got = screen_names("Sample Plumbing", None, Some(city));

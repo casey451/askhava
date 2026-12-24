@@ -2,6 +2,14 @@
 
 These are decisions Claude made on its own and logged so the build never waits (`BUILD_BRIEF.md:542`). Older entries below may have been superseded by a later decision (the own-or-rent question, the 12-month price lock and then any price lock (D-1494), the 1-business-day reply, the call window, the heat text and 211 lines); the spec in `docs/spec/` and the latest `D-###` win (D-482). None of them blocks anything. Each item names its entry in `docs/decisions.md`, which has the exact source lines. The ones most worth a second look come first.
 
+## City license numbers are no longer mistaken for phone numbers (D-7653, December 24, 2026)
+
+Fable decided this for you; nothing needs you now.
+
+- **What was wrong.** The sign-up form checked a city license number the way it checks a business name, so a real number like "2024-00123" was refused as a phone number.
+- **What it does now.** The field takes letters, numbers, spaces and - / . #. It refuses a web address, an email address, or digits that are a real phone number.
+- **One new sentence on the form:** "Use only letters, numbers, spaces and - / . # in the city license number." It is in English only, like the form's other error messages.
+
 ## When "safe" ends an emergency hold (D-7635, December 23, 2026)
 
 Fable decided this for you. It changes wording you approved earlier, so please read it; nothing waits for you.

@@ -45,14 +45,13 @@ pub enum CallsError {
     NoFreePin,
 }
 
-/// A failed contact read as this crate's: a database fault stays [`CallsError::Database`] (the
-/// webhook's 500), an audit row or alert that could not be written is `Ops`, and anything else is
+/// A failed contact read as this crate's: a database fault, a failed write of the read's audit row
+/// among them, is [`CallsError::Database`] (the webhook's 500), and anything else is
 /// [`CallsError::Contact`], so a sealed or erased contact is never reported as a database or
 /// suppression-list fault (L-2403, D-7653).
 pub(crate) fn contact_error(error: VaultError) -> CallsError {
     match error {
-        VaultError::Database => CallsError::Database,
-        VaultError::Audit => CallsError::Ops,
+        VaultError::Database | VaultError::Audit => CallsError::Database,
         _ => CallsError::Contact,
     }
 }

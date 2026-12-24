@@ -30,7 +30,6 @@ const TWO_DIGITS: &[&str] = &[
     "seventy",
     "eighty",
     "ninety",
-    "diez",
     "doce",
     "trece",
     "catorce",
@@ -39,7 +38,6 @@ const TWO_DIGITS: &[&str] = &[
     "diecisiete",
     "dieciocho",
     "diecinueve",
-    "veinte",
     "veintiuno",
     "veintiun",
     "veintiuna",
@@ -52,8 +50,11 @@ const TWO_DIGITS: &[&str] = &[
     "veintiocho",
     "veintinueve",
 ];
-/// The tens that take "y" and a unit: "treinta y cinco" is one number of two digits.
+/// The tens that take "y" and a unit: "treinta y cinco" is one number of two digits, and so are
+/// the older spellings "diez y seis" and "veinte y dos".
 const SPANISH_TENS: &[&str] = &[
+    "diez",
+    "veinte",
     "treinta",
     "cuarenta",
     "cincuenta",
@@ -136,6 +137,8 @@ mod tests {
             read("cincuenta y cinco doce"),
             [Some(2), Some(0), Some(0), Some(2)]
         );
+        assert_eq!(read("diez y seis"), [Some(2), Some(0), Some(0)]);
+        assert_eq!(read("veinte y treinta"), [Some(2), None, Some(2)]);
         assert_eq!(read("once cuatro"), [Some(2), Some(1)]);
         assert_eq!(read("only once"), [None, None]);
         assert_eq!(read("un dia y una noche"), [None; 5]);
