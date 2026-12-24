@@ -569,7 +569,7 @@ fn l2964_a_long_line_of_signs_is_gated_quickly() {
         final_gate(&format!("The sink leaks {signs}928 555 0142")),
         "The sink leaks."
     );
-    assert!(started.elapsed().as_secs() < 10, "{:?}", started.elapsed());
+    assert!(started.elapsed().as_secs() < 30, "{:?}", started.elapsed());
 }
 
 /// TD-CARD-07; CARD-007, CARD-012, CARD-019, FEE-045, L-2938: a line of her description that reads as

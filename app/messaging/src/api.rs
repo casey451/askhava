@@ -40,7 +40,7 @@ pub use crate::business_eligibility::{
 };
 pub use crate::business_notices::{
     BUSINESS_NOTICE_KIND, JOB_CARD_TEMPLATE, LINK_LIFE, NoticeOutcome, NoticeSender, NoticeWorker,
-    PickEmail, PickEmailAsk, SIGN_IN_URL, SendChecks, business_notice, card_notice_accepted,
+    PickEmail, PickEmailAsk, SIGN_IN_URL, SendChecks, business_notice, card_notices_accepted,
     held_until, run_business_notice, sign_in_link,
 };
 pub use crate::checkin_email::{
