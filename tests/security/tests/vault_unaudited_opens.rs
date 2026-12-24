@@ -24,8 +24,8 @@ const NOT_READS: [(&str, &str); 4] = [
     ("update_email.rs", "replaces_update_address"),
 ];
 
-/// The openers of an email or a stated name.
-const NAMED: [&str; 2] = ["open_email", "open_stated"];
+/// The openers of an email, a stated name or a typed address.
+const NAMED: [&str; 3] = ["open_email", "open_stated", "open_address"];
 /// The openers beneath and beside them.
 const INNER: [&str; 5] = [
     ".open(",
@@ -36,13 +36,14 @@ const INNER: [&str; 5] = [
 ];
 /// Every caller of [`INNER`]: the wrappers in `vault.rs`, and functions whose own read or rotation
 /// writes the audit row.
-const INNER_CALLERS: [(&str, &str); 12] = [
+const INNER_CALLERS: [(&str, &str); 13] = [
     ("business_contacts.rs", "open_one"),
     ("business_contacts.rs", "reseal"),
     ("photos.rs", "open_as_row"),
     ("photos.rs", "open_link"),
     ("photos.rs", "reseal_photo"),
     ("vault.rs", "open"),
+    ("vault.rs", "open_address"),
     ("vault.rs", "open_business"),
     ("vault.rs", "open_email"),
     ("vault.rs", "open_stated"),
@@ -120,7 +121,7 @@ fn priv_003_only_listed_functions_call_the_inner_openers() {
 }
 
 #[test]
-fn priv_004_the_two_openers_stay_inside_privacy() {
+fn priv_004_the_openers_stay_inside_privacy() {
     let vault = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/privacy/src/vault.rs");
     let src = fs::read_to_string(vault).expect("source");
     for opener in NAMED {

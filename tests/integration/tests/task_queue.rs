@@ -511,6 +511,42 @@ fn the_client_ip_comes_only_from_the_named_edge_header() {
     assert!(ClientIpPolicy::from_pairs(bad).is_err());
 }
 
+/// SEC-040, L-1363, L-1365: a header a client can write itself is refused as the edge header, in any
+/// spelling, so a wrong setting stops the start.
+#[test]
+fn a_header_a_client_writes_is_never_the_edge_header() {
+    for name in [
+        "X-Forwarded-For",
+        " x-forwarded-for ",
+        "Forwarded",
+        "CF-Connecting-IP",
+        "True-Client-IP",
+        "X-Client-IP",
+        "X-Original-Forwarded-For",
+    ] {
+        let pair = [("LAFTLY_CLIENT_IP_HEADER".to_owned(), name.to_owned())];
+        assert!(ClientIpPolicy::from_pairs(pair).is_err(), "{name}");
+    }
+}
+
+/// SEC-040, SEC-053, L-1375: a proxied host counts however it is written (port, root dot), and so
+/// does Cloudflare's IPv4 address written as IPv6.
+#[test]
+fn one_host_and_one_address_count_the_same_however_written() {
+    let peer = ip("10.0.0.2");
+    let visitor = ("cf-connecting-ip", "198.51.100.7");
+    for listed in ["www.laftly.com", "WWW.laftly.com.", "www.laftly.com:443"] {
+        let proxied = policy(&[("LAFTLY_PROXIED_HOSTS", listed)]);
+        for host in ["www.laftly.com", "www.laftly.com.", "www.laftly.com.:443"] {
+            for edge in ["172.64.1.1", "::ffff:172.64.1.1"] {
+                let sent = headers(&[("host", host), ("x-real-ip", edge), visitor]);
+                let case = format!("{listed} {host} {edge}");
+                assert_eq!(proxied.client_ip(&sent, peer), ip("198.51.100.7"), "{case}");
+            }
+        }
+    }
+}
+
 /// TD-SEC-19 (SEC-040, SEC-053): `CF-Connecting-IP` is ignored on a DNS-only hostname and, on a
 /// proxied one, honoured only when the edge saw a Cloudflare address.
 #[test]
