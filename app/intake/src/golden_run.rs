@@ -157,13 +157,28 @@ pub async fn run_golden(
     run_golden_for(db, &catalog_version(), at).await
 }
 
-/// Every stored run, newest first, for T210's report (OPS-040).
+/// The newest stored run, the one the monthly report shows; `None`
+/// before the first run (OPS-040, D-7660).
 ///
 /// # Errors
 ///
 /// [`IntakeError::Database`].
-pub async fn golden_results(db: &mut PgConnection) -> Result<Vec<GoldenResultRow>, IntakeError> {
-    models::golden_rows(db).await
+pub async fn latest_golden_result(
+    db: &mut PgConnection,
+) -> Result<Option<GoldenResultRow>, IntakeError> {
+    let row = sqlx::query!(
+        "SELECT catalog_version, rows_total, rows_right, ran_at \
+         FROM intake.golden_result ORDER BY ran_at DESC, id LIMIT 1"
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(|_| IntakeError::Database)?;
+    Ok(row.map(|r| GoldenResultRow {
+        catalog_version: r.catalog_version,
+        rows_total: r.rows_total,
+        rows_right: r.rows_right,
+        ran_at: r.ran_at.to_jiff(),
+    }))
 }
 
 impl GoldenResultRow {

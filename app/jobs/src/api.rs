@@ -28,7 +28,7 @@ pub use crate::feedback_purge::{
 };
 pub use crate::final_event::FINAL_STATUS_KIND;
 pub use crate::flag_inputs::{
-    CHECK_IN_ANSWER, ConnectedAnswers, connected_answers, record_check_in_answer,
+    CHECK_IN_ANSWER, ConnectedAnswers, connected_by_window, record_check_in_answer,
 };
 pub use crate::followups::{
     Answer, CHECK_IN_DAY3, CHECK_IN_DAY14, CHECK_IN_KIND, FEEDBACK_REQUEST, Inbound, Next,
@@ -55,7 +55,8 @@ pub use crate::request_counts::{
 };
 pub use crate::scorecard_inputs::{TradeJobs, WeekRequests, jobs_by_trade, requests_per_week};
 pub use crate::service::{
-    TIMER_KIND, create, job_number, move_to, raise_number_floor, restart_timer, run_timer,
+    TIMER_KIND, create, job_number, job_numbers, move_to, raise_number_floor, restart_timer,
+    run_timer, status_times,
 };
 pub use crate::status::JobStatus;
 pub use crate::timer_backstop::{
@@ -149,7 +150,7 @@ pub async fn lock_for_quote_change(
 /// the words and tick as sent and never changed; there is no rating or tone column, so
 /// [`feedback::shown`] cannot leave feedback out for being negative.
 pub mod feedback {
-    pub use crate::feedback_of_job::{GivenFeedback, of_job};
+    pub use crate::feedback_of_job::{GivenFeedback, of_jobs};
     use jiff::Timestamp;
     use jiff_sqlx::ToSqlx;
     use laftly_ops::api::{Actor, AuditEntry, Change, audit};

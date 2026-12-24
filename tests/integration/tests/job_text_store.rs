@@ -22,7 +22,7 @@ use laftly_privacy::api::{
 use laftly_quotes::api::{
     CardFacts, CardParts, DEFAULT_MIN_WORDS, JobCard, KeptCard, MAX_DESCRIPTION_TEXTS, Place,
     build_card, card_digest, description, keep_card, keep_description, mark_card_sent,
-    run_text_purge, sent_card, stored_card, unsent_cards, whole_description,
+    run_text_purge, sent_card, stored_card, unsent_cards, whole_descriptions,
 };
 use secrecy::SecretString;
 use serde_json::json;
@@ -547,7 +547,9 @@ async fn l3049_a_flood_of_texts_is_read_up_to_the_cap(pool: PgPool) {
     assert_eq!(read.parts(), words(3));
     let read = description(&mut db, full).await;
     assert_eq!(read.expect("read").expect("words").parts(), words(cap));
-    let whole = whole_description(&mut db, job).await.expect("read");
-    assert_eq!(whole.expect("words").parts(), words(cap + 5));
+    let asked = [other, job, Uuid::from_u128(4)];
+    let whole = whole_descriptions(&mut db, &asked).await.expect("read");
+    assert_eq!(whole[&job].parts(), words(cap + 5));
+    assert_eq!((whole[&other].parts(), whole.len()), (&*words(3), 2));
     assert_eq!(description(&mut db, Uuid::from_u128(4)).await, Ok(None));
 }

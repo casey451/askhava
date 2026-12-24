@@ -1,10 +1,21 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT format, original, earliest_visit::text AS visit, visit_part, edited_at FROM quotes.quote WHERE job_id = $1 AND business_id = $2 AND confirmed AND withdrawn_at IS NULL",
+  "query": "SELECT business_id, format, original, earliest_visit::text AS visit, visit_part, edited_at FROM quotes.quote WHERE job_id = $1 AND business_id = ANY($2) AND confirmed AND withdrawn_at IS NULL",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
+        "name": "business_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "quotes.quote",
+            "name": "business_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
         "name": "format",
         "type_info": "Text",
         "origin": {
@@ -15,7 +26,7 @@
         }
       },
       {
-        "ordinal": 1,
+        "ordinal": 2,
         "name": "original",
         "type_info": "Text",
         "origin": {
@@ -26,13 +37,13 @@
         }
       },
       {
-        "ordinal": 2,
+        "ordinal": 3,
         "name": "visit",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "visit_part",
         "type_info": "Text",
         "origin": {
@@ -43,7 +54,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "edited_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -57,10 +68,11 @@
     "parameters": {
       "Left": [
         "Uuid",
-        "Uuid"
+        "UuidArray"
       ]
     },
     "nullable": [
+      false,
       false,
       false,
       null,
@@ -68,5 +80,5 @@
       true
     ]
   },
-  "hash": "6ddf6eba34e404c0ce4faab37c66a5ebf5b75566d4c173928b395948b4e21c3f"
+  "hash": "7fab912bbd49264abd9a5faa2a54f3efc58f4548e068425f9f90a4e37e203c93"
 }

@@ -37,19 +37,39 @@ pub async fn settled_pick(
     job: Uuid,
     at: Timestamp,
 ) -> Result<Option<SettledPick>, PicksError> {
+    Ok(settled_picks(db, &[(job, at)]).await?.pop().flatten())
+}
+
+/// JOB-016, D-7421, D-7660: [`settled_pick`] of each `(job, at)` of `asked`, in that order, read in
+/// one statement. Reads only.
+///
+/// # Errors
+/// [`PicksError::Database`].
+pub async fn settled_picks(
+    db: &mut PgConnection,
+    asked: &[(Uuid, Timestamp)],
+) -> Result<Vec<Option<SettledPick>>, PicksError> {
     let codes: Vec<&str> = SETTLED.iter().map(|s| s.code()).collect();
-    let row = sqlx::query!(
-        "SELECT id, business_id FROM picks.pick WHERE job_id = $1 AND status = ANY($2)
-         AND picked_at <= $3 ORDER BY picked_at DESC, id DESC LIMIT 1",
-        job,
+    let jobs: Vec<Uuid> = asked.iter().map(|(job, _)| *job).collect();
+    let times: Vec<_> = asked.iter().map(|(_, at)| at.to_sqlx()).collect();
+    let rows = sqlx::query!(
+        r#"SELECT p.id AS "id?", p.business_id AS "business_id?"
+           FROM unnest($1::uuid[], $2::timestamptz[]) WITH ORDINALITY AS asked (job, at, n)
+           LEFT JOIN LATERAL (
+             SELECT id, business_id FROM picks.pick
+             WHERE job_id = asked.job AND status = ANY($3) AND picked_at <= asked.at
+             ORDER BY picked_at DESC, id DESC LIMIT 1) p ON true
+           ORDER BY asked.n"#,
+        &jobs,
+        &times as _,
         &codes as &[&str],
-        at.to_sqlx() as _,
     )
-    .fetch_optional(db)
+    .fetch_all(db)
     .await
     .map_err(|_| PicksError::Database)?;
-    Ok(row.map(|r| SettledPick {
-        pick: r.id,
-        business: r.business_id,
-    }))
+    let picks = rows.into_iter().map(|r| {
+        let (pick, business) = r.id.zip(r.business_id)?;
+        Some(SettledPick { pick, business })
+    });
+    Ok(picks.collect())
 }

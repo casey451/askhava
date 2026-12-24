@@ -1,7 +1,7 @@
 //! The records matching reads and returns, and the `quotes.job_card` query (migration
 //! `0067_quotes_matching.sql`; CARD-001 to CARD-004, CARD-016, CARD-018, LIC-035); T046 adds
 //! the `quotes.quote` queries (migration `0070_quotes_quote.sql`; PICK-001, PICK-002, TXT-042);
-//! T186 adds [`stored_card`], what a quote card reads of a shown quote (PICK-003, PICK-040);
+//! T186 adds [`stored_cards`], what quote cards read of a job's shown quotes (PICK-003, PICK-040);
 //! T047 adds [`list_rows`], the quotes the LIST text states (TXT-031, PICK-002; T384 keeps
 //! withdrawn and unavailable ones in place, PICK-051); T213 adds
 //! [`page_counts`], the business job page's counts and card check (CARD-019, CARD-023); T249 adds
@@ -10,7 +10,7 @@
 //! Nothing here holds a homeowner's detail: a job is its offer towns, its candidate job types and
 //! its scrubbed text (PRIV-001); a business is IDs, codes and ticks.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -552,33 +552,35 @@ pub(crate) struct StoredCard {
     pub edited_at: Option<Timestamp>,
 }
 
-/// PICK-003: the stored card of a confirmed, unwithdrawn quote, or none (PICK-002, PICK-006).
-pub(crate) async fn stored_card(
+/// PICK-003: the stored card of each of `businesses`' confirmed, unwithdrawn quotes on `job`, by
+/// business; one without such a quote is absent (PICK-002, PICK-006, D-7660).
+pub(crate) async fn stored_cards(
     db: &mut PgConnection,
     job: Uuid,
-    business: Uuid,
-) -> Result<Option<StoredCard>, QuotesError> {
-    let row = sqlx::query!(
-        "SELECT format, original, earliest_visit::text AS visit, visit_part, edited_at \
-         FROM quotes.quote \
-         WHERE job_id = $1 AND business_id = $2 AND confirmed AND withdrawn_at IS NULL",
+    businesses: &[Uuid],
+) -> Result<HashMap<Uuid, StoredCard>, QuotesError> {
+    let rows = sqlx::query!(
+        "SELECT business_id, format, original, earliest_visit::text AS visit, visit_part, \
+         edited_at FROM quotes.quote \
+         WHERE job_id = $1 AND business_id = ANY($2) AND confirmed AND withdrawn_at IS NULL",
         job,
-        business
+        businesses
     )
-    .fetch_optional(db)
+    .fetch_all(db)
     .await
     .map_err(|_| QuotesError::Database)?;
-    let Some(row) = row else { return Ok(None) };
-    let format = Format::from_code(&row.format).ok_or(QuotesError::Database)?;
-    let part = row.visit_part.as_deref().and_then(DayPart::from_code);
-    let date = row.visit.and_then(|d| d.parse::<jiff::civil::Date>().ok());
-    let visit = date.zip(part);
-    Ok(Some(StoredCard {
-        format,
-        original: row.original,
-        earliest_visit: visit,
-        edited_at: row.edited_at.map(jiff_sqlx::Timestamp::to_jiff),
-    }))
+    let cards = rows.into_iter().map(|row| {
+        let part = row.visit_part.as_deref().and_then(DayPart::from_code);
+        let date = row.visit.and_then(|d| d.parse::<jiff::civil::Date>().ok());
+        let card = StoredCard {
+            format: Format::from_code(&row.format).ok_or(QuotesError::Database)?,
+            original: row.original,
+            earliest_visit: date.zip(part),
+            edited_at: row.edited_at.map(jiff_sqlx::Timestamp::to_jiff),
+        };
+        Ok::<_, QuotesError>((row.business_id, card))
+    });
+    cards.collect()
 }
 
 /// One pickable quote the LIST text states: who made it, the price exactly as stored and the

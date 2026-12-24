@@ -16,9 +16,10 @@
 //! `privacy::api::read_business_mailbox` under `BusinessPurpose::PhoneApproval` on a bare
 //! connection (D-1848, D-3262): the vault is `main`'s own (`RouterParts::with_vault`), else the
 //! Twilio webhooks', as `owner_portal` takes it (D-4726). Without either, or for a removed member
-//! (`sign_in_lines` answers `None`) or an address the vault no longer holds, the page shows one
+//! (not in `members`) or an address the vault no longer holds, the page shows one
 //! fixed line in its place. No address, number or token is logged (PRIV-016, R15).
 
+use std::collections::{HashMap, HashSet};
 use std::net::IpAddr;
 use std::sync::Arc;
 
@@ -30,7 +31,7 @@ use axum::middleware::{Next, from_fn, from_fn_with_state};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use laftly_businesses::api::{
-    Acting, TeamError, WaitingPhone, approve_phone, reject_phone, sign_in_lines, waiting_phones,
+    Acting, TeamError, WaitingPhone, approve_phone, members, reject_phone, waiting_phones,
 };
 use laftly_core::api::{Clock, SystemClock};
 use laftly_portals::api::{
@@ -42,7 +43,8 @@ use laftly_portals::api::{
 };
 use laftly_privacy::api::{BusinessContactError, BusinessPurpose, Vault, read_business_mailbox};
 use secrecy::ExposeSecret;
-use sqlx::PgPool;
+use sqlx::types::Uuid;
+use sqlx::{PgConnection, PgPool};
 
 use crate::business_portal::not_found;
 use crate::inbound_text::Webhooks;
@@ -157,23 +159,30 @@ async fn denied(state: &Phones, (ip, route): (IpAddr, &str), who: &BusinessPrinc
     not_found()
 }
 
-/// BIZ-033, D-3744, D-3889: the sign-in address of the member who set `phone`'s number, read on
-/// a bare connection under `PhoneApproval`; `None` with no vault, a removed member or an address
-/// the vault no longer holds.
-async fn set_by(state: &Phones, phone: &WaitingPhone) -> Result<Option<String>, ()> {
-    let Some(vault) = state.vault.get() else {
-        return Ok(None);
+/// BIZ-033, D-3744, D-3889: the sign-in address of each current member of `business` who set one of
+/// the `waiting` numbers, by member. Each is read once under `PhoneApproval` however many phones
+/// they set, all on the bare connection `db` (L-1535, D-7660); none with no vault, and a removed
+/// member or one whose address the vault no longer holds is absent.
+async fn addresses(
+    (db, vault): (&mut PgConnection, Option<&Vault>),
+    business: Uuid,
+    waiting: &[WaitingPhone],
+) -> Result<HashMap<Uuid, String>, ()> {
+    let mut found = HashMap::new();
+    let Some(vault) = vault.filter(|_| !waiting.is_empty()) else {
+        return Ok(found);
     };
-    let mut db = state.pool.acquire().await.map_err(|_| ())?;
-    let Some(lines) = sign_in_lines(&mut db, phone.set_by).await.map_err(|_| ())? else {
-        return Ok(None);
-    };
-    let purpose = BusinessPurpose::PhoneApproval;
-    match read_business_mailbox(&mut db, vault, purpose, lines.mailbox).await {
-        Ok(address) => Ok(Some(address.expose_secret().to_owned())),
-        Err(BusinessContactError::NotFound) => Ok(None),
-        Err(_) => Err(()),
+    let setters: HashSet<Uuid> = waiting.iter().map(|phone| phone.set_by).collect();
+    let team = members(db, business).await.map_err(|_| ())?;
+    for member in team.iter().filter(|m| setters.contains(&m.id)) {
+        let purpose = BusinessPurpose::PhoneApproval;
+        match read_business_mailbox(db, vault, purpose, member.mailbox).await {
+            Ok(address) => found.insert(member.id, address.expose_secret().to_owned()),
+            Err(BusinessContactError::NotFound) => None,
+            Err(_) => return Err(()),
+        };
     }
+    Ok(found)
 }
 
 /// BIZ-033: the owner's page with `note` as `status`: the business's waiting phones, each with
@@ -192,17 +201,17 @@ async fn shown(
     let Ok(waiting) = waiting_phones(&mut db, who.business()).await else {
         return failed("waiting phones");
     };
+    let vault = state.vault.get();
+    let Ok(known) = addresses((&mut db, vault), who.business(), &waiting).await else {
+        return failed("member address");
+    };
     drop(db);
-    let mut phones = Vec::with_capacity(waiting.len());
-    for phone in waiting {
-        let Ok(address) = set_by(state, &phone).await else {
-            return failed("member address");
-        };
-        phones.push(ShownPhone {
+    let phones: Vec<ShownPhone> = (waiting.into_iter())
+        .map(|phone| ShownPhone {
+            set_by: known.get(&phone.set_by).cloned(),
             phone,
-            set_by: address,
-        });
-    }
+        })
+        .collect();
     match phone_approval_page(&phones, note, &csrf) {
         Ok(html) => (status, Html(html)).into_response(),
         Err(_) => failed("phones page"),

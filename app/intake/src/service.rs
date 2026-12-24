@@ -1464,6 +1464,19 @@ pub async fn conversation(
     models::conversation(db, id).await
 }
 
+/// The stored rows of the requests `ids` ([`conversation`]), oldest first, read in one statement;
+/// an unknown ID is left out (PRIV-031, D-7660).
+///
+/// # Errors
+///
+/// [`IntakeError::Database`].
+pub async fn conversations(
+    db: &mut PgConnection,
+    ids: &[Uuid],
+) -> Result<Vec<models::ConversationRow>, IntakeError> {
+    models::conversations(db, ids).await
+}
+
 /// The consent records of a request, oldest first (CON-005, CON-022).
 ///
 /// # Errors
@@ -1474,6 +1487,19 @@ pub async fn consent_records(
     conversation: Uuid,
 ) -> Result<Vec<ConsentRecordRow>, IntakeError> {
     models::consent_records(db, conversation).await
+}
+
+/// The consent records of every request of `conversations`, oldest first, read in one statement
+/// (CON-005, CON-022, PRIV-031, D-7660).
+///
+/// # Errors
+///
+/// [`IntakeError::Database`].
+pub async fn consent_records_of(
+    db: &mut PgConnection,
+    conversations: &[Uuid],
+) -> Result<Vec<ConsentRecordRow>, IntakeError> {
+    models::consent_records_of(db, conversations).await
 }
 
 /// Whether a job card may go out for a request: only once its consent is recorded (CON-007). The
