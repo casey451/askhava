@@ -59,6 +59,9 @@ pub enum IntakeError {
     /// D-5848); nothing is queued.
     #[error("intake request has no consent for this text")]
     NoConsent,
+    /// The page's photo could not be cleaned, sealed or stored; not a database error (D-7652).
+    #[error("intake could not store the photo")]
+    Photo,
 }
 
 /// `intake.homeowner`: one person by vault contact ID.

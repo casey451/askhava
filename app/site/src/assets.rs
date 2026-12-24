@@ -254,7 +254,7 @@ mod tests {
     }
 
     /// WEB-027, D-4252: each hero crop is listed with its image type, holds that format's bytes,
-    /// is 100 KB or less and carries no Exif, XMP or GPS block.
+    /// is 100 KB or less and carries no Exif, XMP or other metadata chunk.
     #[test]
     fn every_photo_is_listed_small_and_without_metadata() {
         for (name, mime, magic) in [
@@ -265,12 +265,62 @@ mod tests {
             assert_eq!(photo.mime, mime, "{name}");
             assert_eq!(photo.bytes[8..12], magic, "{name}");
             assert!(photo.bytes.len() <= 100 * 1024, "{name}");
-            for block in [&b"Exif"[..], b"<x:xmpmeta", b"XMP ", b"GPS"] {
-                assert!(
-                    !photo.bytes.windows(block.len()).any(|w| w == block),
-                    "{name}"
-                );
+            assert!(plain_webp(photo.bytes), "{name}");
+        }
+    }
+
+    /// The four-byte little-endian length at `at` in `bytes`.
+    fn length_at(bytes: &[u8], at: usize) -> Option<usize> {
+        let word = bytes.get(at..at + 4)?.try_into().ok()?;
+        usize::try_from(u32::from_le_bytes(word)).ok()
+    }
+
+    /// Whether `bytes` are a WebP holding only image chunks to its last byte: no `EXIF`, `XMP ` or
+    /// `ICCP` chunk, whose contents carry no name to search for.
+    fn plain_webp(bytes: &[u8]) -> bool {
+        const IMAGE: [&[u8]; 4] = [b"VP8 ", b"VP8L", b"VP8X", b"ALPH"];
+        let mut at = 12;
+        while at < bytes.len() {
+            let Some(length) = length_at(bytes, at + 4) else {
+                return false;
+            };
+            if !IMAGE.contains(&&bytes[at..at + 4]) {
+                return false;
             }
+            at += 8 + length + length % 2;
+        }
+        at == bytes.len() && length_at(bytes, 4) == Some(bytes.len() - 8)
+    }
+
+    /// A WebP file of `chunks`, each an even number of bytes.
+    fn webp(chunks: &[(&[u8; 4], &[u8])]) -> Vec<u8> {
+        let size = |n: usize| u32::try_from(n).expect("small").to_le_bytes();
+        let mut body = b"WEBP".to_vec();
+        for (kind, bytes) in chunks {
+            body.extend([kind.as_slice(), &size(bytes.len()), bytes].concat());
+        }
+        [b"RIFF".as_slice(), &size(body.len()), &body].concat()
+    }
+
+    /// WEB-027, L-2451: a made-up one-pixel WebP is plain; the same picture with an `EXIF` chunk
+    /// (a made-up TIFF block with a GPS table, no text in it), an `XMP ` or an `ICCP` chunk, or with
+    /// bytes after its end, is not.
+    #[test]
+    fn a_webp_with_any_metadata_chunk_is_refused() {
+        let pixel = b"\x2f\0\0\0\x10\x07\x10\x11\x11\x88\x88\xfe\x07\0";
+        let canvas = b"\x08\0\0\0\0\0\0\0\0\0";
+        let tiff = b"II*\0\x08\0\0\0\x01\0\x25\x88\x04\0\x01\0\0\0\x1a\0\0\0\0\0\0\0\
+            \x01\0\x01\0\x02\0\x02\0\0\0N\0\0\0\0\0\0\0";
+        let plain = webp(&[(b"VP8X", canvas), (b"VP8L", pixel)]);
+        assert!(plain_webp(&plain));
+        assert!(!plain_webp(&[plain, b"tail".to_vec()].concat()));
+        for (kind, block) in [
+            (b"EXIF", tiff.as_slice()),
+            (b"XMP ", b"<x:xmpmeta/>"),
+            (b"ICCP", b"fake"),
+        ] {
+            let file = webp(&[(b"VP8X", canvas), (b"VP8L", pixel), (kind, block)]);
+            assert!(!plain_webp(&file), "{}", String::from_utf8_lossy(kind));
         }
     }
 
@@ -284,8 +334,40 @@ mod tests {
         assert!(
             text.starts_with("<svg") && text.contains("id=\"mark\"") && text.contains("#245849")
         );
-        for gone in ["<script", "<title", "<metadata", " on", "href"] {
-            assert!(!text.contains(gone), "{gone}");
+        assert!(plain_svg(text));
+    }
+
+    /// Whether `text` is an SVG of `svg` and `path` elements only, with no event attribute (after
+    /// any white space and in any case) and no link.
+    fn plain_svg(text: &str) -> bool {
+        let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let flat = flat.to_lowercase();
+        let name = |tag: &str| tag.split([' ', '>']).next().map(str::to_owned);
+        let mut names = flat.split('<').skip(1).filter_map(name);
+        names.all(|n| ["svg", "/svg", "path"].contains(&n.as_str()))
+            && ![" on", "href"].iter().any(|gone| flat.contains(gone))
+    }
+
+    /// WEB-027, L-2452: a made-up mark is plain; with an event attribute after a line break or a
+    /// tab, a link, a style block or any other element, it is not.
+    #[test]
+    fn an_svg_that_can_run_a_script_is_refused() {
+        let mark = |attribute: &str, inside: &str| {
+            format!("<svg xmlns=\"x\"{attribute}><path d=\"M0 0Z\"/>{inside}</svg>")
+        };
+        assert!(plain_svg(&mark("\n width=\"1\"", "")));
+        for (attribute, inside) in [
+            ("\nonload=\"x()\"", ""),
+            ("\tonclick=\"x()\"", ""),
+            (" ONLOAD=\"x()\"", ""),
+            ("\nhref=\"x\"", ""),
+            ("", "<script>x()</script>"),
+            ("", "<style>path{}</style>"),
+            ("", "<foreignObject/>"),
+            ("", "<title>x</title>"),
+        ] {
+            let svg = mark(attribute, inside);
+            assert!(!plain_svg(&svg), "{svg}");
         }
     }
 

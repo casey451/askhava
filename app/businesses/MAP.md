@@ -4,7 +4,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 
 - `src/about_us.rs`: The "About us" line and the public business name screen.
 - `src/account_emails.rs`: The welcome and phone-stopped emails.
-- `src/active_count.rs`: The active businesses of one catalog category, category-wide.
+- `src/active_count.rs`: The active businesses of one catalog category, category-wide, and the waitlist counts of many.
 - `src/api.rs`: The public face of `laftly-businesses`: everything other crates may call.
 - `src/away_busy.rs`: A business's "Away until <time>" end.
 - `src/backup_address.rs`: Each person's backup notice address.

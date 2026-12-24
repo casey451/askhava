@@ -39,7 +39,7 @@ pub use crate::account_emails::{
     AccountDirectory, AccountMailer, NO_ACCOUNT_SENDER, PHONE_STOPPED_EMAIL, WELCOME_EMAIL,
     run_phone_stopped, run_welcome,
 };
-pub use crate::active_count::active_in_category;
+pub use crate::active_count::{active_in_category, waitlist_counts};
 pub use crate::away_busy::{
     BUSY_END_KIND, away_until, busy_until, run_busy_end, set_away, set_busy,
 };
