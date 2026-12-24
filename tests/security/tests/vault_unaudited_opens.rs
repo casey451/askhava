@@ -36,7 +36,7 @@ const INNER: [&str; 5] = [
 ];
 /// Every caller of [`INNER`]: the wrappers in `vault.rs`, and functions whose own read or rotation
 /// writes the audit row.
-const INNER_CALLERS: [(&str, &str); 13] = [
+const INNER_CALLERS: [(&str, &str); 14] = [
     ("business_contacts.rs", "open_one"),
     ("business_contacts.rs", "reseal"),
     ("photos.rs", "open_as_row"),
@@ -47,6 +47,7 @@ const INNER_CALLERS: [(&str, &str); 13] = [
     ("vault.rs", "open_business"),
     ("vault.rs", "open_email"),
     ("vault.rs", "open_stated"),
+    ("vault/owner_totp.rs", "open_owner_totp"),
     ("vault/reads.rs", "open_row"),
     ("vault/reads.rs", "read_audited"),
     ("vault/rotation.rs", "rotate_batch"),
@@ -130,6 +131,26 @@ fn priv_004_the_openers_stay_inside_privacy() {
             "{opener}"
         );
     }
+}
+
+/// L-0393: the owner's authenticator secret is public to `portals`' sign-in alone; every other file
+/// under `app/` that opens one fails here.
+#[test]
+fn only_the_owner_sign_in_opens_the_authenticator_secret() {
+    let app = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app");
+    let mut callers = BTreeSet::new();
+    for module in fs::read_dir(&app).expect("app") {
+        let src = module.expect("module").path().join("src");
+        for path in sources(&src) {
+            let text = fs::read_to_string(&path).expect("source");
+            if !openers(&text, &["open_owner_totp("]).is_empty() {
+                let file = path.strip_prefix(&app).expect("under app");
+                callers.insert(file.to_str().expect("utf-8").to_owned());
+            }
+        }
+    }
+    let only = BTreeSet::from(["portals/src/owner_totp.rs".to_owned()]);
+    assert_eq!(callers, only);
 }
 
 #[test]

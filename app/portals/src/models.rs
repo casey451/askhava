@@ -419,24 +419,6 @@ pub(crate) async fn set_owner_password(
     .map(|_| ())
 }
 
-/// Registers a TOTP authenticator with its 20-byte `secret`; returns the factor ID.
-pub(crate) async fn insert_totp(
-    conn: &mut PgConnection,
-    owner: Uuid,
-    secret: &[u8],
-    now: Timestamp,
-) -> Result<Uuid, sqlx::Error> {
-    sqlx::query_scalar!(
-        "INSERT INTO portals.owner_factor (owner_id, kind, totp_secret, created_at) \
-         VALUES ($1, 'totp', $2, $3) RETURNING id",
-        owner,
-        secret,
-        now.to_sqlx(),
-    )
-    .fetch_one(conn)
-    .await
-}
-
 /// Registers a passkey (webauthn-rs's credential JSON); returns the factor ID.
 pub(crate) async fn insert_passkey(
     conn: &mut PgConnection,
@@ -464,39 +446,6 @@ pub(crate) async fn factor_count(conn: &mut PgConnection, owner: Uuid) -> Result
     .fetch_one(conn)
     .await?;
     Ok(count.unwrap_or(0))
-}
-
-/// The owner's TOTP factors and their secrets.
-pub(crate) async fn totp_factors(
-    conn: &mut PgConnection,
-    owner: Uuid,
-) -> Result<Vec<(Uuid, Vec<u8>)>, sqlx::Error> {
-    let rows = sqlx::query!(
-        "SELECT id, totp_secret AS \"secret!\" FROM portals.owner_factor \
-         WHERE owner_id = $1 AND kind = 'totp' ORDER BY created_at, id",
-        owner
-    )
-    .fetch_all(conn)
-    .await?;
-    Ok(rows.into_iter().map(|r| (r.id, r.secret)).collect())
-}
-
-/// Accepts TOTP step `step` for `factor` only if it is later than the last one accepted, so a
-/// code is never accepted twice (RFC 6238 section 5.2).
-pub(crate) async fn use_totp_step(
-    conn: &mut PgConnection,
-    factor: Uuid,
-    step: i64,
-) -> Result<bool, sqlx::Error> {
-    let done = sqlx::query!(
-        "UPDATE portals.owner_factor SET totp_last_step = $2 \
-         WHERE id = $1 AND (totp_last_step IS NULL OR totp_last_step < $2)",
-        factor,
-        step
-    )
-    .execute(conn)
-    .await?;
-    Ok(done.rows_affected() == 1)
 }
 
 /// The owner's passkeys as webauthn-rs JSON.

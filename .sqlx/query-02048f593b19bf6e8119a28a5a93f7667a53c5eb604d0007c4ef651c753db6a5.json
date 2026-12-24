@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, owner_id, totp_secret AS \"sealed!\" FROM portals.owner_factor WHERE kind = 'totp' AND get_byte(totp_secret, 0) * 256 + get_byte(totp_secret, 1) < $1 ORDER BY id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "portals.owner_factor",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "owner_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "portals.owner_factor",
+            "name": "owner_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "sealed!",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "portals.owner_factor",
+            "name": "totp_secret"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "02048f593b19bf6e8119a28a5a93f7667a53c5eb604d0007c4ef651c753db6a5"
+}

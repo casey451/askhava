@@ -38,12 +38,14 @@ struct Reply {
 async fn world(pool: &PgPool) -> World {
     let mut db = pool.acquire().await.expect("db");
     let now = Timestamp::now();
-    let enrollment = bootstrap_owner(&mut db, Some(TOKEN), PASSWORD, now)
+    let enrollment = bootstrap_owner(&mut db, (Some(TOKEN), &vault()), PASSWORD, now)
         .await
         .expect("bootstrap");
     let secret = Secret::try_from_base32(enrollment.totp_secret.expose_secret()).expect("secret");
     let code = totp_code(secret.as_bytes(), now);
-    let auth = OwnerAuth::new(HOST, "https://laftly.test").expect("auth");
+    let auth = OwnerAuth::new(HOST, "https://laftly.test")
+        .expect("auth")
+        .with_vault(Some(std::sync::Arc::new(vault())));
     let jar = owner_sign_in(
         &mut db,
         CookieJar::new(),
@@ -58,7 +60,7 @@ async fn world(pool: &PgPool) -> World {
         app: build_router(
             pool.clone(),
             Router::new(),
-            RouterParts::from((None, None, None, None)),
+            RouterParts::from((None, None, None, None)).with_vault(Some(vault())),
         ),
         pool: pool.clone(),
         jar: own_jar(&jar),
@@ -261,4 +263,15 @@ async fn o07_nonqualifying_headers_never_ack(pool: PgPool) {
     assert_eq!(opened(&w).await, None);
     assert_eq!(get(&w, DIGEST, &w.jar).await.status, 200);
     assert!(opened(&w).await.is_some());
+}
+
+/// Fake vault keys; they seal the owner's authenticator secret (L-0393).
+fn vault() -> laftly_privacy::api::Vault {
+    use base64::Engine as _;
+    let key = |b: u8| {
+        let text = base64::engine::general_purpose::STANDARD.encode([b; 32]);
+        secrecy::SecretString::from(format!("1:{text}"))
+    };
+    let url = secrecy::SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
+    laftly_privacy::api::Vault::new(&key(0x39), &key(0x93), &url).expect("vault")
 }

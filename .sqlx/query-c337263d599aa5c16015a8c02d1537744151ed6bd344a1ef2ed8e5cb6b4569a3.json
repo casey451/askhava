@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO portals.owner_factor (id, owner_id, kind, totp_secret, created_at) VALUES ($1, $2, 'totp', $3, $4)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Bytea",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c337263d599aa5c16015a8c02d1537744151ed6bd344a1ef2ed8e5cb6b4569a3"
+}

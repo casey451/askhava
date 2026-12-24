@@ -74,13 +74,14 @@ struct Reply {
 
 async fn world(pool: &PgPool) -> World {
     let mut db = pool.acquire().await.expect("db");
-    let enrolment = bootstrap_owner(&mut db, Some(TOKEN), PASSWORD, Timestamp::now()).await;
+    let enrolment =
+        bootstrap_owner(&mut db, (Some(TOKEN), &vault()), PASSWORD, Timestamp::now()).await;
     let base32 = enrolment.expect("bootstrap").totp_secret;
     let secret = Secret::try_from_base32(base32.expose_secret()).expect("base32");
     let app = build_router(
         pool.clone(),
         Router::new(),
-        RouterParts::from((None, None, None, None)),
+        RouterParts::from((None, None, None, None)).with_vault(Some(vault())),
     );
     let events = Events::default();
     let guard = tracing::subscriber::set_default(events.clone());
@@ -219,7 +220,9 @@ async fn sign_in(w: &World, jar: &Jar, (password, code): (&str, &str), ip: u8) -
 async fn owner_at(w: &World, at: Timestamp) -> Jar {
     let mut db = w.pool.acquire().await.expect("db");
     let code = totp_code(&w.secret, at);
-    let auth = OwnerAuth::new("laftly.test", "https://laftly.test").expect("party");
+    let auth = OwnerAuth::new("laftly.test", "https://laftly.test")
+        .expect("party")
+        .with_vault(Some(std::sync::Arc::new(vault())));
     let factor = (PASSWORD, SecondFactor::Totp(&code));
     let jar = owner_sign_in(&mut db, CookieJar::new(), factor, &auth, at).await;
     own_jar(&jar.expect("owner signed in"))
@@ -580,10 +583,15 @@ async fn td_sec_46_password_tries_past_the_limit_are_refused_first(pool: PgPool)
 /// (`127.0.0.1`, L-0157), bootstrapping the owner as [`world`] does.
 async fn degraded_world(pool: &PgPool) -> World {
     let mut db = pool.acquire().await.expect("db");
-    let enrolment = bootstrap_owner(&mut db, Some(TOKEN), PASSWORD, Timestamp::now()).await;
+    let enrolment =
+        bootstrap_owner(&mut db, (Some(TOKEN), &vault()), PASSWORD, Timestamp::now()).await;
     let base32 = enrolment.expect("bootstrap").totp_secret;
     let secret = Secret::try_from_base32(base32.expose_secret()).expect("base32");
-    let app = laftly_server::owner_signin::routes_for_domain(pool.clone(), "127.0.0.1");
+    let app = laftly_server::owner_signin::routes_for_domain(
+        pool.clone(),
+        "127.0.0.1",
+        Some(std::sync::Arc::new(vault())),
+    );
     let events = Events::default();
     let guard = tracing::subscriber::set_default(events.clone());
     World {
@@ -641,4 +649,15 @@ async fn l0157_a_bad_relying_party_domain_keeps_sign_out_and_password(pool: PgPo
     assert_eq!(answer.status, 503, "the passkey answer is unavailable");
     assert!(answer.no_store);
     assert!(!answer.set.contains_key("__Host-laftly-session"));
+}
+
+/// Fake vault keys; they seal the owner's authenticator secret (L-0393).
+fn vault() -> laftly_privacy::api::Vault {
+    use base64::Engine as _;
+    let key = |b: u8| {
+        let text = base64::engine::general_purpose::STANDARD.encode([b; 32]);
+        secrecy::SecretString::from(format!("1:{text}"))
+    };
+    let url = secrecy::SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
+    laftly_privacy::api::Vault::new(&key(0x39), &key(0x93), &url).expect("vault")
 }

@@ -10,7 +10,8 @@
 //! version (dropping that version would strand it). Each loop is capped at its starting backlog
 //! divided by the batch size plus 2 passes (D-753). A batch error stops the run with the error's
 //! fixed text; each batch commits per row, so running it again resumes. A skipped row ends the
-//! run non-zero. `retire-index-version` removes an index version's opt-out rows once every one is
+//! run non-zero. The owner's authenticator secrets come last, over the migration role's URL when any
+//! needs moving (L-0393). `retire-index-version` removes an index version's opt-out rows once every one is
 //! listed under the active version. Neither runs `check_index_keys` first (this is how a refused
 //! start is cleared), and neither prints a key, digest, phone, address or contact ID (PRIV-016).
 
@@ -20,11 +21,12 @@ use std::io::{self, Write};
 use laftly_adapters::api::LocalStorage;
 use laftly_core::api::{IdSecret, Settings, check_base_url};
 use laftly_messaging::api::{rekey_suppression_batch, retire_index_version, suppression_backlog};
+use laftly_portals::api::{owner_totp_backlog, reseal_owner_totp};
 use laftly_privacy::api::{
     PhotoSeal, Vault, rotate_batch, rotate_business_batch, rotate_photos, rotation_backlog,
 };
-use secrecy::SecretString;
-use sqlx::PgConnection;
+use secrecy::{ExposeSecret, SecretString};
+use sqlx::{Connection, PgConnection};
 
 /// The rows each batch call may move: small enough that one pass is a short run of transactions.
 pub const BATCH_SIZE: i64 = 100;
@@ -107,7 +109,9 @@ pub async fn run(
     match args {
         [word] if word == "rotate-keys" => {
             let photos = photo_keys(settings, &pairs)?;
-            rotate_keys(db, &vault()?, photos.as_ref(), out).await
+            let vault = vault()?;
+            rotate_keys(db, &vault, photos.as_ref(), out).await?;
+            reseal_owner(settings, db, &vault, out).await
         }
         [word, version] if word == "retire-index-version" => {
             // Key versions are kept as `smallint`; a higher one is a mistyped command (L-1561).
@@ -192,6 +196,34 @@ async fn rotate_keys(
         )));
     }
     Ok(())
+}
+
+/// The owner's authenticator secrets to the active key (L-0393, D-7663). The app role may not change
+/// one, so when any is under an older version this step alone connects as the migration role.
+async fn reseal_owner(
+    settings: &Settings,
+    db: &mut PgConnection,
+    vault: &Vault,
+    out: &mut dyn Write,
+) -> io::Result<()> {
+    let label = "owner authenticator secrets";
+    let mut moved = 0;
+    if owner_totp_backlog(db, vault)
+        .await
+        .map_err(io::Error::other)?
+        > 0
+    {
+        let url = settings
+            .migration_database_url()
+            .map_err(io::Error::other)?;
+        let mut migrator = PgConnection::connect(url.expose_secret())
+            .await
+            .map_err(|_| io::Error::other("the migration database is unreachable"))?;
+        moved = reseal_owner_totp(&mut migrator, vault)
+            .await
+            .map_err(io::Error::other)?;
+    }
+    report(out, label, moved, 0).map(|_| ())
 }
 
 /// Writes `label`'s count line and returns the skipped count.

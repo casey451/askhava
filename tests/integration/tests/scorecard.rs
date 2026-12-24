@@ -237,17 +237,24 @@ fn totp(secret: &[u8], t: Timestamp) -> String {
 async fn enter_minutes(db: &mut PgConnection) {
     bootstrap_owner(
         db,
-        Some("fake-bootstrap-token-0123456789abcdef"),
+        (Some("fake-bootstrap-token-0123456789abcdef"), &vault()),
         PASSWORD,
         now(),
     )
     .await
     .expect("bootstrap");
-    let secret: Vec<u8> = sqlx::query_scalar("SELECT totp_secret FROM portals.owner_factor")
-        .fetch_one(&mut *db)
-        .await
-        .expect("secret");
-    let auth = OwnerAuth::new("laftly.test", "https://laftly.test").expect("relying party");
+    let (factor, owner, sealed): (sqlx::types::Uuid, sqlx::types::Uuid, Vec<u8>) =
+        sqlx::query_as("SELECT id, owner_id, totp_secret FROM portals.owner_factor")
+            .fetch_one(&mut *db)
+            .await
+            .expect("secret");
+    let secret = vault()
+        .open_owner_totp((factor, owner), &sealed)
+        .expect("opened")
+        .to_vec();
+    let auth = OwnerAuth::new("laftly.test", "https://laftly.test")
+        .expect("relying party")
+        .with_vault(Some(std::sync::Arc::new(vault())));
     let code = totp(&secret, now());
     let jar = owner_sign_in(
         db,
@@ -524,4 +531,15 @@ async fn l_0530_a_future_pilot_start_is_pre_launch_not_week_one(pool: PgPool) {
         launched.contains("Pilot week 1"),
         "at launch the page shows week one: {launched}"
     );
+}
+
+/// Fake vault keys; they seal the owner's authenticator secret (L-0393).
+fn vault() -> laftly_privacy::api::Vault {
+    use base64::Engine as _;
+    let key = |b: u8| {
+        let text = base64::engine::general_purpose::STANDARD.encode([b; 32]);
+        secrecy::SecretString::from(format!("1:{text}"))
+    };
+    let url = secrecy::SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
+    laftly_privacy::api::Vault::new(&key(0x39), &key(0x93), &url).expect("vault")
 }

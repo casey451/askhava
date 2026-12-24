@@ -114,7 +114,7 @@ fn owner_pages(
 ) -> Router {
     let review_days =
         review_days.unwrap_or(laftly_businesses::api::SignupSettings::default().review_target_days);
-    let owner = owner_signin::routes(pool.clone())
+    let owner = owner_signin::routes(pool.clone(), vault.clone())
         .merge(owner_portal::routes(
             pool.clone(),
             vault,
