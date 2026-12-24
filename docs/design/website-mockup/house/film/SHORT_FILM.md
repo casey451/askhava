@@ -74,3 +74,4 @@ Captions, fourth version (2:29 pm, from the owner's own idea): no words while th
 - Dec 23, round 39: tighter script; the last line is "And Laftly costs you nothing!".
 - Dec 23, round 42: lines 10 and 11 are "And only they can call you." / "The rest never will." The old "Nobody gets your number." read as if the picked business could not call.
 - Dec 23, round 43: "Go by price, timing or reviews." added on the porch. f07i is f07h slowed 1.3x (6.5 s); f08 starts 1.5 s in, so nothing after it moves.
+- Dec 23, round 44: "The rest never will." is now "So your day stays yours."
