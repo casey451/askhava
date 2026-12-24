@@ -14,7 +14,9 @@
 use jiff::{SignedDuration, Span, Timestamp};
 use laftly_businesses::api::{AskedBy, LeaveReason, leaving_answers, license_paused};
 use laftly_core::api::{OwnerFlagLimits, arizona, arizona_time};
-use laftly_jobs::api::{CHECK_IN_ANSWER, PROBLEM_ALERT, PROBLEM_SAFETY_ALERT, job_number};
+use laftly_jobs::api::{
+    CHECK_IN_ANSWER, PROBLEM_ALERT, PROBLEM_SAFETY_ALERT, job_number, job_numbers,
+};
 use laftly_ops::api::{DigestAlert, audit_subjects, digest_alerts, latest_audit};
 use laftly_ops::api::{open_help_requests, system_status_changes, trade_active_counts};
 use laftly_privacy::api::{OwnerSessionProof, problem_words};
@@ -139,13 +141,13 @@ async fn alerts(
     Ok(all.into_iter().filter(|a| keep(a)).collect())
 }
 
-/// OPS-030: the job numbers of `jobs`.
+/// OPS-030: the job numbers of `jobs`, in their order, in one read (L-3131); a missing one fails.
 async fn numbers(conn: &mut PgConnection, jobs: &[Uuid]) -> Result<Vec<String>, DigestError> {
-    let mut out = Vec::with_capacity(jobs.len());
-    for job in jobs {
-        out.push(format!("#{}", read(job_number(conn, *job).await)?));
-    }
-    Ok(out)
+    let found = read(job_numbers(conn, jobs).await)?;
+    jobs.iter()
+        .map(|job| found.get(job).map(|n| format!("#{n}")))
+        .collect::<Option<_>>()
+        .ok_or(DigestError::Database)
 }
 
 /// OPS-030, D-3883: automatic activations and pauses (the system actor's status rows), no-shows,

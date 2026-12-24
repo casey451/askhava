@@ -104,7 +104,18 @@ impl Site {
 
     /// Posts `pairs` to `/q/<token><tail>` from client `ip`; returns status and body.
     async fn post(&self, ip: &str, path: String, pairs: &[(&str, &str)]) -> (StatusCode, String) {
-        let csrf: String = Sha256::digest(format!("laftly.csrf.pre\0{COOKIE}").as_bytes())
+        self.post_as(COOKIE, ip, path, pairs).await
+    }
+
+    /// [`Site::post`] from the browser holding pre-session cookie `cookie`.
+    async fn post_as(
+        &self,
+        cookie: &str,
+        ip: &str,
+        path: String,
+        pairs: &[(&str, &str)],
+    ) -> (StatusCode, String) {
+        let csrf: String = Sha256::digest(format!("laftly.csrf.pre\0{cookie}").as_bytes())
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect();
@@ -117,7 +128,7 @@ impl Site {
             .header(header::ORIGIN, "https://laftly.test")
             .header("sec-fetch-site", "same-origin")
             .header("x-real-ip", ip)
-            .header(header::COOKIE, format!("{PRE_SESSION_COOKIE}={COOKIE}"))
+            .header(header::COOKIE, format!("{PRE_SESSION_COOKIE}={cookie}"))
             .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
             .body(Body::from(body))
             .expect("request");
@@ -290,4 +301,43 @@ async fn td_sec_63_tries_over_the_ip_limit_are_refused_before_verify(pool: PgPoo
     let other = site.finish(IP_B, &tokens[5], CODE).await;
     assert!(other.contains(DONE), "another IP is unaffected: {other}");
     assert_eq!(site.checks(), 21);
+}
+
+/// L-3104 (SEC-014, PICK-047, PICK-049): a script that presses the final Pick as a new browser each
+/// time stores 20 choices an hour from one IP and no more, and past that no code step opens; a
+/// repeated press counts nothing, and another IP still picks.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3104_one_ip_stores_at_most_20_new_choices_an_hour(pool: PgPool) {
+    let tokens = jobs(&pool, 1).await;
+    let site = Site::new(&pool);
+    let path = format!("/q/{}/pick", tokens[0]);
+    let form = [("quote", "1"), ("share", "yes")];
+    for _ in 0..25 {
+        site.pick(IP_A, &tokens[0]).await;
+    }
+    let rows = async || -> (i64, i64) {
+        sqlx::query_as(
+            "SELECT (SELECT count(*) FROM picks.backup_choice), \
+             (SELECT count(*) FROM picks.share_consent)",
+        )
+        .fetch_one(&pool)
+        .await
+        .expect("rows")
+    };
+    assert_eq!(rows().await, (1, 1), "the same press again stores nothing");
+    let mut last = String::new();
+    for n in 0..24 {
+        let cookie = format!("fake-pre-session-cookie-value-{n:04}");
+        let (status, body) = site.post_as(&cookie, IP_A, path.clone(), &form).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        last = body;
+    }
+    assert_eq!(rows().await, (20, 20), "20 new choices an hour");
+    assert!(last.contains(CAPPED), "{last}");
+    assert!(!last.contains("name=\"code\""), "no code step: {last}");
+    let (_, other) = site
+        .post_as("fake-pre-session-cookie-value-other", IP_B, path, &form)
+        .await;
+    assert!(other.contains("name=\"code\""), "another IP: {other}");
+    assert_eq!(rows().await, (21, 21));
 }

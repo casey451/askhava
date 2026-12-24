@@ -107,7 +107,7 @@ use laftly_picks::api::rules::{CodeVia, SendAsk, SendRefused, Stage, parse_code,
 use laftly_picks::api::{
     Browser, ChosenTier, CodeCheck, CodeSent, ContactChoice, PageCodeKeys, PagePick, TierPick,
     backup_changed, bind_backup, bind_share, bound_pick, check_page_code, choose_backup,
-    conversation_address, lock_waiting_picks_on, page_code_channel, page_pick_tier,
+    conversation_address, lock_waiting_picks_on, new_backup, page_code_channel, page_pick_tier,
     queue_page_pick_done, record_contact_choice, send_email_code, send_page_code, share_ticked,
     tick_share, waiting_quote,
 };
@@ -118,7 +118,7 @@ use sqlx::pool::PoolConnection;
 use sqlx::types::Uuid;
 use sqlx::{PgPool, Postgres};
 
-use crate::limits::{admit_code_send, admit_code_try};
+use crate::limits::{admit_code_send, admit_code_try, admit_pick_choice_on};
 use crate::moved_link::{MovedLinks, browser, follow_moved};
 use crate::pick_code_words::{
     CALL_OFFER, CALL_SENT, CALL_UNAVAILABLE, CANT_TEXT, CAPPED, CODE_SENT, CODE_UNAVAILABLE,
@@ -563,8 +563,12 @@ where
     };
     let given = cookie_tier(&jar, &raw, form.quote);
     let backup = backup_place(&form.backup, &backups);
-    let tiered = match prepare(&flow, &csrf, (job, bound, backup), given).await {
+    let tiered = match prepare(&flow, (&csrf, ip), (job, bound, backup), given).await {
         Ok(tier) => tier.is_some(),
+        Err(NoTier::Capped) => {
+            let link = (code_language(&flow, job).await, raw);
+            return render(CodeView::line_only(request, form.quote, link, CAPPED));
+        }
         Err(no) => return no.answer(&raw, form.quote),
     };
     let mut view = CodeView::arrival(request, form.quote, raw, csrf);
@@ -604,15 +608,16 @@ async fn without_keys<V>(
 /// other quote.
 async fn prepare<V>(
     flow: &PickFlow<V>,
-    csrf: &str,
+    (csrf, ip): (&str, IpAddr),
     (job, bound, backup): (Uuid, Bound, Option<usize>),
     given: Option<ChosenTier>,
 ) -> Result<Option<ChosenTier>, NoTier> {
     let tier = tier_or_again(flow, (job, bound.number), given).await?;
-    keep_backup(flow, (job, bound), backup, &browser(csrf))
-        .await
-        .map_err(NoTier::Failed)?;
-    Ok(tier)
+    let kept = keep_backup(flow, (job, bound), backup, (&browser(csrf), ip)).await;
+    match kept.map_err(NoTier::Failed)? {
+        true => Ok(tier),
+        false => Err(NoTier::Capped),
+    }
 }
 
 /// The cookie that keeps the package she chose on the card for the final Pick and the code step:
@@ -694,10 +699,13 @@ fn again(raw: &str, quote: usize) -> Response {
     Redirect::to(&format!("/q/{raw}?choose={quote}#quote-{quote}")).into_response()
 }
 
-/// Why no package was taken: none or a stale one (the card again), or a failed step.
+/// Why the final Pick stops before a code: no package or a stale one (the card again), too many new
+/// choices, or a failed step.
 enum NoTier {
     /// No package, or one the quote no longer has: [`again`].
     Again,
+    /// This address stored too many new choices this hour (L-3104): the `CAPPED` line, no form.
+    Capped,
     /// A failed read or write: its bare status.
     Failed(StatusCode),
 }
@@ -707,6 +715,7 @@ impl NoTier {
     fn answer(self, raw: &str, quote: usize) -> Response {
         match self {
             Self::Again => again(raw, quote),
+            Self::Capped => StatusCode::TOO_MANY_REQUESTS.into_response(),
             Self::Failed(status) => status.into_response(),
         }
     }
@@ -768,25 +777,37 @@ fn refused(mut view: ReviewView, form: &PickForm, backups: &[(usize, usize)]) ->
 /// quote `bound` on `job` from `browser` (`None` is "No backup"; `choose_backup`
 /// keeps only another available quote) and logs the ticked share box; both count only once bound
 /// after her code. The backup is named by list place, the share tick by its business. A failed write is a bare 500,
-/// logged once with no value.
+/// logged once with no value. SEC-014, L-3104: a press that repeats what this browser last chose
+/// stores nothing; a new choice counts against `ip` first, and past `PICK_CHOICES_PER_IP` it is
+/// `false`: nothing stored, and the caller sends no code, so an older choice is never bound in its
+/// place.
 async fn keep_backup<V>(
     flow: &PickFlow<V>,
     (job, bound): (Uuid, Bound),
     named: Option<usize>,
-    browser: &Browser,
-) -> Result<(), StatusCode> {
+    (browser, ip): (&Browser, IpAddr),
+) -> Result<bool, StatusCode> {
     let mut db = flow.pool.acquire().await.map_err(|_| failed("pool"))?;
-    choose_backup(
-        &mut db,
-        (job, bound.place),
-        (named, browser),
-        flow.clock.now(),
-    )
-    .await
-    .map_err(|_| failed("backup"))?;
+    let choice = ((job, bound.place), (named, browser));
+    let new = new_backup(&mut db, choice.0, choice.1)
+        .await
+        .map_err(|_| failed("backup"))?
+        || !share_ticked(&mut db, (job, bound.business), browser)
+            .await
+            .map_err(|_| failed("share"))?;
+    if new {
+        let admitted = admit_pick_choice_on(&mut db, ip, flow.clock.real_now()).await;
+        if admitted.map_err(|_| failed("choice limit"))? != Admission::Admitted {
+            return Ok(false);
+        }
+    }
+    choose_backup(&mut db, choice.0, choice.1, flow.clock.now())
+        .await
+        .map_err(|_| failed("backup"))?;
     tick_share(&mut db, (job, bound.business), browser, flow.clock.now())
         .await
-        .map_err(|_| failed("share"))
+        .map_err(|_| failed("share"))?;
+    Ok(true)
 }
 
 /// Starts the code for `quote` of `job` and renders what happened in `view`: the result page for

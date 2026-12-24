@@ -55,7 +55,8 @@ pub use crate::request_counts::{
 };
 pub use crate::scorecard_inputs::{TradeJobs, WeekRequests, jobs_by_trade, requests_per_week};
 pub use crate::service::{
-    TIMER_KIND, create, job_number, move_to, raise_number_floor, restart_timer, run_timer,
+    TIMER_KIND, create, job_number, job_numbers, move_to, raise_number_floor, restart_timer,
+    run_timer,
 };
 pub use crate::status::JobStatus;
 pub use crate::timer_backstop::{

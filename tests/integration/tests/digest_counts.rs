@@ -12,7 +12,7 @@ use laftly_businesses::api::{
 use laftly_intake::api::{NotCoveredCount, not_covered_by_trade};
 use laftly_jobs::api::job_number;
 use laftly_ops::api::Actor;
-use laftly_picks::api::{NoShow, no_shows};
+use laftly_picks::api::{NoShow, PicksError, no_shows};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -246,4 +246,15 @@ async fn td_ops_09_no_shows_count_by_their_end_time_with_job_numbers(pool: PgPoo
         [no_show(picks[0]), no_show(picks[1])],
         "only no-shows inside the week, with their job numbers"
     );
+}
+
+/// L-3131 (OPS-030, JOB-024): a no-show whose job has no number fails the read; it is never left out.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3131_a_no_show_without_a_job_number_is_an_error(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let who = business(&mut db).await;
+    let at = from() + SignedDuration::from_hours(1);
+    ended_pick(&mut db, (Uuid::new_v4(), who), "no_show", at).await;
+    let read = no_shows(&mut db, (from(), to())).await;
+    assert_eq!(read, Err(PicksError::Job));
 }

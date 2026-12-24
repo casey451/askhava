@@ -397,6 +397,21 @@ async fn td_pick_34_a_pick_logs_the_share_tick(pool: PgPool) {
     assert_eq!(bound, 1, "the tick is logged with the pick");
 }
 
+/// L-3104 (PICK-049): a tick pressed again stores no second row, and it still counts.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3104_a_repeated_tick_stores_one_row(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let first = Uuid::from_u128(0x2141);
+    let job = quoted(&mut db, first).await;
+    for minute in 6..9 {
+        let ticked = tick_share(&mut db, (job, first), &BROWSER, at(minute)).await;
+        ticked.expect("tick");
+    }
+    assert_eq!(stored(&mut db).await[0], 1, "one tick");
+    let ticked = share_ticked(&mut db, (job, first), &BROWSER).await;
+    assert!(ticked.expect("read"));
+}
+
 /// D-7582's follow-up (PICK-049, PICK-008): her tick stays with the business she ticked it for when
 /// a quote received earlier is confirmed later and takes that business's page place, and it never
 /// counts for the newcomer; a quote never shown has no tick to store.

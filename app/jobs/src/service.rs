@@ -18,6 +18,8 @@
 //! retries from the job's new status; the caller decides what "moved on" means for it.
 //! `tests/integration/tests/job_races.rs` stages every pair in both orders.
 
+use std::collections::BTreeMap;
+
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use laftly_core::api::{Claimed, Guarded, HandlerError, NewTask, enqueue};
@@ -104,6 +106,26 @@ pub async fn job_number(db: &mut PgConnection, id: Uuid) -> Result<i64, JobsErro
         .await
         .map_err(|_| JobsError::Database)?
         .ok_or(JobsError::NotFound)
+}
+
+/// The numbers of `jobs`, by job, in one read (JOB-024; L-3131). A job without a number is
+/// left out; the caller decides what that means.
+///
+/// # Errors
+///
+/// [`JobsError::Database`].
+pub async fn job_numbers(
+    db: &mut PgConnection,
+    jobs: &[Uuid],
+) -> Result<BTreeMap<Uuid, i64>, JobsError> {
+    let rows = sqlx::query!(
+        "SELECT job_id, number FROM jobs.job_number WHERE job_id = ANY($1)",
+        jobs
+    )
+    .fetch_all(db)
+    .await
+    .map_err(|_| JobsError::Database)?;
+    Ok(rows.into_iter().map(|r| (r.job_id, r.number)).collect())
 }
 
 /// After a restore, makes every later job number higher than `highest_texted`, the highest job
