@@ -9,6 +9,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_privacy::api::VaultError;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 use thiserror::Error;
@@ -25,6 +26,10 @@ pub enum CallsError {
     /// `messaging` could not check the suppression list.
     #[error("the suppression list could not be checked")]
     Messaging,
+    /// A homeowner's contact could not be read: erased, sealed under another key, or refused. No
+    /// value is kept (PRIV-016, L-2403).
+    #[error("the homeowner's contact could not be read")]
+    Contact,
     /// The job already has an open line with another business or homeowner.
     #[error("the job already has an open line with another business or homeowner")]
     LineOpen,
@@ -40,7 +45,19 @@ pub enum CallsError {
     NoFreePin,
 }
 
-/// One open line as the assignment rule sees it: its number, homeowner and business.
+/// A failed contact read as this crate's: a database fault stays [`CallsError::Database`] (the
+/// webhook's 500), an audit row or alert that could not be written is `Ops`, and anything else is
+/// [`CallsError::Contact`], so a sealed or erased contact is never reported as a database or
+/// suppression-list fault (L-2403, D-7653).
+pub(crate) fn contact_error(error: VaultError) -> CallsError {
+    match error {
+        VaultError::Database => CallsError::Database,
+        VaultError::Audit => CallsError::Ops,
+        _ => CallsError::Contact,
+    }
+}
+
+/// A pool number's open lines as the assignment rule weighs them (CALL-017).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct OpenLine {
     pub(crate) number: String,

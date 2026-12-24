@@ -24,7 +24,7 @@ use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
-use crate::models::CallsError;
+use crate::models::{CallsError, contact_error};
 use crate::routing::xml_escape;
 use crate::voice::{SAFETY_STATUS_PATH, VoiceError, ring_owner};
 
@@ -145,9 +145,9 @@ pub async fn bridge_owner<V: VoiceAdapter>(
     let mut db = pool.acquire().await.map_err(|_| CallsError::Database)?;
     let details = read_contact(&mut db, vault, access, contact, &[Field::Phone])
         .await
-        .map_err(|_| CallsError::Messaging)?;
+        .map_err(contact_error)?;
     drop(db);
-    let her = details.phone.ok_or(CallsError::Messaging)?;
+    let her = details.phone.ok_or(CallsError::Contact)?;
     let who = (dialer.owner_phone, dialer.from);
     let base = dialer.public_base;
     ring_owner(

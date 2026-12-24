@@ -51,7 +51,7 @@ use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
 use crate::handlers::{DIALED_STATUS_PATH, dial_twiml};
-use crate::models::{self, CallsError, TryKey};
+use crate::models::{self, CallsError, TryKey, contact_error};
 use crate::routing::{
     Attestation, CallTurn, IncomingCall, JobPin, Party, READBACK_AFTER, RoutedLine, Step,
     TRIES_PER_CALL, TRIES_PER_DAY, lines_on, open_line_on, party_of, pin_alert, route_rule,
@@ -195,7 +195,7 @@ pub async fn call_start(
 ///
 /// # Errors
 ///
-/// [`CallsError::Database`] or [`CallsError::Messaging`].
+/// [`CallsError::Database`].
 pub async fn dialed_line(
     db: &mut PgConnection,
     vault: &Vault,
@@ -276,7 +276,8 @@ pub async fn voice_turn(
 ///
 /// # Errors
 ///
-/// [`CallsError::Database`], [`CallsError::Messaging`] or [`CallsError::Ops`].
+/// [`CallsError::Database`], [`CallsError::Messaging`], [`CallsError::Ops`] or, when her contact
+/// cannot be read, [`CallsError::Contact`].
 pub async fn voice_turn_reporting(
     db: &mut PgConnection,
     vault: &Vault,
@@ -494,7 +495,7 @@ async fn read_back_locked(
     };
     let words = read_for_readback(db, vault, routed.homeowner)
         .await
-        .map_err(|_| CallsError::Database)?;
+        .map_err(contact_error)?;
     Ok(VoiceReply::ReadBack(words))
 }
 
@@ -640,8 +641,7 @@ async fn connect_locked(
     if started.is_some_and(|(s, _)| s != line) {
         return Ok(VoiceReply::HangUp);
     }
-    let lines = lines_on(db, v.call.pool_number).await?;
-    let Some((routed, _)) = lines.iter().find(|(l, _)| l.line == line) else {
+    let Some(routed) = open_line_on(db, v.call.pool_number, line).await? else {
         return Ok(VoiceReply::HangUp);
     };
     let from = keys.pool.iter().find(|n| n.as_str() == v.call.pool_number);
@@ -651,7 +651,7 @@ async fn connect_locked(
     let access = (Reader::Calls, Purpose::BridgeCall);
     let her = read_contact(db, vault, access, routed.homeowner, &[Field::Phone])
         .await
-        .map_err(|_| CallsError::Database)?;
+        .map_err(contact_error)?;
     let Some(twiml) = her
         .phone
         .as_ref()

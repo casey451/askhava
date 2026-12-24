@@ -35,7 +35,7 @@ use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
 use crate::lifecycle::{PhoneStanding, gate};
-use crate::models::CallsError;
+use crate::models::{CallsError, contact_error};
 
 /// PIN tries one call may make (CALL-025).
 pub const TRIES_PER_CALL: u8 = 3;
@@ -414,7 +414,7 @@ pub(crate) async fn answer_for(
             let homeowner = line.ok_or(CallsError::Database)?.homeowner;
             let words = read_for_readback(db, vault, homeowner)
                 .await
-                .map_err(|_| CallsError::Database)?;
+                .map_err(contact_error)?;
             Ok(Answer::ReadBack(id, words))
         }
         step => Ok(Answer::Step(step)),

@@ -39,7 +39,7 @@ use serde_json::Value;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
 
-use crate::models::CallsError;
+use crate::models::{CallsError, contact_error};
 use crate::routing::{Party, xml_escape};
 use crate::rules::AnsweredBy;
 use crate::service::{AutomatedCall, CallGate, automated_call_gate};
@@ -483,8 +483,8 @@ async fn phone_of(
     let access = (Reader::Calls, Purpose::BridgeCall);
     let details = read_contact(db, vault, access, contact, &[Field::Phone])
         .await
-        .map_err(|_| CallsError::Messaging)?;
-    details.phone.ok_or(CallsError::Messaging)
+        .map_err(contact_error)?;
+    details.phone.ok_or(CallsError::Contact)
 }
 
 /// One system audit row about the triggering message (CALL-022): its time is the row's.
@@ -511,7 +511,8 @@ async fn log(
 ///
 /// # Errors
 ///
-/// [`CallsError::Messaging`], [`CallsError::Database`] or [`CallsError::Ops`].
+/// [`CallsError::Messaging`], [`CallsError::Contact`], [`CallsError::Database`] or
+/// [`CallsError::Ops`].
 pub async fn safety_call_key(
     db: &mut PgConnection,
     vault: &Vault,
