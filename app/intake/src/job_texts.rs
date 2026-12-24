@@ -349,7 +349,7 @@ pub(crate) async fn way(
     let channel = if UPDATE_TEMPLATES.contains(&template) {
         update_channel(db, contact)
             .await
-            .map_err(|_| IntakeError::Outbox)?
+            .map_err(|_| IntakeError::Database)?
     } else {
         UpdateChannel::Text
     };
@@ -859,14 +859,41 @@ async fn moved_body(
     let names = public_names(&mut *tx, &[business, backup])
         .await
         .map_err(|_| IntakeError::Database)?;
-    let name = |id: Uuid| {
-        names
-            .iter()
-            .find(|(b, _)| *b == id)
-            .map(|(_, n)| n.as_str())
-            .ok_or(IntakeError::Template)
-    };
-    Ok(backup_text(name(business)?, name(backup)?, language))
+    let ended = name_or(&names, business, picked_name(language));
+    let backup = name_or(&names, backup, backup_name(language));
+    Ok(backup_text(ended, backup, language))
+}
+
+/// PICK-045, PICK-046, PICK-047, D-7632: the business she picked, in `language`, when
+/// `public_names` leaves its name out: her text still goes and that function's alert is kept
+/// (L-1733). The Spanish is a draft (TXT-003).
+const fn picked_name(language: Language) -> &'static str {
+    match language {
+        Language::En => "The business you picked",
+        Language::Es => "El negocio que eligió",
+    }
+}
+
+/// PICK-047, D-7632: the same for her backup, inside the sentence (Spanish is a draft).
+const fn backup_name(language: Language) -> &'static str {
+    match language {
+        Language::En => "the other business you chose",
+        Language::Es => "el otro negocio que eligió",
+    }
+}
+
+/// PICK-046, TXT-031, D-7632: the same for a business still in her quote list (Spanish is a draft).
+const fn listed_name(language: Language) -> &'static str {
+    match language {
+        Language::En => "A business",
+        Language::Es => "Un negocio",
+    }
+}
+
+/// `business`'s name in `names`, else `fallback`.
+fn name_or<'a>(names: &'a [(Uuid, String)], business: Uuid, fallback: &'a str) -> &'a str {
+    let found = names.iter().find(|(id, _)| *id == business);
+    found.map_or(fallback, |(_, name)| name)
 }
 
 /// An ID the event carries in `values` under `key` (PICK-046's and PICK-047's `pick` and
@@ -922,11 +949,16 @@ async fn lapsed_parts(
         .filter(|(_, b)| !ended.contains(b))
         .collect();
     let others = lapse_plan((now, false), business, &quotes).others;
-    let names = public_names(&mut *tx, &ids)
+    let mut names = public_names(&mut *tx, &ids)
         .await
         .map_err(|_| IntakeError::Database)?;
-    let name = names.iter().find(|(id, _)| *id == business);
-    let name = name.ok_or(IntakeError::Template)?.1.clone();
+    let name = name_or(&names, business, picked_name(language)).to_owned();
+    // `list_lines` refuses a pickable quote with no name.
+    for id in ids {
+        if names.iter().all(|(named, _)| *named != id) {
+            names.push((id, listed_name(language).to_owned()));
+        }
+    }
     let lines: Vec<String> = list_lines(&mut *tx, text.job, language, &names)
         .await
         .map_err(|_| IntakeError::Quotes)?
@@ -977,10 +1009,7 @@ async fn done_body(
     let names = public_names(tx, &[business])
         .await
         .map_err(|_| IntakeError::Database)?;
-    let (_, name) = names
-        .iter()
-        .find(|(id, _)| *id == business)
-        .ok_or(IntakeError::Template)?;
+    let name = name_or(&names, business, picked_name(language));
     render(
         template,
         language,
