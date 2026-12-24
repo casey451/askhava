@@ -29,8 +29,8 @@ use laftly_intake::api::rules::{
 use laftly_intake::api::{
     CHOICE_TEMPLATE, COUNT_MANY_TEMPLATE, EMERGENCY_RELEASED_KIND, HOW_SOON_TEMPLATE, Handled,
     NEEDED_BY_TEMPLATE, NIGHT_MANY_TEMPLATE, NIGHT_NONE_TEMPLATE, PHOTO_ASK_TEMPLATE, RawReply,
-    Reply, SPANISH_NOT_YET_TEMPLATE, TRADE_QUESTION_TEMPLATE, TextIn, ZIP_QUESTION_TEMPLATE,
-    receive_raw_reply,
+    Reply, SAFE_AGAIN_TEMPLATE, SPANISH_NOT_YET_TEMPLATE, TRADE_QUESTION_TEMPLATE, TextIn,
+    ZIP_QUESTION_TEMPLATE, receive_raw_reply,
 };
 use laftly_integration::set_app_role;
 use laftly_licensing::api::import_city_list;
@@ -289,7 +289,11 @@ async fn td_int_46_a_gas_smell_answer_holds_the_order_until_safe(mut db: Db) {
     let audit = "SELECT count(*) FROM ops.audit_log WHERE action = 'intake.emergency_matched' \
                  AND subject_id = $1";
     assert_eq!(count(&mut db, audit, id).await, 1);
-    assert!(sent(&mut db, 0x0555_0402, "2", 6).await.is_empty(), "held");
+    // INT-025, D-7635: held, and asked again for SAFE.
+    assert_eq!(
+        sent(&mut db, 0x0555_0402, "2", 6).await,
+        [SAFE_AGAIN_TEMPLATE]
+    );
     assert_eq!(sent(&mut db, 0x0555_0402, "SAFE", 7).await, [Q]);
     assert_eq!(count(&mut db, hold, id).await, 0);
     let stored = ["bank.system_type=1", "bank.symptom=5", "bank.smell_kind=1"];
@@ -371,7 +375,11 @@ async fn td_int_46_on_the_911_path_no_choice_until_safe(mut db: Db) {
         sent(&mut db, 0x0555_0406, "now I see smoke", 4).await,
         [SAFETY_TEMPLATE]
     );
-    assert!(sent(&mut db, 0x0555_0406, "emergency", 5).await.is_empty());
+    // INT-025, D-7635: held, and asked again for SAFE.
+    assert_eq!(
+        sent(&mut db, 0x0555_0406, "emergency", 5).await,
+        [SAFE_AGAIN_TEMPLATE]
+    );
     assert!(answers(&mut db, id, "emergency_choice").await.is_empty());
     assert_eq!(
         sent(&mut db, 0x0555_0406, "SAFE", 6).await,

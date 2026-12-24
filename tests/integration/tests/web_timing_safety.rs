@@ -278,8 +278,13 @@ async fn page_keyword_hold_and_safe(mut db: Db) {
         (6, "smell gas"),
         (7, "SAFE but still smell gas"),
         (8, "SEND"),
+        // INT-025, D-7635: a bare ok keeps the hold, and the page says again to reply SAFE.
+        (10, "ok"),
+        (11, "yes thanks"),
+        (12, "I'm ok but my son isn't"),
     ] {
-        page(&mut db, ids, phrase, minute).await;
+        let shown = page(&mut db, ids, phrase, minute).await;
+        assert_eq!(templates(&shown), [SAFETY_TEMPLATE], "{phrase}");
         assert!(safe_hold(&mut db, ids.1).await.expect("hold"));
     }
     assert_eq!(
@@ -294,7 +299,7 @@ async fn page_keyword_hold_and_safe(mut db: Db) {
         count(&mut db, "SELECT count(*) FROM quotes.shown_card").await,
         0
     );
-    page(&mut db, ids, "SAFE", 9).await;
+    page(&mut db, ids, "SAFE", 13).await;
     assert!(!safe_hold(&mut db, ids.1).await.expect("hold"));
     assert_eq!(deliveries(&mut db).await, before);
 }

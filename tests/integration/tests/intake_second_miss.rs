@@ -19,8 +19,8 @@ use laftly_intake::api::rules::{
 };
 use laftly_intake::api::{
     CHOICE_TEMPLATE, COUNT_MANY_TEMPLATE, EMERGENCY_RELEASED_KIND, HOW_SOON_TEMPLATE, Handled,
-    PHOTO_ASK_TEMPLATE, RawReply, Reply, TRADE_QUESTION_TEMPLATE, TextIn, ZIP_QUESTION_TEMPLATE,
-    receive_raw_reply,
+    PHOTO_ASK_TEMPLATE, RawReply, Reply, SAFE_AGAIN_TEMPLATE, TRADE_QUESTION_TEMPLATE, TextIn,
+    ZIP_QUESTION_TEMPLATE, receive_raw_reply,
 };
 use laftly_integration::set_app_role;
 use laftly_licensing::api::import_city_list;
@@ -377,7 +377,8 @@ async fn td_int_04_safe_does_not_consume_timing_misses(mut db: Db) {
     let c = 0x823_0107;
     let id = asked_how_soon(&mut db, c, 0).await;
     assert_eq!(sent(&mut db, c, "I smell gas", 2).await, [SAFETY_TEMPLATE]);
-    assert!(sent(&mut db, c, "maybe", 3).await.is_empty());
+    // INT-025, D-7635: held, and asked again for SAFE.
+    assert_eq!(sent(&mut db, c, "maybe", 3).await, [SAFE_AGAIN_TEMPLATE]);
     assert_eq!(sent(&mut db, c, "SAFE", 4).await, [HOW_SOON_TEMPLATE]);
     assert_eq!(sent(&mut db, c, "hmm", 5).await, [HOW_SOON_TEMPLATE]);
     assert!(answers(&mut db, id, "how_soon").await.is_empty());
@@ -396,7 +397,8 @@ async fn td_int_04_safe_does_not_consume_choice_misses(mut db: Db) {
     let id = asked_how_soon(&mut db, c, 0).await;
     assert_eq!(sent(&mut db, c, "1", 2).await, [CHOICE_TEMPLATE]);
     assert_eq!(sent(&mut db, c, "I smell gas", 3).await, [SAFETY_TEMPLATE]);
-    assert!(sent(&mut db, c, "maybe", 4).await.is_empty());
+    // INT-025, D-7635: held, and asked again for SAFE.
+    assert_eq!(sent(&mut db, c, "maybe", 4).await, [SAFE_AGAIN_TEMPLATE]);
     assert_eq!(sent(&mut db, c, "SAFE", 5).await, [CHOICE_TEMPLATE]);
     assert_eq!(sent(&mut db, c, "hmm", 6).await, [CHOICE_TEMPLATE]);
     assert!(answers(&mut db, id, "emergency_choice").await.is_empty());
@@ -883,7 +885,11 @@ async fn td_int_42_safe_does_not_consume_address_misses(mut db: Db) {
     assert_eq!(sent(&mut db, c, "2", 2).await, [Q]);
     to_address(&mut db, c, 3).await;
     assert_eq!(sent(&mut db, c, "I smell gas", 8).await, [SAFETY_TEMPLATE]);
-    assert!(sent(&mut db, c, "not ready", 9).await.is_empty());
+    // INT-025, D-7635: held, and asked again for SAFE.
+    assert_eq!(
+        sent(&mut db, c, "not ready", 9).await,
+        [SAFE_AGAIN_TEMPLATE]
+    );
     assert_eq!(sent(&mut db, c, "SAFE", 10).await, [NAME_ADDRESS_TEMPLATE]);
     assert_eq!(
         sent(&mut db, c, "no street number", 11).await,
