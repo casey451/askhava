@@ -11,7 +11,9 @@
 //! divided by the batch size plus 2 passes (D-753). A batch error stops the run with the error's
 //! fixed text; each batch commits per row, so running it again resumes. A skipped row ends the
 //! run non-zero. `retire-index-version` removes an index version's opt-out rows once every one is
-//! listed under the active version. Neither runs `check_index_keys` first (this is how a refused
+//! listed under the active version; it refuses a version that is not an older one it knows, and any
+//! while the other batches still have rows to move, so no key still in use is called droppable
+//! (L-1560, D-7664). Neither runs `check_index_keys` first (this is how a refused
 //! start is cleared), and neither prints a key, digest, phone, address or contact ID (PRIV-016).
 
 use std::fmt;
@@ -296,13 +298,25 @@ async fn rekey_optouts(
     report(out, label, moved, left)
 }
 
-/// Retires index key `version` and prints the opt-out rows removed (PRIV-024, D-4748).
+/// Retires index key `version` and prints the opt-out rows removed (PRIV-024, D-4748); refused,
+/// changing nothing, while a contact, name, phone or mailbox still waits for `rotate-keys`, since the
+/// last line tells the operator to drop the key (D-7664).
 async fn retire(
     db: &mut PgConnection,
     vault: &Vault,
     version: u16,
     out: &mut dyn Write,
 ) -> io::Result<()> {
+    let left = rotation_backlog(db, vault)
+        .await
+        .map_err(io::Error::other)?;
+    let waiting = left.vault + left.business;
+    if waiting > 0 {
+        return Err(io::Error::other(format!(
+            "{waiting} rows are still to be moved to the newest keys, so no version is retired; \
+             run server rotate-keys until every batch is 0 first"
+        )));
+    }
     let removed = retire_index_version(db, vault, version)
         .await
         .map_err(io::Error::other)?;

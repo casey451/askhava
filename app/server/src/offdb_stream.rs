@@ -13,6 +13,7 @@
 //! [`RequestLog`]'s background writer so no response waits on the database; AI readings go to
 //! `ai_reading/<id>.json` (D-734, D-735, D-737).
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -22,7 +23,9 @@ use axum::extract::{MatchedPath, Request, State};
 use axum::middleware::Next;
 use axum::response::Response;
 use jiff::{SignedDuration, Timestamp, ToSpan};
-use laftly_adapters::api::{AdapterError, IdempotencyKey, LocalStorage, StorageAdapter};
+use laftly_adapters::api::{
+    AdapterError, IdempotencyKey, LocalStorage, StorageAdapter, StorageList,
+};
 use laftly_core::api::{
     Claimed, Clock, HandlerError, NewTask, Registry, Settings, SettingsError, arizona,
     check_base_url, enqueue,
@@ -110,7 +113,7 @@ impl OffDbStream<LocalStorage> {
 /// Registers the stream writer and the nightly check on `registry` (OPS-011, PRIV-029, D-491).
 pub fn register<S>(registry: &mut Registry, stream: Arc<OffDbStream<S>>)
 where
-    S: StorageAdapter + Send + Sync + 'static,
+    S: StorageAdapter + StorageList + Send + Sync + 'static,
 {
     let writer = Arc::clone(&stream);
     registry.register(STREAM_KIND, move |pool, task| {
@@ -123,7 +126,7 @@ where
     });
 }
 
-impl<S: StorageAdapter + Send + Sync> OffDbStream<S> {
+impl<S: StorageAdapter + StorageList + Send + Sync> OffDbStream<S> {
     /// Copies one queued stream event to storage (OPS-011). A retry writes the same bytes under
     /// the same name, which the write-once store accepts (SEC-018).
     async fn write(&self, pool: &PgPool, task: &Claimed) -> Result<(), HandlerError> {
@@ -260,30 +263,39 @@ pub enum ChainError {
     Storage,
 }
 
-/// How many IDs past the highest audit row the chain check probes for an object with no row:
-/// room for an identity gap left by rolled-back inserts or a crash's skipped sequence values,
-/// at most 32 in PostgreSQL (L-1507, D-7404).
-const TAIL_PROBE: i64 = 64;
+/// The IDs of every audit object the store holds, from one listing (PRIV-029, L-3343); a listing that
+/// failed is [`ChainError::Storage`], never an empty store.
+async fn stored_ids<S: StorageList>(storage: &S) -> Result<BTreeSet<i64>, ChainError> {
+    let names = storage.names_under("audit/").await;
+    let id = |name: &String| {
+        let id = name.strip_prefix("audit/")?.strip_suffix(".json")?;
+        id.parse().ok().filter(|id| audit_name(*id) == *name)
+    };
+    let names = names.map_err(|_| ChainError::Storage)?;
+    Ok(names.iter().filter_map(id).collect())
+}
 
 /// Checks every audit row older than an hour against its stored object, in ID order: each object
 /// must hold exactly the row's line and link to the row before it by ID and line hash (PRIV-029,
-/// TD-OPS-19). It also reads the store for every ID with no row, inside gaps up to the first
-/// unchecked row and for [`TAIL_PROBE`] IDs past the highest row, since no audit row is ever
-/// deleted: an object there is a deleted row's copy, a break (L-1507, D-7404). Returns how many
-/// rows passed. The Phase 2 run reads with its own read key, never the app's write-only token
-/// (D-735).
+/// TD-OPS-19). It also looks for an object of every ID with no row, inside gaps up to the first
+/// unchecked row and everywhere past the highest row, since no audit row is ever deleted: an object
+/// there is a deleted row's copy, a break (L-1507, D-7404). The names are listed once, first, so a
+/// gap costs no read however wide it is (L-3343, D-7664), and a checked row's object that the listing
+/// lacks makes the listing itself untrusted. Returns how many rows passed. The Phase 2 run reads and
+/// lists with its own read key, never the app's write-only token (D-735).
 ///
 /// # Errors
 ///
 /// [`ChainError::Broken`] naming the first row that is not found or fails, or the first ID whose
-/// object has no row, [`ChainError::Storage`] for any other storage error, or
-/// [`ChainError::Database`].
-pub async fn verify_audit_chain<S: StorageAdapter>(
+/// object has no row, [`ChainError::Storage`] for any other storage error or an incomplete listing,
+/// or [`ChainError::Database`].
+pub async fn verify_audit_chain<S: StorageAdapter + StorageList>(
     db: &mut PgConnection,
     storage: &S,
     now: Timestamp,
 ) -> Result<u64, ChainError> {
     let horizon = now.checked_sub(VERIFY_LAG).unwrap_or(now);
+    let stored = stored_ids(storage).await?;
     let (mut prev, mut checked): (Option<AuditRow>, u64) = (None, 0);
     loop {
         let after = prev.as_ref().map_or(0, |p| p.id);
@@ -292,36 +304,35 @@ pub async fn verify_audit_chain<S: StorageAdapter>(
             .map_err(|_| ChainError::Database)?;
         for row in &page {
             let skipped = prev.as_ref().map_or(0, |p| p.id) + 1..row.id;
-            no_orphan(db, storage, skipped).await?;
+            no_orphan(db, stored.range(skipped)).await?;
             if row.at >= horizon {
-                return no_orphan_past_end(db, storage).await.map(|()| checked);
+                return no_orphan_past_end(db, &stored).await.map(|()| checked);
             }
-            let stored = stored_object(storage.read_object(&audit_name(row.id)).await)?;
-            let object: Option<Value> = stored.and_then(|b| serde_json::from_slice(&b).ok());
+            let object = stored_object(storage.read_object(&audit_name(row.id)).await)?;
+            let object: Option<Value> = object.and_then(|b| serde_json::from_slice(&b).ok());
             if object != Some(link(row, prev.as_ref())) {
                 return Err(ChainError::Broken(row.id));
+            }
+            if !stored.contains(&row.id) {
+                return Err(ChainError::Storage);
             }
             prev = Some(row.clone());
             checked += 1;
         }
         if page.len() < EXPORT_PAGE_MAX as usize {
-            return no_orphan_past_end(db, storage).await.map(|()| checked);
+            return no_orphan_past_end(db, &stored).await.map(|()| checked);
         }
     }
 }
 
-/// PRIV-029, L-1507: no ID in `ids`, each one without an audit row when the walk passed it, has
-/// a stored object. A found object is a break unless its row has committed since (a late
-/// identity value, D-729), which is asked again so a race never raises a false alarm.
-async fn no_orphan<S: StorageAdapter>(
+/// PRIV-029, L-1507: `ids`, the stored objects whose IDs had no audit row when the walk passed them,
+/// must be none. A found object is a break unless its row has committed since (a late identity
+/// value, D-729), which is asked again so a race never raises a false alarm.
+async fn no_orphan(
     db: &mut PgConnection,
-    storage: &S,
-    ids: std::ops::Range<i64>,
+    ids: impl Iterator<Item = &i64> + Send,
 ) -> Result<(), ChainError> {
-    for id in ids {
-        if stored_object(storage.read_object(&audit_name(id)).await)?.is_none() {
-            continue;
-        }
+    for &id in ids {
         let newest_to_id = previous_audit_id(db, id.saturating_add(1))
             .await
             .map_err(|_| ChainError::Database)?;
@@ -332,18 +343,17 @@ async fn no_orphan<S: StorageAdapter>(
     Ok(())
 }
 
-/// PRIV-029, L-1507: probes the [`TAIL_PROBE`] IDs past the highest audit row, where the objects
+/// PRIV-029, L-1507: [`no_orphan`] for every stored ID past the highest audit row, where the objects
 /// of deleted newest rows would be.
-async fn no_orphan_past_end<S: StorageAdapter>(
+async fn no_orphan_past_end(
     db: &mut PgConnection,
-    storage: &S,
+    stored: &BTreeSet<i64>,
 ) -> Result<(), ChainError> {
     let last = previous_audit_id(db, i64::MAX)
         .await
         .map_err(|_| ChainError::Database)?
         .unwrap_or(0);
-    let end = last.saturating_add(TAIL_PROBE).saturating_add(1);
-    no_orphan(db, storage, last.saturating_add(1)..end).await
+    no_orphan(db, stored.range(last.saturating_add(1)..)).await
 }
 
 /// PRIV-029, D-5081: a read's bytes, `None` for the storage's not-found answer, or

@@ -30,6 +30,7 @@ use std::sync::Arc;
 use laftly_core::api::{Clock, TestControl};
 use laftly_server::business_leave_routes::card_detach;
 use laftly_server::help_forms::help_mail;
+use laftly_server::liveness::watched_start;
 use tokio::net::TcpListener;
 
 #[tokio::main]
@@ -63,9 +64,9 @@ async fn main() -> io::Result<()> {
     let pool = laftly_core::api::app_pool(&settings).map_err(io::Error::other)?;
     // Nothing is served under a key set missing a held index version (D-4418, D-4473).
     let vault = laftly_server::business_portal::vault_from_settings(&settings, pairs.clone())?;
-    laftly_server::check_index_keys(&pool, vault.as_ref()).await?;
-    laftly_server::set_update_footer_from(&settings, pairs.clone())?;
-    laftly_server::catalog_start::store_catalog(&pool).await?;
+    let alive = liveness_limit(&pairs)?;
+    let ready = ready_database(&settings, &pool, vault.as_ref(), &pairs);
+    watched_start(&pool, alive, ready).await?;
     let control = TestControl::from_settings(&settings, pairs.clone()).map_err(io::Error::other)?;
     let clock = control.clock();
     let hooks = served_hooks(&settings, &pool, &clock, &pairs)?;
@@ -73,8 +74,9 @@ async fn main() -> io::Result<()> {
     let statics = laftly_server::static_files::StaticRoot::from_settings(&settings);
     let hook_parts = (hooks, limit, statics).into();
     let parts = business_parts(&settings, &pool, vault, hook_parts, &pairs)?;
-    let watch = laftly_server::liveness::watch_web(pool.clone(), liveness_limit(&pairs)?);
-    let (parts, ai) = shared_ai(&settings, &pool, parts, &pairs).await?;
+    let ai = shared_ai(&settings, &pool, parts, &pairs);
+    let (parts, ai) = watched_start(&pool, alive, ai).await?;
+    let watch = laftly_server::liveness::watch_web(pool.clone(), alive);
     let app = laftly_server::build_router_with_clock(
         pool.clone(),
         control.router_for(pool),
@@ -102,6 +104,19 @@ fn check_command(args: &[String]) -> io::Result<()> {
              retire-index-version <version>]",
         )),
     }
+}
+
+/// The start-up steps that need the database before anything else is built: the index key check
+/// (D-4418), the update footer beside it, and the stored catalog (LIC-001).
+async fn ready_database(
+    settings: &laftly_core::api::Settings,
+    pool: &sqlx::PgPool,
+    vault: Option<&laftly_privacy::api::Vault>,
+    pairs: &[(String, String)],
+) -> io::Result<()> {
+    laftly_server::check_index_keys(pool, vault).await?;
+    laftly_server::set_update_footer_from(settings, pairs.to_vec())?;
+    laftly_server::catalog_start::store_catalog(pool).await
 }
 
 /// Serves `app` until SIGINT/SIGTERM or the liveness watch fails.
@@ -283,14 +298,30 @@ async fn run_migrations(settings: &laftly_core::api::Settings) -> io::Result<()>
 
 /// Creates the one owner (SEC-044, D-1918): the token from the host variable, the password as one
 /// line on standard input (not echoed on a terminal), over the migration role's URL (the app role
-/// cannot insert an owner). A second run fails. The enrolment secrets go to standard output once, for Casey's own
-/// terminal; errors name no value.
+/// cannot insert an owner). A second run fails once an owner is stored. The enrolment secrets go to
+/// standard output once, for Casey's own terminal; errors name no value. SIGINT or SIGTERM ends it.
 async fn bootstrap_owner(settings: &laftly_core::api::Settings) -> io::Result<()> {
+    let password = read_password()?;
+    let stopped = laftly_server::shutdown_signal()?;
+    tokio::select! {
+        biased;
+        created = create_owner(settings, &password) => created,
+        () = stopped => Err(io::Error::other(STOPPED)),
+    }
+}
+
+/// What a stopped `bootstrap-owner` says: it may have been stopped as the owner was being stored.
+const STOPPED: &str = "stopped; run it again, and if it then says there is an owner, sign in with \
+                       the secrets already shown";
+
+/// Stores the owner only once the secrets are written out: the rows, their audit row included, are
+/// committed after the write, so a run whose output failed leaves nothing and can be repeated
+/// (SEC-044, L-1493).
+async fn create_owner(settings: &laftly_core::api::Settings, password: &str) -> io::Result<()> {
     use laftly_portals::api::{BOOTSTRAP_TOKEN_VAR, bootstrap_owner};
     use secrecy::ExposeSecret;
     use sqlx::Connection;
     let token = std::env::var(BOOTSTRAP_TOKEN_VAR).ok();
-    let password = read_password()?;
     let url = settings
         .migration_database_url()
         .map_err(io::Error::other)?;
@@ -299,36 +330,74 @@ async fn bootstrap_owner(settings: &laftly_core::api::Settings) -> io::Result<()
         .map_err(|_| io::Error::other("the migration database is unreachable"))?;
     let password = password.trim_end_matches(['\r', '\n']);
     let now = jiff::Timestamp::now();
-    let enrolment = bootstrap_owner(&mut db, token.as_deref(), password, now)
+    let mut tx = db.begin().await.map_err(io::Error::other)?;
+    let enrolment = bootstrap_owner(&mut tx, token.as_deref(), password, now)
         .await
         .map_err(io::Error::other)?;
+    show_once(&enrolment).map_err(|_| {
+        io::Error::other("the secrets could not be shown, so no owner was created; run it again")
+    })?;
+    tx.commit().await.map_err(|_| {
+        io::Error::other(
+            "the owner may not be stored: run it again, and if it then says there is an owner, \
+             sign in with the secrets already shown",
+        )
+    })?;
+    // The owner is stored: a failed last line is no failure.
+    let _ = io::Write::write_all(&mut io::stdout(), b"Owner created.\n");
+    Ok(())
+}
+
+/// Writes the authenticator secret and the recovery codes to standard output and flushes it.
+fn show_once(enrolment: &laftly_portals::api::OwnerEnrolment) -> io::Result<()> {
+    use secrecy::ExposeSecret;
     let mut out = format!(
-        "Owner created. Authenticator secret: {}\nRecovery codes (write them on paper):\n",
+        "Authenticator secret: {}\nRecovery codes (write them on paper):\n",
         enrolment.totp_secret.expose_secret()
     );
     for code in &enrolment.recovery_codes {
         out.push_str(code.expose_secret());
         out.push('\n');
     }
-    io::Write::write_all(&mut io::stdout(), out.as_bytes())
+    io::Write::write_all(&mut io::stdout(), out.as_bytes())?;
+    io::Write::flush(&mut io::stdout())
 }
 
 /// Reads one line of standard input. On a terminal the typing is not echoed: `stty -echo` before
-/// the read and `stty echo` after, with std alone (no new crate, D-1918); a pipe is read as is.
+/// the read and `stty echo` after, with std alone (no new crate, D-1918); a pipe is read as is. Ctrl-C
+/// and SIGTERM end the wait instead of the process, so the echo comes back then too (L-1495).
 fn read_password() -> io::Result<String> {
     use std::io::IsTerminal;
-    let terminal = io::stdin().is_terminal();
-    if terminal {
-        io::Write::write_all(&mut io::stderr(), b"Owner password (not shown): ")?;
-        set_echo(false)?;
+    if !io::stdin().is_terminal() {
+        return one_line();
     }
-    let mut password = String::new();
-    let read = io::stdin().read_line(&mut password);
-    if terminal {
-        set_echo(true)?;
-        io::Write::write_all(&mut io::stderr(), b"\n")?;
-    }
-    read.map(|_| password)
+    let stopped = laftly_server::shutdown_signal()?;
+    io::Write::write_all(&mut io::stderr(), b"Owner password (not shown): ")?;
+    // Ctrl-C reaches `stty` too and can fail it after it did its work, so echo is always put back.
+    let hidden = set_echo(false);
+    let read = hidden.and_then(|()| typed_line(stopped));
+    set_echo(true)?;
+    io::Write::write_all(&mut io::stderr(), b"\n")?;
+    read
+}
+
+/// One line of standard input, or the error once `stopped` ends first. The read can't be cut short, so
+/// it has a thread of its own that ends with the process.
+fn typed_line(stopped: impl Future<Output = ()> + Send + 'static) -> io::Result<String> {
+    let (line, typed) = std::sync::mpsc::channel();
+    let stop = line.clone();
+    std::thread::spawn(move || line.send(one_line()).is_ok());
+    tokio::spawn(async move {
+        stopped.await;
+        stop.send(Err(io::Error::other("stopped; no owner was created")))
+            .is_ok()
+    });
+    typed.recv().map_err(io::Error::other)?
+}
+
+fn one_line() -> io::Result<String> {
+    let mut line = String::new();
+    io::stdin().read_line(&mut line).map(|_| line)
 }
 
 fn set_echo(on: bool) -> io::Result<()> {

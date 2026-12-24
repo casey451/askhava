@@ -212,7 +212,8 @@ missing version back on the list; never delete rows to get past it.
 2. Run `server rotate-keys` until every batch is 0. It prints one line per
    batch: contacts and stated names, photos, staff phones and mailboxes,
    opt-outs, each with rows moved and rows skipped.
-3. Run `server retire-index-version 1`.
+3. Run `server retire-index-version 1`. It changes nothing and says why when
+   the number is no older version it knows, or when step 2 has rows left.
 4. If it refuses because v1 opt-outs have no v2 listing (a listing whose
    phone no contact holds, `app/messaging/src/suppression_rekey.rs:212` to
    `:214`): stop. Keep v1 on both lists, so the opt-outs stay honoured under

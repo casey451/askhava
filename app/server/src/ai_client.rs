@@ -15,6 +15,7 @@
 
 use std::io;
 use std::sync::Arc;
+use std::time::Duration;
 
 use laftly_adapters::api::{
     AdapterError, AiAdapter, AiEndpoint, AiEndpointConfig, ClaudeAi, IdempotencyKey, StandInAi,
@@ -28,6 +29,8 @@ use sqlx::PgPool;
 
 /// The High owner alert raised when live runs with no AI key (D-2065); its kind names the setting.
 pub const KEY_MISSING_ALERT: &str = "ai.api_key_missing";
+/// The longest start-up waits for that alert's write, once it has a connection (L-3413).
+const ALERT_TIMEOUT: Duration = Duration::from_secs(5);
 /// The ID secret every outbound key derives from (SEC-018).
 const ID_SECRET: &str = "LAFTLY_ID_SECRET";
 
@@ -112,19 +115,28 @@ pub async fn ai_from_settings(
 
 /// D-2065, D-7289, SEC-001: one log line and one High alert naming the missing `setting` (the AI
 /// key, or the ID secret the AI's idempotency keys derive from), never a value; an alert that
-/// cannot be written is logged and start-up goes on (AI-off needs no database).
+/// cannot be written, or not within [`ALERT_TIMEOUT`], is logged and start-up goes on (AI-off needs no
+/// database).
 async fn key_missing(pool: &PgPool, setting: &'static str) {
     tracing::error!(
         setting,
         "an AI setting is not set; every step runs on the AI-off path"
     );
-    let raised = match pool.acquire().await {
-        Ok(mut db) => raise_alert_once_a_day(&mut db, KEY_MISSING_ALERT, Severity::High)
-            .await
-            .is_ok(),
-        Err(_) => false,
-    };
-    if !raised {
+    if !alert_raised(pool).await {
         tracing::warn!(alert = KEY_MISSING_ALERT, "the AI key alert was not raised");
     }
+}
+
+/// Whether [`KEY_MISSING_ALERT`] was written in time, or had been today. A write cut off closes its
+/// connection, which still waits for the database, so the pool never hands it out.
+async fn alert_raised(pool: &PgPool) -> bool {
+    let Ok(mut db) = pool.acquire().await else {
+        return false;
+    };
+    let write = raise_alert_once_a_day(&mut db, KEY_MISSING_ALERT, Severity::High);
+    if let Ok(raised) = tokio::time::timeout(ALERT_TIMEOUT, write).await {
+        return raised.is_ok();
+    }
+    db.close_on_drop();
+    false
 }

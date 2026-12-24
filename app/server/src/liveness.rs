@@ -5,7 +5,7 @@
 //! claim loop (`core::api::ClaimTick`). When the check has failed without a break for
 //! `LAFTLY_LIVENESS_LIMIT_SECS` (180 by default), the watch ends with an error and the binary
 //! exits non-zero, so the On Failure policy restarts it. One good check resets the clock
-//! ([`FailClock`]). The error and its one log line name no value.
+//! ([`FailClock`]). `web`'s start-up steps run beside the same check ([`watched_start`], L-3413). The error and its one log line name no value.
 
 use std::future::Future;
 use std::io;
@@ -14,6 +14,7 @@ use std::time::Duration;
 
 use laftly_core::api::{ClaimTick, Worker};
 use sqlx::PgPool;
+use sqlx::postgres::PgPoolOptions;
 use tokio::sync::oneshot;
 use tokio::time::Instant;
 
@@ -84,6 +85,33 @@ impl FailClock {
 /// OPS-049: `web`'s watch; returns only when the database round trip has failed for the limit.
 pub async fn watch_web(pool: PgPool, limit: LivenessLimit) -> io::Error {
     watch(&pool, limit, || true).await
+}
+
+/// OPS-049, L-3413: runs one start-up `step` of `web` beside a liveness check, so a database that
+/// stops answering before the server serves ends the process too. Only that ends it: a step that is
+/// slow while the database answers runs to its end.
+///
+/// # Errors
+/// The step's own error, or the liveness error once the check has failed for `limit`.
+pub async fn watched_start<T>(
+    pool: &PgPool,
+    limit: LivenessLimit,
+    step: impl Future<Output = io::Result<T>>,
+) -> io::Result<T> {
+    let own = check_pool(pool);
+    tokio::select! {
+        done = step => done,
+        failed = watch(&own, limit, || true) => Err(failed),
+    }
+}
+
+/// One connection to `pool`'s database for [`watched_start`]'s check, beside `pool`: a step may hold
+/// every connection of a small pool, and that is no outage.
+pub(crate) fn check_pool(pool: &PgPool) -> PgPool {
+    PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(ROUND_TRIP_TIMEOUT)
+        .connect_lazy_with(pool.connect_options().as_ref().clone())
 }
 
 /// OPS-049: `worker`'s watch; returns only when the round trip has failed, or `tick` has not

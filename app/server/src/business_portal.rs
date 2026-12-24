@@ -541,7 +541,10 @@ async fn save_links(
     let links = (Some(form.google.as_str()), Some(form.yelp.as_str()));
     let refusal = match save_home_links(&mut db, &GuardedOpener, &who, links).await {
         Ok(_) => return see_other(BUSINESS_HOME_ROUTE),
-        Err(LinksChangeError::Role) => return denied(&portal, &site, &who).await,
+        Err(LinksChangeError::Role) => {
+            drop(db);
+            return denied(&portal, &site, &who).await;
+        }
         Err(LinksChangeError::Database) => return failed("review links"),
         Err(LinksChangeError::Refused(refusal)) => refusal,
     };
@@ -1345,7 +1348,10 @@ async fn not_a_fit(
         match answer_not_a_fit(&mut db, (job, who.business()), reason, portal.clock.now()).await {
             Ok(NotAFitOutcome::Saved) => NotAFitState::Saved(reason),
             Ok(NotAFitOutcome::AlreadyAnswered) => NotAFitState::AlreadyAnswered,
-            Ok(NotAFitOutcome::NoCard) => return denied(&portal, &site, &who).await,
+            Ok(NotAFitOutcome::NoCard) => {
+                drop(db);
+                return denied(&portal, &site, &who).await;
+            }
             Err(_) => return failed("not a fit"),
         };
     fit_page(state, number, (job, &token))

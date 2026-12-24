@@ -189,14 +189,9 @@ async fn newest_job_number(
     let jobs = laftly_intake::api::jobs_of_contact(db, contact)
         .await
         .map_err(|_| OWNER_CALL_FAILED)?;
-    let mut newest = None;
-    for job in jobs {
-        let number = laftly_jobs::api::job_number(db, job)
-            .await
-            .map_err(|_| OWNER_CALL_FAILED)?;
-        newest = newest.max(Some(number));
-    }
-    Ok(newest)
+    laftly_jobs::api::newest_job_number(db, &jobs)
+        .await
+        .map_err(|_| OWNER_CALL_FAILED)
 }
 
 /// `calls.owner_alert_call` (OPS-035, D-3880, D-3890): one say-only call to Casey naming the alert

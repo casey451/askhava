@@ -486,3 +486,79 @@ async fn every_sealed_privacy_column_is_rotated(pool: PgPool) {
         );
     }
 }
+
+/// How many index key versions the audit log says were retired.
+async fn retired(pool: &PgPool) -> usize {
+    let sql = "SELECT id AS v FROM ops.audit_log WHERE action = 'messaging.index_version_retired'";
+    column(pool, sql).await.len()
+}
+
+/// PRIV-024, CON-035 (L-1560): a number that is no older version the vault knows is refused with
+/// nothing removed or audited and no word of dropping a key: a mistyped one, 0, one already dropped,
+/// and one newer than the active key even while opt-outs are held under it.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l1560_an_unknown_or_newer_version_is_never_retired(pool: PgPool) {
+    let dir = Dir::new("unknown");
+    seed(&pool, &dir.url(), &PHONES[..1]).await;
+    let both = || pairs(&[2, 1], Some(&dir.url()));
+    let (done, out) = command(&pool, both(), &["rotate-keys"]).await;
+    assert_eq!(done, Ok(()), "{out}");
+    for (held, version) in [(&[2, 1][..], "9"), (&[2, 1], "0"), (&[1], "2")] {
+        let settings = pairs(held, Some(&dir.url()));
+        let (done, out) = command(&pool, settings, &["retire-index-version", version]).await;
+        let refused = done.expect_err(version);
+        assert!(out.is_empty() && !refused.contains("drop"), "{refused}");
+        assert_eq!(retired(&pool).await, 0, "version {version}");
+    }
+    let listed = "SELECT index_version AS v FROM messaging.suppression ORDER BY 1";
+    assert_eq!(column(&pool, listed).await, ["1", "2"], "nothing removed");
+    let (done, _) = command(&pool, both(), &["retire-index-version", "1"]).await;
+    assert_eq!(done, Ok(()));
+    let (done, _) = command(&pool, pairs(&[2], None), &["rotate-keys"]).await;
+    assert_eq!(done, Ok(()), "v1 is off the list now");
+    let (done, _) = command(&pool, pairs(&[2], None), &["retire-index-version", "1"]).await;
+    assert!(done.is_err(), "already dropped");
+    assert_eq!(retired(&pool).await, 1);
+}
+
+/// PRIV-024 (L-1560): a version some row still needs is never called droppable: a contact with no
+/// opt-out, found only by its v1 digest, holds v1 until `rotate-keys` has moved it.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l1560_a_version_a_contact_still_needs_is_not_retired(pool: PgPool) {
+    let new = NewContact {
+        phone: Some(secret(PHONES[0])),
+        ..NewContact::default()
+    };
+    let stored = store_contact(&mut app(&pool).await, &vault(&[1]), &new).await;
+    stored.expect("contact");
+    let retire = ["retire-index-version", "1"];
+    let (done, out) = command(&pool, pairs(&[2, 1], None), &retire).await;
+    let refused = done.expect_err("still needed");
+    assert!(
+        out.is_empty() && refused.contains("rotate-keys"),
+        "{refused}"
+    );
+    assert_eq!(retired(&pool).await, 0);
+    let (done, _) = command(&pool, pairs(&[2, 1], None), &["rotate-keys"]).await;
+    assert_eq!(done, Ok(()));
+    let (done, _) = command(&pool, pairs(&[2, 1], None), &retire).await;
+    assert_eq!(done, Ok(()));
+    assert_eq!(retired(&pool).await, 1);
+}
+
+/// PRIV-024, D-4418 (L-1560): opt-outs left under a version already off the list, which stop the
+/// server from starting, can still be cleared once each is listed under the active version.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l1560_a_held_version_off_the_list_can_still_be_cleared(pool: PgPool) {
+    let dir = Dir::new("held");
+    seed(&pool, &dir.url(), &PHONES[..1]).await;
+    for held in [&[2, 1][..], &[2]] {
+        let settings = pairs(held, Some(&dir.url()));
+        let (done, out) = command(&pool, settings, &["rotate-keys"]).await;
+        assert_eq!(done, Ok(()), "{out}");
+    }
+    assert!(!only_v2_optouts(&pool).await, "v1 rows are held");
+    let (done, _) = command(&pool, pairs(&[2], None), &["retire-index-version", "1"]).await;
+    assert_eq!(done, Ok(()));
+    assert!(only_v2_optouts(&pool).await);
+}

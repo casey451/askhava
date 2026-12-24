@@ -16,7 +16,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use jiff::{SignedDuration, Timestamp};
-use laftly_adapters::api::{AdapterError, IdempotencyKey, LocalStorage, StorageAdapter};
+use laftly_adapters::api::{
+    AdapterError, IdempotencyKey, LocalStorage, StorageAdapter, StorageList,
+};
 use laftly_catalog::api::load_embedded;
 use laftly_core::api::{ManualClock, NewTask, Outcome, Registry, WorkerId, claim, enqueue};
 use laftly_ops::api::{
@@ -141,6 +143,13 @@ impl StorageAdapter for Answering {
 
     async fn read_object(&self, _name: &str) -> Result<Vec<u8>, AdapterError> {
         Err((self.0)())
+    }
+}
+
+/// The listing works and names nothing, so each case turns on what a read answers.
+impl StorageList for Answering {
+    async fn names_under(&self, _prefix: &str) -> Result<Vec<String>, AdapterError> {
+        Ok(Vec::new())
     }
 }
 

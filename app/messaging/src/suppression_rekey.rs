@@ -38,6 +38,12 @@ pub enum RekeyError {
     /// The version asked to retire is the active one.
     #[error("VAULT_INDEX_KEY version {0} is the active one and is never retired (D-4748)")]
     Active(u16),
+    /// The version asked to retire is not an older one that is configured or still held.
+    #[error(
+        "version {0} is not an older version on VAULT_INDEX_KEY, so nothing was retired; \
+         check the number (D-7664)"
+    )]
+    Unknown(u16),
     /// `count` numbers listed under `version` lack their listing under the `active` version.
     #[error(
         "{count} opt-outs held under VAULT_INDEX_KEY version {version} are not yet listed under \
@@ -211,12 +217,14 @@ async fn write_rows(
 /// Removes every suppression row held under index key `version`, in one transaction with one
 /// audit row, and returns how many it removed; the operator then drops the version from
 /// `VAULT_INDEX_KEY` and `check_suppression_versions` passes (PRIV-024, CON-035, CON-013,
-/// D-4748). Refused for the active version, and while any row under `version` has no row of the
-/// same opt-out under the active version: nothing is removed then.
+/// D-4748). Refused for the active version, for a newer one, for one that is neither configured nor
+/// held by any row (a mistyped number, L-1560), and while any row under `version` has no row of the
+/// same opt-out under the active version: nothing is removed or audited then.
 ///
 /// # Errors
 ///
-/// [`RekeyError::Active`], [`RekeyError::Unlisted`] or [`RekeyError::Database`].
+/// [`RekeyError::Active`], [`RekeyError::Unknown`], [`RekeyError::Unlisted`] or
+/// [`RekeyError::Database`].
 pub async fn retire_index_version(
     db: &mut PgConnection,
     vault: &Vault,
@@ -228,6 +236,10 @@ pub async fn retire_index_version(
     }
     let old = i16::try_from(version).map_err(database)?;
     let mut tx = db.begin().await.map_err(database)?;
+    let known = vault.index_versions().contains(&version) || rows_under(&mut tx, old).await? > 0;
+    if version > active || !known {
+        return Err(RekeyError::Unknown(version));
+    }
     let removed = sqlx::query!(
         "DELETE FROM messaging.suppression s WHERE s.index_version = $1 \
          AND EXISTS (SELECT 1 FROM messaging.suppression a \
@@ -239,14 +251,7 @@ pub async fn retire_index_version(
     .await
     .map_err(database)?
     .rows_affected();
-    let count = sqlx::query_scalar!(
-        "SELECT (SELECT count(*) FROM messaging.suppression WHERE index_version = $1) + \
-         (SELECT count(*) FROM messaging.suppression_recovery WHERE index_version = $1) AS \"count!\"",
-        old
-    )
-    .fetch_one(&mut *tx)
-    .await
-    .map_err(database)?;
+    let count = rows_under(&mut tx, old).await?;
     if count > 0 {
         return Err(RekeyError::Unlisted {
             version,
@@ -264,4 +269,16 @@ pub async fn retire_index_version(
     audit(&mut tx, &entry).await.map_err(database)?;
     tx.commit().await.map_err(database)?;
     Ok(removed)
+}
+
+/// How many opt-out rows, waiting ones included, are held under index key `version`.
+async fn rows_under(db: &mut PgConnection, version: i16) -> Result<i64, RekeyError> {
+    sqlx::query_scalar!(
+        "SELECT (SELECT count(*) FROM messaging.suppression WHERE index_version = $1) + \
+         (SELECT count(*) FROM messaging.suppression_recovery WHERE index_version = $1) AS \"count!\"",
+        version
+    )
+    .fetch_one(db)
+    .await
+    .map_err(database)
 }
