@@ -13,9 +13,11 @@
 //! from the pool number dialed from and her number dialed (vault lookup only). Then, in one
 //! transaction: every taken event records the dialed SID on that start
 //! (`call_start_confirmed`, creating it at the callback's time when it was lost); a final event
-//! also logs the call (`finished_call`, `log_finished_call`) as placed by the business, since the
-//! voice route dials only for the line's business (D-2093), and, when it was newly logged, queues
-//! one `picks.unreachable_step` `business_call` check for the job's paid pick of that business.
+//! also logs the call (`finished_call`, `log_finished_call`) and, when it was newly logged and the
+//! business placed it, queues one `picks.unreachable_step` `business_call` check for the job's paid
+//! pick of that business. The homeowner's own call has `calls::api::HOMEOWNER_CALL_QUERY` on its
+//! signed callback URL: it is logged as hers, queues no check and is found by its stored start
+//! alone (CALL-007, FEE-022, D-7659).
 //! The start keeps its first dialed SID and the log one row per CallSid, so a repeated or
 //! out-of-order callback changes nothing more (SEC-017). A database failure is 500 so Twilio
 //! retries; anything else 200. No phone number or SID is logged (PRIV-016).
@@ -30,8 +32,8 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use jiff::Timestamp;
 use laftly_calls::api::{
-    Caller, CallsError, call_start, call_start_confirmed, dialed_line, finished_call, line_parties,
-    log_finished_call,
+    Caller, CallsError, HOMEOWNER_CALL_QUERY, call_start, call_start_confirmed, dialed_line,
+    finished_call, line_parties, log_finished_call,
 };
 use laftly_core::api::enqueue;
 use laftly_picks::api::{Step, accepted_pick, step_task};
@@ -102,7 +104,13 @@ async fn status(
         Ok(hook) => hook,
         Err(code) => return code.into_response(),
     };
-    match apply(&h, hook.params()).await {
+    let hers = uri.query() == Some(HOMEOWNER_CALL_QUERY);
+    let caller = if hers {
+        Caller::Homeowner
+    } else {
+        Caller::Business
+    };
+    match apply(&h, caller, hook.params()).await {
         Ok(()) => StatusCode::OK.into_response(),
         Err(e) => {
             tracing::error!(error = ?e, "twilio dialed-leg status step failed");
@@ -118,9 +126,9 @@ fn is_call_sid(sid: &str) -> bool {
 }
 
 /// CALL-008, FEE-022, SEC-017: records the dialed leg on its start and, for a final event, logs
-/// the call and queues its check, all in one transaction; a callback naming no known line, no
-/// valid SIDs or an event this route does not act on changes nothing.
-async fn apply(h: &Webhooks, params: &[(String, String)]) -> Result<(), Failed> {
+/// the call as `caller`'s and queues its check, all in one transaction; a callback naming no known
+/// line, no valid SIDs or an event this route does not act on changes nothing.
+async fn apply(h: &Webhooks, caller: Caller, params: &[(String, String)]) -> Result<(), Failed> {
     let get = |key: &str| {
         params
             .iter()
@@ -135,7 +143,11 @@ async fn apply(h: &Webhooks, params: &[(String, String)]) -> Result<(), Failed> 
         return Ok(());
     };
     let mut db = h.pool.acquire().await.map_err(|_| CallsError::Database)?;
-    let ends = (get("From"), get("To"));
+    // Only a business's call dials her number, so only its line can be found from the leg's ends.
+    let ends = match caller {
+        Caller::Business => (get("From"), get("To")),
+        Caller::Homeowner => (None, None),
+    };
     let Some(line) = line_of(&mut db, h, parent, ends).await? else {
         tracing::warn!("twilio dialed-leg status names no known line; nothing was logged");
         return Ok(());
@@ -144,7 +156,7 @@ async fn apply(h: &Webhooks, params: &[(String, String)]) -> Result<(), Failed> 
     let mut tx = db.begin().await.map_err(|_| CallsError::Database)?;
     call_start_confirmed(&mut tx, line, parent, sid, now).await?;
     if event == Event::Final {
-        log_and_check(&mut tx, line, params, now).await?;
+        log_and_check(&mut tx, (line, caller), params, now).await?;
     }
     tx.commit().await.map_err(|_| CallsError::Database)?;
     Ok(())
@@ -168,19 +180,19 @@ async fn line_of(
     dialed_line(db, &h.vault, from, &SecretString::from(to.to_owned())).await
 }
 
-/// CALL-007, CALL-008, TXT-030, D-1814: logs the finished call once per CallSid as the business's
-/// and, only when it was newly logged, queues one `business_call` check for the job's paid or free
-/// pick of the line's business.
+/// CALL-007, CALL-008, TXT-030, D-1814: logs the finished call once per CallSid as `caller`'s
+/// and, only when it was newly logged and the business placed it, queues one `business_call` check
+/// for the job's paid or free pick of the line's business.
 async fn log_and_check(
     tx: &mut PgConnection,
-    line: Uuid,
+    (line, caller): (Uuid, Caller),
     params: &[(String, String)],
     now: Timestamp,
 ) -> Result<(), Failed> {
-    let Some(call) = finished_call(line, Caller::Business, params, now) else {
+    let Some(call) = finished_call(line, caller, params, now) else {
         return Ok(());
     };
-    if !log_finished_call(tx, &call).await? {
+    if !log_finished_call(tx, &call).await? || caller == Caller::Homeowner {
         return Ok(());
     }
     let Some((job, business)) = line_parties(tx, line).await? else {
