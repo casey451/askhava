@@ -219,10 +219,11 @@ pub use crate::owner_auth::{
     OWNER_IDLE_LIMIT, OWNER_PASSKEY_ROUTE, OWNER_SESSION_LIFE, OWNER_SIGNIN_ROUTE,
     OWNER_STEP_UP_WINDOW, OwnerAction, OwnerAuth, OwnerAuthError, OwnerEnrolment, OwnerPower,
     OwnerPrincipal, PasswordProblem, RECOVERY_CODE_COUNT, SecondFactor, add_owner_totp,
-    bootstrap_owner, change_owner_password, factor_fresh, finish_passkey_registration, idle_ended,
-    owner_passkey_sign_in, owner_power, owner_principal, owner_sign_in, owner_sign_out,
-    owner_signin_page, owner_step_up, passkey_registered, passkey_registration_options,
-    passkey_sign_in_options, password_problem, require_owner_step_up, sign_out_everywhere,
+    bootstrap_owner, change_owner_password, clear_session_cookie, factor_fresh,
+    finish_passkey_registration, idle_ended, owner_passkey_sign_in, owner_power, owner_principal,
+    owner_sign_in, owner_sign_out, owner_signin_page, owner_step_up, passkey_registered,
+    passkey_registration_options, passkey_sign_in_options, password_problem, require_owner_step_up,
+    sign_out_everywhere,
 };
 pub use crate::owner_complaint::{
     CountRefused, ProblemReport, count_problem_as_complaint, problem_reports,
@@ -295,10 +296,10 @@ pub use crate::security::CONFIRM_CONTENT_SECURITY_POLICY;
 pub use crate::security::StripeConfirmCsp;
 pub use crate::security::{
     ButtonForm, CONTENT_SECURITY_POLICY, CsrfField, CsrfForm, EVENTS_PER_HOUR_ALERT,
-    PERMISSIONS_POLICY, SECURITY_EVENT_CAP_FLOOR, STRICT_TRANSPORT_SECURITY, SecurityEvent,
-    SecurityEventKind, WebSecurity, admit_security_event, configure_security_events, is_cross_site,
-    no_store, record_security_event, refuse_cross_site, security_event_cap, security_event_client,
-    security_headers,
+    PERMISSIONS_POLICY, Refusal, SECURITY_EVENT_CAP_FLOOR, STRICT_TRANSPORT_SECURITY,
+    SecurityEvent, SecurityEventKind, WebSecurity, admit_security_event, configure_security_events,
+    is_cross_site, no_store, record_refusal, record_security_event, refuse_cross_site,
+    security_event_cap, security_event_client, security_headers,
 };
 pub use crate::security::{RequestSite, note_request_site};
 pub use crate::session::{

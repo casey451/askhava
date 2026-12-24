@@ -211,7 +211,9 @@ pub async fn check_index_keys(pool: &PgPool, vault: Option<&Vault>) -> io::Resul
         tracing::error!(%error, "start refused: index key versions (D-4418)");
         io::Error::other(error)
     };
-    let mut conn = pool.acquire().await.map_err(|e| refuse(e.to_string()))?;
+    // The driver's own words can hold the connection's details, so they are dropped (L-1457).
+    let unreachable = |_| refuse("the database could not be reached (D-4418)".to_owned());
+    let mut conn = pool.acquire().await.map_err(unreachable)?;
     laftly_privacy::api::settle_index_versions(&mut conn, vault)
         .await
         .map_err(|e| refuse(e.to_string()))?;

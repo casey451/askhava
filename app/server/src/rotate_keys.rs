@@ -181,7 +181,7 @@ async fn rotate_keys(
     let mut skipped = rotate_vault(db, vault, backlog.vault, out).await?;
     match photos {
         Some(keys) => skipped += rotate_photo_rows(db, vault, keys, backlog.photos, out).await?,
-        None => writeln!(out, "photos: no photo needs moving")?,
+        None => skipped += report(out, "photos", 0, 0)?,
     }
     skipped += rotate_business(db, vault, backlog.business, out).await?;
     skipped += rekey_optouts(db, vault, out).await?;

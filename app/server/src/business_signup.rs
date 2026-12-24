@@ -120,10 +120,10 @@ use laftly_ops::api::Actor;
 use laftly_picks::api::{ConfirmSettings, WindowRules};
 use laftly_portals::api::{
     AreaEntered, CODE_SEND_ROUTE, ChannelPost, CodeProblem, CookieJar, Entered,
-    IDENTITY_CHECK_ROUTE, LETTER_ROUTE, NUMBER_OLD_ROUTE, PageLanguage, Parts, SIGNUP_FORM_ROUTE,
-    SIGNUP_ROUTE, Screen, SecurityEvent, SecurityEventKind, SignupConsent, SignupRefusal,
-    admit_security_event, admit_sign_up, csrf_matches, csrf_token, ensure_pre_session, fee_numbers,
-    is_cross_site, record_security_event, refusal_problem, sealed_signup_page,
+    IDENTITY_CHECK_ROUTE, LETTER_ROUTE, NUMBER_OLD_ROUTE, PageLanguage, Parts, Refusal,
+    SIGNUP_FORM_ROUTE, SIGNUP_ROUTE, Screen, SecurityEvent, SecurityEventKind, SignupConsent,
+    SignupRefusal, admit_sign_up, csrf_matches, csrf_token, ensure_pre_session, fee_numbers,
+    is_cross_site, record_refusal, record_security_event, refusal_problem, sealed_signup_page,
     security_event_client, send_sign_in_link_pooled, submit_stored_signup,
 };
 use laftly_portals::api::{
@@ -664,7 +664,8 @@ async fn start_post(State(form): State<Arc<Form>>, request: Request) -> Response
 
 /// SEC-010, SEC-042, SEC-048: the fields and cookies of a same-site post to `route` whose `csrf`
 /// is the cookie's token; else the 403 and `csrf_rejected` event ([`refuse`]), or a 400 for a body
-/// that is no form, holds a name outside `names` or repeats a single-value name.
+/// that is no form, holds a name outside `names` or repeats a single-value name. A cross-site post
+/// is refused before its body is read, so a broken one is recorded too (L-0055).
 async fn same_site(
     pool: &PgPool,
     request: Request,
@@ -673,13 +674,16 @@ async fn same_site(
 ) -> Result<(Vec<(String, String)>, CookieJar), Box<Response>> {
     let ip = security_event_client(&request);
     let headers = request.headers().clone();
+    let host = headers.get(HOST).and_then(|h| h.to_str().ok());
+    if is_cross_site(&headers, host) {
+        return Err(Box::new(refuse(pool, (ip, route), &headers, now).await));
+    }
     let parsed = axum::Form::<Vec<(String, String)>>::from_request(request, &()).await;
     let Some(fields) = parsed.ok().map(|f| f.0).filter(|f| strict_names(f, names)) else {
         return Err(Box::new(StatusCode::BAD_REQUEST.into_response()));
     };
     let jar = CookieJar::from_headers(&headers);
-    let host = headers.get(HOST).and_then(|h| h.to_str().ok());
-    if is_cross_site(&headers, host) || !csrf_matches(&jar, Posted(&fields).get("csrf")) {
+    if !csrf_matches(&jar, Posted(&fields).get("csrf")) {
         return Err(Box::new(refuse(pool, (ip, route), &headers, now).await));
     }
     Ok((fields, jar))
@@ -693,26 +697,18 @@ async fn refuse(
     headers: &HeaderMap,
     now: Timestamp,
 ) -> Response {
-    let kind = SecurityEventKind::CsrfRejected;
-    if admit_security_event(kind, ip, route, now) {
-        let request_id = headers
-            .get("x-request-id")
-            .and_then(|id| Uuid::try_parse_ascii(id.as_bytes()).ok());
-        let event = SecurityEvent {
-            kind,
-            route,
-            request_id,
-            actor_ref: None,
-        };
-        let stored = match pool.acquire().await {
-            Ok(mut db) => record_security_event(&mut db, &event, now).await.is_ok(),
-            Err(_) => false,
-        };
-        if !stored {
-            tracing::warn!("sign-up security event not stored");
-        }
-    }
-    StatusCode::FORBIDDEN.into_response()
+    let request_id = headers
+        .get("x-request-id")
+        .and_then(|id| Uuid::try_parse_ascii(id.as_bytes()).ok());
+    let refusal = Refusal {
+        kind: SecurityEventKind::CsrfRejected,
+        route: route.to_owned(),
+        request_id,
+        client: ip,
+        actor_ref: None,
+    };
+    record_refusal(pool, refusal, now).await;
+    (StatusCode::FORBIDDEN, no_store()).into_response()
 }
 
 /// The posted form's fields, read by name.
@@ -1250,7 +1246,7 @@ impl Form {
         };
         let csrf = self.switched(db, posted.asked()).await;
         match (later, area.is_some()) {
-            (Later::Area, false) => self.area(db, business, posted, (ip, now)).await,
+            (Later::Area, false) => self.area(db, business, (posted, csrf), (ip, now)).await,
             (Later::Area, true) => shown(self.page(Screen::EmailCode(None), csrf)),
             (Later::Check | Later::Resend, false) => not_now("no service area"),
             (Later::Resend, true) => self.email_code(db, business, (ip, now), csrf).await,
@@ -1267,10 +1263,9 @@ impl Form {
         &self,
         db: &mut PgConnection,
         business: Uuid,
-        posted: &Posted<'_>,
+        (posted, csrf): (&Posted<'_>, Asked<'_>),
         (ip, now): (IpAddr, Timestamp),
     ) -> Response {
-        let csrf = self.switched(db, posted.asked()).await;
         let (base_zip, radius) = (posted.get("base_zip"), posted.get("radius"));
         let area = match ServiceArea::parse(base_zip, radius) {
             Ok(area) => area,
@@ -2051,8 +2046,8 @@ async fn owner(pool: &PgPool, jar: &CookieJar) -> Result<Uuid, Box<Response>> {
                 request_id: None,
                 actor_ref: Some(who.member()),
             };
-            if record_security_event(&mut db, &event, now).await.is_err() {
-                tracing::warn!("capability security event not stored");
+            if let Err(error) = record_security_event(&mut db, &event, now).await {
+                event.log_failure(&error);
             }
             Err(Box::new(
                 (StatusCode::NOT_FOUND, no_store()).into_response(),

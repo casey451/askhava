@@ -109,6 +109,7 @@ use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
 use super::code_provider_log::{data_code_page, provider_failed, sign_in_page_after};
+use super::code_reply_floor::hold_back;
 use super::form_body::{broke_off, still_open};
 use crate::inbound_text::Webhooks;
 
@@ -400,13 +401,20 @@ async fn send_later(
 /// `POST` [`HOMEOWNER_CODE_ROUTE`] (SEC-008, SEC-014, SEC-020): after the per-IP try limit, checks
 /// the code; a right one starts her 30-day session and goes to her home (303). L-0107, D-7402:
 /// Verify checks the same [`UsPhone`] that finds her contact; a number that is not a US one is a
-/// wrong try.
+/// wrong try. Every answer but a sign-in comes no sooner than 1 second after the request
+/// ([`hold_back`]), so its time does not show whether the number is on file (SEC-008, Hermes L-0106).
 async fn check(
     State(state): State<Portal>,
     Extension(ClientIp(ip)): Extension<ClientIp>,
     jar: CookieJar,
     CsrfForm(form): CsrfForm<SignInForm>,
 ) -> Response {
+    let started = tokio::time::Instant::now();
+    hold_back(started, checked(&state, ip, jar, form).await).await
+}
+
+/// [`check`]'s work.
+async fn checked(state: &Portal, ip: IpAddr, jar: CookieJar, form: SignInForm) -> Response {
     let now = state.clock.now();
     let parts = state.hooks.as_deref().zip(state.verify.as_deref());
     let admitted = passed(admit_code_try(&state.pool, (ip, None), now).await);
@@ -513,7 +521,19 @@ async fn texts_off(
         return failed("texts off");
     }
     drop(db);
-    home_page(&state, &jar, &proof).await
+    let home = home_page(&state, &jar, &proof).await;
+    if home.status().is_success() {
+        return home;
+    }
+    texts_are_off()
+}
+
+/// CON-035: the confirmation alone, for texts turned off when her home could not be read after it:
+/// the stored switch is never shown as failed (Hermes L-0110).
+fn texts_are_off() -> Response {
+    let off = laftly_portals::api::TEXTS_OFF_LINE;
+    let line = format!("{off} <a href=\"{HOMEOWNER_HOME_ROUTE}\">Go back to your page</a>.");
+    note(StatusCode::OK, ("Texts are off", "Texts are off"), &line)
 }
 
 /// SEC-046, PRIV-031: preserve the session proof with the number it authorized.
@@ -1208,7 +1228,7 @@ async fn upload_fields(mut parts: Multipart) -> (PhotoPost, bool) {
             post.csrf = field.text().await.unwrap_or_default();
         } else {
             match field.bytes().await {
-                Ok(bytes) => post.photo = Some(bytes.to_vec()),
+                Ok(bytes) => post.photo = Some(Vec::from(bytes)),
                 Err(error) => broke_off(&error, (&mut post.over, &mut known)),
             }
         }
@@ -1391,7 +1411,7 @@ async fn photo(State(state): State<Portal>, Path(token): Path<String>) -> Respon
     match open_link(&mut db, keys, &token, state.clock.now()).await {
         Ok(photo) => {
             let kind = [(CONTENT_TYPE, HeaderValue::from_static("image/jpeg"))];
-            (kind, photo.as_bytes().to_vec()).into_response()
+            (kind, photo.into_bytes()).into_response()
         }
         Err(PhotoError::LinkDead) => not_found(),
         Err(_) => failed("photo"),

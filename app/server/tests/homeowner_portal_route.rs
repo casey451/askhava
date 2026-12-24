@@ -61,6 +61,7 @@ struct FakeVerify {
     checks: Arc<AtomicUsize>,
     to: Arc<Mutex<Vec<String>>>,
     stalled: bool,
+    check_takes: std::time::Duration,
 }
 
 impl FakeVerify {
@@ -115,6 +116,7 @@ impl VerifyAdapter for FakeVerify {
     async fn check_code(&self, to: &str, code: &str) -> Result<bool, AdapterError> {
         self.keep(to);
         self.checks.fetch_add(1, Ordering::SeqCst);
+        tokio::time::sleep(self.check_takes).await;
         Ok(code == CODE)
     }
 }
@@ -686,6 +688,48 @@ async fn td_pick_36_the_code_page_does_not_wait_on_verify(pool: PgPool) {
     assert_eq!(reply.status, 200);
     assert!(reply.text.contains("If we have that number"));
     verify.sent(1).await;
+}
+
+/// TD-PRIV-21, L-0106 (SEC-008, D-1954): a code check that signs no one in answers no sooner than
+/// one second after it was asked, for a number not on file as for one whose wrong code Verify took
+/// its time over, and Verify's time is inside that second, not added to it (one quicker answer in a
+/// few tries proves it, on a slow machine too).
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_priv_21_a_code_checks_time_does_not_show_a_number_on_file(pool: PgPool) {
+    let window = std::time::Duration::from_secs(1);
+    let verify = FakeVerify {
+        check_takes: window,
+        ..FakeVerify::default()
+    };
+    let app = app(&pool, &verify);
+    contact(&pool, HER).await;
+    let jar = browser(&app).await;
+    call(
+        &app,
+        "/h/sign-in",
+        &jar,
+        (Some(&phone_field(HER.0)), Site::Own),
+    )
+    .await;
+    verify.sent(1).await;
+    let timed = async |phone: &str| {
+        let form = format!("{}&code=654321", phone_field(phone));
+        let started = std::time::Instant::now();
+        let reply = call(&app, "/h/sign-in/code", &jar, (Some(&form), Site::Own)).await;
+        assert_eq!(reply.status, 400);
+        started.elapsed()
+    };
+    let unknown = timed(OTHER.0).await;
+    assert!(unknown >= window, "a number not on file shows: {unknown:?}");
+    let mut quickest = std::time::Duration::MAX;
+    for _ in 0..4 {
+        quickest = quickest.min(timed(HER.0).await);
+        if quickest < window * 2 {
+            break;
+        }
+    }
+    assert!(quickest < window * 2, "the second began late: {quickest:?}");
+    assert!(verify.checks.load(Ordering::SeqCst) > 0, "Verify was asked");
 }
 
 /// One request of `contact`'s by text (`intake::api::receive_text`: her request, its consent

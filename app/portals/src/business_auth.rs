@@ -682,7 +682,9 @@ fn plausible(email: &str) -> bool {
 }
 
 /// `POST` [`SIGNIN_ROUTE`]: emails a link to every member the address is on file for, then shows
-/// the same "check your email" screen either way (SEC-004).
+/// the same "check your email" screen either way (SEC-004). Whatever the lookup and the sends do,
+/// a failure included, the answer comes no sooner than [`REPLY_WINDOW`] after the request
+/// ([`wait_for_reply`]; SEC-026, D-7640, D-7648, Hermes L-3191).
 pub async fn signin_request<M: SignInMail>(
     State(state): State<SignIn<M>>,
     jar: CookieJar,
@@ -693,23 +695,32 @@ pub async fn signin_request<M: SignInMail>(
     if !plausible(email) {
         return page(jar, "form", (email, ""), true);
     }
-    let Ok(mut db) = state.pool.acquire().await else {
-        return failure("database");
+    let (deliveries, failed) = match email_links(&state, email).await {
+        Ok(deliveries) => (deliveries, None),
+        Err(what) => (Vec::new(), Some(what)),
     };
-    let (now, mut deliveries) = (state.clock.now(), Vec::new());
-    let Ok(found) = state.mail.addresses(&mut db, email).await else {
-        return failure("address lookup");
-    };
-    drop(db);
-    for to in found {
-        let (pool, mail) = (state.pool.clone(), Arc::clone(&state.mail));
-        deliveries.push(tokio::spawn(deliver_link(pool, mail, to, (now, None))));
-    }
     wait_for_reply(started, deliveries, state.codes.longest_wait()).await;
-    // The floor hides whether any address was on file and how slow the lookup and mail are.
-    // Sends that outlast the floor finish in the background and log a failure.
+    // Sends that outlast the window finish in the background and log a failure.
     // The reply is the same page either way (SEC-004, SEC-026).
-    page(jar, "sent", ("", ""), false)
+    failed.map_or_else(|| page(jar, "sent", ("", ""), false), failure)
+}
+
+/// [`signin_request`]'s lookup for one plausible `email`, and its sends, started; the error names
+/// what failed.
+async fn email_links<M: SignInMail>(
+    state: &SignIn<M>,
+    email: &str,
+) -> Result<Vec<tokio::task::JoinHandle<()>>, &'static str> {
+    let mut db = state.pool.acquire().await.map_err(|_| "database")?;
+    let now = state.clock.now();
+    let found = state.mail.addresses(&mut db, email).await;
+    let found = found.map_err(|_| "address lookup")?;
+    drop(db);
+    let send = |to| {
+        let (pool, mail) = (state.pool.clone(), Arc::clone(&state.mail));
+        tokio::spawn(deliver_link(pool, mail, to, (now, None)))
+    };
+    Ok(found.into_iter().map(send).collect())
 }
 
 /// Send the current member a link with an optional `?job=` (D-1761). Commit the count

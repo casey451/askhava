@@ -699,9 +699,17 @@ pub async fn owner_sign_out(
     if let Some(cookie) = jar.get(SESSION_COOKIE) {
         db(m::end_owner_session_by_token(conn, &sha256(cookie.value())).await)?;
     }
+    Ok(clear_session_cookie(jar))
+}
+
+/// `jar` with this browser's session cookie cleared; asks the database nothing, so it cannot fail a
+/// sign-out that is already stored (SEC-043, Hermes L-0164).
+pub fn clear_session_cookie(jar: CookieJar) -> CookieJar {
     let gone = format!("{SESSION_COOKIE}=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0");
-    let gone = Cookie::parse(gone).map_err(|_| OwnerAuthError::Database)?;
-    Ok(jar.add(gone))
+    match Cookie::parse(gone) {
+        Ok(gone) => jar.add(gone),
+        Err(_) => jar,
+    }
 }
 
 /// "Sign out everywhere": ends every owner session, this one included, with an audit row

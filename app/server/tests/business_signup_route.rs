@@ -838,6 +838,29 @@ async fn td_sec_45_identity_steps_refuse_a_bad_binding(pool: PgPool) {
     );
 }
 
+/// TD-SEC-45, L-0055 (SEC-042, SEC-048): a cross-site post is refused and recorded before its body
+/// is read, so one with a field no form posts is the 403 with its event, never an unrecorded 400;
+/// the same post from this site stays a 400 with none.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_sec_45_a_broken_cross_site_step_is_recorded(pool: PgPool) {
+    clear_hour_lists(&pool).await;
+    let app = app(&pool);
+    let b = browser(&app).await;
+    let posted = [("made_up".to_owned(), "1".to_owned())];
+    let events = Events::default();
+    let guard = tracing::subscriber::set_default(events.clone());
+    for (n, route) in (1..).zip([SIGNUP_FORM_ROUTE, CODE_SEND_ROUTE, SERVICE_AREA_ROUTE]) {
+        let (status, ..) = post_to(&app, (route, &b.pre), &posted, "cross-site").await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{route}: cross-site");
+        let (status, ..) = post_to(&app, (route, &b.pre), &posted, "same-origin").await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{route}: same-origin");
+        let logged = events.0.lock().expect("events").clone();
+        let rejected = logged.iter().filter(|l| l.contains("\"csrf_rejected\""));
+        assert_eq!(rejected.count(), n, "{route}: one event a refusal");
+    }
+    drop(guard);
+}
+
 /// TD-BIZ-49, TD-SEC-45 (BIZ-002, BIZ-016, BIZ-026, SEC-019, SEC-034, D-3641, D-3779): an R-37
 /// sign-up's out-of-order letter or code check shows the contact screen and calls no Verify; after
 /// a browser restart its code goes to the bound record's phone, shown masked, however another ROC
