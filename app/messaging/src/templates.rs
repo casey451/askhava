@@ -214,6 +214,9 @@ impl Registry {
             if en.audience != es.audience {
                 return Err(format!("{id}: audience differs between languages"));
             }
+            if es.spanish_stays_on && es.audience == Audience::Business {
+                return Err(format!("{id}: a business notice can't stay in Spanish"));
+            }
         }
         Ok(())
     }

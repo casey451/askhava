@@ -392,3 +392,6 @@
 - [QH-001 QH-003] (rules) D-7633 sources: the [NANPA NPA report](https://reports.nanpa.com/public/npa_report.csv) (overlay group and zone columns) and [libphonenumber](https://github.com/google/libphonenumber/blob/48eba20d8b96f304d59d0a0f268949cb68b1103f/resources/timezones/map_data.txt). Tests: `src/tests/area_codes.rs`.
 - [QH-001 QH-003] (rules) D-7633. 219 includes New York (Pulaski County, Indiana). 306, 639 and 474 include Winnipeg (Creighton and Denare Beach keep Manitoba's clocks, practice not law). 915 stays Denver alone: NANPA's Central mark looks left over from before 432 was split off. When 729 and 483 are added they need both zones of 423 and 334.
 - [CALL-022 CON-022] (fix) L-2437, D-7669: `RevokeChannel::Voice` (stored `voice`, migration 0260) is key 9 on the safety call. Test: `tests/integration/tests/voice_calls.rs`.
+- [OPS-038 SEC-018] (fix) L-2120, D-7673: `EmailLog::dropped`; a dropped email answers `EmailError::Refused`. Test: `tests/integration/tests/email_due.rs`.
+- [OPS-046] (fix) L-2284, D-7673: `email_days` ends a day 24 hours on. Test: `tests/integration/tests/scorecard_email.rs`.
+- [BIZ-018 TXT-039] (fix) L-2331, D-7673: `Registry::check` refuses `spanish_stays_on` for a business. Test: `src/tests/template_registry.rs`.

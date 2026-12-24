@@ -88,16 +88,16 @@ pub async fn email_days(
              WHERE f.day IS NOT NULL)
            SELECT d.start AS "start!",
              (SELECT count(*) FROM messaging.email_outbox o WHERE o.status = 'sent'
-                AND o.sent_at >= d.start AND o.sent_at < d.start + interval '1 day') AS "sends!",
+                AND o.sent_at >= d.start AND o.sent_at < d.start + interval '24 hours') AS "sends!",
              (SELECT count(DISTINCT e.provider_id) FROM messaging.email_event e
                 WHERE e.kind = 'email.delivery_delayed'
-                AND e.event_at >= d.start AND e.event_at < d.start + interval '1 day') AS "deferrals!",
+                AND e.event_at >= d.start AND e.event_at < d.start + interval '24 hours') AS "deferrals!",
              (SELECT count(DISTINCT e.provider_id) FROM messaging.email_event e
                 WHERE e.kind = 'email.bounced'
-                AND e.event_at >= d.start AND e.event_at < d.start + interval '1 day') AS "bounces!",
+                AND e.event_at >= d.start AND e.event_at < d.start + interval '24 hours') AS "bounces!",
              (SELECT count(DISTINCT e.provider_id) FROM messaging.email_event e
                 WHERE e.kind = 'email.complained'
-                AND e.event_at >= d.start AND e.event_at < d.start + interval '1 day') AS "complaints!"
+                AND e.event_at >= d.start AND e.event_at < d.start + interval '24 hours') AS "complaints!"
            FROM days d ORDER BY d.start"#,
         now.to_sqlx() as _,
         WINDOW_DAYS,

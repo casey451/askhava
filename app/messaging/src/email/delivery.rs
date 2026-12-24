@@ -202,8 +202,8 @@ fn send_kind(to: EmailTo<'_>) -> &'static str {
     }
 }
 
-/// Why row `id` was not claimed: sent already, still waiting, or a bulk email OPS-038 now holds
-/// until the reset.
+/// Why row `id` was not claimed: sent already, dropped for good ([`EmailError::Refused`]), still
+/// waiting, or a bulk email OPS-038 now holds until the reset.
 async fn waiting_or_sent(
     db: &mut PgConnection,
     id: Uuid,
@@ -215,6 +215,9 @@ async fn waiting_or_sent(
         .ok_or(EmailError::NotFound)?;
     if row.sent_at.is_some() {
         return Ok(EmailSent::AlreadySent);
+    }
+    if row.dropped {
+        return Err(EmailError::Refused);
     }
     if row.not_before > now {
         return Ok(EmailSent::Waiting(row.not_before));

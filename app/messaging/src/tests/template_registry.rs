@@ -167,6 +167,16 @@ fn a_registry_that_breaks_a_rule_is_refused() {
     assert!(Registry::parse(&en, &not_draft).is_err());
     let (_, no_prefix) = pair("a", "Hola.", "true");
     assert!(Registry::parse(&en, &no_prefix).is_err());
+    // BIZ-018, L-2331: only a homeowner's text may stay in Spanish while the setting is off.
+    for (audience, valid) in [("homeowner", true), ("business", false)] {
+        let en = format!(
+            r#"{{"a": {{"audience":"{audience}","segments":1,"text":"{{brand_short}}: Hi."}}}}"#
+        );
+        let es = format!(
+            r#"{{"a": {{"audience":"{audience}","segments":1,"draft":true,"spanish_stays_on":true,"text":"{{brand_short}}: Hola."}}}}"#
+        );
+        assert_eq!(Registry::parse(&en, &es).is_ok(), valid, "{audience}");
+    }
 }
 
 /// TD-TXT-01 (TXT-044): the recorded `segments` is not below the counted one, the English consent text
