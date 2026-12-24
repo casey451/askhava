@@ -20,12 +20,15 @@
 
 mod answers;
 mod folded;
+mod safe_reply;
 mod safety_call;
 
 #[cfg(test)]
 pub(crate) use answers::BEEP_TWO_LISTS;
-pub use answers::{Choice, Urgency, beep_is_alarm, choice, is_safe_reply, urgency};
+pub use answers::{Choice, Urgency, beep_is_alarm, choice, urgency};
 use folded::Folded;
+pub(crate) use safe_reply::is_bare_yes;
+pub use safe_reply::is_safe_reply;
 pub use safety_call::{SAFETY_CALL_KIND, SafetyCallAsk, enqueue_safety_call, safety_call_trigger};
 
 /// One entry of the 911 list (INT-002); [`Hazard::code`] is stored in `intake.emergency_event`.
@@ -372,10 +375,11 @@ const HAZARD_STEMS: &[&str] = &[
     "fire", "loud", "sound", "ring", "llama", "caid", "line", "wire",
 ];
 /// The endings a hazard stem may carry and still be a hazard word ("whistl" + "ing", "chispa" +
-/// "s", "quema" + "ndo"); any other ending is a street name ("smoketree", D-3438).
+/// "s", "quema" + "ndo"), typed fast too ("smokin'", "smokn", "flamez", D-7635); any other ending is
+/// a street name ("smoketree", D-3438).
 const HAZARD_ENDINGS: &[&str] = &[
     "", "s", "es", "e", "ed", "d", "t", "ing", "y", "ey", "ly", "a", "o", "as", "os", "do", "da",
-    "ndo", "ido",
+    "ndo", "ido", "in", "n", "en", "eing", "ng", "ig", "ings", "z", "ez",
 ];
 /// The only 911-list stems a street name after a house number may hold (D-165, D-3438, D-7400):
 /// "Smoke Tree", "Smoky Hill", "Flame Tree". Never "fire", whose word is the 911 list's own.

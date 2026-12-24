@@ -142,11 +142,17 @@ const DASHES: [char; 4] = ['-', '\u{2010}', '\u{2011}', '\u{2013}'];
 /// an em dash, `¿`, D-6285).
 const CLAUSE_MARKS: [char; 9] = [',', '.', ';', ':', '!', '?', '(', ')', '-'];
 /// Words right after a school form that make it about other people, read only past a phone's `.`
-/// ([`english_at`]); a word not here, a typo too, still stops.
-#[rustfmt::skip]
+/// ([`english_at`]); a word not here still stops: a typo, or one a pupil says of herself ("kid",
+/// "girls soccer player", D-7635).
 const OTHERS: &[&str] = &[
-    "kid", "kids", "students", "teen", "teens", "teenagers", "boys", "girls", "children",
-    "teacher", "teachers", "staff", "team", "football", "basketball", "baseball", "soccer",
+    "kids",
+    "students",
+    "teens",
+    "teenagers",
+    "children",
+    "teacher",
+    "teachers",
+    "staff",
 ];
 /// Words written with a dot that ends no sentence ("jr. high", "St. Test Elementary"); one letter
 /// and a grade ordinal ("8th. grade") are read so too (L-1609, D-7632).

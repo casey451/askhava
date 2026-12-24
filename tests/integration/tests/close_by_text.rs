@@ -509,12 +509,13 @@ async fn address_question(db: &mut Db, contact: u128) -> (Uuid, Uuid) {
     (jobs[0].0, ask.outbox_id)
 }
 
-/// JOB-023, INT-027, L-1849: the explanation precedes the address re-ask,
-/// both on a missed answer and when the reply clears a safety hold.
+/// JOB-023, INT-027, L-1849: the explanation precedes the address re-ask on a missed answer. In a
+/// SAFE hold it precedes the text that asks for SAFE again, since "I am safe. The plumber had to
+/// cancel" says more than the reader knows (INT-025, D-7635); the address question stays open.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn cancellation_mention_during_address_question(mut db: Db) {
-    use laftly_intake::api::Taken;
     use laftly_intake::api::rules::NAME_ADDRESS_TEMPLATE;
+    use laftly_intake::api::{SAFE_AGAIN_TEMPLATE, Taken};
     for (contact, safe) in [(0xa703, false), (0xa704, true)] {
         let (job, first) = address_question(&mut db, contact).await;
         let words = if safe {
@@ -528,13 +529,15 @@ async fn cancellation_mention_during_address_question(mut db: Db) {
         let msg = text(contact, words, 10);
         let got = match reply(&mut db, &msg).await {
             Reply::NameAddress(Taken::Again, h) if !safe => h,
-            Reply::Handled(h) if safe && h.screened == Screened::Safe => h,
+            Reply::NameAddress(_, h) if safe && h.screened == Screened::Clear => h,
             _ => panic!("expected the open address question to continue"),
         };
-        assert_eq!(
-            templates(&got),
-            [CLOSE_MENTION_TEMPLATE, NAME_ADDRESS_TEMPLATE]
-        );
+        let asked = if safe {
+            SAFE_AGAIN_TEMPLATE
+        } else {
+            NAME_ADDRESS_TEMPLATE
+        };
+        assert_eq!(templates(&got), [CLOSE_MENTION_TEMPLATE, asked]);
         let rows: Vec<Uuid> = sqlx::query_scalar(
             "SELECT id FROM messaging.outbox WHERE recipient_id = $1 AND id <> $2
              AND template_id IN ($3, $4) ORDER BY template_id = $4",
@@ -542,7 +545,7 @@ async fn cancellation_mention_during_address_question(mut db: Db) {
         .bind(msg.contact)
         .bind(first)
         .bind(CLOSE_MENTION_TEMPLATE)
-        .bind(NAME_ADDRESS_TEMPLATE)
+        .bind(asked)
         .fetch_all(&mut *db)
         .await
         .expect("queued explanation and re-ask");

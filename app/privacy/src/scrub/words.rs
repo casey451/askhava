@@ -45,6 +45,7 @@ pub const DEFAULT_COMMON_WORDS: &[&str] = &[
     "ok",
     "okay",
     "fine",
+    "safe",
     "good",
     "great",
     "glad",
@@ -197,7 +198,8 @@ pub(super) const GREETINGS: &[&str] = &["hi", "hey", "hello", "hiya", "howdy", "
 /// Words never cut as a stated or sign-off name, remembered as one or removed as one, a vault name
 /// word included (CON-010, CON-013, CON-035, AI-020, D-2621): every word of `messaging`'s opt-out
 /// phrases and of its sole opt-out, HELP and START words, English and Spanish, folded (lower case,
-/// no accents, no apostrophes). `privacy` may not depend on `messaging`, so the list is kept here;
+/// no accents, no apostrophes), and "safe", so "I'm safe" still answers a 911 text (INT-025, D-7635),
+/// whatever common-words list the owner sets. `privacy` may not depend on `messaging`, so the list is kept here;
 /// `tests/integration/tests/optout_after_name.rs` fails when a word of messaging's lists is missing.
 pub const NEVER_A_NAME: &[&str] = &[
     "stop",
@@ -212,6 +214,7 @@ pub const NEVER_A_NAME: &[&str] = &[
     "alto",
     "cancelar",
     "baja",
+    "safe",
     "opt",
     "out",
     "start",

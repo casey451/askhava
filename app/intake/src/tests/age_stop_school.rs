@@ -728,6 +728,11 @@ school_vectors! {
     l1609_double_space_errand: "I go to. High school pick up at 3" => NO;
     l1609_double_space_named_kids: "I go to. Testville Elementary School kids broke it" => NO;
     l1609_double_space_teacher: "Text me when I'm in. High school teachers live here" => NO;
+    l1609_double_space_player: "I'm in. High school football player" => U18;
+    l1609_double_space_team: "I'm in. High school team captain" => U18;
+    l1609_double_space_kid: "I'm in. High school kid here" => U18;
+    l1609_double_space_girls: "I'm in. High school girls soccer player" => U18;
+    l1609_double_space_boys: "I'm in. High school boys basketball" => U18;
     l1609_double_space_kids: "I'm in. High school kids broke my fence" => NO;
     l1609_ordinal_dot: "I'm in 8th. grade" => U18;
     l1609_comma: "I'm, like, in high school" => U18;
