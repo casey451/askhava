@@ -98,7 +98,8 @@ def test_render_empty_lists_use_note() -> None:
 
 def test_a_file_with_a_folder_says_where_new_code_goes() -> None:
     """D-7627: the folder beside an owned file is shown as room to grow, not as a file to change."""
-    order = "app/intake/src/order"
+    order = next(name for name in gp.CEILINGS if name.endswith(".rs"))[: -len(".rs")]
+    assert gp.CEILINGS[order + ".rs"] != 800
     text = gp.owned_block([f"{order}.rs", f"{order}/", "tests/x.rs"])
     assert text.startswith(f"- `{order}.rs`\n- `tests/x.rs`\n- You also own `{order}/`: change the files already there")
     assert f"`{order}.rs` may not pass {gp.CEILINGS[order + '.rs']} lines" in text
