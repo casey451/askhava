@@ -7,6 +7,7 @@ use laftly_catalog::api::RESTRICTED_WORDS;
 use laftly_licensing::api::{LicenseKind, QuoteRefusal};
 
 use crate::api::{Bounce, Format, Price, QuoteForm, QuoteRules, parse_quote};
+use crate::intake::{Count, phone_shaped};
 
 const RULES: QuoteRules = QuoteRules {
     format: Format::Firm,
@@ -157,4 +158,33 @@ fn l3009_a_disguised_off_platform_phrase_is_refused() {
     }
     let plain = "Llevamos nuestro propio jabón y podemos empezar el lunes.";
     assert_eq!(crate::api::check_note(plain), Ok(()));
+}
+
+/// PICK-007, D-3022, L-2989, L-2991: each start of a long number list is read only as far as 11
+/// digits, and the answers stay: the list passes, and a phone number at its end still bounces.
+#[test]
+fn l2989_a_long_number_list_passes_and_a_number_after_it_bounces() {
+    let list = "123456\n".repeat(2_000);
+    assert_eq!(parse_quote(with_notes(&list), &RULES).map(|_| ()), Ok(()));
+    for end in ["555\n0142", "928\n555\n0142", "1\n928\n555\n0142"] {
+        let ended = format!("{list}{end}");
+        let got = parse_quote(with_notes(&ended), &RULES);
+        assert_eq!(got, Err(Bounce::Contact), "{end:?}");
+    }
+}
+
+/// PICK-007, D-3022, L-2989, L-2991: a number run is read in linear time (quadratic, this took
+/// close to a minute).
+#[test]
+fn l2989_a_long_number_run_is_read_quickly() {
+    let run = vec![Count::Digits(6); 60_000];
+    let started = std::time::Instant::now();
+    assert!(!phone_shaped(&run));
+    assert!(started.elapsed().as_secs() < 5, "{:?}", started.elapsed());
+    for (tail, shaped) in [(4, true), (1, true), (5, true), (2, false)] {
+        assert_eq!(
+            phone_shaped(&[Count::Digits(6), Count::Digits(tail)]),
+            shaped
+        );
+    }
 }

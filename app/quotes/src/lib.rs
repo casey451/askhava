@@ -71,6 +71,7 @@ mod quote_rules;
 mod rules;
 mod scorecard_inputs;
 mod service;
+mod split_domain;
 mod update_texts;
 mod withdrawn_quotes;
 
