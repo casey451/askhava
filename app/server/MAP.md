@@ -21,6 +21,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/catalog_start.rs`: The catalog file stored at start-up.
 - `src/chat_codes.rs`: The web chat's code step and its request checks.
 - `src/checkin.rs`: The check-in answer page, served.
+- `src/code_provider_log.rs`: The log line a failed call to the code provider (Verify) leaves behind a homeowner page.
 - `src/digest_email.rs`: The weekly digest email to the owner inbox.
 - `src/email_due.rs`: The queued-email drain's business addresses.
 - `src/email_provider.rs`: The one email provider, built from settings.

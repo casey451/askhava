@@ -196,20 +196,29 @@ pub async fn admit(
     now: Timestamp,
 ) -> Result<Admission, LimitError> {
     for &(limit, key) in checks {
-        let decision = count(pool, &bucket(limit, key), (now, limit.window), limit.max).await?;
-        if decision == RateDecision::Limited {
-            alert_once(pool, limit, now).await?;
+        let decision = count(pool, &bucket(limit, key), (now, limit.window), limit.max).await;
+        if decision.map_err(|e| unkept(limit, e))? == RateDecision::Limited {
+            let alerted = alert_once(pool, limit, now).await;
+            alerted.map_err(|e| unkept(limit, e))?;
             return Ok(Admission::Refused(limit));
         }
     }
     Ok(Admission::Admitted)
 }
 
+/// Logs that `limit` could not be counted or its alert not written, by scope alone, and gives `error`
+/// back. Every caller refuses on it, and most answer as for a full limit, so without this line an
+/// outage reads as visitors trying too often (SEC-014, SEC-048, R5; Hermes L-0016).
+fn unkept(limit: Limit, error: LimitError) -> LimitError {
+    tracing::error!(limit = limit.scope, %error, "a rate limit could not be kept");
+    error
+}
+
 /// One alert per scope and window (SEC-015): the `<scope>:alerted` bucket admits only its first
 /// hit, and that refusal writes the alert, trying [`ALERT_TRIES`] times, since
 /// `core`'s counter cannot take the marker back. Holding the alert in a transaction until the
 /// marker answers would need two connections per refusal and starves the pool in a burst
-/// (D-1953). Every try failing is [`LimitError::Alert`], which the caller logs.
+/// (D-1953). Every try failing is [`LimitError::Alert`], which [`unkept`] logs.
 async fn alert_once(pool: &PgPool, limit: Limit, now: Timestamp) -> Result<(), LimitError> {
     let flag = format!("{}:alerted", limit.scope);
     if count(pool, &flag, (now, limit.window), 1).await? == RateDecision::Limited {
@@ -325,10 +334,12 @@ async fn admit_on(
     now: Timestamp,
 ) -> Result<Admission, LimitError> {
     for &(limit, key) in checks {
-        let decision = count_on(conn, &bucket(limit, key), (now, limit.window), limit.max).await?;
-        if decision == RateDecision::Limited {
+        let failed = |e| unkept(limit, e);
+        let decision = count_on(conn, &bucket(limit, key), (now, limit.window), limit.max).await;
+        if decision.map_err(failed)? == RateDecision::Limited {
             let flag = format!("{}:alerted", limit.scope);
-            if count_on(conn, &flag, (now, limit.window), 1).await? != RateDecision::Limited {
+            let first = count_on(conn, &flag, (now, limit.window), 1).await;
+            if first.map_err(failed)? != RateDecision::Limited {
                 let alert = NewAlert {
                     kind: limit.scope,
                     severity: limit.alert,
@@ -336,7 +347,7 @@ async fn admit_on(
                 };
                 raise_alert(conn, &alert)
                     .await
-                    .map_err(|_| LimitError::Alert)?;
+                    .map_err(|_| failed(LimitError::Alert))?;
             }
             return Ok(Admission::Refused(limit));
         }

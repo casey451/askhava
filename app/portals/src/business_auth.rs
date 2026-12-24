@@ -467,7 +467,7 @@ fn shown(
     (failed, capability): (bool, Option<&'static str>),
 ) -> Response {
     let Ok(jar) = ensure_pre_session(jar) else {
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        return failure("pre-session cookie");
     };
     let csrf = csrf_token(&jar).unwrap_or_default();
     let view = View {
