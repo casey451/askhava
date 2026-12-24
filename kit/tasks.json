@@ -11030,7 +11030,8 @@
     "T355",
     "T402",
     "T590",
-    "T867"
+    "T867",
+    "T1029"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -51626,10 +51627,204 @@
    "acceptance": "TD-CALL-29 passes, failing on `main`; every inbound voice test passes unchanged."
   },
   {
+   "id": "T1027",
+   "slug": "off-session-charge-outcome",
+   "title": "payments: a stopped off-session charge keeps its reason, a second run answers from the recorded attempt, and its decline never opens a card-fix window",
+   "goal": "Plan change D-7655 (Hermes L-3255, L-3256, L-3257, L-0680, L-0681; PICK-048, PICK-056, PICK-019, FEE-014, FEE-016, FEE-020; D-2784), split from T689, which needs it before auto-confirm goes live; today only `picks::auto_confirm` calls `charge_off_session`, and nothing in production calls that. Three causes. (1) The reason is lost (L-3255 to L-3257): `begin_attempt` finds a changed card under its lock (`stop_before`, `app/payments/src/charge.rs`), `Begun::outcome` turns that into `ChargeOutcome::MovedOn`, and `moved_on` (`app/payments/src/off_session.rs`) guesses the reason back from a later read of the saved card, which can be wrong both ways or fail. Carry the reason from `begin_attempt` to `charge_off_session` inside `payments` and delete `moved_on`. `ChargeOutcome` gains no variant: the Confirm page matches it exhaustively (`press_reply`, `app/portals/src/confirm_pay.rs`, not this task's file), and a press's answers stay as they are. (2) A second run stops too early (L-0681): `charge_off_session` checks the written answer and the saved card before `confirm_and_pay` reads the recorded attempt, so a rerun after a card change answers `CardChanged` for a pick that was charged, or leaves a card-fix window open. Read the attempt whose press ID is the pick ID first; when there is one, skip both checks and answer from it (an undecided one asks Stripe, as `repeat_press` does). Export that read through `payments::api`, taking the pick alone, because `picks::auto_confirm` has no tick or card left to pass on a rerun (T689 calls it). Its name contains neither `charge_off_session` nor `confirm_off_session`, which `app/picks/src/tests/prop_no_other_off_session_charge.rs` allows only in named files. It also starts nothing for a pick that already has an attempt from another press, a declined one included: `stop_before` stops only on a live one today, so an auto-confirm run after the business's own decline would charge again. Such a run answers `FellBack` when the earlier attempt is decided and unpaid. A live one is `settle_earlier`'s, as today: while Stripe has not decided or can't be reached it answers `Pending`, so the run ends `Undecided`. (3) The card-fix notice can go out (L-0680): `effects` (`app/payments/src/handlers.rs`) opens the FEE-020 window and queues `CARD_FIX_KIND` in the decline's transaction, and `stop_card_fix` closes the window only afterwards. For an attempt whose stored `press_id` is its `pick_id`, `effects` writes the `card-fix` row already ended, never touching a window another press has running, and queues no card-fix notice, in that transaction. Read it from the stored attempt, not from a new field on `Press`: a decline that arrives later (the 30-minute check, `ask_stripe` or Stripe's event) has no `Press`, and many tests build one. The row stays because `td_fee_30_a_rerun_ends_a_card_fix_window_left_open` reopens it, so `stop_card_fix` stays too, as the second line. A later press of the business opens its own window as today. Tests in the new `tests/integration/tests/off_session_outcome.rs`, PostgreSQL and a fake `OffSessionStripe`, fake data only. Edit the `app/payments/NOTES.md` lines that describe the old way in place (57, 145 and 429: `moved_on`, `stop_card_fix`, a rerun) and update `docs/decisions.md`.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "payments",
+   "deps": [
+    "T132",
+    "T359",
+    "T623",
+    "T896"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "money"
+   ],
+   "owns": [
+    "app/payments/src/off_session.rs",
+    "app/payments/src/charge.rs",
+    "app/payments/src/handlers.rs",
+    "tests/integration/tests/off_session_outcome.rs",
+    "app/payments/src/charge/"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "docs/architecture/02-payments.md",
+    "docs/code-docs.md",
+    "docs/spec/fees.md",
+    "docs/spec/quotes-pick.md",
+    "docs/brains/payments-stripe.md",
+    "app/picks/src/auto_confirm.rs",
+    "app/picks/src/money_notices.rs",
+    "tests/integration/tests/auto_confirm.rs"
+   ],
+   "requirements": [
+    "PICK-048",
+    "PICK-056",
+    "PICK-019",
+    "FEE-014",
+    "FEE-016",
+    "FEE-020"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-2784",
+    "D-2786",
+    "D-7655"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 4,
+    "lines": 480,
+    "context_pct": 30
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1027-off-session-charge-outcome",
+   "prompt": "kit/prompts/T1027.md",
+   "acceptance": "`cargo test -p laftly-integration --test off_session_outcome` passes, and each case below fails before its fix. (a) L-3255, L-3256, L-3257 (`app/payments/src/charge.rs`, `app/payments/src/off_session.rs`): a charge stopped because the card changed answers `CardChanged` even when the ticked card is the saved card again by the time the answer is given; a charge stopped for any other reason answers `FellBack` even when the saved card changed meanwhile; `charge_off_session` reads no saved card after `confirm_and_pay` has answered, so a failed read can't turn a settled answer into an error. The card must change between the attempt's own check and the answer, where no Stripe call sits: use a pool whose `before_acquire` hook changes it, or test the mapping from `Begun` and `ChargeOutcome` to `OffSessionOutcome` inside the crate. (b) L-0681 (`app/payments/src/off_session.rs`): a second run for a pick with a recorded off-session attempt answers from that attempt (`Charged` after a success, `FellBack` after a decline, with the card-fix window closed) when the saved card has changed and when the written answer is no longer filed, and sends no second confirm to Stripe. An attempt a crash left `sent` after the confirm, with the card changed, is settled by asking Stripe: `Charged` when it succeeded, `Undecided` when Stripe can't be reached, no confirm sent in either. A pick with a declined attempt of the business's own press starts no off-session attempt, answers `FellBack`, calls no confirm and leaves that press's card-fix window running; with that press's attempt still live and Stripe undecided or out of reach, the run answers `Undecided` and calls no confirm. (c) L-0680 (`app/payments/src/handlers.rs`): once an off-session decline or bank-approval answer is committed, no `payments.card_needs_fix` task exists and `card_fix_window` reads `Closed`, with no later step needed, also when the decline is found by the 30-minute check; a decline of the business's own later press opens its window and queues its notice as before. `app/payments/` stays at or above 95% branch coverage; TD-FEE-30, TD-FEE-31 and every other existing test pass unchanged."
+  },
+  {
+   "id": "T1028",
+   "slug": "off-session-confirm-call",
+   "title": "payments and adapters: the off-session confirm call to Stripe that auto-confirm uses",
+   "goal": "Split from T689 for size (D-7655; PICK-048, FEE-014, FEE-016; TD-FEE-30). No production type implements `OffSessionStripe` (only the test fake, `tests/integration/tests/auto_confirm.rs:151`), and `StripePayments` has no off-session confirm. `app/adapters/src/payments.rs` gains the one off-session confirm (`off_session=true` with the saved card under the attempt's key; the only place `off_session=true` may appear, TD-FEE-30), named so that it does not contain `confirm_off_session`; `app/payments/src/off_session.rs` gains `impl OffSessionStripe for StripePayments` over it, the only production file naming `confirm_off_session` (`app/picks/src/tests/prop_no_other_off_session_charge.rs:164`), under `app/payments/`' 95% floor. The Stripe stand-in (`stand_ins/stripe.py`, `confirm_payment_intent`) accepts the extra form field and answers success, decline and the 3-D Secure card's `requires_action` as on-session, which `charge_off_session` already treats as the fallback to the normal Confirm, so the stand-in needs no change; if it does, that is a harness task, not this one. The confirm's errors map as the on-session confirm's do (a 402 is a decline, a timeout stays undecided), and nothing retries it. Nothing in production calls it until T689. Tests in the new `tests/integration/tests/off_session_stripe.rs` with a local fake Stripe server, as the tests in `app/adapters/src/payments.rs` use, fake data only. Update `app/adapters/NOTES.md`, `app/payments/NOTES.md` and `docs/decisions.md`.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "payments",
+   "deps": [
+    "T1027",
+    "T541",
+    "T132",
+    "T380",
+    "T929"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "money",
+    "security"
+   ],
+   "owns": [
+    "app/adapters/src/payments.rs",
+    "app/payments/src/off_session.rs",
+    "tests/integration/tests/off_session_stripe.rs",
+    "app/adapters/src/payments/"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "docs/architecture/02-adapters.md",
+    "docs/architecture/02-payments.md",
+    "docs/architecture/07-adapters.md",
+    "docs/code-docs.md",
+    "docs/spec/fees.md",
+    "docs/spec/quotes-pick.md",
+    "docs/brains/payments-stripe.md",
+    "app/payments/src/intent_http.rs"
+   ],
+   "requirements": [
+    "PICK-048",
+    "FEE-014",
+    "FEE-016"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-401",
+    "D-2786",
+    "D-7655"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 3,
+    "lines": 260,
+    "context_pct": 22
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1028-off-session-confirm-call",
+   "prompt": "kit/prompts/T1028.md",
+   "acceptance": "`cargo test -p laftly-integration --test off_session_stripe` passes: through `OffSessionStripe for StripePayments`, one confirm of the pick's PaymentIntent carries `off_session=true`, the saved card and the attempt's idempotency key; success, a decline, `requires_action`, a timeout and an unreachable Stripe each give the answer the on-session confirm gives, with one request each; the on-session confirm's request is unchanged and has no `off_session=true`. `app/picks/src/tests/prop_no_other_off_session_charge.rs` and every other existing test pass unchanged; `app/payments/` stays at or above 95% branch coverage."
+  },
+  {
+   "id": "T1029",
+   "slug": "fraud-end-awaiting-confirm",
+   "title": "picks (harness): a fraud warning on an auto-confirm charge ends the pick while its job still awaits Confirm",
+   "goal": "FEE-052 as D-5888 and D-5944 left it for the auto-confirm charge (D-7655; PICK-048, JOB-014, PICK-047). An early fraud warning before release refunds the charge; `end_warned` (`app/picks/src/unreachable_refund.rs:605`) then ends a waiting pick only when its job is in Payment pending. An auto-confirm charge leaves the job in Awaiting confirm until Stripe's verified event settles it, so its pick would keep waiting on a refunded payment: the business's own Confirm would find it already paid, and she would not go back to her quotes. `end_warned` now ends a waiting pick whose job is in Awaiting confirm through `end_pending` as `FraudRefunded` too; `after_end` (`app/picks/src/pick_ended.rs:100`) already returns such a job to Quotes ready. Every other status stays as it is. `a_waiting_pick_before_payment_pending_is_left` (`tests/integration/tests/fraud_end_real_states.rs`) pinned the wait only until auto-confirm was wired; it is renamed and expects the end FEE-052 asks for, logged as a decision. Nothing can reach this state until T689 wires auto-confirm, which waits for this task. Harness, because it changes an earlier task's test. Correct the function's doc comment and `app/picks/NOTES.md`'s line on this test in place, and update `docs/decisions.md`.",
+   "type": "harness",
+   "phase": 2,
+   "stage": "6",
+   "module": "picks",
+   "deps": [
+    "T867",
+    "T402"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "money",
+    "privacy"
+   ],
+   "owns": [
+    "app/picks/src/unreachable_refund.rs",
+    "tests/integration/tests/fraud_end_real_states.rs"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "docs/architecture/02-picks.md",
+    "docs/code-docs.md",
+    "docs/spec/fees.md",
+    "docs/spec/lifecycle.md",
+    "docs/spec/quotes-pick.md",
+    "app/picks/src/connect.rs",
+    "app/picks/src/pick_ended.rs"
+   ],
+   "requirements": [
+    "FEE-052",
+    "JOB-014",
+    "PICK-047"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-5888",
+    "D-5944",
+    "D-7655"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 2,
+    "lines": 120,
+    "context_pct": 20
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1029-fraud-end-awaiting-confirm",
+   "prompt": "kit/prompts/T1029.md",
+   "acceptance": "`cargo test -p laftly-integration --test fraud_end_real_states` passes; the changed case fails before the fix and expects one refund, the pick `fraud_refunded` once with its intent ended, the job in Quotes ready, the warned business never offered again and one PICK-046 text event; a second warning changes nothing; a warning while the refund has not succeeded ends nothing; every other existing test passes unchanged."
+  },
+  {
    "id": "T689",
    "slug": "auto-confirm-wiring",
    "title": "portals, picks and server: a ticked auto-confirm quote is charged when picked with a code, and a voided tick is told",
-   "goal": "Plan change D-4361 (unwired sweep and its second pass, `main` 77a49d7cc; PICK-048, PICK-056, FEE-048, FEE-016; D-401, D-480, D-2785, D-2786, D-2851). `picks::api::auto_confirm` (`app/picks/src/auto_confirm.rs:247`) has no production caller (D-2786 gave it to T306, whose goal no longer has it), and `picks.auto_confirm_voided` has no handler (its deferred-list owner T209 is done, `tests/task_kinds_deferred.json:33`), so a ticked box never fires (it fails safe to the normal Confirm) and a voided tick is never told. (1) In the transaction that stores a Verify-code page pick (`store`, `app/portals/src/pick_flow.rs:1388`, after T589), a new `picks::api::queue_auto_confirm(tx, pick, PickProof::PageCode, at)` queues one `picks.auto_confirm` task `{pick, proof, emergency}` (dedupe per pick), so the charge runs only after the pick commits and a crash never loses it; its handler in `auto_confirm.rs`, registered in the shared `app/server/src/registry.rs` with the Stripe adapter and ID secret, re-reads, before any charge, that the job is still in Awaiting confirm with this pick its waiting pick (`models::waiting_pick`), and charges nothing otherwise (a cancel from Awaiting confirm ends no pick, and `charge_off_session` hard-codes `PickNow::Payable`, `app/payments/src/off_session.rs:209`), then calls `auto_confirm`, which re-reads every PICK-056 fact. Plan change D-4763 (Fable's money audit, M2): before any off-session charge the handler also runs the Confirm decisions the press runs: the waiver (`payments::api::waive_at_confirm`, `app/payments/src/free_wins.rs:142`, the core of `decide_at_confirm`, `app/portals/src/confirm_waiver.rs:107`; `picks` may not call `portals`, `kit/layers.json`), decided only inside a transaction the handler always rolls back, as the Confirm page's `waiver_now` does (`app/portals/src/confirm_pay.rs:1123` to `:1147`), because `waive_at_confirm` writes (a $0 ledger entry and the free-first-win claim, `free_wins.rs:130` to `:135`, `:285`, `:297`): the handler writes nothing for the waiver and the press later records it; and because a fee-free job type answers `NotWaived` after writing its entry (`free_wins.rs:147` to `:150`), the handler also reads the stored fee's `charged` flag and treats `charged = false` as $0, and PICK-020's re-check (`picks::api::check_at_confirm`, `app/picks/src/confirm.rs:202`); an ineligible business is charged nothing and the pick ends as a Confirm refusal does; on a $0 decision (a free first win, a repeat customer, a fee-free job type) nothing is charged, no Stripe call is made and nothing is released automatically: the pick falls back to the normal Confirm press, which records the waiver and releases (the overseer's decision, D-4763: a $0 auto pick does not auto-release). A text pick (`app/picks/src/service.rs:439`), an email-code pick and a backup pick queue nothing and keep the normal Confirm; the signed-in portal pick (`PickProof::PortalSession`) has no builder in the graph: an open item in D-4361, so until one exists only a Verify-code pick auto-confirms. T663's `settle` moves an auto-confirmed job through Payment pending to Connected. (1a) No production type implements `OffSessionStripe` (only the test fake, `tests/integration/tests/auto_confirm.rs:151`), and `StripePayments` has no off-session confirm. `app/adapters/src/payments.rs` (after T541, T132 and T380) gains the one off-session confirm (`off_session=true` with the saved card under the attempt's key; the only place `off_session=true` may appear, TD-FEE-30), named so that it does not contain `confirm_off_session`; `app/payments/src/off_session.rs` gains `impl OffSessionStripe for StripePayments` over it, the only production file naming `confirm_off_session` (`app/picks/src/tests/prop_no_other_off_session_charge.rs:164`), under `app/payments/`' 95% floor. The Stripe stand-in (`stand_ins/stripe.py`, `confirm_payment_intent`) accepts the extra form field and answers success, decline and the 3-D Secure card's `requires_action` as on-session, which `charge_off_session` already treats as the fallback to the normal Confirm, so TD-PICK-70 needs no stand-in change; if it does, that is a harness task, not this one. (2) The `picks.auto_confirm_voided` handler, also in `auto_confirm.rs`: one `BUSINESS_NOTICE_KIND` task to the tick's author and the owner by their chosen channels, with new English and Spanish words in `app/messaging/templates/` (the reason in plain words and that the pick waits for the normal Confirm), never a card number. Tests in the new `tests/integration/tests/auto_confirm_wiring.rs` (TD-PICK-70), PostgreSQL and the Stripe stand-in, fake data only: a code pick of a ticked quote charges once off-session; a text pick never; a void tells the business once; a job cancelled before the task runs charges nothing; a business eligible for a free first win with an auto-confirm tick makes zero Stripe calls and its pick waits for the normal Confirm, and after the handler no $0 `payments.ledger_entry`, free-win or free-win-claim row exists; a fee-free job type's pick is charged nothing; a business that fails PICK-020's re-check is charged nothing; `auto_confirm.rs` stays at or above its 83% floor. Update `app/picks/NOTES.md`, `app/portals/NOTES.md` and `docs/decisions.md`. Plan change D-5568 (Grok pre-flight finding, verified on main bd3e4e9c): this task writes words a homeowner or business reads, so it is flagged `copy` and its prompt carries the copy steps (`scripts/check_copy.py`, `scripts/check_ai_smell.py`, the cold read and the copy panel) instead of \"Customer copy: none changed ... stop and report\". Plan change D-5664 (outside pre-flight of T744, checked on `main` 0c7342d7; FEE-021, PICK-048, D-2958; T744's case B): the handler's re-read before the charge leaves a window. A pick ended after that re-read (T744's `job_final` end, a Can't-take or any other end) with no PaymentIntent stored yet ends nothing in `payments` (`end_pick_intent` finds no `pick_intent` row, `end_pick`, `app/payments/src/handlers.rs:352`); `charge_off_session` then creates the intent and charges with `PickNow::Payable` hard-coded (`app/payments/src/off_session.rs:209`; `app/payments/src/charge.rs:166` to `:174`; its ended-pick check `pick_record` reads only `pick_intent`, `charge.rs:433` to `:452`), and a late-success refund runs only on a pick `payments` already ended (`handlers.rs:10` to `:12`), so `payments`' record of the pick stays open and the refund rests only on Stripe's verified event reaching the Left-and-refund path (`app/server/src/release_sink.rs:228`); this end makes it not depend on that event. So `auto_confirm` (`app/picks/src/auto_confirm.rs`), after `charge_off_session` returns, an error included (the re-read and end run before the error is returned; `auto_confirm.rs:280` to `:282` returns early on an error today, and `record` can fail after Stripe succeeded, `app/payments/src/charge.rs:236`), re-reads the pick under its row lock (a lock by ID alone, `SELECT ended_at FROM picks.pick WHERE id = $1 FOR UPDATE`, never `models::lock_waiting`, whose status filter misses an ended pick; `picks.pick` before `payments.pick_intent`) in a new transaction and, when its `ended_at` is set (`migrations/0079_picks_code.sql:29`; any end reason), calls `payments::api::end_pick_intent` in it: the intent now exists, so a stored success is refunded once by that end and a later one by `record` (FEE-021, D-2958); an intent already ended, or none, changes nothing. A case in `tests/integration/tests/auto_confirm_wiring.rs`: a fake off-session Stripe whose `create_intent` (`IntentStripe`, called by `open_intent`, `charge.rs:166`) first ends the pick (through `picks::api::end_pending`, before `open_intent` stores the intent, `charge.rs:165` to `:174`) and whose confirm then answers success leaves the intent ended with exactly one late-success refund queued; the case fails with the post-charge end removed; a run where the pick stays waiting ends nothing.",
+   "goal": "Plan change D-4361 (unwired sweep and its second pass, `main` 77a49d7cc; PICK-048, PICK-056, FEE-048, FEE-016; D-401, D-480, D-2785, D-2786, D-2851). `picks::api::auto_confirm` (`app/picks/src/auto_confirm.rs:283`) has no production caller, and `picks.auto_confirm_voided` has no handler (`tests/task_kinds_deferred.json:33`), so a ticked box never fires (it fails safe to the normal Confirm) and a voided tick is never told. (1) In the transaction that stores a Verify-code page pick (`store`, `app/portals/src/pick_flow.rs:1750`, after T589), a new `picks::api::queue_auto_confirm(tx, pick, PickProof::PageCode, at)` queues one `picks.auto_confirm` task `{pick, proof, emergency}` (dedupe per pick), so the charge runs only after the pick commits and a crash never loses it; its handler in `auto_confirm.rs`, registered in the shared `app/server/src/registry.rs` with the Stripe adapter and ID secret, first asks `payments` for this pick's recorded off-session attempt (T1027) and, if there is one, only finishes it: each check below is for a first run (D-7655). It then re-reads that the job is still in Awaiting confirm with this pick its waiting pick (`models::waiting_pick`), charges nothing otherwise (a cancel there ends no pick), and calls `auto_confirm`, which re-reads every PICK-056 fact. Before the charge, two Confirm decisions. The waiver (D-4763, D-7595): `auto_confirm` already takes a required `WaiverFacts` (`auto_confirm.rs:98`), asks `payments::api::fee_due` (`app/payments/src/free_wins.rs:262`), which writes nothing, and answers `Skipped(NoFeeDue)` for a free first win or repeat work, the tick kept; a fee-free job type is `Skipped(NothingToCharge)`. So the handler never calls `waive_at_confirm` and rolls nothing back: it charges nothing, makes no Stripe call, and the business's own Confirm records the $0 and releases. What is left is building the facts as the Confirm page does: `portals::api::join_dates` (`app/portals/src/confirm_waiver.rs:77`) with the launch setting, and the homeowner's jobs (`her_jobs`, `app/server/src/registry_notices.rs:287`). `picks` may read neither (`kit/layers.json`), so the shared server registry reads them and passes them in; a failed read charges nothing and is retried. PICK-020's re-check runs only when the plan is `Charge` and the fee is due, just before `charge_off_session`: every Verify-code pick is queued, so an unticked, voided or free pick of an ineligible business must be left alone. The rule is the Confirm page's `verdict` (`app/portals/src/confirm_moves.rs:88`): the window and account for every trade, `check_at_confirm` only for a category that needs an ROC class. `verdict` is private to `portals` and `picks` may not use `catalog`, so the server reads the category and passes in that one fact with the waiver facts, as a named type: needed, not needed or unknown (unknown is a license refusal). `picks` reads the rest. A refusal follows `recheck` (`app/portals/src/confirm_moves.rs:117`), in one transaction by the system: lock the pick, read that the job is still in Awaiting confirm, `payments::api::end_intent_unless_charging`, then `refuse_confirm` (`app/picks/src/confirm_refused.rs:63`). If the job moved or a charge may still succeed, it rolls back and does nothing; `refused_at_confirm` alone would end and refund a pick that is charging or paid. `tests/integration/tests/auto_confirm.rs`, not this task's file, pins the arguments of `auto_confirm` and the fields of `WaiverFacts`, so both stay: an inner function takes the license-class fact, the handler calls it, and `auto_confirm` wraps it with \"needed\", so a caller that knows nothing of the category still gets the license check (that file's fixture has today's ROC list and a fresh check, so its tests pass). A text pick (`app/picks/src/service.rs:439`), an email-code pick and a backup pick queue nothing and keep the normal Confirm; the signed-in portal pick (`PickProof::PortalSession`) has no builder in the graph: an open item in D-4361, so until one exists only a Verify-code pick auto-confirms. T663's `settle` moves an auto-confirmed job through Payment pending to Connected. (1a) `StripePayments`' off-session confirm is T1028's. (1b) An early fraud warning refunds an auto-confirm charge whose pick still waits with its job in Awaiting confirm; T1029 ends that pick, so this task must not (FEE-052, D-5888). (2) The `picks.auto_confirm_voided` handler, also in `auto_confirm.rs`: one `BUSINESS_NOTICE_KIND` task to the tick's author and the owner by their chosen channels, with new English and Spanish words in `app/messaging/templates/` (the reason in plain words and that the pick waits for the normal Confirm), never a card number. Tests in the new `tests/integration/tests/auto_confirm_wiring.rs` (TD-PICK-70), PostgreSQL and the Stripe stand-in, fake data only: a code pick of a ticked quote charges once off-session; a text pick never; a void tells the business once; a job cancelled before the task runs charges nothing; a business eligible for a free first win with an auto-confirm tick makes zero Stripe calls and its pick waits for the normal Confirm, and after the handler no $0 `payments.ledger_entry`, free-win or free-win-claim row exists; a fee-free job type's pick is charged nothing; a business that fails PICK-020's re-check is charged nothing; `auto_confirm.rs` stays at or above its 83% floor. Update `app/picks/NOTES.md`, `app/quotes/NOTES.md`, `app/portals/NOTES.md` and `docs/decisions.md`. It writes words a business reads, so it is flagged `copy` (D-5568). Plan change D-5664 (outside pre-flight of T744, checked on `main` 0c7342d7; FEE-021, PICK-048, D-2958; T744's case B): the handler's re-read before the charge leaves a window. A pick ended after that re-read (T744's `job_final` end, a Can't-take or any other end) with no PaymentIntent stored yet ends nothing in `payments` (`end_pick_intent` finds no `pick_intent` row, `end_pick`, `app/payments/src/handlers.rs:352`); `charge_off_session` then creates the intent and charges (it passes `PickNow::Payable`, and `pick_record` in `app/payments/src/charge.rs` reads only `pick_intent`), and a late-success refund runs only on a pick `payments` already ended (`handlers.rs:10` to `:12`), so `payments`' record of the pick stays open and the refund rests only on Stripe's verified event reaching the Left-and-refund path (`app/server/src/release_sink.rs:228`); this end makes it not depend on that event. So `auto_confirm` (`app/picks/src/auto_confirm.rs`), after `charge_off_session` returns, an error included (the re-read and end run before the error is returned; `auto_confirm.rs:320` to `:322` returns early on an error today, and `record` can fail after Stripe succeeded, `app/payments/src/charge.rs:236`), calls `end_intent_if_ended` (`app/picks/src/press_end.rs:33`, T746) in a new transaction, as the Confirm press does: it locks the pick, then ends the intent only if the pick has ended, so a stored success is refunded once and a later one by `record` (FEE-021, D-2958). A run that finds the pick no longer waiting calls it too, before it returns: a crash between storing the intent and the attempt leaves an open intent and no attempt. A case in `tests/integration/tests/auto_confirm_wiring.rs`: a fake off-session Stripe whose `create_intent` (`IntentStripe`, called by `open_intent`, `charge.rs:166`) first ends the pick (through `picks::api::end_pending`, before `open_intent` stores the intent, `charge.rs:165` to `:174`) and whose confirm then answers success leaves the intent ended with exactly one late-success refund queued; the case fails with the post-charge end removed; a run where the pick stays waiting ends nothing.",
    "type": "build",
    "phase": 2,
    "stage": "6",
@@ -51642,7 +51837,10 @@
     "T132",
     "T380",
     "T929",
-    "T568"
+    "T568",
+    "T1027",
+    "T1028",
+    "T1029"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -51655,19 +51853,15 @@
    "owns": [
     "app/portals/src/pick_flow.rs",
     "app/picks/src/auto_confirm.rs",
-    "app/payments/src/off_session.rs",
-    "app/adapters/src/payments.rs",
+    "app/quotes/src/auto_confirm_box.rs",
     "tests/integration/tests/auto_confirm_wiring.rs",
-    "app/portals/src/pick_flow/",
-    "app/adapters/src/payments/"
+    "app/portals/src/pick_flow/"
    ],
    "reads": [
     "docs/architecture.md",
-    "docs/architecture/02-adapters.md",
     "docs/architecture/02-payments.md",
     "docs/architecture/02-picks.md",
     "docs/architecture/02-portals.md",
-    "docs/architecture/07-adapters.md",
     "docs/code-docs.md",
     "docs/spec/quotes-pick.md",
     "docs/spec/fees.md",
@@ -51675,8 +51869,9 @@
     "app/picks/src/money_notices.rs",
     "docs/brains/payments-stripe.md",
     "docs/brains/rust-production.md",
-    "app/payments/src/intent_http.rs",
-    "stand_ins/stripe.py"
+    "app/portals/src/confirm_moves.rs",
+    "app/picks/src/press_end.rs",
+    "app/picks/src/confirm_refused.rs"
    ],
    "requirements": [
     "PICK-048",
@@ -51695,15 +51890,17 @@
     "D-2786",
     "D-2851",
     "D-4361",
-    "D-4763",
     "D-5568",
-    "D-5664"
+    "D-5664",
+    "D-7595",
+    "D-5888",
+    "D-7655"
    ],
    "cites": [],
    "budget": {
-    "files": 5,
-    "lines": 560,
-    "context_pct": 41
+    "files": 4,
+    "lines": 600,
+    "context_pct": 34
    },
    "checks": [
     "Ci",
@@ -51712,7 +51909,7 @@
    ],
    "branch": "claude/task/T689-auto-confirm-wiring",
    "prompt": "kit/prompts/T689.md",
-   "acceptance": "TD-PICK-70 passes (with its D-4763 cases: zero Stripe calls for a free-win-eligible business with an auto-confirm tick, and none for one failing PICK-020) against PostgreSQL and the Stripe stand-in, failing on `main`; `auto_confirm.rs` stays at or above 83% and `app/payments/` at 95%; TD-FEE-30 passes unchanged; every pick flow and auto-confirm test passes unchanged.",
+   "acceptance": "TD-PICK-70 passes (with its D-4763 cases: zero Stripe calls for a free-win-eligible business with an auto-confirm tick, and none for one failing PICK-020) against PostgreSQL and the Stripe stand-in, failing on `main`; `auto_confirm.rs` stays at or above 83% and `app/payments/` at 95%; TD-FEE-30 passes unchanged; every pick flow and auto-confirm test passes unchanged. D-7655, each with a case in `tests/integration/tests/auto_confirm_wiring.rs` that fails before its fix: (a) L-3098, L-3099 (`void`, `app/picks/src/auto_confirm.rs`; `app/quotes/src/auto_confirm_box.rs`): the void ends only the tick whose facts were read, by its row ID (`quotes.auto_confirm.id`), through a read and a void added beside `auto_confirm_of` and `untick_auto_confirm`. Those two and `AutoConfirmTick` stay as they are: the portal and the existing tests use them, and the business's own untick must still end a replacement (L-2916). When that tick had already ended, no `picks.auto_confirm_voided` event is queued, no notice goes out, `auto_confirm` answers `Skipped`, not `Voided`, and a tick made in between stays live; when it ends that tick, exactly one event is queued and the answer is `Voided`. Two cases, each with the business acting between the read and the void: it unticks; it saves a new card and ticks again. (b) L-0681 (`app/picks/src/auto_confirm.rs`, with T1027's read of the recorded attempt): a second run of the task for a pick that already has an off-session attempt reads that attempt before the waiting-pick, written-answer, tick, card, waiver and PICK-020 checks. After a recorded success or decline it gives the recorded outcome, also when the saved card has changed, the tick is gone, Stripe's answer was replaced by a no, or the pick has left Awaiting confirm; it voids no tick, ends no pick for a failed PICK-020 check, sends no second confirm to Stripe, and still does D-5664's end of the intent of a pick that has ended. One case is the attempt a crash left `sent` after the confirm, with the card changed and the tick gone: the run asks Stripe, sends no confirm, and answers `Charged` when Stripe says it succeeded and `Undecided` when Stripe can't be reached. Another is a pick that ended with an open intent and no attempt: the run ends the intent and charges nothing. (c) PICK-020: an ineligible business with an unticked quote keeps its waiting pick, and so does one whose pick would be free; with a ticked quote and a fee due, nothing is charged and the pick ends once through `refuse_confirm`; when the business's own press is charging, or the job has left Awaiting confirm, the refusal changes nothing; an unknown license class is refused, and `auto_confirm` itself passes \"needed\". Two cases run through the registered `picks.auto_confirm` handler, with the server reading the category: a trade that needs an ROC class, whose license check is stale or inactive, is not charged and its pick ends once; a trade that needs none, with no license check stored, is charged once. (d) An earlier paid attempt: when the business pays for the pick by its own Confirm press after the run read the job, the run sends nothing, voids no tick and ends nothing, and the pick is released once by that press's own path. Two cases: the press paid with the saved card (`charge_off_session` answers `FellBack`); the press paid with another card and saved it, which the run reads as a changed card. For the second, `void` first reads, under the pick's row lock that the press's `confirm_move` takes, that the pick still waits and its job is still in Awaiting confirm, else it answers `Skipped`; the `picks.auto_confirm_voided` handler reads the same before it queues the notice, so a void followed by a paid press sends nothing either.",
    "copy": true
   },
   {
@@ -66815,7 +67012,7 @@
    "budget": {
     "files": 10,
     "lines": 600,
-    "context_pct": 34
+    "context_pct": 38
    },
    "checks": [
     "Ci",
@@ -67961,7 +68158,7 @@
    "budget": {
     "files": 8,
     "lines": 400,
-    "context_pct": 36
+    "context_pct": 41
    },
    "checks": [
     "Ci",
