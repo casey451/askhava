@@ -259,6 +259,65 @@ async fn td_call_01_an_exhausted_pool_shares_with_pin_routing_and_alerts_once(db
     assert_eq!(pool_alerts(&mut db).await, 2);
 }
 
+/// TD-CALL-01 (CALL-017, L-2383): with many open lines the number is still the one with the fewest
+/// lines of the same homeowner or business, then the fewest lines, then the first in settings; a
+/// closed line and a line on a number outside the pool weigh nothing.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_call_01_the_choice_weighs_every_open_line(db: PgPool) {
+    let mut db = db.acquire().await.expect("connection");
+    let (small, pool) = (pool(3), pool(4));
+    let (her, business) = (Uuid::new_v4(), Uuid::new_v4());
+    let stored = "INSERT INTO calls.number_pool (job_id, homeowner_id, business_id, pool_number, \
+        shared, pin, assigned_at, closed_at) SELECT gen_random_uuid(), coalesce($1, \
+        gen_random_uuid()), coalesce($2, gen_random_uuid()), $3, false, lpad(n::text, 4, '0'), \
+        now(), CASE WHEN $4 THEN now() END FROM generate_series($5::int4, $6::int4) AS n";
+    let number = |i: usize| pool.numbers()[i].as_str().to_owned();
+    // Number 0: one line of hers. Number 1: 40 strangers'. Number 2: 30 strangers' and 50 closed
+    // lines of hers. Number 3, outside the small pool: none.
+    let none = None::<Uuid>;
+    for (h, b, at, closed, (from, to)) in [
+        (Some(her), none, 0, false, (1, 1)),
+        (none, none, 1, false, (1, 40)),
+        (none, none, 2, false, (1, 30)),
+        (Some(her), Some(business), 2, true, (31, 80)),
+    ] {
+        sqlx::query(stored)
+            .bind(h)
+            .bind(b)
+            .bind(number(at))
+            .bind(closed)
+            .bind(from)
+            .bind(to)
+            .execute(&mut *db)
+            .await
+            .expect("lines");
+    }
+    let first = give(&mut db, &small, job(her, business)).await;
+    assert_eq!(
+        (first.number(), first.shared()),
+        (&pool.numbers()[2], false)
+    );
+    // Hers on 0 and 2, so number 1 is the only free one for her; a stranger gets the emptiest.
+    let second = give(&mut db, &small, job(her, Uuid::new_v4())).await;
+    assert_eq!(
+        (second.number(), second.shared()),
+        (&pool.numbers()[1], false)
+    );
+    let stranger = give(&mut db, &small, job(Uuid::new_v4(), Uuid::new_v4())).await;
+    assert_eq!(stranger.number(), &pool.numbers()[0]);
+    // Every number of the small pool has one of hers: the least crowded is shared.
+    let shared = give(&mut db, &small, job(her, Uuid::new_v4())).await;
+    assert_eq!(
+        (shared.number(), shared.shared()),
+        (&pool.numbers()[0], true)
+    );
+    let wider = give(&mut db, &pool, job(her, Uuid::new_v4())).await;
+    assert_eq!(
+        (wider.number(), wider.shared()),
+        (&pool.numbers()[3], false)
+    );
+}
+
 /// TD-CALL-01 (CALL-017): two jobs of one homeowner connected at once never take the same number
 /// while two are free (the assignment holds one lock).
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]

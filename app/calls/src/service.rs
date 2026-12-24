@@ -19,7 +19,7 @@ use laftly_privacy::api::Vault;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
-use crate::models::{self, CallsError, OpenLine};
+use crate::models::{self, CallsError, NumberLoad};
 use crate::pins::allocate_pin;
 
 /// The `ops.alert` kind raised when a job had to share a number (CALL-017, D-077).
@@ -79,21 +79,13 @@ impl Line {
     }
 }
 
-/// The number index `open` leaves best for a line of `homeowner` and `business`, and whether it is
+/// The number index `loads` leaves best for the job they were counted for, and whether it is
 /// shared (CALL-017): fewest open lines of the same homeowner or business first, then fewest open
 /// lines at all, then settings order. `None` only for an empty pool, which settings refuse.
-pub(crate) fn choose(
-    pool: &[PoolNumber],
-    open: &[OpenLine],
-    (homeowner, business): (Uuid, Uuid),
-) -> Option<(usize, bool)> {
+pub(crate) fn choose(pool: &[PoolNumber], loads: &[NumberLoad]) -> Option<(usize, bool)> {
     let weigh = |number: &PoolNumber| {
-        let on = open.iter().filter(|line| line.number == number.as_str());
-        let mine = on
-            .clone()
-            .filter(|line| line.homeowner == homeowner || line.business == business)
-            .count();
-        (mine, on.count())
+        let load = loads.iter().find(|load| load.number == number.as_str());
+        load.map_or((0, 0), |load| (load.mine, load.open))
     };
     pool.iter()
         .enumerate()
@@ -146,10 +138,10 @@ pub async fn assign_number(
             shared: line.shared,
         });
     }
-    let open = models::open_lines(&mut tx).await?;
     let numbers = pool.numbers();
-    let (index, shared) =
-        choose(numbers, &open, (job.homeowner, job.business)).ok_or(CallsError::PoolEmpty)?;
+    let named: Vec<String> = numbers.iter().map(|n| n.as_str().to_owned()).collect();
+    let loads = models::number_loads(&mut tx, &named, (job.homeowner, job.business)).await?;
+    let (index, shared) = choose(numbers, &loads).ok_or(CallsError::PoolEmpty)?;
     let number = numbers.get(index).cloned().ok_or(CallsError::PoolEmpty)?;
     let Some(pin) = allocate_pin(&mut tx, number.as_str()).await? else {
         return refuse_line(tx).await;

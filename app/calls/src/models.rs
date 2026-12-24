@@ -59,10 +59,12 @@ pub(crate) fn contact_error(error: VaultError) -> CallsError {
 
 /// A pool number's open lines as the assignment rule weighs them (CALL-017).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct OpenLine {
+pub(crate) struct NumberLoad {
     pub(crate) number: String,
-    pub(crate) homeowner: Uuid,
-    pub(crate) business: Uuid,
+    /// Open lines of the same homeowner or the same business.
+    pub(crate) mine: i64,
+    /// Every open line.
+    pub(crate) open: i64,
 }
 
 /// A job's open line as stored: what a repeat assignment checks and returns.
@@ -119,21 +121,30 @@ pub(crate) async fn open_line_of(
     }))
 }
 
-/// Every open line, read under the pool lock: the rule needs those of the same homeowner or
-/// business, and the count on each number to spread load.
-pub(crate) async fn open_lines(tx: &mut PgConnection) -> Result<Vec<OpenLine>, CallsError> {
+/// The open lines on each of `numbers` that has any, counted by the database under the pool lock:
+/// one row a number, however many jobs are open (CALL-017, L-2383).
+pub(crate) async fn number_loads(
+    tx: &mut PgConnection,
+    numbers: &[String],
+    (homeowner, business): (Uuid, Uuid),
+) -> Result<Vec<NumberLoad>, CallsError> {
     let rows = db(sqlx::query!(
-        "SELECT pool_number, homeowner_id, business_id FROM calls.number_pool \
-         WHERE closed_at IS NULL"
+        "SELECT pool_number, count(*) AS \"open!\", \
+         count(*) FILTER (WHERE homeowner_id = $2 OR business_id = $3) AS \"mine!\" \
+         FROM calls.number_pool WHERE closed_at IS NULL AND pool_number = ANY($1) \
+         GROUP BY pool_number",
+        numbers,
+        homeowner,
+        business
     )
     .fetch_all(tx)
     .await)?;
     Ok(rows
         .into_iter()
-        .map(|r| OpenLine {
+        .map(|r| NumberLoad {
             number: r.pool_number,
-            homeowner: r.homeowner_id,
-            business: r.business_id,
+            mine: r.mine,
+            open: r.open,
         })
         .collect())
 }
