@@ -39,9 +39,9 @@ use laftly_messaging::api::MailboxCodeSender;
 use laftly_portals::api::{
     ADDRESS_CHANGE_ROUTE, ADDRESS_CONFIRM_ROUTE, ADDRESS_REQUEST_ROUTE, AddressChangeError,
     AddressKind, AddressScreen, BACKUP_REMOVE_ROUTE, BUSINESS_STEP_UP_ROUTE, BusinessPrincipal,
-    CODE_SENDS_PER_IP, CODE_TRIES_PER_IP, CookieJar, CsrfField, CsrfForm, SecurityEvent,
-    SecurityEventKind, WebSecurity, address_change_page, admit_security_event, business_principal,
-    confirm_address_change, csrf_token, no_store, record_security_event, refuse_cross_site,
+    CODE_SENDS_PER_IP, CODE_TRIES_PER_IP, CookieJar, CsrfField, CsrfForm, Refusal,
+    SecurityEventKind, WebSecurity, address_change_page, business_principal,
+    confirm_address_change, csrf_token, no_store, record_refusal, refuse_cross_site,
     remove_backup_address, request_address_change, security_event_client, signed_out,
 };
 use laftly_privacy::api::Vault;
@@ -251,22 +251,14 @@ pub(crate) async fn denied(
     (ip, route): (IpAddr, &str),
     who: &BusinessPrincipal,
 ) {
-    if !admit_security_event(SecurityEventKind::AuthzDenied, ip, route, now) {
-        return;
-    }
-    let event = SecurityEvent {
+    let refusal = Refusal {
         kind: SecurityEventKind::AuthzDenied,
-        route,
+        route: route.to_owned(),
         request_id: None,
+        client: ip,
         actor_ref: Some(who.member()),
     };
-    let recorded = match pool.acquire().await {
-        Ok(mut db) => record_security_event(&mut db, &event, now).await.is_ok(),
-        Err(_) => false,
-    };
-    if !recorded {
-        tracing::error!(route, "security event not recorded");
-    }
+    record_refusal(pool, refusal, now).await;
 }
 
 /// SEC-014: whether `checks` admit this request; a counter error refuses.

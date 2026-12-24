@@ -30,10 +30,10 @@ use laftly_jobs::api::job_number;
 use laftly_picks::api::cant_take_job;
 use laftly_portals::api::RequestSite as Site;
 use laftly_portals::api::{
-    BUSINESS_HOME_ROUTE, BusinessPrincipal, ButtonForm, CookieJar, CsrfForm, Need, SESSION_COOKIE,
-    SecurityEvent, SecurityEventKind, WebSecurity, admit_security_event, business_principal,
-    cant_take_page, cant_take_pick, csrf_token, no_store, note_request_site, record_security_event,
-    refuse_cross_site, signed_out,
+    BUSINESS_HOME_ROUTE, BusinessPrincipal, ButtonForm, CookieJar, CsrfForm, Need, Refusal,
+    SESSION_COOKIE, SecurityEventKind, WebSecurity, business_principal, cant_take_page,
+    cant_take_pick, csrf_token, no_store, note_request_site, record_refusal, refuse_cross_site,
+    signed_out,
 };
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -87,24 +87,14 @@ fn failed(what: &'static str) -> Response {
 /// SEC-048: records an `authz_denied` event for `site` with `actor`, under the per-client cap; a
 /// failure to record is logged once and never changes the answer.
 async fn denied_event(served: &Served, site: Site, actor: Option<Uuid>) {
-    let now = served.clock.now();
-    let kind = SecurityEventKind::AuthzDenied;
-    if !admit_security_event(kind, site.client, CANT_TAKE_ROUTE, now) {
-        return;
-    }
-    let event = SecurityEvent {
-        kind,
-        route: CANT_TAKE_ROUTE,
+    let refusal = Refusal {
+        kind: SecurityEventKind::AuthzDenied,
+        route: CANT_TAKE_ROUTE.to_owned(),
         request_id: site.request_id,
+        client: site.client,
         actor_ref: actor,
     };
-    let recorded = match served.pool.acquire().await {
-        Ok(mut db) => record_security_event(&mut db, &event, now).await.is_ok(),
-        Err(_) => false,
-    };
-    if !recorded {
-        tracing::error!(route = CANT_TAKE_ROUTE, "security event not recorded");
-    }
+    record_refusal(&served.pool, refusal, served.clock.now()).await;
 }
 
 /// SEC-019, SEC-048: the one not-found answer for `who`, recorded as an `authz_denied` event.

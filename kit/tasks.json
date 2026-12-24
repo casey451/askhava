@@ -30544,7 +30544,7 @@
     "D-5551"
    ],
    "cites": [
-    "app/server/src/business_signup.rs:1318",
+    "app/server/src/business_signup.rs:1313",
     "app/licensing/src/holder.rs:120",
     "app/licensing/src/card_facts.rs:136",
     "app/server/tests/business_signup_route.rs:673"
@@ -48450,8 +48450,8 @@
     "D-2440"
    ],
    "cites": [
-    "app/portals/src/security.rs:369",
-    "app/portals/src/security.rs:84",
+    "app/portals/src/security.rs:415",
+    "app/portals/src/security.rs:87",
     "app/server/tests/door_matrix.rs:446"
    ],
    "budget": {
@@ -64931,9 +64931,9 @@
    ],
    "cites": [
     "app/server/src/business_signup.rs:636",
-    "app/server/src/business_signup.rs:705",
-    "app/server/src/business_signup.rs:788",
-    "app/server/src/business_signup.rs:1289",
+    "app/server/src/business_signup.rs:709",
+    "app/server/src/business_signup.rs:784",
+    "app/server/src/business_signup.rs:1284",
     "app/businesses/src/links.rs:444",
     "app/businesses/src/links.rs:459",
     "app/portals/src/business_portal.rs:352",
@@ -66051,8 +66051,8 @@
     "app/privacy/src/scrub.rs:41",
     "app/privacy/src/scrub_context.rs:47",
     "app/ai/src/service.rs:200",
-    "app/privacy/src/photos.rs:461",
-    "app/server/src/homeowner_portal.rs:1344"
+    "app/privacy/src/photos.rs:467",
+    "app/server/src/homeowner_portal.rs:1364"
    ],
    "budget": {
     "files": 6,
@@ -66289,7 +66289,7 @@
    "cites": [
     "app/payments/src/models.rs:214",
     "app/businesses/src/signup.rs:279",
-    "app/portals/src/confirm_pay.rs:2069"
+    "app/portals/src/confirm_pay.rs:2065"
    ],
    "budget": {
     "files": 4,
@@ -66519,7 +66519,7 @@
    "cites": [
     "app/businesses/src/api.rs:225",
     "app/portals/src/business_auth.rs:315",
-    "app/portals/src/business_auth.rs:1158"
+    "app/portals/src/business_auth.rs:1169"
    ],
    "budget": {
     "files": 4,

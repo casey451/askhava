@@ -19,11 +19,13 @@ use std::collections::HashSet;
 use std::path::Path;
 
 use axum::Router;
-use axum::body::Body;
+use axum::body::{Body, to_bytes};
 use axum::http::{Method, Request, StatusCode, header};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use laftly_core::api::{Settings, TestControl};
+use laftly_core::api::{MIGRATOR, Settings, TestControl};
+use laftly_portals::api::{CookieJar, csrf_token, ensure_pre_session};
+use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 use tower::ServiceExt;
 
@@ -234,13 +236,18 @@ fn pairs() -> Vec<(String, String)> {
         .collect()
 }
 
-/// The app's router as `main` builds it, every optional part `Some` (asserted), over a lazy pool.
+/// [`router_over`] a lazy pool.
 fn router() -> Router {
-    let pairs = pairs();
-    let settings = Settings::from_pairs(pairs.clone()).expect("fake settings");
     let pool = PgPoolOptions::new()
         .connect_lazy("postgres://fake@127.0.0.1:1/none")
         .expect("a lazy pool");
+    router_over(pool)
+}
+
+/// The app's router as `main` builds it, every optional part `Some` (asserted), over `pool`.
+fn router_over(pool: PgPool) -> Router {
+    let pairs = pairs();
+    let settings = Settings::from_pairs(pairs.clone()).expect("fake settings");
     let control = TestControl::from_settings(&settings, pairs.clone()).expect("test control");
     let webhooks = laftly_server::webhooks(&settings, pool.clone(), pairs.clone()).expect("hooks");
     let voice = laftly_server::voice_hooks(&settings, webhooks.as_ref(), pairs.clone())
@@ -427,4 +434,101 @@ fn td_sec_41_a_bad_row_fails_with_the_row_quoted() {
     let row = "| GET | /b/picks/{pick}/confirm | portals | T261 |";
     let problems = parse_table(&format!("{HEAD}{row}\n{row}\n"), &tasks).expect_err("duplicate");
     assert_eq!(problems, vec![format!("duplicate row: {row:?}")]);
+}
+
+/// Every served `POST` row a browser form reaches: all but the vendors' webhooks.
+fn form_posts() -> Vec<String> {
+    let rows = parse_table(section(ARCHITECTURE), &task_ids(&tasks_json())).expect("section 13");
+    let posts: Vec<String> = rows
+        .into_iter()
+        .filter(|r| r.method == Method::POST && r.wired == Wired::Yes)
+        .map(|r| r.path)
+        .filter(|path| !path.starts_with("/webhooks/"))
+        .collect();
+    assert!(posts.len() > 60, "the form routes were found: {posts:?}");
+    posts
+}
+
+/// `path` with each segment filled by a value its handler can read, so the form is reached.
+fn filled(path: &str) -> String {
+    let segment = |seg| match seg {
+        "{token}" => "A".repeat(43),
+        "{kind}" => "quote".to_owned(),
+        "{answer}" => "yes".to_owned(),
+        "{j}" => "1".to_owned(),
+        seg if seg.starts_with('{') => "00000000-0000-4000-8000-000000000001".to_owned(),
+        seg => seg.to_owned(),
+    };
+    path.split('/').map(segment).collect::<Vec<_>>().join("/")
+}
+
+/// A form `POST` of `body` to `path` with `jar`'s cookies, marked by the browser as from `site`.
+async fn form_post(
+    app: &Router,
+    (path, site): (&str, &str),
+    jar: &CookieJar,
+    body: String,
+) -> (StatusCode, bool, String) {
+    let cookies: Vec<String> = jar
+        .iter()
+        .map(|c| format!("{}={}", c.name(), c.value()))
+        .collect();
+    let request = Request::post(filled(path))
+        .header(header::HOST, HOST)
+        .header("sec-fetch-site", site)
+        .header(header::COOKIE, cookies.join("; "))
+        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .body(Body::from(body))
+        .expect("a form post");
+    let response = app.clone().oneshot(request).await.expect("an answer");
+    let status = response.status();
+    let kept = response.headers().get(header::CACHE_CONTROL);
+    let no_store = kept.is_some_and(|v| v == "no-store");
+    let text = to_bytes(response.into_body(), 1 << 22).await.expect("body");
+    (
+        status,
+        no_store,
+        String::from_utf8_lossy(&text).into_owned(),
+    )
+}
+
+/// SEC-034, SEC-042 (L-0158, L-3328): every form route's 403 for a cross-site post is `no-store`.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn sec_034_every_cross_site_refusal_is_no_store(pool: PgPool) {
+    let app = router_over(pool);
+    let mut problems = Vec::new();
+    for path in form_posts() {
+        let jar = CookieJar::new();
+        let (status, no_store, _) =
+            form_post(&app, (&path, "cross-site"), &jar, String::new()).await;
+        if (status, no_store) != (StatusCode::FORBIDDEN, true) {
+            problems.push(format!("{path}: {status}, no-store {no_store}"));
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+/// SEC-010 (L-0015, L-0028, L-0029, L-0040): every form route refuses a post with two `csrf`
+/// fields as it refuses any repeated field, both of them right; the same post with one, as a page
+/// opened before a deploy sends it, is not refused for its token or that field. The photo post
+/// takes multipart, so `web_chat_route.rs` has its case.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn sec_010_every_form_refuses_a_second_csrf_field(pool: PgPool) {
+    let app = router_over(pool);
+    let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
+    let once = format!("csrf={}", csrf_token(&jar).expect("token"));
+    let mut problems = Vec::new();
+    // Behind the token check a sign-up step answers a browser with no sign-up its own bare 403.
+    let own_403 = |path: &str| path.starts_with("/b/signup/");
+    for path in form_posts().iter().filter(|p| *p != "/request/photos") {
+        let to = (path.as_str(), "same-origin");
+        let (one, _, _) = form_post(&app, to, &jar, once.clone()).await;
+        let (two, _, twice) = form_post(&app, to, &jar, format!("{once}&{once}")).await;
+        let refused = [StatusCode::BAD_REQUEST, StatusCode::UNPROCESSABLE_ENTITY].contains(&two);
+        let for_it = one != two || twice.contains("field `csrf`");
+        if !refused || !for_it || one == StatusCode::FORBIDDEN && !own_403(path) {
+            problems.push(format!("{path}: once {one}, twice {two} {twice:.80}"));
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
 }

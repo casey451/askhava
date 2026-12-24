@@ -35,10 +35,10 @@ use laftly_businesses::api::{
 use laftly_core::api::{Clock, SystemClock};
 use laftly_portals::api::{
     APPROVE_PHONE_ROUTE, BUSINESS_STEP_UP_ROUTE, BusinessPrincipal, CookieJar, CsrfField, CsrfForm,
-    PHONES_ROUTE, PhonesNote, REJECT_PHONE_ROUTE, SecurityEvent, SecurityEventKind,
-    SensitiveChange, ShownPhone, StepUpError, WebSecurity, admit_security_event,
-    business_principal, csrf_token, no_store, phone_approval_page, posted_phone,
-    record_security_event, refuse_cross_site, require_step_up, security_event_client, signed_out,
+    PHONES_ROUTE, PhonesNote, REJECT_PHONE_ROUTE, Refusal, SecurityEventKind, SensitiveChange,
+    ShownPhone, StepUpError, WebSecurity, business_principal, csrf_token, no_store,
+    phone_approval_page, posted_phone, record_refusal, refuse_cross_site, require_step_up,
+    security_event_client, signed_out,
 };
 use laftly_privacy::api::{BusinessContactError, BusinessPurpose, Vault, read_business_mailbox};
 use secrecy::ExposeSecret;
@@ -146,22 +146,14 @@ async fn signed_in(state: &Phones, jar: &CookieJar) -> Result<BusinessPrincipal,
 /// SEC-019, SEC-048: one `authz_denied` event for `who` on `route`, under the per-client cap, and
 /// the one not-found answer; a failure to record is logged once and never changes the answer.
 async fn denied(state: &Phones, (ip, route): (IpAddr, &str), who: &BusinessPrincipal) -> Response {
-    let now = state.clock.now();
-    if admit_security_event(SecurityEventKind::AuthzDenied, ip, route, now) {
-        let event = SecurityEvent {
-            kind: SecurityEventKind::AuthzDenied,
-            route,
-            request_id: None,
-            actor_ref: Some(who.member()),
-        };
-        let recorded = match state.pool.acquire().await {
-            Ok(mut db) => record_security_event(&mut db, &event, now).await.is_ok(),
-            Err(_) => false,
-        };
-        if !recorded {
-            tracing::error!(route, "security event not recorded");
-        }
-    }
+    let refusal = Refusal {
+        kind: SecurityEventKind::AuthzDenied,
+        route: route.to_owned(),
+        request_id: None,
+        client: ip,
+        actor_ref: Some(who.member()),
+    };
+    record_refusal(&state.pool, refusal, state.clock.now()).await;
     not_found()
 }
 

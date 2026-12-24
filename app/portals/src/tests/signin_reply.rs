@@ -11,8 +11,8 @@ use tokio::time::Instant;
 
 use super::*;
 
-/// An address book whose lookup takes 100 ms for `owner@x.example` and no time for any other. It
-/// names no member either way, so only the lookup can move the reply.
+/// An address book whose lookup takes 100 ms for `owner@x.example`, fails for `broken@x.example` and
+/// takes no time for any other. It names no member, so only the lookup can move the reply.
 struct SlowBook;
 
 impl SignInMail for SlowBook {
@@ -23,6 +23,9 @@ impl SignInMail for SlowBook {
     ) -> Result<Vec<SignInAddress>, PortalsError> {
         if address == "owner@x.example" {
             tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        if address == "broken@x.example" {
+            return Err(PortalsError::Database);
         }
         Ok(Vec::new())
     }
@@ -59,10 +62,14 @@ async fn sec_004_the_reply_comes_at_300_ms_whatever_the_emails_take() {
 }
 
 /// SEC-004, D-7640: the 300 ms count from the start of the request, so a longer lookup for an
-/// address on file does not show in the reply.
+/// address on file does not show in the reply, nor does a lookup that fails at once (D-7648, L-3191).
 #[sqlx::test(migrations = false)]
 async fn sec_004_a_slow_lookup_does_not_move_the_reply(pool: PgPool) {
-    for email in ["owner@x.example", "nobody@x.example"] {
+    for (email, status) in [
+        ("owner@x.example", StatusCode::OK),
+        ("nobody@x.example", StatusCode::OK),
+        ("broken@x.example", StatusCode::INTERNAL_SERVER_ERROR),
+    ] {
         // A pool of its own for each request: the connection it opens waits in the pool unpinged and
         // is handed out unpinged, so the request does no I/O while the clock is paused. Dropping it
         // starts a ping, which must run on the real clock and never before a second request.
@@ -84,7 +91,7 @@ async fn sec_004_a_slow_lookup_does_not_move_the_reply(pool: PgPool) {
         let took = started.elapsed();
         tokio::time::resume();
         ready.close().await;
-        assert_eq!(reply.status(), StatusCode::OK);
+        assert_eq!(reply.status(), status, "{email}");
         // A paused timer fires on the next whole millisecond.
         let window = REPLY_WINDOW..=REPLY_WINDOW + Duration::from_millis(1);
         assert!(window.contains(&took), "{email}: {took:?}");
