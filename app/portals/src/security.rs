@@ -24,8 +24,8 @@
 //! The one exception to the own-origin CSP is the business Confirm page (FEE-014, D-1480 (c),
 //! D-3813): its route puts [`StripeConfirmCsp`] on its response, and [`security_headers`] then
 //! sends [`CONFIRM_CONTENT_SECURITY_POLICY`], the same policy plus Stripe.js from
-//! `https://js.stripe.com` in `script-src` and `frame-src` and `https://api.stripe.com` in
-//! `connect-src`. The layer reads the marker from the response's extensions, never a header a
+//! `https://js.stripe.com` in `script-src` and `frame-src`, `https://hooks.stripe.com` (the bank
+//! approval) in `frame-src` and `https://api.stripe.com` in `connect-src`. The layer reads the marker from the response's extensions, never a header a
 //! handler wrote, and the marker never reaches the wire; every other response, error pages
 //! included, gets [`CONTENT_SECURITY_POLICY`]. Guarded by `src/tests/csp_marker.rs`.
 
@@ -55,13 +55,13 @@ use crate::session::{PortalsError, csrf_matches, current_session};
 pub const CONTENT_SECURITY_POLICY: &str = "default-src 'self'; script-src 'self'; \
     style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; \
     base-uri 'none'; object-src 'none'; frame-ancestors 'none'";
-/// The Confirm page's policy: [`CONTENT_SECURITY_POLICY`] plus Stripe.js from
-/// `https://js.stripe.com` (`script-src`, `frame-src`) and Stripe's API host for Stripe.js's own
-/// calls (`connect-src`), with no inline or eval script (SEC-012, FEE-014, D-3813). Sent only on a
-/// response carrying [`StripeConfirmCsp`].
+/// The Confirm page's policy: [`CONTENT_SECURITY_POLICY`] plus Stripe.js, a bank's 3-D Secure step
+/// (`https://hooks.stripe.com`, D-7662) and Stripe's API, with no inline or eval script (SEC-012,
+/// FEE-014, D-3813). Sent only on a response carrying [`StripeConfirmCsp`].
 pub const CONFIRM_CONTENT_SECURITY_POLICY: &str = "default-src 'self'; \
     script-src 'self' https://js.stripe.com; style-src 'self'; img-src 'self'; font-src 'self'; \
-    connect-src 'self' https://api.stripe.com; frame-src 'self' https://js.stripe.com; \
+    connect-src 'self' https://api.stripe.com; frame-src 'self' https://js.stripe.com \
+    https://hooks.stripe.com; \
     form-action 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'";
 /// One year with subdomains and no `preload`: the app is the only HSTS source (SEC-012, SEC-054).
 pub const STRICT_TRANSPORT_SECURITY: &str = "max-age=31536000; includeSubDomains";
