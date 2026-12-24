@@ -32,11 +32,11 @@ use laftly_businesses::api::{service_area, sign_in_lines};
 use laftly_core::api::{Clock, SystemClock};
 use laftly_portals::api::{
     AreaChangeError, AreaSettings, BUSINESS_HOME_ROUTE, BusinessPrincipal, CONTACT_CARD_ROUTE,
-    CodeTo, CookieJar, CsrfField, CsrfForm, Need, SERVICE_AREA_SETTINGS_ROUTE, SHARED_INBOX_ROUTE,
-    SecurityEvent, SecurityEventKind, SharedInboxError, WebSecurity, admit_security_event,
-    business_principal, change_service_area, contact_card, contact_card_name, csrf_token, no_store,
-    record_security_event, refuse_cross_site, security_event_client, service_area_settings_page,
-    set_inbox_shared, signed_out,
+    CodeTo, CookieJar, CsrfField, CsrfForm, Need, Refusal, SERVICE_AREA_SETTINGS_ROUTE,
+    SHARED_INBOX_ROUTE, SecurityEventKind, SharedInboxError, WebSecurity, business_principal,
+    change_service_area, contact_card, contact_card_name, csrf_token, no_store, record_refusal,
+    refuse_cross_site, security_event_client, service_area_settings_page, set_inbox_shared,
+    signed_out,
 };
 use secrecy::SecretString;
 use sqlx::PgPool;
@@ -110,22 +110,14 @@ async fn denied(
     (ip, route): (IpAddr, &str),
     who: &BusinessPrincipal,
 ) -> Response {
-    let now = state.clock.now();
-    if admit_security_event(SecurityEventKind::AuthzDenied, ip, route, now) {
-        let event = SecurityEvent {
-            kind: SecurityEventKind::AuthzDenied,
-            route,
-            request_id: None,
-            actor_ref: Some(who.member()),
-        };
-        let recorded = match state.pool.acquire().await {
-            Ok(mut db) => record_security_event(&mut db, &event, now).await.is_ok(),
-            Err(_) => false,
-        };
-        if !recorded {
-            tracing::error!(route, "security event not recorded");
-        }
-    }
+    let refusal = Refusal {
+        kind: SecurityEventKind::AuthzDenied,
+        route: route.to_owned(),
+        request_id: None,
+        client: ip,
+        actor_ref: Some(who.member()),
+    };
+    record_refusal(&state.pool, refusal, state.clock.now()).await;
     let page = format!(
         "<!doctype html><html lang=\"en\"><head><title>Page not found</title></head><body><main>\
          <h1>We can't find that page</h1><p>The link may be old, or it may be for a different \

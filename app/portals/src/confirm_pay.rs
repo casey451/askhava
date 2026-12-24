@@ -1181,12 +1181,8 @@ async fn denied(
             request_id: site.request_id,
             actor_ref: Some(who.member()),
         };
-        if record_security_event(db, &event, now).await.is_err() {
-            tracing::error!(
-                kind = kind.as_str(),
-                route = CONFIRM_ROUTE,
-                "security event not recorded"
-            );
+        if let Err(error) = record_security_event(db, &event, now).await {
+            event.log_failure(&error);
         }
     }
     not_found()

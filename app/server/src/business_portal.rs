@@ -90,16 +90,15 @@ use laftly_portals::api::{
     CookieJar, CsrfField, CsrfForm, EMERGENCY_SWITCH_ROUTE, HomeExtras, InboxSwitch,
     JOB_RELEASE_ROUTE, JOB_TYPES_ROUTE, JobFacts, JobTypesOutcome, JobTypesPage, LinksChangeError,
     NOT_A_FIT_ROUTE, NOTICE_SETTINGS_ROUTE, Need, NotAFitChoice, NotAFitOutcome, NotAFitState,
-    NoticeAddress, OPEN_CARDS_ROUTE, PaymentMethod, REVIEW_LINKS_ROUTE, RefusedReply,
-    SESSION_COOKIE, STATEMENT_ROUTE, SecurityEvent, SecurityEventKind, SwitchStep,
-    WHY_CHARGED_ROUTE, WebSecurity, WhyCharged, YourNumbers, admit_security_event,
-    answer_not_a_fit, billing_page, business_home_page_with, business_principal, change_channel,
-    complaints_page, csrf_token, emergency_switch_page_with_box, inbox_shared, job_release_page,
-    job_types_page, no_store, not_a_fit_action, not_a_fit_page, notice_log_entries,
-    notice_log_view, notice_settings_page, parse_reason, post_step, posted_choice,
-    record_security_event, refuse_cross_site, reply_to_complaint, save_home_links,
-    save_open_cards_times, security_event_client, shown_offer, signed_out, statement_csv,
-    why_charged_page, why_charged_page_without_basis, within,
+    NoticeAddress, OPEN_CARDS_ROUTE, PaymentMethod, REVIEW_LINKS_ROUTE, Refusal, RefusedReply,
+    SESSION_COOKIE, STATEMENT_ROUTE, SecurityEventKind, SwitchStep, WHY_CHARGED_ROUTE, WebSecurity,
+    WhyCharged, YourNumbers, answer_not_a_fit, billing_page, business_home_page_with,
+    business_principal, change_channel, complaints_page, csrf_token,
+    emergency_switch_page_with_box, inbox_shared, job_release_page, job_types_page, no_store,
+    not_a_fit_action, not_a_fit_page, notice_log_entries, notice_log_view, notice_settings_page,
+    parse_reason, post_step, posted_choice, record_refusal, refuse_cross_site, reply_to_complaint,
+    save_home_links, save_open_cards_times, security_event_client, shown_offer, signed_out,
+    statement_csv, why_charged_page, why_charged_page_without_basis, within,
 };
 use laftly_privacy::api::{BusinessContactError, BusinessPurpose, Vault, read_business_mailbox};
 use laftly_quotes::api::{Period, Price, accepted_quote, card_holders, quote_numbers};
@@ -298,27 +297,14 @@ pub(crate) fn see_other(path: &'static str) -> Response {
 /// SEC-048: records a `kind` event for `site` with `actor`, under the per-client cap; a failure to
 /// record is logged once and never changes the answer.
 async fn event(portal: &Portal, site: &Site, kind: SecurityEventKind, actor: Option<Uuid>) {
-    let now = portal.clock.now();
-    if !admit_security_event(kind, site.client, &site.route, now) {
-        return;
-    }
-    let event = SecurityEvent {
+    let refusal = Refusal {
         kind,
-        route: &site.route,
+        route: site.route.clone(),
         request_id: site.request_id,
+        client: site.client,
         actor_ref: actor,
     };
-    let recorded = match portal.pool.acquire().await {
-        Ok(mut db) => record_security_event(&mut db, &event, now).await.is_ok(),
-        Err(_) => false,
-    };
-    if !recorded {
-        tracing::error!(
-            kind = kind.as_str(),
-            route = site.route,
-            "security event not recorded"
-        );
-    }
+    record_refusal(&portal.pool, refusal, portal.clock.now()).await;
 }
 
 /// SEC-019, SEC-048: [`not_found`] for `who`, recorded as an `authz_denied` event.
@@ -366,9 +352,12 @@ fn this_month(now: Timestamp) -> (Timestamp, Timestamp) {
     (first.map_or(now, |z| z.timestamp()), now)
 }
 
-/// The business's statement for this month, from the ledger (BIZ-015, FEE-030).
-async fn month_statement(portal: &Portal, business: Uuid) -> Option<Statement> {
-    let month = this_month(portal.clock.now());
+/// The business's statement for `month`, from the ledger (BIZ-015, FEE-030).
+async fn month_statement(
+    portal: &Portal,
+    business: Uuid,
+    month: (Timestamp, Timestamp),
+) -> Option<Statement> {
     business_statement(&portal.pool, business, month).await.ok()
 }
 
@@ -407,7 +396,10 @@ async fn home_html(
     (too_many, refused): (bool, Refused<'_>),
     csrf: &str,
 ) -> Option<String> {
-    let statement = month_statement(portal, who.business()).await?;
+    // One reading of the clock, so every figure is the same month's (L-0038).
+    let now = portal.clock.now();
+    let month = this_month(now);
+    let statement = month_statement(portal, who.business(), month).await?;
     let mut db = portal.pool.acquire().await.ok()?;
     let times = open_cards_times(&mut db, who.member()).await.ok()?;
     let lines = sign_in_lines(&mut db, who.member()).await.ok()?;
@@ -415,11 +407,10 @@ async fn home_html(
         shared: inbox_shared(&mut db, who.member()).await.ok()?,
         text_phone: lines.is_some_and(|l| !l.texting_lines.is_empty()),
     };
-    let month = this_month(portal.clock.now());
     let numbers = your_numbers(&mut db, who.business(), month, &statement).await?;
     let saved = review_links(&mut db, who.business()).await.ok()?;
     let extras = HomeExtras {
-        away_until: still_away(away_until(&mut db).await.ok()?, portal.clock.now()),
+        away_until: still_away(away_until(&mut db).await.ok()?, now),
         google: refused.map_or(saved.google(), |(f, _)| Some(f.google.as_str())),
         yelp: refused.map_or(saved.yelp(), |(f, _)| Some(f.yelp.as_str())),
         refused: refused.map(|(_, r)| r),
@@ -634,7 +625,7 @@ async fn billing_facts(
     if !who.may(who.business(), Need::ConfirmAndBilling) {
         return Err(Box::new(denied(portal, site, &who).await));
     }
-    month_statement(portal, who.business())
+    month_statement(portal, who.business(), this_month(portal.clock.now()))
         .await
         .map(|statement| (statement, who.business()))
         .ok_or_else(|| Box::new(failed("statement")))
@@ -1571,3 +1562,7 @@ mod money_review_edges {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/month_end.rs"]
+mod month_end_tests;

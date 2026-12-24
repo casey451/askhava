@@ -36,6 +36,7 @@ mod chat_code_limits;
 pub mod chat_codes;
 pub mod checkin;
 mod code_provider_log;
+mod code_reply_floor;
 pub mod digest_email;
 pub mod email_due;
 pub mod email_provider;
