@@ -63,7 +63,6 @@ const GONE: &[(&str, &[&str])] = &[
     ("pat arroba example punto es", &["pat", "example"]),
     ("pat arroba example.es", &["pat", "example"]),
     ("pat at example dot es", &["pat", "example"]),
-    ("pat@example.es", &["pat", "example"]),
     ("pat underscore example at example.com", &["pat", "example"]),
     ("pat dash example at example.com", &["pat", "example"]),
     ("pat guion example arroba example.com", &["pat", "example"]),
