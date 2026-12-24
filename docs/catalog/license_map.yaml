@@ -178,6 +178,7 @@ classes:
     source: aac_r4_9_103
     job_types:
       handyman: {only: [door repair, shelves]}
+      garage_doors: {all: true}
   - class: R-10
     name: "Drywall"
     source: aac_r4_9_103
@@ -193,6 +194,7 @@ classes:
     source: aac_r4_9_103
     job_types:
       handyman: {only: [shelves]}
+      garage_doors: {all: true}
   - class: R-61
     name: "Carpentry, Remodeling and Repairs"
     source: aac_r4_9_103
@@ -214,6 +216,7 @@ classes:
     source: aac_r4_9_103
     job_types:
       handyman: {all: true}
+      garage_doors: {all: true}
       painting: {all: true}
       roof_repair: {all: true}
       insulation: {all: true}
@@ -225,6 +228,7 @@ classes:
     source: aac_r4_9_103
     job_types:
       handyman: {all: true}
+      garage_doors: {all: true}
       painting: {all: true}
       roof_repair: {all: true}
       insulation: {all: true}
@@ -336,4 +340,5 @@ unclear:
   - {class: B, category: solar_screens, job_type: window film, why: "the B scope text does not name glazing"}
   - {class: R-37, category: water_treatment, job_type: softener install, why: "R-54 is the class the changes file names"}
   - {class: B-10, category: pool_repair, job_type: equipment replacement, why: "B-10 covers pre-manufactured spas and hot tubs only"}
-  - {class: garage doors, category: garage_doors, job_type: door replacement, why: "no R4-9-103 class names garage or overhead doors; the category stays off (D-404)"}
+  - {class: R-61, category: garage_doors, job_type: door replacement, why: "R4-9-103 gives R-61 repairs and replacements to existing structures but names no door work; not inherited until the ROC confirms (D-7629)"}
+  - {class: R-62, category: garage_doors, job_type: spring repair, why: "R4-9-103 gives R-62 repairs under $5,000 but names no door work; not inherited until the ROC confirms (D-7629)"}

@@ -193,7 +193,7 @@ Legend: ✔ = class number and scope verified in R4-9-102/103/104. **[judgment]*
 | Flooring (`flooring`) | ✔ R-8 / CR-8; ✔ R-48 (tile); ✔ R-60 (wood flooring) | No LHC permit for floor covering [S17]. |
 | Cabinets / countertops (`cabinets_countertops`) | ✔ R-60 / CR-60 (cabinets, countertops); ✔ R-48 (tile tops) | Plumbing or electrical changes need R-37 or R-11 [judgment]. Moving a sink or adding fixtures needs a permit [S17]. |
 | Windows / doors (`windows_doors`) | ✔ R-7 (windows, metal doors and frames, hardware); ✔ R-60 (door trim, metal doors, closers); ✔ R-65 (glass, film, blinds, shutters) | Window replacement **with a size change** needs an LHC permit; same-size glass and trim work does not [S17]. |
-| Garage doors (`garage_doors`) | **[judgment]** R-7 (metal doors, hardware) or R-60 (metal doors, automatic door closers). Opener circuit: R-11. Automatic **gates** are ✔ R-14. | No garage-door-specific class was found in R4-9-103. **Unverified fit.** |
+| Garage doors (`garage_doors`) | **[judgment]** R-60 (metal doors, automatic door closers) or R-7 (hardware, metal doors); B-3 includes the R-7 scope. Opener circuit: R-11. Automatic **gates** are ✔ R-14. | No garage-door-specific class is in R4-9-103. On at launch by D-7629: seven Arizona garage door businesses showed CR-60 on Thumbtack license badges read on December 23, 2026 (not state records); one was also seen with B. The Registrar has not confirmed it in writing. |
 | Appliance repair (`appliance_repair`) | ✔ R-63 / CR-63 ("install and repair appliances"; no gas, electrical or plumbing lines) | Plug-in appliances are left out of the $1,000 handyman total ✔. Whether a repair-only service visit needs an ROC license is **[unverified]**. Gas appliance connections are never handyman work ✔. |
 
 ### Pests
@@ -346,7 +346,7 @@ Practical note [judgment]: a dock company's page says most Lake Havasu frontage 
 ---
 
 ## 10. Classes and facts we could not verify
-1. **Garage doors**: no named class; R-7, R-60 or R-11 is [judgment].
+1. **Garage doors**: no named class; R-60, R-7, B and B-3 are accepted at launch (D-7629) on what licensed garage door businesses hold, not on a written answer from the Registrar.
 2. **Solar PV**: whether ROC requires anything beyond R-11/CR-11 (any "solar" exam or endorsement) is [unverified]; roc.az.gov was blocked.
 3. **CR-41 scope text**: copy error in the retrieved text.
 4. **Appliance repair**: whether a repair-only visit needs R-63 is [unverified].

@@ -36,7 +36,7 @@ Install and repair tile, luxury vinyl plank (LVP), laminate, hardwood, carpet, a
 
 ## Garage Doors (`garage_doors`)
 
-Garage door springs, cables, rollers, tracks, panels, openers and remotes. Two spring types: torsion springs sit on a bar above the door and are wound under high tension; extension springs run along the side tracks and should have safety cables through them [judgment]. A broken spring often sounds like a loud bang and the door becomes very heavy [judgment]. Federal rules (16 CFR 1211) require openers to reverse and to have photo eyes or edge sensors, and require manuals to warn that springs, cables and hardware are under high tension and should be fixed by qualified people. Arizona has no separate garage door license class; door work fits ROC R-7 (carpentry, metal doors, hardware) and opener wiring R-11. Confirm with ROC.
+Garage door springs, cables, rollers, tracks, panels, openers and remotes. Two spring types: torsion springs sit on a bar above the door and are wound under high tension; extension springs run along the side tracks and should have safety cables through them [judgment]. A broken spring often sounds like a loud bang and the door becomes very heavy [judgment]. Federal rules (16 CFR 1211) require openers to reverse and to have photo eyes or edge sensors, and require manuals to warn that springs, cables and hardware are under high tension and should be fixed by qualified people. Arizona has no separate garage door license class; Laftly sends this work to ROC R-60 or R-7 holders and to B and B-3 general contractors (D-7629), and a new outlet or circuit to R-11. The Registrar has not confirmed the class in writing.
 
 ## Gas lines (natural gas and propane piping) (`gas_lines`)
 

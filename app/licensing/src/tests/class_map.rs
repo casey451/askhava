@@ -106,6 +106,37 @@ fn td_lic_19_general_classes_never_get_trade_work() {
     assert!(shipped().class_covers("KA-6", "pool_repair", "gas pool heater"));
 }
 
+/// TD-LIC-01, TD-LIC-19 (LIC-005, LIC-043, LIC-044; D-7629): garage door work goes to R-60, R-7 and
+/// the general classes with their dual classes, and to no unclear, other-trade or commercial class.
+#[test]
+fn garage_door_work_goes_to_the_accepted_arizona_classes_only() {
+    let m = shipped();
+    let jobs = [
+        "spring repair",
+        "cable or track repair",
+        "opener repair",
+        "opener replacement",
+        "door replacement",
+    ];
+    for class in ["R-60", "CR-60", "R-7", "CR-7", "B", "B-3", "KB-1", "KB-2"] {
+        for job in jobs {
+            assert!(m.class_covers(class, "garage_doors", job), "{class} {job}");
+        }
+    }
+    for class in [
+        "R-61", "CR-61", "R-62", "R-11", "R-14", "R-63", "C-60", "C-7",
+    ] {
+        for job in jobs {
+            assert!(!m.class_covers(class, "garage_doors", job), "{class} {job}");
+        }
+    }
+    assert!(!m.class_covers(
+        "R-60",
+        "garage_doors",
+        "new outlet or circuit for an opener"
+    ));
+}
+
 /// TD-LIC-19 (LIC-043): an unclear row is never inherited, even where the included class lists
 /// the job type itself.
 #[test]

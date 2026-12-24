@@ -258,7 +258,7 @@ async fn call_records_hold_model_instruction_version_and_request_id(pool: PgPool
             .await
             .unwrap();
     assert_eq!(row.model, "claude-test-9-9");
-    assert_eq!(row.instruction_version, "intake_reading.v2");
+    assert_eq!(row.instruction_version, "intake_reading.v3");
     assert_eq!(row.request_id.as_deref(), Some("req_fake01"));
     assert_eq!(row.outcome, "ok");
     let mut tx = pool.begin().await.unwrap();

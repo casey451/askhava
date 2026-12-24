@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use axum::Router;
 use axum::body::{Body, to_bytes};
-use axum::http::{HeaderMap, HeaderValue, Request, header};
+use axum::http::{HeaderMap, HeaderValue, Request, StatusCode, header};
 use axum::routing::get;
 use jiff::Timestamp;
 use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
@@ -180,6 +180,17 @@ impl Browser {
     }
 
     async fn send(&mut self, app: &Router, method: &str, uri: &str, form: &str) -> String {
+        self.answer(app, method, uri, form).await.1
+    }
+
+    /// One request; the response's status and body.
+    async fn answer(
+        &mut self,
+        app: &Router,
+        method: &str,
+        uri: &str,
+        form: &str,
+    ) -> (StatusCode, String) {
         let line: Vec<String> = self.0.iter().map(|(n, v)| format!("{n}={v}")).collect();
         let request = Request::builder()
             .method(method)
@@ -192,6 +203,7 @@ impl Browser {
             .body(Body::from(form.to_owned()))
             .expect("request");
         let response = app.clone().oneshot(request).await.expect("response");
+        let status = response.status();
         for cookie in response.headers().get_all(header::SET_COOKIE) {
             let pair = cookie
                 .to_str()
@@ -207,18 +219,29 @@ impl Browser {
             }
         }
         let body = to_bytes(response.into_body(), 1 << 20).await.expect("body");
-        String::from_utf8_lossy(&body).into_owned()
+        (status, String::from_utf8_lossy(&body).into_owned())
     }
 
     /// Opens `uri` and posts its form to `action` with the page's CSRF token and `fields`.
     async fn press(&mut self, app: &Router, uri: &str, action: &str, fields: &str) -> String {
+        self.pressed(app, uri, action, fields).await.1
+    }
+
+    /// [`Browser::press`] with the answer's status.
+    async fn pressed(
+        &mut self,
+        app: &Router,
+        uri: &str,
+        action: &str,
+        fields: &str,
+    ) -> (StatusCode, String) {
         let page = self.send(app, "GET", uri, "").await;
         let csrf = page
             .split("name=\"csrf\" value=\"")
             .nth(1)
             .and_then(|r| r.split('"').next());
         let form = format!("csrf={}{fields}", csrf.unwrap_or_default());
-        self.send(app, "POST", action, &form).await
+        self.answer(app, "POST", action, &form).await
     }
 }
 
@@ -393,6 +416,31 @@ async fn one_code_per_link_and_wrong_codes_are_capped(pool: PgPool) {
     assert!(me.is_none(), "the capped link signs no one in");
     let reopened = Browser::default().send(&w.app, "GET", &link, "").await;
     assert!(reopened.contains("This sign-in link has stopped working"));
+}
+
+/// SEC-014, D-7640, D-1951: when the count of sign-in code sends can't be written the press is a 500
+/// that calls no Verify, never the "too many codes" page, and the send is given back as failed.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn sec_014_a_count_that_fails_sends_no_code(pool: PgPool) {
+    let w = world(&pool).await;
+    let link = link_for(&w, "owner@x.example").await;
+    for sql in [
+        "CREATE FUNCTION public.test_refuse_count() RETURNS trigger LANGUAGE plpgsql AS \
+         $$ BEGIN RAISE EXCEPTION 'fake fault'; END $$",
+        "CREATE TRIGGER test_refuse_count BEFORE INSERT ON core.rate_limit \
+         FOR EACH ROW EXECUTE FUNCTION public.test_refuse_count()",
+    ] {
+        sqlx::query(sql).execute(&pool).await.expect("fault");
+    }
+    let mut phone = Browser::default();
+    let (status, page) = phone.pressed(&w.app, &link, &link, "").await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{page}");
+    assert!(sends(&w).is_empty(), "Verify was never called");
+    let outcomes: Vec<String> = sqlx::query_scalar("SELECT outcome FROM portals.code_send")
+        .fetch_all(&pool)
+        .await
+        .expect("sends");
+    assert_eq!(outcomes, ["failed"]);
 }
 
 /// Every link emailed so far.

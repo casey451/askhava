@@ -39,6 +39,7 @@ mod card_facts;
 mod class_changes;
 mod class_map;
 mod daily_lists;
+mod garage_door;
 mod handlers;
 mod handyman;
 mod holder;

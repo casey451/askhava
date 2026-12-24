@@ -107,7 +107,7 @@ One pull request on GitHub (see the link in chat). Decisions D-391 to D-416. No 
 | A8 | Quote types: fixed, range, site visit needed, recurring; hourly needs estimated hours; setup charges never in the fee; site-visit fee $25, never above $75 | FEE-004, FEE-043, FEE-044, W34 to W40 |
 | A9 | Homeowner backup choice at the pick | PICK-047 |
 | A10 | Pest control on for Department licensees only; sale and refinance inspections fee-free | LIC-012, LIC-015, FEE-045 |
-| A11 | Desk research: no ROC class names garage doors; junk-removal city code not readable online. Both stay off | D-404 |
+| A11 | Desk research: no ROC class names garage doors; junk-removal city code not readable online. Both stay off (garage doors on since December 23, 2026, D-7629) | D-404 |
 | A12 | Pitch file fixed ("Text Ask Hava", no bidding wars, no phone help line, email-only picks, pest answer) | `outputs/gtm/` (outside the repo) |
 | A13 | Voice guide as a wording rule, with 10 rewritten texts | `docs/voice.md`, WORD-024 |
 | A14 | Homeowners see "request <n>", businesses "job <n>" | WORD-025 |
@@ -331,7 +331,7 @@ The scorecard decides nothing on its own. You decide stop or go at week 8 from r
 
 **Running-cost rule:** fixed monthly costs stay near $150 or less, not counting the Claude plan; the Ruby answering service is declined (D-467).
 
-**After the pilot:** fee review with the real mix; business texting (if Twilio says yes); AI photo reading (after zero retention); support bot (past about 15 help requests a week); owner finance assistant; "call and leave a message", then AI voice intake; new trades (pool construction, RV and mobile repair, garage doors once a class is confirmed, junk removal if the city allows); optional prepaid credit pack, spent only on introduction fees, with no auto-renew and no placement advantage (the AI receptionist plan is cut, D-467); arbitration review and Spanish legal documents; insurance once the business is fully working (D-426); trademark if Ask Hava grows beyond Havasu or another "Ask Hava" appears (D-425); the paid Spanish review, then Spanish conversations on (D-427).
+**After the pilot:** fee review with the real mix; business texting (if Twilio says yes); AI photo reading (after zero retention); support bot (past about 15 help requests a week); owner finance assistant; "call and leave a message", then AI voice intake; new trades (pool construction, RV and mobile repair, junk removal if the city allows; garage doors moved to launch, D-7629); optional prepaid credit pack, spent only on introduction fees, with no auto-renew and no placement advantage (the AI receptionist plan is cut, D-467); arbitration review and Spanish legal documents; insurance once the business is fully working (D-426); trademark if Ask Hava grows beyond Havasu or another "Ask Hava" appears (D-425); the paid Spanish review, then Spanish conversations on (D-427).
 
 ---
 

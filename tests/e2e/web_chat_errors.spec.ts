@@ -6,14 +6,9 @@
 import type { Browser, Page } from "@playwright/test";
 import { axeScan } from "../a11y/fixtures";
 import { test, expect } from "./fixtures";
-import { keyedUrl, psql } from "./keyed";
+import { keyedUrl } from "./keyed";
 
 test.use({ javaScriptEnabled: false });
-
-/** SEC-014, D-7638: the chat's code sends share this loopback address's hourly budget with every earlier spec (as D-5998). */
-test.beforeEach(() => {
-  psql("DELETE FROM core.rate_limit WHERE bucket = 'portals.code_sends_per_ip:ip:127.0.0.1'");
-});
 
 /** A made-up job with no 911-list words. */
 const JOB = "The porch light flickers when it rains.";

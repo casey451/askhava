@@ -428,6 +428,19 @@ sets:
       - {id: size, card_field: true, size_band: true, en: "About how big?", es: "¿Más o menos qué tamaño?", options_en: [Under 200 sq ft, 200 to 500 sq ft, Over 500 sq ft], options_es: [Menos de 200 pies², 200 a 500 pies², Más de 500 pies²], band_floor: ["0", "1500.00", "5000.00"]}
       - {id: access, card_field: true, en: "Can equipment reach the area?", es: "¿Puede entrar maquinaria al área?", options_en: [Yes through a gate, No hand access only], options_es: [Sí por un portón, No solo a mano]}
 
+  garage_doors:
+    version: 1
+    confirmed_by: []
+    kb_trade: garage_doors
+    photos: [p1, p2, p4]
+    questions:
+      - {id: problem, card_field: true, en: "What's going on with the garage door?", es: "¿Qué pasa con la puerta de la cochera?", options_en: [Spring broke or a loud bang, Cable off or snapped, Door off track or crooked, Opener not working, Want a new door or opener, Noisy or slow], options_es: [Se rompió el resorte o hubo un golpe fuerte, Cable suelto o roto, Puerta fuera del riel o chueca, El abridor no funciona, Quiero puerta o abridor nuevo, Hace ruido o va lenta]}
+      - {id: door_size, card_field: true, en: "What size is the door?", es: "¿De qué tamaño es la puerta?", options_en: [1-car (about 8 to 9 feet wide), 2-car (about 16 feet wide), RV or tall door], options_es: [1 carro (unos 8 a 9 pies de ancho), 2 carros (unos 16 pies de ancho), Puerta alta o para RV]}
+      - {id: spring_place, card_field: true, ask_if: {question: problem, answers: [1, 2, 6]}, en: "Where are the springs? Please look from the floor and don't touch them.", es: "¿Dónde están los resortes? Por favor mire desde el piso y no los toque.", options_en: [On a bar above the door, Along the side tracks], options_es: [En una barra arriba de la puerta, A lo largo de los rieles laterales]}
+      - {id: stuck, card_field: true, en: "Is a car stuck inside, or is the door stuck open?", es: "¿Hay un carro atrapado adentro, o la puerta se quedó abierta?", options_en: [Car stuck inside, Door stuck open, Neither], options_es: [Carro atrapado adentro, Puerta abierta, Ninguna]}
+      - {id: opener_age, card_field: true, ask_if: {question: problem, answers: [4, 5]}, en: "About how old is the opener?", es: "¿Más o menos qué edad tiene el abridor?", options_en: [Under 10 years, Over 10 years, No opener], options_es: [Menos de 10 años, Más de 10 años, No hay abridor]}
+      - {id: details, card_field: false, en: "Anything else a garage door technician should know? (Please don't include names or phone numbers.)", es: "¿Algo más que deba saber el técnico de puertas de cochera? (No incluya nombres ni teléfonos.)"}
+
   epoxy_floors:
     version: 1
     confirmed_by: []
