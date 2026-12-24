@@ -69,7 +69,39 @@ channel:
 ### Resend, Sentry, storage, AI provider (test)
 
 - Resend: API key `LAFTLY_RESEND_API_KEY` and its webhook signing secret, test-project
-  variables.
+  variables. Make this key for the test project only and never put the live project's key
+  here: the app can't tell the two apart (D-7668).
+- Resend, for the build's own contract tests (T133): a second key, sending-only and limited to
+  the test sending domain, as a network secret on the Claude Code cloud environment, locked to
+  `api.resend.com` (`BUILD_BRIEF.md:63`). Never the app's key, never live's, and never in a
+  plain environment variable. Casey enters it at the account checkpoint, after step 1 below.
+- Stripe, for the build's own contract tests (T132): a second restricted test-mode key, as a
+  network secret on the Claude Code cloud environment, locked to `api.stripe.com`. Never the
+  app's key, never live's, and never in a plain environment variable. Casey enters it at the
+  account checkpoint.
+- Twilio, for the build's own contract tests (T131): the test credentials, as a network secret
+  of the "Username and password" type on the Claude Code cloud environment, locked to
+  `api.twilio.com` and `verify.twilio.com`. Never the app's credentials, never live's, and
+  never in a plain environment variable. Casey enters them at the account checkpoint.
+- Lob, for the build's own contract tests (T133): a test key, as a network secret on the Claude
+  Code cloud environment, locked to `api.lob.com`. Never live's, and never in a plain
+  environment variable. Casey enters it at the account checkpoint.
+- Resend, real email from the test project (D-7668). Steps 1 and 2 belong to the account
+  checkpoint. Steps 3 and 4 wait until T1030 is done; Claude sends one issue when it is time.
+  No email arrives from the test site before step 4.
+  1. At the account checkpoint: in Resend, add a sending domain used only for testing, never
+     live's, and verify it with the DNS records Resend shows. Casey does this step himself;
+     Claude never does it for him.
+  2. At the account checkpoint: set the test-project variable `LAFTLY_RESEND_DOMAIN` to that
+     domain, and put the same domain in the `resend:` entry of `LAFTLY_ALLOW_LIST_TEST`. The
+     app won't start without both.
+  3. Only after T1030 is done: set the test-project variable `LAFTLY_RESEND_TEST_RECIPIENTS`
+     to the only addresses the test project may email, separated by commas: Casey's own,
+     Resend's documented test addresses, and the addresses in `LAFTLY_ALERT_EMAIL` and
+     `LAFTLY_OWNER_INBOX_EMAIL`, or his alerts and digests from the test site are dropped.
+     Set earlier, it stops the app from starting.
+  4. Only after T1030 is done, and after step 3: set the test-project variable
+     `LAFTLY_ADAPTER_MODE_RESEND=test_allow_list`. Set earlier, it stops the app from starting.
 - Sentry: `LAFTLY_SENTRY_DSN`, test-project variable; PII off.
 - Storage: a write-only key for one bucket, a network secret locked to the host.
 - AI provider: `LAFTLY_AI_API_KEY`, test-project variable; fake data only (AI-008).

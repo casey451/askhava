@@ -599,7 +599,7 @@ Through D-4081. Reader layer over the append-only `docs/decisions.md` (D-3856, D
 - D-3477, D-3478, D-3479 (texting) While texting is paused or her line is off, suspended or waiting, every new opt-out (provider words too) is confirmed by email only (CON-030); opt-out follow-up emails go via one `messaging.optout_followup` task holding IDs only.
 - D-3505, D-3507, D-3508 (texting) TXT-027: one `calls.whos_calling` task per pick, queued after the release claim (even if the line failed), sent in her window (emergency at once); a business with no public name is "The business you picked".
 - D-3603 (texting) A vault `Database` or `Audit` error on the send's phone read holds the outbox row (retried every 30 minutes, no alert); `NotFound`, `Sealed`, `BadPhone` and a missing phone still expire it.
-- D-3750 (texting) Resend runs `stand_in` or `live` only (no sandbox; `live` only in live); every mailer shares one daily limit (`ASKHAVA_EMAIL_DAILY_LIMIT`, 100); `messaging.email_due` drain leases rows `FOR UPDATE SKIP LOCKED`, dropping rows with a credential mark or for a business that left.
+- D-3750 (texting) Resend runs `stand_in` or `live` (only in live); D-7668 adds `test_allow_list` (test only, listed recipients) after T1030; mailers share one daily limit (`ASKHAVA_EMAIL_DAILY_LIMIT`, 100); `messaging.email_due` leases rows `SKIP LOCKED`, dropping credential-marked and left-business rows.
 
 ## AI
 
