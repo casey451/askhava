@@ -22,7 +22,8 @@
 <label for="reply-{{ c.id }}">Your reply</label>
 <p id="hint-{{ c.id }}">You can reply once, until {{ c.until }} (Arizona time). Up to 1,000 characters.</p>
 {% if let Some(e) = c.error %}<p id="reply-{{ c.id }}-error">Error: {{ e }}</p>
-{% endif %}<textarea id="reply-{{ c.id }}" name="reply" rows="5" aria-describedby="hint-{{ c.id }}{% if c.error.is_some() %} reply-{{ c.id }}-error{% endif %}"{% if c.error.is_some() %} aria-invalid="true"{% endif %}>{{ c.kept }}</textarea>
+{% endif %}<textarea id="reply-{{ c.id }}" name="reply" rows="5" aria-describedby="hint-{{ c.id }}{% if c.error.is_some() %} reply-{{ c.id }}-error{% endif %}"{% if c.error.is_some() %} aria-invalid="true"{% endif %}>
+{{ c.kept }}</textarea>
 <button type="submit">Send reply</button>
 </form>
 {% else %}<p>The reply box closed on {{ c.until }} (Arizona time).</p>

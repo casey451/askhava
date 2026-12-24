@@ -25,6 +25,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/digest_email.rs`: The weekly digest email to the owner inbox.
 - `src/email_due.rs`: The queued-email drain's business addresses.
 - `src/email_provider.rs`: The one email provider, built from settings.
+- `src/form_body.rs`: One reading of a posted body under a size limit, for the layers that look at a form before its handler does.
 - `src/health_watch.rs`: The 5-minute in-process health check and its alert.
 - `src/healthz.rs`: `GET /healthz`, the uptime monitor's probe.
 - `src/help_forms.rs`: The served help forms.

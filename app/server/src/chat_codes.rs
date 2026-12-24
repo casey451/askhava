@@ -25,9 +25,10 @@ use std::io;
 use std::net::IpAddr;
 use std::sync::Arc;
 
+use super::form_body::whole_body;
 use crate::inbound_text::answer_words;
 use axum::Router;
-use axum::body::{Body, to_bytes};
+use axum::body::Body;
 use axum::extract::{DefaultBodyLimit, FromRequest, Multipart, Request, State};
 use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::middleware::{Next, from_fn, from_fn_with_state};
@@ -717,8 +718,9 @@ async fn check_token(State(pool): State<PgPool>, request: Request, next: Next) -
         let photo = request.uri().path() == REQUEST_PHOTOS;
         let limit = if photo { PHOTO_FORM_LIMIT } else { FORM_LIMIT };
         let (parts, body) = request.into_parts();
-        let Ok(bytes) = to_bytes(body, limit).await else {
-            return StatusCode::PAYLOAD_TOO_LARGE.into_response();
+        let bytes = match whole_body(&parts, body, limit).await {
+            Ok(bytes) => bytes,
+            Err(status) => return status.into_response(),
         };
         if photo {
             let request = Request::from_parts(parts, Body::from(bytes));

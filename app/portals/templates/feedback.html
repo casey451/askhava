@@ -23,7 +23,8 @@
 <p><label for="feedback-body">Your feedback</label></p>
 <p id="feedback-hint">Up to 2,000 characters.</p>
 {% if let Some(error) = error %}<p id="feedback-body-error">Error: {{ error }}</p>
-{% endif %}<textarea id="feedback-body" name="body" rows="8" aria-describedby="feedback-hint{% if error.is_some() %} feedback-body-error{% endif %}"{% if error.is_some() %} aria-invalid="true"{% endif %}>{{ body }}</textarea>
+{% endif %}<textarea id="feedback-body" name="body" rows="8" aria-describedby="feedback-hint{% if error.is_some() %} feedback-body-error{% endif %}"{% if error.is_some() %} aria-invalid="true"{% endif %}>
+{{ body }}</textarea>
 <p><input type="checkbox" id="feedback-share" name="share" value="yes"{% if share %} checked{% endif %}> <label for="feedback-share">{{ label }}</label></p>
 <p>Leave it unticked to keep your words private. Either way, you get nothing extra and nothing else changes.</p>
 <button type="submit">Send feedback</button>

@@ -41,6 +41,7 @@ use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
 use crate::quote_page::{noindex, token_expired};
+use crate::refused_page::refused;
 use crate::security::{CsrfField, CsrfForm, WebSecurity, no_store, refuse_cross_site};
 use crate::session::{csrf_token, ensure_pre_session};
 
@@ -363,7 +364,7 @@ async fn send(
                 error: Some(problem.message()),
                 ..FeedbackView::form(request, raw.clone(), csrf)
             };
-            return (StatusCode::UNPROCESSABLE_ENTITY, page_response(jar, &view)).into_response();
+            return refused(page_response(jar, &view));
         }
     };
     let Ok(mut db) = page.pool.acquire().await else {
@@ -476,7 +477,7 @@ mod tests {
         assert!(html.contains("<title>Error: "));
         assert!(html.contains("role=\"alert\""));
         assert!(html.contains("<a href=\"#feedback-body\">Keep it to 2,000 characters"));
-        assert!(html.contains(">Sample words</textarea>"));
+        assert!(html.contains(">\nSample words</textarea>"));
         assert!(html.contains("value=\"yes\" checked"));
         assert!(html.contains("aria-invalid=\"true\""));
         assert_eq!(
