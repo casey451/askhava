@@ -64,7 +64,7 @@ use crate::closing::{Closing, answer_close};
 use crate::conversation::{
     Taken, ask_name_address, hear, name_address_open, stop_if_under_18, take_name_address,
 };
-use crate::emergency::{Check, check, names_a_street};
+use crate::emergency::{Check, check, is_safe_reply, names_a_street};
 use crate::handlers::{PageReply, answer_list, help_answered, help_follow_up, list_ask};
 use crate::models::{self, IntakeError};
 use crate::order_dispatch::{first_text, reply_step, show_card_step};
@@ -73,6 +73,7 @@ use crate::rules::{
     AgeStop, CloseReading, Settings, Then, age_stop, close_reading, language_from_code,
     split_address_for_screen, split_name_address,
 };
+use crate::safe_again::{after_reply, open_hold};
 use crate::service::{
     Asked, Handled, Queued, Screened, TextIn, consent_on_first_reply, receive_answer,
 };
@@ -180,12 +181,18 @@ async fn reply_in(
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
     let answered_elsewhere = msg.inbound.opt_out || msg.inbound.help;
     let open = models::open_conversation(&mut tx, msg.contact).await?;
-    let reply = if let Some(id) = open.filter(|_| !answered_elsewhere)
+    let asking = open.filter(|_| !answered_elsewhere);
+    let reply = if let Some(id) = asking
         && !lock_reply_request(&mut tx, id).await?
     {
         closed_reply(&mut tx, secret, msg, (id, settings)).await?
     } else {
         dispatch_reply(&mut tx, secret, (msg, raw), (settings, names), open).await?
+    };
+    let reply = if answered_elsewhere {
+        reply
+    } else {
+        after_reply(&mut tx, secret, msg, (asking, settings), reply).await?
     };
     tx.commit().await.map_err(|_| IntakeError::Database)?;
     Ok(reply)
@@ -675,6 +682,10 @@ async fn after_help(
         return Ok(None);
     }
     if raw.is_some() && name_address_open(tx, msg.contact).await? {
+        return Ok(None);
+    }
+    // INT-025, D-7635: SAFE ends the hold of a 911 text after HELP too.
+    if is_safe_reply(words) && open_hold(tx, conversation).await?.is_some() {
         return Ok(None);
     }
     let (contact, at) = (msg.contact, msg.received_at);

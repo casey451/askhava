@@ -24,7 +24,7 @@ use laftly_intake::api::rules::{
 };
 use laftly_intake::api::{
     BEEP_TEMPLATE, COUNT_MANY_TEMPLATE, HOW_SOON_TEMPLATE, Handled, NOT_COVERED_TEMPLATE, RawReply,
-    Reply, TextIn, ZIP_QUESTION_TEMPLATE, receive_raw_reply,
+    Reply, SAFE_AGAIN_TEMPLATE, TextIn, ZIP_QUESTION_TEMPLATE, receive_raw_reply,
 };
 use laftly_integration::set_app_role;
 use laftly_licensing::api::import_city_list;
@@ -237,7 +237,8 @@ async fn td_int_54_two_jobs_once_right_after_the_zip_question(mut db: Db) {
 }
 
 /// TD-INT-54 (INT-032, INT-025, INT-005): on the 911 path `two_jobs` waits for SAFE; an ALSO
-/// during the SAFE hold gets nothing and opens nothing; SAFE gets the ZIP question then `two_jobs`.
+/// during the SAFE hold only gets asked for SAFE again (D-7635) and opens nothing; SAFE gets the ZIP
+/// question then `two_jobs`.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_54_on_the_911_path_two_jobs_follows_the_zip_after_safe(mut db: Db) {
     setup(&mut db).await;
@@ -247,7 +248,7 @@ async fn td_int_54_on_the_911_path_two_jobs_follows_the_zip_after_safe(mut db: D
     let before = links(&mut db, id).await;
     assert_eq!(before.len(), 1, "{before:?}");
     let also = sent(&mut db, 0x0555_0302, "ALSO", 1).await;
-    assert!(also.is_empty(), "{also:?}");
+    assert_eq!(also, [SAFE_AGAIN_TEMPLATE]);
     assert_eq!(
         links(&mut db, id).await,
         before,

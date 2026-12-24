@@ -13,6 +13,7 @@ use crate::handlers::{queue_body, texting_window};
 use crate::job_texts::JobTextKeys;
 use crate::models::{self, ConversationRow, IntakeError};
 use crate::rules::language_from_code;
+use crate::safe_again::reminder_template;
 use crate::service::may_text_request;
 
 const KIND: &str = "intake.request_no_reply";
@@ -271,7 +272,7 @@ async fn tell(
         return Ok(());
     };
     let template = if wait.step == "remind" {
-        "request_reminder"
+        reminder_template(db, wait.request, "request_reminder").await?
     } else {
         "request_closed_no_reply"
     };
