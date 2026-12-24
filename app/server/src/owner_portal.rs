@@ -394,7 +394,8 @@ async fn page_answer(
 
 /// The answer to a change `portals` did not make (SEC-043, D-3878): a stale factor is a 401 with
 /// the step-up form (its `authz_denied` event already recorded by `portals`), a refusal a 400 with
-/// `page` again, a database failure a 500. None links to the sign-in page. A refusal with `kept`
+/// `page` again, a database failure a 500. None links to the sign-in page. The caller gives its
+/// connection back first, since the page takes its own (Hermes L-0155). A refusal with `kept`
 /// shows the settings page's A11Y-030 error form, the typed values kept and never logged (D-4727).
 async fn not_made(
     tools: &Tools,
@@ -491,7 +492,9 @@ async fn change(
     let Ok(mut db) = tools.pool.acquire().await else {
         return failed("database");
     };
-    match apply_owner_change(&mut db, &principal, parsed, now).await {
+    let made = apply_owner_change(&mut db, &principal, parsed, now).await;
+    drop(db);
+    match made {
         Ok(_) => see_other(back),
         Err(error) => not_made(&tools, &jar, &error, (page, None)).await,
     }
@@ -517,7 +520,9 @@ async fn bridge(
         alert: body.alert,
         press: body.press,
     };
-    match owner_bridge_press(&mut db, &principal, &form, now).await {
+    let made = owner_bridge_press(&mut db, &principal, &form, now).await;
+    drop(db);
+    match made {
         Ok(_) => see_other(OWNER_HOME_ROUTE),
         Err(error) => not_made(&tools, &jar, &error, (Page::Home, None)).await,
     }
@@ -543,7 +548,9 @@ async fn opt_out(
         return failed("database");
     };
     let form = OptOutForm { phone: body.phone };
-    match owner_record_opt_out(&mut db, vault, &principal, &form, now).await {
+    let made = owner_record_opt_out(&mut db, vault, &principal, &form, now).await;
+    drop(db);
+    match made {
         Ok(notice) => {
             let shown = (Page::Settings, Some(notice));
             page_answer(&tools, &jar, shown, StatusCode::OK).await
@@ -575,7 +582,9 @@ async fn stripe_answer(
         reference: body.reference,
         allows: body.allows,
     };
-    match owner_file_stripe_answer(&mut db, &principal, &form, now).await {
+    let made = owner_file_stripe_answer(&mut db, &principal, &form, now).await;
+    drop(db);
+    match made {
         Ok(notice) => {
             let shown = (Page::Settings, Some(notice));
             page_answer(&tools, &jar, shown, StatusCode::OK).await
@@ -609,7 +618,9 @@ async fn safety_call(
         reference: body.reference,
     };
     let met = &laftly_calls::api::SAFETY_CONDITIONS;
-    match owner_safety_call(&mut db, &principal, (&form, met), now).await {
+    let made = owner_safety_call(&mut db, &principal, (&form, met), now).await;
+    drop(db);
+    match made {
         Ok(notice) => {
             let status = if notice.refused() {
                 StatusCode::BAD_REQUEST
@@ -646,7 +657,9 @@ async fn spanish(
         note_reference: body.note_reference,
         sample: body.sample,
     };
-    match owner_spanish(&mut db, &principal, &form, now).await {
+    let made = owner_spanish(&mut db, &principal, &form, now).await;
+    drop(db);
+    match made {
         Ok(notice) => {
             let status = if notice.refused() {
                 StatusCode::BAD_REQUEST
@@ -682,7 +695,9 @@ async fn business_texting(
         allowed: body.allowed,
         campaign_reference: body.campaign_reference,
     };
-    match owner_business_texting(&mut db, &principal, &form, now).await {
+    let made = owner_business_texting(&mut db, &principal, &form, now).await;
+    drop(db);
+    match made {
         Ok(notice) => {
             let status = if notice.refused() {
                 StatusCode::BAD_REQUEST

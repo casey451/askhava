@@ -591,3 +591,20 @@ fn l0156_invalid_recognized_setting_names_the_key() {
     assert!(text.contains("LAFTLY_BIZ_REVIEW_TARGET_DAYS"), "{text}");
     assert!(!text.contains(L0156_BAD_VALUE), "{text}");
 }
+
+/// L-1457 (PRIV-024, D-4418): a start-up whose database cannot be reached is refused in this app's
+/// own words; the driver's error, which can hold the connection's details, is not passed on.
+#[tokio::test]
+async fn an_unreachable_database_is_refused_in_fixed_words() {
+    let settings = settings("dev");
+    let vault = crate::vault_from(&settings, vault_pairs(true, true)).expect("vault");
+    let pool = sqlx::postgres::PgPoolOptions::new()
+        .connect_lazy("postgres://fake@127.0.0.1:1/none")
+        .expect("a lazy pool");
+    pool.close().await;
+    let refused = crate::check_index_keys(&pool, vault.as_ref()).await;
+    assert_eq!(
+        refused.expect_err("refused").to_string(),
+        "the database could not be reached (D-4418)"
+    );
+}

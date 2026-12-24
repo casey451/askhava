@@ -17,7 +17,7 @@
 mod webhook_refusals;
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use axum::Router;
 use axum::body::{Body, Bytes};
@@ -32,8 +32,9 @@ use laftly_adapters::api::{
 };
 use laftly_core::api::{ClientIpPolicy, ManualClock, Settings};
 use laftly_portals::api::{
-    EVENTS_PER_HOUR_ALERT, SECURITY_EVENT_CAP_FLOOR, SecurityEventKind, WebSecurity,
-    admit_security_event, configure_security_events, refuse_cross_site, security_event_cap,
+    EVENTS_PER_HOUR_ALERT, Refusal, SECURITY_EVENT_CAP_FLOOR, SecurityEventKind, WebSecurity,
+    admit_security_event, configure_security_events, record_refusal, refuse_cross_site,
+    security_event_cap,
 };
 use secrecy::SecretString;
 use sha2::Sha256;
@@ -431,4 +432,97 @@ async fn l0550_alert_failure_still_stores_the_event(pool: PgPool) {
     );
     assert_eq!(rows(&pool, "auth_failed").await, 55);
     assert_eq!(alerts(&pool, "portals.auth_failed_burst").await, 1);
+}
+
+/// Sends `request` until it waits for the pool's one connection, held here, then hangs up: the
+/// refusal's row must still be stored once the connection is free.
+async fn stored_after_a_hang_up(pool: &PgPool, app: Router, request: Request<Body>, kind: &str) {
+    let held = pool.acquire().await.expect("the one connection");
+    let mut sending = Box::pin(app.oneshot(request));
+    let answered =
+        std::future::poll_fn(|cx| std::task::Poll::Ready(sending.as_mut().poll(cx).is_ready()));
+    assert!(!answered.await, "{kind}: the refusal waits for its record");
+    drop(sending);
+    drop(held);
+    for _ in 0..500 {
+        if rows(pool, kind).await > 0 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    assert_eq!(rows(pool, kind).await, 1, "{kind}: the event was lost");
+}
+
+/// L-0170 (SEC-048, SEC-016): a sender that hangs up while its refusal waits to be recorded still
+/// leaves the one row, for a forged webhook and for a cross-site post.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l0170_a_hang_up_does_not_lose_the_event(pool: PgPool) {
+    let one = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .connect_with(pool.connect_options().as_ref().clone())
+        .await
+        .expect("a pool of one");
+    let forged = twilio_request(SMS_PATH);
+    let app = twilio_routes(one.clone());
+    stored_after_a_hang_up(&one, app, forged, "webhook_signature_failed").await;
+    let app = portal(one.clone(), "/l0170/{token}");
+    let crossed = cross_site("/l0170/fake", "203.0.113.77");
+    stored_after_a_hang_up(&one, app, crossed, "csrf_rejected").await;
+}
+
+/// The `message` of each error log line this test saw.
+#[derive(Clone, Default)]
+struct Errors(Arc<Mutex<Vec<String>>>);
+
+struct Message<'a>(&'a mut String);
+
+impl tracing::field::Visit for Message<'_> {
+    fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+        if field.name() == "message" {
+            *self.0 = format!("{value:?}");
+        }
+    }
+}
+
+impl tracing::Subscriber for Errors {
+    fn enabled(&self, metadata: &tracing::Metadata<'_>) -> bool {
+        *metadata.level() == tracing::Level::ERROR
+    }
+    fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+        tracing::span::Id::from_u64(1)
+    }
+    fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+    fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+    fn event(&self, event: &tracing::Event<'_>) {
+        let mut line = String::new();
+        event.record(&mut Message(&mut line));
+        self.0.lock().expect("lines").push(line);
+    }
+    fn enter(&self, _: &tracing::span::Id) {}
+    fn exit(&self, _: &tracing::span::Id) {}
+}
+
+/// L-3322 (SEC-048): when only the burst alert fails, the row is stored and the log names the
+/// alert, never a record that was not made.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3322_a_failed_alert_is_logged_as_one(pool: PgPool) {
+    sqlx::query("ALTER TABLE ops.alert ADD CONSTRAINT l3322_none CHECK (false) NOT VALID")
+        .execute(&pool)
+        .await
+        .expect("no alert can be written");
+    let errors = Errors::default();
+    let _guard = tracing::subscriber::set_default(errors.clone());
+    for _ in 0..EVENTS_PER_HOUR_ALERT {
+        let refusal = Refusal {
+            kind: SecurityEventKind::AuthzDenied,
+            route: "/l3322".to_owned(),
+            request_id: None,
+            client: IpAddr::V4(Ipv4Addr::new(203, 0, 113, 78)),
+            actor_ref: None,
+        };
+        record_refusal(&pool, refusal, now()).await;
+    }
+    assert_eq!(rows(&pool, "authz_denied").await, EVENTS_PER_HOUR_ALERT);
+    let lines = errors.0.lock().expect("lines").clone();
+    assert_eq!(lines, ["security event alert not raised"]);
 }

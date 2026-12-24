@@ -194,8 +194,7 @@ async fn td_sec_72_same_origin_post_with_its_token_is_answered(pool: PgPool) {
     let w = world(&pool);
     let (cookie, token, _) = opened(&w, 2).await;
     let reply = send(&w, "POST", (&cookie, "same-origin"), &form(Some(&token)), 2).await;
-    assert_ne!(reply.status, 403, "a right token is not refused");
-    assert!(reply.status < 500, "status {}", reply.status);
+    assert_eq!(reply.status, 200, "a right token is answered");
     assert!(reply.no_store, "the answer is no-store");
     assert_eq!(rejected(&w), 0, "no csrf_rejected event");
     let list = reply.text.split("<ol>").nth(1).expect("the chat list");
@@ -225,7 +224,8 @@ async fn td_sec_72_wrong_token_or_cross_site_post_is_refused(pool: PgPool) {
         assert_eq!(reply.status, 403, "{case}");
         assert_eq!(rejected(&w), before + 1, "{case}: one csrf_rejected event");
         assert!(reply.pre.is_none(), "{case}: no cookie set");
-        assert!(!reply.text.contains(WORDS), "{case}: no chat list");
+        assert!(!reply.text.contains(WORDS), "{case}: no posted words");
+        assert!(!reply.text.contains("<ol>"), "{case}: no chat list");
     }
 }
 
@@ -317,5 +317,87 @@ async fn live_stops(w: &World, cookie: &str, token: &str) {
         assert!(reply.text.contains(expected), "missing reply: {words}");
         assert!(!reply.text.contains("from your phone to continue"));
         no_stale_controls(&reply.text);
+    }
+}
+
+/// A multipart body of `fields` for the photo post.
+fn multipart(fields: &[(&str, &str)]) -> String {
+    let part = |(name, value): &(&str, &str)| {
+        format!("--fake\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n")
+    };
+    fields.iter().map(part).collect::<String>() + "--fake--\r\n"
+}
+
+/// L-3367 (SEC-042, SEC-048): the photo post's token is judged before its shape: with a wrong or
+/// missing token a form broken at another field is the 403 with its one event, with the right token
+/// the plain 400 (a second `csrf` field among them, SEC-010). A body with no form in it has no token
+/// to judge and stays a 400 (`web_chat_photos.rs`, D-6561).
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_sec_72_a_broken_photo_post_is_still_checked_for_its_token(pool: PgPool) {
+    let w = world(&pool);
+    let (cookie, token, _) = opened(&w, 30).await;
+    let zeros = "0".repeat(64);
+    let photos = |code: &str| {
+        let all = w.events.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let want = [code.to_owned(), "/request/photos".to_owned()];
+        all.iter().filter(|e| **e == want).count()
+    };
+    let form = "multipart/form-data; boundary=fake";
+    let cases = [
+        (
+            "unknown field",
+            form,
+            multipart(&[("csrf", &zeros), ("made_up", "1")]),
+            403,
+        ),
+        (
+            "unknown field first",
+            form,
+            multipart(&[("made_up", "1"), ("csrf", &zeros)]),
+            403,
+        ),
+        (
+            "long field",
+            form,
+            multipart(&[("csrf", &zeros), ("chat", &"a".repeat(300))]),
+            403,
+        ),
+        ("cut off", form, "--fake\r\nContent-Disp".to_owned(), 403),
+        ("no token at all", form, multipart(&[("made_up", "1")]), 403),
+        ("no multipart", "text/plain", format!("csrf={token}"), 400),
+        (
+            "right token, unknown field",
+            form,
+            multipart(&[("csrf", &token), ("made_up", "1")]),
+            400,
+        ),
+        (
+            "right token twice",
+            form,
+            multipart(&[("csrf", &token), ("csrf", &token)]),
+            400,
+        ),
+        (
+            "right token alone",
+            form,
+            multipart(&[("csrf", &token)]),
+            400,
+        ),
+    ];
+    for (n, (case, kind, body, status)) in (31u8..).zip(cases) {
+        let before = photos("csrf_rejected");
+        let mut request = Request::post("/request/photos")
+            .header(header::HOST, HOST)
+            .header("sec-fetch-site", "same-origin")
+            .header(header::CONTENT_TYPE, kind)
+            .header(header::COOKIE, &cookie)
+            .body(Body::from(body))
+            .expect("request");
+        let at = SocketAddr::new(IpAddr::V4(Ipv4Addr::new(203, 0, 113, n)), 40_000);
+        request.extensions_mut().insert(ConnectInfo(at));
+        let response = w.app.clone().oneshot(request).await.expect("response");
+        assert_eq!(response.status().as_u16(), status, "{case}");
+        let events = photos("csrf_rejected") - before;
+        assert_eq!(events, usize::from(status == 403), "{case}: events");
     }
 }

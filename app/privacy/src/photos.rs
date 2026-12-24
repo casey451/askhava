@@ -114,6 +114,12 @@ impl CleanPhoto {
     pub fn as_bytes(&self) -> &[u8] {
         &self.0
     }
+
+    /// The JPEG bytes themselves, for an answer that sends them on with no second copy.
+    #[must_use]
+    pub fn into_bytes(self) -> Vec<u8> {
+        self.0
+    }
 }
 
 /// The kind of an upload from its bytes, after the size check: a HEIC file is

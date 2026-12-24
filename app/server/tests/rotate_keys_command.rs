@@ -267,6 +267,14 @@ async fn a_two_version_rotation_runs_to_the_end_and_retires_v1(pool: PgPool) {
     assert_eq!(done, Ok(()), "{out}");
     said.push_str(&out);
     assert_eq!(digest_versions(&pool, &ids).await, [[2], [2]]);
+    // L-1558: with no photo settings and none to move, the photo batch has its count line too.
+    let (done, out) = command(&pool, pairs(&[2], None), &["rotate-keys"]).await;
+    assert_eq!(done, Ok(()), "{out}");
+    assert!(
+        out.lines().any(|l| l == "photos: 0 moved, 0 skipped"),
+        "{out}"
+    );
+    said.push_str(&out);
     laftly_server::check_index_keys(&pool, Some(&vault(&[2])))
         .await
         .expect("start check");

@@ -53,9 +53,8 @@ use laftly_intake::api::{
 };
 use laftly_messaging::api::{SendingNumber, detect_opt_out};
 use laftly_portals::api::{
-    CookieJar, SecurityEvent, SecurityEventKind, WebSecurity, admit_security_event, csrf_matches,
-    csrf_token, ensure_pre_session, no_store, record_security_event, refuse_cross_site,
-    security_event_client,
+    CookieJar, Refusal, SecurityEventKind, WebSecurity, csrf_matches, csrf_token,
+    ensure_pre_session, no_store, record_refusal, refuse_cross_site, security_event_client,
 };
 use laftly_privacy::api::{
     CommonWords, DEFAULT_MIN_SHORT_SIDE, InboundWords, Known, MAX_PHOTO_BYTES, NameMemory,
@@ -755,8 +754,18 @@ async fn check_token(State(pool): State<PgPool>, request: Request, next: Next) -
 /// SEC-042, PRIV-025: route-specific cap; ordinary chat POSTs still use FORM_LIMIT.
 const PHOTO_FORM_LIMIT: usize = MAX_PHOTO_BYTES + FORM_LIMIT;
 
+/// Why a photo post's body was not read to its end (SEC-010).
+enum BrokenPost {
+    /// Not multipart at all, or a `csrf` field no one could read: there is no token to judge.
+    NoToken,
+    /// Another field is unknown, repeated, too long or cut off.
+    Field,
+}
+
 /// SEC-042: parse the multipart body [`check_token`] already read under `PHOTO_FORM_LIMIT`, then
-/// check the same cookie token.
+/// check the same cookie token. A body that breaks at another field is judged by the token read
+/// before the break, so a wrong or missing one is still the 403 and its event (SEC-048, L-3367) and
+/// only the right one gets the bare 400.
 async fn check_photo_token(
     pool: PgPool,
     jar: CookieJar,
@@ -765,13 +774,15 @@ async fn check_photo_token(
     ip: IpAddr,
 ) -> Response {
     let (parts, body) = request.into_parts();
-    let Ok((mut text, file)) = photo_fields(Request::from_parts(parts.clone(), body)).await else {
+    let mut text = std::collections::BTreeMap::new();
+    let read = photo_fields(Request::from_parts(parts.clone(), body), &mut text).await;
+    if matches!(read, Err(BrokenPost::NoToken)) {
         return StatusCode::BAD_REQUEST.into_response();
-    };
+    }
     if !csrf_matches(&jar, &text.remove("csrf").unwrap_or_default()) {
         return refuse(&pool, ip, &parts.headers, REQUEST_PHOTOS).await;
     }
-    let Some(post) = photo_form(text, file) else {
+    let Some(post) = read.ok().and_then(|file| photo_form(text, file)) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
     let mut request = Request::from_parts(parts, Body::empty());
@@ -779,34 +790,25 @@ async fn check_photo_token(
     with_token(jar, request, next).await
 }
 
-/// SEC-010: `request`'s multipart fields: no unknown or duplicate field, no truncated multipart
-/// body, no unbounded text field.
+/// SEC-010: `request`'s multipart fields, the text ones put in `text` as they are read and the photo
+/// returned: no unknown or duplicate field, no truncated multipart body, no unbounded text field.
 async fn photo_fields(
     mut request: Request,
-) -> Result<(std::collections::BTreeMap<String, String>, Option<Vec<u8>>), StatusCode> {
+    text: &mut std::collections::BTreeMap<String, String>,
+) -> Result<Option<Vec<u8>>, BrokenPost> {
     DefaultBodyLimit::max(PHOTO_FORM_LIMIT).apply(&mut request);
     let mut parts = Multipart::from_request(request, &())
         .await
-        .map_err(|_| StatusCode::BAD_REQUEST)?;
-    let mut text = std::collections::BTreeMap::new();
+        .map_err(|_| BrokenPost::NoToken)?;
     let mut file = None;
-    while let Some(field) = parts
-        .next_field()
-        .await
-        .map_err(|_| StatusCode::BAD_REQUEST)?
-    {
-        let name = field.name().ok_or(StatusCode::BAD_REQUEST)?.to_owned();
+    while let Some(field) = parts.next_field().await.map_err(|_| BrokenPost::Field)? {
+        let name = field.name().ok_or(BrokenPost::Field)?.to_owned();
         if name == "photo" {
             if file.is_some() {
-                return Err(StatusCode::BAD_REQUEST);
+                return Err(BrokenPost::Field);
             }
-            file = Some(
-                field
-                    .bytes()
-                    .await
-                    .map_err(|_| StatusCode::BAD_REQUEST)?
-                    .to_vec(),
-            );
+            let bytes = field.bytes().await.map_err(|_| BrokenPost::Field)?;
+            file = Some(Vec::from(bytes));
         } else {
             if ![
                 "csrf", "chat", "request", "job", "message", "photo_id", "answer",
@@ -814,19 +816,20 @@ async fn photo_fields(
             .contains(&name.as_str())
                 || text.contains_key(&name)
             {
-                return Err(StatusCode::BAD_REQUEST);
+                return Err(BrokenPost::Field);
             }
-            let value = field.bytes().await.map_err(|_| StatusCode::BAD_REQUEST)?;
-            if value.len() > 256 {
-                return Err(StatusCode::BAD_REQUEST);
-            }
-            text.insert(
-                name,
-                String::from_utf8(value.to_vec()).map_err(|_| StatusCode::BAD_REQUEST)?,
-            );
+            let value = field.bytes().await.map_err(|_| BrokenPost::Field)?;
+            let value = String::from_utf8(value.to_vec()).ok();
+            let Some(value) = value.filter(|v| v.len() <= 256) else {
+                return Err(match name.as_str() {
+                    "csrf" => BrokenPost::NoToken,
+                    _ => BrokenPost::Field,
+                });
+            };
+            text.insert(name, value);
         }
     }
-    Ok((text, file))
+    Ok(file)
 }
 
 /// INT-044, SEC-019: exactly one upload or explicit photo press, with all binding fields present.
@@ -920,25 +923,17 @@ async fn posted_csrf(bytes: axum::body::Bytes) -> String {
 /// SEC-048: the 403 for a wrong-token `POST`, with its security event (request ID and route, no
 /// actor: there is no session on this page) while the per-minute cap admits it.
 async fn refuse(pool: &PgPool, ip: IpAddr, headers: &HeaderMap, route: &'static str) -> Response {
-    let (kind, now) = (SecurityEventKind::CsrfRejected, Timestamp::now());
-    if admit_security_event(kind, ip, route, now) {
-        let request_id = headers
-            .get("x-request-id")
-            .and_then(|id| Uuid::try_parse_ascii(id.as_bytes()).ok());
-        let event = SecurityEvent {
-            kind,
-            route,
-            request_id,
-            actor_ref: None,
-        };
-        let stored = match pool.acquire().await {
-            Ok(mut db) => record_security_event(&mut db, &event, now).await.is_ok(),
-            Err(_) => false,
-        };
-        if !stored {
-            tracing::warn!("web-chat security event not stored");
-        }
-    }
+    let request_id = headers
+        .get("x-request-id")
+        .and_then(|id| Uuid::try_parse_ascii(id.as_bytes()).ok());
+    let refusal = Refusal {
+        kind: SecurityEventKind::CsrfRejected,
+        route: route.to_owned(),
+        request_id,
+        client: ip,
+        actor_ref: None,
+    };
+    record_refusal(pool, refusal, Timestamp::now()).await;
     StatusCode::FORBIDDEN.into_response()
 }
 

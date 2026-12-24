@@ -44,11 +44,11 @@ use laftly_portals::api::{
     OWNER_SIGN_OUT_ROUTE, OWNER_SIGNIN_ROUTE, OWNER_STEP_UP_ROUTE, OwnerAuth, OwnerAuthError,
     OwnerPrincipal, SESSION_COOKIE, SecondFactor, SecurityEvent, SecurityEventKind, StepUpScreen,
     WebSecurity, admit_owner_account, admit_owner_ip, admit_owner_passkey_challenge,
-    admit_owner_step_up, admit_security_event, csrf_token, current_session, ensure_pre_session,
-    no_store, owner_passkey_sign_in, owner_principal, owner_sign_in, owner_sign_out,
-    owner_signed_out, owner_signin_page, owner_step_up, owner_step_up_page, passkey_registered,
-    passkey_sign_in_options, record_security_event, refuse_cross_site, security_event_client,
-    sign_out_everywhere,
+    admit_owner_step_up, admit_security_event, clear_session_cookie, csrf_token, current_session,
+    ensure_pre_session, no_store, owner_passkey_sign_in, owner_principal, owner_sign_in,
+    owner_sign_out, owner_signed_out, owner_signin_page, owner_step_up, owner_step_up_page,
+    passkey_registered, passkey_sign_in_options, record_security_event, refuse_cross_site,
+    security_event_client, sign_out_everywhere,
 };
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -222,12 +222,8 @@ async fn denied(
         request_id: site.request_id,
         actor_ref: actor,
     };
-    if record_security_event(db, &event, now).await.is_err() {
-        tracing::error!(
-            kind = kind.as_str(),
-            route = site.route,
-            "security event not recorded"
-        );
+    if let Err(error) = record_security_event(db, &event, now).await {
+        event.log_failure(&error);
     }
 }
 
@@ -501,10 +497,8 @@ async fn sign_out_all(
     if sign_out_everywhere(&mut db, &principal).await.is_err() {
         return failed("sign out everywhere");
     }
-    match owner_sign_out(&mut db, jar).await {
-        Ok(jar) => (jar, see_other(OWNER_SIGNIN_ROUTE)).into_response(),
-        Err(_) => failed("owner sign-out"),
-    }
+    // Every session has ended, this one too, so nothing after it may fail the answer (L-0164).
+    (clear_session_cookie(jar), see_other(OWNER_SIGNIN_ROUTE)).into_response()
 }
 
 /// The owner routes for `domain`, as [`routes`] uses the brand's domain (D-3844, L-0157). When
