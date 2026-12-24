@@ -6,9 +6,9 @@
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_businesses::api::{
-    Acting, BACKUP_CHANGED_KIND, EmailCheckError, NoticePurpose, Roles, add_member, add_owner,
-    backup_changed_words, confirm_backup, create, notice_addresses, record_step_up, remove_backup,
-    remove_member, request_backup,
+    ACTED_BY_ACTION, Acting, BACKUP_CHANGED_KIND, EmailCheckError, NoticePurpose, Roles,
+    add_member, add_owner, backup_changed_words, confirm_backup, create, notice_addresses,
+    record_step_up, remove_backup, remove_member, request_backup,
 };
 use secrecy::SecretString;
 use sqlx::types::Uuid;
@@ -344,4 +344,163 @@ async fn overlapping_backup_requests_leave_only_the_last_pending(pool: PgPool) {
     assert_eq!(confirmed, Ok(true));
     let picks = to(&mut db, owner.business, NoticePurpose::PicksAndRelease).await;
     assert_eq!(picks, [OWNER_BOX, BILLING_BOX, OWNER_BACKUP]);
+}
+
+/// TD-BIZ-19 (BIZ-043, SEC-024; Hermes L-2703): removing a backup still waiting for its code is
+/// audit-logged on the person with the acting member, and emails nobody; with nothing to remove
+/// no row is written.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_biz_19_removing_a_waiting_backup_is_audit_logged(pool: PgPool) {
+    let (s, mut db) = (secret(), pool.acquire().await.expect("db"));
+    let [owner, billing, _] = team(&mut db).await;
+    let asked = (billing.member, BILLING_BACKUP);
+    let code = request_backup(&mut db, &s, billing, asked, at(1)).await;
+    let code = code.expect("code");
+    let acted = audits(&mut db, ACTED_BY_ACTION).await;
+    let verified = remove_backup(&mut db, owner, billing.member, at(2)).await;
+    assert_eq!(verified, Ok(false), "no verified backup went");
+    let on_person: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM ops.audit_log WHERE action = 'businesses.backup_removed' \
+         AND subject_id = $1",
+    )
+    .bind(billing.member)
+    .fetch_one(&mut *db)
+    .await
+    .expect("audit rows");
+    assert_eq!(on_person, 1);
+    assert_eq!(audits(&mut db, ACTED_BY_ACTION).await, acted + 1);
+    assert_eq!(told(&mut db, BILLING_BOX).await, 0, "nothing had changed");
+    let at_once = (billing.business, billing.member);
+    let late = confirm_backup(&mut db, &s, at_once, &code, at(3)).await;
+    assert_eq!(late, Ok(false), "the request is gone");
+    let again = remove_backup(&mut db, owner, billing.member, at(4)).await;
+    assert_eq!(again, Ok(false));
+    assert_eq!(audits(&mut db, "businesses.backup_removed").await, 1);
+}
+
+/// Asks for `mailbox` as `who`'s own backup at `t` and returns its code.
+async fn ask(db: &mut PgConnection, who: Acting, mailbox: Uuid, t: i64) -> String {
+    let asked = request_backup(db, &secret(), who, (who.member, mailbox), at(t)).await;
+    asked.expect("asked")
+}
+
+/// Enters `code` for `who`'s own backup at `t`.
+async fn enter(db: &mut PgConnection, who: Acting, code: &str, t: i64) -> bool {
+    let to = (who.business, who.member);
+    let taken = confirm_backup(db, &secret(), to, code, at(t)).await;
+    taken.expect("read")
+}
+
+/// SEC-048, BIZ-040, BIZ-043, D-7645: a new code for the same backup keeps the wrong tries of the
+/// earlier ones, also after a removal or another address in between; tries past the fifth never
+/// lengthen the wait, which ends 30 minutes after the sends they were made on. A right code ends
+/// the count, and another address has its own.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_biz_19_a_new_backup_code_keeps_the_wrong_tries(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let [owner, ..] = team(&mut db).await;
+    let wrong = |right: &str| {
+        if right == "000000" {
+            "111111"
+        } else {
+            "000000"
+        }
+    };
+    let first = ask(&mut db, owner, OWNER_BACKUP, 1).await;
+    for _ in 0..4 {
+        assert!(!enter(&mut db, owner, wrong(&first), 2).await);
+    }
+    let second = ask(&mut db, owner, OWNER_BACKUP, 3).await;
+    assert!(!enter(&mut db, owner, wrong(&second), 4).await);
+    assert!(
+        !enter(&mut db, owner, &second, 5).await,
+        "five wrong tries over two codes"
+    );
+    let gone = remove_backup(&mut db, owner, owner.member, at(6)).await;
+    assert_eq!(gone, Ok(false));
+    let third = ask(&mut db, owner, OWNER_BACKUP, 7).await;
+    assert!(!enter(&mut db, owner, &third, 8).await, "after a removal");
+    let other = ask(&mut db, owner, CARDS_BACKUP, 9).await;
+    assert!(
+        enter(&mut db, owner, &other, 10).await,
+        "another address has its own count"
+    );
+    let fourth = ask(&mut db, owner, OWNER_BACKUP, 11).await;
+    for _ in 0..6 {
+        assert!(!enter(&mut db, owner, wrong(&fourth), 12).await);
+    }
+
+    record_step_up(&mut db, owner, at(1804))
+        .await
+        .expect("code");
+    let later = ask(&mut db, owner, OWNER_BACKUP, 1805).await;
+    for _ in 0..4 {
+        assert!(!enter(&mut db, owner, wrong(&later), 1806).await);
+    }
+    assert!(
+        enter(&mut db, owner, &later, 1807).await,
+        "30 minutes after the sends the tries were made on"
+    );
+    let again = ask(&mut db, owner, OWNER_BACKUP, 1808).await;
+    assert!(!enter(&mut db, owner, wrong(&again), 1809).await);
+    assert!(
+        enter(&mut db, owner, &again, 1810).await,
+        "a right code ended the earlier count"
+    );
+}
+
+/// SEC-048, BIZ-043, D-7645: a teammate confirming the same address ends only their own count, so
+/// it gives nobody else's code more than five tries.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_biz_19_a_teammates_right_code_ends_only_their_own_count(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let [_, billing, cards] = team(&mut db).await;
+    let theirs = ask(&mut db, billing, BILLING_BACKUP, 1).await;
+    let mine = ask(&mut db, cards, BILLING_BACKUP, 2).await;
+    assert!(enter(&mut db, cards, &mine, 3).await, "the teammate's own");
+    let wrong = if theirs == "000000" {
+        "111111"
+    } else {
+        "000000"
+    };
+    for _ in 0..5 {
+        assert!(!enter(&mut db, billing, wrong, 4).await);
+    }
+    assert!(!enter(&mut db, billing, &theirs, 5).await, "five were used");
+}
+
+/// BIZ-043, BIZ-042 (Hermes L-3315, review): a backup request takes the business row before the
+/// member row, the order `record_alert_answer` takes them, so the two never deadlock.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_biz_19_a_request_and_an_alert_answer_never_deadlock(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let owner = team(&mut db).await[0];
+    record_step_up(&mut db, owner, at(0)).await.expect("code");
+    let mut answer = pool.begin().await.expect("the answer");
+    sqlx::query("SELECT id FROM businesses.business WHERE id = $1 FOR UPDATE")
+        .bind(owner.business)
+        .execute(&mut *answer)
+        .await
+        .expect("the business row");
+    let p = pool.clone();
+    let asked = tokio::spawn(async move {
+        let mut c = p.acquire().await.expect("conn");
+        request_backup(
+            &mut c,
+            &secret(),
+            owner,
+            (owner.member, OWNER_BACKUP),
+            at(1),
+        )
+        .await
+    });
+    assert!(lock_waiters(&pool, 1).await, "the request is under way");
+    sqlx::query("SELECT id FROM businesses.team_member WHERE id = $1 FOR SHARE")
+        .bind(owner.member)
+        .execute(&mut *answer)
+        .await
+        .expect("the answer goes on");
+    answer.commit().await.expect("answered");
+    let code = asked.await.expect("task");
+    assert!(code.is_ok(), "the request goes on: {:?}", code.err());
 }

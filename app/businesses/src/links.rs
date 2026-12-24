@@ -16,6 +16,7 @@
 use std::time::Duration;
 
 use laftly_adapters::api::{FetchError, FetchPolicy, WebLink, fetch_untrusted};
+use laftly_core::api::unify_text;
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -36,7 +37,8 @@ pub const GOOGLE_HOSTS: [&str; 5] = ["google.com", "g.page", "goo.gl", "g.co", "
 /// SEC-041: Yelp's hosts, subdomains included, the guarded fetch of a Yelp link may visit.
 pub const YELP_HOSTS: [&str; 1] = ["yelp.com"];
 /// BIZ-052, D-3037: the Business Profile link shapes Google gives out, as an exact host and a
-/// start of the path; a prefix ending in `/` needs more after it. Search, Sites, Docs and
+/// start of the path; a prefix ending in `/` needs more after it, and `/?cid=` a profile's number,
+/// which alone is saved (`profile_number`). Search, Sites, Docs and
 /// `/url?q=` links on Google's domains are refused.
 pub const GOOGLE_SHAPES: [(&str, &str); 8] = [
     ("g.page", "/"),
@@ -50,6 +52,8 @@ pub const GOOGLE_SHAPES: [(&str, &str); 8] = [
 ];
 /// BIZ-052, D-3037: a Yelp business page, `/biz/<page>` on `www.yelp.com` or `yelp.com`.
 pub const YELP_SHAPES: [(&str, &str); 2] = [("www.yelp.com", "/biz/"), ("yelp.com", "/biz/")];
+/// BIZ-052 (Hermes L-2806): a profile link by its number, all of it that is opened and saved.
+const CID_LINK: &str = "https://maps.google.com/?cid=";
 /// D-3037: the characters a written phone number may hold between its digits.
 const PHONE_SEPARATORS: [char; 6] = [' ', '-', '.', '(', ')', '+'];
 
@@ -310,7 +314,8 @@ pub(crate) const fn opened(fetched: &Result<Vec<u8>, FetchError>) -> bool {
 /// BIZ-052, D-3037: whether `url` is an `https` link, with no user name, password, port or
 /// whitespace, of one of `site`'s [`ReviewSite::shapes`] both as written and as the browser
 /// reads it (dot segments, `%2e` and backslashes resolved; Hermes L-2813), with no phone number
-/// and no link inside it, and at most [`LINK_MAX`] characters.
+/// and no link inside it, read through `core`'s `unify_text` so other scripts' digits and dashes
+/// count too (D-7425, Hermes L-2817), and at most [`LINK_MAX`] characters.
 #[must_use]
 pub fn on_site(site: ReviewSite, url: &str) -> bool {
     let Some(after) = url.strip_prefix("https://") else {
@@ -322,7 +327,7 @@ pub fn on_site(site: ReviewSite, url: &str) -> bool {
     let clean = !host.contains(['@', ':', '\\']) && !url.chars().any(char::is_whitespace);
     let read = WebLink::read(url).filter(|r| r.is_plain_https() && r.host() == host);
     let resolved = read.is_some_and(|r| shaped(site, r.host(), r.rest()));
-    let inner = decoded(rest).to_ascii_lowercase();
+    let inner = unify_text(&decoded(rest)).to_ascii_lowercase();
     let nested = inner.contains("://") || inner.contains("http:") || inner.contains("https:");
     let fits = !nested && !holds_phone(&inner) && url.chars().count() <= LINK_MAX;
     clean && shaped(site, &host, rest) && resolved && fits
@@ -424,6 +429,8 @@ async fn checked(
         return Err(LinkRefusal::WrongSite(site));
     }
     let href = WebLink::read(url).map_or_else(|| url.to_owned(), |r| r.href().to_owned());
+    let number = href.strip_prefix(CID_LINK).and_then(profile_number);
+    let href = number.map_or(href.clone(), |number| format!("{CID_LINK}{number}"));
     if !opener.opens(site, &href).await {
         return Err(LinkRefusal::DoesNotOpen(site));
     }
@@ -503,16 +510,28 @@ pub async fn review_links(
 fn shaped(site: ReviewSite, host: &str, rest: &str) -> bool {
     site.shapes().iter().any(|(h, prefix)| {
         host == *h
-            && rest.starts_with(prefix)
-            && (!prefix.ends_with('/') || rest.len() > prefix.len())
+            && rest.strip_prefix(prefix).is_some_and(|more| match *prefix {
+                "/?cid=" => profile_number(more).is_some(),
+                p => !p.ends_with('/') || !more.is_empty(),
+            })
     })
+}
+
+/// The profile's number at the start of `more`, what follows `?cid=`; `None` unless it is digits
+/// up to the end, the next field or the fragment.
+fn profile_number(more: &str) -> Option<&str> {
+    let number = more.split(['&', '#']).next().unwrap_or_default();
+    (!number.is_empty() && number.bytes().all(|b| b.is_ascii_digit())).then_some(number)
 }
 
 #[cfg(test)]
 mod tests {
     use laftly_adapters::api::FetchError;
 
-    use super::{AboutUsRefusal, NameRefusal, ReviewSite, on_site, opened, screen_names};
+    use super::{
+        AboutUsRefusal, LinkOpener, LinkRefusal, NameRefusal, ReviewSite, check_links, on_site,
+        opened, screen_names,
+    };
 
     /// D-3037: the shapes Google and Yelp give out are accepted.
     #[test]
@@ -535,6 +554,73 @@ mod tests {
         ] {
             assert!(on_site(ReviewSite::Yelp, url), "{url}");
         }
+    }
+
+    /// Opens every link and keeps the last one asked for.
+    #[derive(Default)]
+    struct Opens(std::sync::Mutex<String>);
+
+    impl LinkOpener for Opens {
+        async fn opens(&self, _: ReviewSite, url: &str) -> bool {
+            url.clone_into(&mut self.0.lock().expect("lock"));
+            true
+        }
+    }
+
+    /// BIZ-052, D-3037, D-7645 (Hermes L-2806): a `?cid=` link needs the profile's number, and only
+    /// the number is opened and saved, so a search or anything else beside it never is; what was
+    /// typed is still screened for a phone number and a second link.
+    #[tokio::test]
+    async fn td_biz_32_a_cid_link_is_saved_as_its_number_alone() {
+        let base = "https://maps.google.com/?cid=";
+        let bare = format!("{base}12345678901234567890");
+        for tail in [
+            "",
+            "#about",
+            "&authuser=0&entry=ttu",
+            "&hl=en",
+            "&q=sample+plumbers",
+            "&cid=99",
+        ] {
+            let opener = Opens::default();
+            let typed = format!("{bare}{tail}");
+            let links = check_links(&opener, Some(&typed), None).await;
+            let links = links.expect("a profile");
+            assert_eq!(links.google(), Some(bare.as_str()), "{tail}");
+            assert_eq!(*opener.0.lock().expect("lock"), bare, "{tail}");
+        }
+        for tail in [
+            "",
+            "#12345678901234567890",
+            "&q=sample+plumbers",
+            "sample",
+            "12345678901234567890x",
+            "12345678901234567890&q=928-555-0142",
+            "12345678901234567890&u=https://example.test",
+        ] {
+            let typed = format!("{base}{tail}");
+            let refused = check_links(&Opens::default(), Some(&typed), None).await;
+            let wrong = LinkRefusal::WrongSite(ReviewSite::Google);
+            assert_eq!(refused.err(), Some(wrong), "{tail}");
+        }
+    }
+
+    /// Class guard (PICK-041, D-3037, D-7425; Hermes L-2817): a phone number or a second link in
+    /// any script's digits, dashes or signs is refused, escaped or as typed.
+    #[test]
+    fn td_biz_32_a_disguised_phone_or_link_is_refused() {
+        let escaped =
+            |text: &str| -> String { text.bytes().map(|b| format!("%{b:02X}")).collect() };
+        for plain in ["928-555-0142", "(928) 555.0142", "http://example.test"] {
+            for text in laftly_core::api::text_disguises(plain) {
+                let url = format!("https://www.yelp.com/biz/example?n={}", escaped(&text));
+                assert!(!on_site(ReviewSite::Yelp, &url), "{text:?}");
+            }
+        }
+        let typed = "https://www.yelp.com/biz/example?n=９２８–５５５–０１４２";
+        assert!(!on_site(ReviewSite::Yelp, typed));
+        let named = "https://www.yelp.com/biz/caf%C3%A9-ejemplo-lake-havasu-city";
+        assert!(on_site(ReviewSite::Yelp, named), "a name in any script");
     }
 
     /// D-3037: any other page on Google's or Yelp's domains is refused.

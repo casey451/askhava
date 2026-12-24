@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT b.id AS \"id!\" FROM unnest($1::uuid[]) AS b (id) CROSS JOIN LATERAL (\n             SELECT status, checked_at FROM licensing.license_check WHERE business_id = b.id\n             ORDER BY checked_at DESC, id DESC LIMIT 1) c\n           WHERE c.status = 'active' AND c.checked_at <= $2 ORDER BY b.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "da1f9bb7a4e0df850866c6fbc70d214fafeec46fc1bb0f4ac8578ebbcd1998b9"
+}

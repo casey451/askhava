@@ -36,6 +36,7 @@ use std::ops::RangeInclusive;
 use jiff::civil::Date;
 use jiff::tz::{TimeZone, offset};
 use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::LicenseSource;
 use laftly_core::api::{Claimed, HandlerError, NewTask, SettingsError, due_or_running, enqueue};
 use serde_json::{Value, json};
@@ -402,6 +403,36 @@ pub async fn roc_standing(
         checked_at,
         failing_since: start.filter(|s| checked_at <= *s),
     }))
+}
+
+/// LIC-008, D-4310 (Hermes L-2799): of the businesses `among`, by ID, those whose latest ROC check
+/// ([`roc_standing`]'s row) is Active and not after the ROC list's failure start; none while the
+/// list is not failing at `now` or was never recorded.
+///
+/// # Errors
+///
+/// [`ImportError::Database`].
+pub async fn unknown_since(
+    conn: &mut PgConnection,
+    among: &[Uuid],
+    (now, run_hour): (Timestamp, i8),
+) -> Result<Vec<Uuid>, ImportError> {
+    let start = recorded_failure_start(conn, DailyList::Roc, run_hour).await;
+    let start = start.map_err(|_| ImportError::Database)?;
+    let Some(start) = start.filter(|s| now >= *s) else {
+        return Ok(Vec::new());
+    };
+    sqlx::query_scalar!(
+        r#"SELECT b.id AS "id!" FROM unnest($1::uuid[]) AS b (id) CROSS JOIN LATERAL (
+             SELECT status, checked_at FROM licensing.license_check WHERE business_id = b.id
+             ORDER BY checked_at DESC, id DESC LIMIT 1) c
+           WHERE c.status = 'active' AND c.checked_at <= $2 ORDER BY b.id"#,
+        among,
+        start.to_sqlx() as _,
+    )
+    .fetch_all(conn)
+    .await
+    .map_err(|_| ImportError::Database)
 }
 
 /// LIC-008, CARD-015, D-4310: the daily check of a business the list run skips because it is

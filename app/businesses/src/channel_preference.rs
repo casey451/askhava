@@ -8,6 +8,8 @@
 //! listed here is only a candidate: the sender checks [`crate::api::may_text`] for it at send
 //! time (D-1715, D-1760).
 
+use std::collections::BTreeMap;
+
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use sqlx::PgConnection;
@@ -151,16 +153,16 @@ pub async fn notice_recipients(
     } else {
         Vec::new()
     };
+    let mut linked: BTreeMap<Uuid, Vec<Uuid>> = BTreeMap::new();
+    for p in phones {
+        linked.entry(p.linked_by).or_default().push(p.id);
+    }
     let people = members(conn, business).await?;
     Ok(people
         .into_iter()
         .filter(|m| m.owner || m.roles.fits(purpose))
         .map(|m| {
-            let mine: Vec<Uuid> = phones
-                .iter()
-                .filter(|p| p.linked_by == m.id)
-                .map(|p| p.id)
-                .collect();
+            let mine = linked.remove(&m.id).unwrap_or_default();
             NoticeRecipient {
                 mailbox: m.mailbox,
                 email: channel != NoticeChannel::Text || mine.is_empty(),

@@ -435,7 +435,7 @@ pub fn welcome_lines() -> Vec<String> {
         format!("Welcome to {name}. Your business is active and can now get job cards."),
         format!("Our emails come from {FROM}. Add it to your contacts so job cards reach your inbox."),
         "If we land in spam or junk: in Gmail, tap Not spam, add us to contacts, make a filter for our address with \"Never send it to Spam\" and move us to Primary. In Outlook, tap Not junk, then add us to Safe senders. In Yahoo, tap Not spam. In iPhone Mail, add us to VIP. In any other email app, add us to your contacts.".to_owned(),
-        format!("Save the attached contact card, \"{name} homeowner calls\". Calls from these numbers are homeowners who chose your quote, calling on a {name} masked number. {name} never calls you."),
+        format!("Save the contact card linked at the end of this email, \"{name} homeowner calls\". Calls from these numbers are homeowners who chose your quote, calling on a {name} masked number. {name} never calls you."),
         format!("To change how you get notices, sign in at {}b.", site()),
         "If you choose texts, text STOP from a phone to stop texts to that phone.".to_owned(),
         format!("{name} emails come only from addresses ending in {domain}, never ask for your card or a code, and every button goes to {domain}."),
@@ -449,8 +449,7 @@ pub const CONTACT_CARD_PATH: &str = "b/contact-card.vcf";
 
 /// BIZ-046, CON-020, TD-BIZ-22, D-344, D-491: the welcome email's offer of the "<brand> homeowner
 /// calls" card, a link to the portal's card download, which always holds the current masked pool
-/// numbers. Line 3's "Save the attached contact card" wording is pinned by
-/// `tests/integration/tests/business_consent.rs` (T082's) and stays until that test moves (D-2411).
+/// numbers. It stays the last line: line 3 points to "the end of this email" (D-7645).
 #[must_use]
 pub fn welcome_card_line() -> String {
     let name = brand().display_name();

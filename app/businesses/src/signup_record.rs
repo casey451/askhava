@@ -11,7 +11,7 @@
 //! masked contact. Nothing from the record is stored or logged (LIC-010, PRIV-016, D-1699).
 
 use laftly_adapters::api::LicenseRecords;
-use laftly_catalog::api::category;
+use laftly_catalog::api::any_license_kind;
 use laftly_licensing::api::{
     OwnRecord, RecordList, RecordRead, bound_roc_number, city_match_number, names_agree,
     read_own_record, read_own_record_pooled,
@@ -207,13 +207,7 @@ async fn is_roc_business(
     conn: &mut PgConnection,
     trades: &[String],
 ) -> Result<bool, BusinessesError> {
-    for code in trades {
-        let kind = category(conn, code).await.map_err(db)?;
-        if kind.is_some_and(|c| ROC_KINDS.contains(&c.license_kind.as_str())) {
-            return Ok(true);
-        }
-    }
-    Ok(false)
+    any_license_kind(conn, trades, &ROC_KINDS).await.map_err(db)
 }
 
 /// LIC-011, LIC-048: the city number the stored names and entered number match, if any.

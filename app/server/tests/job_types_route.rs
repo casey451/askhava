@@ -18,7 +18,7 @@ use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use laftly_businesses::api::{
-    Acting, Capability, CapabilityAnswers, Checks, Event, JobTypeChoice, LargestJob, Roles,
+    Acting, Capability, CapabilityAnswers, Checks, Event, JobTypeChoice, Known, LargestJob, Roles,
     add_member, add_owner, apply, apply_lists, business, checklist_offer, create, job_types,
     pre_ticked, save_capability,
 };
@@ -176,7 +176,6 @@ async fn owner(pool: &PgPool, ticked: Vec<JobTypeChoice>) -> (Acting, CookieJar)
     let id = create(&mut db, false, now).await.expect("business");
     let member = add_owner(&mut db, id, mailbox, now).await.expect("owner");
     check_license(&mut db, id, NUMBER).await.expect("checked");
-    let offer = checklist_offer(map(), &catalog(), &["R-11", "R-37"]);
     let answers = CapabilityAnswers {
         ticked,
         towns: vec!["lake_havasu_city".to_owned()],
@@ -187,7 +186,7 @@ async fn owner(pool: &PgPool, ticked: Vec<JobTypeChoice>) -> (Acting, CookieJar)
         after_hours: false,
     };
     let by = (Actor::System, now);
-    save_capability(&mut db, id, &offer, &answers, by)
+    save_capability(&mut db, id, Known::default(), &answers, by)
         .await
         .expect("saved");
     let ok = Checks {

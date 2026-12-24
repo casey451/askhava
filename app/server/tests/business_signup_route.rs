@@ -36,7 +36,7 @@ use axum::body::{Body, to_bytes};
 use axum::http::{HeaderMap, Request, StatusCode, header};
 use jiff::Timestamp;
 use jiff::civil::date;
-use laftly_catalog::api::{load, parse};
+use laftly_catalog::api::{load, parse, set_category_enabled};
 use laftly_core::api::{Clock, IdSecret, MIGRATOR, Settings, SystemClock, TestControl};
 use laftly_licensing::api::{
     Agency, HolderInputs, PestRecordCategory, RECORD_HEADER, bound_roc_number, holder_for,
@@ -1041,9 +1041,9 @@ async fn status_of(pool: &PgPool, id: Uuid) -> &'static str {
     found.status.code()
 }
 
-/// Wait for both requests to reach their write after reading no area. Read live lock rows
+/// Wait for `n` requests to reach their write behind the lock `conn` holds. Read live lock rows
 /// on the holding connection so the test needs only three connections and no timing guess.
-async fn wait_for_area_writers(conn: &mut PgConnection) {
+async fn wait_for_waiters(conn: &mut PgConnection, n: i64) {
     tokio::time::timeout(std::time::Duration::from_secs(10), async {
         loop {
             // The second writer can queue behind the first writer's tuple lock.
@@ -1058,14 +1058,14 @@ async fn wait_for_area_writers(conn: &mut PgConnection) {
             .fetch_one(&mut *conn)
             .await
             .expect("waiting requests");
-            if waiting == 2 {
+            if waiting == n {
                 return;
             }
             tokio::time::sleep(std::time::Duration::from_millis(10)).await;
         }
     })
     .await
-    .expect("both area posts reached the locked business");
+    .expect("the posts reached the locked business");
 }
 
 /// BIZ-058, PRIV-028: one area, one audit pair and one first email across overlapping posts.
@@ -1088,7 +1088,7 @@ async fn overlapping_signup_areas_accept_one_selection(pool: PgPool) {
         press(&app, at, SERVICE_AREA_ROUTE, &AREA),
         press(&app, at, SERVICE_AREA_ROUTE, &other),
         async {
-            wait_for_area_writers(&mut hold).await;
+            wait_for_waiters(&mut hold, 2).await;
             hold.commit().await.expect("release business");
         }
     );
@@ -1811,11 +1811,43 @@ async fn malformed_largest_job_keeps_the_amount_and_saves_nothing(pool: PgPool) 
     }
 }
 
+/// TD-BIZ-49 (BIZ-049, LIC-002; Hermes L-2716, review): a trade switched off while the save waits
+/// is refused, and the form drawn again no longer offers it, so the next press can save.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn a_refused_capability_save_shows_the_checklist_as_it_is_now(pool: PgPool) {
+    store_lists(&pool).await;
+    let (records, verify, mail) = (Records::new(), FakeVerify::default(), FakeMail::default());
+    let app = app_mailing(&pool, &records, &verify, &mail);
+    let (id, _, link) = activated(&pool, &app, &mail).await;
+    let session = signed_in(&pool, &link).await;
+    let mut hold = pool.begin().await.expect("holder");
+    let held = laftly_businesses::api::lock_business_not_left(&mut hold, id).await;
+    assert_eq!(held, Ok(true));
+    let fields = answered(&session, &[]);
+    let save = format!("{CAPABILITY_ROUTE}?step=save");
+    let owner = laftly_ops::api::Actor::Owner(Uuid::from_u128(17));
+    let ((status, _, _, html), ()) = tokio::join!(
+        post_to(&app, (&save, &session), &fields, "same-origin"),
+        async {
+            wait_for_waiters(&mut hold, 1).await;
+            let off = set_category_enabled(&mut hold, "plumbing_repair", false, owner).await;
+            assert_eq!(off, Ok(true));
+            hold.commit().await.expect("switched off");
+        }
+    );
+    assert_eq!(status, StatusCode::OK);
+    assert!(html.contains("Pick the jobs we send you"));
+    assert!(
+        !html.contains("value=\"plumbing_repair:"),
+        "not offered again"
+    );
+    assert_eq!(saved_step(&pool, id).await, None);
+}
+
 /// LIC-002, BIZ-021, L-1403: a stale checkbox cannot mint a mailbox. A trade the
 /// owner enables despite its file default can join the waitlist without a license.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn signup_uses_current_category_switches(pool: PgPool) {
-    use laftly_catalog::api::set_category_enabled;
     use laftly_ops::api::Actor;
 
     store_lists(&pool).await;
@@ -1866,4 +1898,34 @@ mod clear_hour;
 async fn clear_hour_lists(pool: &PgPool) {
     clear_hour::clear_of_the_hour().await;
     store_lists(pool).await;
+}
+
+/// BIZ-001, FEE-036, R11 (Hermes L-3317): a sign-up whose Stripe customer could not be made is
+/// still stored and shows its next screen, with one warning that names no value; the Confirm press
+/// makes the customer.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn a_failed_stripe_customer_is_logged_once_and_the_sign_up_goes_on(pool: PgPool) {
+    store_lists(&pool).await;
+    let records = Records::new();
+    let app = app_reading(&pool, Some(&records));
+    let b = browser(&app).await;
+    // Other tests reach the same warning on threads that listen to nothing, which would turn it off
+    // for the whole program; a listener for every thread keeps it on (D-1850).
+    let _ = tracing::subscriber::set_global_default(Events::default());
+    let events = Events::default();
+    let guard = tracing::subscriber::set_default(events.clone());
+    let (status, cookies, _, html) = post(&app, &b, &typed(&b, &[], &[]), "same-origin").await;
+    drop(guard);
+    assert_eq!(status, StatusCode::OK);
+    assert!(html.contains("(•••) •••-0142"), "the next screen");
+    let business = signed_up(&cookies).expect("stored");
+    let logged = events.0.lock().expect("events").clone();
+    let warned: Vec<&String> = logged
+        .iter()
+        .filter(|l| l.contains("Stripe customer"))
+        .collect();
+    assert_eq!(warned.len(), 1, "{logged:?}");
+    for value in [&business.to_string(), "owner@example.test", "ROC100001"] {
+        assert!(!warned[0].contains(value));
+    }
 }
