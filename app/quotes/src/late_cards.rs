@@ -8,10 +8,9 @@
 //! business ticked and whose card it does not hold, and for each, in one transaction, locks the
 //! job's row (`jobs::api::lock_for_quote_change`), goes on only while the job `takes_late_cards`
 //! (Open or No quotes yet), builds the pool from the stored card and the job's town as the card
-//! sender does (`card_pool_at` at its `now`), keeps in it only the job's card holders and the business itself (so
-//! only that business can get a new card, and overflow still reads the holders), records the cards
-//! through [`send_late_cards_in_reach`] (sent now, so each card's 24 hours start now) and queues
-//! its notice: `queue_card_notice`, or
+//! sender does, of the business itself alone (`late_pool_at`, L-3063), reads the job's card holders
+//! apart from the pool, so a paused one still keeps overflow off (D-1018, L-3073), records the card (sent now, so its 24 hours start
+//! now) and queues its notice: `queue_card_notice`, or
 //! `queue_emergency_card` for an emergency job's card. A rerun records nothing new and the notices
 //! are deduplicated per job and business, so nothing goes twice (JOB-006).
 //!
@@ -33,16 +32,16 @@ use laftly_businesses::api::{
 };
 use laftly_catalog::api::service_area_towns;
 use laftly_core::api::{Claimed, HandlerError};
-use laftly_jobs::api::{job_number, lock_for_quote_change};
+use laftly_jobs::api::{current, job_number, lock_for_quote_change};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
 
 use crate::card_notices::{CardNotice, queue_card_notice};
-use crate::card_pool::{CardPool, card_pool_at};
+use crate::card_pool::{CardPool, holder_cards, late_pool_at};
 use crate::emergency_card_notice::queue_emergency_card;
 use crate::job_text::{StoredCard, description, sent_card};
 use crate::models::{self, CardLines, Pool, QuotesError, Recipient};
-use crate::service::send_late_cards_in_reach;
+use crate::rules::match_job_covered;
 
 /// Business texting is off until a business number exists (D-492), as in the card sender.
 const BUSINESS_TEXTING_ON: bool = false;
@@ -95,7 +94,10 @@ pub async fn late_cards(
     let categories: Vec<String> = categories.into_iter().collect();
     let mut got = Vec::new();
     for job in uncarded_jobs(db, id, &categories).await? {
-        if !job_late_cards(db, (job, id), now).await?.is_empty() {
+        if !job_late_cards(db, (job, id), found.overflow_on, now)
+            .await?
+            .is_empty()
+        {
             got.push(job);
         }
     }
@@ -133,18 +135,36 @@ async fn uncarded_jobs(
 }
 
 /// CARD-018, CARD-024, D-1021, D-5077: business `id`'s late card of `job` and its notice in one
-/// transaction, under the job's row lock; nothing unless the job `takes_late_cards`. The pool keeps
-/// only the job's card holders and `id`, so no other business gets a card.
+/// transaction, under the job's row lock; nothing unless the job `takes_late_cards` and `id`, read
+/// again here, still has no largest-job limit (L-3062). The pool holds only `id`, so no other
+/// business gets a card. The card holders matter only to overflow (D-1018); when `overflow` says
+/// `id` has it on, they are read before the lock, which then waits on `id`'s own reads and on any
+/// holder new since (L-3063).
 async fn job_late_cards(
     db: &mut PgConnection,
     (job, id): (Uuid, Uuid),
+    overflow: bool,
     now: Timestamp,
 ) -> Result<Vec<Recipient>, QuotesError> {
+    let status = current(db, job).await.map_err(|_| QuotesError::Job)?.status;
+    if !status.takes_late_cards() {
+        return Ok(Vec::new());
+    }
+    let mut read = Vec::new();
+    let mut covering = Vec::new();
+    if overflow {
+        read = models::card_holders(db, job).await?;
+        covering = holder_cards(db, &read).await?;
+    }
     let mut tx = db.begin().await.map_err(|_| QuotesError::Database)?;
     let status = lock_for_quote_change(&mut tx, job)
         .await
         .map_err(|_| QuotesError::Job)?;
-    if !status.takes_late_cards() {
+    if !status.takes_late_cards() || limited(&mut tx, id).await? {
+        return Ok(Vec::new());
+    }
+    let holders = models::card_holders(&mut tx, job).await?;
+    if holders.contains(&id) {
         return Ok(Vec::new());
     }
     let Some(stored) = sent_card(&mut tx, job).await? else {
@@ -157,20 +177,17 @@ async fn job_late_cards(
         .await?
         .map(|d| d.text())
         .unwrap_or_default();
-    let pool = card_pool_at(&mut tx, ((&town, None), &stored.facts), text, None, now).await?;
-    let holders = models::card_holders(&mut tx, job).await?;
-    let kept: Vec<_> = pool
-        .businesses
-        .iter()
-        .filter(|p| p.card.id == id || holders.contains(&p.card.id))
-        .cloned()
-        .collect();
+    let pool = late_pool_at(&mut tx, (&town, &stored.facts), text, id, now).await?;
+    if pool.businesses.iter().any(|p| p.overflow_on) {
+        let unread: Vec<Uuid> = holders.into_iter().filter(|h| !read.contains(h)).collect();
+        covering.extend(holder_cards(&mut tx, &unread).await?);
+    }
     let chosen = Pool {
-        businesses: &kept,
+        businesses: &pool.businesses,
         pauses: &pool.pauses,
     };
-    let matched = (&pool.job, &chosen, &pool.reach);
-    let new = send_late_cards_in_reach(&mut tx, pool.map, job, matched, now).await?;
+    let new = match_job_covered(pool.map, &pool.job, &chosen, &covering, &pool.reach);
+    models::insert_cards(&mut tx, job, &new, now).await?;
     notices(&mut tx, &stored, &pool, &new, now).await?;
     tx.commit().await.map_err(|_| QuotesError::Database)?;
     Ok(new)

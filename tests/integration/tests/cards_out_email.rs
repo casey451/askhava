@@ -563,12 +563,17 @@ async fn td_txt_40_email_failure_rolls_back_cards_transaction(pool: PgPool) {
     assert_eq!(counts(&mut db, r.job).await, (1, 1));
     assert_email(&mut db, r, row, true).await;
 }
-/// The three routed quote update templates are unchanged; cards-out email is a direct queue path.
+/// The routed quote update templates, `quote_update_one` a wording of the second (D-7644); cards-out email is a direct queue path.
 #[test]
 fn td_txt_40_quote_update_templates_unchanged() {
     assert_eq!(
         laftly_messaging::api::UPDATE_TEMPLATES,
-        ["first_quote", "quote_update", "all_quotes_in"]
+        [
+            "first_quote",
+            "quote_update",
+            "quote_update_one",
+            "all_quotes_in"
+        ]
     );
 }
 

@@ -554,7 +554,7 @@ Through D-4081. Reader layer over the append-only `docs/decisions.md` (D-3856, D
 - D-887, D-888, D-889, D-890 (texting) HELP has away and Canadian-roaming variants, all sent as `help_reply`; no voice number yet; START gets no app text.
 - D-907 (texting) `consent_safety_call` is used only while the safety voice call setting is on; `who_is_this` is CON-027's line.
 - D-973 (texting) `safety_text.rs` renders the one INT-004 911 text (Spanish even with Spanish off, 5-minute limit); a docs test bars phone numbers, N11 codes but 911, and utility names in templates and any `safety_contacts` file.
-- D-1190 (texting) `quotes::api::notice` (pure): first quote gives `First`; an update only 3 hours (`UPDATE_GAP`) after the previous first-quote or update text's delivery, else `Held`; counts shown quotes only.
+- D-1190 (texting) `quotes::api::notice` (pure): first quote gives `First`; an update only 3 hours (`UPDATE_GAP`) after the previous first-quote or update text's delivery, else `Held`; new means a rise in confirmed quotes, withdrawn ones too (D-7644).
 - D-1191 (texting) The first-quote text carries no amount (TXT-016's fixed words); amounts are in LIST and on the card.
 - D-1192 (texting) Varying texts are whole template sentences joined by Rust (`quote_list` + lines + `quote_list_end`; `request_out` + held/today/slow parts), "Ask Hava:" (brand prefix) once; LIST line words are fixed Rust words in `quotes/notify.rs`.
 - D-1193 (texting) Times in homeowner texts read "8 a.m. Arizona time" plus each differing area-code zone's clock; zones come through `AreaCodes::zones_for`, never the phone; an unknown zone sends nothing.

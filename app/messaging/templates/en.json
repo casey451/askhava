@@ -257,6 +257,11 @@
     "segments": 2,
     "text": "{brand_short}: You now have {quoted} quotes for request {job}. {quoted} of {count} businesses have quoted so far. See them here: {link} Can't open links? Reply LIST."
   },
+  "quote_update_one": {
+    "audience": "homeowner",
+    "segments": 2,
+    "text": "{brand_short}: You now have 1 quote for request {job}. 1 of {count} businesses has quoted so far. See it here: {link} Can't open links? Reply LIST."
+  },
   "quote_list": {
     "audience": "homeowner",
     "segments": 1,

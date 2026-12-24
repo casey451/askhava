@@ -16,9 +16,9 @@ use laftly_licensing::api::LicenseKind;
 use laftly_messaging::api::Language;
 use laftly_ops::api::Actor;
 use laftly_quotes::api::{
-    CardsOut, Counts, DayPart, Format, Notice, Period, Price, QuoteForm, QuoteRules, Reader,
-    SLOW_AT_MOST, Sent, Submitted, arizona_time, cards_out_text, first_quote_text, list_texts,
-    notice, notice_for, parse_quote, submit_quote, update_text, which_job_text,
+    CardsOut, Counts, DayPart, Format, Notice, Period, Price, QuoteForm, QuoteRules, QuotesIn,
+    Reader, SLOW_AT_MOST, Sent, Submitted, arizona_time, cards_out_text, first_quote_text,
+    list_texts, notice, notice_for, parse_quote, submit_quote, update_text, which_job_text,
 };
 use sqlx::types::Uuid;
 
@@ -115,7 +115,7 @@ async fn td_txt_06_first_quote_then_updates_at_most_every_three_hours(mut db: Db
     quote(&mut db, job, (2, 1), Price::Firm(21_000)).await;
     let first = Sent {
         at: at("03T10:00:00"),
-        quoted: 1,
+        confirmed: 1,
     };
     let early = at("03T12:59:59");
     let held = Notice::Held {
@@ -123,15 +123,77 @@ async fn td_txt_06_first_quote_then_updates_at_most_every_three_hours(mut db: Db
     };
     assert_eq!(notice_for(&mut db, job, Some(first), early).await, Ok(held));
     let on_time = at("03T13:00:00");
-    let due = Notice::Update { quoted: 2 };
+    let due = Notice::Update(QuotesIn {
+        shown: 2,
+        confirmed: 2,
+    });
     assert_eq!(
         notice_for(&mut db, job, Some(first), on_time).await,
         Ok(due)
     );
-    let told = Sent { quoted: 2, ..first };
+    let told = Sent {
+        confirmed: 2,
+        ..first
+    };
     let again = notice_for(&mut db, job, Some(told), at("03T23:00:00")).await;
     assert_eq!(again, Ok(Notice::Nothing));
-    assert_eq!(notice(0, None, now), Notice::Nothing);
+    assert_eq!(
+        notice(
+            QuotesIn {
+                shown: 0,
+                confirmed: 0
+            },
+            None,
+            now
+        ),
+        Notice::Nothing
+    );
+}
+
+/// TXT-017, D-7644, L-3032: an AI-read edit that waits for its confirm hides a quote but never
+/// lowers the count, so the next new quote is still told, and the edit's own confirm is not.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3032_an_edit_waiting_for_its_confirm_hides_no_new_quote(mut db: Db) {
+    let job = open_job(&mut db).await;
+    quote(&mut db, job, (1, 0), Price::Firm(19_000)).await;
+    quote(&mut db, job, (2, 1), Price::Firm(21_000)).await;
+    let told = Sent {
+        at: at("03T10:00:00"),
+        confirmed: 2,
+    };
+    let later = at("03T13:00:00");
+    confirm(&mut db, job, false).await;
+    let edited = notice_for(&mut db, job, Some(told), later).await;
+    assert_eq!(edited, Ok(Notice::Nothing));
+    quote(&mut db, job, (3, 2), Price::Firm(23_000)).await;
+    let in_now = |shown| {
+        Ok(Notice::Update(QuotesIn {
+            shown,
+            confirmed: 3,
+        }))
+    };
+    let new = notice_for(&mut db, job, Some(told), later).await;
+    assert_eq!(new, in_now(2));
+    confirm(&mut db, job, true).await;
+    let again = notice_for(&mut db, job, Some(told), later).await;
+    assert_eq!(again, in_now(3));
+    let told = Sent {
+        confirmed: 3,
+        ..told
+    };
+    let nothing = notice_for(&mut db, job, Some(told), later).await;
+    assert_eq!(nothing, Ok(Notice::Nothing));
+}
+
+/// Sets business 1's quote on `job` confirmed or waiting for its confirm.
+async fn confirm(db: &mut Db, job: Uuid, confirmed: bool) {
+    sqlx::query("UPDATE quotes.quote SET confirmed = $3 WHERE job_id = $1 AND business_id = $2")
+        .bind(job)
+        .bind(business(1))
+        .bind(confirmed)
+        .execute(&mut **db)
+        .await
+        .expect("confirmed");
 }
 
 /// TD-TXT-11, TD-TXT-14 (TXT-016, TXT-017, TXT-031): the first-quote and update texts hold their

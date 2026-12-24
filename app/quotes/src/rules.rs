@@ -108,6 +108,24 @@ pub fn match_job_held_in_reach(
     held: &[Uuid],
     reach: &Reach,
 ) -> Vec<Recipient> {
+    let holders: Vec<CardBusiness> = pool
+        .businesses
+        .iter()
+        .filter(|p| held.contains(&p.card.id))
+        .map(|p| p.card.clone())
+        .collect();
+    match_job_covered(map, job, pool, &holders, reach)
+}
+
+/// CARD-004, D-1018: [`match_job_held_in_reach`] with the job's card holders given apart from the
+/// pool, so a holder the pool leaves out (paused, say) still keeps overflow off (L-3073).
+pub(crate) fn match_job_covered(
+    map: &ClassMap,
+    job: &CardJob,
+    pool: &Pool<'_>,
+    holders: &[CardBusiness],
+    reach: &Reach,
+) -> Vec<Recipient> {
     let under = |overflow: bool| {
         pool.businesses
             .iter()
@@ -122,9 +140,8 @@ pub fn match_job_held_in_reach(
     };
     let checklist = under(false);
     let covered_by_holder = || {
-        pool.businesses
-            .iter()
-            .any(|p| held.contains(&p.card.id) && checklist_covers(map, job, &p.card, reach))
+        let mut holders = holders.iter();
+        holders.any(|card| checklist_covers(map, job, card, reach))
     };
     if checklist.is_empty() && !covered_by_holder() {
         under(true)
