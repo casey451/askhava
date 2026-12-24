@@ -2494,3 +2494,6 @@ Twelve lines, three jobs. The pain (call around, explain it over and over, wait)
 
 ## 49. Round 37: the rest never call (Dec 23)
 Owner's point: other quote sites get you called by everyone, even after you have picked. New film line after the number line, "Pick one, and the rest never call.", and the same reason on the calls screen. "One place to ask" moves to the lights scene; only the timbers stay silent.
+
+## 50. Round 38: the music turns (Dec 23)
+Opening score kept. At "Tell Laftly once" a second score in C major takes over (house/film/score2.mp3, 13 credits): drums with the shop lights, the full melody with the arrival, last chord with the name, rung on by tail.py. One fixed loudness gain, so the happy half stays about 6 dB above the opening. Owner asked for "And it's free for homeowners!" (the one exclamation mark; the AI-smell scan flags it, kept).

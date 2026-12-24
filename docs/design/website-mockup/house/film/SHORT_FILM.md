@@ -70,3 +70,4 @@ Captions, fourth version (2:29 pm, from the owner's own idea): no words while th
 - Dec 23, round 33: 53.45 s. Two explaining lines added over the town (f06s, slowed) and the porch (f07h, held 1 s).
 - Dec 23, round 36: the full script, twelve lines; the lights scene and the timbers stay silent on purpose.
 - Dec 23, round 37: thirteen lines. "Pick one, and the rest never call." added; only the timbers stay silent.
+- Dec 23, round 38: a second score (score2.mp3, run tail.py first) takes over at "Tell Laftly once".

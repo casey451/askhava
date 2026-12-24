@@ -1,5 +1,5 @@
 """Cut the Laftly film. python3 edit.py  -> film/Laftly film.mp4 (with sound)"""
-import subprocess,os,json
+import subprocess,os,json,re
 from PIL import Image,ImageDraw,ImageFont,ImageFilter
 os.chdir('/tmp/claude-0/s/471770139541/scratchpad/runway'); os.makedirs('film/cut',exist_ok=True)
 W,H=1920,1080; FT='../fonts/dm.ttf'; FPS=24
@@ -42,4 +42,17 @@ for k,s in enumerate(SHOTS):
 open('film/cut/list.txt','w').write(''.join(f"file '{os.path.basename(p)}'\n" for p in parts))
 run(['-f','concat','-safe','0','-i','film/cut/list.txt','-c','copy','film/cut/all.mov'])
 T=sum(s['len'] for s in SHOTS); print('length',T)
-run(['-i','film/cut/all.mov','-i','film/score.mp3','-filter_complex',f"[1:a]atempo=0.925,aresample=48000,volume=0.55,apad,atrim=0:{T},afade=out:st={T-2}:d=2[m];[0:a][m]amix=inputs=2:normalize=0,alimiter=limit=0.89,loudnorm=I=-16:TP=-1.5:LRA=11[a]",'-map','0:v','-map','[a]','-c:v','libx264','-crf','17','-preset','slow','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-ar','48000','-movflags','+faststart','film/Laftly film.mp4'])
+# Music: the first score (C minor) carries the trouble; from "Tell Laftly once" a second one (C major) carries the help.
+# Second score, 109 BPM, bars of 2.2018 s on 2.191+k*bar: drums at 8.80, melody at 17.60, last chord at 35.21. It starts on
+# the bar at 6.59 so the drums meet the shop lights and the melody meets the arrival; bars G,F are played twice so the
+# last chord meets the name.
+TURN=15.66; b=lambda k:2.191+k*240/109-.012
+af=(f"[1:a]atempo=0.925,aresample=48000,volume=0.55,atrim=0:{TURN+.5},afade=out:st={TURN-1.3}:d=1.6[m1];"
+ f"[2:a]aresample=48000,asplit[a][b];[a]atrim={b(2)}:{b(11)+.03},asetpts=PTS-STARTPTS,afade=in:d=0.05[a1];[b]atrim={b(9)-.03}:43,asetpts=PTS-STARTPTS[b1];"
+ f"[a1][b1]acrossfade=d=0.06:c1=qsin:c2=qsin,volume='0.575*if(gt(t,{b(15)-b(2)+2*240/109-.02}),1.7,1)':eval=frame,adelay={int(TURN*1000)}:all=1[m2];"
+ f"[0:a][m1][m2]amix=inputs=3:normalize=0:duration=first,afade=out:st={T-1.2}:d=1.2")
+MUS=['-i','film/cut/all.mov','-i','film/score.mp3','-i','film/score2t.wav']
+r=subprocess.run(['ffmpeg','-hide_banner','-nostats',*MUS,'-filter_complex',af+',ebur128[a]','-map','[a]','-f','null','-'],capture_output=True,text=True).stderr
+I=float(re.findall(r'I:\s+(-?[\d.]+) LUFS',r)[-1]); print('loudness before',I)
+# one fixed gain, so the quiet start stays quieter than the happy half
+run([*MUS,'-filter_complex',af+f',volume={-16-I}dB,alimiter=limit=0.84:level=false[a]','-map','0:v','-map','[a]','-c:v','libx264','-crf','17','-preset','slow','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-ar','48000','-movflags','+faststart','film/Laftly film.mp4'])
