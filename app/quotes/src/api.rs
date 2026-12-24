@@ -106,7 +106,7 @@ pub use crate::job_page::{JobPage, PageParts, job_page, job_trade};
 pub use crate::job_text::{
     CardFacts, JobDescription, KeptCard, MAX_DESCRIPTION_TEXTS, StoredCard, card_digest,
     description, forget_requests, keep_card, keep_description, mark_card_sent, purge_job_text,
-    run_text_purge, sent_card, stored_card, unsent_cards, whole_description,
+    run_text_purge, sent_card, stored_card, unsent_cards, whole_descriptions,
 };
 pub use crate::late_cards::{late_cards, run_became_eligible};
 pub use crate::models::shown_numbers;
@@ -132,9 +132,11 @@ pub use crate::photos::{
 pub use crate::quote_card::{
     CardSource, POLICY_SUMMARY_SENTENCE, Parts, Permit, QuoteCard, QuoteFacts, ShownCard, Spanish,
     Summary, SummarySetting, SwitchRefused, TripFee, check_summary, format_definition, quote_card,
-    review_lines, shown_card, switch_on,
+    review_lines, shown_card, shown_cards, switch_on,
 };
-pub use crate::quote_facts::{last_facts, stored_facts, submit_quote_with_facts, trip_code};
+pub use crate::quote_facts::{
+    last_facts, stored_facts, stored_facts_of, submit_quote_with_facts, trip_code,
+};
 pub use crate::quote_rules::quote_rules;
 pub use crate::scorecard_inputs::{
     NOTE_RETURNED_ACTION, RequestQuotes, TradeJobs, active_businesses, diagnostic_quotes,

@@ -6,8 +6,8 @@
 //! (confirm-on-site ticked or the diagnostic-visit format; a withdrawn quote counts in neither
 //! list, D-3155), both from `quotes::api::intake_report_ids`, grouped by the job's category and
 //! question set (the latest `jobs.job_facts` row through `jobs::api::report_facts`, the name
-//! through `catalog::api::category`, the set's version recorded at intake), and
-//! the latest stored golden-set run (T156, `intake::api::golden_results`) against the target the
+//! through `catalog::api::category_names`, the set's version recorded at intake), and
+//! the latest stored golden-set run (T156, `intake::api::latest_golden_result`) against the target the
 //! serving route passes in (`Settings::golden_target_percent`, default 90, D-493). IDs and counts
 //! only; no name, contact or note is read. A GET: reads only, writes nothing. The month comes as a
 //! `?month=YYYY-MM` query value on the fixed [`OWNER_INTAKE_REPORT_ROUTE`] (D-3890).
@@ -17,9 +17,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use askama::Template;
 use jiff::Timestamp;
 use jiff::civil::Date;
-use laftly_catalog::api::category;
+use laftly_catalog::api::category_names;
 use laftly_core::api::arizona;
-use laftly_intake::api::{GoldenResultRow, golden_results};
+use laftly_intake::api::{GoldenResultRow, latest_golden_result};
 use laftly_jobs::api::{ReportFacts, report_facts};
 use laftly_quotes::api::intake_report_ids;
 use sqlx::PgConnection;
@@ -69,15 +69,15 @@ fn window(first: Date) -> Result<(Timestamp, Timestamp), OwnerToolError> {
     Ok((start(first).map_err(db)?, start(next).map_err(db)?))
 }
 
-/// The latest run of `runs` (newest first) worded against `target` percent (OPS-040, D-493).
-fn golden(runs: &[GoldenResultRow], target: u32) -> Option<Golden> {
-    runs.first().map(|r| Golden {
+/// The latest run `r` worded against `target` percent (OPS-040, D-493).
+fn golden(r: &GoldenResultRow, target: u32) -> Golden {
+    Golden {
         share: r.share_percent(),
         right: r.rows_right,
         total: r.rows_total,
         ran_on: r.ran_at.to_zoned(arizona()).date(),
         met: u32::try_from(r.share_percent()).is_ok_and(|s| s >= target),
-    })
+    }
 }
 
 /// OPS-040: category code and version, both unknown when a job has no facts.
@@ -111,10 +111,13 @@ async fn rows(
     conn: &mut PgConnection,
     groups: Groups,
 ) -> Result<Vec<(String, String, String, usize, usize)>, OwnerToolError> {
+    let codes: BTreeSet<&String> = groups.keys().filter_map(|(c, _)| c.as_ref()).collect();
+    let codes: Vec<String> = codes.into_iter().cloned().collect();
+    let names = category_names(conn, &codes).await.map_err(db)?;
     let mut out = Vec::new();
     for ((code, version), g) in groups {
         let name = match code {
-            Some(c) => category(conn, &c).await.map_err(db)?.map_or(c, |k| k.name),
+            Some(c) => names.get(&c).cloned().unwrap_or(c),
             None => "Not recorded".to_owned(),
         };
         let set = version.map_or_else(|| "Unknown".to_owned(), |v| format!("Version {v}"));
@@ -143,13 +146,13 @@ pub async fn intake_report_page(
     let all: Vec<Uuid> = ids.no_quote_jobs.iter().chain(&more).copied().collect();
     let facts = report_facts(conn, &all).await.map_err(db)?;
     let groups = group((&ids.no_quote_jobs, &more), &facts);
-    let runs = golden_results(conn).await.map_err(db)?;
+    let run = latest_golden_result(conn).await.map_err(db)?;
     ReportView {
         month: first.strftime("%B %Y").to_string(),
         month_value: first.strftime("%Y-%m").to_string(),
         route: OWNER_INTAKE_REPORT_ROUTE,
         rows: rows(conn, groups).await?,
-        golden: golden(&runs, target_percent),
+        golden: run.map(|r| golden(&r, target_percent)),
         target: target_percent,
     }
     .render()

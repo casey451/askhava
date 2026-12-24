@@ -189,7 +189,7 @@ pub use crate::settle::{
     ACCEPTED_QUOTE_KIND, AcceptedPick, LINE_RETRY_KIND, Settled, accepted_pick, calling_release,
     retry_line, settle, settle_at,
 };
-pub use crate::settled_pick::{SettledPick, settled_pick};
+pub use crate::settled_pick::{SettledPick, settled_pick, settled_picks};
 pub use crate::share_consent::{bind_share, share_ticked, tick_share};
 pub use crate::unreachable_refund::{
     AtNinetySix, DECISION_TEMPLATES, MISSED_CALL_TEMPLATE, REMINDER_EMAIL_TEMPLATE,

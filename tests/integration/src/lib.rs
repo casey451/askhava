@@ -116,3 +116,35 @@ pub async fn wait_for_lock_waiters(pool: &sqlx::PgPool, n: i64) -> bool {
     }
     false
 }
+
+/// A new pool of one connection on `pool`'s database: every statement a page makes runs on that
+/// connection, so [`executed`] counts them all, apart from every other test's (D-7660).
+///
+/// # Panics
+///
+/// When the database refuses the connection.
+pub async fn one_connection(pool: &sqlx::PgPool) -> sqlx::PgPool {
+    sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(10))
+        .connect_with(pool.connect_options().as_ref().clone())
+        .await
+        .expect("a pool of one connection")
+}
+
+/// How many times the connection of `one` ([`one_connection`]) has run a prepared statement whose
+/// text is `LIKE` `pattern`; `%` counts every one, this read's own earlier runs included.
+///
+/// # Panics
+///
+/// When the count cannot be read.
+pub async fn executed(one: &sqlx::PgPool, pattern: &str) -> i64 {
+    sqlx::query_scalar(
+        "SELECT COALESCE(sum(generic_plans + custom_plans), 0)::bigint \
+         FROM pg_prepared_statements WHERE statement LIKE $1",
+    )
+    .bind(pattern)
+    .fetch_one(one)
+    .await
+    .expect("statement count")
+}

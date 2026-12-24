@@ -34,7 +34,7 @@ use axum_extra::extract::cookie::CookieJar;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use laftly_businesses::api::rules::next;
-use laftly_businesses::api::{Event, Roles, business as business_record, members};
+use laftly_businesses::api::{Event, Roles, business as business_record, current_member};
 use laftly_core::api::brand;
 use laftly_picks::api::{HoldAsk, hold_allowed};
 use secrecy::SecretString;
@@ -292,13 +292,10 @@ async fn current_roles(
     member: Uuid,
     business: Uuid,
 ) -> Result<Option<(bool, Roles)>, ActionLinkError> {
-    let team = members(db, business)
+    let found = current_member(db, business, member)
         .await
         .map_err(|_| PortalsError::Database)?;
-    Ok(team
-        .into_iter()
-        .find(|m| m.id == member)
-        .map(|m| (m.owner, m.roles)))
+    Ok(found.map(|m| (m.owner, m.roles)))
 }
 
 /// SEC-025, BIZ-038, PICK-043: makes the link for `target`, working until `ends`, as

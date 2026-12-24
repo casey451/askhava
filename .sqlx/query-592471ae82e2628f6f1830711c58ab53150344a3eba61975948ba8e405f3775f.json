@@ -1,10 +1,21 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT job_id, words, safety FROM privacy.message_body WHERE inbox_id = $1",
+  "query": "SELECT inbox_id, job_id, words, safety FROM privacy.message_body WHERE inbox_id = ANY($1)",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
+        "name": "inbox_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "privacy.message_body",
+            "name": "inbox_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
         "name": "job_id",
         "type_info": "Uuid",
         "origin": {
@@ -15,7 +26,7 @@
         }
       },
       {
-        "ordinal": 1,
+        "ordinal": 2,
         "name": "words",
         "type_info": "Text",
         "origin": {
@@ -26,7 +37,7 @@
         }
       },
       {
-        "ordinal": 2,
+        "ordinal": 3,
         "name": "safety",
         "type_info": "Bool",
         "origin": {
@@ -39,14 +50,15 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "UuidArray"
       ]
     },
     "nullable": [
       false,
       false,
+      false,
       false
     ]
   },
-  "hash": "bd2bace2b30ce0cf4af64a65ce9ded82fc5dd6d58259951666bf7475366e896e"
+  "hash": "592471ae82e2628f6f1830711c58ab53150344a3eba61975948ba8e405f3775f"
 }

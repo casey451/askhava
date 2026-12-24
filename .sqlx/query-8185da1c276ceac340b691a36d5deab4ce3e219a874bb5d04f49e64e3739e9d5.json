@@ -1,10 +1,21 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT google_url, yelp_url FROM businesses.review_link WHERE business_id = $1",
+  "query": "SELECT business_id, google_url, yelp_url FROM businesses.review_link WHERE business_id = ANY($1)",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
+        "name": "business_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "businesses.review_link",
+            "name": "business_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
         "name": "google_url",
         "type_info": "Text",
         "origin": {
@@ -15,7 +26,7 @@
         }
       },
       {
-        "ordinal": 1,
+        "ordinal": 2,
         "name": "yelp_url",
         "type_info": "Text",
         "origin": {
@@ -28,13 +39,14 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "UuidArray"
       ]
     },
     "nullable": [
+      false,
       true,
       true
     ]
   },
-  "hash": "ac3ed8edddc74336f95d3f3fa0749202dde58ccd069689a96d9b9a8e603fc2a3"
+  "hash": "8185da1c276ceac340b691a36d5deab4ce3e219a874bb5d04f49e64e3739e9d5"
 }

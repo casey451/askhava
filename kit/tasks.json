@@ -30547,7 +30547,7 @@
    "cites": [
     "app/server/src/business_signup.rs:1313",
     "app/licensing/src/holder.rs:120",
-    "app/licensing/src/card_facts.rs:136",
+    "app/licensing/src/card_facts.rs:183",
     "app/server/tests/business_signup_route.rs:673"
    ],
    "budget": {
@@ -65131,9 +65131,9 @@
     "app/server/src/business_signup.rs:709",
     "app/server/src/business_signup.rs:784",
     "app/server/src/business_signup.rs:1284",
-    "app/businesses/src/links.rs:444",
-    "app/businesses/src/links.rs:459",
-    "app/portals/src/business_portal.rs:352",
+    "app/businesses/src/links.rs:467",
+    "app/businesses/src/links.rs:482",
+    "app/portals/src/business_portal.rs:353",
     "app/core/src/test_control.rs:32",
     "app/portals/src/business_signup.rs:419"
    ],
@@ -66249,12 +66249,12 @@
     "app/privacy/src/scrub_context.rs:47",
     "app/ai/src/service.rs:200",
     "app/privacy/src/photos.rs:467",
-    "app/server/src/homeowner_portal.rs:1364"
+    "app/server/src/homeowner_portal.rs:1363"
    ],
    "budget": {
     "files": 6,
     "lines": 500,
-    "context_pct": 33
+    "context_pct": 28
    },
    "checks": [
     "Ci",
@@ -66714,7 +66714,7 @@
     "D-6363"
    ],
    "cites": [
-    "app/businesses/src/api.rs:225",
+    "app/businesses/src/api.rs:226",
     "app/portals/src/business_auth.rs:315",
     "app/portals/src/business_auth.rs:1169"
    ],
@@ -71036,7 +71036,7 @@
    "budget": {
     "files": 9,
     "lines": 800,
-    "context_pct": 45
+    "context_pct": 39
    },
    "checks": [
     "Ci",

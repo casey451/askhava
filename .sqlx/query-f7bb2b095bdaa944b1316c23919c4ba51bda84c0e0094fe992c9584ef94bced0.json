@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, status, pause_reason, overflow_on, speaks_spanish, insured, after_hours, status_changed_at FROM businesses.business WHERE id = $1",
+  "query": "SELECT id, status, pause_reason, overflow_on, speaks_spanish, insured, after_hours, status_changed_at FROM businesses.business WHERE id = ANY($1)",
   "describe": {
     "columns": [
       {
@@ -94,7 +94,7 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "UuidArray"
       ]
     },
     "nullable": [
@@ -108,5 +108,5 @@
       false
     ]
   },
-  "hash": "f924d582305f2c4d1ff9889edab17b93f9bcc74399b0181f903ffb51bff810fd"
+  "hash": "f7bb2b095bdaa944b1316c23919c4ba51bda84c0e0094fe992c9584ef94bced0"
 }
