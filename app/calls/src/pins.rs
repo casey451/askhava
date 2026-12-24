@@ -131,13 +131,15 @@ pub fn arizona_day(at: Timestamp) -> Date {
 /// The digest of a calling number: HMAC-SHA256 under `ID_SECRET` over the version, the label
 /// [`PIN_TRY_LABEL`] and the E.164 number, every field length-prefixed as `IdempotencyKey::derive`
 /// and `core`'s ID derivation do. A number that is not E.164 (withheld, anonymous) is digested as
-/// the one word `anonymous`, so all such callers share one count (PRIV-002, PRIV-024, CALL-025).
+/// the one word `anonymous`, so all such callers share one count (PRIV-002, PRIV-024, CALL-025);
+/// no country code starts with 0, so a "+0..." is not E.164 either (D-2092, L-2390).
 #[must_use]
 pub fn caller_digest(secret: &SecretString, version: u16, caller: &SecretString) -> [u8; 32] {
     let number = caller.expose_secret().trim();
     let e164 = number
         .strip_prefix('+')
         .is_some_and(|d| (8..=15).contains(&d.len()) && d.bytes().all(|b| b.is_ascii_digit()));
+        .filter(|d| !d.starts_with('0'))
     let normal = if e164 { number } else { "anonymous" };
     let mut mac = <Hmac<Sha256> as KeyInit>::new_from_slice(secret.expose_secret().as_bytes())
         .unwrap_or_else(|_| unreachable!("HMAC accepts a key of any length"));
