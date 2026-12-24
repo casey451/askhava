@@ -46,8 +46,8 @@ use laftly_core::api::{
 };
 use laftly_jobs::api::{JobRow, JobStatus, current, job_number, move_to, restart_timer};
 use laftly_messaging::api::{
-    HelpNotice, Language, NewText, Relation, enqueue, last_text, queue_help_notice, render,
-    spanish_switch,
+    Exemption, HelpNotice, Language, NewText, Relation, enqueue, enqueue_exempt, last_text,
+    queue_help_notice, render, spanish_switch,
 };
 use laftly_ops::api::{
     Actor, Asker, HelpLimits, HelpOpened, NewAlert, Severity, help_keyword_recent,
@@ -68,6 +68,7 @@ use sqlx::{Connection, PgConnection, PgPool};
 use crate::consent_guard::{TextKind, may_queue};
 use crate::models::{self, IntakeError};
 use crate::rules::language_from_code;
+use crate::safe_again::reminder_template;
 use crate::service::{Queued, TextIn};
 
 /// The `core.task` kind of a job's no-reply step (INT-019).
@@ -299,7 +300,7 @@ async fn tell_in_window(
         return Ok(None);
     }
     let template = match wait.step {
-        NoReply::Remind => REMINDER_TEMPLATE,
+        NoReply::Remind => reminder_template(db, wait.conversation, REMINDER_TEMPLATE).await?,
         NoReply::Close | NoReply::Tell => CLOSED_TEMPLATE,
     };
     tell(db, secret, wait, template).await
@@ -417,6 +418,21 @@ pub(crate) async fn queue_body(
     subject: &[Uuid],
     body: &str,
 ) -> Result<Queued, IntakeError> {
+    queue_body_as(db, secret, (recipient, template), (subject, body), None).await
+}
+
+/// [`queue_body`] with the QH-004 exemption `exemption` stored on the row when set.
+///
+/// # Errors
+///
+/// As [`queue_body`].
+pub(crate) async fn queue_body_as(
+    db: &mut PgConnection,
+    secret: &SecretString,
+    (recipient, template): (Uuid, &'static str),
+    (subject, body): (&[Uuid], &str),
+    exemption: Option<Exemption>,
+) -> Result<Queued, IntakeError> {
     let Some(request) = request_of_subject(db, subject).await? else {
         return Err(IntakeError::NoConsent);
     };
@@ -433,9 +449,11 @@ pub(crate) async fn queue_body(
         relation: Relation::OpenRequest,
         body,
     };
-    let (outbox_id, _) = enqueue(db, secret, &text)
-        .await
-        .map_err(|_| IntakeError::Outbox)?;
+    let queued = match exemption {
+        Some(exemption) => enqueue_exempt(db, secret, &text, exemption).await,
+        None => enqueue(db, secret, &text).await,
+    };
+    let (outbox_id, _) = queued.map_err(|_| IntakeError::Outbox)?;
     Ok(Queued {
         outbox_id,
         template,

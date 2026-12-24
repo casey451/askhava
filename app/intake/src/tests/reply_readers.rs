@@ -35,14 +35,14 @@ fn td_int_10_a_far_negation_is_not_safe() {
 }
 
 /// TD-INT-10 (INT-025, D-982, D-7406), L-1676: a one-word reply asked as a question is not the
-/// safe reply; the same word without the mark still is.
+/// safe reply; nor, since D-7635, is the same word without the mark, which may only mean "got it".
 #[test]
 fn td_int_10_a_one_word_question_is_not_safe() {
     for words in ["ok?", "Yes?", "¿sí?", "¿si?", "okay??"] {
         assert!(!is_safe_reply(words), "{words}");
     }
     for words in ["ok", "Yes", "si", "sí"] {
-        assert!(is_safe_reply(words), "{words}");
+        assert!(!is_safe_reply(words), "{words}");
     }
 }
 
@@ -247,7 +247,7 @@ const READS: &[Read] = &[
     read("it's not going off", false, None, (None, false, None)),
     read("No, it keeps going off", false, NO, (None, true, None)),
     read("la alarma no para", false, None, (None, true, None)),
-    read("yes", true, YES, (None, false, None)),
+    read("yes", false, YES, (None, false, None)),
     read("Yes, we're safe", true, YES, (None, false, None)),
     read("no", false, NO, (None, false, None)),
     read(

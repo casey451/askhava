@@ -158,6 +158,7 @@ pub use crate::routing_confidence::{
     ASK_CONFIDENCE, Decision, HIGH_CONFIDENCE, NOT_CERTAIN, Outgoing, Scored, UnsureReach,
     after_fit, decide, keyword_scored, unsure_reach,
 };
+pub use crate::safe_again::{SAFE_AGAIN_TEMPLATE, SAFE_REMINDER_TEMPLATE};
 pub use crate::safety_text::{
     SAFETY_WITHIN, open_request_language, safety_outgoing, safety_text, sent_in_time,
 };

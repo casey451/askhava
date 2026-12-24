@@ -78,7 +78,7 @@ Through D-4081. Reader layer over the append-only `docs/decisions.md` (D-3856, D
 - D-102 (intake) After a trade answer, keep that trade's plain-keyword job types; `<trade>_other` only when no reading or keyword gives one, then "Which fits best?".
 - D-103, D-104 (intake) The trade question offers up to three distinct trades, numbered; re-asks repeat the options; after two unusable answers fall back to the single keyword trade, else the first reading.
 - D-105 (intake) License-boundary keyword job types stay candidates whatever trade is read; candidates under different licenses trigger "Which fits best?" (INT-014).
-- D-128 (intake) The safety text ends "Reply SAFE when you are safe."; safe words (English and Spanish) and, after consent, plain OK or Yes count; a consent reply while safety is open gets one "Are you safe now?" (INT-025).
+- D-128 (intake) The safety text ends "Reply SAFE when you are safe."; safe words (English and Spanish) count; a bare OK or Yes does not, and the first unclear reply is asked again (INT-025, amended by D-7635).
 - D-137, D-165, D-325, D-361 (intake) Emergency stems per INT-002 (English and Spanish; "hot" only with an electrical word; a chirping detector is a low-battery reply, no 911 hold); checked per message after address patterns are removed, never on the name-and-address answer.
 - D-138 (intake) An emergency-keyword message opens a job whatever its length (INT-007).
 - D-146 (intake) Scrubbing (AI-002) removes name intros, phone-shaped numbers, street numbers and emails; first name and address are asked last and never go to the AI (INT-027).

@@ -22,8 +22,8 @@ use laftly_core::api::brand;
 use laftly_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings};
 use laftly_intake::api::{
     AUTO_SEND_AFTER, CARD_EDIT_TEMPLATE, CARD_LINK_TEMPLATE, CARD_SHOWN_TEMPLATE, CARD_TIMER_KIND,
-    CARDS_APPROVED_KIND, CardTimer, Handled, Queued, RawReply, Reply, TextIn, card_timer_step,
-    receive_raw_reply,
+    CARDS_APPROVED_KIND, CardTimer, Handled, Queued, RawReply, Reply, SAFE_AGAIN_TEMPLATE, TextIn,
+    card_timer_step, receive_raw_reply,
 };
 use laftly_integration::set_app_role;
 use laftly_licensing::api::import_city_list;
@@ -320,7 +320,8 @@ async fn td_int_47_safe_shows_a_card_held_by_a_911_text(mut db: Db) {
     }
     let alarm = one(&mut db, her, "now I smell gas in the kitchen", 8).await;
     assert_eq!(alarm.0, SAFETY_TEMPLATE);
-    assert!(sent(&mut db, her, ANSWER, 9).await.is_empty(), "held");
+    // INT-025, D-7635: held, and asked again for SAFE.
+    assert_eq!(one(&mut db, her, ANSWER, 9).await.0, SAFE_AGAIN_TEMPLATE);
     assert_eq!(tasks(&mut db, CARD_TIMER_KIND).await, 0, "no card yet");
     let (template, body) = one(&mut db, her, "SAFE", 10).await;
     assert_eq!(template, CARD_SHOWN_TEMPLATE);

@@ -24,6 +24,11 @@ const COUNTED_HAZARDS: &[(&str, Hazard)] = &[
     ("2 outlets sparking main st", Hazard::Electrical),
     ("3 houses burning oak rd", Hazard::SmokeFire),
     ("2 fires elm st", Hazard::SmokeFire),
+    ("2 smokin main st", Hazard::SmokeFire),
+    ("stove smokin' road 5", Hazard::SmokeFire),
+    ("2 smokn outlets elm st", Hazard::Electrical),
+    ("the dryer smokeing 12 smokeing oak rd", Hazard::SmokeFire),
+    ("3 flamez oak rd", Hazard::SmokeFire),
 ];
 
 /// Real answers to the question, street names made of smoke or flame words included (D-165,
@@ -47,6 +52,9 @@ const ADDRESS_MESSAGES: &[&str] = &[
     "outlet dead at 12 burnt store rd",
     "cord frayed 9 smoky hill rd",
     "faucet drips at 12 smoke sample ln",
+    "faucet drips at 12 smokehouse test ln",
+    "faucet drips at 12 smokerise test dr",
+    "faucet drips at 12 flamenco test dr",
 ];
 
 /// The class guard's hazards, each a 911-list match by itself, with the entry it names.
@@ -76,6 +84,7 @@ const HAZARD_PHRASES: &[(&str, Hazard)] = &[
     ("fires", Hazard::SmokeFire),
     ("flames", Hazard::SmokeFire),
     ("smoking", Hazard::SmokeFire),
+    ("smokin", Hazard::SmokeFire),
     ("houses burning", Hazard::SmokeFire),
     ("something burning", Hazard::SmokeFire),
     ("burning smell", Hazard::SmokeFire),
