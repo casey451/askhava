@@ -45,6 +45,7 @@ pub use crate::rate_limit::{
 pub use crate::settings::{
     DEFAULT_GOLDEN_TARGET_PERCENT, DEFAULT_SPOT_CHECK_EVERY_DAYS, Environment,
     MAX_SPOT_CHECK_EVERY_DAYS, OwnerFlagLimits, Settings, SettingsError, Vendor, check_base_url,
+    is_local_base_url,
 };
 pub use crate::task_queries::{
     dead_health_slot, has_live_task, missing_task_hour, task_dedupe_key, task_has_key, unfinished,

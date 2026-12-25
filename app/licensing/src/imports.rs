@@ -66,7 +66,7 @@ impl RocStatus {
     }
 
     fn parse(text: &str) -> Option<Self> {
-        match text.to_ascii_lowercase().as_str() {
+        match text.trim().to_ascii_lowercase().as_str() {
             "active" => Some(Self::Active),
             "inactive" | "suspended" | "expired" | "revoked" | "cancelled" => Some(Self::Inactive),
             _ => None,
@@ -239,9 +239,12 @@ fn split_fields(line: &str, strict: bool) -> Option<Vec<String>> {
     (!quoted).then_some(fields)
 }
 
+/// `text` trimmed; `None` when it is empty, over `max` characters or holds a NUL byte, which
+/// PostgreSQL refuses, so one bad row never fails the whole import (L-0927).
 fn field(text: &str, max: usize) -> Option<String> {
     let text = text.trim();
-    (!text.is_empty() && text.chars().count() <= max).then(|| text.to_owned())
+    let readable = !text.is_empty() && !text.contains('\0') && text.chars().count() <= max;
+    readable.then(|| text.to_owned())
 }
 
 fn optional(text: &str, max: usize) -> Option<Option<String>> {

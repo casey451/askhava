@@ -48,7 +48,7 @@ pub use crate::link_reply::{
 pub use crate::link_request::{LINK_REQUEST_LIFE, link_after_dial};
 pub use crate::models::CallsError;
 pub use crate::owner_calls::{
-    OWNER_BRIDGE_KIND, OwnerDialer, alert_facts, bridge_owner, owner_alert_twiml,
+    OWNER_BRIDGE_KIND, OwnerCall, OwnerDialer, alert_facts, bridge_owner, owner_alert_twiml,
     owner_alert_words, place_owner_alert_call,
 };
 pub use crate::pick_line::pick_has_line;

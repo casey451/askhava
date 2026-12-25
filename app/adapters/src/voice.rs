@@ -129,7 +129,9 @@ impl fmt::Debug for CallPlan {
     }
 }
 
-/// Placing and ending calls (SEC-018: each takes its derived key).
+/// Placing and ending calls (SEC-018: each takes its derived key). Twilio does not deduplicate on the
+/// key (D-703): `open_call` made again after [`AdapterError::OutcomeUnknown`] is a second real call,
+/// so the caller counts its dials before it retries (L-2562, D-7650).
 pub trait VoiceAdapter {
     /// Dials `to` with the pool number `caller_id` shown (CALL-017), running `plan`'s script and
     /// posting its progress to `plan`'s callback (D-2762, D-3112).

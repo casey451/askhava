@@ -270,14 +270,28 @@ impl TwilioHttp {
     }
 
     /// A list's `next_page_uri` as a URL on the same host: it must be a path under this
-    /// account's root with no `..`, `\`, `#`, `@` or whitespace, else `Decode` (SEC-032).
+    /// account's root with no `..`, `\`, `#`, `@` or whitespace, no percent escape in the path,
+    /// and the client's own parser must read exactly that path on that host, so no spelling of a
+    /// dot segment leaves the root with the credentials; else `Decode` (SEC-032, D-7650).
     pub(crate) fn page_url(&self, uri: &str) -> Result<String, AdapterError> {
         let root = format!("/2010-04-01/Accounts/{}/", self.account_sid);
         let unsafe_char = |c: char| c.is_whitespace() || matches!(c, '\\' | '#' | '@');
-        if !uri.starts_with(&root) || uri.contains("..") || uri.contains(unsafe_char) {
+        let path = uri.split('?').next().unwrap_or_default();
+        if !path.starts_with(&root)
+            || path.contains('%')
+            || uri.contains("..")
+            || uri.contains(unsafe_char)
+        {
             return Err(AdapterError::Decode);
         }
-        Ok(format!("{}{uri}", self.api_base))
+        let joined = format!("{}{uri}", self.api_base);
+        let read = |url: &str| reqwest::Url::parse(url).map_err(|_| AdapterError::Decode);
+        let (base, url) = (read(&self.api_base)?, read(&joined)?);
+        let expected = format!("{}{path}", base.path().trim_end_matches('/'));
+        if url.origin() != base.origin() || url.path() != expected {
+            return Err(AdapterError::Decode);
+        }
+        Ok(joined)
     }
 }
 
@@ -653,8 +667,10 @@ fn fetch_error(error: &reqwest::Error) -> FetchError {
 /// address, and not an IPv6 tunnel or translation prefix that can carry an
 /// IPv4 address (6to4 2002::/16, Teredo 2001::/32, local NAT64 64:ff9b:1::/48).
 /// Any other IPv6 address passes only inside global unicast 2000::/3, minus
-/// documentation 2001:db8::/32, so site-local, discard, unique-local and every
-/// range assigned later are refused by default (SEC-041, D-727).
+/// the whole IETF protocol block 2001::/23 (benchmark, ORCHID and Teredo sit
+/// in it) and documentation 2001:db8::/32 and 3fff::/20, so site-local,
+/// discard, unique-local and every range assigned later in those blocks are
+/// refused by default (SEC-041, D-727, D-7650).
 #[must_use]
 pub fn is_public_address(ip: IpAddr) -> bool {
     match ip {
@@ -689,7 +705,8 @@ fn is_public_v6(ip: Ipv6Addr) -> bool {
     let [first, second, ..] = ip.segments();
     first & 0xe000 == 0x2000
         && first != 0x2002
-        && !(first == 0x2001 && (second == 0 || second == 0x0db8))
+        && !(first == 0x2001 && (second < 0x0200 || second == 0x0db8))
+        && !(first == 0x3fff && second < 0x1000)
 }
 
 /// Decode a successful outbound vendor response after the adapter handles its status.
