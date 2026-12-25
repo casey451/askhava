@@ -227,9 +227,10 @@ function importedDay(): string {
 /** LIC-007, D-6693: the worker's own daily ROC run imports the fixture file; the clock only moves forward to its slot. */
 export async function importRoc(control: Control): Promise<string> {
   for (let n = 0; n < 4 && importedDay() === ""; n += 1) {
-    const due = psql(`SELECT id || '|' || run_at FROM core.task WHERE kind='licensing.daily_lists' AND dedupe_key LIKE 'licensing.daily_lists.roc.%' AND done_at IS NULL AND dead_at IS NULL ORDER BY run_at LIMIT 1`);
+    // The worker queues its next daily run a moment after it starts or ends one, so wait for it.
+    let due = "";
+    await expect.poll(() => (due = psql(`SELECT id || '|' || run_at FROM core.task WHERE kind='licensing.daily_lists' AND dedupe_key LIKE 'licensing.daily_lists.roc.%' AND done_at IS NULL AND dead_at IS NULL ORDER BY run_at LIMIT 1`)), { message: "a queued daily ROC run", timeout: 30_000 }).not.toBe("");
     const [task = "", runAt = ""] = due.split("|");
-    expect(task, "a queued daily ROC run").not.toBe("");
     const wait = Math.ceil((Date.parse(runAt) - Date.parse(await control.now())) / 1000);
     if (wait > 0) await control.advanceClock(wait + 1);
     await expect.poll(() => psql(`SELECT done_at IS NOT NULL OR dead_at IS NOT NULL FROM core.task WHERE id=${task}`), { timeout: 60_000 }).toBe("t");
