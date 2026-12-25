@@ -155,3 +155,4 @@
 - [-] (change) A setting to copy: `LAFTLY_SPOT_CHECK_EVERY_DAYS`, a whole number with a default and a range. `rg -n -i spot_check app/core/src app/server/src/owner_tools.rs` shows every place a setting touches; you need read no other settings code.
 - [-] (change) A migration to copy: `migrations/0257_jobs_quote_token_issued_to.sql` adds one column to an existing table. With no task of your own, line 1 names the newest task that added a migration, and line 2 says so, as that file does.
 - [SEC-002] (rules) The Stripe secret key is trimmed before it is checked and stored, and one with anything but printable ASCII inside is refused by name (`settings/parse.rs` `stripe_key`, D-7656): `src/tests/settings.rs` `a_pasted_stripe_key_is_trimmed_or_refused`.
+- [JOB-006 PRIV-027] (owns) D-7649: `task_queries::without_task(db, kind, ids)` gives the IDs with no `core.task` under the dedupe key `<kind>:<id>`; done and dead-lettered tasks count as having one.

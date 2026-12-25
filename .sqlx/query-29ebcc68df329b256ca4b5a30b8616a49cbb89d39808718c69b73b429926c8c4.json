@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE messaging.outbox o SET status = 'unknown', body = NULL WHERE o.body IS NOT NULL AND o.created_at <= $1 AND o.status = 'sending' AND (o.sending_since IS NULL OR o.sending_since < $2) AND NOT EXISTS (SELECT 1 FROM messaging.send_cleanup p WHERE p.outbox_id = o.id AND p.attempt = o.attempts) RETURNING o.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "messaging.outbox",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "29ebcc68df329b256ca4b5a30b8616a49cbb89d39808718c69b73b429926c8c4"
+}

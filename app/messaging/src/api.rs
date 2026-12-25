@@ -125,8 +125,8 @@ pub use crate::outbox_sender::WindowCheck;
 pub use crate::outbox_sender::{
     CLOSE_TEXTS, EXPIRED_ACTION, LinePhones, NoBusiness,
     OUTCOME_UNKNOWN_ALERT as SEND_OUTCOME_UNKNOWN_ALERT, OutboxSender, PhoneUnread, SEND_DUE_KIND,
-    SEND_EVERY, STALE_AFTER, ensure_send_due, expire_job_rows, register_send_due, run_send_due,
-    schedule_send_due,
+    SEND_EVERY, STALE_AFTER, ensure_send_due, expire_answered_rows, expire_job_rows,
+    register_send_due, run_send_due, schedule_send_due,
 };
 pub use crate::outbox_sender::{UrgencyRead, UrgencySource};
 pub use crate::purge::{

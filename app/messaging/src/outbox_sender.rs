@@ -562,6 +562,28 @@ pub async fn expire_job_rows(
     Ok(ids.len())
 }
 
+/// INT-005, INT-025: what the `templates` texts about request `about` ask for has come or no longer
+/// matters, so each one still queued or held is expired with one [`EXPIRED_ACTION`] audit row; no
+/// other text is touched. One already `sending` is not: if the carrier refuses it, its retry may
+/// still go once. Returns how many rows expired.
+///
+/// # Errors
+///
+/// [`OutboxError::Database`]; nothing is then expired.
+pub async fn expire_answered_rows(
+    conn: &mut PgConnection,
+    about: Uuid,
+    templates: &[&str],
+) -> Result<usize, OutboxError> {
+    let mut tx = conn.begin().await.map_err(|_| OutboxError::Database)?;
+    let ids = models::expire_answered_rows(&mut tx, about, templates).await?;
+    for &id in &ids {
+        audit_expired(&mut tx, id).await?;
+    }
+    tx.commit().await.map_err(|_| OutboxError::Database)?;
+    Ok(ids.len())
+}
+
 /// What a failed send leaves: a listed number's row expires (CON-013), and so does a row whose
 /// recipient can never be read or is of the wrong kind (D-3149), so no row stays at the head of the
 /// queue; a vault read that may pass is `Database`, so the batch loop holds it (D-3581); a refusal waits for its TXT-014 retry or is given up; a rate limit is held uncounted (D-4052); an unknown outcome is settled; a
