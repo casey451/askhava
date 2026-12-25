@@ -70,14 +70,25 @@ fn vault() -> Vault {
     Vault::new(&key(0x73), &key(0x74), &url).expect("vault")
 }
 
+/// [`vault`] with another encryption key: it finds the same contacts and opens none.
+fn vault_that_opens_nothing() -> Vault {
+    let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
+    Vault::new(&key(0x75), &key(0x74), &url).expect("vault")
+}
+
 fn hooks(db: &PgPool) -> Arc<VoiceHooks> {
+    hooks_with(db, vault())
+}
+
+fn hooks_with(db: &PgPool, vault: Vault) -> Arc<VoiceHooks> {
     let text = Webhooks {
         pool: db.clone(),
         clock: Arc::new(ManualClock::new(at())),
         public_base: BASE.to_owned(),
         auth_token: SecretString::from(TOKEN),
         id_secret: SecretString::from("test-only-id-secret-not-a-real-key".to_owned()),
-        vault: vault(),
+        vault,
         environment: Environment::Test,
         intake: IntakeSettings::default(),
     };
@@ -302,4 +313,36 @@ async fn td_call_14_only_an_a_attested_paid_business_hears_the_read_back(db: PgP
             assert!(dial.contains("<Dial") && dial.contains(HER), "{dial}");
         }
     }
+}
+
+/// TD-CALL-14 (CALL-002, CALL-005, PRIV-016, L-2403): a homeowner's contact that cannot be opened
+/// ends the call with a hang-up and 200, for a bridge and for a read-back; only a database fault
+/// answers 500. No start is stored and the reply names nobody.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_call_14_an_unreadable_contact_hangs_up_and_is_no_database_error(db: PgPool) {
+    let mut conn = db.acquire().await.expect("connection");
+    let line = setup(&mut conn, 1).await[0];
+    let pin = stored_pin(&mut conn, line).await.expect("read");
+    let pins = [pin.expect("pin").digits()];
+    let v = hooks_with(&db, vault_that_opens_nothing());
+    let bridge = turn(&v, (&sid(31), SHOP, PASSED_A), "", None).await;
+    assert!(bridge.contains("<Hangup") && !bridge.contains("<Dial"));
+    assert_eq!(call_start(&mut conn, &sid(31)).await.expect("read"), None);
+    let wrong = wrong_for(&pins);
+    let id = sid(32);
+    let call = (id.as_str(), SHOP, PASSED_A);
+    turn(&v, call, "?try=1", Some(&wrong)).await;
+    let back = turn(&v, call, "?try=2", Some(&wrong)).await;
+    assert!(
+        back.contains("<Hangup") && !back.contains("Testa"),
+        "{back}"
+    );
+    let dead = sqlx::postgres::PgPoolOptions::new()
+        .acquire_timeout(std::time::Duration::from_secs(1))
+        .connect_lazy("postgres://fake@127.0.0.1:1/none")
+        .expect("a lazy pool");
+    let id = sid(33);
+    let fields = [("CallSid", id.as_str()), ("From", SHOP), ("To", NUMBER)];
+    let (status, _) = post(&hooks(&dead), "", &fields, TOKEN).await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
 }

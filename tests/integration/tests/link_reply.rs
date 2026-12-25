@@ -22,7 +22,9 @@ use laftly_adapters::api::{MaskedPool, TwilioConfig};
 use laftly_businesses::api::{
     AUTO_REPLY_TEMPLATE, Acting, SenderLink, TeamError, add_owner, create, link_phone,
 };
-use laftly_calls::api::{Connected, LINK_REQUEST_LIFE, PinWait, assign_number, stored_pin};
+use laftly_calls::api::{
+    Connected, LINK_REQUEST_LIFE, LinkReply, PinWait, assign_number, link_reply, stored_pin,
+};
 use laftly_core::api::{Environment, ManualClock, Settings};
 use laftly_intake::api::rules::Settings as IntakeSettings;
 use laftly_messaging::api::{OutboxError, sender_add};
@@ -353,6 +355,73 @@ async fn td_call_24_a_wrong_pin_and_the_daily_cap_refuse(db: PgPool) {
     let next_day = at() + SignedDuration::from_hours(15);
     text(&s, (5, SHOP), &format!("LINK {pin}"), next_day).await;
     assert_eq!(state(&db).await[0], 1, "the next Arizona day links");
+}
+
+/// [`vault`] once a second index key is added, as an instance started during a rotation has it.
+fn rotated_vault() -> Vault {
+    let key = |b: u8| STANDARD.encode([b; 32]);
+    let index = SecretString::from(format!("1:{},2:{}", key(0x74), key(0x75)));
+    let sealing = SecretString::from(format!("1:{}", key(0x73)));
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
+    Vault::new(&sealing, &index, &url).expect("vault")
+}
+
+/// Waits (10 seconds at most) until a connection of this database waits for a lock or `done`.
+async fn until_waiting(db: &PgPool, done: impl Fn() -> bool) {
+    for _ in 0..200 {
+        let waiting: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM pg_stat_activity \
+             WHERE datname = current_database() AND wait_event_type = 'Lock'",
+        )
+        .fetch_one(db)
+        .await
+        .expect("waiting");
+        if waiting > 0 || done() {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    panic!("the second reply neither waited nor ended");
+}
+
+/// TD-CALL-24 (CALL-025, D-3567, L-2373): while an index key is being rotated, an instance with
+/// the old key only and one with both judge one phone's LINK replies one at a time, whichever
+/// comes first: the third refusal of the day is counted before the next PIN is compared.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_call_24_a_key_rotation_keeps_one_lock_per_phone(db: PgPool) {
+    let (business, _, pin) = setup(&db).await;
+    let s = served(&db);
+    blocked_call(&s, (1, BLOCKED), &pin).await;
+    let from = SecretString::from(SHOP);
+    let day = SignedDuration::from_hours(24);
+    for (first, second, now) in [
+        (vault(), rotated_vault(), at()),
+        (rotated_vault(), vault(), at() + day),
+    ] {
+        sqlx::query("UPDATE calls.link_request SET requested_at = $1, expires_at = $2")
+            .bind(now.to_sqlx())
+            .bind((now + day).to_sqlx())
+            .execute(&db)
+            .await
+            .expect("still pending");
+        let mut held = db.begin().await.expect("the first reply");
+        for _ in 0..3 {
+            let got = link_reply(&mut held, &first, (business, &from), wrong(&pin), now).await;
+            assert_eq!(got.expect("reply"), LinkReply::Refused);
+        }
+        let (pool, right, phone) = (db.clone(), pin.clone(), from.clone());
+        let next = tokio::spawn(async move {
+            let mut conn = pool.begin().await.expect("the second reply");
+            let got = link_reply(&mut conn, &second, (business, &phone), &right, now).await;
+            conn.commit().await.expect("commit");
+            got
+        });
+        until_waiting(&db, || next.is_finished()).await;
+        held.commit().await.expect("commit");
+        let got = next.await.expect("task").expect("reply");
+        assert_eq!(got, LinkReply::Refused, "a fourth PIN was compared");
+        assert_eq!(state(&db).await[0], 0, "nothing is linked");
+    }
 }
 
 /// TD-CALL-24 (CALL-012): the right PIN from a staff phone of the business that is not its main

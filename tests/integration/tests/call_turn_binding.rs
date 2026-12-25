@@ -933,3 +933,35 @@ async fn td_call_14_started_call_never_reads_back_or_confirms_b(pool: PgPool) {
     let start = call_start(&mut db, &id).await.expect("start");
     assert_eq!(start, Some((t.lines.0, at())));
 }
+
+/// TD-CALL-14 (CALL-002, PRIV-003, L-2403): a contact read whose audit row cannot be written is a
+/// database fault, so the voice route answers 500 with nothing dialed and no start stored; once
+/// the audit log works again the same turn dials.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_call_14_a_failed_audit_write_answers_500(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let shop = business(&mut db).await;
+    line(&mut db, shop, HER).await;
+    let id = sid(51);
+    let fields = [
+        ("CallSid", id.as_str()),
+        ("From", SHOP),
+        ("To", NUMBER),
+        ("StirVerstat", PASSED_A),
+    ];
+    let rename = |from: &str, to: &str| format!("ALTER TABLE ops.{from} RENAME TO {to}");
+    sqlx::raw_sql(sqlx::AssertSqlSafe(rename("audit_log", "audit_l2403")))
+        .execute(&mut *db)
+        .await
+        .expect("break the audit log");
+    let (status, failed) = post(&hooks(&pool), "", &fields, TOKEN).await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert!(!failed.contains("<Dial"));
+    assert_eq!(call_start(&mut db, &id).await.expect("start"), None);
+    sqlx::raw_sql(sqlx::AssertSqlSafe(rename("audit_l2403", "audit_log")))
+        .execute(&mut *db)
+        .await
+        .expect("mend the audit log");
+    let answer = turn(&hooks(&pool), (&id, SHOP, PASSED_A), "", None).await;
+    assert!(answer.contains("<Dial") && answer.contains(HER));
+}

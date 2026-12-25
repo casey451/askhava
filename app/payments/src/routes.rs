@@ -948,8 +948,12 @@ mod tests {
         );
     }
 
+    /// SEC-017, L-0767: this lazy pool fails at the first read, the event lookup, so it shows only
+    /// that an unreachable database asks Stripe to resend. The failed pick read itself is
+    /// `td_fee_25_a_success_whose_pick_store_is_down_is_resent_not_released` in
+    /// `tests/integration/tests/stripe_webhook_dispatch.rs`.
     #[tokio::test]
-    async fn td_fee_25_a_success_whose_pick_store_is_down_is_resent_not_released() {
+    async fn a_success_with_no_database_is_resent_not_released() {
         let sink = Arc::new(Recorded::default());
         let body = event(SUCCEEDED_EVENT, false);
         let sig = signed(&body, SECRET);

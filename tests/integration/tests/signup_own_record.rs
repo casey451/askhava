@@ -714,10 +714,10 @@ async fn city_record_lookup_requires_a_usable_number(pool: PgPool) {
         .expect("city list");
     let id = business(&mut conn, &["house_cleaning"], None).await;
     for (name, entered) in [
-        ("Fake Yard Service", Some("!!!")),
+        ("Fake Yard Service", Some("---")),
         ("Fake Yard Service", None),
         ("Fake Pool Folks", None),
-        ("Sample Yard Care LLC", Some("!!!")),
+        ("Sample Yard Care LLC", Some("---")),
     ] {
         save_business_name(&mut conn, id, (name, None), entered)
             .await
@@ -732,6 +732,8 @@ async fn city_record_lookup_requires_a_usable_number(pool: PgPool) {
         ));
     }
     let names = ("Sample Yard Care LLC", None);
+    let unlisted = city_match_number(&mut conn, names, Some("!!!")).await;
+    assert_eq!(unlisted, Ok(None), "a mark the form refuses (D-7653)");
     save_business_name(&mut conn, id, names, Some("cl 100001"))
         .await
         .expect("save");
