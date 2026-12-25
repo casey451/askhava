@@ -13,6 +13,7 @@ mod base;
 mod card_detach;
 mod config;
 mod email;
+mod intent_list;
 mod letters;
 mod license_sources;
 mod payments;
