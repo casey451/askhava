@@ -25,6 +25,8 @@
 //! # }
 //! ```
 
+use std::collections::HashMap;
+
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use laftly_core::api::{Claimed, HandlerError};
@@ -138,22 +140,29 @@ pub async fn description(
     Ok((!words.is_empty()).then_some(JobDescription(words)))
 }
 
-/// PRIV-011, PRIV-008: every stored text of `job`, for her own data download, which leaves none
-/// out; other readers use [`description`].
+/// PRIV-011, PRIV-008, D-7660: every stored text of each of `jobs`, by job, for her own data
+/// download, which leaves none out, read in one statement; a job with none is absent. Other
+/// readers use [`description`].
 ///
 /// # Errors
 /// [`QuotesError::Database`].
-pub async fn whole_description(
+pub async fn whole_descriptions(
     db_conn: &mut PgConnection,
-    job: Uuid,
-) -> Result<Option<JobDescription>, QuotesError> {
-    let words = db(sqlx::query_scalar!(
-        "SELECT words FROM quotes.job_description WHERE job_id = $1 ORDER BY recorded_at, id",
-        job,
+    jobs: &[Uuid],
+) -> Result<HashMap<Uuid, JobDescription>, QuotesError> {
+    let rows = db(sqlx::query!(
+        "SELECT job_id, words FROM quotes.job_description WHERE job_id = ANY($1) \
+         ORDER BY recorded_at, id",
+        jobs,
     )
     .fetch_all(db_conn)
     .await)?;
-    Ok((!words.is_empty()).then_some(JobDescription(words)))
+    let mut told: HashMap<Uuid, JobDescription> = HashMap::new();
+    for r in rows {
+        let job = told.entry(r.job_id).or_insert(JobDescription(Vec::new()));
+        job.0.push(r.words);
+    }
+    Ok(told)
 }
 
 /// What a stored card is for: its category code, the remaining candidate job type codes and the

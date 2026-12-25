@@ -535,17 +535,13 @@ async fn save_links(
         Ok(who) => who,
         Err(answer) => return *answer,
     };
-    let Ok(mut db) = portal.pool.acquire().await else {
-        return failed("connection");
-    };
     let links = (Some(form.google.as_str()), Some(form.yelp.as_str()));
-    let refusal = match save_home_links(&mut db, &GuardedOpener, &who, links).await {
+    let refusal = match save_home_links(&portal.pool, &GuardedOpener, &who, links).await {
         Ok(_) => return see_other(BUSINESS_HOME_ROUTE),
         Err(LinksChangeError::Role) => return denied(&portal, &site, &who).await,
         Err(LinksChangeError::Database) => return failed("review links"),
         Err(LinksChangeError::Refused(refusal)) => refusal,
     };
-    drop(db);
     let csrf = csrf_token(&jar).unwrap_or_default();
     match home_html(&portal, &who, (false, Some((&form, refusal))), &csrf).await {
         Some(html) => (StatusCode::UNPROCESSABLE_ENTITY, Html(html)).into_response(),

@@ -35,6 +35,7 @@ use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
+use crate::bank_answers::{bank_prefix, job_bank_answers};
 use crate::conversation::{
     ADDRESS_CONTACT, Answer, NAME_ADDRESS_ASKED, Recorded, ask_name_address_with, queue_text,
     record_answer,
@@ -467,8 +468,6 @@ pub async fn spanish_line(
 pub const TRADE_QUESTION_TEMPLATE: &str = "trade_question";
 /// The question holding the day after "By a certain day" (INT-030, CARD-007).
 pub(crate) const NEEDED_BY: &str = "needed_by";
-/// The prefix of a stored trade-question answer's question ID (`bank.<question ID>`).
-const BANK: &str = "bank.";
 /// The weekdays read from the day answer as (stored code, phrase), English and Spanish (D-4831).
 const DAYS: [(&str, &str); 21] = [
     ("mon", "monday"),
@@ -532,53 +531,6 @@ pub(crate) enum BankTurn {
     Safety(u32),
     /// The set is finished (or `MAX_ASKED` reached).
     Done,
-}
-
-/// D-5553: the question-ID prefix of `job`'s trade-question answers in request `conversation`:
-/// [`BANK`] for the request's first job (`conversation.job_id`, or none yet), `bank.<job, 32
-/// hex>.` for any later job (an INT-032 ALSO or SPLIT reply), so two jobs that both answer a
-/// question (`details`) keep their own answer.
-async fn bank_prefix(
-    db: &mut PgConnection,
-    (conversation, job): (Uuid, Uuid),
-) -> Result<String, IntakeError> {
-    let first = sqlx::query_scalar!(
-        r#"SELECT (job_id IS NULL OR job_id = $2) AS "first!" FROM intake.conversation
-           WHERE id = $1"#,
-        conversation,
-        job
-    )
-    .fetch_optional(db)
-    .await
-    .map_err(|_| IntakeError::Database)?;
-    Ok(match first {
-        Some(false) => format!("{BANK}{}.", job.simple()),
-        _ => BANK.to_owned(),
-    })
-}
-
-/// CARD-023, INT-039, D-5553: the stored trade-question answers of `job` in request
-/// `conversation` as (question ID, choice), oldest first, the `bank.` or `bank.<job hex>.` prefix
-/// stripped (the first job's read leaves out every `bank.<hex>.` row). `job_answers` and
-/// [`bank_turn`]'s replay both read through here.
-pub(crate) async fn job_bank_answers(
-    db: &mut PgConnection,
-    (conversation, job): (Uuid, Uuid),
-) -> Result<Vec<(String, String)>, IntakeError> {
-    let prefix = bank_prefix(db, (conversation, job)).await?;
-    let rows = sqlx::query!(
-        r#"SELECT substr(question_id, length($2) + 1) AS "id!", choice AS "choice!"
-           FROM intake.intake_answer
-           WHERE conversation_id = $1 AND starts_with(question_id, $2) AND choice IS NOT NULL
-             AND strpos(substr(question_id, length($2) + 1), '.') = 0
-           ORDER BY answered_at, id"#,
-        conversation,
-        prefix
-    )
-    .fetch_all(db)
-    .await
-    .map_err(|_| IntakeError::Database)?;
-    Ok(rows.into_iter().map(|r| (r.id, r.choice)).collect())
 }
 
 /// INT-039, D-4360: walks `run` AI-off over the `stored` answers, each found by its question ID

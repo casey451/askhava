@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT job_id, words FROM quotes.job_description WHERE job_id = ANY($1) ORDER BY recorded_at, id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "job_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "quotes.job_description",
+            "name": "job_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "words",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "quotes.job_description",
+            "name": "words"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "139ee42334210c327bd21b59c191dd004de035c6edfa4650ae80d0694a52a5bb"
+}

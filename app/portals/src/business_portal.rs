@@ -42,8 +42,8 @@ use laftly_core::api::brand;
 use laftly_payments::api::{
     BusinessId, DISPUTE_FEE_CENTS, EntryKind, SavedCard, Statement, save_card, set_fee_limit,
 };
-use sqlx::PgConnection;
 use sqlx::types::Uuid;
+use sqlx::{PgConnection, PgPool};
 
 use crate::business_auth::{BusinessPrincipal, CodeTo, Need};
 use crate::confirm_pay::money;
@@ -345,12 +345,13 @@ pub enum LinksChangeError {
 
 /// BIZ-052, SEC-041, D-439, D-492: checks `(google, yelp)` with `businesses::api::check_links`
 /// (each optional, only on its own site's domain, and it must open through `opener`) and stores
-/// them for `principal`'s business, owner only; a refused link stores nothing.
+/// them for `principal`'s business, owner only; a refused link stores nothing. It takes the pool, so
+/// no connection is held while the two outside pages are opened (L-0284, D-7660).
 ///
 /// # Errors
 /// [`LinksChangeError`].
 pub async fn save_home_links(
-    db: &mut PgConnection,
+    pool: &PgPool,
     opener: &impl LinkOpener,
     principal: &BusinessPrincipal,
     (google, yelp): (Option<&str>, Option<&str>),
@@ -359,7 +360,8 @@ pub async fn save_home_links(
         return Err(LinksChangeError::Role);
     }
     let links = (check_links(opener, google, yelp).await).map_err(LinksChangeError::Refused)?;
-    save_review_links(db, principal.business, &links)
+    let mut db = (pool.acquire().await).map_err(|_| LinksChangeError::Database)?;
+    save_review_links(&mut db, principal.business, &links)
         .await
         .map_err(|_| LinksChangeError::Database)?;
     Ok(links)

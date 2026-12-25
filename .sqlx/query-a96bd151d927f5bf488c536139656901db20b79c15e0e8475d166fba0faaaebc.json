@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT ON (r.job) r.job AS \"job!\", r.id AS \"id!\"\n           FROM (SELECT job_id AS job, conversation_id AS id FROM intake.request_job\n                 WHERE job_id = ANY($1)\n                 UNION SELECT job_id, id FROM intake.conversation WHERE job_id = ANY($1)) r\n           ORDER BY r.job, r.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "job!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "a96bd151d927f5bf488c536139656901db20b79c15e0e8475d166fba0faaaebc"
+}

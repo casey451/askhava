@@ -21,6 +21,7 @@ use laftly_businesses::api::{create as create_business, save_business_name};
 use laftly_core::api::{IdSecret, LinkToken, ManualClock, brand};
 use laftly_intake::api::rules::{Inbound, Settings};
 use laftly_intake::api::{JobStart, Opened, begin_job, receive_text};
+use laftly_integration::{executed, one_connection};
 use laftly_jobs::api::quote_token::issue;
 use laftly_jobs::api::{JobStatus, move_to, record_job_facts};
 use laftly_licensing::api::LicenseKind;
@@ -430,4 +431,80 @@ async fn td_pick_62_spanish_page_gives_spanish_lines(pool: PgPool) {
     );
     assert!(!card.contains("Sample Desert Pipes LLC"));
     assert_eq!(plain.matches(&check_line()).count(), 3);
+}
+
+/// Business `id` named "Sample Firm <n>"; a third of them insured, a third on the city list.
+async fn sample_firm(db: &mut Db, id: Uuid, n: usize) {
+    let name = format!("Sample Firm {n}");
+    save_business_name(db, id, (&name, None), None)
+        .await
+        .expect("name");
+    let extra = match n % 3 {
+        0 => "UPDATE businesses.business SET insured = true, after_hours = true WHERE id = $1",
+        1 => {
+            "INSERT INTO licensing.city_license_entry (import_id, source, list_date, \
+              business_name, issued_on) SELECT i.id, 'city', i.list_date, n.business_name, \
+              '2019-06-01' FROM licensing.list_import i, businesses.business_name n \
+              WHERE i.source = 'city' AND n.business_id = $1"
+        }
+        _ => {
+            "INSERT INTO businesses.review_link (business_id, google_url, changed_at) \
+              VALUES ($1, 'https://g.page/sample-pipes', now())"
+        }
+    };
+    sql(db, extra, &[id]).await;
+}
+
+/// PICK-041, L-0511 (D-7660): the page takes the same statements for 6 quotes as for 27, and each
+/// card keeps its own name, license lines, ticks and links; a quote with no stored facts keeps
+/// its number and has no card, and a withdrawn one has none either.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l0511_the_cards_take_a_fixed_number_of_statements(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let job = open_job(&mut db, 4, "plumbing_repair").await;
+    let list = Uuid::from_u128(0x393_0003);
+    sql(&mut db, "INSERT INTO licensing.list_import (id, source, list_date, rows_recorded, rows_skipped) VALUES ($1, 'city', '2026-11-01', 1, 0)", &[list]).await;
+    let mut counted = Vec::new();
+    for (from, to) in [(1, 6), (7, 27)] {
+        for n in from..=to {
+            let id = quote(&mut db, job, n).await;
+            sample_firm(&mut db, id, n).await;
+            match n {
+                3 | 9 => roc_license(&mut db, id).await,
+                4 | 10 => sql(&mut db, "INSERT INTO businesses.signup (business_id, mailbox_id, submitted_at, trades) VALUES ($1, $1, now(), '{handyman}')", &[id]).await,
+                5 | 11 => sql(&mut db, "DELETE FROM quotes.quote_facts WHERE business_id = $1", &[id]).await,
+                12 => sql(&mut db, "UPDATE quotes.quote SET withdrawn_at = received_at WHERE business_id = $1", &[id]).await,
+                _ => {}
+            }
+        }
+        let one = one_connection(&pool).await;
+        let body = page(&one, &mut db, job, "").await;
+        counted.push(executed(&one, "%").await);
+        for n in 1..=to {
+            assert_sample_card(item(&body, n), n);
+        }
+    }
+    assert_eq!(counted[0], counted[1], "statements for 6 and 27 quotes");
+}
+
+/// Quote `n`'s card holds only what [`sample_firm`] and its license gave it.
+fn assert_sample_card(card: &str, n: usize) {
+    let carded = ![5, 11, 12].contains(&n);
+    let has = |text: &str| card.contains(text);
+    let name = format!("<li>Sample Firm {n}</li>");
+    assert_eq!((has(&name), has("card-lines")), (carded, carded), "{n}");
+    let (roc, handyman) = ([3, 9].contains(&n), [4, 10].contains(&n));
+    assert_eq!(has(ROC_LINE), roc, "{n}: {card}");
+    assert_eq!(has("ROC license since 2015"), roc, "{n}");
+    assert_eq!(has("Not a licensed contractor."), handyman, "{n}: {card}");
+    let city = carded && n % 3 == 1;
+    assert_eq!(has("City business license on file since 2019"), city, "{n}");
+    let insured = carded && n.is_multiple_of(3);
+    assert_eq!(has("Gets emergency requests at night"), insured, "{n}");
+    assert_eq!(
+        has("Insurance (business-reported): Yes"),
+        insured && !roc,
+        "{n}: {card}"
+    );
+    assert_eq!(has(">Google</a>"), carded && n % 3 == 2, "{n}: {card}");
 }
