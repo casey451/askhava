@@ -2,7 +2,7 @@
 //! D-3878).
 //!
 //! [`owner_step_up_page`] renders `templates/owner_step_up.html` for the signed-in owner: a form
-//! that takes a fresh 6-digit code from the authenticator app (the step-up `OwnerAction`s need one
+//! that takes a fresh 6-digit code from the authenticator app or a passkey's answer (the step-up `OwnerAction`s need one
 //! within the last 5 minutes, SEC-043), then the "Sign out" and "Sign out everywhere" buttons. The
 //! page never links to the owner sign-in page, not even after a wrong code: the door probe reads a
 //! 4xx that links there as the owner door's refusal (`app/server/tests/door_matrix.rs`, D-3878).
@@ -18,6 +18,8 @@ use crate::owner_auth::OWNER_SIGNIN_ROUTE;
 
 /// The step-up form's path: `GET` shows it, `POST` checks the code (SEC-043).
 pub const OWNER_STEP_UP_ROUTE: &str = "/owner/step-up";
+/// The `POST` that answers a passkey challenge as JSON for `static/passkey.ts` (SEC-043, D-098).
+pub const OWNER_STEP_UP_PASSKEY_ROUTE: &str = "/owner/step-up/passkey";
 /// The "Sign out" button's `POST`: ends this browser's owner session (SEC-043).
 pub const OWNER_SIGN_OUT_ROUTE: &str = "/owner/sign-out";
 /// The "Sign out everywhere" button's `POST`: ends every owner session (SEC-043).
@@ -30,7 +32,9 @@ pub enum StepUpScreen {
     Ask,
     /// The code was wrong, old or already used: the form again with its error summary.
     Failed,
-    /// The code was right: the 5-minute window starts now.
+    /// The passkey's answer did not check out: the form again with its error summary.
+    PasskeyFailed,
+    /// The code or passkey was right: the 5-minute window starts now.
     Done,
 }
 
@@ -39,22 +43,32 @@ pub enum StepUpScreen {
 struct StepUpView<'a> {
     csrf: &'a str,
     failed: bool,
+    passkey_failed: bool,
     done: bool,
+    passkey: bool,
+    passkey_route: &'a str,
     step_up_route: &'a str,
     sign_out_route: &'a str,
     sign_out_all_route: &'a str,
 }
 
-/// The owner's step-up page for `screen`, its three forms carrying `csrf` (SEC-042, SEC-043).
+/// The owner's step-up page for `screen`, its three forms carrying `csrf` (SEC-042, SEC-043), with
+/// "Use a passkey instead" only when `passkey`: one is registered (D-098).
 ///
 /// # Errors
 ///
 /// The template's render error.
-pub fn owner_step_up_page(csrf: &str, screen: StepUpScreen) -> Result<String, askama::Error> {
+pub fn owner_step_up_page(
+    csrf: &str,
+    (screen, passkey): (StepUpScreen, bool),
+) -> Result<String, askama::Error> {
     StepUpView {
         csrf,
         failed: screen == StepUpScreen::Failed,
+        passkey_failed: screen == StepUpScreen::PasskeyFailed,
         done: screen == StepUpScreen::Done,
+        passkey,
+        passkey_route: OWNER_STEP_UP_PASSKEY_ROUTE,
         step_up_route: OWNER_STEP_UP_ROUTE,
         sign_out_route: OWNER_SIGN_OUT_ROUTE,
         sign_out_all_route: OWNER_SIGN_OUT_ALL_ROUTE,
@@ -83,14 +97,18 @@ mod tests {
     #[test]
     fn no_screen_links_to_the_sign_in_page_and_each_carries_the_token() {
         for screen in [StepUpScreen::Ask, StepUpScreen::Failed, StepUpScreen::Done] {
-            let page = owner_step_up_page("tok123", screen).expect("page");
+            let page = owner_step_up_page("tok123", (screen, false)).expect("page");
             assert!(!page.contains(OWNER_SIGNIN_ROUTE), "{screen:?}");
             assert_eq!(page.matches("value=\"tok123\"").count(), 3, "{screen:?}");
         }
-        let failed = owner_step_up_page("t", StepUpScreen::Failed).expect("page");
+        let failed = owner_step_up_page("t", (StepUpScreen::Failed, false)).expect("page");
         assert!(failed.contains("error-summary") && failed.contains("aria-invalid"));
-        let done = owner_step_up_page("t", StepUpScreen::Done).expect("page");
+        let done = owner_step_up_page("t", (StepUpScreen::Done, false)).expect("page");
         assert!(done.contains("step-up-done") && !done.contains("error-summary"));
+        assert!(!done.contains("passkey"), "no passkey, no button");
+        let passkey = owner_step_up_page("t", (StepUpScreen::PasskeyFailed, true)).expect("page");
+        assert!(passkey.contains("href=\"#passkey-button\"") && !passkey.contains("aria-invalid"));
+        assert!(passkey.contains(OWNER_STEP_UP_PASSKEY_ROUTE));
     }
 
     #[tokio::test]

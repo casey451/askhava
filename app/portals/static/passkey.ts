@@ -1,9 +1,9 @@
-// The owner's passkey sign-in in the browser (T086; SEC-005, D-098, D-1919). Pressing the page's
+// The owner's passkey sign-in and step-up in the browser (T086; SEC-005, SEC-043, D-098, D-1919). Pressing the page's
 // "Use a passkey" button POSTs the form's CSRF token to the button's data-route, which answers
 // {"challenge": "<row ID>", "options": "<webauthn-rs JSON, base64url binary fields>"} (the page's
 // GET stores no challenge). The script puts the row ID in the hidden "challenge" field, asks the
 // browser for the passkey, writes the answer as JSON into the hidden "passkey" field and submits
-// the form, so the password and the passkey go to the server together. Every word shown comes from the page; without
+// the button's form, so on the sign-in page the password and the passkey go to the server together. Every word shown comes from the page; without
 // JavaScript the password and code still work.
 
 type Json = Record<string, unknown>;
@@ -63,8 +63,8 @@ async function fetchOptions(form: HTMLFormElement, route: string): Promise<{ cha
   return (await reply.json()) as { challenge: string; options: string };
 }
 
-async function signInWithPasskey(button: HTMLButtonElement): Promise<void> {
-  const form = document.getElementById("owner-signin") as HTMLFormElement | null;
+async function answerWithPasskey(button: HTMLButtonElement): Promise<void> {
+  const form = button.form;
   const field = document.getElementById("passkey-answer") as HTMLInputElement | null;
   const challenge = document.getElementById("passkey-challenge") as HTMLInputElement | null;
   const status = document.getElementById("passkey-status");
@@ -90,6 +90,6 @@ async function signInWithPasskey(button: HTMLButtonElement): Promise<void> {
 const button = document.getElementById("passkey-button");
 if (button instanceof HTMLButtonElement && "credentials" in navigator) {
   button.addEventListener("click", () => {
-    void signInWithPasskey(button);
+    void answerWithPasskey(button);
   });
 }

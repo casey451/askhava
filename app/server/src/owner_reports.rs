@@ -28,15 +28,15 @@ use laftly_portals::api::{
     CookieJar, CsrfField, CsrfForm, ExpenseAnswer, ExpenseForm, LinesError, MinutesForm,
     MinutesNotice, OWNER_EXPENSE_ROUTE, OWNER_INTAKE_REPORT_ROUTE, OWNER_MONEY_CSV_ROUTE,
     OWNER_MONEY_ROUTE, OWNER_SCORECARD_MINUTES_ROUTE, OWNER_SCORECARD_ROUTE, OwnerAction,
-    OwnerAuthError, OwnerToolError, ScorecardInputs, ScorecardLines, StepUpScreen, WebSecurity,
-    csrf_token, intake_report_page, money_view_csv_file, money_view_page, month_start, no_store,
-    owner_record_minutes, owner_scorecard_page, owner_step_up_page, post_expense,
-    refuse_cross_site, require_owner_step_up,
+    OwnerAuthError, OwnerToolError, ScorecardInputs, ScorecardLines, WebSecurity, csrf_token,
+    intake_report_page, money_view_csv_file, money_view_page, month_start, no_store,
+    owner_record_minutes, owner_scorecard_page, post_expense, refuse_cross_site,
+    require_owner_step_up,
 };
 use serde::Deserialize;
 use sqlx::{PgConnection, PgPool};
 
-use crate::owner_signin::{OwnerSite, note_owner_site, require_owner};
+use crate::owner_signin::{OwnerSite, note_owner_site, require_owner, stale_factor};
 
 /// What the owner reports take from `Settings` (OPS-039, OPS-040, OPS-047, FEE-046; D-3890 (2),
 /// D-5318 (2)): the set-aside basis points, the golden-set target, the scorecard's lines, the
@@ -357,7 +357,9 @@ async fn money_csv(
     drop(db);
     match gate {
         Ok(()) => {}
-        Err(OwnerAuthError::NeedsFreshFactor) => return csv_step_up(&jar),
+        Err(OwnerAuthError::NeedsFreshFactor) => {
+            return stale_factor(&reports.pool, &jar).await;
+        }
         Err(_) => return failed("money csv authorization"),
     }
     let Some(first) = month_of(&query, now) else {
@@ -374,17 +376,6 @@ async fn money_csv(
         }
         Err(OwnerToolError::Refused) => StatusCode::BAD_REQUEST.into_response(),
         Err(_) => failed("money csv"),
-    }
-}
-
-/// SEC-043: the standard fresh-factor form, never CSV or an attachment.
-fn csv_step_up(jar: &CookieJar) -> Response {
-    let Some(csrf) = csrf_token(jar) else {
-        return failed("csrf token");
-    };
-    match owner_step_up_page(&csrf, StepUpScreen::Ask) {
-        Ok(html) => (StatusCode::UNAUTHORIZED, Html(html)).into_response(),
-        Err(_) => failed("step-up render"),
     }
 }
 

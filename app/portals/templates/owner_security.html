@@ -13,7 +13,7 @@
 <p><a href="{{ crate::owner_portal::OWNER_HOME_ROUTE }}">Owner home</a></p>
 <p>You sign in with your password plus one of these. Keep at least two, so losing one device does not lock you out.</p>
 {% if self.too_few() %}<p id="too-few"><strong>You have only one sign-in method.</strong> If you lose it, you are locked out. Your paper recovery codes will not work until you add a second.</p>
-{% endif %}<p>To change anything here, you need a code from your authenticator app entered in the last 5 minutes. If it's been longer, <a href="{{ crate::owner_step_up_page::OWNER_STEP_UP_ROUTE }}">enter a new code</a> first.</p>
+{% endif %}<p>To change anything here, you must have confirmed it's you in the last 5 minutes. If it's been longer, <a href="{{ crate::owner_step_up_page::OWNER_STEP_UP_ROUTE }}">confirm it's you</a> first.</p>
 <h2 id="methods">Your methods</h2>
 {% if factors.is_empty() %}<p>None.</p>
 {% else %}<ul id="method-list">

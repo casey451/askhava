@@ -22,9 +22,9 @@ use laftly_portals::api::{
     ButtonForm, CookieJar, CsrfField, CsrfForm, FactorNote, OWNER_ADD_PASSKEY_OPTIONS_ROUTE,
     OWNER_ADD_PASSKEY_ROUTE, OWNER_ADD_TOTP_ROUTE, OWNER_CONFIRM_TOTP_ROUTE,
     OWNER_REMOVE_FACTOR_ROUTE, OWNER_SECURITY_ROUTE, OwnerAuth, OwnerAuthError, OwnerPrincipal,
-    StepUpScreen, WebSecurity, confirm_owner_totp, csrf_token, finish_passkey_registration,
-    new_authenticator_page, no_store, owner_security_page, owner_step_up_page,
-    passkey_registration_options, refuse_cross_site, remove_owner_factor, start_owner_totp,
+    WebSecurity, confirm_owner_totp, csrf_token, finish_passkey_registration,
+    new_authenticator_page, no_store, owner_security_page, passkey_registration_options,
+    refuse_cross_site, remove_owner_factor, start_owner_totp,
 };
 use laftly_privacy::api::Vault;
 use serde::Deserialize;
@@ -32,7 +32,9 @@ use sqlx::pool::PoolConnection;
 use sqlx::types::Uuid;
 use sqlx::{PgPool, Postgres};
 
-use crate::owner_signin::{Issued, OwnerSite, note_owner_site, owner_auth, require_owner};
+use crate::owner_signin::{
+    Issued, OwnerSite, note_owner_site, owner_auth, require_owner, stale_factor,
+};
 
 #[derive(Clone)]
 struct Factors {
@@ -165,12 +167,16 @@ async fn shown(mut a: Asked, note: Option<FactorNote>) -> Response {
 
 /// What a failed change answers: the step-up form as a 401 for a stale factor, the page with
 /// `refused` for a refusal, else a 500.
-async fn not_changed(a: Asked, error: OwnerAuthError, refused: FactorNote) -> Response {
+async fn not_changed(
+    (pool, jar): (&PgPool, &CookieJar),
+    a: Asked,
+    (error, refused): (OwnerAuthError, FactorNote),
+) -> Response {
     match error {
-        OwnerAuthError::NeedsFreshFactor => match owner_step_up_page(&a.csrf, StepUpScreen::Ask) {
-            Ok(html) => (StatusCode::UNAUTHORIZED, Html(html)).into_response(),
-            Err(_) => failed("step-up render"),
-        },
+        OwnerAuthError::NeedsFreshFactor => {
+            drop(a.db);
+            stale_factor(pool, jar).await
+        }
         OwnerAuthError::Refused | OwnerAuthError::Passkey => shown(a, Some(refused)).await,
         OwnerAuthError::Vault => shown(a, Some(FactorNote::NoVault)).await,
         _ => failed("change"),
@@ -231,7 +237,7 @@ async fn add_passkey(
     let answer = (party, challenge, body.passkey.as_str(), site.matched());
     match finish_passkey_registration(&mut a.db, &a.principal, answer, a.now).await {
         Ok(()) => shown(a, Some(FactorNote::Added)).await,
-        Err(error) => not_changed(a, error, FactorNote::PasskeyFailed).await,
+        Err(error) => not_changed((&state.pool, &jar), a, (error, FactorNote::PasskeyFailed)).await,
     }
 }
 
@@ -253,7 +259,7 @@ async fn add_authenticator(
             Ok(html) => Html(html).into_response(),
             Err(_) => failed("key page"),
         },
-        Err(error) => not_changed(a, error, FactorNote::NoVault).await,
+        Err(error) => not_changed((&state.pool, &jar), a, (error, FactorNote::NoVault)).await,
     }
 }
 
@@ -274,7 +280,7 @@ async fn confirm_authenticator(
     let answer = (party, challenge, body.code.as_str(), site.matched());
     match confirm_owner_totp(&mut a.db, &a.principal, answer, a.now).await {
         Ok(()) => shown(a, Some(FactorNote::Added)).await,
-        Err(error) => not_changed(a, error, FactorNote::WrongCode).await,
+        Err(error) => not_changed((&state.pool, &jar), a, (error, FactorNote::WrongCode)).await,
     }
 }
 
@@ -293,6 +299,6 @@ async fn remove(
     let which = (factor, site.matched());
     match remove_owner_factor(&mut a.db, &a.principal, which, a.now).await {
         Ok(note) => shown(a, Some(note)).await,
-        Err(error) => not_changed(a, error, FactorNote::Gone).await,
+        Err(error) => not_changed((&state.pool, &jar), a, (error, FactorNote::Gone)).await,
     }
 }
