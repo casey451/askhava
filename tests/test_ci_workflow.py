@@ -136,7 +136,7 @@ def test_each_changes_step_passes_its_own_rule_and_trusts_only_a_proven_line() -
         step, name = _changes(job), _ci()["jobs"][job]["name"]
         text = step["run"]
         assert step["env"]["GH_TOKEN"] == "${{ github.token }}", job
-        assert 'line="$(python3 scripts/ci_proven.py --job "$1" --flag "$2" --step-script "$0" || true)"' in text
+        assert 'line="$(python3 -I scripts/ci_proven.py --job "$1" --flag "$2" --step-script "$0" || true)"' in text
         assert '[[ "$line" =~ ^proven=[0-9a-f]{40}$ ]]' in text and text.count("ci_proven.py") == 1, job
         flags = [flag for _rule, flag in rule_of.findall(text)]
         assert sorted(flags) == sorted(flag for _name, flag in calls) and len(set(flags)) == len(flags), job
@@ -187,6 +187,28 @@ FETCH_MAIN = "main:refs/remotes/origin/main"
 TRAIN_IF = "${{ !startsWith(github.ref_name, 'claude/train/') }}"
 
 
+def _code(step: dict[str, Any]) -> str:
+    """What the step uses and runs, without its comment lines."""
+    lines = [str(step.get("uses", "")), *str(step.get("run", "")).splitlines()]
+    return "\n".join(line for line in lines if not line.strip().startswith("#"))
+
+
+@pytest.mark.parametrize("job", sorted(PROOF_CALLS))
+def test_no_step_runs_python_or_a_script_before_the_proof(job: str) -> None:
+    """D-7654: an earlier Python step without `-I` would import a module planted in scripts/, which could rewrite
+    ci_proven.py before `changes` runs it."""
+    steps = _ci()["jobs"][job]["steps"]
+    earlier = steps[:[s.get("id") for s in steps].index("changes")]
+    assert earlier and [s.get("name") for s in earlier if re.search(r"python|scripts/|npm |cargo ", _code(s))] == []
+
+
+def test_the_two_checks_that_need_only_the_standard_library_run_isolated() -> None:
+    """D-7654: check_pr_change.py imports runner/ and check_plan_lock.py, so it cannot take `-I`."""
+    code = "\n".join(_code(step) for job in _ci()["jobs"].values() for step in job["steps"])
+    for script in ("check_doc_compaction.py", "check_plan_lock.py"):
+        assert code.count(f"scripts/{script}") == code.count(f"python3 -I scripts/{script}") == 1, script
+
+
 def test_main_is_fetched_by_an_unconditional_step_before_the_delete_guard() -> None:
     """D-4281, T640: the delete guard, the merge base and the mutants read origin/main on every ref, train included."""
     steps = _ci()["jobs"]["checks"]["steps"]
@@ -218,7 +240,7 @@ def test_only_the_plan_lock_and_change_rules_skip_a_train_ref() -> None:
     marked = [(name, s) for name, job in jobs.items() for s in job["steps"] if "claude/train" in str(s)]
     assert [(name, s["if"]) for name, s in marked] == [("checks", TRAIN_IF)]
     lines = [line.strip() for line in marked[0][1]["run"].splitlines() if line.strip()]
-    assert lines == ["python3 scripts/check_plan_lock.py",
+    assert lines == ["python3 -I scripts/check_plan_lock.py",
                      'python3 scripts/check_pr_change.py --base origin/main --branch "$HEAD_BRANCH"']
     assert str(jobs).count("claude/train") == 1
     assert not any("ref_name" in str(s.get("if", "")) or "head_ref" in str(s.get("if", ""))

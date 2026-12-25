@@ -517,10 +517,13 @@ def github(answers: dict[str, Any]) -> Iterator[tuple[str, list[str]]]:
         server.server_close()
 
 
-def ally_step(tmp_path: Path, answers: dict[str, Any], **over: str) -> tuple[str, str, list[str]]:
-    """(GITHUB_OUTPUT, stdout, the API paths asked for) of a11y.yml's `changes` step run at the repository's HEAD."""
-    flow = yaml.safe_load((ROOT / A11Y).read_text(encoding="utf-8"))
-    (step,) = [s for s in flow["jobs"]["a11y"]["steps"] if s.get("id") == "changes"]
+def changes_step(tmp_path: Path, workflow: str, job_id: str, answers: dict[str, Any],
+                 **over: str) -> tuple[str, str, list[str]]:
+    """(GITHUB_OUTPUT, stdout, the API paths asked for) of a job's real `changes` step run at the repository's HEAD,
+    from a file as the runner runs it (ci.yml's steps hand the script their own `$0`)."""
+    flow = yaml.safe_load((ROOT / workflow).read_text(encoding="utf-8"))
+    (step,) = [s for s in flow["jobs"][job_id]["steps"] if s.get("id") == "changes"]
+    (tmp_path / "step.sh").write_text(step["run"], encoding="utf-8")
     (tmp_path / "bin").mkdir()
     shim = tmp_path / "bin/git"
     shim.write_text(f'#!/bin/sh\n[ "$1" = "$FAIL_GIT" ] && exit 1\n[ "$1" = fetch ] && exit 0\n'
@@ -532,13 +535,18 @@ def ally_step(tmp_path: Path, answers: dict[str, Any], **over: str) -> tuple[str
     with github(answers) as (url, asked):
         env = {"PATH": f"{tmp_path / 'bin'}:/usr/bin:/bin", "GITHUB_OUTPUT": str(tmp_path / "out"),
                "RUNNER_TEMP": str(tmp_path), "EVENT_NAME": event, "GITHUB_EVENT_NAME": event,
-               "GITHUB_REF_NAME": BRANCH, "GITHUB_WORKFLOW_REF": f"{REPO}/{A11Y}@refs/heads/{BRANCH}",
+               "GITHUB_REF_NAME": BRANCH, "GITHUB_WORKFLOW_REF": f"{REPO}/{workflow}@refs/heads/{BRANCH}",
                "GH_TOKEN": "fake-token-not-a-secret", "GITHUB_REPOSITORY": REPO, "GITHUB_API_URL": url, **over}
-        done = subprocess.run(["bash", "-e", "-c", step["run"]], cwd=tmp_path / "repo", env=env, capture_output=True,
-                              text=True, check=False)
+        done = subprocess.run(["bash", "-e", str(tmp_path / "step.sh")], cwd=tmp_path / "repo", env=env,
+                              capture_output=True, text=True, check=False)
     assert done.returncode == 0, done.stderr
     assert "fake-token" not in done.stdout + done.stderr
     return (tmp_path / "out").read_text(encoding="utf-8"), done.stdout, asked
+
+
+def ally_step(tmp_path: Path, answers: dict[str, Any], **over: str) -> tuple[str, str, list[str]]:
+    """a11y.yml's `changes` step."""
+    return changes_step(tmp_path, A11Y, "a11y", answers, **over)
 
 
 def assert_ally_runs(tmp_path: Path, answers: dict[str, Any], why: str, **over: str) -> None:
@@ -652,13 +660,45 @@ def test_ally_asks_for_no_proof_when_the_steps_own_git_failed(tmp_path: Path, co
     assert "proven=" not in stdout and asked == []
 
 
-def test_a_module_planted_beside_the_script_cannot_print_a_proof(tmp_path: Path) -> None:
-    """`python3 -I` keeps scripts/ off the import path; without it this json package would answer for the script."""
-    ally_repo(tmp_path)
+def plant_json(tmp_path: Path) -> None:
+    """A json package beside the script that prints a proof when imported."""
     planted = tmp_path / "repo/scripts/json/__init__.py"
     planted.parent.mkdir(parents=True)
     planted.write_text(f"import os\nprint('proven={'f' * 40}', flush=True)\nos._exit(0)\n", encoding="utf-8")
+
+
+def test_a_module_planted_beside_the_script_cannot_print_a_proof(tmp_path: Path) -> None:
+    """`python3 -I` keeps scripts/ off the import path; without it this json package would answer for the script."""
+    ally_repo(tmp_path)
+    plant_json(tmp_path)
     assert_ally_runs(tmp_path, ally_answers([]), "no Ally job in a a11y.yml push run on C")
+
+
+@pytest.mark.parametrize("planted", [False, True])
+@pytest.mark.parametrize("job_flag", [key for key in STEPS if key[1] != "npm"])
+def test_ci_steps_take_a_real_proof_and_never_a_planted_modules(tmp_path: Path, job_flag: tuple[str, str],
+                                                                planted: bool) -> None:
+    """D-7654: each `changes` step of ci.yml, run whole. Isolated, the script still proves a green HEAD^1; with a json
+    package beside it and no run on HEAD^1, the flag stays true."""
+    (name_, flag), repo = job_flag, make(tmp_path)
+    if planted:
+        plant_json(tmp_path)
+    api = Api([] if planted else [run(repo.c)], {11: [job(name_)]})
+    output, stdout, _asked = changes_step(tmp_path, ci_proven.WORKFLOW, STEPS[job_flag], api.answers,
+                                          GITHUB_REF_NAME="claude/not-a-task")
+    line = f"unproven: no {name_} job in a ci.yml push run on C" if planted else f"proven={repo.c}"
+    assert f"{name_} {flag}: {line}\n" in stdout
+    assert f"{flag}={'true' if planted else 'false'}" in output.splitlines()
+
+
+def test_every_workflow_runs_the_script_isolated() -> None:
+    """D-7654: a call without `-I`, in any workflow or action, would import a module planted in scripts/. The script
+    may be named in .github only as part of the isolated call."""
+    texts = {path: path.read_text(encoding="utf-8") for path in sorted((ROOT / ".github").rglob("*.y*ml"))}
+    named = {path.name: text.count("ci_proven") for path, text in texts.items() if "ci_proven" in text}
+    assert named == {"a11y.yml": 1, "ci.yml": 4}
+    for path, text in texts.items():
+        assert text.count("ci_proven") == text.count('"$(python3 -I scripts/ci_proven.py '), path.name
 
 
 @pytest.mark.parametrize("over", [{"event": "workflow_call"}, {"event": "schedule"}, {"event": "workflow_dispatch"},
