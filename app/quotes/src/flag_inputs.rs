@@ -1,6 +1,6 @@
 //! The crowded-trade flag's quote inputs (OPS-027; D-464, D-4280, D-4311), read-only.
 //!
-//! The caller passes one trade's job IDs (`jobs_by_trade` in `scorecard_inputs.rs`, keyed on the
+//! The caller passes one trade's job IDs (`jobs_carded_in` in `scorecard_inputs.rs`, keyed on the
 //! first sent card's `quotes.shown_card.category`) and a calendar month as `[from, to)`; the
 //! month's jobs are those whose first card was sent in it. Each counts its confirmed quotes
 //! received before `to` (an unconfirmed quote is never shown, so it is not a quote she got), and a

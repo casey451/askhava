@@ -16,9 +16,9 @@ use laftly_payments::api::{
 use laftly_picks::api::{confirmed_share, diagnostic_share, picked_requests};
 use laftly_quotes::api::{
     Format, NoteProblem, Price, QuoteForm, QuoteRules, RequestQuotes, Saved, TradeJobs,
-    active_businesses, check_note, diagnostic_quotes, jobs_by_trade, median_quote_minutes,
-    notes_returned, parse_quote, quotes_per_business, record_note_returned, request_quotes,
-    requests_with_quotes, save_quote,
+    active_businesses, check_note, diagnostic_quotes, jobs_by_trade, jobs_carded_in,
+    median_quote_minutes, notes_returned, parse_quote, quotes_per_business, record_note_returned,
+    request_quotes, requests_with_quotes, save_quote,
 };
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -376,6 +376,46 @@ async fn quote_and_pick_inputs_from_planted_rows(pool: PgPool) {
     assert_eq!(confirmed, Some(Share { part: 2, whole: 3 }));
     let share = diagnostic_share(&mut db, &plumbing, (from, to), &diagnostic).await;
     assert_eq!(share.expect("share"), Some(Share { part: 1, whole: 3 }));
+}
+
+/// L-3040 (OPS-039, D-3921): the list for the request-level readers holds only the jobs carded in
+/// the window, one carded exactly at its start and none at its end or a year before, and their
+/// figures from it are those from every job ever carded.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3040_the_request_level_list_holds_the_windows_jobs_only(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    plant_quotes(&mut db).await;
+    let (from, to) = (at(WINDOW.0, 0), at(WINDOW.1, 0));
+    for (job, d) in [(27, -355), (28, 13), (29, 14)] {
+        card(&mut db, job, "plumbing", d, false).await;
+    }
+    for (job, sent) in [(28, from), (29, to)] {
+        sqlx::query(
+            "UPDATE quotes.shown_card SET sent_at = $2, recorded_at = $2 WHERE job_id = $1",
+        )
+        .bind(id(job))
+        .bind(sent.to_sqlx())
+        .execute(&mut *db)
+        .await
+        .expect("card time");
+    }
+    let every = jobs_by_trade(&mut db, to).await.expect("every");
+    let carded = jobs_carded_in(&mut db, (from, to)).await.expect("carded");
+    let lists: Vec<_> = carded.iter().map(|t| (t.trade.as_str(), &t.jobs)).collect();
+    let (electrical, plumbing) = (vec![id(25)], vec![id(21), id(22), id(26), id(28)]);
+    assert_eq!(
+        lists,
+        [("electrical", &electrical), ("plumbing", &plumbing)]
+    );
+    let all = &every[1].jobs;
+    assert!(all.contains(&id(23)) && all.contains(&id(27)), "{all:?}");
+    let few = request_quotes(&mut db, &plumbing, from, to).await;
+    assert_eq!(few, request_quotes(&mut db, all, from, to).await);
+    for min in [1, 2] {
+        let few = requests_with_quotes(&mut db, &plumbing, (from, to), min).await;
+        let of_all = requests_with_quotes(&mut db, all, (from, to), min).await;
+        assert_eq!(few, of_all);
+    }
 }
 
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]

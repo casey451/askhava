@@ -140,8 +140,8 @@ pub use crate::quote_facts::{
 pub use crate::quote_rules::quote_rules;
 pub use crate::scorecard_inputs::{
     NOTE_RETURNED_ACTION, RequestQuotes, TradeJobs, active_businesses, diagnostic_quotes,
-    jobs_by_trade, median_quote_minutes, notes_returned, quotes_per_business, record_note_returned,
-    request_quotes, requests_with_quotes,
+    jobs_by_trade, jobs_carded_in, median_quote_minutes, notes_returned, quotes_per_business,
+    record_note_returned, request_quotes, requests_with_quotes,
 };
 pub use crate::service::{
     MIN_ACTIVE_BUSINESSES, card_holders, coverage, coverage_in_reach, request_coverage, send_cards,

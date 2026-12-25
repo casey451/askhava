@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT category, array_agg(job_id ORDER BY job_id) AS \"jobs!\" FROM quotes.shown_card WHERE sent_at >= $1 AND sent_at < $2 GROUP BY category ORDER BY category",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "category",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "quotes.shown_card",
+            "name": "category"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "jobs!",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "4c69e2b84fc063af616eb654ed3c6efbf162c4fc3033e7982dc32a0c1f1cd199"
+}

@@ -96,7 +96,7 @@ pub use crate::backup_choice::{
     bind_backup, choose_backup, store_backup,
 };
 pub use crate::business_left::{end_for_leaving, lock_waiting_picks_on, waiting_picks_of};
-pub use crate::business_numbers::{PickNumbers, pick_numbers};
+pub use crate::business_numbers::{PickNumbers, connections, pick_numbers};
 pub use crate::cant_take::end_for_fee_terms;
 pub use crate::cant_take::{cant_take, cant_take_job, cant_take_link};
 pub use crate::confirm::{

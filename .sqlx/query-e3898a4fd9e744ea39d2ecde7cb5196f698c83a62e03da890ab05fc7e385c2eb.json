@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT job_id, released_at FROM picks.release WHERE business_id = $1 ORDER BY released_at",
+  "query": "SELECT job_id, released_at FROM picks.release\n          WHERE business_id = $1 AND job_id = ANY($2) ORDER BY released_at",
   "describe": {
     "columns": [
       {
@@ -28,7 +28,8 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "Uuid",
+        "UuidArray"
       ]
     },
     "nullable": [
@@ -36,5 +37,5 @@
       false
     ]
   },
-  "hash": "5e2ced571c06fa528e1fe5c0d6d8bf297b98d3570994622ca37a1da12257ac9d"
+  "hash": "e3898a4fd9e744ea39d2ecde7cb5196f698c83a62e03da890ab05fc7e385c2eb"
 }

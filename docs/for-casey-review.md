@@ -4195,3 +4195,4 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - **D-7657** (December 25, 2026): when someone on a business's team links a new phone, the owner now gets the email about it. Before, that email could never go out, because it needed digits of the number that we don't keep. "{member}" is the teammate's sign-in email address, or "Someone on your team" if we can't read it. Drafts for your review, the Spanish by a native speaker:
   - "{member} linked a new phone to {business} on Laftly. It works only after you approve it: {link}" / "{member} vinculó un teléfono nuevo a {business} en Laftly. Solo funcionará cuando usted lo apruebe: {link}"
   - With no name to show: "Someone on your team" and "your business" / "Alguien de su equipo" and "su negocio".
+- **D-7670** (December 25, 2026): business home pages, your scorecard and the old-data clean-up stay quick as records grow. Nothing you see changes.

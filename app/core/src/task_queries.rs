@@ -14,6 +14,8 @@ use crate::tasks::{Claimed, NewTask, TaskError};
 /// PRIV-007, D-1839: true while any `core.task` of `kind` whose dedupe key starts with
 /// `key_prefix` has not finished: still due, running, or dead-lettered after its last attempt
 /// (`done_at` unset). The prefix is compared as plain text, so `%` and `_` match only themselves.
+/// The two byte-order bounds (the prefix, and the prefix with Unicode's last character) say the same
+/// again in the form `task_unfinished_idx` can search under a plan kept for any prefix (L-2658).
 ///
 /// # Errors
 /// [`TaskError::Db`] when the read fails.
@@ -24,7 +26,8 @@ pub async fn unfinished(
 ) -> Result<bool, TaskError> {
     sqlx::query_scalar!(
         r#"SELECT EXISTS (SELECT 1 FROM core.task WHERE kind = $1 AND done_at IS NULL
-           AND starts_with(dedupe_key, $2)) AS "unfinished!""#,
+           AND starts_with(dedupe_key, $2)
+           AND dedupe_key ~>=~ $2 AND dedupe_key ~<~ ($2 || chr(1114111))) AS "unfinished!""#,
         kind,
         key_prefix,
     )

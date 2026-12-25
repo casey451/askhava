@@ -20,6 +20,7 @@ use laftly_jobs::api::{
 use laftly_ops::api::{DigestAlert, audit_subjects, digest_alerts, latest_audit};
 use laftly_ops::api::{open_help_requests, system_status_changes, trade_active_counts};
 use laftly_privacy::api::{OwnerSessionProof, problem_words};
+use laftly_quotes::api::TradeJobs;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -412,12 +413,20 @@ async fn crowded(
 ) -> Result<Vec<CrowdedTrade>, DigestError> {
     let last = month(now, 1)?;
     let trades = read(laftly_quotes::api::jobs_by_trade(conn, last.1).await)?;
+    let carded = read(laftly_quotes::api::jobs_carded_in(conn, last).await)?;
     let mut out = Vec::new();
     for active in read(trade_active_counts(conn).await)? {
-        let Some(t) = trades.iter().find(|t| t.trade == active.trade) else {
+        // The month's quotes need only its own jobs (L-3040); a win may be on an earlier one.
+        let of_trade = |t: &&TradeJobs| t.trade == active.trade;
+        let month_and_all = carded
+            .iter()
+            .find(of_trade)
+            .zip(trades.iter().find(of_trade));
+        let Some((month_jobs, t)) = month_and_all else {
             continue;
         };
-        let Some(q) = read(laftly_quotes::api::month_quotes(conn, &t.jobs, last).await)? else {
+        let month_quotes = laftly_quotes::api::month_quotes(conn, &month_jobs.jobs, last).await;
+        let Some(q) = read(month_quotes)? else {
             continue;
         };
         if !is_crowded(active.active, q.median_tenths, limits) {

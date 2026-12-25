@@ -13,9 +13,9 @@
 
 use jiff::Timestamp;
 use laftly_integration::set_app_role;
-use laftly_jobs::api::{Finished, finished_counts};
+use laftly_jobs::api::{Finished, finished_counts, left_connected};
 use laftly_payments::api::{business_statement, saved_cards};
-use laftly_picks::api::pick_numbers;
+use laftly_picks::api::{connections, pick_numbers};
 use laftly_portals::api::{PaymentMethod, billing_page};
 use laftly_quotes::api::{median_tenths, quote_numbers};
 use sqlx::types::Uuid;
@@ -158,8 +158,9 @@ fn connected_then<'a>(
 /// The panel's figures for `business` in `month`.
 async fn finished(pool: &PgPool, business: Uuid, month: (Timestamp, Timestamp)) -> Finished {
     let mut db = app(pool).await;
-    let picks = pick_numbers(&mut db, business, month).await.expect("picks");
-    finished_counts(&mut db, &picks.connected, month)
+    let left = left_connected(&mut db, month).await.expect("left");
+    let mine = connections(&mut db, business, &left).await.expect("mine");
+    finished_counts(&mut db, &mine, month)
         .await
         .expect("finished")
 }
@@ -362,6 +363,46 @@ async fn l3107_an_old_release_finished_this_month_still_counts(pool: PgPool) {
     assert_eq!((now.done, now.no, now.other), (2, 0, 0));
     let before = finished(&pool, a, october()).await;
     assert_eq!((before.done, before.no, before.other), (5, 0, 0));
+}
+
+/// L-3107 (BIZ-025, D-250): the panel reads only a business's connections that ended in the month,
+/// not every one it ever had: of six ended earlier or still going, one ended this month, twice
+/// connected, and another business's, only its own job's two connections are read, oldest first.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3107_only_the_months_connections_are_read(pool: PgPool) {
+    let (a, b) = (Uuid::new_v4(), Uuid::new_v4());
+    let mut db = pool.acquire().await.expect("connection");
+    let (first, again) = ("2026-03-02T18:00:00Z", "2026-11-03T18:00:00Z");
+    for _ in 0..5 {
+        let moves = connected_then(first, "done", "2026-10-05T18:00:00Z");
+        let job = job_with(&mut db, &moves).await;
+        connect(&mut db, job, a, first).await;
+    }
+    let mut moves = connected_then(first, "done", first);
+    moves.pop();
+    let going = job_with(&mut db, &moves).await;
+    connect(&mut db, going, a, first).await;
+    let mut moves = connected_then(first, "quotes_ready", "2026-03-09T18:00:00Z");
+    moves.extend([
+        ("quotes_ready", "connected", again),
+        ("connected", "done", "2026-11-09T18:00:00Z"),
+        ("done", "connected", "2026-11-10T18:00:00Z"),
+        ("connected", "closed", "2026-11-11T18:00:00Z"),
+    ]);
+    let mine = job_with(&mut db, &moves).await;
+    connect(&mut db, mine, a, first).await;
+    connect(&mut db, mine, a, again).await;
+    let moves = connected_then(again, "done", "2026-11-09T18:00:00Z");
+    let other = job_with(&mut db, &moves).await;
+    connect(&mut db, other, b, again).await;
+    let mut reader = app(&pool).await;
+    let mut left = left_connected(&mut reader, november()).await.expect("left");
+    left.sort_unstable();
+    let mut want = vec![mine, other];
+    want.sort_unstable();
+    assert_eq!(left, want, "each job once");
+    let read = connections(&mut reader, a, &left).await.expect("read");
+    assert_eq!(read, [(mine, at(first)), (mine, at(again))]);
 }
 
 /// Saves a fake card (brand, last four) for `business`, removed when `removed`.
