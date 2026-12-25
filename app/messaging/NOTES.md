@@ -395,3 +395,4 @@
 - [OPS-038 SEC-018] (fix) L-2120, D-7673: `EmailLog::dropped`; a dropped email answers `EmailError::Refused`. Test: `tests/integration/tests/email_due.rs`.
 - [OPS-046] (fix) L-2284, D-7673: `email_days` ends a day 24 hours on. Test: `tests/integration/tests/scorecard_email.rs`.
 - [BIZ-018 TXT-039] (fix) L-2331, D-7673: `Registry::check` refuses `spanish_stays_on` for a business. Test: `src/tests/template_registry.rs`.
+- [BIZ-040 SEC-026] (fix) L-3442, D-7642: `MailboxCodeSender::send_pooled` returns the checkout before the provider call, as `SignInLinkSender::send_pooled` does.
