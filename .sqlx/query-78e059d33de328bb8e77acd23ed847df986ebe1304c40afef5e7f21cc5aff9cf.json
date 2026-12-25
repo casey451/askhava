@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "ANALYZE licensing.city_license_entry",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "78e059d33de328bb8e77acd23ed847df986ebe1304c40afef5e7f21cc5aff9cf"
+}

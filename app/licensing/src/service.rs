@@ -18,6 +18,7 @@ use jiff_sqlx::ToSqlx;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
+use crate::city_list::{candidates, names_of};
 use crate::handlers::arizona_day;
 use crate::imports::{self, CityRow, ImportError, ParsedList, RocRow};
 use crate::models::{CityListStanding, CityRecord};
@@ -485,8 +486,8 @@ pub async fn latest_check_allows_card(
     Ok(latest.is_some_and(|r| r.fresh && r.status == "active"))
 }
 
-/// Matches one business's own names on the latest city list (LIC-010, LIC-011); `Pending` before
-/// any city list.
+/// Matches one business's own names on the latest city list (LIC-010, LIC-011), reading only the
+/// rows that may match (L-1948); `Pending` before any city list.
 ///
 /// # Errors
 ///
@@ -495,18 +496,8 @@ pub async fn city_standing(
     conn: &mut PgConnection,
     business: &CityRecord,
 ) -> Result<CityListStanding, ImportError> {
-    let latest = match latest_import(conn, "city").await {
-        Err(ImportError::NoList) => return Ok(CityListStanding::Pending),
-        other => other?,
-    };
-    let rows = db(sqlx::query_as!(
-        CityRecord,
-        "SELECT business_name, trade_name, owner_name, license_number \
-         FROM licensing.city_license_entry WHERE import_id = $1",
-        latest,
-    )
-    .fetch_all(&mut *conn)
-    .await)?;
+    let found = candidates(conn, names_of(business)).await?;
+    let rows: Vec<CityRecord> = found.into_iter().map(|entry| entry.record).collect();
     Ok(city_list_standing(business, &rows))
 }
 
