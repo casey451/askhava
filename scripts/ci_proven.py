@@ -3,7 +3,7 @@
 compile flag that D-489's rule set true back to false, because the same job already passed on a commit whose
 compiled inputs for that job are byte-identical?
 
-Usage (inside a `changes` step, after the rule ran): `python3 scripts/ci_proven.py --job <job name> --flag
+Usage (inside a `changes` step, after the rule ran): `python3 -I scripts/ci_proven.py --job <job name> --flag
 <rust|npm|run> --step-script "$0"`. `$0` is the file the runner wrote the step's script to, so the rule is read
 from the very `grep -Eq '<rule>' ... && <flag>=true` the step just ran, never from a second copy.
 

@@ -135,6 +135,55 @@ jobs:
           # --verbose prints each finding's rule, file and line; --redact still hides the value (D-582).
           "$RUNNER_TEMP/gitleaks/gitleaks" dir . --no-banner --redact --verbose --exit-code 1
 
+      # The next three steps come before every step that runs a script of this repository (D-7654): a module planted in
+      # scripts/ is imported by any Python step without -I and could rewrite the proof script before it answers.
+      - name: Fetch main (read-only, every ref; the delete guard, the merge base and the mutants need it, D-4281)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The checkout keeps no credentials; fetch main with the job token (read-only), masked in logs.
+          git fetch --no-tags --depth=200 "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" main:refs/remotes/origin/main
+
+      - name: A check that exists on main cannot be skipped by deleting its inputs (D-479)
+        run: |
+          # Fails closed: without main to compare with, a deleted input could not be seen.
+          git rev-parse --verify --quiet "origin/main^{commit}" >/dev/null || { echo "origin/main cannot be read"; exit 1; }
+          for f in Cargo.toml Cargo.lock package-lock.json rust-toolchain.toml deny.toml tests/coverage_floor.json tests/mutation/mutants.toml; do
+            if git cat-file -e "origin/main:$f" 2>/dev/null; then
+              test -f "$f" || { echo "$f exists on main but not here: a required check would be skipped"; exit 1; }
+            fi
+          done
+
+      - name: What this change touches (compile only when code changed, D-489)
+        id: changes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The nightly (called with the caller's event name, schedule or workflow_dispatch) and every run on main
+          # compile everything. A branch run compiles the Rust
+          # workspace and the npm tree only when the diff against main touches them; the skip guard above has
+          # already failed the run if a compiled input was deleted, so a docs-only change cannot hide one.
+          if [ "$EVENT_NAME" = "schedule" ] || [ "$EVENT_NAME" = "workflow_dispatch" ] || [ "$GITHUB_REF_NAME" = "main" ]; then
+            echo "rust=true" >> "$GITHUB_OUTPUT"; echo "npm=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # Fail closed (D-5554): a failed merge-base or diff sets both flags, never reads as "nothing changed".
+          rust=false; npm=false
+          if ! base="$(git merge-base origin/main HEAD)"; then rust=true; npm=true; fi
+          if ! git diff --no-renames --name-only "$base" HEAD > "$RUNNER_TEMP/changed-files.txt"; then rust=true; npm=true; fi
+          < "$RUNNER_TEMP/changed-files.txt" grep -Eq '^(app/|tests/(integration|security|recovery|fixtures|mutation)/|scripts/run_named_mutants\.py|migrations/|docs/legal/|docs/catalog/|docs/architecture\.md|docs/copy/mail-app-steps\.md|schemas/|scripts/pii_scan\.py|scripts/bootstrap_roles\.sql|stand_ins/|kit/layers\.json|kit/allowed_crates\.txt|Cargo\.(toml|lock)|rust-toolchain\.toml|clippy\.toml|deny\.toml|\.sqlx/|\.github/workflows/ci\.yml)' && rust=true
+          < "$RUNNER_TEMP/changed-files.txt" grep -Eq '^(package(-lock)?\.json|tsconfig|eslint\.config|tests/(e2e|a11y)/|app/[^/]+/static/.*\.ts$|scripts/npm_audit\.py|\.github/workflows/ci\.yml)' && npm=true
+          # Proven-parent pass (D-4281): a flag set true may go back to false only on an exact proven= line.
+          proven() {
+            line="$(python3 -I scripts/ci_proven.py --job "$1" --flag "$2" --step-script "$0" || true)"
+            echo "$1 $2: $line"
+            [[ "$line" =~ ^proven=[0-9a-f]{40}$ ]]
+          }
+          if [ "$rust" = true ] && proven "Checks" rust; then rust=false; fi
+          if [ "$npm" = true ] && proven "Checks" npm; then npm=false; fi
+          echo "rust=$rust" >> "$GITHUB_OUTPUT"; echo "npm=$npm" >> "$GITHUB_OUTPUT"
+          echo "rust=$rust npm=$npm"
+
       - name: PII scan
         run: |
           python3 scripts/pii_scan.py
@@ -142,13 +191,6 @@ jobs:
       - name: No git conflict markers in tracked files (D-3307)
         run: |
           python3 scripts/check_conflict_markers.py
-
-      - name: Fetch main (read-only, every ref; the delete guard, the merge base and the mutants need it, D-4281)
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          # The checkout keeps no credentials; fetch main with the job token (read-only), masked in logs.
-          git fetch --no-tags --depth=200 "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" main:refs/remotes/origin/main
 
       - name: Commit-range scan check (planted two-commit secret)
         run: |
@@ -190,7 +232,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           # T499: the base (merge base, or HEAD^1 on main), the skip and any deepen fetch are decided in the script.
-          python3 scripts/check_doc_compaction.py --ci
+          python3 -I scripts/check_doc_compaction.py --ci
 
       # Skipped only on the merge train's throwaway refs (D-4281, T640): X carries two tasks' changes under no task
       # branch, so the change rules would fail it; both heads meet these rules on their own task branches.
@@ -199,7 +241,7 @@ jobs:
         env:
           HEAD_BRANCH: ${{ github.head_ref || github.ref_name }}
         run: |
-          python3 scripts/check_plan_lock.py
+          python3 -I scripts/check_plan_lock.py
           python3 scripts/check_pr_change.py --base origin/main --branch "$HEAD_BRANCH"
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -209,46 +251,6 @@ jobs:
       - name: PyYAML for the checks below (check_include_paths.py; pytest runs in the Python job, D-2782)
         run: |
           python3 -m pip install --quiet PyYAML==6.0.1
-
-      - name: A check that exists on main cannot be skipped by deleting its inputs (D-479)
-        run: |
-          # Fails closed: without main to compare with, a deleted input could not be seen.
-          git rev-parse --verify --quiet "origin/main^{commit}" >/dev/null || { echo "origin/main cannot be read"; exit 1; }
-          for f in Cargo.toml Cargo.lock package-lock.json rust-toolchain.toml deny.toml tests/coverage_floor.json tests/mutation/mutants.toml; do
-            if git cat-file -e "origin/main:$f" 2>/dev/null; then
-              test -f "$f" || { echo "$f exists on main but not here: a required check would be skipped"; exit 1; }
-            fi
-          done
-
-      - name: What this change touches (compile only when code changed, D-489)
-        id: changes
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          # The nightly (called with the caller's event name, schedule or workflow_dispatch) and every run on main
-          # compile everything. A branch run compiles the Rust
-          # workspace and the npm tree only when the diff against main touches them; the skip guard above has
-          # already failed the run if a compiled input was deleted, so a docs-only change cannot hide one.
-          if [ "$EVENT_NAME" = "schedule" ] || [ "$EVENT_NAME" = "workflow_dispatch" ] || [ "$GITHUB_REF_NAME" = "main" ]; then
-            echo "rust=true" >> "$GITHUB_OUTPUT"; echo "npm=true" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          # Fail closed (D-5554): a failed merge-base or diff sets both flags, never reads as "nothing changed".
-          rust=false; npm=false
-          if ! base="$(git merge-base origin/main HEAD)"; then rust=true; npm=true; fi
-          if ! git diff --no-renames --name-only "$base" HEAD > "$RUNNER_TEMP/changed-files.txt"; then rust=true; npm=true; fi
-          < "$RUNNER_TEMP/changed-files.txt" grep -Eq '^(app/|tests/(integration|security|recovery|fixtures|mutation)/|scripts/run_named_mutants\.py|migrations/|docs/legal/|docs/catalog/|docs/architecture\.md|docs/copy/mail-app-steps\.md|schemas/|scripts/pii_scan\.py|scripts/bootstrap_roles\.sql|stand_ins/|kit/layers\.json|kit/allowed_crates\.txt|Cargo\.(toml|lock)|rust-toolchain\.toml|clippy\.toml|deny\.toml|\.sqlx/|\.github/workflows/ci\.yml)' && rust=true
-          < "$RUNNER_TEMP/changed-files.txt" grep -Eq '^(package(-lock)?\.json|tsconfig|eslint\.config|tests/(e2e|a11y)/|app/[^/]+/static/.*\.ts$|scripts/npm_audit\.py|\.github/workflows/ci\.yml)' && npm=true
-          # Proven-parent pass (D-4281): a flag set true may go back to false only on an exact proven= line.
-          proven() {
-            line="$(python3 scripts/ci_proven.py --job "$1" --flag "$2" --step-script "$0" || true)"
-            echo "$1 $2: $line"
-            [[ "$line" =~ ^proven=[0-9a-f]{40}$ ]]
-          }
-          if [ "$rust" = true ] && proven "Checks" rust; then rust=false; fi
-          if [ "$npm" = true ] && proven "Checks" npm; then npm=false; fi
-          echo "rust=$rust" >> "$GITHUB_OUTPUT"; echo "npm=$npm" >> "$GITHUB_OUTPUT"
-          echo "rust=$rust npm=$npm"
 
       - name: Rust source rules (no allow without reason, no wildcard status arms, no TODO or dbg)
         run: |
@@ -469,7 +471,7 @@ jobs:
           < "$RUNNER_TEMP/changed-files.txt" grep -Eq '^(app/|tests/(integration|security|recovery|fixtures|mutation)/|scripts/run_named_mutants\.py|migrations/|docs/legal/|docs/catalog/|docs/architecture\.md|docs/copy/mail-app-steps\.md|schemas/|scripts/pii_scan\.py|scripts/bootstrap_roles\.sql|stand_ins/|kit/layers\.json|kit/allowed_crates\.txt|Cargo\.(toml|lock)|rust-toolchain\.toml|clippy\.toml|deny\.toml|\.sqlx/|\.github/workflows/ci\.yml)' && rust=true
           # Proven-parent pass (D-4281): a flag set true may go back to false only on an exact proven= line.
           proven() {
-            line="$(python3 scripts/ci_proven.py --job "$1" --flag "$2" --step-script "$0" || true)"
+            line="$(python3 -I scripts/ci_proven.py --job "$1" --flag "$2" --step-script "$0" || true)"
             echo "$1 $2: $line"
             [[ "$line" =~ ^proven=[0-9a-f]{40}$ ]]
           }
@@ -653,7 +655,7 @@ jobs:
           < "$RUNNER_TEMP/changed-files.txt" grep -Eq '^(app/|tests/(integration|security|recovery|fixtures|coverage_floor\.json)|scripts/coverage_floor\.py|migrations/|docs/legal/|docs/catalog/|docs/architecture\.md|docs/copy/mail-app-steps\.md|schemas/|scripts/pii_scan\.py|scripts/bootstrap_roles\.sql|stand_ins/|kit/layers\.json|kit/allowed_crates\.txt|Cargo\.(toml|lock)|rust-toolchain\.toml|clippy\.toml|deny\.toml|\.sqlx/|\.github/workflows/ci\.yml)' && rust=true
           # Proven-parent pass (D-4281): a flag set true may go back to false only on an exact proven= line.
           proven() {
-            line="$(python3 scripts/ci_proven.py --job "$1" --flag "$2" --step-script "$0" || true)"
+            line="$(python3 -I scripts/ci_proven.py --job "$1" --flag "$2" --step-script "$0" || true)"
             echo "$1 $2: $line"
             [[ "$line" =~ ^proven=[0-9a-f]{40}$ ]]
           }
@@ -807,7 +809,7 @@ jobs:
           < "$RUNNER_TEMP/changed-files.txt" grep -Eq '^(app/|migrations/|docs/legal/|docs/catalog/|docs/architecture\.md|docs/copy/mail-app-steps\.md|schemas/|stand_ins/|tests/(e2e|a11y|perf)/|tests/security/(Cargo\.toml|tests/(perf_db_route|control_router_absent)\.rs)|perf/|package(-lock)?\.json|tsconfig|Cargo\.(toml|lock)|rust-toolchain\.toml|\.sqlx/|\.github/workflows/(ci|a11y)\.yml)' && run=true
           # Proven-parent pass (D-4281): a flag set true may go back to false only on an exact proven= line.
           proven() {
-            line="$(python3 scripts/ci_proven.py --job "$1" --flag "$2" --step-script "$0" || true)"
+            line="$(python3 -I scripts/ci_proven.py --job "$1" --flag "$2" --step-script "$0" || true)"
             echo "$1 $2: $line"
             [[ "$line" =~ ^proven=[0-9a-f]{40}$ ]]
           }
