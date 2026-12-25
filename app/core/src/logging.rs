@@ -278,12 +278,25 @@ pub fn scrub_breadcrumb(mut crumb: Breadcrumb) -> Breadcrumb {
 }
 
 /// Replaces each word with an `@` (an email) and each run of seven or more
-/// digits, spaces and phone punctuation (a phone number) with [`REDACTED`]
-/// (PRIV-017). It over-redacts long numbers such as dates on purpose; names
+/// digits of any script, white space and number separators (a phone number)
+/// with [`REDACTED`] (PRIV-017, L-2638). It over-redacts long numbers such as dates on purpose; names
 /// and streets cannot be told apart from text, which is why they travel as
 /// [`Redacted`].
 #[must_use]
 pub fn scrub_text(text: &str) -> String {
+    masked(text, in_number)
+}
+
+/// [`scrub_text`] for a person's own copy of her words: a phone number is only digits, spaces and
+/// `+-().`, so her dates ("12/24/2026") and amounts ("1200, 950, 750") stay (PRIV-031, D-7651).
+#[must_use]
+pub fn scrub_own_text(text: &str) -> String {
+    masked(text, |c| c.is_ascii_digit() || "+-(). ".contains(c))
+}
+
+/// `text` with its emails and its runs of seven or more digits masked, a run being the characters
+/// `in_run` takes.
+fn masked(text: &str, in_run: impl Fn(char) -> bool) -> String {
     let emails_gone: String = text
         .split_inclusive(char::is_whitespace)
         .map(|word| {
@@ -297,7 +310,7 @@ pub fn scrub_text(text: &str) -> String {
     let mut out = String::with_capacity(emails_gone.len());
     let mut run = String::new();
     for c in emails_gone.chars() {
-        if c.is_ascii_digit() || "+-(). ".contains(c) {
+        if in_run(c) {
             run.push(c);
             continue;
         }
@@ -308,15 +321,27 @@ pub fn scrub_text(text: &str) -> String {
     out
 }
 
+/// Whether `c` may stand inside a number: a digit of any script, white space, a dash or another
+/// separator, or a mark that draws nothing (L-2638, D-7425).
+fn in_number(c: char) -> bool {
+    c.is_numeric()
+        || c.is_whitespace()
+        || crate::text_fold::is_dash(c)
+        || crate::text_fold::is_invisible(c)
+        || "+().,/_".contains(c)
+}
+
 fn redact_word(word: &str) -> String {
     let trimmed = word.trim_end();
     format!("{REDACTED}{}", &word[trimmed.len()..])
 }
 
 fn flush_run(out: &mut String, run: &mut String) {
-    if run.chars().filter(char::is_ascii_digit).count() >= MIN_PHONE_DIGITS {
-        let start = run.len() - run.trim_start().len();
-        let end = run.trim_end().len();
+    if run.chars().filter(|c| c.is_numeric()).count() >= MIN_PHONE_DIGITS {
+        // The space, comma, slash or underscore around the number belongs to the text beside it.
+        let beside = |c: char| c.is_whitespace() || ",/_".contains(c);
+        let start = run.len() - run.trim_start_matches(beside).len();
+        let end = run.trim_end_matches(beside).len();
         out.push_str(&run[..start]);
         out.push_str(REDACTED);
         out.push_str(&run[end..]);
