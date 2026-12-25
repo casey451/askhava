@@ -27,8 +27,9 @@
 <input type="hidden" name="csrf" value="{{ page.csrf }}">
 {% for (name, value) in carried %}<input type="hidden" name="{{ name }}" value="{{ value }}">
 {% endfor %}
-{% if show[0] %}<fieldset id="job-types" aria-describedby="job-types-hint"><legend>Which jobs do you want?</legend>
+{% if show[0] %}<fieldset id="job-types" aria-describedby="job-types-hint{% if error_for("job-types").is_some() %} job-types-error{% endif %}"><legend>Which jobs do you want?</legend>
 <p id="job-types-hint">We ticked every job your license covers. Untick any you don't want. Below them are jobs that need no license. Tick any you also do.</p>
+{% call err("job-types") %}{% endcall %}
 {% for trade in page.offer %}<fieldset id="trade-{{ trade.category }}"><legend>{{ trade.name }}{% if Self::no_license(trade) %} (no license needed){% endif %}</legend>
 {% for row in trade.rows %}{% let v = Self::value(row.choice) %}<p><input type="checkbox" id="jt-{{ v|urlencode_strict }}" name="job_type" value="{{ v }}"{% if ticked(row.choice) %} checked{% endif %}>
 <label for="jt-{{ v|urlencode_strict }}">{{ row.choice.job_type }}{% if !row.licensed && !Self::no_license(trade) %} (no license needed){% endif %}</label></p>

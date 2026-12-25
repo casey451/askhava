@@ -177,7 +177,10 @@ pub use crate::signup::{
     review_target, review_target_line, review_told, sign_up, stored_category_list, trade_count,
     waiting_on_record, waitlist_line, waitlisted,
 };
-pub use crate::signup_record::{RecordFound, SignupRecord, signup_record, signup_record_pooled};
+pub use crate::signup_record::{
+    RecordFound, SignupRecord, bind_typed_roc, keep_typed_roc, needs_roc_number, signup_record,
+    signup_record_pooled, signup_roc_number,
+};
 pub use crate::signup_view::{
     SignupProgress, match_recorded, same_pending_signup, signup_progress,
 };

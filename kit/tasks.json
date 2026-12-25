@@ -30545,7 +30545,7 @@
     "D-5551"
    ],
    "cites": [
-    "app/server/src/business_signup.rs:1378",
+    "app/server/src/business_signup.rs:1379",
     "app/licensing/src/holder.rs:122",
     "app/licensing/src/card_facts.rs:183",
     "app/server/tests/business_signup_route.rs:673"
@@ -65127,15 +65127,15 @@
     "D-6239"
    ],
    "cites": [
-    "app/server/src/business_signup.rs:644",
-    "app/server/src/business_signup.rs:717",
-    "app/server/src/business_signup.rs:792",
-    "app/server/src/business_signup.rs:1349",
+    "app/server/src/business_signup.rs:645",
+    "app/server/src/business_signup.rs:718",
+    "app/server/src/business_signup.rs:793",
+    "app/server/src/business_signup.rs:1350",
     "app/businesses/src/links.rs:490",
     "app/businesses/src/links.rs:505",
     "app/portals/src/business_portal.rs:353",
     "app/core/src/test_control.rs:32",
-    "app/portals/src/business_signup.rs:422"
+    "app/portals/src/business_signup.rs:425"
    ],
    "budget": {
     "files": 2,
@@ -66714,7 +66714,7 @@
     "D-6363"
    ],
    "cites": [
-    "app/businesses/src/api.rs:230",
+    "app/businesses/src/api.rs:233",
     "app/portals/src/business_auth.rs:315",
     "app/portals/src/business_auth.rs:1172"
    ],
