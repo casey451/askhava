@@ -638,10 +638,9 @@ async fn notice_post<M: SignInMail>(
             business,
             mailbox: n.person,
         };
-        if send_one(&state.pool, state.mail.as_ref(), to, (now, Some(n.job)))
-            .await
-            .is_err()
-        {
+        let timing = (now, Some(n.job), None);
+        let sent = send_one(&state.pool, state.mail.as_ref(), to, timing).await;
+        if sent.is_err() {
             tracing::warn!("sign-in link was not sent");
         }
     }
@@ -718,10 +717,13 @@ async fn email_links<M: SignInMail>(
     drop(db);
     let send = |to| {
         let (pool, mail) = (state.pool.clone(), Arc::clone(&state.mail));
-        tokio::spawn(deliver_link(pool, mail, to, (now, None)))
+        tokio::spawn(deliver_link(pool, mail, to, (now, None, None)))
     };
     Ok(found.into_iter().map(send).collect())
 }
+
+/// When a link is made, its `?job=`, and the time after which an earlier one makes it needless.
+type LinkTiming = (Timestamp, Option<i64>, Option<Timestamp>);
 
 /// Send the current member a link with an optional `?job=` (D-1761). Commit the count
 /// and insert under the member lock before email so concurrent requests respect
@@ -730,7 +732,7 @@ async fn send_one<M: SignInMail>(
     pool: &PgPool,
     mail: &M,
     to: SignInAddress,
-    timing: (Timestamp, Option<i64>),
+    timing: LinkTiming,
 ) -> Result<(), PortalsError> {
     let mut db = pool.acquire().await.map_err(|_| PortalsError::Database)?;
     if let Some(link) = prepare_link(&mut db, to, timing).await? {
@@ -739,7 +741,8 @@ async fn send_one<M: SignInMail>(
     Ok(())
 }
 
-/// BIZ-040: the activation path shares the sign-in form's pooled delivery.
+/// BIZ-040: the activation path shares the sign-in form's pooled delivery. Nothing is sent when
+/// the member got a link after `once`, so the code posted again sends no second (D-7642).
 ///
 /// # Errors
 /// As [`send_sign_in_link`].
@@ -747,9 +750,9 @@ pub async fn send_sign_in_link_pooled<M: SignInMail>(
     pool: &PgPool,
     mail: &M,
     to: SignInAddress,
-    now: Timestamp,
+    (now, once): (Timestamp, Timestamp),
 ) -> Result<(), PortalsError> {
-    send_one(pool, mail, to, (now, None)).await
+    send_one(pool, mail, to, (now, None, Some(once))).await
 }
 
 /// The body of [`send_one`] and [`send_sign_in_link`]: the member check, the capped insert under
@@ -758,7 +761,7 @@ pub async fn send_sign_in_link_pooled<M: SignInMail>(
 async fn prepare_link(
     db: &mut PgConnection,
     to: SignInAddress,
-    (now, next): (Timestamp, Option<i64>),
+    (now, next, once): LinkTiming,
 ) -> Result<Option<SecretString>, PortalsError> {
     let team = members(db, to.business)
         .await
@@ -774,7 +777,7 @@ async fn prepare_link(
         .map_err(|_| PortalsError::BadLifetime)?;
     let token = models::new_link_token()?;
     let ids = (member.id, to.business);
-    if !admit_staying(db, &token, ids, (now, expires, since)).await? {
+    if !admit_staying(db, &token, ids, (now, expires, since), once).await? {
         return Ok(None);
     }
     let path = with_next(&token, next);
@@ -1250,13 +1253,14 @@ async fn admit_staying(
     token: &str,
     ids: (Uuid, Uuid),
     window: (Timestamp, Timestamp, Timestamp),
+    once: Option<Timestamp>,
 ) -> Result<bool, PortalsError> {
     let mut tx = sqlx::Connection::begin(&mut *db)
         .await
         .map_err(|_| PortalsError::Database)?;
     let open = lock_business_not_left(&mut tx, ids.1).await;
     if !open.map_err(|_| PortalsError::Database)?
-        || !models::admit_link(&mut tx, token, ids, window, LINKS_PER_LIFE).await?
+        || !models::admit_link(&mut tx, token, ids, window, (LINKS_PER_LIFE, once)).await?
     {
         return Ok(false);
     }
@@ -1280,7 +1284,7 @@ pub async fn send_sign_in_link<M: SignInMail>(
     to: SignInAddress,
     now: Timestamp,
 ) -> Result<(), PortalsError> {
-    if let Some(link) = prepare_link(db, to, (now, None)).await? {
+    if let Some(link) = prepare_link(db, to, (now, None, None)).await? {
         mail.send_link(db, to, &link).await?;
     }
     Ok(())
@@ -1312,7 +1316,7 @@ async fn deliver_link<M: SignInMail>(
     pool: PgPool,
     mail: Arc<M>,
     to: SignInAddress,
-    timing: (Timestamp, Option<i64>),
+    timing: LinkTiming,
 ) {
     if send_one(&pool, mail.as_ref(), to, timing).await.is_err() {
         tracing::warn!("sign-in link was not sent");

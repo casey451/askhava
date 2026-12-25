@@ -680,3 +680,22 @@ async fn td_biz_32_altered_fixture_and_swapped_site_refused(pool: PgPool) {
     )
     .await;
 }
+
+/// L-3451, D-7642 (BIZ-052, SEC-019): the same form with its links posted again by its own browser
+/// is the same sign-up; without the Yelp link it is another one.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l3451_the_same_links_again_keep_one_sign_up(pool: PgPool) {
+    if !TEST_CONTROL_COMPILED {
+        return;
+    } // No network in a default build.
+    let (app, _mail, _records) = fixture_with_records(&pool).await;
+    let links = [("google_link", *GOOGLE), ("yelp_link", *YELP)];
+    let (b, binding, _) = signed(&app, &links, &[]).await;
+    let at = format!("{}; {binding}", b.pre);
+    for (extra, made) in [(&links[..], 1), (&links[..1], 2)] {
+        let fields = typed(&b, extra, &[]);
+        let (status, ..) = post_to(&app, (SIGNUP_FORM_ROUTE, &at), &fields, "same-origin").await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(counts(&pool).await.0, made);
+    }
+}

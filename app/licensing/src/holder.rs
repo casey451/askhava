@@ -14,6 +14,8 @@
 //! Licensing never calls `businesses`; `businesses::api::holding` supplies the handyman standing
 //! (`kit/layers.json`).
 
+use std::collections::BTreeSet;
+
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
@@ -152,6 +154,44 @@ pub async fn record_typed_agency_number(
         return Err(HolderError::BadRecord);
     }
     insert_agency(conn, business, (agency, number, "typed_unchecked"), actor).await
+}
+
+/// LIC-047, D-4310 (L-3451, D-7642): whether `business`'s stored licenses are exactly the pest
+/// attestation and agency numbers typed, so the same sign-up form posted again is known. It only
+/// reads.
+///
+/// # Errors
+///
+/// [`HolderError::Database`].
+pub async fn same_typed_licenses(
+    conn: &mut PgConnection,
+    business: Uuid,
+    (pest, agencies): (Option<&PestAttestation>, &[(Agency, &str)]),
+) -> Result<bool, HolderError> {
+    let rows = sqlx::query!(
+        "SELECT agency, license_number, wood_destroying, weed_control \
+         FROM licensing.business_license WHERE business_id = $1",
+        business,
+    )
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(|_| HolderError::Database)?;
+    let pest = pest.map(|p| {
+        let classes = (p.holds(WoodDestroying), p.holds(WeedControl));
+        (Agency::PestManagement.code(), p.number(), classes)
+    });
+    let agencies = agencies
+        .iter()
+        .map(|(agency, number)| (agency.code(), number.trim(), (false, false)));
+    let typed: BTreeSet<_> = agencies.chain(pest).collect();
+    let stored: BTreeSet<_> = rows
+        .iter()
+        .map(|r| {
+            let classes = (r.wood_destroying, r.weed_control);
+            (r.agency.as_str(), r.license_number.as_str(), classes)
+        })
+        .collect();
+    Ok(typed == stored)
 }
 
 /// Inserts one non-pest agency row with `verification` and its audit row; a blank or over-long

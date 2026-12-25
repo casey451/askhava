@@ -68,13 +68,13 @@ pub(crate) async fn insert_link(
 /// since `since`: the count and the insert run in one short transaction under the member's
 /// transaction-scoped advisory lock, so simultaneous requests are admitted one at a time and the
 /// caller sends the email only after the commit (SEC-004, SEC-014, D-1725, D-1837). `false` when
-/// refused.
+/// refused, also when any link was made after `once` (D-7642).
 pub(crate) async fn admit_link(
     conn: &mut PgConnection,
     token: &str,
     (member, business): (Uuid, Uuid),
     (now, expires, since): (Timestamp, Timestamp, Timestamp),
-    cap: i64,
+    (cap, once): (i64, Option<Timestamp>),
 ) -> Result<bool, PortalsError> {
     let mut tx = db(sqlx::Connection::begin(&mut *conn).await)?;
     db(sqlx::query!(
@@ -84,6 +84,11 @@ pub(crate) async fn admit_link(
     .fetch_one(&mut *tx)
     .await)?;
     if links_since(&mut tx, member, since).await? >= cap {
+        return Ok(false);
+    }
+    if let Some(once) = once
+        && links_since(&mut tx, member, once).await? > 0
+    {
         return Ok(false);
     }
     insert_link(&mut tx, token, (member, business), (now, expires)).await?;

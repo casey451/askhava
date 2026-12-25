@@ -326,12 +326,14 @@ async fn a_sign_up_code_email_per_admitted_request_and_none_past_the_cap(pool: P
     let mail = provider_mail(&pairs(&base, true)).expect("mail");
     let mut db = pool.acquire().await.expect("db");
     let business = signed_up(&pool, &mut db).await;
+    drop(db);
     let secret = SecretString::from(SECRET.to_owned());
     let cap = usize::try_from(SIGNUP_EMAIL_CODES_PER_BUSINESS.max).expect("cap");
     for n in 1..=cap + 1 {
         let ip = IpAddr::V4(Ipv4Addr::new(203, 0, 113, u8::try_from(n).expect("n")));
         let parts = (&secret, &mail);
-        let done = send_signup_code(parts, &mut db, business, (ip, Timestamp::now())).await;
+        let on = (&pool, pool.acquire().await.expect("db"));
+        let done = send_signup_code(parts, on, business, (ip, Timestamp::now())).await;
         done.expect("sent or capped");
         assert_eq!(
             sent(&seen).len(),
@@ -362,10 +364,10 @@ async fn a_sign_up_code_email_goes_on_a_pool_of_one(pool: PgPool) {
         .expect("pool of one");
     let mail = provider_mail(&pairs(&base, true)).expect("mail");
     let secret = SecretString::from(SECRET.to_owned());
-    let mut db = one.acquire().await.expect("db");
+    let on = (&one, one.acquire().await.expect("db"));
     let ip = IpAddr::V4(Ipv4Addr::new(203, 0, 113, 7));
     let parts = (&secret, &mail);
-    let done = send_signup_code(parts, &mut db, business, (ip, Timestamp::now())).await;
+    let done = send_signup_code(parts, on, business, (ip, Timestamp::now())).await;
     done.expect("sent");
     assert_eq!(sent(&seen).len(), 1, "the code is emailed on a pool of one");
 }
