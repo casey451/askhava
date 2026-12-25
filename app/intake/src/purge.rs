@@ -39,7 +39,9 @@
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use laftly_businesses::api::COMPLAINT_HOLD_KIND;
-use laftly_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue, unfinished};
+use laftly_core::api::{
+    Claimed, HandlerError, NewTask, TaskError, enqueue, enqueue_all, unfinished,
+};
 use laftly_jobs::api::PURGE_DUE_KIND;
 use laftly_privacy::api::{
     PURGE_KIND, PurgeStage, RECHECK_KIND, any_held, lock_retention_for_purge, purge_contact,
@@ -58,6 +60,9 @@ const CONTACT_DAYS: SignedDuration = SignedDuration::from_hours(180 * 24);
 /// PRIV-007, D-2153: how long a contact purge kept back by an unfinished hold-producing task waits
 /// before it runs again.
 const WAIT_AGAIN: SignedDuration = SignedDuration::from_hours(1);
+
+/// How many ended requests the daily sweep reads and queues at a time (D-7666).
+const SWEEP_PAGE: i64 = 500;
 
 /// What one run of the contact purge did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -338,32 +343,54 @@ pub async fn run_purge_at(pool: PgPool, task: Claimed, now: Timestamp) -> Result
 /// PRIV-007, D-1799: queues [`REQUEST_PURGE_KIND`] for every request with no job that has ended
 /// (closed, or open with its last answer at or before `now` less 180 days), due 180 days after it
 /// ended; the dedupe key is the request and its end, so a request that ends again is queued again.
-/// Returns how many tasks were new.
+/// Returns how many tasks were new. It reads and queues [`SWEEP_PAGE`] requests at a time, by ID, each
+/// page stored before the next is read, so a run that stops part way keeps what it queued and the
+/// next one queues the rest (D-7666).
 ///
 /// # Errors
 /// [`TaskError::Db`].
-pub async fn sweep_requests(db: &mut PgConnection, now: Timestamp) -> Result<usize, TaskError> {
+pub async fn sweep_requests(db: &mut PgConnection, now: Timestamp) -> Result<u64, TaskError> {
+    let (mut queued, mut last) = (0, Uuid::nil());
+    loop {
+        let tasks = ended_after(db, last, now).await?;
+        let Some((id, _)) = tasks.last() else {
+            return Ok(queued);
+        };
+        last = *id;
+        let tasks: Vec<NewTask> = tasks.into_iter().map(|(_, task)| task).collect();
+        queued += enqueue_all(db, &tasks).await?;
+    }
+}
+
+/// The next [`SWEEP_PAGE`] requests [`sweep_requests`] queues after request `last`, by ID, each with
+/// its purge task.
+async fn ended_after(
+    db: &mut PgConnection,
+    last: Uuid,
+    now: Timestamp,
+) -> Result<Vec<(Uuid, NewTask)>, TaskError> {
     let rows = sqlx::query!(
         r#"SELECT id, ended AS "ended!: jiff_sqlx::Timestamp" FROM (SELECT c.id, c.closed_at,
              COALESCE(c.closed_at, GREATEST(c.opened_at, (SELECT max(a.answered_at)
                FROM intake.intake_answer a WHERE a.conversation_id = c.id))) AS ended
-           FROM intake.conversation c WHERE c.job_id IS NULL) r
-           WHERE closed_at IS NOT NULL OR ended <= $1"#,
+           FROM intake.conversation c WHERE c.job_id IS NULL AND c.id > $2) r
+           WHERE closed_at IS NOT NULL OR ended <= $1 ORDER BY id LIMIT $3"#,
         (now - CONTACT_DAYS).to_sqlx() as _,
+        last,
+        SWEEP_PAGE,
     )
-    .fetch_all(&mut *db)
+    .fetch_all(db)
     .await
     .map_err(|_| TaskError::Db)?;
-    let mut queued = 0;
-    for row in rows {
-        let ended = row.ended.to_jiff();
-        let payload = json!({ "conversation": row.id });
+    let task = |id: Uuid, ended: Timestamp| {
+        let payload = json!({ "conversation": id });
         let mut task = NewTask::new(REQUEST_PURGE_KIND, payload, ended + CONTACT_DAYS);
-        let key = format!("{REQUEST_PURGE_KIND}:{}:{}", row.id, ended.as_second());
+        let key = format!("{REQUEST_PURGE_KIND}:{id}:{}", ended.as_second());
         task.dedupe_key = Some(key);
-        queued += usize::from(enqueue(db, &task).await?.is_some());
-    }
-    Ok(queued)
+        (id, task)
+    };
+    let tasks = rows.into_iter().map(|r| task(r.id, r.ended.to_jiff()));
+    Ok(tasks.collect())
 }
 
 /// The composition's step on `jobs`' daily sweep: [`run_request_sweep_at`] at the wall clock.

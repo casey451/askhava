@@ -84,6 +84,38 @@ pub(crate) async fn load(db: &mut PgConnection, id: Uuid) -> Result<JobRow, Jobs
     })
 }
 
+/// Reads the jobs `ids` (each once) as [`load`] reads one, by ID; one that is missing is an error.
+pub(crate) async fn load_all(
+    db: &mut PgConnection,
+    ids: &[Uuid],
+) -> Result<Vec<(Uuid, JobRow)>, JobsError> {
+    let rows = sqlx::query!(
+        "SELECT id, status, version, emergency, status_at, timer_from, timer_version \
+         FROM jobs.job WHERE id = ANY($1) ORDER BY id",
+        ids
+    )
+    .fetch_all(db)
+    .await
+    .map_err(|_| JobsError::Database)?;
+    if rows.len() != ids.len() {
+        return Err(JobsError::NotFound);
+    }
+    rows.into_iter()
+        .map(|row| {
+            let status = JobStatus::from_code(&row.status).ok_or(JobsError::Database)?;
+            let job = JobRow {
+                status,
+                version: row.version,
+                emergency: row.emergency,
+                status_at: row.status_at.to_jiff(),
+                timer_from: row.timer_from.to_jiff(),
+                timer_version: row.timer_version,
+            };
+            Ok((row.id, job))
+        })
+        .collect()
+}
+
 /// Moves job `id` to `to` only if it is still in `from` (and at the timer's `(version,
 /// timer_version)`, when given), restarting its wait at `at`; none when it moved on (JOB-004,
 /// JOB-006, D-807).

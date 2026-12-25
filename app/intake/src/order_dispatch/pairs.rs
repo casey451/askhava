@@ -250,7 +250,7 @@ pub(super) fn rebuilt(trade: &str, pairs: &[(String, String)]) -> Candidates {
     found
 }
 
-/// D-5606, CARD-001: the pairs a card send uses for `trade`'s job, read by [`final_pairs`] as
+/// D-5606, CARD-001: the pairs a card send uses for `trade`'s job, read by [`final_of`] as
 /// the coverage count reads them; `None` when the request stored no (trade, job type) pair, so
 /// the send keeps the stored card's facts.
 pub(crate) async fn send_pairs(
@@ -258,10 +258,11 @@ pub(crate) async fn send_pairs(
     conversation: Uuid,
     trade: &str,
 ) -> Result<Option<Vec<(String, String)>>, IntakeError> {
-    if stored_pairs(tx, conversation, trade).await?.is_empty() {
+    let pairs = stored_pairs(tx, conversation, trade).await?;
+    if pairs.is_empty() {
         return Ok(None);
     }
-    Ok(Some(final_pairs(tx, conversation, trade).await?))
+    Ok(Some(final_of(tx, conversation, trade, pairs).await?))
 }
 
 /// D-4602, INT-014: `trade`'s candidate pairs: the chosen set once "Which fits best?" chose one
@@ -272,6 +273,16 @@ pub(super) async fn final_pairs(
     trade: &str,
 ) -> Result<Vec<(String, String)>, IntakeError> {
     let pairs = stored_pairs(tx, conversation, trade).await?;
+    final_of(tx, conversation, trade, pairs).await
+}
+
+/// [`final_pairs`] of the [`stored_pairs`] already read.
+async fn final_of(
+    tx: &mut PgConnection,
+    conversation: Uuid,
+    trade: &str,
+    pairs: Vec<Pair>,
+) -> Result<Vec<Pair>, IntakeError> {
     let chosen = models::latest_answer(tx, conversation, WHICH_FITS).await?;
     let unsure = models::latest_answer(tx, conversation, &format!("fit_unsure.{trade}")).await?;
     let scoped = scope_generation(tx, conversation, trade).await?.is_some();

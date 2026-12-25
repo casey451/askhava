@@ -28,7 +28,8 @@ use std::net::IpAddr;
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{RateDecision, ip_bucket, rate_limit_hit, rate_limit_hit_on};
-use laftly_ops::api::{NewAlert, Severity, raise_alert};
+use laftly_ops::api::{NewAlert, Severity, raise_alert, raise_alert_as};
+use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;
 use sqlx::{Acquire, Connection, PgConnection, PgPool, Postgres};
 use thiserror::Error;
@@ -231,7 +232,8 @@ fn unkept(limit: Limit, error: LimitError) -> LimitError {
 /// hit, and that refusal writes the alert, trying [`ALERT_TRIES`] times, since
 /// `core`'s counter cannot take the marker back. Holding the alert in a transaction until the
 /// marker answers would need two connections per refusal and starves the pool in a burst
-/// (D-1953). Every try failing is [`LimitError::Alert`], which [`unkept`] logs.
+/// (D-1953). Every try failing is [`LimitError::Alert`], which [`unkept`] logs. Every try writes
+/// under one ID ([`alert_id`]), so a stored alert whose answer was lost stays one (D-7666).
 async fn alert_once(pool: &PgPool, limit: Limit, now: Timestamp) -> Result<(), LimitError> {
     let flag = format!("{}:alerted", limit.scope);
     if count(pool, &flag, (now, limit.window), 1).await? == RateDecision::Limited {
@@ -242,12 +244,13 @@ async fn alert_once(pool: &PgPool, limit: Limit, now: Timestamp) -> Result<(), L
         severity: limit.alert,
         subject: None,
     };
-    let mut tried = write_alert(pool, &alert).await;
+    let id = alert_id(limit, now);
+    let mut tried = write_alert(pool, id, &alert).await;
     for _ in 1..ALERT_TRIES {
         if tried.is_ok() {
             break;
         }
-        tried = write_alert(pool, &alert).await;
+        tried = write_alert(pool, id, &alert).await;
     }
     tried
 }
@@ -256,11 +259,19 @@ async fn alert_once(pool: &PgPool, limit: Limit, now: Timestamp) -> Result<(), L
 /// (D-1953).
 pub const ALERT_TRIES: usize = 3;
 
-async fn write_alert(pool: &PgPool, alert: &NewAlert) -> Result<(), LimitError> {
+/// The ID of the alert the refusal at `now` raises: only one refusal takes a window's marker, so the
+/// scope and that instant name the alert.
+fn alert_id(limit: Limit, now: Timestamp) -> Uuid {
+    let name = format!("{}:{}", limit.scope, now.as_nanosecond());
+    let mut id = [0; 16];
+    id.copy_from_slice(&Sha256::digest(name)[..16]);
+    Uuid::from_bytes(id)
+}
+
+async fn write_alert(pool: &PgPool, id: Uuid, alert: &NewAlert) -> Result<(), LimitError> {
     let mut conn = pool.acquire().await.map_err(|_| LimitError::Alert)?;
-    raise_alert(&mut conn, alert)
+    raise_alert_as(&mut conn, id, alert)
         .await
-        .map(|_| ())
         .map_err(|_| LimitError::Alert)
 }
 

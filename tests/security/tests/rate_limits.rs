@@ -5,6 +5,9 @@
 //! the portal Verify caps. Every IP, ID and number is fake (documentation ranges).
 
 use std::net::IpAddr;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use axum::http::{HeaderMap, HeaderValue};
 use jiff::{SignedDuration, Timestamp};
@@ -21,8 +24,10 @@ use laftly_portals::api::{
     passkey_sign_in_options, verify_all,
 };
 use sqlx::PgPool;
-use sqlx::postgres::PgPoolOptions;
+use sqlx::postgres::{PgPoolOptions, PgSslMode};
 use sqlx::types::Uuid;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream};
 
 /// 2026-09-22 12:00 UTC (5 a.m. in Arizona), the start of an hour.
 fn at(secs: i64) -> Timestamp {
@@ -575,4 +580,67 @@ async fn l1935_one_address_cannot_use_up_a_numbers_chat_codes(pool: PgPool) {
     }
     let hers = admit_chat_code_send_on(&mut db, (ip(2), id(5)), (at(9), 500)).await;
     assert_eq!(hers.expect("counted"), Admission::Admitted);
+}
+
+/// Carries one database connection. The first alert written over any of them is stored, then its answer
+/// is dropped with the connection, as when the network fails right after the commit.
+async fn carry(mut app: TcpStream, mut db: TcpStream, lost: Arc<AtomicBool>) -> Option<()> {
+    let (mut up, mut down) = (vec![0; 65_536], vec![0; 65_536]);
+    let mut writing = false;
+    loop {
+        tokio::select! {
+            n = app.read(&mut up) => {
+                let sent = up.get(..n.ok().filter(|n| *n > 0)?)?;
+                db.write_all(sent).await.ok()?;
+                if writing && !lost.swap(true, Ordering::SeqCst) {
+                    db.read(&mut down).await.ok().filter(|n| *n > 0)?;
+                    return None;
+                }
+                let alert = b"INSERT INTO ops.alert";
+                writing = sent.windows(alert.len()).any(|w| w == alert);
+            }
+            n = db.read(&mut down) => {
+                let got = down.get(..n.ok().filter(|n| *n > 0)?)?;
+                app.write_all(got).await.ok()?;
+            }
+        }
+    }
+}
+
+/// L-1741 (SEC-015, D-1953, D-7666): an alert that was stored though its answer was lost is tried
+/// again and stays one alert.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l1741_an_alert_whose_answer_was_lost_is_stored_once(pool: PgPool) {
+    let to = (*pool.connect_options()).clone();
+    let database = (to.get_host().to_owned(), to.get_port());
+    let listener = TcpListener::bind(("127.0.0.1", 0)).await.expect("bind");
+    let port = listener.local_addr().expect("address").port();
+    let lost = Arc::new(AtomicBool::new(false));
+    let seen = Arc::clone(&lost);
+    let proxy = tokio::spawn(async move {
+        while let Ok((app, _)) = listener.accept().await {
+            let db = TcpStream::connect(database.clone())
+                .await
+                .expect("database");
+            tokio::spawn(carry(app, db, Arc::clone(&seen)));
+        }
+    });
+    let through = PgPoolOptions::new()
+        .max_connections(2)
+        .acquire_timeout(Duration::from_secs(5))
+        .connect_with(to.host("127.0.0.1").port(port).ssl_mode(PgSslMode::Disable))
+        .await
+        .expect("pool");
+    let checks = [(Limit::hourly("intake.test_lost_answer", 1), Key::All)];
+    let run = async {
+        admit(&through, &checks, at(0)).await.expect("counted");
+        admit(&through, &checks, at(1)).await
+    };
+    let refused = tokio::time::timeout(Duration::from_secs(30), run)
+        .await
+        .expect("no hang");
+    proxy.abort();
+    assert_eq!(refused, Ok(Admission::Refused(checks[0].0)));
+    assert!(lost.load(Ordering::SeqCst), "an answer was lost");
+    assert_eq!(alerts(&pool, "intake.test_lost_answer").await, ["high"]);
 }
