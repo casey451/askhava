@@ -5,7 +5,7 @@
 //! shaped like a contact removes that word and the rest of the sentence: a name after "ask for",
 //! "talk to", "I'm", "this is" or a contact verb; a contact phrase ("text me", "my number"); an
 //! email, link, domain or spelled email; a street number; three number words in a row; 7 or
-//! more digits, however spaced; or a code cue ("gate code", "pin") with a run of 3 or more digits
+//! more digits, however spaced, a Spanish teen or ten counting two (D-7653); or a code cue ("gate code", "pin") with a run of 3 or more digits
 //! within three words after it, however spaced ("Gate code is 4 4 1 2", D-2622). Lines stay
 //! lines, so each card field is gated on its own line.
 //! The gate repeats until nothing changes, so running it twice changes nothing (TD-CARD-11).
@@ -17,7 +17,7 @@
 //! as a reader sees them, through `core`'s `visible_text` (D-7425); the text kept is as written.
 
 use laftly_catalog::api::{RESTRICTED_WORDS, same_phrase};
-use laftly_core::api::{is_invisible, visible_text};
+use laftly_core::api::{fold_text, is_invisible, spoken_digits, visible_text};
 
 use crate::split_domain::{ADDED_WORD_ENDINGS, WORD_ENDINGS};
 
@@ -276,7 +276,9 @@ fn mid_contact(before: &str, after: &str) -> bool {
     let last = before.split_whitespace().last().map(key);
     let next = after.split_whitespace().next().map(key);
     let number = |k: &String| {
-        listed(NUMBER_WORDS, k) || (!k.is_empty() && k.chars().all(|c| !c.is_alphabetic()))
+        listed(NUMBER_WORDS, k)
+            || (!k.is_empty() && k.chars().all(|c| !c.is_alphabetic()))
+            || spanish_pair(std::slice::from_ref(k), 0).is_some()
     };
     last.as_ref()
         .is_some_and(|k| listed("at arroba dot punto", k))
@@ -302,7 +304,7 @@ fn gate_sentence(sentence: &str) -> Option<String> {
 }
 
 /// A word lower-cased, curly apostrophes made straight, outer punctuation off.
-fn key(word: &str) -> String {
+pub(crate) fn key(word: &str) -> String {
     let word = word.replace('\u{2019}', "'").to_lowercase();
     word.trim_matches(|c: char| !c.is_alphanumeric()).to_owned()
 }
@@ -341,7 +343,7 @@ fn hit(words: &[&str], keys: &[String], i: usize) -> bool {
         || spelled
         || street(words, keys, i)
         || word_first_street(words, keys, i)
-        || number_run(keys, i)
+        || number_run(words, keys, i)
         || code_run(words, keys, i)
 }
 
@@ -595,8 +597,10 @@ fn digit_like(c: char) -> bool {
 
 /// Three number words in a row, or 7 or more digits and number words, from word `i` (CARD-008).
 /// A word is read part by part ([`number_parts`]), so "nine,two,eight" is three words and
-/// "five-5-five-0142" seven digits (D-7426, Hermes L-2672, L-2961).
-fn number_run(keys: &[String], i: usize) -> bool {
+/// "five-5-five-0142" seven digits (D-7426, Hermes L-2672, L-2961). Spanish teens and tens add
+/// their digits and no word ([`spanish_pair`]); beside one, "o" is "or" and ends the run when no number follows the range
+/// ([`range_ends`]), and so does a "%" after it ("treinta o cuarenta", "veinte %, treinta %", D-7653).
+fn number_run(raw: &[&str], keys: &[String], i: usize) -> bool {
     // A lone sign starts no run: the run of the next word is the same one (L-2964).
     if keys[i].is_empty() {
         return false;
@@ -606,7 +610,14 @@ fn number_run(keys: &[String], i: usize) -> bool {
         if k.chars().filter(char::is_ascii_digit).count() >= 7 {
             return true;
         }
-        match number_parts(k, keys.get(n + 1)) {
+        // Read from word `i` on, so the "dos" of "y dos tres" starts a run as it always has.
+        let pair = |n: usize| spanish_pair(&keys[i..], n - i);
+        let beside = || pair(n + 1).is_some() || (n > i && pair(n - 1).is_some());
+        if k == "o" && beside() && range_ends(raw, keys, n + 1) {
+            break;
+        }
+        let spanish = pair(n);
+        match spanish.or_else(|| number_parts(k, keys.get(n + 1))) {
             Some((said, typed)) => (words, digits) = (words + said, digits + typed),
             None if k.is_empty() => {}
             None => break,
@@ -614,8 +625,64 @@ fn number_run(keys: &[String], i: usize) -> bool {
         if words >= 3 || words + digits >= 7 {
             return true;
         }
+        let percent = |n: usize| raw.get(n).is_some_and(|w| w.contains('%'));
+        let alone = |n: usize| keys.get(n).is_some_and(String::is_empty);
+        if spanish.is_some() && (percent(n) || (percent(n + 1) && alone(n + 1))) {
+            break;
+        }
     }
     false
+}
+
+/// Whether the number at word `at` ends its clause or no number follows it ("treinta o cuarenta y
+/// cinco minutos"): a range stops there, while "cinco o catorce dos" goes on spelling a phone number with "o" for zero
+/// (D-7653).
+fn range_ends(raw: &[&str], keys: &[String], at: usize) -> bool {
+    if raw.get(at).is_some_and(|w| w.ends_with([',', ';', '.'])) {
+        return true;
+    }
+    let counts = |n: usize| {
+        let typed = |k: &String| {
+            k != "o" && number_parts(k, keys.get(n + 1)).is_some_and(|sum| sum != (0, 0))
+        };
+        spanish_pair(keys, n).is_some() || keys.get(n).is_some_and(typed)
+    };
+    let joined = keys.get(at + 1).is_some_and(|k| k == "y") && counts(at + 2);
+    !counts(if joined { at + 3 } else { at + 1 })
+}
+
+/// What Spanish number word `n` adds to a run, as words and digits, where [`NUMBER_WORDS`] alone
+/// would miss it (PICK-007, D-7653, amends D-7641): the two digits `core`'s `spoken_digits` gives
+/// a teen or a ten ("doce", "treinta"), nothing for the "y" and the unit of "treinta y cinco", and
+/// a second digit for "diez". Words joined by a mark ("noventa-y-dos") are read together. `None`
+/// for any other word.
+pub(crate) fn spanish_pair(keys: &[String], n: usize) -> Option<(usize, usize)> {
+    let key = keys.get(n).filter(|k| k.chars().all(|c| !c.is_numeric()))?;
+    if key.chars().all(char::is_alphabetic) {
+        let near = &keys[n.saturating_sub(2)..keys.len().min(n + 2)];
+        let near: Vec<String> = near.iter().map(|k| fold_text(k)).collect();
+        let words: Vec<&str> = near.iter().map(String::as_str).collect();
+        return pair_at(&words, n.min(2)).filter(|&added| added != (1, 0));
+    }
+    let joined = fold_text(key);
+    let parts = joined.split(|c: char| !c.is_alphanumeric());
+    let parts: Vec<&str> = parts.filter(|p| !p.is_empty()).collect();
+    let added: Option<Vec<_>> = (0..parts.len()).map(|i| pair_at(&parts, i)).collect();
+    let added = added.filter(|all| all.iter().any(|&one| one != (1, 0)))?;
+    let sum = |sum: (usize, usize), one: &(usize, usize)| (sum.0 + one.0, sum.1 + one.1);
+    Some(added.iter().fold((0, 0), sum))
+}
+
+/// [`spanish_pair`] for word `i` of folded `words`; `(1, 0)` for a word [`NUMBER_WORDS`] counts.
+/// The English teens stay out, as before.
+fn pair_at(words: &[&str], i: usize) -> Option<(usize, usize)> {
+    let word = *words.get(i)?;
+    match spoken_digits(words, i)? {
+        0 => Some((0, 0)),
+        _ if word == "diez" => Some((1, 1)),
+        _ if listed(NUMBER_WORDS, word) => Some((1, 0)),
+        digits => (!word.ends_with("teen")).then_some((0, digits)),
+    }
 }
 
 /// Signs that make a word a price, a share or a measure, never part of a phone number.

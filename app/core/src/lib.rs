@@ -19,6 +19,7 @@ mod money;
 mod queue_health;
 mod rate_limit;
 mod settings;
+mod spoken_numbers;
 mod task_queries;
 mod tasks;
 mod test_control;

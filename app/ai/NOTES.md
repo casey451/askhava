@@ -74,3 +74,5 @@
 - [AI-005 OPS-040] (tests) D-7596: `tests/schemas.rs`: `every_golden_answer_parses` (each golden row's right answer is listed and read), `only_a_listed_pair_is_read`, `a_none_trade_is_discarded_as_no_trade`. How often a real model is right is not tested here.
 - [OPS-008 AI-005] (rules) D-7596, D-7611: a `none` reading stored before migration 0258 has outcome `catalog` and still counts among the health page's AI errors; later ones do not.
 - [AI-005 AI-024 OPS-008] (rules) D-7611: a `none` trade ends a call as `Discard::NoTrade`, outcome `no_trade` (migration 0258): `ai_figures` and `weekly_counts` count it as a call and not as an error. `catalog` stays for a closed category or a wrong pair.
+- [CARD-008 AI-019] (fix) L-2582, L-2592, D-7653: `output_checks::spelled_number` refuses 3 number words in a row (teens, tens and Spanish too) or 7 digits typed and spelled together. Tests `src/tests/spelled_numbers.rs`.
+- [AI-005] (fix) L-2565, D-7653: `open_trades` reads `catalog::api::enabled_job_types`, one statement.
