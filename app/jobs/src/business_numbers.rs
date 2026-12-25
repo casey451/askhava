@@ -2,8 +2,8 @@
 //! D-250, D-143; T451).
 //!
 //! `jobs` stores no check-in reply and `jobs.job` names no business, so [`finished_counts`] takes
-//! the `(job, connected_at)` pairs `picks::api::pick_numbers` lists for one business and reads each
-//! job's `jobs.status_history`. For each pair it finds the move into Connected that pair belongs
+//! the `(job, connected_at)` pairs `picks::api::connections` lists for one business, among the jobs
+//! [`left_connected`] gives for the month, and reads each job's `jobs.status_history`. For each pair it finds the move into Connected that pair belongs
 //! to (the last one at or before `connected_at`; none recorded, `connected_at` itself) and then the
 //! first move out of Connected after it, so a later reconnect under another business's pick is
 //! never credited to this one. That move is classed as `rules::connected_move` maps the replies
@@ -81,6 +81,29 @@ pub fn tally(counts: &mut Finished, out: JobStatus) {
         Some(Figure::Other) => counts.other += 1,
         None => {}
     }
+}
+
+/// BIZ-025, D-250, L-3107: the jobs, of every business, that left Connected in `[from, to)`, each
+/// once. Only a connection of one of these can count in that window, so the caller asks `picks` for
+/// a business's connections among them, never for all it ever had. The status is written out, not
+/// bound, so that `status_history_left_connected_idx` serves the read.
+///
+/// # Errors
+///
+/// [`JobsError::Database`].
+pub async fn left_connected(
+    db: &mut PgConnection,
+    (from, to): (Timestamp, Timestamp),
+) -> Result<Vec<Uuid>, JobsError> {
+    sqlx::query_scalar!(
+        "SELECT DISTINCT job_id FROM jobs.status_history
+          WHERE from_status = 'connected' AND at >= $1 AND at < $2",
+        from.to_sqlx() as _,
+        to.to_sqlx() as _,
+    )
+    .fetch_all(db)
+    .await
+    .map_err(|_| JobsError::Database)
 }
 
 /// BIZ-025, D-250: the DONE, NO and third figures for one business in `[from, to)` from its

@@ -230,3 +230,4 @@
 - [PRIV-003 PRIV-007 PICK-024] (rules) D-7651 (L-0880): `read_released` checks for a purged contact and reads her in one transaction under `FOR SHARE`, waiting at most 2 seconds. See `a_released_read_during_a_purge_opens_nothing` in `src/api.rs`.
 - [AI-020] (rules) D-7651 (L-3278): `read_inbound_for` stores one row per folded name, in one text too. See `td_ai_19_two_spellings_of_a_name_in_one_text_are_one_row`.
 - [SEC-025] (rules) D-7651 (L-0802, L-0803): `bare_address` wants one `@` with text on both sides, at most 254 octets, and no `>` in the name. See `src/tests/business_address.rs`.
+- [PRIV-024] (fix) L-3311, D-7670. `rotate_emails` takes its rows by `key_version, id`, the order of `conversation_email_key_version_idx` and `update_email_key_version_idx` (migration 0278): by `id` alone a batch may walk every row already moved. Tests: `tests/integration/tests/index_use.rs::l3311_*`.

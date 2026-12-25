@@ -168,7 +168,9 @@ async fn audit_rotation_of(
 /// PRIV-024 (L-1355, D-7422): re-seals up to `limit` rows of each typed-address table still under
 /// an older `VAULT_KEY` version, each in its own transaction, in place: the row keeps its ID and
 /// contact (the seal's associated data) and every other column, and the read is audited and counted as
-/// `privacy`'s rotation (PRIV-003). Returns how many it moved.
+/// `privacy`'s rotation (PRIV-003). Oldest version first, the order of each table's
+/// `*_key_version_idx`, so a batch never walks over rows already moved (L-3311). Returns how many it
+/// moved.
 async fn rotate_emails(
     db: &mut PgConnection,
     vault: &Vault,
@@ -181,20 +183,23 @@ async fn rotate_emails(
             AddressTable::Conversation => {
                 sqlx::query_scalar!(
                     "SELECT id FROM privacy.conversation_email WHERE key_version < $1 \
-                 ORDER BY id LIMIT $2",
+                 ORDER BY key_version, id LIMIT $2",
                     seal,
                     limit,
                 )
                 .fetch_all(&mut *db)
                 .await
             }
-            AddressTable::Update => sqlx::query_scalar!(
-                "SELECT id FROM privacy.update_email WHERE key_version < $1 ORDER BY id LIMIT $2",
-                seal,
-                limit,
-            )
-            .fetch_all(&mut *db)
-            .await,
+            AddressTable::Update => {
+                sqlx::query_scalar!(
+                    "SELECT id FROM privacy.update_email WHERE key_version < $1 \
+                 ORDER BY key_version, id LIMIT $2",
+                    seal,
+                    limit,
+                )
+                .fetch_all(&mut *db)
+                .await
+            }
         }
         .map_err(db_err)?;
         for id in ids {
