@@ -172,6 +172,9 @@ test("SEC-007: a paper-code session is offered one new method, in words a screen
 });
 
 test("SEC-043, D-7686: the owner changes the password; a wrong current password is said beside its field", async ({ page }) => {
+  // Every owner spec shares one session and its 5 step-up tries an hour (SEC-020): this one needs two,
+  // so it starts with none used. The limit itself is proven in owner_factors.rs.
+  psql("DELETE FROM core.rate_limit WHERE bucket LIKE 'portals.owner_step_ups_per_%'");
   await signInOwner(page);
   psql("UPDATE portals.owner_session SET factor_at = now()");
   await page.goto(`${keyedUrl()}${PAGE}`);
