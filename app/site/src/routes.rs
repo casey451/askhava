@@ -165,6 +165,20 @@ pub(crate) async fn banner_and_ai(pool: &PgPool, env: Environment) -> (bool, boo
     (shown, ai_on)
 }
 
+/// AI-026, D-492, L-2467: whether the request page shows AI-026's line: unless the AI switch, as read
+/// in `env`, is off. A failed acquire or read shows it, since the AI may be on, with one warning and
+/// no values; AI-018's pages count such a read as off ([`banner_and_ai`]).
+pub(crate) async fn ai_line_shown(pool: &PgPool, env: Environment) -> bool {
+    let read = match pool.acquire().await {
+        Ok(mut db) => laftly_intake::api::ai_on(&mut db, env).await.ok(),
+        Err(_) => None,
+    };
+    read.unwrap_or_else(|| {
+        tracing::warn!("AI switch read failed; the request page shows the AI line");
+        true
+    })
+}
+
 /// The failed-read answer: one warning, no values, no banner (R5).
 pub(crate) fn banner_hidden() -> bool {
     tracing::warn!("status banner read failed; the page shows no banner");

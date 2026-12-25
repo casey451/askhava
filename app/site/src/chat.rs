@@ -4,7 +4,7 @@
 //! [`chat_routes`] serves `GET` and `POST` [`REQUEST_PATH`] (the path the footer's "Get quotes"
 //! link uses, never `/chat`, WEB-003). The page shows `intake::api::web_chat_consent_text`, the
 //! English above the Spanish draft (`lang="es"`, marked for review, D-7088), with no agree
-//! button, then, while the AI switch is on (`intake::api::ai_on`), AI-026's line, then one question per
+//! button, then, unless the AI switch is read as off (`routes::ai_line_shown`), AI-026's line, then one question per
 //! server-rendered page with the chat so far above it (A11Y-035): the job, then the mobile number,
 //! then the Verify code. Each form carries a fresh message ID that T103's `chat_message` keeps as
 //! the PRIV-008 message ID, so a retried `POST` stores nothing twice (D-3189). The typed words are
@@ -52,7 +52,7 @@ use sqlx::types::Uuid;
 use sqlx::types::uuid::Builder;
 use sqlx::{PgPool, Postgres, pool::PoolConnection};
 
-use crate::routes::banner_shown;
+use crate::routes::{ai_line_shown, banner_shown};
 
 /// WEB-003, D-3878: the request page and web chat.
 pub const REQUEST_PATH: &str = "/request";
@@ -1428,7 +1428,7 @@ impl<C: ChatKeys> Chat<C> {
         };
         Ok(RequestPage {
             banner_shown: banner_shown(&self.pool).await,
-            ai_on: ai_on(&self.pool, self.env).await,
+            ai_on: ai_line_shown(&self.pool, self.env).await,
             live_number,
             existing,
             verified,
@@ -1491,18 +1491,6 @@ fn fresh_id() -> Uuid {
         return Uuid::nil();
     }
     Builder::from_random_bytes(bytes).into_uuid()
-}
-
-/// AI-026, D-492: whether the AI switch is on; a failed read hides the line, logged once.
-async fn ai_on(pool: &PgPool, env: Environment) -> bool {
-    let read = match pool.acquire().await {
-        Ok(mut db) => laftly_intake::api::ai_on(&mut db, env).await.ok(),
-        Err(_) => None,
-    };
-    read.unwrap_or_else(|| {
-        tracing::warn!("AI switch read failed; the request page shows no AI line");
-        false
-    })
 }
 
 #[cfg(test)]
