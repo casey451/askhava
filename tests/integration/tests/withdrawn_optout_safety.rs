@@ -110,9 +110,10 @@ fn registry(clock: Arc<dyn Clock>) -> Registry {
     worker_registry(&settings, stream, parts, pairs).expect("registry")
 }
 
-/// A daytime instant after every task's due time.
+/// A Monday, 11 a.m. in Arizona, after every task's due time. Some tasks are due by the
+/// machine's real clock (`Timestamp::now()`), so the date is years ahead of it.
 fn later() -> Timestamp {
-    "2027-01-04T18:00:00Z".parse().expect("time")
+    "2037-01-05T18:00:00Z".parse().expect("time")
 }
 
 fn at(minute: i64) -> Timestamp {
