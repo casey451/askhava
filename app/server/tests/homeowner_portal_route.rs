@@ -61,6 +61,7 @@ struct FakeVerify {
     checks: Arc<AtomicUsize>,
     to: Arc<Mutex<Vec<String>>>,
     stalled: bool,
+    check_takes: std::time::Duration,
 }
 
 impl FakeVerify {
@@ -115,6 +116,7 @@ impl VerifyAdapter for FakeVerify {
     async fn check_code(&self, to: &str, code: &str) -> Result<bool, AdapterError> {
         self.keep(to);
         self.checks.fetch_add(1, Ordering::SeqCst);
+        tokio::time::sleep(self.check_takes).await;
         Ok(code == CODE)
     }
 }
@@ -688,6 +690,48 @@ async fn td_pick_36_the_code_page_does_not_wait_on_verify(pool: PgPool) {
     verify.sent(1).await;
 }
 
+/// TD-PRIV-21, L-0106 (SEC-008, D-1954): a code check that signs no one in answers no sooner than
+/// one second after it was asked, for a number not on file as for one whose wrong code Verify took
+/// its time over, and Verify's time is inside that second, not added to it (one quicker answer in a
+/// few tries proves it, on a slow machine too).
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_priv_21_a_code_checks_time_does_not_show_a_number_on_file(pool: PgPool) {
+    let window = std::time::Duration::from_secs(1);
+    let verify = FakeVerify {
+        check_takes: window,
+        ..FakeVerify::default()
+    };
+    let app = app(&pool, &verify);
+    contact(&pool, HER).await;
+    let jar = browser(&app).await;
+    call(
+        &app,
+        "/h/sign-in",
+        &jar,
+        (Some(&phone_field(HER.0)), Site::Own),
+    )
+    .await;
+    verify.sent(1).await;
+    let timed = async |phone: &str| {
+        let form = format!("{}&code=654321", phone_field(phone));
+        let started = std::time::Instant::now();
+        let reply = call(&app, "/h/sign-in/code", &jar, (Some(&form), Site::Own)).await;
+        assert_eq!(reply.status, 400);
+        started.elapsed()
+    };
+    let unknown = timed(OTHER.0).await;
+    assert!(unknown >= window, "a number not on file shows: {unknown:?}");
+    let mut quickest = std::time::Duration::MAX;
+    for _ in 0..4 {
+        quickest = quickest.min(timed(HER.0).await);
+        if quickest < window * 2 {
+            break;
+        }
+    }
+    assert!(quickest < window * 2, "the second began late: {quickest:?}");
+    assert!(verify.checks.load(Ordering::SeqCst) > 0, "Verify was asked");
+}
+
 /// One request of `contact`'s by text (`intake::api::receive_text`: her request, its consent
 /// record and the queued consent text) and one more queued text to her holding `body`.
 async fn held(pool: &PgPool, contact: Uuid, body: &str) {
@@ -826,6 +870,24 @@ async fn td_priv_21_download_my_data_holds_only_her_own_items(pool: PgPool) {
         "only valid timestamp values may contain the phone suffix"
     );
     assert_eq!(verify.sends.load(Ordering::SeqCst), 0);
+}
+
+/// TD-PRIV-21 (PRIV-031, D-7651): the amounts in her own held text stay in her file as written,
+/// while a phone number beside them is masked.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_priv_21_her_own_amounts_stay_in_her_file(pool: PgPool) {
+    let verify = FakeVerify::default();
+    let app = app(&pool, &verify);
+    let her = contact(&pool, HER).await;
+    held(&pool, her, "Fake prices 1200, 950, 750, call 928-555-0199").await;
+    let jar = her_jar(&pool, her).await;
+    let file = call(&app, "/h/my-data", &jar, (None, Site::Own)).await;
+    assert_eq!(file.status, 200);
+    assert!(
+        file.text
+            .contains("Fake prices 1200, 950, 750, call [redacted]"),
+        "her own amounts were masked"
+    );
 }
 
 /// L-0114 (PRIV-031): without the webhook vault, the download still returns her non-vault

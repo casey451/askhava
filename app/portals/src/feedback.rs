@@ -41,6 +41,7 @@ use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
 use crate::quote_page::{noindex, token_expired};
+use crate::refused_page::refused;
 use crate::security::{CsrfField, CsrfForm, WebSecurity, no_store, refuse_cross_site};
 use crate::session::{csrf_token, ensure_pre_session};
 
@@ -363,7 +364,7 @@ async fn send(
                 error: Some(problem.message()),
                 ..FeedbackView::form(request, raw.clone(), csrf)
             };
-            return (StatusCode::UNPROCESSABLE_ENTITY, page_response(jar, &view)).into_response();
+            return refused(page_response(jar, &view));
         }
     };
     let Ok(mut db) = page.pool.acquire().await else {
@@ -476,7 +477,7 @@ mod tests {
         assert!(html.contains("<title>Error: "));
         assert!(html.contains("role=\"alert\""));
         assert!(html.contains("<a href=\"#feedback-body\">Keep it to 2,000 characters"));
-        assert!(html.contains(">Sample words</textarea>"));
+        assert!(html.contains(">\nSample words</textarea>"));
         assert!(html.contains("value=\"yes\" checked"));
         assert!(html.contains("aria-invalid=\"true\""));
         assert_eq!(
@@ -602,6 +603,8 @@ mod tests {
         }
         let unknown = mark_author(&mut db, Uuid::nil(), Author::Owner, owner).await;
         assert!(!unknown.unwrap());
+        let logged = audit_actions(&mut db, Uuid::nil()).await;
+        assert!(logged.is_empty(), "nothing marked, nothing logged");
     }
 
     #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
@@ -614,7 +617,9 @@ mod tests {
         let open = job(&mut db, &TO_DONE[..2]).await;
         let gone = keep(&mut db, open, ("Sample words", true), at(12)).await;
         assert_eq!(gone.expect("kept"), Kept::NotOpen);
-        assert!(shown(&mut db).await.unwrap().iter().all(|r| r.job == done));
+        let rows = shown(&mut db).await.unwrap();
+        let kept: Vec<_> = rows.iter().map(|r| (r.job, r.body.as_str())).collect();
+        assert_eq!(kept, [(done, "Sample words")], "the first send stands");
     }
 }
 
@@ -752,33 +757,5 @@ mod brand_tests {
 }
 
 #[cfg(test)]
-mod token_tests {
-    //! TD-WEB-11 (WEB-027, D-3878): both served stylesheets use only DESIGN_SPEC section 2's
-    //! colours: `field-edge` borders, an `ink` fill when checked, `surface` behind.
-
-    use super::{FEEDBACK_CSS, FORMS_CSS};
-
-    /// TD-WEB-11: with the three tokens and the `#feedback-` ids taken out, no `#` is left.
-    #[test]
-    fn td_web_11_portal_stylesheets_use_only_design_tokens() {
-        for css in [FEEDBACK_CSS, FORMS_CSS] {
-            let tokens = ["#feedback-", "#6e8077", "#1e2926", "#fff"];
-            let left = tokens.iter().fold(css.to_owned(), |c, t| c.replace(t, ""));
-            assert!(!left.contains('#'), "{css}");
-        }
-    }
-
-    /// D-4252 (A11Y-007): each stylesheet keeps D-3700's drawn box and hands it back to the native
-    /// control under forced colours, after the drawn rule so it wins there.
-    #[test]
-    fn portal_stylesheets_hand_boxes_back_under_forced_colours() {
-        for css in [FEEDBACK_CSS, FORMS_CSS] {
-            let drawn = css.find("appearance:none").expect("drawn box");
-            let native = css
-                .find("@media (forced-colors:active)")
-                .expect("forced-colours block");
-            assert!(drawn < native, "{css}");
-            assert!(css[native..].contains("appearance:auto"), "{css}");
-        }
-    }
-}
+#[path = "tests/portal_css.rs"]
+mod token_tests;

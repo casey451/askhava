@@ -56,8 +56,13 @@ function derive(secret: string, parts: readonly string[]): string {
   return mac.digest("hex");
 }
 
-/** The emailed code of `business`'s open mailbox check, as `code_of` makes it (BIZ-040). */
+/**
+ * The emailed code of `business`'s open mailbox check, as `code_of` makes it (BIZ-040), once its email is queued: the check
+ * is open from the form on, so without this a send refused at a limit (SEC-014) would go unseen (D-7640).
+ */
 export function emailedCode(business: string): string {
+  expect(psql(`SELECT count(*) FROM messaging.email_outbox e JOIN businesses.signup s ON s.mailbox_id = e.recipient_id
+    WHERE s.business_id = '${business}' AND e.template_id = 'business_mailbox_code'`), "the code's email was queued").toBe("1");
   const row = psql(`SELECT id || '|' || floor(extract(epoch FROM sent_at))::bigint FROM businesses.mailbox_check
     WHERE business_id = '${business}' AND open`);
   const [id = "", sent = ""] = row.split("|");

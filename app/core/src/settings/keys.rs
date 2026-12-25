@@ -298,3 +298,16 @@ pub(super) const SCORECARD_DEFAULTS: [(&str, u32); 39] = [
     ("LAFTLY_SCORECARD_LADDER_20K", 50),
     ("LAFTLY_SCORECARD_LADDER_50K", 115),
 ];
+/// The [`SCORECARD_DEFAULTS`] measures in whole percent, so at most 100 (OPS-039, D-4448, L-2654).
+pub(super) const SCORECARD_PERCENTS: [&str; 10] = [
+    "QUOTED_24H",
+    "TWO_QUOTES_24H",
+    "PICKS_PER_QUOTED",
+    "PICKS_CONFIRMED",
+    "FREE_SHARE",
+    "INTAKE_CARD_STEP",
+    "SIGNUPS_ACTIVE_15MIN",
+    "REFUNDS",
+    "BANK_DISPUTES",
+    "PAYING_AGAIN_60D",
+];

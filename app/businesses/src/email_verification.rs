@@ -100,7 +100,8 @@ struct Opening {
 
 /// Opens (or resends) the check of the mailbox and returns the code to email; `None` when it is
 /// verified, not returned and no change asks for it. A resend makes the earlier code stop working
-/// but keeps the wrong-code count within [`CODE_LIFE`] of the window's first send (D-1850).
+/// but keeps the wrong-code count within [`CODE_LIFE`] of the window's first send (D-1850), also
+/// when another address was asked for in between; only a right code ends it early (D-7645).
 async fn open_check(
     db_: &mut PgConnection,
     secret: &SecretString,
@@ -114,8 +115,10 @@ async fn open_check(
         "INSERT INTO businesses.mailbox_check AS c (business_id, mailbox_id, change_for, replaces, \
          requested_by, sent_at, window_at) VALUES ($1, $2, $3, $4, $5, $6, $6) \
          ON CONFLICT (business_id, mailbox_id) DO UPDATE SET \
-         tries = CASE WHEN c.open AND c.window_at > $7 THEN c.tries ELSE 0 END, \
-         window_at = CASE WHEN c.open AND c.window_at > $7 THEN c.window_at ELSE $6 END, \
+         tries = CASE WHEN c.window_at > $7 AND (c.open OR c.verified_at IS NULL \
+           OR c.verified_at < c.window_at) THEN c.tries ELSE 0 END, \
+         window_at = CASE WHEN c.window_at > $7 AND (c.open OR c.verified_at IS NULL \
+           OR c.verified_at < c.window_at) THEN c.window_at ELSE $6 END, \
          sent_at = $6, open = true, change_for = $3, replaces = $4, requested_by = $5 \
          WHERE c.verified_at IS NULL OR c.returned_at IS NOT NULL OR $4::uuid IS NOT NULL \
          RETURNING id AS \"id!\"",
@@ -141,6 +144,21 @@ pub async fn start_signup_check(
     business: Uuid,
     now: Timestamp,
 ) -> Result<Option<String>, EmailCheckError> {
+    let opened = signup_check_to_mail(conn, secret, business, now).await?;
+    Ok(opened.map(|(_, code)| code))
+}
+
+/// BIZ-040 (L-3464): as [`start_signup_check`], with the mailbox the code was opened for. The
+/// mailbox is read once, so the caller emails the code to that mailbox and no other.
+///
+/// # Errors
+/// [`EmailCheckError::Database`], also for an unknown sign-up.
+pub async fn signup_check_to_mail(
+    conn: &mut PgConnection,
+    secret: &SecretString,
+    business: Uuid,
+    now: Timestamp,
+) -> Result<Option<(Uuid, String)>, EmailCheckError> {
     let mailbox = signup_mailbox(conn, business).await?;
     let o = Opening {
         business,
@@ -149,11 +167,12 @@ pub async fn start_signup_check(
         replaces: None,
         requested_by: None,
     };
-    open_check(conn, secret, o, now).await
+    let code = open_check(conn, secret, o, now).await?;
+    Ok(code.map(|code| (mailbox, code)))
 }
 
 /// BIZ-040 (T468, D-3743): the opaque mailbox ID of `business`'s sign-up email, the mailbox
-/// [`start_signup_check`] checks and [`confirm`] takes, so the caller can email the code to it.
+/// [`start_signup_check`] checks and [`confirm`] takes.
 ///
 /// # Errors
 /// [`EmailCheckError::Database`], also for an unknown sign-up.
@@ -166,6 +185,33 @@ pub async fn signup_mailbox(
         business
     );
     db(q.fetch_one(conn).await)
+}
+
+/// BIZ-040, SEC-019 (L-3446): when `code` verified `business`'s sign-up email, so the browser that
+/// typed it can be shown again what it led to. It only reads and takes no try; none for another
+/// code, or while the check is open or was never taken.
+///
+/// # Errors
+/// [`EmailCheckError::Database`].
+pub async fn signup_code_taken(
+    conn: &mut PgConnection,
+    secret: &SecretString,
+    business: Uuid,
+    code: &str,
+) -> Result<Option<Timestamp>, EmailCheckError> {
+    let q = sqlx::query!(
+        "SELECT c.id, c.sent_at, c.verified_at AS \"verified_at!\" FROM businesses.mailbox_check c JOIN businesses.signup s \
+         ON s.business_id = c.business_id AND s.mailbox_id = c.mailbox_id \
+         WHERE c.business_id = $1 AND c.member_id IS NULL AND NOT c.open \
+         AND c.verified_at IS NOT NULL",
+        business
+    );
+    let taken = db(q.fetch_optional(conn).await)?;
+    Ok(taken.and_then(|row| {
+        let want = code_of(secret, row.id, row.sent_at.to_jiff());
+        let right = bool::from(want.as_bytes().ct_eq(code.as_bytes()));
+        right.then(|| row.verified_at.to_jiff())
+    }))
 }
 
 /// BIZ-040: whether the sign-up email has an unverified check, which holds activation.
@@ -312,9 +358,24 @@ async fn log(
     log_notice_change(conn, business, who, (action, "mailbox_id")).await
 }
 
+/// SEC-024, BIZ-042 (Hermes L-3315): holds `business`'s row as the foreign key of a row written
+/// later in the transaction will. Take it before any member row, the order
+/// `emergency_switch::record_alert_answer` takes them, or the two can deadlock.
+pub(crate) async fn hold_business(
+    tx: &mut PgConnection,
+    business: Uuid,
+) -> Result<(), EmailCheckError> {
+    let q = sqlx::query_scalar!(
+        "SELECT id FROM businesses.business WHERE id = $1 FOR KEY SHARE",
+        business
+    );
+    db(q.fetch_optional(tx).await).map(|_| ())
+}
+
 /// SEC-024, SEC-038: whether `by` may change `member`'s notice address now: the owner, or the
 /// member for their own address, with a Verify code no older than [`STEP_UP_LIFE`] and not from
-/// the future.
+/// the future. Locks the actor's row as [`request_change`] locks the member's, so two requests for
+/// one's own address queue instead of deadlocking (Hermes L-3315).
 async fn may_change(
     conn: &mut PgConnection,
     by: Acting,
@@ -323,7 +384,7 @@ async fn may_change(
 ) -> Result<(), EmailCheckError> {
     let q = sqlx::query!(
         "SELECT is_owner, step_up_at FROM businesses.team_member \
-         WHERE id = $1 AND business_id = $2 AND removed_at IS NULL FOR SHARE",
+         WHERE id = $1 AND business_id = $2 AND removed_at IS NULL FOR NO KEY UPDATE",
         by.member,
         by.business
     );
@@ -389,6 +450,7 @@ pub async fn request_change(
     now: Timestamp,
 ) -> Result<Option<String>, EmailCheckError> {
     let mut tx = db(conn.begin().await)?;
+    hold_business(&mut tx, by.business).await?;
     let who = (by.member, member);
     if let Err(e) = may_change(&mut tx, by, member, now).await {
         log(
@@ -403,7 +465,7 @@ pub async fn request_change(
     }
     let q = sqlx::query_scalar!(
         "SELECT mailbox_id FROM businesses.team_member \
-         WHERE id = $1 AND business_id = $2 AND removed_at IS NULL FOR UPDATE",
+         WHERE id = $1 AND business_id = $2 AND removed_at IS NULL FOR NO KEY UPDATE",
         member,
         by.business
     );
@@ -448,7 +510,34 @@ pub async fn request_change(
 pub async fn confirm(
     conn: &mut PgConnection,
     secret: &SecretString,
-    (business, mailbox): (Uuid, Uuid),
+    of: (Uuid, Uuid),
+    code: &str,
+    now: Timestamp,
+) -> Result<bool, EmailCheckError> {
+    take(conn, secret, (of, None), code, now).await
+}
+
+/// SEC-024, BIZ-040 (L-0183): as [`confirm`], but only for the notice change opened for `member`.
+/// An open check of any other person, or the sign-up email's, is as no open check at all: nothing
+/// is confirmed, no try is counted and `false` comes back.
+///
+/// # Errors
+/// As [`confirm`].
+pub async fn confirm_change_for(
+    conn: &mut PgConnection,
+    secret: &SecretString,
+    (business, member, mailbox): (Uuid, Uuid, Uuid),
+    code: &str,
+    now: Timestamp,
+) -> Result<bool, EmailCheckError> {
+    take(conn, secret, ((business, mailbox), Some(member)), code, now).await
+}
+
+/// [`confirm`] of the open check of `mailbox`, and with `only` just when it is that member's change.
+async fn take(
+    conn: &mut PgConnection,
+    secret: &SecretString,
+    ((business, mailbox), only): ((Uuid, Uuid), Option<Uuid>),
     code: &str,
     now: Timestamp,
 ) -> Result<bool, EmailCheckError> {
@@ -464,6 +553,9 @@ pub async fn confirm(
     let Some(row) = db(q.fetch_optional(&mut *tx).await)? else {
         return Ok(false);
     };
+    if only.is_some() && row.change_for != only {
+        return Ok(false);
+    }
     let sent = row.sent_at.to_jiff();
     let live = row.tries < CHECK_TRIES && now.duration_since(sent) <= CODE_LIFE;
     let want = code_of(secret, row.id, sent);

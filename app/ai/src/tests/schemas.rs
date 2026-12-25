@@ -196,14 +196,14 @@ fn instruction_versions_are_stored_in_code() {
     assert_eq!(request["system"], INTAKE_READING.text);
 }
 
-/// AI-015, AI-010, D-7596: the instruction the request carries lists exactly the compiled-in
-/// catalog's enabled categories, each with its own job types, and is version 2.
+/// AI-015, AI-010, D-7596, D-7629: the instruction the request carries lists exactly the compiled-in
+/// catalog's enabled categories, each with its own job types, and is version 3.
 #[test]
 fn instruction_lists_every_open_job_type() {
     assert_eq!(CATALOG_LIST, catalog_lines());
     assert_eq!(CATALOG_LIST.lines().count(), enabled_catalog().len());
     assert!(INTAKE_READING.text.filled().ends_with(CATALOG_LIST));
-    assert_eq!(INTAKE_READING.version, "intake_reading.v2");
+    assert_eq!(INTAKE_READING.version, "intake_reading.v3");
 }
 
 /// A reply at `trade` and `job_type`, checked against every enabled catalog category.
@@ -272,7 +272,7 @@ fn every_golden_answer_parses() {
         let expected = (row.trade.clone(), row.job_type.to_lowercase());
         assert_eq!(read, Ok(expected), "{}", row.id);
     }
-    assert_eq!(golden.rows.len(), 370);
+    assert_eq!(golden.rows.len(), 381);
 }
 
 /// TD-AI-13 (AI-024, AI-001): the model ID comes from the setting, Haiku 5.5 by default; a

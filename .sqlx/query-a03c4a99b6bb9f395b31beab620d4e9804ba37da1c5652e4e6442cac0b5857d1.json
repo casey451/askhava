@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE businesses.signup SET typed_roc_number = NULL WHERE business_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a03c4a99b6bb9f395b31beab620d4e9804ba37da1c5652e4e6442cac0b5857d1"
+}

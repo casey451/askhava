@@ -28,12 +28,15 @@
 //! [`place_owner_alert_call`], OPS-035's say-only call to Casey per critical alert, and
 //! [`bridge_owner`], the owner portal's bridge press, with [`alert_facts`] (OPS-028, D-3890).
 
+pub use crate::call_back::{CallBack, call_back_dial, call_back_unavailable_twiml};
 pub use crate::close_tasks::{
     CLOSE_EXPIRED_KIND, run_close_expired_at, run_close_line, schedule_close_expired,
 };
+pub use crate::contact_records::contact_has_line;
+pub use crate::count_purge::purge_counts;
 pub use crate::handlers::{
-    DIALED_STATUS_PATH, FinishedCall, LoggedCall, call_log, call_start_confirmed, dial_twiml,
-    finished_call, line_parties, log_finished_call,
+    DIALED_STATUS_PATH, FinishedCall, HOMEOWNER_CALL_QUERY, LoggedCall, call_log,
+    call_start_confirmed, dial_twiml, finished_call, line_parties, log_finished_call,
 };
 pub use crate::lifecycle::{
     BUSINESS_NOTICE_KIND, CANCELLED_TEMPLATE, CloseReason, LINE_DAYS, LINK_TEMPLATE, LINK_TEXT_TO,
@@ -44,10 +47,10 @@ pub use crate::link_reply::{
     LINK_REFUSALS_PER_DAY, LinkAction, LinkReply, link_by_action, link_pin, link_reply,
     pending_link,
 };
-pub use crate::link_request::{LINK_REQUEST_LIFE, link_after_dial};
+pub use crate::link_request::{LINK_REQUEST_LIFE, link_after_dial, link_request_backlog};
 pub use crate::models::CallsError;
 pub use crate::owner_calls::{
-    OWNER_BRIDGE_KIND, OwnerDialer, alert_facts, bridge_owner, owner_alert_twiml,
+    OWNER_BRIDGE_KIND, OwnerCall, OwnerDialer, alert_facts, bridge_owner, owner_alert_twiml,
     owner_alert_words, place_owner_alert_call,
 };
 pub use crate::pick_line::pick_has_line;

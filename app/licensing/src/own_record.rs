@@ -18,6 +18,7 @@ use secrecy::{ExposeSecret, SecretString};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
+use crate::city_list::{candidates, names_of};
 use crate::imports::{ImportError, normalise_license_number, split};
 use crate::rules::{city_number_key, compared};
 
@@ -103,13 +104,16 @@ impl OwnRecord {
         self.email.as_ref()
     }
 
-    /// The full mailing address (street, town and ZIP) when the record has a street address;
-    /// without one there is no letter step (BIZ-002).
+    /// The full mailing address when the record has a street, a town and a ZIP; with any of them
+    /// missing a letter could not arrive, so there is no letter step (BIZ-002, L-2011).
     #[must_use]
     pub fn mailing_address(&self) -> Option<SecretString> {
         let street = self.street.as_ref()?.expose_secret();
+        if self.town.is_empty() || self.zip.is_empty() {
+            return None;
+        }
         let line = format!("{street}, {} {}", self.town, self.zip);
-        Some(SecretString::from(line.trim().to_owned()))
+        Some(SecretString::from(line))
     }
 
     /// The record's town, possibly empty.
@@ -188,13 +192,20 @@ fn parse_record(list: RecordList, number: &str, answer: &[u8]) -> Option<OwnReco
     (list.normalise(own) == number).then(|| OwnRecord {
         business_name: name,
         trade_name: given(trade),
-        phone: given(phone).map(SecretString::from),
+        phone: given(phone).filter(|p| is_phone(p)).map(SecretString::from),
         landline,
         email: given(email).map(SecretString::from),
         street: given(street).map(SecretString::from),
         town: town.trim().to_owned(),
         zip: zip.trim().to_owned(),
     })
+}
+
+/// BIZ-002, BIZ-026 (Hermes L-1410): whether a record phone is a number a code could reach, ten
+/// digits or eleven from a leading 1; "N/A" or a number with an extension reads as no phone.
+fn is_phone(text: &str) -> bool {
+    let digits: String = text.chars().filter(char::is_ascii_digit).collect();
+    digits.len() == 10 || (digits.len() == 11 && digits.starts_with('1'))
 }
 
 /// `text` trimmed, or none when blank.
@@ -236,33 +247,15 @@ pub async fn city_match_number(
     names: (&str, Option<&str>),
     entered: Option<&str>,
 ) -> Result<Option<String>, ImportError> {
-    let own: Vec<String> = [Some(names.0), names.1]
-        .into_iter()
-        .flatten()
-        .map(compared)
+    let given = [Some(names.0), names.1].into_iter().flatten();
+    let own: Vec<String> = (given.clone().map(compared))
         .filter(|n| !n.is_empty())
         .collect();
-    let rows = sqlx::query!(
-        "SELECT e.business_name, e.trade_name, e.owner_name, e.license_number \
-         FROM licensing.city_license_entry e WHERE e.import_id = (SELECT id FROM \
-         licensing.list_import WHERE source = 'city' ORDER BY list_date DESC LIMIT 1)"
-    )
-    .fetch_all(&mut *conn)
-    .await
-    .map_err(|_| ImportError::Database)?;
-    let matching: Vec<Option<String>> = rows
+    let matching: Vec<Option<String>> = candidates(conn, given)
+        .await?
         .into_iter()
-        .filter(|r| {
-            [
-                Some(&r.business_name),
-                r.trade_name.as_ref(),
-                r.owner_name.as_ref(),
-            ]
-            .into_iter()
-            .flatten()
-            .any(|n| own.contains(&compared(n)))
-        })
-        .map(|r| r.license_number)
+        .filter(|row| names_of(&row.record).any(|n| own.contains(&compared(n))))
+        .map(|row| row.record.license_number)
         .collect();
     Ok(pick_number(&matching, entered))
 }

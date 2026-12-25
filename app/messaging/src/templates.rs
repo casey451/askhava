@@ -47,6 +47,8 @@ struct Entry {
     draft: bool,
     #[serde(default)]
     spanish_stays_on: bool,
+    #[serde(default)]
+    safety_desk: bool,
 }
 
 /// A rendered text.
@@ -212,6 +214,9 @@ impl Registry {
             if en.audience != es.audience {
                 return Err(format!("{id}: audience differs between languages"));
             }
+            if es.spanish_stays_on && es.audience == Audience::Business {
+                return Err(format!("{id}: a business notice can't stay in Spanish"));
+            }
         }
         Ok(())
     }
@@ -226,6 +231,15 @@ impl Registry {
     #[must_use]
     pub fn audience(&self, id: &str) -> Option<Audience> {
         self.en.get(id).map(|e| e.audience)
+    }
+
+    /// Whether both languages of a template are marked for the safety desk check before launch: a text
+    /// about danger that someone who knows fire and gas safety must read (INT-004, D-7635).
+    #[must_use]
+    pub fn for_safety_desk(&self, id: &str) -> bool {
+        [&self.en, &self.es]
+            .iter()
+            .all(|map| map.get(id).is_some_and(|e| e.safety_desk))
     }
 
     /// The raw template text and its recorded segment count (TXT-044).
@@ -321,18 +335,35 @@ fn gsm_units(c: char) -> Option<usize> {
     }
 }
 
-/// Counts the encoding and segments of a text with a GSM-7 counter (TXT-044, CON-031).
+/// Counts the encoding and segments of a text with a GSM-7 counter (TXT-044, CON-031). A text over
+/// one part is packed character by character, since a two-unit character never splits (L-2334).
 #[must_use]
 pub fn count_segments(text: &str) -> Segments {
-    let gsm: Option<usize> = text.chars().map(gsm_units).sum();
+    let gsm: Option<Vec<usize>> = text.chars().map(gsm_units).collect();
     let (encoding, units, single, multi) = match gsm {
-        Some(n) => (Encoding::Gsm7, n, 160, 153),
-        None => (Encoding::Ucs2, text.encode_utf16().count(), 70, 67),
+        Some(units) => (Encoding::Gsm7, units, 160, 153),
+        None => {
+            let units = text.chars().map(char::len_utf16).collect();
+            (Encoding::Ucs2, units, 70, 67)
+        }
     };
-    let segments = if units <= single {
+    let segments = if units.iter().sum::<usize>() <= single {
         1
     } else {
-        units.div_ceil(multi)
+        parts(&units, multi)
     };
     Segments { encoding, segments }
+}
+
+/// How many parts of `room` units the characters of these `units` fill, in order, none split.
+fn parts(units: &[usize], room: usize) -> usize {
+    let (mut parts, mut used) = (1, 0);
+    for unit in units {
+        if used + unit > room {
+            parts += 1;
+            used = 0;
+        }
+        used += unit;
+    }
+    parts
 }

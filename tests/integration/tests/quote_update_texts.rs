@@ -312,3 +312,57 @@ async fn txt_042_a_picked_job_sends_no_update(pool: PgPool) {
 async fn con_028_an_opted_out_number_gets_no_update(pool: PgPool) {
     held_then(pool, None).await;
 }
+
+/// Business `n` withdraws its quote on `job`.
+async fn withdraw(db: &mut PgConnection, job: Uuid, n: u128) {
+    sqlx::query(
+        "UPDATE quotes.quote SET withdrawn_at = now() WHERE job_id = $1 AND business_id = $2",
+    )
+    .bind(job)
+    .bind(Uuid::from_u128(0x583_0000 + n))
+    .execute(db)
+    .await
+    .expect("withdrawn");
+}
+
+/// TXT-017, D-1190, D-7644, L-3032: a new quote that replaces a withdrawn one is told, though the
+/// page shows no more quotes than before; an update tells the shown count, a withdrawal alone and
+/// a new quote withdrawn again send nothing, and one shown quote is told in the singular.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3032_a_quote_that_replaces_a_withdrawn_one_is_told(pool: PgPool) {
+    let clock = Arc::new(ManualClock::new(ts(DAY)));
+    let registry = registry(clock.clone());
+    let job = first_quote_sent(&pool, &registry, &clock).await;
+    let mut db = pool.acquire().await.expect("connection");
+    withdraw(&mut db, job, 1).await;
+    clock.set(after(3 * 3600));
+    arrive(&mut db, job, 2, (after(3 * 3600), after(3 * 3600))).await;
+    run_due(&pool, &registry, &clock).await;
+    let one = brand()
+        .fill(
+            "{brand_short}: You now have 1 quote for request 1001.",
+            false,
+        )
+        .expect("brand tokens");
+    let sent = texts(&pool, "quote_update").await;
+    assert_eq!(sent.len(), 1, "{sent:?}");
+    assert!(sent[0].starts_with(&one), "{}", sent[0]);
+    sqlx::query("UPDATE messaging.outbox SET created_at = $1 WHERE template_id = 'quote_update'")
+        .bind(after(3 * 3600).to_sqlx())
+        .execute(&mut *db)
+        .await
+        .expect("fixture: the update's queue time");
+    arrive(&mut db, job, 3, (after(4 * 3600), after(7 * 3600))).await;
+    withdraw(&mut db, job, 3).await;
+    withdraw(&mut db, job, 2).await;
+    clock.set(after(7 * 3600));
+    run_due(&pool, &registry, &clock).await;
+    assert_eq!(texts(&pool, "quote_update").await.len(), 1, "none to show");
+    arrive(&mut db, job, 4, (after(7 * 3600), after(7 * 3600 + 60))).await;
+    arrive(&mut db, job, 5, (after(7 * 3600), after(7 * 3600 + 60))).await;
+    clock.set(after(7 * 3600 + 60));
+    run_due(&pool, &registry, &clock).await;
+    let sent = texts(&pool, "quote_update").await;
+    assert_eq!(sent.len(), 2, "{sent:?}");
+    assert!(sent.iter().any(|t| t.starts_with(&told(2))), "{sent:?}");
+}

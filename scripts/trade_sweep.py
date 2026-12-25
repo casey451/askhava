@@ -29,6 +29,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 RULES = Path("app/intake/src/matching.rs")
 TRADE_RULES = Path("app/intake/src/trade_rules.rs")
+GARAGE_RULES = Path("app/intake/src/trade_rules_garage.rs")  # read after TRADE_RULES (D-7629)
 GOLDEN = Path("docs/catalog/intake_golden.yaml")
 HELD_OUT = Path("app/intake/src/tests/data/openers_heldout.yaml")
 ACT_BARS = "0.6,0.7,0.8,0.9"
@@ -52,6 +53,7 @@ RULE = re.compile(
     r"\s*&\[(.*?)\],\s*(?:&\[(.*?)\],\s*)?(?:true|false),?\s*\)",
     re.DOTALL,
 )
+CLAUSE_MARKS = r"[,.;:!?\u00a1\u00bf\n]"  # reply_words::CLAUSE_MARKS
 ACCENTS = str.maketrans("áéíóúüñ", "aeiouun", "'\u2019")
 
 
@@ -99,11 +101,17 @@ class Keywords:
         table = table[: table.index("\n];")]
         more = (root / TRADE_RULES).read_text(encoding="utf-8")
         table += more[more.index("const TRADE_RULES") :]
+        garage = (root / GARAGE_RULES).read_text(encoding="utf-8")
+        table += garage[garage.index("const GARAGE_RULES") :]
         names = dict(re.findall(r'const (\w+): &str = "(\w+)";', matching))
         reach = re.search(r"const NEAR_WORDS: usize = (\d+);", matching)
         if reach is None:
             raise ValueError(f"no NEAR_WORDS in {RULES}")
         self.reach = int(reach[1])
+        panels = re.search(r"const OTHER_PANELS: &\[&str\] = &\[(.*?)\];", matching)
+        if panels is None:
+            raise ValueError(f"no OTHER_PANELS in {RULES}")
+        self.other_panels = re.compile(rf"(?<= )({'|'.join(re.findall(r'\w+', panels[1]))}) panel(?= )")
         self.rules = [self._rule(found, names) for found in RULE.finditer(table)]
         phrases = [(phrase, rule) for rule in self.rules for phrase in rule.words]
         self.phrases = sorted(phrases, key=lambda p: (-len(p[0].encode()), not p[1].near))
@@ -139,7 +147,10 @@ class Keywords:
 
     def trades(self, text: str) -> list[str]:
         """The trades `text` names, first-named first."""
-        original = working = f" {fold(text)} "
+        original = f" {fold(text)} "
+        clauses = (f" {fold(clause)} " for clause in re.split(CLAUSE_MARKS, text) if fold(clause))
+        blanked = "".join(self.other_panels.sub(r"\1      ", clause)[1:] for clause in clauses)
+        working = f" {blanked}" if blanked else original
         hits: dict[int, tuple[int, str]] = {}
         for phrase, rule in self.phrases:
             working, at = self._take(working, original, phrase, rule.near)

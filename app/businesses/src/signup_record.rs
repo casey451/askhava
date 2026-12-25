@@ -11,14 +11,15 @@
 //! masked contact. Nothing from the record is stored or logged (LIC-010, PRIV-016, D-1699).
 
 use laftly_adapters::api::LicenseRecords;
-use laftly_catalog::api::category;
+use laftly_catalog::api::any_license_kind;
 use laftly_licensing::api::{
-    OwnRecord, RecordList, RecordRead, bound_roc_number, city_match_number, names_agree,
-    read_own_record, read_own_record_pooled,
+    ImportError, OwnRecord, RecordList, RecordRead, bound_roc_number, check_license,
+    city_match_number, names_agree, normalise_license_number, read_own_record,
+    read_own_record_pooled,
 };
 use secrecy::SecretString;
-use sqlx::PgConnection;
 use sqlx::types::Uuid;
+use sqlx::{Connection as _, PgConnection, PgPool};
 
 use crate::identity::{Flag, RecordContacts, Step, next_step};
 use crate::links::{BusinessNames, business_names};
@@ -78,7 +79,8 @@ pub enum SignupRecord {
     NoContact,
     /// The read failed or misread; nothing changes and the business tries again (LIC-008).
     Unreadable,
-    /// An ROC business with no number bound by a license check yet.
+    /// An ROC business with no number bound by a license check yet: none was typed, or no ROC list
+    /// has been imported ([`bind_typed_roc`]).
     Unbound,
 }
 
@@ -109,10 +111,7 @@ pub async fn signup_record(
 ) -> Result<SignupRecord, BusinessesError> {
     let target = record_target(conn, business).await?;
     let Some(number) = target.number.as_deref() else {
-        return Ok(match target.list {
-            RecordList::Roc => SignupRecord::Unbound,
-            RecordList::City => SignupRecord::NoContact,
-        });
+        return Ok(target.no_number());
     };
     let read = read_own_record(conn, source, target.list, number)
         .await
@@ -122,6 +121,36 @@ pub async fn signup_record(
         RecordRead::NotFound => Ok(SignupRecord::NoContact),
         RecordRead::Unreadable => Ok(SignupRecord::Unreadable),
     }
+}
+
+/// L-3184: as [`signup_record`], with no checkout of `pool` held during the provider call. A
+/// sign-up whose names or number changed meanwhile is [`SignupRecord::Unreadable`]: nothing
+/// changes and the business tries again (LIC-008).
+///
+/// # Errors
+///
+/// As [`signup_record`]; a connection that cannot be taken is [`BusinessesError::Database`].
+pub async fn signup_record_pooled(
+    pool: &PgPool,
+    source: &impl LicenseRecords,
+    business: Uuid,
+) -> Result<SignupRecord, BusinessesError> {
+    let take = || async { pool.acquire().await.map_err(db) };
+    let target = record_target(&mut *take().await?, business).await?;
+    let Some(number) = target.number.as_deref() else {
+        return Ok(target.no_number());
+    };
+    let read = read_own_record_pooled(pool, source, target.list, number).await;
+    let record = match read.map_err(db)? {
+        RecordRead::Found(record) => record,
+        RecordRead::NotFound => return Ok(SignupRecord::NoContact),
+        RecordRead::Unreadable => return Ok(SignupRecord::Unreadable),
+    };
+    let mut conn = take().await?;
+    if target != record_target(&mut conn, business).await? {
+        return Ok(SignupRecord::Unreadable);
+    }
+    target.complete(&mut conn, &record).await
 }
 
 /// Only the stored binding may select a record. Keep the names and number in memory.
@@ -162,11 +191,19 @@ pub(crate) async fn record_target(
 }
 
 impl RecordTarget {
+    /// What a sign-up with no number to read under gives (BIZ-002, LIC-011).
+    const fn no_number(&self) -> SignupRecord {
+        match self.list {
+            RecordList::Roc => SignupRecord::Unbound,
+            RecordList::City => SignupRecord::NoContact,
+        }
+    }
+
     /// L-2865: no checkout during the provider call. A worker skips missing
     /// or unreadable records until the next list.
     pub(crate) async fn lookup(
         &self,
-        pool: &sqlx::PgPool,
+        pool: &PgPool,
         source: &impl LicenseRecords,
     ) -> Result<Option<OwnRecord>, BusinessesError> {
         let Some(number) = self.number.as_deref() else {
@@ -198,6 +235,93 @@ impl RecordTarget {
     }
 }
 
+/// LIC-006, D-7682: whether a sign-up in `trades` is read under an ROC number, so the form must
+/// have one.
+///
+/// # Errors
+///
+/// [`BusinessesError::Database`].
+pub async fn needs_roc_number(pool: &PgPool, trades: &[String]) -> Result<bool, BusinessesError> {
+    let mut conn = pool.acquire().await.map_err(db)?;
+    is_roc_business(&mut conn, trades).await
+}
+
+/// LIC-007, D-7682 (Hermes L-3452): keeps `number` with `business`'s sign-up, unbound, for
+/// [`bind_typed_roc`]; the caller found no ROC list to check it against.
+///
+/// # Errors
+///
+/// [`BusinessesError::Database`], also for a number over 64 characters.
+pub async fn keep_typed_roc(
+    conn: &mut PgConnection,
+    business: Uuid,
+    number: &str,
+) -> Result<(), BusinessesError> {
+    let q = sqlx::query!(
+        "UPDATE businesses.signup SET typed_roc_number = $2 WHERE business_id = $1",
+        business,
+        normalise_license_number(number)
+    );
+    q.execute(conn).await.map(drop).map_err(db)
+}
+
+/// LIC-007, BIZ-016, D-7682 (Hermes L-3452): binds the number [`keep_typed_roc`] kept, by the
+/// license check the form would have run, once an ROC list exists; before that it changes nothing.
+/// Only while no match or identity step rests on another record. The caller must first prove the
+/// browser made `business`'s sign-up (SEC-019). Two calls at once record one check.
+///
+/// # Errors
+///
+/// [`BusinessesError::Database`].
+pub async fn bind_typed_roc(
+    conn: &mut PgConnection,
+    business: Uuid,
+) -> Result<(), BusinessesError> {
+    let mut tx = conn.begin().await.map_err(db)?;
+    let typed = sqlx::query_scalar!(
+        "SELECT typed_roc_number AS \"number!\" FROM businesses.signup WHERE business_id = $1 \
+         AND typed_roc_number IS NOT NULL AND identity_step IS NULL AND NOT match_passed \
+         FOR UPDATE",
+        business
+    );
+    let Some(number) = typed.fetch_optional(&mut *tx).await.map_err(db)? else {
+        return Ok(());
+    };
+    match check_license(&mut tx, business, &number).await {
+        Ok(_) => {}
+        Err(ImportError::NoList) => return Ok(()),
+        Err(error) => return Err(db(error)),
+    }
+    let bound = sqlx::query!(
+        "UPDATE businesses.signup SET typed_roc_number = NULL WHERE business_id = $1",
+        business
+    );
+    bound.execute(&mut *tx).await.map_err(db)?;
+    tx.commit().await.map_err(db)
+}
+
+/// BIZ-016, D-7682: the ROC number `business` signed up with: the bound one, or the one kept until
+/// a list exists.
+///
+/// # Errors
+///
+/// [`BusinessesError::Database`].
+pub async fn signup_roc_number(
+    conn: &mut PgConnection,
+    business: Uuid,
+) -> Result<Option<String>, BusinessesError> {
+    let bound = bound_roc_number(conn, business).await.map_err(db)?;
+    if bound.is_some() {
+        return Ok(bound);
+    }
+    let typed = sqlx::query_scalar!(
+        "SELECT typed_roc_number FROM businesses.signup WHERE business_id = $1",
+        business
+    );
+    let typed = typed.fetch_optional(conn).await.map_err(db)?;
+    Ok(typed.flatten())
+}
+
 fn db<E>(_: E) -> BusinessesError {
     BusinessesError::Database
 }
@@ -207,13 +331,7 @@ async fn is_roc_business(
     conn: &mut PgConnection,
     trades: &[String],
 ) -> Result<bool, BusinessesError> {
-    for code in trades {
-        let kind = category(conn, code).await.map_err(db)?;
-        if kind.is_some_and(|c| ROC_KINDS.contains(&c.license_kind.as_str())) {
-            return Ok(true);
-        }
-    }
-    Ok(false)
+    any_license_kind(conn, trades, &ROC_KINDS).await.map_err(db)
 }
 
 /// LIC-011, LIC-048: the city number the stored names and entered number match, if any.

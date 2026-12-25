@@ -72,7 +72,7 @@ async fn the_list_shows_each_switch(pool: PgPool) {
             .find(|c| c.code == code)
             .map(|c| c.enabled)
     };
-    assert_eq!(on("garage_doors"), Some(false));
+    assert_eq!(on("garage_doors"), Some(true));
     assert_eq!(on("junk_removal"), Some(false));
     assert_eq!(on("plumbing_repair"), Some(true));
     assert_eq!(on("estate_cleanout"), Some(true));

@@ -98,7 +98,7 @@ fn totp_code(secret: &[u8], now: Timestamp) -> String {
 /// The served router (owner tools over the pool) after the owner was bootstrapped.
 async fn app(pool: &PgPool) -> Router {
     let mut db = pool.acquire().await.expect("db");
-    bootstrap_owner(&mut db, Some(TOKEN), PASSWORD, Timestamp::now())
+    bootstrap_owner(&mut db, (Some(TOKEN), &vault()), PASSWORD, Timestamp::now())
         .await
         .expect("bootstrap");
     let parts = server::RouterParts::from((None, None, None, None)).with_vault(Some(vault()));
@@ -108,11 +108,18 @@ async fn app(pool: &PgPool) -> Router {
 /// The owner signed in at `at` with a TOTP code (fresh for 5 minutes from `at`).
 async fn owner_at(pool: &PgPool, at: Timestamp) -> Jar {
     let mut db = pool.acquire().await.expect("db");
-    let secret: Vec<u8> = sqlx::query_scalar("SELECT totp_secret FROM portals.owner_factor")
-        .fetch_one(&mut *db)
-        .await
-        .expect("secret");
-    let auth = OwnerAuth::new(HOST, &format!("https://{HOST}")).expect("relying party");
+    let (factor, owner, sealed): (sqlx::types::Uuid, sqlx::types::Uuid, Vec<u8>) =
+        sqlx::query_as("SELECT id, owner_id, totp_secret FROM portals.owner_factor")
+            .fetch_one(&mut *db)
+            .await
+            .expect("secret");
+    let secret = vault()
+        .open_owner_totp((factor, owner), &sealed)
+        .expect("opened")
+        .to_vec();
+    let auth = OwnerAuth::new(HOST, &format!("https://{HOST}"))
+        .expect("relying party")
+        .with_vault(Some(std::sync::Arc::new(vault())));
     let code = totp_code(&secret, at);
     let factor = (PASSWORD, SecondFactor::Totp(&code));
     let jar = owner_sign_in(&mut db, CookieJar::new(), factor, &auth, at).await;

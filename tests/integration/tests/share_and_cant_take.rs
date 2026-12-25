@@ -324,6 +324,24 @@ async fn td_pick_34_with_keys_an_unticked_share_box_sends_no_code(pool: PgPool) 
     assert_eq!(verify.sends(), 1, "ticked, the code is sent");
 }
 
+/// TD-PICK-34 (PICK-047, PICK-049), L-0489: when the share tick cannot be stored, the backup posted
+/// with it is not stored either.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l0489_a_failed_share_tick_stores_no_backup(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let job = her_job(&mut db).await;
+    sqlx::query("ALTER TABLE picks.share_consent ADD CONSTRAINT refuse_all CHECK (false)")
+        .execute(&mut *db)
+        .await
+        .expect("constraint");
+    let verify = FakeVerify::default();
+    let path = format!("/q/{}/pick", token(&pool, job).await);
+    let (status, _) = post(keyed(&pool, &verify), &path, "quote=1&share=yes&backup=3").await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(verify.sends(), 0, "no code sent");
+    assert_eq!(stored(&mut db).await, [0, 0, 0, 0], "nothing stored");
+}
+
 /// TD-PICK-34 (PICK-049, D-3032): a browser that never ticked the box and posts the code step
 /// directly gets a code and passes it as today, but no pick is stored for the quote.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
@@ -395,6 +413,21 @@ async fn td_pick_34_a_pick_logs_the_share_tick(pool: PgPool) {
             .await
             .expect("bound rows");
     assert_eq!(bound, 1, "the tick is logged with the pick");
+}
+
+/// L-3104 (PICK-049): a tick pressed again stores no second row, and it still counts.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3104_a_repeated_tick_stores_one_row(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let first = Uuid::from_u128(0x2141);
+    let job = quoted(&mut db, first).await;
+    for minute in 6..9 {
+        let ticked = tick_share(&mut db, (job, first), &BROWSER, at(minute)).await;
+        ticked.expect("tick");
+    }
+    assert_eq!(stored(&mut db).await[0], 1, "one tick");
+    let ticked = share_ticked(&mut db, (job, first), &BROWSER).await;
+    assert!(ticked.expect("read"));
 }
 
 /// D-7582's follow-up (PICK-049, PICK-008): her tick stays with the business she ticked it for when

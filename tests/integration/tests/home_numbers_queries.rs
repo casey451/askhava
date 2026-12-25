@@ -7,22 +7,31 @@
 //! 2,000 jobs, counted with T416's `DbMetrics` installed as `db_metrics.rs` installs it
 //! (`app_pool`, `log_subscriber`); and through the page router a cold `GET /` makes at most 3
 //! statements on one acquire, a second inside the window only the banner's, and one after the
-//! (shortened) window reads the numbers again. Rows are seeded straight into each module's
+//! (shortened) window reads the numbers again. While one request reads them, others show the last
+//! numbers at once (L-2492). Every other site page that reads the database takes one connection
+//! (L-2476, L-2486, L-2487), and the business page counts all its waitlists in one statement
+//! (L-2488; D-7652). Rows are seeded straight into each module's
 //! tables, with fake IDs and fake codes only.
 
 use std::collections::BTreeSet;
 use std::io;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
 use jiff::{SignedDuration, Timestamp};
-use laftly_core::api::{DbMetrics, DbSnapshot, Settings, app_pool, log_subscriber};
+use laftly_businesses::api::trade_count;
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::{DbMetrics, DbSnapshot, Environment, Settings, app_pool, log_subscriber};
 use laftly_jobs::api::{categories_of, job_facts};
+use laftly_messaging::api::SendingNumber;
 use laftly_quotes::api::{HomeNumbers, home_numbers, median_wait};
-use laftly_site::api::{HomeNumbersCache, SitePages, page_routes_with};
+use laftly_site::api::{
+    HomeNumbersCache, SitePages, help_routes, legal_routes, page_routes, page_routes_with,
+};
+use sqlx::postgres::PgPoolOptions;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
@@ -280,8 +289,13 @@ async fn home_numbers_make_two_statements_however_many_jobs(test_pool: PgPool) {
 
 /// `GET /` on `router`: the page's HTML.
 async fn get_home(router: &Router) -> String {
+    get(router, "/").await
+}
+
+/// `GET path` on `router`: the page's HTML.
+async fn get(router: &Router, path: &str) -> String {
     let request = Request::builder()
-        .uri("/")
+        .uri(path)
         .body(Body::empty())
         .expect("request");
     let response = router.clone().oneshot(request).await.expect("answer");
@@ -324,4 +338,213 @@ async fn the_served_home_page_keeps_its_numbers_for_the_window(test_pool: PgPool
     let (statements, _) = moved(&before, &metrics.snapshot());
     assert_eq!(statements, 3, "the banner and the numbers again");
     assert!(later.contains("Requests sent to businesses: 4"));
+}
+
+/// WEB-028, L-2982, L-2980: the database's median equals [`median_wait`]'s to the half microsecond,
+/// for an odd and an even count, waits over a day and jobs with no quote; at one below the
+/// threshold there is no answer.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn home_numbers_median_is_exact(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let sent = at(FIRST_CARD);
+    let mut waits = Vec::new();
+    let steps = [7, 90_000_000_001, 3, 172_800_000_000, 10, 5_000_000];
+    for (n, us) in (1_u32..).zip(steps) {
+        let job = new_job(&mut db).await;
+        facts(&mut db, job, 1, TRADES[0], &["fake_a"]).await;
+        card(&mut db, job, sent).await;
+        card(&mut db, job, sent + SignedDuration::from_mins(5)).await;
+        let wait = SignedDuration::from_micros(us);
+        quote(&mut db, job, sent + wait, true).await;
+        waits.push(wait);
+        let unquoted = new_job(&mut db).await;
+        card(&mut db, unquoted, sent).await;
+        let found = home_numbers(&mut db, 2 * n).await.expect("read");
+        let found = found.expect("at the threshold");
+        assert_eq!(found.median_first_quote, median_wait(waits.clone()), "{n}");
+        assert_eq!(found.quotes_per_request_tenths, 5);
+        assert_eq!((found.requests, found.trades), (2 * n, 1));
+        assert_eq!(found.cards_to, sent + SignedDuration::from_mins(5));
+        assert_eq!(home_numbers(&mut db, 2 * n + 1).await, Ok(None));
+    }
+}
+
+/// WEB-028, L-2492: on an expired cache, while one `GET /` waits in the numbers' read, nine others
+/// are answered with the last numbers; a reader whose visitor leaves lets the next one read; a
+/// failed read is still the page.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn one_request_reads_the_home_numbers_while_others_show_the_last(test_pool: PgPool) {
+    let settings = own_settings(&test_pool).await;
+    bulk_jobs(&test_pool, 3).await;
+    let options = test_pool.connect_options().as_ref().clone();
+    let pool = PgPoolOptions::new().max_connections(12);
+    let router = page_routes_with(
+        pool.connect_with(options).await.expect("pool"),
+        SitePages::from_settings(&settings),
+        HomeNumbersCache::new(Duration::ZERO),
+    );
+    assert!(get_home(&router).await.contains("businesses: 3"));
+    bulk_jobs(&test_pool, 1).await;
+    let mut held = test_pool.begin().await.expect("begin");
+    sqlx::query("LOCK TABLE quotes.job_card IN ACCESS EXCLUSIVE MODE")
+        .execute(&mut *held)
+        .await
+        .expect("lock");
+    let mut pages = tokio::task::JoinSet::new();
+    for _ in 0..10 {
+        let router = router.clone();
+        pages.spawn(async move { get_home(&router).await });
+    }
+    for n in 0..9 {
+        let page = tokio::time::timeout(Duration::from_secs(20), pages.join_next()).await;
+        let page = page.unwrap_or_else(|_| panic!("page {n} waited for the read"));
+        let page = page.expect("a page").expect("no panic");
+        assert!(page.contains("businesses: 3"), "the last numbers");
+    }
+    pages.shutdown().await;
+    held.rollback().await.expect("unlock");
+    assert!(get_home(&router).await.contains("businesses: 4"));
+    sqlx::query("ALTER TABLE quotes.job_card RENAME TO job_card_gone")
+        .execute(&test_pool)
+        .await
+        .expect("rename");
+    assert!(!get_home(&router).await.contains("Requests sent to"));
+}
+
+/// WEB-028, D-7652: a numbers read that hangs is given up: the page shows without numbers, its
+/// connection (the pool's only one) is free for the next page though the query still waits, and the
+/// numbers are back once the database answers.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_stuck_home_numbers_read_is_given_up(test_pool: PgPool) {
+    let settings = own_settings(&test_pool).await;
+    bulk_jobs(&test_pool, 3).await;
+    let pool = app_pool(&settings).expect("app pool");
+    let router = page_routes(pool, SitePages::from_settings(&settings));
+    let mut held = test_pool.begin().await.expect("begin");
+    sqlx::query("LOCK TABLE quotes.job_card IN ACCESS EXCLUSIVE MODE")
+        .execute(&mut *held)
+        .await
+        .expect("lock");
+    let limit = Duration::from_secs(20);
+    let home = tokio::time::timeout(limit, get_home(&router)).await;
+    assert!(!home.expect("given up").contains("Requests sent to"));
+    let next = tokio::time::timeout(limit, get(&router, "/how-it-works")).await;
+    next.expect("the connection is free");
+    held.rollback().await.expect("unlock");
+    assert!(get_home(&router).await.contains("businesses: 3"));
+}
+
+/// The site's routers over `pool`, the business page with a fake business number (555-01xx).
+fn site(pool: &PgPool) -> Router {
+    let number = SendingNumber::parse("+19285550128").expect("number");
+    let pages = SitePages::default().with_business_number(Some(number));
+    page_routes(pool.clone(), pages)
+        .merge(help_routes(pool.clone(), Environment::Dev))
+        .merge(legal_routes(pool.clone(), Environment::Dev))
+}
+
+/// L-2476, L-2486, L-2487, D-4098: each page that reads the database takes one connection.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn every_site_page_takes_one_connection(test_pool: PgPool) {
+    let settings = own_settings(&test_pool).await;
+    let mut db = test_pool.acquire().await.expect("db");
+    load_embedded(&mut db).await.expect("catalog");
+    let (pool, metrics, _guard) = metered(&settings).await;
+    let router = site(&pool);
+    for path in [
+        "/es",
+        "/business",
+        "/es/business",
+        "/help",
+        "/services",
+        "/coverage",
+        "/your-data",
+        "/es/your-data",
+        "/business-data",
+        "/es/business-data",
+    ] {
+        let before = metrics.snapshot();
+        get(&router, path).await;
+        assert_eq!(moved(&before, &metrics.snapshot()).1, 1, "{path}");
+    }
+}
+
+/// L-2476, L-2486, L-2487: with the pool full, a page still answers, after one wait for a
+/// connection, not two.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_full_pool_is_waited_for_once(test_pool: PgPool) {
+    const WAIT: Duration = Duration::from_secs(3);
+    for path in ["/es", "/help", "/your-data"] {
+        let options = test_pool.connect_options().as_ref().clone();
+        let one = PgPoolOptions::new()
+            .max_connections(1)
+            .acquire_timeout(WAIT);
+        let pool = one.connect_with(options).await.expect("pool");
+        let _held = pool.acquire().await.expect("the only connection");
+        let started = Instant::now();
+        get(&site(&pool), path).await;
+        assert!(started.elapsed() < 2 * WAIT, "{path} waited twice");
+    }
+}
+
+/// A fake business of `status` that chose `trades` at sign-up.
+async fn chose(pool: &PgPool, status: &str, trades: &[&str]) {
+    sqlx::query(
+        "WITH b AS (INSERT INTO businesses.business (status, created_at, status_changed_at)
+                    VALUES ($1, now(), now()) RETURNING id)
+         INSERT INTO businesses.signup (business_id, mailbox_id, submitted_at, trades)
+         SELECT id, gen_random_uuid(), now(), $2 FROM b",
+    )
+    .bind(status)
+    .bind(trades)
+    .execute(pool)
+    .await
+    .expect("business");
+}
+
+/// Switches off the first `n` trades by code and every other one on; the codes and names off.
+async fn trades_off(pool: &PgPool, n: i64) -> Vec<(String, String)> {
+    sqlx::query_as(
+        "WITH off AS (SELECT id FROM catalog.category ORDER BY code LIMIT $1),
+              changed AS (UPDATE catalog.category SET enabled = id NOT IN (SELECT id FROM off),
+                          switched_on_at = COALESCE(switched_on_at, now())
+                          RETURNING code, name, enabled)
+         SELECT code, name FROM changed WHERE NOT enabled ORDER BY code",
+    )
+    .bind(n)
+    .fetch_all(pool)
+    .await
+    .expect("trades off")
+}
+
+/// WEB-020, L-2488: the business page makes as many statements with 25 trades off as with 2, and
+/// each waiting count is `trade_count`'s: waitlisted businesses only, each counted once.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn the_business_page_counts_every_waitlist_in_one_statement(test_pool: PgPool) {
+    let settings = own_settings(&test_pool).await;
+    let mut db = test_pool.acquire().await.expect("db");
+    load_embedded(&mut db).await.expect("catalog");
+    let (pool, metrics, _guard) = metered(&settings).await;
+    let router = site(&pool);
+    let mut statements = Vec::new();
+    for n in [2, 25] {
+        let off = trades_off(&test_pool, n).await;
+        assert_eq!(off.len(), usize::try_from(n).expect("count"));
+        let (first, last) = (off[0].0.as_str(), off[off.len() - 1].0.as_str());
+        chose(&test_pool, "waitlist", &[first, last, last]).await;
+        chose(&test_pool, "waitlist", &[last]).await;
+        chose(&test_pool, "removed", &[first]).await;
+        let before = metrics.snapshot();
+        let page = get(&router, "/business").await;
+        statements.push(moved(&before, &metrics.snapshot()).0);
+        for (code, name) in off {
+            let count = trade_count(&mut db, Uuid::nil(), &code, true).await;
+            let line = format!("<li>{}: ", name.replace('&', "&#38;"));
+            let after = page.split_once(&line).expect("the trade's line").1;
+            let want = format!("; {} businesses waiting", count.expect("count"));
+            let line = after.split("</li>").next().expect("line");
+            assert!(line.contains(&want), "{code}: {line}");
+        }
+    }
+    assert_eq!(statements[0], statements[1], "2 trades off and 25");
 }

@@ -414,15 +414,19 @@ fn vault() -> Vault {
     Vault::new(&key(0x41), &key(0x42), &url).expect("vault")
 }
 
+/// A fake phone no earlier call in this program gave: a random one can come twice in one test.
+fn next_phone() -> SecretString {
+    static LAST: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = LAST.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % 10_000;
+    SecretString::from(format!("+1928555{n:04}"))
+}
+
 /// Her contact and request naming `job` (fake data).
 async fn her_request(pool: &PgPool, job: Uuid) {
     let mut db = pool.acquire().await.expect("db");
     let new = NewContact {
         name: Some(SecretString::from("Dana Testperson")),
-        phone: Some(SecretString::from(format!(
-            "+1928555{:04}",
-            Uuid::new_v4().as_u128() % 10_000
-        ))),
+        phone: Some(next_phone()),
         email: None,
         address: Some(SecretString::from("100 Example Way, Lake Havasu City")),
         onsite_contact: None,

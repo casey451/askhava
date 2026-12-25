@@ -275,7 +275,8 @@ pub async fn refund_reasons(
 }
 
 /// OPS-039: of the businesses with a paid introduction on `jobs` in the window (`whole`), those
-/// that had paid for another introduction in the 60 days before it (`part`); `None` with none.
+/// that had paid for another introduction in the 60 days before it (`part`); `None` with none. A
+/// charge recorded at the same moment did not come before it (L-0774).
 ///
 /// # Errors
 ///
@@ -288,8 +289,8 @@ pub async fn paying_again(
 ) -> Result<Option<Share>, MoneyEventError> {
     let r = sqlx::query!(
         "WITH paid AS (SELECT e.business_id, EXISTS (SELECT 1 FROM payments.ledger_entry p \
-           WHERE p.kind = 'charge' AND p.business_id = e.business_id AND p.id <> e.id \
-             AND p.recorded_at <= e.recorded_at \
+           WHERE p.kind = 'charge' AND p.business_id = e.business_id \
+             AND p.recorded_at < e.recorded_at \
              AND p.recorded_at >= e.recorded_at - interval '60 days') AS again \
            FROM payments.ledger_entry e WHERE e.kind = 'charge' AND e.job_id = ANY($1) \
              AND e.recorded_at >= $2 AND e.recorded_at < $3) \

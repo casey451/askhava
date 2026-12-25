@@ -5,7 +5,8 @@
 //! contact and the [`Step`]. [`admit`] reserves the step's budgets (and the per-day and per-job
 //! backstops) in one short transaction, each reservation one statement that adds a use only while
 //! the budget has room, so concurrent calls (a replayed webhook among them) never pass a budget
-//! together; a refusal rolls back every reservation, makes no call and records outcome `budget`.
+//! together; a refusal rolls back every reservation, makes no call and records outcome `budget`;
+//! it still counts as a use of those budgets for the daily purge (`touch`, D-7658).
 //! Only then is the AI-021 slot of the Arizona day reserved, so a `budget` refusal never takes a
 //! cap slot. The card call has no budget but its EDIT count and no backstop; a quote read has its
 //! own budget per business per job and no backstop. [`read_scoped`] reads the AI-008 switch, the
@@ -279,7 +280,7 @@ pub(crate) async fn reserve_one(
         r#"INSERT INTO ai.call_budget (key, used)
            VALUES ($1 || CASE WHEN $3 THEN ':' || (now() AT TIME ZONE 'America/Phoenix')::date::text
                                 ELSE '' END, 1)
-           ON CONFLICT (key) DO UPDATE SET used = ai.call_budget.used + 1
+           ON CONFLICT (key) DO UPDATE SET used = ai.call_budget.used + 1, last_used_at = now()
              WHERE ai.call_budget.used < $2
            RETURNING used"#,
         key,
@@ -301,11 +302,37 @@ async fn reserve_all(db: &mut PgConnection, list: &[Reserve]) -> Result<bool, Ai
         }
         match reserve_one(&mut tx, &item.key, item.limit, item.daily).await? {
             Some(used) => last = used,
-            None => return Ok(false),
+            None => {
+                tx.rollback().await.map_err(|_| AiError::Database)?;
+                touch(db, list).await?;
+                return Ok(false);
+            }
         }
     }
     tx.commit().await.map_err(|_| AiError::Database)?;
     Ok(true)
+}
+
+/// D-7658: a refused call is a use too, so a spent budget that is still asked for never ages out
+/// (PRIV-010) and starts again. Marks every budget of `list` as used now, on its own, at most once
+/// a day per row, so a flood of refused calls writes nothing more; a row another call holds is
+/// skipped, never waited for. A `daily` key ends with its day and needs no mark.
+async fn touch(db: &mut PgConnection, list: &[Reserve]) -> Result<(), AiError> {
+    let keys: Vec<String> = list
+        .iter()
+        .filter(|item| !item.daily)
+        .map(|item| item.key.clone())
+        .collect();
+    sqlx::query!(
+        "UPDATE ai.call_budget SET last_used_at = now() WHERE key IN \
+         (SELECT key FROM ai.call_budget WHERE key = ANY ($1) \
+         AND last_used_at < now() - interval '1 day' FOR UPDATE SKIP LOCKED)",
+        &keys
+    )
+    .execute(db)
+    .await
+    .map(drop)
+    .map_err(|_| AiError::Database)
 }
 
 /// Takes one pool connection for a short step (AI-029).

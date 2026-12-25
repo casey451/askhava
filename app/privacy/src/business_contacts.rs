@@ -27,14 +27,15 @@ use crate::vault::{
     BusinessTable, UNREGISTERED_ALERT, Vault, count_read, db_err, ensure_bare, own_grant,
 };
 
-/// The longest sign-in address stored, in characters (RFC 5321's path limit).
+/// The longest sign-in address stored, in octets, as RFC 5321's path limit counts them (L-0802).
 pub const MAX_ADDRESS_LEN: usize = 254;
 
 /// Why a business-contact call failed. No variant carries a value or the database's message
 /// (PRIV-016).
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum BusinessContactError {
-    /// The address has no `@` or is over [`MAX_ADDRESS_LEN`] characters; nothing was stored.
+    /// The address is not a name, one `@` and a domain, or is over [`MAX_ADDRESS_LEN`] octets;
+    /// nothing was stored.
     #[error("not an email address")]
     BadAddress,
     /// The number is not a 10-digit US number; nothing was stored.
@@ -91,23 +92,26 @@ pub enum BusinessPurpose {
     SignInCode,
     /// The account mailer (D-3186): the address only.
     AccountEmail,
-    /// The owner's phone approval page (T397): the address.
+    /// The owner's phone approval page (T397) and email (D-7657): the member's address.
     PhoneApproval,
     /// The business notice and card emails (T470, D-3750): the address only.
     Notice,
     /// A queued business text's send (T573, D-4913; BIZ-037): the linked phone only.
     BusinessText,
+    /// A homeowner's call back over her masked line (CALL-002, D-7659): the linked phone only.
+    CallBack,
 }
 
 impl BusinessPurpose {
     /// Every purpose.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::SignInLink,
         Self::SignInCode,
         Self::AccountEmail,
         Self::PhoneApproval,
         Self::Notice,
         Self::BusinessText,
+        Self::CallBack,
     ];
 
     /// The audit action and read-count label, `vault_read.server.<purpose>` (SEC-047).
@@ -120,38 +124,44 @@ impl BusinessPurpose {
             Self::PhoneApproval => "vault_read.server.phone_approval",
             Self::Notice => "vault_read.server.notice",
             Self::BusinessText => "vault_read.server.business_text",
+            Self::CallBack => "vault_read.server.call_back",
         }
     }
 
-    /// Whether this purpose may open a texting phone: only the person's own code (SEC-004) and a
-    /// queued business text's send (BIZ-037, D-4913).
+    /// Whether this purpose may open a texting phone: only the person's own code (SEC-004), a
+    /// queued business text's send (BIZ-037, D-4913) and a homeowner's masked call back (CALL-002,
+    /// D-7659).
     #[must_use]
     pub const fn opens_phone(self) -> bool {
-        matches!(self, Self::SignInCode | Self::BusinessText)
+        matches!(self, Self::SignInCode | Self::BusinessText | Self::CallBack)
     }
 }
 
 /// `address` as [`email_index`] reads a sender: the part inside a well-formed `Name <addr>` (one
 /// `<`, one `>` closing the value, a non-empty address between), else the value as typed, trimmed
-/// and lower-cased; refused with no `@`, over [`MAX_ADDRESS_LEN`] characters, or holding a control
-/// character, whitespace, `,`, `;`, `<` or `>`, which could make a provider's `to` read as two
-/// recipients (SEC-025, D-4327, D-4822).
+/// and lower-cased; refused without exactly one `@` and text on both its sides, over
+/// [`MAX_ADDRESS_LEN`] octets, or holding a control character, whitespace, `,`, `;`, `<` or `>`,
+/// which could make a provider's `to` read as two recipients (SEC-025, D-4327, D-4822, L-0802).
 pub(crate) fn bare_address(address: &str) -> Result<String, BusinessContactError> {
     let bare = strip_name(address.trim()).trim().to_lowercase();
     let refused =
         |c: char| c.is_control() || c.is_whitespace() || matches!(c, ',' | ';' | '<' | '>');
-    if !bare.contains('@') || bare.chars().count() > MAX_ADDRESS_LEN || bare.contains(refused) {
+    let two_sides = bare
+        .split_once('@')
+        .is_some_and(|(name, host)| !name.is_empty() && !host.is_empty() && !host.contains('@'));
+    if !two_sides || bare.len() > MAX_ADDRESS_LEN || bare.contains(refused) {
         return Err(BusinessContactError::BadAddress);
     }
     Ok(bare)
 }
 
-/// The address inside a well-formed `Name <addr>` form, or `typed` unchanged (D-4822).
+/// The address inside a well-formed `Name <addr>` form, or `typed` unchanged (D-4822); a `>` in the
+/// name makes it no such form (L-0803).
 fn strip_name(typed: &str) -> &str {
-    let Some((_, rest)) = typed.split_once('<') else {
+    let Some((name, rest)) = typed.split_once('<') else {
         return typed;
     };
-    match rest.strip_suffix('>') {
+    match rest.strip_suffix('>').filter(|_| !name.contains('>')) {
         Some(inner) if !inner.contains(['<', '>']) && !inner.trim().is_empty() => inner,
         _ => typed,
     }
@@ -399,8 +409,8 @@ pub async fn read_business_mailbox(
 }
 
 /// Opens the texting phone of `line` for `purpose`, as [`read_business_mailbox`]; only
-/// [`BusinessPurpose::SignInCode`] and [`BusinessPurpose::BusinessText`] may: any other purpose
-/// reads nothing and raises one High `privacy.vault_read_unregistered` alert naming the purpose and the line (SEC-004, SEC-047).
+/// [`BusinessPurpose::SignInCode`], [`BusinessPurpose::BusinessText`] and
+/// [`BusinessPurpose::CallBack`] may: any other purpose reads nothing and raises one High `privacy.vault_read_unregistered` alert naming the purpose and the line (SEC-004, SEC-047).
 ///
 /// # Errors
 ///
@@ -697,7 +707,11 @@ mod tests {
         let long = format!("{}@example.com", "a".repeat(250));
         assert_eq!(bare_address(&long), Err(E::BadAddress));
         let phones = BusinessPurpose::ALL.into_iter().filter(|p| p.opens_phone());
-        let named = [BusinessPurpose::SignInCode, BusinessPurpose::BusinessText];
+        let named = [
+            BusinessPurpose::SignInCode,
+            BusinessPurpose::BusinessText,
+            BusinessPurpose::CallBack,
+        ];
         assert_eq!(phones.collect::<Vec<_>>(), named);
     }
 

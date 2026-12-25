@@ -45,6 +45,7 @@ pub const DEFAULT_COMMON_WORDS: &[&str] = &[
     "ok",
     "okay",
     "fine",
+    "safe",
     "good",
     "great",
     "glad",
@@ -197,7 +198,8 @@ pub(super) const GREETINGS: &[&str] = &["hi", "hey", "hello", "hiya", "howdy", "
 /// Words never cut as a stated or sign-off name, remembered as one or removed as one, a vault name
 /// word included (CON-010, CON-013, CON-035, AI-020, D-2621): every word of `messaging`'s opt-out
 /// phrases and of its sole opt-out, HELP and START words, English and Spanish, folded (lower case,
-/// no accents, no apostrophes). `privacy` may not depend on `messaging`, so the list is kept here;
+/// no accents, no apostrophes), and "safe", so "I'm safe" still answers a 911 text (INT-025, D-7635),
+/// whatever common-words list the owner sets. `privacy` may not depend on `messaging`, so the list is kept here;
 /// `tests/integration/tests/optout_after_name.rs` fails when a word of messaging's lists is missing.
 pub const NEVER_A_NAME: &[&str] = &[
     "stop",
@@ -212,6 +214,7 @@ pub const NEVER_A_NAME: &[&str] = &[
     "alto",
     "cancelar",
     "baja",
+    "safe",
     "opt",
     "out",
     "start",
@@ -315,6 +318,7 @@ pub(super) const READ_WORDS: &[&str] = &[
     "dolares percent ciento first third fourth fifth sixth seventh eighth ninth tenth eleventh",
     "twelfth primer primero segundo tercer tercero cuarto quinto sexto septimo octavo noveno",
     "decimo undecimo duodecimo recojo dejo llevo traigo porque cuando si mientras quien otro otra otros otras hijo hija hijos hijas hijastro hijastra hijastros hijastras esposa esposo marido mujer suegra suegro alumno alumna alumnos alumnas estudiantes ahorita luego rapido tambien viene vienen va mama nuestro nuestra nuestros nuestras unos unas hijito hijita hijitos hijitas mijo mija mijos mijas nietito nietita nietitos nietitas ninito ninita ninitos ninitas",
+    "llevar traer buscar",
 ];
 /// The T898 and T912 lead words (D-6102): a first word after a trigger or sign-off that is one
 /// is never cut, so "Thanks, I'm 11" and "Gracias, cumplí 12" keep their lead.
@@ -387,6 +391,21 @@ pub(super) const MULTIPLIERS: &[(&str, usize)] = &[("double", 2), ("doble", 2), 
 pub(super) const TLDS: &[&str] = &[
     "com", "net", "org", "edu", "gov", "us", "io", "co", "mx", "info", "biz", "me", "app", "dev",
 ];
+/// More endings of a typed domain, no everyday word in English or Spanish, so they count in any
+/// case ("example.xyz"; L-0891). "in", "es", "de", "la" and "link" are words and end none.
+pub(super) const PLAIN_ENDINGS: &[&str] = &[
+    "uk", "eu", "au", "nz", "fr", "ru", "cn", "jp", "br", "xyz", "gg", "ly",
+];
+/// Endings that are also words or state and medium names, so a typed one counts only in small
+/// letters or in a word all in capitals ("example.shop", never "garage.Shop"; L-0891).
+pub(super) const WORD_ENDINGS: &[&str] = &[
+    "ca", "ai", "tv", "cc", "shop", "store", "site", "online", "website", "cloud", "club",
+];
+/// Endings that are everyday words, so they end no domain after a mark that may stand between two
+/// words: "fix the A/C.me and my husband", "labor/parts.Net 30", "the fridge,stove.us two" (L-0893).
+pub(super) const EVERYDAY_ENDINGS: &[&str] = &["me", "us", "info", "net", "co", "app"];
+/// An ending that is a Spanish word, so it counts only after an at ("pat arroba yahoo.es"; L-0896).
+pub(super) const AT_ENDINGS: &[&str] = &["es"];
 pub(super) const STREET_SUFFIXES: &[&str] = &[
     "st",
     "street",
@@ -418,8 +437,22 @@ pub(super) const STREET_SUFFIXES: &[&str] = &[
     "loop",
 ];
 pub(super) const STREET_PREFIXES: &[&str] = &["calle", "avenida", "camino"];
-pub(super) const CODE_CUES: &[&str] =
-    &["code", "codigo", "código", "gate", "pin", "clave", "portón"];
+#[rustfmt::skip]
+pub(super) const CODE_CUES: &[&str] = &[
+    "code", "codigo", "código", "gate", "pin", "clave", "portón", "gatecode", "doorcode",
+    "passcode", "pincode",
+];
+/// Cues that also name the thing itself: joined to other words they read the next word alone
+/// ("fence/gate for $1500", "hinge-pin 5/16"; D-7651). "porton" without its accent is read so too.
+pub(super) const BARE_CUES: &[&str] = &["gate", "portón", "porton", "pin"];
+/// Cues only with their digits in the same word ("códigos:4412"), since "building codes 2018" and
+/// "claves" are everyday text (D-7651).
+pub(super) const PLURAL_CUES: &[&str] = &["codes", "codigos", "códigos", "claves"];
+/// Words that may stand between a cue and its digits inside one word ("code:is", "is:4412").
+pub(super) const CODE_LINKS: &[&str] = &["is", "es", "number", "numero", "número"];
+/// Words that, joined before a cue, make it building rules or a machine's message, not a code
+/// that opens a home ("up-to-code 200 amp panel", "error-code 101"; L-0895).
+pub(super) const NOT_A_CODE: &[&str] = &["to", "per", "by", "non", "pre", "error", "fault", "e"];
 pub(super) const AT_WORDS: &[&str] = &["at", "arroba"];
 /// Words that join a spoken digit run ("928 dash 555 dash 0134", D-2622).
 pub(super) const SPOKEN_SEPARATORS: &[&str] = &["dash", "guion", "guión", "space", "espacio"];
@@ -465,6 +498,11 @@ pub(super) const MEASURES: &[&str] = &[
 /// How many words after a code cue its digits may start, and how far a spaced run may reach.
 pub(super) const CODE_REACH: usize = 3;
 pub(super) const DOT_WORDS: &[&str] = &["dot", "punto"];
+/// A bracketed dot standing alone, whose key is empty ("example (dot) com", L-0896).
+pub(super) const DOT_MARKS: &[&str] = &["(dot)", "[dot]"];
+/// Spelled marks that join the parts of an address before its at ("pat underscore q at
+/// example.com"; L-0896).
+pub(super) const LOCAL_JOINERS: &[&str] = &["underscore", "dash", "hyphen", "guion", "guión"];
 /// Words that may join two digit runs into one phone number ("928 and 555 and 0142", D-4765).
 pub(super) const CONNECTORS: &[&str] = &["y", "and", "then", "luego"];
 /// The only totals a connector-joined run may have: a phone number's 7, 10 or 11 digits (D-4765).

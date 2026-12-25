@@ -16,6 +16,7 @@ use laftly_adapters::api::LicenseLists;
 use laftly_businesses::api::{
     ContactKind, Flag, SignupRecord, create, save_business_name, signup_record,
 };
+use laftly_catalog::api::any_license_kind;
 use laftly_core::api::{MIGRATOR, Settings};
 use laftly_integration::log_capture::{self, Capture};
 use laftly_integration::set_app_role;
@@ -26,6 +27,10 @@ use laftly_licensing::api::{
 use secrecy::ExposeSecret;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
+
+#[path = "../../../app/server/tests/support/clear_hour.rs"]
+mod clear_hour;
+use clear_hour::clear_of_the_hour;
 
 const FULL: &str = "ROC100001,Example Plumbing Co,Sample Pipes,928-555-0142,mobile,office@example.test,100 Sample Way,Lake Havasu City,86403";
 const SPARSE: &str = "ROC100002,Sample Drains LLC,,928-555-0143,,,,,";
@@ -176,6 +181,28 @@ async fn td_lic_30_own_record_reads_names_and_contacts(pool: PgPool) {
     assert_eq!(unreadable_alerts(&pool).await, 0);
 }
 
+/// BIZ-002, L-2011: a record without its town or its ZIP has no address a letter could reach.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn an_address_without_a_town_or_zip_offers_no_letter(pool: PgPool) {
+    let (fixtures, mut conn) = (Fixtures::new(), app(&pool).await);
+    let source = fixtures.source();
+    for (place, whole) in [
+        (",", false),
+        ("Fake Town, ", false),
+        (" ,86403", false),
+        ("Fake Town,86403", true),
+    ] {
+        let row = format!("ROC100001,Fake Co,,,,,100 Test Street,{place}");
+        fixtures.record("roc", "ROC100001", &format!("{RECORD_HEADER}\n{row}\n"));
+        let RecordRead::Found(record) = read(&mut conn, &source, "ROC100001").await else {
+            panic!("the record is found");
+        };
+        let address = record.mailing_address();
+        let address = address.as_ref().map(ExposeSecret::expose_secret);
+        assert_eq!(address, whole.then_some("100 Test Street, Fake Town 86403"));
+    }
+}
+
 /// TD-LIC-30 (D-366): a landline record gives no texting phone and shows the landline; a missing
 /// record is `NotFound`.
 #[sqlx::test(migrator = "MIGRATOR")]
@@ -307,6 +334,7 @@ async fn seed_alert(pool: &PgPool, offset: &str) {
 /// a new one be raised; one from earlier the same Arizona day suppresses it.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_lic_30_unreadable_alert_follows_the_arizona_day(pool: PgPool) {
+    clear_of_the_hour().await;
     let (fixtures, mut conn) = (Fixtures::new(), app(&pool).await);
     let source = fixtures.source();
     let cases = [("-12 hours", 2), ("-1 hour", 2), ("0 seconds", 1)];
@@ -691,10 +719,10 @@ async fn city_record_lookup_requires_a_usable_number(pool: PgPool) {
         .expect("city list");
     let id = business(&mut conn, &["house_cleaning"], None).await;
     for (name, entered) in [
-        ("Fake Yard Service", Some("!!!")),
+        ("Fake Yard Service", Some("---")),
         ("Fake Yard Service", None),
         ("Fake Pool Folks", None),
-        ("Sample Yard Care LLC", Some("!!!")),
+        ("Sample Yard Care LLC", Some("---")),
     ] {
         save_business_name(&mut conn, id, (name, None), entered)
             .await
@@ -709,6 +737,8 @@ async fn city_record_lookup_requires_a_usable_number(pool: PgPool) {
         ));
     }
     let names = ("Sample Yard Care LLC", None);
+    let unlisted = city_match_number(&mut conn, names, Some("!!!")).await;
+    assert_eq!(unlisted, Ok(None), "a mark the form refuses (D-7653)");
     save_business_name(&mut conn, id, names, Some("cl 100001"))
         .await
         .expect("save");
@@ -720,4 +750,77 @@ async fn city_record_lookup_requires_a_usable_number(pool: PgPool) {
         signup(&mut conn, &source, id).await,
         SignupRecord::Read(_)
     ));
+}
+
+/// TD-LIC-30 (BIZ-002, BIZ-026; Hermes L-1410): a record phone that is not a ten-digit number is
+/// no phone: it is never masked or offered as a text or landline, the next contact is used, and a
+/// record with nothing else has no contact.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_lic_30_a_record_phone_that_is_no_number_is_absent(pool: PgPool) {
+    let fixtures = Fixtures::new();
+    let source = fixtures.source();
+    let mut conn = catalog_and_lists(&pool).await;
+    let id = business(&mut conn, &["plumbing_repair"], None).await;
+    check_license(&mut conn, id, "ROC100001")
+        .await
+        .expect("checked");
+    let write = |phone: &str, kind: &str, mail: &str| {
+        let row = format!("ROC100001,Example Plumbing Co,,{phone},{kind},{mail},,,");
+        fixtures.record("roc", "ROC100001", &format!("{RECORD_HEADER}\n{row}\n"));
+    };
+    for phone in [
+        "N/A",
+        "0142",
+        "555-0142",
+        "2 928-555-0142",
+        "928-555-0142 x1",
+    ] {
+        for kind in ["mobile", "landline"] {
+            write(phone, kind, "office@example.test");
+            let SignupRecord::Read(found) =
+                signup_record(&mut conn, &source, id).await.expect("read")
+            else {
+                panic!("{phone}: the email is a contact");
+            };
+            assert!(found.contacts().texting_phone.is_none(), "{phone}");
+            let masked = found.masked().expect("masked");
+            assert_eq!(masked.kind(), ContactKind::Email, "{phone} {kind}");
+        }
+        write(phone, "mobile", "");
+        let bare = signup_record(&mut conn, &source, id).await.expect("read");
+        assert!(matches!(bare, SignupRecord::NoContact), "{phone}");
+    }
+    for phone in ["(928) 555-0142", "+1 928 555 0142"] {
+        write(phone, "mobile", "");
+        let SignupRecord::Read(found) = signup_record(&mut conn, &source, id).await.expect("read")
+        else {
+            panic!("{phone} is a phone");
+        };
+        assert_eq!(found.masked().expect("masked").shown(), "(•••) •••-0142");
+    }
+}
+
+/// LIC-008 (Hermes L-1419): one read says whether any of a sign-up's trades has an ROC license
+/// kind, the same as reading each trade's category.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn any_roc_trade_is_found_in_one_read(pool: PgPool) {
+    let mut conn = catalog_and_lists(&pool).await;
+    let kinds = ["roc", "roc_and_state_agency"];
+    let mut plain = vec!["not_a_category".to_owned()];
+    let catalog = laftly_catalog::api::embedded().expect("catalog");
+    for def in &catalog.categories {
+        let one = [def.id.clone()];
+        let roc = any_license_kind(&mut conn, &one, &kinds).await;
+        let stored = laftly_catalog::api::category(&mut conn, &def.id).await;
+        let kind = stored.expect("read").expect("stored").license_kind;
+        assert_eq!(roc, Ok(kinds.contains(&kind.as_str())), "{}", def.id);
+        if roc == Ok(false) {
+            plain.push(def.id.clone());
+        }
+    }
+    assert!(plain.len() > 2);
+    assert_eq!(any_license_kind(&mut conn, &[], &kinds).await, Ok(false));
+    assert_eq!(any_license_kind(&mut conn, &plain, &kinds).await, Ok(false));
+    plain.push("plumbing_repair".to_owned());
+    assert_eq!(any_license_kind(&mut conn, &plain, &kinds).await, Ok(true));
 }

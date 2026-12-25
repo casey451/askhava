@@ -37,6 +37,63 @@ pub enum PhoneClear {
     Busy,
 }
 
+/// The contacts that hold any of `digests` (index version and homeowner-phone digest), in ID order:
+/// whose number an old opt-out event is, with no plaintext read (CON-022, PRIV-024, D-7672).
+///
+/// # Errors
+///
+/// [`VaultError::Database`].
+pub async fn contacts_of_phone_digests(
+    db: &mut PgConnection,
+    digests: &[(u16, [u8; 32])],
+) -> Result<Vec<Uuid>, VaultError> {
+    let versions: Vec<i32> = digests.iter().map(|(v, _)| i32::from(*v)).collect();
+    let hashes: Vec<Vec<u8>> = digests.iter().map(|(_, d)| d.to_vec()).collect();
+    sqlx::query_scalar!(
+        "SELECT DISTINCT i.contact_id FROM privacy.contact_index i \
+         JOIN unnest($1::integer[], $2::bytea[]) AS d (version, digest) \
+         ON i.key_version = d.version AND i.digest = d.digest \
+         WHERE i.purpose = 'homeowner-phone' ORDER BY i.contact_id",
+        &versions,
+        &hashes
+    )
+    .fetch_all(db)
+    .await
+    .map_err(db_err)
+}
+
+/// Those of `digests` (index version and homeowner-phone digest) that a contact holds, so whose
+/// number is one we keep, with no plaintext read (CON-022, PRIV-024, D-7672).
+///
+/// # Errors
+///
+/// [`VaultError::Database`].
+pub async fn held_phone_digests(
+    db: &mut PgConnection,
+    digests: &[(u16, [u8; 32])],
+) -> Result<Vec<(u16, [u8; 32])>, VaultError> {
+    let versions: Vec<i32> = digests.iter().map(|(v, _)| i32::from(*v)).collect();
+    let hashes: Vec<Vec<u8>> = digests.iter().map(|(_, d)| d.to_vec()).collect();
+    let rows = sqlx::query!(
+        "SELECT i.key_version, i.digest FROM privacy.contact_index i \
+         JOIN unnest($1::integer[], $2::bytea[]) AS d (version, digest) \
+         ON i.key_version = d.version AND i.digest = d.digest \
+         WHERE i.purpose = 'homeowner-phone' ORDER BY i.key_version, i.digest",
+        &versions,
+        &hashes
+    )
+    .fetch_all(db)
+    .await
+    .map_err(db_err)?;
+    rows.into_iter()
+        .map(|row| {
+            let version = u16::try_from(row.key_version).map_err(|_| VaultError::Database)?;
+            let digest = <[u8; 32]>::try_from(row.digest).map_err(|_| VaultError::Database)?;
+            Ok((version, digest))
+        })
+        .collect()
+}
+
 /// Clears contact `contact`'s sealed phone and its homeowner-phone index rows inside the caller's
 /// transaction, only while those index rows are exactly `checked` (the digests the sweep checked the
 /// suppression list by, one per configured key version), and audits it once as

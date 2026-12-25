@@ -39,7 +39,7 @@ pub use crate::account_emails::{
     AccountDirectory, AccountMailer, NO_ACCOUNT_SENDER, PHONE_STOPPED_EMAIL, WELCOME_EMAIL,
     run_phone_stopped, run_welcome,
 };
-pub use crate::active_count::active_in_category;
+pub use crate::active_count::{active_in_category, waitlist_counts};
 pub use crate::away_busy::{
     BUSY_END_KIND, away_until, busy_until, run_busy_end, set_away, set_busy,
 };
@@ -47,6 +47,7 @@ pub use crate::backup_address::{
     BACKUP_CHANGED_KIND, NoticeMailbox, backup_changed_words, confirm_backup, notice_addresses,
     notice_mailboxes, remove_backup, request_backup,
 };
+pub use crate::call_back_lines::call_back_lines;
 pub use crate::capability::{
     Capability, CapabilityAnswers, CapabilitySaved, LARGEST_JOB_MAX_CENTS, LICENSE_CHANGE_KIND,
     LargestJob, OfferRow, Reapplied, TradeOffer, capabilities, checklist_offer, holder_offer,
@@ -63,8 +64,8 @@ pub use crate::complaint_holds::{
 pub use crate::complaints::{
     BOX_CLOSED_KIND, CaseyView, Complaint, ComplaintError, DIGEST_ALERT, NewComplaint, PAUSE_COUNT,
     PAUSE_WINDOW_DAYS, PHONE_LINKED_KIND, REPLY_BOX, REPLY_MAX, Recorded, ReplyFacts, SAFETY_ALERT,
-    complaints, for_casey, has_safety_word, list_closed, phone_linked_line, record_complaint,
-    reply, run_box_closed, run_box_closed_at,
+    casey_views, complaints, has_safety_word, list_closed, record_complaint, reply, run_box_closed,
+    run_box_closed_at,
 };
 pub use crate::confirm_terms::{
     BUSINESS_TERMS_DOCUMENT, ConfirmTerms, confirm_assent_line, record_confirm_terms,
@@ -81,6 +82,7 @@ pub use crate::contact_ids::{ContactIds, contact_ids_in_use};
 pub use crate::coverage_notice::{
     BAD_COVERAGE_PAYLOAD, CoverageMailer, NO_COVERAGE_SENDER, run_coverage_notice,
 };
+pub use crate::current_member::current_member;
 pub use crate::deliverability_check::{
     EmailCheck, InboxAnswer, PICK_ALERT_YES_LIFE, SAMPLE_CARD_KIND, SAMPLE_PICK_KIND, email_check,
     offer_sample_pick, queue_pick_retests, record_inbox_answer, record_ok_reply, record_pick_alert,
@@ -89,9 +91,10 @@ pub use crate::deliverability_check::{
 pub use crate::digest_counts::{LeavingAnswer, leaving_answers, license_paused};
 pub use crate::email_verification::{
     ACTED_BY_ACTION, CHANGED_KIND, CHECK_TRIES, CODE_LIFE, EmailCheckError, RETURNED_KIND,
-    Returned, SOFT_SPAN_DAYS, STEP_UP_LIFE, confirm as confirm_mailbox, log_notice_change,
-    mark_returned, may_get_notices, record_session_step_up, record_step_up,
-    request_change as request_notice_change, returned_line, returned_mailboxes, signup_mailbox,
+    Returned, SOFT_SPAN_DAYS, STEP_UP_LIFE, confirm as confirm_mailbox,
+    confirm_change_for as confirm_notice_change, log_notice_change, mark_returned, may_get_notices,
+    record_session_step_up, record_step_up, request_change as request_notice_change, returned_line,
+    returned_mailboxes, signup_check_to_mail, signup_code_taken, signup_mailbox,
     start_signup_check, step_up_record, verified_by_link,
 };
 pub use crate::emergency_switch::{
@@ -102,10 +105,11 @@ pub use crate::emergency_switch::{
     record_alert_answer, send_emergency_test, set_after_hours, set_emergency_emails,
     suspend_after_hours, switch_off_warns, switch_state, yes_current,
 };
-pub use crate::holding::{HANDYMAN_CATEGORY, Known, holding};
+pub use crate::holding::{HANDYMAN_CATEGORY, Known, handymen, holding};
 pub use crate::identity::{
-    Flag, IDENTITY_CODE_TRIES, RecordContacts, Step, approve, check_code, episode_letter_code,
-    letter_code, next_step, record_match, send_code, send_code_pooled, send_code_seen, settle,
+    Flag, IDENTITY_CODE_TRIES, RecordContacts, Step, approve, check_code, check_code_pooled,
+    episode_letter_code, letter_code, next_step, record_match, send_code, send_code_pooled,
+    send_code_seen, settle,
 };
 pub use crate::join_date::{JoinFacts, join_facts};
 pub use crate::leaving::{
@@ -123,10 +127,10 @@ pub use crate::license_standing::{
 pub use crate::links::{
     BusinessNames, CITY_LICENSE_MAX, GOOGLE_HOSTS, GOOGLE_SHAPES, GuardedOpener, LINK_MAX,
     LinkOpener, LinkRefusal, LinksError, NAME_MAX, NameRefusal, ReviewLinks, ReviewSite,
-    YELP_HOSTS, YELP_SHAPES, business_names, check_links, on_site, review_links,
-    save_business_name, save_review_links, screen_names,
+    YELP_HOSTS, YELP_SHAPES, business_names, business_names_of, check_links, on_site, review_links,
+    review_links_of, save_business_name, save_review_links, screen_names,
 };
-pub use crate::models::{Business, BusinessesError, Insurance};
+pub use crate::models::{Business, BusinessesError, Insurance, businesses};
 pub use crate::notice_emails::{
     NOTICE_KINDS, NoticeParts, address_changed_words, after_hours_off_words, license_unknown_words,
     phone_linked_words, returned_words, run_notice_email,
@@ -173,8 +177,13 @@ pub use crate::signup::{
     review_target, review_target_line, review_told, sign_up, stored_category_list, trade_count,
     waiting_on_record, waitlist_line, waitlisted,
 };
-pub use crate::signup_record::{RecordFound, SignupRecord, signup_record};
-pub use crate::signup_view::{SignupProgress, same_pending_signup, signup_progress};
+pub use crate::signup_record::{
+    RecordFound, SignupRecord, bind_typed_roc, keep_typed_roc, needs_roc_number, signup_record,
+    signup_record_pooled, signup_roc_number,
+};
+pub use crate::signup_view::{
+    SignupProgress, match_recorded, same_pending_signup, signup_progress,
+};
 /// BIZ-053, INT-047, D-6342 (T977): the `g` code registry, registered here, not in `lib.rs`.
 #[path = "source_codes.rs"]
 mod source_codes;

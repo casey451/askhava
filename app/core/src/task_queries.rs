@@ -5,13 +5,17 @@
 //! hold it would place may not be in `privacy.retention_hold` yet, so the purge keeps the contact.
 //! [`unfinished`] answers that from `core.task` alone, by kind and dedupe-key prefix.
 
+use jiff_sqlx::ToSqlx;
 use sqlx::PgConnection;
+use sqlx::types::JsonValue;
 
-use crate::tasks::{Claimed, TaskError};
+use crate::tasks::{Claimed, NewTask, TaskError};
 
 /// PRIV-007, D-1839: true while any `core.task` of `kind` whose dedupe key starts with
 /// `key_prefix` has not finished: still due, running, or dead-lettered after its last attempt
 /// (`done_at` unset). The prefix is compared as plain text, so `%` and `_` match only themselves.
+/// The two byte-order bounds (the prefix, and the prefix with Unicode's last character) say the same
+/// again in the form `task_unfinished_idx` can search under a plan kept for any prefix (L-2658).
 ///
 /// # Errors
 /// [`TaskError::Db`] when the read fails.
@@ -22,12 +26,64 @@ pub async fn unfinished(
 ) -> Result<bool, TaskError> {
     sqlx::query_scalar!(
         r#"SELECT EXISTS (SELECT 1 FROM core.task WHERE kind = $1 AND done_at IS NULL
-           AND starts_with(dedupe_key, $2)) AS "unfinished!""#,
+           AND starts_with(dedupe_key, $2)
+           AND dedupe_key ~>=~ $2 AND dedupe_key ~<~ ($2 || chr(1114111))) AS "unfinished!""#,
         kind,
         key_prefix,
     )
     .fetch_one(db)
     .await
+    .map_err(|_| TaskError::Db)
+}
+
+/// PRIV-027, L-2239: those of `ids` with no `core.task` under the dedupe key `<kind>:<id>`, in one
+/// statement. A done or dead-lettered task counts, since its key is never queued again.
+///
+/// # Errors
+/// [`TaskError::Db`] when the read fails.
+pub async fn without_task(
+    db: &mut PgConnection,
+    kind: &str,
+    ids: &[String],
+) -> Result<Vec<String>, TaskError> {
+    sqlx::query_scalar!(
+        r#"SELECT t.id AS "id!" FROM unnest($2::text[]) AS t(id) WHERE NOT EXISTS
+           (SELECT 1 FROM core.task WHERE dedupe_key = $1::text || ':' || t.id)"#,
+        kind,
+        ids
+    )
+    .fetch_all(db)
+    .await
+    .map_err(|_| TaskError::Db)
+}
+
+/// JOB-006, D-7666: [`enqueue`](crate::tasks::enqueue) for many tasks in one statement, in their
+/// order: all are stored or, on an error, none; one whose dedupe key exists is passed over. Returns
+/// how many were new. The caller hands over a bounded number at a time.
+///
+/// # Errors
+/// [`TaskError::Db`] when the insert fails.
+pub async fn enqueue_all(db: &mut PgConnection, tasks: &[NewTask]) -> Result<u64, TaskError> {
+    let kinds: Vec<String> = tasks.iter().map(|t| t.kind.to_owned()).collect();
+    let payloads: Vec<JsonValue> = tasks.iter().map(|t| t.payload.clone()).collect();
+    let run_at: Vec<jiff_sqlx::Timestamp> = tasks.iter().map(|t| t.run_at.to_sqlx()).collect();
+    let max_attempts: Vec<i32> = tasks.iter().map(|t| t.max_attempts).collect();
+    let keys: Vec<Option<String>> = tasks.iter().map(|t| t.dedupe_key.clone()).collect();
+    sqlx::query!(
+        "INSERT INTO core.task (kind, payload, run_at, max_attempts, dedupe_key) \
+         SELECT t.kind, t.payload, t.run_at, t.max_attempts, t.dedupe_key \
+         FROM unnest($1::text[], $2::jsonb[], $3::timestamptz[], $4::integer[], $5::text[]) \
+         WITH ORDINALITY AS t (kind, payload, run_at, max_attempts, dedupe_key, at) ORDER BY t.at \
+         ON CONFLICT (dedupe_key) DO NOTHING",
+        &kinds,
+        &payloads,
+        run_at as _,
+        &max_attempts,
+        keys as _,
+    )
+    .execute(db)
+    .await
+    .map(|done| done.rows_affected())
     .map_err(|_| TaskError::Db)
 }
 
@@ -152,4 +208,20 @@ pub async fn dead_health_slot(
         let original = r.recover.and_then(|id| id.parse().ok()).unwrap_or(r.id);
         Some((slot.parse().ok()?, r.failed.unwrap_or_default(), original))
     }))
+}
+
+/// PRIV-032: whether any `core.task` that has not finished (due, running or dead-lettered) names
+/// record `id` anywhere in its payload.
+///
+/// # Errors
+/// [`TaskError::Db`] when the read fails.
+pub async fn task_names(db: &mut PgConnection, id: sqlx::types::Uuid) -> Result<bool, TaskError> {
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM core.task
+           WHERE done_at IS NULL AND strpos(payload::text, $1::uuid::text) > 0) AS "named!""#,
+        id
+    )
+    .fetch_one(db)
+    .await
+    .map_err(|_| TaskError::Db)
 }

@@ -176,6 +176,61 @@ async fn td_pick_06_five_wrong_tries_then_a_15_minute_cooldown(pool: PgPool) {
     );
 }
 
+/// TD-PICK-06, PICK-013, SEC-055, L-3143: a new code asked for while the last one is alive keeps
+/// its wrong tries, so four wrong tries, a new code and one more start the cooldown, no longer
+/// than 15 minutes; a code asked for once it has ended starts with five tries.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_pick_06_a_new_code_keeps_the_wrong_tries(pool: PgPool) {
+    let (v, phone) = (FakeVerify::default(), SecretString::from(PHONE.to_owned()));
+    let her = to(8, 15, &phone);
+    assert_eq!(send(&pool, &v, &her, text(), noon(0)).await, CodeSent::Sent);
+    for (n, left) in (1..=4).zip([4, 3, 2, 1]) {
+        let got = check(&pool, &v, &her, "000000", noon(n)).await;
+        assert_eq!(got, CodeCheck::Wrong { left });
+    }
+    for (ask, at) in [(text(), noon(10)), (call(true), noon(20))] {
+        assert_eq!(send(&pool, &v, &her, ask, at).await, CodeSent::Sent);
+    }
+    let until = noon(30) + SignedDuration::from_mins(15);
+    assert_eq!(
+        check(&pool, &v, &her, "000000", noon(30)).await,
+        CodeCheck::CoolingDown(until)
+    );
+    let refused = CodeSent::Refused(SendRefused::CoolingDown(until));
+    let last = until - SignedDuration::from_secs(1);
+    assert_eq!(send(&pool, &v, &her, text(), last).await, refused);
+    assert_eq!(send(&pool, &v, &her, text(), until).await, CodeSent::Sent);
+    let got = check(&pool, &v, &her, "000000", until).await;
+    assert_eq!(got, CodeCheck::Wrong { left: 4 }, "after the cooldown");
+}
+
+/// TD-PICK-06, PICK-013, L-3143: a new code after the last one ran out starts with five tries, and
+/// one kept try is still enough for the right code.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_pick_06_an_ended_code_passes_on_no_tries(pool: PgPool) {
+    let (v, phone) = (FakeVerify::default(), SecretString::from(PHONE.to_owned()));
+    let her = to(9, 16, &phone);
+    assert_eq!(send(&pool, &v, &her, text(), noon(0)).await, CodeSent::Sent);
+    for n in 1..=4 {
+        check(&pool, &v, &her, "000000", noon(n)).await;
+    }
+    let (expired, kept) = (noon(600), noon(700));
+    assert_eq!(send(&pool, &v, &her, text(), expired).await, CodeSent::Sent);
+    for left in [4, 3, 2, 1] {
+        let got = check(&pool, &v, &her, "000000", noon(610)).await;
+        assert_eq!(got, CodeCheck::Wrong { left });
+    }
+    assert_eq!(send(&pool, &v, &her, text(), kept).await, CodeSent::Sent);
+    assert_eq!(
+        check(&pool, &v, &her, CODE, kept).await,
+        CodeCheck::Accepted
+    );
+    let used = noon(701);
+    assert_eq!(send(&pool, &v, &her, text(), used).await, CodeSent::Sent);
+    let got = check(&pool, &v, &her, "000000", used).await;
+    assert_eq!(got, CodeCheck::Wrong { left: 4 }, "after a used code");
+}
+
 /// TD-PICK-06 (PICK-014): a pasted code with a space or dash passes; a short one is malformed and
 /// uses no try.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]

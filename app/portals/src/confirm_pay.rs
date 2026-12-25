@@ -74,7 +74,7 @@ use axum_extra::extract::CookieJar;
 use jiff::Timestamp;
 use laftly_adapters::api::{
     AdapterError, CardFacts, CardRead, Charge, CodeChannel, ConfirmedIntent, IdempotencyKey,
-    PaymentIntent, PaymentsAdapter, SetUpIntent, VerifyAdapter,
+    ListedIntent, PaymentIntent, PaymentsAdapter, SetUpIntent, VerifyAdapter,
 };
 use laftly_businesses::api::{ConfirmTerms, members, record_confirm_terms};
 use laftly_core::api::{Clock, Environment};
@@ -113,8 +113,8 @@ use crate::limits::{admit_code_send, admit_code_try};
 use crate::pick_flow::VERIFY_DAILY_THRESHOLD;
 use crate::security::RequestSite as Site;
 use crate::security::{
-    CsrfField, CsrfForm, SecurityEvent, SecurityEventKind, StripeConfirmCsp, WebSecurity,
-    admit_security_event, no_store, note_request_site, record_security_event, refuse_cross_site,
+    CsrfField, CsrfForm, Refusal, SecurityEventKind, StripeConfirmCsp, WebSecurity, no_store,
+    note_request_site, record_refusal, refuse_cross_site,
 };
 use crate::session::{PortalsError, csrf_token};
 use crate::step_up_page::BUSINESS_STEP_UP_ROUTE;
@@ -1048,6 +1048,14 @@ impl<S: IntentStripe + Sync> IntentStripe for Catching<'_, S> {
             .await
     }
 
+    async fn customer_intents(
+        &self,
+        customer: &str,
+        since: Timestamp,
+    ) -> Result<Vec<ListedIntent>, AdapterError> {
+        self.stripe.customer_intents(customer, since).await
+    }
+
     async fn confirm_intent(
         &self,
         key: &IdempotencyKey,
@@ -1165,30 +1173,17 @@ async fn card_key(
 }
 
 /// SEC-019, SEC-048: [`not_found`] for the signed-in `who`, recorded as an `authz_denied` event
-/// on [`CONFIRM_ROUTE`] under the per-client cap; a failure to record is logged once and never
-/// changes the answer.
-async fn denied(
-    db: &mut PgConnection,
-    site: Site,
-    who: &BusinessPrincipal,
-    now: Timestamp,
-) -> Response {
-    let kind = SecurityEventKind::AuthzDenied;
-    if admit_security_event(kind, site.client, CONFIRM_ROUTE, now) {
-        let event = SecurityEvent {
-            kind,
-            route: CONFIRM_ROUTE,
-            request_id: site.request_id,
-            actor_ref: Some(who.member()),
-        };
-        if record_security_event(db, &event, now).await.is_err() {
-            tracing::error!(
-                kind = kind.as_str(),
-                route = CONFIRM_ROUTE,
-                "security event not recorded"
-            );
-        }
-    }
+/// on [`CONFIRM_ROUTE`] through [`record_refusal`], so a client that hangs up can't lose it; the
+/// caller holds no connection.
+async fn denied(pool: &PgPool, site: Site, who: &BusinessPrincipal, now: Timestamp) -> Response {
+    let refusal = Refusal {
+        kind: SecurityEventKind::AuthzDenied,
+        route: CONFIRM_ROUTE.to_owned(),
+        request_id: site.request_id,
+        client: site.client,
+        actor_ref: Some(who.member()),
+    };
+    record_refusal(pool, refusal, now).await;
     not_found()
 }
 
@@ -1247,14 +1242,16 @@ async fn mine(
         Err(_) => return Err(Box::new(failed())),
     };
     let Ok(pick) = Uuid::try_parse(pick) else {
-        return Err(Box::new(denied(&mut db, site, &who, real).await));
+        drop(db);
+        return Err(Box::new(denied(pool, site, &who, real).await));
     };
     let fee = pick_fee(&mut db, pick)
         .await
         .map_err(|_| Box::new(failed()))?;
+    drop(db);
     match fee.filter(|f| may_confirm(Some(&who), f.business.0)) {
         Some(fee) => Ok(Mine { who, pick, fee }),
-        None => Err(Box::new(denied(&mut db, site, &who, real).await)),
+        None => Err(Box::new(denied(pool, site, &who, real).await)),
     }
 }
 
@@ -1401,7 +1398,11 @@ where
             tx.commit().await.map_err(|_| ())?;
             (card_section(route, mine, now, visit.opening).await?, false)
         }
-        Some((_, true)) => ((None, None), true),
+        Some((_, true)) => {
+            // L-0244: ends the job's lock and gives the connection back before the next one.
+            tx.rollback().await.map_err(|_| ())?;
+            ((None, None), true)
+        }
         None => {
             let reply = attempt_state(&mut tx, mine.pick, (None, now)).await?;
             tx.rollback().await.map_err(|_| ())?;
@@ -2030,7 +2031,7 @@ where
     R: ReleaseSink,
 {
     let pool = &route.hooks.pool;
-    let plan = save_plan(pool, mine, attempt).await?;
+    let plan = save_plan(pool, mine, attempt).await;
     let (outcome, client, kept) = confirm_once(route, settings, mine, (plan, attempt)).await?;
     let saved = match (&outcome, kept) {
         (ChargeOutcome::Succeeded(_), Some((method, charge))) => {
@@ -2184,6 +2185,8 @@ enum SavePlan {
     Change,
     /// A saved card exists and no step-up passed: nothing is sent for saving.
     NeedsCode,
+    /// The box's own reads failed (L-0251): nothing is sent for saving.
+    Unread,
 }
 
 impl SavePlan {
@@ -2193,10 +2196,22 @@ impl SavePlan {
     }
 }
 
-/// SEC-038, FEE-014: the plan for `attempt`'s save box; a change of a saved card without a
-/// fresh code is refused and logged by `require_step_up` (an `authz_denied` event, kept apart
-/// from any transaction), and the payment still goes ahead.
-async fn save_plan(pool: &PgPool, mine: &Mine, attempt: Attempt<'_>) -> Result<SavePlan, ()> {
+/// SEC-038, FEE-014, FEE-048 (L-0251): the plan for `attempt`'s save box. It is read after the
+/// press has moved the job, so a database error here, logged once, is [`SavePlan::Unread`] and
+/// never stops the payment or the $0 answer; the reply says the card was not saved.
+async fn save_plan(pool: &PgPool, mine: &Mine, attempt: Attempt<'_>) -> SavePlan {
+    read_save_plan(pool, mine, attempt)
+        .await
+        .unwrap_or_else(|()| {
+            tracing::warn!("saved card: the save box could not be checked");
+            SavePlan::Unread
+        })
+}
+
+/// [`save_plan`]'s reads; a change of a saved card without a fresh code is refused and logged by
+/// `require_step_up` (an `authz_denied` event, kept apart from any transaction), and the payment
+/// still goes ahead.
+async fn read_save_plan(pool: &PgPool, mine: &Mine, attempt: Attempt<'_>) -> Result<SavePlan, ()> {
     if !attempt.save {
         return Ok(SavePlan::Not);
     }
@@ -2213,9 +2228,7 @@ async fn save_plan(pool: &PgPool, mine: &Mine, attempt: Attempt<'_>) -> Result<S
     }
 }
 
-/// FEE-048, SEC-038, T541: a released $0 Confirm's save plan and whether its card was stored; the
-/// pick is already released, so a database error while planning (only when the box is ticked)
-/// answers "card not saved" (`SavePlan::New`, not stored) rather than failing the press.
+/// FEE-048, SEC-038, T541: a released $0 Confirm's save plan and whether its card was stored.
 async fn plan_and_save_unpaid<S, R>(
     route: &ConfirmRoute<S, R>,
     settings: &ConfirmSettings,
@@ -2226,13 +2239,9 @@ where
     S: IntentStripe + Send + Sync,
     R: ReleaseSink,
 {
-    match save_plan(&route.hooks.pool, mine, attempt).await {
-        Ok(plan) => (
-            plan,
-            save_unpaid(route, settings, mine, (plan, attempt)).await,
-        ),
-        Err(()) => (SavePlan::New, false),
-    }
+    let plan = save_plan(&route.hooks.pool, mine, attempt).await;
+    let saved = save_unpaid(route, settings, mine, (plan, attempt)).await;
+    (plan, saved)
 }
 
 /// FEE-048, FEE-036: a $0 Confirm's card set up through an off-session SetupIntent; the card
@@ -2302,7 +2311,7 @@ async fn store_reported<S, R>(
             SavePlan::Change => change_saved_card(&mut db, &mine.who, &card, now)
                 .await
                 .is_ok(),
-            SavePlan::Not | SavePlan::NeedsCode => false,
+            SavePlan::Not | SavePlan::NeedsCode | SavePlan::Unread => false,
         };
     if !stored {
         tracing::warn!("saved card: not stored");
@@ -2761,6 +2770,7 @@ mod tests {
             ("waiting", SavePlan::New, true, "before"),
             ("waiting", SavePlan::NeedsCode, false, PAID_CODE_LINE),
             ("waiting", SavePlan::Change, false, PAID_NOT_SAVED_LINE),
+            ("waiting", SavePlan::Unread, false, PAID_NOT_SAVED_LINE),
             (
                 "approve",
                 SavePlan::NeedsCode,
@@ -2777,9 +2787,21 @@ mod tests {
             for (at, plan, saved, words) in cases {
                 assert_save_words_and_link(at, plan, saved, words, seeded);
             }
+            assert_an_end_keeps_its_words(seeded);
         }
         assert!(SavePlan::New.stores() && SavePlan::Change.stores());
         assert!(!SavePlan::Not.stores() && !SavePlan::NeedsCode.stores());
+        assert!(!SavePlan::Unread.stores());
+    }
+
+    /// L-0304: an end's own words, such as "change the limit", survive every plan.
+    fn assert_an_end_keeps_its_words(seeded: Option<&'static str>) {
+        for at in ["ended", "try_later", "paid", "declined"] {
+            for plan in [SavePlan::New, SavePlan::Change, SavePlan::NeedsCode] {
+                assert_save_words_and_link(at, plan, true, "before", seeded);
+                assert_save_words_and_link(at, plan, false, "before", seeded);
+            }
+        }
     }
 
     /// L-0255: `with_save` keeps a missing link missing, except the documented step-up exception.
@@ -2792,7 +2814,7 @@ mod tests {
     ) {
         let reply = with_save(said(at, "before", seeded), plan, saved);
         assert_eq!(reply.message, words, "{at} {plan:?} {seeded:?}");
-        let coded = plan == SavePlan::NeedsCode && at != "approve";
+        let coded = plan == SavePlan::NeedsCode && matches!(at, "waiting" | "confirmed");
         let link = if coded {
             Some(BUSINESS_STEP_UP_ROUTE)
         } else {
@@ -2870,19 +2892,20 @@ pub(crate) mod real_time_tests {
     use crate::models::insert_business_session;
     use crate::session::{Realm, current_session, start_session};
 
-    /// `now()` 40 days ahead and `real_now()` at system time, as the test-control offset clock
-    /// (`ManualClock`'s `real_now()` equals its `now()`).
-    pub(crate) struct Ahead;
+    /// `real_now()` stopped at the given instant and `now()` 40 days ahead of it, as the
+    /// test-control offset clock (`ManualClock`'s `real_now()` equals its `now()`). Stopped, so no
+    /// hour ends while a test runs (D-7661).
+    pub(crate) struct Ahead(pub(crate) Timestamp);
 
     impl Clock for Ahead {
         fn now(&self) -> Timestamp {
-            let real = Timestamp::now();
-            real.saturating_add(SignedDuration::from_hours(960))
-                .unwrap_or(real)
+            self.0
+                .saturating_add(SignedDuration::from_hours(960))
+                .unwrap_or(self.0)
         }
 
         fn real_now(&self) -> Timestamp {
-            Timestamp::now()
+            self.0
         }
     }
 
@@ -2907,7 +2930,7 @@ pub(crate) mod real_time_tests {
             request_id: None,
             client: IpAddr::from([192, 0, 2, 8]),
         };
-        let answer = mine(&pool, &jar, ("not-a-pick", site), &Ahead).await;
+        let answer = mine(&pool, &jar, ("not-a-pick", site), &Ahead(at)).await;
         let status = answer.err().map(|r| r.status());
         assert_eq!(status, Some(StatusCode::NOT_FOUND));
     }

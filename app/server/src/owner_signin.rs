@@ -5,7 +5,8 @@
 //! [`OWNER_SIGNIN_ROUTE`] (the password plus a TOTP code, a recovery code, or a passkey answer),
 //! `POST` [`OWNER_PASSKEY_ROUTE`] (a passkey sign-in challenge for `static/passkey.ts`, which
 //! `static_files` serves at `/static/portals/passkey.js`), `GET` and `POST` [`OWNER_STEP_UP_ROUTE`]
-//! (a fresh TOTP code), `POST` [`OWNER_SIGN_OUT_ROUTE`] and `POST` [`OWNER_SIGN_OUT_ALL_ROUTE`]
+//! (a fresh TOTP code or passkey answer), `POST` [`OWNER_STEP_UP_PASSKEY_ROUTE`] (its challenge),
+//! `POST` [`OWNER_SIGN_OUT_ROUTE`] and `POST` [`OWNER_SIGN_OUT_ALL_ROUTE`]
 //! ("Sign out everywhere"). The passkey relying party is the brand file's domain, origin
 //! `https://<domain>` (D-3844), so `build_router` needs no new part. Every response is
 //! `no-store`; every `POST` passes `refuse_cross_site` and then the CSRF form check before any
@@ -41,15 +42,16 @@ use laftly_core::api::{Clock, SystemClock, brand};
 use laftly_intake::api::Admission;
 use laftly_portals::api::{
     ButtonForm, CookieJar, CsrfField, CsrfForm, OWNER_PASSKEY_ROUTE, OWNER_SIGN_OUT_ALL_ROUTE,
-    OWNER_SIGN_OUT_ROUTE, OWNER_SIGNIN_ROUTE, OWNER_STEP_UP_ROUTE, OwnerAuth, OwnerAuthError,
-    OwnerPrincipal, SESSION_COOKIE, SecondFactor, SecurityEvent, SecurityEventKind, StepUpScreen,
-    WebSecurity, admit_owner_account, admit_owner_ip, admit_owner_passkey_challenge,
-    admit_owner_step_up, admit_security_event, csrf_token, current_session, ensure_pre_session,
-    no_store, owner_passkey_sign_in, owner_principal, owner_sign_in, owner_sign_out,
-    owner_signed_out, owner_signin_page, owner_step_up, owner_step_up_page, passkey_registered,
-    passkey_sign_in_options, record_security_event, refuse_cross_site, security_event_client,
-    sign_out_everywhere,
+    OWNER_SIGN_OUT_ROUTE, OWNER_SIGNIN_ROUTE, OWNER_STEP_UP_PASSKEY_ROUTE, OWNER_STEP_UP_ROUTE,
+    OwnerAuth, OwnerAuthError, OwnerPrincipal, Refusal, SESSION_COOKIE, SecondFactor,
+    SecurityEventKind, StepUpScreen, WebSecurity, admit_owner_account, admit_owner_ip,
+    admit_owner_passkey_challenge, admit_owner_step_up, clear_session_cookie, csrf_token,
+    current_session, ensure_pre_session, no_store, owner_passkey_sign_in, owner_principal,
+    owner_sign_in, owner_sign_out, owner_signed_out, owner_signin_page, owner_step_up,
+    owner_step_up_page, passkey_registered, passkey_sign_in_options, record_refusal,
+    refuse_cross_site, security_event_client, sign_out_everywhere,
 };
+use laftly_privacy::api::Vault;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 
@@ -78,6 +80,13 @@ pub struct OwnerSite {
     client: IpAddr,
 }
 
+impl OwnerSite {
+    /// The matched route, for a security event.
+    pub(crate) fn matched(&self) -> &str {
+        &self.route
+    }
+}
+
 /// The sign-in form: the password and a code, or the passkey answer to challenge `challenge`
 /// (`portals`' `owner_signin.html` and `static/passkey.ts`). Every field may be missing, so a
 /// bare CSRF post reaches the CSRF check (D-3878).
@@ -102,7 +111,7 @@ impl CsrfField for SignInForm {
     }
 }
 
-/// The step-up form: one TOTP code.
+/// The step-up form: one TOTP code, or the passkey answer to challenge `challenge`.
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct StepUpForm {
@@ -110,6 +119,10 @@ struct StepUpForm {
     csrf: String,
     #[serde(default)]
     code: String,
+    #[serde(default)]
+    challenge: String,
+    #[serde(default)]
+    passkey: String,
 }
 
 impl CsrfField for StepUpForm {
@@ -120,16 +133,22 @@ impl CsrfField for StepUpForm {
 
 /// The passkey challenge `passkey.ts` reads: the challenge row's ID and webauthn-rs's options.
 #[derive(serde::Serialize)]
-struct Issued {
-    challenge: String,
-    options: String,
+pub(crate) struct Issued {
+    pub(crate) challenge: String,
+    pub(crate) options: String,
 }
 
 /// The owner routes `build_router` merges, with the relying party from the brand file's domain
 /// (D-3844). L-0157: a refused domain still serves sign-out, step-up and password sign-in; its
-/// passkey challenge and answer answer 503.
-pub fn routes(pool: PgPool) -> Router {
-    routes_for_domain(pool, brand().domain())
+/// passkey challenge and answer answer 503. `vault` opens the authenticator secret (L-0393).
+pub fn routes(pool: PgPool, vault: Option<Arc<Vault>>) -> Router {
+    routes_for_domain(pool, brand().domain(), vault)
+}
+
+/// [`routes`] on `clock`, for a test whose tries must all fall in one clock hour (D-7661).
+pub fn routes_at(pool: PgPool, clock: Arc<dyn Clock>, vault: Option<Arc<Vault>>) -> Router {
+    let auth = owner_auth(brand().domain(), vault);
+    served(pool, clock, auth)
 }
 
 /// The routes over `pool`, timed by `clock`, behind `no-store` and the cross-site refusal.
@@ -146,6 +165,7 @@ fn served(pool: PgPool, clock: Arc<dyn Clock>, auth: OwnerAuth) -> Router {
         .route(OWNER_SIGNIN_ROUTE, get(sign_in_page).post(sign_in))
         .route(OWNER_PASSKEY_ROUTE, post(passkey_options))
         .route(OWNER_STEP_UP_ROUTE, get(step_up_page).post(step_up))
+        .route(OWNER_STEP_UP_PASSKEY_ROUTE, post(step_up_passkey_options))
         .route(OWNER_SIGN_OUT_ROUTE, post(sign_out))
         .route(OWNER_SIGN_OUT_ALL_ROUTE, post(sign_out_all))
         .route_layer(from_fn(note_owner_site))
@@ -196,7 +216,8 @@ pub async fn require_owner(
         Ok(None) => {
             if jar.get(SESSION_COOKIE).is_some() {
                 let actor = current_session(&mut db, jar, now).await.ok().flatten();
-                denied(&mut db, site, actor.map(|s| s.id()), now).await;
+                drop(db);
+                denied(pool, site, actor.map(|s| s.id()), now).await;
             }
             Err(Box::new(owner_signed_out()))
         }
@@ -204,31 +225,17 @@ pub async fn require_owner(
     }
 }
 
-/// SEC-048: one `authz_denied` event on `site` with `actor`, under the per-client cap; a failure
-/// to record is logged once and never changes the answer.
-async fn denied(
-    db: &mut sqlx::PgConnection,
-    site: &OwnerSite,
-    actor: Option<Uuid>,
-    now: Timestamp,
-) {
-    let kind = SecurityEventKind::AuthzDenied;
-    if !admit_security_event(kind, site.client, &site.route, now) {
-        return;
-    }
-    let event = SecurityEvent {
-        kind,
-        route: &site.route,
+/// SEC-048: one `authz_denied` event on `site` with `actor`, through [`record_refusal`], so a client
+/// that hangs up can't lose it; the caller holds no connection.
+async fn denied(pool: &PgPool, site: &OwnerSite, actor: Option<Uuid>, now: Timestamp) {
+    let refusal = Refusal {
+        kind: SecurityEventKind::AuthzDenied,
+        route: site.route.clone(),
         request_id: site.request_id,
+        client: site.client,
         actor_ref: actor,
     };
-    if record_security_event(db, &event, now).await.is_err() {
-        tracing::error!(
-            kind = kind.as_str(),
-            route = site.route,
-            "security event not recorded"
-        );
-    }
+    record_refusal(pool, refusal, now).await;
 }
 
 /// A failed read or render: a bare 500, logged once here without values (R5).
@@ -267,7 +274,7 @@ async fn sign_in_answer(owner: &Owner, jar: CookieJar, status: StatusCode) -> Re
     let Ok(mut db) = owner.pool.acquire().await else {
         return failed("database");
     };
-    let Ok(passkey) = passkey_registered(&mut db).await else {
+    let Ok(passkey) = passkey_registered(&mut db, owner.clock.now()).await else {
         return failed("passkey read");
     };
     owner.passkey.store(passkey, Ordering::Relaxed);
@@ -371,10 +378,30 @@ async fn passkey_options(
     CsrfForm(_): CsrfForm<ButtonForm>,
 ) -> Response {
     let now = owner.clock.now();
+    issue_challenge(&owner, site.client, now).await
+}
+
+/// `POST` [`OWNER_STEP_UP_PASSKEY_ROUTE`] (SEC-043, D-098): [`passkey_options`]' answer for the
+/// signed-in owner only, under the same limit.
+async fn step_up_passkey_options(
+    State(owner): State<Owner>,
+    Extension(site): Extension<OwnerSite>,
+    jar: CookieJar,
+    CsrfForm(_): CsrfForm<ButtonForm>,
+) -> Response {
+    let now = owner.clock.now();
+    if let Err(refused) = require_owner(&owner.pool, &jar, &site, now).await {
+        return *refused;
+    }
+    issue_challenge(&owner, site.client, now).await
+}
+
+/// One passkey challenge for `client`, or the refusal [`passkey_options`] names.
+async fn issue_challenge(owner: &Owner, client: IpAddr, now: Timestamp) -> Response {
     if !owner.auth.passkey_available() {
         return passkey_unavailable();
     }
-    if !passed(admit_owner_passkey_challenge(&owner.pool, site.client, now).await) {
+    if !passed(admit_owner_passkey_challenge(&owner.pool, client, now).await) {
         return StatusCode::TOO_MANY_REQUESTS.into_response();
     }
     let Ok(mut db) = owner.pool.acquire().await else {
@@ -398,15 +425,35 @@ async fn passkey_options(
     }
 }
 
-/// The step-up page on `screen` for the signed-in owner's `jar`, answering `status`.
-fn step_up_answer(jar: &CookieJar, screen: StepUpScreen, status: StatusCode) -> Response {
+/// The step-up page on `screen` for the signed-in owner's `jar`, answering `status`, its passkey
+/// button only when one is registered.
+async fn step_up_answer(
+    pool: &PgPool,
+    jar: &CookieJar,
+    (screen, status): (StepUpScreen, StatusCode),
+    now: Timestamp,
+) -> Response {
     let Some(csrf) = csrf_token(jar) else {
         return failed("csrf token");
     };
-    match owner_step_up_page(&csrf, screen) {
+    let Ok(mut db) = pool.acquire().await else {
+        return failed("database");
+    };
+    let Ok(passkey) = passkey_registered(&mut db, now).await else {
+        return failed("passkey read");
+    };
+    match owner_step_up_page(&csrf, (screen, passkey)) {
         Ok(page) => (status, Html(page)).into_response(),
         Err(_) => failed("step-up render"),
     }
+}
+
+/// SEC-043: what an owner page answers to a change with no second factor from the last 5 minutes:
+/// the step-up form as a 401. It takes its own connection, so the caller gives its own back first
+/// (Hermes L-0155).
+pub(crate) async fn stale_factor(pool: &PgPool, jar: &CookieJar, now: Timestamp) -> Response {
+    let shown = (StepUpScreen::Ask, StatusCode::UNAUTHORIZED);
+    step_up_answer(pool, jar, shown, now).await
 }
 
 /// `GET` [`OWNER_STEP_UP_ROUTE`]: the step-up form, for the owner only (SEC-043).
@@ -419,13 +466,13 @@ async fn step_up_page(
     if let Err(refused) = require_owner(&owner.pool, &jar, &site, now).await {
         return *refused;
     }
-    step_up_answer(&jar, StepUpScreen::Ask, StatusCode::OK)
+    step_up_answer(&owner.pool, &jar, (StepUpScreen::Ask, StatusCode::OK), now).await
 }
 
 /// `POST` [`OWNER_STEP_UP_ROUTE`] (SEC-020, SEC-043, SEC-048): `admit_owner_step_up` first (5
 /// tries per session, 10 per address an hour, D-4294); a refused try checks no code, ends the
-/// session on the server and is [`owner_signed_out`] with the cookie cleared. A right TOTP code
-/// restarts the 5-minute window; a wrong, old or reused one is `portals`' `auth_failed` event and
+/// session on the server and is [`owner_signed_out`] with the cookie cleared. A right TOTP code or
+/// passkey answer restarts the 5-minute window; a wrong, old or reused one is `portals`' `auth_failed` event and
 /// the form again, a 400 with no sign-in link (D-3878). The admission runs before this request
 /// takes its own connection, so a pool of one never waits on itself (D-6248).
 async fn step_up(
@@ -439,25 +486,59 @@ async fn step_up(
         Ok(principal) => principal,
         Err(refused) => return *refused,
     };
-    let tries = (principal.session(), site.client);
-    let admitted = passed(admit_owner_step_up(&owner.pool, tries, now).await);
+    let limited = step_up_limited(&owner.pool, (&jar, &principal, &site), now).await;
+    if let Some(ended) = limited {
+        return ended;
+    }
     let Ok(mut db) = owner.pool.acquire().await else {
         return failed("database");
     };
-    if !admitted {
-        return match owner_sign_out(&mut db, jar).await {
-            Ok(jar) => (jar, owner_signed_out()).into_response(),
-            Err(_) => failed("owner step-up limit"),
-        };
-    }
-    let factor = SecondFactor::Totp(form.code.trim());
+    let factor = step_up_factor(&form);
+    let refused = match factor {
+        SecondFactor::Passkey { .. } => StepUpScreen::PasskeyFailed,
+        _ => StepUpScreen::Failed,
+    };
     let step = (owner.auth.as_ref(), factor, site.route.as_str());
-    match owner_step_up(&mut db, &mut principal, step, now).await {
-        Ok(()) => step_up_answer(&jar, StepUpScreen::Done, StatusCode::OK),
-        Err(OwnerAuthError::Refused) => {
-            step_up_answer(&jar, StepUpScreen::Failed, StatusCode::BAD_REQUEST)
-        }
-        Err(_) => failed("owner step-up"),
+    let checked = owner_step_up(&mut db, &mut principal, step, now).await;
+    drop(db);
+    let shown = match checked {
+        Ok(()) => (StepUpScreen::Done, StatusCode::OK),
+        Err(OwnerAuthError::Refused) => (refused, StatusCode::BAD_REQUEST),
+        Err(_) => return failed("owner step-up"),
+    };
+    step_up_answer(&owner.pool, &jar, shown, now).await
+}
+
+/// Counts one step-up try of `principal` from `site` (SEC-020, D-4294); past the limit the session
+/// ends on the server and the answer is [`owner_signed_out`] with the cookie cleared. It takes its
+/// own connection, so the caller holds none (D-6248).
+pub(crate) async fn step_up_limited(
+    pool: &PgPool,
+    (jar, principal, site): (&CookieJar, &OwnerPrincipal, &OwnerSite),
+    now: Timestamp,
+) -> Option<Response> {
+    let tries = (principal.session(), site.client);
+    if passed(admit_owner_step_up(pool, tries, now).await) {
+        return None;
+    }
+    let Ok(mut db) = pool.acquire().await else {
+        return Some(failed("database"));
+    };
+    Some(match owner_sign_out(&mut db, jar.clone()).await {
+        Ok(jar) => (jar, owner_signed_out()).into_response(),
+        Err(_) => failed("owner step-up limit"),
+    })
+}
+
+/// The factor the step-up form carries: a passkey answer when it has one, else a TOTP code; never
+/// a recovery code (D-1917). An unreadable challenge ID names no challenge, so it is refused.
+fn step_up_factor(form: &StepUpForm) -> SecondFactor<'_> {
+    if form.passkey.is_empty() {
+        return SecondFactor::Totp(form.code.trim());
+    }
+    SecondFactor::Passkey {
+        challenge: Uuid::try_parse(form.challenge.trim()).unwrap_or_default(),
+        credential: &form.passkey,
     }
 }
 
@@ -501,16 +582,20 @@ async fn sign_out_all(
     if sign_out_everywhere(&mut db, &principal).await.is_err() {
         return failed("sign out everywhere");
     }
-    match owner_sign_out(&mut db, jar).await {
-        Ok(jar) => (jar, see_other(OWNER_SIGNIN_ROUTE)).into_response(),
-        Err(_) => failed("owner sign-out"),
-    }
+    // Every session has ended, this one too, so nothing after it may fail the answer (L-0164).
+    (clear_session_cookie(jar), see_other(OWNER_SIGNIN_ROUTE)).into_response()
 }
 
 /// The owner routes for `domain`, as [`routes`] uses the brand's domain (D-3844, L-0157). When
 /// webauthn-rs refuses `domain`, passkey challenge and answer answer 503, while sign-out, step-up
 /// and password sign-in stay served.
-pub fn routes_for_domain(pool: PgPool, domain: &str) -> Router {
+pub fn routes_for_domain(pool: PgPool, domain: &str, vault: Option<Arc<Vault>>) -> Router {
+    served(pool, Arc::new(SystemClock), owner_auth(domain, vault))
+}
+
+/// The passkey relying party for `domain`, unavailable when webauthn-rs refuses it, and the vault
+/// of the authenticator secrets.
+pub(crate) fn owner_auth(domain: &str, vault: Option<Arc<Vault>>) -> OwnerAuth {
     let auth = match OwnerAuth::new(domain, &format!("https://{domain}")) {
         Ok(auth) => auth,
         Err(error) => {
@@ -518,7 +603,7 @@ pub fn routes_for_domain(pool: PgPool, domain: &str) -> Router {
             OwnerAuth::unavailable()
         }
     };
-    served(pool, Arc::new(SystemClock), auth)
+    auth.with_vault(vault)
 }
 
 /// L-0157: the 503 a passkey challenge or answer returns when the relying party is unavailable.

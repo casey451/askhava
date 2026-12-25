@@ -7,9 +7,9 @@
 //! it came from (`quote_page` or `web_chat`), never in `privacy.contact.email`: the pick-code email
 //! (`picks::api::ConversationEmail`), the release and every other contact read open only
 //! `privacy.contact`, so no code path can send a code to it (PICK-029, D-477). The address is
-//! sealed under `VAULT_KEY` with associated data naming the row ID (the vault's `stated_name`
-//! sealing, keyed by this table's own random row IDs, which are never a contact ID), so a
-//! ciphertext moved to another row or table fails to open (PRIV-002).
+//! sealed under `VAULT_KEY` with associated data naming this table, her contact and the row
+//! (`Vault::seal_address`, D-7662), so a ciphertext moved to another row or table, or a row pointed
+//! at another contact, fails to open (PRIV-002).
 //!
 //! [`store_update_address`] and [`store_web_chat_address`] share one store: each replaces any
 //! earlier address, whatever its source, taking its own source, a new row ID and a fresh confirm
@@ -30,7 +30,7 @@ use sqlx::{Acquire, PgConnection};
 
 use crate::business_contacts::bare_address;
 use crate::models::{Field, Purpose, Reader, VaultError, grant_for};
-use crate::vault::{Vault, count_read, db_err, ensure_bare, refuse};
+use crate::vault::{AddressTable, Vault, count_read, db_err, ensure_bare, refuse};
 
 /// The audit action of a stored update address (TXT-018).
 pub const UPDATE_EMAIL_STORED: &str = "update_email_stored";
@@ -47,8 +47,8 @@ pub struct UpdateAddress(SecretString);
 
 impl UpdateAddress {
     /// TXT-018, D-4727: `typed` as sign-up's address check reads it (`bare_address`: trimmed,
-    /// lower-cased, an `@`, no space, control character, `,`, `;`, `<` or `>`, at most
-    /// `MAX_ADDRESS_LEN` characters), and only with a name before one `@` and a dotted domain
+    /// lower-cased, one `@`, no space, control character, `,`, `;`, `<` or `>`, at most
+    /// `MAX_ADDRESS_LEN` octets), and only with a name before one `@` and a dotted domain
     /// with no empty part after it, so "pat@" is refused; `None` for anything else.
     #[must_use]
     pub fn parse(typed: &str) -> Option<Self> {
@@ -143,7 +143,7 @@ pub async fn replaces_update_address(
     .map_err(db_err)?;
     Ok(held.is_some_and(|h| {
         !vault
-            .open_stated(h.id, &h.email)
+            .open_address(AddressTable::Update, (h.id, contact), &h.email)
             .is_ok_and(|old| old.expose_secret() == address.0.expose_secret())
     }))
 }
@@ -207,7 +207,11 @@ async fn store(
         .fetch_one(&mut *tx)
         .await
         .map_err(db_err)?;
-    let sealed = vault.seal_stated(row, address.0.expose_secret())?;
+    let sealed = vault.seal_address(
+        AddressTable::Update,
+        (row, contact),
+        address.0.expose_secret(),
+    )?;
     let stored = sqlx::query!(
         "INSERT INTO privacy.update_email (id, contact_id, email, source, confirm_salt, stored_at) \
          SELECT $1, c.id, $3, $6, $4, $5 FROM privacy.contact c WHERE c.id = $2 \
@@ -358,7 +362,7 @@ pub async fn read_update_address(
         return Ok(None);
     };
     let status = status_of(r.id, &r.confirm_salt, r.confirmed, r.bounced)?;
-    let address = vault.open_stated(status.row, &r.email)?;
+    let address = vault.open_address(AddressTable::Update, (status.row, contact), &r.email)?;
     record(&mut tx, (Actor::System, grant.action), status.row).await?;
     count_read(&mut tx, grant.action).await?;
     tx.commit().await.map_err(db_err)?;

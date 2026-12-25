@@ -381,3 +381,56 @@ async fn td_pick_09_license_at_the_pick_and_at_confirm(pool: PgPool) {
     );
     assert_eq!(expired.await, Ok(Err(Refusal::Expired)));
 }
+
+/// L-3113 (PICK-020, D-056): a stored Active check counts while it is under 24 hours old. At exactly
+/// 24 hours it does not, at the pick with the lookup down or at Confirm; a microsecond earlier it
+/// does, at both.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3113_a_check_exactly_24_hours_old_is_no_longer_fresh(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    let who = (Uuid::from_u128(0xb067), NUMBER);
+    let fake = |answer| Fake {
+        answer,
+        calls: AtomicUsize::new(0),
+    };
+    let checked = check_at_pick(&mut db, &fake(Some(ACTIVE)), who, az(9, 10, 0)).await;
+    assert_eq!(checked, Ok(LicenseAtPick::Eligible));
+    // A lookup is stored at the later of the caller's clock and the database's (D-7021), which is past
+    // this fixed day: put it back on the fixed clock.
+    sqlx::query("UPDATE licensing.license_check SET checked_at = $1")
+        .bind(az(9, 10, 0).to_sqlx())
+        .execute(&mut *db)
+        .await
+        .expect("on the fixed clock");
+    let edge = az(10, 10, 0);
+    let before = edge - jiff::SignedDuration::from_micros(1);
+    for (now, pick, confirm) in [
+        (before, LicenseAtPick::Eligible, Ok(())),
+        (edge, LicenseAtPick::Waits, Err(Refusal::License)),
+    ] {
+        let at_pick = check_at_pick(&mut db, &fake(None), who, now).await;
+        assert_eq!(at_pick, Ok(pick), "{now}");
+        let active = facts(AccountStatus::Active);
+        let at_confirm = check_at_confirm(&mut db, who, active, (now, az(30, 12, 0))).await;
+        assert_eq!(at_confirm, Ok(confirm), "{now}");
+    }
+}
+
+/// L-3152 (PICK-019, D-491): a lapse stopped because the job could not be moved is not stored as a
+/// database fault, and nothing of it is kept.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3152_a_failed_lapse_names_its_step(pool: PgPool) {
+    let (_, pick) = picked(&pool, Uuid::from_u128(0xb068), az(9, 10, 0)).await;
+    let mut db = pool.acquire().await.expect("conn");
+    let due = notice_sent(&mut db, pick, az(9, 10, 0), ConfirmSettings::default()).await;
+    assert!(matches!(due, Ok(Some(_))), "{due:?}");
+    let ends = tasks(&pool, CONFIRM_ENDS_KIND).await;
+    sqlx::query("ALTER TABLE jobs.status_history RENAME TO status_history_away")
+        .execute(&pool)
+        .await
+        .expect("moves fail");
+    let ran = run_confirm_ends(pool.clone(), claimed(ends[0].0.clone())).await;
+    let said = ran.expect_err("the move failed").0;
+    assert_eq!(said, "the pick's lapse could not read or move the job");
+    assert_eq!(pick_status(&pool, pick).await, "awaiting_confirm");
+}

@@ -8,14 +8,16 @@
 //! [`ReplayItem`] for Casey. This module moves no money (FEE-032): an unmatched charge's refund
 //! is the nightly reconcile's own refund of a charge `payments` has no record of (D-3889).
 //!
-//! Texts: `messaging::api::replay_window` gives the sending numbers and the span of the
-//! outbox rows not yet sent; each number's sent log is listed from the span's start through the
-//! run time ([`SmsSentLog::list_sent`], never by a stored key, D-2764) and handed to
-//! `messaging::api::replay_match`, which answers row IDs only. A matched row is marked sent with
-//! the listed SID (`mark_replayed_sent`), never resent; an ambiguous one is recorded for Casey and
-//! never resent; an unmatched one is left to the ordinary sender. No number is logged or stored
-//! here. A vendor that cannot be reached is waited for and retried ([`Retry`]); reads only, so a
-//! retry repeats nothing outside. The run and its items are written in one transaction at the end.
+//! Texts: `messaging::api::replay_window` gives the span of the outbox rows not yet sent; the
+//! account's sent log, whatever number sent, is listed from the span's start through the run time
+//! ([`SmsSentLog::list_sent`], never by a stored key, D-2764) and handed to
+//! `messaging::api::replay_match`, which answers row IDs only. With no sending number set nothing is
+//! listed and every row is ambiguous (Hermes L-2251). A matched row is marked sent with
+//! the listed SID (`mark_replayed_sent`), never resent; an ambiguous one is recorded for Casey, but
+//! nothing holds it: a `queued` one goes out once the pause on texting ends, until T949 adds the
+//! hold; an unmatched one is left to the ordinary sender. No number is logged or stored here. A
+//! vendor that cannot be reached is waited for and retried ([`Retry`]); reads only, so a retry
+//! repeats nothing outside. The run and its items are written in one transaction at the end.
 
 use std::future::Future;
 use std::time::Duration;
@@ -100,7 +102,8 @@ pub struct ReplaySources<'a, S, C> {
 /// Why a replayed text or charge is listed for Casey (`recovery.replay_item.kind`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ItemKind {
-    /// More than one listed text could be this outbox row's, or its recipient cannot be read.
+    /// More than one listed text could be this outbox row's, one from a number not set today could
+    /// be, no sending number is set, or its recipient cannot be read.
     TextAmbiguous,
     /// `messaging` refused to mark the matched outbox row sent.
     TextRefused,
@@ -254,13 +257,12 @@ async fn replay_texts<S: SmsSentLog + Sync, C>(
         return Ok(());
     };
     let mut sent = Vec::new();
-    for number in &window.numbers {
-        let listing = retried(from.retry, || {
-            from.sms.list_sent(number, (window.earliest, at))
-        });
-        sent.extend(listing.await?.into_iter().filter_map(text));
+    if !window.numbers.is_empty() {
+        let span = (window.earliest, at);
+        sent = retried(from.retry, || from.sms.list_sent(None, span)).await?;
     }
-    let (times, listed): (Vec<Timestamp>, Vec<ListedText>) = sent.into_iter().unzip();
+    let (times, listed): (Vec<Timestamp>, Vec<ListedText>) =
+        sent.into_iter().filter_map(text).unzip();
     let keys = (from.vault, from.lines);
     for (row, found) in replay_match(conn, keys, &listed).await.map_err(db)? {
         match found {

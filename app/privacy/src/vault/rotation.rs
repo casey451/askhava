@@ -12,7 +12,7 @@ use crate::models::{ContactDetails, Field, IndexPurpose, Purpose, VaultError};
 
 use super::index::index_phone;
 use super::reads::{audit_read, count_read, open_row, own_grant};
-use super::{STATED_TABLE, Vault, db_err};
+use super::{AddressTable, STATED_TABLE, Vault, db_err};
 
 /// Re-seals up to `limit` contacts still under an older `VAULT_KEY` version, or with a phone whose
 /// `homeowner-phone` digests miss a configured `VAULT_INDEX_KEY` version or include a dropped one,
@@ -22,6 +22,8 @@ use super::{STATED_TABLE, Vault, db_err};
 /// versions stay readable throughout (PRIV-024). Each move is its own transaction and audits its
 /// plaintext read as `privacy`'s rotation (PRIV-003). Stated names (D-1752), then her conversation
 /// and update addresses (L-1355, D-7422), under an older version follow, up to `limit` more each.
+/// A contact deleted since it was listed (a typed number nobody proved, PRIV-032, D-7676) is passed
+/// over, with nothing read or audited, and the next listed; any other failure stops the batch.
 ///
 /// PRIV-024's order for an index key: add the new version, run this until 0 (every phone contact
 /// then holds one digest per configured version), and only then drop the old one, which a later
@@ -35,7 +37,41 @@ pub async fn rotate_batch(
     vault: &Vault,
     limit: i64,
 ) -> Result<u64, VaultError> {
-    let ids = sqlx::query_scalar!(
+    let mut moved = 0;
+    loop {
+        let remaining = limit - moved;
+        let ids = contacts_to_rotate(db, vault, remaining).await?;
+        let full = i64::try_from(ids.len()) == Ok(remaining);
+        for id in ids {
+            let mut tx = db.begin().await.map_err(db_err)?;
+            let details = match open_row(&mut tx, vault, id, &Field::ALL, true).await {
+                Err(VaultError::NotFound) => continue,
+                opened => opened?,
+            };
+            let reader = (own_grant(Purpose::Rotation), Actor::System);
+            audit_read(&mut tx, reader, id, &Field::ALL).await?;
+            reseal(&mut tx, vault, details).await?;
+            tx.commit().await.map_err(db_err)?;
+            moved += 1;
+        }
+        // A full selection may hide more work if a delete won a race (PRIV-032).
+        if !full || moved == limit {
+            break;
+        }
+    }
+    let contacts = u64::try_from(moved).map_err(|_| VaultError::Database)?;
+    let stated = rotate_stated(db, vault, limit).await?;
+    let emails = rotate_emails(db, vault, limit).await?;
+    Ok(contacts + stated + emails)
+}
+
+/// Up to `limit` contacts with a value or a phone digest to move, in ID order (PRIV-024).
+async fn contacts_to_rotate(
+    db: &mut PgConnection,
+    vault: &Vault,
+    limit: i64,
+) -> Result<Vec<Uuid>, VaultError> {
+    sqlx::query_scalar!(
         "SELECT c.id FROM privacy.contact c WHERE c.oldest_key_version < $1 \
          OR (c.phone IS NOT NULL AND ( \
            EXISTS (SELECT 1 FROM privacy.contact_index i WHERE i.contact_id = c.id \
@@ -49,25 +85,9 @@ pub async fn rotate_batch(
         limit,
         IndexPurpose::HomeownerPhone.label(),
     )
-    .fetch_all(&mut *db)
+    .fetch_all(db)
     .await
-    .map_err(db_err)?;
-    for id in &ids {
-        let mut tx = db.begin().await.map_err(db_err)?;
-        let details = open_row(&mut tx, vault, *id, &Field::ALL, true).await?;
-        audit_read(
-            &mut tx,
-            (own_grant(Purpose::Rotation), Actor::System),
-            *id,
-            &Field::ALL,
-        )
-        .await?;
-        reseal(&mut tx, vault, details).await?;
-        tx.commit().await.map_err(db_err)?;
-    }
-    let stated = rotate_stated(db, vault, limit).await?;
-    let emails = rotate_emails(db, vault, limit).await?;
-    Ok(ids.len() as u64 + stated + emails)
+    .map_err(db_err)
 }
 
 /// Re-seals up to `limit` stated names still under an older `VAULT_KEY` or `VAULT_INDEX_KEY`
@@ -165,29 +185,12 @@ async fn audit_rotation_of(
     count_read(db, entry.action).await
 }
 
-/// A typed-address table whose `email` is sealed like a stated name, keyed by its own row ID
-/// (`privacy.conversation_email`, `privacy.update_email`; D-5972, D-5340).
-#[derive(Debug, Clone, Copy)]
-enum EmailTable {
-    Conversation,
-    Update,
-}
-
-impl EmailTable {
-    const ALL: [Self; 2] = [Self::Conversation, Self::Update];
-
-    const fn name(self) -> &'static str {
-        match self {
-            Self::Conversation => "privacy.conversation_email",
-            Self::Update => "privacy.update_email",
-        }
-    }
-}
-
 /// PRIV-024 (L-1355, D-7422): re-seals up to `limit` rows of each typed-address table still under
-/// an older `VAULT_KEY` version, each in its own transaction, in place: the row keeps its ID (the
-/// seal's associated data) and every other column, and the read is audited and counted as
-/// `privacy`'s rotation (PRIV-003). Returns how many it moved.
+/// an older `VAULT_KEY` version, each in its own transaction, in place: the row keeps its ID and
+/// contact (the seal's associated data) and every other column, and the read is audited and counted as
+/// `privacy`'s rotation (PRIV-003). Oldest version first, the order of each table's
+/// `*_key_version_idx`, so a batch never walks over rows already moved (L-3311). Returns how many it
+/// moved.
 async fn rotate_emails(
     db: &mut PgConnection,
     vault: &Vault,
@@ -195,25 +198,28 @@ async fn rotate_emails(
 ) -> Result<u64, VaultError> {
     let seal = i32::from(vault.seal_version());
     let mut moved = 0;
-    for table in EmailTable::ALL {
+    for table in AddressTable::ALL {
         let ids = match table {
-            EmailTable::Conversation => {
+            AddressTable::Conversation => {
                 sqlx::query_scalar!(
                     "SELECT id FROM privacy.conversation_email WHERE key_version < $1 \
-                 ORDER BY id LIMIT $2",
+                 ORDER BY key_version, id LIMIT $2",
                     seal,
                     limit,
                 )
                 .fetch_all(&mut *db)
                 .await
             }
-            EmailTable::Update => sqlx::query_scalar!(
-                "SELECT id FROM privacy.update_email WHERE key_version < $1 ORDER BY id LIMIT $2",
-                seal,
-                limit,
-            )
-            .fetch_all(&mut *db)
-            .await,
+            AddressTable::Update => {
+                sqlx::query_scalar!(
+                    "SELECT id FROM privacy.update_email WHERE key_version < $1 \
+                 ORDER BY key_version, id LIMIT $2",
+                    seal,
+                    limit,
+                )
+                .fetch_all(&mut *db)
+                .await
+            }
         }
         .map_err(db_err)?;
         for id in ids {
@@ -228,19 +234,19 @@ async fn rotate_emails(
 async fn reseal_email(
     db: &mut PgConnection,
     vault: &Vault,
-    table: EmailTable,
+    table: AddressTable,
     id: Uuid,
 ) -> Result<bool, VaultError> {
     let mut tx = db.begin().await.map_err(db_err)?;
     let seal = i32::from(vault.seal_version());
-    let Some(sealed) = locked_email(&mut tx, table, id, seal).await? else {
+    let Some((contact, sealed)) = locked_email(&mut tx, table, id, seal).await? else {
         return Ok(false);
     };
-    let address = vault.open_stated(id, &sealed)?;
+    let address = vault.open_address(table, (id, contact), &sealed)?;
     audit_rotation_of(&mut tx, (table.name(), "email"), id).await?;
-    let again = vault.seal_stated(id, address.expose_secret())?;
+    let again = vault.seal_address(table, (id, contact), address.expose_secret())?;
     match table {
-        EmailTable::Conversation => {
+        AddressTable::Conversation => {
             sqlx::query!(
                 "UPDATE privacy.conversation_email SET email = $2 WHERE id = $1",
                 id,
@@ -249,7 +255,7 @@ async fn reseal_email(
             .execute(&mut *tx)
             .await
         }
-        EmailTable::Update => {
+        AddressTable::Update => {
             sqlx::query!(
                 "UPDATE privacy.update_email SET email = $2 WHERE id = $1",
                 id,
@@ -264,32 +270,34 @@ async fn reseal_email(
     Ok(true)
 }
 
-/// The sealed `email` of row `id` of `table`, locked `FOR UPDATE`, while it is under a version
+/// The contact and sealed `email` of row `id` of `table`, locked `FOR UPDATE`, while it is under a version
 /// below `seal`; `None` otherwise.
 async fn locked_email(
     tx: &mut PgConnection,
-    table: EmailTable,
+    table: AddressTable,
     id: Uuid,
     seal: i32,
-) -> Result<Option<Vec<u8>>, VaultError> {
+) -> Result<Option<(Uuid, Vec<u8>)>, VaultError> {
     match table {
-        EmailTable::Conversation => {
-            sqlx::query_scalar!(
-                "SELECT email FROM privacy.conversation_email WHERE id = $1 AND key_version < $2 \
+        AddressTable::Conversation => {
+            sqlx::query!(
+                "SELECT contact_id, email FROM privacy.conversation_email WHERE id = $1 AND key_version < $2 \
              FOR UPDATE",
                 id,
                 seal,
             )
             .fetch_optional(tx)
             .await
+            .map(|r| r.map(|r| (r.contact_id, r.email)))
         }
-        EmailTable::Update => sqlx::query_scalar!(
-            "SELECT email FROM privacy.update_email WHERE id = $1 AND key_version < $2 FOR UPDATE",
+        AddressTable::Update => sqlx::query!(
+            "SELECT contact_id, email FROM privacy.update_email WHERE id = $1 AND key_version < $2 FOR UPDATE",
             id,
             seal,
         )
         .fetch_optional(tx)
-        .await,
+        .await
+        .map(|r| r.map(|r| (r.contact_id, r.email))),
     }
     .map_err(db_err)
 }

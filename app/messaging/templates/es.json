@@ -67,9 +67,24 @@
   "emergency_911": {
     "audience": "homeowner",
     "draft": true,
+    "safety_desk": true,
     "segments": 4,
     "text": "{brand_short}: {brand} no es un servicio de emergencia. Si huele a gas, ve humo o fuego, suena una alarma de monóxido de carbono (CO) o hay un cable de luz caído, saque a todos y llame al 911 desde afuera. Responda SEGURO cuando esté a salvo.",
     "spanish_stays_on": true
+  },
+  "safe_again": {
+    "audience": "homeowner",
+    "draft": true,
+    "safety_desk": true,
+    "segments": 2,
+    "text": "{brand_short}: No podemos enviar ayuda. Si alguien está en peligro, llame al 911. Su solicitud espera hasta que responda SEGURO."
+  },
+  "safe_reminder": {
+    "audience": "homeowner",
+    "draft": true,
+    "safety_desk": true,
+    "segments": 2,
+    "text": "{brand_short}: Su solicitud está en espera. Responda SEGURO cuando todos estén a salvo."
   },
   "spanish_not_yet": {
     "audience": "homeowner",
@@ -300,6 +315,12 @@
     "draft": true,
     "segments": 3,
     "text": "{brand_short}: Ya tiene {quoted} cotizaciones de la solicitud {job}. {quoted} de {count} negocios han cotizado hasta ahora. Véalas aquí: {link} ¿No puede abrir enlaces? Responda LISTA."
+  },
+  "quote_update_one": {
+    "audience": "homeowner",
+    "draft": true,
+    "segments": 3,
+    "text": "{brand_short}: Ya tiene 1 cotización de la solicitud {job}. 1 de {count} negocios ha cotizado hasta ahora. Véala aquí: {link} ¿No puede abrir enlaces? Responda LISTA."
   },
   "quote_list": {
     "audience": "homeowner",
@@ -611,7 +632,7 @@
     "audience": "business",
     "draft": true,
     "segments": 3,
-    "text": "{brand_short}: El propietario canceló el trabajo {job}, así que el número de llamadas de ese trabajo ya no funciona. Esto no cuenta en su contra. No tiene que hacer nada."
+    "text": "{brand_short}: El propietario canceló el trabajo {job}, así que el número de teléfono de ese trabajo ya no funciona. Esto no cuenta en su contra. No tiene que hacer nada."
   },
   "link_this_phone": {
     "audience": "business",

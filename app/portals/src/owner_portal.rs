@@ -91,6 +91,10 @@ use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
 
 use crate::owner_auth::{OwnerAction, OwnerAuthError, OwnerPrincipal, require_owner_step_up};
+use crate::owner_factors::{
+    OWNER_FACTOR_ADDED, OWNER_FACTOR_RECOVERED, OWNER_FACTOR_REMOVED, only_one_factor,
+};
+use crate::owner_recovery::method_waiting;
 use crate::owner_step_up_page::OWNER_STEP_UP_ROUTE;
 
 /// The owner home page (`GET`).
@@ -443,6 +447,8 @@ struct HomeView<'a> {
     rates: Vec<RateRow>,
     reviews: Vec<ReviewRow>,
     keep_years: i16,
+    one_factor: bool,
+    method_waiting: bool,
 }
 
 #[derive(Template)]
@@ -565,6 +571,11 @@ fn alert_name(kind: String) -> String {
         CHAIN_ALERT => {
             "The off-site copy of the audit log has a missing or changed entry".to_owned()
         }
+        OWNER_FACTOR_ADDED => "A sign-in method was added to your account".to_owned(),
+        OWNER_FACTOR_RECOVERED => {
+            "A sign-in method was added to your account with recovery codes".to_owned()
+        }
+        OWNER_FACTOR_REMOVED => "A sign-in method was removed from your account".to_owned(),
         _ => kind,
     }
 }
@@ -680,6 +691,8 @@ pub async fn owner_home_page(
         rates: rates(conn, now).await?,
         reviews: review_rows(conn, review_days).await?,
         keep_years: CONSENT_KEEP_YEARS,
+        one_factor: only_one_factor(conn, now).await.map_err(store)?,
+        method_waiting: method_waiting(conn, now).await.map_err(store)?,
     }
     .render()
     .map_err(store)
@@ -869,12 +882,12 @@ pub async fn owner_refund(
     Ok(outcome)
 }
 
-/// SEC-006, FEE-026 (L-0472): the refund went through but its owner audit row was not written.
-/// The refund's own record (`payments.refund`, trigger `owner`) stands, so the press still answers
-/// its outcome; one High [`OWNER_REFUND_AUDIT_ALERT`] about the pick, in its own write, tells Casey
+/// SEC-006, FEE-026 (L-0472): the refund press was answered (refunded, blocked, failed or nothing
+/// left to refund, L-3227) but its owner audit row was not written. What `payments` recorded
+/// stands, so the press still answers its outcome; one High [`OWNER_REFUND_AUDIT_ALERT`] about the pick, in its own write, tells Casey
 /// the row is missing (a later press writes it, `audit_once`). A failed alert is logged.
 async fn refund_audit_lost(pool: &PgPool, pick: Uuid) {
-    tracing::warn!("owner refund done; its audit row was not written");
+    tracing::warn!("owner refund press answered; its audit row was not written");
     let raised = async {
         let mut conn = pool.acquire().await.ok()?;
         let subject = ("picks.pick", pick);

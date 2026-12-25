@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"n!\" FROM unnest($3::uuid[]) AS b (id) WHERE EXISTS (SELECT 1 FROM messaging.email_outbox o WHERE o.template_id = $1 AND o.subject_ids @> ARRAY[$2, b.id]::uuid[] AND o.status = 'sent' AND NOT EXISTS (SELECT 1 FROM messaging.email_event e WHERE e.provider_id = o.provider_id AND e.kind = 'email.bounced')) OR EXISTS (SELECT 1 FROM messaging.outbox t WHERE t.template_id = $1 AND t.subject_ids @> ARRAY[$2, b.id]::uuid[] AND t.status = 'sent')",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "8e1d168cc0eee7f41eefe1cadc41e2e63187e9292c93ec7b94f5c7995abc39a1"
+}

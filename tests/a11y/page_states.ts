@@ -603,6 +603,16 @@ const OWNER_AI_STATES: readonly PageState[] = [
   ["owner ai switch, nothing recorded", "Still needed before it can go on", "Nothing was changed", OWNER_SESSION_SQL],
 ].map(([name = "", shows = "", hides = "", sql = ""]) => ({ route: OWNER_AI_ROUTE, name, shows, hides, sql, statusRegions: ["ai-status"] }));
 
+const OWNER_SECURITY_ROUTE = "/owner/security";
+
+/**
+ * The owner's sign-in methods (SEC-007, A11Y-030; D-7675), with no owner stored: owner_session.ts
+ * makes the one owner. tests/e2e/owner_security.spec.ts scans the page's other states.
+ */
+const OWNER_SECURITY_STATES: readonly PageState[] = [
+  ["owner sign-in methods, too few", "You have only one sign-in method.", "Nothing was changed", OWNER_SESSION_SQL],
+].map(([name = "", shows = "", hides = "", sql = ""]) => ({ route: OWNER_SECURITY_ROUTE, name, shows, hides, sql, statusRegions: ["security-status"] }));
+
 const OWNER_PROBLEM_REPORTS_ROUTE = "/owner/problem-reports";
 
 /** The owner's PROBLEM reports (T712; JOB-016, D-4423): one fake report with its kind form. */
@@ -1049,6 +1059,7 @@ export const PAGE_ENTRIES: readonly PageEntry[] = [
   { route: ADDRESS_CHANGE_ROUTE, seed: portalSeed(false), states: ADDRESS_CHANGE_STATES },
   { route: PHONES_ROUTE, seed: portalSeed(false), states: PHONES_STATES },
   { route: OWNER_AI_ROUTE, seed: portalSeed(false), states: OWNER_AI_STATES },
+  { route: OWNER_SECURITY_ROUTE, seed: portalSeed(false), states: OWNER_SECURITY_STATES },
   { route: TEAM_ROUTE, seed: portalSeed(false), states: TEAM_STATES },
   { route: GET_HELP_ROUTE, seed: portalSeed(false), states: GET_HELP_STATES },
   { route: DATA_LINK_ROUTE, seed: dataLinkSeed, states: DATA_LINK_STATES },

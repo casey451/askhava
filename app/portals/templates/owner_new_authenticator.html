@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{#- A new authenticator's key, shown once (SEC-007, SEC-043, A11Y-030; L-0437): it counts as a
+    sign-in method only after a code from it. The page is no-store and the key is in no URL. -#}
+{% block title %}Add an authenticator app{% endblock %}
+{% block main %}<h1>Add an authenticator app</h1>
+<p>Type this key into your authenticator app, then enter the 6-digit code it shows. The key is shown only once, and you have 5 minutes.</p>
+<p id="new-key">{{ key }}</p>
+<p>If your app asks, choose: time-based, 6 digits, 30 seconds.</p>
+<form method="post" action="{{ crate::owner_factors::OWNER_CONFIRM_TOTP_ROUTE }}" novalidate>
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="challenge" value="{{ challenge }}">
+<p><label for="code">6-digit code</label></p>
+<p><input type="text" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" spellcheck="false"></p>
+{% if recovery %}<p><label for="recovery-code">A second recovery code</label></p>
+<p><input type="text" id="recovery-code" name="recovery_code" autocomplete="off" spellcheck="false"></p>
+{% endif %}<p><button type="submit" id="confirm-authenticator">Confirm</button></p>
+</form>
+<p><a href="{{ crate::owner_factors::OWNER_SECURITY_ROUTE }}">Cancel</a></p>
+{% endblock %}

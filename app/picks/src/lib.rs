@@ -46,6 +46,7 @@ mod confirm_refused;
 mod confirm_reminders;
 mod connect;
 mod contact_choice;
+mod contact_records;
 mod digest_counts;
 mod dispute_steps;
 mod email_code;

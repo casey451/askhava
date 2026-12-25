@@ -146,6 +146,16 @@ async fn texted_request(db: &mut PgConnection) -> Uuid {
 struct ChatVerify;
 
 impl CodeStep for ChatVerify {
+    /// This fake counts no send.
+    async fn admit_send(
+        &self,
+        _: &mut sqlx::PgConnection,
+        _: Option<sqlx::types::Uuid>,
+        _: jiff::Timestamp,
+    ) -> Result<bool, laftly_intake::api::ChatError> {
+        Ok(true)
+    }
+
     async fn send(&self, _: &SecretString, _: &str) -> Result<(), ChatError> {
         Ok(())
     }

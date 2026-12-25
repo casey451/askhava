@@ -14,13 +14,15 @@ use jiff::Timestamp;
 use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
 use laftly_core::api::brand;
 use secrecy::{ExposeSecret, SecretString};
-use sqlx::PgConnection;
+use sqlx::pool::PoolConnection;
 use sqlx::types::Uuid;
+use sqlx::{PgConnection, PgPool, Postgres};
 
 use crate::api::{
     DailyLimit, EmailError, EmailSent, EmailTo, Language, MailboxKind, PostalAddress,
-    queue_account_email, render, send_email,
+    queue_account_email, render,
 };
+use crate::email::{EmailConnection, send_email_on};
 
 /// The mailbox code email's template ID (en, draft es; D-491).
 pub const MAILBOX_CODE_TEMPLATE: &str = "business_mailbox_code";
@@ -75,6 +77,34 @@ impl<E: EmailAdapter + Send + Sync> MailboxCodeSender<E> {
         code: &SecretString,
         now: Timestamp,
     ) -> Result<Uuid, EmailError> {
+        self.send_on(EmailConnection::Borrowed(db), (mailbox, address), code, now)
+            .await
+    }
+
+    /// As [`Self::send`], returning the checkout `db` to `pool` before the provider is called and
+    /// taking another only to record its answer (L-3442).
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::send`].
+    pub async fn send_pooled(
+        &self,
+        (pool, db): (&PgPool, PoolConnection<Postgres>),
+        to: (Uuid, &SecretString),
+        code: &SecretString,
+        now: Timestamp,
+    ) -> Result<Uuid, EmailError> {
+        self.send_on(EmailConnection::Pooled(pool, db), to, code, now)
+            .await
+    }
+
+    async fn send_on(
+        &self,
+        mut connection: EmailConnection<'_>,
+        (mailbox, address): (Uuid, &SecretString),
+        code: &SecretString,
+        now: Timestamp,
+    ) -> Result<Uuid, EmailError> {
         let values = [("number", CODE_MARK)];
         let text = render(MAILBOX_CODE_TEMPLATE, Language::En, false, &values)
             .map_err(|_| EmailError::Template)?;
@@ -86,14 +116,16 @@ impl<E: EmailAdapter + Send + Sync> MailboxCodeSender<E> {
             &[send_id(&self.secret, code, now)][..],
         );
         let lines = [text.body];
+        let keys = (&self.secret, postal);
         let (row, _) =
-            queue_account_email(db, (&self.secret, postal), ids, (&subject, &lines), now).await?;
+            queue_account_email(connection.db(), keys, ids, (&subject, &lines), now).await?;
         let provider = WithCode {
             inner: &self.provider,
             code,
         };
         let to = EmailTo::Business(address.expose_secret());
-        match send_email(db, (&self.secret, &provider, self.limit), row, to, now).await? {
+        let keys = (&self.secret, &provider, self.limit);
+        match send_email_on(connection, keys, row, to, now).await? {
             EmailSent::Sent(_) | EmailSent::AlreadySent => Ok(row),
             EmailSent::Waiting(_) => Err(EmailError::Provider),
         }

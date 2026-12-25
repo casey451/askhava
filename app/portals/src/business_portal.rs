@@ -42,12 +42,12 @@ use laftly_core::api::brand;
 use laftly_payments::api::{
     BusinessId, DISPUTE_FEE_CENTS, EntryKind, SavedCard, Statement, save_card, set_fee_limit,
 };
-use sqlx::PgConnection;
 use sqlx::types::Uuid;
+use sqlx::{PgConnection, PgPool};
 
 use crate::business_auth::{BusinessPrincipal, CodeTo, Need};
 use crate::confirm_pay::money;
-use crate::security::{SecurityEvent, SecurityEventKind, record_security_event};
+use crate::security::{SecurityEvent, SecurityEventKind, current_request_id, store_security_event};
 
 /// The portal home's path.
 pub const BUSINESS_HOME_ROUTE: &str = "/b";
@@ -107,7 +107,10 @@ pub enum StepUpError {
 
 /// SEC-038, SEC-048, D-480, D-5314: `Ok` only when `principal` passed a Verify code in its own
 /// session no more than 5 minutes before `now`; else one `authz_denied` event for `route` with
-/// the member as actor, and one log line naming `change` (no value).
+/// the member as actor and the ID of the request being answered, and one log line naming `change`
+/// (no value). When only that event's burst alert can't be raised, the event is stored and the
+/// answer is still [`StepUpError::NeedsCode`], so the person gets the code step, never an error
+/// page (D-7661).
 ///
 /// The refusal's event is written on `db`, so call this on a connection whose work is kept, never
 /// inside a transaction the caller rolls back when this refuses: the rollback would drop the
@@ -133,10 +136,10 @@ pub async fn require_step_up(
     let event = SecurityEvent {
         kind: SecurityEventKind::AuthzDenied,
         route,
-        request_id: None,
+        request_id: current_request_id(),
         actor_ref: Some(principal.member),
     };
-    record_security_event(db, &event, now)
+    store_security_event(db, &event, now)
         .await
         .map_err(|_| StepUpError::Database)?;
     Err(StepUpError::NeedsCode)
@@ -342,12 +345,13 @@ pub enum LinksChangeError {
 
 /// BIZ-052, SEC-041, D-439, D-492: checks `(google, yelp)` with `businesses::api::check_links`
 /// (each optional, only on its own site's domain, and it must open through `opener`) and stores
-/// them for `principal`'s business, owner only; a refused link stores nothing.
+/// them for `principal`'s business, owner only; a refused link stores nothing. It takes the pool, so
+/// no connection is held while the two outside pages are opened (L-0284, D-7660).
 ///
 /// # Errors
 /// [`LinksChangeError`].
 pub async fn save_home_links(
-    db: &mut PgConnection,
+    pool: &PgPool,
     opener: &impl LinkOpener,
     principal: &BusinessPrincipal,
     (google, yelp): (Option<&str>, Option<&str>),
@@ -356,7 +360,8 @@ pub async fn save_home_links(
         return Err(LinksChangeError::Role);
     }
     let links = (check_links(opener, google, yelp).await).map_err(LinksChangeError::Refused)?;
-    save_review_links(db, principal.business, &links)
+    let mut db = (pool.acquire().await).map_err(|_| LinksChangeError::Database)?;
+    save_review_links(&mut db, principal.business, &links)
         .await
         .map_err(|_| LinksChangeError::Database)?;
     Ok(links)
@@ -1087,7 +1092,7 @@ mod tests {
         )));
         assert!(bad.contains(&format!("<p id=\"{field}-error\">Error: Write a reply")));
         assert!(bad.contains(&format!("hint-{} {field}-error\" aria-invalid", c.id)));
-        assert!(bad.contains(&format!(">{long}</textarea>")));
+        assert!(bad.contains(&format!(">\n{long}</textarea>")));
         assert!(bad.contains(&format!("action=\"/b/complaints/{}/reply\"", c.id)));
         let lost = Some(refused(ComplaintError::Database, "We came."));
         let again = complaints_page(std::slice::from_ref(&c), (open_at, lost), "t");

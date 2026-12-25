@@ -29,16 +29,16 @@ use laftly_intake::api::rules::{
 use laftly_intake::api::{
     CHOICE_TEMPLATE, COUNT_MANY_TEMPLATE, EMERGENCY_RELEASED_KIND, HOW_SOON_TEMPLATE, Handled,
     NEEDED_BY_TEMPLATE, NIGHT_MANY_TEMPLATE, NIGHT_NONE_TEMPLATE, PHOTO_ASK_TEMPLATE, RawReply,
-    Reply, SPANISH_NOT_YET_TEMPLATE, TRADE_QUESTION_TEMPLATE, TextIn, ZIP_QUESTION_TEMPLATE,
-    receive_raw_reply,
+    Reply, SAFE_AGAIN_TEMPLATE, SPANISH_NOT_YET_TEMPLATE, TRADE_QUESTION_TEMPLATE, TextIn,
+    ZIP_QUESTION_TEMPLATE, receive_raw_reply,
 };
-use laftly_integration::set_app_role;
+use laftly_integration::{executed, one_connection, set_app_role};
 use laftly_licensing::api::import_city_list;
 use laftly_ops::api::Actor;
 use laftly_privacy::api::Vault;
 use secrecy::SecretString;
-use sqlx::PgConnection;
 use sqlx::types::Uuid;
+use sqlx::{PgConnection, PgPool};
 
 type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;
 
@@ -289,7 +289,11 @@ async fn td_int_46_a_gas_smell_answer_holds_the_order_until_safe(mut db: Db) {
     let audit = "SELECT count(*) FROM ops.audit_log WHERE action = 'intake.emergency_matched' \
                  AND subject_id = $1";
     assert_eq!(count(&mut db, audit, id).await, 1);
-    assert!(sent(&mut db, 0x0555_0402, "2", 6).await.is_empty(), "held");
+    // INT-025, D-7635: held, and asked again for SAFE.
+    assert_eq!(
+        sent(&mut db, 0x0555_0402, "2", 6).await,
+        [SAFE_AGAIN_TEMPLATE]
+    );
     assert_eq!(sent(&mut db, 0x0555_0402, "SAFE", 7).await, [Q]);
     assert_eq!(count(&mut db, hold, id).await, 0);
     let stored = ["bank.system_type=1", "bank.symptom=5", "bank.smell_kind=1"];
@@ -371,7 +375,11 @@ async fn td_int_46_on_the_911_path_no_choice_until_safe(mut db: Db) {
         sent(&mut db, 0x0555_0406, "now I see smoke", 4).await,
         [SAFETY_TEMPLATE]
     );
-    assert!(sent(&mut db, 0x0555_0406, "emergency", 5).await.is_empty());
+    // INT-025, D-7635: held, and asked again for SAFE.
+    assert_eq!(
+        sent(&mut db, 0x0555_0406, "emergency", 5).await,
+        [SAFE_AGAIN_TEMPLATE]
+    );
     assert!(answers(&mut db, id, "emergency_choice").await.is_empty());
     assert_eq!(
         sent(&mut db, 0x0555_0406, "SAFE", 6).await,
@@ -460,4 +468,21 @@ async fn td_int_46_the_spanish_line_follows_the_first_reply(mut db: Db) {
     assert_eq!(first, line);
     let again = sent(&mut db, 0x0555_0410, "Hola, ¿sigue ahí?", 1).await;
     assert!(!again.contains(&SPANISH_NOT_YET_TEMPLATE), "{again:?}");
+}
+
+/// INT-043 (L-1796, D-7666): the turn that answers "How soon?" and asks the first trade question
+/// reads the open step twice, before the answer and after it.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn an_answered_step_reads_the_next_one_once(pool: PgPool) {
+    let one = one_connection(&pool).await;
+    let mut db = one.acquire().await.expect("conn");
+    setup(&mut db, false).await;
+    asked_how_soon(&mut db, 0x0555_0420, 0).await;
+    drop(db);
+    let open_step = r"%LEFT JOIN LATERAL (SELECT a.choice, a.answered\_at%";
+    let before = executed(&one, open_step).await;
+    let mut db = one.acquire().await.expect("conn");
+    assert_eq!(sent(&mut db, 0x0555_0420, "2", 2).await, [Q]);
+    drop(db);
+    assert_eq!(executed(&one, open_step).await - before, 2);
 }

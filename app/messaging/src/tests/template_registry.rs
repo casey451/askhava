@@ -96,6 +96,18 @@ fn the_required_stay_on_texts_are_flagged() {
     }
 }
 
+/// TD-INT-69 (INT-004, INT-025, D-7635): the texts about danger, and no other, carry the safety desk
+/// mark in both languages.
+#[test]
+fn td_int_69_the_danger_texts_are_marked_for_the_safety_desk() {
+    let marked: Vec<String> = template_ids()
+        .expect("ids")
+        .into_iter()
+        .filter(|id| registry().for_safety_desk(id))
+        .collect();
+    assert_eq!(marked, ["emergency_911", "safe_again", "safe_reminder"]);
+}
+
 /// TD-TXT-01, BIZ-018: language is per person; the owner phone English and a team phone Spanish.
 #[test]
 fn business_language_is_per_phone_and_english_while_spanish_is_off() {
@@ -155,6 +167,16 @@ fn a_registry_that_breaks_a_rule_is_refused() {
     assert!(Registry::parse(&en, &not_draft).is_err());
     let (_, no_prefix) = pair("a", "Hola.", "true");
     assert!(Registry::parse(&en, &no_prefix).is_err());
+    // BIZ-018, L-2331: only a homeowner's text may stay in Spanish while the setting is off.
+    for (audience, valid) in [("homeowner", true), ("business", false)] {
+        let en = format!(
+            r#"{{"a": {{"audience":"{audience}","segments":1,"text":"{{brand_short}}: Hi."}}}}"#
+        );
+        let es = format!(
+            r#"{{"a": {{"audience":"{audience}","segments":1,"draft":true,"spanish_stays_on":true,"text":"{{brand_short}}: Hola."}}}}"#
+        );
+        assert_eq!(Registry::parse(&en, &es).is_ok(), valid, "{audience}");
+    }
 }
 
 /// TD-TXT-01 (TXT-044): the recorded `segments` is not below the counted one, the English consent text
@@ -192,4 +214,54 @@ fn the_segment_counter_follows_gsm_rules() {
     let ucs = count_segments(&format!("í{}", "a".repeat(69)));
     assert_eq!((ucs.encoding, ucs.segments), (Encoding::Ucs2, 1));
     assert_eq!(count_segments(&format!("í{}", "a".repeat(70))).segments, 2);
+}
+
+/// TXT-044, L-2334: a character of two units (the GSM-7 extension table, an emoji) is never split
+/// across two parts of a long text; it opens the next part and leaves the last unit empty.
+#[test]
+fn a_two_unit_character_is_never_split_across_two_parts() {
+    let gsm = |before, after| format!("{}€{}", "a".repeat(before), "a".repeat(after));
+    let ucs = |before, after| format!("{}\u{1F527}{}", "í".repeat(before), "í".repeat(after));
+    let cases = [
+        ("a".repeat(306), 2),
+        ("a".repeat(307), 3),
+        (gsm(158, 0), 1),
+        (gsm(159, 0), 2),
+        (gsm(151, 153), 2),
+        (gsm(152, 152), 3),
+        (gsm(152, 151), 2),
+        (gsm(153, 151), 2),
+        (gsm(153, 152), 3),
+        ("[".repeat(80), 1),
+        ("[".repeat(152), 2),
+        ("[".repeat(153), 3),
+        ("í".repeat(134), 2),
+        ("í".repeat(135), 3),
+        (ucs(68, 0), 1),
+        (ucs(69, 0), 2),
+        (ucs(65, 67), 2),
+        (ucs(66, 66), 3),
+        (ucs(66, 65), 2),
+        (ucs(67, 65), 2),
+        ("\u{1F527}".repeat(35), 1),
+        ("\u{1F527}".repeat(66), 2),
+        ("\u{1F527}".repeat(67), 3),
+    ];
+    for (text, segments) in cases {
+        assert_eq!(count_segments(&text).segments, segments, "{text}");
+    }
+}
+
+/// L-2356 (TXT-003): "número de llamadas" is how many calls, never a phone number.
+#[test]
+fn no_spanish_text_calls_a_phone_number_a_count_of_calls() {
+    let reg = registry();
+    for id in reg.ids() {
+        let (text, _) = reg.template(&id, Language::Es).expect("template");
+        assert!(!text.contains("número de llamadas"), "{id}: {text}");
+    }
+    let (closed, _) = reg
+        .template("line_closed_cancelled", Language::Es)
+        .expect("template");
+    assert!(closed.contains("el número de teléfono de ese trabajo ya no funciona"));
 }

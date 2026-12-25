@@ -84,9 +84,12 @@ use laftly_businesses::api::{
 };
 use laftly_businesses::api::{
     ContactKind, FeeNumbers, MaskedContact, NUMBER_OLD_BUTTON, SOMEONE_ELSE_LINE, STOP_FIX_BUTTON,
-    fee_summary, fix_record_lines, record_sign_up, trade_count, with_customer,
+    fee_summary, fix_record_lines, record_sign_up, record_stored_signup, trade_count,
+    with_customer,
 };
-use laftly_businesses::api::{REPEAT_FREE_DAYS, save_review_links, waitlist_line, whole_dollars};
+use laftly_businesses::api::{
+    REPEAT_FREE_DAYS, RecordedSignUp, save_review_links, waitlist_line, whole_dollars,
+};
 use laftly_core::api::{IdSecret, LinkKind, LinkSalt, LinkToken, link_token};
 use laftly_licensing::api::ClassMap;
 use laftly_payments::api::Tier;
@@ -99,6 +102,9 @@ use subtle::ConstantTimeEq;
 
 use crate::business_portal::kind_words;
 use crate::pick_flow::PageLanguage;
+
+mod words;
+pub use words::{PHONE_ON_SIGN_UP, ROC_MISSING};
 
 /// The sign-up's path on laftly.com; each step posts to a path under it.
 pub const SIGNUP_ROUTE: &str = "/b/signup";
@@ -690,6 +696,8 @@ pub enum SignupRefusal {
     /// The box was ticked for texts but no phone came with it: nothing is stored
     /// ([`TEXT_PHONE_MISSING`]).
     NoTextPhone,
+    /// A chosen trade needs an ROC license number and none was typed ([`ROC_MISSING`]).
+    NoRocNumber,
     /// The sign-up itself was refused or failed.
     Signup(SignupError),
     /// The owner or the phone could not be stored (a phone another business holds is
@@ -709,17 +717,17 @@ pub enum SignupRefusal {
 /// consent row per channel with its version and time, the checked review links when any, and the
 /// sign-up email's check opened unsent (its code is dropped; the email step opens a new one), so
 /// a refusal at any step (a taken phone, a failed write) leaves no business behind (L-0223,
-/// L-0052). The Stripe customer is made after the commit (R11).
+/// L-0052). [`OpenSignUp::commit`] keeps it.
 ///
 /// # Errors
 /// [`SignupRefusal`].
 async fn submit_signup_on<L: SenderLink>(
-    source: SignupSource<'_>,
-    (stripe, id_secret, map): (&impl PaymentsAdapter, &SecretString, &ClassMap),
+    (mut tx, switches): (SignupTx, Switches),
+    (id_secret, map): (&SecretString, &ClassMap),
     (form, links): (&SignUpForm, &ReviewLinks),
     consent: SignupConsent<'_, L>,
     now: Timestamp,
-) -> Result<SignedUp, SignupRefusal> {
+) -> Result<OpenSignUp, SignupRefusal> {
     let text = consent.channels.contains(&ConsentChannel::Text);
     if !consent.ticked || consent.channels.is_empty() {
         return Err(SignupRefusal::NoConsent);
@@ -727,19 +735,52 @@ async fn submit_signup_on<L: SenderLink>(
     if text && consent.text_phone.is_none() {
         return Err(SignupRefusal::NoTextPhone);
     }
-    let db = |_| SignupRefusal::Team(TeamError::Database);
-    let (pool, mut tx, recorded) = source
-        .record(map, form, now)
-        .await
-        .map_err(SignupRefusal::Signup)?;
+    let recorded = match switches {
+        Switches::File => record_sign_up(&mut tx, map, form, now).await,
+        Switches::Stored => record_stored_signup(&mut tx, map, form, now).await,
+    };
+    let recorded = recorded.map_err(SignupRefusal::Signup)?;
     let mailbox = form
         .mailbox_id
         .ok_or(SignupRefusal::Signup(SignupError::NoEmail))?;
     let business = recorded.business;
     store_team(&mut tx, (business, mailbox), &consent, now).await?;
     store_checks(&mut tx, id_secret, (business, links), now).await?;
-    tx.commit().await.map_err(db)?;
-    Ok(with_customer(pool, (stripe, id_secret), recorded).await)
+    Ok(OpenSignUp { tx, recorded })
+}
+
+/// L-3451, D-7642: a sign-up stored on its transaction and not yet committed, so the caller adds
+/// its names and licenses to the same transaction; dropped, nothing of it is stored.
+pub struct OpenSignUp {
+    tx: SignupTx,
+    recorded: RecordedSignUp,
+}
+
+impl OpenSignUp {
+    /// The new business and whether it waits.
+    #[must_use]
+    pub const fn recorded(&self) -> RecordedSignUp {
+        self.recorded
+    }
+
+    /// The sign-up's transaction.
+    pub fn db(&mut self) -> &mut PgConnection {
+        &mut self.tx
+    }
+
+    /// BIZ-001, R11: commits the sign-up, then makes its Stripe customer.
+    ///
+    /// # Errors
+    /// [`SignupRefusal::Team`] when the commit fails.
+    pub async fn commit(
+        self,
+        pool: &PgPool,
+        keys: (&impl PaymentsAdapter, &SecretString),
+    ) -> Result<SignedUp, SignupRefusal> {
+        let committed = self.tx.commit().await;
+        committed.map_err(|_| SignupRefusal::Team(TeamError::Database))?;
+        Ok(with_customer(pool, keys, self.recorded).await)
+    }
 }
 
 /// CON-019, CALL-012: the owner, the text phone when texts were chosen, and the consent rows, on
@@ -810,6 +851,7 @@ pub fn refusal_problem(refusal: &SignupRefusal) -> Option<(&'static str, &'stati
     match refusal {
         SignupRefusal::NoConsent => Some(("consent", CONSENT_MISSING)),
         SignupRefusal::NoTextPhone => Some(("consent", TEXT_PHONE_MISSING)),
+        SignupRefusal::NoRocNumber => Some(("roc_number", ROC_MISSING)),
         SignupRefusal::Signup(_)
         | SignupRefusal::Team(_)
         | SignupRefusal::Consent(_)
@@ -875,11 +917,11 @@ impl SignupView<'_> {
             .map(|(_, r)| r)
     }
 
-    /// CON-019, A11Y-030: [`TEXT_PHONE_MISSING`] beside the text phone field, while it is shown.
+    /// CON-019, A11Y-030: [`TEXT_PHONE_MISSING`] or the field's own error beside the text phone.
     fn phone_error(&self) -> Option<&str> {
         let missing = |r: &str| r == TEXT_PHONE_MISSING || es_words(TEXT_PHONE_MISSING) == Some(r);
-        let shown = |r: &&str| self.texting_on && missing(r);
-        self.entered.problem.map(|(_, r)| r).filter(shown)
+        let shown = |p: &(&str, &str)| self.texting_on && (p.0 == "text_phone" || missing(p.1));
+        self.entered.problem.filter(shown).map(|(_, r)| r)
     }
 
     /// A11Y-012, CON-019, D-4052: a box (the pest attestation or the E-SIGN box) ticked again
@@ -1232,7 +1274,7 @@ const ES_MORE: [(&str, &str); 5] = [
 /// refusal from another crate's check stays as written).
 #[must_use]
 pub fn es_words(en: &str) -> Option<&'static str> {
-    let all = ES_WORDS.iter().chain(&ES_MORE);
+    let all = ES_WORDS.iter().chain(&ES_MORE).chain(&words::ES_LATER);
     all.into_iter().find(|(e, _)| *e == en).map(|(_, es)| *es)
 }
 
@@ -1475,6 +1517,8 @@ pub enum CapabilityProblem {
     Recurring,
     /// No after-hours answer.
     AfterHours,
+    /// A ticked job type the license does not cover: the save stored nothing.
+    NotCovered,
 }
 
 impl CapabilityProblem {
@@ -1486,6 +1530,7 @@ impl CapabilityProblem {
             Self::Largest => "largest",
             Self::Recurring => "recurring",
             Self::AfterHours => "after_hours",
+            Self::NotCovered => "job-types",
         }
     }
 
@@ -1499,6 +1544,7 @@ impl CapabilityProblem {
             }
             Self::Recurring => "Choose yes or no for recurring work.",
             Self::AfterHours => "Choose yes or no for after-hours emergency jobs.",
+            Self::NotCovered => words::NOT_COVERED,
         }
     }
 }
@@ -1809,33 +1855,11 @@ pub fn capability_page(page: &CapabilityPage<'_>) -> Result<String, askama::Erro
 
 type SignupTx = sqlx::Transaction<'static, sqlx::Postgres>;
 
-/// The served route brings the transaction containing the mailbox mint. File-based
-/// callers bring a prepared mailbox ID and start a transaction here.
-enum SignupSource<'a> {
-    File(&'a PgPool),
-    Served(&'a PgPool, SignupTx),
-}
-
-impl<'a> SignupSource<'a> {
-    async fn record(
-        self,
-        map: &ClassMap,
-        form: &SignUpForm,
-        now: Timestamp,
-    ) -> Result<(&'a PgPool, SignupTx, laftly_businesses::api::RecordedSignUp), SignupError> {
-        match self {
-            Self::File(pool) => {
-                let mut tx = pool.begin().await.map_err(|_| BusinessesError::Database)?;
-                let up = record_sign_up(&mut tx, map, form, now).await?;
-                Ok((pool, tx, up))
-            }
-            Self::Served(pool, mut tx) => {
-                let up =
-                    laftly_businesses::api::record_stored_signup(&mut tx, map, form, now).await?;
-                Ok((pool, tx, up))
-            }
-        }
-    }
+/// BIZ-021, LIC-002: where the category switches are read: the shipped file, or the stored ones
+/// the served route's transaction locks.
+enum Switches {
+    File,
+    Stored,
 }
 
 /// BIZ-021: submit a file-based sign-up with a previously issued mailbox ID.
@@ -1844,25 +1868,29 @@ impl<'a> SignupSource<'a> {
 /// [`SignupRefusal`] if any check or write fails.
 pub async fn submit_signup<L: SenderLink>(
     pool: &PgPool,
-    keys: (&impl PaymentsAdapter, &SecretString, &ClassMap),
+    (stripe, id_secret, map): (&impl PaymentsAdapter, &SecretString, &ClassMap),
     fields: (&SignUpForm, &ReviewLinks),
     consent: SignupConsent<'_, L>,
     now: Timestamp,
 ) -> Result<SignedUp, SignupRefusal> {
-    submit_signup_on(SignupSource::File(pool), keys, fields, consent, now).await
+    let tx = pool.begin().await;
+    let tx = tx.map_err(|_| SignupRefusal::Team(TeamError::Database))?;
+    let source = (tx, Switches::File);
+    let open = submit_signup_on(source, (id_secret, map), fields, consent, now).await?;
+    open.commit(pool, (stripe, id_secret)).await
 }
 
 /// BIZ-021, LIC-002: recheck the posted switches in the transaction holding the new
-/// mailbox. Commit all sign-up writes together before contacting Stripe.
+/// mailbox. The caller commits all sign-up writes together ([`OpenSignUp`]).
 ///
 /// # Errors
 /// [`SignupRefusal`] if any check or write fails.
 pub async fn submit_stored_signup<L: SenderLink>(
-    (pool, tx): (&PgPool, SignupTx),
-    keys: (&impl PaymentsAdapter, &SecretString, &ClassMap),
+    tx: SignupTx,
+    keys: (&SecretString, &ClassMap),
     fields: (&SignUpForm, &ReviewLinks),
     consent: SignupConsent<'_, L>,
     now: Timestamp,
-) -> Result<SignedUp, SignupRefusal> {
-    submit_signup_on(SignupSource::Served(pool, tx), keys, fields, consent, now).await
+) -> Result<OpenSignUp, SignupRefusal> {
+    submit_signup_on((tx, Switches::Stored), keys, fields, consent, now).await
 }

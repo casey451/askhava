@@ -89,7 +89,8 @@ fn vault() -> Vault {
 async fn world(pool: &PgPool) -> World {
     let mut db = pool.acquire().await.expect("db");
     load_embedded(&mut db).await.expect("catalog");
-    let enrolment = bootstrap_owner(&mut db, Some(TOKEN), PASSWORD, Timestamp::now()).await;
+    let enrolment =
+        bootstrap_owner(&mut db, (Some(TOKEN), &vault()), PASSWORD, Timestamp::now()).await;
     let base32 = enrolment.expect("bootstrap").totp_secret;
     let secret = Secret::try_from_base32(base32.expose_secret()).expect("base32");
     let parts = RouterParts::from((None, None, None, None)).with_vault(Some(vault()));
@@ -133,7 +134,9 @@ fn csrf(jar: &Jar) -> String {
 async fn owner_at(w: &World, at: Timestamp) -> Jar {
     let mut db = w.pool.acquire().await.expect("db");
     let code = totp_code(&w.secret, at);
-    let auth = OwnerAuth::new("laftly.test", "https://laftly.test").expect("party");
+    let auth = OwnerAuth::new("laftly.test", "https://laftly.test")
+        .expect("party")
+        .with_vault(Some(std::sync::Arc::new(vault())));
     let factor = (PASSWORD, SecondFactor::Totp(&code));
     let jar = owner_sign_in(&mut db, CookieJar::new(), factor, &auth, at).await;
     own_jar(&jar.expect("owner signed in"))

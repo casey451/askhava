@@ -15,7 +15,7 @@
 //! The facts come through each module's `api`: the home's open-cards times and inbox switch from
 //! `businesses` and `portals`, its "Your numbers" fee total from `payments::api::business_statement`
 //! for this Arizona month and every other count from `quotes::api::quote_numbers`,
-//! `picks::api::pick_numbers` and `jobs::api::finished_counts` (T451); billing from the same
+//! `picks::api::{pick_numbers, connections}` and `jobs::api::{left_connected, finished_counts}` (T451); billing from the same
 //! statement and `payments::api::saved_cards` (brand and last four only, FEE-014), with no fee
 //! limit shown (no `api` reads it yet, D-3618, D-3664); the released job's page through `picks::api::released_view` with the session
 //! proof from [`crate::session_minter`] on every load (D-1739), with the pick's job number from
@@ -74,7 +74,7 @@ use laftly_businesses::api::{
 };
 use laftly_catalog::api::{Catalog, parse as parse_catalog};
 use laftly_core::api::{Clock, Settings, SystemClock, arizona_time};
-use laftly_jobs::api::{finished_counts, job_facts, job_number};
+use laftly_jobs::api::{finished_counts, job_facts, job_number, left_connected};
 use laftly_licensing::api::{CityRecord, ClassMap};
 use laftly_messaging::api::{NoticeEntry, SendingNumber, load_lines, still_away};
 use laftly_ops::api::{Actor, away_until};
@@ -83,23 +83,22 @@ use laftly_payments::api::{
     Tier, business_statement, period_fee_for, pick_fee, receipt_for, resolve_fee_facts,
     saved_cards,
 };
-use laftly_picks::api::pick_numbers;
+use laftly_picks::api::{connections, pick_numbers};
 use laftly_portals::api::{
     ACTION_ROUTE, ActionKind, AfterHoursBox, BILLING_ROUTE, BUSINESS_HOME_ROUTE, Basis,
     BusinessPrincipal, COMPLAINT_REPLY_ROUTE, COMPLAINTS_ROUTE, ChannelChangeError, ChannelFacts,
     CookieJar, CsrfField, CsrfForm, EMERGENCY_SWITCH_ROUTE, HomeExtras, InboxSwitch,
     JOB_RELEASE_ROUTE, JOB_TYPES_ROUTE, JobFacts, JobTypesOutcome, JobTypesPage, LinksChangeError,
     NOT_A_FIT_ROUTE, NOTICE_SETTINGS_ROUTE, Need, NotAFitChoice, NotAFitOutcome, NotAFitState,
-    NoticeAddress, OPEN_CARDS_ROUTE, PaymentMethod, REVIEW_LINKS_ROUTE, RefusedReply,
-    SESSION_COOKIE, STATEMENT_ROUTE, SecurityEvent, SecurityEventKind, SwitchStep,
-    WHY_CHARGED_ROUTE, WebSecurity, WhyCharged, YourNumbers, admit_security_event,
-    answer_not_a_fit, billing_page, business_home_page_with, business_principal, change_channel,
-    complaints_page, csrf_token, emergency_switch_page_with_box, inbox_shared, job_release_page,
-    job_types_page, no_store, not_a_fit_action, not_a_fit_page, notice_log_entries,
-    notice_log_view, notice_settings_page, parse_reason, post_step, posted_choice,
-    record_security_event, refuse_cross_site, reply_to_complaint, save_home_links,
-    save_open_cards_times, security_event_client, shown_offer, signed_out, statement_csv,
-    why_charged_page, why_charged_page_without_basis, within,
+    NoticeAddress, OPEN_CARDS_ROUTE, PaymentMethod, REVIEW_LINKS_ROUTE, Refusal, RefusedReply,
+    SESSION_COOKIE, STATEMENT_ROUTE, SecurityEventKind, SwitchStep, WHY_CHARGED_ROUTE, WebSecurity,
+    WhyCharged, YourNumbers, answer_not_a_fit, billing_page, business_home_page_with,
+    business_principal, change_channel, complaints_page, csrf_token,
+    emergency_switch_page_with_box, inbox_shared, job_release_page, job_types_page, no_store,
+    not_a_fit_action, not_a_fit_page, notice_log_entries, notice_log_view, notice_settings_page,
+    parse_reason, post_step, posted_choice, record_refusal, refuse_cross_site, reply_to_complaint,
+    save_home_links, save_open_cards_times, security_event_client, shown_offer, signed_out,
+    statement_csv, why_charged_page, why_charged_page_without_basis, within,
 };
 use laftly_privacy::api::{BusinessContactError, BusinessPurpose, Vault, read_business_mailbox};
 use laftly_quotes::api::{Period, Price, accepted_quote, card_holders, quote_numbers};
@@ -298,27 +297,14 @@ pub(crate) fn see_other(path: &'static str) -> Response {
 /// SEC-048: records a `kind` event for `site` with `actor`, under the per-client cap; a failure to
 /// record is logged once and never changes the answer.
 async fn event(portal: &Portal, site: &Site, kind: SecurityEventKind, actor: Option<Uuid>) {
-    let now = portal.clock.now();
-    if !admit_security_event(kind, site.client, &site.route, now) {
-        return;
-    }
-    let event = SecurityEvent {
+    let refusal = Refusal {
         kind,
-        route: &site.route,
+        route: site.route.clone(),
         request_id: site.request_id,
+        client: site.client,
         actor_ref: actor,
     };
-    let recorded = match portal.pool.acquire().await {
-        Ok(mut db) => record_security_event(&mut db, &event, now).await.is_ok(),
-        Err(_) => false,
-    };
-    if !recorded {
-        tracing::error!(
-            kind = kind.as_str(),
-            route = site.route,
-            "security event not recorded"
-        );
-    }
+    record_refusal(&portal.pool, refusal, portal.clock.now()).await;
 }
 
 /// SEC-019, SEC-048: [`not_found`] for `who`, recorded as an `authz_denied` event.
@@ -366,9 +352,12 @@ fn this_month(now: Timestamp) -> (Timestamp, Timestamp) {
     (first.map_or(now, |z| z.timestamp()), now)
 }
 
-/// The business's statement for this month, from the ledger (BIZ-015, FEE-030).
-async fn month_statement(portal: &Portal, business: Uuid) -> Option<Statement> {
-    let month = this_month(portal.clock.now());
+/// The business's statement for `month`, from the ledger (BIZ-015, FEE-030).
+async fn month_statement(
+    portal: &Portal,
+    business: Uuid,
+    month: (Timestamp, Timestamp),
+) -> Option<Statement> {
     business_statement(&portal.pool, business, month).await.ok()
 }
 
@@ -382,7 +371,9 @@ async fn your_numbers(
 ) -> Option<YourNumbers> {
     let quotes = quote_numbers(db, business, month).await.ok()?;
     let picks = pick_numbers(db, business, month).await.ok()?;
-    let finished = finished_counts(db, &picks.connected, month).await.ok()?;
+    let left = left_connected(db, month).await.ok()?;
+    let mine = connections(db, business, &left).await.ok()?;
+    let finished = finished_counts(db, &mine, month).await.ok()?;
     Some(YourNumbers {
         cards: quotes.cards,
         cards_without_quote: quotes.cards_without_quote,
@@ -407,7 +398,10 @@ async fn home_html(
     (too_many, refused): (bool, Refused<'_>),
     csrf: &str,
 ) -> Option<String> {
-    let statement = month_statement(portal, who.business()).await?;
+    // One reading of the clock, so every figure is the same month's (L-0038).
+    let now = portal.clock.now();
+    let month = this_month(now);
+    let statement = month_statement(portal, who.business(), month).await?;
     let mut db = portal.pool.acquire().await.ok()?;
     let times = open_cards_times(&mut db, who.member()).await.ok()?;
     let lines = sign_in_lines(&mut db, who.member()).await.ok()?;
@@ -415,11 +409,10 @@ async fn home_html(
         shared: inbox_shared(&mut db, who.member()).await.ok()?,
         text_phone: lines.is_some_and(|l| !l.texting_lines.is_empty()),
     };
-    let month = this_month(portal.clock.now());
     let numbers = your_numbers(&mut db, who.business(), month, &statement).await?;
     let saved = review_links(&mut db, who.business()).await.ok()?;
     let extras = HomeExtras {
-        away_until: still_away(away_until(&mut db).await.ok()?, portal.clock.now()),
+        away_until: still_away(away_until(&mut db).await.ok()?, now),
         google: refused.map_or(saved.google(), |(f, _)| Some(f.google.as_str())),
         yelp: refused.map_or(saved.yelp(), |(f, _)| Some(f.yelp.as_str())),
         refused: refused.map(|(_, r)| r),
@@ -544,17 +537,13 @@ async fn save_links(
         Ok(who) => who,
         Err(answer) => return *answer,
     };
-    let Ok(mut db) = portal.pool.acquire().await else {
-        return failed("connection");
-    };
     let links = (Some(form.google.as_str()), Some(form.yelp.as_str()));
-    let refusal = match save_home_links(&mut db, &GuardedOpener, &who, links).await {
+    let refusal = match save_home_links(&portal.pool, &GuardedOpener, &who, links).await {
         Ok(_) => return see_other(BUSINESS_HOME_ROUTE),
         Err(LinksChangeError::Role) => return denied(&portal, &site, &who).await,
         Err(LinksChangeError::Database) => return failed("review links"),
         Err(LinksChangeError::Refused(refusal)) => refusal,
     };
-    drop(db);
     let csrf = csrf_token(&jar).unwrap_or_default();
     match home_html(&portal, &who, (false, Some((&form, refusal))), &csrf).await {
         Some(html) => (StatusCode::UNPROCESSABLE_ENTITY, Html(html)).into_response(),
@@ -634,7 +623,7 @@ async fn billing_facts(
     if !who.may(who.business(), Need::ConfirmAndBilling) {
         return Err(Box::new(denied(portal, site, &who).await));
     }
-    month_statement(portal, who.business())
+    month_statement(portal, who.business(), this_month(portal.clock.now()))
         .await
         .map(|statement| (statement, who.business()))
         .ok_or_else(|| Box::new(failed("statement")))
@@ -1354,7 +1343,10 @@ async fn not_a_fit(
         match answer_not_a_fit(&mut db, (job, who.business()), reason, portal.clock.now()).await {
             Ok(NotAFitOutcome::Saved) => NotAFitState::Saved(reason),
             Ok(NotAFitOutcome::AlreadyAnswered) => NotAFitState::AlreadyAnswered,
-            Ok(NotAFitOutcome::NoCard) => return denied(&portal, &site, &who).await,
+            Ok(NotAFitOutcome::NoCard) => {
+                drop(db);
+                return denied(&portal, &site, &who).await;
+            }
             Err(_) => return failed("not a fit"),
         };
     fit_page(state, number, (job, &token))
@@ -1571,3 +1563,7 @@ mod money_review_edges {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/month_end.rs"]
+mod month_end_tests;

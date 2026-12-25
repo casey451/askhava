@@ -24,19 +24,24 @@
 //! The one exception to the own-origin CSP is the business Confirm page (FEE-014, D-1480 (c),
 //! D-3813): its route puts [`StripeConfirmCsp`] on its response, and [`security_headers`] then
 //! sends [`CONFIRM_CONTENT_SECURITY_POLICY`], the same policy plus Stripe.js from
-//! `https://js.stripe.com` in `script-src` and `frame-src` and `https://api.stripe.com` in
-//! `connect-src`. The layer reads the marker from the response's extensions, never a header a
+//! `https://js.stripe.com` in `script-src` and `frame-src`, `https://hooks.stripe.com` (the bank
+//! approval) in `frame-src` and `https://api.stripe.com` in `connect-src`. The layer reads the marker from the response's extensions, never a header a
 //! handler wrote, and the marker never reaches the wire; every other response, error pages
 //! included, gets [`CONTENT_SECURITY_POLICY`]. Guarded by `src/tests/csp_marker.rs`.
 
 use std::collections::HashMap;
+use std::convert::Infallible;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError, RwLock};
 
-use axum::extract::{ConnectInfo, Form, FromRef, FromRequest, MatchedPath, Request, State};
+use axum::body::{Body, Bytes};
+use axum::extract::{
+    ConnectInfo, Form, FromRef, FromRequest, FromRequestParts, MatchedPath, Request, State,
+};
 use axum::http::header::{self, HeaderName, HeaderValue};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::request::Parts;
+use axum::http::{Extensions, HeaderMap, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, IntoResponseParts, Response, ResponseParts};
 use axum_extra::extract::cookie::CookieJar;
@@ -44,9 +49,11 @@ use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use laftly_core::api::{ClientIpPolicy, Clock};
 use laftly_ops::api::{NewAlert, Severity, raise_alert};
-use serde::de::DeserializeOwned;
+use serde::de::{DeserializeOwned, IgnoredAny};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
+use tracing::Instrument;
+use tracing::instrument::WithSubscriber;
 
 use crate::session::{PortalsError, csrf_matches, current_session};
 
@@ -55,13 +62,13 @@ use crate::session::{PortalsError, csrf_matches, current_session};
 pub const CONTENT_SECURITY_POLICY: &str = "default-src 'self'; script-src 'self'; \
     style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; \
     base-uri 'none'; object-src 'none'; frame-ancestors 'none'";
-/// The Confirm page's policy: [`CONTENT_SECURITY_POLICY`] plus Stripe.js from
-/// `https://js.stripe.com` (`script-src`, `frame-src`) and Stripe's API host for Stripe.js's own
-/// calls (`connect-src`), with no inline or eval script (SEC-012, FEE-014, D-3813). Sent only on a
-/// response carrying [`StripeConfirmCsp`].
+/// The Confirm page's policy: [`CONTENT_SECURITY_POLICY`] plus Stripe.js, a bank's 3-D Secure step
+/// (`https://hooks.stripe.com`, D-7662) and Stripe's API, with no inline or eval script (SEC-012,
+/// FEE-014, D-3813). Sent only on a response carrying [`StripeConfirmCsp`].
 pub const CONFIRM_CONTENT_SECURITY_POLICY: &str = "default-src 'self'; \
     script-src 'self' https://js.stripe.com; style-src 'self'; img-src 'self'; font-src 'self'; \
-    connect-src 'self' https://api.stripe.com; frame-src 'self' https://js.stripe.com; \
+    connect-src 'self' https://api.stripe.com; frame-src 'self' https://js.stripe.com \
+    https://hooks.stripe.com; \
     form-action 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'";
 /// One year with subdomains and no `preload`: the app is the only HSTS source (SEC-012, SEC-054).
 pub const STRICT_TRANSPORT_SECURITY: &str = "max-age=31536000; includeSubDomains";
@@ -127,15 +134,32 @@ pub fn configure_security_events(setting: Option<u32>, client_ip: ClientIpPolicy
 /// the socket peer (`0.0.0.0` when the router was served without connect info).
 #[must_use]
 pub fn security_event_client(request: &Request) -> IpAddr {
-    let peer = request
-        .extensions()
+    client_of(request.headers(), request.extensions())
+}
+
+/// [`security_event_client`] as a handler's argument, for a limit counted per address (SEC-014,
+/// SEC-040, D-7640).
+#[derive(Debug, Clone, Copy)]
+pub struct ClientAddress(pub(crate) IpAddr);
+
+impl<S: Send + Sync> FromRequestParts<S> for ClientAddress {
+    type Rejection = Infallible;
+
+    async fn from_request_parts(parts: &mut Parts, _: &S) -> Result<Self, Infallible> {
+        Ok(Self(client_of(&parts.headers, &parts.extensions)))
+    }
+}
+
+/// The client address of a request with `headers` and `extensions` (SEC-040).
+fn client_of(headers: &HeaderMap, extensions: &Extensions) -> IpAddr {
+    let peer = extensions
         .get::<ConnectInfo<SocketAddr>>()
         .map_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED), |info| info.0.ip());
     let policy = CLIENT_IP.read().unwrap_or_else(PoisonError::into_inner);
     match policy.as_ref() {
-        Some(policy) => policy.client_ip(request.headers(), peer),
+        Some(policy) => policy.client_ip(headers, peer),
         None => ClientIpPolicy::from_pairs(std::iter::empty())
-            .map_or(peer, |policy| policy.client_ip(request.headers(), peer)),
+            .map_or(peer, |policy| policy.client_ip(headers, peer)),
     }
 }
 
@@ -262,39 +286,82 @@ impl WebSecurity {
         Self { pool, clock }
     }
 
+    /// The one 403 for `site`, recorded as a `kind` event. It is `no-store` here, so no router's
+    /// layer order can leave the header off (SEC-034, Hermes L-0158, L-3328).
     async fn refuse(&self, kind: SecurityEventKind, site: EventSite) -> Response {
-        let now = self.clock.real_now();
-        if !admit_security_event(kind, site.client, &site.route, now) {
-            return StatusCode::FORBIDDEN.into_response();
-        }
-        let recorded = match self.pool.acquire().await {
-            Ok(mut db) => {
-                // The session's row ID only, never the phone or name behind it (SEC-048).
-                let actor_ref = match current_session(&mut db, &site.jar, now).await {
-                    Ok(session) => session.map(|session| session.id()),
-                    Err(_) => None,
-                };
-                let event = SecurityEvent {
-                    kind,
-                    route: &site.route,
-                    request_id: site.request_id,
-                    actor_ref,
-                };
-                record_security_event(&mut db, &event, now).await
-            }
-            Err(_) => Err(PortalsError::Database),
+        let refusal = Refusal {
+            kind,
+            route: site.route,
+            request_id: site.request_id,
+            client: site.client,
+            actor_ref: None,
         };
-        if let Err(error) = recorded {
-            let request_id = site.request_id.map(|id| id.to_string());
-            tracing::error!(
-                %error,
-                kind = kind.as_str(),
-                route = site.route,
-                request_id = request_id.as_deref(),
-                "security event not recorded"
-            );
-        }
-        StatusCode::FORBIDDEN.into_response()
+        let now = self.clock.real_now();
+        record(&self.pool, refusal, Some(site.jar), now).await;
+        let kept = [(header::CACHE_CONTROL, HeaderValue::from_static("no-store"))];
+        (StatusCode::FORBIDDEN, kept).into_response()
+    }
+}
+
+/// A refused request, for [`record_refusal`]: code names and IDs only, and the client address,
+/// which keys the cap and is never stored or logged (SEC-048, SEC-040).
+#[derive(Debug, Clone)]
+pub struct Refusal {
+    /// What was refused.
+    pub kind: SecurityEventKind,
+    /// The matched route template, such as `/q/{token}`, or `unmatched`.
+    pub route: String,
+    /// The request's `x-request-id`, when it was a UUID.
+    pub request_id: Option<Uuid>,
+    /// The client address as [`security_event_client`] reads it.
+    pub client: IpAddr,
+    /// The session or record ID of the actor, when known.
+    pub actor_ref: Option<Uuid>,
+}
+
+/// Records `refusal` at `now` as one security event, once [`admit_security_event`] lets it in; a
+/// failure to record is logged once and never changes the caller's answer (SEC-048).
+///
+/// The write runs in a task of its own, which this waits for: a client that hangs up, or the
+/// request's time limit, ends the wait and not the write, so an admitted event is never lost with
+/// its request (Hermes L-0170). The cap is checked before the task exists, so a flood starts at most
+/// the cap's tasks a minute per route.
+pub async fn record_refusal(pool: &PgPool, refusal: Refusal, now: Timestamp) {
+    record(pool, refusal, None, now).await;
+}
+
+/// [`record_refusal`], naming as the actor the live session `cookies` hold when given.
+async fn record(pool: &PgPool, refusal: Refusal, cookies: Option<CookieJar>, now: Timestamp) {
+    if !admit_security_event(refusal.kind, refusal.client, &refusal.route, now) {
+        return;
+    }
+    let write = store_refusal(pool.clone(), refusal, cookies, now);
+    let write = write.in_current_span().with_current_subscriber();
+    if tokio::spawn(write).await.is_err() {
+        tracing::error!("the security event's write stopped");
+    }
+}
+
+/// The body of [`record`]'s task: the event on a connection of its own.
+async fn store_refusal(pool: PgPool, refusal: Refusal, cookies: Option<CookieJar>, now: Timestamp) {
+    let mut event = SecurityEvent {
+        kind: refusal.kind,
+        route: &refusal.route,
+        request_id: refusal.request_id,
+        actor_ref: refusal.actor_ref,
+    };
+    let Ok(mut db) = pool.acquire().await else {
+        return event.log_failure(&PortalsError::Database);
+    };
+    if let Some(jar) = cookies {
+        // The session's row ID only, never the phone or name behind it (SEC-048).
+        event.actor_ref = match current_session(&mut db, &jar, now).await {
+            Ok(session) => session.map(|session| session.id()),
+            Err(_) => None,
+        };
+    }
+    if let Err(error) = record_security_event(&mut db, &event, now).await {
+        event.log_failure(&error);
     }
 }
 
@@ -308,19 +375,33 @@ struct EventSite {
     client: IpAddr,
 }
 
+tokio::task_local! {
+    /// The ID of the request this task is answering, as [`refuse_cross_site`] read it.
+    static REQUEST_ID: Option<Uuid>;
+}
+
+/// SEC-048 (L-0282): the `x-request-id` of the request being answered, for an event stored where
+/// no request is in hand; `None` when it was not a UUID, so no other text can reach the event
+/// (PRIV-016), or outside a route behind [`refuse_cross_site`].
+pub(crate) fn current_request_id() -> Option<Uuid> {
+    REQUEST_ID.try_with(|id| *id).unwrap_or_default()
+}
+
+/// The request's `x-request-id`, when it is a UUID (SEC-048, PRIV-016).
+fn request_id_of(headers: &HeaderMap) -> Option<Uuid> {
+    let id = headers.get("x-request-id")?;
+    Uuid::try_parse_ascii(id.as_bytes()).ok()
+}
+
 impl EventSite {
     fn of(request: &Request) -> Self {
         let route = request
             .extensions()
             .get::<MatchedPath>()
             .map_or("unmatched", MatchedPath::as_str);
-        let request_id = request
-            .headers()
-            .get("x-request-id")
-            .and_then(|id| Uuid::try_parse_ascii(id.as_bytes()).ok());
         Self {
             route: route.to_owned(),
-            request_id,
+            request_id: request_id_of(request.headers()),
             jar: CookieJar::from_headers(request.headers()),
             client: security_event_client(request),
         }
@@ -361,7 +442,8 @@ pub fn is_cross_site(headers: &HeaderMap, host: Option<&str>) -> bool {
 }
 
 /// Middleware: a cross-site POST, PUT, PATCH or DELETE is refused with a 403 and a
-/// `csrf_rejected` security event (SEC-042, SEC-048, TD-SEC-21).
+/// `csrf_rejected` security event (SEC-042, SEC-048, TD-SEC-21). Every other request is answered
+/// with its ID kept for [`current_request_id`].
 pub async fn refuse_cross_site(
     State(security): State<WebSecurity>,
     request: Request,
@@ -373,7 +455,8 @@ pub async fn refuse_cross_site(
         .and_then(|host| host.to_str().ok())
         .or_else(|| request.uri().authority().map(|a| a.as_str()));
     if request.method().is_safe() || !is_cross_site(request.headers(), host) {
-        return next.run(request).await;
+        let id = request_id_of(request.headers());
+        return REQUEST_ID.scope(id, next.run(request)).await;
     }
     let site = EventSite::of(&request);
     security.refuse(SecurityEventKind::CsrfRejected, site).await
@@ -402,7 +485,8 @@ impl CsrfField for ButtonForm {
 
 /// A posted form whose CSRF token matched the request's own session or pre-session cookie
 /// (SEC-009, SEC-042). A missing or wrong token is a 403 and a `csrf_rejected` security event; a
-/// form the server cannot parse is axum's own 4xx. Forms post with `novalidate` and keep their
+/// form the server cannot parse is axum's own 4xx, and one with two `csrf` fields a 422
+/// (SEC-010). Forms post with `novalidate` and keep their
 /// submit button enabled; a double submit is the handler's idempotency key's to refuse (A11Y-030,
 /// A11Y-031).
 #[derive(Debug)]
@@ -418,15 +502,44 @@ where
 
     async fn from_request(request: Request, state: &S) -> Result<Self, Response> {
         let site = EventSite::of(&request);
-        let Form(form) = Form::<T>::from_request(request, state)
-            .await
-            .map_err(IntoResponse::into_response)?;
+        let form = read_once::<S, T>(request, state).await.map_err(|r| *r)?;
         if csrf_matches(&site.jar, form.csrf()) {
             return Ok(Self(form));
         }
         let security = WebSecurity::from_ref(state);
         Err(security.refuse(SecurityEventKind::CsrfRejected, site).await)
     }
+}
+
+/// A posted form's `csrf` field alone: serde refuses it given twice, and [`read_once`] then parses the
+/// same body into its own strict type, which refuses every field it does not name (SEC-010).
+#[derive(serde::Deserialize)]
+struct TokenOnce {
+    #[serde(default)]
+    csrf: IgnoredAny,
+}
+
+/// The posted form, refused with a 422 when it carries `csrf` more than once: a form type that reads
+/// its fields by hand cannot let one through, and the check never has two tokens to choose from
+/// (SEC-010, Hermes L-0015).
+async fn read_once<S, T>(request: Request, state: &S) -> Result<T, Box<Response>>
+where
+    S: Send + Sync,
+    T: DeserializeOwned,
+{
+    let (parts, body) = request.into_parts();
+    let head = Request::from_parts(parts.clone(), body);
+    let bytes = Bytes::from_request(head, state)
+        .await
+        .map_err(|refused| Box::new(refused.into_response()))?;
+    let again = |parts| Request::from_parts(parts, Body::from(bytes.clone()));
+    let Form(TokenOnce { csrf: IgnoredAny }) = Form::from_request(again(parts.clone()), state)
+        .await
+        .map_err(|refused| Box::new(refused.into_response()))?;
+    let Form(form) = Form::<T>::from_request(again(parts), state)
+        .await
+        .map_err(|refused| Box::new(refused.into_response()))?;
+    Ok(form)
 }
 
 /// The kinds of security event SEC-048 logs and counts.
@@ -478,6 +591,21 @@ pub struct SecurityEvent<'a> {
     pub actor_ref: Option<Uuid>,
 }
 
+impl SecurityEvent<'_> {
+    /// Logs once that `error` stopped this event's record: a failed burst alert, whose row is
+    /// stored, reads differently from a row that is not (SEC-048, Hermes L-3322).
+    pub fn log_failure(&self, error: &PortalsError) {
+        let request_id = self.request_id.map(|id| id.to_string());
+        let (kind, route) = (self.kind.as_str(), self.route);
+        let request_id = request_id.as_deref();
+        if *error == PortalsError::Alert {
+            tracing::error!(%error, kind, route, request_id, "security event alert not raised");
+        } else {
+            tracing::error!(%error, kind, route, request_id, "security event not recorded");
+        }
+    }
+}
+
 /// Logs `event` once and stores it; the event that brings its kind's count over the last hour to
 /// at least [`EVENTS_PER_HOUR_ALERT`] raises one High alert, unless an event of that kind in the
 /// last hour already raised one, so a steady attack raises at most one alert per kind per hour
@@ -525,6 +653,27 @@ pub async fn record_security_event(
     step.commit().await.map_err(failed)?;
     tx.commit().await.map_err(failed)?;
     Ok(alert)
+}
+
+/// [`record_security_event`] for a refusal whose answer waits on its record: a failed burst alert is
+/// logged here and is no error, since the row is stored and the next event retries the alert, so the
+/// person still gets the refusal's own answer, never a failure page (SEC-048, D-7661).
+///
+/// # Errors
+///
+/// [`PortalsError::Database`]: the row is not stored.
+pub(crate) async fn store_security_event(
+    db: &mut PgConnection,
+    event: &SecurityEvent<'_>,
+    now: Timestamp,
+) -> Result<(), PortalsError> {
+    match record_security_event(db, event, now).await {
+        Err(error @ PortalsError::Alert) => {
+            event.log_failure(&error);
+            Ok(())
+        }
+        recorded => recorded.map(|_| ()),
+    }
 }
 
 /// Raises the High burst alert of `kind`; false when its insert failed (SEC-048).
@@ -579,10 +728,7 @@ pub struct RequestSite {
 /// Notes the request's [`RequestSite`] in its extensions for the handlers behind this route layer
 /// (SEC-048, SEC-040).
 pub async fn note_request_site(mut request: Request, next: Next) -> Response {
-    let request_id = request
-        .headers()
-        .get("x-request-id")
-        .and_then(|id| Uuid::try_parse_ascii(id.as_bytes()).ok());
+    let request_id = request_id_of(request.headers());
     let client = security_event_client(&request);
     request
         .extensions_mut()

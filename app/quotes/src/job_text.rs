@@ -25,6 +25,8 @@
 //! # }
 //! ```
 
+use std::collections::HashMap;
+
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use laftly_core::api::{Claimed, HandlerError};
@@ -79,7 +81,8 @@ impl std::fmt::Debug for JobDescription {
 }
 
 /// PRIV-008, D-3118: stores `words` of inbound `message` for `job` of `request`; `true` when
-/// stored, `false` for a repeat of the same message and job. Takes only a [`ScrubbedText`].
+/// stored, `false` for a repeat of the same message and job or for no words at all, as a picture
+/// sent alone has (L-3050). Takes only a [`ScrubbedText`].
 ///
 /// # Errors
 /// [`QuotesError::Database`].
@@ -90,6 +93,9 @@ pub async fn keep_description(
     words: &ScrubbedText,
     at: Timestamp,
 ) -> Result<bool, QuotesError> {
+    if words.as_str().is_empty() {
+        return Ok(false);
+    }
     let done = db(sqlx::query!(
         "INSERT INTO quotes.job_description (request_id, job_id, message_id, words, recorded_at)
          VALUES ($1, $2, $3, $4, $5) ON CONFLICT (message_id, job_id) DO NOTHING",
@@ -104,7 +110,13 @@ pub async fn keep_description(
     Ok(done.rows_affected() == 1)
 }
 
-/// PRIV-008, CARD-007: `job`'s stored words in time order, or `None` when none are stored.
+/// The most texts [`description`] reads, half of them the first and half the newest: far more than
+/// a job has, so only a flood is cut (D-7644, L-3049).
+pub const MAX_DESCRIPTION_TEXTS: i64 = 200;
+
+/// PRIV-008, CARD-007: `job`'s stored words in time order, or `None` when none are stored. Past
+/// [`MAX_DESCRIPTION_TEXTS`] texts, the middle ones are left out, so how the job began and her
+/// latest change are both read.
 ///
 /// # Errors
 /// [`QuotesError::Database`].
@@ -113,12 +125,44 @@ pub async fn description(
     job: Uuid,
 ) -> Result<Option<JobDescription>, QuotesError> {
     let words = db(sqlx::query_scalar!(
-        "SELECT words FROM quotes.job_description WHERE job_id = $1 ORDER BY recorded_at, id",
+        r#"SELECT words AS "words!" FROM (
+             (SELECT id, recorded_at, words FROM quotes.job_description WHERE job_id = $1
+               ORDER BY recorded_at, id LIMIT $2)
+             UNION
+             (SELECT id, recorded_at, words FROM quotes.job_description WHERE job_id = $1
+               ORDER BY recorded_at DESC, id DESC LIMIT $2)) ends
+           ORDER BY recorded_at, id"#,
         job,
+        MAX_DESCRIPTION_TEXTS / 2,
     )
     .fetch_all(db_conn)
     .await)?;
     Ok((!words.is_empty()).then_some(JobDescription(words)))
+}
+
+/// PRIV-011, PRIV-008, D-7660: every stored text of each of `jobs`, by job, for her own data
+/// download, which leaves none out, read in one statement; a job with none is absent. Other
+/// readers use [`description`].
+///
+/// # Errors
+/// [`QuotesError::Database`].
+pub async fn whole_descriptions(
+    db_conn: &mut PgConnection,
+    jobs: &[Uuid],
+) -> Result<HashMap<Uuid, JobDescription>, QuotesError> {
+    let rows = db(sqlx::query!(
+        "SELECT job_id, words FROM quotes.job_description WHERE job_id = ANY($1) \
+         ORDER BY recorded_at, id",
+        jobs,
+    )
+    .fetch_all(db_conn)
+    .await)?;
+    let mut told: HashMap<Uuid, JobDescription> = HashMap::new();
+    for r in rows {
+        let job = told.entry(r.job_id).or_insert(JobDescription(Vec::new()));
+        job.0.push(r.words);
+    }
+    Ok(told)
 }
 
 /// What a stored card is for: its category code, the remaining candidate job type codes and the

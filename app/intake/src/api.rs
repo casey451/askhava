@@ -41,6 +41,7 @@ pub use crate::cards_out::{
     run_cards_approved, run_cards_approved_at, run_emergency_released, run_emergency_released_at,
     send_approved, send_emergency, send_emergency_job,
 };
+pub use crate::chat_purge::purge_chat_sessions;
 pub use crate::closing::{
     CLOSE_MENTION_TEMPLATE, CLOSE_WHICH_TEMPLATE, Closing, JOB_CLOSED_TEMPLATE,
     JOBS_CLOSED_TEMPLATE, answer_close, answer_close_for_page, close_from_page,
@@ -50,6 +51,7 @@ pub use crate::consent_purge::{
     CONSENT_PURGED, CONSENT_SWEEP_KIND, DueNumber, SweepStep, due_number, run_consent_sweep_at,
     schedule_consent_sweep, sweep_consent, sweep_number,
 };
+pub use crate::contact_records::{contact_has_request, contact_in_open_chat};
 pub use crate::conversation::{
     AGE_STOP_JOB_OPEN, Answer, JobStart, Opened, Recorded, Taken, ask_name_address, begin_job,
     hear, joining_job, record_answer, stop_if_under_18, take_name_address,
@@ -70,8 +72,8 @@ pub use crate::emergency_count::{
 };
 pub use crate::flag_inputs::repeat_requesters;
 pub use crate::golden_run::{
-    GoldenRow, catalog_version, golden_results, golden_rows, reaches, run_golden, run_golden_for,
-    score,
+    GoldenRow, catalog_version, golden_rows, latest_golden_result, reaches, run_golden,
+    run_golden_for, score,
 };
 pub use crate::handlers::{
     CALL_BACK_ALERT, CALL_BACK_DAYS, CALL_BACK_URGENT_ALERT, CHARGE_QUESTION, CLOSE_AFTER,
@@ -82,7 +84,7 @@ pub use crate::handlers::{
     texting_window,
 };
 pub use crate::handlers::{PageReply, page_reply};
-pub use crate::job_answers::{JobAnswer, job_answers};
+pub use crate::job_answers::{JobAnswer, job_answers, job_answers_of};
 pub use crate::job_consent::job_sms_consented;
 pub use crate::job_language::job_language;
 pub use crate::job_texts::run_job_text_at;
@@ -93,11 +95,11 @@ pub use crate::job_texts::{
     paused_under_lock, run_job_text,
 };
 pub use crate::limits::PRE_CODE_TURNS;
-pub use crate::limits::WEB_CHATS_PER_IP;
 pub use crate::limits::{
     ALERT_TRIES, Admission, Key, Limit, LimitError, REQUESTS_ALL, REQUESTS_PER_IP,
     REQUESTS_PER_PHONE, Window, admit, admit_new_request, admit_with, count_emergency_request,
 };
+pub use crate::limits::{CODE_TRIES_PER_NUMBER, WEB_CHATS_PER_IP};
 pub use crate::link_shutoff::{locked_jobs_of, replace_quote_links};
 pub use crate::matching::{
     Candidates, FitStep, KeywordReading, Opinion, PairKind, Reading, TradeAnswer, TradeQuestion,
@@ -158,6 +160,7 @@ pub use crate::routing_confidence::{
     ASK_CONFIDENCE, Decision, HIGH_CONFIDENCE, NOT_CERTAIN, Outgoing, Scored, UnsureReach,
     after_fit, decide, keyword_scored, unsure_reach,
 };
+pub use crate::safe_again::{SAFE_AGAIN_TEMPLATE, SAFE_REMINDER_TEMPLATE};
 pub use crate::safety_text::{
     SAFETY_WITHIN, open_request_language, safety_outgoing, safety_text, sent_in_time,
 };
@@ -173,10 +176,10 @@ pub use crate::service::{
     Answered, Asked, BEEP_TEMPLATE, EMERGENCY_RELEASED_KIND, HOW_SOON_TEMPLATE, Handled,
     NEEDED_BY_TEMPLATE, OPTED_OUT_LIVE_KIND, OptOutJobs, PublishedTerms, Queued, Screened,
     TermsAcceptance, TermsChannel, TextIn, Trade, answer_choice, answer_how_soon, answer_text_pick,
-    ask_how_soon, card_allowed, consent_records, conversation, disclosure, emergency_events,
-    how_soon, may_text, offer_emergency_choice, on_opt_out, paused_by_homeowner, receive_answer,
-    receive_text, record_terms_acceptance, release_emergency, safe_hold, sole_cancel,
-    terms_acceptances,
+    ask_how_soon, card_allowed, consent_records, consent_records_of, conversation, conversations,
+    disclosure, emergency_events, how_soon, may_text, offer_emergency_choice, on_opt_out,
+    paused_by_homeowner, receive_answer, receive_text, record_terms_acceptance, release_emergency,
+    safe_hold, sole_cancel, terms_acceptances,
 };
 pub use crate::service::{MessageCall, MessageReading, read_message};
 pub use crate::service::{

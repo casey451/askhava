@@ -19,8 +19,9 @@ use super::super::{
     StaticRoot, action_links, address_changes, business_guarded_changes, business_leave_routes,
     business_portal, business_settings_routes, business_signin, business_signup, business_step_up,
     cant_take_route, chat_codes, checkin, help_forms, homeowner_portal, inbound_text,
-    inbound_voice, job_page_route, owner_ai_routes, owner_portal, owner_reports, owner_signin,
-    owner_tools, phone_approval, release_sink, session_minter, static_files, text_consent,
+    inbound_voice, job_page_route, owner_ai_routes, owner_factors, owner_portal, owner_reports,
+    owner_signin, owner_tools, phone_approval, release_sink, session_minter, static_files,
+    text_consent,
 };
 use super::{BusinessParts, SiteParts};
 
@@ -98,7 +99,7 @@ fn owner_routes(
     )
 }
 
-/// The owner's sign-in ([`owner_signin`], T303), home, settings and switches ([`owner_portal`],
+/// The owner's sign-in ([`owner_signin`], T303) and sign-in methods ([`owner_factors`]), home, settings and switches ([`owner_portal`],
 /// T310, the opt-out with `vault`), scorecard, intake report and money view
 /// ([`owner_reports`], T305, with `reports`), help requests (`portals`' T530), AI page
 /// ([`owner_ai_routes`], T737) and weekly digest (`portals`' T815, with `flags`).
@@ -114,7 +115,8 @@ fn owner_pages(
 ) -> Router {
     let review_days =
         review_days.unwrap_or(laftly_businesses::api::SignupSettings::default().review_target_days);
-    let owner = owner_signin::routes(pool.clone())
+    let owner = owner_signin::routes(pool.clone(), vault.clone())
+        .merge(owner_factors::routes(pool.clone(), vault.clone()))
         .merge(owner_portal::routes(
             pool.clone(),
             vault,

@@ -53,12 +53,13 @@ Only critical safety alerts are meant to break through Do Not Disturb; the email
 
 ## 5. Where each owner tool lives
 
-The owner home links to four pages: Category settings (`/owner/settings`), Problem reports (`/owner/problem-reports`), AI switch (`/owner/ai`) and Weekly digest (`/owner/digest`). Every other page is reached by typing its path. A change marked "code" needs an authenticator code from the last 5 minutes; get a fresh one at `/owner/step-up`.
+The owner home links to five pages: Category settings (`/owner/settings`), Sign-in methods (`/owner/security`), Problem reports (`/owner/problem-reports`), AI switch (`/owner/ai`) and Weekly digest (`/owner/digest`). Every other page is reached by typing its path. A change marked "code" needs an authenticator code or your passkey from the last 5 minutes; confirm at `/owner/step-up`.
 
 | Path | What it is |
 |---|---|
 | `/owner/sign-in`, `/owner/sign-in/passkey` | Sign in with password and code, or with a passkey. |
-| `/owner/step-up` | Enter a fresh code; also "Sign out" (`/owner/sign-out`) and "Sign out everywhere" (`/owner/sign-out-everywhere`). |
+| `/owner/step-up`, `/owner/step-up/passkey` | Enter a fresh code or use your passkey; also "Sign out" (`/owner/sign-out`) and "Sign out everywhere" (`/owner/sign-out-everywhere`). |
+| `/owner/security`, `/owner/security/passkey/options`, `/owner/security/passkey`, `/owner/security/authenticator`, `/owner/security/authenticator/confirm`, `/owner/security/remove` | Your sign-in methods: add a passkey or an authenticator app, or remove one (code). Keep at least two; your paper recovery codes work only then. |
 | `/owner/home` | Owner home: the alerts and the sections below. |
 | `/owner/alert-ack` | "I've seen this alert" on the owner home. |
 | `/owner/call-homeowner` | "Call from the Laftly number" on a critical alert about a text: we ring you, read you the safety text, then connect you; she sees our number, never yours (code). |

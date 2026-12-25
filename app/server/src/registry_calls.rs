@@ -132,6 +132,9 @@ impl OwnerCallParts {
 const OWNER_CALL_FAILED: laftly_core::api::HandlerError =
     laftly_core::api::HandlerError("the owner call step failed");
 
+/// OPS-035, D-7650: the High alert about a critical alert whose automated call never got through.
+const OWNER_ALERT_FAILED: &str = "calls.owner_alert_failed";
+
 /// T484 (OPS-028, OPS-035, D-3880, D-3890): registers `calls.owner_alert_call` (T204 queues it per
 /// critical alert) and `calls.owner_bridge` (the owner portal's press) beside the safety call. In
 /// test and live the dialer must be complete. In dev and CI both handlers register
@@ -178,7 +181,8 @@ fn payload_id(task: &laftly_core::api::Claimed, key: &str) -> Option<Uuid> {
 }
 
 /// OPS-035 (D-3890): the job number of `contact`'s newest job (the highest number), `None` when she
-/// has none or no contact is known.
+/// has none or no contact is known. The numbers are read in one statement however many jobs she has
+/// (Hermes L-1470, D-7664).
 async fn newest_job_number(
     db: &mut sqlx::PgConnection,
     contact: Option<Uuid>,
@@ -189,40 +193,73 @@ async fn newest_job_number(
     let jobs = laftly_intake::api::jobs_of_contact(db, contact)
         .await
         .map_err(|_| OWNER_CALL_FAILED)?;
-    let mut newest = None;
-    for job in jobs {
-        let number = laftly_jobs::api::job_number(db, job)
-            .await
-            .map_err(|_| OWNER_CALL_FAILED)?;
-        newest = newest.max(Some(number));
-    }
-    Ok(newest)
+    let numbers = laftly_jobs::api::job_numbers(db, &jobs)
+        .await
+        .map_err(|_| OWNER_CALL_FAILED)?;
+    Ok(numbers.into_values().max())
 }
 
 /// `calls.owner_alert_call` (OPS-035, D-3880, D-3890): one say-only call to Casey naming the alert
-/// kind and her newest job number, at any hour and whatever the texting number's state; the call
-/// is keyed by the alert, so a rerun is the provider's same call. No owner phone: fails, no dial.
+/// kind and her newest job number, at any hour and whatever the texting number's state. A rerun would
+/// be a second real call, so `calls` counts the dials: after an unknown outcome one more, then every
+/// run fails without a dial, so an alert call nobody confirmed ends as a dead letter with a High
+/// alert of its own, never as done (D-7650). No owner phone: fails, no dial.
 async fn run_owner_alert_call(
     pool: PgPool,
     parts: Arc<OwnerCallParts>,
     task: laftly_core::api::Claimed,
 ) -> Result<(), laftly_core::api::HandlerError> {
     let alert = payload_id(&task, "alert").ok_or(OWNER_CALL_FAILED)?;
+    let called = call_owner(&pool, &parts, alert).await;
+    if called.is_err() && task.attempts >= laftly_core::api::DEFAULT_MAX_ATTEMPTS {
+        alert_never_called(&pool, alert).await;
+    }
+    called
+}
+
+/// One run's call about `alert`.
+async fn call_owner(
+    pool: &PgPool,
+    parts: &OwnerCallParts,
+    alert: Uuid,
+) -> Result<(), laftly_core::api::HandlerError> {
     let dialer = parts.dialer().ok_or(OWNER_CALL_FAILED)?;
     let mut db = pool.acquire().await.map_err(|_| OWNER_CALL_FAILED)?;
     let facts = laftly_calls::api::alert_facts(&mut db, alert).await;
     let (kind, contact) = facts.ok().flatten().ok_or(OWNER_CALL_FAILED)?;
     let job = newest_job_number(&mut db, contact).await?;
     drop(db);
-    laftly_calls::api::place_owner_alert_call(&dialer, alert, (&kind, job))
+    laftly_calls::api::place_owner_alert_call(pool, &dialer, alert, (&kind, job))
         .await
         .map(drop)
         .map_err(|_| OWNER_CALL_FAILED)
 }
 
+/// OPS-035, D-7650: the last run failed, so nothing confirmed the call about `alert`: one High
+/// [`OWNER_ALERT_FAILED`] naming that alert, beside the dead letter's own, which is raised only once
+/// a day for all tasks of a kind. A failure to store it is logged; the dead letter stands.
+async fn alert_never_called(pool: &PgPool, alert: Uuid) {
+    let raised = match pool.acquire().await {
+        Ok(mut db) => laftly_ops::api::raise_alert_once(
+            &mut db,
+            OWNER_ALERT_FAILED,
+            laftly_ops::api::Severity::High,
+            ("ops.alert", alert),
+        )
+        .await
+        .is_ok(),
+        Err(_) => false,
+    };
+    if !raised {
+        tracing::error!("alert about an unconfirmed owner call could not be stored");
+    }
+}
+
 /// `calls.owner_bridge` (OPS-028, D-3753, D-3890): one press of "Call from the" brand "number":
-/// rings Casey and bridges him to the alert's homeowner with the INT-004 words read first, keyed
-/// by alert and press. No owner phone, vault or known contact: fails, no dial.
+/// rings Casey and bridges him to the alert's homeowner with the INT-004 words read first. A rerun
+/// never dials after an unknown outcome, since it would ring them both again: that is logged and the
+/// task is done, since Casey pressed it himself, knows whether his phone rang and can press again
+/// (D-7650). No owner phone, vault or known contact: fails, no dial.
 async fn run_owner_bridge(
     pool: PgPool,
     parts: Arc<OwnerCallParts>,
@@ -245,10 +282,14 @@ async fn run_owner_bridge(
     let (_, contact) = facts.ok().flatten().ok_or(OWNER_CALL_FAILED)?;
     drop(db);
     let ids = (alert, press, contact.ok_or(OWNER_CALL_FAILED)?);
-    laftly_calls::api::bridge_owner(&pool, vault, &dialer, ids, &words.body)
-        .await
-        .map(drop)
-        .map_err(|_| OWNER_CALL_FAILED)
+    match laftly_calls::api::bridge_owner(&pool, vault, &dialer, ids, &words.body).await {
+        Ok(_) => Ok(()),
+        Err(laftly_calls::api::VoiceError::Unconfirmed) => {
+            tracing::warn!("owner bridge call never confirmed; not dialled again");
+            Ok(())
+        }
+        Err(_) => Err(OWNER_CALL_FAILED),
+    }
 }
 
 /// T590 (TXT-039, D-4052 item B22): the `calls::api::JobLanguage` the call texts read her language

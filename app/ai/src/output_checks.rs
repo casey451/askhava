@@ -14,7 +14,7 @@
 use std::collections::HashSet;
 use std::sync::OnceLock;
 
-use laftly_core::api::{brand, is_dash};
+use laftly_core::api::{brand, is_dash, number_tokens, spoken_digits};
 use serde::Deserialize;
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
@@ -129,11 +129,6 @@ pub(crate) const CONTACT_PHRASES: &[&str] = &[
     "pregunte por",
     "pregunta por",
 ];
-/// Number words a phone number can be spelled in, folded (CARD-008).
-const DIGIT_WORDS: &[&str] = &[
-    "zero", "oh", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "cero",
-    "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve",
-];
 /// A run of this many number words is a contact detail (CARD-008, D-988).
 const DIGIT_WORD_RUN: usize = 3;
 /// This many digits in a run, separators allowed, is a contact detail (CARD-008).
@@ -190,7 +185,7 @@ pub(crate) fn check_output(
     let names = against.business_names.iter().map(|n| fold(n));
     if names
         .filter(|n| !n.is_empty())
-        .any(|n| has_phrase(&folded, &n))
+        .any(|n| occurs(&folded, &n, false))
     {
         return Err(CheckHit::BusinessName);
     }
@@ -238,15 +233,23 @@ fn is_word(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
 }
 
-/// Whether `phrase` occurs in `hay` between word edges; a trailing `*` lets word letters follow.
+/// Whether the listed `phrase` occurs in `hay` between word edges; a trailing `*` lets word letters
+/// follow. A business name is no pattern: check it with [`occurs`] (Hermes L-2585).
 fn has_phrase(hay: &str, phrase: &str) -> bool {
-    let (stem, wild) = phrase
+    phrase
         .strip_suffix('*')
-        .map_or((phrase, false), |s| (s, true));
-    hay.match_indices(stem).any(|(at, _)| {
-        let before = hay[..at].chars().next_back().is_none_or(|c| !is_word(c));
-        let after = hay[at + stem.len()..].chars().next();
-        before && (wild || after.is_none_or(|c| !is_word(c)))
+        .map_or_else(|| occurs(hay, phrase, false), |s| occurs(hay, s, true))
+}
+
+/// Whether `stem` occurs in `hay` as written, starting at a word edge and ending at one unless
+/// `wild`. Every start is looked at, overlapping ones too, so "bo bo" is found in "xbo bo bo"
+/// (AI-019, Hermes L-2584).
+fn occurs(hay: &str, stem: &str, wild: bool) -> bool {
+    let mut before = None;
+    hay.char_indices().any(|(at, c)| {
+        let edge = before.replace(c).is_none_or(|b| !is_word(b));
+        let rest = hay[at..].strip_prefix(stem).filter(|_| edge);
+        rest.is_some_and(|r| wild || r.chars().next().is_none_or(|n| !is_word(n)))
     })
 }
 
@@ -282,8 +285,40 @@ pub(crate) fn word_022() -> Option<&'static [String]> {
         .as_deref()
 }
 
-/// AI-019's "adds no fact": a digit run (any script), or a capitalized word, that her words,
-/// answers and photo notes do not hold (D-988). A word starting a line or following `.`, `!`, `?`
+/// The numbers of `text`, each folded and whole: digits joined by `.` or `,`, with the commas of
+/// thousands dropped, so "1,500" is 1500 and never holds a 500 (AI-019, Hermes L-2595). More marks
+/// than one number can hold ("928,555,0142") make a list, read part by part.
+fn numbers(text: &str) -> Vec<String> {
+    let mut all = Vec::new();
+    for run in text.split(|c| !(is_digit(c) || matches!(c, '.' | ','))) {
+        let run = run.trim_matches(['.', ',']);
+        let whole = run.split('.').next().unwrap_or_default();
+        let mut groups = whole.split(',');
+        let first = groups.next().map_or(0, |g| g.chars().count());
+        let thousands = (1..=3).contains(&first) && groups.all(|g| g.chars().count() == 3);
+        let points = run.matches('.').count();
+        if thousands && points <= 1 && !run.contains(".,") {
+            all.push(fold(&run.replace(',', "")));
+        } else if run.matches([',', '.']).count() <= 1 {
+            all.push(fold(run));
+        } else {
+            all.extend(run.split([',', '.']).map(fold));
+        }
+    }
+    all.retain(|number| !number.is_empty());
+    all
+}
+
+/// Whether the word after `token` starts a sentence: the token ends in `.`, `!`, `?` or `:`, with
+/// any closing quote or bracket after the mark left aside (AI-019, Hermes L-2589).
+fn ends_sentence(token: &str) -> bool {
+    token
+        .trim_end_matches(['"', '\'', '”', '’', '»', ')', ']'])
+        .ends_with(['.', '!', '?', ':'])
+}
+
+/// AI-019's "adds no fact": a number (any script, read whole by [`numbers`]), or a capitalized
+/// word, that her words, answers and photo notes do not hold (D-988). A word starting a line or following `.`, `!`, `?`
 /// or `:` (a label such as "Note:" too) counts unless it is an ordinary opener ([`is_opener`]), so
 /// "Rheem unit is leaking." and "Rheem: unit is leaking." add a fact (D-2209, D-3083). A word
 /// joined by `-` or `'` is known when each part is, as her words are split there ("Wi-Fi", D-3227).
@@ -298,8 +333,8 @@ fn adds_fact(text: &str, sources: &[&str]) -> bool {
         })
         .collect();
     let unknown = |w: &str| !w.is_empty() && !known.contains(&fold(w));
-    let numbers = text.split(|c: char| !is_digit(c));
-    if numbers.filter(|n| !n.is_empty()).any(unknown) {
+    let given: HashSet<String> = sources.iter().flat_map(|s| numbers(s)).collect();
+    if numbers(text).iter().any(|n| !given.contains(n)) {
         return true;
     }
     text.lines().any(|line| {
@@ -310,7 +345,7 @@ fn adds_fact(text: &str, sources: &[&str]) -> bool {
                 && word != "I"
                 && !(starts && is_opener(word))
                 && !is_brand_word(word);
-            starts = token.ends_with(['.', '!', '?', ':']);
+            starts = ends_sentence(token);
             named && word.split(|c| !is_word(c)).any(unknown)
         })
     })
@@ -351,8 +386,8 @@ fn is_brand_word(word: &str) -> bool {
 
 /// CARD-008's shapes: 7 or more digits in any script with no letter between (a space, line break,
 /// tab or any punctuation may part them: "928/555/0142", "928,555,0142", as the scrubber cuts any
-/// token holding 7 digits; D-7426, Hermes L-2591), a run of number words, an email sign or a
-/// contact phrase.
+/// token holding 7 digits; D-7426, Hermes L-2591), a run of number words ([`spelled_number`]), an
+/// email sign or a contact phrase.
 fn is_contact(text: &str, folded: &str) -> bool {
     let mut run = 0;
     for c in text.chars() {
@@ -365,21 +400,48 @@ fn is_contact(text: &str, folded: &str) -> bool {
             return true;
         }
     }
-    let mut words = 0;
-    for word in folded
-        .split(|c: char| !is_word(c))
-        .filter(|w| !w.is_empty())
-    {
-        words = if DIGIT_WORDS.contains(&word) {
-            words + 1
-        } else {
-            0
-        };
-        if words >= DIGIT_WORD_RUN {
+    spelled_number(folded)
+        || text.contains('@')
+        || CONTACT_PHRASES.iter().any(|p| has_phrase(folded, p))
+}
+
+/// CARD-008's run of number words: [`DIGIT_WORD_RUN`] in a row, or [`DIGIT_RUN`] digits typed and
+/// spelled together ("5 five 5 five 1 two 3", "fifty-five 5501 dos"; D-7653, Hermes L-2582,
+/// L-2592). "Treinta y cinco" is one number word. "And" or "y" between two number words ends the
+/// row but not the digit count, so "rooms one, two and three" stays; an "o" beside a typed digit
+/// is a zero; any other word ends both.
+pub(crate) fn spelled_number(folded: &str) -> bool {
+    let tokens = number_tokens(folded);
+    let words: Vec<&str> = tokens.iter().map(|t| t.0).collect();
+    let typed = |i: Option<usize>| {
+        i.and_then(|i| words.get(i))
+            .is_some_and(|w| w.starts_with(is_digit))
+    };
+    let zero = |i: usize| {
+        let glued = |i: usize| tokens.get(i).is_some_and(|t| t.1);
+        let single =
+            |i: Option<usize>| typed(i) && i.is_some_and(|i| words[i].chars().count() == 1);
+        (typed(i.checked_sub(1)) && glued(i))
+            || (typed(Some(i + 1)) && glued(i + 1))
+            || (single(i.checked_sub(1)) && single(Some(i + 1)))
+    };
+    let (mut said, mut digits) = (0, 0);
+    for (i, word) in words.iter().enumerate() {
+        let spelled = |i: Option<usize>| i.is_some_and(|i| spoken_digits(&words, i).is_some());
+        match (*word, spoken_digits(&words, i)) {
+            (_, Some(n)) => (said, digits) = (said + usize::from(n > 0), digits + n),
+            _ if typed(Some(i)) => digits += word.chars().count(),
+            ("o", _) if zero(i) => digits += 1,
+            ("double" | "doble", _) => digits += 1,
+            ("triple", _) => digits += 2,
+            ("and" | "y", _) if spelled(i.checked_sub(1)) && spelled(Some(i + 1)) => said = 0,
+            _ => (said, digits) = (0, 0),
+        }
+        if said >= DIGIT_WORD_RUN || digits >= DIGIT_RUN {
             return true;
         }
     }
-    text.contains('@') || CONTACT_PHRASES.iter().any(|p| has_phrase(folded, p))
+    false
 }
 
 /// A curly apostrophe as `'` and every dash or minus sign as `-` (`core`'s one list, D-7425), so

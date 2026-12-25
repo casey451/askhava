@@ -25,6 +25,10 @@ use sqlx::types::Uuid;
 use totp_rs::Secret;
 use tower::ServiceExt;
 
+#[path = "../../../app/server/tests/support/clear_hour.rs"]
+mod clear_hour;
+use clear_hour::clear_of_the_hour;
+
 const HOST: &str = "laftly.test";
 const TOKEN: &str = "fake-owner-regression-token-0123456789";
 const PASSWORD: &str = "fake owner regression pass phrase";
@@ -46,12 +50,14 @@ struct Reply {
 async fn world(pool: &PgPool) -> World {
     let mut db = pool.acquire().await.expect("db");
     let now = Timestamp::now();
-    let enrollment = bootstrap_owner(&mut db, Some(TOKEN), PASSWORD, now)
+    let enrollment = bootstrap_owner(&mut db, (Some(TOKEN), &vault()), PASSWORD, now)
         .await
         .expect("bootstrap");
     let secret = Secret::try_from_base32(enrollment.totp_secret.expose_secret()).expect("secret");
     let code = totp_code(secret.as_bytes(), now);
-    let auth = OwnerAuth::new(HOST, "https://laftly.test").expect("auth");
+    let auth = OwnerAuth::new(HOST, "https://laftly.test")
+        .expect("auth")
+        .with_vault(Some(std::sync::Arc::new(vault())));
     let jar = owner_sign_in(
         &mut db,
         CookieJar::new(),
@@ -71,7 +77,7 @@ async fn world(pool: &PgPool) -> World {
         app: build_router(
             pool.clone(),
             Router::new(),
-            RouterParts::from((None, None, None, None)),
+            RouterParts::from((None, None, None, None)).with_vault(Some(vault())),
         ),
         pool: pool.clone(),
         jar: own_jar(&jar),
@@ -166,6 +172,7 @@ async fn seeded(pool: &PgPool) -> World {
 /// Fresh TOTP owner can export the seeded month.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o01_fresh_totp_can_export(pool: PgPool) {
+    clear_of_the_hour().await;
     let w = seeded(&pool).await;
     let csv = get(&w, CSV, &w.jar).await;
     assert_eq!(csv.status, 200);
@@ -200,7 +207,9 @@ async fn o01_six_minute_factor_requires_step_up(pool: PgPool) {
 /// Recovery-code sign-in after enrolling a second factor starts stale and cannot export.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o01_recovery_sign_in_cannot_export(pool: PgPool) {
-    use laftly_portals::api::{add_owner_totp, owner_principal};
+    use laftly_portals::api::{
+        confirm_owner_totp, new_authenticator_page, owner_principal, start_owner_totp,
+    };
     let w = seeded(&pool).await;
     let mut db = pool.acquire().await.expect("db");
     let now = Timestamp::now();
@@ -215,10 +224,22 @@ async fn o01_recovery_sign_in_cannot_export(pool: PgPool) {
         .await
         .expect("principal")
         .expect("owner");
-    add_owner_totp(&mut db, &owner, "/owner/settings", now)
+    let auth = OwnerAuth::new(HOST, "https://laftly.test")
+        .expect("auth")
+        .with_vault(Some(std::sync::Arc::new(vault())));
+    let new = start_owner_totp(&mut db, &owner, (&auth, "/owner/security"), now).await;
+    let page = new_authenticator_page("fake-csrf", &new.expect("a key"), false).expect("page");
+    let part = |start: &str, end: &str| {
+        let rest = page.split_once(start).expect("start").1;
+        rest.split_once(end).expect("end").0.replace(' ', "")
+    };
+    let secret = Secret::try_from_base32(part("<p id=\"new-key\">", "</p>")).expect("base32");
+    let challenge = part("name=\"challenge\" value=\"", "\"");
+    let code = totp_code(secret.as_bytes(), now);
+    let id = challenge.parse().expect("ID");
+    confirm_owner_totp(&mut db, &owner, (&auth, id, &code, "/owner/security"), now)
         .await
         .expect("second factor");
-    let auth = OwnerAuth::new(HOST, "https://laftly.test").expect("auth");
     let recovery = owner_sign_in(
         &mut db,
         prior,
@@ -259,7 +280,12 @@ async fn o01_other_realms_and_expired_owner_are_refused(pool: PgPool) {
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn l0163_limiter_refusal_does_not_read_owner_factor(pool: PgPool) {
     const SIGN_IN: &str = "/owner/sign-in";
-    let w = world(&pool).await;
+    // D-7661: a stopped clock, so an hour that ends part-way can't start the count again.
+    let clock = std::sync::Arc::new(laftly_core::api::ManualClock::new(Timestamp::now()));
+    let w = World {
+        app: owner_signin::routes_at(pool.clone(), clock, Some(std::sync::Arc::new(vault()))),
+        ..world(&pool).await
+    };
     let first = request("GET", SIGN_IN, &Jar::new(), String::new());
     let response = w.app.clone().oneshot(first).await.expect("sign-in page");
     let mut jar = Jar::new();
@@ -292,4 +318,15 @@ async fn l0163_limiter_refusal_does_not_read_owner_factor(pool: PgPool) {
     assert_eq!(refusal.status, 401);
     assert_eq!(refusal.text, wrong);
     held.rollback().await.expect("rollback");
+}
+
+/// Fake vault keys; they seal the owner's authenticator secret (L-0393).
+fn vault() -> laftly_privacy::api::Vault {
+    use base64::Engine as _;
+    let key = |b: u8| {
+        let text = base64::engine::general_purpose::STANDARD.encode([b; 32]);
+        secrecy::SecretString::from(format!("1:{text}"))
+    };
+    let url = secrecy::SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
+    laftly_privacy::api::Vault::new(&key(0x39), &key(0x93), &url).expect("vault")
 }

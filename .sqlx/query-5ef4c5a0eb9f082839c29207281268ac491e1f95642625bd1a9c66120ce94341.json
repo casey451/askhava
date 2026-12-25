@@ -1,0 +1,33 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH k AS (SELECT e.id, e.index_version AS v, e.digest AS d FROM messaging.optout_event e UNION ALL SELECT l.event_id, l.index_version, l.digest FROM messaging.optout_event_digest l) SELECT DISTINCT k.v AS \"v!\", k.d AS \"d!\" FROM k WHERE k.v <> $1 AND (k.v, k.d) > ($2, $3) AND NOT EXISTS (SELECT 1 FROM k a WHERE a.id = k.id AND a.v = $1) ORDER BY 1, 2 LIMIT $4",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "v!",
+        "type_info": "Int2",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "d!",
+        "type_info": "Bytea",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int2",
+        "Int2",
+        "Bytea",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "5ef4c5a0eb9f082839c29207281268ac491e1f95642625bd1a9c66120ce94341"
+}

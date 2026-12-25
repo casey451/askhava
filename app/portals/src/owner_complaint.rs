@@ -8,7 +8,7 @@
 //! never takes the report, D-7421) and runs
 //! `businesses::api::count_problem`, which records at most one complaint per job. [`problem_reports`]
 //! lists the PROBLEM alerts raised in the last 30 days with job number, kept words, safety mark and
-//! whether the job is counted; no homeowner contact field (PRIV-006). Neither sends a text.
+//! whether its business is counted for the job; no homeowner contact field (PRIV-006). Neither sends a text.
 //!
 //! T712 (D-4423, D-3890): [`owner_problem_reports_page`] renders `owner_problem_reports.html` from
 //! those rows: each uncounted one has a form posting the CSRF token, the alert ID and a kind
@@ -17,15 +17,16 @@
 //! list again with "Error: " in the title and a focused summary linking to the row's choices.
 //! `server`'s `owner_portal` serves both fixed paths behind the owner session.
 
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 use askama::Template;
 use jiff::{Timestamp, tz};
 use laftly_businesses::api::{ComplaintError, Counted, count_problem, counted_jobs};
-use laftly_jobs::api::{PROBLEM_ALERT, PROBLEM_SAFETY_ALERT, job_number};
+use laftly_jobs::api::{PROBLEM_ALERT, PROBLEM_SAFETY_ALERT, job_numbers};
 use laftly_ops::api::{AlertSubject, DigestAlert, alert_raised_at, alert_subject, digest_alerts};
-use laftly_picks::api::settled_pick;
-use laftly_privacy::api::{OwnerSessionProof, WORDS_KEPT_FOR, problem_words};
+use laftly_picks::api::{settled_pick, settled_picks};
+use laftly_privacy::api::{OwnerSessionProof, ProblemWords, WORDS_KEPT_FOR, problem_words};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -100,9 +101,10 @@ pub async fn count_problem_as_complaint(
         .as_ref()
         .and_then(problem_inbox)
         .ok_or(CountRefused::NotProblem)?;
-    let kept = problem_words(conn, proof, inbox)
+    let kept = problem_words(conn, proof, &[inbox])
         .await
         .map_err(|_| CountRefused::Database)?
+        .remove(&inbox)
         .ok_or(CountRefused::WordsGone)?;
     let raised = alert_raised_at(conn, alert)
         .await
@@ -138,7 +140,8 @@ pub struct ProblemReport {
     pub words: String,
     /// True for a `jobs.problem_report_safety` alert (OPS-005).
     pub safety: bool,
-    /// True when the job already has a complaint (JOB-016).
+    /// True when the business the report is about already has a complaint for the job (JOB-016,
+    /// D-7421).
     pub counted: bool,
 }
 
@@ -154,7 +157,7 @@ impl fmt::Debug for ProblemReport {
 }
 
 /// JOB-016, PRIV-006, TXT-020, D-4423: every PROBLEM alert raised in the 30 days before `now`,
-/// newest first, with its job number, kept words, safety mark and whether its job is counted. An
+/// newest first, with its job number, kept words, safety mark and whether it is counted. An
 /// alert resolved inside the window but raised before it is left out, and so is one whose words
 /// are no longer kept. Reads only.
 ///
@@ -170,50 +173,77 @@ pub async fn problem_reports(
     let alerts = digest_alerts(conn, &kinds, from, now)
         .await
         .map_err(|_| CountRefused::Database)?;
-    let mut found = Vec::new();
-    for a in alerts.iter().rev().filter(|a| a.raised_at >= from) {
-        if let Some(row) = report(conn, proof, a).await? {
-            found.push(row);
-        }
-    }
-    let jobs: Vec<Uuid> = found.iter().map(|(job, _)| *job).collect();
-    let counted = counted_jobs(conn, &jobs).await?;
-    Ok(found
-        .into_iter()
-        .map(|(job, mut row)| {
-            row.counted = counted.contains(&job);
-            row
-        })
+    let raised: Vec<(&DigestAlert, Uuid)> = (alerts.iter().rev())
+        .filter(|a| a.raised_at >= from)
+        .filter_map(|a| Some((a, a.subject.as_ref().filter(|(k, _)| k == INBOX)?.1)))
+        .collect();
+    let inboxes: Vec<Uuid> = raised.iter().map(|(_, inbox)| *inbox).collect();
+    let kept = problem_words(conn, proof, &inboxes)
+        .await
+        .map_err(|_| CountRefused::Database)?;
+    let listed: Vec<(&DigestAlert, &ProblemWords)> = (raised.into_iter())
+        .filter_map(|(a, inbox)| Some((a, kept.get(&inbox)?)))
+        .collect();
+    let about = Abouts::read(conn, &listed).await?;
+    let rows = listed.iter().enumerate();
+    Ok(rows
+        .filter_map(|(n, (a, kept))| about.row(n, a, kept))
         .collect())
 }
 
-/// One listed report with its job, or `None` when its words are no longer kept.
-async fn report(
-    conn: &mut PgConnection,
-    proof: &OwnerSessionProof,
-    a: &DigestAlert,
-) -> Result<Option<(Uuid, ProblemReport)>, CountRefused> {
-    let Some((INBOX, inbox)) = a.subject.as_ref().map(|(k, id)| (k.as_str(), *id)) else {
-        return Ok(None);
-    };
-    let kept = problem_words(conn, proof, inbox)
-        .await
-        .map_err(|_| CountRefused::Database)?;
-    let Some(kept) = kept else {
-        return Ok(None);
-    };
-    let number = job_number(conn, kept.job)
-        .await
-        .map_err(|_| CountRefused::Database)?;
-    let row = ProblemReport {
-        alert: a.id,
-        raised_at: a.raised_at,
-        number,
-        words: kept.words,
-        safety: a.kind == PROBLEM_SAFETY_ALERT,
-        counted: false,
-    };
-    Ok(Some((kept.job, row)))
+/// What the listed reports are about, each kind read once for all of them (L-0443, D-7660).
+struct Abouts {
+    /// Each job's number.
+    numbers: HashMap<Uuid, i64>,
+    /// The business a press on each listed report would count it against (D-7421), in list
+    /// order; `None` for a job with no settled pick by then.
+    businesses: Vec<Option<Uuid>>,
+    /// Each job with a business that has a complaint for it.
+    counted: HashSet<(Uuid, Uuid)>,
+    /// The jobs of `counted`.
+    counted_jobs: HashSet<Uuid>,
+}
+
+impl Abouts {
+    async fn read(
+        conn: &mut PgConnection,
+        listed: &[(&DigestAlert, &ProblemWords)],
+    ) -> Result<Self, CountRefused> {
+        let jobs: Vec<Uuid> = listed.iter().map(|(_, kept)| kept.job).collect();
+        let numbers = job_numbers(conn, &jobs)
+            .await
+            .map_err(|_| CountRefused::Database)?;
+        let asked: Vec<_> = (listed.iter())
+            .map(|(a, kept)| (kept.job, a.raised_at))
+            .collect();
+        let picks = settled_picks(conn, &asked)
+            .await
+            .map_err(|_| CountRefused::Database)?;
+        let counted: HashSet<_> = counted_jobs(conn, &jobs).await?.into_iter().collect();
+        Ok(Self {
+            numbers,
+            businesses: picks.into_iter().map(|p| p.map(|p| p.business)).collect(),
+            counted_jobs: counted.iter().map(|(job, _)| *job).collect(),
+            counted,
+        })
+    }
+
+    /// Listed report `n`, alert `a` with its `kept` words. It is counted when its own business
+    /// has a complaint for the job; with no settled pick by then, when any business has.
+    fn row(&self, n: usize, a: &DigestAlert, kept: &ProblemWords) -> Option<ProblemReport> {
+        let counted = match self.businesses.get(n)? {
+            Some(business) => self.counted.contains(&(kept.job, *business)),
+            None => self.counted_jobs.contains(&kept.job),
+        };
+        Some(ProblemReport {
+            alert: a.id,
+            raised_at: a.raised_at,
+            number: *self.numbers.get(&kept.job)?,
+            words: kept.words.clone(),
+            safety: a.kind == PROBLEM_SAFETY_ALERT,
+            counted,
+        })
+    }
 }
 
 /// A press the page refused: why, the alert ID it named (when it was one) and the kind as posted,

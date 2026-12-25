@@ -22,14 +22,13 @@ use axum::routing::{get, post};
 use laftly_core::api::{Clock, SystemClock};
 use laftly_portals::api::{
     AiChange, AiShown, CookieJar, CsrfField, CsrfForm, OWNER_AI_POLICY_ROUTE, OWNER_AI_ROUTE,
-    OWNER_AI_SWITCH_ROUTE, OWNER_AI_TERMS_ROUTE, OwnerToolError, PolicyForm, StepUpScreen,
-    TermsForm, WebSecurity, csrf_token, no_store, owner_ai_change, owner_ai_page,
-    owner_step_up_page, refuse_cross_site,
+    OWNER_AI_SWITCH_ROUTE, OWNER_AI_TERMS_ROUTE, OwnerToolError, PolicyForm, TermsForm,
+    WebSecurity, csrf_token, no_store, owner_ai_change, owner_ai_page, refuse_cross_site,
 };
 use serde::Deserialize;
 use sqlx::{PgConnection, PgPool};
 
-use crate::owner_signin::{OwnerSite, note_owner_site, require_owner};
+use crate::owner_signin::{OwnerSite, note_owner_site, require_owner, stale_factor};
 
 #[derive(Clone)]
 struct Ai {
@@ -179,13 +178,8 @@ async fn change(ai: &Ai, jar: &CookieJar, site: &OwnerSite, change: AiChange) ->
     match owner_ai_change(&mut db, &principal, change, now).await {
         Ok(shown) => answer(&mut db, jar, &shown).await,
         Err(OwnerToolError::NeedsFreshFactor) => {
-            let Some(csrf) = csrf_token(jar) else {
-                return failed("csrf token");
-            };
-            match owner_step_up_page(&csrf, StepUpScreen::Ask) {
-                Ok(html) => (StatusCode::UNAUTHORIZED, Html(html)).into_response(),
-                Err(_) => failed("step-up render"),
-            }
+            drop(db);
+            stale_factor(&ai.pool, jar, now).await
         }
         Err(_) => failed("owner ai change"),
     }

@@ -154,6 +154,24 @@ pub(crate) async fn lock_contact(tx: &mut PgConnection, contact: Uuid) -> Result
     Ok(())
 }
 
+/// Serializes one browser's final Picks on one job, so a double click finds the first press's rows
+/// (PICK-047, PICK-049; L-3104).
+pub(crate) async fn lock_final_pick(
+    tx: &mut PgConnection,
+    job: Uuid,
+    browser: &[u8],
+) -> Result<(), PicksError> {
+    db(sqlx::query!(
+        "SELECT pg_advisory_xact_lock(hashtextextended('picks.final_pick:' || $1::text || ':' \
+         || encode($2::bytea, 'hex'), 55))",
+        job.to_string(),
+        browser,
+    )
+    .execute(tx)
+    .await)?;
+    Ok(())
+}
+
 /// The latest code sent for `job` to `contact`, locked.
 pub(crate) async fn latest_code(
     tx: &mut PgConnection,
@@ -205,21 +223,23 @@ pub(crate) async fn send_counts(
 }
 
 /// Records one code attempt, binding an email destination by digest (PICK-029, D-6325).
+/// `tries` are the wrong tries the last live code hands on (`rules::tries_carried`).
 pub(crate) async fn insert_code(
     tx: &mut PgConnection,
     (job, contact): (Uuid, Uuid),
     (id, channel, digest): (Uuid, &str, Option<&[u8]>),
-    at: Timestamp,
+    (at, tries): (Timestamp, i32),
 ) -> Result<Uuid, PicksError> {
     db(sqlx::query_scalar!(
-        "INSERT INTO picks.code_attempt (id, job_id, contact_id, channel, dest_digest, sent_at) \
-         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
+        "INSERT INTO picks.code_attempt (id, job_id, contact_id, channel, dest_digest, sent_at, tries) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id",
         id,
         job,
         contact,
         channel,
         digest,
         at.to_sqlx() as _,
+        tries,
     )
     .fetch_one(tx)
     .await)

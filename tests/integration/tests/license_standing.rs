@@ -19,7 +19,8 @@ use laftly_catalog::api::{Catalog, parse};
 use laftly_core::api::{Claimed, HandlerError, SystemClock, brand};
 use laftly_licensing::api::{
     ClassMap, DailyListSettings, Freshness, PestAttestation, arizona_day, check_license,
-    import_roc_list, latest_check_allows_card, record_pest_attestation, report_pest_license_wrong,
+    import_roc_list, latest_check_allows_card, lock_checks, record_pest_attestation,
+    report_pest_license_wrong,
 };
 use laftly_messaging::api::{DailyLimit, MailboxKind};
 use laftly_ops::api::Actor;
@@ -375,8 +376,8 @@ async fn held_for_license(db: &mut PgConnection, own: bool) -> Uuid {
         },
         after_hours: false,
     };
-    let offer = checklist_offer(map(), &catalog(), &["R-11", "R-37"]);
-    let saved = save_capability(db, id, &offer, &answers, (Actor::System, Timestamp::now())).await;
+    let by = (Actor::System, Timestamp::now());
+    let saved = save_capability(db, id, Known::default(), &answers, by).await;
     saved.expect("saved");
     sqlx::query("UPDATE businesses.business SET status = 'active' WHERE id = $1")
         .bind(id)
@@ -528,13 +529,6 @@ impl NoticeParts for FakeParts {
         &self,
         _: &mut PgConnection,
         _: Uuid,
-    ) -> Result<Option<String>, HandlerError> {
-        Ok(None)
-    }
-    async fn line_last4(
-        &self,
-        _: &mut PgConnection,
-        _: (Uuid, Uuid),
     ) -> Result<Option<String>, HandlerError> {
         Ok(None)
     }
@@ -693,4 +687,57 @@ async fn isolated_audit_errors_do_not_skip_warnings_or_lifts(pool: sqlx::PgPool)
         assert_eq!(standing(&mut db, id).await, active());
         assert_eq!(audits(&mut db, id, "active").await, 1);
     }
+}
+
+/// TD-LIC-05 (LIC-008, BIZ-009; Hermes L-2801): a business that pauses itself after the run listed
+/// it gets no warning and no warned audit row: its status is read again under the business lock.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_lic_05_a_business_that_paused_during_the_run_is_not_warned(pool: sqlx::PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let id = unknown(&mut db).await;
+    let mut hold = pool.begin().await.expect("holder");
+    lock_checks(&mut hold, id).await.expect("held");
+    let p = pool.clone();
+    let runner = tokio::spawn(async move {
+        let mut c = p.acquire().await.expect("db");
+        run(&mut c, at(START) + SignedDuration::from_hours(24)).await;
+    });
+    assert!(laftly_integration::wait_for_lock_waiters(&pool, 1).await);
+    pause_self(&mut db, id, at(START)).await.expect("paused");
+    hold.commit().await.expect("release");
+    runner.await.expect("run");
+    assert_eq!(standing(&mut db, id).await, paused("self"));
+    assert!(notices(&mut db).await.is_empty(), "no warning");
+    assert_eq!(audits(&mut db, id, WARNED_ACTION).await, 0);
+}
+
+/// TD-LIC-05 (LIC-008; Hermes L-2799): the run takes up only the businesses whose latest check is
+/// not after a failing list's start: with a healthy list it waits for no active business's check
+/// lock, and with a failing one it skips a business checked since and still warns the rest.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_lic_05_the_run_visits_only_businesses_that_may_be_unknown(pool: sqlx::PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let id = unknown(&mut db).await;
+    let since = biz(&mut db, ("active", None), Some(CHECKED)).await;
+    plant(&mut db, since, "active", at(START) + SECOND).await;
+    let lapsed = biz(&mut db, ("active", None), Some(CHECKED)).await;
+    plant(&mut db, lapsed, "inactive", at(CHECKED) + SECOND).await;
+    sqlx::query("SET lock_timeout = '300ms'")
+        .execute(&mut *db)
+        .await
+        .expect("timeout");
+    let mut hold = pool.begin().await.expect("holder");
+    for held in [id, since, lapsed] {
+        lock_checks(&mut hold, held).await.expect("held");
+    }
+    run(&mut db, at(START) - SECOND).await;
+    hold.rollback().await.expect("release");
+    let mut hold = pool.begin().await.expect("holder");
+    for held in [since, lapsed] {
+        lock_checks(&mut hold, held).await.expect("held");
+    }
+    run(&mut db, at(START) + SignedDuration::from_hours(24)).await;
+    let sent = notices(&mut db).await;
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0]["business"], id.to_string());
 }

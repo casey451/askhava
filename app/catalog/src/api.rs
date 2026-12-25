@@ -22,8 +22,8 @@ pub use crate::markets::{
 pub use crate::models::{Catalog, CatalogError, Category, JobType};
 pub use crate::photo_asks::photo_asks;
 pub use crate::question_bank::{AskIf, Question, QuestionBank, QuestionSet};
-pub use crate::restricted_words::{RESTRICTED_WORDS, restricted_match};
-pub use crate::service::trades_opened;
+pub use crate::restricted_words::{RESTRICTED_WORDS, restricted_match, same_phrase};
+pub use crate::service::{category_names, trades_opened};
 
 /// Parses the catalog file compiled into the build and stores it (LIC-001). Run it at start-up and
 /// after the file changes; it is safe to run again and never changes an existing category's switch,
@@ -135,6 +135,18 @@ pub async fn enabled_categories(db: &mut PgConnection) -> Result<Vec<String>, Ca
     service::enabled_codes(db).await
 }
 
+/// The categories switched on, sorted by code, each with its job type names, sorted; one statement
+/// for all of them, as intake asks on every message the AI reads (LIC-003, AI-005, L-2565).
+///
+/// # Errors
+///
+/// [`CatalogError::Database`].
+pub async fn enabled_job_types(
+    db: &mut PgConnection,
+) -> Result<Vec<(String, Vec<String>)>, CatalogError> {
+    service::enabled_job_types(db).await
+}
+
 /// True when `name` is one of the kinds not offered at launch, so intake gives the not-offered
 /// reply (LIC-004, TD-LIC-01).
 ///
@@ -171,4 +183,17 @@ pub async fn lock_enabled_categories(
     codes: &[String],
 ) -> Result<Vec<String>, CatalogError> {
     service::lock_enabled(tx, codes).await
+}
+
+/// LIC-001: whether any stored category of `codes` has a license kind in `kinds`, in one read (a
+/// sign-up's trades against the ROC kinds).
+///
+/// # Errors
+/// [`CatalogError::Database`].
+pub async fn any_license_kind(
+    db: &mut PgConnection,
+    codes: &[String],
+    kinds: &[&str],
+) -> Result<bool, CatalogError> {
+    service::any_license_kind(db, codes, kinds).await
 }

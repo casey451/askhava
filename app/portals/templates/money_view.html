@@ -61,7 +61,8 @@
 <p><input type="text" id="category" name="category" maxlength="60" value="{{ entered.category }}" aria-describedby="category-hint{% if self.error_for("category").is_some() %} category-error{% endif %}"{% if self.error_for("category").is_some() %} aria-invalid="true"{% endif %}></p>
 {% if let Some(why) = self.error_for("category") %}<p id="category-error" class="error">{{ why }}</p>{% endif %}
 <p><label for="note">Note, if you want one</label></p>
-<p><textarea id="note" name="note" maxlength="500"{% if self.error_for("note").is_some() %} aria-invalid="true" aria-describedby="note-error"{% endif %}>{{ entered.note }}</textarea></p>
+<p><textarea id="note" name="note" maxlength="500"{% if self.error_for("note").is_some() %} aria-invalid="true" aria-describedby="note-error"{% endif %}>
+{{ entered.note }}</textarea></p>
 {% if let Some(why) = self.error_for("note") %}<p id="note-error" class="error">{{ why }}</p>{% endif %}
 <input type="hidden" name="submission_id" value="{{ entered.submission_id }}">
 <input type="hidden" name="viewed_month" value="{{ month_value }}">

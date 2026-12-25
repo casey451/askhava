@@ -5,6 +5,9 @@
 //! the portal Verify caps. Every IP, ID and number is fake (documentation ranges).
 
 use std::net::IpAddr;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use axum::http::{HeaderMap, HeaderValue};
 use jiff::{SignedDuration, Timestamp};
@@ -21,8 +24,10 @@ use laftly_portals::api::{
     passkey_sign_in_options, verify_all,
 };
 use sqlx::PgPool;
-use sqlx::postgres::PgPoolOptions;
+use sqlx::postgres::{PgPoolOptions, PgSslMode};
 use sqlx::types::Uuid;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream};
 
 /// 2026-09-22 12:00 UTC (5 a.m. in Arizona), the start of an hour.
 fn at(secs: i64) -> Timestamp {
@@ -495,4 +500,147 @@ async fn an_address_link_limit_never_tells_what_is_on_file(pool: PgPool) {
         let left = [Admission::Admitted, Admission::Refused(LINKS_PER_IP)];
         assert_eq!(own, left, "{} on file", businesses.len());
     }
+}
+
+/// L-1935 (SEC-014, SEC-008, PICK-055, D-7638): the chat's code sends count the client and the day's
+/// total with the sign-in's, and the number apart: a number whose sign-in sends are spent, which
+/// only a number on file can be, answers the chat like any other, so the chat tells nobody that it
+/// is on file, and a stranger in the chat uses up none of her sign-in's sends.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l1935_chat_code_sends_share_the_client_and_total_but_not_the_number(pool: PgPool) {
+    use laftly_portals::api::{
+        CHAT_CODE_SENDS_PER_NUMBER, admit_chat_code_ip_on, admit_chat_code_send_on,
+    };
+
+    let mut db = pool.acquire().await.expect("connection");
+    let cap = u32::try_from(CODE_SENDS_PER_NUMBER.max).expect("cap");
+    for n in 0..=cap {
+        let signed_in = admit_code_send(&pool, (ip(n), Some(id(5))), (at(0), 500)).await;
+        assert_eq!(admitted(&[signed_in.expect("counted")]) == 1, n < cap);
+    }
+    for n in 0..=cap {
+        let chat = admit_chat_code_send_on(&mut db, (ip(20 + n), id(5)), (at(0), 500)).await;
+        let want = if n < cap {
+            Admission::Admitted
+        } else {
+            Admission::Refused(CHAT_CODE_SENDS_PER_NUMBER)
+        };
+        assert_eq!(chat.expect("counted"), want, "chat send {n}");
+    }
+    for n in 0..CODE_SENDS_PER_IP.max {
+        let who = (ip(40), Some(id(100 + u128::from(n.unsigned_abs()))));
+        let asked = admit_code_send(&pool, who, (at(0), 500)).await;
+        assert_eq!(asked.expect("counted"), Admission::Admitted);
+    }
+    let same_client = admit_chat_code_ip_on(&mut db, ip(40), at(0)).await;
+    let want = Admission::Refused(CODE_SENDS_PER_IP);
+    assert_eq!(same_client.expect("counted"), want);
+    let total = 2 * CODE_SENDS_PER_NUMBER.max + CODE_SENDS_PER_IP.max;
+    let full = admit_chat_code_send_on(&mut db, (ip(41), id(7)), (at(0), total)).await;
+    let want = Admission::Refused(verify_all(total));
+    assert_eq!(full.expect("counted"), want);
+}
+
+/// L-1935 (SEC-014, SEC-015, PICK-055, D-7638): numbers typed in the chat fill only the chat's own
+/// daily total, with one High alert, so the sign-in, data requests, step-up and Confirm still send.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l1935_a_full_chat_total_leaves_the_portals_their_codes(pool: PgPool) {
+    use laftly_portals::api::{CHAT_CODE_SENDS_ALL, admit_chat_code_send_on};
+
+    let mut db = pool.acquire().await.expect("connection");
+    let most = u32::try_from(CHAT_CODE_SENDS_ALL.max).expect("cap");
+    for n in 0..most + 100 {
+        let who = (ip(n / 10), id(1_000 + u128::from(n)));
+        let chat = admit_chat_code_send_on(&mut db, who, (at(0), 250)).await;
+        let want = if n < most {
+            Admission::Admitted
+        } else {
+            Admission::Refused(CHAT_CODE_SENDS_ALL)
+        };
+        assert_eq!(chat.expect("counted"), want, "chat send {n}");
+    }
+    assert_eq!(alerts(&pool, CHAT_CODE_SENDS_ALL.scope).await, ["high"]);
+    let sign_in = admit_code_send(&pool, (ip(200), Some(id(5))), (at(0), 250)).await;
+    assert_eq!(sign_in.expect("counted"), Admission::Admitted);
+}
+
+/// L-1935 (SEC-014, D-7638): one address can't use up the day's chat codes of a number: it is
+/// refused with one left, and she gets that one at another address.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l1935_one_address_cannot_use_up_a_numbers_chat_codes(pool: PgPool) {
+    use laftly_portals::api::{CHAT_CODE_SENDS_PER_IP_AND_NUMBER, admit_chat_code_send_on};
+
+    let mut db = pool.acquire().await.expect("connection");
+    let full = Admission::Refused(CHAT_CODE_SENDS_PER_IP_AND_NUMBER);
+    for n in 0..8 {
+        let same = admit_chat_code_send_on(&mut db, (ip(1), id(5)), (at(n), 500)).await;
+        let room = n < i64::from(CHAT_CODE_SENDS_PER_IP_AND_NUMBER.max);
+        let want = if room { Admission::Admitted } else { full };
+        assert_eq!(same.expect("counted"), want, "send {n}");
+    }
+    let hers = admit_chat_code_send_on(&mut db, (ip(2), id(5)), (at(9), 500)).await;
+    assert_eq!(hers.expect("counted"), Admission::Admitted);
+}
+
+/// Carries one database connection. The first alert written over any of them is stored, then its answer
+/// is dropped with the connection, as when the network fails right after the commit.
+async fn carry(mut app: TcpStream, mut db: TcpStream, lost: Arc<AtomicBool>) -> Option<()> {
+    let (mut up, mut down) = (vec![0; 65_536], vec![0; 65_536]);
+    let mut writing = false;
+    loop {
+        tokio::select! {
+            n = app.read(&mut up) => {
+                let sent = up.get(..n.ok().filter(|n| *n > 0)?)?;
+                db.write_all(sent).await.ok()?;
+                if writing && !lost.swap(true, Ordering::SeqCst) {
+                    db.read(&mut down).await.ok().filter(|n| *n > 0)?;
+                    return None;
+                }
+                let alert = b"INSERT INTO ops.alert";
+                writing = sent.windows(alert.len()).any(|w| w == alert);
+            }
+            n = db.read(&mut down) => {
+                let got = down.get(..n.ok().filter(|n| *n > 0)?)?;
+                app.write_all(got).await.ok()?;
+            }
+        }
+    }
+}
+
+/// L-1741 (SEC-015, D-1953, D-7666): an alert that was stored though its answer was lost is tried
+/// again and stays one alert.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l1741_an_alert_whose_answer_was_lost_is_stored_once(pool: PgPool) {
+    let to = (*pool.connect_options()).clone();
+    let database = (to.get_host().to_owned(), to.get_port());
+    let listener = TcpListener::bind(("127.0.0.1", 0)).await.expect("bind");
+    let port = listener.local_addr().expect("address").port();
+    let lost = Arc::new(AtomicBool::new(false));
+    let seen = Arc::clone(&lost);
+    let proxy = tokio::spawn(async move {
+        while let Ok((app, _)) = listener.accept().await {
+            let db = TcpStream::connect(database.clone())
+                .await
+                .expect("database");
+            tokio::spawn(carry(app, db, Arc::clone(&seen)));
+        }
+    });
+    let through = PgPoolOptions::new()
+        .max_connections(2)
+        .acquire_timeout(Duration::from_secs(5))
+        .connect_with(to.host("127.0.0.1").port(port).ssl_mode(PgSslMode::Disable))
+        .await
+        .expect("pool");
+    let checks = [(Limit::hourly("intake.test_lost_answer", 1), Key::All)];
+    let run = async {
+        admit(&through, &checks, at(0)).await.expect("counted");
+        admit(&through, &checks, at(1)).await
+    };
+    let refused = tokio::time::timeout(Duration::from_secs(30), run)
+        .await
+        .expect("no hang");
+    proxy.abort();
+    assert_eq!(refused, Ok(Admission::Refused(checks[0].0)));
+    assert!(lost.load(Ordering::SeqCst), "an answer was lost");
+    assert_eq!(alerts(&pool, "intake.test_lost_answer").await, ["high"]);
 }

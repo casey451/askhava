@@ -22,16 +22,19 @@ pub use crate::alerts::{
     AWAY_SET_ACTION, Audience, COVERAGE_ALERT, CoverageCount, CoverageScope, DAYTIME_KINDS,
     DELIVERY_ALERT, DaytimePush, DeliveryCounts, DeliveryOutcome, EMAIL_LIMIT_ALERT,
     FAILED_TEXT_CALL_BACK_ALERT, HEALTH_ALERT, HEALTH_PUSH_AFTER, LEDGER_ALERT,
-    NUMBER_RESTORED_ALERT, NUMBER_SUSPENDED_ALERT, PUSH_AT_ONCE, PushAlert, PushItem, VENDOR_ALERT,
-    VENDOR_QUIET, VOLUME_HIGH_ALERT, acknowledge_cleared, add_push_item, alerts_to_push,
-    away_until, daytime_push_due, lock_coverage, mark_push_item_done, push_slot,
+    NUMBER_RESTORED_ALERT, NUMBER_SUSPENDED_ALERT, OWNER_RECOVERY_ALERT, PUSH_AT_ONCE, PushAlert,
+    PushItem, VENDOR_ALERT, VENDOR_QUIET, VOLUME_HIGH_ALERT, acknowledge_cleared, add_push_item,
+    alerts_to_push, away_until, daytime_push_due, lock_coverage, mark_push_item_done, push_slot,
     record_business_counts, record_daytime_push, record_delivery_counts, record_push,
     record_request_counts, set_away_until, vendor_quiet,
 };
-pub use crate::audit_subjects::{AuditSubject, audit_subjects, audited_ids};
+pub use crate::audit_attempts::audit_attempt;
+pub use crate::audit_subjects::{AuditSubject, audit_count, audit_subjects, audited_ids};
+pub use crate::contact_records::contact_has_help_or_alert;
 pub use crate::digest_rows::{
     DigestAlert, DigestRow, StatusChangeRow, TradeActive, digest_alerts, digest_opened,
-    digest_reminded, digest_sent, latest_digest, system_status_changes, trade_active_counts,
+    digest_reminded, digest_sent, latest_digest, system_moved_to, system_status_changes,
+    trade_active_counts,
 };
 pub use crate::help_keyword_of::{contact_created_at, help_keyword_of};
 pub use crate::help_request_keys::help_requests_of_homeowner;
@@ -58,7 +61,8 @@ pub use crate::scorecard_inputs::{
     not_a_fit_counts, record_minutes, record_not_a_fit,
 };
 pub use crate::service::{
-    EXPORT_PAGE_MAX, export_audit, is_paused, paused_trades, raise_alert, raise_kind_once,
+    EXPORT_PAGE_MAX, export_audit, is_paused, paused_trades, raise_alert, raise_alert_as,
+    raise_kind_once,
 };
 pub use crate::status_banner::{BannerBy, banner_shown, clear_banner, show_banner};
 pub use crate::volume_check::{VOLUME_LOW_ALERT, VolumeLevel, check_volume, volume_level};

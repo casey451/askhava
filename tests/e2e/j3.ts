@@ -14,7 +14,7 @@ import { deliverSuccess, standInCharges, STAND_IN } from "./j2";
 import { confirmPath, keyedUrl, openAsOwner, psql, seedPick, serve, signIn, stripeCalls, type Seeded, WAITING } from "./keyed";
 import { ownerCode, signInOwner } from "./owner_session";
 import { fixtureAt, seedContact, type JourneyOptions } from "./sentinel_helpers";
-import { contactByPhone, contactOfJob, Inventory } from "./sentinel_inventory";
+import { contactByPhone, contactOfJob, Inventory, lapseNotice } from "./sentinel_inventory";
 import { keyedTextIn } from "./twilio_signature";
 
 /** How a spec works the page: the mouse (`MOUSE`) or the keyboard alone (the a11y spec's). */
@@ -322,6 +322,7 @@ export async function step4FeeMode(j: J3): Promise<void> {
   expect(Number(version), "FEE-007: the switch needs a new authorization").toBeGreaterThan(Number(old));
   expect(psql(`SELECT count(*) FROM ops.audit_log WHERE id >= ${String(j.auditFrom)} AND action = 'payments.fee_mode_switched'`)).toBe("1");
   await oldPickRefused(j, before);
+  await sentinelLapse(j, before);
   const after = seedFor(j, await j.control.now());
   j.picks.push(after);
   await newPickRecordsAuthorization(j, after, version);
@@ -496,6 +497,22 @@ async function sentinelConfirm(j: J3, page: Page, seeded: Seeded): Promise<void>
   run.business(seeded.business, seeded.job);
   run.page("card", "business", seeded.business, seeded.job, await page.content());
   await run.checkpoint("pre-release", [seeded.job]);
+}
+/**
+ * PICK-046, FEE-007, D-7632: the refused old pick ended with no backup, so its homeowner gets one email. The app clock
+ * moves to its due time (8 a.m. when the press came at night) and on until it is sent, so no later checkpoint races it.
+ */
+async function sentinelLapse(j: J3, seeded: Seeded): Promise<void> {
+  const run = sentinels.get(j);
+  if (run === undefined) return;
+  const due = Number(psql(`SELECT extract(epoch FROM run_at)::bigint FROM core.task WHERE kind = 'jobs.homeowner_text'
+    AND payload->>'job' = '${seeded.job}' AND payload->>'template' = 'pick_lapsed'`));
+  expect(due, "her lapse notice is queued").toBeGreaterThan(0);
+  const wait = due - Math.floor(Date.parse(await j.control.now()) / 1000);
+  if (wait > 0) await j.control.advanceClock(wait);
+  await untilTasks(j, `SELECT count(*) FROM messaging.email_outbox WHERE template_id = 'pick_lapsed_email' AND status = 'sent'
+    AND '${seeded.pick}'::uuid = ANY(subject_ids)`, "1");
+  run.homeowner(j.picks.indexOf(seeded), contactOfJob(seeded.job), seeded.job, [lapseNotice(seeded.job, seeded.pick)]);
 }
 /** The J3 spec's steps with five seeded fake homeowners, then the closing checkpoint after By text. */
 export async function runSentinelJourney(options: JourneyOptions): Promise<void> {

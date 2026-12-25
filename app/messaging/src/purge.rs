@@ -15,7 +15,9 @@ use std::sync::Arc;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{AdapterError, IdempotencyKey, SmsBodyDelete};
-use laftly_core::api::{Claimed, Clock, HandlerError, NewTask, Registry, TaskError, enqueue};
+use laftly_core::api::{
+    Claimed, Clock, HandlerError, NewTask, Registry, TaskError, enqueue, without_task,
+};
 use laftly_ops::api::{NewAlert, Severity, raise_alert};
 use secrecy::SecretString;
 use serde_json::json;
@@ -44,8 +46,10 @@ const ALERT_FAILED: HandlerError =
 pub const DELETE_FAILED_ALERT: &str = "messaging.body_delete_failed";
 
 /// PRIV-027, TXT-020: queues one [`DELETE_KIND`] task for every inbound and outbound SID at least
-/// [`BODY_DELETE_AFTER`] old at `now` that has none yet; returns how many it newly queued. Safe to
-/// run twice: each SID's dedupe key makes a second queue a no-op.
+/// [`BODY_DELETE_AFTER`] old at `now` that has none yet; returns how many it newly queued. It looks
+/// back over every text, so a missed day catches up, but the SIDs already queued are left out in one
+/// read and only new ones are inserted (L-2239). Safe to run twice: each SID's dedupe key makes a
+/// second queue a no-op.
 ///
 /// # Errors
 ///
@@ -61,6 +65,9 @@ pub async fn queue_body_deletes(db: &mut PgConnection, now: Timestamp) -> Result
     .fetch_all(&mut *db)
     .await
     .map_err(|_| OutboxError::Database)?;
+    let sids = without_task(db, DELETE_KIND, &sids)
+        .await
+        .map_err(|_| OutboxError::Database)?;
     queue_sids(db, sids, now).await
 }
 

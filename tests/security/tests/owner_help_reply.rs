@@ -53,15 +53,22 @@ fn totp_code(secret: &[u8], now: Timestamp) -> String {
 /// The bootstrapped owner signed in at [`night`] with a TOTP code; the session's jar.
 async fn signed_in(db: &mut PgConnection) -> CookieJar {
     let now = night();
-    bootstrap_owner(db, Some(TOKEN), PASSWORD, now)
+    bootstrap_owner(db, (Some(TOKEN), &vault()), PASSWORD, now)
         .await
         .expect("bootstrap");
-    let secret: Vec<u8> = sqlx::query_scalar("SELECT totp_secret FROM portals.owner_factor")
-        .fetch_one(&mut *db)
-        .await
-        .expect("secret");
+    let (factor, owner, sealed): (sqlx::types::Uuid, sqlx::types::Uuid, Vec<u8>) =
+        sqlx::query_as("SELECT id, owner_id, totp_secret FROM portals.owner_factor")
+            .fetch_one(&mut *db)
+            .await
+            .expect("secret");
+    let secret = vault()
+        .open_owner_totp((factor, owner), &sealed)
+        .expect("opened")
+        .to_vec();
     let code = totp_code(&secret, now);
-    let auth = OwnerAuth::new("laftly.test", "https://laftly.test").expect("relying party");
+    let auth = OwnerAuth::new("laftly.test", "https://laftly.test")
+        .expect("relying party")
+        .with_vault(Some(std::sync::Arc::new(vault())));
     let factor = (PASSWORD, SecondFactor::Totp(&code));
     owner_sign_in(db, CookieJar::new(), factor, &auth, now)
         .await
@@ -305,7 +312,7 @@ async fn an_edited_repeat_keeps_the_draft_under_a_new_press(pool: PgPool) {
         "{page}"
     );
     assert!(!page.contains("Reply saved."));
-    assert!(page.contains(&format!(">{edit}</textarea>")));
+    assert!(page.contains(&format!(">\n{edit}</textarea>")));
     assert_eq!(count(&pool, REPLIES).await, 1);
     assert_eq!(count(&pool, OUTBOX).await, 1);
     let (_, input) = page.split_once(r#"name="press" value=""#).expect("press");
@@ -314,7 +321,7 @@ async fn an_edited_repeat_keeps_the_draft_under_a_new_press(pool: PgPool) {
     assert_ne!(fresh, press);
     let (status, page) = reply(&app, &jar, (request, Some(fresh)), edit).await;
     assert!(status == 200 && page.contains("Reply saved."), "{page}");
-    assert!(!page.contains(&format!(">{edit}</textarea>")));
+    assert!(!page.contains(&format!(">\n{edit}</textarea>")));
     assert_eq!(count(&pool, REPLIES).await, 2);
     assert_eq!(count(&pool, OUTBOX).await, 2);
     let bodies: Vec<String> = sqlx::query_scalar("SELECT body FROM messaging.outbox")
@@ -349,4 +356,15 @@ async fn help_close_and_reopen_report_only_transitions(pool: PgPool) {
             }
         }
     }
+}
+
+/// Fake vault keys; they seal the owner's authenticator secret (L-0393).
+fn vault() -> laftly_privacy::api::Vault {
+    use base64::Engine as _;
+    let key = |b: u8| {
+        let text = base64::engine::general_purpose::STANDARD.encode([b; 32]);
+        secrecy::SecretString::from(format!("1:{text}"))
+    };
+    let url = secrecy::SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
+    laftly_privacy::api::Vault::new(&key(0x39), &key(0x93), &url).expect("vault")
 }

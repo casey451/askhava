@@ -40,7 +40,7 @@ pub use crate::business_eligibility::{
 };
 pub use crate::business_notices::{
     BUSINESS_NOTICE_KIND, JOB_CARD_TEMPLATE, LINK_LIFE, NoticeOutcome, NoticeSender, NoticeWorker,
-    PickEmail, PickEmailAsk, SIGN_IN_URL, SendChecks, business_notice, card_notice_accepted,
+    PickEmail, PickEmailAsk, SIGN_IN_URL, SendChecks, business_notice, card_notices_accepted,
     held_until, run_business_notice, sign_in_link,
 };
 pub use crate::checkin_email::{
@@ -55,8 +55,10 @@ pub use crate::consent_alerts::{
     schedule_optout_rate_check, weekly_optout_rates,
 };
 pub use crate::consent_purge::{
-    DeletedLog, delete_message_log, due_numbers, purge_optout_events, try_lock_message_log,
+    DeletedLog, delete_message_log, due_numbers, purge_optout_events, quiet_optout_digests,
+    try_lock_message_log, without_messages,
 };
+pub use crate::contact_records::contact_has_messages;
 pub use crate::coverage_email::{
     COVERAGE_EMAIL_TEMPLATE, CoverageFacts, OWNER_INBOX, coverage_lines, queue_coverage_email,
     town_words, trade_subject,
@@ -120,13 +122,14 @@ pub use crate::optout_email::{
     OPTOUT_CONFIRMATION_EMAIL, OPTOUT_WROTE_AGAIN_EMAIL, OptOutEmailSender, WROTE_AGAIN_ACTION,
     WroteAgain, queue_optout_confirmation_email, queue_optout_wrote_again, render_wrote_again,
 };
+pub use crate::optout_link::{link_optout_events_batch, optout_event_backlog};
 pub use crate::optout_records::{OptOutRecord, optout_records};
 pub use crate::outbox_sender::WindowCheck;
 pub use crate::outbox_sender::{
     CLOSE_TEXTS, EXPIRED_ACTION, LinePhones, NoBusiness,
     OUTCOME_UNKNOWN_ALERT as SEND_OUTCOME_UNKNOWN_ALERT, OutboxSender, PhoneUnread, SEND_DUE_KIND,
-    SEND_EVERY, STALE_AFTER, ensure_send_due, expire_job_rows, register_send_due, run_send_due,
-    schedule_send_due,
+    SEND_EVERY, STALE_AFTER, ensure_send_due, expire_answered_rows, expire_job_rows,
+    register_send_due, run_send_due, schedule_send_due,
 };
 pub use crate::outbox_sender::{UrgencyRead, UrgencySource};
 pub use crate::purge::{
@@ -177,7 +180,7 @@ pub use crate::spanish_switch::{
     turn_spanish_off, turn_spanish_on,
 };
 pub use crate::status::DeliveryStatus;
-pub use crate::suppression_backlog::suppression_backlog;
+pub use crate::suppression_backlog::{sender_line_backlog, suppression_backlog};
 pub use crate::suppression_recovery::{
     SUPPRESSION_RECOVERY_KIND, defer_suppression, run_suppression_recovery,
 };
@@ -251,6 +254,24 @@ struct AccountView<'a> {
 /// [`EmailError::PostalAddress`], [`EmailError::Template`] or [`EmailError::Database`].
 pub async fn queue_account_email(
     db: &mut sqlx::PgConnection,
+    keys: (&secrecy::SecretString, (&str, MailboxKind)),
+    ids: (&str, sqlx::types::Uuid, &[sqlx::types::Uuid]),
+    words: (&str, &[String]),
+    now: jiff::Timestamp,
+) -> Result<(sqlx::types::Uuid, bool), EmailError> {
+    queue_account_email_in(db, Language::En, keys, ids, words, now).await
+}
+
+/// BIZ-018: [`queue_account_email`] for a person whose words are in `language`: the page language, the
+/// footer and the legal line are in it too, so a screen reader reads the whole email in one voice
+/// (Hermes L-2840). The key is the same in either language, so a repeat still stores nothing.
+///
+/// # Errors
+///
+/// As [`queue_account_email`].
+pub async fn queue_account_email_in(
+    db: &mut sqlx::PgConnection,
+    language: Language,
     (secret, (postal, kind)): (&secrecy::SecretString, (&str, MailboxKind)),
     (template_id, mailbox, subject_ids): (&str, sqlx::types::Uuid, &[sqlx::types::Uuid]),
     (subject, lines): (&str, &[String]),
@@ -258,13 +279,16 @@ pub async fn queue_account_email(
 ) -> Result<(sqlx::types::Uuid, bool), EmailError> {
     use askama::Template;
     PostalAddress::new(postal, kind)?;
-    let (why, manage_label) = crate::email::footer_lines(Audience::Business, Language::En);
+    let (why, manage_label) = crate::email::footer_lines(Audience::Business, language);
     let (portal, legal) = (
         OnDomain("/b").to_string(),
-        crate::email::legal_name(Language::En),
+        crate::email::legal_name(language),
     );
     let view = AccountView {
-        lang: "en",
+        lang: match language {
+            Language::En => "en",
+            Language::Es => "es",
+        },
         subject,
         lines,
         why: &why,

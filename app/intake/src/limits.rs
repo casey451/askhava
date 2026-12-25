@@ -28,10 +28,13 @@ use std::net::IpAddr;
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{RateDecision, ip_bucket, rate_limit_hit, rate_limit_hit_on};
-use laftly_ops::api::{NewAlert, Severity, raise_alert};
+use laftly_ops::api::{NewAlert, Severity, raise_alert, raise_alert_as};
+use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;
 use sqlx::{Acquire, Connection, PgConnection, PgPool, Postgres};
 use thiserror::Error;
+
+use crate::web_chat::MAX_CODE_TRIES;
 
 /// New requests one phone (her vault contact) may open per hour (SEC-014); its refusal is one
 /// homeowner, not a burst, so its alert is Normal (the weekly digest, D-1953).
@@ -43,7 +46,15 @@ pub const REQUESTS_PER_IP: Limit = Limit::hourly("intake.requests_per_ip", 10);
 pub const REQUESTS_ALL: Limit = Limit::hourly("intake.requests_all", 40);
 /// New web-chat sessions one trusted client IP may start per clock hour, apart from the
 /// new-request and code-send counters (SEC-014, SEC-040, D-6342).
-pub const WEB_CHATS_PER_IP: Limit = Limit::hourly("intake.web_chats_per_ip", 10).quiet();
+pub const WEB_CHATS_PER_IP: Limit = Limit::hourly("intake.web_chats_per_ip", 10);
+/// Code tries on one number (her vault contact) per code life, every web chat together: the tries
+/// the homeowner sign-in gives one challenge (SEC-020, SEC-055, D-2348, D-7638).
+pub const CODE_TRIES_PER_NUMBER: Limit = Limit {
+    scope: "intake.chat_code_tries_per_number",
+    max: MAX_CODE_TRIES,
+    window: Window::CodeLife,
+    alert: Severity::High,
+};
 /// Message turns one web-chat session is admitted before its request opens (D-6342).
 pub const PRE_CODE_TURNS: i32 = 10;
 
@@ -61,6 +72,8 @@ pub enum LimitError {
 /// How long a limit's window is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Window {
+    /// Ten clock minutes, as long as a texted code lives (SEC-055, D-2348).
+    CodeLife,
     /// A clock hour.
     Hour,
     /// An Arizona calendar day (UTC-7 all year).
@@ -149,6 +162,7 @@ fn bucket(limit: Limit, key: Key) -> String {
 /// hours.
 fn span(now: Timestamp, window: Window) -> (Timestamp, SignedDuration) {
     match window {
+        Window::CodeLife => (now, SignedDuration::from_mins(10)),
         Window::Hour => (now, SignedDuration::from_hours(1)),
         Window::ArizonaDay => (
             now - SignedDuration::from_hours(7),
@@ -196,20 +210,30 @@ pub async fn admit(
     now: Timestamp,
 ) -> Result<Admission, LimitError> {
     for &(limit, key) in checks {
-        let decision = count(pool, &bucket(limit, key), (now, limit.window), limit.max).await?;
-        if decision == RateDecision::Limited {
-            alert_once(pool, limit, now).await?;
+        let decision = count(pool, &bucket(limit, key), (now, limit.window), limit.max).await;
+        if decision.map_err(|e| unkept(limit, e))? == RateDecision::Limited {
+            let alerted = alert_once(pool, limit, now).await;
+            alerted.map_err(|e| unkept(limit, e))?;
             return Ok(Admission::Refused(limit));
         }
     }
     Ok(Admission::Admitted)
 }
 
+/// Logs that `limit` could not be counted or its alert not written, by scope alone, and gives `error`
+/// back. Every caller refuses on it, and most answer as for a full limit, so without this line an
+/// outage reads as visitors trying too often (SEC-014, SEC-048, R5; Hermes L-0016).
+fn unkept(limit: Limit, error: LimitError) -> LimitError {
+    tracing::error!(limit = limit.scope, %error, "a rate limit could not be kept");
+    error
+}
+
 /// One alert per scope and window (SEC-015): the `<scope>:alerted` bucket admits only its first
 /// hit, and that refusal writes the alert, trying [`ALERT_TRIES`] times, since
 /// `core`'s counter cannot take the marker back. Holding the alert in a transaction until the
 /// marker answers would need two connections per refusal and starves the pool in a burst
-/// (D-1953). Every try failing is [`LimitError::Alert`], which the caller logs.
+/// (D-1953). Every try failing is [`LimitError::Alert`], which [`unkept`] logs. Every try writes
+/// under one ID ([`alert_id`]), so a stored alert whose answer was lost stays one (D-7666).
 async fn alert_once(pool: &PgPool, limit: Limit, now: Timestamp) -> Result<(), LimitError> {
     let flag = format!("{}:alerted", limit.scope);
     if count(pool, &flag, (now, limit.window), 1).await? == RateDecision::Limited {
@@ -220,12 +244,13 @@ async fn alert_once(pool: &PgPool, limit: Limit, now: Timestamp) -> Result<(), L
         severity: limit.alert,
         subject: None,
     };
-    let mut tried = write_alert(pool, &alert).await;
+    let id = alert_id(limit, now);
+    let mut tried = write_alert(pool, id, &alert).await;
     for _ in 1..ALERT_TRIES {
         if tried.is_ok() {
             break;
         }
-        tried = write_alert(pool, &alert).await;
+        tried = write_alert(pool, id, &alert).await;
     }
     tried
 }
@@ -234,11 +259,19 @@ async fn alert_once(pool: &PgPool, limit: Limit, now: Timestamp) -> Result<(), L
 /// (D-1953).
 pub const ALERT_TRIES: usize = 3;
 
-async fn write_alert(pool: &PgPool, alert: &NewAlert) -> Result<(), LimitError> {
+/// The ID of the alert the refusal at `now` raises: only one refusal takes a window's marker, so the
+/// scope and that instant name the alert.
+fn alert_id(limit: Limit, now: Timestamp) -> Uuid {
+    let name = format!("{}:{}", limit.scope, now.as_nanosecond());
+    let mut id = [0; 16];
+    id.copy_from_slice(&Sha256::digest(name)[..16]);
+    Uuid::from_bytes(id)
+}
+
+async fn write_alert(pool: &PgPool, id: Uuid, alert: &NewAlert) -> Result<(), LimitError> {
     let mut conn = pool.acquire().await.map_err(|_| LimitError::Alert)?;
-    raise_alert(&mut conn, alert)
+    raise_alert_as(&mut conn, id, alert)
         .await
-        .map(|_| ())
         .map_err(|_| LimitError::Alert)
 }
 
@@ -325,10 +358,12 @@ async fn admit_on(
     now: Timestamp,
 ) -> Result<Admission, LimitError> {
     for &(limit, key) in checks {
-        let decision = count_on(conn, &bucket(limit, key), (now, limit.window), limit.max).await?;
-        if decision == RateDecision::Limited {
+        let failed = |e| unkept(limit, e);
+        let decision = count_on(conn, &bucket(limit, key), (now, limit.window), limit.max).await;
+        if decision.map_err(failed)? == RateDecision::Limited {
             let flag = format!("{}:alerted", limit.scope);
-            if count_on(conn, &flag, (now, limit.window), 1).await? != RateDecision::Limited {
+            let first = count_on(conn, &flag, (now, limit.window), 1).await;
+            if first.map_err(failed)? != RateDecision::Limited {
                 let alert = NewAlert {
                     kind: limit.scope,
                     severity: limit.alert,
@@ -336,7 +371,7 @@ async fn admit_on(
                 };
                 raise_alert(conn, &alert)
                     .await
-                    .map_err(|_| LimitError::Alert)?;
+                    .map_err(|_| failed(LimitError::Alert))?;
             }
             return Ok(Admission::Refused(limit));
         }

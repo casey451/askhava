@@ -13,11 +13,12 @@
 
 use jiff::Timestamp;
 use laftly_businesses::api::{
-    AUTO_REPLY_TEMPLATE, Acting, CONSENT_VERSION, Checks, ConsentChannel, ConsentError, Event,
-    PHONE_STOPPED_KIND, Roles, WELCOME_KIND, add_member, add_owner, advertisement_line, apply,
-    auto_reply_due, business, consent_box, create, may_get_cards, may_recruit, may_text,
-    no_calls_line, phone_stopped, record_consent, recruiting_email, remove_member, request_welcome,
-    stop_recruiting, stopped_email_line, welcome_lines, welcome_sent,
+    AUTO_REPLY_TEMPLATE, Acting, CONSENT_VERSION, CONTACT_CARD_PATH, Checks, ConsentChannel,
+    ConsentError, Event, PHONE_STOPPED_KIND, Roles, WELCOME_KIND, add_member, add_owner,
+    advertisement_line, apply, auto_reply_due, business, consent_box, create, may_get_cards,
+    may_recruit, may_text, no_calls_line, phone_stopped, record_consent, recruiting_email,
+    remove_member, request_welcome, stop_recruiting, stopped_email_line, welcome_lines,
+    welcome_sent,
 };
 use laftly_core::api::brand;
 use laftly_messaging::api::{Language, MailboxKind, count_segments, render, template_ids};
@@ -392,7 +393,7 @@ const SIGN_UP_PINS: [&str; 7] = [
     "I agree to get job and account notices from {brand} by email at the address above, not on paper. I agree to get job-card texts from {brand} at the phone number above. Message frequency varies. Message and data rates may apply. Text STOP to stop or HELP for help. {brand} never places recorded or automated calls to you. You can change this any time in your portal.",
     "This email is an advertisement for {brand}.",
     "Welcome to {brand}. Your business is active and can now get job cards.",
-    "Save the attached contact card, \"{brand} homeowner calls\". Calls from these numbers are homeowners who chose your quote, calling on a {brand} masked number. {brand} never calls you.",
+    "Save the contact card linked at the end of this email, \"{brand} homeowner calls\". Calls from these numbers are homeowners who chose your quote, calling on a {brand} masked number. {brand} never calls you.",
     "To change how you get notices, sign in at https://{domain}/b.",
     "The trades you picked aren't open on {brand} yet, so you're on the waitlist. Your join date is kept. No priority; everyone waiting is told at once.",
     "{brand} is not a contractor. It passes along this request and the homeowner's choice. If the homeowner picks you, they hire you directly; {brand} doesn't direct, schedule, supervise or pay for the work.",
@@ -455,11 +456,11 @@ const COMPLAINT_PINS: [(&str, bool); 6] = [
         true,
     ),
     (
-        "{brand_short}: Sam, on your team, linked the phone number ending in 0142 to your account. If you don't recognize it, sign in at {domain}/b and remove it.",
+        "Sam linked a new phone to Desert Pipe Co on {brand}. It works only after you approve it: https://example.test/approve",
         false,
     ),
     (
-        "{brand_short}: Sam, de su equipo, vinculó el número que termina en 0142 a su cuenta. Si no lo reconoce, entre en {domain}/b y quítelo.",
+        "Sam vinculó un teléfono nuevo a Desert Pipe Co en {brand}. Solo funcionará cuando usted lo apruebe: https://example.test/approve",
         true,
     ),
     (
@@ -476,18 +477,23 @@ const COMPLAINT_PINS: [(&str, bool); 6] = [
 /// English and Spanish, the About us reasons and the returned-address banner, byte for byte.
 #[test]
 fn td_word_36_complaint_about_us_and_banner_lines_are_unchanged_under_the_embedded_brand() {
-    use laftly_businesses::api::{AboutUsRefusal, ReplyFacts, phone_linked_line, returned_line};
+    use laftly_businesses::api::{AboutUsRefusal, ReplyFacts, phone_linked_words, returned_line};
     let facts = ReplyFacts {
         business: "Desert Pipe Co",
         number: "(928) 555-0142",
         job: "1042",
         trade: "plumbing",
     };
+    let words = |spanish| {
+        let names = (Some("Sam"), Some("Desert Pipe Co"));
+        let [_, body] = phone_linked_words(spanish, names, "https://example.test/approve");
+        body
+    };
     let got = [
         facts.text(false),
         facts.text(true),
-        phone_linked_line("Sam", "0142", false),
-        phone_linked_line("Sam", "0142", true),
+        words(false),
+        words(true),
         AboutUsRefusal::Contact.reason(),
         AboutUsRefusal::Channel.reason(),
     ];
@@ -528,4 +534,19 @@ fn td_word_36_quote_bounce_and_job_page_link_are_unchanged_under_the_embedded_br
         job_page_prefix(),
         branded("https://{domain}/b/jobs/", false)
     );
+}
+
+/// CON-020, BIZ-046 (Hermes L-3314): the welcome email has no attachment, so no line says it has:
+/// it points to the last line, which links the card.
+#[test]
+fn td_con_20_the_welcome_points_to_the_card_link_it_ends_with() {
+    let lines = welcome_lines();
+    assert!(!lines.iter().any(|l| l.contains("attached")));
+    let last = lines.last().expect("a last line");
+    let link = format!("https://{}/{CONTACT_CARD_PATH}", brand().domain());
+    assert!(last.contains(&link), "{last}");
+    let points = lines
+        .iter()
+        .filter(|l| l.contains("at the end of this email"));
+    assert_eq!(points.count(), 1);
 }

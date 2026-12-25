@@ -7,7 +7,7 @@
 //! `templates/site_layout.html` (its footer, WEB-003, WEB-004, WORD-002) and sets `banner_shown`
 //! first (WEB-007). The home page's numbers come only from `intake::api::home_numbers` (the card
 //! and quote records, WEB-028, D-466) and show nothing below [`SitePages`]' threshold. The served
-//! `/` keeps the numbers (never the HTML) for [`HOME_NUMBERS_WINDOW`] in a [`HomeNumbersCache`]
+//! `/` keeps the numbers (never the HTML) for `HOME_NUMBERS_WINDOW` in a [`HomeNumbersCache`]
 //! held by the router, and reads the banner and, on a miss, the numbers on one pooled connection
 //! (D-4098); [`home_html`] reads them uncached. The fee
 //! amounts come from `payments::api::Tier` (WEB-026). GET only; nothing is written.
@@ -26,7 +26,7 @@
 //! BIZ-030, REC-009) and the business help page `/business/help` (WEB-020's safety tip). The
 //! business page shows one fake sample card per switched-on trade from `catalog::api::category_list`,
 //! the city-license guide ([`CityGuide`]) on no-license cards, and each switched-off trade's
-//! waitlist count from `businesses::api::trade_count` with the nil business ID (D-4044). Its
+//! waitlist count from `businesses::api::waitlist_counts` (D-4044, D-7652). Its
 //! WEB-024 line follows `businesses::api::business_texting_on` with the business number set by
 //! [`SitePages::with_business_number`]; no number or a failed read shows the switch-off line (T769,
 //! D-4931).
@@ -41,8 +41,7 @@
 //! `legal_pages::accessibility_statement` when the router is built, never a third copy.
 
 use std::any::Any;
-use std::sync::{Arc, Mutex, PoisonError};
-use std::time::{Duration, Instant};
+use std::sync::Arc;
 
 use askama::Template;
 use axum::http::StatusCode;
@@ -50,16 +49,16 @@ use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
 use axum::{Extension, Router};
 use jiff::{SignedDuration, Timestamp};
-use laftly_businesses::api::{business_texting_on, homeowner_texting_number, trade_count};
+use laftly_businesses::api::{business_texting_on, homeowner_texting_number, waitlist_counts};
 use laftly_catalog::api::{CategoryListing, category_list};
 use laftly_core::api::{Environment, Settings, arizona_time, brand};
 use laftly_payments::api::Tier;
 use sqlx::{PgConnection, PgPool};
-use uuid::Uuid;
 
 use crate::chat::{ChatCsrf, WORDS_MAX_CHARS};
+use crate::home_numbers::{Claim, HOME_NUMBERS_LIMIT, HomeNumbersCache};
 use crate::legal_pages::{LegalDoc, accessibility_statement};
-use crate::routes::{banner_shown, banner_shown_on};
+use crate::routes::{banner_and_ai, banner_hidden, banner_shown, banner_shown_on};
 
 /// The home page (WEB-001).
 pub const HOME_PATH: &str = "/";
@@ -262,53 +261,6 @@ impl Shown {
             range: "Mar 1, 2027 to Apr 1, 2027".to_owned(),
             trades: "4 trades".to_owned(),
         }
-    }
-}
-
-/// WEB-028, D-4098: how long the served home page keeps its numbers. Not a spec value (so not a
-/// setting): it only bounds the database work an anonymous `GET /` can cause, since site pages
-/// have no rate limit and the pool is small; the figures are public aggregates that move slowly,
-/// so a minute-old figure is still a computed one.
-pub const HOME_NUMBERS_WINDOW: Duration = Duration::from_secs(60);
-
-/// WEB-028, D-4098: the home page's last shown numbers and when they were read, held by one page
-/// router (never a process-wide static, so separate routers never share figures). It keeps the
-/// numbers only, never rendered HTML; `None` (below the threshold) is kept like a value, and a
-/// failed read is never kept.
-#[derive(Debug)]
-pub struct HomeNumbersCache {
-    window: Duration,
-    kept: Mutex<Option<(Instant, Option<Shown>)>>,
-}
-
-impl Default for HomeNumbersCache {
-    /// An empty cache keeping numbers for [`HOME_NUMBERS_WINDOW`].
-    fn default() -> Self {
-        Self::new(HOME_NUMBERS_WINDOW)
-    }
-}
-
-impl HomeNumbersCache {
-    /// An empty cache keeping numbers for `window` (a test shortens it).
-    #[must_use]
-    pub fn new(window: Duration) -> Self {
-        Self {
-            window,
-            kept: Mutex::new(None),
-        }
-    }
-
-    /// The kept numbers while still inside the window, else `None` (a miss).
-    fn fresh(&self) -> Option<Option<Shown>> {
-        let kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
-        kept.as_ref()
-            .filter(|(at, _)| at.elapsed() < self.window)
-            .map(|(_, shown)| shown.clone())
-    }
-
-    /// Keeps `shown` from now on.
-    fn keep(&self, shown: Option<Shown>) {
-        *self.kept.lock().unwrap_or_else(PoisonError::into_inner) = Some((Instant::now(), shown));
     }
 }
 
@@ -523,16 +475,9 @@ pub fn help_routes(pool: PgPool, env: Environment) -> Router {
 /// WEB-008, WEB-025, WORD-009, AI-018: the help page with the AI switch read as it renders; a
 /// failed read shows the switched-off wording and logs one warning with no values (R5).
 async fn help_html(pool: &PgPool, env: Environment, csrf: String) -> Result<String, askama::Error> {
-    let read = match pool.acquire().await {
-        Ok(mut db) => laftly_intake::api::ai_on(&mut db, env).await.ok(),
-        Err(_) => None,
-    };
-    let ai_on = read.unwrap_or_else(|| {
-        tracing::warn!("AI switch read failed; the help page shows the switched-off wording");
-        false
-    });
+    let (banner_shown, ai_on) = banner_and_ai(pool, env).await;
     HelpPage {
-        banner_shown: banner_shown(pool).await,
+        banner_shown,
         ai_on,
         old_name: old_name(),
         csrf,
@@ -552,15 +497,15 @@ fn old_name() -> String {
 /// WEB-015 (services, when not `coverage`) or WEB-023 (coverage), read from the catalog's list
 /// (D-3879); a failed read is a bare 500 with one warning and no values (R5), never an empty list.
 async fn listed_page(pool: &PgPool, coverage: bool) -> Response {
-    let read = match pool.acquire().await {
-        Ok(mut db) => category_list(&mut db).await.ok(),
-        Err(_) => None,
+    let read = async {
+        let mut db = pool.acquire().await.ok()?;
+        let list = category_list(&mut db).await.ok()?;
+        Some((list, banner_shown_on(&mut db).await))
     };
-    let Some(list) = read else {
+    let Some((list, banner_shown)) = read.await else {
         tracing::warn!("category list read failed; the page is not shown");
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
-    let banner_shown = banner_shown(pool).await;
     let (on, off): (Vec<_>, Vec<_>) = list.categories.into_iter().partition(|c| c.enabled);
     if !coverage {
         return respond(
@@ -581,7 +526,7 @@ async fn listed_page(pool: &PgPool, coverage: bool) -> Response {
 }
 
 /// WEB-001, WEB-012: the site pages' router over `pool`, with `pages`' settings and its own
-/// home numbers cache of [`HOME_NUMBERS_WINDOW`] (D-4098).
+/// home numbers cache of `HOME_NUMBERS_WINDOW` (D-4098).
 pub fn page_routes(pool: PgPool, pages: SitePages) -> Router {
     page_routes_with(pool, pages, HomeNumbersCache::default())
 }
@@ -658,11 +603,14 @@ fn business_routes(state: &Arc<(PgPool, SitePages)>) -> Router {
 /// Spanish consent line only while [`homeowner_texting`] answers one; no pooled connection shows
 /// neither.
 async fn es_home_html(pool: &PgPool, pages: &SitePages) -> Result<String, askama::Error> {
-    let texting = match pool.acquire().await {
-        Ok(mut db) => homeowner_texting(&mut db, pages).await,
-        Err(_) => None,
+    let (banner_shown, texting) = match pool.acquire().await {
+        Ok(mut db) => (
+            banner_shown_on(&mut db).await,
+            homeowner_texting(&mut db, pages).await,
+        ),
+        Err(_) => (banner_hidden(), None),
     };
-    es_home_page(pages, banner_shown(pool).await, texting)
+    es_home_page(pages, banner_shown, texting)
 }
 
 /// The Spanish home page with its banner and texting number decided; no database. `pub(crate)`
@@ -688,13 +636,19 @@ pub(crate) fn es_home_page(
 }
 
 /// WEB-018 to WEB-021, WEB-024: the business page, in Spanish when `spanish` (WEB-019). Its
-/// WEB-024 line follows [`texting_on`] (TXT-035, D-4931). A failed facts read is a bare 500 with one warning and no values (R5), never an empty list.
+/// WEB-024 line follows [`texting_on`] (TXT-035, D-4931). Every read is on one pooled connection
+/// (D-7652). A failed facts read is a bare 500 with one warning and no values (R5), never an empty list.
 async fn business_page(pool: &PgPool, pages: &SitePages, spanish: bool) -> Response {
-    let Some(facts) = business_facts(pool, pages).await else {
+    let read = async {
+        let mut db = pool.acquire().await.ok()?;
+        let facts = business_facts(&mut db, pages).await?;
+        let banner_shown = banner_shown_on(&mut db).await;
+        Some((facts, banner_shown, texting_on(&mut db, pages).await))
+    };
+    let Some((facts, banner_shown, texting_on)) = read.await else {
         tracing::warn!("business page reads failed; the page is not shown");
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
-    let (banner_shown, texting_on) = (banner_shown(pool).await, texting_on(pool, pages).await);
     respond(if spanish {
         EsBusinessPage {
             banner_shown,
@@ -713,44 +667,37 @@ async fn business_page(pool: &PgPool, pages: &SitePages, spanish: bool) -> Respo
 }
 
 /// TXT-035, BIZ-036, WEB-024, D-4931: whether the business page shows the switch-on line: the
-/// stored business-texting switch is on and a business number is set. It fails closed: no number,
-/// the switch off, no pooled connection or a failed read is `false`.
-async fn texting_on(pool: &PgPool, pages: &SitePages) -> bool {
+/// stored business-texting switch is on and a business number is set. It fails closed: no number
+/// (nothing is read), the switch off or a failed read is `false`.
+async fn texting_on(db: &mut PgConnection, pages: &SitePages) -> bool {
     let number = pages
         .business
         .0
         .as_deref()
         .and_then(|n| n.downcast_ref().cloned());
-    match pool.acquire().await {
-        Ok(mut db) => business_texting_on(&mut db, number).await,
-        Err(_) => false,
-    }
+    number.is_some() && business_texting_on(db, number).await
 }
 
 /// WEB-020, D-4044: a sample card per switched-on trade (the guide on no-license ones) and, per
-/// switched-off trade, the waitlisted businesses that chose it; `None` when a read fails.
-async fn business_facts(pool: &PgPool, pages: &SitePages) -> Option<BusinessFacts> {
-    let mut db = pool.acquire().await.ok()?;
-    let list = category_list(&mut db).await.ok()?;
-    let (mut cards, mut later) = (Vec::new(), Vec::new());
-    for trade in list.categories {
-        if trade.enabled {
-            let guide = trade.license_kind == "none";
-            let (code, name) = (trade.code, trade.name);
-            cards.push(SampleCard { code, name, guide });
-        } else {
-            let waiting = trade_count(&mut db, Uuid::nil(), &trade.code, true)
-                .await
-                .ok()?;
-            later.push(Waiting {
-                name: trade.name,
-                waiting,
-            });
-        }
-    }
+/// switched-off trade, the waitlisted businesses that chose it, all counted in one statement
+/// (D-7652); `None` when a read fails.
+async fn business_facts(db: &mut PgConnection, pages: &SitePages) -> Option<BusinessFacts> {
+    let list = category_list(db).await.ok()?;
+    let (on, off): (Vec<_>, Vec<_>) = list.categories.into_iter().partition(|c| c.enabled);
+    let codes: Vec<String> = off.iter().map(|c| c.code.clone()).collect();
+    let counts = waitlist_counts(db, &codes).await.ok()?;
+    let card = |c: CategoryListing| SampleCard {
+        guide: c.license_kind == "none",
+        code: c.code,
+        name: c.name,
+    };
+    let later = |c: CategoryListing| Waiting {
+        waiting: counts.get(&c.code).copied().unwrap_or(0),
+        name: c.name,
+    };
     Some(BusinessFacts {
-        cards,
-        later,
+        cards: on.into_iter().map(card).collect(),
+        later: off.into_iter().map(later).collect(),
         guide: pages.guide.clone(),
         who: pages.who.clone(),
         fees: Fees::from_tiers(),
@@ -792,7 +739,9 @@ pub async fn home_html(pool: &PgPool, pages: &SitePages) -> Result<String, askam
 }
 
 /// WEB-007, WEB-028, D-4098: the home page on one pooled connection: the banner, then the
-/// numbers from `cache` while fresh, else read (and kept when the read succeeds). A failed
+/// numbers from `cache` while fresh or while another request reads them (D-7652), else read (and
+/// kept when the read succeeds). A read past [`HOME_NUMBERS_LIMIT`] is a failed one, and its
+/// connection is closed, not given back with the query still running. A failed
 /// acquire shows neither (one warning, no values, R5).
 async fn home_read(
     pool: &PgPool,
@@ -806,12 +755,17 @@ async fn home_read(
     };
     let banner_shown = banner_shown_on(&mut db).await;
     let texting = homeowner_texting(&mut db, pages).await;
-    let numbers = match cache.and_then(HomeNumbersCache::fresh) {
-        Some(kept) => kept,
-        None => {
-            let read = numbers(&mut db, pages.min_jobs).await;
-            if let (Some(cache), Some(found)) = (cache, &read) {
-                cache.keep(found.clone());
+    let numbers = match cache.map(HomeNumbersCache::claim) {
+        Some(Claim::Kept(kept)) => kept,
+        claimed => {
+            let read = tokio::time::timeout(HOME_NUMBERS_LIMIT, numbers(&mut db, pages.min_jobs));
+            let read = read.await.unwrap_or_else(|_| {
+                tracing::warn!("home numbers read took too long; the page shows none");
+                db.close_on_drop();
+                None
+            });
+            if let (Some(Claim::Read(reading)), Some(found)) = (claimed, &read) {
+                reading.keep(found.clone());
             }
             read.flatten()
         }

@@ -22,6 +22,7 @@ use jiff_sqlx::ToSqlx;
 use laftly_core::api::{Claimed, Environment, ManualClock};
 use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
 use laftly_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
+use laftly_integration::{executed, one_connection};
 use laftly_jobs::api::{JobStatus, PROBLEM_ALERT, PROBLEM_SAFETY_ALERT, move_to};
 use laftly_ops::api::Actor;
 use laftly_picks::api::{ContactChoice, record_contact_choice};
@@ -501,4 +502,87 @@ async fn a_lost_problem_race_keeps_only_the_receipt(pool: PgPool) {
     assert!(kept(&pool, job).await.is_empty());
     assert!(problem_alerts(&pool).await.is_empty());
     assert_eq!(answer_count(&pool, job).await, 0);
+}
+
+/// Adds `job` (Connected at `connected`, no pick) to her closed request, as its first job or, with
+/// `linked`, as a stored job link.
+async fn another_request(db: &mut PgConnection, connected: Timestamp, linked: bool) -> Uuid {
+    let job = laftly_jobs::api::create(db, connected, false, Actor::System).await;
+    let job = job.expect("job");
+    sqlx::query("UPDATE jobs.job SET status = 'connected' WHERE id = $1")
+        .bind(job)
+        .execute(&mut *db)
+        .await
+        .expect("connected");
+    let request: Uuid = sqlx::query_scalar(
+        "INSERT INTO intake.conversation (homeowner_id, job_id, language, first_inbox_id, \
+         consent_template, consent_sent_at, opened_at, closed_at) SELECT id, $1, 'en', \
+         gen_random_uuid(), 'consent', $2, $2, $2 FROM intake.homeowner RETURNING id",
+    )
+    .bind((!linked).then_some(job))
+    .bind(connected.to_sqlx())
+    .fetch_one(&mut *db)
+    .await
+    .expect("request");
+    if linked {
+        sqlx::query(
+            "INSERT INTO intake.intake_answer (conversation_id, question_id, choice, answered_at) \
+             VALUES ($1, 'job.' || $2, $2, $3)",
+        )
+        .bind(request)
+        .bind(job.simple().to_string())
+        .bind(connected.to_sqlx())
+        .execute(&mut *db)
+        .await
+        .expect("link");
+    }
+    job
+}
+
+/// TD-JOB-12 (JOB-015; L-1626, L-1630): with jobs in several requests, first jobs and linked ones, each
+/// NO answers the latest connection whose check-in is due, then the next; one not due is passed over.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_job_12_the_latest_due_connection_answers_across_requests(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    let oldest = connected_job(&mut db, days_ago(9)).await;
+    let not_due = another_request(&mut db, days_ago(1), false).await;
+    let latest = another_request(&mut db, days_ago(5), true).await;
+    let middle = another_request(&mut db, days_ago(7), false).await;
+    drop(db);
+    let h = hooks(&pool);
+    let mut closed = Vec::new();
+    for (n, job) in [(31, latest), (32, middle), (33, oldest)] {
+        assert_eq!(text(&h, n, "NO").await, StatusCode::OK);
+        closed.push(job);
+        for job in [latest, middle, oldest, not_due] {
+            let want = closed.contains(&job);
+            assert_eq!(status(&pool, job).await == "closed", want, "text {n}");
+        }
+    }
+}
+
+/// JOB-015 (L-1626, L-1630, D-7666): a check-in reply takes as many statements for a homeowner with
+/// a dozen old jobs as for one with none.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_check_in_reply_reads_all_her_jobs_at_once(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    let last = connected_job(&mut db, days_ago(9)).await;
+    let mut counted = Vec::new();
+    for (n, old, job) in [(41, 0, days_ago(5)), (42, 12, days_ago(6))] {
+        for at in 0..old {
+            let done = another_request(&mut db, days_ago(20 + at), at % 2 == 0).await;
+            sqlx::query("UPDATE jobs.job SET status = 'closed' WHERE id = $1")
+                .bind(done)
+                .execute(&mut *db)
+                .await
+                .expect("closed");
+        }
+        let due = another_request(&mut db, job, false).await;
+        let one = one_connection(&pool).await;
+        assert_eq!(text(&hooks(&one), n, "NO").await, StatusCode::OK);
+        assert_eq!(status(&pool, due).await, "closed");
+        counted.push(executed(&one, "%").await);
+    }
+    assert_eq!(counted[0], counted[1], "the same statements");
+    assert_eq!(status(&pool, last).await, "connected");
 }

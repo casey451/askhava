@@ -45,10 +45,9 @@ use laftly_picks::api::accepted_pick;
 use laftly_portals::api::RequestSite as Site;
 use laftly_portals::api::{
     BusinessPrincipal, ButtonForm, CookieJar, CsrfForm, JOB_RELEASE_ROUTE, JobPageLinks, Need,
-    NotAFitChoice, OwnQuote, QuoteControls, SESSION_COOKIE, SecurityEvent, SecurityEventKind,
-    WebSecurity, admit_security_event, business_principal, csrf_token, job_details_page_choice,
-    no_store, not_a_fit_action, note_request_site, record_security_event, refuse_cross_site,
-    signed_out,
+    NotAFitChoice, OwnQuote, QuoteControls, Refusal, SESSION_COOKIE, SecurityEventKind,
+    WebSecurity, business_principal, csrf_token, job_details_page_choice, no_store,
+    not_a_fit_action, note_request_site, record_refusal, refuse_cross_site, signed_out,
 };
 use laftly_privacy::api::{issue_link, photo_path};
 use laftly_quotes::api::{
@@ -147,24 +146,14 @@ fn see_other(to: &str) -> Response {
 /// SEC-048: records an `authz_denied` event for `site` with `actor`, under the per-client cap; a
 /// failure to record is logged once and never changes the answer.
 async fn denied_event(served: &Served, site: Site, actor: Option<Uuid>) {
-    let now = served.clock.now();
-    let kind = SecurityEventKind::AuthzDenied;
-    if !admit_security_event(kind, site.client, JOB_PAGE_ROUTE, now) {
-        return;
-    }
-    let event = SecurityEvent {
-        kind,
-        route: JOB_PAGE_ROUTE,
+    let refusal = Refusal {
+        kind: SecurityEventKind::AuthzDenied,
+        route: JOB_PAGE_ROUTE.to_owned(),
         request_id: site.request_id,
+        client: site.client,
         actor_ref: actor,
     };
-    let recorded = match served.pool.acquire().await {
-        Ok(mut db) => record_security_event(&mut db, &event, now).await.is_ok(),
-        Err(_) => false,
-    };
-    if !recorded {
-        tracing::error!(route = JOB_PAGE_ROUTE, "security event not recorded");
-    }
+    record_refusal(&served.pool, refusal, served.clock.now()).await;
 }
 
 /// SEC-019, SEC-048: the one not-found answer for `who`, recorded as an `authz_denied` event.

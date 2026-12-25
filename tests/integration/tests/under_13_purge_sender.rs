@@ -627,6 +627,16 @@ async fn td_int_62_f22_a_purge_fault_on_the_second_request_rolls_everything_back
 struct FakeVerify;
 
 impl laftly_intake::api::CodeStep for FakeVerify {
+    /// This fake counts no send.
+    async fn admit_send(
+        &self,
+        _: &mut sqlx::PgConnection,
+        _: Option<sqlx::types::Uuid>,
+        _: jiff::Timestamp,
+    ) -> Result<bool, laftly_intake::api::ChatError> {
+        Ok(true)
+    }
+
     /// Accept a fake send.
     async fn send(
         &self,

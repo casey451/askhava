@@ -24,8 +24,8 @@ const NOT_READS: [(&str, &str); 4] = [
     ("update_email.rs", "replaces_update_address"),
 ];
 
-/// The openers of an email or a stated name.
-const NAMED: [&str; 2] = ["open_email", "open_stated"];
+/// The openers of an email, a stated name or a typed address.
+const NAMED: [&str; 3] = ["open_email", "open_stated", "open_address"];
 /// The openers beneath and beside them.
 const INNER: [&str; 5] = [
     ".open(",
@@ -36,16 +36,18 @@ const INNER: [&str; 5] = [
 ];
 /// Every caller of [`INNER`]: the wrappers in `vault.rs`, and functions whose own read or rotation
 /// writes the audit row.
-const INNER_CALLERS: [(&str, &str); 12] = [
+const INNER_CALLERS: [(&str, &str); 14] = [
     ("business_contacts.rs", "open_one"),
     ("business_contacts.rs", "reseal"),
     ("photos.rs", "open_as_row"),
     ("photos.rs", "open_link"),
     ("photos.rs", "reseal_photo"),
     ("vault.rs", "open"),
+    ("vault.rs", "open_address"),
     ("vault.rs", "open_business"),
     ("vault.rs", "open_email"),
     ("vault.rs", "open_stated"),
+    ("vault/owner_totp.rs", "open_owner_totp"),
     ("vault/reads.rs", "open_row"),
     ("vault/reads.rs", "read_audited"),
     ("vault/rotation.rs", "rotate_batch"),
@@ -120,7 +122,7 @@ fn priv_003_only_listed_functions_call_the_inner_openers() {
 }
 
 #[test]
-fn priv_004_the_two_openers_stay_inside_privacy() {
+fn priv_004_the_openers_stay_inside_privacy() {
     let vault = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/privacy/src/vault.rs");
     let src = fs::read_to_string(vault).expect("source");
     for opener in NAMED {
@@ -129,6 +131,26 @@ fn priv_004_the_two_openers_stay_inside_privacy() {
             "{opener}"
         );
     }
+}
+
+/// L-0393: the owner's authenticator secret is public to `portals`' sign-in alone; every other file
+/// under `app/` that opens one fails here.
+#[test]
+fn only_the_owner_sign_in_opens_the_authenticator_secret() {
+    let app = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app");
+    let mut callers = BTreeSet::new();
+    for module in fs::read_dir(&app).expect("app") {
+        let src = module.expect("module").path().join("src");
+        for path in sources(&src) {
+            let text = fs::read_to_string(&path).expect("source");
+            if !openers(&text, &["open_owner_totp("]).is_empty() {
+                let file = path.strip_prefix(&app).expect("under app");
+                callers.insert(file.to_str().expect("utf-8").to_owned());
+            }
+        }
+    }
+    let only = BTreeSet::from(["portals/src/owner_totp.rs".to_owned()]);
+    assert_eq!(callers, only);
 }
 
 #[test]

@@ -13,7 +13,7 @@
 - [INT-048 INT-022] (rules) INT-048, INT-022, D-382: `parse_markets` refuses a duplicate market ID, a town in two markets, a ZIP under two towns, an unknown IANA time zone, a market with no towns and a state other than AZ without a decision ID (`D-` then digits only); a reviewed extra ZIP gives a town and no location; `zip_location` is the Census ZCTA internal point or none.
 - [LIC-001] (rules) LIC-001: each category stores job types (with one-time, fee-free, kind and format), license rule, recurring flag, fee tier, after-hours flag and keywords.
 - [LIC-002] (rules) LIC-002: `set_category_enabled` updates the one column and writes an `ops` audit row (`catalog.category_switched`, subject `catalog.category`) in one transaction; no code change is needed to switch.
-- [LIC-003 LIC-005] (rules) LIC-003, LIC-005: a new category starts as the file says (`enabled: false` for garage doors, junk removal); a category not in the file is never stored and reads as off.
+- [LIC-003 LIC-005] (rules) LIC-003, LIC-005: a new category starts as the file says (`enabled: false` for junk removal; garage doors on since D-7629); a category not in the file is never stored and reads as off.
 - [LIC-004] (rules) LIC-004: the eight not-offered kinds are forced off by `parse` and refused by `set_category_enabled` (`NotOffered`); `is_not_offered` serves T043.
 - [AI-017] (rules) AI-017: no function takes a license class; classes come from the reviewed file only; a ROC category with no classes cannot be switched on (`LicenseUnresolved`); only `Actor::Owner` switches (`OwnerOnly`).
 - [LIC-042] (rules) LIC-042: `loader::covers_warranty` makes `parse` refuse a category, job type or keyword (and `parse_bank` a set code) that covers a warranty, protection plan, service contract or guarantee (D-755).
@@ -56,3 +56,6 @@
 - [LIC-002 LIC-003] (fix) L-1403: `lock_enabled_categories` returns only selected enabled rows and locks them in code order through sign-up commit. Test `tests/integration/tests/capability_offer.rs`.
 - [LIC-040] (fix) L-1721: `api::question_bank` parses the compiled-in catalog and bank once (`LazyLock`) and clones that validated bank for every reader, including `intake::job_answers` and the job-page pair reads. `parse_question_bank` still parses caller text. Test `src/tests/question_bank_load.rs`.
 - [WEB-015 WEB-023 OPS-003] (rules) L-0467: `CategoryListing` carries the stored category `id` so a caller can read trade pauses without a second `category` lookup.
+- [CARD-010 AI-021] (fix) L-2954, D-7641: `restricted_match` and `quotes`' card gate match a phrase of several words only when `same_phrase` allows each gap, so "white. Power" is no phrase while "white-power" is. Tests in `app/quotes/src/tests/card_lines.rs`.
+- [LIC-001 OPS-040] (owns) D-7660: `category_names` gives many categories' names at once; a code the catalog does not hold is absent. Test: `tests/integration/tests/batched_readers.rs`.
+- [LIC-003 AI-005] (owns) `enabled_job_types` (in `api`): the categories switched on, each with its job type names, in one statement (L-2565, D-7653).

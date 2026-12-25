@@ -20,9 +20,9 @@ use laftly_privacy::api::{
     store_contact,
 };
 use laftly_quotes::api::{
-    CardFacts, CardParts, DEFAULT_MIN_WORDS, JobCard, KeptCard, Place, build_card, card_digest,
-    description, keep_card, keep_description, mark_card_sent, run_text_purge, sent_card,
-    stored_card, unsent_cards,
+    CardFacts, CardParts, DEFAULT_MIN_WORDS, JobCard, KeptCard, MAX_DESCRIPTION_TEXTS, Place,
+    build_card, card_digest, description, keep_card, keep_description, mark_card_sent,
+    run_text_purge, sent_card, stored_card, unsent_cards, whole_descriptions,
 };
 use secrecy::SecretString;
 use serde_json::json;
@@ -484,4 +484,72 @@ async fn l3052_delete_my_data_waits_for_a_turn_in_flight(pool: PgPool) {
     delete.await.expect("delete task");
     assert_eq!(rows(&pool, JOB_A).await, (0, 0));
     assert!(waited, "the delete waits for the turn");
+}
+
+/// PRIV-008, CARD-007, L-3050: a text with no words, such as a picture sent alone, stores nothing
+/// and is no failure; the words stored before stay as they are.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3050_a_text_with_no_words_stores_nothing(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (request, job) = (Uuid::from_u128(1), Uuid::from_u128(2));
+    let now = Timestamp::UNIX_EPOCH;
+    for (message, words, stored) in [(3, "", false), (4, "The sink leaks", true), (5, "", false)] {
+        let kept = keep_description(
+            &mut db,
+            (request, job),
+            Uuid::from_u128(message),
+            &scrubbed(words),
+            now,
+        )
+        .await;
+        assert_eq!(kept, Ok(stored), "{words:?}");
+    }
+    let found = description(&mut db, job)
+        .await
+        .expect("read")
+        .expect("words");
+    assert_eq!(found.parts(), ["The sink leaks"]);
+}
+
+/// PRIV-008, PRIV-011, L-3049: a job's words are read up to a fixed number of texts, the first
+/// and the newest halves in time order, so her latest change is always there; another job's words and her own download are not cut.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3049_a_flood_of_texts_is_read_up_to_the_cap(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (job, other) = (Uuid::from_u128(2), Uuid::from_u128(3));
+    let full = Uuid::from_u128(5);
+    let cap = usize::try_from(MAX_DESCRIPTION_TEXTS).expect("cap");
+    for (job, n) in [(job, cap + 5), (other, 3), (full, cap)] {
+        sqlx::query(
+            "INSERT INTO quotes.job_description (request_id, job_id, message_id, words, recorded_at) \
+             SELECT gen_random_uuid(), $1, gen_random_uuid(), 'text ' || i, \
+             timestamptz '2026-11-02 17:00Z' + i * interval '1 second' \
+             FROM generate_series($2::int, 1, -1) i",
+        )
+        .bind(job)
+        .bind(i32::try_from(n).expect("count"))
+        .execute(&mut *db)
+        .await
+        .expect("texts");
+    }
+    let words = |n: usize| (1..=n).map(|i| format!("text {i}")).collect::<Vec<_>>();
+    let read = description(&mut db, job)
+        .await
+        .expect("read")
+        .expect("words");
+    let mut ends = words(cap / 2);
+    ends.extend((cap / 2 + 6..=cap + 5).map(|i| format!("text {i}")));
+    assert_eq!(read.parts(), ends);
+    let read = description(&mut db, other)
+        .await
+        .expect("read")
+        .expect("words");
+    assert_eq!(read.parts(), words(3));
+    let read = description(&mut db, full).await;
+    assert_eq!(read.expect("read").expect("words").parts(), words(cap));
+    let asked = [other, job, Uuid::from_u128(4)];
+    let whole = whole_descriptions(&mut db, &asked).await.expect("read");
+    assert_eq!(whole[&job].parts(), words(cap + 5));
+    assert_eq!((whole[&other].parts(), whole.len()), (&*words(3), 2));
+    assert_eq!(description(&mut db, Uuid::from_u128(4)).await, Ok(None));
 }

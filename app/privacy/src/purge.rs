@@ -6,7 +6,8 @@
 //! and a complaint's from `businesses`' events, and the module that knows a job's contact calls
 //! [`purge_contact`]. The contact purge clears name, email, address, on-site contact and her stated
 //! names (D-1752) and keeps the phone, sealed, with its homeowner-phone index, for the consent and
-//! opt-out records (D-079).
+//! opt-out records (D-079). A whole contact, row and all, is deleted only by `typed_contact`: one made
+//! from a typed number that nobody proved, after 48 hours (PRIV-032, D-7676).
 //!
 //! Retention lock order (D-1839, `docs/architecture.md` section 8): (1) the transaction-scoped
 //! retention advisory key ([`lock_retention_for_purge`] exclusive for a purge's decide-and-clear

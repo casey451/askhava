@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE messaging.email_outbox SET refusal = 'alerted' WHERE id = $1 AND refusal = 'alert_due'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b24aa31d75df2b8dd8c0ed3a37c125f03d6bd93b7e514b160c105d09ca1e9112"
+}

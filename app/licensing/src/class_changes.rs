@@ -66,6 +66,22 @@ pub async fn roc_lists(conn: &mut PgConnection) -> Result<Vec<RocList>, ImportEr
         .collect()
 }
 
+/// BIZ-026, LIC-006 (Hermes L-2858): the date of the latest recorded ROC list, the last of
+/// [`roc_lists`]; `None` before any.
+///
+/// # Errors
+///
+/// [`ImportError::Database`].
+pub async fn latest_roc_list(conn: &mut PgConnection) -> Result<Option<Date>, ImportError> {
+    let latest = db(sqlx::query_scalar!(
+        r#"SELECT max(list_date)::text AS "day" FROM licensing.list_import WHERE source = 'roc'"#
+    )
+    .fetch_one(conn)
+    .await)?;
+    let day = latest.map(|day| day.parse());
+    day.transpose().map_err(|_| ImportError::Database)
+}
+
 /// BIZ-050, LIC-043, D-2705, D-3355: of the license numbers after `after` (sorted), at most
 /// `limit` whose set of Active classes on list `new` differs from the one on the latest earlier
 /// ROC list (by date) where the number had any Active class, with both sets. A number absent from

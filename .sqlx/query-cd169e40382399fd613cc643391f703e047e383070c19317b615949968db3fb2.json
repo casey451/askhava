@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT typed_roc_number FROM businesses.signup WHERE business_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "typed_roc_number",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "businesses.signup",
+            "name": "typed_roc_number"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "cd169e40382399fd613cc643391f703e047e383070c19317b615949968db3fb2"
+}

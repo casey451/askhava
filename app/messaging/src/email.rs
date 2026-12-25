@@ -31,6 +31,7 @@ use crate::templates::{Audience, Language};
 use crate::update_emails::DataLinkKind;
 
 mod delivery;
+mod refusals;
 mod webhooks;
 mod wording;
 
@@ -42,6 +43,7 @@ pub(crate) use delivery::{
     EmailConnection, EmailPlan, EmailReply, homeowner_email, prepare_attempt, prepare_email,
     send_email_on,
 };
+pub(crate) use refusals::raise_missed;
 pub use webhooks::{
     COMPLAINT_ALERT, EmailEvent, WEBHOOK_GRACE, WEBHOOKS_SILENT_ALERT, check_webhook_silence,
     email_status, receive_email_event,

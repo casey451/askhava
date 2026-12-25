@@ -25,6 +25,10 @@ use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
+#[path = "../../../app/server/tests/support/clear_hour.rs"]
+mod clear_hour;
+use clear_hour::clear_of_the_hour;
+
 const DB_URL: &str = "postgres://laftly_app@db.invalid:5432/laftly";
 const PHONE: &str = "(928) 555-0101";
 const SEND: (Reader, Purpose) = (Reader::Messaging, Purpose::Send);
@@ -183,6 +187,10 @@ fn the_vault_keys_are_separate_from_the_database_credential() {
         Some(VaultError::Keys("bad or repeated version")),
         "a well-formed key at version 0"
     );
+    // The tables keep a key version as smallint (L-2321).
+    let (top, over) = (key(32_767, 0x11), key(32_768, 0x11));
+    assert_eq!(refused(&top, &key(1, 0x21), &secret(DB_URL)), None);
+    assert!(refused(&over, &key(1, 0x21), &secret(DB_URL)).is_some());
     let repeated = format!("{},{}", key(1, 0x11), key(1, 0x12));
     assert!(refused(&repeated, &key(1, 0x21), &secret(DB_URL)).is_some());
 }
@@ -552,6 +560,7 @@ async fn alerts(conn: &mut PgConnection, kind: &str) -> i64 {
 /// second check of the hour raises nothing more.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_read_burst_above_three_times_baseline_alerts_once(pool: PgPool) {
+    clear_of_the_hour().await;
     let vault = v1();
     let mut conn = app_conn(&pool).await;
     let id = store_contact(&mut conn, &vault, &zelda(PHONE))
@@ -583,6 +592,7 @@ async fn a_read_burst_above_three_times_baseline_alerts_once(pool: PgPool) {
 /// SEC-047, D-753: a check given a time inside the hour, not its start, checks that hour.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_check_inside_the_hour_checks_that_hour(pool: PgPool) {
+    clear_of_the_hour().await;
     let vault = v1();
     let mut conn = app_conn(&pool).await;
     let id = store_contact(&mut conn, &vault, &zelda(PHONE))

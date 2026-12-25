@@ -17,6 +17,7 @@ use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdap
 use laftly_core::api::{IdSecret, ManualClock};
 use laftly_intake::api::rules::{Inbound, Settings};
 use laftly_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
+use laftly_integration::{executed, one_connection};
 use laftly_jobs::api::quote_token::issue;
 use laftly_jobs::api::{JobStatus, move_to, record_job_facts};
 use laftly_ops::api::Actor;
@@ -408,4 +409,22 @@ async fn package_prompt_ignores_malformed_duplicate_choices(pool: PgPool) {
         assert!(!shown.contains("tier-error"), "{query}");
     }
     assert_eq!(picks(&mut db, job).await, 0);
+}
+
+/// PICK-013, PICK-053, L-0488 (D-7660): a Pick, on the card or the final one, reads the page's
+/// quotes once and answers from them, the package check included. The final Pick's third read is
+/// `picks::api::ask_backup`'s own, before it stores her backup.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l0488_a_pick_reads_the_shown_quotes_once(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (_, token) = ready(&mut db).await;
+    let plus = radio(&Page::new(&pool, token.clone()).quote_page("").await, 2);
+    let one = one_connection(&pool).await;
+    let mut page = Page::new(&one, token);
+    let shown = "SELECT business_id, received_at, withdrawn_at IS NOT NULL AS \"withdrawn!\"%";
+    for (reads, tail, field) in [(1, "", ("tier", &*plus)), (3, "/pick", ("share", "yes"))] {
+        let (status, body) = page.post(tail, &[("quote", "1"), field]).await;
+        assert_eq!(status, StatusCode::OK, "{tail}: {body}");
+        assert_eq!(executed(&one, shown).await, reads, "{tail}");
+    }
 }

@@ -52,7 +52,7 @@ Casey has one session merging pull requests, one fixing the reported bugs, and o
 ## 4. Held items to pick up on resume
 
 - **T1020** (runner: Hermes HX tasks in the cycle) was BLOCKED on a plan gap. The plan fix, D-7471, merged on December 21 (#2354): T1020 wires everything with the `hermes_intake` switch off, and **T1025** turns it on. (T1024 is a different task, the check on the optional leaving reason.) On resume, if kit-state still shows T1020 as BLOCKED: `--requeue T1020 --plan-fix D-7471`.
-- **T1023** (harness, D-7464) QUEUED: fixes the flaky `tests/test_ci_proven.py` train-name case that cost T1006 a reviewed attempt.
+- **T1023** (harness, D-7464) is retired by D-7654: D-7647 already made its fix and its test. kit-state may still list it as QUEUED; the claim check refuses it, so nothing is to be done.
 - **Known gap** (Fable, D-7464): when a reviewer-approved attempt's hand-in smoke goes red and the task is requeued (not BLOCKED), the runner keeps no WIP (`runner/cycle.py` `_ending_kind`). Plan it if another reviewed attempt is lost this way. A related loss: a WIP save is skipped when the PII scan matches a test's fake sentinel data (T1000 attempt 1, `wip_skipped`).
 - PR #2231 (D-7465, a T1000 cite) was closed as moot: T1000 is DONE.
 
@@ -77,6 +77,7 @@ Casey has one session merging pull requests, one fixing the reported bugs, and o
 2. The files in `CEILINGS` (`scripts/check_file_size.py`) that queued tasks own are split, or each such task has in its `owns` a new module path or the file's own folder (`x/` beside `x.rs`, D-7627). Otherwise a task can need more lines than its file has left, with nowhere allowed to put them.
 3. Re-enable `backup-runner` and `nightly-main` in GitHub Actions (Casey's click, or his named words to an overseer).
 4. The overseer watches the first cycle; then the held items in section 4.
+5. ROC list imported on the test site before anyone tries the business sign-up there (`licensing.list_import` holds a row with source `roc`). Until then every sign-up in a licensed trade answers 503, its number kept and bound at that browser's next step once a list exists (D-7682).
 
 Two late tasks measured over their context limit on December 23: T507 (48% of 45%) and T625 (73% of 65%), because the crate notes grew. The runner holds them by itself; split each by crate when it is next in line, not before, since the notes will have changed again. T511 is BLOCKED on purpose: it waits for stage 6's proof.
 

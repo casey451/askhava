@@ -7,9 +7,8 @@ use laftly_messaging::api::Language;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 
-use crate::api::{
-    Handled, Screened, TextIn, emergency_events, receive_text, safe_hold, safety_call_trigger,
-};
+use crate::api::{Handled, Screened, TextIn, emergency_events, receive_text, safe_hold};
+use crate::emergency::safety_call_trigger;
 use crate::emergency::{Check, Hazard, check};
 use crate::rules::{CONSENT_TEMPLATE, Inbound, SAFETY_TEMPLATE, Settings};
 use crate::safety_text::safety_language;

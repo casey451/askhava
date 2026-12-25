@@ -3,28 +3,40 @@
 //!
 //! `rotate-keys` builds the vault from `VAULT_KEY` and `VAULT_INDEX_KEY` as the server does and the
 //! photo keys from `VAULT_KEY`, `LAFTLY_STORAGE_BASE_URL` and `LAFTLY_ID_SECRET` as
-//! `homeowner_portal::photo_parts` does, then runs `privacy`'s contact, photo and business batches
-//! and `messaging`'s opt-out re-keying batch, each until it returns 0, printing one count line per
+//! `homeowner_portal::photo_parts` does, then runs `messaging`'s batch that files opt-out events
+//! under the active index version (first: `privacy`'s contact batch removes the digests of a dropped
+//! version, D-7672), `privacy`'s contact, photo and business batches and `messaging`'s opt-out
+//! re-keying batch, each until it returns 0, printing one count line per
 //! batch: rows moved and rows skipped (the backlog left once the batch returns 0). Without the
 //! photo settings it refuses, before any batch, while a photo sits under an older `VAULT_KEY`
 //! version (dropping that version would strand it). Each loop is capped at its starting backlog
 //! divided by the batch size plus 2 passes (D-753). A batch error stops the run with the error's
 //! fixed text; each batch commits per row, so running it again resumes. A skipped row ends the
-//! run non-zero. `retire-index-version` removes an index version's opt-out rows once every one is
-//! listed under the active version. Neither runs `check_index_keys` first (this is how a refused
+//! run non-zero. The owner's authenticator secrets come last, over the migration role's URL when any
+//! needs moving (L-0393). `retire-index-version` removes an index version's opt-out rows once every one is
+//! listed under the active version; it refuses a version that is not an older one it knows, and any
+//! while a contact, name, staff phone, mailbox or opt-out event still has to be moved, or a text
+//! line or pending `LINK` is known only by an older digest, so no index key still in use is called
+//! droppable
+//! (L-1560, D-7664). Neither runs `check_index_keys` first (this is how a refused
 //! start is cleared), and neither prints a key, digest, phone, address or contact ID (PRIV-016).
 
 use std::fmt;
 use std::io::{self, Write};
 
 use laftly_adapters::api::LocalStorage;
+use laftly_calls::api::link_request_backlog;
 use laftly_core::api::{IdSecret, Settings, check_base_url};
-use laftly_messaging::api::{rekey_suppression_batch, retire_index_version, suppression_backlog};
+use laftly_messaging::api::{
+    link_optout_events_batch, optout_event_backlog, rekey_suppression_batch, retire_index_version,
+    sender_line_backlog, suppression_backlog,
+};
+use laftly_portals::api::{owner_totp_backlog, reseal_owner_totp};
 use laftly_privacy::api::{
     PhotoSeal, Vault, rotate_batch, rotate_business_batch, rotate_photos, rotation_backlog,
 };
-use secrecy::SecretString;
-use sqlx::PgConnection;
+use secrecy::{ExposeSecret, SecretString};
+use sqlx::{Connection, PgConnection};
 
 /// The rows each batch call may move: small enough that one pass is a short run of transactions.
 pub const BATCH_SIZE: i64 = 100;
@@ -107,10 +119,14 @@ pub async fn run(
     match args {
         [word] if word == "rotate-keys" => {
             let photos = photo_keys(settings, &pairs)?;
-            rotate_keys(db, &vault()?, photos.as_ref(), out).await
+            let vault = vault()?;
+            rotate_keys(db, &vault, photos.as_ref(), out).await?;
+            reseal_owner(settings, db, &vault, out).await
         }
         [word, version] if word == "retire-index-version" => {
-            let version: u16 = version.trim().parse().map_err(|_| usage())?;
+            // Key versions are kept as `smallint`; a higher one is a mistyped command (L-1561).
+            let version: i16 = version.trim().parse().map_err(|_| usage())?;
+            let version = u16::try_from(version).map_err(|_| usage())?;
             retire(db, &vault()?, version, out).await
         }
         _ => Err(usage()),
@@ -176,10 +192,11 @@ async fn rotate_keys(
             backlog.photos
         )));
     }
-    let mut skipped = rotate_vault(db, vault, backlog.vault, out).await?;
+    let mut skipped = link_optout_events(db, vault, out).await?;
+    skipped += rotate_vault(db, vault, backlog.vault, out).await?;
     match photos {
         Some(keys) => skipped += rotate_photo_rows(db, vault, keys, backlog.photos, out).await?,
-        None => writeln!(out, "photos: no photo needs moving")?,
+        None => skipped += report(out, "photos", 0, 0)?,
     }
     skipped += rotate_business(db, vault, backlog.business, out).await?;
     skipped += rekey_optouts(db, vault, out).await?;
@@ -192,6 +209,34 @@ async fn rotate_keys(
     Ok(())
 }
 
+/// The owner's authenticator secrets to the active key (L-0393, D-7663). The app role may not change
+/// one, so when any is under an older version this step alone connects as the migration role.
+async fn reseal_owner(
+    settings: &Settings,
+    db: &mut PgConnection,
+    vault: &Vault,
+    out: &mut dyn Write,
+) -> io::Result<()> {
+    let label = "owner authenticator secrets";
+    let mut moved = 0;
+    if owner_totp_backlog(db, vault)
+        .await
+        .map_err(io::Error::other)?
+        > 0
+    {
+        let url = settings
+            .migration_database_url()
+            .map_err(io::Error::other)?;
+        let mut migrator = PgConnection::connect(url.expose_secret())
+            .await
+            .map_err(|_| io::Error::other("the migration database is unreachable"))?;
+        moved = reseal_owner_totp(&mut migrator, vault)
+            .await
+            .map_err(io::Error::other)?;
+    }
+    report(out, label, moved, 0).map(|_| ())
+}
+
 /// Writes `label`'s count line and returns the skipped count.
 fn report(out: &mut dyn Write, label: &str, moved: u64, skipped: u64) -> io::Result<u64> {
     writeln!(out, "{label}: {moved} moved, {skipped} skipped")?;
@@ -201,6 +246,34 @@ fn report(out: &mut dyn Write, label: &str, moved: u64, skipped: u64) -> io::Res
 /// The error for `label`'s stopped loop.
 fn stopped(label: &'static str) -> impl Fn(BatchStop) -> io::Error {
     move |stop| io::Error::other(format!("{label}: {stop}"))
+}
+
+/// Opt-out and START events filed under the active index version to 0 (`link_optout_events_batch`),
+/// before the contact batch, which drops the digests of a version off the list; skipped is the
+/// backlog left. Events no contact's phone matches are in neither count (D-7672).
+async fn link_optout_events(
+    db: &mut PgConnection,
+    vault: &Vault,
+    out: &mut dyn Write,
+) -> io::Result<u64> {
+    let label = "opt-out events";
+    let backlog = optout_event_backlog(db, vault)
+        .await
+        .map_err(io::Error::other)?;
+    let batch = async |db: &mut PgConnection, n: i64| {
+        let limit = usize::try_from(n).map_err(|e| e.to_string())?;
+        let filed = link_optout_events_batch(db, vault, limit)
+            .await
+            .map_err(|e| e.to_string())?;
+        u64::try_from(filed).map_err(|e| e.to_string())
+    };
+    let moved = run_batches(db, BATCH_SIZE, backlog, batch)
+        .await
+        .map_err(stopped(label))?;
+    let left = optout_event_backlog(db, vault)
+        .await
+        .map_err(io::Error::other)?;
+    report(out, label, moved, left)
 }
 
 /// Contacts and stated names to 0 (`rotate_batch`); skipped is the vault backlog left.
@@ -294,13 +367,43 @@ async fn rekey_optouts(
     report(out, label, moved, left)
 }
 
-/// Retires index key `version` and prints the opt-out rows removed (PRIV-024, D-4748).
+/// Retires index key `version` and prints the opt-out rows removed (PRIV-024, D-4748); refused,
+/// changing nothing, while a contact, name, phone, mailbox or opt-out event of a number we hold
+/// (D-7672) still waits for `rotate-keys`, or a text line or pending `LINK` is found only by an older
+/// key, since the last line tells the operator to drop the key (D-7664).
 async fn retire(
     db: &mut PgConnection,
     vault: &Vault,
     version: u16,
     out: &mut dyn Write,
 ) -> io::Result<()> {
+    let left = rotation_backlog(db, vault)
+        .await
+        .map_err(io::Error::other)?;
+    let events = optout_event_backlog(db, vault)
+        .await
+        .map_err(io::Error::other)?;
+    let waiting = left.vault + left.business + events;
+    if waiting > 0 {
+        return Err(io::Error::other(format!(
+            "{waiting} rows are still to be moved to the newest keys, so no version is retired; \
+             run server rotate-keys until every batch is 0 first"
+        )));
+    }
+    let links = link_request_backlog(db, vault.index_version())
+        .await
+        .map_err(io::Error::other)?;
+    let lines = sender_line_backlog(db, vault)
+        .await
+        .map_err(io::Error::other)?
+        + links;
+    if lines > 0 {
+        return Err(io::Error::other(format!(
+            "{lines} business text lines or waiting LINK replies are known only by an older index \
+             key, so no version is retired; keep every version on VAULT_INDEX_KEY and ask the \
+             developer"
+        )));
+    }
     let removed = retire_index_version(db, vault, version)
         .await
         .map_err(io::Error::other)?;

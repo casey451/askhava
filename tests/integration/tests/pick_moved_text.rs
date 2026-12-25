@@ -26,15 +26,18 @@ use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
 use laftly_intake::api::{JobStart, JobTextKeys, Opened, TextIn, begin_job, receive_text};
 use laftly_jobs::api::{JobStatus, TEXT_KIND, move_to, record_job_facts};
 use laftly_messaging::api::{
-    RevokeChannel, SpanishRecords, spanish_template_versions, suppress, turn_spanish_on,
+    MailboxKind, PostalAddress, RevokeChannel, SpanishRecords, set_update_footer,
+    spanish_template_versions, suppress, turn_spanish_on,
 };
 use laftly_ops::api::Actor;
 use laftly_payments::api::PICK_ENDED_KIND;
 use laftly_picks::api::{
     Browser, ConfirmSettings, PagePick, bind_backup, cant_take, choose_backup, end_for_leaving,
-    page_pick,
+    page_pick, queue_page_pick_done,
 };
-use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_privacy::api::{
+    NewContact, UpdateAddress, Vault, find_by_phone, store_contact, store_update_address,
+};
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::types::Uuid;
@@ -534,4 +537,139 @@ async fn pick_047_an_opted_out_homeowner_gets_nothing(pool: PgPool) {
         sent(&mut db, "pick_lapsed").await.is_empty(),
         "and no PICK-046 text"
     );
+}
+
+/// The queued `template` texts after quote 1's pick ends, with no business's public name stored, on
+/// a request in `language`; the missing-name alert of quote 1's business is open after them.
+async fn unnamed(pool: &PgPool, language: &str, backup: bool, template: &str) -> Vec<String> {
+    let mut db = pool.acquire().await.expect("db");
+    if language == "es" {
+        spanish_on(&mut db).await;
+    }
+    let job = quotes_ready(&mut db, false, ts(DAY)).await;
+    let pick = picked(&mut db, job, backup, ts(DAY)).await;
+    sqlx::query("UPDATE intake.conversation SET language = $1")
+        .bind(language)
+        .execute(&mut *db)
+        .await
+        .expect("fixture: the request's language");
+    sqlx::query("DELETE FROM businesses.business_name")
+        .execute(&mut *db)
+        .await
+        .expect("fixture: no public name");
+    let clock = Arc::new(ManualClock::new(ts(DAY)));
+    let registry = registry(clock.clone());
+    end_pick(&mut db, End::CantTake, (job, pick), ts(DAY), false).await;
+    run_due(pool, &registry, &clock).await;
+    let alert = laftly_businesses::api::PUBLIC_NAME_ALERT;
+    let about = ("businesses.business", business(1));
+    let open = laftly_ops::api::alert_open(&mut db, alert, about).await;
+    assert!(open.expect("alert"), "the missing name's alert is kept");
+    sent(&mut db, template).await
+}
+
+/// PICK-046, L-1733, D-7632: a pick that lapsed from a business with no public name still texts her.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn pick_046_a_business_with_no_public_name_still_gets_her_the_lapse_text(pool: PgPool) {
+    let short = brand().fill("{brand_short}", false).expect("brand");
+    let got = unnamed(&pool, "en", false, "pick_lapsed").await;
+    let start = format!("{short}: The business you picked couldn't take it this time. ");
+    assert!(got.len() == 1 && got[0].starts_with(&start), "{got:?}");
+    let listed = got[0].lines().filter(|l| l.contains("A business"));
+    assert_eq!(listed.count(), 2, "both other quotes are listed: {got:?}");
+}
+
+/// PICK-046, TXT-003, L-1733, D-7632: the lapse text and its two listed quotes in Spanish (a draft).
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn pick_046_the_lapse_text_with_no_public_names_in_spanish(pool: PgPool) {
+    let got = unnamed(&pool, "es", false, "pick_lapsed").await;
+    assert!(
+        got.len() == 1 && got[0].contains(": El negocio que eligió no pudo"),
+        "{got:?}"
+    );
+    let listed = got[0].lines().filter(|l| l.contains("Un negocio"));
+    assert_eq!(listed.count(), 2, "both other quotes are listed: {got:?}");
+}
+
+/// PICK-047, L-1733, D-7632: a pick moved between two businesses with no public name still texts her.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn pick_047_businesses_with_no_public_name_still_get_her_the_moved_text(pool: PgPool) {
+    let short = brand().fill("{brand_short}", false).expect("brand");
+    let want = format!(
+        "{short}: The business you picked couldn't take it, so your backup, the other business you chose, has your pick now. We'll text you when they accept."
+    );
+    assert_eq!(unnamed(&pool, "en", true, "pick_moved").await, vec![want]);
+}
+
+/// PICK-047, TXT-003, L-1733, D-7632: the same in Spanish (a draft).
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn pick_047_the_moved_text_with_no_public_name_in_spanish(pool: PgPool) {
+    let short = brand().fill("{brand_short}", true).expect("brand");
+    let want = format!(
+        "{short}: El negocio que eligió no pudo tomar el trabajo, así que pasamos su elección a su segunda opción, el otro negocio que eligió. Le avisaremos por texto cuando acepte."
+    );
+    assert_eq!(unnamed(&pool, "es", true, "pick_moved").await, vec![want]);
+}
+
+/// A page pick of a business with no public name stored, its "Done" news sent by the worker; the owner
+/// alert that names the business is open after it (L-3433).
+async fn unnamed_done(pool: &PgPool, db: &mut PgConnection, opted_out: bool) {
+    let job = quotes_ready(db, false, ts(DAY)).await;
+    let pick = picked(db, job, false, ts(DAY)).await;
+    sqlx::query("DELETE FROM businesses.business_name")
+        .execute(&mut *db)
+        .await
+        .expect("fixture: no public name");
+    if opted_out {
+        let her = find_by_phone(db, &vault(), PHONE).await.expect("lookup");
+        let typed = UpdateAddress::parse("homeowner@example.test").expect("address");
+        store_update_address(db, &vault(), her.expect("her"), &typed, ts(DAY))
+            .await
+            .expect("update address");
+        let channel = (RevokeChannel::Portal, "portal");
+        suppress(db, &vault(), PHONE, channel, ts(DAY))
+            .await
+            .expect("opted out");
+    }
+    let mut tx = db.begin().await.expect("tx");
+    queue_page_pick_done(&mut tx, (job, pick, business(1)), ts(DAY))
+        .await
+        .expect("done event");
+    tx.commit().await.expect("commit");
+    let clock = Arc::new(ManualClock::new(ts(DAY)));
+    run_due(pool, &registry(clock.clone()), &clock).await;
+    let alert = laftly_businesses::api::PUBLIC_NAME_ALERT;
+    let about = ("businesses.business", business(1));
+    let open = laftly_ops::api::alert_open(db, alert, about).await;
+    assert!(open.expect("alert"), "the owner is told");
+}
+
+/// PICK-045, L-1733, L-3433, D-7632: a page pick of a business with no public name still texts her
+/// "Done", and the owner is told.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn pick_045_a_business_with_no_public_name_still_gets_her_the_done_text(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    unnamed_done(&pool, &mut db, false).await;
+    let short = brand().fill("{brand_short}", false).expect("brand");
+    let start = format!("{short}: Done. The business you picked has your pick. ");
+    let got = sent(&mut db, "page_pick_done").await;
+    assert!(got.len() == 1 && got[0].starts_with(&start), "{got:?}");
+}
+
+/// PICK-045, L-3433: the same when her number opted out and the news goes by email.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn pick_045_a_business_with_no_public_name_still_gets_her_the_done_email(pool: PgPool) {
+    let postal = PostalAddress::new("PO Box 0146, Sample City, AZ 86400", MailboxKind::PoBox);
+    set_update_footer(postal.expect("postal"));
+    let mut db = pool.acquire().await.expect("db");
+    unnamed_done(&pool, &mut db, true).await;
+    let emails: Vec<String> = sqlx::query_scalar(
+        "SELECT plain FROM messaging.email_outbox WHERE template_id = 'update.page_pick_done_email'",
+    )
+    .fetch_all(&mut *db)
+    .await
+    .expect("emails");
+    let done = "Done. The business you picked has your pick.";
+    assert!(emails.len() == 1 && emails[0].contains(done), "{emails:?}");
+    assert!(sent(&mut db, "page_pick_done").await.is_empty());
 }

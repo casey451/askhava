@@ -7,7 +7,9 @@
 use std::io;
 use std::sync::Arc;
 
-use laftly_adapters::api::{LocalStorage, StorageAdapter, TwilioConfig, twilio_clients};
+use laftly_adapters::api::{
+    LocalStorage, StorageAdapter, StorageList, TwilioConfig, twilio_clients,
+};
 use laftly_core::api::{Clock, Environment, Registry, Settings};
 use laftly_intake::api::JobTextKeys;
 use secrecy::SecretString;
@@ -98,7 +100,7 @@ pub fn register_handlers<S>(
     confirm: laftly_picks::api::ConfirmSettings,
 ) -> Registry
 where
-    S: StorageAdapter + Send + Sync + 'static,
+    S: StorageAdapter + StorageList + Send + Sync + 'static,
 {
     release_minter();
     let clock = Arc::clone(&stream.clock);

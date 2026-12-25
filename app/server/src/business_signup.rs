@@ -15,9 +15,10 @@
 //! only when its seal verifies, the wording always `consent_wording` (CON-019); the names screened
 //! (D-2943); the mailbox minted by `mailbox_for` (D-3262); `submit_stored_signup` (BIZ-001); the names,
 //! the pest attestation and agency license (D-2711, D-2712); the ROC number bound once by
-//! `check_license`; then `signup_record` read in this request decides the match and flag
+//! `check_license`, or kept until a list exists ([`Form::own_record`], D-7682); then `signup_record_pooled` read in this request decides the match and flag
 //! (`record_match`, BIZ-016) and the screen: the masked contact, the saved-sign-up screen for
 //! `NoContact` (needs review), or a bare 503 with `Retry-After` for `Unreadable` and `Unbound`.
+//! The names and licenses are stored in the sign-up's own transaction (L-3451, D-7642).
 //! The record is never stored, logged or put in an error, and every answer is `no-store`
 //! (SEC-034). The sign-up is bound to the browser by the [`SIGNUP_COOKIE`] (SEC-019, D-3641),
 //! checked by [`bound_signup`].
@@ -41,7 +42,7 @@
 //! `?step=` names a guided screen. A `POST` shows the screen its `?step=` names; the check screen's
 //! form is pointed at `?step=save`, whose post saves through `save_capability` (T369's after-hours
 //! rule) and answers 303 to [`INBOX_CHECK_ROUTE`]; a tick outside the offer saves nothing and shows
-//! the form again.
+//! the form again, saying so (422, D-7682).
 //!
 //! T461 (BIZ-016, BIZ-019, BIZ-040, BIZ-058, SEC-014, D-3676, D-3743, D-3830): after the identity
 //! code, [`SERVICE_AREA_ROUTE`] saves the base ZIP and radius and sends the first email code;
@@ -73,14 +74,14 @@ use std::net::IpAddr;
 use std::pin::Pin;
 use std::sync::{Arc, LazyLock};
 
-use axum::Router;
 use axum::extract::{FromRef, FromRequest, Query, Request, State};
 use axum::http::header::{CACHE_CONTROL, HOST, HeaderValue, LOCATION, RETRY_AFTER, SET_COOKIE};
 use axum::http::{HeaderMap, StatusCode, Uri};
 use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
-use jiff::Timestamp;
+use axum::{Extension, Router};
+use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{
     AdapterError, Charge, CodeChannel, EmailAdapter, IdempotencyKey, LicenseLists, LicenseRecords,
     PaymentIntent, PaymentsAdapter, ResendEmail, StripePayments, TwilioConfig, VerifyAdapter,
@@ -88,18 +89,19 @@ use laftly_adapters::api::{
 };
 use laftly_businesses::api::{
     Acting, InboxAnswer, ServiceArea, confirm_mailbox, email_check as inbox_facts, join_facts,
-    record_inbox_answer, save_signup_area, send_sample_card, service_area, signup_mailbox,
-    start_signup_check,
+    record_inbox_answer, save_signup_area, send_sample_card, service_area, signup_check_to_mail,
+    signup_code_taken, signup_mailbox,
 };
 use laftly_businesses::api::{
-    BusinessesError, Known, TradeOffer, business_names, offer_for, save_capability,
+    BusinessesError, Known, TradeOffer, business_names, keep_typed_roc, needs_roc_number,
+    offer_for, save_capability,
 };
 use laftly_businesses::api::{
-    ConsentChannel, ContactKind, Flag, MaskedContact, NameRefusal, RecordFound, SignUpForm,
-    SignupError, SignupRecord, SignupSettings, Step, business as stored_business, check_code,
-    check_stored_signup, next_step, number_is_old, record_match, save_business_name, screen_names,
-    send_code_pooled, signup_progress, signup_record, stored_category_list, stored_enabled,
-    waiting_on_record,
+    ConsentChannel, ContactKind, MaskedContact, NameRefusal, RecordFound, SignUpForm, SignedUp,
+    SignupError, SignupRecord, SignupSettings, Step, business as stored_business,
+    check_code_pooled, check_stored_signup, match_recorded, next_step, number_is_old, record_match,
+    save_business_name, screen_names, send_code_pooled, signup_progress, stored_category_list,
+    stored_enabled, waiting_on_record,
 };
 use laftly_businesses::api::{
     GuardedOpener, LinkOpener, LinkRefusal, ReviewLinks, ReviewSite, check_links,
@@ -112,7 +114,7 @@ use laftly_core::api::{
 };
 use laftly_intake::api::{Admission, Key, Limit, admit_with};
 use laftly_licensing::api::{
-    Agency, CityRecord, ClassMap, DailyCheck, ImportError, PestAttestation, check_license,
+    Agency, CityRecord, ClassMap, ImportError, PestAttestation, check_license, latest_check_active,
     record_pest_attestation, record_typed_agency_number,
 };
 use laftly_messaging::api::{MailboxCodeSender, SendingNumber};
@@ -120,15 +122,15 @@ use laftly_ops::api::Actor;
 use laftly_picks::api::{ConfirmSettings, WindowRules};
 use laftly_portals::api::{
     AreaEntered, CODE_SEND_ROUTE, ChannelPost, CodeProblem, CookieJar, Entered,
-    IDENTITY_CHECK_ROUTE, LETTER_ROUTE, NUMBER_OLD_ROUTE, PageLanguage, Parts, SIGNUP_FORM_ROUTE,
-    SIGNUP_ROUTE, Screen, SecurityEvent, SecurityEventKind, SignupConsent, SignupRefusal,
-    admit_security_event, admit_sign_up, csrf_matches, csrf_token, ensure_pre_session, fee_numbers,
-    is_cross_site, record_security_event, refusal_problem, sealed_signup_page,
-    security_event_client, send_sign_in_link_pooled, submit_stored_signup,
+    IDENTITY_CHECK_ROUTE, LETTER_ROUTE, NUMBER_OLD_ROUTE, OpenSignUp, PageLanguage, Parts, Refusal,
+    SIGNUP_FORM_ROUTE, SIGNUP_ROUTE, Screen, SecurityEventKind, SignupConsent, SignupRefusal,
+    admit_sign_up, csrf_matches, csrf_token, ensure_pre_session, fee_numbers, is_cross_site,
+    record_refusal, refusal_problem, sealed_signup_page, security_event_client,
+    send_sign_in_link_pooled, submit_stored_signup,
 };
 use laftly_portals::api::{
     CAPABILITY_ROUTE, CapabilityPage, CapabilityProblem, CapabilityStep, CapabilityValues,
-    capability_page,
+    RequestSite, capability_page, note_request_site,
 };
 use laftly_portals::api::{
     CODE_SENDS_PER_IP, CsrfField, CsrfForm, DoneFacts, EMAIL_CHECK_ROUTE, EMAIL_RESEND_ROUTE,
@@ -147,6 +149,9 @@ use sqlx::{PgConnection, PgPool, Postgres, pool::PoolConnection};
 use super::business_contacts::ContactDirectory;
 use super::business_portal::business_texting_on;
 use super::business_signin::{NoVerify, SignInMailer};
+
+mod resume;
+use resume::{SignupMailbox, Visit};
 
 /// TXT-035, D-3881: the business line's own sending number, read from the pairs (the last wins).
 const BUSINESS_NUMBER: &str = "LAFTLY_BUSINESS_NUMBER";
@@ -532,15 +537,19 @@ pub fn provider_mail(pairs: &[(String, String)]) -> io::Result<SignupMail> {
 /// A boxed email send's answer; the error carries no value (R5).
 type Sent<'a> = Pin<Box<dyn Future<Output = Result<(), ()>> + Send + 'a>>;
 
+/// When a sign-in link is made, and the time after which an earlier one makes it needless.
+type LinkTimes = (Timestamp, Timestamp);
+
 /// The two emails sign-up sends, in a form that can sit behind `dyn`.
 trait Mails: Send + Sync {
     fn code<'a>(
         &'a self,
-        db: &'a mut PgConnection,
+        on: (&'a PgPool, PoolConnection<Postgres>),
         to: (Uuid, &'a SecretString),
         now: Timestamp,
     ) -> Sent<'a>;
-    fn link<'a>(&'a self, pool: &'a PgPool, to: SignInAddress, now: Timestamp) -> Sent<'a>;
+    /// The sign-in link at a time, unless one was made after the other time.
+    fn link<'a>(&'a self, pool: &'a PgPool, to: SignInAddress, at: LinkTimes) -> Sent<'a>;
 }
 
 /// The vault the code's address is opened in, the code mailer and the sign-in mailer.
@@ -553,7 +562,7 @@ struct Mailers<E> {
 impl<E: EmailAdapter + Send + Sync + 'static> Mails for Mailers<E> {
     fn code<'a>(
         &'a self,
-        db: &'a mut PgConnection,
+        (pool, mut db): (&'a PgPool, PoolConnection<Postgres>),
         (mailbox, code): (Uuid, &'a SecretString),
         now: Timestamp,
     ) -> Sent<'a> {
@@ -562,16 +571,16 @@ impl<E: EmailAdapter + Send + Sync + 'static> Mails for Mailers<E> {
                 return Ok(());
             };
             let purpose = BusinessPurpose::AccountEmail;
-            let address = read_business_mailbox(db, vault, purpose, mailbox).await;
-            let address = address.map_err(|_| ())?;
-            let sent = sender.send(db, (mailbox, &address), code, now).await;
+            let address = read_business_mailbox(&mut db, vault, purpose, mailbox).await;
+            let to = (mailbox, &address.map_err(|_| ())?);
+            let sent = sender.send_pooled((pool, db), to, code, now).await;
             sent.map(|_| ()).map_err(|_| ())
         })
     }
 
-    fn link<'a>(&'a self, pool: &'a PgPool, to: SignInAddress, now: Timestamp) -> Sent<'a> {
+    fn link<'a>(&'a self, pool: &'a PgPool, to: SignInAddress, at: LinkTimes) -> Sent<'a> {
         Box::pin(async move {
-            let sent = send_sign_in_link_pooled(pool, &self.link, to, now).await;
+            let sent = send_sign_in_link_pooled(pool, &self.link, to, at).await;
             sent.map_err(|_| ())
         })
     }
@@ -664,7 +673,8 @@ async fn start_post(State(form): State<Arc<Form>>, request: Request) -> Response
 
 /// SEC-010, SEC-042, SEC-048: the fields and cookies of a same-site post to `route` whose `csrf`
 /// is the cookie's token; else the 403 and `csrf_rejected` event ([`refuse`]), or a 400 for a body
-/// that is no form, holds a name outside `names` or repeats a single-value name.
+/// that is no form, holds a name outside `names` or repeats a single-value name. A cross-site post
+/// is refused before its body is read, so a broken one is recorded too (L-0055).
 async fn same_site(
     pool: &PgPool,
     request: Request,
@@ -673,13 +683,16 @@ async fn same_site(
 ) -> Result<(Vec<(String, String)>, CookieJar), Box<Response>> {
     let ip = security_event_client(&request);
     let headers = request.headers().clone();
+    let host = headers.get(HOST).and_then(|h| h.to_str().ok());
+    if is_cross_site(&headers, host) {
+        return Err(Box::new(refuse(pool, (ip, route), &headers, now).await));
+    }
     let parsed = axum::Form::<Vec<(String, String)>>::from_request(request, &()).await;
     let Some(fields) = parsed.ok().map(|f| f.0).filter(|f| strict_names(f, names)) else {
         return Err(Box::new(StatusCode::BAD_REQUEST.into_response()));
     };
     let jar = CookieJar::from_headers(&headers);
-    let host = headers.get(HOST).and_then(|h| h.to_str().ok());
-    if is_cross_site(&headers, host) || !csrf_matches(&jar, Posted(&fields).get("csrf")) {
+    if !csrf_matches(&jar, Posted(&fields).get("csrf")) {
         return Err(Box::new(refuse(pool, (ip, route), &headers, now).await));
     }
     Ok((fields, jar))
@@ -693,26 +706,18 @@ async fn refuse(
     headers: &HeaderMap,
     now: Timestamp,
 ) -> Response {
-    let kind = SecurityEventKind::CsrfRejected;
-    if admit_security_event(kind, ip, route, now) {
-        let request_id = headers
-            .get("x-request-id")
-            .and_then(|id| Uuid::try_parse_ascii(id.as_bytes()).ok());
-        let event = SecurityEvent {
-            kind,
-            route,
-            request_id,
-            actor_ref: None,
-        };
-        let stored = match pool.acquire().await {
-            Ok(mut db) => record_security_event(&mut db, &event, now).await.is_ok(),
-            Err(_) => false,
-        };
-        if !stored {
-            tracing::warn!("sign-up security event not stored");
-        }
-    }
-    StatusCode::FORBIDDEN.into_response()
+    let request_id = headers
+        .get("x-request-id")
+        .and_then(|id| Uuid::try_parse_ascii(id.as_bytes()).ok());
+    let refusal = Refusal {
+        kind: SecurityEventKind::CsrfRejected,
+        route: route.to_owned(),
+        request_id,
+        client: ip,
+        actor_ref: None,
+    };
+    record_refusal(pool, refusal, now).await;
+    (StatusCode::FORBIDDEN, no_store()).into_response()
 }
 
 /// The posted form's fields, read by name.
@@ -803,8 +808,9 @@ impl Form {
             Err(again) => return *again,
         };
         // L-3318, D-7581: the same form posted again stores nothing new and shows its stored step.
-        // One that chose texts never counts as the same, so no text choice is dropped.
-        let minted = self.minted(vault, (posted, &mut form), (&jar, &chosen), (csrf, now));
+        let typed = (&links, channels.text_phone.as_ref());
+        let kept = (posted, &mut form, &entered);
+        let minted = self.minted(vault, kept, typed, (csrf, jar, now));
         let tx = match minted.await {
             Ok(tx) => tx,
             Err(answer) => return *answer,
@@ -814,11 +820,9 @@ impl Form {
             channels: &chosen,
             text_phone: channels.text_phone.as_ref().map(|p| (directory, p)),
         };
-        let stripe = Customers(self.start.stripe.as_ref());
-        let keys = (&stripe, &self.start.id_secret, map);
-        match submit_stored_signup((&self.pool, tx), keys, (&form, &links), consent, now).await {
-            Ok(up) if up.waitlist => self.waitlist(up.business, csrf).await,
-            Ok(up) => self.stored(up.business, posted, csrf, now).await,
+        let keys = (&self.start.id_secret, map);
+        match submit_stored_signup(tx, keys, (&form, &links), consent, now).await {
+            Ok(open) => self.stored(open, posted, csrf, now).await,
             Err(refusal) => self.refused(&refusal, entered, csrf).await,
         }
     }
@@ -868,6 +872,7 @@ impl Form {
             refusal,
             SignupRefusal::NoConsent
                 | SignupRefusal::NoTextPhone
+                | SignupRefusal::NoRocNumber
                 | SignupRefusal::Signup(
                     SignupError::NoEmail | SignupError::BadCategories | SignupError::BadSourceCode
                 )
@@ -901,76 +906,90 @@ impl Form {
         sealed_signup_page(screen, &parts, &self.secret).ok()
     }
 
-    /// SEC-019, D-3641, D-7423: after the sign-up is stored, the steps that need it committed.
+    /// SEC-019, D-3641, D-7423, D-7642: the rest of the sign-up `open`, then its commit.
     ///
-    /// `submit_stored_signup` has already stored, in one transaction, the business, its owner, a chosen
-    /// text phone, the consent rows, the checked review links (BIZ-052, T916) and the sign-up
-    /// email's check, opened unsent so activation waits for it (BIZ-040, D-1846; its code is
-    /// dropped and the email step opens a new one). A failure there stored nothing and never
-    /// reaches this step (L-0223, L-0052).
+    /// `submit_stored_signup` has written, on `open`'s transaction, the business, its owner, a
+    /// chosen text phone, the consent rows, the checked review links (BIZ-052, T916) and the
+    /// sign-up email's check, opened unsent so activation waits for it (BIZ-040, D-1846; its code
+    /// is dropped and the email step opens a new one). A waitlist sign-up is only that.
     ///
-    /// Here: the binding cookie (a failure to make it is the bare failure with no cookie), then
-    /// the names and licenses, then the contact screen, all `no-store` (SEC-034). A failure after
-    /// the binding still sets the cookie, so the browser can come back to the stored sign-up.
-    /// The contact screen's own record read decides the match ([`Self::contact`]).
+    /// Here, on the same transaction: the names and licenses (L-3451). The binding cookie is made
+    /// before the commit, so a failure up to it stores nothing and one after it, or a commit whose
+    /// answer was lost, still sets the cookie: the same browser posts the form again or presses a
+    /// step to go on ([`Form::matched`]). The contact screen's own record read decides the match
+    /// ([`Self::contact`]). All `no-store` (SEC-034).
     async fn stored(
         &self,
-        business: Uuid,
+        mut open: OpenSignUp,
         posted: &Posted<'_>,
         csrf: Asked<'_>,
         now: Timestamp,
     ) -> Response {
-        let Some(cookie) = binding_cookie(&self.secret, business) else {
+        let up = open.recorded();
+        let stripe = Customers(self.start.stripe.as_ref());
+        let keys = (&stripe, &self.start.id_secret);
+        if up.waitlist {
+            return match warn_no_customer(open.commit(&self.pool, keys).await) {
+                Ok(_) => self.waitlist(up.business, csrf).await,
+                Err(_) => failure("sign-up commit"),
+            };
+        }
+        let Some(cookie) = binding_cookie(&self.secret, up.business) else {
             return failure("sign-up binding");
         };
-        let mut response = match self.pool.acquire().await {
-            Ok(mut db) => match licenses(&mut db, business, posted).await {
-                Ok(roc) => self.contact(&mut db, (business, roc), csrf, now).await,
-                Err(()) => failure("names or licenses"),
-            },
-            Err(_) => failure("database"),
+        if licenses(open.db(), up.business, posted).await.is_err() {
+            return failure("names or licenses");
+        }
+        let mut response = match warn_no_customer(open.commit(&self.pool, keys).await) {
+            Ok(_) => self.contact(up.business, csrf, now).await,
+            Err(_) => failure("sign-up commit"),
         };
         response.headers_mut().append(SET_COOKIE, cookie);
         (no_store(), response).into_response()
     }
 
-    /// BIZ-016, LIC-008, LIC-011, LIC-048, SEC-034, D-2954: one `signup_record` read decides the
-    /// match, the flag and the screen; nothing from the record is stored, logged or put in an
-    /// error. `Unreadable` and `Unbound` change nothing and answer 503 with `Retry-After`.
-    async fn contact(
-        &self,
-        db: &mut PgConnection,
-        (business, roc): (Uuid, Option<DailyCheck>),
-        csrf: Asked<'_>,
-        now: Timestamp,
-    ) -> Response {
-        let records = Records(self.start.records.as_ref());
-        let Ok(record) = signup_record(db, &records, business).await else {
+    /// BIZ-016, LIC-008, LIC-011, LIC-048, SEC-034, D-2954: one `signup_record_pooled` read
+    /// decides the match, the flag and the screen; nothing from the record is stored, logged or
+    /// put in an error. `Unreadable` and `Unbound` change nothing and answer 503 with
+    /// `Retry-After`. No connection is held during the outside lookup (L-3184).
+    async fn contact(&self, business: Uuid, csrf: Asked<'_>, now: Timestamp) -> Response {
+        let Ok(record) = self.own_record(business).await else {
             return failure("sign-up record");
         };
-        let passed = roc.map(|check| check == DailyCheck::Active);
+        if self.matched(business, &record, now).await.is_err() {
+            return failure("record match");
+        }
         let delay = self.start.settings.list_delay_days;
-        let html = match &record {
-            SignupRecord::Read(found) => {
-                let matched = record_match(db, business, passed.or(Some(true)), found.flag(), now);
-                if matched.await.is_err() {
-                    return failure("record match");
-                }
-                let screen = found
-                    .masked()
-                    .map_or(Screen::NumberOld(delay), |to| Screen::Contact(to, None));
-                self.page(screen, csrf)
-            }
-            SignupRecord::NoContact => {
-                let flag = Some(Flag::NoRecordContact);
-                if record_match(db, business, passed, flag, now).await.is_err() {
-                    return failure("record match");
-                }
-                self.page(Screen::NumberOld(delay), csrf)
-            }
+        let screen = match &record {
+            SignupRecord::Read(found) => found
+                .masked()
+                .map_or(Screen::NumberOld(delay), |to| Screen::Contact(to, None)),
+            SignupRecord::NoContact => Screen::NumberOld(delay),
             SignupRecord::Unreadable | SignupRecord::Unbound => return try_again(),
         };
-        shown(html)
+        shown(self.page(screen, csrf))
+    }
+
+    /// BIZ-016, LIC-011: records the match and flag `record` gives `business`, in one transaction.
+    /// The match is the stored license check's; with no check a found record passes (a city-list
+    /// business). A record that could not be read records nothing.
+    async fn matched(
+        &self,
+        business: Uuid,
+        record: &SignupRecord,
+        now: Timestamp,
+    ) -> Result<(), ()> {
+        let found = match record {
+            SignupRecord::Read(_) => Some(true),
+            SignupRecord::NoContact => None,
+            SignupRecord::Unreadable | SignupRecord::Unbound => return Ok(()),
+        };
+        let mut tx = self.pool.begin().await.map_err(drop)?;
+        let active = latest_check_active(&mut tx, business).await;
+        let passed = active.map_err(drop)?.or(found);
+        let matched = record_match(&mut tx, business, passed, record.flag(), now).await;
+        matched.map_err(drop)?;
+        tx.commit().await.map_err(drop)
     }
 }
 
@@ -1043,58 +1062,90 @@ async fn step_post(form: Arc<Form>, request: Request, ask: Ask) -> Response {
 impl Form {
     /// BIZ-002, BIZ-016, BIZ-026, D-3641, D-3779: the business must be `Pending` or
     /// `NeedsReview` (`takes_identity_code`) and its code not done (else the bare 403); its record is read in this request
-    /// (`signup_record`, the bound ROC number). `ask` acts only when `signup_progress`'s stored
+    /// (`signup_record_pooled`, the bound ROC number). `ask` acts only when `signup_progress`'s stored
     /// step allows it: a code send when the chain's next step is a text or email, the letter when
     /// it is the letter, the code check once any step was sent (so an early check takes no try);
     /// "That number is old" (D-178) any time, then the saved screen. While the sign-up waits on
     /// a new record (`waiting_on_record`, D-1712) every other press shows the saved screen and
     /// sends or checks nothing, so no code reaches the number called old. Any other press shows
-    /// the stored state's screen and changes nothing.
+    /// the stored state's screen and changes nothing. A sign-up whose form could not record its
+    /// match has it recorded first (L-3451).
     async fn step(
         &self,
-        mut conn: PoolConnection<Postgres>,
+        conn: PoolConnection<Postgres>,
         (business, ask): (Uuid, Ask),
         (code, csrf): (&str, Asked<'_>),
         now: Timestamp,
     ) -> Response {
-        let db = &mut *conn;
-        match stored_business(db, business).await {
-            Ok(b) if b.status.takes_identity_code() => {}
-            Ok(_) => return not_now("status"),
-            Err(_) => return failure("business"),
-        }
-        let at = match signup_progress(db, business).await {
-            Ok(progress) if !progress.code_done() => progress.step(),
-            Ok(_) => return not_now("code done"),
-            Err(_) => return failure("sign-up progress"),
+        let (at, matched) = match self.step_reached(conn, (business, ask), csrf).await {
+            Ok(reached) => reached,
+            Err(answer) => return *answer,
         };
-        match waiting_on_record(db, business).await {
-            Ok(true) if !matches!(ask, Ask::Old) => return shown(self.saved(csrf)),
-            Ok(_) => {}
-            Err(_) => return failure("waiting on record"),
+        let Ok(record) = self.own_record(business).await else {
+            return failure("sign-up record");
+        };
+        if !matched && self.matched(business, &record, now).await.is_err() {
+            return failure("record match");
         }
-        let records = Records(self.start.records.as_ref());
-        let found = match signup_record(db, &records, business).await {
-            Ok(SignupRecord::Read(found)) => found,
-            Ok(SignupRecord::NoContact) => return shown(self.saved(csrf)),
-            Ok(SignupRecord::Unreadable | SignupRecord::Unbound) => return try_again(),
-            Err(_) => return failure("sign-up record"),
+        let found = match record {
+            SignupRecord::Read(found) => found,
+            SignupRecord::NoContact => return shown(self.saved(csrf)),
+            SignupRecord::Unreadable | SignupRecord::Unbound => return try_again(),
         };
         let here = (&found, csrf);
         match (ask, at, next_step(found.contacts(), at)) {
             (Ask::Send, _, Some(Step::Text | Step::Email))
-            | (Ask::Letter, _, Some(Step::Letter)) => {
-                drop(conn);
-                self.send((business, at), here, now).await
-            }
+            | (Ask::Letter, _, Some(Step::Letter)) => self.send((business, at), here, now).await,
             (Ask::Send, _, Some(Step::Letter)) => self.screen(here, Some(Step::Letter), None),
-            (Ask::Old, ..) => {
-                let seen = (business, found.seen());
-                let old = number_is_old(db, &self.start.id_secret, seen, now).await;
-                old.map_or_else(|_| failure("number is old"), |()| shown(self.saved(csrf)))
-            }
-            (Ask::Check, Some(at), _) => self.check(db, (business, at), here, (code, now)).await,
+            (Ask::Old, ..) => self.old(business, here, now).await,
+            (Ask::Check, Some(at), _) => self.check((business, at), here, (code, now)).await,
             _ => self.screen(here, None, at.map(|s| (s, None))),
+        }
+    }
+
+    /// The stored step `ask` acts on and whether the match is recorded, or the answer when it may
+    /// not act now; `conn` goes back before the outside record is read (L-3184).
+    async fn step_reached(
+        &self,
+        mut conn: PoolConnection<Postgres>,
+        (business, ask): (Uuid, Ask),
+        csrf: Asked<'_>,
+    ) -> Result<(Option<Step>, bool), Box<Response>> {
+        let db = &mut *conn;
+        match stored_business(db, business).await {
+            Ok(b) if b.status.takes_identity_code() => {}
+            Ok(_) => return Err(Box::new(not_now("status"))),
+            Err(_) => return Err(Box::new(failure("business"))),
+        }
+        let at = match signup_progress(db, business).await {
+            Ok(progress) if !progress.code_done() => progress.step(),
+            Ok(_) => return Err(Box::new(not_now("code done"))),
+            Err(_) => return Err(Box::new(failure("sign-up progress"))),
+        };
+        match waiting_on_record(db, business).await {
+            Ok(true) if !matches!(ask, Ask::Old) => Err(Box::new(shown(self.saved(csrf)))),
+            Ok(_) => match match_recorded(db, business).await {
+                Ok(matched) => Ok((at, matched)),
+                Err(_) => Err(Box::new(failure("match read"))),
+            },
+            Err(_) => Err(Box::new(failure("waiting on record"))),
+        }
+    }
+
+    /// D-178, D-1712: "That number is old", then the saved screen.
+    async fn old(
+        &self,
+        business: Uuid,
+        (found, csrf): (&RecordFound, Asked<'_>),
+        now: Timestamp,
+    ) -> Response {
+        let Ok(mut db) = self.pool.acquire().await else {
+            return failure("database");
+        };
+        let seen = (business, found.seen());
+        match number_is_old(&mut db, &self.start.id_secret, seen, now).await {
+            Ok(()) => shown(self.saved(csrf)),
+            Err(_) => failure("number is old"),
         }
     }
 
@@ -1112,19 +1163,19 @@ impl Form {
         }
     }
 
-    /// BIZ-002, BIZ-016, A11Y-030: the typed code checked by `check_code` for the stored step;
+    /// BIZ-002, BIZ-016, A11Y-030: the typed code checked by `check_code_pooled` for the stored step;
     /// right goes on to the service area (BIZ-058, T461), wrong shows the code screen again with
-    /// `CodeProblem::Refused` (`check_code` answers only right or wrong, so an expired code is
+    /// `CodeProblem::Refused` (it answers only right or wrong, so an expired code is
     /// shown as refused).
     async fn check(
         &self,
-        db: &mut PgConnection,
         (business, at): (Uuid, Step),
         (found, csrf): (&RecordFound, Asked<'_>),
         (code, now): (&str, Timestamp),
     ) -> Response {
         let keys = (&self.start.verify, &self.start.id_secret);
-        match check_code(db, keys, business, found.contacts(), (code, now)).await {
+        let typed = (code, now);
+        match check_code_pooled(&self.pool, keys, business, found.contacts(), typed).await {
             Ok(true) => shown(self.page(Screen::ServiceArea(&AreaEntered::default()), csrf)),
             Ok(false) => self.screen((found, csrf), None, Some((at, Some(CodeProblem::Refused)))),
             Err(_) => failure("identity code check"),
@@ -1225,7 +1276,8 @@ async fn later_post(form: Arc<Form>, request: Request, later: Later) -> Response
 impl Form {
     /// BIZ-016, BIZ-058, D-3641, D-3779: the business must be `Pending` or `NeedsReview`, its
     /// identity code done and its email not yet verified (`signup_progress`), else the bare 403.
-    /// The service area is taken once; the email steps only once it is saved (else the 403).
+    /// The service area is taken once; the email steps only once it is saved (else the 403). The
+    /// right email code posted again shows what it led to ([`Form::email_taken`], L-3446).
     async fn later(
         &self,
         mut conn: PoolConnection<Postgres>,
@@ -1234,6 +1286,17 @@ impl Form {
         (ip, now): (IpAddr, Timestamp),
     ) -> Response {
         let db = &mut *conn;
+        if matches!(later, Later::Check) {
+            let code = posted.get("code").trim();
+            match signup_code_taken(db, &self.start.id_secret, business, code).await {
+                Ok(Some(taken)) => {
+                    let at = (now.max(taken), taken);
+                    return self.email_taken(conn, business, posted.asked(), at).await;
+                }
+                Ok(None) => {}
+                Err(_) => return failure("email code read"),
+            }
+        }
         match stored_business(db, business).await {
             Ok(b) if b.status.takes_identity_code() => {}
             Ok(_) => return not_now("status"),
@@ -1249,10 +1312,10 @@ impl Form {
         };
         let csrf = self.switched(db, posted.asked()).await;
         match (later, area.is_some()) {
-            (Later::Area, false) => self.area(db, business, posted, (ip, now)).await,
+            (Later::Area, false) => self.area(conn, business, (posted, csrf), (ip, now)).await,
             (Later::Area, true) => shown(self.page(Screen::EmailCode(None), csrf)),
             (Later::Check | Later::Resend, false) => not_now("no service area"),
-            (Later::Resend, true) => self.email_code(db, business, (ip, now), csrf).await,
+            (Later::Resend, true) => self.email_code(conn, business, (ip, now), csrf).await,
             (Later::Check, true) => {
                 let code = posted.get("code").trim();
                 self.email_checked(conn, business, (code, csrf), now).await
@@ -1264,12 +1327,11 @@ impl Form {
     /// email code; refused fields show the screen again with what was typed.
     async fn area(
         &self,
-        db: &mut PgConnection,
+        db: PoolConnection<Postgres>,
         business: Uuid,
-        posted: &Posted<'_>,
+        (posted, csrf): (&Posted<'_>, Asked<'_>),
         (ip, now): (IpAddr, Timestamp),
     ) -> Response {
-        let csrf = self.switched(db, posted.asked()).await;
         let (base_zip, radius) = (posted.get("base_zip"), posted.get("radius"));
         let area = match ServiceArea::parse(base_zip, radius) {
             Ok(area) => area,
@@ -1294,7 +1356,7 @@ impl Form {
     /// screen, the same whether the send was admitted or refused.
     async fn email_code(
         &self,
-        db: &mut PgConnection,
+        db: PoolConnection<Postgres>,
         business: Uuid,
         (ip, now): (IpAddr, Timestamp),
         csrf: Asked<'_>,
@@ -1308,12 +1370,12 @@ impl Form {
     /// [`send_signup_code`] with this form's pool, email key and mailers.
     async fn send_email_code(
         &self,
-        db: &mut PgConnection,
+        db: PoolConnection<Postgres>,
         business: Uuid,
         (ip, now): (IpAddr, Timestamp),
     ) -> Result<(), ()> {
         let parts = (&self.start.id_secret, &self.start.mail);
-        send_signup_code(parts, db, business, (ip, now))
+        send_signup_code(parts, (&self.pool, db), business, (ip, now))
             .await
             .map_err(drop)
     }
@@ -1347,7 +1409,7 @@ impl Form {
         };
         if status.receives_cards() {
             drop(conn);
-            self.activated((business, mailbox), csrf, now).await
+            self.activated((business, mailbox), csrf, (now, now)).await
         } else if status.takes_identity_code() {
             shown(self.page(Screen::Review, csrf))
         } else {
@@ -1355,23 +1417,63 @@ impl Form {
         }
     }
 
+    /// L-3446, SEC-019: the right email code posted again with the binding cookie, as after a
+    /// failed answer: the done screen of an active business or the review screen. An active one
+    /// gets its sign-in link only when none was made since the code was taken (D-7642).
+    async fn email_taken(
+        &self,
+        mut conn: PoolConnection<Postgres>,
+        business: Uuid,
+        csrf: Asked<'_>,
+        at: LinkTimes,
+    ) -> Response {
+        let csrf = self.switched(&mut conn, csrf).await;
+        match stored_business(&mut conn, business).await.map(|b| b.status) {
+            Ok(status) if status.receives_cards() => {
+                let Ok(mailbox) = signup_mailbox(&mut conn, business).await else {
+                    return failure("sign-up mailbox");
+                };
+                drop(conn);
+                self.activated((business, mailbox), csrf, at).await
+            }
+            Ok(status) if status.takes_identity_code() => shown(self.page(Screen::Review, csrf)),
+            Ok(_) => not_now("status"),
+            Err(_) => failure("business"),
+        }
+    }
+
     /// BIZ-016, SEC-004, D-3743: the owner's sign-in link to the sign-up mailbox (a failed send
-    /// is logged once; the owner can ask for one at sign-in), the done screen and the cleared
-    /// [`SIGNUP_COOKIE`].
+    /// is logged once; the owner can ask for one at sign-in) unless one was made since the code
+    /// was `taken`, then [`Form::finished`].
     async fn activated(
         &self,
         (business, mailbox): (Uuid, Uuid),
         csrf: Asked<'_>,
-        now: Timestamp,
+        (now, taken): LinkTimes,
     ) -> Response {
         let to = SignInAddress { business, mailbox };
-        if self.start.mail.0.link(&self.pool, to, now).await.is_err() {
+        // Links are counted strictly after a time, and the first is made as the code is taken.
+        let since = taken - SignedDuration::from_millis(1);
+        if self
+            .start
+            .mail
+            .0
+            .link(&self.pool, to, (now, since))
+            .await
+            .is_err()
+        {
             tracing::warn!("sign-up sign-in link not sent");
         }
         let Ok(mut db) = self.pool.acquire().await else {
             return failure("database");
         };
-        let Some(facts) = done(&mut db, business, false).await else {
+        self.finished(&mut db, business, csrf).await
+    }
+
+    /// BIZ-016, BIZ-031: the done screen and the cleared [`SIGNUP_COOKIE`]; a failed read keeps
+    /// the cookie, so the same code posted again reaches the screen (L-3446).
+    async fn finished(&self, db: &mut PgConnection, business: Uuid, csrf: Asked<'_>) -> Response {
+        let Some(facts) = done(db, business, false).await else {
             return failure("done facts");
         };
         let mut response = shown(self.page(Screen::Done(&facts), csrf));
@@ -1428,20 +1530,39 @@ fn not_now(why: &'static str) -> Response {
 /// D-2943, D-2711, D-2712, LIC-015, LIC-016, LIC-047: the screened names, a pest business's
 /// complete attestation, the `btr_number` for a home-inspection or alarm category (the BTR's
 /// licenses, stored `typed_unchecked` until a BTR source checks it, LIC-034, D-4310; never for septic pumping, whose ADEQ license the form has no field for, D-3726) and
-/// the ROC number bound once by `check_license` (its result, or none before any ROC list or with
-/// no number). An incomplete attestation or a blank agency number records nothing for that agency.
-async fn licenses(
-    db: &mut PgConnection,
-    business: Uuid,
-    posted: &Posted<'_>,
-) -> Result<Option<DailyCheck>, ()> {
+/// the ROC number bound once by `check_license`, or kept unbound before any ROC list (D-7682). An incomplete attestation or a blank agency number records nothing for that agency.
+///
+/// On the sign-up's transaction, so an error leaves nothing of the sign-up stored (L-3451).
+async fn licenses(db: &mut PgConnection, business: Uuid, posted: &Posted<'_>) -> Result<(), ()> {
     let names = (posted.get("business_name"), posted.given("trade_name"));
     let city = posted.given("city_license_number");
     save_business_name(db, business, names, city)
         .await
         .map_err(|_| ())?;
-    let chosen = posted.all("category");
     let actor = Actor::Business(business);
+    let (pest, agencies) = typed_licenses(posted);
+    if let Some(pest) = pest {
+        let recorded = record_pest_attestation(db, business, &pest, actor).await;
+        recorded.map_err(|_| ())?;
+    }
+    for typed in agencies {
+        let recorded = record_typed_agency_number(db, business, typed, actor).await;
+        recorded.map_err(|_| ())?;
+    }
+    let Some(roc) = posted.given("roc_number") else {
+        return Ok(());
+    };
+    match check_license(db, business, roc).await {
+        Ok(_) => Ok(()),
+        Err(ImportError::NoList) => keep_typed_roc(db, business, roc).await.map_err(drop),
+        Err(_) => Err(()),
+    }
+}
+
+/// LIC-047, D-2712, D-4310: the pest attestation and agency numbers `posted` gives, as
+/// [`licenses`] stores them.
+fn typed_licenses<'a>(posted: &Posted<'a>) -> (Option<PestAttestation>, Vec<(Agency, &'a str)>) {
+    let chosen = posted.all("category");
     let ticks = posted.all("pest_category");
     let pest = PestAttestation::new(
         posted.get("pest_license") == "yes",
@@ -1449,33 +1570,20 @@ async fn licenses(
         ticks.contains(&"wood_destroying"),
         ticks.contains(&"weed_control"),
     );
-    if let (true, Ok(pest)) = (chosen.contains(&Agency::PestManagement.category()), pest) {
-        record_pest_attestation(db, business, &pest, actor)
-            .await
-            .map_err(|_| ())?;
-    }
-    let agencies = chosen.iter().filter_map(|c| Agency::for_category(c));
+    let pest = pest
+        .ok()
+        .filter(|_| chosen.contains(&Agency::PestManagement.category()));
     let btr = |a: &Agency| matches!(a, Agency::HomeInspector | Agency::AlarmBusiness);
-    let agencies: Vec<Agency> = agencies.filter(btr).collect();
-    if let Some(number) = posted.given("btr_number") {
-        for agency in agencies {
-            let recorded = record_typed_agency_number(db, business, (agency, number), actor).await;
-            recorded.map_err(|_| ())?;
-        }
-    }
-    let Some(roc) = posted.given("roc_number") else {
-        return Ok(None);
-    };
-    match check_license(db, business, roc).await {
-        Ok(check) => Ok(Some(check)),
-        Err(ImportError::NoList) => Ok(None),
-        Err(_) => Err(()),
-    }
+    let agencies = chosen.iter().filter_map(|c| Agency::for_category(c));
+    let number = posted.given("btr_number");
+    let numbered = |agency| number.map(|number| (agency, number));
+    (pest, agencies.filter(btr).filter_map(numbered).collect())
 }
 
 /// CON-019, BIZ-001, BIZ-019, BIZ-053, D-3725: the form's refusals that `submit_stored_signup` would give
 /// after the mailbox is minted (no channel, a text box with no phone, a category or source code
-/// `check_stored_signup` refuses), checked first so a refused form leaves no `privacy.business_mailbox`
+/// `check_stored_signup` refuses) and a blank ROC number for a trade that needs one (LIC-006,
+/// D-7682; not on the waitlist, which stores no license), checked first so a refused form leaves no `privacy.business_mailbox`
 /// row behind. The mailbox is checked with a placeholder; the caller sets the minted one.
 async fn checked_form(
     posted: &Posted<'_>,
@@ -1497,7 +1605,13 @@ async fn checked_form(
         g_code: None,
     };
     let checked = check_stored_signup(pool, map, &form).await;
-    checked.map_err(SignupRefusal::Signup)?;
+    let waitlist = checked.map_err(SignupRefusal::Signup)?;
+    if !waitlist && posted.given("roc_number").is_none() {
+        let needed = needs_roc_number(pool, &form.categories).await;
+        if needed.map_err(|e| SignupRefusal::Signup(SignupError::Businesses(e)))? {
+            return Err(SignupRefusal::NoRocNumber);
+        }
+    }
     Ok(form)
 }
 
@@ -1524,7 +1638,9 @@ impl<'a> Posted<'a> {
 /// D-2943: the field a refused name is shown beside.
 const fn name_field(refused: NameRefusal) -> &'static str {
     match refused {
-        NameRefusal::CityLicense | NameRefusal::CityLicenseScreened(_) => "city_license_number",
+        NameRefusal::CityLicense
+        | NameRefusal::CityLicenseScreened(_)
+        | NameRefusal::CityLicenseCharacters => "city_license_number",
         NameRefusal::Missing | NameRefusal::TooLong | NameRefusal::Screened(_) => "business_name",
     }
 }
@@ -1672,6 +1788,7 @@ fn inbox_routes(pool: PgPool) -> Router {
     Router::new()
         .route(INBOX_CHECK_ROUTE, get(inbox_page).post(inbox_post))
         .route(CAPABILITY_ROUTE, get(capability_get).post(capability_post))
+        .route_layer(from_fn(note_request_site))
         .with_state(state)
         .layer(from_fn_with_state(security, refuse_cross_site))
         .layer(from_fn(no_store_layer))
@@ -1889,9 +2006,20 @@ impl CsrfField for CapabilityForm {
     }
 }
 
-/// What the capability step offers one business: the checklist and the towns as (code, name).
+/// BIZ-001, FEE-036, R11 (Hermes L-3317): one warning, naming no value, when the committed
+/// sign-up's Stripe customer was not made; the Confirm press makes it.
+fn warn_no_customer(sent: Result<SignedUp, SignupRefusal>) -> Result<SignedUp, SignupRefusal> {
+    if sent.as_ref().is_ok_and(|up| !up.customer_ready) {
+        tracing::warn!("sign-up stored without its Stripe customer; Confirm retries it");
+    }
+    sent
+}
+
+/// What the capability step offers one business: the checklist, the city names it was read with
+/// and the towns as (code, name).
 struct Checklist {
     offer: Vec<TradeOffer>,
+    city: Option<CityRecord>,
     towns: Vec<(String, String)>,
 }
 
@@ -1914,7 +2042,7 @@ async fn checklist(db: &mut PgConnection, business: Uuid) -> Option<Checklist> {
     let offer = offer_for(db, business, known, (map, catalog)).await.ok()?;
     let towns = service_area_towns().ok()?;
     let towns = towns.into_iter().map(|t| (t.code, t.name)).collect();
-    Some(Checklist { offer, towns })
+    Some(Checklist { offer, city, towns })
 }
 
 /// The screen a `?step=` names; none or an unknown one is the one-page form (BIZ-049).
@@ -1950,14 +2078,26 @@ fn capability_shown(
     shown(html)
 }
 
+/// BIZ-049, A11Y-018, D-7682: the one-page form after a save that covered too much: a 422 saying
+/// nothing was saved, or still the error it is when the page could not be drawn.
+fn not_covered(list: &Checklist, values: &CapabilityValues, csrf: &str) -> Response {
+    let problems = [CapabilityProblem::NotCovered];
+    let mut page = capability_shown(list, (CapabilityStep::All, values, &problems), csrf);
+    if page.status().is_success() {
+        *page.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
+    }
+    page
+}
+
 /// BIZ-049, BIZ-004, SEC-004, D-3676: `GET` [`CAPABILITY_ROUTE`], the owner's checklist with every
 /// job type the license covers ticked; it changes nothing.
 async fn capability_get(
     State(inbox): State<Inbox>,
+    Extension(site): Extension<RequestSite>,
     jar: CookieJar,
     Query(query): Query<StepQuery>,
 ) -> Response {
-    let business = match owner(&inbox.pool, &jar).await {
+    let business = match owner(&inbox.pool, &jar, site).await {
         Ok(business) => business,
         Err(answer) => return *answer,
     };
@@ -1976,15 +2116,16 @@ async fn capability_get(
 /// BIZ-049, BIZ-004, BIZ-007, SEC-042, D-3676, D-3851: `POST` [`CAPABILITY_ROUTE`] after the CSRF
 /// check. A `?step=` naming a screen shows it with the posted answers; [`SAVE_STEP`] saves them
 /// through `save_capability` (an after-hours "yes" held back while nobody covers, T369) and
-/// answers 303 to [`INBOX_CHECK_ROUTE`]. Missing answers, or a tick outside the offer
-/// (`NotCovered`, nothing stored), show the one-page form again.
+/// answers 303 to [`INBOX_CHECK_ROUTE`]. Missing answers show the one-page form again; so does a
+/// tick outside the offer, as a 422 that says nothing was saved (`NotCovered`, D-7682).
 async fn capability_post(
     State(inbox): State<Inbox>,
+    Extension(site): Extension<RequestSite>,
     jar: CookieJar,
     Query(query): Query<StepQuery>,
     CsrfForm(form): CsrfForm<CapabilityForm>,
 ) -> Response {
-    let business = match owner(&inbox.pool, &jar).await {
+    let business = match owner(&inbox.pool, &jar, site).await {
         Ok(business) => business,
         Err(answer) => return *answer,
     };
@@ -2007,19 +2148,26 @@ async fn capability_post(
         }
     };
     let by = (Actor::Business(business), Timestamp::now());
-    match save_capability(&mut db, business, &list.offer, &answers, by).await {
+    let known = Known {
+        roc_license: None,
+        city_names: list.city.as_ref(),
+    };
+    match save_capability(&mut db, business, known, &answers, by).await {
         Ok(_) => see_other(INBOX_CHECK_ROUTE),
-        Err(BusinessesError::NotCovered) => {
-            capability_shown(&list, (CapabilityStep::All, &values, &[]), &csrf)
-        }
+        // L-2716: the offer changed since `list` was read, so draw the form from what holds now.
+        Err(BusinessesError::NotCovered) => match checklist(&mut db, business).await {
+            Some(list) => not_covered(&list, &values, &csrf),
+            None => failure("capability checklist"),
+        },
         Err(_) => failure("capability save"),
     }
 }
 
 /// SEC-004, SEC-019, SEC-048, D-3676: the signed-in owner's business, else the answer to send: no
 /// business person gets [`signed_out`]; another member gets the one 404 with an `authz_denied`
-/// event naming only the member's record ID.
-async fn owner(pool: &PgPool, jar: &CookieJar) -> Result<Uuid, Box<Response>> {
+/// event naming only the member's record ID, under the per-client cap; a client that hangs up can't
+/// lose it.
+async fn owner(pool: &PgPool, jar: &CookieJar, site: RequestSite) -> Result<Uuid, Box<Response>> {
     let Ok(mut db) = pool.acquire().await else {
         return Err(Box::new(failure("connection")));
     };
@@ -2027,15 +2175,15 @@ async fn owner(pool: &PgPool, jar: &CookieJar) -> Result<Uuid, Box<Response>> {
     match business_principal(&mut db, jar, now).await {
         Ok(Some(who)) if who.is_owner() => Ok(who.business()),
         Ok(Some(who)) => {
-            let event = SecurityEvent {
+            drop(db);
+            let refusal = Refusal {
                 kind: SecurityEventKind::AuthzDenied,
-                route: CAPABILITY_ROUTE,
-                request_id: None,
+                route: CAPABILITY_ROUTE.to_owned(),
+                request_id: site.request_id,
+                client: site.client,
                 actor_ref: Some(who.member()),
             };
-            if record_security_event(&mut db, &event, now).await.is_err() {
-                tracing::warn!("capability security event not stored");
-            }
+            record_refusal(pool, refusal, now).await;
             Err(Box::new(
                 (StatusCode::NOT_FOUND, no_store()).into_response(),
             ))
@@ -2130,9 +2278,10 @@ impl<'a> Posted<'a> {
 
 /// SEC-014, SEC-015, SEC-025, BIZ-040: one sign-up email code send for `business` from `ip`,
 /// admitted first under `CODE_SENDS_PER_IP` then [`SIGNUP_EMAIL_CODES_PER_BUSINESS`], counted on
-/// the route's own connection `db` so the send never waits on a second (D-2206, L-0049; a
+/// the route's own connection `db` so the count never waits on a second (D-2206, L-0049; a
 /// refusal or counter error opens and sends nothing, so the earlier code still works); then
-/// `start_signup_check` opens the check and `mail` sends the code to the sign-up mailbox alone.
+/// `signup_check_to_mail` opens the check and `mail` sends the code to the mailbox it was opened
+/// for alone (L-3464), `db` back in `pool` while the provider is called (L-3442).
 /// The code is never logged or kept.
 ///
 /// # Errors
@@ -2140,7 +2289,7 @@ impl<'a> Posted<'a> {
 /// A failed check, mailbox read or send, as a fixed sentence (the route shows its failure page).
 pub async fn send_signup_code(
     (secret, mail): (&SecretString, &SignupMail),
-    db: &mut PgConnection,
+    (pool, mut db): (&PgPool, PoolConnection<Postgres>),
     business: Uuid,
     (ip, now): (IpAddr, Timestamp),
 ) -> io::Result<()> {
@@ -2149,17 +2298,20 @@ pub async fn send_signup_code(
         (CODE_SENDS_PER_IP, Key::Ip(ip)),
         (SIGNUP_EMAIL_CODES_PER_BUSINESS, Key::Record(business)),
     ];
-    if !matches!(admit_with(db, &checks, now).await, Ok(Admission::Admitted)) {
+    if !matches!(
+        admit_with(&mut db, &checks, now).await,
+        Ok(Admission::Admitted)
+    ) {
         tracing::info!("sign-up email code send refused");
         return Ok(());
     }
-    let opened = start_signup_check(db, secret, business, now).await;
-    let Some(code) = opened.map_err(|_| failed(()))? else {
+    let opened = signup_check_to_mail(&mut db, secret, business, now).await;
+    let Some((mailbox, code)) = opened.map_err(|_| failed(()))? else {
         return Ok(());
     };
-    let mailbox = signup_mailbox(db, business).await.map_err(|_| failed(()))?;
     let code = SecretString::from(code);
-    mail.0.code(db, (mailbox, &code), now).await.map_err(failed)
+    let sent = mail.0.code((pool, db), (mailbox, &code), now).await;
+    sent.map_err(failed)
 }
 
 impl Form {
@@ -2167,131 +2319,16 @@ impl Form {
     /// submission gets the same email screen unless the sign-up already moved on.
     async fn save_area(
         &self,
-        db: &mut PgConnection,
+        mut db: PoolConnection<Postgres>,
         (business, area): (Uuid, &ServiceArea),
         (ip, now): (IpAddr, Timestamp),
         csrf: Asked<'_>,
     ) -> Result<Response, BusinessesError> {
-        match save_signup_area(db, business, area, now).await {
+        match save_signup_area(&mut db, business, area, now).await {
             Ok(true) => Ok(self.email_code(db, business, (ip, now), csrf).await),
             Ok(false) => Ok(shown(self.page(Screen::EmailCode(None), csrf))),
             Err(BusinessesError::MovedOn) => Ok(not_now("order")),
             Err(error) => Err(error),
-        }
-    }
-}
-
-use laftly_businesses::api::same_pending_signup;
-use laftly_licensing::api::{bound_roc_number, latest_check_active, normalise_license_number};
-
-/// How a sign-up form arrived: the page asked for, the browser's cookies and when.
-type Visit<'a> = (Asked<'a>, CookieJar, Timestamp);
-type SignupTx = sqlx::Transaction<'static, sqlx::Postgres>;
-type SignupMailbox = (SignupTx, Option<Uuid>);
-
-/// L-3318, D-7581: whether `posted` is the stored sign-up `business` ([`same_pending_signup`])
-/// under the same ROC number. A number not bound yet, or a corrected one, is another sign-up, so
-/// its license is checked. So is a form carrying a pest number, agency number or review link: the
-/// earlier post may have failed to store it. A failed read is an error (D-7412).
-async fn posted_again(
-    db: &mut PgConnection,
-    business: Uuid,
-    (posted, form): (&Posted<'_>, &SignUpForm),
-) -> Result<bool, ()> {
-    let unproven = ["pest_number", "btr_number", "google_link", "yelp_link"];
-    if unproven.iter().any(|name| posted.given(name).is_some()) {
-        return Ok(false);
-    }
-    let trade_name = posted.given("trade_name");
-    let city = posted.given("city_license_number");
-    let names = (posted.get("business_name"), trade_name, city);
-    let same = same_pending_signup(db, business, form, names).await;
-    let bound = bound_roc_number(db, business).await;
-    let typed = posted.given("roc_number").map(normalise_license_number);
-    Ok(same.map_err(|_| ())? && bound.map_err(|_| ())? == typed)
-}
-
-impl Form {
-    /// D-3262: `form` with the typed address's mailbox, minted in the transaction the sign-up is
-    /// stored in, unless [`Self::new_only`] answers. A form that chose texts is always new.
-    async fn minted(
-        &self,
-        vault: &Vault,
-        (posted, form): (&Posted<'_>, &mut SignUpForm),
-        (jar, chosen): (&CookieJar, &[ConsentChannel]),
-        at: (Asked<'_>, Timestamp),
-    ) -> Result<SignupTx, Box<Response>> {
-        let Some((tx, mailbox_id)) = self.mailbox(vault, posted.get("email")).await else {
-            return Err(Box::new(failure("mailbox")));
-        };
-        form.mailbox_id = mailbox_id;
-        let bound = bound_signup(jar, &self.secret);
-        let bound = bound.filter(|_| !chosen.contains(&ConsentChannel::Text));
-        self.new_only(tx, bound, (posted, form), at).await
-    }
-
-    /// L-3318, D-7581, SEC-019: `tx` back for a new sign-up, else the answer: the stored step of
-    /// the sign-up `bound` names when this browser posts the same form again, or the bare failure
-    /// when a read fails. Either way `tx` rolls back and nothing new is stored.
-    async fn new_only(
-        &self,
-        mut tx: SignupTx,
-        bound: Option<Uuid>,
-        form: (&Posted<'_>, &SignUpForm),
-        (csrf, now): (Asked<'_>, Timestamp),
-    ) -> Result<SignupTx, Box<Response>> {
-        let Some(business) = bound else {
-            return Ok(tx);
-        };
-        match posted_again(&mut tx, business, form).await {
-            Ok(false) => return Ok(tx),
-            Ok(true) => {}
-            Err(()) => return Err(Box::new(failure("earlier sign-up read"))),
-        }
-        drop(tx);
-        Err(Box::new(self.resumed(business, csrf, now).await))
-    }
-
-    /// BIZ-016, BIZ-026, BIZ-058, D-7581: the screen of the pending sign-up `business`'s stored
-    /// step, sending nothing. Before any code it is the contact screen as the first post showed
-    /// it, its match read from the stored license check and never from a new one.
-    async fn resumed(&self, business: Uuid, csrf: Asked<'_>, now: Timestamp) -> Response {
-        let Ok(mut db) = self.pool.acquire().await else {
-            return failure("database");
-        };
-        let Ok(at) = signup_progress(&mut db, business).await else {
-            return failure("sign-up progress");
-        };
-        if at.code_done() {
-            return match service_area(&mut db, business).await {
-                Ok(Some(_)) => shown(self.page(Screen::EmailCode(None), csrf)),
-                Ok(None) => shown(self.page(Screen::ServiceArea(&AreaEntered::default()), csrf)),
-                Err(_) => failure("service area"),
-            };
-        }
-        match waiting_on_record(&mut db, business).await {
-            Ok(true) => return shown(self.saved(csrf)),
-            Ok(false) => {}
-            Err(_) => return failure("waiting on record"),
-        }
-        let Some(step) = at.step() else {
-            return match latest_check_active(&mut db, business).await {
-                Ok(active) => {
-                    let roc = active.map(|active| match active {
-                        true => DailyCheck::Active,
-                        false => DailyCheck::Inactive,
-                    });
-                    self.contact(&mut db, (business, roc), csrf, now).await
-                }
-                Err(_) => failure("license check"),
-            };
-        };
-        let records = Records(self.start.records.as_ref());
-        match signup_record(&mut db, &records, business).await {
-            Ok(SignupRecord::Read(found)) => self.screen((&found, csrf), None, Some((step, None))),
-            Ok(SignupRecord::NoContact) => shown(self.saved(csrf)),
-            Ok(SignupRecord::Unreadable | SignupRecord::Unbound) => try_again(),
-            Err(_) => failure("sign-up record"),
         }
     }
 }

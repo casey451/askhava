@@ -96,12 +96,7 @@ pub async fn export_audit(
 ///
 /// [`OpsError::NotACodeName`] before anything is written, or [`OpsError::Database`].
 pub async fn raise_alert(db: &mut PgConnection, alert: &NewAlert) -> Result<Uuid, OpsError> {
-    if !is_code_name(alert.kind) {
-        return Err(OpsError::NotACodeName("kind"));
-    }
-    if alert.subject.is_some_and(|(kind, _)| !is_code_name(kind)) {
-        return Err(OpsError::NotACodeName("subject_kind"));
-    }
+    code_names(alert)?;
     sqlx::query_scalar!(
         "INSERT INTO ops.alert (kind, severity, subject_kind, subject_id) \
          VALUES ($1, $2, $3, $4) RETURNING id",
@@ -113,6 +108,44 @@ pub async fn raise_alert(db: &mut PgConnection, alert: &NewAlert) -> Result<Uuid
     .fetch_one(db)
     .await
     .map_err(|_| OpsError::Database)
+}
+
+/// SEC-015, D-7666: [`raise_alert`] under the caller's own `id`, for a caller that tries again when a
+/// write failed: a write that was stored though its answer was lost is not stored a second time.
+///
+/// # Errors
+///
+/// As [`raise_alert`].
+pub async fn raise_alert_as(
+    db: &mut PgConnection,
+    id: Uuid,
+    alert: &NewAlert,
+) -> Result<(), OpsError> {
+    code_names(alert)?;
+    sqlx::query!(
+        "INSERT INTO ops.alert (id, kind, severity, subject_kind, subject_id) \
+         VALUES ($1, $2, $3, $4, $5) ON CONFLICT (id) DO NOTHING",
+        id,
+        alert.kind,
+        alert.severity.as_str(),
+        alert.subject.map(|(kind, _)| kind),
+        alert.subject.map(|(_, id)| id),
+    )
+    .execute(db)
+    .await
+    .map(|_| ())
+    .map_err(|_| OpsError::Database)
+}
+
+/// Refuses an alert whose kind or subject kind is not a code name (PRIV-006).
+fn code_names(alert: &NewAlert) -> Result<(), OpsError> {
+    if !is_code_name(alert.kind) {
+        return Err(OpsError::NotACodeName("kind"));
+    }
+    if alert.subject.is_some_and(|(kind, _)| !is_code_name(kind)) {
+        return Err(OpsError::NotACodeName("subject_kind"));
+    }
+    Ok(())
 }
 
 /// OPS-004, SEC-051, D-3144: raises a subject-less `kind` alert unless one of that kind with no

@@ -31,7 +31,7 @@ use laftly_jobs::api::{
 use laftly_licensing::api::{ClassMap, Holder, Job as LicensedJob, LicenseKind};
 use laftly_ops::api::{Actor, EXPORT_PAGE_MAX, digest_alerts, export_audit};
 use laftly_payments::api::{EntryKind, LedgerEntry, NewEntry, ledger_append, no_fee_release};
-use laftly_picks::api::{PagePick, Settled, page_pick, settle};
+use laftly_picks::api::{PagePick, Settled, page_pick, settle, settled_pick};
 use laftly_portals::api::{
     CookieJar, OwnerAuth, Realm, SecondFactor, bootstrap_owner, csrf_token, ensure_pre_session,
     owner_sign_in, start_session,
@@ -79,16 +79,18 @@ async fn world(pool: &PgPool) -> World {
     let mut db = pool.acquire().await.expect("db");
     load_embedded(&mut db).await.expect("catalog");
     let now = Timestamp::now();
-    let enrolment = bootstrap_owner(&mut db, Some(TOKEN), PASSWORD, now).await;
+    let enrolment = bootstrap_owner(&mut db, (Some(TOKEN), &vault()), PASSWORD, now).await;
     let base32 = enrolment.expect("bootstrap").totp_secret;
     let secret = Secret::try_from_base32(base32.expose_secret()).expect("base32");
     let code = totp_code(secret.as_bytes(), now);
-    let auth = OwnerAuth::new(HOST, "https://laftly.test").expect("party");
+    let auth = OwnerAuth::new(HOST, "https://laftly.test")
+        .expect("party")
+        .with_vault(Some(std::sync::Arc::new(vault())));
     let factor = (PASSWORD, SecondFactor::Totp(&code));
     let jar = owner_sign_in(&mut db, CookieJar::new(), factor, &auth, now).await;
     let events = Events::default();
     let guard = tracing::subscriber::set_default(events.clone());
-    let parts = RouterParts::from((None, None, None, None));
+    let parts = RouterParts::from((None, None, None, None)).with_vault(Some(vault()));
     World {
         app: build_router(pool.clone(), Router::new(), parts),
         pool: pool.clone(),
@@ -427,7 +429,10 @@ async fn td_biz_59_the_owner_counts_a_report_once(pool: PgPool) {
     assert_eq!((done.status, done.location.as_str()), (303, LIST));
     assert_eq!(recorded(&w).await, 1, "one complaint");
     let mut db = pool.acquire().await.expect("db");
-    assert_eq!(counted_jobs(&mut db, &[job]).await.expect("read"), [job]);
+    let picked = settled_pick(&mut db, job, Timestamp::now()).await;
+    let firm = picked.expect("read").expect("picked").business;
+    let counted = counted_jobs(&mut db, &[job]).await;
+    assert_eq!(counted.expect("read"), [(job, firm)]);
     let list = get(&w, LIST, &w.jar).await;
     assert_eq!(list.text.matches("Counted as a complaint").count(), 1);
     assert_eq!(
@@ -507,4 +512,15 @@ async fn td_biz_59_other_doors_and_forged_presses_record_nothing(pool: PgPool) {
         "each forged press is logged"
     );
     assert_eq!(recorded(&w).await, 0, "nothing recorded");
+}
+
+/// Fake vault keys; they seal the owner's authenticator secret (L-0393).
+fn vault() -> laftly_privacy::api::Vault {
+    use base64::Engine as _;
+    let key = |b: u8| {
+        let text = base64::engine::general_purpose::STANDARD.encode([b; 32]);
+        secrecy::SecretString::from(format!("1:{text}"))
+    };
+    let url = secrecy::SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
+    laftly_privacy::api::Vault::new(&key(0x39), &key(0x93), &url).expect("vault")
 }

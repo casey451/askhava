@@ -24,16 +24,18 @@
 //! code and a link together act once. Requests by email or the help form are T200's
 //! (D-493). The routes wait on homeowner sign-in being served (D-1934).
 
+use std::collections::HashMap;
 use std::fmt;
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
 use laftly_catalog::api::{Question, QuestionBank, QuestionSet, question_bank};
 use laftly_intake::api::{
-    JobAnswer, conversation, conversations_of_contact, job_answers, jobs_of_contact,
+    JobAnswer, conversations, conversations_of_contact, job_answers_of, jobs_of_contact,
     lock_homeowner_of,
 };
-use laftly_jobs::api::{current, feedback, purge_feedback};
+use laftly_jobs::api::feedback::GivenFeedback;
+use laftly_jobs::api::{feedback, purge_feedback, status_times};
 use laftly_messaging::api::optout_records;
 use laftly_ops::api::{
     Actor, AuditEntry, Change, audit, audit_once, export_audit, help_keyword_of,
@@ -42,7 +44,7 @@ use laftly_picks::api::rules::parse_code;
 use laftly_privacy::api::{
     HomeownerSessionProof, Vault, VaultError, delete_my_data, read_own_conversation_email,
 };
-use laftly_quotes::api::{description, forget_requests};
+use laftly_quotes::api::{JobDescription, forget_requests, whole_descriptions};
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::{Map, Value, json};
 use sqlx::types::Uuid;
@@ -471,7 +473,7 @@ pub enum Section {
 }
 
 impl Section {
-    const ALL: [Self; 7] = [
+    pub(crate) const ALL: [Self; 7] = [
         Self::Requests,
         Self::Quotes,
         Self::Messages,
@@ -610,7 +612,7 @@ const MASKED: &str = "[removed]";
 pub(crate) fn mask_contact_details(words: &str) -> String {
     let (mut out, mut run) = (String::new(), String::new());
     for ch in words.chars() {
-        if is_run_digit(ch) || joins_run(ch) {
+        if digits_in(ch) > 0 || joins_run(ch) {
             run.push(ch);
         } else {
             flush_run(&mut out, &mut run);
@@ -693,21 +695,19 @@ fn sentences(word: &str) -> Vec<String> {
     out
 }
 
-/// Where a host ends or a scheme, label or wrapper sits around one (D-3266).
-const HOST_CUTS: &[char] = &[
-    ':', '/', '?', '#', '\'', '"', '(', ')', '<', '>', '[', ']', '\u{2018}', '\u{2019}',
-    '\u{201c}', '\u{201d}',
-];
-
-/// PRIV-031, D-3265, D-3266: some piece of the word, cut at a scheme, port, path, query, fragment,
-/// apostrophe or wrapping bracket or quote, is two or more dot-separated labels of letters, digits
-/// or dashes (any script) whose last is 2 to 24 letters of any script or a punycode label
-/// (`core`'s `is_top_label`, D-7425); "3.5", "$1,250.00", "Dr.", "e.g." and "p.m." are not.
+/// PRIV-031, D-3265, D-3266: some piece of the word, cut at every character a host name can't hold
+/// (a scheme, port, path, comma, bracket, quote or any other mark) and at an ellipsis (L-0264), is
+/// two or more dot-separated labels of letters, digits or dashes (any script) whose last is 2 to 24
+/// letters of any script or a punycode label (`core`'s `is_top_label`, D-7425); "3.5",
+/// "$1,250.00", "Dr.", "e.g." and "p.m." are not.
 fn is_domain(word: &str) -> bool {
-    word.split(HOST_CUTS).any(is_host)
+    word.split(|c: char| !(c.is_alphanumeric() || c == '-' || c == '.'))
+        .flat_map(|piece| piece.split(".."))
+        .any(is_host)
 }
 
-/// Whether `piece`, without wrapping punctuation, is a host name of two or more labels.
+/// Whether `piece`, without wrapping punctuation, is a host name of two or more labels, also with
+/// words joined after it by a dash of any kind, each of which `unify_text` reads as `-` (L-0264).
 fn is_host(piece: &str) -> bool {
     let host = piece.trim_matches(|c: char| !c.is_alphanumeric());
     let labels: Vec<&str> = host.split('.').collect();
@@ -716,7 +716,10 @@ fn is_host(piece: &str) -> bool {
         && labels
             .iter()
             .all(|l| !l.is_empty() && l.chars().all(|c| c.is_alphanumeric() || c == '-'))
-        && laftly_core::api::is_top_label(last)
+        && [Some(last), last.split('-').next()]
+            .into_iter()
+            .flatten()
+            .any(laftly_core::api::is_top_label)
 }
 
 /// The punctuation that continues a digit run (D-3592); `,`, `:`, `$` and every other character
@@ -731,15 +734,24 @@ fn joins_run(ch: char) -> bool {
     RUN_SEPARATORS.contains(&ch) || ch.is_whitespace() || dash(ch) || invisible(ch)
 }
 
-/// PRIV-031, D-3592, D-7425: a decimal digit of any script, fullwidth included (`core`'s
-/// `ascii_digit`).
-fn is_run_digit(ch: char) -> bool {
-    laftly_core::api::ascii_digit(ch).is_some()
+/// PRIV-031, D-3592, D-7425: the decimal digits `ch` stands for as `core`'s `unify_text` reads it:
+/// one for a digit of any script, fullwidth, circled or superscript, two for a circled ten and so
+/// on (L-3216), none for anything else, a fraction or a Han numeral included.
+fn digits_in(ch: char) -> usize {
+    if ch.is_ascii() || ch.is_alphabetic() {
+        return usize::from(ch.is_ascii_digit());
+    }
+    let read = laftly_core::api::unify_text(ch.encode_utf8(&mut [0; 4]));
+    if read.bytes().all(|b| b.is_ascii_digit()) {
+        read.len()
+    } else {
+        0
+    }
 }
 
 /// PRIV-031: writes `run` to `out`, masked when it holds 7 or more digits, its outer whitespace kept.
 fn flush_run(out: &mut String, run: &mut String) {
-    if run.chars().filter(|&c| is_run_digit(c)).count() >= 7 {
+    if run.chars().map(digits_in).sum::<usize>() >= 7 {
         let lead = run.len() - run.trim_start().len();
         let tail = run.trim_end().len();
         out.push_str(&run[..lead]);
@@ -763,70 +775,88 @@ pub async fn more_held_items(
     db: &mut PgConnection,
     contact: Uuid,
 ) -> Result<Vec<HeldItem>, &'static str> {
-    let opened = request_times(db, contact).await?;
+    let jobs = jobs_of_contact(db, contact).await.map_err(|_| "jobs")?;
+    let times = job_times(db, contact, &jobs).await?;
+    let held = JobsHeld::read(db, &jobs).await?;
     let mut items = Vec::new();
-    for job in jobs_of_contact(db, contact).await.map_err(|_| "jobs")? {
-        let at = match opened.iter().find(|(first, _)| *first == job) {
-            Some((_, at)) => *at,
-            None => current(db, job).await.map_err(|_| "job")?.status_at,
-        };
-        items.extend(job_items(db, (contact, job), at).await?);
+    for job in jobs {
+        let at = *times.get(&job).ok_or("job")?;
+        items.extend(held.items((contact, job), at));
     }
     items.extend(record_items(db, contact).await?);
     Ok(items)
 }
 
-/// Each of her requests' first job with the request's opening time.
-async fn request_times(
+/// The time each of her `jobs`' items carry: the opening of the request it was the first job of
+/// (the oldest such request), else when the job entered its status.
+async fn job_times(
     db: &mut PgConnection,
     contact: Uuid,
-) -> Result<Vec<(Uuid, Timestamp)>, &'static str> {
-    let mut times = Vec::new();
-    for id in conversations_of_contact(db, contact)
+    jobs: &[Uuid],
+) -> Result<HashMap<Uuid, Timestamp>, &'static str> {
+    let ids = conversations_of_contact(db, contact)
         .await
-        .map_err(|_| "requests")?
-    {
-        let row = conversation(db, id).await.map_err(|_| "request")?;
-        if let Some((job, at)) = row.and_then(|r| r.job_id.map(|j| (j, r.opened_at))) {
-            times.push((job, at));
+        .map_err(|_| "requests")?;
+    let mut times = HashMap::new();
+    for row in conversations(db, &ids).await.map_err(|_| "request")? {
+        if let Some(job) = row.job_id {
+            times.entry(job).or_insert(row.opened_at);
         }
     }
+    let later: Vec<Uuid> = (jobs.iter().copied())
+        .filter(|job| !times.contains_key(job))
+        .collect();
+    times.extend(status_times(db, &later).await.map_err(|_| "job")?);
     Ok(times)
 }
 
-/// One job's description, answers and feedback, each held item of `contact`'s at `at` but the
-/// feedback, at its own time.
-async fn job_items(
-    db: &mut PgConnection,
-    (contact, job): (Uuid, Uuid),
-    at: Timestamp,
-) -> Result<Vec<HeldItem>, &'static str> {
-    let held = |section, at, words| HeldItem {
-        contact,
-        section,
-        at,
-        words,
-    };
-    let mut items = Vec::new();
-    if let Some(text) = description(db, job).await.map_err(|_| "job text")? {
-        let words = format!("What you told us about the job: {}", text.parts().join(" "));
-        items.push(held(Section::Jobs, at, words));
+/// What is held on her jobs, each kind read once for all of them (L-0307, D-7660).
+struct JobsHeld {
+    told: HashMap<Uuid, JobDescription>,
+    answers: HashMap<Uuid, Vec<JobAnswer>>,
+    bank: QuestionBank,
+    feedback: HashMap<Uuid, GivenFeedback>,
+}
+
+impl JobsHeld {
+    async fn read(db: &mut PgConnection, jobs: &[Uuid]) -> Result<Self, &'static str> {
+        Ok(Self {
+            told: (whole_descriptions(db, jobs).await).map_err(|_| "job text")?,
+            answers: job_answers_of(db, jobs).await.map_err(|_| "answers")?,
+            bank: question_bank().map_err(|_| "questions")?,
+            feedback: feedback::of_jobs(db, jobs).await.map_err(|_| "feedback")?,
+        })
     }
-    let answers = job_answers(db, job).await.map_err(|_| "answers")?;
-    let bank = question_bank().map_err(|_| "questions")?;
-    for words in answer_words(&bank, &answers) {
-        items.push(held(Section::Answers, at, words));
-    }
-    if let Some(given) = feedback::of_job(db, job).await.map_err(|_| "feedback")? {
-        let tick = if given.share {
-            "You ticked the box to let us share it."
-        } else {
-            "You did not tick the box to let us share it."
+
+    /// One job's description, answers and feedback, each held item of `contact`'s at `at` but
+    /// the feedback, at its own time.
+    fn items(&self, (contact, job): (Uuid, Uuid), at: Timestamp) -> Vec<HeldItem> {
+        let held = |section, at, words| HeldItem {
+            contact,
+            section,
+            at,
+            words,
         };
-        let words = format!("Your feedback: {} {tick}", given.body);
-        items.push(held(Section::Feedback, given.received_at, words));
+        let mut items = Vec::new();
+        if let Some(text) = self.told.get(&job) {
+            let words = format!("What you told us about the job: {}", text.parts().join(" "));
+            items.push(held(Section::Jobs, at, words));
+        }
+        let answers = self.answers.get(&job).map_or(&[][..], Vec::as_slice);
+        for words in answer_words(&self.bank, answers) {
+            items.push(held(Section::Answers, at, words));
+        }
+        if let Some(given) = self.feedback.get(&job) {
+            let tick = if given.share {
+                "You ticked the box to let us share it."
+            } else {
+                "You did not tick the box to let us share it."
+            };
+            let words = format!("Your feedback: {} {tick}", given.body);
+            items.push(held(Section::Feedback, given.received_at, words));
+        }
+        items
     }
-    Ok(items)
 }
 
 /// PRIV-031, D-5399: each answer as its question and the option she chose, from the bank set that
@@ -1040,7 +1070,7 @@ mod tests {
         opened.expect("open")
     }
 
-    /// TD-PRIV-15: her four sections, no other person's record.
+    /// TD-PRIV-15: her own records only, no other person's in any of the seven sections.
     #[test]
     fn the_file_holds_only_her_records() {
         let items = [
@@ -1049,6 +1079,8 @@ mod tests {
             item(7, Section::Consent, "Texts on"),
             item(8, Section::Messages, "Someone else's words"),
         ];
+        let theirs = Section::ALL.map(|section| item(8, section, "Someone else's words"));
+        let items = [items.as_slice(), theirs.as_slice()].concat();
         let file = download_file(&her(), &items);
         assert!(file.contains("Leaky kitchen faucet") && file.contains("Example Plumbing"));
         assert!(file.contains("\"messages\":[]") && file.contains("Texts on"));
@@ -1088,6 +1120,8 @@ mod tests {
             let refused = confirm_request(&pool, &FakeVerify, &her(), try_wrong).await;
             assert_eq!(refused, Err(RequestError::WrongCode));
         }
+        // L-0270 (D-3295): only the six-digit code spent a try.
+        assert_eq!(challenges(&pool).await[0].1, 1);
         assert_eq!(actions(&mut db).await, ["portals.data_delete_requested"]);
         let done = confirm_request(&pool, &FakeVerify, &her(), (request.id, CODE, now)).await;
         assert!(matches!(done, Ok(Acted::Deleted(_))));

@@ -154,6 +154,45 @@ fn test_key_in_live_stops_startup() {
     assert_eq!(ok.account(Vendor::Twilio), Some("AClivefake01"));
 }
 
+/// SEC-002 (L-2645): a Stripe secret key pasted with white space around it is stored without it,
+/// and one no request header can carry, or that was cut by a space, stops startup by name only.
+#[test]
+fn a_pasted_stripe_key_is_trimmed_or_refused() {
+    let (test, live) = (stripe_key("test"), stripe_key("live"));
+    let stored = |settings: Result<Settings, SettingsError>| {
+        let settings = settings.expect("starts");
+        settings
+            .stripe_secret_key()
+            .expect("a key")
+            .expose_secret()
+            .to_owned()
+    };
+    for (before, after) in [("", ""), ("", "\n"), (" ", ""), ("\t", " \r\n")] {
+        let pasted = format!("{before}{test}{after}");
+        let dev = pairs(&[("LAFTLY_STRIPE_SECRET_KEY", &pasted)], "dev");
+        assert!(stored(Settings::from_pairs(dev)) == test, "dev, trimmed");
+        let pasted = format!("{before}{live}{after}");
+        let in_live = live_pairs(&[("LAFTLY_STRIPE_SECRET_KEY", &pasted)]);
+        assert!(
+            stored(Settings::from_pairs(in_live)) == live,
+            "live, trimmed"
+        );
+    }
+    let restricted = live.replacen("sk", "rk", 1);
+    let in_live = live_pairs(&[("LAFTLY_STRIPE_SECRET_KEY", &restricted)]);
+    assert!(
+        stored(Settings::from_pairs(in_live)) == restricted,
+        "a restricted live key"
+    );
+    for inside in [" ", "\n", "\u{7}", "\u{a0}", "\u{200b}"] {
+        let broken = format!("{test}{inside}FAKE1");
+        let dev = pairs(&[("LAFTLY_STRIPE_SECRET_KEY", &broken)], "dev");
+        let err = Settings::from_pairs(dev).expect_err("refused");
+        assert_eq!(err, SettingsError::Invalid("LAFTLY_STRIPE_SECRET_KEY"));
+        assert!(!err.to_string().contains("FAKE"), "the key is not echoed");
+    }
+}
+
 /// TD-SEC-15; SEC-036, SEC-003: a Twilio SID from the test allow-list with `APP_ENV=live` stops startup.
 #[test]
 fn test_twilio_sid_in_live_stops_startup() {
@@ -326,5 +365,76 @@ fn disguised_local_url_in_live_stops_startup() {
         "https://[2001:db8::1]:443",
     ] {
         assert_eq!(check_base_url(Environment::Live, key, url), Ok(()), "{url}");
+    }
+}
+
+/// SEC-032 (L-2651): the license base URL is judged and kept without the spaces around it, so a
+/// local host behind one never starts a live app.
+#[test]
+fn l2651_the_license_url_is_trimmed_before_it_is_judged() {
+    let key = "LAFTLY_LICENSE_BASE_URL";
+    let set = |url| Settings::from_pairs(live_pairs(&[(key, url)]));
+    for url in ["https://localhost ", " https://127.0.0.1\n"] {
+        assert_eq!(
+            set(url).unwrap_err(),
+            SettingsError::StandInInLive(key),
+            "{url:?}"
+        );
+    }
+    let kept = set(" https://lists.example.com/v1 ").unwrap();
+    assert_eq!(
+        kept.license_base_url(),
+        Some("https://lists.example.com/v1")
+    );
+}
+
+/// SEC-016, D-1309 (L-2652): the public base URL is an origin, so one with user info is refused,
+/// by key only.
+#[test]
+fn l2652_a_public_url_with_user_info_stops_startup() {
+    let key = "LAFTLY_PUBLIC_BASE_URL";
+    for url in [
+        "https://fake:fake@www.example.com",
+        "https://fake@www.example.com/",
+        "https://@www.example.com",
+    ] {
+        let err = Settings::from_pairs(live_pairs(&[(key, url)])).unwrap_err();
+        assert_eq!(err, SettingsError::Invalid(key), "{url}");
+        assert!(!err.to_string().contains("fake"));
+    }
+    let plain = Settings::from_pairs(live_pairs(&[(key, "https://www.example.com/")])).unwrap();
+    assert_eq!(plain.public_base_url(), Some("https://www.example.com"));
+}
+
+/// OPS-039, D-4448 (L-2654): a scorecard line in percent is at most 100; 0, 100 and the lines in
+/// dollars, hours, minutes and counts stay free.
+#[test]
+fn l2654_a_scorecard_percent_over_100_stops_startup() {
+    let set = |key: &str, value| Settings::from_pairs(pairs(&[(key, value)], "dev"));
+    for stem in [
+        "QUOTED_24H",
+        "TWO_QUOTES_24H",
+        "PICKS_PER_QUOTED",
+        "PICKS_CONFIRMED",
+        "FREE_SHARE",
+        "INTAKE_CARD_STEP",
+        "SIGNUPS_ACTIVE_15MIN",
+        "REFUNDS",
+        "BANK_DISPUTES",
+        "PAYING_AGAIN_60D",
+    ] {
+        for line in ["GO", "STOP"] {
+            let key = format!("LAFTLY_SCORECARD_{stem}_{line}");
+            let err = set(&key, "101").unwrap_err().to_string();
+            assert!(err.contains(&key) && !err.contains("101"), "{err}");
+            assert!(set(&key, "100").is_ok() && set(&key, "0").is_ok(), "{key}");
+        }
+    }
+    for free in [
+        "AVERAGE_FEE_DOLLARS_GO",
+        "REQUESTS_PER_WEEK_GO",
+        "LADDER_50K",
+    ] {
+        assert!(set(&format!("LAFTLY_SCORECARD_{free}"), "101").is_ok());
     }
 }

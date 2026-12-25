@@ -131,10 +131,11 @@ fn auth_failures(w: &World) -> usize {
 /// Test harness helper.
 async fn world(pool: &PgPool) -> World {
     let mut db = pool.acquire().await.expect("db");
-    let enrolment = bootstrap_owner(&mut db, Some(TOKEN), PASSWORD, Timestamp::now()).await;
+    let enrolment =
+        bootstrap_owner(&mut db, (Some(TOKEN), &vault()), PASSWORD, Timestamp::now()).await;
     let base32 = enrolment.expect("bootstrap").totp_secret;
     let secret = Secret::try_from_base32(base32.expose_secret()).expect("base32");
-    let parts = RouterParts::from((None, None, None, None));
+    let parts = RouterParts::from((None, None, None, None)).with_vault(Some(vault()));
     let logs = Logs::default();
     World {
         app: build_router(pool.clone(), Router::new(), parts),
@@ -211,7 +212,9 @@ async fn visitor(w: &World) -> Jar {
 /// Test harness helper.
 fn relying_party() -> OwnerAuth {
     let domain = brand().domain();
-    OwnerAuth::new(domain, &format!("https://{domain}")).expect("relying party")
+    OwnerAuth::new(domain, &format!("https://{domain}"))
+        .expect("relying party")
+        .with_vault(Some(std::sync::Arc::new(vault())))
 }
 
 /// An owner session started through `portals` at `at` (a TOTP step before any the routes use).
@@ -463,4 +466,54 @@ async fn l0163_limiter_refusal_matches_the_wrong_password_page(pool: PgPool) {
     let account_refusal = send(&w, ("POST", SIGN_IN), &jar, wrong, v4(9)).await;
     assert_eq!(account_refusal.status, 401);
     assert_eq!(account_refusal.text, control.text);
+}
+
+/// L-0155 (OPS-003): an owner press gives its connection back before the page shown after it takes
+/// one, so on a pool of one a refused change is still its 400 and a saved one its 200.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l0155_a_press_and_its_page_share_one_connection(pool: PgPool) {
+    let bounded = small(&pool, 1).await;
+    let w = world(&bounded).await;
+    let owner = owner_at(&w, Timestamp::now()).await;
+    let press = uuid_like(7);
+    let presses = [
+        (
+            "/owner/call-homeowner",
+            format!("&alert={}&press={press}", uuid_like(1)),
+            400,
+        ),
+        (
+            "/owner/stripe-answer",
+            "&answered_on=never&reference=fake-ref-1&allows=no".to_owned(),
+            400,
+        ),
+        (
+            "/owner/stripe-answer",
+            "&answered_on=2026-11-02&reference=fake-ref-1&allows=no".to_owned(),
+            200,
+        ),
+        ("/owner/safety-call", "&to=on".to_owned(), 400),
+        ("/owner/spanish-conversations", "&to=on".to_owned(), 400),
+        ("/owner/business-texting", "&to=on".to_owned(), 400),
+    ];
+    for (path, fields, status) in presses {
+        let reply = send(&w, ("POST", path), &owner, &fields, v4(60)).await;
+        assert_eq!(reply.status, status, "{path}{fields}");
+    }
+}
+
+/// A made-up record ID ending in `n`.
+fn uuid_like(n: u8) -> String {
+    format!("00000000-0000-4000-8000-0000000000{n:02x}")
+}
+
+/// Fake vault keys; they seal the owner's authenticator secret (L-0393).
+fn vault() -> laftly_privacy::api::Vault {
+    use base64::Engine as _;
+    let key = |b: u8| {
+        let text = base64::engine::general_purpose::STANDARD.encode([b; 32]);
+        secrecy::SecretString::from(format!("1:{text}"))
+    };
+    let url = secrecy::SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
+    laftly_privacy::api::Vault::new(&key(0x39), &key(0x93), &url).expect("vault")
 }

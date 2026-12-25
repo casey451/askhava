@@ -112,6 +112,18 @@ def test_ops042_before_any_live_key() -> None:
     assert missing("Break-glass", glass) == []
 
 
+def test_the_roc_list_is_imported_before_sign_up_opens() -> None:
+    """D-7682, LIC-007: Gate C and the resume steps both ask for the first ROC list."""
+    phrases = ["- [ ] ROC list imported", "`licensing.list_import`", "source `roc`",
+               "before the business sign-up opens"]
+    assert missing("State license list", phrases) == []
+    resume = (ROOT / "docs" / "CONTINUE-HERE.md").read_text(encoding="utf-8")
+    steps = resume.split("## 7. Resuming the build", 1)[1].split("\n## ", 1)[0]
+    assert "ROC list imported" in steps
+    ready = (ROOT / "docs" / "build-readiness.md").read_text(encoding="utf-8")
+    assert "the ROC list imported on the live service" in ready
+
+
 def test_ops043_release_record() -> None:
     """TD-OPS-20, OPS-043, D-5585: the signed release record after an Opus review."""
     phrases = [

@@ -88,15 +88,22 @@ fn totp_code(secret: &[u8], now: Timestamp) -> String {
 
 /// The bootstrapped owner signed in at 0 with a TOTP code; the jar of that session.
 async fn signed_in(db: &mut PgConnection) -> CookieJar {
-    bootstrap_owner(db, Some(TOKEN), PASSWORD, at(0))
+    bootstrap_owner(db, (Some(TOKEN), &vault()), PASSWORD, at(0))
         .await
         .expect("bootstrap");
-    let secret: Vec<u8> = sqlx::query_scalar("SELECT totp_secret FROM portals.owner_factor")
-        .fetch_one(&mut *db)
-        .await
-        .expect("secret");
+    let (factor, owner, sealed): (sqlx::types::Uuid, sqlx::types::Uuid, Vec<u8>) =
+        sqlx::query_as("SELECT id, owner_id, totp_secret FROM portals.owner_factor")
+            .fetch_one(&mut *db)
+            .await
+            .expect("secret");
+    let secret = vault()
+        .open_owner_totp((factor, owner), &sealed)
+        .expect("opened")
+        .to_vec();
     let code = totp_code(&secret, at(0));
-    let auth = OwnerAuth::new("laftly.test", "https://laftly.test").expect("relying party");
+    let auth = OwnerAuth::new("laftly.test", "https://laftly.test")
+        .expect("relying party")
+        .with_vault(Some(std::sync::Arc::new(vault())));
     let factor = (PASSWORD, SecondFactor::Totp(&code));
     owner_sign_in(db, CookieJar::new(), factor, &auth, at(0))
         .await
@@ -471,6 +478,104 @@ async fn td_ops_10_the_automated_call_names_kind_and_job_at_night(pool: PgPool) 
         1,
         "nothing dialled without the owner phone"
     );
+}
+
+/// OPS-035 (L-1470, D-7664): the call about a homeowner with four jobs names the newest, and reads
+/// their numbers in one statement.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l1470_the_call_reads_all_her_job_numbers_at_once(pool: PgPool) {
+    let fake = stand_in();
+    let clock = Arc::new(ManualClock::new(at(0)));
+    let mut db = pool.acquire().await.expect("conn");
+    let (alert, first) = alerted(&mut db).await;
+    let mut newest = first;
+    for _ in 0..3 {
+        let job =
+            laftly_jobs::api::create(&mut db, at(-500), false, laftly_ops::api::Actor::System)
+                .await;
+        let job = job.expect("job");
+        sqlx::query("INSERT INTO intake.request_job (conversation_id, job_id, opened_at) SELECT id, $1, now() FROM intake.conversation")
+            .bind(job)
+            .execute(&mut *db)
+            .await
+            .expect("her job");
+        newest = job_number(&mut db, job).await.expect("number");
+    }
+    assert!(newest > first);
+    queue_call(&mut db, alert).await;
+    let one = laftly_integration::one_connection(&pool).await;
+    let registry = worker(fake.1, Some(CASEY), clock.clone());
+    assert_eq!(run_due(&one, &registry, &clock).await, vec![true]);
+    let placed = calls(fake.1).await;
+    assert!(placed[0].1.contains(&format!("on job {newest}.")));
+    let reads = laftly_integration::executed(&one, "%jobs.job_number%").await;
+    assert_eq!(reads, 1, "one read for four jobs");
+}
+
+/// A Twilio that answers every request with a server fault, and how many calls it was asked to place.
+async fn faulty_twilio() -> (u16, Arc<std::sync::atomic::AtomicUsize>) {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind");
+    let port = listener.local_addr().expect("address").port();
+    let dials = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let seen = Arc::clone(&dials);
+    tokio::spawn(async move {
+        while let Ok((mut stream, _)) = listener.accept().await {
+            let mut head = vec![0; 16 * 1024];
+            let read = stream.read(&mut head).await.unwrap_or(0);
+            if String::from_utf8_lossy(&head[..read]).contains("/Calls.json") {
+                seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            }
+            let answer = "HTTP/1.1 500 Fault\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            let _ = stream.write_all(answer.as_bytes()).await;
+        }
+    });
+    (port, dials)
+}
+
+/// OPS-035, OPS-028, JOB-006, D-7650: an alert call nobody can confirm is dialled twice and its task
+/// ends as a dead letter, never as done, with one High alert for each critical alert, two on the same
+/// day too; a bridge press nobody can confirm is dialled once and its task is done at the next run.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn an_unconfirmed_alert_call_is_a_dead_letter_and_a_bridge_is_not(pool: PgPool) {
+    let (port, dials) = faulty_twilio().await;
+    let dialed = || dials.load(std::sync::atomic::Ordering::SeqCst);
+    let clock = Arc::new(ManualClock::new(at(0)));
+    let registry = worker(port, Some(CASEY), clock.clone());
+    let mut db = pool.acquire().await.expect("conn");
+    let (alert, _) = alerted(&mut db).await;
+    let second = NewAlert {
+        kind: KIND,
+        severity: Severity::Critical,
+        subject: Some(("messaging.inbox", Uuid::from_u128(0x485))),
+    };
+    let second = raise_alert(&mut db, &second).await.expect("second alert");
+    // Her job's own timers would come due in these thirty hours; only the calls are run here.
+    let timers = "DELETE FROM core.task WHERE kind IN ('jobs.timeout', 'intake.no_reply')";
+    sqlx::query(timers).execute(&pool).await.expect("no timers");
+    queue_call(&mut db, alert).await;
+    queue_call(&mut db, second).await;
+    let told = "SELECT count(*) FROM ops.alert WHERE kind = 'calls.owner_alert_failed' \
+                AND severity = 'high' AND subject_kind = 'ops.alert'";
+    for run in 1..=5 {
+        assert_eq!(count(&mut db, told).await, 0, "not before the last run");
+        let ran = run_due(&pool, &registry, &clock).await;
+        assert_eq!(ran, vec![false, false], "{run}");
+        clock.advance(SignedDuration::from_hours(6));
+    }
+    assert_eq!(count(&mut db, told).await, 2, "one for each alert");
+    assert!(run_due(&pool, &registry, &clock).await.is_empty());
+    let dead = "SELECT count(*) FROM core.task WHERE kind = 'calls.owner_alert_call' \
+                AND dead_at IS NOT NULL AND done_at IS NULL";
+    assert_eq!((count(&mut db, dead).await, dialed()), (2, 4));
+    let press = json!({ "alert": alert, "press": Uuid::from_u128(0x0b20) });
+    let task = NewTask::new(OWNER_BRIDGE_KIND, press, clock.now());
+    enqueue(&mut db, &task).await.expect("queued");
+    assert_eq!(run_due(&pool, &registry, &clock).await, vec![false]);
+    clock.advance(SignedDuration::from_hours(6));
+    assert_eq!(run_due(&pool, &registry, &clock).await, vec![true]);
+    assert_eq!(dialed(), 5, "one dial for the press");
 }
 
 /// Queues `alert`'s automated call as T204 does: the alert ID only, once per alert.

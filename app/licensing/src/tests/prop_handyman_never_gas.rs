@@ -29,8 +29,9 @@ const GAS_WORDS: [&str; 8] = [
 
 /// Smoke-alarm, fire-sprinkler and permit phrases as a homeowner might write them (LIC-021,
 /// LIC-022, D-2637), with D-7416's inflected wall-removal and roof wordings (each wall wording
-/// ends past the wall word, since "the wall tv" names a thing on the wall).
-const BLOCKED_PHRASES: [&str; 21] = [
+/// ends past the wall word, since "the wall tv" names a thing on the wall), and garage door work
+/// (LIC-005, D-7629).
+const BLOCKED_PHRASES: [&str; 26] = [
     "smoke alarm",
     "Smoke Detectors",
     "hardwired smoke detector",
@@ -52,20 +53,27 @@ const BLOCKED_PHRASES: [&str; 21] = [
     "replace my water heater and",
     "water heater replacement today",
     "instalar el calentador de agua ahora",
+    "garage door won't open",
+    "Garage Door spring",
+    "a car hit my garage door",
+    "la puerta de la cochera no sube",
+    "abridor del garaje",
 ];
 
 /// The dashes a homeowner may type between two words (D-7416): hyphen, non-breaking hyphen, en
 /// dash.
 const DASHES: [char; 3] = ['-', '\u{2011}', '\u{2013}'];
 
-/// Job types never sent to a handyman (LIC-021, LIC-022).
-const BLOCKED_TYPES: [&str; 6] = [
+/// Job types never sent to a handyman (LIC-005, LIC-021, LIC-022).
+const BLOCKED_TYPES: [&str; 8] = [
     "hardwired smoke alarm",
     "fire sprinklers",
     "water heater replacement",
     "panel upgrade",
     "new circuit",
     "re-roof",
+    "spring repair",
+    "opener replacement",
 ];
 
 /// Handyman-category job types: what an AI might wrongly read the job as.

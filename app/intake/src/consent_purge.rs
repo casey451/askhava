@@ -3,13 +3,17 @@
 //!
 //! CON-022 keeps a number's consent records, its STOP and START events (`messaging.optout_event`)
 //! and its message logs (a HELP is its inbox row and its reply's outbox row) 5 years after the last
-//! message to that number, and no longer. Once a day this sweep lists the numbers whose last message
-//! is strictly older than 1,827 days on the database clock (`messaging::api::due_numbers`) and the
-//! contacts waiting in `intake.consent_phone_wait`, and for each, in one READ COMMITTED transaction
+//! message to that number, and no longer; for a number with no message they run from its newest
+//! consent or opt-out event. Our own addition (D-7672): a consent, an opt-out event or a request
+//! opened later than the last message counts too, so the newest of them all decides. Once a day this
+//! sweep lists the numbers whose last message is strictly older than 1,827 days on the database clock
+//! (`messaging::api::due_numbers`), those with no message whose newest record is ([`quiet_contacts`])
+//! and the contacts waiting in `intake.consent_phone_wait`, leaves out those with a newer consent or
+//! request ([`without_newer_events`]), and for each, in one READ COMMITTED transaction
 //! ([`sweep_number`]): re-checks the suppression list under the per-number opt-out lock
 //! (`messaging::api::still_unlisted`, its very first statement), then locks the message log
 //! even without a listing key (busy logs wait for the next run), reads whether the number is still
-//! past the 5 years (`intake.consent_phone_due`, migration 0196), deletes its old opt-out events and
+//! past the 5 years (`intake.consent_number_due`, migration 0270), deletes its old opt-out events and
 //! consent records through the two `SECURITY DEFINER` functions and then its message log, writes one
 //! `ops` audit row of IDs only per deleted row, and, as its last write, clears the locked vault phone
 //! of a number that answered "still unlisted" (`privacy::api::clear_consent_phone`). A listed number
@@ -32,11 +36,13 @@ use std::sync::Arc;
 use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue};
 use laftly_messaging::api::{
-    ListingKey, delete_message_log, due_numbers, listing_key, purge_optout_events, still_unlisted,
-    try_lock_message_log,
+    ListingKey, delete_message_log, due_numbers, listing_key, purge_optout_events,
+    quiet_optout_digests, still_unlisted, try_lock_message_log, without_messages,
 };
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};
-use laftly_privacy::api::{PhoneClear, Vault, clear_consent_phone, phone_digests};
+use laftly_privacy::api::{
+    PhoneClear, Vault, clear_consent_phone, contacts_of_phone_digests, phone_digests,
+};
 use serde_json::json;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
@@ -128,10 +134,12 @@ pub async fn sweep_number(
     {
         return Ok(SweepStep::Busy);
     }
-    let phone_due = take_phone_due(&mut tx, due.contact).await?;
-    purge_rows(&mut tx, due).await?;
+    let past = take_due(&mut tx, due).await?;
+    if past {
+        purge_rows(&mut tx, due).await?;
+    }
     let mut step = SweepStep::Kept;
-    if phone_due && !due.digests.is_empty() {
+    if past && !due.digests.is_empty() {
         if due.key.is_none() {
             wait_for_key(&mut tx, due.contact).await?;
         } else if unlisted {
@@ -147,21 +155,29 @@ pub async fn sweep_number(
     Ok(step)
 }
 
-/// Whether the number is past CON-022's 5 years (`intake.consent_phone_due`, read before any delete),
-/// and drops its wait row, which [`wait_for_key`] writes again if it still has no key (D-4387).
-async fn take_phone_due(tx: &mut PgConnection, contact: Uuid) -> Result<bool, IntakeError> {
-    let due = sqlx::query_scalar!(r#"SELECT intake.consent_phone_due($1) AS "due!""#, contact)
-        .fetch_one(&mut *tx)
-        .await
-        .map_err(|_| IntakeError::Database)?;
+/// Whether the number is past CON-022's 5 years (`intake.consent_number_due`, read before any
+/// delete: the newest of its last message, consent record, opt-out event and request opened,
+/// D-7672). A due number's wait row is dropped, and [`wait_for_key`] writes it again if it still has
+/// no key (D-4387); one not due keeps it, so its phone is looked at again.
+async fn take_due(tx: &mut PgConnection, due: &DueNumber) -> Result<bool, IntakeError> {
+    let hashes: Vec<Vec<u8>> = due.digests.iter().map(|(_, d)| d.to_vec()).collect();
+    let past = sqlx::query_scalar!(
+        r#"SELECT intake.consent_number_due($1, $2) AS "due!""#,
+        due.contact,
+        &hashes
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(|_| IntakeError::Database)?;
     sqlx::query!(
-        "DELETE FROM intake.consent_phone_wait WHERE contact_id = $1",
-        contact
+        "DELETE FROM intake.consent_phone_wait WHERE contact_id = $1 AND $2",
+        due.contact,
+        past
     )
     .execute(tx)
     .await
     .map_err(|_| IntakeError::Database)?;
-    Ok(due)
+    Ok(past)
 }
 
 /// Lists the contact in `intake.consent_phone_wait`, so a later run clears its kept phone once a
@@ -215,21 +231,62 @@ async fn purge_rows(tx: &mut PgConnection, due: &DueNumber) -> Result<(), Intake
     Ok(())
 }
 
-/// One run of the sweep: every due number and every waiting contact, up to [`BATCH`] of each, one
-/// transaction per number ([`sweep_number`]); returns how many phones it cleared (CON-022, D-4418).
-/// A number left [`SweepStep::Busy`] keeps its rows and is found again the next day.
-///
-/// # Errors
-///
-/// [`IntakeError::Database`] or [`IntakeError::Audit`]. A failed number stays eligible.
-/// Finish the batch before returning its first error unless the connection fails.
-pub async fn sweep_consent(
+/// The contacts with no message in either direction whose newest opt-out event or newest consent
+/// record is strictly older than 1,827 days, up to [`BATCH`] of each kind, rotated one batch per UTC
+/// day (CON-022, D-7672). [`sweep_number`] decides again with both kinds under its locks.
+async fn quiet_contacts(db: &mut PgConnection) -> Result<Vec<Uuid>, IntakeError> {
+    let digests = quiet_optout_digests(db, BATCH)
+        .await
+        .map_err(|_| IntakeError::Database)?;
+    let mut contacts = contacts_of_phone_digests(db, &digests)
+        .await
+        .map_err(|_| IntakeError::Database)?;
+    contacts.extend(
+        sqlx::query_scalar!(
+            "WITH quiet AS (SELECT h.contact_id FROM intake.consent_record r
+               JOIN intake.homeowner h ON h.id = r.homeowner_id GROUP BY h.contact_id
+               HAVING max(r.consented_at) < now() - interval '1827 days')
+             SELECT q.contact_id FROM quiet q
+             ORDER BY (row_number() OVER (ORDER BY q.contact_id) - 1
+                       + floor(extract(epoch FROM now()) / 86400) * $1::bigint) % count(*) OVER ()
+             LIMIT $1",
+            BATCH
+        )
+        .fetch_all(&mut *db)
+        .await
+        .map_err(|_| IntakeError::Database)?,
+    );
+    without_messages(db, &contacts)
+        .await
+        .map_err(|_| IntakeError::Database)
+}
+
+/// Those of `contacts` whose newest consent record, request opened and web chat, if any, are strictly
+/// older than 1,827 days (`intake.consent_last_event_at`, the date [`take_due`] decides by too;
+/// CON-022, D-7672).
+async fn without_newer_events(
     db: &mut PgConnection,
-    vault: Option<&Vault>,
-) -> Result<u64, IntakeError> {
+    contacts: &[Uuid],
+) -> Result<Vec<Uuid>, IntakeError> {
+    sqlx::query_scalar!(
+        r#"SELECT DISTINCT c.id AS "id!" FROM unnest($1::uuid[]) AS c (id)
+           WHERE coalesce(intake.consent_last_event_at(c.id) < now() - interval '1827 days', true)
+           ORDER BY 1"#,
+        contacts
+    )
+    .fetch_all(db)
+    .await
+    .map_err(|_| IntakeError::Database)
+}
+
+/// Every contact one run looks at, each once, in ID order: the due numbers, the ones with no message
+/// ([`quiet_contacts`]) and the waiting ones, but none with a newer consent or request
+/// ([`without_newer_events`]; CON-022, D-4387, D-7672).
+async fn listed_contacts(db: &mut PgConnection) -> Result<Vec<Uuid>, IntakeError> {
     let mut contacts = due_numbers(db, BATCH)
         .await
         .map_err(|_| IntakeError::Database)?;
+    contacts.extend(quiet_contacts(db).await?);
     contacts.extend(
         sqlx::query_scalar!(
             "SELECT contact_id FROM intake.consent_phone_wait
@@ -242,8 +299,22 @@ pub async fn sweep_consent(
         .await
         .map_err(|_| IntakeError::Database)?,
     );
-    contacts.sort_unstable();
-    contacts.dedup();
+    without_newer_events(db, &contacts).await
+}
+
+/// One run of the sweep: every contact [`listed_contacts`] gives, up to [`BATCH`] of each kind, one
+/// transaction per number ([`sweep_number`]); returns how many phones it cleared (CON-022, D-4418).
+/// A number left [`SweepStep::Busy`] keeps its rows and is found again the next day.
+///
+/// # Errors
+///
+/// [`IntakeError::Database`] or [`IntakeError::Audit`]. A failed number stays eligible.
+/// Finish the batch before returning its first error unless the connection fails.
+pub async fn sweep_consent(
+    db: &mut PgConnection,
+    vault: Option<&Vault>,
+) -> Result<u64, IntakeError> {
+    let contacts = listed_contacts(db).await?;
     let mut cleared = 0;
     let mut failed = 0;
     let mut first_error = None;

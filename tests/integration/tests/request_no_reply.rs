@@ -289,6 +289,53 @@ async fn td_int_56_two_word_before_zip_reminder_and_close_once(pool: PgPool) {
     assert_close_audit(&mut db, req).await;
     assert_eq!(count(&mut db, LINKS, req).await, 0);
 }
+/// TD-INT-69 (INT-019, INT-025, D-7635): a request with no job whose 911 text waits for SAFE is
+/// reminded of that, not of her last question.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_69_a_request_in_a_hold_is_reminded_of_safe(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let from = az("2026-11-02T10:00:00-07:00");
+    let (her, req) = open(&mut db, "I smell something like rotten eggs", from).await;
+    let remind_at = from + SignedDuration::from_hours(24);
+    let remind = due(&mut db, req, "remind", remind_at).await;
+    run_task(&pool, remind, remind_at).await;
+    assert!(bodies(&mut db, her, REMIND).await.is_empty());
+    assert_eq!(
+        bodies(&mut db, her, "safe_reminder").await,
+        ["Laftly: Your request is waiting. Reply SAFE when everyone is safe."]
+    );
+}
+/// TD-INT-69 (INT-019, INT-025, D-7649): a second hold in one request is a new wait with a reminder of
+/// its own, once, though SAFE expired the first hold's.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_69_each_hold_of_a_request_is_reminded_once(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let from = az("2026-11-02T10:00:00-07:00");
+    let (her, req) = open(&mut db, "I smell something like rotten eggs", from).await;
+    let sent = "SELECT count(*) FROM messaging.outbox WHERE template_id = 'safe_reminder' \
+                AND subject_ids[1] = $1";
+    let remind_at = from + SignedDuration::from_hours(24);
+    let remind = due(&mut db, req, "remind", remind_at).await;
+    run_task(&pool, remind, remind_at).await;
+    replay_task(&pool, remind, remind_at).await;
+    assert_eq!(count(&mut db, sent, req).await, 1);
+    let safe_at = remind_at + SignedDuration::from_mins(5);
+    post(&mut db, her, "we're safe", safe_at, 0x764901).await;
+    let gas_at = remind_at + SignedDuration::from_mins(10);
+    post(&mut db, her, "I smell gas again", gas_at, 0x764902).await;
+    // The wait SAFE started finds the hazard after it and starts the one that counts.
+    let stale_at = safe_at + SignedDuration::from_hours(24);
+    let stale = due(&mut db, req, "remind", stale_at).await;
+    run_task(&pool, stale, stale_at).await;
+    let again_at = gas_at + SignedDuration::from_hours(24);
+    let again = due(&mut db, req, "remind", again_at).await;
+    run_task(&pool, again, again_at).await;
+    replay_task(&pool, again, again_at).await;
+    assert_eq!(count(&mut db, sent, req).await, 2, "one for each hold");
+    let waiting = "SELECT count(*) FROM messaging.outbox WHERE template_id = 'safe_reminder' \
+                   AND subject_ids[1] = $1 AND status = 'queued'";
+    assert_eq!(count(&mut db, waiting, req).await, 1);
+}
 /// A no-trade request after its ZIP has a new wait from the heard ZIP, not the opening instant.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_56_no_trade_after_zip_restarts_wait(pool: PgPool) {
@@ -667,6 +714,16 @@ async fn assert_close_audit(db: &mut PgConnection, req: Uuid) {
 
 struct Verify;
 impl laftly_intake::api::CodeStep for Verify {
+    /// This fake counts no send.
+    async fn admit_send(
+        &self,
+        _: &mut sqlx::PgConnection,
+        _: Option<sqlx::types::Uuid>,
+        _: jiff::Timestamp,
+    ) -> Result<bool, laftly_intake::api::ChatError> {
+        Ok(true)
+    }
+
     async fn send(&self, _: &SecretString, _: &str) -> Result<(), laftly_intake::api::ChatError> {
         Ok(())
     }

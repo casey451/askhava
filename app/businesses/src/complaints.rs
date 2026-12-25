@@ -8,10 +8,12 @@
 //! is [`ReplyFacts::text`] (BIZ-011). The business reads its
 //! complaints with [`complaints`] (kind and dates, no homeowner detail) and answers once with
 //! [`reply`] before the box closes (BIZ-029); [`run_box_closed`] then lists the complaint for
-//! Casey's digest as one [`DIGEST_ALERT`] row and [`for_casey`] shows it with the reply.
+//! Casey's digest as one [`DIGEST_ALERT`] row and [`casey_views`] shows it with the reply.
 //! [`phone_link_notice`] queues one [`PHONE_LINKED_KIND`] owner email when a member other than the
 //! owner links a phone or changes its number, one per number set (BIZ-033, D-3081); the text is
 //! T148's (D-493).
+
+use std::collections::HashMap;
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
@@ -410,28 +412,40 @@ pub struct CaseyView {
     pub listed_at: Option<Timestamp>,
 }
 
-/// BIZ-029, OPS-005: complaint `id` with its reply, for the owner portal and the digest.
+/// BIZ-029, OPS-005, D-7660: each complaint of `ids` with its reply, by complaint, for the owner's
+/// digest, read in one statement.
 ///
 /// # Errors
-/// [`ComplaintError::Unknown`] or `Database`.
-pub async fn for_casey(conn: &mut PgConnection, id: Uuid) -> Result<CaseyView, ComplaintError> {
-    let r = db(sqlx::query!(
-        "SELECT business_id, job_id, kind, safety, received_at, reply, listed_at \
-         FROM businesses.complaint WHERE id = $1",
-        id
+/// [`ComplaintError::Unknown`] when any of them is no complaint, or `Database`.
+pub async fn casey_views(
+    conn: &mut PgConnection,
+    ids: &[Uuid],
+) -> Result<HashMap<Uuid, CaseyView>, ComplaintError> {
+    let rows = db(sqlx::query!(
+        "SELECT id, business_id, job_id, kind, safety, received_at, reply, listed_at \
+         FROM businesses.complaint WHERE id = ANY($1)",
+        ids
     )
-    .fetch_optional(conn)
-    .await)?
-    .ok_or(ComplaintError::Unknown)?;
-    Ok(CaseyView {
-        business: r.business_id,
-        job: r.job_id,
-        kind: r.kind,
-        safety: r.safety,
-        received_at: r.received_at.to_jiff(),
-        reply: r.reply,
-        listed_at: r.listed_at.map(|t| t.to_jiff()),
-    })
+    .fetch_all(conn)
+    .await)?;
+    let views = rows.into_iter().map(|r| {
+        let view = CaseyView {
+            business: r.business_id,
+            job: r.job_id,
+            kind: r.kind,
+            safety: r.safety,
+            received_at: r.received_at.to_jiff(),
+            reply: r.reply,
+            listed_at: r.listed_at.map(|t| t.to_jiff()),
+        };
+        (r.id, view)
+    });
+    let found: HashMap<Uuid, CaseyView> = views.collect();
+    if ids.iter().all(|id| found.contains_key(id)) {
+        Ok(found)
+    } else {
+        Err(ComplaintError::Unknown)
+    }
 }
 
 /// BIZ-012, OPS-005, D-222: once complaint `id`'s reply box has closed at `now`, marks it listed
@@ -561,22 +575,4 @@ pub async fn phone_link_notice(
     )
     .await?;
     Ok(true)
-}
-
-/// BIZ-033, BIZ-018, TD-BIZ-11: the owner email's line after team member `member` (the name the
-/// sender reads from the vault) linked the phone ending `last4`, in Spanish when `spanish`.
-#[must_use]
-pub fn phone_linked_line(member: &str, last4: &str, spanish: bool) -> String {
-    let domain = brand().domain();
-    if spanish {
-        let short = brand().es().short_name();
-        format!(
-            "{short}: {member}, de su equipo, vinculó el número que termina en {last4} a su cuenta. Si no lo reconoce, entre en {domain}/b y quítelo."
-        )
-    } else {
-        let short = brand().short_name();
-        format!(
-            "{short}: {member}, on your team, linked the phone number ending in {last4} to your account. If you don't recognize it, sign in at {domain}/b and remove it."
-        )
-    }
 }

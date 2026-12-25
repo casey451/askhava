@@ -57,7 +57,8 @@ use laftly_messaging::api::{
 };
 use laftly_ops::api::Actor;
 use laftly_privacy::api::{
-    NewContact, UsPhone, Vault, VaultError, find_by_phone, phone_digests, store_contact,
+    UsPhone, Vault, VaultError, find_by_phone, keep_typed_contact, phone_digests,
+    store_typed_contact,
 };
 use secrecy::{ExposeSecret, SecretString};
 use sha2::{Digest, Sha256};
@@ -81,6 +82,10 @@ use crate::rules::{
 use crate::safety_text::safety_language;
 use crate::service::{Queued, TextIn, audit_action, consent_version};
 use crate::web_dispatch::{Replay, replay, unrendered_turn, web_dispatch_with_secret};
+
+mod code_limits;
+
+use code_limits::{admit_send, number_has_tries};
 
 /// Code tries one challenge may reserve; past it [`check_code`] calls nothing (CON-025, SEC-055).
 pub const MAX_CODE_TRIES: i32 = 5;
@@ -115,6 +120,14 @@ pub trait CodeStep: Sync {
     ) -> impl Future<Output = Result<Option<String>, ChatError>> + Send {
         async move { self.send(number, key).await.map(|()| None) }
     }
+    /// SEC-014, D-7638: counts one code send and answers whether it may go: first with no contact,
+    /// for the client's address alone, then for her `contact`. No default, so none is uncounted.
+    fn admit_send(
+        &self,
+        db: &mut PgConnection,
+        contact: Option<Uuid>,
+        now: Timestamp,
+    ) -> impl Future<Output = Result<bool, ChatError>> + Send;
     /// Whether `code` is the one sent to `number`.
     fn check(
         &self,
@@ -148,9 +161,15 @@ pub enum ChatError {
     /// CON-025: the homeowner must now text the public number instead of using Verify.
     #[error("homeowner texting is live")]
     TextingLive,
-    /// The new-request limit could not be checked.
-    #[error("the new-request limit failed")]
+    /// The new-request, code-send or code-try limit could not be checked.
+    #[error("a web-chat limit could not be checked")]
     Limit,
+    /// SEC-014, D-7638: a code-send limit is full, so no code went.
+    #[error("a code-send limit is full")]
+    SendLimit,
+    /// As [`ChatError::SendLimit`], while the code this chat was last sent still works.
+    #[error("a code-send limit is full and the last code is live")]
+    SendLimitLive,
 }
 
 /// One chat message: its page-sent ID (the PRIV-008 message ID), scrubbed words and time.
@@ -192,7 +211,7 @@ pub enum Checked {
     Verified(Uuid, Vec<Queued>),
     /// A wrong or missing code, or another number: nothing sent, no consent.
     Wrong,
-    /// [`MAX_CODE_TRIES`] used up: nothing called.
+    /// [`MAX_CODE_TRIES`] used up by this chat, or by every chat on the number: nothing called.
     TooManyTries,
     /// SEC-014's new-request limit is full: nothing opened (D-1951).
     Refused,
@@ -1144,10 +1163,13 @@ async fn claim_for_send<C: CodeStep>(
         return Ok(None);
     }
     let number = UsPhone::parse(number.expose_secret()).map_err(|_| ChatError::BadNumber)?;
+    let sender = (code, vault, &s, &number);
+    admit_send(db, sender, None, now).await?;
     let contact = contact_of(db, vault, &number).await?;
     if opted_out(db, vault, contact, now).await? {
         return Err(ChatError::OptedOut);
     }
+    admit_send(db, sender, Some(contact), now).await?;
     let Some(generation) = claim_send(db, s.id, contact, now).await? else {
         return Ok(None);
     };
@@ -1252,6 +1274,9 @@ fn verify_to(number: &UsPhone) -> SecretString {
     SecretString::from(number.e164().to_owned())
 }
 
+/// PRIV-001, PRIV-032: the vault contact of the typed `number`, stored now when there is none; a
+/// contact stored here is marked as typed, so it goes after 48 hours unless a right code or a record
+/// keeps it.
 async fn contact_of(
     db: &mut PgConnection,
     vault: &Vault,
@@ -1267,11 +1292,14 @@ async fn contact_of(
     {
         return Ok(id);
     }
-    let new = NewContact {
-        phone: Some(verify_to(number)),
-        ..NewContact::default()
-    };
-    store_contact(db, vault, &new).await.map_err(vault_err)
+    match store_typed_contact(db, vault, number).await {
+        // Another first message from this number stored it since the lookup (D-1751, L-1933).
+        Err(VaultError::PhoneTaken) => find_by_phone(db, vault, number.e164())
+            .await
+            .map_err(vault_err)?
+            .ok_or(ChatError::Vault),
+        stored => stored.map_err(vault_err),
+    }
 }
 
 /// CON-025, TXT-038, SEC-014, D-1951, D-4044: checks the typed `code` for `number`. A missing
@@ -1359,6 +1387,8 @@ pub async fn check_code_replay_pooled<C: CodeStep>(
 
 /// SEC-055, CON-013: recheck eligibility after Verify, then relock the same generation
 /// before opening or replaying anything. A provider failure does not restore the attempt.
+/// PRIV-032: a right code proves the number before anything else can end the check, so its contact
+/// is kept also when no request opens: a full new-request limit, a stated age, texting gone live.
 async fn finish_check<C: CodeStep>(
     db: &mut PgConnection,
     (vault, code): (&Vault, &C),
@@ -1367,6 +1397,10 @@ async fn finish_check<C: CodeStep>(
     (said, replay_page): (Option<&SecretString>, bool),
     (chat, now): (ChatSettings, Timestamp),
 ) -> Result<(Checked, Vec<PageReply>), ChatError> {
+    if let (Ok(true), Some(contact)) = (&checked, s.contact) {
+        let kept = keep_typed_contact(db, contact).await;
+        kept.map_err(|_| ChatError::Vault)?;
+    }
     require_web(db, code).await?;
     let accepted = checked?;
     let current = session(db, key).await?;
@@ -1630,6 +1664,9 @@ async fn reserve_check<C: CodeStep>(
     };
     if !reserve(db, &s, now).await? {
         return Ok(Err(refused(&session(db, key).await?)));
+    }
+    if !number_has_tries(db, &s, now).await? {
+        return Ok(Err(Checked::TooManyTries));
     }
     Ok(Ok((s, verify_to(&number))))
 }

@@ -230,7 +230,7 @@ async fn schedule_licenses(
 
 /// Queues the daily tasks at start (the chain check, the masked-line expiry sweep (T662), the retention sweep, the body cut, the
 /// photo orphan sweep, the day-31 body scan, this hour's dead-letter and health checks ([`schedule_alert_checks`]), the job timer
-/// backstop, the hourly request count (T105), the safe-mode check (T487), the session sweep and rate-limit prune (T436), the license-map re-apply, each daily license list (T371), the outbox sender's
+/// backstop, the hourly request count (T105), the safe-mode check (T487), the session sweep and rate-limit prune (T436), the purge of short-lived rows (D-7658), the license-map re-apply, each daily license list (T371), the outbox sender's
 /// first run, the deferral check, the weekly opt-out rate check ([`schedule_messaging`]) and the first nightly Stripe reconcile
 /// (T433) with the hourly vault-read and daily volume checks and the daily consent sweep ([`schedule_checks`], T525, T563)) and runs the intake golden set once.
 async fn schedule_start(
@@ -269,6 +269,9 @@ async fn schedule_start(
         .await
         .map_err(io::Error::other)?;
     laftly_core::api::schedule_rate_limit_prune(&mut conn, now)
+        .await
+        .map_err(io::Error::other)?;
+    laftly_server::short_lived_purge::schedule(&mut conn, now)
         .await
         .map_err(io::Error::other)?;
     schedule_licenses(&mut conn, now, lists).await?;

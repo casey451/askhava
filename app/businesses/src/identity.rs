@@ -16,7 +16,7 @@
 //! retry keeps its key and a new record phone, email or address gets a new one.
 
 use jiff::Timestamp;
-use laftly_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
 use laftly_ops::api::Actor;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
@@ -73,7 +73,7 @@ impl Step {
         }
     }
 
-    fn from_code(code: &str) -> Option<Self> {
+    pub(crate) fn from_code(code: &str) -> Option<Self> {
         [Self::Text, Self::Email, Self::Letter]
             .into_iter()
             .find(|s| s.code() == code)
@@ -204,31 +204,41 @@ pub async fn send_code_pooled(
 }
 
 /// What [`next_send`] found: nothing to send, or the step to send and record.
-enum NextSend<'a> {
+pub(crate) enum NextSend<'a> {
     /// After the last step, or no record contact at all.
     Nothing,
     /// The step to send.
     Send(ChainSend<'a>),
 }
 
-/// One send of the chain: the step tried before, the step now, where it goes and its Verify key.
-struct ChainSend<'a> {
-    tried: Option<Step>,
-    step: Step,
+/// One send of the chain: the step tried before, the step now, its episode, where it goes and its
+/// Verify key.
+pub(crate) struct ChainSend<'a> {
+    pub(crate) tried: Option<Step>,
+    pub(crate) step: Step,
+    pub(crate) attempt: i32,
     to: Option<(&'a SecretString, CodeChannel)>,
     key: IdempotencyKey,
 }
 
 impl ChainSend<'_> {
-    /// Verify's send, when the step has a text or email destination.
-    async fn verify(&self, verify: &impl VerifyAdapter) -> Result<(), SignupError> {
+    /// Whether Verify sends this step: a letter is only recorded.
+    pub(crate) const fn by_verify(&self) -> bool {
+        self.to.is_some()
+    }
+
+    /// Verify's send, when the step has a text or email destination, with the adapter's own error.
+    pub(crate) async fn send(&self, verify: &impl VerifyAdapter) -> Result<(), AdapterError> {
         let Some((contact, channel)) = self.to else {
             return Ok(());
         };
-        let sent = verify
-            .send_code(&self.key, contact.expose_secret(), channel)
-            .await;
-        sent.map(drop).map_err(|_| SignupError::Verify)
+        let to = contact.expose_secret();
+        verify.send_code(&self.key, to, channel).await.map(drop)
+    }
+
+    /// As [`Self::send`], for a press the person can repeat.
+    async fn verify(&self, verify: &impl VerifyAdapter) -> Result<(), SignupError> {
+        self.send(verify).await.map_err(|_| SignupError::Verify)
     }
 
     /// Records the step sent, unless a newer send recorded one first.
@@ -245,7 +255,7 @@ impl ChainSend<'_> {
 
 /// [`send_code_seen`]'s database steps before the send: the waiting check, the step tried, the
 /// next step (flagging `NoRecordContact` when there is none at all) and its episode.
-async fn next_send<'a>(
+pub(crate) async fn next_send<'a>(
     db: &mut PgConnection,
     secret: &SecretString,
     business: Uuid,
@@ -284,6 +294,7 @@ async fn next_send<'a>(
     Ok(NextSend::Send(ChainSend {
         tried,
         step,
+        attempt,
         to,
         key,
     }))
@@ -341,26 +352,84 @@ pub async fn check_code(
     record: &RecordContacts,
     (code, now): (&str, Timestamp),
 ) -> Result<bool, SignupError> {
-    waiting(db, business).await?;
-    let state = models::signup_state(db, business).await?;
-    let Some(attempt) = take_try(db, business).await? else {
+    let Some(checking) = Checking::begin(db, business).await? else {
         return Ok(false);
     };
-    let right = match state.step.as_deref().and_then(Step::from_code) {
-        Some(Step::Text) => check(verify, record.texting_phone.as_ref(), code).await?,
-        Some(Step::Email) => check(verify, record.email.as_ref(), code).await?,
-        Some(Step::Letter) => {
-            let want = episode_letter_code(secret, business, attempt);
-            bool::from(want.as_bytes().ct_eq(code.as_bytes()))
-        }
-        None => false,
+    let right = checking.right((verify, secret), business, record, code);
+    Ok(right.await? && checking.taken(db, business, now).await?)
+}
+
+/// As [`check_code`], taking a connection from `pool` for the steps before the check and another
+/// for recording it, so none is held while Verify checks (D-2349; L-3184).
+///
+/// # Errors
+/// As [`check_code`]; a connection that cannot be taken is [`SignupError::Businesses`].
+pub async fn check_code_pooled(
+    pool: &PgPool,
+    keys: (&impl VerifyAdapter, &SecretString),
+    business: Uuid,
+    record: &RecordContacts,
+    (code, now): (&str, Timestamp),
+) -> Result<bool, SignupError> {
+    let take = || async { pool.acquire().await.map_err(|_| BusinessesError::Database) };
+    let Some(checking) = Checking::begin(&mut *take().await?, business).await? else {
+        return Ok(false);
     };
-    let checked = (attempt, state.step.as_deref());
-    if !right || !models::set_code_done(db, business, checked).await? {
+    if !checking.right(keys, business, record, code).await? {
         return Ok(false);
     }
-    settle(db, business, now).await?;
-    Ok(true)
+    checking.taken(&mut *take().await?, business, now).await
+}
+
+/// One identity code check: the episode it took a try of and the step reached when it began.
+struct Checking {
+    attempt: i32,
+    step: Option<String>,
+}
+
+impl Checking {
+    /// The steps before the check: the sign-up still waiting and a try taken; `None` with no try
+    /// left (D-1703).
+    async fn begin(db: &mut PgConnection, business: Uuid) -> Result<Option<Self>, SignupError> {
+        waiting(db, business).await?;
+        let step = models::signup_state(db, business).await?.step;
+        let attempt = take_try(db, business).await?;
+        Ok(attempt.map(|attempt| Self { attempt, step }))
+    }
+
+    /// Whether `code` is right for the step; no database call.
+    async fn right(
+        &self,
+        (verify, secret): (&impl VerifyAdapter, &SecretString),
+        business: Uuid,
+        record: &RecordContacts,
+        code: &str,
+    ) -> Result<bool, SignupError> {
+        match self.step.as_deref().and_then(Step::from_code) {
+            Some(Step::Text) => check(verify, record.texting_phone.as_ref(), code).await,
+            Some(Step::Email) => check(verify, record.email.as_ref(), code).await,
+            Some(Step::Letter) => {
+                let want = episode_letter_code(secret, business, self.attempt);
+                Ok(bool::from(want.as_bytes().ct_eq(code.as_bytes())))
+            }
+            None => Ok(false),
+        }
+    }
+
+    /// The code done and the status settled, while the episode and step are unchanged.
+    async fn taken(
+        &self,
+        db: &mut PgConnection,
+        business: Uuid,
+        now: Timestamp,
+    ) -> Result<bool, SignupError> {
+        let checked = (self.attempt, self.step.as_deref());
+        if !models::set_code_done(db, business, checked).await? {
+            return Ok(false);
+        }
+        settle(db, business, now).await?;
+        Ok(true)
+    }
 }
 
 /// D-1703, D-1756: takes one of the episode's [`IDENTITY_CODE_TRIES`] in one guarded `UPDATE`

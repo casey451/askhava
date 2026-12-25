@@ -1,6 +1,6 @@
 //! The worker's retention handlers: the daily purges and sweeps, and the stage tasks after a job.
 //!
-//! Requirements: PRIV-007, PRIV-008, PRIV-009, TXT-020.
+//! Requirements: PRIV-007, PRIV-008, PRIV-009, PRIV-010, TXT-020.
 
 use std::sync::Arc;
 
@@ -96,7 +96,8 @@ fn register_daily_purges(registry: &mut Registry, clock: &Arc<dyn Clock>) {
 /// window plus a day, both scheduled at `clock`'s now with their cutoff at its `real_now()`
 /// (D-5836); each queues the next day's run first, and
 /// `schedule_start` in `worker.rs` seeds both. OPS-046, D-3883 (T531): `messaging`'s daily
-/// deferral check the same way; CON-024, D-3881 (T107): its weekly opt-out rate check.
+/// deferral check the same way; CON-024, D-3881 (T107): its weekly opt-out rate check. PRIV-010,
+/// D-7658: the daily purge of short-lived rows, `short_lived_purge`.
 fn register_daily_sweeps(registry: &mut Registry, clock: &Arc<dyn Clock>) {
     let at = Arc::clone(clock);
     registry.register(laftly_calls::api::CLOSE_EXPIRED_KIND, move |pool, task| {
@@ -106,6 +107,7 @@ fn register_daily_sweeps(registry: &mut Registry, clock: &Arc<dyn Clock>) {
     registry.register(laftly_jobs::api::LINE_CLOSE_KIND, move |pool, task| {
         laftly_calls::api::run_close_line(pool, task, at.now())
     });
+    super::short_lived_purge::register(registry, clock);
     laftly_messaging::api::register_deferral_check(registry, Arc::clone(clock));
     laftly_messaging::api::register_optout_rate_check(registry, Arc::clone(clock));
     let at = Arc::clone(clock);

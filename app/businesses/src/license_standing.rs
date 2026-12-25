@@ -29,11 +29,9 @@ use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{Claimed, HandlerError, NewTask, enqueue};
 use laftly_licensing::api::{
     DailyListSettings, FailureLimits, RocStanding, UnknownStanding, lock_checks, next_slot,
-    recheck_paused, roc_standing, unknown_standing,
+    recheck_paused, roc_standing, unknown_since, unknown_standing,
 };
-use laftly_ops::api::{
-    Actor, AuditEntry, Change, audit, field_changed_last, system_status_changes,
-};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit, field_changed_last, system_moved_to};
 use serde_json::json;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
@@ -125,7 +123,8 @@ pub async fn run_active_check(
     tx.commit().await.map_err(|_| FAILED)
 }
 
-/// LIC-008, D-4310: warns or pauses every active business whose ROC status is unknown at `now`,
+/// LIC-008, D-4310: warns or pauses every active business whose ROC status is unknown at `now`
+/// (`licensing::api::unknown_since` narrows the list, so a healthy list visits none; Hermes L-2799),
 /// then checks and resumes every business paused for `license` (the module doc has the rules).
 ///
 /// # Errors
@@ -137,7 +136,9 @@ pub async fn apply_standing(
     lists: DailyListSettings,
 ) -> Result<(), BusinessesError> {
     let mut first = None;
-    for id in in_status(conn, AccountStatus::Active, None).await? {
+    let active = in_status(conn, AccountStatus::Active, None).await?;
+    let unknown = unknown_since(conn, &active, (now, lists.run_hour)).await;
+    for id in unknown.map_err(|_| BusinessesError::Database)? {
         remember_failure(stand(conn, id, now, lists).await, conn, &mut first).await?;
     }
     let reason = Some(PauseReason::License);
@@ -190,7 +191,8 @@ async fn in_status(
 }
 
 /// LIC-008: warns or pauses active business `id` by [`standing_at`], in one transaction. A
-/// business that moved on meanwhile is left as it is, with nothing queued.
+/// business that moved on meanwhile is left as it is, with nothing queued: its status is read again
+/// under the business lock (Hermes L-2801).
 async fn stand(
     conn: &mut PgConnection,
     id: Uuid,
@@ -205,6 +207,13 @@ async fn stand(
         Some((UnknownStanding::Paused, since, pause_at)) => (true, (since, pause_at)),
         Some((UnknownStanding::Kept, ..)) | None => return Ok(()),
     };
+    let active = sqlx::query_scalar!(
+        "SELECT id FROM businesses.business WHERE id = $1 AND status = 'active' FOR UPDATE",
+        id
+    );
+    if db(active.fetch_optional(&mut *tx).await)?.is_none() {
+        return Ok(());
+    }
     notify(&mut tx, id, spell, paused, now).await?;
     if paused {
         let reason = PauseReason::License;
@@ -326,12 +335,8 @@ async fn own_pause_under(
     let (Ok(from), Ok(to)) = (paused_at.checked_sub(SKEW), paused_at.checked_add(SKEW)) else {
         return Err(BusinessesError::Database);
     };
-    let rows = system_status_changes(tx, SUBJECT, from, to).await;
-    let rows = rows.map_err(|_| BusinessesError::Database)?;
-    let by_rule = |r: &laftly_ops::api::StatusChangeRow| {
-        r.subject_id == id && r.to_status.as_deref() == Some("paused")
-    };
-    Ok(!rows.iter().any(by_rule))
+    let by_rule = system_moved_to(tx, (SUBJECT, id), "paused", (from, to)).await;
+    Ok(!by_rule.map_err(|_| BusinessesError::Database)?)
 }
 
 /// Replaces the `license` reason with `reason`, the business staying paused, with one

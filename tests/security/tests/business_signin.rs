@@ -10,6 +10,7 @@
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use axum::Router;
 use axum::body::{Body, to_bytes};
@@ -20,14 +21,19 @@ use laftly_businesses::api::{Acting, Roles, add_member, add_owner, create, remov
 use laftly_core::api::{Claimed, ManualClock, brand};
 use laftly_portals::api::{
     BUSINESS_SESSION_LIFE, CookieJar, LINK_LIFE, LINKS_PER_LIFE, Need, PortalsError, Realm,
-    SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn, SignInAddress, SignInMail, business_principal,
-    may_confirm, run_member_removed, signin_form, signin_open, signin_post, signin_request,
-    start_session,
+    SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SecurityEventKind, SignIn, SignInAddress, SignInMail,
+    business_principal, may_confirm, run_member_removed, signin_form, signin_open, signin_post,
+    signin_request, start_session,
 };
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
+use tokio::sync::Semaphore;
 use tower::ServiceExt;
+
+#[path = "support/failed_alert.rs"]
+mod failed_alert;
+use failed_alert::{alert_will_fail, kept};
 
 const HOST: &str = "laftly.test";
 
@@ -426,11 +432,12 @@ async fn td_a11y_02_a_failed_submit_keeps_the_value(pool: PgPool) {
     assert!(w.mail.links().is_empty());
 }
 
-/// A mail side whose one on-file address gets `owner@x.example`; every send takes `delay`,
-/// then marks `sent`.
+/// A mail side whose one on-file address is `owner@x.example`; every send waits for a
+/// permit from `gate`, takes `delay`, then marks `sent`.
 struct SlowMail {
     business: Uuid,
-    delay: std::time::Duration,
+    gate: Semaphore,
+    delay: Duration,
     sent: AtomicBool,
 }
 
@@ -456,52 +463,49 @@ impl SignInMail for SlowMail {
         _to: SignInAddress,
         _link: &SecretString,
     ) -> Result<(), PortalsError> {
+        let _open = self.gate.acquire().await;
         tokio::time::sleep(self.delay).await;
         self.sent.store(true, Ordering::SeqCst);
         Ok(())
     }
 }
 
-/// L-0201 (SEC-004, SEC-026): on-file and unknown addresses answer together, and a slow mail send
-/// does not hold the reply.
+/// L-0201 (SEC-004, SEC-026, D-7640): an address on file and an unknown one get the same page, and the
+/// reply comes while the email is still unsent. How long it takes is timed on a paused clock in
+/// `app/portals/src/tests/signin_reply.rs`.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn l0201_slow_send_does_not_mark_on_file_addresses(pool: PgPool) {
     let w = world(&pool).await;
     let clock = Arc::new(ManualClock::new(start()));
     let mail = Arc::new(SlowMail {
         business: w.x,
-        delay: std::time::Duration::from_millis(600),
+        gate: Semaphore::new(0),
+        delay: Duration::ZERO,
         sent: AtomicBool::new(false),
     });
     let routes = Router::new().route(
         SIGNIN_ROUTE,
         get(signin_form).post(signin_request::<SlowMail>),
     );
-    let app = SignIn::new_link_only_for_tests(pool, clock, mail)
+    let app = SignIn::new_link_only_for_tests(pool, clock, Arc::clone(&mail))
         .with_reply_window_for_tests()
         .into_router(routes);
     let mut browser = Browser::default();
-    let started = std::time::Instant::now();
-    let (on_file, _) = browser
-        .press(&app, "/b/sign-in", "/b/sign-in", "&email=owner@x.example")
-        .await;
-    let on_file_time = started.elapsed();
-    assert!(on_file.contains("Check your email"), "same sent page");
-    let started = std::time::Instant::now();
-    let (unknown, _) = browser
-        .press(&app, "/b/sign-in", "/b/sign-in", "&email=nobody@x.example")
-        .await;
-    let unknown_time = started.elapsed();
-    assert!(unknown.contains("Check your email"), "same sent page");
-    assert!(
-        on_file_time < std::time::Duration::from_millis(500),
-        "a slow send held the reply: {on_file_time:?}"
-    );
-    let diff = on_file_time.abs_diff(unknown_time);
-    assert!(
-        diff < std::time::Duration::from_millis(150),
-        "reply time marks on-file: on-file {on_file_time:?}, unknown {unknown_time:?}"
-    );
+    let mut pages = Vec::new();
+    for email in ["owner@x.example", "nobody@x.example"] {
+        let field = format!("&email={email}");
+        let reply = browser.press(&app, "/b/sign-in", "/b/sign-in", &field);
+        let (page, _) = tokio::time::timeout(Duration::from_secs(30), reply)
+            .await
+            .expect("the reply never waits for the email");
+        assert!(!mail.sent.load(Ordering::SeqCst), "the email is still held");
+        pages.push(page);
+    }
+    assert!(pages[0].contains("Check your email"));
+    assert_eq!(pages[0], pages[1], "the same page either way");
+    mail.gate.add_permits(1);
+    let sent = settled(|| mail.sent.load(Ordering::SeqCst), |sent| *sent).await;
+    assert!(sent, "the email held back was a real one, sent afterwards");
 }
 
 /// D-7606: a link-only test's reply waits for a send slower than the served reply window, so a test
@@ -512,7 +516,8 @@ async fn d7606_a_link_only_reply_waits_for_a_slow_send(pool: PgPool) {
     let clock = Arc::new(ManualClock::new(start()));
     let mail = Arc::new(SlowMail {
         business: w.x,
-        delay: std::time::Duration::from_millis(600),
+        gate: Semaphore::new(1),
+        delay: Duration::from_millis(600),
         sent: AtomicBool::new(false),
     });
     let routes = Router::new().route(
@@ -582,4 +587,22 @@ async fn l0201_send_failure_keeps_the_same_sent_page(pool: PgPool) {
         .press(&app, "/b/sign-in", "/b/sign-in", "&email=nobody@x.example")
         .await;
     assert_eq!(on_file, unknown, "the reply is identical either way");
+}
+
+#[path = "../../../app/server/tests/support/settled.rs"]
+mod settled;
+use settled::settled;
+
+/// SEC-004, SEC-048, D-7661: when only the burst alert can't be raised, a used link still says it
+/// has stopped working, never that something failed.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_failed_alert_still_says_the_link_ended(pool: PgPool) {
+    let w = world(&pool).await;
+    let link = ask(&w, "owner@x.example").await;
+    use_link(&w, &mut Browser::default(), &link).await;
+    let mut db = pool.acquire().await.expect("db");
+    alert_will_fail(&mut db, SecurityEventKind::AuthFailed, start()).await;
+    let (page, _) = use_link(&w, &mut Browser::default(), &link).await;
+    assert!(page.contains("stopped working"), "{page}");
+    assert_eq!(kept(&mut db, SecurityEventKind::AuthFailed).await, (50, 0));
 }

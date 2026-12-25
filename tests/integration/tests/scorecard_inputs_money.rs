@@ -16,9 +16,9 @@ use laftly_payments::api::{
 use laftly_picks::api::{confirmed_share, diagnostic_share, picked_requests};
 use laftly_quotes::api::{
     Format, NoteProblem, Price, QuoteForm, QuoteRules, RequestQuotes, Saved, TradeJobs,
-    active_businesses, check_note, diagnostic_quotes, jobs_by_trade, median_quote_minutes,
-    notes_returned, parse_quote, quotes_per_business, record_note_returned, request_quotes,
-    requests_with_quotes, save_quote,
+    active_businesses, check_note, diagnostic_quotes, jobs_by_trade, jobs_carded_in,
+    median_quote_minutes, notes_returned, parse_quote, quotes_per_business, record_note_returned,
+    request_quotes, requests_with_quotes, save_quote,
 };
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -189,6 +189,35 @@ async fn an_empty_money_window_gives_none(pool: PgPool) {
     assert_eq!(none.net_per_introduction_cents(860), None);
 }
 
+/// OPS-039 (L-0774): a business paid again only when its other charge came before this one, up to
+/// 60 days before: two charges recorded at one moment, whichever is asked about, are no repeat.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn paying_again_needs_an_earlier_charge(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    entry(&mut db, "charge", (6, 61), 11, 7_500).await;
+    entry(&mut db, "charge", (6, 62), 11, 2_500).await;
+    entry(&mut db, "charge", (7, 71), 11, 7_500).await;
+    entry(&mut db, "charge", (7, 72), 12, 2_500).await;
+    entry(&mut db, "charge", (8, 81), 11 - 60, 7_500).await;
+    entry(&mut db, "charge", (8, 82), 11, 2_500).await;
+    entry(&mut db, "charge", (9, 91), 11 - 61, 7_500).await;
+    entry(&mut db, "charge", (9, 92), 11, 2_500).await;
+    let (from, to) = (at(WINDOW.0, 0), at(WINDOW.1, 0));
+    for (jobs, part, what) in [
+        (vec![61], 0, "the first of two at one moment"),
+        (vec![62], 0, "the second of two at one moment"),
+        (vec![61, 62], 0, "both of two at one moment"),
+        (vec![71], 0, "the other came a day later"),
+        (vec![72], 1, "the other came a day earlier"),
+        (vec![82], 1, "the other came exactly 60 days earlier"),
+        (vec![92], 0, "the other came 61 days earlier"),
+    ] {
+        let jobs: Vec<Uuid> = jobs.into_iter().map(id).collect();
+        let again = paying_again(&mut db, &jobs, from, to).await.expect(what);
+        assert_eq!(again, Some(Share { part, whole: 1 }), "{what}");
+    }
+}
+
 /// A job's sent card in `trade` on day `d` at 08:00, with a photo when `photo`.
 async fn card(db: &mut PgConnection, job: u128, trade: &str, d: i64, photo: bool) {
     let photos: Vec<Uuid> = if photo { vec![id(700)] } else { vec![] };
@@ -347,6 +376,46 @@ async fn quote_and_pick_inputs_from_planted_rows(pool: PgPool) {
     assert_eq!(confirmed, Some(Share { part: 2, whole: 3 }));
     let share = diagnostic_share(&mut db, &plumbing, (from, to), &diagnostic).await;
     assert_eq!(share.expect("share"), Some(Share { part: 1, whole: 3 }));
+}
+
+/// L-3040 (OPS-039, D-3921): the list for the request-level readers holds only the jobs carded in
+/// the window, one carded exactly at its start and none at its end or a year before, and their
+/// figures from it are those from every job ever carded.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3040_the_request_level_list_holds_the_windows_jobs_only(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    plant_quotes(&mut db).await;
+    let (from, to) = (at(WINDOW.0, 0), at(WINDOW.1, 0));
+    for (job, d) in [(27, -355), (28, 13), (29, 14)] {
+        card(&mut db, job, "plumbing", d, false).await;
+    }
+    for (job, sent) in [(28, from), (29, to)] {
+        sqlx::query(
+            "UPDATE quotes.shown_card SET sent_at = $2, recorded_at = $2 WHERE job_id = $1",
+        )
+        .bind(id(job))
+        .bind(sent.to_sqlx())
+        .execute(&mut *db)
+        .await
+        .expect("card time");
+    }
+    let every = jobs_by_trade(&mut db, to).await.expect("every");
+    let carded = jobs_carded_in(&mut db, (from, to)).await.expect("carded");
+    let lists: Vec<_> = carded.iter().map(|t| (t.trade.as_str(), &t.jobs)).collect();
+    let (electrical, plumbing) = (vec![id(25)], vec![id(21), id(22), id(26), id(28)]);
+    assert_eq!(
+        lists,
+        [("electrical", &electrical), ("plumbing", &plumbing)]
+    );
+    let all = &every[1].jobs;
+    assert!(all.contains(&id(23)) && all.contains(&id(27)), "{all:?}");
+    let few = request_quotes(&mut db, &plumbing, from, to).await;
+    assert_eq!(few, request_quotes(&mut db, all, from, to).await);
+    for min in [1, 2] {
+        let few = requests_with_quotes(&mut db, &plumbing, (from, to), min).await;
+        let of_all = requests_with_quotes(&mut db, all, (from, to), min).await;
+        assert_eq!(few, of_all);
+    }
 }
 
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
@@ -557,4 +626,47 @@ fn net_per_introduction_checks_only_the_final_quotient() {
     totals.stripe_fees_cents = 0;
     totals.refunded_cents = -i64::MAX;
     assert_eq!(totals.net_per_introduction_cents(0), None);
+}
+
+/// OPS-039, PICK-052, D-3844, L-3037: over three jobs, two windows and other audit rows, each count
+/// of returned notes is the rows of those jobs in that window, its start in and its end out.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3037_returned_notes_count_their_own_jobs_and_window(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let start: Timestamp = "2026-11-02T07:00:00Z".parse().expect("time");
+    let day = |n: i64| start + SignedDuration::from_hours(24 * n);
+    for (job, action, on) in [
+        (1, "quotes.note_returned", 0),
+        (1, "quotes.note_returned", 3),
+        (1, "quotes.note_returned", 7),
+        (2, "quotes.note_returned", 6),
+        (2, "quotes.other", 3),
+        (3, "quotes.note_returned", 3),
+    ] {
+        sqlx::query(
+            "INSERT INTO ops.audit_log (at, actor_kind, action, subject_kind, subject_id, field) \
+             VALUES ($1, 'system', $2, 'jobs.job', $3, 'contact')",
+        )
+        .bind(day(on).to_sqlx())
+        .bind(action)
+        .bind(id(job))
+        .execute(&mut *db)
+        .await
+        .expect("row");
+    }
+    let (week, next) = ((day(0), day(7)), (day(7), day(14)));
+    for (jobs, w, want) in [
+        (vec![1], week, Some(2)),
+        (vec![1, 2], week, Some(3)),
+        (vec![1, 2, 2], week, Some(3)),
+        (vec![1, 2, 3], week, Some(4)),
+        (vec![1, 2, 3], next, Some(1)),
+        (vec![2, 3], next, None),
+        (vec![4], week, None),
+        (vec![], week, None),
+    ] {
+        let ids: Vec<Uuid> = jobs.iter().map(|n| id(*n)).collect();
+        let got = notes_returned(&mut db, &ids, w.0, w.1).await;
+        assert_eq!(got, Ok(want), "{jobs:?}");
+    }
 }

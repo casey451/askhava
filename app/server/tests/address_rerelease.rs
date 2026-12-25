@@ -43,7 +43,7 @@ use laftly_payments::api::{
 };
 use laftly_picks::api::{
     ADDRESS_NEEDED_KIND, BUSINESS_NOTICE_KIND, PagePick, Released, ReleasedPick, ViewAnswer,
-    no_call_at_72_hours, page_pick, released_view,
+    awaiting_address, no_call_at_72_hours, page_pick, released_view,
 };
 use laftly_privacy::api::{NewContact, Vault, purge_contact, set_name_address, store_contact};
 use laftly_quotes::api::{
@@ -438,6 +438,19 @@ async fn take(pool: &PgPool, conversation: Uuid, at: Timestamp) -> Taken {
     taken.expect("taken")
 }
 
+/// L-1546: while one handler holds the waiting pick, a second waits for it instead of sharing the
+/// row, so neither can block the other's settle.
+async fn one_handler_at_a_time(pool: &PgPool, pick: Uuid) {
+    let mut first = pool.begin().await.expect("first");
+    assert_eq!(awaiting_address(&mut first, pick).await, Ok(true));
+    let mut second = pool.begin().await.expect("second");
+    let short = std::time::Duration::from_millis(300);
+    let blocked = tokio::time::timeout(short, awaiting_address(&mut second, pick)).await;
+    assert!(blocked.is_err(), "{blocked:?}");
+    drop(second);
+    first.rollback().await.expect("rollback");
+}
+
 async fn had_line(pool: &PgPool, job: Uuid) -> bool {
     let mut db = pool.acquire().await.expect("db");
     job_had_line(&mut db, job).await.expect("line")
@@ -462,6 +475,7 @@ async fn td_int_39_the_address_arrives_and_the_paid_pick_releases_once(pool: PgP
     assert_eq!(deliver(&pool, pick).await, StatusCode::OK);
     assert_eq!(seen(&pool, (person, business), pick).await, None);
     assert!(!had_line(&pool, job).await, "no line before the address");
+    one_handler_at_a_time(&pool, pick).await;
     let needed = of_kind(&tasks(&pool).await, ADDRESS_NEEDED_KIND);
     assert_eq!(needed.len(), 1);
     let task = needed.into_iter().next().expect("task");

@@ -227,22 +227,22 @@ pub(crate) async fn queue_check(
 ) -> Result<(), ChargeError> {
     let payload = json!({"pick": pick, "try": try_no, "round": round});
     let dedupe = format!("{pick}.{try_no}.{round}");
-    queue(tx, CHECK_KIND, payload, at, dedupe).await
+    queue(tx, CHECK_KIND, payload, at, dedupe).await?;
+    Ok(())
 }
 
+/// Queues one task; false when a task with this dedupe key was queued before.
 async fn queue(
     tx: &mut PgConnection,
     kind: &'static str,
     payload: Value,
     at: Timestamp,
     dedupe: String,
-) -> Result<(), ChargeError> {
+) -> Result<bool, ChargeError> {
     let mut task = NewTask::new(kind, payload, at);
     task.dedupe_key = Some(format!("{kind}.{dedupe}"));
-    enqueue(tx, &task)
-        .await
-        .map_err(|_| ChargeError::Database)?;
-    Ok(())
+    let queued = enqueue(tx, &task).await;
+    Ok(queued.map_err(|_| ChargeError::Database)?.is_some())
 }
 
 /// The instant `seconds` of timer time after `at`: business time 8 a.m. to 8 p.m. Arizona
@@ -323,7 +323,8 @@ async fn queue_timer(
 ) -> Result<(), ChargeError> {
     let payload = json!({"pick": pick, "kind": kind, "due": due.as_second()});
     let dedupe = format!("{pick}.{kind}.{}", due.as_second());
-    queue(tx, TIMER_KIND, payload, due, dedupe).await
+    queue(tx, TIMER_KIND, payload, due, dedupe).await?;
+    Ok(())
 }
 
 async fn end_timers(
@@ -376,7 +377,7 @@ pub(crate) async fn end_pick(
 
 /// The audit row and the [`PICK_ENDED_KIND`] event of an ended pick, `parties` its business and
 /// job; also for a pick ended before its PaymentIntent was made (FEE-041). The event's dedupe key
-/// is the pick, so it is raised once.
+/// is the pick, so it is raised once, and the audit row is written only with it (D-7656).
 pub(crate) async fn announce_end(
     tx: &mut PgConnection,
     pick: Uuid,
@@ -384,6 +385,11 @@ pub(crate) async fn announce_end(
     reason: EndReason,
     at: Timestamp,
 ) -> Result<(), ChargeError> {
+    let payload = json!({"pick": pick, "business": business, "job": job,
+        "reason": reason.code()});
+    if !queue(tx, PICK_ENDED_KIND, payload, at, pick.to_string()).await? {
+        return Ok(());
+    }
     let entry = AuditEntry {
         actor: Actor::System,
         action: PICK_ENDED_KIND,
@@ -392,9 +398,7 @@ pub(crate) async fn announce_end(
         change: Change::Action,
     };
     audit(tx, &entry).await.map_err(|_| ChargeError::Database)?;
-    let payload = json!({"pick": pick, "business": business, "job": job,
-        "reason": reason.code()});
-    queue(tx, PICK_ENDED_KIND, payload, at, pick.to_string()).await
+    Ok(())
 }
 
 fn pick_of(payload: &Value) -> Result<Uuid, HandlerError> {
@@ -677,7 +681,8 @@ pub const PAUSE_EVERY: SignedDuration = SignedDuration::from_mins(1);
 
 async fn queue_watch(tx: &mut PgConnection, at: Timestamp) -> Result<(), ChargeError> {
     let minute = at.as_second().div_euclid(60);
-    queue(tx, PAUSE_KIND, json!({}), at, minute.to_string()).await
+    queue(tx, PAUSE_KIND, json!({}), at, minute.to_string()).await?;
+    Ok(())
 }
 
 /// The [`PAUSE_KIND`] handler (FEE-038, D-135): runs [`sync_pause`], then queues itself a minute

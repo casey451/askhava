@@ -17,12 +17,12 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD as B64;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
-use laftly_core::api::{MIGRATOR, brand};
+use laftly_core::api::{MIGRATOR, ManualClock, brand};
 use laftly_portals::api::{
     CookieJar, OwnerAuth, SecondFactor, bootstrap_owner, csrf_token, finish_passkey_registration,
     owner_principal, owner_sign_in, passkey_registration_options, passkey_sign_in_options,
 };
-use laftly_server::{RouterParts, build_router};
+use laftly_server::{RouterParts, build_router, owner_signin};
 use rustls::SignatureScheme;
 use rustls::crypto::aws_lc_rs::sign::any_ecdsa_type;
 use rustls::pki_types::{PrivateKeyDer, PrivateSec1KeyDer};
@@ -43,6 +43,10 @@ const PASSWORD: &str = "fake t651 owner pass phrase";
 const SIGN_IN: &str = "/owner/sign-in";
 const STEP_UP: &str = "/owner/step-up";
 const PASSKEY: &str = "/owner/sign-in/passkey";
+const STEP_UP_PASSKEY: &str = "/owner/step-up/passkey";
+const ADD_OPTIONS: &str = "/owner/security/passkey/options";
+const ADD_APP: &str = "/owner/security/authenticator";
+const ADD_PASSKEY: &str = "/owner/security/passkey";
 const CRED_ID: [u8; 16] = [0x51; 16];
 /// P-256's generator, the public key of the private scalar 1.
 const GX: &str = "6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296";
@@ -54,6 +58,7 @@ struct World {
     app: Router,
     pool: PgPool,
     secret: Vec<u8>,
+    codes: Vec<secrecy::SecretString>,
     logs: Logs,
     _guard: tracing::subscriber::DefaultGuard,
 }
@@ -127,15 +132,18 @@ fn auth_failures(w: &World) -> usize {
 
 async fn world(pool: &PgPool) -> World {
     let mut db = pool.acquire().await.expect("db");
-    let enrolment = bootstrap_owner(&mut db, Some(TOKEN), PASSWORD, Timestamp::now()).await;
-    let base32 = enrolment.expect("bootstrap").totp_secret;
+    let enrolment =
+        bootstrap_owner(&mut db, (Some(TOKEN), &vault()), PASSWORD, Timestamp::now()).await;
+    let enrolment = enrolment.expect("bootstrap");
+    let base32 = enrolment.totp_secret;
     let secret = Secret::try_from_base32(base32.expose_secret()).expect("base32");
-    let parts = RouterParts::from((None, None, None, None));
+    let parts = RouterParts::from((None, None, None, None)).with_vault(Some(vault()));
     let logs = Logs::default();
     World {
         app: build_router(pool.clone(), Router::new(), parts),
         pool: pool.clone(),
         secret: secret.as_bytes().to_vec(),
+        codes: enrolment.recovery_codes,
         _guard: tracing::subscriber::set_default(logs.clone()),
         logs,
     }
@@ -223,7 +231,9 @@ async fn sign_in(w: &World, jar: &Jar, (password, code): (&str, &str), ip: IpAdd
 
 fn relying_party() -> OwnerAuth {
     let domain = brand().domain();
-    OwnerAuth::new(domain, &format!("https://{domain}")).expect("relying party")
+    OwnerAuth::new(domain, &format!("https://{domain}"))
+        .expect("relying party")
+        .with_vault(Some(std::sync::Arc::new(vault())))
 }
 
 /// An owner session started through `portals` at `at` (a TOTP step before any the routes use).
@@ -331,7 +341,11 @@ fn assertion(options: &str, bad: bool) -> String {
 
 /// Registers the software passkey through `portals` on a session started two minutes ago.
 async fn register_passkey(w: &World) {
-    let at = Timestamp::now() - SignedDuration::from_mins(2);
+    register_passkey_at(w, Timestamp::now() - SignedDuration::from_mins(2)).await;
+}
+
+/// Registers the software passkey through `portals` on a session started at `at`.
+async fn register_passkey_at(w: &World, at: Timestamp) {
     let jar = portals_jar(&owner_at(w, at).await);
     let mut db = w.pool.acquire().await.expect("db");
     let owner = owner_principal(&mut db, &jar, at)
@@ -450,7 +464,13 @@ async fn td_sec_75_junk_passwords_never_lock_the_passkey_path(pool: PgPool) {
 /// from four addresses refuse a later password sign-in from a fifth.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_sec_75_a_failed_assertion_checks_no_password(pool: PgPool) {
-    let w = world(&pool).await;
+    // D-7661: a stopped clock, so an hour that ends part-way can't start the count again.
+    let at = Timestamp::now();
+    let clock = Arc::new(ManualClock::new(at));
+    let w = World {
+        app: owner_signin::routes_at(pool.clone(), clock, Some(Arc::new(vault()))),
+        ..world(&pool).await
+    };
     register_passkey(&w).await;
     let jar = visitor(&w).await;
     let checks = password_checks(&w);
@@ -471,7 +491,7 @@ async fn td_sec_75_a_failed_assertion_checks_no_password(pool: PgPool) {
         checks,
         "no failed assertion ran argon2"
     );
-    let code = totp_code(&w.secret, Timestamp::now());
+    let code = totp_code(&w.secret, at);
     let password = sign_in(&w, &jar, (PASSWORD, &code), v4(60)).await;
     assert_eq!(
         password.status, 401,
@@ -522,4 +542,137 @@ async fn td_sec_75_passkey_challenges_are_limited_per_address(pool: PgPool) {
         send(&w, ("POST", PASSKEY), &jar, "", v6(6, 1)).await.status,
         200
     );
+}
+
+/// Fake vault keys; they seal the owner's authenticator secret (L-0393).
+fn vault() -> laftly_privacy::api::Vault {
+    use base64::Engine as _;
+    let key = |b: u8| {
+        let text = base64::engine::general_purpose::STANDARD.encode([b; 32]);
+        secrecy::SecretString::from(format!("1:{text}"))
+    };
+    let url = secrecy::SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
+    laftly_privacy::api::Vault::new(&key(0x39), &key(0x93), &url).expect("vault")
+}
+
+/// TD-SEC-06, TD-SEC-22 (SEC-005, SEC-007, SEC-043, D-098): the owner's page registers the
+/// software passkey, which then signs in; the same answer again, or an answer to no challenge of
+/// this page, registers nothing.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_sec_06_a_passkey_added_on_the_page_signs_in(pool: PgPool) {
+    clear_of_the_hour().await;
+    let w = world(&pool).await;
+    let jar = owner_at(&w, Timestamp::now() - SignedDuration::from_mins(2)).await;
+    let issued = send(&w, ("POST", ADD_OPTIONS), &jar, "", v4(30)).await;
+    assert_eq!(issued.status, 200, "{}", issued.text);
+    let issued: serde_json::Value = serde_json::from_str(&issued.text).expect("json");
+    let answer = attestation(issued["options"].as_str().expect("options"));
+    let foreign = Uuid::from_u128(0x7e57).to_string();
+    let own = issued["challenge"].as_str().expect("id");
+    for (challenge, status) in [(foreign.as_str(), 400), (own, 200), (own, 400)] {
+        let fields = format!("&challenge={challenge}&passkey={}", form_escape(&answer));
+        let reply = send(&w, ("POST", ADD_PASSKEY), &jar, &fields, v4(30)).await;
+        assert_eq!(reply.status, status, "{}", reply.text);
+        assert_eq!(
+            reply.text.contains("Remove the passkey added"),
+            challenge == own
+        );
+    }
+    let visitor = visitor(&w).await;
+    let signed = passkey_sign_in(&w, &visitor, v4(31), false).await;
+    assert_eq!(
+        signed.status, 303,
+        "the new passkey signs in: {}",
+        signed.text
+    );
+}
+
+/// TD-SEC-22 (SEC-043, D-098): a passkey steps the signed-in owner up. Its challenge is the
+/// owner's alone; a spoilt answer and a used one are refused; the good one makes the factor fresh.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_sec_22_a_passkey_steps_the_owner_up(pool: PgPool) {
+    clear_of_the_hour().await;
+    let w = world(&pool).await;
+    let ago = |mins: i64| Timestamp::now() - SignedDuration::from_mins(mins);
+    let jar = owner_at(&w, ago(9)).await;
+    let button = "id=\"passkey-button\"";
+    let none = send(&w, ("GET", STEP_UP), &jar, "", v4(40)).await;
+    assert!(!none.text.contains(button), "no passkey, no button");
+    assert_eq!(
+        send(&w, ("POST", STEP_UP_PASSKEY), &jar, "", v4(40))
+            .await
+            .status,
+        404
+    );
+    register_passkey_at(&w, ago(8)).await;
+    let jar = owner_at(&w, ago(7)).await;
+    let asked = send(&w, ("POST", ADD_OPTIONS), &jar, "", v4(40)).await;
+    assert_eq!(asked.status, 401, "stale before");
+    let start = send(&w, ("POST", ADD_APP), &jar, "", v4(40)).await;
+    assert_eq!(start.status, 401);
+    assert!(
+        start.text.contains(button),
+        "the refusal offers the passkey"
+    );
+    let anonymous = visitor(&w).await;
+    let refused = send(&w, ("POST", STEP_UP_PASSKEY), &anonymous, "", v4(40)).await;
+    assert_eq!(refused.status, 401, "the signed-in owner only");
+    for bad in [true, false] {
+        let issued = send(&w, ("POST", STEP_UP_PASSKEY), &jar, "", v4(40)).await;
+        assert_eq!(issued.status, 200, "{}", issued.text);
+        let issued: serde_json::Value = serde_json::from_str(&issued.text).expect("json");
+        let answer = assertion(issued["options"].as_str().expect("options"), bad);
+        let id = issued["challenge"].as_str().expect("id");
+        let fields = format!("&challenge={id}&passkey={}", form_escape(&answer));
+        let first = send(&w, ("POST", STEP_UP), &jar, &fields, v4(40)).await;
+        assert_eq!(first.status, if bad { 400 } else { 200 }, "{}", first.text);
+        assert_eq!(first.text.contains("href=\"#passkey-button\""), bad);
+        let again = send(&w, ("POST", STEP_UP), &jar, &fields, v4(40)).await;
+        assert_eq!(again.status, 400, "a challenge works once");
+    }
+    let fresh = send(&w, ("POST", ADD_OPTIONS), &jar, "", v4(40)).await;
+    assert_eq!(fresh.status, 200, "fresh after: {}", fresh.text);
+}
+
+/// TD-SEC-06 (SEC-007, D-7680): after a paper-code sign-in a passkey needs a second paper code, and
+/// then waits: the list says so and it does not count yet.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_sec_06_a_paper_code_adds_a_passkey_that_waits(pool: PgPool) {
+    clear_of_the_hour().await;
+    let w = world(&pool).await;
+    let owner = owner_at(&w, Timestamp::now() - SignedDuration::from_mins(2)).await;
+    let page = send(&w, ("POST", ADD_APP), &owner, "", v4(50)).await.text;
+    let part = |start: &str, end: &str| {
+        let rest = page.split_once(start).expect("start").1;
+        rest.split_once(end).expect("end").0.replace(' ', "")
+    };
+    let key = Secret::try_from_base32(part("<p id=\"new-key\">", "</p>")).expect("base32");
+    let id = part("name=\"challenge\" value=\"", "\"");
+    let code = totp_code(key.as_bytes(), Timestamp::now());
+    let fields = format!("&challenge={id}&code={code}");
+    let second = send(
+        &w,
+        ("POST", &format!("{ADD_APP}/confirm")),
+        &owner,
+        &fields,
+        v4(50),
+    )
+    .await;
+    assert_eq!(second.status, 200, "{}", second.text);
+    let jar = visitor(&w).await;
+    let signed = sign_in(&w, &jar, (PASSWORD, w.codes[0].expose_secret()), v4(50)).await;
+    assert_eq!(signed.status, 303, "{}", signed.text);
+    let jar = signed.set;
+    for (code, status) in [("fake-code", 400), (w.codes[1].expose_secret(), 200)] {
+        let issued = send(&w, ("POST", ADD_OPTIONS), &jar, "", v4(50)).await;
+        assert_eq!(issued.status, 200, "{}", issued.text);
+        let issued: serde_json::Value = serde_json::from_str(&issued.text).expect("json");
+        let answer = attestation(issued["options"].as_str().expect("options"));
+        let id = issued["challenge"].as_str().expect("id");
+        let answer = form_escape(&answer);
+        let fields = format!("&challenge={id}&passkey={answer}&recovery_code={code}");
+        let reply = send(&w, ("POST", ADD_PASSKEY), &jar, &fields, v4(50)).await;
+        assert_eq!(reply.status, status, "{}", reply.text);
+        assert_eq!(reply.text.contains("Does not work until"), status == 200);
+    }
 }

@@ -254,6 +254,39 @@ async fn td_pick_13_five_wrong_emailed_codes_cool_down(pool: PgPool) {
     assert_eq!(verify.sent.lock().expect("lock").len(), 1);
 }
 
+/// TD-PICK-13 (PICK-013, SEC-055, L-3143): a new emailed code keeps the live code's wrong tries, so
+/// four wrong tries, a new code and one more start the 15-minute cooldown; a code asked for after
+/// the cooldown, or after the last one ran out, starts with five tries.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_pick_13_a_new_emailed_code_keeps_the_wrong_tries(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (her, job) = ready(&mut db).await;
+    let (verify, secret, to) = (FakeVerify::default(), secret(), conversation_email());
+    let (keys, ids) = ((&verify, &secret), (job, her));
+    let at = |secs| ts(DAY) + SignedDuration::from_secs(secs);
+    let send = |when| send_email_code(&pool, keys, ids, &to, (when, 500));
+    let wrong = |when| check_email_code(&pool, keys, ids, &to, ("000000", when));
+    assert_eq!(send(at(0)).await, Ok(CodeSent::Sent));
+    for left in [4, 3, 2, 1] {
+        assert_eq!(wrong(at(5)).await, Ok(CodeCheck::Wrong { left }));
+    }
+    assert_eq!(send(at(10)).await, Ok(CodeSent::Sent));
+    let until = at(20) + SignedDuration::from_mins(15);
+    assert_eq!(wrong(at(20)).await, Ok(CodeCheck::CoolingDown(until)));
+    let refused = CodeSent::Refused(SendRefused::CoolingDown(until));
+    assert_eq!(
+        send(until - SignedDuration::from_secs(1)).await,
+        Ok(refused)
+    );
+    assert_eq!(send(until).await, Ok(CodeSent::Sent));
+    for left in [4, 3, 2, 1] {
+        assert_eq!(wrong(until).await, Ok(CodeCheck::Wrong { left }));
+    }
+    let ended = until + SignedDuration::from_mins(10);
+    assert_eq!(send(ended).await, Ok(CodeSent::Sent));
+    assert_eq!(wrong(ended).await, Ok(CodeCheck::Wrong { left: 4 }));
+}
+
 /// TD-PICK-13 (PICK-030, D-050, D-478): "2 YES" from an opted-out phone queues no text; before the
 /// Terms line it picks nothing, once the Terms line was sent it picks quote 2.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]

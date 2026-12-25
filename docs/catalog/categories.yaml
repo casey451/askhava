@@ -540,21 +540,21 @@ categories:
     name: Garage doors
     plural: garage door technicians
     group: home systems/repair
-    enabled: false
-    launch_open: false
-    off_reason: "Off at launch (changes file 7.1 item 4)."
-    license: {kind: roc, classes: []}
+    enabled: true
+    launch_open: true
+    license: {kind: roc, classes: [R-60, R-7]}
     handyman_allowed: false
     construction_type: true
     recurring: false
     trip_fee_tier: 25
     after_hours_emergency: false
-    job_types: [spring repair, opener repair, door replacement]
-    refused: []
+    job_types: [spring repair, cable or track repair, opener repair, opener replacement, door replacement]
+    refused:
+      - {job: "new outlet or circuit for an opener", routed_to: "electrical", reason: "R-11 electricians only (D-7629)"}
     quote_format: diagnostic_visit
-    job_type_formats: {door replacement: range}
+    job_type_formats: {opener replacement: range, door replacement: range}
     keywords: [garage door, garage opener, garage spring]
-    review: "Off (LIC-005). ROC class unresolved; stays off until confirmed."
+    review: "On by Casey's ruling of December 23, 2026 (D-7629, LIC-005). Arizona classes only; ROC to confirm."
 
   # ---- Rows required by changes file section 7 and 7.1 ----
 

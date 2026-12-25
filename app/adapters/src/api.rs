@@ -16,6 +16,7 @@ pub use crate::base::{
 pub use crate::card_detach::StripeCardDetach;
 pub use crate::config::{AdapterMode, DEFAULT_POOL_SIZE, MaskedPool, PoolNumber, TwilioConfig};
 pub use crate::email::{Email, EmailAdapter, ResendEmail};
+pub use crate::intent_list::ListedIntent;
 pub use crate::letters::{LettersAdapter, LobLetters, SentLetter};
 pub use crate::license_sources::{LicenseLists, LicenseRecords, LicenseSource};
 pub use crate::payments::{
@@ -33,7 +34,9 @@ pub use crate::sms::{
     TwilioMessageReader, TwilioSms,
 };
 pub use crate::sms_list::{SENT_LOG_MAX_PAGES, SENT_LOG_PAGE_SIZE, SentMessage, SmsSentLog};
-pub use crate::storage::{LocalStorage, PHOTO_PAGE_SIZE, StorageAdapter, StorageDelete};
+pub use crate::storage::{
+    LocalStorage, PHOTO_PAGE_SIZE, StorageAdapter, StorageDelete, StorageList,
+};
 pub use crate::verify::{CodeChannel, TwilioVerify, VerifyAdapter};
 pub use crate::voice::{CALL_EVENTS, CallPlan, CallState, MAX_TWIML, TwilioVoice, VoiceAdapter};
 pub use crate::web_link::WebLink;

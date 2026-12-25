@@ -3,24 +3,29 @@
 //!
 //! [`quote_cards`] builds the card of each shown quote (not withdrawn, not unavailable): one read
 //! of the public names (`businesses::api::public_names`), the license facts of the job's category
-//! (`licensing::api::card_facts`) turned into lines in the page's language, with a no-license
+//! (`licensing::api::card_facts_of`) turned into lines in the page's language, with a no-license
 //! card's handyman tick and insurance answer read here from `businesses::api` (licensing never
-//! calls `businesses`), the quote's PICK-040 facts (`quotes::api::stored_facts`) and
-//! `quotes::api::shown_card`, which adds the Google and Yelp links, the after-hours line and the
+//! calls `businesses`), the quote's PICK-040 facts (`quotes::api::stored_facts_of`) and
+//! `quotes::api::shown_cards`, which adds the Google and Yelp links, the after-hours line and the
 //! "Updated <time>" line. A business `public_names` leaves out shows [`CARD_FALLBACK_NAME`] (D-3642),
-//! never a name from anywhere else. A quote with no stored facts, or a job with no stored
+//! never a name from anywhere else. Every read covers all the shown quotes at
+//! once, so their number adds no statement (L-0511, D-7660). A quote with no stored facts, or a job with no stored
 //! category, gets no card and keeps the page's number and Pick button (D-3134, D-3643). A pest
 //! card leads with the LIC-047 attested line (D-3644). A no-license card the latest city list
 //! does not match drops the city-license line (D-3646). No homeowner detail and no business phone
 //! or address is read here (PICK-010).
 
-use laftly_businesses::api::{Insurance, Known, business_names, holding, public_names};
+use std::collections::HashMap;
+
+use laftly_businesses::api::{
+    Insurance, business_names_of, businesses as businesses_of, handymen, public_names,
+};
 use laftly_jobs::api::job_facts;
 use laftly_licensing::api::{
     Agency, CardFacts, CardLanguage, CardLine, CityRecord, HANDYMAN_CARD_LINE, Issuer,
-    LicenseFacts, card_facts, licensed_lines, no_license_lines,
+    LicenseFacts, NoLicenseFacts, card_facts_of, licensed_lines, no_license_lines,
 };
-use laftly_quotes::api::{CardSource, shown_card, stored_facts};
+use laftly_quotes::api::{CardSource, ShownCard, shown_cards, stored_facts_of};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -74,72 +79,92 @@ pub(crate) async fn quote_cards(
     };
     let ids: Vec<Uuid> = shown.iter().map(|q| q.quote.business).collect();
     let names = public_names(db, &ids).await.map_err(read)?;
-    let mut cards = Vec::new();
-    for q in shown {
-        let business = q.quote.business;
-        let Some(facts) = stored_facts(db, job, business).await.map_err(read)? else {
-            continue;
-        };
+    let mut facts = stored_facts_of(db, job, &ids).await.map_err(read)?;
+    let carded: Vec<Uuid> = ids
+        .into_iter()
+        .filter(|id| facts.contains_key(id))
+        .collect();
+    let mut lines = license_lines(db, &carded, &category, language).await?;
+    let sources = carded.into_iter().filter_map(|business| {
         let business_name = names.iter().find(|(id, _)| *id == business).map_or_else(
             || CARD_FALLBACK_NAME[usize::from(language == CardLanguage::Spanish)].to_owned(),
             |(_, name)| name.clone(),
         );
-        let license_lines = license_lines(db, business, &category, language).await?;
         let source = CardSource {
             business_name,
-            license_lines,
-            facts,
+            license_lines: lines.remove(&business).unwrap_or_default(),
+            facts: facts.remove(&business)?,
         };
-        if let Some(card) = shown_card(db, (job, business), source)
-            .await
-            .map_err(read)?
-        {
-            cards.push((q.number, card.lines(language)));
-        }
-    }
-    Ok(cards)
+        Some((business, source))
+    });
+    let cards = shown_cards(db, job, sources.collect()).await;
+    let cards: HashMap<Uuid, ShownCard> = cards.map_err(read)?.into_iter().collect();
+    let numbered = shown.into_iter().filter_map(|q| {
+        let card = cards.get(&q.quote.business)?;
+        Some((q.number, card.lines(language)))
+    });
+    Ok(numbered.collect())
 }
 
-/// LIC-024, LIC-026, LIC-034, LIC-038, LIC-047: `business`'s license lines for a job of
-/// `category`; none for a category the catalog does not hold.
+/// LIC-024, LIC-026, LIC-034, LIC-038, LIC-047: the license lines of each of `businesses` for a job
+/// of `category`, by business; none for a category the catalog does not hold.
 async fn license_lines(
     db: &mut PgConnection,
-    business: Uuid,
+    businesses: &[Uuid],
     category: &str,
     language: CardLanguage,
-) -> Result<Vec<CardLine>, CardsError> {
-    let own = business_names(db, business).await.map_err(read)?;
-    let city = own.map(|n| CityRecord {
-        business_name: n.business_name,
-        trade_name: n.trade_name,
-        owner_name: None,
-        license_number: n.city_license_number,
+) -> Result<HashMap<Uuid, Vec<CardLine>>, CardsError> {
+    let mut own = business_names_of(db, businesses).await.map_err(read)?;
+    let asked = businesses.iter().map(|id| {
+        let city = own.remove(id).map(|n| CityRecord {
+            business_name: n.business_name,
+            trade_name: n.trade_name,
+            owner_name: None,
+            license_number: n.city_license_number,
+        });
+        (*id, city)
     });
-    match card_facts(db, business, category, city.as_ref())
-        .await
-        .map_err(read)?
-    {
-        None => Ok(Vec::new()),
-        Some(CardFacts::Licensed(list)) => licensed(&list, language),
-        Some(CardFacts::NoLicense {
-            mut facts,
-            city_listed,
-        }) => {
-            let parts = holding(db, business, Known::default())
-                .await
-                .map_err(read)?;
-            let record = laftly_businesses::api::business(db, business)
-                .await
-                .map_err(read)?;
-            facts.handyman = parts.holder.handyman;
-            facts.insurance = record.insurance.map(|i| i == Insurance::Yes);
-            let mut lines = no_license_lines(&facts, language).map_err(read)?;
-            if !city_listed {
-                lines.remove(usize::from(facts.handyman));
+    let asked: Vec<_> = asked.collect();
+    let Some(found) = card_facts_of(db, category, &asked).await.map_err(read)? else {
+        return Ok(HashMap::new());
+    };
+    let unlicensed: Vec<Uuid> = (found.iter())
+        .filter(|(_, facts)| matches!(facts, CardFacts::NoLicense { .. }))
+        .map(|(id, _)| *id)
+        .collect();
+    let handymen = handymen(db, &unlicensed).await.map_err(read)?;
+    let records = businesses_of(db, &unlicensed).await.map_err(read)?;
+    let mut lines = HashMap::with_capacity(found.len());
+    for (id, facts) in found {
+        let own = match facts {
+            CardFacts::Licensed(list) => licensed(&list, language)?,
+            CardFacts::NoLicense {
+                mut facts,
+                city_listed,
+            } => {
+                facts.handyman = handymen.contains(&id);
+                let insurance = records.get(&id).ok_or(CardsError)?.insurance;
+                facts.insurance = insurance.map(|i| i == Insurance::Yes);
+                unlicensed_lines(&facts, city_listed, language)?
             }
-            Ok(lines)
-        }
+        };
+        lines.insert(id, own);
     }
+    Ok(lines)
+}
+
+/// LIC-024, LIC-038, D-3646: a no-license card's lines, without the city-license line for a
+/// business the latest city list does not match.
+fn unlicensed_lines(
+    facts: &NoLicenseFacts,
+    city_listed: bool,
+    language: CardLanguage,
+) -> Result<Vec<CardLine>, CardsError> {
+    let mut lines = no_license_lines(facts, language).map_err(read)?;
+    if !city_listed {
+        lines.remove(usize::from(facts.handyman));
+    }
+    Ok(lines)
 }
 
 /// LIC-026, LIC-034, LIC-037, LIC-047: each license's lines, a pest license led by its attested

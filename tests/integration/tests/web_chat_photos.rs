@@ -39,6 +39,9 @@ use tower::ServiceExt;
 mod server;
 use server::*;
 
+#[path = "support/site_warnings.rs"]
+mod site_warnings;
+
 /// The chat page's step-9 upload route (T996), mounted only by the fixture router before T801.
 const UPLOAD: &str = laftly_site::api::REQUEST_PHOTOS;
 const PRE: &str = "__Host-laftly-pre";
@@ -59,6 +62,16 @@ fn vault() -> Vault {
 /// Fake code verifier that never calls a vendor.
 struct FakeCode;
 impl CodeStep for FakeCode {
+    /// This fake counts no send.
+    async fn admit_send(
+        &self,
+        _: &mut sqlx::PgConnection,
+        _: Option<sqlx::types::Uuid>,
+        _: jiff::Timestamp,
+    ) -> Result<bool, laftly_intake::api::ChatError> {
+        Ok(true)
+    }
+
     /// Accept a fake send.
     async fn send(&self, _: &SecretString, _: &str) -> Result<(), ChatError> {
         Ok(())
@@ -1776,4 +1789,22 @@ async fn deferred_link_failure_never_returns_preview(pool: PgPool) {
     );
     // Existing privacy orphan sweep owns any sealed object left by rollback.
     assert!(after.objects <= before.objects + 1);
+}
+
+/// L-3360, INT-044, PRIV-016: a photo the storage refuses is a 500 with one warning, which says the
+/// photo could not be stored, not that the database failed.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn a_refused_photo_write_is_logged_once_as_a_photo_fault(pool: PgPool) {
+    let k = photo_kit(&pool).await;
+    // A file where the store's folder was: every write is refused, for root too.
+    std::fs::remove_dir_all(&k.folder).expect("folder gone");
+    std::fs::write(&k.folder, b"not a folder").expect("a file in its place");
+    let (warnings, _guard) = site_warnings::capture();
+    let upload = upload_fields(&k, Uuid::nil(), png(400, 320));
+    let response = post_photo(&k, &upload, "same-origin").await;
+    std::fs::remove_file(&k.folder).expect("clean up");
+    assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    let lines = warnings.take();
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].contains("could not store the photo"), "{lines:?}");
 }

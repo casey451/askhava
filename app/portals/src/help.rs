@@ -313,11 +313,12 @@ pub fn get_help_page(csrf: &str, screen: GetHelpScreen<'_>) -> Result<String, as
     .render()
 }
 
-/// The client IP a limit counts: an IPv4 address as is, an IPv6 address by its /64 (D-4293).
+/// The client IP a limit counts: an IPv4 address as is, also when it comes written as an IPv6 one
+/// (`::ffff:192.0.2.7`, L-0362), and an IPv6 address by its /64 (D-4293).
 #[must_use]
 pub fn help_form_client(ip: IpAddr) -> IpAddr {
-    match ip {
-        IpAddr::V4(_) => ip,
+    match ip.to_canonical() {
+        v4 @ IpAddr::V4(_) => v4,
         IpAddr::V6(v6) => IpAddr::V6((u128::from(v6) & !((1u128 << 64) - 1)).into()),
     }
 }
@@ -589,6 +590,16 @@ mod tests {
         assert_eq!(help_form_client(a), help_form_client(b));
         let v4: IpAddr = "192.0.2.7".parse().expect("ip");
         assert_eq!(help_form_client(v4), v4);
+    }
+
+    /// L-0362 (SEC-014, SEC-040): an IPv4 client written as an IPv6 address counts as itself, so
+    /// two of them never share one count.
+    #[test]
+    fn l0362_a_mapped_ipv4_client_counts_as_its_own_address() {
+        for ip in ["192.0.2.7", "198.51.100.9"] {
+            let mapped: IpAddr = format!("::ffff:{ip}").parse().expect("ip");
+            assert_eq!(help_form_client(mapped).to_string(), ip);
+        }
     }
 }
 

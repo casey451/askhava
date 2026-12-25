@@ -68,7 +68,6 @@ async fn record(db: &mut PgConnection, d: i8, rows: &[(&str, &str)]) {
 async fn bound(db: &mut PgConnection, number: &str, ticked: Vec<JobTypeChoice>) -> Uuid {
     let id = create(db, false, now()).await.expect("business");
     check_license(db, id, number).await.expect("checked");
-    let offer = checklist_offer(map(), &catalog(), &["R-11", "R-37"]);
     let answers = CapabilityAnswers {
         ticked,
         towns: vec!["lake_havasu_city".to_owned()],
@@ -78,7 +77,7 @@ async fn bound(db: &mut PgConnection, number: &str, ticked: Vec<JobTypeChoice>) 
         },
         after_hours: false,
     };
-    save_capability(db, id, &offer, &answers, (Actor::System, now()))
+    save_capability(db, id, Known::default(), &answers, (Actor::System, now()))
         .await
         .expect("saved");
     sqlx::query("UPDATE businesses.business SET status = 'active' WHERE id = $1")
@@ -444,7 +443,6 @@ async fn td_biz_48_a_self_pause_underneath_comes_back(pool: sqlx::PgPool) {
 async fn td_biz_48_a_capability_save_resumes_only_with_a_covered_tick(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let id = lost_plumbing(&mut db).await;
-    let offer = checklist_offer(map(), &catalog(), &["R-11"]);
     let windows = JobTypeChoice::new("window_cleaning", "inside and outside windows");
     let mut answers = CapabilityAnswers {
         ticked: vec![windows],
@@ -456,12 +454,12 @@ async fn td_biz_48_a_capability_save_resumes_only_with_a_covered_tick(pool: sqlx
         after_hours: false,
     };
     let at = (Actor::Business(id), now());
-    save_capability(&mut db, id, &offer, &answers, at)
+    save_capability(&mut db, id, Known::default(), &answers, at)
         .await
         .expect("saved");
     assert_eq!(standing(&mut db, id).await, paused("no_covered_job_type"));
     answers.ticked = covered(&["R-11"], "electrical");
-    save_capability(&mut db, id, &offer, &answers, at)
+    save_capability(&mut db, id, Known::default(), &answers, at)
         .await
         .expect("saved");
     assert_eq!(standing(&mut db, id).await, ("active".to_owned(), None));

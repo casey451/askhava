@@ -30,7 +30,8 @@
 {% if let Some(reason) = error_for("job") %}<span id="job-error" class="error">{{ reason }}</span>{% endif %}</p>
 <p><label for="message">Your message</label></p>
 <p id="message-hint">A few sentences, up to {{ message_max }} characters.</p>
-<p><textarea id="message" name="message" rows="5" aria-describedby="message-hint{% if error_for("message").is_some() %} message-error{% endif %}"{% if error_for("message").is_some() %} aria-invalid="true"{% endif %}>{{ kept.message }}</textarea>
+<p><textarea id="message" name="message" rows="5" aria-describedby="message-hint{% if error_for("message").is_some() %} message-error{% endif %}"{% if error_for("message").is_some() %} aria-invalid="true"{% endif %}>
+{{ kept.message }}</textarea>
 {% if let Some(reason) = error_for("message") %}<span id="message-error" class="error">{{ reason }}</span>{% endif %}</p>
 <p><button type="submit">Send</button></p>
 </form>

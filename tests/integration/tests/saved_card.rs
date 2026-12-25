@@ -22,16 +22,17 @@ use axum::http::{HeaderMap, Method, Request, header};
 use axum::routing::post;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{
     AdapterError, AdapterMode, CardFacts, Charge, ConfirmedIntent, IdempotencyKey, IntentMetadata,
-    PaymentIntent, PaymentsAdapter, SetUpIntent,
+    PaymentIntent, PaymentsAdapter, SetUpIntent, TwilioConfig,
 };
 use laftly_businesses::api::{
     Acting, Checks, EmailCheckError, Event, SignUpForm, add_owner, apply, record_session_step_up,
     sign_up,
 };
-use laftly_core::api::{ClientIpPolicy, Guarded, MIGRATOR, ManualClock, SystemClock};
+use laftly_core::api::{ClientIpPolicy, Guarded, MIGRATOR, ManualClock, Settings, SystemClock};
 use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
 use laftly_intake::api::{Answer as TextAnswer, TextIn, receive_text, record_answer};
 use laftly_integration::log_capture;
@@ -42,8 +43,8 @@ use laftly_licensing::api::{
 use laftly_ops::api::Actor;
 use laftly_payments::api::{
     AUTHORIZATION_TEXT, AUTHORIZATION_VERSION, BusinessId, IntentStripe, Releasable, ReleaseError,
-    ReleaseSink, SavedCard, StripeAccount, StripeWebhook, accept_authorization, ensure_customer,
-    fee_terms_in_force, save_card,
+    ReleaseSink, STRIPE_WEBHOOK_PATH, SavedCard, StripeAccount, StripeWebhook,
+    accept_authorization, ensure_customer, fee_terms_in_force, save_card, stripe_webhook_routes,
 };
 use laftly_picks::api::{PagePick, page_pick};
 use laftly_portals::api::{
@@ -58,12 +59,28 @@ use laftly_quotes::api::{
     send_cards, submit_quote,
 };
 use secrecy::{ExposeSecret, SecretString};
+use serde_json::json;
+use sha2::Sha256;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
+#[path = r"../../../app/server/src/lib.rs"]
+#[allow(
+    dead_code,
+    reason = "only the production release sink is used by this test"
+)]
+mod server;
+use server::release_sink::PickReleaser;
+#[allow(
+    unused_imports,
+    reason = "the server modules name each other through the crate root"
+)]
+use server::*;
+
 const HOST: &str = "laftly.test";
 const ID_SECRET: &str = "test-only-id-secret-not-a-real-key-t541";
+const WEBHOOK_SECRET: &str = "whsec_fake_t541";
 const POSTED: &str = "pm_card_posted541";
 const ANSWERED: &str = "pm_fakeanswered541";
 const SET_UP: &str = "pm_fakesetup541";
@@ -93,7 +110,10 @@ fn intent(id: &str, state: &str) -> PaymentIntent {
         currency: "usd".to_owned(),
         customer: "cus_fake541".to_owned(),
         metadata: IntentMetadata {
-            pick_id: String::new(),
+            pick_id: id
+                .strip_prefix("pi_fake")
+                .and_then(|pick| Uuid::parse_str(pick).ok())
+                .map_or_else(String::new, |pick| pick.to_string()),
         },
         livemode: Some(false),
         latest_charge: (state == "succeeded").then(|| "ch_fake541".to_owned()),
@@ -263,11 +283,16 @@ fn served(pool: &PgPool, launch: Timestamp, script: Script) -> Served {
 
 /// The Confirm route over the fake Stripe with `approval`'s calls.
 fn route(pool: &PgPool, launch: Timestamp, approval: Arc<dyn ApprovalSecret>) -> Router {
+    route_over(hooks(pool, Sink), launch, approval)
+}
+
+/// The Stripe hooks over the fake Stripe, releasing through `sink`.
+fn hooks<R>(pool: &PgPool, sink: R) -> Arc<StripeWebhook<FakeStripe, R>> {
     let none: [(String, String); 0] = [];
-    let hooks = Arc::new(StripeWebhook {
+    Arc::new(StripeWebhook {
         pool: pool.clone(),
         stripe: FakeStripe,
-        secret: SecretString::from("whsec_fake_t541"),
+        secret: SecretString::from(WEBHOOK_SECRET),
         account: StripeAccount {
             live: false,
             account: "acct_fake541".to_owned(),
@@ -276,8 +301,16 @@ fn route(pool: &PgPool, launch: Timestamp, approval: Arc<dyn ApprovalSecret>) ->
         stand_in_host: std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST),
         client_ip: ClientIpPolicy::from_pairs(none).expect("policy"),
         clock: Arc::new(ManualClock::new(now())),
-        sink: Sink,
-    });
+        sink,
+    })
+}
+
+/// The Confirm route over `hooks`.
+fn route_over<R: ReleaseSink + Send + Sync + 'static>(
+    hooks: Arc<StripeWebhook<FakeStripe, R>>,
+    launch: Timestamp,
+    approval: Arc<dyn ApprovalSecret>,
+) -> Router {
     confirm_routes(ConfirmRoute {
         hooks,
         settings: Some(ConfirmSettings {
@@ -400,15 +433,19 @@ fn vault() -> Vault {
     Vault::new(&key(0x41), &key(0x42), &url).expect("vault")
 }
 
+/// A fake phone no earlier call in this program gave: a random one can come twice in one test.
+fn next_phone() -> SecretString {
+    static LAST: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = LAST.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % 10_000;
+    SecretString::from(format!("+1928555{n:04}"))
+}
+
 /// Her contact and request naming `job` (fake data).
 async fn her_request(pool: &PgPool, job: Uuid) {
     let mut db = pool.acquire().await.expect("db");
     let new = NewContact {
         name: Some(SecretString::from("Dana Testperson")),
-        phone: Some(SecretString::from(format!(
-            "+1928555{:04}",
-            Uuid::new_v4().as_u128() % 10_000
-        ))),
+        phone: Some(next_phone()),
         email: None,
         address: Some(SecretString::from("100 Example Way, Lake Havasu City")),
         onsite_contact: None,
@@ -885,6 +922,196 @@ async fn td_sec_70_the_default_calls_save_nothing(pool: PgPool) {
         "{reply}"
     );
     assert!(cards(&pool, p.business).await.is_empty());
+}
+
+/// The production release sink over fake keys and the stand-in's masked numbers.
+fn releaser(pool: &PgPool) -> PickReleaser {
+    let pairs = [
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
+        (
+            "LAFTLY_TWILIO_ACCOUNT_SID",
+            "AC00000000000000000000000000000000",
+        ),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        (
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
+            "VA00000000000000000000000000000001",
+        ),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
+    ]
+    .map(|(k, v)| (k.to_owned(), v.to_owned()));
+    let settings = Settings::from_pairs(pairs.clone()).expect("settings");
+    let masked = TwilioConfig::from_settings(&settings, pairs).expect("pool");
+    let clock = Arc::new(ManualClock::new(now()));
+    PickReleaser::new(pool.clone(), vault(), masked.pool().clone(), clock)
+}
+
+/// Links `pick`'s job to her one request, as intake does when it opens a job (D-5553): the
+/// production sink finds the homeowner to release through it.
+async fn job_linked(pool: &PgPool, pick: Uuid) {
+    let linked = sqlx::query(
+        "INSERT INTO intake.request_job (conversation_id, job_id, opened_at) \
+         SELECT c.id, k.job_id, now() FROM intake.conversation c, picks.pick k WHERE k.id = $1",
+    )
+    .bind(pick)
+    .execute(pool)
+    .await
+    .expect("linked");
+    assert_eq!(linked.rows_affected(), 1);
+}
+
+/// How many times `pick` was released, and the release notices queued for it.
+async fn released(pool: &PgPool, pick: Uuid) -> (i64, i64) {
+    sqlx::query_as(
+        "SELECT (SELECT count(*) FROM picks.release WHERE pick_id = $1), \
+         (SELECT count(*) FROM core.task WHERE dedupe_key LIKE '%.release_notice.%' \
+          AND payload->>'pick' = $1::text)",
+    )
+    .bind(pick)
+    .fetch_one(pool)
+    .await
+    .expect("releases")
+}
+
+/// Renames `payments.payment_method` away, or back, so every read of the saved cards fails.
+async fn saved_cards_readable(pool: &PgPool, on: bool) {
+    let sql = if on {
+        "ALTER TABLE payments.payment_method_away RENAME TO payment_method"
+    } else {
+        "ALTER TABLE payments.payment_method RENAME TO payment_method_away"
+    };
+    sqlx::query(sql).execute(pool).await.expect("rename");
+}
+
+/// A signed `payment_intent.succeeded` for `pick`'s intent: the webhook route's status.
+async fn succeeded(hooks: &Arc<StripeWebhook<FakeStripe, PickReleaser>>, pick: Uuid) -> u16 {
+    let object = json!({"id": format!("pi_fake{}", pick.simple()),
+        "metadata": {"pick_id": pick.to_string()}});
+    let id = format!("evt_fake{}", Uuid::new_v4().simple());
+    let body = json!({"id": id, "type": "payment_intent.succeeded", "livemode": false,
+        "data": {"object": object}})
+    .to_string();
+    let at = now().as_second();
+    let key = <Hmac<Sha256> as KeyInit>::new_from_slice(WEBHOOK_SECRET.as_bytes());
+    let mut mac = key.expect("key");
+    mac.update(format!("{at}.{body}").as_bytes());
+    let sig: String = (mac.finalize().into_bytes().iter())
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    let mut request = Request::post(STRIPE_WEBHOOK_PATH)
+        .header("stripe-signature", format!("t={at},v1={sig}"))
+        .body(Body::from(body))
+        .expect("request");
+    let peer = std::net::SocketAddr::from((std::net::Ipv4Addr::LOCALHOST, 443));
+    request.extensions_mut().insert(ConnectInfo(peer));
+    let reply = stripe_webhook_routes(Arc::clone(hooks)).oneshot(request);
+    reply.await.expect("answer").status().as_u16()
+}
+
+/// L-0251 (FEE-014, FEE-016, FEE-048, SEC-038): the save box's own read fails after the press has
+/// moved the job. The payment still goes, once, with nothing sent for saving, and the reply says
+/// the card was not saved; the same press again and a new press charge nothing more; and
+/// Stripe's success, told twice, stores one $25 charge and releases the pick once.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l0251_an_unread_save_box_never_stops_the_payment(pool: PgPool) {
+    let p = picked(&pool, false).await;
+    job_linked(&pool, p.pick).await;
+    let approval = Arc::new(FakeApproval::new(CARD));
+    let hooks = hooks(&pool, releaser(&pool));
+    let app = route_over(Arc::clone(&hooks), paid_launch(), approval.clone());
+    saved_cards_readable(&pool, false).await;
+    let logs = log_capture::start_skipping("sqlx");
+    let body = ticked(POSTED);
+    let (status, reply) = press(&app, &p, &body).await;
+    no_method_logged(&logs);
+    assert_eq!(status, 200, "{reply}");
+    assert!(
+        reply.contains("\"waiting\"") && reply.contains("couldn't save your card"),
+        "{reply}"
+    );
+    let unread = "the save box could not be checked";
+    assert_eq!(logs.all().matches(unread).count(), 1);
+    let charged = || {
+        let count = |n: &AtomicUsize| n.load(Ordering::SeqCst);
+        (count(&approval.saving), count(&approval.plain))
+    };
+    assert_eq!(charged(), (0, 1), "one charge, nothing sent for saving");
+    for again in [&body, &ticked(POSTED)] {
+        let (_, reply) = press(&app, &p, again).await;
+        assert!(!reply.contains("Nothing was charged"), "{reply}");
+    }
+    assert_eq!(charged(), (0, 1), "no press charges again");
+    saved_cards_readable(&pool, true).await;
+    assert!(cards(&pool, p.business).await.is_empty(), "no card stored");
+    assert_eq!(released(&pool, p.pick).await, (0, 0), "not before Stripe");
+    for _ in 0..2 {
+        assert_eq!(succeeded(&hooks, p.pick).await, 200);
+    }
+    assert_eq!(released(&pool, p.pick).await, (1, 1), "released once");
+    let charges: Vec<i64> = sqlx::query_scalar(
+        "SELECT amount_cents FROM payments.ledger_entry WHERE kind = 'charge' AND business_id = $1",
+    )
+    .bind(p.business)
+    .fetch_all(&pool)
+    .await
+    .expect("ledger");
+    assert_eq!(charges, [2500], "one $25 charge");
+}
+
+/// L-0251 (FEE-048): a $0 Confirm whose save box can't be read is confirmed and released once, and
+/// says the card was not saved.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l0251_an_unread_save_box_keeps_a_zero_confirm(pool: PgPool) {
+    let p = picked(&pool, true).await;
+    job_linked(&pool, p.pick).await;
+    let approval = Arc::new(FakeApproval::new(CARD));
+    let launch = now() - SignedDuration::from_hours(24);
+    let app = route_over(hooks(&pool, releaser(&pool)), launch, approval.clone());
+    saved_cards_readable(&pool, false).await;
+    let body = ticked(POSTED);
+    let (_, reply) = press(&app, &p, &body).await;
+    assert!(
+        reply.contains("\"confirmed\"") && reply.contains("couldn't save"),
+        "{reply}"
+    );
+    press(&app, &p, &body).await;
+    assert!(approval.set_ups.lock().expect("lock").is_empty());
+    assert_eq!(released(&pool, p.pick).await, (1, 1), "released once");
+}
+
+/// L-0244 (CON-029, SEC-040): the page of a pick whose job she paused is served by a pool of one
+/// connection, so it never holds the job's lock and a connection while it waits for another.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l0244_a_paused_page_needs_one_connection(pool: PgPool) {
+    let p = picked(&pool, false).await;
+    sqlx::query(
+        "INSERT INTO intake.homeowner_pause (conversation_id, job_id, inbox_id, paused_at) \
+         SELECT c.id, k.job_id, gen_random_uuid(), now() \
+         FROM intake.conversation c, picks.pick k WHERE k.id = $1",
+    )
+    .bind(p.pick)
+    .execute(&pool)
+    .await
+    .expect("paused");
+    let one = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(3))
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .expect("a pool of one");
+    let s = served(&one, paid_launch(), CARD);
+    let path = format!("/b/picks/{}/confirm", p.pick);
+    let mut asked = request((&Method::GET, &path), &p.jar, "");
+    asked.headers_mut().remove(header::ACCEPT);
+    let response = s.app.oneshot(asked).await.expect("answer");
+    let status = response.status().as_u16();
+    let bytes = to_bytes(response.into_body(), 1 << 22).await.expect("body");
+    let page = String::from_utf8_lossy(&bytes);
+    assert_eq!(status, 200, "{page}");
+    assert!(page.contains("Nothing was charged"), "{page}");
+    assert!(!page.contains("Confirm and pay"), "{page}");
 }
 
 #[path = "../../../app/server/tests/support/confirm_post.rs"]

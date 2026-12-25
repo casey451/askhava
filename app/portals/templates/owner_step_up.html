@@ -1,25 +1,33 @@
 {% extends "base.html" %}
 {#- The owner's step-up page (T303; SEC-043, A11Y-030, A11Y-031; D-3878). One form takes a fresh
-    6-digit code from the authenticator app; a wrong code puts "Error: " in the title and a focused
+    6-digit code from the authenticator app, or a registered passkey's answer (static/passkey.ts, as on the sign-in page); a wrong one puts "Error: " in the title and a focused
     summary first in main, before the h1 (T657, D-4326), linked to the field. Then "Sign out" and "Sign out everywhere". No screen links
     to the owner sign-in page (the door probe reads such a link as a refusal). Forms post with
     novalidate and never disable their button. -#}
-{% block title %}{% if failed %}Error: {% endif %}Confirm it's you{% endblock %}
+{% block title %}{% if failed || passkey_failed %}Error: {% endif %}Confirm it's you{% endblock %}
 {% block main %}{% if failed %}<div id="error-summary" role="alert" tabindex="-1" autofocus>
 <h2>That code didn't work</h2>
 <p><a href="#code">Type the newest code from your app</a></p>
 </div>
+{% endif %}{% if passkey_failed %}<div id="error-summary" role="alert" tabindex="-1" autofocus>
+<h2>That passkey didn't work</h2>
+<p><a href="#passkey-button">Try your passkey again, or type a code from your app</a></p>
+</div>
 {% endif %}<h1>Confirm it's you</h1>
 {% if done %}<p id="step-up-done" role="status">That worked. For the next 5 minutes you can change settings, give refunds and turn switches on or off.</p>
-{% endif %}<p>Settings, refunds and switches need a new code from your authenticator app first. Each code works once.</p>
+{% endif %}<p>Settings, refunds and switches need a new code from your authenticator app{% if passkey %} or your passkey{% endif %} first. Each code works once.</p>
 <form method="post" action="{{ step_up_route }}" novalidate>
 <input type="hidden" name="csrf" value="{{ csrf }}">
-<p><label for="code">Code</label></p>
+{% if passkey %}<input type="hidden" name="challenge" id="passkey-challenge" value="">
+<input type="hidden" name="passkey" id="passkey-answer" value="">
+{% endif %}<p><label for="code">Code</label></p>
 <p id="code-hint">Type the 6-digit code your app is showing right now.</p>
 {% if failed %}<p id="code-error">Error: Type the newest code from your app.</p>
 {% endif %}<p><input type="text" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" spellcheck="false" aria-describedby="code-hint{% if failed %} code-error{% endif %}"{% if failed %} aria-invalid="true"{% endif %}></p>
 <p><button type="submit" id="step-up-button">Check code</button></p>
-</form>
+{% if passkey %}<p><button type="button" id="passkey-button" data-route="{{ passkey_route }}">Use a passkey instead of a code</button></p>
+<p id="passkey-status" role="status" data-failed="The passkey didn't work. Try again, or type the code from your app."></p>
+{% endif %}</form>
 <h2>Sign out</h2>
 <form method="post" action="{{ sign_out_route }}" novalidate>
 <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -30,4 +38,5 @@
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <p><button type="submit" id="sign-out-all-button">Sign out everywhere</button></p>
 </form>
-{% endblock %}
+{% if passkey %}<script type="module" src="/static/portals/passkey.js"></script>
+{% endif %}{% endblock %}

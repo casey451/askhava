@@ -4,7 +4,8 @@
 //!
 //! At startup and once a minute, configured workers call [`ensure_email_due`]
 //! independently of the task chain, so a final failed schedule can recover (L-2132).
-//! Each run, at the worker clock's now, queues its next run, then leases at most [`BATCH`] due
+//! Each run, at the worker clock's now, queues its next run, raises the alert of any refused row
+//! whose alert was lost (`email::refusals`, L-2117), then leases at most [`BATCH`] due
 //! rows, oldest first, in one committed statement (`models::lease_emails`, `FOR UPDATE SKIP
 //! LOCKED`, queued with `claimed_at` until provider admission): `queued` rows past `not_before`
 //! and `sending` rows whose lease is older than [`STALE_AFTER`], never a template of
@@ -41,7 +42,9 @@ use sqlx::{PgConnection, PgPool};
 
 use crate::alert_emails::{ALERT_EMAIL_TEMPLATE, DAYTIME_EMAIL_TEMPLATE};
 use crate::coverage_email::COVERAGE_EMAIL_TEMPLATE;
-use crate::email::{DailyLimit, EMAIL_ROW, EmailPlan, EmailReply, EmailTo, next_reset};
+use crate::email::{
+    DailyLimit, EMAIL_ROW, EmailPlan, EmailReply, EmailTo, next_reset, raise_missed,
+};
 use crate::help_requests::HELP_EMAIL_TEMPLATE;
 use crate::mailbox_code_mail::{CODE_MARK, MAILBOX_CODE_TEMPLATE};
 use crate::models::{self, EmailError, LeasedEmail};
@@ -223,6 +226,7 @@ where
     schedule_email_due(&mut conn, start + DUE_EVERY)
         .await
         .map_err(|_| FAILED)?;
+    raise_missed(&mut conn).await;
     let lists: (Vec<String>, Vec<String>) = (
         OWN_RETRY.map(str::to_owned).to_vec(),
         SELF_SENDING.map(str::to_owned).to_vec(),
@@ -396,7 +400,7 @@ async fn drop_leased(
     use sqlx::Connection;
     let mut tx = db.begin().await.map_err(|_| EmailError::Database)?;
     let (status, _, matching) = models::locked_email(&mut tx, id, Some(leased)).await?;
-    if !matching || status != "queued" || !models::drop_email(&mut tx, id).await? {
+    if !matching || status != "queued" || !models::drop_email(&mut tx, id, false).await? {
         return Ok(());
     }
     match alert {

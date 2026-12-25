@@ -230,6 +230,10 @@ async fn count(pool: &PgPool, sql: &'static str) -> i64 {
     sqlx::query(sql).fetch_one(pool).await.unwrap().get(0)
 }
 
+#[path = "../../../app/server/tests/support/clear_hour.rs"]
+mod clear_hour;
+use clear_hour::clear_of_the_hour;
+
 async fn today(pool: &PgPool) -> i64 {
     calls_today(&mut pool.acquire().await.unwrap())
         .await
@@ -241,6 +245,7 @@ async fn today(pool: &PgPool) -> i64 {
 /// and the day's `ai.daily_cap` alert is raised once.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_ai_20_twenty_requests_with_one_admission_left_make_one_call(pool: PgPool) {
+    clear_of_the_hour().await;
     let cap = config(&[(DAILY_CAP_KEY, "5")]);
     sqlx::query(
         "INSERT INTO ai.call_budget (key, used)
@@ -276,6 +281,7 @@ async fn td_ai_20_twenty_requests_with_one_admission_left_make_one_call(pool: Pg
 /// Arizona midnight the count starts again (yesterday's full row holds no slot of today).
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_ai_20_a_retry_keeps_its_reservation_and_a_new_day_starts_again(pool: PgPool) {
+    clear_of_the_hour().await;
     let cap = config(&[(DAILY_CAP_KEY, "1")]);
     sqlx::query(
         "INSERT INTO ai.call_budget (key, used)

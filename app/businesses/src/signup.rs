@@ -144,14 +144,12 @@ fn labelled(
     codes: &[&str],
     label: impl Fn(&str) -> Option<&'static str>,
 ) -> Vec<(String, &'static str)> {
-    let mut seen: Vec<&str> = Vec::new();
+    let mut seen: BTreeSet<&str> = BTreeSet::new();
     let mut out = Vec::new();
     for c in codes {
-        if seen.contains(c) {
-            continue;
+        if seen.insert(c) {
+            out.extend(label(c).map(|l| ((*c).to_owned(), l)));
         }
-        seen.push(c);
-        out.extend(label(c).map(|l| ((*c).to_owned(), l)));
     }
     out
 }
@@ -205,7 +203,7 @@ pub struct SignedUp {
     pub business: Uuid,
     /// On the waitlist (show [`waitlist_line`]).
     pub waitlist: bool,
-    /// The Stripe customer was made; when false the caller retries `ensure_customer` (BIZ-001).
+    /// The Stripe customer was made; when false the Confirm press makes it (BIZ-001).
     pub customer_ready: bool,
 }
 
@@ -641,7 +639,7 @@ pub async fn resume_on_new_record(
     let Some(wait) = record_wait(conn, business).await? else {
         return Ok(false);
     };
-    resume_wait(conn, secret, wait, seen).await
+    resume_wait(conn, secret, &wait, seen).await
 }
 
 /// BIZ-026: snapshot the wait before looking up the record. The three contact
@@ -930,7 +928,8 @@ pub async fn sign_up(
 }
 
 /// BIZ-001, FEE-036, R11: the Stripe customer with no card for a committed sign-up; when the call
-/// fails, `customer_ready` is false and the caller retries `ensure_customer`.
+/// fails, `customer_ready` is false: the caller logs it and the Confirm press retries
+/// `ensure_customer` (Hermes L-3317).
 pub async fn with_customer(
     pool: &PgPool,
     (stripe, id_secret): (&impl PaymentsAdapter, &SecretString),
@@ -958,7 +957,7 @@ pub(crate) struct RecordWait {
 pub(crate) async fn resume_wait(
     conn: &mut PgConnection,
     secret: &SecretString,
-    wait: RecordWait,
+    wait: &RecordWait,
     seen: RecordSeen<'_>,
 ) -> Result<bool, BusinessesError> {
     let new = contact_keys(secret, wait.business, seen);
@@ -981,6 +980,31 @@ pub(crate) async fn resume_wait(
         wait.keys[1],
         wait.keys[2],
         wait.since as _
+    );
+    Ok(db(q.execute(conn).await)?.rows_affected() == 1)
+}
+
+/// BIZ-026, D-7683 (L-2862): puts back the wait [`resume_wait`] ended, because Verify did not send
+/// the code, so the retry or the next list resumes it again. Only while the sign-up is still as
+/// that resume left it (the step `tried`, the episode `attempt`): a press of the person's own
+/// since then wins. Returns whether it waits again.
+pub(crate) async fn wait_again(
+    conn: &mut PgConnection,
+    wait: &RecordWait,
+    (tried, attempt): (Option<Step>, i32),
+) -> Result<bool, BusinessesError> {
+    let q = sqlx::query!(
+        "UPDATE businesses.signup SET waiting_on_record_since = $2, old_text_key = $3, \
+         old_mail_key = $4, old_letter_key = $5 WHERE business_id = $1 \
+         AND waiting_on_record_since IS NULL AND NOT code_done \
+         AND identity_step IS NOT DISTINCT FROM $6 AND identity_attempt = $7",
+        wait.business,
+        wait.since as _,
+        wait.keys[0],
+        wait.keys[1],
+        wait.keys[2],
+        tried.map(Step::code),
+        attempt
     );
     Ok(db(q.execute(conn).await)?.rows_affected() == 1)
 }

@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO businesses.mailbox_check AS c (business_id, mailbox_id, change_for, replaces, requested_by, sent_at, window_at) VALUES ($1, $2, $3, $4, $5, $6, $6) ON CONFLICT (business_id, mailbox_id) DO UPDATE SET tries = CASE WHEN c.window_at > $7 AND (c.open OR c.verified_at IS NULL OR c.verified_at < c.window_at) THEN c.tries ELSE 0 END, window_at = CASE WHEN c.window_at > $7 AND (c.open OR c.verified_at IS NULL OR c.verified_at < c.window_at) THEN c.window_at ELSE $6 END, sent_at = $6, open = true, change_for = $3, replaces = $4, requested_by = $5 WHERE c.verified_at IS NULL OR c.returned_at IS NOT NULL OR $4::uuid IS NOT NULL RETURNING id AS \"id!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "businesses.mailbox_check",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "3abaf7895b0bd40a2f1ec60b1ba4c68422c13416b6ed596c3b95770f4d9dc56f"
+}

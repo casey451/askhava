@@ -26,6 +26,16 @@ struct Verify {
     fail_check: bool,
 }
 impl CodeStep for Verify {
+    /// This fake counts no send.
+    async fn admit_send(
+        &self,
+        _: &mut sqlx::PgConnection,
+        _: Option<sqlx::types::Uuid>,
+        _: jiff::Timestamp,
+    ) -> Result<bool, laftly_intake::api::ChatError> {
+        Ok(true)
+    }
+
     /// Record a send, optionally failing definitively.
     async fn send(&self, _: &SecretString, _: &str) -> Result<(), ChatError> {
         self.sends.fetch_add(1, Ordering::SeqCst);
@@ -237,6 +247,16 @@ async fn w03_live_resend_does_not_extend_lifetime(pool: PgPool) {
 /// T975: Verify fake that answers a fixed fake SID from `send_sid`.
 struct WithSid(Verify);
 impl CodeStep for WithSid {
+    /// This fake counts no send.
+    async fn admit_send(
+        &self,
+        _: &mut sqlx::PgConnection,
+        _: Option<sqlx::types::Uuid>,
+        _: jiff::Timestamp,
+    ) -> Result<bool, laftly_intake::api::ChatError> {
+        Ok(true)
+    }
+
     /// Delegates to the inner fake.
     async fn send(&self, number: &SecretString, key: &str) -> Result<(), ChatError> {
         self.0.send(number, key).await
@@ -340,6 +360,16 @@ async fn w03_t975_sid_and_generation(pool: PgPool) {
 /// runs, after the pre-Verify suppression read), then answers the right code.
 struct OptOutDuringCheck(PgPool, Verify);
 impl CodeStep for OptOutDuringCheck {
+    /// This fake counts no send.
+    async fn admit_send(
+        &self,
+        _: &mut sqlx::PgConnection,
+        _: Option<sqlx::types::Uuid>,
+        _: jiff::Timestamp,
+    ) -> Result<bool, laftly_intake::api::ChatError> {
+        Ok(true)
+    }
+
     /// As the inner fake.
     async fn send(&self, number: &SecretString, key: &str) -> Result<(), ChatError> {
         self.1.send(number, key).await

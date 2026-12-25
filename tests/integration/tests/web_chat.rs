@@ -43,6 +43,16 @@ struct FakeVerify {
 }
 
 impl CodeStep for FakeVerify {
+    /// This fake counts no send.
+    async fn admit_send(
+        &self,
+        _: &mut sqlx::PgConnection,
+        _: Option<sqlx::types::Uuid>,
+        _: jiff::Timestamp,
+    ) -> Result<bool, laftly_intake::api::ChatError> {
+        Ok(true)
+    }
+
     async fn send(&self, _number: &SecretString, _key: &str) -> Result<(), ChatError> {
         self.sends.fetch_add(1, Ordering::SeqCst);
         Ok(())
@@ -1049,4 +1059,47 @@ fn work_offer_phrases_distinguish_appointments_from_providers() {
     for words in ["Would tomorrow work for you?", "Does that work for you?"] {
         assert!(!shows_business_intent(words), "{words}");
     }
+}
+
+/// SEC-014, PRIV-001, D-1751, L-1933: two chats sending a code to one new number at once make one
+/// contact and both send. Both wait at the blind-index write after finding no contact.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l1933_two_chats_racing_for_one_new_number_both_get_a_code(pool: sqlx::PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    for k in [61, 62] {
+        start_chat(&mut db, &key(k), None, at(0))
+            .await
+            .expect("start");
+    }
+    let mut lock = pool.begin().await.expect("lock connection");
+    sqlx::query("LOCK TABLE privacy.contact_index IN SHARE MODE")
+        .execute(&mut *lock)
+        .await
+        .expect("lock");
+    let send = |k: u8| {
+        let pool = pool.clone();
+        tokio::spawn(async move {
+            let mut db = pool.acquire().await.expect("conn");
+            let (vault, fake) = (vault(), FakeVerify::default());
+            let to = number("928-555-0161");
+            send_code(&mut db, (&vault, &fake), &key(k), &to, at(1)).await
+        })
+    };
+    let both = [send(61), send(62)];
+    let waiting = "SELECT count(*) FROM pg_locks \
+                   WHERE relation = 'privacy.contact_index'::regclass AND NOT granted";
+    let barrier = async {
+        while count(&mut db, waiting).await < 2 {
+            tokio::task::yield_now().await;
+        }
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(30), barrier)
+        .await
+        .expect("both sends wait at the blind-index write");
+    lock.commit().await.expect("release");
+    for sent in both {
+        assert!(matches!(sent.await.expect("task"), Ok(true)));
+    }
+    let contacts = "SELECT count(*) FROM privacy.contact";
+    assert_eq!(count(&mut db, contacts).await, 1);
 }

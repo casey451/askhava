@@ -15,8 +15,8 @@ use laftly_core::api::{Settings, SettingsError};
 use secrecy::SecretString;
 
 use crate::api::{
-    AdapterError, AdapterMode, CallPlan, CodeChannel, IdempotencyKey, SmsAdapter, TwilioConfig,
-    VerifyAdapter, VoiceAdapter, twilio_clients,
+    AdapterError, AdapterMode, CallPlan, CodeChannel, IdempotencyKey, ResendConfig, SmsAdapter,
+    TwilioConfig, VerifyAdapter, VoiceAdapter, twilio_clients,
 };
 
 const SID: &str = "AC00000000000000000000000000000000";
@@ -153,6 +153,26 @@ fn masked_pool_is_a_fixed_list_sized_by_settings() {
     let twice = format!("{},+15005550100", pool(9));
     let dup = config("dev", &[("LAFTLY_MASKED_NUMBERS", twice.as_str())]);
     assert!(matches!(dup, Err(SettingsError::Invalid(_))));
+}
+
+/// TD-CALL-01, L-2523, L-2524: a size no list can have is a named error, not a panic, and a number
+/// whose country code starts with 0 is refused.
+#[test]
+fn a_huge_pool_size_or_a_zero_country_code_is_refused() {
+    let nine = pool(9);
+    let huge = usize::MAX.to_string();
+    let zero = pool(9).replacen('+', "+0", 1);
+    for (size, numbers) in [(huge.as_str(), &nine), ("9", &zero)] {
+        let got = config(
+            "dev",
+            &[
+                ("LAFTLY_MASKED_POOL_SIZE", size),
+                ("LAFTLY_MASKED_NUMBERS", numbers.as_str()),
+            ],
+        );
+        let refused = matches!(got, Err(SettingsError::Invalid("LAFTLY_MASKED_NUMBERS")));
+        assert!(refused, "{size}");
+    }
 }
 
 /// TD-CALL-01; CALL-017: the voice adapter has no method that buys, provisions or releases a number.
@@ -476,4 +496,75 @@ async fn closed_without_answer_is_outcome_unknown() {
         .await;
     closer.join().unwrap();
     assert_eq!(result, Err(AdapterError::OutcomeUnknown));
+}
+
+/// The Resend settings of `env` with `base` as the base URL and no mode, so the stand-in one.
+fn resend_at(env: &str, base: &str) -> Result<ResendConfig, SettingsError> {
+    let list = "twilio:ACfake,stripe:acct_fake,resend:testfake.example.com,bucket:fake";
+    let pairs = [
+        ("LAFTLY_APP_ENV", env),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@db.example.com/fake"),
+        ("LAFTLY_ALLOW_LIST_TEST", list),
+        ("LAFTLY_TWILIO_ACCOUNT_SID", "ACfake"),
+        ("LAFTLY_STRIPE_ACCOUNT_ID", "acct_fake"),
+        ("LAFTLY_RESEND_DOMAIN", "testfake.example.com"),
+        ("LAFTLY_STORAGE_BUCKET", "fake"),
+        ("LAFTLY_RESEND_API_KEY", "re_fake_key_never_real"),
+        ("LAFTLY_RESEND_BASE_URL", base),
+    ];
+    let pairs = pairs.map(|(k, v)| (k.to_owned(), v.to_owned()));
+    let settings = Settings::from_pairs(pairs.clone()).unwrap();
+    ResendConfig::from_settings(&settings, pairs)
+}
+
+/// SEC-002, SEC-032, L-2537: any valid Resend key sends real email, so outside live the stand-in
+/// mode takes no base URL off this machine, the real API in any spelling among them.
+#[test]
+fn a_stand_in_resend_never_reaches_a_host_off_this_machine() {
+    for env in ["dev", "ci", "test"] {
+        for base in [
+            "https://api.resend.com",
+            "https://API.Resend.com./",
+            "https://api%2Eresend.com",
+            "https://127.0.0.1@mail.example.com",
+            "https://localhost.resend.com",
+            "https://mail.example.com",
+        ] {
+            let got = resend_at(env, base).err();
+            let want = SettingsError::LiveKeyOutsideLive("LAFTLY_RESEND_BASE_URL");
+            assert_eq!(got, Some(want), "{env} {base}");
+        }
+        for base in [
+            "http://127.0.0.1:4010/resend",
+            "http://localhost:4010/resend",
+        ] {
+            assert_eq!(resend_at(env, base).unwrap().base_url(), base);
+        }
+    }
+}
+
+/// L-2862, SEC-018, TXT-011 (D-558, D-7683): only a request that never left, a 4xx or Twilio's
+/// rate-limit code proves nothing was sent; any other 5xx, a lost or an unreadable answer does not.
+#[test]
+fn l2862_only_a_refusal_proves_nothing_was_sent() {
+    let vendor = |status, code| AdapterError::Vendor { status, code };
+    for (error, refused, limited) in [
+        (AdapterError::NotSent, true, false),
+        (AdapterError::InvalidId, true, false),
+        (AdapterError::BadConfig, true, false),
+        (vendor(400, Some(21211)), true, false),
+        (vendor(499, None), true, false),
+        (vendor(429, None), true, true),
+        (vendor(503, Some(20429)), true, true),
+        (vendor(399, None), false, false),
+        (vendor(500, None), false, false),
+        (vendor(502, Some(20500)), false, false),
+        (vendor(504, None), false, false),
+        (AdapterError::OutcomeUnknown, false, false),
+        (AdapterError::Decode, false, false),
+        (AdapterError::ObjectExists, false, false),
+    ] {
+        assert_eq!(error.refused(), refused, "{error:?}");
+        assert_eq!(error.rate_limited(), limited, "{error:?}");
+    }
 }

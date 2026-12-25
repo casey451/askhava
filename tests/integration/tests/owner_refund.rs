@@ -15,6 +15,7 @@ use std::sync::Mutex;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
+use laftly_integration::log_capture;
 use laftly_payments::api::{
     DisputeOpened, OwnerSubmission, RefundOutcome, StripeRefund, record_dispute,
 };
@@ -96,15 +97,22 @@ fn totp_code(secret: &[u8], now: Timestamp) -> String {
 
 /// The bootstrapped owner signed in at 0 with a TOTP code; the session's jar.
 async fn signed_in(db: &mut PgConnection) -> CookieJar {
-    bootstrap_owner(db, Some(TOKEN), PASSWORD, at(0))
+    bootstrap_owner(db, (Some(TOKEN), &vault()), PASSWORD, at(0))
         .await
         .expect("bootstrap");
-    let secret: Vec<u8> = sqlx::query_scalar("SELECT totp_secret FROM portals.owner_factor")
-        .fetch_one(&mut *db)
-        .await
-        .expect("secret");
+    let (factor, owner, sealed): (sqlx::types::Uuid, sqlx::types::Uuid, Vec<u8>) =
+        sqlx::query_as("SELECT id, owner_id, totp_secret FROM portals.owner_factor")
+            .fetch_one(&mut *db)
+            .await
+            .expect("secret");
+    let secret = vault()
+        .open_owner_totp((factor, owner), &sealed)
+        .expect("opened")
+        .to_vec();
     let code = totp_code(&secret, at(0));
-    let auth = OwnerAuth::new("laftly.test", "https://laftly.test").expect("relying party");
+    let auth = OwnerAuth::new("laftly.test", "https://laftly.test")
+        .expect("relying party")
+        .with_vault(Some(std::sync::Arc::new(vault())));
     let factor = (PASSWORD, SecondFactor::Totp(&code));
     owner_sign_in(db, CookieJar::new(), factor, &auth, at(0))
         .await
@@ -333,6 +341,29 @@ async fn a_lost_audit_row_never_hides_a_refund_that_went_through(pool: PgPool) {
     );
 }
 
+/// L-3227 (SEC-006, FEE-026): when a blocked refund's audit row is lost, the log says a press was
+/// answered and never that a refund was done; nothing went to Stripe and the alert still stands.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3227_a_blocked_refund_is_never_logged_as_done(pool: PgPool) {
+    let (pick, intent) = charged(&pool, "A").await;
+    open(&pool, "du_FakeL3227", &intent).await;
+    break_refund_audit(&pool).await;
+    let stripe = FakeStripe::default();
+    let mut db = pool.acquire().await.expect("db");
+    let jar = signed_in(&mut db).await;
+    let fresh = owner(&mut db, &jar, 10).await;
+    drop(db);
+    let logs = log_capture::start_skipping("sqlx");
+    let pressed = owner_refund(&pool, (&stripe, &secret()), &fresh, pick, at(10)).await;
+    assert_eq!(pressed, Ok(RefundOutcome::Blocked));
+    let all = logs.all();
+    let said = "owner refund press answered; its audit row was not written";
+    assert_eq!(all.matches(said).count(), 1, "{all}");
+    assert!(!all.contains("refund done"), "{all}");
+    assert_eq!(audit_alerts(&pool, pick).await, 1);
+    assert!(stripe.sent.lock().expect("lock").is_empty());
+}
+
 /// The session's second factor moved to `t` seconds, as a fresh step-up would.
 async fn step_up(db: &mut PgConnection, t: i64) {
     sqlx::query("UPDATE portals.owner_session SET factor_at = $1::timestamptz")
@@ -433,4 +464,15 @@ async fn td_fee_74_the_evidence_press_is_scoped_to_its_pick(pool: PgPool) {
     let log = owner_audit_log_page(&mut db, 0).await.expect("log");
     assert!(log.contains(OWNER_EVIDENCE_ACTION) && log.contains(&format!("picks.pick {p}")));
     assert!(log.contains("<td>Owner</td>"));
+}
+
+/// Fake vault keys; they seal the owner's authenticator secret (L-0393).
+fn vault() -> laftly_privacy::api::Vault {
+    use base64::Engine as _;
+    let key = |b: u8| {
+        let text = base64::engine::general_purpose::STANDARD.encode([b; 32]);
+        secrecy::SecretString::from(format!("1:{text}"))
+    };
+    let url = secrecy::SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
+    laftly_privacy::api::Vault::new(&key(0x39), &key(0x93), &url).expect("vault")
 }

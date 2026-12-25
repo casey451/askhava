@@ -198,7 +198,7 @@ paper copy is the only recovery copy of `VAULT_KEY`.
 a rotation.
 
 The server and the worker run `check_index_keys` at start
-(`app/server/src/main.rs:55`, `app/server/src/bin/worker.rs:46`,
+(`app/server/src/main.rs:117`, `app/server/src/bin/worker.rs:48`,
 `app/server/src/startup_parts.rs:206`) and refuse to start when contacts
 hold phone digests only under a version no longer configured
 (`app/privacy/src/vault/index.rs:167`) or opt-outs are held under an
@@ -209,19 +209,28 @@ missing version back on the list; never delete rows to get past it.
 
 1. Write the new v2 keys on paper first, then add v2 to both lists,
    `VAULT_KEY` and `VAULT_INDEX_KEY`, and redeploy.
-2. Run `server rotate-keys` until every batch is 0. It prints one line per
-   batch: contacts and stated names, photos, staff phones and mailboxes,
-   opt-outs, each with rows moved and rows skipped.
-3. Run `server retire-index-version 1`.
+2. Run `server rotate-keys` until every batch is 0, with v1 still on both
+   lists. It prints one line per batch: opt-out events, contacts and stated
+   names, photos, staff phones and mailboxes, opt-outs, each with rows moved
+   and rows skipped, then the owner's authenticator secret. That last one
+   also needs `LAFTLY_MIGRATION_DATABASE_URL` set (D-7663).
+3. Run `server retire-index-version 1`. It changes nothing and says why when
+   the number is no older version it knows, or when step 2 has contacts,
+   names, staff phones, mailboxes or opt-out events left to move (an opt-out
+   event of a phone no contact holds needs nothing, D-7672). It also refuses
+   while a linked business text line, or a `LINK` reply still awaited, is
+   known only by the older key: nothing moves those yet, so keep every
+   version on `VAULT_INDEX_KEY` and ask the developer (D-7664).
 4. If it refuses because v1 opt-outs have no v2 listing (a listing whose
-   phone no contact holds, `app/messaging/src/suppression_rekey.rs:212` to
-   `:214`): stop. Keep v1 on both lists, so the opt-outs stay honoured under
+   phone no contact holds, `app/messaging/src/suppression_rekey.rs:220` to
+   `:222`): stop. Keep v1 on both lists, so the opt-outs stay honoured under
    it and the start check passes; note the count and ask the developer.
    Never delete those rows by hand.
 5. Run `server rotate-keys` once more; it removes the stale v1 phone digests
    (`app/privacy/src/vault/rotation.rs:27` to `:28`).
-6. Drop v1 from both lists only after a `rotate-keys` run in which all four
-   batches printed 0 moved and 0 skipped and none was refused. Redeploy.
+6. Drop v1 from both lists only after a `rotate-keys` run in which all six
+   lines printed 0 moved and 0 skipped and none was refused, and only if
+   step 3 was not refused either. Redeploy.
 
 ### Keeping retired keys (OPS-013)
 

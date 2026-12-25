@@ -9826,11 +9826,13 @@
     "PRIV-008",
     "PRIV-009",
     "PRIV-010",
-    "PRIV-011"
+    "PRIV-011",
+    "PRIV-032"
    ],
    "tests": [
     "TD-PRIV-03",
-    "TD-PRIV-12"
+    "TD-PRIV-12",
+    "TD-PRIV-34"
    ],
    "decisions": [
     "D-013",
@@ -11030,7 +11032,8 @@
     "T355",
     "T402",
     "T590",
-    "T867"
+    "T867",
+    "T1029"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -18660,7 +18663,7 @@
     "D-4473"
    ],
    "cites": [
-    "app/privacy/src/vault/rotation.rs:33",
+    "app/privacy/src/vault/rotation.rs:35",
     "migrations/0036_privacy_vault.sql:36"
    ],
    "budget": {
@@ -18727,7 +18730,7 @@
    ],
    "cites": [
     "app/messaging/src/optout.rs:332",
-    "app/privacy/src/vault/rotation.rs:33"
+    "app/privacy/src/vault/rotation.rs:35"
    ],
    "budget": {
     "files": 2,
@@ -30544,9 +30547,9 @@
     "D-5551"
    ],
    "cites": [
-    "app/server/src/business_signup.rs:1317",
-    "app/licensing/src/holder.rs:120",
-    "app/licensing/src/card_facts.rs:136",
+    "app/server/src/business_signup.rs:1379",
+    "app/licensing/src/holder.rs:122",
+    "app/licensing/src/card_facts.rs:183",
     "app/server/tests/business_signup_route.rs:673"
    ],
    "budget": {
@@ -30766,9 +30769,9 @@
     "D-5117"
    ],
    "cites": [
-    "app/quotes/src/card_pool.rs:227",
-    "app/quotes/src/card_pool.rs:256",
-    "app/licensing/src/service.rs:288"
+    "app/quotes/src/card_pool.rs:270",
+    "app/quotes/src/card_pool.rs:302",
+    "app/licensing/src/service.rs:316"
    ],
    "budget": {
     "files": 6,
@@ -37508,7 +37511,7 @@
    "id": "T133",
    "slug": "sandbox-resend-lob",
    "title": "Resend and Lob test mode behind the adapters",
-   "goal": "The Resend and Lob test-mode clients sit behind their adapters with signed webhooks (Svix for Resend) and the signed inbound-email route into `privacy`, and the identity chain's email and letter steps and the email fallback for failed texts pass against them (BIZ-001 to BIZ-003, BIZ-016, TXT-014, TXT-015, SEC-039, PRIV-026). The fake Resend gains the suppression-list endpoints (list, and delete for one address), routed with this task's controls in `stand_ins/server.py`'s `ROUTES` table (owned here, after T131 and before T134, which also add routes there, D-2821), and the BIZ-056 re-verification calls the adapter's suppression removal (T176's) before writing its audit row; BIZ-056 moved here from T149 because the fake endpoint must exist first and T149 runs before this task (TD-BIZ-36, D-492). The call is added to `app/businesses/src/email_verification.rs` (T196's, extended here) and tested in `tests/integration/tests/email_reverify.rs` (D-493). Nov 11 vendor-double review batch 4, F6 and the Lob note (D-2765, D-2770): (1) the fake Resend keeps a team-wide suppression list (`stand_ins/resend.py:110` has none): a send to a listed address is accepted (an ID returned) and emits `email.suppressed`, never `email.delivered`; a hard bounce lists the address; a control lists one; and a control makes a send emit `email.failed`; (2) in sandbox mode `tests/contract/test_sandbox_t133.py` records whether Resend's API offers removing one suppressed address, which BIZ-056's `DELETE /suppressions/{address}` (`app/adapters/src/email.rs:197`) assumes; if it does not, the adapter's removal returns a typed unsupported error, BIZ-056's re-verification raises one High alert asking Casey to remove the address in Resend's dashboard and writes no removal audit row it did not make, and the gap goes to `docs/for-casey-review.md`; (3) it records the unit of Lob's `Lob-Signature-Timestamp` (`app/adapters/src/signatures.rs` reads unix seconds) and, if Lob sends another unit, fixes the reader and the fake Lob together with a test that fails before the fix. T379 counts suppressed and failed emails as not reached. Plan change D-3155: its inbound-email route hands each email `privacy` has read to T151's help-request and opt-out entry point (CON-035's detector, `RevokeChannel::Email` or `EmailReply`, confirmed by email). Plan change D-4052: T584 runs first and changes `email_verification::confirm` so the sign-up settle runs inside the code's transaction; keep that. D-6594 (ChatGPT AUDIT-3, `docs/handoff/drafts/AUDIT-3/`): current anchors on main: the fake send path in `stand_ins/resend.py` and the removal adapter in `app/adapters/src/email.rs`, by name; the earlier line numbers are past the end of those files.",
+   "goal": "The Resend and Lob test-mode clients sit behind their adapters with signed webhooks (Svix for Resend) and the signed inbound-email route into `privacy`, and the identity chain's email and letter steps and the email fallback for failed texts pass against them (BIZ-001 to BIZ-003, BIZ-016, TXT-014, TXT-015, SEC-039, PRIV-026). The fake Resend gains the suppression-list endpoints (list, and delete for one address), routed with this task's controls in `stand_ins/server.py`'s `ROUTES` table (owned here, after T131 and before T134, which also add routes there, D-2821), and the BIZ-056 re-verification calls the adapter's suppression removal (T176's) before writing its audit row; BIZ-056 moved here from T149 because the fake endpoint must exist first and T149 runs before this task (TD-BIZ-36, D-492). The call is added to `app/businesses/src/email_verification.rs` (T196's, extended here) and tested in `tests/integration/tests/email_reverify.rs` (D-493). Nov 11 vendor-double review batch 4, F6 and the Lob note (D-2765, D-2770): (1) the fake Resend keeps a team-wide suppression list (`stand_ins/resend.py:110` has none): a send to a listed address is accepted (an ID returned) and emits `email.suppressed`, never `email.delivered`; a hard bounce lists the address; a control lists one; and a control makes a send emit `email.failed`; (2) in sandbox mode `tests/contract/test_sandbox_t133.py` records whether Resend's API offers removing one suppressed address, which BIZ-056's `DELETE /suppressions/{address}` (`app/adapters/src/email.rs:197`) assumes; if it does not, the adapter's removal returns a typed unsupported error, BIZ-056's re-verification raises one High alert asking Casey to remove the address in Resend's dashboard and writes no removal audit row it did not make, and the gap goes to `docs/for-casey-review.md`; (3) it records the unit of Lob's `Lob-Signature-Timestamp` (`app/adapters/src/signatures.rs` reads unix seconds) and, if Lob sends another unit, fixes the reader and the fake Lob together with a test that fails before the fix. T379 counts suppressed and failed emails as not reached. Plan change D-3155: its inbound-email route hands each email `privacy` has read to T151's help-request and opt-out entry point (CON-035's detector, `RevokeChannel::Email` or `EmailReply`, confirmed by email). Plan change D-4052: T584 runs first and changes `email_verification::confirm` so the sign-up settle runs inside the code's transaction; keep that. D-6594 (ChatGPT AUDIT-3, `docs/handoff/drafts/AUDIT-3/`): current anchors on main: the fake send path in `stand_ins/resend.py` and the removal adapter in `app/adapters/src/email.rs`, by name; the earlier line numbers are past the end of those files. Plan change D-7668: for Resend, \"test mode\" and \"sandbox mode\" here mean T1030's `test_allow_list` mode, the only way the test project reaches real Resend. The app gets no other path to the real API; build on T1030's client and recipient check, and send only to addresses on `LAFTLY_RESEND_TEST_RECIPIENTS`: Resend's documented test addresses for a delivery, a bounce, a complaint and a suppression, and Casey's own where a person must read the email. From a build session, `tests/contract/test_sandbox_t133.py` may call Resend directly, but only to Resend's documented test addresses, fixed in the file and checked before each request. It reads no key from the environment (the key is a network secret, `docs/account-checklist.md`). Any send to one of Casey's own addresses goes only from the test site through T1030's client. The app's HTTP client is built with `.no_proxy()` (`app/adapters/src/base.rs`), while the proxy is what adds a network secret: confirm whether the Rust client works from a session before relying on it; if not, use the Python test and never loosen the client. On the suppression question in (2), a permission refusal is recorded as \"not tested\", never as \"not offered\". Confirm in Resend's documentation what a sending-only key may call, and whether the test site's own key needs more for BIZ-056's removal and T392's read of its records; if so, correct the key's line in `docs/account-checklist.md`. Before the first real run from the test site this task has one hands-on stop (BUILD_BRIEF.md:548): one `owner` issue, written by the runner, asking Casey for exactly steps 3 and 4 of the Resend steps in `docs/account-checklist.md` (the recipients, then the mode), sent only once T1030 is done and on `main`, which the test project deploys by itself; the test site sends nothing real until he says it is done. A refused `remove_suppression` means \"not removed\": BIZ-056's re-verification writes no removal audit row for it. Committed files and records name an address by its role, never the address.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -37520,7 +37523,8 @@
     "T751",
     "T542",
     "T812",
-    "T928"
+    "T928",
+    "T1030"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -37539,7 +37543,8 @@
     "app/businesses/src/email_verification.rs",
     "tests/integration/tests/email_reverify.rs",
     "app/adapters/src/signatures.rs",
-    "stand_ins/server.py"
+    "stand_ins/server.py",
+    "docs/account-checklist.md"
    ],
    "reads": [
     "docs/architecture.md",
@@ -37588,15 +37593,16 @@
     "D-3155",
     "D-4052",
     "D-5314",
-    "D-6594"
+    "D-6594",
+    "D-7668"
    ],
    "cites": [
     "BUILD_BRIEF.md:191"
    ],
    "budget": {
-    "files": 10,
+    "files": 11,
     "lines": 400,
-    "context_pct": 24
+    "context_pct": 28
    },
    "checks": [
     "Ci",
@@ -37695,7 +37701,7 @@
    "id": "T135",
    "slug": "deploy-test-project",
    "title": "Railway test project: release step, web and worker, /healthz green",
-   "goal": "Phase 2 step 3: the test project (set up by Casey at the checkpoint) deploys main with a separate `migrate` service that alone holds the migration URL and bootstrap token and deploys first (SEC-052); no `railway.toml` or `railway.json` is committed, since Railway stops reading them on 2026-12-01, and `docs/deploy.md` holds the settings table Casey enters in the dashboard, including the On Failure restart policy and the client-address header measured on the test project (OPS-050, D-492); Claude holds no hosting key, so any step that needs one becomes a hands-on stop (BUILD_BRIEF.md:548). The client-address header is proved, not assumed (fourth external audit F2, D-2208; D-709's \"verify with host\"; SEC-040): a probe run from outside against the test project sends one more than the per-IP limit of wrong passwords to T303's owner sign-in `POST`, each with a different forged `x-real-ip` and `CF-Connecting-IP`, and passes only when the last is refused (the edge overwrote the header); its result and the header name go in `docs/deploy.md`, and a probe that shows a forged address reaching the app is a hands-on stop before Gate C. In live and sandbox `ClientIpPolicy::from_pairs` (`app/core/src/rate_limit.rs`) refuses to start unless `LAFTLY_CLIENT_IP_HEADER` is set explicitly (the `x-real-ip` default stays for dev and ci only), so a deploy carries the header the probe proved; tested in `tests/integration/tests/client_ip_header.rs` (TD-SEC-57). Plan change D-4293: `docs/deploy.md`'s settings table also lists `LAFTLY_BACKUP_DATABASE_URL` (T109; on `worker` only, a URL for the `laftly_backup` role, which `scripts/bootstrap_roles.sql` gives a login when run with `LAFTLY_BACKUP_PASSWORD`) and `LAFTLY_RESTORE_ADMIN_URL` (T648; on `worker` only, the admin URL of a separate throwaway PostgreSQL 16 service on the private network that only the monthly test restore uses, never the app database).",
+   "goal": "Phase 2 step 3: the test project (set up by Casey at the checkpoint) deploys main with a separate `migrate` service that alone holds the migration URL and bootstrap token and deploys first (SEC-052); no `railway.toml` or `railway.json` is committed, since Railway stops reading them on 2026-12-01, and `docs/deploy.md` holds the settings table Casey enters in the dashboard, including the On Failure restart policy and the client-address header measured on the test project (OPS-050, D-492); Claude holds no hosting key, so any step that needs one becomes a hands-on stop (BUILD_BRIEF.md:548). The client-address header is proved, not assumed (fourth external audit F2, D-2208; D-709's \"verify with host\"; SEC-040): a probe run from outside against the test project sends one more than the per-IP limit of wrong passwords to T303's owner sign-in `POST`, each with a different forged `x-real-ip` and `CF-Connecting-IP`, and passes only when the last is refused (the edge overwrote the header); its result and the header name go in `docs/deploy.md`, and a probe that shows a forged address reaching the app is a hands-on stop before Gate C. In live and sandbox `ClientIpPolicy::from_pairs` (`app/core/src/rate_limit.rs`) refuses to start unless `LAFTLY_CLIENT_IP_HEADER` is set explicitly (the `x-real-ip` default stays for dev and ci only), so a deploy carries the header the probe proved; tested in `tests/integration/tests/client_ip_header.rs` (TD-SEC-57). Plan change D-4293: `docs/deploy.md`'s settings table also lists `LAFTLY_BACKUP_DATABASE_URL` (T109; on `worker` only, a URL for the `laftly_backup` role, which `scripts/bootstrap_roles.sql` gives a login when run with `LAFTLY_BACKUP_PASSWORD`) and `LAFTLY_RESTORE_ADMIN_URL` (T648; on `worker` only, the admin URL of a separate throwaway PostgreSQL 16 service on the private network that only the monthly test restore uses, never the app database). Plan change D-7668: no email stand-in runs on Railway, so without the `test_allow_list` mode the test site starts but every email fails, waits and after 23 hours is dropped with one High alert each. `docs/deploy.md`'s settings table lists `LAFTLY_RESEND_DOMAIN`, `LAFTLY_RESEND_TEST_RECIPIENTS` and `LAFTLY_ADAPTER_MODE_RESEND` on `web` and `worker`, says what happens without them, and the deploy counts as green only once Casey has confirmed the last two are set (T133's issue); alerts left from an earlier start without them are listed in `docs/deploy.md` as expected, not hidden.",
    "type": "build",
    "phase": 2,
    "stage": "6",
@@ -37745,7 +37751,8 @@
     "D-1143",
     "D-2208",
     "D-709",
-    "D-4293"
+    "D-4293",
+    "D-7668"
    ],
    "cites": [
     "BUILD_BRIEF.md:192"
@@ -37767,7 +37774,7 @@
    "id": "T136",
    "slug": "e2e-test-site",
    "title": "Run J1 to J4 on the Railway test site and record the results",
-   "goal": "J1 to J4 run against the Railway test site with every vendor in its sandbox and fake data only, and each journey's result, with any failure filed as an item in `docs/for-casey-review.md`, is recorded in `docs/phase2/e2e-test-site.md`. J4's outage steps stay on the stand-ins; J1 to J3 run on the test site; the task records results and files gaps in `docs/for-casey-review.md`, it fixes nothing itself (D-491). (D-493) D-4349: the journeys' day-3 step needs T663 and T664 (a job reaches Connected only through them), so this task runs after both. Plan change D-4360: J1 runs the real intake conversation once T676 has replaced its psql seed, so this task runs after T676.",
+   "goal": "J1 to J4 run against the Railway test site with every vendor in its sandbox and fake data only, and each journey's result, with any failure filed as an item in `docs/for-casey-review.md`, is recorded in `docs/phase2/e2e-test-site.md`. J4's outage steps stay on the stand-ins; J1 to J3 run on the test site; the task records results and files gaps in `docs/for-casey-review.md`, it fixes nothing itself (D-491). (D-493) D-4349: the journeys' day-3 step needs T663 and T664 (a job reaches Connected only through them), so this task runs after both. Plan change D-4360: J1 runs the real intake conversation once T676 has replaced its psql seed, so this task runs after T676. Plan change D-7668: the test site sends email in T1030's `test_allow_list` mode, so every homeowner, business and owner email address the journeys type in is on `LAFTLY_RESEND_TEST_RECIPIENTS` before the run (Casey's own addresses and Resend's documented test addresses); before J1 starts, confirm that the mode and the list are in force (Casey's answer to T133's issue, and one test email to a listed address that arrives), and stop if they are not; the record names each by its role, never the address, and a refused recipient is a failure to file, never a reason to widen the list from here.",
    "type": "docs",
    "phase": 2,
    "stage": "6",
@@ -37806,7 +37813,8 @@
     "D-4349",
     "D-4360",
     "D-4762",
-    "D-6762"
+    "D-6762",
+    "D-7668"
    ],
    "cites": [
     "BUILD_BRIEF.md:193"
@@ -41836,7 +41844,7 @@
    "id": "T237",
    "slug": "wargames-round-1",
    "title": "War games round 1: the first chaotic run, findings fixed",
-   "goal": "War games round 1 (D-1154): run the whole cast of `wargames/personas.py` and every chaos injector against the Railway test site and the local lane, as chaotically as the business could ever be run: overlapping jobs, pranks and AI-credit drains in the middle of real ones, businesses gaming quotes while homeowners vanish, opt out and come back, and money flowing through Stripe test mode (T235's jobs mixed in). The session plays personas live beyond the library and adds each new one. Every anomaly becomes one row of the findings table in `docs/phase2/war-games.md` (WG-###, round, persona, scenario, request, job and message IDs, the requirement ID it breaks, severity, status). Each Critical, High or Medium finding is fixed in this task with a regression test, in the owned folders, that fails without the fix, and its scenario re-run green; a Low finding is fixed or listed; a finding whose fix would change a requirement, a test-design entry or a locked file is not fixed here: it goes to the top of `docs/for-casey-review.md` as a plan-change item with its WG number; fixes beyond the 800-line budget are carried, listed as open, to the next round. Fake data only (BUILD_BRIEF.md:66, PRIV-019): every persona's name, phone (555-0100 to 555-0199), email (example.com) and street comes from the fixture generator, and no real number, key or person is ever used;  An existing test is never changed or weakened to pass; a wrong test changes only through a logged spec change (BUILD_BRIEF.md:69), which this task cannot make. On the test site the AI-008 switch is on during the money run and the rounds, so real Claude calls are made on fake data from the test project's Console key (T137's), and the campaign's AI spend is capped at $40 in all (a test-project daily AI-call cap, AI-021, of 600 calls, and the Console spend limit Casey set at the account checkpoint, whichever is lower); outbound texts use Twilio's test credentials and magic numbers only, so no real phone receives anything (BUILD_BRIEF.md:190). Each round records, per case of the pentest matrix (`docs/reviews/war-games-inputs/2026-11-09-pentest-matrix.md`), the run and its outcome or the stated skip (D-2350). Plan change D-4292: this task now depends on T643 and T644, which own Playwright specs and the door matrix under this task's paths, so the war games start with every spec posting a browser's own headers. Plan change D-4360: also after T678. Plan change D-6053 (CR-T871 follow-ups, verified by Opus on `main` e3b0b93e), in `tests/integration/tests/link_code_email.rs` (owned here through `tests/integration/tests/`): (a) on the link path (`check_link_code`, `app/portals/src/confirm_pay.rs:712`) a reused code and a code past Verify's check cap answer `Ended`, mirroring the SMS path (`tests/integration/tests/confirm_terms.rs:307` to `:308`, `confirm_press_code.rs:698`); (b) a Verify 5xx or network failure on the link path maps to `CodeCheck::Unchecked` (`confirm_pay.rs:571`) and confirms nothing, as `confirm_terms.rs:444` (`sec_027_a_network_failure_is_not_an_ended_code`) already shows for `check_confirm_code`; (c) the try limit's per-IP and per-business buckets (`admit_code_try`, `app/portals/src/limits.rs:96`; `:30`, `:32`) tested apart: one IP across two businesses is refused at the IP's 21st try, one business across two IPs at the business's 21st. Fake data only; no application code changes for these. D-6760: a harness finding's regression test goes in a new `tests/wargames/test_round<N>.py`; existing files there are never edited (BUILD_BRIEF.md:69). A fix that changes customer-facing wording goes to `docs/for-casey-review.md` with its WG number; behaviour fixes in `app/` are made here. AI calls per abusive conversation: local-lane counts from `ai.call_stat` grouped by `subject_id`; test-site totals from an abuser-only window (the owner pages show totals only).",
+   "goal": "War games round 1 (D-1154): run the whole cast of `wargames/personas.py` and every chaos injector against the Railway test site and the local lane, as chaotically as the business could ever be run: overlapping jobs, pranks and AI-credit drains in the middle of real ones, businesses gaming quotes while homeowners vanish, opt out and come back, and money flowing through Stripe test mode (T235's jobs mixed in). The session plays personas live beyond the library and adds each new one. Every anomaly becomes one row of the findings table in `docs/phase2/war-games.md` (WG-###, round, persona, scenario, request, job and message IDs, the requirement ID it breaks, severity, status). Each Critical, High or Medium finding is fixed in this task with a regression test, in the owned folders, that fails without the fix, and its scenario re-run green; a Low finding is fixed or listed; a finding whose fix would change a requirement, a test-design entry or a locked file is not fixed here: it goes to the top of `docs/for-casey-review.md` as a plan-change item with its WG number; fixes beyond the 800-line budget are carried, listed as open, to the next round. Fake data only (BUILD_BRIEF.md:66, PRIV-019): every persona's name, phone (555-0100 to 555-0199), email (example.com) and street comes from the fixture generator, and no real number, key or person is ever used;  An existing test is never changed or weakened to pass; a wrong test changes only through a logged spec change (BUILD_BRIEF.md:69), which this task cannot make. On the test site the AI-008 switch is on during the money run and the rounds, so real Claude calls are made on fake data from the test project's Console key (T137's), and the campaign's AI spend is capped at $40 in all (a test-project daily AI-call cap, AI-021, of 600 calls, and the Console spend limit Casey set at the account checkpoint, whichever is lower); outbound texts use Twilio's test credentials and magic numbers only, so no real phone receives anything (BUILD_BRIEF.md:190). Each round records, per case of the pentest matrix (`docs/reviews/war-games-inputs/2026-11-09-pentest-matrix.md`), the run and its outcome or the stated skip (D-2350). Plan change D-4292: this task now depends on T643 and T644, which own Playwright specs and the door matrix under this task's paths, so the war games start with every spec posting a browser's own headers. Plan change D-4360: also after T678. Plan change D-6053 (CR-T871 follow-ups, verified by Opus on `main` e3b0b93e), in `tests/integration/tests/link_code_email.rs` (owned here through `tests/integration/tests/`): (a) on the link path (`check_link_code`, `app/portals/src/confirm_pay.rs:712`) a reused code and a code past Verify's check cap answer `Ended`, mirroring the SMS path (`tests/integration/tests/confirm_terms.rs:307` to `:308`, `confirm_press_code.rs:698`); (b) a Verify 5xx or network failure on the link path maps to `CodeCheck::Unchecked` (`confirm_pay.rs:571`) and confirms nothing, as `confirm_terms.rs:444` (`sec_027_a_network_failure_is_not_an_ended_code`) already shows for `check_confirm_code`; (c) the try limit's per-IP and per-business buckets (`admit_code_try`, `app/portals/src/limits.rs:96`; `:30`, `:32`) tested apart: one IP across two businesses is refused at the IP's 21st try, one business across two IPs at the business's 21st. Fake data only; no application code changes for these. D-6760: a harness finding's regression test goes in a new `tests/wargames/test_round<N>.py`; existing files there are never edited (BUILD_BRIEF.md:69). A fix that changes customer-facing wording goes to `docs/for-casey-review.md` with its WG number; behaviour fixes in `app/` are made here. AI calls per abusive conversation: local-lane counts from `ai.call_stat` grouped by `subject_id`; test-site totals from an abuser-only window (the owner pages show totals only). Plan change D-7668: personas keep their example.com addresses, so every flow that needs an email to arrive runs in the local lane on the stand-in; on the test site the app refuses to email an address off its test list, and that refusal is expected and not a finding.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -42018,7 +42026,8 @@
     "D-6754",
     "D-6759",
     "D-6779",
-    "D-6789"
+    "D-6789",
+    "D-7668"
    ],
    "cites": [
     "BUILD_BRIEF.md:196",
@@ -42042,7 +42051,7 @@
    "id": "T238",
    "slug": "wargames-round-2",
    "title": "War games round 2: the findings of round 1 fixed and the whole cast run again",
-   "goal": "War games round 2 (D-1154): run the whole cast of `wargames/personas.py` and every chaos injector against the Railway test site and the local lane, as chaotically as the business could ever be run: overlapping jobs, pranks and AI-credit drains in the middle of real ones, businesses gaming quotes while homeowners vanish, opt out and come back, and money flowing through Stripe test mode (T235's jobs mixed in). The session plays personas live beyond the library and adds each new one. Every anomaly becomes one row of the findings table in `docs/phase2/war-games.md` (WG-###, round, persona, scenario, request, job and message IDs, the requirement ID it breaks, severity, status). Each Critical, High or Medium finding is fixed in this task with a regression test, in the owned folders, that fails without the fix, and its scenario re-run green; a Low finding is fixed or listed; a finding whose fix would change a requirement, a test-design entry or a locked file is not fixed here: it goes to the top of `docs/for-casey-review.md` as a plan-change item with its WG number; fixes beyond the 800-line budget are carried, listed as open, to the next round. Fake data only (BUILD_BRIEF.md:66, PRIV-019): every persona's name, phone (555-0100 to 555-0199), email (example.com) and street comes from the fixture generator, and no real number, key or person is ever used; Round 1's open findings are fixed first, then the run starts from scratch, with each persona's script varied from round 1 (new timings, languages and orders). An existing test is never changed or weakened to pass; a wrong test changes only through a logged spec change (BUILD_BRIEF.md:69), which this task cannot make. On the test site the AI-008 switch is on during the money run and the rounds, so real Claude calls are made on fake data from the test project's Console key (T137's), and the campaign's AI spend is capped at $40 in all (a test-project daily AI-call cap, AI-021, of 600 calls, and the Console spend limit Casey set at the account checkpoint, whichever is lower); outbound texts use Twilio's test credentials and magic numbers only, so no real phone receives anything (BUILD_BRIEF.md:190). Each round records, per case of the pentest matrix (`docs/reviews/war-games-inputs/2026-11-09-pentest-matrix.md`), the run and its outcome or the stated skip (D-2350). D-6760: a harness finding's regression test goes in a new `tests/wargames/test_round<N>.py`; existing files there are never edited (BUILD_BRIEF.md:69). A fix that changes customer-facing wording goes to `docs/for-casey-review.md` with its WG number; behaviour fixes in `app/` are made here. AI calls per abusive conversation: local-lane counts from `ai.call_stat` grouped by `subject_id`; test-site totals from an abuser-only window (the owner pages show totals only).",
+   "goal": "War games round 2 (D-1154): run the whole cast of `wargames/personas.py` and every chaos injector against the Railway test site and the local lane, as chaotically as the business could ever be run: overlapping jobs, pranks and AI-credit drains in the middle of real ones, businesses gaming quotes while homeowners vanish, opt out and come back, and money flowing through Stripe test mode (T235's jobs mixed in). The session plays personas live beyond the library and adds each new one. Every anomaly becomes one row of the findings table in `docs/phase2/war-games.md` (WG-###, round, persona, scenario, request, job and message IDs, the requirement ID it breaks, severity, status). Each Critical, High or Medium finding is fixed in this task with a regression test, in the owned folders, that fails without the fix, and its scenario re-run green; a Low finding is fixed or listed; a finding whose fix would change a requirement, a test-design entry or a locked file is not fixed here: it goes to the top of `docs/for-casey-review.md` as a plan-change item with its WG number; fixes beyond the 800-line budget are carried, listed as open, to the next round. Fake data only (BUILD_BRIEF.md:66, PRIV-019): every persona's name, phone (555-0100 to 555-0199), email (example.com) and street comes from the fixture generator, and no real number, key or person is ever used; Round 1's open findings are fixed first, then the run starts from scratch, with each persona's script varied from round 1 (new timings, languages and orders). An existing test is never changed or weakened to pass; a wrong test changes only through a logged spec change (BUILD_BRIEF.md:69), which this task cannot make. On the test site the AI-008 switch is on during the money run and the rounds, so real Claude calls are made on fake data from the test project's Console key (T137's), and the campaign's AI spend is capped at $40 in all (a test-project daily AI-call cap, AI-021, of 600 calls, and the Console spend limit Casey set at the account checkpoint, whichever is lower); outbound texts use Twilio's test credentials and magic numbers only, so no real phone receives anything (BUILD_BRIEF.md:190). Each round records, per case of the pentest matrix (`docs/reviews/war-games-inputs/2026-11-09-pentest-matrix.md`), the run and its outcome or the stated skip (D-2350). D-6760: a harness finding's regression test goes in a new `tests/wargames/test_round<N>.py`; existing files there are never edited (BUILD_BRIEF.md:69). A fix that changes customer-facing wording goes to `docs/for-casey-review.md` with its WG number; behaviour fixes in `app/` are made here. AI calls per abusive conversation: local-lane counts from `ai.call_stat` grouped by `subject_id`; test-site totals from an abuser-only window (the owner pages show totals only). Plan change D-7668: personas keep their example.com addresses, so every flow that needs an email to arrive runs in the local lane on the stand-in; on the test site the app refuses to email an address off its test list, and that refusal is expected and not a finding.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -42153,7 +42162,8 @@
     "D-2350",
     "D-6342",
     "D-6390",
-    "D-6760"
+    "D-6760",
+    "D-7668"
    ],
    "cites": [
     "BUILD_BRIEF.md:196",
@@ -42177,7 +42187,7 @@
    "id": "T239",
    "slug": "wargames-final-round",
    "title": "War games final round and report: a full run that finds nothing new",
-   "goal": "War games round 3 (D-1154): run the whole cast of `wargames/personas.py` and every chaos injector against the Railway test site and the local lane, as chaotically as the business could ever be run: overlapping jobs, pranks and AI-credit drains in the middle of real ones, businesses gaming quotes while homeowners vanish, opt out and come back, and money flowing through Stripe test mode (T235's jobs mixed in). The session plays personas live beyond the library and adds each new one. Every anomaly becomes one row of the findings table in `docs/phase2/war-games.md` (WG-###, round, persona, scenario, request, job and message IDs, the requirement ID it breaks, severity, status). Each Critical, High or Medium finding is fixed in this task with a regression test, in the owned folders, that fails without the fix, and its scenario re-run green; a Low finding is fixed or listed; a finding whose fix would change a requirement, a test-design entry or a locked file is not fixed here: it goes to the top of `docs/for-casey-review.md` as a plan-change item with its WG number; fixes beyond the 800-line budget are carried, listed as open, to the next round. Fake data only (BUILD_BRIEF.md:66, PRIV-019): every persona's name, phone (555-0100 to 555-0199), email (example.com) and street comes from the fixture generator, and no real number, key or person is ever used; This is the clean run: if it finds anything new, the finding is fixed as above, the round is recorded as not clean, and the report and the top of `docs/for-casey-review.md` say a further round is needed, which only a plan change can add (D-1154). The task then completes `docs/phase2/war-games.md` as the report: the cast, the runs, every finding with its fix (commit) or open status, the money reconciliation, the credit-drain defense as proven (each drain persona's AI calls stayed within AI-021 and AI-028, measured), and the final run. An existing test is never changed or weakened to pass; a wrong test changes only through a logged spec change (BUILD_BRIEF.md:69), which this task cannot make. On the test site the AI-008 switch is on during the money run and the rounds, so real Claude calls are made on fake data from the test project's Console key (T137's), and the campaign's AI spend is capped at $40 in all (a test-project daily AI-call cap, AI-021, of 600 calls, and the Console spend limit Casey set at the account checkpoint, whichever is lower); outbound texts use Twilio's test credentials and magic numbers only, so no real phone receives anything (BUILD_BRIEF.md:190). Each round records, per case of the pentest matrix (`docs/reviews/war-games-inputs/2026-11-09-pentest-matrix.md`), the run and its outcome or the stated skip (D-2350). D-6760: a harness finding's regression test goes in a new `tests/wargames/test_round<N>.py`; existing files there are never edited (BUILD_BRIEF.md:69). A fix that changes customer-facing wording goes to `docs/for-casey-review.md` with its WG number; behaviour fixes in `app/` are made here. AI calls per abusive conversation: local-lane counts from `ai.call_stat` grouped by `subject_id`; test-site totals from an abuser-only window (the owner pages show totals only).",
+   "goal": "War games round 3 (D-1154): run the whole cast of `wargames/personas.py` and every chaos injector against the Railway test site and the local lane, as chaotically as the business could ever be run: overlapping jobs, pranks and AI-credit drains in the middle of real ones, businesses gaming quotes while homeowners vanish, opt out and come back, and money flowing through Stripe test mode (T235's jobs mixed in). The session plays personas live beyond the library and adds each new one. Every anomaly becomes one row of the findings table in `docs/phase2/war-games.md` (WG-###, round, persona, scenario, request, job and message IDs, the requirement ID it breaks, severity, status). Each Critical, High or Medium finding is fixed in this task with a regression test, in the owned folders, that fails without the fix, and its scenario re-run green; a Low finding is fixed or listed; a finding whose fix would change a requirement, a test-design entry or a locked file is not fixed here: it goes to the top of `docs/for-casey-review.md` as a plan-change item with its WG number; fixes beyond the 800-line budget are carried, listed as open, to the next round. Fake data only (BUILD_BRIEF.md:66, PRIV-019): every persona's name, phone (555-0100 to 555-0199), email (example.com) and street comes from the fixture generator, and no real number, key or person is ever used; This is the clean run: if it finds anything new, the finding is fixed as above, the round is recorded as not clean, and the report and the top of `docs/for-casey-review.md` say a further round is needed, which only a plan change can add (D-1154). The task then completes `docs/phase2/war-games.md` as the report: the cast, the runs, every finding with its fix (commit) or open status, the money reconciliation, the credit-drain defense as proven (each drain persona's AI calls stayed within AI-021 and AI-028, measured), and the final run. An existing test is never changed or weakened to pass; a wrong test changes only through a logged spec change (BUILD_BRIEF.md:69), which this task cannot make. On the test site the AI-008 switch is on during the money run and the rounds, so real Claude calls are made on fake data from the test project's Console key (T137's), and the campaign's AI spend is capped at $40 in all (a test-project daily AI-call cap, AI-021, of 600 calls, and the Console spend limit Casey set at the account checkpoint, whichever is lower); outbound texts use Twilio's test credentials and magic numbers only, so no real phone receives anything (BUILD_BRIEF.md:190). Each round records, per case of the pentest matrix (`docs/reviews/war-games-inputs/2026-11-09-pentest-matrix.md`), the run and its outcome or the stated skip (D-2350). D-6760: a harness finding's regression test goes in a new `tests/wargames/test_round<N>.py`; existing files there are never edited (BUILD_BRIEF.md:69). A fix that changes customer-facing wording goes to `docs/for-casey-review.md` with its WG number; behaviour fixes in `app/` are made here. AI calls per abusive conversation: local-lane counts from `ai.call_stat` grouped by `subject_id`; test-site totals from an abuser-only window (the owner pages show totals only). Plan change D-7668: personas keep their example.com addresses, so every flow that needs an email to arrive runs in the local lane on the stand-in; on the test site the app refuses to email an address off its test list, and that refusal is expected and not a finding.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -42288,7 +42298,8 @@
     "D-2350",
     "D-6342",
     "D-6390",
-    "D-6760"
+    "D-6760",
+    "D-7668"
    ],
    "cites": [
     "BUILD_BRIEF.md:196",
@@ -45492,7 +45503,7 @@
    "id": "T392",
    "slug": "vendor-leak-check",
    "title": "Vendor-side leak check on the test site: fake markers through J1, then every vendor's records searched",
-   "goal": "Proposal N-02 (D-2740, D-3080; `docs/compliance/reconciliation.md` TECH-12, TECH-07, TECH-13 and F-04): the code's privacy rules are proved in `Ci` (T217's `sentinel_db_logs.rs`, T120's local sentinel), but no test looks at what the vendors keep. On the Railway test project, after T136's journeys and T137's real AI run, with every vendor in its sandbox and fake data only (PRIV-019), `tests/sandbox_sentinel/sentinel_trace.py` (standard library only) makes one set of unique fake markers (a fixture name, a 555-01xx phone, an example.com email, a street number and a marker written into a test photo's metadata), runs J1 once with them, then reads each sink through its sandbox API or export and records every marker as present-and-protected, absent or deleted: the app's logs (web, worker, migrate), Sentry events (PRIV-017), Twilio message records after the T276 body-redaction job, Resend's logs, the photo bucket (only sealed objects, PRIV-023), the off-database audit stream, and the AI request inputs as the adapter sent them (only scrubbed text, AI-004); a sink the sandbox gives no way to read is recorded as \"not observable\" with the reason, never as absent. The allowed places are a table in the script (the vault's ciphertext, a Twilio body before its redaction ran, and so on), each with its requirement. Any marker found outside its allowed place is a High finding: it goes at the top of `docs/for-casey-review.md`, is filed for a plan change and is not fixed here (as T136, D-491), and it blocks Gate C (T145, D-3080) until a later run of this script is clean: the plan change filed for a finding also adds the task that re-runs this script after the fix, and only that run's \"Verdict: clean\" in `docs/phase2/sentinel-trace.md` unblocks Gate C. `docs/phase2/sentinel-trace.md` records the run (commit, date, each sink's query and result, by marker kind and never the value) and ends with one line, \"Verdict: clean\" or \"Verdict: blocked\" with the finding count. The live run needs the test project's sandbox credentials, which Claude never holds, so a step that needs one is a hands-on stop (BUILD_BRIEF.md:548); it never runs in `Ci` and never touches the live project or a live key (BUILD_BRIEF.md:68). `tests/sandbox_sentinel/test_sentinel_trace.py` (TD-PRIV-26) runs in `Ci` offline over fake sink exports.",
+   "goal": "Proposal N-02 (D-2740, D-3080; `docs/compliance/reconciliation.md` TECH-12, TECH-07, TECH-13 and F-04): the code's privacy rules are proved in `Ci` (T217's `sentinel_db_logs.rs`, T120's local sentinel), but no test looks at what the vendors keep. On the Railway test project, after T136's journeys and T137's real AI run, with every vendor in its sandbox and fake data only (PRIV-019), `tests/sandbox_sentinel/sentinel_trace.py` (standard library only) makes one set of unique fake markers (a fixture name, a 555-01xx phone, an email address the script takes from `LAFTLY_RESEND_TEST_RECIPIENTS` and never makes up, best Resend's delivery test address with a label listed for this check alone (D-7668), a street number and a marker written into a test photo's metadata), runs J1 once with them, then reads each sink through its sandbox API or export and records every marker as present-and-protected, absent or deleted: the app's logs (web, worker, migrate), Sentry events (PRIV-017), Twilio message records after the T276 body-redaction job, Resend's logs, the photo bucket (only sealed objects, PRIV-023), the off-database audit stream, and the AI request inputs as the adapter sent them (only scrubbed text, AI-004); a sink the sandbox gives no way to read is recorded as \"not observable\" with the reason, never as absent. The allowed places are a table in the script (the vault's ciphertext, a Twilio body before its redaction ran, and so on), each with its requirement. The run uses T1030's `test_allow_list` mode and listed addresses only (D-7668), and the script also checks that every recipient in Resend's records for the run (to, cc and bcc) is on that list, which it reads from the environment and never prints; it counts only records from after the run began, so a label used in an earlier run is no false leak; it reports a count, and records that cannot be read are \"not observable\", never a pass. Any marker found outside its allowed place, or any send to another recipient, is a High finding: it goes at the top of `docs/for-casey-review.md`, is filed for a plan change and is not fixed here (as T136, D-491), and it blocks Gate C (T145, D-3080) until a later run of this script is clean: the plan change filed for a finding also adds the task that re-runs this script after the fix, and only that run's \"Verdict: clean\" in `docs/phase2/sentinel-trace.md` unblocks Gate C. `docs/phase2/sentinel-trace.md` records the run (commit, date, each sink's query and result, by marker kind and never the value) and ends with one line, \"Verdict: clean\" or \"Verdict: blocked\" with the finding count. The live run needs the test project's sandbox credentials, which Claude never holds, so a step that needs one is a hands-on stop (BUILD_BRIEF.md:548); it never runs in `Ci` and never touches the live project or a live key (BUILD_BRIEF.md:68). `tests/sandbox_sentinel/test_sentinel_trace.py` (TD-PRIV-26) runs in `Ci` offline over fake sink exports.",
    "type": "build",
    "phase": 2,
    "stage": "6",
@@ -45534,7 +45545,8 @@
    "decisions": [
     "D-2740",
     "D-491",
-    "D-3080"
+    "D-3080",
+    "D-7668"
    ],
    "cites": [],
    "budget": {
@@ -45549,7 +45561,7 @@
    ],
    "branch": "claude/task/T392-vendor-leak-check",
    "prompt": "kit/prompts/T392.md",
-   "acceptance": "TD-PRIV-26 passes in `Ci`; `docs/phase2/sentinel-trace.md` records one live run on the Railway test project with every listed sink read or marked not observable, and ends with its verdict line; any High finding is at the top of `docs/for-casey-review.md`."
+   "acceptance": "TD-PRIV-26 passes in `Ci`, with a case where a fake Resend export holding one recipient off the list (in to, cc or bcc) fails the run without printing the address, and one where all are listed passes (D-7668); `docs/phase2/sentinel-trace.md` records one live run on the Railway test project with every listed sink read or marked not observable, and that no email went to a recipient off the list, and ends with its verdict line; any High finding is at the top of `docs/for-casey-review.md`."
   },
   {
    "id": "T394",
@@ -48450,8 +48462,8 @@
     "D-2440"
    ],
    "cites": [
-    "app/portals/src/security.rs:334",
-    "app/portals/src/security.rs:80",
+    "app/portals/src/security.rs:415",
+    "app/portals/src/security.rs:87",
     "app/server/tests/door_matrix.rs:446"
    ],
    "budget": {
@@ -48618,8 +48630,8 @@
     "D-4726"
    ],
    "cites": [
-    "app/intake/src/web_chat.rs:264",
-    "app/intake/src/conversation.rs:289"
+    "app/intake/src/web_chat.rs:283",
+    "app/intake/src/conversation.rs:290"
    ],
    "budget": {
     "files": 5,
@@ -48682,8 +48694,8 @@
     "D-5533"
    ],
    "cites": [
-    "app/site/src/chat.rs:296",
-    "app/intake/src/limits.rs:109"
+    "app/site/src/chat.rs:297",
+    "app/intake/src/limits.rs:122"
    ],
    "budget": {
     "files": 3,
@@ -51626,10 +51638,278 @@
    "acceptance": "TD-CALL-29 passes, failing on `main`; every inbound voice test passes unchanged."
   },
   {
+   "id": "T1027",
+   "slug": "off-session-charge-outcome",
+   "title": "payments: a stopped off-session charge keeps its reason, a second run answers from the recorded attempt, and its decline never opens a card-fix window",
+   "goal": "Plan change D-7655 (Hermes L-3255, L-3256, L-3257, L-0680, L-0681; PICK-048, PICK-056, PICK-019, FEE-014, FEE-016, FEE-020; D-2784), split from T689, which needs it before auto-confirm goes live; today only `picks::auto_confirm` calls `charge_off_session`, and nothing in production calls that. Three causes. (1) The reason is lost (L-3255 to L-3257): `begin_attempt` finds a changed card under its lock (`stop_before`, `app/payments/src/charge.rs`), `Begun::outcome` turns that into `ChargeOutcome::MovedOn`, and `moved_on` (`app/payments/src/off_session.rs`) guesses the reason back from a later read of the saved card, which can be wrong both ways or fail. Carry the reason from `begin_attempt` to `charge_off_session` inside `payments` and delete `moved_on`. `ChargeOutcome` gains no variant: the Confirm page matches it exhaustively (`press_reply`, `app/portals/src/confirm_pay.rs`, not this task's file), and a press's answers stay as they are. (2) A second run stops too early (L-0681): `charge_off_session` checks the written answer and the saved card before `confirm_and_pay` reads the recorded attempt, so a rerun after a card change answers `CardChanged` for a pick that was charged, or leaves a card-fix window open. Read the attempt whose press ID is the pick ID first; when there is one, skip both checks and answer from it (an undecided one asks Stripe, as `repeat_press` does). Export that read through `payments::api`, taking the pick alone, because `picks::auto_confirm` has no tick or card left to pass on a rerun (T689 calls it). Its name contains neither `charge_off_session` nor `confirm_off_session`, which `app/picks/src/tests/prop_no_other_off_session_charge.rs` allows only in named files. It also starts nothing for a pick that already has an attempt from another press, a declined one included: `stop_before` stops only on a live one today, so an auto-confirm run after the business's own decline would charge again. Such a run answers `FellBack` when the earlier attempt is decided and unpaid. A live one is `settle_earlier`'s, as today: while Stripe has not decided or can't be reached it answers `Pending`, so the run ends `Undecided`. (3) The card-fix notice can go out (L-0680): `effects` (`app/payments/src/handlers.rs`) opens the FEE-020 window and queues `CARD_FIX_KIND` in the decline's transaction, and `stop_card_fix` closes the window only afterwards. For an attempt whose stored `press_id` is its `pick_id`, `effects` writes the `card-fix` row already ended, never touching a window another press has running, and queues no card-fix notice, in that transaction. Read it from the stored attempt, not from a new field on `Press`: a decline that arrives later (the 30-minute check, `ask_stripe` or Stripe's event) has no `Press`, and many tests build one. The row stays because `td_fee_30_a_rerun_ends_a_card_fix_window_left_open` reopens it, so `stop_card_fix` stays too, as the second line. A later press of the business opens its own window as today. Tests in the new `tests/integration/tests/off_session_outcome.rs`, PostgreSQL and a fake `OffSessionStripe`, fake data only. Edit the `app/payments/NOTES.md` lines that describe the old way in place (57, 145 and 429: `moved_on`, `stop_card_fix`, a rerun) and update `docs/decisions.md`.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "payments",
+   "deps": [
+    "T132",
+    "T359",
+    "T623",
+    "T896"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "money"
+   ],
+   "owns": [
+    "app/payments/src/off_session.rs",
+    "app/payments/src/charge.rs",
+    "app/payments/src/handlers.rs",
+    "tests/integration/tests/off_session_outcome.rs",
+    "app/payments/src/charge/"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "docs/architecture/02-payments.md",
+    "docs/code-docs.md",
+    "docs/spec/fees.md",
+    "docs/spec/quotes-pick.md",
+    "docs/brains/payments-stripe.md",
+    "app/picks/src/auto_confirm.rs",
+    "app/picks/src/money_notices.rs",
+    "tests/integration/tests/auto_confirm.rs"
+   ],
+   "requirements": [
+    "PICK-048",
+    "PICK-056",
+    "PICK-019",
+    "FEE-014",
+    "FEE-016",
+    "FEE-020"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-2784",
+    "D-2786",
+    "D-7655"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 4,
+    "lines": 480,
+    "context_pct": 30
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1027-off-session-charge-outcome",
+   "prompt": "kit/prompts/T1027.md",
+   "acceptance": "`cargo test -p laftly-integration --test off_session_outcome` passes, and each case below fails before its fix. (a) L-3255, L-3256, L-3257 (`app/payments/src/charge.rs`, `app/payments/src/off_session.rs`): a charge stopped because the card changed answers `CardChanged` even when the ticked card is the saved card again by the time the answer is given; a charge stopped for any other reason answers `FellBack` even when the saved card changed meanwhile; `charge_off_session` reads no saved card after `confirm_and_pay` has answered, so a failed read can't turn a settled answer into an error. The card must change between the attempt's own check and the answer, where no Stripe call sits: use a pool whose `before_acquire` hook changes it, or test the mapping from `Begun` and `ChargeOutcome` to `OffSessionOutcome` inside the crate. (b) L-0681 (`app/payments/src/off_session.rs`): a second run for a pick with a recorded off-session attempt answers from that attempt (`Charged` after a success, `FellBack` after a decline, with the card-fix window closed) when the saved card has changed and when the written answer is no longer filed, and sends no second confirm to Stripe. An attempt a crash left `sent` after the confirm, with the card changed, is settled by asking Stripe: `Charged` when it succeeded, `Undecided` when Stripe can't be reached, no confirm sent in either. A pick with a declined attempt of the business's own press starts no off-session attempt, answers `FellBack`, calls no confirm and leaves that press's card-fix window running; with that press's attempt still live and Stripe undecided or out of reach, the run answers `Undecided` and calls no confirm. (c) L-0680 (`app/payments/src/handlers.rs`): once an off-session decline or bank-approval answer is committed, no `payments.card_needs_fix` task exists and `card_fix_window` reads `Closed`, with no later step needed, also when the decline is found by the 30-minute check; a decline of the business's own later press opens its window and queues its notice as before. `app/payments/` stays at or above 95% branch coverage; TD-FEE-30, TD-FEE-31 and every other existing test pass unchanged."
+  },
+  {
+   "id": "T1028",
+   "slug": "off-session-confirm-call",
+   "title": "payments and adapters: the off-session confirm call to Stripe that auto-confirm uses",
+   "goal": "Split from T689 for size (D-7655; PICK-048, FEE-014, FEE-016; TD-FEE-30). No production type implements `OffSessionStripe` (only the test fake, `tests/integration/tests/auto_confirm.rs:151`), and `StripePayments` has no off-session confirm. `app/adapters/src/payments.rs` gains the one off-session confirm (`off_session=true` with the saved card under the attempt's key; the only place `off_session=true` may appear, TD-FEE-30), named so that it does not contain `confirm_off_session`; `app/payments/src/off_session.rs` gains `impl OffSessionStripe for StripePayments` over it, the only production file naming `confirm_off_session` (`app/picks/src/tests/prop_no_other_off_session_charge.rs:164`), under `app/payments/`' 95% floor. The Stripe stand-in (`stand_ins/stripe.py`, `confirm_payment_intent`) accepts the extra form field and answers success, decline and the 3-D Secure card's `requires_action` as on-session, which `charge_off_session` already treats as the fallback to the normal Confirm, so the stand-in needs no change; if it does, that is a harness task, not this one. The confirm's errors map as the on-session confirm's do (a 402 is a decline, a timeout stays undecided), and nothing retries it. Nothing in production calls it until T689. Tests in the new `tests/integration/tests/off_session_stripe.rs` with a local fake Stripe server, as the tests in `app/adapters/src/payments.rs` use, fake data only. Update `app/adapters/NOTES.md`, `app/payments/NOTES.md` and `docs/decisions.md`.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "payments",
+   "deps": [
+    "T1027",
+    "T541",
+    "T132",
+    "T380",
+    "T929"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "money",
+    "security"
+   ],
+   "owns": [
+    "app/adapters/src/payments.rs",
+    "app/payments/src/off_session.rs",
+    "tests/integration/tests/off_session_stripe.rs",
+    "app/adapters/src/payments/"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "docs/architecture/02-adapters.md",
+    "docs/architecture/02-payments.md",
+    "docs/architecture/07-adapters.md",
+    "docs/code-docs.md",
+    "docs/spec/fees.md",
+    "docs/spec/quotes-pick.md",
+    "docs/brains/payments-stripe.md",
+    "app/payments/src/intent_http.rs"
+   ],
+   "requirements": [
+    "PICK-048",
+    "FEE-014",
+    "FEE-016"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-401",
+    "D-2786",
+    "D-7655"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 3,
+    "lines": 260,
+    "context_pct": 22
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1028-off-session-confirm-call",
+   "prompt": "kit/prompts/T1028.md",
+   "acceptance": "`cargo test -p laftly-integration --test off_session_stripe` passes: through `OffSessionStripe for StripePayments`, one confirm of the pick's PaymentIntent carries `off_session=true`, the saved card and the attempt's idempotency key; success, a decline, `requires_action`, a timeout and an unreachable Stripe each give the answer the on-session confirm gives, with one request each; the on-session confirm's request is unchanged and has no `off_session=true`. `app/picks/src/tests/prop_no_other_off_session_charge.rs` and every other existing test pass unchanged; `app/payments/` stays at or above 95% branch coverage."
+  },
+  {
+   "id": "T1029",
+   "slug": "fraud-end-awaiting-confirm",
+   "title": "picks (harness): a fraud warning on an auto-confirm charge ends the pick while its job still awaits Confirm",
+   "goal": "FEE-052 as D-5888 and D-5944 left it for the auto-confirm charge (D-7655; PICK-048, JOB-014, PICK-047). An early fraud warning before release refunds the charge; `end_warned` (`app/picks/src/unreachable_refund.rs:605`) then ends a waiting pick only when its job is in Payment pending. An auto-confirm charge leaves the job in Awaiting confirm until Stripe's verified event settles it, so its pick would keep waiting on a refunded payment: the business's own Confirm would find it already paid, and she would not go back to her quotes. `end_warned` now ends a waiting pick whose job is in Awaiting confirm through `end_pending` as `FraudRefunded` too; `after_end` (`app/picks/src/pick_ended.rs:100`) already returns such a job to Quotes ready. Every other status stays as it is. `a_waiting_pick_before_payment_pending_is_left` (`tests/integration/tests/fraud_end_real_states.rs`) pinned the wait only until auto-confirm was wired; it is renamed and expects the end FEE-052 asks for, logged as a decision. Nothing can reach this state until T689 wires auto-confirm, which waits for this task. Harness, because it changes an earlier task's test. Correct the function's doc comment and `app/picks/NOTES.md`'s line on this test in place, and update `docs/decisions.md`.",
+   "type": "harness",
+   "phase": 2,
+   "stage": "6",
+   "module": "picks",
+   "deps": [
+    "T867",
+    "T402"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "money",
+    "privacy"
+   ],
+   "owns": [
+    "app/picks/src/unreachable_refund.rs",
+    "tests/integration/tests/fraud_end_real_states.rs"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "docs/architecture/02-picks.md",
+    "docs/code-docs.md",
+    "docs/spec/fees.md",
+    "docs/spec/lifecycle.md",
+    "docs/spec/quotes-pick.md",
+    "app/picks/src/connect.rs",
+    "app/picks/src/pick_ended.rs"
+   ],
+   "requirements": [
+    "FEE-052",
+    "JOB-014",
+    "PICK-047"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-5888",
+    "D-5944",
+    "D-7655"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 2,
+    "lines": 120,
+    "context_pct": 20
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1029-fraud-end-awaiting-confirm",
+   "prompt": "kit/prompts/T1029.md",
+   "acceptance": "`cargo test -p laftly-integration --test fraud_end_real_states` passes; the changed case fails before the fix and expects one refund, the pick `fraud_refunded` once with its intent ended, the job in Quotes ready, the warned business never offered again and one PICK-046 text event; a second warning changes nothing; a warning while the refund has not succeeded ends nothing; every other existing test passes unchanged."
+  },
+  {
+   "id": "T1030",
+   "slug": "resend-test-allow-list",
+   "title": "adapters and messaging: a Resend mode for the test project that sends only to listed addresses",
+   "goal": "Plan change D-7668 (amends D-3750; SEC-002, SEC-032). Resend has no sandbox and any valid key sends real email, so today the test project can send none. Build a third value of `LAFTLY_ADAPTER_MODE_RESEND`, `test_allow_list`: real Resend, but only to the addresses on `LAFTLY_RESEND_TEST_RECIPIENTS` (comma-separated). First check that D-7650's guard and `core::api::is_local_base_url` are on `main`; if either is missing, stop and say so in the report, and don't write a second one. (1) Settings, in `app/adapters/src/resend_config.rs`: the mode is accepted only with `APP_ENV=test` and is never a default; dev, CI and live refuse it at startup, and so does an unset or empty list, or an entry that is not one plain address. `sandbox` stays refused, `stand_in` and `live` stay as they are, D-7650's guard on the stand-in's base URL included. Add no variant to the shared `AdapterMode`, which Twilio's code also matches on: `mode()` answers `Sandbox` here. The base URL defaults to `https://api.resend.com`; only that or a stand-in on this machine (for the tests) is accepted, so the key goes nowhere else. The key itself carries no test or live mark; `Settings` already refuses a sending domain that is not on the test allow-list (SEC-036), and a key of its own for the test project is a checklist step. The new setting's name joins `app/core/src/settings/keys.rs`. (2) The list, in `app/adapters/src/test_recipients.rs` (new): never logged, displayed or put in an error or a `Debug` output (SEC-001, PRIV-016); an error names the key only. (3) The check, in `ResendEmail` (`app/adapters/src/email.rs`), before any request is built. `ResendEmail::new` becomes `pub(crate)` with its arguments unchanged, so other crates get a client only from `ResendConfig::client`, which always hands it the list in this mode, and no caller can skip it. It refuses by default and never parses its way to a yes: `to` must be one plain ASCII address and equal a whole listed address, ignoring upper and lower case. A display name, angle brackets, a comma, semicolon, space, quote or control character is refused even around a listed address, and an address with a plus label passes only if that labelled address is listed. `Email` has no cc or bcc; take it apart field by field with no `..`, so a field added later does not compile until it is checked. The Reply-To must be the brand's help address or a listed one. `remove_suppression` passes the same check. In this mode the From keeps the brand's name and mailbox but uses the configured sending domain, because the fixed `jobs@` sender is on live's domain, which the test project's settings refuse; confirm in Resend's documentation that a From must be on a domain verified for the key's account, and record it. If it turns out the test project needs no sending domain of its own, correct step 1 of the Resend steps in `docs/account-checklist.md` (and step 2 with it) and D-7668's words in a new decision. The refusal is `AdapterError::BadConfig` (\"refused before any request\"), which no email send returns today; add no variant, since `calls` and `payments` match them all. (4) The refusal's record, in `provider_answer` (`app/messaging/src/email/delivery.rs`), since `adapters` has no database: in one transaction the row is `dropped`, its bodies cleared, and one `messaging.email_recipient_refused` audit row names the email row's ID, never the address; the caller gets `EmailError::Refused`, so nothing retries it, no alert goes out and the send does not stay counted as uncertain. All tests run offline against a loopback server with fake addresses (PRIV-019); this task makes no account or key and sends nothing real. Update `app/adapters/NOTES.md`, `app/messaging/NOTES.md`, the module docs that say `stand_in` or `live` only, `docs/architecture/07-adapters.md` and `docs/decisions.md`.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "adapters",
+   "deps": [
+    "T127",
+    "T469",
+    "T490"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy",
+    "security"
+   ],
+   "owns": [
+    "app/adapters/src/resend_config.rs",
+    "app/adapters/src/test_recipients.rs",
+    "app/adapters/src/email.rs",
+    "app/messaging/src/email/delivery.rs",
+    "app/adapters/src/tests/resend_allow_list.rs",
+    "app/server/tests/email_test_mode_start.rs",
+    "tests/integration/tests/email_recipient_refused.rs",
+    "docs/account-checklist.md"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "docs/architecture/02-adapters.md",
+    "docs/architecture/07-adapters.md",
+    "docs/code-docs.md",
+    "docs/spec/privacy.md",
+    "docs/spec/security.md",
+    "app/server/src/email_provider.rs"
+   ],
+   "requirements": [
+    "SEC-001",
+    "SEC-002",
+    "SEC-018",
+    "SEC-032",
+    "SEC-036",
+    "PRIV-016"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-3750",
+    "D-4327",
+    "D-7668"
+   ],
+   "cites": [
+    "BUILD_BRIEF.md:189",
+    "BUILD_BRIEF.md:190",
+    "BUILD_BRIEF.md:191",
+    "BUILD_BRIEF.md:193"
+   ],
+   "budget": {
+    "files": 8,
+    "lines": 550,
+    "context_pct": 15
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1030-resend-test-allow-list",
+   "prompt": "kit/prompts/T1030.md",
+   "acceptance": "The three new test files pass and every existing test passes unchanged. `resend_allow_list.rs`, against a loopback server that counts requests: a listed address is sent once, in any case, with the From on the configured domain and exactly the JSON fields `from`, `to`, `reply_to`, `subject`, `html` and `text`; each of these makes no HTTP call: an unlisted address, a listed address with a display name or angle brackets, two addresses in one field (both listed, and one listed) split by a comma, semicolon or space, a plus label that is not listed, a listed address as only the start or end of a longer one, a non-ASCII look-alike, a line break or NUL, an unlisted Reply-To, and `remove_suppression` for an unlisted address; `stand_in` and `live` send as before; and a source scan fails if `ResendEmail` has a public constructor or anything but `ResendConfig::client` and the crate's own tests builds one. The mode is refused in live, dev and CI, with no list, with an empty one (spaces and commas only) and with a bad entry; with no mode set, test still gets `stand_in`; a base URL that is neither Resend's nor on this machine is refused; no listed address or key appears in any error or `Debug` output. `email_test_mode_start.rs`: the assembled email provider refuses each of those starts naming the key only, and captured logs of a good start and of a refused send hold no listed or refused address. `email_recipient_refused.rs`, PostgreSQL: a refused send leaves the row `dropped` with its bodies cleared, one audit row with the row ID and no address, no alert and no request; a second run changes nothing and adds no audit row; the queued-email drain does the same and goes on to the next row."
+  },
+  {
    "id": "T689",
    "slug": "auto-confirm-wiring",
    "title": "portals, picks and server: a ticked auto-confirm quote is charged when picked with a code, and a voided tick is told",
-   "goal": "Plan change D-4361 (unwired sweep and its second pass, `main` 77a49d7cc; PICK-048, PICK-056, FEE-048, FEE-016; D-401, D-480, D-2785, D-2786, D-2851). `picks::api::auto_confirm` (`app/picks/src/auto_confirm.rs:247`) has no production caller (D-2786 gave it to T306, whose goal no longer has it), and `picks.auto_confirm_voided` has no handler (its deferred-list owner T209 is done, `tests/task_kinds_deferred.json:33`), so a ticked box never fires (it fails safe to the normal Confirm) and a voided tick is never told. (1) In the transaction that stores a Verify-code page pick (`store`, `app/portals/src/pick_flow.rs:1388`, after T589), a new `picks::api::queue_auto_confirm(tx, pick, PickProof::PageCode, at)` queues one `picks.auto_confirm` task `{pick, proof, emergency}` (dedupe per pick), so the charge runs only after the pick commits and a crash never loses it; its handler in `auto_confirm.rs`, registered in the shared `app/server/src/registry.rs` with the Stripe adapter and ID secret, re-reads, before any charge, that the job is still in Awaiting confirm with this pick its waiting pick (`models::waiting_pick`), and charges nothing otherwise (a cancel from Awaiting confirm ends no pick, and `charge_off_session` hard-codes `PickNow::Payable`, `app/payments/src/off_session.rs:209`), then calls `auto_confirm`, which re-reads every PICK-056 fact. Plan change D-4763 (Fable's money audit, M2): before any off-session charge the handler also runs the Confirm decisions the press runs: the waiver (`payments::api::waive_at_confirm`, `app/payments/src/free_wins.rs:142`, the core of `decide_at_confirm`, `app/portals/src/confirm_waiver.rs:107`; `picks` may not call `portals`, `kit/layers.json`), decided only inside a transaction the handler always rolls back, as the Confirm page's `waiver_now` does (`app/portals/src/confirm_pay.rs:1123` to `:1147`), because `waive_at_confirm` writes (a $0 ledger entry and the free-first-win claim, `free_wins.rs:130` to `:135`, `:285`, `:297`): the handler writes nothing for the waiver and the press later records it; and because a fee-free job type answers `NotWaived` after writing its entry (`free_wins.rs:147` to `:150`), the handler also reads the stored fee's `charged` flag and treats `charged = false` as $0, and PICK-020's re-check (`picks::api::check_at_confirm`, `app/picks/src/confirm.rs:202`); an ineligible business is charged nothing and the pick ends as a Confirm refusal does; on a $0 decision (a free first win, a repeat customer, a fee-free job type) nothing is charged, no Stripe call is made and nothing is released automatically: the pick falls back to the normal Confirm press, which records the waiver and releases (the overseer's decision, D-4763: a $0 auto pick does not auto-release). A text pick (`app/picks/src/service.rs:439`), an email-code pick and a backup pick queue nothing and keep the normal Confirm; the signed-in portal pick (`PickProof::PortalSession`) has no builder in the graph: an open item in D-4361, so until one exists only a Verify-code pick auto-confirms. T663's `settle` moves an auto-confirmed job through Payment pending to Connected. (1a) No production type implements `OffSessionStripe` (only the test fake, `tests/integration/tests/auto_confirm.rs:151`), and `StripePayments` has no off-session confirm. `app/adapters/src/payments.rs` (after T541, T132 and T380) gains the one off-session confirm (`off_session=true` with the saved card under the attempt's key; the only place `off_session=true` may appear, TD-FEE-30), named so that it does not contain `confirm_off_session`; `app/payments/src/off_session.rs` gains `impl OffSessionStripe for StripePayments` over it, the only production file naming `confirm_off_session` (`app/picks/src/tests/prop_no_other_off_session_charge.rs:164`), under `app/payments/`' 95% floor. The Stripe stand-in (`stand_ins/stripe.py`, `confirm_payment_intent`) accepts the extra form field and answers success, decline and the 3-D Secure card's `requires_action` as on-session, which `charge_off_session` already treats as the fallback to the normal Confirm, so TD-PICK-70 needs no stand-in change; if it does, that is a harness task, not this one. (2) The `picks.auto_confirm_voided` handler, also in `auto_confirm.rs`: one `BUSINESS_NOTICE_KIND` task to the tick's author and the owner by their chosen channels, with new English and Spanish words in `app/messaging/templates/` (the reason in plain words and that the pick waits for the normal Confirm), never a card number. Tests in the new `tests/integration/tests/auto_confirm_wiring.rs` (TD-PICK-70), PostgreSQL and the Stripe stand-in, fake data only: a code pick of a ticked quote charges once off-session; a text pick never; a void tells the business once; a job cancelled before the task runs charges nothing; a business eligible for a free first win with an auto-confirm tick makes zero Stripe calls and its pick waits for the normal Confirm, and after the handler no $0 `payments.ledger_entry`, free-win or free-win-claim row exists; a fee-free job type's pick is charged nothing; a business that fails PICK-020's re-check is charged nothing; `auto_confirm.rs` stays at or above its 83% floor. Update `app/picks/NOTES.md`, `app/portals/NOTES.md` and `docs/decisions.md`. Plan change D-5568 (Grok pre-flight finding, verified on main bd3e4e9c): this task writes words a homeowner or business reads, so it is flagged `copy` and its prompt carries the copy steps (`scripts/check_copy.py`, `scripts/check_ai_smell.py`, the cold read and the copy panel) instead of \"Customer copy: none changed ... stop and report\". Plan change D-5664 (outside pre-flight of T744, checked on `main` 0c7342d7; FEE-021, PICK-048, D-2958; T744's case B): the handler's re-read before the charge leaves a window. A pick ended after that re-read (T744's `job_final` end, a Can't-take or any other end) with no PaymentIntent stored yet ends nothing in `payments` (`end_pick_intent` finds no `pick_intent` row, `end_pick`, `app/payments/src/handlers.rs:352`); `charge_off_session` then creates the intent and charges with `PickNow::Payable` hard-coded (`app/payments/src/off_session.rs:209`; `app/payments/src/charge.rs:166` to `:174`; its ended-pick check `pick_record` reads only `pick_intent`, `charge.rs:433` to `:452`), and a late-success refund runs only on a pick `payments` already ended (`handlers.rs:10` to `:12`), so `payments`' record of the pick stays open and the refund rests only on Stripe's verified event reaching the Left-and-refund path (`app/server/src/release_sink.rs:228`); this end makes it not depend on that event. So `auto_confirm` (`app/picks/src/auto_confirm.rs`), after `charge_off_session` returns, an error included (the re-read and end run before the error is returned; `auto_confirm.rs:280` to `:282` returns early on an error today, and `record` can fail after Stripe succeeded, `app/payments/src/charge.rs:236`), re-reads the pick under its row lock (a lock by ID alone, `SELECT ended_at FROM picks.pick WHERE id = $1 FOR UPDATE`, never `models::lock_waiting`, whose status filter misses an ended pick; `picks.pick` before `payments.pick_intent`) in a new transaction and, when its `ended_at` is set (`migrations/0079_picks_code.sql:29`; any end reason), calls `payments::api::end_pick_intent` in it: the intent now exists, so a stored success is refunded once by that end and a later one by `record` (FEE-021, D-2958); an intent already ended, or none, changes nothing. A case in `tests/integration/tests/auto_confirm_wiring.rs`: a fake off-session Stripe whose `create_intent` (`IntentStripe`, called by `open_intent`, `charge.rs:166`) first ends the pick (through `picks::api::end_pending`, before `open_intent` stores the intent, `charge.rs:165` to `:174`) and whose confirm then answers success leaves the intent ended with exactly one late-success refund queued; the case fails with the post-charge end removed; a run where the pick stays waiting ends nothing.",
+   "goal": "Plan change D-4361 (unwired sweep and its second pass, `main` 77a49d7cc; PICK-048, PICK-056, FEE-048, FEE-016; D-401, D-480, D-2785, D-2786, D-2851). `picks::api::auto_confirm` (`app/picks/src/auto_confirm.rs:283`) has no production caller, and `picks.auto_confirm_voided` has no handler (`tests/task_kinds_deferred.json:33`), so a ticked box never fires (it fails safe to the normal Confirm) and a voided tick is never told. (1) In the transaction that stores a Verify-code page pick (`store`, `app/portals/src/pick_flow.rs:1750`, after T589), a new `picks::api::queue_auto_confirm(tx, pick, PickProof::PageCode, at)` queues one `picks.auto_confirm` task `{pick, proof, emergency}` (dedupe per pick), so the charge runs only after the pick commits and a crash never loses it; its handler in `auto_confirm.rs`, registered in the shared `app/server/src/registry.rs` with the Stripe adapter and ID secret, first asks `payments` for this pick's recorded off-session attempt (T1027) and, if there is one, only finishes it: each check below is for a first run (D-7655). It then re-reads that the job is still in Awaiting confirm with this pick its waiting pick (`models::waiting_pick`), charges nothing otherwise (a cancel there ends no pick), and calls `auto_confirm`, which re-reads every PICK-056 fact. Before the charge, two Confirm decisions. The waiver (D-4763, D-7595): `auto_confirm` already takes a required `WaiverFacts` (`auto_confirm.rs:98`), asks `payments::api::fee_due` (`app/payments/src/free_wins.rs:262`), which writes nothing, and answers `Skipped(NoFeeDue)` for a free first win or repeat work, the tick kept; a fee-free job type is `Skipped(NothingToCharge)`. So the handler never calls `waive_at_confirm` and rolls nothing back: it charges nothing, makes no Stripe call, and the business's own Confirm records the $0 and releases. What is left is building the facts as the Confirm page does: `portals::api::join_dates` (`app/portals/src/confirm_waiver.rs:77`) with the launch setting, and the homeowner's jobs (`her_jobs`, `app/server/src/registry_notices.rs:287`). `picks` may read neither (`kit/layers.json`), so the shared server registry reads them and passes them in; a failed read charges nothing and is retried. PICK-020's re-check runs only when the plan is `Charge` and the fee is due, just before `charge_off_session`: every Verify-code pick is queued, so an unticked, voided or free pick of an ineligible business must be left alone. The rule is the Confirm page's `verdict` (`app/portals/src/confirm_moves.rs:88`): the window and account for every trade, `check_at_confirm` only for a category that needs an ROC class. `verdict` is private to `portals` and `picks` may not use `catalog`, so the server reads the category and passes in that one fact with the waiver facts, as a named type: needed, not needed or unknown (unknown is a license refusal). `picks` reads the rest. A refusal follows `recheck` (`app/portals/src/confirm_moves.rs:117`), in one transaction by the system: lock the pick, read that the job is still in Awaiting confirm, `payments::api::end_intent_unless_charging`, then `refuse_confirm` (`app/picks/src/confirm_refused.rs:63`). If the job moved or a charge may still succeed, it rolls back and does nothing; `refused_at_confirm` alone would end and refund a pick that is charging or paid. `tests/integration/tests/auto_confirm.rs`, not this task's file, pins the arguments of `auto_confirm` and the fields of `WaiverFacts`, so both stay: an inner function takes the license-class fact, the handler calls it, and `auto_confirm` wraps it with \"needed\", so a caller that knows nothing of the category still gets the license check (that file's fixture has today's ROC list and a fresh check, so its tests pass). A text pick (`app/picks/src/service.rs:439`), an email-code pick and a backup pick queue nothing and keep the normal Confirm; the signed-in portal pick (`PickProof::PortalSession`) has no builder in the graph: an open item in D-4361, so until one exists only a Verify-code pick auto-confirms. T663's `settle` moves an auto-confirmed job through Payment pending to Connected. (1a) `StripePayments`' off-session confirm is T1028's. (1b) An early fraud warning refunds an auto-confirm charge whose pick still waits with its job in Awaiting confirm; T1029 ends that pick, so this task must not (FEE-052, D-5888). (2) The `picks.auto_confirm_voided` handler, also in `auto_confirm.rs`: one `BUSINESS_NOTICE_KIND` task to the tick's author and the owner by their chosen channels, with new English and Spanish words in `app/messaging/templates/` (the reason in plain words and that the pick waits for the normal Confirm), never a card number. Tests in the new `tests/integration/tests/auto_confirm_wiring.rs` (TD-PICK-70), PostgreSQL and the Stripe stand-in, fake data only: a code pick of a ticked quote charges once off-session; a text pick never; a void tells the business once; a job cancelled before the task runs charges nothing; a business eligible for a free first win with an auto-confirm tick makes zero Stripe calls and its pick waits for the normal Confirm, and after the handler no $0 `payments.ledger_entry`, free-win or free-win-claim row exists; a fee-free job type's pick is charged nothing; a business that fails PICK-020's re-check is charged nothing; `auto_confirm.rs` stays at or above its 83% floor. Update `app/picks/NOTES.md`, `app/quotes/NOTES.md`, `app/portals/NOTES.md` and `docs/decisions.md`. It writes words a business reads, so it is flagged `copy` (D-5568). Plan change D-5664 (outside pre-flight of T744, checked on `main` 0c7342d7; FEE-021, PICK-048, D-2958; T744's case B): the handler's re-read before the charge leaves a window. A pick ended after that re-read (T744's `job_final` end, a Can't-take or any other end) with no PaymentIntent stored yet ends nothing in `payments` (`end_pick_intent` finds no `pick_intent` row, `end_pick`, `app/payments/src/handlers.rs:352`); `charge_off_session` then creates the intent and charges (it passes `PickNow::Payable`, and `pick_record` in `app/payments/src/charge.rs` reads only `pick_intent`), and a late-success refund runs only on a pick `payments` already ended (`handlers.rs:10` to `:12`), so `payments`' record of the pick stays open and the refund rests only on Stripe's verified event reaching the Left-and-refund path (`app/server/src/release_sink.rs:228`); this end makes it not depend on that event. So `auto_confirm` (`app/picks/src/auto_confirm.rs`), after `charge_off_session` returns, an error included (the re-read and end run before the error is returned; `auto_confirm.rs:320` to `:322` returns early on an error today, and `record` can fail after Stripe succeeded, `app/payments/src/charge.rs:236`), calls `end_intent_if_ended` (`app/picks/src/press_end.rs:33`, T746) in a new transaction, as the Confirm press does: it locks the pick, then ends the intent only if the pick has ended, so a stored success is refunded once and a later one by `record` (FEE-021, D-2958). A run that finds the pick no longer waiting calls it too, before it returns: a crash between storing the intent and the attempt leaves an open intent and no attempt. A case in `tests/integration/tests/auto_confirm_wiring.rs`: a fake off-session Stripe whose `create_intent` (`IntentStripe`, called by `open_intent`, `charge.rs:166`) first ends the pick (through `picks::api::end_pending`, before `open_intent` stores the intent, `charge.rs:165` to `:174`) and whose confirm then answers success leaves the intent ended with exactly one late-success refund queued; the case fails with the post-charge end removed; a run where the pick stays waiting ends nothing.",
    "type": "build",
    "phase": 2,
    "stage": "6",
@@ -51642,7 +51922,10 @@
     "T132",
     "T380",
     "T929",
-    "T568"
+    "T568",
+    "T1027",
+    "T1028",
+    "T1029"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -51655,19 +51938,15 @@
    "owns": [
     "app/portals/src/pick_flow.rs",
     "app/picks/src/auto_confirm.rs",
-    "app/payments/src/off_session.rs",
-    "app/adapters/src/payments.rs",
+    "app/quotes/src/auto_confirm_box.rs",
     "tests/integration/tests/auto_confirm_wiring.rs",
-    "app/portals/src/pick_flow/",
-    "app/adapters/src/payments/"
+    "app/portals/src/pick_flow/"
    ],
    "reads": [
     "docs/architecture.md",
-    "docs/architecture/02-adapters.md",
     "docs/architecture/02-payments.md",
     "docs/architecture/02-picks.md",
     "docs/architecture/02-portals.md",
-    "docs/architecture/07-adapters.md",
     "docs/code-docs.md",
     "docs/spec/quotes-pick.md",
     "docs/spec/fees.md",
@@ -51675,8 +51954,9 @@
     "app/picks/src/money_notices.rs",
     "docs/brains/payments-stripe.md",
     "docs/brains/rust-production.md",
-    "app/payments/src/intent_http.rs",
-    "stand_ins/stripe.py"
+    "app/portals/src/confirm_moves.rs",
+    "app/picks/src/press_end.rs",
+    "app/picks/src/confirm_refused.rs"
    ],
    "requirements": [
     "PICK-048",
@@ -51695,15 +51975,17 @@
     "D-2786",
     "D-2851",
     "D-4361",
-    "D-4763",
     "D-5568",
-    "D-5664"
+    "D-5664",
+    "D-7595",
+    "D-5888",
+    "D-7655"
    ],
    "cites": [],
    "budget": {
-    "files": 5,
-    "lines": 560,
-    "context_pct": 41
+    "files": 4,
+    "lines": 600,
+    "context_pct": 34
    },
    "checks": [
     "Ci",
@@ -51712,7 +51994,7 @@
    ],
    "branch": "claude/task/T689-auto-confirm-wiring",
    "prompt": "kit/prompts/T689.md",
-   "acceptance": "TD-PICK-70 passes (with its D-4763 cases: zero Stripe calls for a free-win-eligible business with an auto-confirm tick, and none for one failing PICK-020) against PostgreSQL and the Stripe stand-in, failing on `main`; `auto_confirm.rs` stays at or above 83% and `app/payments/` at 95%; TD-FEE-30 passes unchanged; every pick flow and auto-confirm test passes unchanged.",
+   "acceptance": "TD-PICK-70 passes (with its D-4763 cases: zero Stripe calls for a free-win-eligible business with an auto-confirm tick, and none for one failing PICK-020) against PostgreSQL and the Stripe stand-in, failing on `main`; `auto_confirm.rs` stays at or above 83% and `app/payments/` at 95%; TD-FEE-30 passes unchanged; every pick flow and auto-confirm test passes unchanged. D-7655, each with a case in `tests/integration/tests/auto_confirm_wiring.rs` that fails before its fix: (a) L-3098, L-3099 (`void`, `app/picks/src/auto_confirm.rs`; `app/quotes/src/auto_confirm_box.rs`): the void ends only the tick whose facts were read, by its row ID (`quotes.auto_confirm.id`), through a read and a void added beside `auto_confirm_of` and `untick_auto_confirm`. Those two and `AutoConfirmTick` stay as they are: the portal and the existing tests use them, and the business's own untick must still end a replacement (L-2916). When that tick had already ended, no `picks.auto_confirm_voided` event is queued, no notice goes out, `auto_confirm` answers `Skipped`, not `Voided`, and a tick made in between stays live; when it ends that tick, exactly one event is queued and the answer is `Voided`. Two cases, each with the business acting between the read and the void: it unticks; it saves a new card and ticks again. (b) L-0681 (`app/picks/src/auto_confirm.rs`, with T1027's read of the recorded attempt): a second run of the task for a pick that already has an off-session attempt reads that attempt before the waiting-pick, written-answer, tick, card, waiver and PICK-020 checks. After a recorded success or decline it gives the recorded outcome, also when the saved card has changed, the tick is gone, Stripe's answer was replaced by a no, or the pick has left Awaiting confirm; it voids no tick, ends no pick for a failed PICK-020 check, sends no second confirm to Stripe, and still does D-5664's end of the intent of a pick that has ended. One case is the attempt a crash left `sent` after the confirm, with the card changed and the tick gone: the run asks Stripe, sends no confirm, and answers `Charged` when Stripe says it succeeded and `Undecided` when Stripe can't be reached. Another is a pick that ended with an open intent and no attempt: the run ends the intent and charges nothing. (c) PICK-020: an ineligible business with an unticked quote keeps its waiting pick, and so does one whose pick would be free; with a ticked quote and a fee due, nothing is charged and the pick ends once through `refuse_confirm`; when the business's own press is charging, or the job has left Awaiting confirm, the refusal changes nothing; an unknown license class is refused, and `auto_confirm` itself passes \"needed\". Two cases run through the registered `picks.auto_confirm` handler, with the server reading the category: a trade that needs an ROC class, whose license check is stale or inactive, is not charged and its pick ends once; a trade that needs none, with no license check stored, is charged once. (d) An earlier paid attempt: when the business pays for the pick by its own Confirm press after the run read the job, the run sends nothing, voids no tick and ends nothing, and the pick is released once by that press's own path. Two cases: the press paid with the saved card (`charge_off_session` answers `FellBack`); the press paid with another card and saved it, which the run reads as a changed card. For the second, `void` first reads, under the pick's row lock that the press's `confirm_move` takes, that the pick still waits and its job is still in Awaiting confirm, else it answers `Skipped`; the `picks.auto_confirm_voided` handler reads the same before it queues the notice, so a void followed by a paid press sends nothing either.",
    "copy": true
   },
   {
@@ -52472,7 +52754,9 @@
     "INT-016"
    ],
    "tests": [
-    "TD-INT-52"
+    "TD-INT-52",
+    "TD-INT-68",
+    "TD-INT-69"
    ],
    "decisions": [
     "D-982",
@@ -58666,7 +58950,7 @@
    "id": "T821",
    "slug": "consent-purge-start-help",
    "title": "messaging, ops and intake: the 5-year purge drops an old START and the number's help-keyword and help-request rows",
-   "goal": "Plan change D-5399 (privacy review job 14, findings P4 and P5, Fable's choices (b) and 5 years for Casey under D-305; CON-022, CON-036; supersedes D-3753 in part; TD-CON-30 gains cases). (1) P4: `messaging.purge_expired_optout_events` (`migrations/0195_messaging_consent_purge.sql:46` to `:62`) always keeps the number's newest event, so a START older than 5 years is kept for ever although CON-022 keeps STOP, HELP and START events only 5 years after the last message. The new `migrations/0229_consent_purge_start_help.sql` replaces the function (`CREATE OR REPLACE`, same signature, grants and strict database-clock comparisons) so the newest event is kept past the cut-off only when its `action` is `opt_out`; an event a suppression row references is kept as now. Every DONE TD-CON-30 case (`tests/integration/tests/consent_purge.rs`, T321 and T563) seeds only `opt_out` events and passes unchanged. (2) P5: `ops.help_keyword` and `ops.help_request` (`migrations/0194_help_requests.sql:10`, `:36`) keep a number's help rows for ever. The same migration adds a `SECURITY DEFINER` function `ops.forget_help_of_contact(uuid)` (set `search_path`, `REVOKE ALL ... FROM PUBLIC`, `GRANT EXECUTE` to `laftly_app` only, as `0195` does) that deletes the contact's `help_keyword` row and its homeowner `help_request` rows with the rows that reference them (`ops.help_message`, append-only for the app role, `0194:34`) and returns the deleted request IDs; the app role gets no DELETE grant (D-5399 round 1). A new `ops::api::forget_help_of_contact(conn, contact)` in the new `app/ops/src/help_forget.rs` (one line in the shared `ops::api`) calls it; `app/intake/src/consent_purge.rs`'s per-number purge calls it in its transaction (plan change D-5420, job 18 pre-flight: the function deletes only rows whose latest activity is before `now() - interval '1827 days'` on the database clock, and `sweep_number` calls it only when `phone_due` is true, `consent_purge.rs:111` to `:138`, though it calls `purge_rows` regardless, `:122`; a test keeps the help rows of a waiting contact, `intake.consent_phone_wait`, whose help request is a day old), so they go with the 5-year consent records, with audit rows of IDs only. Help requests asked by email (no contact) are not reached and are a logged gap. Check the next free migration number at claim (V9). Tests in the new `tests/integration/tests/consent_purge_start_help.rs` (PostgreSQL, database clock, fake data only): a newest START at 1,827 days and a minute goes, a newest opt-out stays, a START at 1,826 days stays; help rows go at 1,827 days and stay at 1,826; another number's rows stay. Privacy: Opus worker and review. Update the `messaging`, `ops` and `intake` notes and `docs/decisions.md`. Plan change D-5848: the migration is `0229_consent_purge_start_help.sql` (T862 takes `0218`); earlier numbers are history. D-6758: the migration test gives each file one schema (`tests/integration/tests/architecture_migrations.rs:295`), so `migrations/0290_consent_purge_start_help.sql` (header `-- messaging (T821)`) holds only the purge replacement and the new `migrations/0291_ops_help_forget.sql` (header `-- ops (T821)`) holds `ops.forget_help_of_contact` and its grants; T821 now runs after T988 so both numbers rise in serial order (authoritative filenames; any other number for this task is history). Plan change D-7613: this task's new migration is `migrations/0290_consent_purge_start_help.sql` and `migrations/0291_ops_help_forget.sql`; any other number given for it, here or in an older note, is out of date.",
+   "goal": "Plan change D-5399 (privacy review job 14, findings P4 and P5, Fable's choices (b) and 5 years for Casey under D-305; CON-022, CON-036; supersedes D-3753 in part; TD-CON-30 gains cases). (1) P4: `messaging.purge_expired_optout_events` (`migrations/0195_messaging_consent_purge.sql:46` to `:62`) always keeps the number's newest event, so a START older than 5 years is kept for ever although CON-022 keeps STOP, HELP and START events only 5 years after the last message. The new `migrations/0229_consent_purge_start_help.sql` replaces the function (`CREATE OR REPLACE`, same signature, grants and strict database-clock comparisons; D-7672: start from the body `migrations/0269_messaging_consent_event_clock.sql` gave it, never `0195`'s, or its clock is lost) so the newest event is kept past the cut-off only when its `action` is `opt_out`; an event a suppression row references is kept as now. Every DONE TD-CON-30 case (`tests/integration/tests/consent_purge.rs`, T321 and T563) seeds only `opt_out` events and passes unchanged. (2) P5: `ops.help_keyword` and `ops.help_request` (`migrations/0194_help_requests.sql:10`, `:36`) keep a number's help rows for ever. The same migration adds a `SECURITY DEFINER` function `ops.forget_help_of_contact(uuid)` (set `search_path`, `REVOKE ALL ... FROM PUBLIC`, `GRANT EXECUTE` to `laftly_app` only, as `0195` does) that deletes the contact's `help_keyword` row and its homeowner `help_request` rows with the rows that reference them (`ops.help_message`, append-only for the app role, `0194:34`) and returns the deleted request IDs; the app role gets no DELETE grant (D-5399 round 1). A new `ops::api::forget_help_of_contact(conn, contact)` in the new `app/ops/src/help_forget.rs` (one line in the shared `ops::api`) calls it; `app/intake/src/consent_purge.rs`'s per-number purge calls it in its transaction (plan change D-5420, job 18 pre-flight: the function deletes only rows whose latest activity is before `now() - interval '1827 days'` on the database clock, and `sweep_number` calls it only when `phone_due` is true, `consent_purge.rs:111` to `:138`, though it calls `purge_rows` regardless, `:122`; a test keeps the help rows of a waiting contact, `intake.consent_phone_wait`, whose help request is a day old), so they go with the 5-year consent records, with audit rows of IDs only. Help requests asked by email (no contact) are not reached and are a logged gap. Check the next free migration number at claim (V9). Tests in the new `tests/integration/tests/consent_purge_start_help.rs` (PostgreSQL, database clock, fake data only): a newest START at 1,827 days and a minute goes, a newest opt-out stays, a START at 1,826 days stays; help rows go at 1,827 days and stay at 1,826; another number's rows stay. Privacy: Opus worker and review. Update the `messaging`, `ops` and `intake` notes and `docs/decisions.md`. Plan change D-5848: the migration is `0229_consent_purge_start_help.sql` (T862 takes `0218`); earlier numbers are history. D-6758: the migration test gives each file one schema (`tests/integration/tests/architecture_migrations.rs:295`), so `migrations/0290_consent_purge_start_help.sql` (header `-- messaging (T821)`) holds only the purge replacement and the new `migrations/0291_ops_help_forget.sql` (header `-- ops (T821)`) holds `ops.forget_help_of_contact` and its grants; T821 now runs after T988 so both numbers rise in serial order (authoritative filenames; any other number for this task is history). Plan change D-7613: this task's new migration is `migrations/0290_consent_purge_start_help.sql` and `migrations/0291_ops_help_forget.sql`; any other number given for it, here or in an older note, is out of date.",
    "type": "build",
    "phase": 2,
    "stage": "6",
@@ -64861,7 +65145,7 @@
     "app/privacy/src/media_fetch.rs:116",
     "tests/e2e/webserver.ts:120",
     "tests/e2e/webserver.ts:249",
-    "app/adapters/src/base.rs:560",
+    "app/adapters/src/base.rs:574",
     "app/core/src/test_control.rs:32"
    ],
    "budget": {
@@ -64928,15 +65212,15 @@
     "D-6239"
    ],
    "cites": [
-    "app/server/src/business_signup.rs:636",
-    "app/server/src/business_signup.rs:705",
-    "app/server/src/business_signup.rs:788",
-    "app/server/src/business_signup.rs:1288",
-    "app/businesses/src/links.rs:437",
-    "app/businesses/src/links.rs:452",
-    "app/portals/src/business_portal.rs:349",
+    "app/server/src/business_signup.rs:645",
+    "app/server/src/business_signup.rs:718",
+    "app/server/src/business_signup.rs:793",
+    "app/server/src/business_signup.rs:1350",
+    "app/businesses/src/links.rs:490",
+    "app/businesses/src/links.rs:505",
+    "app/portals/src/business_portal.rs:353",
     "app/core/src/test_control.rs:32",
-    "app/portals/src/business_signup.rs:419"
+    "app/portals/src/business_signup.rs:425"
    ],
    "budget": {
     "files": 2,
@@ -65533,7 +65817,7 @@
    "cites": [
     "tests/integration/tests/pick_ended.rs:344",
     "tests/integration/tests/pick_lapsed_email.rs:387",
-    "tests/integration/tests/pick_moved_text.rs:438"
+    "tests/integration/tests/pick_moved_text.rs:441"
    ],
    "budget": {
     "files": 3,
@@ -65829,7 +66113,7 @@
     "D-6470"
    ],
    "cites": [
-    "app/intake/src/rules.rs:426",
+    "app/intake/src/rules.rs:467",
     "app/privacy/src/models.rs:256",
     "app/core/src/logging.rs:195"
    ],
@@ -65948,7 +66232,7 @@
     "app/picks/src/release.rs:608",
     "app/payments/src/disputes.rs:97",
     "app/picks/src/released_view.rs:91",
-    "app/calls/src/service.rs:118",
+    "app/calls/src/service.rs:110",
     "app/calls/src/routing.rs:459"
    ],
    "budget": {
@@ -66049,13 +66333,13 @@
     "app/privacy/src/scrub.rs:41",
     "app/privacy/src/scrub_context.rs:47",
     "app/ai/src/service.rs:200",
-    "app/privacy/src/photos.rs:461",
-    "app/server/src/homeowner_portal.rs:1344"
+    "app/privacy/src/photos.rs:467",
+    "app/server/src/homeowner_portal.rs:1363"
    ],
    "budget": {
     "files": 6,
     "lines": 500,
-    "context_pct": 33
+    "context_pct": 28
    },
    "checks": [
     "Ci",
@@ -66123,8 +66407,8 @@
     "D-6226"
    ],
    "cites": [
-    "app/quotes/src/intake.rs:651",
-    "app/quotes/src/intake.rs:664"
+    "app/quotes/src/intake.rs:639",
+    "app/quotes/src/intake.rs:652"
    ],
    "budget": {
     "files": 2,
@@ -66286,8 +66570,8 @@
    ],
    "cites": [
     "app/payments/src/models.rs:214",
-    "app/businesses/src/signup.rs:281",
-    "app/portals/src/confirm_pay.rs:2065"
+    "app/businesses/src/signup.rs:279",
+    "app/portals/src/confirm_pay.rs:2066"
    ],
    "budget": {
     "files": 4,
@@ -66451,7 +66735,7 @@
    "id": "T931",
    "slug": "left-business-sign-in",
    "title": "businesses and portals: CR-COMMS C06, a business that left gets no sign-in link, link exchange or session",
-   "goal": "Plan change D-6225 (CR-MONEY/CR-COMMS, Fable's rulings 1, 5 and 7 in `docs/handoff/drafts/CR-COMMS/RULINGS.md`; C06 split from part B (T930) by ruling 5, behind only T734, its real dependency; T382, which owns the sign-in files and sits in stage 6, now waits for this task). Finding C06 (`docs/handoff/drafts/CR-COMMS/CR-COMMS-findings.md`): leaving ends sessions and links but leaves member rows current, and the sign-in mailbox lookup `businesses_of_mailbox` (`app/businesses/src/api.rs:224` to `:236`), the principal `business_principal` (`app/portals/src/business_auth.rs:309` to `:335`) and the link exchange (`app/portals/src/business_auth.rs:1176` to `:1185`) never check the business's status, so a business that left can get a new link and session before the retention sweep (BIZ-051, SEC-004). Check business-not-left at mailbox discovery (`app/server/src/business_signin.rs`), at link use and at every principal build, so a leave racing a sign-in never leaves a working session; a mailbox shared with another active business still signs in to that one. Step 1, before any fix: write each listed finding's vector as an integration test against unchanged main with fake data only (names like Zelda, streets like 12 Test St, phones 555-01xx, fake `pm_`/`re_`/`CA` IDs) and the stand-ins; a vector that passes unchanged is not a defect, keeps its test as a pin and is logged in `docs/decisions.md`; only failing vectors are fixed. ChatGPT's table is an unrun static review (D-6104 ruling 4): this goal, acceptance, the TD rows and the spec win over it. Races are PostgreSQL tests on separate connections with barriers or row locks, never sleeps (the TD-PICK-59 pattern in `tests/integration/tests/release_fraud_race.rs`). sqlx static-SQL rule: `sqlx::query` takes a `&'static str`, so tests and code use literal SQL or the `query!` macros, never `format!` or `AssertSqlSafe`. Update `docs/decisions.md` (each finding fixed, or a pin with its test) and the crate `CLAUDE.md` files.",
+   "goal": "Plan change D-6225 (CR-MONEY/CR-COMMS, Fable's rulings 1, 5 and 7 in `docs/handoff/drafts/CR-COMMS/RULINGS.md`; C06 split from part B (T930) by ruling 5, behind only T734, its real dependency; T382, which owns the sign-in files and sits in stage 6, now waits for this task). Finding C06 (`docs/handoff/drafts/CR-COMMS/CR-COMMS-findings.md`): leaving ends sessions and links but leaves member rows current, and the sign-in mailbox lookup `businesses_of_mailbox` (`app/businesses/src/api.rs:225` to `:236`), the principal `business_principal` (`app/portals/src/business_auth.rs:309` to `:335`) and the link exchange (`app/portals/src/business_auth.rs:1176` to `:1185`) never check the business's status, so a business that left can get a new link and session before the retention sweep (BIZ-051, SEC-004). Check business-not-left at mailbox discovery (`app/server/src/business_signin.rs`), at link use and at every principal build, so a leave racing a sign-in never leaves a working session; a mailbox shared with another active business still signs in to that one. Step 1, before any fix: write each listed finding's vector as an integration test against unchanged main with fake data only (names like Zelda, streets like 12 Test St, phones 555-01xx, fake `pm_`/`re_`/`CA` IDs) and the stand-ins; a vector that passes unchanged is not a defect, keeps its test as a pin and is logged in `docs/decisions.md`; only failing vectors are fixed. ChatGPT's table is an unrun static review (D-6104 ruling 4): this goal, acceptance, the TD rows and the spec win over it. Races are PostgreSQL tests on separate connections with barriers or row locks, never sleeps (the TD-PICK-59 pattern in `tests/integration/tests/release_fraud_race.rs`). sqlx static-SQL rule: `sqlx::query` takes a `&'static str`, so tests and code use literal SQL or the `query!` macros, never `format!` or `AssertSqlSafe`. Update `docs/decisions.md` (each finding fixed, or a pin with its test) and the crate `CLAUDE.md` files.",
    "type": "build",
    "phase": 1,
    "stage": "5",
@@ -66515,9 +66799,9 @@
     "D-6363"
    ],
    "cites": [
-    "app/businesses/src/api.rs:224",
-    "app/portals/src/business_auth.rs:309",
-    "app/portals/src/business_auth.rs:1176"
+    "app/businesses/src/api.rs:233",
+    "app/portals/src/business_auth.rs:315",
+    "app/portals/src/business_auth.rs:1172"
    ],
    "budget": {
     "files": 4,
@@ -66608,7 +66892,7 @@
     "D-6377"
    ],
    "cites": [
-    "app/calls/src/models.rs:290"
+    "app/calls/src/models.rs:331"
    ],
    "budget": {
     "files": 5,
@@ -66813,7 +67097,7 @@
    "budget": {
     "files": 10,
     "lines": 600,
-    "context_pct": 34
+    "context_pct": 38
    },
    "checks": [
     "Ci",
@@ -67959,7 +68243,7 @@
    "budget": {
     "files": 8,
     "lines": 400,
-    "context_pct": 36
+    "context_pct": 41
    },
    "checks": [
     "Ci",
@@ -70837,7 +71121,7 @@
    "budget": {
     "files": 9,
     "lines": 800,
-    "context_pct": 45
+    "context_pct": 39
    },
    "checks": [
     "Ci",
@@ -70945,51 +71229,6 @@
    ],
    "decisions": [
     "D-7447"
-   ]
-  },
-  {
-   "id": "T1023",
-   "slug": "ci-proven-train-name-flake",
-   "title": "tests (harness): test_ci_proven's malformed train name can never equal the valid one (D-7464)",
-   "goal": "Plan change D-7464. `tests/test_ci_proven.py` `test_another_tasks_train_tip_and_a_malformed_name_are_ignored` (about `:390-397`) is flaky: its malformed name `f\"claude/train/T640-{repo.main[:12].upper()}\"` equals the valid name `name(repo)` (`:366-367`) whenever `repo.main[:12]` holds no letter a-f (about 1 run in 280), because `scripts/ci_proven.py:64` `TRAIN_REF` accepts only `[0-9a-f]{12}`; that tip then counts as this task's train and the case wrongly ends `proven=`. It went red in T1006 attempt 2's and T1018 attempt 2's hand-in smokes. Change only `tests/test_ci_proven.py`: build that malformed name as `f\"claude/train/T640-A{repo.main[1:12].upper()}\"` (12 characters of uppercase hex with at least one letter, so it never matches `TRAIN_REF` and never equals the valid name), and keep every other name in the case, its expected verdict and every other test exactly as they are. Add one deterministic, pure test (no git repo, no network) that pushes an all-digit 12-character prefix (such as `123456789012`) and a mixed one through the same name-building expression (one shared helper the flaky case also calls, not a copy) and shows the malformed name differs from the valid name and does not match `ci_proven.TRAIN_REF` for both; any direct check against `TRAIN_REF` uses the full ref with the `refs/heads/` prefix (`TRAIN_REF` is anchored on it) and also asserts that the valid name built the same way does match, so the check can fail. `scripts/ci_proven.py` stays unchanged. This is the logged spec change of a test (CLAUDE.md rule 6, `BUILD_BRIEF.md:69`): the case's intent (a malformed name is ignored) is unchanged and nothing is weakened. Run `python3 -m pytest tests/test_ci_proven.py -q` (green), `python3 scripts/validate_tasks.py` (0 errors) and `python3 scripts/gen_prompts.py --check`, then `scripts/prehandin.sh --quick`. If any other file must change, report a plan gap.",
-   "deps": [
-    "T638",
-    "T640"
-   ],
-   "owns": [
-    "tests/test_ci_proven.py"
-   ],
-   "reads": [
-    "scripts/ci_proven.py"
-   ],
-   "budget": {
-    "files": 1,
-    "lines": 40,
-    "context_pct": 8
-   },
-   "branch": "claude/task/T1023-ci-proven-train-name-flake",
-   "prompt": "kit/prompts/T1023.md",
-   "acceptance": "The malformed train name in `test_another_tasks_train_tip_and_a_malformed_name_are_ignored` is built by a shared helper as `T640-A` plus `repo.main[1:12].upper()`; a new pure test shows, for an all-digit 12-character prefix and a mixed one, that the helper's name differs from the valid name and does not match `ci_proven.TRAIN_REF`, checked on the full `refs/heads/` ref, while the valid name built the same way does match it; every other name, verdict and test in `tests/test_ci_proven.py` is unchanged; `scripts/ci_proven.py` is unchanged; `python3 -m pytest tests/test_ci_proven.py -q` passes. Reviewer checks that no assertion was weakened or removed and that only this file changed.",
-   "type": "harness",
-   "phase": 0,
-   "stage": "checkpoint",
-   "module": null,
-   "model": "claude-opus-5-5",
-   "effort": "high",
-   "reviewer_model": "claude-opus-5-5",
-   "review_areas": [
-    "harness"
-   ],
-   "requirements": [],
-   "tests": [],
-   "cites": [],
-   "checks": [
-    "Ci",
-    "Twin",
-    "Ally"
-   ],
-   "decisions": [
-    "D-7464"
    ]
   },
   {

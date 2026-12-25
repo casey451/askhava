@@ -7,17 +7,22 @@
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
 use laftly_portals::api::{
-    CookieJar, OwnerAction, OwnerAuth, OwnerAuthError, OwnerPower, PasswordProblem, Realm,
-    SecondFactor, add_owner_totp, bootstrap_owner, change_owner_password, current_session,
-    finish_passkey_registration, owner_power, owner_principal, owner_sign_in, owner_sign_out,
-    owner_signin_page, owner_step_up, passkey_registered, passkey_registration_options,
-    passkey_sign_in_options, password_problem, require_owner_step_up, sign_out_everywhere,
-    start_session,
+    CookieJar, OwnerAction, OwnerAuth, OwnerAuthError, OwnerPower, OwnerPrincipal, PasswordProblem,
+    Realm, SecondFactor, SecurityEventKind, bootstrap_owner, change_owner_password,
+    confirm_owner_totp, current_session, finish_passkey_registration, new_authenticator_page,
+    owner_power, owner_principal, owner_sign_in, owner_sign_out, owner_signin_page, owner_step_up,
+    passkey_registered, passkey_registration_options, passkey_sign_in_options, password_problem,
+    require_owner_step_up, sign_out_everywhere, start_owner_totp, start_session,
 };
 use secrecy::ExposeSecret;
 use sha1::Sha1;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
+use totp_rs::Secret;
+
+#[path = "support/failed_alert.rs"]
+mod failed_alert;
+use failed_alert::{alert_will_fail, earlier_events, kept};
 
 const PASSWORD: &str = "fake owner pass phrase 2026";
 const TOKEN: &str = "fake-bootstrap-token-0123456789abcdef";
@@ -28,7 +33,9 @@ fn at(secs: i64) -> Timestamp {
 }
 
 fn auth() -> OwnerAuth {
-    OwnerAuth::new("laftly.test", "https://laftly.test").expect("relying party")
+    OwnerAuth::new("laftly.test", "https://laftly.test")
+        .expect("relying party")
+        .with_vault(Some(std::sync::Arc::new(vault())))
 }
 
 /// RFC 6238's 6-digit SHA-1 code for `secret` at `now` (30-second steps).
@@ -43,15 +50,28 @@ fn totp_code(secret: &[u8], now: Timestamp) -> String {
 }
 
 async fn secrets(db: &mut PgConnection) -> Vec<Vec<u8>> {
-    sqlx::query_scalar("SELECT totp_secret FROM portals.owner_factor ORDER BY created_at, id")
-        .fetch_all(db)
-        .await
-        .expect("secrets")
+    let rows = sealed(db).await;
+    let open = |(factor, owner, sealed): (Uuid, Uuid, Vec<u8>)| {
+        let secret = vault().open_owner_totp((factor, owner), &sealed);
+        secret.expect("opened").to_vec()
+    };
+    rows.into_iter().map(open).collect()
+}
+
+/// The stored authenticators: row ID, owner and sealed secret.
+async fn sealed(db: &mut PgConnection) -> Vec<(Uuid, Uuid, Vec<u8>)> {
+    sqlx::query_as(
+        "SELECT id, owner_id, totp_secret FROM portals.owner_factor \
+         WHERE kind = 'totp' ORDER BY created_at, id",
+    )
+    .fetch_all(db)
+    .await
+    .expect("sealed")
 }
 
 /// The bootstrapped owner: the first authenticator's secret and the recovery codes.
 async fn bootstrapped(db: &mut PgConnection) -> (Vec<u8>, Vec<String>) {
-    let enrolment = bootstrap_owner(db, Some(TOKEN), PASSWORD, at(0)).await;
+    let enrolment = bootstrap_owner(db, (Some(TOKEN), &vault()), PASSWORD, at(0)).await;
     let codes = enrolment.expect("bootstrap").recovery_codes;
     let codes = codes.iter().map(|c| c.expose_secret().to_owned()).collect();
     (secrets(db).await.remove(0), codes)
@@ -78,13 +98,19 @@ async fn events(db: &mut PgConnection, kind: &str) -> i64 {
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_23_the_bootstrap_creates_the_owner_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
-    let none = bootstrap_owner(&mut db, None, PASSWORD, at(0)).await;
+    let none = bootstrap_owner(&mut db, (None, &vault()), PASSWORD, at(0)).await;
     assert_eq!(none.err(), Some(OwnerAuthError::NoBootstrapToken));
-    let short = bootstrap_owner(&mut db, Some("fake-short-token"), PASSWORD, at(0)).await;
+    let short = bootstrap_owner(
+        &mut db,
+        (Some("fake-short-token"), &vault()),
+        PASSWORD,
+        at(0),
+    )
+    .await;
     assert_eq!(short.err(), Some(OwnerAuthError::NoBootstrapToken));
     let (_, codes) = bootstrapped(&mut db).await;
     assert_eq!(codes.len(), 10);
-    let again = bootstrap_owner(&mut db, Some(TOKEN), PASSWORD, at(5)).await;
+    let again = bootstrap_owner(&mut db, (Some(TOKEN), &vault()), PASSWORD, at(5)).await;
     assert_eq!(again.err(), Some(OwnerAuthError::AlreadyBootstrapped));
     let owners: i64 = sqlx::query_scalar("SELECT count(*) FROM portals.owner")
         .fetch_one(&mut *db)
@@ -129,7 +155,7 @@ async fn td_sec_22_short_and_breached_passwords_are_refused(pool: PgPool) {
         Some(PasswordProblem::Breached)
     );
     assert_eq!(password_problem(PASSWORD), None);
-    let weak = bootstrap_owner(&mut db, Some(TOKEN), breached, at(0)).await;
+    let weak = bootstrap_owner(&mut db, (Some(TOKEN), &vault()), breached, at(0)).await;
     assert_eq!(
         weak.err(),
         Some(OwnerAuthError::WeakPassword(PasswordProblem::Breached))
@@ -307,6 +333,23 @@ async fn td_sec_22_logout_and_sign_out_everywhere_end_sessions(pool: PgPool) {
     );
 }
 
+/// Registers a second authenticator as the owner's page does: the key it shows, then its code.
+async fn second_totp(db: &mut PgConnection, owner: &OwnerPrincipal, now: Timestamp) {
+    let auth = auth();
+    let new = start_owner_totp(db, owner, (&auth, ROUTE), now).await;
+    let page = new_authenticator_page("fake-csrf", &new.expect("a key"), false).expect("page");
+    let part = |start: &str, end: &str| {
+        let rest = page.split_once(start).expect("start").1;
+        rest.split_once(end).expect("end").0.replace(' ', "")
+    };
+    let secret = Secret::try_from_base32(part("<p id=\"new-key\">", "</p>")).expect("base32");
+    let challenge = part("name=\"challenge\" value=\"", "\"");
+    let code = totp_code(secret.as_bytes(), now);
+    let answer = (&auth, challenge.parse().expect("ID"), code.as_str(), ROUTE);
+    let done = confirm_owner_totp(db, owner, answer, now).await;
+    assert_eq!(done, Ok(()), "second factor");
+}
+
 /// TD-SEC-06 (SEC-007): a recovery code signs in only once two factors are registered, and only
 /// once per code; the sign-in page has no email field and no email path.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
@@ -325,10 +368,7 @@ async fn td_sec_06_recovery_needs_two_factors_and_offline_codes(pool: PgPool) {
         .await
         .expect("read")
         .expect("owner");
-    let second = add_owner_totp(&mut db, &owner, ROUTE, at(40))
-        .await
-        .expect("second factor");
-    assert!(!second.expose_secret().is_empty());
+    second_totp(&mut db, &owner, at(40)).await;
     assert_eq!(secrets(&mut db).await.len(), 2);
     let spaced = format!(" {}-{} ", &codes[0][..10], &codes[0][10..]).to_uppercase();
     let recovered = (PASSWORD, SecondFactor::RecoveryCode(&spaced));
@@ -441,7 +481,7 @@ async fn passkey_answers_must_be_real_and_fresh(pool: PgPool) {
     assert_eq!(left, 0, "a challenge is used once");
     let unused = passkey_registration_options(&mut db, &owner, (&auth(), ROUTE), at(42)).await;
     assert!(unused.is_ok());
-    assert!(!passkey_registered(&mut db).await.expect("read"));
+    assert!(!passkey_registered(&mut db, at(42)).await.expect("read"));
     let options = passkey_sign_in_options(&mut db, &auth(), at(42 + 300)).await;
     assert_eq!(options, Ok(None), "no passkey, no options");
     let left: i64 = sqlx::query_scalar("SELECT count(*) FROM portals.owner_challenge")
@@ -457,4 +497,90 @@ async fn passkey_answers_must_be_real_and_fresh(pool: PgPool) {
     );
     let other = OwnerAuth::new("laftly.test", "https://elsewhere.example");
     assert_eq!(other.err(), Some(OwnerAuthError::Passkey));
+}
+
+/// Fake vault keys; they seal the owner's authenticator secret (L-0393).
+fn vault() -> laftly_privacy::api::Vault {
+    vault_of(0x39)
+}
+
+/// A vault whose sealing key is all `seal` bytes.
+fn vault_of(seal: u8) -> laftly_privacy::api::Vault {
+    use base64::Engine as _;
+    let key = |b: u8| {
+        let text = base64::engine::general_purpose::STANDARD.encode([b; 32]);
+        secrecy::SecretString::from(format!("1:{text}"))
+    };
+    let url = secrecy::SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
+    laftly_privacy::api::Vault::new(&key(seal), &key(0x93), &url).expect("vault")
+}
+
+/// L-0393 (SEC-005, PRIV-024): the table holds no usable authenticator secret. A stored one is
+/// sealed for its own row, opens only with the vault's key, and an unsealed one is refused.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l0393_the_stored_authenticator_secret_is_sealed(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (secret, _) = bootstrapped(&mut db).await;
+    let (factor, owner, stored) = sealed(&mut db).await.remove(0);
+    assert!(!stored.windows(secret.len()).any(|w| w == secret), "sealed");
+    assert!(totp_code(&stored, at(0)) != totp_code(&secret, at(0)));
+    let code = totp_code(&secret, at(0));
+    let try_with = |keys: Option<laftly_privacy::api::Vault>| {
+        let party = OwnerAuth::new("laftly.test", "https://laftly.test").expect("relying party");
+        party.with_vault(keys.map(std::sync::Arc::new))
+    };
+    let attempt = (PASSWORD, SecondFactor::Totp(&code));
+    let none = owner_sign_in(&mut db, CookieJar::new(), attempt, &try_with(None), at(0)).await;
+    assert_eq!(
+        none.err(),
+        Some(OwnerAuthError::Vault),
+        "no vault, no check"
+    );
+    let other = try_with(Some(vault_of(0x51)));
+    let wrong = owner_sign_in(&mut db, CookieJar::new(), attempt, &other, at(0)).await;
+    assert_eq!(wrong.err(), Some(OwnerAuthError::Refused), "another key");
+    let raw = sqlx::query(
+        "INSERT INTO portals.owner_factor (owner_id, kind, totp_secret, created_at) \
+         VALUES ($1, 'totp', $2, now())",
+    )
+    .bind(owner)
+    .bind(&secret)
+    .execute(&mut *db)
+    .await;
+    assert!(raw.is_err(), "an unsealed secret is refused");
+    sqlx::query("UPDATE portals.owner_factor SET id = gen_random_uuid() WHERE id = $1")
+        .bind(factor)
+        .execute(&mut *db)
+        .await
+        .expect("moved to another row");
+    let moved = owner_sign_in(&mut db, CookieJar::new(), attempt, &auth(), at(0)).await;
+    assert_eq!(moved.err(), Some(OwnerAuthError::Refused), "another row");
+    sqlx::query("UPDATE portals.owner_factor SET id = $1")
+        .bind(factor)
+        .execute(&mut *db)
+        .await
+        .expect("put back");
+    let jar = sign_in(&mut db, &secret, 0).await;
+    assert!(jar.iter().count() > 0, "its own row and key sign him in");
+}
+
+/// SEC-005, SEC-043, SEC-048, D-7661: when only the burst alert can't be raised, a wrong sign-in is
+/// still refused as one and a stale factor still asks for a fresh one; each event is stored.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_failed_alert_changes_no_refusal(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (secret, _) = bootstrapped(&mut db).await;
+    let jar = sign_in(&mut db, &secret, 0).await;
+    let owner = owner_principal(&mut db, &jar, at(301)).await;
+    let owner = owner.expect("read").expect("owner");
+    alert_will_fail(&mut db, SecurityEventKind::AuthFailed, at(0)).await;
+    let wrong = (PASSWORD, SecondFactor::Totp("123456x"));
+    let refused = owner_sign_in(&mut db, CookieJar::new(), wrong, &auth(), at(301)).await;
+    assert_eq!(refused.err(), Some(OwnerAuthError::Refused));
+    assert_eq!(kept(&mut db, SecurityEventKind::AuthFailed).await, (50, 0));
+    earlier_events(&mut db, SecurityEventKind::AuthzDenied, at(0)).await;
+    let action = (OwnerAction::Refund, ROUTE);
+    let stale = require_owner_step_up(&mut db, &owner, action, at(301)).await;
+    assert_eq!(stale, Err(OwnerAuthError::NeedsFreshFactor));
+    assert_eq!(kept(&mut db, SecurityEventKind::AuthzDenied).await, (50, 0));
 }

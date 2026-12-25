@@ -15,8 +15,9 @@ use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
 use crate::count_update;
-use crate::gate::final_gate;
+use crate::gate::{final_gate, key, spanish_pair};
 use crate::models::{self, QuotesError};
+use crate::split_domain::joins;
 
 /// JOB-009, JOB-011, TXT-016: moves an Open or No quotes yet job to Quotes ready with the
 /// first-quote text, inside the caller's transaction; any other status moves nothing.
@@ -404,10 +405,11 @@ fn folded(text: &str) -> String {
     let pieces = pieces(text);
     let keep = kept_breaks(&pieces);
     let mut out = String::with_capacity(text.len());
-    for (&(piece, _), kept) in pieces.iter().zip(keep) {
+    for (at, (&(piece, broke), kept)) in pieces.iter().zip(keep).enumerate() {
+        let ends = at + 1 == pieces.len() || piece.ends_with(['.', '!', '?']);
         if kept {
             out.push('\n');
-        } else if !out.is_empty() && !joins(&out, piece) {
+        } else if !out.is_empty() && !joins(&out, piece, broke, ends) {
             out.push(' ');
         }
         out.push_str(piece);
@@ -429,33 +431,9 @@ fn pieces(text: &str) -> Vec<(&str, bool)> {
     out
 }
 
-/// The top-level domains a split domain is rejoined on (D-3021).
-const SPLIT_TLDS: [&str; 8] = ["com", "net", "org", "biz", "us", "io", "co", "info"];
-
-/// PICK-007, D-3019, D-3021: whether `piece` joins the end of `out` with no space: a piece that
-/// is a lone "." or "." and a letter ("example\n.com"), or one that, with the letters after the
-/// last dot of `out`'s last word, spells a common top-level domain ("example.\ncom",
-/// "example.c\nom"). "Pump replaced.\nParts included" stays two words.
-fn joins(out: &str, piece: &str) -> bool {
-    let mut chars = piece.chars();
-    if chars.next() == Some('.') && chars.next().is_none_or(char::is_alphabetic) {
-        return true;
-    }
-    let last = out.rsplit([' ', '\n']).next().unwrap_or_default();
-    let Some((host, tail)) = last.rsplit_once('.') else {
-        return false;
-    };
-    let core = piece.trim_end_matches(|c: char| !c.is_alphanumeric());
-    host.chars().filter(|c| c.is_alphanumeric()).count() >= 2
-        && tail.len() <= 2
-        && tail.chars().all(|c| c.is_ascii_alphabetic())
-        && core.chars().all(|c| c.is_ascii_alphabetic())
-        && SPLIT_TLDS.contains(&format!("{tail}{core}").to_lowercase().as_str())
-}
-
 /// A piece of a number run: its digit count, or a number word (D-3022).
 #[derive(Clone, Copy)]
-enum Count {
+pub(crate) enum Count {
     Digits(usize),
     Word,
 }
@@ -480,7 +458,15 @@ fn count(piece: &str) -> Option<Count> {
 /// view: only a break between two pieces of one number run, and only when the run is not
 /// phone-shaped ([`phone_shaped`]).
 fn kept_breaks(pieces: &[(&str, bool)]) -> Vec<bool> {
-    let counts: Vec<Option<Count>> = pieces.iter().map(|&(p, _)| count(p)).collect();
+    let keys: Vec<String> = pieces.iter().map(|&(p, _)| key(p)).collect();
+    // A Spanish teen or ten counts the digits the gate gives it (D-7653).
+    let spelled = |i: usize| match spanish_pair(&keys, i) {
+        Some((0, digits)) => Some(Count::Digits(digits)),
+        _ => None,
+    };
+    let counts: Vec<Option<Count>> = (pieces.iter().enumerate())
+        .map(|(i, &(p, _))| spelled(i).or_else(|| count(p)))
+        .collect();
     let mut keep = vec![false; pieces.len()];
     let mut start = 0;
     while start < pieces.len() {
@@ -503,7 +489,7 @@ fn kept_breaks(pieces: &[(&str, bool)]) -> Vec<bool> {
 /// unbroken stretch of it adds up to 7, 10 or 11 digits (a local, a 10-digit or a 1 + 10-digit
 /// number; a number word counts as one digit). "24 36 48 60" (8) and "$450 $300 $120" (9) are
 /// not; a 3/3/4 split (10) and "$1200 $450" (7) are: privacy wins over a list.
-fn phone_shaped(run: &[Count]) -> bool {
+pub(crate) fn phone_shaped(run: &[Count]) -> bool {
     let weight = |c: &Count| match c {
         Count::Digits(n) => *n,
         Count::Word => 1,
@@ -512,11 +498,13 @@ fn phone_shaped(run: &[Count]) -> bool {
         return true;
     }
     (0..run.len()).any(|a| {
-        let mut sum = 0;
-        run[a..].iter().any(|c| {
-            sum += weight(c);
-            matches!(sum, 7 | 10 | 11)
-        })
+        // No stretch past 11 digits can match, so each start reads a few pieces only (L-2989).
+        let sums = run[a..].iter().scan(0, |sum, c| {
+            *sum += weight(c);
+            Some(*sum)
+        });
+        sums.take_while(|&sum| sum <= 11)
+            .any(|sum| matches!(sum, 7 | 10 | 11))
     })
 }
 

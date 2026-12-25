@@ -6,6 +6,7 @@
 
 use std::sync::Mutex;
 
+use jiff::Timestamp;
 use laftly_core::api::Environment;
 use laftly_privacy::api::ScrubbedText;
 use serde_json::{Value, json};
@@ -14,6 +15,7 @@ use sqlx::types::Uuid;
 
 use super::schemas::{open, reply_fields, scrubbed};
 use crate::budget::{Admission, CallScope, Step, admit, read_scoped};
+use crate::budget_purge::purge_budgets;
 use crate::models::{AiConfig, DAILY_CAP_KEY, Endpoint, Fault, Reply, Transport, calls_today};
 use crate::service::{AiOff, Intake, IntakeCall, Origin};
 
@@ -160,6 +162,74 @@ async fn td_ai_18_a_verified_web_chat_shares_her_budget(pool: PgPool) {
     let outcome = read(&pool, &transport, &config, (&text, unverified)).await;
     assert_eq!(outcome, Intake::AiOff(AiOff::NotVerified));
     assert_eq!(transport.bodies().len(), 0);
+}
+
+/// Makes every budget row `days` days older, as if its last use were that long ago.
+async fn age(pool: &PgPool, days: i32) {
+    sqlx::query!(
+        "UPDATE ai.call_budget SET last_used_at = last_used_at - make_interval(days => $1)",
+        days
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+/// PRIV-010, AI-028 (D-7658; Hermes L-3301): a budget used again within the week keeps its count
+/// through the daily purge, however long ago it was first used; one no call used for 7 days goes.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_budget_in_use_is_never_purged(pool: PgPool) {
+    let config = AiConfig::from_pairs([]).unwrap();
+    let edit = scope(Step::Card);
+    for _ in 0..3 {
+        assert_eq!(admits(&pool, &config, &edit).await, Admission::Admitted);
+        age(&pool, 6).await;
+        assert_eq!(purge_budgets(&pool, Timestamp::now(), 10).await.unwrap(), 0);
+    }
+    last_then_refused(&pool, &config, &edit, 1).await;
+    age(&pool, 8).await;
+    let gone = purge_budgets(&pool, Timestamp::now(), 1).await.unwrap();
+    assert_eq!(gone, 2, "the card's budget and that day's cap");
+    assert_eq!(admits(&pool, &config, &edit).await, Admission::Admitted);
+}
+
+/// The request's follow-up and job budgets: key, count and the time of the last use noted.
+async fn follow_up_and_job(pool: &PgPool) -> Vec<(String, i32, String)> {
+    let rows = sqlx::query!(
+        r#"SELECT key, used, last_used_at::text AS "at!" FROM ai.call_budget
+           WHERE key LIKE 'follow_up:%' OR key LIKE 'job:%' ORDER BY key"#
+    )
+    .fetch_all(pool)
+    .await
+    .unwrap();
+    rows.into_iter().map(|r| (r.key, r.used, r.at)).collect()
+}
+
+/// PRIV-010, AI-028 (D-7658; Hermes L-3301): a refused call counts as a use. A spent budget asked
+/// for every 6 days stays spent through every purge, with the other budgets the call asked for; more
+/// refusals the same day write nothing; once nothing asks for 7 days it goes and starts again.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_spent_budget_still_asked_for_is_never_purged(pool: PgPool) {
+    let config = AiConfig::from_pairs([]).unwrap();
+    let follow_up = scope(Step::FollowUp);
+    last_then_refused(&pool, &config, &follow_up, 1).await;
+    for week in 0..3 {
+        age(&pool, 6).await;
+        assert_eq!(admits(&pool, &config, &follow_up).await, Admission::Budget);
+        let noted = follow_up_and_job(&pool).await;
+        assert_eq!(admits(&pool, &config, &follow_up).await, Admission::Budget);
+        assert_eq!(follow_up_and_job(&pool).await, noted, "one write a day");
+        purge_budgets(&pool, Timestamp::now(), 10).await.unwrap();
+        assert_eq!(noted.len(), 2);
+        assert_eq!(follow_up_and_job(&pool).await, noted, "round {week}");
+    }
+    age(&pool, 8).await;
+    purge_budgets(&pool, Timestamp::now(), 10).await.unwrap();
+    assert_eq!(follow_up_and_job(&pool).await, []);
+    assert_eq!(
+        admits(&pool, &config, &follow_up).await,
+        Admission::Admitted
+    );
 }
 
 /// TD-AI-18 (AI-028, PICK-006): a homeowner who spent the job's 60 calls does not stop a

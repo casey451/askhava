@@ -58,6 +58,7 @@ mod free_wins;
 mod handlers;
 mod health_figures;
 mod intent_http;
+mod intent_open;
 mod late;
 mod ledger;
 mod models;

@@ -2,14 +2,48 @@
 
 These are decisions Claude made on its own and logged so the build never waits (`BUILD_BRIEF.md:542`). Older entries below may have been superseded by a later decision (the own-or-rent question, the 12-month price lock and then any price lock (D-1494), the 1-business-day reply, the call window, the heat text and 211 lines); the spec in `docs/spec/` and the latest `D-###` win (D-482). None of them blocks anything. Each item names its entry in `docs/decisions.md`, which has the exact source lines. The ones most worth a second look come first.
 
-## Someone hurt by a garage door gets the 911 text (D-7643, draft, December 23, 2026)
+## Someone hurt by a garage door gets the 911 text (D-7643, December 25, 2026)
 
-This waits for your yes. In October you ruled "Fire-truck list only", so it isn't merged without you.
+You said yes to this on December 25, 2026. It adds one case to your October ruling, "Fire-truck list only".
 
 - **What it adds.** When a homeowner texts that a person or pet is hurt or trapped by a garage door, she gets the same 911 text as for a gas smell. No business gets the job until she replies SAFE.
-- **Why.** Garage doors are on at launch. The door is heavy, and today a text like "the garage door fell on my leg" just starts a normal job.
+- **Why.** Garage doors are on at launch. The door is heavy, and before this a text like "the garage door fell on my leg" just started a normal job.
 - **What stays the same.** The words of the 911 text don't change. A broken door, a snapped spring or a door that fell on a car is still a normal job. No other injury or health words are added.
 - **One limit.** The text talks about gas, smoke and power lines, then says to get everyone out and call 911. It doesn't mention a door. Changing those words would be a separate decision.
+
+## Garage doors are on at launch (D-7629, December 23, 2026)
+
+You asked for this. Fable worked out the license rule. Nothing below waits for you.
+
+- **Why it was off.** Arizona's contractor rules have no license class with "garage door" in its name, so the build kept the trade shut until someone confirmed a class.
+- **What we found.** The seven Arizona garage door companies we looked at showed the Finish Carpentry license (CR-60) on their Thumbtack profiles. Its rule text covers "metal doors" and "automatic door closers". One was also seen with a general residential license (B). These are badges on Thumbtack, not state records, and seven is a small sample.
+- **The rule now.** Garage door jobs go to businesses whose state record shows Finish Carpentry (R-60, CR-60), Carpentry (R-7, CR-7) or a general residential license (B, B-3, KB-1, KB-2). Handymen don't get these jobs, because springs and cables are dangerous, and the app now checks her words for that, in English and Spanish. A handyman can still replace a rubber seal or trim. A new outlet for an opener goes to an electrician.
+- **Other states.** This list is Arizona's. Each new state needs its own list before garage doors opens there.
+- **What the homeowner sees.** Six short questions and up to three photos. The spring question and the photo requests tell her to look from the floor and not to touch the springs or cables. Nothing tells her to fix anything herself.
+- **You decided, December 24:** garage doors are "going to be treated just like any other service." So the trade opens like the others and does not wait for the state's written answer, and there is no separate 911 text for garage door injuries (your October ruling stands).
+- **Worth checking before launch, like any license question:** ask the Registrar of Contractors, "Which residential classification covers installing and repairing residential garage doors, springs and openers? Does it also cover a hard-wired opener, and the low-voltage wiring for its wall button and safety sensors, or does that need R-11 or R-67? Do R-61 and R-62 cover garage door work within their limits?" If they name a different class, changing the list is one line.
+- **Still off:** junk removal.
+
+## City license numbers are no longer mistaken for phone numbers (D-7653, December 24, 2026)
+
+Fable decided this for you; nothing needs you now.
+
+- **What was wrong.** The sign-up form checked a city license number the way it checks a business name, so a real number like "2024-00123" was refused as a phone number.
+- **What it does now.** The field takes letters, numbers, spaces and - / . #. It refuses a web address, an email address, or digits that are a real phone number.
+- **One new sentence on the form:** "Use only letters, numbers, spaces and - / . # in the city license number." It is in English only, like the form's other error messages.
+
+## When "safe" ends an emergency hold (D-7635, December 23, 2026)
+
+Fable decided this for you. It changes wording you approved earlier, so please read it; nothing waits for you.
+
+- **What changes from what you approved.** After a gas, smoke or fire message we hold the job until she says she is safe. You approved letting a plain "ok" or "yes" count (D-128, "Fix it all"). They no longer do, because "ok" may only mean "got it".
+- **Why.** "I'm ok but my son isn't" used to end the hold. Adding more danger words did not fix it. Now a reply counts only when we know every word in it: "we're safe", "we're all fine, thanks", "my kids and I are safe". Anything else, a typo included, keeps the hold.
+- **What it costs.** Some honest replies are asked again, like "we're safe, my husband shut off the gas". She replies SAFE and it goes on.
+- **A new text, sent once:** "Laftly: We can't send help. If anyone is in danger, call 911. Your request waits until you reply SAFE." If she answers it with only "ok" or "yes", it goes one more time.
+- **A new reminder after 24 hours:** "Laftly: Your request is waiting. Reply SAFE when everyone is safe."
+- **The Spanish is a draft** for the native speaker: "Laftly: No podemos enviar ayuda. Si alguien está en peligro, llame al 911. Su solicitud espera hasta que responda SEGURO." and "Laftly: Su solicitud está en espera. Responda SEGURO cuando todos estén a salvo."
+- **Add both texts to the fire and gas desk check,** with the 911 text.
+- **Two faults found on the way, both fixed.** "I'm safe" was read as a name and cut, so it never counted. After HELP, SAFE went to your help inbox and did not end the hold.
 
 ## What counts as reading a homeowner's details (D-7623, December 23, 2026)
 
@@ -324,7 +358,7 @@ Casey asked Fable to decide these; nothing needs you now.
 - **Not wired yet (D-2593).** The daily list import does not call this yet and no sender delivers the email.
 ## The homeowner calls contact card (T199, D-2409 to D-2413, November 10)
 
-- **Copy still to fix.** The welcome email's third line still says "Save the attached contact card", but the card is now a link to the download in the business portal, not an attachment. The line is pinned word for word by a test another task owns (`tests/integration/tests/business_consent.rs`), so a follow-up task that owns that test rewrites it (for example "Save the contact card from your business account"). Nothing is sent to a real business before then.
+- **Copy fixed (D-7645, December 23, 2026).** The welcome email's third line said "Save the attached contact card", but the card is a link, not an attachment. It now says "Save the contact card linked at the end of this email".
 
 ## Handyman split jobs: your ruling (plan change, D-2407 and D-2408, November 10)
 
@@ -3141,7 +3175,7 @@ Two large queued tasks were each split in two: the homeowner choosing a package 
 
 - Open item: sending the pick code by email when the homeowner can't be texted is put off for now. Doing it safely needs its own locked storage for the email she gives in chat, kept apart from the email she may share with the business she picks. That is a separate plan change. Until then the pick code still comes by a Verify text, and a homeowner who has opted out of texts can't get a code on the quote page.
 - The Confirm link in a business email asks for a code by text only. A business person with no phone that gets texts can't use that link yet; they sign in to the portal instead.
-- The owner's "phone linked" email can't be sent when the phone's last 4 digits aren't stored. You approve the phone on the waiting-phones page instead.
+- The owner's "phone linked" email is sent without the phone's digits since December 25, 2026 (D-7657). You can approve the phone from that email or on the waiting-phones page.
 - The full J1 and J2 journeys were too big for one task, so they are now three. A small test-setup task makes the time-jumping journeys (J3 and J4) run last, so they can't break other tests.
 - A restore never sends money back by itself. A charge it can't match is listed for you, and the nightly money check refunds it.
 - Nothing needs you now.
@@ -3759,7 +3793,7 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 ## "Link this phone" from the email now links the phone (T458, D-5173, D-5174, November 21)
 
 - **What changed.** When a staff phone is blocked on a call, the email's "Link this phone" link can now link that phone for a signed-in owner or "Confirm and billing" team member. The owner's link works at once. A team member's link works only after the owner approves it, and the page says so.
-- **Worth knowing.** The email that asks the owner to approve a phone a team member linked this way cannot be sent yet: it names the phone's last 4 digits, and for a phone linked from a blocked call we keep no digits. Until that is solved the owner approves the phone on the phones page of the business account. Also, no email carries the "Link this phone" link yet (recorded in D-3675).
+- **Worth knowing.** The email that asks the owner to approve a phone a team member linked this way is sent since December 25, 2026, and names no digits of the phone, because we keep none (D-7657, at the end of this file). The owner can approve from that email or on the phones page of the business account. Also, no email carries the "Link this phone" link yet (recorded in D-3675).
 - **Nothing needs you now.**
 - A licensed-trade (ROC) business now gets a job card only while its latest license check reads Active and is under 72 hours old; every day the ROC list loads, each active business gets that day's check, so the "checked on" date on a quote card is current (D-5123, D-5124). If the ROC list and the live lookups both fail for 72 hours, ROC cards stop until one works again, as LIC-008 intends.
 - If the state's ROC list can't be loaded, each licensed business whose last good check is going stale now gets one email after 24 hours saying so and naming when its job cards will pause; at 72 hours after its last good check the account is paused, and it resumes by itself, with no review, on the first list that shows the license Active. The pauses and resumes are counted in your weekly digest (T655, D-5184 to D-5186). Nothing needs you.
@@ -4102,3 +4136,79 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - When the AI answers "this fits none of our kinds of work", the health page no longer counts that as an AI error (D-7611). Real errors still show.
 - **D-7615** (December 22, 2026): PR #55, the October expert library, is closed without merging and its branch is kept. Queued for when the build resumes: the AI's one follow-up question, which intake allows but never asks today. Open for the lawyer: whether an alarm business that holds only a BTR certificate may sign up.
 - **D-7628** (December 23, 2026): a homeowner who texts only "huele a gas" now gets the 911 text in Spanish; before, it went in English. "Mi medidor de gas está silbando" (the meter is hissing) now counts as an emergency too. If you ever want the 911 text to carry both languages at once, that is a wording change for you to approve; it is not planned.
+- **D-7632** (December 23, 2026): when a business has no name we can show, her text about that pick used to never go out. It now says "The business you picked" (Spanish "El negocio que eligió"), "the other business you chose" ("el otro negocio que eligió") for her backup, or "A business" ("Un negocio") in her list of quotes. The Spanish is a draft for your native-speaker review.
+- The 911 text no longer goes out for a stove burner in Spanish, a "sparkling new" outlet, a non-smoking home, a smoked brisket, or a car or burglar alarm said in Spanish (D-7632). A Spanish "alarma de seguridad" still gets it, because it also means a safety alarm. "My outlet is sparkling" still gets it, because she may mean sparking.
+- **D-7633** (December 23, 2026): texts now stop earlier in the evening for some out-of-town area codes, because part of each area is an hour or more ahead: 334 (Alabama), 219 (Indiana), 458 (Oregon), 250, 236, 257, 672 and 778 (British Columbia), 367 and 581 (Quebec), and 306, 639 and 474 (Saskatchewan). Phenix City, Alabama is in the Central zone by law but runs on Eastern time, so we go by the clock people there use. Arizona numbers are not affected.
+- **D-7647** (December 23, 2026): the accessibility check, which takes about 30 minutes, no longer repeats itself when a branch takes in the newest main and not one byte of the branch changes. It still runs in full whenever anything differs, whenever GitHub can't be read, and on main every night.
+- **D-7645** (December 23, 2026): the welcome email told a new business to save the "attached" contact card, but nothing is attached: the card is a link. It now says "Save the contact card linked at the end of this email". The email is in English only, so there is no Spanish to check. Also, a Google link with a profile number is now saved as that number alone, so a search added to it is never shown, and a business whose state record has no usable phone number is offered the email or letter step instead of a text that could never arrive.
+- **D-7641** (December 23, 2026): the check that keeps phone numbers, addresses, gate codes and links off job cards and quote notes now catches more ways of writing them, such as "Gate code 4,412", "x.com/joe" and "4521A Elm Street". It no longer bounces "Pump replaced. Net price below" or "Walls are white. Power washing needed." A homeowner can no longer add a line that looks like Laftly's own, such as "No introduction fee for this job."
+  - New words on the quote form: "Keep each package name to 100 characters or fewer." The quote form is in English only today. The Spanish, for when it has a Spanish version, is a draft for your native-speaker review: "Use 100 caracteres o menos en el nombre de cada paquete."
+- **D-7644** (December 23, 2026): when a business withdraws its quote and another business sends one, the homeowner is now texted about the new quote; before, she heard nothing because the count was the same. New text for this, English and a Spanish draft for your native-speaker review:
+  - "You now have 1 quote for request 1001. 1 of 4 businesses has quoted so far. See it here: ..."
+  - "Ya tiene 1 cotización de la solicitud 1001. 1 de 4 negocios ha cotizado hasta ahora. Véala aquí: ..."
+  - Also, a business that pauses after getting a job card still counts as covering that job, so its card no longer goes to businesses that asked only for jobs nobody else covers.
+- **D-7646** (December 23, 2026): on a Spanish request, the page where she types her pick code now shows its headings, its status lines, the hint for a texted code and the "Send a new code" button in Spanish. All of it is a draft for your native-speaker review. The field labels, the error messages by the fields and "Finish my pick" on that page are still in English; they wait for your redesign. The new Spanish, with the English it stands for:
+  - "Finish your pick for request 1042" / "Termine de elegir para la solicitud 1042" (the browser tab's title stays English, like the rest of the page)
+  - "You picked quote #2." / "Usted eligió la cotización #2."
+  - "Fix this to finish your pick" / "Corrija esto para terminar de elegir"
+  - "Send a new code" / "Enviar otro código"; "Send a new code by email" / "Enviar otro código por correo"
+  - "Call me with the code instead" / "Llámenme con el código"; "Call me with a new code" / "Llámenme con otro código" (the reader is the one speaking)
+  - "Get help" / "Pida ayuda"
+  - "Type or paste the code from our text, or your phone may fill it in. It works for 10 minutes. If it runs out, press "Send a new code". You won't lose your answers." / "Escriba o pegue el código de nuestro mensaje de texto, o su teléfono puede ponerlo solo. Sirve por 10 minutos. Si se vence, toque "Enviar otro código". No perderá sus respuestas."
+  - "Type or paste the 6-digit code we sent you. ..." / "Escriba o pegue el código de 6 dígitos que le mandamos. Sirve por 10 minutos. Puede pedir otro sin perder sus respuestas."
+  - "Enter the code from our email. ..." / "Ingrese el código del correo. Es válido por 10 minutos. Puede pedir otro sin perder sus respuestas."
+  - "Enter the code you heard. ..." / "Ingrese el código que escuchó. Es válido por 10 minutos. Puede pedir otro sin perder sus respuestas."
+  - "Enter the 6-digit code from our email." / "Ingrese el código de 6 dígitos del correo."; "Enter the 6-digit code you heard." / "Ingrese el código de 6 dígitos que escuchó."
+  - "Nothing was picked, and no code was sent. Picking on this page isn't open yet." / "No se eligió nada y no se mandó ningún código. Todavía no se puede elegir en esta página."
+  - "We texted a 6-digit code to your phone. Type it below to finish your pick." / "Le mandamos un código de 6 dígitos por mensaje de texto. Escríbalo abajo para terminar de elegir."
+  - "We emailed you a 6-digit code. Enter it below to finish your pick." / "Le mandamos un código de 6 dígitos por correo. Escríbalo abajo para terminar de elegir."
+  - "We called your phone with a 6-digit code. Enter it below to finish your pick." / "Le llamamos con un código de 6 dígitos. Escríbalo abajo para terminar de elegir."
+  - "We can't send your code here. You haven't picked a quote yet." / "No podemos mandarle el código aquí. Todavía no ha elegido ninguna cotización."
+  - "We can call your phone and read you the code." / "Le podemos llamar para leerle el código."
+  - "We can't place the call right now. Calls stop at night and after a daily limit." / "No podemos llamarle ahora. Las llamadas paran de noche y después de un límite diario."
+  - "We can't text your phone right now, so no code was sent and nothing was picked." / "Ahora no podemos mandarle mensajes de texto, así que no se mandó ningún código y no se eligió nada."
+  - "You already have a pick, and that business has accepted it. Your pick stays as it is." / "Usted ya eligió, y ese negocio ya aceptó. Su elección se queda como está."
+  - "That code didn't match 5 times, so new codes are paused for 15 minutes. After that, press "Send a new code"." / "Ya van 5 códigos incorrectos, así que los códigos nuevos están en pausa por 15 minutos. Después, toque "Enviar otro código"."
+  - The same line after a called code (new in English too): it ends "press "Call me with a new code"." / "toque "Llámenme con otro código"."
+  - "That's 5 wrong codes. Wait 15 minutes, then ask for a new code by email." / "Ya van 5 códigos incorrectos. Espere 15 minutos y pida otro por correo."
+  - "We've sent as many codes as we can today. Please try again tomorrow." / "Ya mandamos todos los códigos que podemos hoy. Inténtelo de nuevo mañana."
+  - "We couldn't send the code. Press "Send a new code" to try again." / "No pudimos mandar el código. Toque "Enviar otro código" para intentarlo otra vez."
+  - "We couldn't email the code. Press "Send a new code by email" to try again." / "No pudimos mandar el código por correo. Toque "Enviar otro código por correo" para intentarlo otra vez."
+  - "This quote can't be picked right now, so your pick didn't go through. Go back to your quotes to see where things stand." / "Ahora no se puede elegir esta cotización, así que su elección no se guardó. Vuelva a sus cotizaciones para ver cómo va todo."
+- **D-7646**: Spanish now says "usted" everywhere, in texts, emails and pages. The pick-code page was the one place that said "tú". The rule is in the voice guide (`docs/voice.md`).
+- When a business ticks "Save this card" and that box can't be checked because of a fault on our side, the payment now goes through and the page says the card wasn't saved (D-7646). Before, the press failed after the job had already moved.
+- **D-7655** (December 23, 2026): the optional "auto-confirm and pay if picked" box is not switched on yet, and a check found seven small faults in the code behind it. No one has been charged by it. They are now part of the work that must be done before it goes live: a business is only told its box was turned off when it really was, a second run never charges twice or loses track of a payment, and a declined automatic charge goes quietly back to the normal Confirm step. Also added: a business whose license or account is no longer good is not charged, and if Stripe warns of fraud on an automatic charge, the business is refunded and the homeowner goes back to her quotes at once.
+- **D-7663**: the secret behind your authenticator app's codes is now stored encrypted. `server bootstrap-owner` therefore needs the two vault keys set first. Keep the paper copy of `VAULT_KEY`: without it your app's codes stop working, and there is no page yet to add a second way to sign in.
+- When the home page's numbers are more than a minute old, one visitor's page fetches new ones and everyone else sees the last ones for that moment (D-7652). Before, every visitor's page fetched them at once.
+- **D-7674**: a check of the finished code found that none of your owner pages would have opened on the real server, because the database user the site runs as was not allowed to record that you are signed in. Our tests use an all-powerful database user, so they never noticed. It is fixed, and a new test now checks every database command in the app against that limited user's real permissions.
+- **D-7675**: you now have a "Sign-in methods" page, linked from the owner home and settings. It adds a passkey (fingerprint, face or security key) or another authenticator app, and removes one while at least two stay. Add a second one right after your first sign-in: until then a warning stays on your home page, and your paper recovery codes do not work. Each change signs out your other devices and raises an alert, so you would see one you did not make.
+- **D-7678**: when the site asks you to confirm it's you, you can now use your passkey instead of typing a code. Before, only a code worked.
+- **D-7680**: if you lose every sign-in method, two paper recovery codes now get you back in for good. The first code signs you in; within 30 minutes a second one lets you add a new passkey or app. The new method starts to work 24 hours later, so a thief with your password and two codes cannot take over at once: your home page shows the waiting method, an alert is raised, and you can remove it from any device that still works. You approved this on December 25, and the alert also reaches your phone, as an email to your alert address.
+- **D-7649** (December 23, 2026): fixes to texts and emails.
+  - The Spanish text to a business whose job was canceled said its "número de llamadas" (how many calls) had stopped working. It now says "el número de teléfono de ese trabajo ya no funciona". The Spanish is a draft for your native-speaker review.
+  - The email-limit alert to you could say "at 70%" when use had already dropped back. It now says: "Laftly email use passed its alert level earlier and is below it now. If this happens often, upgrade the email plan in the provider dashboard."
+  - Once a homeowner answers SAFE, a text still waiting to ask for SAFE is no longer sent.
+- **D-7650** (December 23, 2026): the automatic call to your phone about a critical safety alert can now ring a second time, but only when the phone company never told us whether the first call went through. If neither call is ever confirmed, a High alert in the owner portal says so. The "Call from the Laftly number" button never rings the homeowner twice for one press; if nothing happens, press it again. A business whose state record is missing its town or ZIP code is no longer offered a letter, since it could not arrive. The test copy of Laftly can no longer send real email at all.
+- **D-7665** (December 24, 2026): a homeowner's page has a new line, shown when more than 20 different picks come from one internet address in an hour. Drafts for your review, the Spanish by a native speaker:
+  - "We can't save more changes to your pick right now, so nothing was picked and no code was sent. Please try again in an hour." / "Ahora no podemos guardar más cambios a su elección, así que no se eligió nada y no se mandó ningún código. Inténtelo de nuevo en una hora."
+- **D-7658** (December 25, 2026): how long small technical records are kept. Until now these were never deleted. A lawyer should read this list before launch, together with the privacy policy, which does not name them yet:
+  - Wrong PIN tries on the masked phone lines (a scrambled code of the caller's number, never the number itself), and refused LINK texts: 7 days.
+  - The record of each PIN try of one call: 7 days.
+  - The counters that limit how often the AI is called for a person, a request or a job: 7 days after the last use, and a refused try counts as a use. Each of these counters ages by itself: one that nothing asks for in 7 days starts again, even if it was used up and even while the same request makes other AI calls. The daily limits still apply.
+  - A web chat session: 7 days after it starts. If a consent record points to it, the row stays as long as that consent record, but the part that ties it to the person's browser is erased.
+  - The record that a sign-in or confirm code was sent (never the code itself): 30 days, also after someone uses "Delete my data".
+- **D-7682** (December 25, 2026): the business sign-up now says what is wrong in three more cases. The Spanish words are drafts for a native speaker.
+  - A licensed trade with no ROC number comes back at once: "Enter your ROC license number." / "Escriba su número de licencia del ROC." Before, the business was signed up and then stuck.
+  - A business that changes its form but keeps the text phone from the sign-up it already started used to get an error page. It now reads: "That phone is on the sign-up you already started. Use another phone, or choose email only." / "Ese teléfono ya está en el registro que usted empezó. Use otro teléfono o elija solo correo electrónico."
+  - If its license no longer covers a job it ticked, the page says: "Nothing was saved. Your license does not cover some of these job types. Check the list and save again." / "No se guardó nada. Su licencia no cubre algunos de estos tipos de trabajo. Revise la lista y guarde de nuevo." That page is in English only today, so the Spanish waits until it has a Spanish version.
+  - Before the first state license list is loaded, a licensed business still can't finish signing up, but its number is now kept and checked the next time it continues. "ROC list imported" is on the checklists for restarting the build and for going live.
+- **D-7657** (December 25, 2026): when someone on a business's team links a new phone, the owner now gets the email about it. Before, that email could never go out, because it needed digits of the number that we don't keep. "{member}" is the teammate's sign-in email address, or "Someone on your team" if we can't read it. Drafts for your review, the Spanish by a native speaker:
+  - "{member} linked a new phone to {business} on Laftly. It works only after you approve it: {link}" / "{member} vinculó un teléfono nuevo a {business} en Laftly. Solo funcionará cuando usted lo apruebe: {link}"
+  - With no name to show: "Someone on your team" and "your business" / "Alguien de su equipo" and "su negocio".
+- **D-7670** (December 25, 2026): business home pages, your scorecard and the old-data clean-up stay quick as records grow. Nothing you see changes.
+- **D-7672** (December 25, 2026): texting-permission and opt-out records are kept 5 years after our last message to a number. A number we never texted, and that never texted us, had no such date, so its records were never deleted. Its 5 years now run from the newest permission or opt-out we have for it. When we change the key that scrambles phone numbers, old opt-outs are now carried over to the new key, so they still count for the right person. A number that opted out still stays on the do-not-text list for good. A number's newest STOP or START record is still kept past the 5 years; a planned task (T821) lets an old START go.
+  - **Our own addition, longer than the rule:** a permission, an opt-out, a START text or a new request that comes after the last message also starts the 5 years again. So a person who asks for work today, before our first text, does not lose the record of an old permission or opt-out the same night. This keeps some records longer than "5 years after our last text".
+  - **For the lawyer reading the retention periods before launch:** the "Your data" page says "kept locked for 5 years after our last text", and the privacy policy says "5 years after our last message to that number". Neither mentions a number we never texted, nor this addition. Please check whether the addition may stay and whether both texts need a line about it.
+- **D-7676** (December 25, 2026): when someone types a phone number in the web chat and never proves it is theirs with the texted code, we now delete that number 48 hours after it was typed. Before, it stayed for good. It is deleted once a day, so it is gone 2 to 3 days after it was typed. We keep it if anything shows a real person or real work behind it: a right code (also when no request follows, because the limit on new requests is reached or the person said they are under 18), a request, a job, a texting permission, an opt-out, a name, a message or a request for help. If someone types the same number again, or it is being used at that moment, we wait until a day after the last use. Still open: a number that was proven with the right code but never led to a request, message or permission has no delete date yet, so it stays. For the lawyer reading the retention periods before launch: the privacy policy does not name this period yet.
+- **D-7668** (December 24, 2026): the test site will be able to send real email, but only to addresses you list. Anything addressed to anyone else is stopped before it leaves, and the stop is written down. Nothing to do now. When you set up the test accounts, you'll add a sending domain and a Resend key made just for the test site. Later Claude sends you one message with two settings to fill in, the first being the list with your own email addresses. Until then, no email arrives from the test site. No real homeowner or business gets an email before you say go live.
+- **D-7654** (December 23, 2026): a safety fix to the automatic checks. They skip slow steps when the same code already passed, and a file added in the wrong folder could have faked that "already passed" answer. That way in is now closed. Nothing changes for customers, and there is nothing for you to do. A small queued task, T1023, was also dropped because its work was already done.

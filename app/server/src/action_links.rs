@@ -93,7 +93,7 @@ use laftly_businesses::api::{
 };
 use laftly_calls::api::{LinkAction, link_by_action};
 use laftly_core::api::{Clock, Environment, Settings, SystemClock, arizona_time};
-use laftly_intake::api::Admission;
+use laftly_intake::api::{Admission, LimitError};
 use laftly_jobs::api::{job_facts, job_number};
 use laftly_payments::api::{JobCodes, JobFeeFacts, receipt_for, resolve_fee_facts};
 use laftly_picks::api::{
@@ -1443,6 +1443,16 @@ enum Sent {
     TryLater,
 }
 
+/// Whether `admitted` let the quote through. A limit that could not be checked refuses it like a full
+/// one (D-1951) and is logged here, so an outage does not look like too many quotes (SEC-014, R5,
+/// Hermes L-3435).
+fn quote_admitted(admitted: &Result<Admission, LimitError>) -> bool {
+    if let Err(error) = admitted {
+        tracing::error!(%error, "quote limit not checked");
+    }
+    matches!(admitted, Ok(Admission::Admitted))
+}
+
 /// SEC-026, PICK-040, BIZ-049, D-2206: uses the Quote link and sends the quote in one
 /// transaction, committed only when the quote was stored.
 async fn send_quote(
@@ -1461,7 +1471,7 @@ async fn send_quote(
     };
     let business = target.business;
     let admitted = admit_quote(&links.pool, (business, Some(ip)), links.clock.real_now()).await;
-    if !matches!(admitted, Ok(Admission::Admitted)) {
+    if !quote_admitted(&admitted) {
         return Ok(Sent::TryLater);
     }
     let mut tx = links.pool.begin().await.map_err(failed)?;
@@ -1646,7 +1656,7 @@ async fn done_page(
 }
 
 #[cfg(test)]
-mod real_time_tests {
+pub(crate) mod real_time_tests {
     //! D-5836: the action links read sessions at `real_now()` under an advanced test-control
     //! clock. Fake values only.
 
@@ -1676,7 +1686,7 @@ mod real_time_tests {
     }
 
     /// An owner signed in at real time through a used Confirm link (a 30-day session).
-    async fn signed_in(pool: &PgPool, at: Timestamp) -> CookieJar {
+    pub(crate) async fn signed_in(pool: &PgPool, at: Timestamp) -> CookieJar {
         let mut tx = pool.begin().await.expect("tx");
         let business = create(&mut tx, false, at).await.expect("business");
         let member = add_owner(&mut tx, business, Uuid::new_v4(), at).await;
@@ -1726,3 +1736,7 @@ mod real_time_tests {
         assert!(matches!(posted, Err(Stop::NotFound)));
     }
 }
+
+#[cfg(test)]
+#[path = "tests/quote_limit.rs"]
+mod quote_limit_tests;

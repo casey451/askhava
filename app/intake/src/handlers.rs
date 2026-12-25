@@ -10,7 +10,8 @@
 //! Intake timer did), closes the request once all its jobs are final, and texts the INT-019 line,
 //! held to 8 a.m. at night. Consent is the first text (D-419), so every request with a consent
 //! record gets both texts; the reminder goes once per job (the outbox key over template, contact
-//! and job).
+//! and job), a SAFE hold's once per hold of the request (its subject is the request and
+//! the hold, D-7649).
 //!
 //! T857 (CON-021, CON-007, CON-005, TXT-034, D-5848): [`queue_body`] is the one guarded sink of
 //! request texts (`conversation::queue_text` renders and calls it). It resolves the request from
@@ -46,8 +47,8 @@ use laftly_core::api::{
 };
 use laftly_jobs::api::{JobRow, JobStatus, current, job_number, move_to, restart_timer};
 use laftly_messaging::api::{
-    HelpNotice, Language, NewText, Relation, enqueue, last_text, queue_help_notice, render,
-    spanish_switch,
+    Exemption, HelpNotice, Language, NewText, Relation, enqueue, enqueue_exempt, last_text,
+    queue_help_notice, render, spanish_switch,
 };
 use laftly_ops::api::{
     Actor, Asker, HelpLimits, HelpOpened, NewAlert, Severity, help_keyword_recent,
@@ -68,6 +69,7 @@ use sqlx::{Connection, PgConnection, PgPool};
 use crate::consent_guard::{TextKind, may_queue};
 use crate::models::{self, IntakeError};
 use crate::rules::language_from_code;
+use crate::safe_again::reminder_template;
 use crate::service::{Queued, TextIn};
 
 /// The `core.task` kind of a job's no-reply step (INT-019).
@@ -266,13 +268,32 @@ pub async fn no_reply_step(
     }
     let job = current(db, wait.job).await.map_err(|_| IntakeError::Job)?;
     match wait.step {
-        NoReply::Remind if waiting(&job, wait.from) => tell_in_window(db, secret, wait, now).await,
+        NoReply::Remind if waiting(&job, wait.from) => remind(db, secret, wait, now).await,
         NoReply::Close => close(db, secret, wait, (&job, now)).await,
         NoReply::Tell if closed_by_wait(&job, wait.from) => {
             tell_in_window(db, secret, wait, now).await
         }
         NoReply::Remind | NoReply::Tell => Ok(None),
     }
+}
+
+/// The reminder under the homeowner's lock, the job read again there: a reply being handled goes
+/// first, so a SAFE leaves nothing to remind her of (INT-005, D-7649).
+async fn remind(
+    db: &mut PgConnection,
+    secret: &SecretString,
+    wait: &Wait,
+    now: Timestamp,
+) -> Result<Option<Queued>, IntakeError> {
+    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let open = models::lock_homeowner_request(&mut tx, wait.conversation).await?;
+    let job = current(&mut tx, wait.job).await;
+    if !open || !waiting(&job.map_err(|_| IntakeError::Job)?, wait.from) {
+        return Ok(None);
+    }
+    let sent = tell_in_window(&mut tx, secret, wait, now).await?;
+    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    Ok(sent)
 }
 
 /// The first instant step `wait` may act: the reminder at 24 hours (in the window), the close
@@ -298,11 +319,11 @@ async fn tell_in_window(
         queue_step(db, wait, open).await?;
         return Ok(None);
     }
-    let template = match wait.step {
-        NoReply::Remind => REMINDER_TEMPLATE,
-        NoReply::Close | NoReply::Tell => CLOSED_TEMPLATE,
+    let what = match wait.step {
+        NoReply::Remind => reminder_template(db, wait.conversation, REMINDER_TEMPLATE).await?,
+        NoReply::Close | NoReply::Tell => (CLOSED_TEMPLATE, None),
     };
-    tell(db, secret, wait, template).await
+    tell(db, secret, wait, what).await
 }
 
 /// Still in Intake, waiting since `from`.
@@ -368,7 +389,7 @@ async fn tell(
     db: &mut PgConnection,
     secret: &SecretString,
     wait: &Wait,
-    template: &'static str,
+    (template, hold): (&'static str, Option<Uuid>),
 ) -> Result<Option<Queued>, IntakeError> {
     if !may_queue(db, wait.conversation, TextKind::Request).await? {
         return Ok(None);
@@ -386,9 +407,11 @@ async fn tell(
         .map_err(|_| IntakeError::Template)?
         .body;
     let to = (contact, template);
-    queue_body(db, secret, to, &[wait.job], &body)
-        .await
-        .map(Some)
+    let subject = match hold {
+        Some(hold) => vec![wait.conversation, hold],
+        None => vec![wait.job],
+    };
+    queue_body(db, secret, to, &subject, &body).await.map(Some)
 }
 
 /// TXT-039, D-6192 TR-15: whether the stored "Spanish conversations" switch is on now.
@@ -417,6 +440,21 @@ pub(crate) async fn queue_body(
     subject: &[Uuid],
     body: &str,
 ) -> Result<Queued, IntakeError> {
+    queue_body_as(db, secret, (recipient, template), (subject, body), None).await
+}
+
+/// [`queue_body`] with the QH-004 exemption `exemption` stored on the row when set.
+///
+/// # Errors
+///
+/// As [`queue_body`].
+pub(crate) async fn queue_body_as(
+    db: &mut PgConnection,
+    secret: &SecretString,
+    (recipient, template): (Uuid, &'static str),
+    (subject, body): (&[Uuid], &str),
+    exemption: Option<Exemption>,
+) -> Result<Queued, IntakeError> {
     let Some(request) = request_of_subject(db, subject).await? else {
         return Err(IntakeError::NoConsent);
     };
@@ -433,9 +471,11 @@ pub(crate) async fn queue_body(
         relation: Relation::OpenRequest,
         body,
     };
-    let (outbox_id, _) = enqueue(db, secret, &text)
-        .await
-        .map_err(|_| IntakeError::Outbox)?;
+    let queued = match exemption {
+        Some(exemption) => enqueue_exempt(db, secret, &text, exemption).await,
+        None => enqueue(db, secret, &text).await,
+    };
+    let (outbox_id, _) = queued.map_err(|_| IntakeError::Outbox)?;
     Ok(Queued {
         outbox_id,
         template,

@@ -28,6 +28,10 @@ use sqlx::PgPool;
 use totp_rs::Secret;
 use tower::ServiceExt;
 
+#[path = "../../../app/server/tests/support/clear_hour.rs"]
+mod clear_hour;
+use clear_hour::clear_of_the_hour;
+
 const HOST: &str = "laftly.test";
 const TOKEN: &str = "fake-t737-bootstrap-token-0123456789";
 const PASSWORD: &str = "fake t737 owner pass phrase";
@@ -44,11 +48,13 @@ struct World {
 
 /// Test fixture helper.
 async fn world(pool: &PgPool) -> World {
+    clear_of_the_hour().await;
     let mut db = pool.acquire().await.expect("db");
-    let enrolment = bootstrap_owner(&mut db, Some(TOKEN), PASSWORD, Timestamp::now()).await;
+    let enrolment =
+        bootstrap_owner(&mut db, (Some(TOKEN), &vault()), PASSWORD, Timestamp::now()).await;
     let base32 = enrolment.expect("bootstrap").totp_secret;
     let secret = Secret::try_from_base32(base32.expose_secret()).expect("base32");
-    let parts = RouterParts::from((None, None, None, None));
+    let parts = RouterParts::from((None, None, None, None)).with_vault(Some(vault()));
     World {
         app: build_router(pool.clone(), Router::new(), parts),
         pool: pool.clone(),
@@ -71,7 +77,9 @@ fn totp_code(secret: &[u8], at: Timestamp) -> String {
 async fn owner_at(w: &World, at: Timestamp) -> Jar {
     let mut db = w.pool.acquire().await.expect("db");
     let code = totp_code(&w.secret, at);
-    let auth = OwnerAuth::new("laftly.test", "https://laftly.test").expect("party");
+    let auth = OwnerAuth::new("laftly.test", "https://laftly.test")
+        .expect("party")
+        .with_vault(Some(std::sync::Arc::new(vault())));
     let factor = (PASSWORD, SecondFactor::Totp(&code));
     let jar = owner_sign_in(&mut db, CookieJar::new(), factor, &auth, at).await;
     let jar = jar.expect("owner signed in");
@@ -342,4 +350,15 @@ async fn terms_require_a_destination_host(pool: PgPool) {
     assert_eq!(rows, (0, 0));
     drop(db);
     assert_eq!(post(&w, TERMS, &jar, &good_terms()).await.0, 200);
+}
+
+/// Fake vault keys; they seal the owner's authenticator secret (L-0393).
+fn vault() -> laftly_privacy::api::Vault {
+    use base64::Engine as _;
+    let key = |b: u8| {
+        let text = base64::engine::general_purpose::STANDARD.encode([b; 32]);
+        secrecy::SecretString::from(format!("1:{text}"))
+    };
+    let url = secrecy::SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
+    laftly_privacy::api::Vault::new(&key(0x39), &key(0x93), &url).expect("vault")
 }

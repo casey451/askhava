@@ -95,6 +95,37 @@ fn td_int_05_water_heater_read_as_heating_asks_which_fits_best() {
     assert_eq!(got.fit_step("huh", 2), FitStep::KeepAll(got.clone()));
 }
 
+/// TD-INT-06 (CARD-001, D-105, L-1747, D-7632): the "panel" of a fence, a door, a solar roof or an
+/// alarm names no licensed panel upgrade; an electrical panel, or one in the next clause, still does.
+#[test]
+fn td_int_06_only_an_electrical_panel_names_the_panel_upgrade() {
+    let upgrade = ("electrical", "panel upgrade");
+    for (words, trades) in [
+        ("replace a fence panel", &["handyman"][..]),
+        ("the door panel is cracked", &["handyman"]),
+        ("a bird broke my solar panel", &[]),
+        ("the alarm panel is dead", &["alarm_systems"]),
+        ("garage door panel is dented", &["garage_doors"]),
+    ] {
+        let kw = keyword_reading(words);
+        assert!(!kw.boundary.contains(&upgrade), "{words}");
+        assert_eq!(kw.trades, trades, "{words}");
+    }
+    for words in [
+        "my panel is old",
+        "panel upgrade",
+        "the electrical panel buzzes",
+        "fix the back door, panel is old too",
+        "solar panel and breaker panel",
+        "the panel door is stuck",
+    ] {
+        assert!(
+            keyword_reading(words).boundary.contains(&upgrade),
+            "{words}"
+        );
+    }
+}
+
 /// TD-INT-06 (CARD-001, D-105, D-1003): a heater phrase keeps its licensed-only job type even when
 /// another job type of the same trade is named, so a drain-only or pump-only license never gets it.
 #[test]

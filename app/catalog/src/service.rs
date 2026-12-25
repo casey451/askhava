@@ -7,6 +7,8 @@
 //! Switching on stores `switched_on_at`, which [`trades_opened`] reads for the free first win's
 //! join dates (FEE-010, D-195, D-3779).
 
+use std::collections::HashMap;
+
 use jiff::Timestamp;
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use sqlx::types::Uuid;
@@ -227,6 +229,27 @@ pub(crate) async fn category(
     }))
 }
 
+/// The name of each stored category of `codes` ([`crate::api::category`]'s), by code, read in one
+/// statement; a code the catalog does not hold is absent (LIC-001, OPS-040, D-7660).
+///
+/// # Errors
+///
+/// [`CatalogError::Database`].
+pub async fn category_names(
+    conn: &mut PgConnection,
+    codes: &[String],
+) -> Result<HashMap<String, String>, CatalogError> {
+    let rows = db(sqlx::query!(
+        "SELECT c.code, c.name FROM catalog.category c \
+         JOIN catalog.license_rule l ON l.category_id = c.id \
+         JOIN catalog.fee_rule f ON f.category_id = c.id WHERE c.code = ANY($1)",
+        codes
+    )
+    .fetch_all(conn)
+    .await)?;
+    Ok(rows.into_iter().map(|r| (r.code, r.name)).collect())
+}
+
 /// The codes of the categories now switched on, sorted (LIC-003).
 pub(crate) async fn enabled_codes(conn: &mut PgConnection) -> Result<Vec<String>, CatalogError> {
     db(
@@ -234,6 +257,21 @@ pub(crate) async fn enabled_codes(conn: &mut PgConnection) -> Result<Vec<String>
             .fetch_all(conn)
             .await,
     )
+}
+
+/// The categories now switched on, sorted, each with its job type names (LIC-003, L-2565).
+pub(crate) async fn enabled_job_types(
+    conn: &mut PgConnection,
+) -> Result<Vec<(String, Vec<String>)>, CatalogError> {
+    let rows = db(sqlx::query!(
+        "SELECT c.code, coalesce(array_agg(j.name ORDER BY j.name) \
+         FILTER (WHERE j.name IS NOT NULL), '{}') AS \"jobs!\" \
+         FROM catalog.category c LEFT JOIN catalog.job_type j ON j.category_id = c.id \
+         WHERE c.enabled GROUP BY c.code ORDER BY c.code"
+    )
+    .fetch_all(conn)
+    .await)?;
+    Ok(rows.into_iter().map(|r| (r.code, r.jobs)).collect())
 }
 
 /// True when `name` (any case, `_` or space) is one of the kinds not offered at launch (LIC-004).
@@ -342,5 +380,22 @@ pub(crate) async fn lock_enabled(
         codes
     )
     .fetch_all(conn)
+    .await)
+}
+
+/// LIC-001 (Hermes L-1419): whether any stored category of `codes` has a license kind in `kinds`.
+pub(crate) async fn any_license_kind(
+    conn: &mut PgConnection,
+    codes: &[String],
+    kinds: &[&str],
+) -> Result<bool, CatalogError> {
+    db(sqlx::query_scalar!(
+        "SELECT EXISTS (SELECT 1 FROM catalog.category c \
+         JOIN catalog.license_rule l ON l.category_id = c.id \
+         WHERE c.code = ANY($1) AND l.kind = ANY($2)) AS \"any!\"",
+        codes,
+        kinds as &[&str]
+    )
+    .fetch_one(conn)
     .await)
 }

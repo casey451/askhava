@@ -27,6 +27,10 @@ struct Word {
     cut: bool,
     /// A clause ends right after it.
     clause_end: bool,
+    /// A `!` or `?` ends the sentence right after it.
+    sentence_end: bool,
+    /// One `.` stands right after it, which may end the sentence ([`one_dot`], [`own_sentence`]).
+    dot: bool,
 }
 
 /// Hedges between `estoy` and `en` (D-6102), folded.
@@ -69,6 +73,10 @@ const ES_SCHOOLS: &[(&str, AgeStop)] = &[
 const FIRST_PERSON: &[&str] = &["voy", "vengo", "vine", "ando", "estoy", "paso"];
 /// Infinitives that make a clause or continuation a pick-up or drop-off, not the sender's school.
 const ERRAND: &[&str] = &["recoger", "dejar"];
+/// Infinitives that do so too, but only before a child they plainly name ([`carried_child`]), since
+/// they also take a thing or anyone looked for ("llevar a mi hija", never "buscar a los niños",
+/// "llevar mi bici"; L-3379, D-7684).
+const ERRAND_CARRY: &[&str] = &["llevar", "traer", "buscar"];
 /// First-person errand verbs: before the personal `a` they make a clause an errand by themselves
 /// ("y recojo a mi hija", D-7415).
 const ERRAND_FIRST: &[&str] = &["recojo", "dejo", "llevo", "traigo"];
@@ -137,6 +145,22 @@ const DASHES: [char; 4] = ['-', '\u{2010}', '\u{2011}', '\u{2013}'];
 /// ASCII marks that end a clause; any other non-ASCII mark but [`QUIET`] ends one too (an emoji,
 /// an em dash, `¿`, D-6285).
 const CLAUSE_MARKS: [char; 9] = [',', '.', ';', ':', '!', '?', '(', ')', '-'];
+/// Words right after a school form that make it about other people, read only past a phone's `.`
+/// ([`english_at`]); a word not here still stops: a typo, or one a pupil says of herself ("kid",
+/// "girls soccer player", D-7635).
+const OTHERS: &[&str] = &[
+    "kids",
+    "students",
+    "teens",
+    "teenagers",
+    "children",
+    "teacher",
+    "teachers",
+    "staff",
+];
+/// Words written with a dot that ends no sentence ("jr. high", "St. Test Elementary"); one letter
+/// and a grade ordinal ("8th. grade") are read so too (L-1609, D-7632).
+const DOTTED: &[&str] = &["jr", "sr", "st", "ste", "mt", "ft", "dr", "mr", "mrs", "ms"];
 /// Non-ASCII marks that end no clause: quotes and the degree sign of `6°`.
 const QUIET: [char; 7] = [
     '\u{2018}', '\u{2019}', '\u{201C}', '\u{201D}', '«', '»', '°',
@@ -167,9 +191,13 @@ fn read(words: &str) -> Vec<Word> {
         if key.is_empty() {
             if let Some(last) = out.last_mut().filter(|_| ends_clause(raw)) {
                 last.clause_end = true;
+                last.sentence_end |= raw.contains(['!', '?']);
+                last.dot |= one_dot(&last.key, raw);
             }
             continue;
         }
+        let sentence_end = tail.contains(['!', '?']);
+        let dot = one_dot(&key, tail);
         let cut = raw == REMOVED;
         let name_like = cut || raw.chars().next().is_some_and(char::is_uppercase);
         out.push(Word {
@@ -177,6 +205,8 @@ fn read(words: &str) -> Vec<Word> {
             name_like,
             cut,
             clause_end,
+            sentence_end,
+            dot,
         });
     }
     out
@@ -188,6 +218,24 @@ fn ends_clause(marks: &str) -> bool {
     marks
         .chars()
         .any(|c| CLAUSE_MARKS.contains(&c) || !(c.is_ascii() || QUIET.contains(&c)))
+}
+
+/// Whether the marks after the word `key` hold one `.` that is not an abbreviation's ([`DOTTED`]). An
+/// ellipsis is a pause ("I'm in... high school"; L-1609, D-7632).
+fn one_dot(key: &str, marks: &str) -> bool {
+    let dotted = key.chars().count() == 1 || DOTTED.contains(&key) || en_ordinal(key).is_some();
+    marks.matches('.').count() == 1 && !dotted
+}
+
+/// The words from the start to the end of the sentence word `i` stands in (L-1609, D-7632): a `!` or
+/// `?`, or, unless `past_dots`, a `.` before a capitalised word and not after one, since a school's
+/// name may be shortened ("I go to Wm. Penn High School") and "im in. high school" is one sentence
+/// typed fast.
+fn own_sentence(w: &[Word], i: usize, past_dots: bool) -> &[Word] {
+    let new = |n: usize| w.get(n + 1).is_some_and(|next| next.name_like);
+    let dot = |n: usize| !past_dots && w[n].dot && !w[n].name_like && new(n);
+    let end = (i..w.len()).find(|&n| w[n].sentence_end || dot(n));
+    &w[..end.map_or(w.len(), |n| n + 1)]
 }
 
 /// `raw` cut before and after each scrubber [`REMOVED`] inside it, so the cut stays one word.
@@ -305,8 +353,27 @@ fn skip_hedges(w: &[Word], mut j: usize) -> usize {
 }
 
 /// An English form whose lead starts at `i`: `I'm in`, `I'm in the`, `I'm attending`, `I'm a`,
-/// `I go to` or `I attend` (INT-038).
+/// `I go to` or `I attend` (INT-038), read to the end of its own sentence (L-1609, D-7632). A phone
+/// turns two spaces into a `.` and a capital, so a form past such a `.` still counts unless it goes
+/// on about [`OTHERS`]: "I'm in. High school", never "I'm in. High school kids broke my fence".
 fn english_at(w: &[Word], i: usize) -> Option<AgeStop> {
+    // Only a lead reads on to the end of its sentence, so a long message stays linear.
+    let lead = key(w, i) == "i" && matches!(key(w, i + 1), "go" | "attend");
+    if !lead && im_form(w, i).is_none() {
+        return None;
+    }
+    english_in(own_sentence(w, i, false), i).or_else(|| {
+        let far = own_sentence(w, i, true);
+        let stop = english_in(far, i)?;
+        let last = (i..far.len()).find(|&n| english_in(&far[..=n], i).is_some())?;
+        let next = last + 1 + usize::from(key(far, last + 1) == "school");
+        let others = !far[next - 1].clause_end && OTHERS.contains(&key(far, next));
+        (!others).then_some(stop)
+    })
+}
+
+/// [`english_at`] in the words `w` alone.
+fn english_in(w: &[Word], i: usize) -> Option<AgeStop> {
     if let Some(j) = im_form(w, i) {
         let k = skip_hedges(w, j);
         return match key(w, k) {
@@ -472,8 +539,8 @@ fn es_ordinal(t: &str) -> Option<(u8, bool)> {
 /// A named Spanish level at `k` (D-6090, D-6102, D-7415). After a clause end (`y`, `pero`, a mark)
 /// it counts unless the next clause passes ([`clause_passes`]; `lead_first` says the lead's verb
 /// is first person). Otherwise `primaria` counts only at the message end or before a grade; the
-/// others count unless a gerund, `a`, `de`, `por` before a person ([`names_person`]), `para
-/// recoger` or `para dejar` with its person ([`infinitive_errand`]) or a pick-up word follows
+/// others count unless a gerund, `a`, `de`, `por` before a person ([`names_person`]), `para` and
+/// an errand with its person ([`infinitive_errand`]) or a pick-up word follows
 /// (`por ahora`, `por la tarde` count).
 fn es_level(w: &[Word], k: usize, lead_first: bool) -> Option<AgeStop> {
     let (_, stop) = ES_SCHOOLS.iter().find(|(s, _)| *s == key(w, k))?;
@@ -563,11 +630,12 @@ fn blocks(x: &Word) -> bool {
 /// `por`, `a` or `de` at `j` right before an [`OWN`] possessive and one of [`OWN_CHILDREN`]
 /// ("por mi hijo", "los papeles de mi hija"; INT-038, D-7583).
 fn own_child(w: &[Word], j: usize) -> bool {
-    matches!(key(w, j), "por" | "a" | "de")
-        && !w[j].clause_end
-        && OWN.contains(&key(w, j + 1))
-        && !w[j + 1].clause_end
-        && OWN_CHILDREN.contains(&key(w, j + 2))
+    matches!(key(w, j), "por" | "a" | "de") && !w[j].clause_end && own_noun(w, j + 1)
+}
+
+/// An [`OWN`] possessive at `j` right before one of [`OWN_CHILDREN`] ("mis hijos").
+fn own_noun(w: &[Word], j: usize) -> bool {
+    OWN.contains(&key(w, j)) && !w[j].clause_end && OWN_CHILDREN.contains(&key(w, j + 1))
 }
 
 /// `a` or `para` at `j`, then an errand with its person ("a recoger a mi hijo", INT-038, D-7415).
@@ -577,13 +645,33 @@ fn linked_errand(w: &[Word], j: usize) -> bool {
 
 /// `recoger` or `dejar` at `j` right before its person, with or without the personal `a`; never
 /// `dejar de` (to quit) or a thing left or collected (INT-038, L-3387). After `recoger` the
-/// personal `a` may also name a [`COLLECTED`] adult or group (D-7583).
+/// personal `a` may also name a [`COLLECTED`] adult or group (D-7583). An [`ERRAND_CARRY`] verb at
+/// `j` needs a [`carried_child`] (L-3379, D-7684).
 fn infinitive_errand(w: &[Word], j: usize) -> bool {
-    ERRAND.contains(&key(w, j))
-        && !w[j].clause_end
-        && (personal_a(w, j + 1, PERSON_NOUNS)
-            || personal_a(w, j + 1, objects(key(w, j)))
-            || names_person(w, j + 1, PERSON_NOUNS))
+    let verb = key(w, j);
+    let to_child = if ERRAND.contains(&verb) {
+        personal_a(w, j + 1, PERSON_NOUNS)
+            || personal_a(w, j + 1, objects(verb))
+            || names_person(w, j + 1, PERSON_NOUNS)
+    } else {
+        ERRAND_CARRY.contains(&verb) && carried_child(w, j + 1)
+    };
+    to_child && !w[j].clause_end
+}
+
+/// Whether the words from `j`, right after an [`ERRAND_CARRY`] verb, name the sender's own child
+/// (INT-038, L-3379, D-7684): with or without the personal `a`, an [`OWN`] possessive and one of
+/// [`OWN_CHILDREN`], with at most two [`NOUN_MODIFIERS`] between ("a mis dos hijos"). A pupil says
+/// "los niños", "mi nena" and "mi chica" of friends, and a scrubber cut may be a friend or a street,
+/// so none of those count; in doubt the stop stays.
+fn carried_child(w: &[Word], j: usize) -> bool {
+    let at = j + usize::from(key(w, j) == "a" && !w[j].clause_end);
+    let between = (at + 1..w.len().min(at + 3))
+        .take_while(|&n| NOUN_MODIFIERS.contains(&key(w, n)) && !w[n].clause_end)
+        .count();
+    OWN.contains(&key(w, at))
+        && !w[at].clause_end
+        && OWN_CHILDREN.contains(&key(w, at + 1 + between))
 }
 
 /// The nouns the personal `a` may name after the infinitive `verb` besides [`PERSON_NOUNS`].

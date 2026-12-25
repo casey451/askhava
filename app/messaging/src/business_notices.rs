@@ -33,7 +33,7 @@
 //! through `portals`, which `messaging` cannot call); no link means no email to that mailbox, and
 //! the link is never logged. The text keeps its template. A `{link}` is a per-recipient signed sign-in link
 //! ([`sign_in_link`], D-1761); a notice with `{link}` and no job number fails, never falling back
-//! to the shared portal address. [`card_notice_accepted`] is what `quotes`' sent count reads
+//! to the shared portal address. [`card_notices_accepted`] is what `quotes`' sent count reads
 //! (CARD-019, TD-TXT-22). [`run_business_notice`] is the worker's handler: it loads the stored
 //! [`Lines`] (T279) and runs [`business_notice`] in one transaction at the worker clock's now.
 //!
@@ -310,7 +310,8 @@ impl Parsed {
 }
 
 fn ids(v: &Value) -> Option<Vec<Uuid>> {
-    let list = v.as_array().map_or(&[][..], Vec::as_slice);
+    // Only a missing list is empty; one of another shape would lose everyone in it (L-2080).
+    let list = if v.is_null() { &[][..] } else { v.as_array()? };
     list.iter()
         .map(|x| x.as_str().and_then(|s| Uuid::parse_str(s).ok()))
         .collect()
@@ -798,30 +799,33 @@ pub async fn run_business_notice<C: SendChecks>(
     tx.commit().await.map_err(|_| FAILED)
 }
 
-/// CARD-019, TD-TXT-22: whether `business`'s card notice for `job` was accepted by the email
-/// provider (sent, and not every such email hard-bounced) or by the texting provider.
+/// CARD-019, TD-TXT-22: how many of `businesses` had their card notice for `job` accepted by the
+/// email provider (sent, and not every such email hard-bounced) or by the texting provider, in
+/// one statement however many there are (L-2925).
 ///
 /// # Errors
 /// [`EmailError::Database`].
-pub async fn card_notice_accepted(
+pub async fn card_notices_accepted(
     db: &mut PgConnection,
     job: Uuid,
-    business: Uuid,
-) -> Result<bool, EmailError> {
-    sqlx::query_scalar!(
-        "SELECT (EXISTS (SELECT 1 FROM messaging.email_outbox o WHERE o.template_id = $1 \
-         AND o.subject_ids @> ARRAY[$2, $3]::uuid[] AND o.status = 'sent' AND NOT EXISTS \
+    businesses: &[Uuid],
+) -> Result<u32, EmailError> {
+    let accepted = sqlx::query_scalar!(
+        "SELECT count(*) AS \"n!\" FROM unnest($3::uuid[]) AS b (id) \
+         WHERE EXISTS (SELECT 1 FROM messaging.email_outbox o WHERE o.template_id = $1 \
+         AND o.subject_ids @> ARRAY[$2, b.id]::uuid[] AND o.status = 'sent' AND NOT EXISTS \
          (SELECT 1 FROM messaging.email_event e WHERE e.provider_id = o.provider_id \
          AND e.kind = 'email.bounced')) OR EXISTS (SELECT 1 FROM messaging.outbox t \
-         WHERE t.template_id = $1 AND t.subject_ids @> ARRAY[$2, $3]::uuid[] \
-         AND t.status = 'sent')) AS \"yes!\"",
+         WHERE t.template_id = $1 AND t.subject_ids @> ARRAY[$2, b.id]::uuid[] \
+         AND t.status = 'sent')",
         JOB_CARD_TEMPLATE,
         job,
-        business
+        businesses
     )
     .fetch_one(db)
     .await
-    .map_err(|_| EmailError::Database)
+    .map_err(|_| EmailError::Database)?;
+    u32::try_from(accepted).map_err(|_| EmailError::Database)
 }
 
 #[cfg(test)]
@@ -947,6 +951,32 @@ mod night_tests {
             let mut payload = body("pick_notice_emergency", &[]);
             payload["at_once_until"] = bad;
             assert!(parse(&payload).is_none());
+        }
+    }
+}
+
+#[cfg(test)]
+mod list_tests {
+    //! L-2080: a recipient list of the wrong shape fails the notice, never empties it.
+
+    use serde_json::json;
+    use sqlx::types::Uuid;
+
+    use super::ids;
+
+    #[test]
+    fn only_a_missing_list_reads_as_empty() {
+        let id = Uuid::from_u128(7);
+        assert_eq!(ids(&json!([id.to_string()])), Some(vec![id]));
+        assert_eq!(ids(&json!([])), Some(Vec::new()));
+        assert_eq!(ids(&json!(null)), Some(Vec::new()));
+        for wrong in [
+            json!(id.to_string()),
+            json!({"0": id}),
+            json!(7),
+            json!([7]),
+        ] {
+            assert_eq!(ids(&wrong), None, "{wrong}");
         }
     }
 }

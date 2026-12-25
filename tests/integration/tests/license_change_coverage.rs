@@ -11,17 +11,21 @@
 use jiff::Timestamp;
 use jiff::civil::Date;
 use laftly_businesses::api::{
-    Capability, CapabilityAnswers, JobTypeChoice, LargestJob, checklist_offer, create, pre_ticked,
-    reapply_license, save_capability,
+    Capability, CapabilityAnswers, JobTypeChoice, Known, LargestJob, checklist_offer, create,
+    pre_ticked, reapply_license, save_capability,
 };
 use laftly_catalog::api::{Catalog, parse};
 use laftly_licensing::api::{
     CardFacts, CardLanguage, CityRecord, ClassMap, HANDYMAN_CARD_LINE, NoLicenseFacts, card_facts,
-    no_license_lines,
+    import_roc_list, no_license_lines,
 };
 use laftly_ops::api::{Actor, COVERAGE_ALERT};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
+
+#[path = "../../../app/server/tests/support/clear_hour.rs"]
+mod clear_hour;
+use clear_hour::clear_of_the_hour;
 
 const TOWN: &str = "lake_havasu_city";
 const ELECTRICAL: &str = "electrical";
@@ -40,6 +44,18 @@ fn now() -> Timestamp {
 
 fn list_day() -> Date {
     "2026-11-10".parse().expect("fake date")
+}
+
+/// Records an ROC list with one R-11 license and answers what its holder is known by.
+async fn r11_known(db: &mut PgConnection) -> Known<'static> {
+    let list = "license_number,class,status,issued_on\nROC900011,R-11,Active,2014-02-03\n";
+    import_roc_list(db, "2026-11-09".parse().expect("fake date"), list)
+        .await
+        .expect("ROC list");
+    Known {
+        roc_license: Some("ROC900011"),
+        city_names: None,
+    }
 }
 
 /// An active R-11 business in [`TOWN`] with every electrical job type and window cleaning ticked,
@@ -61,7 +77,8 @@ async fn r11_business(db: &mut PgConnection) -> Uuid {
         },
         after_hours: false,
     };
-    save_capability(db, id, &offer, &answers, (Actor::System, now()))
+    let known = r11_known(db).await;
+    save_capability(db, id, known, &answers, (Actor::System, now()))
         .await
         .expect("saved");
     sqlx::query("UPDATE businesses.business SET status = 'active' WHERE id = $1")
@@ -75,6 +92,7 @@ async fn r11_business(db: &mut PgConnection) -> Uuid {
 /// The catalog stored and one electrical request this Arizona month, so an electrical count under
 /// 2 alerts (OPS-006, D-459); `report_edit` counts at the real clock.
 async fn setup(db: &mut PgConnection) {
+    clear_of_the_hour().await;
     laftly_catalog::api::load(db, &catalog())
         .await
         .expect("catalog stored");

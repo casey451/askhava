@@ -11,8 +11,9 @@
 //! thanks (D-6292, [`typed_address`]); any other message takes nothing. The bare address she types at the web chat's update choice (INT-050,
 //! T878) comes in through [`keep_conversation_address`] (D-5997), with the same shape check, seal,
 //! replace and audit. It lives in `privacy.conversation_email` (migration 0218), one row per
-//! contact, sealed under `VAULT_KEY` with associated data naming the row ID (the `stated_name`
-//! sealing, as `privacy.update_email`), so a ciphertext moved to another row fails to open.
+//! contact, sealed under `VAULT_KEY` with associated data naming the table, her contact and the row
+//! (`Vault::seal_address`, D-7662), so a ciphertext moved to another row or table, or a row pointed
+//! at another contact, fails to open.
 //!
 //! Three reads open it, each audited (the `email` field's name only, never the value), counted for
 //! SEC-047 and committed before the plaintext leaves, on a bare connection (D-753):
@@ -33,7 +34,7 @@ use unicode_normalization::UnicodeNormalization;
 use crate::api::HomeownerSessionProof;
 use crate::business_contacts::bare_address;
 use crate::models::{Field, Purpose, Reader, VaultError, grant_for};
-use crate::vault::{Vault, count_read, db_err, ensure_bare};
+use crate::vault::{AddressTable, Vault, count_read, db_err, ensure_bare};
 
 /// The audit action of a stored conversation address (PICK-029, INT-012).
 pub const CONVERSATION_EMAIL_STORED: &str = "conversation_email_stored";
@@ -222,7 +223,7 @@ async fn keep(
     .map_err(db_err)?;
     let same = held.is_some_and(|h| {
         vault
-            .open_stated(h.id, &h.email)
+            .open_address(AddressTable::Conversation, (h.id, contact), &h.email)
             .is_ok_and(|old| old.expose_secret() == address.expose_secret())
     });
     if same {
@@ -232,7 +233,11 @@ async fn keep(
         .fetch_one(&mut *tx)
         .await
         .map_err(db_err)?;
-    let sealed = vault.seal_stated(row, address.expose_secret())?;
+    let sealed = vault.seal_address(
+        AddressTable::Conversation,
+        (row, contact),
+        address.expose_secret(),
+    )?;
     sqlx::query!(
         "INSERT INTO privacy.conversation_email (id, contact_id, email, stored_at) \
          VALUES ($1, $2, $3, now()) ON CONFLICT (contact_id) DO UPDATE SET id = EXCLUDED.id, \
@@ -346,7 +351,8 @@ async fn open(
     else {
         return Ok(None);
     };
-    let address = vault.open_stated(held.id, &held.email)?;
+    let address =
+        vault.open_address(AddressTable::Conversation, (held.id, contact), &held.email)?;
     record(&mut tx, (actor, grant.action), held.id).await?;
     count_read(&mut tx, grant.action).await?;
     tx.commit().await.map_err(db_err)?;

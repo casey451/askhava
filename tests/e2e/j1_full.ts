@@ -227,9 +227,10 @@ function importedDay(): string {
 /** LIC-007, D-6693: the worker's own daily ROC run imports the fixture file; the clock only moves forward to its slot. */
 export async function importRoc(control: Control): Promise<string> {
   for (let n = 0; n < 4 && importedDay() === ""; n += 1) {
-    const due = psql(`SELECT id || '|' || run_at FROM core.task WHERE kind='licensing.daily_lists' AND dedupe_key LIKE 'licensing.daily_lists.roc.%' AND done_at IS NULL AND dead_at IS NULL ORDER BY run_at LIMIT 1`);
+    // The worker queues its next daily run a moment after it starts or ends one, so wait for it.
+    let due = "";
+    await expect.poll(() => (due = psql(`SELECT id || '|' || run_at FROM core.task WHERE kind='licensing.daily_lists' AND dedupe_key LIKE 'licensing.daily_lists.roc.%' AND done_at IS NULL AND dead_at IS NULL ORDER BY run_at LIMIT 1`)), { message: "a queued daily ROC run", timeout: 30_000 }).not.toBe("");
     const [task = "", runAt = ""] = due.split("|");
-    expect(task, "a queued daily ROC run").not.toBe("");
     const wait = Math.ceil((Date.parse(runAt) - Date.parse(await control.now())) / 1000);
     if (wait > 0) await control.advanceClock(wait + 1);
     await expect.poll(() => psql(`SELECT done_at IS NOT NULL OR dead_at IS NOT NULL FROM core.task WHERE id=${task}`), { timeout: 60_000 }).toBe("t");
@@ -949,15 +950,28 @@ async function sentinelPreRelease(j: Journey, b: Candidate, p: Page): Promise<vo
 /**
  * The messages after the press: her masked-call text, the picked business's receipt and release
  * notice, the other quoter's PICK-026 notice, and day three's license-change email to every
- * business `seedHvac` made active (the fourth is paused).
+ * business `seedHvac` made active (the fourth is paused); then `sentinelLate`'s three.
  */
 function sentinelClosing(j: Journey, inventory: Inventory): void {
-  inventory.homeowner(0, j.contact, j.job, [{ surface: "sms", template: "whos_calling", subjects: [j.job, j.pick] }]);
+  inventory.homeowner(0, j.contact, j.job, [{ surface: "sms", template: "whos_calling", subjects: [j.job, j.pick] }, ...textsAbout(j.job, ["feedback_request"])]);
   for (const [i, c] of j.businesses.entries()) {
-    const picked = c.id === j.selected?.id ? [mailTo("charge_receipt", [j.pick]), mailTo("release_notice", [c.id, j.pick])] : [];
-    const lost = i === 0 ? [mailTo("pick_lost", [c.id, j.job])] : [];
+    const picked = c.id === j.selected?.id ? [mailTo("charge_receipt", [j.pick]), mailTo("release_notice", [c.id, j.pick]), mailTo("unreachable_no_talked", [c.id, j.job, j.pick])] : [];
+    const lost = i === 0 ? [mailTo("pick_lost", [c.id, j.job]), mailTo("job_no_longer_active", [c.id, j.job])] : [];
     inventory.business(c.id, j.job, [...picked, ...lost, ...(i === 3 ? [] : [mailTo("business_license_change", [c.id])])]);
   }
+}
+/**
+ * D-7632: three messages still queued when `closingChecks` ends, so the closing checkpoint passed only if it beat the
+ * senders: her feedback request after DONE (JOB-017), the picked business's 96-hour refund decision, no refund since a
+ * person answered (FEE-022), and the other quoter's "no longer active" (PICK-026). Moves the app clock a minute a try until all are sent.
+ */
+async function sentinelLate(j: Journey): Promise<void> {
+  await expect.poll(async () => {
+    await j.control.advanceClock(60);
+    return psql(`SELECT string_agg(template_id || ':' || status, ',' ORDER BY template_id) FROM (
+      SELECT template_id, status, subject_ids FROM messaging.outbox UNION ALL SELECT template_id, status, subject_ids FROM messaging.email_outbox) m
+      WHERE template_id IN ('feedback_request', 'job_no_longer_active', 'unreachable_no_talked') AND '${j.job}'::uuid = ANY(subject_ids)`);
+  }, { timeout: 90_000, intervals: [1_000] }).toBe("feedback_request:sent,job_no_longer_active:sent,unreachable_no_talked:sent");
 }
 /** The J1 spec's steps for the sentinel fixture, then the closing checkpoint after its closing checks. */
 export async function runSentinelJourney(options: JourneyOptions): Promise<void> {
@@ -980,6 +994,7 @@ export async function runSentinelJourney(options: JourneyOptions): Promise<void>
     sentinelClosing(j, inventory);
     // D-7125: the ROC run's license-change emails name no job; let that due work finish first.
     await dueDone(j.control, "kind IN ('businesses.license_change','licensing.daily_lists')");
+    await sentinelLate(j);
     await inventory.checkpoint("closing");
   } finally {
     sentinels.delete(j);

@@ -14,7 +14,7 @@
 
 use std::fs::{File, OpenOptions};
 use std::future::Future;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
 use rand::TryRng;
@@ -62,6 +62,27 @@ pub trait StorageDelete: StorageAdapter {
         send_pages(self.list_objects("photos/"), pages)
     }
 }
+
+/// Naming what is stored, for the nightly audit chain check (PRIV-029, D-7404, D-7664); it carries no
+/// right to delete.
+pub trait StorageList {
+    /// Every published name starting with `prefix`. A listing that could not be read to its end is an
+    /// error, never a short list.
+    fn list_names(
+        &self,
+        prefix: &str,
+    ) -> impl Future<Output = Result<Vec<String>, AdapterError>> + Send;
+}
+
+impl<S: StorageDelete + Sync> StorageList for S {
+    fn list_names(
+        &self,
+        prefix: &str,
+    ) -> impl Future<Output = Result<Vec<String>, AdapterError>> + Send {
+        self.list_objects(prefix)
+    }
+}
+
 /// The local-directory store of the build (Phase 1 stand-in).
 #[derive(Debug, Clone)]
 pub struct LocalStorage {
@@ -69,18 +90,21 @@ pub struct LocalStorage {
 }
 
 impl LocalStorage {
-    /// A store under the `file://` directory `base_url`.
+    /// A store under the `file://` directory `base_url`; a missing one is made by the first write.
     /// # Errors
     ///
-    /// [`AdapterError::BadConfig`] unless `base_url` is a `file://` directory URL.
+    /// [`AdapterError::BadConfig`] unless `base_url` is a `file://` directory URL, or when what
+    /// stands there is not a directory.
     pub fn new(base_url: &str) -> Result<Self, AdapterError> {
         let url = reqwest::Url::parse(base_url).map_err(|_| AdapterError::BadConfig)?;
         let root = (url.scheme() == "file")
             .then(|| url.to_file_path().ok())
-            .flatten();
-        Ok(Self {
-            root: root.ok_or(AdapterError::BadConfig)?,
-        })
+            .flatten()
+            .ok_or(AdapterError::BadConfig)?;
+        if root.metadata().is_ok_and(|found| !found.is_dir()) {
+            return Err(AdapterError::BadConfig);
+        }
+        Ok(Self { root })
     }
 
     /// The decoded local directory used for all objects in this store.
@@ -114,9 +138,41 @@ pub(crate) enum Step {
     Removed,
 }
 
-/// Write-once publication of `bytes` at `path` (SEC-018, D-728, D-1841).
-fn write_once(path: &Path, bytes: &[u8], photo: bool) -> Result<(), AdapterError> {
-    write_once_observed(path, bytes, photo, &mut |_, _| {})
+/// Write-once publication of `bytes` at `path` in the store at `root`, then a [`sync_directory`]
+/// (`sync`) of the object's folder and each one above it up to `root` (SEC-018, D-728, D-1841,
+/// D-7650). Every `Ok` passes the sync: a new link, a same-bytes retry (the write before it may have
+/// failed at its own sync) and a lost race alike, and it covers a folder any writer just made. The
+/// root's own entry is the operator's.
+pub(crate) fn write_once(
+    (root, path): (&Path, &Path),
+    bytes: &[u8],
+    photo: bool,
+    sync: &mut dyn FnMut(&Path) -> Result<(), AdapterError>,
+) -> Result<(), AdapterError> {
+    write_once_observed(path, bytes, photo, &mut |_, _| {})?;
+    let folders = path.ancestors().skip(1);
+    folders
+        .take_while(|folder| folder.starts_with(root))
+        .try_for_each(sync)
+}
+
+/// PRIV-009, L-2548: removes the object at `path` and syncs its folder, so it cannot come back
+/// after a crash. An object already gone syncs too, since the delete before this retry may have
+/// failed at its own sync; a missing folder holds nothing.
+pub(crate) fn remove_once(
+    path: &Path,
+    sync: &mut dyn FnMut(&Path) -> Result<(), AdapterError>,
+) -> Result<(), AdapterError> {
+    match std::fs::remove_file(path) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+            return Err(AdapterError::NotSent);
+        }
+        _ => {}
+    }
+    match path.parent() {
+        Some(folder) if folder.exists() => sync(folder),
+        _ => Ok(()),
+    }
 }
 
 /// Each attempt creates its own temporary file `.<name>.<random>.part`
@@ -127,9 +183,9 @@ fn write_once(path: &Path, bytes: &[u8], photo: bool) -> Result<(), AdapterError
 /// only with an object at `path`, which exists only once its publication is
 /// complete; a same-bytes object is a retry and succeeds, other bytes are
 /// [`AdapterError::ObjectExists`]. The attempt removes only its own temporary
-/// file, and after a new link it syncs the parent directory so the name
-/// survives a crash; a failure after the link is `OutcomeUnknown`, since the
-/// object is published and a retry compares (SEC-018, D-728, D-1841).
+/// file; a failure after the link is `OutcomeUnknown`, since the object is
+/// published and a retry compares. The name survives a crash only once
+/// [`write_once`] has synced its folders (SEC-018, D-728, D-1841).
 pub(crate) fn write_once_observed(
     path: &Path,
     bytes: &[u8],
@@ -151,9 +207,7 @@ pub(crate) fn write_once_observed(
     let removed = std::fs::remove_file(&temporary);
     observe(Step::Removed, &temporary);
     match linked {
-        Ok(()) => removed
-            .map_err(|_| AdapterError::OutcomeUnknown)
-            .and_then(|()| sync_directory(parent)),
+        Ok(()) => removed.map_err(|_| AdapterError::OutcomeUnknown),
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => removed
             .map_err(|_| AdapterError::NotSent)
             .and_then(|()| same_bytes(path, bytes)),
@@ -209,20 +263,45 @@ fn fill(mut file: File, bytes: &[u8]) -> std::io::Result<()> {
     file.sync_all()
 }
 
-/// Syncs `directory` so a new link in it survives a crash (D-1841).
+/// Syncs `directory` so a new or removed name in it survives a crash (D-1841, D-7650).
 fn sync_directory(directory: &Path) -> Result<(), AdapterError> {
     File::open(directory)
         .and_then(|handle| handle.sync_all())
         .map_err(|_| AdapterError::OutcomeUnknown)
 }
 
-/// `Ok` when the stored object at `path` holds exactly `bytes`.
+/// `Ok` when the stored object at `path` holds exactly `bytes`: the length first, then the content
+/// a chunk at a time, so a retry of a large export never holds a second copy of it (L-2552).
 fn same_bytes(path: &Path, bytes: &[u8]) -> Result<(), AdapterError> {
-    let stored = std::fs::read(path).map_err(|_| AdapterError::NotSent)?;
-    if stored == bytes {
-        Ok(())
-    } else {
-        Err(AdapterError::ObjectExists)
+    let stored = File::open(path).and_then(|file| file.metadata().map(|found| (file, found)));
+    let (file, found) = stored.map_err(|_| AdapterError::NotSent)?;
+    if !found.is_file() {
+        return Err(AdapterError::NotSent);
+    }
+    let same = found.len() == bytes.len() as u64
+        && holds_exactly(file, bytes).map_err(|_| AdapterError::NotSent)?;
+    same.then_some(()).ok_or(AdapterError::ObjectExists)
+}
+
+/// The most of a stored object [`holds_exactly`] keeps in memory.
+pub(crate) const COMPARE_CHUNK: usize = 64 * 1024;
+
+/// Whether `stored` reads as exactly `bytes`; stops at the first chunk that differs.
+pub(crate) fn holds_exactly(mut stored: impl Read, bytes: &[u8]) -> std::io::Result<bool> {
+    let mut chunk = vec![0; COMPARE_CHUNK];
+    let mut rest = bytes;
+    loop {
+        let read = match stored.read(&mut chunk) {
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+            other => other?,
+        };
+        if read == 0 {
+            return Ok(rest.is_empty());
+        }
+        match rest.strip_prefix(&chunk[..read]) {
+            Some(left) => rest = left,
+            None => return Ok(false),
+        }
     }
 }
 
@@ -236,7 +315,9 @@ impl StorageAdapter for LocalStorage {
     ) -> Result<(), AdapterError> {
         let path = self.path(name)?;
         let photo = name.starts_with("photos/");
-        let written = tokio::task::spawn_blocking(move || write_once(&path, &bytes, photo)).await;
+        let root = self.root.clone();
+        let write = move || write_once((&root, &path), &bytes, photo, &mut sync_directory);
+        let written = tokio::task::spawn_blocking(write).await;
         written.map_err(|_| AdapterError::OutcomeUnknown)?
     }
 
@@ -248,10 +329,10 @@ impl StorageAdapter for LocalStorage {
     }
 }
 
-/// PRIV-029, D-5081: only a missing file reads as the bucket's not-found answer (`Vendor` 404);
+/// PRIV-029, LIC-008, D-5081: only a missing file reads as the not-found answer (`Vendor` 404);
 /// any other file-system error is [`AdapterError::OutcomeUnknown`], so a storage fault is never
-/// taken for a missing object.
-fn read_error(error: std::io::Error) -> AdapterError {
+/// taken for a missing object or license record.
+pub(crate) fn read_error(error: std::io::Error) -> AdapterError {
     if error.kind() == std::io::ErrorKind::NotFound {
         AdapterError::Vendor {
             status: 404,
@@ -263,20 +344,17 @@ fn read_error(error: std::io::Error) -> AdapterError {
 }
 
 impl StorageDelete for LocalStorage {
-    /// The name is the key here; deleting twice deletes once (SEC-018, PRIV-009).
+    /// The name is the key here; deleting twice deletes once (SEC-018, PRIV-009). A failed sync is
+    /// `OutcomeUnknown`, so the caller's task deletes again.
     async fn delete_object(
         &self,
         _idempotency: &IdempotencyKey,
         name: &str,
     ) -> Result<(), AdapterError> {
         let path = self.path(name)?;
-        let removed = tokio::task::spawn_blocking(move || std::fs::remove_file(path)).await;
-        match removed.map_err(|_| AdapterError::OutcomeUnknown)? {
-            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-                Err(AdapterError::NotSent)
-            }
-            _ => Ok(()),
-        }
+        let removed =
+            tokio::task::spawn_blocking(move || remove_once(&path, &mut sync_directory)).await;
+        removed.map_err(|_| AdapterError::OutcomeUnknown)?
     }
 
     async fn list_objects(&self, prefix: &str) -> Result<Vec<String>, AdapterError> {
@@ -391,7 +469,8 @@ fn discard_if_present(
     }
 }
 
-/// Visits each object file under `directory`, named `<folders><part>/…`;
+/// Visits each object file under `directory`, named `<folders><part>/…`: only names this store can
+/// read and delete (Hermes L-2553), without one removed while it lists (Hermes L-2556);
 /// during the photo sweep also reclaim old unused staging files. Do not follow links.
 fn list_under(
     directory: &Path,
@@ -411,7 +490,7 @@ fn list_under(
         let Some(part) = entry.file_name().to_str().map(str::to_owned) else {
             continue;
         };
-        if !is_safe_name(&part) {
+        if !is_storable_part(&part) {
             if let Some(before) = cutoff
                 && is_staging_name(&part)
             {
@@ -419,7 +498,10 @@ fn list_under(
             }
             continue;
         }
-        let kind = entry.file_type()?;
+        let kind = match entry.file_type() {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+            other => other?,
+        };
         let name = format!("{folders}{part}");
         if kind.is_dir() {
             list_under(&entry.path(), &format!("{name}/"), visit, cutoff)?;

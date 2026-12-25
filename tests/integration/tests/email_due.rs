@@ -19,9 +19,10 @@ use laftly_core::api::{
 };
 use laftly_messaging::api::{
     ALERT_EMAIL_TEMPLATE, CODE_MARK, COVERAGE_EMAIL_TEMPLATE, DailyLimit, EMAIL_DUE_KIND,
-    EXPIRED_ALERT, EmailDrain, EmailSent, EmailTo, GIVEN_UP_ALERT, JOB_CARD_TEMPLATE, LINK_MARK,
-    MARKED_ALERT, OWN_RETRY, OWNER_INBOX, REFUSED_ALERT, SELF_SENDING, SETUP_ALERT,
-    SIGNIN_LINK_TEMPLATE, ensure_email_due, register_email_due, run_email_due, send_email,
+    EXPIRED_ALERT, EmailDrain, EmailError, EmailSent, EmailTo, GIVEN_UP_ALERT, JOB_CARD_TEMPLATE,
+    LINK_MARK, MARKED_ALERT, MailboxKind, OWN_RETRY, OWNER_INBOX, REFUSED_ALERT, SELF_SENDING,
+    SETUP_ALERT, SIGNIN_LINK_TEMPLATE, ensure_email_due, queue_account_email, register_email_due,
+    run_email_due, send_email,
 };
 use laftly_privacy::api::{NewContact, Vault, mailbox_for, store_contact};
 use secrecy::SecretString;
@@ -59,6 +60,8 @@ type Call = (String, String, String);
 struct Rec {
     calls: Arc<Mutex<Vec<Call>>>,
     answers: Arc<Mutex<VecDeque<AdapterError>>>,
+    /// The email IDs to answer with, in turn, before the ordinary `re_fake_<n>`.
+    ids: Arc<Mutex<VecDeque<String>>>,
     gate: Option<Arc<(Notify, Notify)>>,
 }
 
@@ -93,7 +96,10 @@ impl EmailAdapter for Rec {
         }
         match self.answers.lock().expect("lock").pop_front() {
             Some(e) => Err(e),
-            None => Ok(format!("re_fake_{n}")),
+            None => {
+                let planted = self.ids.lock().expect("lock").pop_front();
+                Ok(planted.unwrap_or_else(|| format!("re_fake_{n}")))
+            }
         }
     }
     async fn remove_suppression(&self, _: &IdempotencyKey, _: &str) -> Result<(), AdapterError> {
@@ -625,7 +631,8 @@ async fn a_held_row_waits_for_its_time_and_a_dropped_row_never_goes(pool: PgPool
     let full = DailyLimit::new(1, 1).expect("limit");
     let keys = (&secret("fake-id-secret-for-tests"), &f.mail, full);
     let again = send_email(&mut db, keys, dropped, EmailTo::Business(OWNER), at(62)).await;
-    assert!(!matches!(again, Ok(EmailSent::Sent(_))), "{again:?}");
+    // L-2120: a dropped email is over; it is never said to be waiting.
+    assert_eq!(again, Err(EmailError::Refused));
     let s = state(&mut db, dropped).await;
     assert_eq!((s.0.as_str(), s.3), ("dropped", 0), "never held");
     f.run_at(mins(31)).await;
@@ -790,6 +797,41 @@ async fn unstarted_bulk_lease_does_not_cross_utc_midnight(pool: PgPool) {
     assert_eq!(state(&mut db, id).await.2, Some(reset));
     f.run_at(reset + mins(2)).await;
     assert_eq!(status(&mut db, id).await, "sent");
+}
+
+/// L-2204, SEC-018: an accepted email whose ID can't be stored is still sent once: its row settles,
+/// its words go and no later run sends it again. An ID of the longest length kept is kept as given.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn an_unusable_provider_id_never_sends_an_email_twice(pool: PgPool) {
+    let f = Fix::plain(&pool);
+    let mut db = f.db().await;
+    let (b, _, _, om, _) = team(&mut db, &f.vault).await;
+    let longest = "r".repeat(128);
+    for (n, given) in [String::new(), "r".repeat(129), longest.clone()]
+        .into_iter()
+        .enumerate()
+    {
+        f.mail.ids.lock().expect("lock").push_back(given.clone());
+        let id = bulk_email(&mut db, om, b).await;
+        f.run_at(0).await;
+        f.run_at(mins(30)).await;
+        assert_eq!(f.mail.calls().len(), n + 1, "sent once");
+        let (status, kept, cleared): (String, String, bool) = sqlx::query_as(
+            "SELECT status, provider_id, subject IS NULL AND html IS NULL AND plain IS NULL \
+             FROM messaging.email_outbox WHERE id = $1",
+        )
+        .bind(id)
+        .fetch_one(&mut *db)
+        .await
+        .expect("row");
+        assert_eq!((status.as_str(), cleared), ("sent", true));
+        let expected = if given == longest {
+            given
+        } else {
+            format!("unreadable.{id}")
+        };
+        assert_eq!(kept, expected);
+    }
 }
 
 /// L-2119: first unsure is the idempotency deadline anchor, not the latest
@@ -1567,6 +1609,146 @@ async fn failed_alert_does_not_reopen_a_refusal_or_mark_setup_unsure(pool: PgPoo
     assert_eq!(f.mail.calls().len(), 3);
 }
 
+/// How many alerts of `kind` name email row `id`.
+async fn alerts_about(db: &mut PgConnection, kind: &str, id: Uuid) -> i64 {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM ops.alert WHERE kind = $1 \
+         AND subject_kind = 'messaging.email_outbox' AND subject_id = $2",
+    )
+    .bind(kind)
+    .bind(id)
+    .fetch_one(db)
+    .await
+    .expect("alerts")
+}
+
+/// D-4327, D-7494, L-2117: a refused email whose alert could not be stored, in the drain or in a
+/// producer's own send, stays dropped and gets its one alert on the next run that can store it; a
+/// row dropped for another reason gets none, and nothing is sent again.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l2117_a_refusals_lost_alert_is_raised_once_by_a_later_run(pool: PgPool) {
+    let f = Fix::plain(&pool);
+    let mut db = f.db().await;
+    let (b, _, _, om, _) = team(&mut db, &f.vault).await;
+    let block = "ALTER TABLE ops.alert ADD CONSTRAINT reject_email_alert \
+                 CHECK (kind <> 'messaging.email_refused')";
+    sqlx::query(block).execute(&mut *db).await.expect("block");
+    let drained = card(&mut db, om, b, 0).await;
+    f.mail.plant([vendor(422)]);
+    f.run_at(1).await;
+    let produced = card(&mut db, om, b, 1).await;
+    let keys = (&secret("fake-id-secret-for-tests"), &f.mail, limit());
+    f.mail.plant([vendor(400)]);
+    let to = EmailTo::Business(OWNER);
+    let sent = send_email(&mut db, keys, produced, to, at(1)).await;
+    assert_eq!(sent, Err(EmailError::Database), "its alert failed");
+    let gone = homeowner(&mut db, &f.vault, None).await;
+    let subject = ("pick_lapsed", "homeowner", gone, &[gone][..]);
+    let no_address = row(&mut db, subject, ("notice", "Fake"), 1).await;
+    f.run_at(61).await;
+    for id in [drained, produced, no_address] {
+        assert_eq!(status(&mut db, id).await, "dropped");
+    }
+    assert_eq!(alerts(&mut db, REFUSED_ALERT).await, 0);
+    let unblock = "ALTER TABLE ops.alert DROP CONSTRAINT reject_email_alert";
+    sqlx::query(unblock)
+        .execute(&mut *db)
+        .await
+        .expect("unblock");
+    for run in [121, 181] {
+        f.run_at(run).await;
+        assert_eq!(alerts(&mut db, REFUSED_ALERT).await, 2);
+    }
+    for (id, wanted) in [(drained, 1), (produced, 1), (no_address, 0)] {
+        assert_eq!(alerts_about(&mut db, REFUSED_ALERT, id).await, wanted);
+        assert_eq!(status(&mut db, id).await, "dropped");
+    }
+    assert_eq!(f.mail.calls().len(), 2);
+}
+
+/// Two job cards the provider refused, whose alerts could not be stored.
+async fn two_silent_refusals(f: &Fix, db: &mut PgConnection) -> [Uuid; 2] {
+    let (b, _, _, om, _) = team(db, &f.vault).await;
+    let ids = [card(db, om, b, 0).await, card(db, om, b, 1).await];
+    let block = "ALTER TABLE ops.alert ADD CONSTRAINT reject_email_alert \
+                 CHECK (kind <> 'messaging.email_refused')";
+    sqlx::query(block).execute(&mut *db).await.expect("block");
+    f.mail.plant([vendor(422), vendor(422)]);
+    f.run_at(2).await;
+    assert_eq!(alerts(db, REFUSED_ALERT).await, 0);
+    let unblock = "ALTER TABLE ops.alert DROP CONSTRAINT reject_email_alert";
+    sqlx::query(unblock).execute(db).await.expect("unblock");
+    ids
+}
+
+/// L-2117: the first missed alert failing again does not hold back the one after it, and is itself
+/// raised once it can be stored.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l2117_a_failing_alert_does_not_block_the_next_one(pool: PgPool) {
+    let f = Fix::plain(&pool);
+    let mut db = f.db().await;
+    let [first, second] = two_silent_refusals(&f, &mut db).await;
+    for sql in [
+        "CREATE TABLE public.test_refused (id uuid)",
+        "CREATE FUNCTION public.test_refuse_alert() RETURNS trigger LANGUAGE plpgsql AS \
+         $$BEGIN IF NEW.subject_id IN (SELECT id FROM public.test_refused) THEN \
+         RAISE EXCEPTION 'alert refused for this test'; END IF; RETURN NEW; END$$",
+        "CREATE TRIGGER test_refuse_alert BEFORE INSERT ON ops.alert \
+         FOR EACH ROW EXECUTE FUNCTION public.test_refuse_alert()",
+    ] {
+        sqlx::query(sql).execute(&mut *db).await.expect("trigger");
+    }
+    let insert = "INSERT INTO public.test_refused VALUES ($1)";
+    let planted = sqlx::query(insert).bind(first).execute(&mut *db).await;
+    planted.expect("refuse the first");
+    f.run_at(62).await;
+    assert_eq!(alerts_about(&mut db, REFUSED_ALERT, first).await, 0);
+    assert_eq!(alerts_about(&mut db, REFUSED_ALERT, second).await, 1);
+    let lift = "TRUNCATE public.test_refused";
+    sqlx::query(lift).execute(&mut *db).await.expect("lift");
+    f.run_at(122).await;
+    for id in [first, second] {
+        assert_eq!(alerts_about(&mut db, REFUSED_ALERT, id).await, 1);
+    }
+}
+
+/// D-4327, L-2117: two runs that both read a refusal as due raise its one alert between them. The
+/// rows are held locked until both runs wait to mark one, so both have read the list by then.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l2117_two_runs_at_once_raise_one_alert(pool: PgPool) {
+    let f = Fix::plain(&pool);
+    let mut db = f.db().await;
+    let ids = two_silent_refusals(&f, &mut db).await;
+    let mut gate = pool.begin().await.expect("gate");
+    sqlx::query("SELECT id FROM messaging.email_outbox WHERE id = ANY($1) FOR UPDATE")
+        .bind(&ids[..])
+        .execute(&mut *gate)
+        .await
+        .expect("lock rows");
+    let release = async {
+        let waiting = "SELECT count(*) FROM pg_stat_activity \
+                       WHERE datname = current_database() AND wait_event_type = 'Lock'";
+        for _ in 0..500 {
+            let seen: i64 = sqlx::query_scalar(waiting)
+                .fetch_one(&mut *db)
+                .await
+                .expect("observe runs");
+            if seen == 2 {
+                gate.commit().await.expect("release");
+                return;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        panic!("both runs never waited");
+    };
+    f.set(62);
+    let (one, two) = (Some(Arc::clone(&f.drain)), Some(Arc::clone(&f.drain)));
+    tokio::join!(run(&pool, one), run(&pool, two), release);
+    for id in ids {
+        assert_eq!(alerts_about(&mut db, REFUSED_ALERT, id).await, 1);
+    }
+}
+
 /// L-2200: a deferred self-sending notice can be retried by its task and the drain.
 async fn held_welcome(db: &mut PgConnection, vault: &Vault) -> (Uuid, Uuid, Uuid) {
     let (business, _, _, mailbox, _) = team(db, vault).await;
@@ -1705,4 +1887,48 @@ async fn email_markers_are_checked_per_field(pool: PgPool) {
         assert_eq!(f.mail.calls().len(), 4);
         assert_eq!(alerts(&mut db, MARKED_ALERT).await, total_alerts);
     }
+}
+
+/// One fake account email, always under the same key.
+async fn same_email(db: &mut PgConnection) -> Result<(Uuid, bool), EmailError> {
+    let postal = ("PO Box 1234, Faketown, AZ 00000", MailboxKind::PoBox);
+    let ids = ("fake_notice", Uuid::from_u128(0x2194), &[][..]);
+    let words = ("Fake subject", &["A fake line.".to_owned()][..]);
+    let secret = secret("test-only-id-secret-2194");
+    queue_account_email(db, (&secret, postal), ids, words, at(0)).await
+}
+
+/// L-2194 (SEC-018): a producer that waits on another's uncommitted email under the same key gets
+/// that email's ID once it commits, never an error, and one row is stored.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn two_producers_of_one_email_at_once_share_its_row(pool: PgPool) {
+    let mut first = pool.begin().await.expect("first");
+    let (id, new) = same_email(&mut first).await.expect("stored");
+    assert!(new);
+    let other = pool.clone();
+    let second = tokio::spawn(async move {
+        let mut db = other.acquire().await.expect("second");
+        same_email(&mut db).await
+    });
+    let waits = "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() \
+                 AND wait_event_type = 'Lock')";
+    let mut waiting = false;
+    for _ in 0..200 {
+        waiting = sqlx::query_scalar(waits)
+            .fetch_one(&pool)
+            .await
+            .expect("activity");
+        if waiting {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    assert!(waiting, "the second producer waits on the first");
+    first.commit().await.expect("commit");
+    assert_eq!(second.await.expect("second producer"), Ok((id, false)));
+    let rows: i64 = sqlx::query_scalar("SELECT count(*) FROM messaging.email_outbox")
+        .fetch_one(&pool)
+        .await
+        .expect("rows");
+    assert_eq!(rows, 1);
 }

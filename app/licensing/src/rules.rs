@@ -5,9 +5,12 @@
 //! Pure functions, no database. Towns and ticked job types (CARD-001) are decided elsewhere. A
 //! `HandymanCard` carries the under-$1,000, no-permit condition that `handyman::check_quote`
 //! enforces on each quote by its own price when it comes in (LIC-019 to LIC-025);
-//! [`eligibility_for_request`] withholds it from gas, smoke-alarm, sprinkler and permit-type
-//! requests whatever the AI says (AI-012, LIC-021, LIC-022).
+//! [`eligibility_for_request`] withholds it from gas, smoke-alarm, sprinkler, permit-type and garage
+//! door requests whatever the AI says (AI-012, LIC-005, LIC-021, LIC-022).
 
+use unicode_normalization::UnicodeNormalization;
+
+use crate::city_list::names_of;
 use crate::handyman::{JobRequest, never_handyman};
 use crate::models::{
     Agency, CityListStanding, CityRecord, Eligibility, Holder, InspectionFee, Job, LicenseKind,
@@ -30,8 +33,8 @@ const HOME_INSPECTION: &str = "home_inspection";
 ///   certificate and an ROC low-voltage class (LIC-013). A pest category job goes through the
 ///   attestation alone whatever its license kind says (LIC-012, D-417).
 ///
-/// This does not apply the AI-012, LIC-021, LIC-022 handyman block (gas, smoke-alarm, sprinkler
-/// and permit-type requests); code that chooses recipients must call [`eligibility_for_request`].
+/// This does not apply the AI-012, LIC-005, LIC-021, LIC-022 handyman block (gas, smoke-alarm,
+/// sprinkler, permit-type and garage door requests); code that chooses recipients must call [`eligibility_for_request`].
 #[must_use]
 pub fn eligibility(job: &Job, holder: &Holder) -> Eligibility {
     if Agency::for_category(&job.category) == Some(Agency::PestManagement) {
@@ -46,9 +49,9 @@ pub fn eligibility(job: &Job, holder: &Holder) -> Eligibility {
     }
 }
 
-/// AI-012, LIC-021, LIC-022: [`eligibility`] for one job type of a request, except that a handyman
-/// card is withheld (`RefusedJobType`) when the request text or any candidate job type, or this
-/// job type itself, is gas, smoke-alarm, sprinkler or permit-type work. The AI's handyman reading
+/// AI-012, LIC-005, LIC-021, LIC-022: [`eligibility`] for one job type of a request, except that a
+/// handyman card is withheld (`RefusedJobType`) when the request text or any candidate job type, or
+/// this job type itself, is gas, smoke-alarm, sprinkler, permit-type or garage door work. The AI's handyman reading
 /// is never an input.
 #[must_use]
 pub fn eligibility_for_request(
@@ -188,16 +191,10 @@ pub fn city_list_standing(business: &CityRecord, list: &[CityRecord]) -> CityLis
 
 /// The non-empty compared forms of a record's names.
 fn names(record: &CityRecord) -> Vec<String> {
-    [
-        Some(&record.business_name),
-        record.trade_name.as_ref(),
-        record.owner_name.as_ref(),
-    ]
-    .into_iter()
-    .flatten()
-    .map(|name| compared(name))
-    .filter(|name| !name.is_empty())
-    .collect()
+    names_of(record)
+        .map(compared)
+        .filter(|name| !name.is_empty())
+        .collect()
 }
 
 /// A license number entered by the business must equal the list's, when the list has one.
@@ -209,9 +206,12 @@ fn numbers_agree(business: &CityRecord, row: &CityRecord) -> bool {
 }
 
 /// LIC-011's comparison: lower case, letters and digits only, words joined by one space ("LLC"
-/// and "Inc" are kept, so such a difference goes to review); `own_record` uses it too.
+/// and "Inc" are kept, so such a difference goes to review); `own_record` uses it too. An accent
+/// counts, and is the same letter however it is encoded (NFC, L-2016).
 pub(crate) fn compared(text: &str) -> String {
-    text.to_lowercase()
+    text.nfc()
+        .collect::<String>()
+        .to_lowercase()
         .split(|c: char| !c.is_alphanumeric())
         .filter(|word| !word.is_empty())
         .collect::<Vec<_>>()

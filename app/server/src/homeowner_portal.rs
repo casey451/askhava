@@ -82,8 +82,8 @@ use laftly_adapters::api::{
 use laftly_businesses::api::public_names;
 use laftly_core::api::{Clock, Environment, IdSecret, LinkToken, Settings, SystemClock};
 use laftly_intake::api::{
-    Admission, PhotoPress, card_went_out, consent_records, conversation, conversations_of_contact,
-    jobs_of_contact, photo_answer, photo_job_is_hers, press_photo,
+    Admission, PhotoPress, card_went_out, consent_records_of, conversation, conversations,
+    conversations_of_contact, jobs_of_contact, photo_answer, photo_job_is_hers, press_photo,
 };
 use laftly_jobs::api::job_by_number;
 use laftly_messaging::api::{Language, PostalAddress, held_words};
@@ -108,6 +108,9 @@ use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
+use super::code_provider_log::{data_code_page, provider_failed, sign_in_page_after};
+use super::code_reply_floor::hold_back;
+use super::form_body::{broke_off, still_open};
 use crate::inbound_text::Webhooks;
 
 /// A boxed Verify answer, so the part can be any [`VerifyAdapter`].
@@ -398,13 +401,20 @@ async fn send_later(
 /// `POST` [`HOMEOWNER_CODE_ROUTE`] (SEC-008, SEC-014, SEC-020): after the per-IP try limit, checks
 /// the code; a right one starts her 30-day session and goes to her home (303). L-0107, D-7402:
 /// Verify checks the same [`UsPhone`] that finds her contact; a number that is not a US one is a
-/// wrong try.
+/// wrong try. Every answer but a sign-in comes no sooner than 1 second after the request
+/// ([`hold_back`]), so its time does not show whether the number is on file (SEC-008, Hermes L-0106).
 async fn check(
     State(state): State<Portal>,
     Extension(ClientIp(ip)): Extension<ClientIp>,
     jar: CookieJar,
     CsrfForm(form): CsrfForm<SignInForm>,
 ) -> Response {
+    let started = tokio::time::Instant::now();
+    hold_back(started, checked(&state, ip, jar, form).await).await
+}
+
+/// [`check`]'s work.
+async fn checked(state: &Portal, ip: IpAddr, jar: CookieJar, form: SignInForm) -> Response {
     let now = state.clock.now();
     let parts = state.hooks.as_deref().zip(state.verify.as_deref());
     let admitted = passed(admit_code_try(&state.pool, (ip, None), now).await);
@@ -419,7 +429,7 @@ async fn check(
             (jar, (StatusCode::SEE_OTHER, [(LOCATION, to)])).into_response()
         }
         Err(HomeownerError::Database) => failed("sign-in check"),
-        Err(HomeownerError::Refused | HomeownerError::Verify) => code_page(&jar, &form.phone, true),
+        Err(error) => sign_in_page_after(error, code_page(&jar, &form.phone, true)),
     }
 }
 
@@ -511,7 +521,19 @@ async fn texts_off(
         return failed("texts off");
     }
     drop(db);
-    home_page(&state, &jar, &proof).await
+    let home = home_page(&state, &jar, &proof).await;
+    if home.status().is_success() {
+        return home;
+    }
+    texts_are_off()
+}
+
+/// CON-035: the confirmation alone, for texts turned off when her home could not be read after it:
+/// the stored switch is never shown as failed (Hermes L-0110).
+fn texts_are_off() -> Response {
+    let off = laftly_portals::api::TEXTS_OFF_LINE;
+    let line = format!("{off} <a href=\"{HOMEOWNER_HOME_ROUTE}\">Go back to your page</a>.");
+    note(StatusCode::OK, ("Texts are off", "Texts are off"), &line)
 }
 
 /// SEC-046, PRIV-031: preserve the session proof with the number it authorized.
@@ -554,19 +576,18 @@ fn item(contact: Uuid, section: Section, at: Timestamp, words: String) -> HeldIt
 }
 
 /// PRIV-031: her requests (`intake::api::conversations_of_contact`) and each one's consent
-/// records (`consent_records`).
+/// records, both read once for all of them (`consent_records_of`, L-0111).
 async fn request_items(
     db: &mut PgConnection,
     contact: Uuid,
 ) -> Result<Vec<HeldItem>, &'static str> {
-    let mut items = Vec::new();
-    for id in conversations_of_contact(db, contact)
+    let ids = conversations_of_contact(db, contact)
         .await
-        .map_err(|_| "requests")?
-    {
-        let Some(row) = conversation(db, id).await.map_err(|_| "request")? else {
-            continue;
-        };
+        .map_err(|_| "requests")?;
+    let rows = conversations(db, &ids).await.map_err(|_| "request")?;
+    let consent = consent_records_of(db, &ids).await.map_err(|_| "consent")?;
+    let mut items = Vec::new();
+    for row in rows {
         let language = if row.language == "es" {
             "Spanish"
         } else {
@@ -578,13 +599,13 @@ async fn request_items(
         );
         let words = format!("Job request, texts in {language}, {state}");
         items.push(item(contact, Section::Requests, row.opened_at, words));
-        for record in consent_records(db, id).await.map_err(|_| "consent")? {
+        for record in consent.iter().filter(|r| r.conversation_id == row.id) {
             let by = if record.channel == "web_chat" {
                 "web chat"
             } else {
                 "replying to a text"
             };
-            let version = record.consent_version;
+            let version = &record.consent_version;
             let words = format!("You agreed to our texts by {by} (wording {version})");
             items.push(item(contact, Section::Consent, record.consented_at, words));
         }
@@ -799,7 +820,7 @@ async fn data_request(
     let keys = (verify.as_ref(), &hooks.id_secret);
     match open_request(&state.pool, keys, &her, (kind, state.clock.now())).await {
         Ok(request) => request_screen(&jar, (kind, request.id), false),
-        Err(RequestError::Verify) => not_sent(),
+        Err(RequestError::Verify) => provider_failed("data code send", not_sent()),
         Err(_) => failed("data request"),
     }
 }
@@ -832,7 +853,7 @@ async fn data_resend(
     match resend_request_code(&state.pool, keys, &her, (id, state.clock.now())).await {
         Ok(request) => request_screen(&jar, (request.kind, request.id), false),
         Err(RequestError::NoRequest) => ended(),
-        Err(RequestError::Verify) => not_sent(),
+        Err(RequestError::Verify) => provider_failed("data code send", not_sent()),
         Err(_) => failed("data resend"),
     }
 }
@@ -877,9 +898,7 @@ async fn data_code(
         ),
         Err(RequestError::NoRequest) => ended(),
         Err(RequestError::Database) => failed("data code"),
-        Err(RequestError::WrongCode | RequestError::NoLiveCode | RequestError::Verify) => {
-            request_screen(&jar, (kind, id), true)
-        }
+        Err(error) => data_code_page(error, request_screen(&jar, (kind, id), true)),
     }
 }
 
@@ -1198,7 +1217,7 @@ async fn upload_fields(mut parts: Multipart) -> (PhotoPost, bool) {
     let mut post = PhotoPost::default();
     let mut seen: Vec<String> = Vec::new();
     let mut known = true;
-    while let Ok(Some(field)) = parts.next_field().await {
+    while let Some(field) = still_open(parts.next_field().await, (&mut post.over, &mut known)) {
         let name = field.name().unwrap_or_default().to_owned();
         if !UPLOAD_PARTS.contains(&name.as_str()) || seen.contains(&name) {
             known = false;
@@ -1208,8 +1227,8 @@ async fn upload_fields(mut parts: Multipart) -> (PhotoPost, bool) {
             post.csrf = field.text().await.unwrap_or_default();
         } else {
             match field.bytes().await {
-                Ok(bytes) => post.photo = Some(bytes.to_vec()),
-                Err(_) => post.over = true,
+                Ok(bytes) => post.photo = Some(Vec::from(bytes)),
+                Err(error) => broke_off(&error, (&mut post.over, &mut known)),
             }
         }
         seen.push(name);
@@ -1391,7 +1410,7 @@ async fn photo(State(state): State<Portal>, Path(token): Path<String>) -> Respon
     match open_link(&mut db, keys, &token, state.clock.now()).await {
         Ok(photo) => {
             let kind = [(CONTENT_TYPE, HeaderValue::from_static("image/jpeg"))];
-            (kind, photo.as_bytes().to_vec()).into_response()
+            (kind, photo.into_bytes()).into_response()
         }
         Err(PhotoError::LinkDead) => not_found(),
         Err(_) => failed("photo"),
@@ -1544,5 +1563,35 @@ mod tests {
         let (post, known) = fields(&["stray", "csrf"]).await;
         assert!(!known);
         assert_eq!(post.csrf, "fake");
+    }
+
+    /// L-0126: a file over the limit is `over`; a body that breaks off inside the file is refused as
+    /// broken, not as too big, and the token before it is still read for the CSRF check.
+    #[tokio::test]
+    async fn a_broken_upload_is_not_called_too_big() {
+        let head = format!(
+            "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"csrf\"\r\n\r\nfake\r\n\
+             --{BOUNDARY}\r\nContent-Disposition: form-data; name=\"photo\"\r\n\r\n"
+        );
+        let whole = format!("{head}{}\r\n--{BOUNDARY}--\r\n", "x".repeat(2_000));
+        for (body, over) in [(whole, true), (format!("{head}cut off"), false)] {
+            let mut request = Request::builder()
+                .method("POST")
+                .header(
+                    CONTENT_TYPE,
+                    format!("multipart/form-data; boundary={BOUNDARY}"),
+                )
+                .body(Body::from(body))
+                .expect("fake request");
+            DefaultBodyLimit::max(1_000).apply(&mut request);
+            let parts = Multipart::from_request(request, &())
+                .await
+                .expect("multipart");
+            let (post, known) = upload_fields(parts).await;
+            assert_eq!((post.over, known), (over, over));
+            // One buffered piece is refused whole; a real upload streams, its token first.
+            assert_eq!(post.csrf, if over { "" } else { "fake" });
+            assert!(post.photo.is_none());
+        }
     }
 }

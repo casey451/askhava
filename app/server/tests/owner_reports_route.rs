@@ -35,6 +35,10 @@ use totp_rs::Secret;
 use tower::ServiceExt;
 
 const HOST: &str = "laftly.test";
+#[path = "support/clear_hour.rs"]
+mod clear_hour;
+use clear_hour::clear_of_the_hour;
+
 const TOKEN: &str = "fake-t305-bootstrap-token-0123456789";
 const PASSWORD: &str = "fake t305 owner pass phrase";
 const SCORECARD: &str = "/owner/scorecard";
@@ -76,16 +80,18 @@ struct Reply {
 async fn world(pool: &PgPool) -> World {
     let mut db = pool.acquire().await.expect("db");
     let now = Timestamp::now();
-    let enrolment = bootstrap_owner(&mut db, Some(TOKEN), PASSWORD, now).await;
+    let enrolment = bootstrap_owner(&mut db, (Some(TOKEN), &vault()), PASSWORD, now).await;
     let base32 = enrolment.expect("bootstrap").totp_secret;
     let secret = Secret::try_from_base32(base32.expose_secret()).expect("base32");
     let code = totp_code(secret.as_bytes(), now);
-    let auth = OwnerAuth::new(HOST, "https://laftly.test").expect("party");
+    let auth = OwnerAuth::new(HOST, "https://laftly.test")
+        .expect("party")
+        .with_vault(Some(std::sync::Arc::new(vault())));
     let factor = (PASSWORD, SecondFactor::Totp(&code));
     let jar = owner_sign_in(&mut db, CookieJar::new(), factor, &auth, now).await;
     let events = Events::default();
     let guard = tracing::subscriber::set_default(events.clone());
-    let parts = RouterParts::from((None, None, None, None));
+    let parts = RouterParts::from((None, None, None, None)).with_vault(Some(vault()));
     World {
         app: build_router(pool.clone(), Router::new(), parts),
         pool: pool.clone(),
@@ -344,6 +350,7 @@ async fn td_sec_48_the_owner_sees_each_report(pool: PgPool) {
 /// its month's page after a 303, and a bad one is refused with the values kept.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_sec_48_the_owner_saves_minutes_and_an_expense(pool: PgPool) {
+    clear_of_the_hour().await;
     let w = world(&pool).await;
     let saved = post(&w, MINUTES, &w.jar, "recruiting=90&other=45").await;
     assert_eq!(saved.status, 200, "{}", saved.text);
@@ -384,6 +391,7 @@ async fn td_sec_48_the_owner_saves_minutes_and_an_expense(pool: PgPool) {
 /// `GET` and takes two pool checkouts: the owner session, then record and render.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn l_1521_minutes_post_renders_on_the_recording_connection(pool: PgPool) {
+    clear_of_the_hour().await;
     let checkouts = Arc::new(AtomicUsize::new(0));
     let w = reports_world(&counted_pool(&pool, Arc::clone(&checkouts)).await).await;
     let before_get = checkouts.load(Ordering::SeqCst);
@@ -545,7 +553,9 @@ fn app_with_launch(pool: &PgPool, launch: Timestamp) -> Router {
     let reports =
         ReportSettings::from_settings(&settings(&[("LAFTLY_LAUNCH_DATE", stamp.as_str())]))
             .expect("reports");
-    let parts = RouterParts::from((None, None, None, None)).with_report_settings(reports);
+    let parts = RouterParts::from((None, None, None, None))
+        .with_vault(Some(vault()))
+        .with_report_settings(reports);
     build_router(pool.clone(), Router::new(), parts)
 }
 
@@ -597,4 +607,15 @@ async fn l_0530_the_served_scorecard_is_pre_launch_until_launch(pool: PgPool) {
         "at launch the served page shows week one: {}",
         launched.text
     );
+}
+
+/// Fake vault keys; they seal the owner's authenticator secret (L-0393).
+fn vault() -> laftly_privacy::api::Vault {
+    use base64::Engine as _;
+    let key = |b: u8| {
+        let text = base64::engine::general_purpose::STANDARD.encode([b; 32]);
+        secrecy::SecretString::from(format!("1:{text}"))
+    };
+    let url = secrecy::SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
+    laftly_privacy::api::Vault::new(&key(0x39), &key(0x93), &url).expect("vault")
 }

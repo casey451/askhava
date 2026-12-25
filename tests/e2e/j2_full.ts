@@ -686,6 +686,20 @@ async function sentinelPreRelease(j: Journey, p: Page): Promise<void> {
   run.inventory.page("card", "business", selected(j).id, j.job, await p.content());
   await run.inventory.checkpoint("pre-release", [j.job]);
 }
+/**
+ * D-7632: two messages still queued when `decline` ends, so the closing checkpoint passed only if it beat the senders: the
+ * declined pick's one lapse text (PICK-046) and, a day after `paid`'s release, its business's no-call reminder (TXT-026).
+ * The app clock moves a minute a try until both are sent; then each is declared.
+ */
+async function sentinelLate(paid: Journey, declined: Journey, inventory: Inventory): Promise<void> {
+  await expect.poll(async () => {
+    await declined.control.advanceClock(60);
+    return psql(`SELECT (SELECT string_agg(status, ',') FROM messaging.outbox WHERE template_id='pick_lapsed' AND '${declined.pick}'::uuid = ANY(subject_ids))
+      || '|' || (SELECT string_agg(status, ',') FROM messaging.email_outbox WHERE template_id='business_no_call_reminder' AND '${paid.pick}'::uuid = ANY(subject_ids))`);
+  }, { timeout: 90_000, intervals: [1_000] }).toBe("sent|sent");
+  inventory.homeowner(1, declined.contact, declined.job, [{ surface: "sms", template: "pick_lapsed", subjects: [declined.job, declined.pick] }]);
+  inventory.business(selected(paid).id, paid.job, [mailTo("business_no_call_reminder", [selected(paid).id, paid.job, paid.pick])]);
+}
 /** The J2 spec's paid and declined paths for the two sentinel fixtures, then the closing checkpoint. */
 export async function runSentinelJourney(options: JourneyOptions): Promise<void> {
   const [c, d] = [fixtureAt(options.fixtures, 0), fixtureAt(options.fixtures, 1)];
@@ -707,6 +721,7 @@ export async function runSentinelJourney(options: JourneyOptions): Promise<void>
     await closingChecks(j);
     await decline(other, j);
     await closingNoCharge(other);
+    await sentinelLate(j, other, inventory);
     inventory.page("released-view", "business", selected(j).id, j.job, await options.page.content(), 0);
     await inventory.checkpoint("closing");
   } finally {

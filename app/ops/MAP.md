@@ -4,6 +4,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 
 - `src/alerts.rs`: The delivery-rate and coverage alerts and the delivery alert's automatic acknowledgement.
 - `src/api.rs`: The public face of `laftly-ops`: everything other crates may call.
+- `src/audit_attempts.rs`: Audit rows that count attempts at an outside effect, so a retried task stops at a limit.
 - `src/audit_subjects.rs`: The subjects of one audit action's rows in a window: a read-only reader for modules that may not query `ops.audit_log` themselves.
 - `src/digest_rows.rs`: The weekly digest's `ops` readers and writers.
 - `src/help_keyword_of.rs`: A homeowner's HELP record and her vault contact's creation time, for her "Download my data" file.
