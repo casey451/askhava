@@ -69,6 +69,12 @@ pub(crate) const CAPPED: PageLine = (
     "We've sent as many codes as we can today. Please try again tomorrow.",
     "Ya mandamos todos los códigos que podemos hoy. Inténtelo de nuevo mañana.",
 );
+/// Too many new choices from one address in an hour (L-3104, D-7665).
+pub(crate) const TOO_MANY: PageLine = (
+    "pick-not-open",
+    "We can't save more changes to your pick right now, so nothing was picked and no code was sent. Please try again in an hour.",
+    "Ahora no podemos guardar más cambios a su elección, así que no se eligió nada y no se mandó ningún código. Inténtelo de nuevo en una hora.",
+);
 /// Verify failed.
 pub(crate) const NOT_SENT: PageLine = (
     "pick-not-open",
