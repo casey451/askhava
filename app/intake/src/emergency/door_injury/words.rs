@@ -5,7 +5,7 @@
 #[rustfmt::skip]
 pub(crate) const ROOMS: &[&str] = &[
     "garage", "garages", "garge", "garag", "gargae", "grage", "garrage", "garadge", "gararge", "garaje",
-    "garajes", "cochera", "cocheras",
+    "garajes", "cochera", "cocheras", "overhead",
 ];
 /// Room and door typed as one word.
 pub(crate) const ONE_WORD: &[&str] = &["garagedoor", "garagedoors", "gargedoor", "garagdoor"];
@@ -171,7 +171,7 @@ pub(crate) const DOOR_DOES: &[&str] = &[
 #[rustfmt::skip]
 pub(crate) const HARMS: &[&str] = &[
     "hit", "struck", "smashed", "crushed", "hurt", "injured", "trapped", "pinned", "knocked", "squished",
-    "squashed", "flattened", "mashed", "smacked", "whacked", "slammed", "bumped", "clipped", "pinched", "scraped",
+    "squashed", "flattened", "mashed", "smacked", "whacked", "whipped", "slammed", "bumped", "clipped", "pinched", "scraped",
     "killed", "crushing", "pinning", "squishing",
 ];
 /// Verbs that hurt only a part of a body: "broke my finger", never "my son broke the garage door".
@@ -187,12 +187,12 @@ pub(crate) const HIT_ME: &[&str] = &["up", "back", "asap", "off"];
 #[rustfmt::skip]
 pub(crate) const MONEY: &[&str] = &[
     "price", "prices", "pricing", "quote", "quotes", "estimate", "estimates", "bid", "bill", "bills", "cost",
-    "number", "numbers", "offer", "deal", "info", "details", "message", "text", "fee", "fees", "charge", "invoice",
+    "number", "numbers", "offer", "deal", "info", "details", "message", "text", "fee", "fees", "charge", "invoice", "contract",
 ];
 /// What a door does before it lands on someone.
 #[rustfmt::skip]
 pub(crate) const FALLS: &[&str] = &[
-    "fell", "fall", "falling", "fallen", "came", "dropped", "drop", "landed", "closed", "shut", "slammed", "crashed",
+    "fell", "fel", "fall", "falling", "fallen", "came", "dropped", "drop", "landed", "closed", "shut", "slammed", "crashed",
     "smashed", "collapsed", "rolled", "tipped", "swung", "ran", "lowered", "cayo", "callo", "cayeron", "cerro", "bajo",
     "desplomo", "vino",
 ];
@@ -201,7 +201,7 @@ pub(crate) const FALLS: &[&str] = &[
 pub(crate) const FALL_WORDS: &[&str] = &[
     "down", "right", "back", "off", "straight", "hard", "directly", "suddenly", "shut", "closed", "crashing",
     "crashed", "slamming", "out", "fast", "the", "my", "our", "it", "its", "la", "el", "una", "un", "los", "de",
-    "del", "mi", "toda", "still", "now",
+    "del", "mi", "toda", "still", "now", "ceiling", "techo",
 ];
 /// On someone.
 #[rustfmt::skip]
@@ -262,6 +262,36 @@ pub(crate) const NOT_A_FALL: &[&str] = &["bien", "mal", "gordo", "gorda", "susto
 #[rustfmt::skip]
 pub(crate) const HELP: &[&str] = &["help", "please", "hi", "hello", "hey", "emergency", "ayuda", "because", "urgent"];
 
+/// He or she, and "ella está": one other person, who may wait behind the door.
+pub(crate) const SHE: &[&str] = &["he", "she", "hes", "shes", "el", "ella"];
+/// Kept in the garage, harm only when the door won't open.
+#[rustfmt::skip]
+pub(crate) const LOCKED: &[&str] = &[
+    "stuck", "locked", "atorado", "atorada", "atorados", "atoradas", "encerrado", "encerrada", "encerrados",
+    "encerradas",
+];
+/// In the garage.
+pub(crate) const INSIDE: &[&str] = &["in", "inside", "en", "adentro", "dentro"];
+/// A door, or a hand, that does not do what follows.
+#[rustfmt::skip]
+pub(crate) const CANT: &[&str] = &[
+    "wont", "cant", "cannot", "couldnt", "doesnt", "wouldnt", "didnt", "isnt", "not", "unable", "no",
+];
+/// What a shut door does not do.
+#[rustfmt::skip]
+pub(crate) const OPENS: &[&str] = &[
+    "open", "opens", "opening", "budge", "raise", "lift", "up", "abre", "abren", "abria", "abrio", "abrir",
+    "abrirla", "abrirse", "sube", "subir",
+];
+/// A door that is shut for good.
+#[rustfmt::skip]
+pub(crate) const JAMMED: &[&str] = &[
+    "jammed", "stuck", "atorada", "atorado", "trabada", "trabado", "atascada", "atascado",
+];
+/// Bursting, harm only in someone's face.
+pub(crate) const BURSTS: &[&str] = &["exploded", "popped", "flew"];
+pub(crate) const FACE: &[&str] = &["face", "eye", "eyes", "head"];
+
 /// Every list above, so a test can check that no street name was written into one (TD-INT-40).
 #[cfg(test)]
 #[rustfmt::skip]
@@ -270,4 +300,5 @@ pub(crate) const ALL: &[&[&str]] = &[
     FINGERS, OWNERS, DETERMINERS, ADJECTIVES, THINGS, GOES_ON, LINKS, IS_DONE, HURT, CRUSHED, STRUCK, BROKEN,
     HELD, UNDER, BETWEEN, BEFORE_DOOR, DOOR_DOES, HARMS, HARMS_BODY, HIT_ME, MONEY, FALLS, FALL_WORDS, ON,
     HARMS_ES, HARMS_BODY_ES, FALLS_ES, HURT_MYSELF, CLITICS, DENIES, WORRIES, HEDGES, REACHED_OVER, CAUSED, ASKS, NOT_A_FALL, HELP,
+    SHE, LOCKED, INSIDE, CANT, OPENS, JAMMED, BURSTS, FACE,
 ];

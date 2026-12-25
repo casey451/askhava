@@ -7,6 +7,7 @@ use super::words::{
     LIVING, OBJECTS, ONE_WORD, OTHER_DOORS, OWNER_OR_BEING, OWNERS, PARTS, REACHED_OVER, ROOMS,
     THINGS, WORRIES,
 };
+use crate::emergency::STREET_SUFFIXES;
 use crate::emergency::safe_reply::FAMILY;
 
 /// The mark between two clauses in a screened message.
@@ -62,9 +63,15 @@ impl<'a> Said<'a> {
     /// another door, or a cable or a panel right beside the room.
     pub(super) fn names_garage_door(&self) -> bool {
         let all = 0..self.0.len();
-        let room = all.clone().any(|i| self.is(i, ROOMS));
-        let door =
-            |i| self.is(i, DOORS) && !OTHER_DOORS.contains(&self.before(i)) && !self.other_door(i);
+        // "Overhead" is a garage door's word only right before "door".
+        let light = |i| self.is(i, &["overhead"]) && !self.is(i + 1, DOORS);
+        let room = all.clone().any(|i| self.is(i, ROOMS) && !light(i));
+        let door = |i| {
+            self.is(i, DOORS)
+                && !OTHER_DOORS.contains(&self.before(i))
+                && !self.other_door(i)
+                && !self.season_or_street(i)
+        };
         let part = |i| {
             let of = self.skip(i + 1, 3, |w| {
                 matches!(w, "de" | "del" | "la" | "el" | "mi" | "of" | "the")
@@ -73,6 +80,12 @@ impl<'a> Said<'a> {
         };
         all.clone().any(|i| self.is(i, ONE_WORD))
             || (room && all.into_iter().any(|i| door(i) || part(i)))
+    }
+
+    /// "Spring cleaning", "on Spring St".
+    fn season_or_street(&self, i: usize) -> bool {
+        let clean = self.word(i + 1).starts_with("clean");
+        self.is(i, &["spring"]) && (clean || self.is(i + 1, STREET_SUFFIXES))
     }
 
     /// "Puerta del cuarto", "puerta trasera".
@@ -95,7 +108,9 @@ impl<'a> Said<'a> {
         let (mut end, mut door) = (i, false);
         loop {
             let next = self.skip(end, 3, small);
-            if next >= i + 2 * REACH || !self.doorish(next) {
+            // "Stuck in the garage the door is loud": after the room, "the door" starts anew.
+            let anew = next > end && end > i && self.is(end - 1, ROOMS);
+            if anew || next >= i + 2 * REACH || !self.doorish(next) {
                 return (end > i).then_some((end, door));
             }
             door |= !self.is(next, ROOMS);
@@ -129,9 +144,15 @@ impl<'a> Said<'a> {
         (word.ends_with('s') && !spanish) || word.starts_with("old")
     }
 
-    /// Whether the being at `i` is meant itself, not as the owner of a car or a house.
-    fn whole(&self, i: usize) -> bool {
-        !self.is(i + 1, THINGS) && (!self.may_own(i) || self.ends_at(i + 1))
+    /// The last word of the being at `i`, past the "in law" of "my mother in law".
+    pub(super) fn last(&self, i: usize) -> usize {
+        let law = self.is(i + 1, &["in"]) && self.is(i + 2, &["law", "laws"]);
+        i + 2 * usize::from(law)
+    }
+
+    /// Whether the being ending at `last` is meant itself, not as the owner of a car or a house.
+    fn whole(&self, last: usize) -> bool {
+        !self.is(last + 1, THINGS) && (!self.may_own(last) || self.ends_at(last + 1))
     }
 
     /// A part of a living body, not "the arm of the opener", "left hand side" or "a foot of gap".
@@ -169,14 +190,15 @@ impl<'a> Said<'a> {
                 || w.starts_with(|c: char| c.is_ascii_digit())
         };
         for i in at..=at + REACH {
-            let part = self.skip(i + 1, 3, |w| ADJECTIVES.contains(&w));
+            let last = self.last(i);
+            let part = self.skip(last + 1, 3, |w| ADJECTIVES.contains(&w));
             if self.body(i) {
                 return Some(Victim::Part(i));
             }
             // "My neighbor's kid": the last one is meant.
             let owner = self.living(i);
-            if owner && !(part > i && self.living(part)) {
-                return self.being_or_part(i, part);
+            if owner && !(part > last && self.living(part)) {
+                return self.being_or_part(last, part);
             }
             let alone = self.is(i, OWNER_OR_BEING) && !self.body(part) && self.ends_at(i + 1);
             if alone || self.is(i, OBJECTS) {
@@ -191,12 +213,12 @@ impl<'a> Said<'a> {
         None
     }
 
-    /// The being at `i`, or its body's part at `part`; no one when it only owns a thing.
-    fn being_or_part(&self, i: usize, part: usize) -> Option<Victim> {
+    /// The being ending at `last`, or its body's part at `part`; no one when it only owns a thing.
+    fn being_or_part(&self, last: usize, part: usize) -> Option<Victim> {
         if self.body(part) {
             return Some(Victim::Part(part));
         }
-        self.whole(i).then_some(Victim::Being(i))
+        self.whole(last).then_some(Victim::Being(last))
     }
 
     /// [`Self::victim`], or one after "and" ("my car and my leg"). "Hit my car and my husband wants a

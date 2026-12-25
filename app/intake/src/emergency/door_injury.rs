@@ -10,20 +10,25 @@
 //! - [`hurt_self`]: Spanish harm to oneself ("mi hijo se lastimó", "me machuqué el dedo");
 //! - [`pulled_out`]: a call to free someone ("get my son out from under the garage door").
 //!
+//! [`stuck`] adds another person or a pet stuck in the garage behind a door that won't open, and a hand
+//! that won't come out of the door.
+//!
 //! So a door that broke, that fell on a car, or that someone's wife smashed is a repair, and so is harm
 //! that did not happen ("almost hit me", "nobody was hurt"). The lists are in [`words`]. The entry reads
 //! the message before street addresses are removed, since "fell on my leg elm st" would lose the leg.
 
 mod reader;
+mod stuck;
 pub(super) mod words;
 
 use super::Folded;
 use reader::{Said, Victim};
+use stuck::{cannot_free, door_shut, locked_in};
 use words::{
-    ADJECTIVES, BEFORE_DOOR, BETWEEN, BODY, BROKEN, CLITICS, CRUSHED, DENIES, DETERMINERS,
-    DOOR_DOES, FALL_WORDS, FALLS, FALLS_ES, HARMS, HARMS_BODY, HARMS_BODY_ES, HARMS_ES, HEDGES,
-    HELD, HELP, HIT_ME, HURT, HURT_MYSELF, IS_DONE, LINKS, MONEY, NOT_A_FALL, OBJECTS, ON, OWNERS,
-    STRUCK, SUBJECTS, SUBJECTS_ARE, THINGS, UNDER,
+    ADJECTIVES, BEFORE_DOOR, BETWEEN, BODY, BROKEN, BURSTS, CLITICS, CRUSHED, DENIES, DETERMINERS,
+    DOOR_DOES, FACE, FALL_WORDS, FALLS, FALLS_ES, HARMS, HARMS_BODY, HARMS_BODY_ES, HARMS_ES,
+    HEDGES, HELD, HELP, HIT_ME, HURT, HURT_MYSELF, IS_DONE, LINKS, MONEY, NOT_A_FALL, OBJECTS, ON,
+    OWNERS, STRUCK, SUBJECTS, SUBJECTS_ARE, THINGS, UNDER,
 };
 
 /// Who a [`is_harmed`] report is about.
@@ -42,15 +47,20 @@ enum Subject {
 /// INT-002, D-7643: whether the message names a person or pet hurt or trapped by a garage door.
 pub(super) fn door_injury(text: &Folded) -> bool {
     let said = Said(text.clauses().split_whitespace().collect());
-    said.names_garage_door()
-        && (0..said.0.len()).any(|i| {
-            is_harmed(&said, i)
-                || struck(&said, i)
-                || fell_on(&said, i)
-                || harm_to(&said, i)
-                || hurt_self(&said, i)
-                || pulled_out(&said, i)
-        })
+    if !said.names_garage_door() {
+        return false;
+    }
+    let harm = (0..said.0.len()).any(|i| {
+        is_harmed(&said, i)
+            || struck(&said, i)
+            || fell_on(&said, i)
+            || harm_to(&said, i)
+            || hurt_self(&said, i)
+            || pulled_out(&said, i)
+            || cannot_free(&said, i)
+            || burst(&said, i)
+    });
+    harm || ((0..said.0.len()).any(|i| locked_in(&said, i)) && door_shut(&said))
 }
 
 /// The subject at `i` with the place after it, and whether it already holds its "is" ("I'm").
@@ -64,8 +74,7 @@ fn subject(said: &Said, i: usize) -> Option<(Subject, usize, bool)> {
         return Some((Subject::Pronoun, i + 1, true));
     }
     if said.living(i) {
-        let law = usize::from(said.is(i + 1, &["in"]) && said.is(i + 2, &["law"]));
-        return (!said.owns_thing(i)).then_some((Subject::Named, i + 1 + 2 * law, false));
+        return (!said.owns_thing(i)).then_some((Subject::Named, said.last(i) + 1, false));
     }
     if said.is(i, SUBJECTS) || said.is(i, OBJECTS) {
         return Some((Subject::Pronoun, i + 1, false));
@@ -82,7 +91,8 @@ fn is_harmed(said: &Said, i: usize) -> bool {
         return false;
     }
     let link = |w: &str| LINKS.contains(&w) || IS_DONE.contains(&w);
-    let name = who == Subject::Named && !said.may_own(i) && names_someone(said, start, link);
+    let name =
+        who == Subject::Named && !said.may_own(start - 1) && names_someone(said, start, link);
     let from = start + usize::from(name);
     let at = said.skip(from, 5, link);
     done |= (from..at).any(|p| said.is(p, IS_DONE));
@@ -112,6 +122,11 @@ fn names_someone(said: &Said, i: usize, link: impl Fn(&str) -> bool) -> bool {
 fn harm_at(said: &Said, (who, i): (Subject, usize), at: usize, done: bool) -> bool {
     let next = said.word(at + 1);
     let by_door = blames_door(said, at + 1, &["by", "por"]);
+    // "Trapped in a contract with my garage door company".
+    let deal = said.skip(at + 2, 2, |w| DETERMINERS.contains(&w));
+    if next == "in" && said.is(deal, MONEY) {
+        return false;
+    }
     if said.is(at, STRUCK) {
         return blow_at(said, (who, i), at, done);
     }
@@ -368,11 +383,17 @@ fn whom(said: &Said, i: usize, falls: bool) -> bool {
     }
 }
 
+/// "The spring exploded in my face".
+fn burst(said: &Said, i: usize) -> bool {
+    let face = said.skip(i + 2, 3, |w| DETERMINERS.contains(&w));
+    said.is(i, BURSTS) && said.is(i + 1, &["in", "into"]) && said.is(face, FACE) && said.owned(face)
+}
+
 /// "Get my son out from under the garage door", "she can't get out from under it".
 fn pulled_out(said: &Said, i: usize) -> bool {
     let near = || i.saturating_sub(8)..i;
     let being = near().any(|p| said.living(p) || said.is(p, SUBJECTS) || said.is(p, OBJECTS));
-    let asks = near().any(|p| said.is(p, &["cant", "couldnt", "get", "help", "pull"]));
+    let asks = near().any(|p| said.is(p, &["cant", "cannot", "couldnt", "get", "help", "pull"]));
     let can = near().any(|p| said.is(p, &["can", "keep"]));
     let out = said.is(i, &["out"]) && said.is(i + 1, &["from"]);
     out && being && asks && !can && under_door(said, i + 2, true)
