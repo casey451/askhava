@@ -24,7 +24,7 @@ The layer-3 crate that sends and receives messages (`docs/architecture.md` secti
 - A 21610 refusal is never retried: `optout_flow.rs::td_con_05_a_21610_refusal_is_never_retried`.
 - Two opt-outs at once queue one confirmation, and only the current listing's goes: `optout_flow.rs::td_con_05_*`. More: `(never 19)` in NOTES.md.
 - No outbound text from any number but the audience's configured one: `web_email_mode.rs::td_txt_08_*`, `td_txt_17_*`. More: `(never 20)` in NOTES.md.
-- No number in the message log and no body left at 30 days: `tests/integration/tests/message_log_retention.rs`. More: `(never 21)` in NOTES.md.
+- No number in the message log and no body left at 30 days (a claim under 5 minutes old waits for the next cut, D-7649): `tests/integration/tests/message_log_retention.rs`. More: `(never 21)` in NOTES.md.
 - The HELP reply's contents: `tests/integration/tests/help_start.rs`. More: `(never 22)` in NOTES.md.
 - A mailbox code email's stored row never holds the code: `tests/integration/tests/signup_mail_paths.rs` (T468). More: `(never 23)` in NOTES.md.
 - A repeat `check_webhook_silence` raises no second alert: `tests/integration/tests/alert_dedupe.rs` (T320). More: `(never 24)` in NOTES.md.
