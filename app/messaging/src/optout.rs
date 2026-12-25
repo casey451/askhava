@@ -41,9 +41,6 @@ use crate::sender_pending::sender_line;
 use crate::service::{self, NewText, Relation, To};
 use crate::templates::{Language, Registry};
 
-/// Evidence label for a carrier refusal (CON-014). The sender keeps the claim
-/// until the block is durable. Only the suppression write can be retried.
-const CARRIER_REFUSAL: &str = "carrier:21610";
 /// The alert kind raised for a possible emergency from an opted-out number (CON-017).
 const EMERGENCY_ALERT: &str = "messaging.opted_out_emergency";
 
@@ -66,6 +63,8 @@ pub enum RevokeChannel {
     Carrier,
     /// A message typed in the web chat once its phone code is verified (CON-035, D-4292).
     WebChat,
+    /// Key 9 pressed on the one safety call (CALL-022, L-2437).
+    Voice,
 }
 
 impl RevokeChannel {
@@ -80,6 +79,7 @@ impl RevokeChannel {
             Self::Owner => "owner",
             Self::Carrier => "carrier",
             Self::WebChat => "web_chat",
+            Self::Voice => "voice",
         }
     }
 }
@@ -595,6 +595,10 @@ async fn record_locked(
     let added = models::put_suppression(db, digests, id, now).await?;
     Ok((id, added > 0))
 }
+
+/// Evidence label for a carrier refusal (CON-014). The sender keeps the claim
+/// until the block is durable. Only the suppression write can be retried.
+const CARRIER_REFUSAL: &str = "carrier:21610";
 
 /// Sends outbox row `id` as `service::send` does, after checking the suppression list at `now`
 /// (CON-013, CON-035): a listed number gets only the confirmation of its current listing within 5

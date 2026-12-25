@@ -1292,7 +1292,14 @@ async fn contact_of(
         phone: Some(verify_to(number)),
         ..NewContact::default()
     };
-    store_contact(db, vault, &new).await.map_err(vault_err)
+    match store_contact(db, vault, &new).await {
+        // Another first message from this number stored it since the lookup (D-1751, L-1933).
+        Err(VaultError::PhoneTaken) => find_by_phone(db, vault, number.e164())
+            .await
+            .map_err(vault_err)?
+            .ok_or(ChatError::Vault),
+        stored => stored.map_err(vault_err),
+    }
 }
 
 /// CON-025, TXT-038, SEC-014, D-1951, D-4044: checks the typed `code` for `number`. A missing

@@ -111,13 +111,17 @@ fn spoken(text: &str) -> Option<String> {
 /// `+1` number, else digit by digit), `None` when it is not E.164 or is `from`, the number placing
 /// the call (CALL-014, CALL-022).
 fn callback(main: &str, from: &PoolNumber) -> Option<String> {
-    if !main.starts_with('+') || main == from.as_str() {
+    // No country code starts with 0 (L-2429).
+    if !main.starts_with('+') || main.starts_with("+0") || main == from.as_str() {
         return None;
     }
     let said = spoken(main)?;
     let digits: Vec<&str> = said.split(", ").collect();
     Some(match digits.as_slice() {
-        [a, b, c, d, e, f, g, h, i, j] => format!("{a} {b} {c}, {d} {e} {f}, {g} {h} {i} {j}"),
+        // Only a +1 number is said in these groups; another country's may have ten digits (L-2430).
+        [a, b, c, d, e, f, g, h, i, j] if main.starts_with("+1") => {
+            format!("{a} {b} {c}, {d} {e} {f}, {g} {h} {i} {j}")
+        }
         _ => said,
     })
 }
@@ -768,7 +772,7 @@ impl PreparedKey {
         let (action, field, listed) = match self {
             Self::Other(field) => (SAFETY_KEY_ACTION, field, false),
             Self::Stop(phone) => {
-                let how = (RevokeChannel::Owner, "voice:press_9");
+                let how = (RevokeChannel::Voice, "voice:press_9");
                 let (_, added) = suppress_logged(tx, vault, phone.expose_secret(), how, now)
                     .await
                     .map_err(|_| CallsError::Messaging)?;

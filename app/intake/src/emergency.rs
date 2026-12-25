@@ -353,7 +353,7 @@ const NOT_POWER_LINE: &[&str] = &[
     "phone wires",
 ];
 /// Street suffixes whose name before them is removed before matching (D-165).
-const STREET_SUFFIXES: &[&str] = &[
+pub(crate) const STREET_SUFFIXES: &[&str] = &[
     "ave", "avenue", "st", "street", "ln", "lane", "rd", "road", "dr", "drive", "blvd", "ct",
     "court", "pl", "cir", "circle", "trl", "trail", "pkwy", "hwy", "loop",
 ];
