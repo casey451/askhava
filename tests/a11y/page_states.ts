@@ -613,6 +613,13 @@ const OWNER_SECURITY_STATES: readonly PageState[] = [
   ["owner sign-in methods, too few", "You have only one sign-in method.", "Nothing was changed", OWNER_SESSION_SQL],
 ].map(([name = "", shows = "", hides = "", sql = ""]) => ({ route: OWNER_SECURITY_ROUTE, name, shows, hides, sql, statusRegions: ["security-status"] }));
 
+const OWNER_PASSWORD_ROUTE = "/owner/security/password";
+
+/** The owner's password form (SEC-043, D-7686); owner_security.spec.ts scans the page's other states. */
+const OWNER_PASSWORD_STATES: readonly PageState[] = [
+  ["owner password form", "Use at least 15 characters.", "Nothing was changed", OWNER_SESSION_SQL],
+].map(([name = "", shows = "", hides = "", sql = ""]) => ({ route: OWNER_PASSWORD_ROUTE, name, shows, hides, sql, statusRegions: ["password-status"] }));
+
 const OWNER_PROBLEM_REPORTS_ROUTE = "/owner/problem-reports";
 
 /** The owner's PROBLEM reports (T712; JOB-016, D-4423): one fake report with its kind form. */
@@ -1060,6 +1067,7 @@ export const PAGE_ENTRIES: readonly PageEntry[] = [
   { route: PHONES_ROUTE, seed: portalSeed(false), states: PHONES_STATES },
   { route: OWNER_AI_ROUTE, seed: portalSeed(false), states: OWNER_AI_STATES },
   { route: OWNER_SECURITY_ROUTE, seed: portalSeed(false), states: OWNER_SECURITY_STATES },
+  { route: OWNER_PASSWORD_ROUTE, seed: portalSeed(false), states: OWNER_PASSWORD_STATES },
   { route: TEAM_ROUTE, seed: portalSeed(false), states: TEAM_STATES },
   { route: GET_HELP_ROUTE, seed: portalSeed(false), states: GET_HELP_STATES },
   { route: DATA_LINK_ROUTE, seed: dataLinkSeed, states: DATA_LINK_STATES },
