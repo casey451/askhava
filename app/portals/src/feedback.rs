@@ -617,7 +617,9 @@ mod tests {
         let open = job(&mut db, &TO_DONE[..2]).await;
         let gone = keep(&mut db, open, ("Sample words", true), at(12)).await;
         assert_eq!(gone.expect("kept"), Kept::NotOpen);
-        assert!(shown(&mut db).await.unwrap().iter().all(|r| r.job == done));
+        let rows = shown(&mut db).await.unwrap();
+        let kept: Vec<_> = rows.iter().map(|r| (r.job, r.body.as_str())).collect();
+        assert_eq!(kept, [(done, "Sample words")], "the first send stands");
     }
 }
 
@@ -755,33 +757,5 @@ mod brand_tests {
 }
 
 #[cfg(test)]
-mod token_tests {
-    //! TD-WEB-11 (WEB-027, D-3878): both served stylesheets use only DESIGN_SPEC section 2's
-    //! colours: `field-edge` borders, an `ink` fill when checked, `surface` behind.
-
-    use super::{FEEDBACK_CSS, FORMS_CSS};
-
-    /// TD-WEB-11: with the three tokens and the `#feedback-` ids taken out, no `#` is left.
-    #[test]
-    fn td_web_11_portal_stylesheets_use_only_design_tokens() {
-        for css in [FEEDBACK_CSS, FORMS_CSS] {
-            let tokens = ["#feedback-", "#6e8077", "#1e2926", "#fff"];
-            let left = tokens.iter().fold(css.to_owned(), |c, t| c.replace(t, ""));
-            assert!(!left.contains('#'), "{css}");
-        }
-    }
-
-    /// D-4252 (A11Y-007): each stylesheet keeps D-3700's drawn box and hands it back to the native
-    /// control under forced colours, after the drawn rule so it wins there.
-    #[test]
-    fn portal_stylesheets_hand_boxes_back_under_forced_colours() {
-        for css in [FEEDBACK_CSS, FORMS_CSS] {
-            let drawn = css.find("appearance:none").expect("drawn box");
-            let native = css
-                .find("@media (forced-colors:active)")
-                .expect("forced-colours block");
-            assert!(drawn < native, "{css}");
-            assert!(css[native..].contains("appearance:auto"), "{css}");
-        }
-    }
-}
+#[path = "tests/portal_css.rs"]
+mod token_tests;

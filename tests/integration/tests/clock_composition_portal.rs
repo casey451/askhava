@@ -77,6 +77,10 @@ use server::{Hooks as RouterHooks, RouterParts, build_router_with_clock, registe
 const SECRET: &str = "whsec_fake_t891_signing_secret";
 const ID_SECRET: &str = "test-only-id-secret-not-a-real-key";
 const INTENT: &str = "pi_fake891paid";
+#[path = "../../../app/server/tests/support/clear_hour.rs"]
+mod clear_hour;
+use clear_hour::clear_of_the_hour;
+
 const ADVANCE: SignedDuration = SignedDuration::from_hours(2400);
 
 /// `now()` fixed at an advanced instant; `real_now()` the system time (D-5836).
@@ -489,6 +493,7 @@ fn holds(statement: &Statement, job: Uuid) -> bool {
 /// the real-dated charge and not the synthetic row in the advanced month.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn statement_csv_stays_on_real_arizona_month_after_100_days(pool: PgPool) {
+    clear_of_the_hour().await;
     let (business, person, job, pick) = picked(&pool).await;
     let (jar, id) = signed_in(&pool, person, business).await;
     let advanced = real() + ADVANCE;

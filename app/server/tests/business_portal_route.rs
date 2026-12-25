@@ -67,6 +67,10 @@ use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
+#[path = "support/clear_hour.rs"]
+mod clear_hour;
+use clear_hour::clear_of_the_hour;
+
 const HOST: &str = "laftly.test";
 
 fn vault() -> Vault {
@@ -867,6 +871,7 @@ async fn charge_for(pool: &PgPool, business: Uuid, job: Uuid) {
 /// ticked times and shows them ticked on the next load.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_biz_42_home_shows_your_numbers_and_saves_open_cards_times(pool: PgPool) {
+    clear_of_the_hour().await;
     let x = owner(&pool, "owner@x.example").await;
     let (_, job) = released_job(&pool, x.by.business).await;
     charge_for(&pool, x.by.business, job).await;
@@ -943,6 +948,7 @@ async fn td_biz_42_released_pick_page_shows_first_name_and_tip_once(pool: PgPool
 /// that statement's rows.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_biz_42_billing_and_csv_match_the_ledger(pool: PgPool) {
+    clear_of_the_hour().await;
     let x = owner(&pool, "owner@x.example").await;
     let (_, job) = released_job(&pool, x.by.business).await;
     charge_for(&pool, x.by.business, job).await;

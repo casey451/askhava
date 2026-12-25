@@ -36,7 +36,7 @@ use sqlx::{PgConnection, PgPool};
 
 use crate::code_challenge::{Purpose, open_challenge, reserve_try, use_challenge};
 use crate::data_download::DataRequestKind;
-use crate::security::{SecurityEvent, SecurityEventKind, record_security_event};
+use crate::security::{SecurityEvent, SecurityEventKind, store_security_event};
 use crate::session::{Realm, start_session};
 
 /// The portal home's path (served by `server::homeowner_portal`, T307).
@@ -237,8 +237,8 @@ async fn refuse(pool: &PgPool, contact: Uuid, now: Timestamp) -> HomeownerError 
     let Ok(mut db) = pool.acquire().await else {
         return HomeownerError::Database;
     };
-    match record_security_event(&mut db, &event, now).await {
-        Ok(_) => HomeownerError::Refused,
+    match store_security_event(&mut db, &event, now).await {
+        Ok(()) => HomeownerError::Refused,
         Err(_) => HomeownerError::Database,
     }
 }
@@ -400,6 +400,7 @@ mod tests {
     use axum_extra::extract::cookie::CookieJar;
     use jiff::Timestamp;
     use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
+    use laftly_messaging::api::optout_records;
     use laftly_privacy::api::{NewContact, UsPhone, Vault, store_contact};
     use secrecy::SecretString;
     use sqlx::PgPool;
@@ -554,13 +555,28 @@ mod tests {
         };
         let id = store_contact(&mut db, &vault, &new).await.expect("contact");
         let her = OnFile::new(id, PHONE);
-        let now = Timestamp::from_second(1_800_000_000).expect("time");
+        // After the database's own clock made her contact: an earlier opt-out isn't hers.
+        let now = Timestamp::from_second(Timestamp::now().as_second() + 60).expect("time");
         assert_eq!(turn_texts_off(&mut db, &vault, &her, now).await, Ok(true));
+        let logged = optout_records(&mut db, id).await.expect("records");
+        let logged: Vec<_> = logged
+            .iter()
+            .map(|r| (r.start, r.channel.as_str(), r.at))
+            .collect();
+        assert_eq!(logged, [(false, "portal", now)]);
         assert_eq!(turn_texts_off(&mut db, &vault, &her, now).await, Ok(false));
+        // Another module's table, read through `query_to_xml` as `server`'s tests do.
+        let texts = sqlx::query_scalar!(
+            r#"SELECT coalesce((xpath('/row/v/text()', query_to_xml($1::text, false, true, '')))[1]::text, '') AS "v!""#,
+            "SELECT count(*) AS v FROM messaging.outbox"
+        );
+        let texts = texts.fetch_one(&mut *db).await.expect("texts");
+        assert_eq!(texts, "0", "confirmed on screen, never by text");
     }
 
     /// SEC-008, SEC-055: only the right code, after a sign-in send, signs her in, to her own
-    /// contact in the homeowner realm.
+    /// contact in the homeowner realm. A code that isn't 6 digits uses no try, and each refusal of
+    /// a number on file is one `auth_failed` event naming her contact.
     #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn only_the_right_code_signs_her_in(pool: PgPool) {
         let (mut db, vault) = (pool.acquire().await.expect("db"), vault());
@@ -569,7 +585,7 @@ mod tests {
             phone,
             ..NewContact::default()
         };
-        store_contact(&mut db, &vault, &new).await.expect("contact");
+        let id = store_contact(&mut db, &vault, &new).await.expect("contact");
         let now = Timestamp::from_second(1_800_000_000).expect("time");
         let parts = (&vault, &FakeVerify);
         let key = SecretString::from("fake-key-for-tests".to_owned());
@@ -581,9 +597,23 @@ mod tests {
             let refused = finish_sign_in(&pool, parts, (CookieJar::new(), &phone, code), now);
             assert_eq!(refused.await.err(), Some(HomeownerError::Refused));
         }
+        let tries = sqlx::query_scalar!("SELECT tries FROM portals.code_challenge");
+        let tries = tries.fetch_all(&mut *db).await.expect("tries");
+        assert_eq!(tries, [1], "only the wrong 6 digits used a try");
+        let named = sqlx::query_scalar!(
+            "SELECT actor_ref FROM portals.security_event WHERE kind = 'auth_failed'"
+        );
+        let named = named.fetch_all(&mut *db).await.expect("events");
+        assert_eq!(
+            named,
+            [Some(id), Some(id)],
+            "her contact, no unknown number"
+        );
         let signed = finish_sign_in(&pool, parts, (CookieJar::new(), &her, "123456"), now);
         let jar = signed.await.expect("signed in");
         let session = current_session(&mut db, &jar, now).await.expect("db");
-        assert_eq!(session.map(|s| s.realm()), Some(Realm::Homeowner));
+        let session = session.expect("live session");
+        assert_eq!(session.realm(), Realm::Homeowner);
+        assert_eq!(session.homeowner_contact(), Some(id), "her own contact");
     }
 }
