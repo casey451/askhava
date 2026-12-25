@@ -365,6 +365,29 @@ fn td_lic_28_the_run_settings_are_read_by_key() {
     );
 }
 
+/// LIC-039, L-1974: a retry that does not divide the day would break the one grid at midnight, so it
+/// is refused; each accepted one gives slots a whole retry apart across midnight.
+#[test]
+fn a_retry_that_does_not_divide_the_day_is_refused() {
+    let read = |minutes: i64| {
+        let pair = (LIST_RETRY_KEY.to_owned(), minutes.to_string());
+        DailyListSettings::from_pairs([pair])
+    };
+    for bad in [7, 11, 50, 500, 700] {
+        assert_eq!(read(bad), Err(SettingsError::Invalid(LIST_RETRY_KEY)));
+    }
+    for good in [5, 45, 60, 480, 720] {
+        let every = read(good).expect("divides the day").retry_every;
+        let mut slot = at("2026-11-03T06:59:00Z");
+        slot = next_slot(slot, 6, every).expect("slot");
+        for _ in 0..3 {
+            let next = next_slot(slot, 6, every).expect("slot");
+            assert_eq!(next.duration_since(slot), every, "{good}");
+            slot = next;
+        }
+    }
+}
+
 /// TD-LIC-28: a list with a changed header is a failing list; a retried run (same payload, its next
 /// slot already queued) raises nothing twice; a payload naming no list is refused.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
@@ -456,8 +479,8 @@ async fn active_checks(pool: &PgPool, day: &str) -> i64 {
     .expect("daily checks")
 }
 
-/// TD-LIC-28, LIC-007, LIC-039: resume at the third business even when the source is
-/// down. A delayed copy of the same task on the next day must download a fresh list.
+/// TD-LIC-28, LIC-007, LIC-039: with no budget one business is checked a run (L-1989); resume at the
+/// second and third even when the source is down. A delayed copy of the same task on the next day must download a fresh list.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn recorded_roc_checks_resume_offline_until_rollover(pool: PgPool) {
     let lists = source(&fixtures());
@@ -473,18 +496,18 @@ async fn recorded_roc_checks_resume_offline_until_rollover(pool: PgPool) {
     };
     let first = run_daily_list(&pool, (&lists, &Active), &start, (now, one_page))
         .await
-        .expect("first page");
-    assert_eq!(active_checks(&pool, "2026-11-03").await, 2);
+        .expect("first check");
+    assert_eq!(active_checks(&pool, "2026-11-03").await, 1);
     assert_eq!(first.next_run, hour(now, 1));
     let next = queued_roc(&pool, first.next_run).await;
-    let done = run_daily_list(
-        &pool,
-        (&Offline, &Active),
-        &next,
-        (first.next_run, one_page),
-    )
-    .await
-    .expect("local continuation");
+    let offline = (&Offline, &Active);
+    let second = run_daily_list(&pool, offline, &next, (first.next_run, one_page)).await;
+    assert_eq!(second.expect("second check").next_run, hour(now, 2));
+    assert_eq!(active_checks(&pool, "2026-11-03").await, 2);
+    let next = queued_roc(&pool, hour(now, 2)).await;
+    let done = run_daily_list(&pool, offline, &next, (hour(now, 2), one_page))
+        .await
+        .expect("local continuation");
     let stored = done.recorded.expect("existing ROC list");
     assert!(stored.already_imported);
     assert_eq!(stored.recorded, first.recorded.expect("import").recorded);
@@ -497,6 +520,42 @@ async fn recorded_roc_checks_resume_offline_until_rollover(pool: PgPool) {
         .expect("new day");
     assert!(!fresh.recorded.expect("new import").already_imported);
     assert_eq!(active_checks(&pool, "2026-11-04").await, 3);
+}
+
+/// A license source whose list takes a while to come.
+struct Slow(LicenseLists);
+
+impl LicenseSource for Slow {
+    async fn fetch_daily_list(&self, list: &str) -> Result<Vec<u8>, AdapterError> {
+        tokio::time::sleep(std::time::Duration::from_millis(1_500)).await;
+        self.0.fetch_daily_list(list).await
+    }
+
+    async fn lookup_license(&self, _: &str) -> Result<Vec<u8>, AdapterError> {
+        panic!("a recorded list needs no live fallback")
+    }
+}
+
+/// LIC-007, L-1989: the budget runs from the run's start, so a fetch that already spent it leaves one
+/// check and a queued continuation, never a sweep the handler's timeout would cut.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_slow_fetch_counts_against_the_check_budget(pool: PgPool) {
+    let lists = Slow(source(&fixtures()));
+    let six = first_day(&pool, &lists.0).await;
+    for number in ACTIVE {
+        bound(&pool, number, false, six).await;
+    }
+    let now = hour(six, 24);
+    let start = queued_roc(&pool, now).await;
+    let budget = DailyListSettings {
+        sweep_budget: SignedDuration::from_secs(1),
+        ..settings()
+    };
+    let run = run_daily_list(&pool, (&lists, &Active), &start, (now, budget)).await;
+    assert_eq!(run.expect("run").next_run, hour(now, 1));
+    assert_eq!(active_checks(&pool, "2026-11-03").await, 1);
+    let next = queued_roc(&pool, hour(now, 1)).await;
+    assert!(next.payload["after"].is_string(), "the rest go on later");
 }
 
 /// LIC-007: a cursor without a matching import cannot skip businesses on a fresh download.
@@ -565,6 +624,53 @@ async fn td_lic_28_hanging_lookups_never_lose_the_next_run_or_the_alerts(pool: P
     let run = run.expect("lookups stop at the budget");
     assert_eq!((run.lookups, run.next_run), (0, hour(now, 2)));
     assert_eq!(count(&pool, alerts).await, 1);
+}
+
+/// Fixture lists whose first lookup needs a connection of its own from the run's pool and whose
+/// second never answers.
+struct Sharing(LicenseLists, PgPool, AtomicUsize);
+
+impl LicenseSource for Sharing {
+    async fn fetch_daily_list(&self, list: &str) -> Result<Vec<u8>, AdapterError> {
+        self.0.fetch_daily_list(list).await
+    }
+
+    async fn lookup_license(&self, number: &str) -> Result<Vec<u8>, AdapterError> {
+        if self.2.fetch_add(1, Ordering::SeqCst) > 0 {
+            return std::future::pending().await;
+        }
+        let free = tokio::time::timeout(std::time::Duration::from_secs(1), self.1.acquire()).await;
+        assert!(free.is_ok_and(|conn| conn.is_ok()), "the run holds none");
+        self.0.lookup_license(number).await
+    }
+}
+
+/// LIC-039, L-1995: the lookups hold no database connection while they wait, so a pool of one stays
+/// free, and a run stopped at its budget still counts the lookup it finished.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn lookups_wait_without_a_connection_and_are_counted(pool: PgPool) {
+    let dir = fixtures();
+    let six = first_day(&pool, &source(&dir)).await;
+    for number in ACTIVE {
+        bound(&pool, number, false, six).await;
+    }
+    std::fs::remove_file(dir.join("roc")).expect("the list goes missing");
+    let one = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .expect("a pool of one");
+    let lists = Sharing(source(&dir), one.clone(), AtomicUsize::new(0));
+    let now = hour(six, 24);
+    let task = queued_roc(&pool, now).await;
+    let budget = DailyListSettings {
+        sweep_budget: SignedDuration::from_secs(3),
+        ..settings()
+    };
+    let run = run_daily_list(&one, (&lists, &Active), &task, (now, budget)).await;
+    assert_eq!(run.expect("run").lookups, 1, "the finished one counts");
+    let recorded = "SELECT count(*) FROM licensing.license_check WHERE status = 'inactive'";
+    assert_eq!(count(&pool, recorded).await, 1);
 }
 
 /// TD-LIC-28, D-3416: a chain lost to a dead letter is seeded again at start-up (a live one is

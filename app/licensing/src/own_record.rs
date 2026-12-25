@@ -103,13 +103,16 @@ impl OwnRecord {
         self.email.as_ref()
     }
 
-    /// The full mailing address (street, town and ZIP) when the record has a street address;
-    /// without one there is no letter step (BIZ-002).
+    /// The full mailing address when the record has a street, a town and a ZIP; with any of them
+    /// missing a letter could not arrive, so there is no letter step (BIZ-002, L-2011).
     #[must_use]
     pub fn mailing_address(&self) -> Option<SecretString> {
         let street = self.street.as_ref()?.expose_secret();
+        if self.town.is_empty() || self.zip.is_empty() {
+            return None;
+        }
         let line = format!("{street}, {} {}", self.town, self.zip);
-        Some(SecretString::from(line.trim().to_owned()))
+        Some(SecretString::from(line))
     }
 
     /// The record's town, possibly empty.

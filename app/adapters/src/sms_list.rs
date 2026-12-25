@@ -248,6 +248,36 @@ mod tests {
         }
     }
 
+    /// SEC-032, L-0976: a dot segment in any spelling the HTTP client reads (encoded, mixed, single)
+    /// and any other escape in the path is refused; an escape in the query still pages.
+    #[test]
+    fn page_url_refuses_an_encoded_climb_out_of_the_account() {
+        for base in ["http://127.0.0.1:9/twilio", "http://127.0.0.1:9"] {
+            let sms = sms(base);
+            for climb in [
+                "%2e%2e/%2e%2e/x",
+                "%2E%2E/x",
+                ".%2e/x",
+                "%2e./x",
+                "%2E%2e/.%2E/x.json?Page=1",
+                "%2e%2e",
+                "%2e/x",
+                "./x",
+                "%2e%2e%2fx",
+                "%252e%252e/x",
+                "Messages%2ejson",
+                "Messages.json/%2e%2e/%2e%2e/x",
+                "%09/x",
+                "<x>",
+            ] {
+                let uri = format!("{ROOT}{climb}");
+                assert_eq!(sms.http.page_url(&uri), Err(AdapterError::Decode), "{uri}");
+            }
+            let good = format!("{ROOT}Messages.json?DateSent%3E=2026-11-19&From=%2B15005550006");
+            assert_eq!(sms.http.page_url(&good), Ok(format!("{base}{good}")));
+        }
+    }
+
     /// OPS-017: every page is read through `next_page_uri`, on the configured host.
     #[tokio::test]
     async fn every_page_of_the_sent_log_is_listed() {
