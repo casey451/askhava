@@ -26,6 +26,7 @@ use sqlx::PgConnection;
 use sqlx::types::Uuid;
 use thiserror::Error;
 
+use crate::city_list::{CityEntry, candidates, names_of};
 use crate::lines::{Issuer, LicenseFacts, NoLicenseFacts};
 use crate::models::{Agency, CityListStanding, CityRecord, LicenseKind};
 use crate::rules::city_list_standing;
@@ -121,17 +122,16 @@ pub async fn card_facts_of(
 }
 
 /// LIC-024, LIC-038, D-3646, D-4064: the no-license card of each business, matched against the
-/// latest city list by its names; the list is read only when one has names to match (none after an
-/// ROC lapse).
+/// latest city list by its names; the rows that may match any of them are read once, and only when
+/// one has names to match (none after an ROC lapse; L-1948).
 async fn no_license(
     conn: &mut PgConnection,
     businesses: &[(Uuid, Option<&CityRecord>)],
 ) -> Result<Vec<(Uuid, CardFacts)>, CardFactsError> {
-    let list = if businesses.iter().any(|(_, names)| names.is_some()) {
-        city_list(conn).await?
-    } else {
-        Vec::new()
-    };
+    let asked = businesses.iter().filter_map(|(_, names)| *names);
+    let list = candidates(conn, asked.flat_map(names_of))
+        .await
+        .map_err(|_| CardFactsError::Database)?;
     let cards = businesses.iter().map(|(id, names)| {
         let city = names.and_then(|names| city_year(&list, names));
         let facts = NoLicenseFacts {
@@ -213,41 +213,16 @@ async fn agency_facts(
     Ok(held.collect())
 }
 
-/// LIC-038: every entry of the latest city list with its issue year, if dated.
-async fn city_list(
-    conn: &mut PgConnection,
-) -> Result<Vec<(CityRecord, Option<i16>)>, CardFactsError> {
-    let rows = sqlx::query!(
-        r#"SELECT business_name, trade_name, owner_name, license_number,
-                  EXTRACT(YEAR FROM issued_on)::int2 AS "year"
-           FROM licensing.city_license_entry
-           WHERE import_id = (SELECT id FROM licensing.list_import WHERE source = 'city'
-                              ORDER BY list_date DESC LIMIT 1)"#,
-    )
-    .fetch_all(&mut *conn)
-    .await
-    .map_err(|_| CardFactsError::Database)?;
-    let entries = rows.into_iter().map(|r| {
-        let entry = CityRecord {
-            business_name: r.business_name,
-            trade_name: r.trade_name,
-            owner_name: r.owner_name,
-            license_number: r.license_number,
-        };
-        (entry, r.year)
-    });
-    Ok(entries.collect())
-}
-
 /// LIC-038, D-3646: none when no entry of `list` matches `names` by the LIC-011 rule, else the
 /// earliest issue year of the matching entries (none when none has a date).
-fn city_year(list: &[(CityRecord, Option<i16>)], names: &CityRecord) -> Option<Option<i16>> {
+fn city_year(list: &[CityEntry], names: &CityRecord) -> Option<Option<i16>> {
     let years: Vec<Option<i16>> = list
         .iter()
-        .filter(|(entry, _)| {
-            city_list_standing(names, std::slice::from_ref(entry)) == CityListStanding::Matched
+        .filter(|entry| {
+            let row = std::slice::from_ref(&entry.record);
+            city_list_standing(names, row) == CityListStanding::Matched
         })
-        .map(|(_, year)| *year)
+        .map(|entry| entry.year)
         .collect();
     (!years.is_empty()).then(|| years.into_iter().flatten().min())
 }

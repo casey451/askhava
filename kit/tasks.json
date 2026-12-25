@@ -30769,7 +30769,7 @@
    "cites": [
     "app/quotes/src/card_pool.rs:270",
     "app/quotes/src/card_pool.rs:302",
-    "app/licensing/src/service.rs:315"
+    "app/licensing/src/service.rs:316"
    ],
    "budget": {
     "files": 6,
