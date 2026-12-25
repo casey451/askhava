@@ -20,6 +20,8 @@ the intent's metadata and a balance_transaction ID whose stored object holds the
 (2.9% + 30 cents); list_charges pages these same objects newest first (created[gte], limit,
 starting_after, has_more), list_disputes filters disputes by charge, and update_dispute takes
 evidence[...] and submit=true once per idempotency key, after which the dispute is under_review.
+A PaymentIntent carries created too, and list_payment_intents (FEE-047, D-7671) pages a customer's
+intents of any status, canceled included, the same way, as Stripe's list does.
 A card is attached to its customer once a SetupIntent or PaymentIntent with it succeeds;
 detach_payment_method (BIZ-051, D-4749) answers that payment method with customer null, an
 unknown one Stripe's 404 resource_missing and a card not attached Stripe's 400
@@ -213,6 +215,7 @@ class FakeStripe:
             amount_refunded=0,
             metadata=params.get("metadata", {}),
             livemode=False,
+            created=int(time.time()),
         )
         pi["client_secret"] = f"{pi['id']}_secret_{fake_id('', self._n, 24)}"
         return pi
@@ -434,16 +437,34 @@ class FakeStripe:
     def list_charges(self, created_gte: int, limit: int, starting_after: str | None, expand: bool) -> Reply:
         """Charges created at or after created_gte, newest first, one page after the cursor."""
         charges = [o for o in self.objects.values() if o.get("object") == "charge" and o["created"] >= created_gte]
-        charges.reverse()
-        ids = [c["id"] for c in charges]
+        status, body = self._page("/v1/charges", charges, limit, starting_after)
+        for charge in body["data"] if status == 200 and expand else []:
+            charge["balance_transaction"] = dict(self.objects[charge["balance_transaction"]])
+        return status, body
+
+    def list_payment_intents(
+        self, customer: str | None, created_gte: int, limit: int, starting_after: str | None
+    ) -> Reply:
+        """FEE-047 (D-7671): the customer's intents (every one without a customer) of any status,
+        created at or after created_gte, newest first, one page after the cursor."""
+        intents = [
+            o
+            for o in self.objects.values()
+            if o.get("object") == "payment_intent" and customer in (None, o["customer"]) and o["created"] >= created_gte
+        ]
+        return self._page("/v1/payment_intents", intents, limit, starting_after)
+
+    @staticmethod
+    def _page(url: str, oldest_first: list[dict[str, Any]], limit: int, starting_after: str | None) -> Reply:
+        """One list page, newest first, after the cursor; an unknown cursor is Stripe's 400."""
+        rows = oldest_first[::-1]
+        ids = [row["id"] for row in rows]
         if starting_after is not None:
             if starting_after not in ids:
-                return error("invalid_request_error", "resource_missing", "No such charge", 400, "starting_after")
-            charges = charges[ids.index(starting_after) + 1 :]
-        page = [dict(c) for c in charges[:limit]]
-        for charge in page if expand else []:
-            charge["balance_transaction"] = dict(self.objects[charge["balance_transaction"]])
-        return 200, {"object": "list", "url": "/v1/charges", "data": page, "has_more": len(charges) > limit}
+                return error("invalid_request_error", "resource_missing", "No such object", 400, "starting_after")
+            rows = rows[ids.index(starting_after) + 1 :]
+        page = [dict(row) for row in rows[:limit]]
+        return 200, {"object": "list", "url": url, "data": page, "has_more": len(rows) > limit}
 
     def fetch_charge(self, charge_id: str, expand: bool) -> Reply:
         """The stored charge object; `expand` swaps its balance transaction ID for the object."""

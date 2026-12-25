@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO payments.intent_start (pick_id, started_at) VALUES ($1, $2)\n         ON CONFLICT (pick_id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "dffc295dc953912e40d347cc1f324202e70362f4c1bb8c07fb1c1b5e287419b8"
+}

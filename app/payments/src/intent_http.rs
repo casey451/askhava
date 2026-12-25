@@ -2,13 +2,17 @@
 //! FEE-036, FEE-047, D-1424, D-1754).
 //!
 //! `create_intent` posts the pick's PaymentIntent with `confirm=false` and returns its `pi_…`;
+//! `customer_intents` reads the customer's intents from Stripe's paged list (D-7671);
 //! `confirm_intent` confirms it on-session under one attempt's key and returns the intent as
 //! Stripe left it. Stripe's 402 decline stays an `AdapterError::Vendor { status: 402 }`, which
 //! `confirm_and_pay` reads as a decline; nothing here retries (FEE-016). The client secret the
 //! adapter returns is dropped here: `IntentStripe` answers only the IDs and the status, and the
 //! Confirm route (T261) reads the secret from the adapter for a bank approval (D-1482).
 
-use laftly_adapters::api::{AdapterError, IdempotencyKey, PaymentIntent, StripePayments};
+use jiff::Timestamp;
+use laftly_adapters::api::{
+    AdapterError, IdempotencyKey, ListedIntent, PaymentIntent, StripePayments,
+};
 
 use crate::charge::IntentStripe;
 
@@ -24,6 +28,15 @@ impl IntentStripe for StripePayments {
             .create_unconfirmed_intent(idempotency, customer, amount_cents, pick_id)
             .await?;
         Ok(made.id)
+    }
+
+    async fn customer_intents(
+        &self,
+        customer: &str,
+        since: Timestamp,
+    ) -> Result<Vec<ListedIntent>, AdapterError> {
+        self.list_customer_intents(customer, since.as_second())
+            .await
     }
 
     async fn confirm_intent(
@@ -50,7 +63,10 @@ mod tests {
     use std::sync::mpsc;
     use std::time::Duration;
 
-    use laftly_adapters::api::{AdapterError, IdempotencyKey, PaymentsAdapter, StripePayments};
+    use jiff::Timestamp;
+    use laftly_adapters::api::{
+        AdapterError, IdempotencyKey, ListedIntent, PaymentsAdapter, StripePayments,
+    };
     use secrecy::{ExposeSecret, SecretString};
 
     use crate::charge::IntentStripe;
@@ -190,6 +206,26 @@ mod tests {
             .create_intent(&key("x"), "biz-fake-1", 7500, "pick-fake-1")
             .await;
         assert_eq!(refused, Err(AdapterError::InvalidId));
+    }
+
+    /// TD-FEE-44 (FEE-047, D-7671): the customer's list names the intent, its pick and its fee.
+    #[tokio::test]
+    async fn td_fee_44_the_intent_is_found_in_the_customers_list() {
+        let server = stand_in();
+        let (stripe, intent) = opened(&server, "pick-fake-6").await;
+        let fetched = stripe.fetch_payment_intent(&intent).await.expect("fetch");
+        let listed = stripe
+            .customer_intents(&fetched.customer, Timestamp::UNIX_EPOCH)
+            .await
+            .expect("list");
+        let want = ListedIntent {
+            id: intent,
+            status: "requires_payment_method".to_owned(),
+            amount: 7500,
+            currency: "usd".to_owned(),
+            pick_id: Some("pick-fake-6".to_owned()),
+        };
+        assert_eq!(listed, vec![want]);
     }
 
     /// TD-FEE-44 (FEE-016): the success card succeeds once per key; a repeat answers the same.

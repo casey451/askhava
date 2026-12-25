@@ -14,6 +14,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/handlers.rs`: Handles charge answers, payment events and deadline checks when rescheduling payment timers.
 - `src/health_figures.rs`: The payment-error figures of the owner health page.
 - `src/intent_http.rs`: [`IntentStripe`] over the one HTTP Stripe client, `StripePayments`.
+- `src/intent_open.rs`: Opening a pick's one PaymentIntent.
 - `src/late.rs`: A payment that succeeds after its job moved on is refunded automatically, exactly once, and Casey is told.
 - `src/ledger.rs`: The append-only money ledger, `payments.ledger_entry`.
 - `src/lib.rs`: Payments (`laftly-payments`, layer 3): Stripe and the money ledger (docs/architecture.md section 3).
