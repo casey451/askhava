@@ -7,7 +7,7 @@
 //! nothing, so a misread never changes a verified status (LIC-008); a read answer is recorded as a
 //! daily check dated the Arizona day. [`lookup_while_list_fails`] runs that lookup once for each
 //! active business, one at a time and at least `lookup_spacing` apart (the throttle), while a list
-//! fails to load (LIC-039, D-230). The clocks are pure: [`unknown_standing`] (kept, warned at 24
+//! fails to load (LIC-039, D-230), and holds a database connection only to record an answer. The clocks are pure: [`unknown_standing`] (kept, warned at 24
 //! hours, paused at 72), [`end_date_pauses`] (paused from 00:00 Arizona time on a license-end or
 //! bond-cancellation date) and [`list_failure_alerts`] (a listed alert at 12 hours, an OPS-032 push
 //! item at 24, both `normal` so neither can start OPS-001 safe mode; D-942). The caller
@@ -19,8 +19,8 @@ use jiff::tz::{TimeZone, offset};
 use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::LicenseSource;
 use laftly_ops::api::{NewAlert, Severity, raise_alert};
-use sqlx::PgConnection;
 use sqlx::types::Uuid;
+use sqlx::{PgConnection, PgPool};
 
 use crate::imports::{ImportError, normalise_license_number, parse_roc_list};
 use crate::service::record_lookup;
@@ -228,46 +228,68 @@ pub async fn lookup_at_pick(
     now: Timestamp,
 ) -> Result<LookupOutcome, ImportError> {
     let number = normalise_license_number(license_number);
-    let outcome = match source.lookup_license(&number).await {
-        Ok(answer) => read_answer(&number, &answer),
+    let outcome = ask(source, &number).await;
+    if outcome != LookupOutcome::Unknown {
+        let active = outcome == LookupOutcome::Active;
+        record_lookup(conn, business_id, &number, active, now).await?;
+    }
+    Ok(outcome)
+}
+
+/// The one live lookup of a normalised `number`, never retried; a failed one is `Unknown` (LIC-007,
+/// LIC-008).
+async fn ask(source: &impl LicenseSource, number: &str) -> LookupOutcome {
+    match source.lookup_license(number).await {
+        Ok(answer) => read_answer(number, &answer),
         Err(error) => {
             tracing::warn!(%error, "live license lookup failed; status unknown");
             LookupOutcome::Unknown
         }
-    };
-    let active = match outcome {
-        LookupOutcome::Unknown => return Ok(outcome),
-        other => other == LookupOutcome::Active,
-    };
-    record_lookup(conn, business_id, &number, active, now).await?;
-    Ok(outcome)
+    }
 }
 
-/// While a list fails to load, runs [`lookup_at_pick`] once for each active business on it, one at
-/// a time and at least `limits.lookup_spacing` apart (the throttle), and returns the outcomes in
-/// order (LIC-039, D-230, D-942). Advance the supplied clock by elapsed lookup and throttle
+/// While a list fails to load, makes [`lookup_at_pick`]'s lookup once for each active business on it,
+/// one at a time and at least `limits.lookup_spacing` apart (the throttle), and returns the outcomes
+/// in order (LIC-039, D-230, D-942). It stops at `budget`: a lookup still waiting then is dropped
+/// unrecorded and the outcomes so far are returned. No connection is held while it waits; each read
+/// answer takes one from `pool` to be recorded (L-1995). Advance the supplied clock by elapsed lookup and throttle
 /// time before dating each later request, including across Arizona midnight (L-1992).
 ///
 /// # Errors
 ///
 /// [`ImportError::Database`] when an answer cannot be recorded.
 pub async fn lookup_while_list_fails(
-    conn: &mut PgConnection,
+    pool: &PgPool,
     source: &impl LicenseSource,
     businesses: &[(Uuid, &str)],
-    (now, limits): (Timestamp, FailureLimits),
+    (now, limits, budget): (Timestamp, FailureLimits, SignedDuration),
 ) -> Result<Vec<LookupOutcome>, ImportError> {
     let spacing = std::time::Duration::try_from(limits.lookup_spacing).unwrap_or_default();
     let mut outcomes = Vec::with_capacity(businesses.len());
     let started = tokio::time::Instant::now();
-    for (i, &business) in businesses.iter().enumerate() {
-        let at = if i == 0 {
-            now
-        } else {
-            tokio::time::sleep(spacing).await;
-            now.checked_add(started.elapsed()).unwrap_or(Timestamp::MAX)
+    let deadline = started + std::time::Duration::try_from(budget).unwrap_or_default();
+    for (i, &(business, number)) in businesses.iter().enumerate() {
+        if i > 0 {
+            let turn = tokio::time::Instant::now() + spacing;
+            if turn >= deadline {
+                break;
+            }
+            tokio::time::sleep_until(turn).await;
+        }
+        let at = match i {
+            0 => now,
+            _ => now.checked_add(started.elapsed()).unwrap_or(Timestamp::MAX),
         };
-        outcomes.push(lookup_at_pick(conn, source, business, at).await?);
+        let number = normalise_license_number(number);
+        let Ok(outcome) = tokio::time::timeout_at(deadline, ask(source, &number)).await else {
+            break;
+        };
+        if outcome != LookupOutcome::Unknown {
+            let mut conn = pool.acquire().await.map_err(|_| ImportError::Database)?;
+            let active = outcome == LookupOutcome::Active;
+            record_lookup(&mut conn, business, &number, active, at).await?;
+        }
+        outcomes.push(outcome);
     }
     Ok(outcomes)
 }

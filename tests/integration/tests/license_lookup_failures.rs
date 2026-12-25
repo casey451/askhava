@@ -22,6 +22,7 @@ use laftly_licensing::api::{
     roc_check_allows_card, unknown_standing,
 };
 use sqlx::PgPool;
+use sqlx::postgres::PgPoolOptions;
 use sqlx::types::Uuid;
 
 const BUSINESS: Uuid = Uuid::from_u128(0x7e57_0180_0001);
@@ -66,6 +67,15 @@ fn any_age() -> Freshness {
         checked_since: Timestamp::UNIX_EPOCH,
         listed_since: date(2000, 1, 1),
     }
+}
+
+/// A pool whose connections run as the app role.
+async fn app_pool(pool: &PgPool) -> PgPool {
+    PgPoolOptions::new()
+        .after_connect(|conn, _| Box::pin(async move { set_app_role(conn).await }))
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .expect("app-role pool")
 }
 
 async fn allows_card(conn: &mut sqlx::PgConnection) -> bool {
@@ -241,8 +251,10 @@ async fn while_a_list_fails_throttled_lookups_keep_statuses_current(pool: PgPool
     let other = (Uuid::from_u128(0x7e57_0180_0002), "ROC900181");
     let businesses = [(BUSINESS, "ROC900180"), other];
     let limits = FailureLimits::default();
+    let (app, minute) = (app_pool(&pool).await, SignedDuration::from_mins(1));
     let active = Fake::new(Some(ACTIVE));
-    let verified = lookup_while_list_fails(&mut conn, &active, &businesses, (now, limits)).await;
+    let clocks = (now, limits, minute);
+    let verified = lookup_while_list_fails(&app, &active, &businesses, clocks).await;
     assert_eq!(verified, Ok(vec![LookupOutcome::Active; 2]));
     assert!(allows_card(&mut conn).await && allows_card_of(&mut conn, other).await);
     let spacing = SignedDuration::from_millis(200);
@@ -252,7 +264,8 @@ async fn while_a_list_fails_throttled_lookups_keep_statuses_current(pool: PgPool
     };
     let fake = Fake::new(Some(SUSPENDED));
     let began = Instant::now();
-    let got = lookup_while_list_fails(&mut conn, &fake, &businesses, (now, throttled)).await;
+    let clocks = (now, throttled, minute);
+    let got = lookup_while_list_fails(&app, &fake, &businesses, clocks).await;
     let took = SignedDuration::try_from(began.elapsed()).expect("elapsed");
     assert_eq!(got, Ok(vec![LookupOutcome::Inactive; 2]));
     assert_eq!(
@@ -263,4 +276,25 @@ async fn while_a_list_fails_throttled_lookups_keep_statuses_current(pool: PgPool
     assert!(took >= spacing, "the second lookup waits for the throttle");
     assert!(!allows_card(&mut conn).await, "the verified status updated");
     assert!(!allows_card_of(&mut conn, other).await);
+}
+
+/// L-1995: the budget ends the batch between lookups too: the first answer is recorded and returned,
+/// and the second business, whose turn comes after it, is never looked up.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn the_budget_keeps_the_lookups_already_made(pool: PgPool) {
+    let app = app_pool(&pool).await;
+    let other = (Uuid::from_u128(0x7e57_0180_0002), "ROC900181");
+    let fake = Fake::new(Some(ACTIVE));
+    let limits = FailureLimits {
+        lookup_spacing: SignedDuration::from_hours(1),
+        ..FailureLimits::default()
+    };
+    let budget = SignedDuration::from_secs(2);
+    let clocks = (at("2026-10-31T19:00:00Z"), limits, budget);
+    let businesses = [(BUSINESS, "ROC900180"), other];
+    let got = lookup_while_list_fails(&app, &fake, &businesses, clocks).await;
+    assert_eq!(got, Ok(vec![LookupOutcome::Active]));
+    assert_eq!(fake.calls.load(Ordering::SeqCst), 1);
+    let mut conn = app.acquire().await.expect("connection");
+    assert!(allows_card(&mut conn).await, "recorded");
 }
