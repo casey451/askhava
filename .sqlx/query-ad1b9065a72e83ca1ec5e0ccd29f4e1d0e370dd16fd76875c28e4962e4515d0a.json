@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE messaging.email_outbox SET status = 'dropped', subject = NULL, html = NULL, plain = NULL, claimed_at = NULL, lease_count = 0, refusal = CASE WHEN $2 THEN 'alert_due' END WHERE id = $1 AND status NOT IN ('sent', 'dropped')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ad1b9065a72e83ca1ec5e0ccd29f4e1d0e370dd16fd76875c28e4962e4515d0a"
+}

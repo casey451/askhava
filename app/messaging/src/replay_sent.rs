@@ -6,7 +6,10 @@
 //! sent log; [`replay_match`] matches each such row to the listed messages ([`ListedText`]) inside
 //! `messaging`, by recipient (read under the send grant), sender, the body's SHA256 digest and
 //! send time (a body redacted or dropped on either side matches on recipient, sender and a send
-//! time near the row's claim, [`NO_BODY_WINDOW`]), answering row IDs only; [`mark_replayed_sent`]
+//! time near the row's claim, [`NO_BODY_WINDOW`]), answering row IDs only. The sending numbers are
+//! today's setting, not the numbers of the day a text went out, so a text that fits a row but came
+//! from another number of the account, or any row while no number is set, is for a person to check,
+//! never unsent (Hermes L-2251, which amends D-4005 (3)); [`mark_replayed_sent`]
 //! marks one row sent with the SID found. Nothing here sends a text. These are exported through
 //! `messaging::api`, so any higher crate could call them, but their one intended caller is T110.
 //! The sending numbers are configuration, not stored, so both take the caller's [`Lines`]
@@ -105,16 +108,19 @@ pub enum ReplayRefusal {
 pub enum ReplayMatch {
     /// Exactly one listed message is this row's: its SID.
     Matched(String),
-    /// More than one could be, or its recipient cannot be read: listed for Casey, never resent.
+    /// More than one could be, one could be but for its sending number, no sending number is set, or
+    /// the recipient cannot be read: listed for Casey. Nothing holds the row: a `queued` one is
+    /// taken by the ordinary sender once the restore's pause ends, until T949 adds the hold.
     Ambiguous,
-    /// No listed message is this row's.
+    /// No listed message is this row's, whatever number it came from.
     Unmatched,
 }
 
-/// The rows not yet `sent`: the sending numbers to list from and the span to list (D-3889).
+/// The rows not yet `sent`: the sending numbers now set and the span to list (D-3889).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReplayWindow {
-    /// Laftly's configured sending numbers (no recipient).
+    /// Laftly's configured sending numbers (no recipient); with none every row is
+    /// [`ReplayMatch::Ambiguous`], so there is nothing to list.
     pub numbers: Vec<String>,
     /// The earliest queue time, less [`CLOCK_SKEW`].
     pub earliest: Timestamp,
@@ -199,7 +205,7 @@ struct Unsent {
 }
 
 impl Unsent {
-    /// D-2764: whether `m`, from a sending number, could be this row's text.
+    /// D-2764: whether `m` could be this row's text, whatever number it came from.
     fn fits(&self, m: &ListedText) -> bool {
         let to = self.phone.as_ref().map(ExposeSecret::expose_secret);
         let after = self
@@ -222,9 +228,11 @@ impl Unsent {
     }
 }
 
-/// OPS-017, D-2764, D-3889: each unsent row's match among `listed`, by row ID. A message whose SID
-/// an outbox row already holds, or not from a sending number, matches nothing; a message that
-/// fits more than one row makes each of them ambiguous. No number is returned or logged.
+/// OPS-017, D-2764, D-3889, L-2251: each unsent row's match among `listed`, every message the
+/// account sent, by row ID. A message whose SID an outbox row already holds matches nothing; a
+/// message that fits more than one row makes each of them ambiguous, and so is a row that only a
+/// message from a number not in `lines` fits, and every row when `lines` has no number. No number
+/// is returned or logged.
 ///
 /// # Errors
 /// [`ReplayError::Database`].
@@ -242,10 +250,10 @@ pub async fn replay_match(
     .await)?;
     let taken: HashSet<String> = taken.into_iter().collect();
     let from = numbers(lines);
-    let open: Vec<&ListedText> = listed
+    let (open, other): (Vec<&ListedText>, Vec<&ListedText>) = listed
         .iter()
-        .filter(|m| !taken.contains(&m.sid) && from.contains(&m.from))
-        .collect();
+        .filter(|m| !taken.contains(&m.sid))
+        .partition(|m| from.contains(&m.from));
     let rows = unsent_rows(conn, vault).await?;
     let fits = |r: &Unsent| -> Vec<&str> {
         let found = open.iter().filter(|m| r.fits(m));
@@ -257,7 +265,8 @@ pub async fn replay_match(
         .iter()
         .zip(&all)
         .map(|(r, f)| match f.as_slice() {
-            _ if r.phone.is_none() => (r.id, ReplayMatch::Ambiguous),
+            _ if r.phone.is_none() || from.is_empty() => (r.id, ReplayMatch::Ambiguous),
+            [] if other.iter().any(|m| r.fits(m)) => (r.id, ReplayMatch::Ambiguous),
             [] => (r.id, ReplayMatch::Unmatched),
             [sid] if !shared(sid) => (r.id, ReplayMatch::Matched((*sid).to_owned())),
             _ => (r.id, ReplayMatch::Ambiguous),

@@ -29,6 +29,8 @@ use crate::models::RecoveryError;
 use crate::replay::tally;
 
 const FROM: &str = "+15005550006";
+/// The stand-in's other sending number, not in [`lines`].
+const OTHER_FROM: &str = "+12025550199";
 const HER: &str = "+15005550142";
 const HIM: &str = "+15005550177";
 const QUICK: Retry = Retry {
@@ -212,7 +214,15 @@ async fn run(
     pool: &PgPool,
     (sms, stripe): (&TwilioSms, &FakeStripe),
 ) -> Result<crate::api::ReplayReport, RecoveryError> {
-    let (vault, lines) = (vault(), lines());
+    run_on(pool, (sms, stripe), lines()).await
+}
+
+async fn run_on(
+    pool: &PgPool,
+    (sms, stripe): (&TwilioSms, &FakeStripe),
+    lines: Lines,
+) -> Result<crate::api::ReplayReport, RecoveryError> {
+    let vault = vault();
     let from = ReplaySources {
         sms,
         stripe,
@@ -247,7 +257,7 @@ async fn td_ops_04_a_text_sent_before_the_restore_is_found_and_not_resent(pool: 
     assert_ne!(first.run, again.run);
     let day = SignedDuration::from_hours(24);
     let window = (Timestamp::now() - day, Timestamp::now() + day);
-    let log = sms.list_sent(FROM, window).await.expect("sent log");
+    let log = sms.list_sent(None, window).await.expect("sent log");
     assert_eq!(log.len(), 1, "nothing was sent twice");
 }
 
@@ -273,6 +283,40 @@ async fn td_ops_04_an_ambiguous_match_is_listed_for_casey_and_not_resent(pool: P
         };
         assert!(report.items.contains(&it));
     }
+}
+
+/// TD-OPS-04 (OPS-017, L-2251): the whole account's sent log is asked for, so a text that went out
+/// from a number no longer set is listed for Casey, not left to be sent again; with no number set
+/// every row is listed for him and Twilio is not asked.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_ops_04_a_changed_or_unset_number_never_calls_a_text_unsent(pool: PgPool) {
+    let server = stand_in();
+    let sms_client = sms(&server.1);
+    let her = contact(&pool, HER).await;
+    let row = queued(&pool, (her, "Fake quote one"), 5).await;
+    let key = IdempotencyKey::derive(&secret(), "sms.send", &["fake-row-5"]);
+    let sent = sms_client
+        .send_text(&key, HER, OTHER_FROM, "Fake quote one")
+        .await;
+    sent.expect("sent from the older number");
+    let stripe = fake_stripe(0, Vec::new());
+    let checked = [ReplayItem {
+        kind: ItemKind::TextAmbiguous,
+        subject: row.to_string(),
+    }];
+    let report = run(&pool, (&sms_client, &stripe)).await.expect("replay");
+    assert_eq!((report.texts_marked, report.texts_unsent), (0, 0));
+    assert_eq!(report.items, checked);
+    let unset = Lines {
+        homeowner: Line::at_launch(LaunchChannel::Sms, None),
+        business: Line::at_launch(LaunchChannel::Sms, None),
+    };
+    let unreachable = sms("http://127.0.0.1:1");
+    let report = run_on(&pool, (&unreachable, &stripe), unset)
+        .await
+        .expect("replay");
+    assert_eq!((report.texts_marked, report.texts_unsent), (0, 0));
+    assert_eq!(report.items, checked);
 }
 
 /// TD-OPS-04 (OPS-016, D-3889): Stripe unreachable is waited for and retried; an unmatched and a

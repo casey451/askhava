@@ -345,7 +345,7 @@ async fn td_ops_04_the_export_restores_and_the_replay_sends_and_charges_nothing_
     assert_eq!(booked(&mut restored).await, once, "the ledger still agrees");
     let day = SignedDuration::from_hours(24);
     let window = (Timestamp::now() - day, Timestamp::now() + day);
-    let log = sms.list_sent(FROM, window).await.expect("sent log");
+    let log = sms.list_sent(None, window).await.expect("sent log");
     assert_eq!(log.len(), 1, "no text was sent twice");
     drop(restored);
     exec(&pool, format!("DROP DATABASE \"{fresh}\" WITH (FORCE)")).await;

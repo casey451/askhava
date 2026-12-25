@@ -228,7 +228,8 @@ missing version back on the list; never delete rows to get past it.
 5. Run `server rotate-keys` once more; it removes the stale v1 phone digests
    (`app/privacy/src/vault/rotation.rs:27` to `:28`).
 6. Drop v1 from both lists only after a `rotate-keys` run in which all five
-   lines printed 0 moved and 0 skipped and none was refused. Redeploy.
+   lines printed 0 moved and 0 skipped and none was refused, and only if
+   step 3 was not refused either. Redeploy.
 
 ### Keeping retired keys (OPS-013)
 

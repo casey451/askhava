@@ -1183,13 +1183,20 @@ pub(crate) async fn lease_emails(
 }
 
 /// Marks unsent email `id` `dropped`, never to be sent, its subject and bodies cleared in the same
-/// statement (D-3750, D-4327). Whether this call dropped it.
-pub(crate) async fn drop_email(db: &mut PgConnection, id: Uuid) -> Result<bool, EmailError> {
+/// statement (D-3750, D-4327). `refused` records that the provider refused it, so its alert is due
+/// (`email::refusals`, L-2117). Whether this call dropped it.
+pub(crate) async fn drop_email(
+    db: &mut PgConnection,
+    id: Uuid,
+    refused: bool,
+) -> Result<bool, EmailError> {
     sqlx::query!(
         "UPDATE messaging.email_outbox SET status = 'dropped', subject = NULL, html = NULL, \
-         plain = NULL, claimed_at = NULL, lease_count = 0 \
+         plain = NULL, claimed_at = NULL, lease_count = 0, \
+         refusal = CASE WHEN $2 THEN 'alert_due' END \
          WHERE id = $1 AND status NOT IN ('sent', 'dropped')",
-        id
+        id,
+        refused
     )
     .execute(db)
     .await
