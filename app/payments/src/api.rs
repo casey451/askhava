@@ -105,7 +105,7 @@
 pub use crate::card_list::{CardOnFile, saved_cards};
 pub use crate::charge::{
     ATTEMPT_ACTION, ATTEMPT_SUBJECT, CHARGE_FEE_MISMATCH_ALERT, IN_FLIGHT, INTENT_ACTION,
-    IntentStripe, confirm_and_pay, open_intent, set_fee_limit,
+    IntentStripe, confirm_and_pay, set_fee_limit,
 };
 pub use crate::charge_rebuild::{Rebuilt, rebuild_charge};
 pub use crate::disputes::DISPUTE_OPENED_KIND;
@@ -130,6 +130,7 @@ pub use crate::handlers::{
     card_fix_window, charges_paused, run_charge_check, run_pause_watch, run_pay_timer, sync_pause,
 };
 pub use crate::health_figures::{HealthFigureError, PaymentErrors, payment_errors};
+pub use crate::intent_open::{INTENT_MISMATCH_ALERT, open_intent};
 pub use crate::late::{
     LATE_KIND, LATE_SUCCESS_ALERT, LATE_TRIGGER, LateSuccess, late_success, run_late_refund,
 };

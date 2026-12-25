@@ -1,8 +1,8 @@
 //! The Confirm-and-pay charge: one PaymentIntent per pick, one attempt per press (FEE-016,
 //! FEE-017, FEE-037, FEE-041, FEE-047, D-153, D-204, D-365, D-490, D-491).
 //!
-//! [`open_intent`] creates the pick's one PaymentIntent on the first Confirm-page load under the
-//! key derived from `pick-<id>-intent`, and stores it (FEE-047). [`confirm_and_pay`] is the only
+//! `intent_open.rs`'s [`open_intent`] makes the pick's one PaymentIntent on the first Confirm-page
+//! load, and stores it (FEE-047, D-7671). [`confirm_and_pay`] is the only
 //! code that charges: it runs for the business's press alone, never on its own (FEE-016), and in
 //! this order: a repeated press answers from its own attempt; the FEE-017 check (the caller's
 //! [`PickNow`] and `payments`' own record of the pick: another business's, paid or ended); the
@@ -27,7 +27,9 @@ use std::future::Future;
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
-use laftly_adapters::api::{AdapterError, IdempotencyKey, PaymentIntent, PaymentsAdapter};
+use laftly_adapters::api::{
+    AdapterError, IdempotencyKey, ListedIntent, PaymentIntent, PaymentsAdapter,
+};
 use laftly_core::api::arizona;
 use laftly_ops::api::{Actor, AuditEntry, NewAlert, Severity, audit, raise_alert};
 use secrecy::SecretString;
@@ -37,13 +39,11 @@ use sqlx::{PgConnection, PgPool};
 use crate::handlers::{
     CHECK_AFTER, EndReason, announce_end, answered, charges_paused, end_pick, queue_check, record,
 };
+use crate::intent_open::open_intent;
 use crate::ledger::{EntryKind, LedgerEntry, NewEntry, ledger_append};
-use crate::models::{
-    BusinessId, ChargeError, ChargeOutcome, PickNow, Press, attempt_label, intent_label,
-};
+use crate::models::{BusinessId, ChargeError, ChargeOutcome, PickNow, Press, attempt_label};
 use crate::pick_fee::pick_fee;
 use crate::receipts::queue_receipt;
-use crate::service::customer_of;
 use crate::status::AttemptStatus;
 
 /// The High alert of a success whose charged intent amount differs from the pick's stored fee; the
@@ -61,8 +61,8 @@ pub const ATTEMPT_SUBJECT: &str = "payments.charge_attempt";
 /// up at 15 seconds): an intent that still wants a card in that time is not a decline (FEE-037).
 pub const IN_FLIGHT: SignedDuration = SignedDuration::from_secs(60);
 
-/// The two Stripe calls a pick's one PaymentIntent needs beyond [`PaymentsAdapter`]: create it
-/// unconfirmed, and confirm it with one attempt's key (FEE-047). The adapter methods that post
+/// The Stripe calls a pick's one PaymentIntent needs beyond [`PaymentsAdapter`]: create it
+/// unconfirmed, find it again, and confirm it with one attempt's key (FEE-047). The adapter methods that post
 /// them are T132's (`app/adapters/src/payments.rs`, D-1424).
 pub trait IntentStripe: PaymentsAdapter {
     /// Creates the PaymentIntent for `amount_cents` on `customer` with `metadata[pick_id]`,
@@ -75,6 +75,19 @@ pub trait IntentStripe: PaymentsAdapter {
         pick_id: &str,
     ) -> impl Future<Output = Result<String, AdapterError>> + Send;
 
+    /// FEE-047, D-7671: every PaymentIntent of `customer` made at or after `since`, of any status,
+    /// newest first; an error when Stripe's list could not be read whole. The provided body asks
+    /// nothing and answers [`AdapterError::NotSent`], so a client that can't list never leads to a
+    /// second intent; a client that wraps another must pass this on.
+    fn customer_intents(
+        &self,
+        customer: &str,
+        since: Timestamp,
+    ) -> impl Future<Output = Result<Vec<ListedIntent>, AdapterError>> + Send {
+        let _ = (customer, since);
+        std::future::ready(Err(AdapterError::NotSent))
+    }
+
     /// Confirms `intent` on-session with `payment_method` under one attempt's key.
     fn confirm_intent(
         &self,
@@ -84,11 +97,14 @@ pub trait IntentStripe: PaymentsAdapter {
     ) -> impl Future<Output = Result<PaymentIntent, AdapterError>> + Send;
 }
 
-fn db<T>(result: Result<T, sqlx::Error>) -> Result<T, ChargeError> {
+pub(crate) fn db<T>(result: Result<T, sqlx::Error>) -> Result<T, ChargeError> {
     result.map_err(|_| ChargeError::Database)
 }
 
-async fn intent_of(conn: &mut PgConnection, pick: Uuid) -> Result<Option<String>, ChargeError> {
+pub(crate) async fn intent_of(
+    conn: &mut PgConnection,
+    pick: Uuid,
+) -> Result<Option<String>, ChargeError> {
     db(sqlx::query_scalar!(
         "SELECT stripe_intent_id FROM payments.pick_intent WHERE pick_id = $1",
         pick
@@ -102,7 +118,7 @@ async fn intent_of(conn: &mut PgConnection, pick: Uuid) -> Result<Option<String>
 /// PaymentIntent of another amount. Read before anything else, so a mismatch calls no Stripe. A
 /// press from another business on a pick whose PaymentIntent is already open is `MovedOn` (T062's
 /// FEE-017 answer, kept); [`open_intent`] reads that as a mismatch too.
-async fn fee_matches(
+pub(crate) async fn fee_matches(
     conn: &mut PgConnection,
     press: &Press<'_>,
 ) -> Result<Option<ChargeOutcome>, ChargeError> {
@@ -128,65 +144,6 @@ async fn fee_matches(
         return Err(ChargeError::FeeMismatch);
     }
     Ok(None)
-}
-
-/// The pick's one PaymentIntent, created on the first call under the key derived from
-/// `pick-<id>-intent`, so two tabs, a reload or a retry reach the same one (FEE-047, D-490).
-///
-/// # Errors
-/// [`ChargeError::BadField`] for a $0 fee or an answer that is not `pi_…`;
-/// [`ChargeError::FeeMismatch`] when the press does not match the fee fixed at the pick (no
-/// Stripe call, D-1871); [`ChargeError::NoCustomer`]; [`ChargeError::Stripe`] (nothing stored);
-/// `Database`.
-pub async fn open_intent(
-    pool: &PgPool,
-    stripe: &impl IntentStripe,
-    secret: &SecretString,
-    press: &Press<'_>,
-    at: Timestamp,
-) -> Result<String, ChargeError> {
-    if press.amount_cents == 0 {
-        return Err(ChargeError::BadField);
-    }
-    let mut conn = db(pool.acquire().await)?;
-    if fee_matches(&mut conn, press).await?.is_some() {
-        return Err(ChargeError::FeeMismatch);
-    }
-    if let Some(found) = intent_of(&mut conn, press.pick).await? {
-        return Ok(found);
-    }
-    let customer = customer_of(&mut conn, press.business)
-        .await
-        .map_err(|_| ChargeError::Database)?
-        .ok_or(ChargeError::NoCustomer)?;
-    drop(conn);
-    let key = IdempotencyKey::derive(secret, INTENT_ACTION, &[&intent_label(press.pick)]);
-    let pick = press.pick.to_string();
-    let created = stripe
-        .create_intent(&key, customer.as_str(), press.amount_cents, &pick)
-        .await
-        .map_err(|_| ChargeError::Stripe)?;
-    if !created.starts_with("pi_") {
-        return Err(ChargeError::BadField);
-    }
-    let mut conn = db(pool.acquire().await)?;
-    db(sqlx::query!(
-        "INSERT INTO payments.pick_intent (pick_id, business_id, job_id, amount_cents,
-           stripe_intent_id, emergency, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (pick_id) DO NOTHING",
-        press.pick,
-        press.business.0,
-        press.job,
-        i64::from(press.amount_cents),
-        created,
-        press.emergency,
-        at.to_sqlx() as _,
-    )
-    .execute(&mut *conn)
-    .await)?;
-    intent_of(&mut conn, press.pick)
-        .await?
-        .ok_or(ChargeError::Database)
 }
 
 /// One "Confirm and pay" press (FEE-016, FEE-017, FEE-037, FEE-041, FEE-047): see the module

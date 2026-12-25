@@ -28,9 +28,9 @@ use laftly_licensing::api::{
 };
 use laftly_ops::api::Actor;
 use laftly_payments::api::{
-    AUTHORIZATION_TEXT, BusinessId, CardFixWindow, IntentStripe, LATE_KIND, LATE_SUCCESS_ALERT,
-    StripeAccount, StripeWebhook, accept_authorization, card_fix_window, end_pick_intent,
-    ensure_customer, fee_terms_in_force,
+    AUTHORIZATION_TEXT, BusinessId, CardFixWindow, ChargeError, IntentStripe, LATE_KIND,
+    LATE_SUCCESS_ALERT, PickNow, Press, StripeAccount, StripeWebhook, accept_authorization,
+    card_fix_window, end_pick_intent, ensure_customer, fee_terms_in_force, open_intent, pick_fee,
 };
 use laftly_picks::api::{PagePick, PendingEnd, end_pending, page_pick};
 use laftly_portals::api::{
@@ -866,6 +866,78 @@ async fn assembled_emergency_get_then_post_stores_wall_clock_flag(pool: PgPool) 
     assert!(reply.contains("declined"));
     let due = stored_window(&pool, p.pick).await;
     assert_eq!(due, now() + SignedDuration::from_hours(1));
+    server.abort();
+}
+
+/// The Stripe of [`a_later_press_confirms_the_listed_intent`]: it refuses every
+/// create, lists one intent of `pick` and confirms it.
+fn listing_stripe(pick: Uuid) -> Router {
+    let intent = move |state: &str| {
+        serde_json::json!({
+            "id": "pi_fake620", "status": state, "amount": 2500, "currency": "usd",
+            "customer": "cus_fake261", "metadata": {"pick_id": pick.to_string()},
+            "livemode": false
+        })
+    };
+    let listed = move || async move {
+        let data = [intent("requires_payment_method")];
+        axum::Json(serde_json::json!({"object": "list", "data": data, "has_more": false}))
+    };
+    Router::new()
+        .route(
+            "/stripe/v1/payment_intents",
+            axum::routing::get(listed)
+                .post(|| async { axum::http::StatusCode::INTERNAL_SERVER_ERROR }),
+        )
+        .route(
+            "/stripe/v1/payment_intents/pi_fake620/confirm",
+            post(move || async move { axum::Json(intent("requires_payment_method")) }),
+        )
+}
+
+/// FEE-047, D-7671 (Hermes L-0620): a pick whose first create was lost 30 hours ago; the press,
+/// through the page's own wrapper of the Stripe client, confirms the intent Stripe lists for the
+/// pick and creates none.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn a_later_press_confirms_the_listed_intent(pool: PgPool) {
+    let p = picked(&pool, false).await;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("listener");
+    let base = format!("http://{}/stripe", listener.local_addr().expect("address"));
+    let stripe = listing_stripe(p.pick);
+    let server = tokio::spawn(async move { axum::serve(listener, stripe).await.expect("serve") });
+    let adapter =
+        StripePayments::new(&base, SecretString::from("sk_test_fake620")).expect("Stripe adapter");
+    let mut db = pool.acquire().await.expect("db");
+    let fee = pick_fee(&mut db, p.pick).await.expect("read").expect("fee");
+    drop(db);
+    let first = Press {
+        pick: p.pick,
+        business: fee.business,
+        job: fee.job,
+        amount_cents: u32::try_from(fee.cents).expect("cents"),
+        payment_method: "",
+        press: Uuid::nil(),
+        emergency: false,
+        now: PickNow::Payable,
+    };
+    let secret = SecretString::from(ID_SECRET);
+    let lost = now() - SignedDuration::from_hours(30);
+    let opened = open_intent(&pool, &adapter, &secret, &first, lost).await;
+    assert_eq!(opened, Err(ChargeError::Stripe));
+    assert!(!intent_open(&pool, p.pick).await);
+    let parts = RouterParts::from((None, None, None, Some(hooks(&pool, adapter))))
+        .with_confirm_settings(
+            "pk_test_fake620".to_owned(),
+            now() - SignedDuration::from_hours(24 * 400),
+            secret,
+        );
+    let app = build_router(pool.clone(), Router::new(), parts);
+    let card = press("pm_card_visa");
+    let reply = send(&app, (&Method::POST, &p.path()), &p.jar, &card).await;
+    assert!(reply.contains("declined"), "{reply}");
+    assert!(intent_open(&pool, p.pick).await);
     server.abort();
 }
 

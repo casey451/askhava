@@ -74,7 +74,7 @@ use axum_extra::extract::CookieJar;
 use jiff::Timestamp;
 use laftly_adapters::api::{
     AdapterError, CardFacts, CardRead, Charge, CodeChannel, ConfirmedIntent, IdempotencyKey,
-    PaymentIntent, PaymentsAdapter, SetUpIntent, VerifyAdapter,
+    ListedIntent, PaymentIntent, PaymentsAdapter, SetUpIntent, VerifyAdapter,
 };
 use laftly_businesses::api::{ConfirmTerms, members, record_confirm_terms};
 use laftly_core::api::{Clock, Environment};
@@ -1046,6 +1046,14 @@ impl<S: IntentStripe + Sync> IntentStripe for Catching<'_, S> {
         self.stripe
             .create_intent(key, customer, amount_cents, pick_id)
             .await
+    }
+
+    async fn customer_intents(
+        &self,
+        customer: &str,
+        since: Timestamp,
+    ) -> Result<Vec<ListedIntent>, AdapterError> {
+        self.stripe.customer_intents(customer, since).await
     }
 
     async fn confirm_intent(
