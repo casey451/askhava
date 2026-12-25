@@ -26,6 +26,8 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/emergency.rs`: The 911-list stem matcher: its word lists, the address screen and the match.
 - `src/emergency/answers.rs`: Reads her answers in the emergency flow: SAFE, how soon, emergency or regular, and the beep.
 - `src/emergency/door_injury.rs`: A person or pet hurt or trapped by a garage door, the 911 list's sixth entry.
+- `src/emergency/door_injury/reader.rs`: Reads the words of one message for the garage door entry.
+- `src/emergency/door_injury/words.rs`: The word lists of the garage door injury entry.
 - `src/emergency/folded.rs`: A message folded for the 911-list matcher, and the word, stem and phrase tests over it.
 - `src/emergency/safety_call.rs`: Decides whether a message may trigger the safety voice call, and queues it.
 - `src/emergency_count.rs`: The INT-033 night count and the texts that offer the emergency-or-regular choice.

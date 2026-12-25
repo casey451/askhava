@@ -8,7 +8,8 @@ You said yes to this on December 25, 2026. It adds one case to your October ruli
 
 - **What it adds.** When a homeowner texts that a person or pet is hurt or trapped by a garage door, she gets the same 911 text as for a gas smell. No business gets the job until she replies SAFE.
 - **Why.** Garage doors are on at launch. The door is heavy, and before this a text like "the garage door fell on my leg" just started a normal job.
-- **What stays the same.** The words of the 911 text don't change. A broken door, a snapped spring or a door that fell on a car is still a normal job. No other injury or health words are added.
+- **What stays the same.** The words of the 911 text don't change. A broken door, a snapped spring, a door that fell on a car or one that someone drove into is still a normal job. So is "it almost hit me" or "nobody was hurt". Injury words count only when the text also names a garage door.
+- **What it may get wrong.** It reads words, not causes. "I hurt my back, can you fix my garage door" gets the 911 text and waits for SAFE, even if the door didn't do it. "I'm trapped in the garage, the door won't open" gets it on purpose, but "I'm stuck in the garage" doesn't. I chose an extra text over a missed injury.
 - **One limit.** The text talks about gas, smoke and power lines, then says to get everyone out and call 911. It doesn't mention a door. Changing those words would be a separate decision.
 
 ## Garage doors are on at launch (D-7629, December 23, 2026)

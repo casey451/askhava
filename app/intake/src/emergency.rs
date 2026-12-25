@@ -29,6 +29,8 @@ mod safety_call;
 pub(crate) use answers::BEEP_TWO_LISTS;
 pub use answers::{Choice, Urgency, beep_is_alarm, choice, urgency};
 use door_injury::door_injury;
+#[cfg(test)]
+pub(crate) use door_injury::words::ALL as DOOR_WORD_LISTS;
 use folded::Folded;
 pub(crate) use safe_reply::is_bare_yes;
 pub use safe_reply::is_safe_reply;
@@ -450,15 +452,6 @@ pub(crate) const WORD_LISTS: &[&[&str]] = &[
     HAZARD_ENDINGS,
     STREET_NAME_STEMS,
     STREET_NAME_ENDINGS,
-    door_injury::DOOR_ROOMS,
-    door_injury::DOOR_WORDS,
-    door_injury::LIVING,
-    door_injury::HARMED,
-    door_injury::HARM_LINKS,
-    door_injury::HARMS,
-    door_injury::HARM_FILLERS,
-    door_injury::UNDER,
-    door_injury::HARM_ME,
 ];
 
 /// The 911-list check of one message (INT-002, INT-037, D-165, D-361, D-436): `address_answer`
@@ -472,6 +465,9 @@ pub fn check(words: &str, address_answer: bool) -> Check {
     if let Some(hazard) = hazard(&text) {
         return Check::Match(hazard);
     }
+    if names_door_injury(words) {
+        return Check::Match(Hazard::DoorInjury);
+    }
     let beeps = text.any_stem(BEEP_WORDS) && home_alarms(&text).any_stem(ALARM_WORDS);
     if beeps && !text.any_stem(CHIRP_WORDS) && !text.any_whole_phrase(BATTERY_CLUES) {
         Check::BeepQuestion
@@ -480,19 +476,27 @@ pub fn check(words: &str, address_answer: bool) -> Check {
     }
 }
 
+/// Whether the message names a person or pet hurt or trapped by a garage door (INT-002, D-7643), the
+/// entry [`check`] reports last. It reads the words with their street addresses, since "garage door
+/// fell on my leg elm st" would lose "my leg" with the street (D-3438); no street name can match alone,
+/// because the entry needs a garage door and a verb of harm.
+pub(crate) fn names_door_injury(words: &str) -> bool {
+    door_injury(&Folded::screen(words))
+}
+
 /// One 911-list entry's test: true when the folded message names that entry (INT-002).
 type HazardTest = fn(&Folded) -> bool;
 
 /// The 911-list entries in the order [`hazard`] reports them, each with its own test (INT-002,
-/// D-982). Every test reads the whole message, so [`safety_call_trigger`] can ask for each entry
+/// D-982), but for the garage door injury ([`names_door_injury`]), which the address screen and the
+/// voice call never read. Every test reads the whole message, so [`safety_call_trigger`] can ask for each entry
 /// whatever comes first (CALL-022, D-7414).
-const HAZARD_TESTS: [(Hazard, HazardTest); 6] = [
+const HAZARD_TESTS: [(Hazard, HazardTest); 5] = [
     (Hazard::PowerLine, power_line),
     (Hazard::Gas, gas),
     (Hazard::Electrical, electrical),
     (Hazard::CoAlarm, alarm_going_off),
     (Hazard::SmokeFire, smoke_fire),
-    (Hazard::DoorInjury, door_injury),
 ];
 
 /// The first 911-list entry the folded message names (INT-002, D-982): the stored code of the
