@@ -1,1 +1,1 @@
-A preview copy of the Laftly website, for people Casey sends the link to. Source: branch claude/website-mockup.
+The Laftly coming soon page. The site behind it is encrypted (docs/design/website-mockup/gate on branch claude/website-mockup).

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#F7F5F0">
+<title>Laftly | Coming soon</title>
+<base href="/askhava/">
+<link rel="icon" href="open/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="open/icon.png">
+<link rel="preload" href="open/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Newsreader;src:url(open/newsreader.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Hanken;src:url(open/hanken.woff2) format("woff2");font-weight:400 650;font-display:swap}
+:root{color-scheme:only light}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:#F7F5F0;color:#1E2926;font:400 1.0625rem/1.5 Hanken,Arial,sans-serif;display:grid;grid-template-rows:1fr auto;padding:24px max(20px,env(safe-area-inset-left)) max(28px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-right));-webkit-text-size-adjust:100%}
+main{display:grid;place-content:center;justify-items:center;text-align:center;gap:clamp(20px,4vh,34px)}
+.logo{width:min(74vw,400px);height:auto;display:block}
+h1{margin:0;font:400 clamp(2.1rem,1.5rem + 2.6vw,3.4rem)/1.05 Newsreader,Georgia,serif;letter-spacing:-.02em}
+form{width:min(100%,360px);margin:0 auto;display:grid;gap:8px}
+label{font-weight:600}
+.r{display:flex;gap:8px}
+input{flex:1;min-width:0;height:52px;padding:0 14px;border:1px solid #6E8077;border-radius:12px;background:#fff;color:inherit;font:inherit}
+button{height:52px;padding:0 22px;border:0;border-radius:12px;background:#245849;color:#F7F5F0;font:600 1.0625rem/1 Hanken,Arial,sans-serif;cursor:pointer}
+button:hover{background:#17392F}
+:focus-visible{outline:3px solid #245849;outline-offset:3px}
+#m{margin:0;min-height:1.5em;color:#8C2B1F}
+#m.w{color:#46524E}
+</style>
+</head>
+<body>
+<main>
+<img class="logo" src="open/logo.svg" width="382" height="102" alt="Laftly">
+<h1 id="h">Coming soon</h1>
+</main>
+<form id="f" novalidate>
+<label for="p" id="l">Password</label>
+<div class="r"><input id="p" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="m"><button id="b">Enter</button></div>
+<p id="m" role="status"></p>
+</form>
+<script src="gate.js"></script>
+</body>
+</html>
