@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT i.key_version, i.digest FROM privacy.contact_index i JOIN unnest($1::integer[], $2::bytea[]) AS d (version, digest) ON i.key_version = d.version AND i.digest = d.digest WHERE i.purpose = 'homeowner-phone' ORDER BY i.key_version, i.digest",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "key_version",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "privacy.contact_index",
+            "name": "key_version"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "digest",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "privacy.contact_index",
+            "name": "digest"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4Array",
+        "ByteaArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "60961264fbe10d5f9ab12a076e029adbc7b0083d5f08cb0526d1e52a04c3e936"
+}

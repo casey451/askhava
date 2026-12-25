@@ -55,7 +55,8 @@ pub use crate::consent_alerts::{
     schedule_optout_rate_check, weekly_optout_rates,
 };
 pub use crate::consent_purge::{
-    DeletedLog, delete_message_log, due_numbers, purge_optout_events, try_lock_message_log,
+    DeletedLog, delete_message_log, due_numbers, purge_optout_events, quiet_optout_digests,
+    try_lock_message_log, without_messages,
 };
 pub use crate::coverage_email::{
     COVERAGE_EMAIL_TEMPLATE, CoverageFacts, OWNER_INBOX, coverage_lines, queue_coverage_email,
@@ -120,6 +121,7 @@ pub use crate::optout_email::{
     OPTOUT_CONFIRMATION_EMAIL, OPTOUT_WROTE_AGAIN_EMAIL, OptOutEmailSender, WROTE_AGAIN_ACTION,
     WroteAgain, queue_optout_confirmation_email, queue_optout_wrote_again, render_wrote_again,
 };
+pub use crate::optout_link::{link_optout_events_batch, optout_event_backlog};
 pub use crate::optout_records::{OptOutRecord, optout_records};
 pub use crate::outbox_sender::WindowCheck;
 pub use crate::outbox_sender::{

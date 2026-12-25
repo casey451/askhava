@@ -27,17 +27,18 @@ use std::time::Duration;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
+use jiff::{SignedDuration, Timestamp};
 use laftly_intake::api::{SweepStep, due_number, sweep_consent, sweep_number};
 use laftly_integration::{is_permission_denied, set_app_role};
 use laftly_messaging::api::{
     self as listing, InboundText, ProviderKeyword, Relation, RevokeChannel, SendWindow,
-    delete_message_log, due_numbers, listing_key, on_inbound_text, purge_optout_events,
+    delete_message_log, due_numbers, link_optout_events_batch, listing_key, on_inbound_text,
+    optout_event_backlog, purge_optout_events, rekey_suppression_batch, retire_index_version,
     send_window, still_unlisted,
 };
 use laftly_privacy::api::{
-    IndexPurpose, NewContact, PhoneClear, Vault, VaultError, clear_consent_phone, rotate_batch,
-    store_contact,
+    IndexPurpose, NewContact, PhoneClear, Vault, VaultError, clear_consent_phone, phone_digests,
+    rotate_batch, settle_index_versions, store_contact,
 };
 use secrecy::SecretString;
 use sqlx::types::Uuid;
@@ -601,7 +602,10 @@ async fn td_con_30_an_opted_out_number_keeps_its_phone_through_rotation(pool: Pg
     seed(&mut db, late, PAST).await;
     outbound(&mut db, late, "10 days").await;
     set_app_role(&mut db).await.expect("app role");
-    assert!(list(&mut db, &old, "+19285550143").await);
+    let long_ago = Timestamp::now() - SignedDuration::from_hours(24 * 1828);
+    let portal = (RevokeChannel::Portal, "portal");
+    let opted_out = listing::suppress(&mut db, &old, "+19285550143", portal, long_ago).await;
+    assert_eq!(opted_out, Ok(true));
     let pointed: Uuid = sqlx::query_scalar("SELECT event_id FROM messaging.suppression")
         .fetch_one(&mut *db)
         .await
@@ -1024,4 +1028,492 @@ async fn delayed_contact_expires_from_receipt_and_stays_purged(pool: PgPool) {
         .await
         .expect("stale retry");
     assert_eq!(rows_of(&mut db, contact).await, 0);
+}
+
+/// `contact`'s homeowner-phone digest under v1 for fake phone `phone`.
+fn phone_digest(vault: &Vault, phone: &str) -> (u16, [u8; 32]) {
+    vault.blind_index(IndexPurpose::HomeownerPhone, phone)[0]
+}
+
+/// One more consent record for `contact`'s homeowner, on her one conversation, `ago`.
+async fn consent_again(db: &mut PgConnection, contact: Uuid, ago: &str) -> Uuid {
+    sqlx::query_scalar(
+        "INSERT INTO intake.consent_record (homeowner_id, conversation_id, channel, inbox_id, \
+         consent_version, consented_at) SELECT c.homeowner_id, c.id, 'sms', gen_random_uuid(), \
+         'con_031.v1', now() - $2::interval FROM intake.conversation c \
+         JOIN intake.homeowner h ON h.id = c.homeowner_id WHERE h.contact_id = $1 RETURNING id",
+    )
+    .bind(contact)
+    .bind(ago)
+    .fetch_one(db)
+    .await
+    .expect("another consent record")
+}
+
+/// L-1289 (CON-022, CON-036, D-7672): with no message, a number's opt-out events count from the
+/// newest one. At 1,826 days all stay with the phone; past 1,827 days the older one goes, the newest
+/// stays as CON-036's evidence, and an unlisted number's phone is cleared. The next run changes
+/// nothing. All of it as the app role, through the sweep.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l_1289_an_opt_out_only_number_counts_from_its_newest_event(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let vault = v1();
+    let under = person(&mut db, &vault, "+19285550161").await;
+    let over = person(&mut db, &vault, "+19285550162").await;
+    let (young, old) = (
+        phone_digest(&vault, "+19285550161"),
+        phone_digest(&vault, "+19285550162"),
+    );
+    let kept = [
+        event(&mut db, young, "2500 days").await,
+        event(&mut db, young, INSIDE).await,
+    ];
+    let gone = event(&mut db, old, "2500 days").await;
+    let newest = event(&mut db, old, PAST).await;
+    set_app_role(&mut db).await.expect("app role");
+    let left = sorted(vec![kept[0], kept[1], newest]);
+    for cleared in [1, 0] {
+        assert_eq!(sweep_consent(&mut db, Some(&vault)).await, Ok(cleared));
+        assert_eq!(events(&mut db).await, left);
+        assert!(has_phone(&mut db, under).await && !has_phone(&mut db, over).await);
+    }
+    let audited: Vec<Uuid> =
+        sqlx::query_scalar("SELECT subject_id FROM ops.audit_log WHERE action = 'consent_purged'")
+            .fetch_all(&mut *db)
+            .await
+            .expect("audit");
+    assert_eq!(audited, [gone]);
+}
+
+/// L-1289 (CON-022, D-7672): the newest of both kinds decides. A consent record 1,826 days old keeps
+/// a number's older opt-out events, and an opt-out event 1,826 days old keeps its older consent
+/// record; a new event resets a number that was due; with both past 1,827 days both go.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l_1289_a_later_consent_or_opt_out_event_resets_the_clock(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let vault = v1();
+    let phones = ["+19285550163", "+19285550164", "+19285550165"];
+    let mut people = Vec::new();
+    for phone in phones {
+        let contact = person(&mut db, &vault, phone).await;
+        let digest = phone_digest(&vault, phone);
+        event(&mut db, digest, "2600 days").await;
+        event(&mut db, digest, "2500 days").await;
+        consent(&mut db, contact, "2400 days").await;
+        people.push((contact, digest));
+    }
+    consent_again(&mut db, people[0].0, INSIDE).await;
+    event(&mut db, people[1].1, INSIDE).await;
+    set_app_role(&mut db).await.expect("app role");
+    let due = due_number(&mut db, Some(&vault), people[2].0)
+        .await
+        .expect("due");
+    let reset = consent_again(&mut db, people[2].0, "0 days").await;
+    assert_eq!(sweep_number(&mut db, &due).await, Ok(SweepStep::Kept));
+    assert_eq!(sweep_consent(&mut db, Some(&vault)).await, Ok(0));
+    assert_eq!(events(&mut db).await.len(), 7);
+    for ((contact, _), records) in people.iter().zip([2, 1, 2]) {
+        assert_eq!(rows_of(&mut db, *contact).await, records);
+        assert!(has_phone(&mut db, *contact).await);
+    }
+    sqlx::query("RESET ROLE")
+        .execute(&mut *db)
+        .await
+        .expect("reset");
+    sqlx::query("DELETE FROM intake.consent_record WHERE id = $1")
+        .bind(reset)
+        .execute(&mut *db)
+        .await
+        .expect("take the new consent back");
+    set_app_role(&mut db).await.expect("app role");
+    assert_eq!(sweep_consent(&mut db, Some(&vault)).await, Ok(1));
+    assert_eq!(events(&mut db).await.len(), 6);
+    assert_eq!(rows_of(&mut db, people[2].0).await, 0);
+    assert!(!has_phone(&mut db, people[2].0).await);
+}
+
+/// L-1289 (CON-022, D-7672): a number with consent records only, and no message, loses them past
+/// 1,827 days and not at 1,826; one messaged yesterday keeps records and events of any age, since a
+/// message still decides where there is one.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l_1289_consent_only_numbers_age_and_a_message_still_decides(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let vault = v1();
+    let under = person(&mut db, &vault, "+19285550166").await;
+    let over = person(&mut db, &vault, "+19285550167").await;
+    let texted = person(&mut db, &vault, "+19285550168").await;
+    consent(&mut db, under, INSIDE).await;
+    consent(&mut db, over, PAST).await;
+    consent(&mut db, texted, "2500 days").await;
+    let texted_digest = phone_digest(&vault, "+19285550168");
+    event(&mut db, texted_digest, "2500 days").await;
+    event(&mut db, texted_digest, "2400 days").await;
+    outbound(&mut db, texted, "1 day").await;
+    set_app_role(&mut db).await.expect("app role");
+    assert_eq!(sweep_consent(&mut db, Some(&vault)).await, Ok(1));
+    assert_eq!(rows_of(&mut db, under).await, 1);
+    assert_eq!(rows_of(&mut db, over).await, 0);
+    assert_eq!(step(&mut db, &vault, texted).await, SweepStep::Kept);
+    assert_eq!(rows_of(&mut db, texted).await, 2);
+    assert_eq!(events(&mut db).await.len(), 2);
+    assert!(has_phone(&mut db, under).await && has_phone(&mut db, texted).await);
+}
+
+/// L-1289 (CON-035, CON-036, D-079): a listed number with no message, however old its opt-out, keeps
+/// the listing, the event the listing points to and its phone, loses its older events, and is still
+/// refused a text. An opt-out event a listing points to counts whatever digest it was logged under.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l_1289_a_listed_number_with_no_message_stays_listed(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let vault = v1();
+    let her = person(&mut db, &vault, "+19285550169").await;
+    let digest = phone_digest(&vault, "+19285550169");
+    event(&mut db, digest, "2600 days").await;
+    let pointed = event(&mut db, digest, "2500 days").await;
+    suppress(&mut db, digest, pointed).await;
+    let recent = person(&mut db, &vault, "+19285550185").await;
+    consent(&mut db, recent, "2400 days").await;
+    let elsewhere = event(&mut db, (3, [0x77; 32]), INSIDE).await;
+    suppress(&mut db, phone_digest(&vault, "+19285550185"), elsewhere).await;
+    set_app_role(&mut db).await.expect("app role");
+    for _ in 0..2 {
+        assert_eq!(sweep_consent(&mut db, Some(&vault)).await, Ok(0));
+        assert_eq!(events(&mut db).await, sorted(vec![pointed, elsewhere]));
+        assert_eq!(rows_of(&mut db, recent).await, 1);
+        assert!(has_phone(&mut db, her).await);
+        assert_eq!(listed(&mut db, &vault, "+19285550169").await, 1);
+        assert!(refused(&mut db, &vault, her).await);
+    }
+    let clock = sqlx::query_scalar::<_, Option<String>>(
+        "SELECT messaging.last_optout_event_at(ARRAY[$1::bytea])::text",
+    )
+    .bind(digest.1.to_vec())
+    .fetch_one(&mut *db)
+    .await;
+    assert!(
+        is_permission_denied(&clock),
+        "only the definer functions read the clock"
+    );
+}
+
+/// L-1289 (D-4387, D-7672): a number whose log went while its phone waited for an index key keeps
+/// that phone when a consent record came since; without one the next run clears it.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l_1289_a_new_consent_keeps_a_waiting_phone(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let (old, new) = (v1(), both());
+    let back = person(&mut db, &old, "+19285550170").await;
+    let away = person(&mut db, &old, "+19285550171").await;
+    for contact in [back, away] {
+        seed(&mut db, contact, PAST).await;
+    }
+    set_app_role(&mut db).await.expect("app role");
+    for contact in [back, away] {
+        assert_eq!(step(&mut db, &new, contact).await, SweepStep::Kept);
+        assert_eq!(rows_of(&mut db, contact).await, 0);
+    }
+    consent_again(&mut db, back, "0 days").await;
+    while rotate_batch(&mut db, &new, 10).await.expect("rotate") > 0 {}
+    assert_eq!(sweep_consent(&mut db, Some(&new)).await, Ok(1));
+    assert!(has_phone(&mut db, back).await && !has_phone(&mut db, away).await);
+    assert_eq!(sweep_consent(&mut db, Some(&new)).await, Ok(0));
+    assert!(has_phone(&mut db, back).await);
+    assert_eq!(rows_of(&mut db, back).await, 1);
+}
+
+/// Runs `sql`, bound to `contact`, as the test's own role, then goes back to the app role.
+async fn as_owner(db: &mut PgConnection, sql: &'static str, contact: Uuid) {
+    sqlx::query("RESET ROLE")
+        .execute(&mut *db)
+        .await
+        .expect("reset");
+    let done = sqlx::query(sql).bind(contact).execute(&mut *db).await;
+    assert_eq!(done.expect(sql).rows_affected(), 1, "{sql}");
+    set_app_role(db).await.expect("app role");
+}
+
+/// The `(event, index version)` rows that file an event under a newer key version.
+async fn filed(db: &mut PgConnection) -> Vec<(Uuid, i16)> {
+    sqlx::query_as(
+        "SELECT event_id, index_version FROM messaging.optout_event_digest ORDER BY 2, 1",
+    )
+    .fetch_all(db)
+    .await
+    .expect("filed events")
+}
+
+/// Moves every number, event and listing to the newest index key of `between`, the older version
+/// `old` still on the list, then retires `old` and settles under `new`, in PRIV-024's order.
+async fn rotate_and_retire(db: &mut PgConnection, (between, new): (&Vault, &Vault), old: u16) {
+    while link_optout_events_batch(db, between, 1)
+        .await
+        .expect("file")
+        > 0
+    {}
+    while rotate_batch(db, between, 10).await.expect("rotate") > 0 {}
+    while rekey_suppression_batch(db, between, 10)
+        .await
+        .expect("rekey")
+        > 0
+    {}
+    assert_eq!(optout_event_backlog(db, between).await, Ok(0));
+    retire_index_version(db, between, old)
+        .await
+        .expect("retire");
+    settle_index_versions(db, new).await.expect("settle");
+}
+
+/// Seal v2 with index key v2 alone, v3 active beside it, and v3 alone.
+fn later_keys() -> [Vault; 3] {
+    let (seal, two, three) = (key(2, 0x12), key(2, 0x22), key(3, 0x23));
+    [two.clone(), format!("{two},{three}"), three].map(|index| vault_of(&seal, &index))
+}
+
+/// `phone` opts out in the portal `ago` and texts START a minute later: both events, no listing left
+/// and, as after the message log has gone, no message.
+async fn opted_out_and_back(
+    db: &mut PgConnection,
+    vault: &Vault,
+    phone: &str,
+    ago: i64,
+) -> [Uuid; 2] {
+    let at = Timestamp::now() - SignedDuration::from_mins(ago);
+    let portal = (RevokeChannel::Portal, "portal");
+    assert_eq!(
+        listing::suppress(db, vault, phone, portal, at).await,
+        Ok(true)
+    );
+    let digest = phone_digest(vault, phone).1.to_vec();
+    let out = sqlx::query_scalar(
+        "DELETE FROM messaging.suppression WHERE digest = $1 RETURNING event_id",
+    )
+    .bind(&digest)
+    .fetch_one(&mut *db)
+    .await
+    .expect("lifted");
+    let back = sqlx::query_scalar(
+        "INSERT INTO messaging.optout_event (action, channel, detected, index_version, digest, \
+         effective_at) SELECT 'start', 'text', 'start', index_version, digest, \
+         effective_at + interval '1 minute' FROM messaging.optout_event WHERE id = $1 RETURNING id",
+    )
+    .bind(out)
+    .fetch_one(db)
+    .await
+    .expect("start event");
+    [out, back]
+}
+
+/// L-1289 (CON-022, CON-036, PRIV-024, D-4473, D-7672): an opt-out and a later START logged under an
+/// index key version since dropped still count for their own number, through the row that files them
+/// under the new version, and so does a listed number's opt-out. They hold back no other number, and
+/// neither does an event of a phone no contact holds. Past 1,827 days the number's older event goes.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l_1289_an_opt_out_under_a_retired_key_version_still_counts(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let old = v1();
+    let [listed_one, free, lifted] = [
+        person(&mut db, &old, "+19285550172").await,
+        person(&mut db, &old, "+19285550173").await,
+        person(&mut db, &old, "+19285550174").await,
+    ];
+    for contact in [listed_one, free] {
+        consent(&mut db, contact, "2400 days").await;
+    }
+    let hers = event(&mut db, phone_digest(&old, "+19285550172"), INSIDE).await;
+    suppress(&mut db, phone_digest(&old, "+19285550172"), hers).await;
+    let [out, back] = opted_out_and_back(&mut db, &old, "+19285550174", 1826 * 24 * 60).await;
+    let stranger = event(&mut db, phone_digest(&old, "+19285550176"), INSIDE).await;
+    set_app_role(&mut db).await.expect("app role");
+    assert_eq!(optout_event_backlog(&mut db, &both()).await, Ok(3));
+    let [new, ..] = later_keys();
+    rotate_and_retire(&mut db, (&both(), &new), 1).await;
+    let mut links = vec![(hers, 2), (out, 2), (back, 2)];
+    links.sort();
+    assert_eq!(filed(&mut db).await, links);
+    assert_eq!(link_optout_events_batch(&mut db, &new, 10).await, Ok(0));
+    assert_eq!(filed(&mut db).await, links, "each event is filed once");
+    let left = phone_digests(&mut db, lifted).await.expect("digests");
+    assert_eq!(left, [phone_digest(&new, "+19285550174")], "v1 is gone");
+    assert_eq!(step(&mut db, &new, lifted).await, SweepStep::Kept);
+    assert_eq!(sweep_consent(&mut db, Some(&new)).await, Ok(1), "free");
+    assert_eq!(rows_of(&mut db, listed_one).await, 1);
+    assert!(has_phone(&mut db, listed_one).await && has_phone(&mut db, lifted).await);
+    assert_eq!(rows_of(&mut db, free).await, 0);
+    assert!(!has_phone(&mut db, free).await);
+    let ages = "UPDATE messaging.optout_event SET effective_at = effective_at - interval '2 days' \
+                WHERE id = $1";
+    for event in [out, back] {
+        as_owner(&mut db, ages, event).await;
+    }
+    assert_eq!(sweep_consent(&mut db, Some(&new)).await, Ok(1), "lifted");
+    assert!(!has_phone(&mut db, lifted).await);
+    // Whether her START itself goes with it is T821's to decide (D-5399).
+    let mut left = events(&mut db).await;
+    left.retain(|event| *event != back);
+    assert_eq!(
+        left,
+        sorted(vec![hers, stranger]),
+        "her old opt-out is gone"
+    );
+    assert_eq!(rows_of(&mut db, listed_one).await, 1);
+}
+
+/// L-1289 (PRIV-024, D-7672): keys rotate every year, so an event filed under v2 is found by that
+/// digest and filed under v3 in the next rotation, and still counts once v1 and v2 are both gone.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l_1289_a_filed_event_moves_on_in_the_next_rotation(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let her = person(&mut db, &v1(), "+19285550182").await;
+    let [out, back] = opted_out_and_back(&mut db, &v1(), "+19285550182", 1826 * 24 * 60).await;
+    set_app_role(&mut db).await.expect("app role");
+    let [two, between, three] = later_keys();
+    rotate_and_retire(&mut db, (&both(), &two), 1).await;
+    assert_eq!(optout_event_backlog(&mut db, &between).await, Ok(2));
+    rotate_and_retire(&mut db, (&between, &three), 2).await;
+    let mut all = vec![(out, 2), (back, 2), (out, 3), (back, 3)];
+    all.sort_by_key(|(id, version)| (*version, *id));
+    assert_eq!(filed(&mut db).await, all);
+    assert_eq!(step(&mut db, &three, her).await, SweepStep::Kept);
+    assert!(has_phone(&mut db, her).await);
+    let ages = "UPDATE messaging.optout_event SET effective_at = effective_at - interval '2 days' \
+                WHERE id = $1";
+    for event in [out, back] {
+        as_owner(&mut db, ages, event).await;
+    }
+    assert_eq!(sweep_consent(&mut db, Some(&three)).await, Ok(1));
+    // Whether her START itself goes with it is T821's to decide (D-5399).
+    assert!(!events(&mut db).await.contains(&out), "the old opt-out");
+    assert!(filed(&mut db).await.iter().all(|(event, _)| *event != out));
+}
+
+/// An unverified web chat holding `contact`'s number, started `ago`.
+async fn web_chat(db: &mut PgConnection, contact: Uuid, ago: &str) {
+    sqlx::query(
+        "INSERT INTO intake.web_chat_session (key_digest, request_source, contact_id, started_at) \
+         VALUES (sha256($1::text::bytea), 'web', $1, now() - $2::interval)",
+    )
+    .bind(contact)
+    .bind(ago)
+    .execute(db)
+    .await
+    .expect("web chat");
+}
+
+/// A job on `contact`'s one conversation, opened `ago` and Done since.
+async fn done_job(db: &mut PgConnection, contact: Uuid, ago: &str) {
+    sqlx::query(
+        "WITH j AS (INSERT INTO jobs.job (status, created_at, status_at, timer_from) \
+           SELECT 'done', t, t, t FROM (SELECT now() - $2::interval AS t) AS at RETURNING id, created_at) \
+         INSERT INTO intake.request_job (conversation_id, job_id, opened_at) \
+         SELECT c.id, j.id, j.created_at FROM j, intake.conversation c \
+         JOIN intake.homeowner h ON h.id = c.homeowner_id WHERE h.contact_id = $1",
+    )
+    .bind(contact)
+    .bind(ago)
+    .execute(db)
+    .await
+    .expect("a done job");
+}
+
+/// L-1289 (CON-022, D-7672): nothing closes a conversation when its job is Done, so a conversation
+/// still open is no reason to keep anything: only the date its newest job was opened counts. With all
+/// of it past 1,827 days the records and the phone go; with a job opened 1,826 days ago all stay.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l_1289_a_done_job_with_a_conversation_never_closed_is_purged(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let vault = v1();
+    let over = person(&mut db, &vault, "+19285550183").await;
+    let under = person(&mut db, &vault, "+19285550184").await;
+    for (contact, job) in [(over, PAST), (under, INSIDE)] {
+        seed(&mut db, contact, PAST).await;
+        done_job(&mut db, contact, job).await;
+    }
+    let open = "SELECT count(*) FROM intake.conversation c JOIN intake.homeowner h \
+                ON h.id = c.homeowner_id WHERE h.contact_id = $1 AND c.closed_at IS NULL";
+    assert_eq!(count(&mut db, open, over).await, 1);
+    set_app_role(&mut db).await.expect("app role");
+    assert_eq!(sweep_consent(&mut db, Some(&vault)).await, Ok(1));
+    assert_eq!(rows_of(&mut db, over).await, 0);
+    assert!(!has_phone(&mut db, over).await);
+    assert_eq!(rows_of(&mut db, under).await, 3);
+    assert!(has_phone(&mut db, under).await);
+}
+
+/// L-1289 (CON-022, D-7672): a last message past 1,827 days does not decide alone. A newer consent
+/// record, opt-out event, request or web chat keeps the number's records, log and phone, also before
+/// the first text of that request. A web chat counts only while its row is kept (D-7658).
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l_1289_a_new_event_or_a_new_request_keeps_an_old_number(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let vault = v1();
+    let mut people = Vec::new();
+    for phone in [
+        "+19285550177",
+        "+19285550178",
+        "+19285550179",
+        "+19285550180",
+    ] {
+        let contact = person(&mut db, &vault, phone).await;
+        seed(&mut db, contact, PAST).await;
+        people.push(contact);
+    }
+    let [consented, opted_out, asking, chatting] = people[..] else {
+        panic!("four people");
+    };
+    consent_again(&mut db, consented, "0 days").await;
+    event(&mut db, phone_digest(&vault, "+19285550178"), INSIDE).await;
+    let close = "UPDATE intake.conversation c SET closed_at = opened_at FROM intake.homeowner h \
+                 WHERE h.id = c.homeowner_id AND h.contact_id = $1";
+    as_owner(&mut db, close, asking).await;
+    let ask = "INSERT INTO intake.conversation (homeowner_id, language, first_inbox_id, \
+               consent_template, consent_sent_at, opened_at) SELECT id, 'en', gen_random_uuid(), \
+               'consent_en', now(), now() FROM intake.homeowner WHERE contact_id = $1";
+    as_owner(&mut db, ask, asking).await;
+    web_chat(&mut db, chatting, "30 minutes").await;
+    assert_eq!(sweep_consent(&mut db, Some(&vault)).await, Ok(0));
+    for (contact, rows) in people.iter().zip([4, 3, 3, 3]) {
+        assert_eq!(
+            step(&mut db, &vault, *contact).await,
+            SweepStep::Kept,
+            "the step decides so by itself, not only the list"
+        );
+        assert_eq!(rows_of(&mut db, *contact).await, rows);
+        assert!(has_phone(&mut db, *contact).await);
+        let direct: Vec<Uuid> = sqlx::query_scalar("SELECT intake.purge_expired_consent($1)")
+            .bind(contact)
+            .fetch_all(&mut *db)
+            .await
+            .expect("purge");
+        let seen = if *contact == opted_out { 1 } else { 0 };
+        assert_eq!(direct.len(), seen, "it cannot see opt-out events");
+    }
+    let gone = "DELETE FROM intake.web_chat_session WHERE contact_id = $1";
+    as_owner(&mut db, gone, chatting).await;
+    assert_eq!(sweep_consent(&mut db, Some(&vault)).await, Ok(1));
+    assert_eq!(rows_of(&mut db, chatting).await, 0);
+    assert!(!has_phone(&mut db, chatting).await);
+    for contact in [consented, opted_out, asking] {
+        assert!(has_phone(&mut db, contact).await);
+    }
+}
+
+/// L-1289 (D-4387, D-7672): a phone waiting for an index key whose number starts a web chat stays
+/// while the chat's row is kept, and is cleared by a later run when nothing came of it.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l_1289_a_chat_that_came_to_nothing_leaves_the_phone_waiting(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let (old, new) = (v1(), both());
+    let her = person(&mut db, &old, "+19285550181").await;
+    seed(&mut db, her, PAST).await;
+    set_app_role(&mut db).await.expect("app role");
+    assert_eq!(step(&mut db, &new, her).await, SweepStep::Kept);
+    assert_eq!(rows_of(&mut db, her).await, 0);
+    web_chat(&mut db, her, "30 minutes").await;
+    while rotate_batch(&mut db, &new, 10).await.expect("rotate") > 0 {}
+    assert_eq!(sweep_consent(&mut db, Some(&new)).await, Ok(0));
+    assert!(has_phone(&mut db, her).await);
+    let gone = "DELETE FROM intake.web_chat_session WHERE contact_id = $1";
+    as_owner(&mut db, gone, her).await;
+    assert_eq!(sweep_consent(&mut db, Some(&new)).await, Ok(1));
+    assert!(!has_phone(&mut db, her).await);
 }
