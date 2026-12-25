@@ -18,7 +18,7 @@ use laftly_adapters::api::{
 use laftly_businesses::api::{
     RESUME_BATCH, RESUME_BATCH_KEY, RESUME_KIND, RESUME_ONE_KIND, SignupRecord, create,
     number_is_old, resume_batch, run_record_resume, run_resume_one, schedule_record_resume,
-    signup_record, waiting_on_record,
+    send_code_pooled, signup_record, waiting_on_record,
 };
 use laftly_core::api::{Claimed, MIGRATOR, ManualClock};
 use laftly_licensing::api::{
@@ -804,4 +804,272 @@ async fn the_latest_roc_list_is_the_newest_by_date(pool: PgPool) {
     assert_eq!(latest, Ok(Some(date(2026, 11, 21))));
     let all = roc_lists(&mut conn).await.expect("lists");
     assert_eq!(all.last().map(|l| l.list_date), latest.expect("read"));
+}
+
+/// What the fake Verify of the L-2862 tests does with a send it has noted.
+enum Act {
+    /// Takes it, after proving the only connection is free and the resume is committed.
+    Take,
+    /// Answers with this HTTP status and Twilio error code.
+    Answer(u16, Option<i64>),
+    /// Gives no complete answer.
+    Lost,
+    /// Never answers (the worker is killed meanwhile).
+    Hang,
+    /// Takes it and the database is gone right after.
+    TakeThenNoDatabase,
+}
+
+/// A Verify noting each send's key and destination before it does `act`.
+struct Scripted {
+    pool: PgPool,
+    act: Act,
+    calls: Mutex<Vec<(String, String)>>,
+}
+
+impl Scripted {
+    fn new(pool: &PgPool, act: Act) -> Self {
+        let calls = Mutex::default();
+        let pool = pool.clone();
+        Self { pool, act, calls }
+    }
+
+    fn calls(&self) -> Vec<(String, String)> {
+        self.calls.lock().expect("lock").clone()
+    }
+}
+
+impl VerifyAdapter for Scripted {
+    async fn send_code(
+        &self,
+        key: &IdempotencyKey,
+        to: &str,
+        _: CodeChannel,
+    ) -> Result<String, AdapterError> {
+        let call = (key.as_str().to_owned(), to.to_owned());
+        self.calls.lock().expect("lock").push(call);
+        match self.act {
+            Act::Take => {
+                let free = "SELECT waiting_on_record_since IS NULL FROM businesses.signup \
+                            FOR UPDATE NOWAIT";
+                let resumed: Result<bool, _> = sqlx::query_scalar(free).fetch_one(&self.pool).await;
+                assert!(resumed.expect("a free connection and row"), "committed");
+            }
+            Act::Answer(status, code) => return Err(AdapterError::Vendor { status, code }),
+            Act::Lost => return Err(AdapterError::OutcomeUnknown),
+            Act::Hang => std::future::pending().await,
+            Act::TakeThenNoDatabase => self.pool.close().await,
+        }
+        Ok("VEfake".to_owned())
+    }
+    async fn check_code(&self, _: &str, _: &str) -> Result<bool, AdapterError> {
+        Ok(false)
+    }
+}
+
+/// A pool of one connection to `pool`'s database.
+async fn single(pool: &PgPool) -> PgPool {
+    sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(3))
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .expect("single checkout pool")
+}
+
+/// One parked sign-up whose record now shows `contacts`, and its lookup task.
+async fn changed(
+    pool: &PgPool,
+    records: &Records,
+    contacts: (&str, &str, &str),
+) -> (Uuid, Claimed) {
+    let business = parked(pool, records, 1).await[0];
+    records.write(&number(0), contacts);
+    let task = Claimed {
+        id: 1,
+        kind: RESUME_ONE_KIND.to_owned(),
+        payload: serde_json::json!({ "business": business }),
+        attempts: 1,
+    };
+    records.clock.set(day_time());
+    (business, task)
+}
+
+const NEW_PHONE_ONLY: (&str, &str, &str) = (NEW_PHONE, OLD_MAIL, OLD_STREET);
+
+/// L-2862, D-7683 (BIZ-026, SEC-018): Verify is called with the resume committed and neither the
+/// pool's only connection nor the sign-up's row held; then the step is recorded.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l2862_no_connection_is_held_while_verify_sends(pool: PgPool) {
+    let records = Records::new();
+    let (business, task) = changed(&pool, &records, NEW_PHONE_ONLY).await;
+    let one = single(&pool).await;
+    let verify = Scripted::new(&one, Act::Take);
+    run_resume_one(&one, &task, (&records, &verify, &secret()), &records.clock)
+        .await
+        .expect("sent");
+    assert_eq!(verify.calls().len(), 1);
+    assert!(!waiting(&pool, business).await);
+    assert_eq!(step(&pool, business).await.as_deref(), Some("text"));
+}
+
+/// L-2862, D-7683: a code Verify refused (a 4xx, or Twilio's rate-limit code under any status) puts
+/// the wait back, so the page still shows the saved screen and the next list may resume it; the
+/// retry sends under the same key. The refused try's own begun task then changes nothing.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l2862_a_refused_send_waits_again_and_keeps_its_key(pool: PgPool) {
+    let records = Records::new();
+    let (business, task) = changed(&pool, &records, NEW_PHONE_ONLY).await;
+    let s = secret();
+    for (status, code) in [(400, None), (429, None), (503, Some(20429))] {
+        park_again(&pool, &records, business).await;
+        let refuse = Scripted::new(&pool, Act::Answer(status, code));
+        let ran = run_resume_one(&pool, &task, (&records, &refuse, &s), &records.clock).await;
+        assert!(ran.is_err(), "{status}: the task is tried again");
+        assert!(waiting(&pool, business).await, "{status}");
+        let later = day_time() + SignedDuration::from_mins(2);
+        drain(&pool, &records, &FakeVerify::default(), later).await;
+        assert!(
+            waiting(&pool, business).await,
+            "the begun task undoes nothing"
+        );
+        assert_eq!(step(&pool, business).await, None);
+        let take = Scripted::new(&pool, Act::Take);
+        run_resume_one(&pool, &task, (&records, &take, &s), &records.clock)
+            .await
+            .expect("retry");
+        assert_eq!(take.calls(), refuse.calls(), "the same key and number");
+        assert!(!waiting(&pool, business).await);
+        assert_eq!(step(&pool, business).await.as_deref(), Some("text"));
+    }
+}
+
+/// L-2862, D-7683 (SEC-018): a 5xx may come after Twilio took the send, so it is an unknown outcome
+/// as a lost answer is: the step is recorded, the wait stays ended and the task sends nothing again.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l2862_a_server_fault_is_not_sent_again(pool: PgPool) {
+    let records = Records::new();
+    let (business, task) = changed(&pool, &records, NEW_PHONE_ONLY).await;
+    let s = secret();
+    for status in [500, 502, 503, 504] {
+        park_again(&pool, &records, business).await;
+        let fault = Scripted::new(&pool, Act::Answer(status, None));
+        for _ in 0..2 {
+            run_resume_one(&pool, &task, (&records, &fault, &s), &records.clock)
+                .await
+                .expect("settled, then nothing to do");
+        }
+        assert_eq!(fault.calls().len(), 1, "{status}: one code");
+        assert!(!waiting(&pool, business).await, "{status}");
+        assert_eq!(step(&pool, business).await.as_deref(), Some("text"));
+    }
+}
+
+/// L-2862, D-7683 (SEC-018): a worker killed during the send, or a database gone right after it,
+/// leaves one code sent: the retry sends none and looks nothing up, and the begun task records the
+/// step, so the page shows the code screen with the email as the next way.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l2862_a_run_lost_after_the_send_sends_no_second_code(pool: PgPool) {
+    let records = Records::new();
+    let (business, task) = changed(&pool, &records, NEW_PHONE_ONLY).await;
+    for act in [Act::Hang, Act::TakeThenNoDatabase] {
+        park_again(&pool, &records, business).await;
+        let one = single(&pool).await;
+        let (verify, s) = (Scripted::new(&one, act), secret());
+        let run = run_resume_one(&one, &task, (&records, &verify, &s), &records.clock);
+        let ran = tokio::time::timeout(std::time::Duration::from_secs(2), run).await;
+        assert!(!matches!(ran, Ok(Ok(()))), "the run ended badly");
+        assert_eq!(verify.calls().len(), 1);
+        let (again, reads) = (FakeVerify::default(), records.reads());
+        run_resume_one(&pool, &task, (&records, &again, &s), &records.clock)
+            .await
+            .expect("retry");
+        drain(&pool, &records, &again, day_time()).await;
+        assert_eq!(step(&pool, business).await, None, "not yet settled");
+        drain(
+            &pool,
+            &records,
+            &again,
+            day_time() + SignedDuration::from_mins(2),
+        )
+        .await;
+        assert_eq!(again.sent(), Vec::new(), "no second code");
+        assert_eq!(records.reads(), reads, "no second lookup");
+        assert!(!waiting(&pool, business).await);
+        assert_eq!(step(&pool, business).await.as_deref(), Some("text"));
+    }
+}
+
+/// `business` parked again on the old contacts, its record then showing the new phone, as before
+/// any code went, at [`day_time`] and with no lookup or begun task left.
+async fn park_again(pool: &PgPool, records: &Records, business: Uuid) {
+    records.write(&number(0), (OLD_PHONE, OLD_MAIL, OLD_STREET));
+    let mut db = pool.acquire().await.expect("db");
+    let read = signup_record(&mut db, records, business).await;
+    let SignupRecord::Read(old) = read.expect("read") else {
+        panic!("record");
+    };
+    let seen = (business, old.seen());
+    number_is_old(&mut db, &secret(), seen, day_time())
+        .await
+        .expect("parked");
+    sqlx::query("UPDATE businesses.signup SET identity_step = NULL WHERE business_id = $1")
+        .bind(business)
+        .execute(&mut *db)
+        .await
+        .expect("step");
+    sqlx::query("DELETE FROM core.task WHERE kind = $1")
+        .bind(RESUME_ONE_KIND)
+        .execute(&mut *db)
+        .await
+        .expect("tasks");
+    records.write(&number(0), NEW_PHONE_ONLY);
+    records.clock.set(day_time());
+}
+
+/// L-2862, D-7683 (SEC-018): with no complete answer from Verify the code may have gone, so it is
+/// recorded as sent and never sent again by itself. When the record has no later step to go on
+/// to, the step stays open instead and the person's own press sends the code, under the same key.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l2862_an_unknown_outcome_is_not_sent_again_and_strands_no_one(pool: PgPool) {
+    let records = Records::new();
+    let (business, task) = changed(&pool, &records, NEW_PHONE_ONLY).await;
+    let s = secret();
+    let lost = Scripted::new(&pool, Act::Lost);
+    run_resume_one(&pool, &task, (&records, &lost, &s), &records.clock)
+        .await
+        .expect("settled");
+    assert_eq!(lost.calls().len(), 1);
+    assert!(!waiting(&pool, business).await);
+    assert_eq!(step(&pool, business).await.as_deref(), Some("text"));
+
+    park_again(&pool, &records, business).await;
+    records.write(&number(0), (NEW_PHONE, "", ""));
+    let only = Scripted::new(&pool, Act::Lost);
+    run_resume_one(&pool, &task, (&records, &only, &s), &records.clock)
+        .await
+        .expect("left open");
+    drain(
+        &pool,
+        &records,
+        &FakeVerify::default(),
+        day_time() + SignedDuration::from_mins(2),
+    )
+    .await;
+    assert!(!waiting(&pool, business).await);
+    assert_eq!(
+        step(&pool, business).await,
+        None,
+        "the page offers the code"
+    );
+    let mut db = pool.acquire().await.expect("db");
+    let read = signup_record(&mut db, &records, business).await;
+    let SignupRecord::Read(found) = read.expect("read") else {
+        panic!("record");
+    };
+    drop(db);
+    let press = Scripted::new(&pool, Act::Take);
+    let sent = send_code_pooled(&pool, (&press, &s), business, found.seen(), day_time()).await;
+    assert!(sent.expect("press").is_some());
+    assert_eq!(press.calls(), only.calls(), "the same key");
 }

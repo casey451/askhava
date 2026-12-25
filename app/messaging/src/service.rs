@@ -342,8 +342,8 @@ pub(crate) async fn send_at(
             code: Some(OPTED_OUT_CODE),
             ..
         }) => Ok(Attempt::Blocked(claim.attempt)),
-        Err(e) if refused(&e) => {
-            let (how, refusal) = if rate_limited(&e) {
+        Err(e) if e.refused() => {
+            let (how, refusal) = if e.rate_limited() {
                 (Cleanup::Rate, OutboxError::RateLimited)
             } else {
                 (Cleanup::Carrier, OutboxError::Carrier)
@@ -384,35 +384,6 @@ async fn recheck(
 
 /// Twilio refused a send to an opted-out recipient (CON-014).
 const OPTED_OUT_CODE: i64 = 21610;
-
-/// Twilio's "too many requests" error code, a rate limit whatever the HTTP status (D-4052).
-const TWILIO_RATE_LIMIT: i64 = 20429;
-
-/// TXT-011, D-558: whether the carrier's error proves nothing was sent: the request never left, the
-/// vendor answered with a 4xx refusal, or with Twilio's rate-limit code. A timeout, a lost or
-/// unreadable answer and any other 5xx may hide an accepted send, so they are an unknown outcome.
-fn refused(error: &AdapterError) -> bool {
-    match error {
-        AdapterError::NotSent | AdapterError::InvalidId | AdapterError::BadConfig => true,
-        AdapterError::Vendor { status, code } => {
-            (400..500).contains(status) || *code == Some(TWILIO_RATE_LIMIT)
-        }
-        _ => false,
-    }
-}
-
-/// TXT-014, D-4052: whether a refusal is the carrier's rate limit (HTTP 429 or Twilio 20429), which
-/// the sender holds without counting a failure; the adapter surfaces no `Retry-After`.
-fn rate_limited(error: &AdapterError) -> bool {
-    matches!(
-        error,
-        AdapterError::Vendor { status: 429, .. }
-            | AdapterError::Vendor {
-                code: Some(TWILIO_RATE_LIMIT),
-                ..
-            }
-    )
-}
 
 /// The delivery status of outbox row `id` (TXT-013, INT-041): `Queued` or `Sending` while the row
 /// is; `Failed` once it ended `blocked`, `failed` or `expired`; `Sent` for an `unknown` row (the

@@ -639,7 +639,7 @@ pub async fn resume_on_new_record(
     let Some(wait) = record_wait(conn, business).await? else {
         return Ok(false);
     };
-    resume_wait(conn, secret, wait, seen).await
+    resume_wait(conn, secret, &wait, seen).await
 }
 
 /// BIZ-026: snapshot the wait before looking up the record. The three contact
@@ -957,7 +957,7 @@ pub(crate) struct RecordWait {
 pub(crate) async fn resume_wait(
     conn: &mut PgConnection,
     secret: &SecretString,
-    wait: RecordWait,
+    wait: &RecordWait,
     seen: RecordSeen<'_>,
 ) -> Result<bool, BusinessesError> {
     let new = contact_keys(secret, wait.business, seen);
@@ -980,6 +980,31 @@ pub(crate) async fn resume_wait(
         wait.keys[1],
         wait.keys[2],
         wait.since as _
+    );
+    Ok(db(q.execute(conn).await)?.rows_affected() == 1)
+}
+
+/// BIZ-026, D-7683 (L-2862): puts back the wait [`resume_wait`] ended, because Verify did not send
+/// the code, so the retry or the next list resumes it again. Only while the sign-up is still as
+/// that resume left it (the step `tried`, the episode `attempt`): a press of the person's own
+/// since then wins. Returns whether it waits again.
+pub(crate) async fn wait_again(
+    conn: &mut PgConnection,
+    wait: &RecordWait,
+    (tried, attempt): (Option<Step>, i32),
+) -> Result<bool, BusinessesError> {
+    let q = sqlx::query!(
+        "UPDATE businesses.signup SET waiting_on_record_since = $2, old_text_key = $3, \
+         old_mail_key = $4, old_letter_key = $5 WHERE business_id = $1 \
+         AND waiting_on_record_since IS NULL AND NOT code_done \
+         AND identity_step IS NOT DISTINCT FROM $6 AND identity_attempt = $7",
+        wait.business,
+        wait.since as _,
+        wait.keys[0],
+        wait.keys[1],
+        wait.keys[2],
+        tried.map(Step::code),
+        attempt
     );
     Ok(db(q.execute(conn).await)?.rows_affected() == 1)
 }
