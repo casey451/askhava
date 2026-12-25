@@ -140,6 +140,12 @@ pub fn routes(pool: PgPool, vault: Option<Arc<Vault>>) -> Router {
     routes_for_domain(pool, brand().domain(), vault)
 }
 
+/// [`routes`] on `clock`, for a test whose tries must all fall in one clock hour (D-7661).
+pub fn routes_at(pool: PgPool, clock: Arc<dyn Clock>, vault: Option<Arc<Vault>>) -> Router {
+    let auth = owner_auth(brand().domain(), vault);
+    served(pool, clock, auth)
+}
+
 /// The routes over `pool`, timed by `clock`, behind `no-store` and the cross-site refusal.
 fn served(pool: PgPool, clock: Arc<dyn Clock>, auth: OwnerAuth) -> Router {
     let security = WebSecurity::new(pool.clone(), Arc::clone(&clock));

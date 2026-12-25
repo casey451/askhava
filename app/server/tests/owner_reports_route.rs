@@ -35,6 +35,10 @@ use totp_rs::Secret;
 use tower::ServiceExt;
 
 const HOST: &str = "laftly.test";
+#[path = "support/clear_hour.rs"]
+mod clear_hour;
+use clear_hour::clear_of_the_hour;
+
 const TOKEN: &str = "fake-t305-bootstrap-token-0123456789";
 const PASSWORD: &str = "fake t305 owner pass phrase";
 const SCORECARD: &str = "/owner/scorecard";
@@ -346,6 +350,7 @@ async fn td_sec_48_the_owner_sees_each_report(pool: PgPool) {
 /// its month's page after a 303, and a bad one is refused with the values kept.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_sec_48_the_owner_saves_minutes_and_an_expense(pool: PgPool) {
+    clear_of_the_hour().await;
     let w = world(&pool).await;
     let saved = post(&w, MINUTES, &w.jar, "recruiting=90&other=45").await;
     assert_eq!(saved.status, 200, "{}", saved.text);
@@ -386,6 +391,7 @@ async fn td_sec_48_the_owner_saves_minutes_and_an_expense(pool: PgPool) {
 /// `GET` and takes two pool checkouts: the owner session, then record and render.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn l_1521_minutes_post_renders_on_the_recording_connection(pool: PgPool) {
+    clear_of_the_hour().await;
     let checkouts = Arc::new(AtomicUsize::new(0));
     let w = reports_world(&counted_pool(&pool, Arc::clone(&checkouts)).await).await;
     let before_get = checkouts.load(Ordering::SeqCst);

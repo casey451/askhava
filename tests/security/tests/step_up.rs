@@ -6,11 +6,15 @@
 use jiff::{SignedDuration, Timestamp};
 use laftly_businesses::api::{Acting, add_owner, create, record_session_step_up};
 use laftly_portals::api::{
-    BUSINESS_SESSION_LIFE, BusinessPrincipal, CookieJar, Realm, SensitiveChange, StepUpError,
-    business_principal, require_step_up, start_session,
+    BUSINESS_SESSION_LIFE, BusinessPrincipal, CookieJar, Realm, SecurityEventKind, SensitiveChange,
+    StepUpError, business_principal, require_step_up, start_session,
 };
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
+
+#[path = "support/failed_alert.rs"]
+mod failed_alert;
+use failed_alert::{alert_will_fail, kept};
 
 const ROUTE: &str = "/b/settings";
 
@@ -149,4 +153,18 @@ async fn td_sec_17_a_code_counts_only_in_the_session_that_passed_it(pool: PgPool
     let first_now = require_step_up(&mut db, &first, change, at(270)).await;
     assert_eq!(first_now, Err(StepUpError::NeedsCode), "not the first's");
     assert_eq!(refusals(&mut db).await, logged + 1);
+}
+
+/// SEC-038, SEC-048, D-7661: when only the burst alert can't be raised, the refusal is stored and
+/// the business is still asked for a code, never told the change failed.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_failed_alert_still_asks_for_a_code(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (_, principal) = signed_in(&mut db).await;
+    let kind = SecurityEventKind::AuthzDenied;
+    alert_will_fail(&mut db, kind, at(0)).await;
+    let change = (SensitiveChange::SavedCard, ROUTE);
+    let asked = require_step_up(&mut db, &principal, change, at(2)).await;
+    assert_eq!(asked, Err(StepUpError::NeedsCode));
+    assert_eq!(kept(&mut db, kind).await, (50, 0));
 }
