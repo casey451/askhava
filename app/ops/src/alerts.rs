@@ -377,6 +377,9 @@ pub const VENDOR_QUIET: SignedDuration = SignedDuration::from_hours(2);
 pub const HEALTH_PUSH_AFTER: SignedDuration = SignedDuration::from_mins(10);
 /// OPS-029: two ledger alerts this far apart are two nightly checks, not one run's.
 const LEDGER_NIGHTS_APART: SignedDuration = SignedDuration::from_hours(12);
+/// OPS-029, SEC-007, D-7680: `portals`' alert of a sign-in method added with recovery codes (ops may
+/// not depend on portals); it pushes, so the owner can remove the method before it works.
+pub const OWNER_RECOVERY_ALERT: &str = "portals.owner_factor_added_by_recovery";
 /// OPS-029, SEC-047 (D-3881): the kinds that push as soon as they are open, besides any critical
 /// alert, a [`HEALTH_ALERT`] after [`HEALTH_PUSH_AFTER`] and a [`LEDGER_ALERT`] on its second night.
 pub const PUSH_AT_ONCE: &[&str] = &[
@@ -386,6 +389,7 @@ pub const PUSH_AT_ONCE: &[&str] = &[
     "intake.age_stop_job_open",
     "privacy.vault_read_spike",
     "privacy.vault_read_unregistered",
+    OWNER_RECOVERY_ALERT,
 ];
 /// OPS-032, OPS-005, LIC-039, OPS-052, INT-023: the open alerts the 9 a.m. and 3 p.m. push lists.
 pub const DAYTIME_KINDS: &[&str] = &[

@@ -380,6 +380,8 @@ pub(crate) struct OwnerSessionRow {
     pub(crate) factor_at: Timestamp,
     /// The sign-in time (the 12-hour clock starts here).
     pub(crate) created_at: Timestamp,
+    /// Whether a recovery code started it (D-7680).
+    pub(crate) recovery: bool,
 }
 
 /// Inserts the one owner with password hash `hash`; `None` when an owner exists (SEC-044).
@@ -424,44 +426,55 @@ pub(crate) async fn set_owner_password(
     .map(|_| ())
 }
 
-/// Registers a passkey (webauthn-rs's credential JSON); returns the factor ID.
+/// Registers a passkey (webauthn-rs's credential JSON), working from `usable_from`, or at once for
+/// `None` (D-7680); returns the factor ID.
 pub(crate) async fn insert_passkey(
     conn: &mut PgConnection,
     owner: Uuid,
     passkey: serde_json::Value,
-    now: Timestamp,
+    (now, usable_from): (Timestamp, Option<Timestamp>),
 ) -> Result<Uuid, sqlx::Error> {
     sqlx::query_scalar!(
-        "INSERT INTO portals.owner_factor (owner_id, kind, passkey, created_at) \
-         VALUES ($1, 'passkey', $2, $3) RETURNING id",
+        "INSERT INTO portals.owner_factor (owner_id, kind, passkey, created_at, usable_from) \
+         VALUES ($1, 'passkey', $2, $3, $4) RETURNING id",
         owner,
         passkey,
         now.to_sqlx(),
+        usable_from.map(|t| t.to_sqlx()) as _,
     )
     .fetch_one(conn)
     .await
 }
 
-/// How many second factors the owner has registered (SEC-007).
-pub(crate) async fn factor_count(conn: &mut PgConnection, owner: Uuid) -> Result<i64, sqlx::Error> {
+/// How many second factors the owner has registered that work at `now` (SEC-007, D-7680).
+pub(crate) async fn factor_count(
+    conn: &mut PgConnection,
+    owner: Uuid,
+    now: Timestamp,
+) -> Result<i64, sqlx::Error> {
     let count = sqlx::query_scalar!(
-        "SELECT count(*) FROM portals.owner_factor WHERE owner_id = $1",
-        owner
+        "SELECT count(*) FROM portals.owner_factor \
+         WHERE owner_id = $1 AND (usable_from IS NULL OR usable_from <= $2)",
+        owner,
+        now.to_sqlx()
     )
     .fetch_one(conn)
     .await?;
     Ok(count.unwrap_or(0))
 }
 
-/// The owner's passkeys as webauthn-rs JSON.
+/// The owner's passkeys that work at `now`, as webauthn-rs JSON.
 pub(crate) async fn passkeys(
     conn: &mut PgConnection,
     owner: Uuid,
+    now: Timestamp,
 ) -> Result<Vec<(Uuid, serde_json::Value)>, sqlx::Error> {
     let rows = sqlx::query!(
         "SELECT id, passkey AS \"passkey!\" FROM portals.owner_factor \
-         WHERE owner_id = $1 AND kind = 'passkey' ORDER BY created_at, id",
-        owner
+         WHERE owner_id = $1 AND kind = 'passkey' AND (usable_from IS NULL OR usable_from <= $2) \
+         ORDER BY created_at, id",
+        owner,
+        now.to_sqlx()
     )
     .fetch_all(conn)
     .await?;
@@ -473,11 +486,14 @@ pub(crate) async fn passkeys(
 pub(crate) async fn passkeys_locked(
     tx: &mut PgConnection,
     owner: Uuid,
+    now: Timestamp,
 ) -> Result<Vec<(Uuid, serde_json::Value)>, sqlx::Error> {
     let rows = sqlx::query!(
         "SELECT id, passkey AS \"passkey!\" FROM portals.owner_factor \
-         WHERE owner_id = $1 AND kind = 'passkey' ORDER BY created_at, id FOR UPDATE",
-        owner
+         WHERE owner_id = $1 AND kind = 'passkey' AND (usable_from IS NULL OR usable_from <= $2) \
+         ORDER BY created_at, id FOR UPDATE",
+        owner,
+        now.to_sqlx()
     )
     .fetch_all(tx)
     .await?;
@@ -536,19 +552,21 @@ pub(crate) async fn use_recovery_code(
 }
 
 /// Adds the owner row to the session whose token hashes to `digest`, last seen at `now` with its
-/// last fresh factor at `factor_at`; returns the session ID.
+/// last fresh factor at `factor_at`, marked when a recovery code started it (`recovery`, D-7680);
+/// returns the session ID.
 pub(crate) async fn insert_owner_session(
     conn: &mut PgConnection,
     digest: &[u8],
-    (now, factor_at): (Timestamp, Timestamp),
+    (now, factor_at, recovery): (Timestamp, Timestamp, bool),
 ) -> Result<Uuid, sqlx::Error> {
     sqlx::query_scalar!(
-        "INSERT INTO portals.owner_session (session_id, last_seen_at, factor_at) \
-         SELECT id, $2, $3 FROM portals.session WHERE token_sha256 = $1 AND realm = 'owner' \
+        "INSERT INTO portals.owner_session (session_id, last_seen_at, factor_at, recovery) \
+         SELECT id, $2, $3, $4 FROM portals.session WHERE token_sha256 = $1 AND realm = 'owner' \
          RETURNING session_id",
         digest,
         now.to_sqlx(),
         factor_at.to_sqlx(),
+        recovery,
     )
     .fetch_one(conn)
     .await
@@ -561,7 +579,7 @@ pub(crate) async fn owner_session(
     now: Timestamp,
 ) -> Result<Option<OwnerSessionRow>, sqlx::Error> {
     let row = sqlx::query!(
-        "SELECT s.id, s.actor_id, s.created_at, o.last_seen_at, o.factor_at \
+        "SELECT s.id, s.actor_id, s.created_at, o.last_seen_at, o.factor_at, o.recovery \
          FROM portals.session s \
          JOIN portals.owner_session o ON o.session_id = s.id \
          WHERE s.token_sha256 = $1 AND s.realm = 'owner' AND s.expires_at > $2",
@@ -576,6 +594,7 @@ pub(crate) async fn owner_session(
         last_seen_at: r.last_seen_at.to_jiff(),
         factor_at: r.factor_at.to_jiff(),
         created_at: r.created_at.to_jiff(),
+        recovery: r.recovery,
     }))
 }
 

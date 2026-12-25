@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, totp_secret AS \"secret!\" FROM portals.owner_factor WHERE owner_id = $1 AND kind = 'totp' ORDER BY created_at, id",
+  "query": "SELECT id, totp_secret AS \"secret!\" FROM portals.owner_factor WHERE owner_id = $1 AND kind = 'totp' AND (usable_from IS NULL OR usable_from <= $2) ORDER BY created_at, id",
   "describe": {
     "columns": [
       {
@@ -28,7 +28,8 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "Uuid",
+        "Timestamptz"
       ]
     },
     "nullable": [
@@ -36,5 +37,5 @@
       true
     ]
   },
-  "hash": "17fe8428446df856880124f4921ec6d9c9db747215336900a34db46f0a177b7a"
+  "hash": "e37fcf81d66b0d9c79976da08a06bcfee1889351993d1dbded8859599ee4ee6c"
 }

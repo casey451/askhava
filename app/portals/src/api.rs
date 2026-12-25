@@ -238,9 +238,9 @@ pub use crate::owner_complaint::{
 pub use crate::owner_digest_page::owner_digest_routes;
 pub use crate::owner_factors::{
     FactorNote, NewAuthenticator, OWNER_ADD_PASSKEY_OPTIONS_ROUTE, OWNER_ADD_PASSKEY_ROUTE,
-    OWNER_ADD_TOTP_ROUTE, OWNER_CONFIRM_TOTP_ROUTE, OWNER_FACTOR_ADDED, OWNER_FACTOR_REMOVED,
-    OWNER_REMOVE_FACTOR_ROUTE, OWNER_SECURITY_ROUTE, confirm_owner_totp, new_authenticator_page,
-    owner_security_page, remove_owner_factor, start_owner_totp,
+    OWNER_ADD_TOTP_ROUTE, OWNER_CONFIRM_TOTP_ROUTE, OWNER_FACTOR_ADDED, OWNER_FACTOR_RECOVERED,
+    OWNER_FACTOR_REMOVED, OWNER_REMOVE_FACTOR_ROUTE, OWNER_SECURITY_ROUTE, confirm_owner_totp,
+    new_authenticator_page, owner_security_page, remove_owner_factor, start_owner_totp,
 };
 pub use crate::owner_help::{
     OWNER_HELP_CLOSE_ROUTE, OWNER_HELP_REPLY_ROUTE, OWNER_HELP_ROUTE, OWNER_REPLY_MAX,
@@ -263,6 +263,9 @@ pub use crate::owner_portal::{
 };
 pub use crate::owner_portal::{
     BusinessTextingForm, OWNER_BUSINESS_TEXTING_ROUTE, owner_business_texting,
+};
+pub use crate::owner_recovery::{
+    NewMethod, RECOVERY_ADD_WAIT, RECOVERY_WINDOW, recover_with_method,
 };
 pub use crate::owner_release::{
     OWNER_RELEASE_ROUTE, ReleaseForm, ReleaseScreen, owner_release_page, owner_release_resend,

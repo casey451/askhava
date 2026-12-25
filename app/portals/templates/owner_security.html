@@ -9,17 +9,22 @@
 <p><a href="#{{ field }}">{{ line }}</a></p>
 </div>
 {% endif %}<h1>Sign-in methods</h1>
-<div id="security-status" role="status">{% if let Some(line) = self.done() %}<p>{{ line }} You now have {{ factors.len() }} sign-in method{% if factors.len() != 1 %}s{% endif %}. Every other device was signed out.</p>{% endif %}</div>
+<div id="security-status" role="status">{% if let Some(line) = self.done() %}<p>{{ line }}{% if factors.len() as i64 == self.working() %} You now have {{ factors.len() }} sign-in method{% if factors.len() != 1 %}s{% endif %}.{% endif %} Every other device was signed out.</p>{% endif %}</div>
 <p><a href="{{ crate::owner_portal::OWNER_HOME_ROUTE }}">Owner home</a></p>
 <p>You sign in with your password plus one of these. Keep at least two, so losing one device does not lock you out.</p>
 {% if self.too_few() %}<p id="too-few"><strong>You have only one sign-in method.</strong> If you lose it, you are locked out. Your paper recovery codes will not work until you add a second.</p>
-{% endif %}<p>To change anything here, you must have confirmed it's you in the last 5 minutes. If it's been longer, <a href="{{ crate::owner_step_up_page::OWNER_STEP_UP_ROUTE }}">confirm it's you</a> first.</p>
-<h2 id="methods">Your methods</h2>
+{% endif %}{% if recovery %}<div id="recovery">
+<p><strong>You signed in with a recovery code.</strong> You can add one new sign-in method within 30 minutes of signing in.</p>
+<p>It costs a second recovery code. For your safety, the new method starts to work 24 hours later.</p>
+<p>After that, sign in with it and add another one. Then remove the ones you lost.</p>
+</div>
+{% else %}<p>To change anything here, you must have confirmed it's you in the last 5 minutes. If it's been longer, <a href="{{ crate::owner_step_up_page::OWNER_STEP_UP_ROUTE }}">confirm it's you</a> first.</p>
+{% endif %}<h2 id="methods">Your methods</h2>
 {% if factors.is_empty() %}<p>None.</p>
 {% else %}<ul id="method-list">
 {% for f in factors %}<li><form method="post" action="{{ crate::owner_factors::OWNER_REMOVE_FACTOR_ROUTE }}" novalidate>
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="factor" value="{{ f.id }}">
-<p>{% if f.passkey %}Passkey{% else %}Authenticator app{% endif %}, added {{ f.added }}. <button type="submit">Remove the {% if f.passkey %}passkey{% else %}authenticator app{% endif %} added {{ f.added }}</button></p>
+<p>{% if f.passkey %}Passkey{% else %}Authenticator app{% endif %}, added {{ f.added }}.{% if let Some(from) = f.waits_until %} <strong>Does not work until {{ from }} Arizona time.</strong>{% endif %}{% if !recovery %} <button type="submit">Remove the {% if f.passkey %}passkey{% else %}authenticator app{% endif %} added {{ f.added }}</button>{% endif %}</p>
 </form></li>
 {% endfor %}</ul>
 {% endif %}<p id="codes-left">Paper recovery codes left: {{ codes_left }}. They work only while two sign-in methods are registered.</p>
@@ -28,7 +33,10 @@
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <input type="hidden" name="challenge" id="passkey-challenge" value="">
 <input type="hidden" name="passkey" id="passkey-answer" value="">
-<p id="passkey-hint">Recommended. A passkey works with your fingerprint, face or a security key.</p>
+{% if recovery %}<p><label for="recovery-code">A second recovery code</label></p>
+<p><input type="text" id="recovery-code" name="recovery_code" autocomplete="off" spellcheck="false" aria-describedby="recovery-code-hint"></p>
+<p id="recovery-code-hint">For a passkey, type the code first. For an app, the next page asks for it.</p>
+{% endif %}<p id="passkey-hint">Recommended. A passkey works with your fingerprint, face or a security key.</p>
 <p><button type="button" id="add-passkey" aria-describedby="passkey-hint" data-route="{{ crate::owner_factors::OWNER_ADD_PASSKEY_OPTIONS_ROUTE }}" data-step-up="{{ crate::owner_step_up_page::OWNER_STEP_UP_ROUTE }}">Add a passkey</button></p>
 <p id="passkey-status" role="status" data-failed="The passkey wasn't added. This browser may already have one, or the step was cancelled."></p>
 </form>

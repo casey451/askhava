@@ -147,3 +147,26 @@ test("SEC-043: with an old code the passkey button leads to the step-up page", a
   await page.getByRole("button", { name: "Add a passkey" }).click();
   await expect(page).toHaveURL(/\/owner\/step-up$/);
 });
+
+test("SEC-007: a paper-code session is offered one new method, in words a screen reader gets", async ({ page }) => {
+  await signInOwner(page);
+  psql(`UPDATE portals.owner_session SET recovery = true, factor_at = 'epoch';
+    UPDATE portals.session SET created_at = now() WHERE realm = 'owner'`);
+  try {
+    await page.goto(`${keyedUrl()}${PAGE}`);
+    await expect(page.locator("#recovery")).toContainText("You signed in with a recovery code.");
+    await expect(page.getByRole("button", { name: /^Remove/ })).toHaveCount(0);
+    await scan(page, "a paper-code session");
+    await page.getByRole("button", { name: "Add an authenticator app" }).click();
+    await expect(page.getByLabel("A second recovery code")).toBeVisible();
+    await scan(page, "a paper-code session's key");
+    const key = (await page.locator("#new-key").innerText()).replaceAll(" ", "");
+    await page.getByLabel("6-digit code").fill(totpCode(key, Math.floor(Date.now() / 30_000)));
+    await page.getByLabel("A second recovery code").fill("fake-code");
+    await page.getByRole("button", { name: "Confirm" }).click();
+    await expect(page.locator("#error-summary")).toContainText("That recovery code didn't work. Nothing was added.");
+    await scan(page, "a refused paper code");
+  } finally {
+    psql("UPDATE portals.owner_session SET recovery = false");
+  }
+});

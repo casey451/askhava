@@ -19,12 +19,13 @@ use axum::{Json, Router};
 use jiff::Timestamp;
 use laftly_core::api::{Clock, SystemClock, brand};
 use laftly_portals::api::{
-    ButtonForm, CookieJar, CsrfField, CsrfForm, FactorNote, OWNER_ADD_PASSKEY_OPTIONS_ROUTE,
-    OWNER_ADD_PASSKEY_ROUTE, OWNER_ADD_TOTP_ROUTE, OWNER_CONFIRM_TOTP_ROUTE,
-    OWNER_REMOVE_FACTOR_ROUTE, OWNER_SECURITY_ROUTE, OwnerAuth, OwnerAuthError, OwnerPrincipal,
-    WebSecurity, confirm_owner_totp, csrf_token, finish_passkey_registration,
-    new_authenticator_page, no_store, owner_security_page, passkey_registration_options,
-    refuse_cross_site, remove_owner_factor, start_owner_totp,
+    ButtonForm, CookieJar, CsrfField, CsrfForm, FactorNote, NewMethod,
+    OWNER_ADD_PASSKEY_OPTIONS_ROUTE, OWNER_ADD_PASSKEY_ROUTE, OWNER_ADD_TOTP_ROUTE,
+    OWNER_CONFIRM_TOTP_ROUTE, OWNER_REMOVE_FACTOR_ROUTE, OWNER_SECURITY_ROUTE, OwnerAuth,
+    OwnerAuthError, OwnerPrincipal, WebSecurity, confirm_owner_totp, csrf_token,
+    finish_passkey_registration, new_authenticator_page, no_store, owner_security_page,
+    passkey_registration_options, recover_with_method, refuse_cross_site, remove_owner_factor,
+    start_owner_totp,
 };
 use laftly_privacy::api::Vault;
 use serde::Deserialize;
@@ -33,7 +34,7 @@ use sqlx::types::Uuid;
 use sqlx::{PgPool, Postgres};
 
 use crate::owner_signin::{
-    Issued, OwnerSite, note_owner_site, owner_auth, require_owner, stale_factor,
+    Issued, OwnerSite, note_owner_site, owner_auth, require_owner, stale_factor, step_up_limited,
 };
 
 #[derive(Clone)]
@@ -60,6 +61,8 @@ struct PasskeyBody {
     challenge: String,
     #[serde(default)]
     passkey: String,
+    #[serde(default)]
+    recovery_code: String,
 }
 
 /// The first code of the authenticator whose key challenge `challenge` holds.
@@ -72,6 +75,8 @@ struct CodeBody {
     challenge: String,
     #[serde(default)]
     code: String,
+    #[serde(default)]
+    recovery_code: String,
 }
 
 /// The method to remove, by its row ID.
@@ -159,7 +164,7 @@ async fn asked(state: &Factors, jar: &CookieJar, site: &OwnerSite) -> Result<Ask
 async fn shown(mut a: Asked, note: Option<FactorNote>) -> Response {
     let refused = note.is_some_and(FactorNote::refused);
     let status = [StatusCode::OK, StatusCode::BAD_REQUEST][usize::from(refused)];
-    match owner_security_page(&mut a.db, &a.principal, (&a.csrf, note)).await {
+    match owner_security_page(&mut a.db, &a.principal, (&a.csrf, note), a.now).await {
         Ok(html) => (status, Html(html)).into_response(),
         Err(_) => failed("page"),
     }
@@ -174,8 +179,9 @@ async fn not_changed(
 ) -> Response {
     match error {
         OwnerAuthError::NeedsFreshFactor => {
+            let now = a.now;
             drop(a.db);
-            stale_factor(pool, jar).await
+            stale_factor(pool, jar, now).await
         }
         OwnerAuthError::Refused | OwnerAuthError::Passkey => shown(a, Some(refused)).await,
         OwnerAuthError::Vault => shown(a, Some(FactorNote::NoVault)).await,
@@ -233,6 +239,14 @@ async fn add_passkey(
     };
     // An unreadable ID names no challenge, so `portals` refuses it after the step-up check.
     let challenge = Uuid::try_parse(body.challenge.trim()).unwrap_or_default();
+    if a.principal.recovery_open(a.now) {
+        let proof = (
+            challenge,
+            NewMethod::Passkey(&body.passkey),
+            body.recovery_code.as_str(),
+        );
+        return recovered(&state, (&jar, &site), a, proof).await;
+    }
     let party = state.auth.as_ref();
     let answer = (party, challenge, body.passkey.as_str(), site.matched());
     match finish_passkey_registration(&mut a.db, &a.principal, answer, a.now).await {
@@ -255,7 +269,7 @@ async fn add_authenticator(
     };
     let party = (state.auth.as_ref(), site.matched());
     match start_owner_totp(&mut a.db, &a.principal, party, a.now).await {
-        Ok(new) => match new_authenticator_page(&a.csrf, &new) {
+        Ok(new) => match new_authenticator_page(&a.csrf, &new, a.principal.recovery_open(a.now)) {
             Ok(html) => Html(html).into_response(),
             Err(_) => failed("key page"),
         },
@@ -276,11 +290,53 @@ async fn confirm_authenticator(
         Err(refused) => return *refused,
     };
     let challenge = Uuid::try_parse(body.challenge.trim()).unwrap_or_default();
+    if a.principal.recovery_open(a.now) {
+        let proof = (
+            challenge,
+            NewMethod::Authenticator(&body.code),
+            body.recovery_code.as_str(),
+        );
+        return recovered(&state, (&jar, &site), a, proof).await;
+    }
     let party = state.auth.as_ref();
     let answer = (party, challenge, body.code.as_str(), site.matched());
     match confirm_owner_totp(&mut a.db, &a.principal, answer, a.now).await {
         Ok(()) => shown(a, Some(FactorNote::Added)).await,
         Err(error) => not_changed((&state.pool, &jar), a, (error, FactorNote::WrongCode)).await,
+    }
+}
+
+/// The method a recovery session adds with a second paper code (SEC-007, D-7680). Each try counts
+/// as a step-up try first, so codes cannot be guessed; past the limit the session ends.
+async fn recovered(
+    state: &Factors,
+    (jar, site): (&CookieJar, &OwnerSite),
+    a: Asked,
+    (challenge, method, code): (Uuid, NewMethod<'_>, &str),
+) -> Response {
+    let Asked {
+        principal,
+        now,
+        csrf,
+        db,
+    } = a;
+    drop(db);
+    if let Some(ended) = step_up_limited(&state.pool, (jar, &principal, site), now).await {
+        return ended;
+    }
+    let Ok(db) = state.pool.acquire().await else {
+        return failed("database");
+    };
+    let mut a = Asked {
+        principal,
+        now,
+        csrf,
+        db,
+    };
+    let proof = (state.auth.as_ref(), challenge, method, code, site.matched());
+    match recover_with_method(&mut a.db, &a.principal, proof, a.now).await {
+        Ok(note) => shown(a, Some(note)).await,
+        Err(error) => not_changed((&state.pool, jar), a, (error, FactorNote::Gone)).await,
     }
 }
 

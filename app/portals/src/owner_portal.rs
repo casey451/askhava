@@ -91,7 +91,10 @@ use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
 
 use crate::owner_auth::{OwnerAction, OwnerAuthError, OwnerPrincipal, require_owner_step_up};
-use crate::owner_factors::{OWNER_FACTOR_ADDED, OWNER_FACTOR_REMOVED, only_one_factor};
+use crate::owner_factors::{
+    OWNER_FACTOR_ADDED, OWNER_FACTOR_RECOVERED, OWNER_FACTOR_REMOVED, only_one_factor,
+};
+use crate::owner_recovery::method_waiting;
 use crate::owner_step_up_page::OWNER_STEP_UP_ROUTE;
 
 /// The owner home page (`GET`).
@@ -445,6 +448,7 @@ struct HomeView<'a> {
     reviews: Vec<ReviewRow>,
     keep_years: i16,
     one_factor: bool,
+    method_waiting: bool,
 }
 
 #[derive(Template)]
@@ -568,6 +572,9 @@ fn alert_name(kind: String) -> String {
             "The off-site copy of the audit log has a missing or changed entry".to_owned()
         }
         OWNER_FACTOR_ADDED => "A sign-in method was added to your account".to_owned(),
+        OWNER_FACTOR_RECOVERED => {
+            "A sign-in method was added to your account with recovery codes".to_owned()
+        }
         OWNER_FACTOR_REMOVED => "A sign-in method was removed from your account".to_owned(),
         _ => kind,
     }
@@ -684,7 +691,8 @@ pub async fn owner_home_page(
         rates: rates(conn, now).await?,
         reviews: review_rows(conn, review_days).await?,
         keep_years: CONSENT_KEEP_YEARS,
-        one_factor: only_one_factor(conn).await.map_err(store)?,
+        one_factor: only_one_factor(conn, now).await.map_err(store)?,
+        method_waiting: method_waiting(conn, now).await.map_err(store)?,
     }
     .render()
     .map_err(store)

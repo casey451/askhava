@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, passkey AS \"passkey!\" FROM portals.owner_factor WHERE owner_id = $1 AND kind = 'passkey' ORDER BY created_at, id FOR UPDATE",
+  "query": "SELECT id, passkey AS \"passkey!\" FROM portals.owner_factor WHERE owner_id = $1 AND kind = 'passkey' AND (usable_from IS NULL OR usable_from <= $2) ORDER BY created_at, id FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -28,7 +28,8 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "Uuid",
+        "Timestamptz"
       ]
     },
     "nullable": [
@@ -36,5 +37,5 @@
       true
     ]
   },
-  "hash": "f9f22bca6e7b7ffea2ef51c3f24d5a4bd656bfe8662588e3cbad6812e4868d4d"
+  "hash": "75f18fedeb70486f9fa9fe08b8b09b28856c972f3dbdbe5743f47f6ffdb0a4c0"
 }

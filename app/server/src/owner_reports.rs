@@ -359,7 +359,7 @@ async fn money_csv(
     match gate {
         Ok(()) => {}
         Err(OwnerAuthError::NeedsFreshFactor) => {
-            return stale_factor(&reports.pool, &jar).await;
+            return stale_factor(&reports.pool, &jar, now).await;
         }
         Err(_) => return failed("money csv authorization"),
     }

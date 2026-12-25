@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, kind = 'passkey' AS \"passkey!\", created_at FROM portals.owner_factor WHERE owner_id = $1 ORDER BY created_at, id",
+  "query": "SELECT id, passkey AS \"passkey!\" FROM portals.owner_factor WHERE owner_id = $1 AND kind = 'passkey' AND (usable_from IS NULL OR usable_from <= $2) ORDER BY created_at, id",
   "describe": {
     "columns": [
       {
@@ -17,31 +17,25 @@
       {
         "ordinal": 1,
         "name": "passkey!",
-        "type_info": "Bool",
-        "origin": "Expression"
-      },
-      {
-        "ordinal": 2,
-        "name": "created_at",
-        "type_info": "Timestamptz",
+        "type_info": "Jsonb",
         "origin": {
           "Table": {
             "table": "portals.owner_factor",
-            "name": "created_at"
+            "name": "passkey"
           }
         }
       }
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "Uuid",
+        "Timestamptz"
       ]
     },
     "nullable": [
       false,
-      null,
-      false
+      true
     ]
   },
-  "hash": "e8e582f38a366f8afa9075f21e3448d70b895530ada594963a16709c082faae9"
+  "hash": "fe6c2507aa35439f5284050dff6d5f3e1bbf167d086c98020062fc9620bc50bf"
 }

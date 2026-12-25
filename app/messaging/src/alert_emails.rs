@@ -21,8 +21,8 @@ use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::EmailAdapter;
 use laftly_core::api::{Clock, HandlerError, NewTask, Ran, Registry, TaskError, enqueue};
 use laftly_ops::api::{
-    DaytimePush, EMAIL_LIMIT_ALERT, HEALTH_ALERT, PushAlert, Severity, alerts_to_push,
-    daytime_push_due, raise_alert_once_a_day, record_daytime_push, record_push,
+    DaytimePush, EMAIL_LIMIT_ALERT, HEALTH_ALERT, OWNER_RECOVERY_ALERT, PushAlert, Severity,
+    alerts_to_push, daytime_push_due, raise_alert_once_a_day, record_daytime_push, record_push,
 };
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::json;
@@ -209,6 +209,14 @@ pub fn alert_lines(alert: &PushAlert, percent: Option<i64>) -> (String, Vec<Stri
     if alert.kind == HEALTH_ALERT {
         lines.push("The site hasn't answered its health check for 15 minutes.".to_owned());
         lines.push("Try pressing Restart in the host dashboard.".to_owned());
+    }
+    if alert.kind == OWNER_RECOVERY_ALERT {
+        lines.push("A sign-in method was added to your account with recovery codes.".to_owned());
+        lines.push("It starts to work 24 hours after it was added.".to_owned());
+        lines.push(
+            "If this wasn't you, open Sign-in methods in the owner portal and remove it."
+                .to_owned(),
+        );
     }
     lines.push("Open the owner portal to see it and mark it done.".to_owned());
     (format!("{brand} alert: {}", alert.kind), lines)

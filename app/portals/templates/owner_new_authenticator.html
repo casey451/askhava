@@ -10,7 +10,9 @@
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="challenge" value="{{ challenge }}">
 <p><label for="code">6-digit code</label></p>
 <p><input type="text" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" spellcheck="false"></p>
-<p><button type="submit" id="confirm-authenticator">Confirm</button></p>
+{% if recovery %}<p><label for="recovery-code">A second recovery code</label></p>
+<p><input type="text" id="recovery-code" name="recovery_code" autocomplete="off" spellcheck="false"></p>
+{% endif %}<p><button type="submit" id="confirm-authenticator">Confirm</button></p>
 </form>
 <p><a href="{{ crate::owner_factors::OWNER_SECURITY_ROUTE }}">Cancel</a></p>
 {% endblock %}

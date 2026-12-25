@@ -22,6 +22,7 @@ use crate::owner_auth::{
     CHALLENGE_LIFE, MIN_OWNER_FACTORS, OwnerAction, OwnerAuth, OwnerAuthError, OwnerPrincipal, db,
     owner_entry, record, refuse, require_owner_step_up,
 };
+use crate::owner_recovery::may_start_adding;
 use crate::owner_totp::{MadeTotp, make_totp, register_totp};
 use crate::security::SecurityEventKind;
 
@@ -41,6 +42,9 @@ pub const OWNER_REMOVE_FACTOR_ROUTE: &str = "/owner/security/remove";
 pub const OWNER_FACTOR_ADDED: &str = "portals.owner_factor_added";
 /// The High alert of a method removed; its audit action has the same name.
 pub const OWNER_FACTOR_REMOVED: &str = "portals.owner_factor_removed";
+/// The High alert of a method added after a recovery-code sign-in; its audit action has the same
+/// name (D-7680).
+pub const OWNER_FACTOR_RECOVERED: &str = laftly_ops::api::OWNER_RECOVERY_ALERT;
 const FACTOR_SUBJECT: &str = "portals.owner_factor";
 
 /// Which way the owner's sign-in methods changed.
@@ -50,6 +54,8 @@ pub(crate) enum FactorChange {
     Added,
     /// One was removed.
     Removed,
+    /// One was registered by a recovery session and waits a day (D-7680).
+    Recovered,
 }
 
 impl FactorChange {
@@ -57,6 +63,7 @@ impl FactorChange {
         match self {
             Self::Added => OWNER_FACTOR_ADDED,
             Self::Removed => OWNER_FACTOR_REMOVED,
+            Self::Recovered => OWNER_FACTOR_RECOVERED,
         }
     }
 }
@@ -68,6 +75,10 @@ pub enum FactorNote {
     Added,
     /// A method was removed.
     Removed,
+    /// A recovery session registered a method that starts to work in a day (D-7680).
+    Waiting,
+    /// The second paper code was wrong or already used (D-7680).
+    WrongRecoveryCode,
     /// The code did not match the new key, or the key was too old or already used.
     WrongCode,
     /// The browser's passkey answer was not usable.
@@ -84,7 +95,7 @@ impl FactorNote {
     /// Whether the press changed nothing, so the page is a refusal (A11Y-030).
     #[must_use]
     pub fn refused(self) -> bool {
-        !matches!(self, Self::Added | Self::Removed)
+        !matches!(self, Self::Added | Self::Removed | Self::Waiting)
     }
 
     /// The control the error summary links to, and its words.
@@ -92,6 +103,14 @@ impl FactorNote {
         match self {
             Self::Added => ("methods", "Added."),
             Self::Removed => ("methods", "Removed."),
+            Self::Waiting => (
+                "methods",
+                "Added. It does not work yet: the list below says when it starts.",
+            ),
+            Self::WrongRecoveryCode => (
+                "methods",
+                "That recovery code didn't work. Nothing was added. Use a code you haven't used yet.",
+            ),
             Self::WrongCode => (
                 "add-authenticator",
                 "That code didn't match, so that key no longer works. Delete it from your app and press \"Add an authenticator app\" to get a new one.",
@@ -128,6 +147,8 @@ struct FactorRow {
     id: Uuid,
     passkey: bool,
     added: String,
+    /// When it starts to work, while that is ahead (D-7680).
+    waits_until: Option<String>,
 }
 
 #[derive(Template)]
@@ -137,11 +158,17 @@ struct SecurityView<'a> {
     factors: Vec<FactorRow>,
     codes_left: i64,
     note: Option<FactorNote>,
+    recovery: bool,
 }
 
 impl SecurityView<'_> {
     fn too_few(&self) -> bool {
-        (self.factors.len() as i64) < MIN_OWNER_FACTORS
+        self.working() < MIN_OWNER_FACTORS
+    }
+
+    /// How many methods work now.
+    fn working(&self) -> i64 {
+        working(&self.factors)
     }
 
     /// The summary's target and words after a refusal.
@@ -161,6 +188,7 @@ struct KeyView<'a> {
     csrf: &'a str,
     challenge: Uuid,
     key: String,
+    recovery: bool,
 }
 
 /// Records one change of the owner's methods inside the caller's transaction: every other owner
@@ -196,7 +224,7 @@ pub async fn start_owner_totp(
     (auth, route): (&OwnerAuth, &str),
     now: Timestamp,
 ) -> Result<NewAuthenticator, OwnerAuthError> {
-    require_owner_step_up(conn, principal, (OwnerAction::Settings, route), now).await?;
+    may_start_adding(conn, principal, route, now).await?;
     let vault = auth.vault().ok_or(OwnerAuthError::Vault)?;
     db(m::sweep_challenges(conn, now).await)?;
     let (made, secret) = make_totp(conn, vault, principal.owner()).await?;
@@ -223,17 +251,29 @@ pub async fn confirm_owner_totp(
     require_owner_step_up(conn, principal, (OwnerAction::Settings, route), now).await?;
     let vault = auth.vault().ok_or(OwnerAuthError::Vault)?;
     let state = db(m::take_challenge(conn, challenge, "register", now).await)?;
-    let made = state.and_then(|s| serde_json::from_value::<MadeTotp>(s).ok());
-    let made = made.ok_or(OwnerAuthError::Refused)?;
+    let made = made_totp(state).ok_or(OwnerAuthError::Refused)?;
     let mut tx = db(conn.begin().await)?;
-    if !register_totp(&mut tx, principal.owner(), (vault, &made, code), now).await? {
+    if !register_totp(
+        &mut tx,
+        principal.owner(),
+        (vault, &made, code),
+        (now, None),
+    )
+    .await?
+    {
         return Err(OwnerAuthError::Refused);
     }
     factor_changed(&mut tx, principal, (FactorChange::Added, made.factor)).await?;
     db(tx.commit().await)
 }
 
-/// Removes method `factor`, never below [`MIN_OWNER_FACTORS`]: a lost one is replaced first. The
+/// The authenticator a challenge's `state` holds, or `None` for none or another kind's.
+pub(crate) fn made_totp(state: Option<serde_json::Value>) -> Option<MadeTotp> {
+    serde_json::from_value(state?).ok()
+}
+
+/// Removes method `factor`, never below [`MIN_OWNER_FACTORS`]: a lost one is replaced first. One
+/// that does not work yet counts for nothing, so it can always go (D-7680). The
 /// owner's row is locked over the count, so two removes at once cannot both pass it.
 ///
 /// # Errors
@@ -249,11 +289,11 @@ pub async fn remove_owner_factor(
     require_owner_step_up(conn, principal, (OwnerAction::Settings, route), now).await?;
     let mut tx = db(conn.begin().await)?;
     db(lock_owner(&mut tx, principal.owner()).await)?;
-    let factors = db(factor_rows(&mut tx, principal.owner()).await)?;
-    if !factors.iter().any(|f| f.id == factor) {
+    let factors = db(factor_rows(&mut tx, principal.owner(), now).await)?;
+    let Some(row) = factors.iter().find(|f| f.id == factor) else {
         return Ok(FactorNote::Gone);
-    }
-    if factors.len() as i64 <= MIN_OWNER_FACTORS {
+    };
+    if row.waits_until.is_none() && working(&factors) <= MIN_OWNER_FACTORS {
         db(tx.rollback().await)?;
         let why = (
             SecurityEventKind::AuthzDenied,
@@ -270,11 +310,14 @@ pub async fn remove_owner_factor(
 }
 
 /// Whether the owner has exactly one method, so the owner home warns him (SEC-007).
-pub(crate) async fn only_one_factor(conn: &mut PgConnection) -> Result<bool, OwnerAuthError> {
+pub(crate) async fn only_one_factor(
+    conn: &mut PgConnection,
+    now: Timestamp,
+) -> Result<bool, OwnerAuthError> {
     let Some((owner, _)) = db(m::owner_password(conn).await)? else {
         return Ok(false);
     };
-    Ok(db(m::factor_count(conn, owner).await)? == 1)
+    Ok(db(m::factor_count(conn, owner, now).await)? == 1)
 }
 
 /// The page for `principal`: every method by kind and date, never a secret or credential ID, how
@@ -287,17 +330,20 @@ pub async fn owner_security_page(
     conn: &mut PgConnection,
     principal: &OwnerPrincipal,
     (csrf, note): (&str, Option<FactorNote>),
+    now: Timestamp,
 ) -> Result<String, OwnerAuthError> {
     let view = SecurityView {
         csrf,
-        factors: db(factor_rows(conn, principal.owner()).await)?,
+        factors: db(factor_rows(conn, principal.owner(), now).await)?,
         codes_left: db(codes_left(conn, principal.owner()).await)?,
         note,
+        recovery: principal.recovery_open(now),
     };
     db(view.render())
 }
 
-/// The page that shows `new`'s key, once, and takes the first code from it.
+/// The page that shows `new`'s key, once, and takes the first code from it, with a second paper code
+/// too for a `recovery` session (D-7680).
 ///
 /// # Errors
 ///
@@ -305,6 +351,7 @@ pub async fn owner_security_page(
 pub fn new_authenticator_page(
     csrf: &str,
     new: &NewAuthenticator,
+    recovery: bool,
 ) -> Result<String, OwnerAuthError> {
     let plain = new.key.expose_secret().as_bytes();
     let groups: Vec<String> = plain
@@ -315,12 +362,13 @@ pub fn new_authenticator_page(
         csrf,
         challenge: new.challenge,
         key: groups.join(" "),
+        recovery,
     };
     db(view.render())
 }
 
 /// Locks the owner's row until the caller's transaction ends.
-async fn lock_owner(tx: &mut PgConnection, owner: Uuid) -> Result<(), sqlx::Error> {
+pub(crate) async fn lock_owner(tx: &mut PgConnection, owner: Uuid) -> Result<(), sqlx::Error> {
     sqlx::query_scalar!(
         "SELECT id FROM portals.owner WHERE id = $1 FOR UPDATE",
         owner
@@ -330,10 +378,21 @@ async fn lock_owner(tx: &mut PgConnection, owner: Uuid) -> Result<(), sqlx::Erro
     .map(|_| ())
 }
 
+/// How many of `factors` work now.
+fn working(factors: &[FactorRow]) -> i64 {
+    let ready = factors.iter().filter(|f| f.waits_until.is_none());
+    ready.count() as i64
+}
+
 /// The owner's methods, oldest first.
-async fn factor_rows(conn: &mut PgConnection, owner: Uuid) -> Result<Vec<FactorRow>, sqlx::Error> {
+async fn factor_rows(
+    conn: &mut PgConnection,
+    owner: Uuid,
+    now: Timestamp,
+) -> Result<Vec<FactorRow>, sqlx::Error> {
     let rows = sqlx::query!(
-        "SELECT id, kind = 'passkey' AS \"passkey!\", created_at FROM portals.owner_factor \
+        "SELECT id, kind = 'passkey' AS \"passkey!\", created_at, usable_from \
+         FROM portals.owner_factor \
          WHERE owner_id = $1 ORDER BY created_at, id",
         owner
     )
@@ -345,6 +404,11 @@ async fn factor_rows(conn: &mut PgConnection, owner: Uuid) -> Result<Vec<FactorR
         added: arizona_time(r.created_at.to_jiff())
             .strftime("%b %-d, %Y")
             .to_string(),
+        waits_until: r
+            .usable_from
+            .map(|t| t.to_jiff())
+            .filter(|t| *t > now)
+            .map(|t| arizona_time(t).strftime("%b %-d at %-I:%M %P").to_string()),
     });
     Ok(row.collect())
 }
