@@ -144,6 +144,21 @@ pub async fn start_signup_check(
     business: Uuid,
     now: Timestamp,
 ) -> Result<Option<String>, EmailCheckError> {
+    let opened = signup_check_to_mail(conn, secret, business, now).await?;
+    Ok(opened.map(|(_, code)| code))
+}
+
+/// BIZ-040 (L-3464): as [`start_signup_check`], with the mailbox the code was opened for. The
+/// mailbox is read once, so the caller emails the code to that mailbox and no other.
+///
+/// # Errors
+/// [`EmailCheckError::Database`], also for an unknown sign-up.
+pub async fn signup_check_to_mail(
+    conn: &mut PgConnection,
+    secret: &SecretString,
+    business: Uuid,
+    now: Timestamp,
+) -> Result<Option<(Uuid, String)>, EmailCheckError> {
     let mailbox = signup_mailbox(conn, business).await?;
     let o = Opening {
         business,
@@ -152,11 +167,12 @@ pub async fn start_signup_check(
         replaces: None,
         requested_by: None,
     };
-    open_check(conn, secret, o, now).await
+    let code = open_check(conn, secret, o, now).await?;
+    Ok(code.map(|code| (mailbox, code)))
 }
 
 /// BIZ-040 (T468, D-3743): the opaque mailbox ID of `business`'s sign-up email, the mailbox
-/// [`start_signup_check`] checks and [`confirm`] takes, so the caller can email the code to it.
+/// [`start_signup_check`] checks and [`confirm`] takes.
 ///
 /// # Errors
 /// [`EmailCheckError::Database`], also for an unknown sign-up.
@@ -169,6 +185,33 @@ pub async fn signup_mailbox(
         business
     );
     db(q.fetch_one(conn).await)
+}
+
+/// BIZ-040, SEC-019 (L-3446): when `code` verified `business`'s sign-up email, so the browser that
+/// typed it can be shown again what it led to. It only reads and takes no try; none for another
+/// code, or while the check is open or was never taken.
+///
+/// # Errors
+/// [`EmailCheckError::Database`].
+pub async fn signup_code_taken(
+    conn: &mut PgConnection,
+    secret: &SecretString,
+    business: Uuid,
+    code: &str,
+) -> Result<Option<Timestamp>, EmailCheckError> {
+    let q = sqlx::query!(
+        "SELECT c.id, c.sent_at, c.verified_at AS \"verified_at!\" FROM businesses.mailbox_check c JOIN businesses.signup s \
+         ON s.business_id = c.business_id AND s.mailbox_id = c.mailbox_id \
+         WHERE c.business_id = $1 AND c.member_id IS NULL AND NOT c.open \
+         AND c.verified_at IS NOT NULL",
+        business
+    );
+    let taken = db(q.fetch_optional(conn).await)?;
+    Ok(taken.and_then(|row| {
+        let want = code_of(secret, row.id, row.sent_at.to_jiff());
+        let right = bool::from(want.as_bytes().ct_eq(code.as_bytes()));
+        right.then(|| row.verified_at.to_jiff())
+    }))
 }
 
 /// BIZ-040: whether the sign-up email has an unverified check, which holds activation.
