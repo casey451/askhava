@@ -8,8 +8,8 @@
 //! SEC-030), `read_for_pick_code` by `picks` alone (the page pick's code, TD-PICK-46, D-1516),
 //! `read_released` by `picks` alone (the business portal's released view, TD-PICK-48, D-1739),
 //! `read_own_contact` and `read_for_owner` by `portals` (with a session proof, SEC-046),
-//! `read_conversation_for_pick_code` by `picks` and `read_own_conversation_email` by `portals`
-//! (T862's conversation-address reads, D-6452), and no
+//! `read_conversation_for_pick_code` by `picks`, `read_own_conversation_email` by `portals` and
+//! `read_conversation_for_send` by `messaging` (the conversation-address reads, D-6452, D-6778), and no
 //! business-realm file of `portals` (its path or a session type naming `business`) naming any of
 //! them. `quotes` names none: it reads card photos only (PRIV-004). The compile-fail proof that business code cannot build a session proof
 //! is T223's trybuild case; a homeowner session reading only its own record is the in-crate test
@@ -19,7 +19,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// Each read function and the crates that may name it besides `privacy` (D-093, D-491).
-const READERS: [(&str, &[&str]); 8] = [
+const READERS: [(&str, &[&str]); 9] = [
     ("read_contact", &["messaging", "calls"]),
     ("read_for_release", &["picks"]),
     ("read_for_pick_code", &["picks"]),
@@ -28,7 +28,15 @@ const READERS: [(&str, &[&str]); 8] = [
     ("read_for_owner", &["portals"]),
     ("read_conversation_for_pick_code", &["picks"]),
     ("read_own_conversation_email", &["portals"]),
+    ("read_conversation_for_send", &["messaging"]),
 ];
+
+/// The one file outside a reader's crates that may name it, a test of the key rotation that shows
+/// her address still opens under the new key (L-3274).
+const NAMED_IN: (&str, &str) = (
+    "app/server/tests/rotate_keys_command.rs",
+    "read_conversation_for_send",
+);
 
 /// `src` with comments (`//` and nested `/* */`) dropped and the bodies of string literals (plain,
 /// byte, C and raw `r#"…"#`) and character literals blanked, so a mention in prose or data never
@@ -153,7 +161,7 @@ fn check_file(krate: &str, rel: &str, src: &str) -> Vec<String> {
     let business = krate == "portals" && (rel.contains("business") || business_session(&code));
     READERS
         .iter()
-        .filter(|(word, _)| names(&code, word))
+        .filter(|(word, _)| names(&code, word) && (rel, *word) != NAMED_IN)
         .filter(|(_, allowed)| krate != "privacy" && (business || !allowed.contains(&krate)))
         .map(|(word, _)| format!("{rel}: `{word}` named outside its readers"))
         .collect()
@@ -363,4 +371,26 @@ fn conversation_reader_scan_ignores_hidden_mentions() {
         let s = "read_own_conversation_email";
         my_read_conversation_for_pick_code(); read_own_conversation_email_extra();"#;
     assert!(check_file("jobs", "app/jobs/src/other.rs", src).is_empty());
+}
+
+/// PRIV-004, SEC-046 (L-3274): only messaging, whose sends it exists for, may name the
+/// conversation-address send reader, and one named test file reads through it after a rotation.
+#[test]
+fn conversation_send_reader_is_restricted_to_messaging() {
+    let call = "read_conversation_for_send(db, vault, contact).await";
+    for (krate, rel, want) in [
+        ("messaging", "app/messaging/src/email/delivery.rs", 0),
+        ("portals", "app/portals/src/owner.rs", 1),
+        ("portals", "app/portals/src/business_routes.rs", 1),
+        ("picks", "app/picks/src/code.rs", 1),
+        ("server", "app/server/src/rotate_keys.rs", 1),
+        ("server", "app/server/tests/other.rs", 1),
+        ("server", "app/server/tests/rotate_keys_command.rs", 0),
+        ("privacy", "app/privacy/src/api.rs", 0),
+    ] {
+        assert_eq!(check_file(krate, rel, call).len(), want, "{rel}");
+    }
+    let other = "read_contact(db, v, a, id, &[])";
+    let rel = "app/server/tests/rotate_keys_command.rs";
+    assert_eq!(check_file("server", rel, other).len(), 1);
 }

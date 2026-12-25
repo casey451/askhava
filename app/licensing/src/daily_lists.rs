@@ -18,7 +18,7 @@
 //! from the caller's [`ActiveLicenses`] (`businesses`, wired by `server`). A good list ends the
 //! failure and queues the next run hour before any active checks. The ROC run checks every
 //! active ROC business (`check_once`, T654, D-4310), a page of `batch` at a time until
-//! `sweep_budget` is spent; the rest go on in a run at the next `retry_every` slot, whose payload
+//! `sweep_budget` is spent, counted from the run's start (L-1989); the rest go on in a run at the next `retry_every` slot, whose payload
 //! carries the cursor and its list day. An individual failure gets its own [`ACTIVE_CHECK_KIND`]
 //! task (L-1988). A continuation uses that day's stored ROC import
 //! without fetching it again. Every slot lies on one grid anchored at the run hour and
@@ -32,6 +32,7 @@
 
 use std::future::Future;
 use std::ops::RangeInclusive;
+use std::time::Instant;
 
 use jiff::civil::Date;
 use jiff::tz::{TimeZone, offset};
@@ -40,8 +41,9 @@ use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::LicenseSource;
 use laftly_core::api::{Claimed, HandlerError, NewTask, SettingsError, due_or_running, enqueue};
 use serde_json::{Value, json};
+use sqlx::pool::PoolConnection;
 use sqlx::types::Uuid;
-use sqlx::{Connection, PgConnection, PgPool};
+use sqlx::{Connection, PgConnection, PgPool, Postgres};
 
 use crate::handlers::{
     FailureLimits, ListFailureAlert, alert_list_failure, arizona_day, lookup_while_list_fails,
@@ -58,7 +60,8 @@ pub const DAILY_LISTS_KIND: &str = "licensing.daily_lists";
 pub const ACTIVE_CHECK_KIND: &str = "licensing.retry_active_check";
 /// The Arizona hour the daily run is due, 0 to 23 (default 6, before `businesses`' 7 a.m. re-apply).
 pub const LIST_HOUR_KEY: &str = "LAFTLY_LICENSE_LIST_HOUR";
-/// Minutes between runs while a list fails, 5 to 720 (default 60, LIC-039).
+/// Minutes between runs while a list fails, 5 to 720 and dividing 24 hours evenly, so one day's slots
+/// go on from the last's (default 60, LIC-039, L-1974).
 pub const LIST_RETRY_KEY: &str = "LAFTLY_LICENSE_LIST_RETRY_MINUTES";
 /// The most live lookups one failing run makes, 1 to 1,000 (default 50, LIC-039).
 pub const LOOKUP_BATCH_KEY: &str = "LAFTLY_LICENSE_LOOKUP_BATCH";
@@ -131,6 +134,15 @@ fn parse_in(
     n.ok_or(SettingsError::Invalid(key))
 }
 
+/// LIC-039, L-1974: a retry must divide the day, or its grid would break at Arizona midnight.
+fn retry_every(value: &str) -> Result<SignedDuration, SettingsError> {
+    let minutes = parse_in(LIST_RETRY_KEY, value, 5..=720)?;
+    match 24 * 60 % minutes {
+        0 => Ok(SignedDuration::from_mins(i64::from(minutes))),
+        _ => Err(SettingsError::Invalid(LIST_RETRY_KEY)),
+    }
+}
+
 impl DailyListSettings {
     /// The settings from `pairs` ([`LIST_HOUR_KEY`], [`LIST_RETRY_KEY`], [`LOOKUP_BATCH_KEY`]); an
     /// unset or empty key keeps its default.
@@ -151,10 +163,7 @@ impl DailyListSettings {
                     let hour = parse_in(LIST_HOUR_KEY, value, 0..=23)?;
                     settings.run_hour = i8::try_from(hour).unwrap_or_default();
                 }
-                LIST_RETRY_KEY => {
-                    let minutes = parse_in(LIST_RETRY_KEY, value, 5..=720)?;
-                    settings.retry_every = SignedDuration::from_mins(i64::from(minutes));
-                }
+                LIST_RETRY_KEY => settings.retry_every = retry_every(value)?,
                 LOOKUP_BATCH_KEY => settings.batch = parse_in(LOOKUP_BATCH_KEY, value, 1..=1000)?,
                 _ => {}
             }
@@ -497,26 +506,21 @@ async fn plan_sweep<A: ActiveLicenses + Sync>(
 }
 
 /// LIC-039, D-230, D-3416: the planned lookups at the throttle, stopped at `sweep_budget`; returns
-/// how many finished (none when stopped: the rest wait for tomorrow's sweep).
+/// how many finished (the rest wait for tomorrow's sweep).
 async fn look_up<S: LicenseSource + Sync>(
-    conn: &mut PgConnection,
+    pool: &PgPool,
     source: &S,
     batch: &[(Uuid, String)],
     (now, settings): (Timestamp, DailyListSettings),
 ) -> Result<usize, HandlerError> {
     let pairs: Vec<(Uuid, &str)> = batch.iter().map(|(id, n)| (*id, n.as_str())).collect();
-    let budget = std::time::Duration::try_from(settings.sweep_budget).unwrap_or_default();
-    let looked = lookup_while_list_fails(conn, source, &pairs, (now, settings.limits));
-    match tokio::time::timeout(budget, looked).await {
-        Ok(looked) => looked.map(|outcomes| outcomes.len()).map_err(|_| FAILED),
-        Err(_) => {
-            tracing::warn!(
-                planned = pairs.len(),
-                "daily license lookups stopped at the budget"
-            );
-            Ok(0)
-        }
+    let limits = (now, settings.limits, settings.sweep_budget);
+    let looked = lookup_while_list_fails(pool, source, &pairs, limits).await;
+    let (planned, finished) = (pairs.len(), looked.map_err(|_| FAILED)?.len());
+    if finished < planned {
+        tracing::warn!(planned, finished, "license lookups stopped at the budget");
     }
+    Ok(finished)
 }
 
 /// D-4310: splits a payload's cursor by its meaning. With a failure start it is the lookups' own.
@@ -564,33 +568,34 @@ async fn retry_check(
 }
 
 /// CARD-015, LIC-007, D-4310: the daily check of every active ROC business against the list just
-/// recorded, by ID from `after`, a page of `batch` at a time until `sweep_budget` is spent (at
-/// least one page a run); a business already checked against that list's date is skipped. Returns
+/// recorded, by ID from `after`, a page of `batch` at a time until `sweep_budget` is spent, the time
+/// since `began`, the run's start, so a slow fetch or import counts (L-1989; at least one check a
+/// run, and the rest wait for the next); a business already checked against that list's date is skipped. Returns
 /// the cursor the next run goes on from, or `None` when every business is checked. Each check
 /// carries the run's `now` (D-7021).
 async fn check_active<A: ActiveLicenses + Sync>(
     conn: &mut PgConnection,
     active: &A,
     mut after: Option<Uuid>,
-    (now, settings): (Timestamp, DailyListSettings),
+    (now, settings, began): (Timestamp, DailyListSettings, Instant),
 ) -> Result<Option<Uuid>, HandlerError> {
-    let began = std::time::Instant::now();
     let budget = std::time::Duration::try_from(settings.sweep_budget).unwrap_or_default();
     let full = usize::try_from(settings.batch).unwrap_or(usize::MAX);
     loop {
         let page = active.active_after(conn, after, settings.batch).await;
         let page = page.map_err(|_| FAILED)?;
-        for (id, number) in &page {
+        for (at, (id, number)) in page.iter().enumerate() {
             if check_one(conn, *id, number, now).await.is_err() {
                 retry_check(conn, *id, list_day(now, settings.run_hour), now).await?;
+            }
+            after = Some(*id);
+            let last = at + 1 == page.len() && page.len() < full;
+            if !last && began.elapsed() >= budget {
+                return Ok(after);
             }
         }
         if page.len() < full {
             return Ok(None);
-        }
-        after = page.last().map(|(id, _)| *id);
-        if began.elapsed() >= budget {
-            return Ok(after);
         }
     }
 }
@@ -634,19 +639,21 @@ where
     S: LicenseSource + Sync,
     A: ActiveLicenses + Sync,
 {
+    let began = Instant::now();
     let state = ListState::from_payload(&task.payload).ok_or(BAD_PAYLOAD)?;
     let mut conn = pool.acquire().await.map_err(|_| FAILED)?;
     let day = list_day(now, settings.run_hour);
     let (after, state) = check_cursor(state, day);
     let (recorded, after) = resume_or_fetch(&mut conn, parts.0, state.list, day, after).await?;
     if recorded.is_none() {
-        return run_failing(&mut conn, parts, state, (now, settings)).await;
+        return run_failing(pool, conn, parts, state, (now, settings)).await;
     }
     let fresh = ListState::fresh(state.list, Some(now));
     let mut next_run = next_slot(now, settings.run_hour, DAY).ok_or(FAILED)?;
     queue(&mut conn, &fresh, next_run).await?;
     if state.list == DailyList::Roc
-        && let Some(cursor) = check_active(&mut conn, parts.1, after, (now, settings)).await?
+        && let Some(cursor) =
+            check_active(&mut conn, parts.1, after, (now, settings, began)).await?
         && let Some(slot) = next_slot(now, settings.run_hour, settings.retry_every)
         && slot < next_run
     {
@@ -670,9 +677,10 @@ where
 /// LIC-039, D-942, D-3416: a failing list's run. One transaction queues the next slot (the failure
 /// start, this run and the cursor past this batch) and, when that slot is new, raises the alerts
 /// due since the last run (a seed's run, with no last run, counts from the failure start); then,
-/// only when the slot was new, the batch's lookups within the budget.
+/// only when the slot was new, the batch's lookups within the budget, with `conn` given back first.
 async fn run_failing<S, A>(
-    conn: &mut PgConnection,
+    pool: &PgPool,
+    mut conn: PoolConnection<Postgres>,
     (source, active): (&S, &A),
     state: ListState,
     (now, settings): (Timestamp, DailyListSettings),
@@ -681,10 +689,10 @@ where
     S: LicenseSource + Sync,
     A: ActiveLicenses + Sync,
 {
-    let since = recorded_failure_start(conn, state.list, settings.run_hour).await?;
+    let since = recorded_failure_start(&mut conn, state.list, settings.run_hour).await?;
     let since = since.or(state.failing_since).unwrap_or(now);
     let last_run = state.last_run.unwrap_or(since);
-    let (next, batch) = plan_sweep(conn, active, state, (now, settings)).await?;
+    let (next, batch) = plan_sweep(&mut conn, active, state, (now, settings)).await?;
     let next = ListState {
         failing_since: Some(since),
         last_run: Some(now),
@@ -699,8 +707,9 @@ where
     };
     let alerts = alerts.map_err(|_| FAILED)?;
     tx.commit().await.map_err(|_| FAILED)?;
+    drop(conn);
     let lookups = match fresh {
-        true => look_up(conn, source, &batch, (now, settings)).await?,
+        true => look_up(pool, source, &batch, (now, settings)).await?,
         false => 0,
     };
     Ok(ListRun {

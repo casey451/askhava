@@ -367,3 +367,74 @@ fn disguised_local_url_in_live_stops_startup() {
         assert_eq!(check_base_url(Environment::Live, key, url), Ok(()), "{url}");
     }
 }
+
+/// SEC-032 (L-2651): the license base URL is judged and kept without the spaces around it, so a
+/// local host behind one never starts a live app.
+#[test]
+fn l2651_the_license_url_is_trimmed_before_it_is_judged() {
+    let key = "LAFTLY_LICENSE_BASE_URL";
+    let set = |url| Settings::from_pairs(live_pairs(&[(key, url)]));
+    for url in ["https://localhost ", " https://127.0.0.1\n"] {
+        assert_eq!(
+            set(url).unwrap_err(),
+            SettingsError::StandInInLive(key),
+            "{url:?}"
+        );
+    }
+    let kept = set(" https://lists.example.com/v1 ").unwrap();
+    assert_eq!(
+        kept.license_base_url(),
+        Some("https://lists.example.com/v1")
+    );
+}
+
+/// SEC-016, D-1309 (L-2652): the public base URL is an origin, so one with user info is refused,
+/// by key only.
+#[test]
+fn l2652_a_public_url_with_user_info_stops_startup() {
+    let key = "LAFTLY_PUBLIC_BASE_URL";
+    for url in [
+        "https://fake:fake@www.example.com",
+        "https://fake@www.example.com/",
+        "https://@www.example.com",
+    ] {
+        let err = Settings::from_pairs(live_pairs(&[(key, url)])).unwrap_err();
+        assert_eq!(err, SettingsError::Invalid(key), "{url}");
+        assert!(!err.to_string().contains("fake"));
+    }
+    let plain = Settings::from_pairs(live_pairs(&[(key, "https://www.example.com/")])).unwrap();
+    assert_eq!(plain.public_base_url(), Some("https://www.example.com"));
+}
+
+/// OPS-039, D-4448 (L-2654): a scorecard line in percent is at most 100; 0, 100 and the lines in
+/// dollars, hours, minutes and counts stay free.
+#[test]
+fn l2654_a_scorecard_percent_over_100_stops_startup() {
+    let set = |key: &str, value| Settings::from_pairs(pairs(&[(key, value)], "dev"));
+    for stem in [
+        "QUOTED_24H",
+        "TWO_QUOTES_24H",
+        "PICKS_PER_QUOTED",
+        "PICKS_CONFIRMED",
+        "FREE_SHARE",
+        "INTAKE_CARD_STEP",
+        "SIGNUPS_ACTIVE_15MIN",
+        "REFUNDS",
+        "BANK_DISPUTES",
+        "PAYING_AGAIN_60D",
+    ] {
+        for line in ["GO", "STOP"] {
+            let key = format!("LAFTLY_SCORECARD_{stem}_{line}");
+            let err = set(&key, "101").unwrap_err().to_string();
+            assert!(err.contains(&key) && !err.contains("101"), "{err}");
+            assert!(set(&key, "100").is_ok() && set(&key, "0").is_ok(), "{key}");
+        }
+    }
+    for free in [
+        "AVERAGE_FEE_DOLLARS_GO",
+        "REQUESTS_PER_WEEK_GO",
+        "LADDER_50K",
+    ] {
+        assert!(set(&format!("LAFTLY_SCORECARD_{free}"), "101").is_ok());
+    }
+}

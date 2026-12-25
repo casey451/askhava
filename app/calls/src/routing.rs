@@ -35,7 +35,7 @@ use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
 use crate::lifecycle::{PhoneStanding, gate};
-use crate::models::CallsError;
+use crate::models::{CallsError, contact_error};
 
 /// PIN tries one call may make (CALL-025).
 pub const TRIES_PER_CALL: u8 = 3;
@@ -414,7 +414,7 @@ pub(crate) async fn answer_for(
             let homeowner = line.ok_or(CallsError::Database)?.homeowner;
             let words = read_for_readback(db, vault, homeowner)
                 .await
-                .map_err(|_| CallsError::Database)?;
+                .map_err(contact_error)?;
             Ok(Answer::ReadBack(id, words))
         }
         step => Ok(Answer::Step(step)),
@@ -479,6 +479,29 @@ async fn business_party(
         ),
         None => party,
     })
+}
+
+/// Line `line` when it is open on `number`: one row, however many lines the number carries
+/// (CALL-002, L-2401).
+pub(crate) async fn open_line_on(
+    db: &mut PgConnection,
+    number: &str,
+    line: Uuid,
+) -> Result<Option<RoutedLine>, CallsError> {
+    let row = sqlx::query!(
+        "SELECT id, homeowner_id, business_id FROM calls.number_pool \
+         WHERE id = $1 AND pool_number = $2 AND closed_at IS NULL",
+        line,
+        number
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(|_| CallsError::Database)?;
+    Ok(row.map(|r| RoutedLine {
+        line: r.id,
+        homeowner: r.homeowner_id,
+        business: r.business_id,
+    }))
 }
 
 /// The open lines on `number`, in assignment order, each with its stored PIN (`None` for a line

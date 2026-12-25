@@ -16,6 +16,7 @@ pub use crate::base::{
 pub use crate::card_detach::StripeCardDetach;
 pub use crate::config::{AdapterMode, DEFAULT_POOL_SIZE, MaskedPool, PoolNumber, TwilioConfig};
 pub use crate::email::{Email, EmailAdapter, ResendEmail};
+pub use crate::intent_list::ListedIntent;
 pub use crate::letters::{LettersAdapter, LobLetters, SentLetter};
 pub use crate::license_sources::{LicenseLists, LicenseRecords, LicenseSource};
 pub use crate::payments::{

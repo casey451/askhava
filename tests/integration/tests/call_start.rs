@@ -5,19 +5,25 @@
 //! create it when that write was lost, never move it, and read it back through `call_log`. Fake
 //! pool number, fake SIDs and random IDs only.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use jiff::civil::date;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{MaskedPool, TwilioConfig};
 use laftly_calls::api::{
-    AnsweredBy, Caller, Connected, FinishedCall, LoggedCall, assign_number, call_log, call_start,
-    call_start_confirmed, log_finished_call,
+    AnsweredBy, Attestation, Caller, Connected, FinishedCall, IncomingCall, LoggedCall, VoiceCall,
+    VoiceKeys, VoiceReply, assign_number, call_log, call_start, call_start_confirmed, dialed_line,
+    log_finished_call, voice_turn,
 };
 use laftly_core::api::Settings;
+use laftly_messaging::api::sender_add;
 use laftly_payments::api::{
     Contact, EmailCheck, RefundDecision, RefundReason, Unmet, UnreachableFacts, decide_unreachable,
 };
 use laftly_picks::api::call_record;
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -130,8 +136,15 @@ fn sid(n: u32) -> String {
     format!("CA{n:032}")
 }
 
+const NUMBER: &str = "+15005550100";
+
 /// A one-number fake pool, built from `ci` settings.
 fn pool() -> MaskedPool {
+    pool_of("1", NUMBER)
+}
+
+/// A fake pool of `size` `numbers`.
+fn pool_of(size: &str, numbers: &str) -> MaskedPool {
     let pairs: Vec<(String, String)> = [
         ("LAFTLY_APP_ENV", "ci"),
         ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
@@ -144,8 +157,8 @@ fn pool() -> MaskedPool {
             "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("LAFTLY_MASKED_POOL_SIZE", "1"),
-        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_MASKED_POOL_SIZE", size),
+        ("LAFTLY_MASKED_NUMBERS", numbers),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -249,4 +262,110 @@ async fn td_call_15_a_lost_webhook_start_is_created_by_the_callback(db: PgPool) 
     assert_eq!(starts, [Some(at), None]);
     assert_eq!(call_record(&log[1]).at, az(3, 13, 30, 0));
     assert_eq!(decide(&log), PAID);
+}
+
+fn vault() -> Vault {
+    let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
+    Vault::new(&key(0x71), &key(0x72), &url).expect("vault")
+}
+
+/// A fake homeowner whose phone is `phone`.
+async fn homeowner(db: &mut PgConnection, phone: &str) -> Uuid {
+    let new = NewContact {
+        phone: Some(SecretString::from(phone.to_owned())),
+        ..NewContact::default()
+    };
+    store_contact(db, &vault(), &new).await.expect("contact")
+}
+
+/// TD-CALL-15 (CALL-008, D-3527, L-2397): the line of a call whose start was lost is found by the
+/// phone that was dialed, also when that homeowner's phone is a business's too. A phone that is
+/// only a business's, one that is no phone, and two open lines of hers find none.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_call_15_a_homeowner_who_is_also_a_business_is_found(db: PgPool) {
+    const BOTH: &str = "+19285550181";
+    const SHOP: &str = "+19285550182";
+    let mut db = db.acquire().await.expect("connection");
+    let her = homeowner(&mut db, BOTH).await;
+    for phone in [BOTH, SHOP] {
+        let line = (Uuid::new_v4(), Uuid::new_v4());
+        sender_add(&mut db, &vault(), line, phone)
+            .await
+            .expect("a business's phone");
+    }
+    let give = || Connected {
+        job: Uuid::new_v4(),
+        homeowner: her,
+        business: Uuid::new_v4(),
+    };
+    let at = az(2, 9, 0, 0);
+    let line = assign_number(&mut db, &pool(), give(), at)
+        .await
+        .expect("line");
+    for (dialed, found) in [
+        (BOTH, Some(line.id())),
+        (SHOP, None),
+        ("+19285550183", None),
+        ("anonymous", None),
+    ] {
+        let to = SecretString::from(dialed.to_owned());
+        let got = dialed_line(&mut db, &vault(), NUMBER, &to).await;
+        assert_eq!(got.expect("read"), found, "{dialed}");
+    }
+    assign_number(&mut db, &pool(), give(), at)
+        .await
+        .expect("second line");
+    let to = SecretString::from(BOTH.to_owned());
+    let got = dialed_line(&mut db, &vault(), NUMBER, &to).await;
+    assert_eq!(got.expect("read"), None, "two lines of hers name neither");
+}
+
+/// TD-CALL-15 (CALL-002, SEC-017, L-2401): a started call is bridged again only on the pool number
+/// its line is on, and only while that line is open.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_call_15_a_replay_bridges_only_its_open_line_on_its_number(db: PgPool) {
+    const OTHER: &str = "+15005550101";
+    let mut db = db.acquire().await.expect("connection");
+    let pool = pool_of("2", &format!("{NUMBER},{OTHER}"));
+    let job = Connected {
+        job: Uuid::new_v4(),
+        homeowner: homeowner(&mut db, "+19285550184").await,
+        business: Uuid::new_v4(),
+    };
+    let at = az(3, 10, 0, 0);
+    let line = assign_number(&mut db, &pool, job, at).await.expect("line");
+    assert_eq!(line.number().as_str(), NUMBER);
+    call_start_confirmed(&mut db, line.id(), &sid(21), &sid(22), at)
+        .await
+        .expect("start");
+    let secret = SecretString::from("test-only-id-secret-not-a-real-key".to_owned());
+    let caller = SecretString::from("+19285550185".to_owned());
+    let keys = VoiceKeys {
+        id_secret: &secret,
+        version: 1,
+        pool: pool.numbers(),
+    };
+    let call = sid(21);
+    let on = |pool_number| VoiceCall {
+        call: IncomingCall {
+            pool_number,
+            caller: &caller,
+        },
+        call_sid: &call,
+        attestation: Attestation::A,
+        try_no: 0,
+        entered: None,
+    };
+    let own = voice_turn(&mut db, &vault(), &keys, &on(NUMBER), at).await;
+    assert!(matches!(own, Ok(VoiceReply::Dial(_))));
+    let other = voice_turn(&mut db, &vault(), &keys, &on(OTHER), at).await;
+    assert!(matches!(other, Ok(VoiceReply::HangUp)), "another number");
+    sqlx::query("UPDATE calls.number_pool SET closed_at = $1")
+        .bind(at.to_sqlx())
+        .execute(&mut *db)
+        .await
+        .expect("close");
+    let closed = voice_turn(&mut db, &vault(), &keys, &on(NUMBER), at).await;
+    assert!(matches!(closed, Ok(VoiceReply::HangUp)), "a closed line");
 }

@@ -9,7 +9,9 @@
 //! `(Reader::Picks, Purpose::ReleasedView)` grant (name, address, email; never the phone,
 //! PICK-023), audited per field with the person as actor and one more row with the pick as
 //! subject (PRIV-003). A contact whose released fields the PRIV-007 purge or "Delete my data"
-//! cleared opens nothing and writes no read row: the answer is `None`.
+//! cleared opens nothing and writes no read row: the answer is `None`. That check and the read are
+//! one transaction that share-locks her row, so a purge commits wholly before the check or wholly
+//! after the read (L-0880, D-7651).
 
 use laftly_ops::api::Actor;
 use sqlx::types::Uuid;
@@ -38,32 +40,37 @@ pub async fn read_released(
     (pick, contact): (Uuid, Uuid),
     fields: &[Field],
 ) -> Result<Option<ContactDetails>, VaultError> {
-    if db.is_in_transaction() {
-        return Err(VaultError::InTransaction);
-    }
     let access = (Reader::Picks, Purpose::ReleasedView);
+    vault::ensure_bare(db).await?;
     let Some(grant) = grant_for(access.0, access.1, fields) else {
         return vault::refuse(db, access, contact).await.map(Some);
     };
-    if cleared(db, contact).await? {
+    let gate = (grant, Actor::Business(proof.person()), Some(pick));
+    let mut tx = db.begin().await.map_err(vault::db_err)?;
+    if lock_cleared(&mut tx, contact).await? {
         return Ok(None);
     }
-    let gate = (grant, Actor::Business(proof.person()), Some(pick));
-    vault::read(db, vault, gate, contact, fields)
-        .await
-        .map(Some)
+    let details = vault::read_audited(&mut tx, vault, gate, contact, fields).await?;
+    tx.commit().await.map_err(vault::db_err)?;
+    Ok(Some(details))
 }
 
-/// Whether contact `id`'s name, email and address are all gone (PRIV-007, PRIV-011);
-/// [`VaultError::NotFound`] when there is no such contact.
-async fn cleared(db: &mut PgConnection, id: Uuid) -> Result<bool, VaultError> {
+/// Share-locks contact `id`'s row until the transaction ends and says whether her name, email and
+/// address are all gone (PRIV-007, PRIV-011); [`VaultError::NotFound`] when there is no such
+/// contact. A purge in progress is waited for, at most 2 seconds: the view's caller holds the pick
+/// on another connection, so PostgreSQL could not see a deadlock through it (D-6238, D-7651).
+async fn lock_cleared(tx: &mut PgConnection, id: Uuid) -> Result<bool, VaultError> {
+    sqlx::query!("SET LOCAL lock_timeout = '2s'")
+        .execute(&mut *tx)
+        .await
+        .map_err(vault::db_err)?;
     sqlx::query_scalar!(
         r#"SELECT (name IS NULL AND email IS NULL AND address IS NULL) AS "cleared!"
-           FROM privacy.contact WHERE id = $1"#,
+           FROM privacy.contact WHERE id = $1 FOR SHARE"#,
         id,
     )
-    .fetch_optional(db)
+    .fetch_optional(tx)
     .await
-    .map_err(|_| VaultError::Database)?
+    .map_err(vault::db_err)?
     .ok_or(VaultError::NotFound)
 }

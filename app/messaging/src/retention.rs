@@ -6,8 +6,8 @@
 //! ([`language_of`], set when the row is queued), the request among its subject IDs, the sent time,
 //! the attempts and, through its provider SID, Twilio's status; [`message_log`] reads one entry.
 //! A sent row keeps no body from the send on (SEC-037); [`cut_bodies`] cuts the body of any row
-//! still unsent 30 days after it was queued, which also ends it as `failed`, so no body outlives
-//! [`BODY_KEPT_FOR`]. No row is deleted: the entry keeps its template ID for the consent-log
+//! still unsent 30 days after it was queued, which also ends it: `failed`, or `unknown` when the
+//! carrier may have taken it (L-2260, D-2628). No row is deleted: the entry keeps its template ID for the consent-log
 //! period (CON-022). An inbound text is logged in `messaging.inbox` by its message ID and time
 //! only; its raw and scrubbed words are never stored in `messaging` (D-093, D-801). A texted
 //! opt-out keeps how it was detected and its inbox row in `messaging.optout_event`, which nothing
@@ -16,11 +16,13 @@
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use laftly_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue, sha256_hex};
+use laftly_ops::api::{NewAlert, Severity, raise_alert};
 use serde_json::json;
 use sqlx::types::Uuid;
-use sqlx::{PgConnection, PgPool};
+use sqlx::{Connection, PgConnection, PgPool};
 
 use crate::models::{CONSENT_TEMPLATES, OutboxError};
+use crate::outbox_sender::{OUTCOME_UNKNOWN_ALERT, STALE_AFTER};
 use crate::rules::HELP_TEMPLATE;
 use crate::service;
 use crate::status::DeliveryStatus;
@@ -143,25 +145,69 @@ pub async fn queued_consent_digest(
     Ok((language, sha256_hex(&body)))
 }
 
-/// Cuts the body of every text still unsent [`BODY_KEPT_FOR`] after it was queued, as of `now`,
-/// ending it as `failed`; the row and its template ID stay (TXT-020, CON-022). Returns how many
-/// rows it cut. Safe to run twice: a cut row has no body left. It does not go through
-/// `retries::give_up`, so a row it ends gets no portal listing, email or call-back (D-1855).
+/// Cuts the body of every text still unsent [`BODY_KEPT_FOR`] after it was queued, as of `now`; the
+/// row and its template ID stay (TXT-020, CON-022). A text that did not go, still queued or with a
+/// recorded refusal the sender has yet to settle, ends `failed`. One the carrier may have taken ends
+/// as [`cut_unknown`] says, and one handed over within [`STALE_AFTER`] is left to the sender, whose
+/// receipt still needs its row (L-2260, D-2628); the next day's cut takes it if it is still here, so
+/// that body may stay a day longer.
+/// Returns how many rows it cut. Safe to run twice: a cut row has no body left. It does not go
+/// through `retries::give_up`, so a row it ends gets no portal listing, email or call-back (D-1855).
 ///
 /// # Errors
 ///
-/// [`OutboxError::Database`].
+/// [`OutboxError::Database`]; nothing is then cut.
 pub async fn cut_bodies(db: &mut PgConnection, now: Timestamp) -> Result<u64, OutboxError> {
     let before = now - BODY_KEPT_FOR;
-    sqlx::query!(
-        "UPDATE messaging.outbox SET status = 'failed', body = NULL \
-         WHERE body IS NOT NULL AND status IN ('queued', 'sending') AND created_at <= $1",
+    let mut tx = db.begin().await.map_err(|_| OutboxError::Database)?;
+    let failed = sqlx::query!(
+        "UPDATE messaging.outbox o SET status = 'failed', body = NULL \
+         WHERE o.body IS NOT NULL AND o.created_at <= $1 AND (o.status = 'queued' \
+         OR (o.status = 'sending' AND EXISTS (SELECT 1 FROM messaging.send_cleanup p \
+         WHERE p.outbox_id = o.id AND p.attempt = o.attempts)))",
         before.to_sqlx() as _
     )
-    .execute(db)
+    .execute(&mut *tx)
     .await
-    .map(|done| done.rows_affected())
-    .map_err(|_| OutboxError::Database)
+    .map_err(|_| OutboxError::Database)?
+    .rows_affected();
+    let unknown = cut_unknown(&mut tx, before, now - STALE_AFTER).await?;
+    tx.commit().await.map_err(|_| OutboxError::Database)?;
+    Ok(failed + unknown)
+}
+
+/// TXT-011, D-2628: ends as `unknown`, body cut, each text queued by `before` and claimed before
+/// `stale` whose outcome nobody recorded, each with the sender's own alert: its true status, and
+/// someone is told. The row has no `provider_sid`, so the day-31 scan cannot delete Twilio's copy
+/// until the sent-log replay matches it (`replay_sent`; a gap of D-2628). Returns how many.
+async fn cut_unknown(
+    db: &mut PgConnection,
+    before: Timestamp,
+    stale: Timestamp,
+) -> Result<u64, OutboxError> {
+    let ids = sqlx::query_scalar!(
+        "UPDATE messaging.outbox o SET status = 'unknown', body = NULL \
+         WHERE o.body IS NOT NULL AND o.created_at <= $1 AND o.status = 'sending' \
+         AND (o.sending_since IS NULL OR o.sending_since < $2) \
+         AND NOT EXISTS (SELECT 1 FROM messaging.send_cleanup p \
+         WHERE p.outbox_id = o.id AND p.attempt = o.attempts) RETURNING o.id",
+        before.to_sqlx() as _,
+        stale.to_sqlx() as _
+    )
+    .fetch_all(&mut *db)
+    .await
+    .map_err(|_| OutboxError::Database)?;
+    for &id in &ids {
+        let alert = NewAlert {
+            kind: OUTCOME_UNKNOWN_ALERT,
+            severity: Severity::Normal,
+            subject: Some(("messaging.outbox", id)),
+        };
+        raise_alert(&mut *db, &alert)
+            .await
+            .map_err(|_| OutboxError::Database)?;
+    }
+    Ok(ids.len() as u64)
 }
 
 /// The message log entry of outbox row `id` (TXT-019).

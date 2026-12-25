@@ -10,7 +10,8 @@
 //! Intake timer did), closes the request once all its jobs are final, and texts the INT-019 line,
 //! held to 8 a.m. at night. Consent is the first text (D-419), so every request with a consent
 //! record gets both texts; the reminder goes once per job (the outbox key over template, contact
-//! and job).
+//! and job), a SAFE hold's once per hold of the request (its subject is the request and
+//! the hold, D-7649).
 //!
 //! T857 (CON-021, CON-007, CON-005, TXT-034, D-5848): [`queue_body`] is the one guarded sink of
 //! request texts (`conversation::queue_text` renders and calls it). It resolves the request from
@@ -267,13 +268,32 @@ pub async fn no_reply_step(
     }
     let job = current(db, wait.job).await.map_err(|_| IntakeError::Job)?;
     match wait.step {
-        NoReply::Remind if waiting(&job, wait.from) => tell_in_window(db, secret, wait, now).await,
+        NoReply::Remind if waiting(&job, wait.from) => remind(db, secret, wait, now).await,
         NoReply::Close => close(db, secret, wait, (&job, now)).await,
         NoReply::Tell if closed_by_wait(&job, wait.from) => {
             tell_in_window(db, secret, wait, now).await
         }
         NoReply::Remind | NoReply::Tell => Ok(None),
     }
+}
+
+/// The reminder under the homeowner's lock, the job read again there: a reply being handled goes
+/// first, so a SAFE leaves nothing to remind her of (INT-005, D-7649).
+async fn remind(
+    db: &mut PgConnection,
+    secret: &SecretString,
+    wait: &Wait,
+    now: Timestamp,
+) -> Result<Option<Queued>, IntakeError> {
+    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let open = models::lock_homeowner_request(&mut tx, wait.conversation).await?;
+    let job = current(&mut tx, wait.job).await;
+    if !open || !waiting(&job.map_err(|_| IntakeError::Job)?, wait.from) {
+        return Ok(None);
+    }
+    let sent = tell_in_window(&mut tx, secret, wait, now).await?;
+    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    Ok(sent)
 }
 
 /// The first instant step `wait` may act: the reminder at 24 hours (in the window), the close
@@ -299,11 +319,11 @@ async fn tell_in_window(
         queue_step(db, wait, open).await?;
         return Ok(None);
     }
-    let template = match wait.step {
+    let what = match wait.step {
         NoReply::Remind => reminder_template(db, wait.conversation, REMINDER_TEMPLATE).await?,
-        NoReply::Close | NoReply::Tell => CLOSED_TEMPLATE,
+        NoReply::Close | NoReply::Tell => (CLOSED_TEMPLATE, None),
     };
-    tell(db, secret, wait, template).await
+    tell(db, secret, wait, what).await
 }
 
 /// Still in Intake, waiting since `from`.
@@ -369,7 +389,7 @@ async fn tell(
     db: &mut PgConnection,
     secret: &SecretString,
     wait: &Wait,
-    template: &'static str,
+    (template, hold): (&'static str, Option<Uuid>),
 ) -> Result<Option<Queued>, IntakeError> {
     if !may_queue(db, wait.conversation, TextKind::Request).await? {
         return Ok(None);
@@ -387,9 +407,11 @@ async fn tell(
         .map_err(|_| IntakeError::Template)?
         .body;
     let to = (contact, template);
-    queue_body(db, secret, to, &[wait.job], &body)
-        .await
-        .map(Some)
+    let subject = match hold {
+        Some(hold) => vec![wait.conversation, hold],
+        None => vec![wait.job],
+    };
+    queue_body(db, secret, to, &subject, &body).await.map(Some)
 }
 
 /// TXT-039, D-6192 TR-15: whether the stored "Spanish conversations" switch is on now.

@@ -1,0 +1,44 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT pool_number, count(*) AS \"open!\", count(*) FILTER (WHERE homeowner_id = $2 OR business_id = $3) AS \"mine!\" FROM calls.number_pool WHERE closed_at IS NULL AND pool_number = ANY($1) GROUP BY pool_number",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "pool_number",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "calls.number_pool",
+            "name": "pool_number"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "open!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "mine!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "794b9fa8c5524e177d1ef890c6ea545e7f79788780744e4bbf222075c8a3b379"
+}

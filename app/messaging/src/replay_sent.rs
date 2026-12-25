@@ -12,6 +12,8 @@
 //! The sending numbers are configuration, not stored, so both take the caller's [`Lines`]
 //! (D-4005).
 
+use std::collections::HashSet;
+
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use laftly_ops::api::{Actor, AuditEntry, audit};
@@ -238,6 +240,7 @@ pub async fn replay_match(
     )
     .fetch_all(&mut *conn)
     .await)?;
+    let taken: HashSet<String> = taken.into_iter().collect();
     let from = numbers(lines);
     let open: Vec<&ListedText> = listed
         .iter()
