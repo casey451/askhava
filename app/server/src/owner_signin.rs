@@ -81,7 +81,7 @@ pub struct OwnerSite {
 
 impl OwnerSite {
     /// The matched route, for a security event.
-    pub(crate) fn route(&self) -> &str {
+    pub(crate) fn matched(&self) -> &str {
         &self.route
     }
 }

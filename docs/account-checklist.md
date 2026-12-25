@@ -89,6 +89,7 @@ Every item is done and ticked before any live key is entered:
 - [ ] Registrar lock on laftly.com.
 - [ ] A dedicated recovery email account used for nothing else.
 - [ ] Recovery codes and the key escrow on paper, apart from the password manager.
+- [ ] The owner's "Sign-in methods" page (`/owner/security`) shows two or more methods (D-7675).
 - [ ] Twilio sub-accounts with restricted keys, geo permissions, Verify Fraud Guard and a
   spend cap.
 - [ ] Stripe restricted keys.

@@ -55,6 +55,7 @@ names-refused server/src/homeowner_portal.rs upload_fields
 outbound-response adapters/src/base.rs post_form json twilio_answer vendor_error
 outbound-response adapters/src/sms.rs fetch_message_from error_answer read_answer
 stored portals/src/owner_auth.rs readable passkey_registration_options
+stored portals/src/owner_factors.rs confirm_owner_totp
 stored server/src/offdb_stream.rs verify_audit_chain
 stored messaging/src/help_requests.rs run_help_notice
 stored messaging/src/spanish_switch.rs latest

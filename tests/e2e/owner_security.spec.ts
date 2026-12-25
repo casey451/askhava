@@ -1,0 +1,116 @@
+/// <reference types="node" />
+// The owner's "Sign-in methods" page in a browser (SEC-005, SEC-007, SEC-043, A11Y-030; D-098,
+// D-7675; Hermes L-0437).
+//
+// The passkey half drives app/portals/static/passkey_add.ts with a software authenticator made
+// here (a fake P-256 key, "none" attestation), because a real one only answers on laftly.com: the
+// script's request, its decoding of the options, its answer's shape and the submit are the page's
+// own, and the server checks the answer in full. Then an authenticator app is added with the key
+// the page shows, and one method is removed. What the test adds is taken out afterwards, so the
+// other owner specs keep the owner that owner_session.ts made. The refusals are
+// tests/integration/tests/owner_factors.rs. Fake data only.
+import { createHash, generateKeyPairSync, randomBytes } from "node:crypto";
+import type { Page } from "@playwright/test";
+import { axeScan } from "../a11y/fixtures";
+import { test, expect } from "./fixtures";
+import { keyedUrl, psql } from "./keyed";
+import { ownerCode, signInOwner, totpCode } from "./owner_session";
+
+// Two TOTP steps of waiting at most, plus the pages (D-3878).
+test.setTimeout(150_000);
+
+const RP = "laftly.com";
+const PAGE = "/owner/security";
+
+/** A CBOR head of `major` type for `n` (under 65,536), then `body`. */
+function cbor(major: number, n: number, body: Buffer = Buffer.alloc(0)): Buffer {
+  const head = n < 24 ? [major + n] : n < 256 ? [major + 24, n] : [major + 25, n >> 8, n & 255];
+  return Buffer.concat([Buffer.from(head), body]);
+}
+
+const text = (s: string): Buffer => cbor(0x60, s.length, Buffer.from(s));
+const bytes = (b: Buffer): Buffer => cbor(0x40, b.length, b);
+
+/** The software authenticator's answer to `challenge` (base64url), every field base64url. */
+function answer(challenge: string): Record<"id" | "attestation" | "client", string> {
+  const { x, y } = generateKeyPairSync("ec", { namedCurve: "P-256" }).publicKey.export({ format: "jwk" });
+  const point = (part: string | undefined): Buffer => bytes(Buffer.from(part ?? "", "base64url"));
+  const key = Buffer.concat([Buffer.from([0xa5, 1, 2, 3, 0x26, 0x20, 1, 0x21]), point(x), Buffer.from([0x22]), point(y)]);
+  const id = randomBytes(16);
+  const data = Buffer.concat([createHash("sha256").update(RP).digest(), Buffer.from([0x45, 0, 0, 0, 0]), Buffer.alloc(16), Buffer.from([0, 16]), id, key]);
+  const object = cbor(0xa0, 3, Buffer.concat([text("fmt"), text("none"), text("attStmt"), cbor(0xa0, 0), text("authData"), bytes(data)]));
+  const client = JSON.stringify({ type: "webauthn.create", challenge, origin: `https://${RP}` });
+  return { id: id.toString("base64url"), attestation: object.toString("base64url"), client: Buffer.from(client).toString("base64url") };
+}
+
+/** Puts the software authenticator behind `navigator.credentials.create` on `page`. */
+async function softwarePasskey(page: Page): Promise<void> {
+  await page.exposeFunction("fakePasskey", answer);
+  await page.addInitScript(() => {
+    const url = (raw: ArrayBuffer): string => btoa(String.fromCharCode(...new Uint8Array(raw))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    const raw = (s: string): ArrayBuffer => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)).buffer;
+    const { fakePasskey } = window as unknown as { fakePasskey: (c: string) => Promise<Record<string, string>> };
+    navigator.credentials.create = async (options) => {
+      const made = await fakePasskey(url(options?.publicKey?.challenge as ArrayBuffer));
+      const response = { attestationObject: raw(made.attestation ?? ""), clientDataJSON: raw(made.client ?? "") };
+      const fields = { id: made.id, rawId: raw(made.id ?? ""), type: "public-key", response };
+      return Object.create(PublicKeyCredential.prototype, Object.fromEntries(Object.entries(fields).map(([k, value]) => [k, { value }]))) as PublicKeyCredential;
+    };
+  });
+}
+
+/** No axe-core violation at phone and desktop width, in the state named (A11Y-002). */
+async function scan(page: Page, state: string): Promise<void> {
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect((await axeScan(page)).violations, `${state} at ${String(width)}px`).toEqual([]);
+  }
+}
+
+test.afterEach(() => {
+  psql(`DELETE FROM portals.owner_factor WHERE id NOT IN
+    (SELECT id FROM portals.owner_factor ORDER BY created_at, id LIMIT 1);
+    UPDATE ops.alert SET resolved_at = now() WHERE kind LIKE 'portals.owner_factor_%' AND resolved_at IS NULL`);
+});
+
+test("TD-SEC-06: the owner adds a passkey and an authenticator app, then removes one", async ({ page }) => {
+  await softwarePasskey(page);
+  await signInOwner(page);
+  await page.getByLabel("Code", { exact: true }).fill(await ownerCode());
+  await page.getByRole("button", { name: "Check code" }).click();
+  await expect(page.locator("#step-up-done")).toHaveText(/That worked/);
+  await page.goto(`${keyedUrl()}/owner/home`);
+  await page.locator("#one-factor").getByRole("link", { name: "Add a second sign-in method" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign-in methods");
+  await expect(page.locator("#too-few")).toContainText("You have only one sign-in method.");
+  await page.getByRole("button", { name: "Add a passkey" }).click();
+  const status = page.locator("#security-status");
+  await expect(status).toContainText("Added. You now have 2 sign-in methods.");
+  await expect(page.getByRole("button", { name: /^Remove the passkey added/ })).toBeVisible();
+  await expect(page.locator("#too-few")).toHaveCount(0);
+  await scan(page, "two methods");
+
+  await page.getByRole("button", { name: /^Remove the authenticator app added/ }).click();
+  await expect(page).toHaveTitle(/^Error: /);
+  await expect(page.locator("#error-summary")).toBeFocused();
+  await expect(page.locator("#error-summary")).toContainText("You must keep at least two.");
+  await scan(page, "refused remove");
+
+  await page.getByRole("button", { name: "Add an authenticator app" }).click();
+  await scan(page, "new key");
+  const key = (await page.locator("#new-key").innerText()).replaceAll(" ", "");
+  await page.getByLabel("6-digit code").fill(totpCode(key, Math.floor(Date.now() / 30_000)));
+  await page.getByRole("button", { name: "Confirm" }).click();
+  await expect(status).toContainText("Added. You now have 3 sign-in methods.");
+  await page.getByRole("button", { name: /^Remove the passkey added/ }).click();
+  await expect(status).toContainText("Removed. You now have 2 sign-in methods.");
+  await expect(page.getByRole("button", { name: /^Remove the passkey added/ })).toHaveCount(0);
+});
+
+test("SEC-043: with an old code the passkey button leads to the step-up page", async ({ page }) => {
+  await signInOwner(page);
+  await page.goto(`${keyedUrl()}${PAGE}`);
+  psql("UPDATE portals.owner_session SET factor_at = now() - interval '6 minutes'");
+  await page.getByRole("button", { name: "Add a passkey" }).click();
+  await expect(page).toHaveURL(/\/owner\/step-up$/);
+});

@@ -228,7 +228,7 @@ async fn o01_recovery_sign_in_cannot_export(pool: PgPool) {
         let rest = page.split_once(start).expect("start").1;
         rest.split_once(end).expect("end").0.replace(' ', "")
     };
-    let secret = Secret::try_from_base32(&part("<p id=\"new-key\">", "</p>")).expect("base32");
+    let secret = Secret::try_from_base32(part("<p id=\"new-key\">", "</p>")).expect("base32");
     let challenge = part("name=\"challenge\" value=\"", "\"");
     let code = totp_code(secret.as_bytes(), now);
     let id = challenge.parse().expect("ID");

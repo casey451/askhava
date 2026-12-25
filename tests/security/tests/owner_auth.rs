@@ -338,7 +338,7 @@ async fn second_totp(db: &mut PgConnection, owner: &OwnerPrincipal, now: Timesta
         let rest = page.split_once(start).expect("start").1;
         rest.split_once(end).expect("end").0.replace(' ', "")
     };
-    let secret = Secret::try_from_base32(&part("<p id=\"new-key\">", "</p>")).expect("base32");
+    let secret = Secret::try_from_base32(part("<p id=\"new-key\">", "</p>")).expect("base32");
     let challenge = part("name=\"challenge\" value=\"", "\"");
     let code = totp_code(secret.as_bytes(), now);
     let answer = (&auth, challenge.parse().expect("ID"), code.as_str(), ROUTE);

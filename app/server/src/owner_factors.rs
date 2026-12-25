@@ -228,7 +228,7 @@ async fn add_passkey(
     // An unreadable ID names no challenge, so `portals` refuses it after the step-up check.
     let challenge = Uuid::try_parse(body.challenge.trim()).unwrap_or_default();
     let party = state.auth.as_ref();
-    let answer = (party, challenge, body.passkey.as_str(), site.route());
+    let answer = (party, challenge, body.passkey.as_str(), site.matched());
     match finish_passkey_registration(&mut a.db, &a.principal, answer, a.now).await {
         Ok(()) => shown(a, Some(FactorNote::Added)).await,
         Err(error) => not_changed(a, error, FactorNote::PasskeyFailed).await,
@@ -247,7 +247,7 @@ async fn add_authenticator(
         Ok(a) => a,
         Err(refused) => return *refused,
     };
-    let party = (state.auth.as_ref(), site.route());
+    let party = (state.auth.as_ref(), site.matched());
     match start_owner_totp(&mut a.db, &a.principal, party, a.now).await {
         Ok(new) => match new_authenticator_page(&a.csrf, &new) {
             Ok(html) => Html(html).into_response(),
@@ -271,7 +271,7 @@ async fn confirm_authenticator(
     };
     let challenge = Uuid::try_parse(body.challenge.trim()).unwrap_or_default();
     let party = state.auth.as_ref();
-    let answer = (party, challenge, body.code.as_str(), site.route());
+    let answer = (party, challenge, body.code.as_str(), site.matched());
     match confirm_owner_totp(&mut a.db, &a.principal, answer, a.now).await {
         Ok(()) => shown(a, Some(FactorNote::Added)).await,
         Err(error) => not_changed(a, error, FactorNote::WrongCode).await,
@@ -290,7 +290,7 @@ async fn remove(
         Err(refused) => return *refused,
     };
     let factor = Uuid::try_parse(body.factor.trim()).unwrap_or_default();
-    let which = (factor, site.route());
+    let which = (factor, site.matched());
     match remove_owner_factor(&mut a.db, &a.principal, which, a.now).await {
         Ok(note) => shown(a, Some(note)).await,
         Err(error) => not_changed(a, error, FactorNote::Gone).await,
