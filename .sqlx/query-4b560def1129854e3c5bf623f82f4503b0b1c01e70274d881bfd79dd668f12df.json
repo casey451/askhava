@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM calls.pin_try WHERE (caller_digest, pool_number, az_day) IN (SELECT caller_digest, pool_number, az_day FROM calls.pin_try WHERE az_day < ($1::timestamptz AT TIME ZONE 'America/Phoenix')::date - 7 LIMIT $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4b560def1129854e3c5bf623f82f4503b0b1c01e70274d881bfd79dd668f12df"
+}

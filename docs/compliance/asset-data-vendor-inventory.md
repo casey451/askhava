@@ -19,6 +19,7 @@
 | D11 Backups | Nightly encrypted export | Object storage | 30 days, object lock (OPS-013, PRIV-029) | Encrypted to an offline recipient key (PRIV-024) |
 | D12 Secrets | `VAULT_KEY`, `VAULT_INDEX_KEY`, `ID_SECRET`, photo-link key, export key, vendor keys | Host sealed variables; offline paper escrow | Until rotated | Inventory with owner, storage, escrow and rotation trigger in the runbook (PRIV-024, T117); never in the repo |
 | D13 Source and build state | Code, plan, runner state | GitHub | Indefinite | Public repo; fake data only (`BUILD_BRIEF.md:66`); gitleaks and PII scan |
+| D14 Short-lived technical records | PIN-try, LINK and AI-call counters, code challenges, web chat sessions | Database | 7 days; code challenges 30 days (PRIV-010, D-7658) | Digests, IDs, counts and times only |
 
 ## 2. Systems and environments
 

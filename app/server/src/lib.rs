@@ -77,6 +77,7 @@ pub mod release_sink;
 pub mod request_timeout;
 pub mod rotate_keys;
 mod router;
+pub mod short_lived_purge;
 mod startup_parts;
 pub mod static_files;
 pub mod text_consent;

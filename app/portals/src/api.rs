@@ -105,6 +105,7 @@ pub use crate::business_signup::{
     done_lines, fee_numbers, notice_line, notice_on, refusal_problem, save_checked_links,
     signup_channels, signup_page, submit_signup, submit_stored_signup,
 };
+pub use crate::challenge_purge::purge_challenges;
 pub use crate::checkin::{CHECK_IN_ROUTE, checkin_routes};
 pub use crate::code_challenge::ConfirmCodeProof;
 pub use crate::confirm_pay::CONFIRM_SEND_ROUTE;

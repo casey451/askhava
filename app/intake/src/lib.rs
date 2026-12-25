@@ -35,6 +35,7 @@ mod ai_turn;
 pub mod api;
 mod bank_answers;
 mod cards_out;
+mod chat_purge;
 mod check_in_replies;
 mod closing;
 mod consent_guard;
