@@ -283,14 +283,24 @@ pub(crate) const OPENS: &[&str] = &[
     "open", "opens", "opening", "budge", "raise", "lift", "up", "abre", "abren", "abria", "abrio", "abrir",
     "abrirla", "abrirse", "sube", "subir",
 ];
-/// A door that is shut for good.
+/// A door, or its spring, that is shut for good.
 #[rustfmt::skip]
 pub(crate) const JAMMED: &[&str] = &[
     "jammed", "stuck", "atorada", "atorado", "trabada", "trabado", "atascada", "atascado",
+    "broken", "broke", "rota", "roto", "rompio", "quebro", "quebrada", "quebrado", "descompuesta", "descompuso",
+];
+/// What a broken door does not do.
+pub(crate) const WORKS: &[&str] = &[
+    "work",
+    "working",
+    "works",
+    "funciona",
+    "funcionando",
+    "sirve",
 ];
 /// Bursting, harm only in someone's face.
 pub(crate) const BURSTS: &[&str] = &["exploded", "popped", "flew"];
-pub(crate) const FACE: &[&str] = &["face", "eye", "eyes", "head"];
+pub(crate) const FACE: &[&str] = &["face", "eye", "eyes"];
 
 /// Every list above, so a test can check that no street name was written into one (TD-INT-40).
 #[cfg(test)]
@@ -300,5 +310,5 @@ pub(crate) const ALL: &[&[&str]] = &[
     FINGERS, OWNERS, DETERMINERS, ADJECTIVES, THINGS, GOES_ON, LINKS, IS_DONE, HURT, CRUSHED, STRUCK, BROKEN,
     HELD, UNDER, BETWEEN, BEFORE_DOOR, DOOR_DOES, HARMS, HARMS_BODY, HIT_ME, MONEY, FALLS, FALL_WORDS, ON,
     HARMS_ES, HARMS_BODY_ES, FALLS_ES, HURT_MYSELF, CLITICS, DENIES, WORRIES, HEDGES, REACHED_OVER, CAUSED, ASKS, NOT_A_FALL, HELP,
-    SHE, LOCKED, INSIDE, CANT, OPENS, JAMMED, BURSTS, FACE,
+    SHE, LOCKED, INSIDE, CANT, OPENS, JAMMED, WORKS, BURSTS, FACE,
 ];

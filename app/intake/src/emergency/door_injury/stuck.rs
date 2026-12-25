@@ -4,7 +4,7 @@
 use super::reader::Said;
 use super::words::{
     BEFORE_DOOR, BODY, CANT, DETERMINERS, FINGERS, INSIDE, IS_DONE, JAMMED, LINKS, LOCKED, OPENS,
-    OWNERS, ROOMS, SHE, SUBJECTS_ARE, THINGS,
+    OWNERS, ROOMS, SHE, SUBJECTS_ARE, THINGS, WORKS,
 };
 use super::{Subject, subject};
 
@@ -58,27 +58,36 @@ fn in_garage(said: &Said, place: usize) -> bool {
 }
 
 /// Whether the message says the door won't open: "won't open", "can't open the door", "no abre", "the door
-/// is jammed". A door "stuck open" keeps no one in.
+/// is jammed", "the spring broke", "the door is not working". A door "stuck open" keeps no one in.
 pub(super) fn door_shut(said: &Said) -> bool {
     (0..said.0.len()).any(|i| {
         let opens = (i + 1..i + 6)
             .take_while(|&p| !stops(said.word(p)))
             .any(|p| said.is(p, OPENS));
-        let link = |w: &str| LINKS.contains(&w) || IS_DONE.contains(&w);
-        let jam = said
-            .door_name(i)
-            .filter(|&(_, door)| door)
-            .map(|(end, _)| said.skip(end, 4, link));
-        let jammed =
-            jam.is_some_and(|p| said.is(p, JAMMED) && !said.is(p + 1, &["open", "abierta"]));
-        (said.is(i, CANT) && opens) || jammed
+        (said.is(i, CANT) && opens) || door_fails(said, i)
     })
+}
+
+/// "The door is jammed", "the spring broke", "la puerta no funciona", with the door's name at `i`.
+fn door_fails(said: &Said, i: usize) -> bool {
+    let Some((end, true)) = said.door_name(i) else {
+        return false;
+    };
+    let small = |w: &str| LINKS.contains(&w) || IS_DONE.contains(&w) || CANT.contains(&w);
+    let at = said.skip(end, 5, small);
+    if (end..at).any(|p| said.is(p, CANT)) {
+        return said.is(at, WORKS);
+    }
+    said.is(at, JAMMED) && !said.is(at + 1, &["open", "abierta"])
 }
 
 /// "Can't get his arm out of the garage door", "no puedo sacar la mano de la puerta".
 pub(super) fn cannot_free(said: &Said, i: usize) -> bool {
     if !said.is(i, BODY) || said.is(i + 1, THINGS) {
         return false;
+    }
+    if stays_in(said, i) {
+        return true;
     }
     let near = (0..i).rev().take(7).take_while(|&p| said.word(p) != "|");
     let mut near = near.skip_while(|&p| !said.is(p, CANT) && !said.is(p, &["help", "ayuda"]));
@@ -93,6 +102,19 @@ pub(super) fn cannot_free(said: &Said, i: usize) -> bool {
     };
     let mine = spanish || (out > i && (said.owned(i) || said.is(i, FINGERS)));
     mine && (stops(said.word(out + 1)) || from_door(said, out + 1))
+}
+
+/// "My hand won't come out of the garage door", "mi mano no sale de la puerta".
+fn stays_in(said: &Said, i: usize) -> bool {
+    let small = |w: &str| LINKS.contains(&w) || CANT.contains(&w);
+    let at = said.skip(i + 1, 4, small);
+    let spanish = said.is(at, &["sale", "salen", "salir"]);
+    let comes = said.is(at, &["come", "get"]) && said.is(at + 1, &["out"]);
+    let out = at + 1 + usize::from(comes);
+    (i + 1..at).any(|p| said.is(p, CANT))
+        && (spanish || comes)
+        && (said.owned(i) || said.is(i, FINGERS))
+        && (stops(said.word(out)) || from_door(said, out))
 }
 
 /// "Of the garage door", "from under it", "del portón de la cochera".

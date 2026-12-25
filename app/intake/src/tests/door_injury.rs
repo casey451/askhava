@@ -181,6 +181,18 @@ const HURT: &[&str] = &[
     "the overhead door fell on my foot",
     "my hand is caught in the overhead door",
     "the spring on my garage door exploded in my face",
+    "my hand won't come out of the garage door",
+    "my finger won't come out of the garage door track",
+    "the garage door closed and my son's arm cant get out",
+    "mi mano no sale de la puerta de la cochera",
+    "my dog is stuck in the garage, the door is broken",
+    "the spring broke and my son is stuck in the garage",
+    "my wife is stuck in the garage, the door won't work",
+    "my dog is locked in the garage and the door is not working",
+    "the garage door opener doesn't work and my mom is stuck inside",
+    "mi hijo está encerrado en la cochera, la puerta está descompuesta",
+    "mi perro está atorado en la cochera, la puerta no funciona",
+    "the spring hit him in the head, garage door",
 ];
 
 /// Garage door repairs, and harm that is not a living being's or not the garage door's.
@@ -331,6 +343,13 @@ const REPAIRS: &[&str] = &[
     "the kitchen overhead light fell on my foot",
     "trapped in a contract with my garage door company",
     "I'm trapped in a contract with my garage door company",
+    "the arm won't come out of the garage door opener",
+    "my truck won't come out of the garage",
+    "I'm stuck in the garage, the door is broken",
+    "we're stuck in the garage, the door is not working",
+    "my car is stuck in the garage, the spring broke",
+    "my son is stuck in the garage fixing the light, not working on the door",
+    "a new garage door just popped into my head",
 ];
 
 /// TD-INT-01 (INT-002, D-7643): harm to a person or pet by a garage door is on the 911 list.
