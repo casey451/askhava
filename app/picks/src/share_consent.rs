@@ -10,19 +10,20 @@
 //! tick is not stored and no pick of it goes on;
 //! [`share_ticked`] tells the code step whether that browser ticked it for that quote, and
 //! [`bind_share`] logs the tick with the pick, in the transaction that stores (or keeps) the pick
-//! after her code passed. Each row is new; nothing is updated or deleted.
+//! after her code passed. Each row is new; nothing is updated or deleted. A tick this browser already
+//! gave for that quote stores no second row (L-3104, D-7665): the first one stands.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
-use sqlx::PgConnection;
 use sqlx::types::Uuid;
+use sqlx::{Connection, PgConnection};
 
 use crate::backup_choice::{Browser, shown_number};
 use crate::models::{self, PicksError};
 
 /// PICK-049, D-3032: logs the ticked share box `browser` sent with the final Pick of
-/// `business`'s quote on `job`; nothing for a quote never shown. It is bound to a pick only by
-/// [`bind_share`] after her code passed.
+/// `business`'s quote on `job`; nothing for a quote never shown or one this browser already ticked
+/// (L-3104). It is bound to a pick only by [`bind_share`] after her code passed.
 ///
 /// # Errors
 ///
@@ -36,18 +37,22 @@ pub async fn tick_share(
     let Some(quote) = shown_number(db, job, business).await? else {
         return Ok(());
     };
-    sqlx::query!(
-        "INSERT INTO picks.share_consent (job_id, for_quote, browser, set_at) \
-         VALUES ($1, $2, $3, $4)",
-        job,
-        quote,
-        browser.as_slice(),
-        at.to_sqlx() as _,
-    )
-    .execute(db)
-    .await
-    .map_err(|_| PicksError::Database)?;
-    Ok(())
+    let mut tx = db.begin().await.map_err(|_| PicksError::Database)?;
+    models::lock_final_pick(&mut tx, job, browser).await?;
+    if !ticked(&mut tx, (job, quote), browser).await? {
+        sqlx::query!(
+            "INSERT INTO picks.share_consent (job_id, for_quote, browser, set_at) \
+             VALUES ($1, $2, $3, $4)",
+            job,
+            quote,
+            browser.as_slice(),
+            at.to_sqlx() as _,
+        )
+        .execute(&mut *tx)
+        .await
+        .map_err(|_| PicksError::Database)?;
+    }
+    tx.commit().await.map_err(|_| PicksError::Database)
 }
 
 /// PICK-049, D-3032: whether `browser` ticked the share box with a final Pick of `business`'s quote
@@ -64,7 +69,16 @@ pub async fn share_ticked(
     let Some(quote) = shown_number(db, job, business).await? else {
         return Ok(false);
     };
-    let row = sqlx::query_scalar!(
+    ticked(db, (job, quote), browser).await
+}
+
+/// Whether `browser` has an unbound tick for shown quote `quote` on `job`.
+async fn ticked(
+    db: &mut PgConnection,
+    (job, quote): (Uuid, i32),
+    browser: &Browser,
+) -> Result<bool, PicksError> {
+    sqlx::query_scalar!(
         "SELECT EXISTS (SELECT 1 FROM picks.share_consent WHERE job_id = $1 AND for_quote = $2 \
          AND browser = $3 AND pick_id IS NULL) AS \"ticked!\"",
         job,
@@ -73,8 +87,7 @@ pub async fn share_ticked(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| PicksError::Database)?;
-    Ok(row)
+    .map_err(|_| PicksError::Database)
 }
 
 /// PICK-049, D-3032: inside the transaction that stores (or keeps) waiting pick `pick` after her code

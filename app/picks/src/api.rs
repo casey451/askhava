@@ -92,8 +92,8 @@ pub use crate::auto_confirm::{
     auto_confirm, auto_confirm_plan,
 };
 pub use crate::backup_choice::{
-    Backup, Browser, backup_changed, backup_choice, backup_target, backup_text, bind_backup,
-    choose_backup,
+    Backup, Browser, Wanted, ask_backup, backup_changed, backup_choice, backup_target, backup_text,
+    bind_backup, choose_backup, store_backup,
 };
 pub use crate::business_left::{end_for_leaving, lock_waiting_picks_on, waiting_picks_of};
 pub use crate::business_numbers::{PickNumbers, pick_numbers};

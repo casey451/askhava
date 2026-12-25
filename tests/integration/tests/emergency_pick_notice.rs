@@ -682,3 +682,56 @@ async fn d7599_a_suspended_tick_is_told_at_once_too(pool: PgPool) {
     run_due(&pool, &registry, &clock, sent).await;
     assert_eq!(pick_emails(&pool).await.len(), 1);
 }
+
+/// L-3149 (PICK-037, D-491): the worker lost the finished `picks.pick_made` task and runs it again
+/// after the job's emergency flag turned from `first` to its opposite: still one notice task.
+async fn one_notice_after_a_flip(pool: &PgPool, first: bool, old_key: bool) {
+    let clock = Arc::new(ManualClock::new(ts(PICKED)));
+    let registry = registry(Arc::clone(&clock) as Arc<dyn Clock>);
+    let pick = picked(pool, &registry, &clock, first).await;
+    if old_key {
+        let template = if first {
+            "pick_notice_emergency"
+        } else {
+            "pick_notice"
+        };
+        sqlx::query("UPDATE core.task SET dedupe_key = $1 WHERE kind = $2")
+            .bind(format!("{BUSINESS_NOTICE_KIND}.{template}.{pick}"))
+            .bind(BUSINESS_NOTICE_KIND)
+            .execute(pool)
+            .await
+            .expect("queued before the change");
+    }
+    for sql in [
+        "UPDATE jobs.job SET emergency = NOT emergency",
+        "UPDATE core.task SET done_at = NULL, lease_owner = NULL, lease_until = NULL \
+         WHERE kind = 'picks.pick_made'",
+    ] {
+        let done = sqlx::query(sql).execute(pool).await.expect("again");
+        assert_eq!(done.rows_affected(), 1, "{sql}");
+    }
+    notice_due(pool, "2099-01-01T00:00:00Z").await;
+    let again = run_one(pool, &registry, &clock, PICK_MADE_KIND).await;
+    assert!(matches!(again, Outcome::Done));
+    assert_eq!(open_tasks(pool, BUSINESS_NOTICE_KIND).await.len(), 1);
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l3149_a_rerun_after_the_job_became_an_emergency_queues_one_notice(pool: PgPool) {
+    one_notice_after_a_flip(&pool, false, false).await;
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l3149_a_rerun_after_the_flag_was_cleared_queues_one_notice(pool: PgPool) {
+    one_notice_after_a_flip(&pool, true, false).await;
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l3149_a_normal_notice_queued_before_the_change_is_not_repeated(pool: PgPool) {
+    one_notice_after_a_flip(&pool, false, true).await;
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l3149_an_emergency_notice_queued_before_the_change_is_not_repeated(pool: PgPool) {
+    one_notice_after_a_flip(&pool, true, true).await;
+}

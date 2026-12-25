@@ -413,7 +413,7 @@ async fn package_prompt_ignores_malformed_duplicate_choices(pool: PgPool) {
 
 /// PICK-013, PICK-053, L-0488 (D-7660): a Pick, on the card or the final one, reads the page's
 /// quotes once and answers from them, the package check included. The final Pick's third read is
-/// `picks::api::choose_backup`'s own, as it stores her backup.
+/// `picks::api::ask_backup`'s own, before it stores her backup.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn l0488_a_pick_reads_the_shown_quotes_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
