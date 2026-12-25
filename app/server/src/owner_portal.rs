@@ -55,11 +55,11 @@ use laftly_portals::api::{
     OWNER_HOME_ROUTE, OWNER_OPT_OUT_ROUTE, OWNER_PAUSE_ROUTE, OWNER_RELEASE_ROUTE,
     OWNER_SAFETY_CALL_ROUTE, OWNER_SETTINGS_ROUTE, OWNER_SPANISH_ROUTE, OWNER_STRIPE_ANSWER_ROUTE,
     OWNER_TEXTING_ROUTE, OptOutForm, OwnerPrincipal, OwnerToolError, ReleaseForm, ReleaseScreen,
-    SafetyCallForm, SettingsError, SettingsNotice, SpanishForm, StepUpScreen, StripeAnswerForm,
-    WebSecurity, apply_owner_change, csrf_token, no_store, owner_bridge_press,
-    owner_file_stripe_answer, owner_home_page, owner_record_opt_out, owner_release_page,
-    owner_release_resend, owner_safety_call, owner_settings_page_refused, owner_settings_page_with,
-    owner_signed_out, owner_spanish, owner_step_up_page, parse_change, refuse_cross_site,
+    SafetyCallForm, SettingsError, SettingsNotice, SpanishForm, StripeAnswerForm, WebSecurity,
+    apply_owner_change, csrf_token, no_store, owner_bridge_press, owner_file_stripe_answer,
+    owner_home_page, owner_record_opt_out, owner_release_page, owner_release_resend,
+    owner_safety_call, owner_settings_page_refused, owner_settings_page_with, owner_signed_out,
+    owner_spanish, parse_change, refuse_cross_site,
 };
 use laftly_portals::api::{
     BusinessTextingForm, OWNER_BUSINESS_TEXTING_ROUTE, owner_business_texting,
@@ -74,7 +74,7 @@ use sqlx::{PgConnection, PgPool};
 
 use crate::business_portal::see_other;
 use crate::inbound_text::Webhooks;
-use crate::owner_signin::{OwnerSite, note_owner_site, require_owner};
+use crate::owner_signin::{OwnerSite, note_owner_site, require_owner, stale_factor};
 
 /// Where the opt-out's vault comes from: `main`'s own, else the Twilio webhooks', else none (the
 /// opt-out then answers 500 and lists nothing).
@@ -404,15 +404,7 @@ async fn not_made(
     (page, kept): (Page, Option<&SettingsError>),
 ) -> Response {
     match error {
-        OwnerToolError::NeedsFreshFactor => {
-            let Some(csrf) = csrf_token(jar) else {
-                return failed("csrf token");
-            };
-            match owner_step_up_page(&csrf, StepUpScreen::Ask) {
-                Ok(html) => (StatusCode::UNAUTHORIZED, Html(html)).into_response(),
-                Err(_) => failed("step-up render"),
-            }
-        }
+        OwnerToolError::NeedsFreshFactor => stale_factor(&tools.pool, jar).await,
         OwnerToolError::Refused => match kept {
             Some(kept) => settings_refused(tools, jar, kept).await,
             None => page_answer(tools, jar, (page, None), StatusCode::BAD_REQUEST).await,

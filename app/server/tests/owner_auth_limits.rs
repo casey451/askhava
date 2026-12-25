@@ -43,6 +43,7 @@ const PASSWORD: &str = "fake t651 owner pass phrase";
 const SIGN_IN: &str = "/owner/sign-in";
 const STEP_UP: &str = "/owner/step-up";
 const PASSKEY: &str = "/owner/sign-in/passkey";
+const STEP_UP_PASSKEY: &str = "/owner/step-up/passkey";
 const ADD_OPTIONS: &str = "/owner/security/passkey/options";
 const ADD_PASSKEY: &str = "/owner/security/passkey";
 const CRED_ID: [u8; 16] = [0x51; 16];
@@ -336,7 +337,11 @@ fn assertion(options: &str, bad: bool) -> String {
 
 /// Registers the software passkey through `portals` on a session started two minutes ago.
 async fn register_passkey(w: &World) {
-    let at = Timestamp::now() - SignedDuration::from_mins(2);
+    register_passkey_at(w, Timestamp::now() - SignedDuration::from_mins(2)).await;
+}
+
+/// Registers the software passkey through `portals` on a session started at `at`.
+async fn register_passkey_at(w: &World, at: Timestamp) {
     let jar = portals_jar(&owner_at(w, at).await);
     let mut db = w.pool.acquire().await.expect("db");
     let owner = owner_principal(&mut db, &jar, at)
@@ -576,4 +581,58 @@ async fn td_sec_06_a_passkey_added_on_the_page_signs_in(pool: PgPool) {
         "the new passkey signs in: {}",
         signed.text
     );
+}
+
+/// TD-SEC-22 (SEC-043, D-098): a passkey steps the signed-in owner up. Its challenge is the
+/// owner's alone; a spoilt answer and a used one are refused; the good one makes the factor fresh.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_sec_22_a_passkey_steps_the_owner_up(pool: PgPool) {
+    clear_of_the_hour().await;
+    let w = world(&pool).await;
+    let ago = |mins: i64| Timestamp::now() - SignedDuration::from_mins(mins);
+    let jar = owner_at(&w, ago(9)).await;
+    let button = "id=\"passkey-button\"";
+    let none = send(&w, ("GET", STEP_UP), &jar, "", v4(40)).await;
+    assert!(!none.text.contains(button), "no passkey, no button");
+    assert_eq!(
+        send(&w, ("POST", STEP_UP_PASSKEY), &jar, "", v4(40))
+            .await
+            .status,
+        404
+    );
+    register_passkey_at(&w, ago(8)).await;
+    let jar = owner_at(&w, ago(7)).await;
+    let asked = send(&w, ("POST", ADD_OPTIONS), &jar, "", v4(40)).await;
+    assert_eq!(asked.status, 401, "stale before");
+    let start = send(
+        &w,
+        ("POST", "/owner/security/authenticator"),
+        &jar,
+        "",
+        v4(40),
+    )
+    .await;
+    assert_eq!(start.status, 401);
+    assert!(
+        start.text.contains(button),
+        "the refusal offers the passkey"
+    );
+    let anonymous = visitor(&w).await;
+    let refused = send(&w, ("POST", STEP_UP_PASSKEY), &anonymous, "", v4(40)).await;
+    assert_eq!(refused.status, 401, "the signed-in owner only");
+    for bad in [true, false] {
+        let issued = send(&w, ("POST", STEP_UP_PASSKEY), &jar, "", v4(40)).await;
+        assert_eq!(issued.status, 200, "{}", issued.text);
+        let issued: serde_json::Value = serde_json::from_str(&issued.text).expect("json");
+        let answer = assertion(issued["options"].as_str().expect("options"), bad);
+        let id = issued["challenge"].as_str().expect("id");
+        let fields = format!("&challenge={id}&passkey={}", form_escape(&answer));
+        let first = send(&w, ("POST", STEP_UP), &jar, &fields, v4(40)).await;
+        assert_eq!(first.status, if bad { 400 } else { 200 }, "{}", first.text);
+        assert_eq!(first.text.contains("href=\"#passkey-button\""), bad);
+        let again = send(&w, ("POST", STEP_UP), &jar, &fields, v4(40)).await;
+        assert_eq!(again.status, 400, "a challenge works once");
+    }
+    let fresh = send(&w, ("POST", ADD_OPTIONS), &jar, "", v4(40)).await;
+    assert_eq!(fresh.status, 200, "fresh after: {}", fresh.text);
 }

@@ -5,7 +5,8 @@
 //! [`OWNER_SIGNIN_ROUTE`] (the password plus a TOTP code, a recovery code, or a passkey answer),
 //! `POST` [`OWNER_PASSKEY_ROUTE`] (a passkey sign-in challenge for `static/passkey.ts`, which
 //! `static_files` serves at `/static/portals/passkey.js`), `GET` and `POST` [`OWNER_STEP_UP_ROUTE`]
-//! (a fresh TOTP code), `POST` [`OWNER_SIGN_OUT_ROUTE`] and `POST` [`OWNER_SIGN_OUT_ALL_ROUTE`]
+//! (a fresh TOTP code or passkey answer), `POST` [`OWNER_STEP_UP_PASSKEY_ROUTE`] (its challenge),
+//! `POST` [`OWNER_SIGN_OUT_ROUTE`] and `POST` [`OWNER_SIGN_OUT_ALL_ROUTE`]
 //! ("Sign out everywhere"). The passkey relying party is the brand file's domain, origin
 //! `https://<domain>` (D-3844), so `build_router` needs no new part. Every response is
 //! `no-store`; every `POST` passes `refuse_cross_site` and then the CSRF form check before any
@@ -41,14 +42,14 @@ use laftly_core::api::{Clock, SystemClock, brand};
 use laftly_intake::api::Admission;
 use laftly_portals::api::{
     ButtonForm, CookieJar, CsrfField, CsrfForm, OWNER_PASSKEY_ROUTE, OWNER_SIGN_OUT_ALL_ROUTE,
-    OWNER_SIGN_OUT_ROUTE, OWNER_SIGNIN_ROUTE, OWNER_STEP_UP_ROUTE, OwnerAuth, OwnerAuthError,
-    OwnerPrincipal, Refusal, SESSION_COOKIE, SecondFactor, SecurityEventKind, StepUpScreen,
-    WebSecurity, admit_owner_account, admit_owner_ip, admit_owner_passkey_challenge,
-    admit_owner_step_up, clear_session_cookie, csrf_token, current_session, ensure_pre_session,
-    no_store, owner_passkey_sign_in, owner_principal, owner_sign_in, owner_sign_out,
-    owner_signed_out, owner_signin_page, owner_step_up, owner_step_up_page, passkey_registered,
-    passkey_sign_in_options, record_refusal, refuse_cross_site, security_event_client,
-    sign_out_everywhere,
+    OWNER_SIGN_OUT_ROUTE, OWNER_SIGNIN_ROUTE, OWNER_STEP_UP_PASSKEY_ROUTE, OWNER_STEP_UP_ROUTE,
+    OwnerAuth, OwnerAuthError, OwnerPrincipal, Refusal, SESSION_COOKIE, SecondFactor,
+    SecurityEventKind, StepUpScreen, WebSecurity, admit_owner_account, admit_owner_ip,
+    admit_owner_passkey_challenge, admit_owner_step_up, clear_session_cookie, csrf_token,
+    current_session, ensure_pre_session, no_store, owner_passkey_sign_in, owner_principal,
+    owner_sign_in, owner_sign_out, owner_signed_out, owner_signin_page, owner_step_up,
+    owner_step_up_page, passkey_registered, passkey_sign_in_options, record_refusal,
+    refuse_cross_site, security_event_client, sign_out_everywhere,
 };
 use laftly_privacy::api::Vault;
 use sqlx::PgPool;
@@ -110,7 +111,7 @@ impl CsrfField for SignInForm {
     }
 }
 
-/// The step-up form: one TOTP code.
+/// The step-up form: one TOTP code, or the passkey answer to challenge `challenge`.
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct StepUpForm {
@@ -118,6 +119,10 @@ struct StepUpForm {
     csrf: String,
     #[serde(default)]
     code: String,
+    #[serde(default)]
+    challenge: String,
+    #[serde(default)]
+    passkey: String,
 }
 
 impl CsrfField for StepUpForm {
@@ -160,6 +165,7 @@ fn served(pool: PgPool, clock: Arc<dyn Clock>, auth: OwnerAuth) -> Router {
         .route(OWNER_SIGNIN_ROUTE, get(sign_in_page).post(sign_in))
         .route(OWNER_PASSKEY_ROUTE, post(passkey_options))
         .route(OWNER_STEP_UP_ROUTE, get(step_up_page).post(step_up))
+        .route(OWNER_STEP_UP_PASSKEY_ROUTE, post(step_up_passkey_options))
         .route(OWNER_SIGN_OUT_ROUTE, post(sign_out))
         .route(OWNER_SIGN_OUT_ALL_ROUTE, post(sign_out_all))
         .route_layer(from_fn(note_owner_site))
@@ -372,10 +378,30 @@ async fn passkey_options(
     CsrfForm(_): CsrfForm<ButtonForm>,
 ) -> Response {
     let now = owner.clock.now();
+    issue_challenge(&owner, site.client, now).await
+}
+
+/// `POST` [`OWNER_STEP_UP_PASSKEY_ROUTE`] (SEC-043, D-098): [`passkey_options`]' answer for the
+/// signed-in owner only, under the same limit.
+async fn step_up_passkey_options(
+    State(owner): State<Owner>,
+    Extension(site): Extension<OwnerSite>,
+    jar: CookieJar,
+    CsrfForm(_): CsrfForm<ButtonForm>,
+) -> Response {
+    let now = owner.clock.now();
+    if let Err(refused) = require_owner(&owner.pool, &jar, &site, now).await {
+        return *refused;
+    }
+    issue_challenge(&owner, site.client, now).await
+}
+
+/// One passkey challenge for `client`, or the refusal [`passkey_options`] names.
+async fn issue_challenge(owner: &Owner, client: IpAddr, now: Timestamp) -> Response {
     if !owner.auth.passkey_available() {
         return passkey_unavailable();
     }
-    if !passed(admit_owner_passkey_challenge(&owner.pool, site.client, now).await) {
+    if !passed(admit_owner_passkey_challenge(&owner.pool, client, now).await) {
         return StatusCode::TOO_MANY_REQUESTS.into_response();
     }
     let Ok(mut db) = owner.pool.acquire().await else {
@@ -399,15 +425,33 @@ async fn passkey_options(
     }
 }
 
-/// The step-up page on `screen` for the signed-in owner's `jar`, answering `status`.
-fn step_up_answer(jar: &CookieJar, screen: StepUpScreen, status: StatusCode) -> Response {
+/// The step-up page on `screen` for the signed-in owner's `jar`, answering `status`, its passkey
+/// button only when one is registered.
+async fn step_up_answer(
+    pool: &PgPool,
+    jar: &CookieJar,
+    (screen, status): (StepUpScreen, StatusCode),
+) -> Response {
     let Some(csrf) = csrf_token(jar) else {
         return failed("csrf token");
     };
-    match owner_step_up_page(&csrf, screen) {
+    let Ok(mut db) = pool.acquire().await else {
+        return failed("database");
+    };
+    let Ok(passkey) = passkey_registered(&mut db).await else {
+        return failed("passkey read");
+    };
+    match owner_step_up_page(&csrf, (screen, passkey)) {
         Ok(page) => (status, Html(page)).into_response(),
         Err(_) => failed("step-up render"),
     }
+}
+
+/// SEC-043: what an owner page answers to a change with no second factor from the last 5 minutes:
+/// the step-up form as a 401. It takes its own connection, so the caller gives its own back first
+/// (Hermes L-0155).
+pub(crate) async fn stale_factor(pool: &PgPool, jar: &CookieJar) -> Response {
+    step_up_answer(pool, jar, (StepUpScreen::Ask, StatusCode::UNAUTHORIZED)).await
 }
 
 /// `GET` [`OWNER_STEP_UP_ROUTE`]: the step-up form, for the owner only (SEC-043).
@@ -420,13 +464,13 @@ async fn step_up_page(
     if let Err(refused) = require_owner(&owner.pool, &jar, &site, now).await {
         return *refused;
     }
-    step_up_answer(&jar, StepUpScreen::Ask, StatusCode::OK)
+    step_up_answer(&owner.pool, &jar, (StepUpScreen::Ask, StatusCode::OK)).await
 }
 
 /// `POST` [`OWNER_STEP_UP_ROUTE`] (SEC-020, SEC-043, SEC-048): `admit_owner_step_up` first (5
 /// tries per session, 10 per address an hour, D-4294); a refused try checks no code, ends the
-/// session on the server and is [`owner_signed_out`] with the cookie cleared. A right TOTP code
-/// restarts the 5-minute window; a wrong, old or reused one is `portals`' `auth_failed` event and
+/// session on the server and is [`owner_signed_out`] with the cookie cleared. A right TOTP code or
+/// passkey answer restarts the 5-minute window; a wrong, old or reused one is `portals`' `auth_failed` event and
 /// the form again, a 400 with no sign-in link (D-3878). The admission runs before this request
 /// takes its own connection, so a pool of one never waits on itself (D-6248).
 async fn step_up(
@@ -451,14 +495,31 @@ async fn step_up(
             Err(_) => failed("owner step-up limit"),
         };
     }
-    let factor = SecondFactor::Totp(form.code.trim());
+    let factor = step_up_factor(&form);
+    let refused = match factor {
+        SecondFactor::Passkey { .. } => StepUpScreen::PasskeyFailed,
+        _ => StepUpScreen::Failed,
+    };
     let step = (owner.auth.as_ref(), factor, site.route.as_str());
-    match owner_step_up(&mut db, &mut principal, step, now).await {
-        Ok(()) => step_up_answer(&jar, StepUpScreen::Done, StatusCode::OK),
-        Err(OwnerAuthError::Refused) => {
-            step_up_answer(&jar, StepUpScreen::Failed, StatusCode::BAD_REQUEST)
-        }
-        Err(_) => failed("owner step-up"),
+    let checked = owner_step_up(&mut db, &mut principal, step, now).await;
+    drop(db);
+    let shown = match checked {
+        Ok(()) => (StepUpScreen::Done, StatusCode::OK),
+        Err(OwnerAuthError::Refused) => (refused, StatusCode::BAD_REQUEST),
+        Err(_) => return failed("owner step-up"),
+    };
+    step_up_answer(&owner.pool, &jar, shown).await
+}
+
+/// The factor the step-up form carries: a passkey answer when it has one, else a TOTP code; never
+/// a recovery code (D-1917). An unreadable challenge ID names no challenge, so it is refused.
+fn step_up_factor(form: &StepUpForm) -> SecondFactor<'_> {
+    if form.passkey.is_empty() {
+        return SecondFactor::Totp(form.code.trim());
+    }
+    SecondFactor::Passkey {
+        challenge: Uuid::try_parse(form.challenge.trim()).unwrap_or_default(),
+        credential: &form.passkey,
     }
 }
 

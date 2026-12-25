@@ -9,7 +9,7 @@
 // the page shows, and one method is removed. What the test adds is taken out afterwards, so the
 // other owner specs keep the owner that owner_session.ts made. The refusals are
 // tests/integration/tests/owner_factors.rs. Fake data only.
-import { createHash, generateKeyPairSync, randomBytes } from "node:crypto";
+import { createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { axeScan } from "../a11y/fixtures";
 import { test, expect } from "./fixtures";
@@ -31,30 +31,56 @@ function cbor(major: number, n: number, body: Buffer = Buffer.alloc(0)): Buffer 
 const text = (s: string): Buffer => cbor(0x60, s.length, Buffer.from(s));
 const bytes = (b: Buffer): Buffer => cbor(0x40, b.length, b);
 
-/** The software authenticator's answer to `challenge` (base64url), every field base64url. */
-function answer(challenge: string): Record<"id" | "attestation" | "client", string> {
-  const { x, y } = generateKeyPairSync("ec", { namedCurve: "P-256" }).publicKey.export({ format: "jwk" });
-  const point = (part: string | undefined): Buffer => bytes(Buffer.from(part ?? "", "base64url"));
-  const key = Buffer.concat([Buffer.from([0xa5, 1, 2, 3, 0x26, 0x20, 1, 0x21]), point(x), Buffer.from([0x22]), point(y)]);
-  const id = randomBytes(16);
-  const data = Buffer.concat([createHash("sha256").update(RP).digest(), Buffer.from([0x45, 0, 0, 0, 0]), Buffer.alloc(16), Buffer.from([0, 16]), id, key]);
-  const object = cbor(0xa0, 3, Buffer.concat([text("fmt"), text("none"), text("attStmt"), cbor(0xa0, 0), text("authData"), bytes(data)]));
-  const client = JSON.stringify({ type: "webauthn.create", challenge, origin: `https://${RP}` });
-  return { id: id.toString("base64url"), attestation: object.toString("base64url"), client: Buffer.from(client).toString("base64url") };
+/** The software authenticator's one key and its credential ID. */
+const KEYS = generateKeyPairSync("ec", { namedCurve: "P-256" });
+const CREDENTIAL = randomBytes(16);
+const rpHash = (): Buffer => createHash("sha256").update(RP).digest();
+const clientData = (type: string, challenge: string): Buffer => Buffer.from(JSON.stringify({ type, challenge, origin: `https://${RP}` }));
+
+/** The software authenticator's signature over `challenge` for a step-up, every field base64url. */
+function assertion(challenge: string): Record<"id" | "data" | "client" | "signature", string> {
+  const data = Buffer.concat([rpHash(), Buffer.from([0x05, 0, 0, 0, 1])]);
+  const client = clientData("webauthn.get", challenge);
+  const signature = sign("sha256", Buffer.concat([data, createHash("sha256").update(client).digest()]), KEYS.privateKey);
+  return { id: CREDENTIAL.toString("base64url"), data: data.toString("base64url"), client: client.toString("base64url"), signature: signature.toString("base64url") };
 }
 
-/** Puts the software authenticator behind `navigator.credentials.create` on `page`. */
+/** The software authenticator's answer to `challenge` (base64url), every field base64url. */
+function answer(challenge: string): Record<"id" | "attestation" | "client", string> {
+  const { x, y } = KEYS.publicKey.export({ format: "jwk" });
+  const point = (part: string | undefined): Buffer => bytes(Buffer.from(part ?? "", "base64url"));
+  const key = Buffer.concat([Buffer.from([0xa5, 1, 2, 3, 0x26, 0x20, 1, 0x21]), point(x), Buffer.from([0x22]), point(y)]);
+  const id = CREDENTIAL;
+  const data = Buffer.concat([rpHash(), Buffer.from([0x45, 0, 0, 0, 0]), Buffer.alloc(16), Buffer.from([0, 16]), id, key]);
+  const object = cbor(0xa0, 3, Buffer.concat([text("fmt"), text("none"), text("attStmt"), cbor(0xa0, 0), text("authData"), bytes(data)]));
+  return { id: id.toString("base64url"), attestation: object.toString("base64url"), client: clientData("webauthn.create", challenge).toString("base64url") };
+}
+
+/** Puts the software authenticator behind `navigator.credentials` on `page`. */
 async function softwarePasskey(page: Page): Promise<void> {
   await page.exposeFunction("fakePasskey", answer);
+  await page.exposeFunction("fakeAssertion", assertion);
   await page.addInitScript(() => {
     const url = (raw: ArrayBuffer): string => btoa(String.fromCharCode(...new Uint8Array(raw))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
     const raw = (s: string): ArrayBuffer => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)).buffer;
-    const { fakePasskey } = window as unknown as { fakePasskey: (c: string) => Promise<Record<string, string>> };
+    type Fake = (challenge: string) => Promise<Record<string, string>>;
+    const { fakePasskey, fakeAssertion } = window as unknown as { fakePasskey: Fake; fakeAssertion: Fake };
+    const credential = (id: string, response: object): PublicKeyCredential =>
+      Object.create(PublicKeyCredential.prototype, {
+        id: { value: id },
+        rawId: { value: raw(id) },
+        type: { value: "public-key" },
+        response: { value: response },
+      }) as PublicKeyCredential;
+    navigator.credentials.get = async (options) => {
+      const made = await fakeAssertion(url(options?.publicKey?.challenge as ArrayBuffer));
+      const response = { authenticatorData: raw(made.data ?? ""), clientDataJSON: raw(made.client ?? ""), signature: raw(made.signature ?? ""), userHandle: null };
+      return credential(made.id ?? "", response);
+    };
     navigator.credentials.create = async (options) => {
       const made = await fakePasskey(url(options?.publicKey?.challenge as ArrayBuffer));
       const response = { attestationObject: raw(made.attestation ?? ""), clientDataJSON: raw(made.client ?? "") };
-      const fields = { id: made.id, rawId: raw(made.id ?? ""), type: "public-key", response };
-      return Object.create(PublicKeyCredential.prototype, Object.fromEntries(Object.entries(fields).map(([k, value]) => [k, { value }]))) as PublicKeyCredential;
+      return credential(made.id ?? "", response);
     };
   });
 }
@@ -73,7 +99,7 @@ test.afterEach(() => {
     UPDATE ops.alert SET resolved_at = now() WHERE kind LIKE 'portals.owner_factor_%' AND resolved_at IS NULL`);
 });
 
-test("TD-SEC-06: the owner adds a passkey and an authenticator app, then removes one", async ({ page }) => {
+test("TD-SEC-06: the owner adds a passkey, steps up with it, adds an authenticator app and removes one", async ({ page }) => {
   await softwarePasskey(page);
   await signInOwner(page);
   await page.getByLabel("Code", { exact: true }).fill(await ownerCode());
@@ -90,6 +116,13 @@ test("TD-SEC-06: the owner adds a passkey and an authenticator app, then removes
   await expect(page.locator("#too-few")).toHaveCount(0);
   await scan(page, "two methods");
 
+  psql("UPDATE portals.owner_session SET factor_at = now() - interval '6 minutes'");
+  await page.getByRole("button", { name: /^Remove the authenticator app added/ }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Confirm it's you");
+  await scan(page, "step-up with a passkey");
+  await page.getByRole("button", { name: "Use a passkey instead of a code" }).click();
+  await expect(page.locator("#step-up-done")).toHaveText(/That worked/);
+  await page.goto(`${keyedUrl()}${PAGE}`);
   await page.getByRole("button", { name: /^Remove the authenticator app added/ }).click();
   await expect(page).toHaveTitle(/^Error: /);
   await expect(page.locator("#error-summary")).toBeFocused();

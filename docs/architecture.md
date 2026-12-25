@@ -496,6 +496,7 @@ Every HTTP route the `web` process serves or a queued task's goal says it will s
 | POST | /owner/sign-in/passkey | portals | yes |
 | GET | /owner/step-up | portals | yes |
 | POST | /owner/step-up | portals | yes |
+| POST | /owner/step-up/passkey | portals | yes |
 | POST | /owner/sign-out | portals | yes |
 | POST | /owner/sign-out-everywhere | portals | yes |
 | GET | /owner/home | server | yes |
