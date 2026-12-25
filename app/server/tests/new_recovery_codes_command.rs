@@ -84,8 +84,18 @@ fn run(pool: &PgPool, password: &str, out: Stdio) -> Output {
     child.wait_with_output().expect("output")
 }
 
+/// Column `v` of every row of `sql`, through `query_to_xml` as `bootstrap_owner_command.rs` does
+/// (SEC-029).
+async fn values(pool: &PgPool, sql: &str) -> Vec<String> {
+    let read = sqlx::query_scalar!(
+        r#"SELECT coalesce((xpath('/table/row/v/text()', query_to_xml($1::text, false, false, '')))::text[], '{}') AS "v!""#,
+        sql
+    );
+    read.fetch_one(pool).await.expect("rows")
+}
+
 /// The stored code digests, and how many owner sessions, audit rows and alerts of the change, and
-/// failed sign-in events there are, read through `query_to_xml` as `bootstrap_owner_command.rs` does (SEC-029).
+/// failed sign-in events there are.
 async fn stored(pool: &PgPool) -> (BTreeSet<String>, [usize; 4]) {
     let mut all = Vec::new();
     for sql in [
@@ -95,11 +105,7 @@ async fn stored(pool: &PgPool) -> (BTreeSet<String>, [usize; 4]) {
         "SELECT id AS v FROM ops.alert WHERE kind = 'portals.owner_recovery_codes_replaced' AND severity = 'high'",
         "SELECT id AS v FROM portals.security_event WHERE kind = 'auth_failed'",
     ] {
-        let read = sqlx::query_scalar!(
-            r#"SELECT coalesce((xpath('/table/row/v/text()', query_to_xml($1::text, false, false, '')))::text[], '{}') AS "v!""#,
-            sql
-        );
-        all.push(read.fetch_one(pool).await.expect("rows"));
+        all.push(values(pool, sql).await);
     }
     let counts = [all[1].len(), all[2].len(), all[3].len(), all[4].len()];
     (all.swap_remove(0).into_iter().collect(), counts)
@@ -232,12 +238,12 @@ async fn a_waiting_method_is_kept_and_named(pool: PgPool) {
     );
     let added = recover_with_method(&mut db, &paper, proof, now).await;
     assert!(matches!(added, Ok(FactorNote::Waiting)), "{added:?}");
-    let methods = "SELECT (xpath('/table/row/n/text()', query_to_xml('SELECT count(*) AS n FROM portals.owner_factor', false, false, '')))[1]::text";
-    let count = || sqlx::query_scalar::<_, String>(methods).fetch_one(&pool);
-    let before = count().await.expect("count");
+    let methods = "SELECT id AS v FROM portals.owner_factor ORDER BY id";
+    let before = values(&pool, methods).await;
+    assert_eq!(before.len(), 3, "two methods and the waiting one");
     let ran = run(&pool, PASSWORD, Stdio::piped());
     assert!(ran.status.success());
     let text = String::from_utf8_lossy(&ran.stdout);
     assert!(text.contains("added with recovery codes is still waiting"));
-    assert_eq!(count().await.expect("count"), before, "the method stays");
+    assert_eq!(values(&pool, methods).await, before, "the method stays");
 }
