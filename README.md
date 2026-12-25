@@ -1,1 +1,1 @@
-The Laftly coming soon page. The site behind it is encrypted (docs/design/website-mockup/gate on branch claude/website-mockup).
+The Laftly coming soon page for laftly.com, ready to publish. To go live: point the domain at GitHub Pages, then put these files on branch website-preview.
