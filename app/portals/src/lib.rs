@@ -77,6 +77,7 @@ mod owner_password;
 mod owner_portal;
 mod owner_recovery;
 mod owner_release;
+mod owner_reset;
 mod owner_step_up_page;
 mod owner_totp;
 mod phone_approval;

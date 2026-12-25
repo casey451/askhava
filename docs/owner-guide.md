@@ -60,7 +60,7 @@ The owner home links to five pages: Category settings (`/owner/settings`), Sign-
 | `/owner/sign-in`, `/owner/sign-in/passkey` | Sign in with password and code, or with a passkey. |
 | `/owner/step-up`, `/owner/step-up/passkey` | Enter a fresh code or use your passkey; also "Sign out" (`/owner/sign-out`) and "Sign out everywhere" (`/owner/sign-out-everywhere`). |
 | `/owner/security`, `/owner/security/passkey/options`, `/owner/security/passkey`, `/owner/security/authenticator`, `/owner/security/authenticator/confirm`, `/owner/security/remove` | Your sign-in methods: add a passkey or an authenticator app, or remove one (code). Keep at least two; your paper recovery codes work only then. |
-| `/owner/security/password` | Change your password (code, then your current password). Every other device is signed out. A forgotten password has no way back yet. |
+| `/owner/security/password` | Change your password (code, then your current password). Every other device is signed out. Forgot it? Run `server reset-owner-password` on the server: a new password twice, then an authenticator code or one unused paper code (paper codes need two sign-in methods). |
 | `/owner/home` | Owner home: the alerts and the sections below. |
 | `/owner/alert-ack` | "I've seen this alert" on the owner home. |
 | `/owner/call-homeowner` | "Call from the Laftly number" on a critical alert about a text: we ring you, read you the safety text, then connect you; she sees our number, never yours (code). |

@@ -113,6 +113,12 @@ pub enum OwnerAuthError {
     /// A database call failed.
     #[error("an owner database call failed")]
     Database,
+    /// A paper code while fewer than [`MIN_OWNER_FACTORS`] methods work (SEC-007, D-7687).
+    #[error("a recovery code needs two registered sign-in methods")]
+    TooFewMethods,
+    /// The commit of a password reset failed, so either password may be the stored one (D-7687).
+    #[error("the owner password may or may not be changed")]
+    Unsure,
 }
 
 /// A sensitive owner action that needs a second factor within [`OWNER_STEP_UP_WINDOW`] (SEC-043).
@@ -344,7 +350,7 @@ pub(crate) fn password_matches(password: &str, hash: &str) -> bool {
 }
 
 /// A recovery code as stored: dashes and spaces dropped, lower case.
-fn normal_code(code: &str) -> String {
+pub(crate) fn normal_code(code: &str) -> String {
     code.chars()
         .filter(|c| c.is_ascii_alphanumeric())
         .collect::<String>()

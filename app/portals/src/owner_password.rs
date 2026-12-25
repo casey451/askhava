@@ -4,7 +4,7 @@
 //! the new password ([`new_password_problem`]) read only what was typed, so they come first and cost
 //! no try; the caller counts a try under `admit_owner_step_up` before [`change_owner_password`]. A
 //! change ends every other owner session, writes an audit row and raises a High alert in one
-//! transaction. A forgotten password has no way back yet, and the page says so.
+//! transaction. A forgotten password is reset on the server (`owner_reset`).
 
 use askama::Template;
 use jiff::Timestamp;
