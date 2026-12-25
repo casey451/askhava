@@ -497,6 +497,41 @@ async fn td_priv_20_bodies_are_deleted_at_the_provider_once_on_day_31(pool: PgPo
     );
 }
 
+/// L-2239 (PRIV-027): a later scan tries no insert for a SID that already has its delete task, done
+/// or not, so the scan uses one task ID, the new SID's (a refused insert would use one up too).
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_later_scan_inserts_only_the_new_sid(pool: PgPool) {
+    let now = Timestamp::now();
+    let sid = |c: &str| format!("SM{}", c.repeat(32));
+    let (first, second, sent) = (sid("1"), sid("2"), sid("3"));
+    add_messages(&pool, (&first, &sent, &second), now - 40 * DAY).await;
+    let mut db = app(&pool).await;
+    assert_eq!(queue_body_deletes(&mut db, now).await, Ok(3));
+    sqlx::query("UPDATE core.task SET done_at = now() WHERE payload->>'sid' = $1")
+        .bind(&first)
+        .execute(&pool)
+        .await
+        .expect("one is done");
+    let last = "SELECT last_value FROM pg_sequences WHERE schemaname = 'core' \
+                AND sequencename = 'task_id_seq'";
+    let before: i64 = sqlx::query_scalar(last)
+        .fetch_one(&pool)
+        .await
+        .expect("last");
+    sqlx::query("INSERT INTO messaging.inbox (message_sid, received_at) VALUES ($1, $2)")
+        .bind(sid("4"))
+        .bind((now - 35 * DAY).to_sqlx())
+        .execute(&pool)
+        .await
+        .expect("inbound");
+    assert_eq!(queue_body_deletes(&mut db, now).await, Ok(1));
+    let after: i64 = sqlx::query_scalar(last)
+        .fetch_one(&pool)
+        .await
+        .expect("last");
+    assert_eq!(after, before + 1, "no insert for a SID already queued");
+}
+
 /// A texting client whose every send and body delete fails (a provider outage).
 #[derive(Default)]
 struct Down(std::sync::atomic::AtomicUsize);

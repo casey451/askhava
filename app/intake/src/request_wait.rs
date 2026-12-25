@@ -271,10 +271,10 @@ async fn tell(
     let Some((contact, code)) = models::recipient(db, wait.request).await? else {
         return Ok(());
     };
-    let template = if wait.step == "remind" {
+    let (template, hold) = if wait.step == "remind" {
         reminder_template(db, wait.request, "request_reminder").await?
     } else {
-        "request_closed_no_reply"
+        ("request_closed_no_reply", None)
     };
     let language = language_from_code(&code);
     let spanish = language == Language::Es
@@ -285,6 +285,7 @@ async fn tell(
     let body = render(template, language, spanish, &[])
         .map_err(|_| IntakeError::Template)?
         .body;
-    queue_body(db, secret, (contact, template), &[wait.request], &body).await?;
+    let subject: Vec<Uuid> = [wait.request].into_iter().chain(hold).collect();
+    queue_body(db, secret, (contact, template), &subject, &body).await?;
     Ok(())
 }
