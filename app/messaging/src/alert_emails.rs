@@ -49,6 +49,9 @@ pub const DAYTIME_EMAIL_TEMPLATE: &str = "owner_daytime_push";
 /// The alert address's recipient ID in the email outbox; its address is given at send time only.
 pub const ALERT_ADDRESS: Uuid = Uuid::from_u128(0x0a5c_4a7a_0000_4000_8000_0000_0000_0035);
 
+/// L-2061: how long one run starts alert emails, on its clock. The rest wait for the next minute's
+/// run, so a slow provider leaves time for the daytime push before the worker stops the handler.
+const PUSH_BUDGET: SignedDuration = SignedDuration::from_secs(60);
 const MINUTE: SignedDuration = SignedDuration::from_mins(1);
 const HOUR: SignedDuration = SignedDuration::from_hours(1);
 const FAILED: HandlerError = HandlerError("the alert email task failed");
@@ -183,16 +186,25 @@ pub async fn check_email_use(
 }
 
 /// OPS-035: the subject and lines of one alert's email: its kind, record ID and what to do;
-/// `percent` is the email-limit alert's share in use (D-381). No homeowner detail (PRIV-006).
+/// `percent` is the email-limit alert's share in use (D-381), `None` once use is back below the
+/// alert levels (L-2060). No homeowner detail (PRIV-006).
 #[must_use]
 pub fn alert_lines(alert: &PushAlert, percent: Option<i64>) -> (String, Vec<String>) {
     let brand = short_name(Language::En);
     let mut lines = vec![format!("Alert: {}", alert.kind)];
     lines.extend(alert.subject_id.map(|id| format!("Record: {id}")));
     if alert.kind == EMAIL_LIMIT_ALERT {
-        let p = percent.unwrap_or(70);
-        lines.push(format!("{brand} email use is at {p}% of the plan limit."));
-        lines.push("Upgrade the email plan in the provider dashboard.".to_owned());
+        lines.extend(match percent {
+            Some(p) => [
+                format!("{brand} email use is at {p}% of the plan limit."),
+                "Upgrade the email plan in the provider dashboard.".to_owned(),
+            ],
+            None => [
+                format!("{brand} email use passed its alert level earlier and is below it now."),
+                "If this happens often, upgrade the email plan in the provider dashboard."
+                    .to_owned(),
+            ],
+        });
     }
     if alert.kind == HEALTH_ALERT {
         lines.push("The site hasn't answered its health check for 15 minutes.".to_owned());
@@ -224,24 +236,35 @@ pub fn daytime_lines(push: &DaytimePush) -> (String, Vec<String>) {
     (format!("{brand}: {count} items still open"), lines)
 }
 
-/// OPS-029, OPS-035: for each alert that pushes at `now`, queues a critical one's call first, so
-/// the call never waits on the email, then emails it and records the push. A failed send does not
-/// stop the rest; returns how many were emailed.
+/// OPS-029, OPS-035: for the alerts that push at `clock`'s now, queues every critical one's call
+/// first, so no call waits on any email (L-2061), then emails each, oldest first, and records its
+/// push, until [`PUSH_BUDGET`] is used up. A failed send does not stop the rest, and an alert whose
+/// call was not queued is not emailed, so it stays due; returns how many were emailed.
 ///
 /// # Errors
 ///
-/// The first [`EmailError`] met, after every alert was tried (the next run tries the failed ones
+/// The first [`EmailError`] met, after the others were tried (the next run tries the failed ones
 /// again with the same key).
 pub async fn push_alerts<E: EmailAdapter + Send + Sync>(
     pool: &PgPool,
     sender: &AlertEmailSender<E>,
-    now: Timestamp,
+    clock: &dyn Clock,
 ) -> Result<usize, EmailError> {
+    let now = clock.now();
     let due = alerts_to_push(&mut *checkout(pool).await?, now)
         .await
         .map_err(|_| EmailError::Database)?;
-    let (mut sent, mut failed) = (0, None);
+    let (mut sent, mut failed, mut ready) = (0, None, Vec::with_capacity(due.len()));
     for alert in &due {
+        match queue_call(pool, alert, now).await {
+            Ok(()) => ready.push(alert),
+            Err(e) => failed = failed.or(Some(e)),
+        }
+    }
+    for alert in ready {
+        if clock.now().duration_since(now) > PUSH_BUDGET {
+            break;
+        }
         match push_one(pool, sender, alert, now).await {
             Ok(true) => sent += 1,
             Ok(false) => {}
@@ -252,22 +275,27 @@ pub async fn push_alerts<E: EmailAdapter + Send + Sync>(
 }
 
 /// OPS-035, D-3880: queues a critical alert's [`OWNER_ALERT_CALL_KIND`] task (alert ID only, once
-/// per alert by its dedupe key), then emails the alert and records its push (T487's clock); a held
-/// email records nothing, so a later run pushes it once the hold ends (D-7418); returns whether it
-/// was emailed.
+/// per alert by its dedupe key); any other alert has none.
+async fn queue_call(pool: &PgPool, alert: &PushAlert, now: Timestamp) -> Result<(), EmailError> {
+    if alert.severity != Severity::Critical.as_str() {
+        return Ok(());
+    }
+    let mut task = NewTask::new(OWNER_ALERT_CALL_KIND, json!({ "alert": alert.id }), now);
+    task.dedupe_key = Some(format!("{OWNER_ALERT_CALL_KIND}:{}", alert.id));
+    enqueue(&mut *checkout(pool).await?, &task)
+        .await
+        .map(drop)
+        .map_err(|_| EmailError::Database)
+}
+
+/// OPS-035: emails the alert and records its push (T487's clock); a held email records nothing, so
+/// a later run pushes it once the hold ends (D-7418); returns whether it was emailed.
 async fn push_one<E: EmailAdapter + Send + Sync>(
     pool: &PgPool,
     sender: &AlertEmailSender<E>,
     alert: &PushAlert,
     now: Timestamp,
 ) -> Result<bool, EmailError> {
-    if alert.severity == Severity::Critical.as_str() {
-        let mut task = NewTask::new(OWNER_ALERT_CALL_KIND, json!({ "alert": alert.id }), now);
-        task.dedupe_key = Some(format!("{OWNER_ALERT_CALL_KIND}:{}", alert.id));
-        enqueue(&mut *checkout(pool).await?, &task)
-            .await
-            .map_err(|_| EmailError::Database)?;
-    }
     let percent = if alert.kind == EMAIL_LIMIT_ALERT {
         let (today, month) = email_use(&mut *checkout(pool).await?, now).await?;
         sender.limits.alert_percent(today, month)
@@ -403,8 +431,8 @@ pub fn register_alert_emails<E>(
 {
     let (push_sender, push_clock) = (sender.clone(), Arc::clone(clock));
     registry.register(ALERT_PUSH_KIND, move |pool, _task| {
-        let (sender, now) = (push_sender.clone(), push_clock.now());
-        async move { run_alert_push(&pool, sender.as_deref(), now).await }
+        let (sender, clock) = (push_sender.clone(), Arc::clone(&push_clock));
+        async move { run_alert_push(&pool, sender.as_deref(), clock.as_ref()).await }
     });
     let check_clock = Arc::clone(clock);
     registry.register(HOURLY_CHECKS_KIND, move |pool, _task| {
@@ -414,12 +442,13 @@ pub fn register_alert_emails<E>(
 }
 
 /// The [`ALERT_PUSH_KIND`] handler: the next run first, then each due alert and the daytime push;
-/// a failed alert email never holds back the daytime push.
+/// a failed or slow alert email never holds back the daytime push.
 async fn run_alert_push<E: EmailAdapter + Send + Sync>(
     pool: &PgPool,
     sender: Option<&AlertEmailSender<E>>,
-    now: Timestamp,
+    clock: &dyn Clock,
 ) -> Result<(), HandlerError> {
+    let now = clock.now();
     let mut conn = pool.acquire().await.map_err(|_| FAILED)?;
     schedule_alert_push(&mut conn, now)
         .await
@@ -428,7 +457,7 @@ async fn run_alert_push<E: EmailAdapter + Send + Sync>(
     let Some(sender) = sender else {
         return Ok(());
     };
-    let alerts = push_alerts(pool, sender, now).await.map(drop);
+    let alerts = push_alerts(pool, sender, clock).await.map(drop);
     let daytime = push_daytime(pool, sender, now).await.map(drop);
     alerts.and(daytime).map_err(|_| FAILED)
 }

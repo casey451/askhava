@@ -23,7 +23,8 @@ use laftly_adapters::api::{
 use laftly_core::api::{Claimed, Clock, Lease, ManualClock, Registry, Settings, WorkerId, claim};
 use laftly_integration::set_app_role;
 use laftly_messaging::api::{
-    BODY_DELETE_FAILED_ALERT, queue_body_deletes, register_body_deletes, schedule_body_scan,
+    BODY_DELETE_FAILED_ALERT, queue_body_deletes, queue_contact_body_deletes_now,
+    register_body_deletes, schedule_body_scan,
 };
 use laftly_privacy::api::{
     PHOTO_DELETE_FAILED_ALERT, PHOTO_DELETE_KIND, purge_photos, register_photo_deletes,
@@ -495,6 +496,64 @@ async fn td_priv_20_bodies_are_deleted_at_the_provider_once_on_day_31(pool: PgPo
         calls[3], young,
         "the stand-in never had it: 20404 is done, not retried"
     );
+}
+
+/// L-2239 (PRIV-027): a later scan tries no insert for a SID that already has its delete task, done
+/// or not, so the scan uses one task ID, the new SID's (a refused insert would use one up too).
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_later_scan_inserts_only_the_new_sid(pool: PgPool) {
+    let now = Timestamp::now();
+    let sid = |c: &str| format!("SM{}", c.repeat(32));
+    let (first, second, sent) = (sid("1"), sid("2"), sid("3"));
+    add_messages(&pool, (&first, &sent, &second), now - 40 * DAY).await;
+    let mut db = app(&pool).await;
+    assert_eq!(queue_body_deletes(&mut db, now).await, Ok(3));
+    sqlx::query("UPDATE core.task SET done_at = now() WHERE payload->>'sid' = $1")
+        .bind(&first)
+        .execute(&pool)
+        .await
+        .expect("one is done");
+    let last = "SELECT last_value FROM pg_sequences WHERE schemaname = 'core' \
+                AND sequencename = 'task_id_seq'";
+    let before: i64 = sqlx::query_scalar(last)
+        .fetch_one(&pool)
+        .await
+        .expect("last");
+    sqlx::query("INSERT INTO messaging.inbox (message_sid, received_at) VALUES ($1, $2)")
+        .bind(sid("4"))
+        .bind((now - 35 * DAY).to_sqlx())
+        .execute(&pool)
+        .await
+        .expect("inbound");
+    assert_eq!(queue_body_deletes(&mut db, now).await, Ok(1));
+    let after: i64 = sqlx::query_scalar(last)
+        .fetch_one(&pool)
+        .await
+        .expect("last");
+    assert_eq!(after, before + 1, "no insert for a SID already queued");
+}
+
+/// INT-038, PRIV-027: a purge that runs again for the same contact queues none of her texts twice.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_contacts_deletes_are_queued_once(pool: PgPool) {
+    let (now, sid) = (Timestamp::now(), format!("SM{}", "5".repeat(32)));
+    let contact = Uuid::from_u128(0x2239);
+    let text = "WITH i AS (INSERT INTO messaging.inbox (message_sid, received_at) \
+                VALUES ($1, $2) RETURNING id) \
+                INSERT INTO messaging.inbox_contact (inbox_id, contact_id, received_at) \
+                SELECT id, $3, $2 FROM i";
+    sqlx::query(text)
+        .bind(sid)
+        .bind(now.to_sqlx())
+        .bind(contact)
+        .execute(&pool)
+        .await
+        .expect("her text");
+    let mut db = app(&pool).await;
+    for queued in [1, 0] {
+        let again = queue_contact_body_deletes_now(&mut db, contact, now).await;
+        assert_eq!(again, Ok(queued));
+    }
 }
 
 /// A texting client whose every send and body delete fails (a provider outage).

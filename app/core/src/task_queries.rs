@@ -31,6 +31,27 @@ pub async fn unfinished(
     .map_err(|_| TaskError::Db)
 }
 
+/// PRIV-027, L-2239: those of `ids` with no `core.task` under the dedupe key `<kind>:<id>`, in one
+/// statement. A done or dead-lettered task counts, since its key is never queued again.
+///
+/// # Errors
+/// [`TaskError::Db`] when the read fails.
+pub async fn without_task(
+    db: &mut PgConnection,
+    kind: &str,
+    ids: &[String],
+) -> Result<Vec<String>, TaskError> {
+    sqlx::query_scalar!(
+        r#"SELECT t.id AS "id!" FROM unnest($2::text[]) AS t(id) WHERE NOT EXISTS
+           (SELECT 1 FROM core.task WHERE dedupe_key = $1::text || ':' || t.id)"#,
+        kind,
+        ids
+    )
+    .fetch_all(db)
+    .await
+    .map_err(|_| TaskError::Db)
+}
+
 /// JOB-006: verify the exact dedupe key of a claimed task whose older payload
 /// omitted its timer counters. A different task with the right key cannot match.
 ///

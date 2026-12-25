@@ -374,11 +374,13 @@ pub(crate) mod design_tokens {
         }
     }
 
-    /// The size in a `font-size` value, or the first numeric word of a `font` shorthand (its
-    /// `/line-height` dropped), reads as px of 16 or more.
+    /// The size in a `font-size` value, or the first numeric word with a unit of a `font` shorthand
+    /// (its `/line-height` dropped; a bare number is a weight), reads as px of 16 or more.
     fn px_of_16_or_more(key: &str, value: &str) -> bool {
         let size = if key == "font:" {
-            let numeric = |w: &&str| w.starts_with(|c: char| c.is_ascii_digit() || c == '.');
+            let numeric = |w: &&str| {
+                w.starts_with(|c: char| c.is_ascii_digit() || c == '.') && w.parse::<f64>().is_err()
+            };
             let first = value.split_whitespace().find(numeric);
             first.and_then(|w| w.split('/').next()).unwrap_or("")
         } else {
@@ -390,9 +392,31 @@ pub(crate) mod design_tokens {
         px.is_some_and(|px| px >= 16.0)
     }
 
-    /// WEB-027: each `#` colour (3, 4, 6 or 8 hex digits, `&#..;` entities skipped) in `html`
-    /// that is not a section 2 token, as written; a 4- or 8-digit (alpha) colour never is.
+    /// `html` with each entity that stands for `#` written as `#`, as a mail reader shows it.
+    fn decode_hashes(html: &str) -> String {
+        let mut pieces = html.split("&#");
+        let mut out = pieces.next().unwrap_or_default().to_owned();
+        for piece in pieces {
+            let hash = piece.split_once(';').filter(|(code, _)| {
+                let number = match code.strip_prefix(['x', 'X']) {
+                    Some(hex) => u32::from_str_radix(hex, 16),
+                    None => code.parse(),
+                };
+                number == Ok(u32::from('#'))
+            });
+            match hash {
+                Some((_, after)) => out.extend(["#", after]),
+                None => out.extend(["&#", piece]),
+            }
+        }
+        out.replace("&num;", "#")
+    }
+
+    /// WEB-027: each `#` colour (3, 4, 6 or 8 hex digits, an encoded `#` read as one, other
+    /// `&#..;` entities skipped) in `html` that is not a section 2 token, as written; a 4- or
+    /// 8-digit (alpha) colour never is.
     pub(crate) fn off_token_colours(html: &str) -> Vec<String> {
+        let html = decode_hashes(html);
         let mut off = Vec::new();
         for (at, _) in html.match_indices('#') {
             let run: String = html[at + 1..]
@@ -417,6 +441,26 @@ pub(crate) mod design_tokens {
             }
         }
         off
+    }
+
+    /// L-2099: a bare number in a `font` shorthand is its weight, never its size.
+    #[test]
+    fn td_web_11_a_bold_weight_is_not_a_size() {
+        let bold =
+            "font:700 20px Arial;font:700 14px Arial;font:italic 400 16px/1.5 Arial;font:700";
+        assert_eq!(small_font_sizes(bold), ["700 14px Arial", "700"]);
+    }
+
+    /// L-2098: a `#` written as an entity is the colour a mail reader shows; other entities are none.
+    #[test]
+    fn td_web_11_an_encoded_hash_is_a_colour() {
+        let encoded = "color:&#35;9A9A9A;color:&#x23;9a9a9b;color:&#X0023;9A9;color:&num;9A9A9C";
+        assert_eq!(
+            off_token_colours(encoded),
+            ["9A9A9A", "9a9a9b", "9A9", "9A9A9C"]
+        );
+        let fine = "color:&#35;245849 &#39;9A9A9A &#8217;abc";
+        assert!(off_token_colours(fine).is_empty());
     }
 
     /// TD-WEB-11: a planted `#9A9A9A` text colour is caught; tokens, short `#fff` and entities pass.
