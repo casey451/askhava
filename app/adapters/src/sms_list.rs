@@ -258,6 +258,15 @@ mod tests {
         assert_eq!(sids, [format!("SM{:032}", 1), format!("SM{:032}", 2)]);
         let asked = asked.lock().expect("asked").clone();
         assert_eq!(asked.len(), 2);
+        // L-0969: the first page asks for this number and these days.
+        for part in [
+            "From=%2B1",
+            "DateSent%3E=2026-11-19",
+            "DateSent%3C=2026-11-2",
+            "PageSize=",
+        ] {
+            assert!(asked[0].contains(part), "{part}: {}", asked[0]);
+        }
         assert_eq!(
             asked[1],
             format!("/twilio{ROOT}Messages.json?Page=1&PageToken=PAtwo")

@@ -189,3 +189,4 @@
 - [BIZ-002 BIZ-026] (rules) L-1410, D-7645. `own_record.rs` keeps a record phone only with ten digits (or eleven from a leading 1); anything else, such as "N/A" or an extension, reads as no phone, so sign-up uses the next contact. Test: `signup_own_record.rs::td_lic_30_a_record_phone_that_is_no_number_is_absent`.
 - [LIC-008 BIZ-026] (owns) `unknown_since` (L-2799: which of some businesses the unknown-license run must visit) and `latest_roc_list` (L-2858: the newest ROC list's date in one read).
 - [LIC-043] (fix) L-1961, D-7673: `class_map::check_unclear` refuses an unclear row with an unknown category or job type. Test: `src/tests/class_map.rs`.
+- [LIC-007] (fix) L-1983, D-7673: `service::check_once` holds the check lock over its question and its record. Test: `tests/integration/tests/license_check_clock.rs`.

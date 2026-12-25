@@ -603,6 +603,8 @@ mod tests {
         }
         let unknown = mark_author(&mut db, Uuid::nil(), Author::Owner, owner).await;
         assert!(!unknown.unwrap());
+        let logged = audit_actions(&mut db, Uuid::nil()).await;
+        assert!(logged.is_empty(), "nothing marked, nothing logged");
     }
 
     #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
