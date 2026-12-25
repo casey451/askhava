@@ -57,6 +57,10 @@ pub const CHAT_CODE_SENDS_ALL: Limit = Limit::daily("portals.chat_code_sends_all
 /// so they never use up the member's Confirm and step-up codes (SEC-014, PICK-055, D-7640).
 pub const SIGNIN_CODE_SENDS_PER_MEMBER: Limit =
     Limit::daily("portals.signin_code_sends_per_member", 5);
+/// New backup choices and share ticks the final Pick stores per client IP per hour (SEC-014,
+/// PICK-047, L-3104): twice [`CODE_SENDS_PER_IP`], since a changed mind also needs a code.
+pub const PICK_CHOICES_PER_IP: Limit =
+    Limit::hourly("portals.pick_choices_per_ip", 2 * CODE_SENDS_PER_IP.max).quiet();
 /// Owner password tries per client IP per hour (SEC-020, SEC-040).
 pub const OWNER_TRIES_PER_IP: Limit = Limit::hourly("portals.owner_tries_per_ip", 5);
 /// Owner password tries on the one owner account per hour, from any IP (SEC-040).
@@ -203,6 +207,20 @@ pub async fn admit_code_send(
         ],
     };
     admit(pool, &checks, now).await
+}
+
+/// SEC-014, PICK-047, L-3104: one final Pick from `ip` that would store a new backup choice or share
+/// tick, counted on the caller's own connection `conn` (D-3041). A repeated press is not counted.
+///
+/// # Errors
+///
+/// [`LimitError`]: store nothing.
+pub async fn admit_pick_choice_on(
+    conn: &mut PgConnection,
+    ip: IpAddr,
+    now: Timestamp,
+) -> Result<Admission, LimitError> {
+    admit_with(conn, &[(PICK_CHOICES_PER_IP, Key::Ip(ip))], now).await
 }
 
 /// SEC-014, D-7638: the first check of a web-chat code send: the portals' per-IP counter alone,

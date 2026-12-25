@@ -156,7 +156,8 @@ pub async fn check_at_pick(
     Ok(license_at_pick(lookup, daily))
 }
 
-/// Whether the latest stored check of `number` is Active and under 24 hours old.
+/// Whether the latest stored check of `number` is Active and under 24 hours old: at exactly 24 hours
+/// it no longer counts (D-056; L-3113). Both the pick and Confirm ask it here.
 async fn fresh_active(
     conn: &mut PgConnection,
     (business, number): (Uuid, &str),
@@ -164,7 +165,7 @@ async fn fresh_active(
 ) -> Result<bool, PicksError> {
     let since = now.saturating_sub(DAILY_FRESH).unwrap_or(now);
     let fresh = Freshness {
-        checked_since: since,
+        checked_since: since + SignedDuration::from_micros(1),
         listed_since: arizona_day(since),
     };
     roc_check_allows_card(conn, business, number, fresh)

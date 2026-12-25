@@ -17,12 +17,12 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD as B64;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
-use laftly_core::api::{MIGRATOR, brand};
+use laftly_core::api::{MIGRATOR, ManualClock, brand};
 use laftly_portals::api::{
     CookieJar, OwnerAuth, SecondFactor, bootstrap_owner, csrf_token, finish_passkey_registration,
     owner_principal, owner_sign_in, passkey_registration_options, passkey_sign_in_options,
 };
-use laftly_server::{RouterParts, build_router};
+use laftly_server::{RouterParts, build_router, owner_signin};
 use rustls::SignatureScheme;
 use rustls::crypto::aws_lc_rs::sign::any_ecdsa_type;
 use rustls::pki_types::{PrivateKeyDer, PrivateSec1KeyDer};
@@ -464,7 +464,13 @@ async fn td_sec_75_junk_passwords_never_lock_the_passkey_path(pool: PgPool) {
 /// from four addresses refuse a later password sign-in from a fifth.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_sec_75_a_failed_assertion_checks_no_password(pool: PgPool) {
-    let w = world(&pool).await;
+    // D-7661: a stopped clock, so an hour that ends part-way can't start the count again.
+    let at = Timestamp::now();
+    let clock = Arc::new(ManualClock::new(at));
+    let w = World {
+        app: owner_signin::routes_at(pool.clone(), clock, Some(Arc::new(vault()))),
+        ..world(&pool).await
+    };
     register_passkey(&w).await;
     let jar = visitor(&w).await;
     let checks = password_checks(&w);
@@ -485,7 +491,7 @@ async fn td_sec_75_a_failed_assertion_checks_no_password(pool: PgPool) {
         checks,
         "no failed assertion ran argon2"
     );
-    let code = totp_code(&w.secret, Timestamp::now());
+    let code = totp_code(&w.secret, at);
     let password = sign_in(&w, &jar, (PASSWORD, &code), v4(60)).await;
     assert_eq!(
         password.status, 401,

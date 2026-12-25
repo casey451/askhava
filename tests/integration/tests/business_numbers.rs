@@ -343,6 +343,27 @@ async fn a_finish_counts_in_the_month_it_happened(pool: PgPool) {
     assert_eq!(before, Finished::default());
 }
 
+/// L-3107 (BIZ-025, D-250): a job connected long ago that finishes this month counts this month,
+/// among many finished in earlier months, and each of those still counts in its own month.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3107_an_old_release_finished_this_month_still_counts(pool: PgPool) {
+    let a = Uuid::new_v4();
+    let mut db = pool.acquire().await.expect("connection");
+    let connected = "2026-03-02T18:00:00Z";
+    for out in ["2026-10-31T18:00:00Z"; 5].into_iter().chain([
+        "2026-11-01T07:00:00Z",
+        "2026-11-20T18:59:59Z",
+        "2026-11-20T19:00:00Z",
+    ]) {
+        let job = job_with(&mut db, &connected_then(connected, "done", out)).await;
+        connect(&mut db, job, a, connected).await;
+    }
+    let now = finished(&pool, a, november()).await;
+    assert_eq!((now.done, now.no, now.other), (2, 0, 0));
+    let before = finished(&pool, a, october()).await;
+    assert_eq!((before.done, before.no, before.other), (5, 0, 0));
+}
+
 /// Saves a fake card (brand, last four) for `business`, removed when `removed`.
 async fn save_card(db: &mut PgConnection, business: Uuid, card: (&str, &str), removed: bool) {
     sqlx::query(

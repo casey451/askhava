@@ -675,6 +675,14 @@ async fn td_sec_38_hanging_send_holds_no_transaction(pool: PgPool) {
         1,
     )
     .await;
+    // The reservation is stored before the send starts, so a crash now could come too early.
+    let started = async {
+        while w.fake.sends.load(Ordering::SeqCst) == 0 {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    let started = tokio::time::timeout(Duration::from_secs(5), started).await;
+    assert!(started.is_ok(), "the hanging send started");
     assert_eq!(
         idle_in_transaction(&pool).await,
         0,

@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT actor_ref FROM portals.security_event WHERE kind = 'auth_failed'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "actor_ref",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "portals.security_event",
+            "name": "actor_ref"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "6995de7072ff84f1d5c040e7211e640d2315e2c1e1dd10e253086bca5fa56dec"
+}

@@ -9,9 +9,12 @@
 //! never credited to this one. That move is classed as `rules::connected_move` maps the replies
 //! (JOB-015, D-143): to Done is DONE, to Quotes ready is NO (a day-3 NO under email contact or the
 //! 72-hour no-call return), to Closed is the third figure (NO, PROBLEM, a timeout or a request).
-//! Each pair counts once, in the Arizona month of that move out, never the month of the pick.
+//! Each pair counts once, in the Arizona month of that move out, never the month of the pick. So
+//! only jobs that left Connected in the month have their history read, however many jobs the
+//! business was ever connected to (L-3107).
 
 use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -91,7 +94,7 @@ pub async fn finished_counts(
     connected: &[(Uuid, Timestamp)],
     (from, to): (Timestamp, Timestamp),
 ) -> Result<Finished, JobsError> {
-    let moves = connected_moves(db, connected).await?;
+    let moves = connected_moves(db, connected, (from, to)).await?;
     let mut counts = Finished::default();
     for &(job, at) in connected {
         if let Some(out) = move_out(&moves, job, at)
@@ -104,19 +107,25 @@ pub async fn finished_counts(
     Ok(counts)
 }
 
-/// Every move into or out of Connected of the pairs' jobs, ordered by job and version.
-async fn connected_moves(
+/// Every move into or out of Connected, whenever it was, of those of the pairs' jobs that left
+/// Connected in `[from, to)`, ordered by job and version. No other job can count in that window.
+pub(crate) async fn connected_moves(
     db: &mut PgConnection,
     connected: &[(Uuid, Timestamp)],
+    (from, to): (Timestamp, Timestamp),
 ) -> Result<Vec<Move>, JobsError> {
     let jobs: Vec<Uuid> = connected.iter().map(|(job, _)| *job).collect();
     let code = JobStatus::Connected.code();
     let rows = sqlx::query!(
         "SELECT job_id, version, from_status, to_status, at FROM jobs.status_history
-          WHERE job_id = ANY($1) AND (from_status = $2 OR to_status = $2)
+          WHERE (from_status = $2 OR to_status = $2)
+            AND job_id IN (SELECT job_id FROM jobs.status_history
+                            WHERE job_id = ANY($1) AND from_status = $2 AND at >= $3 AND at < $4)
           ORDER BY job_id, version",
         &jobs,
         code,
+        from.to_sqlx() as _,
+        to.to_sqlx() as _,
     )
     .fetch_all(db)
     .await

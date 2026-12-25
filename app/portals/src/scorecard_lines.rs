@@ -222,6 +222,9 @@ pub enum LinesError {
     /// A line's go value (the key named) is worse than its stop value for the line's direction.
     #[error("scorecard setting {0} is worse than its stop line")]
     Swapped(String),
+    /// A ladder rung (the key named) is lower than the rung below it.
+    #[error("scorecard setting {0} is lower than the rung below it")]
+    Ladder(String),
 }
 
 /// Every go and stop line and ladder rung, filled from the settings (OPS-039, D-458, D-4448).
@@ -240,7 +243,8 @@ impl ScorecardLines {
     /// key no line reads, so the two crates' key lists cannot drift apart unnoticed, and
     /// [`LinesError::Swapped`] naming the `_GO` key when a go value is worse than its stop value
     /// for that line's direction (equal values pass; D-5081), so a swapped pair never turns an
-    /// amber or red figure green.
+    /// amber or red figure green; [`LinesError::Ladder`] naming a rung lower than the one below it
+    /// (equal rungs pass), since [`ladder_rung`] reads them from the top (L-0538, D-7661).
     pub fn from_pairs<'a, I>(pairs: I) -> Result<Self, LinesError>
     where
         I: IntoIterator<Item = (&'a str, u32)>,
@@ -264,6 +268,9 @@ impl ScorecardLines {
             take(LADDER_KEYS[1])?,
             take(LADDER_KEYS[2])?,
         ];
+        if let Some(low) = (1..ladder.len()).find(|&rung| ladder[rung] < ladder[rung - 1]) {
+            return Err(LinesError::Ladder(format!("{PREFIX}{}", LADDER_KEYS[low])));
+        }
         match given.into_keys().next() {
             Some(key) => Err(LinesError::Unknown(key.to_owned())),
             None => Ok(Self {
@@ -517,6 +524,26 @@ mod tests {
         for (key, stop) in [("QUOTED_24H_GO", 50), ("REFUNDS_GO", 20)] {
             let equal = with(&format!("{PREFIX}{key}"), stop);
             assert!(ScorecardLines::from_pairs(equal).is_ok(), "{key}");
+        }
+    }
+
+    /// L-0538 (OPS-039, D-458): the ladder's rungs rise or stay level; a rung lower than the one
+    /// below it is refused by its key, so no month is shown a rung it has not reached.
+    #[test]
+    fn a_ladder_rung_below_the_one_under_it_is_refused() {
+        for (key, value, named) in [
+            ("LADDER_PILOT", 51, "LADDER_20K"),
+            ("LADDER_20K", 14, "LADDER_20K"),
+            ("LADDER_20K", 116, "LADDER_50K"),
+            ("LADDER_50K", 49, "LADDER_50K"),
+        ] {
+            let pairs = with(&format!("{PREFIX}{key}"), value);
+            let refused = ScorecardLines::from_pairs(pairs).unwrap_err();
+            assert_eq!(refused, LinesError::Ladder(format!("{PREFIX}{named}")));
+        }
+        for (key, value) in [("LADDER_PILOT", 50), ("LADDER_50K", 50)] {
+            let level = with(&format!("{PREFIX}{key}"), value);
+            assert!(ScorecardLines::from_pairs(level).is_ok(), "{key}");
         }
     }
 

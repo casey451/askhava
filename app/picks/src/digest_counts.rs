@@ -1,12 +1,13 @@
 //! The weekly digest's no-shows (OPS-030; D-219, D-4044, D-4202; T605).
 //!
 //! [`no_shows`] lists the picks that ended as `no_show` in a half-open window (`from` counted,
-//! `to` not), by `picks.pick.ended_at`, each with its job number from `jobs` (JOB-024). It returns
+//! `to` not), by `picks.pick.ended_at`, each with its job number from `jobs` (JOB-024), all read in one
+//! query (L-3131). It returns
 //! IDs, job numbers and times only, never a homeowner or business contact detail.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
-use laftly_jobs::api::job_number;
+use laftly_jobs::api::job_numbers;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -45,17 +46,16 @@ pub async fn no_shows(
     .fetch_all(&mut *db)
     .await
     .map_err(|_| PicksError::Database)?;
-    let mut out = Vec::with_capacity(rows.len());
-    for r in rows {
-        let number = job_number(db, r.job_id)
-            .await
-            .map_err(|_| PicksError::Job)?;
-        out.push(NoShow {
-            pick: r.id,
-            job_number: number,
-            business: r.business_id,
-            ended_at: r.ended_at.to_jiff(),
-        });
-    }
-    Ok(out)
+    let jobs: Vec<Uuid> = rows.iter().map(|r| r.job_id).collect();
+    let numbers = job_numbers(db, &jobs).await.map_err(|_| PicksError::Job)?;
+    rows.into_iter()
+        .map(|r| {
+            Ok(NoShow {
+                pick: r.id,
+                job_number: *numbers.get(&r.job_id).ok_or(PicksError::Job)?,
+                business: r.business_id,
+                ended_at: r.ended_at.to_jiff(),
+            })
+        })
+        .collect()
 }

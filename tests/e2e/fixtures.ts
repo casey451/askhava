@@ -157,11 +157,12 @@ let countedFor = "";
  * SEC-014, D-7640: starts `file`'s own hour of code sends. Every spec comes from one loopback address, which may ask for 10
  * codes an hour (`CODE_SENDS_PER_IP`), and the whole `main` project asks for more, so without this the later files in the
  * order are refused. Clears that one counter once a file, as D-5998 did for one test: a file that asks for more than 10 is
- * still refused, and every other limit still counts for the whole run.
+ * still refused, and every other limit still counts for the whole run. D-7665: the final Picks' own counter
+ * (`PICK_CHOICES_PER_IP`, 20 an hour) is cleared with it, for the same reason.
  */
 function freshCodeHour(file: string): void {
   if (file === countedFor) return;
-  psql("DELETE FROM core.rate_limit WHERE bucket = 'portals.code_sends_per_ip:ip:127.0.0.1'");
+  psql("DELETE FROM core.rate_limit WHERE bucket IN ('portals.code_sends_per_ip:ip:127.0.0.1', 'portals.pick_choices_per_ip:ip:127.0.0.1')");
   countedFor = file;
 }
 

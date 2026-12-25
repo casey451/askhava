@@ -154,6 +154,24 @@ pub(crate) async fn lock_contact(tx: &mut PgConnection, contact: Uuid) -> Result
     Ok(())
 }
 
+/// Serializes one browser's final Picks on one job, so a double click finds the first press's rows
+/// (PICK-047, PICK-049; L-3104).
+pub(crate) async fn lock_final_pick(
+    tx: &mut PgConnection,
+    job: Uuid,
+    browser: &[u8],
+) -> Result<(), PicksError> {
+    db(sqlx::query!(
+        "SELECT pg_advisory_xact_lock(hashtextextended('picks.final_pick:' || $1::text || ':' \
+         || encode($2::bytea, 'hex'), 55))",
+        job.to_string(),
+        browser,
+    )
+    .execute(tx)
+    .await)?;
+    Ok(())
+}
+
 /// The latest code sent for `job` to `contact`, locked.
 pub(crate) async fn latest_code(
     tx: &mut PgConnection,

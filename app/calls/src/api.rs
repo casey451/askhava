@@ -45,7 +45,7 @@ pub use crate::link_reply::{
     LINK_REFUSALS_PER_DAY, LinkAction, LinkReply, link_by_action, link_pin, link_reply,
     pending_link,
 };
-pub use crate::link_request::{LINK_REQUEST_LIFE, link_after_dial};
+pub use crate::link_request::{LINK_REQUEST_LIFE, link_after_dial, link_request_backlog};
 pub use crate::models::CallsError;
 pub use crate::owner_calls::{
     OWNER_BRIDGE_KIND, OwnerCall, OwnerDialer, alert_facts, bridge_owner, owner_alert_twiml,

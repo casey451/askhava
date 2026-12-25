@@ -24,6 +24,10 @@ use sqlx::PgPool;
 use totp_rs::Secret;
 use tower::ServiceExt;
 
+#[path = "../../../app/server/tests/support/clear_hour.rs"]
+mod clear_hour;
+use clear_hour::clear_of_the_hour;
+
 const HOST: &str = "laftly.test";
 const TOKEN: &str = "fake-owner-regression-token-0123456789";
 const PASSWORD: &str = "fake owner regression pass phrase";
@@ -41,6 +45,7 @@ struct Reply {
 
 /// Sign in using the real owner bootstrap and TOTP path.
 async fn world(pool: &PgPool) -> World {
+    clear_of_the_hour().await;
     let mut db = pool.acquire().await.expect("db");
     let now = Timestamp::now();
     let enrollment = bootstrap_owner(&mut db, (Some(TOKEN), &vault()), PASSWORD, now)

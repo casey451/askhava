@@ -40,7 +40,9 @@ use jiff_sqlx::ToSqlx;
 use laftly_businesses::api::{
     NoticePurpose, Roles, away_until, notice_addresses, notice_recipients,
 };
-use laftly_core::api::{Claimed, Guarded, HandlerError, NewTask, add_business_minutes, enqueue};
+use laftly_core::api::{
+    Claimed, Guarded, HandlerError, NewTask, add_business_minutes, enqueue, keys_not_queued,
+};
 use laftly_jobs::api::{
     JobRow, JobStatus, current, entered_payment_pending_since, job_number, move_to, restart_timer,
     rules::timeout,
@@ -91,7 +93,8 @@ pub(crate) fn id(payload: &Value, name: &str) -> Result<Uuid, HandlerError> {
 /// PICK-044, D-7580: an emergency picked at night of a business without after-hours waits from
 /// 8 a.m. ([`wait_for_morning`]). QH-004, BIZ-037: an emergency's `night_to` lists the people
 /// `messaging` emails at once when the notice is sent at night ([`night_mailboxes`]). PICK-044,
-/// D-7599: `at_once_until` lets a day pick's notice go just after 8 p.m. ([`at_once_until`]).
+/// D-7599: `at_once_until` lets a day pick's notice go just after 8 p.m. ([`at_once_until`]). A run
+/// repeated after the job became an emergency queues nothing more ([`queue_once`], L-3149).
 ///
 /// # Errors
 /// A fixed sentence for a malformed event or a failed statement; the queue tries again.
@@ -135,10 +138,24 @@ pub async fn run_pick_notice(
         "night_to": night_to, "at_once_until": at_once,
         "values": {"job": number, "window": window, "cant_take": cant_take_link(pick)},
     });
-    let mut notice = NewTask::new(BUSINESS_NOTICE_KIND, payload, Timestamp::now());
-    notice.dedupe_key = Some(format!("{BUSINESS_NOTICE_KIND}.{template}.{pick}"));
-    enqueue(&mut tx, &notice).await.map_err(|_| DB_FAILED)?;
+    queue_once(&mut tx, pick, payload).await?;
     tx.commit().await.map_err(|_| DB_FAILED)
+}
+
+/// PICK-037, D-491, L-3149: queues pick `pick`'s notice once, whatever its template: one key per
+/// pick, the words `pick_notice` for an emergency too. A notice queued before D-7665 may hold the
+/// emergency template's own key; then nothing more is queued.
+async fn queue_once(tx: &mut PgConnection, pick: Uuid, payload: Value) -> Result<(), HandlerError> {
+    let key = |template: &str| format!("{BUSINESS_NOTICE_KIND}.{template}.{pick}");
+    let earlier = [key(PICK_NOTICE_EMERGENCY_TEMPLATE)];
+    let free = keys_not_queued(tx, &earlier).await;
+    if free.map_err(|_| DB_FAILED)?.is_empty() {
+        return Ok(());
+    }
+    let mut notice = NewTask::new(BUSINESS_NOTICE_KIND, payload, Timestamp::now());
+    notice.dedupe_key = Some(key(PICK_NOTICE_TEMPLATE));
+    enqueue(tx, &notice).await.map_err(|_| DB_FAILED)?;
+    Ok(())
 }
 
 /// PICK-044, BIZ-007, QH-005, D-7580: an emergency pick made between 8 p.m. and 8 a.m. (its
@@ -562,7 +579,8 @@ pub async fn run_confirm_ends(pool: PgPool, task: Claimed) -> Result<(), Handler
 /// safe to run twice.
 ///
 /// # Errors
-/// A fixed sentence for a malformed task or a failed statement; the queue tries again.
+/// A fixed sentence for a malformed task, a failed statement or the lapse's failed step
+/// ([`lapse_failed`]); the queue tries again.
 pub async fn run_confirm_ends_at(
     pool: PgPool,
     task: Claimed,
@@ -587,8 +605,23 @@ pub async fn run_confirm_ends_at(
     }
     lapse_at(&mut tx, (pick, job, business), due.max(now))
         .await
-        .map_err(|_| DB_FAILED)?;
+        .map_err(|e| lapse_failed(&e))?;
     tx.commit().await.map_err(|_| DB_FAILED)
+}
+
+/// L-3152 (D-491, PRIV-016): the fixed sentence for a lapse stopped by `error`, naming the step that
+/// failed and never a value, so only a database fault reads as one.
+pub(crate) const fn lapse_failed(error: &PicksError) -> HandlerError {
+    match error {
+        PicksError::Database => DB_FAILED,
+        PicksError::MovedOn => HandlerError("the job moved on during the pick's lapse"),
+        PicksError::Job => HandlerError("the pick's lapse could not read or move the job"),
+        PicksError::Quotes => HandlerError("the pick's lapse could not read the quotes"),
+        PicksError::Template => HandlerError("the pick's lapse could not render its text"),
+        PicksError::Outbox => HandlerError("the pick's lapse could not queue its text"),
+        PicksError::Audit => HandlerError("the pick's lapse could not write its audit row"),
+        PicksError::Verify => HandlerError("the pick's lapse failed at Verify"),
+    }
 }
 
 /// A whole-second instant named `name` in a window task's payload.

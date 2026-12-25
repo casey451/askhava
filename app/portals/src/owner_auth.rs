@@ -37,7 +37,7 @@ use crate::models as m;
 use crate::owner_factors::FactorChange;
 use crate::owner_recovery::{RECOVERY_WINDOW, may_start_adding};
 use crate::owner_totp::{new_totp, totp_ok};
-use crate::security::{SecurityEvent, SecurityEventKind, record_security_event};
+use crate::security::{SecurityEvent, SecurityEventKind, store_security_event};
 use crate::session::{Realm, SESSION_COOKIE, start_session};
 
 /// The longest an owner session lives, however busy (SEC-005, D-014).
@@ -498,7 +498,7 @@ pub(crate) async fn refuse(
         request_id: None,
         actor_ref: actor,
     };
-    db(record_security_event(conn, &event, now).await)?;
+    db(store_security_event(conn, &event, now).await)?;
     Ok(error)
 }
 
