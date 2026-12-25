@@ -8,6 +8,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/card_detach.rs`: The Stripe card detach a leaving business's saved cards go through.
 - `src/config.rs`: Adapter mode and Twilio settings, parsed once at startup.
 - `src/email.rs`: The email adapter: Resend behind one trait.
+- `src/intent_list.rs`: A Stripe customer's PaymentIntents, read back to find one a pick already owns.
 - `src/letters.rs`: The letters adapter: Lob behind one trait.
 - `src/lib.rs`: Vendor adapters.
 - `src/license_sources.rs`: The license-source adapter: the agencies' daily lists and the one live lookup behind one trait.

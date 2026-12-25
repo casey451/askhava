@@ -21,7 +21,8 @@ use std::future::Future;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{
-    AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter, StripeRefund,
+    AdapterError, Charge, IdempotencyKey, ListedIntent, PaymentIntent, PaymentsAdapter,
+    StripeRefund,
 };
 use secrecy::SecretString;
 use sqlx::types::Uuid;
@@ -105,6 +106,14 @@ impl<S: OffSessionStripe + Sync> IntentStripe for OffSession<'_, S> {
     ) -> impl Future<Output = Result<String, AdapterError>> + Send {
         self.0
             .create_intent(idempotency, customer, amount_cents, pick_id)
+    }
+
+    fn customer_intents(
+        &self,
+        customer: &str,
+        since: Timestamp,
+    ) -> impl Future<Output = Result<Vec<ListedIntent>, AdapterError>> + Send {
+        self.0.customer_intents(customer, since)
     }
 
     fn confirm_intent(

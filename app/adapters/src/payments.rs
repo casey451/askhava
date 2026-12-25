@@ -506,7 +506,7 @@ impl StripePayments {
     }
 
     /// A GET of `path` with `query` appended (the client has no query feature).
-    async fn get_query<T: serde::de::DeserializeOwned>(
+    pub(crate) async fn get_query<T: serde::de::DeserializeOwned>(
         &self,
         path: &[&str],
         query: &[(&str, &str)],

@@ -383,8 +383,8 @@ pub enum ChargeError {
     #[error("the business has no Stripe customer")]
     NoCustomer,
     /// The press does not match the fee fixed at the pick: no fee stored, another business or
-    /// job, a $0 fee, another amount, or a PaymentIntent of another amount; Stripe is not called
-    /// (FEE-005, FEE-016, FEE-047, D-1871).
+    /// job, a $0 fee or another amount, before Stripe is called; or the pick's PaymentIntent is of
+    /// another amount (FEE-005, FEE-016, FEE-047, D-1871, D-7671).
     #[error("the press does not match the fee fixed at the pick")]
     FeeMismatch,
     /// The PaymentIntent could not be created or read; nothing was charged.
