@@ -441,13 +441,17 @@ def stripe_events(s: StandIns, req: Request, m: re.Match[str]) -> Out:
     return (*s.stripe.list_events(req.query.get("type")), {})
 
 
-def stripe_charges(s: StandIns, req: Request, m: re.Match[str]) -> Out:
-    """One page of the charges T405 stores, with `expand[]=data.balance_transaction` (D-2305)."""
+def stripe_list(s: StandIns, req: Request, m: re.Match[str]) -> Out:
+    """One page of the charges T405 stores, with `expand[]=data.balance_transaction` (D-2305), or of
+    a customer's PaymentIntents (FEE-047, D-7671)."""
     since, limit = req.query.get("created[gte]", "0"), req.query.get("limit", "10")
     if not since.isdigit() or not limit.isdigit() or not 1 <= int(limit) <= stripe.LIST_MAX:
         return (*stripe.error("invalid_request_error", "parameter_invalid_integer", "Bad created or limit", 400), {})
+    after = req.query.get("starting_after")
+    if m.group("kind") == "payment_intents":
+        return (*s.stripe.list_payment_intents(req.query.get("customer"), int(since), int(limit), after), {})
     expand = req.query.get("expand[]") == "data.balance_transaction"
-    return (*s.stripe.list_charges(int(since), int(limit), req.query.get("starting_after"), expand), {})
+    return (*s.stripe.list_charges(int(since), int(limit), after, expand), {})
 
 
 def stripe_charge(s: StandIns, req: Request, m: re.Match[str]) -> Out:
@@ -517,7 +521,7 @@ ROUTES: list[tuple[str, re.Pattern[str], Handler]] = [
         ("GET", r"/stripe/v1/payment_methods/(?P<id>pm_\w+)", stripe_payment_method),
         ("POST", r"/stripe/v1/payment_methods/(?P<id>pm_\w+)/detach", stripe_detach),
         ("GET", r"/stripe/v1/events", stripe_events),
-        ("GET", r"/stripe/v1/charges", stripe_charges),
+        ("GET", r"/stripe/v1/(?P<kind>charges|payment_intents)", stripe_list),
         ("GET", r"/stripe/v1/charges/(?P<id>(ch|py)_\w+)", stripe_charge),
         ("GET", r"/stripe/v1/disputes", stripe_disputes),
         ("POST", r"/stripe/v1/disputes/(?P<id>dp_\w+)", stripe_dispute_update),
