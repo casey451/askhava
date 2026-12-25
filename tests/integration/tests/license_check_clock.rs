@@ -18,6 +18,7 @@ use laftly_licensing::api::{
 };
 use sqlx::PgPool;
 use sqlx::pool::PoolConnection;
+use sqlx::postgres::PgPoolOptions;
 use sqlx::types::Uuid;
 
 const BUSINESS: Uuid = Uuid::from_u128(0x7e57_0709_0001);
@@ -157,7 +158,13 @@ async fn spaced_live_checks_cross_arizona_midnight(pool: PgPool) {
         lookup_spacing: SignedDuration::from_millis(100),
         ..FailureLimits::default()
     };
-    let answers = lookup_while_list_fails(&mut conn, &fake, &businesses, (start, limits))
+    let app_role = PgPoolOptions::new()
+        .after_connect(|conn, _| Box::pin(async move { set_app_role(conn).await }))
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .expect("app-role pool");
+    let clocks = (start, limits, SignedDuration::from_mins(1));
+    let answers = lookup_while_list_fails(&app_role, &fake, &businesses, clocks)
         .await
         .expect("fallback");
     assert_eq!(answers, [LookupOutcome::Active; 2]);

@@ -8,6 +8,8 @@
 //! [`eligibility_for_request`] withholds it from gas, smoke-alarm, sprinkler, permit-type and garage
 //! door requests whatever the AI says (AI-012, LIC-005, LIC-021, LIC-022).
 
+use unicode_normalization::UnicodeNormalization;
+
 use crate::handyman::{JobRequest, never_handyman};
 use crate::models::{
     Agency, CityListStanding, CityRecord, Eligibility, Holder, InspectionFee, Job, LicenseKind,
@@ -209,9 +211,12 @@ fn numbers_agree(business: &CityRecord, row: &CityRecord) -> bool {
 }
 
 /// LIC-011's comparison: lower case, letters and digits only, words joined by one space ("LLC"
-/// and "Inc" are kept, so such a difference goes to review); `own_record` uses it too.
+/// and "Inc" are kept, so such a difference goes to review); `own_record` uses it too. An accent
+/// counts, and is the same letter however it is encoded (NFC, L-2016).
 pub(crate) fn compared(text: &str) -> String {
-    text.to_lowercase()
+    text.nfc()
+        .collect::<String>()
+        .to_lowercase()
         .split(|c: char| !c.is_alphanumeric())
         .filter(|word| !word.is_empty())
         .collect::<Vec<_>>()

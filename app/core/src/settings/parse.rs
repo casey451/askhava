@@ -57,6 +57,17 @@ pub fn check_base_url(
     Ok(())
 }
 
+/// Whether `url` is an `http` or `https` URL whose host the HTTP client reads as this machine, in
+/// any spelling (SEC-002, SEC-032, D-7650): the only place a stand-in with no sandbox may be.
+#[must_use]
+pub fn is_local_base_url(url: &str) -> bool {
+    let read = url
+        .split_once("://")
+        .filter(|(scheme, _)| matches!(*scheme, "https" | "http"));
+    read.and_then(|(_, rest)| web_host(rest))
+        .is_some_and(|host| host.is_local())
+}
+
 /// The lower-cased host of a URL's remainder after `://`, with any userinfo,
 /// port, path, query and fragment removed; an IPv6 host keeps no brackets.
 fn url_host(rest: &str) -> String {

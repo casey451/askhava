@@ -370,6 +370,24 @@ fn no_license_business_must_match_the_city_list_by_name() {
     }
 }
 
+/// TD-LIC-06 (LIC-011, L-2016): an accented name matches in either of its two encodings, and a name
+/// without the accent is still another name in both.
+#[test]
+fn an_accented_name_matches_however_it_is_encoded() {
+    let (composed, split) = ("Fake Caf\u{e9} Vents", "FAKE CAFE\u{301} VENTS");
+    let standing = |own: &str, listed: &str| {
+        let list = [record(listed, None, None, None)];
+        city_list_standing(&record(own, None, None, None), &list)
+    };
+    for own in [composed, split] {
+        for listed in [composed, split] {
+            assert_eq!(standing(own, listed), CityListStanding::Matched);
+        }
+        let plain = standing("Fake Cafe Vents", own);
+        assert_eq!(plain, CityListStanding::Pending);
+    }
+}
+
 /// TD-LIC-06 (LIC-011, D-177): a business not yet on the list waits as pending, gets no card, and
 /// matches on a later daily list; with no match it stays pending, never active.
 #[test]

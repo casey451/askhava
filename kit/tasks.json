@@ -30769,7 +30769,7 @@
    "cites": [
     "app/quotes/src/card_pool.rs:270",
     "app/quotes/src/card_pool.rs:302",
-    "app/licensing/src/service.rs:288"
+    "app/licensing/src/service.rs:315"
    ],
    "budget": {
     "files": 6,
@@ -65060,7 +65060,7 @@
     "app/privacy/src/media_fetch.rs:116",
     "tests/e2e/webserver.ts:120",
     "tests/e2e/webserver.ts:249",
-    "app/adapters/src/base.rs:560",
+    "app/adapters/src/base.rs:574",
     "app/core/src/test_control.rs:32"
    ],
    "budget": {
