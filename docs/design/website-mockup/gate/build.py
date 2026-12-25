@@ -1,8 +1,8 @@
 """Coming soon page plus the whole site, encrypted. python3 build.py <out folder> <base path>; password read from ./password."""
-import os,sys,json,hashlib,secrets,shutil,mimetypes
+import re,os,sys,json,hashlib,secrets,shutil,mimetypes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 H=os.path.dirname(os.path.abspath(__file__))+'/';S=H+'../site3/';out,base=sys.argv[1].rstrip('/')+'/',sys.argv[2]
-pw=open(H+'password').read().strip()
+pw=re.sub(r'[\s_\u2010-\u2015-]+','-',open(H+'password').read().strip().lower())   # as gate.js reads it: capitals and spaces do not matter
 saltf=H+'salt'
 if not os.path.exists(saltf): open(saltf,'wb').write(secrets.token_bytes(16))
 salt=open(saltf,'rb').read();key=hashlib.pbkdf2_hmac('sha256',pw.encode(),salt,600000,32);G=AESGCM(key)
