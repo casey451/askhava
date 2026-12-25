@@ -15,7 +15,7 @@
 //! The facts come through each module's `api`: the home's open-cards times and inbox switch from
 //! `businesses` and `portals`, its "Your numbers" fee total from `payments::api::business_statement`
 //! for this Arizona month and every other count from `quotes::api::quote_numbers`,
-//! `picks::api::pick_numbers` and `jobs::api::finished_counts` (T451); billing from the same
+//! `picks::api::{pick_numbers, connections}` and `jobs::api::{left_connected, finished_counts}` (T451); billing from the same
 //! statement and `payments::api::saved_cards` (brand and last four only, FEE-014), with no fee
 //! limit shown (no `api` reads it yet, D-3618, D-3664); the released job's page through `picks::api::released_view` with the session
 //! proof from [`crate::session_minter`] on every load (D-1739), with the pick's job number from
@@ -74,7 +74,7 @@ use laftly_businesses::api::{
 };
 use laftly_catalog::api::{Catalog, parse as parse_catalog};
 use laftly_core::api::{Clock, Settings, SystemClock, arizona_time};
-use laftly_jobs::api::{finished_counts, job_facts, job_number};
+use laftly_jobs::api::{finished_counts, job_facts, job_number, left_connected};
 use laftly_licensing::api::{CityRecord, ClassMap};
 use laftly_messaging::api::{NoticeEntry, SendingNumber, load_lines, still_away};
 use laftly_ops::api::{Actor, away_until};
@@ -83,7 +83,7 @@ use laftly_payments::api::{
     Tier, business_statement, period_fee_for, pick_fee, receipt_for, resolve_fee_facts,
     saved_cards,
 };
-use laftly_picks::api::pick_numbers;
+use laftly_picks::api::{connections, pick_numbers};
 use laftly_portals::api::{
     ACTION_ROUTE, ActionKind, AfterHoursBox, BILLING_ROUTE, BUSINESS_HOME_ROUTE, Basis,
     BusinessPrincipal, COMPLAINT_REPLY_ROUTE, COMPLAINTS_ROUTE, ChannelChangeError, ChannelFacts,
@@ -371,7 +371,9 @@ async fn your_numbers(
 ) -> Option<YourNumbers> {
     let quotes = quote_numbers(db, business, month).await.ok()?;
     let picks = pick_numbers(db, business, month).await.ok()?;
-    let finished = finished_counts(db, &picks.connected, month).await.ok()?;
+    let left = left_connected(db, month).await.ok()?;
+    let mine = connections(db, business, &left).await.ok()?;
+    let finished = finished_counts(db, &mine, month).await.ok()?;
     Some(YourNumbers {
         cards: quotes.cards,
         cards_without_quote: quotes.cards_without_quote,

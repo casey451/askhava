@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO licensing.list_import (source, list_date, rows_recorded, rows_skipped) VALUES ('city', '2026-12-24', $1, 0) RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "licensing.list_import",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "4197fcd1a7572a574ddf05dfd500041d1e96eec234f75d446be28fa3ae4fcaa7"
+}

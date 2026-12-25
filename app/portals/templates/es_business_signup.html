@@ -52,7 +52,8 @@
 </fieldset>
 <fieldset id="license-numbers"><legend>Sus números de licencia</legend>
 <p><label for="roc-number">Número de licencia del ROC, si tiene uno</label>
-<input type="text" id="roc-number" name="roc_number" maxlength="64" value="{{ entered.roc_number }}"></p>
+<input type="text" id="roc-number" name="roc_number" maxlength="64" value="{{ entered.roc_number }}"{% if error_for("roc_number").is_some() %} aria-invalid="true" aria-describedby="roc-number-error"{% endif %}>
+{% if let Some(reason) = error_for("roc_number") %}<span id="roc-number-error" class="error">{{ reason }}</span>{% endif %}</p>
 <p><label for="btr-number">Número de la Junta de Registro Técnico de Arizona (BTR), si tiene uno</label>
 <input type="text" id="btr-number" name="btr_number" maxlength="64" value="{{ entered.btr_number }}"></p>
 <p><label for="city-license-number">Número de licencia de negocio de la ciudad, si no necesita una licencia del estado</label>

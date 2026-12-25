@@ -33,6 +33,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/open_cards_digest.rs`: When the daily open-cards email goes, and to whom.
 - `src/optout.rs`: The one suppression list and the opt-out flow.
 - `src/optout_email.rs`: The two emails an opted-out homeowner may get instead of a text.
+- `src/optout_link.rs`: Filing a number's opt-out and START events under the active `VAULT_INDEX_KEY` version.
 - `src/optout_records.rs`: A homeowner's opt-out and START records, for her "Download my data" file.
 - `src/outbox_sender.rs`: The outbox sender: the `messaging.send_due` worker task that sends queued homeowner texts once.
 - `src/purge.rs`: The day-31 message body delete at Twilio.

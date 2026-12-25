@@ -73,8 +73,10 @@ const DYNAMIC_SQL_ALLOWED: [(&str, &str); 1] = [
 /// itself a finding (CON-022, D-3753, D-4418). A Rust call through another crate's `api` is no
 /// cross-schema call and never needs an entry.
 #[rustfmt::skip]
-const CROSS_SCHEMA_CALLS: [(&str, &str, &str); 1] = [
+const CROSS_SCHEMA_CALLS: [(&str, &str, &str); 3] = [
     ("migrations/0196_intake_consent_purge.sql", "messaging.last_message_at(", "CON-022's five-year guard on consent records reads the number's last message, which only `messaging` holds; `intake` may call `messaging` (kit/layers.json; D-3753, T563)"),
+    ("migrations/0270_intake_consent_event_clock.sql", "messaging.last_message_at(", "the same guard, in the function that replaces it and in the sweep's one decision (CON-022, D-7672)"),
+    ("migrations/0270_intake_consent_event_clock.sql", "messaging.last_optout_event_at(", "the newest opt-out event is one of the dates the 5 years count from, and only `messaging` holds the opt-out events (CON-022, D-7672)"),
 ];
 
 /// A cross-schema call list: (file, call, reason) triples (CON-022, D-3753).
@@ -1039,17 +1041,27 @@ const CALL_CASES: [(&str, Files, &str); 3] = [
     ("call_missing", &[(NEXT, "-- jobs (T002)\nCREATE TABLE jobs.next (id bigint);\n")], "migrations/0005_jobs_next.sql: listed in CROSS_SCHEMA_CALLS but the file is missing or never calls `picks.pick_count(`"),
 ];
 
-/// CON-022 (D-3753, D-4418, T563): the real list has exactly its one entry; the listed call alone
+/// CON-022 (D-3753, D-4418, T563): the real list has exactly its three entries (0270's two: D-7672); the listed call alone
 /// gives no finding; another name of that schema in the file, the same call in another file and an
 /// entry whose call is missing each give exactly one.
 #[test]
 fn td_sec_10_cross_schema_calls_are_exactly_the_listed_ones() {
     assert_eq!(
         CROSS_SCHEMA_CALLS.map(|(path, call, _)| (path, call)),
-        [(
-            "migrations/0196_intake_consent_purge.sql",
-            "messaging.last_message_at("
-        )]
+        [
+            (
+                "migrations/0196_intake_consent_purge.sql",
+                "messaging.last_message_at("
+            ),
+            (
+                "migrations/0270_intake_consent_event_clock.sql",
+                "messaging.last_message_at("
+            ),
+            (
+                "migrations/0270_intake_consent_event_clock.sql",
+                "messaging.last_optout_event_at("
+            ),
+        ]
     );
     let root = plant("call_allowed");
     write(&root, NEXT, NEXT_CALL);

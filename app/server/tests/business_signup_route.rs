@@ -1571,8 +1571,8 @@ async fn td_biz_49_the_first_sign_in_links_to_the_capability_step(pool: PgPool) 
 }
 
 /// TD-BIZ-49 (BIZ-049, BIZ-004, BIZ-007, SEC-042, SEC-048, D-3676): a saved tick outside the offer
-/// changes nothing and shows the form again; a cross-site or wrong-token save is a 403 and a
-/// `csrf_rejected` event that saves nothing; the save stores the step through `save_capability`
+/// changes nothing and shows the form again (422, D-7682); a cross-site or wrong-token save is a 403
+/// and a `csrf_rejected` event that saves nothing; the save stores the step through `save_capability`
 /// with after-hours held back while nobody covers, and answers 303 to the inbox check.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_biz_49_the_capability_step_saves_through_save_capability(pool: PgPool) {
@@ -1585,8 +1585,9 @@ async fn td_biz_49_the_capability_step_saves_through_save_capability(pool: PgPoo
     let at = (save.as_str(), session.as_str());
     let outside = answered(&session, &[("job_type", "electrical:panel upgrade")]);
     let (status, _, cache, html) = post_to(&app, at, &outside, "same-origin").await;
-    assert!(status == StatusCode::OK && cache == "no-store");
+    assert!(status == StatusCode::UNPROCESSABLE_ENTITY && cache == "no-store");
     assert!(html.contains("Pick the jobs we send you") && !html.contains("panel upgrade"));
+    assert!(html.contains("Nothing was saved. "), "L-3453");
     assert_eq!(saved_step(&pool, id).await, None, "BIZ-049: nothing stored");
     let events = Events::default();
     let guard = tracing::subscriber::set_default(events.clone());
@@ -1847,7 +1848,8 @@ async fn malformed_largest_job_keeps_the_amount_and_saves_nothing(pool: PgPool) 
 }
 
 /// TD-BIZ-49 (BIZ-049, LIC-002; Hermes L-2716, review): a trade switched off while the save waits
-/// is refused, and the form drawn again no longer offers it, so the next press can save.
+/// is refused, and the form drawn again says nothing was saved (L-3453, D-7682) and no longer offers
+/// it, so the next press can save.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn a_refused_capability_save_shows_the_checklist_as_it_is_now(pool: PgPool) {
     store_lists(&pool).await;
@@ -1870,8 +1872,12 @@ async fn a_refused_capability_save_shows_the_checklist_as_it_is_now(pool: PgPool
             hold.commit().await.expect("switched off");
         }
     );
-    assert_eq!(status, StatusCode::OK);
-    assert!(html.contains("Pick the jobs we send you"));
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "L-3453");
+    assert!(html.contains("<title>Error: Pick the jobs we send you"));
+    let words = "Nothing was saved. Your license does not cover some of these job types. \
+                 Check the list and save again.";
+    assert!(html.contains(&format!("<a href=\"#job-types\">{words}</a>")));
+    assert!(html.contains(&format!("class=\"field-error\">Error: {words}</p>")));
     assert!(
         !html.contains("value=\"plumbing_repair:"),
         "not offered again"

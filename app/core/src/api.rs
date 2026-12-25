@@ -51,7 +51,7 @@ pub use crate::settings::{
 pub use crate::spoken_numbers::{number_tokens, spoken_digits};
 pub use crate::task_queries::{
     dead_health_slot, enqueue_all, has_live_task, missing_task_hour, task_dedupe_key, task_has_key,
-    unfinished, without_task,
+    task_names, unfinished, without_task,
 };
 pub use crate::tasks::{
     ClaimTick, Claimed, DEFAULT_MAX_ATTEMPTS, HandlerError, HandlerFuture, LEASE_EXPIRED, Lease,
@@ -69,7 +69,8 @@ pub use crate::webhooks::{Dedupe, EventKey, WebhookError};
 /// LIC-007, LIC-039, JOB-006, D-3416: true while any `core.task` of `kind` whose dedupe key
 /// starts with `key_prefix` is due or running: not done and not dead-lettered (unlike
 /// [`unfinished`], which counts a dead letter). The daily license lists' start-up seed reads it, so
-/// a live chain is never doubled and a dead one is seeded again (T371).
+/// a live chain is never doubled and a dead one is seeded again (T371). It searches
+/// `task_unfinished_idx` as [`unfinished`] does.
 ///
 /// # Errors
 /// [`TaskError::Db`] when the read fails.
@@ -80,7 +81,8 @@ pub async fn due_or_running(
 ) -> Result<bool, TaskError> {
     sqlx::query_scalar!(
         r#"SELECT EXISTS (SELECT 1 FROM core.task WHERE kind = $1 AND done_at IS NULL
-           AND dead_at IS NULL AND starts_with(dedupe_key, $2)) AS "live!""#,
+           AND dead_at IS NULL AND starts_with(dedupe_key, $2)
+           AND dedupe_key ~>=~ $2 AND dedupe_key ~<~ ($2 || chr(1114111))) AS "live!""#,
         kind,
         key_prefix,
     )

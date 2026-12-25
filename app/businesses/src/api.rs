@@ -64,8 +64,8 @@ pub use crate::complaint_holds::{
 pub use crate::complaints::{
     BOX_CLOSED_KIND, CaseyView, Complaint, ComplaintError, DIGEST_ALERT, NewComplaint, PAUSE_COUNT,
     PAUSE_WINDOW_DAYS, PHONE_LINKED_KIND, REPLY_BOX, REPLY_MAX, Recorded, ReplyFacts, SAFETY_ALERT,
-    casey_views, complaints, has_safety_word, list_closed, phone_linked_line, record_complaint,
-    reply, run_box_closed, run_box_closed_at,
+    casey_views, complaints, has_safety_word, list_closed, record_complaint, reply, run_box_closed,
+    run_box_closed_at,
 };
 pub use crate::confirm_terms::{
     BUSINESS_TERMS_DOCUMENT, ConfirmTerms, confirm_assent_line, record_confirm_terms,
@@ -177,7 +177,10 @@ pub use crate::signup::{
     review_target, review_target_line, review_told, sign_up, stored_category_list, trade_count,
     waiting_on_record, waitlist_line, waitlisted,
 };
-pub use crate::signup_record::{RecordFound, SignupRecord, signup_record, signup_record_pooled};
+pub use crate::signup_record::{
+    RecordFound, SignupRecord, bind_typed_roc, keep_typed_roc, needs_roc_number, signup_record,
+    signup_record_pooled, signup_roc_number,
+};
 pub use crate::signup_view::{
     SignupProgress, match_recorded, same_pending_signup, signup_progress,
 };

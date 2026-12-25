@@ -73,6 +73,10 @@ const ES_SCHOOLS: &[(&str, AgeStop)] = &[
 const FIRST_PERSON: &[&str] = &["voy", "vengo", "vine", "ando", "estoy", "paso"];
 /// Infinitives that make a clause or continuation a pick-up or drop-off, not the sender's school.
 const ERRAND: &[&str] = &["recoger", "dejar"];
+/// Infinitives that do so too, but only before a child they plainly name ([`carried_child`]), since
+/// they also take a thing or anyone looked for ("llevar a mi hija", never "buscar a los niños",
+/// "llevar mi bici"; L-3379, D-7684).
+const ERRAND_CARRY: &[&str] = &["llevar", "traer", "buscar"];
 /// First-person errand verbs: before the personal `a` they make a clause an errand by themselves
 /// ("y recojo a mi hija", D-7415).
 const ERRAND_FIRST: &[&str] = &["recojo", "dejo", "llevo", "traigo"];
@@ -535,8 +539,8 @@ fn es_ordinal(t: &str) -> Option<(u8, bool)> {
 /// A named Spanish level at `k` (D-6090, D-6102, D-7415). After a clause end (`y`, `pero`, a mark)
 /// it counts unless the next clause passes ([`clause_passes`]; `lead_first` says the lead's verb
 /// is first person). Otherwise `primaria` counts only at the message end or before a grade; the
-/// others count unless a gerund, `a`, `de`, `por` before a person ([`names_person`]), `para
-/// recoger` or `para dejar` with its person ([`infinitive_errand`]) or a pick-up word follows
+/// others count unless a gerund, `a`, `de`, `por` before a person ([`names_person`]), `para` and
+/// an errand with its person ([`infinitive_errand`]) or a pick-up word follows
 /// (`por ahora`, `por la tarde` count).
 fn es_level(w: &[Word], k: usize, lead_first: bool) -> Option<AgeStop> {
     let (_, stop) = ES_SCHOOLS.iter().find(|(s, _)| *s == key(w, k))?;
@@ -626,11 +630,12 @@ fn blocks(x: &Word) -> bool {
 /// `por`, `a` or `de` at `j` right before an [`OWN`] possessive and one of [`OWN_CHILDREN`]
 /// ("por mi hijo", "los papeles de mi hija"; INT-038, D-7583).
 fn own_child(w: &[Word], j: usize) -> bool {
-    matches!(key(w, j), "por" | "a" | "de")
-        && !w[j].clause_end
-        && OWN.contains(&key(w, j + 1))
-        && !w[j + 1].clause_end
-        && OWN_CHILDREN.contains(&key(w, j + 2))
+    matches!(key(w, j), "por" | "a" | "de") && !w[j].clause_end && own_noun(w, j + 1)
+}
+
+/// An [`OWN`] possessive at `j` right before one of [`OWN_CHILDREN`] ("mis hijos").
+fn own_noun(w: &[Word], j: usize) -> bool {
+    OWN.contains(&key(w, j)) && !w[j].clause_end && OWN_CHILDREN.contains(&key(w, j + 1))
 }
 
 /// `a` or `para` at `j`, then an errand with its person ("a recoger a mi hijo", INT-038, D-7415).
@@ -640,13 +645,33 @@ fn linked_errand(w: &[Word], j: usize) -> bool {
 
 /// `recoger` or `dejar` at `j` right before its person, with or without the personal `a`; never
 /// `dejar de` (to quit) or a thing left or collected (INT-038, L-3387). After `recoger` the
-/// personal `a` may also name a [`COLLECTED`] adult or group (D-7583).
+/// personal `a` may also name a [`COLLECTED`] adult or group (D-7583). An [`ERRAND_CARRY`] verb at
+/// `j` needs a [`carried_child`] (L-3379, D-7684).
 fn infinitive_errand(w: &[Word], j: usize) -> bool {
-    ERRAND.contains(&key(w, j))
-        && !w[j].clause_end
-        && (personal_a(w, j + 1, PERSON_NOUNS)
-            || personal_a(w, j + 1, objects(key(w, j)))
-            || names_person(w, j + 1, PERSON_NOUNS))
+    let verb = key(w, j);
+    let to_child = if ERRAND.contains(&verb) {
+        personal_a(w, j + 1, PERSON_NOUNS)
+            || personal_a(w, j + 1, objects(verb))
+            || names_person(w, j + 1, PERSON_NOUNS)
+    } else {
+        ERRAND_CARRY.contains(&verb) && carried_child(w, j + 1)
+    };
+    to_child && !w[j].clause_end
+}
+
+/// Whether the words from `j`, right after an [`ERRAND_CARRY`] verb, name the sender's own child
+/// (INT-038, L-3379, D-7684): with or without the personal `a`, an [`OWN`] possessive and one of
+/// [`OWN_CHILDREN`], with at most two [`NOUN_MODIFIERS`] between ("a mis dos hijos"). A pupil says
+/// "los niños", "mi nena" and "mi chica" of friends, and a scrubber cut may be a friend or a street,
+/// so none of those count; in doubt the stop stays.
+fn carried_child(w: &[Word], j: usize) -> bool {
+    let at = j + usize::from(key(w, j) == "a" && !w[j].clause_end);
+    let between = (at + 1..w.len().min(at + 3))
+        .take_while(|&n| NOUN_MODIFIERS.contains(&key(w, n)) && !w[n].clause_end)
+        .count();
+    OWN.contains(&key(w, at))
+        && !w[at].clause_end
+        && OWN_CHILDREN.contains(&key(w, at + 1 + between))
 }
 
 /// The nouns the personal `a` may name after the infinitive `verb` besides [`PERSON_NOUNS`].

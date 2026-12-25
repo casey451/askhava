@@ -33,8 +33,8 @@ use laftly_ops::api::{WeekMinutes, minutes_for_week, record_minutes};
 use laftly_payments::api::{Share, charge_outcomes, free_shares, ledger_totals, paying_again};
 use laftly_picks::api::{confirmed_share, diagnostic_share, picked_requests};
 use laftly_quotes::api::{
-    active_businesses, diagnostic_quotes, jobs_by_trade, notes_returned, quotes_per_business,
-    request_quotes, requests_with_quotes,
+    TradeJobs, active_businesses, diagnostic_quotes, jobs_by_trade, jobs_carded_in, notes_returned,
+    quotes_per_business, request_quotes, requests_with_quotes,
 };
 use serde::Deserialize;
 use sqlx::PgConnection;
@@ -278,16 +278,17 @@ fn dollars(measure: M, cents: Option<i64>) -> Fig {
     fig(measure, cents.and_then(|c| ratio(c, 100)), |_| text)
 }
 
-/// OPS-039, D-468: request, first-quote and pick figures of `jobs` in `w`.
+/// OPS-039, D-468: request, first-quote and pick figures of `jobs` in `w`; the request-level ones
+/// read only `carded`, those of `jobs` carded in `w` (L-3040).
 async fn quote_figs(
     c: &mut PgConnection,
-    jobs: &[Uuid],
+    (jobs, carded): (&[Uuid], &[Uuid]),
     w: Window,
 ) -> Result<Vec<Fig>, OwnerToolError> {
-    let rq = read!(request_quotes(c, jobs, w.0, w.1));
+    let rq = read!(request_quotes(c, carded, w.0, w.1));
     let (n, within) = rq.map_or((0, [0; 3]), |r| (r.requests, r.within_24_hours));
-    let one = read!(requests_with_quotes(c, jobs, w, 1));
-    let two = read!(requests_with_quotes(c, jobs, w, 2));
+    let one = read!(requests_with_quotes(c, carded, w, 1));
+    let two = read!(requests_with_quotes(c, carded, w, 2));
     let pairs = read!(diagnostic_quotes(c, jobs));
     Ok(vec![
         share(M::QuotedWithin24h, part(within[0], n)),
@@ -376,9 +377,10 @@ async fn money_figs(
     Ok((figs, paid))
 }
 
-/// A window's routable jobs and requests started, each trade with its count, read once for every
-/// scope (L-0528, D-7660).
+/// A window's routable jobs and requests started, each trade with its count, and the jobs carded in
+/// it, read once for every scope (L-0528, D-7660).
 struct Asked {
+    carded: Vec<TradeJobs>,
     routable: Vec<(String, usize)>,
     started: Vec<(Option<String>, i64)>,
 }
@@ -388,9 +390,17 @@ impl Asked {
         let routable = read!(routable_jobs(c, w)).into_iter();
         let started = read!(requests_per_week(c, w)).into_iter();
         Ok(Self {
+            carded: read!(jobs_carded_in(c, w)),
             routable: routable.map(|t| (t.trade, t.jobs.len())).collect(),
             started: started.map(|r| (r.trade, r.requests)).collect(),
         })
+    }
+
+    /// The jobs of `trade`, or of all with `None`, carded in the window.
+    fn carded(&self, trade: Option<&str>) -> Vec<Uuid> {
+        let in_trade = |t: &&TradeJobs| trade.is_none_or(|want| t.trade == want);
+        let trades = self.carded.iter().filter(in_trade);
+        trades.flat_map(|t| t.jobs.iter().copied()).collect()
     }
 
     /// The routable jobs and the requests started of `trade`, or of all with `None`.
@@ -447,7 +457,7 @@ async fn scope_figs(
     set_aside: u16,
     free: Option<Share>,
 ) -> Result<Vec<Fig>, OwnerToolError> {
-    let mut figs = quote_figs(c, jobs, w).await?;
+    let mut figs = quote_figs(c, (jobs, &asked.carded(trade)), w).await?;
     figs.extend(pick_figs(c, jobs, w).await?);
     let (money, paid) = money_figs(c, jobs, w, set_aside, free).await?;
     figs.extend(money);
@@ -627,7 +637,7 @@ fn pre_launch_page(
 /// One scope per trade after the total, each row the week's and the pilot's figure.
 async fn scopes(
     c: &mut PgConnection,
-    (all, trades): (&[Uuid], &[laftly_quotes::api::TradeJobs]),
+    (all, trades): (&[Uuid], &[TradeJobs]),
     (week, pilot): (Window, Window),
     inputs: &ScorecardInputs,
     pilot_week: u32,

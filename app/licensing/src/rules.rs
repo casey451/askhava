@@ -10,6 +10,7 @@
 
 use unicode_normalization::UnicodeNormalization;
 
+use crate::city_list::names_of;
 use crate::handyman::{JobRequest, never_handyman};
 use crate::models::{
     Agency, CityListStanding, CityRecord, Eligibility, Holder, InspectionFee, Job, LicenseKind,
@@ -190,16 +191,10 @@ pub fn city_list_standing(business: &CityRecord, list: &[CityRecord]) -> CityLis
 
 /// The non-empty compared forms of a record's names.
 fn names(record: &CityRecord) -> Vec<String> {
-    [
-        Some(&record.business_name),
-        record.trade_name.as_ref(),
-        record.owner_name.as_ref(),
-    ]
-    .into_iter()
-    .flatten()
-    .map(|name| compared(name))
-    .filter(|name| !name.is_empty())
-    .collect()
+    names_of(record)
+        .map(compared)
+        .filter(|name| !name.is_empty())
+        .collect()
 }
 
 /// A license number entered by the business must equal the list's, when the list has one.

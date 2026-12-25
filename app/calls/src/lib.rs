@@ -18,6 +18,8 @@
 pub mod api;
 mod call_back;
 mod close_tasks;
+mod contact_records;
+mod count_purge;
 mod handlers;
 mod lifecycle;
 mod link_reply;

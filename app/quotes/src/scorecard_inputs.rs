@@ -7,7 +7,7 @@
 //! readers, windowed on their own event times, see a pick or charge in the window on a job carded
 //! earlier. A request is one carded job; request-level inputs ([`request_quotes`],
 //! [`requests_with_quotes`]) are windowed on the job's first card `sent_at` (at or after `from`,
-//! before `to`) and count only quotes received before `to`. Business-level inputs are windowed on
+//! before `to`), take [`jobs_carded_in`]'s list and count only quotes received before `to`. Business-level inputs are windowed on
 //! the quote's `received_at`. Counts and durations only; an empty window gives `None`.
 
 use jiff::{SignedDuration, Timestamp};
@@ -117,6 +117,35 @@ pub async fn jobs_by_trade(
             jobs: r.jobs,
         })
         .collect())
+}
+
+/// OPS-039, D-3921, L-3040: the jobs whose card was sent at or after `from` and before `to`, per
+/// trade, by trade name: the list for the request-level readers, so what they read is bounded by the
+/// window, not by every job ever carded. A job has one sent card at most
+/// (`quotes.shown_card_one_sent_idx`), so that card is its first and its trade is the one
+/// [`jobs_by_trade`] gives.
+///
+/// # Errors
+///
+/// [`QuotesError::Database`].
+pub async fn jobs_carded_in(
+    db: &mut PgConnection,
+    (from, to): (Timestamp, Timestamp),
+) -> Result<Vec<TradeJobs>, QuotesError> {
+    let rows = sqlx::query!(
+        "SELECT category, array_agg(job_id ORDER BY job_id) AS \"jobs!\" FROM quotes.shown_card \
+         WHERE sent_at >= $1 AND sent_at < $2 GROUP BY category ORDER BY category",
+        from.to_sqlx(),
+        to.to_sqlx()
+    )
+    .fetch_all(db)
+    .await
+    .map_err(|_| DB)?;
+    let trades = rows.into_iter().map(|r| TradeJobs {
+        trade: r.category,
+        jobs: r.jobs,
+    });
+    Ok(trades.collect())
 }
 
 /// The window's requests and their quotes (OPS-039).

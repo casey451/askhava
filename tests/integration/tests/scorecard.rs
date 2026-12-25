@@ -564,4 +564,7 @@ async fn l0528_the_unscoped_reads_run_once_a_window(pool: PgPool) {
         (executed(&one, routable).await, executed(&one, weekly).await),
         (2, 2)
     );
+    // L-3040 (D-7670): the jobs carded in each window, for the request-level figures.
+    let carded = "%shown_card WHERE sent_at >= $1 AND sent_at < $2 GROUP BY category%";
+    assert_eq!(executed(&one, carded).await, 2);
 }

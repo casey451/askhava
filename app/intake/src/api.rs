@@ -41,6 +41,7 @@ pub use crate::cards_out::{
     run_cards_approved, run_cards_approved_at, run_emergency_released, run_emergency_released_at,
     send_approved, send_emergency, send_emergency_job,
 };
+pub use crate::chat_purge::purge_chat_sessions;
 pub use crate::closing::{
     CLOSE_MENTION_TEMPLATE, CLOSE_WHICH_TEMPLATE, Closing, JOB_CLOSED_TEMPLATE,
     JOBS_CLOSED_TEMPLATE, answer_close, answer_close_for_page, close_from_page,
@@ -50,6 +51,7 @@ pub use crate::consent_purge::{
     CONSENT_PURGED, CONSENT_SWEEP_KIND, DueNumber, SweepStep, due_number, run_consent_sweep_at,
     schedule_consent_sweep, sweep_consent, sweep_number,
 };
+pub use crate::contact_records::{contact_has_request, contact_in_open_chat};
 pub use crate::conversation::{
     AGE_STOP_JOB_OPEN, Answer, JobStart, Opened, Recorded, Taken, ask_name_address, begin_job,
     hear, joining_job, record_answer, stop_if_under_18, take_name_address,

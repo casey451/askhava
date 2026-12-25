@@ -14,7 +14,7 @@ use std::sync::Arc;
 use laftly_businesses::api::AccountDirectory;
 use laftly_core::api::HandlerError;
 use laftly_privacy::api::{BusinessContactError, BusinessPurpose, Vault, read_business_mailbox};
-use secrecy::SecretString;
+use secrecy::{ExposeSecret, SecretString};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -28,6 +28,25 @@ impl VaultAccountDirectory {
     #[must_use]
     pub fn new(vault: Arc<Vault>) -> Self {
         Self { vault }
+    }
+
+    /// BIZ-033, D-3744, D-7657: the sign-in address the owner knows the team member with `mailbox`
+    /// by, read under `PhoneApproval` for the phone-linked email as for the owner's phones page;
+    /// `None` with no such mailbox.
+    ///
+    /// # Errors
+    /// A fixed sentence for any other failed read.
+    pub async fn member_address(
+        &self,
+        db: &mut PgConnection,
+        mailbox: Uuid,
+    ) -> Result<Option<String>, HandlerError> {
+        let purpose = BusinessPurpose::PhoneApproval;
+        match read_business_mailbox(db, &self.vault, purpose, mailbox).await {
+            Ok(address) => Ok(Some(address.expose_secret().to_owned())),
+            Err(BusinessContactError::NotFound) => Ok(None),
+            Err(_) => Err(HandlerError("the team member's address could not be read")),
+        }
     }
 }
 

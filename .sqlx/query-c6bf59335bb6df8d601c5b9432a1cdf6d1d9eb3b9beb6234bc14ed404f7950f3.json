@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT c.id AS \"id!\" FROM unnest($1::uuid[]) AS c (id)\n           WHERE NOT EXISTS (SELECT 1 FROM messaging.inbox_contact i WHERE i.contact_id = c.id)\n             AND NOT EXISTS (SELECT 1 FROM messaging.outbox o WHERE o.recipient_id = c.id)\n           ORDER BY 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "c6bf59335bb6df8d601c5b9432a1cdf6d1d9eb3b9beb6234bc14ed404f7950f3"
+}

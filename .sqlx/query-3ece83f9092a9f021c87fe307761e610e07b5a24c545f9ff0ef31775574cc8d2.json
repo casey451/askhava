@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH quiet AS (\n             SELECT k.index_version, k.digest FROM (\n               SELECT id, index_version, digest FROM messaging.optout_event\n               UNION ALL SELECT event_id, index_version, digest FROM messaging.optout_event_digest\n             ) AS k\n             JOIN messaging.optout_event e ON e.id = k.id\n             LEFT JOIN messaging.suppression s ON s.event_id = k.id\n             GROUP BY k.index_version, k.digest\n             HAVING max(e.effective_at) < now() - interval '1827 days'\n               AND bool_or(s.event_id IS NULL)\n           )\n           SELECT q.index_version AS \"index_version!\", q.digest AS \"digest!\" FROM quiet q\n           ORDER BY (row_number() OVER (ORDER BY q.index_version, q.digest) - 1\n                     + floor(extract(epoch FROM now()) / 86400) * $1::bigint) % count(*) OVER ()\n           LIMIT $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "index_version!",
+        "type_info": "Int2",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "digest!",
+        "type_info": "Bytea",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "3ece83f9092a9f021c87fe307761e610e07b5a24c545f9ff0ef31775574cc8d2"
+}

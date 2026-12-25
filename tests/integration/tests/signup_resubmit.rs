@@ -4,7 +4,8 @@
 //! sign-up row and one Stripe customer and shows the stored step; another name, license number,
 //! trade or browser signs up again; a failed read stores nothing. A failed write of the names or
 //! licenses stores nothing either, and the same browser finishes a sign-up whose record could not
-//! be read (L-3451, D-7642). All data is fake.
+//! be read (L-3451, D-7642) or whose ROC number came before any list (L-3452, D-7682). All data is
+//! fake.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -85,10 +86,15 @@ fn record_dir() -> (PathBuf, PathBuf) {
 }
 
 async fn world(pool: PgPool) -> World {
+    let w = listless_world(pool).await;
+    w.list_imported().await;
+    w
+}
+
+/// [`world`] before any ROC list has been imported (L-3452).
+async fn listless_world(pool: PgPool) -> World {
     let mut db = pool.acquire().await.expect("db");
     load_embedded(&mut db).await.expect("catalog");
-    let listed = import_roc_list(&mut db, date(2026, 11, 12), ROC_LIST).await;
-    listed.expect("roc list");
     drop(db);
     let (base, record) = record_dir();
     let customers = Arc::new(AtomicUsize::new(0));
@@ -216,6 +222,40 @@ impl World {
             b.cookies = format!("{}; {cookie}", b.cookies);
         }
         (status, html)
+    }
+
+    /// The first ROC list is imported.
+    async fn list_imported(&self) {
+        let mut db = self.pool.acquire().await.expect("db");
+        let listed = import_roc_list(&mut db, date(2026, 11, 12), ROC_LIST).await;
+        listed.expect("roc list");
+    }
+
+    /// Presses a step's button from `b` that sends nothing: "Mail the letter" while the record has
+    /// a phone shows the contact screen again.
+    async fn press(&self, b: &Browser) -> (StatusCode, String) {
+        let request = Request::post("/b/signup/letter")
+            .header(header::HOST, "laftly.test")
+            .header("sec-fetch-site", "same-origin")
+            .header(header::COOKIE, &b.cookies)
+            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+            .body(Body::from(format!("csrf={}", b.fields[0].1)))
+            .expect("request");
+        let (status, _, html) = answer(&self.app, request).await;
+        (status, html)
+    }
+
+    /// Every license check as "number status", and every number still kept unbound.
+    async fn numbers(&self) -> (Vec<String>, Vec<String>) {
+        let all = |sql: &'static str| sqlx::query_scalar::<_, String>(sql).fetch_all(&self.pool);
+        let checks = "SELECT license_number || ' ' || status FROM licensing.license_check \
+                      ORDER BY checked_at";
+        let kept = "SELECT typed_roc_number FROM businesses.signup \
+                    WHERE typed_roc_number IS NOT NULL ORDER BY submitted_at";
+        (
+            all(checks).await.expect("checks"),
+            all(kept).await.expect("kept"),
+        )
     }
 
     /// The businesses, sign-up rows and Stripe customers made.
@@ -542,4 +582,155 @@ async fn l3451_a_garage_door_business_signs_up_and_again_like_any_trade(pool: Pg
     ];
     assert_eq!(w.submit(&mut b, &both).await.0, StatusCode::OK);
     assert_eq!(w.made().await, (2, 2, 2), "another trade");
+}
+
+/// Nothing checked and `kept` still unbound, or the reverse.
+fn numbers(checks: &[&str], kept: &[&str]) -> (Vec<String>, Vec<String>) {
+    let owned = |all: &[&str]| all.iter().map(|s| (*s).to_owned()).collect();
+    (owned(checks), owned(kept))
+}
+
+/// L-3452, D-7682 (LIC-006, A11Y-030, WEB-019): a trade that needs an ROC license is refused with
+/// a blank number, in the page's language, and stores nothing; a trade that needs none is not.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3452_a_blank_roc_number_is_refused_on_the_form(pool: PgPool) {
+    let w = world(pool).await;
+    let mut b = w.browser().await;
+    let cases = [
+        ("", "en", "Enter your ROC license number."),
+        ("   ", "es", "Escriba su número de licencia del ROC."),
+    ];
+    for (number, lang, words) in cases {
+        for trade in ["plumbing_repair", "alarm_systems"] {
+            let typed = [("roc_number", number), ("lang", lang), ("category", trade)];
+            let (status, html) = w.submit(&mut b, &typed).await;
+            assert_eq!(status, StatusCode::OK);
+            let beside = format!("<span id=\"roc-number-error\" class=\"error\">{words}</span>");
+            assert!(html.contains(&beside), "{trade} {lang}");
+            assert!(html.contains(&format!("<a href=\"#roc-number\">{words}</a>")));
+            assert!(html.contains("value=\"Example Plumbing Co\""), "kept");
+            assert_eq!(w.made().await, (0, 0, 0));
+        }
+    }
+    assert!(!b.cookies.contains("laftly-signup"));
+    let none = [("roc_number", ""), ("category", "house_cleaning")];
+    assert_eq!(w.submit(&mut b, &none).await.0, StatusCode::OK);
+    assert_eq!(w.made().await, (1, 1, 1));
+}
+
+/// L-3452, D-7682 (LIC-007, BIZ-016, SEC-019): a number typed before any ROC list is kept with the
+/// sign-up, which answers 503; once a list exists the same browser's next step binds it, once, and
+/// goes on. The same form again meanwhile is the same sign-up.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3452_a_number_typed_before_any_list_is_bound_at_the_next_step(pool: PgPool) {
+    let w = listless_world(pool).await;
+    let mut b = w.browser().await;
+    let typed = [("roc_number", "roc 100001")];
+    for _ in 0..2 {
+        let (status, _) = w.submit(&mut b, &typed).await;
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(w.press(&b).await.0, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(w.made().await, (1, 1, 1));
+        assert_eq!(w.numbers().await, numbers(&[], &["ROC100001"]));
+    }
+    w.list_imported().await;
+    for _ in 0..2 {
+        let (status, html) = w.press(&b).await;
+        assert!(status == StatusCode::OK && html.contains("-0142"));
+        assert!(html.contains("Send the code") && w.match_passed().await);
+        assert_eq!(w.numbers().await, numbers(&["ROC100001 active"], &[]));
+    }
+    let (status, html) = w.submit(&mut b, &typed).await;
+    assert!(status == StatusCode::OK && html.contains("Send the code"));
+    assert_eq!(w.made().await, (1, 1, 1));
+}
+
+/// L-3452, D-7682: the same form posted again is a next step too.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3452_the_same_form_again_binds_the_kept_number(pool: PgPool) {
+    let w = listless_world(pool).await;
+    let mut b = w.browser().await;
+    w.submit(&mut b, &[]).await;
+    w.list_imported().await;
+    let (status, html) = w.submit(&mut b, &[]).await;
+    assert!(status == StatusCode::OK && html.contains("Send the code"));
+    assert!(w.match_passed().await);
+    assert_eq!(w.made().await, (1, 1, 1));
+    assert_eq!(w.numbers().await, numbers(&["ROC100001 active"], &[]));
+}
+
+/// L-3452, D-7682, SEC-019: only the sign-up's own browser binds its number. Without the binding
+/// cookie a step is refused, and the same form from another browser is that browser's own sign-up.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3452_another_browser_cannot_bind_a_kept_number(pool: PgPool) {
+    let w = listless_world(pool).await;
+    let mut b = w.browser().await;
+    w.submit(&mut b, &[]).await;
+    w.list_imported().await;
+    let mut other = w.browser().await;
+    assert_eq!(w.press(&other).await.0, StatusCode::FORBIDDEN);
+    assert_eq!(w.numbers().await, numbers(&[], &["ROC100001"]));
+    assert_eq!(w.submit(&mut other, &[]).await.0, StatusCode::OK);
+    assert_eq!(w.press(&other).await.0, StatusCode::OK);
+    assert_eq!(w.made().await, (2, 2, 2));
+    let (checks, kept) = w.numbers().await;
+    assert_eq!(
+        (checks.len(), kept.len()),
+        (1, 1),
+        "the first stays unbound"
+    );
+    assert_eq!(w.press(&b).await.0, StatusCode::OK);
+    assert_eq!(w.numbers().await.1.len(), 0);
+}
+
+/// L-3452, D-7682 (LIC-007, BIZ-016): a kept number the first list does not show is bound as not
+/// listed, passes no match and, with no record, waits for the owner, as it would with a list.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3452_a_kept_number_not_on_the_list_never_passes(pool: PgPool) {
+    let w = listless_world(pool).await;
+    let mut b = w.browser().await;
+    let typed = [("roc_number", "ROC999999")];
+    let (status, _) = w.submit(&mut b, &typed).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    w.list_imported().await;
+    let (status, html) = w.press(&b).await;
+    assert!(status == StatusCode::OK && html.contains("Your sign-up is saved"));
+    assert!(w.stored().await.starts_with("needs_review "));
+    assert!(!w.match_passed().await);
+    assert_eq!(w.numbers().await, numbers(&["ROC999999 not_listed"], &[]));
+}
+
+/// L-3452, D-7682 (CALL-012, A11Y-030, WEB-019): a changed ROC number with the text phone this
+/// browser's own sign-up holds is no server error: the form comes back saying so and nothing new
+/// is stored. A failed read of the phone is the bare failure (D-7412).
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3452_a_changed_number_with_the_same_text_phone_is_told_so(pool: PgPool) {
+    let w = world(pool).await;
+    w.texting_on().await;
+    let mut b = w.texts_browser().await;
+    assert_eq!(w.submit(&mut b, &TEXTS).await.0, StatusCode::OK);
+    let words = [
+        ("en", "That phone is on the sign-up you already started."),
+        (
+            "es",
+            "Ese teléfono ya está en el registro que usted empezó.",
+        ),
+    ];
+    for (lang, words) in words {
+        let changed = [TEXTS[0], TEXTS[1], ("roc_number", "ROC200001")];
+        let typed: Vec<_> = changed.into_iter().chain([("lang", lang)]).collect();
+        let (status, html) = w.submit(&mut b, &typed).await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(html.contains(&format!("class=\"error\">Error: {words}")));
+        assert!(html.contains("<a href=\"#text-phone\">"));
+        assert_eq!(w.made().await, (1, 1, 1));
+    }
+    w.run("ALTER TABLE messaging.sender_directory RENAME TO gone")
+        .await;
+    let changed = [TEXTS[0], TEXTS[1], ("roc_number", "ROC200001")];
+    let failed = w.submit(&mut b, &changed).await;
+    w.run("ALTER TABLE messaging.gone RENAME TO sender_directory")
+        .await;
+    assert_eq!(failed.0, StatusCode::INTERNAL_SERVER_ERROR, "D-7412");
+    assert_eq!(w.made().await, (1, 1, 1));
 }

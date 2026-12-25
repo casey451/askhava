@@ -9,6 +9,7 @@
 
 pub mod api;
 mod budget;
+mod budget_purge;
 mod checklist;
 mod health_figures;
 mod models;

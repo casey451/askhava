@@ -576,21 +576,3 @@ pub async fn phone_link_notice(
     .await?;
     Ok(true)
 }
-
-/// BIZ-033, BIZ-018, TD-BIZ-11: the owner email's line after team member `member` (the name the
-/// sender reads from the vault) linked the phone ending `last4`, in Spanish when `spanish`.
-#[must_use]
-pub fn phone_linked_line(member: &str, last4: &str, spanish: bool) -> String {
-    let domain = brand().domain();
-    if spanish {
-        let short = brand().es().short_name();
-        format!(
-            "{short}: {member}, de su equipo, vinculó el número que termina en {last4} a su cuenta. Si no lo reconoce, entre en {domain}/b y quítelo."
-        )
-    } else {
-        let short = brand().short_name();
-        format!(
-            "{short}: {member}, on your team, linked the phone number ending in {last4} to your account. If you don't recognize it, sign in at {domain}/b and remove it."
-        )
-    }
-}

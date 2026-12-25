@@ -14,9 +14,9 @@ use laftly_businesses::api::{
     EMERGENCY_TEST_KIND, LICENSE_CHANGE_KIND, NOTICE_KINDS, NoticeParts, OFF_REMOVED,
     OFF_SUSPENDED, Reapplied, Returned, Roles, SAMPLE_PICK_KIND, SenderLink, TeamError, add_member,
     add_owner, address_changed_words, after_hours_off_words, approve_phone, backup_changed_words,
-    create, emergency_test_words, license_change_words, link_phone, mark_returned,
+    change_phone_at, create, emergency_test_words, license_change_words, link_phone, mark_returned,
     phone_linked_words, reject_phone, remove_member, returned_words, run_notice_email,
-    sample_card_words, sample_pick_words, send_sample_card, waiting_phones,
+    sample_card_words, sample_pick_words, save_business_name, send_sample_card, waiting_phones,
 };
 use laftly_core::api::{
     Claimed, HandlerError, Lease, NewTask, Outcome, Registry, SystemClock, WorkerId, arizona_time,
@@ -38,6 +38,7 @@ const MEMBER_ADDRESS: &str = "member@example.test";
 const OLD_ADDRESS: &str = "old@example.test";
 const BACKUP_ADDRESS: &str = "backup@example.test";
 const MEMBER_NAME: &str = "Pat Example";
+const BUSINESS_NAME: &str = "Desert Pipe Co";
 const LAST4: &str = "0142";
 
 /// One email the fake provider took.
@@ -72,7 +73,7 @@ impl EmailAdapter for FakeMail {
 }
 
 /// The composition's parts: fake addresses for four mailboxes, Spanish for the members listed in
-/// `spanish`, the member's fake name and digits, the real Approve link and the re-test page.
+/// `spanish`, the member's fake name, the real Approve link and the re-test page.
 struct FakeParts {
     spanish: Vec<Uuid>,
 }
@@ -101,13 +102,6 @@ impl NoticeParts for FakeParts {
         _: Uuid,
     ) -> Result<Option<String>, HandlerError> {
         Ok(Some(MEMBER_NAME.to_owned()))
-    }
-    async fn line_last4(
-        &self,
-        _: &mut PgConnection,
-        _: (Uuid, Uuid),
-    ) -> Result<Option<String>, HandlerError> {
-        Ok(Some(LAST4.to_owned()))
     }
     async fn approve_link(
         &self,
@@ -221,6 +215,9 @@ async fn team(db: &mut PgConnection) -> Team {
     let member = add_member(db, owner, MEMBER_MAILBOX, Roles::BOTH, at(1))
         .await
         .expect("member");
+    save_business_name(db, business, (BUSINESS_NAME, None), None)
+        .await
+        .expect("name");
     for (mailbox, who) in [(OWNER_MAILBOX, owner.member), (MEMBER_MAILBOX, member)] {
         sqlx::query(
             "INSERT INTO businesses.mailbox_check (business_id, member_id, mailbox_id, open, \
@@ -336,7 +333,7 @@ fn expected((owner_es, member_es): (bool, bool)) -> Vec<([String; 2], Vec<&'stat
             vec![OWNER_ADDRESS],
         ),
         (
-            phone_linked_words(owner_es, (MEMBER_NAME, LAST4), "link"),
+            phone_linked_words(owner_es, (Some(MEMBER_NAME), Some(BUSINESS_NAME)), "link"),
             vec![OWNER_ADDRESS],
         ),
     ]
@@ -360,6 +357,7 @@ fn check(sent: &[Took], langs: (bool, bool), line: Uuid) {
             let body = flat(&body);
             match body.strip_suffix(" link") {
                 Some(before) => {
+                    assert!(!text.contains(LAST4), "no digit of the number: {text}");
                     assert!(text.contains(before), "{subject}: {text}");
                     assert!(text.contains(&approve), "{subject}: the Approve link");
                 }
@@ -588,6 +586,31 @@ async fn td_biz_45_no_phone_email_once_approved(pool: PgPool) {
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_45_no_phone_email_once_declined(pool: PgPool) {
     no_email_once_decided(pool, Before::Declined).await;
+}
+
+/// TD-BIZ-45, BIZ-033, D-7657 (L-2868): emails held up while the member changed the number again
+/// don't all go once they can: only the number the owner would approve is told, once.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_biz_45_only_the_current_number_is_emailed(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let t = team(&mut db).await;
+    let number = |last: u8| SecretString::from(format!("+155555501{last}"));
+    link_phone(&mut db, &AnyPhone, (t.member, false), &number(42), at(3))
+        .await
+        .expect("phone");
+    let line = waiting_phones(&mut db, t.business).await.expect("waiting")[0].line;
+    for (last, minute) in [(43, 4), (44, 5)] {
+        let by = (t.member, line);
+        change_phone_at(&mut db, &AnyPhone, by, &number(last), at(minute))
+            .await
+            .expect("changed");
+    }
+    let m = mailer(Vec::new());
+    run_due(&pool, &registry(&m)).await;
+    let sent = m.provider.sent.lock().expect("lock").clone();
+    assert_eq!(sent.len(), 1, "{sent:?}");
+    assert_eq!(sent[0].to, OWNER_ADDRESS);
+    assert_eq!(links(&mut db).await, 1, "one Approve link");
 }
 
 /// TD-BIZ-45, D-3186: with no sender the task fails and is tried again; nothing is sent.

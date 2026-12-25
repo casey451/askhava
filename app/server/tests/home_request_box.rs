@@ -620,7 +620,15 @@ async fn t866_switch_during_verify_refuses_open_and_future_vendor_calls(pool: Pg
             .filter(|(name, _)| name != "messaging.mode_state")
             .collect::<Vec<_>>()
     };
-    assert_eq!(without_switch(before), without_switch(after));
+    // PRIV-032, D-7676: only the mark "typed, not proven" goes, for Verify did accept the code.
+    let proven = |rows: Vec<(String, i64)>| {
+        let unmarked = |(name, n): (String, i64)| {
+            let marks = i64::from(name == "privacy.typed_contact");
+            (name, n - marks)
+        };
+        rows.into_iter().map(unmarked).collect::<Vec<_>>()
+    };
+    assert_eq!(proven(without_switch(before)), without_switch(after));
 }
 
 /// A verified chat session whose homeowner texting went live after the code: the router, the

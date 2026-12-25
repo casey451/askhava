@@ -18,6 +18,7 @@ use secrecy::{ExposeSecret, SecretString};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
+use crate::city_list::{candidates, names_of};
 use crate::imports::{ImportError, normalise_license_number, split};
 use crate::rules::{city_number_key, compared};
 
@@ -246,33 +247,15 @@ pub async fn city_match_number(
     names: (&str, Option<&str>),
     entered: Option<&str>,
 ) -> Result<Option<String>, ImportError> {
-    let own: Vec<String> = [Some(names.0), names.1]
-        .into_iter()
-        .flatten()
-        .map(compared)
+    let given = [Some(names.0), names.1].into_iter().flatten();
+    let own: Vec<String> = (given.clone().map(compared))
         .filter(|n| !n.is_empty())
         .collect();
-    let rows = sqlx::query!(
-        "SELECT e.business_name, e.trade_name, e.owner_name, e.license_number \
-         FROM licensing.city_license_entry e WHERE e.import_id = (SELECT id FROM \
-         licensing.list_import WHERE source = 'city' ORDER BY list_date DESC LIMIT 1)"
-    )
-    .fetch_all(&mut *conn)
-    .await
-    .map_err(|_| ImportError::Database)?;
-    let matching: Vec<Option<String>> = rows
+    let matching: Vec<Option<String>> = candidates(conn, given)
+        .await?
         .into_iter()
-        .filter(|r| {
-            [
-                Some(&r.business_name),
-                r.trade_name.as_ref(),
-                r.owner_name.as_ref(),
-            ]
-            .into_iter()
-            .flatten()
-            .any(|n| own.contains(&compared(n)))
-        })
-        .map(|r| r.license_number)
+        .filter(|row| names_of(&row.record).any(|n| own.contains(&compared(n))))
+        .map(|row| row.record.license_number)
         .collect();
     Ok(pick_number(&matching, entered))
 }

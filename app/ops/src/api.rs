@@ -30,6 +30,7 @@ pub use crate::alerts::{
 };
 pub use crate::audit_attempts::audit_attempt;
 pub use crate::audit_subjects::{AuditSubject, audit_count, audit_subjects, audited_ids};
+pub use crate::contact_records::contact_has_help_or_alert;
 pub use crate::digest_rows::{
     DigestAlert, DigestRow, StatusChangeRow, TradeActive, digest_alerts, digest_opened,
     digest_reminded, digest_sent, latest_digest, system_moved_to, system_status_changes,

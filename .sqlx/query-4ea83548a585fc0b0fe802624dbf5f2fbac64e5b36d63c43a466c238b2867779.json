@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT c.id AS \"id!\" FROM unnest($1::uuid[]) AS c (id)\n           WHERE coalesce(intake.consent_last_event_at(c.id) < now() - interval '1827 days', true)\n           ORDER BY 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "4ea83548a585fc0b0fe802624dbf5f2fbac64e5b36d63c43a466c238b2867779"
+}

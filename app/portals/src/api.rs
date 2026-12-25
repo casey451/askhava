@@ -101,10 +101,12 @@ pub use crate::business_signup::{
 };
 pub use crate::business_signup::{
     CONSENT_MISSING, DoneError, DoneFacts, Entered, NOTICE_OFF, OpenSignUp, PEST_ATTESTATION,
-    Parts, SIGNUP_ROUTE, Screen, SignupConsent, SignupRefusal, TEXT_PHONE_MISSING, done_facts,
-    done_lines, fee_numbers, notice_line, notice_on, refusal_problem, save_checked_links,
-    signup_channels, signup_page, submit_signup, submit_stored_signup,
+    PHONE_ON_SIGN_UP, Parts, ROC_MISSING, SIGNUP_ROUTE, Screen, SignupConsent, SignupRefusal,
+    TEXT_PHONE_MISSING, done_facts, done_lines, fee_numbers, notice_line, notice_on,
+    refusal_problem, save_checked_links, signup_channels, signup_page, submit_signup,
+    submit_stored_signup,
 };
+pub use crate::challenge_purge::purge_challenges;
 pub use crate::checkin::{CHECK_IN_ROUTE, checkin_routes};
 pub use crate::code_challenge::ConfirmCodeProof;
 pub use crate::confirm_pay::CONFIRM_SEND_ROUTE;
@@ -129,6 +131,7 @@ pub use crate::confirm_pay::{
 pub use crate::confirm_waiver::{
     ConfirmFee, ConfirmWaiverError, ConfirmedPick, decide_at_confirm, join_dates, release_no_fee,
 };
+pub use crate::contact_records::{contact_code_pending, contact_used_a_code};
 pub use crate::data_download::{
     ANSWER_WITHIN, Acted, DATA_CODE_ROUTE, DATA_REQUEST_ROUTE, DOWNLOAD_ROUTE, DataRequest,
     DataRequestKind, DeleteError, DownloadOwner, HeldItem, RequestError, Section, confirm_request,

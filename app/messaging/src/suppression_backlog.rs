@@ -32,9 +32,9 @@ pub async fn suppression_backlog(db: &mut PgConnection, vault: &Vault) -> Result
 }
 
 /// Counts the business text lines whose phone is known only by digests of an older index version
-/// (`messaging.sender_directory`, and `messaging.sender_held` while the business is paused): no
-/// batch keys them again, so once that version is dropped their texts would match no business
-/// (PRIV-024, L-1560, D-7664).
+/// (`messaging.sender_directory`, and `messaging.sender_held` for a phone waiting for the owner's
+/// approval): no batch keys them again, so once that version is dropped their texts would match
+/// no business (PRIV-024, L-1560, D-7664).
 ///
 /// # Errors
 ///

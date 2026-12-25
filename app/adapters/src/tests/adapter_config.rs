@@ -542,3 +542,29 @@ fn a_stand_in_resend_never_reaches_a_host_off_this_machine() {
         }
     }
 }
+
+/// L-2862, SEC-018, TXT-011 (D-558, D-7683): only a request that never left, a 4xx or Twilio's
+/// rate-limit code proves nothing was sent; any other 5xx, a lost or an unreadable answer does not.
+#[test]
+fn l2862_only_a_refusal_proves_nothing_was_sent() {
+    let vendor = |status, code| AdapterError::Vendor { status, code };
+    for (error, refused, limited) in [
+        (AdapterError::NotSent, true, false),
+        (AdapterError::InvalidId, true, false),
+        (AdapterError::BadConfig, true, false),
+        (vendor(400, Some(21211)), true, false),
+        (vendor(499, None), true, false),
+        (vendor(429, None), true, true),
+        (vendor(503, Some(20429)), true, true),
+        (vendor(399, None), false, false),
+        (vendor(500, None), false, false),
+        (vendor(502, Some(20500)), false, false),
+        (vendor(504, None), false, false),
+        (AdapterError::OutcomeUnknown, false, false),
+        (AdapterError::Decode, false, false),
+        (AdapterError::ObjectExists, false, false),
+    ] {
+        assert_eq!(error.refused(), refused, "{error:?}");
+        assert_eq!(error.rate_limited(), limited, "{error:?}");
+    }
+}

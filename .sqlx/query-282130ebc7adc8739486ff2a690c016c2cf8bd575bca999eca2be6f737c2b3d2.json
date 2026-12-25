@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM portals.code_challenge WHERE id IN (SELECT id FROM portals.code_challenge WHERE sent_at < $1::timestamptz - interval '30 days' LIMIT $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "282130ebc7adc8739486ff2a690c016c2cf8bd575bca999eca2be6f737c2b3d2"
+}

@@ -702,6 +702,135 @@ vault_vectors! {
     l3383_vault_unas: "unas";
 }
 
+/// Verbless `a` and `para` tails that are a parent's errand with llevar, traer or buscar: each ends
+/// in the person (L-3379, D-7684).
+const CARRY_ERRANDS: &[&str] = &[
+    ", a llevar a mi hija",
+    ", a llevar a mis dos hijos",
+    ", a buscar a nuestro nietito",
+    ", a llevar mis otros dos hijos",
+    " y voy a llevar a mi hija a la escuela",
+    ", para llevar a mis hijos",
+    ", a llevar mis hijos",
+    ", a traer a mi hijo",
+    ", a buscar a mi hijo",
+    ", para buscar a mi nieta",
+    " y a llevar a mi hija",
+    " y voy a buscar a mis hijos",
+];
+/// Tails with the same verbs that keep a pupil's stop: a thing, a sibling or parent, anyone looked
+/// for, friends and partners ("los niños", "mi nena", "mis chicas"), a cut name, no
+/// person, another clause, or a form with a pronoun on it, which is not read (L-3379, D-7684).
+const CARRY_NOT_ERRANDS: &[&str] = &[
+    ", a llevar mi bici",
+    ", a llevar a mi niña",
+    ", para traer a mis niños",
+    ", a buscar a nuestro bebé",
+    ", voy a buscar a mi nena",
+    ", voy a buscar a mi bebé",
+    ", a buscar a mi nina",
+    " y voy a buscar a mi primo hijo de mi tía",
+    " y voy a buscar a mi hermano mijo",
+    ", a llevar a mi amigo y su hijo",
+    ", a llevar al niño",
+    ", para traer a la niña",
+    ", a buscar a los niños",
+    ", a buscar a una niña",
+    ", a llevar a mi [removed]",
+    ", a buscar a mis chicos",
+    ", a llevar a mi chica",
+    ", para traer a nuestros muchachos",
+    ", a buscar a nuestra muchacha",
+    ", a llevar a mis dos chicos",
+    ", a buscar a los niños de mi salón",
+    " y voy a buscar a los niños de mi clase",
+    " y voy a buscar a unos niños",
+    " y voy a buscar a una niña",
+    ", voy a buscar a los niños",
+    " y voy a llevar a la niña a su escuela",
+    ", a buscar a mis chicas",
+    ", a traer a mis, hijos",
+    ", a llevar a mi hermano",
+    ", para traer mi tarea",
+    ", a traer a mi mamá",
+    ", a buscar trabajo",
+    ", para buscar un plomero",
+    ", a buscar chicas",
+    ", para buscar una chica",
+    ", a buscar a mi hermana",
+    ", a llevar",
+    ", a llevar, mi hija no está",
+    ", a llevar a cabo un proyecto",
+    ", a llevarlo",
+    ", a llevarla a mi hija",
+    ", para traerlos",
+    ", a buscarlo",
+    ", a buscar a los chicos",
+    ", a buscar a las chicas",
+    " y voy a buscar a unos muchachos",
+    " y voy a buscar a una chica",
+    ", voy a llevar a las muchachas",
+    ", a traer a un muchacho",
+    ", a buscar al chico",
+    ", a buscar a chicas",
+    ", a buscar a los dos chicos",
+    ", a buscar a las otras chicas",
+    ", a buscar a sus chicas",
+    ", a buscar a tu chico",
+    ", a buscar mis chicos",
+    ", a buscar a mis, chicos",
+    ", a buscar [removed] chico",
+    ", a buscar a [removed]",
+    ", a llevar a [removed]",
+    " y voy a traer a [removed]",
+    ", a llevar a [removed] niño",
+    ", a llevar a la [removed]",
+    ", a buscar [removed]",
+];
+
+/// L-3379, INT-038, D-7684: after every first-person lead and level, llevar, traer and buscar lift
+/// the stop where recoger and dejar do, and only when the errand ends in the person.
+#[test]
+fn l3379_llevar_traer_and_buscar_count_with_their_person() {
+    for lead in ["Estoy en la", "Voy a la", "ando en la"] {
+        for (level, stop) in ES_LEVELS {
+            for tail in CARRY_ERRANDS {
+                check(&format!("{lead} {level}{tail}"), NO);
+            }
+            for tail in CARRY_NOT_ERRANDS {
+                check(&format!("{lead} {level}{tail}"), *stop);
+            }
+        }
+    }
+}
+
+school_vectors! {
+    l3379_the_reported_line: "voy a la primaria, a llevar a mi hija" => NO;
+    l3379_para_with_no_comma: "voy a la secundaria para llevar a mi hija" => NO;
+    l3379_para_buscar_al_nino: "Voy a la prepa para buscar al niño" => U18;
+    l3379_para_with_a_thing: "Voy a la prepa para llevar mi tarea" => U18;
+    l3379_a_students_lead: "Soy estudiante de secundaria, a llevar a mi hija" => U18;
+    l3379_a_brother: "Voy a la secundaria para llevar a mi hermano" => U18;
+    l3379_seeks_the_boys: "Estoy en la primaria, a buscar a los chicos" => U13;
+    l3379_seeks_the_girls: "Estoy en la secundaria, a buscar a las chicas" => U18;
+    l3379_going_to_seek_boys: "Estoy en la secundaria y voy a buscar a unos muchachos" => U18;
+    l3379_seeks_a_cut_name: "Estoy en la secundaria, a buscar a [removed]" => U18;
+    l3379_para_seeks_the_girls: "Voy a la prepa para buscar a las chicas" => U18;
+    l3379_para_seeks_her_girls: "Voy a la prepa para buscar a mis chicas" => U18;
+    l3379_a_cut_al_before_a_child: "Estoy en la primaria, a buscar [removed] niño" => U13;
+    l3379_a_classmate: "Estoy en la primaria y voy a buscar a una niña" => U13;
+    l3379_a_students_errand: "Soy estudiante de secundaria, voy a buscar a los niños" => U18;
+    l3379_a_students_drop_off: "Estudio en la secundaria y voy a llevar a la niña a su escuela" => U18;
+    l3379_recoger_the_boys_is_unchanged: "Estoy en la primaria, a recoger a los chicos" => NO;
+    l3379_dejar_a_cut_name_is_unchanged: "Estoy en la primaria, a dejar a [removed]" => NO;
+}
+
+vault_vectors! {
+    l3379_vault_llevar: "llevar";
+    l3379_vault_traer: "traer";
+    l3379_vault_buscar: "buscar";
+}
+
 // L-1609, INT-038, D-7632: an English lead and its school stand in one sentence; a comma, an emoji,
 // an ellipsis or an abbreviation's dot inside it still stops.
 school_vectors! {

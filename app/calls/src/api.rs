@@ -32,6 +32,8 @@ pub use crate::call_back::{CallBack, call_back_dial, call_back_unavailable_twiml
 pub use crate::close_tasks::{
     CLOSE_EXPIRED_KIND, run_close_expired_at, run_close_line, schedule_close_expired,
 };
+pub use crate::contact_records::contact_has_line;
+pub use crate::count_purge::purge_counts;
 pub use crate::handlers::{
     DIALED_STATUS_PATH, FinishedCall, HOMEOWNER_CALL_QUERY, LoggedCall, call_log,
     call_start_confirmed, dial_twiml, finished_call, line_parties, log_finished_call,

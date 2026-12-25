@@ -438,8 +438,9 @@ fn register_business_clocked(registry: &mut Registry, clock: &Arc<dyn Clock>) {
 const APPROVE_LINK_LIFE: jiff::SignedDuration = jiff::SignedDuration::from_hours(7 * 24);
 
 /// The business event emails' parts (T329, D-3112, D-3684, T490): each address through
-/// [`account_directory::VaultAccountDirectory`] (D-4293); no name, digits or language choice is
-/// readable yet (D-3186), so English is used; the Approve link is
+/// [`account_directory::VaultAccountDirectory`] (D-4293); a team member is named by their sign-in
+/// address, as on the phones page (D-3744, D-7657); no language choice is readable yet (D-3186), so
+/// English is used; the Approve link is
 /// `portals::api::mint_action_link`'s and the re-test link is the Emergency emails page.
 struct PortalNoticeParts(account_directory::VaultAccountDirectory);
 
@@ -460,17 +461,10 @@ impl laftly_businesses::api::NoticeParts for PortalNoticeParts {
     }
     async fn member_name(
         &self,
-        _: &mut sqlx::PgConnection,
-        _: Uuid,
+        db: &mut sqlx::PgConnection,
+        mailbox: Uuid,
     ) -> Result<Option<String>, laftly_core::api::HandlerError> {
-        Ok(None)
-    }
-    async fn line_last4(
-        &self,
-        _: &mut sqlx::PgConnection,
-        _: (Uuid, Uuid),
-    ) -> Result<Option<String>, laftly_core::api::HandlerError> {
-        Ok(None)
+        self.0.member_address(db, mailbox).await
     }
     async fn approve_link(
         &self,

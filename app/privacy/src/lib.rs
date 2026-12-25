@@ -26,6 +26,7 @@ mod rotation_backlog;
 mod scrub;
 mod scrub_context;
 mod suppression_phone;
+mod typed_contact;
 mod update_email;
 mod vault;
 

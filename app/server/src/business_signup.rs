@@ -15,7 +15,7 @@
 //! only when its seal verifies, the wording always `consent_wording` (CON-019); the names screened
 //! (D-2943); the mailbox minted by `mailbox_for` (D-3262); `submit_stored_signup` (BIZ-001); the names,
 //! the pest attestation and agency license (D-2711, D-2712); the ROC number bound once by
-//! `check_license`; then `signup_record_pooled` read in this request decides the match and flag
+//! `check_license`, or kept until a list exists ([`Form::own_record`], D-7682); then `signup_record_pooled` read in this request decides the match and flag
 //! (`record_match`, BIZ-016) and the screen: the masked contact, the saved-sign-up screen for
 //! `NoContact` (needs review), or a bare 503 with `Retry-After` for `Unreadable` and `Unbound`.
 //! The names and licenses are stored in the sign-up's own transaction (L-3451, D-7642).
@@ -42,7 +42,7 @@
 //! `?step=` names a guided screen. A `POST` shows the screen its `?step=` names; the check screen's
 //! form is pointed at `?step=save`, whose post saves through `save_capability` (T369's after-hours
 //! rule) and answers 303 to [`INBOX_CHECK_ROUTE`]; a tick outside the offer saves nothing and shows
-//! the form again.
+//! the form again, saying so (422, D-7682).
 //!
 //! T461 (BIZ-016, BIZ-019, BIZ-040, BIZ-058, SEC-014, D-3676, D-3743, D-3830): after the identity
 //! code, [`SERVICE_AREA_ROUTE`] saves the base ZIP and radius and sends the first email code;
@@ -93,14 +93,15 @@ use laftly_businesses::api::{
     signup_code_taken, signup_mailbox,
 };
 use laftly_businesses::api::{
-    BusinessesError, Known, TradeOffer, business_names, offer_for, save_capability,
+    BusinessesError, Known, TradeOffer, business_names, keep_typed_roc, needs_roc_number,
+    offer_for, save_capability,
 };
 use laftly_businesses::api::{
     ConsentChannel, ContactKind, MaskedContact, NameRefusal, RecordFound, SignUpForm, SignedUp,
     SignupError, SignupRecord, SignupSettings, Step, business as stored_business,
     check_code_pooled, check_stored_signup, match_recorded, next_step, number_is_old, record_match,
-    save_business_name, screen_names, send_code_pooled, signup_progress, signup_record_pooled,
-    stored_category_list, stored_enabled, waiting_on_record,
+    save_business_name, screen_names, send_code_pooled, signup_progress, stored_category_list,
+    stored_enabled, waiting_on_record,
 };
 use laftly_businesses::api::{
     GuardedOpener, LinkOpener, LinkRefusal, ReviewLinks, ReviewSite, check_links,
@@ -808,7 +809,8 @@ impl Form {
         };
         // L-3318, D-7581: the same form posted again stores nothing new and shows its stored step.
         let typed = (&links, channels.text_phone.as_ref());
-        let minted = self.minted(vault, (posted, &mut form), typed, (csrf, jar, now));
+        let kept = (posted, &mut form, &entered);
+        let minted = self.minted(vault, kept, typed, (csrf, jar, now));
         let tx = match minted.await {
             Ok(tx) => tx,
             Err(answer) => return *answer,
@@ -870,6 +872,7 @@ impl Form {
             refusal,
             SignupRefusal::NoConsent
                 | SignupRefusal::NoTextPhone
+                | SignupRefusal::NoRocNumber
                 | SignupRefusal::Signup(
                     SignupError::NoEmail | SignupError::BadCategories | SignupError::BadSourceCode
                 )
@@ -950,8 +953,7 @@ impl Form {
     /// put in an error. `Unreadable` and `Unbound` change nothing and answer 503 with
     /// `Retry-After`. No connection is held during the outside lookup (L-3184).
     async fn contact(&self, business: Uuid, csrf: Asked<'_>, now: Timestamp) -> Response {
-        let records = Records(self.start.records.as_ref());
-        let Ok(record) = signup_record_pooled(&self.pool, &records, business).await else {
+        let Ok(record) = self.own_record(business).await else {
             return failure("sign-up record");
         };
         if self.matched(business, &record, now).await.is_err() {
@@ -1079,8 +1081,7 @@ impl Form {
             Ok(reached) => reached,
             Err(answer) => return *answer,
         };
-        let records = Records(self.start.records.as_ref());
-        let Ok(record) = signup_record_pooled(&self.pool, &records, business).await else {
+        let Ok(record) = self.own_record(business).await else {
             return failure("sign-up record");
         };
         if !matched && self.matched(business, &record, now).await.is_err() {
@@ -1529,8 +1530,7 @@ fn not_now(why: &'static str) -> Response {
 /// D-2943, D-2711, D-2712, LIC-015, LIC-016, LIC-047: the screened names, a pest business's
 /// complete attestation, the `btr_number` for a home-inspection or alarm category (the BTR's
 /// licenses, stored `typed_unchecked` until a BTR source checks it, LIC-034, D-4310; never for septic pumping, whose ADEQ license the form has no field for, D-3726) and
-/// the ROC number bound once by `check_license` (nothing before any ROC list or with
-/// no number). An incomplete attestation or a blank agency number records nothing for that agency.
+/// the ROC number bound once by `check_license`, or kept unbound before any ROC list (D-7682). An incomplete attestation or a blank agency number records nothing for that agency.
 ///
 /// On the sign-up's transaction, so an error leaves nothing of the sign-up stored (L-3451).
 async fn licenses(db: &mut PgConnection, business: Uuid, posted: &Posted<'_>) -> Result<(), ()> {
@@ -1553,7 +1553,8 @@ async fn licenses(db: &mut PgConnection, business: Uuid, posted: &Posted<'_>) ->
         return Ok(());
     };
     match check_license(db, business, roc).await {
-        Ok(_) | Err(ImportError::NoList) => Ok(()),
+        Ok(_) => Ok(()),
+        Err(ImportError::NoList) => keep_typed_roc(db, business, roc).await.map_err(drop),
         Err(_) => Err(()),
     }
 }
@@ -1581,7 +1582,8 @@ fn typed_licenses<'a>(posted: &Posted<'a>) -> (Option<PestAttestation>, Vec<(Age
 
 /// CON-019, BIZ-001, BIZ-019, BIZ-053, D-3725: the form's refusals that `submit_stored_signup` would give
 /// after the mailbox is minted (no channel, a text box with no phone, a category or source code
-/// `check_stored_signup` refuses), checked first so a refused form leaves no `privacy.business_mailbox`
+/// `check_stored_signup` refuses) and a blank ROC number for a trade that needs one (LIC-006,
+/// D-7682; not on the waitlist, which stores no license), checked first so a refused form leaves no `privacy.business_mailbox`
 /// row behind. The mailbox is checked with a placeholder; the caller sets the minted one.
 async fn checked_form(
     posted: &Posted<'_>,
@@ -1603,7 +1605,13 @@ async fn checked_form(
         g_code: None,
     };
     let checked = check_stored_signup(pool, map, &form).await;
-    checked.map_err(SignupRefusal::Signup)?;
+    let waitlist = checked.map_err(SignupRefusal::Signup)?;
+    if !waitlist && posted.given("roc_number").is_none() {
+        let needed = needs_roc_number(pool, &form.categories).await;
+        if needed.map_err(|e| SignupRefusal::Signup(SignupError::Businesses(e)))? {
+            return Err(SignupRefusal::NoRocNumber);
+        }
+    }
     Ok(form)
 }
 
@@ -2070,6 +2078,17 @@ fn capability_shown(
     shown(html)
 }
 
+/// BIZ-049, A11Y-018, D-7682: the one-page form after a save that covered too much: a 422 saying
+/// nothing was saved, or still the error it is when the page could not be drawn.
+fn not_covered(list: &Checklist, values: &CapabilityValues, csrf: &str) -> Response {
+    let problems = [CapabilityProblem::NotCovered];
+    let mut page = capability_shown(list, (CapabilityStep::All, values, &problems), csrf);
+    if page.status().is_success() {
+        *page.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
+    }
+    page
+}
+
 /// BIZ-049, BIZ-004, SEC-004, D-3676: `GET` [`CAPABILITY_ROUTE`], the owner's checklist with every
 /// job type the license covers ticked; it changes nothing.
 async fn capability_get(
@@ -2097,8 +2116,8 @@ async fn capability_get(
 /// BIZ-049, BIZ-004, BIZ-007, SEC-042, D-3676, D-3851: `POST` [`CAPABILITY_ROUTE`] after the CSRF
 /// check. A `?step=` naming a screen shows it with the posted answers; [`SAVE_STEP`] saves them
 /// through `save_capability` (an after-hours "yes" held back while nobody covers, T369) and
-/// answers 303 to [`INBOX_CHECK_ROUTE`]. Missing answers, or a tick outside the offer
-/// (`NotCovered`, nothing stored), show the one-page form again.
+/// answers 303 to [`INBOX_CHECK_ROUTE`]. Missing answers show the one-page form again; so does a
+/// tick outside the offer, as a 422 that says nothing was saved (`NotCovered`, D-7682).
 async fn capability_post(
     State(inbox): State<Inbox>,
     Extension(site): Extension<RequestSite>,
@@ -2137,7 +2156,7 @@ async fn capability_post(
         Ok(_) => see_other(INBOX_CHECK_ROUTE),
         // L-2716: the offer changed since `list` was read, so draw the form from what holds now.
         Err(BusinessesError::NotCovered) => match checklist(&mut db, business).await {
-            Some(list) => capability_shown(&list, (CapabilityStep::All, &values, &[]), &csrf),
+            Some(list) => not_covered(&list, &values, &csrf),
             None => failure("capability checklist"),
         },
         Err(_) => failure("capability save"),

@@ -25,7 +25,10 @@ pub use crate::business_contacts::{
     mailboxes_of, read_business_mailbox, read_staff_phone, retain_old_mailbox,
     rotate_business_batch, store_staff_phone,
 };
-pub use crate::consent_phone::{CONSENT_PHONE_CLEARED, PhoneClear, clear_consent_phone};
+pub use crate::consent_phone::{
+    CONSENT_PHONE_CLEARED, PhoneClear, clear_consent_phone, contacts_of_phone_digests,
+    held_phone_digests,
+};
 pub use crate::contact_fields::{CONTACT_FIELDS_SET, set_name_address};
 pub use crate::conversation_email::{
     CONVERSATION_EMAIL_STORED, ConversationAddress, keep_conversation_address,
@@ -77,6 +80,10 @@ pub use crate::scrub::{
 };
 pub use crate::scrub_context::read_inbound_for;
 pub use crate::suppression_phone::phone_for_index;
+pub use crate::typed_contact::{
+    DueContact, IN_USE, TYPED_CONTACT_DELETED, TYPED_CONTACT_LIFE, claim_typed_contact,
+    delete_typed_contact, keep_typed_contact, store_typed_contact, typed_contacts_due,
+};
 pub use crate::update_email::{
     UPDATE_EMAIL_BOUNCED, UPDATE_EMAIL_CONFIRMED, UPDATE_EMAIL_STORED, UpdateAddress, UpdateEmail,
     UpdateStatus, confirm_update_address, mark_update_bounced, read_update_address,

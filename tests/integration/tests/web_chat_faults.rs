@@ -1,7 +1,8 @@
-//! The web chat at `/request` when the database fails (L-3364, L-2465, D-7652; CON-025, A11Y-030,
-//! INT-002, INT-004, PRIV-016), served by the assembled router against PostgreSQL: a failed read of
+//! The web chat at `/request` when the database fails (L-3364, L-2465, L-2467, D-7652, D-7681;
+//! CON-025, AI-026, A11Y-030, INT-002, INT-004, PRIV-016), served by the assembled router against PostgreSQL: a failed read of
 //! the texting number logs one warning that holds none of her words, and a message whose turn fails
-//! comes back in the box and joins the chat once, when it is answered. Fake job words only.
+//! comes back in the box and joins the chat once, when it is answered; a failed read of the AI
+//! switch shows AI-026's line. Fake job words only.
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
@@ -10,7 +11,7 @@ use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
 use axum::http::{Request, header};
 use jiff::Timestamp;
-use laftly_core::api::MIGRATOR;
+use laftly_core::api::{Environment, MIGRATOR};
 use laftly_messaging::api::{Audience, SendingNumber, switch_off};
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -114,6 +115,29 @@ async fn a_failed_texting_number_read_is_logged_once(pool: PgPool) {
         assert!(lines[0].contains(step), "{lines:?}");
         assert!(!lines[0].contains("fakemarker"), "{lines:?}");
     }
+}
+
+/// AI-026, L-2467: while the AI switch is off the page has no AI line; once the switch can't be read
+/// the page still shows, with the line, since the AI may be on by now, and logs one warning.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l2467_an_unread_ai_switch_shows_the_ai_line_and_is_logged_once(pool: PgPool) {
+    const LINE: &str = "An AI service helps word our questions.";
+    let (warnings, _guard) = site_warnings::capture();
+    let parts = RouterParts::from((None, None, None, None)).with_environment(Environment::Live);
+    let app = build_router(pool.clone(), Router::new(), parts);
+    warnings.take();
+    let (status, page, _) = send(&app, "GET", "", String::new()).await;
+    assert_eq!((status, page.contains(LINE)), (200, false));
+    assert!(warnings.take().is_empty());
+    sqlx::query("ALTER TABLE ai.switch_history RENAME TO switch_history_gone")
+        .execute(&pool)
+        .await
+        .expect("rename");
+    let (status, page, _) = send(&app, "GET", "", String::new()).await;
+    assert_eq!((status, page.contains(LINE)), (200, true));
+    let lines = warnings.take();
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].contains("AI switch"), "{lines:?}");
 }
 
 /// L-3364, INT-047: a link's source code that can't be read is logged once, and the page shows.

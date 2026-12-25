@@ -6,7 +6,7 @@
 
 | Class | Examples | Where | Retention (requirement) | Protection |
 |---|---|---|---|---|
-| D1 Homeowner contact | Name, phone, email, address, on-site contact | Contact vault only (PRIV-001) | 180 days after job close unless held; phone with consent records 5 years (PRIV-007, CON-022) | Field encryption, audited reads, listed readers (PRIV-002 to PRIV-004) |
+| D1 Homeowner contact | Name, phone, email, address, on-site contact | Contact vault only (PRIV-001) | 180 days after job close unless held; phone with consent records 5 years (PRIV-007, CON-022); a number typed in the web chat and never proven, 48 hours (PRIV-032) | Field encryption, audited reads, listed readers (PRIV-002 to PRIV-004) |
 | D2 Homeowner photos | Job photos | Object storage, app-encrypted (PRIV-023) | 30 days after close (PRIV-009) | AES-GCM under the vault key; metadata stripped (PRIV-014) |
 | D3 Message bodies at the SMS provider | Texts sent and received | Twilio | Deleted through the API 31 days after receipt (PRIV-027) | Redaction job (T276 DONE) |
 | D4 Job text (contact removed) | Request description | Job records | 3 years (PRIV-008) | Scrubbed before storage and AI (PRIV-006) |
@@ -19,6 +19,7 @@
 | D11 Backups | Nightly encrypted export | Object storage | 30 days, object lock (OPS-013, PRIV-029) | Encrypted to an offline recipient key (PRIV-024) |
 | D12 Secrets | `VAULT_KEY`, `VAULT_INDEX_KEY`, `ID_SECRET`, photo-link key, export key, vendor keys | Host sealed variables; offline paper escrow | Until rotated | Inventory with owner, storage, escrow and rotation trigger in the runbook (PRIV-024, T117); never in the repo |
 | D13 Source and build state | Code, plan, runner state | GitHub | Indefinite | Public repo; fake data only (`BUILD_BRIEF.md:66`); gitleaks and PII scan |
+| D14 Short-lived technical records | PIN-try, LINK and AI-call counters, code challenges, web chat sessions | Database | 7 days; code challenges 30 days (PRIV-010, D-7658) | Digests, IDs, counts and times only |
 
 ## 2. Systems and environments
 
