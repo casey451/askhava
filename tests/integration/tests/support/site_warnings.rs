@@ -1,7 +1,7 @@
 //! The warnings and errors the `laftly_site` crate logs on a test's own thread, for a test that
 //! counts them (L-3364, L-3360, D-7652). Hold the guard [`capture`] returns for the whole test.
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use tracing::subscriber::DefaultGuard;
 
@@ -10,7 +10,13 @@ use tracing::subscriber::DefaultGuard;
 pub struct SiteWarnings(Arc<Mutex<Vec<String>>>);
 
 /// Starts the capture for this thread.
+///
+/// A second subscriber stays alive for the whole program: while there is only one, `tracing` asks
+/// the logging thread's own whether a new event is wanted, so another test that reached a warning
+/// first, with no capture of its own, would switch that warning off for this one too.
 pub fn capture() -> (SiteWarnings, DefaultGuard) {
+    static SECOND: OnceLock<tracing::Dispatch> = OnceLock::new();
+    SECOND.get_or_init(|| tracing::Dispatch::new(SiteWarnings::default()));
     let lines = SiteWarnings::default();
     let guard = tracing::subscriber::set_default(lines.clone());
     tracing::callsite::rebuild_interest_cache();
