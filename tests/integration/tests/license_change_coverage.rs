@@ -23,6 +23,10 @@ use laftly_ops::api::{Actor, COVERAGE_ALERT};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
+#[path = "../../../app/server/tests/support/clear_hour.rs"]
+mod clear_hour;
+use clear_hour::clear_of_the_hour;
+
 const TOWN: &str = "lake_havasu_city";
 const ELECTRICAL: &str = "electrical";
 
@@ -88,6 +92,7 @@ async fn r11_business(db: &mut PgConnection) -> Uuid {
 /// The catalog stored and one electrical request this Arizona month, so an electrical count under
 /// 2 alerts (OPS-006, D-459); `report_edit` counts at the real clock.
 async fn setup(db: &mut PgConnection) {
+    clear_of_the_hour().await;
     laftly_catalog::api::load(db, &catalog())
         .await
         .expect("catalog stored");

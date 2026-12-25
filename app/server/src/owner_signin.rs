@@ -133,6 +133,12 @@ pub fn routes(pool: PgPool, vault: Option<Arc<Vault>>) -> Router {
     routes_for_domain(pool, brand().domain(), vault)
 }
 
+/// [`routes`] on `clock`, for a test whose tries must all fall in one clock hour (D-7661).
+pub fn routes_at(pool: PgPool, clock: Arc<dyn Clock>, vault: Option<Arc<Vault>>) -> Router {
+    let auth = relying_party(brand().domain()).with_vault(vault);
+    served(pool, clock, auth)
+}
+
 /// The routes over `pool`, timed by `clock`, behind `no-store` and the cross-site refusal.
 fn served(pool: PgPool, clock: Arc<dyn Clock>, auth: OwnerAuth) -> Router {
     let security = WebSecurity::new(pool.clone(), Arc::clone(&clock));
@@ -506,14 +512,23 @@ async fn sign_out_all(
 /// webauthn-rs refuses `domain`, passkey challenge and answer answer 503, while sign-out, step-up
 /// and password sign-in stay served.
 pub fn routes_for_domain(pool: PgPool, domain: &str, vault: Option<Arc<Vault>>) -> Router {
-    let auth = match OwnerAuth::new(domain, &format!("https://{domain}")) {
+    served(
+        pool,
+        Arc::new(SystemClock),
+        relying_party(domain).with_vault(vault),
+    )
+}
+
+/// The passkey relying party for `domain`, or the unavailable one, logged, when it is refused
+/// (L-0157).
+fn relying_party(domain: &str) -> OwnerAuth {
+    match OwnerAuth::new(domain, &format!("https://{domain}")) {
         Ok(auth) => auth,
         Err(error) => {
             tracing::error!(%error, "owner passkey relying party unavailable");
             OwnerAuth::unavailable()
         }
-    };
-    served(pool, Arc::new(SystemClock), auth.with_vault(vault))
+    }
 }
 
 /// L-0157: the 503 a passkey challenge or answer returns when the relying party is unavailable.

@@ -21,15 +21,19 @@ use laftly_businesses::api::{Acting, Roles, add_member, add_owner, create, remov
 use laftly_core::api::{Claimed, ManualClock, brand};
 use laftly_portals::api::{
     BUSINESS_SESSION_LIFE, CookieJar, LINK_LIFE, LINKS_PER_LIFE, Need, PortalsError, Realm,
-    SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn, SignInAddress, SignInMail, business_principal,
-    may_confirm, run_member_removed, signin_form, signin_open, signin_post, signin_request,
-    start_session,
+    SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SecurityEventKind, SignIn, SignInAddress, SignInMail,
+    business_principal, may_confirm, run_member_removed, signin_form, signin_open, signin_post,
+    signin_request, start_session,
 };
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tokio::sync::Semaphore;
 use tower::ServiceExt;
+
+#[path = "support/failed_alert.rs"]
+mod failed_alert;
+use failed_alert::{alert_will_fail, kept};
 
 const HOST: &str = "laftly.test";
 
@@ -588,3 +592,17 @@ async fn l0201_send_failure_keeps_the_same_sent_page(pool: PgPool) {
 #[path = "../../../app/server/tests/support/settled.rs"]
 mod settled;
 use settled::settled;
+
+/// SEC-004, SEC-048, D-7661: when only the burst alert can't be raised, a used link still says it
+/// has stopped working, never that something failed.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_failed_alert_still_says_the_link_ended(pool: PgPool) {
+    let w = world(&pool).await;
+    let link = ask(&w, "owner@x.example").await;
+    use_link(&w, &mut Browser::default(), &link).await;
+    let mut db = pool.acquire().await.expect("db");
+    alert_will_fail(&mut db, SecurityEventKind::AuthFailed, start()).await;
+    let (page, _) = use_link(&w, &mut Browser::default(), &link).await;
+    assert!(page.contains("stopped working"), "{page}");
+    assert_eq!(kept(&mut db, SecurityEventKind::AuthFailed).await, (50, 0));
+}

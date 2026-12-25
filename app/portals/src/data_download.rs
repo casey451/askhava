@@ -473,7 +473,7 @@ pub enum Section {
 }
 
 impl Section {
-    const ALL: [Self; 7] = [
+    pub(crate) const ALL: [Self; 7] = [
         Self::Requests,
         Self::Quotes,
         Self::Messages,
@@ -1070,7 +1070,7 @@ mod tests {
         opened.expect("open")
     }
 
-    /// TD-PRIV-15: her four sections, no other person's record.
+    /// TD-PRIV-15: her own records only, no other person's in any of the seven sections.
     #[test]
     fn the_file_holds_only_her_records() {
         let items = [
@@ -1079,6 +1079,8 @@ mod tests {
             item(7, Section::Consent, "Texts on"),
             item(8, Section::Messages, "Someone else's words"),
         ];
+        let theirs = Section::ALL.map(|section| item(8, section, "Someone else's words"));
+        let items = [items.as_slice(), theirs.as_slice()].concat();
         let file = download_file(&her(), &items);
         assert!(file.contains("Leaky kitchen faucet") && file.contains("Example Plumbing"));
         assert!(file.contains("\"messages\":[]") && file.contains("Texts on"));

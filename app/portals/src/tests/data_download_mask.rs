@@ -282,3 +282,29 @@ fn l0264_a_domain_joined_by_any_mark_is_masked() {
         assert_eq!(mask_contact_details(kept), kept);
     }
 }
+
+/// TD-PRIV-15, L-0308: every section that can hold a business's or free words is masked, the
+/// job, answer and feedback ones too; her own request and consent words are left as they are.
+#[test]
+fn each_section_with_free_words_is_masked() {
+    let words = "Sample: 928-555-0145, office@plumbing.example, https://plumbing.example";
+    let contact = Uuid::from_u128(7);
+    let items = Section::ALL.map(|section| HeldItem {
+        contact,
+        section,
+        at: jiff::Timestamp::UNIX_EPOCH,
+        words: words.to_owned(),
+    });
+    let file = download_file(&OnFile::new(contact, "+19285550100"), &items);
+    let file: serde_json::Value = serde_json::from_str(&file).expect("json");
+    for key in ["quotes", "messages", "jobs", "answers", "feedback"] {
+        let shown = file[key][0]["words"].as_str().expect(key);
+        assert!(shown.contains("Sample: [removed]"), "{key}: {shown}");
+        for gone in ["555", "@", "http"] {
+            assert!(!shown.contains(gone), "{key}: {shown}");
+        }
+    }
+    for key in ["requests", "consent"] {
+        assert_eq!(file[key][0]["words"], words, "{key}");
+    }
+}

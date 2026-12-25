@@ -2794,10 +2794,21 @@ mod tests {
             for (at, plan, saved, words) in cases {
                 assert_save_words_and_link(at, plan, saved, words, seeded);
             }
+            assert_an_end_keeps_its_words(seeded);
         }
         assert!(SavePlan::New.stores() && SavePlan::Change.stores());
         assert!(!SavePlan::Not.stores() && !SavePlan::NeedsCode.stores());
         assert!(!SavePlan::Unread.stores());
+    }
+
+    /// L-0304: an end's own words, such as "change the limit", survive every plan.
+    fn assert_an_end_keeps_its_words(seeded: Option<&'static str>) {
+        for at in ["ended", "try_later", "paid", "declined"] {
+            for plan in [SavePlan::New, SavePlan::Change, SavePlan::NeedsCode] {
+                assert_save_words_and_link(at, plan, true, "before", seeded);
+                assert_save_words_and_link(at, plan, false, "before", seeded);
+            }
+        }
     }
 
     /// L-0255: `with_save` keeps a missing link missing, except the documented step-up exception.
@@ -2810,7 +2821,7 @@ mod tests {
     ) {
         let reply = with_save(said(at, "before", seeded), plan, saved);
         assert_eq!(reply.message, words, "{at} {plan:?} {seeded:?}");
-        let coded = plan == SavePlan::NeedsCode && at != "approve";
+        let coded = plan == SavePlan::NeedsCode && matches!(at, "waiting" | "confirmed");
         let link = if coded {
             Some(BUSINESS_STEP_UP_ROUTE)
         } else {
@@ -2888,19 +2899,20 @@ pub(crate) mod real_time_tests {
     use crate::models::insert_business_session;
     use crate::session::{Realm, current_session, start_session};
 
-    /// `now()` 40 days ahead and `real_now()` at system time, as the test-control offset clock
-    /// (`ManualClock`'s `real_now()` equals its `now()`).
-    pub(crate) struct Ahead;
+    /// `real_now()` stopped at the given instant and `now()` 40 days ahead of it, as the
+    /// test-control offset clock (`ManualClock`'s `real_now()` equals its `now()`). Stopped, so no
+    /// hour ends while a test runs (D-7661).
+    pub(crate) struct Ahead(pub(crate) Timestamp);
 
     impl Clock for Ahead {
         fn now(&self) -> Timestamp {
-            let real = Timestamp::now();
-            real.saturating_add(SignedDuration::from_hours(960))
-                .unwrap_or(real)
+            self.0
+                .saturating_add(SignedDuration::from_hours(960))
+                .unwrap_or(self.0)
         }
 
         fn real_now(&self) -> Timestamp {
-            Timestamp::now()
+            self.0
         }
     }
 
@@ -2925,7 +2937,7 @@ pub(crate) mod real_time_tests {
             request_id: None,
             client: IpAddr::from([192, 0, 2, 8]),
         };
-        let answer = mine(&pool, &jar, ("not-a-pick", site), &Ahead).await;
+        let answer = mine(&pool, &jar, ("not-a-pick", site), &Ahead(at)).await;
         let status = answer.err().map(|r| r.status());
         assert_eq!(status, Some(StatusCode::NOT_FOUND));
     }
