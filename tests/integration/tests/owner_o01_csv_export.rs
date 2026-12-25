@@ -202,7 +202,9 @@ async fn o01_six_minute_factor_requires_step_up(pool: PgPool) {
 /// Recovery-code sign-in after enrolling a second factor starts stale and cannot export.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o01_recovery_sign_in_cannot_export(pool: PgPool) {
-    use laftly_portals::api::{add_owner_totp, owner_principal};
+    use laftly_portals::api::{
+        confirm_owner_totp, new_authenticator_page, owner_principal, start_owner_totp,
+    };
     let w = seeded(&pool).await;
     let mut db = pool.acquire().await.expect("db");
     let now = Timestamp::now();
@@ -217,12 +219,22 @@ async fn o01_recovery_sign_in_cannot_export(pool: PgPool) {
         .await
         .expect("principal")
         .expect("owner");
-    add_owner_totp(&mut db, &owner, ("/owner/settings", &vault()), now)
-        .await
-        .expect("second factor");
     let auth = OwnerAuth::new(HOST, "https://laftly.test")
         .expect("auth")
         .with_vault(Some(std::sync::Arc::new(vault())));
+    let new = start_owner_totp(&mut db, &owner, (&auth, "/owner/security"), now).await;
+    let page = new_authenticator_page("fake-csrf", &new.expect("a key")).expect("page");
+    let part = |start: &str, end: &str| {
+        let rest = page.split_once(start).expect("start").1;
+        rest.split_once(end).expect("end").0.replace(' ', "")
+    };
+    let secret = Secret::try_from_base32(part("<p id=\"new-key\">", "</p>")).expect("base32");
+    let challenge = part("name=\"challenge\" value=\"", "\"");
+    let code = totp_code(secret.as_bytes(), now);
+    let id = challenge.parse().expect("ID");
+    confirm_owner_totp(&mut db, &owner, (&auth, id, &code, "/owner/security"), now)
+        .await
+        .expect("second factor");
     let recovery = owner_sign_in(
         &mut db,
         prior,

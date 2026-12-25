@@ -55,6 +55,7 @@ pub mod liveness;
 pub mod no_handler_alert;
 pub mod offdb_stream;
 pub mod owner_ai_routes;
+pub mod owner_factors;
 pub mod owner_portal;
 pub mod owner_reports;
 pub mod owner_signin;

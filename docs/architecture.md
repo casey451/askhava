@@ -585,6 +585,12 @@ Every HTTP route the `web` process serves or a queued task's goal says it will s
 | POST | /owner/ai/terms | portals | yes |
 | POST | /owner/ai/policy | portals | yes |
 | POST | /owner/ai/switch | portals | yes |
+| GET | /owner/security | portals | yes |
+| POST | /owner/security/passkey/options | portals | yes |
+| POST | /owner/security/passkey | portals | yes |
+| POST | /owner/security/authenticator | portals | yes |
+| POST | /owner/security/authenticator/confirm | portals | yes |
+| POST | /owner/security/remove | portals | yes |
 | POST | /b/team/role | portals | yes |
 | POST | /b/team/remove | portals | yes |
 | POST | /b/billing/limit | portals | yes |

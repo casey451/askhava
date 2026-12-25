@@ -95,6 +95,7 @@ function bootstrap(): OwnerCache {
   if (done.status !== 0) throw new Error(`bootstrap-owner failed with status ${String(done.status)}`);
   const secret = /Authenticator secret: ([A-Z2-7]+)/.exec(done.stdout)?.[1];
   if (secret === undefined) throw new Error("bootstrap-owner printed no authenticator secret");
+  if (!done.stdout.includes("Next: sign in and add a second sign-in method at /owner/security.")) throw new Error("bootstrap-owner did not say to add a second sign-in method");
   const cache = { password, secret, lastStep: 0 };
   save(cache);
   return cache;

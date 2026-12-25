@@ -316,6 +316,9 @@ async fn bootstrap_owner(
         out.push_str(code.expose_secret());
         out.push('\n');
     }
+    out.push_str("Next: sign in and add a second sign-in method at ");
+    out.push_str(laftly_portals::api::OWNER_SECURITY_ROUTE);
+    out.push_str(". Until you do, your paper recovery codes will not work.\n");
     io::Write::write_all(&mut io::stdout(), out.as_bytes())
 }
 

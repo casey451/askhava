@@ -43,6 +43,8 @@ const PASSWORD: &str = "fake t651 owner pass phrase";
 const SIGN_IN: &str = "/owner/sign-in";
 const STEP_UP: &str = "/owner/step-up";
 const PASSKEY: &str = "/owner/sign-in/passkey";
+const ADD_OPTIONS: &str = "/owner/security/passkey/options";
+const ADD_PASSKEY: &str = "/owner/security/passkey";
 const CRED_ID: [u8; 16] = [0x51; 16];
 /// P-256's generator, the public key of the private scalar 1.
 const GX: &str = "6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296";
@@ -536,4 +538,36 @@ fn vault() -> laftly_privacy::api::Vault {
     };
     let url = secrecy::SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     laftly_privacy::api::Vault::new(&key(0x39), &key(0x93), &url).expect("vault")
+}
+
+/// TD-SEC-06, TD-SEC-22 (SEC-005, SEC-007, SEC-043, D-098): the owner's page registers the
+/// software passkey, which then signs in; the same answer again, or an answer to no challenge of
+/// this page, registers nothing.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_sec_06_a_passkey_added_on_the_page_signs_in(pool: PgPool) {
+    clear_of_the_hour().await;
+    let w = world(&pool).await;
+    let jar = owner_at(&w, Timestamp::now() - SignedDuration::from_mins(2)).await;
+    let issued = send(&w, ("POST", ADD_OPTIONS), &jar, "", v4(30)).await;
+    assert_eq!(issued.status, 200, "{}", issued.text);
+    let issued: serde_json::Value = serde_json::from_str(&issued.text).expect("json");
+    let answer = attestation(issued["options"].as_str().expect("options"));
+    let foreign = Uuid::from_u128(0x7e57).to_string();
+    let own = issued["challenge"].as_str().expect("id");
+    for (challenge, status) in [(foreign.as_str(), 400), (own, 200), (own, 400)] {
+        let fields = format!("&challenge={challenge}&passkey={}", form_escape(&answer));
+        let reply = send(&w, ("POST", ADD_PASSKEY), &jar, &fields, v4(30)).await;
+        assert_eq!(reply.status, status, "{}", reply.text);
+        assert_eq!(
+            reply.text.contains("Remove the passkey added"),
+            challenge == own
+        );
+    }
+    let visitor = visitor(&w).await;
+    let signed = passkey_sign_in(&w, &visitor, v4(31), false).await;
+    assert_eq!(
+        signed.status, 303,
+        "the new passkey signs in: {}",
+        signed.text
+    );
 }

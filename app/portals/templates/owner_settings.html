@@ -24,6 +24,7 @@
 </div>
 {% endif %}{% if let Some(line) = notice %}<p id="settings-done" role="status">{{ line }}</p>{% endif %}
 <p><a href="{{ home_route }}">Owner home</a></p>
+<p><a href="{{ crate::owner_factors::OWNER_SECURITY_ROUTE }}">Sign-in methods</a></p>
 <p>Each change needs a code from your authenticator app in the last 5 minutes. If yours is older, <a href="{{ step_up_route }}">get a new code</a> first. Every change is logged.</p>
 <ul id="categories">
 {% for c in categories %}<li><form method="post" action="{{ category_route }}" novalidate>

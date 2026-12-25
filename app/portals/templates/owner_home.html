@@ -10,7 +10,9 @@
 {% block main %}
 <link rel="stylesheet" href="/static/portals/forms.css">
 <h1>Owner home</h1>
-<p><a href="{{ routes[5] }}">Category settings</a></p>
+{% if one_factor %}<p id="one-factor"><strong>You have only one sign-in method.</strong> If you lose it, you are locked out. Your paper recovery codes will not work until you add a second. <a href="{{ crate::owner_factors::OWNER_SECURITY_ROUTE }}">Add a second sign-in method</a>.</p>
+{% endif %}<p><a href="{{ routes[5] }}">Category settings</a></p>
+<p><a href="{{ crate::owner_factors::OWNER_SECURITY_ROUTE }}">Sign-in methods</a></p>
 <p><a href="{{ crate::owner_complaint::OWNER_PROBLEM_REPORTS_ROUTE }}">Problem reports</a></p>
 <p><a href="{{ crate::owner_ai_switch::OWNER_AI_ROUTE }}">AI switch</a></p>
 <p><a href="{{ crate::digest_flags::OWNER_DIGEST_ROUTE }}">Weekly digest</a></p>
