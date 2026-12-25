@@ -15,7 +15,7 @@ use laftly_businesses::api::{
     Acting, BOX_CLOSED_KIND, Checks, ComplaintError, DIGEST_ALERT, Event, NewComplaint,
     PHONE_LINKED_KIND, REPLY_BOX, ReplyFacts, Roles, SAFETY_ALERT, SenderLink, TeamError,
     add_member, add_owner, apply, business, casey_views, complaints, create, has_safety_word,
-    link_phone, list_closed, phone_linked_line, record_complaint, reply, run_box_closed,
+    link_phone, list_closed, record_complaint, reply, run_box_closed,
 };
 use laftly_core::api::{Claimed, brand};
 use laftly_messaging::api::count_segments;
@@ -344,12 +344,6 @@ async fn td_biz_11_member_phone_link_emails_the_owner(pool: PgPool) {
     };
     let refused = link_phone(&mut db, &AnyNumber, (stranger, false), &n, at(4)).await;
     assert!(refused.is_err());
-    for spanish in [false, true] {
-        let line = phone_linked_line("Test Member", "0170", spanish);
-        let opening = branded("{brand_short}: Test Member, ", spanish);
-        assert!(line.starts_with(&opening) && line.contains("0170"));
-        assert!(line.contains(&branded("{domain}/b", spanish)));
-    }
 }
 
 /// OPS-005, D-222: the safety words, English and Spanish, as whole words in any case.

@@ -532,13 +532,6 @@ impl NoticeParts for FakeParts {
     ) -> Result<Option<String>, HandlerError> {
         Ok(None)
     }
-    async fn line_last4(
-        &self,
-        _: &mut PgConnection,
-        _: (Uuid, Uuid),
-    ) -> Result<Option<String>, HandlerError> {
-        Ok(None)
-    }
     async fn approve_link(
         &self,
         _: &mut PgConnection,

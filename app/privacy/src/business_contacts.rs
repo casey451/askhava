@@ -92,7 +92,7 @@ pub enum BusinessPurpose {
     SignInCode,
     /// The account mailer (D-3186): the address only.
     AccountEmail,
-    /// The owner's phone approval page (T397): the address.
+    /// The owner's phone approval page (T397) and email (D-7657): the member's address.
     PhoneApproval,
     /// The business notice and card emails (T470, D-3750): the address only.
     Notice,

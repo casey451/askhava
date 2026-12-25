@@ -22,10 +22,10 @@ use jiff::Timestamp;
 use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
 use laftly_businesses::api::{
     AccountDirectory, Acting, Checks, Event, Returned, Roles, SenderLink, SignUpForm, TeamError,
-    add_member, add_owner, apply, create, link_phone, mark_returned, may_get_cards,
-    request_welcome, sign_up, verified_by_link,
+    add_member, add_owner, apply, approve_phone, create, link_pending_phone, link_phone,
+    mark_returned, may_get_cards, request_welcome, sign_up, verified_by_link, waiting_phones,
 };
-use laftly_core::api::{Clock, Lease, MIGRATOR, Settings, SystemClock, WorkerId, claim};
+use laftly_core::api::{Clock, Lease, MIGRATOR, Settings, SystemClock, WorkerId, brand, claim};
 use laftly_licensing::api::ClassMap;
 use laftly_ops::api::{Actor, export_audit};
 use laftly_picks::api::ConfirmSettings;
@@ -246,33 +246,77 @@ async fn vault_reads(pool: &PgPool) -> usize {
         .count()
 }
 
-/// D-4587: a phone-linked email whose member name is unknown (D-3186) sends nothing and reads
-/// no address: the owner's mailbox is never opened, so no `vault_read` audit row is written.
+/// A business with its owner at [`OWNER`] (verified) and a member at [`MEMBER`] who can confirm.
+async fn owner_and_member(db: &mut PgConnection, now: Timestamp) -> (Acting, Acting) {
+    let owner_box = mailbox_for(db, &vault(), OWNER).await.expect("box");
+    let member_box = mailbox_for(db, &vault(), MEMBER).await.expect("box");
+    let business = create(db, false, now).await.expect("business");
+    let owner = add_owner(db, business, owner_box, now).await;
+    let acting = Acting {
+        business,
+        member: owner.expect("owner"),
+    };
+    let verified = verified_by_link(db, acting, owner_box, now).await;
+    verified.expect("verified");
+    let added = add_member(db, acting, member_box, Roles::BOTH, now).await;
+    let by = Acting {
+        business,
+        member: added.expect("member"),
+    };
+    (acting, by)
+}
+
+/// L-2868, D-7657 (BIZ-033, CALL-012, PRIV-002): a member's "Link this phone", which stores no
+/// digit, sends the owner one email through the worker's own parts: who linked it, the business,
+/// that it waits, and the Approve link. A repeat sends nothing.
 #[sqlx::test(migrator = "MIGRATOR")]
-async fn a_phone_linked_email_with_no_name_reads_no_address(pool: PgPool) {
+async fn l2868_a_phone_linked_with_no_digits_is_emailed_to_the_owner(pool: PgPool) {
     let seen = Seen::default();
     let base = recorder(Arc::clone(&seen)).await;
     let registry = registry(pairs(&base, true));
     let now = Timestamp::now();
     let mut db = pool.acquire().await.expect("db");
-    let owner_box = mailbox_for(&mut db, &vault(), OWNER).await.expect("box");
-    let member_box = mailbox_for(&mut db, &vault(), MEMBER).await.expect("box");
-    let business = create(&mut db, false, now).await.expect("business");
-    let owner = add_owner(&mut db, business, owner_box, now).await;
-    let acting = Acting {
-        business,
-        member: owner.expect("owner"),
-    };
-    let verified = verified_by_link(&mut db, acting, owner_box, now).await;
-    verified.expect("verified");
-    let added = add_member(&mut db, acting, member_box, Roles::BOTH, now).await;
-    let by = Acting {
-        business,
-        member: added.expect("member"),
-    };
+    let (owner, by) = owner_and_member(&mut db, now).await;
+    let linked = link_pending_phone(&mut db, by, now).await.expect("linked");
+    let line = linked.expect("a phone").line;
+    run_due(&pool, &registry).await;
+    run_due(&pool, &registry).await;
+    let emails = sent(&seen);
+    assert_eq!(emails.len(), 1, "one email: {emails:?}");
+    assert_eq!(emails[0].0, OWNER);
+    let words = format!(
+        "{MEMBER} linked a new phone to your business on {}. It works only after you approve it: \
+         https://{}/b/a/approve/{line}/",
+        brand().display_name(),
+        brand().domain()
+    );
+    let text = emails[0].1.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(text.contains(&words), "{text}");
+    let waiting = waiting_phones(&mut db, owner.business)
+        .await
+        .expect("waiting");
+    assert_eq!(waiting[0].number_end, None, "no digit is stored");
+}
+
+/// D-4587, D-7657: a phone-linked email whose phone the owner decided meanwhile sends nothing and
+/// reads no address: no mailbox is opened, so no `vault_read` audit row is written.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn a_phone_linked_email_no_longer_due_reads_no_address(pool: PgPool) {
+    let seen = Seen::default();
+    let base = recorder(Arc::clone(&seen)).await;
+    let registry = registry(pairs(&base, true));
+    let now = Timestamp::now();
+    let mut db = pool.acquire().await.expect("db");
+    let (owner, by) = owner_and_member(&mut db, now).await;
     let number = SecretString::from("928-555-0142".to_owned());
     let linked = link_phone(&mut db, &NoSenders, (by, false), &number, now).await;
     linked.expect("linked");
+    let waiting = waiting_phones(&mut db, owner.business)
+        .await
+        .expect("waiting");
+    let phone = (waiting[0].line, waiting[0].number_set_at);
+    let approved = approve_phone(&mut db, owner, phone, now).await;
+    approved.expect("approved");
     let before = vault_reads(&pool).await;
     run_due(&pool, &registry).await;
     assert_eq!(vault_reads(&pool).await, before, "no address was read");
