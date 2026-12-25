@@ -12,6 +12,7 @@ use std::path::PathBuf;
 use reqwest::Method;
 
 use crate::base::{AdapterError, Auth, VendorHttp, is_safe_name};
+use crate::storage::read_error;
 
 /// Reading license records (read-only).
 pub trait LicenseSource {
@@ -43,7 +44,8 @@ pub trait LicenseRecords {
 
 /// The license-source client: `file://` fixtures (`<dir>/<list>`,
 /// `<dir>/lookup/<number>`, `<dir>/record/<list>/<number>`; a missing file
-/// is a 404) or the public lists under one base URL, same paths.
+/// is a 404, and any other file error `OutcomeUnknown`, never "no such license",
+/// LIC-008) or the public lists under one base URL, same paths.
 #[derive(Debug, Clone)]
 pub struct LicenseLists(Lists);
 
@@ -78,12 +80,8 @@ impl LicenseLists {
                     .iter()
                     .fold(dir.clone(), |path, name| path.join(name));
                 let read = tokio::task::spawn_blocking(move || std::fs::read(path)).await;
-                let missing = AdapterError::Vendor {
-                    status: 404,
-                    code: None,
-                };
                 read.map_err(|_| AdapterError::OutcomeUnknown)?
-                    .map_err(|_| missing)
+                    .map_err(read_error)
             }
             Lists::Http(http) => http.send(http.request(Method::GET, segments, None)).await,
         }

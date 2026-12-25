@@ -17,8 +17,8 @@ use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
 use laftly_integration::{is_permission_denied, set_app_role};
 use laftly_messaging::api::{
-    InboundText, Language, NewText, ProviderKeyword, Relation, To, cut_bodies, enqueue,
-    message_log, on_inbound_text, render, send,
+    InboundText, Language, NewText, ProviderKeyword, Relation, SEND_OUTCOME_UNKNOWN_ALERT, To,
+    cut_bodies, enqueue, message_log, on_inbound_text, render, send,
 };
 use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
@@ -227,6 +227,70 @@ async fn td_txt_07_bodies_become_template_ids_at_30_days(pool: PgPool) {
                          WHERE table_schema = 'messaging' AND table_name = 'inbox' \
                          AND column_name NOT IN ('id', 'message_sid', 'received_at')";
     assert_eq!(count(&pool, inbound_words).await, 0, "no inbound text kept");
+}
+
+/// A 31-day-old text claimed for sending at `since`.
+async fn claimed(pool: &PgPool, db: &mut PgConnection, her: Uuid, since: Timestamp) -> Uuid {
+    let id = queue_other(db, her, "Laftly: fake claimed body").await;
+    sqlx::query(
+        "UPDATE messaging.outbox SET status = 'sending', attempts = 1, \
+         created_at = created_at - interval '31 days', \
+         sending_since = to_timestamp($2::bigint) WHERE id = $1",
+    )
+    .bind(id)
+    .bind(since.as_second())
+    .execute(pool)
+    .await
+    .expect("claimed");
+    id
+}
+
+/// Outbox row `id`'s stored status and whether it has a body.
+async fn stored(pool: &PgPool, id: Uuid) -> (String, bool) {
+    sqlx::query_as("SELECT status, body IS NOT NULL FROM messaging.outbox WHERE id = $1")
+        .bind(id)
+        .fetch_one(pool)
+        .await
+        .expect("row")
+}
+
+/// L-2260 (TXT-020, TXT-011, D-2628): at 30 days a text the carrier may have taken ends `unknown` with
+/// its body cut and one alert, so its Twilio ID can still be found; one just handed over is left to
+/// the sender; only a text that is known not to have gone ends `failed`.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_txt_07_the_cut_never_calls_a_text_in_flight_failed(pool: PgPool) {
+    let vault = vault();
+    let mut db = pool.acquire().await.expect("connection");
+    let her = homeowner(&mut db, &vault, "928-555-0197").await;
+    set_app_role(&mut db).await.expect("app role");
+    let now = Timestamp::now();
+    let mins = SignedDuration::from_mins;
+    let stale = claimed(&pool, &mut db, her, now - mins(6)).await;
+    let refused = claimed(&pool, &mut db, her, now - mins(6)).await;
+    let fresh = claimed(&pool, &mut db, her, now - mins(4)).await;
+    sqlx::query(
+        "INSERT INTO messaging.send_cleanup (outbox_id, attempt, disposition, retry_at) \
+         VALUES ($1, 1, 'carrier', now())",
+    )
+    .bind(refused)
+    .execute(&pool)
+    .await
+    .expect("the carrier's refusal, still to be settled");
+    assert_eq!(cut_bodies(&mut db, now).await, Ok(2));
+    assert_eq!(stored(&pool, stale).await, ("unknown".to_owned(), false));
+    assert_eq!(stored(&pool, refused).await, ("failed".to_owned(), false));
+    assert_eq!(stored(&pool, fresh).await, ("sending".to_owned(), true));
+    assert_eq!(cut_bodies(&mut db, now).await, Ok(0), "safe twice");
+    let alerted = "SELECT subject_id FROM ops.alert WHERE kind = $1 ORDER BY raised_at";
+    let alerts = || {
+        sqlx::query_scalar::<_, Uuid>(alerted)
+            .bind(SEND_OUTCOME_UNKNOWN_ALERT)
+            .fetch_all(&pool)
+    };
+    assert_eq!(alerts().await.expect("alerts"), [stale]);
+    assert_eq!(cut_bodies(&mut db, now + mins(2)).await, Ok(1));
+    assert_eq!(stored(&pool, fresh).await, ("unknown".to_owned(), false));
+    assert_eq!(alerts().await.expect("alerts"), [stale, fresh]);
 }
 
 async fn inbox_row(pool: &PgPool, n: u32, at: Timestamp) -> Uuid {

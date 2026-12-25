@@ -6,13 +6,16 @@
 //! `sandbox` mode; `live` is accepted only with `APP_ENV=live` and `stand_in` never there
 //! (SEC-002). `LAFTLY_RESEND_BASE_URL` defaults to the stand-in in `stand_in` mode and to
 //! `https://api.resend.com` in `live`, and passes `check_base_url`, so a stand-in or local URL
-//! stops a live start (SEC-032). `LAFTLY_RESEND_API_KEY` is a `SecretString`, never logged,
+//! stops a live start (SEC-032); in `stand_in` mode it must be on this machine, in any spelling, so
+//! no other mode reaches the real Resend (D-7650). `LAFTLY_RESEND_API_KEY` is a `SecretString`, never logged,
 //! echoed or stored (SEC-001); the sending domain is `settings.account(Vendor::Resend)`, already on
 //! its allow-list (SEC-036). Every error names the key, never the value.
 
 use std::collections::HashMap;
 
-use laftly_core::api::{Environment, Settings, SettingsError, Vendor, check_base_url};
+use laftly_core::api::{
+    Environment, Settings, SettingsError, Vendor, check_base_url, is_local_base_url,
+};
 use secrecy::SecretString;
 
 use crate::base::AdapterError;
@@ -46,7 +49,7 @@ impl ResendConfig {
     /// # Errors
     ///
     /// An unknown mode; `live` mode outside live or `stand_in` in live (SEC-002); a stand-in or
-    /// local base URL in live (SEC-032); a missing API key or sending domain. Never a value.
+    /// local base URL in live (SEC-032); a base URL off this machine in `stand_in` mode (SEC-002); a missing API key or sending domain. Never a value.
     pub fn from_settings<I>(settings: &Settings, pairs: I) -> Result<Self, SettingsError>
     where
         I: IntoIterator<Item = (String, String)>,
@@ -67,6 +70,9 @@ impl ResendConfig {
         };
         let base = raw.remove(BASE).unwrap_or_else(|| default.to_owned());
         check_base_url(environment, BASE, &base)?;
+        if mode == AdapterMode::StandIn && !is_local_base_url(&base) {
+            return Err(SettingsError::LiveKeyOutsideLive(BASE));
+        }
         let domain = settings
             .account(Vendor::Resend)
             .ok_or(SettingsError::Missing(DOMAIN))?;

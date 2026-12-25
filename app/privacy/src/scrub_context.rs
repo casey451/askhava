@@ -11,7 +11,7 @@
 //! removes), and a newly stated name is found by asking the scrubber, word by word, whether only
 //! this text's memory removes it.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 
 use laftly_ops::api::Actor;
 use secrecy::{ExposeSecret, SecretString};
@@ -59,12 +59,13 @@ pub async fn read_inbound_for(
     };
     let mut memory = NameMemory::default();
     let read = read_inbound(raw, words, &known, &mut memory);
+    // One name is one row, however its accents are typed, in earlier texts and in this one.
+    let mut held: HashSet<Vec<String>> = stored
+        .iter()
+        .map(|n| name_parts(n.expose_secret()))
+        .collect();
     for word in newly_stated(raw, &common, &mut memory) {
-        let parts = name_parts(&word);
-        if !stored
-            .iter()
-            .any(|n| name_parts(n.expose_secret()) == parts)
-        {
+        if held.insert(name_parts(&word)) {
             store(db, vault, contact, &word).await?;
         }
     }

@@ -27,14 +27,15 @@ use crate::vault::{
     BusinessTable, UNREGISTERED_ALERT, Vault, count_read, db_err, ensure_bare, own_grant,
 };
 
-/// The longest sign-in address stored, in characters (RFC 5321's path limit).
+/// The longest sign-in address stored, in octets, as RFC 5321's path limit counts them (L-0802).
 pub const MAX_ADDRESS_LEN: usize = 254;
 
 /// Why a business-contact call failed. No variant carries a value or the database's message
 /// (PRIV-016).
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum BusinessContactError {
-    /// The address has no `@` or is over [`MAX_ADDRESS_LEN`] characters; nothing was stored.
+    /// The address is not a name, one `@` and a domain, or is over [`MAX_ADDRESS_LEN`] octets;
+    /// nothing was stored.
     #[error("not an email address")]
     BadAddress,
     /// The number is not a 10-digit US number; nothing was stored.
@@ -138,25 +139,29 @@ impl BusinessPurpose {
 
 /// `address` as [`email_index`] reads a sender: the part inside a well-formed `Name <addr>` (one
 /// `<`, one `>` closing the value, a non-empty address between), else the value as typed, trimmed
-/// and lower-cased; refused with no `@`, over [`MAX_ADDRESS_LEN`] characters, or holding a control
-/// character, whitespace, `,`, `;`, `<` or `>`, which could make a provider's `to` read as two
-/// recipients (SEC-025, D-4327, D-4822).
+/// and lower-cased; refused without exactly one `@` and text on both its sides, over
+/// [`MAX_ADDRESS_LEN`] octets, or holding a control character, whitespace, `,`, `;`, `<` or `>`,
+/// which could make a provider's `to` read as two recipients (SEC-025, D-4327, D-4822, L-0802).
 pub(crate) fn bare_address(address: &str) -> Result<String, BusinessContactError> {
     let bare = strip_name(address.trim()).trim().to_lowercase();
     let refused =
         |c: char| c.is_control() || c.is_whitespace() || matches!(c, ',' | ';' | '<' | '>');
-    if !bare.contains('@') || bare.chars().count() > MAX_ADDRESS_LEN || bare.contains(refused) {
+    let two_sides = bare
+        .split_once('@')
+        .is_some_and(|(name, host)| !name.is_empty() && !host.is_empty() && !host.contains('@'));
+    if !two_sides || bare.len() > MAX_ADDRESS_LEN || bare.contains(refused) {
         return Err(BusinessContactError::BadAddress);
     }
     Ok(bare)
 }
 
-/// The address inside a well-formed `Name <addr>` form, or `typed` unchanged (D-4822).
+/// The address inside a well-formed `Name <addr>` form, or `typed` unchanged (D-4822); a `>` in the
+/// name makes it no such form (L-0803).
 fn strip_name(typed: &str) -> &str {
-    let Some((_, rest)) = typed.split_once('<') else {
+    let Some((name, rest)) = typed.split_once('<') else {
         return typed;
     };
-    match rest.strip_suffix('>') {
+    match rest.strip_suffix('>').filter(|_| !name.contains('>')) {
         Some(inner) if !inner.contains(['<', '>']) && !inner.trim().is_empty() => inner,
         _ => typed,
     }

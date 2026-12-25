@@ -99,19 +99,25 @@ pub async fn link_reply(
     Ok(LinkReply::Refused)
 }
 
-/// Holds the phone's transaction lock (its newest-version digest) until the caller's transaction
-/// ends, so parallel LINK replies from one phone read and count refusals one at a time and never
-/// compare more than 3 PINs a day (CALL-025, D-3567).
+/// Holds the phone's transaction locks, one per index-key version of its digest, until the
+/// caller's transaction ends, so parallel LINK replies from one phone read and count refusals one
+/// at a time and never compare more than 3 PINs a day (CALL-025, D-3567). While a key rotation
+/// rolls out, an instance that knows only the old key and one that knows both share the old
+/// digest's lock (L-2373, D-7653). Each lock is its own statement, in ascending digest order, so
+/// two replies never wait for each other in a circle (as `messaging`'s opt-out, D-4418).
 async fn lock_phone(conn: &mut PgConnection, keys: &[(u16, [u8; 32])]) -> Result<(), CallsError> {
-    let newest = keys.iter().max_by_key(|(v, _)| *v).map(|(_, d)| d.to_vec());
-    sqlx::query_scalar!(
-        r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_xact_lock(
+    let mut digests: Vec<&[u8; 32]> = keys.iter().map(|(_, digest)| digest).collect();
+    digests.sort_unstable();
+    for digest in digests {
+        sqlx::query_scalar!(
+            r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_xact_lock(
              hashtextextended(encode($1::bytea, 'hex'), 391))) AS lock"#,
-        newest.unwrap_or_default()
-    )
-    .fetch_one(conn)
-    .await
-    .map_err(|_| CallsError::Database)?;
+            digest.as_slice()
+        )
+        .fetch_one(&mut *conn)
+        .await
+        .map_err(|_| CallsError::Database)?;
+    }
     Ok(())
 }
 

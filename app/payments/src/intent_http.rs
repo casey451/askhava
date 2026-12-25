@@ -2,13 +2,17 @@
 //! FEE-036, FEE-047, D-1424, D-1754).
 //!
 //! `create_intent` posts the pick's PaymentIntent with `confirm=false` and returns its `pi_…`;
+//! `customer_intents` reads the customer's intents from Stripe's paged list (D-7671);
 //! `confirm_intent` confirms it on-session under one attempt's key and returns the intent as
 //! Stripe left it. Stripe's 402 decline stays an `AdapterError::Vendor { status: 402 }`, which
 //! `confirm_and_pay` reads as a decline; nothing here retries (FEE-016). The client secret the
 //! adapter returns is dropped here: `IntentStripe` answers only the IDs and the status, and the
 //! Confirm route (T261) reads the secret from the adapter for a bank approval (D-1482).
 
-use laftly_adapters::api::{AdapterError, IdempotencyKey, PaymentIntent, StripePayments};
+use jiff::Timestamp;
+use laftly_adapters::api::{
+    AdapterError, IdempotencyKey, ListedIntent, PaymentIntent, StripePayments,
+};
 
 use crate::charge::IntentStripe;
 
@@ -24,6 +28,15 @@ impl IntentStripe for StripePayments {
             .create_unconfirmed_intent(idempotency, customer, amount_cents, pick_id)
             .await?;
         Ok(made.id)
+    }
+
+    async fn customer_intents(
+        &self,
+        customer: &str,
+        since: Timestamp,
+    ) -> Result<Vec<ListedIntent>, AdapterError> {
+        self.list_customer_intents(customer, since.as_second())
+            .await
     }
 
     async fn confirm_intent(
@@ -50,7 +63,10 @@ mod tests {
     use std::sync::mpsc;
     use std::time::Duration;
 
-    use laftly_adapters::api::{AdapterError, IdempotencyKey, PaymentsAdapter, StripePayments};
+    use jiff::Timestamp;
+    use laftly_adapters::api::{
+        AdapterError, IdempotencyKey, ListedIntent, PaymentsAdapter, StripePayments,
+    };
     use secrecy::{ExposeSecret, SecretString};
 
     use crate::charge::IntentStripe;
@@ -192,6 +208,26 @@ mod tests {
         assert_eq!(refused, Err(AdapterError::InvalidId));
     }
 
+    /// TD-FEE-44 (FEE-047, D-7671): the customer's list names the intent, its pick and its fee.
+    #[tokio::test]
+    async fn td_fee_44_the_intent_is_found_in_the_customers_list() {
+        let server = stand_in();
+        let (stripe, intent) = opened(&server, "pick-fake-6").await;
+        let fetched = stripe.fetch_payment_intent(&intent).await.expect("fetch");
+        let listed = stripe
+            .customer_intents(&fetched.customer, Timestamp::UNIX_EPOCH)
+            .await
+            .expect("list");
+        let want = ListedIntent {
+            id: intent,
+            status: "requires_payment_method".to_owned(),
+            amount: 7500,
+            currency: "usd".to_owned(),
+            pick_id: Some("pick-fake-6".to_owned()),
+        };
+        assert_eq!(listed, vec![want]);
+    }
+
     /// TD-FEE-44 (FEE-016): the success card succeeds once per key; a repeat answers the same.
     #[tokio::test]
     async fn td_fee_44_the_success_card_succeeds_once_per_key() {
@@ -262,8 +298,11 @@ mod tests {
         }
     }
 
+    /// How long each step of [`approve`]'s request may take (L-0663).
+    const APPROVAL_LIMIT: Duration = Duration::from_secs(5);
+
     /// The bank's answer through the stand-in-only route (the browser's step in real Stripe),
-    /// as one plain HTTP/1.1 request; the reply must be 200.
+    /// as one plain HTTP/1.1 request; the reply must be 200, within [`APPROVAL_LIMIT`].
     fn approve(server: &StandIn, intent: &str, result: &str) {
         let address = server
             .1
@@ -277,16 +316,47 @@ mod tests {
              Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
             body.len()
         );
-        let mut stream = TcpStream::connect(address).expect("connect");
-        stream.write_all(request.as_bytes()).expect("send");
-        let mut status = String::new();
-        BufReader::new(stream)
-            .read_line(&mut status)
-            .expect("status line");
+        let status = first_line_of(address, &request, APPROVAL_LIMIT)
+            .unwrap_or_else(|step| panic!("the approval's {step}"));
         assert!(
             status.starts_with("HTTP/1.0 200") || status.starts_with("HTTP/1.1 200"),
             "{status}"
         );
+    }
+
+    /// The first line `address` answers `request` with; the step that failed or took over `limit`.
+    fn first_line_of(address: &str, request: &str, limit: Duration) -> Result<String, String> {
+        let address = address.parse().map_err(|e| format!("address: {e}"))?;
+        let mut stream =
+            TcpStream::connect_timeout(&address, limit).map_err(|e| format!("connect: {e}"))?;
+        let limits = stream
+            .set_read_timeout(Some(limit))
+            .and_then(|()| stream.set_write_timeout(Some(limit)));
+        limits.map_err(|e| format!("limits: {e}"))?;
+        let sent = stream.write_all(request.as_bytes());
+        sent.map_err(|e| format!("send: {e}"))?;
+        let mut line = String::new();
+        let read = BufReader::new(stream).read_line(&mut line);
+        read.map_err(|e| format!("reply: {e}"))?;
+        Ok(line)
+    }
+
+    /// TD-FEE-44 (L-0663): a stand-in that takes the approval and never answers fails the test
+    /// within the limit, naming the step, instead of hanging the suite.
+    #[test]
+    fn td_fee_44_a_silent_approval_fails_bounded() {
+        let silent = std::net::TcpListener::bind("127.0.0.1:0").expect("listener");
+        let address = silent.local_addr().expect("address").to_string();
+        let (tell, done) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let limit = Duration::from_millis(200);
+            let _ = tell.send(first_line_of(&address, "POST / HTTP/1.1\r\n\r\n", limit));
+        });
+        let read = done
+            .recv_timeout(Duration::from_secs(5))
+            .expect("the approval must end within its limit");
+        let step = read.expect_err("no answer came");
+        assert!(step.starts_with("reply: "), "{step}");
     }
 
     /// A dummy child that records its pid, then runs `rest`. Fake data only.

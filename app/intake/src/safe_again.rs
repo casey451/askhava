@@ -9,7 +9,7 @@
 //! same reply handled twice sends nothing more. The web chat page repeats its warning by itself
 //! (`web_dispatch::finish`) and never comes here. No words are logged or stored.
 
-use laftly_messaging::api::{Exemption, render};
+use laftly_messaging::api::{Exemption, expire_answered_rows, render};
 use secrecy::SecretString;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -138,13 +138,34 @@ async fn next_step(
     Ok(again.then_some(second))
 }
 
+/// INT-005, INT-025, D-7649: she answered SAFE in request `conversation`, or it closed, so an asking
+/// or a reminder for it that still waits in the outbox (held overnight, say) never goes. Runs in the
+/// caller's own transaction.
+///
+/// # Errors
+///
+/// [`IntakeError::Outbox`] or [`IntakeError::Database`].
+pub(crate) async fn expire_asks(
+    tx: &mut PgConnection,
+    conversation: Uuid,
+) -> Result<(), IntakeError> {
+    let templates = [SAFE_AGAIN_TEMPLATE, SAFE_REMINDER_TEMPLATE];
+    expire_answered_rows(tx, conversation, &templates)
+        .await
+        .map(drop)
+        .map_err(|_| IntakeError::Outbox)
+}
+
 /// The template of request `conversation`'s 24-hour reminder: `usual`, or the one that names SAFE while
 /// a hold waits, since her last question is then not what the request waits for (INT-019, INT-025).
+/// With the latter comes the hold, which the text's subject names after the request, whichever job's
+/// wait asks for it, so each hold of a request gets one reminder of its own (D-7649).
 pub(crate) async fn reminder_template(
     db: &mut PgConnection,
     conversation: Uuid,
     usual: &'static str,
-) -> Result<&'static str, IntakeError> {
-    let waits = models::release_state(db, conversation).await?.waiting_safe;
-    Ok(if waits { SAFE_REMINDER_TEMPLATE } else { usual })
+) -> Result<(&'static str, Option<Uuid>), IntakeError> {
+    let hold = open_hold(db, conversation).await?.map(|(hold, _)| hold);
+    let template = hold.map_or(usual, |_| SAFE_REMINDER_TEMPLATE);
+    Ok((template, hold))
 }

@@ -14,6 +14,15 @@ You asked for this. Fable worked out the license rule. Nothing below waits for y
 - **You decided, December 24:** garage doors are "going to be treated just like any other service." So the trade opens like the others and does not wait for the state's written answer, and there is no separate 911 text for garage door injuries (your October ruling stands).
 - **Worth checking before launch, like any license question:** ask the Registrar of Contractors, "Which residential classification covers installing and repairing residential garage doors, springs and openers? Does it also cover a hard-wired opener, and the low-voltage wiring for its wall button and safety sensors, or does that need R-11 or R-67? Do R-61 and R-62 cover garage door work within their limits?" If they name a different class, changing the list is one line.
 - **Still off:** junk removal.
+
+## City license numbers are no longer mistaken for phone numbers (D-7653, December 24, 2026)
+
+Fable decided this for you; nothing needs you now.
+
+- **What was wrong.** The sign-up form checked a city license number the way it checks a business name, so a real number like "2024-00123" was refused as a phone number.
+- **What it does now.** The field takes letters, numbers, spaces and - / . #. It refuses a web address, an email address, or digits that are a real phone number.
+- **One new sentence on the form:** "Use only letters, numbers, spaces and - / . # in the city license number." It is in English only, like the form's other error messages.
+
 ## When "safe" ends an emergency hold (D-7635, December 23, 2026)
 
 Fable decided this for you. It changes wording you approved earlier, so please read it; nothing waits for you.
@@ -4166,3 +4175,8 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - **D-7675**: you now have a "Sign-in methods" page, linked from the owner home and settings. It adds a passkey (fingerprint, face or security key) or another authenticator app, and removes one while at least two stay. Add a second one right after your first sign-in: until then a warning stays on your home page, and your paper recovery codes do not work. Each change signs out your other devices and raises an alert, so you would see one you did not make.
 - **D-7678**: when the site asks you to confirm it's you, you can now use your passkey instead of typing a code. Before, only a code worked.
 - **D-7680, worth your look:** if you lose every sign-in method, two paper recovery codes now get you back in for good. The first code signs you in; within 30 minutes a second one lets you add a new passkey or app. The new method starts to work 24 hours later, so a thief with your password and two codes cannot take over at once: your home page shows the waiting method, an alert is raised, and you can remove it from any device that still works. The alert does not buzz your phone, because your list of alerts that do is closed. If you want this one on it, say so.
+- **D-7649** (December 23, 2026): fixes to texts and emails.
+  - The Spanish text to a business whose job was canceled said its "número de llamadas" (how many calls) had stopped working. It now says "el número de teléfono de ese trabajo ya no funciona". The Spanish is a draft for your native-speaker review.
+  - The email-limit alert to you could say "at 70%" when use had already dropped back. It now says: "Laftly email use passed its alert level earlier and is below it now. If this happens often, upgrade the email plan in the provider dashboard."
+  - Once a homeowner answers SAFE, a text still waiting to ask for SAFE is no longer sent.
+- **D-7650** (December 23, 2026): the automatic call to your phone about a critical safety alert can now ring a second time, but only when the phone company never told us whether the first call went through. If neither call is ever confirmed, a High alert in the owner portal says so. The "Call from the Laftly number" button never rings the homeowner twice for one press; if nothing happens, press it again. A business whose state record is missing its town or ZIP code is no longer offered a letter, since it could not arrive. The test copy of Laftly can no longer send real email at all.

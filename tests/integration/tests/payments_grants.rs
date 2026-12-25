@@ -40,7 +40,7 @@ const ALL: [&str; 7] = [
 
 /// The explicit allow list: each table and why it may hold more than SELECT, INSERT.
 #[rustfmt::skip]
-const PINNED: [(&str, &[&str]); 12] = [
+const PINNED: [(&str, &[&str]); 13] = [
     // FEE-028: the append-only ledger.
     ("ledger_entry", &DEFAULT),
     ("customer", &DEFAULT),
@@ -55,6 +55,8 @@ const PINNED: [(&str, &[&str]); 12] = [
     ("pick_intent", &["SELECT", "INSERT", "UPDATE"]),
     ("charge_attempt", &["SELECT", "INSERT", "UPDATE"]),
     ("pay_timer", &["SELECT", "INSERT", "UPDATE"]),
+    // FEE-047, D-7671: when a pick's create was first started never changes.
+    ("intent_start", &DEFAULT),
     // FEE-041: the monthly limit is a setting a business changes or clears.
     ("fee_limit", &["SELECT", "INSERT", "UPDATE", "DELETE"]),
     // FEE-042: the evidence record is kept as the ledger is.

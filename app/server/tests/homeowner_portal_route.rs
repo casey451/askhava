@@ -872,6 +872,24 @@ async fn td_priv_21_download_my_data_holds_only_her_own_items(pool: PgPool) {
     assert_eq!(verify.sends.load(Ordering::SeqCst), 0);
 }
 
+/// TD-PRIV-21 (PRIV-031, D-7651): the amounts in her own held text stay in her file as written,
+/// while a phone number beside them is masked.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_priv_21_her_own_amounts_stay_in_her_file(pool: PgPool) {
+    let verify = FakeVerify::default();
+    let app = app(&pool, &verify);
+    let her = contact(&pool, HER).await;
+    held(&pool, her, "Fake prices 1200, 950, 750, call 928-555-0199").await;
+    let jar = her_jar(&pool, her).await;
+    let file = call(&app, "/h/my-data", &jar, (None, Site::Own)).await;
+    assert_eq!(file.status, 200);
+    assert!(
+        file.text
+            .contains("Fake prices 1200, 950, 750, call [redacted]"),
+        "her own amounts were masked"
+    );
+}
+
 /// L-0114 (PRIV-031): without the webhook vault, the download still returns her non-vault
 /// records: her requests, consent and held messages, with no vault read.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
