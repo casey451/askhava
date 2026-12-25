@@ -356,23 +356,27 @@ async fn record_check(
 /// CARD-015, LIC-007, D-4310: the daily list run's [`check_license_at`] of one business at the
 /// run's `now` (D-7021), unless the business already has a check dated the latest ROC list's day
 /// (a retry, a re-run or a check made since the list loaded), so no second row is written; true
-/// when it recorded one.
+/// when it recorded one. It asks and records under the business's check lock, so two callers at
+/// once record one check (L-1983).
 pub(crate) async fn check_once(
     conn: &mut PgConnection,
     business_id: Uuid,
     license_number: &str,
     now: Timestamp,
 ) -> Result<bool, ImportError> {
+    let mut tx = db(conn.begin().await)?;
+    crate::daily_lists::lock_checks(&mut tx, business_id).await?;
     let checked = db(sqlx::query_scalar!(
         "SELECT EXISTS (SELECT 1 FROM licensing.license_check WHERE business_id = $1 AND list_date = \
          (SELECT max(list_date) FROM licensing.list_import WHERE source = 'roc')) AS \"checked!\"",
         business_id,
     )
-    .fetch_one(&mut *conn)
+    .fetch_one(&mut *tx)
     .await)?;
     if !checked {
-        check_license_at(conn, business_id, license_number, now).await?;
+        check_license_at(&mut tx, business_id, license_number, now).await?;
     }
+    db(tx.commit().await)?;
     Ok(!checked)
 }
 

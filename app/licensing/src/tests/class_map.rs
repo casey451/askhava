@@ -153,6 +153,21 @@ unclear:
     assert!(!shipped().class_covers("CR-6", "pool_repair", "gas pool heater"));
 }
 
+/// TD-LIC-19 (LIC-043), L-1961: an unclear row with a misspelled category or job type is refused.
+#[test]
+fn l1961_an_unclear_row_must_name_a_real_job_type() {
+    let refused = |row: &str| {
+        let rows = format!(
+            "  - {{class: R-1, job_types: {{plumbing_repair: {{all: true}}}}}}\nunclear:\n  - {row}\n"
+        );
+        map(&rows).err()
+    };
+    let category = refused("{class: R-1, category: plumbing, job_type: leak repair}");
+    assert_eq!(category, Some(ClassMapError::UnknownCategory("R-1".into())));
+    let job = refused("{class: R-1, category: plumbing_repair, job_type: leek repair}");
+    assert_eq!(job, Some(ClassMapError::UnknownJobType("R-1".into())));
+}
+
 /// TD-LIC-19 (LIC-035): a subclassification gets only job types whose scope tags it holds; an
 /// unmapped or bare subclassification gets nothing.
 #[test]

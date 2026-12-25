@@ -1118,6 +1118,8 @@ mod tests {
             let refused = confirm_request(&pool, &FakeVerify, &her(), try_wrong).await;
             assert_eq!(refused, Err(RequestError::WrongCode));
         }
+        // L-0270 (D-3295): only the six-digit code spent a try.
+        assert_eq!(challenges(&pool).await[0].1, 1);
         assert_eq!(actions(&mut db).await, ["portals.data_delete_requested"]);
         let done = confirm_request(&pool, &FakeVerify, &her(), (request.id, CODE, now)).await;
         assert!(matches!(done, Ok(Acted::Deleted(_))));

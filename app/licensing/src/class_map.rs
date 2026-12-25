@@ -267,6 +267,7 @@ impl ClassMap {
         }
         let mut unclear: BTreeMap<String, BTreeSet<JobTypeKey>> = BTreeMap::new();
         for row in &file.unclear {
+            check_unclear(row, &cats)?;
             let key = (row.category.clone(), row.job_type.clone());
             unclear.entry(norm(&row.class)).or_default().insert(key);
         }
@@ -445,6 +446,19 @@ fn read_direct<'a>(
         includes: row.includes.iter().map(|c| norm(c)).collect(),
         no_structural: row.no_structural,
     })
+}
+
+/// LIC-043, L-1961: an unclear row names a real category and job type, so a misspelled one cannot
+/// leave the class with the work it was meant to lose.
+fn check_unclear(row: &UnclearRow, cats: &BTreeMap<String, Category>) -> Result<(), ClassMapError> {
+    let cat = cats
+        .get(&row.category)
+        .ok_or_else(|| ClassMapError::UnknownCategory(row.class.clone()))?;
+    if cat.listed.contains(&row.job_type) || cat.refused.contains(&row.job_type) {
+        Ok(())
+    } else {
+        Err(ClassMapError::UnknownJobType(row.class.clone()))
+    }
 }
 
 /// LIC-043, LIC-045: a class's job types: its own grants and those of every class it includes,

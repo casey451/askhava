@@ -865,6 +865,8 @@ pub struct EmailLog {
     pub waiting_for: Option<String>,
     /// When the provider took it; a window counted from the send starts here (D-381).
     pub sent_at: Option<Timestamp>,
+    /// Whether it was given up for good and is never sent (D-4327, L-2120).
+    pub dropped: bool,
 }
 
 /// A claimed email: its key's IDs and its rendered parts.
@@ -1069,8 +1071,8 @@ pub(crate) async fn email_row(
     id: Uuid,
 ) -> Result<Option<EmailLog>, EmailError> {
     let row = sqlx::query!(
-        "SELECT class, queued_at, not_before, waiting_for, sent_at \
-         FROM messaging.email_outbox WHERE id = $1",
+        "SELECT class, queued_at, not_before, waiting_for, sent_at, \
+         status = 'dropped' AS \"dropped!\" FROM messaging.email_outbox WHERE id = $1",
         id
     )
     .fetch_optional(db)
@@ -1082,6 +1084,7 @@ pub(crate) async fn email_row(
         not_before: r.not_before.to_jiff(),
         waiting_for: r.waiting_for,
         sent_at: r.sent_at.map(|t| t.to_jiff()),
+        dropped: r.dropped,
     }))
 }
 

@@ -19,8 +19,8 @@ use laftly_core::api::{
 };
 use laftly_messaging::api::{
     ALERT_EMAIL_TEMPLATE, CODE_MARK, COVERAGE_EMAIL_TEMPLATE, DailyLimit, EMAIL_DUE_KIND,
-    EXPIRED_ALERT, EmailDrain, EmailSent, EmailTo, GIVEN_UP_ALERT, JOB_CARD_TEMPLATE, LINK_MARK,
-    MARKED_ALERT, OWN_RETRY, OWNER_INBOX, REFUSED_ALERT, SELF_SENDING, SETUP_ALERT,
+    EXPIRED_ALERT, EmailDrain, EmailError, EmailSent, EmailTo, GIVEN_UP_ALERT, JOB_CARD_TEMPLATE,
+    LINK_MARK, MARKED_ALERT, OWN_RETRY, OWNER_INBOX, REFUSED_ALERT, SELF_SENDING, SETUP_ALERT,
     SIGNIN_LINK_TEMPLATE, ensure_email_due, register_email_due, run_email_due, send_email,
 };
 use laftly_privacy::api::{NewContact, Vault, mailbox_for, store_contact};
@@ -630,7 +630,8 @@ async fn a_held_row_waits_for_its_time_and_a_dropped_row_never_goes(pool: PgPool
     let full = DailyLimit::new(1, 1).expect("limit");
     let keys = (&secret("fake-id-secret-for-tests"), &f.mail, full);
     let again = send_email(&mut db, keys, dropped, EmailTo::Business(OWNER), at(62)).await;
-    assert!(!matches!(again, Ok(EmailSent::Sent(_))), "{again:?}");
+    // L-2120: a dropped email is over; it is never said to be waiting.
+    assert_eq!(again, Err(EmailError::Refused));
     let s = state(&mut db, dropped).await;
     assert_eq!((s.0.as_str(), s.3), ("dropped", 0), "never held");
     f.run_at(mins(31)).await;

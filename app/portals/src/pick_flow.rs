@@ -771,7 +771,7 @@ fn refused(mut view: ReviewView, form: &PickForm, backups: &[(usize, usize)]) ->
 /// PICK-047, PICK-049, D-400, D-2661, D-3032: stores the backup posted with the final Pick of the
 /// quote `bound` on `job` from `browser` (`None` is "No backup"; `choose_backup`
 /// keeps only another available quote) and logs the ticked share box; both count only once bound
-/// after her code. The backup is named by list place, the share tick by its business. A failed write is a bare 500,
+/// after her code, and both are stored or neither (L-0489). The backup is named by list place, the share tick by its business. A failed write is a bare 500,
 /// logged once with no value.
 async fn keep_backup<V>(
     flow: &PickFlow<V>,
@@ -779,18 +779,15 @@ async fn keep_backup<V>(
     named: Option<usize>,
     browser: &Browser,
 ) -> Result<(), StatusCode> {
-    let mut db = flow.pool.acquire().await.map_err(|_| failed("pool"))?;
-    choose_backup(
-        &mut db,
-        (job, bound.place),
-        (named, browser),
-        flow.clock.now(),
-    )
-    .await
-    .map_err(|_| failed("backup"))?;
-    tick_share(&mut db, (job, bound.business), browser, flow.clock.now())
+    let now = flow.clock.now();
+    let mut tx = flow.pool.begin().await.map_err(|_| failed("pool"))?;
+    choose_backup(&mut tx, (job, bound.place), (named, browser), now)
         .await
-        .map_err(|_| failed("share"))
+        .map_err(|_| failed("backup"))?;
+    tick_share(&mut tx, (job, bound.business), browser, now)
+        .await
+        .map_err(|_| failed("share"))?;
+    tx.commit().await.map_err(|_| failed("pick choices"))
 }
 
 /// Starts the code for `quote` of `job` and renders what happened in `view`: the result page for

@@ -168,3 +168,62 @@ async fn spaced_live_checks_cross_arizona_midnight(pool: PgPool) {
     assert_eq!(arizona_day(first), date(2090, 12, 9));
     assert_eq!(arizona_day(later), date(2090, 12, 10));
 }
+
+/// LIC-007, D-4310, L-1983: two callers checking one business against a new list at once record one
+/// check. Both wait at the business's check lock, then go one after the other.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l1983_two_callers_at_once_record_one_check(pool: PgPool) {
+    use laftly_licensing::api::{lock_checks, recheck_paused};
+
+    let mut conn = app(&pool).await;
+    for day in [8, 9] {
+        import_roc_list(&mut conn, date(2026, 12, day), LIST)
+            .await
+            .expect("import");
+        if day == 8 {
+            check_license(&mut conn, BUSINESS, NUMBER)
+                .await
+                .expect("the older list's check");
+        }
+    }
+    let mut hold = pool.begin().await.expect("hold");
+    lock_checks(&mut hold, BUSINESS).await.expect("held");
+    let recheck = || {
+        let pool = pool.clone();
+        tokio::spawn(async move {
+            let mut conn = app(&pool).await;
+            recheck_paused(&mut conn, BUSINESS, Timestamp::now()).await
+        })
+    };
+    let both = [recheck(), recheck()];
+    let waiting = async {
+        let sql = "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted \
+                   AND database = (SELECT oid FROM pg_database WHERE datname = current_database())";
+        loop {
+            let n: i64 = sqlx::query_scalar(sql)
+                .fetch_one(&mut *conn)
+                .await
+                .expect("locks");
+            if n >= 2 {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(30), waiting)
+        .await
+        .expect("both wait for the lock");
+    hold.commit().await.expect("release");
+    let mut recorded = 0;
+    for done in both {
+        recorded += i32::from(done.await.expect("task").expect("checked"));
+    }
+    assert_eq!(recorded, 1);
+    let rows: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM licensing.license_check WHERE list_date = '2026-12-09'",
+    )
+    .fetch_one(&mut *conn)
+    .await
+    .expect("rows");
+    assert_eq!(rows, 1);
+}

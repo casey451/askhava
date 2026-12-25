@@ -111,6 +111,23 @@ async fn td_ops_21_each_daily_figure_comes_from_planted_rows(pool: PgPool) {
     assert_eq!(day(&days, 41), (0, 0, 0, 0), "day 43's sends are outside");
 }
 
+/// TD-OPS-21 (OPS-046, D-490), L-2284: an Arizona day is 24 hours on every connection. Where the
+/// session's zone changes its clocks, "1 day" is 25 hours and this send counted on both days.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l2284_a_clock_change_elsewhere_counts_no_send_twice(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    sqlx::query("SET TIME ZONE 'America/New_York'")
+        .execute(&mut *db)
+        .await
+        .expect("zone");
+    sends(&mut db, "a", 1, at(60, 1)).await;
+    sends(&mut db, "b", 1, at(61, 0)).await;
+    let days = email_days(&mut db, at(61, 5)).await.expect("days");
+    assert_eq!(days[0].day.to_string(), "2026-10-31");
+    let sent: Vec<i64> = days.iter().map(|d| d.sends).collect();
+    assert_eq!(sent, [1, 1]);
+}
+
 /// TD-OPS-21 (OPS-046): 5 deferrals in 100 sends raise nothing; a sixth raises one High alert.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_21_five_percent_raises_nothing_and_six_one_alert(pool: PgPool) {
