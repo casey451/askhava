@@ -527,3 +527,66 @@ async fn l3105_a_choice_is_bound_and_compared_by_business(pool: PgPool) {
     assert!(matches!(moved, Ok(Backup::Moved(_))), "{moved:?}");
     assert_eq!(waiting(&mut db, job).await, vec![(business(3), 4)]);
 }
+
+/// How many rows `table` holds.
+async fn rows(db: &mut PgConnection, table: &str) -> i64 {
+    sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT count(*) FROM {table}")))
+        .fetch_one(db)
+        .await
+        .expect("rows")
+}
+
+/// L-3104 (PICK-047): the same choice pressed again stores nothing, one after the other or at once;
+/// every change of mind is stored, back to an earlier choice too, and the newest is the one bound.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3104_a_repeated_choice_stores_one_row_and_the_newest_wins(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (job, pick) = picked(&mut db).await;
+    let presses = (0..6).map(|n| {
+        let pool = pool.clone();
+        tokio::spawn(async move {
+            let mut db = pool.acquire().await.expect("db");
+            choose_backup(&mut db, (job, 1), (Some(3), &BROWSER), at(6 + n)).await
+        })
+    });
+    for press in presses.collect::<Vec<_>>() {
+        let done = tokio::time::timeout(std::time::Duration::from_secs(20), press).await;
+        assert_eq!(done.expect("in time").expect("ran"), Ok(Some(3)));
+    }
+    assert_eq!(rows(&mut db, "picks.backup_choice").await, 1, "one choice");
+    let mut stored = 1;
+    for (n, backup) in (0..).zip([Some(2), None, None, Some(3), Some(3)]) {
+        let kept = choose_backup(&mut db, (job, 1), (backup, &BROWSER), at(20 + n)).await;
+        assert_eq!(kept, Ok(backup));
+        stored += i64::from(n != 2 && n != 4);
+        assert_eq!(rows(&mut db, "picks.backup_choice").await, stored, "{n}");
+    }
+    let bound = bind_backup(&mut db, pick, &BROWSER, at(30)).await;
+    assert_eq!(bound, Ok(Some(3)), "the newest choice counts");
+    choose_backup(&mut db, (job, 1), (Some(3), &OTHER), at(31))
+        .await
+        .expect("another browser's own choice");
+    assert_eq!(rows(&mut db, "picks.backup_choice").await, stored + 2);
+}
+
+/// L-3104 (PICK-047): the second press of a double click waits for the first one's row, and then
+/// stores none of its own.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3104_a_double_click_waits_for_the_first_press(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (job, _) = picked(&mut db).await;
+    let mut first = pool.begin().await.expect("first press");
+    let kept = choose_backup(&mut first, (job, 1), (Some(3), &BROWSER), at(6)).await;
+    assert_eq!(kept, Ok(Some(3)));
+    let other = pool.clone();
+    let mut second = tokio::spawn(async move {
+        let mut db = other.acquire().await.expect("db");
+        choose_backup(&mut db, (job, 1), (Some(3), &BROWSER), at(6)).await
+    });
+    let early = tokio::time::timeout(std::time::Duration::from_secs(1), &mut second).await;
+    assert!(early.is_err(), "it waits: {early:?}");
+    first.commit().await.expect("first stored");
+    let done = tokio::time::timeout(std::time::Duration::from_secs(20), second).await;
+    assert_eq!(done.expect("in time").expect("ran"), Ok(Some(3)));
+    assert_eq!(rows(&mut db, "picks.backup_choice").await, 1);
+}

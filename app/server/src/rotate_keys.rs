@@ -12,15 +12,21 @@
 //! fixed text; each batch commits per row, so running it again resumes. A skipped row ends the
 //! run non-zero. The owner's authenticator secrets come last, over the migration role's URL when any
 //! needs moving (L-0393). `retire-index-version` removes an index version's opt-out rows once every one is
-//! listed under the active version. Neither runs `check_index_keys` first (this is how a refused
+//! listed under the active version; it refuses a version that is not an older one it knows, and any
+//! while a contact, name, staff phone or mailbox still has to be moved, or a text line or pending
+//! `LINK` is known only by an older digest, so no index key still in use is called droppable
+//! (L-1560, D-7664). Neither runs `check_index_keys` first (this is how a refused
 //! start is cleared), and neither prints a key, digest, phone, address or contact ID (PRIV-016).
 
 use std::fmt;
 use std::io::{self, Write};
 
 use laftly_adapters::api::LocalStorage;
+use laftly_calls::api::link_request_backlog;
 use laftly_core::api::{IdSecret, Settings, check_base_url};
-use laftly_messaging::api::{rekey_suppression_batch, retire_index_version, suppression_backlog};
+use laftly_messaging::api::{
+    rekey_suppression_batch, retire_index_version, sender_line_backlog, suppression_backlog,
+};
 use laftly_portals::api::{owner_totp_backlog, reseal_owner_totp};
 use laftly_privacy::api::{
     PhotoSeal, Vault, rotate_batch, rotate_business_batch, rotate_photos, rotation_backlog,
@@ -328,13 +334,40 @@ async fn rekey_optouts(
     report(out, label, moved, left)
 }
 
-/// Retires index key `version` and prints the opt-out rows removed (PRIV-024, D-4748).
+/// Retires index key `version` and prints the opt-out rows removed (PRIV-024, D-4748); refused,
+/// changing nothing, while a contact, name, phone or mailbox still waits for `rotate-keys`, or a text
+/// line or pending `LINK` is found only by an older key, since the last line tells the operator to
+/// drop the key (D-7664).
 async fn retire(
     db: &mut PgConnection,
     vault: &Vault,
     version: u16,
     out: &mut dyn Write,
 ) -> io::Result<()> {
+    let left = rotation_backlog(db, vault)
+        .await
+        .map_err(io::Error::other)?;
+    let waiting = left.vault + left.business;
+    if waiting > 0 {
+        return Err(io::Error::other(format!(
+            "{waiting} rows are still to be moved to the newest keys, so no version is retired; \
+             run server rotate-keys until every batch is 0 first"
+        )));
+    }
+    let links = link_request_backlog(db, vault.index_version())
+        .await
+        .map_err(io::Error::other)?;
+    let lines = sender_line_backlog(db, vault)
+        .await
+        .map_err(io::Error::other)?
+        + links;
+    if lines > 0 {
+        return Err(io::Error::other(format!(
+            "{lines} business text lines or waiting LINK replies are known only by an older index \
+             key, so no version is retired; keep every version on VAULT_INDEX_KEY and ask the \
+             developer"
+        )));
+    }
     let removed = retire_index_version(db, vault, version)
         .await
         .map_err(io::Error::other)?;

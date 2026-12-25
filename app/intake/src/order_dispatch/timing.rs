@@ -93,6 +93,21 @@ pub(super) async fn ask_step<S: TimingSink>(
     place: &Place,
     settings: Settings,
 ) -> Result<Vec<S::Out>, IntakeError> {
+    if place.trades.is_empty() || place.town.is_none() {
+        return Ok(Vec::new());
+    }
+    let open = open_step(tx, request.1).await?.0;
+    ask_open(tx, sink, request, place, (settings, open)).await
+}
+
+/// [`ask_step`] of the step `open`, already read ([`open_step`]).
+async fn ask_open<S: TimingSink>(
+    tx: &mut PgConnection,
+    sink: &S,
+    request: (&TextIn<'_>, Uuid),
+    place: &Place,
+    (settings, open): (Settings, Open),
+) -> Result<Vec<S::Out>, IntakeError> {
     let (_, conversation) = request;
     let (Some(trade), Some(town)) = (place.trades.first(), place.town.as_deref()) else {
         return Ok(Vec::new());
@@ -103,7 +118,7 @@ pub(super) async fn ask_step<S: TimingSink>(
         town,
         label: &label,
     };
-    Ok(match open_step(tx, conversation).await?.0 {
+    Ok(match open {
         Open::HowSoon => vec![sink.soon(tx, request, settings).await?],
         Open::Day => {
             let template = (
@@ -235,8 +250,9 @@ pub(super) async fn timing_answer<S: TimingSink>(
             return questions(tx, sink, request, place, (settings, true)).await;
         }
     };
-    if !read || open_step(tx, conversation).await?.0 == Open::Questions {
-        texts.extend(ask_step(tx, sink, request, place, settings).await?);
+    let open = open_step(tx, conversation).await?.0;
+    if !read || open == Open::Questions {
+        texts.extend(ask_open(tx, sink, request, place, (settings, open)).await?);
     }
     Ok(texts)
 }

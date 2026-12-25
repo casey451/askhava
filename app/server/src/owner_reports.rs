@@ -55,7 +55,8 @@ impl ReportSettings {
     ///
     /// # Errors
     ///
-    /// [`LinesError`] when the `LAFTLY_SCORECARD_*` lines do not parse (a swapped pair).
+    /// [`LinesError`] when the `LAFTLY_SCORECARD_*` lines do not parse (a swapped pair or a
+    /// falling ladder).
     pub fn from_settings(settings: &Settings) -> Result<Self, LinesError> {
         Ok(Self {
             set_aside: settings.sales_tax_set_aside_basis_points(),

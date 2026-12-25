@@ -14,12 +14,14 @@
 //! no-show needs): it queues T281's `picks.unreachable_step` (`day3_no`) for the pick, due now
 //! and once per pick and answer, and that step records the no-show and returns the job.
 
+use std::cmp::Reverse;
+
 use jiff::Timestamp;
 use laftly_businesses::api::has_safety_word;
 use laftly_core::api::enqueue;
 use laftly_jobs::api::rules::{CheckIn, Contact};
 use laftly_jobs::api::{
-    Answer, Inbound, JobRow, answer_check_in, check_in_times, current, record_check_in_answer,
+    Answer, Inbound, JobRow, answer_check_in, check_in_times, current_all, record_check_in_answer,
 };
 use laftly_ops::api::Actor;
 use laftly_picks::api::{Step, UNREACHABLE_STEP_KIND, accepted_pick, contact_choice, step_task};
@@ -34,7 +36,6 @@ use crate::service::TextIn;
 /// One of her Connected jobs whose check-in is due, with its pick and the contact she chose.
 struct Due {
     job: Uuid,
-    connected_at: Timestamp,
     check: CheckIn,
     pick: Option<Uuid>,
     contact: Contact,
@@ -132,23 +133,17 @@ async fn due_check_in(
     contact: Uuid,
     now: Timestamp,
 ) -> Result<Option<Due>, IntakeError> {
-    let mut best: Option<Due> = None;
-    for job in her_jobs(db, contact).await? {
-        let row = current(db, job).await.map_err(job_err)?;
-        if !row.status.takes_check_ins() {
-            continue;
-        }
-        let Some(due) = check_in_of(db, job, &row, now).await? else {
-            continue;
-        };
-        if best
-            .as_ref()
-            .is_none_or(|b| due.connected_at > b.connected_at)
-        {
-            best = Some(due);
+    let jobs = her_jobs(db, contact).await?;
+    let mut connected = current_all(db, &jobs).await.map_err(job_err)?;
+    connected.retain(|(_, row)| row.status.takes_check_ins());
+    // Latest first; two of one instant stay by ID.
+    connected.sort_by_key(|(_, row)| Reverse(row.status_at));
+    for (job, row) in connected {
+        if let Some(due) = check_in_of(db, job, &row, now).await? {
+            return Ok(Some(due));
         }
     }
-    Ok(best)
+    Ok(None)
 }
 
 /// JOB-015, D-143: the check-in due at `now` on Connected job `job` (`row`), with its pick (the
@@ -185,30 +180,27 @@ async fn check_in_of(
     };
     Ok(Some(Due {
         job,
-        connected_at: row.status_at,
         check,
         pick: picked.map(|p| p.pick),
         contact,
     }))
 }
 
-/// Every job any of her requests opened, open or closed (her job links and first jobs).
+/// Every job any of her requests opened, open or closed (her job links and first jobs, as
+/// [`models::request_jobs`] reads one request's), by ID.
 async fn her_jobs(db: &mut PgConnection, contact: Uuid) -> Result<Vec<Uuid>, IntakeError> {
-    let requests = sqlx::query_scalar!(
-        "SELECT c.id FROM intake.conversation c JOIN intake.homeowner h ON h.id = c.homeowner_id \
-         WHERE h.contact_id = $1",
+    let links = sqlx::query_scalar!(
+        "WITH hers AS (SELECT c.id, c.job_id FROM intake.conversation c \
+           JOIN intake.homeowner h ON h.id = c.homeowner_id WHERE h.contact_id = $1) \
+         SELECT a.choice FROM intake.intake_answer a JOIN hers ON hers.id = a.conversation_id \
+         WHERE a.question_id LIKE 'job.%' \
+         UNION SELECT replace(job_id::text, '-', '') FROM hers",
         contact
     )
-    .fetch_all(&mut *db)
+    .fetch_all(db)
     .await
     .map_err(|_| IntakeError::Database)?;
-    let mut jobs = Vec::new();
-    for request in requests {
-        jobs.extend(models::request_jobs(db, request).await?);
-    }
-    jobs.sort_unstable();
-    jobs.dedup();
-    Ok(jobs)
+    Ok(models::linked_jobs(links))
 }
 
 /// A `jobs` error as `intake`'s: a failed statement is [`IntakeError::Database`] (the delivery

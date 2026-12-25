@@ -22,6 +22,11 @@
 //! Hermes L-3103, L-3105 (PICK-008, D-2632): callers still name quotes by page place, but the rows
 //! hold the quotes' kept shown numbers (`quotes::api::shown_numbers`), which never change: a page
 //! place moves when a quote received earlier is confirmed later, and would name another business.
+//!
+//! Hermes L-3104 (PICK-047, SEC-014, D-7665): a final Pick that asks again for what this browser
+//! last asked for that quote stores no row; any other choice is a new row, so the newest wins.
+//! [`ask_backup`] tells `portals` which it is, `portals` counts new ones per address, and
+//! [`store_backup`] then stores it with no second read of the page's quotes (L-0488).
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -29,8 +34,8 @@ use laftly_jobs::api::{JobStatus, current, restart_timer};
 use laftly_messaging::api::{Language, short_name};
 use laftly_ops::api::Actor;
 use laftly_quotes::api::{PageQuote, page_quotes, shown_numbers};
-use sqlx::PgConnection;
 use sqlx::types::Uuid;
+use sqlx::{Connection, PgConnection};
 
 use laftly_core::api::Guarded;
 
@@ -89,22 +94,23 @@ pub(crate) async fn shown_number(
         .transpose()
 }
 
-/// PICK-047, PICK-008, D-400, D-2661: stores the backup asked for by `browser` with the final Pick
-/// of the quote at page place `for_quote` on `job`; `None` is "No backup". A backup that is the
-/// same quote or not an available quote on the page is stored as "No backup". Both quotes are
-/// stored by shown number; the answer is the kept backup's page place. A `for_quote` no longer on
-/// the page stores nothing. It counts for nothing until [`bind_backup`] binds it after her code
-/// passed.
-///
-/// # Errors
-///
-/// [`PicksError::Quotes`] or [`PicksError::Database`].
-pub async fn choose_backup(
+/// What a final Pick asks for on one job: the picked quote's shown number, the backup's (`None` is
+/// "No backup") and the kept backup's page place.
+#[derive(Debug, Clone, Copy)]
+pub struct Wanted {
+    job: Uuid,
+    picked: i32,
+    backup: Option<i32>,
+    place: Option<usize>,
+}
+
+/// PICK-047, PICK-008: the final Pick of the quote at page place `for_quote` on `job` with
+/// `backup`, by shown number; `None` when that quote is not on the page.
+async fn wanted(
     db: &mut PgConnection,
     (job, for_quote): (Uuid, usize),
-    (backup, browser): (Option<usize>, &Browser),
-    at: Timestamp,
-) -> Result<Option<usize>, PicksError> {
+    backup: Option<usize>,
+) -> Result<Option<Wanted>, PicksError> {
     let quotes = page_quotes(db, job).await.map_err(|_| PicksError::Quotes)?;
     let Some(picked) = at_place(&quotes, for_quote) else {
         return Ok(None);
@@ -116,23 +122,89 @@ pub async fn choose_backup(
     let named = kept
         .and_then(|n| at_place(&quotes, n))
         .filter(|q| !q.unavailable);
-    let shown = match named {
+    let backup = match named {
         Some(quote) => shown_number(db, job, quote.business).await?,
         None => None,
     };
-    sqlx::query!(
-        "INSERT INTO picks.backup_choice (job_id, for_quote, backup_quote, browser, set_at) \
-         VALUES ($1, $2, $3, $4, $5)",
+    Ok(Some(Wanted {
         job,
         picked,
-        shown,
-        browser.as_slice(),
-        at.to_sqlx() as _,
-    )
-    .execute(db)
-    .await
-    .map_err(|_| PicksError::Database)?;
-    Ok(kept.filter(|_| shown.is_some()))
+        backup,
+        place: kept.filter(|_| backup.is_some()),
+    }))
+}
+
+/// PICK-047, SEC-014, L-3104: what [`choose_backup`] with the same arguments would keep, for
+/// [`store_backup`], and whether that is a new choice: `false` when `browser` last asked for the same
+/// backup for that quote. `None` when the picked quote is not on the page: nothing to store.
+///
+/// # Errors
+///
+/// [`PicksError::Quotes`] or [`PicksError::Database`].
+pub async fn ask_backup(
+    db: &mut PgConnection,
+    (job, for_quote): (Uuid, usize),
+    (backup, browser): (Option<usize>, &Browser),
+) -> Result<Option<(Wanted, bool)>, PicksError> {
+    let Some(want) = wanted(db, (job, for_quote), backup).await? else {
+        return Ok(None);
+    };
+    let new = asked(db, (job, want.picked), browser).await? != Some(want.backup);
+    Ok(Some((want, new)))
+}
+
+/// PICK-047, PICK-008, D-400, D-2661: stores the backup asked for by `browser` with the final Pick
+/// of the quote at page place `for_quote` on `job`; `None` is "No backup". A backup that is the
+/// same quote or not an available quote on the page is stored as "No backup". Both quotes are
+/// stored by shown number; the answer is the kept backup's page place. A `for_quote` no longer on
+/// the page stores nothing, nor does the choice this browser last made for that quote (L-3104). It
+/// counts for nothing until [`bind_backup`] binds it after her code passed.
+///
+/// # Errors
+///
+/// [`PicksError::Quotes`] or [`PicksError::Database`].
+pub async fn choose_backup(
+    db: &mut PgConnection,
+    (job, for_quote): (Uuid, usize),
+    (backup, browser): (Option<usize>, &Browser),
+    at: Timestamp,
+) -> Result<Option<usize>, PicksError> {
+    let Some(want) = wanted(db, (job, for_quote), backup).await? else {
+        return Ok(None);
+    };
+    store_backup(db, want, browser, at).await?;
+    Ok(want.place)
+}
+
+/// [`choose_backup`]'s write of `want`, which [`ask_backup`] read: one row, unless `browser` last
+/// asked for the same; the check and the write run under one lock (L-3104).
+///
+/// # Errors
+///
+/// [`PicksError::Database`].
+pub async fn store_backup(
+    db: &mut PgConnection,
+    want: Wanted,
+    browser: &Browser,
+    at: Timestamp,
+) -> Result<(), PicksError> {
+    let mut tx = db.begin().await.map_err(|_| PicksError::Database)?;
+    models::lock_final_pick(&mut tx, want.job, browser).await?;
+    if asked(&mut tx, (want.job, want.picked), browser).await? != Some(want.backup) {
+        sqlx::query!(
+            "INSERT INTO picks.backup_choice (job_id, for_quote, backup_quote, browser, set_at) \
+             VALUES ($1, $2, $3, $4, $5)",
+            want.job,
+            want.picked,
+            want.backup,
+            browser.as_slice(),
+            at.to_sqlx() as _,
+        )
+        .execute(&mut *tx)
+        .await
+        .map_err(|_| PicksError::Database)?;
+    }
+    tx.commit().await.map_err(|_| PicksError::Database)
 }
 
 /// The latest backup `browser` asked for with the final Pick of shown quote `quote` on `job`: `None`

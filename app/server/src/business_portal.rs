@@ -1341,7 +1341,10 @@ async fn not_a_fit(
         match answer_not_a_fit(&mut db, (job, who.business()), reason, portal.clock.now()).await {
             Ok(NotAFitOutcome::Saved) => NotAFitState::Saved(reason),
             Ok(NotAFitOutcome::AlreadyAnswered) => NotAFitState::AlreadyAnswered,
-            Ok(NotAFitOutcome::NoCard) => return denied(&portal, &site, &who).await,
+            Ok(NotAFitOutcome::NoCard) => {
+                drop(db);
+                return denied(&portal, &site, &who).await;
+            }
             Err(_) => return failed("not a fit"),
         };
     fit_page(state, number, (job, &token))

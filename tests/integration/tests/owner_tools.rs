@@ -480,6 +480,38 @@ async fn td_ops_10_the_automated_call_names_kind_and_job_at_night(pool: PgPool) 
     );
 }
 
+/// OPS-035 (L-1470, D-7664): the call about a homeowner with four jobs names the newest, and reads
+/// their numbers in one statement.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l1470_the_call_reads_all_her_job_numbers_at_once(pool: PgPool) {
+    let fake = stand_in();
+    let clock = Arc::new(ManualClock::new(at(0)));
+    let mut db = pool.acquire().await.expect("conn");
+    let (alert, first) = alerted(&mut db).await;
+    let mut newest = first;
+    for _ in 0..3 {
+        let job =
+            laftly_jobs::api::create(&mut db, at(-500), false, laftly_ops::api::Actor::System)
+                .await;
+        let job = job.expect("job");
+        sqlx::query("INSERT INTO intake.request_job (conversation_id, job_id, opened_at) SELECT id, $1, now() FROM intake.conversation")
+            .bind(job)
+            .execute(&mut *db)
+            .await
+            .expect("her job");
+        newest = job_number(&mut db, job).await.expect("number");
+    }
+    assert!(newest > first);
+    queue_call(&mut db, alert).await;
+    let one = laftly_integration::one_connection(&pool).await;
+    let registry = worker(fake.1, Some(CASEY), clock.clone());
+    assert_eq!(run_due(&one, &registry, &clock).await, vec![true]);
+    let placed = calls(fake.1).await;
+    assert!(placed[0].1.contains(&format!("on job {newest}.")));
+    let reads = laftly_integration::executed(&one, "%jobs.job_number%").await;
+    assert_eq!(reads, 1, "one read for four jobs");
+}
+
 /// A Twilio that answers every request with a server fault, and how many calls it was asked to place.
 async fn faulty_twilio() -> (u16, Arc<std::sync::atomic::AtomicUsize>) {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")

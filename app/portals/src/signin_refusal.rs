@@ -7,7 +7,7 @@ use sqlx::PgPool;
 use sqlx::types::Uuid;
 
 use crate::business_auth::SIGNIN_LINK_ROUTE;
-use crate::security::{SecurityEvent, SecurityEventKind, record_security_event};
+use crate::security::{SecurityEvent, SecurityEventKind, store_security_event};
 
 /// Why a link that is known was refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,5 +52,5 @@ pub(crate) async fn auth_failed(
         request_id: None,
         actor_ref: named.map(|(link, _)| link),
     };
-    record_security_event(&mut db, &event, now).await.is_ok()
+    store_security_event(&mut db, &event, now).await.is_ok()
 }

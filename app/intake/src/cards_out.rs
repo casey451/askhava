@@ -620,11 +620,13 @@ async fn notices(
         prefers_spanish: language == "es",
         fee_free: pool.fee_free,
     };
+    let ids: Vec<Uuid> = new.iter().map(|r| r.business).collect();
+    let known = laftly_businesses::api::businesses(tx, &ids)
+        .await
+        .map_err(|_| IntakeError::Quotes)?;
     for r in new {
-        let speaks = laftly_businesses::api::business(tx, r.business)
-            .await
-            .map_err(|_| IntakeError::Quotes)?
-            .speaks_spanish;
+        let business = known.get(&r.business).ok_or(IntakeError::Quotes)?;
+        let speaks = business.speaks_spanish;
         let card = stored.card.text_for(&lines, speaks);
         let notice = CardNotice {
             number,

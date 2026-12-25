@@ -62,6 +62,27 @@ pub trait StorageDelete: StorageAdapter {
         send_pages(self.list_objects("photos/"), pages)
     }
 }
+
+/// Naming what is stored, for the nightly audit chain check (PRIV-029, D-7404, D-7664); it carries no
+/// right to delete.
+pub trait StorageList {
+    /// Every published name starting with `prefix`. A listing that could not be read to its end is an
+    /// error, never a short list.
+    fn list_names(
+        &self,
+        prefix: &str,
+    ) -> impl Future<Output = Result<Vec<String>, AdapterError>> + Send;
+}
+
+impl<S: StorageDelete + Sync> StorageList for S {
+    fn list_names(
+        &self,
+        prefix: &str,
+    ) -> impl Future<Output = Result<Vec<String>, AdapterError>> + Send {
+        self.list_objects(prefix)
+    }
+}
+
 /// The local-directory store of the build (Phase 1 stand-in).
 #[derive(Debug, Clone)]
 pub struct LocalStorage {
