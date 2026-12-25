@@ -55,22 +55,27 @@ fn totp_code(secret: &[u8], at: Timestamp) -> String {
     format!("{:06}", (word & 0x7fff_ffff) % 1_000_000)
 }
 
+/// The command over the database at `url`, with piped input and errors and standard output to `out`.
+fn command(url: &str, out: Stdio) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_server"));
+    command
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap_or_default())
+        .env("LAFTLY_APP_ENV", "ci")
+        .env("LAFTLY_DATABASE_URL", url)
+        .env("LAFTLY_MIGRATION_DATABASE_URL", url)
+        .arg("new-recovery-codes")
+        .stdin(Stdio::piped())
+        .stdout(out)
+        .stderr(Stdio::piped());
+    command
+}
+
 /// Runs the command on `pool`'s database with `password` on a pipe and standard output to `out`;
 /// killed after 30 seconds.
 fn run(pool: &PgPool, password: &str, out: Stdio) -> Output {
     let url = pool.connect_options().to_url_lossy().to_string();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_server"))
-        .env_clear()
-        .env("PATH", std::env::var_os("PATH").unwrap_or_default())
-        .env("LAFTLY_APP_ENV", "ci")
-        .env("LAFTLY_DATABASE_URL", &url)
-        .env("LAFTLY_MIGRATION_DATABASE_URL", &url)
-        .arg("new-recovery-codes")
-        .stdin(Stdio::piped())
-        .stdout(out)
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("server binary");
+    let mut child = command(&url, out).spawn().expect("server binary");
     let mut stdin = child.stdin.take().expect("stdin");
     writeln!(stdin, "{password}").expect("pass phrase");
     let began = Instant::now();
@@ -246,4 +251,24 @@ async fn a_waiting_method_is_kept_and_named(pool: PgPool) {
     let text = String::from_utf8_lossy(&ran.stdout);
     assert!(text.contains("added with recovery codes is still waiting"));
     assert_eq!(values(&pool, methods).await, before, "the method stays");
+}
+
+/// L-1495, D-7686: SIGTERM ends a run whose database never answers, with a word on what it left.
+#[test]
+fn a_stop_ends_a_run_that_hangs() {
+    let silent = std::net::TcpListener::bind("127.0.0.1:0").expect("listener");
+    let at = silent.local_addr().expect("address");
+    let url = format!("postgres://fake@{at}/fake?sslmode=disable");
+    let mut child = command(&url, Stdio::piped()).spawn().expect("server");
+    let mut stdin = child.stdin.take().expect("stdin");
+    writeln!(stdin, "{PASSWORD}").expect("pass phrase");
+    let (_open, _) = silent.accept().expect("the run connects");
+    let kill = Command::new("kill")
+        .args(["-TERM", &child.id().to_string()])
+        .status();
+    assert!(kill.expect("kill").success());
+    let out = child.wait_with_output().expect("output");
+    assert_eq!(out.status.code(), Some(1), "it ends itself");
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(said.contains("the new codes may not be stored"), "{said}");
 }

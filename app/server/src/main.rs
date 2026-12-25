@@ -378,13 +378,27 @@ async fn create_owner(
 /// standard input, over the migration role's URL (the app role can insert no code, D-1917). Holding
 /// that URL is the real guard; the password stops a mistake. The new codes go to standard output
 /// once and are committed only after, so a run whose output failed leaves the old ones (L-1493).
+/// SIGINT or SIGTERM ends it.
 async fn new_recovery_codes(settings: &laftly_core::api::Settings) -> io::Result<()> {
-    use laftly_portals::api::{OwnerAuthError, owner_by_password, replace_recovery_codes};
-    use secrecy::ExposeSecret;
-    use sqlx::Connection;
     let warning = b"This makes 10 new recovery codes. Your old codes stop working.\n";
     io::Write::write_all(&mut io::stderr(), warning)?;
     let password = read_line("stopped; no recovery code was changed")?;
+    let stopped = laftly_server::shutdown_signal()?;
+    tokio::select! {
+        biased;
+        replaced = replace_codes(settings, &password) => replaced,
+        () = stopped => Err(io::Error::other(UNSURE)),
+    }
+}
+
+/// What `new-recovery-codes` says when it cannot tell whether the new codes were stored.
+const UNSURE: &str = "the new codes may not be stored; run it again and use only the last ones";
+
+/// Checks the password and stores the new codes once they were shown.
+async fn replace_codes(settings: &laftly_core::api::Settings, password: &str) -> io::Result<()> {
+    use laftly_portals::api::{OwnerAuthError, owner_by_password, replace_recovery_codes};
+    use secrecy::ExposeSecret;
+    use sqlx::Connection;
     let url = settings
         .migration_database_url()
         .map_err(io::Error::other)?;
@@ -411,9 +425,7 @@ async fn new_recovery_codes(settings: &laftly_core::api::Settings) -> io::Result
     show_codes(&new).map_err(|_| {
         io::Error::other("the codes could not be shown; nothing was changed, so run it again")
     })?;
-    tx.commit().await.map_err(|_| {
-        io::Error::other("the new codes may not be stored; run it again and use only the last ones")
-    })?;
+    tx.commit().await.map_err(|_| io::Error::other(UNSURE))?;
     // The codes are stored: a failed last line is no failure.
     let done = b"Recovery codes replaced. You were signed out everywhere.\n";
     let _ = io::Write::write_all(&mut io::stdout(), done);
