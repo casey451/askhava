@@ -543,6 +543,25 @@ pub(crate) async fn expire(db: &mut PgConnection, id: Uuid) -> Result<bool, Outb
     .map_err(|_| OutboxError::Database)
 }
 
+/// INT-025: marks `expired` (body dropped) every queued or held row of one of `templates` about
+/// `about`; the IDs moved.
+pub(crate) async fn expire_answered_rows(
+    db: &mut PgConnection,
+    about: Uuid,
+    templates: &[&str],
+) -> Result<Vec<Uuid>, OutboxError> {
+    sqlx::query_scalar!(
+        "UPDATE messaging.outbox SET status = 'expired', body = NULL \
+         WHERE status = 'queued' AND $1 = ANY(subject_ids) \
+         AND template_id = ANY($2::text[]) RETURNING id",
+        about,
+        templates as &[&str]
+    )
+    .fetch_all(db)
+    .await
+    .map_err(|_| OutboxError::Database)
+}
+
 /// D-4764, QH-007: marks `expired` (body dropped) every queued or held row about `job` created
 /// before `closed_at` whose template matches none of the `exempt` LIKE patterns; the IDs moved.
 pub(crate) async fn expire_job_rows(
@@ -877,19 +896,19 @@ pub(crate) struct ClaimedEmail {
 }
 
 /// Inserts one email under `key` unless it is already queued; returns its ID and whether it is new.
+/// The stored row is read in a second statement: the insert's own cannot see a row that another
+/// transaction committed while it waited (L-2194).
 pub(crate) async fn insert_email(
     db: &mut PgConnection,
     (key, (template, to, subject), kind, bulk): (&str, (&str, Uuid, &[Uuid]), &str, bool),
     r: &crate::email::Rendered,
     now: Timestamp,
 ) -> Result<(Uuid, bool), EmailError> {
-    let row = sqlx::query!(
-        "WITH new AS (INSERT INTO messaging.email_outbox (idempotency_key, template_id, \
+    let new = sqlx::query_scalar!(
+        "INSERT INTO messaging.email_outbox (idempotency_key, template_id, \
          recipient_id, recipient_kind, subject_ids, class, subject, html, plain, not_before, \
          queued_at) VALUES ($1, $2, $3, $4, $5, CASE WHEN $6 THEN 'bulk' ELSE 'notice' END, $7, \
-         $8, $9, $10, $10) ON CONFLICT (idempotency_key) DO NOTHING RETURNING id) \
-         SELECT id AS \"id!\", true AS \"new!\" FROM new UNION ALL SELECT id, false \
-         FROM messaging.email_outbox WHERE idempotency_key = $1 AND NOT EXISTS (SELECT 1 FROM new)",
+         $8, $9, $10, $10) ON CONFLICT (idempotency_key) DO NOTHING RETURNING id",
         key,
         template,
         to,
@@ -901,10 +920,20 @@ pub(crate) async fn insert_email(
         r.plain,
         now.to_sqlx() as _
     )
+    .fetch_optional(&mut *db)
+    .await
+    .map_err(|_| EmailError::Database)?;
+    if let Some(id) = new {
+        return Ok((id, true));
+    }
+    let id = sqlx::query_scalar!(
+        "SELECT id FROM messaging.email_outbox WHERE idempotency_key = $1",
+        key
+    )
     .fetch_one(db)
     .await
     .map_err(|_| EmailError::Database)?;
-    Ok((row.id, row.new))
+    Ok((id, false))
 }
 
 /// How many emails were sent from `since` to `until`, both included (the day's count, OPS-038;

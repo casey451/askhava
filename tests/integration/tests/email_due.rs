@@ -19,9 +19,10 @@ use laftly_core::api::{
 };
 use laftly_messaging::api::{
     ALERT_EMAIL_TEMPLATE, CODE_MARK, COVERAGE_EMAIL_TEMPLATE, DailyLimit, EMAIL_DUE_KIND,
-    EXPIRED_ALERT, EmailDrain, EmailSent, EmailTo, GIVEN_UP_ALERT, JOB_CARD_TEMPLATE, LINK_MARK,
-    MARKED_ALERT, OWN_RETRY, OWNER_INBOX, REFUSED_ALERT, SELF_SENDING, SETUP_ALERT,
-    SIGNIN_LINK_TEMPLATE, ensure_email_due, register_email_due, run_email_due, send_email,
+    EXPIRED_ALERT, EmailDrain, EmailError, EmailSent, EmailTo, GIVEN_UP_ALERT, JOB_CARD_TEMPLATE,
+    LINK_MARK, MARKED_ALERT, MailboxKind, OWN_RETRY, OWNER_INBOX, REFUSED_ALERT, SELF_SENDING,
+    SETUP_ALERT, SIGNIN_LINK_TEMPLATE, ensure_email_due, queue_account_email, register_email_due,
+    run_email_due, send_email,
 };
 use laftly_privacy::api::{NewContact, Vault, mailbox_for, store_contact};
 use secrecy::SecretString;
@@ -1745,4 +1746,48 @@ async fn email_markers_are_checked_per_field(pool: PgPool) {
         assert_eq!(f.mail.calls().len(), 4);
         assert_eq!(alerts(&mut db, MARKED_ALERT).await, total_alerts);
     }
+}
+
+/// One fake account email, always under the same key.
+async fn same_email(db: &mut PgConnection) -> Result<(Uuid, bool), EmailError> {
+    let postal = ("PO Box 1234, Faketown, AZ 00000", MailboxKind::PoBox);
+    let ids = ("fake_notice", Uuid::from_u128(0x2194), &[][..]);
+    let words = ("Fake subject", &["A fake line.".to_owned()][..]);
+    let secret = secret("test-only-id-secret-2194");
+    queue_account_email(db, (&secret, postal), ids, words, at(0)).await
+}
+
+/// L-2194 (SEC-018): a producer that waits on another's uncommitted email under the same key gets
+/// that email's ID once it commits, never an error, and one row is stored.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn two_producers_of_one_email_at_once_share_its_row(pool: PgPool) {
+    let mut first = pool.begin().await.expect("first");
+    let (id, new) = same_email(&mut first).await.expect("stored");
+    assert!(new);
+    let other = pool.clone();
+    let second = tokio::spawn(async move {
+        let mut db = other.acquire().await.expect("second");
+        same_email(&mut db).await
+    });
+    let waits = "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() \
+                 AND wait_event_type = 'Lock')";
+    let mut waiting = false;
+    for _ in 0..200 {
+        waiting = sqlx::query_scalar(waits)
+            .fetch_one(&pool)
+            .await
+            .expect("activity");
+        if waiting {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    assert!(waiting, "the second producer waits on the first");
+    first.commit().await.expect("commit");
+    assert_eq!(second.await.expect("second producer"), Ok((id, false)));
+    let rows: i64 = sqlx::query_scalar("SELECT count(*) FROM messaging.email_outbox")
+        .fetch_one(&pool)
+        .await
+        .expect("rows");
+    assert_eq!(rows, 1);
 }
