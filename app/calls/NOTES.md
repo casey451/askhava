@@ -187,3 +187,4 @@
 - [CALL-017] (fix) L-2383, D-7653: `models::number_loads` counts the open lines per pool number in the database; `service::choose` weighs those counts.
 - [CALL-025 CALL-002] (fix) L-2390, L-2401, D-7653: `caller_digest` reads "+0..." as anonymous; `routing::open_line_on` reads one open line by ID and number for a bridge or a bound read-back.
 - [CALL-002 CALL-005 PRIV-016] (fix) L-2403, D-7653: `models::contact_error` maps a failed contact read: `Database` (a failed audit write too) or `Contact` (erased, sealed, refused). The voice route answers 500 for `Database` only and hangs up on the rest.
+- [PRIV-010 CALL-025] (rules) L-1177, L-1259, D-7658: `count_purge::purge_counts` deletes `calls.pin_try` and `calls.link_reply_refusal` rows of an Arizona day over 7 days back and `calls.pin_call` rows recorded over 7 days ago (`recorded_at`, migration 0265); `server`'s `short_lived_purge` runs it daily. A count read over more than today needs that period raised first.

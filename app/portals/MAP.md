@@ -10,6 +10,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/business_left.rs`: Leaving the service in the portal and the optional reason.
 - `src/business_portal.rs`: The business portal home and its step-up gate.
 - `src/business_signup.rs`: The business sign-up screens.
+- `src/challenge_purge.rs`: The daily delete of old code challenges.
 - `src/checkin.rs`: The homeowner's check-in answer page at `/c/{token}/{answer}`.
 - `src/code_challenge.rs`: The local challenge that binds every homeowner Verify code to its purpose and subject, with its try cap.
 - `src/confirm_moves.rs`: The Confirm press's eligibility re-check and its job move.

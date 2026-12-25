@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM calls.pin_call WHERE (call_sid, try_no) IN (SELECT call_sid, try_no FROM calls.pin_call WHERE recorded_at < $1::timestamptz - interval '7 days' LIMIT $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bed8be4b44e39980b9267b9ea158f2ea9b67ddd8fc02916caa6ed210b6934037"
+}
