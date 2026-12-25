@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) FILTER (WHERE action = $3) - count(*) FILTER (WHERE action = $4) AS \"open!\" FROM ops.audit_log WHERE subject_kind = $1 AND subject_id = $2 AND action IN ($3, $4)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "open!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "3956b35f2f0a4f07e0986aa0d3e5b5d62d78e729eb386c1d4cd73db3ca16c1ba"
+}

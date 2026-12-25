@@ -6,7 +6,7 @@ use std::net::{Ipv4Addr, Ipv6Addr};
 
 use proptest::prelude::*;
 
-use crate::settings::{Environment, SettingsError, check_base_url};
+use crate::settings::{Environment, SettingsError, check_base_url, is_local_base_url};
 
 const KEY: &str = "LAFTLY_FAKE_BASE_URL";
 
@@ -108,6 +108,7 @@ proptest! {
     fn live_refuses_exactly_what_the_client_reads_as_local(host in host_text()) {
         let url = format!("https://{host}/v1");
         if let Some(local) = client_reads_local(&url) {
+            prop_assert_eq!(is_local_base_url(&url), local, "{}", url);
             let refused = live(&url) == Err(SettingsError::StandInInLive(KEY));
             prop_assert_eq!(refused, local, "{}", url);
         }

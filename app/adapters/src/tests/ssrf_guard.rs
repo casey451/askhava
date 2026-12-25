@@ -20,8 +20,9 @@ use super::adapter_config::stand_in;
 
 use crate::api::{
     AdapterError, AiAdapter, Charge, Email, EmailAdapter, FetchError, FetchPolicy, IdempotencyKey,
-    LettersAdapter, LicenseLists, LicenseSource, LobLetters, LocalStorage, PaymentsAdapter,
-    ResendEmail, StandInAi, StorageAdapter, StripePayments, fetch_untrusted, is_public_address,
+    LettersAdapter, LicenseLists, LicenseRecords, LicenseSource, LobLetters, LocalStorage,
+    PaymentsAdapter, ResendEmail, StandInAi, StorageAdapter, StripePayments, fetch_untrusted,
+    is_public_address,
 };
 
 const MB: usize = 1024 * 1024;
@@ -479,6 +480,27 @@ async fn remove_suppression_accepts_plus_addressing() {
     );
 }
 
+/// LIC-008, L-2533: only a missing fixture is a 404 ("no such license"); a folder in its place, or
+/// a file where its folder should be, is an unknown outcome.
+#[tokio::test]
+async fn an_unreadable_license_fixture_is_never_a_missing_one() {
+    let dir = std::env::temp_dir().join(format!("laftly-lists-bad-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("lookup/ROC000001")).unwrap();
+    std::fs::create_dir_all(dir.join("roc")).unwrap();
+    std::fs::write(dir.join("record"), "not a folder").unwrap();
+    let files = LicenseLists::new(&format!("file://{}", dir.display())).unwrap();
+    let unknown = Err(AdapterError::OutcomeUnknown);
+    assert_eq!(files.fetch_daily_list("roc").await, unknown);
+    assert_eq!(files.lookup_license("ROC000001").await, unknown);
+    assert_eq!(files.lookup_record("roc", "ROC000001").await, unknown);
+    let missing = Err(AdapterError::Vendor {
+        status: 404,
+        code: None,
+    });
+    assert_eq!(files.lookup_license("ROC000002").await, missing);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 fn key(action: &str, id: &str) -> IdempotencyKey {
     IdempotencyKey::derive(&SecretString::from("fake-id-secret"), action, &[id])
 }
@@ -644,6 +666,29 @@ fn l2521_deprecated_6to4_relay_is_refused() {
         assert!(!is_public_address(ip.parse::<IpAddr>().unwrap()), "{ip}");
     }
     for ip in ["192.88.100.1", "8.8.8.8"] {
+        assert!(is_public_address(ip.parse::<IpAddr>().unwrap()), "{ip}");
+    }
+}
+
+/// TD-SEC-20; SEC-041, L-2520: the whole IETF protocol block 2001::/23 and the documentation block
+/// 3fff::/20 are refused to their last address, in any spelling; their neighbors pass.
+#[test]
+fn l2520_special_purpose_blocks_inside_global_unicast_are_refused() {
+    let refused = [
+        "2001:2::1",
+        "2001:0002:0:0:0:0:0:1",
+        "2001:3::1",
+        "2001:10::1",
+        "2001:20::1",
+        "2001:1ff:ffff:ffff:ffff:ffff:ffff:ffff",
+        "2001:2::198.18.0.1",
+        "3fff::1",
+        "3FFF:fff:ffff:ffff:ffff:ffff:ffff:ffff",
+    ];
+    for ip in refused {
+        assert!(!is_public_address(ip.parse::<IpAddr>().unwrap()), "{ip}");
+    }
+    for ip in ["2001:200::1", "3fff:1000::1", "3ffe:ffff::1"] {
         assert!(is_public_address(ip.parse::<IpAddr>().unwrap()), "{ip}");
     }
 }

@@ -15,8 +15,8 @@ use laftly_core::api::{Settings, SettingsError};
 use secrecy::SecretString;
 
 use crate::api::{
-    AdapterError, AdapterMode, CallPlan, CodeChannel, IdempotencyKey, SmsAdapter, TwilioConfig,
-    VerifyAdapter, VoiceAdapter, twilio_clients,
+    AdapterError, AdapterMode, CallPlan, CodeChannel, IdempotencyKey, ResendConfig, SmsAdapter,
+    TwilioConfig, VerifyAdapter, VoiceAdapter, twilio_clients,
 };
 
 const SID: &str = "AC00000000000000000000000000000000";
@@ -496,4 +496,49 @@ async fn closed_without_answer_is_outcome_unknown() {
         .await;
     closer.join().unwrap();
     assert_eq!(result, Err(AdapterError::OutcomeUnknown));
+}
+
+/// The Resend settings of `env` with `base` as the base URL and no mode, so the stand-in one.
+fn resend_at(env: &str, base: &str) -> Result<ResendConfig, SettingsError> {
+    let list = "twilio:ACfake,stripe:acct_fake,resend:testfake.example.com,bucket:fake";
+    let pairs = [
+        ("LAFTLY_APP_ENV", env),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@db.example.com/fake"),
+        ("LAFTLY_ALLOW_LIST_TEST", list),
+        ("LAFTLY_TWILIO_ACCOUNT_SID", "ACfake"),
+        ("LAFTLY_STRIPE_ACCOUNT_ID", "acct_fake"),
+        ("LAFTLY_RESEND_DOMAIN", "testfake.example.com"),
+        ("LAFTLY_STORAGE_BUCKET", "fake"),
+        ("LAFTLY_RESEND_API_KEY", "re_fake_key_never_real"),
+        ("LAFTLY_RESEND_BASE_URL", base),
+    ];
+    let pairs = pairs.map(|(k, v)| (k.to_owned(), v.to_owned()));
+    let settings = Settings::from_pairs(pairs.clone()).unwrap();
+    ResendConfig::from_settings(&settings, pairs)
+}
+
+/// SEC-002, SEC-032, L-2537: any valid Resend key sends real email, so outside live the stand-in
+/// mode takes no base URL off this machine, the real API in any spelling among them.
+#[test]
+fn a_stand_in_resend_never_reaches_a_host_off_this_machine() {
+    for env in ["dev", "ci", "test"] {
+        for base in [
+            "https://api.resend.com",
+            "https://API.Resend.com./",
+            "https://api%2Eresend.com",
+            "https://127.0.0.1@mail.example.com",
+            "https://localhost.resend.com",
+            "https://mail.example.com",
+        ] {
+            let got = resend_at(env, base).err();
+            let want = SettingsError::LiveKeyOutsideLive("LAFTLY_RESEND_BASE_URL");
+            assert_eq!(got, Some(want), "{env} {base}");
+        }
+        for base in [
+            "http://127.0.0.1:4010/resend",
+            "http://localhost:4010/resend",
+        ] {
+            assert_eq!(resend_at(env, base).unwrap().base_url(), base);
+        }
+    }
 }
