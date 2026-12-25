@@ -191,3 +191,4 @@
 - [LIC-043] (fix) L-1961, D-7673: `class_map::check_unclear` refuses an unclear row with an unknown category or job type. Test: `src/tests/class_map.rs`.
 - [LIC-007] (fix) L-1983, D-7673: `service::check_once` holds the check lock over its question and its record. Test: `tests/integration/tests/license_check_clock.rs`.
 - [LIC-026 LIC-034 LIC-038 LIC-047] (owns) D-7660: `card_facts_of` reads many businesses' card facts for one category; the city list is read once, and only when a business without a license has names to match. `card_facts` calls it. Tests: `tests/integration/tests/quote_page_cards.rs`, `btr_typed_unchecked.rs`.
+- [LIC-047 LIC-034] (owns) D-7642: `holder.rs::same_typed_licenses` tells whether a business's stored pest attestation and agency numbers are exactly those typed; read only.
