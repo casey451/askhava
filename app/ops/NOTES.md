@@ -85,3 +85,4 @@
 - [JOB-006 BIZ-050] (fix) L-2793. `audited_ids` in `audit_subjects.rs` reads just the distinct subject IDs with the requested action and subject kind among caller-supplied IDs. License replay batches its historical marker reads through this API.
 - [OPS-003] (rules) L-0467: `paused_trades` reads every listed trade switch in one statement; a trade never set is off, matching `is_paused`.
 - [JOB-006 OPS-028 OPS-035] (owns) D-7650: `src/audit_attempts.rs`: `audit_attempt(db, entry, undone, most)` writes `entry` unless its rows about the subject less those with the action `undone` already number `most`; one transaction under `audit_once`'s lock. Caller: `calls::owner_calls`. Test: `tests/integration/tests/owner_call_redials.rs`.
+- [SEC-015] (owns) D-7666: `service::raise_alert_as(db, id, alert)` stores an alert under the caller's ID and does nothing when that ID is stored, for a caller that retries a write.

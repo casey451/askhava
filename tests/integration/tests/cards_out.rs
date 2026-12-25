@@ -25,7 +25,7 @@ use laftly_intake::api::{
     receive_text, run_emergency_released, safe_hold, send_approved, send_emergency, show_card,
     zip_body,
 };
-use laftly_integration::set_app_role;
+use laftly_integration::{executed, one_connection, set_app_role};
 use laftly_jobs::api::{JobStatus, current, job_facts, move_to};
 use laftly_licensing::api::import_city_list;
 use laftly_messaging::api::{Language, held_until};
@@ -936,4 +936,77 @@ async fn a_different_sent_card_is_not_a_replay(pool: PgPool) {
     assert_eq!(result, Ok(CardsSent::Refused));
     assert_eq!(counts(&mut db, r.job).await, (0, 0));
     assert!(cards_out_texts(&mut db, r.her).await.is_empty());
+}
+
+/// TD-CARD-14 (CARD-012, BIZ-006; L-1623): of three businesses sent a Spanish request's card at once,
+/// only the one that ticked "We speak Spanish" is told she prefers it.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_card_14_only_a_spanish_speaking_business_is_told(pool: PgPool) {
+    let mut db = setup(&pool).await;
+    let mut all = Vec::new();
+    for n in 1..=3 {
+        all.push(business(&mut db, n, Shape::default()).await);
+    }
+    sqlx::query("UPDATE businesses.business SET speaks_spanish = (id = $1)")
+        .bind(all[1])
+        .execute(&mut db)
+        .await
+        .expect("tick");
+    let r = request(&mut db, "+19285550157", ts(DAY)).await;
+    sqlx::query("UPDATE intake.conversation SET language = 'es' WHERE id = $1")
+        .bind(r.conversation)
+        .execute(&mut db)
+        .await
+        .expect("language");
+    store(&mut db, r, r.job, true).await;
+    send_emergency(&mut db, &keys(), r.conversation, ts(DAY))
+        .await
+        .expect("sent");
+    let told: Vec<(bool, bool)> = notices(&mut db, r.job)
+        .await
+        .iter()
+        .map(|n| {
+            let whole = n.to_string();
+            let speaks = whole.contains(&all[1].to_string());
+            (speaks, whole.contains("prefers Spanish"))
+        })
+        .collect();
+    assert_eq!(told.len(), 3, "{told:?}");
+    assert!(told.iter().all(|(speaks, line)| speaks == line), "{told:?}");
+    assert!(told.contains(&(true, true)), "{told:?}");
+}
+
+/// CARD-012, INT-014 (L-1623, L-1791, D-7666): a card's notices read the new businesses in one
+/// statement, however many they are, and the send reads the request's stored job types once.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_send_reads_its_businesses_and_its_job_types_once(pool: PgPool) {
+    let mut db = setup(&pool).await;
+    for n in 1..=4 {
+        business(&mut db, n, Shape::default()).await;
+    }
+    let r = request(&mut db, "+19285550158", ts(DAY)).await;
+    sqlx::query(
+        "INSERT INTO intake.intake_answer (conversation_id, question_id, choice, answered_at) \
+         VALUES ($1, 'job_type.' || $2, $3, now())",
+    )
+    .bind(r.conversation)
+    .bind(CLEANING)
+    .bind("regular_cleaning")
+    .execute(&mut db)
+    .await
+    .expect("job type");
+    store(&mut db, r, r.job, true).await;
+    let one = one_connection(&pool).await;
+    let mut sending = one.acquire().await.expect("conn");
+    set_app_role(&mut sending).await.expect("app role");
+    send_emergency(&mut sending, &keys(), r.conversation, ts(DAY))
+        .await
+        .expect("sent");
+    drop(sending);
+    assert_eq!(counts(&mut db, r.job).await, (4, 4));
+    let businesses = "%FROM businesses.business WHERE id = ANY($1)%";
+    // Matching reads each of the four alone (`quotes::card_pool`); the notices read them together.
+    assert_eq!(executed(&one, businesses).await, 4 + 1, "the businesses");
+    let job_types = r"%starts\_with(a.question\_id, $2)%AND NOT EXISTS%";
+    assert_eq!(executed(&one, job_types).await, 1, "the job types");
 }
