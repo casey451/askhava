@@ -1,6 +1,6 @@
 # Laftly build status
 
-Updated 2026-12-25T14:51:27Z by runner 1db70e0a2e35 (manual).
+Updated 2026-12-25T21:07:02Z by runner d8f33e14865b (manual).
 
 **Idle since 15:54Z; 901 of 1011 done; week 77% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-25T14:51:27Z by runner 1db70e0a2e35 (manual).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 15:54Z (no task in progress)
 - **Week:** 77% used, 40.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 08:15Z, 6 h 35 min before this update
+- **Last run:** 14:54Z, 6 h 12 min before this update
 - **Keeper:** last ran 14:50Z, next wake 15:10Z
 - **WARNING:** no runner cycle logged for over 90 minutes before this update
 
@@ -18,17 +18,18 @@ Updated 2026-12-25T14:51:27Z by runner 1db70e0a2e35 (manual).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 32 problem(s) on tasks still to run (+251 on DONE tasks); first: T704: stored context_pct 39% but it measures 44%; regenerate
+- Strict plan check red: 33 problem(s) on tasks still to run (+255 on DONE tasks); first: T704: stored context_pct 39% but it measures 44%; regenerate
 
 ## Last 24 hours
 - no attempt ended in the last 24 hours
 
 ### Plan and harness merges on main
+- 17:46Z Plan: a safe email mode for the test site (D-7668) (#2443)
 - 22:25Z Plan: automatic job confirmation, with its seven bug fixes (D-7655) (#2411)
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 483 of 736 (65.6%) · partial 248 · unstarted 5
+**Requirements verified:** 481 of 737 (65.3%) · partial 251 · unstarted 5
 **Tasks merged (throughput only):** 901 of 1011
 
 | Area | Verified | Partial | Unstarted | Total |
@@ -45,11 +46,11 @@ Updated 2026-12-25T14:51:27Z by runner 1db70e0a2e35 (manual).
 | lifecycle | 26 | 2 | 0 | 28 |
 | messaging | 32 | 13 | 0 | 45 |
 | ops-recovery | 32 | 21 | 1 | 54 |
-| privacy | 10 | 21 | 0 | 31 |
+| privacy | 11 | 21 | 0 | 32 |
 | quiet-hours | 5 | 4 | 0 | 9 |
 | quotes-pick | 31 | 25 | 0 | 56 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 27 | 26 | 2 | 55 |
+| security | 24 | 29 | 2 | 55 |
 | terms | 35 | 0 | 0 | 35 |
 | website | 30 | 0 | 0 | 30 |
 | wording | 30 | 2 | 0 | 32 |
