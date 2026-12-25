@@ -7,17 +7,18 @@
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
 use laftly_portals::api::{
-    CookieJar, OwnerAction, OwnerAuth, OwnerAuthError, OwnerPower, PasswordProblem, Realm,
-    SecondFactor, add_owner_totp, bootstrap_owner, change_owner_password, current_session,
-    finish_passkey_registration, owner_power, owner_principal, owner_sign_in, owner_sign_out,
-    owner_signin_page, owner_step_up, passkey_registered, passkey_registration_options,
-    passkey_sign_in_options, password_problem, require_owner_step_up, sign_out_everywhere,
-    start_session,
+    CookieJar, OwnerAction, OwnerAuth, OwnerAuthError, OwnerPower, OwnerPrincipal, PasswordProblem,
+    Realm, SecondFactor, bootstrap_owner, change_owner_password, confirm_owner_totp,
+    current_session, finish_passkey_registration, new_authenticator_page, owner_power,
+    owner_principal, owner_sign_in, owner_sign_out, owner_signin_page, owner_step_up,
+    passkey_registered, passkey_registration_options, passkey_sign_in_options, password_problem,
+    require_owner_step_up, sign_out_everywhere, start_owner_totp, start_session,
 };
 use secrecy::ExposeSecret;
 use sha1::Sha1;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
+use totp_rs::Secret;
 
 const PASSWORD: &str = "fake owner pass phrase 2026";
 const TOKEN: &str = "fake-bootstrap-token-0123456789abcdef";
@@ -328,6 +329,23 @@ async fn td_sec_22_logout_and_sign_out_everywhere_end_sessions(pool: PgPool) {
     );
 }
 
+/// Registers a second authenticator as the owner's page does: the key it shows, then its code.
+async fn second_totp(db: &mut PgConnection, owner: &OwnerPrincipal, now: Timestamp) {
+    let auth = auth();
+    let new = start_owner_totp(db, owner, (&auth, ROUTE), now).await;
+    let page = new_authenticator_page("fake-csrf", &new.expect("a key")).expect("page");
+    let part = |start: &str, end: &str| {
+        let rest = page.split_once(start).expect("start").1;
+        rest.split_once(end).expect("end").0.replace(' ', "")
+    };
+    let secret = Secret::try_from_base32(&part("<p id=\"new-key\">", "</p>")).expect("base32");
+    let challenge = part("name=\"challenge\" value=\"", "\"");
+    let code = totp_code(secret.as_bytes(), now);
+    let answer = (&auth, challenge.parse().expect("ID"), code.as_str(), ROUTE);
+    let done = confirm_owner_totp(db, owner, answer, now).await;
+    assert_eq!(done, Ok(()), "second factor");
+}
+
 /// TD-SEC-06 (SEC-007): a recovery code signs in only once two factors are registered, and only
 /// once per code; the sign-in page has no email field and no email path.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
@@ -346,10 +364,7 @@ async fn td_sec_06_recovery_needs_two_factors_and_offline_codes(pool: PgPool) {
         .await
         .expect("read")
         .expect("owner");
-    let second = add_owner_totp(&mut db, &owner, (ROUTE, &vault()), at(40))
-        .await
-        .expect("second factor");
-    assert!(!second.expose_secret().is_empty());
+    second_totp(&mut db, &owner, at(40)).await;
     assert_eq!(secrets(&mut db).await.len(), 2);
     let spaced = format!(" {}-{} ", &codes[0][..10], &codes[0][10..]).to_uppercase();
     let recovered = (PASSWORD, SecondFactor::RecoveryCode(&spaced));

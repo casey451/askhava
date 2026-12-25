@@ -79,6 +79,13 @@ pub struct OwnerSite {
     client: IpAddr,
 }
 
+impl OwnerSite {
+    /// The matched route, for a security event.
+    pub(crate) fn route(&self) -> &str {
+        &self.route
+    }
+}
+
 /// The sign-in form: the password and a code, or the passkey answer to challenge `challenge`
 /// (`portals`' `owner_signin.html` and `static/passkey.ts`). Every field may be missing, so a
 /// bare CSRF post reaches the CSRF check (D-3878).
@@ -121,9 +128,9 @@ impl CsrfField for StepUpForm {
 
 /// The passkey challenge `passkey.ts` reads: the challenge row's ID and webauthn-rs's options.
 #[derive(serde::Serialize)]
-struct Issued {
-    challenge: String,
-    options: String,
+pub(crate) struct Issued {
+    pub(crate) challenge: String,
+    pub(crate) options: String,
 }
 
 /// The owner routes `build_router` merges, with the relying party from the brand file's domain
@@ -506,6 +513,12 @@ async fn sign_out_all(
 /// webauthn-rs refuses `domain`, passkey challenge and answer answer 503, while sign-out, step-up
 /// and password sign-in stay served.
 pub fn routes_for_domain(pool: PgPool, domain: &str, vault: Option<Arc<Vault>>) -> Router {
+    served(pool, Arc::new(SystemClock), owner_auth(domain, vault))
+}
+
+/// The passkey relying party for `domain`, unavailable when webauthn-rs refuses it, and the vault
+/// of the authenticator secrets.
+pub(crate) fn owner_auth(domain: &str, vault: Option<Arc<Vault>>) -> OwnerAuth {
     let auth = match OwnerAuth::new(domain, &format!("https://{domain}")) {
         Ok(auth) => auth,
         Err(error) => {
@@ -513,7 +526,7 @@ pub fn routes_for_domain(pool: PgPool, domain: &str, vault: Option<Arc<Vault>>) 
             OwnerAuth::unavailable()
         }
     };
-    served(pool, Arc::new(SystemClock), auth.with_vault(vault))
+    auth.with_vault(vault)
 }
 
 /// L-0157: the 503 a passkey challenge or answer returns when the relying party is unavailable.

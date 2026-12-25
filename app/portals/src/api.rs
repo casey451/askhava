@@ -218,12 +218,11 @@ pub use crate::owner_auth::{
     BOOTSTRAP_TOKEN_VAR, MAX_LIVE_SIGN_IN_CHALLENGES, MIN_OWNER_FACTORS, MIN_OWNER_PASSWORD_CHARS,
     OWNER_IDLE_LIMIT, OWNER_PASSKEY_ROUTE, OWNER_SESSION_LIFE, OWNER_SIGNIN_ROUTE,
     OWNER_STEP_UP_WINDOW, OwnerAction, OwnerAuth, OwnerAuthError, OwnerEnrolment, OwnerPower,
-    OwnerPrincipal, PasswordProblem, RECOVERY_CODE_COUNT, SecondFactor, add_owner_totp,
-    bootstrap_owner, change_owner_password, clear_session_cookie, factor_fresh,
-    finish_passkey_registration, idle_ended, owner_passkey_sign_in, owner_power, owner_principal,
-    owner_sign_in, owner_sign_out, owner_signin_page, owner_step_up, passkey_registered,
-    passkey_registration_options, passkey_sign_in_options, password_problem, require_owner_step_up,
-    sign_out_everywhere,
+    OwnerPrincipal, PasswordProblem, RECOVERY_CODE_COUNT, SecondFactor, bootstrap_owner,
+    change_owner_password, clear_session_cookie, factor_fresh, finish_passkey_registration,
+    idle_ended, owner_passkey_sign_in, owner_power, owner_principal, owner_sign_in, owner_sign_out,
+    owner_signin_page, owner_step_up, passkey_registered, passkey_registration_options,
+    passkey_sign_in_options, password_problem, require_owner_step_up, sign_out_everywhere,
 };
 pub use crate::owner_complaint::{
     CountRefused, ProblemReport, count_problem_as_complaint, problem_reports,
@@ -233,6 +232,12 @@ pub use crate::owner_complaint::{
     owner_problem_reports_page,
 };
 pub use crate::owner_digest_page::owner_digest_routes;
+pub use crate::owner_factors::{
+    FactorNote, NewAuthenticator, OWNER_ADD_PASSKEY_OPTIONS_ROUTE, OWNER_ADD_PASSKEY_ROUTE,
+    OWNER_ADD_TOTP_ROUTE, OWNER_CONFIRM_TOTP_ROUTE, OWNER_FACTOR_ADDED, OWNER_FACTOR_REMOVED,
+    OWNER_REMOVE_FACTOR_ROUTE, OWNER_SECURITY_ROUTE, confirm_owner_totp, new_authenticator_page,
+    owner_security_page, remove_owner_factor, start_owner_totp,
+};
 pub use crate::owner_help::{
     OWNER_HELP_CLOSE_ROUTE, OWNER_HELP_REPLY_ROUTE, OWNER_HELP_ROUTE, OWNER_REPLY_MAX,
     OWNER_REPLY_TEMPLATE, ReplyRefusal, owner_help_routes, reply_body, screen_reply,

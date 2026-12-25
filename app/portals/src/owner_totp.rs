@@ -10,6 +10,7 @@ use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use laftly_privacy::api::Vault;
+use serde::{Deserialize, Serialize};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
@@ -22,13 +23,51 @@ pub(crate) async fn new_totp(
     owner: Uuid,
     now: Timestamp,
 ) -> Result<(Uuid, [u8; 20]), OwnerAuthError> {
+    let (made, secret) = make_totp(conn, vault, owner).await?;
+    db(insert_totp(conn, (made.factor, owner), &made.sealed, now).await)?;
+    Ok((made.factor, secret))
+}
+
+/// An authenticator secret made but not yet registered: the row ID it will have, which its seal
+/// names, and the sealed secret (L-0437).
+#[derive(Serialize, Deserialize)]
+pub(crate) struct MadeTotp {
+    pub(crate) factor: Uuid,
+    pub(crate) sealed: Vec<u8>,
+}
+
+/// Makes a sealed authenticator secret for `owner` and stores nothing.
+pub(crate) async fn make_totp(
+    conn: &mut PgConnection,
+    vault: &Vault,
+    owner: Uuid,
+) -> Result<(MadeTotp, [u8; 20]), OwnerAuthError> {
     let secret = random::<20>()?;
     let factor = db(new_factor_id(conn).await)?;
     let sealed = vault
         .seal_owner_totp((factor, owner), &secret)
         .map_err(|_| OwnerAuthError::Vault)?;
-    db(insert_totp(conn, (factor, owner), &sealed, now).await)?;
-    Ok((factor, secret))
+    Ok((MadeTotp { factor, sealed }, secret))
+}
+
+/// Registers `made` for `owner` when `code` is its code at `now`, that code used up; `false`,
+/// with nothing registered, for any other code (L-0437).
+pub(crate) async fn register_totp(
+    conn: &mut PgConnection,
+    owner: Uuid,
+    (vault, made, code): (&Vault, &MadeTotp, &str),
+    now: Timestamp,
+) -> Result<bool, OwnerAuthError> {
+    let secret = vault
+        .open_owner_totp((made.factor, owner), &made.sealed)
+        .map_err(|_| OwnerAuthError::Vault)?;
+    let secs = u64::try_from(now.as_second()).unwrap_or(0);
+    let step = totp(secret.to_vec()).and_then(|t| t.check(code.trim(), secs));
+    let Some(step) = step.and_then(|s| i64::try_from(s).ok()) else {
+        return Ok(false);
+    };
+    db(insert_totp(conn, (made.factor, owner), &made.sealed, now).await)?;
+    db(use_totp_step(conn, made.factor, step).await)
 }
 
 /// Whether `code` is a good, unused code of one of `owner`'s authenticators at `now`; the step it

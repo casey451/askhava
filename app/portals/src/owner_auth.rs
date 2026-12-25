@@ -34,6 +34,7 @@ use webauthn_rs::prelude::{
 };
 
 use crate::models as m;
+use crate::owner_factors::FactorChange;
 use crate::owner_totp::{new_totp, totp_ok};
 use crate::security::{SecurityEvent, SecurityEventKind, record_security_event};
 use crate::session::{Realm, SESSION_COOKIE, start_session};
@@ -60,7 +61,7 @@ pub const MAX_LIVE_SIGN_IN_CHALLENGES: i64 = 10_000;
 /// The host variable holding the one-time bootstrap token (SEC-044).
 pub const BOOTSTRAP_TOKEN_VAR: &str = "LAFTLY_OWNER_BOOTSTRAP_TOKEN";
 const MIN_BOOTSTRAP_TOKEN_CHARS: usize = 32;
-const CHALLENGE_LIFE: SignedDuration = SignedDuration::from_mins(5);
+pub(crate) const CHALLENGE_LIFE: SignedDuration = SignedDuration::from_mins(5);
 const BREACHED: &str = include_str!("../data/breached_passwords.txt");
 
 /// Why a new owner password is refused (SEC-043).
@@ -234,6 +235,11 @@ impl OwnerAuth {
         self.vault = vault;
         self
     }
+
+    /// The vault [`Self::with_vault`] gave, if any.
+    pub(crate) fn vault(&self) -> Option<&Vault> {
+        self.vault.as_deref()
+    }
 }
 
 /// Why `password` may not be the owner password, or `None` when it may: at least 15 characters
@@ -325,11 +331,18 @@ fn normal_code(code: &str) -> String {
         .to_lowercase()
 }
 
-async fn record(conn: &mut PgConnection, entry: AuditEntry) -> Result<(), OwnerAuthError> {
+pub(crate) async fn record(
+    conn: &mut PgConnection,
+    entry: AuditEntry,
+) -> Result<(), OwnerAuthError> {
     db(audit(conn, &entry).await).map(|_| ())
 }
 
-fn owner_entry(owner: Uuid, action: &'static str, subject: (&'static str, Uuid)) -> AuditEntry {
+pub(crate) fn owner_entry(
+    owner: Uuid,
+    action: &'static str,
+    subject: (&'static str, Uuid),
+) -> AuditEntry {
     AuditEntry {
         actor: Actor::Owner(owner),
         action,
@@ -457,7 +470,7 @@ async fn factor_ok(
     }
 }
 
-async fn refuse(
+pub(crate) async fn refuse(
     conn: &mut PgConnection,
     (kind, route, actor): (SecurityEventKind, &str, Option<Uuid>),
     error: OwnerAuthError,
@@ -761,33 +774,6 @@ pub async fn change_owner_password(
     db(tx.commit().await)
 }
 
-/// Registers another authenticator app (D-098, SEC-007): needs a fresh second factor; returns its
-/// base32 secret once, with an audit row.
-///
-/// # Errors
-///
-/// [`OwnerAuthError::NeedsFreshFactor`], or a random or database failure.
-pub async fn add_owner_totp(
-    conn: &mut PgConnection,
-    principal: &OwnerPrincipal,
-    (route, vault): (&str, &Vault),
-    now: Timestamp,
-) -> Result<SecretString, OwnerAuthError> {
-    require_owner_step_up(conn, principal, (OwnerAction::Settings, route), now).await?;
-    let mut tx = db(conn.begin().await)?;
-    let (factor, secret) = new_totp(&mut tx, vault, principal.owner, now).await?;
-    let entry = owner_entry(
-        principal.owner,
-        "portals.owner_factor_added",
-        ("portals.owner_factor", factor),
-    );
-    record(&mut tx, entry).await?;
-    db(tx.commit().await)?;
-    Ok(SecretString::from(
-        totp_rs::Secret::from(secret).to_base32(),
-    ))
-}
-
 /// The stored passkey `factor`, or `None` when its JSON can't be read: logged with the factor's row
 /// ID only, since the passkey button is then gone and nothing else says why (SEC-007, L-0436).
 fn readable(factor: Uuid, json: serde_json::Value) -> Option<Passkey> {
@@ -879,7 +865,8 @@ pub async fn passkey_registration_options(
 }
 
 /// Finishes registering a passkey from the browser's answer (D-098): needs a fresh second factor
-/// and an unused, unexpired registration challenge; stores the credential with an audit row.
+/// and an unused, unexpired registration challenge; stores the credential, with
+/// [`crate::owner_factors::factor_changed`]'s audit row, alert and end of the other sessions.
 ///
 /// # Errors
 ///
@@ -903,12 +890,7 @@ pub async fn finish_passkey_registration(
     let json = serde_json::to_value(&key).map_err(|_| OwnerAuthError::Passkey)?;
     let mut tx = db(conn.begin().await)?;
     let factor = db(m::insert_passkey(&mut tx, principal.owner, json, now).await)?;
-    let entry = owner_entry(
-        principal.owner,
-        "portals.owner_factor_added",
-        ("portals.owner_factor", factor),
-    );
-    record(&mut tx, entry).await?;
+    crate::owner_factors::factor_changed(&mut tx, principal, (FactorChange::Added, factor)).await?;
     db(tx.commit().await)
 }
 
