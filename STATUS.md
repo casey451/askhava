@@ -1,6 +1,6 @@
 # Laftly build status
 
-Updated 2026-12-25T06:22:48Z by runner 81446f45f11c (manual).
+Updated 2026-12-25T07:59:21Z by runner 0023a59e7d9d (manual).
 
 **Idle since 15:54Z; 901 of 1011 done; week 77% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,9 @@ Updated 2026-12-25T06:22:48Z by runner 81446f45f11c (manual).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 15:54Z (no task in progress)
 - **Week:** 77% used, 40.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 06:07Z, 15 min before this update
+- **Last run:** 06:26Z, 92 min before this update
 - **Keeper:** last ran 14:50Z, next wake 15:10Z
+- **WARNING:** no runner cycle logged for over 90 minutes before this update
 
 ## Needs attention
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
@@ -17,7 +18,7 @@ Updated 2026-12-25T06:22:48Z by runner 81446f45f11c (manual).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 29 problem(s) on tasks still to run (+237 on DONE tasks); first: T704: stored context_pct 39% but it measures 44%; regenerate
+- Strict plan check red: 29 problem(s) on tasks still to run (+244 on DONE tasks); first: T704: stored context_pct 39% but it measures 44%; regenerate
 
 ## Last 24 hours
 - no attempt ended in the last 24 hours
