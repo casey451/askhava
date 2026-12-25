@@ -1116,3 +1116,44 @@ async fn l3170_notice_log_opens_only_the_addresses_it_shows(pool: PgPool) {
     let read = actions(&pool).await.split_off(before);
     assert_eq!(read, ["vault_read.server.account_email"], "one address");
 }
+
+/// SEC-048 (D-7664): a refused links form and a "Not a fit" press for a job whose card was never
+/// shown each give their connection back before the refusal is recorded, so on a pool of one the
+/// event is still stored and the answer doesn't wait for a second connection.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn sec_048_refusals_are_recorded_on_a_pool_of_one(pool: PgPool) {
+    let x = person(&pool, "owner@x.example", None).await;
+    let billing = Roles::new(false, true).expect("roles");
+    let payer = person(&pool, "billing@x.example", Some((x.by, billing))).await;
+    let mut db = pool.acquire().await.expect("db");
+    let now = Timestamp::now();
+    let job = create_job(&mut db, now, false, AuditActor::System).await;
+    let job = job.expect("job");
+    let (card, to) = card_for(x.by.business);
+    let map = ClassMap::shipped().expect("the shipped license map");
+    let cards = send_cards(&mut db, map, job, &card, &[to], now).await;
+    assert_eq!(cards.expect("card").len(), 1);
+    drop(db);
+    let app = app(&pool_of_one(&pool).await);
+    let events = Events::default();
+    let _guard = tracing::subscriber::set_default(events.clone());
+    let cases = [
+        (
+            &payer,
+            "/b/review-links".to_owned(),
+            "&google=&yelp=".to_owned(),
+        ),
+        (
+            &x,
+            format!("/b/not-a-fit/{job}/t0ken"),
+            format!("&reason={}", reasons()[0].0),
+        ),
+    ];
+    let mut seen = Vec::new();
+    for (who, path, extra) in cases {
+        let r = send(&app, (&Method::POST, &path), &who.jar, &extra).await;
+        seen.push((path, r.status, events.count("authz_denied")));
+    }
+    let answers: Vec<_> = seen.iter().map(|(_, s, n)| (*s, *n)).collect();
+    assert_eq!(answers, [(404, 1), (404, 2)], "{seen:?}");
+}

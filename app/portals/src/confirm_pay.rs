@@ -113,8 +113,8 @@ use crate::limits::{admit_code_send, admit_code_try};
 use crate::pick_flow::VERIFY_DAILY_THRESHOLD;
 use crate::security::RequestSite as Site;
 use crate::security::{
-    CsrfField, CsrfForm, SecurityEvent, SecurityEventKind, StripeConfirmCsp, WebSecurity,
-    admit_security_event, no_store, note_request_site, record_security_event, refuse_cross_site,
+    CsrfField, CsrfForm, Refusal, SecurityEventKind, StripeConfirmCsp, WebSecurity, no_store,
+    note_request_site, record_refusal, refuse_cross_site,
 };
 use crate::session::{PortalsError, csrf_token};
 use crate::step_up_page::BUSINESS_STEP_UP_ROUTE;
@@ -1173,26 +1173,17 @@ async fn card_key(
 }
 
 /// SEC-019, SEC-048: [`not_found`] for the signed-in `who`, recorded as an `authz_denied` event
-/// on [`CONFIRM_ROUTE`] under the per-client cap; a failure to record is logged once and never
-/// changes the answer.
-async fn denied(
-    db: &mut PgConnection,
-    site: Site,
-    who: &BusinessPrincipal,
-    now: Timestamp,
-) -> Response {
-    let kind = SecurityEventKind::AuthzDenied;
-    if admit_security_event(kind, site.client, CONFIRM_ROUTE, now) {
-        let event = SecurityEvent {
-            kind,
-            route: CONFIRM_ROUTE,
-            request_id: site.request_id,
-            actor_ref: Some(who.member()),
-        };
-        if let Err(error) = record_security_event(db, &event, now).await {
-            event.log_failure(&error);
-        }
-    }
+/// on [`CONFIRM_ROUTE`] through [`record_refusal`], so a client that hangs up can't lose it; the
+/// caller holds no connection.
+async fn denied(pool: &PgPool, site: Site, who: &BusinessPrincipal, now: Timestamp) -> Response {
+    let refusal = Refusal {
+        kind: SecurityEventKind::AuthzDenied,
+        route: CONFIRM_ROUTE.to_owned(),
+        request_id: site.request_id,
+        client: site.client,
+        actor_ref: Some(who.member()),
+    };
+    record_refusal(pool, refusal, now).await;
     not_found()
 }
 
@@ -1251,14 +1242,16 @@ async fn mine(
         Err(_) => return Err(Box::new(failed())),
     };
     let Ok(pick) = Uuid::try_parse(pick) else {
-        return Err(Box::new(denied(&mut db, site, &who, real).await));
+        drop(db);
+        return Err(Box::new(denied(pool, site, &who, real).await));
     };
     let fee = pick_fee(&mut db, pick)
         .await
         .map_err(|_| Box::new(failed()))?;
+    drop(db);
     match fee.filter(|f| may_confirm(Some(&who), f.business.0)) {
         Some(fee) => Ok(Mine { who, pick, fee }),
-        None => Err(Box::new(denied(&mut db, site, &who, real).await)),
+        None => Err(Box::new(denied(pool, site, &who, real).await)),
     }
 }
 

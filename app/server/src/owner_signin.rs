@@ -42,13 +42,13 @@ use laftly_intake::api::Admission;
 use laftly_portals::api::{
     ButtonForm, CookieJar, CsrfField, CsrfForm, OWNER_PASSKEY_ROUTE, OWNER_SIGN_OUT_ALL_ROUTE,
     OWNER_SIGN_OUT_ROUTE, OWNER_SIGNIN_ROUTE, OWNER_STEP_UP_ROUTE, OwnerAuth, OwnerAuthError,
-    OwnerPrincipal, SESSION_COOKIE, SecondFactor, SecurityEvent, SecurityEventKind, StepUpScreen,
+    OwnerPrincipal, Refusal, SESSION_COOKIE, SecondFactor, SecurityEventKind, StepUpScreen,
     WebSecurity, admit_owner_account, admit_owner_ip, admit_owner_passkey_challenge,
-    admit_owner_step_up, admit_security_event, clear_session_cookie, csrf_token, current_session,
-    ensure_pre_session, no_store, owner_passkey_sign_in, owner_principal, owner_sign_in,
-    owner_sign_out, owner_signed_out, owner_signin_page, owner_step_up, owner_step_up_page,
-    passkey_registered, passkey_sign_in_options, record_security_event, refuse_cross_site,
-    security_event_client, sign_out_everywhere,
+    admit_owner_step_up, clear_session_cookie, csrf_token, current_session, ensure_pre_session,
+    no_store, owner_passkey_sign_in, owner_principal, owner_sign_in, owner_sign_out,
+    owner_signed_out, owner_signin_page, owner_step_up, owner_step_up_page, passkey_registered,
+    passkey_sign_in_options, record_refusal, refuse_cross_site, security_event_client,
+    sign_out_everywhere,
 };
 use laftly_privacy::api::Vault;
 use sqlx::PgPool;
@@ -210,7 +210,8 @@ pub async fn require_owner(
         Ok(None) => {
             if jar.get(SESSION_COOKIE).is_some() {
                 let actor = current_session(&mut db, jar, now).await.ok().flatten();
-                denied(&mut db, site, actor.map(|s| s.id()), now).await;
+                drop(db);
+                denied(pool, site, actor.map(|s| s.id()), now).await;
             }
             Err(Box::new(owner_signed_out()))
         }
@@ -218,27 +219,17 @@ pub async fn require_owner(
     }
 }
 
-/// SEC-048: one `authz_denied` event on `site` with `actor`, under the per-client cap; a failure
-/// to record is logged once and never changes the answer.
-async fn denied(
-    db: &mut sqlx::PgConnection,
-    site: &OwnerSite,
-    actor: Option<Uuid>,
-    now: Timestamp,
-) {
-    let kind = SecurityEventKind::AuthzDenied;
-    if !admit_security_event(kind, site.client, &site.route, now) {
-        return;
-    }
-    let event = SecurityEvent {
-        kind,
-        route: &site.route,
+/// SEC-048: one `authz_denied` event on `site` with `actor`, through [`record_refusal`], so a client
+/// that hangs up can't lose it; the caller holds no connection.
+async fn denied(pool: &PgPool, site: &OwnerSite, actor: Option<Uuid>, now: Timestamp) {
+    let refusal = Refusal {
+        kind: SecurityEventKind::AuthzDenied,
+        route: site.route.clone(),
         request_id: site.request_id,
+        client: site.client,
         actor_ref: actor,
     };
-    if let Err(error) = record_security_event(db, &event, now).await {
-        event.log_failure(&error);
-    }
+    record_refusal(pool, refusal, now).await;
 }
 
 /// A failed read or render: a bare 500, logged once here without values (R5).

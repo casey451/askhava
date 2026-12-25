@@ -3322,6 +3322,51 @@ async fn homeowner_failed_preview_keeps_the_photo_for_retention(pool: PgPool) {
     assert_eq!(photo_ids(&pool, job).await.len(), 1);
 }
 
+/// SEC-048 (D-7664): a person who hangs up while a refusal waits to be stored still leaves its one
+/// `authz_denied` event: an owner page asked for with a business session, and the checklist and the
+/// Confirm page asked for by a member who may not use them.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn sec_048_a_hang_up_does_not_lose_a_page_refusal(pool: PgPool) {
+    let side = link_side(&pool, "+19285550192").await;
+    let member = cards_only(&pool, &side).await;
+    let pairs = [
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
+        ("LAFTLY_ID_SECRET", ID_SECRET),
+    ];
+    let pairs = pairs.map(|(k, v)| (k.to_owned(), v.to_owned()));
+    let signup = server::business_signup::ServedSignUp::from_settings(pool.clone(), pairs);
+    let parts = link_parts().with_sign_up(signup.expect("sign-up part"));
+    let c = counted_with(&pool, launched(), parts, Router::new());
+    let before = denials(&pool).await;
+    let paths = [
+        "/owner/health",
+        "/b/signup/capability",
+        "/b/picks/x/confirm",
+    ];
+    for (stored, path) in (before + 1..).zip(paths) {
+        let mut lock = pool.begin().await.expect("lock");
+        sqlx::query("LOCK TABLE portals.security_event IN ACCESS EXCLUSIVE MODE")
+            .execute(&mut *lock)
+            .await
+            .expect("lock");
+        let mut asked = Box::pin(send(&c.app, (&Method::GET, path), &member, ""));
+        tokio::select! {
+            early = &mut asked => panic!("{path}: {} before its record", early.status),
+            waits = laftly_integration::wait_for_lock_waiters(&pool, 1) => assert!(waits, "{path}"),
+        }
+        drop(asked);
+        lock.rollback().await.expect("unlock");
+        for _ in 0..200 {
+            if denials(&pool).await == stored {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        assert_eq!(denials(&pool).await, stored, "{path}: the event was lost");
+    }
+}
+
 #[path = "../../../app/server/tests/support/confirm_post.rs"]
 mod confirm_post;
 use confirm_post::with_terms;
