@@ -95,8 +95,8 @@ impl AccountStatus {
         }
     }
 
-    /// Whether the sign-up is still `Pending`, so the same form posted again may go on with it
-    /// (BIZ-001, L-3318).
+    /// Whether the sign-up is still `Pending`, not in review, so the same form posted again may
+    /// record its match (BIZ-001, BIZ-016, L-3318, D-7642).
     #[must_use]
     pub const fn sign_up_open(self) -> bool {
         match self {

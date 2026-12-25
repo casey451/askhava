@@ -17,11 +17,9 @@ use sqlx::types::Uuid;
 use crate::email_verification::signup_mailbox;
 use crate::identity::Step;
 use crate::join_date::join_facts;
-use crate::links::business_names;
+use crate::links::{ReviewLinks, business_names, review_links};
 use crate::models::{self, BusinessesError};
-use crate::sign_in_lines::sign_in_lines;
 use crate::signup::SignUpForm;
-use crate::team::members;
 
 /// The three facts the served sign-up steps check (BIZ-002, BIZ-016, BIZ-040). Its `Debug` shows
 /// only these three facts (PRIV-016).
@@ -84,28 +82,47 @@ fn step_of(code: &str) -> Result<Step, BusinessesError> {
         .ok_or(BusinessesError::Database)
 }
 
+/// BIZ-016 (L-3451): whether the sign-up's match passed or a flag is set. False after a form whose
+/// record could not be read (or a license check that did not pass), so the next step records the
+/// match again. It says nothing else of either (PRIV-016).
+///
+/// # Errors
+/// [`BusinessesError::Database`], also for an unknown sign-up.
+pub async fn match_recorded(
+    conn: &mut PgConnection,
+    business: Uuid,
+) -> Result<bool, BusinessesError> {
+    let q = sqlx::query_scalar!(
+        "SELECT match_passed OR flag IS NOT NULL AS \"m!\" FROM businesses.signup \
+         WHERE business_id = $1",
+        business
+    );
+    models::db(q.fetch_one(conn).await)
+}
+
 /// `text` as names are compared: trimmed and in lower case; blank is none.
 fn plain(text: Option<&str>) -> Option<String> {
     let text = text.map(str::trim).filter(|t| !t.is_empty());
     text.map(str::to_lowercase)
 }
 
-/// L-3318, D-7581 (BIZ-001, BIZ-016, D-1725): whether `form` with `names`, posted without a text
-/// phone, is the sign-up `business` already is: still `Pending`, with the same mailbox, trades and
-/// names, and no text box ticked. Anything that differs is another sign-up, so no typed change is
-/// dropped. A failed read is an error, never "no" (D-7412). The caller must first prove the
-/// browser made `business`'s sign-up (SEC-019).
+/// L-3318, D-7581, D-7642 (BIZ-001, BIZ-016, BIZ-052, D-1725): whether `form` with `names` and
+/// checked `links` is the sign-up `business` already is: still `Pending` or in review, with the same mailbox,
+/// trades, names and links, and a linked phone only when `texts` were chosen (the caller checks it
+/// is the same phone). Anything that differs is another sign-up, so no typed change is dropped. A
+/// failed read is an error, never "no" (D-7412). The caller must first prove the browser made
+/// `business`'s sign-up (SEC-019).
 ///
 /// # Errors
 /// [`BusinessesError::Database`].
 pub async fn same_pending_signup(
     conn: &mut PgConnection,
     business: Uuid,
-    form: &SignUpForm,
+    (form, links, texts): (&SignUpForm, &ReviewLinks, bool),
     (name, trade_name, city_license): (&str, Option<&str>, Option<&str>),
 ) -> Result<bool, BusinessesError> {
     match models::read(conn, business).await {
-        Ok(found) if found.status.sign_up_open() => {}
+        Ok(found) if found.status.takes_identity_code() => {}
         Ok(_) | Err(BusinessesError::UnknownBusiness) => return Ok(false),
         Err(error) => return Err(error),
     }
@@ -125,17 +142,15 @@ pub async fn same_pending_signup(
             && plain(n.trade_name.as_deref()) == plain(trade_name)
             && plain(n.city_license_number.as_deref()) == plain(city_license)
     });
-    Ok(same_names && !texts_ticked(conn, business).await?)
+    let same_links = review_links(conn, business).await? == *links;
+    Ok(same_names && same_links && phone_linked(conn, business).await? == texts)
 }
 
-/// CON-019: whether a current member of `business` has a line with a text box ticked.
-async fn texts_ticked(conn: &mut PgConnection, business: Uuid) -> Result<bool, BusinessesError> {
-    let team = members(conn, business).await;
-    for member in team.map_err(|_| BusinessesError::Database)? {
-        let lines = sign_in_lines(conn, member.id).await?;
-        if lines.is_some_and(|l| !l.texting_lines.is_empty()) {
-            return Ok(true);
-        }
-    }
-    Ok(false)
+/// CALL-012: whether the sign-up linked a text phone. A pending business has no other.
+async fn phone_linked(conn: &mut PgConnection, business: Uuid) -> Result<bool, BusinessesError> {
+    let q = sqlx::query_scalar!(
+        "SELECT EXISTS (SELECT 1 FROM businesses.staff_phone WHERE business_id = $1) AS \"l!\"",
+        business
+    );
+    models::db(q.fetch_one(conn).await)
 }

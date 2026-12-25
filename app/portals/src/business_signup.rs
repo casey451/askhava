@@ -84,9 +84,12 @@ use laftly_businesses::api::{
 };
 use laftly_businesses::api::{
     ContactKind, FeeNumbers, MaskedContact, NUMBER_OLD_BUTTON, SOMEONE_ELSE_LINE, STOP_FIX_BUTTON,
-    fee_summary, fix_record_lines, record_sign_up, trade_count, with_customer,
+    fee_summary, fix_record_lines, record_sign_up, record_stored_signup, trade_count,
+    with_customer,
 };
-use laftly_businesses::api::{REPEAT_FREE_DAYS, save_review_links, waitlist_line, whole_dollars};
+use laftly_businesses::api::{
+    REPEAT_FREE_DAYS, RecordedSignUp, save_review_links, waitlist_line, whole_dollars,
+};
 use laftly_core::api::{IdSecret, LinkKind, LinkSalt, LinkToken, link_token};
 use laftly_licensing::api::ClassMap;
 use laftly_payments::api::Tier;
@@ -709,17 +712,17 @@ pub enum SignupRefusal {
 /// consent row per channel with its version and time, the checked review links when any, and the
 /// sign-up email's check opened unsent (its code is dropped; the email step opens a new one), so
 /// a refusal at any step (a taken phone, a failed write) leaves no business behind (L-0223,
-/// L-0052). The Stripe customer is made after the commit (R11).
+/// L-0052). [`OpenSignUp::commit`] keeps it.
 ///
 /// # Errors
 /// [`SignupRefusal`].
 async fn submit_signup_on<L: SenderLink>(
-    source: SignupSource<'_>,
-    (stripe, id_secret, map): (&impl PaymentsAdapter, &SecretString, &ClassMap),
+    (mut tx, switches): (SignupTx, Switches),
+    (id_secret, map): (&SecretString, &ClassMap),
     (form, links): (&SignUpForm, &ReviewLinks),
     consent: SignupConsent<'_, L>,
     now: Timestamp,
-) -> Result<SignedUp, SignupRefusal> {
+) -> Result<OpenSignUp, SignupRefusal> {
     let text = consent.channels.contains(&ConsentChannel::Text);
     if !consent.ticked || consent.channels.is_empty() {
         return Err(SignupRefusal::NoConsent);
@@ -727,19 +730,52 @@ async fn submit_signup_on<L: SenderLink>(
     if text && consent.text_phone.is_none() {
         return Err(SignupRefusal::NoTextPhone);
     }
-    let db = |_| SignupRefusal::Team(TeamError::Database);
-    let (pool, mut tx, recorded) = source
-        .record(map, form, now)
-        .await
-        .map_err(SignupRefusal::Signup)?;
+    let recorded = match switches {
+        Switches::File => record_sign_up(&mut tx, map, form, now).await,
+        Switches::Stored => record_stored_signup(&mut tx, map, form, now).await,
+    };
+    let recorded = recorded.map_err(SignupRefusal::Signup)?;
     let mailbox = form
         .mailbox_id
         .ok_or(SignupRefusal::Signup(SignupError::NoEmail))?;
     let business = recorded.business;
     store_team(&mut tx, (business, mailbox), &consent, now).await?;
     store_checks(&mut tx, id_secret, (business, links), now).await?;
-    tx.commit().await.map_err(db)?;
-    Ok(with_customer(pool, (stripe, id_secret), recorded).await)
+    Ok(OpenSignUp { tx, recorded })
+}
+
+/// L-3451, D-7642: a sign-up stored on its transaction and not yet committed, so the caller adds
+/// its names and licenses to the same transaction; dropped, nothing of it is stored.
+pub struct OpenSignUp {
+    tx: SignupTx,
+    recorded: RecordedSignUp,
+}
+
+impl OpenSignUp {
+    /// The new business and whether it waits.
+    #[must_use]
+    pub const fn recorded(&self) -> RecordedSignUp {
+        self.recorded
+    }
+
+    /// The sign-up's transaction.
+    pub fn db(&mut self) -> &mut PgConnection {
+        &mut self.tx
+    }
+
+    /// BIZ-001, R11: commits the sign-up, then makes its Stripe customer.
+    ///
+    /// # Errors
+    /// [`SignupRefusal::Team`] when the commit fails.
+    pub async fn commit(
+        self,
+        pool: &PgPool,
+        keys: (&impl PaymentsAdapter, &SecretString),
+    ) -> Result<SignedUp, SignupRefusal> {
+        let committed = self.tx.commit().await;
+        committed.map_err(|_| SignupRefusal::Team(TeamError::Database))?;
+        Ok(with_customer(pool, keys, self.recorded).await)
+    }
 }
 
 /// CON-019, CALL-012: the owner, the text phone when texts were chosen, and the consent rows, on
@@ -1809,33 +1845,11 @@ pub fn capability_page(page: &CapabilityPage<'_>) -> Result<String, askama::Erro
 
 type SignupTx = sqlx::Transaction<'static, sqlx::Postgres>;
 
-/// The served route brings the transaction containing the mailbox mint. File-based
-/// callers bring a prepared mailbox ID and start a transaction here.
-enum SignupSource<'a> {
-    File(&'a PgPool),
-    Served(&'a PgPool, SignupTx),
-}
-
-impl<'a> SignupSource<'a> {
-    async fn record(
-        self,
-        map: &ClassMap,
-        form: &SignUpForm,
-        now: Timestamp,
-    ) -> Result<(&'a PgPool, SignupTx, laftly_businesses::api::RecordedSignUp), SignupError> {
-        match self {
-            Self::File(pool) => {
-                let mut tx = pool.begin().await.map_err(|_| BusinessesError::Database)?;
-                let up = record_sign_up(&mut tx, map, form, now).await?;
-                Ok((pool, tx, up))
-            }
-            Self::Served(pool, mut tx) => {
-                let up =
-                    laftly_businesses::api::record_stored_signup(&mut tx, map, form, now).await?;
-                Ok((pool, tx, up))
-            }
-        }
-    }
+/// BIZ-021, LIC-002: where the category switches are read: the shipped file, or the stored ones
+/// the served route's transaction locks.
+enum Switches {
+    File,
+    Stored,
 }
 
 /// BIZ-021: submit a file-based sign-up with a previously issued mailbox ID.
@@ -1844,25 +1858,29 @@ impl<'a> SignupSource<'a> {
 /// [`SignupRefusal`] if any check or write fails.
 pub async fn submit_signup<L: SenderLink>(
     pool: &PgPool,
-    keys: (&impl PaymentsAdapter, &SecretString, &ClassMap),
+    (stripe, id_secret, map): (&impl PaymentsAdapter, &SecretString, &ClassMap),
     fields: (&SignUpForm, &ReviewLinks),
     consent: SignupConsent<'_, L>,
     now: Timestamp,
 ) -> Result<SignedUp, SignupRefusal> {
-    submit_signup_on(SignupSource::File(pool), keys, fields, consent, now).await
+    let tx = pool.begin().await;
+    let tx = tx.map_err(|_| SignupRefusal::Team(TeamError::Database))?;
+    let source = (tx, Switches::File);
+    let open = submit_signup_on(source, (id_secret, map), fields, consent, now).await?;
+    open.commit(pool, (stripe, id_secret)).await
 }
 
 /// BIZ-021, LIC-002: recheck the posted switches in the transaction holding the new
-/// mailbox. Commit all sign-up writes together before contacting Stripe.
+/// mailbox. The caller commits all sign-up writes together ([`OpenSignUp`]).
 ///
 /// # Errors
 /// [`SignupRefusal`] if any check or write fails.
 pub async fn submit_stored_signup<L: SenderLink>(
-    (pool, tx): (&PgPool, SignupTx),
-    keys: (&impl PaymentsAdapter, &SecretString, &ClassMap),
+    tx: SignupTx,
+    keys: (&SecretString, &ClassMap),
     fields: (&SignUpForm, &ReviewLinks),
     consent: SignupConsent<'_, L>,
     now: Timestamp,
-) -> Result<SignedUp, SignupRefusal> {
-    submit_signup_on(SignupSource::Served(pool, tx), keys, fields, consent, now).await
+) -> Result<OpenSignUp, SignupRefusal> {
+    submit_signup_on((tx, Switches::Stored), keys, fields, consent, now).await
 }
