@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO privacy.typed_contact (contact_id) VALUES ($1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f9489ca5ee3b4fac17c4ba43b376a47b1fdaa669e4eaf91c9cbbb74670999e4f"
+}

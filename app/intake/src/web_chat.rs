@@ -57,7 +57,8 @@ use laftly_messaging::api::{
 };
 use laftly_ops::api::Actor;
 use laftly_privacy::api::{
-    NewContact, UsPhone, Vault, VaultError, find_by_phone, phone_digests, store_contact,
+    UsPhone, Vault, VaultError, find_by_phone, keep_typed_contact, phone_digests,
+    store_typed_contact,
 };
 use secrecy::{ExposeSecret, SecretString};
 use sha2::{Digest, Sha256};
@@ -1273,6 +1274,9 @@ fn verify_to(number: &UsPhone) -> SecretString {
     SecretString::from(number.e164().to_owned())
 }
 
+/// PRIV-001, PRIV-032: the vault contact of the typed `number`, stored now when there is none; a
+/// contact stored here is marked as typed, so it goes after 48 hours unless a right code or a record
+/// keeps it.
 async fn contact_of(
     db: &mut PgConnection,
     vault: &Vault,
@@ -1288,11 +1292,7 @@ async fn contact_of(
     {
         return Ok(id);
     }
-    let new = NewContact {
-        phone: Some(verify_to(number)),
-        ..NewContact::default()
-    };
-    match store_contact(db, vault, &new).await {
+    match store_typed_contact(db, vault, number).await {
         // Another first message from this number stored it since the lookup (D-1751, L-1933).
         Err(VaultError::PhoneTaken) => find_by_phone(db, vault, number.e164())
             .await
@@ -1387,6 +1387,8 @@ pub async fn check_code_replay_pooled<C: CodeStep>(
 
 /// SEC-055, CON-013: recheck eligibility after Verify, then relock the same generation
 /// before opening or replaying anything. A provider failure does not restore the attempt.
+/// PRIV-032: a right code proves the number before anything else can end the check, so its contact
+/// is kept also when no request opens: a full new-request limit, a stated age, texting gone live.
 async fn finish_check<C: CodeStep>(
     db: &mut PgConnection,
     (vault, code): (&Vault, &C),
@@ -1395,6 +1397,10 @@ async fn finish_check<C: CodeStep>(
     (said, replay_page): (Option<&SecretString>, bool),
     (chat, now): (ChatSettings, Timestamp),
 ) -> Result<(Checked, Vec<PageReply>), ChatError> {
+    if let (Ok(true), Some(contact)) = (&checked, s.contact) {
+        let kept = keep_typed_contact(db, contact).await;
+        kept.map_err(|_| ChatError::Vault)?;
+    }
     require_web(db, code).await?;
     let accepted = checked?;
     let current = session(db, key).await?;

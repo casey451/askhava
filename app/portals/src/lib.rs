@@ -45,6 +45,7 @@ mod code_challenge;
 mod confirm_moves;
 mod confirm_pay;
 mod confirm_waiver;
+mod contact_records;
 mod data_download;
 mod data_request_link;
 mod digest_flags;

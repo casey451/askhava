@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT (c.name IS NOT NULL OR c.email IS NOT NULL OR c.address IS NOT NULL\n             OR c.onsite_contact IS NOT NULL\n             OR EXISTS (SELECT 1 FROM privacy.stated_name s WHERE s.contact_id = c.id)\n             OR EXISTS (SELECT 1 FROM privacy.update_email u WHERE u.contact_id = c.id)\n             OR EXISTS (SELECT 1 FROM privacy.conversation_email e WHERE e.contact_id = c.id)\n           ) AS \"told!\" FROM privacy.contact c WHERE c.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "told!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "0a217750cfe0e5a1d52f2a5fe8d90217b09296a836df0f388cbf1696bf002cdf"
+}

@@ -51,6 +51,7 @@ pub use crate::consent_purge::{
     CONSENT_PURGED, CONSENT_SWEEP_KIND, DueNumber, SweepStep, due_number, run_consent_sweep_at,
     schedule_consent_sweep, sweep_consent, sweep_number,
 };
+pub use crate::contact_records::{contact_has_request, contact_in_open_chat};
 pub use crate::conversation::{
     AGE_STOP_JOB_OPEN, Answer, JobStart, Opened, Recorded, Taken, ask_name_address, begin_job,
     hear, joining_job, record_answer, stop_if_under_18, take_name_address,

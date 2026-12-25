@@ -2,7 +2,7 @@
 //!
 //! A digest is kept under every configured version until the old one is retired, so a phone is
 //! found and an opt-out held through a rotation.
-//! Requirements: PRIV-002, PRIV-024.
+//! Requirements: PRIV-002, PRIV-024, PRIV-032.
 
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
@@ -49,6 +49,9 @@ pub(super) async fn index_phone(
 
 /// The contact whose phone is `phone`, looked up by its digest under every index key version, so
 /// a number indexed under v1 is still found while v2 is active (PRIV-024). Reads no plaintext.
+/// PRIV-032: finding a contact made from a typed number moves its mark's `last_found_at`, so the
+/// purge of such contacts leaves it alone while the caller uses it; a look-up that meets that purge
+/// waits for it, then looks again.
 ///
 /// # Errors
 ///
@@ -59,17 +62,53 @@ pub async fn find_by_phone(
     phone: &str,
 ) -> Result<Option<Uuid>, VaultError> {
     let phone = normalize_phone(phone)?;
-    let (versions, digests) = digest_rows(vault.blind_index(IndexPurpose::HomeownerPhone, &phone));
-    sqlx::query_scalar!(
-        "SELECT i.contact_id FROM privacy.contact_index i \
+    let digests = digest_rows(vault.blind_index(IndexPurpose::HomeownerPhone, &phone));
+    for _ in 0..LOOKS {
+        let Some((contact, typed)) = look_up(db, &digests).await? else {
+            return Ok(None);
+        };
+        if !typed || touch(db, contact).await? {
+            return Ok(Some(contact));
+        }
+    }
+    Err(VaultError::Database)
+}
+
+/// How often [`find_by_phone`] looks: the mark it found can go once under it, with its contact or
+/// because a record now keeps the contact, and a new contact of the number once more (PRIV-032).
+const LOOKS: usize = 3;
+
+/// The contact holding any of `digests`, and whether it is marked as a typed number (PRIV-032).
+async fn look_up(
+    db: &mut PgConnection,
+    (versions, digests): &(Vec<i32>, Vec<Vec<u8>>),
+) -> Result<Option<(Uuid, bool)>, VaultError> {
+    sqlx::query!(
+        "SELECT i.contact_id, t.contact_id IS NOT NULL AS \"typed!\" \
+         FROM privacy.contact_index i \
          JOIN unnest($2::int4[], $3::bytea[]) AS k(v, d) ON i.key_version = k.v AND i.digest = k.d \
+         LEFT JOIN privacy.typed_contact t ON t.contact_id = i.contact_id \
          WHERE i.purpose = $1 LIMIT 1",
         IndexPurpose::HomeownerPhone.label(),
-        &versions,
-        &digests,
+        versions,
+        digests,
     )
     .fetch_optional(db)
     .await
+    .map(|row| row.map(|r| (r.contact_id, r.typed)))
+    .map_err(db_err)
+}
+
+/// PRIV-032: marks typed contact `id` as found now; false when its mark is gone. It waits for a
+/// purge that holds the mark, and inside a transaction it holds the mark until the end.
+async fn touch(db: &mut PgConnection, id: Uuid) -> Result<bool, VaultError> {
+    sqlx::query!(
+        "UPDATE privacy.typed_contact SET last_found_at = now() WHERE contact_id = $1",
+        id
+    )
+    .execute(db)
+    .await
+    .map(|done| done.rows_affected() == 1)
     .map_err(db_err)
 }
 

@@ -40,6 +40,7 @@ mod check_in_replies;
 mod closing;
 mod consent_guard;
 mod consent_purge;
+mod contact_records;
 mod conversation;
 mod design;
 mod emergency;

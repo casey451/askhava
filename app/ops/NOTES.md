@@ -86,3 +86,4 @@
 - [OPS-003] (rules) L-0467: `paused_trades` reads every listed trade switch in one statement; a trade never set is off, matching `is_paused`.
 - [JOB-006 OPS-028 OPS-035] (owns) D-7650: `src/audit_attempts.rs`: `audit_attempt(db, entry, undone, most)` writes `entry` unless its rows about the subject less those with the action `undone` already number `most`; one transaction under `audit_once`'s lock. Caller: `calls::owner_calls`. Test: `tests/integration/tests/owner_call_redials.rs`.
 - [SEC-015] (owns) D-7666: `service::raise_alert_as(db, id, alert)` stores an alert under the caller's ID and does nothing when that ID is stored, for a caller that retries a write.
+- [PRIV-032] (rules) L-1932, D-7676: `contact_records::contact_has_help_or_alert` keeps a typed number's contact that a HELP, help request, alert or list item names; the audit log keeps nothing.

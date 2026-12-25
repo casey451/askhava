@@ -26,6 +26,7 @@ mod business_notices;
 mod checkin_email;
 mod consent_alerts;
 mod consent_purge;
+mod contact_records;
 mod coverage_email;
 mod email;
 mod email_due;

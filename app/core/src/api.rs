@@ -51,7 +51,7 @@ pub use crate::settings::{
 pub use crate::spoken_numbers::{number_tokens, spoken_digits};
 pub use crate::task_queries::{
     dead_health_slot, enqueue_all, has_live_task, missing_task_hour, task_dedupe_key, task_has_key,
-    unfinished, without_task,
+    task_names, unfinished, without_task,
 };
 pub use crate::tasks::{
     ClaimTick, Claimed, DEFAULT_MAX_ATTEMPTS, HandlerError, HandlerFuture, LEASE_EXPIRED, Lease,

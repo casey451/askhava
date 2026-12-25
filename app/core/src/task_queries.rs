@@ -209,3 +209,19 @@ pub async fn dead_health_slot(
         Some((slot.parse().ok()?, r.failed.unwrap_or_default(), original))
     }))
 }
+
+/// PRIV-032: whether any `core.task` that has not finished (due, running or dead-lettered) names
+/// record `id` anywhere in its payload.
+///
+/// # Errors
+/// [`TaskError::Db`] when the read fails.
+pub async fn task_names(db: &mut PgConnection, id: sqlx::types::Uuid) -> Result<bool, TaskError> {
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM core.task
+           WHERE done_at IS NULL AND strpos(payload::text, $1::uuid::text) > 0) AS "named!""#,
+        id
+    )
+    .fetch_one(db)
+    .await
+    .map_err(|_| TaskError::Db)
+}

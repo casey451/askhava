@@ -9826,11 +9826,13 @@
     "PRIV-008",
     "PRIV-009",
     "PRIV-010",
-    "PRIV-011"
+    "PRIV-011",
+    "PRIV-032"
    ],
    "tests": [
     "TD-PRIV-03",
-    "TD-PRIV-12"
+    "TD-PRIV-12",
+    "TD-PRIV-34"
    ],
    "decisions": [
     "D-013",
@@ -18661,7 +18663,7 @@
     "D-4473"
    ],
    "cites": [
-    "app/privacy/src/vault/rotation.rs:33",
+    "app/privacy/src/vault/rotation.rs:35",
     "migrations/0036_privacy_vault.sql:36"
    ],
    "budget": {
@@ -18728,7 +18730,7 @@
    ],
    "cites": [
     "app/messaging/src/optout.rs:332",
-    "app/privacy/src/vault/rotation.rs:33"
+    "app/privacy/src/vault/rotation.rs:35"
    ],
    "budget": {
     "files": 2,
@@ -48619,7 +48621,7 @@
     "D-4726"
    ],
    "cites": [
-    "app/intake/src/web_chat.rs:282",
+    "app/intake/src/web_chat.rs:283",
     "app/intake/src/conversation.rs:290"
    ],
    "budget": {

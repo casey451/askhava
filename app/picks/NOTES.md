@@ -382,3 +382,4 @@
 - [PICK-020] (fix) L-3113, D-7665. `confirm::fresh_active` is the one freshness check of the pick and Confirm: a stored check exactly 24 hours old no longer counts. Test: `confirm_window.rs::l3113_*`.
 - [PICK-037] (fix) L-3149, D-7665. The pick notice's dedupe key is `messaging.business_notice.pick_notice.<pick>` for both templates; `handlers::queue_once` also looks for the emergency key used before. Never put the template in it. Tests: `emergency_pick_notice.rs::l3149_*`.
 - [PICK-019] (fix) L-3152, D-7665. `handlers::lapse_failed` gives each `PicksError` of a lapse its own fixed sentence. Tests: `src/tests/lapse_errors.rs`, `confirm_window.rs::l3152_*`.
+- [PRIV-032] (rules) L-1932, D-7676: `contact_records::contact_has_pick` keeps a typed number's contact with a pick code or a release.
