@@ -2,7 +2,7 @@
 //! T329, D-2287, D-2706, D-3112, D-3687).
 //!
 //! [`run_notice_email`] handles every kind in [`NOTICE_KINDS`]: it reads only the payload fields
-//! that kind needs (any other field, such as T398's `number_set_at`, is ignored), picks the people
+//! that kind needs (any other field is ignored), picks the people
 //! its spec line names, renders that kind's words in the person's language (BIZ-018) and queues
 //! one email per recipient through `messaging`'s account email outbox (the SEC-028 footer and the
 //! one sender), keyed by the template, the mailbox, the business and the task, so a retried or
@@ -13,7 +13,8 @@
 //! D-3682); `phone_linked`, `after_hours_off`, `license_change` and `license_unknown` (LIC-008,
 //! T655, stored under `license_change`'s template, D-5184) to the owner's account address
 //! while it may get notices, else the owner's other addresses that may (`phone_linked` only while
-//! its member is on the team and the phone still waits, JOB-006); `emergency_test` to a member's
+//! its member is on the team and the phone still waits with that number, JOB-006, D-7657);
+//! `emergency_test` to a member's
 //! main address only while it may get notices, with no fallback (BIZ-040, BIZ-055, D-4052 B30).
 //! With no address left nothing is sent. The rows are stored in one transaction rolled back when
 //! none is new, so a repeat keeps no second Approve link. Every recipient's address, and
@@ -37,7 +38,7 @@ use sqlx::{Connection, PgConnection, PgPool, types::Uuid};
 use crate::account_emails::{AccountMailer, NO_ACCOUNT_SENDER};
 use crate::backup_address::{BACKUP_CHANGED_KIND, backup_changed_words};
 use crate::capability::{LICENSE_CHANGE_KIND, Reapplied, license_change_words};
-use crate::complaints::{PHONE_LINKED_KIND, phone_linked_line};
+use crate::complaints::PHONE_LINKED_KIND;
 use crate::deliverability_check::{
     SAMPLE_CARD_KIND, SAMPLE_PICK_KIND, sample_card_words, sample_pick_words,
 };
@@ -48,7 +49,8 @@ use crate::emergency_switch::{
     AFTER_HOURS_OFF_KIND, EMERGENCY_TEST_KIND, OFF_REMOVED, OFF_SUSPENDED, emergency_test_words,
 };
 use crate::license_standing::LICENSE_UNKNOWN_KIND;
-use crate::phone_approval::phone_standing;
+use crate::links::business_names;
+use crate::phone_approval::waiting_phones;
 use crate::rules::JobTypeChoice;
 use crate::team::{NoticePurpose, TeamMember, members};
 
@@ -82,17 +84,12 @@ pub trait NoticeParts: Send + Sync + 'static {
         db: &mut PgConnection,
         member: Uuid,
     ) -> impl Future<Output = Result<bool, HandlerError>> + Send;
-    /// The name of team member `member`, if known (BIZ-033).
+    /// What the owner knows the team member with the sign-in mailbox `mailbox` by, if it can be
+    /// read (BIZ-033): their name, or their sign-in address as on the owner's phones page.
     fn member_name(
         &self,
         db: &mut PgConnection,
-        member: Uuid,
-    ) -> impl Future<Output = Result<Option<String>, HandlerError>> + Send;
-    /// The last 4 digits of phone line `business_line.1` of business `business_line.0`, if known.
-    fn line_last4(
-        &self,
-        db: &mut PgConnection,
-        business_line: (Uuid, Uuid),
+        mailbox: Uuid,
     ) -> impl Future<Output = Result<Option<String>, HandlerError>> + Send;
     /// BIZ-033, BIZ-038, SEC-025: the owner `target.1`'s Approve action link for phone line
     /// `target.2` of business `target.0`, made at `now`.
@@ -209,30 +206,34 @@ pub fn returned_words(spanish: bool, address: &str) -> [String; 2] {
     ]
 }
 
-/// BIZ-033, CALL-012, D-3687: the owner's email after team member `member` linked the phone
-/// ending `last4`: [`phone_linked_line`], then the Approve step with `approve`, the only action.
+/// BIZ-033, BIZ-018, CALL-012, D-3687, D-7657 (L-2868): the owner's email after team member
+/// `member` linked a phone to `business` or changed its number, each `None` when not known. It
+/// names no digit of the number (PRIV-002); the Approve link `approve` is the only action.
 #[must_use]
 pub fn phone_linked_words(
     spanish: bool,
-    (member, last4): (&str, &str),
+    (member, business): (Option<&str>, Option<&str>),
     approve: &str,
 ) -> [String; 2] {
-    let line = phone_linked_line(member, last4, spanish);
     if spanish {
+        let b = brand().es();
+        let member = member.unwrap_or("Alguien de su equipo");
+        let business = business.unwrap_or("su negocio");
         return [
+            format!("{}: Un teléfono espera su aprobación", b.short_name()),
             format!(
-                "{}: Un teléfono espera su aprobación",
-                brand().es().short_name()
-            ),
-            format!(
-                "{line}\n\nEse teléfono no funcionará con su cuenta hasta que usted lo apruebe. Para aprobarlo, toque aquí: {approve}"
+                "{member} vinculó un teléfono nuevo a {business} en {}. Solo funcionará cuando usted lo apruebe: {approve}",
+                b.display_name()
             ),
         ];
     }
+    let member = member.unwrap_or("Someone on your team");
+    let business = business.unwrap_or("your business");
     [
         format!("{}: A phone needs your approval", brand().short_name()),
         format!(
-            "{line}\n\nThat phone won't work with your account until you approve it. To approve it, tap here: {approve}"
+            "{member} linked a new phone to {business} on {}. It works only after you approve it: {approve}",
+            brand().display_name()
         ),
     ]
 }
@@ -267,7 +268,7 @@ fn ids(task: &Claimed, field: &str) -> Result<Vec<Uuid>, HandlerError> {
 ///
 /// # Errors
 /// [`NO_ACCOUNT_SENDER`] without a sender; a fixed sentence for a malformed payload, a missing
-/// address, name or digits, or a failed read, store or send (the queue tries again).
+/// address, or a failed read, store or send (the queue tries again).
 pub async fn run_notice_email<E: EmailAdapter + Send + Sync, P: NoticeParts>(
     pool: PgPool,
     mailer: Option<Arc<AccountMailer<E, P>>>,
@@ -295,8 +296,11 @@ pub async fn run_notice_email<E: EmailAdapter + Send + Sync, P: NoticeParts>(
 /// A mailbox and its address, read before the transaction (D-4293).
 type OnFile = [(Uuid, SecretString)];
 
-/// The linking member's name and the linked phone's last 4 digits (`phone_linked` only).
-type Named = (String, String);
+/// How the email names the linking member and the business (`phone_linked` only, D-7657).
+struct Named {
+    member: Option<String>,
+    business: Option<String>,
+}
 
 /// D-752, D-4293, D-4587: the address of each mailbox `task`'s email goes to, and `returned`'s
 /// gone one, read on the bare connection `db` before [`store`] opens its transaction, and only
@@ -313,12 +317,13 @@ async fn addresses<E, P: NoticeParts>(
         return Err(HandlerError("the business has no owner"));
     };
     let (to, gone) = recipients(db, task, &team, owner).await?;
-    let Some(named) = ready(db, mailer, task, (&team, owner)).await? else {
-        return Ok(None);
-    };
-    if to.is_empty() {
+    if !ready(db, mailer, task, &team).await? || to.is_empty() {
         return Ok(None);
     }
+    let named = match task.kind.as_str() {
+        PHONE_LINKED_KIND => Some(named(db, mailer, (task, &team, owner)).await?),
+        _ => None,
+    };
     let mut found = Vec::new();
     for mailbox in to.into_iter().chain(gone) {
         if let Some(address) = mailer.directory.address(db, mailbox).await? {
@@ -329,26 +334,26 @@ async fn addresses<E, P: NoticeParts>(
 }
 
 /// SEC-024, BIZ-033, D-4587: the checks that can stop `task`'s email, run before any address is
-/// read: the payload is whole and, for `phone_linked`, the phone still waits on a current member
-/// whose name and digits are known (`Some(Some(..))`). `None` when nothing is to be sent.
+/// read: the payload is whole and, for `phone_linked`, the phone is still [`waiting`]. False when
+/// nothing is to be sent.
 async fn ready<E, P: NoticeParts>(
     db: &mut PgConnection,
     mailer: &AccountMailer<E, P>,
     task: &Claimed,
-    (team, owner): (&[TeamMember], TeamMember),
-) -> Result<Option<Option<Named>>, HandlerError> {
+    team: &[TeamMember],
+) -> Result<bool, HandlerError> {
     match task.kind.as_str() {
         AFTER_HOURS_OFF_KIND => after_hours(task, &mailer.directory, false).map(|_| ())?,
         LICENSE_CHANGE_KIND => license(task, false).map(|_| ())?,
         LICENSE_UNKNOWN_KIND => unknown(task, false).map(|_| ())?,
-        PHONE_LINKED_KIND => return Ok(named(db, mailer, (task, team, owner)).await?.map(Some)),
+        PHONE_LINKED_KIND => return waiting(db, task, team).await,
         BACKUP_CHANGED_KIND | SAMPLE_CARD_KIND | SAMPLE_PICK_KIND | CHANGED_KIND => {
             id(task, "member")?;
             listed(task, false).map(|_| ())?;
         }
         _ => {}
     }
-    Ok(Some(None))
+    Ok(true)
 }
 
 /// The address of `mailbox` among those read before the transaction.
@@ -422,8 +427,9 @@ async fn plan<E, P: NoticeParts>(
             after_hours(task, parts, spanish)?,
         ),
         PHONE_LINKED_KIND => {
-            let Some(words) = linked(db, mailer, (task, team, owner), (spanish, named)).await?
-            else {
+            let named = named.ok_or(FAILED)?;
+            let words = linked(db, mailer, (task, team, owner), (spanish, named)).await?;
+            let Some(words) = words else {
                 return Ok(None);
             };
             ("business_phone_linked", words)
@@ -619,63 +625,69 @@ async fn owner_addresses(
         .collect())
 }
 
-/// BIZ-033, JOB-006, D-3640: whether phone `line` still waits and its linking `member` is still on
-/// the team (not approved, declined, or dropped with its member).
+/// BIZ-033, JOB-006, D-3640, D-7657: whether the phone `task` names still waits, with the number
+/// it was queued for, and its linking member is still on the team. Not when it was approved,
+/// declined or dropped with its member, nor when its number changed since: that one has its own
+/// task, so an email held up for long never arrives stale.
 async fn waiting(
     db: &mut PgConnection,
+    task: &Claimed,
     team: &[TeamMember],
-    (member, line): (Uuid, Uuid),
 ) -> Result<bool, HandlerError> {
-    let standing = phone_standing(db, line).await.map_err(|_| FAILED)?;
-    Ok(team.iter().any(|m| m.id == member) && standing == Some(false))
+    let (business, member, line) = (
+        id(task, "business")?,
+        id(task, "member")?,
+        id(task, "line")?,
+    );
+    let set_at = match task.payload.get("number_set_at") {
+        Some(at) => Some(
+            at.as_str()
+                .and_then(|at| at.parse::<Timestamp>().ok())
+                .ok_or(MALFORMED)?,
+        ),
+        None => None,
+    };
+    let phones = waiting_phones(db, business).await.map_err(|_| FAILED)?;
+    let phone = phones.iter().find(|p| p.line == line);
+    let current = phone.is_some_and(|p| set_at.is_none_or(|at| at == p.number_set_at));
+    Ok(current && team.iter().any(|m| m.id == member))
 }
 
-/// BIZ-033, D-4587: the linking member's name and the phone's last 4 digits, read before any
-/// address; `None` (nothing to send) when the phone no longer [`waiting`].
+/// BIZ-033, D-7657: how the owner's email names the member who linked the phone and the business;
+/// read once the email is certain to go (D-4587).
 async fn named<E, P: NoticeParts>(
     db: &mut PgConnection,
     mailer: &AccountMailer<E, P>,
     (task, team, owner): (&Claimed, &[TeamMember], TeamMember),
-) -> Result<Option<Named>, HandlerError> {
-    let parts = &mailer.directory;
-    let (member, line) = (id(task, "member")?, id(task, "line")?);
-    if !waiting(db, team, (member, line)).await? {
-        return Ok(None);
-    }
-    let name = parts.member_name(db, member).await?;
-    let name = name.ok_or(HandlerError("the linking member's name is not known"))?;
-    let last4 = parts.line_last4(db, (owner.business, line)).await?;
-    let last4 = last4
-        .filter(|d| d.len() == 4 && d.bytes().all(|b| b.is_ascii_digit()))
-        .ok_or(HandlerError(
-            "the linked phone's last 4 digits are not known",
-        ))?;
-    Ok(Some((name, last4)))
+) -> Result<Named, HandlerError> {
+    let member = id(task, "member")?;
+    let member = match team.iter().find(|m| m.id == member) {
+        Some(m) => mailer.directory.member_name(db, m.mailbox).await?,
+        None => None,
+    };
+    let names = business_names(db, owner.business).await;
+    let names = names.map_err(|_| FAILED)?;
+    let business = names.map(|n| n.trade_name.unwrap_or(n.business_name));
+    Ok(Named { member, business })
 }
 
-/// BIZ-033, JOB-006: the phone-linked words with the `named` member's name and phone digits and
-/// the owner's Approve link; `None` (nothing to send) when the phone is no longer [`waiting`].
+/// BIZ-033, JOB-006: the phone-linked words with the names read before and the owner's Approve
+/// link; `None` (nothing to send) when the phone is no longer [`waiting`].
 async fn linked<E, P: NoticeParts>(
     db: &mut PgConnection,
     mailer: &AccountMailer<E, P>,
     (task, team, owner): (&Claimed, &[TeamMember], TeamMember),
-    (spanish, named): (bool, Option<&Named>),
+    (spanish, named): (bool, &Named),
 ) -> Result<Option<[String; 2]>, HandlerError> {
-    let parts = &mailer.directory;
-    let (member, line) = (id(task, "member")?, id(task, "line")?);
-    if !waiting(db, team, (member, line)).await? {
+    if !waiting(db, task, team).await? {
         return Ok(None);
     }
-    let (name, last4) = named.ok_or(HandlerError("the linking member's name is not known"))?;
-    let now = mailer.clock.now();
-    let link = parts
-        .approve_link(db, (owner.business, owner.id, line), now)
-        .await?;
-    Ok(Some(phone_linked_words(
-        spanish,
-        (name.as_str(), last4.as_str()),
-        link.expose_secret(),
-    )))
+    let (line, now) = (id(task, "line")?, mailer.clock.now());
+    let target = (owner.business, owner.id, line);
+    let link = mailer.directory.approve_link(db, target, now).await?;
+    let names = (named.member.as_deref(), named.business.as_deref());
+    let link = link.expose_secret();
+    Ok(Some(phone_linked_words(spanish, names, link)))
 }
 
 /// BIZ-050, D-2596: the license-change words from the payload's job type pairs, reason and pause.

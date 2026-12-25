@@ -64,8 +64,8 @@ pub use crate::complaint_holds::{
 pub use crate::complaints::{
     BOX_CLOSED_KIND, CaseyView, Complaint, ComplaintError, DIGEST_ALERT, NewComplaint, PAUSE_COUNT,
     PAUSE_WINDOW_DAYS, PHONE_LINKED_KIND, REPLY_BOX, REPLY_MAX, Recorded, ReplyFacts, SAFETY_ALERT,
-    casey_views, complaints, has_safety_word, list_closed, phone_linked_line, record_complaint,
-    reply, run_box_closed, run_box_closed_at,
+    casey_views, complaints, has_safety_word, list_closed, record_complaint, reply, run_box_closed,
+    run_box_closed_at,
 };
 pub use crate::confirm_terms::{
     BUSINESS_TERMS_DOCUMENT, ConfirmTerms, confirm_assent_line, record_confirm_terms,

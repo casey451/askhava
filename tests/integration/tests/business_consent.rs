@@ -456,11 +456,11 @@ const COMPLAINT_PINS: [(&str, bool); 6] = [
         true,
     ),
     (
-        "{brand_short}: Sam, on your team, linked the phone number ending in 0142 to your account. If you don't recognize it, sign in at {domain}/b and remove it.",
+        "Sam linked a new phone to Desert Pipe Co on {brand}. It works only after you approve it: https://example.test/approve",
         false,
     ),
     (
-        "{brand_short}: Sam, de su equipo, vinculó el número que termina en 0142 a su cuenta. Si no lo reconoce, entre en {domain}/b y quítelo.",
+        "Sam vinculó un teléfono nuevo a Desert Pipe Co en {brand}. Solo funcionará cuando usted lo apruebe: https://example.test/approve",
         true,
     ),
     (
@@ -477,18 +477,23 @@ const COMPLAINT_PINS: [(&str, bool); 6] = [
 /// English and Spanish, the About us reasons and the returned-address banner, byte for byte.
 #[test]
 fn td_word_36_complaint_about_us_and_banner_lines_are_unchanged_under_the_embedded_brand() {
-    use laftly_businesses::api::{AboutUsRefusal, ReplyFacts, phone_linked_line, returned_line};
+    use laftly_businesses::api::{AboutUsRefusal, ReplyFacts, phone_linked_words, returned_line};
     let facts = ReplyFacts {
         business: "Desert Pipe Co",
         number: "(928) 555-0142",
         job: "1042",
         trade: "plumbing",
     };
+    let words = |spanish| {
+        let names = (Some("Sam"), Some("Desert Pipe Co"));
+        let [_, body] = phone_linked_words(spanish, names, "https://example.test/approve");
+        body
+    };
     let got = [
         facts.text(false),
         facts.text(true),
-        phone_linked_line("Sam", "0142", false),
-        phone_linked_line("Sam", "0142", true),
+        words(false),
+        words(true),
         AboutUsRefusal::Contact.reason(),
         AboutUsRefusal::Channel.reason(),
     ];
