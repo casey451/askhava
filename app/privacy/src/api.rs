@@ -25,7 +25,10 @@ pub use crate::business_contacts::{
     mailboxes_of, read_business_mailbox, read_staff_phone, retain_old_mailbox,
     rotate_business_batch, store_staff_phone,
 };
-pub use crate::consent_phone::{CONSENT_PHONE_CLEARED, PhoneClear, clear_consent_phone};
+pub use crate::consent_phone::{
+    CONSENT_PHONE_CLEARED, PhoneClear, clear_consent_phone, contacts_of_phone_digests,
+    held_phone_digests,
+};
 pub use crate::contact_fields::{CONTACT_FIELDS_SET, set_name_address};
 pub use crate::conversation_email::{
     CONVERSATION_EMAIL_STORED, ConversationAddress, keep_conversation_address,

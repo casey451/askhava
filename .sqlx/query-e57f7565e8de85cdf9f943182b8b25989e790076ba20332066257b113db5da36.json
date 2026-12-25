@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT intake.consent_phone_due($1) AS \"due!\"",
+  "query": "SELECT intake.consent_number_due($1, $2) AS \"due!\"",
   "describe": {
     "columns": [
       {
@@ -12,12 +12,13 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "Uuid",
+        "ByteaArray"
       ]
     },
     "nullable": [
       null
     ]
   },
-  "hash": "d37f5cffe541d4f3a807bbbdf2f5903035d0f1d71c23aa3a4fcae39f4eca07af"
+  "hash": "e57f7565e8de85cdf9f943182b8b25989e790076ba20332066257b113db5da36"
 }

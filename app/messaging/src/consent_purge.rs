@@ -13,6 +13,14 @@
 //! one transaction, the opt-out purge and its `intake` purge before the message-log delete (the
 //! guards read those rows) and writes the `ops` audit rows from the IDs returned. Only opaque IDs
 //! and blind-index digests pass through here (PRIV-002).
+//!
+//! A number's newest consent or opt-out event counts too, alone when it has no message at all
+//! (D-7672, migration 0269): [`quiet_optout_digests`] lists the opt-out half of the numbers with no
+//! message, by digest, and [`without_messages`] keeps the contacts with none; `intake` holds the
+//! consent half and decides with both (`intake.consent_number_due`) before it calls
+//! [`purge_optout_events`]. An event kept under a dropped index key version is the number's when a
+//! listing of the number points to it or `messaging.optout_event_digest` files it under one of the
+//! number's digests (`optout_link`); any other concerns no record we hold.
 
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
@@ -48,6 +56,68 @@ pub async fn due_numbers(db: &mut PgConnection, limit: i64) -> Result<Vec<Uuid>,
            LIMIT $1)
            SELECT contact AS "contact!" FROM batch ORDER BY contact"#,
         limit
+    )
+    .fetch_all(db)
+    .await
+    .map_err(|_| OutboxError::Database)
+}
+
+/// Up to `limit` homeowner-phone digests, with their index version, whose newest opt-out or START
+/// event, logged or filed under them, is strictly older than 1,827 days, except one whose every event
+/// a suppression row keeps for good (CON-022, CON-036, D-7672). They rotate one batch per UTC day, as [`due_numbers`] does.
+///
+/// # Errors
+///
+/// [`OutboxError::Database`].
+pub async fn quiet_optout_digests(
+    db: &mut PgConnection,
+    limit: i64,
+) -> Result<Vec<(u16, [u8; 32])>, OutboxError> {
+    let rows = sqlx::query!(
+        r#"WITH quiet AS (
+             SELECT k.index_version, k.digest FROM (
+               SELECT id, index_version, digest FROM messaging.optout_event
+               UNION ALL SELECT event_id, index_version, digest FROM messaging.optout_event_digest
+             ) AS k
+             JOIN messaging.optout_event e ON e.id = k.id
+             LEFT JOIN messaging.suppression s ON s.event_id = k.id
+             GROUP BY k.index_version, k.digest
+             HAVING max(e.effective_at) < now() - interval '1827 days'
+               AND bool_or(s.event_id IS NULL)
+           )
+           SELECT q.index_version AS "index_version!", q.digest AS "digest!" FROM quiet q
+           ORDER BY (row_number() OVER (ORDER BY q.index_version, q.digest) - 1
+                     + floor(extract(epoch FROM now()) / 86400) * $1::bigint) % count(*) OVER ()
+           LIMIT $1"#,
+        limit
+    )
+    .fetch_all(db)
+    .await
+    .map_err(|_| OutboxError::Database)?;
+    rows.into_iter()
+        .map(|row| {
+            let version = u16::try_from(row.index_version).map_err(|_| OutboxError::Database)?;
+            let digest = <[u8; 32]>::try_from(row.digest).map_err(|_| OutboxError::Database)?;
+            Ok((version, digest))
+        })
+        .collect()
+}
+
+/// Those of `contacts` with no message in either direction, in ID order (CON-022, D-7672).
+///
+/// # Errors
+///
+/// [`OutboxError::Database`].
+pub async fn without_messages(
+    db: &mut PgConnection,
+    contacts: &[Uuid],
+) -> Result<Vec<Uuid>, OutboxError> {
+    sqlx::query_scalar!(
+        r#"SELECT DISTINCT c.id AS "id!" FROM unnest($1::uuid[]) AS c (id)
+           WHERE NOT EXISTS (SELECT 1 FROM messaging.inbox_contact i WHERE i.contact_id = c.id)
+             AND NOT EXISTS (SELECT 1 FROM messaging.outbox o WHERE o.recipient_id = c.id)
+           ORDER BY 1"#,
+        contacts
     )
     .fetch_all(db)
     .await
@@ -91,8 +161,10 @@ pub async fn try_lock_message_log(
 }
 
 /// Deletes the opt-out events of `contact`'s number (found by `digests`, its homeowner-phone
-/// blind-index digests under every key version, from `privacy::api`) that are past CON-022's
-/// 5 years, only when its last message is too, and returns their IDs. An event a
+/// blind-index digests under every key version, from `privacy::api`; also one filed under them or that
+/// a listing of theirs points to) that are past CON-022's
+/// 5 years, only when its last message is too, or, with no message, its newest event (D-7672; the
+/// caller has checked its newest consent record first), and returns their IDs. An event a
 /// `messaging.suppression` row references and the number's newest event are always kept, so the
 /// opt-out stays honored (CON-022, CON-035, CON-036, D-3753).
 ///

@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH quiet AS (SELECT h.contact_id FROM intake.consent_record r\n               JOIN intake.homeowner h ON h.id = r.homeowner_id GROUP BY h.contact_id\n               HAVING max(r.consented_at) < now() - interval '1827 days')\n             SELECT q.contact_id FROM quiet q\n             ORDER BY (row_number() OVER (ORDER BY q.contact_id) - 1\n                       + floor(extract(epoch FROM now()) / 86400) * $1::bigint) % count(*) OVER ()\n             LIMIT $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "contact_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "intake.homeowner",
+            "name": "contact_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "aae93c546c02f8f82fb52b8ece1ec63b4e465c3a846bc883be941e2d4deac516"
+}

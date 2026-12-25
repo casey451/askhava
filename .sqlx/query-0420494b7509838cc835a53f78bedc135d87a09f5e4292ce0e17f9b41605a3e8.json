@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH k AS (SELECT e.id, e.index_version AS v, e.digest AS d FROM messaging.optout_event e UNION ALL SELECT l.event_id, l.index_version, l.digest FROM messaging.optout_event_digest l) SELECT count(DISTINCT k.id) AS \"count!\" FROM k JOIN UNNEST($2::smallint[], $3::bytea[]) AS h (v, d) ON h.v = k.v AND h.d = k.d WHERE NOT EXISTS (SELECT 1 FROM k a WHERE a.id = k.id AND a.v = $1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int2",
+        "Int2Array",
+        "ByteaArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "0420494b7509838cc835a53f78bedc135d87a09f5e4292ce0e17f9b41605a3e8"
+}

@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT i.contact_id FROM privacy.contact_index i JOIN unnest($1::integer[], $2::bytea[]) AS d (version, digest) ON i.key_version = d.version AND i.digest = d.digest WHERE i.purpose = 'homeowner-phone' ORDER BY i.contact_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "contact_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "privacy.contact_index",
+            "name": "contact_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4Array",
+        "ByteaArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "2137ae799259f330d5dbb58afc50a6786e79ae07600e654360960b321aaea385"
+}
