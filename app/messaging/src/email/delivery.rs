@@ -6,7 +6,7 @@
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
-use laftly_ops::api::{NewAlert, Severity, raise_alert, raise_kind_once};
+use laftly_ops::api::{Severity, raise_kind_once};
 use laftly_privacy::api::{
     ConversationAddress, Field, Purpose, Reader, Vault, VaultError, read_contact,
     read_conversation_for_send, read_update_address,
@@ -15,6 +15,7 @@ use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool, Postgres, pool::PoolConnection};
 
+use super::refusals::raise_refusal;
 use super::webhooks::MAX_PROVIDER_ID;
 use super::{DailyLimit, FROM, Rendered, day_start, email_key, next_reset, reply_to};
 use crate::models::{self, EmailError};
@@ -154,16 +155,11 @@ async fn provider_answer(
             Ok(EmailSent::Waiting(until))
         }
         Some(400 | 422) => {
-            if models::drop_email(db, id).await? {
-                let subject = Some((EMAIL_ROW, id));
-                let alert = NewAlert {
-                    kind: REFUSED_ALERT,
-                    severity: Severity::High,
-                    subject,
-                };
+            if models::drop_email(db, id, true).await? {
                 // L-2134: commit a definitive refusal before attempting its
-                // alert. A failed alert must never put this email back in play.
-                *pending = Some(DeliveryAlert::Refused(alert));
+                // alert. A failed alert must never put this email back in play;
+                // the row keeps it due for the drain to raise (L-2117).
+                *pending = Some(DeliveryAlert::Refused(id));
             }
             Err(EmailError::Refused)
         }
@@ -491,19 +487,19 @@ impl EmailReply {
 
 /// D-4327: one refusal per row or one setup alert while the fault remains.
 pub(crate) enum DeliveryAlert {
-    Refused(NewAlert),
+    Refused(Uuid),
     Setup,
 }
 
 impl DeliveryAlert {
     pub(crate) async fn raise(self, db: &mut PgConnection) -> Result<(), EmailError> {
         match self {
-            Self::Refused(alert) => raise_alert(db, &alert).await.map(drop),
+            Self::Refused(id) => raise_refusal(db, id).await,
             Self::Setup => raise_kind_once(db, SETUP_ALERT, Severity::High)
                 .await
-                .map(drop),
+                .map(drop)
+                .map_err(|_| EmailError::Database),
         }
-        .map_err(|_| EmailError::Database)
     }
 }
 

@@ -21,8 +21,8 @@ use laftly_payments::api::{RECEIPT_KIND, Rebuilt, rebuild_charge};
 use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use serde_json::Value;
-use sqlx::PgPool;
 use sqlx::types::Uuid;
+use sqlx::{PgConnection, PgPool};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 
@@ -260,6 +260,62 @@ async fn replay_match_answers_row_ids_by_recipient_sender_digest_and_time(pool: 
         .await
         .expect("match");
     assert!(lone.contains(&(other, ReplayMatch::Unmatched)));
+}
+
+/// OPS-017, L-2251: a text to her that fits a row but came from a number not in today's setting is
+/// ambiguous, with a body or with none, never unsent; one to somebody else, one with other words and
+/// one sent before the row are not hers; the one text from today's number still matches; and with
+/// no number set every row is ambiguous, whatever was listed.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l2251_a_text_from_an_older_number_is_checked_by_a_person(pool: PgPool) {
+    const OLD: &str = "+19285550111";
+    let (vault, lines) = (vault(), lines());
+    let (her, him) = (
+        contact(&pool, &vault, HER).await,
+        contact(&pool, &vault, HIM).await,
+    );
+    let mut db = pool.acquire().await.expect("connection");
+    let hers = row(&pool, (her, 1), "queued", None).await;
+    let bodyless = row(&pool, (him, 2), "unknown", Some(60)).await;
+    let matched = async |db: &mut PgConnection, lines: &Lines, log: &[ListedText]| {
+        let found = replay_match(db, (&vault, lines), log).await.expect("match");
+        let of = |row| {
+            found
+                .iter()
+                .find(|(id, _)| *id == row)
+                .expect("row")
+                .1
+                .clone()
+        };
+        (of(hers), of(bodyless))
+    };
+    let old = [
+        listed(1, (HER, OLD), Some(BODY), 30),
+        listed(2, (HIM, OLD), None, 61),
+    ];
+    let person = (ReplayMatch::Ambiguous, ReplayMatch::Ambiguous);
+    assert_eq!(matched(&mut db, &lines, &old).await, person);
+    let not_hers = [
+        listed(3, (HIM, OLD), Some(BODY), 30),
+        listed(4, (HER, OLD), Some("Laftly: other fake words"), 30),
+        listed(5, (HER, OLD), Some(BODY), -6),
+    ];
+    let unsent = (ReplayMatch::Unmatched, ReplayMatch::Unmatched);
+    assert_eq!(matched(&mut db, &lines, &not_hers).await, unsent);
+    let both = [
+        listed(1, (HER, OLD), Some(BODY), 30),
+        listed(6, (HER, FROM), Some(BODY), 31),
+    ];
+    let found = matched(&mut db, &lines, &both).await;
+    assert_eq!(found.0, ReplayMatch::Matched(sid(6)));
+    let unset = Lines {
+        homeowner: Line::at_launch(LaunchChannel::Sms, None),
+        business: Line::at_launch(LaunchChannel::Sms, None),
+    };
+    for log in [&both[..], &[]] {
+        assert_eq!(matched(&mut db, &unset, log).await, person);
+    }
+    assert_eq!(stored(&pool, hers).await.0, "queued", "nothing was marked");
 }
 
 /// The stand-in server on a port it picked itself; killed on drop.
