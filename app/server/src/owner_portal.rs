@@ -404,7 +404,7 @@ async fn not_made(
     (page, kept): (Page, Option<&SettingsError>),
 ) -> Response {
     match error {
-        OwnerToolError::NeedsFreshFactor => stale_factor(&tools.pool, jar).await,
+        OwnerToolError::NeedsFreshFactor => stale_factor(&tools.pool, jar, tools.clock.now()).await,
         OwnerToolError::Refused => match kept {
             Some(kept) => settings_refused(tools, jar, kept).await,
             None => page_answer(tools, jar, (page, None), StatusCode::BAD_REQUEST).await,

@@ -223,7 +223,7 @@ async fn o01_recovery_sign_in_cannot_export(pool: PgPool) {
         .expect("auth")
         .with_vault(Some(std::sync::Arc::new(vault())));
     let new = start_owner_totp(&mut db, &owner, (&auth, "/owner/security"), now).await;
-    let page = new_authenticator_page("fake-csrf", &new.expect("a key")).expect("page");
+    let page = new_authenticator_page("fake-csrf", &new.expect("a key"), false).expect("page");
     let part = |start: &str, end: &str| {
         let rest = page.split_once(start).expect("start").1;
         rest.split_once(end).expect("end").0.replace(' ', "")

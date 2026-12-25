@@ -49,7 +49,10 @@ async fn l0436_an_unreadable_passkey_is_logged_by_its_id(pool: PgPool) {
     .await
     .expect("damaged passkey");
     let logs = log_capture::start_skipping("sqlx");
-    assert_eq!(passkey_registered(&mut db).await, Ok(false));
+    assert_eq!(
+        passkey_registered(&mut db, Timestamp::now()).await,
+        Ok(false)
+    );
     let all = logs.all();
     let said = "a stored owner passkey can't be read";
     assert_eq!(all.matches(said).count(), 1, "{all}");

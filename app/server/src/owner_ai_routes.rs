@@ -179,7 +179,7 @@ async fn change(ai: &Ai, jar: &CookieJar, site: &OwnerSite, change: AiChange) ->
         Ok(shown) => answer(&mut db, jar, &shown).await,
         Err(OwnerToolError::NeedsFreshFactor) => {
             drop(db);
-            stale_factor(&ai.pool, jar).await
+            stale_factor(&ai.pool, jar, now).await
         }
         Err(_) => failed("owner ai change"),
     }

@@ -45,6 +45,7 @@ const STEP_UP: &str = "/owner/step-up";
 const PASSKEY: &str = "/owner/sign-in/passkey";
 const STEP_UP_PASSKEY: &str = "/owner/step-up/passkey";
 const ADD_OPTIONS: &str = "/owner/security/passkey/options";
+const ADD_APP: &str = "/owner/security/authenticator";
 const ADD_PASSKEY: &str = "/owner/security/passkey";
 const CRED_ID: [u8; 16] = [0x51; 16];
 /// P-256's generator, the public key of the private scalar 1.
@@ -57,6 +58,7 @@ struct World {
     app: Router,
     pool: PgPool,
     secret: Vec<u8>,
+    codes: Vec<secrecy::SecretString>,
     logs: Logs,
     _guard: tracing::subscriber::DefaultGuard,
 }
@@ -132,7 +134,8 @@ async fn world(pool: &PgPool) -> World {
     let mut db = pool.acquire().await.expect("db");
     let enrolment =
         bootstrap_owner(&mut db, (Some(TOKEN), &vault()), PASSWORD, Timestamp::now()).await;
-    let base32 = enrolment.expect("bootstrap").totp_secret;
+    let enrolment = enrolment.expect("bootstrap");
+    let base32 = enrolment.totp_secret;
     let secret = Secret::try_from_base32(base32.expose_secret()).expect("base32");
     let parts = RouterParts::from((None, None, None, None)).with_vault(Some(vault()));
     let logs = Logs::default();
@@ -140,6 +143,7 @@ async fn world(pool: &PgPool) -> World {
         app: build_router(pool.clone(), Router::new(), parts),
         pool: pool.clone(),
         secret: secret.as_bytes().to_vec(),
+        codes: enrolment.recovery_codes,
         _guard: tracing::subscriber::set_default(logs.clone()),
         logs,
     }
@@ -598,14 +602,7 @@ async fn td_sec_22_a_passkey_steps_the_owner_up(pool: PgPool) {
     let jar = owner_at(&w, ago(7)).await;
     let asked = send(&w, ("POST", ADD_OPTIONS), &jar, "", v4(40)).await;
     assert_eq!(asked.status, 401, "stale before");
-    let start = send(
-        &w,
-        ("POST", "/owner/security/authenticator"),
-        &jar,
-        "",
-        v4(40),
-    )
-    .await;
+    let start = send(&w, ("POST", ADD_APP), &jar, "", v4(40)).await;
     assert_eq!(start.status, 401);
     assert!(
         start.text.contains(button),
@@ -629,4 +626,47 @@ async fn td_sec_22_a_passkey_steps_the_owner_up(pool: PgPool) {
     }
     let fresh = send(&w, ("POST", ADD_OPTIONS), &jar, "", v4(40)).await;
     assert_eq!(fresh.status, 200, "fresh after: {}", fresh.text);
+}
+
+/// TD-SEC-06 (SEC-007, D-7680): after a paper-code sign-in a passkey needs a second paper code, and
+/// then waits: the list says so and it does not count yet.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_sec_06_a_paper_code_adds_a_passkey_that_waits(pool: PgPool) {
+    clear_of_the_hour().await;
+    let w = world(&pool).await;
+    let owner = owner_at(&w, Timestamp::now() - SignedDuration::from_mins(2)).await;
+    let page = send(&w, ("POST", ADD_APP), &owner, "", v4(50)).await.text;
+    let part = |start: &str, end: &str| {
+        let rest = page.split_once(start).expect("start").1;
+        rest.split_once(end).expect("end").0.replace(' ', "")
+    };
+    let key = Secret::try_from_base32(part("<p id=\"new-key\">", "</p>")).expect("base32");
+    let id = part("name=\"challenge\" value=\"", "\"");
+    let code = totp_code(key.as_bytes(), Timestamp::now());
+    let fields = format!("&challenge={id}&code={code}");
+    let second = send(
+        &w,
+        ("POST", &format!("{ADD_APP}/confirm")),
+        &owner,
+        &fields,
+        v4(50),
+    )
+    .await;
+    assert_eq!(second.status, 200, "{}", second.text);
+    let jar = visitor(&w).await;
+    let signed = sign_in(&w, &jar, (PASSWORD, w.codes[0].expose_secret()), v4(50)).await;
+    assert_eq!(signed.status, 303, "{}", signed.text);
+    let jar = signed.set;
+    for (code, status) in [("fake-code", 400), (w.codes[1].expose_secret(), 200)] {
+        let issued = send(&w, ("POST", ADD_OPTIONS), &jar, "", v4(50)).await;
+        assert_eq!(issued.status, 200, "{}", issued.text);
+        let issued: serde_json::Value = serde_json::from_str(&issued.text).expect("json");
+        let answer = attestation(issued["options"].as_str().expect("options"));
+        let id = issued["challenge"].as_str().expect("id");
+        let answer = form_escape(&answer);
+        let fields = format!("&challenge={id}&passkey={answer}&recovery_code={code}");
+        let reply = send(&w, ("POST", ADD_PASSKEY), &jar, &fields, v4(50)).await;
+        assert_eq!(reply.status, status, "{}", reply.text);
+        assert_eq!(reply.text.contains("Does not work until"), status == 200);
+    }
 }

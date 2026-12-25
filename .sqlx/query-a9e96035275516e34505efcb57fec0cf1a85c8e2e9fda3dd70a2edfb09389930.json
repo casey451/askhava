@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO portals.owner_factor (owner_id, kind, passkey, created_at) VALUES ($1, 'passkey', $2, $3) RETURNING id",
+  "query": "INSERT INTO portals.owner_factor (owner_id, kind, passkey, created_at, usable_from) VALUES ($1, 'passkey', $2, $3, $4) RETURNING id",
   "describe": {
     "columns": [
       {
@@ -19,6 +19,7 @@
       "Left": [
         "Uuid",
         "Jsonb",
+        "Timestamptz",
         "Timestamptz"
       ]
     },
@@ -26,5 +27,5 @@
       false
     ]
   },
-  "hash": "e25acb6594f97ce99d3912c636468729a93d5a57e93bc8759fe9837669866dce"
+  "hash": "a9e96035275516e34505efcb57fec0cf1a85c8e2e9fda3dd70a2edfb09389930"
 }

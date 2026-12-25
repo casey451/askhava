@@ -277,7 +277,7 @@ async fn sign_in_answer(owner: &Owner, jar: CookieJar, status: StatusCode) -> Re
     let Ok(mut db) = owner.pool.acquire().await else {
         return failed("database");
     };
-    let Ok(passkey) = passkey_registered(&mut db).await else {
+    let Ok(passkey) = passkey_registered(&mut db, owner.clock.now()).await else {
         return failed("passkey read");
     };
     owner.passkey.store(passkey, Ordering::Relaxed);
@@ -434,6 +434,7 @@ async fn step_up_answer(
     pool: &PgPool,
     jar: &CookieJar,
     (screen, status): (StepUpScreen, StatusCode),
+    now: Timestamp,
 ) -> Response {
     let Some(csrf) = csrf_token(jar) else {
         return failed("csrf token");
@@ -441,7 +442,7 @@ async fn step_up_answer(
     let Ok(mut db) = pool.acquire().await else {
         return failed("database");
     };
-    let Ok(passkey) = passkey_registered(&mut db).await else {
+    let Ok(passkey) = passkey_registered(&mut db, now).await else {
         return failed("passkey read");
     };
     match owner_step_up_page(&csrf, (screen, passkey)) {
@@ -453,8 +454,9 @@ async fn step_up_answer(
 /// SEC-043: what an owner page answers to a change with no second factor from the last 5 minutes:
 /// the step-up form as a 401. It takes its own connection, so the caller gives its own back first
 /// (Hermes L-0155).
-pub(crate) async fn stale_factor(pool: &PgPool, jar: &CookieJar) -> Response {
-    step_up_answer(pool, jar, (StepUpScreen::Ask, StatusCode::UNAUTHORIZED)).await
+pub(crate) async fn stale_factor(pool: &PgPool, jar: &CookieJar, now: Timestamp) -> Response {
+    let shown = (StepUpScreen::Ask, StatusCode::UNAUTHORIZED);
+    step_up_answer(pool, jar, shown, now).await
 }
 
 /// `GET` [`OWNER_STEP_UP_ROUTE`]: the step-up form, for the owner only (SEC-043).
@@ -467,7 +469,7 @@ async fn step_up_page(
     if let Err(refused) = require_owner(&owner.pool, &jar, &site, now).await {
         return *refused;
     }
-    step_up_answer(&owner.pool, &jar, (StepUpScreen::Ask, StatusCode::OK)).await
+    step_up_answer(&owner.pool, &jar, (StepUpScreen::Ask, StatusCode::OK), now).await
 }
 
 /// `POST` [`OWNER_STEP_UP_ROUTE`] (SEC-020, SEC-043, SEC-048): `admit_owner_step_up` first (5
@@ -487,17 +489,13 @@ async fn step_up(
         Ok(principal) => principal,
         Err(refused) => return *refused,
     };
-    let tries = (principal.session(), site.client);
-    let admitted = passed(admit_owner_step_up(&owner.pool, tries, now).await);
+    let limited = step_up_limited(&owner.pool, (&jar, &principal, &site), now).await;
+    if let Some(ended) = limited {
+        return ended;
+    }
     let Ok(mut db) = owner.pool.acquire().await else {
         return failed("database");
     };
-    if !admitted {
-        return match owner_sign_out(&mut db, jar).await {
-            Ok(jar) => (jar, owner_signed_out()).into_response(),
-            Err(_) => failed("owner step-up limit"),
-        };
-    }
     let factor = step_up_factor(&form);
     let refused = match factor {
         SecondFactor::Passkey { .. } => StepUpScreen::PasskeyFailed,
@@ -511,7 +509,28 @@ async fn step_up(
         Err(OwnerAuthError::Refused) => (refused, StatusCode::BAD_REQUEST),
         Err(_) => return failed("owner step-up"),
     };
-    step_up_answer(&owner.pool, &jar, shown).await
+    step_up_answer(&owner.pool, &jar, shown, now).await
+}
+
+/// Counts one step-up try of `principal` from `site` (SEC-020, D-4294); past the limit the session
+/// ends on the server and the answer is [`owner_signed_out`] with the cookie cleared. It takes its
+/// own connection, so the caller holds none (D-6248).
+pub(crate) async fn step_up_limited(
+    pool: &PgPool,
+    (jar, principal, site): (&CookieJar, &OwnerPrincipal, &OwnerSite),
+    now: Timestamp,
+) -> Option<Response> {
+    let tries = (principal.session(), site.client);
+    if passed(admit_owner_step_up(pool, tries, now).await) {
+        return None;
+    }
+    let Ok(mut db) = pool.acquire().await else {
+        return Some(failed("database"));
+    };
+    Some(match owner_sign_out(&mut db, jar.clone()).await {
+        Ok(jar) => (jar, owner_signed_out()).into_response(),
+        Err(_) => failed("owner step-up limit"),
+    })
 }
 
 /// The factor the step-up form carries: a passkey answer when it has one, else a TOTP code; never

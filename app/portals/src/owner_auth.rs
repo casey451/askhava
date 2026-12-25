@@ -35,6 +35,7 @@ use webauthn_rs::prelude::{
 
 use crate::models as m;
 use crate::owner_factors::FactorChange;
+use crate::owner_recovery::{RECOVERY_WINDOW, may_start_adding};
 use crate::owner_totp::{new_totp, totp_ok};
 use crate::security::{SecurityEvent, SecurityEventKind, record_security_event};
 use crate::session::{Realm, SESSION_COOKIE, start_session};
@@ -176,9 +177,19 @@ pub struct OwnerPrincipal {
     owner: Uuid,
     session: Uuid,
     factor_at: Timestamp,
+    /// When a recovery code started the session; `None` for any other sign-in (D-7680).
+    recovered_at: Option<Timestamp>,
 }
 
 impl OwnerPrincipal {
+    /// Whether a recovery code started this session at most [`RECOVERY_WINDOW`] ago and no fresh
+    /// factor came since, so it may add one method with a second code (D-7680).
+    #[must_use]
+    pub fn recovery_open(&self, now: Timestamp) -> bool {
+        let open = |at: Timestamp| at <= now && now.duration_since(at) <= RECOVERY_WINDOW;
+        self.recovered_at.is_some_and(open) && !factor_fresh(self.factor_at, now)
+    }
+
     /// The owner record's ID (the audit actor).
     #[must_use]
     pub fn owner(&self) -> Uuid {
@@ -331,6 +342,11 @@ fn normal_code(code: &str) -> String {
         .to_lowercase()
 }
 
+/// The stored form of recovery code `code`: the SHA256 of [`normal_code`].
+pub(crate) fn recovery_digest(code: &str) -> Vec<u8> {
+    sha256(&normal_code(code)).to_vec()
+}
+
 pub(crate) async fn record(
     conn: &mut PgConnection,
     entry: AuditEntry,
@@ -418,7 +434,7 @@ async fn passkey_ok(
     let Ok(result) = auth.finish_passkey_authentication(&answer, &state) else {
         return Ok(false);
     };
-    store_use(conn, owner, &result).await
+    store_use(conn, owner, &result, now).await
 }
 
 /// SEC-005, D-098 (L-0405): stores what `result` says of the passkey that signed: `false` when the
@@ -429,9 +445,10 @@ pub(crate) async fn store_use(
     conn: &mut PgConnection,
     owner: Uuid,
     result: &AuthenticationResult,
+    now: Timestamp,
 ) -> Result<bool, OwnerAuthError> {
     let mut tx = db(conn.begin().await)?;
-    for (factor, json) in db(m::passkeys_locked(&mut tx, owner).await)? {
+    for (factor, json) in db(m::passkeys_locked(&mut tx, owner, now).await)? {
         let Some(mut key) = readable(factor, json) else {
             continue;
         };
@@ -461,11 +478,10 @@ async fn factor_ok(
             credential,
         } => passkey_ok(conn, owner, (auth, challenge, credential), now).await,
         SecondFactor::RecoveryCode(code) => {
-            if db(m::factor_count(conn, owner).await)? < MIN_OWNER_FACTORS {
+            if db(m::factor_count(conn, owner, now).await)? < MIN_OWNER_FACTORS {
                 return Ok(false);
             }
-            let digest = sha256(&normal_code(code));
-            db(m::use_recovery_code(conn, owner, &digest, now).await)
+            db(m::use_recovery_code(conn, owner, &recovery_digest(code), now).await)
         }
     }
 }
@@ -512,22 +528,21 @@ pub async fn owner_sign_in(
         let why = (SecurityEventKind::AuthFailed, OWNER_SIGNIN_ROUTE, None);
         return Err(refuse(conn, why, OwnerAuthError::Refused, now).await?);
     };
-    // A recovery code is not a fresh factor (SEC-043, D-1917): its session starts stale.
-    let factor_at = match factor {
-        SecondFactor::RecoveryCode(_) => Timestamp::UNIX_EPOCH,
-        _ => now,
-    };
-    start_owner_session(conn, jar, owner, (now, factor_at)).await
+    let recovery = matches!(factor, SecondFactor::RecoveryCode(_));
+    start_owner_session(conn, jar, owner, (now, recovery)).await
 }
 
-/// Starts `owner`'s 12-hour session at `now` with its step-up clock at `factor_at` and a
-/// `portals.owner_signed_in` audit row, in one transaction (SEC-005, SEC-043).
+/// Starts `owner`'s 12-hour session at `now` with its step-up clock at `now` and a
+/// `portals.owner_signed_in` audit row, in one transaction (SEC-005, SEC-043). A recovery code is
+/// not a fresh factor (D-1917), so with `recovery` the clock starts stale, the session is marked,
+/// and a second row, `portals.owner_signed_in_by_recovery`, says so (D-7680).
 async fn start_owner_session(
     conn: &mut PgConnection,
     jar: CookieJar,
     owner: Uuid,
-    (now, factor_at): (Timestamp, Timestamp),
+    (now, recovery): (Timestamp, bool),
 ) -> Result<CookieJar, OwnerAuthError> {
+    let factor_at = [now, Timestamp::UNIX_EPOCH][usize::from(recovery)];
     let mut tx = db(conn.begin().await)?;
     let started = start_session(&mut tx, jar, (Realm::Owner, owner), OWNER_SESSION_LIFE, now);
     let jar = started.await.map_err(|e| match e {
@@ -536,7 +551,8 @@ async fn start_owner_session(
     })?;
     let token = jar.get(SESSION_COOKIE).map(|c| c.value().to_owned());
     let token = token.ok_or(OwnerAuthError::Database)?;
-    let session = db(m::insert_owner_session(&mut tx, &sha256(&token), (now, factor_at)).await)?;
+    let session =
+        db(m::insert_owner_session(&mut tx, &sha256(&token), (now, factor_at, recovery)).await)?;
     let ends = (now, owner_session_end(now, now));
     db(m::touch_owner_session(&mut tx, session, ends).await)?;
     let entry = owner_entry(
@@ -545,6 +561,14 @@ async fn start_owner_session(
         ("portals.session", session),
     );
     record(&mut tx, entry).await?;
+    if recovery {
+        let action = "portals.owner_signed_in_by_recovery";
+        record(
+            &mut tx,
+            owner_entry(owner, action, ("portals.session", session)),
+        )
+        .await?;
+    }
     db(tx.commit().await)?;
     Ok(jar)
 }
@@ -586,7 +610,7 @@ pub async fn owner_passkey_sign_in(
         let why = (SecurityEventKind::AuthFailed, OWNER_SIGNIN_ROUTE, None);
         return Err(refuse(&mut conn, why, OwnerAuthError::Refused, now).await?);
     };
-    start_owner_session(&mut conn, jar, owner, (now, now)).await
+    start_owner_session(&mut conn, jar, owner, (now, false)).await
 }
 
 /// The signed-in owner, or `None` for no cookie, a non-owner or expired session, or one idle for
@@ -618,6 +642,7 @@ pub async fn owner_principal(
         owner: row.owner,
         session: row.session,
         factor_at: row.factor_at,
+        recovered_at: row.recovery.then_some(row.created_at),
     }))
 }
 
@@ -784,24 +809,30 @@ fn readable(factor: Uuid, json: serde_json::Value) -> Option<Passkey> {
     key
 }
 
-async fn owner_passkeys(conn: &mut PgConnection) -> Result<Vec<Passkey>, OwnerAuthError> {
+async fn owner_passkeys(
+    conn: &mut PgConnection,
+    now: Timestamp,
+) -> Result<Vec<Passkey>, OwnerAuthError> {
     let Some((owner, _)) = db(m::owner_password(conn).await)? else {
         return Ok(Vec::new());
     };
-    Ok(db(m::passkeys(conn, owner).await)?
+    Ok(db(m::passkeys(conn, owner, now).await)?
         .into_iter()
         .filter_map(|(factor, json)| readable(factor, json))
         .collect())
 }
 
-/// Whether the owner has a passkey, so the sign-in page shows "Use a passkey" (D-098). It only
+/// Whether the owner has a passkey that works at `now`, so the sign-in page shows "Use a passkey" (D-098). It only
 /// reads: the page's `GET` stores nothing (D-1919).
 ///
 /// # Errors
 ///
 /// [`OwnerAuthError::Database`].
-pub async fn passkey_registered(conn: &mut PgConnection) -> Result<bool, OwnerAuthError> {
-    Ok(!owner_passkeys(conn).await?.is_empty())
+pub async fn passkey_registered(
+    conn: &mut PgConnection,
+    now: Timestamp,
+) -> Result<bool, OwnerAuthError> {
+    Ok(!owner_passkeys(conn, now).await?.is_empty())
 }
 
 /// The passkey sign-in options for `passkey.ts` and their challenge row, or `None` when no
@@ -820,7 +851,7 @@ pub async fn passkey_sign_in_options(
 ) -> Result<Option<(Uuid, String)>, OwnerAuthError> {
     let webauthn = auth.passkey()?;
     db(m::sweep_challenges(conn, now).await)?;
-    let keys = owner_passkeys(conn).await?;
+    let keys = owner_passkeys(conn, now).await?;
     if keys.is_empty() {
         return Ok(None);
     }
@@ -834,7 +865,8 @@ pub async fn passkey_sign_in_options(
     Ok(Some((id, options)))
 }
 
-/// Starts registering a passkey (D-098): needs a fresh second factor; returns the challenge row
+/// Starts registering a passkey (D-098): needs a fresh second factor, or a recovery session in its
+/// window (`may_start_adding`, D-7680); returns the challenge row
 /// and the creation options for `passkey.ts`, excluding the passkeys already registered. The
 /// passkey's display name is "<display name> owner" from the brand file (WORD-001, D-1932, T294).
 ///
@@ -847,8 +879,8 @@ pub async fn passkey_registration_options(
     (auth, route): (&OwnerAuth, &str),
     now: Timestamp,
 ) -> Result<(Uuid, String), OwnerAuthError> {
-    require_owner_step_up(conn, principal, (OwnerAction::Settings, route), now).await?;
-    let known: Vec<_> = db(m::passkeys(conn, principal.owner).await)?
+    may_start_adding(conn, principal, route, now).await?;
+    let known: Vec<_> = db(m::passkeys(conn, principal.owner, now).await)?
         .into_iter()
         .filter_map(|(factor, json)| readable(factor, json))
         .map(|key| key.cred_id().clone())
@@ -880,6 +912,19 @@ pub async fn finish_passkey_registration(
 ) -> Result<(), OwnerAuthError> {
     require_owner_step_up(conn, principal, (OwnerAction::Settings, route), now).await?;
     let state = db(m::take_challenge(conn, challenge, "register", now).await)?;
+    let json = passkey_made(auth, state, credential)?;
+    let mut tx = db(conn.begin().await)?;
+    let factor = db(m::insert_passkey(&mut tx, principal.owner, json, (now, None)).await)?;
+    crate::owner_factors::factor_changed(&mut tx, principal, (FactorChange::Added, factor)).await?;
+    db(tx.commit().await)
+}
+
+/// The passkey that `credential` makes from registration challenge `state`, as the JSON to store.
+pub(crate) fn passkey_made(
+    auth: &OwnerAuth,
+    state: Option<serde_json::Value>,
+    credential: &str,
+) -> Result<serde_json::Value, OwnerAuthError> {
     let state: Option<PasskeyRegistration> = state.and_then(|s| serde_json::from_value(s).ok());
     let answer: Option<RegisterPublicKeyCredential> = serde_json::from_str(credential).ok();
     let (Some(state), Some(answer)) = (state, answer) else {
@@ -887,11 +932,7 @@ pub async fn finish_passkey_registration(
     };
     let key = auth.passkey()?.finish_passkey_registration(&answer, &state);
     let key = key.map_err(|_| OwnerAuthError::Passkey)?;
-    let json = serde_json::to_value(&key).map_err(|_| OwnerAuthError::Passkey)?;
-    let mut tx = db(conn.begin().await)?;
-    let factor = db(m::insert_passkey(&mut tx, principal.owner, json, now).await)?;
-    crate::owner_factors::factor_changed(&mut tx, principal, (FactorChange::Added, factor)).await?;
-    db(tx.commit().await)
+    serde_json::to_value(&key).map_err(|_| OwnerAuthError::Passkey)
 }
 
 #[derive(Template)]

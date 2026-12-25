@@ -333,7 +333,7 @@ async fn td_sec_22_logout_and_sign_out_everywhere_end_sessions(pool: PgPool) {
 async fn second_totp(db: &mut PgConnection, owner: &OwnerPrincipal, now: Timestamp) {
     let auth = auth();
     let new = start_owner_totp(db, owner, (&auth, ROUTE), now).await;
-    let page = new_authenticator_page("fake-csrf", &new.expect("a key")).expect("page");
+    let page = new_authenticator_page("fake-csrf", &new.expect("a key"), false).expect("page");
     let part = |start: &str, end: &str| {
         let rest = page.split_once(start).expect("start").1;
         rest.split_once(end).expect("end").0.replace(' ', "")
@@ -477,7 +477,7 @@ async fn passkey_answers_must_be_real_and_fresh(pool: PgPool) {
     assert_eq!(left, 0, "a challenge is used once");
     let unused = passkey_registration_options(&mut db, &owner, (&auth(), ROUTE), at(42)).await;
     assert!(unused.is_ok());
-    assert!(!passkey_registered(&mut db).await.expect("read"));
+    assert!(!passkey_registered(&mut db, at(42)).await.expect("read"));
     let options = passkey_sign_in_options(&mut db, &auth(), at(42 + 300)).await;
     assert_eq!(options, Ok(None), "no passkey, no options");
     let left: i64 = sqlx::query_scalar("SELECT count(*) FROM portals.owner_challenge")

@@ -116,11 +116,20 @@ fn wrong_code(secret: &[u8]) -> String {
 
 /// Signs the owner in `mins` minutes ago with `factor`, whose freshness runs from then.
 async fn try_sign_in(w: &World, factor: SecondFactor<'_>, mins: i64) -> Option<Jar> {
+    try_sign_in_at(
+        w,
+        factor,
+        Timestamp::now() - SignedDuration::from_mins(mins),
+    )
+    .await
+}
+
+/// Signs the owner in at `at` with `factor`.
+async fn try_sign_in_at(w: &World, factor: SecondFactor<'_>, at: Timestamp) -> Option<Jar> {
     let mut db = w.pool.acquire().await.expect("db");
     let auth = OwnerAuth::new("laftly.test", "https://laftly.test")
         .expect("party")
         .with_vault(Some(Arc::new(vault())));
-    let at = Timestamp::now() - SignedDuration::from_mins(mins);
     let jar = owner_sign_in(&mut db, CookieJar::new(), (PASSWORD, factor), &auth, at).await;
     let pairs = |jar: CookieJar| {
         jar.iter()
@@ -440,4 +449,131 @@ async fn without_vault_keys_only_a_passkey_can_be_added(pool: PgPool) {
     let (status, options) = post(&w, POSTS[0], &jar, "").await;
     assert_eq!(status, 200, "{options}");
     assert!(options.contains("\"challenge\""), "{options}");
+}
+
+/// Signs the owner in now with paper code `n`.
+async fn by_paper(w: &World, n: usize) -> Jar {
+    let paper = SecondFactor::RecoveryCode(w.codes[n].expose_secret());
+    try_sign_in(w, paper, 0).await.expect("paper code")
+}
+
+/// Shows a key and confirms it with its first code and paper code `n`; the answer and the key.
+async fn recover(w: &World, jar: &Jar, n: usize) -> ((u16, String), Vec<u8>) {
+    let (challenge, secret) = started(w, jar).await;
+    let first = totp_code(&secret, Timestamp::now());
+    let paper = w.codes[n].expose_secret();
+    let fields = format!("&challenge={challenge}&code={first}&recovery_code={paper}");
+    (post(w, CONFIRM, jar, &fields).await, secret)
+}
+
+/// The world with two working methods, as SEC-007 needs for paper codes.
+async fn two_methods(pool: &PgPool) -> (World, Jar) {
+    let w = world(pool, true).await;
+    let jar = owner_ago(&w, 2).await;
+    added(&w, &jar).await;
+    (w, jar)
+}
+
+const USED: &str = "SELECT count(*) FROM portals.owner_recovery_code WHERE used_at IS NOT NULL";
+
+/// SEC-007, SEC-043, D-7680: a second paper code adds a method that works for nothing until 24
+/// hours pass, while the session's factor stays stale and the other sessions end.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn two_paper_codes_add_a_method_that_waits_a_day(pool: PgPool) {
+    let (w, before) = two_methods(&pool).await;
+    let jar = by_paper(&w, 0).await;
+    assert_eq!(
+        trail(&w, "portals.owner_signed_in_by_recovery").await,
+        (1, 0)
+    );
+    assert!(get(&w, PAGE, &jar).await.1.contains("id=\"recovery\""));
+    let ((status, page), secret) = recover(&w, &jar, 1).await;
+    assert_eq!(status, 200, "{page}");
+    assert!(page.contains("It does not work yet"), "{page}");
+    assert!(page.contains("Does not work until"), "{page}");
+    assert_eq!(number(&w, USED).await, 2, "both codes are spent");
+    let action = "portals.owner_factor_added_by_recovery";
+    assert_eq!(trail(&w, action).await, (1, 1));
+    assert_eq!(get(&w, PAGE, &before).await.0, 401, "other sessions ended");
+    let home = get(&w, "/owner/home", &jar).await.1;
+    assert!(home.contains("id=\"method-waiting\""), "{home}");
+    let last = ids(&w).await.pop().expect("the new method");
+    let remove = post(&w, REMOVE, &jar, &format!("&factor={last}")).await;
+    assert_eq!(remove.0, 401, "the session's factor stays stale");
+    let ahead = |secs| Timestamp::now() + SignedDuration::from_secs(secs);
+    let day = 24 * 60 * 60;
+    for (secs, works) in [(day - 60, false), (day + 60, true)] {
+        let at = ahead(secs);
+        let code = totp_code(&secret, at);
+        let factor = SecondFactor::Totp(&code);
+        let signed = try_sign_in_at(&w, factor, at).await.is_some();
+        assert_eq!(signed, works, "{secs} seconds on");
+    }
+}
+
+/// SEC-007, D-7680: a used or wrong second code, a stale session no paper code started and a
+/// session past its 30 minutes add nothing and spend nothing.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_bad_second_code_or_a_late_session_adds_nothing(pool: PgPool) {
+    let (w, _) = two_methods(&pool).await;
+    let jar = by_paper(&w, 0).await;
+    let ((status, page), _) = recover(&w, &jar, 0).await;
+    assert_eq!(status, 400, "the sign-in's own code is used up");
+    assert!(page.contains("Nothing was added."), "{page}");
+    let (challenge, secret) = started(&w, &jar).await;
+    let wrong = wrong_code(&secret);
+    let paper = w.codes[1].expose_secret();
+    let fields = format!("&challenge={challenge}&code={wrong}&recovery_code={paper}");
+    assert_eq!(post(&w, CONFIRM, &jar, &fields).await.0, 400);
+    assert_eq!(
+        number(&w, USED).await,
+        1,
+        "a wrong device code spends no paper"
+    );
+    let (challenge, secret) = started(&w, &jar).await;
+    sqlx::query("UPDATE portals.session SET created_at = created_at - interval '31 minutes'")
+        .execute(&pool)
+        .await
+        .expect("later");
+    let first = totp_code(&secret, Timestamp::now());
+    let fields = format!("&challenge={challenge}&code={first}&recovery_code={paper}");
+    assert_eq!(post(&w, CONFIRM, &jar, &fields).await.0, 401, "too late");
+    assert_eq!(post(&w, START, &jar, "").await.0, 401);
+    assert_eq!(factors(&w).await, 2);
+    assert_eq!(number(&w, USED).await, 1);
+}
+
+/// SEC-020, D-7680: a sixth try at a second code ends the session.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn second_codes_cannot_be_guessed(pool: PgPool) {
+    let (w, _) = two_methods(&pool).await;
+    let jar = by_paper(&w, 0).await;
+    let fields = "&challenge=x&code=123456&recovery_code=fake";
+    for _ in 0..5 {
+        assert_eq!(post(&w, CONFIRM, &jar, fields).await.0, 400);
+    }
+    assert_eq!(post(&w, CONFIRM, &jar, fields).await.0, 401);
+    assert_eq!(get(&w, PAGE, &jar).await.0, 401, "the session ended");
+}
+
+/// D-7680: a second recovery add replaces the waiting method; a waiting one is no second method
+/// and can always be removed by a session with a fresh factor.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn one_method_waits_and_a_fresh_factor_removes_it(pool: PgPool) {
+    let (w, _) = two_methods(&pool).await;
+    let jar = by_paper(&w, 0).await;
+    let ((status, _), _) = recover(&w, &jar, 1).await;
+    assert_eq!(status, 200);
+    let old = ids(&w).await.pop().expect("waiting");
+    let ((status, _), _) = recover(&w, &jar, 2).await;
+    assert_eq!(status, 200);
+    let now = ids(&w).await;
+    assert_eq!(now.len(), 3, "one waits");
+    assert!(!now.contains(&old), "the first one is gone");
+    let fresh = owner_ago(&w, 0).await;
+    let working = post(&w, REMOVE, &fresh, &format!("&factor={}", now[0])).await;
+    assert_eq!(working.0, 400, "a waiting method is not a second one");
+    let gone = post(&w, REMOVE, &fresh, &format!("&factor={}", now[2])).await;
+    assert_eq!(gone.0, 200, "{}", gone.1);
+    assert_eq!(factors(&w).await, 2);
 }

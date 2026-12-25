@@ -24,7 +24,7 @@ pub(crate) async fn new_totp(
     now: Timestamp,
 ) -> Result<(Uuid, [u8; 20]), OwnerAuthError> {
     let (made, secret) = make_totp(conn, vault, owner).await?;
-    db(insert_totp(conn, (made.factor, owner), &made.sealed, now).await)?;
+    db(insert_totp(conn, (made.factor, owner), &made.sealed, (now, None)).await)?;
     Ok((made.factor, secret))
 }
 
@@ -51,12 +51,13 @@ pub(crate) async fn make_totp(
 }
 
 /// Registers `made` for `owner` when `code` is its code at `now`, that code used up; `false`,
-/// with nothing registered, for any other code (L-0437).
+/// with nothing registered, for any other code (L-0437). It works from `usable_from`, or at once
+/// for `None` (D-7680).
 pub(crate) async fn register_totp(
     conn: &mut PgConnection,
     owner: Uuid,
     (vault, made, code): (&Vault, &MadeTotp, &str),
-    now: Timestamp,
+    (now, usable_from): (Timestamp, Option<Timestamp>),
 ) -> Result<bool, OwnerAuthError> {
     let secret = vault
         .open_owner_totp((made.factor, owner), &made.sealed)
@@ -66,7 +67,7 @@ pub(crate) async fn register_totp(
     let Some(step) = step.and_then(|s| i64::try_from(s).ok()) else {
         return Ok(false);
     };
-    db(insert_totp(conn, (made.factor, owner), &made.sealed, now).await)?;
+    db(insert_totp(conn, (made.factor, owner), &made.sealed, (now, usable_from)).await)?;
     db(use_totp_step(conn, made.factor, step).await)
 }
 
@@ -81,7 +82,7 @@ pub(crate) async fn totp_ok(
 ) -> Result<bool, OwnerAuthError> {
     let vault = vault.ok_or(OwnerAuthError::Vault)?;
     let secs = u64::try_from(now.as_second()).unwrap_or(0);
-    for (factor, sealed) in db(totp_factors(conn, owner).await)? {
+    for (factor, sealed) in db(totp_factors(conn, owner, now).await)? {
         let Ok(secret) = vault.open_owner_totp((factor, owner), &sealed) else {
             tracing::warn!(%factor, "a stored owner authenticator secret can't be opened");
             continue;
@@ -156,15 +157,17 @@ async fn insert_totp(
     conn: &mut PgConnection,
     (factor, owner): (Uuid, Uuid),
     sealed: &[u8],
-    now: Timestamp,
+    (now, usable_from): (Timestamp, Option<Timestamp>),
 ) -> Result<(), sqlx::Error> {
     sqlx::query!(
-        "INSERT INTO portals.owner_factor (id, owner_id, kind, totp_secret, created_at) \
-         VALUES ($1, $2, 'totp', $3, $4)",
+        "INSERT INTO portals.owner_factor \
+         (id, owner_id, kind, totp_secret, created_at, usable_from) \
+         VALUES ($1, $2, 'totp', $3, $4, $5)",
         factor,
         owner,
         sealed,
         now.to_sqlx(),
+        usable_from.map(|t| t.to_sqlx()) as _,
     )
     .execute(conn)
     .await
@@ -209,11 +212,14 @@ async fn reseal_totp(
 async fn totp_factors(
     conn: &mut PgConnection,
     owner: Uuid,
+    now: Timestamp,
 ) -> Result<Vec<(Uuid, Vec<u8>)>, sqlx::Error> {
     let rows = sqlx::query!(
         "SELECT id, totp_secret AS \"secret!\" FROM portals.owner_factor \
-         WHERE owner_id = $1 AND kind = 'totp' ORDER BY created_at, id",
-        owner
+         WHERE owner_id = $1 AND kind = 'totp' AND (usable_from IS NULL OR usable_from <= $2) \
+         ORDER BY created_at, id",
+        owner,
+        now.to_sqlx()
     )
     .fetch_all(conn)
     .await?;

@@ -72,6 +72,7 @@ mod owner_digest_page;
 mod owner_factors;
 mod owner_help;
 mod owner_portal;
+mod owner_recovery;
 mod owner_release;
 mod owner_step_up_page;
 mod owner_totp;
