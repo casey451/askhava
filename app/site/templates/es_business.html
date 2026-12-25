@@ -1,123 +1,105 @@
-{% extends "site_layout.html" %}
-{#- The Spanish business page, /es/business (T202; WEB-019, WEB-020, WEB-021, WEB-024, WEB-025,
-    WORD-002, WORD-013, WORD-017, BIZ-030, REC-009, D-180, D-3880, D-4044), the twin of business.html
-    with the same facts. All Spanish here is a draft marked for native-speaker review (WEB-019, D-180).
-    Trade names stay in English (lang="en"). The sign-up link adds lang=es, which T488 serves in
-    Spanish (WEB-019). The footer is the Spanish one. As on the English page, the fee table and each
-    sample job card sit on paper cards, the fees in tabular figures (T610, D-4246, D-4326). -#}
-{% block lang %}es{% endblock %}
-{% block title %}Para negocios{% endblock %}
-{% block content %}
-{%- let brand = laftly_core::api::brand().es().display_name() %}
-<h1>Reciba solicitudes de trabajo en Havasu. Pague solo cuando un propietario lo elija.</h1>
-<p>Los propietarios de Lake Havasu City nos dicen qué necesitan. Enviamos una tarjeta de trabajo a los negocios locales que hacen ese trabajo. Usted ve la tarjeta completa antes de cotizar.</p>
-<p>Usted cotiza una sola vez. Sin rondas de ofertas, sin posiciones pagadas.</p>
-<p>Cada tarjeta dice cuántos negocios la recibieron.</p>
-<p><a href="/b/signup?lang=es">Regístrese gratis</a></p>
-<p lang="en"><a href="/business">This page in English</a></p>
-
-<h2>Cómo recibe las solicitudes de trabajo</h2>
-{%- if texting_on %}
-<p>Elija cómo recibe las solicitudes de trabajo y los avisos de que lo eligieron: correo electrónico, mensaje de texto o ambos. {{ brand }} nunca le llama con una grabación.</p>
-{%- else %}
-<p>Las solicitudes de trabajo y los avisos de que lo eligieron llegan por correo electrónico. No enviamos mensajes de texto ni llamamos a los negocios.</p>
-{%- endif %}
-
-<h2>Cómo se le cobra</h2>
-<ul>
-<li>Registrarse es gratis. Pague solo cuando confirme que un propietario lo eligió: ${{ facts.fees.small }} / ${{ facts.fees.medium }} / ${{ facts.fees.large }} según el tamaño del trabajo. Reembolso si no logra comunicarse con el propietario.</li>
-<li>Cuando un propietario lo elige, debe confirmarlo dentro de 4 horas hábiles (de 8 a.m. a 8 p.m., todos los días), o dentro de 60 minutos para un trabajo de emergencia. Si revisa su correo solo una o dos veces al día, agregue una dirección de respaldo de alguien que lo revise más seguido.</li>
-<li>Es una tarifa de presentación por un propietario que lo eligió a usted.</li>
-<li>Usted paga una sola tarifa fija cuando confirma que un propietario lo eligió: ${{ facts.fees.small }}, ${{ facts.fees.medium }} o ${{ facts.fees.large }} según el tamaño del trabajo. No es un porcentaje del trabajo. Si llama dos veces dentro del horario del propietario y no logra comunicarse, la regla de reembolso le devuelve la tarifa sin que usted lo pida.</li>
-<li>Es una tarifa de presentación fija, nunca un porcentaje del trabajo, y no depende de que el trabajo se haga o se pague.</li>
-<li>{{ brand }} no es contratista. Hace llegar esta solicitud y la elección del propietario. Si el propietario lo elige a usted, lo contrata directamente; {{ brand }} no dirige, programa, supervisa ni paga el trabajo.</li>
-<li>El propietario ve todas las cotizaciones y elige un negocio: usted. No se comparte con nadie más.</li>
-<li>Una tarifa nueva nunca se aplica hasta que usted la acepte.</li>
-<li>Si el mismo propietario lo vuelve a elegir dentro de 180 días después de que se cierra el trabajo, no paga.</li>
-<li>Las tarifas siguen la lista publicada, y un cambio necesita su aprobación primero.</li>
-<li>Los estados de cuenta se descargan en formato CSV.</li>
-<li>Si en su oficio muchos propietarios lo eligen y luego no lo contratan, el dueño de {{ brand }} lo revisa y puede agregar un crédito.</li>
-</ul>
-
-<h2>Tarifas según el tamaño del trabajo</h2>
-<div class="card fee-table" role="region" tabindex="0" aria-label="Tarifas según el tamaño del trabajo">
-<table>
-<caption>La tarifa de presentación para cada tamaño de trabajo</caption>
-<thead><tr><th scope="col">Su cotización</th><th scope="col">Tarifa de presentación</th></tr></thead>
-<tbody>
-<tr><td>Menos de $500</td><td>${{ facts.fees.small }}</td></tr>
-<tr><td>De $500 a $1,500. Ejemplo: un servicio de piscina de $150 al mes cuenta como $600.</td><td>${{ facts.fees.medium }}</td></tr>
-<tr><td>Más de $1,500</td><td>${{ facts.fees.large }}</td></tr>
-</tbody>
-</table>
-</div>
-<p>Los servicios continuos cuentan como cuatro meses del precio mensual. Su tarifa tiene un tope de ${{ facts.fees.medium }}.</p>
-<p>Oferta de lanzamiento: no paga la tarifa de presentación por su primer trabajo ganado, de cualquier tamaño, si se registra en los primeros 90 días o dentro de los 90 días después de que abra su oficio.</p>
-
-<h2>Tarjetas de trabajo de muestra</h2>
-<p>Estas tarjetas son inventadas para mostrarle lo que recibe. Hay una para cada oficio abierto.</p>
-{%- for card in facts.cards %}
-<section class="sample-card card" aria-labelledby="muestra-{{ card.code }}">
-<h3 id="muestra-{{ card.code }}" lang="en">{{ card.name }}</h3>
-<ul>
-<li>Trabajo: una solicitud de muestra, inventada para esta página</li>
-<li>Zona: Lake Havasu City</li>
-<li>Cuándo: en la próxima semana</li>
-<li>Enviada a 3 negocios</li>
-</ul>
-{%- if card.guide && facts.guide.shown() %}
-<p>¿Trabaja dentro de los límites de Lake Havasu City? Revise si necesita una licencia comercial de la ciudad.</p>
-{%- if let Some(cost) = facts.guide.cost %}
-<p>Costo: {{ cost }}</p>
-{%- endif %}
-{%- if let Some(time) = facts.guide.time %}
-<p>Tiempo para obtenerla: {{ time }}</p>
-{%- endif %}
-{%- if let Some(url) = facts.guide.url %}
-<p><a href="{{ url }}">La página de licencias comerciales de la ciudad</a></p>
-{%- endif %}
-{%- endif %}
-</section>
-{%- endfor %}
-{%- if !facts.later.is_empty() %}
-
-<h2>Oficios que abren más adelante</h2>
-<ul>
-{%- for trade in facts.later %}
-<li><span lang="en">{{ trade.name }}</span>: Abre cuando haya suficientes solicitudes; {{ trade.waiting }} negocios esperando.</li>
-{%- endfor %}
-</ul>
-{%- endif %}
-
-<h2>Quién opera {{ brand }}</h2>
-<p>{{ brand }} lo opera {{ laftly_core::api::brand().es().legal_name() }}, un negocio de Lake Havasu City. Su dueño vive en Havasu.</p>
-{%- if let Some(address) = facts.who.mailing_address %}
-<p>Dirección postal: {{ address }}</p>
-{%- endif %}
-{%- if let Some(url) = facts.who.record_url %}
-<p><a href="{{ url }}">{{ laftly_core::api::brand().es().legal_name() }} en el sitio de la Arizona Corporation Commission</a></p>
-{%- endif %}
-{%- if let Some(number) = facts.who.city_license %}
-<p>Licencia comercial de Lake Havasu City: {{ number }}</p>
-{%- endif %}
-<p>Correo de ayuda: <a href="mailto:help@{{ laftly_core::api::brand().domain() }}">help@{{ laftly_core::api::brand().domain() }}</a></p>
-<p>El dueño tiene un trabajo de tiempo completo. Las solicitudes de registro normalmente se revisan en 4 días, las preguntas de ayuda y de cobros normalmente en 2 días, y esta página indica cuando el dueño no está.</p>
-
-<h2>¿{{ brand }} es parte de un negocio de aquí con {{ facts.old_name }} en su nombre?</h2>
-<p>{{ brand }} no tiene ninguna relación con negocios que lleven "{{ facts.old_name }}" en su nombre.</p>
-
-<h2>Más para negocios</h2>
-<p lang="en"><a href="/business/help">Help for businesses, in English</a></p>
-<p><a href="/b/signup?lang=es">Regístrese gratis</a></p>
+{% extends "es_front_layout.html" %}
+{#- For businesses (WEB-018, WEB-019, WEB-024, BIZ-030): the job card, the fees by job size and the deadlines. In Spanish; a draft for a native reader (WEB-002, WORD-013). -#}
+{% block title %}{{ laftly_core::api::brand().es().display_name() }} para negocios{% endblock %}
+{% block description %}Vea el trabajo completo antes de gastar un centavo. Cotice los trabajos que quiera. Pague una sola tarifa fija de presentación, según el tamaño del trabajo, solo cuando un cliente lo elija y usted confirme.{% endblock %}
+{% block sheet %}<link rel="stylesheet" href="/static/site/pages.css">
+<link rel="stylesheet" href="/static/site/business.css">{% endblock %}
+{% block preload %}
+<link rel="preload" as="image" type="image/avif" href="/static/site/hero/biz.avif" fetchpriority="high">
 {% endblock %}
-{% block footer %}
-<h2>Para propietarios</h2>
-<ul>
-<li><a href="/es/how-it-works">Cómo funciona</a></li>
-<li><a href="/services" hreflang="en">Servicios</a> (en inglés)</li>
-<li><a href="/request">Pida cotizaciones</a></li>
-<li><a href="/help" hreflang="en">Ayuda</a> (en inglés)</li>
-</ul>
-<p>Cotizaciones locales. Usted elige.</p>
-<p>{{ laftly_core::api::brand().es().display_name() }} no es contratista y no realiza, cotiza ni supervisa trabajos. Pasamos su solicitud y le mostramos cotizaciones de negocios locales independientes, tal como las escribieron. Usted elige y contrata directamente al negocio.</p>
+{% block content %}
+<section class="pg-hero bz-hero" aria-labelledby="pg-h">
+  <div class="shell pg-grid">
+    <div class="pg-text">
+      <p class="kicker">Para negocios</p>
+      <h1 class="display" id="pg-h"><span class="ln">Vea primero</span> <span class="ln">el trabajo. Pague</span> <span class="ln">solo si lo eligen</span> <span class="ln"><em>y usted acepta.</em></span></h1>
+      <p class="lede">Un cliente nos cuenta qué necesita su casa. Si es su tipo de trabajo, usted recibe una ficha con los detalles. Léala, y cotice o déjela pasar.</p>
+      <p class="pg-go"><a class="btn" href="/b/signup?lang=es"><span>Registrarse gratis</span> <svg class="arr" viewBox="0 0 18 12" aria-hidden="true" focusable="false"><path d="M0 6h16M11 1l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></a> <span class="pg-free">Registrarse y cotizar es gratis. Usted paga $25, ${{ fees.medium }} o $199, según el tamaño del trabajo, solo si lo eligen y usted confirma.</span></p>
+      <p class="offer"><b>Su primera tarifa va por nuestra cuenta.</b> <span>Oferta de lanzamiento: la primera vez que lo elijan y usted confirme, no paga tarifa, sea cual sea el tamaño del trabajo. Para recibirla, regístrese dentro de los 90 días siguientes al lanzamiento de {{ laftly_core::api::brand().es().display_name() }}, o dentro de los 90 días siguientes a la apertura de su oficio en {{ laftly_core::api::brand().es().display_name() }}. Una por negocio.</span></p>
+    </div>
+    <div class="bz-top">
+      <div class="pg-pic r32"><picture><source type="image/avif" srcset="/static/site/hero/biz.avif"><img src="/static/site/hero/biz.webp" width="1200" height="800" alt="" fetchpriority="high" decoding="async"></picture></div>
+      <div class="fee solo" id="fees">
+        <h2 class="fee-h">Tarifa de presentación, según el tamaño del trabajo</h2>
+      <div class="calc" data-calc>
+        <label for="calc-q">Su precio por el trabajo</label>
+        <span class="calc-in"><span aria-hidden="true">$</span><input id="calc-q" inputmode="numeric" autocomplete="off" maxlength="6" value="350"></span>
+        <label class="calc-m"><input type="checkbox" id="calc-m" aria-describedby="calc-h"> <span>Es un precio mensual</span></label>
+        <p class="calc-h" id="calc-h">Cuenta como cuatro meses. La tarifa nunca pasa de ${{ fees.medium }}.</p>
+        <output class="calc-out" for="calc-q calc-m"></output>
+      </div>
+      <dl class="fee-rows">
+        <div><dt>Menos de $500</dt><dd>${{ fees.small }}</dd></div>
+        <div><dt>De $500 a $1,500</dt><dd>${{ fees.medium }}</dd></div>
+        <div><dt>Más de $1,500</dt><dd>${{ fees.large }}</dd></div>
+      </dl>
+      <p class="fee-v">¿Cotiza una tarifa de visita? Paga ${{ fees.small }}.</p>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="sec" aria-labelledby="st-h">
+  <div class="shell two">
+    <h2 class="h2" id="st-h" data-r>Cómo <em>funciona</em></h2>
+    <ol class="lines nlist"><li>Le llega una ficha por correo electrónico, así que use un correo que alguien revise seguido.</li><li>Cotice dentro de las 24 horas, o déjela pasar. Se cotiza una sola vez, y es gratis.</li><li>Si el cliente lo elige, confirme y pague la tarifa fija.</li><li>Reciba el nombre de pila y la dirección del cliente, y una línea privada para llamar.</li></ol>
+  </div>
+</section>
+
+<section class="sec linen" aria-labelledby="who-h">
+  <div class="shell two">
+    <div><h2 class="h2" id="who-h" data-r>Quién puede registrarse</h2><div class="who-pic"><picture><source type="image/avif" srcset="/static/site/hero/how-w.avif"><img src="/static/site/hero/how-w.webp" width="1200" height="800" alt="" loading="lazy" decoding="async"></picture></div></div>
+    <ul class="lines"><li>Plomería, aire y calefacción, electricidad, puertas de garaje, arreglos varios, limpieza, jardinería y más. Si el trabajo requiere licencia, sus cotizaciones muestran su número de licencia. La cotización de un handyman dice “No es contratista con licencia”.</li><li>Para registrarse, comparamos los datos de su negocio con el registro público: su licencia estatal o la licencia de negocio de su ciudad. Enviamos un código al contacto que aparece ahí. Si todo coincide, queda activo de inmediato. Si hace falta una segunda revisión, normalmente le respondemos en un plazo de 4 días.</li></ul>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="see-h">
+  <div class="shell see-grid">
+    <div>
+      <h2 class="h2" id="see-h" data-r>Primero el trabajo. <em>Después, el cliente.</em></h2>
+      <article class="jcard" aria-label="Ficha del trabajo">
+        <p class="jcard-h"><span>Ficha del trabajo</span><span>Trabajo 1042</span></p>
+        <dl><div><dt>Trabajo</dt><dd>El calentador de agua está goteando.</dd></div><div><dt>Calentador</dt><dd>De gas, junto a la lavadora.</dd></div><div><dt>Ciudad</dt><dd>Springfield</dd></div><div><dt>Cuándo</dt><dd>En la próxima semana</dd></div><div><dt>Enviada a</dt><dd>3 negocios</dd></div></dl>
+        <p class="jcard-f">{{ laftly_core::api::brand().es().display_name() }} no es contratista. Transmite esta solicitud y le avisa a quién eligió el cliente. Si lo eligen, el cliente lo contrata a usted directamente. {{ laftly_core::api::brand().es().display_name() }} no dirige, programa, supervisa ni paga el trabajo.</p>
+      </article>
+    </div>
+    <table class="lens keep">
+      <thead><tr><th scope="col">Datos</th><th scope="col">Antes de que lo elijan</th><th scope="col">Después de que usted confirma</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Trabajo</th><td>Se muestra</td><td>Se muestra</td></tr>
+        <tr><th scope="row">Ciudad</th><td>Se muestra</td><td>Se muestra</td></tr>
+        <tr><th scope="row">Nombre</th><td>No se muestra</td><td>Se muestra</td></tr>
+        <tr><th scope="row">Dirección</th><td>No se muestra</td><td>Se muestra</td></tr>
+        <tr><th scope="row">Teléfono</th><td>Nunca se comparte</td><td>Nunca se comparte</td></tr>
+      </tbody>
+    </table>
+    <div class="reach"><p>Su cotización muestra su precio o tarifa de visita, lo que incluye, cuándo puede ir y enlaces a sus reseñas, si las tiene.</p><p>Cada ficha dice cuántos negocios la recibieron. Las cotizaciones aparecen en el orden en que llegan. Sin rondas de ofertas y sin pagar por aparecer primero.</p><details class="fold"><summary>Qué pasa después de que usted confirma</summary><p>Después de confirmar, usted llama al cliente por una línea privada que oculta su número. Si el cliente prefiere el correo electrónico, usted también recibe su dirección de correo. El cliente puede devolverle la llamada por la línea privada.</p></details></div>
+  </div>
+</section>
+
+<section class="sec linen" aria-labelledby="pay-h">
+  <div class="shell two">
+    <div class="stick">
+      <h2 class="h2" id="pay-h" data-r>Tarifas y plazos, <em>en palabras claras</em></h2>
+    </div>
+    <div>
+      <dl class="terms">
+        <div><dt>¿Cuándo pago?</dt><dd><b>Cuando lo eligen y usted confirma. Una vez que habla con el cliente, la tarifa no se devuelve, se haga o no el trabajo.</b> <span>Es una tarifa fija, nunca un porcentaje del trabajo. No necesita tarjeta de pago hasta que lo elijan y usted confirme.</span></dd></div>
+        <div><dt>¿Cuánto tiempo tengo para confirmar?</dt><dd><b>4 horas. 60 minutos si es urgente. Si se le pasa el plazo, pierde ese trabajo y no paga tarifa.</b><details class="fold"><summary>Cómo se cuentan las horas</summary><p>Las 4 horas cuentan solo de 8 a.m. a 8 p.m., hora del lugar del trabajo. Puede agregar 2 horas más una sola vez, salvo si el trabajo es urgente. Los 60 minutos, para un trabajo que el cliente marcó como urgente, corren de día o de noche. El correo que le avisa indica la hora límite exacta. Si se vence el plazo, el cliente vuelve a sus otras cotizaciones.</p></details></dd></div>
+      </dl>
+      <details class="fold"><summary>¿De verdad me eligieron?</summary><p>El cliente confirma con un código de un solo uso, o con un mensaje desde su propio teléfono. Solo entonces le pedimos el pago.</p></details>
+      <details class="fold"><summary>¿Y si el cliente nunca contesta?</summary><p>Llame dos veces. Si nunca logra hablar con el cliente, se le devuelve la tarifa. Si el cliente cancela antes de que hablen, también.</p><p>Llame por el número de {{ laftly_core::api::brand().es().display_name() }} de ese trabajo, con al menos 3 horas de diferencia y dentro de las 72 horas siguientes a su confirmación. Llame entre las 8 a.m. y las 8 p.m., hora del lugar del trabajo, o a cualquier hora si el trabajo es urgente. Dejar un mensaje de voz no cuenta como hablar con el cliente. Lo revisamos 4 días después de que usted confirma, y el reembolso a su tarjeta es automático. Si no hace las dos llamadas, este reembolso no se aplica.</p><p>Si el cliente le devuelve la llamada y hablan, cuenta como haberse comunicado. Si eligió el correo electrónico, también cuenta acordar una hora por ese medio.</p></details>
+      <details class="fold"><summary>Cómo calculamos el tamaño del trabajo</summary><p>El tamaño del trabajo es el precio de su cotización, o el punto medio de un rango. Si su cotización es una tarifa de visita, la tarifa de presentación es de ${{ fees.small }}. Un servicio continuo cuenta como cuatro meses, y su tarifa nunca pasa de ${{ fees.medium }}. Un servicio de jardinería de $150 al mes cuenta como $600, así que la tarifa es de ${{ fees.medium }}.</p></details>
+      <details class="fold"><summary>Si lo vuelven a elegir, y cambios de tarifa</summary><ul class="lines"><li>Si el mismo cliente lo vuelve a elegir dentro de los 180 días siguientes al final de ese trabajo, usted no paga tarifa.</li><li>Una vez que usted confirma, solo usted recibe los datos de este cliente para ese trabajo.</li><li>Si nuestras tarifas cambian, las nuevas se aplican solo después de que usted las acepte.</li></ul></details>
+      <p class="help-p">¿Necesita ayuda? Envíe un mensaje desde la página de Ayuda. Normalmente respondemos preguntas de ayuda y de facturación en un plazo de 2 días.</p>
+    </div>
+  </div>
+</section>
+
+<section class="cta on-night" aria-labelledby="go-h">
+  <div class="shell cta-row">
+    <p class="h3" id="go-h">Cotice los trabajos <em>que quiera.</em></p>
+    <a class="btn btn-ivory" href="/b/signup?lang=es"><span>Registrarse gratis</span> <svg class="arr" viewBox="0 0 18 12" aria-hidden="true" focusable="false"><path d="M0 6h16M11 1l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></a>
+    <p class="cta-alt"><span>¿Todavía no abrimos donde usted trabaja?</span> <a class="more" href="business-interest.html">Lleve {{ laftly_core::api::brand().es().display_name() }} a su ciudad</a></p>
+  </div>
+</section>
 {% endblock %}

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+{#- The layout of the front pages: home, how it works, for businesses and about, in English; es_front_layout.html
+    fills the same blocks in Spanish (WEB-001, WEB-002, WEB-027, DESIGN_SPEC section 9). Every other page extends
+    base.html. A page gives `front` (its address in each language), `banner_shown` (WEB-007), `title`,
+    `description`, `sheet`, `preload` and `content`. No script is needed: `front.js` adds the film, the fee
+    calculator, the timbers and the ZIP check to pages that already say everything (WEB-030, WEB-031). -#}
+<html lang="{% block lang %}en{% endblock %}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{% endblock %} | {{ laftly_core::api::brand().display_name() }}</title>
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#F7F5F0">
+<meta name="description" content="{% block description %}{% endblock %}">
+<meta property="og:title" content="{{ laftly_core::api::brand().display_name() }}">
+<meta property="og:description" content="Good work starts with a good fit.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://{{ laftly_core::api::brand().domain() }}/static/site/brand/share.png">
+<link rel="alternate" hreflang="en" href="{{ front.en }}">
+<link rel="alternate" hreflang="es" href="{{ front.es }}">
+<link rel="icon" href="/static/site/brand/mark.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/static/site/brand/touch-icon.png">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="/static/site/fonts/newsreader-latin.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="/static/site/fonts/hanken-grotesk-latin.woff2">
+{% block preload %}{% endblock %}
+<link rel="stylesheet" href="/static/site/front.css">
+{% block sheet %}{% endblock %}
+<script type="module" src="/static/portals/front.js"></script>
+</head>
+<body>
+{% block skip %}<a class="skip" href="#main">Skip to main content</a>{% endblock %}
+{%- if banner_shown %}
+<section class="site-banner" aria-label="Site status" role="status">
+<p>Texting is temporarily unavailable. You can still use the chat on this site and your quote page.</p>
+</section>
+{%- endif %}
+{% block header %}
+<header class="hdr">
+  <div class="shell hdr-row">
+    <a class="brand" href="/" aria-label="{{ laftly_core::api::brand().display_name() }}, home"><img src="/static/site/brand/logo.svg" width="112" height="30" alt=""></a>
+    <nav class="nav" aria-label="Main">
+      <a href="/how-it-works">How it works</a>
+      <a href="/#services">Services</a>
+      <a href="/business">For businesses</a>
+      <a href="/about">About</a>
+    </nav>
+    <a class="btn btn-sm hdr-cta" href="/#start">Get quotes</a>
+    <details class="menu">
+      <summary><span class="vh">Menu</span><span class="burger" aria-hidden="true"></span></summary>
+      <nav class="menu-panel" aria-label="Menu">
+        <a href="/how-it-works">How it works</a>
+        <a href="/#services">Services</a>
+        <a href="/business">For businesses</a>
+        <a href="/about">About</a>
+        <a href="/help">Help</a>
+        <div class="lang"><a href="{{ front.en }}" hreflang="en" lang="en" aria-current="true">English</a><a href="{{ front.es }}" hreflang="es" lang="es">Español</a></div>
+        <a class="btn menu-cta" href="/#start">Get quotes</a>
+      </nav>
+    </details>
+  </div>
+</header>
+{% endblock %}
+<main id="main" tabindex="-1">
+{% block content %}{% endblock %}
+</main>
+{% block footer %}
+<footer class="ftr">
+{% block foot_top %}{% endblock %}
+  <div class="shell">
+    <div class="ftr-grid">
+      <div>
+        <img src="/static/site/brand/logo.svg" width="112" height="30" alt="{{ laftly_core::api::brand().display_name() }}" loading="lazy">
+        <p class="ftr-state">{{ laftly_core::api::brand().display_name() }} is not a contractor and does not perform, bid on or supervise work. We pass your request to independent local businesses and show you their quotes, as they wrote them. You pick, and you hire the business directly.</p>
+        <p class="ftr-state">{{ laftly_core::api::brand().display_name() }} isn’t an emergency service. In an emergency, call 911.</p>
+      </div>
+      <nav aria-labelledby="ftr-h1">
+        <p class="ftr-h" id="ftr-h1">For you</p>
+        <ul><li><a href="/how-it-works">How it works</a></li><li><a href="/#services">Services</a></li></ul>
+      </nav>
+      <nav aria-labelledby="ftr-h2">
+        <p class="ftr-h" id="ftr-h2">{{ laftly_core::api::brand().display_name() }}</p>
+        <ul><li><a href="/business">For businesses</a></li><li><a href="/about">About</a></li><li><a href="/help">Help</a></li></ul>
+      </nav>
+    </div>
+    <p class="ftr-legal"><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/accessibility">Accessibility</a></p>
+    <div class="ftr-base"><span>{{ laftly_core::api::brand().legal_name() }}</span><span class="lang"><a href="{{ front.en }}" hreflang="en" lang="en" aria-current="true">English</a><a href="{{ front.es }}" hreflang="es" lang="es">Español</a></span></div>
+  </div>
+</footer>
+{% endblock %}
+</body>
+</html>

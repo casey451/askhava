@@ -1,37 +1,69 @@
-{% extends "site_layout.html" %}
-{#- The how-it-works page (T102; WEB-001, WEB-009, WEB-026), worded from docs/copy/site-copy.md;
-    its Spanish page is es_how_it_works.html (WEB-002). The fee amounts come from the fee tiers
-    (`payments::api::Tier`), so the WEB-026 sentence always matches the fee settings (D-384). The
-    three steps sit in ruled sections with their numbers set in the serif (T609, D-4246); the start
-    link reads "Get quotes" (D-5279). -#}
-{% block title %}How it works{% endblock %}
+{% extends "front_layout.html" %}
+{#- How it works (WEB-002, WEB-026): each step, what stays private and who pays. -#}
+{% block title %}How {{ laftly_core::api::brand().display_name() }} works{% endblock %}
+{% block description %}Tell us what you need done, see the quotes that come in, and pick the one that fits. What happens at each step, what stays private and what it costs.{% endblock %}
+{% block sheet %}<link rel="stylesheet" href="/static/site/pages.css">{% endblock %}
+{% block preload %}
+<link rel="preload" as="image" type="image/avif" href="/static/site/hero/pick.avif" fetchpriority="high">
+{% endblock %}
 {% block content %}
-<h1>How it works</h1>
-<p>Tell us about a job you need done. Havasu businesses that do that work can quote, and you choose.</p>
-
-<div class="how-steps">
-<section class="how-step" aria-labelledby="step-1">
-<h2 id="step-1">1. Tell us what you need</h2>
-<p>Answer a few short questions and add a photo if you have one. Unless it's an emergency, you see the request before it goes out. Your name and number are never on it.</p>
-
+<section class="pg-hero" aria-labelledby="pg-h">
+  <div class="shell pg-grid">
+    <div class="pg-text">
+      <p class="kicker">How it works</p>
+      <h1 class="display" id="pg-h"><span class="ln">Tell us once.</span> <span class="ln">See your quotes.</span> <span class="ln"><em>Pick what fits.</em></span></h1>
+      <p class="lede">What happens at each step, what stays private, and who pays (not you).</p>
+      <p class="pg-go"><a class="btn" href="/#start"><span>Get quotes</span> <svg class="arr" viewBox="0 0 18 12" aria-hidden="true" focusable="false"><path d="M0 6h16M11 1l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></a></p>
+    </div>
+    <div class="pg-pic r32"><picture><source type="image/avif" srcset="/static/site/hero/pick.avif"><img src="/static/site/hero/pick.webp" width="1200" height="800" fetchpriority="high" decoding="async" alt="Someone in a yellow cardigan sits on the porch step in the sun, looking at a phone."></picture></div>
+  </div>
 </section>
-<section class="how-step" aria-labelledby="step-2">
-<h2 id="step-2">2. Havasu businesses quote</h2>
-<p>Your request goes to Havasu businesses that take this kind of job. Each one has 24 hours to quote. Every quote lists the same details: the price, what's included and when they can come. Not every business answers.</p>
-
+<section class="sec" aria-labelledby="steps-h">
+  <div class="shell">
+    <h2 class="vh" id="steps-h">The three steps</h2>
+    <ol class="rows" data-step="1">
+      <li class="rw">
+        <div class="rw-t"><span class="num" aria-hidden="true">1</span><h3 class="h2" data-r>Tell us what you need</h3><p>Start with a sentence or two. Then answer a few quick, automated questions, by text or in the chat on this site. Add a photo if it helps, without people or house numbers.</p><p>Businesses see the job, your town and any photos. They don’t see your name, number or street address.</p><details class="fold"><summary>When does it go out?</summary><p>You see the request before it goes out, and you can send it or change it. If you do neither, it goes out after 30 minutes. Urgent requests skip that wait. From 8 p.m. to 8 a.m., only urgent requests go out, and only to businesses that take night jobs. The rest go at 8 a.m.</p></details></div>
+        <div class="rw-v"><div class="rw-bg"><picture><source type="image/avif" srcset="/static/site/hero/how-a.avif"><img src="/static/site/hero/how-a.webp" width="1200" height="800" alt="" loading="lazy" decoding="async"></picture><picture class="rw-bg2"><source type="image/avif" srcset="/static/site/hero/how-w.avif"><img src="/static/site/hero/how-w.webp" width="1200" height="800" alt="" loading="lazy" decoding="async"></picture></div><p class="bub" aria-hidden="true">The garage door won’t go up.</p></div>
+      </li>
+      <li class="rw">
+        <div class="rw-t"><span class="num" aria-hidden="true">2</span><h3 class="h2" data-r>Local businesses send quotes</h3><p>Your request goes to local businesses that take this kind of job. A business that wants the job has 24 hours to quote. Not every business answers.</p><p>Each quote shows the price or visit fee, what’s included and when they can come. If they have reviews, you get the links. If the work needs a license, you see the number. A handyman’s quote says “Not a licensed contractor.”</p><details class="fold"><summary>How do I see my quotes?</summary><p>On your private quote page. If you’re texting with us, we also text you when a quote arrives. Some repairs need a visit first. Then the quote is a visit fee, and the business prices the work on site.</p></details></div>
+        <div class="rw-v"><div class="rw-bg rw-own"><picture><source type="image/avif" srcset="/static/site/hero/street.avif"><img src="/static/site/hero/street.webp" width="1200" height="800" alt="" loading="lazy" decoding="async"></picture></div>
+          <article class="jcard" aria-label="Job card">
+            <p class="jcard-h"><span>What a business gets</span><span>Job 1038</span></p>
+            <dl><div><dt>Job</dt><dd>The garage door won’t go up.</dd></div><div><dt>Door</dt><dd>Two-car, with an opener.</dd></div><div><dt>Town</dt><dd>Springfield</dd></div><div><dt>When</dt><dd>In the next week</dd></div><div><dt>Sent to</dt><dd>3 businesses</dd></div></dl>
+          </article>
+        </div>
+      </li>
+      <li class="rw">
+        <div class="rw-t"><span class="num" aria-hidden="true">3</span><h3 class="h2" data-r>Pick the one that fits</h3><p>You hire the business directly. If nothing fits, pick no one. We don’t rank businesses or check their work, background or insurance, so look into each one yourself.</p><p>Once you pick, the business has 4 daytime hours to confirm, or 60 minutes if the job is urgent. If it doesn’t, you’re back to your other quotes.</p><details class="fold"><summary>How do the hours count?</summary><p>Daytime is 8 a.m. to 8 p.m. where the job is. The business can add 2 more hours once, unless the job is urgent. The 60 minutes run day or night.</p></details></div>
+        <div class="rw-v qv" aria-hidden="true"><div class="rw-bg rw-own"><picture><source type="image/avif" srcset="/static/site/hero/how-w.avif"><img src="/static/site/hero/how-w.webp" width="1200" height="800" alt="" loading="lazy" decoding="async"></picture></div>
+          <p class="qv-q qv-on"><b><small>#1</small> <span data-qn="0">Sample Door Co.</span></b><span>$65</span><i><u>Visit fee</u> <u>Tomorrow</u></i><i>Comes off the repair price.</i><em>Picked</em></p>
+          <p class="qv-q"><b><small>#2</small> <span data-qn="1">Sample Garage Co.</span></b><span>$49</span><i><u>Visit fee</u> <u>Thursday</u></i><i>On top of the repair price.</i></p>
+        </div>
+      </li>
+    </ol>
+  </div>
 </section>
-<section class="how-step" aria-labelledby="step-3">
-<h2 id="step-3">3. You pick one</h2>
-<p>Check their license and reviews, then choose. You hire the business directly. If nothing fits, you don't have to pick anyone.</p>
+
+<section class="sec on-green" aria-labelledby="pv-h">
+  <div class="shell two">
+    <h2 class="h2" id="pv-h" data-r>Your info stays <em>yours</em></h2>
+    <ul class="lines"><li>Your number is never shared. Your first name and address go only to the business you pick.</li><li>Your pick calls you on a private line. If you’d rather email, it gets your email address too.</li><li>If the business asks for your number on that call, you can say no. {{ laftly_core::api::brand().display_name() }} never gives it to any business.</li></ul>
+  </div>
 </section>
-</div>
 
-<h2>What it costs</h2>
-<p data-fixed="WEB-026">The business you choose pays {{ laftly_core::api::brand().display_name() }} a set introduction fee (${{ fees.small }}, ${{ fees.medium }} or ${{ fees.large }}, by quote size). You pay {{ laftly_core::api::brand().display_name() }} nothing.</p>
-<p>If none of the quotes suit you, you can close the request.</p>
+<section class="sec" aria-labelledby="gk-h">
+  <div class="shell two">
+    <h2 class="h2" id="gk-h" data-r>Good to <em>know</em></h2>
+    <ul class="lines"><li>{{ laftly_core::api::brand().display_name() }} is a quote-request service, and it costs you nothing. The business you pick pays a set introduction fee: $25, ${{ fees.medium }} or $199, by job size.</li><li>You see every quote, in the order it came in. #1 means first received, not first choice. If a business can no longer be picked, its quote says “no longer available.”</li><li>No business can pay to move up the list.</li></ul>
+  </div>
+</section>
 
-<h2>Start a request</h2>
-<p>Start in the chat on this site. It works any time, with or without texting.</p>
-<p><a href="/request">Get quotes</a></p>
-<p lang="es"><a href="/es/how-it-works">Cómo funciona, en español</a></p>
+<section class="cta on-night" aria-labelledby="go-h">
+  <div class="shell cta-row">
+    <p class="h3" id="go-h">Ready when you are.</p>
+    <a class="btn btn-ivory" href="/#start"><span>Get quotes</span> <svg class="arr" viewBox="0 0 18 12" aria-hidden="true" focusable="false"><path d="M0 6h16M11 1l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></a>
+  </div>
+</section>
 {% endblock %}

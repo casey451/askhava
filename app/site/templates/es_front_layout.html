@@ -1,0 +1,54 @@
+{% extends "front_layout.html" %}
+{#- The front layout in Spanish (WEB-002; a draft for a native reader, WORD-013). -#}
+{% block lang %}es{% endblock %}
+{% block skip %}<a class="skip" href="#main">Ir al contenido principal</a>{% endblock %}
+{% block header %}
+<header class="hdr">
+  <div class="shell hdr-row">
+    <a class="brand" href="/es" aria-label="{{ laftly_core::api::brand().es().display_name() }}, inicio"><img src="/static/site/brand/logo.svg" width="112" height="30" alt=""></a>
+    <nav class="nav" aria-label="Principal">
+      <a href="/es/how-it-works">Cómo funciona</a>
+      <a href="/es#services">Servicios</a>
+      <a href="/es/business">Para negocios</a>
+      <a href="/es/about">Nosotros</a>
+    </nav>
+    <a class="btn btn-sm hdr-cta" href="/es#start">Cotizar</a>
+    <details class="menu">
+      <summary><span class="vh">Menú</span><span class="burger" aria-hidden="true"></span></summary>
+      <nav class="menu-panel" aria-label="Menú">
+        <a href="/es/how-it-works">Cómo funciona</a>
+        <a href="/es#services">Servicios</a>
+        <a href="/es/business">Para negocios</a>
+        <a href="/es/about">Nosotros</a>
+        <a href="/help">Ayuda</a>
+        <div class="lang"><a href="{{ front.en }}" hreflang="en" lang="en">English</a><a href="{{ front.es }}" hreflang="es" lang="es" aria-current="true">Español</a></div>
+        <a class="btn menu-cta" href="/es#start">Pedir cotizaciones</a>
+      </nav>
+    </details>
+  </div>
+</header>
+{% endblock %}
+{% block footer %}
+<footer class="ftr">
+{% block foot_top %}{% endblock %}
+  <div class="shell">
+    <div class="ftr-grid">
+      <div>
+        <img src="/static/site/brand/logo.svg" width="112" height="30" alt="{{ laftly_core::api::brand().es().display_name() }}" loading="lazy">
+        <p class="ftr-state">{{ laftly_core::api::brand().es().display_name() }} no es contratista y no realiza, cotiza ni supervisa trabajos. Pasamos su solicitud a negocios locales independientes y le mostramos sus cotizaciones, tal como las escribieron. Usted elige, y contrata directamente al negocio.</p>
+        <p class="ftr-state">{{ laftly_core::api::brand().es().display_name() }} no es un servicio de emergencias. En una emergencia, llame al 911.</p>
+      </div>
+      <nav aria-labelledby="ftr-h1">
+        <p class="ftr-h" id="ftr-h1">Para usted</p>
+        <ul><li><a href="/es/how-it-works">Cómo funciona</a></li><li><a href="/es#services">Servicios</a></li></ul>
+      </nav>
+      <nav aria-labelledby="ftr-h2">
+        <p class="ftr-h" id="ftr-h2">{{ laftly_core::api::brand().es().display_name() }}</p>
+        <ul><li><a href="/es/business">Para negocios</a></li><li><a href="/es/about">Nosotros</a></li><li><a href="/help">Ayuda</a></li></ul>
+      </nav>
+    </div>
+    <p class="ftr-legal"><a href="/terms">Términos</a><a href="/privacy">Privacidad</a><a href="/accessibility">Accesibilidad</a></p>
+    <div class="ftr-base"><span>{{ laftly_core::api::brand().es().legal_name() }}</span><span class="lang"><a href="{{ front.en }}" hreflang="en" lang="en">English</a><a href="{{ front.es }}" hreflang="es" lang="es" aria-current="true">Español</a></span></div>
+  </div>
+</footer>
+{% endblock %}

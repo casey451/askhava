@@ -1,0 +1,81 @@
+{% extends "front_layout.html" %}
+{#- About (WEB-021, WEB-033): why the service exists, its name, what to expect and the area check. -#}
+{% block title %}About {{ laftly_core::api::brand().display_name() }}{% endblock %}
+{% block description %}{{ laftly_core::api::brand().display_name() }} is a quote-request service. Why we started it, how it stays free for you, and where the name comes from.{% endblock %}
+{% block sheet %}<link rel="stylesheet" href="/static/site/about.css">{% endblock %}
+{% block preload %}
+<link rel="preload" as="image" type="image/avif" href="/static/site/tim/00.m.avif" media="(max-width:699px)" fetchpriority="high">
+<link rel="preload" as="image" type="image/avif" href="/static/site/tim/00.avif" media="(min-width:700px)" fetchpriority="high">
+{% endblock %}
+{% block content %}
+<section class="ab-hero" aria-labelledby="ab-h">
+  <div class="shell ab-grid">
+    <div class="ab-text">
+      <p class="kicker">About us</p>
+      <h1 class="display" id="ab-h"><span class="ln">Getting quotes</span> <span class="ln">shouldn’t be</span> <span class="ln"><em>a second job.</em></span></h1>
+      <p class="lede">You call around, then wait to hear back. Local businesses spend time on quotes that go nowhere. We started {{ laftly_core::api::brand().display_name() }} to save time on both sides.</p>
+      <dl class="facts">
+        <div><dt>Founded</dt><dd>2027</dd></div>
+        <div><dt>Company</dt><dd>{{ laftly_core::api::brand().legal_name() }}</dd></div>
+        <div><dt>Opening</dt><dd>One area at a time</dd></div>
+      </dl>
+    </div>
+    <div class="tale seqt" id="tale">
+      <div class="seq" role="img" aria-label="Two spruce timbers, notched and set together. Seen from above they make the {{ laftly_core::api::brand().display_name() }} mark."><div class="seq-w" data-n="25"><picture class="fr"><source media="(max-width:699px)" type="image/avif" srcset="/static/site/tim/24.m.avif"><source type="image/avif" srcset="/static/site/tim/24.avif"><source media="(max-width:699px)" type="image/webp" srcset="/static/site/tim/24.m.webp"><img src="/static/site/tim/24.webp" width="960" height="864" alt="" fetchpriority="high" decoding="async"></picture><picture class="fr fr0"><source media="(max-width:699px)" type="image/avif" srcset="/static/site/tim/00.m.avif"><source type="image/avif" srcset="/static/site/tim/00.avif"><source media="(max-width:699px)" type="image/webp" srcset="/static/site/tim/00.m.webp"><img src="/static/site/tim/00.webp" width="960" height="864" alt=""  decoding="async"></picture></div><img class="mk2" src="/static/site/brand/laftly-mark-evergreen.svg" width="446" height="399" alt=""></div>
+      <p class="tale-ctl"><span aria-hidden="true">Apart</span><input type="range" min="0" max="1000" value="1000" aria-label="Slide the two timbers together, then into the {{ laftly_core::api::brand().display_name() }} mark"><span aria-hidden="true">Together</span></p>
+    </div>
+
+  </div>
+</section>
+<section class="mission on-green" id="mission" aria-labelledby="mission-k">
+  <div class="shell mission-grid">
+    <div>
+      <h2 class="kicker" id="mission-k" data-r>Our mission</h2>
+      <p class="mission-line" data-r>Make it simple to get your home looked after, and fair for the people who do the work.</p>
+    </div>
+    <div class="sides">
+      <div class="side"><p class="kicker">For you</p><h3 class="h3">Free.</h3><p>You never pay {{ laftly_core::api::brand().display_name() }}, whether you pick someone or not.</p></div>
+      <div class="side"><p class="kicker">For businesses</p><h3 class="h3">A set fee, <em>by job size.</em></h3><p>Seeing jobs and sending quotes is free. A business pays only if it’s picked and says yes.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec name-sec" id="name" aria-labelledby="nm-h">
+  <div class="shell nm-grid">
+    <div class="entry">
+      <p class="entry-w" lang="no">laft</p>
+      <p class="entry-m">Norwegian, noun</p>
+      <p class="entry-d">The corner where two logs lock together.</p>
+    </div>
+    <div>
+      <p class="kicker">Our name</p>
+      <h2 class="h2" id="nm-h" data-r>Two logs. <em>One good fit.</em></h2>
+      <p class="nm-p">It comes from an old Norwegian way of building with logs. Each one is cut to sit on the log below, and the corners lock. Some houses built this way in the 1200s are still standing.</p>
+      <p class="src">Source: Store norske leksikon, snl.no/lafting.</p>
+    </div>
+  </div>
+</section>
+
+<section class="sec linen rules-sec" aria-labelledby="rules-h">
+  <div class="shell">
+    <h2 class="h2" id="rules-h" data-r>What to <em>expect</em></h2>
+    <ul class="rules" data-r data-late><li>Your number is never shared. Your first name and address go only to the business you pick.</li><li>We don’t rank, rate or recommend businesses. You decide.</li><li>We can’t promise quotes. Not every business answers.</li></ul>
+  </div>
+</section>
+
+<section class="sec" id="who" aria-labelledby="where-h">
+  <div class="shell where-grid">
+    <div data-r>
+      <h2 class="h3" id="where-h">Are we in <em>your area?</em></h2>
+      <p>We’re opening one area at a time. Check your ZIP code.</p>
+      <form class="zchk" id="zchk" novalidate><label class="zf"><span>ZIP</span><input id="zchk-in" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="5" aria-describedby="zchk-err"></label><button class="btn" type="submit"><span>Check</span></button><p class="err" id="zchk-err" role="alert"></p></form>
+      <div id="zchk-yes" role="status" hidden><p class="zans">We’re in <b data-town></b>.</p><a class="btn" href="/#start"><span>Get quotes</span> <svg class="arr" viewBox="0 0 18 12" aria-hidden="true" focusable="false"><path d="M0 6h16M11 1l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></a></div>
+      <form id="zchk-no" role="status" novalidate hidden><p class="zans">We’re not in <b data-zip></b> yet.</p><p>We’re opening one area at a time. Leave your email and we’ll tell you if we get to yours.</p><span class="zchk"><input id="zchk-em" type="email" autocomplete="email" placeholder="Your email" aria-label="Your email"><button class="btn" type="submit"><span>Let me know</span></button></span><p class="note" id="zchk-note" role="status"></p></form>
+    </div>
+    <div data-r data-late>
+      <h2 class="h3">Need help?</h2>
+      <p>Text HELP in your {{ laftly_core::api::brand().display_name() }} text thread, or send a message from the Help page. A person at {{ laftly_core::api::brand().display_name() }} reads it, usually within 2 days, or within 24 hours if your job is urgent. Messages aren’t watched around the clock. In an emergency, call 911.</p>
+    </div>
+  </div>
+</section>
+{% endblock %}

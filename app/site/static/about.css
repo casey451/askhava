@@ -1,0 +1,117 @@
+/* The about page: the timbers, the mission, the name and what to expect (WEB-027, WEB-033). */
+.ab-hero{padding-block:clamp(28px,5vh,64px) clamp(32px,5vh,64px);overflow-x:clip}
+.ab-grid{display:grid;gap:clamp(8px,3vw,40px);align-items:center}
+.ab-text{min-width:0}
+.ab-hero .display{margin-top:14px;font-size:min(clamp(2.2rem,1.1rem + 3.5vw,4.4rem),9.6vw)}
+.ab-hero .lede{margin-top:clamp(18px,3vh,30px);max-width:32em;color:var(--ink)}
+.ab-why{margin-top:14px;max-width:34em;color:var(--soft)}
+.ab-pic{max-width:30rem;margin-inline:auto}
+@media(max-width:479px){.ab-hero .ln{white-space:normal}}
+@media(max-width:699px){.ab-pic{max-width:15rem;margin-block:-8px -4px}.ab-hero{padding-bottom:20px}}
+.ab-pic img{width:100%;height:auto;-webkit-mask-image:radial-gradient(closest-side,#000 82%,transparent);mask-image:radial-gradient(closest-side,#000 82%,transparent)}
+.facts{display:grid;grid-template-columns:auto auto minmax(max-content,1fr);gap:18px clamp(14px,2.3vw,34px);margin-top:clamp(24px,5vh,56px);padding-top:22px;border-top:1px solid var(--line)}
+.facts dt{color:var(--soft);white-space:nowrap}
+.facts dd{font-family:var(--serif);font-size:clamp(1.125rem,.85rem + .9vw,1.7rem);line-height:1.15;white-space:nowrap}
+@media(min-width:1000px){
+  .ab-grid{grid-template-columns:minmax(0,55fr) minmax(0,45fr)}
+  .ab-text{position:relative;z-index:1;min-width:0}
+}
+/* the name's picture story: --q runs 0 (two timbers, large) to 1 (the mark and the word); the reader's slider sets it */
+.tale{--q:1;--z:clamp(0,calc(var(--q)*2.5 - 1.25),1);display:grid;justify-items:center;overflow:hidden;margin-top:clamp(20px,3vh,32px);padding-top:clamp(84px,15vw,170px);background:var(--linen);border-radius:24px;contain:layout paint}
+.tale .joinery{width:min(78%,38rem);margin:0}
+#tale .wood{display:block;opacity:clamp(0,calc(1.6 - var(--q)*2.4),1);transition:none}
+#tale .jn{transform:translateX(calc((1 - var(--z))*36.8%)) scale(calc(1.9 - var(--z)*.9));transform-origin:13.2% 50%;transition:none}
+#tale .mk{opacity:clamp(0,calc(var(--q)*2.4 - .6),1);transition:none}
+#tale .wm{opacity:clamp(0,calc(var(--q)*6.6 - 5.6),1);transform:none;transition:none}
+.tale-ctl{display:flex;align-items:center;justify-content:center;gap:14px;width:100%;margin-top:clamp(70px,12vw,140px);padding:8px 16px 14px;color:var(--soft);font-weight:500}
+.tale-ctl span{white-space:nowrap}
+.tale-ctl input{flex:1 1 6rem;max-width:22rem;min-width:0;height:44px;margin:0;background:none;-webkit-appearance:none;appearance:none;cursor:ew-resize;touch-action:pan-y}
+/* a handle that asks to be slid: 28 px to see, 44 px to touch */
+.tale-ctl input::-webkit-slider-runnable-track{height:44px;background:linear-gradient(rgba(30,41,38,.3),rgba(30,41,38,.3)) center/100% 2px no-repeat}
+.tale-ctl input::-moz-range-track{height:2px;background:rgba(30,41,38,.3)}
+.tale-ctl input::-webkit-slider-thumb{-webkit-appearance:none;width:44px;height:44px;border:0;background:var(--thumb)}
+.tale-ctl input::-moz-range-thumb{width:44px;height:44px;border:0;background:var(--thumb)}
+.tale-ctl{--thumb:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Ccircle cx='22' cy='22' r='15' fill='%23245849'/%3E%3Cpath d='M19 17l-5 5 5 5M25 17l5 5-5 5' fill='none' stroke='%23F7F5F0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/44px no-repeat}
+html:not(.js) .tale-ctl{display:none}
+#tale .wood0{opacity:clamp(0,calc(1 - var(--q)*4),1)}
+.joinery{position:relative;aspect-ratio:382.1/102}
+.jn,.jn>svg{position:absolute;inset:0;width:100%;height:100%}
+.wood{position:absolute;left:-7.2%;top:-22.5%;width:40.7%}
+.wood img{width:100%;height:auto;-webkit-mask-image:radial-gradient(closest-side,#000 80%,transparent);mask-image:radial-gradient(closest-side,#000 80%,transparent)}
+@media(max-width:699px){.facts{grid-template-columns:minmax(0,1fr);gap:0}.facts div{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:9px 0;border-bottom:1px solid var(--line-2)}.facts div:last-child{border-bottom:0}}
+@media(min-width:900px){.tale{margin-top:0}.ab-hero .display{font-size:min(3.9vw,4.4rem)}}
+/* the twenty-picture version: no card, large, on the page itself */
+.seqt{background:none;padding:0;border-radius:0;overflow:visible;contain:none;position:relative;margin-inline:calc(var(--pad)*-.6)}
+.seq{position:relative;width:100%;aspect-ratio:10/9;transform:scale(.95)}
+.seq-w{position:absolute;inset:0;filter:brightness(1.004);--f:calc(min(var(--q),.85)*13% + 1.2%);--m1:linear-gradient(90deg,transparent 0,#000 var(--f),#000 80%,transparent 97%);--m2:linear-gradient(180deg,transparent 0,#000 14%,#000 82%,transparent 97%);-webkit-mask:var(--m1),var(--m2);-webkit-mask-composite:source-in;mask:var(--m1) intersect,var(--m2);opacity:clamp(0,calc(10 - var(--q)*10),1)}
+html:not(.js) .seqt{--q:.85}
+.fr{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+.fr:first-child{opacity:1}
+.fr img{display:block;width:100%;height:100%}
+html:not(.js) .fr0{display:none}
+/* the flat mark lies exactly on the timbers seen from above */
+.mk2{position:absolute;left:16.9%;top:14.7%;width:67%;height:66.8%;opacity:clamp(0,calc(var(--q)*10 - 8.5),1)}
+.seqt .tale-ctl{margin-top:-6px;padding-bottom:0}
+@media(max-width:899px){.ab-grid{grid-template-columns:minmax(0,1fr)}.ab-text{display:contents}.ab-grid .tale{order:1}.ab-grid .lede,.ab-grid .facts{order:2}.ab-grid .seqt{margin-block:-8px 4px}}
+@media(min-width:900px){
+  .ab-grid:has(.seqt){grid-template-columns:minmax(0,44fr) minmax(0,56fr)}
+  .seqt{margin-inline:0 calc(var(--pad)*-.7);width:min(108%,(100svh - var(--hh) - 96px)*1.111);justify-self:center}
+  .ab-grid:has(.seqt) .display{font-size:min(3.5vw,4rem)}
+}
+/* mission and the two costs share the green band */
+.mission-grid{display:grid;gap:clamp(36px,6vw,88px);align-items:end}
+.mission .sides{margin-top:0;gap:clamp(22px,3vh,32px);grid-template-columns:1fr}
+.mission .side{border-color:rgba(247,245,240,.28)}
+.mission .side .kicker,.mission .side p:last-child{color:inherit}
+.mission .side p:last-child{opacity:.9}
+.mission .side .h3{margin:6px 0 8px}
+@media(min-width:1000px){.mission-grid{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}}
+/* the name: a dictionary entry, large, beside the story of the word */
+.name-sec{padding-block:clamp(56px,10vh,120px)}
+.nm-grid{display:grid;gap:clamp(28px,5vw,80px);align-items:center}
+.nm-grid .entry{margin-top:0}
+.nm-grid .entry-w{font-size:clamp(3.4rem,2rem + 6vw,7rem);line-height:.95}
+.nm-grid .entry-d{font-size:clamp(1.3rem,1.1rem + .8vw,1.75rem)}
+@media(min-width:900px){.nm-grid{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+.rules-sec .rules li{border-color:var(--line)}
+@media(min-width:1000px){.rules-sec .rules{grid-template-columns:repeat(3,1fr)}.rules-sec .rules li{border-top:2px solid var(--green);padding-top:20px}}
+.mission{padding-block:clamp(52px,9vh,104px)}
+.mission-line{font-family:var(--serif);font-size:clamp(1.9rem,1.2rem + 3vw,3.6rem);line-height:1.12;letter-spacing:-.02em;max-width:19em;margin-top:18px;text-wrap:balance}
+.sides{display:grid;gap:clamp(36px,6vw,72px);margin-top:clamp(28px,5vh,56px)}
+.side{padding-top:20px;border-top:1px solid var(--line)}
+.side .h3{font-size:clamp(1.8rem,1.3rem + 1.6vw,2.6rem);margin:10px 0 16px}
+.side p:last-child{color:var(--soft);max-width:30em}
+@media(min-width:800px){.sides{grid-template-columns:1fr 1fr}}
+.entry{margin-top:clamp(22px,4vh,36px);padding-left:20px;border-left:2px solid var(--brass)}
+.entry-w{font-family:var(--serif);font-style:italic;font-size:2rem;line-height:1.1}
+.entry-m{color:var(--soft)}
+.entry-d{font-family:var(--serif);font-size:1.3rem;line-height:1.3;margin-top:4px}
+.nm-p{margin-top:22px;max-width:32em}
+.src{color:var(--soft);margin-top:22px;max-width:40em}
+.rules{margin-top:clamp(24px,4vh,44px);display:grid;gap:0 56px}
+.rules li{padding:18px 0;border-top:1px solid rgba(247,245,240,.22);font-size:1.1875rem;line-height:1.45}
+@media(min-width:800px){.rules{grid-template-columns:1fr 1fr}}
+.where-grid{display:grid;gap:36px clamp(36px,6vw,80px)}
+.where-grid{padding:clamp(22px,3vw,40px);background:var(--paper);border:1px solid var(--line);border-radius:22px}
+.where-grid .h3{font-size:clamp(1.7rem,1.3rem + 1.4vw,2.4rem)}
+.where-grid p{margin-top:14px;color:var(--soft);max-width:30em}
+.where-grid .btn{margin-top:22px}
+@media(max-width:799px){.where-grid{width:calc(100% - var(--pad)*2);gap:28px}.where-grid>div+div{padding-top:28px;border-top:1px solid var(--line)}}
+@media(min-width:800px){.where-grid{grid-template-columns:1fr 1fr}}
+.two{display:grid;gap:clamp(20px,4vw,64px)}
+@media(min-width:900px){.two{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+@media(min-width:800px){.where-grid{margin-inline:auto;width:min(100% - var(--pad)*2,var(--max) - var(--pad)*2)}}
+.zchk{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;align-items:stretch}.where-grid .zchk .btn,.where-grid .zchk{margin-top:0}.where-grid form.zchk,.where-grid span.zchk{margin-top:14px}.zchk .zf{flex:0 1 10rem;display:flex;align-items:center;gap:8px;min-height:52px;padding:0 6px 0 16px;border:1px solid var(--line);border-radius:12px;background:var(--linen);font-weight:500}.zchk .zf input{flex:1;min-width:0;width:100%;min-height:50px;border:0;background:none;font:inherit;color:inherit;outline:0}.zchk .zf:focus-within{box-shadow:0 0 0 2px var(--green)}.zchk .err{flex:1 0 100%;margin:0}.zchk .err:empty{display:none}.zchk input[type=email]{flex:1 1 12rem;min-width:0;min-height:52px;padding:0 16px;border:1px solid var(--line);border-radius:12px;background:var(--paper);font:inherit;color:inherit}.where-grid .zans{font:400 1.375rem/1.25 var(--serif);color:var(--ink);margin-top:18px}
+.nm-grid .kicker{margin-bottom:8px}
+@media(max-width:899px){
+  .sec,.name-sec,.mission{padding-block:36px}
+  .ab-hero{padding-block:22px 18px}
+  .ab-hero .display{margin-top:6px}
+  .facts{margin-top:16px;padding-top:6px}
+  .mission-grid{gap:22px}.mission-line{margin-top:8px}.mission .sides{gap:18px}.side{padding-top:14px}
+  .nm-grid{gap:18px}.nm-p,.src{margin-top:12px}
+  .rules{margin-top:12px}.rules li{padding:12px 0}
+  .where-grid .btn{margin-top:14px}.where-grid p{margin-top:8px}
+}
+/* very large text */
+@media(max-width:699px){.facts dt,.facts dd{white-space:normal;min-width:0;overflow-wrap:anywhere}.facts dd{text-align:right}.tale-ctl{flex-wrap:wrap}.tale-ctl span{white-space:normal}.ab-grid{overflow-x:clip}}

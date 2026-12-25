@@ -1,0 +1,81 @@
+{% extends "es_front_layout.html" %}
+{#- About (WEB-021, WEB-033): why the service exists, its name, what to expect and the area check. In Spanish; a draft for a native reader (WEB-002, WORD-013). -#}
+{% block title %}Acerca de {{ laftly_core::api::brand().es().display_name() }}{% endblock %}
+{% block description %}{{ laftly_core::api::brand().es().display_name() }} es un servicio para pedir cotizaciones. Por qué empezamos, por qué es gratis para usted y de dónde viene el nombre.{% endblock %}
+{% block sheet %}<link rel="stylesheet" href="/static/site/about.css">{% endblock %}
+{% block preload %}
+<link rel="preload" as="image" type="image/avif" href="/static/site/tim/00.m.avif" media="(max-width:699px)" fetchpriority="high">
+<link rel="preload" as="image" type="image/avif" href="/static/site/tim/00.avif" media="(min-width:700px)" fetchpriority="high">
+{% endblock %}
+{% block content %}
+<section class="ab-hero" aria-labelledby="ab-h">
+  <div class="shell ab-grid">
+    <div class="ab-text">
+      <p class="kicker">Acerca de nosotros</p>
+      <h1 class="display" id="ab-h"><span class="ln">Pedir cotizaciones</span> <span class="ln">no debería ser</span> <span class="ln"><em>otro trabajo.</em></span></h1>
+      <p class="lede">Usted llama a uno y a otro, y espera respuesta. Los negocios locales dedican tiempo a cotizaciones que no llegan a nada. Fundamos {{ laftly_core::api::brand().es().display_name() }} para ahorrarles tiempo a todos.</p>
+      <dl class="facts">
+        <div><dt>Fundada en</dt><dd>2027</dd></div>
+        <div><dt>Empresa</dt><dd>{{ laftly_core::api::brand().es().legal_name() }}</dd></div>
+        <div><dt>Abrimos</dt><dd>Una zona a la vez</dd></div>
+      </dl>
+    </div>
+    <div class="tale seqt" id="tale">
+      <div class="seq" role="img" aria-label="Dos maderos de abeto, con muescas y ensamblados. Vistos desde arriba forman el símbolo de {{ laftly_core::api::brand().es().display_name() }}."><div class="seq-w" data-n="25"><picture class="fr"><source media="(max-width:699px)" type="image/avif" srcset="/static/site/tim/24.m.avif"><source type="image/avif" srcset="/static/site/tim/24.avif"><source media="(max-width:699px)" type="image/webp" srcset="/static/site/tim/24.m.webp"><img src="/static/site/tim/24.webp" width="960" height="864" alt="" fetchpriority="high" decoding="async"></picture><picture class="fr fr0"><source media="(max-width:699px)" type="image/avif" srcset="/static/site/tim/00.m.avif"><source type="image/avif" srcset="/static/site/tim/00.avif"><source media="(max-width:699px)" type="image/webp" srcset="/static/site/tim/00.m.webp"><img src="/static/site/tim/00.webp" width="960" height="864" alt=""  decoding="async"></picture></div><img class="mk2" src="/static/site/brand/laftly-mark-evergreen.svg" width="446" height="399" alt=""></div>
+      <p class="tale-ctl"><span aria-hidden="true">Separados</span><input type="range" min="0" max="1000" value="1000" aria-label="Deslice para unir los dos troncos y formar la marca de {{ laftly_core::api::brand().es().display_name() }}"><span aria-hidden="true">Juntos</span></p>
+    </div>
+
+  </div>
+</section>
+<section class="mission on-green" id="mission" aria-labelledby="mission-k">
+  <div class="shell mission-grid">
+    <div>
+      <h2 class="kicker" id="mission-k" data-r>Nuestra misión</h2>
+      <p class="mission-line" data-r>Que arreglar la casa sea sencillo, y que sea justo para quienes hacen el trabajo.</p>
+    </div>
+    <div class="sides">
+      <div class="side"><p class="kicker">Para usted</p><h3 class="h3">Gratis.</h3><p>Usted nunca le paga a {{ laftly_core::api::brand().es().display_name() }}, elija a alguien o no.</p></div>
+      <div class="side"><p class="kicker">Para negocios</p><h3 class="h3">Una tarifa fija, <em>según el tamaño del trabajo.</em></h3><p>Ver trabajos y cotizar es gratis. Un negocio paga solo si lo eligen y acepta.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec name-sec" id="name" aria-labelledby="nm-h">
+  <div class="shell nm-grid">
+    <div class="entry">
+      <p class="entry-w" lang="no">laft</p>
+      <p class="entry-m">noruego, sustantivo</p>
+      <p class="entry-d">La esquina donde dos troncos se traban.</p>
+    </div>
+    <div>
+      <p class="kicker">Nuestro nombre</p>
+      <h2 class="h2" id="nm-h" data-r>Dos troncos. <em>Todo encaja.</em></h2>
+      <p class="nm-p">Viene de una antigua manera noruega de construir con troncos. Cada uno se corta para asentarse sobre el de abajo, y las esquinas se traban. Algunas casas hechas así en el siglo XIII siguen en pie.</p>
+      <p class="src">Fuente: Store norske leksikon, snl.no/lafting.</p>
+    </div>
+  </div>
+</section>
+
+<section class="sec linen rules-sec" aria-labelledby="rules-h">
+  <div class="shell">
+    <h2 class="h2" id="rules-h" data-r>Qué puede <em>esperar</em></h2>
+    <ul class="rules" data-r data-late><li>Su número nunca se comparte. Su nombre de pila y su dirección van solo al negocio que usted elija.</li><li>No clasificamos, calificamos ni recomendamos negocios. Usted decide.</li><li>No podemos prometer cotizaciones. No todos los negocios responden.</li></ul>
+  </div>
+</section>
+
+<section class="sec" id="who" aria-labelledby="where-h">
+  <div class="shell where-grid">
+    <div data-r>
+      <h2 class="h3" id="where-h">¿Estamos en <em>su zona?</em></h2>
+      <p>Abrimos una zona a la vez. Escriba su código postal.</p>
+      <form class="zchk" id="zchk" novalidate><label class="zf"><span>ZIP</span><input id="zchk-in" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="5" aria-describedby="zchk-err"></label><button class="btn" type="submit"><span>Consultar</span></button><p class="err" id="zchk-err" role="alert"></p></form>
+      <div id="zchk-yes" role="status" hidden><p class="zans">Estamos en <b data-town></b>.</p><a class="btn" href="/es#start"><span>Pedir cotizaciones</span> <svg class="arr" viewBox="0 0 18 12" aria-hidden="true" focusable="false"><path d="M0 6h16M11 1l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></a></div>
+      <form id="zchk-no" role="status" novalidate hidden><p class="zans">Todavía no llegamos al <b data-zip></b>.</p><p>Abrimos una zona a la vez. Deje su correo y le avisaremos si llegamos a la suya.</p><span class="zchk"><input id="zchk-em" type="email" autocomplete="email" placeholder="Su correo" aria-label="Su correo electrónico"><button class="btn" type="submit"><span>Avísenme</span></button></span><p class="note" id="zchk-note" role="status"></p></form>
+    </div>
+    <div data-r data-late>
+      <h2 class="h3">¿Necesita ayuda?</h2>
+      <p>Envíe AYUDA en su conversación de texto con {{ laftly_core::api::brand().es().display_name() }}, o un mensaje desde la página de Ayuda. Una persona de {{ laftly_core::api::brand().es().display_name() }} lo lee, normalmente en un plazo de 2 días, o de 24 horas si su trabajo es urgente. No revisamos los mensajes las 24 horas. En una emergencia, llame al 911.</p>
+    </div>
+  </div>
+</section>
+{% endblock %}

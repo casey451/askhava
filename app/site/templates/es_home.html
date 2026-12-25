@@ -1,83 +1,105 @@
-{% extends "site_layout.html" %}
-{#- The Spanish home page, /es (T202; WEB-002, WEB-005, WEB-021, WEB-022, WORD-002, WORD-007,
-    WORD-013), the twin of home.html with its fee line and privacy line in Spanish. All Spanish here is
-    a draft marked for native-speaker review (WORD-002, D-180). The fee amounts come from the fee tiers
-    (`payments::api::Tier`). The home page's numbers stay on the English page. The footer is the
-    Spanish one. T608 (WEB-027, D-4246, D-4252): the English home's section classes on the same
-    words, the kicker in the small-label style and no italic accent. T725 (WEB-017, WORD-013,
-    TXT-003, D-5402): only while `texting` holds the homeowner number does the chat line give way
-    to the number and its Spanish consent line (a draft, with PARAR), together; otherwise the page
-    is as before. -#}
-{% block lang %}es{% endblock %}
-{% block title %}Cotizaciones locales para casas en {{ market.short_name }}{% endblock %}
-{% block content %}
-{%- let brand = laftly_core::api::brand().es().display_name() %}
-<section class="hero es-hero">
-<picture class="hero-photo">
-<source media="(max-width: 767px)" type="image/webp" srcset="/static/site/photos/hero-kitchen-phone.webp" width="557" height="343">
-<img src="/static/site/photos/hero-kitchen.webp" width="557" height="941" alt="" fetchpriority="high" decoding="async">
-</picture>
-<div class="hero-text">
-<p class="kicker">Para casas en {{ market.name }}</p>
-<h1 class="display">Reciba cotizaciones de negocios de {{ market.short_name }} sin dar su número.</h1>
-<p class="lede">Díganos qué necesita y nosotros preguntamos por usted. Los negocios de {{ market.short_name }} que hacen ese trabajo envían sus cotizaciones, y usted las ve en una sola página. Elija una, o ninguna.</p>
-<p><a class="button" href="/request">Pida cotizaciones</a></p>
-<p class="more"><a href="/es/how-it-works">Vea cómo funciona</a></p>
-<div class="request-box">
-{%- if let Some(number) = texting %}
-<p>Mande un mensaje de texto a {{ brand }} al <strong>{{ number }}</strong> para pedir cotizaciones. Este número solo recibe textos, no llamadas.</p>
-<p>Enviar un texto a {{ brand }} es su permiso para recibir textos automáticos sobre su solicitud. Pueden aplicar cargos por mensajes y datos. Responda PARAR para dejar de recibir textos. <a href="/sms-terms">Términos</a> y <a href="/privacy">Privacidad</a>.</p>
-{%- else %}
-<p>Empiece en el chat de este sitio. No necesita enviar textos ni llamar.</p>
-{%- endif %}
-<p>Es gratis para usted. El negocio que usted elija le paga a {{ brand }} una tarifa de presentación fija según el tamaño del trabajo: ${{ fees.small }}, ${{ fees.medium }} o ${{ fees.large }}.</p>
-</div>
-</div>
-</section>
-
-<section class="night home-band fair">
-<h2 class="section-title">Cómo cuidamos su privacidad</h2>
-<p>Su número nunca se comparte. Los negocios ven el trabajo, no a usted. Su nombre de pila y su dirección van solo al negocio que usted elija.</p>
-<p>Nadie paga por salir primero. Las cotizaciones aparecen en el orden en que llegaron. {{ brand }} no califica ni ordena a los negocios.</p>
-</section>
-
-<section class="section biz-text">
-<h2 class="section-title">Para negocios</h2>
-<p>Cotice gratis. Pague solo si un propietario lo elige.</p>
-<p>Oferta de lanzamiento: no paga la tarifa de presentación por su primer trabajo ganado, de cualquier tamaño, si se registra en los primeros 90 días o dentro de los 90 días después de que abra su oficio.</p>
-<p><a href="/es/business">Información para negocios</a></p>
-</section>
-
-<section class="section who">
-<div>
-<h2>Quién opera {{ brand }}</h2>
-<p>{{ brand }} lo opera {{ laftly_core::api::brand().es().legal_name() }}, un negocio de Lake Havasu City. Su dueño vive en Havasu.</p>
-{%- if let Some(address) = who.mailing_address %}
-<p class="who-fact">Dirección postal: {{ address }}</p>
-{%- endif %}
-{%- if let Some(url) = who.record_url %}
-<p class="who-fact"><a href="{{ url }}">{{ laftly_core::api::brand().es().legal_name() }} en el sitio de la Arizona Corporation Commission</a></p>
-{%- endif %}
-{%- if let Some(number) = who.city_license %}
-<p class="who-fact">Licencia comercial de Lake Havasu City: {{ number }}</p>
-{%- endif %}
-<p class="who-fact">Correo de ayuda: <a href="mailto:help@{{ laftly_core::api::brand().domain() }}">help@{{ laftly_core::api::brand().domain() }}</a></p>
-<p>El dueño tiene un trabajo de tiempo completo. Las solicitudes de registro normalmente se revisan en 4 días, las preguntas de ayuda y de cobros normalmente en 2 días, y esta página indica cuando el dueño no está.</p>
-</div>
-<div class="note-911">
-<p data-fixed="WEB-022">{{ brand }} no es un servicio de emergencias y no evalúa qué requiere una respuesta de emergencia. Si su mensaje menciona gas, humo, fuego, una alarma de monóxido de carbono sonando o un cable eléctrico caído, le enviamos un recordatorio automático para que llame al 911. No dependa de {{ brand }} en una emergencia: llame al 911.</p>
-</div>
-</section>
-<p lang="en"><a href="/">This page in English</a></p>
+{% extends "es_front_layout.html" %}
+{#- The home page (WEB-001, WEB-005, WEB-009, WEB-022, WEB-028, WEB-031): the film, the request box, the job tiles, three steps and what a business sees. Works with no script: the first picture stands, and the box posts her words and ZIP to /request. In Spanish; a draft for a native reader (WEB-002, WORD-013). -#}
+{% block title %}El buen trabajo empieza cuando todo encaja{% endblock %}
+{% block description %}Díganos qué necesita su casa. Los negocios locales pueden enviarle cotizaciones, y usted elige la que le convenga. No le cuesta nada.{% endblock %}
+{% block sheet %}<link rel="stylesheet" href="/static/site/home.css">{% endblock %}
+{% block preload %}
+<link rel="preload" as="image" type="image/avif" href="/static/site/film/first.m.avif" media="(max-width:699px)" fetchpriority="high">
+<link rel="preload" as="image" type="image/avif" imagesrcset="assets/film/first-1000.avif 1000w, assets/film/first-1920.avif 1920w" imagesizes="100vw" media="(min-width:700px)" fetchpriority="high">
 {% endblock %}
-{% block footer %}
-<h2>Para propietarios</h2>
-<ul class="footer-links">
-<li><a href="/es/how-it-works">Cómo funciona</a></li>
-<li><a href="/services" hreflang="en">Servicios</a> (en inglés)</li>
-<li><a href="/request">Pida cotizaciones</a></li>
-<li><a href="/help" hreflang="en">Ayuda</a> (en inglés)</li>
-</ul>
-<p>Cotizaciones locales. Usted elige.</p>
-<p>{{ laftly_core::api::brand().es().display_name() }} no es contratista y no realiza, cotiza ni supervisa trabajos. Pasamos su solicitud y le mostramos cotizaciones de negocios locales independientes, tal como las escribieron. Usted elige y contrata directamente al negocio.</p>
+{% block content %}
+<section class="hero" id="film" data-f="wait" aria-labelledby="hero-h">
+  <div class="fm">
+    <div class="fm-pic">
+      <picture><source media="(max-width:699px)" type="image/avif" srcset="/static/site/film/first.m.avif"><source media="(max-width:699px)" srcset="/static/site/film/first.m.webp"><source type="image/avif" srcset="/static/site/film/first-1000.avif 1000w, /static/site/film/first-1920.avif 1920w" sizes="100vw"><img id="fm-first" src="/static/site/film/first-1000.webp" width="1920" height="1080" alt="" fetchpriority="high" decoding="async"></picture>
+      <video id="fm-v" muted playsinline preload="none" tabindex="-1" aria-hidden="true"></video>
+      <img class="fm-last" id="fm-last" width="1920" height="1080" alt="" decoding="async" hidden>
+      <div class="fm-q" aria-hidden="true">
+        <p class="fq"><b>$265</b></p>
+        <p class="fq"><b>$310</b></p>
+        <p class="fq"><b>$295</b></p>
+      </div>
+    </div>
+    <div class="fm-shade"></div>
+    <div class="fm-txt" aria-hidden="true"><p class="fm-typ"><i></i><i></i><i></i></p><p class="fm-say">La puerta del garaje no sube.</p></div>
+    <div class="fm-low">
+      <p class="fm-cap" aria-hidden="true"><span>Algo falla. A llamar a medio mundo.</span><span>Lo explica una vez. Y otra. Y otra.</span><span>Y después, a esperar.</span><span>Dígaselo a {{ laftly_core::api::brand().es().display_name() }} una vez.</span><span>Nosotros nos encargamos.</span><span>Pedimos cotizaciones a negocios locales.</span><span>Todas en un solo lugar.</span><span>Elija la que le convenga.</span><span>Por precio, fecha o reseñas.</span><span>Solo el que elija recibe su dirección.</span><span>Y solo ese negocio puede llamarle.</span><span>Así, su día sigue siendo suyo.</span><span>Cuando algo más falle, díganos.</span><span>¡Y {{ laftly_core::api::brand().es().display_name() }} no le cuesta nada!</span></p>
+      <p class="fm-ctl" role="group" aria-label="La película">
+        <button type="button" class="fb" id="fm-play" aria-label="Pausar la película"><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5l11 7-11 7z"/></svg></button>
+        <button type="button" class="fb" id="fm-snd" aria-label="Activar el sonido"><svg class="i-off" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9.5h3.5L12 6v12l-4.500-3.500H4zM15.300 9.200l1.300-1.300 2 2 2-2 1.300 1.300-2 2 2 2-1.300 1.300-2-2-2 2-1.300-1.300 2-2z"/></svg><svg class="i-on" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9.500h3.500L12 6v12l-4.500-3.500H4zM14.500 8.200a5 5 0 0 1 0 7.600l1.200 1.300a6.800 6.800 0 0 0 0-10.200z"/></svg></button>
+        <button type="button" class="fb fb-w" id="fm-skip" aria-label="Saltar la película">Saltar</button>
+        <button type="button" class="fb fb-w" id="fm-again" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5l11 7-11 7z"/></svg><span>Ver la película</span></button>
+      </p>
+    </div>
+  </div>
+  <div class="fm-side">
+    <div class="fm-end">
+      <svg class="fm-word" viewBox="-0.500 0 262.900 102" aria-hidden="true" focusable="false"><path transform="translate(-6.900 80)" d="M75.9 1.2Q69.6 1.2 65.5 -0.85Q61.4 -2.9 59.45 -6.35Q57.5 -9.8 57.5 -14Q57.5 -18.6 59.85 -22.1Q62.2 -25.6 66.95 -27.6Q71.7 -29.6 78.9 -29.6H91.4Q91.4 -33.3 90.4 -35.75Q89.4 -38.2 87.3 -39.4Q85.2 -40.6 81.7 -40.6Q77.9 -40.6 75.25 -38.95Q72.6 -37.3 72 -33.9H58.9Q59.4 -39.3 62.45 -43.25Q65.5 -47.2 70.55 -49.4Q75.6 -51.6 81.8 -51.6Q88.9 -51.6 94.1 -49.2Q99.3 -46.8 102.1 -42.3Q104.9 -37.8 104.9 -31.2V0H93.5L92 -7.7Q90.9 -5.7 89.4 -4.1Q87.9 -2.5 85.9 -1.3Q83.9 -0.1 81.4 0.55Q78.9 1.2 75.9 1.2ZM217 22 229.2 -5.6H226.2L206 -50.4H220.7L235.1 -17.9L248.1 -50.4H262.4L231.3 22ZM6.9 0V-70H20.4V-10.5H51.1V0ZM116.3 0V-39.1H109.4V-50.4H116.3V-54.9Q116.3 -61.2 118.4 -64.9Q120.5 -68.6 124.45 -70.3Q128.4 -72 133.7 -72H139.9V-60.5H135.7Q132.5 -60.5 131.15 -59.25Q129.8 -58 129.8 -54.9V-50.4H140.7V-39.1H129.8V0ZM170.3 0Q165 0 161.05 -1.65Q157.1 -3.3 154.9 -7.15Q152.7 -11 152.7 -17.7V-39.1H144.1V-50.4H152.7L154.2 -64.1H166.2V-50.4H179.5V-39.1H166.2V-17.5Q166.2 -14.1 167.7 -12.8Q169.2 -11.5 172.8 -11.5H179.4V0ZM187.4 0V-72H200.9V0ZM79.1 -9.2Q81.7 -9.2 83.75 -10.15Q85.8 -11.1 87.3 -12.75Q88.8 -14.4 89.65 -16.55Q90.5 -18.7 90.8 -21.2V-21.3H80.5Q77.4 -21.3 75.45 -20.55Q73.5 -19.8 72.6 -18.4Q71.7 -17 71.7 -15.2Q71.7 -13.2 72.6 -11.9Q73.5 -10.6 75.2 -9.9Q76.9 -9.2 79.1 -9.2Z"/></svg>
+      <h1 class="fm-h" id="hero-h"><span class="ln">El buen trabajo</span> <span class="ln">empieza cuando</span> <span class="ln"><em>todo encaja.</em></span></h1>
+    </div>
+    <div class="start" id="start">
+      <form class="ask" id="ask" action="/request" method="post" novalidate>
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label class="ask-h" for="job">¿Qué necesita su casa?</label>
+        <p class="hint-row" id="ask-note"><span class="hint" id="ask-hint">Cotizaciones locales, gratis.</span><a class="hint tl" id="ask-lang" href="/#start" hreflang="en" lang="en" hidden>Prefer English?</a><span class="err" id="ask-err" role="alert"></span></p>
+        <div class="ask-b">
+          <textarea id="job" name="words" rows="2" maxlength="{{ words_max }}" aria-describedby="ask-note" placeholder="El calentador de agua está goteando…"></textarea>
+          <div class="ask-r">
+            <label class="zf"><span>ZIP</span><input id="zip" name="zip" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="5" aria-describedby="ask-err"></label>
+            <button class="btn" type="submit"><span>Pedir cotizaciones</span></button>
+          </div>
+        </div>
+        <p class="ask-area">Abrimos una zona a la vez.</p>
+      </form>
+    </div>
+  </div>
+  <p class="vh">Una película corta. Empieza sin sonido. A alguien se le atasca la puerta del garaje, le gotea el calentador de agua y se le va la luz. Se lo dice una vez a {{ laftly_core::api::brand().es().display_name() }}, ve las cotizaciones y elige una. Negocios locales arreglan la puerta, el calentador, las luces y el aire acondicionado. Su número nunca se comparte, así que los demás nunca llaman. Su nombre de pila y su dirección van solo al negocio que elige. {{ laftly_core::api::brand().es().display_name() }} no le cuesta nada. Termina con dos maderos que forman el símbolo de {{ laftly_core::api::brand().es().display_name() }}.</p>
+</section>
+<section class="svc" id="services" aria-labelledby="svc-h">
+  <div class="shell">
+    <h2 class="sm" id="svc-h">¿Qué tipo de trabajo es?</h2>
+    <p class="sub">Toque uno para empezar. No tiene que saber a quién llamar.</p>
+    <ul class="tiles">
+      <li><button type="button" class="tile" data-svc="plumbing"><picture><source type="image/avif" srcset="/static/site/hero/heater-t.avif"><img src="/static/site/hero/heater-t.webp" width="440" height="352" alt="" decoding="async"></picture><span>Plomería</span></button></li>
+      <li><button type="button" class="tile" data-svc="ac"><picture><source type="image/avif" srcset="/static/site/hero/ac-t.avif"><img src="/static/site/hero/ac-t.webp" width="440" height="352" alt="" decoding="async"></picture><span>Aire y calefacción</span></button></li>
+      <li><button type="button" class="tile" data-svc="electrical"><picture><source type="image/avif" srcset="/static/site/hero/lamps-t.avif"><img src="/static/site/hero/lamps-t.webp" width="440" height="352" alt="" decoding="async"></picture><span>Electricidad</span></button></li>
+      <li><button type="button" class="tile" data-svc="garage"><picture><source type="image/avif" srcset="/static/site/hero/garage-t.avif"><img src="/static/site/hero/garage-t.webp" width="440" height="352" alt="" decoding="async"></picture><span>Puertas de garaje</span></button></li>
+      <li><button type="button" class="tile" data-svc="handyman"><picture><source type="image/avif" srcset="/static/site/hero/gate-t.avif"><img src="/static/site/hero/gate-t.webp" width="440" height="352" alt="" decoding="async"></picture><span>Arreglos varios</span></button></li>
+      <li><button type="button" class="tile" data-svc="cleaning"><picture><source type="image/avif" srcset="/static/site/hero/clean-t.avif"><img src="/static/site/hero/clean-t.webp" width="440" height="352" alt="" decoding="async"></picture><span>Limpieza</span></button></li>
+      <li><button type="button" class="tile" data-svc="yard"><picture><source type="image/avif" srcset="/static/site/hero/yard-t.avif"><img src="/static/site/hero/yard-t.webp" width="440" height="352" alt="" decoding="async"></picture><span>Jardinería</span></button></li>
+      <li><button type="button" class="tile tile-x" data-svc=""><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg><span>Otra cosa</span></button></li>
+    </ul>
+  </div>
+</section>
+
+<section class="how" id="how" aria-labelledby="how-h">
+  <div class="shell">
+    <div class="sm-row"><h2 class="sm" id="how-h">Cómo funciona</h2><a class="more" href="/es/how-it-works">Ver cada paso</a></div>
+    <ol class="how-list">
+      <li><picture><source type="image/avif" srcset="/static/site/hero/step-1.avif"><img src="/static/site/hero/step-1.webp" width="720" height="480" alt="" loading="lazy" decoding="async"></picture><span class="num" aria-hidden="true">1</span><div><h3>Cuéntenos una vez</h3><p>Empiece con una o dos frases, y una foto si tiene. Le haremos unas preguntas rápidas.</p></div></li>
+      <li><picture><source type="image/avif" srcset="/static/site/hero/step-2.avif"><img src="/static/site/hero/step-2.webp" width="720" height="480" alt="" loading="lazy" decoding="async"></picture><span class="num" aria-hidden="true">2</span><div><h3>Nosotros buscamos</h3><p>Su solicitud llega a negocios locales. Tienen 24 horas para cotizar. No todos responden.</p></div></li>
+      <li><picture><source type="image/avif" srcset="/static/site/hero/step-3.avif"><img src="/static/site/hero/step-3.webp" width="720" height="480" alt="" loading="lazy" decoding="async"></picture><span class="num" aria-hidden="true">3</span><div><h3>Usted elige</h3><p>Compare el precio o la tarifa de visita, la fecha y las reseñas. Para usted es gratis. El negocio que elija nos paga una tarifa fija.</p></div></li>
+    </ol>
+  </div>
+</section>
+
+<section class="priv" id="private" aria-labelledby="priv-h">
+  <div class="shell priv-grid">
+    <div class="priv-text">
+      <h2 class="h2" id="priv-h">Sin lluvia de <em>llamadas</em></h2>
+      <p class="lede">Los negocios ven el trabajo, la ciudad y las fotos que agregue. Solo el que elija recibe su nombre de pila y su dirección, una vez que el negocio confirma. Le llama por una línea privada, así que su número queda oculto.</p>
+    </div>
+    <article class="pcard" id="pcard" aria-labelledby="pcard-h">
+      <h3 class="pcard-h" id="pcard-h">Lo que ve un negocio</h3>
+      <picture class="ptable"><source type="image/avif" srcset="/static/site/hero/card.avif"><img src="/static/site/hero/card.webp" width="1200" height="800" alt="" loading="lazy" decoding="async"></picture>
+      <p class="ptog" role="group" aria-label="Lo que ve un negocio, antes de que usted elija y después de que el negocio confirma"><button type="button" class="seg" id="p-0" aria-pressed="true">Antes de elegir</button><button type="button" class="seg" id="p-1" aria-pressed="false">Ya confirmado</button></p>
+      <dl>
+        <div><dt>Trabajo</dt><dd>La puerta del garaje no sube.</dd></div>
+        <div><dt>Nombre</dt><dd><span class="cover c-open"><span class="vh">No se muestra</span><span aria-hidden="true">Dana</span></span></dd></div>
+        <div><dt>Dirección</dt><dd><span class="cover c-open"><span class="vh">No se muestra</span><span aria-hidden="true">2140 Sample Dr</span></span></dd></div>
+        <div><dt>Teléfono</dt><dd class="p-line"><span class="cover"><span class="vh">No se muestra</span><span aria-hidden="true">(555) 555-0142</span></span><span class="line-ok">Puede llamarle por una línea privada</span></dd></div>
+      </dl>
+    </article>
+  </div>
+</section>
 {% endblock %}

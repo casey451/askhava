@@ -1,48 +1,69 @@
-{% extends "site_layout.html" %}
-{#- The Spanish how-it-works page (T102; WEB-002, WEB-026, WORD-002), the English page's twin. All
-    Spanish here is marked for native-speaker review (WORD-002, D-356). The fee amounts come from
-    the fee tiers (`payments::api::Tier`, D-384). The footer is the Spanish one. The three steps sit in
-    ruled sections with their numbers set in the serif, as on the English page (T610, D-4246). -#}
-{% block lang %}es{% endblock %}
-{% block title %}Cómo funciona{% endblock %}
-{% block content %}
-<h1>Cómo funciona</h1>
-<p>Cuéntenos de un trabajo que necesita. Los negocios de Havasu que hacen ese trabajo pueden cotizar, y usted elige.</p>
-
-<div class="how-steps">
-<section class="how-step" aria-labelledby="paso-1">
-<h2 id="paso-1">1. Díganos qué necesita</h2>
-<p>Conteste unas preguntas cortas y agregue una foto si tiene una. Salvo en una emergencia, usted ve la solicitud antes de que salga. Su nombre y su número nunca aparecen en ella.</p>
-</section>
-
-<section class="how-step" aria-labelledby="paso-2">
-<h2 id="paso-2">2. Los negocios de Havasu cotizan</h2>
-<p>La solicitud va a los negocios de Havasu que aceptan ese tipo de trabajo. Cada uno tiene 24 horas para cotizar. Cada cotización muestra los mismos datos: el precio, lo que incluye y cuándo pueden venir. No todos los negocios responden.</p>
-</section>
-
-<section class="how-step" aria-labelledby="paso-3">
-<h2 id="paso-3">3. Usted elige uno</h2>
-<p>Revise la licencia y las reseñas de cada negocio, y luego elija. Usted contrata directamente al negocio, o puede no elegir ninguno.</p>
-</section>
-</div>
-
-<h2>Cuánto cuesta</h2>
-<p>El negocio que usted elija le paga a {{ laftly_core::api::brand().display_name() }} una tarifa de presentación fija (${{ fees.small }}, ${{ fees.medium }} o ${{ fees.large }}, según el tamaño de la cotización). Usted no le paga nada a {{ laftly_core::api::brand().display_name() }}.</p>
-<p>Si ninguna cotización le sirve, puede cerrar la solicitud.</p>
-
-<h2>Empiece una solicitud</h2>
-<p>Empiece en el chat de este sitio. Funciona en cualquier momento, con o sin mensajes de texto.</p>
-<p><a href="/request">Pida cotizaciones en el chat</a></p>
-<p lang="en"><a href="/how-it-works">How it works, in English</a></p>
+{% extends "es_front_layout.html" %}
+{#- How it works (WEB-002, WEB-026): each step, what stays private and who pays. In Spanish; a draft for a native reader (WEB-002, WORD-013). -#}
+{% block title %}Cómo funciona {{ laftly_core::api::brand().es().display_name() }}{% endblock %}
+{% block description %}Díganos qué necesita su casa, vea las cotizaciones que lleguen y elija la que le convenga. Qué pasa en cada paso, qué se mantiene privado y cuánto cuesta.{% endblock %}
+{% block sheet %}<link rel="stylesheet" href="/static/site/pages.css">{% endblock %}
+{% block preload %}
+<link rel="preload" as="image" type="image/avif" href="/static/site/hero/pick.avif" fetchpriority="high">
 {% endblock %}
-{% block footer %}
-<h2>Para propietarios</h2>
-<ul>
-<li><a href="/es/how-it-works">Cómo funciona</a></li>
-<li><a href="/services" hreflang="en">Servicios</a> (en inglés)</li>
-<li><a href="/request">Pida cotizaciones</a></li>
-<li><a href="/help" hreflang="en">Ayuda</a> (en inglés)</li>
-</ul>
-<p>Cotizaciones locales. Usted elige.</p>
-<p>{{ laftly_core::api::brand().display_name() }} no es contratista y no realiza, cotiza ni supervisa trabajos. Pasamos su solicitud y le mostramos cotizaciones de negocios locales independientes, tal como las escribieron. Usted elige y contrata directamente al negocio.</p>
+{% block content %}
+<section class="pg-hero" aria-labelledby="pg-h">
+  <div class="shell pg-grid">
+    <div class="pg-text">
+      <p class="kicker">Cómo funciona</p>
+      <h1 class="display" id="pg-h"><span class="ln">Cuéntenos una vez.</span> <span class="ln">Vea sus cotizaciones.</span> <span class="ln"><em>Elija la que le convenga.</em></span></h1>
+      <p class="lede">Qué pasa en cada paso, qué se mantiene privado y quién paga (usted no).</p>
+      <p class="pg-go"><a class="btn" href="/es#start"><span>Pedir cotizaciones</span> <svg class="arr" viewBox="0 0 18 12" aria-hidden="true" focusable="false"><path d="M0 6h16M11 1l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></a></p>
+    </div>
+    <div class="pg-pic r32"><picture><source type="image/avif" srcset="/static/site/hero/pick.avif"><img src="/static/site/hero/pick.webp" width="1200" height="800" fetchpriority="high" decoding="async" alt="Una persona de suéter amarillo mira su teléfono, sentada al sol en la entrada de su casa."></picture></div>
+  </div>
+</section>
+<section class="sec" aria-labelledby="steps-h">
+  <div class="shell">
+    <h2 class="vh" id="steps-h">Los tres pasos</h2>
+    <ol class="rows" data-step="1">
+      <li class="rw">
+        <div class="rw-t"><span class="num" aria-hidden="true">1</span><h3 class="h2" data-r>Díganos qué necesita</h3><p>Empiece con una o dos frases. Después conteste unas preguntas rápidas y automáticas, por mensaje de texto o en el chat de este sitio. Si quiere, agregue una foto, sin personas ni números de casa.</p><p>Los negocios ven el trabajo, la ciudad y las fotos que usted agregue. No ven el nombre, el número ni la dirección de usted.</p><details class="fold"><summary>¿Cuándo se envía?</summary><p>Usted ve la solicitud antes de que se envíe, y puede enviarla o cambiarla. Si no hace nada, se envía a los 30 minutos. Las urgentes salen sin esa espera. De 8 p.m. a 8 a.m. solo salen las urgentes, y solo a los negocios que aceptan trabajos de noche. Las demás salen a las 8 a.m.</p></details></div>
+        <div class="rw-v"><div class="rw-bg"><picture><source type="image/avif" srcset="/static/site/hero/how-a.avif"><img src="/static/site/hero/how-a.webp" width="1200" height="800" alt="" loading="lazy" decoding="async"></picture><picture class="rw-bg2"><source type="image/avif" srcset="/static/site/hero/how-w.avif"><img src="/static/site/hero/how-w.webp" width="1200" height="800" alt="" loading="lazy" decoding="async"></picture></div><p class="bub" aria-hidden="true">La puerta del garaje no sube.</p></div>
+      </li>
+      <li class="rw">
+        <div class="rw-t"><span class="num" aria-hidden="true">2</span><h3 class="h2" data-r>Los negocios locales cotizan</h3><p>La solicitud va a los negocios locales que aceptan ese tipo de trabajo. El negocio que quiera el trabajo tiene 24 horas para cotizar. No todos los negocios responden.</p><p>Cada cotización muestra el precio o la tarifa de visita, lo que incluye y cuándo pueden venir. Si tienen reseñas, usted recibe los enlaces. Si el trabajo requiere licencia, usted ve el número de licencia. La cotización de un handyman dice “No es contratista con licencia”.</p><details class="fold"><summary>¿Cómo veo mis cotizaciones?</summary><p>En su página privada de cotizaciones. Si se comunica con nosotros por mensaje de texto, también le avisamos por texto cuando llega una. Algunas reparaciones necesitan primero una visita: en ese caso la cotización es una tarifa de visita, y el negocio calcula el precio del trabajo en el lugar.</p></details></div>
+        <div class="rw-v"><div class="rw-bg rw-own"><picture><source type="image/avif" srcset="/static/site/hero/street.avif"><img src="/static/site/hero/street.webp" width="1200" height="800" alt="" loading="lazy" decoding="async"></picture></div>
+          <article class="jcard" aria-label="Ficha del trabajo">
+            <p class="jcard-h"><span>Lo que recibe un negocio</span><span>Trabajo 1038</span></p>
+            <dl><div><dt>Trabajo</dt><dd>La puerta del garaje no sube.</dd></div><div><dt>Puerta</dt><dd>Para dos carros, con motor eléctrico.</dd></div><div><dt>Ciudad</dt><dd>Springfield</dd></div><div><dt>Cuándo</dt><dd>En la próxima semana</dd></div><div><dt>Enviada a</dt><dd>3 negocios</dd></div></dl>
+          </article>
+        </div>
+      </li>
+      <li class="rw">
+        <div class="rw-t"><span class="num" aria-hidden="true">3</span><h3 class="h2" data-r>Elija la que le convenga</h3><p>Usted contrata directamente al negocio. Si ninguna cotización le convence, no tiene que elegir. No ponemos a un negocio por encima de otro ni revisamos el trabajo, los antecedentes o el seguro de los negocios, así que infórmese sobre cada uno.</p><p>Cuando usted elige, el negocio tiene 4 horas para confirmar, contadas solo durante el día, o 60 minutos si el trabajo es urgente. Si el negocio no confirma, usted vuelve a sus otras cotizaciones.</p><details class="fold"><summary>¿Cómo se cuentan las horas?</summary><p>Solo cuentan las horas de 8 a.m. a 8 p.m., hora del lugar del trabajo. El negocio puede agregar 2 horas más una sola vez, salvo si el trabajo es urgente. Los 60 minutos corren de día o de noche.</p></details></div>
+        <div class="rw-v qv" aria-hidden="true"><div class="rw-bg rw-own"><picture><source type="image/avif" srcset="/static/site/hero/how-w.avif"><img src="/static/site/hero/how-w.webp" width="1200" height="800" alt="" loading="lazy" decoding="async"></picture></div>
+          <p class="qv-q qv-on"><b><small>#1</small> <span data-qn="0">Sample Door Co.</span></b><span>$65</span><i><u>Tarifa de visita</u> <u>Mañana</u></i><i>Se descuenta de la reparación.</i><em>Elegida</em></p>
+          <p class="qv-q"><b><small>#2</small> <span data-qn="1">Sample Garage Co.</span></b><span>$49</span><i><u>Tarifa de visita</u> <u>El jueves</u></i><i>Se suma a la reparación.</i></p>
+        </div>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section class="sec on-green" aria-labelledby="pv-h">
+  <div class="shell two">
+    <h2 class="h2" id="pv-h" data-r>Sus datos <em>son suyos</em></h2>
+    <ul class="lines"><li>Su número nunca se comparte. Su nombre de pila y su dirección van solo al negocio que usted elija.</li><li>El negocio que elija le llama por una línea privada. Si usted prefiere el correo electrónico, también recibe su dirección de correo.</li><li>Si el negocio le pide su número en esa llamada, usted puede decir que no. {{ laftly_core::api::brand().es().display_name() }} nunca se lo da a ningún negocio.</li></ul>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="gk-h">
+  <div class="shell two">
+    <h2 class="h2" id="gk-h" data-r>Conviene <em>saber</em></h2>
+    <ul class="lines"><li>{{ laftly_core::api::brand().es().display_name() }} es un servicio para pedir cotizaciones, y a usted no le cuesta nada. El negocio que usted elija le paga a {{ laftly_core::api::brand().es().display_name() }} una tarifa fija de presentación: $25, ${{ fees.medium }} o $199, según el tamaño del trabajo.</li><li>Usted ve todas las cotizaciones, en el orden en que llegaron. La número 1 es la primera que llegó, no la preferida. Si ya no se puede elegir a un negocio, su cotización dice “ya no está disponible”.</li><li>Ningún negocio puede pagar para subir en la lista.</li></ul>
+  </div>
+</section>
+
+<section class="cta on-night" aria-labelledby="go-h">
+  <div class="shell cta-row">
+    <p class="h3" id="go-h">Cuando usted quiera.</p>
+    <a class="btn btn-ivory" href="/es#start"><span>Pedir cotizaciones</span> <svg class="arr" viewBox="0 0 18 12" aria-hidden="true" focusable="false"><path d="M0 6h16M11 1l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></a>
+  </div>
+</section>
 {% endblock %}

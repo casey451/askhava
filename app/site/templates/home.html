@@ -1,147 +1,105 @@
-{% extends "site_layout.html" %}
-{#- The home page (T102; WEB-001, WEB-005, WEB-009, WEB-022, WEB-028), worded from
-    docs/copy/site-copy.md. It also answers the old directory paths (WEB-012). The chat is always
-    offered (WEB-009, D-297); the texting number shows only after Gate C (WEB-017). The numbers
-    come from `quotes`' card and quote records and show only past the setting (D-466, D-468).
-    The hero (T216, WEB-027, D-3331, D-4252) puts the decorative photo above the headline on
-    phones and beside the text from 1024 px; under 768 px the phone crop replaces it (WebP only
-    for now, D-4630), and no text ever sits on the photo. T593 (D-3331, D-4098): the hero's words
-    and the request box, whose form posts her words (`words`) to /request (never a URL) with the `csrf` token
-    server's chat layer sets, to land on the CON-025 start screen with them in the chat box; the
-    market names come from docs/catalog/markets.yaml (`market`, D-1515, INT-048), never typed.
-    T608 (WEB-027, WEB-029, WEB-030, D-4246, D-4252): the V6 reference's section classes on the
-    same words. The headline's one italic accent is a span on words it already has; the kicker's
-    capitals and the steps' numbers are CSS alone; the hero photo is never lazy; nothing here
-    carries `rise`. "Get quotes" keeps its bare markup and no arrow, since a test reads that
-    markup (`app/site/src/pages.rs`). From 1024 px the "Who runs" facts sit as one ruled row.
-    T725 (WEB-017, CON-005, D-4709, D-5279): only while `texting` holds the homeowner number (from
-    Gate C, texting live) does the hero show it in place of the request box, the consent line
-    word for word directly after it in the same block, and the steps' start line point to it;
-    otherwise the page is as before. T808 (D-7035, BIZ-030): "For businesses" shows
-    business.html's fee card, same markup and words, in place of the fee sentence. -#}
-{% block title %}Local quotes for {{ market.short_name }} homes{% endblock %}
+{% extends "front_layout.html" %}
+{#- The home page (WEB-001, WEB-005, WEB-009, WEB-022, WEB-028, WEB-031): the film, the request box, the job tiles, three steps and what a business sees. Works with no script: the first picture stands, and the box posts her words and ZIP to /request. -#}
+{% block title %}Good work starts with a good fit{% endblock %}
+{% block description %}Tell us what you need done at home. Local businesses can send you quotes, and you pick the one that fits. It costs you nothing.{% endblock %}
+{% block sheet %}<link rel="stylesheet" href="/static/site/home.css">{% endblock %}
+{% block preload %}
+<link rel="preload" as="image" type="image/avif" href="/static/site/film/first.m.avif" media="(max-width:699px)" fetchpriority="high">
+<link rel="preload" as="image" type="image/avif" imagesrcset="assets/film/first-1000.avif 1000w, assets/film/first-1920.avif 1920w" imagesizes="100vw" media="(min-width:700px)" fetchpriority="high">
+{% endblock %}
 {% block content %}
-<div class="hero">
-<picture class="hero-photo">
-<source media="(max-width: 767px)" type="image/webp" srcset="/static/site/photos/hero-kitchen-phone.webp" width="557" height="343">
-<img src="/static/site/photos/hero-kitchen.webp" width="557" height="941" alt="" fetchpriority="high" decoding="async">
-</picture>
-<div class="hero-text">
-<p class="kicker">{{ market.name }}, {{ market.state_name }}</p>
-<h1 class="display">Get local quotes <span class="accent">without giving out</span> your number.</h1>
-<p class="lede">Tell us what needs doing. We'll ask {{ market.short_name }} businesses that do that work and show you their quotes on one page.</p>
-{%- if let Some(number) = texting %}
-<div class="request-box">
-<p>Text {{ laftly_core::api::brand().display_name() }} at <strong>{{ number }}</strong> to get quotes. That number is text-only.</p>
-<p class="hint">Texting {{ laftly_core::api::brand().display_name() }} is your OK to get automated texts about your own request. Msg &amp; data rates may apply. Reply STOP to opt out. <a href="/sms-terms">Terms</a> and <a href="/privacy">Privacy</a>.</p>
-<p class="cost">Free for you. The business you pick pays {{ laftly_core::api::brand().display_name() }} a set introduction fee.</p>
-</div>
-{%- else %}
-<form class="request-box" method="post" action="/request" novalidate>
-<input type="hidden" name="csrf" value="{{ csrf }}">
-<label for="job">What needs doing?</label>
-<p class="hint" id="job-hint">For example: the AC runs but blows warm air.</p>
-<textarea id="job" name="words" rows="3" maxlength="{{ words_max }}" aria-describedby="job-hint"></textarea>
-<button type="submit">Get quotes</button>
-<p class="cost">Free for you. The business you pick pays {{ laftly_core::api::brand().display_name() }} a set introduction fee.</p>
-</form>
-{%- endif %}
-<p class="more"><a href="/how-it-works">See how it works</a></p>
-</div>
-</div>
-
-<section class="tint cover home-band">
-<div class="cover-grid">
-<h2 class="section-title">Pools, AC, boats, yards and more</h2>
-<p>We're adding more. Send us any job and we'll tell you if we cover it. <a href="/coverage">See the full list</a></p>
-</div>
+<section class="hero" id="film" data-f="wait" aria-labelledby="hero-h">
+  <div class="fm">
+    <div class="fm-pic">
+      <picture><source media="(max-width:699px)" type="image/avif" srcset="/static/site/film/first.m.avif"><source media="(max-width:699px)" srcset="/static/site/film/first.m.webp"><source type="image/avif" srcset="/static/site/film/first-1000.avif 1000w, /static/site/film/first-1920.avif 1920w" sizes="100vw"><img id="fm-first" src="/static/site/film/first-1000.webp" width="1920" height="1080" alt="" fetchpriority="high" decoding="async"></picture>
+      <video id="fm-v" muted playsinline preload="none" tabindex="-1" aria-hidden="true"></video>
+      <img class="fm-last" id="fm-last" width="1920" height="1080" alt="" decoding="async" hidden>
+      <div class="fm-q" aria-hidden="true">
+        <p class="fq"><b>$265</b></p>
+        <p class="fq"><b>$310</b></p>
+        <p class="fq"><b>$295</b></p>
+      </div>
+    </div>
+    <div class="fm-shade"></div>
+    <div class="fm-txt" aria-hidden="true"><p class="fm-typ"><i></i><i></i><i></i></p><p class="fm-say">The garage door won’t go up.</p></div>
+    <div class="fm-low">
+      <p class="fm-cap" aria-hidden="true"><span>Something breaks. You call around.</span><span>You explain it again. And again.</span><span>And then you wait.</span><span>Tell {{ laftly_core::api::brand().display_name() }} once.</span><span>We’ll do the legwork.</span><span>We ask local businesses to quote your job.</span><span>Every quote, in one place.</span><span>Pick the one that fits.</span><span>Go by price, timing or reviews.</span><span>Only your pick gets your address.</span><span>And only they can call you.</span><span>So your day stays yours.</span><span>Whatever breaks next, just ask.</span><span>And {{ laftly_core::api::brand().display_name() }} costs you nothing!</span></p>
+      <p class="fm-ctl" role="group" aria-label="The film">
+        <button type="button" class="fb" id="fm-play" aria-label="Pause the film"><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5l11 7-11 7z"/></svg></button>
+        <button type="button" class="fb" id="fm-snd" aria-label="Turn the sound on"><svg class="i-off" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9.5h3.5L12 6v12l-4.500-3.500H4zM15.300 9.200l1.300-1.300 2 2 2-2 1.300 1.300-2 2 2 2-1.300 1.300-2-2-2 2-1.300-1.300 2-2z"/></svg><svg class="i-on" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9.500h3.500L12 6v12l-4.500-3.500H4zM14.500 8.200a5 5 0 0 1 0 7.600l1.200 1.300a6.800 6.800 0 0 0 0-10.200z"/></svg></button>
+        <button type="button" class="fb fb-w" id="fm-skip" aria-label="Skip the film">Skip</button>
+        <button type="button" class="fb fb-w" id="fm-again" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5l11 7-11 7z"/></svg><span>Watch the film</span></button>
+      </p>
+    </div>
+  </div>
+  <div class="fm-side">
+    <div class="fm-end">
+      <svg class="fm-word" viewBox="-0.500 0 262.900 102" aria-hidden="true" focusable="false"><path transform="translate(-6.900 80)" d="M75.9 1.2Q69.6 1.2 65.5 -0.85Q61.4 -2.9 59.45 -6.35Q57.5 -9.8 57.5 -14Q57.5 -18.6 59.85 -22.1Q62.2 -25.6 66.95 -27.6Q71.7 -29.6 78.9 -29.6H91.4Q91.4 -33.3 90.4 -35.75Q89.4 -38.2 87.3 -39.4Q85.2 -40.6 81.7 -40.6Q77.9 -40.6 75.25 -38.95Q72.6 -37.3 72 -33.9H58.9Q59.4 -39.3 62.45 -43.25Q65.5 -47.2 70.55 -49.4Q75.6 -51.6 81.8 -51.6Q88.9 -51.6 94.1 -49.2Q99.3 -46.8 102.1 -42.3Q104.9 -37.8 104.9 -31.2V0H93.5L92 -7.7Q90.9 -5.7 89.4 -4.1Q87.9 -2.5 85.9 -1.3Q83.9 -0.1 81.4 0.55Q78.9 1.2 75.9 1.2ZM217 22 229.2 -5.6H226.2L206 -50.4H220.7L235.1 -17.9L248.1 -50.4H262.4L231.3 22ZM6.9 0V-70H20.4V-10.5H51.1V0ZM116.3 0V-39.1H109.4V-50.4H116.3V-54.9Q116.3 -61.2 118.4 -64.9Q120.5 -68.6 124.45 -70.3Q128.4 -72 133.7 -72H139.9V-60.5H135.7Q132.5 -60.5 131.15 -59.25Q129.8 -58 129.8 -54.9V-50.4H140.7V-39.1H129.8V0ZM170.3 0Q165 0 161.05 -1.65Q157.1 -3.3 154.9 -7.15Q152.7 -11 152.7 -17.7V-39.1H144.1V-50.4H152.7L154.2 -64.1H166.2V-50.4H179.5V-39.1H166.2V-17.5Q166.2 -14.1 167.7 -12.8Q169.2 -11.5 172.8 -11.5H179.4V0ZM187.4 0V-72H200.9V0ZM79.1 -9.2Q81.7 -9.2 83.75 -10.15Q85.8 -11.1 87.3 -12.75Q88.8 -14.4 89.65 -16.55Q90.5 -18.7 90.8 -21.2V-21.3H80.5Q77.4 -21.3 75.45 -20.55Q73.5 -19.8 72.6 -18.4Q71.7 -17 71.7 -15.2Q71.7 -13.2 72.6 -11.9Q73.5 -10.6 75.2 -9.9Q76.9 -9.2 79.1 -9.2Z"/></svg>
+      <h1 class="fm-h" id="hero-h"><span class="ln">Good work</span> <span class="ln">starts with</span> <span class="ln">a <em>good fit.</em></span></h1>
+    </div>
+    <div class="start" id="start">
+      <form class="ask" id="ask" action="/request" method="post" novalidate>
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label class="ask-h" for="job">What do you need done?</label>
+        <p class="hint-row" id="ask-note"><span class="hint" id="ask-hint">Free quotes from local businesses.</span><a class="hint tl" id="ask-lang" href="/es#start" hreflang="es" lang="es" hidden>¿Prefiere español?</a><span class="err" id="ask-err" role="alert"></span></p>
+        <div class="ask-b">
+          <textarea id="job" name="words" rows="2" maxlength="{{ words_max }}" aria-describedby="ask-note" placeholder="The water heater is leaking…"></textarea>
+          <div class="ask-r">
+            <label class="zf"><span>ZIP</span><input id="zip" name="zip" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="5" aria-describedby="ask-err"></label>
+            <button class="btn" type="submit"><span>Get quotes</span></button>
+          </div>
+        </div>
+        <p class="ask-area">We’re opening one area at a time.</p>
+      </form>
+    </div>
+  </div>
+  <p class="vh">A short film. It starts with the sound off. Someone’s garage door jams, the water heater leaks and the lights go out. They tell {{ laftly_core::api::brand().display_name() }} once, see the quotes and pick one. Local businesses fix the garage door, the water heater, the lights and the AC. Their number is never shared, so the rest never call. Their first name and address go only to the business they pick. {{ laftly_core::api::brand().display_name() }} costs them nothing. It ends with two timbers that form the {{ laftly_core::api::brand().display_name() }} mark.</p>
+</section>
+<section class="svc" id="services" aria-labelledby="svc-h">
+  <div class="shell">
+    <h2 class="sm" id="svc-h">What kind of job is it?</h2>
+    <p class="sub">Tap one to start. You don’t need to know who to call.</p>
+    <ul class="tiles">
+      <li><button type="button" class="tile" data-svc="plumbing"><picture><source type="image/avif" srcset="/static/site/hero/heater-t.avif"><img src="/static/site/hero/heater-t.webp" width="440" height="352" alt="" decoding="async"></picture><span>Plumbing</span></button></li>
+      <li><button type="button" class="tile" data-svc="ac"><picture><source type="image/avif" srcset="/static/site/hero/ac-t.avif"><img src="/static/site/hero/ac-t.webp" width="440" height="352" alt="" decoding="async"></picture><span>AC and heating</span></button></li>
+      <li><button type="button" class="tile" data-svc="electrical"><picture><source type="image/avif" srcset="/static/site/hero/lamps-t.avif"><img src="/static/site/hero/lamps-t.webp" width="440" height="352" alt="" decoding="async"></picture><span>Electrical</span></button></li>
+      <li><button type="button" class="tile" data-svc="garage"><picture><source type="image/avif" srcset="/static/site/hero/garage-t.avif"><img src="/static/site/hero/garage-t.webp" width="440" height="352" alt="" decoding="async"></picture><span>Garage doors</span></button></li>
+      <li><button type="button" class="tile" data-svc="handyman"><picture><source type="image/avif" srcset="/static/site/hero/gate-t.avif"><img src="/static/site/hero/gate-t.webp" width="440" height="352" alt="" decoding="async"></picture><span>Handyman</span></button></li>
+      <li><button type="button" class="tile" data-svc="cleaning"><picture><source type="image/avif" srcset="/static/site/hero/clean-t.avif"><img src="/static/site/hero/clean-t.webp" width="440" height="352" alt="" decoding="async"></picture><span>Cleaning</span></button></li>
+      <li><button type="button" class="tile" data-svc="yard"><picture><source type="image/avif" srcset="/static/site/hero/yard-t.avif"><img src="/static/site/hero/yard-t.webp" width="440" height="352" alt="" decoding="async"></picture><span>Yard care</span></button></li>
+      <li><button type="button" class="tile tile-x" data-svc=""><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg><span>Something else</span></button></li>
+    </ul>
+  </div>
 </section>
 
-<section class="section">
-<div class="section-head">
-<h2 class="section-title">How it works</h2>
-{%- if texting.is_some() %}
-<p class="soft">Start by texting {{ laftly_core::api::brand().display_name() }}. You don't need to know which trade to ask for.</p>
-{%- else %}
-<p class="soft">Start in the chat on this site. You don't need to know which trade to ask for.</p>
-{%- endif %}
-</div>
-<ol class="steps">
-<li><div>
-<h3>Tell us what you need.</h3>
-<p>Answer a few short questions and add a photo if you have one. Unless it's an emergency, you see the request before it goes out. Your name and number are never on it.</p>
-</div></li>
-<li><div>
-<h3>{{ market.short_name }} businesses quote.</h3>
-<p>It goes to {{ market.short_name }} businesses that take this kind of job. Each one has 24 hours to quote. Every quote lists the same details: the price, what's included and when they can come. Not every business answers.</p>
-</div></li>
-<li><div>
-<h3>You pick one, or none.</h3>
-<p>Check their license and reviews, then choose. You hire the business directly.</p>
-</div></li>
-</ol>
-</section>
-{%- if let Some(n) = numbers %}
-
-<h2 class="section-title">{{ market.short_name }} requests so far</h2>
-<ul>
-<li>Requests sent to businesses: {{ n.requests }}</li>
-{%- if let Some(wait) = n.wait %}
-<li>Typical wait for the first quote: {{ wait }} (median)</li>
-{%- endif %}
-<li>Average quotes per request: {{ n.per_request }}</li>
-</ul>
-<p>These numbers cover {{ n.range }} and {{ n.trades }}.</p>
-{%- endif %}
-
-<section class="night home-band fair">
-<h2 class="section-title">How we keep it fair</h2>
-<ul class="fair-list">
-<li><p>Businesses see the job, not you. Your number is never shared. Your first name and address go only to the business you pick.</p></li>
-<li><p>Nobody pays to be first. Quotes show in the order they came in.
-{{ laftly_core::api::brand().display_name() }} doesn't rank or rate businesses, and no business can pay for a better spot.</p></li>
-<li><p>Asking costs you nothing. {{ laftly_core::api::brand().display_name() }} is a quote-request service; the business you choose pays {{ laftly_core::api::brand().display_name() }} a set introduction fee. That's ${{ fees.small }}, ${{ fees.medium }} or ${{ fees.large }}, by quote size. You pay {{ laftly_core::api::brand().display_name() }} nothing. If no quote fits, close the request.</p></li>
-</ul>
+<section class="how" id="how" aria-labelledby="how-h">
+  <div class="shell">
+    <div class="sm-row"><h2 class="sm" id="how-h">How it works</h2><a class="more" href="/how-it-works">See each step</a></div>
+    <ol class="how-list">
+      <li><picture><source type="image/avif" srcset="/static/site/hero/step-1.avif"><img src="/static/site/hero/step-1.webp" width="720" height="480" alt="" loading="lazy" decoding="async"></picture><span class="num" aria-hidden="true">1</span><div><h3>Tell us once</h3><p>Start with a sentence or two, and a photo if you have one. We’ll ask a few quick questions.</p></div></li>
+      <li><picture><source type="image/avif" srcset="/static/site/hero/step-2.avif"><img src="/static/site/hero/step-2.webp" width="720" height="480" alt="" loading="lazy" decoding="async"></picture><span class="num" aria-hidden="true">2</span><div><h3>We ask around</h3><p>Your job goes to local businesses. They have 24 hours to quote. Not every business answers.</p></div></li>
+      <li><picture><source type="image/avif" srcset="/static/site/hero/step-3.avif"><img src="/static/site/hero/step-3.webp" width="720" height="480" alt="" loading="lazy" decoding="async"></picture><span class="num" aria-hidden="true">3</span><div><h3>You pick</h3><p>Compare the price or visit fee, the timing and any reviews. It’s free for you. The business you pick pays us a set fee.</p></div></li>
+    </ol>
+  </div>
 </section>
 
-<section class="section biz-text">
-<h2 class="section-title">For businesses</h2>
-<p>Quote for free. Pay only when you confirm a pick.</p>
-<p>When a homeowner sends a job you do, we email you the details and you decide whether to quote. Every card says how many businesses got it. You quote once. No bidding rounds, no paid placement.</p>
-<p>If the homeowner picks you, you pay a fixed introduction fee by job size,
-never a share of the job.</p>
-<div class="card fee-table" role="region" tabindex="0" aria-label="Fees by job size">
-<table>
-<caption>The introduction fee for each job size</caption>
-<thead><tr><th scope="col">Your quote</th><th scope="col">Introduction fee</th></tr></thead>
-<tbody>
-<tr><td>Under $500</td><td>${{ fees.small }}</td></tr>
-<tr><td>$500 to $1,500. Example: a $150-a-month pool service counts as $600.</td><td>${{ fees.medium }}</td></tr>
-<tr><td>Over $1,500</td><td>${{ fees.large }}</td></tr>
-</tbody>
-</table>
-</div>
-<p data-fixed="WEB-005">Launch offer: your first win is free, on any job size, when you join in the first 90 days or within 90 days after your trade opens.</p>
-</section>
-
-<section class="section who">
-<div>
-<h2>Who runs {{ laftly_core::api::brand().display_name() }}</h2>
-<p>{{ laftly_core::api::brand().display_name() }} is run by {{ laftly_core::api::brand().legal_name() }}, a Lake Havasu City business. Its owner lives in Havasu.</p>
-{%- if let Some(address) = who.mailing_address %}
-<p class="who-fact">Mailing address: {{ address }}</p>
-{%- endif %}
-{%- if let Some(url) = who.record_url %}
-<p class="who-fact"><a href="{{ url }}">{{ laftly_core::api::brand().legal_name() }} on the Arizona Corporation Commission site</a></p>
-{%- endif %}
-{%- if let Some(number) = who.city_license %}
-<p class="who-fact">Lake Havasu City business license: {{ number }}</p>
-{%- endif %}
-<p class="who-fact">Help email: <a href="mailto:help@{{ laftly_core::api::brand().domain() }}">help@{{ laftly_core::api::brand().domain() }}</a></p>
-<p data-fixed="WEB-021">The owner has a full-time day job. Sign-up reviews are usually answered within 4 days, help and charge questions usually within 2 days, and this page shows when the owner is away.</p>
-</div>
-<div class="note-911">
-<p data-fixed="WEB-022">{{ laftly_core::api::brand().display_name() }} isn't an emergency service and doesn't judge what needs an emergency response. If your message mentions gas, smoke, fire, a CO alarm going off or a downed power line, we send one automatic reminder to call 911. Don't rely on {{ laftly_core::api::brand().display_name() }} in an emergency: call 911.</p>
-</div>
+<section class="priv" id="private" aria-labelledby="priv-h">
+  <div class="shell priv-grid">
+    <div class="priv-text">
+      <h2 class="h2" id="priv-h">No flood of <em>calls</em></h2>
+      <p class="lede">Businesses see the job, your town and any photos. Only the one you pick gets your first name and address, once it confirms. It calls you on a private line, so your own number stays hidden.</p>
+    </div>
+    <article class="pcard" id="pcard" aria-labelledby="pcard-h">
+      <h3 class="pcard-h" id="pcard-h">What a business sees</h3>
+      <picture class="ptable"><source type="image/avif" srcset="/static/site/hero/card.avif"><img src="/static/site/hero/card.webp" width="1200" height="800" alt="" loading="lazy" decoding="async"></picture>
+      <p class="ptog" role="group" aria-label="What a business sees, before you pick and after it confirms"><button type="button" class="seg" id="p-0" aria-pressed="true">Before you pick</button><button type="button" class="seg" id="p-1" aria-pressed="false">Once confirmed</button></p>
+      <dl>
+        <div><dt>Job</dt><dd>The garage door won’t go up.</dd></div>
+        <div><dt>First name</dt><dd><span class="cover c-open"><span class="vh">Hidden</span><span aria-hidden="true">Dana</span></span></dd></div>
+        <div><dt>Address</dt><dd><span class="cover c-open"><span class="vh">Hidden</span><span aria-hidden="true">2140 Sample Dr</span></span></dd></div>
+        <div><dt>Phone</dt><dd class="p-line"><span class="cover"><span class="vh">Hidden</span><span aria-hidden="true">(555) 555-0142</span></span><span class="line-ok">Can call you on a private line</span></dd></div>
+      </dl>
+    </article>
+  </div>
 </section>
 {% endblock %}
