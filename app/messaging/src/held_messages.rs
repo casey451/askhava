@@ -12,10 +12,11 @@
 //! holds, for her "Download my data" file (PRIV-031): only an outbox row's body is kept, and only
 //! until its send is marked (a sent, blocked, failed or expired row keeps none, TXT-020), so these
 //! are her texts not yet sent. Inbound words are not kept here (`privacy.message_body` is the
-//! owner's read). Each body has its phone numbers and emails masked (`scrub_text`, PRIV-017).
+//! owner's read). Each body has its phone numbers and emails masked (`scrub_own_text`, PRIV-017),
+//! by the narrower rule that leaves her dates and amounts as written (D-7651).
 
 use jiff::Timestamp;
-use laftly_core::api::scrub_text;
+use laftly_core::api::scrub_own_text;
 use laftly_privacy::api::{IndexPurpose, Vault, normalize_phone};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -64,7 +65,7 @@ pub async fn held_words(
     .map_err(|_| OutboxError::Database)?;
     let words = rows
         .into_iter()
-        .map(|r| (r.created_at.to_jiff(), scrub_text(&r.body)));
+        .map(|r| (r.created_at.to_jiff(), scrub_own_text(&r.body)));
     Ok(words.collect())
 }
 

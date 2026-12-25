@@ -116,6 +116,26 @@ async fn td_ai_19_a_stated_name_is_removed_from_later_texts(pool: PgPool) {
     }
 }
 
+/// TD-AI-19 (AI-020, L-3277, L-3278): two spellings of one name in the same text, with and without
+/// its accent, are one stored name, and so is a third in a later text.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_ai_19_two_spellings_of_a_name_in_one_text_are_one_row(pool: PgPool) {
+    let (vault, mut db) = (v1(), app(&pool).await);
+    let her = contact(&mut db, &vault, "928-555-0170", None).await;
+    let text = read(
+        &mut db,
+        &vault,
+        her,
+        "soy Zébulon. Zebulon otra vez, ZEBULÓN",
+    )
+    .await;
+    assert!(!text.contains("bul"), "{text}");
+    assert_eq!(stated(&mut db, her, false).await, 1);
+    let later = read(&mut db, &vault, her, "I'm Zebulòn").await;
+    assert!(!later.contains("bul"), "{later}");
+    assert_eq!(stated(&mut db, her, false).await, 1);
+}
+
 /// TD-AI-19 (AI-003, AI-020): the vault name goes without any introduction; a Spanish
 /// introduction is remembered; another homeowner's text keeps the word.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
