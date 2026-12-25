@@ -8,7 +8,7 @@ use jiff::Timestamp;
 use laftly_adapters::api::{MaskedPool, TwilioConfig};
 use laftly_calls::api::{
     Attestation, CallsError, Connected, IncomingCall, JobPin, PIN_ALERT, POOL_ALERT, VoiceCall,
-    VoiceKeys, VoiceReply, assign_number, stored_pin, voice_turn,
+    VoiceKeys, VoiceReply, assign_number, caller_digest, stored_pin, voice_turn,
 };
 use laftly_core::api::Settings;
 use laftly_privacy::api::{NewContact, Vault, store_contact};
@@ -323,6 +323,27 @@ async fn until_waiting(db: &mut PgConnection, n: i64, done: impl Fn() -> bool) {
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
     }
     panic!("no {n} waiting turns");
+}
+
+/// CALL-025, D-2092, L-2390: a caller ID that is no phone number shares the one anonymous count,
+/// one with a country code starting with 0 too, so changing it gives no fresh tries; real numbers
+/// keep a count each.
+#[test]
+fn td_call_13_a_malformed_caller_id_shares_the_anonymous_count() {
+    let digest = |from: &str| caller_digest(&secret(), 1, &SecretString::from(from.to_owned()));
+    let anonymous = digest("anonymous");
+    for from in [
+        "+01234567",
+        "+00000000000",
+        "+0019285550163",
+        "+1",
+        "",
+        "Restricted",
+    ] {
+        assert_eq!(digest(from), anonymous, "{from}");
+    }
+    assert_ne!(digest(STRANGER), anonymous);
+    assert_ne!(digest(STRANGER), digest("+19285550164"));
 }
 
 /// TD-CALL-13, CALL-025, D-7639, L-2398: seven calls from one number at once, six wrong PINs and

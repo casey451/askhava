@@ -1630,7 +1630,9 @@ impl<'a> Posted<'a> {
 /// D-2943: the field a refused name is shown beside.
 const fn name_field(refused: NameRefusal) -> &'static str {
     match refused {
-        NameRefusal::CityLicense | NameRefusal::CityLicenseScreened(_) => "city_license_number",
+        NameRefusal::CityLicense
+        | NameRefusal::CityLicenseScreened(_)
+        | NameRefusal::CityLicenseCharacters => "city_license_number",
         NameRefusal::Missing | NameRefusal::TooLong | NameRefusal::Screened(_) => "business_name",
     }
 }

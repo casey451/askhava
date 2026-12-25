@@ -1,5 +1,6 @@
 //! How often a rerun of the calls to Casey's phone dials again.
-//! Requirements: OPS-028, OPS-035, SEC-018, JOB-006. Decision: D-7650 (Hermes L-2562).
+//! Requirements: OPS-028, OPS-035, SEC-018, JOB-006, PRIV-016. Decisions: D-7650 (Hermes L-2562),
+//! D-7653 (L-2403).
 //!
 //! Twilio takes a repeated create as a new call, so a rerun of the task after an unknown outcome (a
 //! timeout, a server fault, an answer that does not read, or a crash in the middle of the dial)
@@ -16,7 +17,10 @@ use base64::engine::general_purpose::STANDARD;
 use laftly_adapters::api::{
     AdapterError, CallPlan, CallState, IdempotencyKey, PoolNumber, TwilioConfig, VoiceAdapter,
 };
-use laftly_calls::api::{OwnerCall, OwnerDialer, VoiceError, bridge_owner, place_owner_alert_call};
+use laftly_calls::api::{
+    CallsError, OwnerCall, OwnerDialer, SafetyCall, VoiceError, bridge_owner,
+    place_owner_alert_call, safety_call_key,
+};
 use laftly_core::api::Settings;
 use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
@@ -279,4 +283,26 @@ async fn homeowner(pool: &PgPool) -> Uuid {
     store_contact(&mut db, &vault(), &new)
         .await
         .expect("contact")
+}
+
+/// OPS-028, CON-035, PRIV-016, L-2403: a homeowner's contact that cannot be read (here erased) is
+/// named as that, not as a suppression-list or database fault, for the owner's bridge, which dials
+/// nobody, and for the "9" of a safety call.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l2403_an_unreadable_contact_is_named_as_one(pool: PgPool) {
+    let erased = Uuid::from_u128(0x7e57_2403);
+    let calls = Calls::new(&pool, []);
+    let bridged = calls.bridge(9, erased).await;
+    assert_eq!(bridged, Err(VoiceError::Calls(CallsError::Contact)));
+    assert_eq!(calls.voice.dials(), 0);
+    let at = "2026-11-03T17:00:00Z".parse().expect("time");
+    let call = SafetyCall {
+        contact: erased,
+        message: Uuid::from_u128(0x7e57_2404),
+        arrived_at: at,
+        alert: ALERT,
+    };
+    let mut db = pool.acquire().await.expect("connection");
+    let pressed = safety_call_key(&mut db, &vault(), &call, "9", at).await;
+    assert_eq!(pressed, Err(CallsError::Contact));
 }

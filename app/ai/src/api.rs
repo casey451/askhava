@@ -43,25 +43,16 @@ pub use crate::writing::{
     WriteOff, Writing, write_scoped,
 };
 
-/// The categories switched on in the catalog with their job types, for the AI-005 check.
+/// The categories switched on in the catalog with their job types, for the AI-005 check, read in
+/// one statement (L-2565).
 ///
 /// # Errors
 ///
 /// [`AiError::Database`] when the catalog cannot be read.
 pub async fn open_trades(db: &mut PgConnection) -> Result<OpenTrades, AiError> {
-    let codes = laftly_catalog::api::enabled_categories(db)
+    let entries = laftly_catalog::api::enabled_job_types(db)
         .await
         .map_err(|_| AiError::Database)?;
-    let mut entries = Vec::with_capacity(codes.len());
-    for code in codes {
-        let category = laftly_catalog::api::category(db, &code)
-            .await
-            .map_err(|_| AiError::Database)?;
-        if let Some(category) = category.filter(|c| c.enabled) {
-            let jobs = category.job_types.into_iter().map(|j| j.name).collect();
-            entries.push((category.code, jobs));
-        }
-    }
     Ok(OpenTrades::new(entries))
 }
 
