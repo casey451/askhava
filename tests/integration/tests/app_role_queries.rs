@@ -14,10 +14,11 @@ use sqlx::PgPool;
 const TEST_ADD_ONLY: &str = "a test that this record can only be added to";
 const TEST_NEVER: &str = "a test that the app never does this";
 const SETUP: &str = "the one-time owner setup, run as the migration role (SEC-044)";
+const NEW_CODES: &str = "the new-recovery-codes command, run as the migration role (D-7686)";
 const ROTATION: &str = "the vault key rotation, run as the migration role (D-7663)";
 
 /// The statements the app role is refused on purpose, whitespace joined, with why.
-const REFUSED: [(&str, &str); 17] = [
+const REFUSED: [(&str, &str); 18] = [
     ("DELETE FROM intake.consent_record", TEST_ADD_ONLY),
     (
         "UPDATE intake.consent_record SET channel = 'web_chat'",
@@ -54,6 +55,10 @@ const REFUSED: [(&str, &str); 17] = [
     (
         "INSERT INTO portals.owner_recovery_code (owner_id, code_sha256) VALUES ($1, $2)",
         SETUP,
+    ),
+    (
+        "DELETE FROM portals.owner_recovery_code WHERE owner_id = $1",
+        NEW_CODES,
     ),
     (
         "UPDATE portals.owner_factor SET totp_secret = $2 WHERE id = $1",

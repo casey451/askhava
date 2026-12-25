@@ -577,3 +577,128 @@ async fn one_method_waits_and_a_fresh_factor_removes_it(pool: PgPool) {
     assert_eq!(gone.0, 200, "{}", gone.1);
     assert_eq!(factors(&w).await, 2);
 }
+
+const CHANGE: &str = "/owner/security/password";
+const NEW: &str = "another fake owner pass phrase";
+
+/// Signs in with `password` and a current code; whether that worked.
+async fn password_works(w: &World, password: &str, secs_ahead: i64) -> bool {
+    let at = Timestamp::now() + SignedDuration::from_secs(secs_ahead);
+    let code = totp_code(&w.secret, at);
+    let mut db = w.pool.acquire().await.expect("db");
+    let auth = OwnerAuth::new("laftly.test", "https://laftly.test")
+        .expect("party")
+        .with_vault(Some(Arc::new(vault())));
+    let factor = SecondFactor::Totp(&code);
+    let jar = owner_sign_in(&mut db, CookieJar::new(), (password, factor), &auth, at).await;
+    jar.is_ok()
+}
+
+fn change_fields(current: &str, new: &str, again: &str) -> String {
+    format!("&current={current}&new={new}&again={again}").replace(' ', "+")
+}
+
+const FAILED: &str = "SELECT count(*) FROM portals.security_event WHERE kind = 'auth_failed'";
+
+/// SEC-043, D-7686: the right current password changes it: the old one stops working, the other
+/// sessions end and this one stays, with one audit row and one High alert.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn the_owner_changes_his_password(pool: PgPool) {
+    let w = world(&pool, true).await;
+    let other = owner_ago(&w, 4).await;
+    let jar = owner_ago(&w, 2).await;
+    let (status, page) = get(&w, CHANGE, &jar).await;
+    assert_eq!(status, 200);
+    assert!(page.contains("name=\"current\"") && page.contains("Use at least 15 characters."));
+    let (status, page) = post(&w, CHANGE, &jar, &change_fields(PASSWORD, NEW, NEW)).await;
+    assert_eq!(status, 200, "{page}");
+    assert!(page.contains("Password changed."), "{page}");
+    assert!(!page.contains("fake"), "no field is filled in again");
+    assert_eq!(trail(&w, "portals.owner_password_changed").await, (1, 1));
+    assert_eq!(get(&w, PAGE, &other).await.0, 401, "other sessions ended");
+    let home = get(&w, "/owner/home", &jar).await;
+    assert_eq!(home.0, 200, "this session stays");
+    assert!(
+        home.1.contains("Your owner password was changed."),
+        "{}",
+        home.1
+    );
+    assert!(!password_works(&w, PASSWORD, 0).await);
+    assert!(password_works(&w, NEW, 30).await);
+}
+
+/// SEC-020, SEC-043, SEC-048, D-7686: what is wrong with the new password alone costs no try; a wrong
+/// current password is one `auth_failed` event and a try, and the sixth try ends the session.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_refused_password_change_changes_nothing(pool: PgPool) {
+    let w = world(&pool, true).await;
+    let jar = owner_ago(&w, 2).await;
+    let breached = "12345678901234567890";
+    for _ in 0..2 {
+        for (new, again, field) in [
+            (NEW, "another fake owner pass phrasE", "again"),
+            ("fourteen chars", "fourteen chars", "new"),
+            (breached, breached, "new"),
+        ] {
+            let fields = change_fields("fake wrong pass phrase", new, again);
+            let (status, page) = post(&w, CHANGE, &jar, &fields).await;
+            assert_eq!(status, 400, "{page}");
+            assert!(page.contains(&format!("href=\"#{field}\"")), "{page}");
+        }
+    }
+    assert_eq!(number(&w, FAILED).await, 0);
+    let same = post(
+        &w,
+        CHANGE,
+        &jar,
+        &change_fields(PASSWORD, PASSWORD, PASSWORD),
+    )
+    .await;
+    assert!(
+        same.1.contains("That is your current password."),
+        "{}",
+        same.1
+    );
+    let wrong = change_fields("fake wrong pass phrase", NEW, NEW);
+    for n in 1..=4 {
+        let (status, page) = post(&w, CHANGE, &jar, &wrong).await;
+        assert_eq!(status, 400);
+        assert!(page.contains("The current password is wrong."), "{page}");
+        assert_eq!(number(&w, FAILED).await, n);
+    }
+    let sixth = post(&w, CHANGE, &jar, &change_fields(PASSWORD, NEW, NEW)).await;
+    assert_eq!(sixth.0, 401, "the limit ends the session");
+    assert_eq!(get(&w, PAGE, &jar).await.0, 401);
+    assert_eq!(trail(&w, "portals.owner_password_changed").await, (0, 0));
+    assert!(password_works(&w, PASSWORD, 0).await);
+}
+
+/// SEC-006, SEC-034, SEC-042, SEC-043, D-7686: the owner alone, with a fresh factor; a paper-code
+/// session is told why and gets no form.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_password_change_needs_the_owner_and_a_fresh_factor(pool: PgPool) {
+    let (w, jar) = two_methods(&pool).await;
+    let fields = change_fields(PASSWORD, NEW, NEW);
+    assert_eq!(get(&w, CHANGE, &Jar::new()).await.0, 401);
+    let forged = format!("csrf={}{fields}", csrf(&jar));
+    let forged = send(&w, ("POST", CHANGE, "cross-site"), &jar, forged).await;
+    assert_eq!(forged.0, 403);
+    let unsigned = format!("csrf=wrong{fields}");
+    let unsigned = send(&w, ("POST", CHANGE, "same-origin"), &jar, unsigned).await;
+    assert!((400..=422).contains(&unsigned.0), "{}", unsigned.0);
+    let paper = by_paper(&w, 0).await;
+    let (status, page) = get(&w, CHANGE, &paper).await;
+    assert_eq!(status, 200);
+    assert!(
+        page.contains("You signed in with a recovery code."),
+        "{page}"
+    );
+    assert!(!page.contains("name=\"current\""));
+    assert_eq!(post(&w, CHANGE, &paper, &fields).await.0, 401);
+    sqlx::query("UPDATE portals.owner_session SET factor_at = now() - interval '6 minutes'")
+        .execute(&pool)
+        .await
+        .expect("stale");
+    assert_eq!(post(&w, CHANGE, &jar, &fields).await.0, 401);
+    assert_eq!(trail(&w, "portals.owner_password_changed").await, (0, 0));
+}

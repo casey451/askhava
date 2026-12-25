@@ -16,7 +16,8 @@
 //! release step of the `migrate` service (D-092, SEC-052). `server bootstrap-owner` creates the
 //! one owner once, as the migration role, from the token in `LAFTLY_OWNER_BOOTSTRAP_TOKEN` and
 //! a password read from standard input, and prints the first authenticator's secret and the
-//! recovery codes once to the operator's own terminal (SEC-044, SEC-007, D-1918). `server replay`
+//! recovery codes once to the operator's own terminal (SEC-044, SEC-007, D-1918).
+//! `server new-recovery-codes` replaces the paper codes there too (D-7686). `server replay`
 //! restores an operator's decrypted export into the fresh database and replays from the vendors'
 //! records (`laftly_server::replay_drill`; OPS-013, OPS-018, OPS-019, T206). `server rotate-keys`
 //! runs the vault key rotation batches to 0 and `server retire-index-version <version>` retires an
@@ -45,12 +46,8 @@ async fn main() -> io::Result<()> {
     if std::env::args().nth(1).as_deref() == Some("bootstrap-owner") {
         return bootstrap_owner(&settings, pairs).await;
     }
-    if std::env::args().nth(1).as_deref() == Some("replay") {
-        let args: Vec<String> = std::env::args().skip(2).collect();
-        return laftly_server::replay_drill(&settings, pairs, &args).await;
-    }
-    if let Some("rotate-keys" | "retire-index-version") = std::env::args().nth(1).as_deref() {
-        return rotate_keys(&settings, pairs).await;
+    if let Some(done) = run_command(&settings, &pairs).await {
+        return done;
     }
     // The security-event cap and the SEC-040 client address, once per process (T319, D-3134).
     let client_ip =
@@ -89,6 +86,24 @@ async fn main() -> io::Result<()> {
     serve_until_stop(listener, app, watch).await
 }
 
+/// Runs the later commands (all but `migrate` and `bootstrap-owner`) and gives the result; `None`
+/// when none is named, so the web service starts.
+async fn run_command(
+    settings: &laftly_core::api::Settings,
+    pairs: &[(String, String)],
+) -> Option<io::Result<()>> {
+    let pairs = pairs.to_vec();
+    Some(match std::env::args().nth(1).as_deref() {
+        Some("new-recovery-codes") => new_recovery_codes(settings).await,
+        Some("replay") => {
+            let args: Vec<String> = std::env::args().skip(2).collect();
+            laftly_server::replay_drill(settings, pairs, &args).await
+        }
+        Some("rotate-keys" | "retire-index-version") => rotate_keys(settings, pairs).await,
+        _ => return None,
+    })
+}
+
 /// Refuses, before anything starts, a command this binary does not have or one with words it does not
 /// take, so a mistyped `migrate` never serves and `migrate --dry-run` never migrates (OPS-013,
 /// Hermes L-1487). The message holds none of the words given. No word at all serves.
@@ -96,12 +111,12 @@ fn check_command(args: &[String]) -> io::Result<()> {
     let words: Vec<&str> = args.iter().map(String::as_str).collect();
     match words[..] {
         []
-        | ["migrate" | "bootstrap-owner" | "rotate-keys"]
+        | ["migrate" | "bootstrap-owner" | "new-recovery-codes" | "rotate-keys"]
         | ["retire-index-version", _]
         | ["replay", ..] => Ok(()),
         _ => Err(io::Error::other(
-            "usage: server [migrate | bootstrap-owner | replay <options> | rotate-keys | \
-             retire-index-version <version>]",
+            "usage: server [migrate | bootstrap-owner | new-recovery-codes | replay <options> | \
+             rotate-keys | retire-index-version <version>]",
         )),
     }
 }
@@ -359,6 +374,76 @@ async fn create_owner(
     Ok(())
 }
 
+/// Replaces the owner's paper recovery codes (SEC-007, D-7686): the owner's password as one line on
+/// standard input, over the migration role's URL (the app role can insert no code, D-1917). Holding
+/// that URL is the real guard; the password stops a mistake. The new codes go to standard output
+/// once and are committed only after, so a run whose output failed leaves the old ones (L-1493).
+async fn new_recovery_codes(settings: &laftly_core::api::Settings) -> io::Result<()> {
+    use laftly_portals::api::{OwnerAuthError, owner_by_password, replace_recovery_codes};
+    use secrecy::ExposeSecret;
+    use sqlx::Connection;
+    let warning = b"This makes 10 new recovery codes. Your old codes stop working.\n";
+    io::Write::write_all(&mut io::stderr(), warning)?;
+    let password = read_line("stopped; no recovery code was changed")?;
+    let url = settings
+        .migration_database_url()
+        .map_err(io::Error::other)?;
+    let mut db = sqlx::PgConnection::connect(url.expose_secret())
+        .await
+        .map_err(|_| io::Error::other("the migration database is unreachable"))?;
+    let now = jiff::Timestamp::now();
+    let password = password.trim_end_matches(['\r', '\n']);
+    let owner = owner_by_password(&mut db, password, now)
+        .await
+        .map_err(|error| match error {
+            OwnerAuthError::Refused => {
+                io::Error::other("the password is wrong; nothing was changed")
+            }
+            OwnerAuthError::NotOwner => {
+                io::Error::other("there is no owner yet; run bootstrap-owner first")
+            }
+            other => io::Error::other(other),
+        })?;
+    let mut tx = db.begin().await.map_err(io::Error::other)?;
+    let new = replace_recovery_codes(&mut tx, owner, now)
+        .await
+        .map_err(io::Error::other)?;
+    show_codes(&new).map_err(|_| {
+        io::Error::other("the codes could not be shown; nothing was changed, so run it again")
+    })?;
+    tx.commit().await.map_err(|_| {
+        io::Error::other("the new codes may not be stored; run it again and use only the last ones")
+    })?;
+    // The codes are stored: a failed last line is no failure.
+    let done = b"Recovery codes replaced. You were signed out everywhere.\n";
+    let _ = io::Write::write_all(&mut io::stdout(), done);
+    Ok(())
+}
+
+/// Writes the new recovery codes, and what to know with them, to standard output and flushes it.
+fn show_codes(new: &laftly_portals::api::NewRecoveryCodes) -> io::Result<()> {
+    use secrecy::ExposeSecret;
+    if output_is_discarded()? {
+        return Err(io::Error::other("standard output is discarded"));
+    }
+    let mut out = "New recovery codes (write them on paper):\n".to_owned();
+    for code in &new.codes {
+        out.push_str(code.expose_secret());
+        out.push('\n');
+    }
+    if new.too_few_methods {
+        out.push_str("They will not work until you add a second sign-in method.\n");
+    }
+    if new.method_waiting {
+        out.push_str(
+            "A sign-in method added with recovery codes is still waiting. \
+             If that wasn't you, remove it.\n",
+        );
+    }
+    io::Write::write_all(&mut io::stdout(), out.as_bytes())?;
+    io::Write::flush(&mut io::stdout())
+}
+
 /// Writes the authenticator secret and the recovery codes to standard output and flushes it.
 fn show_once(enrolment: &laftly_portals::api::OwnerEnrolment) -> io::Result<()> {
     use secrecy::ExposeSecret;
@@ -389,10 +474,16 @@ fn output_is_discarded() -> io::Result<bool> {
     Ok((out.dev(), out.ino()) == (null.dev(), null.ino()))
 }
 
+/// The owner password for `bootstrap-owner`, read by [`read_line`].
+fn read_password() -> io::Result<String> {
+    read_line("stopped; no owner was created")
+}
+
 /// Reads one line of standard input. On a terminal the typing is not echoed: `stty -echo` before
 /// the read and `stty echo` after, with std alone (no new crate, D-1918); a pipe is read as is. Ctrl-C
-/// and SIGTERM end the wait instead of the process, so the echo comes back then too (L-1495).
-fn read_password() -> io::Result<String> {
+/// and SIGTERM end the wait instead of the process, so the echo comes back then too (L-1495), and the
+/// error is `stopped_words`.
+fn read_line(stopped_words: &'static str) -> io::Result<String> {
     use std::io::IsTerminal;
     if !io::stdin().is_terminal() {
         return one_line();
@@ -401,7 +492,7 @@ fn read_password() -> io::Result<String> {
     io::Write::write_all(&mut io::stderr(), b"Owner password (not shown): ")?;
     // Ctrl-C reaches `stty` too and can fail it after it did its work, so echo is always put back.
     let hidden = set_echo(false);
-    let read = hidden.and_then(|()| typed_line(stopped));
+    let read = hidden.and_then(|()| typed_line(stopped, stopped_words));
     set_echo(true)?;
     io::Write::write_all(&mut io::stderr(), b"\n")?;
     read
@@ -409,14 +500,16 @@ fn read_password() -> io::Result<String> {
 
 /// One line of standard input, or the error once `stopped` ends first. The read can't be cut short, so
 /// it has a thread of its own that ends with the process.
-fn typed_line(stopped: impl Future<Output = ()> + Send + 'static) -> io::Result<String> {
+fn typed_line(
+    stopped: impl Future<Output = ()> + Send + 'static,
+    stopped_words: &'static str,
+) -> io::Result<String> {
     let (line, typed) = std::sync::mpsc::channel();
     let stop = line.clone();
     std::thread::spawn(move || line.send(one_line()).is_ok());
     tokio::spawn(async move {
         stopped.await;
-        stop.send(Err(io::Error::other("stopped; no owner was created")))
-            .is_ok()
+        stop.send(Err(io::Error::other(stopped_words))).is_ok()
     });
     typed.recv().map_err(io::Error::other)?
 }
@@ -607,6 +700,7 @@ mod command_tests {
             &[][..],
             &["migrate"],
             &["bootstrap-owner"],
+            &["new-recovery-codes"],
             &["rotate-keys"],
             &["retire-index-version", "1"],
             &["replay", "--any", "thing"],
@@ -619,6 +713,7 @@ mod command_tests {
             &["serve"],
             &["migrate", "--dry-run"],
             &["bootstrap-owner", "now"],
+            &["new-recovery-codes", "now"],
             &["rotate-keys", "1"],
             &["retire-index-version"],
         ] {

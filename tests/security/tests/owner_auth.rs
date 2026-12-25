@@ -174,10 +174,11 @@ async fn td_sec_22_short_and_breached_passwords_are_refused(pool: PgPool) {
         (short, PasswordProblem::TooShort),
         (breached, PasswordProblem::Breached),
     ] {
-        let changed = change_owner_password(&mut db, &owner, (bad, ROUTE), at(20)).await;
+        let changed = change_owner_password(&mut db, &owner, (PASSWORD, bad, ROUTE), at(20)).await;
         assert_eq!(changed, Err(OwnerAuthError::WeakPassword(problem)));
     }
-    let good = change_owner_password(&mut db, &owner, ("another fake pass phrase", ROUTE), at(20));
+    let change = (PASSWORD, "another fake pass phrase", ROUTE);
+    let good = change_owner_password(&mut db, &owner, change, at(20));
     assert_eq!(good.await, Ok(()));
     let other = owner_principal(&mut db, &elsewhere, at(40)).await;
     assert!(other.expect("read").is_none(), "other sessions end");

@@ -28,6 +28,8 @@
 </form></li>
 {% endfor %}</ul>
 {% endif %}<p id="codes-left">Paper recovery codes left: {{ codes_left }}. They work only while two sign-in methods are registered.</p>
+<p>To get new codes, run <code>server new-recovery-codes</code> on the server. Your old codes then stop working.</p>
+<p><a href="{{ crate::owner_password::OWNER_PASSWORD_ROUTE }}">Change your password</a></p>
 <h2>Add a method</h2>
 <form method="post" action="{{ crate::owner_factors::OWNER_ADD_PASSKEY_ROUTE }}" id="passkey-form" novalidate>
 <input type="hidden" name="csrf" value="{{ csrf }}">

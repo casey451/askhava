@@ -107,6 +107,11 @@ function owner(): OwnerCache {
   return existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as OwnerCache) : bootstrap();
 }
 
+/** The run's fake owner password, for the page that changes it. */
+export function ownerPassword(): string {
+  return owner().password;
+}
+
 function base32(text: string): Buffer {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
   let bits = "";

@@ -7,16 +7,22 @@
 //! it counts for nothing, so whoever holds the password and two stolen codes still waits a day
 //! while the owner's page, home and a High alert show it, and any session with a fresh factor can
 //! remove it. A second try replaces the waiting method and spends more codes.
+//!
+//! New paper codes come only from the `server new-recovery-codes` command ([`owner_by_password`],
+//! [`replace_recovery_codes`], D-7686), never from a route.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_ops::api::{Actor, NewAlert, Severity, raise_alert};
+use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
 use crate::models as m;
 use crate::owner_auth::{
-    MIN_OWNER_FACTORS, OwnerAction, OwnerAuth, OwnerAuthError, OwnerPrincipal, db, passkey_made,
-    recovery_digest, refuse, require_owner_step_up,
+    MIN_OWNER_FACTORS, OwnerAction, OwnerAuth, OwnerAuthError, OwnerPrincipal, db, owner_entry,
+    passkey_made, password_matches, record, recovery_digest, refuse, require_owner_step_up,
+    store_recovery_codes,
 };
 use crate::owner_factors::{FactorChange, FactorNote, factor_changed, lock_owner, made_totp};
 use crate::owner_totp::register_totp;
@@ -148,4 +154,77 @@ pub(crate) async fn method_waiting(
     .fetch_one(conn)
     .await;
     db(waiting)
+}
+
+/// The High alert of new paper codes; its audit action has the same name (D-7686).
+pub const OWNER_CODES_REPLACED: &str = "portals.owner_recovery_codes_replaced";
+/// The command as a security event's route, which holds no space.
+const COMMAND: &str = "new-recovery-codes";
+
+/// Ten new paper codes, shown once, and what their owner should hear with them.
+#[derive(Debug)]
+pub struct NewRecoveryCodes {
+    /// The codes, each good once.
+    pub codes: Vec<SecretString>,
+    /// Whether fewer than [`MIN_OWNER_FACTORS`] methods work, so no code does yet (SEC-007).
+    pub too_few_methods: bool,
+    /// Whether a method added with recovery codes still waits ([`RECOVERY_ADD_WAIT`]).
+    pub method_waiting: bool,
+}
+
+/// The owner whose password `password` is, for the `new-recovery-codes` command.
+///
+/// # Errors
+///
+/// [`OwnerAuthError::NotOwner`] with no owner yet, [`OwnerAuthError::Refused`] for a wrong password
+/// (one `auth_failed` event), or a database failure.
+pub async fn owner_by_password(
+    conn: &mut PgConnection,
+    password: &str,
+    now: Timestamp,
+) -> Result<Uuid, OwnerAuthError> {
+    let (owner, hash) = db(m::owner_password(conn).await)?.ok_or(OwnerAuthError::NotOwner)?;
+    if password_matches(password, &hash) {
+        return Ok(owner);
+    }
+    let why = (SecurityEventKind::AuthFailed, COMMAND, None);
+    Err(refuse(conn, why, OwnerAuthError::Refused, now).await?)
+}
+
+/// Replaces every paper code of `owner`, used or not, with new ones, ends every owner session and
+/// leaves an audit row and a High alert, all in the caller's transaction, which it commits only once
+/// the codes were shown (SEC-007, L-1493). Runs as the migration role: the app role can insert no
+/// code (D-1917).
+///
+/// # Errors
+///
+/// A random or database failure.
+pub async fn replace_recovery_codes(
+    tx: &mut PgConnection,
+    owner: Uuid,
+    now: Timestamp,
+) -> Result<NewRecoveryCodes, OwnerAuthError> {
+    db(lock_owner(tx, owner).await)?;
+    let old = sqlx::query!(
+        "DELETE FROM portals.owner_recovery_code WHERE owner_id = $1",
+        owner
+    );
+    db(old.execute(&mut *tx).await)?;
+    let codes = store_recovery_codes(tx, owner).await?;
+    db(m::end_owner_sessions(tx).await)?;
+    let subject = ("portals.owner", owner);
+    let mut entry = owner_entry(owner, OWNER_CODES_REPLACED, subject);
+    entry.actor = Actor::System;
+    record(tx, entry).await?;
+    let alert = NewAlert {
+        kind: OWNER_CODES_REPLACED,
+        severity: Severity::High,
+        subject: Some(subject),
+    };
+    db(raise_alert(tx, &alert).await)?;
+    Ok(NewRecoveryCodes {
+        codes,
+        too_few_methods: db(m::factor_count(tx, owner, now).await)? < MIN_OWNER_FACTORS,
+        method_waiting: method_waiting(tx, now).await?,
+    })
 }

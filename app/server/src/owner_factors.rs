@@ -7,6 +7,7 @@
 //! `refuse_cross_site` and the CSRF form check before the owner-session check. A `POST` with no
 //! second factor from the last 5 minutes is a 401 with the step-up form (one `authz_denied`
 //! event) and changes nothing; a refused change is a 400 with the page's error summary.
+//! [`OWNER_PASSWORD_ROUTE`] changes the password under the same layers (SEC-043, D-7686).
 
 use std::sync::Arc;
 
@@ -21,11 +22,12 @@ use laftly_core::api::{Clock, SystemClock, brand};
 use laftly_portals::api::{
     ButtonForm, CookieJar, CsrfField, CsrfForm, FactorNote, NewMethod,
     OWNER_ADD_PASSKEY_OPTIONS_ROUTE, OWNER_ADD_PASSKEY_ROUTE, OWNER_ADD_TOTP_ROUTE,
-    OWNER_CONFIRM_TOTP_ROUTE, OWNER_REMOVE_FACTOR_ROUTE, OWNER_SECURITY_ROUTE, OwnerAuth,
-    OwnerAuthError, OwnerPrincipal, WebSecurity, confirm_owner_totp, csrf_token,
-    finish_passkey_registration, new_authenticator_page, no_store, owner_security_page,
-    passkey_registration_options, recover_with_method, refuse_cross_site, remove_owner_factor,
-    start_owner_totp,
+    OWNER_CONFIRM_TOTP_ROUTE, OWNER_PASSWORD_ROUTE, OWNER_REMOVE_FACTOR_ROUTE,
+    OWNER_SECURITY_ROUTE, OwnerAction, OwnerAuth, OwnerAuthError, OwnerPrincipal, PasswordNote,
+    WebSecurity, change_owner_password, confirm_owner_totp, csrf_token,
+    finish_passkey_registration, new_authenticator_page, new_password_problem, no_store,
+    owner_password_page, owner_security_page, passkey_registration_options, recover_with_method,
+    refuse_cross_site, remove_owner_factor, require_owner_step_up, start_owner_totp,
 };
 use laftly_privacy::api::Vault;
 use serde::Deserialize;
@@ -89,6 +91,26 @@ struct RemoveBody {
     factor: String,
 }
 
+/// The password change: the current password, the new one and its repeat, as typed.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PasswordBody {
+    #[serde(default)]
+    csrf: String,
+    #[serde(default)]
+    current: String,
+    #[serde(default)]
+    new: String,
+    #[serde(default)]
+    again: String,
+}
+
+impl CsrfField for PasswordBody {
+    fn csrf(&self) -> &str {
+        &self.csrf
+    }
+}
+
 impl CsrfField for PasskeyBody {
     fn csrf(&self) -> &str {
         &self.csrf
@@ -125,6 +147,7 @@ pub fn routes(pool: PgPool, vault: Option<Arc<Vault>>) -> Router {
         .route(OWNER_ADD_TOTP_ROUTE, post(add_authenticator))
         .route(OWNER_CONFIRM_TOTP_ROUTE, post(confirm_authenticator))
         .route(OWNER_REMOVE_FACTOR_ROUTE, post(remove))
+        .route(OWNER_PASSWORD_ROUTE, get(password).post(change_password))
         .route_layer(from_fn(note_owner_site))
         .with_state(state)
         .layer(from_fn_with_state(security, refuse_cross_site))
@@ -357,4 +380,69 @@ async fn remove(
         Ok(note) => shown(a, Some(note)).await,
         Err(error) => not_changed((&state.pool, &jar), a, (error, FactorNote::Gone)).await,
     }
+}
+
+/// The password page saying `note`: 400 after a refusal, else 200 (A11Y-030).
+fn password_shown(csrf: &str, note: Option<PasswordNote>, recovery: bool) -> Response {
+    let refused = note.is_some_and(|n| n != PasswordNote::Changed);
+    let status = [StatusCode::OK, StatusCode::BAD_REQUEST][usize::from(refused)];
+    match owner_password_page(csrf, note, recovery) {
+        Ok(html) => (status, Html(html)).into_response(),
+        Err(_) => failed("password page"),
+    }
+}
+
+/// `GET` [`OWNER_PASSWORD_ROUTE`]: the form, or why a recovery session has none (SEC-043, D-7680).
+async fn password(
+    State(state): State<Factors>,
+    Extension(site): Extension<OwnerSite>,
+    jar: CookieJar,
+) -> Response {
+    match asked(&state, &jar, &site).await {
+        Ok(a) => password_shown(&a.csrf, None, a.principal.by_recovery(a.now)),
+        Err(refused) => *refused,
+    }
+}
+
+/// `POST` [`OWNER_PASSWORD_ROUTE`] (SEC-043): the fresh factor first, then what is wrong with the new
+/// password alone, which costs no try, then one step-up try, then the current password.
+async fn change_password(
+    State(state): State<Factors>,
+    Extension(site): Extension<OwnerSite>,
+    jar: CookieJar,
+    CsrfForm(body): CsrfForm<PasswordBody>,
+) -> Response {
+    let mut a = match asked(&state, &jar, &site).await {
+        Ok(a) => a,
+        Err(refused) => return *refused,
+    };
+    let action = (OwnerAction::Settings, site.matched());
+    if let Err(error) = require_owner_step_up(&mut a.db, &a.principal, action, a.now).await {
+        return not_changed((&state.pool, &jar), a, (error, FactorNote::Gone)).await;
+    }
+    if let Some(problem) = new_password_problem(&body.new, &body.again) {
+        return password_shown(&a.csrf, Some(problem), false);
+    }
+    let Asked {
+        principal,
+        now,
+        csrf,
+        db,
+    } = a;
+    drop(db);
+    if let Some(ended) = step_up_limited(&state.pool, (&jar, &principal, &site), now).await {
+        return ended;
+    }
+    let Ok(mut db) = state.pool.acquire().await else {
+        return failed("database");
+    };
+    let change = (body.current.as_str(), body.new.as_str(), site.matched());
+    let note = match change_owner_password(&mut db, &principal, change, now).await {
+        Ok(()) => PasswordNote::Changed,
+        Err(OwnerAuthError::Refused) => PasswordNote::WrongCurrent,
+        Err(OwnerAuthError::SamePassword) => PasswordNote::Same,
+        Err(OwnerAuthError::WeakPassword(problem)) => PasswordNote::Weak(problem),
+        Err(_) => return failed("password change"),
+    };
+    password_shown(&csrf, Some(note), false)
 }
