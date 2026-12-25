@@ -14,11 +14,17 @@
 //! [`run_resume_one`] holds itself to 8 a.m. Arizona before any lookup outside 8 a.m. to 8 p.m.
 //! Arizona. It releases its checkout for the license lookup and rechecks the binding
 //! afterwards (a failed, misread or missing record does nothing and
-//! waits for the next list) and, in one transaction, calls
-//! [`crate::signup::resume_wait`] and [`crate::identity::send_code_seen`] with the record
-//! held in memory, so the code goes only to the new record contact (D-1712). A text step whose
-//! record phone's area-code time is still outside 8 a.m. to 8 p.m. rolls back and re-queues under
-//! `<kind>.held.<business>.<list date>.<until>` (QH-001); an email or letter step is not held.
+//! waits for the next list), then calls [`crate::signup::resume_wait`] and the identity chain with
+//! the record held in memory, so the code goes only to the new record contact (D-1712). A text step
+//! whose record phone's area-code time is still outside 8 a.m. to 8 p.m. rolls back and re-queues
+//! under `<kind>.held.<business>.<list date>.<until>` (QH-001); an email or letter step is not held.
+//!
+//! The send is in three parts (D-7683, L-2862; SEC-018): the resume commits with a task that says
+//! the send began, Verify is called with no connection held, and the step is recorded. A run that
+//! ends in between sends nothing again, since Twilio does not honour our key: the retry finds no
+//! wait, and the task records the step [`SETTLE_AFTER`] later, so the person's page shows the code
+//! screen with the next way to get a code. On the record's last step there is no such task; the
+//! page then still offers the code, and a press sends it under the same key.
 //! Nothing from the record is stored or logged (PRIV-001, D-1699).
 
 use jiff::tz::{TimeZone, offset};
@@ -31,12 +37,13 @@ use laftly_licensing::api::{DailyListSettings, latest_roc_list, next_slot};
 use laftly_messaging::api::{AreaCodes, SendWindow, window};
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::json;
+use sqlx::pool::PoolConnection;
 use sqlx::types::Uuid;
-use sqlx::{Connection, PgConnection, PgPool};
+use sqlx::{Connection, PgConnection, PgPool, Postgres};
 
-use crate::identity::{RecordContacts, Step, next_step, send_code_seen};
+use crate::identity::{ChainSend, NextSend, RecordContacts, Step, next_send, next_step};
 use crate::models::{self, BusinessesError, db};
-use crate::signup::{RecordWait, SignupError, record_wait, resume_wait};
+use crate::signup::{RecordWait, SignupError, record_wait, resume_wait, wait_again};
 use crate::signup_record::{RecordFound, SignupRecord, record_target};
 
 /// The `core.task` kind of the daily resume run (BIZ-026).
@@ -49,6 +56,9 @@ pub const RESUME_BATCH_KEY: &str = "LAFTLY_BIZ_RESUME_BATCH";
 pub const RESUME_BATCH: u32 = 25;
 /// How long after the ROC list's run hour the resume run is due.
 pub const RESUME_LAG: SignedDuration = SignedDuration::from_mins(30);
+/// How long after a send began its step is recorded if the run never did: past Verify's timeout, as
+/// the sign-in code's reservation (`portals.code_send`, D-2349).
+const SETTLE_AFTER: SignedDuration = SignedDuration::from_secs(75);
 const DAY: SignedDuration = SignedDuration::from_hours(24);
 const FAILED: HandlerError = HandlerError("the record resume database call failed");
 const NOT_SENT: HandlerError = HandlerError("the record resume code was not sent");
@@ -200,12 +210,12 @@ pub type ResumeParts<'a, S, V> = (&'a S, &'a V, &'a SecretString);
 
 /// The [`RESUME_ONE_KIND`] handler (BIZ-026, BIZ-002, QH-001, LIC-008): outside 8 a.m. to 8 p.m.
 /// Arizona it re-queues itself for 8 a.m. with no lookup; otherwise one lookup and, on a changed
-/// record contact, the resume and the next code in one transaction (the module doc). The time is
-/// read from `clock` again after the lookup, so a lookup that runs past 8 p.m. holds the code too
-/// (Hermes L-2861).
+/// record contact, the resume and the next code (the module doc). The time is read from `clock`
+/// again after the lookup, so a lookup that runs past 8 p.m. holds the code too (Hermes L-2861).
+/// A task that carries a begun send ([`begun_task`]) only settles it, at any hour.
 ///
 /// # Errors
-/// A fixed [`HandlerError`]: the task retries; a resume is kept only with its code sent.
+/// A fixed [`HandlerError`]: the task retries; a refused code keeps the sign-up waiting.
 pub async fn run_resume_one<S: LicenseRecords, V: VerifyAdapter>(
     pool: &PgPool,
     task: &Claimed,
@@ -216,6 +226,10 @@ pub async fn run_resume_one<S: LicenseRecords, V: VerifyAdapter>(
     let business = business.and_then(|v| v.parse::<Uuid>().ok());
     let business = business.ok_or(BAD_PAYLOAD)?;
     let mut conn = pool.acquire().await.map_err(|_| FAILED)?;
+    if let Some(begun) = task.payload.get("begun") {
+        let begun = Begun::read(begun).ok_or(BAD_PAYLOAD)?;
+        return record_step(&mut conn, business, begun).await;
+    }
     if let Some(until) = arizona_hold(clock.now()) {
         return hold(&mut conn, business, until).await;
     }
@@ -223,63 +237,198 @@ pub async fn run_resume_one<S: LicenseRecords, V: VerifyAdapter>(
     let Some(wait) = wait else {
         return Ok(());
     };
-    let target = record_target(&mut conn, business)
-        .await
-        .map_err(|_| FAILED)?;
-    drop(conn);
-    let Some(record) = target.lookup(pool, parts.0).await.map_err(|_| FAILED)? else {
-        return Ok(());
-    };
-    let mut conn = pool.acquire().await.map_err(|_| FAILED)?;
-    if target
-        != record_target(&mut conn, business)
-            .await
-            .map_err(|_| FAILED)?
-    {
-        return Ok(());
-    }
-    let read = target
-        .complete(&mut conn, &record)
-        .await
-        .map_err(|_| FAILED)?;
-    let SignupRecord::Read(found) = read else {
+    let Some((mut conn, found)) = look_up(pool, conn, business, parts.0).await? else {
         return Ok(());
     };
     let now = clock.now();
     if let Some(until) = arizona_hold(now) {
         return hold(&mut conn, business, until).await;
     }
-    resume_and_send(&mut conn, wait, (&found, (parts.1, parts.2)), now).await
+    resume_and_send((pool, conn), &wait, (&found, (parts.1, parts.2)), now).await
 }
 
-/// The resume on `found`'s new contact and its next code in one transaction, held when the
-/// step's text is outside the record phone's window at `now` (QH-001).
+/// BIZ-026, LIC-008: `business`'s one record lookup, with `conn` given back while the outside
+/// source is read, and a connection after it; `None` for a failed or missing record or when the
+/// business bound another license meanwhile (L-2865).
+async fn look_up(
+    pool: &PgPool,
+    mut conn: PoolConnection<Postgres>,
+    business: Uuid,
+    records: &impl LicenseRecords,
+) -> Result<Option<(PoolConnection<Postgres>, RecordFound)>, HandlerError> {
+    let target = record_target(&mut conn, business).await;
+    let target = target.map_err(|_| FAILED)?;
+    drop(conn);
+    let Some(record) = target.lookup(pool, records).await.map_err(|_| FAILED)? else {
+        return Ok(None);
+    };
+    let mut conn = pool.acquire().await.map_err(|_| FAILED)?;
+    let still = record_target(&mut conn, business).await;
+    if target != still.map_err(|_| FAILED)? {
+        return Ok(None);
+    }
+    let read = target.complete(&mut conn, &record).await;
+    Ok(match read.map_err(|_| FAILED)? {
+        SignupRecord::Read(found) => Some((conn, found)),
+        _ => None,
+    })
+}
+
+/// D-7683 (L-2862): the resume on `found`'s new contact committed with its begun send, then
+/// Verify's send with no connection or lock held, then the step recorded. A code Verify refused
+/// (`AdapterError::refused`) puts the wait back and the retry sends it under the same key. One
+/// whose outcome is unknown, a 5xx answer included, is never sent again by itself: it is recorded as sent, or, on the record's last step, left for
+/// the person's own press.
 async fn resume_and_send<V: VerifyAdapter>(
-    conn: &mut PgConnection,
-    wait: RecordWait,
-    (found, verify): (&RecordFound, (&V, &SecretString)),
+    (pool, mut conn): (&PgPool, PoolConnection<Postgres>),
+    wait: &RecordWait,
+    (found, (verify, secret)): (&RecordFound, (&V, &SecretString)),
     now: Timestamp,
 ) -> Result<(), HandlerError> {
+    let business = wait.business;
+    let send = match begin_send(&mut conn, (wait, secret), found, now).await? {
+        Resumed::Nothing => return Ok(()),
+        Resumed::Hold(until) => return hold(&mut conn, business, until).await,
+        Resumed::Send(send) => send,
+    };
+    drop(conn);
+    let sent = send.send(verify).await;
+    let mut conn = pool.acquire().await.map_err(|_| FAILED)?;
+    match sent {
+        Ok(()) => record_step(&mut conn, business, Begun::of(&send)).await,
+        Err(e) if e.refused() => {
+            let again = wait_again(&mut conn, wait, (send.tried, send.attempt)).await;
+            if again.map_err(|_| FAILED)? {
+                return Err(NOT_SENT);
+            }
+            Ok(())
+        }
+        Err(_) => {
+            if next_step(found.contacts(), Some(send.step)).is_none() {
+                return Ok(());
+            }
+            record_step(&mut conn, business, Begun::of(&send)).await
+        }
+    }
+}
+
+/// What [`begin_send`] committed or found.
+enum Resumed<'a> {
+    /// No code for Verify to send: no resume, or a letter step, which is only recorded.
+    Nothing,
+    /// The step's text is outside its window until then; nothing was stored.
+    Hold(Timestamp),
+    /// The sign-up resumed and this code is to be sent now.
+    Send(ChainSend<'a>),
+}
+
+/// The resume and what the send needs in one short transaction (D-7683): the wait ended, the
+/// step's episode and, with a later step left on the record, the [`begun_task`] that records the
+/// step if this run never does. Held when the step's text is outside the record phone's window at
+/// `now` (QH-001).
+async fn begin_send<'a>(
+    conn: &mut PgConnection,
+    (wait, secret): (&RecordWait, &SecretString),
+    found: &'a RecordFound,
+    now: Timestamp,
+) -> Result<Resumed<'a>, HandlerError> {
     let mut tx = conn.begin().await.map_err(|_| FAILED)?;
     let business = wait.business;
-    let resumed = resume_wait(&mut tx, verify.1, wait, found.seen()).await;
+    let resumed = resume_wait(&mut tx, secret, wait, found.seen()).await;
     if !resumed.map_err(|_| FAILED)? {
-        return Ok(());
+        return Ok(Resumed::Nothing);
     }
     match text_window(&mut tx, business, found.contacts(), now).await? {
         Gate::Send => {}
-        Gate::Wait => return Ok(()),
-        Gate::Hold(until) => {
-            drop(tx);
-            return hold(conn, business, until).await;
+        Gate::Wait => return Ok(Resumed::Nothing),
+        Gate::Hold(until) => return Ok(Resumed::Hold(until)),
+    }
+    let send = match next_send(&mut tx, secret, business, found.seen(), now).await {
+        Ok(NextSend::Send(send)) => Some(send),
+        Ok(NextSend::Nothing) => None,
+        Err(SignupError::Businesses(BusinessesError::Refused)) => return Ok(Resumed::Nothing),
+        Err(_) => return Err(FAILED),
+    };
+    let by_verify = send.as_ref().is_some_and(ChainSend::by_verify);
+    if let Some(send) = &send {
+        if !by_verify {
+            record_step(&mut tx, business, Begun::of(send)).await?;
+        } else if next_step(found.contacts(), Some(send.step)).is_some() {
+            let task = begun_task(business, Begun::of(send), now)?;
+            enqueue(&mut tx, &task).await.map_err(|_| FAILED)?;
         }
     }
-    match send_code_seen(&mut tx, verify, business, found.seen(), now).await {
-        Ok(_) => tx.commit().await.map_err(|_| FAILED),
-        Err(SignupError::Verify) => Err(NOT_SENT),
-        Err(SignupError::Businesses(BusinessesError::Refused)) => Ok(()),
-        Err(_) => Err(FAILED),
+    tx.commit().await.map_err(|_| FAILED)?;
+    Ok(match send.filter(|_| by_verify) {
+        Some(send) => Resumed::Send(send),
+        None => Resumed::Nothing,
+    })
+}
+
+/// A send that began: the step it is for, the step before it and its episode. IDs and codes only.
+#[derive(Debug, Clone, Copy)]
+struct Begun {
+    step: Step,
+    tried: Option<Step>,
+    attempt: i32,
+}
+
+impl Begun {
+    const fn of(send: &ChainSend<'_>) -> Self {
+        Self {
+            step: send.step,
+            tried: send.tried,
+            attempt: send.attempt,
+        }
     }
+
+    /// The payload [`begun_task`] wrote.
+    fn read(value: &serde_json::Value) -> Option<Self> {
+        let step = |field: &str| value[field].as_str().and_then(Step::from_code);
+        let attempt = value["attempt"].as_i64()?;
+        Some(Self {
+            step: step("step")?,
+            tried: step("tried"),
+            attempt: i32::try_from(attempt).ok()?,
+        })
+    }
+}
+
+/// D-7683: the task, committed with the resume, that records `begun`'s step [`SETTLE_AFTER`] later
+/// when the run that sends its code never came back to do so. It sends nothing. The task of a
+/// refused try can also record the step of a later try under the same episode, a little early.
+fn begun_task(business: Uuid, begun: Begun, now: Timestamp) -> Result<NewTask, HandlerError> {
+    let Begun {
+        step,
+        tried,
+        attempt,
+    } = begun;
+    let begun = json!({ "step": step.code(), "tried": tried.map(Step::code), "attempt": attempt });
+    let payload = json!({ "business": business, "begun": begun });
+    let due = now.checked_add(SETTLE_AFTER).map_err(|_| FAILED)?;
+    let mut task = NewTask::new(RESUME_ONE_KIND, payload, due);
+    let at = now.as_second();
+    task.dedupe_key = Some(format!("{RESUME_ONE_KIND}.begun.{business}.{attempt}.{at}"));
+    Ok(task)
+}
+
+/// D-7683: records `begun`'s step while the sign-up is still as its resume left it; a wait put
+/// back, a press of the person's own or a step already recorded changes nothing.
+async fn record_step(
+    conn: &mut PgConnection,
+    business: Uuid,
+    begun: Begun,
+) -> Result<(), HandlerError> {
+    let q = sqlx::query!(
+        "UPDATE businesses.signup SET identity_step = $3 WHERE business_id = $1 \
+         AND identity_step IS NOT DISTINCT FROM $2 AND identity_attempt = $4 \
+         AND waiting_on_record_since IS NULL AND NOT code_done",
+        business,
+        begun.tried.map(Step::code),
+        begun.step.code(),
+        begun.attempt
+    );
+    q.execute(conn).await.map(drop).map_err(|_| FAILED)
 }
 
 /// What the resumed step's text may do now (QH-001).

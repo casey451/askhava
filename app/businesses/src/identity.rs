@@ -16,7 +16,7 @@
 //! retry keeps its key and a new record phone, email or address gets a new one.
 
 use jiff::Timestamp;
-use laftly_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
 use laftly_ops::api::Actor;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
@@ -73,7 +73,7 @@ impl Step {
         }
     }
 
-    fn from_code(code: &str) -> Option<Self> {
+    pub(crate) fn from_code(code: &str) -> Option<Self> {
         [Self::Text, Self::Email, Self::Letter]
             .into_iter()
             .find(|s| s.code() == code)
@@ -204,31 +204,41 @@ pub async fn send_code_pooled(
 }
 
 /// What [`next_send`] found: nothing to send, or the step to send and record.
-enum NextSend<'a> {
+pub(crate) enum NextSend<'a> {
     /// After the last step, or no record contact at all.
     Nothing,
     /// The step to send.
     Send(ChainSend<'a>),
 }
 
-/// One send of the chain: the step tried before, the step now, where it goes and its Verify key.
-struct ChainSend<'a> {
-    tried: Option<Step>,
-    step: Step,
+/// One send of the chain: the step tried before, the step now, its episode, where it goes and its
+/// Verify key.
+pub(crate) struct ChainSend<'a> {
+    pub(crate) tried: Option<Step>,
+    pub(crate) step: Step,
+    pub(crate) attempt: i32,
     to: Option<(&'a SecretString, CodeChannel)>,
     key: IdempotencyKey,
 }
 
 impl ChainSend<'_> {
-    /// Verify's send, when the step has a text or email destination.
-    async fn verify(&self, verify: &impl VerifyAdapter) -> Result<(), SignupError> {
+    /// Whether Verify sends this step: a letter is only recorded.
+    pub(crate) const fn by_verify(&self) -> bool {
+        self.to.is_some()
+    }
+
+    /// Verify's send, when the step has a text or email destination, with the adapter's own error.
+    pub(crate) async fn send(&self, verify: &impl VerifyAdapter) -> Result<(), AdapterError> {
         let Some((contact, channel)) = self.to else {
             return Ok(());
         };
-        let sent = verify
-            .send_code(&self.key, contact.expose_secret(), channel)
-            .await;
-        sent.map(drop).map_err(|_| SignupError::Verify)
+        let to = contact.expose_secret();
+        verify.send_code(&self.key, to, channel).await.map(drop)
+    }
+
+    /// As [`Self::send`], for a press the person can repeat.
+    async fn verify(&self, verify: &impl VerifyAdapter) -> Result<(), SignupError> {
+        self.send(verify).await.map_err(|_| SignupError::Verify)
     }
 
     /// Records the step sent, unless a newer send recorded one first.
@@ -245,7 +255,7 @@ impl ChainSend<'_> {
 
 /// [`send_code_seen`]'s database steps before the send: the waiting check, the step tried, the
 /// next step (flagging `NoRecordContact` when there is none at all) and its episode.
-async fn next_send<'a>(
+pub(crate) async fn next_send<'a>(
     db: &mut PgConnection,
     secret: &SecretString,
     business: Uuid,
@@ -284,6 +294,7 @@ async fn next_send<'a>(
     Ok(NextSend::Send(ChainSend {
         tried,
         step,
+        attempt,
         to,
         key,
     }))

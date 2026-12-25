@@ -17,6 +17,7 @@ mod intent_list;
 mod letters;
 mod license_sources;
 mod payments;
+mod refusal;
 mod resend_config;
 mod signatures;
 mod sms;
