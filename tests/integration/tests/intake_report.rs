@@ -16,7 +16,7 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use laftly_catalog::api::{load_embedded, question_bank};
 use laftly_core::api::{DEFAULT_GOLDEN_TARGET_PERCENT, Settings};
-use laftly_integration::set_app_role;
+use laftly_integration::{executed, one_connection, set_app_role};
 use laftly_jobs::api::{record_question_set, report_facts};
 use laftly_payments::api::CSV_HEADER;
 use laftly_portals::api::{
@@ -525,4 +525,43 @@ async fn money_page_displays_the_minimum_signed_balance(pool: PgPool) {
         let line = format!("<dt>{label}</dt><dd>-$92233720368547758.08</dd>");
         assert!(html.contains(&line), "{html}");
     }
+}
+
+/// OPS-040, L-0373, L-0379 (D-7660): the report takes the same statements for 1 category as for
+/// every category of the catalog, each named; a category the catalog does not hold shows its code.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l0373_the_report_takes_a_fixed_number_of_statements(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    load_embedded(&mut db).await.expect("catalog");
+    let sql = "SELECT code, name FROM catalog.category ORDER BY code";
+    let mut kinds: Vec<(String, String)> = sqlx::query_as(sql)
+        .fetch_all(&mut *db)
+        .await
+        .expect("categories");
+    assert!(kinds.len() > 25);
+    kinds.push(("fake_gone_trade".to_owned(), "fake_gone_trade".to_owned()));
+    kinds.sort();
+    let at = "2026-11-05T17:00:00Z";
+    let mut counted = Vec::new();
+    for (from, to) in [(0, 1), (1, kinds.len())] {
+        for (code, _) in &kinds[from..to] {
+            job(&mut db, code, ("fake", "fake"), at).await;
+        }
+        let one = one_connection(&pool).await;
+        let mut conn = one.acquire().await.expect("one");
+        let html = intake_report_page(&mut conn, november(), 90, now()).await;
+        let html = html.expect("page");
+        drop(conn);
+        counted.push(executed(&one, "%").await);
+        let mut rest = html.as_str();
+        for (code, name) in &kinds[..to] {
+            let row = format!("<tr><th scope=\"row\">{name}</th>");
+            let found = rest.find(&row);
+            rest = &rest[found.unwrap_or_else(|| panic!("{code} in order: {html}"))..];
+        }
+    }
+    assert_eq!(
+        counted[0], counted[1],
+        "statements for 1 and every category"
+    );
 }

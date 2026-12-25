@@ -8,7 +8,10 @@
 //! `businesses` (`kit/layers.json`). The caller passes the ROC number and the city names; with no
 //! number, `licensing` reads the latest daily check's. The business's own names (and a no-license
 //! business's city license number) are stored in `businesses.business_name` (T165, D-2943,
-//! D-2954; PRIV-001 covers homeowner details only), read with `api::business_names`.
+//! D-2954; PRIV-001 covers homeowner details only), read with `api::business_names`. [`handymen`]
+//! reads the handyman standing alone, for many businesses at once (D-7660).
+
+use std::collections::HashSet;
 
 use laftly_licensing::api::{CityRecord, HolderInputs, HolderParts, holder_for};
 use sqlx::PgConnection;
@@ -64,4 +67,26 @@ pub async fn holding(
     holder_for(conn, id, inputs)
         .await
         .map_err(|_| BusinessesError::Database)
+}
+
+/// LIC-024, LIC-011, D-2712, D-7660: which of `ids` have [`holding`]'s handyman standing, the Handyman
+/// category chosen at sign-up, read in one statement.
+///
+/// # Errors
+///
+/// [`BusinessesError::Database`].
+pub async fn handymen(
+    conn: &mut PgConnection,
+    ids: &[Uuid],
+) -> Result<HashSet<Uuid>, BusinessesError> {
+    let rows = sqlx::query_scalar!(
+        "SELECT business_id FROM businesses.signup \
+         WHERE business_id = ANY($1) AND $2 = ANY (trades)",
+        ids,
+        HANDYMAN_CATEGORY,
+    )
+    .fetch_all(conn)
+    .await
+    .map_err(|_| BusinessesError::Database)?;
+    Ok(rows.into_iter().collect())
 }

@@ -477,7 +477,8 @@ async fn photo_post<C: ChatKeys>(
     let Some(keys) = &chat.keys else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
-    let Ok(mut db) = chat.pool.acquire().await else {
+    let db = chat.pool.acquire().await;
+    let Ok(mut db) = db.inspect_err(|_| step_failed("photo", &IntakeError::Database)) else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let csrf = token(csrf);
@@ -487,7 +488,8 @@ async fn photo_post<C: ChatKeys>(
         live: chat.env == Environment::Live,
     };
     let at = (ChatPost::Step, None, chat.now());
-    match admit_chat(&mut db, &checked.key, browser, at).await {
+    let admitted = admit_chat(&mut db, &checked.key, browser, at).await;
+    match admitted.inspect_err(|error| step_failed("photo admission", error)) {
         Ok(ChatAdmit::Go) => {}
         Ok(ChatAdmit::Refused) => return StatusCode::FORBIDDEN.into_response(),
         Ok(_) => return StatusCode::CONFLICT.into_response(),
@@ -511,8 +513,17 @@ async fn photo_post<C: ChatKeys>(
             ChatError::Intake(laftly_intake::api::IntakeError::UnknownRequest)
             | ChatError::UnknownSession,
         ) => StatusCode::CONFLICT.into_response(),
-        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+        Err(error) => {
+            step_failed("photo", &error);
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        }
     }
+}
+
+/// CON-025, PRIV-016, D-7652: the one warning for a failed step whose error the page can't show:
+/// the step and the error's fixed text, never her words, a number or a code.
+fn step_failed(step: &'static str, error: &dyn std::error::Error) {
+    tracing::warn!(step, %error, "web-chat step failed");
 }
 
 /// Count raw lines before history truncation. Never replay a truncated prefix or suffix.
@@ -663,7 +674,10 @@ async fn post<C: ChatKeys>(
     }
     let (ask, notice) = match chat.pool.acquire().await {
         Ok(db) => chat.turned(db, &mut turn, &form, (id, ip)).await,
-        Err(_) => (Ask::Message, Some(FAILED)),
+        Err(_) => {
+            step_failed("turn", &IntakeError::Database);
+            (Ask::Message, Some(FAILED))
+        }
     };
     let words = refill(&form, ask, notice);
     chat.render(turn, (ask, notice), words).await
@@ -745,10 +759,12 @@ impl<C: ChatKeys> Chat<C> {
         if raw.is_empty() {
             return String::new();
         }
-        let Ok(mut db) = self.pool.acquire().await else {
-            return String::new();
+        let read = async {
+            let mut db = self.pool.acquire().await;
+            let db = db.as_mut().map_err(|_| IntakeError::Database)?;
+            request_source(db, Some(raw)).await
         };
-        match request_source(&mut db, Some(raw)).await {
+        match read.await.inspect_err(|e| step_failed("source code", e)) {
             Ok(code) if code != WEB_SOURCE => code,
             _ => String::new(),
         }
@@ -876,6 +892,7 @@ impl<C: ChatKeys> Chat<C> {
                 (String::new(), true),
             )
             .await
+            .inspect_err(|error| step_failed("page before the turn", error))
         {
             Ok(page) => page,
             Err(_) => return Some(StatusCode::INTERNAL_SERVER_ERROR.into_response()),
@@ -910,14 +927,12 @@ impl<C: ChatKeys> Chat<C> {
                 handoff.said.clear();
                 Some(self.render(handoff, (Ask::Live, None), String::new()).await)
             }
-            Err(_) => Some(
-                self.render(
-                    turn.clone(),
-                    (Ask::Message, Some(FAILED)),
-                    refill(form, Ask::Message, Some(FAILED)),
-                )
-                .await,
-            ),
+            Err(error) => {
+                step_failed("verified turn", &error);
+                let words = refill(form, Ask::Message, Some(FAILED));
+                let failed = (Ask::Message, Some(FAILED));
+                Some(self.render(turn.clone(), failed, words).await)
+            }
         }
     }
 
@@ -1142,15 +1157,17 @@ impl<C: ChatKeys> Chat<C> {
             now,
         )
         .await?;
-        turn.add(false, &words);
         let msg = ChatIn {
             message_id: id,
             words: &words,
             received_at: now,
         };
         let Some(answer) = self.said(db, &key, (&msg, &raw), read.go_on).await? else {
+            step_failed("message", &ChatError::Vault);
             return Ok((Ask::Message, Some(FAILED)));
         };
+        // A11Y-030, D-7652: only an answered message joins the chat; a failed one is in the box.
+        turn.add(false, &words);
         let bodies = match answer {
             ChatAnswer::Shown(_, text) => vec![text],
             ChatAnswer::AskNumber => return Ok((Ask::Number, None)),
@@ -1258,7 +1275,8 @@ impl<C: ChatKeys> Chat<C> {
             return self.too_long(turn, job).await;
         }
         let words = job.to_owned();
-        match self.screen_carry(&mut turn, &words).await {
+        let screened = self.screen_carry(&mut turn, &words).await;
+        match screened.inspect_err(|error| step_failed("home box screen", error)) {
             Ok(true) => self.render(turn, (Ask::Live, None), String::new()).await,
             Ok(false) => self.render(turn, (Ask::Message, None), words).await,
             Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
@@ -1301,8 +1319,15 @@ impl<C: ChatKeys> Chat<C> {
         (mut ask, mut notice): (Ask, Option<Notice>),
         mut words: String,
     ) -> Response {
-        let Ok((number, verified)) = self.render_state(&turn, ask).await else {
-            return StatusCode::SERVICE_UNAVAILABLE.into_response();
+        let (number, verified) = match self.render_state(&turn, ask).await {
+            Ok(state) => state,
+            Err(error) => {
+                // FAILED follows a step that was logged: one fault is one line (D-7652).
+                if notice != Some(FAILED) {
+                    step_failed("page state", &error);
+                }
+                return StatusCode::SERVICE_UNAVAILABLE.into_response();
+            }
         };
         if number.is_some() || ask == Ask::Live {
             if ask != Ask::Live {
@@ -1362,6 +1387,7 @@ impl<C: ChatKeys> Chat<C> {
         let page = match self
             .build_page(turn, (ask, notice), words, (live_number, verified))
             .await
+            .inspect_err(|error| step_failed("page", error))
         {
             Ok(page) => page,
             Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
@@ -1381,7 +1407,7 @@ impl<C: ChatKeys> Chat<C> {
         (ask, notice): (Ask, Option<Notice>),
         words: String,
         (live_number, verified): (String, bool),
-    ) -> Result<RequestPage, IntakeError> {
+    ) -> Result<RequestPage, ChatError> {
         if !keeps_number(ask, notice) {
             turn.number.clear();
         }
@@ -1392,7 +1418,7 @@ impl<C: ChatKeys> Chat<C> {
         let es = web_chat_consent_text(language_from_code("es"), spanish);
         let en = web_chat_consent_text(language_from_code("en"), self.intake);
         let (Ok(consent_es), Ok(consent_en)) = (es, en) else {
-            return Err(IntakeError::Template);
+            return Err(IntakeError::Template.into());
         };
         let (notice, error) = notice.unwrap_or(("", false));
         let existing = if ask == Ask::Live && live_number.is_empty() {
@@ -1421,15 +1447,13 @@ impl<C: ChatKeys> Chat<C> {
 impl<C: ChatKeys> Chat<C> {
     /// CON-025, D-5997 ruling 5: the existing-text-request line in the chat's language, read
     /// after the turn's own transaction has ended.
-    async fn existing_text(&self, turn: &Turn) -> Result<(&'static str, String), IntakeError> {
+    async fn existing_text(&self, turn: &Turn) -> Result<(&'static str, String), ChatError> {
         let mut db = self
             .pool
             .acquire()
             .await
             .map_err(|_| IntakeError::Database)?;
-        let (language, line) = chat_existing_text(&mut db, &turn.key(), self.intake)
-            .await
-            .map_err(|_| IntakeError::Template)?;
+        let (language, line) = chat_existing_text(&mut db, &turn.key(), self.intake).await?;
         Ok((laftly_intake::api::rules::language_code(language), line))
     }
 }
@@ -1814,6 +1838,9 @@ mod replay_boundary {
             );
             if let Some(words) = first.strip_prefix("you ") {
                 assert!(replay_said(&within).expose_secret().starts_with(words));
+            } else {
+                let kept = replay_said(&within).expose_secret().lines().count();
+                assert_eq!(kept, MAX_SAID - 1, "only the malformed line is skipped");
             }
             let capped = format!("{first}\n{exactly}");
             assert!(replay_said(&capped).expose_secret().is_empty());

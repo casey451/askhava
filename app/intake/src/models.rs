@@ -59,6 +59,9 @@ pub enum IntakeError {
     /// D-5848); nothing is queued.
     #[error("intake request has no consent for this text")]
     NoConsent,
+    /// The page's photo could not be cleaned, sealed or stored; not a database error (D-7652).
+    #[error("intake could not store the photo")]
+    Photo,
 }
 
 /// `intake.homeowner`: one person by vault contact ID.
@@ -276,15 +279,24 @@ pub(crate) async fn conversation(
     db: &mut PgConnection,
     id: Uuid,
 ) -> Result<Option<ConversationRow>, IntakeError> {
-    let row = sqlx::query!(
+    Ok(conversations(db, &[id]).await?.pop())
+}
+
+/// The conversation rows of `ids`, oldest first; an unknown ID is left out (D-7660).
+pub(crate) async fn conversations(
+    db: &mut PgConnection,
+    ids: &[Uuid],
+) -> Result<Vec<ConversationRow>, IntakeError> {
+    let rows = sqlx::query!(
         "SELECT id, homeowner_id, job_id, language, first_inbox_id, consent_template, \
-         consent_sent_at, opened_at, closed_at FROM intake.conversation WHERE id = $1",
-        id
+         consent_sent_at, opened_at, closed_at FROM intake.conversation WHERE id = ANY($1) \
+         ORDER BY opened_at, id",
+        ids
     )
-    .fetch_optional(db)
+    .fetch_all(db)
     .await
     .map_err(|_| IntakeError::Database)?;
-    Ok(row.map(|r| ConversationRow {
+    let rows = rows.into_iter().map(|r| ConversationRow {
         id: r.id,
         homeowner_id: r.homeowner_id,
         job_id: r.job_id,
@@ -294,7 +306,8 @@ pub(crate) async fn conversation(
         consent_sent_at: r.consent_sent_at.to_jiff(),
         opened_at: r.opened_at.to_jiff(),
         closed_at: r.closed_at.map(|t| t.to_jiff()),
-    }))
+    });
+    Ok(rows.collect())
 }
 
 /// Stores the SMS consent of request `conversation`, given by inbound text `inbox` (CON-005).
@@ -325,11 +338,19 @@ pub(crate) async fn consent_records(
     db: &mut PgConnection,
     conversation: Uuid,
 ) -> Result<Vec<ConsentRecordRow>, IntakeError> {
+    consent_records_of(db, &[conversation]).await
+}
+
+/// The consent records of every request of `conversations`, oldest first (CON-022, D-7660).
+pub(crate) async fn consent_records_of(
+    db: &mut PgConnection,
+    conversations: &[Uuid],
+) -> Result<Vec<ConsentRecordRow>, IntakeError> {
     let rows = sqlx::query!(
         "SELECT id, homeowner_id, conversation_id, channel, inbox_id, web_chat_session, \
-         consent_version, consented_at FROM intake.consent_record WHERE conversation_id = $1 \
+         consent_version, consented_at FROM intake.consent_record WHERE conversation_id = ANY($1) \
          ORDER BY consented_at, id",
-        conversation
+        conversations
     )
     .fetch_all(db)
     .await
@@ -1118,28 +1139,6 @@ pub(crate) async fn golden_exists(
     .fetch_one(db)
     .await
     .map_err(|_| IntakeError::Database)
-}
-
-/// Every stored run, newest first (OPS-040).
-pub(crate) async fn golden_rows(
-    db: &mut PgConnection,
-) -> Result<Vec<GoldenResultRow>, IntakeError> {
-    let rows = sqlx::query!(
-        "SELECT catalog_version, rows_total, rows_right, ran_at \
-         FROM intake.golden_result ORDER BY ran_at DESC, id"
-    )
-    .fetch_all(db)
-    .await
-    .map_err(|_| IntakeError::Database)?;
-    Ok(rows
-        .into_iter()
-        .map(|r| GoldenResultRow {
-            catalog_version: r.catalog_version,
-            rows_total: r.rows_total,
-            rows_right: r.rows_right,
-            ran_at: r.ran_at.to_jiff(),
-        })
-        .collect())
 }
 
 /// INT-049, PRIV-028: stores the homeowner's property with the vault contact, the town and the

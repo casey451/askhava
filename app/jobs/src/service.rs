@@ -18,6 +18,8 @@
 //! retries from the job's new status; the caller decides what "moved on" means for it.
 //! `tests/integration/tests/job_races.rs` stages every pair in both orders.
 
+use std::collections::HashMap;
+
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use laftly_core::api::{Claimed, Guarded, HandlerError, NewTask, enqueue};
@@ -104,6 +106,55 @@ pub async fn job_number(db: &mut PgConnection, id: Uuid) -> Result<i64, JobsErro
         .await
         .map_err(|_| JobsError::Database)?
         .ok_or(JobsError::NotFound)
+}
+
+/// Each of `ids`' numbers ([`job_number`]), read in one statement (JOB-024, D-7660).
+///
+/// # Errors
+///
+/// [`JobsError::NotFound`] when any of them has no number, or [`JobsError::Database`].
+pub async fn job_numbers(
+    db: &mut PgConnection,
+    ids: &[Uuid],
+) -> Result<HashMap<Uuid, i64>, JobsError> {
+    let rows = sqlx::query!(
+        "SELECT job_id, number FROM jobs.job_number WHERE job_id = ANY($1)",
+        ids
+    )
+    .fetch_all(db)
+    .await
+    .map_err(|_| JobsError::Database)?;
+    all_found(ids, rows.into_iter().map(|r| (r.job_id, r.number)))
+}
+
+/// When each of `ids` entered its status ([`models::JobRow::status_at`]), read in one statement
+/// (JOB-001, D-7660).
+///
+/// # Errors
+///
+/// [`JobsError::NotFound`] when any of them is no job, or [`JobsError::Database`].
+pub async fn status_times(
+    db: &mut PgConnection,
+    ids: &[Uuid],
+) -> Result<HashMap<Uuid, Timestamp>, JobsError> {
+    let rows = sqlx::query!("SELECT id, status_at FROM jobs.job WHERE id = ANY($1)", ids)
+        .fetch_all(db)
+        .await
+        .map_err(|_| JobsError::Database)?;
+    all_found(ids, rows.into_iter().map(|r| (r.id, r.status_at.to_jiff())))
+}
+
+/// `rows` by job, or [`JobsError::NotFound`] when one of `ids` has none.
+fn all_found<T>(
+    ids: &[Uuid],
+    rows: impl Iterator<Item = (Uuid, T)>,
+) -> Result<HashMap<Uuid, T>, JobsError> {
+    let found: HashMap<Uuid, T> = rows.collect();
+    if ids.iter().all(|id| found.contains_key(id)) {
+        Ok(found)
+    } else {
+        Err(JobsError::NotFound)
+    }
 }
 
 /// After a restore, makes every later job number higher than `highest_texted`, the highest job

@@ -48,6 +48,7 @@ mod confirm_terms;
 mod consent;
 mod contact_ids;
 mod coverage_notice;
+mod current_member;
 mod deliverability_check;
 mod digest_counts;
 mod email_verification;

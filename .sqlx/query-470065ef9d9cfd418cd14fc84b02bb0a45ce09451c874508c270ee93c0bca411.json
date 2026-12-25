@@ -1,0 +1,43 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT asked.n AS \"n!\", a.choice AS \"choice!\",\n                  substr(a.question_id, length(asked.prefix) + 1) AS \"id!\"\n           FROM unnest($1::uuid[], $2::text[]) WITH ORDINALITY AS asked (request, prefix, n)\n           JOIN intake.intake_answer a ON a.conversation_id = asked.request\n           WHERE starts_with(a.question_id, asked.prefix) AND a.choice IS NOT NULL\n             AND strpos(substr(a.question_id, length(asked.prefix) + 1), '.') = 0\n           ORDER BY a.answered_at, a.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "choice!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "intake.intake_answer",
+            "name": "choice"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "id!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null,
+      true,
+      null
+    ]
+  },
+  "hash": "470065ef9d9cfd418cd14fc84b02bb0a45ce09451c874508c270ee93c0bca411"
+}

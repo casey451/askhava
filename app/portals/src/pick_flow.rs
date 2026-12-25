@@ -490,18 +490,19 @@ async fn review<V>(
     jar: CookieJar,
     CsrfForm(form): CsrfForm<PickForm>,
 ) -> Response {
-    let (job, request, bound, others) = match pickable(&flow, &raw, &form).await {
+    let (job, request, bound, others, quotes) = match pickable(&flow, &raw, &form).await {
         Ok(Pickable::Open {
             job,
             request,
             bound,
             backups,
-        }) => (job, request, bound, numbers(&backups)),
+            quotes,
+        }) => (job, request, bound, numbers(&backups), quotes),
         Ok(Pickable::Confirmed { .. } | Pickable::No) => return back(&raw, form.quote),
         Err(status) => return status.into_response(),
     };
     let given = read_tier(&form.tier);
-    let tier = match tier_or_again(&flow, (job, form.quote), given).await {
+    let tier = match tier_or_again(&flow, (job, form.quote, &quotes), given).await {
         Ok(tier) => tier,
         Err(no) => return no.answer(&raw, form.quote),
     };
@@ -537,6 +538,7 @@ where
             request,
             bound,
             backups,
+            ..
         }),
         false,
     ) = (&found, form.share == "yes")
@@ -547,13 +549,14 @@ where
     let Some(keys) = flow.keys.clone() else {
         return without_keys(&flow, found, form.quote, (raw, csrf)).await;
     };
-    let (job, request, bound, backups) = match found {
+    let (job, request, bound, backups, quotes) = match found {
         Ok(Pickable::Open {
             job,
             request,
             bound,
             backups,
-        }) => (job, request, bound, backups),
+            quotes,
+        }) => (job, request, bound, backups, quotes),
         Ok(Pickable::Confirmed { job, request }) => {
             let link = (code_language(&flow, job).await, raw);
             return render(CodeView::line_only(request, form.quote, link, CONFIRMED));
@@ -563,7 +566,7 @@ where
     };
     let given = cookie_tier(&jar, &raw, form.quote);
     let backup = backup_place(&form.backup, &backups);
-    let tiered = match prepare(&flow, &csrf, (job, bound, backup), given).await {
+    let tiered = match prepare(&flow, &csrf, (job, bound, backup), (given, &quotes)).await {
         Ok(tier) => tier.is_some(),
         Err(no) => return no.answer(&raw, form.quote),
     };
@@ -600,15 +603,16 @@ async fn without_keys<V>(
 
 /// The final Pick's checks before a code: the package she chose, when the quote has packages
 /// (PICK-053, D-2332: none or a stale one is the card again), then her backup and share tick
-/// ([`keep_backup`], `backup` the backup's list place). The package it answers is `None` for any
+/// ([`keep_backup`], `backup` the backup's list place). `quotes` are the page's quotes as
+/// [`pickable`] read them (L-0488). The package it answers is `None` for any
 /// other quote.
 async fn prepare<V>(
     flow: &PickFlow<V>,
     csrf: &str,
     (job, bound, backup): (Uuid, Bound, Option<usize>),
-    given: Option<ChosenTier>,
+    (given, quotes): (Option<ChosenTier>, &[Numbered]),
 ) -> Result<Option<ChosenTier>, NoTier> {
-    let tier = tier_or_again(flow, (job, bound.number), given).await?;
+    let tier = tier_or_again(flow, (job, bound.number, quotes), given).await?;
     keep_backup(flow, (job, bound), backup, &browser(csrf))
         .await
         .map_err(NoTier::Failed)?;
@@ -668,16 +672,16 @@ fn read_tier(value: &str) -> Option<ChosenTier> {
 /// PICK-053, D-2332: the package `given` for quote `quote` of `job` when the quote has packages
 /// and `given` is one of them now, at the same place, name and price; `None` for a quote without
 /// packages. No package or a stale one is `Err`: the card again with its choices and an error,
-/// nothing sent or stored. A failed read is a bare 500, logged once.
+/// nothing sent or stored. A failed read is a bare 500, logged once. `quotes` are the page's quotes
+/// as [`pickable`] read them for the same press; the packages are read here (L-0488).
 async fn tier_or_again<V>(
     flow: &PickFlow<V>,
-    (job, quote): (Uuid, usize),
+    (job, quote, quotes): (Uuid, usize, &[Numbered]),
     given: Option<ChosenTier>,
 ) -> Result<Option<ChosenTier>, NoTier> {
     let busy = |step| NoTier::Failed(failed(step));
     let mut db = flow.pool.acquire().await.map_err(|_| busy("pool"))?;
-    let quotes = shown_page(&mut db, job).await.map_err(|_| busy("quotes"))?;
-    let packages = quote_packages(&mut db, job, &quotes)
+    let packages = quote_packages(&mut db, job, quotes)
         .await
         .map_err(|_| busy("packages"))?;
     let Some((_, tiers)) = packages.into_iter().find(|(n, _)| *n == quote) else {
@@ -1088,6 +1092,8 @@ enum Pickable {
         bound: Bound,
         /// The other available quotes' `(number, list place)`, by number (PICK-047's choices).
         backups: Vec<(usize, usize)>,
+        /// The page's quotes this answer was read from.
+        quotes: Vec<Numbered>,
     },
     /// The business already confirmed a pick (Payment pending on, before a final status).
     Confirmed {
@@ -1133,7 +1139,8 @@ async fn pickable<V>(
         .await
         .map_err(|_| failed("quotes"))?;
     let (quote, posted) = form.posted();
-    let Some(bound) = bound_in(&quotes, quote, posted).filter(|b| b.open) else {
+    let arrival = arrival(&quotes);
+    let Some(bound) = bound_at(&quotes, &arrival, (quote, posted)).filter(|b| b.open) else {
         return Ok(Pickable::No);
     };
     let request = job_number(&mut db, job)
@@ -1142,7 +1149,7 @@ async fn pickable<V>(
     let backups = quotes
         .iter()
         .filter(|q| q.number != quote)
-        .filter_map(|q| bound_in(&quotes, q.number, "").filter(|b| b.open))
+        .filter_map(|q| bound_at(&quotes, &arrival, (q.number, "")).filter(|b| b.open))
         .map(|b| (b.number, b.place))
         .collect();
     Ok(Pickable::Open {
@@ -1150,7 +1157,18 @@ async fn pickable<V>(
         request,
         bound,
         backups,
+        quotes,
     })
+}
+
+/// The businesses of `quotes` in arrival order, whose places `picks`' page calls resolve.
+fn arrival(quotes: &[Numbered]) -> Vec<Uuid> {
+    let mut arrival: Vec<_> = quotes
+        .iter()
+        .map(|q| (q.quote.received_at, q.quote.business))
+        .collect();
+    arrival.sort_unstable();
+    arrival.into_iter().map(|(_, business)| business).collect()
 }
 
 /// PICK-008, PRIV-005, D-2632, D-3878: shown number `number` among `quotes`, the business it was
@@ -1158,17 +1176,21 @@ async fn pickable<V>(
 /// resolve); `None` when no quote has that number or `posted`, when not empty, names another
 /// business, which is `Taken`: nothing is stored, notified or charged for another business.
 fn bound_in(quotes: &[Numbered], number: usize, posted: &str) -> Option<Bound> {
+    bound_at(quotes, &arrival(quotes), (number, posted))
+}
+
+/// [`bound_in`] with the [`arrival`] order of `quotes` worked out once for many numbers.
+fn bound_at(
+    quotes: &[Numbered],
+    arrival: &[Uuid],
+    (number, posted): (usize, &str),
+) -> Option<Bound> {
     let quote = &quotes.iter().find(|q| q.number == number)?.quote;
     let posted = posted.trim();
     if !posted.is_empty() && posted.parse::<Uuid>().ok() != Some(quote.business) {
         return None;
     }
-    let mut arrival: Vec<_> = quotes
-        .iter()
-        .map(|q| (q.quote.received_at, q.quote.business))
-        .collect();
-    arrival.sort_unstable();
-    let place = arrival.iter().position(|&(_, b)| b == quote.business)? + 1;
+    let place = arrival.iter().position(|b| *b == quote.business)? + 1;
     Some(Bound {
         number,
         business: quote.business,
@@ -1545,16 +1567,18 @@ where
 {
     let csrf = csrf_token(&jar).unwrap_or_default();
     let quote = form.quote;
-    let (job, request, bound) = match (pickable(&flow, &raw, &form).await, flow.keys.is_some()) {
+    let found = pickable(&flow, &raw, &form).await;
+    let (job, request, bound, quotes) = match (found, flow.keys.is_some()) {
         (
             Ok(Pickable::Open {
                 job,
                 request,
                 bound,
+                quotes,
                 ..
             }),
             _,
-        ) => (job, request, bound),
+        ) => (job, request, bound, quotes),
         (Ok(Pickable::Confirmed { job, request }), true) => {
             let link = (code_language(&flow, job).await, raw);
             return render(CodeView::line_only(request, quote, link, CONFIRMED));
@@ -1582,7 +1606,7 @@ where
     let tiered = given.is_some();
     match send.as_str() {
         "new" | "call" => started(&flow, (&keys, ip), (job, bound, tiered), view).await,
-        "pick" if !view.failed => match tier_or_again(&flow, (job, quote), given).await {
+        "pick" if !view.failed => match tier_or_again(&flow, (job, quote, &quotes), given).await {
             Ok(tier) => finish(&flow, (&keys, ip), (job, bound, tier), view).await,
             Err(no) => no.answer(&view.token, quote),
         },

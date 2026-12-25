@@ -13,6 +13,7 @@
 //! [`ReviewLinks`] it built is saved ([`save_review_links`]). The quote card reads
 //! [`review_links`] (PICK-041). Editing the links in the portal is T204's; leaving is T228's.
 
+use std::collections::HashMap;
 use std::time::Duration;
 
 use laftly_adapters::api::{FetchError, FetchPolicy, WebLink, fetch_untrusted};
@@ -272,15 +273,37 @@ pub async fn business_names(
     conn: &mut PgConnection,
     business: Uuid,
 ) -> Result<Option<BusinessNames>, BusinessesError> {
-    sqlx::query_as!(
-        BusinessNames,
-        "SELECT business_name, trade_name, city_license_number \
-         FROM businesses.business_name WHERE business_id = $1",
-        business,
+    Ok(business_names_of(conn, &[business])
+        .await?
+        .remove(&business))
+}
+
+/// D-2943, D-7660: [`business_names`] of each of `businesses`, by business, read in one statement;
+/// one with no stored names is absent.
+///
+/// # Errors
+/// [`BusinessesError::Database`].
+pub async fn business_names_of(
+    conn: &mut PgConnection,
+    businesses: &[Uuid],
+) -> Result<HashMap<Uuid, BusinessNames>, BusinessesError> {
+    let rows = sqlx::query!(
+        "SELECT business_id, business_name, trade_name, city_license_number \
+         FROM businesses.business_name WHERE business_id = ANY($1)",
+        businesses,
     )
-    .fetch_optional(conn)
+    .fetch_all(conn)
     .await
-    .map_err(db)
+    .map_err(db)?;
+    let names = rows.into_iter().map(|r| {
+        let names = BusinessNames {
+            business_name: r.business_name,
+            trade_name: r.trade_name,
+            city_license_number: r.city_license_number,
+        };
+        (r.business_id, names)
+    });
+    Ok(names.collect())
 }
 
 fn db(_: sqlx::Error) -> BusinessesError {
@@ -489,17 +512,35 @@ pub async fn review_links(
     conn: &mut PgConnection,
     business: Uuid,
 ) -> Result<ReviewLinks, BusinessesError> {
-    let row = sqlx::query!(
-        "SELECT google_url, yelp_url FROM businesses.review_link WHERE business_id = $1",
-        business,
+    let mut saved = review_links_of(conn, &[business]).await?;
+    Ok(saved.remove(&business).unwrap_or_default())
+}
+
+/// BIZ-052, D-7660: [`review_links`] of each of `businesses`, by business, read in one statement;
+/// one with none saved is absent.
+///
+/// # Errors
+/// [`BusinessesError::Database`].
+pub async fn review_links_of(
+    conn: &mut PgConnection,
+    businesses: &[Uuid],
+) -> Result<HashMap<Uuid, ReviewLinks>, BusinessesError> {
+    let rows = sqlx::query!(
+        "SELECT business_id, google_url, yelp_url FROM businesses.review_link \
+         WHERE business_id = ANY($1)",
+        businesses,
     )
-    .fetch_optional(conn)
+    .fetch_all(conn)
     .await
     .map_err(db)?;
-    Ok(row.map_or_else(ReviewLinks::default, |r| ReviewLinks {
-        google: r.google_url,
-        yelp: r.yelp_url,
-    }))
+    let links = rows.into_iter().map(|r| {
+        let links = ReviewLinks {
+            google: r.google_url,
+            yelp: r.yelp_url,
+        };
+        (r.business_id, links)
+    });
+    Ok(links.collect())
 }
 
 /// Pure checks (BIZ-052, SEC-041, BIZ-022; D-3034, D-3037): the Business Profile and Yelp page

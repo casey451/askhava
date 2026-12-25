@@ -4,6 +4,8 @@
 //! (PRIV-001). Each function takes the caller's connection, so `service` can group them in one
 //! transaction with the audit row (JOB-005).
 
+use std::collections::HashMap;
+
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use sqlx::PgConnection;
@@ -92,32 +94,54 @@ pub(crate) async fn insert(
 }
 
 pub(crate) async fn read(db: &mut PgConnection, id: Uuid) -> Result<Business, BusinessesError> {
-    let row = self::db(
+    let mut found = businesses(db, &[id]).await?;
+    found.remove(&id).ok_or(BusinessesError::UnknownBusiness)
+}
+
+/// Each of `ids`' stored records ([`crate::api::business`]), by business, read in one statement
+/// (BIZ-005 to BIZ-009, D-7660).
+///
+/// # Errors
+///
+/// [`BusinessesError::UnknownBusiness`] when any of them is no business, or
+/// [`BusinessesError::Database`].
+pub async fn businesses(
+    db: &mut PgConnection,
+    ids: &[Uuid],
+) -> Result<HashMap<Uuid, Business>, BusinessesError> {
+    let rows = self::db(
         sqlx::query!(
             "SELECT id, status, pause_reason, overflow_on, speaks_spanish, insured, after_hours, \
-             status_changed_at FROM businesses.business WHERE id = $1",
-            id
+             status_changed_at FROM businesses.business WHERE id = ANY($1)",
+            ids
         )
-        .fetch_optional(db)
+        .fetch_all(db)
         .await,
-    )?
-    .ok_or(BusinessesError::UnknownBusiness)?;
-    Ok(Business {
-        id: row.id,
-        status: AccountStatus::from_code(&row.status).ok_or(BusinessesError::Database)?,
-        pause_reason: row
-            .pause_reason
-            .as_deref()
-            .map(|c| PauseReason::from_code(c).ok_or(BusinessesError::Database))
-            .transpose()?,
-        overflow_on: row.overflow_on,
-        speaks_spanish: row.speaks_spanish,
-        insurance: row
-            .insured
-            .map(|y| if y { Insurance::Yes } else { Insurance::No }),
-        after_hours: row.after_hours,
-        status_changed_at: row.status_changed_at.to_jiff(),
-    })
+    )?;
+    let mut found = HashMap::with_capacity(rows.len());
+    for row in rows {
+        let reason = row.pause_reason.as_deref();
+        let business = Business {
+            id: row.id,
+            status: AccountStatus::from_code(&row.status).ok_or(BusinessesError::Database)?,
+            pause_reason: reason
+                .map(|c| PauseReason::from_code(c).ok_or(BusinessesError::Database))
+                .transpose()?,
+            overflow_on: row.overflow_on,
+            speaks_spanish: row.speaks_spanish,
+            insurance: row
+                .insured
+                .map(|y| if y { Insurance::Yes } else { Insurance::No }),
+            after_hours: row.after_hours,
+            status_changed_at: row.status_changed_at.to_jiff(),
+        };
+        found.insert(row.id, business);
+    }
+    if ids.iter().all(|id| found.contains_key(id)) {
+        Ok(found)
+    } else {
+        Err(BusinessesError::UnknownBusiness)
+    }
 }
 
 /// Moves the status only if it is still `from` (JOB-004); false when it moved on.

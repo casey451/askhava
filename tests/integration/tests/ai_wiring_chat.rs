@@ -29,6 +29,8 @@ use laftly_privacy::api::Vault;
     reason = "only the router builder, router parts, chat keys and AI client are called here"
 )]
 mod server;
+#[path = "support/site_warnings.rs"]
+mod site_warnings;
 use axum::body::{Body, Bytes, to_bytes};
 use axum::extract::{ConnectInfo, State};
 use axum::http::{HeaderMap, Request, StatusCode, header};
@@ -764,4 +766,22 @@ async fn td_int_22_a_reload_after_a_stopped_turn_shows_the_next_step(pool: PgPoo
     assert_eq!((k.count(TAKEN).await, k.relay.calls()), (1, 1));
     k.say_as(id, ZIP_TURN).await;
     assert_eq!((k.count(TAKEN).await, k.relay.calls()), (1, 1));
+}
+
+/// L-3364, INT-041, A11Y-030, PRIV-016: a verified turn that fails shows the failed page with her
+/// words back in the box and logs one warning that holds none of them.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_failed_verified_turn_is_logged_once(pool: PgPool) {
+    let (warnings, _guard) = site_warnings::capture();
+    let k = kit(pool, Environment::Test, "3").await;
+    k.verified().await;
+    k.sql("ALTER TABLE intake.intake_answer RENAME TO intake_answer_gone")
+        .await;
+    warnings.take();
+    let page = k.say("fakemarker under the cabinet").await;
+    assert!(page.contains("Something went wrong on our side."));
+    assert!(page.contains(">\nfakemarker under the cabinet</textarea>"));
+    let lines = warnings.take();
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].contains("verified turn") && !lines[0].contains("fakemarker"));
 }

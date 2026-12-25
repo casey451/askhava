@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, business_id FROM picks.pick WHERE job_id = $1 AND status = ANY($2)\n         AND picked_at <= $3 ORDER BY picked_at DESC, id DESC LIMIT 1",
+  "query": "SELECT id, job_id AS \"job_id!\" FROM intake.conversation\n           WHERE id = ANY($1) AND job_id IS NOT NULL",
   "describe": {
     "columns": [
       {
@@ -9,34 +9,32 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "picks.pick",
+            "table": "intake.conversation",
             "name": "id"
           }
         }
       },
       {
         "ordinal": 1,
-        "name": "business_id",
+        "name": "job_id!",
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "picks.pick",
-            "name": "business_id"
+            "table": "intake.conversation",
+            "name": "job_id"
           }
         }
       }
     ],
     "parameters": {
       "Left": [
-        "Uuid",
-        "TextArray",
-        "Timestamptz"
+        "UuidArray"
       ]
     },
     "nullable": [
       false,
-      false
+      true
     ]
   },
-  "hash": "ae462fee5d600903967e58ba851926bb2fd2f5e6ae5db7e3144309575949911d"
+  "hash": "568fee634d2ec2b3424a31fcfa49fe8856525bb4a1aa6fed3eb49a1650da18a6"
 }

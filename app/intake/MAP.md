@@ -14,6 +14,7 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/age_school.rs`: The school and grade half of the INT-038 age check.
 - `src/ai_on.rs`: Whether the AI-008 switch lets the AI run now, for the pages that describe it.
 - `src/api.rs`: The public face of `laftly-intake`: everything other crates may call.
+- `src/bank_answers.rs`: The stored trade-question answers of a request's jobs, read for one job or for many at once.
 - `src/cards_out.rs`: The card sender: every approved or released job card goes out once.
 - `src/check_in_replies.rs`: A homeowner's answer to a Connected job's check-in, dispatched from `receive_reply` inside the delivery's transaction.
 - `src/closing.rs`: Closing a job at the homeowner's word.

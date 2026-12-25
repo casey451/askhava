@@ -39,7 +39,7 @@ pub use crate::account_emails::{
     AccountDirectory, AccountMailer, NO_ACCOUNT_SENDER, PHONE_STOPPED_EMAIL, WELCOME_EMAIL,
     run_phone_stopped, run_welcome,
 };
-pub use crate::active_count::active_in_category;
+pub use crate::active_count::{active_in_category, waitlist_counts};
 pub use crate::away_busy::{
     BUSY_END_KIND, away_until, busy_until, run_busy_end, set_away, set_busy,
 };
@@ -64,7 +64,7 @@ pub use crate::complaint_holds::{
 pub use crate::complaints::{
     BOX_CLOSED_KIND, CaseyView, Complaint, ComplaintError, DIGEST_ALERT, NewComplaint, PAUSE_COUNT,
     PAUSE_WINDOW_DAYS, PHONE_LINKED_KIND, REPLY_BOX, REPLY_MAX, Recorded, ReplyFacts, SAFETY_ALERT,
-    complaints, for_casey, has_safety_word, list_closed, phone_linked_line, record_complaint,
+    casey_views, complaints, has_safety_word, list_closed, phone_linked_line, record_complaint,
     reply, run_box_closed, run_box_closed_at,
 };
 pub use crate::confirm_terms::{
@@ -82,6 +82,7 @@ pub use crate::contact_ids::{ContactIds, contact_ids_in_use};
 pub use crate::coverage_notice::{
     BAD_COVERAGE_PAYLOAD, CoverageMailer, NO_COVERAGE_SENDER, run_coverage_notice,
 };
+pub use crate::current_member::current_member;
 pub use crate::deliverability_check::{
     EmailCheck, InboxAnswer, PICK_ALERT_YES_LIFE, SAMPLE_CARD_KIND, SAMPLE_PICK_KIND, email_check,
     offer_sample_pick, queue_pick_retests, record_inbox_answer, record_ok_reply, record_pick_alert,
@@ -103,7 +104,7 @@ pub use crate::emergency_switch::{
     record_alert_answer, send_emergency_test, set_after_hours, set_emergency_emails,
     suspend_after_hours, switch_off_warns, switch_state, yes_current,
 };
-pub use crate::holding::{HANDYMAN_CATEGORY, Known, holding};
+pub use crate::holding::{HANDYMAN_CATEGORY, Known, handymen, holding};
 pub use crate::identity::{
     Flag, IDENTITY_CODE_TRIES, RecordContacts, Step, approve, check_code, episode_letter_code,
     letter_code, next_step, record_match, send_code, send_code_pooled, send_code_seen, settle,
@@ -124,10 +125,10 @@ pub use crate::license_standing::{
 pub use crate::links::{
     BusinessNames, CITY_LICENSE_MAX, GOOGLE_HOSTS, GOOGLE_SHAPES, GuardedOpener, LINK_MAX,
     LinkOpener, LinkRefusal, LinksError, NAME_MAX, NameRefusal, ReviewLinks, ReviewSite,
-    YELP_HOSTS, YELP_SHAPES, business_names, check_links, on_site, review_links,
-    save_business_name, save_review_links, screen_names,
+    YELP_HOSTS, YELP_SHAPES, business_names, business_names_of, check_links, on_site, review_links,
+    review_links_of, save_business_name, save_review_links, screen_names,
 };
-pub use crate::models::{Business, BusinessesError, Insurance};
+pub use crate::models::{Business, BusinessesError, Insurance, businesses};
 pub use crate::notice_emails::{
     NOTICE_KINDS, NoticeParts, address_changed_words, after_hours_off_words, license_unknown_words,
     phone_linked_words, returned_words, run_notice_email,
