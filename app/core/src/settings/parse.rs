@@ -14,8 +14,9 @@ use super::keys::{
     DEFAULT_GOLDEN_TARGET_PERCENT, DEFAULT_POOL_MAX, DEFAULT_REQUEST_TIMEOUT_SECS,
     DEFAULT_SET_ASIDE_BASIS_POINTS, DEFAULT_SPOT_CHECK_EVERY_DAYS, EXPORT_RECIPIENT, GOLDEN_TARGET,
     KEYS, LAUNCH_DATE, LICENSE_BASE_URL, LIVE_MARKERS, LOG_LEVEL, MAIN_NUMBER, PREFIX,
-    PUBLIC_BASE_URL, REQUEST_TIMEOUT_SECS, SCORECARD_DEFAULTS, SECURITY_EVENTS_PER_MINUTE,
-    SET_ASIDE, SPOT_CHECK_EVERY_DAYS, STRIPE_PUBLISHABLE_KEY, STRIPE_SECRET_KEY, TEST_MARKERS,
+    PUBLIC_BASE_URL, REQUEST_TIMEOUT_SECS, SCORECARD_DEFAULTS, SCORECARD_PERCENTS,
+    SECURITY_EVENTS_PER_MINUTE, SET_ASIDE, SPOT_CHECK_EVERY_DAYS, STRIPE_PUBLISHABLE_KEY,
+    STRIPE_SECRET_KEY, TEST_MARKERS,
 };
 use super::{AllowList, Environment, OwnerFlagLimits, SettingsError, Vendor};
 
@@ -24,13 +25,15 @@ use super::{AllowList, Environment, OwnerFlagLimits, SettingsError, Vendor};
 /// `http://` URL to a non-local host (L-0032). Elsewhere `https://`, a loopback
 /// `http://` stand-in and a `file://` stand-in directory are allowed (D-493). The
 /// host is read as the HTTP client's WHATWG parser reads it (`web_host`), so a
-/// local host in any spelling counts as local (D-690, Hermes L-2649).
+/// local host in any spelling counts as local (D-690, Hermes L-2649). White space or a
+/// control character anywhere is refused, since the client drops some of them (L-2651);
+/// only the path of a stand-in directory may hold a space.
 ///
 /// # Errors
 ///
 /// [`SettingsError::StandInInLive`] for a stand-in or local URL in live, and
 /// [`SettingsError::Invalid`] for any other scheme, a remote `http://` elsewhere,
-/// or a host no client reads.
+/// a space or control character, or a host no client reads.
 pub fn check_base_url(
     environment: Environment,
     key: &'static str,
@@ -40,10 +43,13 @@ pub fn check_base_url(
     if !matches!(scheme, "https" | "http" | "file") {
         return Err(SettingsError::Invalid(key));
     }
+    if environment != Environment::Live && scheme == "file" {
+        return Ok(());
+    }
+    if url.contains(|c: char| c.is_whitespace() || c.is_control()) {
+        return Err(SettingsError::Invalid(key));
+    }
     if environment != Environment::Live {
-        if scheme == "file" {
-            return Ok(());
-        }
         let host = web_host(rest).ok_or(SettingsError::Invalid(key))?;
         if scheme == "http" && !host.is_local() {
             return Err(SettingsError::Invalid(key));
@@ -55,6 +61,17 @@ pub fn check_base_url(
         return Err(SettingsError::StandInInLive(key));
     }
     Ok(())
+}
+
+/// Whether `url` is an `http` or `https` URL whose host the HTTP client reads as this machine, in
+/// any spelling (SEC-002, SEC-032, D-7650): the only place a stand-in with no sandbox may be.
+#[must_use]
+pub fn is_local_base_url(url: &str) -> bool {
+    let read = url
+        .split_once("://")
+        .filter(|(scheme, _)| matches!(*scheme, "https" | "http"));
+    read.and_then(|(_, rest)| web_host(rest))
+        .is_some_and(|host| host.is_local())
 }
 
 /// The lower-cased host of a URL's remainder after `://`, with any userinfo,
@@ -71,20 +88,21 @@ fn url_host(rest: &str) -> String {
     host.trim_end_matches('.').to_ascii_lowercase()
 }
 
-/// The license-lookup base URL, when set, passes [`check_base_url`].
+/// The license-lookup base URL, when set, trimmed, passes [`check_base_url`] (L-2651).
 pub(super) fn license_base_url(
     environment: Environment,
     raw: Option<String>,
 ) -> Result<Option<String>, SettingsError> {
-    if let Some(url) = &raw {
+    let url = raw.map(|u| u.trim().to_owned());
+    if let Some(url) = &url {
         check_base_url(environment, LICENSE_BASE_URL, url)?;
     }
-    Ok(raw)
+    Ok(url)
 }
 
 /// `LAFTLY_PUBLIC_BASE_URL`, if set: an `http` or `https` origin passing [`check_base_url`]
-/// (`https` to a non-local host in live), with no path, query or fragment; a trailing slash is
-/// dropped. The routes are served at the root and Twilio signs this base plus the route path, so a
+/// (`https` to a non-local host in live), with no user info (L-2652), path, query or fragment; a
+/// trailing slash is dropped. The routes are served at the root and Twilio signs this base plus the route path, so a
 /// path here would break every signature check (SEC-016, D-2208).
 pub(super) fn public_base_url(
     environment: Environment,
@@ -94,7 +112,7 @@ pub(super) fn public_base_url(
         return Ok(None);
     };
     let host = match url.split_once("://") {
-        Some(("https" | "http", rest)) if !rest.contains('/') => url_host(rest),
+        Some(("https" | "http", rest)) if !rest.contains(['/', '@']) => url_host(rest),
         _ => String::new(),
     };
     if host.is_empty() || url.contains(['?', '#']) {
@@ -426,20 +444,26 @@ pub(super) fn above_zero(
     }
 }
 
-/// OPS-039, D-4448: each scorecard line is a whole number, its default when unset; a bad value
-/// names only the key.
+/// OPS-039, D-4448: each scorecard line is a whole number, its default when unset, and at most 100
+/// for a [`SCORECARD_PERCENTS`] measure (L-2654); a bad value names only the key.
 pub(super) fn scorecard(
     raw: &mut HashMap<&'static str, String>,
 ) -> Result<[u32; SCORECARD_DEFAULTS.len()], SettingsError> {
     let mut lines = [0; SCORECARD_DEFAULTS.len()];
     for (line, (key, default)) in lines.iter_mut().zip(SCORECARD_DEFAULTS) {
-        *line = match raw.remove(key) {
+        let most = if is_percent(key) { 100 } else { u32::MAX };
+        *line = match raw.remove(key).map(|value| value.trim().parse()) {
             None => default,
-            Some(value) => value
-                .trim()
-                .parse()
-                .map_err(|_| SettingsError::Invalid(key))?,
+            Some(Ok(n)) if n <= most => n,
+            Some(_) => return Err(SettingsError::Invalid(key)),
         };
     }
     Ok(lines)
+}
+
+/// Whether scorecard line `key` is a go or stop line of a [`SCORECARD_PERCENTS`] measure (D-4448).
+fn is_percent(key: &str) -> bool {
+    let line = key.trim_start_matches("LAFTLY_SCORECARD_");
+    let measure = line.strip_suffix("_GO").or(line.strip_suffix("_STOP"));
+    measure.is_some_and(|m| SCORECARD_PERCENTS.contains(&m))
 }

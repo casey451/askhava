@@ -442,6 +442,44 @@ async fn td_fee_43_a_database_error_is_resent_and_handled(pool: PgPool) {
     assert!(has(&after, "alert payments.refund_failed 1"), "{after:?}");
 }
 
+/// TD-FEE-25 (PICK-022, SEC-017, L-0767): a success whose pick cannot be read, while the event
+/// lookup and the event table still work, answers 500, records no event and releases nothing;
+/// once picks can be read again the resend releases it once.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_fee_25_a_success_whose_pick_store_is_down_is_resent_not_released(pool: PgPool) {
+    charged(&pool, 8, None).await;
+    let sink = Sink::default();
+    let hooks = hooks(pool.clone(), &[], sink.clone());
+    sqlx::query("ALTER TABLE payments.pick_intent RENAME TO pick_intent_l0767")
+        .execute(&pool)
+        .await
+        .expect("break the picks");
+    let kind = "payment_intent.succeeded";
+    let nameless = json!({"id": "pi_Fake8", "metadata": {"pick_id": "not-a-pick"}});
+    let status = send(&hooks, "evt_FakeP1", kind, nameless).await;
+    assert_eq!(
+        status,
+        StatusCode::OK,
+        "the event lookup and its record work without the picks"
+    );
+    let before = snapshot(&pool).await;
+    assert!(has(&before, "events 1"), "{before:?}");
+    let paid = json!({"id": "pi_Fake8", "metadata": {"pick_id": pick_of(8).to_string()}});
+    let status = send(&hooks, "evt_FakeP2", kind, paid.clone()).await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(snapshot(&pool).await, before, "nothing is recorded");
+    assert!(sink.0.lock().expect("lock").is_empty());
+    sqlx::query("ALTER TABLE payments.pick_intent_l0767 RENAME TO pick_intent")
+        .execute(&pool)
+        .await
+        .expect("mend the picks");
+    for _ in 0..2 {
+        let status = send(&hooks, "evt_FakeP2", kind, paid.clone()).await;
+        assert_eq!(status, StatusCode::OK);
+    }
+    assert_eq!(*sink.0.lock().expect("lock"), vec![pick_of(8)]);
+}
+
 /// TD-FEE-43 (FEE-026, FEE-027, FEE-052, D-2073): events about a refund, dispute or charge
 /// `payments` does not know answer 200 and change nothing; a refund no row holds still records its
 /// event row (its handler ran and changed nothing), and a fraud warning on a charge no pick made

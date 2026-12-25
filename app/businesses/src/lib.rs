@@ -47,6 +47,7 @@ mod complaints;
 mod confirm_terms;
 mod consent;
 mod contact_ids;
+mod contact_shapes;
 mod coverage_notice;
 mod current_member;
 mod deliverability_check;

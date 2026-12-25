@@ -47,8 +47,8 @@ pub struct UpdateAddress(SecretString);
 
 impl UpdateAddress {
     /// TXT-018, D-4727: `typed` as sign-up's address check reads it (`bare_address`: trimmed,
-    /// lower-cased, an `@`, no space, control character, `,`, `;`, `<` or `>`, at most
-    /// `MAX_ADDRESS_LEN` characters), and only with a name before one `@` and a dotted domain
+    /// lower-cased, one `@`, no space, control character, `,`, `;`, `<` or `>`, at most
+    /// `MAX_ADDRESS_LEN` octets), and only with a name before one `@` and a dotted domain
     /// with no empty part after it, so "pat@" is refused; `None` for anything else.
     #[must_use]
     pub fn parse(typed: &str) -> Option<Self> {

@@ -601,4 +601,49 @@ mod realm_tests {
             .count();
         assert_eq!(reads, 3, "a purged contact writes no read row");
     }
+
+    /// PRIV-003, PRIV-007 (L-0880, D-7651): a released read that meets a purge not yet committed
+    /// waits for it, then answers that nothing is left and leaves no read row.
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+    async fn a_released_read_during_a_purge_opens_nothing(pool: PgPool) {
+        let (vault, mut db) = (vault(), pool.acquire().await.expect("connection"));
+        let id = store_contact(&mut db, &vault, &contact("928-555-0118"))
+            .await
+            .expect("store");
+        let proof = BusinessSessionProof {
+            person: Uuid::from_u128(0x0253_0b01),
+            business: Uuid::from_u128(0x0253_0b03),
+        };
+        let mut purge = sqlx::Acquire::begin(&mut *db).await.expect("begin");
+        assert!(purge_contact(&mut purge, id).await.expect("purge"));
+        let mut other = pool.acquire().await.expect("second connection");
+        let read = tokio::spawn(async move {
+            let pick = Uuid::from_u128(0x0253_0b02);
+            let fields = [Field::Name, Field::Address];
+            read_released(&mut other, &vault, &proof, (pick, id), &fields).await
+        });
+        let blocked = async {
+            while !read.is_finished()
+                && !sqlx::query_scalar!(
+                    r#"SELECT EXISTS(SELECT 1 FROM pg_locks WHERE NOT granted
+           AND pg_backend_pid() = ANY(pg_blocking_pids(pid))) AS "waiting!""#
+                )
+                .fetch_one(&mut *purge)
+                .await
+                .expect("locks")
+            {
+                tokio::task::yield_now().await;
+            }
+        };
+        let waited = tokio::time::timeout(std::time::Duration::from_secs(10), blocked).await;
+        waited.expect("the read reached the purged row");
+        purge.commit().await.expect("commit");
+        let answer = read.await.expect("joined").expect("read");
+        assert!(answer.is_none(), "details of a purged contact were read");
+        let rows = export_audit(&mut db, 0, 100).await.expect("export");
+        let reads = rows
+            .iter()
+            .filter(|r| r.action == "vault_read.picks.released_view");
+        assert_eq!(reads.count(), 0, "a purged contact writes no read row");
+    }
 }
