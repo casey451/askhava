@@ -14,6 +14,15 @@ You asked for this. Fable worked out the license rule. Nothing below waits for y
 - **You decided, December 24:** garage doors are "going to be treated just like any other service." So the trade opens like the others and does not wait for the state's written answer, and there is no separate 911 text for garage door injuries (your October ruling stands).
 - **Worth checking before launch, like any license question:** ask the Registrar of Contractors, "Which residential classification covers installing and repairing residential garage doors, springs and openers? Does it also cover a hard-wired opener, and the low-voltage wiring for its wall button and safety sensors, or does that need R-11 or R-67? Do R-61 and R-62 cover garage door work within their limits?" If they name a different class, changing the list is one line.
 - **Still off:** junk removal.
+
+## City license numbers are no longer mistaken for phone numbers (D-7653, December 24, 2026)
+
+Fable decided this for you; nothing needs you now.
+
+- **What was wrong.** The sign-up form checked a city license number the way it checks a business name, so a real number like "2024-00123" was refused as a phone number.
+- **What it does now.** The field takes letters, numbers, spaces and - / . #. It refuses a web address, an email address, or digits that are a real phone number.
+- **One new sentence on the form:** "Use only letters, numbers, spaces and - / . # in the city license number." It is in English only, like the form's other error messages.
+
 ## When "safe" ends an emergency hold (D-7635, December 23, 2026)
 
 Fable decided this for you. It changes wording you approved earlier, so please read it; nothing waits for you.

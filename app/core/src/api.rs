@@ -9,7 +9,8 @@
 //! (CARD-017, PICK-028, SEC-037) and the webhook dedupe outcome and event key (SEC-017, SEC-039), and
 //! the brand as data: `brand()`, `install_brand` and `Brand::fill` (WORD-001, WORD-008, D-1932), and
 //! the published homeowner Terms, `homeowner_terms()` (TERMS-016, D-4727), and the one text
-//! normalization every screen reads through: `visible_text`, `unify_text` and `fold_text` (D-7425).
+//! normalization every screen reads through: `visible_text`, `unify_text` and `fold_text` (D-7425),
+//! and the number words a phone number can be spelled in, [`spoken_digits`] over [`number_tokens`] (D-7653).
 
 pub use crate::brand::{Brand, BrandError, BrandEs, brand, install as install_brand};
 pub use crate::clock::{
@@ -47,6 +48,7 @@ pub use crate::settings::{
     MAX_SPOT_CHECK_EVERY_DAYS, OwnerFlagLimits, Settings, SettingsError, Vendor, check_base_url,
     is_local_base_url,
 };
+pub use crate::spoken_numbers::{number_tokens, spoken_digits};
 pub use crate::task_queries::{
     dead_health_slot, has_live_task, missing_task_hour, task_dedupe_key, task_has_key, unfinished,
     without_task,

@@ -15,7 +15,7 @@ use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
 use crate::count_update;
-use crate::gate::final_gate;
+use crate::gate::{final_gate, key, spanish_pair};
 use crate::models::{self, QuotesError};
 use crate::split_domain::joins;
 
@@ -458,7 +458,15 @@ fn count(piece: &str) -> Option<Count> {
 /// view: only a break between two pieces of one number run, and only when the run is not
 /// phone-shaped ([`phone_shaped`]).
 fn kept_breaks(pieces: &[(&str, bool)]) -> Vec<bool> {
-    let counts: Vec<Option<Count>> = pieces.iter().map(|&(p, _)| count(p)).collect();
+    let keys: Vec<String> = pieces.iter().map(|&(p, _)| key(p)).collect();
+    // A Spanish teen or ten counts the digits the gate gives it (D-7653).
+    let spelled = |i: usize| match spanish_pair(&keys, i) {
+        Some((0, digits)) => Some(Count::Digits(digits)),
+        _ => None,
+    };
+    let counts: Vec<Option<Count>> = (pieces.iter().enumerate())
+        .map(|(i, &(p, _))| spelled(i).or_else(|| count(p)))
+        .collect();
     let mut keep = vec![false; pieces.len()];
     let mut start = 0;
     while start < pieces.len() {

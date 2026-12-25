@@ -52,10 +52,10 @@ use sqlx::{Connection, PgConnection};
 
 use crate::call_back::{self, CallBack};
 use crate::handlers::{DIALED_STATUS_PATH, dial_twiml};
-use crate::models::{self, CallsError, TryKey};
+use crate::models::{self, CallsError, TryKey, contact_error};
 use crate::routing::{
     Attestation, CallTurn, IncomingCall, JobPin, Party, READBACK_AFTER, RoutedLine, Step,
-    TRIES_PER_CALL, TRIES_PER_DAY, lines_on, party_of, pin_alert, route_rule,
+    TRIES_PER_CALL, TRIES_PER_DAY, lines_on, open_line_on, party_of, pin_alert, route_rule,
 };
 
 /// How many PINs one assignment draws before it gives up (CALL-003, D-1755).
@@ -133,12 +133,14 @@ pub fn arizona_day(at: Timestamp) -> Date {
 /// The digest of a calling number: HMAC-SHA256 under `ID_SECRET` over the version, the label
 /// [`PIN_TRY_LABEL`] and the E.164 number, every field length-prefixed as `IdempotencyKey::derive`
 /// and `core`'s ID derivation do. A number that is not E.164 (withheld, anonymous) is digested as
-/// the one word `anonymous`, so all such callers share one count (PRIV-002, PRIV-024, CALL-025).
+/// the one word `anonymous`, so all such callers share one count (PRIV-002, PRIV-024, CALL-025);
+/// no country code starts with 0, so a "+0..." is not E.164 either (D-2092, L-2390).
 #[must_use]
 pub fn caller_digest(secret: &SecretString, version: u16, caller: &SecretString) -> [u8; 32] {
     let number = caller.expose_secret().trim();
     let e164 = number
         .strip_prefix('+')
+        .filter(|d| !d.starts_with('0'))
         .is_some_and(|d| (8..=15).contains(&d.len()) && d.bytes().all(|b| b.is_ascii_digit()));
     let normal = if e164 { number } else { "anonymous" };
     let mut mac = <Hmac<Sha256> as KeyInit>::new_from_slice(secret.expose_secret().as_bytes())
@@ -188,12 +190,13 @@ pub async fn call_start(
 
 /// FEE-022, D-1836, D-3118: the open line on pool number `pool_number` whose homeowner has the
 /// phone `dialed` (the dialed leg's `To`), when exactly one open line on that number is hers;
-/// `None` otherwise. The status route creates a start whose webhook write was lost on it. Call it
-/// outside a transaction (the vault refuses a read inside one).
+/// `None` otherwise. The status route creates a start whose webhook write was lost on it. Her
+/// phone is looked up in the vault's index only, never the business directory: a homeowner whose
+/// phone is also a business's is still her (D-3527, L-2397).
 ///
 /// # Errors
 ///
-/// [`CallsError::Database`] or [`CallsError::Messaging`].
+/// [`CallsError::Database`].
 pub async fn dialed_line(
     db: &mut PgConnection,
     vault: &Vault,
@@ -279,7 +282,8 @@ pub async fn voice_turn(
 ///
 /// # Errors
 ///
-/// [`CallsError::Database`], [`CallsError::Messaging`] or [`CallsError::Ops`].
+/// [`CallsError::Database`], [`CallsError::Messaging`], [`CallsError::Ops`] or, when her contact
+/// cannot be read, [`CallsError::Contact`].
 pub async fn voice_turn_reporting(
     db: &mut PgConnection,
     vault: &Vault,
@@ -456,11 +460,8 @@ async fn still_bound(
     (business, number): (Uuid, &str),
     line: Uuid,
 ) -> Result<Option<RoutedLine>, CallsError> {
-    let lines = lines_on(db, number).await?;
-    Ok(lines
-        .into_iter()
-        .map(|(l, _)| l)
-        .find(|l| l.line == line && l.business == business))
+    let open = open_line_on(db, number, line).await?;
+    Ok(open.filter(|l| l.business == business))
 }
 
 /// The read-back of the bound `line` (a new turn or Twilio's resend of it): its homeowner's first
@@ -500,7 +501,7 @@ async fn read_back_locked(
     };
     let words = read_for_readback(db, vault, routed.homeowner)
         .await
-        .map_err(|_| CallsError::Database)?;
+        .map_err(contact_error)?;
     Ok(VoiceReply::ReadBack(words))
 }
 
@@ -646,8 +647,7 @@ async fn connect_locked(
     if started.is_some_and(|(s, _)| s != line) {
         return Ok(VoiceReply::HangUp);
     }
-    let lines = lines_on(db, v.call.pool_number).await?;
-    let Some((routed, _)) = lines.iter().find(|(l, _)| l.line == line) else {
+    let Some(routed) = open_line_on(db, v.call.pool_number, line).await? else {
         return Ok(VoiceReply::HangUp);
     };
     let from = keys.pool.iter().find(|n| n.as_str() == v.call.pool_number);
@@ -657,7 +657,7 @@ async fn connect_locked(
     let access = (Reader::Calls, Purpose::BridgeCall);
     let her = read_contact(db, vault, access, routed.homeowner, &[Field::Phone])
         .await
-        .map_err(|_| CallsError::Database)?;
+        .map_err(contact_error)?;
     let Some(twiml) = her
         .phone
         .as_ref()
