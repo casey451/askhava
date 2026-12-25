@@ -12,13 +12,12 @@ pub use crate::chat::{
     ChatClientIp, ChatCsrf, ChatKeys, CheckedPhotoPost, REQUEST_PATH, REQUEST_PHOTOS,
     chat_photo_fixture, chat_routes,
 };
+pub use crate::home_numbers::{HOME_NUMBERS_WINDOW, HomeNumbersCache};
 pub use crate::legal_pages::{
     BUSINESS_DATA_PATH, ES_BUSINESS_DATA_PATH, ES_YOUR_DATA_PATH, LegalDoc, PRIVACY_PATH,
     SMS_TERMS_PATH, TERMS_PATH, YOUR_DATA_PATH, accessibility_statement, legal_routes,
 };
 pub use crate::not_found::not_found;
-pub use crate::pages::HOME_NUMBERS_WINDOW;
-pub use crate::pages::HomeNumbersCache;
 pub use crate::pages::page_routes_with;
 pub use crate::pages::{
     BUSINESS_HELP_PATH, BUSINESS_PATH, COVERAGE_PATH, CityGuide, ES_BUSINESS_PATH, ES_HOME_PATH,
