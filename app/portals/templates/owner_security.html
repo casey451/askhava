@@ -12,7 +12,7 @@
 <div id="security-status" role="status">{% if let Some(line) = self.done() %}<p>{{ line }} You now have {{ factors.len() }} sign-in method{% if factors.len() != 1 %}s{% endif %}. Every other device was signed out.</p>{% endif %}</div>
 <p><a href="{{ crate::owner_portal::OWNER_HOME_ROUTE }}">Owner home</a></p>
 <p>You sign in with your password plus one of these. Keep at least two, so losing one device does not lock you out.</p>
-{% if self.too_few() %}<p id="too-few"><strong>You have only one sign-in method.</strong> If you lose it you are locked out, and your paper recovery codes will not work until you add a second.</p>
+{% if self.too_few() %}<p id="too-few"><strong>You have only one sign-in method.</strong> If you lose it, you are locked out. Your paper recovery codes will not work until you add a second.</p>
 {% endif %}<p>To change anything here, you need a code from your authenticator app entered in the last 5 minutes. If it's been longer, <a href="{{ crate::owner_step_up_page::OWNER_STEP_UP_ROUTE }}">enter a new code</a> first.</p>
 <h2 id="methods">Your methods</h2>
 {% if factors.is_empty() %}<p>None.</p>
