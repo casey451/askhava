@@ -74,13 +74,13 @@ use std::net::IpAddr;
 use std::pin::Pin;
 use std::sync::{Arc, LazyLock};
 
-use axum::Router;
 use axum::extract::{FromRef, FromRequest, Query, Request, State};
 use axum::http::header::{CACHE_CONTROL, HOST, HeaderValue, LOCATION, RETRY_AFTER, SET_COOKIE};
 use axum::http::{HeaderMap, StatusCode, Uri};
 use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
+use axum::{Extension, Router};
 use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{
     AdapterError, Charge, CodeChannel, EmailAdapter, IdempotencyKey, LicenseLists, LicenseRecords,
@@ -122,14 +122,14 @@ use laftly_picks::api::{ConfirmSettings, WindowRules};
 use laftly_portals::api::{
     AreaEntered, CODE_SEND_ROUTE, ChannelPost, CodeProblem, CookieJar, Entered,
     IDENTITY_CHECK_ROUTE, LETTER_ROUTE, NUMBER_OLD_ROUTE, OpenSignUp, PageLanguage, Parts, Refusal,
-    SIGNUP_FORM_ROUTE, SIGNUP_ROUTE, Screen, SecurityEvent, SecurityEventKind, SignupConsent,
-    SignupRefusal, admit_sign_up, csrf_matches, csrf_token, ensure_pre_session, fee_numbers,
-    is_cross_site, record_refusal, record_security_event, refusal_problem, sealed_signup_page,
-    security_event_client, send_sign_in_link_pooled, submit_stored_signup,
+    SIGNUP_FORM_ROUTE, SIGNUP_ROUTE, Screen, SecurityEventKind, SignupConsent, SignupRefusal,
+    admit_sign_up, csrf_matches, csrf_token, ensure_pre_session, fee_numbers, is_cross_site,
+    record_refusal, refusal_problem, sealed_signup_page, security_event_client,
+    send_sign_in_link_pooled, submit_stored_signup,
 };
 use laftly_portals::api::{
     CAPABILITY_ROUTE, CapabilityPage, CapabilityProblem, CapabilityStep, CapabilityValues,
-    capability_page,
+    RequestSite, capability_page, note_request_site,
 };
 use laftly_portals::api::{
     CODE_SENDS_PER_IP, CsrfField, CsrfForm, DoneFacts, EMAIL_CHECK_ROUTE, EMAIL_RESEND_ROUTE,
@@ -1780,6 +1780,7 @@ fn inbox_routes(pool: PgPool) -> Router {
     Router::new()
         .route(INBOX_CHECK_ROUTE, get(inbox_page).post(inbox_post))
         .route(CAPABILITY_ROUTE, get(capability_get).post(capability_post))
+        .route_layer(from_fn(note_request_site))
         .with_state(state)
         .layer(from_fn_with_state(security, refuse_cross_site))
         .layer(from_fn(no_store_layer))
@@ -2073,10 +2074,11 @@ fn capability_shown(
 /// job type the license covers ticked; it changes nothing.
 async fn capability_get(
     State(inbox): State<Inbox>,
+    Extension(site): Extension<RequestSite>,
     jar: CookieJar,
     Query(query): Query<StepQuery>,
 ) -> Response {
-    let business = match owner(&inbox.pool, &jar).await {
+    let business = match owner(&inbox.pool, &jar, site).await {
         Ok(business) => business,
         Err(answer) => return *answer,
     };
@@ -2099,11 +2101,12 @@ async fn capability_get(
 /// (`NotCovered`, nothing stored), show the one-page form again.
 async fn capability_post(
     State(inbox): State<Inbox>,
+    Extension(site): Extension<RequestSite>,
     jar: CookieJar,
     Query(query): Query<StepQuery>,
     CsrfForm(form): CsrfForm<CapabilityForm>,
 ) -> Response {
-    let business = match owner(&inbox.pool, &jar).await {
+    let business = match owner(&inbox.pool, &jar, site).await {
         Ok(business) => business,
         Err(answer) => return *answer,
     };
@@ -2143,8 +2146,9 @@ async fn capability_post(
 
 /// SEC-004, SEC-019, SEC-048, D-3676: the signed-in owner's business, else the answer to send: no
 /// business person gets [`signed_out`]; another member gets the one 404 with an `authz_denied`
-/// event naming only the member's record ID.
-async fn owner(pool: &PgPool, jar: &CookieJar) -> Result<Uuid, Box<Response>> {
+/// event naming only the member's record ID, under the per-client cap; a client that hangs up can't
+/// lose it.
+async fn owner(pool: &PgPool, jar: &CookieJar, site: RequestSite) -> Result<Uuid, Box<Response>> {
     let Ok(mut db) = pool.acquire().await else {
         return Err(Box::new(failure("connection")));
     };
@@ -2152,15 +2156,15 @@ async fn owner(pool: &PgPool, jar: &CookieJar) -> Result<Uuid, Box<Response>> {
     match business_principal(&mut db, jar, now).await {
         Ok(Some(who)) if who.is_owner() => Ok(who.business()),
         Ok(Some(who)) => {
-            let event = SecurityEvent {
+            drop(db);
+            let refusal = Refusal {
                 kind: SecurityEventKind::AuthzDenied,
-                route: CAPABILITY_ROUTE,
-                request_id: None,
+                route: CAPABILITY_ROUTE.to_owned(),
+                request_id: site.request_id,
+                client: site.client,
                 actor_ref: Some(who.member()),
             };
-            if let Err(error) = record_security_event(&mut db, &event, now).await {
-                event.log_failure(&error);
-            }
+            record_refusal(pool, refusal, now).await;
             Err(Box::new(
                 (StatusCode::NOT_FOUND, no_store()).into_response(),
             ))

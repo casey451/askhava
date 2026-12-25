@@ -1163,3 +1163,28 @@ async fn l3419_invalid_ai_config_does_not_block_ai_off(pool: PgPool) {
         .to_string();
     assert!(error.contains(bad.0), "{error}");
 }
+
+/// L-3413 (OPS-049, D-2065): with no AI key and the alert table locked, start-up still goes on with AI
+/// off within seconds; the write cut off leaves no waiting connection in the pool.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3413_a_stalled_alert_write_does_not_hold_the_start(pool: PgPool) {
+    let mut lock = pool.begin().await.expect("begin");
+    sqlx::query("LOCK TABLE ops.alert IN ACCESS EXCLUSIVE MODE")
+        .execute(&mut *lock)
+        .await
+        .expect("lock");
+    let one = PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(Duration::from_secs(3))
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .expect("pool of one");
+    let (settings, pairs) = app_settings("live", &[]);
+    let start = ai_client::ai_from_settings(&settings, &one, &pairs);
+    let built = tokio::time::timeout(Duration::from_secs(20), start).await;
+    let built = built.expect("start-up is not held");
+    assert!(built.expect("start-up succeeds").is_none(), "AI off");
+    let answered = sqlx::query("SELECT 1").execute(&one).await;
+    assert!(answered.is_ok(), "the pool's one place is free again");
+    lock.rollback().await.expect("rollback");
+}

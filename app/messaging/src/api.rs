@@ -177,7 +177,7 @@ pub use crate::spanish_switch::{
     turn_spanish_off, turn_spanish_on,
 };
 pub use crate::status::DeliveryStatus;
-pub use crate::suppression_backlog::suppression_backlog;
+pub use crate::suppression_backlog::{sender_line_backlog, suppression_backlog};
 pub use crate::suppression_recovery::{
     SUPPRESSION_RECOVERY_KIND, defer_suppression, run_suppression_recovery,
 };

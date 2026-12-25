@@ -99,3 +99,24 @@ async fn store_pending(
     .map_err(|_| CallsError::Database)?;
     Ok(())
 }
+
+/// Counts the live pending links whose blocked phone has no digest under `active`, the newest index
+/// version: a `LINK` reply to one is matched only while the older index key is still held
+/// (PRIV-024, L-1560, D-7664).
+///
+/// # Errors
+///
+/// [`CallsError::Database`].
+pub async fn link_request_backlog(db: &mut PgConnection, active: u16) -> Result<u64, CallsError> {
+    let count = sqlx::query_scalar!(
+        "SELECT count(*) AS \"count!\" FROM calls.link_request r \
+         WHERE r.used_at IS NULL AND r.expires_at > now() AND NOT EXISTS ( \
+           SELECT 1 FROM calls.link_request_digest d \
+           WHERE d.request_id = r.id AND d.index_version = $1::int4)",
+        i32::from(active)
+    )
+    .fetch_one(db)
+    .await
+    .map_err(|_| CallsError::Database)?;
+    Ok(count.cast_unsigned())
+}

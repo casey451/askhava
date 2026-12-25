@@ -15,12 +15,15 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use axum::Router;
 use axum::body::Body;
 use axum::http::Request;
 use jiff::{SignedDuration, Timestamp};
-use laftly_adapters::api::LocalStorage;
+use laftly_adapters::api::{
+    AdapterError, IdempotencyKey, LocalStorage, StorageAdapter, StorageList,
+};
 use laftly_core::api::Settings;
 use laftly_core::api::{ManualClock, Outcome, Registry, WorkerId, claim};
 use laftly_integration::set_app_role;
@@ -455,4 +458,113 @@ async fn request_log_purge_uses_the_decoded_storage_directory() {
     assert_eq!(purge_request_log(purge, now).expect("purge"), 1);
     assert!(!directory.join(expired).exists());
     assert!(directory.join(fresh).is_file());
+}
+
+/// The stand-in store with its reads counted; its listing is the store's own, fails, or leaves out the
+/// name given.
+struct Counted<'a> {
+    inner: &'a LocalStorage,
+    reads: AtomicUsize,
+    listing: Listing,
+}
+
+enum Listing {
+    Whole,
+    Fails,
+    Without(String),
+}
+
+impl StorageAdapter for Counted<'_> {
+    async fn put_object(
+        &self,
+        key: &IdempotencyKey,
+        name: &str,
+        bytes: Vec<u8>,
+    ) -> Result<(), AdapterError> {
+        self.inner.put_object(key, name, bytes).await
+    }
+
+    async fn read_object(&self, name: &str) -> Result<Vec<u8>, AdapterError> {
+        self.reads.fetch_add(1, Ordering::SeqCst);
+        self.inner.read_object(name).await
+    }
+}
+
+impl StorageList for Counted<'_> {
+    async fn list_names(&self, prefix: &str) -> Result<Vec<String>, AdapterError> {
+        let mut names = self.inner.list_names(prefix).await?;
+        match &self.listing {
+            Listing::Whole => {}
+            Listing::Fails => return Err(AdapterError::OutcomeUnknown),
+            Listing::Without(name) => names.retain(|n| n != name),
+        }
+        Ok(names)
+    }
+}
+
+/// The chain check over `stream`'s store with `listing`: its answer and how many objects it read.
+async fn verify_counted(
+    pool: &PgPool,
+    stream: &OffDbStream<LocalStorage>,
+    listing: Listing,
+) -> (Result<u64, ChainError>, usize) {
+    let storage = Counted {
+        inner: &stream.storage,
+        reads: AtomicUsize::new(0),
+        listing,
+    };
+    let mut conn = pool.acquire().await.expect("connection");
+    let checked = verify_audit_chain(&mut conn, &storage, stream.clock.now()).await;
+    (checked, storage.reads.into_inner())
+}
+
+/// Moves the audit log's next ID on by `by`, as rolled-back inserts would.
+async fn skip_audit_ids(pool: &PgPool, by: i64) {
+    sqlx::query(
+        "SELECT setval(pg_get_serial_sequence('ops.audit_log', 'id'), \
+         (SELECT max(id) FROM ops.audit_log) + $1)",
+    )
+    .bind(by)
+    .execute(pool)
+    .await
+    .expect("setval");
+}
+
+/// TD-OPS-19 (PRIV-029, L-3343, D-7404): a wide gap in the IDs costs no storage read, and an object
+/// anywhere without its row is still a break: inside the gap, and far past the highest row.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3343_a_wide_gap_costs_no_read_and_hides_no_deleted_row(pool: PgPool) {
+    let (_root, stream, registry) = setup("wide-gap");
+    let mut ids = audit_rows(&pool, 2).await;
+    for _ in 0..2 {
+        skip_audit_ids(&pool, 300).await;
+        ids.extend(audit_rows(&pool, 1).await);
+    }
+    run_due(&pool, &stream, &registry).await;
+    assert!(ids[3] - ids[2] > 300 && ids[2] - ids[1] > 300);
+    let checked = verify_counted(&pool, &stream, Listing::Whole).await;
+    assert_eq!(checked, (Ok(4), 4), "one read a row");
+    for named in [3, 2] {
+        delete_audit_row(&pool, ids[named]).await;
+        let (checked, _) = verify_counted(&pool, &stream, Listing::Whole).await;
+        assert_eq!(checked, Err(ChainError::Broken(ids[named])));
+    }
+    audit_rows(&pool, 1).await;
+    run_due(&pool, &stream, &registry).await;
+    let (checked, _) = verify_counted(&pool, &stream, Listing::Whole).await;
+    assert_eq!(checked, Err(ChainError::Broken(ids[2])), "inside the gap");
+}
+
+/// PRIV-029, D-5081 (L-3343): a listing that failed, or that lacks an object just read, is a storage
+/// error that is tried again, never "no gap" and never a break.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3343_a_failed_or_short_listing_is_a_storage_error(pool: PgPool) {
+    let (_root, stream, registry) = setup("listing");
+    let ids = audit_rows(&pool, 3).await;
+    run_due(&pool, &stream, &registry).await;
+    delete_audit_row(&pool, ids[2]).await;
+    for listing in [Listing::Fails, Listing::Without(audit_name(ids[1]))] {
+        let (checked, _) = verify_counted(&pool, &stream, listing).await;
+        assert_eq!(checked, Err(ChainError::Storage));
+    }
 }

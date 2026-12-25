@@ -181,7 +181,8 @@ fn payload_id(task: &laftly_core::api::Claimed, key: &str) -> Option<Uuid> {
 }
 
 /// OPS-035 (D-3890): the job number of `contact`'s newest job (the highest number), `None` when she
-/// has none or no contact is known.
+/// has none or no contact is known. The numbers are read in one statement however many jobs she has
+/// (Hermes L-1470, D-7664).
 async fn newest_job_number(
     db: &mut sqlx::PgConnection,
     contact: Option<Uuid>,
@@ -192,14 +193,10 @@ async fn newest_job_number(
     let jobs = laftly_intake::api::jobs_of_contact(db, contact)
         .await
         .map_err(|_| OWNER_CALL_FAILED)?;
-    let mut newest = None;
-    for job in jobs {
-        let number = laftly_jobs::api::job_number(db, job)
-            .await
-            .map_err(|_| OWNER_CALL_FAILED)?;
-        newest = newest.max(Some(number));
-    }
-    Ok(newest)
+    let numbers = laftly_jobs::api::job_numbers(db, &jobs)
+        .await
+        .map_err(|_| OWNER_CALL_FAILED)?;
+    Ok(numbers.into_values().max())
 }
 
 /// `calls.owner_alert_call` (OPS-035, D-3880, D-3890): one say-only call to Casey naming the alert
