@@ -101,9 +101,10 @@ pub use crate::business_signup::{
 };
 pub use crate::business_signup::{
     CONSENT_MISSING, DoneError, DoneFacts, Entered, NOTICE_OFF, OpenSignUp, PEST_ATTESTATION,
-    Parts, SIGNUP_ROUTE, Screen, SignupConsent, SignupRefusal, TEXT_PHONE_MISSING, done_facts,
-    done_lines, fee_numbers, notice_line, notice_on, refusal_problem, save_checked_links,
-    signup_channels, signup_page, submit_signup, submit_stored_signup,
+    PHONE_ON_SIGN_UP, Parts, ROC_MISSING, SIGNUP_ROUTE, Screen, SignupConsent, SignupRefusal,
+    TEXT_PHONE_MISSING, done_facts, done_lines, fee_numbers, notice_line, notice_on,
+    refusal_problem, save_checked_links, signup_channels, signup_page, submit_signup,
+    submit_stored_signup,
 };
 pub use crate::challenge_purge::purge_challenges;
 pub use crate::checkin::{CHECK_IN_ROUTE, checkin_routes};

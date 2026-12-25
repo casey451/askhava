@@ -165,6 +165,12 @@ The private taxpayer ruling request (A.R.S. 42-2101); no TPT license is taken on
   taxing authority.
 - [ ] The FEE-046 set-aside stays until the request is filed.
 
+### State license list (LIC-007)
+
+- [ ] ROC list imported: the live database's `licensing.list_import` holds a row with source
+  `roc`, before the business sign-up opens. Until it does, every sign-up in a licensed trade
+  stops at "try again later" (D-7682).
+
 ### Email, AI and consent records
 
 - [ ] Google Postmaster Tools: laftly.com registered before the first real business email

@@ -1,20 +1,22 @@
 //! The sign-up form posted again by the browser that made the sign-up.
 //! Requirements: BIZ-001, BIZ-016, BIZ-026, BIZ-058, SEC-019.
-//! Decisions: D-3262, D-7581, D-7642.
+//! Decisions: D-3262, D-7581, D-7642, D-7682.
 //!
 //! `Form::minted` mints the typed address's mailbox in the sign-up's transaction, unless the form
 //! is the sign-up this browser's binding cookie names: then nothing new is stored and
-//! `Form::resumed` shows that sign-up's stored step.
+//! `Form::resumed` shows that sign-up's stored step. `Form::own_record` is the one read of a
+//! sign-up's public record, binding first an ROC number typed before any list was imported.
 
 use axum::response::Response;
 use jiff::Timestamp;
 use laftly_businesses::api::{
-    ReviewLinks, SignUpForm, SignupRecord, business as stored_business, same_pending_signup,
-    service_area, signup_progress, signup_record_pooled, waiting_on_record,
+    BusinessesError, ReviewLinks, SignUpForm, SignupRecord, bind_typed_roc,
+    business as stored_business, same_pending_signup, service_area, signup_progress,
+    signup_record_pooled, signup_roc_number, waiting_on_record,
 };
-use laftly_licensing::api::{bound_roc_number, normalise_license_number, same_typed_licenses};
+use laftly_licensing::api::{normalise_license_number, same_typed_licenses};
 use laftly_messaging::api::{OutboxError, sender_line};
-use laftly_portals::api::{AreaEntered, CookieJar, Screen};
+use laftly_portals::api::{AreaEntered, CookieJar, Entered, PHONE_ON_SIGN_UP, Screen};
 use laftly_privacy::api::Vault;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::PgConnection;
@@ -51,15 +53,25 @@ async fn posted_again(
     if !same.map_err(|_| ())? {
         return Ok(false);
     }
-    let bound = bound_roc_number(db, business).await.map_err(|_| ())?;
-    if bound != posted.given("roc_number").map(normalise_license_number) {
+    let number = signup_roc_number(db, business).await.map_err(|_| ())?;
+    if number != posted.given("roc_number").map(normalise_license_number) {
         return Ok(false);
     }
     let (pest, agencies) = typed_licenses(posted);
     let same = same_typed_licenses(db, business, (pest.as_ref(), &agencies)).await;
-    let Some(phone) = phone.filter(|_| same == Ok(true)) else {
-        return same.map_err(|_| ());
-    };
+    match phone.filter(|_| same == Ok(true)) {
+        Some(phone) => own_phone(db, vault, business, phone).await,
+        None => same.map_err(|_| ()),
+    }
+}
+
+/// CALL-012: whether `phone` is the text phone the sign-up `business` linked.
+async fn own_phone(
+    db: &mut PgConnection,
+    vault: &Vault,
+    business: Uuid,
+    phone: &SecretString,
+) -> Result<bool, ()> {
     match sender_line(db, vault, phone.expose_secret()).await {
         Ok(line) => Ok(line.is_some_and(|(owner, _)| owner == business)),
         Err(OutboxError::BadPhone) => Ok(false),
@@ -69,11 +81,12 @@ async fn posted_again(
 
 impl Form {
     /// D-3262: `form` with the typed address's mailbox, minted in the transaction the sign-up is
-    /// stored in, unless [`Self::new_only`] answers.
+    /// stored in, unless [`Self::new_only`] answers. A changed form with the earlier sign-up's own
+    /// text phone, which one business holds, is shown again saying so (D-7682).
     pub(super) async fn minted(
         &self,
         vault: &Vault,
-        (posted, form): (&Posted<'_>, &mut SignUpForm),
+        (posted, form, entered): (&Posted<'_>, &mut SignUpForm, &Entered<'_>),
         typed: Typed<'_>,
         (csrf, jar, now): Visit<'_>,
     ) -> Result<SignupTx, Box<Response>> {
@@ -85,7 +98,36 @@ impl Form {
             return Ok(tx);
         };
         let again = posted_again(&mut tx, vault, business, (posted, &*form), typed).await;
+        let own = match (again, typed.1) {
+            (Ok(false), Some(phone)) => own_phone(&mut tx, vault, business, phone).await,
+            _ => Ok(false),
+        };
+        match own {
+            Ok(false) => {}
+            Ok(true) => {
+                drop(tx);
+                let problem = Some(("text_phone", PHONE_ON_SIGN_UP));
+                let changed = Entered {
+                    problem,
+                    ..*entered
+                };
+                return Err(Box::new(self.again(&changed, csrf).await));
+            }
+            Err(()) => return Err(Box::new(failure("text phone read"))),
+        }
         self.new_only(tx, (business, again), (csrf, now)).await
+    }
+
+    /// BIZ-016, LIC-007, LIC-008, SEC-019, D-7682: the public record of the cookie's own sign-up
+    /// `business`, once the ROC number its form typed before any list was imported is bound
+    /// (Hermes L-3452). No connection is held during the outside lookup (L-3184).
+    pub(super) async fn own_record(&self, business: Uuid) -> Result<SignupRecord, BusinessesError> {
+        let db = self.pool.acquire().await;
+        let mut db = db.map_err(|_| BusinessesError::Database)?;
+        bind_typed_roc(&mut db, business).await?;
+        drop(db);
+        let records = Records(self.start.records.as_ref());
+        signup_record_pooled(&self.pool, &records, business).await
     }
 
     /// L-3318, D-7581, SEC-019: `tx` back for a new sign-up, else the answer: the stored step of
@@ -141,8 +183,7 @@ impl Form {
         if at.step().is_none() && !review {
             return self.contact(business, csrf, now).await;
         }
-        let records = Records(self.start.records.as_ref());
-        match signup_record_pooled(&self.pool, &records, business).await {
+        match self.own_record(business).await {
             Ok(SignupRecord::Read(found)) => {
                 self.screen((&found, csrf), None, at.step().map(|step| (step, None)))
             }

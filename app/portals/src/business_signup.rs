@@ -103,6 +103,9 @@ use subtle::ConstantTimeEq;
 use crate::business_portal::kind_words;
 use crate::pick_flow::PageLanguage;
 
+mod words;
+pub use words::{PHONE_ON_SIGN_UP, ROC_MISSING};
+
 /// The sign-up's path on laftly.com; each step posts to a path under it.
 pub const SIGNUP_ROUTE: &str = "/b/signup";
 /// BIZ-024, CON-019, D-3602: the form posts here.
@@ -693,6 +696,8 @@ pub enum SignupRefusal {
     /// The box was ticked for texts but no phone came with it: nothing is stored
     /// ([`TEXT_PHONE_MISSING`]).
     NoTextPhone,
+    /// A chosen trade needs an ROC license number and none was typed ([`ROC_MISSING`]).
+    NoRocNumber,
     /// The sign-up itself was refused or failed.
     Signup(SignupError),
     /// The owner or the phone could not be stored (a phone another business holds is
@@ -846,6 +851,7 @@ pub fn refusal_problem(refusal: &SignupRefusal) -> Option<(&'static str, &'stati
     match refusal {
         SignupRefusal::NoConsent => Some(("consent", CONSENT_MISSING)),
         SignupRefusal::NoTextPhone => Some(("consent", TEXT_PHONE_MISSING)),
+        SignupRefusal::NoRocNumber => Some(("roc_number", ROC_MISSING)),
         SignupRefusal::Signup(_)
         | SignupRefusal::Team(_)
         | SignupRefusal::Consent(_)
@@ -911,11 +917,11 @@ impl SignupView<'_> {
             .map(|(_, r)| r)
     }
 
-    /// CON-019, A11Y-030: [`TEXT_PHONE_MISSING`] beside the text phone field, while it is shown.
+    /// CON-019, A11Y-030: [`TEXT_PHONE_MISSING`] or the field's own error beside the text phone.
     fn phone_error(&self) -> Option<&str> {
         let missing = |r: &str| r == TEXT_PHONE_MISSING || es_words(TEXT_PHONE_MISSING) == Some(r);
-        let shown = |r: &&str| self.texting_on && missing(r);
-        self.entered.problem.map(|(_, r)| r).filter(shown)
+        let shown = |p: &(&str, &str)| self.texting_on && (p.0 == "text_phone" || missing(p.1));
+        self.entered.problem.filter(shown).map(|(_, r)| r)
     }
 
     /// A11Y-012, CON-019, D-4052: a box (the pest attestation or the E-SIGN box) ticked again
@@ -1268,7 +1274,7 @@ const ES_MORE: [(&str, &str); 5] = [
 /// refusal from another crate's check stays as written).
 #[must_use]
 pub fn es_words(en: &str) -> Option<&'static str> {
-    let all = ES_WORDS.iter().chain(&ES_MORE);
+    let all = ES_WORDS.iter().chain(&ES_MORE).chain(&words::ES_LATER);
     all.into_iter().find(|(e, _)| *e == en).map(|(_, es)| *es)
 }
 
@@ -1511,6 +1517,8 @@ pub enum CapabilityProblem {
     Recurring,
     /// No after-hours answer.
     AfterHours,
+    /// A ticked job type the license does not cover: the save stored nothing.
+    NotCovered,
 }
 
 impl CapabilityProblem {
@@ -1522,6 +1530,7 @@ impl CapabilityProblem {
             Self::Largest => "largest",
             Self::Recurring => "recurring",
             Self::AfterHours => "after_hours",
+            Self::NotCovered => "job-types",
         }
     }
 
@@ -1535,6 +1544,7 @@ impl CapabilityProblem {
             }
             Self::Recurring => "Choose yes or no for recurring work.",
             Self::AfterHours => "Choose yes or no for after-hours emergency jobs.",
+            Self::NotCovered => words::NOT_COVERED,
         }
     }
 }

@@ -77,6 +77,7 @@ Casey has one session merging pull requests, one fixing the reported bugs, and o
 2. The files in `CEILINGS` (`scripts/check_file_size.py`) that queued tasks own are split, or each such task has in its `owns` a new module path or the file's own folder (`x/` beside `x.rs`, D-7627). Otherwise a task can need more lines than its file has left, with nowhere allowed to put them.
 3. Re-enable `backup-runner` and `nightly-main` in GitHub Actions (Casey's click, or his named words to an overseer).
 4. The overseer watches the first cycle; then the held items in section 4.
+5. ROC list imported on the test site before anyone tries the business sign-up there (`licensing.list_import` holds a row with source `roc`). Until then every sign-up in a licensed trade answers 503, its number kept and bound at that browser's next step once a list exists (D-7682).
 
 Two late tasks measured over their context limit on December 23: T507 (48% of 45%) and T625 (73% of 65%), because the crate notes grew. The runner holds them by itself; split each by crate when it is next in line, not before, since the notes will have changed again. T511 is BLOCKED on purpose: it waits for stage 6's proof.
 
