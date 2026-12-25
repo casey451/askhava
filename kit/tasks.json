@@ -459,7 +459,7 @@
    "budget": {
     "files": 13,
     "lines": 600,
-    "context_pct": 48
+    "context_pct": 51
    },
    "checks": [
     "Ci",
@@ -781,7 +781,7 @@
    "budget": {
     "files": 5,
     "lines": 150,
-    "context_pct": 61
+    "context_pct": 85
    },
    "checks": [
     "Ci",
@@ -847,7 +847,7 @@
    "budget": {
     "files": 10,
     "lines": 200,
-    "context_pct": 36
+    "context_pct": 19
    },
    "checks": [
     "Ci",
@@ -1337,7 +1337,7 @@
    "budget": {
     "files": 7,
     "lines": 350,
-    "context_pct": 14
+    "context_pct": 18
    },
    "checks": [
     "Ci",
@@ -1469,7 +1469,7 @@
    "budget": {
     "files": 8,
     "lines": 350,
-    "context_pct": 33
+    "context_pct": 37
    },
    "checks": [
     "Ci",
@@ -1538,7 +1538,7 @@
    "budget": {
     "files": 8,
     "lines": 350,
-    "context_pct": 39
+    "context_pct": 44
    },
    "checks": [
     "Ci",
@@ -2231,7 +2231,7 @@
    "budget": {
     "files": 9,
     "lines": 550,
-    "context_pct": 28
+    "context_pct": 23
    },
    "checks": [
     "Ci",
@@ -2313,7 +2313,7 @@
    "budget": {
     "files": 9,
     "lines": 600,
-    "context_pct": 19
+    "context_pct": 23
    },
    "checks": [
     "Ci",
@@ -2657,7 +2657,7 @@
    "budget": {
     "files": 5,
     "lines": 300,
-    "context_pct": 19
+    "context_pct": 23
    },
    "checks": [
     "Ci",
@@ -2739,7 +2739,7 @@
    "budget": {
     "files": 7,
     "lines": 500,
-    "context_pct": 30
+    "context_pct": 35
    },
    "checks": [
     "Ci",
@@ -3208,7 +3208,7 @@
    "budget": {
     "files": 5,
     "lines": 500,
-    "context_pct": 15
+    "context_pct": 19
    },
    "checks": [
     "Ci",
@@ -3499,7 +3499,7 @@
    "budget": {
     "files": 9,
     "lines": 400,
-    "context_pct": 33
+    "context_pct": 39
    },
    "checks": [
     "Ci",
@@ -3676,7 +3676,7 @@
    "budget": {
     "files": 6,
     "lines": 550,
-    "context_pct": 32
+    "context_pct": 38
    },
    "checks": [
     "Ci",
@@ -4013,7 +4013,7 @@
    "budget": {
     "files": 4,
     "lines": 400,
-    "context_pct": 17
+    "context_pct": 21
    },
    "checks": [
     "Ci",
@@ -4282,7 +4282,7 @@
    "budget": {
     "files": 6,
     "lines": 250,
-    "context_pct": 20
+    "context_pct": 24
    },
    "checks": [
     "Ci",
@@ -4353,7 +4353,7 @@
    "budget": {
     "files": 4,
     "lines": 350,
-    "context_pct": 17
+    "context_pct": 21
    },
    "checks": [
     "Ci",
@@ -4417,7 +4417,7 @@
    "budget": {
     "files": 4,
     "lines": 300,
-    "context_pct": 16
+    "context_pct": 22
    },
    "checks": [
     "Ci",
@@ -4728,7 +4728,7 @@
    "budget": {
     "files": 6,
     "lines": 350,
-    "context_pct": 34
+    "context_pct": 38
    },
    "checks": [
     "Ci",
@@ -4792,7 +4792,7 @@
    "budget": {
     "files": 6,
     "lines": 400,
-    "context_pct": 28
+    "context_pct": 33
    },
    "checks": [
     "Ci",
@@ -5609,7 +5609,7 @@
    "budget": {
     "files": 4,
     "lines": 350,
-    "context_pct": 24
+    "context_pct": 28
    },
    "checks": [
     "Ci",
@@ -5682,7 +5682,7 @@
    "budget": {
     "files": 3,
     "lines": 350,
-    "context_pct": 22
+    "context_pct": 26
    },
    "checks": [
     "Ci",
@@ -6611,7 +6611,7 @@
    "budget": {
     "files": 5,
     "lines": 500,
-    "context_pct": 36
+    "context_pct": 40
    },
    "checks": [
     "Ci",
@@ -6778,7 +6778,7 @@
    "budget": {
     "files": 11,
     "lines": 750,
-    "context_pct": 48
+    "context_pct": 52
    },
    "checks": [
     "Ci",
@@ -8387,7 +8387,7 @@
    "budget": {
     "files": 7,
     "lines": 450,
-    "context_pct": 25
+    "context_pct": 30
    },
    "checks": [
     "Ci",
@@ -8482,7 +8482,7 @@
    "budget": {
     "files": 5,
     "lines": 350,
-    "context_pct": 26
+    "context_pct": 31
    },
    "checks": [
     "Ci",
@@ -8731,7 +8731,7 @@
    "budget": {
     "files": 6,
     "lines": 400,
-    "context_pct": 39
+    "context_pct": 43
    },
    "checks": [
     "Ci",
@@ -9172,7 +9172,7 @@
    "budget": {
     "files": 13,
     "lines": 550,
-    "context_pct": 45
+    "context_pct": 49
    },
    "checks": [
     "Ci",
@@ -9302,7 +9302,7 @@
    "budget": {
     "files": 5,
     "lines": 500,
-    "context_pct": 23
+    "context_pct": 28
    },
    "checks": [
     "Ci",
@@ -9434,7 +9434,7 @@
    "budget": {
     "files": 4,
     "lines": 500,
-    "context_pct": 21
+    "context_pct": 25
    },
    "checks": [
     "Ci",
@@ -9565,7 +9565,7 @@
    "budget": {
     "files": 3,
     "lines": 350,
-    "context_pct": 13
+    "context_pct": 17
    },
    "checks": [
     "Ci",
@@ -9906,7 +9906,7 @@
    "budget": {
     "files": 5,
     "lines": 300,
-    "context_pct": 21
+    "context_pct": 26
    },
    "checks": [
     "Ci",
@@ -9984,7 +9984,7 @@
    "budget": {
     "files": 12,
     "lines": 650,
-    "context_pct": 31
+    "context_pct": 35
    },
    "checks": [
     "Ci",
@@ -10711,7 +10711,7 @@
    "budget": {
     "files": 9,
     "lines": 600,
-    "context_pct": 43
+    "context_pct": 56
    },
    "checks": [
     "Ci",
@@ -10792,7 +10792,7 @@
    "budget": {
     "files": 9,
     "lines": 500,
-    "context_pct": 42
+    "context_pct": 52
    },
    "checks": [
     "Ci",
@@ -10905,7 +10905,7 @@
    "budget": {
     "files": 7,
     "lines": 320,
-    "context_pct": 39
+    "context_pct": 44
    },
    "checks": [
     "Ci",
@@ -11203,7 +11203,7 @@
    "budget": {
     "files": 14,
     "lines": 450,
-    "context_pct": 44
+    "context_pct": 52
    },
    "checks": [
     "Ci",
@@ -11533,7 +11533,7 @@
    "budget": {
     "files": 11,
     "lines": 300,
-    "context_pct": 21
+    "context_pct": 28
    },
    "checks": [
     "Ci",
@@ -11695,7 +11695,7 @@
    "budget": {
     "files": 13,
     "lines": 400,
-    "context_pct": 44
+    "context_pct": 48
    },
    "checks": [
     "Ci",
@@ -11857,7 +11857,7 @@
    "budget": {
     "files": 13,
     "lines": 400,
-    "context_pct": 32
+    "context_pct": 41
    },
    "checks": [
     "Ci",
@@ -11942,7 +11942,7 @@
    "budget": {
     "files": 14,
     "lines": 400,
-    "context_pct": 37
+    "context_pct": 43
    },
    "checks": [
     "Ci",
@@ -12022,7 +12022,7 @@
    "budget": {
     "files": 10,
     "lines": 400,
-    "context_pct": 28
+    "context_pct": 33
    },
    "checks": [
     "Ci",
@@ -12604,7 +12604,7 @@
    "budget": {
     "files": 6,
     "lines": 380,
-    "context_pct": 37
+    "context_pct": 42
    },
    "checks": [
     "Ci",
@@ -12859,7 +12859,7 @@
    "budget": {
     "files": 6,
     "lines": 350,
-    "context_pct": 14
+    "context_pct": 18
    },
    "checks": [
     "Ci",
@@ -13684,7 +13684,7 @@
    "budget": {
     "files": 3,
     "lines": 600,
-    "context_pct": 9
+    "context_pct": 13
    },
    "checks": [
     "Ci",
@@ -13785,7 +13785,7 @@
    "budget": {
     "files": 5,
     "lines": 400,
-    "context_pct": 28
+    "context_pct": 33
    },
    "checks": [
     "Ci",
@@ -14534,7 +14534,7 @@
    "budget": {
     "files": 6,
     "lines": 600,
-    "context_pct": 41
+    "context_pct": 45
    },
    "checks": [
     "Ci",
@@ -14625,7 +14625,7 @@
    "budget": {
     "files": 9,
     "lines": 340,
-    "context_pct": 24
+    "context_pct": 28
    },
    "checks": [
     "Ci",
@@ -16333,7 +16333,7 @@
    "budget": {
     "files": 3,
     "lines": 380,
-    "context_pct": 14
+    "context_pct": 19
    },
    "checks": [
     "Ci",
@@ -16393,7 +16393,7 @@
    "budget": {
     "files": 3,
     "lines": 420,
-    "context_pct": 10
+    "context_pct": 15
    },
    "checks": [
     "Ci",
@@ -16637,7 +16637,7 @@
    "budget": {
     "files": 4,
     "lines": 800,
-    "context_pct": 32
+    "context_pct": 36
    },
    "checks": [
     "Ci",
@@ -16988,7 +16988,7 @@
    "budget": {
     "files": 4,
     "lines": 800,
-    "context_pct": 17
+    "context_pct": 30
    },
    "checks": [
     "Ci",
@@ -17094,7 +17094,7 @@
    "budget": {
     "files": 1,
     "lines": 600,
-    "context_pct": 24
+    "context_pct": 32
    },
    "checks": [
     "Ci",
@@ -17169,7 +17169,7 @@
    "budget": {
     "files": 1,
     "lines": 600,
-    "context_pct": 22
+    "context_pct": 27
    },
    "checks": [
     "Ci",
@@ -17518,7 +17518,7 @@
    "budget": {
     "files": 3,
     "lines": 450,
-    "context_pct": 15
+    "context_pct": 19
    },
    "checks": [
     "Ci",
@@ -17730,7 +17730,7 @@
    "budget": {
     "files": 3,
     "lines": 560,
-    "context_pct": 15
+    "context_pct": 19
    },
    "checks": [
     "Ci",
@@ -18102,7 +18102,7 @@
    "budget": {
     "files": 5,
     "lines": 600,
-    "context_pct": 29
+    "context_pct": 33
    },
    "checks": [
     "Ci",
@@ -18237,7 +18237,7 @@
    "budget": {
     "files": 6,
     "lines": 450,
-    "context_pct": 16
+    "context_pct": 20
    },
    "checks": [
     "Ci",
@@ -19163,7 +19163,7 @@
    "budget": {
     "files": 5,
     "lines": 550,
-    "context_pct": 10
+    "context_pct": 15
    },
    "checks": [
     "Ci",
@@ -19469,7 +19469,7 @@
    "budget": {
     "files": 13,
     "lines": 600,
-    "context_pct": 38
+    "context_pct": 44
    },
    "checks": [
     "Ci",
@@ -19556,7 +19556,7 @@
    "budget": {
     "files": 14,
     "lines": 500,
-    "context_pct": 37
+    "context_pct": 41
    },
    "checks": [
     "Ci",
@@ -19781,7 +19781,7 @@
    "budget": {
     "files": 7,
     "lines": 450,
-    "context_pct": 33
+    "context_pct": 37
    },
    "checks": [
     "Ci",
@@ -19859,7 +19859,7 @@
    "budget": {
     "files": 6,
     "lines": 350,
-    "context_pct": 38
+    "context_pct": 42
    },
    "checks": [
     "Ci",
@@ -19929,7 +19929,7 @@
    "budget": {
     "files": 7,
     "lines": 300,
-    "context_pct": 33
+    "context_pct": 38
    },
    "checks": [
     "Ci",
@@ -20083,7 +20083,7 @@
    "budget": {
     "files": 10,
     "lines": 600,
-    "context_pct": 37
+    "context_pct": 43
    },
    "checks": [
     "Ci",
@@ -20158,7 +20158,7 @@
    "budget": {
     "files": 5,
     "lines": 550,
-    "context_pct": 20
+    "context_pct": 24
    },
    "checks": [
     "Ci",
@@ -20236,7 +20236,7 @@
    "budget": {
     "files": 13,
     "lines": 800,
-    "context_pct": 49
+    "context_pct": 53
    },
    "checks": [
     "Ci",
@@ -20389,7 +20389,7 @@
    "budget": {
     "files": 3,
     "lines": 450,
-    "context_pct": 20
+    "context_pct": 25
    },
    "checks": [
     "Ci",
@@ -20852,7 +20852,7 @@
    "budget": {
     "files": 14,
     "lines": 420,
-    "context_pct": 49
+    "context_pct": 53
    },
    "checks": [
     "Ci",
@@ -20994,7 +20994,7 @@
    "budget": {
     "files": 5,
     "lines": 450,
-    "context_pct": 25
+    "context_pct": 29
    },
    "checks": [
     "Ci",
@@ -21338,7 +21338,7 @@
    "budget": {
     "files": 7,
     "lines": 400,
-    "context_pct": 12
+    "context_pct": 18
    },
    "checks": [
     "Ci",
@@ -21716,7 +21716,7 @@
    "budget": {
     "files": 8,
     "lines": 600,
-    "context_pct": 29
+    "context_pct": 33
    },
    "checks": [
     "Ci",
@@ -21772,7 +21772,7 @@
    "budget": {
     "files": 1,
     "lines": 400,
-    "context_pct": 12
+    "context_pct": 16
    },
    "checks": [
     "Ci",
@@ -22099,7 +22099,7 @@
    "budget": {
     "files": 3,
     "lines": 800,
-    "context_pct": 33
+    "context_pct": 37
    },
    "checks": [
     "Ci",
@@ -22224,7 +22224,7 @@
    "budget": {
     "files": 3,
     "lines": 350,
-    "context_pct": 4
+    "context_pct": 8
    },
    "checks": [
     "Ci",
@@ -22280,7 +22280,7 @@
    "budget": {
     "files": 2,
     "lines": 300,
-    "context_pct": 14
+    "context_pct": 10
    },
    "checks": [
     "Ci",
@@ -22485,7 +22485,7 @@
    "budget": {
     "files": 4,
     "lines": 400,
-    "context_pct": 15
+    "context_pct": 19
    },
    "checks": [
     "Ci",
@@ -22629,7 +22629,7 @@
    "budget": {
     "files": 7,
     "lines": 500,
-    "context_pct": 23
+    "context_pct": 28
    },
    "checks": [
     "Ci",
@@ -22882,7 +22882,7 @@
    "budget": {
     "files": 4,
     "lines": 500,
-    "context_pct": 18
+    "context_pct": 22
    },
    "checks": [
     "Ci",
@@ -22950,7 +22950,7 @@
    "budget": {
     "files": 6,
     "lines": 500,
-    "context_pct": 20
+    "context_pct": 27
    },
    "checks": [
     "Ci",
@@ -23088,7 +23088,7 @@
    "budget": {
     "files": 5,
     "lines": 550,
-    "context_pct": 17
+    "context_pct": 21
    },
    "checks": [
     "Ci",
@@ -23374,7 +23374,7 @@
    "budget": {
     "files": 3,
     "lines": 500,
-    "context_pct": 18
+    "context_pct": 22
    },
    "checks": [
     "Ci",
@@ -23604,7 +23604,7 @@
    "budget": {
     "files": 3,
     "lines": 400,
-    "context_pct": 45
+    "context_pct": 67
    },
    "checks": [
     "Ci",
@@ -24280,7 +24280,7 @@
    "budget": {
     "files": 10,
     "lines": 700,
-    "context_pct": 32
+    "context_pct": 36
    },
    "checks": [
     "Ci",
@@ -24728,7 +24728,7 @@
    "budget": {
     "files": 6,
     "lines": 550,
-    "context_pct": 22
+    "context_pct": 28
    },
    "checks": [
     "Ci",
@@ -24797,7 +24797,7 @@
    "budget": {
     "files": 6,
     "lines": 600,
-    "context_pct": 29
+    "context_pct": 33
    },
    "checks": [
     "Ci",
@@ -24942,7 +24942,7 @@
    "budget": {
     "files": 11,
     "lines": 700,
-    "context_pct": 35
+    "context_pct": 40
    },
    "checks": [
     "Ci",
@@ -26022,7 +26022,7 @@
    "budget": {
     "files": 3,
     "lines": 300,
-    "context_pct": 19
+    "context_pct": 14
    },
    "checks": [
     "Ci",
@@ -26162,7 +26162,7 @@
    "budget": {
     "files": 13,
     "lines": 350,
-    "context_pct": 47
+    "context_pct": 54
    },
    "checks": [
     "Ci",
@@ -26432,7 +26432,7 @@
    "budget": {
     "files": 7,
     "lines": 750,
-    "context_pct": 35
+    "context_pct": 42
    },
    "checks": [
     "Ci",
@@ -26837,7 +26837,7 @@
    "budget": {
     "files": 4,
     "lines": 450,
-    "context_pct": 12
+    "context_pct": 16
    },
    "checks": [
     "Ci",
@@ -27164,7 +27164,7 @@
    "budget": {
     "files": 2,
     "lines": 400,
-    "context_pct": 14
+    "context_pct": 18
    },
    "checks": [
     "Ci",
@@ -27232,7 +27232,7 @@
    "budget": {
     "files": 4,
     "lines": 550,
-    "context_pct": 16
+    "context_pct": 20
    },
    "checks": [
     "Ci",
@@ -28157,7 +28157,7 @@
    "budget": {
     "files": 5,
     "lines": 550,
-    "context_pct": 38
+    "context_pct": 59
    },
    "checks": [
     "Ci",
@@ -28214,7 +28214,7 @@
    "budget": {
     "files": 7,
     "lines": 320,
-    "context_pct": 24
+    "context_pct": 28
    },
    "checks": [
     "Ci",
@@ -28320,7 +28320,7 @@
    "budget": {
     "files": 4,
     "lines": 450,
-    "context_pct": 46
+    "context_pct": 60
    },
    "checks": [
     "Ci",
@@ -28427,7 +28427,7 @@
    "budget": {
     "files": 5,
     "lines": 380,
-    "context_pct": 40
+    "context_pct": 55
    },
    "checks": [
     "Ci",
@@ -28539,7 +28539,7 @@
    "budget": {
     "files": 2,
     "lines": 120,
-    "context_pct": 8
+    "context_pct": 12
    },
    "branch": "claude/task/T448-mask-all-separators",
    "prompt": "kit/prompts/T448.md",
@@ -29021,7 +29021,7 @@
    "budget": {
     "files": 2,
     "lines": 600,
-    "context_pct": 31
+    "context_pct": 37
    },
    "checks": [
     "Ci",
@@ -29141,7 +29141,7 @@
    "budget": {
     "files": 2,
     "lines": 600,
-    "context_pct": 31
+    "context_pct": 37
    },
    "checks": [
     "Ci",
@@ -29214,7 +29214,7 @@
    "budget": {
     "files": 3,
     "lines": 600,
-    "context_pct": 42
+    "context_pct": 48
    },
    "checks": [
     "Ci",
@@ -29279,7 +29279,7 @@
    "budget": {
     "files": 4,
     "lines": 400,
-    "context_pct": 35
+    "context_pct": 41
    },
    "checks": [
     "Ci",
@@ -29346,7 +29346,7 @@
    "budget": {
     "files": 6,
     "lines": 600,
-    "context_pct": 39
+    "context_pct": 46
    },
    "checks": [
     "Ci",
@@ -29575,7 +29575,7 @@
    "budget": {
     "files": 4,
     "lines": 400,
-    "context_pct": 20
+    "context_pct": 24
    },
    "checks": [
     "Ci",
@@ -29677,7 +29677,7 @@
    "budget": {
     "files": 2,
     "lines": 300,
-    "context_pct": 43
+    "context_pct": 51
    },
    "checks": [
     "Ci",
@@ -29789,7 +29789,7 @@
    "budget": {
     "files": 4,
     "lines": 450,
-    "context_pct": 49
+    "context_pct": 65
    },
    "checks": [
     "Ci",
@@ -30001,7 +30001,7 @@
    "budget": {
     "files": 5,
     "lines": 260,
-    "context_pct": 49
+    "context_pct": 62
    },
    "checks": [
     "Ci",
@@ -30107,7 +30107,7 @@
    "budget": {
     "files": 3,
     "lines": 340,
-    "context_pct": 46
+    "context_pct": 57
    },
    "checks": [
     "Ci",
@@ -30388,7 +30388,7 @@
    "budget": {
     "files": 3,
     "lines": 400,
-    "context_pct": 10
+    "context_pct": 14
    },
    "checks": [
     "Ci",
@@ -30553,7 +30553,7 @@
    "budget": {
     "files": 6,
     "lines": 400,
-    "context_pct": 41
+    "context_pct": 46
    },
    "checks": [
     "Ci",
@@ -30852,7 +30852,7 @@
    "budget": {
     "files": 5,
     "lines": 550,
-    "context_pct": 31
+    "context_pct": 35
    },
    "checks": [
     "Ci",
@@ -31515,7 +31515,7 @@
    "budget": {
     "files": 2,
     "lines": 450,
-    "context_pct": 14
+    "context_pct": 18
    },
    "checks": [
     "Ci",
@@ -32087,7 +32087,7 @@
    "budget": {
     "files": 2,
     "lines": 350,
-    "context_pct": 26
+    "context_pct": 30
    },
    "checks": [
     "Ci",
@@ -32221,7 +32221,7 @@
    "budget": {
     "files": 4,
     "lines": 300,
-    "context_pct": 37
+    "context_pct": 23
    },
    "checks": [
     "Ci",
@@ -32319,7 +32319,7 @@
    "budget": {
     "files": 5,
     "lines": 700,
-    "context_pct": 16
+    "context_pct": 24
    },
    "checks": [
     "Ci",
@@ -32516,7 +32516,7 @@
    "budget": {
     "files": 1,
     "lines": 600,
-    "context_pct": 11
+    "context_pct": 31
    },
    "checks": [
     "Ci",
@@ -32884,7 +32884,7 @@
    "budget": {
     "files": 4,
     "lines": 300,
-    "context_pct": 20
+    "context_pct": 27
    },
    "checks": [
     "Ci",
@@ -32940,7 +32940,7 @@
    "budget": {
     "files": 4,
     "lines": 300,
-    "context_pct": 16
+    "context_pct": 21
    },
    "checks": [
     "Ci",
@@ -33065,7 +33065,7 @@
    "budget": {
     "files": 3,
     "lines": 560,
-    "context_pct": 15
+    "context_pct": 19
    },
    "checks": [
     "Ci",
@@ -33608,7 +33608,7 @@
    "budget": {
     "files": 3,
     "lines": 150,
-    "context_pct": 49
+    "context_pct": 51
    },
    "checks": [
     "Ci",
@@ -33692,7 +33692,7 @@
    "budget": {
     "files": 1,
     "lines": 800,
-    "context_pct": 17
+    "context_pct": 31
    },
    "checks": [
     "Ci",
@@ -33774,7 +33774,7 @@
    "budget": {
     "files": 2,
     "lines": 800,
-    "context_pct": 21
+    "context_pct": 31
    },
    "checks": [
     "Ci",
@@ -33854,7 +33854,7 @@
    "budget": {
     "files": 1,
     "lines": 800,
-    "context_pct": 15
+    "context_pct": 29
    },
    "checks": [
     "Ci",
@@ -34130,7 +34130,7 @@
    "budget": {
     "files": 1,
     "lines": 600,
-    "context_pct": 6
+    "context_pct": 11
    },
    "checks": [
     "Ci",
@@ -34403,7 +34403,7 @@
    "budget": {
     "files": 1,
     "lines": 600,
-    "context_pct": 6,
+    "context_pct": 11,
     "attempt_turns": 260,
     "attempt_tokens": 16000000
    },
@@ -34469,7 +34469,7 @@
    "budget": {
     "files": 1,
     "lines": 600,
-    "context_pct": 13,
+    "context_pct": 22,
     "attempt_turns": 260,
     "attempt_tokens": 16000000
    },
@@ -34907,7 +34907,7 @@
    "budget": {
     "files": 12,
     "lines": 780,
-    "context_pct": 38
+    "context_pct": 57
    },
    "checks": [
     "Ci",
@@ -36218,7 +36218,7 @@
    "budget": {
     "files": 3,
     "lines": 800,
-    "context_pct": 44
+    "context_pct": 49
    },
    "checks": [
     "Ci",
@@ -36274,7 +36274,7 @@
    "budget": {
     "files": 2,
     "lines": 800,
-    "context_pct": 25
+    "context_pct": 38
    },
    "checks": [
     "Ci",
@@ -36443,7 +36443,7 @@
    "budget": {
     "files": 2,
     "lines": 800,
-    "context_pct": 17
+    "context_pct": 33
    },
    "checks": [
     "Ci",
@@ -36625,7 +36625,7 @@
    "budget": {
     "files": 2,
     "lines": 800,
-    "context_pct": 63
+    "context_pct": 69
    },
    "checks": [
     "Ci",
@@ -36755,7 +36755,7 @@
    "budget": {
     "files": 7,
     "lines": 800,
-    "context_pct": 22
+    "context_pct": 26
    },
    "checks": [
     "Ci",
@@ -36813,7 +36813,7 @@
    "budget": {
     "files": 7,
     "lines": 800,
-    "context_pct": 24
+    "context_pct": 28
    },
    "checks": [
     "Ci",
@@ -37495,7 +37495,7 @@
    "budget": {
     "files": 9,
     "lines": 700,
-    "context_pct": 45
+    "context_pct": 51
    },
    "checks": [
     "Ci",
@@ -38206,7 +38206,7 @@
    "budget": {
     "files": 5,
     "lines": 600,
-    "context_pct": 9
+    "context_pct": 13
    },
    "checks": [
     "Ci",
@@ -38275,7 +38275,7 @@
    "budget": {
     "files": 7,
     "lines": 800,
-    "context_pct": 18
+    "context_pct": 22
    },
    "checks": [
     "Ci",
@@ -38352,7 +38352,7 @@
    "budget": {
     "files": 10,
     "lines": 800,
-    "context_pct": 19
+    "context_pct": 25
    },
    "checks": [
     "Ci",
@@ -38481,7 +38481,7 @@
    "budget": {
     "files": 6,
     "lines": 400,
-    "context_pct": 39
+    "context_pct": 44
    },
    "checks": [
     "Ci",
@@ -38997,7 +38997,7 @@
    "budget": {
     "files": 10,
     "lines": 600,
-    "context_pct": 29
+    "context_pct": 39
    },
    "checks": [
     "Ci",
@@ -39296,7 +39296,7 @@
    "budget": {
     "files": 4,
     "lines": 600,
-    "context_pct": 45
+    "context_pct": 46
    },
    "checks": [
     "Ci",
@@ -39395,7 +39395,7 @@
    "budget": {
     "files": 7,
     "lines": 450,
-    "context_pct": 50
+    "context_pct": 56
    },
    "checks": [
     "Ci",
@@ -39598,7 +39598,7 @@
    "budget": {
     "files": 4,
     "lines": 400,
-    "context_pct": 24
+    "context_pct": 29
    },
    "checks": [
     "Ci",
@@ -40167,7 +40167,7 @@
    "budget": {
     "files": 5,
     "lines": 600,
-    "context_pct": 24
+    "context_pct": 28
    },
    "checks": [
     "Ci",
@@ -40384,7 +40384,7 @@
    "budget": {
     "files": 7,
     "lines": 600,
-    "context_pct": 26
+    "context_pct": 30
    },
    "checks": [
     "Ci",
@@ -40739,7 +40739,7 @@
    "budget": {
     "files": 5,
     "lines": 450,
-    "context_pct": 39
+    "context_pct": 22
    },
    "checks": [
     "Ci",
@@ -40926,7 +40926,7 @@
    "budget": {
     "files": 7,
     "lines": 450,
-    "context_pct": 21
+    "context_pct": 26
    },
    "checks": [
     "Ci",
@@ -41013,7 +41013,7 @@
    "budget": {
     "files": 7,
     "lines": 600,
-    "context_pct": 24
+    "context_pct": 37
    },
    "checks": [
     "Ci",
@@ -41107,7 +41107,7 @@
    "budget": {
     "files": 10,
     "lines": 600,
-    "context_pct": 43
+    "context_pct": 51
    },
    "checks": [
     "Ci",
@@ -41167,7 +41167,7 @@
    "budget": {
     "files": 3,
     "lines": 250,
-    "context_pct": 23
+    "context_pct": 28
    },
    "checks": [
     "Ci",
@@ -41253,7 +41253,7 @@
    "budget": {
     "files": 7,
     "lines": 450,
-    "context_pct": 28
+    "context_pct": 40
    },
    "checks": [
     "Ci",
@@ -41338,7 +41338,7 @@
    "budget": {
     "files": 3,
     "lines": 350,
-    "context_pct": 24
+    "context_pct": 32
    },
    "checks": [
     "Ci",
@@ -41414,7 +41414,7 @@
    "budget": {
     "files": 11,
     "lines": 700,
-    "context_pct": 44
+    "context_pct": 49
    },
    "checks": [
     "Ci",
@@ -41556,7 +41556,7 @@
    "budget": {
     "files": 1,
     "lines": 600,
-    "context_pct": 9
+    "context_pct": 13
    },
    "checks": [
     "Ci",
@@ -42361,7 +42361,7 @@
    "budget": {
     "files": 2,
     "lines": 300,
-    "context_pct": 11
+    "context_pct": 21
    },
    "checks": [
     "Ci",
@@ -42546,7 +42546,7 @@
    "budget": {
     "files": 4,
     "lines": 800,
-    "context_pct": 63
+    "context_pct": 75
    },
    "checks": [
     "Ci",
@@ -42604,7 +42604,7 @@
    "budget": {
     "files": 4,
     "lines": 800,
-    "context_pct": 57
+    "context_pct": 62
    },
    "checks": [
     "Ci",
@@ -42765,7 +42765,7 @@
    "budget": {
     "files": 7,
     "lines": 400,
-    "context_pct": 51
+    "context_pct": 55
    },
    "checks": [
     "Ci",
@@ -43601,7 +43601,7 @@
    "budget": {
     "files": 4,
     "lines": 550,
-    "context_pct": 18
+    "context_pct": 22
    },
    "checks": [
     "Ci",
@@ -44161,7 +44161,7 @@
    "budget": {
     "files": 8,
     "lines": 450,
-    "context_pct": 32
+    "context_pct": 36
    },
    "checks": [
     "Ci",
@@ -44368,7 +44368,7 @@
    "budget": {
     "files": 9,
     "lines": 245,
-    "context_pct": 36
+    "context_pct": 41
    },
    "checks": [
     "Ci",
@@ -44512,7 +44512,7 @@
    "budget": {
     "files": 7,
     "lines": 450,
-    "context_pct": 29
+    "context_pct": 33
    },
    "checks": [
     "Ci",
@@ -44600,7 +44600,7 @@
    "budget": {
     "files": 6,
     "lines": 400,
-    "context_pct": 27
+    "context_pct": 32
    },
    "checks": [
     "Ci",
@@ -44679,7 +44679,7 @@
    "budget": {
     "files": 6,
     "lines": 600,
-    "context_pct": 31
+    "context_pct": 35
    },
    "checks": [
     "Ci",
@@ -44856,7 +44856,7 @@
    "budget": {
     "files": 6,
     "lines": 260,
-    "context_pct": 22
+    "context_pct": 29
    },
    "checks": [
     "Ci",
@@ -45009,7 +45009,7 @@
    "budget": {
     "files": 2,
     "lines": 200,
-    "context_pct": 17
+    "context_pct": 21
    },
    "checks": [
     "Ci",
@@ -45209,7 +45209,7 @@
    "budget": {
     "files": 5,
     "lines": 450,
-    "context_pct": 35
+    "context_pct": 40
    },
    "checks": [
     "Ci",
@@ -45622,7 +45622,7 @@
    "budget": {
     "files": 7,
     "lines": 600,
-    "context_pct": 29
+    "context_pct": 34
    },
    "checks": [
     "Ci",
@@ -46196,7 +46196,7 @@
    "budget": {
     "files": 5,
     "lines": 490,
-    "context_pct": 28
+    "context_pct": 33
    },
    "checks": [
     "Ci",
@@ -46273,7 +46273,7 @@
    "budget": {
     "files": 7,
     "lines": 600,
-    "context_pct": 34
+    "context_pct": 39
    },
    "checks": [
     "Ci",
@@ -46405,7 +46405,7 @@
    "budget": {
     "files": 2,
     "lines": 450,
-    "context_pct": 13
+    "context_pct": 17
    },
    "checks": [
     "Ci",
@@ -46803,7 +46803,7 @@
    "budget": {
     "files": 8,
     "lines": 730,
-    "context_pct": 38
+    "context_pct": 42
    },
    "checks": [
     "Ci",
@@ -46877,7 +46877,7 @@
    "budget": {
     "files": 1,
     "lines": 450,
-    "context_pct": 24
+    "context_pct": 28
    },
    "checks": [
     "Ci",
@@ -46942,7 +46942,7 @@
    "budget": {
     "files": 3,
     "lines": 250,
-    "context_pct": 26
+    "context_pct": 32
    },
    "checks": [
     "Ci",
@@ -47137,7 +47137,7 @@
    "budget": {
     "files": 4,
     "lines": 200,
-    "context_pct": 14
+    "context_pct": 18
    },
    "checks": [
     "Ci",
@@ -47383,7 +47383,7 @@
    "budget": {
     "files": 1,
     "lines": 590,
-    "context_pct": 24
+    "context_pct": 28
    },
    "checks": [
     "Ci",
@@ -48134,7 +48134,7 @@
    "budget": {
     "files": 8,
     "lines": 340,
-    "context_pct": 39
+    "context_pct": 43
    },
    "checks": [
     "Ci",
@@ -48382,7 +48382,7 @@
    "budget": {
     "files": 4,
     "lines": 650,
-    "context_pct": 48
+    "context_pct": 67
    },
    "checks": [
     "Ci",
@@ -48541,7 +48541,7 @@
    "budget": {
     "files": 14,
     "lines": 300,
-    "context_pct": 28
+    "context_pct": 32
    },
    "checks": [
     "Ci",
@@ -48625,7 +48625,7 @@
    "budget": {
     "files": 5,
     "lines": 600,
-    "context_pct": 34
+    "context_pct": 41
    },
    "checks": [
     "Ci",
@@ -48689,7 +48689,7 @@
    "budget": {
     "files": 3,
     "lines": 250,
-    "context_pct": 22
+    "context_pct": 31
    },
    "checks": [
     "Ci",
@@ -48762,7 +48762,7 @@
    "budget": {
     "files": 4,
     "lines": 420,
-    "context_pct": 36
+    "context_pct": 50
    },
    "checks": [
     "Ci",
@@ -48957,7 +48957,7 @@
    "budget": {
     "files": 3,
     "lines": 300,
-    "context_pct": 20
+    "context_pct": 14
    },
    "checks": [
     "Ci",
@@ -49372,7 +49372,7 @@
    "budget": {
     "files": 10,
     "lines": 800,
-    "context_pct": 44
+    "context_pct": 48
    },
    "checks": [
     "Ci",
@@ -49576,7 +49576,7 @@
    "budget": {
     "files": 3,
     "lines": 600,
-    "context_pct": 43
+    "context_pct": 47
    },
    "checks": [
     "Ci",
@@ -50062,7 +50062,7 @@
    "budget": {
     "files": 12,
     "lines": 800,
-    "context_pct": 48
+    "context_pct": 62
    },
    "checks": [
     "Ci",
@@ -50193,7 +50193,7 @@
    "budget": {
     "files": 6,
     "lines": 600,
-    "context_pct": 46
+    "context_pct": 53
    },
    "checks": [
     "Ci",
@@ -50267,7 +50267,7 @@
    "budget": {
     "files": 5,
     "lines": 600,
-    "context_pct": 48
+    "context_pct": 37
    },
    "checks": [
     "Ci",
@@ -50578,7 +50578,7 @@
    "budget": {
     "files": 6,
     "lines": 600,
-    "context_pct": 38
+    "context_pct": 42
    },
    "checks": [
     "Ci",
@@ -50642,7 +50642,7 @@
    "budget": {
     "files": 4,
     "lines": 500,
-    "context_pct": 37
+    "context_pct": 27
    },
    "checks": [
     "Ci",
@@ -50804,7 +50804,7 @@
    "budget": {
     "files": 2,
     "lines": 450,
-    "context_pct": 34
+    "context_pct": 23
    },
    "checks": [
     "Ci",
@@ -50871,7 +50871,7 @@
    "budget": {
     "files": 4,
     "lines": 450,
-    "context_pct": 42
+    "context_pct": 24
    },
    "checks": [
     "Ci",
@@ -51180,7 +51180,7 @@
    "budget": {
     "files": 3,
     "lines": 350,
-    "context_pct": 18
+    "context_pct": 22
    },
    "checks": [
     "Ci",
@@ -51556,7 +51556,7 @@
    "budget": {
     "files": 7,
     "lines": 560,
-    "context_pct": 23
+    "context_pct": 27
    },
    "checks": [
     "Ci",
@@ -52030,7 +52030,7 @@
    "budget": {
     "files": 2,
     "lines": 360,
-    "context_pct": 21
+    "context_pct": 26
    },
    "checks": [
     "Ci",
@@ -52097,7 +52097,7 @@
    "budget": {
     "files": 4,
     "lines": 300,
-    "context_pct": 39
+    "context_pct": 29
    },
    "checks": [
     "Ci",
@@ -52419,7 +52419,7 @@
    "budget": {
     "files": 6,
     "lines": 560,
-    "context_pct": 30
+    "context_pct": 38
    },
    "checks": [
     "Ci",
@@ -52539,7 +52539,7 @@
    "budget": {
     "files": 5,
     "lines": 350,
-    "context_pct": 11
+    "context_pct": 16
    },
    "checks": [
     "Ci",
@@ -52608,7 +52608,7 @@
    "budget": {
     "files": 3,
     "lines": 450,
-    "context_pct": 44
+    "context_pct": 34
    },
    "checks": [
     "Ci",
@@ -52687,7 +52687,7 @@
    "budget": {
     "files": 4,
     "lines": 600,
-    "context_pct": 50
+    "context_pct": 42
    },
    "checks": [
     "Ci",
@@ -52756,7 +52756,7 @@
    "budget": {
     "files": 3,
     "lines": 450,
-    "context_pct": 45
+    "context_pct": 36
    },
    "checks": [
     "Ci",
@@ -52916,7 +52916,7 @@
    "budget": {
     "files": 4,
     "lines": 320,
-    "context_pct": 9
+    "context_pct": 13
    },
    "checks": [
     "Ci",
@@ -53461,7 +53461,7 @@
    "budget": {
     "files": 4,
     "lines": 450,
-    "context_pct": 40
+    "context_pct": 29
    },
    "checks": [
     "Ci",
@@ -53525,7 +53525,7 @@
    "budget": {
     "files": 9,
     "lines": 700,
-    "context_pct": 45
+    "context_pct": 69
    },
    "branch": "claude/task/T726-runner-wip-refs",
    "prompt": "kit/prompts/T726.md",
@@ -53854,7 +53854,7 @@
    "budget": {
     "files": 4,
     "lines": 560,
-    "context_pct": 28
+    "context_pct": 23
    },
    "checks": [
     "Ci",
@@ -54312,7 +54312,7 @@
    "budget": {
     "files": 2,
     "lines": 400,
-    "context_pct": 38
+    "context_pct": 28
    },
    "checks": [
     "Ci",
@@ -54591,7 +54591,7 @@
    "budget": {
     "files": 3,
     "lines": 400,
-    "context_pct": 26
+    "context_pct": 30
    },
    "checks": [
     "Ci",
@@ -54985,7 +54985,7 @@
    "budget": {
     "files": 10,
     "lines": 600,
-    "context_pct": 44
+    "context_pct": 56
    },
    "checks": [
     "Ci",
@@ -55245,7 +55245,7 @@
    "budget": {
     "files": 4,
     "lines": 800,
-    "context_pct": 45
+    "context_pct": 60
    },
    "checks": [
     "Ci",
@@ -55442,7 +55442,7 @@
    "budget": {
     "files": 3,
     "lines": 40,
-    "context_pct": 33
+    "context_pct": 37
    },
    "checks": [
     "Ci",
@@ -55724,7 +55724,7 @@
    "budget": {
     "files": 4,
     "lines": 500,
-    "context_pct": 35
+    "context_pct": 42
    },
    "checks": [
     "Ci",
@@ -55837,7 +55837,7 @@
    "budget": {
     "files": 2,
     "lines": 300,
-    "context_pct": 18
+    "context_pct": 13
    },
    "checks": [
     "Ci",
@@ -56081,7 +56081,7 @@
    "budget": {
     "files": 3,
     "lines": 300,
-    "context_pct": 33
+    "context_pct": 22
    },
    "checks": [
     "Ci",
@@ -56848,7 +56848,7 @@
    "budget": {
     "files": 9,
     "lines": 800,
-    "context_pct": 38
+    "context_pct": 43
    },
    "checks": [
     "Ci",
@@ -57133,7 +57133,7 @@
    "budget": {
     "files": 14,
     "lines": 200,
-    "context_pct": 41
+    "context_pct": 45
    },
    "checks": [
     "Ci",
@@ -57335,7 +57335,7 @@
    "budget": {
     "files": 5,
     "lines": 450,
-    "context_pct": 20
+    "context_pct": 25
    },
    "branch": "claude/task/T793-email-quiet-drain",
    "prompt": "kit/prompts/T793.md",
@@ -57782,7 +57782,7 @@
    "budget": {
     "files": 6,
     "lines": 550,
-    "context_pct": 41
+    "context_pct": 50
    },
    "acceptance": "With texting live the chat opens no request and shows the number with the SMS disclosures and the 18-or-older line; an unverified session switches to it when texting goes live; outside that state every existing chat test passes unchanged; Ally passes. D-6101 (for T878): the new entry point also gives the verified page turn the resolved live number (`Option<String>`, `homeowner_texting_number`, `app/businesses/src/texting_switch.rs:37` to `:44`). `docs/handoff/drafts/T866.md` is an unrun implementation draft (DRAFTS-16, D-6187, D-6104 ruling 4): this goal, acceptance and the TD rows win over it. D-6187 (866-06): budget raised to 550 lines for the composition, four render states and served tests. D-6631: start from `docs/handoff/drafts/IMPL-AT/T866.patch.txt` (ChatGPT IMPL-AT; notes `NOTES.md.txt`): `web_chat_route` 4/4, `home_request_box` 7/7 and every `web_*` integration suite green on the T718 to T876 stack, no new route; fix the `excessive_nesting` lint at `app/site/src/chat.rs:680` and the 575-line count against the 550 budget (`docs/handoff/drafts/IMPL-AT/run-results.md`). D-6639: start instead from `docs/handoff/drafts/IMPL-AW/T866.patch.txt` (ChatGPT's IMPL-AW: IMPL-AT refreshed onto main after T860; IMPL-AT no longer applies). Overseer run: `home_request_box` 7/7, `web_chat_route` 4/4, every `web_*` suite, `laftly-site` and `laftly-security` green, clippy clean (`docs/handoff/drafts/IMPL-AW/run-results.md`). The goal, acceptance and TD rows win over the draft.",
    "branch": "claude/task/T866-chat-live-handoff",
@@ -57993,7 +57993,7 @@
    "budget": {
     "files": 11,
     "lines": 300,
-    "context_pct": 48
+    "context_pct": 54
    },
    "acceptance": "`cargo test -p laftly-messaging` and the owned integration tests pass with only the HELP-to-opted-out assertions changed; a HELP from a listed number sends nothing; the confirmation within 5 minutes still goes.",
    "branch": "claude/task/T803-no-help-after-stop",
@@ -58071,7 +58071,7 @@
    "budget": {
     "files": 6,
     "lines": 600,
-    "context_pct": 28
+    "context_pct": 32
    },
    "acceptance": "`tests/integration/tests/data_request_opted_out.rs` passes against PostgreSQL; every homeowner portal, help, data download, door matrix and route wiring test passes unchanged; opening the link changes nothing; only a confirmed update address gets the link; no number or address is logged.",
    "branch": "claude/task/T804-data-request-opted-out",
@@ -58258,7 +58258,7 @@
    "budget": {
     "files": 3,
     "lines": 600,
-    "context_pct": 40
+    "context_pct": 45
    },
    "checks": [
     "Ci",
@@ -58391,7 +58391,7 @@
    "budget": {
     "files": 7,
     "lines": 300,
-    "context_pct": 40
+    "context_pct": 44
    },
    "checks": [
     "Ci",
@@ -58462,7 +58462,7 @@
    "budget": {
     "files": 13,
     "lines": 400,
-    "context_pct": 50
+    "context_pct": 58
    },
    "checks": [
     "Ci",
@@ -58723,7 +58723,7 @@
    "budget": {
     "files": 6,
     "lines": 580,
-    "context_pct": 35
+    "context_pct": 39
    },
    "checks": [
     "Ci",
@@ -58779,7 +58779,7 @@
    "budget": {
     "files": 2,
     "lines": 220,
-    "context_pct": 20
+    "context_pct": 14
    },
    "checks": [
     "Ci",
@@ -58849,7 +58849,7 @@
    "budget": {
     "files": 8,
     "lines": 580,
-    "context_pct": 27
+    "context_pct": 31
    },
    "checks": [
     "Ci",
@@ -58923,7 +58923,7 @@
    "budget": {
     "files": 5,
     "lines": 380,
-    "context_pct": 15
+    "context_pct": 19
    },
    "checks": [
     "Ci",
@@ -59095,7 +59095,7 @@
    "budget": {
     "files": 7,
     "lines": 600,
-    "context_pct": 47
+    "context_pct": 41
    },
    "checks": [
     "Ci",
@@ -59250,7 +59250,7 @@
    "budget": {
     "files": 9,
     "lines": 560,
-    "context_pct": 38
+    "context_pct": 43
    },
    "checks": [
     "Ci",
@@ -59314,7 +59314,7 @@
    "budget": {
     "files": 7,
     "lines": 300,
-    "context_pct": 38
+    "context_pct": 24
    },
    "checks": [
     "Ci",
@@ -59696,7 +59696,7 @@
    "budget": {
     "files": 5,
     "lines": 550,
-    "context_pct": 46
+    "context_pct": 55
    },
    "checks": [
     "Ci",
@@ -60010,7 +60010,7 @@
    "budget": {
     "files": 8,
     "lines": 800,
-    "context_pct": 43
+    "context_pct": 25
    },
    "checks": [
     "Ci",
@@ -60165,7 +60165,7 @@
    "budget": {
     "files": 6,
     "lines": 600,
-    "context_pct": 41
+    "context_pct": 31
    },
    "checks": [
     "Ci",
@@ -60236,7 +60236,7 @@
    "budget": {
     "files": 1,
     "lines": 450,
-    "context_pct": 17
+    "context_pct": 21
    },
    "checks": [
     "Ci",
@@ -60432,7 +60432,7 @@
    "budget": {
     "files": 1,
     "lines": 500,
-    "context_pct": 18
+    "context_pct": 23
    },
    "checks": [
     "Ci",
@@ -60497,7 +60497,7 @@
    "budget": {
     "files": 9,
     "lines": 800,
-    "context_pct": 47
+    "context_pct": 51
    },
    "checks": [
     "Ci",
@@ -60551,7 +60551,7 @@
    "budget": {
     "files": 3,
     "lines": 200,
-    "context_pct": 32
+    "context_pct": 39
    },
    "checks": [
     "Ci",
@@ -60623,7 +60623,7 @@
    "budget": {
     "files": 7,
     "lines": 500,
-    "context_pct": 43
+    "context_pct": 49
    },
    "checks": [
     "Ci",
@@ -60687,7 +60687,7 @@
    "budget": {
     "files": 4,
     "lines": 400,
-    "context_pct": 43
+    "context_pct": 32
    },
    "checks": [
     "Ci",
@@ -60825,7 +60825,7 @@
    "budget": {
     "files": 2,
     "lines": 350,
-    "context_pct": 42
+    "context_pct": 46
    },
    "checks": [
     "Ci",
@@ -60910,7 +60910,7 @@
    "budget": {
     "files": 7,
     "lines": 600,
-    "context_pct": 41
+    "context_pct": 64
    },
    "checks": [
     "Ci",
@@ -61001,7 +61001,7 @@
    "budget": {
     "files": 8,
     "lines": 800,
-    "context_pct": 43
+    "context_pct": 58
    },
    "checks": [
     "Ci",
@@ -61177,7 +61177,7 @@
    "budget": {
     "files": 10,
     "lines": 500,
-    "context_pct": 50
+    "context_pct": 45
    },
    "checks": [
     "Ci",
@@ -61289,7 +61289,7 @@
    "budget": {
     "files": 2,
     "lines": 200,
-    "context_pct": 25
+    "context_pct": 19
    },
    "checks": [
     "Ci",
@@ -61349,7 +61349,7 @@
    "budget": {
     "files": 2,
     "lines": 250,
-    "context_pct": 25
+    "context_pct": 19
    },
    "checks": [
     "Ci",
@@ -61437,7 +61437,7 @@
    "budget": {
     "files": 8,
     "lines": 600,
-    "context_pct": 43
+    "context_pct": 39
    },
    "checks": [
     "Ci",
@@ -61525,7 +61525,7 @@
    "budget": {
     "files": 10,
     "lines": 600,
-    "context_pct": 37
+    "context_pct": 48
    },
    "checks": [
     "Ci",
@@ -61607,7 +61607,7 @@
    "budget": {
     "files": 9,
     "lines": 600,
-    "context_pct": 37
+    "context_pct": 44
    },
    "checks": [
     "Ci",
@@ -61970,7 +61970,7 @@
    "budget": {
     "files": 5,
     "lines": 120,
-    "context_pct": 22
+    "context_pct": 27
    },
    "checks": [
     "Ci",
@@ -62049,7 +62049,7 @@
    "budget": {
     "files": 6,
     "lines": 550,
-    "context_pct": 35
+    "context_pct": 42
    },
    "checks": [
     "Ci",
@@ -62198,7 +62198,7 @@
    "budget": {
     "files": 7,
     "lines": 500,
-    "context_pct": 35
+    "context_pct": 44
    },
    "checks": [
     "Ci",
@@ -62276,7 +62276,7 @@
    "budget": {
     "files": 8,
     "lines": 600,
-    "context_pct": 38
+    "context_pct": 45
    },
    "checks": [
     "Ci",
@@ -62493,7 +62493,7 @@
    "budget": {
     "files": 2,
     "lines": 250,
-    "context_pct": 14
+    "context_pct": 18
    },
    "checks": [
     "Ci",
@@ -63051,7 +63051,7 @@
    "budget": {
     "files": 4,
     "lines": 300,
-    "context_pct": 26
+    "context_pct": 30
    },
    "checks": [
     "Ci",
@@ -63956,7 +63956,7 @@
    "budget": {
     "files": 4,
     "lines": 450,
-    "context_pct": 26
+    "context_pct": 35
    },
    "checks": [
     "Ci",
@@ -64080,7 +64080,7 @@
    "budget": {
     "files": 13,
     "lines": 800,
-    "context_pct": 50
+    "context_pct": 66
    },
    "acceptance": "Outside live texting a chat-run request runs on the page through web dispatch with zero homeowner texts and her first inbound text gets the consent text; `receive_chat_reply` and `Entry::Chat` are gone; only the listed transport assertions change; the existing-request intake cases follow ruling 5; Ally passes. Draft (D-6651): take this task's files from `docs/handoff/drafts/IMPL-AU3/T801.patch.txt` (`app/intake/src/api.rs`, `web_chat.rs`, `web_dispatch.rs`, `app/server/tests/web_chat_stops.rs` and the four `tests/integration/tests/` files; the e2e spec's text-count hunks only) plus the one `chat.rs` arm above. The overseer's gate, on main 0f4a299 plus the T736, T760, T892, T876 and T878 drafts and these files: `web_chat_stops` 7/7, `web_chat_route`, `web_chat_client_ip`, `home_request_box`, `name_address_answer`, `web_chat` 16/16, `web_dispatch_zip` 17/17, `consent_per_request`, `consent_records` and every `consent_*` and `web_*` integration suite green, `web_chat_photos` 68/68 unchanged; red: the three `web_chat_after_code` tests above (yours) and `web_update_choice` `opted_out_number_stays_opted_out` (`opt out: Database`, line 547; red with the full T801 draft too: find whether this task's opt-out path causes it, and report it as a `PLAN GAP:` if it is T878's). Results: `docs/handoff/drafts/IMPL-AU3/run-results.md`. D-6594: `tests/integration/tests/web_dispatch_zip.rs` passes with only these changed: the `open` helper and the counts in `a_stated_name_and_a_cued_address_in_a_911_replay_persist_nothing`, `a_failure_after_the_open_leaves_no_request_and_the_retry_replays` and `a_missing_empty_or_over_cap_said_gets_one_description_request` expect zero new outbox rows on web verify with exactly one consent record; `the_attach_path_replays_nothing`, `attach_ignores_forged_age` and `attach_ignores_forged_stop` expect one genuine `web_chat` record for the second verified session, still one after a retry; every ZIP, replay, rollback, forged-age/STOP and privacy assertion stays. D-6596: this task owns `consent_per_request.rs` solely for `a_chat_turn_writes_no_consent_record`, whose `ChatAnswer::Texted` match becomes the page reply with zero additional homeowner outbox rows; its other assertions stay for T535. The goal, acceptance and TD rows win over the draft. D-6689 (Fable; attempt 2): continue from `claude/wip/T545-a1` at 69888c4 (the cut-over, owned suites green, prehandin green); start with `git diff --stat origin/main...HEAD`, and do not re-read the IMPL-AU3, IMPL-AU4 or IMPL-AU5 drafts: their work is in that head. Only these remain: (1) in `tests/integration/tests/guarded_enqueue.rs` (owned for this alone) change only the consent-row assertion of `the_chat_exemption_keeps_the_old_chat_texts` (line 374) from 1 to 0 and its message (D-6673: `open_verified` queues no consent text); its name, doc comment and every other line stay for T535, and its later ZIP and INT-038 assertions must pass untouched, else report a `PLAN GAP:`. (2) In `app/server/tests/web_chat_after_code.rs`, TD-INT-43 and TD-AI-30 follow web dispatch as SMS does (spec change D-6689, rows above): in `td_int_43_the_chat_answer_lands_on_her_vault_contact` and `td_ai_30_a_stated_name_is_removed_from_a_later_turn` replace only `contains(\"sink leaks\")` with a positive check of what dispatch stored for that turn (its step answer row); keep `fields_set == 2`, \"not asked again\" and every name-absent assertion. (3) Keep the privacy proof live: in the owned `tests/integration/tests/web_dispatch_zip.rs` add one test through the render seam (`web_dispatch_rendered` with the test renderer, as `prepare_edit` does) that reaches the card's EDIT state and shows a later turn naming her vault name and a stated name (\"my name is Dana\") kept with both names removed. No name-absent assertion is dropped anywhere. Then the decisions entry, prehandin, Ally and the end smoke. Lines already on the wip head are not re-counted. `docs/architecture.md` leaves its reads to fit the 50% limit; it stays a shared path for the docs update (open only the section you change).",
    "branch": "claude/task/T545-web-chat-intake-cutover",
@@ -64201,7 +64201,7 @@
    "budget": {
     "files": 7,
     "lines": 800,
-    "context_pct": 35
+    "context_pct": 45
    },
    "acceptance": "With texting live the chat opens no request and shows the number with the SMS disclosures; outside it the page shows the chat-run request's replies with no text notice; the TXT-041 line shows once on the page through the real code POST; the existing-text-request line follows ruling 5; `/request/photos` stays unmounted; Ally passes. Draft (D-6651): take this task's files from `docs/handoff/drafts/IMPL-AU3/T801.patch.txt` (`app/site/src/chat.rs`, `app/site/templates/request.html`, `app/server/src/chat_codes.rs`, `app/server/tests/web_chat_after_code.rs`, the e2e spec's page hunks); on top of T545's merged files expect some hunks to need re-placing. With the full draft: `home_request_box` 7/7, `web_chat_route` 4/4, `web_chat_stops` 7/7, `web_chat_photos` 68/68, every `web_*` and `consent_*` suite, site and security green; red `web_chat_after_code` 1/5: the three TD-INT-43 setups re-ask ZIP 86403 (no eligible business; set one up through a served or API path as `web_dispatch_zip.rs` does, no raw SQL in `app/`) and `td_ai_30_a_stated_name_is_removed_from_a_later_turn` (`docs/handoff/drafts/IMPL-AU3/run-results.md`). The goal, acceptance and TD rows win over the draft. D-6689: after T545, a chat turn while no question is open goes to web dispatch (TD-INT-43, TD-AI-30 as amended there); with this task's page render (`rendered_turn`), add to `app/server/tests/web_chat_after_code.rs` the router-level check that a later turn in the card's EDIT state is kept with her vault name and a stated name removed. D-6691: ChatGPT IMPL-BA2's draft is `docs/handoff/drafts/IMPL-BA/T801.patch.txt` (on T545's attempt-1 head 69888c4; read `docs/handoff/drafts/IMPL-BA/run-results.md` first). The overseer verified it: `web_chat_after_code` 6/7 with the D-6689 EDIT test green, and every other server, site, `web_*`, `consent_*` and `guarded_*` suite and clippy green. Apply it on T545's merged version; expect some hunks to need re-placing. T801 also owns `app/intake/src/web_chat.rs` solely for the two page helpers its site code calls, `chat_web_open` and `lock_chat_page` (as in the draft; exported through the shared `api.rs`). The one red, `td_int_43_the_chat_answer_lands_on_her_vault_contact` line 418, is settled on T545's merged test toward the spec. D-6712: attempt 4 continues from `claude/wip/T801-a3` (befd556, on main 0b40620, with the D-6706 entry and attempt 2's work); attempt 3 was refused only by the review proof (D-3728 rule (b)) because the runner had dropped the a2 WIP and the worker cherry-picked its commits. Never cherry-pick, rebase or re-create earlier attempts' commits: if the session starts without the WIP (the runner log says `wip_dropped`), stop at once and report `PLAN GAP: WIP dropped` instead of redoing the work. D-6713 (attempt 5, continuing from its own branch's reviewed head 6db6f69): attempt 4 passed every check but Ally: `tests/a11y/request_first_screen.spec.ts:80` (A11Y-005; two cases, including 768 by 900) found `#chat-words` below the first screen, because the start screen's new heading (\"Tell us what needs fixing, and we'll answer right here on this page.\") wraps where \"Tell us the job. We'll answer by text.\" did not. Shorten that heading to no longer than the old one (for example \"Tell us the job. We'll answer here.\") and update T801's own assertions of it, or fix the spacing in owned files; never edit the spec. Run `npx playwright test -c tests/a11y/playwright.config.ts tests/a11y/request_first_screen.spec.ts` locally before hand-in.",
    "branch": "claude/task/T801-chat-code-not-optin",
@@ -64311,7 +64311,7 @@
    "budget": {
     "files": 4,
     "lines": 300,
-    "context_pct": 38
+    "context_pct": 44
    },
    "acceptance": "`web_chat_photos` passes with only that test changed; `tests/security/tests/auth_matrix.rs`, `route_wiring` and the site and server suites pass; Ally passes. D-6693 (GROK-PF2): once its row is `yes`, `door_matrix.rs` probes `/request/photos` with non-multipart wrong-token forms (`:1441`) and expects 403 with the event route `/request/photos` (`:648`), while the guard answers 400 on a failed multipart parse and `refuse` records `/request`. T539 also owns `app/server/tests/door_matrix.rs` solely to send that route's CSRF probes as multipart with a wrong `csrf` field; `refuse` in the owned `chat_codes.rs` takes the posted route. Every other matrix row stays. D-6714: a verified draft is at `docs/handoff/drafts/IMPL-AY3/T539.patch.txt` (against main 7632d36 merged into T801's head 6db6f69; results in `run-results.md` there: `web_chat_photos` 68/68, `door_matrix` 15/15, `route_wiring`, `auth_matrix`, site and server suites and clippy green). It mounts the route in the owned `chat_routes` and `guard` (no `lib.rs` change) and makes `chat_keys` build the chat's photo store from `VAULT_KEY` and `LAFTLY_STORAGE_BASE_URL` (without it the mounted upload fails closed in every deployment). Apply it on T801's merged code, resolve any drift, add a test that `chat_keys` yields a store exactly when both keys are set, update `app/site/NOTES.md`'s unmounted-route line, and run the suites the draft's results name plus e2e and Ally.",
    "branch": "claude/task/T539-mount-request-photos",
@@ -64440,7 +64440,7 @@
    "budget": {
     "files": 12,
     "lines": 650,
-    "context_pct": 40
+    "context_pct": 47
    },
    "checks": [
     "Ci",
@@ -64530,7 +64530,7 @@
    "budget": {
     "files": 10,
     "lines": 500,
-    "context_pct": 50
+    "context_pct": 61
    },
    "checks": [
     "Ci",
@@ -64770,7 +64770,7 @@
    "budget": {
     "files": 3,
     "lines": 500,
-    "context_pct": 47
+    "context_pct": 53
    },
    "checks": [
     "Ci",
@@ -65200,7 +65200,7 @@
    "budget": {
     "files": 2,
     "lines": 600,
-    "context_pct": 20
+    "context_pct": 16
    },
    "checks": [
     "Ci",
@@ -65267,7 +65267,7 @@
    "budget": {
     "files": 2,
     "lines": 600,
-    "context_pct": 20
+    "context_pct": 16
    },
    "checks": [
     "Ci",
@@ -65597,7 +65597,7 @@
    "budget": {
     "files": 3,
     "lines": 500,
-    "context_pct": 15
+    "context_pct": 19
    },
    "checks": [
     "Ci",
@@ -65674,7 +65674,7 @@
    "budget": {
     "files": 8,
     "lines": 500,
-    "context_pct": 31
+    "context_pct": 36
    },
    "checks": [
     "Ci",
@@ -65848,7 +65848,7 @@
    "budget": {
     "files": 1,
     "lines": 60,
-    "context_pct": 27
+    "context_pct": 8
    },
    "checks": [
     "Ci",
@@ -66556,7 +66556,7 @@
    "budget": {
     "files": 4,
     "lines": 800,
-    "context_pct": 17
+    "context_pct": 25
    },
    "checks": [
     "Ci",
@@ -67131,7 +67131,7 @@
    "budget": {
     "files": 7,
     "lines": 600,
-    "context_pct": 29
+    "context_pct": 33
    },
    "checks": [
     "Ci",
@@ -67326,7 +67326,7 @@
    "budget": {
     "files": 9,
     "lines": 600,
-    "context_pct": 44
+    "context_pct": 27
    },
    "checks": [
     "Ci",
@@ -67445,7 +67445,7 @@
    "budget": {
     "files": 8,
     "lines": 500,
-    "context_pct": 32
+    "context_pct": 36
    },
    "checks": [
     "Ci",
@@ -68574,7 +68574,7 @@
    "budget": {
     "files": 3,
     "lines": 400,
-    "context_pct": 25
+    "context_pct": 29
    },
    "checks": [
     "Ci",
@@ -68647,7 +68647,7 @@
    "budget": {
     "files": 4,
     "lines": 600,
-    "context_pct": 14
+    "context_pct": 18
    },
    "checks": [
     "Ci",
@@ -68723,7 +68723,7 @@
    "budget": {
     "files": 5,
     "lines": 660,
-    "context_pct": 31,
+    "context_pct": 39,
     "attempt_turns": 150,
     "attempt_tokens": 16000000
    },
@@ -68800,7 +68800,7 @@
    "budget": {
     "files": 1,
     "lines": 600,
-    "context_pct": 7
+    "context_pct": 11
    },
    "checks": [
     "Ci",
@@ -69212,7 +69212,7 @@
    "budget": {
     "files": 10,
     "lines": 700,
-    "context_pct": 50
+    "context_pct": 39
    },
    "checks": [
     "Ci",
@@ -69325,7 +69325,7 @@
    "budget": {
     "files": 3,
     "lines": 260,
-    "context_pct": 23
+    "context_pct": 28
    },
    "checks": [
     "Ci",
@@ -69388,7 +69388,7 @@
    "budget": {
     "files": 4,
     "lines": 320,
-    "context_pct": 12
+    "context_pct": 16
    },
    "checks": [
     "Ci",
@@ -69809,7 +69809,7 @@
    "budget": {
     "files": 6,
     "lines": 300,
-    "context_pct": 20
+    "context_pct": 24
    },
    "checks": [
     "Ci",
@@ -70353,7 +70353,7 @@
    "budget": {
     "files": 4,
     "lines": 250,
-    "context_pct": 10
+    "context_pct": 15
    },
    "checks": [
     "Ci",
@@ -70895,7 +70895,7 @@
    "budget": {
     "files": 4,
     "lines": 600,
-    "context_pct": 36,
+    "context_pct": 44,
     "attempt_tokens": 26000000,
     "attempt_turns": 160
    },
@@ -71245,7 +71245,7 @@
    "budget": {
     "files": 3,
     "lines": 600,
-    "context_pct": 25,
+    "context_pct": 19,
     "attempt_tokens": 26000000,
     "attempt_turns": 160
    },
@@ -71345,7 +71345,7 @@
    "budget": {
     "files": 5,
     "lines": 700,
-    "context_pct": 7
+    "context_pct": 12
    },
    "checks": [
     "Ci",
@@ -71544,7 +71544,7 @@
    "budget": {
     "files": 6,
     "lines": 600,
-    "context_pct": 19
+    "context_pct": 24
    },
    "checks": [
     "Ci",
@@ -71816,7 +71816,7 @@
    "budget": {
     "files": 6,
     "lines": 600,
-    "context_pct": 24
+    "context_pct": 33
    },
    "branch": "claude/task/T1019-hermes-intake-checks",
    "prompt": "kit/prompts/T1019.md",

@@ -105,6 +105,7 @@ async fn td_ops_08_only_the_ops_029_kinds_push(pool: PgPool) {
         (EMAIL_LIMIT_ALERT, "normal"),
         ("privacy.vault_read_spike", "high"),
         ("privacy.vault_read_unregistered", "high"),
+        ("portals.owner_factor_added_by_recovery", "high"),
     ] {
         pushes.push(plant(&pool, kind, severity, now).await);
     }
@@ -1063,4 +1064,27 @@ async fn a_failed_webhook_check_does_not_skip_the_email_use_check(pool: PgPool) 
             .await
             .expect("tasks");
     assert_eq!(waiting, 2, "the failed run and the next one");
+}
+
+/// OPS-029, D-7680: the paper-code alert's email says what happened, how long he has and what to
+/// press, and names no code.
+#[test]
+fn the_recovery_alert_says_what_to_do() {
+    let alert = PushAlert {
+        id: Uuid::from_u128(0x7680),
+        kind: "portals.owner_factor_added_by_recovery".to_owned(),
+        severity: "high".to_owned(),
+        subject_id: None,
+    };
+    let (_, lines) = alert_lines(&alert, None);
+    let text = lines.join("\n");
+    assert!(
+        text.contains("added to your account with recovery codes"),
+        "{text}"
+    );
+    assert!(text.contains("24 hours after"), "{text}");
+    assert!(
+        text.contains("open Sign-in methods in the owner portal and remove it"),
+        "{text}"
+    );
 }

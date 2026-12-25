@@ -44,7 +44,7 @@ pub const OWNER_FACTOR_ADDED: &str = "portals.owner_factor_added";
 pub const OWNER_FACTOR_REMOVED: &str = "portals.owner_factor_removed";
 /// The High alert of a method added after a recovery-code sign-in; its audit action has the same
 /// name (D-7680).
-pub const OWNER_FACTOR_RECOVERED: &str = "portals.owner_factor_added_by_recovery";
+pub const OWNER_FACTOR_RECOVERED: &str = laftly_ops::api::OWNER_RECOVERY_ALERT;
 const FACTOR_SUBJECT: &str = "portals.owner_factor";
 
 /// Which way the owner's sign-in methods changed.
