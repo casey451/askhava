@@ -131,6 +131,7 @@ pub use crate::confirm_pay::{
 pub use crate::confirm_waiver::{
     ConfirmFee, ConfirmWaiverError, ConfirmedPick, decide_at_confirm, join_dates, release_no_fee,
 };
+pub use crate::contact_records::{contact_code_pending, contact_used_a_code};
 pub use crate::data_download::{
     ANSWER_WITHIN, Acted, DATA_CODE_ROUTE, DATA_REQUEST_ROUTE, DOWNLOAD_ROUTE, DataRequest,
     DataRequestKind, DeleteError, DownloadOwner, HeldItem, RequestError, Section, confirm_request,

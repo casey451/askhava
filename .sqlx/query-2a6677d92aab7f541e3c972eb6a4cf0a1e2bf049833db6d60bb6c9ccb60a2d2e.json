@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT (EXISTS (SELECT 1 FROM messaging.optout_event e WHERE e.digest = ANY ($2))\n             OR EXISTS (SELECT 1 FROM messaging.suppression s WHERE s.digest = ANY ($2))\n             OR EXISTS (SELECT 1 FROM messaging.suppression_recovery r WHERE r.digest = ANY ($2))\n             OR EXISTS (SELECT 1 FROM messaging.inbox_contact i WHERE i.contact_id = $1)\n             OR EXISTS (SELECT 1 FROM messaging.update_channel u WHERE u.recipient_id = $1)\n             OR EXISTS (SELECT 1 FROM messaging.outbox o\n               WHERE o.recipient_id = $1 OR $1 = ANY (o.subject_ids))\n             OR EXISTS (SELECT 1 FROM messaging.portal_notice n\n               WHERE n.recipient_id = $1 OR $1 = ANY (n.subject_ids))\n             OR EXISTS (SELECT 1 FROM messaging.email_outbox m\n               WHERE m.recipient_id = $1 OR $1 = ANY (m.subject_ids))) AS \"kept!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kept!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "ByteaArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "2a6677d92aab7f541e3c972eb6a4cf0a1e2bf049833db6d60bb6c9ccb60a2d2e"
+}

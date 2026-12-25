@@ -81,6 +81,7 @@ pub mod short_lived_purge;
 mod startup_parts;
 pub mod static_files;
 pub mod text_consent;
+pub mod typed_contact_purge;
 pub mod vendor_alerts;
 pub mod voice_status;
 pub mod watch_checks;

@@ -28,7 +28,8 @@ use laftly_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
 use laftly_messaging::api::{RevokeChannel, suppress, texts_on};
 use laftly_picks::api::rules::parse_code;
 use laftly_privacy::api::{
-    Field, HomeownerSessionProof, UsPhone, Vault, VaultError, find_by_phone, read_own_contact,
+    Field, HomeownerSessionProof, UsPhone, Vault, VaultError, find_by_phone, keep_typed_contact,
+    read_own_contact,
 };
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
@@ -223,6 +224,10 @@ async fn start(
     let jar = start_session(&mut tx, jar, login, HOMEOWNER_SESSION_LIFE, now)
         .await
         .map_err(|_| HomeownerError::Database)?;
+    // PRIV-032: a number typed in the web chat is proven here, whatever became of that chat.
+    keep_typed_contact(&mut tx, contact)
+        .await
+        .map_err(|_| HomeownerError::Database)?;
     tx.commit().await.map_err(db)?;
     Ok(jar)
 }
@@ -401,7 +406,7 @@ mod tests {
     use jiff::Timestamp;
     use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
     use laftly_messaging::api::optout_records;
-    use laftly_privacy::api::{NewContact, UsPhone, Vault, store_contact};
+    use laftly_privacy::api::{NewContact, UsPhone, Vault, store_contact, store_typed_contact};
     use secrecy::SecretString;
     use sqlx::PgPool;
 
@@ -572,6 +577,30 @@ mod tests {
         );
         let texts = texts.fetch_one(&mut *db).await.expect("texts");
         assert_eq!(texts, "0", "confirmed on screen, never by text");
+    }
+
+    /// PRIV-032: a number typed in the web chat and never proven there is proven by a sign-in: a wrong
+    /// code leaves its contact marked as only typed, the right one ends the mark for good.
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+    async fn a_sign_in_proves_a_typed_number(pool: PgPool) {
+        let (mut db, vault) = (pool.acquire().await.expect("db"), vault());
+        let her = UsPhone::parse(PHONE).expect("fake US number");
+        let stored = store_typed_contact(&mut db, &vault, &her).await;
+        stored.expect("contact");
+        let now = Timestamp::from_second(1_800_000_000).expect("time");
+        let key = SecretString::from("fake-key-for-tests".to_owned());
+        let send = send_sign_in_code(&pool, (&vault, &FakeVerify, &key), &her, now).await;
+        assert_eq!(send, Ok(()));
+        for (code, signs_in, marks) in [("654321", false, "1"), ("123456", true, "0")] {
+            let parts = (&vault, &FakeVerify);
+            let done = finish_sign_in(&pool, parts, (CookieJar::new(), &her, code), now).await;
+            assert_eq!(done.is_ok(), signs_in);
+            let left = sqlx::query_scalar!(
+                r#"SELECT coalesce((xpath('/row/v/text()', query_to_xml($1::text, false, true, '')))[1]::text, '') AS "v!""#,
+                "SELECT count(*) AS v FROM privacy.typed_contact"
+            );
+            assert_eq!(left.fetch_one(&mut *db).await.expect("marks"), marks);
+        }
     }
 
     /// SEC-008, SEC-055: only the right code, after a sign-in send, signs her in, to her own

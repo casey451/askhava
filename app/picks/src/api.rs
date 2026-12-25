@@ -121,6 +121,7 @@ pub use crate::connect::{
     end_pending, payment_returned, run_payment_returned,
 };
 pub use crate::contact_choice::{ContactChoice, contact_choice, record_contact_choice};
+pub use crate::contact_records::contact_has_pick;
 pub use crate::digest_counts::{NoShow, no_shows};
 pub use crate::dispute_steps::run_dispute_opened;
 pub use crate::email_code::{

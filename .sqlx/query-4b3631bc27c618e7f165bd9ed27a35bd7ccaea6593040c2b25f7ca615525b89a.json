@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE privacy.typed_contact SET last_found_at = now() WHERE contact_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4b3631bc27c618e7f165bd9ed27a35bd7ccaea6593040c2b25f7ca615525b89a"
+}

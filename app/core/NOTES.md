@@ -161,3 +161,4 @@
 - [SEC-032 SEC-016 OPS-039] (fix) D-7651 (L-2651, L-2652, L-2654): `check_base_url` refuses white space and control characters, the license URL is trimmed first, the public base URL holds no user info, and a `SCORECARD_PERCENTS` line is at most 100. See `src/tests/settings.rs` and `url_host.rs`.
 - [BIZ-022 CARD-008 PICK-007] (owns) `src/spoken_numbers.rs` (D-7653): `spoken_digits(words, i)`, the digits a number word spells, English and Spanish ("treinta y cinco" is one number, "once" only beside another), and `number_tokens`, a folded text cut at marks and between letters and digits. `ai` and `businesses` read phone numbers through both.
 - [JOB-006] (owns) D-7666: `task_queries::enqueue_all(db, tasks)` is `enqueue` for many tasks in one statement, all or none, passing over a dedupe key that exists; hand it a bounded number.
+- [PRIV-032] (rules) L-1932, D-7676: `task_queries::task_names` says whether an unfinished task names a record ID anywhere in its payload.

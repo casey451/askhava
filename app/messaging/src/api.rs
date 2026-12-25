@@ -58,6 +58,7 @@ pub use crate::consent_purge::{
     DeletedLog, delete_message_log, due_numbers, purge_optout_events, quiet_optout_digests,
     try_lock_message_log, without_messages,
 };
+pub use crate::contact_records::contact_has_messages;
 pub use crate::coverage_email::{
     COVERAGE_EMAIL_TEMPLATE, CoverageFacts, OWNER_INBOX, coverage_lines, queue_coverage_email,
     town_words, trade_subject,

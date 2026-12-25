@@ -8,6 +8,7 @@ mod alerts;
 pub mod api;
 mod audit_attempts;
 mod audit_subjects;
+mod contact_records;
 mod digest_rows;
 mod help_keyword_of;
 mod help_request_keys;

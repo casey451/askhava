@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT (EXISTS (SELECT 1 FROM portals.session s WHERE s.actor_id = $1)\n             OR EXISTS (SELECT 1 FROM portals.code_challenge c WHERE c.used_at IS NOT NULL\n               AND (c.subject_id = $1 OR c.actor_id = $1))) AS \"kept!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kept!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "bf07b2cdf9dda6ce7e6c3769c8721b2a0497120a40c7de4b8466260fc04c294b"
+}
