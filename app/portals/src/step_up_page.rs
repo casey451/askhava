@@ -1,30 +1,11 @@
-//! The business step-up code page and
-//! its code (SEC-038, SEC-004, SEC-020).
+//! The page that asks a business member for a fresh code before a sensitive change.
 //!
-//! A guarded change (`business_portal::require_step_up`) passes only within 5 minutes of
-//! `businesses::api::record_step_up`; this page is where a member earns it. [`send_step_up_code`]
-//! sends one Verify code to the member's own phone or email (the composition's [`CodeAddress`]);
-//! [`check_step_up_code`] checks it. `server::business_step_up` serves both behind the business
-//! session, CSRF and the SEC-014 limits; [`business_step_up_page`] renders
-//! `templates/business_step_up.html`.
-//!
-//! The step-up record is a `portals.login_link` row whose stored hash is the plain SHA256 of
-//! `step_up:<member>:<session>:<floor(unix seconds / 300)>` (no random part), so reuse is decided
-//! on the server per member, portal session and 5-minute bucket, never from the request:
-//! a session has at most one record per bucket, it lives [`CODE_LIFE`] and its `created_at` is
-//! backdated by `LINK_LIFE`, as action links are, so it never counts toward the sign-in link
-//! limits. A send shows Fresh only when `has_fresh_step_up` holds for this session; a record minted
-//! before the member's later pass in any session is stale (it took Verify's pending code;
-//! a pass is ordered after every record it sees); a send reuses a live unused fresh record of this
-//! bucket or the two before it (its tries continue); a live record used up by [`CODE_TRIES`] wrong
-//! tries (no `right` try row) refuses until it expires (Verify still holds that code); a
-//! session that already has this bucket's record but nothing usable (stale, or displaced after its
-//! own pass) gets the Wait screen until the next bucket; otherwise it mints this bucket's record
-//! with `ON CONFLICT DO NOTHING` and reads again, so of two racing sends the loser reuses the
-//! winner's record and its one send (`portals.code_send`).
-//! A check reaches Verify only for a live unused fresh record whose code was sent, reserves one of
-//! [`CODE_TRIES`] tries first, uses the record up at the fifth unsuccessful one, and uses it for a right
-//! code in the same transaction as `record_session_step_up`, so a code confirms one step-up once.
+//! A passed code counts for 5 minutes and only in the session that asked.
+//! Never break: whether a code can be reused is decided on the server, by one record per member,
+//! session and 5-minute slot, never by the request. Of two presses at once one sends and the other
+//! shares its code. The fifth wrong try ends the record until the next slot. A right code is used
+//! up in the transaction that records it.
+//! Requirements: SEC-004, SEC-014, SEC-020, SEC-038.
 
 use askama::Template;
 use jiff::{SignedDuration, Timestamp};
@@ -400,9 +381,9 @@ async fn send_once(
     })
 }
 
-/// SEC-020, SEC-038, D-3744 (b) to (d), D-6246: checks `code` for `who`'s session's live unused
-/// fresh record whose code was sent (else no Verify call; a stale or displaced bucket waits),
-/// after reserving one of [`CODE_TRIES`] tries. A wrong or abandoned fifth try uses the record up.
+/// Checks `code` against the live record of `who`'s session, after taking one of [`CODE_TRIES`]
+/// tries. With no record whose code was sent, Verify is not asked. A wrong or unfinished fifth try
+/// uses the record up (SEC-020, SEC-038).
 /// An inconclusive check shows Unavailable while tries remain.
 /// A right code uses the record in the same transaction as `record_session_step_up`,
 /// bound to `who`'s session. The caller has passed the SEC-014 try limit.

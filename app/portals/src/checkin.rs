@@ -1,15 +1,10 @@
-//! The homeowner's check-in answer page at `/c/{token}/{answer}` (TXT-034, SEC-026, JOB-015,
-//! JOB-028).
+//! The page a homeowner lands on from a button in the emailed check-in.
 //!
-//! Each button of the emailed check-in (`messaging::api::render_check_in`) opens this page with the
-//! job's quote-page link token and an answer code (`messaging::api::parse_check_in_code`, for
-//! example `3-done`). `GET` only shows the answer and its Send button: it changes nothing, so a
-//! mail scanner opening every button, twice, records nothing. Only the page's `POST`, carrying the
-//! pre-session CSRF token (`ButtonForm`, SEC-042), records the answer through
-//! `jobs::api::answer_check_in`, once: a job no longer Connected records nothing and shows the
-//! closed line. A malformed, unknown, re-issued or revoked token, a token 30 days past the close
-//! (PICK-011) or an unknown code is a bare 404 (SEC-037). The page reads no name, phone or
-//! address; it is `noindex`, `no-store` and behind the cross-site refusal (SEC-034, SEC-042).
+//! Each button carries the job's page token and an answer. Opening the page only shows the answer
+//! with a Send button, so a mail scanner that opens every link records nothing.
+//! Never break: only the page's `POST` records the answer, once, and only while the job is
+//! Connected. A wrong, replaced or old token is a bare 404. No name, phone or address is read.
+//! Requirements: TXT-034, SEC-026, SEC-034, SEC-037, SEC-042, JOB-015, JOB-028, PICK-011.
 
 use std::sync::Arc;
 

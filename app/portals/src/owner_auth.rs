@@ -1,18 +1,12 @@
-//! The owner's owner sign-in (SEC-005 to
-//! SEC-007, SEC-019, SEC-043, SEC-044).
+//! How the owner signs in: a password plus a passkey, an authenticator code or a paper code.
 //!
-//! The owner signs in with an argon2id password plus a second factor: a passkey (WebAuthn,
-//! checked by webauthn-rs; the browser half is `static/passkey.ts`), a TOTP authenticator code, or,
-//! once at least two factors are registered, one offline recovery code (SEC-007). There is no
-//! email path of any kind. A sign-in starts a 12-hour owner session and its `owner_session` row;
-//! [`owner_principal`] ends it after 30 minutes without a request (SEC-043). The listed sensitive
-//! actions ([`OwnerAction`]) need a second factor within the last 5 minutes
-//! ([`require_owner_step_up`]); pause, refund and release ([`OwnerPower`]) need an owner principal
-//! ([`owner_power`]), so no business or homeowner session ever holds them (SEC-006). The first
-//! owner exists only through [`bootstrap_owner`], which the `server bootstrap-owner` command runs
-//! as the migration role; the app role cannot insert an owner, so no route can (SEC-044).
-//! The queries live in `models.rs`. No route is served yet. Homeowner sign-in (SEC-008)
-//! is not here: it is phone plus texted code, never this password.
+//! There is no email path. A session lasts 12 hours and ends after 30 minutes without a request.
+//! `server::owner_signin` serves the pages.
+//! Never break: the first owner is made only by the `server bootstrap-owner` command, because the
+//! app's database role can't insert one. Sensitive actions need a second factor from the last 5
+//! minutes ([`require_owner_step_up`]). Pausing, refunding and releasing need an owner
+//! ([`owner_power`]), so no other session can ever do them.
+//! Requirements: SEC-005, SEC-006, SEC-007, SEC-008, SEC-019, SEC-043, SEC-044.
 
 use std::sync::Arc;
 

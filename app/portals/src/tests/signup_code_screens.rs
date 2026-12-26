@@ -1,6 +1,8 @@
-//! T450 (BIZ-002, BIZ-036, BIZ-040, BIZ-042, CON-019, TXT-035, A11Y-030; D-3602): the sign-up code
-//! screens, the notice-channel choice with its text phone field, and the sealed consent channels.
-//! TD-BIZ-13 and TD-CON-08 cases that fall to this task. Fake data only.
+//! Checks the sign-up code screens and the choice of how to get notices.
+//!
+//! It covers the text phone field and the sealed list of channels the consent wording named. Fake
+//! data only.
+//! Requirements: BIZ-002, BIZ-036, BIZ-040, BIZ-042, CON-019, TXT-035, A11Y-030.
 
 use laftly_businesses::api::{CONSENT_VERSION, ConsentChannel, MaskedContact, consent_wording};
 use laftly_core::api::IdSecret;

@@ -1,18 +1,11 @@
-//! The site's router and the banner read every site page makes (WEB-001, WEB-007).
+//! Serves the site's static files, and reads the outage banner every page shows.
 //!
-//! [`site_routes`] mounts the compiled-in files of [`crate::assets`] at `/static/site/<name>` with
-//! one `nest_service` and no route call of its own (D-3106: the security route scan reads
-//! every route call as a page route); an unlisted name answers 404 and a method other than `GET` or `HEAD` 405 with
-//! `Allow`. Each later site task merges its own page router in `server::build_router`. Every site
-//! page extends `templates/site_layout.html` and sets its `banner_shown` field from
-//! [`banner_shown`] before it renders (WEB-007), or from [`banner_shown_on`] on
-//! a connection the page already holds.
-//!
-//! Caching and compression (WEB-030): the file service is wrapped, inside
-//! out, in a `CompressionLayer` that gzips or Brotli-compresses only `text/css` and
-//! `image/svg+xml` (static files only: no page passes through it, so no CSRF token is ever
-//! compressed, the BREACH rule), then in [`revalidate`], which sees the coding that layer chose
-//! and gives the strong `ETag` its per-coding suffix and answers a matching `If-None-Match` 304.
+//! Files answer at `/static/site/<name>`; any other name there is a 404.
+//! Never break: they are mounted with one `nest_service`, because the security tests read each
+//! route call in the source as a page that must pass their checks. Only static text files are
+//! compressed, never a page: a compressed page that holds a form token can leak it. A file that has
+//! not changed answers 304.
+//! Requirements: WEB-001, WEB-007, WEB-030.
 
 use axum::Router;
 use axum::extract::Request;
@@ -27,8 +20,8 @@ use tower_http::compression::CompressionLayer;
 use crate::assets;
 
 /// WEB-001: the site's router: the static files at `/static/site/<name>`, compressed when
-/// they are text and revalidated by `ETag` (WEB-030). Site pages added by later tasks
-/// merge their own routers beside it in `server::build_router`.
+/// they are text and revalidated by `ETag` (WEB-030). Each group of pages
+/// has its own router, merged beside this one in `server::build_router`.
 pub fn site_routes() -> Router {
     let files = get(asset)
         .layer(CompressionLayer::new().compress_when(compressible))
@@ -197,7 +190,7 @@ mod tests {
     /// WEB-007's sentence, word for word (`docs/spec/website.md:11`).
     const BANNER: &str = "Texting is temporarily unavailable. You can still use the chat on this site and your quote page.";
 
-    /// A site page as T102 and later tasks build them: it extends the site layout.
+    /// A site page like any other: it extends the site layout.
     #[derive(Template)]
     #[template(
         source = "{% extends \"site_layout.html\" %}{% block title %}Sample page{% endblock %}{% block main %}<h1>Sample page</h1><p lang=\"es\">Hola</p>{% endblock %}",

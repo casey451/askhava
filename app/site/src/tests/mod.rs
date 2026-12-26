@@ -1,4 +1,4 @@
-//! In-crate tests for `laftly-site` that render pages through their page functions.
+//! Tests that render the site's pages through their own page functions.
 
 mod ai_line;
 mod asset_cache;

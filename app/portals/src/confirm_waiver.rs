@@ -1,22 +1,9 @@
-//! The Confirm route's $0 decision and its one release (FEE-010, FEE-012, FEE-013, FEE-045,
-//! PICK-022).
+//! Decides whether a Confirm is free, and releases a free one.
 //!
-//! [`join_dates`] builds `payments::api::JoinDates` from the readers: `joined` is the sign-up's
-//! submit time (`businesses::api::join_facts`), `trades_opened` the latest switch-on time
-//! of each sign-up trade, on or off now (`catalog::api::trades_opened`), `launch` the
-//! launch-date setting the caller passes. A business with no sign-up row joins at
-//! `Timestamp::MAX`, and no launch setting is a launch at `Timestamp::MAX`, so neither ever gives
-//! a free first win: test and live never wrongly waive.
-//!
-//! [`decide_at_confirm`] runs `payments::api::waive_at_confirm` on those dates on the caller's
-//! Confirm transaction, before any charge, and answers [`ConfirmFee::NoFee`] for a free first win,
-//! a repeat customer or a fee-free job type, else [`ConfirmFee::Charge`]. After that transaction
-//! commits, [`release_no_fee`] takes `payments::api::no_fee_release` for the pick's own business
-//! and job and hands the `Releasable` to the `ReleaseSink` (in production `server`'s
-//! `PickReleaser`, which settles and releases once). A press repeated after a crash between the
-//! two finds the waiver already in the ledger (`Appended::Already`), writes nothing new and hands
-//! the release again; the sink's release row keeps it to one release. The route adds no reader or
-//! SQL of its own.
+//! A Confirm is free for a business's first win, a repeat customer or a job type with no fee.
+//! Never break: a business with no sign-up row, or a server with no launch date set, never gets a
+//! free first win. Both dates then count as the far future ([`join_dates`]).
+//! Requirements: FEE-010, FEE-012, FEE-013, FEE-045, PICK-022.
 
 use jiff::Timestamp;
 use laftly_businesses::api::join_facts;
@@ -28,6 +15,15 @@ use laftly_payments::api::{
 use secrecy::SecretString;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
+
+// --- How a $0 Confirm works ---------------------------------------------------------------------
+// [`decide_at_confirm`] runs in the press's transaction, before any charge.
+// [`release_no_fee`] runs after that transaction commits and hands the pick to the
+// release sink, which settles and releases it once.
+//
+// If the server dies between the two, the next press finds the $0 already in the
+// ledger, writes nothing new and hands the release over again. The sink's own row
+// keeps it to one release.
 
 /// The pick being confirmed: what [`decide_at_confirm`] and [`release_no_fee`] need.
 #[derive(Clone, Copy, Debug)]
@@ -43,6 +39,10 @@ pub struct ConfirmedPick<'a> {
     /// The customer's other jobs still on record (FEE-013).
     pub same_customer_jobs: &'a [Uuid],
 }
+
+// --- The two answers ----------------------------------------------------------------------------
+// A fee is due, or none is. The route charges on the first and releases on the
+// second.
 
 /// What Confirm does next.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -68,9 +68,9 @@ pub enum ConfirmWaiverError {
     Release(#[from] ReleaseError),
 }
 
-/// FEE-010: the dates `business` is judged by, with `launch` the
-/// launch-date setting (`None`: no launch window). No sign-up row joins at `Timestamp::MAX`, so
-/// no free first win. Read-only.
+/// The dates that decide a free first win: when `business` signed up, when each of its trades
+/// opened, and `launch`, the launch-date setting (`None`: no launch window). With no sign-up row
+/// the join date is `Timestamp::MAX`. Read-only (FEE-010).
 ///
 /// # Errors
 /// [`ConfirmWaiverError::JoinDates`] when a read fails.

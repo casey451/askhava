@@ -1,8 +1,9 @@
-//! What `portals` holds of a vault contact, asked before a typed number's contact is deleted.
-//! Requirements: PRIV-032, SEC-008, SEC-055.
+//! What `portals` still holds for a homeowner's contact, asked before that contact is deleted.
 //!
-//! A sign-in with a checked code also ends the contact's mark as a typed number at once
-//! ([`crate::homeowner_portal::finish_sign_in`]), since the rows read here are deleted in time.
+//! A number that was only typed is deleted after a while. A sign-in with a right code ends that at
+//! once ([`crate::homeowner_portal::finish_sign_in`]), because the rows read here are themselves
+//! deleted in time.
+//! Requirements: PRIV-032, SEC-008, SEC-055.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;

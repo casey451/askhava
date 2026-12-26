@@ -1,5 +1,8 @@
-//! WEB-030, D-4252, D-5318 (T616): the site files' cache rules, the font hash pins, the strong
-//! per-coding `ETag` with its 304, and gzip or Brotli for the stylesheet and the mark only.
+//! Checks how the site's files are cached and compressed.
+//!
+//! A font's bytes are pinned to its name by hash. A file's `ETag` differs per encoding and answers
+//! 304 when unchanged. Only the stylesheet and the mark are compressed.
+//! Requirements: WEB-030.
 
 use std::time::Duration;
 

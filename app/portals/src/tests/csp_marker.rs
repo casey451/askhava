@@ -1,8 +1,8 @@
-//! T493: the Confirm page's CSP marker (SEC-012, SEC-013, FEE-014, D-1480 (c), D-3813). The
-//! [`security_headers`] layer gives a response carrying [`StripeConfirmCsp`] the own-origin
-//! policy plus only Stripe.js's host in `script-src` and `frame-src` and Stripe's API host in
-//! `connect-src`; every other response, an error page and a handler that writes its own CSP
-//! header included, gets the strict policy. The served Confirm route's own cases are T261's.
+//! Checks that only the Confirm page may load Stripe's script.
+//!
+//! A response carrying [`StripeConfirmCsp`] gets the usual policy plus Stripe's hosts. Every other
+//! response gets the strict policy, error pages and a handler that writes its own header included.
+//! Requirements: SEC-012, SEC-013, FEE-014.
 
 use axum::Router;
 use axum::body::Body;

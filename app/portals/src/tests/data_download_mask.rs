@@ -1,7 +1,8 @@
-//! TD-PRIV-23 (PRIV-031; T315, T448, D-2205, D-3265, D-3592): the "Download my data" masking
-//! catches a bare domain and a phone number split across lines or any named separator, and keeps
-//! decimals, money and abbreviations.
-//! The existing download cases are `data_download::tests` (TD-PRIV-15), unchanged. Fake data only.
+//! Checks what "Download my data" masks and what it leaves alone.
+//!
+//! It masks a bare domain and a phone number split across lines or by any separator, and keeps
+//! decimals, money and abbreviations. Fake data only.
+//! Requirements: PRIV-031.
 
 use sqlx::types::Uuid;
 
@@ -148,7 +149,7 @@ fn money_and_durations_are_never_joined() {
     }
 }
 
-/// PRIV-031 (D-7425; Hermes L-0265, L-0266, L-0268): an email with a fullwidth or small at sign,
+/// PRIV-031 (three reported misses): an email with a fullwidth or small at sign,
 /// a domain with an ideographic full stop, a phone in Arabic-Indic or Bengali digits, an
 /// internationalized domain and a punycode one are masked; her other words stay as written.
 #[test]
@@ -180,7 +181,7 @@ fn every_disguise_of_a_contact_is_masked() {
     }
 }
 
-/// PRIV-031, D-3592, L-0262: no free-text exception for currency-like numbers.
+/// PRIV-031: no free-text exception for currency-like numbers.
 #[test]
 fn structured_range_survives_without_releasing_contact_digits() {
     let contact = Uuid::from_u128(7);
@@ -205,7 +206,7 @@ fn structured_range_survives_without_releasing_contact_digits() {
     assert_eq!(mask_contact_details("$1500-2000"), "$[removed]");
 }
 
-/// PRIV-031, L-3215: sentences a full-width stop joins with no space (Chinese, Japanese) are her
+/// PRIV-031: sentences a full-width stop joins with no space (Chinese, Japanese) are her
 /// own words, kept as written; a domain among them, or one ending in a Chinese top label, is
 /// still masked.
 #[test]
@@ -230,7 +231,7 @@ fn l3215_sentences_joined_by_an_ideographic_stop_are_kept() {
     }
 }
 
-/// L-3216 (PRIV-031, D-7425): a fake number in circled or superscript digits is masked, a circled
+/// PRIV-031: a fake number in circled or superscript digits is masked, a circled
 /// ten counting as its two digits; a unit, a footnote mark and a fraction stay.
 #[test]
 fn l3216_circled_and_superscript_numbers_are_masked() {
@@ -255,7 +256,7 @@ fn l3216_circled_and_superscript_numbers_are_masked() {
     }
 }
 
-/// L-0264 (PRIV-031, D-3266): a fake domain joined to a word by any mark a host name can't hold is
+/// PRIV-031: a fake domain joined to a word by any mark a host name can't hold is
 /// masked with it; prices, decimals and abbreviations joined the same way stay.
 #[test]
 fn l0264_a_domain_joined_by_any_mark_is_masked() {
@@ -283,7 +284,7 @@ fn l0264_a_domain_joined_by_any_mark_is_masked() {
     }
 }
 
-/// TD-PRIV-15, L-0308: every section that can hold a business's or free words is masked, the
+/// TD-PRIV-15: every section that can hold a business's or free words is masked, the
 /// job, answer and feedback ones too; her own request and consent words are left as they are.
 #[test]
 fn each_section_with_free_words_is_masked() {

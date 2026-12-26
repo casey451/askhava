@@ -1,6 +1,8 @@
-//! Whether the request page shows AI-026's line (AI-026, D-492, Hermes L-2467): off only while the
-//! AI switch is read as off; a read that fails shows it, since the AI may be on, and logs one
-//! warning. The pages under AI-018 keep D-4027's rule: a failed read counts as off. No person's data.
+//! Checks when the request page says that an AI reads the request.
+//!
+//! The line is left out only when the switch is read as off. If the read fails it shows, because
+//! the AI may be on, and one warning is logged. The help and data pages count a failed read as off.
+//! Requirements: AI-018, AI-026.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -33,7 +35,7 @@ impl tracing::Subscriber for Warnings {
     fn exit(&self, _: &Id) {}
 }
 
-/// AI-026, L-2467: live with no records is off and says nothing; with no connection to read the
+/// AI-026: live with no records is off and says nothing; with no connection to read the
 /// switch on, the line shows with one warning, while an AI-018 page counts the AI as off. A failed
 /// read itself is `web_chat_faults.rs`' (this crate may not name `ai`'s tables).
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]

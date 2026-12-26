@@ -1,18 +1,10 @@
-//! OPS-046's first-six-weeks email panel and OPS-047's figures per pushed trade, as plain view
-//! structs for the scorecard page.
+//! Two scorecard panels: early email delivery, and the figures of each trade we push.
 //!
-//! This module computes no input itself: every count comes from another crate's reader. The email
-//! panel is `messaging::api::email_days` shown only while the window lasts: from the
-//! Arizona day of the sending subdomain's first send for `messaging::api::WINDOW_DAYS` days. Its
-//! deferral alert is open when the Arizona day before now (the day the daily check
-//! `messaging::api::check_deferrals` judges) has deferrals above 5% of its sends; the panel never
-//! calls that check, because a page read changes nothing (SEC-026). The OPS-047 figures take one
-//! trade's job IDs from `quotes::api::jobs_by_trade`, then the median quote minutes and
-//! each business's quotes from `quotes::api`, that business's picks on those jobs in the window
-//! from `picks::api::picks_per_business` (one grouped read per trade), refund
-//! requests by reason from `payments::api::refund_reasons`, and not-a-fit answers by reason from
-//! `ops::api::not_a_fit_counts` for the Arizona month of the window's last second.
-//! Counts, code names and record IDs only, never a contact detail.
+//! The email panel shows only for the first weeks after the first send from the sending address.
+//! Never break: a page read changes nothing, so the panel works out whether too many emails were
+//! delayed and never runs the daily check that raises the alert. Counts, code names and record IDs
+//! only.
+//! Requirements: OPS-046, OPS-047, SEC-026.
 
 use jiff::tz::{TimeZone, offset};
 use jiff::{SignedDuration, Timestamp};

@@ -15,7 +15,7 @@
     "Send" has no arrow (docs/for-casey-review.md).
     `chat-intro` and `chat-form` scope the start screen's compact spacing so the words box never
     spans the fold at 900 px tall (A11Y-005). A request already open by text shows
-    the `web_existing_text_request` line, `existing`, in the chat's language (D-5997 ruling 5). -#}
+    the `web_existing_text_request` line, `existing`, in the chat's language. -#}
 {% block title %}{% if error %}Error: {% endif %}Get quotes{% endblock %}
 {% block content %}
 {%- let brand = laftly_core::api::brand().display_name() %}

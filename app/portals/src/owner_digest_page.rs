@@ -1,12 +1,10 @@
-//! The owner digest page (OPS-030, OPS-033, PRIV-006, SEC-005). `GET`
-//! [`OWNER_DIGEST_ROUTE`] shows [`owner_digest_view`]: the last week's digest as counts and
-//! job or business numbers, the monthly-review flags, help requests overdue or due in the next 4 days
-//! and the week's PROBLEM reply words, read under the owner session's proof only. The owner's
-//! view marks the newest pre-render digest row opened only after a successful same-origin GET
-//! render (`ops::api::digest_opened`), so OPS-033's reminder stops; other requests mark nothing.
-//! The page is a rolling view, not the email's snapshot. Signed out, or any other realm, gets the
-//! owner door's 401 with the `/owner/sign-in` link and nothing else. Every answer is `no-store`. No line holds
-//! a homeowner contact detail or vault ID (PRIV-028).
+//! The owner's digest page: the last week in counts, flags and requests due soon.
+//!
+//! It is a rolling view, not a copy of the weekly email. Opening it marks the newest digest as
+//! read, so the reminder stops; only a successful visit from the site itself does that.
+//! Never break: the words of a problem report are read only under the owner's session, and no
+//! contact detail is shown. Anyone else gets the owner door's 401 and nothing more.
+//! Requirements: OPS-030, OPS-033, PRIV-006, PRIV-028, SEC-005.
 
 use std::sync::Arc;
 

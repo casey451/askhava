@@ -1,10 +1,10 @@
-//! The quote page's arrival order and token life as properties (TD-PICK-04, TD-PICK-05; PICK-008,
-//! PICK-009, PICK-011, PICK-012, D-084; rust-production R17). Fake IDs and wording only.
+//! Checks, for any order of arrival, that a quote's number never moves.
 //!
-//! Whatever order the rows come in, quotes are numbered 1, 2, 3 by time received; a later
-//! arrival or a quote becoming "no longer available" never moves an earlier number; the rendered
-//! page has no sort or filter control and puts "or reply <n> YES" beside every Pick button from
-//! the first quote; the token works 29 days 23:59:59 after close and stops at 30 days.
+//! Quotes are numbered 1, 2, 3 by the time they came in, and one that is gone keeps its number. The
+//! page has no sort or filter. Its link works 29 days 23:59:59 after the job closed and stops at
+//! 30.
+//! Each property is tried on many made-up orders of arrival. Fake IDs and wording only.
+//! Requirements: PICK-008, PICK-009, PICK-011, PICK-012.
 
 use askama::Template;
 use jiff::{SignedDuration, Timestamp};

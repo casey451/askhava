@@ -1,25 +1,18 @@
-//! The homeowner's photo upload page on her
-//! portal (INT-044, PRIV-015, A11Y-027, PRIV-025).
+//! The homeowner's page for adding a photo to a request.
 //!
-//! [`photo_upload_page`] renders `templates/photo_upload.html`: INT-044's "No photo is fine too"
-//! words, the job type's photo asks, PRIV-015's line and one native file input with a visible
-//! label (no drag-and-drop, so it works with JavaScript off). After an upload the caller takes
-//! the file with `privacy::api::take_upload` (format and size checks, metadata stripped and
-//! re-encoded on the server) and passes what happened to [`upload_screen`]: a stored photo shows
-//! as it will appear on the card with "Send this photo" and "Take it off" (INT-044, CARD-013);
-//! the preview's form carries that photo's ID as `photo_id`, so her answer names the photo she
-//! saw and never another;
-//! a file that did not decode or is too small, a HEIC file or one over the limits shows the form
-//! again with an "Error: " title and a focused summary (A11Y-030). The route is T306's: a `GET`
-//! and a multipart `POST` with `MAX_PHOTO_BYTES` as its body limit, `refuse_cross_site`, the CSRF
-//! token and `no_store` (SEC-034).
+//! A plain file field that works without JavaScript. The server strips the photo's hidden data and
+//! re-encodes it, and shows it as it will appear on the card before it is sent.
+//! Never break: the preview's form carries that photo's ID, so "Send this photo" always means the
+//! one that was seen. A file that can't be read comes back with the form and the reason.
+//! `server::homeowner_portal` serves it.
+//! Requirements: INT-044, PRIV-015, PRIV-025, A11Y-027, A11Y-030, CARD-013, SEC-034.
 
 use askama::Template;
 use laftly_intake::api::{LEAVE_OUT_LINE, MAX_PHOTO_ASKS, NO_PHOTO_LINE};
 use laftly_privacy::api::PhotoTaken;
 use sqlx::types::Uuid;
 
-/// The page's path under her portal; `{job}` is the request number (T306 serves it).
+/// The page's path in the homeowner portal; `{job}` is the request number.
 pub const PHOTO_UPLOAD_ROUTE: &str = "/h/requests/{job}/photos";
 /// The error for a file that did not decode or is too small (INT-044).
 pub const REASK_ERROR: &str = "We couldn't open that photo, or it's too small to see. Choose another photo, or skip it. No photo is fine too.";
@@ -36,8 +29,8 @@ pub const TOO_MANY_PIXELS_ERROR: &str = "That photo has too many pixels. Choose 
 pub enum UploadScreen {
     /// The form, with the error of a refused upload.
     Ask(Option<&'static str>),
-    /// One stored photo through its `/photos/<token>` link, and its ID, before she confirms it
-    /// (INT-044, CARD-013, D-6246: her answer names this ID).
+    /// One stored photo through its `/photos/<token>` link, and its ID, before the homeowner
+    /// confirms it. The answer names this ID, so it can't mean another photo (INT-044, CARD-013).
     Preview(String, Uuid),
 }
 

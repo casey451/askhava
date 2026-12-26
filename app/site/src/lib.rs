@@ -1,16 +1,10 @@
-//! The public website (`laftly-site`, layer 8; docs/architecture.md section 3).
+//! The public website: its pages, its static files and the web chat at `/request`.
 //!
-//! It holds the shared page layout, `templates/base.html`, which every portal page extends through
-//! `app/portals/askama.toml`, the site layout `templates/site_layout.html`
-//! every site page extends (it fills the WEB-007 banner block), and the stylesheet in the
-//! daylight-and-evergreen look of `docs/design/DESIGN_SPEC.md` (WEB-001), compiled into
-//! the binary and served at `/static/site/<name>` ([`assets`], [`routes`]). Other crates
-//! reach it only through [`api`]. The home and how-it-works pages, in English and the latter
-//! in Spanish, and the old directory paths are [`pages`] (its kept numbers `home_numbers`), as are the services, coverage,
-//! help and ROC complaint pages. The legal and data pages are
-//! `legal_pages`. The request page and its web chat at `/request` are [`chat`]. The
-//! router's fallback, the styled 404 page for an unknown path, is `not_found`. Autoescaping stays on in every template; only `legal.html` prints a
-//! draft's rendered Markdown, whose raw HTML is shown as text (SEC-011).
+//! It also owns `templates/base.html`, the layout every site and portal page extends. Renaming a
+//! block there breaks every page. The look follows `docs/design/DESIGN_SPEC.md`.
+//! Never break: other crates reach it only through [`api`], and template escaping stays on. Only
+//! `legal.html` prints rendered Markdown, and raw HTML in a legal draft is shown as text.
+//! Requirements: WEB-001, WEB-007, SEC-011.
 #![recursion_limit = "256"]
 
 pub mod api;

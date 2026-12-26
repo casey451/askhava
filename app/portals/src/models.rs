@@ -1,18 +1,11 @@
-//! The business sign-in queries on `portals.login_link`, `portals.business_session` and
-//! `portals.session` (SEC-004, SEC-024, SEC-026).
+//! The SQL behind sign-in: links, sessions, codes and the owner's factors.
 //!
-//! A link token is 256 OS-random bits as hex; only its SHA256 is stored. [`use_link`] marks a link
-//! used in one statement that also checks it is unused and unexpired, so of two presses of one
-//! link only one signs in. Every query names only the `portals` schema.
-//!
-//! [`admit_link`] counts and inserts a link under the member's advisory
-//! lock in one short transaction; [`reserve_code_send`] and [`reserve_try`] reserve a link's one
-//! Verify send and its numbered code tries (`portals.code_send`, `portals.code_try`) in short
-//! committed steps on the pool, so no transaction or connection is held across a Verify call.
-//!
-//! T086 added the owner queries on `portals.owner`, `owner_factor`, `owner_recovery_code`,
-//! `owner_session` and `owner_challenge` (SEC-005, SEC-007, SEC-043, SEC-044): a TOTP
-//! step, a recovery code and a passkey challenge are each used by one guarded statement.
+//! Every query names only the `portals` schema. Only the SHA256 of a link token is stored.
+//! Never break: anything that works once (a link, a recovery code, a passkey challenge, a code from
+//! an authenticator app) is used up by one statement that also checks it is still good, so of two
+//! presses only one wins. Sends and tries are reserved in short committed steps, so nothing is held
+//! while Twilio is asked.
+//! Requirements: SEC-004, SEC-005, SEC-007, SEC-024, SEC-026, SEC-043, SEC-044.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

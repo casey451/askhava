@@ -1,13 +1,10 @@
-//! The business text-consent page (CON-019, BIZ-036, TXT-035).
+//! Where a team member agrees to get texts on their own phone.
 //!
-//! [`text_consent_page`] lists each phone the signed-in member linked (`businesses::api::
-//! member_text_lines`): its last 4 digits and either "Texts on" (the text box is ticked for its
-//! current number, `may_text`) or `businesses::api::consent_box`'s unticked text box, with the
-//! phone's current number version in a hidden field. While the business-texting switch is off
-//! (TXT-035) it says texts are off and shows no box. [`record_text_consent`] stores a ticked box
-//! through `record_consent_for` for one of the member's own lines only, refused for a box shown
-//! for an earlier number version, and stores nothing while texting is off. The page
-//! extends `business_layout.html` (Get help link, BIZ-047). Only IDs and last 4 digits are shown.
+//! One box per phone they linked, never ticked for them, naming the last 4 digits.
+//! Never break: a tick counts only for the member's own phone and for the number that was shown, so
+//! a number changed since is refused. While business texting is switched off the page says so and
+//! stores nothing.
+//! Requirements: CON-019, BIZ-036, BIZ-047, TXT-035.
 
 use askama::Template;
 use jiff::Timestamp;

@@ -1,10 +1,9 @@
-//! T410: every signed-in business page shows the "Get help" link, and no other page does
-//! (BIZ-047, TD-BIZ-23, D-3155, D-3890). The link lives only in `business_layout.html`'s fill
-//! of `base.html`'s empty `get_help` block, so the check reads every template under
-//! `app/portals/templates/` and `app/site/templates/`: exactly [`BUSINESS_PAGES`] extend the
-//! business layout, no other template fills the block or links the form, and the business help
-//! page links the form once in its body. Rendered pages then confirm it: a business page holds
-//! the link; the quote page, the owner sign-in page and a site page do not.
+//! Checks that every signed-in business page shows "Get help", and that no other page does.
+//!
+//! The link lives only in `business_layout.html`. The test reads every template of both crates:
+//! exactly [`BUSINESS_PAGES`] extend that layout, and nothing else fills its block. A few rendered
+//! pages then confirm it.
+//! Requirements: BIZ-047.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -41,7 +40,7 @@ const BUSINESS_PAGES: [&str; 19] = [
 ];
 
 /// The layout that fills the block, the shared base that leaves it empty, and the business help
-/// page that links the form in its body (T200, D-4293).
+/// page that links the form in its body.
 const LAYOUT: &str = "business_layout.html";
 const BASE: &str = "base.html";
 const BUSINESS_HELP: &str = "business_help.html";

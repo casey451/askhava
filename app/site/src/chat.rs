@@ -1,27 +1,12 @@
-//! The request page and its web chat at `/request` (CON-025, WEB-014, WEB-006, AI-026,
-//! A11Y-035, SEC-014, PRIV-008).
+//! The request page at `/request`: the web chat a homeowner starts with.
 //!
-//! [`chat_routes`] serves `GET` and `POST` [`REQUEST_PATH`] (the path the footer's "Get quotes"
-//! link uses, never `/chat`, WEB-003). The page shows `intake::api::web_chat_consent_text`, the
-//! English above the Spanish draft (`lang="es"`, marked for review), with no agree
-//! button, then, unless the AI switch is read as off (`routes::ai_line_shown`), AI-026's line, then one question per
-//! server-rendered page with the chat so far above it (A11Y-035): the job, then the mobile number,
-//! then the Verify code. Each form carries a fresh message ID that T103's `chat_message` keeps as
-//! the PRIV-008 message ID, so a retried `POST` stores nothing twice. The typed words are
-//! scrubbed by the composition before anything reads them: with keys by [`ChatKeys::read`] (after
-//! the code with her vault name and stated names), else by [`Scrub`]
-//! (`privacy::api::scrub`, which `site` may not call); after the code her raw words go only to
-//! [`ChatKeys::turn`], so her name-and-address answer reaches the vault (INT-027). The typed number goes back
-//! only into this `no-store` page, in the code form's hidden field and, after a refused number, in its field; it is never logged, stored here or put in a URL.
-//! A refusing notice is a focused error summary first in `main` linking to the field, and a refused message step refills her words (A11Y-030). The code step is the composition's [`ChatKeys`] (`send_code` and
-//! `check_code` over the vault and Verify); without it (dev and `Ci`) the code step sends and stores nothing and
-//! says codes can't be sent right now, answering 200. A new request SEC-014's limit
-//! refuses opens nothing and the page says to try again later. The cross-site and CSRF checks are `server`'s layer, which hands the page its token as [`ChatCsrf`] and a `POST` its client IP as [`ChatClientIp`] (SEC-040); [`carry`] takes the home request box's post.
-//!
-//! SEC-014, SEC-040, SEC-042: every chat and photo `POST` first passes intake's
-//! `admit_chat` with [`ChatCsrf`] as the browser proof: no proof is a 403, another browser's or
-//! an expired session a fresh chat, a spent IP allowance [`TRY_LATER`], and a spent pre-code
-//! allowance only the local pre-code screen.
+//! It shows the consent wording, then asks one question per page: the job, the mobile number, the
+//! texted code, then the trade's questions. It works without JavaScript.
+//! Never break: typed words are scrubbed before anything reads them, and the number is never logged
+//! or put in an address. Every `POST` passes `admit_chat` first. A post repeated with the same
+//! message ID stores nothing twice. Without [`ChatKeys`] no code is sent and the page says so.
+//! Requirements: CON-025, WEB-003, WEB-006, WEB-014, AI-026, A11Y-030, A11Y-035, SEC-014, SEC-040,
+//! SEC-042, PRIV-008, INT-027.
 
 use std::future::Future;
 use std::net::IpAddr;
@@ -58,7 +43,7 @@ use crate::routes::{ai_line_shown, banner_shown};
 
 /// WEB-003: the request page and web chat.
 pub const REQUEST_PATH: &str = "/request";
-/// INT-044: the guarded step-9 form's path; T539 mounts it in production.
+/// Where the photo step posts, inside the server's photo guard (INT-044).
 pub const REQUEST_PHOTOS: &str = "/request/photos";
 
 /// SEC-042: a bounded, parsed, CSRF-checked photo form from the composition guard.
@@ -100,6 +85,14 @@ pub struct ChatRead {
     /// Whether the turn goes on to intake.
     pub go_on: bool,
 }
+
+// --- What the server plugs in -------------------------------------------------------------------
+// This crate can't reach the vault or Twilio, so `server` implements
+// [`ChatKeys`] and hands it to [`chat_routes`]. The default bodies are the
+// answers of a chat without that part, which is what the tests of the bare
+// page run on. No full phone number may be logged by what implements it,
+// and nothing may hold a database connection while Twilio is asked, since
+// the pool is small and a slow vendor would empty it.
 
 /// The code step, implemented by `server` over `send_code` and
 /// `check_code` with the vault, Verify and `LAFTLY_ID_SECRET`. A full number is never logged.
@@ -157,7 +150,7 @@ pub trait ChatKeys: Send + Sync + 'static {
 
     /// `LAFTLY_ID_SECRET`, for the text path's outbox keys (SEC-018).
     fn secret(&self) -> &SecretString;
-    /// INT-043: verified page dispatch (fixture before T801, no legacy fallback).
+    /// One turn after the number is proven; by default there is no such session (INT-043).
     fn page_turn(
         &self,
         _db: &mut PgConnection,
@@ -227,6 +220,13 @@ pub trait ChatKeys: Send + Sync + 'static {
         intake: IntakeSettings,
     ) -> impl Future<Output = Result<ChatAnswer, ChatError>> + Send;
 }
+
+// --- What a page carries ------------------------------------------------------------------------
+// The page keeps no session of its own. What was said, which question
+// comes next and the message's ID travel in the form, so a repeated post
+// is recognized and stores nothing twice. After the code is right, a
+// session token travels with them, and only then can a turn reach the
+// vault.
 
 /// The one question a page asks (A11Y-035).
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -310,7 +310,7 @@ struct RequestPage {
     consent_es: String,
     consent_en: String,
     turn: Turn,
-    /// D-5997 ruling 5: the `web_existing_text_request` line and its language code, set only on
+    /// The `web_existing_text_request` line and its language code, set only on
     /// the existing-text-request screen (live state, no live number).
     existing: (&'static str, String),
     ask: Ask,
@@ -443,7 +443,7 @@ pub fn chat_routes<C: ChatKeys>(
         .with_state(chat)
 }
 
-/// Prepared verified fixture only: the page-dispatch chat
+/// For tests only: the page-dispatch chat
 /// handlers (for [`REQUEST_PATH`]) and, apart, the real upload handler (for [`REQUEST_PHOTOS`])
 /// over the same state, both as `MethodRouter`s: the caller's test router mounts them inside
 /// `server`'s photo guard (its bounded multipart CSRF check), so no router is built under `app/`.
@@ -1455,7 +1455,7 @@ impl<C: ChatKeys> Chat<C> {
 }
 
 impl<C: ChatKeys> Chat<C> {
-    /// CON-025, D-5997 ruling 5: the existing-text-request line in the chat's language, read
+    /// CON-025: the existing-text-request line in the chat's language, read
     /// after the turn's own transaction has ended.
     async fn existing_text(&self, turn: &Turn) -> Result<(&'static str, String), ChatError> {
         let mut db = self
@@ -1574,7 +1574,7 @@ mod tests {
         }
     }
 
-    /// A stand-in scrubber that drops digits, so the test's typed number never reaches T103.
+    /// A stand-in scrubber that drops digits, so the test's number never reaches `chat_message`.
     fn no_digits(raw: &str) -> String {
         raw.chars().filter(|c| !c.is_ascii_digit()).collect()
     }
