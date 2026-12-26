@@ -129,6 +129,7 @@ pub use crate::email_code::{
     conversation_address, opted_out_yes, send_email_code,
 };
 pub use crate::emergency_emails::{EmergencyPick, emergency_pick_plan, emergency_pick_subject};
+pub use crate::fee_shown::{FeeSetBy, FeeShown, fee_shown};
 pub use crate::final_status_end::end_for_final;
 pub use crate::flag_inputs::{lapsed_businesses, picked_jobs, wins};
 pub use crate::handlers::{

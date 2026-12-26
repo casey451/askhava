@@ -41,10 +41,9 @@
 //! T562 (FEE-031, SEC-019; D-3112, D-3890, D-3967, D-4603): `GET` [`WHY_CHARGED_ROUTE`] shows
 //! "Why was I charged?" for the caller's own charged pick (owner or "Confirm and billing"): the
 //! receipt from `payments::api::receipt_for`, the job number from `jobs::api::job_number`, the
-//! quote from `quotes::api::accepted_quote` and the fee basis derived from that quote's price
-//! through `payments::api::period_fee_for` on the job's fee facts, as `picks` fixed it. A derived
-//! tier other than the fee fixed at the pick (`payments::api::pick_fee`) shows no basis line; a
-//! quote that no longer reads back is the not-found answer. The page reads nothing from the vault.
+//! quote from `quotes::api::accepted_quote` and how the fee was set from `picks::api::fee_shown`,
+//! which the Confirm page reads too. With no known reason the page shows no basis line; a quote
+//! that no longer reads back is the not-found answer. The page reads nothing from the vault.
 //!
 //! T375 (BIZ-004, BIZ-049, BIZ-050, SEC-004; D-2730, D-4644): `GET` and `POST` [`JOB_TYPES_ROUTE`]
 //! show and save the caller's own business's job-type ticks (owner or "Confirm and billing") over
@@ -74,16 +73,14 @@ use laftly_businesses::api::{
 };
 use laftly_catalog::api::{Catalog, parse as parse_catalog};
 use laftly_core::api::{Clock, Settings, SystemClock, arizona_time};
-use laftly_jobs::api::{finished_counts, job_facts, job_number, left_connected};
+use laftly_jobs::api::{finished_counts, job_number, left_connected};
 use laftly_licensing::api::{CityRecord, ClassMap};
 use laftly_messaging::api::{NoticeEntry, SendingNumber, load_lines, still_away};
 use laftly_ops::api::{Actor, away_until};
 use laftly_payments::api::{
-    Fee, FeeMode, FeeQuote, JobCodes, JobFeeFacts, Period as FeePeriod, Statement, StoredPickFee,
-    Tier, business_statement, period_fee_for, pick_fee, receipt_for, resolve_fee_facts,
-    saved_cards,
+    Statement, StoredPickFee, business_statement, pick_fee, receipt_for, saved_cards,
 };
-use laftly_picks::api::{connections, pick_numbers};
+use laftly_picks::api::{FeeSetBy, connections, fee_shown, pick_numbers};
 use laftly_portals::api::{
     ACTION_ROUTE, ActionKind, AfterHoursBox, BILLING_ROUTE, BUSINESS_HOME_ROUTE, Basis,
     BusinessPrincipal, COMPLAINT_REPLY_ROUTE, COMPLAINTS_ROUTE, ChannelChangeError, ChannelFacts,
@@ -101,7 +98,7 @@ use laftly_portals::api::{
     statement_csv, why_charged_page, why_charged_page_without_basis, within,
 };
 use laftly_privacy::api::{BusinessContactError, BusinessPurpose, Vault, read_business_mailbox};
-use laftly_quotes::api::{Period, Price, accepted_quote, card_holders, quote_numbers};
+use laftly_quotes::api::{accepted_quote, card_holders, quote_numbers};
 use secrecy::ExposeSecret;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -1098,89 +1095,19 @@ async fn notice_log(
     }
 }
 
-/// FEE-031, FEE-044, REC-002, D-3890: the fee inputs of a stored `price`, as `picks` reads them at
-/// the pick (a diagnostic visit or an hourly rate with no hours priced as a visit); none for
-/// packages (which one was picked is not read here) or a per-visit price, whose visit schedule
-/// is not read here either.
-fn fee_quote(price: &Price) -> Option<(FeeQuote, Option<FeePeriod>)> {
-    Some(match price {
-        Price::Firm(cents) => (FeeQuote::Fixed(*cents), None),
-        Price::Range { low, high, .. } => (
-            FeeQuote::Range {
-                low: *low,
-                high: *high,
-            },
-            None,
-        ),
-        Price::Hourly { rate, hours } => (
-            FeeQuote::Hourly {
-                rate: *rate,
-                hours: *hours,
-            },
-            None,
-        ),
-        Price::VisitFee(fee) => (FeeQuote::DiagnosticVisit { visit_fee: *fee }, None),
-        Price::Monthly { cents, period, .. } => {
-            let period = match period {
-                Period::Week => FeePeriod::Weekly,
-                Period::Month => FeePeriod::Monthly,
-                Period::Quarter => FeePeriod::Quarterly,
-                Period::Year => FeePeriod::Yearly,
-                Period::Visit => return None,
-            };
-            (FeeQuote::Fixed(*cents), Some(period))
-        }
-        Price::Tiers(_) => return None,
-    })
-}
-
-/// FEE-031, FEE-003, FEE-004, FEE-044, D-3890: the basis line's [`Basis`] and the tier it gives
-/// for `price` on a job with fee `facts`: no basis (a set-tier visit) is [`Basis::OnSite`], a
-/// priced quote with a period [`Basis::FourMonths`], any other [`Basis::Quote`]; none when the
-/// price gives no charged fee.
-fn derived_basis(price: &Price, facts: JobFeeFacts) -> Option<(Basis, Tier)> {
-    let (quote, period) = fee_quote(price)?;
-    let visit = matches!(
-        quote,
-        FeeQuote::DiagnosticVisit { .. } | FeeQuote::Hourly { hours: None, .. }
-    );
-    let job = facts.period_job(visit, period.is_some());
-    let Ok(Fee::Charged { basis, tier }) = period_fee_for(quote, period, job) else {
-        return None;
-    };
-    let basis = match (basis, period) {
-        (None, _) => Basis::OnSite,
-        (Some(cents), Some(_)) => Basis::FourMonths(cents),
-        (Some(cents), None) => Basis::Quote(cents),
-    };
-    Some((basis, tier))
-}
-
-/// FEE-005, FEE-007, FEE-031, D-2331, D-4603: the basis to show for `price` on `job`, only when
-/// `fixed` was set by tier under the tiered fee mode (a flat fee is set by job type, whatever the
-/// quote says) and its tier's fee is the fee `fixed` at the pick; the job's fee facts as `picks`
-/// read them (unsettled facts are the emergency default, the only facts an unsettled pick was
-/// fixed on).
+/// FEE-031, FEE-003, FEE-004, FEE-044, D-4603: how the fee `fixed` at `pick` was set, as
+/// [`fee_shown`] works it out, in this page's words; `None` when that is unknown.
 async fn shown_basis(
     db: &mut PgConnection,
-    (job, price): (Uuid, &Price),
+    pick: Uuid,
     fixed: &StoredPickFee,
 ) -> Result<Option<Basis>, &'static str> {
-    if fixed.mode != FeeMode::Tiers || !fixed.charged {
-        return Ok(None);
-    }
-    let row = job_facts(db, job).await.map_err(|_| "job facts")?;
-    let codes = row.as_ref().map(|r| JobCodes {
-        category: &r.category,
-        job_types: &r.job_types,
-    });
-    let facts = resolve_fee_facts(db, codes)
-        .await
-        .map_err(|_| "fee facts")?
-        .unwrap_or(JobFeeFacts::EMERGENCY_DEFAULT);
-    Ok(derived_basis(price, facts)
-        .filter(|(_, tier)| tier.cents() == fixed.cents)
-        .map(|(basis, _)| basis))
+    let shown = fee_shown(db, pick, fixed).await.map_err(|_| "fee basis")?;
+    Ok(shown.set_by.and_then(|by| match by {
+        FeeSetBy::VisitFee => Some(Basis::OnSite),
+        FeeSetBy::Price(cents) | FeeSetBy::Midpoint(cents) => Some(Basis::Quote(cents)),
+        FeeSetBy::FourMonths(b) => u64::try_from(b.basis_cents).ok().map(Basis::FourMonths),
+    }))
 }
 
 /// FEE-031, SEC-019, D-3890: the page facts of `raw` when it is a charged pick of `who`'s
@@ -1208,7 +1135,7 @@ async fn charge_facts(
     let Some(quote) = accepted.map_err(|_| "accepted quote")? else {
         return Ok(None);
     };
-    let basis = shown_basis(db, (job, &quote.price), &fixed).await?;
+    let basis = shown_basis(db, pick, &fixed).await?;
     let facts = WhyCharged {
         receipt,
         job_number,

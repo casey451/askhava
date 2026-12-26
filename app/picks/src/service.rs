@@ -733,7 +733,7 @@ async fn facts_alert(tx: &mut PgConnection, pick: Uuid) -> Result<(), PicksError
 /// the $75 recurring cap, no flat-mode edit). A tiers quote is priced on the chosen package `tier`
 /// (D-2332) and a per-visit price on its visit `schedule` (REC-010, D-2333); with no package, a
 /// stale one (another name in that place) or no schedule there is no fee: none.
-fn fee_inputs(
+pub(crate) fn fee_inputs(
     price: &Price,
     (tier, schedule): (Option<&ChosenTier>, Option<VisitSchedule>),
     facts: JobFeeFacts,
@@ -928,7 +928,10 @@ async fn open_view(
 }
 
 /// The package stored on `pick`, if any (migration 0179).
-async fn stored_tier(tx: &mut PgConnection, pick: Uuid) -> Result<Option<ChosenTier>, PicksError> {
+pub(crate) async fn stored_tier(
+    tx: &mut PgConnection,
+    pick: Uuid,
+) -> Result<Option<ChosenTier>, PicksError> {
     let row = sqlx::query!(
         "SELECT tier_index, tier_name, tier_cents FROM picks.pick WHERE id = $1",
         pick

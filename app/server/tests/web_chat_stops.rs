@@ -261,16 +261,13 @@ fn chat_settings(intake: IntakeSettings) -> ChatSettings {
     }
 }
 
-/// The lines the page shows as ours, unescaped.
+/// The lines the page shows as ours, unescaped, each with its one "Laftly:" as a text has it.
 fn ours(page: &str) -> Vec<String> {
-    let brand = format!("{}: ", laftly_core::api::brand().display_name());
     page.split("<li class=\"said-ours\">")
         .skip(1)
         .filter_map(|li| li.split("</li>").next())
         .map(|li| {
-            li.strip_prefix(brand.as_str())
-                .unwrap_or(li)
-                .replace("&#39;", "'")
+            li.replace("&#39;", "'")
                 .replace("&#x27;", "'")
                 .replace("&#34;", "\"")
                 .replace("&quot;", "\"")

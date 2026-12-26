@@ -67,12 +67,12 @@
 //! [`confirm_link_codes`] over [`LinkCodeAddress`]; without them nothing is sent or used and the
 //! step shows `CodeSent::Failed`'s line. Link this phone (object: the blocked call's pending
 //! link, `calls.link_request`; T458, CALL-011, CALL-012, D-3675) acts once with the link's own
-//! person's business session ([`link_phone_post`]): `use_action_link` and
-//! `calls::api::link_by_action` in one transaction; the owner's link works at once, a "Confirm
-//! and billing" member's page says the owner must approve the phone first (BIZ-033), and a
-//! refusal (expired, used, another business's) rolls back, so the link stays unused, and says
-//! the phone could not be linked (409). A note the quote form returns is recorded with
-//! `quotes::api::record_note_returned` after the rollback, never its text (PICK-052, D-3877).
+//! person's business session and, as Approve, a step-up ([`link_phone_post`], SEC-038):
+//! `use_action_link` and `calls::api::link_by_action` in one transaction; the owner's link works at
+//! once, a "Confirm and billing" member's page says the owner must approve the phone first
+//! (BIZ-033), and a refusal (expired, used, another business's) rolls back, so the link stays
+//! unused, and says the phone could not be linked (409). A note the quote form returns is recorded
+//! with `quotes::api::record_note_returned` after the rollback, never its text (PICK-052, D-3877).
 
 use std::io;
 use std::net::IpAddr;
@@ -99,15 +99,16 @@ use laftly_payments::api::{JobCodes, JobFeeFacts, receipt_for, resolve_fee_facts
 use laftly_picks::api::{
     HoldAsk, PicksError, TimeRefusal, WindowRules, away_for, hold_allowed, hold_ask, hold_pick,
 };
+use laftly_portals::api::SensitiveChange;
 use laftly_portals::api::{
     ACTION_ROUTE, ActionFacts, ActionGrant, ActionKind, ActionLinkError, ActionTarget, AwayForm,
-    BUSINESS_STEP_UP_ROUTE, ChargeAsked, CookieJar, CsrfField, CsrfForm, FactsForm, LargestWarning,
-    NotAFitChoice, PriceForm, QuoteFormFacts, SIGNIN_ROUTE, UseBy, WHY_CHARGED_ROUTE, WebSecurity,
-    action_page, admit_quote, ask_about_charge, away_hours, away_page, business_principal,
-    busy_days, busy_until_line, charge_answer, charge_reply_line, csrf_token, ensure_pre_session,
-    fee_lines, job_details_page_choice, largest_job_warning, not_a_fit_action, open_action_link,
-    parse_facts, prefill, quote_form_page_with_answers, quote_link_target, refuse_cross_site,
-    require_step_up, security_event_client, session_may, use_action_link,
+    ChargeAsked, CookieJar, CsrfField, CsrfForm, FactsForm, LargestWarning, NotAFitChoice,
+    PriceForm, QuoteFormFacts, SIGNIN_ROUTE, UseBy, WHY_CHARGED_ROUTE, WebSecurity, action_page,
+    admit_quote, ask_about_charge, away_hours, away_page, business_principal, busy_days,
+    busy_until_line, charge_answer, charge_reply_line, csrf_token, ensure_pre_session, fee_lines,
+    job_details_page_choice, largest_job_warning, not_a_fit_action, open_action_link, parse_facts,
+    prefill, quote_form_page_with_answers, quote_link_target, refuse_cross_site,
+    security_event_client, session_may, use_action_link,
 };
 use laftly_portals::api::{
     CodeAddress, CodeCheck, CodeFuture, CodeSent, CodeStep, CodeTo, ConfirmCodeProof, ConfirmCodes,
@@ -115,7 +116,6 @@ use laftly_portals::api::{
     confirm_link_code_page, confirm_link_session, consume_confirm_link_code, send_link_code,
 };
 use laftly_portals::api::{JobPageLinks, no_store};
-use laftly_portals::api::{SensitiveChange, StepUpError};
 use laftly_portals::api::{action_done_page, used_action_link};
 use laftly_privacy::api::{BusinessPurpose, Vault, read_business_mailbox, read_staff_phone};
 use laftly_quotes::api::{
@@ -129,6 +129,10 @@ use sqlx::{PgConnection, PgPool};
 
 use crate::business_signin::NoVerify;
 use crate::business_signup::IdentityCodes;
+
+mod fresh_code;
+
+use fresh_code::{Fresh, fresh_person};
 
 /// The Confirm link's Verify codes (SEC-004, D-3889).
 pub type LinkCodes = ConfirmCodes<IdentityCodes>;
@@ -1281,23 +1285,11 @@ async fn approve_post(
     jar: &CookieJar,
 ) -> Result<Response, Stop> {
     let now = links.clock.now();
-    let mut conn = links.pool.acquire().await.map_err(failed)?;
-    let principal = business_principal(&mut conn, jar, links.clock.real_now())
-        .await
-        .map_err(failed)?;
-    let Some(principal) = principal else {
-        return Ok(signed_out());
+    let change = (ActionKind::Approve, SensitiveChange::ApprovePhone);
+    let principal = match fresh_person(links, jar, change, now).await? {
+        Fresh::Person(principal) => principal,
+        Fresh::First(page) => return Ok(page),
     };
-    if !session_may(&principal, ActionKind::Approve, principal.business()) {
-        return Err(Stop::NotFound);
-    }
-    let change = (SensitiveChange::ApprovePhone, ACTION_ROUTE);
-    match require_step_up(&mut conn, &principal, change, now).await {
-        Ok(()) => {}
-        Err(StepUpError::NeedsCode) => return Ok(step_up_first()),
-        Err(StepUpError::Database) => return Err(Stop::Failed),
-    }
-    drop(conn);
     let mut tx = links.pool.begin().await.map_err(failed)?;
     let kind_line = (ActionKind::Approve, line);
     let grant = use_action_link(&mut tx, kind_line, token, None, now).await;
@@ -1363,10 +1355,10 @@ const COULD_NOT: &str = "We could not approve this phone. Nothing changed.";
 const NEWER_EMAIL: &str = "This phone's number changed after this email was sent, so nothing \
 was approved. A newer email about the new number is on its way.";
 
-/// CALL-011, CALL-012, BIZ-033, BIZ-038, SEC-004, SEC-025, SEC-026, D-3675: the Link this phone
-/// link's `POST` (object: the blocked call's pending link). Signed out is the 401 before any
-/// token read; the link is used in the action's transaction and must be the signed-in person's
-/// own, for a person `session_may` allows, else the one not-found answer; then
+/// CALL-011, CALL-012, BIZ-033, BIZ-038, SEC-004, SEC-025, SEC-026, SEC-038, D-3675: the Link
+/// this phone link's `POST` (object: the blocked call's pending link). [`fresh_person`] answers
+/// first, before any token read; the link is used in the action's transaction and must be the
+/// signed-in person's own, else the one not-found answer; then
 /// `calls::api::link_by_action` links the pending phone as that person. A refusal rolls back,
 /// so the link stays unused and nothing changes; no number is read or shown.
 async fn link_phone_post(
@@ -1375,19 +1367,19 @@ async fn link_phone_post(
     jar: &CookieJar,
 ) -> Result<Response, Stop> {
     let now = links.clock.now();
-    let mut tx = links.pool.begin().await.map_err(failed)?;
-    let principal = business_principal(&mut tx, jar, links.clock.real_now()).await;
-    let Some(principal) = principal.map_err(failed)? else {
-        return Ok(signed_out());
-    };
     let kind = ActionKind::LinkPhone;
+    let change = (kind, SensitiveChange::LinkPhone);
+    let principal = match fresh_person(links, jar, change, now).await? {
+        Fresh::Person(principal) => principal,
+        Fresh::First(page) => return Ok(page),
+    };
+    let mut tx = links.pool.begin().await.map_err(failed)?;
     let grant = use_action_link(&mut tx, (kind, object), token, None, now).await;
     let grant = grant.map_err(link_stop)?;
-    let business = grant.business();
-    if !grant.same_person(&principal) || !session_may(&principal, kind, business) {
+    if !grant.same_person(&principal) {
         return Err(Stop::NotFound);
     }
-    let member = principal.member();
+    let (business, member) = (grant.business(), principal.member());
     let linked = link_by_action(&mut tx, Acting { business, member }, object, now).await;
     let body = match linked.map_err(failed)? {
         LinkAction::Refused => {
@@ -1409,15 +1401,6 @@ const LINKED: &str = "This phone is now linked to your business account.";
 const LINKED_WAITING: &str = "The owner must approve this phone before it works.";
 /// The Link this phone link's refusal: nothing changed and the link is unused.
 const NOT_LINKED: &str = "We could not link this phone. Nothing changed.";
-
-/// SEC-038: the Approve `POST` with no step-up in the last 5 minutes: 401 and a link to the
-/// step-up page; the link is not used.
-fn step_up_first() -> Response {
-    let body = format!(
-        "<p><a href=\"{BUSINESS_STEP_UP_ROUTE}\">Get a code</a>, then open the link again.</p>"
-    );
-    done(StatusCode::UNAUTHORIZED, "Confirm it's you", &body)
-}
 
 /// SEC-004: a session kind's `POST` with no business person: 401, a link to sign in, no detail.
 fn signed_out() -> Response {

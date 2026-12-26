@@ -107,7 +107,7 @@
 <p><input type="checkbox" id="consent" name="consent" value="yes" aria-describedby="consent-note{% if error_for("consent").is_some() %} consent-error{% endif %}"{% if error_for("consent").is_some() %} aria-invalid="true"{% endif %}{% if ticked_again(*entered.consent) %} checked{% endif %}>
 <label for="consent" lang="en">{{ consent }}</label></p>
 </fieldset>
-<p id="terms-link"><a href="/terms/business" hreflang="en">Lea los términos para negocios (en inglés)</a></p>
+<p id="terms-link"><a href="/terms#business-terms" hreflang="en">Lea los términos para negocios (en inglés)</a></p>
 <button type="submit">Siguiente: reciba su código</button>
 </form>
 {% endif %}

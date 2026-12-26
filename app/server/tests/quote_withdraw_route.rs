@@ -4,8 +4,10 @@
 //! new quote"; a repeat is the same answer. After a pick, once the job left the statuses that take
 //! edits, or with no quote, the page comes back with one line saying why and nothing changes.
 //! Another business's number, an unknown number and a UUID are the one not-found answer and change
-//! nothing; a post without its CSRF token is refused. People sign in through `portals`' emailed
-//! link, as `job_page_route.rs` does. Every name, phone, street, ID and key is fake.
+//! nothing; a post without its CSRF token is refused. `POST /b/jobs/{j}/quote`, its "Send a quote"
+//! and "Change your quote" buttons, opens the quote form under the same checks (PICK-040). People
+//! sign in through `portals`' emailed link, as `job_page_route.rs` does. Every name, phone,
+//! street, ID and key is fake.
 
 use std::collections::BTreeSet;
 use std::net::SocketAddr;
@@ -19,7 +21,7 @@ use axum::routing::post;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
-use laftly_businesses::api::{AccountStatus, Acting, add_owner, create};
+use laftly_businesses::api::{AccountStatus, Acting, Roles, add_member, add_owner, create};
 use laftly_catalog::api::load_embedded;
 use laftly_core::api::{MIGRATOR, Settings, SystemClock, TestControl};
 use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
@@ -133,7 +135,18 @@ async fn owner(pool: &PgPool) -> (Acting, CookieJar) {
     let mailbox = Uuid::new_v4();
     let member = add_owner(&mut db, business, mailbox, now).await;
     drop(db);
-    let to = SignInAddress { business, mailbox };
+    let acting = Acting {
+        business,
+        member: member.expect("owner"),
+    };
+    (
+        acting,
+        sign_in(pool, SignInAddress { business, mailbox }).await,
+    )
+}
+
+/// The session of the one person at `to`, signed in through `portals`' emailed link.
+async fn sign_in(pool: &PgPool, to: SignInAddress) -> CookieJar {
     let mail = Arc::new(OneMail {
         to,
         sent: Mutex::default(),
@@ -159,11 +172,7 @@ async fn owner(pool: &PgPool) -> (Acting, CookieJar) {
     let mut headers = HeaderMap::new();
     let cookies = pressed.cookies.join("; ").parse().expect("cookies");
     headers.insert(header::COOKIE, cookies);
-    let acting = Acting {
-        business,
-        member: member.expect("owner"),
-    };
-    (acting, CookieJar::from_headers(&headers))
+    CookieJar::from_headers(&headers)
 }
 
 /// `business` able to take an AC repair job in Lake Havasu City.
@@ -340,7 +349,12 @@ fn app(pool: &PgPool) -> Router {
 
 /// `POST /b/jobs/<j>/withdraw` by `jar`'s person, with its CSRF token when `csrf`.
 async fn withdraw(app: &Router, j: &str, jar: &CookieJar, csrf: bool) -> Reply {
-    let path = format!("/b/jobs/{j}/withdraw");
+    press(app, (j, "withdraw"), jar, csrf).await
+}
+
+/// `POST /b/jobs/<j>/<button>` by `jar`'s person, with its CSRF token when `csrf`.
+async fn press(app: &Router, (j, button): (&str, &str), jar: &CookieJar, csrf: bool) -> Reply {
+    let path = format!("/b/jobs/{j}/{button}");
     let token = csrf_token(jar).filter(|_| csrf).unwrap_or_default();
     let body = format!("csrf={token}");
     answer(app, request(&Method::POST, &path, jar, body)).await
@@ -465,5 +479,78 @@ async fn td_pick_73_the_one_not_found_answer(pool: PgPool) {
     assert_eq!(
         standing(&pool, (job, x.business)).await,
         QuoteStanding::Standing
+    );
+}
+
+/// PICK-040, PICK-051, BIZ-038: "Send a quote" and "Change your quote" on the job page open the
+/// quote form for the signed-in business, and the page never sends the person back to itself. A
+/// press with no CSRF token is refused.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn pick_051_the_job_page_opens_the_quote_form(pool: PgPool) {
+    catalog(&pool).await;
+    let (x, jar) = owner(&pool).await;
+    let (job, number) = carded(&pool, &[x.business], 1).await;
+    let mut db = pool.acquire().await.expect("db");
+    let types = ["AC not cooling".to_owned()];
+    let facts = record_job_facts(&mut db, job, "hvac_repair", &types).await;
+    facts.expect("facts");
+    drop(db);
+    let app = app(&pool);
+    let j = number.to_string();
+    for label in ["Send a quote", "Change your quote"] {
+        let shown = open(&app, number, &jar).await;
+        assert!(shown.text.contains(label), "{}", shown.text);
+        let to = format!("action=\"/b/jobs/{number}/quote\"");
+        assert!(shown.text.contains(&to), "{label}: {}", shown.text);
+        let forged = press(&app, (&j, "quote"), &jar, false).await;
+        assert_eq!(forged.status, 403, "{}", forged.text);
+        let opened = press(&app, (&j, "quote"), &jar, true).await;
+        assert_eq!(opened.status, 303, "{}", opened.text);
+        let form = opened.location.expect("the form's address");
+        assert!(form.starts_with(&format!("/b/a/quote/{job}/")), "{form}");
+        let page = answer(&app, request(&Method::GET, &form, &jar, String::new())).await;
+        assert_eq!(page.status, 200, "{}", page.text);
+        assert!(page.text.contains("name=\"notes\""), "the quote form");
+        quote(&pool, (job, x.business)).await;
+    }
+}
+
+/// PICK-051, SEC-019: once the job takes no quotes the press leads to the job page, which says
+/// so; signed out leads to sign-in; another business, an unknown number and a member without
+/// "Cards and quotes" get the one not-found answer.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn pick_051_the_quote_form_opens_only_for_who_may_quote(pool: PgPool) {
+    catalog(&pool).await;
+    let (x, jar) = owner(&pool).await;
+    let (_, z_jar) = owner(&pool).await;
+    let (job, number) = carded(&pool, &[x.business], 1).await;
+    let mut db = pool.acquire().await.expect("db");
+    let (business, mailbox) = (x.business, Uuid::new_v4());
+    let billing = Roles::new(false, true).expect("roles");
+    let added = add_member(&mut db, x, mailbox, billing, Timestamp::now()).await;
+    added.expect("member");
+    drop(db);
+    let biller = sign_in(&pool, SignInAddress { business, mailbox }).await;
+    let app = app(&pool);
+    let j = number.to_string();
+    for (asked, who) in [(&*j, &z_jar), ("9999999", &jar), (&*j, &biller)] {
+        let refused = press(&app, (asked, "quote"), who, true).await;
+        assert_eq!(refused.status, 404, "{asked}: {}", refused.text);
+        assert!(refused.text.contains(NOT_FOUND));
+    }
+    let out = ensure_pre_session(CookieJar::new()).expect("pre-session");
+    let signed_out = press(&app, (&j, "quote"), &out, true).await;
+    assert_eq!(signed_out.status, 401, "{}", signed_out.text);
+    let mut db = pool.acquire().await.expect("db");
+    let was = current(&mut db, job).await.expect("status").status;
+    let gone = (was, JobStatus::Cancelled);
+    let moved = move_to(&mut db, job, gone, Timestamp::now(), AuditActor::System).await;
+    assert!(moved.expect("cancelled").applied().is_some());
+    drop(db);
+    let closed = press(&app, (&j, "quote"), &jar, true).await;
+    let page = format!("/b/jobs/{number}");
+    assert_eq!(
+        (closed.status, closed.location.as_deref()),
+        (303, Some(&*page))
     );
 }

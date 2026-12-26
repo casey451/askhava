@@ -44,7 +44,7 @@ test("J2 TD-BIZ-22 TD-BIZ-25 FEE-001 FEE-010 FEE-016 PICK-021 PICK-022 D-1739 D-
   const business = await signUp(page);
   const seeded = seedPick({ business, feeCents: MEDIUM_CENTS });
   await openAsOwner(page, seeded, "pm_card_visa");
-  await expect(page.locator("#fee-line"), "FEE-010: no free win after day 90").toHaveText(/^Introduction fee by job size: \$75\. /);
+  await expect(page.locator("#fee-line"), "FEE-010: no free win after day 90; the seeded pick has no quote, so no reason shows").toHaveText("Introduction fee by job size: $75.");
   await expect(page.getByRole("link", { name: "Go back" })).toBeVisible();
   await page.getByRole("button", { name: "Confirm and pay $75" }).click();
   await expect(page.locator("#confirm-status")).toHaveText(WAITING);

@@ -21,12 +21,8 @@ use laftly_integration::{executed, one_connection};
 use laftly_jobs::api::quote_token::issue;
 use laftly_jobs::api::{JobStatus, move_to, record_job_facts};
 use laftly_ops::api::Actor;
-use laftly_payments::api::{Fee, Tier, pick_fee};
-use laftly_picks::api::ChosenTier;
-use laftly_portals::api::{
-    ConfirmFacts, PRE_SESSION_COOKIE, PickCodeKeys, confirm_page_with_tier, pick_flow_routes,
-    quote_page_routes,
-};
+use laftly_payments::api::pick_fee;
+use laftly_portals::api::{PRE_SESSION_COOKIE, PickCodeKeys, pick_flow_routes, quote_page_routes};
 use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use sha2::{Digest, Sha256};
@@ -34,6 +30,12 @@ use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
+#[path = "support/confirm_page.rs"]
+mod confirm_page;
+use confirm_page::confirm_page_served;
+
+/// The business that sent the tiers quote.
+const TIERS_BUSINESS: Uuid = Uuid::from_u128(0xb440_0001);
 const PHONE: &str = "+19285550162";
 const CODE: &str = "123456";
 const COOKIE: &str = "fake-pre-session-cookie-value-0440";
@@ -239,7 +241,7 @@ async fn quotes(db: &mut PgConnection, job: Uuid) {
          ($1, $3, 'firm', NULL, NULL, 19000, false, '', 'Sample wording', false, true, $5)",
     )
     .bind(job)
-    .bind(Uuid::from_u128(0xb440_0001))
+    .bind(TIERS_BUSINESS)
     .bind(Uuid::from_u128(0xb440_0002))
     .bind((ts(DAY) + jiff::SignedDuration::from_mins(1)).to_sqlx())
     .bind((ts(DAY) + jiff::SignedDuration::from_mins(2)).to_sqlx())
@@ -357,26 +359,8 @@ async fn td_fee_70_package_two_reaches_the_confirm_page(pool: PgPool) {
     assert_eq!((index, name.as_str(), cents), (1, "Plus", 80_000));
     let fee = pick_fee(&mut db, pick).await.expect("fee").expect("stored");
     assert_eq!(fee.cents, 7_500);
-    let tier = ChosenTier {
-        index: 1,
-        name,
-        cents: 80_000,
-    };
-    let facts = ConfirmFacts {
-        pick,
-        job_number: 1,
-        fee: Fee::Charged {
-            basis: Some(80_000),
-            tier: Tier::Medium,
-        },
-        waived: None,
-        terms_version: fee.terms_version,
-        paused: false,
-        press: Uuid::from_u128(0x440),
-        csrf: "fake-csrf".to_owned(),
-        stripe_key: "pk_test_fake".to_owned(),
-    };
-    let confirm = confirm_page_with_tier(&facts, None, Some(&tier)).expect("page");
+    drop(db);
+    let confirm = confirm_page_served(&pool, (TIERS_BUSINESS, pick), ts(DAY)).await;
     assert!(
         confirm.contains("The homeowner chose: Plus, $800.00."),
         "{confirm}"

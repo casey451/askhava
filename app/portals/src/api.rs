@@ -113,7 +113,6 @@ pub use crate::confirm_pay::CONFIRM_SEND_ROUTE;
 pub use crate::confirm_pay::PressCodes;
 pub use crate::confirm_pay::bank_answer_pairs;
 pub use crate::confirm_pay::check_link_code;
-pub use crate::confirm_pay::confirm_page_with_tier;
 pub use crate::confirm_pay::confirm_routes_with;
 pub use crate::confirm_pay::consume_confirm_link_code;
 pub use crate::confirm_pay::send_link_code;

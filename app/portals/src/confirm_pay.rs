@@ -22,16 +22,17 @@
 //! (FEE-041); success as
 //! "waiting for Stripe's confirmation", because details are released only from the verified
 //! webhook (`payments::api::stripe_webhook_routes`, PICK-022), never from this answer.
-//! The route that reads the facts, opens the pick's one PaymentIntent on the first load
-//! (`open_intent`, FEE-047) and charges is wired once its readers exist (D-1480).
+//! [`confirm_routes`] serves it: it reads the facts, opens the pick's one PaymentIntent on the
+//! first load (`open_intent`, FEE-047) and charges.
 //!
 //! [`may_confirm`] scopes that route to the signed-in principal: only the owner or a "Confirm and
 //! billing" member of the picked business may see the page or press (PICK-033, SEC-019, D-492,
 //! T084); the route calls it before reading any fact, and anyone else gets the denial.
 //!
-//! T440 (PICK-021, PICK-053, D-2332, D-3627): [`confirm_page_with_tier`] adds, for a pick of a
-//! tiers quote, the package the homeowner chose and its price above the fee line, whose basis
-//! line then reads that price; [`confirm_page_with_code`] is it with no package.
+//! PICK-021, PICK-034, PICK-053, D-2332: how the fee was set, and for a pick of a tiers quote the
+//! package the homeowner chose and its price, are the words of [`fee_words`]. The served page reads
+//! both through `picks::api::fee_shown`. When the reason for the fee is unknown, the page shows
+//! the fee with no reason.
 //!
 //! T541 (SEC-038, FEE-014, FEE-015, FEE-048, D-4710): a ticked save box stores the card only
 //! from Stripe's own answers: a paid press whose card will be stored (no saved card yet, or a
@@ -90,7 +91,7 @@ use laftly_payments::api::{
     ensure_customer, fee_at_pick, fee_terms_in_force, may_confirm as fee_terms_accepted,
     open_intent, pick_fee, record_card_fingerprint, save_card, saved_cards,
 };
-use laftly_picks::api::{Backup, ChosenTier, cant_take_job, end_for_fee_terms};
+use laftly_picks::api::{Backup, FeeShown, cant_take_job, end_for_fee_terms, fee_shown};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -118,6 +119,9 @@ use crate::security::{
 };
 use crate::session::{PortalsError, csrf_token};
 use crate::step_up_page::BUSINESS_STEP_UP_ROUTE;
+
+mod fee_words;
+use fee_words::FeeWords;
 
 /// The one refund line every Confirm page shows (PICK-021).
 pub const REFUND_LINE: &str = "Refund if you can't reach them: 2 call attempts at least 3 hours \
@@ -165,7 +169,8 @@ struct ConfirmView<'a> {
     job_number: i64,
     paused: bool,
     fee_dollars: u64,
-    basis: String,
+    /// The chosen package and how the fee was set.
+    words: FeeWords,
     no_fee_line: &'static str,
     button: String,
     paid: bool,
@@ -176,7 +181,6 @@ struct ConfirmView<'a> {
     csrf: &'a str,
     stripe_key: &'a str,
     code: Option<CodeStep>,
-    package: Option<String>,
     card_off: Option<&'static str>,
     answers: &'a [(String, String)],
 }
@@ -204,14 +208,6 @@ pub(crate) fn money(cents: u64) -> String {
     format!("${grouped}.{:02}", cents % 100)
 }
 
-/// How the basis was set, in the page's words (PICK-021, FEE-003, FEE-004).
-fn basis_line(basis: Option<u64>, tier: &str) -> String {
-    basis.map_or_else(
-        || format!("The price gets set on site, so the fee goes by this trade's usual visit fee: the {tier}."),
-        |cents| format!("Your {} quote makes this a {tier}.", money(cents)),
-    )
-}
-
 /// The page for `facts` (PICK-021, FEE-014, FEE-015, FEE-045, CON-029); see the module docs.
 ///
 /// # Errors
@@ -229,35 +225,23 @@ pub fn confirm_page_with_code(
     facts: &ConfirmFacts,
     code: Option<CodeStep>,
 ) -> Result<String, askama::Error> {
-    confirm_page_with_tier(facts, code, None)
+    let words = FeeWords::of(facts.fee);
+    render_page((facts, facts.into()), (code, words), None, &[])
 }
 
-/// [`confirm_page_with_code`] for a pick of a tiers quote: `package` is the package the homeowner
-/// chose (`picks.pick`'s stored package), shown as "The homeowner chose: <name>, $<price>." beside the
-/// fee and its basis (PICK-021, PICK-053, D-2332); `None` shows no package line.
-///
-/// # Errors
-/// The template's render error.
-pub fn confirm_page_with_tier(
-    facts: &ConfirmFacts,
-    code: Option<CodeStep>,
-    package: Option<&ChosenTier>,
-) -> Result<String, askama::Error> {
-    render_page((facts, facts.into()), (code, package), None, &[])
-}
-
-/// The page, with `card_off` (the served route's [`CARD_OFF_LINE`] or [`FEE_TERMS_LINE`], D-3813)
-/// shown in place of the card section and both scripts dropped.
+/// The page saying `words` about the fee, with `card_off` (the served route's [`CARD_OFF_LINE`] or
+/// [`FEE_TERMS_LINE`], D-3813) shown in place of the card section and both scripts dropped.
+/// `answers` are what the homeowner told us about the job.
 fn render_page(
     (facts, terms): (&ConfirmFacts, PageTerms),
-    (code, package): (Option<CodeStep>, Option<&ChosenTier>),
+    (code, words): (Option<CodeStep>, FeeWords),
     card_off: Option<&'static str>,
     answers: &[(String, String)],
 ) -> Result<String, askama::Error> {
-    let (tier, no_fee_line) = match (facts.fee, facts.waived) {
-        (Fee::FeeFree { .. }, _) => ("", FEE_FREE_LINE),
-        (Fee::Charged { tier, .. }, None) => (tier_name(tier), ""),
-        (Fee::Charged { tier, .. }, Some(_)) => (tier_name(tier), "No fee is due for this job."),
+    let no_fee_line = match (facts.fee, facts.waived) {
+        (Fee::FeeFree { .. }, _) => FEE_FREE_LINE,
+        (Fee::Charged { .. }, None) => "",
+        (Fee::Charged { .. }, Some(_)) => "No fee is due for this job.",
     };
     let paid = no_fee_line.is_empty();
     let fee_dollars = if paid { facts.fee.cents() / 100 } else { 0 };
@@ -271,7 +255,7 @@ fn render_page(
         job_number: facts.job_number,
         paused: facts.paused,
         fee_dollars,
-        basis: basis_line(facts.fee.basis(), tier),
+        words,
         no_fee_line,
         button,
         paid,
@@ -282,7 +266,6 @@ fn render_page(
         csrf: &facts.csrf,
         stripe_key: &facts.stripe_key,
         code,
-        package: package.map(|p| format!("The homeowner chose: {}, {}.", p.name, money(p.cents))),
         card_off,
         answers,
     }
@@ -1102,6 +1085,22 @@ struct Served<S, R> {
     terms: Option<ConfirmTerms<'static, &'static str>>,
 }
 
+impl<S, R> Served<S, R> {
+    fn new(
+        route: ConfirmRoute<S, R>,
+        security: WebSecurity,
+        codes: Option<PressCodes>,
+        terms: Option<ConfirmTerms<'static, &'static str>>,
+    ) -> Self {
+        Self {
+            route: Arc::new(route),
+            security,
+            codes,
+            terms,
+        }
+    }
+}
+
 impl<S, R> Clone for Served<S, R> {
     fn clone(&self) -> Self {
         Self {
@@ -1419,10 +1418,10 @@ where
     let key = route.settings.as_ref().map(|s| s.publishable_key.clone());
     let csrf = csrf_token(jar).ok_or(())?;
     let csrf_key = (csrf, key.unwrap_or_default(), PageTerms::from(terms));
-    let answers = bank_answer_pairs(&mut db, mine.fee.job)
-        .await
-        .map_err(|_| ())?;
-    served_page(mine, (number, paused, code), shown, csrf_key, &answers)
+    let answers = bank_answer_pairs(&mut db, mine.fee.job).await;
+    let fee = fee_shown(&mut db, mine.pick, &mine.fee).await;
+    let read = (answers.map_err(|_| ())?, fee.map_err(|_| ())?);
+    served_page(mine, (number, paused, code), shown, csrf_key, read)
 }
 
 /// The tier a stored fee of `cents` is (FEE-001).
@@ -1432,8 +1431,8 @@ fn tier_of(cents: u64) -> Option<Tier> {
         .find(|t| t.cents() == cents)
 }
 
-/// FEE-005, D-1871: the fee fixed at the pick, as the page shows it; no stored basis exists, so
-/// the page shows none (D-3717).
+/// FEE-005, D-1871: the amount and tier of the fee fixed at the pick. Its `basis` stays empty: how
+/// the fee was set comes from [`FeeWords`].
 fn shown_fee(fee: &StoredPickFee) -> Fee {
     match tier_of(fee.cents).filter(|_| fee.charged) {
         Some(tier) => Fee::Charged { basis: None, tier },
@@ -1466,7 +1465,7 @@ fn served_page(
     (job_number, paused, code): (i64, bool, Option<CodeStep>),
     (card_off, waived): Shown,
     (csrf, stripe_key, terms): (String, String, PageTerms),
-    answers: &[(String, String)],
+    (answers, fee): (Vec<(String, String)>, FeeShown),
 ) -> Result<Response, ()> {
     let facts = ConfirmFacts {
         pick: mine.pick,
@@ -1479,7 +1478,8 @@ fn served_page(
         csrf,
         stripe_key,
     };
-    let html = render_page((&facts, terms), (code, None), card_off, answers).map_err(|_| ())?;
+    let words = FeeWords::new(&fee, facts.fee);
+    let html = render_page((&facts, terms), (code, words), card_off, &answers).map_err(|_| ())?;
     Ok((StripeConfirmCsp, Html(html)).into_response())
 }
 
@@ -2425,22 +2425,6 @@ where
     R: ReleaseSink,
 {
     confirm_routes_for_env((route, codes), Environment::Dev)
-}
-
-impl<S, R> Served<S, R> {
-    fn new(
-        route: ConfirmRoute<S, R>,
-        security: WebSecurity,
-        codes: Option<PressCodes>,
-        terms: Option<ConfirmTerms<'static, &'static str>>,
-    ) -> Self {
-        Self {
-            route: Arc::new(route),
-            security,
-            codes,
-            terms,
-        }
-    }
 }
 
 impl Visit {
