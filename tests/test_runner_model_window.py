@@ -725,3 +725,9 @@ def test_a_ledger_the_limit_dropped_stays_dropped_when_the_other_lane_hands_in()
     assert out["usage"]["by_task"] == {"T002": {"output_tokens": 50}} and mw.ended(win, out)
     kept = cycle._ours_onto(base, ours, copy.deepcopy(base))["usage"]["windows"]
     assert kept == ours["usage"]["windows"]  # with no drop meanwhile the windows still take this attempt's tokens
+
+
+def test_the_public_job_log_never_holds_the_sessions_turns() -> None:
+    """D-7689: the repository is public, so the session's full output stays out of its logs."""
+    step = next(s for s in _backup_steps() if str(s.get("uses", "")).startswith("anthropics/claude-code-action@"))
+    assert step["with"]["show_full_output"] is False

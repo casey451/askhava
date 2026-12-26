@@ -552,9 +552,9 @@ jobs:
           RUNNER_SMOKE_BACKGROUND: "1"
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          # The session's own turns in the job log (private repository; secrets stay masked), so a session
-          # that stops early can be diagnosed (D-503).
-          show_full_output: true
+          # Never the session's own turns in the job log: this repository is public, so anyone could read them
+          # (D-7689). A session that stops early is diagnosed from its execution file, which the steps below read.
+          show_full_output: false
           # A task's PR is merged by the Claude App's auto-merge, so the merge and ci events that start
           # the next cycle carry the bot as actor; the action refuses bot-started runs unless named here.
           # The prompt is fixed in this file, never taken from the event (D-505).
