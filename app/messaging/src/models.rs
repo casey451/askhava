@@ -1,8 +1,8 @@
-//! The outbox, sender-directory, inbox, delivery-event, opt-out event and suppression rows and
-//! their queries, all in the `messaging` schema (TXT-011, TXT-012, TXT-013, CON-014,
-//! CON-035). No query holds a phone number, only opaque IDs, keys, Twilio message SIDs and
-//! blind-index digests (PRIV-002). The outbox row is the message log entry (TXT-019) and the
-//! opt-out event keeps its inbound message (CON-036).
+//! Defines the `messaging` rows for texts, senders and opt-outs, and their queries.
+//!
+//! No query here holds a phone number: only opaque IDs, keys, Twilio message IDs and digests.
+//!
+//! Requirements: CON-014, CON-035, CON-036, PRIV-002, TXT-011, TXT-012, TXT-013, TXT-019.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -659,8 +659,8 @@ pub(crate) async fn find_sender(
     .map_err(|_| OutboxError::Database)
 }
 
-/// The business that sender-directory phone `line` is linked to; `None` for an unlinked phone or
-/// an ID that is no line, such as a business ID stored before D-2042 closed.
+/// The business that sender-directory phone `line` is linked to; `None` for an unlinked phone or an
+/// ID that is no line, such as a business ID in an older row.
 pub(crate) async fn line_business(
     db: &mut PgConnection,
     line: Uuid,

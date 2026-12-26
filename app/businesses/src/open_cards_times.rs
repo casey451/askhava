@@ -1,10 +1,9 @@
-//! Each person's open-cards email times (CARD-022, BIZ-037).
+//! Stores when each person wants the daily open-cards email.
 //!
-//! A person who gets job cards chooses up to two of 8 a.m., noon and 5 p.m. Arizona time for the
-//! open-cards email, or none ("off"); with no choice stored they get it at 5 p.m. The choice is
-//! per person, one `businesses.open_cards_time` row per team member (migration 0133), set only by
-//! that person for themselves on the portal home ([`set_open_cards_times`]) and read by the
-//! composer through [`open_cards_times`]. No contact value is stored (PRIV-001).
+//! They choose up to two of 8 a.m., noon and 5 p.m. Arizona time, or none; with no choice it goes
+//! at 5 p.m. Only that person can change it ([`set_open_cards_times`]). `picks` reads it with
+//! [`open_cards_times`].
+//! Requirements: BIZ-037, CARD-022, PRIV-001.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

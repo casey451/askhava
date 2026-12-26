@@ -1,15 +1,15 @@
-//! Automatic refund rules for an introduced pick, judged from the call log (FEE-022 to FEE-025,
-//! FEE-035, CALL-007).
+//! Decides from the call log whether a business gets its fee back.
 //!
-//! Pure: facts in, a [`RefundDecision`] out; nothing here talks to Stripe or the database.
-//! `picks` gathers the facts (the call log, replies, the cancel) and calls `payments::api`.
-//! Talking means any call in either direction answered by a person, whatever its length;
-//! a machine answer never counts and the homeowner's own calls are never business attempts
-//! (CALL-007). Each pick is refunded at most once: a pick already refunded is never
-//! refunded again, and every refund of a pick carries the one [`refund_label`] (FEE-026). A
-//! no-show is never refunded (FEE-035); [`no_show`] only says whether one is recorded,
-//! and a business that talked to the homeowner is never a no-show. FEE-026's retry and
-//! its block on a disputed charge are T066's (`refunds.rs`, `disputes.rs`), not modelled here.
+//! Pure: facts in, a [`RefundDecision`] out, with no Stripe and no database. `picks` gathers the
+//! facts. Talking means any call, in either direction, answered by a person; a machine never
+//! counts, and the homeowner's own calls are never the business's attempts. A no-show is not
+//! refunded, and a business that did talk is never a no-show ([`no_show`]).
+//!
+//! Every refund of a pick carries the one [`refund_label`], so it is refunded at most once. Retries
+//! and the block on disputed charges are in `refunds.rs` and `disputes.rs`.
+//!
+//! Not connected yet: `decide_cancel`, the refund when a homeowner cancels (see `docs/status.md`).
+//! Requirements: CALL-007, FEE-022 to FEE-025, FEE-026, FEE-035.
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::is_business_hours;
@@ -229,9 +229,9 @@ pub struct CancelFacts<'a> {
     pub refunded_before: bool,
 }
 
-/// FEE-023, FEE-024, FEE-025, FEE-026: the refund on a homeowner's cancel. A charge
-/// taken after the cancel is always refunded; otherwise the business is refunded only if no call
-/// in either direction was answered by a person before the cancel.
+/// Not connected yet (see `docs/status.md`). The refund when a homeowner cancels: always for a
+/// charge taken after the cancel, and otherwise only if no call, in either direction, was answered
+/// by a person before the cancel (FEE-023, FEE-024, FEE-025, FEE-026).
 #[must_use]
 pub fn decide_cancel(facts: &CancelFacts<'_>) -> RefundDecision {
     let Some(charged_at) = facts.charged_at else {

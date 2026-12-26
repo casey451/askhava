@@ -1,51 +1,14 @@
-//! The Stripe webhook route: the only way a paid pick is released, and the one door through which
-//! Stripe's refund, dispute and early-fraud-warning events reach `payments` (PICK-022, SEC-016,
-//! SEC-017, SEC-039, SEC-049, FEE-026, FEE-027,
-//! FEE-052, TD-FEE-25, TD-FEE-43, TD-SEC-31).
-//!
-//! `POST` [`STRIPE_WEBHOOK_PATH`] takes a Stripe event in this order and nothing else sees it
-//! first: the source address, read as SEC-040 takes it (`ClientIpPolicy::client_ip` over the
-//! socket peer), must be on the committed copy of Stripe's webhook list in sandbox and live, or
-//! the stand-in's host in stand-in mode (`check_webhook_source`, SEC-049); then the
-//! `Stripe-Signature` is checked on the raw body with the 5-minute tolerance (`verify_webhook`,
-//! SEC-016, SEC-039). Either refusal is a 403 with one log line (`refuse`).
-//!
-//! A checked event is parsed once into a [`Dispatch`]; an event of the other mode or another
-//! account, with a malformed `evt_…` ID or of a type nothing handles is acknowledged and changes
-//! nothing. An event ID already in `payments.webhook_event` answers 200 and changes nothing
-//! (SEC-017). Then: `payment_intent.succeeded` goes to [`paid_release`] (livemode,
-//! account, the pick's own PaymentIntent, a re-fetch from Stripe) and only a [`Releasable`]
-//! reaches the [`ReleaseSink`], whose holder mints the `ReleaseProof` and releases once;
-//! `refund.updated` and `charge.refund.updated` go by the refund's status, and `refund.failed`
-//! always, to `refund_succeeded`, `refund_failed` or `refund_canceled` (a `succeeded`
-//! status is the one Stripe can still leave, P13, so it is first re-read through the adapter and
-//! the state Stripe reports now is applied, a `succeeded` re-read handed on whole so its amount
-//! and currency are checked); `charge.dispute.created` goes to `record_dispute`;
-//! `charge.dispute.closed` writes one audit row and one High alert per dispute and, only
-//! when its `status` is `won`, appends once per dispute a `countering-fee-return` of the recorded
-//! countering fee (if one was recorded) and a `dispute-reversal` of the disputed amount, in the
-//! event's transaction (FEE-050); `radar.early_fraud_warning.created` enqueues one [`FRAUD_WARNING_KIND`] task for the
-//! charge's pick, which `picks` runs through `picks::api::fraud_warning`. The two
-//! last write the event row in the transaction of their effect; the release and the refund and
-//! dispute handlers commit their own transaction (each is idempotent by its own row or key) and
-//! the event row is written right after, so a crash between the two is a resend they absorb.
-//! Storage, Stripe access or release sink errors answer 500 so Stripe sends
-//! the event again. An event for an unknown object answers 200: a refund no row holds still gets
-//! its event row (its handler changed nothing), a dispute on a charge no pick made writes nothing;
-//! an early fraud warning whose PaymentIntent no pick made commits its event row with one High
-//! [`FRAUD_WARNING_ALERT`] and queues nothing (FEE-052). A `charge.dispute.closed` for a
-//! dispute not yet recorded answers 500, so Stripe resends it after its `charge.dispute.created`;
-//! an early fraud warning whose pick has a `payments.pick_intent` row but no `charge_evidence` row
-//! yet answers 500 too, and raises one High [`FRAUD_WARNING_ALERT`] for the pick in its own short
-//! transaction unless one is open, so the owner hears of it once however often Stripe resends;
-//! a `charge.dispute.created` for such a pick does the same with one High
-//! [`DISPUTE_EARLY_ALERT`] and records nothing until the row exists. An event of a
-//! handled type whose object lacks a field the handler needs (a dispute
-//! with no evidence due date, a `payment_intent.succeeded` whose `metadata.pick_id` is missing or
-//! not a UUID) is logged and raises one High [`UNREADABLE_EVENT_ALERT`] in the event row's
-//! transaction, so the owner handles it by hand; nothing is released from untrusted metadata, and
-//! the nightly reconcile still matches the charge
-//! by its PaymentIntent (FEE-027, FEE-029).
+//! Receives Stripe's webhook: the main way a paid pick is released.
+//! [`STRIPE_WEBHOOK_PATH`] checks the sender's address and then the signature on the raw body,
+//! before anything reads the event. An event for another mode or account, or of a type nobody
+//! handles, changes nothing, and an event ID already stored is not handled again.
+//! A payment goes to [`paid_release`] and then the [`ReleaseSink`]; refunds and disputes go to
+//! their own files; a fraud warning becomes a [`FRAUD_WARNING_KIND`] task. A failure on our side
+//! answers 500, so Stripe sends the event again; every effect is safe to repeat.
+//! An event that lacks a field we need raises [`UNREADABLE_EVENT_ALERT`] for the owner. Nothing is
+//! ever released from metadata alone.
+//! Requirements: FEE-026, FEE-027, FEE-029, FEE-050, FEE-052, PICK-022, SEC-016, SEC-017, SEC-039,
+//! SEC-040, SEC-049, TD-FEE-25, TD-FEE-43, TD-SEC-31.
 
 use std::future::Future;
 use std::net::{IpAddr, SocketAddr};
@@ -82,6 +45,11 @@ use crate::release_proof::{
 };
 
 /// The Stripe webhook's path (SEC-039).
+///
+/// The sender's address must be on our own copy of Stripe's list, or be the stand-in's when the app
+/// runs with fakes. The signature is checked on the raw bytes, and one older than 5 minutes is
+/// refused, so a captured request can't be sent again later. Either refusal is a 403 with one log
+/// line.
 pub const STRIPE_WEBHOOK_PATH: &str = "/webhooks/stripe";
 
 /// The `picks` task an early fraud warning enqueues, payload `{"pick": …}`, one per pick (FEE-052);
@@ -98,9 +66,23 @@ const PICK_SUBJECT: &str = "payments.pick_intent";
 
 /// The High alert kind of a handled Stripe event whose object the route cannot read (FEE-027);
 /// one per event ID, no subject (the event names no record `payments` holds).
+///
+/// It is written in the same transaction as the event's own row, so it is raised once. Examples are
+/// a dispute with no due date, or a payment whose pick ID is missing. The owner handles it by hand,
+/// and the nightly reconcile still matches a charge by its PaymentIntent.
 pub const UNREADABLE_EVENT_ALERT: &str = "payments.stripe_event_unreadable";
 
 /// The event types the route acts on besides `payment_intent.succeeded`.
+///
+/// Some events come before we have what they need. A closed dispute we never recorded, or a dispute
+/// or fraud warning for a pick whose charge evidence isn't stored yet, answers 500, so Stripe sends
+/// it again later. The last two also raise one alert each, however often they come.
+///
+/// An event about something we don't know answers 200. A refund with no row, or a fraud warning for
+/// a payment no pick made, keeps its event row; that fraud warning also alerts the owner. A dispute
+/// on a charge no pick made writes nothing.
+///
+/// Any other type of event is acknowledged and ignored.
 const HANDLED: [&str; 6] = [
     "refund.failed",
     "refund.updated",
@@ -124,6 +106,24 @@ pub trait ReleaseSink: Send + Sync + 'static {
 /// What the route needs: the pool, the Stripe client used for the re-fetch, the webhook signing
 /// secret, the configured [`StripeAccount`], the adapter mode and stand-in host for the source
 /// rule, the SEC-040 client-address policy, the clock and the release sink (SEC-039, SEC-049).
+///
+/// What each event does, once its sender, signature, mode and account are checked:
+/// - `payment_intent.succeeded` clears the pick with [`paid_release`], and the [`ReleaseSink`]
+///   releases it.
+/// - A `succeeded` payment for a pick that already ended releases nothing, and is refunded once.
+/// - A refund event moves the refund on by its status. A `succeeded` one is read from Stripe again
+///   first, because it is the one status Stripe can still take back.
+/// - `charge.dispute.created` records the dispute.
+/// - `charge.dispute.closed` writes one audit row and one alert. A dispute that was won also gives
+///   back its amount and the fee for answering it.
+/// - `radar.early_fraud_warning.created` queues a task that `picks` runs.
+///
+/// The last two store the event in the same transaction as their effect. The others commit their
+/// effect first and the event right after. A crash in between means Stripe sends the event again,
+/// and each effect is keyed so that it happens once.
+///
+/// A failure of our database, of Stripe or of the release answers 500, and nothing is stored as
+/// done. Everything else answers 200, so Stripe stops sending it.
 pub struct StripeWebhook<S, R> {
     /// The app's pool.
     pub pool: PgPool,
@@ -202,7 +202,7 @@ fn rejected(error: laftly_adapters::api::SignatureError) -> StatusCode {
     StatusCode::from_u16(refuse(WebhookVendor::Stripe, error)).unwrap_or(StatusCode::FORBIDDEN)
 }
 
-/// A checked event's ID, type and what it asks for, parsed once (SEC-039, rust brain R1).
+/// A checked event's ID, type and what it asks for, parsed once (SEC-039).
 struct Event {
     id: String,
     kind: String,
@@ -368,8 +368,8 @@ fn status(event: &Event, acted: Acted) -> StatusCode {
 }
 
 /// The High alert kind of a success [`paid_release`] refused for a reason the owner must see: money
-/// may have moved with no release (SEC-049, D-4763 m3). One kind per reason, so
-/// `raise_alert_once` keeps one open alert per pick and reason.
+/// may have moved with no release (SEC-049). One kind per reason, so `raise_alert_once` keeps one
+/// open alert per pick and reason.
 fn refused_alert(refused: &ReleaseError) -> Option<&'static str> {
     match refused {
         ReleaseError::WrongAmount => Some("payments.success_refused_wrong_amount"),
@@ -380,10 +380,10 @@ fn refused_alert(refused: &ReleaseError) -> Option<&'static str> {
     }
 }
 
-/// PICK-022, SEC-049, D-4763 m3, D-5171: hands back `refused`, first raising its one High alert
-/// (the pick's ID and the reason only) when the event names the pick's own stored PaymentIntent;
-/// a success naming another intent, or a pick with none, raises nothing. A failed read or alert
-/// write is `Database`, so Stripe resends.
+/// Hands back `refused`, first raising its one High alert (the pick's ID and the reason only) when
+/// the event names the pick's own stored PaymentIntent; a success naming another intent, or a pick
+/// with none, raises nothing. A failed read or alert write is `Database`, so Stripe resends
+/// (PICK-022, SEC-049).
 async fn alerted(
     pool: &PgPool,
     event: &VerifiedStripeEvent,
@@ -740,7 +740,7 @@ async fn unmatched_warning(conn: &mut PgConnection, intent: &str) -> Result<Foun
 
 #[cfg(test)]
 mod tests {
-    //! TD-SEC-31 at the route (SEC-039, SEC-049); the database cases of the release are T189's
+    //! TD-SEC-31 at the route (SEC-039, SEC-049); the database cases of the release are in
     //! `tests/integration/tests/confirm_and_pay.rs`, those of the dispatch
     //! `tests/integration/tests/stripe_webhook_dispatch.rs` (TD-FEE-43). Fake data only.
     use std::sync::Mutex;

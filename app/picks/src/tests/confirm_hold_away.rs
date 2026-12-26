@@ -1,6 +1,7 @@
-//! The pure HOLD, Away and emergency-window rules (TD-PICK-20, TD-PICK-21, TD-PICK-23;
-//! PICK-043, PICK-044, BIZ-034). Fake job numbers only; times are Arizona wall-clock in November
-//! 2026.
+//! Checks the pure rules for Hold, Away and the emergency window.
+//!
+//! Fake job numbers only. Times are Arizona time in November 2026.
+//! Requirements: BIZ-034, PICK-043, PICK-044, TD-PICK-20, TD-PICK-21, TD-PICK-23.
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_businesses::api::Roles;

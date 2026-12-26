@@ -1,19 +1,15 @@
-//! A payment that succeeds after its job moved on is refunded automatically, exactly once, and
-//! the owner is told (FEE-021).
+//! Refunds, once, a payment that succeeded after its pick had already ended.
 //!
-//! `payments` never reads job or pick tables, so `picks`, which knows the pick moved on,
-//! passes that down as [`PickNow`] when Stripe's success reaches it; `payments` also counts its own
-//! record of the pick (`pick_intent.ended_at`, set when it ended the pick itself). In the caller's
-//! transaction, [`late_success`] queues one [`LATE_KIND`] task per pick, deduplicated by the pick,
-//! and raises the [`LATE_SUCCESS_ALERT`] only when that task is new, so the owner is told once
-//! however often the success is reported. The task's handler, [`run_late_refund`], calls Stripe
-//! outside any transaction (R11) through `request_refund`, which refunds a pick once (FEE-026).
+//! `payments` can't read job or pick tables, so `picks` passes down what it knows
+//! as [`PickNow`]. [`late_success`] runs in every transaction that stores a
+//! success. It queues one task per pick and tells the owner once, however often
+//! Stripe reports the success, and whether the success or the pick's end came
+//! first.
 //!
-//! FEE-018, FEE-020: the refund row's trigger is its own `late-success`
-//! ([`LATE_TRIGGER`]), and every success `payments` stores calls [`late_success`] in its own
-//! transaction, so a success on a pick `payments` ended (the 4-hour end or the card-fix window)
-//! is queued whether the webhook, the charge check, or both record it, and whether the end or the
-//! success commits first.
+//! [`run_late_refund`] calls Stripe outside any transaction through
+//! `request_refund`, which refunds a pick only once.
+//!
+//! Requirements: FEE-018, FEE-020, FEE-021, FEE-026.
 
 use jiff::Timestamp;
 use laftly_core::api::{HandlerError, NewTask, enqueue};
@@ -29,6 +25,10 @@ use crate::refund_stripe::RefundStripe;
 use crate::refunds::request_refund;
 
 /// The `core.task` kind that refunds a late success (FEE-021); one per pick.
+///
+/// Two cases lead here: the job moved on while the payment was in flight, or `payments` ended the
+/// pick itself, after 4 hours without Stripe or when the time to fix the card ran out. The refund
+/// keeps its own trigger, [`LATE_TRIGGER`], so the ledger shows why it was made.
 pub const LATE_KIND: &str = "payments.late_success_refund";
 /// The alert raised once per pick whose payment succeeded after it moved on (FEE-021).
 pub const LATE_SUCCESS_ALERT: &str = "payments.late_success";

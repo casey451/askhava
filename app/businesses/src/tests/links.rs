@@ -1,7 +1,8 @@
-//! Pure checks of the review links and the sign-up names (BIZ-052, SEC-041, BIZ-022, LIC-011;
-//! D-3034, D-3037, D-7653): the Business Profile and Yelp page shapes, the phone and nested-link
-//! refusals, the guarded opener's mapping of a fetch result and the city license number screen.
-//! Fake links and numbers only; no network.
+//! Checks the review links and the sign-up names, with no network.
+//!
+//! It covers the page shapes, the refusal of phones and nested links, what each fetch result means,
+//! and the city license number. Fake links and numbers only.
+//! Requirements: BIZ-022, BIZ-052, LIC-011, SEC-041.
 
 use laftly_adapters::api::FetchError;
 

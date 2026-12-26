@@ -1,5 +1,5 @@
-//! FEE-021, FEE-020, PICK-044: reconcile a Confirm press racing the end of its pick, and close the
-//! payment of a pick that ended with no press.
+//! Closes the payment of a pick that ended while its business was pressing Confirm, or before.
+//! Requirements: FEE-020, FEE-021, PICK-044.
 
 use jiff::Timestamp;
 use sqlx::{PgConnection, types::Uuid};

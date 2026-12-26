@@ -1,21 +1,12 @@
-//! The stored owner-portal "Spanish conversations" switch and the records it rests on (TXT-039,
-//! TXT-043).
+//! Stores the owner's switch for Spanish conversations, and what it needs before it can be on.
 //!
-//! `messaging.spanish_switch` is append-only: each change is a new row and the newest is in force;
-//! no row reads off, the launch state (TXT-039). [`spanish_switch`] gives the stored
-//! [`SpanishSwitch`]: an "on" row reads on only while its recorded professional review still
-//! covers every Spanish template at its current version, so a template added or changed after the
-//! review turns Spanish conversations off until a new review is recorded. A template's
-//! version is the lowercase hex SHA256 of its Spanish text from `Registry::template(id,
-//! Language::Es)` ([`template_version`]): a changed Spanish text is a new version.
-//! [`turn_spanish_on`] stores an "on" row only when [`SpanishRecords`] hold the review's date, its
-//! reviewer and versions covering every Spanish template, the campaign note's date and reference
-//! and a non-empty Spanish sample (TXT-043); otherwise it stores nothing and answers
-//! [`SpanishChange::Refused`] naming each [`Missing`] item. [`turn_spanish_off`] always succeeds.
-//! Each stored change writes one `ops` audit row in the same transaction holding the owner's ID,
-//! the row's ID and the from and to states only, never the reviewer, reference or sample
-//! (PRIV-028). The inbound text route and its retry (`server`) read the switch per message; the
-//! owner portal (`portals`) asks for the SEC-043 fresh factor before either change.
+//! [`turn_spanish_on`] needs a professional review that covers every Spanish template as it reads
+//! today, a note from the texting campaign and a sample. Without them it stores nothing and says
+//! what is [`Missing`]. If a template changes later, its [`template_version`] no longer matches and
+//! the switch reads off until a new review is recorded.
+//! Rows are only ever added, and the newest counts; with none, Spanish is off. The audit row holds
+//! IDs and states, never the reviewer or the sample.
+//! Requirements: PRIV-028, SEC-043, TXT-039, TXT-043.
 
 use std::collections::BTreeMap;
 

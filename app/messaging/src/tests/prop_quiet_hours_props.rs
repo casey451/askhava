@@ -1,4 +1,6 @@
-//! Property tests for quiet hours (TD-QH-01 property, QH-001, QH-002, QH-006, QH-008, QH-009).
+//! Property tests: no text goes out in quiet hours, whatever the time and time zone.
+//!
+//! Requirements: QH-001, QH-002, QH-006, QH-008, QH-009, TD-QH-01.
 
 use jiff::{SignedDuration, Timestamp};
 use proptest::prelude::*;

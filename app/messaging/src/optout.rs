@@ -1,23 +1,15 @@
-//! The one suppression list and the opt-out flow (CON-008 to CON-011, CON-013 to CON-017, CON-030,
-//! CON-035, CON-036).
+//! Keeps the one suppression list, and runs what happens when someone opts out.
 //!
-//! [`on_inbound_text`] runs the rules' detector on an inbound text's scrubbed words and the
-//! provider's `OptOutType`: an opt-out puts the number on `messaging.suppression` at once and logs
-//! the event with its channel, how it was detected, its inbox row (kept after the body is cut,
-//! CON-036) and when (a repeat too); the app queues the one CON-009 confirmation only for words the
-//! provider did not answer, only on the first opt-out, and never while texting is paused (the
-//! caller emails it instead, CON-030). The provider's START or UNSTOP (`OptOutType=START`) takes
-//! the number off (CON-015) under its opt-out lock, so a START during a re-key lifts every row,
-//! and only when no opt-out after it renewed the listing; anything else from a listed number sends nothing, and an emergency in it or in the
-//! opt-out raises a critical alert (CON-016, CON-017). [`suppress`] is the entry for every other
-//! channel (email, email reply, help form, portal switch; owner-recorded via [`suppress_logged`]).
-//! [`send_checked`] is the one way a queued text goes out: it refuses a listed number except the
-//! confirmation within 5 minutes and the HELP reply (CON-013), and a 21610 refusal lists the number
-//! and blocks the row, which is never retried (CON-014). Numbers are held only as blind-index
-//! digests (PRIV-002).
-//! CON-032's pre-Gate C docs test maps the FCC order's items to the tests that prove this file:
-//! TD-CON-04 (`tests::optout_words`), TD-CON-05, TD-CON-13 and TD-CON-20
-//! (`tests/integration/tests/optout_flow.rs`).
+//! [`on_received_read`] handles an inbound text: an opt-out lists the number at once and logs it,
+//! and the confirmation goes once, only for words the provider didn't answer itself. The provider's
+//! START takes the number off, unless a later opt-out renewed it. [`suppress`] is the way in for
+//! every other channel. The list applies to every text, whoever asked for it.
+//! Every change to a number holds its lock, so an opt-out and a START can't cross. Numbers are held
+//! only as digests.
+//! Tests that must stay green: `tests::optout_words` (TD-CON-04) and
+//! `tests/integration/tests/optout_flow.rs`.
+//! Requirements: CON-008, CON-009 to CON-011, CON-013, CON-014, CON-015, CON-016, CON-017, CON-030,
+//! CON-032, CON-035, CON-036, PRIV-002, TD-CON-04, TD-CON-05, TD-CON-13, TD-CON-20.
 
 use std::sync::Arc;
 
@@ -112,6 +104,10 @@ impl std::fmt::Debug for InboundText<'_> {
 }
 
 /// What the caller does next after [`on_inbound_text`].
+///
+/// An opted-out number that writes anything but START gets no text back. An emergency in such
+/// a message, or in the opt-out itself, still raises a critical alert for the owner. The
+/// confirmation is never sent late: when texting is off it goes by email instead.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
     /// The number is on the list. `confirmation` is the outbox row of the app's one confirmation,
@@ -139,17 +135,17 @@ pub enum Outcome {
     Open,
 }
 
-/// Applies one inbound text to the suppression list (CON-008 to CON-011, CON-013, CON-015 to
-/// CON-017, CON-030, CON-035) in one transaction, `now` from the caller's clock, `secret` the
-/// `ID_SECRET` for the confirmation's key. It takes the number's opt-out lock before it reads
-/// whether the number is listed, so a STOP that waited on a START sees the lift and gets its
-/// CON-009 confirmation. START takes that lock and lifts only a listing no later opt-out
-/// renewed: it lifts when no opt-out event of the number is effective after this START's
-/// `messaging.inbox.received_at` (an equal time lifts), else it lifts nothing, logs no `start`
-/// event and answers [`Outcome::Suppressed`], so a rerun of a START received before a later STOP
-/// leaves the number listed (CON-015). A START whose inbox row is missing
-/// (the fake IDs unit tests use) counts as received at `now`; the inbound path calls
-/// [`on_received_text`] instead.
+/// Used only by tests: `server` calls [`on_received_read`], which works the same. Applies one
+/// inbound text to the suppression list (CON-008 to CON-011, CON-013, CON-015 to CON-017, CON-030,
+/// CON-035) in one transaction, `now` from the caller's clock, `secret` the `ID_SECRET` for the
+/// confirmation's key. It takes the number's opt-out lock before it reads whether the number is
+/// listed, so a STOP that waited on a START sees the lift and gets its CON-009 confirmation. START
+/// takes that lock and lifts only a listing no later opt-out renewed: it lifts when no opt-out
+/// event of the number is effective after this START's `messaging.inbox.received_at` (an equal time
+/// lifts), else it lifts nothing, logs no `start` event and answers [`Outcome::Suppressed`], so a
+/// rerun of a START received before a later STOP leaves the number listed (CON-015). A START whose
+/// inbox row is missing (the fake IDs unit tests use) counts as received at `now`; the inbound path
+/// never does that.
 ///
 /// # Errors
 ///
@@ -164,11 +160,11 @@ pub async fn on_inbound_text(
     apply_inbound(db, keys, (msg, detected), (now, MissingInbox::ReceivedNow)).await
 }
 
-/// [`on_inbound_text`] for the real inbound path, its delivery and `inbound_retry`'s rerun
-/// (CON-015, CON-035): a START whose `messaging.inbox` row is missing, which happens only
-/// when `consent_purge` deleted her data while a retry of it was queued, lifts nothing, logs no
-/// `start` event, raises one Normal `messaging.stale_start` alert whose subject is the inbox ID
-/// (IDs only, PRIV-006) and answers [`Outcome::Suppressed`], so she can text START again.
+/// Used only by tests: [`on_received_read`] is the real path. As [`on_inbound_text`], but (CON-015,
+/// CON-035) a START whose `messaging.inbox` row is missing, which happens only when `consent_purge`
+/// deleted their data while a retry of it was queued, lifts nothing, logs no `start` event, raises
+/// one Normal `messaging.stale_start` alert whose subject is the inbox ID (IDs only, PRIV-006) and
+/// answers [`Outcome::Suppressed`], so they can text START again.
 ///
 /// # Errors
 ///
@@ -214,10 +210,10 @@ enum MissingInbox {
 /// The shared body of [`on_inbound_text`] and [`on_received_read`] (CON-008 to CON-011, CON-013,
 /// CON-015 to CON-017, CON-030, CON-035), classified from the opt-out verdict `detected`.
 ///
-/// L-2214 distinguishes when the provider message arrived from when we process it.
-/// A retry after quiet hours still uses the original inbox receipt for both CON-022
-/// retention and CON-015 START ordering. The processing time stamps the new event.
-/// See `retry_keeps_the_inbox_receipt_across_quiet_hours` and
+/// When the message arrived and when we process it are two different times. A retry after quiet
+/// hours still uses the original inbox receipt for both CON-022 retention and CON-015 START
+/// ordering. The processing time stamps the new event. See
+/// `retry_keeps_the_inbox_receipt_across_quiet_hours` and
 /// `delayed_contact_expires_from_receipt_and_stays_purged`.
 async fn apply_inbound(
     db: &mut PgConnection,
@@ -274,6 +270,10 @@ const STALE_START_ALERT: &str = "messaging.stale_start";
 /// listing only if no opt-out of the number is effective after this START was received; else it
 /// answers as a listed text without START does. A missing inbox row counts as received at `now`
 /// or, for [`MissingInbox::FailClosed`], raises the stale-START alert and lifts nothing.
+///
+/// A START that arrives after a newer opt-out lifts nothing: the opt-out was the person's
+/// last word. All of a number's rows are lifted together, whichever index key they are filed
+/// under.
 async fn resubscribe(
     tx: &mut PgConnection,
     digests: &[(u16, [u8; 32])],
@@ -348,10 +348,10 @@ async fn opted_out_after(
     .map_err(|_| OutboxError::Database)
 }
 
-/// TXT-035, CON-009, CON-018, D-6192 TR-05, TR-16: who a reply to `msg` goes to: a homeowner's
-/// vault contact, or for a business phone the line it wrote from, found from its number in the
-/// sender directory (`sender_line`), since `msg.contact` names only the business and the outbox
-/// sender expires a business row that names no line; the business ID when no line matches.
+/// Who a reply to `msg` goes to (TXT-035, CON-009, CON-018): a homeowner's vault contact, or for a
+/// business phone the line it wrote from, found from its number in the sender directory
+/// (`sender_line`), since `msg.contact` names only the business and the outbox sender expires a
+/// business row that names no line; the business ID when no line matches.
 async fn reply_recipient(
     db: &mut PgConnection,
     vault: &Vault,
@@ -957,8 +957,9 @@ async fn optout_event_of(
     Ok(row.map(|r| (r.event, jiff_sqlx::Timestamp::to_jiff(r.received_at))))
 }
 
-/// Checks suppression and sends at the given caller time (CON-013, CON-035).
-/// The caller checks quiet hours. The worker also supplies a live handoff check.
+/// Used only by tests: the worker checks and sends in one step. Checks suppression and sends at the
+/// caller's time (CON-013, CON-035). The caller checks quiet hours. The worker also supplies a live
+/// handoff check.
 ///
 /// # Errors
 ///

@@ -1,13 +1,13 @@
-//! The start check that no `VAULT_INDEX_KEY` version is retired while an opt-out is held under it
-//! (PRIV-024, CON-013, CON-035).
+//! Refuses to start the app if an opt-out is held only under a missing index key.
 //!
-//! `record` lists a number on `messaging.suppression` under every index key version configured at
-//! that moment, and nothing re-keys a listing to a newer version. A number that opted out while
-//! only v1 existed has v1 rows only, so dropping v1 from `VAULT_INDEX_KEY` would make
-//! `send_checked` miss it and text it again. [`check_suppression_versions`] reads the versions the
-//! list holds and fails, naming the missing version numbers only (never a digest), when the
-//! vault's key set lacks one; the server and the worker run it once at start and refuse to start
-//! on a failure, so nothing is texted (fail closed). A process with no vault skips it.
+//! Without that key the number would look as if it never opted out, and would be texted
+//! again. [`check_suppression_versions`] runs once when the server or worker starts, and
+//! names the missing key versions, never a digest. `suppression_rekey` moves opt-outs to a
+//! new key first.
+//!
+//! A process with no vault skips the check.
+//!
+//! Requirements: CON-013, CON-035, PRIV-024.
 
 use laftly_privacy::api::Vault;
 use sqlx::PgConnection;

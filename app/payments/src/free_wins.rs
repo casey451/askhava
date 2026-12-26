@@ -1,35 +1,35 @@
-//! Free first wins and repeat customers: the
-//! $0 introductions (FEE-010 to FEE-013).
+//! Decides which introductions are free: fee-free jobs, repeat customers and a first win.
 //!
-//! `payments` cannot read `licensing`, `businesses` or `catalog`, so the callers hand it what it
-//! judges by: the sign-up (and the card-save step, for the card fingerprint) records
-//! a business's [`EntityKey`]s with [`record_entity_keys`]; the Confirm page calls
-//! [`waive_at_confirm`] before any Stripe charge, with the pick's business, its [`JoinDates`] and
-//! the other jobs of the same customer still on record. That call decides, in this order:
-//!
-//! 1. a fee-free job type ($0 fixed at the pick) is not waived, but when its stored
-//!    `payments.pick_fee` row says fee-free, its $0 `fee-free-job-type` entry is written here, with
-//!    no card and no `may_confirm` proof, so `no_fee_release` clears it (FEE-036, FEE-045);
-//! 2. a (business, job) already in the ledger
-//!    keeps the answer it got then, writing nothing;
-//! 3. repeat work: the business already had a confirmed introduction on one of those jobs, so a
-//!    $0 `repeat-customer` entry, and the free first win is not touched (FEE-013); a charge whose
-//!    pick was refunded with nothing released (a `late-success`, `fraud-warning` or
-//!    `charged-after-cancel` refund) was no introduction and does not count;
-//! 4. a free first win: the business joined inside the 90-day window ([`in_free_win_window`]) and
-//!    neither it nor any business sharing one of its entity keys has used one, checked now, at
-//!    use (FEE-011); a $0 `free-first-win` entry plus a `payments.free_win` row holding the
-//!    waived amount (FEE-012), and every key of the business claimed;
-//! 5. otherwise [`Waiver::NotWaived`]: the caller charges the fee.
-//!
-//! Everything runs on the caller's connection, inside its Confirm transaction, never across a
-//! Stripe call (R11). Ledger keys come from the job and business IDs only (SEC-018, JOB-006).
-//!
-//! T929 (CR-MONEY M01): the Confirm card save hands Stripe's card fingerprint to
-//! [`record_card_fingerprint`], which stores it as a `card-fingerprint` key (digest only), so
-//! [`waive_at_confirm`]'s `win_blocked` refuses a second business's win on the same card; a card
-//! saved after this business's win that another winner also saved raises one
-//! [`SHARED_CARD_ALERT`] for owner review, and nothing is charged.
+//! [`waive_at_confirm`] runs before any Stripe charge and writes the $0 ledger entry. A pick
+//! already in the ledger keeps its first answer. A repeat customer is free and does not use up the
+//! free first win. That win needs a business that joined inside the 90-day window, and no business
+//! that shares one of its [`EntityKey`]s may have used one. [`Waiver::NotWaived`] means the caller
+//! charges.
+//! [`record_entity_keys`] stores those keys at sign-up, and [`record_card_fingerprint`] adds the
+//! saved card's, so one card can't earn two free wins. A shared card found too late raises
+//! [`SHARED_CARD_ALERT`] and charges nothing.
+//! Never call Stripe here: all of it runs inside the caller's Confirm transaction.
+//! Requirements: FEE-010, FEE-011, FEE-012, FEE-013, FEE-036, FEE-045, JOB-006, SEC-018.
+
+// The order `waive_at_confirm` decides in, and why:
+// 1. A job type with no fee gets its $0 entry here, with no card and no
+//    authorization.
+// 2. A business and job already in the ledger keep the answer they got, and
+//    nothing is written.
+// 3. Repeat work is free when this business already had a confirmed
+//    introduction on one of the same customer's jobs. A charge that was
+//    refunded before anything was released was no introduction, so it doesn't
+//    count.
+// 4. The free first win comes last, so repeat work never uses it up. It is
+//    checked now, not at sign-up, because another business with the same key
+//    may have used one since. The waived amount is stored, and every key the
+//    business holds is claimed.
+// 5. Anything else is charged.
+//
+// `payments` can't read licenses, businesses or the catalog, so the callers
+// bring the facts. Keys are stored as keyed digests, never as the license
+// number or card they came from. Ledger keys are made from job and business
+// IDs only.
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::IdempotencyKey;
@@ -108,12 +108,12 @@ pub async fn record_entity_keys(
     Ok(())
 }
 
-/// FEE-011, FEE-014, D-151, D-6225 (CR-MONEY M01): records a saved card's Stripe
-/// `fingerprint` as the business's `card-fingerprint` entity key (its keyed digest only; the value
-/// is never stored or logged), through [`record_entity_keys`], in one transaction. When this
-/// business already used its free first win and another business that used its own has the same
-/// key, one [`SHARED_CARD_ALERT`] about this business is raised for owner review (no card data,
-/// no charge, nothing undone); answers whether it was raised (or was already open).
+/// Records a saved card's Stripe `fingerprint` as the business's `card-fingerprint` entity key (its
+/// keyed digest only; the value is never stored or logged), through [`record_entity_keys`], in one
+/// transaction. When this business already used its free first win and another business that used
+/// its own has the same key, one [`SHARED_CARD_ALERT`] about this business is raised for owner
+/// review (no card data, no charge, nothing undone); answers whether it was raised (or was already
+/// open) (FEE-011, FEE-014).
 ///
 /// # Errors
 /// [`FreeWinError::EmptyKey`] for a blank fingerprint (nothing written);

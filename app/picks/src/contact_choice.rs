@@ -1,13 +1,9 @@
-//! How the homeowner chose to be reached
-//! at the page pick (PICK-018, PICK-042).
+//! Stores whether the homeowner chose a masked call or an email when they picked on the page.
 //!
-//! At the page pick she chooses a call through the masked number or an email she shares.
-//! [`record_contact_choice`] stores the choice in `picks.contact_choice`
-//! (`migrations/0166_picks_contact_choice.sql`, one row per pick, append-only) in the transaction
-//! that stores the pick, right after `page_pick`; the email itself goes only into her vault
-//! contact (`privacy::api::store_shared_email`), never here. [`contact_choice`] answers the
-//! release's caller: a pick with no row (a text pick, or a page pick from before this table) is a
-//! masked call.
+//! [`record_contact_choice`] writes one append-only row in the transaction that stores the pick.
+//! The email address goes only into the vault, never here. [`contact_choice`] answers the release:
+//! a pick with no row, such as a text pick, means a masked call.
+//! Requirements: PICK-018, PICK-042.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

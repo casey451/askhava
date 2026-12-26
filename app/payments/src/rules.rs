@@ -1,17 +1,15 @@
-//! Introduction fee by job size for a chosen quote (FEE-001 to FEE-008, FEE-039,
-//! FEE-043 to FEE-045, REC-001 to REC-006, REC-010).
+//! Works out the introduction fee from the size of the job.
 //!
-//! Pure: a [`FeeQuote`] and its [`FeeJob`] in, a [`Fee`] out. The fee is always exactly one of
-//! the three tiers, $25, $75 or $199, never a percentage of the job and never with tax on top
-//! (FEE-002, FEE-008); a fee-free job type pays $0 (FEE-045). [`fee_for`] prices a one-time
-//! quote; [`period_fee_for`] adds the period: the 4-month rule and the recurring cap
-//! (REC-002, FEE-039). No input has a setup amount, so a setup charge never reaches a basis
-//! (FEE-044). No input is a join, trade-opening or activation date: every business
-//! pays the published fee in effect at the pick (TD-FEE-41). [`fee_at_pick`]
-//! fixes the fee at the pick from the chosen quote alone as a [`PickedFee`] (FEE-005), in the
-//! [`FeeMode`] of the owner's switch, whose [`FeeTerms`] name the card authorization a business
-//! must accept before a charge (FEE-007). Nothing here talks to
-//! Stripe or the database.
+//! Every business pays one of three fixed amounts, $25, $75 or $199, never a percentage and never
+//! with tax on top; a fee-free job type pays $0. [`fee_for`] prices a one-time quote.
+//! [`period_fee_for`] counts ongoing service as 4 months, up to the recurring cap. No input holds a
+//! setup charge or a join date, so neither can change a fee.
+//! [`fee_at_pick`] fixes the fee under the [`FeeMode`] in force, whose [`FeeTerms`] name the card
+//! authorization a business must have accepted.
+//! Keep this file pure: nothing here may talk to Stripe or the database.
+//!
+//! Requirements: FEE-001, FEE-002 to FEE-005, FEE-006, FEE-007, FEE-008, FEE-039, FEE-043, FEE-044,
+//! FEE-045, REC-001, REC-002 to REC-006, REC-010, TD-FEE-41.
 
 /// The edge of the $75 tier: a basis of $500.00 or more is at least $75 (FEE-001).
 const MEDIUM_FROM_CENTS: u64 = 50_000;
@@ -21,6 +19,8 @@ const MEDIUM_UP_TO_CENTS: u64 = 150_000;
 pub const RECURRING_MONTHS: u128 = 4;
 
 /// The three introduction fees by job size (FEE-001).
+///
+/// The fee never depends on when a business joined: everyone pays the fee in force at the pick.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Tier {
     /// $25: a basis under $500.00.

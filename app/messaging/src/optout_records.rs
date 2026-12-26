@@ -1,11 +1,9 @@
-//! A homeowner's opt-out and START records, for her "Download my data" file
-//! (PRIV-031, CON-022, CON-035).
+//! Lists a homeowner's own opt-outs and restarts, for "Download my data".
 //!
-//! [`optout_records`] reads `messaging.optout_event` under her homeowner-phone digests as
-//! `privacy::api::phone_digests` gives them (the way `intake::consent_purge` builds them), only
-//! from her vault contact's creation (`ops::api::contact_created_at`) on, so a reused number never
-//! shows an earlier holder's events; with no creation time known it returns none. Each record is
-//! its action, channel and time only: the detection (`detected`) is never returned.
+//! [`optout_records`] returns the action, the channel and the time of each. It starts from the day
+//! the contact was created, so a reused number never shows an earlier holder's events; with no such
+//! day on record it returns nothing.
+//! Requirements: CON-022, CON-035, PRIV-031.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

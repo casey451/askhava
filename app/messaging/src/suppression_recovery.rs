@@ -1,6 +1,8 @@
-//! CON-014, CON-035: when the normal listing fails, immediately hold the number by
-//! blind index. Only a request ID crosses the queue. Under the same number lock,
-//! recovery trades the hold for the ordinary listing, or START removes it first.
+//! Blocks a number at once when listing its opt-out failed, then lists it properly.
+//!
+//! The queue holds a request ID only. Under the number's lock, recovery swaps the block for the
+//! normal listing, unless START removed it first.
+//! Requirements: CON-014, CON-035.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

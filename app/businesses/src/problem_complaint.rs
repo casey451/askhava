@@ -1,13 +1,10 @@
-//! The owner counts a check-in PROBLEM report as a complaint (JOB-016, BIZ-011, BIZ-012, BIZ-029,
-//! OPS-005, SEC-006).
+//! Turns a homeowner's PROBLEM reply into a complaint, when the owner decides to.
 //!
-//! A PROBLEM reply is not a complaint by itself. [`count_problem`] records one only when the owner
-//! presses "Count as a complaint" and picks one of [`PROBLEM_KINDS`]: in one transaction it locks
-//! the business row, answers [`Counted::Already`] when the business already has a complaint for
-//! the job, else runs `complaints::record_complaint` as built (its transaction becomes a savepoint;
-//! the words go only to its safety check and are never stored) and writes one
-//! [`PROBLEM_COUNTED_ACTION`] audit row by the owner naming the complaint. [`counted_jobs`] tells
-//! the owner portal which PROBLEM jobs are counted already.
+//! A PROBLEM reply is not a complaint by itself. [`count_problem`] runs only on the owner's press,
+//! with one of [`PROBLEM_KINDS`]. It locks the business, so a job is counted once
+//! ([`Counted::Already`]). The homeowner's words are used for the safety check and never stored.
+//! [`counted_jobs`] tells the owner's page which reports are counted.
+//! Requirements: BIZ-011, BIZ-012, BIZ-029, JOB-016, OPS-005, SEC-006.
 
 use jiff::Timestamp;
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};

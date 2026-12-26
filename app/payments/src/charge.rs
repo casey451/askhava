@@ -1,27 +1,15 @@
-//! The Confirm-and-pay charge: one PaymentIntent per pick, one attempt per press (FEE-016,
-//! FEE-017, FEE-037, FEE-041, FEE-047).
+//! Charges the business when it presses "Confirm and pay": one PaymentIntent per pick.
 //!
-//! `intent_open.rs`'s [`open_intent`] makes the pick's one PaymentIntent on the first Confirm-page
-//! load, and stores it (FEE-047). [`confirm_and_pay`] is the only
-//! code that charges: it runs for the business's press alone, never on its own (FEE-016), and in
-//! this order: a repeated press answers from its own attempt; the FEE-017 check (the caller's
-//! [`PickNow`] and `payments`' own record of the pick: another business's, paid or ended); the
-//! charging pause (OPS-024, FEE-038); an undecided earlier attempt is settled by asking Stripe
-//! first, and blocks a new try until Stripe says it failed (FEE-037); the monthly fee limit
-//! (FEE-041), which ends the pick at once; only then is the PaymentIntent made, if the page has
-//! not made it, and a new attempt `pick-<id>-try<n>` started under the pick's row lock (so two
-//! presses never make two undecided tries) and the business's fee-limit row lock, where the limit
-//! is checked again with every undecided attempt of its other picks reserved (a hard cap),
-//! confirms it with its own key. A confirm Stripe
-//! refuses with a 4xx (other than 401, 402, 403 and 429) charged nothing, so the intent is read
-//! again; a 401 or 403 (our key refused), or a 401, 403 or 404 on that read of our own stored
-//! `pi_`, is Stripe down, never the business's card (FEE-018). No
-//! transaction or pooled connection is held across a Stripe call (R11). The timers and events
-//! each answer starts are `handlers.rs`'s; a success is booked by [`book_success`] in the
-//! transaction that stores it: the pick's one FEE-042 evidence record with its `ch_` ID,
-//! its one `charge` ledger entry under [`charge_key`] and its receipt task. Both
-//! entry points first hold the press to the fee `payments` stored at the pick (`fee_matches`):
-//! any other amount, business or job, or a $0 fee, is `ChargeError::FeeMismatch` before Stripe.
+//! [`confirm_and_pay`] runs only for the business's own press. It answers a repeated press from its
+//! first attempt; checks the pick, the charging pause and any undecided try; and checks the monthly
+//! fee limit under a row lock, counting the business's other undecided tries. Only then does it
+//! confirm the intent with that try's own key. The amount is always the fee stored at the pick;
+//! anything else is `ChargeError::FeeMismatch`.
+//! A 401 or 403 from Stripe means our key was refused, so it counts as Stripe being down, never as
+//! the business's bad card.
+//! [`book_success`] writes the evidence, the ledger entry and the receipt task in the transaction
+//! that stores the success. Never hold a transaction or a pooled connection across a Stripe call.
+//! Requirements: FEE-016, FEE-017, FEE-018, FEE-037, FEE-038, FEE-041, FEE-042, FEE-047, OPS-024.
 
 use std::future::Future;
 
@@ -62,8 +50,8 @@ pub const ATTEMPT_SUBJECT: &str = "payments.charge_attempt";
 pub const IN_FLIGHT: SignedDuration = SignedDuration::from_secs(60);
 
 /// The Stripe calls a pick's one PaymentIntent needs beyond [`PaymentsAdapter`]: create it
-/// unconfirmed, find it again, and confirm it with one attempt's key (FEE-047). The adapter methods that post
-/// them are T132's (`app/adapters/src/payments.rs`).
+/// unconfirmed, find it again, and confirm it with one attempt's key (FEE-047). `intent_http` sends
+/// them through the adapter in `app/adapters/src/payments.rs`.
 pub trait IntentStripe: PaymentsAdapter {
     /// Creates the PaymentIntent for `amount_cents` on `customer` with `metadata[pick_id]`,
     /// unconfirmed; returns `pi_…`.
@@ -448,9 +436,9 @@ async fn settle_earlier(
     Ok(asked.map_or(Some(ChargeOutcome::Pending), AttemptStatus::blocks_new_try))
 }
 
-/// Sets, or with `None` removes, the business's monthly fee limit (FEE-041) in
-/// one statement, so a change cut off part way never leaves the business without its limit; the
-/// portal and card-authorization field that calls it is T224's.
+/// Sets, or with `None` removes, the business's monthly fee limit (FEE-041) in one statement, so a
+/// change cut off part way never leaves the business without its limit; the business portal calls
+/// it.
 ///
 /// # Errors
 /// [`ChargeError::BadField`] for a limit of 0; [`ChargeError::Database`].

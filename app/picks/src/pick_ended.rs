@@ -1,23 +1,23 @@
-//! A pick `payments` ended before it was paid: the `payments.pick_ended` handler (FEE-018,
-//! FEE-020, FEE-041, PICK-046, PICK-047, QH-004).
+//! Closes a pick that `payments` ended before it was paid.
 //!
-//! `payments` ends its own record of the pick when Stripe was unreachable for 4 hours (FEE-018),
-//! the card-fix window ran out (FEE-020) or a Confirm would pass the month's fee limit (FEE-041),
-//! and raises `payments::api::PICK_ENDED_KIND` (`{pick, business, job, reason}`, once per pick).
-//! [`run_pick_ended`] is the `picks` handler `server` registers on it. In one transaction it ends
-//! the waiting `picks.pick` row as `payment_failed` (only a pick still waiting; a repeat or a pick
-//! settled, lapsed or withdrawn meanwhile changes nothing), returns a job in Payment pending to
-//! Quotes ready (the `backup_choice` contract), moves the pick at once to the homeowner's backup
-//! (PICK-047), and with no pick then waiting returns the job from Awaiting confirm to Quotes ready.
-//! After its last job move a moved pick queues one `jobs::api::TEXT_KIND` event with
-//! [`PICK_MOVED_TEMPLATE`] (`{job, pick, moved, business}`, PICK-047's text, `backup_text`)
-//! and with no backup it queues one with [`PICK_LAPSED_TEMPLATE`], the
-//! job's version and the IDs `{job, pick, business}` only (never a contact; `picks` holds none),
-//! at `lapse_plan`'s `send_at` (at once on an emergency job, else the next 8 a.m. at night),
-//! deduped by the pick. `intake`'s job-text sender renders `lapse_text` with her other quotes and
-//! applies consent, opt-out, the area-code check and quiet hours (an emergency job's text goes at
-//! any hour, QH-004). The homeowner pause (CON-029) is `false` here: a pause withdraws the waiting
-//! pick first, so a paused job's pick is no longer waiting when this runs.
+//! `payments` ends its own record when Stripe was unreachable for 4 hours, the time to fix a card
+//! ran out, or a Confirm would pass the month's fee limit. [`run_pick_ended`] then ends the waiting
+//! pick as `payment_failed`, returns the job to Quotes ready and moves the pick to the homeowner's
+//! backup, all in one transaction. A repeat changes nothing.
+//!
+//! The homeowner's text is queued after the last job move, with IDs only; `intake` renders it and
+//! applies consent, opt-out and quiet hours. A paused job never gets here: the pause withdraws its
+//! waiting pick first.
+//!
+//! Requirements: CON-029, FEE-018, FEE-020, FEE-041, PICK-046, PICK-047, QH-004.
+
+// Order matters in that one transaction. The pick ends first, and only if it still waits. Then a
+// job in Payment pending goes back to Quotes ready, because the backup can start only from there.
+// Then the pick moves to the backup. If none is waiting after that, a job in Awaiting confirm goes
+// back too.
+//
+// The homeowner's text says the pick moved, or that it ended. It goes at once for an emergency
+// job, and otherwise not before 8 a.m. Its task is keyed by the pick, so it is queued once.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

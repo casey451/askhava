@@ -1,6 +1,8 @@
-//! TD-FEE-18 (FEE-033, D-070): 3 of the last 10 bases just under a tier edge flag a business, 2
-//! do not, $474.99 does not count, only the last 10 count, and the flag is an answer only: no
-//! automatic action and nothing sent to a business. Fake amounts only.
+//! Checks when a business is flagged for prices just under a fee step.
+//!
+//! 3 of its last 10 flag it and 2 do not. The flag changes nothing and is never sent to the
+//! business. Fake amounts only.
+//! Requirements: FEE-033, TD-FEE-18.
 
 use crate::flags::{FlagError, LAST_BASES, TierEdgeFlag, TierEdgeRule, tier_edge_flag};
 

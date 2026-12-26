@@ -1,14 +1,9 @@
-//! The daily deliverability re-test run (BIZ-042): the
-//! `businesses.deliverability_retests` worker task ([`RETEST_KIND`]).
+//! Asks people again, once a day, whether our alerts still reach their phone.
 //!
-//! It runs once a day at [`RETEST_HOUR`] Arizona time, at the worker clock's now. Each run first
-//! queues the next day's run ([`schedule_retests`], dedupe key by date), then calls
-//! `deliverability_check::queue_pick_retests` with [`PICK_ALERT_YES_LIFE`] (a sample-pick Yes) and
-//! `emergency_switch::queue_emergency_retests` with [`EMERGENCY_YES_LIFE`] (an emergency-alert
-//! Yes). Each clears the Yes it re-tests in the same transaction as the queued email, so a person
-//! stops counting until a new Yes and a rerun queues nothing twice; the emails themselves are the
-//! `businesses.sample_pick` and `businesses.emergency_test` tasks the queued-email drain sends.
-//! BIZ-007's after-hours suspension is not run here. No personal data is read or logged.
+//! The task runs at [`RETEST_HOUR`] Arizona time and queues the next day first
+//! ([`schedule_retests`]). It clears each old Yes, for sample picks and for emergency alerts, in
+//! the transaction that queues the new test, so the person stops counting until they answer again.
+//! Requirements: BIZ-007, BIZ-042.
 
 use jiff::Timestamp;
 use jiff::tz::{TimeZone, offset};

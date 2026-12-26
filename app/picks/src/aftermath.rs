@@ -1,26 +1,14 @@
-//! After the pick: the loss notice to every other quoter, "This job is no longer active." once,
-//! and the reply to a business asking about its
-//! live pick (PICK-026, PICK-027, PICK-038).
+//! Tells the other businesses how a pick ended, and answers one asking about its live pick.
 //!
-//! [`lost_notices`] runs when the picked business's payment or $0 fee decision is recorded (the
-//! pick is `paid` or `free`): each other business with a quote on the job gets one
-//! [`BUSINESS_NOTICE_KIND`] task, by its chosen channels through `messaging` (BIZ-019), to its
-//! "Cards and quotes" recipients, deduped per pick and business. The pure [`compare`] and
-//! [`loss_template`] choose the words: the first sentence only below [`LossSettings::min_quotes`]
-//! quotes, else the lower / about the same / higher line, "Several businesses quoted" when the card
-//! went to [`LossSettings::several_at_most`] businesses or fewer, or the different-type line. The
-//! payload holds the job number and the quote count only: never an amount or a business name.
-//! When the picked quote or the receiving business's own does not read back, the text is the first
-//! sentence only. [`no_longer_active`] runs when the job reaches a final status and
-//! [`refused_after_confirm`] when a quote is refused after Confirm; both share one dedupe
-//! key per job and business and skip a business whose pick is `paid` or `free`, so each quoter but
-//! the connected one hears it once. [`live_pick_reply`] answers PICK-027.
+//! [`lost_notices`] runs in the transaction that records the pick `paid` or `free`: every other
+//! business that quoted gets one notice by its chosen channels. [`compare`] and [`loss_template`]
+//! pick the words, which say lower, about the same or higher only when enough businesses quoted.
+//! [`no_longer_active`] (the job is final) and [`refused_after_confirm`] (a quote is refused after
+//! Confirm) share one dedupe key, so a business hears "This job is no longer active." once.
+//! Never put an amount or another business's name in a payload: it holds the job number and the
+//! quote count only.
 //!
-//! Callers: `settle` calls [`lost_notices`] in the transaction that records the
-//! pick `paid` or `free`; `jobs` queues one `jobs.final_status` task with every move into a final
-//! status, whose handler [`run_final_status`] expires the job's held texts (QH-007), ends its
-//! waiting picks (`final_status_end`, FEE-021) and calls [`no_longer_active`]; `refused_at_confirm` and
-//! `end_pending` with `ineligible` call [`refused_after_confirm`] in their transaction.
+//! Requirements: BIZ-019, FEE-021, PICK-026, PICK-027, PICK-038, QH-007.
 
 use jiff::Timestamp;
 use laftly_businesses::api::{NoticePurpose, notice_addresses};
@@ -236,6 +224,18 @@ async fn queue_notice(
 /// picked of a tiers quote. Every unwithdrawn quote counts, one whose price does not read back
 /// included. Returns how many were queued now; a pick in any other status queues none.
 ///
+/// The words depend on what can be compared. With fewer than [`LossSettings::min_quotes`] quotes,
+/// or when either price can't be read back, only the first sentence goes. Otherwise a second line
+/// says lower, about the same or higher, or that the work was of a different type. When the job
+/// card went to [`LossSettings::several_at_most`] businesses or fewer, the line opens with "Several
+/// businesses quoted" and gives no count.
+///
+/// The notice goes to the people who get job cards, not the ones who get picks.
+///
+/// `settle` calls this in the transaction that records the pick `paid` or `free`. The final-status
+/// and refused-after-Confirm notices take their own path below, and both skip a business whose own
+/// pick is `paid` or `free`: it was connected, so "no longer active" would be wrong.
+///
 /// # Errors
 ///
 /// [`PicksError::Database`], [`PicksError::Quotes`] or [`PicksError::Job`].
@@ -364,8 +364,8 @@ pub async fn refused_after_confirm(
 const BAD_FINAL: HandlerError = HandlerError("bad jobs final status payload");
 const FINAL_FAILED: HandlerError = HandlerError("no longer active notices failed");
 
-/// The close time a final-status payload carries (`jobs`' `at`, RFC 3339): `None` when it
-/// is absent (queued before T744) or unreadable, never the handler's own clock.
+/// The close time a final-status payload carries (`jobs`' `at`, RFC 3339): `None` when it is absent
+/// (in a task queued by an older version) or unreadable, never the handler's own clock.
 fn closed_at(payload: &Value) -> Option<Timestamp> {
     payload["at"].as_str().and_then(|s| s.parse().ok())
 }
@@ -419,8 +419,9 @@ pub struct LiveReply {
     pub pick: Uuid,
 }
 
-/// PICK-027: `business` asking about `job` gets the Confirm link and what happens next while its
-/// pick waits for Confirm; none for another business, or once the pick no longer waits.
+/// Not connected yet: a business's text gets no such answer (see `docs/status.md`). `business`
+/// asking about `job` gets the Confirm link and what happens next while its pick waits for Confirm;
+/// none for another business, or once the pick no longer waits (PICK-027).
 ///
 /// # Errors
 ///

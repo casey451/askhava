@@ -1,27 +1,27 @@
-//! Consent records kept, never exported, and each Arizona week's opt-out rate by audience with its
-//! alert (CON-022 to CON-024, TD-CON-09).
+//! Measures each week's opt-out rate and alerts the owner when it is high.
 //!
-//! CON-022, CON-023: the consent records (`intake`'s consent rows, the wording versions),
-//! `messaging.optout_event` (append-only for the app role, 0044) and the outbound message log
-//! (`messaging.outbox`, whose rows the 30-day body cut keeps, 0128) are never deleted by any sweep,
-//! so they outlive [`CONSENT_KEEP_YEARS`] after the last message; nothing outside this crate reads
-//! the opt-out tables, and what leaves here is counts only, never a digest, number or ID.
-//!
-//! CON-024: a week is an Arizona week, Monday 00:00 to the next Monday 00:00 at UTC-7 ([`Week`]).
-//! The texted count is the distinct `recipient_id` of outbox rows sent in the week, by
-//! `recipient_kind`. The opt-out count is the distinct `(index_version, digest)` of
-//! `opt_out` events in the week that newly listed the number: no earlier `opt_out` for it unless a
-//! `start` came between, so a repeat STOP from a listed number is never counted and STOP, START,
-//! STOP counts again. An opt-out is a business's when its inbox row has the
-//! `businesses.phone_stopped` audit row (read through `ops::api::audited`), else a homeowner's.
-//! Known limits: a business opt-out by 21610, email or the portal counts as a homeowner's,
-//! and a repeat STOP across an index-key rotation counts once more; both can only raise a rate.
-//! The weekly [`OPTOUT_RATE_CHECK_KIND`] task, queued for each week's start, queues the next one
-//! first, then checks the week named by its key, even on a late run. [`HOMEOWNER_ALERT_PERCENT`]
-//! of texted homeowners or [`BUSINESS_ALERT_PERCENT`] of texted businesses raises one Normal
-//! alert per audience and week
-//! through `ops::api::raise_alert_once` (Normal never pushes, OPS-029). The dashboard and
-//! T524's digest read [`weekly_optout_rates`].
+//! Homeowners and businesses are counted apart. A week runs Monday to Monday, Arizona time
+//! ([`Week`]). The rate is the numbers newly opted out over the people texted. The check raises one
+//! alert per audience and week at [`HOMEOWNER_ALERT_PERCENT`] or [`BUSINESS_ALERT_PERCENT`]; the
+//! digest and dashboard read [`weekly_optout_rates`].
+//! Known limits: a business that opts out by email or portal counts as a homeowner, and a repeat
+//! STOP after a key change counts twice. Both can only raise a rate.
+//! Nothing here deletes a consent record: they are kept [`CONSENT_KEEP_YEARS`] after the last
+//! message. Only counts leave this file.
+//! Requirements: CON-022, CON-023, CON-024, OPS-029, TD-CON-09.
+
+// How an opt-out is counted. A repeat STOP from a number already on the list doesn't count, and
+// STOP, START, STOP counts again. It belongs to a business when its inbound text has the audit row
+// that says a business phone stopped, and otherwise to a homeowner.
+//
+// How the check runs. `OPTOUT_RATE_CHECK_KIND` is queued for the start of each week. Each run
+// queues the next one first, then checks the week its key names, so a run that comes late still
+// checks the right week. The people texted are the distinct recipients of texts sent that week.
+//
+// The alert is of Normal weight, so it waits for the owner's digest and never sends a push.
+//
+// The records these counts come from are append-only for the app, and no sweep but the 5-year one
+// deletes them.
 
 use std::collections::HashSet;
 use std::sync::Arc;

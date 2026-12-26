@@ -1,21 +1,15 @@
-//! The business portal's released view: a released pick's homeowner first name, address and
-//! (when she chose email contact) email, shown again to the signed-in business, with no stored
-//! copy (PICK-022 to PICK-024, PRIV-002, PRIV-003, PRIV-005, BIZ-037, BIZ-043, SEC-046).
+//! Shows a released homeowner's details again to the business that paid for them.
 //!
-//! The business portal asks `picks`, never `privacy` (`docs/architecture.md` section 8).
-//! [`released_view`] takes the [`BusinessSessionProof`] the business session extractor makes and
-//! the pick's ID, and checks, server side and before any vault read: the pick has a
-//! `picks.release` row; its status is paid or free ([`crate::status::shows_release`]); the
-//! proof's business is the pick's business; and the person is, now, its owner or a "Confirm and
-//! billing" member, read through `businesses::api::members` at each view, so a member removed or
-//! demoted after the release is refused (PICK-024 and BIZ-043 send the release only to them). The
-//! pure [`may_view`] is the rule. Every refusal is one [`ViewAnswer::NotFound`] that reads nothing
-//! in the vault and says nothing about the pick. Then it opens the contact the release row is
-//! bound to (never one looked up again) through `privacy::api::read_released`: name and address,
-//! and the email only when the release row says she chose email contact (PICK-018); never the
-//! phone (PICK-023). Viewing is not an introduction: it writes no release row, notice, charge, fee
-//! or masked line, and may repeat. After the PRIV-007 purge or "Delete my data" the answer is
-//! [`ViewAnswer::Removed`] and nothing is opened.
+//! [`released_view`] takes a [`BusinessSessionProof`] and checks, before any vault read, that the
+//! pick was released, is still paid or free, and belongs to that business, and that the person is
+//! its owner or a "Confirm and billing" member right now. [`may_view`] is the pure rule. Every
+//! refusal is the same [`ViewAnswer::NotFound`], so it gives nothing away.
+//! It opens the contact the release was bound to, never one looked up again, with the email only if
+//! the homeowner chose email. Never the phone. Viewing writes nothing and may repeat. After a
+//! deletion the answer is [`ViewAnswer::Removed`].
+//!
+//! Requirements: BIZ-037, BIZ-043, PICK-018, PICK-022, PICK-023, PICK-024, PRIV-002, PRIV-003,
+//! PRIV-005, PRIV-007, SEC-046.
 
 use std::time::Duration;
 
@@ -71,6 +65,12 @@ pub const fn may_view(facts: ViewFacts) -> bool {
 }
 
 /// What [`released_view`] answers.
+///
+/// A member who was removed or lost the role after the release is
+/// refused, because the role is read again at every view. The vault is
+/// asked only after that rule says yes, and each read leaves the
+/// vault's own audit row. A view makes no notice, no charge and no
+/// masked line.
 #[derive(Debug)]
 pub enum ViewAnswer {
     /// The details, read now from the vault and stored nowhere (PRIV-002).

@@ -1,18 +1,15 @@
-//! The inbox check after sign-up and
-//! the sample pick step (BIZ-042).
+//! Checks that a new business really sees our emails.
 //!
-//! Once a person's address is verified, [`send_sample_card`] queues one [`SAMPLE_CARD_KIND`]
-//! task (IDs only, no job) whose sender renders [`sample_card_words`] (fake words, from
-//! `core::api::brand()`) and sends it through `messaging` from the same sender name and address as
-//! every business notice (SEC-025); a resend is the same call. [`record_inbox_answer`] keeps the answer to "Did it arrive in your inbox?";
-//! [`record_ok_reply`] marks an OK reply to the sample, shown as "Reply received", never a
-//! command and never a help request. The sample pick step is offered the first time an owner or
-//! "Confirm and billing" person opens a real job card ([`offer_sample_pick`], never during
-//! sign-up); [`send_sample_pick`] queues [`SAMPLE_PICK_KIND`] ([`sample_pick_words`]) and [`record_pick_alert`] keeps a
-//! Yes for [`PICK_ALERT_YES_LIFE`], after which [`queue_pick_retests`] sends the re-test email.
-//! Nothing here reads or changes the account status, so none of it blocks activation, and the
-//! samples are not job cards, so no card count sees them. The words of each mail-app step live in
-//! `docs/copy/mail-app-steps.md`, read by `portals::email_check`.
+//! Once an address is verified, [`send_sample_card`] sends a made-up job card from the usual
+//! sender, and [`record_inbox_answer`] keeps the answer to "Did it arrive in your inbox?".
+//! [`queue_pick_retests`] tests again when a Yes is older than [`PICK_ALERT_YES_LIFE`]. Nothing
+//! here blocks activation, and samples never count as job cards.
+//!
+//! Not connected yet: the sample pick and its question ([`send_sample_pick`],
+//! [`record_pick_alert`]), and noticing an emailed OK ([`record_ok_reply`]). See
+//! `docs/status.md`.
+//!
+//! Requirements: BIZ-042, SEC-025.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
@@ -24,6 +21,9 @@ use crate::email_verification::EmailCheckError;
 use crate::team::Acting;
 
 /// The task whose sender emails the sample card ([`sample_card_words`]) to `to` (BIZ-042).
+///
+/// Its words are made up, and it holds no job. It comes from the same sender as a real card, so a
+/// mail program treats both alike.
 pub const SAMPLE_CARD_KIND: &str = "businesses.sample_card";
 /// The task whose sender emails the sample pick ([`sample_pick_words`]) to `to` (BIZ-042).
 pub const SAMPLE_PICK_KIND: &str = "businesses.sample_pick";
@@ -208,9 +208,9 @@ pub async fn record_inbox_answer(
     db(q.execute(conn).await).map(|_| ())
 }
 
-/// BIZ-042, BIZ-038: an email reply of OK to `by`'s sample card. It only records the time
-/// ("Reply received"); it runs no command and opens no help request. Only for a current member
-/// of `by.business`.
+/// Not connected yet: incoming email isn't read (see `docs/status.md`). An email reply of OK
+/// (BIZ-042, BIZ-038) to `by`'s sample card. It only records the time ("Reply received"); it runs
+/// no command and opens no help request. Only for a current member of `by.business`.
 ///
 /// # Errors
 /// [`EmailCheckError::Database`].
@@ -277,8 +277,8 @@ pub async fn offer_sample_pick(
     Ok(db(q.fetch_optional(conn).await)?.is_some())
 }
 
-/// BIZ-042: queues the sample pick (or its resend) to `by`'s main address, "Confirm by" 4
-/// business hours on.
+/// Not connected yet: no page offers it (see `docs/status.md`). Queues the sample pick (or its
+/// resend) to `by`'s main address, "Confirm by" 4 business hours on (BIZ-042).
 ///
 /// # Errors
 /// [`EmailCheckError::UnknownMember`] or `Database`.
@@ -291,8 +291,9 @@ pub async fn send_sample_pick(
     queue(conn, by, (SAMPLE_PICK_KIND, Some(by_time)), now).await
 }
 
-/// BIZ-042: stores the answer to "Did your phone alert you?"; a No clears an earlier Yes so the
-/// steps show again. Only for a current member of `by.business`.
+/// Not connected yet: no page asks (see `docs/status.md`). Stores the answer to "Did your phone
+/// alert you?" (BIZ-042); a No clears an earlier Yes so the steps show again. Only for a current
+/// member of `by.business`.
 ///
 /// # Errors
 /// [`EmailCheckError::Database`].

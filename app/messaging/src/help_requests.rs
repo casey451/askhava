@@ -1,15 +1,15 @@
-//! The owner's HELP notification email
-//! (OPS-036, OPS-035, PRIV-030, WORD-021).
+//! Emails the owner when someone asks for help.
 //!
-//! `intake` opens or joins a help request (`ops::api::open_help_request`) and, for a request
-//! notified now, queues one [`HELP_NOTICE_KIND`] task holding a [`HelpNotice`]: the job facts it
-//! gathered and the message after `privacy`'s scrubber and `quotes`' CARD-008 gate, so no email
-//! address, street address or phone number reaches the event or the alert mailbox. This module
-//! composes the email from the event only ([`help_lines`]) and sends it to the OPS-035 alert
-//! address with [`HelpSender`], as an email only (never a text or call, so it never breaks Do Not
-//! Disturb). The email carries no personal name, only "homeowner" or "business" and a number, and
-//! one link to the owner's page for the request (`/owner/help/<id>`, T200's, behind the owner's
-//! sign-in). With no sender (no provider or alert address, dev and Ci) the task sends nothing.
+//! `intake` opens the help request and queues a [`HelpNotice`]: the job facts
+//! and the message, already cleaned of emails, phone numbers and street
+//! addresses. This file writes the email from that alone ([`help_lines`]). It
+//! goes to the owner's alert address, as an email only. It names only
+//! "homeowner" or "business" and a number, and links to the owner's page behind
+//! sign-in.
+//!
+//! With no email provider or alert address (dev and CI) nothing is sent.
+//!
+//! Requirements: CARD-008, OPS-035, OPS-036, PRIV-030, WORD-021.
 
 use std::sync::Arc;
 
@@ -178,8 +178,8 @@ impl<E: EmailAdapter + Send + Sync> HelpSender<E> {
     }
 }
 
-/// OPS-036: share request identity and D-7418 holds between direct and worker sends.
-/// The worker owns its checkout so `send_email_on` can release it during provider I/O.
+/// Sends one help notice, by hand or from the worker, under the same key, so it goes once
+/// (OPS-036). The worker owns its checkout so `send_email_on` can release it during provider I/O.
 ///
 /// # Errors
 ///

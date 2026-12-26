@@ -1,19 +1,12 @@
-//! Filing a number's opt-out and START events under the active `VAULT_INDEX_KEY` version (CON-022,
-//! CON-036, PRIV-024).
+//! Files old opt-out events under the current index key, so they can still be found.
 //!
-//! `messaging.optout_event` keeps the digest an event was logged under, and nothing changes that
-//! row. Once that key version is dropped the number's own digest under it goes too
-//! (`privacy::api::settle_index_versions`), so an opt-out a START has lifted since could no longer
-//! be told apart from a stranger's, and CON-022's 5 years would miss it. While both versions are
-//! configured, `server rotate-keys` runs [`link_optout_events_batch`] until it returns 0: each event
-//! with no digest under the active version, whose number a contact holds, gets one row in
-//! `messaging.optout_event_digest` (migration 0269), which `messaging.optout_events_of` reads. An
-//! event filed in an earlier rotation is found by the digest filed then. It must run before
-//! `privacy::api::rotate_batch` removes the digests of a dropped version.
-//!
-//! An event whose phone no contact holds concerns no record we keep: it is not filed, not counted
-//! by [`optout_event_backlog`] and holds nothing back. No phone or digest is logged or put in an
-//! error.
+//! An opt-out event keeps the digest it was logged under, and that never changes. When an index key
+//! version is dropped, the number's digest under it goes too, and the event could no longer be
+//! matched to its number. [`link_optout_events_batch`] files each event under the active version
+//! first; `server rotate-keys` runs it until it returns 0.
+//! It must run before `privacy::api::rotate_batch` removes the old digests. An event whose phone no
+//! contact holds is left alone. No phone or digest is logged or put in an error.
+//! Requirements: CON-022, CON-036, PRIV-024.
 
 use laftly_privacy::api::{IndexPurpose, Vault, held_phone_digests, phone_for_index};
 use secrecy::ExposeSecret;

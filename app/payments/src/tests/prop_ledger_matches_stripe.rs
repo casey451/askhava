@@ -1,10 +1,9 @@
-//! TD-FEE-16 (property layer; FEE-029, FEE-030, FEE-051, D-153): for random sequences of charges,
-//! refunds and disputes, with or without a known pick, an earlier ledger entry or a closed job,
-//! one reconcile run by `plan_charge` leaves the ledger's gross charges, refunds and disputes equal
-//! to Stripe's to the cent; a closed-job or second charge is always refunded unless disputed or
-//! already refunded, an open pick's own charge never is, a charge naming no pick never enters the
-//! ledger, and a second run appends nothing. The database cases are
-//! `tests/integration/tests/reconcile.rs`.
+//! Property tests: one reconcile makes the ledger equal to Stripe, to the cent.
+//!
+//! They use random charges, refunds and disputes. A second charge, or one on a closed job, is
+//! always sent back unless it is disputed or already refunded; an open pick's own charge never is.
+//! A second run adds nothing. The database cases are in `tests/integration/tests/reconcile.rs`.
+//! Requirements: FEE-029, FEE-030, FEE-051, TD-FEE-16.
 
 use proptest::prelude::*;
 use sqlx::types::Uuid;

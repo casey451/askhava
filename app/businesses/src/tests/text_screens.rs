@@ -1,9 +1,9 @@
-//! The business text screens read a line as a homeowner sees it.
-//! Requirements: BIZ-022, LIC-019, OPS-005, PICK-007, PICK-041. Decisions: D-7425, D-7426.
+//! Checks that the business text screens read a line as a homeowner sees it.
 //!
-//! Hermes: L-2671, L-2672, L-2674, L-2687, L-2688, L-2732, L-2809. Other-script and fullwidth
-//! digits, decomposed accents, punctuation-joined number words, invisible and bidi characters and
-//! the Spanish license words are all read. Fake text only.
+//! Digits of other scripts, accents built from two characters, number words joined by punctuation,
+//! invisible and direction-changing characters and the Spanish license words are all read. Fake
+//! text only.
+//! Requirements: BIZ-022, LIC-019, OPS-005, PICK-007, PICK-041.
 
 use laftly_core::api::{fold_text, text_disguises};
 

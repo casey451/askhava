@@ -1,27 +1,14 @@
-//! "Can't take it" (PICK-050, PICK-046,
-//! PICK-047, OPS-034, FEE-005, FEE-016, FEE-017).
+//! Lets a business say "Can't take it" and ends its waiting pick at once, with no fee.
 //!
-//! The pick notice carries the link to `/b/picks/{pick}/cant-take` ([`cant_take_link`], from the
-//! pick ID and the brand file's domain only); the page asks for a signed-in owner or "Confirm and
-//! billing" member of the picked business. Pressing it ends the waiting pick at once as
-//! `cancelled` with `end_reason` `cant_take` ([`cant_take`]): no fee is charged (nothing was
-//! confirmed), the ended pick is the record, and nothing counts it against the business. The pick
-//! then moves at once to the homeowner's backup (`backup_choice`, PICK-047); with no backup and
-//! no other pick waiting the job goes back to Quotes ready. After that move her PICK-047 text
-//! event (a moved pick) or, with the job not paused, her PICK-046 one (no backup) is queued here
-//! at the job's new version, as `pick_ended` queues them. On a job already in
-//! Payment pending (its business pressed Confirm) it ends the pick through
-//! `connect::end_pending` instead: the PaymentIntent ends through `payments`' own
-//! pick end, so a charge in flight that succeeds later is refunded (FEE-021) and nothing is
-//! released, the job returns to Quotes ready and her backup or PICK-046 text follows. In every
-//! other status the pick's PaymentIntent, if it has one, ends the same way, and on
-//! a job that just reached a final status, its `jobs.final_status` event not yet handled, only the
-//! pick and its intent end: no backup and no text.
-//!
-//! [`end_for_fee_terms`] ends a waiting pick the same way with the
-//! reason `fee_terms_changed` when the owner switched the fee mode after the pick: only while the
-//! job is in Awaiting confirm, the stored fee's mode differs from the terms in force and
-//! `payments::api::end_intent_unless_charging` finds no charge that may still succeed.
+//! The pick notice carries the page's link ([`cant_take_link`]); only an owner or a "Confirm and
+//! billing" member may press it. [`cant_take`] ends the pick, holds nothing against the business
+//! and moves the pick to the homeowner's backup, or returns the job to Quotes ready. The
+//! homeowner's text is queued after that move.
+//! A pick already confirmed ends through `connect::end_pending`, so a charge that still succeeds is
+//! refunded and nothing is released. A job that has just become final gets no backup and no text.
+//! [`end_for_fee_terms`] ends a waiting pick the same way when the owner changed the fee mode after
+//! the pick, but only if no charge may still succeed.
+//! Requirements: FEE-005, FEE-016, FEE-017, FEE-021, OPS-034, PICK-046, PICK-047, PICK-050.
 
 use jiff::Timestamp;
 use laftly_core::api::{Guarded, brand};

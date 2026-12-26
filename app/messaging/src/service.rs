@@ -1,20 +1,14 @@
-//! The text outbox and the sender directory (TXT-009, TXT-011; rust brain R11, R13).
+//! Stores each text once in the outbox, and keeps the directory of business phones.
 //!
-//! [`enqueue`] checks TXT-009, derives the text's idempotency key from the template ID, the
-//! recipient ID and the record IDs it is about, and stores it once with those IDs and its QH-004
-//! exemption (an any-hour template, or [`enqueue_exempt`]'s emergency job or direct reply): a
-//! second enqueue of the same text finds the first row. [`send`] claims a `queued` row in one
-//! short statement (`sending`, `sending_since`), calls the carrier outside any transaction with
-//! the key re-derived from the stored IDs, then marks it sent and clears its body.
-//! Twilio does not dedupe by key. A 21610 refusal blocks the row, other definite
-//! refusals return it to `queued`, and an unknown outcome leaves it `sending` until
-//! `outbox_sender` moves it, and any row a dead worker left `sending`, to `unknown`.
-//! A homeowner's number is read from the vault at send time for the row's recipient ID, never
-//! supplied by the sender. Each row records its audience so a homeowner row always
-//! gets a vault read and TXT-009 check. A send refused before the claim leaves
-//! the row queued. [`delivery_status`] reads the row and its SID callbacks (TXT-013).
-//! A homeowner's quote update goes by email instead of, or beside, the text when she chose it
-//! (TXT-018, `update_emails`), routed in the one insert both enqueues share.
+//! [`enqueue`] makes the text's key from its template, recipient and records, so storing the same
+//! text twice finds the first row. A row holds IDs only; the number is read from the vault when it
+//! is sent. A homeowner who chose email updates gets the email here instead of, or beside, the
+//! text.
+//! Used only by tests: [`send`], which skips the suppression list and quiet hours. The worker sends
+//! through `outbox_sender`.
+//! Twilio doesn't recognise a repeated key, so a text whose outcome is unknown must never be sent
+//! again.
+//! Requirements: QH-004, TXT-009, TXT-011, TXT-013, TXT-018.
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
@@ -250,16 +244,16 @@ fn text_key(
     IdempotencyKey::derive(secret, SEND_ACTION, &ids)
 }
 
-/// Sends outbox row `id` from `from` to `to` through `carrier` under the key re-derived from the
-/// row's stored IDs (TXT-011). A homeowner is checked again against TXT-009 before the row is
-/// claimed, and her number read from the vault; `to` must name the recipient kind the row was
-/// queued for. Only a `queued` row is claimed, so a row already sent, being sent or in an
+/// Sends outbox row `id` from `from` to `to` through `carrier` under the key re-derived from
+/// the row's stored IDs (TXT-011). A homeowner is checked again against TXT-009 before the row
+/// is claimed, and her number read from the vault; `to` must name the recipient kind the row
+/// was queued for. Only a `queued` row is claimed, so a row already sent, being sent or in an
 /// unknown state is never handed to the carrier again: `None`, and a row held to a
-/// `not_before` still ahead of the database's now is not claimed either: `None` (QH-006).
-/// It does no suppression read and no quiet-hours check: only tests call it (it has no
-/// vault for the keyed digests); every production send goes through `optout::send_checked`, which
-/// reads the list before and after the claim (CON-013). No transaction is open during the
-/// call (R11).
+/// `not_before` still ahead of the database's now is not claimed either: `None` (QH-006). Used
+/// only by tests: it reads neither the suppression list nor quiet hours, because it has no
+/// vault for the keyed digests. Never call it in production: `outbox_sender` is the way out,
+/// and reads the list before and after the claim (CON-013). No transaction is open during the
+/// call.
 ///
 /// # Errors
 ///
@@ -356,13 +350,13 @@ pub(crate) async fn send_at(
     }
 }
 
-/// CON-013, CON-035: re-reads the number's listing after claimed row `id` was
-/// claimed, with no lock (R11 forbids holding one across the carrier call). A listing that
-/// `rules::may_send_to` refuses at `now` for the claimed template and subjects (any text but the
-/// current listing's confirmation within 5 minutes, the HELP reply included) puts the row back to
-/// `queued`, its counted attempt kept, and is [`OutboxError::Suppressed`], which `outbox_sender`
-/// turns into an expired row; a failed read also puts it back. This read is the send's
-/// linearization point: an opt-out committing after it is the accepted residual window.
+/// Reads the number's listing again after claimed row `id` was claimed, with no lock, because none
+/// may be held across the carrier call (CON-013, CON-035). A listing that `rules::may_send_to`
+/// refuses at `now` for the claimed template and subjects (any text but the current listing's
+/// confirmation within 5 minutes, the HELP reply included) puts the row back to `queued`, its
+/// counted attempt kept, and is [`OutboxError::Suppressed`], which `outbox_sender` turns into an
+/// expired row; a failed read also puts it back. This read is the send's linearization point: an
+/// opt-out committing after it is the accepted residual window.
 async fn recheck(
     db: &mut PgConnection,
     id: Uuid,
@@ -450,10 +444,10 @@ pub(crate) async fn recipient_phone(
 }
 
 /// Links phone `phone_ref` (`phone` its number) to `business` in the sender directory, replacing
-/// any earlier number of that phone; T220 calls it for every main and staff phone added or changed.
-/// The phone's earlier rows are replaced whatever business they named, so re-adding a
-/// `phone_ref` under another business moves it there; the caller owns which business a phone
-/// record belongs to. Only blind-index digests are stored, never the number (PRIV-002).
+/// any earlier number of that phone; `businesses` calls it for every main and staff phone added or
+/// changed. The phone's earlier rows are replaced whatever business they named, so re-adding a
+/// `phone_ref` under another business moves it there; the caller owns which business a phone record
+/// belongs to. Only blind-index digests are stored, never the number (PRIV-002).
 ///
 /// # Errors
 ///
@@ -470,8 +464,8 @@ pub async fn sender_add(
     tx.commit().await.map_err(|_| OutboxError::Database)
 }
 
-/// Unlinks phone `phone_ref` from the sender directory; T220 calls it when a phone is removed.
-/// Removing an unknown phone is not an error.
+/// Unlinks phone `phone_ref` from the sender directory; `businesses` calls it when a phone is
+/// removed. Removing an unknown phone is not an error.
 ///
 /// # Errors
 ///
@@ -480,8 +474,8 @@ pub async fn sender_remove(db: &mut PgConnection, phone_ref: Uuid) -> Result<(),
     models::delete_sender(db, phone_ref).await
 }
 
-/// The business an inbound text from `phone` belongs to, if the number is a linked main or staff
-/// phone.
+/// Used only by tests: production asks `sender_line`. The business an inbound text from `phone`
+/// belongs to, if the number is a linked main or staff phone.
 ///
 /// # Errors
 ///

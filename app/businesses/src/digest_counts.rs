@@ -1,12 +1,10 @@
-//! The weekly digest's business counts (OPS-030, BIZ-054).
+//! Lists who left and whose license paused them, for the owner's weekly digest.
 //!
-//! [`leaving_answers`] lists the BIZ-054 answers given in a window through the crate-private
-//! reader in `leaving.rs`, the one file that reads the answers (TD-BIZ-32's text scan), so the
-//! answer never reaches routing or fee code. [`license_paused`] lists the businesses now paused
-//! for an unknown, ended or lapsed license (LIC-008, LIC-009) whose pause began in the window,
-//! for OPS-030's license-unknown counts. Both return business IDs and codes only, never a contact
-//! detail and never the "Something else" box's words. Every window is half-open: `from` counts,
-//! `to` does not.
+//! [`leaving_answers`] gives the reasons through `leaving.rs`, the only file that reads them, so a
+//! reason can never affect routing or fees; a test scans for that. [`license_paused`] lists the
+//! businesses paused in the window. IDs and codes only, never a contact detail or anyone's own
+//! words.
+//! Requirements: BIZ-054, LIC-008, LIC-009, OPS-030, TD-BIZ-32.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

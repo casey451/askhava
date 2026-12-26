@@ -1,5 +1,8 @@
-//! Each person's open-cards email times (CARD-022, D-491, D-492; T085), on a fresh database with
-//! fake IDs only: 5 p.m. by default, at most two times, off, per person, own business only.
+//! Checks each person's open-cards email times, on a fresh database.
+//!
+//! 5 p.m. by default, at most two times, off, one person at a time, and only in their own business.
+//! Fake IDs only.
+//! Requirements: CARD-022.
 
 use jiff::Timestamp;
 use sqlx::types::Uuid;

@@ -1,58 +1,59 @@
 # `laftly-businesses` file map
 
-Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
+What each file does, from the first line of its own header. `lib.rs` is the place to start, and `api.rs` lists what other crates may call.
 
-- `src/about_us.rs`: The "About us" line and the public business name screen.
-- `src/account_emails.rs`: The welcome and phone-stopped emails.
-- `src/active_count.rs`: The active businesses of one catalog category, category-wide, and the waitlist counts of many.
-- `src/api.rs`: The public face of `laftly-businesses`: everything other crates may call.
-- `src/away_busy.rs`: A business's "Away until <time>" end.
-- `src/backup_address.rs`: Each person's backup notice address.
-- `src/call_back_lines.rs`: The phones a homeowner's call back may ring, as opaque IDs.
-- `src/capability.rs`: Sign-up capability setup.
-- `src/channel_preference.rs`: The business's notice channel (email, text or both) and the recipients of one notice with each person's channels.
-- `src/complaint_holds.rs`: Complaint holds on the retention purge.
-- `src/complaints.rs`: Complaints about a business and the owner's phone-link email.
-- `src/confirm_terms.rs`: The Confirm page's business-terms record.
-- `src/consent.rs`: A business's notice consent and the messages around it.
-- `src/contact_ids.rs`: The mailbox and staff phone IDs a business still uses, for the daily contact sweep.
-- `src/coverage_notice.rs`: The owner-inbox email for each request no business covers.
-- `src/current_member.rs`: One current member of a business, read by ID without the rest of the team.
-- `src/deliverability_check.rs`: The inbox check after sign-up and the sample pick step.
-- `src/digest_counts.rs`: The weekly digest's business counts.
-- `src/email_verification.rs`: Verified notice addresses.
-- `src/emergency_switch.rs`: The "Emergency emails at any hour" switch, its test emergency email, and the conditions on the after-hours tick.
-- `src/holding.rs`: A business's licensing holder, read once for the checklist, the capability step and the card pool.
-- `src/identity.rs`: The identity chain and automatic activation.
-- `src/join_date.rs`: The free first win's join facts from the sign-up row.
-- `src/leaving.rs`: Leaving the service and the optional reason.
-- `src/lib.rs`: Businesses (`laftly-businesses`, layer 4): each business account and the records matching reads.
-- `src/license_reapply.rs`: The daily license-map re-apply and the way back from a `no_covered_job_type` pause.
-- `src/license_standing.rs`: The unknown-license clock: warn, pause and resume on the ROC list.
-- `src/links.rs`: The business's own names and its Google and Yelp links, kept for its quote cards.
-- `src/missed_cards_switch.rs`: The owner's switch for the monthly missed-cards account email.
-- `src/models.rs`: Row types and queries of the `businesses` schema (migration `0055_businesses_records.sql`).
-- `src/notice_emails.rs`: The business account event emails.
-- `src/open_cards_times.rs`: Each person's open-cards email times.
-- `src/pest_identity.rs`: A pest-control business's identity: the city business-license list match plus its Department of Agriculture attestation.
-- `src/phone_approval.rs`: The owner's approval of a phone a member other than the owner linked or renumbered.
-- `src/problem_complaint.rs`: Casey counts a check-in PROBLEM report as a complaint.
-- `src/public_name.rs`: The public business name shown to the homeowner, read once for many businesses.
-- `src/record_resume.rs`: "That number is old" resumes when the record shows a new contact.
-- `src/reply_link.rs`: The staff phone a "LINK <PIN>" reply from the main phone adds.
-- `src/retest_run.rs`: The daily deliverability re-test run: the `businesses.deliverability_retests` worker task ([`RETEST_KIND`]).
-- `src/review_queue.rs`: The owner portal's needs-review queue: each sign-up now in needs review with the time it began waiting, oldest first.
-- `src/rules.rs`: Pure rules of the business records.
-- `src/scorecard_inputs.rs`: The pilot scorecard's sign-up and complaint inputs from `businesses`.
-- `src/service.rs`: Business record changes, each in one transaction with its audit row.
-- `src/service_area.rs`: Each business's service area: its base ZIP and how far it will travel for a job.
-- `src/sign_in_lines.rs`: Where one team member's sign-in code may go, as opaque IDs.
-- `src/signup.rs`: Business sign-up.
-- `src/signup_record.rs`: The sign-up read of a business's own public record.
-- `src/signup_view.rs`: The read-only view of a sign-up's identity progress for the served sign-up steps.
-- `src/source_codes.rs`: The registry of the site's link `g` codes.
-- `src/status.rs`: A business account's six statuses and the only moves between them.
-- `src/team.rs`: Team members, their roles and the staff phones each linked, and the notice-address lookup the enqueuing modules call before a business notice.
-- `src/text_lines.rs`: The phones one team member linked, as the text-consent page shows them.
-- `src/texting_switch.rs`: The texting switches as the layers above `messaging`'s callers read them.
-- `src/tests/`: in-crate tests (6 files).
+- `src/about_us.rs`: Checks a business's "About us" line and public name before a homeowner can see them.
+- `src/account_emails.rs`: Sends the welcome email, and the email that says a phone texted STOP.
+- `src/active_count.rs`: Counts the active and waitlisted businesses in a trade.
+- `src/api.rs`: Lists everything other crates may call in `laftly-businesses`.
+- `src/away_busy.rs`: Stores a business's "Away until" and "Busy for some days" times.
+- `src/backup_address.rs`: Lets each person at a business add one backup address for their notices.
+- `src/call_back_lines.rs`: Lists the phones that may ring when a homeowner calls a business back.
+- `src/capability.rs`: Sets up what work a business can do: job types, largest job and recurring work.
+- `src/channel_preference.rs`: Stores how a business gets its notices, by email, text or both, and lists who gets each one.
+- `src/complaint_holds.rs`: Keeps a job's contact details while a complaint about it is open.
+- `src/complaints.rs`: Records complaints about a business, and pauses it at the third within 90 days.
+- `src/confirm_terms.rs`: Records that a business accepted the terms again when it confirmed a pick.
+- `src/consent.rs`: Keeps a business's consent to notices, and what follows from it.
+- `src/contact_ids.rs`: Lists the mailbox and phone IDs that businesses still use.
+- `src/contact_shapes.rs`: Finds phone numbers, links and emails written so that a plain search misses them.
+- `src/coverage_notice.rs`: Emails the owner when a request comes in that no business covers.
+- `src/current_member.rs`: Reads one current member of a business by ID, without the rest of the team.
+- `src/deliverability_check.rs`: Checks that a new business really sees our emails.
+- `src/digest_counts.rs`: Lists who left and whose license paused them, for the owner's weekly digest.
+- `src/email_verification.rs`: Makes sure an address works and is theirs before a business gets notices there.
+- `src/emergency_switch.rs`: Decides who can be emailed at night, and whether a business counts for after-hours work.
+- `src/holding.rs`: Collects every license and listing a business holds into one answer.
+- `src/identity.rs`: Proves that whoever signs up controls the business, then activates it.
+- `src/join_date.rs`: Says when a business joined and in which trades, for the free first win.
+- `src/leaving.rs`: Closes a business's account, and asks once why it left.
+- `src/lib.rs`: Holds each business's account: sign-up, license standing, team, settings and complaints.
+- `src/license_reapply.rs`: Updates job types when the state's license list changes, once a day.
+- `src/license_standing.rs`: Warns and then pauses a business whose license can't be checked, and resumes it later.
+- `src/links.rs`: Saves a business's names and its Google and Yelp links, after checking them.
+- `src/missed_cards_switch.rs`: Holds the owner's switch for the monthly missed-cards email.
+- `src/models.rs`: Defines the `businesses` rows and their queries.
+- `src/notice_emails.rs`: Sends a business its account emails, such as a changed address or a linked phone.
+- `src/open_cards_times.rs`: Stores when each person wants the daily open-cards email.
+- `src/pest_identity.rs`: Says whether a pest control business has passed its identity check.
+- `src/phone_approval.rs`: Lets the owner approve or refuse a phone that someone else linked.
+- `src/problem_complaint.rs`: Turns a homeowner's PROBLEM reply into a complaint, when the owner decides to.
+- `src/public_name.rs`: Reads the business name that homeowners see, for many businesses at once.
+- `src/record_resume.rs`: Restarts a sign-up that waits for its public record to show a new phone or address.
+- `src/reply_link.rs`: Links a staff phone from a "LINK <PIN>" text or from the link in an email.
+- `src/retest_run.rs`: Asks people again, once a day, whether our alerts still reach their phone.
+- `src/review_queue.rs`: Lists the sign-ups waiting for the owner's review, oldest first.
+- `src/rules.rs`: Holds the pure rules for job types, towns, status moves, pauses and quiet times.
+- `src/scorecard_inputs.rs`: Counts sign-ups and complaints for the owner's pilot scorecard.
+- `src/service.rs`: Changes a business's record, each change in one transaction with its audit row.
+- `src/service_area.rs`: Stores how far each business travels: its base ZIP code and a number of miles.
+- `src/sign_in_lines.rs`: Says where a team member's sign-in code may go.
+- `src/signup.rs`: Signs a business up: its trades, email, terms and Stripe customer.
+- `src/signup_record.rs`: Reads a business's own public record during sign-up.
+- `src/signup_view.rs`: Shows how far a sign-up's identity check has got, without changing anything.
+- `src/source_codes.rs`: Checks the "g" code in a link, which says which flyer or partner sent someone.
+- `src/status.rs`: Defines a business's six statuses, and the only moves between them.
+- `src/team.rs`: Keeps a business's team, their roles, their phones and who gets each notice.
+- `src/text_lines.rs`: Lists the phones a member linked, for the page where they agree to texts.
+- `src/texting_switch.rs`: Tells other crates whether texting is really on, for businesses and for homeowners.
+- `src/tests/`: tests inside the crate (8 files).

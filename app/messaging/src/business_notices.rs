@@ -1,47 +1,47 @@
-//! Business notices by the business's chosen channels (BIZ-019, BIZ-036, BIZ-037, CARD-020,
-//! TXT-014, TXT-035 to TXT-037, QH-005, PRIV-027, PICK-024;
-//! PICK-037, PICK-050, BIZ-043).
-//!
-//! `messaging` never calls `businesses`. The enqueuing module (`quotes` for cards, `picks` for
-//! pick, release and money notices, `businesses` for account notices) resolves the people through
-//! `businesses::api::notice_recipients` (or the older `notice_addresses`) and queues one
-//! [`BUSINESS_NOTICE_KIND`] task: `template` (the notice's words, the email's too), an optional
-//! `text_template` (the text's words when they differ, as the release's), an optional
-//! `business`, the `pick` or `job` it is about, `to` (opaque email IDs),
-//! `texts` (`[{mailbox, phone}]`, phone line IDs, only when the business chose text) and `values`.
-//! A job card adds `card` (the card text, no homeowner detail, CARD-005), `statement` (WORD-002)
-//! and `page` (the signed-in job page; never image bytes, PRIV-027).
-//!
-//! [`business_notice`] holds the whole notice, email and text together, outside 8 a.m. to 8 p.m.
-//! Arizona time by queueing itself again at 8 a.m. (QH-005), except an EMERGENCY job card: a
-//! payload with `emergency: true` carries its own `subject` and `first_line` (CARD-021) and is
-//! sent when it is due, since `quotes::queue_emergency_card` already chose who gets it at night
-//! (QH-004, BIZ-037) and queued the rest for 8 a.m., and except an EMERGENCY pick
-//! notice whose `night_to` lists the people switched on at a business ticked after-hours: it goes
-//! at once by email to exactly those people, with no text and nothing to the others (PICK-044).
-//! An EMERGENCY pick made by day whose notice runs just after 8 p.m. goes at once too,
-//! by email to everyone, until its `at_once_until` (PICK-044). In the window `{time}` is set at the
-//! send: a card's `quote_hours` from now, a pick's "Accept by" from the composition's
-//! [`SendChecks::accept_by`], a null time by the notice's `_untimed` variant. Each text candidate is
-//! checked through [`SendChecks::may_text`] (`businesses::api::may_text`, read now)
-//! and the business line's open sender (TXT-035); a refused phone, or a closed line, sends
-//! that person the email instead (BIZ-019). A pick notice's email (`pick_notice`,
-//! `pick_notice_emergency`, their reminders too) opens with PICK-037's fee sentence
-//! (`pick_notice_email`, or `pick_notice_email_free` when no fee is due) under PICK-037's subject
-//! and carries the recipient's own Confirm link in its link slot, from
-//! [`SendChecks::pick_email`] (the composition binds the mailbox to its member and mints the link
-//! through `portals`, which `messaging` cannot call); no link means no email to that mailbox, and
-//! the link is never logged. The text keeps its template. A `{link}` is a per-recipient signed sign-in link
-//! ([`sign_in_link`]); a notice with `{link}` and no job number fails, never falling back
-//! to the shared portal address. [`card_notices_accepted`] is what `quotes`' sent count reads
-//! (CARD-019, TD-TXT-22). [`run_business_notice`] is the worker's handler: it loads the stored
-//! [`Lines`] and runs [`business_notice`] in one transaction at the worker clock's now.
-//!
-//! Not here yet: TXT-045's List-Unsubscribe and List-Unsubscribe-Post headers on card
-//! emails (the email outbox stores no headers), the portal copy of each notice, Spanish business
-//! emails (BIZ-018), and the send of a stored business text (no business phone number is
-//! configured anywhere yet, so the handler's business line has no sender and every text
-//! candidate gets the email).
+//! Sends a business its notices, by email or text as each person chose.
+//! The crate that raises a notice finds the people first, because `messaging` can't call
+//! `businesses`. [`business_notice`] holds it from 8 p.m. to 8 a.m. Arizona time, except an
+//! emergency card or pick, which goes at once to the people already chosen for it.
+//! A text goes only if [`SendChecks::may_text`] says yes now and the business line is open;
+//! otherwise that person gets the email. Links are signed for one person: never fall back to a
+//! shared address, and never log one. A pick notice with no Confirm link is not sent.
+//! Not built yet: unsubscribe headers on card emails, a copy of each notice in the portal, and
+//! Spanish business emails.
+//! Requirements: BIZ-018, BIZ-019, BIZ-036, BIZ-037, BIZ-043, CARD-005, CARD-019, CARD-020,
+//! CARD-021, PICK-024, PICK-037, PICK-044, PICK-050, PRIV-027, QH-004, QH-005, TXT-014, TXT-035 to
+//! TXT-037, TXT-045, WORD-002, TD-TXT-22.
+
+// Details for whoever changes this file.
+//
+// What a notice holds. The template for the email, and another for the text when
+// the words differ. The business, and the pick or job it is about. The
+// recipients as opaque IDs: `to` for emails, `texts` for a mailbox with its
+// phone when the business chose text. The values to fill in. A job card adds the
+// card's text, the statement under it and the page to open, never an image and
+// never a homeowner detail.
+//
+// Night. A notice due between 8 p.m. and 8 a.m. Arizona time queues itself again
+// for 8 a.m., email and text together. An emergency card goes when it is due,
+// because `quotes` already chose who gets it at night. An emergency pick at
+// night goes by email only, to the people in `night_to` and nobody else. One
+// made by day whose notice runs just after 8 p.m. still goes to everyone, until
+// its `at_once_until`.
+//
+// Times. `{time}` is worked out at the send, never when the notice was queued: a
+// card's window counts from now, and a pick's "Accept by" comes from
+// `SendChecks::accept_by`. With no time, the template's `_untimed` version is
+// used.
+//
+// Links. A pick notice's email opens with the fee line and carries that person's
+// own Confirm link, from `SendChecks::pick_email`. `server` makes it, because
+// `messaging` can't call `portals`. A text keeps its template and its own link
+// (`sign_in_link`). A notice that needs a link and has no job number fails.
+//
+// Counting. `card_notices_accepted` is what `quotes` reads to tell a homeowner
+// how many businesses got the request, so a notice that was never sent must not
+// count.
+//
+// `run_business_notice` is the worker's way in.
 
 use std::future::Future;
 use std::sync::Arc;

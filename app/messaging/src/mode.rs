@@ -1,19 +1,15 @@
-//! Web-and-email mode, number suspension and the one configured number per audience (TXT-021 to
-//! TXT-024, TXT-034, TXT-035,
-//! CON-033).
+//! Decides whether each line may text now, and what happens when it may not.
 //!
-//! Each audience (homeowners, businesses) has its own [`Line`]: its texting switch, its one
-//! configured [`SendingNumber`] and the provider's [`NumberState`]. A text goes only from that
-//! number while the switch is on and the number works ([`Line::sender`]), and [`send_on_line`] is
-//! the send that takes its `From` from there and refuses while the owner's `texting` or `all`
-//! pause is on; there is no list of numbers to fall back on, so no second number is ever used
-//! (TXT-022). One audience's switch or suspension never changes the other's line (TXT-035).
-//! While texting is paused an update goes by email and the quote page or portal, or, for a
-//! homeowner with no email, onto the owner's call list ([`update_route`], TXT-023). An emergency
-//! message while paused gets the plan of [`emergency_plan`] (TXT-024); [`raise_emergency`] raises
-//! its alert once per inbox message and keeps its `voice_call` for one message per homeowner and
-//! suspension, and that is the `switch_on` intake's `enqueue_safety_call` takes.
-//! [`TollFree`] is CON-033's code rule.
+//! Homeowners and businesses each have their own [`Line`]: a switch, one sending number and the
+//! number's state. A text goes only from that number ([`Line::sender`]); there is no second number
+//! to fall back on, and one line's trouble never touches the other. The owner's pause stops a send
+//! too.
+//!
+//! While homeowner texting is off, updates go by email or the quote page. An emergency then gets
+//! [`emergency_plan`], and [`raise_emergency`] alerts the owner once per message.
+//!
+//! [`TollFree`] is the rule for using a toll-free number at launch.
+//! Requirements: CON-033, TXT-021, TXT-022, TXT-023, TXT-024, TXT-034, TXT-035.
 
 use jiff::Timestamp;
 use jiff::civil::Date;
@@ -57,7 +53,7 @@ pub enum ModeError {
     /// toll-free rules forbid too (30468), so there is no toll-free fallback.
     #[error("a 30951 lead-generation refusal leaves no toll-free fallback")]
     LeadGenRefusal,
-    /// CON-033: the owner has not given his go.
+    /// The owner has not given their go (CON-033).
     #[error("no go from the owner")]
     NoGo,
     /// TXT-022, CON-033: the fallback never stands in for a suspended number.
@@ -157,6 +153,10 @@ pub enum LaunchChannel {
 }
 
 /// One audience's texting line (TXT-021, TXT-022, TXT-035).
+///
+/// The two lines never share a number. If one is suspended, its texts wait or go by email; they
+/// are never sent from the other, because the carriers approved each number for one audience
+/// only.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Line {
     /// The audience's own texting switch; off is web-and-email mode for that audience.
@@ -264,9 +264,9 @@ pub enum UpdateRoute {
     CallList,
 }
 
-/// TXT-021 to TXT-023: text while the audience's line is open; otherwise email when one
-/// is on file, else the page plus the owner's call list for a homeowner (the switch off or the
-/// number suspended alike) and the portal alone for a business.
+/// Used only by tests, as the written rule (TXT-021 to TXT-023): text while the audience's line is
+/// open; otherwise email when one is on file, else the page plus the owner's call list for a
+/// homeowner (the switch off or the number suspended alike) and the portal alone for a business.
 #[must_use]
 pub fn update_route(lines: &Lines, audience: Audience, has_email: bool) -> UpdateRoute {
     match (lines.line(audience).sender(), has_email, audience) {
@@ -465,7 +465,7 @@ impl TollFree {
         }
     }
 
-    /// CON-033, TXT-035: homeowner templates only.
+    /// Used only by tests: homeowner templates only (CON-033, TXT-035).
     ///
     /// # Errors
     ///
@@ -478,8 +478,8 @@ impl TollFree {
     }
 }
 
-/// Sends on the selected line at the explicit caller time (TXT-021, OPS-003).
-/// The worker uses the same path with a live quiet-hours check.
+/// Used only by tests: sends on the selected line at the caller's time (TXT-021, OPS-003). The
+/// worker uses the same path with a live quiet-hours check.
 ///
 /// # Errors
 ///

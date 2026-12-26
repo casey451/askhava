@@ -1,5 +1,6 @@
-//! What `messaging` holds of a vault contact, asked before a typed number's contact is deleted.
-//! Requirements: PRIV-032, CON-022, CON-035.
+//! Says what `messaging` holds for a vault contact, before that contact is deleted.
+//!
+//! Requirements: CON-022, CON-035, PRIV-032.
 
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -7,15 +8,15 @@ use sqlx::types::Uuid;
 use crate::consent_purge::try_lock_message_log;
 use crate::models::OutboxError;
 
-/// PRIV-032: whether `contact` has a message, a text or email setting, or an opt-out record of its
-/// number (`digests`, its homeowner-phone digests): a STOP or START event, a place on the
-/// suppression list or a recovery still to replay. `None` when a STOP or a message to this number
-/// is being written now: the caller must then leave the contact for the next run.
+/// Whether `contact` has a message, a text or email setting, or an opt-out record of its number
+/// (`digests`, its homeowner-phone digests): a STOP or START event, a place on the suppression list
+/// or a recovery still to replay. `None` when a STOP or a message to this number is being written
+/// now: the caller must then leave the contact for the next run.
 ///
 /// It first takes the number's opt-out lock and its message-log lock, to the end of the caller's
 /// transaction and without waiting, so an opt-out either committed before the answer and keeps the
 /// contact, or waits and is then listed by digest with the contact already gone, which still
-/// refuses every text (CON-035, as D-4418).
+/// refuses every text (PRIV-032, CON-035).
 ///
 /// # Errors
 ///

@@ -1,14 +1,14 @@
-//! The public business name shown to the homeowner, read once for many businesses (PICK-041,
-//! BIZ-022, TXT-031, TXT-027).
+//! Reads the business name that homeowners see, for many businesses at once.
 //!
-//! [`public_names`] reads `businesses.business_name`, the row `save_business_name` writes
-//! at sign-up: the trade name (DBA) when the business gave one, else its business name. The chosen
-//! name is screened again with [`screen_public_name`] (a row may predate a stricter screen); a
-//! name that fails, and a known business with no stored name, are left out and raise one Normal
-//! (Low) [`PUBLIC_NAME_ALERT`] about the business ID only, never the name or the reason. An
-//! unknown ID is left out with no alert. Read only: no table, column or writer, and nothing
-//! through `licensing`. Its callers are the LIST reply and the who's-calling text;
-//! each shows its own fallback for a business left out.
+//! [`public_names`] gives the trade name when there is one, else the business name. The name is
+//! screened again with [`screen_public_name`], because a row may be older than today's rules. A
+//! name that fails, or is missing, is left out and raises one [`PUBLIC_NAME_ALERT`] with the
+//! business ID only; the caller shows its own fallback. An unknown ID is left out with no
+//! alert.
+//!
+//! The reply to LIST and the "who's calling" text both use it. Read-only.
+//!
+//! Requirements: BIZ-022, PICK-041, TXT-027, TXT-031.
 
 use laftly_ops::api::{Severity, raise_alert_once};
 use sqlx::PgConnection;

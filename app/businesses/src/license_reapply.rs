@@ -1,27 +1,15 @@
-//! The daily license-map re-apply and the way back from a `no_covered_job_type` pause
-//! (BIZ-050, LIC-043, BIZ-009, BIZ-012, LIC-047, CARD-015).
+//! Updates job types when the state's license list changes, once a day.
 //!
-//! [`REAPPLY_KIND`] runs once a day at [`RUN_HOUR`] Arizona time, after the daily lists are
-//! recorded; each run first queues the next day's run ([`schedule_reapply`]), then
-//! [`apply_lists`] applies every recorded ROC list it has not applied yet, oldest first, so a class
-//! removed on a day the task did not run is never lost. A list is marked applied by one
-//! [`LIST_APPLIED`] audit row on its `licensing.list_import` row (no new table); the first list
-//! ever recorded has nothing before it and is only marked, and so is a list recorded late with a
-//! date older than one already applied. For each list, `licensing::api::class_changes`
-//! gives, [`BATCH`] license numbers at a time, each number whose Active classes differ from the
-//! ones on the last earlier list it had any on (a number missing from the newer list or
-//! lapsed is no change, and is compared with its last Active classes when it returns); every
-//! business whose latest daily check is under a changed number gets
-//! `capability::reapply_license` with the old and new classes and the list date, whose dedupe key
-//! makes a re-run for the same list queue nothing new. Who records the lists does
-//! not matter here.
+//! [`apply_lists`] applies every recorded list it hasn't applied yet, oldest first, so a day that
+//! was missed loses nothing. Each business whose license classes changed gets
+//! `capability::reapply_license`. A number missing from a new list is not a change by itself.
 //!
-//! [`lift_no_cover`] is the only way back from a `no_covered_job_type` pause (D-2711 as narrowed by
-//! D-2730): called by `save_job_types` and `save_capability` in their transaction, it lifts only
-//! when the rebuilt offer and the stored ticks share a licensed job type, and re-runs the other
-//! pause rules first: the complaint count, a pest license reported wrong and the latest daily
-//! check; the first that holds keeps the business paused with its reason. A license pause that
-//! replaced the owner's own pause returns the business to that pause; otherwise it becomes active.
+//! [`lift_no_cover`] is the only way back from a pause for having no covered job type. It needs a
+//! ticked job type the license covers, and it checks the other reasons for a pause first:
+//! complaints, a pest license reported wrong and the latest license check. If the owner had also
+//! paused the business, it goes back to that pause.
+//!
+//! Requirements: BIZ-009, BIZ-012, BIZ-050, CARD-015, LIC-043, LIC-047.
 
 use std::collections::BTreeSet;
 use std::sync::OnceLock;
@@ -120,6 +108,15 @@ pub async fn run_reapply(pool: &PgPool, now: Timestamp) -> Result<(), HandlerErr
 /// list already compared each number with the classes it had then, so applying the older one now
 /// would re-apply stale classes.
 ///
+/// Each list is marked as applied by one audit row ([`LIST_APPLIED`]). The first list ever
+/// recorded has nothing to compare with, so it is only marked. So is a list that is recorded
+/// late, with a date older than one already applied.
+///
+/// Classes are compared with the last list the number had any on, [`BATCH`] numbers at a
+/// time. So a number that drops out and comes back is compared with what it last held.
+/// Running a list twice queues nothing new, because the date of the list is part of each
+/// task's key.
+///
 /// # Errors
 ///
 /// `Database` or `Audit`, or any error of `reapply_license`; lists applied before it stay marked.
@@ -200,6 +197,9 @@ async fn mark_applied(conn: &mut PgConnection, id: Uuid) -> Result<(), Businesse
 /// (audited); otherwise the business becomes active (status audit row). Any other status or
 /// reason, or no covered tick, is left as it is. Returns the status it moved to, if any. A
 /// `license` hold left here ends in `license_standing`'s run on a later Active check (LIC-008).
+///
+/// It runs inside the caller's transaction, so the new ticks and the lifted pause are stored
+/// together or not at all.
 ///
 /// # Errors
 /// `Database`, `Audit`, `Refused` or `MovedOn`.

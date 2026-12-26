@@ -1,14 +1,14 @@
-//! Rebuilding a charge lost in a restore from Stripe's record (OPS-016, FEE-028, FEE-030,
-//! FEE-042).
+//! Books a charge that Stripe has and a restored database lost.
 //!
-//! The replay lists Stripe's succeeded charges (`list_charge_page`) and hands each to
-//! [`rebuild_charge`], which books one Stripe already took and the restored database lost through
-//! the success path's own `book_success`, under the pick's `charge_key`: one evidence record, one
-//! `charge` ledger entry, its receipt task. It never calls Stripe. A listed charge carries no
-//! idempotency key or `pick-<id>-try<n>` label, so it is matched by its `metadata[pick_id]` and the
-//! PaymentIntent stored for that pick in `payments.pick_intent`, and booked on the pick's newest
-//! `payments.charge_attempt`. The release and the attempt's status are not rerun here: the
-//! attempt's own check task converges on the same record (FEE-019).
+//! After a restore, the replay lists Stripe's charges and hands each to [`rebuild_charge`],
+//! which books a missing one through `book_success`, exactly as the first time. A listed charge
+//! carries no attempt label, so it is matched by its pick ID and the pick's stored
+//! PaymentIntent.
+//!
+//! This file never calls Stripe, and does not release the pick: the attempt's own check task
+//! does that.
+//!
+//! Requirements: FEE-019, FEE-028, FEE-030, FEE-042, OPS-016.
 
 use jiff::Timestamp;
 use laftly_adapters::api::ListedCharge;
@@ -25,10 +25,10 @@ pub enum Rebuilt {
     Booked,
     /// The pick already holds its evidence record; nothing changed.
     AlreadyBooked,
-    /// The pick, PaymentIntent, amount or attempt failed to match. T110 lists the charge ID
+    /// The pick, PaymentIntent, amount or attempt failed to match. The replay lists the charge ID
     /// (`ch_…` or `py_…`) for review without booking it.
     Unmatched(String),
-    /// Stripe shows it refunded, fully or in part; booked nowhere. Its ID is for T110 to list.
+    /// Stripe shows it refunded, fully or in part; booked nowhere. The replay lists its ID.
     Refunded(String),
 }
 

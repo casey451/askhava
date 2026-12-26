@@ -1,16 +1,14 @@
-//! Verified notice addresses (BIZ-040, BIZ-055, SEC-024, SEC-038).
+//! Makes sure an address works and is theirs before a business gets notices there.
 //!
-//! Every business mailbox gets nothing until it is verified: the sign-up email by a 6-digit code
-//! ([`start_signup_check`], [`confirm`]; activation waits for it in `identity::settle`), a team
-//! member's address by their sign-in link ([`verified_by_link`]), and a changed notice address by
-//! a code sent to the new address ([`request_change`], [`confirm`]). Only the owner changes a
-//! notice address (a member only their own), only within [`STEP_UP_LIFE`] of passing a Verify code
-//! ([`record_step_up`]); the change is audit-logged, and on confirmation the member's mailbox moves
-//! and one [`CHANGED_KIND`] task tells the old address. A hard bounce, a complaint, or two soft
-//! bounces [`SOFT_SPAN_DAYS`] apart mark it returned ([`mark_returned`]): [`may_get_notices`] is then
-//! false, one [`RETURNED_KIND`] task emails the owner's other verified addresses and adds the digest
-//! line, and the portal shows [`returned_line`]. No address value is stored here (PRIV-001), and
-//! no call is ever placed (BIZ-039). Every email goes from `messaging::api::FROM` (SEC-025).
+//! A sign-up email needs a 6-digit code before the business can go active. A changed address needs
+//! a code sent to the new one ([`request_change`], [`confirm`]) and a code passed in the last
+//! [`STEP_UP_LIFE`]; the old address is told. Only the owner may change notice addresses, and a
+//! member only their own. No address value is stored here.
+//!
+//! Not connected yet: [`mark_returned`], which stops notices to an address that bounces (see
+//! `docs/status.md`).
+//!
+//! Requirements: BIZ-039, BIZ-040, BIZ-055, PRIV-001, SEC-024, SEC-025, SEC-038.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
@@ -29,6 +27,8 @@ use crate::team::Acting;
 /// How long a mailbox code works after it was sent (BIZ-040).
 pub const CODE_LIFE: SignedDuration = SignedDuration::from_mins(30);
 /// Wrong mailbox codes allowed per send (BIZ-040, SEC-048).
+///
+/// After that a new code has to be asked for.
 pub const CHECK_TRIES: i32 = 5;
 /// How recent a Verify code must be for a notice-address change (SEC-038).
 pub const STEP_UP_LIFE: SignedDuration = SignedDuration::from_mins(5);
@@ -42,7 +42,7 @@ pub const RETURNED_KIND: &str = "businesses.notice_address_returned";
 pub const ACTED_BY_ACTION: &str = "businesses.notice_change_by";
 const CODE_ACTION: &str = "businesses.mailbox_code";
 
-/// Why a notice-address call failed. No variant carries a value (rust brain R5, R6).
+/// Why a notice-address call failed. No variant carries a value, so none can reach a log.
 #[derive(Debug, Clone, Copy, thiserror::Error, PartialEq, Eq)]
 pub enum EmailCheckError {
     /// A database call failed.
@@ -233,7 +233,8 @@ pub async fn signup_email_waits(
         .map_err(|_| BusinessesError::Database)
 }
 
-/// BIZ-040: a team member's own address is verified by their used sign-in link.
+/// Not connected yet: no member but the owner can be added (see `docs/status.md`). A member's
+/// address is verified by using their sign-in link (BIZ-040).
 ///
 /// # Errors
 /// [`EmailCheckError::Database`].
@@ -255,8 +256,9 @@ pub async fn verified_by_link(
     db(q.execute(conn).await).map(|_| ())
 }
 
-/// SEC-038: records that `by` passed a Verify code to their verified phone or email at `at`,
-/// bound to no session (`step_up_session` null).
+/// Used only by tests: production calls [`record_session_step_up`]. Records that `by` passed a
+/// Verify code to their verified phone or email at `at`, bound to no session (`step_up_session`
+/// null) (SEC-038).
 ///
 /// # Errors
 /// [`EmailCheckError::Database`].
@@ -679,10 +681,11 @@ pub async fn may_get_notices(
     db(q.fetch_one(conn).await)
 }
 
-/// BIZ-040, BIZ-055: records what the provider reported; a hard bounce, a complaint or a second
-/// soft bounce [`SOFT_SPAN_DAYS`] or more after the first marks the address returned and queues
-/// one [`RETURNED_KIND`] task. Returns true when the address just turned returned. Texts continue
-/// and no call is placed (BIZ-039).
+/// Not connected yet: no route receives the provider's events (see `docs/status.md`). Records what
+/// the provider reported (BIZ-040, BIZ-055); a hard bounce, a complaint or a second soft bounce
+/// [`SOFT_SPAN_DAYS`] or more after the first marks the address returned and queues one
+/// [`RETURNED_KIND`] task. Returns true when the address just turned returned. Texts continue and
+/// no call is placed (BIZ-039).
 ///
 /// # Errors
 /// [`EmailCheckError::Database`].

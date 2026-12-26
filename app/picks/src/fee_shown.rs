@@ -1,12 +1,11 @@
-//! What a page may say about a fee fixed at a pick: how it was set and the package the homeowner
-//! chose (PICK-021, PICK-034, PICK-053, FEE-003, FEE-004, FEE-031).
+//! Works out what a page may say about a fee: how it was set, and the package chosen.
 //!
 //! `payments` stores the fee fixed at a pick but not how it was set. [`fee_shown`] works that out
-//! again from the picked quote, the stored package and the job's fee facts, through the same
-//! `fee_inputs` the pick was priced with. A quote can't change once it is picked (PICK-051).
-//! When these inputs don't give the stored fee, or the fee was set by job type (FEE-007), the
-//! reason is unknown and the page leaves it out. Nothing here changes a fee. The Confirm page
-//! (`portals`) and "Why was I charged?" (`server`) both read it.
+//! again from the same inputs the pick was priced with; a picked quote can't change. When they
+//! don't give the stored fee, or the fee was set by job type, the reason is unknown and the page
+//! leaves it out.
+//! Nothing here changes a fee. The Confirm page and "Why was I charged?" both read it.
+//! Requirements: FEE-003, FEE-004, FEE-007, FEE-031, PICK-021, PICK-034, PICK-051, PICK-053.
 
 use laftly_jobs::api::job_facts;
 use laftly_payments::api::{

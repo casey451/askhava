@@ -1,15 +1,9 @@
-//! The read-only view of a sign-up's identity progress for the served sign-up steps
-//! (BIZ-002, BIZ-016, BIZ-040).
+//! Shows how far a sign-up's identity check has got, without changing anything.
 //!
-//! [`signup_progress`] answers [`SignupProgress`]: the stored identity step, whether the identity
-//! code was completed and whether the sign-up's own mailbox (`businesses.signup.mailbox_id`, the
-//! `mailbox_check` row with no member) is verified. `server` calls it before each identity and
-//! email step so it calls `check_code` only once a step exists. It writes nothing, takes
-//! no lock, uses no code try and calls no Verify; it carries no contact, mailbox ID, record value,
-//! flag or count (PRIV-016).
-//!
-//! [`same_pending_signup`] tells `server` that a form posted again is a sign-up already stored.
-//! It only reads.
+//! [`signup_progress`] gives the step, whether the code was right and whether the email is
+//! verified, so `server` checks a code only when one was sent. It takes no lock and uses up no try.
+//! [`same_pending_signup`] recognises a form that was sent twice. No contact or flag is returned.
+//! Requirements: BIZ-002, BIZ-016, BIZ-040, PRIV-016.
 
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

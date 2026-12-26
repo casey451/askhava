@@ -1,33 +1,33 @@
-//! Each automatic refund happens exactly once, a failed one is retried hourly with an alert, and a
-//! refund on a disputed charge is blocked and flagged (FEE-026, FEE-052).
+//! Refunds each pick at most once, tries again hourly, and never refunds a disputed charge.
 //!
-//! `picks` decides a refund with `refund_rules` and calls [`request_refund`]; an early
-//! fraud warning comes through [`early_fraud_warning`]. A pick has one `payments.refund` row: the
-//! claim step reads it under the pick's `pick_intent` row lock, asks `RefundStatus::next` what to
-//! do, and writes the new status with its hourly [`RETRY_KIND`] task in one transaction; Stripe is
-//! called after it commits (R11), keyed by the pick's `refund_label` and the try number. Stripe
-//! refuses a second full refund of a charge, so a resend after an unanswered try cannot refund
-//! twice, and the ledger's refund entry is keyed by the pick, so it is written once. Try `n > 1`
-//! first replays try `n - 1`'s key, so a refund Stripe made on a try whose answer was lost comes
-//! back as that try's `re_…` instead of a refusal of the new key.
-//!
-//! Stripe's answer is read through [`RefundStripe`] and recorded as Stripe
-//! reports it. Only `succeeded` records the refund and its ledger entry; `pending` or
-//! `requires_action` stores the `re_…` as `pending`, appends nothing and queues the
-//! [`REFUND_CHECK_KIND`] task that asks Stripe again every [`REFUND_CHECK_EVERY`]; `failed` or `canceled` is the
-//! failure path (alert, hourly retry). [`refund_succeeded`], [`refund_failed`] and
-//! [`refund_canceled`] (the webhook's) move a `pending` row on; a failure after `succeeded`
-//! appends one `refund-reversal` entry keyed by the `re_…`, and the retry's next success one new
-//! `refund` entry keyed by its own `re_…`, so the ledger nets to what Stripe holds and no ledger
-//! row is ever changed.
-//!
-//! A `succeeded` refund is booked at what Stripe reports
-//! ([`Refund::amount_against`]): a `usd` amount other than the charge is booked as reported with
-//! one [`REFUND_MISMATCH_ALERT`]; another currency, or an amount still missing after one re-read
-//! (the request path re-reads; the webhook's and the check's `Refund` is already the re-read), is
-//! booked at the charge with one [`REFUND_UNCONFIRMED_ALERT`]; each alert at most once open per
-//! pick. A reversal reverses the amount its refund entry holds. [`refund_in_full`] tells `picks`
-//! whether the "refunded in full" notice may go.
+//! [`request_refund`] claims the pick's one `payments.refund` row under a lock, commits, and only
+//! then calls Stripe. A later try first repeats the last try's key, so a refund whose answer was
+//! lost comes back instead of being made twice.
+//! Only Stripe's `succeeded` books the refund. A pending one is asked about every
+//! [`REFUND_CHECK_EVERY`]; a failed one alerts the owner and is tried again. A refund that fails
+//! after it succeeded gets a reversing entry: no ledger row is ever changed.
+//! It is booked at the amount Stripe reports. A different amount, or one that can't be confirmed,
+//! raises an alert. [`refund_in_full`] tells `picks` whether the "refunded in full" notice may go.
+//! Requirements: FEE-026, FEE-052.
+
+// Details for whoever changes this file.
+//
+// A try that got no answer may still have refunded. Stripe refuses a second full refund of a
+// charge, so sending again is safe, but its refusal hides the first refund's ID. That is why a
+// later try repeats the last try's key first: Stripe then gives back the refund it already made.
+//
+// A pending refund is stored with its Stripe ID and asked about again. The webhook can settle it
+// sooner, through `refund_succeeded`, `refund_failed` or `refund_canceled`. If a refund fails
+// after it succeeded, one reversing entry is added, for the amount the first entry held, and the
+// next success gets its own entry. So the ledger always adds up to what Stripe holds.
+//
+// Stripe can report an amount other than the charge: it is booked as reported, with one
+// `REFUND_MISMATCH_ALERT`. If the amount is missing or in another currency, Stripe is asked once
+// more, and then the refund is booked at the charge's amount with one
+// `REFUND_UNCONFIRMED_ALERT`.
+//
+// Refunds start in two places: `picks`, by the rules in `refund_rules`, and
+// `early_fraud_warning`.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
@@ -144,8 +144,8 @@ pub async fn run_refund_retry(
     Ok(())
 }
 
-/// FEE-052: alerts the owner; a charge whose details were not yet `released` is refunded at once
-/// (T191 ends the pick and returns the job), one already released waits for the owner's decision.
+/// Alerts the owner; a charge whose details were not yet `released` is refunded at once (`picks`
+/// ends the pick), and one already released waits for the owner's decision (FEE-052).
 ///
 /// # Errors
 /// As [`request_refund`].
@@ -312,8 +312,8 @@ async fn queue_retry(
     Ok(())
 }
 
-/// Sends a claimed try to Stripe outside any transaction, then records the answer (R11). A
-/// repeated trigger on a refund Stripe holds as `pending` is `Failed`: not refunded yet.
+/// Sends a claimed try to Stripe outside any transaction, then records the answer. A repeated
+/// trigger on a refund Stripe holds as `pending` is `Failed`: not refunded yet.
 async fn finish(
     pool: &PgPool,
     stripe: &impl RefundStripe,
@@ -337,13 +337,13 @@ async fn finish(
     Ok(outcome)
 }
 
-/// A `succeeded` answer whose amount is missing ([`RefundAmount::Missing`]) is
-/// re-read once with `fetch_refund`, outside any transaction (R11). A re-read for the same
-/// PaymentIntent that is settled replaces it: still `succeeded` (booked by its amount), or
-/// `failed` or `canceled`, Stripe's present word that no money went back, which takes the failure
-/// path and is never booked as refunded. A failed read, another PaymentIntent, or a
-/// re-read still `pending` or `requires_action` leaves the answer standing (booked at the charge
-/// with the unconfirmed alert).
+/// A `succeeded` answer whose amount is missing ([`RefundAmount::Missing`]) is re-read once with
+/// `fetch_refund`, outside any transaction. A re-read for the same PaymentIntent that is settled
+/// replaces it: still `succeeded` (booked by its amount), or `failed` or `canceled`, Stripe's
+/// present word that no money went back, which takes the failure path and is never booked as
+/// refunded. A failed read, another PaymentIntent, or a re-read still `pending` or
+/// `requires_action` leaves the answer standing (booked at the charge with the unconfirmed
+/// alert).
 async fn reread_missing(
     stripe: &impl RefundStripe,
     answer: Result<Refund, AdapterError>,
@@ -543,9 +543,9 @@ async fn held(conn: &mut PgConnection, pick: Uuid) -> Result<(i64, i64), MoneyEv
     Ok((row.refunds, row.reversals))
 }
 
-/// The amount of the pick's latest `refund` entry, the one a reversal undoes (a refund
-/// booked at Stripe's own amount is reversed at that amount); `None` when there is none. `reconcile`
-/// reads the amount T066 just booked with it too.
+/// The amount of the pick's latest `refund` entry, the one a reversal undoes (a refund booked at
+/// Stripe's own amount is reversed at that amount); `None` when there is none. `reconcile` uses it
+/// too, to read the amount just booked.
 pub(crate) async fn last_refund(
     conn: &mut PgConnection,
     pick: Uuid,
@@ -659,10 +659,10 @@ async fn refund_row(
     Ok(status.filter(|s| wanted(*s)).map(|s| (pick, s, charged)))
 }
 
-/// FEE-026, FEE-028: Stripe's `succeeded` `refund` as the caller re-read
-/// it (the webhook's, or the check's; that read is D-2303's one re-read, so nothing is
-/// fetched again). A `pending` refund of the pick's own PaymentIntent becomes `succeeded` with its
-/// ledger refund entry at the amount and with the alert [`Refund::amount_against`] gives; anything
+/// FEE-026, FEE-028: Stripe's `succeeded` `refund` as the caller re-read it (the webhook's,
+/// or the check's; that was the one allowed re-read, so nothing is fetched again). A
+/// `pending` refund of the pick's own PaymentIntent becomes `succeeded` with its ledger
+/// refund entry at the amount and with the alert [`Refund::amount_against`] gives; anything
 /// else is unchanged.
 ///
 /// # Errors

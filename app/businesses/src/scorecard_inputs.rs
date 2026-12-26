@@ -1,21 +1,11 @@
-//! The pilot scorecard's sign-up and complaint
-//! inputs from `businesses` (OPS-039, BIZ-053).
+//! Counts sign-ups and complaints for the owner's pilot scorecard.
 //!
-//! Read-only, codes and counts only, each over a half-open window (`from` counted, `to` not).
-//! Both sign-up readers take a `trade`: `None` counts every sign-up (the total), `Some(t)` only
-//! those whose stored sign-up trades (`signup.trades`) include `t`; a sign-up for two
-//! trades counts once in each, so per-trade figures need not sum to the total.
-//! [`signups_by_source`] counts the sign-ups submitted per BIZ-053 source: the `g` code of the link
-//! they arrived on and the optional "Where did you hear about us?" answer, either may be absent.
-//! [`signup_routes`] counts the same sign-ups, those sent to a mailed letter (`identity_step`
-//! `letter`) or to a review (`review_since` set), and those active within 15 minutes. That last
-//! one is not stored, so it is an approximation: a business whose status is now `active` and whose
-//! `status_changed_at` is at most 15 minutes after the sign-up's `submitted_at`; a later status
-//! change hides an early activation, so the figure is a floor. [`complaints_for_jobs`] counts the
-//! homeowner complaints received in the window for the job IDs passed (one trade's or all, from
-//! `jobs::api::jobs_by_trade`; a complaint stores no trade); the scorecard divides per
-//! 20 jobs. Leave and pause reasons (BIZ-054) come from `digest_counts::leaving_answers`, not a
-//! second reader. No source code reaches a card or routing.
+//! [`signups_by_source`] counts where sign-ups came from. [`signup_routes`] counts those sent a
+//! letter, sent to review, or active within 15 minutes; that last figure is a minimum, because a
+//! later status change hides it. [`complaints_for_jobs`] counts complaints on given jobs.
+//! A sign-up in two trades counts once in each, so the trades need not add up to the total.
+//! Read-only: codes and counts.
+//! Requirements: BIZ-053, BIZ-054, OPS-039.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

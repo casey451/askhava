@@ -1,6 +1,7 @@
-//! One area-code table (TD-QH-06; CON-018, QH-002, D-2630): the Canadian set for the HELP roaming
-//! line is read from the zones of `area_codes.json`, so it cannot drift from the quiet-hours
-//! table. Fake numbers only: 555 exchanges under real area codes.
+//! Checks that the Canadian area codes come from the one table that quiet hours use.
+//!
+//! So the roaming line in the HELP reply can't drift from it. Fake numbers only.
+//! Requirements: CON-018, QH-002, TD-QH-06.
 
 use jiff::Timestamp;
 

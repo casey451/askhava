@@ -1,14 +1,13 @@
-//! Whether a pick's release is waiting for an
-//! emergency address (INT-029, PICK-022, SEC-030).
+//! Says whether a pick's release is still waiting for an emergency job's street address.
 //!
-//! `picks.address_wait` holds one row per pick whose release came before the street address; the
-//! row exists only after `release` was given a proof `payments` minted for that pick. `server`'s
-//! `intake.address_in` handler calls [`awaiting_address`] first and re-clears the pick through
-//! `payments::api::reclear_release` only when it answers `true`, so a stored success alone never
-//! makes a first release. The read locks the pick's own `picks.pick` row `FOR UPDATE` in the
-//! caller's transaction: `picks.address_wait` is append-only for the app role, which has no
-//! `UPDATE` on it, and PostgreSQL refuses a row lock without one; the pick row is the one
-//! every status move updates, so no move can commit between this read and the caller's settle.
+//! `picks.address_wait` holds one row per pick whose release came before the address, written only
+//! after a proof from `payments`. `server` asks [`awaiting_address`] before it clears the pick
+//! again through `payments::api::reclear_release`, so a stored success alone never makes a first
+//! release.
+//! The read locks the pick's own row, not the wait row: the app role has no UPDATE on
+//! `picks.address_wait`, and PostgreSQL refuses a row lock without it. Every status move updates
+//! that pick row, so none can commit between this read and the caller's settle.
+//! Requirements: INT-029, PICK-022, SEC-030.
 
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

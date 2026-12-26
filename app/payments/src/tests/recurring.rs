@@ -1,7 +1,9 @@
-//! The 4-month rule, the recurring cap and the absence of any early-joiner price lock (TD-FEE-02,
-//! TD-FEE-03, TD-FEE-21, TD-FEE-35, TD-FEE-41; REC-001 to REC-006, REC-010, REC-011, FEE-001,
-//! FEE-005, FEE-039).
-//! Every worked example with a period runs through `period_fee_for` to the cent. All data fake.
+//! Checks the fee for ongoing service: 4 months of its price, up to the cap.
+//!
+//! It also checks that no join date changes a fee. Every worked example with a period must match to
+//! the cent. Fake data only.
+//! Requirements: FEE-001, FEE-005, FEE-039, REC-001 to REC-006, REC-010, REC-011, TD-FEE-02,
+//! TD-FEE-03, TD-FEE-21, TD-FEE-35, TD-FEE-41.
 
 use std::collections::BTreeMap;
 

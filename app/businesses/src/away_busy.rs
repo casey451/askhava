@@ -1,20 +1,11 @@
-//! A business's "Away until <time>" end (BIZ-034, BIZ-038).
+//! Stores a business's "Away until" and "Busy for some days" times.
 //!
-//! [`set_away`] stores the end of the business's away time in `businesses.business.away_until`
-//! for the owner or a current "Confirm and billing" member, with one audit row naming the field,
-//! in one transaction. The caller bounds the end first with `picks::api::away_until` (after now,
-//! at most the setting's business hours ahead; `businesses` sits below `picks`, so it cannot call
-//! it). [`away_until`] reads the end while it is still ahead; `picks::handlers::notice_sent` starts
-//! a non-emergency pick's Confirm clock there.
-//!
-//! BIZ-028, BIZ-038, BIZ-010: [`set_busy`] is "Busy for <n> days"
-//! (1 to 60). For the same people, in one transaction, it pauses job cards through `pause_self`
-//! (so card routing already skips the business; a business that is not active is refused and
-//! nothing is stored), stores the end in `businesses.business.busy_until` with its audit row and
-//! queues one [`BUSY_END_KIND`] task at the end. The task's payload carries the pause's
-//! `status_changed_at`; [`run_busy_end`] resumes through `resume_self` only while the business is
-//! still self-paused with that same time and end, so a Resume, a later pause or a rule's pause
-//! first leaves it alone (`resume_self` does not clear `busy_until`, so the end alone could match).
+//! [`set_away`] stores when the owner is back; a pick made before then starts its Confirm clock at
+//! that time ([`away_until`]). The caller bounds the time first, because this crate can't call
+//! `picks`. [`set_busy`] pauses job cards for up to 60 days and queues the task that ends it.
+//! [`run_busy_end`] resumes a business only if it is still in that same pause, so a later pause, by
+//! the owner or by a rule, is never undone.
+//! Requirements: BIZ-010, BIZ-028, BIZ-034, BIZ-038.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;

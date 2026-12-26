@@ -1,31 +1,15 @@
-//! The public face of `laftly-businesses`: everything other crates may call.
-//!
-//! The business account and its status moves (BIZ-009, BIZ-003, BIZ-016), the towns and the
-//! job-type checklist within the license (BIZ-004, BIZ-010), the overflow switch, the Spanish
-//! tick, the business-reported insurance answer and the after-hours tick (BIZ-005 to BIZ-008), and
-//! the night count for INT-033; the self-pause and own quiet times (BIZ-010); team
-//! members with their roles, the main and staff phones kept in `messaging`'s sender directory, and
-//! `notice_addresses` (BIZ-023, CALL-012); sign-up, the identity chain and activation,
-//! the About us screen and the business terms acceptance (BIZ-001 to BIZ-003, BIZ-016, BIZ-019 to
-//! BIZ-022, BIZ-053, FEE-011, TERMS-016, TERMS-033); the sign-up screens' records: the
-//! masked record contact, the "That number is old" wait and resume, the review target, the fee
-//! summary, the trade count and the launch notice's sent-once claim (BIZ-024, BIZ-026, BIZ-027,
-//! BIZ-030, BIZ-031); the E-SIGN consent box and records, the welcome request and gate, the
-//! business STOP email request, the auto-reply rule and the recruiting-email rules (CON-019,
-//! CON-020, BIZ-017, BIZ-032, BIZ-048); complaints with the homeowner's reply, the business's
-//! 5-day reply box, the 3-in-90-days pause and the digest listing, and the owner's email request
-//! when another member links a phone (BIZ-011, BIZ-012, BIZ-029, BIZ-033); the sign-up inbox check,
-//! the sample card and sample pick, and each person's backup notice address, which
-//! `notice_addresses` adds (BIZ-042, BIZ-043); the "Emergency emails at any hour" switch,
-//! its test emergency email, the after-hours tick's conditions and the covered night count
-//! (BIZ-007, BIZ-037, BIZ-042, INT-033); the licensing holder read, [`holding`] (LIC-019,
-//! BIZ-049, CARD-001); the business's own names and its checked Google and Yelp links
-//! (BIZ-022, BIZ-052, PICK-041, SEC-041); the public business name read for the LIST reply
-//! and the who's-calling text, [`public_names`] (PICK-041, BIZ-022, TXT-031);
-//! leaving and the optional BIZ-054 reason (BIZ-051, BIZ-054); the sign-up read of the
-//! business's own record, [`signup_record`] (BIZ-002, BIZ-016, LIC-008, LIC-011); the free first
-//! win's join facts, [`join_facts`] (FEE-010); the `g` code registry,
-//! [`resolve_source_code`] and [`register_source_code`] (BIZ-053, INT-047).
+//! Lists everything other crates may call in `laftly-businesses`.
+//! Other crates never reach past this file. In order of a business's life: sign-up and the identity
+//! check; its towns, job types and license; the team, phones and notice addresses; consent and how
+//! notices reach it; the emergency, away and pause switches; complaints; and leaving. The readers
+//! for the owner's pages are here too.
+//! Each name is explained where it is defined. Items marked "Not connected yet" there have no
+//! caller in the running product (see `docs/status.md`).
+//! Requirements: BIZ-001, BIZ-002, BIZ-003, BIZ-004, BIZ-005 to BIZ-007, BIZ-008, BIZ-009, BIZ-010,
+//! BIZ-011, BIZ-012, BIZ-016, BIZ-017, BIZ-019 to BIZ-022, BIZ-023, BIZ-024, BIZ-026, BIZ-027,
+//! BIZ-029, BIZ-030, BIZ-031, BIZ-032, BIZ-033, BIZ-037, BIZ-042, BIZ-043, BIZ-048, BIZ-049,
+//! BIZ-051, BIZ-052, BIZ-053, BIZ-054, CALL-012, CARD-001, CON-019, CON-020, FEE-010, FEE-011,
+//! INT-033, INT-047, LIC-008, LIC-011, LIC-019, PICK-041, SEC-041, TERMS-016, TERMS-033, TXT-031.
 
 use jiff::Timestamp;
 use secrecy::SecretString;
@@ -185,6 +169,22 @@ pub use crate::signup_view::{
     SignupProgress, match_recorded, same_pending_signup, signup_progress,
 };
 /// BIZ-053, INT-047: the `g` code registry, registered here, not in `lib.rs`.
+///
+/// This file only passes names on. Where to look first:
+/// - what an account is and how it changes: `models`, `rules`, `status`, `service`;
+/// - signing up: `signup`, `signup_record`, `identity`, `email_verification`, `confirm_terms`;
+/// - what it can do and where: `capability`, `holding`, `service_area`, `license_standing`,
+///   `license_reapply`;
+/// - who works there and who gets what: `team`, `backup_address`, `channel_preference`, `consent`;
+/// - when it can be reached: `away_busy`, `emergency_switch`, `open_cards_times`;
+/// - what the owner's pages count: `scorecard_inputs`, `digest_counts`, `active_count`;
+/// - the emails it gets: `account_emails`, `notice_emails`, `deliverability_check`, `retest_run`;
+/// - what homeowners see: `about_us`, `links`, `public_name`;
+/// - where its phones and codes go: `sign_in_lines`, `text_lines`, `reply_link`, `call_back_lines`;
+/// - how it leaves: `leaving`;
+/// - what is kept, and for how long: `contact_ids`, `complaint_holds`;
+/// - what the owner of Laftly acts on: `complaints`, `problem_complaint`, `review_queue`,
+///   `phone_approval`.
 #[path = "source_codes.rs"]
 mod source_codes;
 pub use crate::status::{AccountStatus, PauseReason, Refused};
@@ -228,7 +228,7 @@ pub async fn has_fresh_step_up(
     Ok(at.is_some_and(|at| at <= now && now.duration_since(at) <= STEP_UP_LIFE))
 }
 
-/// SEC-004, PICK-024, BIZ-051, D-1761, C06: the businesses where `mailbox` (a sign-in email's
+/// SEC-004, PICK-024, BIZ-051: the businesses where `mailbox` (a sign-in email's
 /// opaque ID) is a current team member, in ID order, leaving out a business that left (`removed`;
 /// its member rows stay until retention). Notice links and the sign-in form ask it.
 ///
@@ -438,10 +438,10 @@ pub async fn job_types(
     crate::models::job_types(db, id).await
 }
 
-/// Links a phone as `team::link_phone` does (CALL-012) and, in the same transaction, queues the
-/// owner's [`PHONE_LINKED_KIND`] email when the linking member is not the owner (BIZ-033).
-/// A member's phone waits for the owner's `approve_phone`; the owner text
-/// is T148's.
+/// Links a phone as `team::link_phone` does (CALL-012) and, in the same transaction, queues
+/// the owner's [`PHONE_LINKED_KIND`] email when the linking member is not the owner
+/// (BIZ-033). A member's phone waits for the owner's `approve_phone`, and doesn't work before
+/// that.
 ///
 /// # Errors
 ///
