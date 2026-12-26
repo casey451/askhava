@@ -1,10 +1,10 @@
-//! The append-only money ledger, `payments.ledger_entry` (FEE-028, FEE-032).
+//! Writes the money ledger, which only ever grows.
 //!
-//! [`ledger_append`] is the only code that writes a ledger row: the free-win, refund, dispute,
-//! charge and reconcile tasks each build a checked [`LedgerEntry`] and append it inside their own
-//! transaction. The app role can insert and select, never update or delete, so a mistake is fixed
-//! by a new entry, never an edit. Amounts are whole cents, never negative; the [`EntryKind`] says
-//! which way the money went. The caller's idempotency key makes a repeated task append once.
+//! [`ledger_append`] is the only code that writes a `payments.ledger_entry` row, inside the
+//! caller's transaction. The app's database role can add and read rows, never change or delete one,
+//! so a mistake is fixed with a new entry. Amounts are whole cents and never negative; the
+//! [`EntryKind`] says which way the money went. The caller's key makes a repeated task write once.
+//! Requirements: FEE-028, FEE-032.
 
 use laftly_core::api::sha256_hex;
 use sqlx::PgConnection;
@@ -37,13 +37,13 @@ pub enum EntryKind {
     Payout,
 }
 
-/// FEE-028 as changed by D-1753, D-2068: the stored kind of a refund Stripe failed or canceled
-/// after it succeeded. It is not an [`EntryKind`] variant yet (a new variant breaks the
-/// exhaustive match in `portals`' business statement, which this task does not own); only
-/// [`LedgerEntry::reversal`] makes one, and the ledger readers fold it as a negative refund.
+/// The stored kind of a refund that Stripe failed or canceled after it succeeded (FEE-028). It is
+/// not an [`EntryKind`] variant, so the business statement in `portals` never lists it as a line of
+/// its own; only [`LedgerEntry::reversal`] makes one, and the ledger readers fold it as a negative
+/// refund.
 pub const REFUND_REVERSAL_CODE: &str = "refund-reversal";
 
-/// FEE-028 as changed by D-2625: the stored kind of a won dispute's returned amount. Like
+/// The stored kind of the amount a won dispute gives back (FEE-028). Like
 /// [`REFUND_REVERSAL_CODE`] it is not an [`EntryKind`] variant; only
 /// [`LedgerEntry::dispute_reversal`] makes one, and the ledger readers fold it as a negative
 /// dispute.
@@ -308,8 +308,8 @@ pub enum Appended {
 
 /// Appends one entry to `payments.ledger_entry`, the only writer of the ledger (FEE-028, FEE-032).
 ///
-/// Runs on the caller's connection so the entry commits with the caller's state change (R11).
-/// A key already used by the identical entry returns [`Appended::Already`] and writes nothing.
+/// Runs on the caller's connection so the entry commits with the caller's state change. A key
+/// already used by the identical entry returns [`Appended::Already`] and writes nothing.
 ///
 /// # Errors
 /// [`LedgerError::KeyReused`] when the key holds a different entry; [`LedgerError::Database`]

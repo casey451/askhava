@@ -1,9 +1,8 @@
-//! The Confirm page's two settings (T492, D-3813; SEC-001, SEC-002, D-019): Stripe's publishable
-//! key and the Gate C launch date are optional in every environment, a `pk_test_` key is refused
-//! in live and a `pk_live_` key outside it, and a bad value names the key, never the value.
+//! Tests the two settings of the Confirm page: Stripe's public key and the launch date.
 //!
-//! Every case passes pairs, never `std::env::set_var` (R16). Fake keys are built at run time so
-//! no key-shaped literal sits in the source (SEC-001).
+//! Both are optional. A test key is refused in live and a live key outside it, and a bad value
+//! names the setting, never the value. Fake keys are built at run time.
+//! Requirements: SEC-001, SEC-002.
 
 use crate::settings::{Settings, SettingsError};
 

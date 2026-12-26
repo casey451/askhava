@@ -1,14 +1,14 @@
-//! The owner-inbox email of one request
-//! no business covers (OPS-041).
+//! Tells the owner by email about a request that no business covers.
 //!
-//! `intake` queues one `intake.not_covered` task per request and trade when it logs recruiting
-//! demand; `businesses`' `coverage_notice` handler reads it and calls [`queue_coverage_email`],
-//! which stores one email per request and trade in the email outbox for the owner inbox: the
-//! trade, the town, the request number and the count of requests not covered so far that
-//! Arizona month, in the shared layout (`queue_account_email`). [`CoverageFacts`] has no field for a homeowner's name, phone, email,
-//! address or words, so none can reach the email (SEC-034, PRIV-001). The owner inbox is one fixed
-//! recipient ID, [`OWNER_INBOX`]; its address is given at send time by the composition, never
-//! stored. The weekly digest's roll-up by trade is T204's.
+//! `businesses` handles `intake`'s event and calls [`queue_coverage_email`], which stores
+//! one email per request and trade: the trade, the town, the request number and the month's
+//! count so far. [`CoverageFacts`] has no field for anything about the homeowner. Keep it
+//! that way.
+//!
+//! The recipient is the fixed [`OWNER_INBOX`]; its address is given at send time and never
+//! stored.
+//!
+//! Requirements: OPS-041, PRIV-001, SEC-034.
 
 use jiff::Timestamp;
 use secrecy::SecretString;

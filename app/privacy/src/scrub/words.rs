@@ -277,7 +277,7 @@ pub(super) const AGE_NUMBER_LINES: usize = 4;
 /// The age guard (INT-038): the words between an own-age or own-school lead
 /// and its number besides the hedges ("my age is 12"); the grade, school and minor words that end
 /// a form; the words after its number ("12 years old"); and the words after which a period ends no
-/// sentence ("123 N. Test St", AR-04; "no" and "num" only before digits, Fable G1).
+/// sentence ("123 N. Test St"; "no" and "num" only before digits).
 pub(super) const FORM_WORDS: &[&str] = &[
     "am is es be to de la el en turned cumplir cumpli age edad not go attend nino nina chico",
     "chica muchacho muchacha yet solamente",
@@ -299,7 +299,7 @@ pub(super) const ABBREVIATIONS: &[&str] = &[
 ];
 /// TD-AI-33's second list (AI-003, INT-038), folded: the other words the
 /// INT-038 stop and its pickup exemptions read. Never removed as a vault or
-/// remembered name; after a trigger kept as a second word (AR-01 in [`second_kept`]).
+/// remembered name; after a trigger kept as a second word ([`second_kept`]).
 pub(super) const READ_WORDS: &[&str] = &[
     "im my mi age edad turned tengo soy minor student junior high middle elementary kindergarten",
     "school grade grado primaria secundaria prepa preparatoria bachillerato nino nina chico chica",
@@ -320,13 +320,13 @@ pub(super) const READ_WORDS: &[&str] = &[
     "decimo undecimo duodecimo recojo dejo llevo traigo porque cuando si mientras quien otro otra otros otras hijo hija hijos hijas hijastro hijastra hijastros hijastras esposa esposo marido mujer suegra suegro alumno alumna alumnos alumnas estudiantes ahorita luego rapido tambien viene vienen va mama nuestro nuestra nuestros nuestras unos unas hijito hijita hijitos hijitas mijo mija mijos mijas nietito nietita nietitos nietitas ninito ninita ninitos ninitas",
     "llevar traer buscar",
 ];
-/// The T898 and T912 lead words: a first word after a trigger or sign-off that is one
+/// The words that can start a stated age: a first word after a trigger or sign-off that is one
 /// is never cut, so "Thanks, I'm 11" and "Gracias, cumplí 12" keep their lead.
 pub(super) const AGE_LEADS: &[&str] = &[
     "im", "i", "iam", "ill", "my", "mi", "age", "edad", "tengo", "yo", "cumpli", "acabo", "cumplo",
     "casi", "estoy", "voy", "ando", "estudio", "soy", "turned", "cumplire",
 ];
-/// The T898 age units that, right after a second word, mark it as part of an age (AR-01).
+/// The age units that, right after a second word, mark it as part of an age.
 pub(super) const AGE_UNITS: &[&str] = &["years", "year", "yrs", "yr", "yo", "ano", "anos"];
 /// Number words and the digits each spells; a tens word ("twenty", "veinte") spells two digits,
 /// its zero taken by a unit word joined to it ("twenty-eight" is 28).

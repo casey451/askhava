@@ -1,7 +1,7 @@
-//! What each email says: the subject, the lines and the footer, rendered in the one layout.
-//! Requirements: SEC-028, A11Y-034, TXT-014, TXT-018, CARD-022, BIZ-044, PICK-046, PRIV-031.
+//! Writes what each email says: the subject, the lines and the footer, in the one layout.
 //!
-//! [`render`] turns a [`Notice`] into the HTML and plain parts; nothing here reads or sends.
+//! [`render`] turns a [`Notice`] into its HTML and plain text. Nothing here reads or sends.
+//! Requirements: A11Y-034, BIZ-044, CARD-022, PICK-046, PRIV-031, SEC-028, TXT-014, TXT-018.
 
 use askama::Template;
 

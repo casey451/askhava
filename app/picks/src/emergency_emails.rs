@@ -1,13 +1,9 @@
-//! Who gets an EMERGENCY pick email and when
-//! (PICK-037, PICK-044, BIZ-007, BIZ-037, CARD-021).
+//! Decides who gets an emergency pick's email, and when.
 //!
-//! An emergency pick goes by email only, marked EMERGENCY ([`emergency_pick_subject`], the
-//! `pick_notice_emergency` words). By day it goes to every person who gets picks; at night only to
-//! the owner and "Confirm and billing" members with "Emergency emails at any hour" on at a
-//! business ticked after-hours and not suspended (`businesses::api::night_people`); with nobody
-//! such, the business is not an after-hours one and its notice waits for 8 a.m.
-//! ([`emergency_pick_plan`] over `confirm::emergency_plan`: the 60-minute window and its one
-//! reminder 30 minutes after the send). No call is placed (BIZ-039).
+//! An emergency pick goes by email only, marked EMERGENCY. By day it goes to everyone who gets
+//! picks; at night only to people who asked for emergency emails at any hour, at a business that
+//! takes after-hours work. With nobody like that, the notice waits for 8 a.m. No call is placed.
+//! Requirements: BIZ-007, BIZ-037, BIZ-039, CARD-021, PICK-037, PICK-044.
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_businesses::api::night_people;
@@ -18,8 +14,9 @@ use sqlx::types::Uuid;
 use crate::confirm::{EmergencyPlan, WindowRules, emergency_plan};
 use crate::models::PicksError;
 
-/// PICK-037: "Laftly: EMERGENCY: a homeowner picked your quote for job <n>. Accept by
-/// <time>.", with `time` as the sender writes it (Arizona time).
+/// Used only by tests, as the written form of PICK-037's subject: "Laftly: EMERGENCY: a homeowner
+/// picked your quote for job <n>. Accept by <time>.", with `time` as the sender writes it (Arizona
+/// time).
 #[must_use]
 pub fn emergency_pick_subject(job: i64, time: &str) -> String {
     let b = brand().short_name();

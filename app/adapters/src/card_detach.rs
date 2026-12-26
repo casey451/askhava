@@ -1,13 +1,10 @@
-//! The Stripe card detach a leaving business's
-//! saved cards go through (BIZ-051).
+//! Asks Stripe to forget one saved card of a business that is leaving.
 //!
-//! [`StripeCardDetach`] sends `POST /v1/payment_methods/{pm}/detach` with the same client the
-//! payments adapter builds (the configured base URL, the secret key as `Authorization: Bearer`,
-//! the 15-second timeout, no redirects, no proxy; SEC-032). The `Idempotency-Key` is derived from
-//! the payment method's ID under the secret key itself, so a repeated detach reuses it and the key
-//! never carries personal data (SEC-018). The key never reaches `Debug`, an error or a log line
-//! (R6). `adapters` names no domain crate (`kit/layers.json`), so this is a plain call: the
-//! composition wraps it in `portals`' `CardDetach` (`server::business_leave_routes`).
+//! It uses the same client settings as the payments adapter (15-second limit, no redirects, no
+//! proxy). The idempotency key is derived from the payment method's ID, so a repeated request is
+//! safe and carries no personal data. The secret key never reaches an error or a log line. This
+//! crate may not name `portals`, so `server::business_leave_routes` wraps this call for it.
+//! Requirements: BIZ-051, SEC-018, SEC-032.
 
 use std::sync::Arc;
 

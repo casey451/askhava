@@ -1,12 +1,10 @@
-//! Owner money view, expense entry
-//! and monthly CSV (FEE-046, FEE-028).
-//! [`money_view_page`] renders `templates/money_view.html` from
-//! `payments::api::owner_money_view` only: the ledger lines (`MoneyView`) beside the four
-//! lines collected, set aside (sales tax), expenses and left, and the month's expenses. It computes
-//! no figure itself; it only words cents as dollars. [`post_expense`] parses the entry form once
-//! ([`parse_expense`]) and stores it with `payments::api::add_owner_expense`, which never writes a ledger
-//! row (FEE-028); a bad field re-renders the page with that field's error and the values kept.
-//! The route supplies the set-aside rate, CSRF token and authenticated owner.
+//! The owner's money page, the form for an expense, and the monthly CSV.
+//!
+//! Every figure comes from `payments::api::owner_money_view`; this file only puts cents into words.
+//! An expense is stored beside the ledger.
+//! Never break: an expense never writes a ledger row. A refused form comes back with what was
+//! typed.
+//! Requirements: FEE-028, FEE-046.
 
 use askama::Template;
 use jiff::Timestamp;

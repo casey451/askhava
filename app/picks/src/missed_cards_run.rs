@@ -1,19 +1,12 @@
-//! The daily missed-cards email run, `picks.missed_cards_email` (BIZ-044, BIZ-025, OPS-038,
-//! CON-019).
+//! Emails each owner, once a month, how many job cards they missed.
 //!
-//! The worker seeds one run at start ([`schedule_missed_cards`], one per Arizona day by dedupe
-//! key) and each run queues the next day's at 9 a.m. Arizona time first. A run acts only when
-//! `messaging::api::first_of_month` holds (the Arizona date): for every business with a job card
-//! last month (`quotes::api::last_month_cards`), it reads the owner's switch
-//! (`businesses::api::missed_cards_email_on`, `false` for a business that left, BIZ-051)
-//! and asks `messaging::api::missed_email_due`; when it
-//! says so, `missed_cards_line` (the spec's sentence with the inbox-steps and backup-address links
-//! the composition gives) is stored once with `queue_email` as `EmailClass::Bulk` to the owner's
-//! sign-in mailbox, so above the daily limit's share it waits for the reset (OPS-038). It is an
-//! account notice under the business's sign-up consent (CON-019), never marketing. The key is the
-//! template, the mailbox, the business and an ID made from last month's start, so a rerun the same
-//! day or month stores nothing twice. No member language is stored yet, so the email is English.
-//! Without the footer postal line (dev and CI) a run only queues the next one.
+//! A task runs daily at 9 a.m. Arizona time, queues the next day's run, and acts only on the first
+//! of the month. It goes to every business that had a job card last month, unless the switch is off
+//! or the business left. It is an account notice, never marketing.
+//! The dedupe key holds the month, so a second run stores nothing. The email is always English,
+//! because no member language is stored. Without the footer's postal address (dev and CI) a run
+//! sends nothing.
+//! Requirements: BIZ-025, BIZ-044, BIZ-051, CON-019, OPS-038.
 
 use std::sync::Arc;
 

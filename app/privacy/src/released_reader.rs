@@ -1,17 +1,11 @@
-//! The released view's read: a released pick's name, address and (when she chose email contact)
-//! email, again, for the signed-in business, through `picks` only (PICK-022 to PICK-024, PRIV-003,
-//! PRIV-005, SEC-046).
+//! Shows a business the name, address and email of a homeowner whose pick it paid for.
 //!
-//! [`read_released`] takes a [`BusinessSessionProof`], which only `portals`' business session
-//! extractor makes, and the pick and the contact its `picks.release` row is bound to; `picks`
-//! decides first that the pick is released, paid or free, and that the person is the owner or a
-//! "Confirm and billing" member of its business (`picks::api::released_view`). It reads under the
-//! `(Reader::Picks, Purpose::ReleasedView)` grant (name, address, email; never the phone,
-//! PICK-023), audited per field with the person as actor and one more row with the pick as
-//! subject (PRIV-003). A contact whose released fields the PRIV-007 purge or "Delete my data"
-//! cleared opens nothing and writes no read row: the answer is `None`. That check and the read are
-//! one transaction that share-locks her row, so a purge commits wholly before the check or wholly
-//! after the read.
+//! [`read_released`] needs the proof of a signed-in business, and `picks` has already checked that
+//! the pick is released and that this person may see it. It never gives the phone. Each field read
+//! is audited, with one more row for the pick. A contact that was cleared opens nothing. The check
+//! and the read lock the row together, so a deletion lands wholly before or wholly after.
+//!
+//! Requirements: PICK-022, PICK-023, PICK-024, PRIV-003, PRIV-005, PRIV-007, SEC-046.
 
 use laftly_ops::api::Actor;
 use sqlx::types::Uuid;

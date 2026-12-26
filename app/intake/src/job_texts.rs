@@ -1,63 +1,13 @@
-//! The sender of the homeowner texts a job event asks for: the `jobs.homeowner_text` handler
-//! (JOB-009, JOB-010, JOB-011, JOB-012, JOB-015, JOB-016, JOB-017, JOB-025, JOB-027, TXT-016,
-//! TXT-029, TXT-042, TXT-040, QH-001, QH-006,
-//! QH-007, SEC-037, CON-021, CON-028).
+//! Sends the texts a job event owes the homeowner, such as first quote and pick lapsed.
 //!
-//! `jobs` holds no homeowner contact, so a move that texts the homeowner queues a `core.task` of
-//! kind `jobs::api::TEXT_KIND` with the job ID, the job's version, the template ID and the numbers
-//! the template needs. [`job_text_step`] sends it: it skips a job whose version moved on
-//! since the event (`jobs::api::text_due`, so a held text of a job that closed meanwhile is
-//! dropped while a close text, whose version is a final status's, still goes: QH-007),
-//! finds the unique request and homeowner from the job ID through `handlers::request_of_subject`
-//! (durable `intake.request_job` or first job), skips a request with no SMS consent
-//! record (CON-021) and asks `messaging::api::send_window` when it may go: an opted-out number
-//! gets nothing (her job carries on by email and the quote page, CON-028), a number outside the
-//! area-code table nothing (QH-003), and outside 8 a.m. to 8 p.m. in Arizona or her area-code
-//! zone the same event is queued again for the next instant both are open (QH-001, QH-006). Intake
-//! never sees her number. Inside the window it renders the template in her language with
-//! the request number and, for TXT-042, `quoted` and `count`, and for TXT-042 and TXT-016
-//! (`first_quote`, sent with the first-quote move) her quote-page link, and for JOB-017's
-//! `feedback_request` the feedback page's `/f/` link, whose token
-//! `jobs::api::quote_token::live_or_issue` gives at send time (SEC-037; never in a payload or a
-//! log): the job's live one, so the links she already has keep working. It queues one
-//! outbox row keyed on template, contact and job, in one transaction with the token.
-//!
-//! PICK-046, PICK-035, QH-004: `picks`' `pick_ended` queues `pick_lapsed` with the
-//! IDs `{job, pick, business}` when a pick `payments` ended has no backup. Its body is
-//! `picks::api::lapse_text` from the business's public name, the TXT-031 lines
-//! (`quotes::api::list_lines`) of the quotes `picks::api::lapse_plan` leaves her and her `/q/`
-//! link; its outbox row is keyed on the job and the pick, so each ended pick gets one, and one that
-//! lists quotes records its PICK-016 Terms line in the same transaction. Consent,
-//! opt-out and the area-code check apply as above; outside the window a regular job's event is
-//! held, and an emergency job's (read from the job now, never from the event) goes at once through
-//! `messaging::api::enqueue_exempt` with `Exemption::EmergencyJob`. `server` registers
-//! [`run_job_text_at`] on the worker's clock.
-//!
-//! PICK-046, CON-028, CON-021, PRIV-004: when that text cannot go (no
-//! consent record, opted out, not textable) and she has an email on file
-//! (`messaging::api::homeowner_has_email`, read outside any transaction: the vault refuses one),
-//! [`lapsed_by_email`] queues one [`PICK_LAPSED_EMAIL`] (`messaging`'s `Notice::PickLapsed`: the
-//! business's public name and, while other quotes remain, her `/q/` link) keyed on the job and the
-//! pick, so a rerun stores nothing more. The footer postal line reaches it through
-//! [`JobTextKeys::with_postal`]; without it the step sends nothing and logs why. A text that can
-//! go goes as above, never both.
-//!
-//! TXT-018, TXT-034, CON-035: for a template in `UPDATE_TEMPLATES` only,
-//! [`way`] reads her update channel: `Email`, or `Both` when a text gate fails, skips the text
-//! gates and quiet hours and stores her update email alone (`messaging::api::queue_update_email`,
-//! no text row; none stored is [`JobTextSkip::NoUpdateEmail`]); `Both` in quiet hours with texting
-//! possible holds the whole update. [`first_quote_now`] sends the first-quote text through the
-//! same gates when her first-quote email never reached her.
-//!
-//! PICK-047, QH-004: `picks` queues `pick_moved` with `{job, pick, moved, business}`
-//! when an ended pick moved to her backup. Its body is `picks::api::backup_text` with the ended
-//! business's and the backup's public names (the backup's business read through
-//! `picks::api::pick_business` from the `moved` pick); it carries no link and has no email. Like
-//! `pick_lapsed` it is exempt on an emergency job and keyed and held on the ended pick.
-//!
-//! PICK-045: `page_pick_done` is a non-emergency served page-pick notice. The waiting
-//! pick is checked before the job version, including in the insert transaction. Hard text
-//! refusals fall back to an update-address email; quiet hours hold the text instead.
+//! `jobs` and `picks` hold no homeowner contact, so they queue a task with IDs only, and this file
+//! finds the request, checks consent, opt-out and texting hours, and queues the text.
+//! A job that moved on since the event gets nothing. When a text can't go, some notices go by email
+//! instead. No phone number, link or token goes in a payload or a log.
+//! Requirements: CON-021, CON-028, CON-035, JOB-009, JOB-010, JOB-011, JOB-012, JOB-015, JOB-016,
+//! JOB-017, JOB-025, JOB-027, PICK-016, PICK-035, PICK-045, PICK-046, PICK-047, PRIV-004, QH-001,
+//! QH-003, QH-004, QH-006, QH-007, SEC-037, TXT-016, TXT-018, TXT-029, TXT-031, TXT-034, TXT-040,
+//! TXT-042.
 
 use std::sync::Arc;
 
@@ -243,9 +193,8 @@ pub enum JobTextStep {
     Skipped(JobTextSkip),
 }
 
-/// [`run_job_text_at`] at the system clock's now. `server` registers
-/// [`run_job_text_at`]; this stays for
-/// `src/tests/job_texts.rs`, a file T328 may not change.
+/// [`run_job_text_at`] at the system clock's now, for tests: `server` registers
+/// [`run_job_text_at`] itself.
 ///
 /// # Errors
 ///
@@ -333,13 +282,15 @@ pub(crate) enum Way {
     EmailOnly,
 }
 
-/// TXT-018, TXT-034, CON-021, CON-028, QH-001, QH-003, CON-035: how `template` to
-/// homeowner `contact` of request `conversation` goes at `now` (D-5848: the gate reads that
-/// request's own `sms` record, never another request's of the same contact). Only a template in `UPDATE_TEMPLATES` reads her update
-/// channel: `Email` goes by email now, without the text gates or text quiet hours; `Both` goes by
-/// email now when a text gate fails (STOP stops texts only), else as a text, held whole in quiet
-/// hours. Every other channel and template keeps every text gate, the failed gate being the `Err`.
-/// Call it outside a transaction (the vault read).
+/// How `template` goes to homeowner `contact` of request `conversation` at `now`: by text, by
+/// email, or not at all (the `Err` names the gate that failed).
+///
+/// The consent gate reads this request's own `sms` record, never one from another request of the
+/// same person. Only a template in `UPDATE_TEMPLATES` follows the homeowner's update channel.
+/// `Email` goes by email now, whatever the text gates or quiet hours say. `Both` goes as a text
+/// (with its email), held whole in quiet hours, or by email alone when a text gate fails, since
+/// STOP stops texts only. Call it outside a transaction: it reads the vault
+/// (TXT-018, TXT-034, CON-021, CON-028, CON-035, QH-001, QH-003).
 pub(crate) async fn way(
     db: &mut PgConnection,
     keys: &JobTextKeys,

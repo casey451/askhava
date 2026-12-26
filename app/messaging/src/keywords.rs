@@ -1,17 +1,15 @@
-//! The HELP, INFO and AYUDA reply (CON-018).
+//! Answers a text that says only HELP, INFO or AYUDA.
 //!
-//! [`keyword`] says whether a text is only HELP, INFO or AYUDA ("I need help with my sink" is a
-//! request, not a keyword). [`reply_to_help`] queues the one reply for such a text at once, under
-//! the `help_reply` template ID that no quiet-hours check holds back, so it goes within 5 minutes
-//! at any hour. `rules::may_send_to` never lets it through to an opted-out number: Advanced
-//! Opt-Out would refuse it with 21610, so the sender expires it and the person gets help by
-//! the help page and the help email instead (CON-013). The body is
-//! one of four registry texts: normal or owner-away (OPS-026), each with or without the roaming
-//! line for a Canadian number. The reply times come from [`HelpSettings`], never from the text.
-//! When the settings carry no away date, [`reply_to_help`] reads the owner's stored one through
-//! `ops::api::away_until` (OPS-026) and writes it with [`away_date`].
-//! START needs no reply code here: the provider's `OptOutType=START` lifts the listing and sends
-//! its own reply (`optout::on_inbound_text`, CON-015, CON-030).
+//! [`keyword`] matches the whole message: "I need help with my sink" is a request, not a
+//! keyword.
+//!
+//! [`reply_to_help`] queues one reply at once, at any hour, with reply times from
+//! [`HelpSettings`] and the owner's away date when one is stored ([`away_date`]).
+//!
+//! An opted-out number never gets it: the carrier would refuse it, so the person has the help
+//! page and the help email. START needs no reply here, because the provider sends its own.
+//!
+//! Requirements: CON-013, CON-015, CON-018, CON-030, OPS-026.
 
 use jiff::Timestamp;
 use jiff::civil::Date;
@@ -150,6 +148,8 @@ const MESES: [&str; 12] = [
 
 /// OPS-026: the owner's away `date` as the HELP reply shows it: "Nov 20" in English, "20 de nov"
 /// in Spanish.
+///
+/// It is used when the settings carry no date and the owner's stored one is read instead.
 #[must_use]
 pub fn away_date(date: Date, language: Language) -> String {
     match language {

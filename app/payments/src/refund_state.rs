@@ -1,11 +1,11 @@
-//! Where a pick's refund stands, read from the authoritative `payments.refund` row and the
-//! pick's disputes (FEE-022, FEE-026, FEE-052).
+//! Says where a pick's refund really stands.
 //!
-//! `request_refund` answers `RefundOutcome::Unchanged` both when a pick is refunded already and
-//! when a try is still waiting for Stripe, so a caller that closes a job or tells a business "your
-//! fee is refunded" reads [`refund_state`] instead and acts only on
-//! [`PickRefundState::Succeeded`]. The type is named `PickRefundState` because `api` already
-//! exports `RefundState` (one Stripe Refund object's status).
+//! `request_refund` gives the same answer when a pick is already refunded and when
+//! Stripe has not decided yet. So a caller that closes a job, or tells a business it
+//! was refunded, must read [`refund_state`] and act only on
+//! [`PickRefundState::Succeeded`].
+//!
+//! Requirements: FEE-022, FEE-026, FEE-052.
 
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

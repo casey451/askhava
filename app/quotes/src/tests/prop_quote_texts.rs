@@ -1,8 +1,8 @@
-//! TD-TXT-21 property and TD-TXT-06's gap edge (WORD-011, TXT-016, TXT-031, PICK-002, PICK-003,
-//! TXT-017; rust brain R17): for any quote (firm, range, visit fee, recurring with any period,
-//! tiers, hourly) the amounts and the period in the LIST text are exactly the stored ones, nothing
-//! is converted or added, and an update is held until exactly 3 hours after the previous text.
-//! Every name and amount here is made up.
+//! Tests over random quotes that a text shows the stored price, neither converted nor rounded.
+//!
+//! It also checks that updates are held until exactly 3 hours after the last one. All made up.
+//! Test design: TD-TXT-21, TD-TXT-06.
+//! Requirements: PICK-002, PICK-003, TXT-016, TXT-017, TXT-031, WORD-011.
 
 use jiff::Timestamp;
 use jiff::civil::date;

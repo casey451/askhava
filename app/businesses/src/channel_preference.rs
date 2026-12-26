@@ -1,12 +1,9 @@
-//! The business's notice channel (email, text or both) and the recipients of one notice with each
-//! person's channels (BIZ-019, BIZ-036, BIZ-037, TXT-035, TXT-037).
+//! Stores how a business gets its notices, by email, text or both, and lists who gets each one.
 //!
-//! Email is the default (no row in `businesses.notice_channel`) and the only choice while the
-//! business-texting switch is off; [`set_notice_channel`] refuses text or both then. The enqueuing
-//! module (`quotes`, `picks`, `businesses`) calls [`notice_recipients`] and puts the opaque IDs it
-//! returns in its `messaging.business_notice` payload; `messaging` never calls this crate. A phone
-//! listed here is only a candidate: the sender checks [`crate::api::may_text`] for it at send
-//! time.
+//! Email is the default, and the only choice while business texting is off. [`notice_recipients`]
+//! gives opaque IDs only. A phone it lists is only a candidate: the sender must ask
+//! [`crate::api::may_text`] again when it sends.
+//! Requirements: BIZ-019, BIZ-036, BIZ-037, TXT-035, TXT-037.
 
 use std::collections::BTreeMap;
 

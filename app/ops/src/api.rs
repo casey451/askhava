@@ -1,12 +1,11 @@
 //! The public face of `laftly-ops`: everything other crates may call.
 //!
-//! The audit log, written in the caller's transaction and exported by cursor (JOB-005, OPS-010,
-//! OPS-011, PRIV-028); the off-database stream events, each a `core.task` row enqueued in the
-//! writing transaction for `server`'s writer (OPS-011, PRIV-029); alerts holding record
-//! IDs only (PRIV-006); the owner pause switches with their append-only history (OPS-003); safe
-//! mode (`safe_mode`, OPS-001); the WEB-007 site status banner (`status_banner`, TXT-024);
-//! and two pilot scorecard inputs, the not-a-fit answers and the weekly minutes entry
-//! (`scorecard_inputs`, OPS-039, PICK-057).
+//! The audit log, the events that copy it off the database, alerts, the owner's pause switches,
+//! safe mode, the site's status banner, help requests and two scorecard inputs. An alert or an
+//! audit row holds record IDs and code names only, never a contact detail.
+//!
+//! Requirements: JOB-005, OPS-001, OPS-003, OPS-010, OPS-011, OPS-039, PICK-057, PRIV-006,
+//! PRIV-028, PRIV-029, TXT-024, WEB-007.
 
 use jiff::Timestamp;
 use laftly_core::api::{NewTask, enqueue};
@@ -143,7 +142,7 @@ fn code_fields(fields: &[(&'static str, &'static str)]) -> Result<Map<String, Va
 }
 
 /// Enqueues `event` for the off-database stream on the caller's connection, so it commits with
-/// the row it copies (OPS-011, rust brain R11). An event already queued is not queued
+/// the row it copies (OPS-011). An event already queued is not queued
 /// twice (its dedupe key). It is due at once (the wall clock: a copy is not a business timer);
 /// `server`'s handler writes it to storage.
 ///

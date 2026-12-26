@@ -1,13 +1,13 @@
-//! Whether each charged pick's payment was 3-D Secure authenticated, read from Stripe once
-//! and kept in `payments.charge_three_ds` (FEE-050, FEE-027).
+//! Stores whether the bank checked the cardholder (3-D Secure) on each charged pick.
 //!
-//! FEE-050 auto-submits a dispute's evidence only with a recorded release and a call attempt or a
-//! 3DS-authenticated payment. [`record_three_ds`] asks a [`ThreeDsStripe`] (the adapter's
-//! `StripePayments::fetch_three_ds`, or a test fake) about the pick's PaymentIntent and stores the
-//! answer once; [`three_ds_authenticated`] reads it, and anything but a stored `true` is `false`.
-//! The dispute handler records it through [`record_three_ds_pool`], which holds no pooled
-//! connection across the Stripe read, then reads it. Only the pick ID and the boolean are stored:
-//! no card data, cardholder name or homeowner field, and nothing here logs.
+//! A dispute's evidence may be sent without the owner only with a release and either a call attempt
+//! or this check. [`record_three_ds_pool`] asks Stripe once and stores the answer, with no pooled
+//! connection held during the call. [`three_ds_authenticated`] reads it, and anything but a stored
+//! `true` is `false`.
+//!
+//! Only the pick's ID and a yes or no are stored: no card data and no names.
+//!
+//! Requirements: FEE-027, FEE-050.
 
 use std::future::Future;
 
@@ -29,12 +29,12 @@ impl ThreeDsStripe for StripePayments {
     }
 }
 
-/// FEE-050, FEE-027: reads `pick`'s PaymentIntent from its `payments.charge_evidence`
-/// row, asks `source` for its 3-D Secure result and stores it once in `payments.charge_three_ds`,
-/// all on `conn`. A pick already recorded is not asked again and keeps its row. `conn` is held
-/// across the Stripe read (a network call, rust brain R11), so use it only on a connection that
-/// holds no other work and outside a transaction; a handler with a pool calls
-/// [`record_three_ds_pool`], which holds none across it.
+/// Used only by tests. Reads `pick`'s PaymentIntent from its `payments.charge_evidence`
+/// row, asks `source` for its 3-D Secure result and stores it once in
+/// `payments.charge_three_ds`, all on `conn`. A pick already recorded is not asked again
+/// and keeps its row. `conn` is held across the Stripe read (a network call), so
+/// production calls [`record_three_ds_pool`], which holds none across it (FEE-050,
+/// FEE-027).
 ///
 /// # Errors
 /// [`MoneyEventError::NothingCharged`] for a pick with no charge evidence and
@@ -52,10 +52,10 @@ pub async fn record_three_ds(
     store_three_ds(conn, pick, read).await
 }
 
-/// FEE-050, FEE-027: [`record_three_ds`] with no connection held across Stripe
-/// (rust brain R11): it reads the PaymentIntent on one connection from `pool` and releases it,
-/// asks `source`, then stores the answer on a fresh one (`ON CONFLICT DO NOTHING`, so a racing
-/// run keeps the first row). A pick already recorded is not asked again.
+/// As [`record_three_ds`], with no connection held across the Stripe read (FEE-050, FEE-027): it
+/// reads the PaymentIntent on one connection from `pool` and releases it, asks `source`, then
+/// stores the answer on a fresh one (`ON CONFLICT DO NOTHING`, so a racing run keeps the first
+/// row). A pick already recorded is not asked again.
 ///
 /// # Errors
 /// As [`record_three_ds`]; a connection the pool cannot give is [`MoneyEventError::Database`].

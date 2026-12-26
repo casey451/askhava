@@ -25,9 +25,9 @@ use super::super::{
 };
 use super::{BusinessParts, SiteParts};
 
-/// FEE-014, FEE-016: each Confirm attempt's confirm, posted through the
-/// Stripe client, with the client secret of its own answer (never a replayed PaymentIntent
-/// create, whose key Stripe forgets after about 24 hours).
+/// Each Confirm attempt's confirm, posted through the Stripe client, with the client secret of its
+/// own answer (never a replayed PaymentIntent create, whose key Stripe forgets after about 24
+/// hours) (FEE-014, FEE-016).
 struct StripeApproval(laftly_adapters::api::StripePayments);
 
 impl ApprovalSecret for StripeApproval {
@@ -99,10 +99,10 @@ fn owner_routes(
     )
 }
 
-/// The owner's sign-in ([`owner_signin`]) and sign-in methods ([`owner_factors`]), home, settings and switches ([`owner_portal`],
-/// the opt-out with `vault`), scorecard, intake report and money view
-/// ([`owner_reports`], with `reports`), help requests (`portals`' T530), AI page
-/// ([`owner_ai_routes`]) and weekly digest (`portals`' T815, with `flags`).
+/// The owner's pages: sign-in ([`owner_signin`]) and sign-in methods ([`owner_factors`]); home,
+/// settings and switches ([`owner_portal`], the opt-out with `vault`); scorecard, intake report and
+/// money view ([`owner_reports`], with `reports`); the AI page ([`owner_ai_routes`]); and `portals`'
+/// own help requests and weekly digest (with `flags`).
 fn owner_pages(
     pool: &PgPool,
     webhooks: Option<&Arc<inbound_text::Webhooks>>,
@@ -151,28 +151,19 @@ fn guarded_pages(pool: &PgPool, detach: business_leave_routes::ServedDetach) -> 
         .merge(business_leave_routes::routes(pool.clone(), detach))
 }
 
-/// The served business sign-in and sign-up routes, each only when its part is given,
-/// the business portal over `pool`, always (`business_portal::served`), and the Confirm
-/// route from the Stripe hooks, with the parts' Confirm settings, else none; the "Can't
-/// take it" page and button ([`cant_take_route`], on the router's clock), always; the business job page
-/// ([`job_page_route`], with photo links only with the photo parts and the webhooks' ID
-/// secret), always; the business step-up page
-/// ([`business_step_up`]), always, sending codes only with its part, with the team page
-/// (the portal's vault), and the role, removal
-/// and monthly-limit changes behind it ([`business_guarded_changes`]), the service-area
-/// settings, shared-inbox switch and contact card ([`business_settings_routes`], the card
-/// with the voice hooks' pool numbers), and the notice and
-/// backup address changes ([`address_changes`], changing only with their part), and the
-/// owner's waiting-phones page ([`phone_approval`], with the portal's vault), and the Get
-/// help form and the site help form's post ([`help_forms`], with the portal's vault and the
-/// parts' help mail), always; and the owner's sign-in, step-up and sign-out routes ([`owner_signin`]) and home, settings and
-/// switches ([`owner_portal`], the opt-out with the portal's vault), AI page
-/// ([`owner_ai_routes`]) and refund review, audit
-/// log and health page ([`owner_tools`], refunding only with the Stripe hooks and the
-/// Confirm settings' ID secret), always; and the
-/// homeowner portal's sign-in, home, texts-off and data routes ([`homeowner_portal`]),
-/// always,
-/// with the webhooks' vault and ID secret and the parts' Verify client.
+/// The businesses' pages, with the owner's, the help forms' and the homeowner portal's, which share
+/// their parts.
+///
+/// - Only with their part: the business sign-in and sign-up, and the confirm page (from the Stripe
+///   hooks and the confirm settings).
+/// - Always: the business portal, the "Can't take it" page, the job page, the fresh-code and team
+///   pages, the guarded changes, the settings, the address changes, the waiting phones, the help
+///   forms, the owner's pages and the homeowner portal.
+///
+/// A page whose own part is missing is still served, but does less: no code is sent without the
+/// Verify part, no photo link is made without the photo parts, no address changes without
+/// [`address_changes`]' part, and no refund is made without the Stripe hooks and the confirm
+/// settings' ID secret. The vault is the portal's, else the Twilio webhooks'.
 pub(super) fn business_pages(
     (parts, environment): (BusinessParts, Environment),
     (pool, clock): (PgPool, Arc<dyn Clock>),

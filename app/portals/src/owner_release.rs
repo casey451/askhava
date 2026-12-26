@@ -1,17 +1,10 @@
-//! The owner's release button: re-sends a release that already went out, never makes one
-//! (PICK-022, PICK-023, SEC-006, SEC-042, SEC-043; TD-PICK-41).
+//! The owner's button that sends a release notice again when a business didn't get it.
 //!
-//! [`owner_release_page`] renders `templates/owner_release.html`: one form where the owner types
-//! a job number and presses "Re-send the release notice", carrying the CSRF token and a one-time
-//! press ID minted at each render (as `confirm_pay` does), so a resubmitted form queues nothing
-//! more.
-//! [`owner_release_resend`] passes `owner_power` with [`OwnerPower::Release`] (SEC-043 asks no
-//! fresh factor for it), resolves the number through `jobs::api::job_by_number` and calls
-//! `picks::api::resend_release`, which acts only on a standing `picks.release` row. It never calls
-//! `picks::api::release`, so it can never get past safe mode, a CANCEL pause or the Confirm
-//! gates: an unknown number, a job with no release and a malformed press ID are refused on the
-//! page and queue nothing. The page never shows a homeowner detail (PICK-023). `server`'s
-//! `owner_portal` serves [`OWNER_RELEASE_ROUTE`] behind the owner session.
+//! It takes a job number and acts only on a release that already happened.
+//! Never break: it never makes a release, so it can't get past a pause or an unpaid fee. An unknown
+//! number or a job with no release is refused. A form sent twice queues one notice, and the page
+//! shows no homeowner detail. Test cases: TD-PICK-41.
+//! Requirements: PICK-022, PICK-023, SEC-006, SEC-042, SEC-043.
 
 use askama::Template;
 use axum_extra::extract::cookie::CookieJar;

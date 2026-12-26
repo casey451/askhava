@@ -1,24 +1,24 @@
-//! Bank disputes: the owner is alerted, the ledger records each dispute once as its amount plus the
-//! $15 Stripe fee, and the evidence pack, built from the charge's FEE-042 record with IDs and
-//! timestamps only, is sent 2 days before the due date when T191 marked the dispute for auto-submit
-//! (FEE-026, FEE-027, FEE-042, FEE-050, PRIV-027).
+//! Records bank disputes, tells the owner, and sends the evidence before the due date.
 //!
-//! `payments` cannot read picks or calls, so FEE-050's condition (a recorded release and a
-//! call attempt, or a 3DS-authenticated payment) is T191's, which calls [`mark_auto_submit`]; an
-//! unmarked dispute waits for the owner, who counters in Stripe and is recorded by
-//! [`record_owner_submission`], so it is never sent again. A dispute row also blocks
-//! every refund of its charge (`refunds`, FEE-026). [`list_disputes`] feeds the weekly digest and
-//! the owner portal, with the countering fee at stake.
+//! [`record_dispute`] writes each dispute once in the ledger: the amount plus Stripe's $15 fee. The
+//! evidence pack holds IDs and times only, and goes 2 days before the due date ([`SUBMIT_BEFORE`]),
+//! but only for a dispute marked by [`mark_auto_submit`]. `picks` decides that, because `payments`
+//! can't read picks or calls. An unmarked dispute waits for the owner, and
+//! [`record_pick_owner_submission`] records that they answered it in Stripe.
 //!
-//! [`record_dispute`] queues two [`DISPUTE_OPENED_KIND`] runs in the dispute's
-//! transaction, at once and at the due date less [`SUBMIT_BEFORE`], so `picks` judges FEE-050 then
-//! and again before the submit task; [`mark_auto_submit`] and [`record_owner_submission`] each
-//! write their two rows in one transaction (a savepoint inside a caller's), so a mark never
-//! lands without its task, nor `submitted_at` without its countering fee.
+//! A dispute row blocks every refund of its charge. A mark and its task are written together, as
+//! are a submission and its fee, so neither can stand alone.
 //!
-//! SEC-006: the owner portal's refund review reads one pick's disputes through
-//! [`disputes_of`] and records the owner's press through [`record_pick_owner_submission`], which
-//! locks the dispute row and writes only for that pick's own dispute (else `NotThisPick`).
+//! Requirements: FEE-026, FEE-027, FEE-042, FEE-050, PRIV-027, SEC-006.
+
+// How the evidence goes out. A new dispute queues two runs for `picks`, one at
+// once and one at the due date less `SUBMIT_BEFORE`, so a call made after the
+// dispute opened still counts. If either run marks the dispute, the submit task
+// sends it.
+// The owner's page shows only the disputes of the pick it is about
+// (`disputes_of`). Their press locks the dispute's row and refuses one that
+// belongs to another pick, because marking the wrong dispute would stop its own
+// evidence for good.
 
 use std::future::Future;
 
@@ -263,12 +263,12 @@ async fn announce(conn: &mut PgConnection, id: Uuid) -> Result<(), MoneyEventErr
     Ok(())
 }
 
-/// FEE-050: T191 marks `dispute` (`dp_…`) for auto-submit once the charge has a recorded release
-/// and a call attempt or a 3DS-authenticated payment. A new mark queues its own [`SUBMIT_KIND`]
-/// task at the later of `now` and the due date less [`SUBMIT_BEFORE`] (none once due), so a
-/// dispute marked after its first task ran, or opened under 2 days before its due date, is still
-/// sent (FEE-027). `false` when it is unknown, already marked or already in. The mark and
-/// its task commit together in one transaction on `conn` (a savepoint inside a caller's).
+/// Marks `dispute` (`dp_…`) for auto-submit; `picks` calls it once the charge has a recorded
+/// release and a call attempt or a 3DS-authenticated payment. A new mark queues its own
+/// [`SUBMIT_KIND`] task at the later of `now` and the due date less [`SUBMIT_BEFORE`] (none once
+/// due), so a dispute marked after its first task ran, or opened under 2 days before its due date,
+/// is still sent (FEE-027, FEE-050). `false` when it is unknown, already marked or already in. The
+/// mark and its task commit together in one transaction on `conn` (a savepoint inside a caller's).
 ///
 /// # Errors
 /// [`MoneyEventError::Database`].
@@ -297,12 +297,12 @@ pub async fn mark_auto_submit(
     Ok(true)
 }
 
-/// FEE-050: the owner submitted `dispute`'s evidence himself; it is never auto-submitted after,
-/// and the countering fee is recorded once. `false` when already in or an automatic submission
-/// is in progress. The submission and fee commit together on `conn` (a savepoint inside a
-/// caller's transaction).
-/// Takes the dispute ID only: a portal calls [`record_pick_owner_submission`], which also checks
-/// the dispute is the reviewed pick's own.
+/// The owner sent `dispute`'s evidence to Stripe by hand; it is never sent automatically after, and
+/// the countering fee is recorded once. `false` when already in or an automatic submission is in
+/// progress. The submission and fee commit together on `conn` (a savepoint inside a caller's
+/// transaction). Used only by tests, because it takes the dispute ID alone: the portal calls
+/// [`record_pick_owner_submission`], which also checks that the dispute is that pick's own
+/// (FEE-050).
 ///
 /// # Errors
 /// `Ledger` or `Database`.
@@ -527,9 +527,9 @@ async fn reserve_submit(
     Ok(false)
 }
 
-/// FEE-027, FEE-050: every dispute opened at or after `since`, and every earlier one still open
-/// (evidence not in, due date not passed before `since`), oldest first, for the weekly digest and
-/// the owner portal, each with the countering fee at stake.
+/// Used only by tests. Every dispute opened at or after `since`, and every earlier one still open
+/// (evidence not in, due date not passed before `since`), oldest first, each with the countering
+/// fee at stake (FEE-027, FEE-050).
 ///
 /// # Errors
 /// [`MoneyEventError::Database`].

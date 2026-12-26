@@ -1,7 +1,7 @@
-//! The subjects of one audit action's rows in a window (OPS-039): a read-only
-//! reader for modules that may not query `ops.audit_log` themselves. Each row gives its subject
-//! kind, subject ID, field code name, if any, and time only (record IDs and code names, PRIV-028),
-//! oldest first.
+//! Lists the records one kind of audit row is about, over a period.
+//!
+//! It serves modules that may not read `ops.audit_log`. IDs, code names and times only.
+//! Requirements: OPS-039, PRIV-028.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

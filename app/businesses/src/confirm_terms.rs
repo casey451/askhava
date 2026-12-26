@@ -1,13 +1,10 @@
-//! The Confirm page's business-terms record (TERMS-033, TD-TERMS-11).
+//! Records that a business accepted the terms again when it confirmed a pick.
 //!
-//! A business accepts the business terms twice over its life: at sign-up
-//! (`signup::accept_terms`, channel `business_signup`) and on every Confirm press (here, channel
-//! `confirm_page`). [`record_confirm_terms`] stores one append-only row in
-//! `businesses.terms_acceptance` with the pick's ID, the confirming person, the version, the
-//! SHA256 of the exact published text, the language and the assent line the page shows
-//! ([`confirm_assent_line`]), in the caller's transaction (T261 calls it in the press's). The
-//! unique index on `pick_id` (migration 0159) makes a second press for the same pick, after a
-//! decline or a repeat, store nothing; a page load never calls it, so it stores nothing.
+//! [`record_confirm_terms`] adds one row per pick in the press's own transaction: who, when, which
+//! version, a digest of the exact text, and the line the page showed ([`confirm_assent_line`]). A
+//! second press for the same pick stores nothing. A page load never calls it. The sign-up's
+//! acceptance is in `signup`.
+//! Requirements: TERMS-033, TD-TERMS-11.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

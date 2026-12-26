@@ -1,26 +1,14 @@
-//! Quote updates by email for a homeowner who chose it (TXT-018, SEC-028, CON-035, TXT-027,
-//! TXT-030, TXT-034).
+//! Emails quote updates to a homeowner who chose email.
 //!
-//! [`route`] runs inside the shared `service::insert` that `enqueue` and `enqueue_exempt` both
-//! call, so an emergency job's update is routed too. Only a homeowner row whose template
-//! is in [`UPDATE_TEMPLATES`] and whose words name her quote page (its "Get updates by text only"
-//! is the email's stop control) is ever emailed; [`TEXT_ONLY_UPDATES`] (direct replies to her own
-//! texts, the who's-calling texts, the texts that ask for a text answer, the request-out texts,
-//! the closed-job texts) and every other template (the 911 text, codes, the missed-call text) stay text only. With
-//! `Email` or `Both` and a stored, unbounced update address, the update's rendered words are
-//! queued as an `update.<template>` email in the caller's transaction, its subject IDs the text's
-//! plus the address row (a new address is a new email, and a bounce finds its row); with `Email`
-//! no text row is stored. While the address is unconfirmed the email carries "Confirm this
-//! email", her quote page with the confirm token (`LinkKind::Action` over the address row and
-//! its salt). The footer's postal line is set once at start ([`set_update_footer`]);
-//! without it every update stays text. The address itself is read only at send time through
-//! `privacy::api::read_update_address` ([`UPDATE_EMAIL_PREFIX`]). A hard bounce ([`bounced`])
-//! sets the channel back to text and marks the address bounced.
-//! [`queue_update_email`] stores the same email alone, never a text, for T840 to call when a
-//! text gate (TXT-034's web-and-email mode among them) stops an update.
-//! [`queue_data_request_link`] stores PRIV-031's single-use delete-or-copy confirm link for
-//! `portals` as a [`DATA_REQUEST_TEMPLATE`] email, only while her update address is
-//! confirmed; `email/delivery.rs` checks it again at send.
+//! [`route`] runs inside the one insert that every text shares. It emails only the templates in
+//! [`UPDATE_TEMPLATES`], and only to a stored address that hasn't bounced; every other text, such
+//! as the 911 reply or a code, stays a text. With email alone, no text row is stored. Until the
+//! address is confirmed, each email carries a confirm link.
+//! [`queue_update_email`] sends the same email when a text is not allowed. A bounce is meant to set
+//! updates back to text ([`bounced`]), but no route receives bounces yet (see `docs/status.md`).
+//! Without the footer's postal address every update stays a text.
+//! The address is read only when the email is sent.
+//! Requirements: CON-035, PRIV-031, SEC-028, TXT-018, TXT-027, TXT-030, TXT-034.
 
 use std::sync::OnceLock;
 
@@ -48,11 +36,11 @@ pub const UPDATE_TEMPLATES: [&str; 4] = [
     "all_quotes_in",
 ];
 
-/// TXT-018, TXT-027: the update texts that stay text whatever she chose: direct replies
-/// to her own texts, the who's-calling texts, texts that ask for a text answer and the
-/// request-out texts, whose words promise a text (TXT-032), and the closed-job texts, which name
-/// no quote page and so no way to stop update emails (SEC-028, CON-035), and the
-/// web-only cards-out replies shown on the chat page (TXT-034; T876 sends its own email).
+/// The update texts that stay texts whatever the homeowner chose (TXT-018, TXT-027): direct replies
+/// to their own texts, the who's-calling texts, texts that ask for a text answer and the
+/// request-out texts, whose words promise a text (TXT-032), and the closed-job texts, which name no
+/// quote page and so no way to stop update emails (SEC-028, CON-035), and the web-only cards-out
+/// replies shown on the chat page (TXT-034, which has its own email).
 pub const TEXT_ONLY_UPDATES: [&str; 25] = [
     "quote_list",
     "quote_list_end",
@@ -152,12 +140,12 @@ pub(crate) async fn route(
     })
 }
 
-/// TXT-018, TXT-034: in the caller's transaction, stores only `text`'s update
-/// email (as the shared insert's routing does) when its template is in [`UPDATE_TEMPLATES`], its
-/// words name her quote page and her channel is `Email` or `Both` at this moment with an
-/// unbounced update address; returns its ID and whether this call stored it, else `None` and
-/// stores nothing. It never writes a `messaging.outbox` row, so no text can result: T840 calls it
-/// when a text gate stops an update. `text.recipient` is the homeowner's contact ID.
+/// In the caller's transaction, stores only `text`'s update email (as the shared insert's routing
+/// does) when its template is in [`UPDATE_TEMPLATES`], its words name the quote page and the
+/// homeowner's channel is `Email` or `Both` at this moment with an unbounced update address;
+/// returns its ID and whether this call stored it, else `None` and stores nothing. It never writes
+/// a `messaging.outbox` row, so no text can result: `intake` calls it when a text may not go
+/// (TXT-018, TXT-034). `text.recipient` is the homeowner's contact ID.
 ///
 /// # Errors
 ///

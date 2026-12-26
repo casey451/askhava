@@ -1,16 +1,13 @@
-//! The texting provider's written answer on business texting, as the owner files it in the owner
-//! portal (TXT-035, TERMS-014).
+//! Stores the texting provider's written answer on whether businesses may be texted.
 //!
-//! `messaging.business_eligibility` (migration `0209_messaging_business_eligibility.sql`) is
-//! append-only: [`file_business_eligibility`] adds one row and one `ops` audit row (IDs only,
-//! never the answer or a reference) and the newest row is in force ([`business_eligibility`]).
-//! `mode_state::switch_on` turns the business line on only while that row [`permits`] it: the
-//! answer says allowed and a separate business campaign's registration reference is filed. A
-//! filing that does not permit it also switches the business line off in the same transaction,
-//! under `messaging.mode_state`'s lock, so the switch stays off unless the answer is yes. The
-//! homeowner line never reads this table.
+//! The owner files the answer in their portal ([`file_business_eligibility`]). Rows are only ever
+//! added, and the newest counts. The business line can be turned on only while that row [`permits`]
+//! it: the answer is yes, and a separate campaign for businesses is registered. An answer that is
+//! not yes also turns the line off, in the same transaction. The homeowner line never reads this.
+//! The audit row holds IDs only, never the answer.
 //!
 //! [`permits`]: BusinessEligibility::permits
+//! Requirements: TERMS-014, TXT-035.
 
 use jiff::Timestamp;
 use jiff::civil::Date;

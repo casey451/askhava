@@ -1,10 +1,10 @@
-//! The records `ops` keeps: audit entries, alerts and pause switches (JOB-005, OPS-003, OPS-010, PRIV-028).
+//! The records `ops` keeps: audit entries, alerts and pause switches.
 //!
-//! An audit entry holds record IDs and fixed code names only, never a contact value (PRIV-028):
-//! actors and subjects are UUIDs, and every name (action, subject kind, status, field) is a
-//! `&'static str` written in the code, so a runtime value such as a phone number cannot be passed
-//! by accident. Names are also checked against the code-name form (`is_code_name`) here and by the
-//! table's `CHECK` constraints (`migrations/0021_ops_audit.sql`).
+//! People and things are IDs, and every name is a `&'static str` written in the code, so a phone
+//! number can't be passed in by accident. The names are checked here and again by the tables' own
+//! rules (`migrations/0021_ops_audit.sql`).
+//!
+//! Requirements: JOB-005, OPS-003, OPS-010, PRIV-028.
 
 use jiff::Timestamp;
 use serde_json::{Value, json};
@@ -37,7 +37,7 @@ pub fn is_code_name(name: &str) -> bool {
 pub enum Actor {
     /// A worker task, timer or inbound event with no person behind it.
     System,
-    /// The owner, by his owner record ID.
+    /// The owner, by their owner record ID.
     Owner(Uuid),
     /// A business, by its record ID.
     Business(Uuid),

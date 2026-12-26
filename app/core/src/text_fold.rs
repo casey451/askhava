@@ -1,12 +1,11 @@
 //! One normalization for every text screen, so a screen reads what a reader sees.
-//! Requirements: AI-020, AI-021, BIZ-022, CARD-008, OPS-005, PICK-007, PRIV-031.
 //!
-//! Each screen used to keep its own short list of look-alikes (three digit blocks here, two dashes
-//! there), so a spelling one list missed slipped past that screen. Every screen now reads text
-//! through these three steps instead: [`visible`] (NFKC with every invisible code point dropped),
-//! [`unify`] (every decimal digit, dash, curly apostrophe and full stop written in ASCII) and
-//! [`fold`] (accents dropped and lower-cased, the form whole-word lists are kept in).
-//! [`disguises`] gives the hostile spellings each screen's class-guard test feeds it.
+//! A screen with its own list of look-alikes misses the ones it does not list, so every screen
+//! reads text through these three steps: [`visible`] (NFKC with every invisible code point
+//! dropped), [`unify`] (every decimal digit, dash, curly apostrophe and full stop written in ASCII)
+//! and [`fold`] (accents dropped and lower-cased, the form whole-word lists are kept in).
+//! [`disguises`] gives the hostile spellings each screen's own test feeds it.
+//! Requirements: AI-020, AI-021, BIZ-022, CARD-008, OPS-005, PICK-007, PRIV-031.
 
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;

@@ -1,4 +1,6 @@
-//! L-3152: each failed step of a lapse has its own fixed sentence (D-491, PRIV-016).
+//! Checks that each failed step of a lapse has its own fixed error text.
+//!
+//! Requirements: PRIV-016.
 
 use std::collections::BTreeSet;
 

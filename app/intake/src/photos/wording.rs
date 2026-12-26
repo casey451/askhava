@@ -1,8 +1,8 @@
 //! The words of every photo text, in English and draft Spanish.
-//! Requirements: INT-044, INT-045, INT-046, PRIV-015, PRIV-025, TXT-039, WORD-008.
 //!
-//! [`photo_body`] fills the texts sent to her phone, [`page_photo_body`] the web page's photo ask;
+//! [`photo_body`] fills the texts sent to the phone, [`page_photo_body`] the web page's photo ask;
 //! nothing here reads or sends.
+//! Requirements: INT-044, INT-045, INT-046, PRIV-015, PRIV-025, TXT-039, WORD-008.
 
 use laftly_catalog::api::photo_asks;
 use laftly_core::api::brand;
@@ -58,7 +58,8 @@ pub enum PhotoText<'a> {
     },
 }
 
-/// The note shown with her card when a photo is left off (INT-044).
+/// Not connected yet: nothing shows this, so the homeowner isn't told that a photo was left off.
+/// The note to show with the card then, one sentence per reason (INT-044).
 #[must_use]
 pub const fn left_off_note(why: LeftOff) -> &'static str {
     match why {

@@ -1,21 +1,12 @@
-//! Twilio's inbound-text and status webhooks, de-duplicated by message ID (TXT-012, TXT-013;
-//! SEC-017, SEC-039).
+//! Records Twilio's inbound texts and delivery reports, once each.
 //!
-//! Each function takes a [`VerifiedWebhook`], so only a delivery whose signature was checked is
-//! ever recorded, and parses its fields once here. [`receive_inbound`] records an inbound text's
-//! `MessageSid` in `messaging.webhook_event` and, on its first delivery only, makes its
-//! `messaging.inbox` row; a repeat changes nothing. [`receive_status`] records a status callback
-//! under (MessageSid, MessageStatus) and, on its first delivery, appends a
-//! `messaging.delivery_event` that [`crate::service::delivery_status`] reads. Both open a
-//! transaction (a savepoint inside the caller's own), so the dedupe row and its effect commit
-//! together. Every `received_at` is `now`, which the caller takes from its injected `Clock`.
-//! The contract for the routing task that wires these to Twilio's webhooks (none exists
-//! yet): answer Twilio 200 whatever the outcome, except on a database error.
-//!
-//! A first final status (delivered, undelivered or failed) also reports its audience line's
-//! failures among the line's last 50 and last 200 texts with a final status to `ops`
-//! ([`report_delivery`], OPS-004, OPS-023, OPS-025), counted in the same transaction under
-//! a per-line lock. The shared alert transition remains serialized in `ops`.
+//! Every function takes a [`VerifiedWebhook`], so nothing with an unchecked signature is stored.
+//! [`receive_inbound`] and [`receive_status`] write the event and its effect in one transaction, so
+//! a repeated delivery changes nothing. `server` calls both; it must answer Twilio 200 whatever
+//! happened, except on a database error.
+//! A text's first final status also updates its line's recent failure count ([`report_delivery`]),
+//! under a lock per line, so the owner hears when texts stop arriving.
+//! Requirements: OPS-004, OPS-023, OPS-025, SEC-017, SEC-039, TXT-012, TXT-013.
 
 use jiff::Timestamp;
 use laftly_adapters::api::{VerifiedWebhook, WebhookVendor};

@@ -1,10 +1,10 @@
-//! The pure call-log rules: who called, who answered, whether that is talking and whether it is a
-//! business call attempt (CALL-007, CALL-008).
+//! The rules that say what a logged call means, with no database.
 //!
-//! A call answered by a person, in either direction and whatever its length, means the business
-//! has talked to the homeowner; a machine answer never does; the 45-second mark is logged for
-//! reports only and decides nothing; a call the homeowner makes is never a business call attempt.
-//! `picks` reads the log through `calls::api::call_log` and hands it to `payments`' refund rules.
+//! If a person answered, in either direction and for any length, the two sides have talked; a
+//! machine never counts. Only a call the business makes is a business call attempt. The 45-second
+//! mark is for reports and decides nothing. `picks` passes the log to `payments`, whose refund
+//! rules rest on this.
+//! Requirements: CALL-007, CALL-008.
 
 use jiff::SignedDuration;
 

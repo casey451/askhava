@@ -1,25 +1,13 @@
-//! Calls to the owner's own phone about a critical
-//! safety alert (OPS-028, OPS-035, CALL-006).
+//! Calls the owner's own phone about a critical safety alert.
 //!
-//! Two calls, each from a pool number, never the main number, and never showing the owner's number:
-//!
-//! - OPS-035's automated call ([`place_owner_alert_call`]): one say-only call per alert, naming the alert kind and the job number ([`owner_alert_words`]) and holding no
-//!   homeowner detail. It is placed at any hour and while the texting number is suspended: it goes
-//!   to the owner, not a homeowner, so no quiet hours or suppression list apply.
-//! - OPS-028's bridge ([`bridge_owner`]): the owner portal's call press ("Call from the" brand "number").
-//!   It reads her phone inside `calls` under `(Reader::Calls, Purpose::BridgeCall)` and calls
-//!   [`ring_owner`], which reads the owner the INT-004 words and dials her with the pool number shown.
-//!
-//! Twilio does not deduplicate a call create: a rerun of either task that dials is a second real
-//! call. So each dial is counted in the audit log before it is made ([`dial_counted`]):
-//! one known never to have been placed is made again by the task's retry; after an unknown
-//! outcome the alert call is dialled at most once more and the bridge never. A call whose dials are
-//! used up unconfirmed is [`VoiceError::Unconfirmed`], never done: the alert call's task then ends as
-//! a dead letter and raises a High alert in the owner portal.
-//!
-//! [`alert_facts`] gives both of `server`'s handlers the alert's kind and, for an inbound-text
-//! subject, the contact ID (`messaging::api::alert_contact`). The contact ID stays inside the
-//! handler and this crate: no page, payload or log holds it.
+//! [`place_owner_alert_call`] makes one spoken call per alert, at any hour, naming the kind of
+//! alert and the job number but nothing about the homeowner. [`bridge_owner`] connects the owner to
+//! the homeowner when the owner presses the button in the portal. Both show a pool number. Twilio
+//! does not notice a repeated call request, so each dial is counted in the audit log before it is
+//! made ([`dial_counted`]). After an unknown outcome the alert call is dialed at most once more,
+//! and the bridge never. A call that stays unconfirmed raises a High alert instead of passing as
+//! done.
+//! Requirements: CALL-006, INT-004, OPS-028, OPS-035.
 
 use laftly_adapters::api::{AdapterError, CallPlan, IdempotencyKey, PoolNumber, VoiceAdapter};
 use laftly_core::api::brand;
@@ -37,7 +25,7 @@ use crate::voice::{SAFETY_STATUS_PATH, VoiceError, ring_owner};
 /// OPS-028: the task kind of one owner-portal call press (alert and press IDs).
 pub const OWNER_BRIDGE_KIND: &str = "calls.owner_bridge";
 
-/// OPS-035: the idempotency scope of the automated call, the kind T204 queues it under.
+/// The idempotency scope of the automated call: the kind of the task that places it (OPS-035).
 const ALERT_CALL_SCOPE: &str = "calls.owner_alert_call";
 
 /// The audit actions that count one kind of call to the owner, the subject they are about and how

@@ -1,20 +1,11 @@
-//! The staff phone a "LINK <PIN>" reply from the
-//! main phone adds (CALL-011, CALL-012, BIZ-033).
+//! Links a staff phone from a "LINK <PIN>" text or from the link in an email.
 //!
-//! `calls::api::link_reply` calls [`is_main_phone`] to check the reply came from the business's
-//! main phone (only the owner links that one, so the reply speaks for the owner, CALL-012), then
-//! [`link_by_reply`] in its transaction: one `businesses.staff_phone` row, not the main phone,
-//! linked and approved (`approved_at = now`) by the owner's member row so it works at once
-//! with no Approve step (BIZ-033), and one `businesses.phone_linked` audit row naming the
-//! business and the line ID only. The number is never here: the caller files the blocked phone's
-//! digests in `messaging`'s sender directory under the returned line ID (PRIV-002).
-//!
-//! `calls::api::link_by_action` (the email's "Link this phone" link) calls
-//! [`link_pending_phone`] for the signed-in member instead: the owner's link is as the reply's;
-//! a "Confirm and billing" member's is linked and its number set by that member with
-//! `approved_at` NULL, and the owner's `businesses.phone_linked` email is queued
-//! (`complaints::phone_link_notice`), so it works only after the owner approves it (CALL-012,
-//! BIZ-033); anyone else is refused with no change.
+//! [`link_by_reply`] handles the text. It must come from the main phone ([`is_main_phone`]), which
+//! only the owner links, so the new phone works at once. [`link_pending_phone`] handles the email
+//! link for the signed-in member: the owner's works at once, and a "Confirm and billing" member's
+//! waits for the owner's approval.
+//! Everyone else is refused. The number is never here, only the phone's ID.
+//! Requirements: BIZ-033, CALL-011, CALL-012, PRIV-002.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

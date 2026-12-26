@@ -1,16 +1,13 @@
-//! The storage adapter: write-once objects behind one trait (PRIV-023,
-//! PRIV-029, OPS-010, SEC-018).
+//! The storage adapter: write-once files behind one trait.
 //!
-//! Holds the off-database stream, the nightly encrypted export and the
-//! app-encrypted photos; callers pass bytes already encrypted. Objects are
-//! never overwritten: a second put of the same name and bytes is a no-op (a
-//! retry), and one with other bytes is refused with `ObjectExists`, so no
-//! write can change what was stored. The Phase 1 client
-//! is a local directory (`file://` base URL); the Backblaze B2 client with a
-//! write-only, prefix-scoped key is Phase 2's. Each write
-//! attempt publishes its own fully written temporary file by a hard link, so
-//! a racing retry can never empty or change a published object;
-//! [`StorageDelete`] adds delete and list for the photo purge (PRIV-009).
+//! It holds the off-database audit copy, the nightly encrypted export and the encrypted photos.
+//! Callers pass bytes that are already encrypted. A file is never overwritten: storing the same
+//! name and bytes again does nothing, and other bytes are refused with `ObjectExists`. Each write
+//! finishes its own temporary file and then publishes it with a hard link, so two racing tries
+//! can't empty or change a stored file. Only a local folder works today; the real storage service
+//! is not built yet (see `docs/status.md`). [`StorageDelete`] adds delete and list, for photos.
+//!
+//! Requirements: OPS-010, PRIV-009, PRIV-023, PRIV-029, SEC-018.
 
 use std::fs::{File, OpenOptions};
 use std::future::Future;
@@ -83,7 +80,7 @@ impl<S: StorageDelete + Sync> StorageList for S {
     }
 }
 
-/// The local-directory store of the build (Phase 1 stand-in).
+/// The store that keeps files in a local folder, the only one built so far.
 #[derive(Debug, Clone)]
 pub struct LocalStorage {
     root: PathBuf,

@@ -1,24 +1,12 @@
-//! The homeowner's update address, from her quote page or the web chat (TXT-018, INT-050,
-//! PICK-029, PRIV-001, PRIV-002, PRIV-007,
-//! CON-035).
+//! Keeps the email address a homeowner gave for updates about their request.
 //!
-//! An address she types on her quote page or at the web chat's update choice (INT-050) lives in
-//! `privacy.update_email` (migrations 0215, 0220), one row per contact, its `source` naming where
-//! it came from (`quote_page` or `web_chat`), never in `privacy.contact.email`: the pick-code email
-//! (`picks::api::ConversationEmail`), the release and every other contact read open only
-//! `privacy.contact`, so no code path can send a code to it (PICK-029). The address is
-//! sealed under `VAULT_KEY` with associated data naming this table, her contact and the row
-//! (`Vault::seal_address`), so a ciphertext moved to another row or table, or a row pointed
-//! at another contact, fails to open (PRIV-002).
+//! It lives in a table of its own, so no code path can send a pick code to it. Every new address
+//! gets a new row and a fresh link, and forgets that the old one was confirmed or bounced, so a
+//! late answer about the old address never touches the new one. [`update_status`] reads no
+//! plaintext, and [`read_update_address`] opens it for `messaging` alone and is audited. The
+//! address is sealed for its own row and opens nowhere else.
 //!
-//! [`store_update_address`] and [`store_web_chat_address`] share one store: each replaces any
-//! earlier address, whatever its source, taking its own source, a new row ID and a fresh confirm
-//! salt, and clears `confirmed_at` and `bounced_at`, so a confirm link (`core::api::link_token`,
-//! `LinkKind::Action`, over the row ID and that salt) or a late bounce
-//! ([`mark_update_bounced`], keyed by row) for the earlier address never touches the new one.
-//! [`update_status`] reads no plaintext; [`read_update_address`] opens it for `messaging`'s update
-//! email only under the `(Messaging, Send)` grant's `Email` field, audited as
-//! `vault_read.messaging.send`. The contact purge deletes the row ([`forget_update_address`]).
+//! Requirements: CON-035, INT-050, PICK-029, PRIV-001, PRIV-002, PRIV-007, TXT-018.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -41,7 +29,7 @@ pub const UPDATE_EMAIL_BOUNCED: &str = "update_email_bounced";
 /// The audit subject kind of an update address row.
 const SUBJECT: &str = "privacy.update_email";
 
-/// A well-formed update address, checked once at the edge (rust-production R1, R2). No `Debug`
+/// A well-formed update address, checked once, when it comes in. No `Debug`
 /// or `Display`: it is a contact value (PRIV-016).
 pub struct UpdateAddress(SecretString);
 

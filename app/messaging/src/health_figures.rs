@@ -1,24 +1,15 @@
-//! The messaging figures of the owner health page (OPS-008, OPS-004, OPS-037).
+//! Reads the texting and email figures for the owner's health page.
 //!
-//! Each reader takes a window `[from, to)` and runs one query; shares are per thousand, rounded
-//! down, and medians are whole seconds, all computed in SQL; an empty window gives `None`, never a
-//! division by zero. Counts and durations only, never a phone, an address, a name or a body
-//! (PRIV-005).
+//! Each reader takes a window and runs one query. [`text_figures`] and
+//! [`email_figures`] give the sent, delivered and failed counts per audience,
+//! [`emails_sent`] counts sends against the provider's limit, and
+//! [`notice_timing`] gives the median time for a business to open, quote and
+//! confirm.
 //!
-//! - [`text_figures`]: per audience, texts sent in the window (`messaging.outbox` `sent`, by
-//!   `sent_at`), those Twilio reported `delivered` (`messaging.delivery_event`) and its rate, and
-//!   failed texts: a sent text reported `undelivered` or `failed`, or a row whose retries ran out
-//!   (`failed`, by `created_at`).
-//! - [`email_figures`]: per audience, emails sent in the window (`messaging.email_outbox` `sent`)
-//!   and how many drew an `email.delivered`, `email.bounced` or `email.complained` event
-//!   (`messaging.email_event`), each with its rate.
-//! - [`emails_sent`]: emails sent in the window, for the OPS-004 sending-limit use; the page calls
-//!   it with today's and this month's windows and takes the limits from settings. Only `sent`
-//!   counts; any other status, a later one too, counts as not sent.
-//! - [`notice_timing`]: OPS-037's medians from `messaging.notice_log` (`email_timing`): from
-//!   send to first opening (card and pick notices), to quote (cards) and to Confirm (picks), and
-//!   the share of cards quoted within a limit (a setting, 6 hours). One business's notices about
-//!   one job of one kind are one card or pick: its first send, first opening and first act.
+//! Shares are per thousand, rounded down; an empty window is `None`. Counts and
+//! times only, never a phone, address, name or body.
+//!
+//! Requirements: OPS-004, OPS-008, OPS-037, PRIV-005.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
@@ -75,6 +66,9 @@ pub struct EmailFigures {
 }
 
 /// OPS-037's weekly timing figures (OPS-008).
+///
+/// One business's notices about one job, of one kind, count as one: its first send, first opening
+/// and first answer.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct NoticeTiming {
     /// Median from send to the first opening of a card's Quote page or a pick's Confirm page.
@@ -88,6 +82,9 @@ pub struct NoticeTiming {
 }
 
 /// OPS-008: [`TextFigures`] per audience for texts of `[from, to)`.
+///
+/// A text counts as failed when Twilio reported it undelivered or failed, or when our own retries
+/// ran out. A text that was sent and has no report yet is neither.
 ///
 /// # Errors
 ///
@@ -135,6 +132,9 @@ pub async fn text_figures(
 }
 
 /// OPS-008: [`EmailFigures`] per audience for emails sent in `[from, to)`.
+///
+/// The delivered, bounced and complained counts need the provider's events, which no route receives
+/// yet (see `docs/status.md`), so they stay at zero while the sent count is real.
 ///
 /// # Errors
 ///

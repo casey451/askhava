@@ -1,8 +1,10 @@
-//! TD-OPS-04 (OPS-015, OPS-016, OPS-017): the replay against the served stand-in (texts) and a
-//! fake Stripe list (charges). A text sent before the restore whose outbox row lost its `sent`
-//! state is found in Twilio's sent log by recipient, sender, body digest and send time, never by a
-//! key, and marked sent, never resent; an ambiguous one is listed for Casey; an unreachable Stripe
-//! is waited for; unmatched and refunded charges are flagged. Fake data only.
+//! Tests the replay against the texting stand-in and a fake list of Stripe charges.
+//!
+//! A text sent before the restore is found by its contents and marked sent, never sent again. A
+//! text that fits two rows is listed for the owner. An unreachable Stripe is waited for. Fake data
+//! only.
+//! Test design: TD-OPS-04.
+//! Requirements: OPS-015, OPS-016, OPS-017.
 
 use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
@@ -261,7 +263,7 @@ async fn td_ops_04_a_text_sent_before_the_restore_is_found_and_not_resent(pool: 
     assert_eq!(log.len(), 1, "nothing was sent twice");
 }
 
-/// TD-OPS-04 (OPS-017, D-2764): one listed text that fits two outbox rows is listed for Casey
+/// TD-OPS-04 (OPS-017, D-2764): one listed text that fits two outbox rows is listed for the owner
 /// for both and resends neither.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_04_an_ambiguous_match_is_listed_for_casey_and_not_resent(pool: PgPool) {
@@ -286,7 +288,7 @@ async fn td_ops_04_an_ambiguous_match_is_listed_for_casey_and_not_resent(pool: P
 }
 
 /// TD-OPS-04 (OPS-017, L-2251): the whole account's sent log is asked for, so a text that went out
-/// from a number no longer set is listed for Casey, not left to be sent again; with no number set
+/// from a number no longer set is listed for the owner, not left to be sent again; with no number set
 /// every row is listed for him and Twilio is not asked.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_04_a_changed_or_unset_number_never_calls_a_text_unsent(pool: PgPool) {

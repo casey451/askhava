@@ -1,21 +1,21 @@
-//! A business's notice consent and the messages around it (CON-019, CON-020, BIZ-017, BIZ-032,
-//! BIZ-048).
+//! Keeps a business's consent to notices, and what follows from it.
 //!
-//! [`consent_box`] is the unticked E-SIGN box: its wording names each channel it covers and says
-//! Laftly never places recorded or automated calls; [`record_consent`] stores one row per
-//! channel with the wording version and time (a text row also names the phone), and refuses an
-//! unticked box. A phone gets texts only after a current member ticked the text box for that
-//! phone's current number ([`may_text`]; a number change raises the phone's number version, so an
-//! earlier box no longer counts and [`record_consent_for`] refuses a box shown for an earlier
-//! number); no call consent exists. On
-//! activation [`request_welcome`] queues the welcome email once (its lines end with
-//! [`welcome_card_line`], the link to the portal's contact-card download); [`welcome_sent`] marks it gone and
-//! [`may_get_cards`] stays false until then. [`phone_stopped`] handles an opt-out from a business
-//! phone: the account keeps its status and the owner is emailed [`stopped_email_line`].
-//! [`auto_reply_due`] says when a business text gets [`AUTO_REPLY_TEMPLATE`]. Recruiting is by
-//! email only: [`recruiting_email`] opens with [`advertisement_line`], and [`stop_recruiting`] is
-//! honored at once by [`may_recruit`]. No contact value is stored here, only opaque IDs and keyed
-//! digests (PRIV-001).
+//! [`consent_box`] is never ticked in advance. [`record_consent`] stores one row per channel with
+//! the wording's version. A phone may be texted only if a current member ticked the box for its
+//! present number ([`may_text`]); a new number needs a new tick. There is no consent for calls. The
+//! welcome email must go before any job card ([`may_get_cards`]). After a STOP the account stays
+//! open and the owner is emailed.
+//!
+//! Not connected yet: [`recruiting_email`], [`stop_recruiting`] and [`may_recruit`] (see
+//! `docs/status.md`). No contact value is stored here, only opaque IDs and digests.
+//!
+//! Requirements: BIZ-017, BIZ-032, BIZ-048, CON-019, CON-020, PRIV-001.
+
+// A number change raises the phone's version, so a tick made for the old number stops counting,
+// and a form that was open before the change is refused (`record_consent_for`). The box names each
+// channel it covers, and says Laftly never makes recorded or automated calls.
+//
+// `auto_reply_due` says when a business's text gets the automatic answer.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -283,8 +283,8 @@ async fn insert_consent(
     Ok(db(q.execute(tx).await)?.rows_affected())
 }
 
-/// CON-019: the current number version of `phone`, a linked phone of `business`; a page
-/// that shows the text box passes it back to [`record_consent_for`].
+/// Used only by tests. The current number version of `phone`, a linked phone of `business`; a page
+/// that shows the text box passes it back to [`record_consent_for`] (CON-019).
 ///
 /// # Errors
 /// [`ConsentError::UnknownPhone`] or `Database`.
@@ -460,10 +460,10 @@ pub fn welcome_card_line() -> String {
     )
 }
 
-/// BIZ-017: after `messaging` listed a phone of `business` that texted an opt-out
-/// (inbox row `inbox`), queues one [`PHONE_STOPPED_KIND`] email to the owner, with its audit row.
-/// The account keeps its status and stays active on email; the phone's texts stop through the
-/// suppression list alone. The channel move for a text-only business is T147's.
+/// After `messaging` listed a phone of `business` that texted an opt-out (inbox row `inbox`),
+/// queues one [`PHONE_STOPPED_KIND`] email to the owner, with its audit row. The account keeps its
+/// status and stays active on email; the phone's texts stop through the suppression list alone. A
+/// business that chose text alone gets its notices by email from then on (BIZ-017).
 ///
 /// # Errors
 /// [`ConsentError::Database`] or `Audit`.
@@ -555,9 +555,9 @@ pub struct RecruitingEmail {
     pub lines: Vec<String>,
 }
 
-/// BIZ-048: builds a recruiting email: an honest subject (not empty, not a reply,
-/// forward or job notice), the advertisement line first, the stop link and Laftly LLC's postal
-/// mailbox last.
+/// Not connected yet (see `docs/status.md`). Builds a recruiting email (BIZ-048): an honest subject
+/// (not empty, not a reply, forward or job notice), the advertisement line first, the stop link and
+/// Laftly LLC's postal mailbox last.
 ///
 /// # Errors
 /// [`ConsentError::Subject`] or [`ConsentError::Footer`].
@@ -594,7 +594,8 @@ fn check_key(key: &str) -> Result<(), ConsentError> {
     hex.then_some(()).ok_or(ConsentError::BadKey)
 }
 
-/// BIZ-048: the address with keyed digest `key` gets no further recruiting email, from `now`.
+/// Not connected yet (see `docs/status.md`). The address with keyed digest `key` gets no further
+/// recruiting email, from `now` (BIZ-048).
 ///
 /// # Errors
 /// [`ConsentError::BadKey`] or [`ConsentError::Database`].
@@ -613,7 +614,8 @@ pub async fn stop_recruiting(
     db(q.execute(conn).await).map(|_| ())
 }
 
-/// BIZ-048: whether a recruiting email may go to the address with keyed digest `key`.
+/// Not connected yet (see `docs/status.md`). Whether a recruiting email may go to the address with
+/// keyed digest `key` (BIZ-048).
 ///
 /// # Errors
 /// [`ConsentError::BadKey`] or [`ConsentError::Database`].

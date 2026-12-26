@@ -1,10 +1,9 @@
-//! The owner's authenticator (TOTP) factors: made, checked and re-sealed (SEC-005, SEC-007,
-//! PRIV-024).
+//! The owner's authenticator-app secrets: made, checked and sealed again with a new key.
 //!
-//! A secret is stored only as `privacy`'s [`Vault::seal_owner_totp`] seals it, under `VAULT_KEY`, so
-//! a copy of the database gives no codes. One that does not open counts as no factor and is logged
-//! by its row ID. The app role still cannot change a stored secret, so [`reseal_owner_totp`], the
-//! key rotation's step, runs as the migration role.
+//! A secret is stored only sealed under the vault's key, so a copy of the database gives no codes.
+//! One that does not open counts as no factor and is logged by its row ID. The app's database role
+//! can't change a stored secret, so [`reseal_owner_totp`] runs as the migration role.
+//! Requirements: SEC-005, SEC-007, PRIV-024.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

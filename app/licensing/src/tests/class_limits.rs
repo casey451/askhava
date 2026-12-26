@@ -1,5 +1,6 @@
-//! The commercial-only stop at sign-up and the R-61 and R-62 project limits (TD-LIC-20; LIC-044,
-//! LIC-045, D-392).
+//! Tests the stop on commercial-only licenses at sign-up, and the two project price limits.
+//! Test design: TD-LIC-20.
+//! Requirements: LIC-044, LIC-045.
 
 use crate::api::{ClassMap, ProjectLimitRefusal, QuotePrice, STRUCTURAL_JOB_TYPES, SignUpOutcome};
 

@@ -1,7 +1,8 @@
-//! A text's delivery status and how Twilio's status names fold into it (TXT-013, SEC-031).
+//! Defines a text's delivery statuses, and how Twilio's names map to them.
 //!
-//! Every `match` on [`DeliveryStatus`] lives here and names every variant, so a new status does
-//! not build until each place handles it (`docs/architecture.md` section 4 rule 5).
+//! Every `match` on [`DeliveryStatus`] lives here and names every variant (`docs/architecture.md`
+//! section 4), so a new status can't be missed.
+//! Requirements: SEC-031, TXT-013.
 #![deny(
     clippy::wildcard_enum_match_arm,
     clippy::match_wildcard_for_single_variants

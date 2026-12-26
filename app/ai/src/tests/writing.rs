@@ -1,11 +1,10 @@
-//! The four writing calls: instructions, the writing schemas' drift guard, the gated entry, the
-//! fallbacks, the blank rule and the budget refusals (TD-AI-29; AI-004, AI-005, AI-010, AI-019,
-//! AI-021, AI-025, AI-028, AI-029, CARD-010, D-7278, D-7287).
+//! Tests the AI writing calls: instructions, schemas, fallbacks and budget refusals.
 //!
-//! [`StandIn`] answers each request through `stand_ins/ai.py`'s `messages`, in a `python3`
-//! process, with the plant a case names, since the adapter's client cannot pick a plant header
-//! (D-810). The conversation cases are T1004's (`tests/integration/tests/ai_writing.rs`). Fake
-//! data only.
+//! [`StandIn`] answers through `stand_ins/ai.py` in a `python3` process, because the real client
+//! can't ask the stand-in for a failure. The conversation cases are in
+//! `tests/integration/tests/ai_writing.rs`. Fake data only.
+//! Test design: TD-AI-29.
+//! Requirements: AI-004, AI-005, AI-010, AI-019, AI-021, AI-025, AI-028, AI-029, CARD-010.
 
 use std::process::Command;
 use std::sync::Mutex;

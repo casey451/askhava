@@ -1,12 +1,9 @@
-//! FEE-026, FEE-028, FEE-053 (D-2303, D-2971, D-3018, D-7409): a re-read of a refund is read by
-//! its state first. On the request path a `succeeded` answer with no amount is re-read once; a
-//! re-read that names the same PaymentIntent and reports the refund `failed` or `canceled` is
-//! Stripe's present state, so the try takes the failure path (no ledger refund entry, the row
-//! `failed` or `canceled`) and is never booked as refunded. `refund_in_full` answers `true` only
-//! for a re-read that still says `succeeded`: a stored success Stripe now reports in any other
-//! state is not announced as refunded in full, whatever amount it reports.
+//! Checks that a refund is judged by its state when Stripe is asked a second time.
 //!
-//! Stripe is a scripted fake; every ID is fake.
+//! If the second answer says failed or canceled, the refund is never booked as done, whatever
+//! amount it names. `refund_in_full` is true only while Stripe still says it succeeded. Stripe is a
+//! scripted fake; every ID is fake.
+//! Requirements: FEE-026, FEE-028, FEE-053.
 
 use std::collections::VecDeque;
 use std::sync::Mutex;

@@ -1,61 +1,11 @@
-//! Business sign-in: the single-use 15-minute emailed link, the 30-day business session, the
-//! signed-in business principal every business route is scoped by, and ending a removed member's
-//! sessions (SEC-004, SEC-006, SEC-019, SEC-024, SEC-026, A11Y-030).
+//! Business sign-in by a single-use emailed link, and who the signed-in person is.
 //!
-//! `GET` [`SIGNIN_ROUTE`] asks for the sign-in email; its `POST` hands the address to the
-//! composition's [`SignInMail`], which names the team members it is on file for, and emails each
-//! a link to [`SIGNIN_LINK_ROUTE`] that works once, for [`LINK_LIFE`]. The reply is the same
-//! whether or not the address is on file, so the form tells no one who has an account; at most
-//! [`LINKS_PER_LIFE`] links go to one member in any 15 minutes. Opening the link (a `GET`) only
-//! shows a "Sign in" button (SEC-026: mail scanners open links); the button's `POST` uses the link,
-//! checks the member is still on the team and starts a [`Realm::Business`] session for
-//! [`BUSINESS_SESSION_LIFE`]. A used, expired or unknown link signs no one in and is logged as an
-//! `auth_failed` security event.
-//!
-//! The new-device code (SEC-004, TXT-038): with [`DeviceCodes`] set
-//! ([`SignIn::with_device_codes`]), the button on a browser that is not a known device of that
-//! member sends one Twilio Verify code, by text to the member's own phone that gets texts, else by
-//! email to the member's own sign-in address, never by a call, and shows the code field; only a
-//! correct code uses the link and signs in, and marks the browser a known device for
-//! [`DEVICE_LIFE`] ([`DEVICE_COOKIE`]). Twilio ignores idempotency keys, so a link's one code is
-//! reserved server-side before it goes (`portals.code_send`): pressing again,
-//! or twenty times at once, sends one; a failed send can be pressed again. A check needs that
-//! code sent, then reserves one of [`CODE_TRIES`] numbered tries (`portals.code_try`) before
-//! Verify is called; a try never finished still counts, and with none left the link is used up.
-//! Each wrong code or failed check is an `auth_failed` event naming the link,
-//! and so is the press that finds its tries used up; the log says which.
-//! No transaction or pooled connection is held across a Verify call or the link email: the link
-//! cap's count and insert commit under the member's advisory lock first
-//! (PT-04). Each person signs in as themself
-//! (BIZ-023): the link, the code and the session all name one team member. [`SignIn::into_router`]
-//! refuses state without [`DeviceCodes`]; [`SignIn::new_link_only_for_tests`] is the explicit test
-//! path for the link-only behaviour.
-//!
-//! The release notice's signed link (PICK-024, SEC-004): `GET` [`SIGNIN_ROUTE`]
-//! through [`signin_page`] with `p` (the person's mailbox ID), `j` (job number), `e` (expiry, Unix
-//! seconds) and `t`, the `messaging` sender's `core` Action token over `p` salted with `j` and `e`
-//! (8 big-endian bytes each). With [`SignIn::with_notice_links`] set, the token is recomputed and
-//! compared in constant time; a valid, unexpired link shows the "Sign in" button, whose `POST` to
-//! `/b/sign-in/`[`NOTICE_SEGMENT`] checks it again and emails that person the usual one-time link
-//! (every business the mailbox is a current member of), carrying `?job=<j>` so that, after the
-//! unchanged link and code steps, sign-in ends with a 303 to [`JOB_PAGE_PREFIX`]`<j>`. A tampered,
-//! expired or other signed-in person's link shows plain sign-in; the same person already signed in
-//! goes straight to the job page, which checks the session itself. The link alone starts no
-//! session and this file reads no job.
-//!
-//! BIZ-049: a finished sign-in's done screen keeps its words and, when the
-//! signed-in member is the owner of a business with no saved capability row
-//! (`businesses::api::capabilities`, read in the sign-in's own transaction), adds one line linking
-//! to [`CAPABILITY_ROUTE`], the sign-up's capability step; every other sign-in is unchanged.
-//!
-//! [`business_principal`] is the only way a business route learns who is signed in: a business
-//! session whose member is still a current member of its business; owner and homeowner sessions
-//! are never one, so the owner realm (its own 12-hour sign-in, SEC-005) and the homeowner
-//! realm (phone and code, SEC-008) stay separate (SEC-006). [`BusinessPrincipal::may`] scopes
-//! each route to that business and role (SEC-019). [`BusinessPrincipal::session_proof`]
-//! is the business session extractor's one use of the `privacy` session mint: it makes the
-//! [`BusinessSessionProof`] that `picks::api::released_view` takes, for a member still on the team
-//! (SEC-046); this file names no vault read.
+//! There is no password. Each person signs in as themself, so every action has a name on it.
+//! Never break: [`business_principal`] is the only way a business route learns who is signed in,
+//! and it checks each time that the person is still on the team. Owner and homeowner sessions are
+//! never one. [`SignIn::into_router`] refuses to serve without new-device codes.
+//! Requirements: SEC-004, SEC-005, SEC-006, SEC-008, SEC-019, SEC-024, SEC-026, SEC-046, A11Y-030,
+//! TXT-038, BIZ-023, BIZ-049, PICK-024.
 
 use std::future::Future;
 use std::net::IpAddr;
@@ -98,6 +48,37 @@ use crate::session::{
 };
 use crate::signin_refusal::{Reason, auth_failed};
 
+// --- How a business signs in --------------------------------------------------------------------
+// 1. `GET` [`SIGNIN_ROUTE`] asks for an email address. Its `POST` answers
+// the same words, after the same time, whether or not the address is on
+// file, so the form tells no one who has an account. Each member with
+// that address is emailed a link, at most [`LINKS_PER_LIFE`] in 15
+// minutes.
+//
+// 2. Opening the link only shows a "Sign in" button, because mail
+// scanners open links. The button's `POST` checks the link and that the
+// member is still on the team.
+//
+// 3. On a browser this member has not used before, one code goes by text
+// to their own phone, or by email when no phone of theirs gets texts,
+// never by a call. Twilio ignores idempotency keys, so the one send is
+// reserved in `portals.code_send` first, and pressing twenty times sends
+// one. Each check reserves one of [`CODE_TRIES`] tries in
+// `portals.code_try` before Verify is asked. When none is left the link
+// is used up.
+//
+// 4. The link is then used and a [`Realm::Business`] session starts, for
+// [`BUSINESS_SESSION_LIFE`]. The browser is remembered for
+// [`DEVICE_LIFE`].
+//
+// A release notice's link ([`signin_page`]) opens the same steps for one
+// person and ends on that job's page. Its token is recomputed and
+// compared in constant time, and the link alone starts no session.
+//
+// No transaction or pooled connection is held while a code or an email is
+// sent. A refused link, a wrong code and a press with no tries left are
+// each an `auth_failed` security event.
+
 /// The sign-in form (SEC-004).
 pub const SIGNIN_ROUTE: &str = "/b/sign-in";
 /// The emailed link; the token is the one path segment (SEC-026).
@@ -127,6 +108,13 @@ pub const CODE_TRIES: i64 = 5;
 /// A code send left `pending` this long (the adapter's 15-second timeout plus a minute) was cut
 /// off by a crash, so a press may retake it.
 const SEND_STALE: SignedDuration = SignedDuration::from_secs(75);
+
+// --- Where links and codes go -------------------------------------------------------------------
+// This crate may not read an address from the vault. `server` implements
+// [`SignInMail`] and [`CodeAddress`] and hands both in. They find the
+// address, send to it and drop it, so no address is stored or logged here.
+// The link itself is a secret string: it must reach that one address and
+// nothing else.
 
 /// One team member's sign-in address on file: the business and the address's opaque mailbox ID.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -208,6 +196,11 @@ pub trait CodeAddress: Send + Sync + 'static {
     ) -> CodeFuture<'a, Result<CodeTo, PortalsError>>;
 }
 
+// --- New-device codes ---------------------------------------------------------------------------
+// [`DeviceCodes`] holds the client that sends and checks codes, the person's address and the
+// secret that makes each send's key. The private trait hides which client it is, so the handlers
+// need no type parameter for it.
+
 /// Twilio Verify behind `dyn`: send (`false` when it failed) and check (`None` when it failed).
 trait Codes: Send + Sync {
     fn send<'a>(&'a self, key: &'a IdempotencyKey, to: &'a CodeTo) -> CodeFuture<'a, bool>;
@@ -235,6 +228,13 @@ impl DeviceCodes {
         }
     }
 }
+
+// --- Who is signed in, and what they may do -----------------------------------------------------
+// A [`BusinessPrincipal`] is one person in one business. [`BusinessPrincipal::may`]
+// answers for a business and a role together, so another business's page is refused
+// the same way as a missing role. [`BusinessPrincipal::session_proof`] is what lets
+// a released homeowner's details be read: other crates ask for the proof, not for an
+// ID anyone could type.
 
 /// What a business route needs of the signed-in person (BIZ-023).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -428,8 +428,8 @@ impl<M: SignInMail> SignIn<M> {
 
     /// `routes` (the handlers below on [`SIGNIN_ROUTE`] and [`SIGNIN_LINK_ROUTE`]) with this state,
     /// `no-store` (a link page holds its token) and the cross-site refusal (SEC-004, SEC-042). The
-    /// composition writes the two `.route` lines and calls this once its [`SignInMail`] exists;
-    /// until then no page is served, so the Ally route table lists none.
+    /// two route lines stay in `server`, so that the security tests, which read its route calls, see
+    /// them as pages to check.
     pub fn into_router(self, routes: Router<Self>) -> Router {
         let security = self.security.clone();
         routes
@@ -1268,12 +1268,10 @@ async fn admit_staying(
     Ok(true)
 }
 
-/// SEC-004, SEC-025, SEC-026, BIZ-040: stores and emails `to`'s normal sign-in
-/// link on a caller-owned connection. Routes use [`send_sign_in_link_pooled`] to release the
-/// checkout during delivery. As for [`SIGNIN_ROUTE`], nothing is sent when `to.mailbox` is
-/// not a current member of `to.business`, and nothing past [`LINKS_PER_LIFE`] links in
-/// [`LINK_LIFE`], counted under the member's lock. `M` must deliver the link
-/// only to `to.mailbox`'s own address, never to another (SEC-004).
+/// Stores and emails `to`'s sign-in link on the caller's connection. Only tests call this; routes
+/// use [`send_sign_in_link_pooled`], which gives the connection back during delivery. Nothing is
+/// sent when the mailbox is not a current member's, or past [`LINKS_PER_LIFE`] links. `M` must
+/// deliver only to that mailbox's own address (SEC-004, SEC-025, SEC-026, BIZ-040).
 ///
 /// # Errors
 ///

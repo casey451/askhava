@@ -1,14 +1,10 @@
-//! The answer for a path no route serves (WEB-027, WEB-007, A11Y-003).
+//! The page for an address that doesn't exist.
 //!
-//! [`not_found`] is the app router's one fallback (`server::build_router`): a `GET` or `HEAD` on an
-//! unknown path answers 404 with `templates/not_found.html`, a site page in the site layout (the
-//! header links home and to Help, the footer follows), with `Cache-Control: no-store`; any other
-//! method gets a bare 404 that reads nothing. The server's layers wrap the fallback, so the 404
-//! carries every security header the other pages carry (SEC-012). A scanner's thousand paths must
-//! not cost a thousand database reads, so the WEB-007 banner is read through a [`BannerCache`] of
-//! its own, kept [`BANNER_WINDOW`]: at most one read a minute, and while that read is in flight the
-//! other requests use the last answer (hidden before the first). A route another crate serves,
-//! and the `/static/site/` mount's own empty 404, are never reached by the fallback.
+//! It is the app's one fallback, so it never covers a real route. A browser gets a styled 404; any
+//! other method gets a bare one.
+//! Never break: a scanner trying a thousand addresses must not cost a thousand database reads, so
+//! the banner is kept and read at most once a minute ([`BANNER_WINDOW`]).
+//! Requirements: WEB-007, WEB-027, A11Y-003, SEC-012.
 
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};

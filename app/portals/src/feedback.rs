@@ -1,25 +1,11 @@
-//! The homeowner's private feedback page at `/f/{token}` (JOB-017).
+//! The homeowner's private feedback page, opened from the text sent when a job is done.
 //!
-//! The feedback request texted with the move to Done (`jobs::api::FEEDBACK_REQUEST`) links
-//! here with the job's quote-page link token (`jobs::api::quote_token::resolve`): the page opens
-//! only while the job is Done (`JobStatus::takes_feedback`) and the token is live and not 30 days
-//! past the close (PICK-011's rule); anything else is a bare 404 (SEC-037). The homeowner writes to
-//! Laftly in one box and sees one share box, "Laftly may show what I wrote on laftly.com with
-//! my first name and town", unticked, asked of everyone, with no reward offered. `POST` stores the
-//! words and the tick exactly as sent through `jobs::api::feedback::store` (one per job; a second
-//! send shows the thanks and stores nothing; a job that left Done after the page opened is a 404
-//! and stores nothing). What may appear on laftly.com is
-//! `jobs::api::feedback::shown`: ticked, not removed for one of the four JOB-017 reasons, not from
-//! the owner, a relative of the owner or a business. This page never shows other feedback and no
-//! page says shown feedback is all the feedback received. No name, phone or address is read. The
-//! page is `noindex`, `no-store`, behind the cross-site refusal, and its form carries the
-//! pre-session CSRF token (SEC-042).
-//!
-//! Her words are checked as typed (empty, too long), then run through `privacy::api::scrub`
-//! (default common words, no vault name, a fresh name memory, as `help::scrubbed` does) and
-//! checked again for length on the scrubbed text, so `jobs.feedback.body` never keeps a phone
-//! number, email or street address she typed (PRIV-008, PRIV-001). The words go to
-//! `store` trimmed and scrubbed; a text that scrubs to only `[removed]` is stored as scrubbed.
+//! One box for the words and one box, unticked, that lets Laftly show them on its site with a first
+//! name and town. Everyone is asked and nothing is offered for it.
+//! Never break: the words are scrubbed before they are stored, so no phone number, email or street
+//! address is kept; one answer per job; and the page never shows anyone else's. A wrong, replaced
+//! or old link is a bare 404.
+//! Requirements: JOB-017, PICK-011, SEC-037, SEC-042, PRIV-001, PRIV-008.
 
 use std::sync::Arc;
 

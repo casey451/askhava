@@ -1,7 +1,9 @@
-//! The connection rules case by case (TD-CALL-04: CALL-007, CALL-008; the CALL-007 cases of
-//! TD-FEE-13; D-141, D-1690): a person answering is talking whatever the length, a machine never
-//! is, the homeowner's calls are not business attempts, and the 45-second mark is for reports.
-//! Fake call SIDs and line IDs only.
+//! Tests what a logged call means: who talked, and what counts as a business call attempt.
+//!
+//! A person answering is talking whatever the length, a machine never is, and the 45-second mark is
+//! for reports. Fake IDs only.
+//! Test design: TD-CALL-04, TD-FEE-13.
+//! Requirements: CALL-007, CALL-008.
 
 use jiff::{SignedDuration, Timestamp};
 use proptest::prelude::*;

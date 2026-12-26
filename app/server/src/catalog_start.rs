@@ -1,13 +1,9 @@
-//! The catalog file stored at start-up (LIC-001, LIC-002, LIC-003; IC-96).
+//! Stores the built-in trade catalog in the database when the web process starts.
 //!
-//! `catalog::api::load_embedded` parses the catalog file compiled into the build and stores it,
-//! but nothing ran it, so on a fresh deployment `catalog.category` was empty and every reader
-//! (intake's `is_enabled`, `ai`'s `enabled_categories`, the sign-up checklist) saw every category
-//! as off. The `web` process calls [`store_catalog`] once after the app pool is built and before
-//! it accepts a request; the `migrate` and `bootstrap-owner` commands never do. Loading is safe to
-//! repeat and never switches an existing category on, so a restart keeps every switch the owner
-//! set (LIC-002), and two web processes starting at once both succeed (each category is an
-//! upsert). A failure stops the process, as bad settings do (SEC-002).
+//! Every reader of a trade's on/off switch reads the database, so an empty table would turn every
+//! trade off. Loading is safe to repeat, also when two processes start at once. It never switches a
+//! trade on that the owner switched off. A failure stops the start, as a bad setting does.
+//! Requirements: LIC-001, LIC-002, LIC-003, SEC-002.
 
 use std::io;
 

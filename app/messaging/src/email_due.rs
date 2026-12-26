@@ -1,29 +1,14 @@
-//! The queued-email drain: the `messaging.email_due` worker task that sends every queued email no
-//! handler sends itself (SEC-025, OPS-038,
-//! SEC-018, PRIV-016, BIZ-019, BIZ-051, SEC-024).
+//! Sends every queued email that no other handler sends itself, once a minute.
 //!
-//! At startup and once a minute, configured workers call [`ensure_email_due`]
-//! independently of the task chain, so a final failed schedule can recover.
-//! Each run, at the worker clock's now, queues its next run, raises the alert of any refused row
-//! whose alert was lost (`email::refusals`), then leases at most [`BATCH`] due
-//! rows, oldest first, in one committed statement (`models::lease_emails`, `FOR UPDATE SKIP
-//! LOCKED`, queued with `claimed_at` until provider admission): `queued` rows past `not_before`
-//! and `sending` rows whose lease is older than [`STALE_AFTER`], never a template of
-//! [`OWN_RETRY`], and one of [`SELF_SENDING`] only once `send_email` held it (`waiting_for` set).
-//! A fresh lease is never taken again, so each row gets one provider call per lease, under its
-//! stored key (SEC-018). Each leased row, at the clock's now, in order: a row whose first unsure
-//! call began [`GIVE_UP_AFTER`] ago is `dropped` with one [`GIVEN_UP_ALERT`]; a row with no unsure
-//! call queued [`EXPIRE_AFTER`] ago is `dropped` with [`EXPIRED_ALERT`] (one while open); a row
-//! whose subject or body holds `LINK_MARK` or `CODE_MARK` is `dropped`, with one
-//! [`MARKED_ALERT`] unless it is a held sign-in link or email code (expired by now); a business
-//! row's address comes from the composition's [`BusinessAddresses`] (`Gone`: `dropped`, it holds
-//! that person's sign-in link), a homeowner's from the vault; then delivery via the shared
-//! provider, key and `DailyLimit` (OPS-038's bulk hold and the quota). A missing homeowner
-//! address is `dropped`; a 400 or 422 is dropped on completion; any other failure puts
-//! the row back with a doubling back-off (`models::back_off_email`). A run stops leasing work after
-//! [`RUN_BUDGET`] or at UTC midnight and gives back the leases it did not reach.
-//! With no drain handed in, a run does nothing and queues no next run. No checkout is held
-//! during the provider call, and no address, body or key is logged (PRIV-016).
+//! Each run queues the next one, leases up to [`BATCH`] due rows and sends them. A row whose lease
+//! is older than [`STALE_AFTER`] may be taken again, under the same key, so the provider sends it
+//! once. [`ensure_email_due`] restarts the chain if its last run failed for good.
+//! A row is dropped, with an alert, when it has waited too long ([`EXPIRE_AFTER`]) or its outcome
+//! stayed unknown ([`GIVE_UP_AFTER`]). A row that still holds a link or code mark is dropped too:
+//! the real link was never put in. Other failures wait longer each time.
+//! Never hold a database connection during the provider call, and never log an address, a body or a
+//! key.
+//! Requirements: BIZ-019, BIZ-051, OPS-038, PRIV-016, SEC-018, SEC-024, SEC-025.
 
 use std::future::Future;
 use std::sync::Arc;

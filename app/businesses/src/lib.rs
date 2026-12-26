@@ -1,37 +1,15 @@
-//! Businesses (`laftly-businesses`, layer 4): each business account and the records matching
-//! reads.
-//!
-//! T041 added the account status (BIZ-009) with its moves in `status`, the towns, the job-type
-//! checklist within the license (BIZ-004), the overflow switch (BIZ-005), the Spanish tick
-//! (BIZ-006), the business-reported insurance answer (BIZ-008) and the after-hours tick with
-//! `night_count` (BIZ-007) in `models`, `rules` and `service`.
-//!
-//! T220 added the team members with their roles, the staff phones they link and the notice-address
-//! lookup in `team` (BIZ-023, CALL-012).
-//!
-//! T081 added sign-up in `signup` (BIZ-001, BIZ-019 to BIZ-021, BIZ-053, FEE-011, TERMS-033), the
-//! identity chain and activation in `identity` (BIZ-002, BIZ-003, BIZ-016) and the About us screen
-//! in `about_us` (BIZ-022).
-//!
-//! T082 added the E-SIGN consent records, the welcome request, the business STOP email request,
-//! the auto-reply rule and the recruiting-email rules in `consent` (CON-019, CON-020, BIZ-017,
-//! BIZ-032, BIZ-048).
-//!
-//! T083 added the complaints (the BIZ-011 reply, the BIZ-029 reply box, the BIZ-012 pause and
-//! the digest listing) and the owner's phone-link email request in `complaints` (BIZ-033).
-//!
-//! T149 added the sign-up inbox check with its sample card and the sample pick step in
-//! `deliverability_check` (BIZ-042) and each person's backup notice address, which
-//! `notice_addresses` now adds, in `backup_address` (BIZ-043).
-//!
-//! T374 added the licensing holder read in `holding` (LIC-019, BIZ-049, CARD-001).
-//!
-//! T316 added the public business name read in `public_name` (PICK-041, BIZ-022).
-//!
-//! T372 added the daily license-map re-apply over the recorded ROC lists and the way back from
-//! a `no_covered_job_type` pause in `license_reapply` (BIZ-050, LIC-043).
-//!
-//! Other crates reach it only through [`api`].
+//! Holds each business's account: sign-up, license standing, team, settings and complaints.
+//! A business signs up (`signup`), proves who it is with a code sent to a public record
+//! (`identity`), and ticks the work it does (`capability`). Its `status` then decides whether it
+//! gets job cards. `license_standing` and `complaints` can pause it.
+//! This crate stores IDs, codes, times and the business's own public name. It never stores a
+//! homeowner's details, or a member's address or phone: those are in `privacy`.
+//! Other crates call [`api`] only. `MAP.md` says what each file holds, and `docs/architecture.md`
+//! section 3 which layer this is.
+//! Requirements: BIZ-001, BIZ-002, BIZ-003, BIZ-004, BIZ-005, BIZ-006, BIZ-007, BIZ-008, BIZ-009,
+//! BIZ-011, BIZ-012, BIZ-016, BIZ-017, BIZ-019 to BIZ-021, BIZ-022, BIZ-023, BIZ-029, BIZ-032,
+//! BIZ-033, BIZ-042, BIZ-043, BIZ-048, BIZ-049, BIZ-050, BIZ-053, CALL-012, CARD-001, CON-019,
+//! CON-020, FEE-011, LIC-019, LIC-043, PICK-041, TERMS-033.
 
 mod about_us;
 mod account_emails;

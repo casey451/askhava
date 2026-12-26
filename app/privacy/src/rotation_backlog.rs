@@ -1,12 +1,9 @@
-//! How many rows each key rotation batch still has to move (PRIV-024).
+//! Counts the rows that each step of a key change still has to move.
 //!
-//! `server rotate-keys` caps each batch loop at its starting backlog divided by the batch size plus
-//! 2 passes, refuses to drop a `VAULT_KEY` version while a photo it cannot move is under
-//! it, and reports what a loop left behind. The counts use exactly the predicates the batches
-//! select with: [`crate::api::rotate_batch`] (contacts, then stated names, then the conversation
-//! and update addresses),
-//! [`crate::api::rotate_business_batch`] (staff phones, then mailboxes) and
-//! [`crate::api::rotate_photos`]. Only counts are read: no value, digest or ID leaves here.
+//! `server rotate-keys` uses the counts to stop a loop that makes no progress, and refuses to drop
+//! a key while a photo still needs it. The counts must use the same conditions as the steps
+//! themselves. It returns counts only.
+//! Requirements: PRIV-024.
 
 use sqlx::PgConnection;
 

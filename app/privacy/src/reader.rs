@@ -1,14 +1,12 @@
-//! The inbound reader: the only code that sees raw homeowner text (AI-004, INT-012, PRIV-026).
+//! The only code that sees a homeowner's raw words.
 //!
-//! `messaging` hands each deduplicated inbound text, with the keyword lists it reads from
-//! `catalog`, to [`read_inbound`]: it matches the emergency stems and the sole-word opt-out, HELP
-//! and START words on the raw text, remembers any name the person states (INT-012, AI-020), and
-//! returns the flags plus [`ScrubbedText`]; the raw text itself never leaves. Inbound email arrives
-//! only through the email provider's Svix-signed webhook into [`read_inbound_email`], which checks
-//! the signature and its age, reads SPF, DKIM and DMARC, limits a sender failing any of them to an
-//! opt-out (a missing auth block counts as failing), and gives the sender's per-purpose
-//! email blind index (PRIV-026). Storing the raw body
-//! in `privacy.message_body` waits for that table's migration, which no task owns yet.
+//! [`read_inbound`] looks for emergency words and for STOP, HELP and START in a text as it was
+//! typed, remembers a name the person gave, and hands on only the scrubbed text and those findings.
+//! Not connected yet: [`read_inbound_email`], which does the same for an email, because nothing
+//! receives email (see `docs/status.md`). It checks the signature and lets a sender that fails the
+//! usual email checks do nothing but opt out.
+//!
+//! Requirements: AI-004, AI-020, INT-012, PRIV-026.
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -138,7 +136,9 @@ pub enum InboundError {
     Payload,
 }
 
-/// What the sender may do, from SPF, DKIM and DMARC (PRIV-026).
+/// What the sender of an email may do, from SPF, DKIM and DMARC (PRIV-026).
+///
+/// Anyone can write any address into an email's From line; these three show whether it is real.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Standing {
     /// All three passed: the message may act on a job or change data.
@@ -207,8 +207,9 @@ struct Results {
     dmarc: String,
 }
 
-/// Reads one inbound email from the signed webhook (PRIV-026): refuses a bad or
-/// stale signature, then returns flags, scrubbed body, SPF/DKIM/DMARC, standing and sender index.
+/// Not connected yet: no route receives email (see `docs/status.md`). Reads one inbound email from
+/// the signed webhook: refuses a bad or stale signature, then returns the flags, the scrubbed body,
+/// the SPF, DKIM and DMARC results, what the sender may do and the sender's index (PRIV-026).
 /// It does not deduplicate: the caller drops a repeated `svix-id` before calling.
 ///
 /// # Errors

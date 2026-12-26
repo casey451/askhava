@@ -1,8 +1,8 @@
-//! Ops (`laftly-ops`, layer 1): the audit log, alerts and pause switches (JOB-005, OPS-003, OPS-010, OPS-011, PRIV-028).
+//! The audit log, the owner's alerts and the pause switches (`laftly-ops`, layer 1).
 //!
-//! `ops` records decisions and records only: it writes rows that hold IDs and code names, never a
-//! contact value, and never sends or reads anything outside its own `ops` schema
-//! (`docs/architecture.md` section 3). Other crates reach it only through [`api`].
+//! It only records: its rows hold IDs and code names, never a contact detail, and it never sends
+//! anything or reads outside its own tables. Other crates use only [`api`].
+//! Requirements: JOB-005, OPS-003, OPS-010, OPS-011, PRIV-028.
 
 mod alerts;
 pub mod api;

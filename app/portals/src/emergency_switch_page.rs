@@ -1,19 +1,12 @@
-//! The "Emergency emails at any hour" switch page with its test emergency email (BIZ-007,
-//! BIZ-037, BIZ-042).
+//! The "Emergency emails at any hour" switch and its test email.
 //!
-//! [`emergency_switch_page`] renders `templates/emergency_test_email.html` for one signed-in
-//! person: the switch, and once it is on [`DND_LINE`], the "Send a test emergency email" button and,
-//! after the test, [`ALERT_QUESTION`] with Yes and No; a No shows the iPhone (Settings, Focus) and
-//! Android (Do Not Disturb exceptions) steps from `docs/copy/mail-app-steps.md` with their help
-//! pages. Turning off the last switch that keeps the after-hours tick shows [`OFF_WARNING`] first.
-//! [`post_step`] is the page's POST (switch on or off, send the test, the Yes/No answer), for the
-//! caller's own person only. The route [`EMERGENCY_SWITCH_ROUTE`] is not served yet.
-//!
-//! BIZ-007: for the owner or a "Confirm and billing" member the page
-//! also shows the after-hours box ([`AfterHoursBox`]) with [`AFTER_HOURS_LINE`];
-//! [`SwitchStep::AfterHours`] calls `set_after_hours`, and a `NoCover` refusal shows the person's
-//! own steps still missing; a suspended business sees [`SUSPENDED_LINE`] instead of the "taking"
-//! line. [`held_back_link`] is the link a held-back sign-up answer shows.
+//! One person's own switch. Once it is on, a test email asks "did your phone alert you?" and a No
+//! shows how to let it through on iPhone and Android. The owner also sees the after-hours box,
+//! which can be ticked only once someone has the switch on and has passed the test.
+//! Never break: turning off the last switch that keeps after-hours on shows a warning first, and a
+//! suspended business is never told that it is taking night jobs. `server::business_portal` serves
+//! it.
+//! Requirements: BIZ-007, BIZ-037, BIZ-042.
 
 use askama::Template;
 use jiff::Timestamp;
@@ -26,7 +19,7 @@ use sqlx::PgConnection;
 
 use crate::email_check::{MailApp, Step, StepList, steps};
 
-/// The page's route (not served yet).
+/// The page's route.
 pub const EMERGENCY_SWITCH_ROUTE: &str = "/b/emergency-emails";
 /// BIZ-037: the switch's name.
 pub const SWITCH_LABEL: &str = "Emergency emails at any hour";
@@ -51,7 +44,8 @@ pub fn after_hours_line() -> String {
     )
 }
 
-/// BIZ-007: where a held-back sign-up after-hours answer links, with its link words.
+/// Where the sign-up sends a business whose after-hours answer was held back, with the link's
+/// words. Only tests call this: no screen shows the link (BIZ-007).
 #[must_use]
 pub fn held_back_link(after_hours_held: bool) -> Option<(&'static str, &'static str)> {
     after_hours_held.then_some((EMERGENCY_SWITCH_ROUTE, SWITCH_LABEL))

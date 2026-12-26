@@ -1,9 +1,9 @@
-//! The AI adapter: the Claude Messages API shape behind one trait, reachable
-//! during the build only at the deterministic stand-in (AI-009, SEC-018).
+//! The AI adapter: sends one request to the Claude Messages API behind a single trait.
 //!
-//! Stand-in and real clients share the Messages API shape; endpoint settings fence the host,
-//! environment and credential (AI-001, AI-009, SEC-001, SEC-002, SEC-032). The request body
-//! is built by `ai` from `ScrubbedText` (AI-004) and passed through unchanged.
+//! The build only ever reaches the stand-in. The stand-in and the real service share one API shape,
+//! and the endpoint settings limit which host, environment and credential may be used. The `ai`
+//! crate builds the body from scrubbed text only; this file passes it through unchanged.
+//! Requirements: AI-001, AI-004, AI-009, SEC-001, SEC-002, SEC-018, SEC-032.
 
 use std::future::Future;
 use std::net::{IpAddr, SocketAddr};

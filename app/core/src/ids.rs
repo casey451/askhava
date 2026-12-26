@@ -1,11 +1,11 @@
-//! Derived IDs and link tokens (CARD-017, PICK-028, SEC-037; `docs/architecture.md` section 5).
+//! Makes IDs and link tokens that can't be guessed but can be made again.
 //!
-//! A card, quote or pick ID is HMAC-SHA256 under the versioned `ID_SECRET` over a kind label and
-//! the record IDs it identifies, cut to 128 bits: it cannot be guessed without the secret, and a
-//! replay recreates it exactly. A link token that reaches a person (quote page, action and photo
-//! links) adds a per-record 128-bit random salt stored with the record, so one link can be
-//! re-issued (new salt) or revoked (row state), and the secret plus the record ID alone never
-//! reproduce it. Only a token's SHA256 hash is stored; the token itself is never logged.
+//! A card, quote or pick ID is a keyed hash of the records it belongs to, so a repeat gives the
+//! same ID and nobody without the secret can work it out. A token in a link also mixes in a random
+//! salt stored with the record, so one link can be replaced or shut off. Only a token's hash is
+//! stored; the token itself is never logged.
+//!
+//! Requirements: CARD-017, PICK-028, SEC-037.
 
 use std::fmt;
 

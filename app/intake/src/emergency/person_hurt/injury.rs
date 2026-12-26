@@ -1,9 +1,9 @@
 //! Falls and injuries that people also give as the reason for a job, and harm told by what did it.
-//! Requirements: INT-002.
 //!
-//! "My mom fell in the shower" is a person hurt now; "my mom fell in the shower and we need grab bars"
-//! is a job. So a fall, a burn or a broken bone with nothing worse beside it counts only when the
-//! message asks for no work ([`asks_work`]).
+//! "My mom fell in the shower" is a person hurt now; "my mom fell in the shower and we need grab
+//! bars" is a job. So a fall, a burn or a broken bone with nothing worse beside it counts only when
+//! the message asks for no work ([`asks_work`]).
+//! Requirements: INT-002.
 
 use super::now;
 use super::reader::{Said, Subject, Victim, Who};

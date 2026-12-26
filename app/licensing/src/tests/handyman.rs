@@ -1,7 +1,9 @@
-//! The handyman limits (TD-LIC-08, TD-LIC-09, TD-LIC-10; AI-012, LIC-019 to LIC-025, LIC-036):
-//! every worked example in `docs/catalog/worked_examples.yaml` through `check_quote`, the
-//! certification box, the card line, the gas list against the catalog file, the request-text
-//! blocks and the two-jobs case that shows no split-job check exists (LIC-023, D-2407). Every business, address and price is fake.
+//! Tests the limits on handymen, with every worked example in `docs/catalog/worked_examples.yaml`.
+//!
+//! One case shows that two jobs are never added together. Every business, address and price is
+//! fake.
+//! Test design: TD-LIC-08, TD-LIC-09, TD-LIC-10.
+//! Requirements: AI-012, LIC-019, LIC-020, LIC-021, LIC-022, LIC-023, LIC-024, LIC-025, LIC-036.
 
 use std::collections::BTreeMap;
 

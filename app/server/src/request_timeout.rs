@@ -1,13 +1,10 @@
-//! The web process's whole-request time limit and panic answer (SEC-012).
+//! Ends a request that takes too long, and hides the message of one that panics.
 //!
-//! `build_router` puts both inside the security-headers and request-ID layers, so every answer
-//! here still carries the SEC-012 headers and the `x-request-id`. A request whose handler or body
-//! stalls past [`RequestTimeout`] is answered `503 Service Unavailable` with `Retry-After: 5` and
-//! `Cache-Control: no-store`, and its handler future is dropped: every write a handler makes is
-//! in a transaction or keyed, so nothing half-done commits, and a Confirm press cut during its
-//! Stripe call leaves its attempt `sent`, never retried until Stripe says it failed (FEE-037). A
-//! handler that panics is answered 500 with `no-store` and an empty body, so no panic message
-//! reaches the client.
+//! A stalled request gets a 503 with `Retry-After` and its work is dropped. That is safe because
+//! every write is in a transaction or has a repeat-safe key; a payment cut off mid-call stays
+//! `sent` until Stripe says what happened. A panic is a bare 500, so no message reaches the
+//! visitor. Both sit inside the security-headers layer, so these answers carry the headers too.
+//! Requirements: FEE-037, SEC-012.
 
 use std::any::Any;
 use std::time::Duration;

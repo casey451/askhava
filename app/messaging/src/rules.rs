@@ -1,14 +1,14 @@
-//! Quiet hours (QH-001 to QH-009, TXT-025): when a text or a business email may go; and the
-//! opt-out rules (CON-008 to CON-011, CON-013, CON-030): the word and phrase lists, the detector
-//! and which texts may still go to a number on the suppression list.
+//! Decides when a text or email may go, and which words mean "stop".
 //!
-//! Pure decision logic, no I/O and no clock of its own: the caller passes the instant. A non-urgent
-//! message goes only when it is 8:00 a.m. to before 8:00 p.m. in Arizona time (`America/Phoenix`, no
-//! daylight saving) and in the zone of the recipient's area code (`area_codes.json`). A number whose
-//! area code is not in the table, or that is not +1, is refused and never texted.
-//! A held message goes at the start of the next instant both zones are inside the window. Held
-//! updates for one job and recipient merge, and a held message is dropped when its job closed unless
-//! it announces the close. The one table is parsed once by [`AreaCodes::embedded`].
+//! Pure logic: the caller passes the time. A text that isn't urgent goes from 8 a.m. to 8 p.m., in
+//! both Arizona and the zone of the phone's area code (`area_codes.json`, [`AreaCodes::embedded`]).
+//! An area code not in the table is never texted. A held text goes at the next moment both zones
+//! allow; held updates about one job are merged.
+//!
+//! The opt-out words and phrases, in English and Spanish, are here too. Never loosen them: a missed
+//! STOP is worse than a false one.
+//!
+//! Requirements: CON-008 to CON-011, CON-013, CON-030, QH-001 to QH-009, TXT-025.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -339,9 +339,9 @@ pub enum Release {
 /// announces the close (QH-007); the rest of the held updates for one job and recipient merge
 /// into one text (TXT-025). Order follows each group's first message.
 ///
-/// It has no production caller by design: the sender merges TXT-025's updates by
-/// re-reading the count at send time; only `tests::quiet_hours` (TD-QH-02) calls it, and deleting
-/// it needs the decision D-4052 asks for.
+/// Used only by tests: the sender merges updates by reading the count again when it sends.
+/// It stays as the written form of TXT-025's rule, which `tests::quiet_hours` checks
+/// (TD-QH-02).
 pub fn plan_release(held: &[Held], job_closed: impl Fn(u64) -> bool) -> Vec<Release> {
     let mut out: Vec<Slot> = Vec::new();
     let mut groups: HashMap<(u64, u64), usize> = HashMap::new();
@@ -435,7 +435,7 @@ pub const CONFIRM_WITHIN: SignedDuration = SignedDuration::from_mins(5);
 /// (CON-030): the provider has already blocked or unblocked the number and sent its own reply.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProviderKeyword {
-    /// No keyword matched (no `OptOutType`, or `HELP`, which is T030's).
+    /// No keyword matched (no `OptOutType`, or `HELP`, which `keywords` answers).
     None,
     /// `OptOutType=STOP`: the provider sent the CON-009 reply.
     OptOut,
@@ -552,11 +552,11 @@ fn some_reading_contains(text: &[char], wanted: &[char]) -> bool {
     false
 }
 
-/// Classifies an inbound text from what the provider matched and the app's own detector (CON-008,
-/// CON-010, CON-015, CON-030): only the provider's `OptOutType=START` re-subscribes, so the app
-/// lifts a listing exactly when the provider lifted its block. A text the provider did not match
-/// ("Start.", or START with no `OptOutType`) leaves the number listed, as the provider's block
-/// stays.
+/// Used only by tests: production uses [`detect_opt_out`]. Classifies an inbound text from what the
+/// provider matched and the app's own detector (CON-008, CON-010, CON-015, CON-030): only the
+/// provider's `OptOutType=START` re-subscribes, so the app lifts a listing exactly when the
+/// provider lifted its block. A text the provider did not match ("Start.", or START with no
+/// `OptOutType`) leaves the number listed, as the provider's block stays.
 #[must_use]
 pub fn classify(text: &str, provider: ProviderKeyword) -> Classified {
     classify_detected(detect_opt_out(text), provider)

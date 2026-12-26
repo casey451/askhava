@@ -1,11 +1,9 @@
-//! The owner flags' pick inputs (OPS-027, OPS-034, PICK-019),
-//! read-only, from `picks.pick` only.
+//! Reads the pick counts behind the owner's flags.
 //!
-//! Every window is half-open on the pick's `picked_at` (`from` counted, `to` not), as BIZ-025's
-//! lapsed-pick count. [`lapsed_businesses`] lists the businesses with `min` or more lapsed
-//! (`expired`) picks; [`wins`] counts the paid or free picks on given jobs, for the quotes per
-//! win; [`picked_jobs`] says which given jobs have any pick row at all, for `intake`'s repeat
-//! requests. Business and job IDs and counts only; no contact field (PRIV-028).
+//! [`lapsed_businesses`] lists businesses that let picks run out, [`wins`] counts paid or free
+//! picks on given jobs, and [`picked_jobs`] says which jobs have any pick. Windows are half-open on
+//! `picked_at`. Read-only, from `picks.pick` alone: IDs and counts, never a contact field.
+//! Requirements: BIZ-025, OPS-027, OPS-034, PICK-019, PRIV-028.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

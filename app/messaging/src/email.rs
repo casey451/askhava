@@ -1,21 +1,14 @@
-//! The email pipeline every sender uses (SEC-028, OPS-038, A11Y-034, SEC-018, SEC-037).
+//! Stores and sends every email the product sends, once each.
 //!
-//! [`queue_email`] renders one email inside `templates/email_layout.html` (the SEC-028 footer: the
-//! why-line for its audience, "Manage email notices" and the LLC postal address; `lang` on the
-//! root) and stores it once in `messaging.email_outbox` under a key derived from its template,
-//! recipient and subject IDs. [`send_email`] sends a due row once: it holds a `Bulk` email (open
-//! cards, missed cards, the weekly digest) while more than the limit's share of today's emails
-//! went or are reserved (OPS-038), claims the row, reads a homeowner's address from the vault (a business's comes
-//! from the caller), calls the provider outside any transaction and marks it sent with no body
-//! left. A provider refusal for a sending limit (HTTP 429) is never dropped: the row waits for the
-//! reset and the notice log shows it (`email_log`, BIZ-045). A module beside or below `messaging`
-//! never calls the provider itself: it asks `messaging` through a `core.task` event.
-//! Verified email-provider webhooks are stored once in event-time order, a complaint raises an
-//! alert, and 24 hours of sends with no webhook raises another (SEC-050, SEC-051). The
-//! homeowner's update channel (TXT-018) is read and written here too; an update email
-//! (`Notice::Update`, `update_emails`) goes to her quote-page update address, and its hard
-//! bounce sets the channel back to text. PRIV-031's data-request link
-//! (`Notice::DataRequestLink`) goes only to that address while it is confirmed.
+//! [`queue_email`] renders an email in the one layout and stores it under a key made from its
+//! template, recipient and subject, so a repeat stores nothing. [`send_email`] claims the row,
+//! reads the address, and calls the provider outside any transaction. Bulk email waits while the
+//! day's limit is mostly used, and an email refused for that limit waits for the reset: it is never
+//! dropped.
+//! No other crate may call the email provider. Homeowner update emails go to the address on their
+//! quote page. Bounces are not received yet (see `docs/status.md`).
+//! Requirements: A11Y-034, BIZ-045, OPS-038, PRIV-031, SEC-018, SEC-028, SEC-037, SEC-050, SEC-051,
+//! TXT-018.
 
 use std::fmt;
 
@@ -367,8 +360,8 @@ fn day_start(now: Timestamp) -> Timestamp {
     Timestamp::from_second(secs).unwrap_or(now)
 }
 
-/// Email row `id`'s notice-log state: queued time, sent time, and what it waits for until when
-/// (BIZ-045, OPS-038).
+/// Used only by tests. Email row `id`'s notice-log state: queued time, sent time, and what it waits
+/// for until when (BIZ-045, OPS-038).
 ///
 /// # Errors
 ///
@@ -417,7 +410,7 @@ pub async fn update_channel(
     )
 }
 
-/// Stores homeowner `contact`'s update channel at `now` (TXT-018; the quote-page control is T095's).
+/// Stores homeowner `contact`'s update channel at `now` (TXT-018).
 ///
 /// # Errors
 ///

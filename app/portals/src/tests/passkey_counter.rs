@@ -1,5 +1,7 @@
-//! L-0405 (SEC-005, D-098): two passkey sign-ins at once never leave the lower signature counter
-//! stored. Fake key material only.
+//! Checks that two passkey sign-ins at once keep the higher signature counter.
+//!
+//! A lower stored counter would let a copied passkey pass. Fake key material only.
+//! Requirements: SEC-005.
 
 use std::time::Duration;
 

@@ -1,33 +1,10 @@
-//! The shared web security every browser-facing router uses (SEC-009, SEC-011, SEC-012, SEC-013,
-//! SEC-034, SEC-042, SEC-048).
+//! The web security shared by every page: headers, cross-site refusals and security events.
 //!
-//! [`security_headers`] sets the SEC-012 headers on every response (`server` layers it over the
-//! whole app); [`no_store`] adds `Cache-Control: no-store` on contact and photo pages (SEC-034).
-//! The CSP allows scripts, styles, images and fonts from the app's own origin only, so no
-//! third-party script or font host can load (SEC-013). [`refuse_cross_site`] turns away a
-//! state-changing request a browser marks as cross-site by `Sec-Fetch-Site` or `Origin`; it is
-//! layered on the portal and site routers, never on webhooks, whose callers send neither header.
-//! [`CsrfForm`] parses a posted form and refuses it unless its `csrf` field matches the request's
-//! own cookie. Each refusal is a 403 and a security event: one log line with kind, route template,
-//! request ID and actor reference only, and a row whose count per kind over the last hour raises
-//! one High alert at [`EVENTS_PER_HOUR_ALERT`], at most one per kind per hour (SEC-048).
-//! Autoescaping is never turned off (SEC-011): the template scan in `scripts/check_rust_rules.py`
-//! and this file's test guard it.
-//!
-//! [`admit_security_event`] caps the rows before any pool connection is taken (SEC-048):
-//! at most N rows per minute per (kind, client address as SEC-040 reads it, route), and
-//! at most N per (kind, route) across all addresses, so a forged client-address header buys no
-//! fresh cap. The rest are only counted, one log line per minute with the count and no address.
-//! N is [`configure_security_events`]'s setting, never below [`EVENTS_PER_HOUR_ALERT`], so the
-//! hourly burst alert still fires from the stored rows.
-//!
-//! The one exception to the own-origin CSP is the business Confirm page (FEE-014):
-//! its route puts [`StripeConfirmCsp`] on its response, and [`security_headers`] then
-//! sends [`CONFIRM_CONTENT_SECURITY_POLICY`], the same policy plus Stripe.js from
-//! `https://js.stripe.com` in `script-src` and `frame-src`, `https://hooks.stripe.com` (the bank
-//! approval) in `frame-src` and `https://api.stripe.com` in `connect-src`. The layer reads the marker from the response's extensions, never a header a
-//! handler wrote, and the marker never reaches the wire; every other response, error pages
-//! included, gets [`CONTENT_SECURITY_POLICY`]. Guarded by `src/tests/csp_marker.rs`.
+//! Never break: escaping in templates is never turned off (`scripts/check_rust_rules.py` scans for
+//! it); no security event holds personal details; and the event cap never drops below the hourly
+//! alert's threshold, so a burst still raises the alert.
+//! `src/tests/csp_marker.rs` guards the Confirm page's exception.
+//! Requirements: SEC-009, SEC-011, SEC-012, SEC-013, SEC-034, SEC-040, SEC-042, SEC-048, FEE-014.
 
 use std::collections::HashMap;
 use std::convert::Infallible;
@@ -56,6 +33,29 @@ use tracing::Instrument;
 use tracing::instrument::WithSubscriber;
 
 use crate::session::{PortalsError, csrf_matches, current_session};
+
+// --- What each layer does -----------------------------------------------------------------------
+// [`security_headers`] sets the headers on every response of the app.
+// Scripts, styles, images and fonts load from the app's own address only.
+//
+// The business Confirm page is the one exception: its route puts
+// [`StripeConfirmCsp`] on the response, and the layer then adds Stripe's
+// hosts. The marker is read from the response's extensions, never from a
+// header a handler wrote, and it never leaves the server.
+//
+// [`no_store`] keeps a page out of every cache. Pages with a link's token or
+// a personal detail in them have it.
+//
+// [`refuse_cross_site`] turns away a form post that came from another site.
+// It sits on the portal and site routers, never on webhooks, whose callers
+// send neither header it reads. [`CsrfForm`] then checks the form's own
+// token.
+//
+// A refusal is a security event, one log line and one row, with the kind, the
+// route, the request ID and who acted; never a phone, a name or a path. A
+// burst raises one High alert per kind and hour. [`admit_security_event`]
+// caps the rows per address and per route before any database connection is
+// taken. What is over the cap is only counted.
 
 /// The `Content-Security-Policy`: own origin only, no inline or eval script, no plugins, no
 /// framing (SEC-012, SEC-013). A page that needs an inline script adds a per-response nonce.

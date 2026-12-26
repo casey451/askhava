@@ -1,11 +1,11 @@
-//! The pick statuses, the job stage a text pick reads and the Confirm window's status checks
-//! (SEC-031, PICK-019, PICK-020, PICK-031, PICK-032, PICK-036), and `jobs`' Awaiting confirm
-//! backstop length.
+//! Defines the pick statuses, and every decision that depends on one.
 //!
 //! Every `match` on a [`PickStatus`] or on `jobs`' `JobStatus` in this crate lives here and names
-//! every variant (`docs/architecture.md` section 4 rule 5). The stored codes are the
-//! `picks.pick.status` check of `migrations/0079_picks_code.sql`; later tasks add the variants for
-//! needs card, charging and the rest with their arms (T069 added paid and free for the release).
+//! every variant (`docs/architecture.md` section 4), so a new status can't be missed. The stored
+//! codes are the check on `picks.pick.status`. The length of the job's Awaiting confirm backstop is
+//! here too.
+//!
+//! Requirements: PICK-019, PICK-020, PICK-031, PICK-032, PICK-036, SEC-031.
 #![deny(
     clippy::wildcard_enum_match_arm,
     clippy::match_wildcard_for_single_variants

@@ -1,8 +1,7 @@
-//! Property tests for the scrubber (TD-AI-01 property, TD-AI-09; AI-002, AI-003, AI-020).
-//!
-//! Generated names after each AI-002 phrase in any case, phone numbers with any mix of spaces,
-//! dots, dashes and brackets, street numbers and emails never survive [`scrub`]. Generated names
-//! are fake letter strings kept off the common-words list.
+//! Tests over random texts that names, phones, emails and street numbers never survive the scrub.
+//! Generated names are fake letter strings kept off the common-words list.
+//! Test design: TD-AI-01, TD-AI-09.
+//! Requirements: AI-002, AI-003, AI-020.
 
 use proptest::prelude::*;
 

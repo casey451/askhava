@@ -1,12 +1,9 @@
-//! The kept vault phone behind one opt-out listing, for the suppression re-keying run (PRIV-024,
-//! CON-035, CON-013, PRIV-003).
+//! Opens one opted-out phone number so the opt-out list can move to a new index key.
 //!
-//! `messaging.suppression` holds a listed number only as its homeowner-phone digest under an index
-//! key version. To list it under a newer version, `messaging::api::rekey_suppression_batch` needs
-//! the number itself: D-079 keeps it, encrypted, on its contact while it is listed.
-//! [`phone_for_index`] finds the contact whose stored digest under that version matches, opens only
-//! its phone under `Purpose::Rotation`, and audits and counts the read as `rotate_batch` does. The
-//! phone comes back as a `SecretString`; neither it nor the digest is logged or put in an error.
+//! The list holds only a digest of each number, and a digest can't be turned into a new one. So the
+//! number stays sealed on its contact for as long as it is listed. The read is audited and counted,
+//! and neither the number nor the digest is ever logged.
+//! Requirements: CON-013, CON-035, PRIV-003, PRIV-024.
 
 use laftly_ops::api::Actor;
 use secrecy::SecretString;

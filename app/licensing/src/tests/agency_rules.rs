@@ -1,6 +1,8 @@
-//! Agency-licensed categories, the city list and the boundary job types (TD-LIC-06, TD-LIC-12,
-//! TD-LIC-17; LIC-011 to LIC-016, LIC-028 to LIC-031, LIC-047). Jobs are built from the real
-//! catalog file; every business is fake.
+//! Tests agency-licensed work, the city list and the job types in between.
+//! Jobs are built from the real catalog file; every business is fake.
+//! Test design: TD-LIC-06, TD-LIC-12, TD-LIC-17.
+//! Requirements: LIC-011, LIC-012, LIC-013, LIC-014, LIC-015, LIC-016, LIC-028, LIC-029, LIC-030,
+//! LIC-031, LIC-047.
 
 use std::collections::BTreeSet;
 

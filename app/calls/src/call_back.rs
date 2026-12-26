@@ -1,13 +1,11 @@
-//! A homeowner's call back over her masked line (CALL-002, CALL-006, CALL-007, CALL-009).
+//! Lets a homeowner call the business back on the masked number it called from.
 //!
-//! The who's-calling and missed-call texts tell her to call the business back on the number it
-//! called from. `calls` may not open a business phone (only `server` reads one, SEC-004), so the
-//! turn takes two steps: [`offer`] checks the call may reach that line and answers with the line
-//! and its business ([`CallBack`]), then `server` opens the business's phone and
-//! [`call_back_dial`] checks again, under the parent CallSid's lock, that the line is still open
-//! and the call not started on another line, and dials from the pool number. Neither side hears
-//! or sees the other's number. The status URL carries [`HOMEOWNER_CALL_QUERY`], so the call is
-//! logged as hers and never counts as a business call attempt (CALL-007, FEE-022).
+//! This crate may not open a business's phone number; only `server` reads one. So it takes two
+//! steps: [`offer`] checks the call and names the line and business, then `server` opens the phone
+//! and [`call_back_dial`] checks again, under a lock, that the line is still open. Neither side
+//! sees the other's number. The call is logged as the homeowner's, so it never counts as the
+//! business trying to reach them.
+//! Requirements: CALL-002, CALL-006, CALL-007, CALL-009, FEE-022, SEC-004.
 
 use jiff::Timestamp;
 use secrecy::SecretString;

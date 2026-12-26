@@ -1,13 +1,10 @@
-//! The every-window-ended check: the `core.task` that fires when a job's last card's 24-hour quote
-//! window ends and hands the counts to
-//! `jobs::api::all_windows_ended` (PICK-001, TXT-042, JOB-025).
+//! Checks, when a job's last card runs out, whether every business had its time to quote.
 //!
-//! [`crate::intake::submit_quote`] schedules it for the last card's window end. When it runs, a
-//! card sent later (CARD-018) may have moved that end on: it then schedules itself again for the
-//! new end and does nothing more. Otherwise `jobs` decides: on a Quotes ready job it queues the one
-//! all-quotes-in text, or closes the job when no choosable quote is left; any other status changes
-//! nothing. The payload holds the job ID and the window end only (PRIV-002), and a second run
-//! changes nothing more (JOB-006): `jobs` queues the text once per job and fences the close.
+//! A card sent later moves that moment, and then the check waits again. Otherwise it hands the
+//! counts to `jobs`, which sends the "that's all" text or closes a job with no quote. A second run
+//! changes nothing.
+//!
+//! Requirements: CARD-018, JOB-006, JOB-025, PICK-001, PRIV-002, TXT-042.
 
 use jiff::Timestamp;
 use laftly_core::api::{Claimed, Guarded, HandlerError, NewTask, enqueue};
@@ -22,7 +19,7 @@ use crate::models::{self, QuotesError, WindowState};
 
 /// The `core.task` kind of the every-window-ended check, registered by `server`.
 pub const WINDOWS_KIND: &str = "quotes.windows_end";
-/// The handler's fixed failure sentences (no values, rust brain R5).
+/// The handler's fixed failure sentences (no values).
 const BAD_PAYLOAD: &str = "quotes.windows_end payload is not a job and a time";
 const DB: &str = "quotes.windows_end database call failed";
 

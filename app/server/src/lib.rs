@@ -1,12 +1,11 @@
-//! The composition root both binaries share (`docs/architecture.md` section 2; SEC-029).
+//! The composition root: what both binaries share, and where the other crates are joined.
 //!
-//! `server` (the `web` process) and `worker` call only what is here: the TLS
-//! provider every outside connection uses, the settings and logging start-up,
-//! the router, and the shutdown signal. A module's routes go in `router.rs` ([`build_router`]) or
-//! `router/pages.rs`, its task handlers in `registry.rs` ([`register_handlers`],
-//! [`worker_registry`]) or the `registry_*` file of its kind, and what is built from the settings in
-//! `startup_parts.rs`; nothing else in the app knows about HTTP status codes or process
-//! signals.
+//! `main` and `worker` call only what is here. A module's routes go in `router.rs`
+//! ([`build_router`]) or `router/pages.rs`. Its task handlers go in `registry.rs`
+//! ([`register_handlers`], [`worker_registry`]) or the `registry_*` file of its kind. What is built
+//! from the settings goes in `startup_parts.rs`. Rules belong in the other crates: this one only wires
+//! them together, and alone handles process signals.
+//! Requirements: SEC-029.
 
 use std::io;
 use std::sync::OnceLock;

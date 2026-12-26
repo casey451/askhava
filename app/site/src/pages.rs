@@ -1,44 +1,15 @@
-//! The home and how-it-works pages, in English and the how-it-works page in Spanish (WEB-001,
-//! WEB-003 to WEB-005, WEB-009, WEB-012, WEB-021, WEB-022, WEB-026, WEB-028, WORD-002).
+//! The public pages: home, how it works, services, coverage, help and the business pages.
 //!
-//! [`page_routes`] serves `/`, `/how-it-works` and `/es/how-it-works`, and answers the old
-//! directory site's own paths, `/categories` and `/events`, with the home page (200, WEB-012);
-//! there is no catch-all, so any other unknown path stays a 404. Every page extends
-//! `templates/site_layout.html` (its footer, WEB-003, WEB-004, WORD-002) and sets `banner_shown`
-//! first (WEB-007). The home page's numbers come only from `intake::api::home_numbers` (the card
-//! and quote records, WEB-028) and show nothing below [`SitePages`]' threshold. The served
-//! `/` keeps the numbers (never the HTML) for `HOME_NUMBERS_WINDOW` in a [`HomeNumbersCache`]
-//! held by the router, and reads the banner and, on a miss, the numbers on one pooled connection;
-//! [`home_html`] reads them uncached. The fee
-//! amounts come from `payments::api::Tier` (WEB-026). GET only; nothing is written.
-//! The home page has the request box, a form posting `job` to `/request`
-//! with the token `server`'s chat layer hands it as `ChatCsrf` (empty from [`home_html`]); its
-//! market names come from `catalog::api::markets`, and missing ones are the bare 500.
-//!
-//! [`help_routes`] serves `/services` (one `#<category code>` section per switched-on
-//! trade, WEB-015), `/coverage` (WEB-023), both read from `catalog::api::category_list`,
-//! `/help` (WEB-008, WEB-025, WORD-009, AI-018; the AI switch read through
-//! `intake::api::ai_on`) and `/help/roc-complaint` (WEB-011). The help form posts to
-//! `POST /help`, which T309 serves; its CSRF token comes from [`HelpFormCsrf`].
-//!
-//! [`page_routes`] also serves the Spanish home `/es` (WEB-002, WORD-013), the business page
-//! `/business` and its Spanish twin `/es/business` (WEB-018 to WEB-021, WEB-024, WEB-025, WORD-017,
-//! BIZ-030, REC-009) and the business help page `/business/help` (WEB-020's safety tip). The
-//! business page shows one fake sample card per switched-on trade from `catalog::api::category_list`,
-//! the city-license guide ([`CityGuide`]) on no-license cards, and each switched-off trade's
-//! waitlist count from `businesses::api::waitlist_counts`. Its
-//! WEB-024 line follows `businesses::api::business_texting_on` with the business number set by
-//! [`SitePages::with_business_number`]; no number
-//! or a failed read shows the switch-off line.
-//!
-//! The home page and the Spanish home show the homeowner texting number, each with its consent line
-//! directly after it, only while `businesses::api::homeowner_texting_number` answers one for the
-//! number and Gate C launch date set by [`SitePages::with_homeowner_texting`] (WEB-017,
-//! CON-005); otherwise, or on a failed read, neither page changes.
-//!
-//! [`page_routes`] also serves the accessibility statement at `/accessibility` (A11Y-020):
-//! `docs/legal/accessibility-statement.md`, rendered once by
-//! `legal_pages::accessibility_statement` when the router is built, never a third copy.
+//! English and Spanish twins share one handler where both exist. Trades and towns come from the
+//! catalog and fee amounts from `payments::api`, so those follow the product's own data. The rest
+//! is fixed wording; `docs/status.md` lists the promises that are ahead of the code.
+//! Never break: the home page's numbers come only from stored cards and quotes
+//! (`intake::api::home_numbers`), never typed. Each page reads the outage banner before it renders.
+//! Only listed paths answer; there is no catch-all here.
+//! Requirements: WEB-001, WEB-002, WEB-003, WEB-004, WEB-005, WEB-007, WEB-008, WEB-009, WEB-011,
+//! WEB-012, WEB-015, WEB-017, WEB-018, WEB-020, WEB-021, WEB-022, WEB-023, WEB-024, WEB-025,
+//! WEB-026, WEB-028, WORD-002, WORD-009, WORD-013, WORD-017, AI-018, BIZ-030, REC-009, CON-005,
+//! A11Y-020.
 
 use std::any::Any;
 use std::sync::Arc;
@@ -173,6 +144,10 @@ impl PartialEq for HeldNumber {
 }
 
 impl Eq for HeldNumber {}
+
+// --- Settings of these pages --------------------------------------------------------------------
+// The home page's numbers show only above a set count of jobs. The texting number shows only with
+// its consent line directly after it, and only while texting is live; a failed read shows nothing.
 
 /// The site pages' settings: WEB-028's threshold, the "Who runs" facts, the business number and
 /// the homeowner number with the Gate C launch date.

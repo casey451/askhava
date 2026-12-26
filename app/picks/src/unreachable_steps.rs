@@ -1,28 +1,15 @@
-//! The worker steps that run the unreachable-homeowner rules (FEE-022, FEE-035, FEE-052,
-//! JOB-013, JOB-027, TXT-026, TXT-030).
+//! Runs the timed steps after a release: reminders, the missed-call text and the 96-hour refund.
 //!
-//! One `core.task` kind, [`UNREACHABLE_STEP_KIND`], carries `{"pick", "step"}` ([`Step`]). The
-//! release queues four in its claim's transaction ([`schedule_steps`]: reminders 24 and 48
-//! hours after it, the 72-hour step, the 96-hour step); the route queues [`Step::BusinessCall`]
-//! after each logged business call and T277 queues [`Step::EmailedAnswer`] for the homeowner's
-//! YES or NO to the 72-hour emailed question (a mark only) and [`Step::DayThreeNo`] for an
-//! email-contact day-3 NO (the no-show), each through [`step_task`]. Each run acts only while the
-//! pick is `paid` or `free`, and gathers the facts (the release row, the contact choice, the job,
-//! the call log of the line opened for this pick through `calls::api::job_line` and `call_log`,
-//! the refund state) and calls the T191 functions that are due. A reminder step queues only the
-//! reminders already due. The 96-hour step runs the missed-call step first and counts the notice
-//! only once it is queued. A refund still waiting runs the 96-hour step again an hour later
-//! ([`RERUN_AFTER`]); the missed-call text is queued only at its send time; a number that can't be
-//! texted gets the TXT-030 copy by email. [`run_fraud_warning`] runs `payments`' `picks.fraud_warning` task.
-//! Payloads and keys hold IDs only (PRIV-002). Her language (TXT-039):
-//! [`run_unreachable_step_in`] reads it through a `calls::api::JobLanguage` the composition passes
-//! in (`picks` may not read `intake`), so the missed-call text, its email copy and the other
-//! `ReleasedPick` texts follow her request's language; [`run_unreachable_step`] reads none and
-//! stays English, and a failed read is English. Her consent (CON-005, CON-021):
-//! [`run_unreachable_step_consented`] also takes a `calls::api::JobSms` (the
-//! request's own `sms` record): without one the missed-call notice treats her as not textable
-//! without reading her phone, so TXT-030's email copy goes when an email is on file and the
-//! FEE-022 mark follows the existing rule; a failed read fails the step so it runs again.
+//! The release queues reminders at 24 and 48 hours, a check at 72 and the decision at 96
+//! ([`schedule_steps`]). A logged business call and the homeowner's emailed answer queue their own
+//! ([`step_task`]). Each run acts only while the pick is `paid` or `free`, and works from facts it
+//! reads then. A refund still waiting is tried again an hour later ([`RERUN_AFTER`]).
+//! The texts follow the language of the homeowner's request, passed in because `picks` may not read
+//! `intake`. With no text consent on the request, the missed-call notice goes by email instead. A
+//! failed read of that consent fails the step, so it runs again. Payloads hold IDs only.
+//!
+//! Requirements: CON-005, CON-021, FEE-022, FEE-035, FEE-052, JOB-013, JOB-027, PRIV-002, TXT-026,
+//! TXT-030, TXT-039.
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::PaymentsAdapter;
@@ -64,11 +51,24 @@ pub const EMAILED_YES_ACTION: &str = "picks.emailed_yes";
 pub const EMAILED_NO_ACTION: &str = "picks.emailed_no";
 /// The audit mark that the missed-call text or its email copy is queued for the pick (FEE-022,
 /// TXT-030): once stored, the notice counts as attempted at every later run.
+///
+/// The 96-hour step runs the missed-call step first, and counts the homeowner as told only once
+/// that notice is really queued. A number that can't be texted gets the same words by email. A
+/// homeowner whose request holds no text consent is treated the same way, without reading their
+/// phone.
+///
+/// The job closes only after the refund is confirmed. While Stripe has not decided, the step queues
+/// itself again, so a slow refund delays the close and never skips it.
 pub const NOTICE_QUEUED_ACTION: &str = "picks.missed_call_notice_queued";
 /// A waiting refund's step, or a fraud warning's refund in flight, runs again this much later.
 pub const RERUN_AFTER: SignedDuration = SignedDuration::from_hours(1);
 
 /// One unreachable-homeowner step.
+///
+/// The release queues the four timed steps in its own transaction. The call routes queue
+/// [`Step::BusinessCall`] after each call a business makes. The homeowner's answer to the 72-hour
+/// emailed question queues [`Step::EmailedAnswer`], which only marks it, and a No on day 3 queues
+/// [`Step::DayThreeNo`], the no-show.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {
     /// TXT-026: the no-call reminders (+ 24 and + 48 hours).
@@ -279,11 +279,11 @@ fn read_payload(payload: &Value) -> Option<(Uuid, Step)> {
     Some((pick, Step::parse(payload["step"].as_str()?)?))
 }
 
-/// The `picks.unreachable_step` handler: reads the step, gathers the facts and runs it
-/// at `now`. A pick no longer `paid` or `free`, or a job no longer Connected, gets no step,
-/// except the 96-hour step of a pick whose refund already succeeded on a job the close moved to
-/// Closed, so a run that refunded and closed but failed before the decision email is finished by
-/// the queue's retry (the email's key keeps it once).
+/// Used only by tests: the worker registers [`run_unreachable_step_consented`]. Reads the step,
+/// gathers the facts and runs it at `now`. A pick no longer `paid` or `free`, or a job no longer
+/// Connected, gets no step, except the 96-hour step of a pick whose refund already succeeded on a
+/// job the close moved to Closed, so a run that failed just before the decision email is finished
+/// by the queue's retry.
 ///
 /// # Errors
 /// A fixed sentence for a malformed payload, a missing setting or a failed step (retried).
@@ -296,8 +296,8 @@ pub async fn run_unreachable_step<P: PaymentsAdapter>(
     run_step(pool, (&parts, (None, None)), task, now).await
 }
 
-/// TXT-030, TXT-039: [`run_unreachable_step`] with her texts and the missed-call
-/// email copy in her request's language, read through `language` (English when the read fails).
+/// Used only by tests. [`run_unreachable_step`] with its texts in the request's language, read
+/// through `language` (English when the read fails; TXT-030, TXT-039).
 ///
 /// # Errors
 /// A fixed sentence for a malformed payload, a missing setting or a failed step (retried).

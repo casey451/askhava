@@ -1,9 +1,10 @@
-//! The held release (OPS-001, OPS-024, FEE-017, FEE-021, PICK-022, SEC-030).
-//! In safe mode `PickReleaser::settle_and_release` calls [`hold`], which
-//! queues one [`HELD_RELEASE_KIND`] task per pick. [`run_held_release`] re-enqueues itself
-//! [`HOLD_EVERY`] after its own due time while safe mode lasts (a rerun's same key is refused);
-//! once it ends, `payments::api::held_release` clears the pick again (the only way, SEC-030) and
-//! the releaser's settle (FEE-017) and release (the row is the once) run.
+//! Holds a paid job's release while safe mode is on, and releases it afterwards.
+//!
+//! Safe mode stops contact details going out while something is wrong. Each held pick gets one
+//! [`HELD_RELEASE_KIND`] task that looks again every [`HOLD_EVERY`]. When safe mode ends,
+//! `payments::api::held_release` must clear the pick again. Nothing else may, so a refunded or
+//! disputed pick is not released.
+//! Requirements: FEE-017, FEE-021, OPS-001, OPS-024, PICK-022, SEC-030.
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::PaymentsAdapter;

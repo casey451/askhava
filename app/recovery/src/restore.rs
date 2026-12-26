@@ -1,19 +1,14 @@
-//! The monthly test restore into a throwaway database (OPS-013, OPS-051;
-//! TD-OPS-22, TD-OPS-26).
+//! Restores a fresh dump into a throwaway database once a month, to prove that it works.
 //!
-//! Each [`RESTORE_KIND`] run pipes a fresh `pg_dump -Fc` of the app database (the read-only
-//! `laftly_backup` role, before any encryption) into a database it creates on the separate
-//! throwaway PostgreSQL 16 service behind `LAFTLY_RESTORE_ADMIN_URL`, never the live database:
-//! `scripts/bootstrap_roles.sql` first (embedded, piped into `psql`, no role password in its
-//! environment, so every role stays `NOLOGIN`), then `pg_restore --single-transaction`, then the
-//! ownership and append-only grant check, and the database is dropped whatever happened. It then
-//! checks the newest nightly export's `recovery.backup_check` row (the object itself is
-//! write-only, PRIV-029). Each result is one `recovery.backup_check` row of kind `restore` and one
-//! audit entry; a failure also raises one High [`RESTORE_FAILED_ALERT`], a kind that never starts
-//! safe mode. Every tool is found by [`pg_tool`] and gets only `PATH`, `PGPASSWORD` and
-//! `PGCONNECT_TIMEOUT`; no URL, password or database message reaches an error or a log (SEC-052).
-//! The whole run shares one [`RESTORE_DEADLINE`], so a throwaway service that hangs is still
-//! recorded and alerted before the worker's handler timeout.
+//! It never touches the live database: it creates one on a separate server, restores into it,
+//! checks who owns the tables and that the append-only ones still are, and drops it whatever
+//! happened. It also checks that the last nightly backup was recorded; the stored file itself can't
+//! be read back. A failure raises one High alert. The tools get only the variables they need, and
+//! no address, password or database message reaches a log. [`RESTORE_DEADLINE`] ends a run that
+//! hangs, and records it.
+//!
+//! Test design: TD-OPS-22, TD-OPS-26.
+//! Requirements: OPS-013, OPS-051, PRIV-029, SEC-052.
 
 use std::io::Write;
 use std::process::{Child, Command, Stdio};
@@ -50,9 +45,14 @@ pub const RESTORE_FAILED_ACTION: &str = "recovery.restore_failed";
 pub const RESTORE_DEADLINE: Duration = Duration::from_secs(100);
 /// OPS-013: seconds a tool or the check may wait for a connection (libpq's `connect_timeout`),
 /// so an unreachable service fails fast as `throwaway` rather than at the deadline.
+///
+/// The names of failures are short codes, because no address, password or database message may
+/// reach a log or an alert (SEC-052).
 const CONNECT_TIMEOUT_SECS: u64 = 10;
 
-/// OPS-051: `scripts/bootstrap_roles.sql`, embedded because the runtime image holds no `scripts/`.
+/// The roles the restored tables belong to: `scripts/bootstrap_roles.sql`, embedded because the
+/// runtime image holds no `scripts/`. It runs with no role passwords set, so every role it makes
+/// stays unable to sign in (OPS-051).
 const BOOTSTRAP_ROLES: &str = include_str!("../../../scripts/bootstrap_roles.sql");
 /// OPS-051, OPS-010, CON-022: the append-only tables the app role may never `UPDATE` or `DELETE`.
 const APPEND_ONLY: [&str; 5] = [

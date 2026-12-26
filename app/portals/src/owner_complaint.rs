@@ -1,21 +1,10 @@
-//! The owner's "Count as a complaint" on a check-in PROBLEM report, and the reports he counts from
-//! (JOB-016, BIZ-011, BIZ-012, BIZ-029, OPS-005, PRIV-006).
+//! Lets the owner count a homeowner's problem report as a complaint against the business.
 //!
-//! [`count_problem_as_complaint`] reads the PROBLEM alert (`ops::api::alert_subject`), its job and
-//! kept words (`privacy::api::problem_words`, owner session only), the business of the job's latest
-//! settled pick picked by the time the alert was raised (`ops::api::alert_raised_at`,
-//! `picks::api::settled_pick`, so a no-show pick still names its business and a later re-pick
-//! never takes the report) and runs
-//! `businesses::api::count_problem`, which records at most one complaint per job. [`problem_reports`]
-//! lists the PROBLEM alerts raised in the last 30 days with job number, kept words, safety mark and
-//! whether its business is counted for the job; no homeowner contact field (PRIV-006). Neither sends a text.
-//!
-//! [`owner_problem_reports_page`] renders `owner_problem_reports.html` from
-//! those rows: each uncounted one has a form posting the CSRF token, the alert ID and a kind
-//! picked from [`PROBLEM_KIND_CHOICES`] (none preselected, no `required`, A11Y-030) to
-//! [`OWNER_PROBLEM_COMPLAINT_ROUTE`]; a counted one says so and has no form. A refusal shows the
-//! list again with "Error: " in the title and a focused summary linking to the row's choices.
-//! `server`'s `owner_portal` serves both fixed paths behind the owner session.
+//! The report names no business, so [`count_problem_as_complaint`] finds the one that held the job
+//! when the report came in. A later pick by someone else never takes the blame.
+//! Never break: at most one complaint per job; the homeowner's words are read only under the
+//! owner's session; no contact detail is shown; and no text is sent.
+//! Requirements: JOB-016, BIZ-011, BIZ-012, BIZ-029, OPS-005, PRIV-006, A11Y-030.
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;

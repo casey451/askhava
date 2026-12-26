@@ -1,11 +1,10 @@
-//! FEE-027, FEE-052, SEC-017 (D-2289, D-7410): a money event about a pick that holds the
-//! PaymentIntent but has no FEE-042 evidence row yet is never acknowledged and dropped. A
-//! `charge.dispute.created` then answers 500 with one High [`DISPUTE_EARLY_ALERT`] for the pick
-//! however often Stripe resends it, stores no dispute and no event row, and is recorded once its
-//! evidence row exists (L-0755); a dispute naming a PaymentIntent no pick holds still answers 200.
-//! The class guard runs every intent-keyed money event for such a pick through the real route.
+//! Checks that a money event is never dropped because the charge's evidence isn't stored yet.
 //!
-//! Signed fake Stripe events on PostgreSQL; Stripe itself is never asked. All IDs are fake.
+//! A dispute that comes too early answers 500 and raises one alert, however often Stripe sends it,
+//! and is recorded once the evidence is there ([`DISPUTE_EARLY_ALERT`]). A dispute on a payment no
+//! pick made answers 200. One test runs every such event through the real route.
+//! Signed fake Stripe events on PostgreSQL. All IDs are fake.
+//! Requirements: FEE-027, FEE-042, FEE-052, SEC-017.
 
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;

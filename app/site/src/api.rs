@@ -1,10 +1,9 @@
-//! The site's public surface: the router `server::build_router` merges and the banner read every
-//! site page makes before it renders (WEB-001, WEB-007), and the home and how-it-works
-//! pages with their settings (WEB-012, WEB-021, WEB-026, WEB-028), and the legal and data pages (WEB-014, TERMS-021,
-//! TERMS-023), and the services, coverage, help and ROC complaint pages (WEB-008, WEB-011,
-//! WEB-015, WEB-023), and the Spanish home, business and business help pages (WEB-002,
-//! WEB-018 to WEB-021, WEB-024), and the request page and web chat (CON-025, WEB-014, AI-026),
-//! and the router's 404 fallback (WEB-027, WEB-007).
+//! Everything other crates may use from `laftly-site`: its routers and their settings.
+//!
+//! `server::build_router` merges the routers. Nothing outside this crate names another of its
+//! modules.
+//! Requirements: WEB-001, WEB-002, WEB-007, WEB-008, WEB-011, WEB-012, WEB-014, WEB-015, WEB-018,
+//! WEB-021, WEB-023, WEB-024, WEB-026, WEB-027, WEB-028, TERMS-021, TERMS-023, CON-025, AI-026.
 
 pub use crate::chat::ChatRead;
 pub use crate::chat::WORDS_MAX_CHARS;

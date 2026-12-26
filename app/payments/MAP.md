@@ -1,44 +1,44 @@
 # `laftly-payments` file map
 
-Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
+What each file does, from the first line of its own header. `lib.rs` is the place to start, and `api.rs` lists what other crates may call.
 
-- `src/api.rs`: The public face of `laftly-payments`: everything other crates may call.
-- `src/card_list.rs`: One business's saved cards for the portal's billing page.
-- `src/charge.rs`: The Confirm-and-pay charge: one PaymentIntent per pick, one attempt per press.
-- `src/charge_rebuild.rs`: Rebuilding a charge lost in a restore from Stripe's record.
-- `src/dispute_http.rs`: [`DisputeStripe`] over the one HTTP Stripe client, `StripePayments`.
-- `src/disputes.rs`: Bank disputes.
-- `src/fee_facts.rs`: The job facts the introduction fee by job size needs at the pick, resolved from the catalog.
-- `src/flags.rs`: The just-under-a-tier flag for Casey's monthly review.
-- `src/free_wins.rs`: Free first wins and repeat customers: the $0 introductions.
-- `src/handlers.rs`: Handles charge answers, payment events and deadline checks when rescheduling payment timers.
-- `src/health_figures.rs`: The payment-error figures of the owner health page.
-- `src/intent_http.rs`: [`IntentStripe`] over the one HTTP Stripe client, `StripePayments`.
-- `src/intent_open.rs`: Opening a pick's one PaymentIntent.
-- `src/late.rs`: A payment that succeeds after its job moved on is refunded automatically, exactly once, and Casey is told.
-- `src/ledger.rs`: The append-only money ledger, `payments.ledger_entry`.
-- `src/lib.rs`: Payments (`laftly-payments`, layer 3): Stripe and the money ledger (docs/architecture.md section 3).
-- `src/models.rs`: Stripe customers, the card authorization and saved cards: the checked types.
-- `src/money_view.rs`: The owner money view's lines outside the ledger.
-- `src/off_session.rs`: The one off-session charge: the PICK-048 auto-confirm charge.
-- `src/payment_hold.rs`: What `payments` still holds for a pick whose job waits in Payment pending.
-- `src/pick_fee.rs`: The fee terms in force and the introduction fee by job size fixed at each pick.
-- `src/purge.rs`: The retention purge's dispute step.
-- `src/receipts.rs`: The receipt of each charge: the IDs-only receipt event and the facts the "Why was I charged?" page reads.
-- `src/reclear.rs`: The re-clear of a pick whose release waited for an emergency address.
-- `src/reconcile.rs`: The nightly reconcile and the ledger-only money view and statements.
-- `src/reconcile/progress.rs`: Resume the nightly open-charge pass across worker invocations.
-- `src/reconcile_http.rs`: [`ReconcileStripe`] over the one HTTP Stripe client, `StripePayments`.
-- `src/refund_rules.rs`: Automatic refund rules for an introduced pick, judged from the call log.
-- `src/refund_state.rs`: Where a pick's refund stands, read from the authoritative `payments.refund` row and the pick's disputes.
-- `src/refund_stripe.rs`: A Stripe refund as Stripe reports it: pending, requires action, succeeded, failed or canceled, never "done" on a 200.
-- `src/refunds.rs`: Processes automatic refunds, checks send attempts before recording replies and handles disputes, polling and retries.
-- `src/release_proof.rs`: The release minter: the only code that turns a payment into a [`ReleaseProof`].
-- `src/routes.rs`: The Stripe webhook route.
-- `src/rules.rs`: Introduction fee by job size for a chosen quote.
-- `src/scorecard_inputs.rs`: The pilot scorecard's money inputs, read-only, from `payments` tables only.
-- `src/service.rs`: Stripe customers and saved cards: the steps that touch Stripe and `payments`' tables.
-- `src/status.rs`: The charge attempt statuses.
-- `src/stripe_errors.rs`: The outcomes of `payments`' recorded Stripe calls in a window, for the Stripe-or-webhook-errors alert.
-- `src/three_ds.rs`: Whether each charged pick's payment was 3-D Secure authenticated, read from Stripe once and kept in `payments.charge_three_ds`.
-- `src/tests/`: in-crate tests (17 files).
+- `src/api.rs`: Lists everything other crates may call in `laftly-payments`.
+- `src/card_list.rs`: Lists one business's saved cards for the billing page in its portal.
+- `src/charge.rs`: Charges the business when it presses "Confirm and pay": one PaymentIntent per pick.
+- `src/charge_rebuild.rs`: Books a charge that Stripe has and a restored database lost.
+- `src/dispute_http.rs`: Sends dispute evidence to Stripe over the one HTTP Stripe client.
+- `src/disputes.rs`: Records bank disputes, tells the owner, and sends the evidence before the due date.
+- `src/fee_facts.rs`: Looks up the job facts that the introduction fee depends on.
+- `src/flags.rs`: Not connected yet: flags a business whose prices often sit just under a fee step.
+- `src/free_wins.rs`: Decides which introductions are free: fee-free jobs, repeat customers and a first win.
+- `src/handlers.rs`: Acts on each charge answer, and runs the payment timers and checks that follow.
+- `src/health_figures.rs`: Counts payment and refund errors for the owner's health page.
+- `src/intent_http.rs`: Creates, lists and confirms PaymentIntents over the one HTTP Stripe client.
+- `src/intent_open.rs`: Opens a pick's one PaymentIntent, and finds it again when Stripe's answer was lost.
+- `src/late.rs`: Refunds, once, a payment that succeeded after its pick had already ended.
+- `src/ledger.rs`: Writes the money ledger, which only ever grows.
+- `src/lib.rs`: Holds the introduction fee, every Stripe charge and refund, and the money ledger.
+- `src/models.rs`: Defines the checked types for customers, cards, charges, refunds, disputes and money totals.
+- `src/money_view.rs`: Builds the owner's monthly money page: collected, set aside for tax, expenses and what is left.
+- `src/off_session.rs`: Not connected yet: charges a saved card without a press, for a business that agreed in advance.
+- `src/payment_hold.rs`: Says whether `payments` still holds a pick whose job waits in Payment pending.
+- `src/pick_fee.rs`: Fixes the introduction fee at the pick, and reads the fee terms in force.
+- `src/purge.rs`: Keeps a homeowner's contact details while a bank dispute on their job may be open.
+- `src/receipts.rs`: Asks for each charge's receipt, and reads the facts for "Why was I charged?".
+- `src/reclear.rs`: Clears a pick again when an emergency job's missing address arrives.
+- `src/reconcile.rs`: Compares every Stripe charge with the ledger each night, and repairs what is missing.
+- `src/reconcile/progress.rs`: Lets the nightly reconcile carry on where it stopped, across several worker runs.
+- `src/reconcile_http.rs`: Reads Stripe's list of charges over the one HTTP Stripe client.
+- `src/refund_rules.rs`: Decides from the call log whether a business gets its fee back.
+- `src/refund_state.rs`: Says where a pick's refund really stands.
+- `src/refund_stripe.rs`: Reads a refund as Stripe reports it, and never treats a plain 200 as done.
+- `src/refunds.rs`: Refunds each pick at most once, tries again hourly, and never refunds a disputed charge.
+- `src/release_proof.rs`: Makes the proof that lets `picks` show a homeowner's details, and only after payment.
+- `src/routes.rs`: Receives Stripe's webhook: the main way a paid pick is released.
+- `src/rules.rs`: Works out the introduction fee from the size of the job.
+- `src/scorecard_inputs.rs`: Reads the money figures on the owner's pilot scorecard.
+- `src/service.rs`: Creates Stripe customers, saves cards, and checks the authorization before a Confirm.
+- `src/status.rs`: Defines the statuses of charges and refunds, and every decision that depends on one.
+- `src/stripe_errors.rs`: Lists recent Stripe calls and whether each failed, for the owner's alert on Stripe errors.
+- `src/three_ds.rs`: Stores whether the bank checked the cardholder (3-D Secure) on each charged pick.
+- `src/tests/`: tests inside the crate (19 files).

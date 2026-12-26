@@ -1,16 +1,10 @@
-//! The served step-up-guarded business changes
-//! (SEC-038, SEC-004, SEC-019, SEC-042, SEC-048).
+//! Serves the business changes that need a fresh code: member roles, removals and the fee limit.
 //!
-//! [`routes`] serves `POST` [`TEAM_ROLE_ROUTE`] (a member's roles), `POST` [`TEAM_REMOVE_ROUTE`]
-//! (a member's removal) and `POST` [`FEE_LIMIT_ROUTE`] (the monthly limit) over `portals`'
-//! `change_team_role`, `remove_team_member` and `change_monthly_limit`, which check the role, then
-//! `require_step_up`, then make the change. Every route reads `business_principal` first (no
-//! business person: `signed_out`), is `no-store`, passes `refuse_cross_site` and the CSRF form
-//! check, and parses its form once: a missing, bad or unknown field is a 422 that changes nothing
-//! (SEC-010). The member a change acts on travels in the form body, never the path. A change
-//! with no step-up in the last 5 minutes is a 303 to the step-up page with a `return` to the page
-//! the change belongs to; a member without the role, or an unknown member, gets the one not-found
-//! page and an `authz_denied` event (SEC-019, SEC-048); a done change is a 303 to that page.
+//! `portals` checks the role, then the code from the last 5 minutes, then makes the change; with no
+//! fresh code the answer is a redirect to the code page and back. The member to change travels in
+//! the form body, never in the path. A person without the role and an unknown member get the same
+//! not-found page, so nobody can probe for members.
+//! Requirements: SEC-004, SEC-010, SEC-019, SEC-038, SEC-042, SEC-048.
 
 use std::collections::BTreeMap;
 use std::marker::PhantomData;
@@ -81,7 +75,7 @@ async fn note_client(mut request: Request, next: Next) -> Response {
     next.run(request).await
 }
 
-/// A failed read or change: a bare 500, logged once here without values (R5).
+/// A failed read or change: a bare 500, logged once here without values.
 fn failed(what: &'static str) -> Response {
     tracing::warn!(what, "business guarded change failed");
     StatusCode::INTERNAL_SERVER_ERROR.into_response()
@@ -194,7 +188,7 @@ impl<F> CsrfField for Posted<F> {
 }
 
 impl<F> Posted<F> {
-    /// The member the change acts on (R1).
+    /// The member the change acts on.
     fn member(&self) -> Option<Uuid> {
         Uuid::try_parse(self.values.get("member")?).ok()
     }

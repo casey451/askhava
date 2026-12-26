@@ -1,9 +1,9 @@
-//! The just-under-a-tier flag for the owner's monthly review (FEE-033).
+//! Not connected yet: flags a business whose prices often sit just under a fee step.
 //!
-//! Pure rule: [`tier_edge_flag`] takes a business's fee bases (the newest first, as `payments`
-//! fixed them at each pick, FEE-005) and a [`TierEdgeRule`], and answers a [`TierEdgeFlag`]. A
-//! flag is only shown to the owner: nothing here changes a fee, a pick or a business, and nothing
-//! is sent to the business. The bases never come from `quotes` tables.
+//! Nothing calls [`tier_edge_flag`] (see `docs/status.md`). It is a pure rule over the business's
+//! recent fee bases, newest first, and a [`TierEdgeRule`]. A flag is for the owner's eyes only: it
+//! must never change a fee, a pick or a business, or be sent to the business.
+//! Requirements: FEE-005, FEE-033.
 
 use thiserror::Error;
 
@@ -78,8 +78,9 @@ pub enum TierEdgeFlag {
     },
 }
 
-/// FEE-033: the flag for a business whose bases, newest first, are `bases`; only the first
-/// [`LAST_BASES`] count. A flag only: no automatic action and nothing sent to the business.
+/// Not connected yet (see `docs/status.md`). The flag for a business whose bases, newest first, are
+/// `bases`; only the first [`LAST_BASES`] count. A flag only: no automatic action and nothing sent
+/// to the business (FEE-033).
 #[must_use]
 pub fn tier_edge_flag(rule: TierEdgeRule, bases: &[u64]) -> TierEdgeFlag {
     let near = bases

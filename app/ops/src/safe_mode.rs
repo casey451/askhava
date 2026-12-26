@@ -1,20 +1,13 @@
-//! Safe mode: pauses charges and releases, and nothing else, while a pushed High alert stays
-//! unacknowledged (OPS-001, OPS-023, OPS-024, FEE-038).
+//! Safe mode: pauses charges and releases while an urgent alert waits too long for the owner.
 //!
-//! A High alert here (OPS-001) is an open `ops.alert` with an `ops.alert_push` row
-//! (written by the push, OPS-029, OPS-032) that is `critical`, or `high` and of one of the
-//! [`SAFE_MODE_KINDS`] (the OPS-004 alerts other than the email sending-limit one). The delivery
-//! alert, the email-limit alert, both vault-read alerts and the failed-text call-back alert never
-//! start it (OPS-023). "Unacknowledged" is `resolved_at IS NULL`: every acknowledgement,
-//! by the owner or automatic, resolves the alert.
+//! An alert counts when it was pushed to the phone, is still open, and is critical or one of
+//! [`SAFE_MODE_KINDS`]. After [`SAFE_MODE_AFTER`] safe mode starts; when no such alert is open it
+//! ends. [`safe_mode_on`] also looks at the alerts themselves, so it holds even when the worker is
+//! down. It pauses charges and releases and nothing else: texts never stop, and nothing here
+//! charges anyone.
 //!
-//! The state is the one `ops.safe_mode` row (migration 0192). [`run_safe_mode_check`], the
-//! [`SAFE_MODE_KIND`] task re-queued every [`SAFE_MODE_EVERY`], turns it on once such an alert's
-//! push is [`SAFE_MODE_AFTER`] old and off once no such alert is open (any push age: "no other
-//! High alert open", TD-OPS-06), each change with one audit row. [`safe_mode_on`] answers the
-//! flag OR an overdue alert by the database's `now()`, so safe mode never fails open between
-//! checks or with the worker stopped. Only `charges_paused` and `server`'s `release_sink.rs` and
-//! `release_hold.rs` read it, texts never; nothing here starts either (FEE-016).
+//! Test design: TD-OPS-06.
+//! Requirements: FEE-016, FEE-038, OPS-001, OPS-004, OPS-023, OPS-024, OPS-029, OPS-032.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
@@ -30,12 +23,18 @@ use crate::models::{Actor, AuditEntry, Change, OpsError};
 /// The `core.task` kind of the safe-mode check (OPS-001); `server` registers
 /// [`run_safe_mode_check`] for it and `worker.rs` queues the first at start.
 pub const SAFE_MODE_KIND: &str = "ops.safe_mode_check";
-/// How often the safe-mode check runs.
+/// How often the safe-mode check runs. Each run queues the next.
+/// A stopped worker does not open a gap: [`safe_mode_on`] reads the alerts too.
 pub const SAFE_MODE_EVERY: SignedDuration = SignedDuration::from_mins(1);
-/// OPS-001, OPS-004: the `high` alert kinds that start safe mode (a `critical`
-/// alert of any kind does too): Stripe or webhook errors, the failed health check, the nightly
-/// ledger difference and the suspended Twilio number. `ops.delivery_low`, `ops.email_limit`,
-/// both `privacy.vault_read_*` kinds and `messaging.call_back_due` are left out.
+/// The `high` alerts that start safe mode; a `critical` alert of any kind does too
+/// (OPS-001, OPS-004, OPS-023).
+///
+/// They are the ones that put money at risk or leave people out of reach: errors from Stripe or
+/// webhooks, a failed health check, a difference in the nightly ledger check, and a suspended
+/// Twilio number.
+///
+/// Left out on purpose, because pausing charges would not help: `ops.delivery_low`,
+/// `ops.email_limit`, both `privacy.vault_read_*` kinds and `messaging.call_back_due`.
 pub const SAFE_MODE_KINDS: [&str; 4] = [
     VENDOR_ALERT,
     HEALTH_ALERT,
@@ -43,7 +42,8 @@ pub const SAFE_MODE_KINDS: [&str; 4] = [
     NUMBER_SUSPENDED_ALERT,
 ];
 /// How long a pushed, open alert that starts safe mode (critical, or High of one of the
-/// [`SAFE_MODE_KINDS`]) may stay unacknowledged before safe mode starts (OPS-001).
+/// [`SAFE_MODE_KINDS`]) may stay unacknowledged before safe mode starts (OPS-001). Every
+/// acknowledgement, by the owner or automatic, closes the alert, so an open one is an unread one.
 pub const SAFE_MODE_AFTER: SignedDuration = SignedDuration::from_hours(24);
 /// The audit action written when safe mode turns on (subject `ops.safe_mode`, nil ID).
 pub const SAFE_MODE_ON_ACTION: &str = "ops.safe_mode_on";

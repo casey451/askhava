@@ -1,28 +1,11 @@
-//! Rate limits on new requests, and the shared limit check every module's limits run through
-//! (SEC-014, SEC-015, SEC-040).
+//! Rate limits on new requests, and the shared check every module's limits run through.
 //!
-//! A [`Limit`] is a code-name scope, a ceiling and a [`Window`]; [`admit`] counts one request in
-//! each `(Limit, Key)` pair, narrowest first, through `core`'s one atomic upsert
-//! (`laftly_core::api::rate_limit_hit`), so the count is exact across web processes (SEC-040),
-//! and stops at the first pair over its ceiling: a wider bucket is never spent by a refused
-//! request. The narrower buckets a refused request already counted stay counted: `core`'s counter
-//! only adds, so a refusal by a wider limit costs the narrower keys one hit each. The
-//! first refusal of a scope in a window raises one `ops` alert named by the scope, High unless
-//! the limit is [`Limit::quiet`] (SEC-015); later refusals in that window raise none. The
-//! refusal that takes the marker tries the alert [`ALERT_TRIES`] times. A bucket
-//! is a scope plus an IP or a record ID, never a phone or email (PRIV-002). Intake's own limits
-//! are [`admit_new_request`]'s: 5 new requests per phone per hour (SEC-014, a Normal alert), per
-//! IP, and all numbers together per hour, so a burst of 100 fake requests is blocked and alerted
-//! High (SEC-015). It counts on a connection the caller hands it, so the inbound text route counts
-//! inside the delivery's transaction. [`count_emergency_request`] counts a
-//! 911-list first text's new request in [`REQUESTS_ALL`] only, after the delivery committed, and
-//! never refuses (SEC-015, INT-002). `portals` keeps the sign-in, code,
-//! sign-up and quote limits and runs them through [`admit`].
-//!
-//! SEC-014, SEC-040: [`admit_web_chat`] counts each new web-chat session in its
-//! own [`WEB_CHATS_PER_IP`] namespace (10 per trusted IP per clock hour, an IPv6 client by its /64;
-//! with no IP one shared bucket, outside the live environment only) on the caller's transaction, and
-//! [`PRE_CODE_TURNS`] is the message turns one session gets before its request opens.
+//! The count is one atomic database step, so it is exact across web processes. Limits are checked
+//! narrowest first, and the first one over its ceiling stops the check. The first refusal in a
+//! window raises one alert.
+//! A bucket is named by an IP or a record ID, never a phone or an email. A 911 text is counted but
+//! never refused.
+//! Requirements: INT-002, PRIV-002, SEC-014, SEC-015, SEC-040.
 
 use std::net::IpAddr;
 
@@ -42,7 +25,8 @@ pub const REQUESTS_PER_PHONE: Limit = Limit::hourly("intake.requests_per_phone",
 /// New requests one client IP may open per hour (web requests, SEC-014, SEC-040).
 pub const REQUESTS_PER_IP: Limit = Limit::hourly("intake.requests_per_ip", 10);
 /// New requests all numbers together may open per hour; past it a burst is refused and
-/// alerted (SEC-015).
+/// alerted (SEC-015). A first text on the 911 list is counted here only, after it was handled,
+/// and is never refused ([`count_emergency_request`]).
 pub const REQUESTS_ALL: Limit = Limit::hourly("intake.requests_all", 40);
 /// New web-chat sessions one trusted client IP may start per clock hour, apart from the
 /// new-request and code-send counters (SEC-014, SEC-040).
@@ -55,10 +39,12 @@ pub const CODE_TRIES_PER_NUMBER: Limit = Limit {
     window: Window::CodeLife,
     alert: Severity::High,
 };
-/// Message turns one web-chat session is admitted before its request opens.
+/// Message turns one web-chat session is admitted before its request opens. Until then nobody has
+/// proved a phone number, so this keeps a script from talking on for free.
 pub const PRE_CODE_TURNS: i32 = 10;
 
-/// Why a limit could not be checked; no variant carries a value (SEC-001).
+/// Why a limit could not be checked; no variant carries a value (SEC-001). Every caller refuses the
+/// request on either one: a limit that can't be counted must not let everyone through.
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum LimitError {
     /// The counter upsert failed.
@@ -70,6 +56,9 @@ pub enum LimitError {
 }
 
 /// How long a limit's window is.
+///
+/// Windows follow the clock, not the first request, so all web processes count in the same one. A
+/// person who hits a limit late in the window can therefore try again soon after.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Window {
     /// Ten clock minutes, as long as a texted code lives (SEC-055).
@@ -81,11 +70,20 @@ pub enum Window {
 }
 
 /// One rate limit: its code-name scope (also the alert kind), ceiling and window (SEC-014).
+///
+/// [`admit`] counts one request in each limit it is given, the narrowest first, and stops at the
+/// first one over its ceiling. So a refused request never spends a wider limit. The narrower ones
+/// it already counted stay counted, since `core`'s counter only adds: a refusal by a wider limit
+/// costs each of them one.
+///
+/// The first refusal of a scope in a window raises one `ops` alert, and later ones raise none. The
+/// refusal that raises it tries [`ALERT_TRIES`] times (SEC-015).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limit {
-    /// The bucket prefix and the `ops` alert kind, such as `intake.requests_per_phone`.
+    /// The bucket prefix and the `ops` alert kind, such as `intake.requests_per_phone`. A changed
+    /// scope starts a new count and a new kind of alert.
     pub scope: &'static str,
-    /// Requests allowed per window.
+    /// Requests allowed per window; the next one is refused.
     pub max: i32,
     /// The window.
     pub window: Window,
@@ -116,7 +114,9 @@ impl Limit {
         }
     }
 
-    /// The same limit with a Normal alert: one person's limit, not a burst.
+    /// The same limit with a Normal alert: one person's limit, not a burst. A Normal alert waits
+    /// for the owner's weekly digest instead of interrupting them, since one person who tries too
+    /// often is no sign of an attack.
     #[must_use]
     pub const fn quiet(self) -> Self {
         Self {
@@ -127,6 +127,10 @@ impl Limit {
 }
 
 /// What one limit counts by.
+///
+/// It is an address, a record ID or everyone. A phone or an email is never a key, because the
+/// counter's rows and the alerts are not in the vault. An IPv6 client counts by its /64 network,
+/// which one home usually has to itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Key {
     /// The client IP as `core::api::ClientIpPolicy::client_ip` reads it (SEC-040).
@@ -222,7 +226,7 @@ pub async fn admit(
 
 /// Logs that `limit` could not be counted or its alert not written, by scope alone, and gives `error`
 /// back. Every caller refuses on it, and most answer as for a full limit, so without this line an
-/// outage reads as visitors trying too often (SEC-014, SEC-048, R5).
+/// outage reads as visitors trying too often (SEC-014, SEC-048).
 fn unkept(limit: Limit, error: LimitError) -> LimitError {
     tracing::error!(limit = limit.scope, %error, "a rate limit could not be kept");
     error

@@ -1,9 +1,8 @@
-//! The log line a failed call to the code provider (Verify) leaves behind a homeowner page.
+//! Writes one log line when Twilio Verify fails behind a homeowner page.
 //!
-//! She sees what a refused or wrong code shows, so nothing tells a stranger what happened (SEC-026).
-//! Without a line here an outage looks like
-//! wrong codes to the operator too (R5).
-//! Requirements: SEC-008, SEC-026, PRIV-016, PRIV-031.
+//! The homeowner sees the same page as for a wrong code, so a stranger learns nothing. Without this
+//! line an outage would look like wrong codes to the operator too.
+//! Requirements: PRIV-016, PRIV-031, SEC-008, SEC-026.
 
 use axum::response::Response;
 use laftly_portals::api::{HomeownerError, RequestError};

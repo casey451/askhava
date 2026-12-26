@@ -1,5 +1,4 @@
 //! Cuts phone-shaped numbers, emails, handles, links, domains and gate codes.
-//!
 //! Requirements: AI-002, AI-020.
 
 use std::ops::Range;

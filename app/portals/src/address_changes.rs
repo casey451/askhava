@@ -1,15 +1,11 @@
-//! The notice and backup address changes behind
-//! SEC-038's step-up (BIZ-040, BIZ-043, SEC-024).
+//! Changing the notice address or the backup address, behind a fresh code.
 //!
-//! [`request_address_change`] passes `require_step_up` first (under
-//! `SensitiveChange::NoticeAddress` or `BackupAddress`), then mints the typed address's mailbox
-//! on the server with `privacy::api::mailbox_for` (never a posted ID) and asks
-//! `businesses` for the change, which returns the code the composition emails to the new address
-//! only. The old notice address keeps every notice until [`confirm_address_change`] takes that
-//! code; `businesses` then queues the email telling the old address (for a backup, the person's
-//! main address). The code form carries the typed address again and its mailbox is minted again
-//! (the same one); a backup's code needs only the member. [`remove_backup_address`] needs
-//! the same step-up. `server::address_changes` serves the page and its forms.
+//! Notices carry job offers, so a stolen session must not be able to redirect them. The step-up
+//! comes first, then a code goes to the new address only.
+//! Never break: the old notice address keeps every notice until that code comes back, and it is
+//! told of the change. The mailbox is made on the server from the typed address, never taken from a
+//! posted ID. `server::address_changes` serves the page and its forms.
+//! Requirements: SEC-024, SEC-038, BIZ-040, BIZ-043.
 
 use askama::Template;
 use jiff::Timestamp;

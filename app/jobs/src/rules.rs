@@ -1,14 +1,11 @@
-//! Pure job-lifecycle rules: which moves are allowed and when each waiting status times out
-//! (JOB-002, JOB-003; `docs/architecture.md` section 6). No I/O; property-tested in
-//! `tests/prop_job_machine.rs`.
+//! The rules of a job's life with no database: which moves are allowed and when a wait ends.
 //!
-//! The timeouts here are each waiting status's backstop timer, set when the job enters it, on the
-//! business clock (8 a.m. to 8 p.m. Arizona time every day, JOB-007) or, for an emergency
-//! job's confirm and payment waits, the 60-minute emergency clock (PICK-044). Later tasks add the
-//! finer timers that are not status moves (the Intake reminder at 24 hours, HOLD and away-time
-//! extensions, the Connected call check and check-ins). [`connected_move`] is where a Connected
-//! job's check-in reply leads (JOB-015) and [`after_windows`] what happens once every card's quote
-//! window has ended (JOB-025, TXT-042).
+//! The waits run on the business day, 8 a.m. to 8 p.m. Arizona time, or on a 60-minute clock for an
+//! emergency. [`connected_move`] says where a check-in reply leads, and [`after_windows`] what
+//! happens when every business's time to quote has ended. `tests/prop_job_machine.rs` checks them
+//! at random.
+//!
+//! Requirements: JOB-002, JOB-003, JOB-007, JOB-015, JOB-025, PICK-044, TXT-042.
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{add_business_minutes, arizona, arizona_time};

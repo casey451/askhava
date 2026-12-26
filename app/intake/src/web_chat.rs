@@ -1,50 +1,13 @@
-//! The web-chat conversation (INT-001, INT-020, INT-043, INT-047, CON-025, AI-021, SEC-014,
-//! PRIV-001, PRIV-008).
+//! The web chat's conversation, from the first message to the request it opens.
 //!
-//! The site pages call these through `intake::api`. [`start_chat`] keeps a session by the
-//! SHA256 digest of its key and its INT-047 source (an active registered `g` code, else `web`),
-//! and records no consent. Before the code is checked, [`chat_message`] only screens: a 911-list match answers
-//! the INT-004 text for the chat to show (also with the texting number suspended), a
-//! business-intent message `business_signup_reply` (shown, never texted, CON-025); nothing is
-//! queued and no AI or adapter is called (AI-021). [`send_code`] puts the typed number in the vault
-//! (`privacy::api`, which gives the contact ID) and sends only the Verify code through the
-//! [`CodeStep`] trait the composition implements over `adapters`.
-//! [`check_code`] calls [`CodeStep::check`] only when the number's blind index is the session's
-//! own contact. After verification, only a new request spends SEC-014 admission. Each browser
-//! opens or joins a web request (the first message ID and source stay with that request),
-//! records the presented consent (channel `web_chat`, this session) and audits it as shown.
-//! No consent text is queued. Verified messages use the page sink under the request
-//! lock; a carrier consent record transfers the request away from browser dispatch. Once the
-//! session's request closes, its next message sends it back to before the code, so a new request
-//! opens only through [`check_code`]. A number on the suppression list gets
-//! [`ChatError::OptedOut`] and no code (CON-013). The page's consent text is the text the
-//! switch sends. No number is logged, stored outside the vault or put in an error.
-//!
-//! INT-038, CON-008, CON-010, CON-022, CON-035, TXT-002, TXT-041: after
-//! the code an opt-out word or phrase lists the session's number by its stored blind-index digests
-//! (`privacy::api::phone_digests`, `messaging::api::suppress_indexed`, channel `web_chat`) and
-//! shows CON-009's words; nothing else runs. INT-038's stop runs on the pre-code screen (after the
-//! 911 check) and inside page dispatch (under 13 the current session is detached in the stop transaction). The first message's language code is kept on the session and
-//! decides the consent text's language, and TXT-041's line, in [`check_code`].
-//!
-//! INT-027, PRIV-005, PRIV-008, AI-003, AI-020: [`chat_raw_message`], the
-//! composition's entry, also holds the raw words, the vault and the LIST's names; while her
-//! name-and-address question is open the turn goes to the page address handler, so her answer
-//! lands on her vault contact and never in the kept description. [`chat_contact`] gives the
-//! composition the verified session's contact for its vault-name scrub, and [`chat_opt_out`] is
-//! the turn after a vault read that failed.
-//!
-//! SEC-055: the session holds one code challenge at a time
-//! (purpose, contact, generation, first successful send, ten-minute expiry, Verify SID, used
-//! time; `wrong_tries` is its reserved-try count). [`send_code`] claims it before Verify and a
-//! successful send completes only its own generation; [`check_code`] reserves one of five tries
-//! on the exact live challenge before Verify, then revalidates and uses it once in the opening
-//! transaction. No row lock is held across Verify.
-//!
-//! SEC-014, SEC-040, SEC-042: [`admit_chat`] runs first on every route `POST`.
-//! A new key's first message creates the session bound to the digest of the guard's
-//! cookie-derived token and counts it per trusted IP; every later `POST` must come from that
-//! browser within the binding's life, and unverified messages spend [`PRE_CODE_TURNS`].
+//! Before the phone code is right, a message is only screened: for danger, for age and for a
+//! business asking to join. Nothing is queued, and no AI is called.
+//! A right code opens or joins the request and records the consent the page showed. Codes and tries
+//! are claimed in the database before Verify is called, so two tabs can't spend one twice. The
+//! typed number lives in the vault only.
+//! Requirements: AI-003, AI-020, AI-021, CON-008, CON-009, CON-010, CON-013, CON-022, CON-025,
+//! CON-035, INT-001, INT-004, INT-020, INT-027, INT-038, INT-043, INT-047, PRIV-001, PRIV-005,
+//! PRIV-008, SEC-014, SEC-040, SEC-042, SEC-055, TXT-002, TXT-041.
 
 use std::net::IpAddr;
 
@@ -88,13 +51,23 @@ mod code_limits;
 use code_limits::{admit_send, number_has_tries};
 
 /// Code tries one challenge may reserve; past it [`check_code`] calls nothing (CON-025, SEC-055).
+/// `code_limits` counts the tries on the number too, across every chat, so opening a new chat
+/// gives no new tries.
 pub const MAX_CODE_TRIES: i32 = 5;
 
-/// SEC-055: a challenge lives ten minutes from its first successful send.
+/// SEC-055: a challenge lives ten minutes from its first successful send. Sending the code again
+/// does not make it live longer, so the tries on one code stay few.
 const CODE_LIFE: jiff::SignedDuration = jiff::SignedDuration::from_mins(10);
 
-/// The page's two calls to Twilio Verify, implemented by the composition over
-/// `adapters::api::VerifyAdapter`; a full number is never logged.
+/// The page's calls to Twilio Verify. `server` implements them over `adapters::api::VerifyAdapter`,
+/// since this crate may not call `adapters`. A full number is never logged.
+///
+/// A session holds one code challenge at a time: its purpose, contact, generation, first
+/// successful send, ten-minute life, Verify SID and time of use. [`send_code`] claims it before it
+/// calls Verify, and a send completes only its own generation. [`check_code`] reserves one of the
+/// tries on that exact challenge before it calls Verify, and uses the challenge up in the
+/// transaction that opens the request. So two tabs, or a retry, can't share a try or open two
+/// requests. No row lock is held while Verify answers (SEC-055).
 pub trait CodeStep: Sync {
     /// CON-025: read the live homeowner number before Verify or opening a request.
     /// Legacy callers without texting configuration remain on the web path.
@@ -128,7 +101,9 @@ pub trait CodeStep: Sync {
         contact: Option<Uuid>,
         now: Timestamp,
     ) -> impl Future<Output = Result<bool, ChatError>> + Send;
-    /// Whether `code` is the one sent to `number`.
+    /// Whether `code` is the one sent to `number`. An error means that Verify gave no answer. It
+    /// never means yes, and the try stays spent, or a visitor could make failures on purpose to get
+    /// more tries.
     fn check(
         &self,
         number: &SecretString,
@@ -173,17 +148,33 @@ pub enum ChatError {
 }
 
 /// One chat message: its page-sent ID (the PRIV-008 message ID), scrubbed words and time.
+///
+/// The ID and the session's source stay with the request the message opens. The source is a
+/// registered link code, or `web` without one, so the owner can see where requests come from
+/// (INT-047).
 #[derive(Debug, Clone, Copy)]
 pub struct ChatIn<'a> {
     /// One UUID per chat message, sent again by a retried POST.
     pub message_id: Uuid,
-    /// The scrubbed words, never the raw text.
+    /// The scrubbed words, never the raw text. Words from before the code are not kept by the
+    /// server: the page sends them again with the code, and they are screened and scrubbed anew.
     pub words: &'a str,
     /// When it arrived.
     pub received_at: Timestamp,
 }
 
 /// What [`chat_message`] did.
+///
+/// Before the code is checked, a message only gets the 911 screen, the age stop and the check for a
+/// business that wants to join, in that order. Each answer is shown in the chat. Nothing is queued
+/// and no AI or adapter is called, because nobody has proved who is writing (AI-021, CON-025). The
+/// 911 words are shown even while texting is switched off.
+///
+/// After the code, an opt-out word lists the session's number at once and nothing else runs
+/// (CON-008, CON-010). An answer to the open name-and-address question goes to the vault and never
+/// into the kept description (INT-027). Any other message runs the next intake step. Once the
+/// request closes, the next message starts again before the code, so a new request always
+/// needs a new code.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ChatAnswer {
     /// A text for the chat to show (`template`, rendered): before the code, with nothing queued;
@@ -205,6 +196,11 @@ pub enum ChatAnswer {
 pub type ChatRaw<'a> = (RawReply<'a>, &'a [(Uuid, String)]);
 
 /// What [`check_code`] did.
+///
+/// Verify is called only when the typed number is the one the code went to. A right code opens a
+/// request or joins the open web request of that number. It records the consent the page showed
+/// (channel `web_chat`), which never allows a text (CON-005, CON-021). Only a new request counts
+/// against the limit on new requests (SEC-014).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Checked {
     /// The right code: the request and an empty queue (CON-025).
@@ -231,6 +227,10 @@ pub struct ChatSettings {
 }
 
 /// One session row: IDs, codes and flags only (PRIV-001).
+///
+/// It is found by the SHA256 digest of the page's key, so the table holds no key that opens a chat.
+/// It is also bound to the browser that started it: every later `POST` must come from that
+/// browser ([`admit_chat`], SEC-042).
 struct Session {
     id: Uuid,
     source: String,
@@ -1329,7 +1329,8 @@ pub async fn check_code<C: CodeStep>(
 }
 
 /// Check a page code and replay its untrusted pre-code description only on a fresh open.
-/// Missing words ask for the description again; legacy `check_code` does not replay.
+/// Missing words ask for the description again; [`check_code`] does not replay. Tests call this:
+/// `server` uses [`check_code_replay_pooled`], which holds no connection during Verify.
 ///
 /// # Errors
 /// The code check, vault or intake transaction may fail; no partial open is committed.
@@ -1868,10 +1869,10 @@ fn opening_language(s: &Session, chat: ChatSettings) -> Language {
     consent_language(wanted, chat.settings.spanish_conversations_on)
 }
 
-/// D-5997 ruling 5: the page-only line for a request already open by text, never queued.
+/// The page-only line for a request already open by text; it is never queued.
 pub const EXISTING_TEXT_TEMPLATE: &str = "web_existing_text_request";
 
-/// D-5997 ruling 5: the code step's [`EXISTING_TEXT_TEMPLATE`] line, in `language` already chosen
+/// The code step's [`EXISTING_TEXT_TEMPLATE`] line, in `language` already chosen
 /// by [`consent_language`].
 fn existing_text_request(language: Language) -> Result<Checked, IntakeError> {
     Ok(Checked::Stopped(
@@ -1892,7 +1893,7 @@ fn existing_text_line(language: Language) -> Result<String, IntakeError> {
     .body)
 }
 
-/// CON-025, D-5997 ruling 5: the page's [`EXISTING_TEXT_TEMPLATE`] line after a later turn meets
+/// CON-025: the page's [`EXISTING_TEXT_TEMPLATE`] line after a later turn meets
 /// the request's text consent, in the chat's language while Spanish conversations are on and in
 /// English while they are off (English for an unknown session); returned with its language.
 /// # Errors
@@ -1997,7 +1998,8 @@ pub enum ChatStep {
     Then(Step),
 }
 
-/// INT-043: the web-chat column of the "Intake order" table for `path` (the path it's on).
+/// The web-chat column of the "Intake order" table for `path`, for tests that compare the page's
+/// steps with it (INT-043).
 #[must_use]
 pub fn web_chat_order(path: Path, emergency: bool) -> Vec<ChatStep> {
     let page = [

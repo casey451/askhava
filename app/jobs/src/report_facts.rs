@@ -1,11 +1,6 @@
-//! Each listed job's category and job types for
-//! the monthly intake accuracy report (OPS-040).
-//!
-//! [`report_facts`] reads, in one statement however many jobs are listed, the latest
-//! `jobs.job_facts` row by `seq` of each job: its catalog category code and all of its candidate
-//! job type codes, with the version selected at intake for that category.
-//! A job with no row is left out, as [`crate::job_facts::job_facts`]' `None`.
-//! Codes only, no personal data.
+//! Reads the trade and job types of many jobs at once, for the monthly accuracy report.
+//! A job with none stored is left out. Codes only, no personal data.
+//! Requirements: OPS-040.
 
 use std::collections::BTreeMap;
 

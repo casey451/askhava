@@ -1,18 +1,12 @@
-//! Opening a pick's one PaymentIntent (FEE-047, SEC-018).
+//! Opens a pick's one PaymentIntent, and finds it again when Stripe's answer was lost.
 //!
-//! [`open_intent`] creates the intent on the first Confirm-page load under the key derived from
-//! `pick-<id>-intent`, and stores it. Stripe makes the intent before any row can name it, so a
-//! lost answer or a failed insert leaves one that `payments` does not know. The same key finds it
-//! again, but Stripe removes a key once it is at least 24 hours old, and a weekend's Confirm
-//! window is longer. So `payments.intent_start` keeps when the pick's create was first started,
-//! written before Stripe is called and never changed. The load that writes the mark creates the
-//! intent. Every later load with no stored intent first reads the customer's PaymentIntents from
-//! Stripe's list and stores the one whose `metadata[pick_id]` is the pick's; only a full list
-//! without a live one leads to a create, and a list that can't be read to a later try.
-//!
-//! The create after a lookup uses the same key (same parameters too: the customer and the fee of a
-//! pick never change), so two loads that both found nothing still make one intent. No transaction,
-//! row lock or pooled connection is held across a Stripe call (R11).
+//! [`open_intent`] creates the intent on the first load of the Confirm page. A lost answer leaves
+//! an intent at Stripe that no row names, and Stripe forgets an idempotency key after about a day,
+//! which is shorter than a weekend's Confirm window. So `payments.intent_start` marks the first try
+//! before Stripe is called. Every later load with no stored intent searches the customer's intents
+//! at Stripe first, and creates one only when a full list shows none.
+//! Never hold a transaction, row lock or pooled connection across a Stripe call.
+//! Requirements: FEE-047, SEC-018.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;

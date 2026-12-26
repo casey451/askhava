@@ -1,8 +1,8 @@
-//! A business's self-pause and own quiet times (TD-QH-03 and T182's cases of TD-BIZ-02: BIZ-010,
-//! D-028, D-085, D-968, D-969).
+//! Checks a business's own pause and its own quiet times.
 //!
-//! The pure cases walk every quarter-hour window against every minute of the day; the database
+//! The pure cases walk every quarter-hour window against every minute of the day. The database
 //! cases run on a fresh database with fake IDs only.
+//! Requirements: BIZ-010, TD-BIZ-02, TD-QH-03.
 
 use jiff::Timestamp;
 use jiff::civil::{Time, time};

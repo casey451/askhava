@@ -1,7 +1,7 @@
-//! The agency rules against the written oracle and the catalog files (TD-LIC-06, TD-LIC-17;
-//! LIC-012 to LIC-016, LIC-047, D-110): matching examples M09 to M12 from
-//! `docs/catalog/matching_examples.yaml`, the license map's `agencies` section, the catalog's
-//! pest row and the migration's agency codes all agree with `models::Agency`.
+//! Tests the agency rules against `docs/catalog/matching_examples.yaml` and the catalog files.
+//! The license map, the catalog, the migration's codes and `models::Agency` must all agree.
+//! Test design: TD-LIC-06, TD-LIC-17.
+//! Requirements: LIC-012, LIC-013, LIC-014, LIC-015, LIC-016, LIC-047.
 
 use std::collections::{BTreeMap, BTreeSet};
 

@@ -1,14 +1,11 @@
-//! A quote's notes box: up to 300 characters about
-//! the job only (PICK-052, PICK-007, BIZ-022).
+//! Checks the notes a business writes on a quote: about the job only, up to 300 characters.
 //!
-//! [`check_note`] is pure: it sends a note back with the reason when it is too long, holds a
-//! contact detail the card gate cuts (the same `text_bounce` the quote uses) or holds a phrase on
-//! [`OFF_PLATFORM`] (or "outside <brand>"). [`screen_note`] adds the AI check while AI is on: the
-//! caller's [`NoteScreener`] (the `ai` crate's, or the stand-in during the build) flags a note
-//! that steers the homeowner away, criticizes another business or makes a WORD-003 claim. It is
-//! handed only the note as `privacy::api::scrub` left it (AI-002, AI-004). Run it
-//! before the quote's transaction, never inside it (rust brain R11). A note that passes is kept
-//! and shown exactly as written. [`NoteProblem`] never carries the note's words (R6).
+//! [`check_note`] refuses a contact detail or an invitation to deal outside the service, and says
+//! why. A note that passes is kept and shown exactly as written. An error never repeats the note's
+//! words. Not connected yet: [`screen_note`], the AI's extra look at a scrubbed note; nothing calls
+//! it.
+//!
+//! Requirements: AI-002, AI-004, BIZ-022, PICK-007, PICK-052, WORD-003.
 
 use std::future::Future;
 
@@ -106,7 +103,7 @@ impl NoteProblem {
 }
 
 /// The note's words as `core`'s one normalization reads them (no invisible mark, no fullwidth
-/// form, no accent, lower case: D-7425), joined by single spaces.
+/// form, no accent, lower case), joined by single spaces.
 fn words(text: &str) -> String {
     let folded = fold_text(text);
     let parts = folded.split(|c: char| !c.is_alphanumeric());
@@ -163,8 +160,9 @@ fn scrubbed(note: &str) -> ScrubbedText {
     scrub(note, &known, &mut NameMemory::default())
 }
 
-/// PICK-052, AI-002, AI-004: [`check_note`], then, while AI is on (`ai` is some), the AI
-/// check on the scrubbed note; with no screener nothing is scrubbed or called.
+/// Not connected yet: nothing calls this. [`check_note`], then, while AI is on (`ai` is some), the
+/// AI check on the scrubbed note; with no screener nothing is scrubbed or called (PICK-052, AI-002,
+/// AI-004).
 ///
 /// # Errors
 ///

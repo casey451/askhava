@@ -1,17 +1,12 @@
-//! The homeowner's share box at the pick (PICK-049).
+//! Logs the homeowner's consent to share their first name and job address with a business.
 //!
-//! The pick review step's box "Share my first name and the job address with <Business> once they
-//! accept." starts unticked and is required to pick: the final Pick refuses an unticked box and
-//! stores nothing. [`tick_share`] logs a ticked final Pick, tied to her browser (the SHA256 of the
-//! page's CSRF token; `migrations/0158_picks_share_box.sql`). As `backup_choice` does,
-//! `for_quote` holds the quote's kept shown number, found by its business, never a page place: a
-//! place moves when a quote received earlier is confirmed later, and her tick would then stand for
-//! a business she never agreed to share with (PICK-008). A quote never shown has no number, so its
-//! tick is not stored and no pick of it goes on;
-//! [`share_ticked`] tells the code step whether that browser ticked it for that quote, and
-//! [`bind_share`] logs the tick with the pick, in the transaction that stores (or keeps) the pick
-//! after her code passed. Each row is new; nothing is updated or deleted. A tick this browser already
-//! gave for that quote stores no second row: the first one stands.
+//! The box starts unticked, and the page pick refuses to go on without it. [`tick_share`] ties the
+//! tick to the browser, [`share_ticked`] tells the code step it is there, and [`bind_share`] logs
+//! it with the pick once the code passed. Rows are only ever added.
+//! A tick is stored under the quote's kept shown number, never its place on the page: a place can
+//! move to another business, and the consent would then name one the homeowner never agreed to. A
+//! quote with no number yet can't be picked.
+//! Requirements: PICK-008, PICK-049.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

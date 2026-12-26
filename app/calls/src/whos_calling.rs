@@ -1,34 +1,14 @@
-//! The who's-calling text (TXT-027, QH-004, TXT-014).
+//! Texts the homeowner which business will call, and from what number.
 //!
-//! After a release opens the job's masked line, `picks` queues one [`WHOS_CALLING_KIND`] task per
-//! pick with [`queue_whos_calling`] (IDs, the request number and the emergency flag only, never a
-//! contact value, PRIV-002). Its handler, [`run_whos_calling`], registered in `server`, calls
-//! [`send_whos_calling`]: it reads the line opened for that pick's job, business and homeowner
-//! contact (none yet: the task fails and runs again after its backoff, so a line that opens later
-//! through `picks.line_retry` still gets the text once), then asks `messaging::api::send_window`
-//! when the text may go. An emergency job's text goes at once at any hour (QH-004, stored exempt);
-//! a regular job's goes now inside her window, else one more task is queued at the window's start
-//! and the text waits for it (QH-001, QH-006); an opted-out or untextable number gets nothing
-//! (CON-013, QH-003). The text names the business by its public name
-//! (`businesses::api::public_names`, [`generic_name`] when it has none) and the masked number;
-//! an email-contact pick (PICK-018) gets [`WHOS_CALLING_EMAIL_TEMPLATE`]'s words instead, still by
-//! text (TD-TXT-29). Both templates are important texts (`messaging`'s `IMPORTANT_TEMPLATES`),
-//! so failed sends are retried, then emailed (TXT-014, TXT-015). The outbox keys the text by its
-//! template, job, pick and recipient, so a repeated task never sends it twice.
+//! `picks` queues one task per pick after a release. The text waits until the masked line is open,
+//! so a line that opens late still gets it, once. It goes at once for an emergency and otherwise
+//! inside texting hours. It follows the language of the request, and English when that can't be
+//! read. Each run checks the opt-out list, the request's own texting consent and that the pick
+//! still stands; when any of those reads fails, the task runs again and does not guess.
 //!
-//! Her language (TXT-039): `calls` may not read `intake`, so the
-//! composition passes a [`JobLanguage`] to [`run_whos_calling_in`] (`server` gives it
-//! `intake::api::job_language`); the text and [`generic_name`] then follow her request's language.
-//! [`run_whos_calling`] and [`send_whos_calling`] read none and stay English, and a failed read
-//! sends English rather than holding a time-critical call text.
-//!
-//! Her consent (CON-005, CON-021): [`run_whos_calling_consented`] also
-//! takes a [`JobSms`] (`server` gives it `intake::api::job_sms_consented`, the request's own
-//! `sms` record) and asks it before her send window: a request without one queues nothing, reads
-//! no phone and finishes as [`WhosCallingSent::NotTextable`]; a failed read fails the task so it
-//! runs again (fail closed). The worker also reads the pick's release through [`CallRelease`]
-//! on every run, including a quiet-hours deferral and tasks queued before this check existed.
-//! A closed or superseded line ends the task without sending.
+//! Test design: TD-TXT-29.
+//! Requirements: CON-005, CON-013, CON-021, PICK-018, PRIV-002, QH-001, QH-003, QH-004, QH-006,
+//! TXT-014, TXT-015, TXT-027, TXT-039.
 
 use std::future::Future;
 use std::pin::Pin;

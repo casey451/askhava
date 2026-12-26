@@ -1,7 +1,6 @@
-//! A vault or remembered name is matched in one canonical form (AI-003, AI-020; D-7419): accents
-//! off, a possessive `'s` off, and each part of a word joined by inner punctuation compared on its
-//! own, on both the name side and the text side. Hermes L-0899, L-0901 and L-0902 each failed on
-//! main 6e0db290c. All names are fake.
+//! Tests that a known name is found whatever its accents, possessive or hyphens.
+//! All names are fake.
+//! Requirements: AI-003, AI-020.
 
 use secrecy::SecretString;
 

@@ -1,8 +1,8 @@
-//! The daily delete of old code challenges.
-//! Requirements: PRIV-010, SEC-055, PRIV-011.
+//! Deletes old code challenges once a day.
 //!
-//! A challenge is live for 10 minutes. Its row, record IDs and times only, stays 30 days from the
-//! day it was made, whoever it was for, so "Delete my data" leaves none behind for longer either.
+//! A challenge is live for 10 minutes. Its row, IDs and times only, is kept 30 days from the day it
+//! was made, whoever it was for, so "Delete my data" leaves none behind for longer either.
+//! Requirements: PRIV-010, PRIV-011, SEC-055.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

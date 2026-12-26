@@ -1,29 +1,14 @@
-//! The payments adapter: Stripe behind one trait (FEE-032, SEC-018, SEC-032).
+//! The payments adapter: every call the app makes to Stripe, behind one trait.
 //!
-//! Only `payments` (and `server` wiring it) may hold this adapter (FEE-032).
-//! Every create carries a derived idempotency key with no personal
-//! data, and nothing here retries a charge (FEE-016); Stripe's form encoding
-//! and `Authorization: Bearer` key, so the stand-in, test mode and live differ
-//! only by the base URL and key.
+//! Only `payments`, and `server` which wires it, may hold this adapter. Every create carries a
+//! derived idempotency key with no personal data, and nothing here retries a charge: a decline goes
+//! back to the caller. `create_refund` answers only an ID; [`PaymentsAdapter::send_refund`] also
+//! gives the status. A payment's client secret stays a [`SecretString`], out of logs, and reaches
+//! the page only when a bank asks for an approval. The stand-in, test mode and live differ only by
+//! base URL and key.
 //!
-//! A refund is read as Stripe reports it: [`PaymentsAdapter::send_refund`] and
-//! [`PaymentsAdapter::read_refund`] return the Refund object with its status, which `payments`
-//! parses (`payments::api::RefundStripe`); `create_refund` stays until T132 retires it.
-//!
-//! The Confirm page's two calls (FEE-014, FEE-016, FEE-036, FEE-047):
-//! [`StripePayments::create_unconfirmed_intent`] makes a pick's one PaymentIntent with
-//! `confirm=false`, and [`StripePayments::confirm_payment_intent`] confirms it on-session with
-//! one attempt's key. Both hold the client secret only as a [`SecretString`], so it never reaches
-//! `Debug` or a log line; it goes to the page only for a bank approval (`requires_action`).
-//!
-//! FEE-050: [`StripePayments::fetch_three_ds`] reads whether a payment was 3-D
-//! Secure authenticated as a separate [`ThreeDs`] value, so neither [`PaymentIntent`] nor
-//! [`PaymentsAdapter`] changes.
-//!
-//! FEE-029, FEE-051, FEE-027, FEE-050: [`StripePayments::list_charge_page`] reads
-//! one page of succeeded charges with their processing fee, refunded amount and dispute for the
-//! nightly reconcile, and [`StripePayments::submit_dispute_evidence`] submits a dispute's
-//! evidence; `payments` implements its `ReconcileStripe` and `DisputeStripe` over them.
+//! Requirements: FEE-014, FEE-016, FEE-027, FEE-029, FEE-032, FEE-036, FEE-047, FEE-050, FEE-051,
+//! SEC-018, SEC-032.
 
 use std::future::Future;
 use std::sync::Arc;
@@ -51,8 +36,8 @@ pub struct PaymentIntent {
     pub customer: String,
     /// The metadata Laftly set on the create.
     pub metadata: IntentMetadata,
-    /// Stripe's `livemode`; `None` when the body did not say (real Stripe and,
-    /// since D-3869, the stand-in always say). The release check (SEC-030)
+    /// Stripe's `livemode`; `None` when the body did not say (real Stripe and
+    /// the stand-in always say). The release check (SEC-030)
     /// treats `None` as a mismatch in every mode, never as test mode.
     pub livemode: Option<bool>,
     /// Stripe's `latest_charge`, unexpanded: the `ch_…` ID of the intent's most recent charge,
@@ -360,7 +345,21 @@ pub struct Charge<'a> {
     pub pick_id: &'a str,
 }
 
-/// Moving money through Stripe (FEE-032; SEC-018 on every create).
+/// Moving money through Stripe, for the crates that take payments and refund them. Every create
+/// takes an idempotency key (FEE-032, SEC-018).
+///
+/// [`StripePayments`] is the real client, and has more calls of its own:
+///
+/// - The Confirm page: [`StripePayments::create_unconfirmed_intent`] makes a pick's one payment
+///   without charging it, and [`StripePayments::confirm_payment_intent`] charges it while the
+///   business is on the page, with a new key for each try (FEE-014, FEE-016, FEE-047).
+/// - Proof for a dispute: [`StripePayments::fetch_three_ds`] says whether the bank checked the
+///   cardholder (3-D Secure), as a [`ThreeDs`] value of its own, and
+///   [`StripePayments::submit_dispute_evidence`] sends Stripe the evidence (FEE-050, FEE-027).
+/// - The nightly check of our ledger: [`StripePayments::list_charge_page`] lists the charges that
+///   succeeded, with their processing fee, refunded amount and dispute (FEE-029, FEE-051).
+///
+/// `payments` puts its own traits (`ReconcileStripe`, `DisputeStripe`) over the last two groups.
 pub trait PaymentsAdapter {
     /// Creates a customer for the business record `business_id`; returns `cus_…`.
     fn create_customer(
@@ -392,8 +391,9 @@ pub trait PaymentsAdapter {
 
     /// FEE-026: refunds `pi_…` in full and returns the Refund with Stripe's
     /// status. [`StripePayments`] posts it and reads the answer; the provided body, kept only for
-    /// the test fakes written before the typed refund (T132 removes it with `create_refund`),
-    /// reports `create_refund`'s `re_…` as `succeeded`.
+    /// the test fakes that still implement `create_refund` alone, reports `create_refund`'s
+    /// `re_…` as `succeeded`, with no amount or currency, since a fake that knows only the ID
+    /// can't say more.
     fn send_refund(
         &self,
         idempotency: &IdempotencyKey,

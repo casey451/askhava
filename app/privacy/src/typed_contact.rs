@@ -1,19 +1,12 @@
-//! Contacts made from a number someone typed, and their delete after 48 hours.
-//! Requirements: PRIV-032, PRIV-001, PRIV-010.
+//! Keeps a contact made from a typed number only as long as someone proves the number.
 //!
-//! The web chat stores the contact of a typed number before its code proves the number
-//! ([`store_typed_contact`]), and marks it in `privacy.typed_contact` in the same transaction. The
-//! mark is the only thing that says so: a contact without one, whatever made it, can't be deleted
-//! here. A mark ends with its contact, or by [`keep_typed_contact`] once a right code or a record keeps
-//! the contact.
-//!
-//! `privacy` can't read the other modules' tables, so `server`'s daily `typed_contact_purge` asks
-//! each of them. Per contact, in one READ COMMITTED transaction: [`claim_typed_contact`] locks the
-//! mark and the contact (a row someone holds is skipped), the modules are asked, and
-//! [`delete_typed_contact`] takes the claim. Someone who starts to use the contact meanwhile found it
-//! by its number, and [`find_by_phone`](crate::vault::find_by_phone) moves the mark's
-//! `last_found_at` first: before the claim, the contact is in use for [`IN_USE`]; after it, the
-//! look-up waits for the delete and then finds nothing, as for a number never typed.
+//! The web chat stores the contact before its code comes back right, and marks it in
+//! `privacy.typed_contact`. Only a marked contact can be deleted here, after 48 hours;
+//! [`keep_typed_contact`] ends the mark once the number is proved or a record needs it. `server`'s
+//! daily purge locks the mark and the contact, asks every crate whether it holds the contact, and
+//! then deletes it. Someone who starts to use the number meanwhile moves `last_found_at` first, so
+//! either the delete waits for them or they find nothing, as for a number never typed.
+//! Requirements: PRIV-001, PRIV-010, PRIV-032.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;

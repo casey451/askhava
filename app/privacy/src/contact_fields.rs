@@ -1,14 +1,10 @@
-//! The homeowner's own contact gets her first name and street address (INT-027, PRIV-001,
-//! PRIV-002, PRIV-003).
+//! Puts the homeowner's name and address on the contact that already holds their phone.
 //!
-//! [`set_name_address`] writes the name-and-address answer onto the contact that already holds her
-//! phone, the one the release, the read-back, the released view and the retention purge read, so
-//! no second, phone-less contact is ever made. Each value is sealed with `Vault::seal` for that
-//! contact's ID and its own column, so it opens only in its own place (PRIV-002). It adds no
-//! reader, purpose or grant, reads no field, counts no read and returns no plaintext; it writes one
-//! `contact_fields_set` audit row per field, naming the field only (PRIV-003, PRIV-028). The
-//! purge keeps the phone, so this setter cannot tell a purged contact from a live one:
-//! the refusal to refill a request the purge treats as ended is `intake`'s `take_name_address`.
+//! Everything that later reads or deletes a contact looks at that one, so no second contact is ever
+//! made. Each value is sealed for its own contact and column and opens nowhere else. This file
+//! reads nothing back, and its audit rows name the field only. It can't tell a contact that was
+//! already cleared, so `intake` refuses to refill an ended request.
+//! Requirements: INT-027, PRIV-001, PRIV-002, PRIV-003, PRIV-028.
 
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use secrecy::{ExposeSecret, SecretString};

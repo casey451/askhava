@@ -1,13 +1,10 @@
-//! The business account emails' address directory over the vault (CON-020, BIZ-017, BIZ-040,
-//! SEC-025, PRIV-003, PRIV-004).
+//! Opens a business sign-in address from the vault for the account emails.
 //!
-//! [`VaultAccountDirectory`] is the `businesses::api::AccountDirectory` the composition passes to
-//! the welcome and phone-stopped emails, and the address read behind `PortalNoticeParts` for the
-//! account event emails. It opens a sign-in mailbox's address with
-//! `privacy::api::read_business_mailbox` under `BusinessPurpose::AccountEmail` on the handler's
-//! own connection (one audited read; refused inside a transaction), answers `None` for a
-//! mailbox with no row, and `None` for `last4`: no business phone digits are readable.
-//! No address is stored or logged here.
+//! The welcome, phone-stopped and account-event emails store only a mailbox ID, so the address is
+//! read when the email is about to go. Each read is audited and refused inside a transaction, so it
+//! can't be rolled back out of the log. A business phone's last four digits are never given
+//! (`last4` answers `None`). Never store or log an address here.
+//! Requirements: BIZ-017, BIZ-040, CON-020, PRIV-003, PRIV-004, SEC-025.
 
 use std::sync::Arc;
 
@@ -51,8 +48,8 @@ impl VaultAccountDirectory {
 }
 
 impl AccountDirectory for VaultAccountDirectory {
-    /// PRIV-003, PRIV-004: the address of `mailbox` under `AccountEmail`, `None` with no
-    /// such mailbox; any other failure (a transaction, a seal, the audit row) is a fixed sentence.
+    /// The address of `mailbox` under `AccountEmail`, `None` with no such mailbox; any other
+    /// failure (a transaction, a seal, the audit row) is a fixed sentence (PRIV-003, PRIV-004).
     async fn address(
         &self,
         db: &mut PgConnection,

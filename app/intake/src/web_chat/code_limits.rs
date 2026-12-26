@@ -1,6 +1,9 @@
-//! The web chat's code limits around its challenge (SEC-014, SEC-020, SEC-055): a
-//! send is admitted for the client's address before her number is looked up or stored, then for the
-//! number, and a try is counted on the number across every chat.
+//! The limits on sending and trying phone codes in the web chat.
+//!
+//! A send is counted for the visitor's address before the number is looked up or stored, then for
+//! the number. A wrong try counts on the number across every chat, so a new chat gives no fresh
+//! tries.
+//! Requirements: SEC-014, SEC-020, SEC-055.
 
 use jiff::Timestamp;
 use laftly_privacy::api::{UsPhone, Vault};

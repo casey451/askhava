@@ -1,14 +1,11 @@
-//! The business's "Why was I charged?" page for one charge (FEE-031, FEE-053).
+//! The business's "Why was I charged?" page for one charge.
 //!
-//! [`why_charged_page`] renders `templates/why_charged.html` from [`WhyCharged`]: the charge as
-//! `payments::api::receipt_for` read it (job, fee, tier), the charge description "Laftly
-//! introduction service, job <n>", the quote the business sent, how the fee basis was set (the
-//! [`Basis`] `payments` fixed at the pick, FEE-005, checked against the tier charged) and
-//! the refund rules. Every receipt email links it at [`WHY_CHARGED_ROUTE`], served by `server`'s
-//! `business_portal` behind the business sign-in. Nothing stores the basis, so the route
-//! derives it from the accepted quote; when the derived tier differs from the fee fixed
-//! at the pick, [`why_charged_page_without_basis`] renders the page with no basis line rather
-//! than a guessed one.
+//! It shows the fee, the quote it was based on, how the job's size was decided and the refund
+//! rules. Every receipt email links to it.
+//! Never break: how the fee was set is not stored, so the route works it out from the quote. When
+//! that gives a different fee from the one charged, the page leaves the reason out instead of
+//! guessing ([`why_charged_page_without_basis`]).
+//! Requirements: FEE-005, FEE-031, FEE-053.
 
 use askama::Template;
 use laftly_payments::api::{ChargeReceipt, IntentText, Tier};

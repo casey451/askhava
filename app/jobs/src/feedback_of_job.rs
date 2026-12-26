@@ -1,10 +1,8 @@
-//! A job's own feedback for the homeowner's "Download my data" file
-//! (PRIV-031, JOB-017).
+//! Gives a job's feedback for the homeowner's "Download my data" file.
 //!
-//! `feedback::shown` gives only ticked, kept feedback for the public pages. [`of_jobs`] gives
-//! each job's one feedback, shared or not and removed or not, with its share tick, so her file holds
-//! all she wrote; words blanked by the purge or "Delete my data" (`body_purged_at`) are not held
-//! and are left out. Reached as `jobs::api::feedback::of_jobs`.
+//! `feedback::shown` gives only shared feedback, for public pages. [`of_jobs`] gives all that the
+//! homeowner wrote, shared or not, except words already deleted.
+//! Requirements: JOB-017, PRIV-031.
 
 use std::collections::HashMap;
 

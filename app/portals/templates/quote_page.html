@@ -5,7 +5,7 @@
     No name, phone or address is ever passed in (PICK-010). The status region is empty at
     first render; quote_page.ts writes one line per batch into it (A11Y-033). Every available card
     carries the PICK-041 "check it yourself" line (TD-PICK-18). The Pick form posts to this same
-    address (the pick step is T055's). A withdrawn quote keeps its number with "Withdrawn by the
+    address (`pick_flow.rs` answers it). A withdrawn quote keeps its number with "Withdrawn by the
     business" and no wording or Pick button; an edited one shows "Updated <time>" and carries the
     edit time in data-updated, so quote_page.ts swaps it (PICK-051). While the job's pick is
     paid or free, the quote she accepted shows above the list with the contact card, no reward

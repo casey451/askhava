@@ -1,18 +1,18 @@
-//! The "Emergency emails at any hour" switch, its test emergency email, and the conditions on the
-//! after-hours tick (BIZ-007, BIZ-037, BIZ-042, CARD-021, INT-033).
+//! Decides who can be emailed at night, and whether a business counts for after-hours work.
 //!
-//! Each person's switch lives in `businesses.emergency_switch` with the last test email and the
-//! last Yes to "Did your phone alert you with Do Not Disturb or Sleep on?". A person *covers* the
-//! business when they can confirm (the owner or "Confirm and billing"), are current, have the
-//! switch on and a Yes younger than the life given (90 days, [`EMERGENCY_YES_LIFE`]).
-//! [`set_after_hours`] ticks after-hours only while someone covers and never ends a suspension;
-//! [`after_hours_box`] is who may tick it and what the box shows; [`recheck_after_hours`]
-//! removes the tick and queues the owner's email ([`AFTER_HOURS_OFF_KIND`]) when the last person
-//! who had the switch on turns it off, answers No or is removed; [`queue_emergency_retests`]
-//! clears a Yes at 90 days and queues the re-test, and the business stops counting until a new
-//! Yes; [`suspend_after_hours`] takes a business out of the count after two unvisited night cards
-//! ([`missed_in_a_row`]) until a new Yes. [`night_count`] is INT-033's narrowed count and
-//! [`night_people`] who gets an emergency email at night. No address or phone is stored here.
+//! A person covers the business when they may confirm picks, have the switch on, and said
+//! within [`EMERGENCY_YES_LIFE`] that a test email woke their phone. [`set_after_hours`] needs
+//! one such person. [`recheck_after_hours`] removes the tick when the last one goes, and the
+//! owner is told. [`night_count`] counts the covered businesses, and [`night_people`] lists who
+//! to email.
+//!
+//! Not connected yet: [`suspend_after_hours`], for a business that ignores its night cards (see
+//! `docs/status.md`). No address or phone is stored here.
+//!
+//! Requirements: BIZ-007, BIZ-037, BIZ-042, CARD-021, INT-033.
+
+// The re-test clears a Yes when it runs out, and the business stops counting until a new
+// one.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
@@ -91,8 +91,8 @@ pub fn yes_current(yes_at: Timestamp, now: Timestamp, life: SignedDuration) -> b
     now.duration_since(yes_at) < life
 }
 
-/// BIZ-007: true when the last `in_a_row` night EMERGENCY cards each got no own-link visit within
-/// [`VISIT_WITHIN`] (`None` is no visit; a visit at 59:59 keeps the tick, one at 60:00 does not).
+/// Not connected yet: true when the last `in_a_row` night cards each got no own-link visit within
+/// [`VISIT_WITHIN`] (BIZ-007). `None` is no visit; one at 60:00 is too late.
 #[must_use]
 pub fn missed_in_a_row(visits_after_send: &[Option<SignedDuration>], in_a_row: usize) -> bool {
     in_a_row > 0
@@ -423,8 +423,9 @@ pub async fn queue_emergency_retests(
     Ok(due.len())
 }
 
-/// BIZ-007: suspends the tick after [`missed_in_a_row`] and queues the owner's email with
-/// the re-test link; the business leaves the INT-033 count until a new Yes. True if newly suspended.
+/// Not connected yet: nothing calls this, so the tick stays on (see `docs/status.md`). Suspends the
+/// tick after [`missed_in_a_row`] and queues the owner's email with the re-test link; the business
+/// leaves the INT-033 count until a new Yes. True if newly suspended (BIZ-007).
 ///
 /// # Errors
 /// [`SwitchError::Database`] or `UnknownMember` (no owner).

@@ -1,21 +1,12 @@
-//! The last quote update a recipient was told about a job, when it reached her and the count it
-//! told (TXT-017, TXT-018).
+//! Finds the last quote update a homeowner really got, and the count it told them.
 //!
-//! [`last_quote_text`] reads the newest `first_quote` or `quote_update` outbox row to a recipient
-//! whose `subject_ids` hold the job, and the newest `update.first_quote` or `update.quote_update`
-//! email row (the update emails) to her about it, for the quote-count update sender to
-//! measure TXT-017's 3 hours from. Newer is by queue time (a text's `created_at`, an email's
-//! `queued_at`); on a tie (`Both`: one transaction queued the pair) the text wins. A text's time
-//! is its first Twilio `delivered` event, else its `sent_at`, else `created_at`; an email's its
-//! first `email.delivered` event (`messaging.email_event` by `provider_id`), else `sent_at`, else
-//! `queued_at`, so an update still queued or sending is never invisible. A `blocked`, `failed` or
-//! `expired` text, and a `dropped` email or one with an `email.bounced`, `email.failed` or
-//! `email.suppressed` event, never reached her: it is skipped and the row before it counts; an
-//! `unknown` text (the carrier may have taken it, never resent) counts as sent. The count told is
-//! read from the row's `subject_ids` (`[job, count]`, an email's with her address row appended).
-//! [`untold_first_quote_email`] says whether such a skipped `update.first_quote` email exists, so
-//! the first-quote text goes after the reset to text. Nothing here reads or returns a body, an
-//! address or a phone (PRIV-002).
+//! `intake` spaces its updates 3 hours apart from the time [`last_quote_text`] returns. The newest
+//! text or email about the job counts, by its delivery time if known, else its send or queue time,
+//! so one still on its way is never missed. One that failed, bounced or expired is skipped; one
+//! whose outcome is unknown counts as sent.
+//! [`untold_first_quote_email`] says whether the first quote's email never arrived, so the text can
+//! go instead. No body, address or phone is read.
+//! Requirements: PRIV-002, TXT-017, TXT-018.
 
 use jiff::Timestamp;
 use sqlx::PgConnection;
@@ -99,9 +90,9 @@ pub async fn last_quote_text(
     }))
 }
 
-/// The count a row told: 1 for `first_quote`, else its subject entry other than `job`
-/// (and, on an email row, other than her address row T730 appends last) that is a count
-/// (`Uuid::from_u128`, 1 to `u32::MAX`); `None` when it carries none.
+/// The count a row told: 1 for `first_quote`, else its subject entry other than `job` (and, on an
+/// email row, other than the address row that is always last) that is a count (`Uuid::from_u128`, 1
+/// to `u32::MAX`); `None` when it carries none.
 fn told(template: &str, subject: &[Uuid], job: Uuid, email: bool) -> Option<u32> {
     if template == QUOTE_TEXT_TEMPLATES[0] {
         return Some(1);

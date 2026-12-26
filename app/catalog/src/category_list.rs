@@ -1,9 +1,8 @@
-//! The list of every stored category with its plural display name, and the kinds not offered, for
-//! the site's services and coverage pages (WEB-015, WEB-023).
+//! Lists every stored category with its plural name, for the site's services and coverage pages.
 //!
-//! The plural is read from the catalog file compiled in (`loader::embedded`), never stored: the
-//! tables keep the code, name, switch and license kind, the file keeps the plural. A stored code the
-//! file lacks, or a category whose plural is empty, is an error, never a guessed name.
+//! The plural comes from the catalog file, the rest from the tables. A stored code that the file
+//! lacks, or an empty plural, is an error, never a guessed name.
+//! Requirements: WEB-015, WEB-023.
 
 use std::collections::BTreeMap;
 

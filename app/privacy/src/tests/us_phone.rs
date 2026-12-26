@@ -1,6 +1,6 @@
-//! L-0107 (SEC-008, PRIV-016; D-7402): [`UsPhone`] reads every way a US number is typed to the
-//! one `+1` and ten digits the blind index hashes and Verify is given, refuses what
-//! [`normalize_phone`] refuses, and its `Debug` prints no digit. Fake numbers only.
+//! Tests that [`UsPhone`] reads every way of typing a US number to one form.
+//! It refuses what [`normalize_phone`] refuses, and its `Debug` prints no digit. Fake numbers only.
+//! Requirements: PRIV-016, SEC-008.
 
 use crate::models::{UsPhone, VaultError, normalize_phone};
 

@@ -1,9 +1,10 @@
-//! Database cases of the job state machine (TD-JOB-01: JOB-001, JOB-002, JOB-003, JOB-005, JOB-006).
+//! Tests job moves in the database.
 //!
-//! Each move writes one history row and one audit row with its timer in the same transaction; a
-//! move with no arrow or from a status the job has left changes nothing; a timer is a database
-//! row that a fresh worker claims and runs, and a timer for a job that moved on, or whose wait was
-//! restarted, does nothing (D-807); the app role cannot rewrite the history (postgres brain P5).
+//! Each move writes one history row, one audit row and its timer together. A move with no arrow, or
+//! from a status the job has left, changes nothing. A stale timer does nothing. The app's database
+//! role can't rewrite the history.
+//! Test design: TD-JOB-01.
+//! Requirements: JOB-001, JOB-002, JOB-003, JOB-005, JOB-006.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};

@@ -1,15 +1,9 @@
-//! CARD-023's reader of a job's intake answers for the business job page (D-4748 (5a);
-//! PRIV-001, PICK-022, INT-041).
+//! Reads a job's trade-question answers for the business's job page.
 //!
-//! [`job_answers`] finds the request that opened a job through `intake.request_job` (or its
-//! `conversation.job_id`), reads that job's own trade-question answers through
-//! `bank_answers::bank_answers_of` (the request's first job `bank.<question ID>`, a later job
-//! `bank.<job, 32 hex>.<question ID>`), keeps the latest answer to each question and returns them
-//! in the order of the question set in `docs/catalog/question_bank.yaml`. Only bank questions are
-//! returned, each as its stored code (an option number, `not_sure` or `text`); the contact
-//! questions of step 11 (her name, street address and any on-site contact, INT-041) are never in
-//! the bank and never returned. Her words are not stored, so none can be returned. A job no
-//! request opened reads none. The `server` crate turns the codes into wording.
+//! It returns codes in the question set's order, and the server turns them into words. The
+//! homeowner's name, address and on-site contact are asked elsewhere, so they can't come back from
+//! here.
+//! Requirements: CARD-023, INT-041, PICK-022, PRIV-001.
 
 use std::collections::{BTreeMap, HashMap};
 

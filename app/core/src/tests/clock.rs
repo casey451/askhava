@@ -1,9 +1,9 @@
-//! The clock, Arizona time and the business clock (JOB-007, D-003, D-004).
+//! Tests the clock, Arizona time and the business day.
 //!
-//! Example cases pin the boundaries (8:00 a.m. open, 8:00 p.m. closed, the
-//! overnight skip, weekends counted like weekdays); property tests check that
-//! a business timer always ends inside the window and that adding in two
-//! steps equals adding at once (rust-production R17).
+//! Examples pin the edges: 8:00 a.m. is open, 8:00 p.m. is closed, nights are skipped and weekends
+//! count. Random cases check that a timer always ends inside the business day, and that adding time
+//! in two steps equals adding it at once.
+//! Requirements: JOB-007.
 
 use jiff::{SignedDuration, Timestamp};
 use proptest::prelude::*;

@@ -1,16 +1,11 @@
-//! The owner's approval of a phone a member other than the owner linked or renumbered (BIZ-033,
-//! CALL-012).
+//! Lets the owner approve or refuse a phone that someone else linked.
 //!
-//! A phone's standing is `businesses.staff_phone.approved_at IS NOT NULL` alone. `team` stores it
-//! NULL for a member's link or number change and holds the phone's digests out of `messaging`'s
-//! sender directory (`messaging::api::sender_hold`). Here the owner, and only the owner, approves
-//! ([`approve_phone`]: `approved_at` set and the digests released) or declines ([`reject_phone`]:
-//! the row and its held digests deleted, so it never works) a waiting phone of the owner's own
-//! business, naming the `number_set_at` the owner was shown: a number a member set since is
-//! [`TeamError::NumberChanged`] and nothing changes. Each runs in one transaction with one audit
-//! row of IDs only. [`waiting_phones`] lists what the owner may approve (the page);
-//! [`phone_standing`] answers whether a phone works. No number is stored here beyond the
-//! last 4 digits `team` keeps, and nothing is logged (PRIV-002).
+//! Until then the phone does not work: its digests are kept out of the sender directory.
+//! [`approve_phone`] turns it on and [`reject_phone`] deletes it. Both name the number the owner
+//! was shown, so a number changed in the meantime is refused ([`TeamError::NumberChanged`]).
+//! [`waiting_phones`] lists what waits, and [`phone_standing`] says whether a phone works. Only the
+//! last 4 digits are kept here, and nothing is logged.
+//! Requirements: BIZ-033, CALL-012, PRIV-002.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

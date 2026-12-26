@@ -1,36 +1,15 @@
-//! The settle and the masked-line retry
-//! (PICK-022, PRIV-005, BIZ-014, CALL-001).
+//! Marks a pick paid or free, and opens the masked line again when it failed.
 //!
-//! [`settle`] is the only code that moves a pick to `paid` or `free`. It takes `payments`'
-//! cleared [`Releasable`] by reference, never a bare basis, so no crate can mark a pick paid or
-//! free without `payments`' clearance (a verified succeeded charge or a recorded $0 decision);
-//! the release then consumes the same `Releasable` through the minter. It moves only an
-//! `awaiting_confirm` pick that has not ended, under the pick's row lock, with one audit row in
-//! the caller's transaction, and leaves every other status alone ([`Settled`]); a pick already
-//! `paid` or `free` for this basis answers [`Settled::Was`], so a restart between the settle's
-//! commit and the release's claim releases on the retry.
+//! [`settle`] is the only code that makes a pick `paid` or `free`. It needs a [`Releasable`], which
+//! only `payments` makes, and moves only a pick still waiting, under its row lock. The same
+//! transaction connects the job, queues the homeowner's copy of the accepted quote and tells the
+//! other businesses. If the job can't connect, the pick ends instead ([`Settled::Left`]).
+//! A pick already settled for the same payment answers [`Settled::Was`], so a restart between the
+//! settle and the release still releases.
+//! [`retry_line`] opens a line only for a pick that has none, is still paid or free, and whose job
+//! is not final. Its failure goes back to the worker, which retries.
 //!
-//! [`retry_line`] is the [`LINE_RETRY_KIND`] handler `release` queues when a shown release's
-//! masked line fails to open. It opens the line from the release row's bound contact
-//! only when this pick has none of its own (`calls::api::pick_has_line`: a line of the
-//! release's job, business and contact given at or after the release), so a line
-//! closed after 30 days is never reopened, a job connected again after a return gets its second
-//! line, and an earlier connection's closed line is left closed; while that earlier line is still
-//! open the retry opens nothing and fails, so it stays queued; only while the pick
-//! is still `paid` or `free` (`status::release_shown_codes`), and never for a job in a
-//! final status (`jobs::api::current`, D-4338: a cancel's close may have run first); a failure is the task's
-//! error, so the worker's retries and dead letter apply, and the release's High alert stays.
-//!
-//! The move is the Confirm (PICK-042): in the same transaction [`settle`] queues one
-//! [`ACCEPTED_QUOTE_KIND`] task (pick, job and business IDs only, deduped per pick), whose
-//! handler (`intake`'s) emails the homeowner a copy of the accepted quote; [`accepted_pick`] is the
-//! read of a job's `paid` or `free` pick that handler and the quote page use. In the same
-//! transaction it queues the loss notice to every other quoter (`aftermath::lost_notices`,
-//! PICK-026, PICK-038).
-//!
-//! The settle also connects the job: in its transaction the job moves to
-//! Connected before the pick moves (`connect::connect_on_settle`); a job not in Awaiting confirm
-//! or Payment pending ends the pick through `connect::end_pending` and answers [`Settled::Left`].
+//! Requirements: BIZ-014, CALL-001, PICK-022, PICK-026, PICK-038, PICK-042, PRIV-005.
 
 use jiff::Timestamp;
 use laftly_adapters::api::MaskedPool;
@@ -51,9 +30,21 @@ use crate::models::PicksError;
 use crate::status::{release_shown_codes, release_status, settle_action, settle_step};
 
 /// The masked-line retry task a failed line queues, one per pick (CALL-001).
+///
+/// The line opens for the contact the release row names, and only when this pick has none: a line
+/// counts if it was given for the same job, business and contact at or after the release. So a line
+/// closed after 30 days is never opened again, and a job connected a second time gets its second
+/// line. If the earlier line is still open, nothing opens and the task stays queued.
+///
+/// A pick that was refunded or marked a no-show since, or a job that has become final, gets no
+/// line. The job's status is read here again because a cancel may have closed the lines before this
+/// runs. The High alert the release raised stays open until the owner has seen it.
 pub const LINE_RETRY_KIND: &str = "picks.line_retry";
 
 /// The task a Confirm queues for the homeowner's accepted-quote email, one per pick (PICK-042).
+///
+/// It holds the pick, job and business IDs only, and is keyed by the pick, so the homeowner gets
+/// one copy. `intake` handles it.
 pub const ACCEPTED_QUOTE_KIND: &str = "picks.accepted_quote";
 
 const RETRY_FAILED: HandlerError = HandlerError("masked line retry failed");
@@ -61,6 +52,15 @@ const RETRY_FAILED: HandlerError = HandlerError("masked line retry failed");
 /// What the settle does with a pick stored at `code` for a clearing of `basis` (PICK-022):
 /// move it from awaiting confirm, note that an earlier call moved it, or leave
 /// any other status alone.
+///
+/// The settle takes `payments`' cleared [`Releasable`] by reference, and the release then uses the
+/// same one up. So no crate can mark a pick paid without `payments`.
+///
+/// The job moves to Connected before the pick moves. A job in neither Awaiting confirm nor Payment
+/// pending can't connect, so its pick ends through `connect::end_pending`.
+///
+/// Only a pick still waiting for its business is moved, under its row lock, and its audit row is
+/// written in the same transaction. A pick in any other status is left as it is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SettleStep {
     /// Awaiting confirm: move it to `release_status`.

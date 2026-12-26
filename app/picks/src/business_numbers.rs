@@ -1,14 +1,10 @@
-//! One business's pick counts for the
-//! portal's "Your numbers" panel (BIZ-025).
+//! Counts one business's picks for the "Your numbers" panel in its portal.
 //!
-//! [`pick_numbers`] counts, for one business and one Arizona month `[from, to)` the caller gives,
-//! the picks made in the month, how many of those were confirmed (a status only a Confirm reaches,
-//! `status::confirmed`) and how many ran out of time ([`PickStatus::Expired`]).
-//! [`connections`] lists `(job, connected_at)` for this business's releases of the jobs the caller
-//! names, whatever their month, so that `jobs::api::finished_counts` can count the homeowner's DONE,
-//! NO and other replies: the release is the moment the business's pick connected the job.
-//! The jobs are the month's from `jobs::api::left_connected`, so the read does not grow with the
-//! business's history. IDs and counts only.
+//! [`pick_numbers`] counts the picks made in a month, how many were confirmed and how many ran out
+//! of time. [`connections`] lists when this business's picks connected the given jobs, so `jobs`
+//! can count the homeowners' answers; the caller names the jobs, so the read does not grow with the
+//! business's history. It returns IDs, times and counts only.
+//! Requirements: BIZ-025.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

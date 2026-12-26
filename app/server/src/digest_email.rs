@@ -1,15 +1,10 @@
-//! The weekly digest email to the owner inbox
-//! (OPS-030, OPS-033, OPS-041, BIZ-054).
+//! Sends the owner's weekly summary email.
 //!
-//! [`DIGEST_KIND`] runs daily, first queued from the worker's `schedule_checks` under a dedupe key
-//! for its UTC day ([`schedule_digest`]); each run queues the next before it works. When no digest
-//! went out in the last 7 days it records one (`ops::api::digest_sent`) and queues the email of
-//! `portals::api::weekly_digest` for the week before through `messaging::api::queue_account_email`
-//! to `OWNER_INBOX`, keyed by the digest row, so a repeat stores nothing; the drain sends it to
-//! `LAFTLY_OWNER_INBOX_EMAIL`. A digest still unopened 4 days after it went out is re-sent once
-//! (`digest_reminded`, OPS-033). The email holds counts, job numbers and the one owner-portal link
-//! (`OWNER_DIGEST_ROUTE`), never a vault field or a PROBLEM reply's words (PRIV-006). It keeps the
-//! shared business footer. The restore actions are T648's (`recovery::api`).
+//! The task runs daily and queues its next run before it works, so one bad day never ends the
+//! chain. It sends when no digest went out in the last 7 days, and once more when that one is still
+//! unopened after 4 days. The email holds counts, job numbers and one link to the owner portal,
+//! never contact details or a homeowner's words.
+//! Requirements: BIZ-054, OPS-030, OPS-033, OPS-041, PRIV-006.
 
 use std::io;
 use std::sync::Arc;
@@ -101,8 +96,8 @@ pub async fn schedule_digest(db: &mut PgConnection, now: Timestamp) -> Result<()
     enqueue(db, &task).await.map(|_| ())
 }
 
-/// OPS-030, OPS-033: queues tomorrow's check, then the week's digest when none went out in the
-/// last 7 days, or the one re-send of a digest unopened for 4 days.
+/// Queues tomorrow's check, then the week's digest when none went out in the last 7 days, or the
+/// one re-send of a digest unopened for 4 days (OPS-030, OPS-033).
 ///
 /// # Errors
 ///

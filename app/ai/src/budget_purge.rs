@@ -1,11 +1,10 @@
-//! The daily delete of AI call budgets no call has used for a week.
-//! Requirements: PRIV-010, AI-028, AI-021.
+//! Deletes, once a day, the AI call budgets that no call has used for a week.
 //!
-//! A counter ages from its last use (`ai.call_budget.last_used_at`), so today's caps and the budget
-//! of a job still being worked on are never deleted. A refused call is a use too, noted at most once
-//! a day per row (`budget::touch`), so a spent budget that is still asked for stays spent; its row
-//! can go up to a day short of 7 days after the last refusal. A request or job that asks for no AI
-//! call for 7 days starts its budgets again; the per-day limits and the daily cap still hold it.
+//! A budget ages from its last use, so today's caps and the budget of a job still being worked on
+//! are never deleted. A refused call counts as a use, noted at most once a day, so a spent budget
+//! that is still asked for stays spent. A request that asks for no AI call for 7 days starts its
+//! budgets again; the daily limits still hold it.
+//! Requirements: AI-021, AI-028, PRIV-010.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

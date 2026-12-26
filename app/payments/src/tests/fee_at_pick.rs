@@ -1,7 +1,8 @@
-//! The fee fixed at the pick and the fee-mode terms, case by case (TD-FEE-04 unit cases,
-//! TD-FEE-06 rule cases; FEE-005, FEE-007, FEE-045, D-009, D-072): the chosen quote alone sets the
-//! tier, whatever the AI read; flat mode takes the job type's edit or its category's set tier;
-//! every mode change raises the authorization version. Fake amounts only.
+//! Checks the fee fixed at the pick and the fee terms, case by case.
+//!
+//! The chosen quote alone sets the fee, whatever the AI read, and every switch of the fee mode
+//! raises the authorization version. Fake amounts only.
+//! Requirements: FEE-005, FEE-007, FEE-045, TD-FEE-04, TD-FEE-06.
 
 use proptest::prelude::*;
 

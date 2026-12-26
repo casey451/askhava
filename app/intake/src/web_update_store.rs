@@ -1,5 +1,7 @@
-//! INT-050: web step 11a markers and address storage.
-//! The verified page caller owns the transaction and must hold its homeowner/request locks.
+//! Stores a web homeowner's choice of email or text updates, and the email address.
+//!
+//! The caller owns the transaction and must already hold the homeowner's and the request's locks.
+//! Requirements: INT-050.
 use crate::link_shutoff::revoke_quote_links;
 use crate::models::{self, IntakeError};
 use crate::web_chat::lock_homeowner_of;

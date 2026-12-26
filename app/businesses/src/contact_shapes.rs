@@ -1,11 +1,10 @@
-//! Phone numbers and domains written so a plain
-//! reading misses them (BIZ-022, PICK-007, PICK-041).
+//! Finds phone numbers, links and emails written so that a plain search misses them.
 //!
-//! `about_us` screens the line and the public name with these: a phone number split by any mark
-//! ("928/555/0142"), a domain split by spaces or spelled out ("acme . com", "acme dot com") and an
-//! email in words ("pat at acme dot com"). They follow the quote gate (`quotes::gate`),
-//! which `businesses` cannot call. Every reader takes text already folded (`core`'s `fold_text`)
-//! and passes over it once.
+//! Examples are "928/555/0142", "acme dot com" and "pat at acme dot com". `about_us` screens the
+//! line and the public name with these. They follow the rules in `quotes::gate`, which this crate
+//! can't call, so a change to one belongs in both. Pass text that `core`'s `fold_text` has already
+//! cleaned.
+//! Requirements: BIZ-022, PICK-007, PICK-041.
 
 /// Endings that make a word a domain ("example.us"); "1998.Usually" is not one. The quote gate's
 /// fixed list, which leaves out everyday words (me, app, shop, site, pro).
@@ -251,8 +250,8 @@ pub(crate) fn domain(shown: &str, words: &[&str]) -> bool {
 
 /// Whether token `i` completes a domain split by spaces: a dot of its own or before the ending
 /// ("acme . us", "acme .us"), or an ending after the host's dot ("acme. com"). There a word that
-/// may start a sentence counts only in small letters or as the last word of its own
-/// ("We work in Havasu. Us locals know it" stays; D-7641's rule).
+/// may start a sentence counts only in small letters or as the last word of its own ("We work in
+/// Havasu. Us locals know it" stays, because "us" is an ordinary word there).
 fn spaced(tokens: &[&str], i: usize) -> bool {
     let (before, this) = (tokens[i - 1], tokens[i]);
     let next = tokens.get(i + 1).copied();

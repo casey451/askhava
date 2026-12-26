@@ -1,17 +1,11 @@
-//! The process's one AI client, built at start-up from the settings (AI-001, AI-009, AI-021,
-//! AI-023, AI-024, SEC-001).
+//! Builds the web process's one AI client at start-up, from the settings.
 //!
-//! [`ai_from_settings`] reads the endpoint settings (`adapters::api::AiEndpointConfig`) and the
-//! `ai::api::AiConfig` (the AI-023 reply budget, the AI-024 model, the AI-021 cap) once, and
-//! builds one `ai::api::AdapterTransport` over one reused HTTP client ([`Wire`]: the stand-in in
-//! dev, ci and test unless `api` mode is chosen, the real Claude client in `api` mode) inside an
-//! `intake::api::TurnClient`, shared by reference (`intake::api::SharedAi`) through the router's
-//! `Extension`. A settings error stops start-up naming the key, never a value. In live with no
-//! `LAFTLY_AI_API_KEY` (`AiEndpoint::Off`) start-up goes on with no client, so every step
-//! takes the AI-off path with no request made, and one High [`KEY_MISSING_ALERT`] (once an
-//! Arizona day) and one log line name the missing setting; so does a client with no
-//! `LAFTLY_ID_SECRET`. Start-up makes no AI call. The worker
-//! builds none: its `intake.ai_turn` backstop always runs the AI-off path.
+//! One client per process keeps one connection pool and one set of limits. A bad setting stops the
+//! start and names the key, never its value. In live, a missing `LAFTLY_AI_API_KEY` or
+//! `LAFTLY_ID_SECRET` does not stop it: every step then runs without AI, and one High alert a day
+//! says so. The worker builds no client, because its `intake.ai_turn` backstop always runs without
+//! AI.
+//! Requirements: AI-001, AI-009, AI-021, AI-023, AI-024, SEC-001.
 
 use std::io;
 use std::sync::Arc;
@@ -74,10 +68,9 @@ impl AiAdapter for Wire {
     }
 }
 
-/// AI-001, AI-009, AI-021, AI-023, AI-024, SEC-001: the process's AI client from
-/// `settings` and `pairs` (the environment's settings), as the module comment says; `None`, after
-/// the alert and the log line, when live has no key or no `LAFTLY_ID_SECRET` is set.
-/// Makes no AI call.
+/// The process's AI client from `settings` and `pairs` (the environment's settings), as the module
+/// comment says; `None`, after the alert and the log line, when live has no key or no
+/// `LAFTLY_ID_SECRET` is set. Makes no AI call (AI-001, AI-009, AI-021, AI-023, AI-024, SEC-001).
 ///
 /// # Errors
 ///

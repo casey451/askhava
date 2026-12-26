@@ -1,10 +1,9 @@
-//! Property tests of derived IDs and link tokens (TD-CARD-06, TD-PICK-12, TD-SEC-16; CARD-017,
-//! PICK-028, SEC-037; rust-production R17).
+//! Tests derived IDs and link tokens over random records, salts and secrets.
 //!
-//! For random record IDs, salts and secrets: an ID is a function of its inputs; distinct inputs
-//! or secrets give distinct IDs; knowing the secret and the record ID with a zero or guessed salt
-//! never reproduces a stored token's hash, nor does the stored salt under another secret; the
-//! stored salt and the secret always do. All values are fake.
+//! Different inputs give different IDs. The secret and record ID without the right salt never give
+//! a stored token's hash; with it they always do. All values are fake.
+//! Test design: TD-CARD-06, TD-PICK-12, TD-SEC-16.
+//! Requirements: CARD-017, PICK-028, SEC-037.
 
 use proptest::prelude::*;
 use secrecy::SecretString;

@@ -1,13 +1,11 @@
-//! The notice log on each portal job page (BIZ-045, OPS-037).
+//! The log on a job's page of every notice sent to that business about it.
 //!
-//! [`notice_log_page`] shows the signed-in business, for one job it holds a card for, every card,
-//! open-cards line, pick, reminder, card-fix, release and account notice sent to it, oldest
-//! first: the send time or "held by quiet hours until <time>", the address and its latest provider
-//! status, the "may still be in Spam" line, "Link first opened <time> (may be a mail scanner)"
-//! and the quote or Confirm time. The rows come from `messaging::api::notice_log`, filtered by
-//! the business, so another business's job is refused (`NotFound`). No call outcome is shown (no
-//! call is placed); no homeowner detail is read or shown; no tracking pixel or redirect.
-//! The addresses are the business's own, read from the vault by the composition and handed in.
+//! It shows when each one went, where to, what the mail provider said, and when its link was first
+//! opened, so a missed job can be explained.
+//! Never break: only a business that holds a card for the job sees it. No homeowner detail is on
+//! it, and there is no tracking pixel or redirect: "opened" may be a mail scanner, and the page
+//! says so.
+//! Requirements: BIZ-045, OPS-037.
 
 use std::collections::HashMap;
 
@@ -93,8 +91,9 @@ fn row(e: &NoticeEntry, addresses: &HashMap<Uuid, &str>) -> Row {
     }
 }
 
-/// BIZ-045, OPS-037, SEC-024: `business`'s notice log for `job` (number `number`), with
-/// `addresses` its own notice addresses by mailbox ID; `NotFound` unless it holds a card for it.
+/// The whole page in one call. Only tests call this; the server reads with [`notice_log_entries`]
+/// and shows with [`notice_log_view`]. `NotFound` unless `business` holds a card for the job
+/// (BIZ-045, OPS-037, SEC-024).
 ///
 /// # Errors
 /// [`PortalsError::Database`], also when the page does not render.

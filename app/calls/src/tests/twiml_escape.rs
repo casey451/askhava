@@ -1,7 +1,8 @@
-//! D-4052 B19 (CALL-005, CALL-013, CALL-014, CALL-020, CALL-022, OPS-028): every value put into
-//! TwiML goes through the one `xml_escape` helper, so a `&`, `<` or quote in a word, line or URL is
-//! escaped, and the TwiML for today's brand (whose words need no escaping) is byte for byte what it
-//! was. Fake numbers (555-01xx and the 500-555 test range) and fake paths only.
+//! Tests that every value put into a call script is escaped.
+//!
+//! A `&`, `<` or quote in a word, line or URL is escaped, and today's scripts stay byte for byte
+//! the same. Fake numbers and paths only.
+//! Requirements: CALL-005, CALL-013, CALL-014, CALL-020, CALL-022, OPS-028.
 
 use laftly_adapters::api::{MaskedPool, PoolNumber, TwilioConfig};
 use laftly_core::api::{Settings, brand};

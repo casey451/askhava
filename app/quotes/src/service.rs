@@ -1,25 +1,13 @@
-//! Choosing and recording a job's card recipients (CARD-001 to CARD-003).
+//! Records which businesses received a job's card.
 //!
-//! The caller reads the job and the businesses (towns, ticks, licenses) through the lower crates'
-//! `api` and passes them in; this records one `quotes.job_card` row per recipient, safe to run
-//! twice. Sending the card email is a later task's.
+//! The caller reads the job and the businesses and passes them in. Each business gets one row, and
+//! a second run adds nothing. This file does not send anything: `card_notices` queues the message.
+//! A function ending in `_in_reach` also matches by radius; the one without it goes by town only.
+//! The live paths go through `intake` and `late_cards`, which build the pool with `card_pool`;
+//! several of the shorter functions here are called only by tests.
 //!
-//! [`send_job_cards`] records the full match (owner pauses, "jobs nobody else covers"),
-//! [`send_late_cards`] gives a business that became eligible its card while the job is Open or No
-//! quotes yet (CARD-018) and [`coverage`] counts it for intake (INT-017, INT-032).
-//!
-//! CARD-018: `late_cards` matches and records the card itself, under the
-//! job's lock with the holders read apart, for each job a business that became eligible may now get (the `businesses.became_eligible` task).
-//!
-//! CARD-024: [`send_job_cards_in_reach`], [`send_late_cards_in_reach`] and
-//! [`coverage_in_reach`] carry a [`Reach`], so a business whose radius reaches the job's ZIP
-//! centroid is matched too; the functions without the suffix pass the empty `Reach` (towns only).
-//!
-//! LIC-046, INT-017, OPS-006: [`request_coverage`] is the coverage intake asks for
-//! a new request: a category that is not "Open now", or a launch-open one with fewer than
-//! [`MIN_ACTIVE_BUSINESSES`] (1) active businesses category-wide
-//! (`businesses::api::active_in_category`), is [`Coverage::NotCovered`]; otherwise it loads the
-//! job's pool and counts as [`coverage_in_reach`] does.
+//! Requirements: CARD-001, CARD-002, CARD-003, CARD-018, CARD-024, INT-017, INT-032, LIC-046,
+//! OPS-006.
 
 use jiff::Timestamp;
 use laftly_businesses::api::active_in_category;
@@ -34,7 +22,7 @@ use crate::models::{self, CardBusiness, CardJob, Coverage, Pool, QuotesError, Re
 use crate::rules;
 
 /// Active businesses a launch-open category needs, category-wide, before it takes homeowner
-/// requests: at least 1 (LIC-046, OPS-006; the setting's default; 1 since D-4421, was 2).
+/// requests: at least 1 (LIC-046, OPS-006; the setting's default).
 pub const MIN_ACTIVE_BUSINESSES: u32 = 1;
 
 /// CARD-001, CARD-002, CARD-003: chooses every business that receives the job's card, with no cap,

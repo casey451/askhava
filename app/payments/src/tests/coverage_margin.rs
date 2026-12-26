@@ -1,9 +1,8 @@
-//! T387 (D-3049, D-3059): deterministic examples for `laftly-payments` branches that a randomized
-//! property test reaches only sometimes, or no test reaches, so the crate's branch coverage is the
-//! same on every run (BUILD_BRIEF.md:481). The property suites stay randomized; these pin fixed
-//! inputs. llvm-cov counts a function's branches from its single best-covered instantiation, and
-//! this unit-test binary compiles its own copy of the crate, so each test here drives every arm of
-//! its function itself rather than only the arm other binaries miss. Every ID here is fake.
+//! Pins fixed examples for branches that the random tests reach only sometimes.
+//!
+//! They keep the crate's branch coverage the same on every run. Coverage counts a function's
+//! branches from its single best-covered copy, and this program has its own copy of the crate, so
+//! each test drives every arm of its function. Every ID is fake.
 
 use sqlx::types::Uuid;
 

@@ -1,13 +1,9 @@
-//! The served "Sign-in methods" page of the owner portal (SEC-005, SEC-006, SEC-007, SEC-034,
-//! SEC-042, SEC-043, SEC-048).
+//! Serves the owner's "Sign-in methods" page: passkeys, authenticator apps and the password.
 //!
-//! [`routes`] serves `portals`' `owner_factors`: `GET` [`OWNER_SECURITY_ROUTE`] (reads only) and
-//! the `POST`s that add a passkey, add and confirm an authenticator app, and remove a method. The
-//! layers and their order are `owner_ai_routes`': every answer is `no-store`; every `POST` passes
-//! `refuse_cross_site` and the CSRF form check before the owner-session check. A `POST` with no
-//! second factor from the last 5 minutes is a 401 with the step-up form (one `authz_denied`
-//! event) and changes nothing; a refused change is a 400 with the page's error summary.
-//! [`OWNER_PASSWORD_ROUTE`] changes the password under the same layers (SEC-043).
+//! These decide who can sign in as the owner, so every change needs a second factor from the last 5
+//! minutes. Without one the answer is the code form, and nothing changes. The checks on each
+//! request, and their order, are those of `owner_portal`.
+//! Requirements: SEC-005, SEC-006, SEC-007, SEC-034, SEC-042, SEC-043, SEC-048.
 
 use std::sync::Arc;
 
@@ -154,7 +150,7 @@ pub fn routes(pool: PgPool, vault: Option<Arc<Vault>>) -> Router {
         .layer(from_fn(no_store))
 }
 
-/// A failed read or render: a bare 500, logged once here without values (R5).
+/// A failed read or render: a bare 500, logged once here without values.
 fn failed(what: &'static str) -> Response {
     tracing::warn!(what, "owner sign-in methods failed");
     StatusCode::INTERNAL_SERVER_ERROR.into_response()

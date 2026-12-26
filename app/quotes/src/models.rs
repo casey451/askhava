@@ -1,14 +1,11 @@
-//! The records matching reads and returns, and the `quotes.job_card` query (migration
-//! `0067_quotes_matching.sql`; CARD-001 to CARD-004, CARD-016, CARD-018, LIC-035); T046 adds
-//! the `quotes.quote` queries (migration `0070_quotes_quote.sql`; PICK-001, PICK-002, TXT-042);
-//! T186 adds [`stored_cards`], what quote cards read of a job's shown quotes (PICK-003, PICK-040);
-//! T047 adds [`list_rows`], the quotes the LIST text states (TXT-031, PICK-002; T384 keeps
-//! withdrawn and unavailable ones in place, PICK-051); T213 adds
-//! [`page_counts`], the business job page's counts and card check (CARD-019, CARD-023); T249 adds
-//! [`Reach`], the job's ZIP centroid and each business's radius for CARD-024.
+//! The records and queries behind cards and quotes.
 //!
-//! Nothing here holds a homeowner's detail: a job is its offer towns, its candidate job types and
-//! its scrubbed text (PRIV-001); a business is IDs, codes and ticks.
+//! Nothing here holds a homeowner's detail: a job is its towns, its possible job types and its
+//! scrubbed text; a business is IDs, codes and ticks. [`Reach`] adds the distances used for
+//! matching by radius.
+//!
+//! Requirements: CARD-001, CARD-002, CARD-003, CARD-004, CARD-016, CARD-018, CARD-019, CARD-023,
+//! CARD-024, LIC-035, PICK-001, PICK-002, PICK-003, PICK-040, PICK-051, PRIV-001, TXT-031, TXT-042.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -24,7 +21,7 @@ use sqlx::types::Uuid;
 
 use crate::intake::{DayPart, Format, Period, Price, Quote};
 
-/// Why a quotes call failed. No variant carries a value (rust brain R5, R6).
+/// Why a quotes call failed. No variant carries a value.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum QuotesError {
     /// A database call failed.

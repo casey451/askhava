@@ -1,21 +1,12 @@
-//! The voice adapter: standard programmable voice behind one trait (CALL-017, CALL-021, SEC-018).
+//! The voice adapter: opens a phone call from a masked pool number, and ends it.
 //!
-//! It opens a call with a masked pool number as caller ID and ends it. It has
-//! no method that buys, provisions or releases a number: the pool is the fixed
-//! list from settings (CALL-017), and the adapter takes a
-//! [`PoolNumber`], which only that list can produce. Never Twilio Proxy
-//! (CALL-021).
+//! It has no way to buy or release a number: it takes a [`PoolNumber`], and only the fixed list in
+//! settings can make one. It uses plain programmable voice, never Twilio Proxy. Every call carries
+//! a [`CallPlan`]: the script, sent inline so that no phone number sits in a web address, where
+//! Twilio reports progress, and whether to detect an answering machine. Twilio refuses a call with
+//! no script, so none leaves without one.
 //!
-//! Every call it opens carries a [`CallPlan`] (CALL-022, OPS-028, SEC-016):
-//! the call's script sent inline as Twilio's `Twiml` parameter (at most
-//! [`MAX_TWIML`] characters; never a `Url`, so a script holding a number never sits in a URL),
-//! a `StatusCallback` URL with its `StatusCallbackEvent` list, and, when who answered matters,
-//! answering-machine detection (`MachineDetection=DetectMessageEnd`, `AsyncAmd=true`,
-//! `AsyncAmdStatusCallback` on the same URL). Twilio's Calls API refuses a create without one of
-//! `Url`, `Twiml` or `ApplicationSid`
-//! (<https://www.twilio.com/docs/voice/api/call-resource#create-a-call-resource>,
-//! <https://www.twilio.com/docs/voice/answering-machine-detection>), so no create leaves without
-//! a script.
+//! Requirements: CALL-017, CALL-021, CALL-022, OPS-028, SEC-016, SEC-018.
 
 use std::fmt;
 use std::future::Future;

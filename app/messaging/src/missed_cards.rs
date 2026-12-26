@@ -1,11 +1,11 @@
-//! The monthly missed-cards account email's rule (BIZ-044, BIZ-025).
+//! Decides whether a business gets the monthly email about job cards it missed.
 //!
-//! On the first day of each month (Arizona time, [`first_of_month`]) a business that got at least
-//! [`MissedSettings::min_cards`] job cards the month before and saw at least
-//! [`MissedSettings::share_percent`] of them end without a quote gets one account email
-//! ([`missed_email_due`]), unless the owner switched it off. It is an account notice under the
-//! business's consent (CON-019), never marketing; its words are composed in `picks`
-//! (`open_cards_email.rs`), since only `quotes` knows the counts.
+//! It goes on the first of the month ([`first_of_month`]) to a business that got
+//! enough cards and left enough of them without a quote ([`MissedSettings`]), unless
+//! the owner turned it off. It is an account notice, never marketing. `picks` writes
+//! its words.
+//!
+//! Requirements: BIZ-025, BIZ-044, CON-019.
 
 use jiff::Timestamp;
 use laftly_core::api::arizona_time;

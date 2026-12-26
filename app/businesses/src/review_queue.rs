@@ -1,6 +1,7 @@
-//! The owner portal's needs-review queue (BIZ-027, TD-BIZ-07): each sign-up
-//! now in needs review with the time it began waiting, oldest first. IDs and times only; the
-//! owner page renders `review_target_line` from each row. The queue blocks nothing.
+//! Lists the sign-ups waiting for the owner's review, oldest first.
+//!
+//! It returns IDs and times only, and nothing waits on this list.
+//! Requirements: BIZ-027, TD-BIZ-07.
 
 use jiff::Timestamp;
 use sqlx::PgConnection;

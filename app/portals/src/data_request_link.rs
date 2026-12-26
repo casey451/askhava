@@ -1,23 +1,13 @@
-//! The emailed single-use link that confirms a delete or copy request made in the signed-in
-//! portal for a number on the suppression list (PRIV-031, TXT-018, SEC-014, SEC-026, SEC-034,
-//! SEC-037).
+//! The emailed link that confirms a delete or copy request when the number can't be texted.
 //!
-//! A listed number gets no Verify code, so [`send_request_link`] stores the request as received
-//! (`data_download`'s link-path sibling of `open_request`), stores the link's 128-bit salt in
-//! `portals.data_request_link` (migration 0217) and queues the link email to her confirmed update
-//! address through `messaging::api::queue_data_request_link`; when she has none (or it is not
-//! confirmed) everything rolls back and the answer is [`LinkSent::NoConfirmedAddress`]. While an
-//! earlier link of the same kind of hers is live (unused, within [`DATA_LINK_LIFE`]) a repeat
-//! answers as sent and stores nothing. The caller runs the send limits first (SEC-014).
-//!
-//! The link is [`DATA_LINK_ROUTE`]: `{object}` is the request's subject UUID and `{token}` is
-//! SEC-037's `link_token` (`LinkKind::Action`) over it and the stored salt, recomputed and
-//! compared as `LinkToken`'s hash equality (never stored, never logged). [`open_data_link`] (the
-//! `GET`) reads only and uses nothing up (SEC-026). [`confirm_data_link`] (the `POST`) sets
-//! `used_at` with one guarded `UPDATE` and acts through `data_download::act_once` in one
-//! transaction, so the link, a double submit or a code act once; a repeat within the link's life
-//! answers the same result and acts nothing. [`data_link_page`] renders every answer; a copy's
-//! answer holds no data: her file is served only to her session.
+//! A homeowner who opted out gets no code, so a one-time link goes to their confirmed update
+//! address instead. With no such address the request is not stored either
+//! ([`LinkSent::NoConfirmedAddress`]). While an earlier link is live, asking again sends nothing
+//! new.
+//! Never break: opening the link only reads; the button's `POST` marks it used and acts in one
+//! transaction, so it acts once. A copy's file is only ever shown to the signed-in homeowner. The
+//! caller applies the send limits first.
+//! Requirements: PRIV-031, TXT-018, SEC-014, SEC-026, SEC-034, SEC-037.
 
 use askama::Template;
 use jiff::{SignedDuration, Timestamp};

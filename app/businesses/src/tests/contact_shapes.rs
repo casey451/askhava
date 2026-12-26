@@ -1,8 +1,8 @@
-//! Every way round the About us screen a review found is refused, and honest lines pass.
-//! Requirements: BIZ-022, PICK-007, PICK-041. Decisions: D-7653. Hermes: L-2670, L-2678, L-2685.
+//! Checks that "About us" refuses every disguised contact detail and lets honest lines pass.
 //!
-//! The screen covers what a homeowner could dial, open or act on: a phone number split by any mark
-//! or part spelled, "call us" wording, and a domain or email split or spelled out. Fake text only.
+//! It covers what a homeowner could dial, open or act on: a phone number split by any mark or
+//! partly spelled, "call us" wording, and a domain or email split or spelled out. Fake text only.
+//! Requirements: BIZ-022, PICK-007, PICK-041.
 
 use crate::about_us::{AboutUsRefusal, screen, screen_public_name};
 

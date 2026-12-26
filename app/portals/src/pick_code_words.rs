@@ -1,5 +1,4 @@
 //! The lines at the top of the quote page's code step, in English and Spanish.
-//!
 //! Requirements: PICK-013, PICK-029, PICK-055, TXT-039.
 
 /// A line at the top of the code step: its element ID, its English words and its Spanish ones

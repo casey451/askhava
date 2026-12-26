@@ -1,28 +1,9 @@
-//! The `web` process: the `server` binary (`docs/architecture.md` section 2; SEC-029).
+//! The `web` process: serves the site and portals, and runs the operator's one-off commands.
 //!
-//! Installs the TLS provider, refuses to start on bad settings (SEC-002),
-//! starts the JSON log, builds the router over the app pool (with the test-control routes only in a
-//! `test-control` build, SEC-035; its clock, taken once, times the router's business pages and
-//! webhooks) (each request queues its request-log
-//! line, OPS-011; Twilio's inbound-text and status webhooks once `LAFTLY_PUBLIC_BASE_URL` is
-//! set, SEC-016; the page pick's code keys once the vault keys are set; Stripe's
-//! webhook and the release once `LAFTLY_STRIPE_WEBHOOK_SECRET` is set; every request under
-//! the `LAFTLY_REQUEST_TIMEOUT_SECS` limit; the business sign-in pages, which refuse to
-//! start without the new-device code settings in test and live) and serves it, with
-//! the socket peer as connect info (SEC-040), on `0.0.0.0:$PORT` (the host sets `PORT`) until SIGINT or SIGTERM, then
-//! finishes the requests in flight and exits 0; it exits non-zero once its database round trip
-//! has failed for `LAFTLY_LIVENESS_LIMIT_SECS` (`liveness`, OPS-049). `server migrate` instead
-//! applies the pending migrations as the migration role and exits: the
-//! release step of the `migrate` service (SEC-052). `server bootstrap-owner` creates the
-//! one owner once, as the migration role, from the token in `LAFTLY_OWNER_BOOTSTRAP_TOKEN` and
-//! a password read from standard input, and prints the first authenticator's secret and the
-//! recovery codes once to the operator's own terminal (SEC-044, SEC-007).
-//! `server new-recovery-codes` replaces the paper codes there too, and
-//! `server reset-owner-password` a forgotten password. `server replay`
-//! restores an operator's decrypted export into the fresh database and replays from the vendors'
-//! records (`laftly_server::replay_drill`; OPS-013, OPS-018, OPS-019). `server rotate-keys`
-//! runs the vault key rotation batches to 0 and `server retire-index-version <version>` retires an
-//! index key version (`laftly_server::rotate_keys`; PRIV-024).
+//! A mistyped command must never start the server, so [`check_command`] reads the words first. A
+//! bad setting stops the start and names the key, never its value.
+//! Requirements: OPS-011, OPS-013, OPS-018, OPS-019, OPS-049, PRIV-024, SEC-002, SEC-007, SEC-016,
+//! SEC-029, SEC-035, SEC-040, SEC-044, SEC-052.
 
 mod reset_owner_password;
 
@@ -37,6 +18,25 @@ use laftly_server::help_forms::help_mail;
 use laftly_server::liveness::watched_start;
 use tokio::net::TcpListener;
 
+/// Runs the one command named on the command line, or serves the site when none is named.
+///
+/// - `migrate` applies the waiting migrations as the migration role. A deploy runs it first.
+/// - `bootstrap-owner` creates the one owner account, once.
+/// - `new-recovery-codes` and `reset-owner-password` let the owner back in from the server.
+/// - `replay` restores a decrypted export into an empty database, then catches up from the vendors'
+///   own records.
+/// - `rotate-keys` and `retire-index-version` change the vault keys.
+///
+/// Serving stops on SIGINT or SIGTERM: requests in flight finish and the process exits 0. It exits
+/// with an error once the database has not answered for `LAFTLY_LIVENESS_LIMIT_SECS` (`liveness`).
+/// The routes of a vendor whose settings are missing are left out in dev and CI; in test and live
+/// the start fails. Each start-up step that waits on the database runs beside the liveness check
+/// ([`watched_start`]), so a start against a dead database ends instead of hanging. The index-key
+/// check comes first: opt-outs are looked up by a keyed digest, so nothing may be served while the
+/// process lacks a key that one of them was filed under.
+///
+/// The clock is taken once, so web and worker keep the same business time in a `test-control`
+/// build. The handlers also get the socket's peer address, for the client limits (SEC-040).
 #[tokio::main]
 async fn main() -> io::Result<()> {
     check_command(&std::env::args().skip(1).collect::<Vec<_>>())?;

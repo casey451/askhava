@@ -1,6 +1,8 @@
-//! The Confirm gate's version floor and wording check (FEE-007, FEE-015, D-072, D-3397): no
-//! database; `required_version` keeps a mode switch above every card-save version, and
-//! `authorized` needs both the version the terms need and the current wording's text.
+//! Checks that a business must accept the current authorization before it can be charged.
+//!
+//! No database. A fee-mode switch must land above every version a card save stored, and the wording
+//! must match too.
+//! Requirements: FEE-007, FEE-015.
 
 use crate::models::AUTHORIZATION_VERSION;
 use crate::pick_fee::{authorized, required_version};

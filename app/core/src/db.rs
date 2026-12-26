@@ -1,15 +1,11 @@
-//! The database: the pool, the embedded migrations and the guarded-update outcome (JOB-004).
+//! Connects to the database, runs the migrations and reads the result of a guarded update.
 //!
-//! `web` and `worker` connect as the app role (`laftly_app`, from `LAFTLY_DATABASE_URL`);
-//! only `server migrate` connects as the migration role, from `LAFTLY_MIGRATION_DATABASE_URL`,
-//! so the role that owns the schemas never serves a request (SEC-052). The roles
-//! themselves come from `scripts/bootstrap_roles.sql`, never from a migration.
-//!
-//! A status change is one literal `UPDATE … WHERE id = $1 AND status = $2 RETURNING …` in the
-//! module that owns the table, read with `fetch_optional` and turned into a [`Guarded`]. The
-//! `UPDATE` takes the row lock; a second writer waits for it, re-checks the status and matches no
-//! row, so it gets [`Guarded::MovedOn`] and changes nothing (JOB-004). Core cannot hold that SQL
-//! for every module, since a query names only its own schema.
+//! The site and the worker connect as a role that can't change tables; only `server migrate` uses
+//! the role that owns them. `scripts/bootstrap_roles.sql` creates both, never a migration. A status
+//! change is one `UPDATE ... WHERE id = $1 AND status = $2 RETURNING ...` in the module that owns
+//! the table. A second writer waits for the row, finds the status changed and gets
+//! [`Guarded::MovedOn`], so two people can't both win the same moment.
+//! Requirements: JOB-004, SEC-052.
 
 use std::str::FromStr;
 use std::time::Duration;
@@ -96,7 +92,7 @@ impl<T> Guarded<T> {
 }
 
 /// The app role's pool for `web` and `worker`, `LAFTLY_DB_POOL_MAX` connections at most, so
-/// the replicas and the worker stay under the host's connection limit (postgres brain P8). The
+/// the replicas and the worker stay under the host's connection limit. The
 /// pool connects on first use, so a down database fails requests, not startup. Call it inside
 /// the Tokio runtime.
 ///

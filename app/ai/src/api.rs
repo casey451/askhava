@@ -1,15 +1,12 @@
 //! The public face of `laftly-ai`: everything other crates may call.
 //!
-//! [`read_intake`] reads one scrubbed request through the AI adapter once the AI-008 gate
-//! ([`ai_mode`], [`set_ai_switch`]) allows it (AI-001, AI-005, AI-008, AI-010, AI-013, AI-021,
-//! AI-023 to AI-025); [`weekly_counts`] gives the weekly summary's counts (AI-014); [`open_trades`] gives it the catalog's open trades (AI-005);
-//! [`screen_text`] screens any AI-written text before use (AI-021); [`accept_question`] and
-//! [`accept_document`] run the AI-019 checks on an AI-written question, card or project file and
-//! fall back to the fixed template or her scrubbed words (AI-019, AI-021); [`write_scoped`] makes
-//! one gated writing call (reword, follow-up, job card, project file) and checks its text (AI-010,
-//! AI-019, AI-028, AI-029); [`quote_summary`] returns no
-//! summary while AI quote summaries are off (AI-006, PICK-003). Nothing here sends a text,
-//! moves money, releases a detail or chooses a recipient (AI-006).
+//! [`read_intake`] reads one scrubbed request, once [`ai_mode`] says the AI may be used.
+//! [`screen_text`], [`accept_question`] and [`accept_document`] check AI-written text and fall back
+//! to fixed wording or the homeowner's own words. [`write_scoped`], the AI's own writing, is not
+//! connected yet, and [`quote_summary`] always returns nothing.
+//! Nothing here sends a text, moves money, releases a detail or chooses a recipient.
+//! Requirements: AI-001, AI-005, AI-006, AI-008, AI-010, AI-013, AI-014, AI-019, AI-021, AI-023,
+//! AI-024, AI-025, AI-028, AI-029, PICK-003.
 
 use laftly_privacy::api::ScrubbedText;
 use sqlx::PgConnection;

@@ -1,6 +1,6 @@
-//! The city list search (LIC-010, LIC-011, LIC-038; Hermes L-1948): PostgreSQL gives back every row
-//! LIC-011's comparison accepts, so a business's standing is the one the whole list gives, and only
-//! a few rows of a long list, through migration 0273's indexes. Every name is fake.
+//! Tests that the city list search gives back every row the name comparison accepts.
+//! It must also read only a few rows of a long list. Every name is fake.
+//! Requirements: LIC-010, LIC-011, LIC-038.
 
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};

@@ -1,17 +1,11 @@
-//! The local challenge that binds every homeowner Verify code to its purpose and subject, with
-//! its try cap (SEC-055, SEC-008, PRIV-031; pentest PT-03).
+//! Ties each texted code to what it is for, so a sign-in code can't delete data.
 //!
-//! One Twilio Verify service serves every purpose and a check names only the number, so Verify
-//! alone cannot tell a sign-in code from a delete code. Each send records or reuses a row of
-//! `portals.code_challenge` (migration 0176) before Verify is called ([`open_challenge`]); each
-//! check first reserves a try against the newest unused, unexpired challenge of its purpose and
-//! subject ([`reserve_try`]), or reaches no Verify at all; a right code then uses the challenge,
-//! once, in the transaction of the action it confirms ([`use_challenge`]). Each step is one short
-//! committed statement on the pool, so nothing is held across a Verify call (PT-04).
-//!
-//! The two Confirm purposes (`confirm_press`, `confirm_link`) also bind the person
-//! (`actor_id`, migration 0224): [`open_confirm_challenge`], [`reserve_confirm_try`] and the
-//! one-use [`ConfirmCodeProof`] a right check returns.
+//! Twilio's check names only a phone number, so it can't tell one purpose from another. Every send
+//! records a row in `portals.code_challenge`; every check first takes one of its few tries; and a
+//! right code uses it up in the transaction of the action it confirms.
+//! Never break: with no live row or no try left, Twilio is not asked at all. The Confirm codes also
+//! name the person ([`ConfirmCodeProof`]). No connection is held while Twilio is asked.
+//! Requirements: SEC-008, SEC-055, PRIV-031.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;

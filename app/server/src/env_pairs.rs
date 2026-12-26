@@ -1,10 +1,8 @@
-//! Process environment pairs for start-up, without panicking on non-Unicode entries.
-//! Requirements: SEC-001, SEC-002.
+//! Reads the process's environment settings without failing on odd entries.
 //!
-//! Unix environment blocks may hold arbitrary bytes. [`env_pairs`] reads
-//! [`std::env::vars_os`], skips unrelated entries that are not Unicode, and refuses a
-//! recognized setting whose value is not Unicode. The error names the key and never
-//! the raw value.
+//! The environment may hold bytes that are not text. Entries we don't use are skipped; one of our
+//! own settings with such a value stops the start. The error names the key, never the value.
+//! Requirements: SEC-001, SEC-002.
 
 use std::ffi::OsString;
 use std::io;

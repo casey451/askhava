@@ -1,13 +1,11 @@
-//! The owner's "Sign-in methods" page: listing, adding and removing passkeys and authenticator apps
-//! (SEC-005, SEC-006, SEC-007, SEC-043, SEC-048).
+//! The owner's "Sign-in methods" page: adding and removing passkeys and authenticator apps.
 //!
-//! Recovery codes work only while [`MIN_OWNER_FACTORS`] methods are registered (SEC-007), so the
-//! page says so below that number, and [`remove_owner_factor`] never goes below it. Every change
-//! needs a second factor from the last 5 minutes. An authenticator app counts only once a code
-//! from it was typed: [`start_owner_totp`] keeps the sealed secret in a one-use, 5-minute
-//! `portals.owner_challenge` row and [`confirm_owner_totp`] registers it. Each add and each remove
-//! writes an audit row, raises a High alert and ends every other owner session, in its own
-//! transaction ([`factor_changed`]). No route makes recovery codes: the app role cannot insert one.
+//! An authenticator app counts only once a code from it was typed.
+//! Never break: the last methods can't be removed ([`MIN_OWNER_FACTORS`]), because paper codes work
+//! only while that many are registered. Each change needs a second factor from the last 5 minutes,
+//! is audited, raises a High alert and ends every other owner session. No route can make paper
+//! codes.
+//! Requirements: SEC-005, SEC-006, SEC-007, SEC-043, SEC-048.
 
 use askama::Template;
 use jiff::Timestamp;
@@ -309,7 +307,7 @@ pub async fn remove_owner_factor(
     Ok(FactorNote::Removed)
 }
 
-/// Whether the owner has exactly one method, so the owner home warns him (SEC-007).
+/// Whether the owner has exactly one method, so the owner home shows a warning (SEC-007).
 pub(crate) async fn only_one_factor(
     conn: &mut PgConnection,
     now: Timestamp,

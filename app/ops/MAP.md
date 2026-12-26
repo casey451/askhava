@@ -1,21 +1,22 @@
 # `laftly-ops` file map
 
-Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
+One line per source file: the first sentence of its header. If a file is missing here, `src/` is the truth.
 
-- `src/alerts.rs`: The delivery-rate and coverage alerts and the delivery alert's automatic acknowledgement.
+- `src/alerts.rs`: Raises, pushes and clears the owner's alerts.
 - `src/api.rs`: The public face of `laftly-ops`: everything other crates may call.
-- `src/audit_attempts.rs`: Audit rows that count attempts at an outside effect, so a retried task stops at a limit.
-- `src/audit_subjects.rs`: The subjects of one audit action's rows in a window: a read-only reader for modules that may not query `ops.audit_log` themselves.
-- `src/digest_rows.rs`: The weekly digest's `ops` readers and writers.
-- `src/help_keyword_of.rs`: A homeowner's HELP record and her vault contact's creation time, for her "Download my data" file.
-- `src/help_request_keys.rs`: The help requests one homeowner asked, by ID, for "Delete my data".
-- `src/help_requests.rs`: Help requests: one row per request, its message references and the HELP keyword times.
-- `src/latest_audit.rs`: The newest audit row of one action.
-- `src/lib.rs`: Ops (`laftly-ops`, layer 1): the audit log, alerts and pause switches.
+- `src/audit_attempts.rs`: Counts tries at an outside effect in the audit log, so a retried task stops at a limit.
+- `src/audit_subjects.rs`: Lists the records one kind of audit row is about, over a period.
+- `src/contact_records.rs`: Says whether `ops` still holds a contact, asked before that contact is deleted.
+- `src/digest_rows.rs`: Reads and writes what the owner's weekly digest needs from `ops`.
+- `src/help_keyword_of.rs`: Reads when a homeowner last sent HELP and when their contact was made, for their data file.
+- `src/help_request_keys.rs`: Lists the help requests one homeowner asked, for "Delete my data".
+- `src/help_requests.rs`: Stores help requests, their messages and the times someone sent HELP.
+- `src/latest_audit.rs`: Reads the newest audit row of one kind.
+- `src/lib.rs`: The audit log, the owner's alerts and the pause switches (`laftly-ops`, layer 1).
 - `src/models.rs`: The records `ops` keeps: audit entries, alerts and pause switches.
-- `src/owner_alerts.rs`: The owner portal's pushed-alert list and Casey's acknowledgement.
-- `src/safe_mode.rs`: Safe mode: pauses charges and releases, and nothing else, while a pushed High alert stays unacknowledged.
-- `src/scorecard_inputs.rs`: Two pilot scorecard inputs `ops` keeps for T158's page: the businesses' "Not a fit for us" answers and Casey's weekly minutes entry.
-- `src/service.rs`: Writing and reading the audit log, alerts and pause switches.
-- `src/status_banner.rs`: The WEB-007 site status banner.
-- `src/volume_check.rs`: The daily database-volume check.
+- `src/owner_alerts.rs`: Lists the alerts that went to the owner's phone, and records "I've seen it".
+- `src/safe_mode.rs`: Safe mode: pauses charges and releases while an urgent alert waits too long for the owner.
+- `src/scorecard_inputs.rs`: Stores two scorecard inputs: "Not a fit for us" answers and the owner's weekly minutes.
+- `src/service.rs`: Writes and reads the audit log, alerts and pause switches.
+- `src/status_banner.rs`: The site's status banner: hidden by default, and cleared only by the owner.
+- `src/volume_check.rs`: Checks once a day how full the database disk is.

@@ -1,16 +1,11 @@
-//! The business team page (BIZ-023, FEE-041, SEC-038, SEC-019).
+//! The business's team page: who is on it, their roles, and the monthly fee limit.
 //!
-//! [`team_page`] renders `templates/business_team.html` (on `business_layout.html`): the
-//! business's current members, owner first, each with their roles and their sign-in address
-//! (read from the vault by the `server` composition and handed in; `None` shows a numbered fixed
-//! line), and the monthly-limit form. Only the owner gets a role-change form and a removal button
-//! per member other than the owner, since `guarded_changes`' role change and removal are the
-//! owner's alone; a "Confirm and billing" member sees the list and the monthly-limit form
-//! only. Every form carries the CSRF token and, for a member's change, the member's ID in the body,
-//! and posts to the routes, which send the person to the step-up page first. [`may_see_team`] is
-//! the page's door: the owner or a "Confirm and billing" member; anyone else gets the one
-//! not-found answer. This module reads nothing from the database or the vault; `server`'s
-//! `business_step_up` serves `GET` [`TEAM_ROUTE`] behind `business_principal`.
+//! Only the owner sees the forms to change a role or remove someone. A "Confirm and billing" member
+//! sees the list and the limit; anyone else gets the not-found answer.
+//! Never break: this file only shows forms. The changes and their fresh-code check are in
+//! `guarded_changes`. The sign-in addresses come from the vault through `server`. `server`'s
+//! `business_step_up` serves the page.
+//! Requirements: BIZ-023, FEE-041, SEC-019, SEC-038.
 
 use askama::Template;
 use laftly_businesses::api::TeamMember;

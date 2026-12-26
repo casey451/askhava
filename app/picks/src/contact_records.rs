@@ -1,5 +1,6 @@
-//! What `picks` holds of a vault contact, asked before a typed number's contact is deleted.
-//! Requirements: PRIV-032, PICK-005.
+//! Says what `picks` holds for a vault contact, before that contact is deleted.
+//!
+//! Requirements: PICK-005, PRIV-032.
 
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

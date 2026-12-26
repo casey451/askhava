@@ -1,17 +1,8 @@
-//! The pilot scorecard's request inputs from
-//! `intake` (OPS-039, INT-047, INT-041).
+//! Counts requests, finished intakes and approved cards for the owner's scorecard.
 //!
-//! Read-only, codes and counts only, each over a half-open window (`from` counted, `to` not).
-//! [`requests_by_source`] counts the requests opened per INT-047 source: a `g` link code, "web"
-//! for a web chat with no code, "text" for a request started by text. [`intake_completion`] counts
-//! the requests opened, those that reached the card step (a `card.<job>` row of the approval step,
-//! or an emergency choice, which skips it) and, for the rest, the step of each one's latest stored
-//! answer (its question code up to the first dot, so a trade's questions count as one step;
-//! "none" when nothing was answered yet), so a request still in
-//! progress counts where it stands now. [`cards_approved`] counts, for the job IDs passed (one
-//! trade's or all, from `jobs::api::jobs_by_trade`; `intake` stores no trade), the cards
-//! approved in the window and those approved with no EDIT first (CARD-007's `intake_answer` rows:
-//! `sent.<digest>` and `edit`). No source code reaches a card or routing.
+//! Read-only: codes and counts, no homeowner detail. A window counts its start and not its end. A
+//! request still in progress counts at the step it stands on now.
+//! Requirements: CARD-007, INT-041, INT-047, OPS-039.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -84,7 +75,9 @@ pub async fn requests_by_source(
 }
 
 /// OPS-039: the requests opened at or after `from` and before `to`, those that reached the card
-/// step and where the rest stopped (module comment).
+/// step and where the rest stopped: the step of each one's latest stored answer, its question code
+/// up to the first dot, so a trade's questions count as one step. An emergency counts as having
+/// reached the card step, which it skips; "none" means nothing was answered yet.
 ///
 /// # Errors
 ///

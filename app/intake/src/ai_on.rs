@@ -1,16 +1,16 @@
-//! Whether the AI-008 switch lets the AI run
-//! now, for the pages that describe it (AI-018).
+//! Whether AI is on right now, for the pages that tell people about it.
 //!
-//! `site` may not call `ai` (`kit/layers.json`), so the data pages, and later the help page
-//! and the web chat, read the switch here: [`ai_on`] is true exactly when
-//! `ai::api::ai_mode` answers `AiMode::Ai` in that environment. Nothing is written.
+//! `site` may not call `ai` (`kit/layers.json`), so it asks here. Nothing is written.
+//! Requirements: AI-008, AI-018.
 
 use laftly_ai::api::{AiError, AiMode, ai_mode};
 use laftly_core::api::Environment;
 use sqlx::PgConnection;
 
 /// AI-018, AI-008: true when the AI may run now in `env`, so a page shows AI-018's switched-on
-/// wording; false while the switch is off.
+/// wording; false while the switch is off. It follows `ai::api::ai_mode`, the one place that
+/// decides this, so a page never says something else than what runs. With no switch recorded, the
+/// live environment is off and the test ones are on.
 ///
 /// # Errors
 ///

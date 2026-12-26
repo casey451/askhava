@@ -1,15 +1,12 @@
-//! Leaving Laftly and the optional reason (BIZ-051, BIZ-054).
+//! Closes a business's account, and asks once why it left.
 //!
-//! [`leave`] moves the business to `removed` (final, BIZ-009) with its audit row, inside the
-//! caller's transaction; `portals::business_left` runs it with the quote withdrawals, the pick
-//! ends, the card removal and the session ends. The ledger and audit rows are never touched.
-//!
-//! BIZ-054: leaving, or a pause longer than [`PAUSE_ASK_AFTER_DAYS`] ([`pause_ask_due`]), asks
-//! once, optionally, why, with the [`LeaveReason::ALL`] choices, "Busy for a while" first. The
-//! answer, or none, is stored once per business ([`record_reason`],
-//! `migrations/0161_businesses_leaving.sql`); a business that already answered is not asked again
-//! ([`reason_asked`]). Nothing here or elsewhere reads the answer for routing or fees; the weekly
-//! digest line (OPS-030) is T204's.
+//! [`leave`] moves the business to `removed`, which is final, inside the caller's transaction;
+//! `portals::business_left` ends its quotes, picks and sessions in the same one. Ledger and audit
+//! rows stay.
+//! The question is optional, and is also asked after a long pause ([`pause_ask_due`]). The answer
+//! is stored once ([`record_reason`]). Never let routing or fees read it: only the owner's weekly
+//! digest does.
+//! Requirements: BIZ-009, BIZ-051, BIZ-054, OPS-030.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;

@@ -1,8 +1,8 @@
-//! What `ops` holds of a vault contact, asked before a typed number's contact is deleted.
-//! Requirements: PRIV-032, CON-034, OPS-036.
+//! Says whether `ops` still holds a contact, asked before that contact is deleted.
 //!
 //! The audit log is not asked: every contact has its `contact_created` row there, and its rows hold
-//! IDs only and stay (PRIV-010, PRIV-028).
+//! IDs only and stay.
+//! Requirements: CON-034, OPS-036, PRIV-010, PRIV-028, PRIV-032.
 
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

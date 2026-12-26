@@ -1,15 +1,11 @@
-//! The released job's page in the business portal (PICK-024, BIZ-013, BIZ-035, PRIV-020;
-//! TD-PICK-39).
+//! The business's page for a job it won: the homeowner's details and the call log.
 //!
-//! [`job_release_page`] asks `picks::api::released_view` on every load, with the
-//! `BusinessSessionProof` the signed-in principal makes, and keeps nothing: a refusal is `None`
-//! (the route answers a bare 404), the purge's answer shows the removed line, and a shown release
-//! prints the homeowner's first name once in the details line, which ends with the PICK-024 tip.
-//! It shows how she chose to be contacted (BIZ-013): an email release says "Homeowner chose
-//! email. Email first; calls may not be heard." and gives the email. Her phone is never on the
-//! page (PICK-023). The call log (BIZ-035) is the composition's [`CallAttempt`] list: time,
-//! inside the 8 a.m. to 8 p.m. window or not, answered or not, and the missed-call text's state,
-//! with no number. The route [`JOB_RELEASE_ROUTE`] is served with the business portal.
+//! Every load asks `picks::api::released_view` again, with the signed-in person's proof, and keeps
+//! nothing. A refusal is a bare 404, and removed details say so. The email address shows only when
+//! the homeowner chose email.
+//! Never break: the homeowner's phone number is never on the page. Calls go through a masked
+//! number, and the log shows times and results only. `server::business_portal` serves it.
+//! Requirements: PICK-023, PICK-024, BIZ-013, BIZ-035, PRIV-020.
 
 use askama::Template;
 use jiff::Timestamp;

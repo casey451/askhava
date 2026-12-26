@@ -1,8 +1,9 @@
-//! `confirm_refused` on PostgreSQL (PICK-020, PICK-046, PICK-047; D-056, D-4349, D-5017; T772):
-//! an expired, an account and a license refusal each end the pick, move it to her backup or
-//! return the job to Quotes ready and queue her one text event; a paused job gets none; a pick no
-//! longer waiting changes nothing; `confirm_deadline` reads the stored end. Fake IDs only; the
-//! quotes are seeded through `quotes`' own API (TD-SEC-10: no SQL on another module's schema).
+//! Checks what happens when a Confirm is refused, on a real database.
+//!
+//! An expired window, an account problem and a license problem each end the pick, move it to the
+//! backup or return the job, and queue one text. A paused job gets no text, and a pick no longer
+//! waiting changes nothing. Fake IDs only.
+//! Requirements: PICK-020, PICK-046, PICK-047, TD-SEC-10.
 
 use std::collections::BTreeSet;
 

@@ -1,23 +1,23 @@
-//! A Stripe refund as Stripe reports it: pending, requires action, succeeded, failed or canceled,
-//! never "done" on a 200 (FEE-026, FEE-028).
+//! Reads a refund as Stripe reports it, and never treats a plain 200 as done.
 //!
-//! [`RefundStripe`] is the payments-owned refund call. It is provided for every
-//! [`PaymentsAdapter`] over the adapter's `send_refund` and `read_refund`, which `StripePayments`
-//! answers from Stripe, so `picks`' callers that hold an `impl PaymentsAdapter` reach the typed
-//! refund too. Each answer is parsed once here: an unknown status string is
-//! [`AdapterError::Decode`], never a success, an ID that is not `re_…` is
-//! [`AdapterError::InvalidId`], and a refund of another PaymentIntent than the one asked for is
-//! `Decode`.
+//! [`RefundStripe`] works for every [`PaymentsAdapter`]. An unknown status,
+//! an ID that is not `re_…` or a refund of another PaymentIntent is an
+//! error, never a success.
 //!
-//! [`Refund::amount_against`] reads a refund's reported amount and currency against
-//! the charge as a [`RefundAmount`]; every path that books or announces a refund uses it, and
-//! [`Refund::succeeded_against`] reads the state first for a re-read.
+//! [`Refund::amount_against`] compares the refund's amount and currency
+//! with the charge. Every path that books or announces a refund must use
+//! it.
+//!
+//! Requirements: FEE-026, FEE-028.
 
 use std::future::Future;
 
 use laftly_adapters::api::{AdapterError, IdempotencyKey, PaymentsAdapter, StripeRefund};
 
 /// Stripe's status of a refund (FEE-026).
+///
+/// An unknown word from Stripe is an error, so a new status can't pass for a
+/// success.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RefundState {
     /// Stripe has not finished the refund yet.

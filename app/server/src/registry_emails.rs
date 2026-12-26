@@ -17,11 +17,11 @@ use super::{digest_email, email_due, email_provider};
 /// The OPS-035 alert address key, a secret never logged.
 const ALERT_EMAIL: &str = "LAFTLY_ALERT_EMAIL";
 
-/// OPS-029, OPS-032, OPS-035, SEC-051: `messaging`'s every-minute
-/// alert push and hourly checks, and OPS-036's HELP notification email, always registered. The sender is built from
-/// [`email_provider::email_provider`] and [`ALERT_EMAIL`], sending as `EmailTo::Business` to that
-/// address; with no provider or no address in dev and Ci it is `None` and sends nothing, and a
-/// missing address in test and live is an error naming the key, never its value.
+/// `messaging`'s every-minute alert push and hourly checks, and OPS-036's HELP notification email,
+/// always registered. The sender is built from [`email_provider::email_provider`] and
+/// [`ALERT_EMAIL`], sending as `EmailTo::Business` to that address; with no provider or no address
+/// in dev and Ci it is `None` and sends nothing, and a missing address in test and live is an error
+/// naming the key, never its value (OPS-029, OPS-032, OPS-035, SEC-051).
 pub(super) fn register_alert_emails(
     registry: &mut Registry,
     settings: &Settings,
@@ -97,10 +97,11 @@ pub(super) fn bad_postal() -> io::Error {
     io::Error::other("setting LAFTLY_POSTAL_ADDRESS has an invalid value")
 }
 
-/// FEE-022, FEE-052, TXT-030: `picks.unreachable_step`,
-/// `picks.fraud_warning` and T314's `picks.dispute_opened` (FEE-050), always registered, over `picks::api::StepParts`: the worker's Stripe client
-/// ([`stripe_client`]: unset in dev and CI, required in test and live), `ID_SECRET`, the vault and the footer postal line when set; a step
-/// that needs a missing part fails and is retried, then dead-lettered with its alert.
+/// Registers `picks.unreachable_step`, `picks.fraud_warning` and `picks.dispute_opened`, and the two
+/// card emails to businesses (missed cards, open cards). All are always registered. Their parts are
+/// the worker's Stripe client ([`stripe_client`]: unset in dev and CI, required in test and live),
+/// `ID_SECRET`, the vault and the footer postal line when set. A step that needs a missing part
+/// fails, is retried, and ends as a dead letter with its alert (FEE-022, FEE-050, FEE-052, TXT-030).
 pub(super) fn register_unreachable(
     registry: &mut Registry,
     settings: &Settings,
@@ -139,9 +140,9 @@ pub(super) fn register_unreachable(
     Ok(())
 }
 
-/// BIZ-044, OPS-038: `picks.missed_cards_email`, the daily run that on
-/// the first of the month queues the missed-cards email to each due owner, always registered, at
-/// the worker clock's now, with D-1994's settings; its inbox-steps link is the business help page
+/// Registers `picks.missed_cards_email`, the daily run that on the first of the month queues the
+/// missed-cards email to each due owner, at the worker clock's now, with `MissedSettings`' default
+/// limits (BIZ-044, OPS-038). Its inbox-steps link is the business help page
 /// (`portals::api::GET_HELP_ROUTE`) and its backup link the address page
 /// (`portals::api::ADDRESS_CHANGE_ROUTE`). Without the footer postal line a run queues only the
 /// next one.
@@ -166,9 +167,9 @@ fn register_missed_cards(
     });
 }
 
-/// CARD-022, BIZ-038, OPS-038: `picks.open_cards_email`, the hourly
-/// open-cards email run at the worker clock's now, always registered; without the footer postal
-/// line (dev and CI) a run queues only the next one.
+/// `picks.open_cards_email`, the hourly open-cards email run at the worker clock's now, always
+/// registered; without the footer postal line (dev and CI) a run queues only the next one
+/// (CARD-022, BIZ-038, OPS-038).
 fn register_open_cards(
     registry: &mut Registry,
     (id_secret, clock): (&SecretString, &Arc<dyn Clock>),
@@ -220,11 +221,11 @@ impl laftly_picks::api::OpenCardsLinks for PortalDigestLinks {
 /// The coverage notice's owner-inbox address key, a secret never logged (OPS-041).
 const OWNER_INBOX_EMAIL: &str = "LAFTLY_OWNER_INBOX_EMAIL";
 
-/// SEC-025, OPS-038: `messaging.email_due`, always registered: with the
-/// provider and the vault the drain sends queued emails, its business addresses through
-/// [`email_due::NoticeAddresses`] and its coverage rows to [`OWNER_INBOX_EMAIL`]; without either
-/// (dev and CI without the Resend key) a run does nothing and queues no next run.
-/// It also registers the weekly digest check ([`digest_email::register`], OPS-030).
+/// `messaging.email_due`, always registered: with the provider and the vault the drain sends queued
+/// emails, its business addresses through [`email_due::NoticeAddresses`] and its coverage rows to
+/// [`OWNER_INBOX_EMAIL`]; without either (dev and CI without the Resend key) a run does nothing and
+/// queues no next run. It also registers the weekly digest check ([`digest_email::register`],
+/// OPS-030) (SEC-025, OPS-038).
 pub(super) fn register_email_due(
     registry: &mut Registry,
     settings: &Settings,
@@ -263,9 +264,9 @@ where
     Ok(provider.is_some() && vault_from(settings, pairs)?.is_some())
 }
 
-/// TXT-018, SEC-028: sets the update emails' footer postal line from the email provider's
-/// settings once the provider and the vault are both set, so a homeowner who chose email gets her
-/// updates by email; otherwise they stay text. Returns whether it was set.
+/// Sets the update emails' footer postal line from the email provider's settings once the provider
+/// and the vault are both set, so a homeowner who chose email gets her updates by email; otherwise
+/// they stay text. Returns whether it was set (TXT-018, SEC-028).
 ///
 /// # Errors
 ///
@@ -278,9 +279,9 @@ where
     Ok(postal.is_some_and(laftly_messaging::api::set_update_footer))
 }
 
-/// PRIV-031, SEC-028: the footer postal line of the data-request link email, the
-/// update emails' own ([`set_update_footer_from`]'s rule); `None` while those stay text, and
-/// then a listed number's portal request gets no link.
+/// The footer postal line of the data-request link email, the update emails' own
+/// ([`set_update_footer_from`]'s rule); `None` while those stay text, and then a listed number's
+/// portal request gets no link (PRIV-031, SEC-028).
 ///
 /// # Errors
 ///

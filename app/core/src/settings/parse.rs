@@ -1,5 +1,4 @@
-//! Reads and checks each value; an error names the key and never echoes the value.
-//!
+//! Reads and checks each setting's value; an error names the setting and never shows the value.
 //! `Settings::from_pairs` calls these once at startup.
 //! Requirements: SEC-001, SEC-002, SEC-003, SEC-032, SEC-036.
 
@@ -169,7 +168,7 @@ pub(super) fn required(
     raw.remove(key).ok_or(SettingsError::Missing(key))
 }
 
-/// SEC-002: every value is scanned, so a key a later task adds is covered too.
+/// SEC-002: every value is scanned, so a setting added later is covered too.
 pub(super) fn check_key_markers(
     environment: Environment,
     raw: &HashMap<&'static str, String>,
@@ -428,8 +427,8 @@ pub(super) fn owner_flags(
     Ok(limits)
 }
 
-/// WEB-028, D-468 (the home page's threshold) and OPS-009, D-4625 (the spot-check cadence): a
-/// whole number above 0, `default` when unset; a bad value names only the key.
+/// Reads a whole number above 0, or `default` when unset; a bad value names only the key. It serves
+/// the home page's threshold (WEB-028) and how often cards are spot-checked (OPS-009).
 pub(super) fn above_zero(
     raw: &mut HashMap<&'static str, String>,
     key: &'static str,

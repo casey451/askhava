@@ -1,22 +1,11 @@
-//! The served help forms (BIZ-047, OPS-036, PRIV-031, SEC-004, SEC-014, SEC-034, SEC-042,
-//! SEC-048).
+//! Serves the two help forms: the business one behind sign-in, and the public one on the site.
 //!
-//! [`routes`] serves the page functions (`portals::help`): `GET` and `POST` `/b/help`, the
-//! business Get help form, behind `portals::api::business_principal` (none: `signed_out`, a 401
-//! linking `/b/sign-in`), whose post opens or joins one help request for that business with
-//! `send_get_help` and queues its answer email with the parts' [`HelpMail`] (the drain sends it);
-//! and `POST /help`, the site help form, with no session: the pre-session cookie's CSRF token,
-//! then `admit_help_form` for the client IP `security_event_client` reads, before anything else
-//! (a refusal is the 429 "Too many messages" screen and nothing else), then `send_help_form`
-//! with the vault for an opt-out's number. A delete or copy request through it opens a help
-//! request, acts on nothing and answers with the `/h/sign-in` link. Every response is
-//! `no-store`; every `POST` passes `refuse_cross_site` and then the CSRF form check
-//! (`CsrfForm`), each refusal a 403 and a `csrf_rejected` security event.
-//!
-//! [`guard`] is the layer on `site`'s `GET /help`: `site` may not call `portals`, so it
-//! runs `ensure_pre_session` and hands the token to the page as `site::api::HelpFormCsrf`, the
-//! hidden `csrf` field; that answer is `no-store` too. No message, number, email or token is
-//! logged (PRIV-016, R15).
+//! The public form has no session, so its per-address limit is counted before anything else is
+//! read. A request there to delete or copy data only opens a help request and points to the
+//! homeowner sign-in, because anyone can type someone else's number. `site` serves the public page
+//! but may not call `portals`, so [`guard`] adds the form's token. Never log a message, number or
+//! address.
+//! Requirements: BIZ-047, OPS-036, PRIV-016, PRIV-031, SEC-004, SEC-014, SEC-034, SEC-042, SEC-048.
 
 use std::io;
 use std::net::IpAddr;
@@ -46,7 +35,7 @@ use sqlx::PgPool;
 use crate::inbound_text::Webhooks;
 
 /// What the Get help answer email is queued with (SEC-018, SEC-028): the email key
-/// (`LAFTLY_ID_SECRET`) and the footer's postal line. No `Debug`: it holds a secret (R6).
+/// (`LAFTLY_ID_SECRET`) and the footer's postal line. No `Debug`: it holds a secret.
 pub struct HelpMail {
     secret: SecretString,
     postal: (String, MailboxKind),
@@ -60,8 +49,8 @@ impl HelpMail {
     }
 }
 
-/// BIZ-047, SEC-028: the email provider's key and postal line from `settings` and `pairs`; `None`
-/// without a provider (dev and CI only), when a valid Get help post answers 500.
+/// The email provider's key and postal line from `settings` and `pairs`; `None` without a provider
+/// (dev and CI only), when a valid Get help post answers 500 (BIZ-047, SEC-028).
 ///
 /// # Errors
 ///
@@ -115,9 +104,9 @@ impl FromRef<Forms> for WebSecurity {
 #[derive(Clone, Copy)]
 struct ClientIp(IpAddr);
 
-/// BIZ-047, OPS-036, SEC-034, SEC-042: the Get help form and its post and the site help form's
-/// post over `pool`, sealing an opt-out's number with `vault`, else the webhooks' vault, and
-/// queuing the Get help answer with `mail`; all `no-store`, cross-site posts refused outermost.
+/// The Get help form and its post and the site help form's post over `pool`, sealing an opt-out's
+/// number with `vault`, else the webhooks' vault, and queuing the Get help answer with `mail`; all
+/// `no-store`, cross-site posts refused outermost (BIZ-047, OPS-036, SEC-034, SEC-042).
 pub fn routes(
     pool: PgPool,
     vault: Option<Arc<Vault>>,
@@ -178,7 +167,7 @@ async fn note_client(mut request: Request, next: Next) -> Response {
     next.run(request).await
 }
 
-/// A failed read, render or change: a bare 500, logged once here without values (R5).
+/// A failed read, render or change: a bare 500, logged once here without values.
 fn failed(what: &'static str) -> Response {
     tracing::warn!(what, "help form failed");
     StatusCode::INTERNAL_SERVER_ERROR.into_response()

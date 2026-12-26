@@ -1,15 +1,10 @@
-//! The class changes between recorded ROC lists, for the daily license-map re-apply
-//! (BIZ-050, LIC-043, LIC-006, CARD-015).
+//! Finds the licenses whose classes changed between two daily state lists.
 //!
-//! [`roc_lists`] lists every recorded ROC list, oldest first; [`class_changes`] reads, one bounded
-//! batch at a time, each license number whose set of Active classes on a list differs from the one
-//! on the latest earlier list where the number had any Active class, with the old and new
-//! classes. A number missing from the newer list, or with no Active class on it, is not a change: a
-//! truncated list must not strip and pause everyone, and a lapsed license is the daily check's
-//! (CARD-015) and the lookup's, never a class change.
-//! [`bound_businesses`] maps license numbers to the businesses whose latest daily check is under
-//! them, and [`latest_check_active`] gives that check's standing. The lists are read only by
-//! number here, never listed out with names (LIC-010).
+//! [`class_changes`] compares each list with the last one on which the number was active. A number
+//! that is missing or lapsed is not a change: a cut-off list must not strip every business of its
+//! classes, and the daily check deals with lapses. Lists are read by number only, never listed out
+//! with names.
+//! Requirements: BIZ-050, CARD-015, LIC-006, LIC-010, LIC-043.
 
 use jiff::civil::Date;
 use sqlx::PgConnection;

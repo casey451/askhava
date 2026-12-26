@@ -1,29 +1,13 @@
-//! PIN routing on a masked line and the paid-business read-back (CALL-003, CALL-004, CALL-005,
-//! CALL-025).
+//! Decides who an incoming call to a masked number reaches.
 //!
-//! [`route_with`] is the pure rule for one turn of an incoming call to a pool number. A caller
-//! whose linked business, or whose own vault number, holds exactly one open line on that number is
-//! connected; anyone else, and a caller with two or more lines on it, must enter that job's 4-digit
-//! PIN, and a wrong PIN never connects (CALL-003, CALL-004). Since T262 a stored line's PIN is its
-//! `calls.number_pool.pin`, drawn at random when the line was assigned (`crate::pins`), and
-//! [`answer_call`] routes only on it, never on the line ID; the ID-derived `job_pin` is gone.
-//! At most 3 tries per call and 6 per calling number per pool number per
-//! day: the third wrong try, or the sixth of the day, hangs up and raises one High [`PIN_ALERT`],
-//! and a number that used its 6 is refused before the prompt (CALL-025). The day's count is stored
-//! by `crate::pins::voice_turn` and passed in here (`CallTurn::tries_today`). After
-//! the second wrong try, a phone linked to the business holding a line on the number hears that
-//! line's first name and street, but only on an A-attested call, and is connected only when it
-//! confirms (CALL-005); lines open only at the release of a paid or $0 pick, so that
-//! business is the paid one. [`answer_call`] reads the caller, the lines and, for a
-//! read-back, the vault. `route_rule` is the same rule with a
-//! PIN-required flag for a call already asked for a PIN (no single-own-line shortcut; missing
-//! digits are a counted wrong try with no read-back); [`route_with`] is it with the flag off.
+//! [`route_with`] is the rule with no database. A known caller with exactly one open line on the
+//! number is connected. Anyone else must enter that job's 4-digit PIN: 3 tries a call and 6 a day,
+//! then a hang-up and one High [`PIN_ALERT`]. After two wrong tries, a linked phone of the paid
+//! business may hear the first name and street, and must confirm. [`answer_call`] reads what the
+//! rule needs. Prompts are spoken words that wait [`PinWait`] and repeat once, so a relay operator
+//! can keep up.
 //!
-//! CALL-013, CALL-023: every PIN prompt is spoken words in a `Gather` that
-//! waits [`PinWait`] (the `LAFTLY_PIN_WAIT_SECONDS` setting, at least and by default 10 seconds)
-//! and is said once more before the call ends ([`pin_prompt_twiml`], [`pin_heard`]), so a 711 relay
-//! operator can enter the digits; a relay call is routed like any other. The prompt and the
-//! read-back answer the calling side's own webhook, never the dialed leg.
+//! Requirements: CALL-003, CALL-004, CALL-005, CALL-013, CALL-023, CALL-025.
 
 use laftly_businesses::api::phone_standing;
 use laftly_core::api::SettingsError;
@@ -46,7 +30,9 @@ pub const READBACK_AFTER: u8 = 2;
 /// The High alert raised when a call is hung up for too many PIN tries (CALL-025).
 pub const PIN_ALERT: &str = "calls.pin_tries_exceeded";
 
-/// The STIR/SHAKEN attestation the carrier gave the call (CALL-025).
+/// The STIR/SHAKEN attestation the carrier gave the call: how sure it is that the caller owns the
+/// number shown. Anything below full trust may still use a PIN, but never hears a read-back
+/// (CALL-025).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Attestation {
     /// Full attestation: the carrier knows the caller and the number.
@@ -158,10 +144,24 @@ fn own_lines(party: Party, lines: &[RoutedLine]) -> Vec<RoutedLine> {
     lines.iter().filter(mine).copied().collect()
 }
 
-/// The pure routing rule for one turn, `lines` in assignment order, each line's PIN from `pin_of`
-/// (`None`: the line has no PIN, so no PIN reaches it) (CALL-003, CALL-004, CALL-005, CALL-025).
-/// [`answer_call`] and `pins::voice_turn` pass each line's stored `calls.number_pool.pin`;
-/// there is no ID-derived PIN. See the module docs.
+/// Decides one turn of a call, with no database (CALL-003, CALL-004, CALL-005, CALL-025).
+///
+/// `lines` are the open lines on the number called, in the order they were given out. `pin_of`
+/// gives a line's stored PIN; a line without one can't be reached by PIN. The rules, in order:
+///
+/// 1. A caller with exactly one open line of their own on the number is connected.
+/// 2. A number that used its [`TRIES_PER_DAY`] tries today is refused before any prompt.
+/// 3. With no digits yet, the caller is asked for the PIN.
+/// 4. A PIN that fits one line connects it. A caller with lines of their own can only reach
+///    those; anyone else is checked against every line on the number.
+/// 5. The third wrong try of the call, or the sixth of the day, hangs up and raises one alert.
+/// 6. After the second wrong try, a linked phone of a business hears the first name and street of
+///    its newest line, and is connected only if it confirms. The carrier must vouch for the
+///    caller's number ([`Attestation::A`]), because a phone number is easy to fake.
+/// 7. Any other wrong PIN is said to be wrong, and asked for again.
+///
+/// A wrong PIN never connects. A line opens only when a pick was paid or free, so the business in
+/// rule 6 is always the one the homeowner picked.
 #[must_use]
 pub fn route_with(
     party: Party,

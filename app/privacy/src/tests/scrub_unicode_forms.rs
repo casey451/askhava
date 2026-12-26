@@ -1,8 +1,8 @@
-//! The scrubber cuts every spelling of a contact detail like the plain one.
-//! Requirements: AI-002, AI-020. Decisions: D-7425. Hermes: L-0886, L-0887, L-0889.
+//! Tests that the scrubber cuts every spelling of a contact detail like the plain one.
 //!
-//! A phone in any script's digits, split by any dash, or percent-encoded in other-script digits
-//! is cut like the ASCII one. Fake numbers only (555-01xx).
+//! A phone in any script's digits, split by any dash, or percent-encoded in other-script digits is
+//! cut like the ASCII one. Fake numbers only (555-01xx).
+//! Requirements: AI-002, AI-020.
 
 use laftly_core::api::text_disguises;
 

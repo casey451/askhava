@@ -1,19 +1,12 @@
-//! The replay's view of the outbox (OPS-016, OPS-017).
+//! Matches texts of unknown outcome to Twilio's own log after a restore.
 //!
-//! The replay in `recovery` may read neither `messaging.outbox` nor the vault, and no recipient
-//! number ever leaves `messaging`. [`replay_window`] gives it the sending numbers and the time span
-//! of the rows not yet `sent` (`queued`, `sending`, `unknown`, `failed`), so it can list Twilio's
-//! sent log; [`replay_match`] matches each such row to the listed messages ([`ListedText`]) inside
-//! `messaging`, by recipient (read under the send grant), sender, the body's SHA256 digest and
-//! send time (a body redacted or dropped on either side matches on recipient, sender and a send
-//! time near the row's claim, [`NO_BODY_WINDOW`]), answering row IDs only. The sending numbers are
-//! today's setting, not the numbers of the day a text went out, so a text that fits a row but came
-//! from another number of the account, or any row while no number is set, is for a person to check,
-//! never unsent (which amends D-4005 (3)); [`mark_replayed_sent`]
-//! marks one row sent with the SID found. Nothing here sends a text. These are exported through
-//! `messaging::api`, so any higher crate could call them, but their one intended caller is T110.
-//! The sending numbers are configuration, not
-//! stored, so both take the caller's [`Lines`].
+//! `recovery` runs the replay but may not read the outbox or the vault. [`replay_window`] tells it
+//! which numbers and times to list, and [`replay_match`] compares each listed text to our unsent
+//! rows here, by recipient, sender, body digest and time. It answers row IDs only: no recipient's
+//! number leaves this crate. [`mark_replayed_sent`] then marks a matched row as sent.
+//! A text that fits a row but came from another number is for a person to check. Never count such a
+//! row as unsent, or the homeowner could get the text twice. Nothing here sends.
+//! Requirements: OPS-016, OPS-017.
 
 use std::collections::HashSet;
 
@@ -35,8 +28,8 @@ pub const CLOCK_SKEW: SignedDuration = SignedDuration::from_mins(5);
 pub const NO_BODY_WINDOW: SignedDuration = SignedDuration::from_mins(10);
 const UNSENT: [&str; 4] = ["queued", "sending", "unknown", "failed"];
 
-/// One message from Twilio's sent log, as T110 listed it: its SID, `To`, `From`, body (none or
-/// empty once redacted) and send time. `To` and the body are secrets, never logged (PRIV-016).
+/// One message from Twilio's sent log, as `recovery` listed it: its SID, `To`, `From`, body (none
+/// or empty once redacted) and send time. `To` and the body are secrets, never logged (PRIV-016).
 #[derive(Debug)]
 pub struct ListedText {
     sid: String,
@@ -108,9 +101,9 @@ pub enum ReplayRefusal {
 pub enum ReplayMatch {
     /// Exactly one listed message is this row's: its SID.
     Matched(String),
-    /// More than one could be, one could be but for its sending number, no sending number is set, or
-    /// the recipient cannot be read: listed for the owner. Nothing holds the row: a `queued` one is
-    /// taken by the ordinary sender once the restore's pause ends, until T949 adds the hold.
+    /// More than one could be, one could be but for its sending number, no sending number is set,
+    /// or the recipient cannot be read: listed for the owner. Nothing holds the row yet: the
+    /// ordinary sender takes a `queued` one once the restore's pause ends.
     Ambiguous,
     /// No listed message is this row's, whatever number it came from.
     Unmatched,
@@ -124,7 +117,7 @@ pub struct ReplayWindow {
     pub numbers: Vec<String>,
     /// The earliest queue time, less [`CLOCK_SKEW`].
     pub earliest: Timestamp,
-    /// The latest queue or claim time; T110 lists from `earliest` through its own run time.
+    /// The latest queue or claim time; `recovery` lists from `earliest` through its own run time.
     pub latest: Timestamp,
 }
 
@@ -297,12 +290,12 @@ async fn unsent_rows(conn: &mut PgConnection, vault: &Vault) -> Result<Vec<Unsen
     Ok(out)
 }
 
-/// OPS-017: marks outbox row `row` sent with `listed`'s SID at `sent_at`, its body
-/// cleared, under the row's lock, once, with one `ops` audit row of IDs only; it sends nothing.
-/// Only a `queued`, `sending`, `unknown` or `failed` row moves; a sent row answers
-/// [`ReplaySent::AlreadySent`]. Refused: a `blocked` or `expired` row, a SID another row holds, a
-/// `To` that is not the row's recipient (read through `privacy::api` as the sender reads it), a
-/// `From` that is not a sending number of `lines`. Its one intended caller is T110's replay.
+/// Marks outbox row `row` sent with `listed`'s SID at `sent_at`, its body cleared, under the row's
+/// lock, once, with one `ops` audit row of IDs only; it sends nothing. Only a `queued`, `sending`,
+/// `unknown` or `failed` row moves; a sent row answers [`ReplaySent::AlreadySent`]. Refused: a
+/// `blocked` or `expired` row, a SID another row holds, a `To` that is not the row's recipient
+/// (read through `privacy::api` as the sender reads it), a `From` that is not a sending number of
+/// `lines`. Only `recovery`'s replay may call it (OPS-017).
 ///
 /// # Errors
 /// [`ReplayError::Database`]; nothing was changed.

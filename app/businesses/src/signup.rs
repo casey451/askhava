@@ -1,19 +1,15 @@
-//! Business sign-up (BIZ-001, BIZ-019, BIZ-020, BIZ-021, BIZ-024, BIZ-026, BIZ-027, BIZ-030,
-//! BIZ-031, BIZ-053, FEE-011, TERMS-016, TERMS-033).
+//! Signs a business up: its trades, email, terms and Stripe customer.
 //!
-//! Sign-up starts from the category list, each "Open now" or "Coming later" by `licensing`'s
-//! `launch_open` map (LIC-046), before any license number; only coming-later choices put the
-//! business on the waitlist. It needs an email (by its `privacy` mailbox ID), asks the optional
-//! source question, stores the business and its sign-up row with an audit row in one transaction,
-//! and then, outside it, creates the Stripe customer with no card (R11). The identity chain and
-//! activation are in `identity`.
-//!
-//! T193 adds what the sign-up screens need from the records: the masked record contact and its
-//! kind ([`MaskedContact`], BIZ-026), the "That number is old" wait that the next daily list with
-//! a new record contact ends ([`number_is_old`], [`resume_on_new_record`]), the 4-day review
-//! target ([`review_target`], BIZ-027), the plain-words fee summary ([`fee_summary`], BIZ-030),
-//! the trade count of the done screen ([`trade_count`]) and the one launch notice's sent-once
-//! claim ([`claim_launch_notice`], BIZ-031). The screens themselves are `portals`'.
+//! It starts from the list of trades, before any license number. If every trade chosen opens later,
+//! the business goes on the waitlist. The sign-up is stored in one transaction, and the Stripe
+//! customer is made after it, with no card.
+//! The words and facts the pages need are here too: the masked record contact, the wait for a new
+//! record, the fee summary ([`fee_summary`]) and the review target ([`review_target`]). `identity`
+//! sends the code and activates.
+//! Not connected yet: [`claim_launch_notice`], for the one email that says requests in a trade have
+//! started (see `docs/status.md`).
+//! Requirements: BIZ-001, BIZ-019, BIZ-020, BIZ-021, BIZ-024, BIZ-026, BIZ-027, BIZ-030, BIZ-031,
+//! BIZ-053, FEE-011, LIC-046, TERMS-016, TERMS-033.
 
 use std::collections::BTreeSet;
 
@@ -46,7 +42,7 @@ pub fn waitlist_line() -> String {
     )
 }
 
-/// Why a sign-up step failed. No variant carries a value (rust brain R5, R6).
+/// Why a sign-up step failed. No variant carries a value, so none can reach a log.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum SignupError {
     /// No sign-up email was given (BIZ-019).
@@ -73,6 +69,10 @@ pub enum SignupError {
 }
 
 /// "Where did you hear about Laftly?" (BIZ-053): never shown, never routed.
+///
+/// The question is optional, and the answer is only ever
+/// counted: it never changes what a business sees or which
+/// cards it gets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HeardFrom {
     /// A Facebook group.
@@ -265,7 +265,7 @@ pub struct EntityValues<'a> {
     pub owner_name: Option<&'a SecretString>,
 }
 
-/// FEE-011: hands the sign-up's entity keys to `payments::api::record_entity_keys`.
+/// Used only by tests: stores the sign-up's entity keys through `payments` (FEE-011).
 ///
 /// # Errors
 /// [`SignupError::EntityKeys`].
@@ -344,7 +344,8 @@ pub async fn review_due(
     models::review_due(db, now).await
 }
 
-/// BIZ-020: records that the waiting business was told its status at `now`.
+/// Not connected yet: no message tells them (see `docs/status.md`). Records that the waiting
+/// business was told its status at `now` (BIZ-020).
 ///
 /// # Errors
 /// [`BusinessesError::Database`].
@@ -622,12 +623,12 @@ fn first_changed(seen: RecordSeen<'_>, old: &[String; 3], new: &[String; 3]) -> 
         .map(|((step, _), _)| step)
 }
 
-/// BIZ-026: run for a waiting sign-up when a daily list is read. When a
-/// present record contact differs from the one it said was old, the wait ends and the identity
-/// chain restarts at the first changed contact (an email-only change resumes at the email step,
-/// an address-only change at the letter), so the next `send_code` goes to the new record contact,
-/// never to the old one or a typed one; the caller then sends [`RECORD_UPDATED_TEMPLATE`].
-/// Returns whether it resumed.
+/// Used only by tests: `record_resume` does this in production, through [`resume_wait`]. Run for a
+/// waiting sign-up when a daily list is read (BIZ-026). When a present record contact differs from
+/// the one it said was old, the wait ends and the identity chain restarts at the first changed
+/// contact (an email-only change resumes at the email step, an address-only change at the letter),
+/// so the next `send_code` goes to the new record contact, never to the old one or a typed one; the
+/// caller then sends [`RECORD_UPDATED_TEMPLATE`]. Returns whether it resumed.
 ///
 /// # Errors
 /// [`BusinessesError::Database`].
@@ -828,9 +829,9 @@ pub async fn trade_count(
     u32::try_from(n).map_err(|_| BusinessesError::Database)
 }
 
-/// BIZ-031, CON-019: claims the one launch notice email ("requests in your trade
-/// start", or the waitlist's "it opens"), an account notice; `true` only the first time, so the
-/// caller sends it once.
+/// Not connected yet: nothing sends that email (see `docs/status.md`). Claims the one launch notice
+/// email (BIZ-031, CON-019) ("requests in your trade start", or the waitlist's "it opens"), an
+/// account notice; `true` only the first time, so the caller sends it once.
 ///
 /// # Errors
 /// [`BusinessesError::Database`].
@@ -871,9 +872,9 @@ pub async fn check_stored_signup(
     check(form, |codes| stored_category_list(map, &enabled, codes))
 }
 
-/// BIZ-001, BIZ-019, BIZ-021, BIZ-053: writes the business, its sign-up row, its
-/// trades and the `businesses.signed_up` audit row on `tx`, the caller's transaction, committing
-/// nothing; the caller stores the rest and runs [`with_customer`] after its commit (R11).
+/// Writes the business, its sign-up row, its trades and the `businesses.signed_up` audit row on
+/// `tx`, the caller's transaction, committing nothing; the caller stores the rest and runs
+/// [`with_customer`] after its commit (BIZ-001, BIZ-019, BIZ-021, BIZ-053).
 ///
 /// # Errors
 /// The [`waitlisted`] refusals (nothing written), or [`SignupError::Businesses`].
@@ -907,8 +908,8 @@ pub async fn record_stored_signup(
     store_signup(tx, waitlist, form, now).await
 }
 
-/// BIZ-001, BIZ-019, BIZ-021, BIZ-053: records the sign-up, then creates the Stripe customer with
-/// no card (FEE-036), after the transaction commits (R11).
+/// Records the sign-up, then, after the transaction commits, creates the Stripe customer with no
+/// card (BIZ-001, BIZ-019, BIZ-021, BIZ-053, FEE-036).
 ///
 /// # Errors
 /// The [`waitlisted`] refusals, or [`SignupError::Businesses`].
@@ -927,9 +928,9 @@ pub async fn sign_up(
     Ok(with_customer(pool, (stripe, id_secret), recorded).await)
 }
 
-/// BIZ-001, FEE-036, R11: the Stripe customer with no card for a committed sign-up; when the call
-/// fails, `customer_ready` is false: the caller logs it and the Confirm press retries
-/// `ensure_customer`.
+/// Makes the Stripe customer, with no card, for a committed sign-up. When the call fails,
+/// `customer_ready` is false: the caller logs it and the Confirm press tries again (BIZ-001,
+/// FEE-036).
 pub async fn with_customer(
     pool: &PgPool,
     (stripe, id_secret): (&impl PaymentsAdapter, &SecretString),

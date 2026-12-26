@@ -1,5 +1,6 @@
-//! The catalog file parses and obeys its rules (TD-LIC-01; LIC-001, LIC-003, LIC-004, LIC-005,
-//! AI-017). Fake data only.
+//! Tests that the catalog file parses and obeys its rules. Fake data only.
+//! Test design: TD-LIC-01.
+//! Requirements: AI-017, LIC-001, LIC-003, LIC-004, LIC-005.
 
 use crate::loader::{embedded, normalize, parse};
 

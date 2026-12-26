@@ -1,37 +1,11 @@
-//! The served business job page, `GET /b/jobs/{j}` (CARD-023, CARD-019, CARD-020, BIZ-038,
-//! PICK-024, PICK-051, SEC-019, SEC-034, PRIV-006).
+//! Serves a business's page for one job, `/b/jobs/{j}`, with its quote buttons.
 //!
-//! [`routes`] serves [`JOB_PAGE_ROUTE`], the address every job card email links to, the notice
-//! link's sign-in lands on and the sign-up done screen links each open job by. Each request first
-//! reads the person with `portals::api::business_principal`: no business person gets
-//! `portals::api::signed_out` (the 4xx linking to the sign-in). `{j}` is a job number or a job
-//! UUID; anything else is malformed. Before anything else is read the card is checked through
-//! `quotes::api::carded_job` (by number) or `carded_job_id` (by UUID): a malformed `{j}`, an
-//! unknown number or UUID and a job whose card never went to this business are the one not-found
-//! answer with an `authz_denied` event (SEC-019, SEC-048). A carded UUID answers 303 to
-//! `/b/jobs/<number>`. When the job's accepted pick (`picks::api::accepted_pick`) is this
-//! business's and the person may "Confirm and billing", the answer is 303 to the release view
-//! `/b/picks/{pick}` (PICK-024). Everyone else gets the page: the sent card as `PageParts`
-//! (answers and later details empty until T745), the current number sent and
-//! quotes so far, the card photos and concept image through fresh short-lived `/photos/<token>`
-//! links when the photo keys are configured (PRIV-014, PRIV-028), and the business's own quote
-//! controls from `quotes::api::quote_standing` (closed once the job has an accepted pick), and
-//! PICK-057's "Not a fit for us" with its four one-tap reasons, posting to
-//! `NOT_A_FIT_ROUTE` with `{token}` filled by [`JOB_PAGE_TOKEN`] (that route authorises by the
-//! session and the card and never reads `{token}`; its thanks page then links back here). The
-//! page never holds a homeowner contact detail (PRIV-006). Every response is `no-store` (SEC-034).
-//!
-//! PICK-051, SEC-019, CARD-019: `POST` [`WITHDRAW_ROUTE`], the
-//! page's "Withdraw your quote" form, checks the CSRF token (`CsrfForm`), the signed-in person and
-//! the card by number before anything else (any other `{j}`, and a member without "Cards and
-//! quotes", is the same not-found answer), then calls `quotes::api::withdraw_quote`: withdrawn or
-//! already withdrawn is a 303 back to the page, which then offers "Send a new quote"; a closed job
-//! or no quote is a 409 with the page again and one line saying why, nothing changed.
-//!
-//! PICK-040, PICK-051: `POST` [`QUOTE_ROUTE`], the page's "Send a quote" and "Change your quote"
-//! buttons, makes the same checks, then makes the person the Quote link their job card email
-//! carries and answers 303 to it, so the one quote form serves both ways in. It is a `POST`
-//! because a `GET` makes no link (SEC-026).
+//! Job card emails link here. The card is checked first: a job this business was never sent looks
+//! the same as one that doesn't exist. Once this business's pick is confirmed, a member who may see
+//! the contact goes on to the released job instead. It never holds a homeowner's contact details.
+//! Making the quote link is a `POST`, because a `GET` may change nothing.
+//! Requirements: BIZ-038, CARD-019, CARD-020, CARD-023, PICK-024, PICK-040, PICK-051, PICK-057,
+//! PRIV-006, PRIV-014, PRIV-028, SEC-019, SEC-026, SEC-034, SEC-048.
 
 use std::sync::Arc;
 
@@ -64,14 +38,14 @@ use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
-/// CARD-023, BIZ-038: the business job page of one job, by its number (or its UUID).
+/// The business job page of one job, by its number (or its UUID) (CARD-023, BIZ-038).
 pub const JOB_PAGE_ROUTE: &str = "/b/jobs/{j}";
 
 /// PICK-051: the job page's "Withdraw your quote" form posts here, `{j}` the job number.
 pub const WITHDRAW_ROUTE: &str = "/b/jobs/{j}/withdraw";
 
-/// PICK-040, PICK-051: the job page's "Send a quote" and "Change your quote" buttons post here,
-/// `{j}` the job number.
+/// The job page's "Send a quote" and "Change your quote" buttons post here, `{j}` the job number
+/// (PICK-040, PICK-051).
 pub const QUOTE_ROUTE: &str = "/b/jobs/{j}/quote";
 
 /// PICK-051: the line shown above the quote controls when the job has had a pick or has
@@ -102,7 +76,7 @@ impl FromRef<Served> for WebSecurity {
     }
 }
 
-/// What `{j}` names, parsed once at the edge (R1): a job number or a job ID.
+/// What `{j}` names, parsed once at the edge: a job number or a job ID.
 #[derive(Clone, Copy)]
 enum Asked {
     Number(i64),
@@ -120,9 +94,9 @@ impl Asked {
     }
 }
 
-/// CARD-023, SEC-034, PRIV-014: `GET` [`JOB_PAGE_ROUTE`] over `pool`, behind `no-store` and the
-/// cross-site refusal; `id_secret` (`LAFTLY_ID_SECRET`, given only with the photo keys, whose
-/// link secret it keys as version 1) issues the photo links, and without it the page shows none.
+/// `GET` [`JOB_PAGE_ROUTE`] over `pool`, behind `no-store` and the cross-site refusal; `id_secret`
+/// (`LAFTLY_ID_SECRET`, given only with the photo keys, whose link secret it keys as version 1)
+/// issues the photo links, and without it the page shows none (CARD-023, SEC-034, PRIV-014).
 pub fn routes(pool: PgPool, id_secret: Option<&SecretString>) -> Router {
     let photo_links = id_secret.and_then(|s| IdSecret::new(1, s.clone()).ok());
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
@@ -143,7 +117,7 @@ pub fn routes(pool: PgPool, id_secret: Option<&SecretString>) -> Router {
         .layer(from_fn_with_state(security, refuse_cross_site))
 }
 
-/// A failed read or render: a bare 500, logged once here without values (R5).
+/// A failed read or render: a bare 500, logged once here without values.
 fn failed(what: &'static str) -> Response {
     tracing::warn!(what, "business job page failed");
     StatusCode::INTERNAL_SERVER_ERROR.into_response()
@@ -167,14 +141,14 @@ async fn denied_event(served: &Served, site: Site, actor: Option<Uuid>) {
     record_refusal(&served.pool, refusal, served.clock.now()).await;
 }
 
-/// SEC-019, SEC-048: the one not-found answer for `who`, recorded as an `authz_denied` event.
+/// The one not-found answer for `who`, recorded as an `authz_denied` event (SEC-019, SEC-048).
 async fn denied(served: &Served, site: Site, who: &BusinessPrincipal) -> Response {
     denied_event(served, site, Some(who.member())).await;
     not_found()
 }
 
-/// SEC-004, SEC-024: the signed-in business person, else the answer to send: a session that is
-/// not a current business member's is recorded as an `authz_denied` event.
+/// The signed-in business person, else the answer to send: a session that is not a current business
+/// member's is recorded as an `authz_denied` event (SEC-004, SEC-024).
 async fn signed_in(
     served: &Served,
     site: Site,
@@ -266,10 +240,10 @@ async fn page(
     }
 }
 
-/// PICK-024, CARD-023, PICK-051: the 303 to the release view for a "Confirm and billing" person
-/// of the business holding the job's accepted pick, else the rendered page; `None` when the job
-/// has no sent card or no page for the business. With a refused withdrawal's `notice` there is
-/// no 303: the page itself is shown with that line.
+/// The 303 to the release view for a "Confirm and billing" person of the business holding the job's
+/// accepted pick, else the rendered page; `None` when the job has no sent card or no page for the
+/// business. With a refused withdrawal's `notice` there is no 303: the page itself is shown with
+/// that line (PICK-024, CARD-023, PICK-051).
 async fn shown(
     served: &Served,
     db: &mut PgConnection,
@@ -349,9 +323,9 @@ async fn photo_links(
     (photos, concept.map(|t| photo_path(&t)))
 }
 
-/// CARD-023, CARD-019, PICK-051, PICK-057: the page with the business's quote
-/// controls and "Not a fit for us" bound to `job` and [`JOB_PAGE_TOKEN`]; the send and change
-/// buttons post to [`QUOTE_ROUTE`] and the withdraw form to [`WITHDRAW_ROUTE`].
+/// The page with the business's quote controls and "Not a fit for us" bound to `job` and
+/// [`JOB_PAGE_TOKEN`]; the send and change buttons post to [`QUOTE_ROUTE`] and the withdraw form to
+/// [`WITHDRAW_ROUTE`] (CARD-023, CARD-019, PICK-051, PICK-057).
 fn render(
     page: &JobPage,
     (job, number): (Uuid, i64),
@@ -388,9 +362,9 @@ fn with_notice(html: &str, line: &str) -> String {
     html.replacen(heading, &shown, 1)
 }
 
-/// SEC-004, SEC-019, BIZ-023: who may act on their business's quote for job `j`: the signed-in
-/// person with "Cards and quotes", the job and its number. Any other `{j}` (a UUID too) and a
-/// member without that role are the one not-found answer.
+/// Who may act on their business's quote for job `j`: the signed-in person with "Cards and quotes",
+/// the job and its number. Any other `{j}` (a UUID too) and a member without that role are the one
+/// not-found answer (SEC-004, SEC-019, BIZ-023).
 async fn may_quote(
     served: &Served,
     site: Site,

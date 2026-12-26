@@ -1,33 +1,15 @@
-//! Stripe customers, the card authorization and saved cards: the checked types (FEE-009, FEE-014,
-//! FEE-015, FEE-036, FEE-048).
+//! Defines the checked types for customers, cards, charges, refunds, disputes and money totals.
 //!
-//! A Stripe customer is always a business's ([`BusinessId`]); no type here can name a homeowner,
-//! so nothing in `payments` can make a homeowner a Stripe customer or charge one (FEE-009). A
-//! saved card is a [`SavedCard`]: the PaymentMethod ID, brand and last four only, never card data,
-//! which Stripe Elements keeps on Stripe's side (FEE-014); any method type but `card` is refused.
-//! [`AUTHORIZATION_TEXT`] is the FEE-015 wording, stored with [`AUTHORIZATION_VERSION`]
-//! and the acceptance time, and [`SetupIntentRequest`] is the one way a card is saved on a $0
-//! Confirm page: `usage=off_session`, cards only (FEE-048).
+//! A Stripe customer is always a [`BusinessId`], so no type here can charge a homeowner. A
+//! [`SavedCard`] holds the PaymentMethod ID, brand and last four digits, never card data.
+//! [`AUTHORIZATION_TEXT`] is the wording a business accepts; it is stored with
+//! [`AUTHORIZATION_VERSION`] and the time.
+//! An [`EntityKey`] is kept as a keyed digest only. [`EvidencePack`] holds IDs and times only.
+//! [`plan_charge`] is the pure rule behind the nightly reconcile: from one Stripe charge and its
+//! pick's facts, it says what to add to the ledger and whether to refund.
 //!
-//! FEE-010, FEE-011: [`EntityKey`] is a free-first-win entity key
-//! stored only as a keyed digest, [`JoinDates`] the dates the 90-day window is judged by, and
-//! [`FreeWinError`] why a free-win step failed.
-//!
-//! FEE-016, FEE-017, FEE-047: [`Press`] is one "Confirm and pay" press with the
-//! caller's [`PickNow`] check, [`ChargeOutcome`] what it came to, [`ChargeError`] why it could not
-//! finish, and [`intent_label`] and [`attempt_label`] the labels the Stripe keys derive from.
-//!
-//! FEE-026, FEE-027, FEE-042, PRIV-027: [`RefundTrigger`] is why a pick
-//! is refunded, [`RefundStep`] what a request or retry does next, [`RefundOutcome`] and
-//! [`RefundError`] what it came to; [`DisputeOpened`] is a Stripe dispute as the webhook reports
-//! it, [`EvidencePack`] the IDs-and-timestamps evidence built from a charge's FEE-042 record, and
-//! [`DisputeView`] one dispute as the owner portal and the weekly digest list it, and
-//! [`OwnerSubmission`] what the owner's press on one pick's dispute came to.
-//!
-//! FEE-029, FEE-030, FEE-051: [`StripeCharge`] is one charge from Stripe's list,
-//! [`plan_charge`] decides from it and its [`PickFacts`] what the nightly reconcile appends and
-//! whether it refunds ([`RefundWhy`]), and [`MoneyView`] and [`MoneyTotals`] are the owner money
-//! view and the FEE-030 match, built only from ledger entries.
+//! Requirements: FEE-009, FEE-010, FEE-011, FEE-014, FEE-015, FEE-016, FEE-017, FEE-026, FEE-027,
+//! FEE-029, FEE-030, FEE-036, FEE-042, FEE-047, FEE-048, FEE-051, PRIV-027.
 
 use jiff::Timestamp;
 use laftly_adapters::api::IdempotencyKey;
@@ -57,6 +39,24 @@ pub const AUTHORIZATION_VERSION: i32 = 2;
 
 /// Why a customer or card step was refused or could not finish. No variant carries a card
 /// detail, a vendor message or a database message (R5).
+///
+/// The other types in this file, by the step that uses them:
+/// - Free first win: [`EntityKey`], [`JoinDates`] and
+///   [`FreeWinError`].
+/// - Charge: [`Press`] is one press of "Confirm and pay" with
+///   the caller's [`PickNow`]. [`ChargeOutcome`] says what came
+///   of it and [`ChargeError`] why it could not finish. The
+///   Stripe keys come from [`intent_label`] and
+///   [`attempt_label`].
+/// - Refund: [`RefundTrigger`] is the reason, [`RefundStep`]
+///   what to do next, and [`RefundOutcome`] and [`RefundError`]
+///   the result.
+/// - Dispute: [`DisputeOpened`] is what Stripe reports,
+///   [`DisputeView`] what the owner sees, and
+///   [`OwnerSubmission`] what the owner's press did.
+/// - Reconcile: [`StripeCharge`] and [`PickFacts`] go in, and
+///   [`RefundWhy`] says why a charge goes back. [`MoneyView`]
+///   and [`MoneyTotals`] are built from ledger entries alone.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum CardError {
     /// The payment method is not a card: bank debits
@@ -418,8 +418,8 @@ pub fn statement_prefix() -> &'static str {
 pub const DESCRIPTOR_MAX: usize = 22;
 
 /// What a pick's PaymentIntent says on the receipt and the card statement: the description "<brand>
-/// introduction service, job <n>" and the suffix "JOB <n>" after [`statement_prefix`]
-/// (FEE-049, TD-FEE-38). The adapter form that sends them is T132's.
+/// introduction service, job <n>" and the suffix "JOB <n>" after [`statement_prefix`] (FEE-049,
+/// TD-FEE-38). `app/adapters/src/payments.rs` sends them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IntentText {
     number: i64,
@@ -631,7 +631,7 @@ pub struct DisputeView {
     pub amount_cents: i64,
     /// Stripe's evidence due date.
     pub due_at: Timestamp,
-    /// Marked by T191 for auto-submit (FEE-050's condition held).
+    /// Marked for auto-submit, because FEE-050's condition held.
     pub auto_submit: bool,
     /// When the evidence went in, if it has.
     pub submitted_at: Option<Timestamp>,

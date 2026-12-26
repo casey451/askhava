@@ -1,38 +1,13 @@
-//! The homeowner's quote page at `/q/{token}` (PICK-008 to PICK-012, WORD-005, SEC-037, A11Y-033;
-//! TD-PICK-38's page lines).
+//! The homeowner's quote page: every quote in the order it came, each with a Pick button.
 //!
-//! The token is the job's live quote-page link token (`jobs::api::quote_token`, an HMAC over the
-//! job ID and a 128-bit OS-random salt, stored only as its SHA256); an unknown, re-issued or
-//! revoked token, or one 30 days after the job reached a final status, is a bare 404 (PICK-011).
-//! The page lists every shown quote numbered in arrival order with no sort or filter, a number
-//! never moving; a quote `picks` marked unavailable keeps its number and shows "no longer
-//! available" with no Pick button. Every other quote has a Pick button from the first one
-//! on, with "or reply <n> YES" beside it (PICK-012, PICK-015). The page shows no name, phone or
-//! address: none is read here (PICK-010). It is `noindex`, `no-store` and behind the cross-site
-//! refusal, so a cross-site POST is refused (TD-PICK-05). `static/quote_page.ts` polls this same
-//! page to add new quotes; without JavaScript a reload does the same.
-//!
-//! PICK-042, PICK-054: while the job's pick is `paid` or `free`
-//! (`picks::api::accepted_pick`) and the token works, the page shows that quote above the list as
-//! the quote she accepted (number, type, amount, earliest visit, the business's own words) with
-//! the "Add Laftly to your contacts" card; no name, phone or address.
-//!
-//! PICK-053: a tiers quote's Pick form offers one radio per package, read
-//! from `quotes::api::quoted_prices` and carried on [`ShownPage`] (not on [`PageView`]), each
-//! posting its place, price and name for the pick flow to check; `?choose=<n>` (the pick flow's
-//! answer to no package or a stale one) adds the error to card `n`'s choices.
-//!
-//! PICK-041, IC-71: each shown quote with stored facts carries its card
-//! from `quote_cards` (name, license lines, review links, the "check it yourself" line, PICK-040
-//! facts), rendered as its lines with plain links; `?lang=es` gives the Spanish card lines.
-//! A quote with no card keeps today's lines.
-//!
-//! JOB-018, JOB-019, SEC-042, SEC-048: while the job is not final the page
-//! shows its close button, a `ButtonForm` posting its CSRF token to [`CLOSE_ROUTE`] (not the page's
-//! own path, whose `POST` is the pick flow's review step). That `POST` passes the cross-site
-//! refusal and the CSRF check (each refusal a `csrf_rejected` event), then closes the job through
-//! `intake::api::close_from_page`, sending no text, and answers 200 with the page saying it is
-//! closed; a second press or a job already final changes nothing. An unknown token is a bare 404.
+//! The link's token is the only key to it. An unknown, replaced or withdrawn token, or one 30 days
+//! after the job closed, is a bare 404.
+//! Never break: a quote's number never moves, even when a quote is withdrawn, because homeowners
+//! also pick by texting that number. There is no sorting or filter. The page shows no name, phone
+//! or address. The close button posts to [`CLOSE_ROUTE`], never to the page's own path, where a
+//! `POST` starts a pick. Test cases: TD-PICK-38.
+//! Requirements: PICK-008, PICK-010, PICK-011, PICK-012, PICK-015, PICK-040, PICK-041, PICK-042,
+//! PICK-053, PICK-054, WORD-005, SEC-037, SEC-042, SEC-048, A11Y-033, JOB-018, JOB-019.
 
 use std::sync::Arc;
 
@@ -89,9 +64,9 @@ pub struct Numbered {
     pub quote: PageQuote,
 }
 
-/// PICK-008: `quotes` numbered from 1 in arrival order (time received, then business ID),
-/// whatever order they come in; an unavailable quote keeps its number, so a later quote's never
-/// moves.
+/// Numbers `quotes` from 1 by the time they came in, whatever order they are given in. Only tests
+/// call this; the served page uses the numbers stored when each was first shown ([`number_shown`])
+/// (PICK-008).
 #[must_use]
 pub fn number_quotes(mut quotes: Vec<PageQuote>) -> Vec<Numbered> {
     quotes.sort_by_key(|q| (q.received_at, q.business));
@@ -436,8 +411,8 @@ pub(crate) enum PageError {
     Update,
 }
 
-/// The quote page's router over `pool`, timed by `clock`, with no update keys:
-/// [`quote_page_routes_with`]`(pool, clock, None)`.
+/// The quote page's router without update keys, so an update address can't be stored. Only tests
+/// call this; the server uses [`quote_page_routes_with`].
 pub fn quote_page_routes(pool: PgPool, clock: Arc<dyn Clock>) -> Router {
     quote_page_routes_with(pool, clock, None)
 }

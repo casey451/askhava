@@ -1,14 +1,9 @@
-//! The business mailbox code email (BIZ-040, SEC-018, SEC-026, PRIV-016).
+//! Emails a business the 6-digit code that proves its mailbox.
 //!
-//! [`MailboxCodeSender::send`] queues one business email holding a 6-digit mailbox code (the
-//! sign-up email's check, `businesses::api::start_signup_check`) through the shared account-email
-//! layout (`business_mailbox_code` in the shared templates, the business footer and the checked
-//! postal line) and sends it at once. The code is a credential, so the queued row never holds
-//! it: the stored copy carries [`CODE_MARK`] where the code goes, and the code is put in only on
-//! the way to the provider. A sent row keeps no body (`send_email`); the key is the account-email
-//! key over the template, the mailbox and one ID keyed from the code and the send time (a repeat
-//! of one send is one email, SEC-018; a resend is a new one); the code is never logged. Built as
-//! `signin_mail.rs`' sender is.
+//! [`MailboxCodeSender::send`] queues the email and sends it at once. The code is a credential, so
+//! it is never stored or logged: the queued copy holds [`CODE_MARK`], and the code is put in only
+//! on the way to the provider. Sending one code twice makes one email; a new code makes a new one.
+//! Requirements: BIZ-040, PRIV-016, SEC-018, SEC-026.
 
 use jiff::Timestamp;
 use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
@@ -31,8 +26,9 @@ pub const CODE_MARK: &str = "[email code]";
 
 /// The mailbox code mailer: the idempotency key secret, the email provider, the footer's postal
 /// line and the daily limit (BIZ-040, SEC-028, OPS-038). It counts nothing itself: the caller
-/// admits every send first under SEC-014's per-IP and per-business limits (T461 does, where the
-/// client IP is known), and opens the address it is handed under the account-email purpose.
+/// admits every send first under SEC-014's per-IP and per-business limits (the sign-up route does,
+/// where the client IP is known), and opens the address it is handed under the account-email
+/// purpose.
 pub struct MailboxCodeSender<E> {
     secret: SecretString,
     provider: E,

@@ -1,4 +1,5 @@
-//! L-3107 (BIZ-025, D-250, D-7665): how much history the "Your numbers" panel reads.
+//! Tests how much history the "Your numbers" panel reads.
+//! Requirements: BIZ-025.
 
 use jiff::Timestamp;
 use laftly_core::api::Guarded;

@@ -1,8 +1,8 @@
-//! The letters adapter: Lob behind one trait (SEC-018, SEC-032).
+//! Not connected yet: the letters adapter, which mails an identity letter through Lob.
 //!
-//! Sends the identity letter to a business address and reads its status back.
-//! The letter body (addresses, file, colour) is built by the caller as Lob's
-//! JSON; Lob's Basic auth carries the key as user.
+//! No letter is sent by the running product (see `docs/status.md`). The caller builds the letter as
+//! Lob's JSON, and this file sends it and reads its status.
+//! Requirements: SEC-018, SEC-032.
 
 use std::future::Future;
 use std::sync::Arc;
@@ -22,7 +22,7 @@ pub struct SentLetter {
     pub expected_delivery_date: Option<String>,
 }
 
-/// Sending identity letters (SEC-018 on every send).
+/// Sending identity letters (SEC-018 on every send). Not connected yet: nothing sends one.
 pub trait LettersAdapter {
     /// Sends `letter` (Lob's letter JSON).
     fn send_letter(

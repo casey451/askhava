@@ -1,6 +1,6 @@
 //! The stored trade-question answers of a request's jobs, read for one job or for many at once.
-//! Requirements: INT-032, INT-039, CARD-023,
-//! PRIV-031.
+//!
+//! Requirements: CARD-023, INT-032, INT-039, PRIV-031.
 
 use std::collections::HashMap;
 

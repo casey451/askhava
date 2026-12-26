@@ -1,18 +1,13 @@
-//! One business's licenses as the rules read them, and the sign-up writers for its other-agency
-//! licenses (LIC-006, LIC-011, LIC-012, LIC-015, LIC-016, LIC-047, LIC-048).
+//! Reads a business's licenses as the rules need them, and stores those given at sign-up.
 //!
-//! [`record_pest_attestation`] stores the LIC-047 attestation (`self_attested`) and
-//! [`record_agency_license`] an inspector, alarm or septage-hauler license read from the agency's
-//! own source (`agency_record`), and [`record_typed_agency_number`] a BTR number typed at sign-up
-//! (`typed_unchecked`, never counted as a license) in `licensing.business_license`, one
-//! row per business and agency (the unique index refuses a second), each with one audit row that
-//! names the agency as the field, never the number (PRIV-028). [`holder_for`] reads those rows, the Active classes on the latest ROC list for the
-//! business's ROC license number (its latest daily check's number before the caller's) and
-//! its city-list standing ([`city_standing`]) from the caller's names, and returns [`HolderParts`]:
-//! the [`Holder`] with `roc_covers` left false, set per job type by [`HolderParts::for_job`] through
-//! [`ClassMap::covers`] (LIC-043). A holder never replaces `roc_check_allows_card` (CARD-015).
-//! Licensing never calls `businesses`; `businesses::api::holding` supplies the handyman standing
-//! (`kit/layers.json`).
+//! A pest attestation is stored as the business's own word, and a typed number as unchecked, which
+//! never counts as a license. There is one row per business and agency, and its audit row names the
+//! agency, never the number. [`holder_for`] gathers these with the state classes and the city list.
+//! A holder never replaces the daily check (`roc_check_allows_card`). This crate may not ask
+//! `businesses`, so `businesses::api::holding` adds the handyman standing.
+//!
+//! Requirements: CARD-015, LIC-006, LIC-011, LIC-012, LIC-015, LIC-016, LIC-043, LIC-047, LIC-048,
+//! PRIV-028.
 
 use std::collections::BTreeSet;
 
@@ -48,9 +43,10 @@ pub enum HolderError {
     Database,
 }
 
-/// What the caller knows of the business that licensing does not store: its ROC license number,
-/// its own names for the city list and whether it chose the Handyman category. No `Debug`,
-/// so the names never reach a log (PRIV-016).
+/// What the caller knows of the business that licensing does not store.
+///
+/// That is its state license number, its own names for the city list, and whether it chose the
+/// Handyman category. It has no `Debug`, so the names never reach a log (PRIV-016).
 #[derive(Clone, Copy, Default)]
 pub struct HolderInputs<'a> {
     /// The ROC license number, used only when the business has no daily check yet; its latest
@@ -62,7 +58,11 @@ pub struct HolderInputs<'a> {
     pub handyman: bool,
 }
 
-/// A business's licenses read once: its ROC classes and the [`Holder`] with `roc_covers` false.
+/// A business's licenses, read once and then asked about each job type.
+///
+/// Whether the state classes cover a job depends on the job type, so `holder` leaves `roc_covers`
+/// false and [`HolderParts::for_job`] sets it through the license map. Use that, never `holder`
+/// alone, for a decision about a card.
 #[derive(Debug, Clone, Default)]
 pub struct HolderParts {
     /// The Active classes on the latest ROC list for its license number, sorted; empty when none
@@ -113,11 +113,11 @@ pub async fn record_pest_attestation(
     finish(tx, Agency::PestManagement, id, actor).await
 }
 
-/// LIC-015, LIC-016, LIC-013, CARD-015: stores an inspector, alarm or septage-hauler license
-/// number read from the agency's own source (`agency_record`) with one audit row, in one
-/// transaction. Sign-up never calls it: a number the business typed is
-/// [`record_typed_agency_number`]'s, since `recorded_at` would otherwise print as the LIC-034 check
-/// day.
+/// Not connected yet: nothing reads those agencies' records. Stores an inspector, alarm or
+/// septage-hauler license number read from the agency's own source, with one audit row.
+/// Sign-up must not call it: a number the business typed is [`record_typed_agency_number`]'s,
+/// since `recorded_at` would otherwise print as the day it was checked
+/// (LIC-013, LIC-015, LIC-016, LIC-034, CARD-015).
 ///
 /// # Errors
 ///

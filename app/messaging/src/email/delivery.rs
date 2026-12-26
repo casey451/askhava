@@ -1,8 +1,8 @@
-//! Sends one queued email: claims its row, reads the address, calls the provider, records the answer.
-//! Requirements: SEC-018, SEC-037, OPS-038, PRIV-004, PICK-030, TXT-018.
+//! Sends one queued email: claims its row, reads the address, calls the provider, stores the answer.
 //!
-//! No transaction is open while the provider is called ([`send_email_on`]); a retry carries the
-//! same key, and only an answer whose outcome is unknown stays reserved.
+//! No transaction is open while the provider is called ([`send_email_on`]). A retry carries the
+//! same key, and a row stays reserved only when the outcome is unknown.
+//! Requirements: OPS-038, PICK-030, PRIV-004, SEC-018, SEC-037, TXT-018.
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
@@ -226,13 +226,13 @@ async fn waiting_or_sent(
     Err(EmailError::RecipientKind)
 }
 
-/// The address to send to: a homeowner's from the vault (PRIV-004), her quote-page update
+/// The address to send to: a homeowner's from the vault (PRIV-004), their quote-page update
 /// address for an update email and never for anything else (TXT-018, PICK-029; a bounced one, or
-/// one whose row is not in the email's subject IDs because she replaced the address, is none and
-/// the email is dropped), PRIV-031's data-request link only to that address while confirmed
-/// (a new address clears `confirmed_at`), an opted-out pick email only to her
-/// conversation address (PICK-030, D-6793: none drops it, never the contact email), a
-/// business's as given.
+/// one whose row is not in the email's subject IDs because they replaced the address, is none and
+/// the email is dropped), PRIV-031's data-request link only to that address while confirmed (a new
+/// address clears `confirmed_at`), an opted-out pick email only to their conversation address
+/// (PICK-030; with none, the email is dropped, never sent to the contact email), a business's as
+/// given.
 async fn email_address(
     db: &mut PgConnection,
     to: EmailTo<'_>,

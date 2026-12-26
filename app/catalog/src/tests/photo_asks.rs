@@ -1,5 +1,5 @@
-//! Every photo id the question bank lists resolves to its English ask, at most 3 per set and in the
-//! bank's order (INT-044, D-432, D-5251). Reads the compiled-in files; fake data only.
+//! Tests that every photo ID in the question bank has its English wording, at most 3 per set.
+//! Requirements: INT-044.
 
 use crate::photo_asks::{asks_of, photo_asks};
 use crate::question_bank::QuestionBank;

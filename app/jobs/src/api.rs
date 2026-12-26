@@ -1,19 +1,14 @@
 //! The public face of `laftly-jobs`: everything other crates may call.
 //!
-//! The twelve statuses and their arrows (JOB-001, JOB-002), creating and moving a job with its
-//! history, audit row and timer (JOB-005, JOB-006), restarting a wait, and the timer
-//! handler `server` registers under [`TIMER_KIND`] (JOB-003, JOB-006), and the quote-page link
-//! tokens: issue, revoke and resolve (SEC-037, PICK-028), and job numbers, never reused, even after
-//! a restore (JOB-024); the homeowner-text event and its due check, the every-window-ended entry
-//! point and the Connected check-in reply (JOB-010 to JOB-015, JOB-025, JOB-026, TXT-042); the
-//! first-quote move to Quotes ready that `quotes` calls in the quote's transaction (JOB-009,
-//! JOB-011, TXT-016); the day-3 and day-14 check-ins, their answers, the PROBLEM listing
-//! and the feedback request after Done (JOB-015, JOB-016, JOB-028, TXT-029); a job's category
-//! and candidate job type codes as append-only narrowing rows (INT-018, FEE-005); blanking
-//! a job's feedback words at the 3-year purge and on "Delete my data" (PRIV-009, PRIV-011);
-//! the daily timer backstop that revives a dead or missing job timer (JOB-003, JOB-006, OPS-004,
-//! PRIV-007); the masked line's queued close after a cancel or a check-in PROBLEM or NO
-//! (CALL-009, CALL-010).
+//! It creates a job, moves it between its twelve statuses with history, audit row and timer, and
+//! runs the timers. It also gives job numbers, the private quote page's link tokens, a job's trade
+//! and job types, the check-ins after a connection, private feedback, and the start of the timed
+//! clean-up. `jobs` never sends a message: it queues an event, and another crate sends the text.
+//!
+//! Requirements: CALL-009, CALL-010, FEE-005, INT-018, JOB-001, JOB-002, JOB-003, JOB-005, JOB-006,
+//! JOB-009, JOB-010, JOB-011, JOB-012, JOB-013, JOB-014, JOB-015, JOB-016, JOB-024, JOB-025,
+//! JOB-026, JOB-028, OPS-004, PICK-028, PRIV-007, PRIV-009, PRIV-011, SEC-037, TXT-016, TXT-029,
+//! TXT-042.
 
 use jiff::Timestamp;
 use laftly_core::api::Guarded;
@@ -111,7 +106,7 @@ const FIRST_QUOTE_TRIES: usize = 3;
 /// The first confirmed quote on job `id` arrived at `at` (JOB-009, JOB-011, TXT-016):
 /// when the job's status `moves_on_first_quote` (Open, No quotes yet) it moves to Quotes ready
 /// with the `first_quote` homeowner-text event, in the caller's transaction (a savepoint), so a
-/// quote that is not stored rolls the move and its text back (R11). The move bumps the version, so
+/// quote that is not stored rolls the move and its text back. The move bumps the version, so
 /// the old wait applies nothing and a held no-quotes-yet text is dropped (JOB-006), and Quotes
 /// ready's 3-day wait counts from `at` (JOB-012, JOB-025). On a lost race (a timer moving Open to
 /// No quotes yet first) it re-reads, at most 3 times; any other status moves nothing and writes

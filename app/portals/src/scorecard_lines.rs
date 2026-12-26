@@ -1,16 +1,10 @@
-//! OPS-039's go and stop lines and their pure color judge.
+//! The scorecard's go and stop lines, and the pure rule that colors a measure.
 //!
-//! The pilot scorecard colors only the 17 measures of `docs/PREBUILD.md` section 7 (refunds and
-//! bank disputes are two measures there, each with its own pair) and shows D-458's 15, 50 and
-//! 115 paid-introduction ladder; every other OPS-039 measure is uncolored. The lines are the
-//! `LAFTLY_SCORECARD_*` settings: `portals` never reads `Settings`, so the serving route passes
-//! `Settings::scorecard_lines()` to [`ScorecardLines::from_pairs`]. Values are in the unit the
-//! key names: whole percent for shares, hours, dollars, minutes, counts, and complaints per 20
-//! jobs. A go line is met at or past it ("70% or more"); a stop line is crossed only beyond it
-//! ("under 50%"), as the pilot plan words them. Three lines hold only from a pilot week
-//! on ("after 4 weeks": week 5, "by week 8": week 8, "month 3": week 9); before that the
-//! measure is uncolored. Nothing here acts on a color: the page decides nothing.
-//! No I/O, no database.
+//! Only the pilot plan's 17 measures get a color; the rest show a plain figure. The lines are
+//! `LAFTLY_SCORECARD_*` settings, handed in by the serving route because `portals` never reads
+//! settings.
+//! Keep this file pure: no database, and no color ever triggers an action.
+//! Requirements: OPS-039.
 
 use std::collections::BTreeMap;
 
@@ -18,6 +12,12 @@ use thiserror::Error;
 
 const PREFIX: &str = "LAFTLY_SCORECARD_";
 const LADDER_KEYS: [&str; 3] = ["LADDER_PILOT", "LADDER_20K", "LADDER_50K"];
+
+// --- How a color is decided ---------------------------------------------------------------------
+// A go line is met at or past it ("70% or more"). A stop line is crossed only beyond it ("under
+// 50%"). Three lines hold only from a later pilot week; before that the measure has no color.
+// Values are in the unit the setting's name gives: whole percent, hours, dollars, minutes, counts,
+// or complaints per 20 jobs.
 
 /// An OPS-039 scorecard measure with a single value per trade or total (OPS-039).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -93,7 +93,7 @@ pub enum Color {
     Uncolored,
 }
 
-/// Where this month's paid introductions stand on D-458's ladder.
+/// Where this month's paid introductions stand on the ladder of monthly targets.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum LadderRung {
     /// Under the pilot rung.
@@ -280,7 +280,8 @@ impl ScorecardLines {
         }
     }
 
-    /// D-458's ladder rungs: the pilot, $20,000 and $50,000 a year paces, paid introductions a month.
+    /// The ladder's rungs, in paid introductions a month: the pilot target, then the pace of
+    /// $20,000 and of $50,000 a year.
     #[must_use]
     pub fn ladder(&self) -> [u32; 3] {
         self.ladder

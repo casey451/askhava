@@ -1,23 +1,12 @@
-//! The test-control router: clock advance and delivered-message reads, for e2e runs only (SEC-035, SEC-002).
+//! Lets browser tests move the clock and read the messages that were delivered.
 //!
-//! The routes exist only when `laftly-core` is built with the Cargo feature
-//! `test-control`, the one feature the architecture test allows. The
-//! production Docker build never turns it on, so the release binary carries no
-//! `/__test/*` handler and every such path is 404 whatever `APP_ENV` says. With
-//! the feature on, [`TestControl::from_settings`] still refuses the `test` and
-//! `live` environments and needs a per-run random bearer secret
-//! (`LAFTLY_TEST_CONTROL_SECRET`, at least 32 characters); a request without
-//! it gets the same 404 as an absent route.
+//! These routes exist only in a build with the `test-control` feature, which the production build
+//! never has. Even then the `test` and `live` environments refuse them, and each request needs a
+//! random secret; without it the answer is the same 404 as for a page that does not exist. The
+//! clock only moves forward, and the site and the worker can share it through a file. Messages are
+//! read from the texting stand-in's own log, so a test sees what a carrier would have received.
 //!
-//! The clock is the system clock plus an offset that only moves forward. When
-//! `LAFTLY_TEST_CONTROL_CLOCK_FILE` is set the offset lives in that file, so
-//! the `web` process that serves the router and the `worker` that runs timers
-//! read the same "now". Delivered messages are read from the Twilio
-//! stand-in's own sent log (`GET .../Messages.json`), never from the
-//! `messaging` tables, so a test sees what the carrier received.
-//! `GET /__test/perf/db` answers the process's database metrics snapshot, numbers only
-//! (statements, acquire waits and buckets, pool
-//! size), for the route benchmark and the war games.
+//! Requirements: SEC-002, SEC-035.
 
 use std::sync::Arc;
 
@@ -27,8 +16,19 @@ use thiserror::Error;
 use crate::clock::Clock;
 use crate::settings::{Settings, SettingsError};
 
-/// True when this build carries the test-control routes (SEC-035). The
-/// release build and every default `cargo test` see `false`.
+/// True when this build carries the test-control routes (SEC-035).
+///
+/// The release build and every default `cargo test` see `false`. The architecture test allows this
+/// one Cargo feature and no other. The routes, all under `/__test/`:
+///
+/// - `clock` tells the time the app believes it is, and `clock/advance` moves it forward.
+/// - `messages` lists the texts that the Twilio stand-in received.
+/// - `perf/db` gives the database counts of [`crate::db_metrics`], for the route benchmark.
+///
+/// They need `LAFTLY_TEST_CONTROL_SECRET`, at least 32 characters. The site and the worker read
+/// the same time when `LAFTLY_TEST_CONTROL_CLOCK_FILE` names a file that holds the clock's offset;
+/// without it each keeps its own, and a timer in the worker would not see a clock moved on the
+/// site.
 pub const TEST_CONTROL_COMPILED: bool = cfg!(feature = "test-control");
 
 /// Why the test-control router refused to start (SEC-035). Names a key or

@@ -1,12 +1,9 @@
-//! The account checklist's AI records: the owner records the AI provider's commercial API terms
-//! and each privacy-policy version, which the AI-008 gate (`switch`) reads (AI-008, AI-018,
-//! SEC-006).
+//! Records the AI provider's contract terms and each version of the privacy policy.
 //!
-//! Each record is one insert and one IDs-only `Actor::Owner` audit row in one transaction. The
-//! app role may only insert into `ai.provider_terms` and `ai.privacy_policy_version`, so a record
-//! is never edited or deleted: a newer terms row, or a newer policy version, replaces it in the
-//! gate's read. The terms' audit subject is the new row's bigint ID as `from_u64_pair(0, id)`;
-//! the policy's text key goes nowhere near the audit row, whose subject is `Uuid::nil()`.
+//! The check in `switch` reads these before it lets the AI run on real data. A record is never
+//! edited or deleted: a newer row replaces it, and the database role may only insert. Each record
+//! commits with one audit row that names IDs only.
+//! Requirements: AI-008, AI-018, SEC-006.
 
 use jiff::Timestamp;
 use jiff::civil::Date;

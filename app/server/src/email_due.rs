@@ -1,24 +1,12 @@
-//! The queued-email drain's business addresses (BIZ-019, BIZ-043, BIZ-051, SEC-024, PRIV-003,
-//! PRIV-004, PRIV-016).
+//! Decides, at send time, whether a queued business email may still go and to which address.
 //!
-//! [`NoticeAddresses`] is the `messaging::api::BusinessAddresses` the composition hands to
-//! `messaging.email_due`. A row queued to `messaging::api::OWNER_INBOX` (the OPS-041 coverage
-//! notice) goes to the owner inbox setting, the address `run_coverage_notice` sends to. Any other
-//! business row goes only while one business its subject IDs name (or, for a receipt, the business
-//! of the pick it names) has not left (BIZ-051: leaving
-//! stops all notices) and its mailbox is still one of that business's: a current member's main
-//! address or a member's verified, not-removed backup (BIZ-043; a removed member gets nothing,
-//! SEC-024); the one exception is SEC-024's `business_address_changed` email to the old address,
-//! which no member has any more: it goes while a named business has not left. A row
-//! naming no such business is `Gone`, and the drain drops it unsent, since it holds
-//! that person's sign-in link. A row whose template [`purpose_of`] maps goes only
-//! while its mailbox fits that purpose now, through `businesses::api::notice_addresses`: the
-//! owner, a member whose roles fit it, or that member's verified backup (BIZ-037, BIZ-043), so a
-//! pick or money email queued before a member lost "Confirm and billing" is dropped, and an
-//! account notice goes to the owner's main address only; an unmapped template keeps the
-//! membership check above. The address is then read with `privacy::api::read_business_mailbox`
-//! under `BusinessPurpose::Notice` on the handler's bare connection (one audited read). No address
-//! is stored or logged here.
+//! An email can wait in the queue while a member is removed or the business leaves, so the right to
+//! get it is checked again here. It goes only to a current member whose role still fits its
+//! purpose, or to that member's verified backup. The one exception is the notice to an old address
+//! that it was changed. Without this check a removed member could get a live sign-in link. Never
+//! store or log an address here.
+//! Requirements: BIZ-019, BIZ-037, BIZ-043, BIZ-051, OPS-041, PRIV-003, PRIV-004, PRIV-016,
+//! SEC-024.
 
 use std::sync::Arc;
 
@@ -44,6 +32,7 @@ use secrecy::SecretString;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
+/// The fixed error text of a failed read; the task is tried again.
 const FAILED: HandlerError = HandlerError("the notice address could not be read");
 /// SEC-024: the email telling a member's old address its notice address changed. It goes
 /// to a mailbox no member has any more and holds no sign-in link, so the drain sends it while its
@@ -59,9 +48,20 @@ const BACKUP_PURPOSES: [NoticePurpose; 3] = [
 /// has its timed template's purpose.
 const UNTIMED: &str = "_untimed";
 
-/// C05, D-6225, BIZ-037: the purpose a queued business email's `template` was addressed for, as
-/// its producer chose its recipients with `notice_addresses` or `notice_recipients`; `None` for a
-/// template not listed here, which keeps the membership check (never silently dropped).
+/// The purpose a queued business email's `template` was addressed for. It decides who may still get
+/// the email when it is about to go, since roles can change while it waits:
+///
+/// - `Cards`: anyone who works with job cards and quotes.
+/// - `PicksAndRelease` and `Money`: the owner and members with the role for it, so an email queued
+///   before a member lost "Confirm and billing" is dropped.
+/// - `Account`: the owner's main address only, never a backup.
+///
+/// A receipt's row names only the pick, so its business is found from that. The owner's own
+/// coverage notice has no purpose here: it goes to the owner's inbox setting (OPS-041).
+///
+/// It must match the code that queued the email, which chose its
+/// recipients with `notice_addresses` or `notice_recipients`. `None` for a template not listed
+/// here, which keeps the membership check and is never silently dropped (BIZ-037).
 fn purpose_of(template: &str) -> Option<NoticePurpose> {
     let base = template.strip_suffix(UNTIMED).unwrap_or(template);
     match base {
@@ -110,9 +110,9 @@ impl NoticeAddresses {
 }
 
 impl BusinessAddresses for NoticeAddresses {
-    /// BIZ-051, SEC-024, BIZ-043: the owner inbox for its rows, else the mailbox's
-    /// address while it is one of a named business's that has not left (for the address-changed
-    /// email, the old one, while a named business has not left), else `Gone`.
+    /// The owner inbox for its rows, else the mailbox's address while it is one of a named
+    /// business's that has not left (for the address-changed email, the old one, while a named
+    /// business has not left), else `Gone` (BIZ-051, SEC-024, BIZ-043).
     async fn address(
         &self,
         db: &mut PgConnection,
@@ -142,10 +142,10 @@ impl BusinessAddresses for NoticeAddresses {
     }
 }
 
-/// BIZ-051, SEC-024, BIZ-043, BIZ-037, C05: whether `mailbox` may still get a `template` row
-/// for a business the row names that has not left: for a mapped template ([`purpose_of`]), one
-/// of that purpose's addresses now (an account notice: the owner's main address only); else a
-/// current member's main address or the verified backup of a current member.
+/// Whether `mailbox` may still get a `template` row for a business the row names that has not left.
+/// For a mapped template ([`purpose_of`]) it must be one of that purpose's addresses now (an account
+/// notice: the owner's main address only), else a current member's main address or verified backup
+/// (BIZ-037, BIZ-043, BIZ-051, SEC-024).
 async fn current(
     db: &mut PgConnection,
     (mailbox, template): (Uuid, &str),
@@ -164,7 +164,7 @@ async fn current(
     Ok(false)
 }
 
-/// BIZ-037, BIZ-043: whether `mailbox` is one of `business`'s addresses for `purpose` now.
+/// Whether `mailbox` is one of `business`'s addresses for `purpose` now (BIZ-037, BIZ-043).
 async fn fits(
     db: &mut PgConnection,
     business: Uuid,
@@ -177,8 +177,8 @@ async fn fits(
     Ok(to.contains(&mailbox))
 }
 
-/// SEC-024, BIZ-043: whether `mailbox` is a current member's main address or a current
-/// member's verified backup for any purpose a backup gets (an unmapped template's check).
+/// Whether `mailbox` is a current member's main address or a current member's verified backup for
+/// any purpose a backup gets (an unmapped template's check) (SEC-024, BIZ-043).
 async fn member_or_backup(
     db: &mut PgConnection,
     business: Uuid,

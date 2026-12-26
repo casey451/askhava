@@ -1,17 +1,12 @@
-//! The delivery-rate and coverage alerts and the delivery alert's automatic acknowledgement
-//! (OPS-002, OPS-004, OPS-006, OPS-023, OPS-025).
+//! Raises, pushes and clears the owner's alerts.
 //!
-//! `ops` reads nothing above it, so the counts are reported to it: `messaging`
-//! reports each audience line's failures among its last 50 and last 200 texts
-//! ([`record_delivery_counts`]), `businesses` each touched town's and trade's active businesses
-//! ([`record_business_counts`]) and `jobs` each trade's requests this Arizona calendar month
-//! ([`record_request_counts`]). Every alert waits for the owner; there is no backup person
-//! (OPS-002). Safety reports, disputes and complaints raise their own alerts in `businesses`,
-//! `jobs` and `payments` (OPS-005); safe mode is T487's.
+//! This crate reads nothing above it, so the counts are reported to it: failed texts by
+//! `messaging`, active businesses by `businesses`, requests by `jobs`. Every alert waits for the
+//! owner; there is no backup person. Safety reports, disputes and complaints raise their own alerts
+//! in other crates. Delivery reports share one database lock and coverage reports another, so two
+//! reports in one transaction can't deadlock.
 //!
-//! Locks: the delivery report runs under one advisory lock (`ops.delivery`), and every coverage
-//! report under one other (`ops.coverage`, [`lock_coverage`]); each is a single key, taken again
-//! freely in the same transaction, so two reports in one transaction cannot deadlock on key order.
+//! Requirements: OPS-002, OPS-004, OPS-005, OPS-006, OPS-023, OPS-025.
 
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
@@ -99,12 +94,17 @@ pub enum DeliveryOutcome {
     Nothing,
 }
 
-/// OPS-004, OPS-023, OPS-025: records one line's counts at `at`, in one transaction under
-/// the `ops.delivery` lock. A line at 97% of 200 notes its recovery time and acknowledges the
-/// open delivery alert raised on that line (by the system, one [`ALERT_ACKNOWLEDGED_ACTION`]
-/// audit row, which the digest lists). A low line raises a High [`DELIVERY_ALERT`] only when no
-/// delivery alert is open and, if one of this line's own was ever resolved, the line reached 97%
-/// at or after that.
+/// Records how many of one line's last texts failed, and raises or closes the delivery alert.
+///
+/// A line that delivers 97% of its last 200 texts notes the time and closes the open alert raised
+/// on that line, with one [`ALERT_ACKNOWLEDGED_ACTION`] audit row that the digest lists.
+///
+/// A low line raises a High [`DELIVERY_ALERT`] only when none is open. If one of its own was ever
+/// closed, the line must also have reached 97% since, so a line that hovers around the limit does
+/// not alert again and again.
+///
+/// Everything happens at `at`, in one transaction under the `ops.delivery` lock
+/// (OPS-004, OPS-023, OPS-025).
 ///
 /// # Errors
 ///
@@ -353,13 +353,13 @@ async fn advisory_lock(db: &mut PgConnection, key: &str) -> Result<(), OpsError>
     .map_err(|_| OpsError::Database)
 }
 
-/// OPS-004, OPS-023: the alert kind of Stripe or webhook errors over 30 minutes (raised by T518).
+/// The alert kind of Stripe or webhook errors over 30 minutes (OPS-004, OPS-023).
 pub const VENDOR_ALERT: &str = "ops.vendor_errors";
-/// OPS-004, OPS-029: the alert kind of a health check failing twice (raised by T518).
+/// The alert kind of a health check failing twice (OPS-004, OPS-029).
 pub const HEALTH_ALERT: &str = "ops.health_check_failed";
 /// FEE-030, OPS-029: `payments`' nightly ledger difference (`payments::api::MISMATCH_ALERT`).
 pub const LEDGER_ALERT: &str = "payments.ledger_mismatch";
-/// OPS-052: a database volume above 85% full (raised by T525); listed in the daytime push only.
+/// A database volume above 85% full; listed in the daytime push only (OPS-052).
 pub const VOLUME_HIGH_ALERT: &str = "ops.volume_high";
 /// OPS-004: email use at 70% of the daily or 80% of the monthly limit, once a day.
 pub const EMAIL_LIMIT_ALERT: &str = "ops.email_limit";
@@ -724,9 +724,9 @@ pub async fn mark_push_item_done(
 /// The audit action of a change to the owner's away date (OPS-026).
 pub const AWAY_SET_ACTION: &str = "ops.away_set";
 
-/// OPS-026: stores the date the owner is away until (`None` when he is back) at `at`, with one
-/// audit row by `owner`, in one transaction; it changes no timer. T483 shows it to businesses and
-/// in the HELP reply.
+/// Not connected yet: no page sets this date (see `docs/status.md`). Stores the date the owner is
+/// away until (`None` when they are back) at `at`, with one audit row, in one transaction; it
+/// changes no timer. The HELP reply already reads it (OPS-026).
 ///
 /// # Errors
 ///

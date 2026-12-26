@@ -1,7 +1,7 @@
-//! The pure parts of the charge, case by case (TD-FEE-11, TD-FEE-20, TD-FEE-21, TD-FEE-24,
-//! TD-FEE-32 unit cases; FEE-016, FEE-018, FEE-020, FEE-037, FEE-038, FEE-047; D-153, D-270):
-//! the attempt labels, what each Stripe answer means for an attempt and for a new press, and
-//! the timer clocks. The database cases are `tests/integration/tests/charge_attempts.rs`.
+//! Checks the pure parts of a charge: labels, what each Stripe answer means, and the timers.
+//! The database cases are in `tests/integration/tests/charge_attempts.rs`.
+//! Requirements: FEE-016, FEE-018, FEE-020, FEE-037, FEE-038, FEE-047, TD-FEE-11, TD-FEE-20,
+//! TD-FEE-21, TD-FEE-24, TD-FEE-32.
 
 use jiff::Timestamp;
 use sqlx::types::Uuid;

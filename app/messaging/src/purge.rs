@@ -1,14 +1,11 @@
-//! The day-31 message body delete at Twilio (PRIV-027, TXT-020).
+//! Deletes message bodies at Twilio 31 days after they were sent or received.
 //!
-//! Twilio keeps every text's body until it is redacted through its API. The daily [`SCAN_KIND`]
-//! task finds every inbound (`messaging.inbox`) and outbound (`messaging.outbox`) message whose
-//! provider SID is [`BODY_DELETE_AFTER`] (31 days) or more old and queues one [`DELETE_KIND`] task
-//! per SID under the dedupe key `messaging.body_delete:<sid>`. That `core.task` row is the SID's
-//! record: a later scan queues nothing for it again, so each body is deleted once, and a provider
-//! error fails the task, which the queue retries. Nothing is queued before day 31. The local
-//! 30-day cut of bodies stays `retention::cut_bodies` (TXT-020); no row here is changed.
-//! An under-13 purge (INT-038) queues the same tasks for one contact's SIDs at once
-//! ([`queue_contact_body_deletes_now`]).
+//! Twilio keeps every body until it is asked to remove it. A daily scan queues one [`DELETE_KIND`]
+//! task per message, and that task's own key means each body is deleted once and a failure is
+//! retried. Our own copy is cut separately, by `retention::cut_bodies`.
+//! When someone under 13 is found, [`queue_contact_body_deletes_now`] queues all their messages at
+//! once.
+//! Requirements: INT-038, PRIV-027, TXT-020.
 
 use std::sync::Arc;
 

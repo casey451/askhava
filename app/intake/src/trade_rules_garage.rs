@@ -1,12 +1,12 @@
 //! The keyword rules for garage doors, data only.
-//! Requirements: AI-011, INT-012, INT-014, CARD-001, LIC-005.
 //!
 //! `matching` reads these after `trade_rules`, under the content rules in that file's module
 //! comment. "garage door" names this trade by itself, because "door" alone is a handyman's and
 //! garage door work never goes to one (LIC-005). Three readings of those words come before it, in
 //! this file's order: a plain fault, then paint (painting), then a rubber seal or work beside the
-//! door (handyman). `licensing::garage_door` holds the handyman side whatever is read here.
-//! No phrase here touches the 911 list (rule 8).
+//! door (handyman). `licensing::garage_door` holds the handyman side whatever is read here. No
+//! phrase here touches the 911 list (rule 8).
+//! Requirements: AI-011, CARD-001, INT-012, INT-014, LIC-005.
 
 use crate::matching::{Rule, near_rule, rule};
 

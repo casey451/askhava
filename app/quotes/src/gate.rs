@@ -1,20 +1,14 @@
-//! The final plain-code gate every job card passes last (CARD-008; CARD-005, PRIV-006).
+//! The last check on a card's text: cuts anything that looks like a way to reach someone.
 //!
-//! The text was already scrubbed (AI-002) or written by the AI from scrubbed words (AI-019); this
-//! gate is the last, plain-code check before a business sees it. In each sentence, the first word
-//! shaped like a contact removes that word and the rest of the sentence: a name after "ask for",
-//! "talk to", "I'm", "this is" or a contact verb; a contact phrase ("text me", "my number"); an
-//! email, link, domain or spelled email; a street number; three number words in a row; 7 or
-//! more digits, however spaced, a Spanish teen or ten counting two; or a code cue ("gate code", "pin") with a run of 3 or more digits
-//! within three words after it, however spaced ("Gate code is 4 4 1 2"). Lines stay
-//! lines, so each card field is gated on its own line.
-//! The gate repeats until nothing changes, so running it twice changes nothing (TD-CARD-11).
+//! The text was already scrubbed or checked before, so this is the last line of defense. In each
+//! sentence the first word that looks like a contact goes, with the rest of that sentence: names
+//! after "ask for", phone numbers in any spelling, emails, links, street numbers and gate codes.
+//! Then every phrase that phone carriers restrict is removed. It repeats until nothing changes.
+//! Words are judged as a reader sees them, so an odd character hides nothing. A log line names the
+//! listed phrase, never the text around it.
 //!
-//! Each pass then removes every phrase on `catalog`'s carrier-restricted list (whole words, any
-//! case, read through `catalog::api`, CARD-010) and logs each removal with the list entry
-//! that matched, never the text around it. The contact cut runs first, so a domain holding
-//! a listed word ("joes.beer.biz") is cut whole before the list could split it. Words are matched
-//! as a reader sees them, through `core`'s `visible_text`; the text kept is as written.
+//! Test design: TD-CARD-11.
+//! Requirements: AI-002, AI-019, CARD-005, CARD-008, CARD-010, PRIV-006.
 
 use laftly_catalog::api::{RESTRICTED_WORDS, same_phrase};
 use laftly_core::api::{fold_text, is_invisible, spoken_digits, visible_text};
@@ -652,7 +646,7 @@ fn range_ends(raw: &[&str], keys: &[String], at: usize) -> bool {
 }
 
 /// What Spanish number word `n` adds to a run, as words and digits, where [`NUMBER_WORDS`] alone
-/// would miss it (PICK-007, amends D-7641): the two digits `core`'s `spoken_digits` gives
+/// would miss it (PICK-007): the two digits `core`'s `spoken_digits` gives
 /// a teen or a ten ("doce", "treinta"), nothing for the "y" and the unit of "treinta y cinco", and
 /// a second digit for "diez". Words joined by a mark ("noventa-y-dos") are read together. `None`
 /// for any other word.

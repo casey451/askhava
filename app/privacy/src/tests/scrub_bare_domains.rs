@@ -1,8 +1,7 @@
-//! Bare domains in the shapes AI-020 names no limit for: endings the first short list lacked and a
-//! host followed or preceded by a mark (Hermes L-0891, L-0893, D-7651).
+//! Tests that a bare web domain is cut whole, whatever its ending or the marks around it.
 //!
-//! Each shape goes whole, in English and Spanish, and at least as many honest home-repair lines
-//! with the same marks keep every word. All domains are fake.
+//! At least as many honest home-repair lines with the same marks keep every word. Domains are fake.
+//! Requirements: AI-020.
 
 use std::time::{Duration, Instant};
 

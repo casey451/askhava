@@ -1,9 +1,9 @@
 //! What `intake` holds of a vault contact, asked before a typed number's contact is deleted.
-//! Requirements: PRIV-032, CON-022, CON-025.
 //!
 //! A right code in the web chat ends the contact's mark as a typed number at once
 //! (`web_chat::finish_check`), before the request opens. The chat's own row says so only when a
 //! request did open: not after a full new-request limit or an age stop in the replayed words.
+//! Requirements: CON-022, CON-025, PRIV-032.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;

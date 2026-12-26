@@ -1,70 +1,79 @@
 # `laftly-portals` file map
 
-Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
+One line per source file: the first sentence of the file's own header. Regenerate a line when a file's first sentence changes.
 
-- `src/action_links.rs`: Secure email action links for every former text keyword.
-- `src/address_changes.rs`: The notice and backup address changes behind SEC-038's step-up.
-- `src/api.rs`: The public face of `laftly-portals`: everything other crates may call.
-- `src/business_actions.rs`: The business action pages an email link opens and the quote form's checks.
-- `src/business_auth.rs`: Business sign-in.
-- `src/business_left.rs`: Leaving the service in the portal and the optional reason.
-- `src/business_portal.rs`: The business portal home and its step-up gate.
-- `src/business_signup.rs`: The business sign-up screens.
-- `src/challenge_purge.rs`: The daily delete of old code challenges.
-- `src/checkin.rs`: The homeowner's check-in answer page at `/c/{token}/{answer}`.
-- `src/code_challenge.rs`: The local challenge that binds every homeowner Verify code to its purpose and subject, with its try cap.
-- `src/confirm_moves.rs`: The Confirm press's eligibility re-check and its job move.
-- `src/confirm_pay.rs`: The business's Confirm review step: what the page shows and what a press answers.
-- `src/confirm_waiver.rs`: The Confirm route's $0 decision and its one release.
-- `src/data_download.rs`: "Download my data" and the code-checked delete or copy request of the homeowner portal.
-- `src/data_request_link.rs`: The emailed single-use link that confirms a delete or copy request made in the signed-in portal for a number on the suppression list.
-- `src/digest_flags.rs`: The weekly digest and the owner-portal flags.
-- `src/email_check.rs`: The sign-up inbox check and the sample pick step screens.
-- `src/emergency_switch_page.rs`: The "Emergency emails at any hour" switch page with its test emergency email.
-- `src/feedback.rs`: The homeowner's private feedback page at `/f/{token}`.
-- `src/guarded_changes.rs`: The step-up-guarded team and billing changes.
-- `src/health_page.rs`: The owner health page and its monthly spot-check.
-- `src/help.rs`: The business portal's Get help form, the public help form and its opt-out receipt.
-- `src/homeowner_portal.rs`: The homeowner portal: sign-in by phone and texted code, her own record, the texts-off switch and the forms of "Download my data".
-- `src/intake_report.rs`: The monthly intake accuracy report on the owner portal.
-- `src/job_release.rs`: The released job's page in the business portal.
-- `src/job_types_page.rs`: The business's Job types page after sign-up.
-- `src/lib.rs`: Portals (`laftly-portals`, layer 8).
-- `src/limits.rs`: The portals' rate limits.
-- `src/models.rs`: The business sign-in queries on `portals.login_link`, `portals.business_session` and `portals.session`.
-- `src/money_view.rs`: The owner money view page, its expense entry and its monthly CSV.
-- `src/not_a_fit.rs`: "Not a fit for us" on the business job page.
-- `src/notice_log.rs`: The notice log on each portal job page.
-- `src/notice_query.rs`: The query of the business sign-in routes, read leniently.
-- `src/notice_settings.rs`: The business's notice-address and channel page.
-- `src/owner_ai_switch.rs`: The owner's AI page: what the "AI on scrubbed text" switch still needs, the two account checklist forms and the switch itself.
-- `src/owner_auth.rs`: Casey's owner sign-in.
-- `src/owner_complaint.rs`: Casey's "Count as a complaint" on a check-in PROBLEM report, and the reports he counts from.
-- `src/owner_digest_page.rs`: The owner digest page.
-- `src/owner_help.rs`: The owner help page and its screened reply box.
-- `src/owner_portal.rs`: The owner portal's home and settings pages and the changes their forms post.
-- `src/owner_release.rs`: The owner's release button: re-sends a release that already went out, never makes one.
-- `src/owner_step_up_page.rs`: The owner's step-up page and the owner door's own paths.
-- `src/phone_approval.rs`: The owner's waiting-phones page.
-- `src/photo_upload.rs`: The homeowner's photo upload page on her portal.
+- `src/action_links.rs`: The single-use links in business emails: making them, opening them and using them.
+- `src/address_changes.rs`: Changing the notice address or the backup address, behind a fresh code.
+- `src/api.rs`: Everything other crates may use from `laftly-portals`.
+- `src/business_actions.rs`: The pages a business acts on: the email link pages, the job page and the quote form.
+- `src/business_auth.rs`: Business sign-in by a single-use emailed link, and who the signed-in person is.
+- `src/business_left.rs`: Leaving the service from the portal, and the optional reason a business gives.
+- `src/business_portal.rs`: The business portal's home, billing and complaints pages, and the fresh-code gate.
+- `src/business_signup.rs`: The business sign-up screens: the form, the code steps, what the business does, and done.
+- `src/business_signup/words.rs`: Sign-up messages kept apart from `business_signup.rs`, each beside its Spanish draft.
+- `src/challenge_purge.rs`: Deletes old code challenges once a day.
+- `src/checkin.rs`: The page a homeowner lands on from a button in the emailed check-in.
+- `src/code_challenge.rs`: Ties each texted code to what it is for, so a sign-in code can't delete data.
+- `src/confirm_moves.rs`: The Confirm press's second license check and its move to Payment pending.
+- `src/confirm_pay.rs`: The business's Confirm page: it shows the introduction fee, takes the card and the press.
+- `src/confirm_pay/fee_words.rs`: What the Confirm page says about the fee besides its amount.
+- `src/confirm_waiver.rs`: Decides whether a Confirm is free, and releases a free one.
+- `src/contact_records.rs`: What `portals` still holds for a homeowner's contact, asked before that contact is deleted.
+- `src/data_download.rs`: A homeowner's own data: the download, and the delete or copy request behind a code.
+- `src/data_request_link.rs`: The emailed link that confirms a delete or copy request when the number can't be texted.
+- `src/digest_flags.rs`: The owner's weekly digest, and the flags that ask for a second look.
+- `src/email_check.rs`: The screens that help a business make sure our emails reach its inbox.
+- `src/emergency_switch_page.rs`: The "Emergency emails at any hour" switch and its test email.
+- `src/feedback.rs`: The homeowner's private feedback page, opened from the text sent when a job is done.
+- `src/guarded_changes.rs`: Role changes, removals and the monthly fee limit, each behind a fresh code.
+- `src/health_page.rs`: The owner's health page: sending, errors, secrets, backups and a monthly spot-check.
+- `src/help.rs`: Asking for help: the business portal's form, and the message form on the public help page.
+- `src/homeowner_portal.rs`: The homeowner portal: sign-in by a texted code, their own record, and "stop texting me".
+- `src/intake_report.rs`: The owner's monthly report on how well the intake questions work.
+- `src/job_release.rs`: The business's page for a job it won: the homeowner's details and the call log.
+- `src/job_types_page.rs`: The business's Job types page: what it does, changed after sign-up.
+- `src/lib.rs`: The homeowner, business and owner portals, and the web security every page shares.
+- `src/limits.rs`: Every rate limit of the portals: links, codes, owner sign-in, sign-ups and quotes.
+- `src/models.rs`: The SQL behind sign-in: links, sessions, codes and the owner's factors.
+- `src/money_view.rs`: The owner's money page, the form for an expense, and the monthly CSV.
+- `src/moved_link.rs`: Sends a homeowner's own browser on after an address correction replaced their page's link.
+- `src/not_a_fit.rs`: "Not a fit for us" on the business's job page: one tap per reason.
+- `src/notice_log.rs`: The log on a job's page of every notice sent to that business about it.
+- `src/notice_query.rs`: Reads the query of the sign-in pages without refusing a malformed one.
+- `src/notice_settings.rs`: Where a business gets its notices, and whether by email, text or both.
+- `src/owner_ai_switch.rs`: The owner's page for the AI switch and the records it needs first.
+- `src/owner_auth.rs`: How the owner signs in: a password plus a passkey, an authenticator code or a paper code.
+- `src/owner_complaint.rs`: Lets the owner count a homeowner's problem report as a complaint against the business.
+- `src/owner_digest_page.rs`: The owner's digest page: the last week in counts, flags and requests due soon.
+- `src/owner_factors.rs`: The owner's "Sign-in methods" page: adding and removing passkeys and authenticator apps.
+- `src/owner_help.rs`: The owner's help page: open requests, their messages, and a reply box.
+- `src/owner_password.rs`: The owner's "Change your password" page.
+- `src/owner_portal.rs`: The owner portal: home, settings, refunds, disputes, the audit log and the switches.
+- `src/owner_recovery.rs`: For an owner who lost every sign-in method: adding one new method with a paper code.
+- `src/owner_release.rs`: The owner's button that sends a release notice again when a business didn't get it.
+- `src/owner_reset.rs`: Resets a forgotten owner password from the server's command line.
+- `src/owner_step_up_page.rs`: The page where the owner gives a fresh second factor, and the two sign-out buttons.
+- `src/owner_totp.rs`: The owner's authenticator-app secrets: made, checked and sealed again with a new key.
+- `src/phone_approval.rs`: Where the owner of a business approves a phone a team member added.
+- `src/photo_upload.rs`: The homeowner's page for adding a photo to a request.
 - `src/pick_code_words.rs`: The lines at the top of the quote page's code step, in English and Spanish.
-- `src/pick_flow.rs`: The quote page's pick review step and the pick result.
-- `src/quote_cards.rs`: The quote cards on the served quote page.
-- `src/quote_page.rs`: The homeowner's quote page at `/q/{token}`.
+- `src/pick_flow.rs`: Picking a quote: the review step, the code, and the page shown once it is picked.
+- `src/quote_cards.rs`: Builds the card shown with each quote: name, license lines, review links and facts.
+- `src/quote_page.rs`: The homeowner's quote page: every quote in the order it came, each with a Pick button.
 - `src/receipts_page.rs`: The business's "Why was I charged?" page for one charge.
-- `src/refused_page.rs`: The status of a form page shown again after a refused send.
-- `src/scorecard.rs`: The owner's pilot scorecard page and its weekly minutes form.
-- `src/scorecard_lines.rs`: OPS-039's go and stop lines and their pure color judge.
-- `src/scorecard_panels.rs`: OPS-046's first-six-weeks email panel and OPS-047's figures per pushed trade, as plain view structs for T158's scorecard page.
-- `src/security.rs`: The shared web security every browser-facing router uses.
-- `src/session.rs`: Portal sessions, their `__Host-` cookies and the CSRF tokens bound to them.
-- `src/signin_refusal.rs`: The `auth_failed` event of a refused business sign-in link, and why the link was refused.
-- `src/status.rs`: The job-status checks of the portals.
-- `src/step_up_page.rs`: The business step-up code page and its code.
-- `src/team_page.rs`: The business team page.
-- `src/text_consent_page.rs`: The business text-consent page.
-- `src/update_channel.rs`: The quote page's update choice.
-- `src/tests/`: in-crate tests (9 files).
-- `data/`: 1 file.
-- `static/`: 3 files.
-- `templates/`: 51 files.
+- `src/refused_page.rs`: The status a form page is shown again with after a refused send.
+- `src/scorecard.rs`: The owner's pilot scorecard, and the form for the weekly minutes spent.
+- `src/scorecard_lines.rs`: The scorecard's go and stop lines, and the pure rule that colors a measure.
+- `src/scorecard_panels.rs`: Two scorecard panels: early email delivery, and the figures of each trade we push.
+- `src/security.rs`: The web security shared by every page: headers, cross-site refusals and security events.
+- `src/session.rs`: Sign-in sessions, their cookies, and the token that protects every form.
+- `src/signin_refusal.rs`: Records a refused business sign-in link as a security event, with the reason.
+- `src/status.rs`: Every question this crate asks about a job's status.
+- `src/step_up_page.rs`: The page that asks a business member for a fresh code before a sensitive change.
+- `src/team_page.rs`: The business's team page: who is on it, their roles, and the monthly fee limit.
+- `src/text_consent_page.rs`: Where a team member agrees to get texts on their own phone.
+- `src/update_channel.rs`: The homeowner's choice of updates by text, by email or by both, on the quote page.
+- `src/tests/`: tests inside the crate (11 files).
+- `data/`: the list of leaked passwords the owner's password is checked against (1 file).
+- `static/`: scripts the pages load (4 files).
+- `templates/`: the pages' HTML (54 files).

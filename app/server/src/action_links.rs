@@ -1,78 +1,14 @@
-//! The email action links, served (BIZ-038, SEC-025, SEC-026, SEC-034, SEC-042, SEC-048, PICK-040,
-//! PICK-007, BIZ-049, SEC-014).
+//! Serves the buttons in business emails: `/b/a/{kind}/{object}/{token}`.
 //!
-//! `GET` and `POST` on `portals::api::ACTION_ROUTE` (`/b/a/{kind}/{object}/{token}`) for every
-//! `ActionKind`. A `GET` only reads: `open_action_link` checks the token, then the page shows
-//! (`action_page`, or for a Quote link the priced quote form with the job's rules, its sent card's
-//! counts and the business's last facts). Where the page needs the link's person (a Quote link,
-//! or a session kind opened while a business is signed in), `use_action_link` names them inside
-//! a transaction this module always rolls back, so opening a link never uses it up and changes
-//! nothing however often it is opened (SEC-026). A session kind opened by another signed-in
-//! person is the one not-found answer (SEC-025).
-//!
-//! The Quote form's `POST` acts by the link alone: after `refuse_cross_site` (a layer) and the CSRF
-//! check (`CsrfForm`, a refusal is a `csrf_rejected` security event), it reads the link's target,
-//! releases the connection and calls `admit_quote`. In one transaction it then checks
-//! and uses the link afresh, reads the rules (`quote_rules`), the sent
-//! card (`sent_card`) and the job page, parses the price, facts and note, warns once
-//! above the business's largest job (`largest_job_warning`), checks the quote with
-//! `parse_quote` and stores it with `submit_quote_with_facts`; any problem rolls back and shows
-//! the form again, so the link stays unused; the form shown again with a parsed price carries
-//! its introduction fee by job size lines (PICK-039). A used link's repeat `POST` shows
-//! its result (SEC-026): after the refused use rolled back, [`replay`] asks
-//! `used_action_link` on a bare connection; a Quote link shows its job page again with the quote
-//! as stored, a Confirm link the 303 to its Confirm page, every other kind `action_done_page`
-//! (a session kind only for the link's own signed-in person), storing and sending nothing. Pause, Resume and Ask about a charge act once with a business
-//! session: signed out is a 401 linking to sign-in before any token read; then
-//! `use_action_link` in the action's transaction, the link's person must be the signed-in one and
-//! `session_may` must allow the kind; Pause and Resume (object: the business) call `pause_self`
-//! and `resume_self` (BIZ-028, BIZ-010), Ask about a charge (object: the charged pick) reads
-//! `receipt_for`, enqueues `ask_about_charge` and answers with `charge_answer` and the
-//! `/b/charges/{pick}` link (BIZ-032). A refused pause or resume rolls back, so the link
-//! stays unused, and says why (409). Approve (object: the phone line)
-//! acts only with the link's own owner's session and a step-up in the last 5 minutes, checked
-//! before its transaction (else the sign-in or step-up answer, link unused), and approves the
-//! phone with `approve_phone` only when the link was issued at or after the phone's current
-//! `number_set_at`; an older link or a refused approval rolls back (409, link unused), another
-//! business's or a declined phone is not found (BIZ-033, SEC-038). Hold (object: the waiting
-//! pick; PICK-043) acts by the link alone: the link is checked open, the pick's
-//! facts read (`picks::api::hold_ask`; a pick that does not wait is the one not-found answer, so a
-//! wrong-kind link stays unused), `use_action_link` gets them, and `hold_pick` adds the HOLD's
-//! business hours once in the same transaction; the page names the new end in Arizona time. A
-//! refused Hold (emergency, held before, Away-delayed, window not running) rolls back, so the link
-//! stays unused, and says why (409), but only after the link's person was proved by a second,
-//! rolled-back `use_action_link`. Away (object: the business; BIZ-034) shows
-//! one hours field (`away_page`) and acts with the link's own person's business session, like
-//! Pause: the hours, 1 to the setting's limit, are bounded with `picks::api::away_for` and
-//! stored with `set_away`; a refusal rolls back (link unused) and shows the page again with its
-//! reason; the answer is "Away until <time>" in Arizona time. Busy (object: the business;
-//! BIZ-028) acts the same way with a business session: the days, 1 to 60
-//! (`busy_days`), go to `set_busy`, which pauses job cards and queues their resume at the end;
-//! a value outside that range shows the page again with `BUSY_DAYS_ERROR` by the field (422,
-//! A11Y-030), a business that is not active is refused with the reason (409), both rolled back
-//! so the link stays unused; the answer is `busy_until_line`. Every kind's `POST` now has its
-//! own handler. A wrong kind, object, person, an ended or unknown token, a
-//! removed or role-less member's used token and a job with no sent card or no rules all get the
-//! same bare 404. Every response is `no-store`. After a stored quote the job page carries
-//! "Not a fit for us" (`job_details_page_choice`, PICK-057), posting to `NOT_A_FIT_ROUTE`, which
-//! `business_portal` serves behind the business session. Confirm (object: the
-//! pick; SEC-004, SEC-027) leads to the served Confirm page: [`confirm_post`]
-//! names the link's person in a rolled-back transaction; with that person's own live session and
-//! no shared inbox it uses the link and answers 303 to `/b/picks/{pick}/confirm`. Otherwise a
-//! `POST` with no `code` field sends a code (`send_link_code`: a text, or an email to the sign-in
-//! address of a person with no texting phone; the link unused) and shows
-//! `confirm_link_code_page`; one with a `code` field checks it (`check_link_code`), and only a
-//! right code uses the link, signs that device in (`confirm_link_session`, same transaction) and
-//! answers the 303. The codes are [`routes_with`]'s `ConfirmCodes`, built by
-//! [`confirm_link_codes`] over [`LinkCodeAddress`]; without them nothing is sent or used and the
-//! step shows `CodeSent::Failed`'s line. Link this phone (object: the blocked call's pending
-//! link, `calls.link_request`; CALL-011, CALL-012) acts once with the link's own
-//! person's business session and, as Approve, a step-up ([`link_phone_post`], SEC-038):
-//! `use_action_link` and `calls::api::link_by_action` in one transaction; the owner's link works at
-//! once, a "Confirm and billing" member's page says the owner must approve the phone first
-//! (BIZ-033), and a refusal (expired, used, another business's) rolls back, so the link stays
-//! unused, and says the phone could not be linked (409). A note the quote form returns is recorded
-//! with `quotes::api::record_note_returned` after the rollback, never its text (PICK-052).
+//! A `GET` only reads: mail scanners open links, so opening one must never use it up. A `POST` uses
+//! the link and does its action in one transaction, so a refusal leaves the link unused. Quote and
+//! Hold act by the link alone, Confirm asks for a code when its person isn't signed in, and the
+//! rest need that person's own session. An ended link, another person's link and a wrong ID all get
+//! the same 404. Not connected yet: no email carries the Hold, Away, Busy and Pause links (see
+//! `docs/status.md`).
+//! Requirements: A11Y-030, BIZ-010, BIZ-028, BIZ-032, BIZ-033, BIZ-034, BIZ-038, BIZ-049, CALL-011,
+//! CALL-012, PICK-007, PICK-039, PICK-040, PICK-043, PICK-052, PICK-057, SEC-004, SEC-014, SEC-025,
+//! SEC-026, SEC-027, SEC-034, SEC-038, SEC-042, SEC-048.
 
 use std::io;
 use std::net::IpAddr;
@@ -160,7 +96,7 @@ struct Client(IpAddr);
 enum Stop {
     /// The one not-found answer: a bare 404 (SEC-025, SEC-037).
     NotFound,
-    /// A store failed: a bare 500, logged once here (rust-production R5).
+    /// A store failed: a bare 500, logged once here.
     Failed,
 }
 
@@ -191,7 +127,7 @@ fn link_stop(error: ActionLinkError) -> Stop {
     }
 }
 
-/// BIZ-038, SEC-026, SEC-042: the action routes over `pool`, timed by the system clock.
+/// The action routes over `pool`, timed by the system clock (BIZ-038, SEC-026, SEC-042).
 pub fn routes(pool: PgPool) -> Router {
     routes_at(pool, Arc::new(SystemClock))
 }
@@ -202,8 +138,8 @@ pub fn routes_at(pool: PgPool, clock: Arc<dyn Clock>) -> Router {
     routes_with(pool, clock, None)
 }
 
-/// SEC-004, SEC-027: [`routes_at`] with the Confirm link's `codes`; `None` sends and
-/// checks no code, so a Confirm link then acts only for its own person's live session.
+/// [`routes_at`] with the Confirm link's `codes`; `None` sends and checks no code, so a Confirm
+/// link then acts only for its own person's live session (SEC-004, SEC-027).
 pub fn routes_with(pool: PgPool, clock: Arc<dyn Clock>, codes: Option<LinkCodes>) -> Router {
     let security = WebSecurity::new(pool.clone(), Arc::clone(&clock));
     Router::new()
@@ -318,10 +254,10 @@ fn away_form<'a>(hours: Option<&'a str>, refused: Option<&'a str>) -> AwayForm<'
     }
 }
 
-/// SEC-004, SEC-025: whether a business is signed in; for a session kind opened while one
-/// is, the link must be that person's own (named by `use_action_link` in the caller's
-/// transaction, which the caller rolls back), else not found. The session is read at `real`
-/// (`real_now()`), the link at `now`.
+/// Whether a business is signed in; for a session kind opened while one is, the link must be that
+/// person's own (named by `use_action_link` in the caller's transaction, which the caller rolls
+/// back), else not found. The session is read at `real` (`real_now()`), the link at `now` (SEC-004,
+/// SEC-025).
 async fn session_check(
     tx: &mut PgConnection,
     (kind, object): (ActionKind, Uuid),
@@ -357,8 +293,8 @@ struct ReadForm {
     fees: Option<JobFeeFacts>,
 }
 
-/// CARD-023, PICK-053: the form's rules, counts and pre-fill for `link`; not found when
-/// the job has no rules for the business, no sent card or no page for it.
+/// The form's rules, counts and pre-fill for `link`; not found when the job has no rules for the
+/// business, no sent card or no page for it (CARD-023, PICK-053).
 async fn read_form(
     tx: &mut PgConnection,
     link: JobLink,
@@ -406,8 +342,8 @@ async fn read_form(
     })
 }
 
-/// FEE-004, FEE-045: the job's fee facts from its latest stored codes through
-/// `payments::api::resolve_fee_facts` (none when unsettled), and its first job type.
+/// The job's fee facts from its latest stored codes through `payments::api::resolve_fee_facts`
+/// (none when unsettled), and its first job type (FEE-004, FEE-045).
 async fn fee_facts(
     tx: &mut PgConnection,
     job: Uuid,
@@ -421,9 +357,9 @@ async fn fee_facts(
     Ok((fees, row.and_then(|r| r.job_types.into_iter().next())))
 }
 
-/// PICK-039, FEE-043: the introduction fee by job size lines for a parsed `price` on a
-/// job with settled fee facts; none when the facts are unsettled or the price can't carry a fee
-/// yet. A diagnostic visit (or hourly with no hours) is priced as one; a monthly price has a period.
+/// The introduction fee by job size lines for a parsed `price` on a job with settled fee facts;
+/// none when the facts are unsettled or the price can't carry a fee yet. A diagnostic visit (or
+/// hourly with no hours) is priced as one; a monthly price has a period (PICK-039, FEE-043).
 fn fee_lines_for(fees: Option<JobFeeFacts>, price: &Price) -> Vec<String> {
     let Some(fees) = fees else {
         return Vec::new();
@@ -466,7 +402,7 @@ fn quote_form(
 
 /// The quote form's posted fields (PICK-040, PICK-052, PICK-053, BIZ-049); every field optional,
 /// so a missing one is the form's own error, never a 4xx. No `Debug`: the note is her business's
-/// own words (rust-production R6). Any name the quote and settings forms on `ACTION_ROUTE` do not
+/// own words. Any name the quote and settings forms on `ACTION_ROUTE` do not
 /// post is axum's own 4xx (SEC-010).
 #[derive(Default, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -602,13 +538,12 @@ async fn act_kind(
     }
 }
 
-/// SEC-026, SEC-025, BIZ-038: a refused press of a link already used, on a bare
-/// connection after the refused use rolled back; it stores, sends and logs nothing. Only a link
-/// `used_action_link` names (used, in its window, its member still allowed, its business not
-/// left) gets an answer: a
-/// Quote link its job's page again with the quote as stored ([`quote_again`]), a Confirm link
-/// the same 303 to its Confirm page, a session kind the "already used" page only for its own
-/// signed-in person, a Hold link that page alone; anything else is the one not-found answer.
+/// A refused press of a link already used, on a bare connection after the refused use rolled back;
+/// it stores, sends and logs nothing. Only a link `used_action_link` names (used, in its window,
+/// its member still allowed, its business not left) gets an answer: a Quote link its job's page
+/// again with the quote as stored ([`quote_again`]), a Confirm link the same 303 to its Confirm
+/// page, a session kind the "already used" page only for its own signed-in person, a Hold link that
+/// page alone; anything else is the one not-found answer (SEC-026, SEC-025, BIZ-038).
 async fn replay(
     links: &Links,
     (kind, object, token): (ActionKind, Uuid, &str),
@@ -637,10 +572,10 @@ async fn replay(
     }
 }
 
-/// PICK-040, CARD-023, SEC-026: a used Quote link's job page again, read now (the quote as
-/// stored, "Not a fit for us" as after the first press), when the job still passes the unused
-/// link's checks ([`read_form`]: open to this business, its card sent, its page there); else the
-/// "already used" page.
+/// A used Quote link's job page again, read now (the quote as stored, "Not a fit for us" as after
+/// the first press), when the job still passes the unused link's checks ([`read_form`]: open to
+/// this business, its card sent, its page there); else the "already used" page (PICK-040, CARD-023,
+/// SEC-026).
 async fn quote_again(
     db: &mut PgConnection,
     used: ActionTarget,
@@ -694,10 +629,10 @@ enum Outcome {
     Refused(&'static str, &'static str),
 }
 
-/// BIZ-028, BIZ-032, SEC-004, SEC-025, SEC-026: a session kind's `POST`. Signed out is
-/// the 401 before any token read; the link is used in the action's transaction and must be the
-/// signed-in person's own, for a kind `session_may` allows, else the one not-found answer; a
-/// refusal rolls back, so the link stays unused and nothing changes.
+/// A session kind's `POST`. Signed out is the 401 before any token read; the link is used in the
+/// action's transaction and must be the signed-in person's own, for a kind `session_may` allows,
+/// else the one not-found answer; a refusal rolls back, so the link stays unused and nothing
+/// changes (BIZ-028, BIZ-032, SEC-004, SEC-025, SEC-026).
 async fn session_post(
     links: &Links,
     (kind, object, token): (ActionKind, Uuid, &str),
@@ -739,12 +674,12 @@ async fn session_post(
     })
 }
 
-/// PICK-043, BIZ-038, SEC-025, SEC-026: the Hold link's `POST`, by the link
-/// alone. An ended or unknown link, or a pick that no longer waits, is the one not-found answer
-/// before anything is used; then `use_action_link` with the pick's facts, and `hold_pick` in the
-/// same transaction, committed only when the window moved. Every refusal rolls back (link unused)
-/// and answers [`not_held`]; one found before the link is used is told only to the link's own
-/// current person ([`hold_person`]).
+/// The Hold link's `POST`, by the link alone. An ended or unknown link, or a pick that no longer
+/// waits, is the one not-found answer before anything is used; then `use_action_link` with the
+/// pick's facts, and `hold_pick` in the same transaction, committed only when the window moved.
+/// Every refusal rolls back (link unused) and answers [`not_held`]; one found before the link is
+/// used is told only to the link's own current person ([`hold_person`]) (PICK-043, BIZ-038,
+/// SEC-025, SEC-026).
 async fn hold_post(links: &Links, (pick, token): (Uuid, &str)) -> Result<Response, Stop> {
     let now = links.clock.now();
     let kind_pick = (ActionKind::Hold, pick);
@@ -782,14 +717,13 @@ async fn hold_post(links: &Links, (pick, token): (Uuid, &str)) -> Result<Respons
     }
 }
 
-/// SEC-004, SEC-025, SEC-026, SEC-027, BIZ-038, PICK-021: the Confirm link's
-/// `POST`. The link's person is named by `use_action_link` in a transaction that is committed
-/// only when `confirm_code_needed` says no code is needed (that person's own live session, inbox
-/// not shared): then 303 to the Confirm page. Otherwise it is rolled back, so the link stays
-/// unused: with no `code` field a code is sent (`send_link_code`), with one it is checked
-/// (`check_link_code`), and only a right code
-/// goes on to [`code_passed`]; every other answer is the code step again. With no codes
-/// configured nothing is sent or checked and the step shows `CodeSent::Failed`'s line.
+/// The Confirm link's `POST`. The link's person is named by `use_action_link` in a transaction that
+/// is committed only when `confirm_code_needed` says no code is needed (that person's own live
+/// session, inbox not shared): then 303 to the Confirm page. Otherwise it is rolled back, so the
+/// link stays unused: with no `code` field a code is sent (`send_link_code`), with one it is
+/// checked (`check_link_code`), and only a right code goes on to [`code_passed`]; every other
+/// answer is the code step again. With no codes configured nothing is sent or checked and the step
+/// shows `CodeSent::Failed`'s line (SEC-004, SEC-025, SEC-026, SEC-027, BIZ-038, PICK-021).
 async fn confirm_post(
     links: &Links,
     (pick, token): (Uuid, &str),
@@ -846,9 +780,9 @@ fn confirm_path(pick: Uuid) -> String {
     format!("/b/picks/{pick}/confirm")
 }
 
-/// SEC-004, SEC-014, SEC-027: sends the link's person a code for the pick
-/// through `codes` (`send_link_code`: a text, or an email to a person with no texting phone) and
-/// gives the step's line; a shared inbox with no texting phone gets `CodeSent::NoPhone`'s.
+/// Sends the link's person a code for the pick through `codes` (`send_link_code`: a text, or an
+/// email to a person with no texting phone) and gives the step's line; a shared inbox with no
+/// texting phone gets `CodeSent::NoPhone`'s (SEC-004, SEC-014, SEC-027).
 async fn code_sent(
     links: &Links,
     codes: &LinkCodes,
@@ -863,10 +797,10 @@ async fn code_sent(
     })
 }
 
-/// SEC-004, SEC-026: after a right code, one transaction uses the link and starts its
-/// person's business session on this device, then 303 to the Confirm page; a link used or ended
-/// meanwhile is the one not-found answer and signs nobody in. The link is used at `now`, the
-/// session started at `real` (`real_now()`).
+/// After a right code, one transaction uses the link and starts its person's business session on
+/// this device, then 303 to the Confirm page; a link used or ended meanwhile is the one not-found
+/// answer and signs nobody in. The link is used at `now`, the session started at `real`
+/// (`real_now()`) (SEC-004, SEC-026).
 async fn code_passed(
     links: &Links,
     (pick, token): (Uuid, &str),
@@ -889,9 +823,9 @@ async fn code_passed(
     Ok((jar, Redirect::to(&confirm_path(pick))).into_response())
 }
 
-/// SEC-004, SEC-027: where the Confirm link's code goes: the member's own first
-/// texting line, else the member's own sign-in address, each opened from the vault under
-/// `SignInCode` and never logged or shown; no vault or a removed member: no code.
+/// Where the Confirm link's code goes: the member's own first texting line, else the member's own
+/// sign-in address, each opened from the vault under `SignInCode` and never logged or shown; no
+/// vault or a removed member: no code (SEC-004, SEC-027).
 pub struct LinkCodeAddress {
     vault: Option<Arc<Vault>>,
 }
@@ -994,7 +928,7 @@ async fn hold_person(
     grant.map(drop).map_err(link_stop)
 }
 
-/// PICK-043, PICK-045: the held window's new end, in Arizona time; the homeowner gets no text.
+/// The held window's new end, in Arizona time; the homeowner gets no text (PICK-043, PICK-045).
 fn held_page(due: Timestamp) -> Response {
     let end = arizona_time(due)
         .strftime("%-I:%M %p on %A, %B %-d")
@@ -1024,12 +958,12 @@ fn not_held(refusal: TimeRefusal) -> Response {
     done(StatusCode::CONFLICT, "Window not extended", &body)
 }
 
-/// BIZ-034, BIZ-038, SEC-004, SEC-025, SEC-026: the Away link's `POST` (object:
-/// the business). Signed out is the 401 before any token read; the link is used in the action's
-/// transaction and must be the signed-in person's own, on their own business, for a person
-/// `session_may` allows, else the one not-found answer (link unused). The hours are bounded with
-/// `picks::api::away_for` (1 to the setting's limit) and stored with `set_away`; a refusal rolls
-/// back, so the link stays unused, and shows the page again with its reason.
+/// The Away link's `POST` (object: the business). Signed out is the 401 before any token read; the
+/// link is used in the action's transaction and must be the signed-in person's own, on their own
+/// business, for a person `session_may` allows, else the one not-found answer (link unused). The
+/// hours are bounded with `picks::api::away_for` (1 to the setting's limit) and stored with
+/// `set_away`; a refusal rolls back, so the link stays unused, and shows the page again with its
+/// reason (BIZ-034, BIZ-038, SEC-004, SEC-025, SEC-026).
 async fn away_post(
     links: &Links,
     (object, token): (Uuid, &str),
@@ -1057,10 +991,10 @@ async fn away_post(
     }
 }
 
-/// SEC-004, SEC-025, SEC-026: the signed-in person acting on their own business through the
-/// session link `kind` on `object`, used in `tx`: `None` when signed out (before any token read);
-/// another person's link, one naming another business or a kind `session_may` refuses is the
-/// one not-found answer. The session is read at `real` (`real_now()`), the link at `now`.
+/// The signed-in person acting on their own business through the session link `kind` on `object`,
+/// used in `tx`: `None` when signed out (before any token read); another person's link, one naming
+/// another business or a kind `session_may` refuses is the one not-found answer. The session is
+/// read at `real` (`real_now()`), the link at `now` (SEC-004, SEC-025, SEC-026).
 async fn acting_by_link(
     tx: &mut PgConnection,
     (kind, object, token): (ActionKind, Uuid, &str),
@@ -1084,11 +1018,11 @@ async fn acting_by_link(
     }))
 }
 
-/// BIZ-028, BIZ-038, BIZ-010, SEC-004, SEC-025, SEC-026: the Busy link's
-/// `POST` (object: the business), by the link's own person's session as [`away_post`]. Days that
-/// are not 1 to 60 show the page again with `BUSY_DAYS_ERROR` (422, A11Y-030); a refused
-/// `set_busy` (the business is not active) says why (409); both roll back, so the link stays
-/// unused. Done, it answers with `busy_until_line` from today's Arizona date.
+/// The Busy link's `POST` (object: the business), by the link's own person's session as
+/// [`away_post`]. Days that are not 1 to 60 show the page again with `BUSY_DAYS_ERROR` (422,
+/// A11Y-030); a refused `set_busy` (the business is not active) says why (409); both roll back, so
+/// the link stays unused. Done, it answers with `busy_until_line` from today's Arizona date
+/// (BIZ-028, BIZ-038, BIZ-010, SEC-004, SEC-025, SEC-026).
 async fn busy_post(
     links: &Links,
     (object, token): (Uuid, &str),
@@ -1159,7 +1093,7 @@ async fn away_set(
     }
 }
 
-/// BIZ-034, BIZ-023: why a valid away time was not stored.
+/// Why a valid away time was not stored (BIZ-034, BIZ-023).
 const AWAY_REFUSED: &str = "Only the owner or a \"Confirm and billing\" member can set an away time. Nothing changed. Ask one of them to set it.";
 
 /// BIZ-034: the stored away time's answer, "Away until <time>" in Arizona time.
@@ -1193,7 +1127,7 @@ fn away_again(csrf: &str, hours: &str, refused: Option<&str>) -> Result<Response
     Ok((status, Html(html)).into_response())
 }
 
-/// BIZ-028, BIZ-010: a self pause: done, or refused because the business is not active.
+/// A self pause: done, or refused because the business is not active (BIZ-028, BIZ-010).
 fn paused(moved: Result<impl Sized, BusinessesError>) -> Result<Outcome, Stop> {
     Ok(match moved {
         Ok(_) => Outcome::Done(
@@ -1208,8 +1142,8 @@ fn paused(moved: Result<impl Sized, BusinessesError>) -> Result<Outcome, Stop> {
     })
 }
 
-/// BIZ-028, BIZ-009, BIZ-010: a resume: done, or refused because the pause is not the business's
-/// own.
+/// A resume: done, or refused because the pause is not the business's own (BIZ-028, BIZ-009,
+/// BIZ-010).
 fn resumed(moved: Result<impl Sized, BusinessesError>) -> Result<Outcome, Stop> {
     Ok(match moved {
         Ok(_) => Outcome::Done(
@@ -1224,9 +1158,9 @@ fn resumed(moved: Result<impl Sized, BusinessesError>) -> Result<Outcome, Stop> 
     })
 }
 
-/// BIZ-032, FEE-031, OPS-036: the charge of `pick` for `business` (another
-/// business's or no charge is the one not-found answer), its help request queued, and the
-/// answer: its job number, amount and tier, the "Why was I charged?" link and the 2-day line.
+/// The charge of `pick` for `business` (another business's or no charge is the one not-found
+/// answer), its help request queued, and the answer: its job number, amount and tier, the "Why was
+/// I charged?" link and the 2-day line (BIZ-032, FEE-031, OPS-036).
 async fn ask_charge(
     tx: &mut PgConnection,
     business: Uuid,
@@ -1273,12 +1207,12 @@ fn done(status: StatusCode, title: &str, body: &str) -> Response {
     (status, Html(page)).into_response()
 }
 
-/// BIZ-033, BIZ-038, SEC-004, SEC-025, SEC-038, SEC-048: the Approve link's `POST`.
-/// Signed out is the sign-in answer; a person who may not approve is the one not-found answer;
-/// without a step-up in the last 5 minutes (`require_step_up` on its own connection, so its
-/// `authz_denied` event is kept) the step-up answer; then the link is used, must be the signed-in
-/// owner's own, and [`approve`] decides in the same transaction, rolled back unless the phone
-/// was approved, so every refusal leaves the link unused.
+/// The Approve link's `POST`. Signed out is the sign-in answer; a person who may not approve is the
+/// one not-found answer; without a step-up in the last 5 minutes (`require_step_up` on its own
+/// connection, so its `authz_denied` event is kept) the step-up answer; then the link is used, must
+/// be the signed-in owner's own, and [`approve`] decides in the same transaction, rolled back
+/// unless the phone was approved, so every refusal leaves the link unused (BIZ-033, BIZ-038,
+/// SEC-004, SEC-025, SEC-038, SEC-048).
 async fn approve_post(
     links: &Links,
     (line, token): (Uuid, &str),
@@ -1355,12 +1289,12 @@ const COULD_NOT: &str = "We could not approve this phone. Nothing changed.";
 const NEWER_EMAIL: &str = "This phone's number changed after this email was sent, so nothing \
 was approved. A newer email about the new number is on its way.";
 
-/// CALL-011, CALL-012, BIZ-033, BIZ-038, SEC-004, SEC-025, SEC-026, SEC-038: the Link
-/// this phone link's `POST` (object: the blocked call's pending link). [`fresh_person`] answers
-/// first, before any token read; the link is used in the action's transaction and must be the
-/// signed-in person's own, else the one not-found answer; then
-/// `calls::api::link_by_action` links the pending phone as that person. A refusal rolls back,
-/// so the link stays unused and nothing changes; no number is read or shown.
+/// The Link this phone link's `POST` (object: the blocked call's pending link). [`fresh_person`]
+/// answers first, before any token read; the link is used in the action's transaction and must be
+/// the signed-in person's own, else the one not-found answer; then `calls::api::link_by_action`
+/// links the pending phone as that person. A refusal rolls back, so the link stays unused and
+/// nothing changes; no number is read or shown (CALL-011, CALL-012, BIZ-033, BIZ-038, SEC-004,
+/// SEC-025, SEC-026, SEC-038).
 async fn link_phone_post(
     links: &Links,
     (object, token): (Uuid, &str),
@@ -1397,7 +1331,7 @@ async fn link_phone_post(
 
 /// CALL-011: the owner linked the blocked phone.
 const LINKED: &str = "This phone is now linked to your business account.";
-/// CALL-012, BIZ-033: a member linked the blocked phone; it waits for the owner.
+/// A member linked the blocked phone; it waits for the owner (CALL-012, BIZ-033).
 const LINKED_WAITING: &str = "The owner must approve this phone before it works.";
 /// The Link this phone link's refusal: nothing changed and the link is unused.
 const NOT_LINKED: &str = "We could not link this phone. Nothing changed.";
@@ -1428,7 +1362,7 @@ enum Sent {
 
 /// Whether `admitted` let the quote through. A limit that could not be checked refuses it like a full
 /// one and is logged here, so an outage does
-/// not look like too many quotes (SEC-014, R5).
+/// not look like too many quotes (SEC-014).
 fn quote_admitted(admitted: &Result<Admission, LimitError>) -> bool {
     if let Err(error) = admitted {
         tracing::error!(%error, "quote limit not checked");
@@ -1436,8 +1370,8 @@ fn quote_admitted(admitted: &Result<Admission, LimitError>) -> bool {
     matches!(admitted, Ok(Admission::Admitted))
 }
 
-/// SEC-026, PICK-040, BIZ-049: uses the Quote link and sends the quote in one
-/// transaction, committed only when the quote was stored.
+/// Uses the Quote link and sends the quote in one transaction, committed only when the quote was
+/// stored (SEC-026, PICK-040, BIZ-049).
 async fn send_quote(
     links: &Links,
     (job, token): (Uuid, &str),
@@ -1497,10 +1431,10 @@ async fn send_quote(
     }
 }
 
-/// PICK-052, OPS-039, PRIV-028: when the form goes back with a note problem
-/// (`check_note`'s refusal or `parse_quote`'s note bounce), records it with
-/// `record_note_returned` on its own connection, after the quote's transaction rolled back, so
-/// the row is kept; the note's text is never stored. A price-only bounce writes nothing.
+/// When the form goes back with a note problem (`check_note`'s refusal or `parse_quote`'s note
+/// bounce), records it with `record_note_returned` on its own connection, after the quote's
+/// transaction rolled back, so the row is kept; the note's text is never stored. A price-only
+/// bounce writes nothing (PICK-052, OPS-039, PRIV-028).
 async fn note_returned(links: &Links, link: JobLink, problems: &Problems) -> Result<(), Stop> {
     let Some(problem) = problems.note else {
         return Ok(());
@@ -1525,8 +1459,8 @@ enum Checked {
     Again(Problems),
 }
 
-/// PICK-040, PICK-052, PICK-053, PICK-007, BIZ-049: the posted price, facts and note
-/// checked, then the largest-job warning, then `parse_quote`.
+/// The posted price, facts and note checked, then the largest-job warning, then `parse_quote`
+/// (PICK-040, PICK-052, PICK-053, PICK-007, BIZ-049).
 async fn checked(
     tx: &mut PgConnection,
     link: JobLink,
@@ -1579,7 +1513,7 @@ async fn largest_warning(
         .and_then(|c| largest_job_warning(price, c.largest, confirmed)))
 }
 
-/// PICK-007, CARD-010, PICK-053: a bounce shown by the notes box or the price field.
+/// A bounce shown by the notes box or the price field (PICK-007, CARD-010, PICK-053).
 fn bounced(bounce: Bounce) -> Problems {
     let (price, note) = match bounce {
         Bounce::Contact => (None, Some(NoteProblem::Contact)),
@@ -1620,8 +1554,8 @@ fn again(form: &ReadForm, csrf: &str, posted: &Posted, problems: &Problems) -> O
     price.ok()
 }
 
-/// CARD-023, PICK-057: after a stored quote, the job page with the counts read now, the new quote
-/// counted, and the "Not a fit for us" `choice` (served by `business_portal`).
+/// After a stored quote, the job page with the counts read now, the new quote counted, and the "Not
+/// a fit for us" `choice` (served by `business_portal`) (CARD-023, PICK-057).
 async fn done_page(
     tx: &mut PgConnection,
     link: JobLink,
@@ -1702,8 +1636,8 @@ pub(crate) mod real_time_tests {
         jar
     }
 
-    /// SEC-004, SEC-025: a session started at real time is still read on a clock whose `now()`
-    /// is past its end, so an unknown session link is the not-found answer, never signed out.
+    /// A session started at real time is still read on a clock whose `now()` is past its end, so an
+    /// unknown session link is the not-found answer, never signed out (SEC-004, SEC-025).
     #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn a_session_issued_at_real_time_is_still_accepted(pool: PgPool) {
         let jar = signed_in(&pool, Timestamp::now()).await;

@@ -1,24 +1,11 @@
-//! The keyword second opinion, the numbered trade question and its word answers (AI-011, INT-012,
-//! INT-013, INT-015, CARD-001, INT-032).
+//! Reads the trade and job type from keywords, and asks when they are unclear.
 //!
-//! Each request is read twice by the AI; [`keyword_reading`] is the independent second opinion on
-//! trade and job type (AI-011). [`second_opinion`] settles the trade or builds a [`TradeQuestion`]
-//! offering every distinct trade of the two readings and the keywords, up to three. Its
-//! answers match numbers and whole words only ("repair" never matches heating/AC, and generic
-//! label words such as "repair" name no option; `trade_reply` reads them); a second unusable answer applies the
-//! fallback (INT-015). The longest phrase wins, so "water heater" is plumbing (R-37) and "spa
-//! heater" pool repair, never the furnace rule's "heater". After a trade is chosen, [`candidates`] keeps
-//! that trade's keyword job types and every license-boundary keyword job type, so
-//! CARD-001's license check sees the job in the homeowner's own words; a licensed trade-only
-//! phrase keeps the catalog's licensed-only job type it names ("water heater" is plumbing's "water
-//! heater replacement"). Candidates spanning trades fall under
-//! different licenses, so "Which fits best?" is asked and [`Candidates::fit_step`] reads its reply
-//! (INT-014). [`two_trades`] and [`starts_second`] are INT-032's two-job detection and its
-//! ALSO / TAMBIÉN reply.
-//!
-//! The rules are this file's, then `trade_rules`' and `trade_rules_garage`'s. A near rule's word
-//! counts only where one of its near words stands within [`NEAR_WORDS`] words of it, and where it
-//! counts it is taken before a plain rule's same word.
+//! This is the check on the AI's reading that uses no AI. The longest phrase wins, so "water
+//! heater" is plumbing and "spa heater" is pool repair. A job type that needs a license always
+//! stays a candidate, whatever trade is chosen, so the license check sees the job as the homeowner
+//! described it.
+//! `trade_rules` and `trade_rules_garage` hold more rules.
+//! Requirements: AI-011, CARD-001, INT-012, INT-013, INT-014, INT-015, INT-032.
 
 use crate::reply_words;
 use crate::rules::fold;
@@ -26,13 +13,16 @@ use crate::trade_reply;
 use crate::trade_rules::TRADE_RULES;
 use crate::trade_rules_garage::GARAGE_RULES;
 
-/// How many words away a near rule's near word may stand.
+/// How many words away a near rule's near word may stand. A shared word such as "clog" or "heater"
+/// counts for a near rule only that close to one of its near words, and then it is taken before
+/// a plain rule's same word.
 const NEAR_WORDS: usize = 4;
 
 /// One keyword rule: a catalog category ID, the catalog job type it names (`None` for a word that
 /// names only the trade), its whole-word phrases (folded), and whether the job type sits behind a
-/// license (D-105: such job types stay candidates whatever trade is read or answered). A near
-/// rule also lists the words one of which must stand near its phrase.
+/// license. Such a job type stays a candidate whatever trade is read or answered, so the license
+/// check sees the job in the homeowner's own words. A near rule also lists the words one of which
+/// must stand near its phrase (AI-011, CARD-001).
 pub(crate) struct Rule {
     pub(crate) trade: &'static str,
     pub(crate) job_type: Option<&'static str>,
@@ -82,6 +72,16 @@ fn rules() -> impl Iterator<Item = &'static Rule> {
 }
 
 /// The first keyword rules; job type names are the catalog's (`docs/catalog/categories.yaml`).
+///
+/// The longest phrase wins, so "water heater" is plumbing and "spa heater" is pool repair, never
+/// heating's "heater". A phrase may name only the trade (`None`), or also the job type behind a
+/// license: "water heater" keeps plumbing's "water heater replacement" as a candidate.
+/// When the candidates fall under different licenses the homeowner is asked "Which fits best?",
+/// since a business licensed for only part of the job must not get it (INT-014).
+/// The rules on wording in `trade_rules.rs` hold here too.
+///
+/// These words are the check on the AI's reading, so keep them independent of it: a phrase goes in
+/// because homeowners write it, not because the AI answered it (AI-011).
 const RULES: &[Rule] = &[
     rule(PLUMBING, None, &["plumber", "plumbing"], false),
     rule(
@@ -872,6 +872,7 @@ fn add_once(jobs: &mut Vec<(String, String)>, trade: &str, job: &str) {
     }
 }
 
+/// Only tests call this: `order_dispatch` reads the two trades with [`keyword_reading`] itself.
 /// The first two trades a first message names, first-named first (INT-032): the job starts for
 /// the first, and the "That's 2 jobs" reply offers ALSO for the second.
 #[must_use]

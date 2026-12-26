@@ -1,13 +1,13 @@
-//! Text retries and what happens when they run out (TXT-014, TXT-015, INT-023).
+//! Retries a failed text three times, then finds another way to tell the person.
 //!
-//! Every failed text is retried 3 times, 10, 20 and 30 minutes after its first failure
-//! ([`next_step`]); the caller sends each retry through `optout::send_checked`, under quiet hours
-//! (QH-008). [`record_failure`] counts a refused send once per claim (a rate-limited or held claim
-//! never counts, nor a repeat call: D-7417) and answers the next step. When the third retry fails, [`give_up`] marks
-//! the text `failed` in one transaction: an important text (quote link, who's calling, missed
-//! call, a business's confirm request) is listed for the portal and, with an email on file, goes
-//! by email through `messaging.email_outbox`; a homeowner with no email on file becomes a call-back
-//! alert for the owner, due in 24 hours for an urgent job and in 4 days (a setting) otherwise.
+//! Tries come 10, 20 and 30 minutes after the first failure
+//! ([`next_step`]). [`record_failure`] counts one refusal per claim; a
+//! claim that was held or rate-limited doesn't count. After the last,
+//! [`give_up`] ends the text: an important one goes to the portal and by
+//! email, and a homeowner with no email on file becomes a call-back alert
+//! for the owner.
+//!
+//! Requirements: INT-023, QH-008, TXT-014, TXT-015.
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_ops::api::{NewAlert, Severity, raise_alert};

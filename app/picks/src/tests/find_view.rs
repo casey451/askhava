@@ -1,9 +1,9 @@
-//! TD-PICK-53 (T318, D-2206, fourth audit F23): `service::find` gives the view of the job asked
-//! for or none, never another job's view (another job's request number), and an empty list gives
-//! none without a panic. Also TD-TXT-29's release wiring (TXT-027, D-3508): `release`'s
-//! `follow_up` queues one `calls.whos_calling` task for a claimed pick, shown or failed after the
-//! claim, none for a repeat, an unclaimed pick or a quiet outcome. The pick and release rows are
-//! seeded in this crate's own schema (no test may mint a proof, D-1563). Fake IDs and numbers.
+//! Checks that a text pick never reads another job's view, and that a release queues one call text.
+//!
+//! `service::find` answers the job asked for or none. `release`'s `follow_up` queues one task for a
+//! claimed pick, and none for a repeat or an unclaimed one. No test may make a proof, so the rows
+//! are written directly. Fake IDs and numbers only.
+//! Requirements: TXT-027, TD-PICK-53, TD-TXT-29.
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{MaskedPool, TwilioConfig};

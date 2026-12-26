@@ -1,17 +1,12 @@
-//! Business members' sign-in addresses and texting phones, sealed apart from the homeowner vault (SEC-004, BIZ-037, BIZ-040, PRIV-002, PRIV-003, PRIV-004, PRIV-016, PRIV-024, PRIV-026, SEC-047).
+//! Keeps business members' sign-in addresses and texting phones, sealed apart from homeowners'.
 //!
-//! A business member's contacts are not homeowner contact fields (PRIV-001), so they stay out of
-//! the homeowner record, `Field`, `Reader` and `GRANTS`: `privacy.business_mailbox` seals one
-//! sign-in address per mailbox ID (the opaque ID every `businesses` table stores) and finds it only
-//! by the business email blind index [`email_index`] derives, so `read_inbound_email` matches the
-//! same mailbox (PRIV-026); `privacy.staff_phone` seals the texting number of one
-//! `businesses.staff_phone` line. Values are sealed only through the vault's closed
-//! `BusinessTable` wrappers (PRIV-002). Plaintext leaves only through [`read_business_mailbox`] and
-//! [`read_staff_phone`], read by the `server` composition alone on a bare connection, each read
-//! audited and counted under `vault_read.server.<purpose>` for the SEC-047 rate check (PRIV-003).
-//! No value is logged, put in an error or shown by `Debug` (PRIV-016). [`forget_unused`]
-//! is the sweep's step and [`rotate_business_batch`] runs in the rotation drill beside
-//! `rotate_batch` (PRIV-024).
+//! An address is found by a keyed digest, never by its text, and other tables hold only its ID.
+//! Plaintext leaves through [`read_business_mailbox`] and [`read_staff_phone`] alone. Only `server`
+//! calls them, outside a transaction, and each read is audited and counted. No value is ever
+//! logged, put in an error or shown by `Debug`.
+//!
+//! Requirements: BIZ-037, BIZ-040, PRIV-001, PRIV-002, PRIV-003, PRIV-004, PRIV-016, PRIV-024,
+//! PRIV-026, SEC-004, SEC-047.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -82,8 +77,13 @@ fn db_fail(error: sqlx::Error) -> BusinessContactError {
     db_err(error).into()
 }
 
-/// Why the composition opens a business member's contact (SEC-004, BIZ-037, SEC-047). A later
-/// task that sends business notices adds its own purpose here.
+/// Why `server` opens a business member's address or phone (SEC-004, BIZ-037, SEC-047).
+///
+/// Every new reason needs a variant here, so nobody can read a contact without naming why. The
+/// variant's name goes into the audit row and into the hourly count that warns the owner when too
+/// much is read.
+///
+/// A phone opens for a few of them only; any other try is refused and raises a High alert.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BusinessPurpose {
     /// The sign-in link email: the address.

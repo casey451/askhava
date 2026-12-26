@@ -1,22 +1,13 @@
-//! The license facts one quote card shows for one business and one job category (IC-71;
-//! PICK-041, LIC-024, LIC-026, LIC-034, LIC-037, LIC-038, LIC-047).
+//! Reads the license facts that one quote card shows for a business.
 //!
-//! [`card_facts`] reads the category's license rule from the stored catalog and, from the rows
-//! `holder_for` reads, the license that makes the business eligible: for an ROC category its
-//! latest daily check, the one `holder_for` reads, only when it showed Active (the number as
-//! checked, the Arizona day of that check and the original-issue year the ROC list gives), for an
-//! agency category its `business_license` row unless a homeowner's report paused it, as
-//! `holder_for` reads a paused row as reported wrong, or it is a `typed_unchecked` BTR number nobody
-//! checked (the day it was recorded as the check day; a pest row is self-attested, so `licensed_lines` gives it no check line, LIC-047). With
-//! none of these the card is a no-license card: whether the latest city list matches the business
-//! and the year of the matching entry, when it has one (LIC-038). On an ROC category whose
-//! latest check exists and did not show Active (a lapse) the card makes no city-license claim
-//! (`city_listed` false, no year), since LIC-038's lines are for work that needs no license; a
-//! handyman still gets LIC-024's line from `portals`. A business with no ROC check row keeps the
-//! city lookup, as handyman and city-listed businesses quote ROC kinds that allow handymen; no
-//! false claim either way, PICK-041 shows only checked facts. Read only: no table,
-//! column or writer. Licensing never calls `businesses`, so the handyman tick and the insurance
-//! answer of [`NoLicenseFacts`] are left `false` and `None` for `portals::quote_cards` to fill.
+//! For state-licensed work it uses the latest daily check, and only when that showed Active. For
+//! other agencies it uses the stored license, unless it is paused or nobody checked it. Otherwise
+//! the card is a no-license card and may name the city list. After a lapsed license the card claims
+//! no city license either, because that line is for work that needs none. The handyman tick and
+//! insurance are left empty for `portals` to fill in: this crate may not ask `businesses`. A card
+//! shows only checked facts.
+//!
+//! Requirements: LIC-024, LIC-026, LIC-034, LIC-037, LIC-038, LIC-047, PICK-041.
 
 use std::collections::HashMap;
 
@@ -40,6 +31,15 @@ pub enum CardFactsError {
 }
 
 /// What one card says about a business's license (PICK-041).
+///
+/// - State-licensed work shows the number as it was checked, the Arizona day of that check, and the
+///   year the state list gives as the first year.
+/// - Other agencies' work shows the stored license with the day it was recorded. A pest license is
+///   the business's own word, so its card gets no check line (LIC-047).
+/// - Everything else is a no-license card, with the year of the matching entry on the city list
+///   when it has one (LIC-038). A business with no state check at all keeps the city lookup,
+///   because handymen and businesses on the city list may quote some state-licensed work too.
+///   A lapsed license never falls back to it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CardFacts {
     /// The licenses that make it eligible, ROC first (LIC-026, LIC-034, LIC-047).

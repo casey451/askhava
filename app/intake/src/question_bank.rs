@@ -1,19 +1,10 @@
-//! The request's question set, one question
-//! at a time (INT-039, CARD-007, AI-019).
+//! Asks a trade's questions one at a time, from the question bank.
 //!
-//! [`BankRun`] walks one `docs/catalog/question_bank.yaml` set in its order (step 8 of the INT-043
-//! table): it applies each `ask_if` on an earlier answer, never asks more than [`MAX_ASKED`] (the
-//! smell question aside), adds "Not sure" ("No sé") to every numbered list and stores each
-//! answer for the card ([`BankRun::card_answers`]). With AI off it asks the fixed template and
-//! skips a question only when exactly one option's words (two or more) appear in her request
-//! ([`keyword_answer`]). With AI on (AI-008) the reworded text passes `ai::api::accept_question`
-//! or the template is asked, the options stay the bank's, one follow-up is allowed only from the
-//! set's `kb_trade`, and a question is skipped only when the reading's confidence reaches
-//! [`BankSettings::skip_threshold`], which is unset until a recorded real-model run (AI-027) sets
-//! it, so nothing is skipped. A numbered answer naming a smell of no stated kind is followed at
-//! once by the set's own smell list where it applies, else by [`SMELL_EN`]; its answers 1 and 2
-//! give [`Heard::Safety911`], the caller's INT-004 text and hold; a smell answer and the smell
-//! list are never skipped, so that check always runs. Nothing here sends or stores.
+//! `docs/catalog/question_bank.yaml` holds the sets. A question is skipped only when the
+//! homeowner's own words name exactly one of its options.
+//! The smell question is never skipped: gas or burning is an emergency. AI wording is built but not
+//! switched on (see `docs/status.md`). Nothing here sends or stores.
+//! Requirements: AI-008, AI-019, AI-027, CARD-007, INT-004, INT-039, INT-043.
 
 use laftly_ai::api::{WriteSources, accept_question};
 use laftly_catalog::api::{Question, QuestionSet};
@@ -445,6 +436,8 @@ impl<'a> BankRun<'a> {
         Heard::Stored(given)
     }
 
+    /// Not connected yet: only tests call this, and the live card is built with no answers on it
+    /// (`order_dispatch`'s `card_in`).
     /// CARD-007: the card-field answers as (question template, chosen option) in the
     /// conversation's language, skipped ones included; free text never.
     #[must_use]

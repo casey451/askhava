@@ -1,33 +1,11 @@
-//! The quote page's update choice (TXT-018, CON-035, PICK-029, PRIV-001, A11Y-030, SEC-026,
-//! SEC-042).
+//! The homeowner's choice of updates by text, by email or by both, on the quote page.
 //!
-//! Updates go by text unless she chooses otherwise; she is never asked by text. While her
-//! job is live the quote page shows "Get updates by email instead" and "Get updates by text and
-//! email", each a `POST` to [`UPDATES_ROUTE`] that answers with the page asking "What email
-//! should we use? We never share it with businesses.". A malformed address is asked once more
-//! with the A11Y-030 error (an "Error: " title, a focused summary linking the field,
-//! `aria-invalid`, her value kept); a second malformed one keeps text and says so. A well-formed
-//! one is sealed as her update address (`privacy::api::store_update_address`, never her
-//! contact's conversation email, so no pick code can reach it, PICK-029) and
-//! `messaging::api::set_update_channel` records `Email` or `Both` in the same transaction.
-//!
-//! Her links go to that address before it is confirmed, so a mistyped one may hand them to a
-//! stranger. Replacing it with a different one therefore replaces the live link of all her jobs in
-//! the same transaction (SEC-037); the token in the URL is then dead, the answer is a 404,
-//! and `moved_link::follow_moved` turns it into a redirect to the new link for her browser only.
-//! A first entry and the same address again keep the link. "Text only" over an address nobody
-//! confirmed replaces it the same way, since she may be leaving a mistyped one; over a
-//! confirmed one, or none, it keeps the link.
-//!
-//! Until it is confirmed the page says "We sent a confirm link to that email." and shows no
-//! button. Only when the page is opened with `?confirm=<token>`, the first update email's link,
-//! and that token is `core::api::link_token` (`LinkKind::Action`) over her current,
-//! unconfirmed address row and its salt, does it show "Confirm this email", whose `POST` to
-//! [`UPDATES_CONFIRM_ROUTE`] sets `confirmed_at` once; opening the link changes nothing
-//! (SEC-026), and a `POST` without a matching token sets nothing. "Get updates by text
-//! only" sets `Text` back; with a bounced address and `Text` the page says so. Without
-//! keys (`quote_page_routes`) both `POST`s pass the token rules and CSRF, still ask and check the
-//! address, and store nothing.
+//! Texts are the default. Links go to a new address before it is confirmed, so a mistyped one may
+//! hand them to a stranger.
+//! Never break: replacing the address therefore replaces every link of theirs in the same
+//! transaction, and `moved_link` takes their own browser to the new one. The update address is
+//! never the one that pick codes go to.
+//! Requirements: TXT-018, CON-035, PICK-029, PRIV-001, A11Y-030, SEC-026, SEC-037, SEC-042.
 
 use std::sync::Arc;
 
@@ -68,8 +46,8 @@ pub(crate) struct UpdateKeys {
     pub(crate) secret: Arc<IdSecret>,
 }
 
-/// The confirm token of update address `status`: what T730 puts in the first email's
-/// link, `/q/{token}?confirm=<this>`.
+/// The confirm token of update address `status`: what the first email's link
+/// carries, `/q/{token}?confirm=<this>`.
 fn confirm_token(secret: &IdSecret, status: &UpdateStatus) -> LinkToken {
     link_token(secret, LinkKind::Action, status.row, &status.salt)
 }

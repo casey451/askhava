@@ -1,19 +1,13 @@
-//! The quote card a homeowner reads, and the business sees exactly as she does (PICK-003, PICK-004,
-//! PICK-005, PICK-040, PICK-041, PICK-044).
+//! Builds the quote card: the same lines for the homeowner and for the business that wrote it.
 //!
-//! [`QuoteCard::lines`] is pure and takes no viewer, so the business preview and the homeowner's
-//! card can't differ (PICK-005). Line order: the business's public name, its license record lines
-//! (LIC-026, LIC-034, LIC-047, built by `licensing`), the Google and Yelp links the business saved
-//! at sign-up ([`review_lines`], appended to the license lines when a stored card is read;
-//! BIZ-052), the "check it yourself" line, WORD-014's "Independent business" line, "Gets emergency requests
-//! at night" for a business that ticked after-hours emergencies (BIZ-007), the six quote facts in
-//! their fixed order, the format's plain definition (and "Free estimate" for no trip fee, never on
-//! a visit-fee quote), then the business's own words and, only when the "AI quote summaries"
-//! setting is on and the summary passed [`check_summary`], the summary with its label. Nothing
-//! here holds a phone, an address or the "minutes this quote took" field.
+//! [`QuoteCard::lines`] never asks who is looking, so the two can't differ. The order is fixed:
+//! name, license lines, review links, "check it yourself", the facts of the quote, what the price
+//! form means, and the business's own words. An AI summary shows only when its setting is on and it
+//! passed [`check_summary`]. [`ShownCard`] adds "Updated" with the time after an edit. No line
+//! holds a phone, an address or the minutes the quote took.
 //!
-//! PICK-051: [`ShownCard`] (read by [`shown_card`]) adds "Updated <time>" in Arizona time
-//! after the business's own words for an edited quote, on the homeowner's card and the preview.
+//! Requirements: BIZ-007, BIZ-052, LIC-026, LIC-034, LIC-047, PICK-003, PICK-004, PICK-005,
+//! PICK-040, PICK-041, PICK-044, PICK-051, WORD-014.
 
 use jiff::Timestamp;
 use jiff::civil::Date;

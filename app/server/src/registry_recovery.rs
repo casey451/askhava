@@ -91,7 +91,7 @@ pub async fn replay_drill(
     let out = format!(
         "Drill recorded after {} replay round(s): {} texts marked sent, {} left to send, \
          {} charges booked, {} already booked (any an earlier round booked are counted here), \
-         {} listed for Casey\n",
+         {} listed for the owner\n",
         done.rounds,
         replay.texts_marked,
         replay.texts_unsent,

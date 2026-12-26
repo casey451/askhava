@@ -1,6 +1,6 @@
 //! The own-age check's word lists: hedges, leads, units, number words and the exclusions' words.
 //!
-//! Data only, every word folded (lower case, no accents) as the lexer folds her text.
+//! Data only, every word folded (lower case, no accents) as the lexer folds the message.
 //! Requirements: INT-038.
 
 use super::AgeUnit;

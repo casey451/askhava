@@ -1,19 +1,15 @@
-//! The identity chain and automatic activation
-//! (BIZ-002, BIZ-003, BIZ-016, BIZ-020).
+//! Proves that whoever signs up controls the business, then activates it.
 //!
-//! Every code goes to a contact from a public record (the state record, or the city license list
-//! for a no-license business), never one the business typed: [`RecordContacts`] holds only what
-//! the caller read from `licensing`. The chain is a Twilio Verify text to the record phone when it
-//! gets texts, then a Verify email to the record email, then a mailed letter, and never a voice
-//! call; with no usable record contact the sign-up waits in needs review. [`settle`] activates
-//! only when the code and the license or city-list match pass with no flag; the letter path is
-//! not a flag by itself. Activation also waits while the sign-up email has an
-//! unverified [`crate::email_verification`] check (BIZ-040).
+//! A code goes only to a contact on a public record, never to one the business typed
+//! ([`RecordContacts`]): first a text, then an email, then a mailed letter. No voice call is ever
+//! made. With no usable contact the sign-up waits for the owner's review.
 //!
-//! The identity episode: each step stores a keyed digest of the destination it
-//! last went to; a send to a changed destination raises `identity_attempt`, which joins the
-//! Verify idempotency key and the letter code and resets the wrong-code count, so an identical
-//! retry keeps its key and a new record phone, email or address gets a new one.
+//! [`settle`] activates only when the code, the license or city-list match and the sign-up email
+//! are all in and nothing is flagged.
+//!
+//! If the record's contact changes, a new code goes out and the wrong-code count starts again; an
+//! identical retry keeps its key, so it sends nothing twice.
+//! Requirements: BIZ-002, BIZ-003, BIZ-016, BIZ-020, BIZ-040.
 
 use jiff::Timestamp;
 use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
@@ -38,6 +34,10 @@ const LETTER_ACTION: &str = "businesses.identity_letter";
 /// The keyed action of a step's destination digest.
 const DEST_ACTION: &str = "businesses.identity_dest";
 /// Wrong identity codes allowed per episode before every check fails.
+///
+/// Each send goes to the record's contact as it stands then. Only
+/// a keyed digest of it is stored, to notice when the record
+/// changed.
 pub const IDENTITY_CODE_TRIES: i32 = 5;
 
 /// The record contacts read from the public record (BIZ-002); never typed by the business.
@@ -121,8 +121,8 @@ pub fn next_step(record: &RecordContacts, after: Option<Step>) -> Option<Step> {
         .map(|(s, _)| s)
 }
 
-/// The six-digit code printed on the first episode's identity letter, derived from the business ID
-/// under the ID secret, so no code is stored (BIZ-002).
+/// Used only by tests. The six-digit code on the first identity letter, derived from the business
+/// ID under the ID secret, so no code is stored (BIZ-002).
 #[must_use]
 pub fn letter_code(secret: &SecretString, business: Uuid) -> String {
     episode_letter_code(secret, business, 0)

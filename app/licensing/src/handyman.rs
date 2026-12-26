@@ -1,11 +1,11 @@
-//! The handyman limits: the $1,000 construction limit judged on the top of any range, the
-//! certification box, the gas, smoke-alarm, sprinkler, permit-type and garage door block that
-//! overrides the AI, and the handyman card line (AI-012, LIC-005, LIC-019 to LIC-025, LIC-036).
-//! There is no split-job check: each handyman job is judged only by its own price (LIC-023).
+//! The limits on what a handyman may quote or be sent.
 //!
-//! Pure functions, no database. `quotes` calls [`check_quote`] when a quote is submitted and [`never_handyman`] (through `rules::eligibility_for_request`) when it chooses
-//! recipients. Every refusal is a [`QuoteRefusal`] variant; the words a business reads are the
-//! portal's. Amounts are whole cents; nothing here holds a homeowner's detail.
+//! No construction work of $1,000 or more, judged on the top of a price range, and never gas, smoke
+//! alarms, sprinklers, work that needs a permit, or garage doors, whatever the AI read. Each job is
+//! judged by its own price only: nothing here checks for one job split into two. A refusal is a
+//! [`QuoteRefusal`]; the words a business reads are the portal's.
+//! Requirements: AI-012, LIC-005, LIC-019, LIC-020, LIC-021, LIC-022, LIC-023, LIC-024, LIC-025,
+//! LIC-036.
 
 use std::sync::LazyLock;
 

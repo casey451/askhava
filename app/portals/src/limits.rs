@@ -1,20 +1,12 @@
-//! The portals' rate limits: sign-in links, code sends and code tries, owner password tries,
-//! business sign-ups and quote submissions, per client IP, per business and for everyone
-//! (SEC-014, SEC-015, SEC-020, SEC-040, PICK-055).
+//! Every rate limit of the portals: links, codes, owner sign-in, sign-ups and quotes.
 //!
-//! Every limit runs through `intake::api::admit` (one atomic counter per bucket, narrowest
-//! first, except that a sign-in link request counts its IP first (SEC-004); one High alert per
-//! scope and window on the first refusal). The client IP is the one
-//! `core::api::ClientIpPolicy::client_ip` reads: the edge header `LAFTLY_CLIENT_IP_HEADER` names,
-//! `CF-Connecting-IP` only on a proxied hostname from Cloudflare's ranges, never
-//! `X-Forwarded-For` (SEC-040). These limits sit in front of the per-member link cap and
-//! per-link code-try cap in `business_auth.rs` and count requests, never links or tries.
-//! Owner sign-in: every `POST` admits [`admit_owner_ip`] first; a passkey answer is
-//! checked before the password and only an unverified one is counted in [`OWNER_TRIES_ALL`]
-//! ([`admit_owner_account`]), so junk passwords never lock the passkey path (SEC-040);
-//! every other `POST` admits [`admit_owner_account`] before any argon2. Every per-address
-//! owner limit (sign-in included) keys an IPv6 client by its /64 (`ip_prefix`).
-//! Each portal route calls its `admit_*` first and, on a refusal, answers as for any failure.
+//! They run through `intake::api::admit`, which keeps one counter per limit and raises one High
+//! alert when a limit is first reached. A route asks its limit first and answers a refusal as any
+//! other failure.
+//! Never break: the client's address comes only from the server's address policy, never from
+//! `X-Forwarded-For`, which a caller can write. A limit counts requests; the caps on links and code
+//! tries are counted elsewhere (`business_auth`).
+//! Requirements: SEC-004, SEC-014, SEC-015, SEC-020, SEC-040, PICK-055.
 
 use std::net::{IpAddr, Ipv6Addr};
 
@@ -89,6 +81,14 @@ pub const fn verify_all(threshold: i32) -> Limit {
     Limit::daily("portals.verify_daily_cap", at_least_one(threshold))
 }
 
+// --- Two rules about order ----------------------------------------------------------------------
+// A sign-in link request counts its address first, so what is left of a limit never tells
+// whether an email is on file. An owner's passkey is checked before the password and only a
+// wrong one is counted, so junk passwords can't lock the passkey out. Limits are checked
+// narrowest first otherwise, so one busy address is stopped before it uses up what everyone
+// shares. An IPv6 client counts as its whole /64 network, since one person can hold all of
+// it.
+
 fn with_business(
     ip: IpAddr,
     ip_limit: Limit,
@@ -115,8 +115,8 @@ fn link_checks(ip: IpAddr, businesses: &[Uuid]) -> Vec<(Limit, Key)> {
         .collect()
 }
 
-/// SEC-014, SEC-020: a business sign-in link request from `ip` for `business` (when the email
-/// is on file); the per-member link cap still applies after it.
+/// Admits one sign-in link request for one `business`. Only tests call this; the route asks for
+/// every business the email is on file with at once (SEC-014, SEC-020).
 ///
 /// # Errors
 ///
@@ -282,8 +282,8 @@ pub async fn admit_signin_code_send(
     admit(pool, &checks, now).await
 }
 
-/// SEC-020, SEC-040: one owner password try from `ip`, by IP then for the account: the same
-/// two counts as [`admit_owner_ip`] and then [`admit_owner_account`].
+/// Counts one owner password try by address and for the account in one call. Only tests call this;
+/// the routes call [`admit_owner_ip`] and [`admit_owner_account`] apart (SEC-020, SEC-040).
 ///
 /// # Errors
 ///

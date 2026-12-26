@@ -1,8 +1,9 @@
-//! Photo checks, decode limits, metadata stripping and the photo seal (TD-PRIV-04, TD-PRIV-08,
-//! TD-PRIV-10 unit cases; PRIV-013, PRIV-014, PRIV-023, PRIV-025).
+//! Tests the checks on a photo, the size limits, the removal of hidden data and the seal.
 //!
-//! Every fixture is made here from flat colours, with fake metadata sentinels; no real photo is
-//! used. The storage, route and link cases are `tests/integration/tests/photo_links.rs`.
+//! Every picture is made here from flat colors with fake hidden data. The storage and link cases
+//! are in `tests/integration/tests/photo_links.rs`.
+//! Test design: TD-PRIV-04, TD-PRIV-08, TD-PRIV-10.
+//! Requirements: PRIV-013, PRIV-014, PRIV-023, PRIV-025.
 
 use std::io::Cursor;
 

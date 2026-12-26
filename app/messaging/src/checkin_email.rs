@@ -1,15 +1,15 @@
-//! The day-3 and day-14 check-ins by email in web-and-email mode (TXT-034's emailed-buttons
-//! clause, SEC-026, JOB-015).
+//! Not connected yet: writes the day-3 and day-14 check-ins as an email with answer buttons.
 //!
-//! The email asks whether the work on the request is done and carries one button per answer, each
-//! a plain link to the portals answer page `/c/<token>/<code>` ([`CHECK_IN_PREFIX`]), where the
-//! token is the job's quote-page link token, issued by the caller in the transaction that queues
-//! the email (SEC-037), and the code is `<day>-<answer>` ([`check_in_code`]). Opening a button
-//! records nothing: the page shows the answer first and only its CSRF `POST` records it, so a mail
-//! scanner's GET changes nothing. PROBLEM has no button: it needs her words, so the email asks her
-//! to reply with what went wrong. [`queue_check_in_email`] stores the email once in the
-//! email outbox under an `email.send` key over the template, contact, job number and day;
-//! `send_email` sends it and reads her address from the vault then.
+//! Nothing calls [`queue_check_in_email`] (see `docs/status.md`). Each button is
+//! a plain link to an answer page ([`CHECK_IN_PREFIX`], [`check_in_code`]).
+//! Opening it records nothing; only the page's own form does, so a mail scanner
+//! can't answer for someone. A problem has no button: the email asks for a reply
+//! instead.
+//!
+//! One email is stored per contact, job and day. The address is read from the
+//! vault when it is sent.
+//!
+//! Requirements: JOB-015, SEC-026, SEC-037, TXT-034.
 
 use askama::Template;
 use jiff::Timestamp;
@@ -199,9 +199,9 @@ pub fn render_check_in(
     })
 }
 
-/// TXT-034, SEC-018: stores the check-in email of `facts` for homeowner contact `contact` in
-/// `language` once, in the caller's transaction (the one that issued `token`); `true` when new.
-/// A second call with the same contact, job number and day stores nothing.
+/// Not connected yet (see `docs/status.md`). Stores the check-in email of `facts` once (TXT-034,
+/// SEC-018), in the caller's transaction (the one that issued `token`); `true` when new. A second
+/// call with the same contact, job number and day stores nothing.
 ///
 /// # Errors
 /// [`EmailError::Template`] or a database error from the outbox insert.

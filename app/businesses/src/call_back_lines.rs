@@ -1,9 +1,8 @@
-//! The phones a homeowner's call back may ring, as opaque IDs (CALL-002, CALL-012).
+//! Lists the phones that may ring when a homeowner calls a business back.
 //!
-//! A homeowner who calls her masked line reaches the business through one of its linked phones.
-//! Only this crate knows which phones a business linked and the owner approved, so
-//! [`call_back_lines`] lists their IDs, the main phone first; `server` opens the number under
-//! `privacy`'s `BusinessPurpose::CallBack`. No number is ever read or returned here (PRIV-016).
+//! Only this crate knows which phones a business linked and its owner approved. [`call_back_lines`]
+//! gives their IDs, the main phone first; `server` looks up the numbers. No number is read here.
+//! Requirements: CALL-002, CALL-012, PRIV-016.
 
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

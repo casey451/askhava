@@ -1,20 +1,14 @@
-//! Confirm by email alone: the reminders, the window's extensions and the lapse (PICK-019,
-//! PICK-033, PICK-037, PICK-043 to PICK-046, BIZ-033, BIZ-039).
+//! Times the Confirm reminders, extends the window, and ends a pick whose window ran out.
 //!
-//! No call is ever placed to a business (BIZ-039): every pick notice and reminder is an email
-//! (and a text where the business chose text). [`reminders`] lists a non-emergency pick's
-//! reminders: one every [`WindowRules::reminder_minutes`] business minutes from the notice's send
-//! while the window is open, the final one marked last, each with the Hold line's new end while a
-//! HOLD is still allowed; a time that falls at 8 p.m. waits for 8 a.m. (quiet hours).
-//! [`emergency_reminders`] is PICK-044's single one. [`claim_reminder`] sends each once and
-//! [`extend_once`] stores a HOLD or the bounce grace once per pick
-//! (`migrations/0144_picks_confirm_reminder.sql`). [`lapse_plan`] decides the homeowner's
-//! PICK-046 text after a lapse, and [`owner_told`] whether the owner gets the BIZ-033 email.
-//! The wording is built here from the brand file, never a literal. [`lapse`] ends
-//! a lapsed pick and moves it at once to the homeowner's backup (PICK-047); with none,
-//! PICK-046's [`lapse_text`] applies. OPS-034: a pick whose job entered Payment
-//! pending after the pick was made (its business pressed Confirm) is never recorded `expired`:
-//! [`lapse`] ends it through `connect::end_pending` as `payment_failed` instead.
+//! No call is ever placed to a business: notices and reminders are emails, plus a text where the
+//! business chose text. [`reminders`] lists one every [`WindowRules::reminder_minutes`] business
+//! minutes, never at night; an emergency pick gets one. [`claim_reminder`] sends each once, and
+//! [`extend_once`] stores each extension once per pick.
+//! [`lapse`] ends a pick whose time ran out and moves it to the homeowner's backup; with none,
+//! [`lapse_text`] is the homeowner's text. A pick whose business did press Confirm is never
+//! recorded as expired: it ends as `payment_failed`.
+//! Requirements: BIZ-033, BIZ-039, OPS-034, PICK-019, PICK-033, PICK-037, PICK-043, PICK-044 to
+//! PICK-046, PICK-047.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -374,8 +368,9 @@ pub fn owner_told(confirmed_by: Uuid, owner: Uuid) -> bool {
     confirmed_by != owner
 }
 
-/// BIZ-033: the owner's email line naming the job, the fee and the member who confirmed;
-/// a $0 fee says no fee was due instead of "paid ... $0".
+/// Not connected yet: no email carries this line (see `docs/status.md`). The owner's email line
+/// naming the job, the fee and the member who confirmed; a $0 fee says no fee was due instead of
+/// "paid ... $0" (BIZ-033).
 #[must_use]
 pub fn member_confirmed_line(job: u32, fee_cents: i64, member: &str, language: Language) -> String {
     let (b, fee) = (short_name(language), dollars(fee_cents));

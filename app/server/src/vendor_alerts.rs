@@ -1,30 +1,11 @@
-//! The Stripe-or-webhook-errors alert (OPS-004,
-//! OPS-023).
+//! Alerts the owner when Stripe or webhook errors have lasted over 30 minutes.
 //!
-//! OPS-004 alerts the owner when "Stripe or webhook errors last over 30 minutes". Two parts:
-//!
-//! - [`layer`], on the merged `/webhooks` routers (`router.rs` `webhook_routes`), writes one `ops`
-//!   audit row [`WEBHOOK_ERROR_ACTION`] (the route's code name as subject kind, a fresh UUID as
-//!   subject, no body, no sender) for each 5xx answer, and one [`WEBHOOK_OK_ACTION`] row for a
-//!   route's first 2xx in each 5-minute window through `ops::api::audit_once` (subject ID from the
-//!   route and the window, so a second 2xx writes nothing across restarts and processes).
-//!   One bounded writer per layer coalesces repeated successes before dispatch. Overflow and
-//!   failed writes are logged and never change the answer. Each row has its own transaction. A
-//!   request whose future is dropped or unwinds before it answers (the outer time limit or panic
-//!   layer) counts as a 5xx through a drop guard. A refused signature (403) is a security
-//!   event, not an error. A 5xx while the database is down cannot be recorded; the health check
-//!   covers that.
-//! - [`CHECK_KIND`], a worker task once per 5-minute slot (`health_watch`'s slots and chain),
-//!   reads the Stripe calls `payments` recorded (`payments::api::stripe_calls`) and the webhook
-//!   rows (`ops::api::audit_subjects`) since the last run, up to [`SETTLE`] before `now` so a row
-//!   still committing is read next time. Error runs are tracked per source: Stripe, and each
-//!   webhook route. A Stripe run is broken only by a recorded successful Stripe call, a route's run
-//!   only by its own `server.webhook_ok` row. A run whose error comes [`RUN_LIMIT`] or more after
-//!   its first error raises one High `ops.vendor_errors` alert through `ops::api::raise_kind_once`
-//!   (none while one is open). The run starts, the scanned end and the last error travel in the
-//!   next run's payload, never in memory or a table; the start-up seed reads the last 2
-//!   hours. Each run clears an open alert (`ops::api::acknowledge_cleared`, OPS-023) when no error
-//!   was seen for `ops::api::VENDOR_QUIET` (2 hours). In dev and ci nothing is raised or cleared.
+//! [`layer`] sits on the `/webhooks` routes and records each 5xx answer, and one success per 5
+//! minutes. A worker task reads those rows and the recorded Stripe calls every 5 minutes. Only a
+//! success from the same source ends a run of errors, so one healthy webhook can't hide a broken
+//! one. The state travels in the next task's payload. A refused signature is a security event, not
+//! an error. The alert clears after 2 quiet hours. In dev and CI nothing is raised.
+//! Requirements: OPS-004, OPS-023.
 
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::{Arc, Mutex};
@@ -290,10 +271,10 @@ pub async fn run_payload(
     run_check(pool, environment, run, now).await
 }
 
-/// OPS-004, OPS-023: reads the window since the last run, folds it into the error
-/// runs, then in one transaction queues the next slot's run with the new state and, in test and
-/// live, raises one High [`VENDOR_ALERT`] for a run over 30 minutes or clears an open one after
-/// 2 quiet hours.
+/// Reads the window since the last run, folds it into the error runs, then in one transaction
+/// queues the next slot's run with the new state and, in test and live, raises one High
+/// [`VENDOR_ALERT`] for a run over 30 minutes or clears an open one after 2 quiet hours (OPS-004,
+/// OPS-023).
 ///
 /// # Errors
 /// A fixed sentence when the rows, the queue or the alert table cannot be reached.

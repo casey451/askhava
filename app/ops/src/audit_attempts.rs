@@ -1,10 +1,10 @@
-//! Audit rows that count attempts at an outside effect, so a retried task stops at a limit.
-//! Requirements: JOB-006, OPS-028, OPS-035.
+//! Counts tries at an outside effect in the audit log, so a retried task stops at a limit.
 //!
-//! `audit_once` claims an effect once for ever. [`audit_attempt`] is for an effect that may be tried
-//! again when the last try is known to have had none: each try writes a row before it acts, and a
-//! row with the `undone` action afterwards takes it back. A try whose outcome nobody learned, a
-//! crash included, is never taken back and so stays counted.
+//! `audit_once` claims an effect once for ever. [`audit_attempt`] is for an effect that may be
+//! tried again when the last try is known to have had none: each try writes a row before it acts,
+//! and a row with the `undone` action afterwards takes it back. A try whose outcome nobody learned,
+//! a crash included, is never taken back and so stays counted.
+//! Requirements: JOB-006, OPS-028, OPS-035.
 
 use sqlx::{Connection, PgConnection};
 

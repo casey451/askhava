@@ -1,13 +1,9 @@
-//! The business sign-in link email (SEC-004, SEC-025, SEC-026).
+//! Emails a business member their sign-in link.
 //!
-//! [`SignInLinkSender::send`] queues one business email to a member's sign-in mailbox through
-//! the shared account-email layout (`business_signin_link` in the shared templates, the business
-//! footer and the checked postal line) and sends it at once. The link is a credential that
-//! `portals` stores only as a SHA256 (SEC-026), so the queued row never holds it: the stored
-//! copy carries [`LINK_MARK`] where the link goes, and the link is put in only on the way to the
-//! provider. A sent row keeps no body (`send_email`), the key is the account-email key over the
-//! template, the mailbox and one ID keyed from the link (so a repeat of one link is one email,
-//! SEC-018), and the link is never logged.
+//! [`SignInLinkSender::send`] queues the email and sends it at once. The link is a credential, so
+//! it is never stored or logged: the queued copy holds [`LINK_MARK`], and the link is put in only
+//! on the way to the provider. Sending one link twice makes one email.
+//! Requirements: SEC-004, SEC-018, SEC-025, SEC-026.
 
 use jiff::Timestamp;
 use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};

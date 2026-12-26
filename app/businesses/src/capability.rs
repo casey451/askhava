@@ -1,28 +1,15 @@
-//! Sign-up capability setup (BIZ-049, BIZ-004, BIZ-007, BIZ-010, CARD-001, LIC-043).
+//! Sets up what work a business can do: job types, largest job and recurring work.
 //!
-//! [`checklist_offer`] builds the job-type checklist from the license map: every job type the
-//! business's ROC classes receive (pre-ticked, LIC-043), then every no-license job type of an
-//! enabled category as an unticked extra, grouped by trade (catalog category). Nothing else can be
-//! ticked: [`save_capability`] stores the ticks through `service::set_job_types` with only the
-//! offer allowed, so a licensed job type outside the license is refused (`NotCovered`). A
-//! recurring-work "no" drops the recurring job types (a recurring category's job types that are
-//! not one-time) before storing. The towns, the after-hours answer and the two answers matching
-//! reads, the largest job ([`LargestJob`]) and recurring work, are stored in the same transaction
-//! (`businesses.capability`, migration 0150); `quotes::capability_match` skips a card by them.
-//! The after-hours "yes" goes through `emergency_switch::set_after_hours`: it ticks
-//! only while someone covers, else it is held back ([`CapabilitySaved::after_hours_held`]).
+//! [`holder_offer`] builds the checklist from everything the business holds, through the same
+//! `licensing` rule that matching uses, so the two can't disagree. What its license covers comes
+//! ticked. A licensed job type it doesn't cover can never be saved.
 //!
-//! [`holder_offer`] and [`offer_for`] build the checklist from everything
-//! the business holds (ROC classes, agency licenses, pest attestation, handyman and city-list
-//! standing) through `licensing::api::eligibility_for_request`, over the stored category switch
-//! ([`stored_enabled`]), so the checklist and matching cannot disagree; [`reapply_license`] offers
-//! only stored-on categories. [`checklist_offer`] (classes only, the file's flag) is kept for the
-//! ROC-only callers and tests.
+//! [`save_capability`] stores the answers at sign-up, in one transaction. [`save_job_types`]
+//! changes the ticks later, against an offer built again under a lock. Both lift the pause of a
+//! business that had no covered job type. [`reapply_license`] runs when a license's classes change.
 //!
-//! [`save_job_types`] stores ticks later, after sign-up, against the offer
-//! rebuilt in its locked transaction, and it and [`save_capability`] lift a `no_covered_job_type`
-//! pause through `license_reapply::lift_no_cover`; the daily `businesses.license_reapply` task
-//! calls [`reapply_license`] for each business whose recorded ROC classes changed.
+//! Used only by tests: [`checklist_offer`], an older version that knows state license classes only.
+//! Requirements: BIZ-004, BIZ-007, BIZ-010, BIZ-049, CARD-001, LIC-043.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -139,6 +126,10 @@ fn typed_job_limits_require_exact_money() {
 }
 
 /// The two capability answers matching reads (BIZ-049, CARD-001).
+///
+/// `quotes` reads these answers and skips a card the business said it
+/// doesn't want: a job over its largest, or recurring work it doesn't
+/// take.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Capability {
     /// The largest job the business will quote.
@@ -159,6 +150,15 @@ pub struct OfferRow {
 }
 
 /// One trade's rows, in catalog order (BIZ-049).
+///
+/// The checklist shows what the license covers first, already ticked, and
+/// then every job type that needs no license, not ticked. A trade that is
+/// switched off is left out. Answering no to recurring work drops the job
+/// types that only make sense as recurring work, before anything is
+/// stored.
+///
+/// The after-hours answer is stored only when someone covers the business
+/// at night. If nobody does, it is held back and the page says so.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TradeOffer {
     /// The category code.
@@ -183,9 +183,9 @@ pub fn is_recurring(catalog: &Catalog, category: &str, job_type: &str) -> bool {
         .any(|c| c.id == category && recurring_in((c.recurring, &c.one_time_job_types), job_type))
 }
 
-/// BIZ-049, BIZ-004, LIC-043: the checklist for a business holding `classes` (empty after a
-/// city-list match): the enabled categories' job types the license map gives the classes, then
-/// the enabled no-license categories' job types as extras; a trade with neither is left out.
+/// Used only by tests. The checklist (BIZ-049, BIZ-004, LIC-043) for a holder of `classes`: the
+/// enabled categories' job types the license map gives the classes, then the enabled no-license
+/// categories' job types as extras; a trade with neither is left out.
 #[must_use]
 pub fn checklist_offer(map: &ClassMap, catalog: &Catalog, classes: &[&str]) -> Vec<TradeOffer> {
     let covered = map.job_types(classes);

@@ -1,8 +1,8 @@
-//! A spelled email address is cut from its first label, whatever joins its parts: "dot", "punto",
-//! "(dot)" or a lone "." before an "at", "arroba" or `@` (AI-020, D-4765; Hermes L-0896, D-7651).
+//! Tests that a spelled-out email address is cut whole, from its first word.
 //!
-//! No label of the address survives, in English and Spanish, and at least as many honest
-//! home-repair lines with dots, ats and lone full stops keep every word. All addresses are fake.
+//! It covers "dot", "punto", "(dot)" and a lone "." in both languages. At least as many honest
+//! lines with the same words keep every word. All addresses are fake.
+//! Requirements: AI-020.
 
 use std::time::{Duration, Instant};
 

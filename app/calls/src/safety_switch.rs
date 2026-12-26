@@ -1,17 +1,11 @@
-//! The stored owner-portal "safety voice call" switch and the owner's recorded TCPA attorney
-//! approval (CALL-019, CALL-022, CON-031, TXT-024).
+//! Stores the owner's switch for the safety voice call and the lawyer's approval behind it.
 //!
-//! `calls.safety_switch` is append-only: each change is a new row and the newest is in force; no
-//! row reads off, the launch state. [`safety_switch`] gives the stored [`SafetySwitch`]:
-//! an "on" row is read back through [`SafetySwitch::turn_on`] with its approval and
-//! [`SAFETY_CONDITIONS`], so a switch never reads on unless both still hold. The worker's
-//! `calls.safety_call` handler and the inbound text route read it on every run and message.
-//! [`turn_safety_switch_on`] stores an "on" row only when `turn_on` gives on for the approval and
-//! the given [`Conditions`] (production passes [`SAFETY_CONDITIONS`]); [`turn_safety_switch_off`]
-//! stores an "off" row. Each change writes one audit row in the same transaction, holding the
-//! owner's ID, the row's ID and the from and to states only, never the reference (PRIV-028).
-//! A request for the state already in force stores nothing. The owner portal (`portals`) asks
-//! for the SEC-043 fresh factor before calling either.
+//! The call is off until the owner records an attorney's approval and turns it on. The table only
+//! grows, and the newest row counts. [`safety_switch`] checks the approval and
+//! [`SAFETY_CONDITIONS`] again on every read, so an "on" row alone can never turn the call on. Each
+//! change writes one audit row that never holds the approval's reference. The portal asks for a
+//! fresh second factor before it calls this.
+//! Requirements: CALL-019, CALL-022, CON-031, PRIV-028, SEC-043, TXT-024.
 
 use jiff::Timestamp;
 use jiff::civil::Date;
@@ -39,7 +33,7 @@ pub const SAFETY_SWITCH_ACTION: &str = "calls.safety_switch_changed";
 /// - `consent_text`: `app/intake/src/tests/consent.rs` (TD-CON-18, the sentence only while on) and
 ///   `tests/integration/tests/safety_switch.rs` (TD-CALL-26, the route reads the stored switch).
 /// - `logged`: `td_call_09_each_safety_call_is_claimed_once_and_every_key_and_result_is_logged`
-///   and T378's answered and key routes, `tests/integration/tests/voice_call_plan.rs`
+///   and, for the answered and key routes, `tests/integration/tests/voice_call_plan.rs`
 ///   `td_call_22_a_safety_call_carries_its_twiml_and_a_person_acknowledges_once` and
 ///   `td_call_22_a_9_on_the_safety_key_route_lists_her_number`.
 pub const SAFETY_CONDITIONS: Conditions = Conditions {

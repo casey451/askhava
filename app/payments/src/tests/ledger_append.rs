@@ -1,9 +1,8 @@
-//! TD-FEE-16's ledger cases (FEE-028, FEE-032, D-092): every FEE-028 entry type appends through
-//! `ledger_append`, a repeated key appends once, the checked constructor refuses entries the
-//! migration would refuse, the table's own checks refuse a bad row written around it, a failed
-//! statement is `LedgerError::Database`, and the app role cannot update, delete or truncate a
-//! ledger row (SQLSTATE 42501).
-//! The Stripe-matching, reconcile and architecture cases of TD-FEE-16 are T067's and T175's.
+//! Checks the ledger: every kind of entry is added once, and none can be changed.
+//!
+//! A repeated key adds one entry, a bad one is refused by the code and by the table, and the app's
+//! database role can't update, delete or empty the table.
+//! Requirements: FEE-028, FEE-032, TD-FEE-16.
 
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool, Postgres, Transaction};

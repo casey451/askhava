@@ -1,13 +1,13 @@
-//! Laftly's own receipt email for every
-//! charge, beside Stripe's (FEE-031, FEE-053).
+//! Emails a business the receipt for each introduction fee, beside Stripe's own.
 //!
-//! `picks` handles `payments`' receipt event and queues one [`RECEIPT_EMAIL_KIND`] task with the
-//! business's money recipients (opaque address IDs), the pick, the job number, the fee and the
-//! charge description "Laftly introduction service, job <n>". [`run_receipt_email`] composes the
-//! receipt for each recipient inside `templates/email_layout.html` (the SEC-028 footer) and stores
-//! it once in the email outbox under an `email.send` key over the template, recipient and pick;
-//! `send_email` sends it. The receipt names the charge, says "Tax included." and links the
-//! pick's "Why was I charged?" page; one pick, one charge, one line (FEE-053).
+//! `picks` queues one [`RECEIPT_EMAIL_KIND`] task per charge, with
+//! address IDs only. [`run_receipt_email`] stores one email per recipient
+//! and pick, so a repeat stores nothing, and `send_email` sends it. The
+//! recipients are the people at the business who get money notices. The
+//! receipt names the charge, says "Tax included." and links to "Why was I
+//! charged?".
+//!
+//! Requirements: FEE-031, FEE-053, SEC-028.
 
 use std::sync::Arc;
 

@@ -1,108 +1,13 @@
-//! The one walker of INT-043's order on the text paths after the consent text.
+//! Walks one text request through the intake steps, in order, after the consent text.
 //!
-//! The steps are in the child files: `coverage` and `trade_questions` (step 5), `unsure`
-//! (INT-040), `timing` (steps 6 to 8 and 11; INT-030, INT-039), `cards` (step 12 and its timer;
-//! INT-041, QH-001), `second_job` (INT-032) and `follow_up` (INT-010). `sinks` says where a message
-//! goes, `page` is the web page's path and `pairs` the stored job types.
-//!
-//! `replies::reply_in` calls it last, inside the reply's transaction, only for a text that nothing
-//! earlier ended and that moves on (no 911 text or alarm question opened, INT-004, INT-037).
-//! Under `models::lock_homeowner` it reads where the request is from stored rows only ([`Place`]:
-//! the `zip` asked rows, the property's `zip_property` link, the `trade_reading` rows,
-//! the `trade_check` marker, the request's first job and a 911 text waiting for SAFE), and calls
-//! the existing step functions; it never re-implements a step's rule.
-//!
-//! [`first_text`] stores up to two `trade_reading` rows, opens her first job at once ([`open_job`],
-//! property `none`, no INT-009 lookup) when the text names a trade and opens a job (INT-007), keeps
-//! its scrubbed words once through `order::keep_words` (PRIV-008), and asks the ZIP after the
-//! consent text (CON-031). [`reply_step`] sends nothing for a request the guard refuses
-//! (`consent_guard::may_queue`, CON-021; CON-009) or while a 911 text waits for SAFE (INT-005). SAFE, and a reply that answered an open
-//! INT-037 question (its `emergency_beep` row carries the reply's inbox ID), are never a step
-//! answer: they go to the open step ([`ask_open_again`]: the ZIP question when never asked, its
-//! text again with no row written when asked and her town is not stored, else nothing), so the one
-//! ZIP re-ask is neither used nor renewed. Any other reply asks the ZIP when it never was,
-//! else is read by `zip_step::answer_zip`; once her town is stored the trade check tells the
-//! coverage (`routing::apply` for a closed category, else `routing::tell_coverage` with
-//! `quotes::api::pair_coverage`'s count). With no trade read, each later reply is the trade
-//! answer (the ZIP reply itself too, "86403 my sink leaks"); its job opens through [`open_job`]
-//! keyed with her new property, never `begin_job`; a reply naming no trade gets `trade_ask`,
-//! asked twice at most, then nothing. Step 11 (`order::ask_last_question`, once per request) is called last, only once step 5
-//! told the coverage (the `trade_check` marker), and not in a turn that sent a
-//! SPLIT offer ([`offered_now`]): it waits for her next reply, so SPLIT reaches [`second_job`].
-//!
-//! Steps 6 to 8: once step 5 told the coverage, [`open_step`] reads the
-//! open step from the stored rows and [`ask_step`] asks it in the same turn (not in a SPLIT
-//! offer's): "How soon?" (`service::ask_how_soon`), the day after answer 4, the emergency-or-regular
-//! choice (`service::offer_emergency_choice`: at night the INT-033 count first, none offered at N
-//! of 0), then the trade questions ([`questions`], `order::bank_turn`) and, when they are done,
-//! step 11. Each later reply answers the open step ([`timing_answer`]: `service::answer_how_soon`,
-//! `order::answer_day`, `order::choose_with_card` with the card it stores first, INT-029); an
-//! unreadable one gets the question again. The choice is due after answer 1, or after any answer
-//! but 4 when a 911 text was queued before it (INT-006); a 911 text queued later (a smell answer,
-//! [`hold_911`]) holds the order until SAFE, which resumes at the open step ([`ask_open_again`]).
-//! An Emergency choice stored before her town is released when the ZIP comes in ([`zip_answer`]).
-//! TXT-041's Spanish line follows the first reply ([`first_text`]).
-//!
-//! Steps 9 and 10: when the trade questions are done, [`questions`] hands
-//! the turn to `photos::photo_steps` (the photo ask, her YES or REMOVE for each stored photo, the
-//! look questions of a `design: true` category), which calls step 11 once they end. A picture
-//! text (its `photo_pending` marker, written by the inbound route) never moves them on; the
-//! `intake.picture_text` task's photo step does (`picture_text.rs`). Her card carries only the
-//! photos she confirmed (`photos::confirmed_photos`, INT-044, CARD-013).
-//!
-//! INT-032's two jobs (corrected by T717): a first text whose two
-//! `trade_reading` rows opened the first trade's job gets the `two_jobs` text once, right after
-//! the first ZIP question in the same turn ([`ask_first_zip`]): at the first text on the clear
-//! path, after SAFE or the INT-037 answer on the 911 and alarm paths, never during a SAFE hold.
-//! [`second_job`] runs before the step's answer: SPLIT or DIVIDIR (`routing::is_split_reply`)
-//! counts only as the first page or carrier reply after the turn that sent a SPLIT offer (its
-//! [`SPLIT_OFFER`] marker, written beside the `trade_check` marker) and opens the offer's other
-//! trade; ALSO or TAMBIÉN (`matching::starts_second`), never while the name-and-address question
-//! is open, in a request whose two `trade_reading` rows came from its first text and whose second
-//! trade has no job link yet, opens the second trade's job. Both open through [`open_job`] (ALSO
-//! with property `none`, SPLIT keyed with her newest property; no INT-009 lookup, no INT-007 word
-//! count), never `begin_job` (which refuses a one-word reply) or `routing::split_request`, answer
-//! no step and get the open question again ([`ask_open_again`]); an ALSO's coverage line goes
-//! through `routing::tell_coverage` at once when step 5 is done, else right after the first job's.
-//! Any other ALSO or SPLIT goes on as any other reply; no step sends during a SAFE hold (`safe_again` does).
-//!
-//! Step 12: `replies::answer_name_address` calls
-//! [`show_card_step`] once her name and address are stored. It builds the card from her kept words
-//! ([`card_in`]) and shows it through `order::show_built_card` (INT-041: the card text when it
-//! fits 2 segments, else her page link), which queues the 30-minute `intake.card_timer`. It is
-//! skipped, with nothing built, stored or sent, when the request has no job, step 5 never told
-//! the coverage, the job was chosen as an emergency (its card went at the choice, INT-029), a 911
-//! text waits for SAFE or T856's guard refuses the request; any failure after that is an error. While a
-//! card row exists the next reply goes to [`card_answer`] before any other step: a shown card to
-//! `summary_step::answer_card` (EDIT or SEND; any other reply sends nothing and the timer goes
-//! on), and the reply after EDIT is kept through `order::keep_words` (PRIV-008) and the new card
-//! shown. [`ask_open_again`] shows a shown, waiting card again ([`card_again`]).
-//! When her name and address were stored during a SAFE hold, so no card was shown, SAFE shows it
-//! for the first time ([`card_first`]); START never does.
-//!
-//! The trade questions: every keyword pair of the first text (or of
-//! a trade answer) is stored as one set of `job_type.<trade>` step markers, codes only
-//! ([`store_pairs`]), and step 5, the card and the trade questions read the newest set back
-//! ([`stored_pairs`], [`rebuilt`], [`final_pairs`]); "Which fits best?" ([`fit_turn`]) comes
-//! before the coverage line when `matching::candidates` calls for it, and the count carries the
-//! pairs, each under its own trade's license. A two-word first text naming a trade has its
-//! scrubbed words held under the request's own ID until the ZIP's turn keeps them for its job
-//! ([`keep_held_words`]).
-//!
-//! What the AI reads at step 5 (INT-049, AI-028): a first text of more than two words
-//! naming no keyword trade is held the same way, any ZIP cut ([`read_first`]). The hand-off holds
-//! that description and the reply's words less any ZIP ([`named_trade`]), so a bare ZIP with
-//! nothing held makes no call. The hold becomes the job's kept words when the trade answer opens
-//! the job (LIC-017 reads them), and `models::close_request` deletes the hold
-//! of a request that opened no job.
-//!
-//! The second opinion (INT-013, INT-015, INT-040): with a keyword trade read, step 5 first
-//! passes `trade_opinion::gate`, which hands her kept words to the AI once per request and asks the
-//! numbered trade question when the AI is sure of another trade, before any job type question,
-//! coverage line, card or release.
-//!
-//! A ZIP reply, a trade answer, a trade question's reply, a "Which fits best?" reply, ALSO or SPLIT is never kept as words
-//! (INT-049). No words or ZIP are logged.
+//! `replies` hands it each reply that nothing earlier ended. It reads where the request stands from
+//! stored rows only, under the homeowner's lock, and calls the function that owns the step. It
+//! never repeats a step's rule. Nothing goes out while a 911 text waits for SAFE, or when the
+//! consent guard refuses the request.
+//! The steps are in the child files; `sinks` says whether a message goes to the phone or the page.
+//! Requirements: AI-028, CARD-013, CON-009, CON-021, CON-031, INT-004, INT-005, INT-006, INT-007,
+//! INT-009, INT-010, INT-013, INT-015, INT-029, INT-030, INT-032, INT-033, INT-037, INT-039,
+//! INT-040, INT-041, INT-043, INT-044, INT-049, LIC-017, PRIV-008, QH-001, TXT-041.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
@@ -274,9 +179,10 @@ async fn locked(db: &mut PgConnection, conversation: Uuid) -> Result<Option<Plac
     Ok(place(db, conversation).await?.filter(|p| p.open))
 }
 
-/// CON-031, INT-043, PRIV-008, INT-007, INT-009, TXT-041: the first text of a new request, after
-/// the consent text (and the 911 text or alarm question), as the module comment says: TXT-041's
-/// Spanish line once, then the ZIP question. Its texts join `handled`'s.
+/// The first text of a new request, once the consent text (and any 911 text or alarm question) is
+/// queued: stores the trades it names, opens the first one's job, keeps the scrubbed words, then
+/// adds the Spanish line once and the ZIP question to `handled`'s texts. The ZIP question waits
+/// while a 911 text waits for SAFE (CON-031, INT-043, INT-007, INT-009, PRIV-008, TXT-041).
 ///
 /// # Errors
 ///
@@ -411,9 +317,14 @@ async fn open_job(
     Ok(job)
 }
 
-/// INT-043, INT-049, INT-025, INT-037, INT-016, INT-017, INT-027, CON-009: one
-/// reply in open request `conversation` that moved on (`screened` is clear or SAFE), as the module
-/// comment says. Returns the texts queued, in order; none for a request `consent_guard::may_queue` refuses.
+/// Handles one reply inside open request `conversation` and returns the texts it queued, in order.
+/// Returns none while a 911 text waits for SAFE, or when the consent guard refuses the request.
+///
+/// `screened` is clear or SAFE here. SAFE, and a reply that answered the alarm question, are never
+/// read as the answer to a step: the open question is asked again, and that repeat does not count
+/// as an ask. Any other reply answers the open step. The name-and-address question comes last,
+/// once the coverage was told, and not in a turn that offered SPLIT, so that SPLIT can be the next
+/// reply (INT-043, INT-049, INT-025, INT-037, INT-016, INT-017, INT-027, CON-009).
 ///
 /// # Errors
 ///
@@ -447,14 +358,13 @@ pub(crate) async fn reply_step(
     Ok(texts)
 }
 
-/// AI-029, INT-005, INT-043, INT-021, CON-009: the handed-off reading step of
-/// `msg` in request `conversation`, run by `ai_turn` after the webhook committed, with the pick
-/// `ai_turn::read_pick` gives (the AI's) or the keyword reading. Like every entry outside the
-/// webhook's transaction, after taking the lock it queues nothing, leaves the hand-off
-/// unclaimed and schedules the wait while a 911 text waits for SAFE or T856's guard refuses the
-/// request (as [`reply_step`]; after SAFE [`open_question_again`] asks it); `None` when it took nothing (also when the hand-off was taken or
-/// superseded), else the texts queued: step 5 while it awaits the reading and her town is stored,
-/// then the open step as [`reply_step`] asks it.
+/// Takes the step that waited for the AI, after the webhook committed, and returns the texts it
+/// queued. `ai_turn` calls it with the AI's reading stored, or without one, when the keyword
+/// reading counts (AI-029, INT-021, INT-043).
+///
+/// Returns `None` when it took nothing: the hand-off was already taken or replaced, a 911 text
+/// waits for SAFE, or the consent guard refuses the request. In the last two cases the hand-off
+/// stays unclaimed, and after SAFE [`open_question_again`] asks the question (INT-005, CON-009).
 ///
 /// # Errors
 ///
@@ -584,14 +494,13 @@ async fn answered_beep(
     .map_err(|_| IntakeError::Database)
 }
 
-/// INT-049, INT-025, INT-037, CON-009: the open question asked again after SAFE, an
-/// INT-037 answer (or, START), as the module comment says: the ZIP question when it was
-/// never asked (`ask_zip`), its text again with no row written when it was asked and her town is
-/// not stored, so the one re-ask is neither used nor renewed; at step 5 an asked `trade_ask` or
-/// "Which fits best?" again, with no row written ([`open_question_again`], INT-014); nothing
-/// while a SAFE hold waits, nothing is open, the request is closed or `consent_guard::may_queue` refuses the
-/// request. A first ZIP
-/// question goes through [`ask_first_zip`] (INT-032's `two_jobs` after it).
+/// Asks the open question again after SAFE, an answer to the alarm question, or START.
+///
+/// A question that was already asked is repeated with no row written, so the repeat does not use
+/// up the one re-ask it is allowed. A ZIP question that was never asked is asked now, through
+/// [`ask_first_zip`]. A shown card that still waits is shown again. Nothing goes while a 911 text
+/// waits for SAFE, when nothing is open, when the request is closed, or when the consent guard
+/// refuses it (INT-049, INT-014, INT-025, INT-032, INT-037, CON-009).
 ///
 /// # Errors
 ///
@@ -673,7 +582,7 @@ pub(crate) async fn asked(
     .map_err(|_| IntakeError::Database)
 }
 
-/// OPS-041: distinct requests in the Arizona month through this turn; T704 reuses this helper.
+/// How many requests nobody could cover so far this Arizona month, this one included (OPS-041).
 pub(crate) async fn demand_month_count(
     db: &mut PgConnection,
     at: Timestamp,

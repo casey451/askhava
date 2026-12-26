@@ -1,5 +1,5 @@
-//! Intake's reading of other modules' status enums (SEC-031): every `match` on one lives here and
-//! names every variant, so a new status does not build until it is handled.
+//! Every place intake reads another module's status, so a new status can't slip by unread.
+//! Requirements: SEC-031.
 #![deny(
     clippy::wildcard_enum_match_arm,
     clippy::match_wildcard_for_single_variants

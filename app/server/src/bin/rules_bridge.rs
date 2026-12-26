@@ -1,21 +1,12 @@
-//! The `rules_bridge` process: the app's pure rules
-//! for the digital twin, JSON lines in and out.
+//! Answers the simulator's questions about the app's pure rules, as JSON lines.
 //!
-//! One long-lived process. Each stdin line is one request `{"id": n, "call": name, "args": {...}}`;
-//! each answer is one stdout line, `{"ok": {"id": n, "result": {...}}}` or
-//! `{"error": {"id": n, "code": code}}`. The shapes are `app/server/rules_bridge.schema.json`
-//! (hand-written), checked on both sides by `app/server/tests/rules_bridge_contract.rs` and
-//! `tests/contract/test_rules_bridge.py`. The calls are the twin's view of the app's rules:
-//!
-//! - `fee`: `payments::api::period_fee_for`, the introduction fee by job size (FEE-001, FEE-003,
-//!   FEE-004, REC-002, the 4-month rule);
-//! - `quiet_hours`: `messaging::api::decide` for a non-urgent update text (QH-001 to QH-003, QH-006);
-//! - `transition`: `jobs::api::rules::check_move`, the status arrows (JOB-002);
-//! - `card` and `job_types`: `quotes::api::rules::card_for` over the shipped license map and catalog
-//!   (CARD-001, LIC-043).
-//!
-//! It reads nothing but stdin and the files compiled in, writes nothing but stdout, holds no
-//! database, key or personal data, and exits 0 when stdin closes.
+//! The simulator in `twin/` is Python, and this lets it use the real fee, quiet-hours, job-status
+//! and card rules instead of copies. Each line on standard input is one request and gets one answer
+//! line. The shapes are in `app/server/rules_bridge.schema.json`. It holds no database, key or
+//! personal data: a call may only go through a crate's `api`, and may read nothing but standard
+//! input and the files compiled in.
+//! Requirements: CARD-001, FEE-001, FEE-003, FEE-004, JOB-002, LIC-043, QH-001 to QH-003, QH-006,
+//! REC-002.
 
 use std::collections::BTreeSet;
 use std::io::{self, BufRead, Write};
@@ -134,7 +125,7 @@ impl Rules {
         }
     }
 
-    /// QH-001 to QH-003, QH-006: may an update go now, or when does the next window open?
+    /// May an update go now, or when does the next window open? (QH-001 to QH-003, QH-006).
     fn quiet_hours(&self, args: &Args) -> Result<Value, Code> {
         exact(args, &["phone", "at"])?;
         let now: Timestamp = text(args, "at")?.parse().map_err(|_| Code::BadArgs)?;
@@ -154,8 +145,8 @@ impl Rules {
         )
     }
 
-    /// CARD-001, LIC-043: whether an active, verified business in the job's town with these
-    /// license classes (or a handyman on the city list) and these ticks receives the card.
+    /// Whether an active, verified business in the job's town with these license classes (or a
+    /// handyman on the city list) and these ticks receives the card (CARD-001, LIC-043).
     fn card(&self, args: &Args) -> Result<Value, Code> {
         exact(
             args,
@@ -232,8 +223,8 @@ impl Rules {
     }
 }
 
-/// FEE-001, FEE-003, FEE-004, REC-002, REC-004: the introduction fee by job size of one quote,
-/// through `period_fee_for` with the default visit tier and recurring cap.
+/// The introduction fee by job size of one quote, through `period_fee_for` with the default visit
+/// tier and recurring cap (FEE-001, FEE-003, FEE-004, REC-002, REC-004).
 fn fee(args: &Args) -> Result<Value, Code> {
     exact(args, &["format", "amount", "high", "period", "service"])?;
     let amount = cents(args, "amount")?;
@@ -272,7 +263,7 @@ fn period(name: &str) -> Result<Option<Period>, Code> {
     }
 }
 
-/// REC-001, REC-010: what the job's category and job type make of a period.
+/// What the job's category and job type make of a period (REC-001, REC-010).
 fn service(name: &str) -> Result<Service, Code> {
     match name {
         "not_recurring" => Ok(Service::NotRecurring),

@@ -1,14 +1,11 @@
-//! The registry of laftly.com link `g` codes (BIZ-053, INT-047).
+//! Checks the "g" code in a link, which says which flyer or partner sent someone.
 //!
-//! Table `businesses.source_code` (migration 0228) holds one row per code: an opaque generated
-//! identifier for a group, partner or flyer set, never a person's name or phone digits, with an
-//! `active` flag (a code is retired by clearing it; the app role cannot delete rows). No code is
-//! seeded. [`register_source_code`] is the only writer here and takes no text: the code is
-//! generated in the database. [`resolve_source_code`] is the exact-match read `intake` (on the
-//! chat session and again when the request is created) and `site` (before the page carries the
-//! code) call: an active registered code comes back as stored, anything else (missing, unknown,
-//! retired, reserved `web`/`text`, a contact-shaped or ill-formed value) comes back as `web`.
-//! The raw value is never stored, returned or logged.
+//! [`resolve_source_code`] returns a registered, active code; anything else, a phone number or a
+//! name included, becomes `web` and is never stored or logged. A code is an opaque ID made by the
+//! database, never a person's name.
+//! Not connected yet: nothing calls [`register_source_code`], and no code comes with the database,
+//! so every link counts as `web` today (see `docs/status.md`).
+//! Requirements: BIZ-053, INT-047.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -57,9 +54,10 @@ pub async fn resolve_source_code(
     Ok(stored.unwrap_or_else(|| WEB_SOURCE.to_owned()))
 }
 
-/// BIZ-053: registers a new active code and returns it: `g-` and twelve consonants
-/// generated in the database (no vowels, no digits, so never a name or phone digits). Callers
-/// guard who may provision (the owner portal); nothing here accepts a chosen value.
+/// Not connected yet: no page or command makes a code (see `docs/status.md`). Registers a new
+/// active code and returns it: `g-` and twelve consonants generated in the database (no vowels, no
+/// digits, so never a name or phone digits). Callers guard who may provision (the owner portal);
+/// nothing here accepts a chosen value (BIZ-053).
 ///
 /// # Errors
 ///

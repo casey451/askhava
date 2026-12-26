@@ -1,5 +1,5 @@
-//! What `calls` holds of a vault contact, asked before a typed number's contact is deleted.
-//! Requirements: PRIV-032, CALL-002.
+//! Says whether `calls` still holds a contact, asked before that contact is deleted.
+//! Requirements: CALL-002, PRIV-032.
 
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

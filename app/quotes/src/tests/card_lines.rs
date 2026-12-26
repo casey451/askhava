@@ -1,8 +1,8 @@
-//! TD-CARD-02, TD-CARD-03 and TD-CARD-07 card cases (CARD-010, CARD-012, CARD-019, FEE-045;
-//! rust brain R6, R17): the gate removes every carrier-restricted phrase and logs only the list
-//! entry, the Spanish line shows only to a business that speaks Spanish, and every card says how
-//! many businesses got it, with the fee-free line for the catalog's fee-free job types. All
-//! descriptions here are made up.
+//! Tests the card's fixed lines and the removal of phrases that phone carriers restrict.
+//!
+//! The log names only the listed phrase. All descriptions are made up.
+//! Test design: TD-CARD-02, TD-CARD-03, TD-CARD-07.
+//! Requirements: CARD-010, CARD-012, CARD-019, FEE-045.
 
 use std::cell::RefCell;
 use std::io::Write;

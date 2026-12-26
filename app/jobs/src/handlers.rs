@@ -1,14 +1,12 @@
-//! The job events other modules act on: the homeowner-text event, the every-window-ended entry point
-//! `quotes` calls, and a Connected job's check-in reply (JOB-010 to JOB-012, JOB-015, JOB-025,
-//! TXT-042; `docs/architecture.md` section 4 rule 2, "events go up").
+//! The events `jobs` queues for other modules, such as "text the homeowner".
 //!
-//! `jobs` holds no homeowner contact, so a homeowner text is a `core.task` of kind [`TEXT_KIND`]
-//! carrying only the job ID, the job's version, the template ID and the numbers the template needs
-//! (the job number and, for TXT-042, the counts); it commits in the transaction of the move it
-//! belongs to (R11). The handler that sends it is `intake`'s, which knows the homeowner: it fills the
-//! quote-page link, applies quiet hours through `messaging::api::decide` (QH-001, QH-006) and calls
-//! [`text_due`] first, so a text held overnight is dropped once the job moved on (TXT-042).
-//! Each template is queued at most once per job (dedupe key `jobs.homeowner_text.<job>.<template>`).
+//! `jobs` holds no contact details, so a text is a task with the job, its version, the template and
+//! the numbers it needs. It commits with the move it belongs to. `intake` sends it in texting hours
+//! and calls [`text_due`] first, so a text held overnight is dropped when the job has moved on.
+//! Each template is queued at most once per job. [`all_windows_ended`] is what `quotes` calls when
+//! every card's time to quote has ended.
+//!
+//! Requirements: JOB-010, JOB-011, JOB-012, JOB-015, JOB-025, QH-001, QH-006, TXT-042.
 
 use jiff::Timestamp;
 use laftly_core::api::{Guarded, NewTask, enqueue};

@@ -1,10 +1,10 @@
-//! A job's business of record at a time (JOB-016, BIZ-011): [`settled_pick`]
-//! answers the job's newest pick picked at or before a given time, by `picked_at`, whose status is
-//! `paid`, `free` or `no_show`, ended or not, so the business a PROBLEM report is about is found
-//! also after the pick became a no-show, and a later re-pick of the job (a no-show sends it back
-//! to Quotes ready) never takes the report. A `fraud_refunded` pick was never released,
-//! so it is never the business of record. `settle::accepted_pick` answers only an unended `paid` or
-//! `free` pick and so misses the no-show case.
+//! Finds the business that had a job at a given time, for a homeowner's problem report.
+//!
+//! [`settled_pick`] answers the newest pick made at or before that time that was `paid`, `free` or
+//! a `no_show`, ended or not, so a later pick of the same job never takes the report. A
+//! `fraud_refunded` pick was never released and never counts. `settle::accepted_pick` is different:
+//! it misses no-shows.
+//! Requirements: BIZ-011, JOB-016.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

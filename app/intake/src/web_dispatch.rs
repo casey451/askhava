@@ -1,9 +1,9 @@
-//! Web dispatch after the Verify code (INT-043, INT-022, INT-016, INT-017, TXT-034).
-//! [`web_dispatch`] runs a verified page turn through `order_dispatch`'s page sink, from the ZIP
-//! and area check through the remaining intake questions; every reply is a `PageReply`, never an outbox row.
-//! [`replay`] reads the pre-code description on a fresh open, inside the opening transaction:
-//! the 911 list (INT-002) and INT-038 before anything is kept, the vault scrub in a savepoint
-//! (PRIV-008), then the first-message steps; the server never keeps the pre-code words.
+//! Runs a web chat turn through the intake steps once the phone code is right.
+//!
+//! It uses the same step walker as the texts, but every reply goes to the page, never to the
+//! outbox. The words typed before the code are read when the request opens: danger and age first,
+//! then scrubbed. Every entry checks that the request belongs to this chat session.
+//! Requirements: INT-002, INT-016, INT-017, INT-022, INT-038, INT-043, PRIV-008, TXT-034.
 use crate::cards_out::{CARDS_OUT_TEMPLATE, CARDS_OUT_WEB_TEMPLATE};
 use crate::emergency::{Check, check};
 use crate::handlers::{PageReply, page_reply};
@@ -31,7 +31,7 @@ use secrecy::{ExposeSecret, SecretString};
 use sha2::{Digest, Sha256};
 use sqlx::{Connection, PgConnection, types::Uuid};
 
-/// The page-only key of the missing description reply (WORD-028, WORD-029 read by T864; no template).
+/// The page-only key of the missing description reply; no text template (WORD-028, WORD-029).
 pub const WEB_DESCRIBE_AGAIN_TEMPLATE: &str = "web_describe_again";
 /// A page turn contains no outbox IDs.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -44,7 +44,7 @@ pub struct WebTurn {
     pub photo: Option<PagePhoto>,
 }
 
-/// INT-043: run the shared ZIP, trade and subsequent question steps for the verified page.
+/// The same turn as [`web_dispatch_with_secret`] without the secret, for tests (INT-043).
 ///
 /// # Errors
 /// Rejects another session, contact or closed request, or a failed intake step.
@@ -118,7 +118,7 @@ pub struct PagePhotoPost {
     pub photo: Uuid,
 }
 
-/// INT-044, PRIV-025: composition's real cleaner/storage operation, called only under the lock.
+/// INT-044, PRIV-025: cleans and stores a photo; `server` provides it. Called only under the lock.
 pub trait PageUpload: Sync {
     /// Take bytes using the shared photo API, never a second cleaner or storage path.
     fn take(
@@ -209,7 +209,7 @@ async fn preview(
     })
 }
 
-/// INT-043, PRIV-014: secret-carrying entry for the verified page; T875 reuses it.
+/// The live entry for a verified page turn without raw words; takes the secret (INT-043, PRIV-014).
 ///
 /// # Errors
 /// Invalid session, consent, or failed intake step. No text fallback.
@@ -488,7 +488,7 @@ async fn mark_uploaded(
 }
 
 /// INT-044: preserve the cleaner's re-ask and HEIC notices without issuing a preview link; a
-/// photo left off re-shows the page photo ask (D-6520 words, no new copy).
+/// photo left off re-shows the page photo ask, in the same words.
 async fn rejected_photo(
     db: &mut PgConnection,
     post: PagePhotoPost,
@@ -568,9 +568,9 @@ struct RenderEffects<'a> {
     notices: Vec<Uuid>,
 }
 
-/// INT-041, INT-027, TXT-032: prepared verified-page POST with the raw address kept in the
-/// vault path. The renderer returns its output and completion time only on success; a failed
-/// render rolls back the turn and all effects. T801 must wire its actual HTML renderer here.
+/// [`web_dispatch_rendered_with_number`] without a texting number, for tests. The raw address goes
+/// only to the vault. The renderer returns its output and completion time only on success; a
+/// failed render rolls back the turn and all its effects (INT-041, INT-027, TXT-032).
 /// # Errors
 /// Unauthorized request, failed intake, failed render or failed durable commit.
 pub async fn web_dispatch_rendered<R>(
@@ -584,7 +584,7 @@ pub async fn web_dispatch_rendered<R>(
         .await
 }
 
-/// INT-050, CON-025: prepared page turn with the resolved T725 public homeowner number.
+/// Runs a page turn and renders its page, with the number homeowners text (INT-050, CON-025).
 /// The composition caller must obtain the number from `homeowner_texting_number`.
 /// # Errors
 /// As `web_dispatch_rendered`.
@@ -605,7 +605,7 @@ pub async fn web_dispatch_rendered_with_number<R>(
     Ok((turn, output))
 }
 
-/// INT-041: the legacy API can return page replies, but cannot claim to have rendered HTML.
+/// INT-041: a turn whose replies are returned as data, so it can't start the card's timer.
 pub(crate) async fn unrendered_turn(
     db: &mut PgConnection,
     ids: (Uuid, Uuid),
@@ -693,7 +693,8 @@ async fn commit_render_effects(
     Ok(())
 }
 
-/// INT-041: re-show the exact still-waiting revision through the page sink; never starts a timer.
+/// Only tests call this. Shows the still-waiting card again on the page, exactly as it was, and
+/// never starts a timer (INT-041).
 /// # Errors
 /// Unauthorized page or failed card read/render.
 pub async fn reshow_page_card(
@@ -1371,7 +1372,7 @@ async fn reply(
     settings: Settings,
 ) -> Result<Replay, ChatError> {
     let language = wanted_language(raw, None);
-    // Page-only copy, English and Spanish; T801 serves it (cold read and copy panel: T864).
+    // Page-only words, English and Spanish. The chat page shows them.
     let body = if template == WEB_DESCRIBE_AGAIN_TEMPLATE {
         if language == Language::Es && settings.spanish_conversations_on {
             "Su código funcionó. No pudimos usar lo que escribió antes. Por favor, cuéntenos otra vez \

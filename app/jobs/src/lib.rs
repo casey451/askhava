@@ -1,9 +1,9 @@
-//! Jobs (`laftly-jobs`, layer 4): the job lifecycle state machine (JOB-001 to JOB-003, JOB-005,
-//! JOB-006; `docs/architecture.md` section 6).
+//! A job's life from request to finish (`laftly-jobs`, layer 4).
 //!
-//! Every job holds one of twelve statuses and moves only along the section 6 arrows; each move
-//! writes a status-history row and an audit row and queues the new status's timer in the same
-//! transaction. Other crates reach it only through [`api`].
+//! Every job has one of twelve statuses and moves only along the arrows in `docs/architecture.md`
+//! section 6. Each move writes its history row, its audit row and the next timer in one
+//! transaction. Other crates use only [`api`].
+//! Requirements: JOB-001, JOB-002, JOB-003, JOB-005, JOB-006.
 
 pub mod api;
 mod business_numbers;

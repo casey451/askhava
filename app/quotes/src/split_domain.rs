@@ -1,15 +1,13 @@
-//! Whether a piece of a quote's text completes
-//! a domain split by white space (PICK-007).
+//! Tells whether two pieces of text split by a space are really one web address.
 //!
-//! `intake`'s folded view asks [`joins`] at each run of white space, so "example\n.com",
-//! "example.\ncom" and "example. com" read as the domain they are, while "Pump replaced. Net price
-//! below" stays two sentences.
+//! "example. com" is one, while "Pump replaced. Net price below" is two sentences.
+//! Requirements: PICK-007.
 
 use crate::gate::HOST_ENDINGS;
 
 /// Domain endings that are also words a sentence starts with.
 pub(crate) const WORD_ENDINGS: [&str; 4] = ["net", "us", "co", "info"];
-/// The word-like endings D-7641 added; after a full stop they need more proof, since "TV not
+/// More endings that are also words; after a full stop they need more proof, since "TV not
 /// included" and "CA license" are everyday lines.
 pub(crate) const ADDED_WORD_ENDINGS: [&str; 7] = ["ai", "tv", "cc", "mx", "ca", "uk", "gov"];
 

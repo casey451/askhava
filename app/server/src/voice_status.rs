@@ -1,29 +1,10 @@
-//! Twilio's callbacks about the calls the app places: their progress and the safety call's key
-//! press (CALL-022, OPS-028, CON-035, SEC-016).
+//! Takes Twilio's reports on calls the app places itself, and the key pressed in a safety call.
 //!
-//! [`routes`] adds two POST routes. A delivery is taken only when its `X-Twilio-Signature` passed
-//! `adapters::api::verify_webhook` over `LAFTLY_PUBLIC_BASE_URL` plus the path and query; any
-//! other gets 403 and one log line. Twilio signs the query, which `calls` set when it placed the
-//! call, so nobody can change it.
-//!
-//! - [`STATUS_PATH`]: every status and answering-machine-detection callback. A safety call's
-//!   query is `calls::api::SafetyCall::query`; `calls::api::safety_call_status` decides the call
-//!   once, by the detection result or a final no-answer, and acknowledges the owner's alert when a
-//!   person answered. Even nondeciding progress can confirm placement. Evidence, placement
-//!   audit and answer commit independently. A failed step returns 500 and retries are safe.
-//!   Owner-bridge callbacks (`bridge=<alert>`) change nothing. Success returns 200.
-//! - [`KEY_PATH`]: the safety call's `Gather` action. `calls::api::safety_key_once` takes the key
-//!   once per call ("9" lists her number, CON-035) and the answer is hang-up TwiML. When that step
-//!   fails, `calls::api::queue_safety_key_retry` queues it (still hang-up TwiML). Twilio retries no
-//!   voice action on a non-2xx answer (it speaks an error or fetches the fallback URL; the stand-in
-//!   models no `Gather` or `Redirect`), so when the queue fails too the answer is 200 with
-//!   a short `<Pause>` and a POST `<Redirect>` back here carrying `Digits` and `attempt` in the
-//!   query (the redirect posts no `Digits` field); both are stripped before
-//!   `SafetyCall::from_query`. After [`KEY_ATTEMPTS`] redirects it says [`STOP_LINE`], hangs up and
-//!   raises `calls::api::SAFETY_KEY_LOST_ALERT` if it can. Only single
-//!   keypad keys can be retried. Other failed input goes straight to the spoken fallback.
-//!
-//! No phone, key or body is logged; a failure logs the error variant only (PRIV-016).
+//! An answered safety call acknowledges the owner's alert. Pressing 9 puts the number on the
+//! do-not-contact list, so that press must not be lost: a failure queues it, and if the queue fails
+//! too, the call is sent back here to try again. Twilio does not repeat a failed voice request by
+//! itself. Only deliveries with a valid Twilio signature are read. Never log a number or a key.
+//! Requirements: CALL-022, CON-035, OPS-028, PRIV-016, SEC-016.
 
 use std::sync::Arc;
 
@@ -87,8 +68,8 @@ async fn status(
     }
 }
 
-/// CALL-022, CON-035: the safety call's key press; hang-up TwiML once the key was
-/// taken or queued, else a bounded redirect back here, then the STOP line.
+/// The safety call's key press; hang-up TwiML once the key was taken or queued, else a bounded
+/// redirect back here, then the STOP line (CALL-022, CON-035).
 async fn key(State(h): State<Arc<Webhooks>>, uri: Uri, head: HeaderMap, body: Bytes) -> Response {
     let hook = match verified(&h, &uri, &head, &body) {
         Ok(hook) => hook,
@@ -152,8 +133,8 @@ async fn take_key(h: &Webhooks, call: &SafetyCall, digits: &str) -> bool {
     }
 }
 
-/// CALL-022, PRIV-016: carry only a single keypad key, never an arbitrary field.
-/// Encode both symbols so the hash cannot start a URL fragment.
+/// Carry only a single keypad key, never an arbitrary field. Encode both symbols so the hash cannot
+/// start a URL fragment (CALL-022, PRIV-016).
 fn encoded_key(digits: &str) -> Option<&str> {
     match digits.as_bytes() {
         [b'0'..=b'9'] => Some(digits),

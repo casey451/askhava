@@ -1,10 +1,9 @@
-//! [`DisputeStripe`] over the one HTTP Stripe
-//! client, `StripePayments` (FEE-027, FEE-050).
+//! Sends dispute evidence to Stripe over the one HTTP Stripe client.
 //!
-//! `submit_evidence` sends the evidence pack's `evidence[…]` fields with `submit=true` through
-//! the adapter's `submit_dispute_evidence` (`POST /v1/disputes/{id}`) under the key
-//! `run_dispute_submit` derives from the dispute. Before each attempt, `read_evidence_state`
-//! checks for submissions already accepted at Stripe, including a lost response.
+//! It implements [`DisputeStripe`] for `StripePayments`. Before each try, `read_evidence_state`
+//! asks Stripe whether evidence was already accepted, so a lost answer never leads to a second
+//! submission.
+//! Requirements: FEE-027, FEE-050.
 
 use laftly_adapters::api::{AdapterError, EvidenceState, IdempotencyKey, StripePayments};
 

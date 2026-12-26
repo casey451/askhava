@@ -1,20 +1,12 @@
 //! The daily delete of contacts made from a typed number that nobody proved.
-//! Requirements: PRIV-032, PRIV-001, CON-035.
 //!
-//! The web chat stores a typed number's contact before its code is checked. 48 hours after it was
-//! made, such a contact is deleted when no module holds a record of it ([`held`]); a right code ends
-//! its mark at once, so it is never asked about here. Only `server` may
-//! call every module, so the question is put here, one contact per transaction. The order matters:
-//!
-//! 1. `privacy` locks the contact and its mark, skipping one another transaction holds. A look-up of
-//!    the number, which every new use starts with, moves the mark first or waits for this one.
-//! 2. `messaging` locks the number's opt-outs and messages, or answers that one is being written.
-//! 3. Each module is asked, in a statement of its own, so a row committed before the lock is seen.
-//! 4. The contact is deleted and audited, or its mark is ended because a record keeps it, or it is
-//!    left as it is for the next run.
-//!
-//! Every reference to a contact is asked for; `tests/integration/tests/typed_contact_purge.rs` reads
-//! the database's ID columns and fails when one with a new name is not.
+//! The web chat stores a typed number before its code is checked. After 48 hours it goes, unless a
+//! module holds a record of it ([`held`]). The order of the steps keeps a contact somebody is about
+//! to use: `privacy` locks the contact and its mark, then `messaging` locks the number's opt-outs
+//! and messages, and only then is each module asked, one statement at a time, so a row committed
+//! before the lock is seen. Every reference to a contact must be asked for:
+//! `tests/integration/tests/typed_contact_purge.rs` fails when a new ID column is not.
+//! Requirements: CON-035, PRIV-001, PRIV-032.
 
 use jiff::Timestamp;
 use laftly_core::api::HandlerError;

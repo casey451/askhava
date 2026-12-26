@@ -1,27 +1,15 @@
-//! The public face of `laftly-messaging`: everything other crates may call.
+//! Lists everything other crates may call in `laftly-messaging`.
 //!
-//! Render a text from its template ID, pick the language it may use, count its segments, decide
-//! when it may be sent (quiet hours), queue and send it through the outbox once (TXT-009,
-//! TXT-011), keep the sender directory of business phones, record Twilio's inbound texts
-//! and status callbacks once per message ID (TXT-012), read a text's delivery status (TXT-013),
-//! keep the one suppression list and send only through its check (CON-008 to CON-017, CON-030,
-//! CON-035), answer HELP, INFO and AYUDA (CON-018), and tell a module above it when a homeowner
-//! text may go without handing it her number (`send_window`, QH-001, QH-006); retry a
-//! failed text and then email it or raise a call-back (TXT-014, TXT-015); queue and send every
-//! email once in the SEC-028 layout, holding bulk email above the daily limit's share (OPS-038);
-//! keep a homeowner's update channel (TXT-018); and decide web-and-email mode, a suspended
-//! number's routes and the one configured number per audience (`mode`, TXT-021 to TXT-024, CON-033),
-//! store each line's switch, suspension and launch channel
-//! and follow up an emergency while paused (`mode_state`);
-//! read a message log entry and cut bodies kept 30 days (`retention`, TXT-019, TXT-020); keep each
-//! job's notice log (`email_timing`, BIZ-045, OPS-037) and decide the open-cards and missed-cards
-//! emails (`open_cards_digest`, CARD-022; `missed_cards`, BIZ-044); store the homeowner's copy of
-//! the quote she accepted (`accepted_quote_email`, PICK-042, PICK-054); email an opted-out
-//! homeowner her confirmation while texting is off, or how to text again when she writes without
-//! START, else list her for the weekly digest (`optout_email`, CON-030, CON-016); count each Arizona
-//! week's opt-out rate by audience and alert at 3% of homeowners or 5% of businesses
-//! (`consent_alerts`, CON-022 to CON-024); and find the numbers past CON-022's 5 years and delete
-//! their old opt-out events and message logs for the daily consent sweep (`consent_purge`, CON-022).
+//! Other crates never reach past this file. In order of use: the text templates and quiet hours;
+//! the outbox and its sender; the suppression list and the opt-out, START and HELP replies; the
+//! email outbox and each kind of email; the switches that turn each line or Spanish on; the
+//! provider's webhooks; the message log with its deletions; and the figures for the owner's pages.
+//! Send a homeowner text only through the outbox, so the suppression list is always checked. `send`
+//! is here for tests only: it checks neither that list nor quiet hours.
+//! Requirements: BIZ-044, BIZ-045, CARD-022, CON-008 to CON-016, CON-017, CON-018, CON-022 to
+//! CON-024, CON-030, CON-033, CON-035, OPS-037, OPS-038, PICK-042, PICK-054, QH-001, QH-006,
+//! SEC-028, TXT-009, TXT-011, TXT-012, TXT-013, TXT-014, TXT-015, TXT-018, TXT-019, TXT-020,
+//! TXT-021 to TXT-024.
 
 pub use crate::accepted_quote_email::{
     ACCEPTED_QUOTE_TEMPLATE, AcceptedQuoteFacts, AcceptedQuoteSender, queue_accepted_quote,
@@ -203,6 +191,11 @@ pub use crate::update_emails::{
 /// (TXT-003). The language is the person's own, so an owner phone in English and a team phone in
 /// Spanish are rendered separately (BIZ-018, TXT-002).
 ///
+/// Spanish is used only when the caller says Spanish conversations are on for this text;
+/// some safety and opt-out texts stay in Spanish even when they are off. The caller
+/// passes every value the template names: a missing one is an error, never a blank in the
+/// text.
+///
 /// # Errors
 ///
 /// [`TemplateError::Unknown`] for an ID not in the registry, [`TemplateError::MissingValue`] when a
@@ -216,7 +209,11 @@ pub fn render(
     Registry::embedded()?.render(id, wanted, spanish_conversations_on, values)
 }
 
-/// Every template ID in the compiled-in registry, sorted (TXT-001).
+/// Used only by tests. Every template ID in the compiled-in registry, sorted (TXT-001).
+///
+/// Used only by tests, to check that no template is left without a sender or a purpose.
+/// It reads the registry built into the program, so it can't fail in a release that
+/// passed its tests.
 ///
 /// # Errors
 ///
@@ -248,6 +245,9 @@ struct AccountView<'a> {
 /// as paragraphs under `subject` in the shared layout with the business footer and the checked
 /// `postal` line, keyed by `template_id`, the `mailbox` ID and the sorted `subject_ids`; a repeat
 /// stores nothing. Returns the row ID and whether this call created it; [`send_email`] sends it.
+///
+/// Every business account email goes through here, so all of them share one layout, one
+/// sender and one kind of key. The why-line in the footer says it is an account notice.
 ///
 /// # Errors
 ///

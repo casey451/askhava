@@ -1,6 +1,6 @@
-//! Pure rules of the business records: the job-type checklist within the license and the town
-//! list (BIZ-004, BIZ-010, LIC-043), the events that may move a status (BIZ-009), and the
-//! self-pause and own quiet times rules (BIZ-010). No I/O.
+//! Holds the pure rules for job types, towns, status moves, pauses and quiet times.
+//!
+//! Requirements: BIZ-004, BIZ-009, BIZ-010, LIC-043.
 
 use std::collections::BTreeSet;
 
@@ -109,8 +109,8 @@ pub fn towns(towns: &[&str]) -> Result<Vec<String>, BusinessesError> {
     }
 }
 
-/// First minute after midnight inside the app-wide window, Arizona time (QH-001). It
-/// repeats `messaging`'s private window hours, which T182 may not change.
+/// First minute after midnight inside the app-wide window, Arizona time (QH-001). It repeats
+/// `messaging`'s own hours, which are private to that crate.
 pub const APP_OPEN_MINUTE: i16 = 8 * 60;
 /// First minute outside the app-wide window, so 19:59 is in and 20:00 is out (QH-001).
 pub const APP_CLOSE_MINUTE: i16 = 20 * 60;
@@ -175,11 +175,11 @@ impl OwnHours {
     }
 }
 
-/// Whether a business notice may go at `at`, Arizona wall-clock time (QH-002): inside the app-wide
-/// window and, when the business set its own quiet times, inside those too, so its own times only
-/// ever narrow the window (BIZ-010, QH-001, QH-005). It checks Arizona time only: the
-/// recipient's area-code time zone check (the stricter of Arizona and area-code time, QH-001,
-/// QH-003) and the QH-004 exceptions remain the sender's to apply.
+/// Not connected yet (see `docs/status.md`). Whether a business notice may go at `at`, Arizona
+/// wall-clock time (QH-002): inside the app-wide window and, when the business set its own quiet
+/// times, inside those too, so its own times only ever narrow the window (BIZ-010, QH-001, QH-005).
+/// It checks Arizona time only: the area-code time zone (QH-001, QH-003) and the QH-004 exceptions
+/// are the sender's to apply.
 #[must_use]
 pub fn may_notify(own: Option<OwnHours>, at: Time) -> bool {
     let minute = i16::from(at.hour()) * 60 + i16::from(at.minute());

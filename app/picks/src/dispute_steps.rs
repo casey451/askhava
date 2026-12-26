@@ -1,17 +1,14 @@
-//! The `picks.dispute_opened` handler that judges FEE-050's auto-submit condition for a bank
-//! dispute and marks it through
-//! `dispute_auto_submit` (FEE-027, FEE-050).
+//! Decides whether a bank dispute's evidence may be sent without the owner.
 //!
-//! `payments::api::record_dispute` queues two runs in the dispute's transaction: one at once and
-//! one at the due date less `SUBMIT_BEFORE`, so a call attempt or release recorded after the
-//! dispute opened still marks it before the submit task runs. A run gathers the pick's release row
-//! (`picks.release`), the call log of the line opened for that release (`calls::api::job_line`,
-//! `call_log`, each call read through `call_record`; a business call is an attempt) and the stored 3-D Secure result: with
-//! a Stripe client it first records it through `payments::api::record_three_ds_pool` before
-//! it takes its own connection, so no transaction and no pooled connection is held across the
-//! Stripe read (rust brain R11), then reads `three_ds_authenticated` (no row reads `false`).
-//! The mark and its submit task commit in one transaction; a dispute already marked or submitted
-//! is unchanged, so a retried or repeated run marks nothing twice (JOB-006). Payloads hold IDs only.
+//! It may when the release and a call attempt, or a 3-D Secure result, are on record. `payments`
+//! queues two runs of `picks.dispute_opened`: at once, and shortly before the evidence is sent, so
+//! a call made after the dispute opened still counts.
+//! A run reads the 3-D Secure result from Stripe before it takes its own connection: never hold a
+//! transaction or a pooled connection across a Stripe call.
+//! The mark and its submit task commit together, and a second run marks nothing twice. Payloads
+//! hold IDs only.
+//!
+//! Requirements: FEE-027, FEE-050, JOB-006.
 
 use jiff::Timestamp;
 use laftly_calls::api::{call_log, job_line};
@@ -60,6 +57,9 @@ async fn release_and_calls(
 /// client (none in dev and CI: only what is stored is read), reads the release, the call attempts
 /// and the stored result, and marks the dispute for auto-submit when they meet FEE-050; every
 /// other dispute waits for the owner. Safe to run twice.
+///
+/// A call counts only when the business made it on the line opened for this release. No stored 3-D
+/// Secure answer reads as "not checked", never as a yes.
 ///
 /// # Errors
 /// A fixed sentence for a malformed payload, or a failed Stripe read or database step (retried).

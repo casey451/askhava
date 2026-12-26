@@ -1,18 +1,13 @@
-//! The alert emails to the owner's alert address, the email-limit check and the hourly
-//! webhook-silence check (OPS-004, OPS-029, OPS-032, OPS-035,
-//! SEC-051).
+//! Emails the owner their alerts, and runs the hourly checks on email use and silent webhooks.
 //!
-//! `ops` decides what pushes (`ops::api::alerts_to_push`, `daytime_push_due`); this module sends.
-//! Every push is an email to the OPS-035 alert address, which the owner guide sets to notify on
-//! the owner's phone; nothing here sends a text, and an email can never break Do Not Disturb. A
-//! critical safety alert also queues one `core.task` of [`OWNER_ALERT_CALL_KIND`] holding the alert
-//! ID only, for the automated call. [`ALERT_PUSH_KIND`] runs every minute: it emails each alert
-//! that pushes now and records its push (the safe-mode clock), then the 9 a.m. or 3 p.m. push
-//! when one is due; an alert email the provider holds (OPS-038) is not recorded and goes on a later
-//! run once the hold ends, and the run itself does not fail. [`HOURLY_CHECKS_KIND`] runs `check_webhook_silence` (SEC-051) and
-//! [`check_email_use`] (OPS-004). With no sender (no provider or no alert address, dev and Ci only)
-//! both still run their checks and send nothing. The emails hold kind code names, record IDs and
-//! times only, never a homeowner detail (PRIV-006); the alert address is never logged.
+//! `ops` decides what goes now; this file sends it. A push is an email to the owner's alert
+//! address, never a text. A critical safety alert also queues one automated call
+//! ([`OWNER_ALERT_CALL_KIND`]). An alert email the provider holds is not marked as sent, so a later
+//! run sends it.
+//! With no email provider or alert address (dev and CI) the checks still run and nothing is sent.
+//! Emails hold alert codes, record IDs and times, never a homeowner detail. Never log the alert
+//! address.
+//! Requirements: OPS-004, OPS-029, OPS-032, OPS-035, OPS-038, PRIV-006, SEC-051.
 
 use std::sync::Arc;
 
@@ -41,7 +36,7 @@ use crate::templates::Language;
 pub const ALERT_PUSH_KIND: &str = "messaging.alert_push";
 /// The hourly task that runs the webhook-silence and email-use checks (SEC-051, OPS-004).
 pub const HOURLY_CHECKS_KIND: &str = "messaging.hourly_checks";
-/// OPS-035: the task kind of a critical safety alert's automated call (T484 places it).
+/// The task kind of a critical safety alert's automated call, which `calls` places (OPS-035).
 pub const OWNER_ALERT_CALL_KIND: &str = "calls.owner_alert_call";
 /// The email key template of one alert's push email.
 pub const ALERT_EMAIL_TEMPLATE: &str = "owner_alert_push";

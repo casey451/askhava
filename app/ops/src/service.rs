@@ -1,13 +1,11 @@
-//! Writing and reading the audit log, alerts and pause switches (JOB-005, OPS-003, OPS-010, OPS-011, PRIV-028).
+//! Writes and reads the audit log, alerts and pause switches.
 //!
-//! Every function takes the caller's connection, so a module passes `&mut *tx` and the audit row,
-//! the alert or the switch change commits or rolls back with its own state change (JOB-005,
-//! rust brain R11). `ops` is layer 1: it records rows and never sends or reads anything outside
-//! its own schema. The export is a paged read in `id` order after a cursor (OPS-010). It is not a
-//! stream cursor: identity values are taken at insert and can commit out of order, so a row may
-//! appear below a cursor already read. The off-database copy (OPS-011) must use a per-row
-//! `core.task` or outbox row inserted in the audit row's transaction, or read only below a safe
-//! horizon.
+//! Every function takes the caller's connection, so its row commits or rolls back with the caller's
+//! own change. The export reads the log page by page in ID order. That order is not the order of
+//! commits, so a late row can appear behind a page already read: a live copy must use a queued
+//! event per row, never this reader.
+//!
+//! Requirements: JOB-005, OPS-003, OPS-010, OPS-011, PRIV-028.
 
 use std::collections::HashSet;
 

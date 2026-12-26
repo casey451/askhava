@@ -1,8 +1,8 @@
-//! TD-FEE-14 (property layer; FEE-026, D-1542): for any order of refund triggers, hourly retries,
-//! Stripe answers and a dispute, `RefundStatus::next` sends nothing once the pick is refunded or
-//! its charge disputed, never sends while a try is unanswered except that try's own retry, blocks
-//! (and alerts) once, and a run whose tries all succeed ends refunded with one ledger entry.
-//! The database cases are `tests/integration/tests/disputes.rs`.
+//! Property tests: a pick is refunded at most once, in any order of events.
+//!
+//! Nothing is sent once a pick is refunded or its charge disputed, or while a try is unanswered.
+//! The database cases are in `tests/integration/tests/disputes.rs`.
+//! Requirements: FEE-026, TD-FEE-14.
 
 use proptest::prelude::*;
 

@@ -1,16 +1,9 @@
-//! The copy panel's page check (WORD-029, D-474, D-491, D-3890, D-4669): every `## Home ·` and
-//! `## Footer ·` block of `docs/copy/site-copy.md` shows on the home page as the copy file words
-//! it.
+//! Checks that the home page says what `docs/copy/site-copy.md` says.
 //!
-//! The home page is rendered with no database through `pages::home_page`: no banner, no numbers,
-//! the default `SitePages` and a fake request-box token; its market names come from
-//! `markets.yaml` as the page reads them. Each block is found by its heading, never by line
-//! number, and matched against the page's text content (tags stripped, entities decoded,
-//! whitespace collapsed): its trailing requirement citation in parentheses is dropped, and its
-//! sentences are found in order, each without its closing full stop. While the start line's block
-//! names the texting number, only its chat sentence is matched, as the page shows it before
-//! Gate C (D-3890 (3), WEB-017). The copy file is read at run time from the repository root, as
-//! `app/server/tests/home_request_box.rs` reads it (D-4692 (7)).
+//! Each `## Home ·` and `## Footer ·` block is found by its heading and matched against the page's
+//! text, sentence by sentence and in order. Where the block names the texting number, only its chat
+//! sentence is matched, as the page shows it before texting is live.
+//! Requirements: WORD-029, WEB-017.
 
 use crate::pages::{SitePages, home_page};
 

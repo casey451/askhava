@@ -1,8 +1,9 @@
-//! Resume the nightly open-charge pass across worker invocations.
+//! Lets the nightly reconcile carry on where it stopped, across several worker runs.
 //!
+//! Only the current step can commit a page. The page's rows, running totals and next task share
+//! that commit. Stripe is called before it, under the original night's keys, so a repeated step
+//! never refunds twice.
 //! Requirements: FEE-029, FEE-030.
-//! Only the current step can commit a page. Its rows, running totals and successor
-//! task share that commit. Stripe is called before it, under the original night's keys.
 
 use std::time::{Duration, Instant};
 

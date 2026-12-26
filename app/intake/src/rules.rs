@@ -1,17 +1,11 @@
-//! Pure rules for the first reply to a request (CON-001 to CON-004, CON-026, CON-027, CON-031).
+//! The intake rules that need no database: what to send first, and how to read a reply.
 //!
-//! [`plan`] decides, from whether this request already had its consent text and what the new
-//! message is, which texts go now and what the conversation does next. The consent text is the
-//! first message of every request (after the 911 text on a 911-list match, INT-004), it asks
-//! for no reply, carries no fee line (CON-003, the template's words), and it goes at most
-//! once per request. A text that is only an opt-out word
-//! or HELP, INFO or AYUDA was already answered by `messaging` and never gets the consent text.
-//! Every later reply is a conversation step, never a wait for consent (CON-027).
-//!
-//! The conversation rules are pure too: what opens a job ([`opens_job`], INT-007, INT-008),
-//! the INT-010 join window ([`joins_open_job`]) and, after it, the same-trade word-share rule
-//! ([`follow_up_joins`]), exact answers ([`pick_option`], INT-011, INT-012),
-//! the under-18 check ([`age_stop`], INT-038) and the name-and-address split (INT-027).
+//! [`plan`] decides which texts a message gets. The consent text comes first, after a 911 text if
+//! there is one, goes once per request, asks for no reply and names no fee.
+//! The rest reads words: the language, what opens a job, a wish to close one, and names and
+//! addresses.
+//! Requirements: CON-001 to CON-004, CON-003, CON-026, CON-027, CON-031, INT-004, INT-007, INT-008,
+//! INT-010, INT-011, INT-012, INT-027, INT-038.
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_messaging::api::Language;
@@ -33,10 +27,14 @@ pub const HURT_TEMPLATE: &str = "emergency_hurt";
 pub fn is_safety_template(template: &str) -> bool {
     matches!(template, SAFETY_TEMPLATE | HURT_TEMPLATE)
 }
-/// The CON-027 line for "who is this?" or "is this a real person?", put before the next question.
+/// The CON-027 line for "who is this?" or "is this a real person?", to go before the next
+/// question. Not connected yet: no reply sends it ([`Then::DiscloseThenAsk`]).
 pub const DISCLOSURE_TEMPLATE: &str = "who_is_this";
 
 /// What `messaging` and the reader found in one inbound text (flags and scrubbed words only).
+///
+/// An opt-out or a HELP was already answered when this gets here, so no rule in this file replies
+/// to it again. The consent text never goes out on one (CON-008, CON-018).
 #[derive(Debug, Clone, Copy)]
 pub struct Inbound<'a> {
     /// The scrubbed words (`privacy::api::read_inbound`), never the raw text.
@@ -51,7 +49,8 @@ pub struct Inbound<'a> {
     pub ai_spanish: Option<bool>,
 }
 
-/// The owner settings the first reply reads.
+/// The owner settings the first reply reads. Both are off by default, so a missing
+/// setting never turns Spanish texts or safety calls on.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Settings {
     /// "Spanish conversations" (TXT-039), off by default.
@@ -83,7 +82,8 @@ pub enum Then {
     FirstQuestion,
     /// A reply in the conversation: an intake answer, or the question asked again.
     IntakeReply,
-    /// The [`DISCLOSURE_TEMPLATE`] line, then the next question, in one text (CON-027).
+    /// The [`DISCLOSURE_TEMPLATE`] line, then the next question, in one text (CON-027). Not
+    /// connected yet: the callers treat this like [`Then::IntakeReply`], and the line never goes.
     DiscloseThenAsk,
 }
 
@@ -209,7 +209,7 @@ const SPANISH_WORDS: &[&str] = &[
     "huele",
 ];
 
-/// The keyword rule of D-065: two different Spanish words, or a letter only Spanish uses here.
+/// The keyword rule: two different Spanish words, or a letter only Spanish uses here.
 #[must_use]
 pub fn reads_spanish(words: &str) -> bool {
     if words.chars().any(|c| matches!(c, 'ñ' | 'Ñ' | '¿' | '¡')) {
@@ -490,7 +490,7 @@ pub fn split_name_address(raw: &str) -> Option<(String, String)> {
     Some((words[..at].join(" "), words[at..].join(" ")))
 }
 
-/// Folded words that never name a street (INT-027, D-6818 (frozen)): times, durations, weekdays,
+/// Folded words that never name a street (INT-027): times, durations, weekdays,
 /// connectors, polite filler and state names, English and Spanish, so "Zelda 5 y media",
 /// "Zelda 3 hrs", "Zelda 5 In the afternoon" or "Zelda 12 AZ 86403" is no address.
 const NOT_STREET: &[&str] = &[
@@ -660,7 +660,7 @@ const NOT_STREET: &[&str] = &[
     "less",
 ];
 
-/// Folded street-type words, English and Spanish (INT-027): D-6818's list (St, Ave,
+/// Folded street-type words, English and Spanish (INT-027): the usual ones (St, Ave,
 /// Blvd, Dr, Rd, Ln, Way, Ct, Pl, Cir, Pkwy, Hwy, Calle, Camino, Avenida) with their full forms and
 /// common Arizona types, so "12 sample st" and "12 Test Street" are streets in any case.
 const STREET_TYPE: &[&str] = &[

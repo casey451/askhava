@@ -1,10 +1,9 @@
-//! A stated age survives the street, house, code and digit-run scans, which never cross a sentence
-//! end or take an own-age form, while real-shaped addresses and codes are still cut whole
-//! (TD-AI-34; AI-002, INT-038; D-6090, D-6102).
+//! Tests that a stated age survives while real addresses and codes are still cut whole.
 //!
-//! Every case runs through `privacy::api::scrub` twice: with `CommonWords::default()` and with a
-//! replaced list. Each run's mismatches are collected so one failure lists every broken case. All
-//! addresses, codes and phones are fake.
+//! The street, house, code and digit passes never cross the end of a sentence. Every case runs with
+//! two word lists. All addresses, codes and phones are fake.
+//! Test design: TD-AI-34.
+//! Requirements: AI-002, INT-038.
 
 use crate::api::{CommonWords, Known, NameMemory, scrub};
 

@@ -1,9 +1,9 @@
-//! Read-only questions about the task queue that other modules ask before they decide (JOB-006).
+//! Questions other modules ask the task queue before they decide something. Read only.
 //!
-//! The retention purge (PRIV-007) must count a hold that is still on its way: a
-//! hold-producing task that has not finished (pending, running, or failed for good) means the
-//! hold it would place may not be in `privacy.retention_hold` yet, so the purge keeps the contact.
-//! [`unfinished`] answers that from `core.task` alone, by kind and dedupe-key prefix.
+//! The purge of old data must know about a hold that is still on its way. A task that should place
+//! one and has not finished means the hold may not be stored yet, so the purge keeps the contact.
+//! [`unfinished`] answers that, by kind and the start of the task's key.
+//! Requirements: JOB-006, PRIV-007.
 
 use jiff_sqlx::ToSqlx;
 use sqlx::PgConnection;

@@ -1,13 +1,11 @@
-//! The license class map: which ROC classes and subclassifications receive which job types, read
-//! from `docs/catalog/license_map.yaml` under one set of inheritance rules, the commercial-only stop
-//! at sign-up, the R-61 and R-62 project limits and each category's `launch_open` flag (LIC-035,
-//! LIC-043 to LIC-046).
+//! Which state license classes cover which job types, read from the reviewed license map.
 //!
-//! Pure, no database. Both catalog files are compiled in; [`ClassMap::shipped`] reads them once and
-//! a map that does not load covers nothing (fail closed). `quotes` fills `Holder::roc_covers` from
-//! [`ClassMap::covers`]; `businesses` calls [`ClassMap::sign_up`] with the classes the state record
-//! shows; the quote form calls [`ClassMap::check_project_limit`]. The words a business reads on a
-//! stop or a refusal are the portal's. Class names are catalog data, never a person's detail.
+//! `docs/catalog/license_map.yaml` is compiled in; a map that does not load covers nothing. There
+//! is no database here. [`ClassMap::covers`] answers for a card, and [`ClassMap::sign_up`] stops a
+//! business with only a commercial license. The words a business reads are the portal's. Not
+//! connected yet: [`ClassMap::check_project_limit`], the limit on a quote's price.
+//!
+//! Requirements: LIC-035, LIC-043, LIC-044, LIC-045, LIC-046.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
@@ -333,9 +331,11 @@ impl ClassMap {
         }
     }
 
-    /// LIC-045: a quote is refused when every class of the business that covers the job
-    /// type has an R4-9-103 project limit (R-61 $50,000, R-62 $5,000) and the top of the price is
-    /// above the highest of them; at the limit it is accepted. A trip-fee quote has no top.
+    /// Not connected yet: the quote form does not ask this (see `docs/status.md`).
+    ///
+    /// Refuses a quote when every class of the business that covers the job type has a project
+    /// limit (R-61 $50,000, R-62 $5,000, set by R4-9-103) and the top of the price is above the
+    /// highest of them. At the limit it is accepted. A trip-fee quote has no top (LIC-045).
     ///
     /// # Errors
     ///

@@ -1,32 +1,14 @@
-//! The homeowner's backup choice at
-//! the pick (PICK-047, PICK-046).
+//! Keeps the homeowner's backup choice, and moves an ended pick to it.
 //!
-//! On the quote page's pick review step she may name one other quote to go to if the business
-//! she picks can't take it; "No backup" is the default and Laftly never fills it in.
-//! [`choose_backup`] stores what the final Pick asked for, tied to her browser (the SHA256 of the
-//! page's CSRF token); it counts for nothing until [`bind_backup`] binds it to the pick in the
-//! transaction that stores the pick after her 6-digit code passed, so a forwarded link alone can
-//! neither set nor change it, and a pick made another way (a text "<n> YES") never inherits it.
-//! [`backup_changed`] tells the code step that pressing Pick again on the waiting quote
-//! asks for a different backup, so a code is needed. Each row is new
-//! (`migrations/0153_picks_backup_choice.sql`); the pick's latest bound row counts.
-//! [`backup_choice`] runs whenever a pick ends without an acceptance (the lapse,
-//! `confirm_reminders::lapse`; ineligibility at Confirm, `confirm::refused_at_confirm`; "Can't
-//! take it", a fee limit, a card not fixed, Stripe unreachable, the business leaving: their own
-//! tasks call it after ending the pick): the pick moves at once to the backup when it is still
-//! pickable, as a new page pick with its own pick notice and Confirm window (on an emergency job
-//! the job's 60 minutes restart, PICK-044), once per ended pick (`picks.backup_move`).
-//! [`backup_text`] is her text when it moved; with no backup the caller sends PICK-046's
-//! [`crate::confirm_reminders::lapse_text`].
-//!
-//! PICK-008: callers still name quotes by page place, but the rows
-//! hold the quotes' kept shown numbers (`quotes::api::shown_numbers`), which never change: a page
-//! place moves when a quote received earlier is confirmed later, and would name another business.
-//!
-//! PICK-047, SEC-014: a final Pick that asks again for what this browser
-//! last asked for that quote stores no row; any other choice is a new row, so the newest wins.
-//! [`ask_backup`] tells `portals` which it is, `portals` counts new ones per address, and
-//! [`store_backup`] then stores it with no second read of the page's quotes.
+//! On the page pick's review step the homeowner may name one other quote to go to if the first
+//! business can't take the job. "No backup" is the default. [`choose_backup`] ties the choice to
+//! the browser; it counts only once [`bind_backup`] binds it to the pick after the 6-digit code
+//! passed, so a forwarded link can't set it. A text pick never inherits one.
+//! [`backup_choice`] runs whenever a pick ends without an acceptance, at most once per ended pick,
+//! and makes a new page pick with its own notice and window.
+//! Rows hold the quote's kept shown number, never its place on the page: a place moves when an
+//! earlier quote is confirmed later, and would then name another business.
+//! Requirements: PICK-008, PICK-044, PICK-046, PICK-047, SEC-014.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -153,12 +135,13 @@ pub async fn ask_backup(
     Ok(Some((want, new)))
 }
 
-/// PICK-047, PICK-008: stores the backup asked for by `browser` with the final Pick
-/// of the quote at page place `for_quote` on `job`; `None` is "No backup". A backup that is the
-/// same quote or not an available quote on the page is stored as "No backup". Both quotes are
-/// stored by shown number; the answer is the kept backup's page place. A `for_quote` no longer on
-/// the page stores nothing, nor does the choice this browser last made for that quote. It
-/// counts for nothing until [`bind_backup`] binds it after her code passed.
+/// Used only by tests: `portals` calls [`ask_backup`] and [`store_backup`]. Stores the backup asked
+/// for by `browser` with the final Pick of the quote at page place `for_quote` on `job`; `None` is
+/// "No backup". A backup that is the same quote or not an available quote on the page is stored as
+/// "No backup". Both quotes are stored by shown number; the answer is the kept backup's page place.
+/// A `for_quote` no longer on the page stores nothing, nor does the choice this browser last made
+/// for that quote. It counts for nothing until [`bind_backup`] binds it after the code passed
+/// (PICK-047, PICK-008).
 ///
 /// # Errors
 ///

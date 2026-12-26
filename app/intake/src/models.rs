@@ -1,19 +1,18 @@
-//! Row types and queries of the `intake` schema (migration `0053_intake_tables.sql`).
+//! Row types and queries of the `intake` database tables.
 //!
-//! One row type per table; T181 added the consent and terms records (`0054_intake_terms_acceptance.sql`);
-//! T039, T040 and T043 add their queries here. T040 keeps a request's jobs as `intake_answer` rows
-//! (no new table); T050 adds the homeowner pause (`0076_intake_optout_jobs.sql`, CON-029);
-//! T251 adds the property's ZIP (`0165_intake_property_zip.sql`, INT-049) and the card sender's
-//! reads ([`insert_property`], [`property_town`]).
-//! Every row holds IDs, codes
-//! and times only, never a contact value or homeowner text (PRIV-001, PRIV-028).
+//! Every row holds IDs, codes and times only, never a phone, a name, an address or a homeowner's
+//! words: those live in the vault and in `quotes`.
+//! A request's steps and answers are `intake_answer` rows, where the newest row of a question wins.
+//! `lock_homeowner` is the lock every writer that opens or changes a request takes first.
+//! Requirements: CON-029, INT-049, PRIV-001, PRIV-028.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
-/// Why an intake call failed. No variant carries a value from a message (rust brain R5, R6).
+/// Why an intake call failed. No variant carries a value from a message, so an error
+/// can be logged.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum IntakeError {
     /// A database call failed.
@@ -64,7 +63,8 @@ pub enum IntakeError {
     Photo,
 }
 
-/// `intake.homeowner`: one person by vault contact ID.
+/// `intake.homeowner`: one person by vault contact ID. The phone, name and address are in the
+/// vault (`privacy`), so nothing here says who the person is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HomeownerRow {
     /// Row ID.
@@ -371,7 +371,7 @@ pub(crate) async fn consent_records_of(
 }
 
 /// Whether vault contact `contact` is a homeowner with an `sms` consent record, her own first
-/// inbound text; a `web_chat` record never counts (CON-021, CON-005, D-5848 R1-01).
+/// inbound text; a `web_chat` record never counts (CON-021, CON-005).
 pub(crate) async fn contact_consented(
     db: &mut PgConnection,
     contact: Uuid,
@@ -592,7 +592,7 @@ pub(crate) async fn mark_safe(
 }
 
 /// Whether `conversation` has a SAFE hold whose INT-004 warning was shown on the page
-/// (`warned_by = 'page'`, not yet answered SAFE): T858 leads every page reply with the INT-004
+/// (`warned_by = 'page'`, not yet answered SAFE): every page reply then starts with the INT-004
 /// words while it waits.
 pub(crate) async fn page_warned(
     db: &mut PgConnection,

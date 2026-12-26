@@ -1,25 +1,12 @@
-//! Tells whether a message says a person or a pet is hurt, or trapped and can't get out, now.
+//! Tells whether a message says a person or a pet is hurt or trapped now.
+//!
+//! It is the 911 list's last entry, for every trade. It reads who was harmed, not only that a harm
+//! word is there: "my dad is trapped under the deck" matches, "water is trapped under the deck"
+//! does not.
+//! In real doubt it matches: a needless 911 text costs little, a missed one a lot. A denial, a
+//! worry, an old injury and a bad back are job talk. It can miss an unusual wording. The word lists
+//! are in [`words`].
 //! Requirements: INT-002, INT-004.
-//!
-//! The 911 list's last entry, for every trade. It reads who was harmed, not only that a harm word
-//! stands in the message, so "my dad is trapped under the deck" matches and "water is trapped under
-//! the deck" does not. Each rule below looks for one way people say it, in English or Spanish:
-//!
-//! - [`harmed`]: a being in harm ("my dad is trapped", "she's unconscious", "está herido");
-//! - [`struck_by`]: harm done to a being ("my son got hit by a car");
-//! - [`stuck`]: a being or a hand held somewhere ("the dog is stuck under the deck");
-//! - [`no_sign_of_life`]: "isn't breathing", "isn't moving", "no despierta";
-//! - [`no_way_out`]: "can't get out", "can't get my dog out", "no puede salir";
-//! - [`fell`]: a fall from a height or into water ("my son fell off the roof");
-//! - [`fell_on`], [`fell_on_es`] and [`under_it`]: a thing that came down on someone;
-//! - [`hit`], [`wound`] and [`harm_es`]: a harm verb, then who or what part of the body took it;
-//! - [`shocked`]: a shock from something electric;
-//! - [`injury`]: a fall, a burn or a broken bone, unless the message gives it as the reason for a job.
-//!
-//! In real doubt about a person in danger now it matches: a needless 911 text costs little, a missed
-//! one a lot. A denial ("nobody was hurt"), a worry ("before someone gets hurt"), an old injury and a
-//! back that hurts are job talk. The word lists are in [`words`]; what it is known to miss is in D-7690.
-//! It reads the message with its street addresses, since "fell on my leg elm st" would lose the leg.
 
 mod injury;
 mod reader;

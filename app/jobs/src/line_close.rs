@@ -1,14 +1,11 @@
-//! The masked call line's close after a job ends early: one queued task per move (CALL-009,
-//! CALL-010, JOB-005).
+//! Asks for the masked phone line to be closed when a job ends early.
 //!
-//! `jobs` and `intake` may not call `calls` (`kit/layers.json`), so a cancel, a check-in
-//! PROBLEM or a check-in NO queues one [`LINE_CLOSE_KIND`] task on the mover's connection, right
-//! after the move applied, so it commits or rolls back with the move (R11). Its payload is
-//! `{"job", "number", "reason", "queued_at"}` (IDs, the job number, a reason code and the mover's
-//! `now` in RFC 3339, so `calls` closes only a line assigned by then; never a phone), and
-//! `server` runs `calls::api::run_close_line` on it. The dedupe key names the job's version after
-//! the move: `core.task` keeps a key once its task is done, so a per-job key would drop a later
-//! move's close (a re-pick after a no-show); `close_line` is idempotent, so a repeat is harmless.
+//! `jobs` and `intake` may not call `calls`, so this queues one task in the same transaction as the
+//! move, and `server` runs `calls::api::run_close_line` on it. The task holds IDs, the job number,
+//! a reason and the time, never a phone. Its key names the job's version: with the job alone, a
+//! second pick's close would be dropped as a repeat.
+//!
+//! Requirements: CALL-009, CALL-010, JOB-005.
 
 use jiff::Timestamp;
 use laftly_core::api::{NewTask, enqueue};

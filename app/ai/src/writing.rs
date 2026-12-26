@@ -1,17 +1,12 @@
-//! The four AI writing calls: the reworded next bank question, the one follow-up the set's brief
-//! allows, the job card and the project file (AI-010, AI-019, AI-021, AI-022, AI-025, AI-028,
-//! AI-029, CARD-010).
+//! Not connected yet: the four AI writing calls (see `docs/status.md`).
 //!
-//! Each call has its versioned instruction (in [`crate::models::INSTRUCTIONS`], AI-015), a request
-//! carrying only the scrubbed text inside the AI-025 tag (AI-004), no tools (AI-006) and its own
-//! schema from `schemas/intake_writing.json` in `output_config` (AI-022). [`write_scoped`] is the
-//! app's one gated entry, a sibling of `budget::read_scoped`: the AI-008 switch, the web-chat
-//! rule, then `budget::admit` (AI-021, AI-028), each on its own short connection; the provider is
-//! awaited with no connection held, inside the caller's time budget and AI-023's (AI-029); the
-//! call is recorded on a new connection. A reply failing its schema is discarded (AI-005); a kept
-//! text passes `accept_question` or `accept_document` (AI-019, AI-021, CARD-010), and a checked
-//! text with no letter or digit is blank. Every refusal, failure, hit or blank is
-//! [`Writing::Off`]: the caller sends the template or her own scrubbed words.
+//! They reword a question, ask one follow-up, and write the job card and the project file. Each has
+//! its own versioned instruction and schema and gets no tools. [`write_scoped`] is the one way in:
+//! it checks the AI switch and the budgets, then waits for the provider with no database connection
+//! held. Every refusal, failure or blank gives [`Writing::Off`], and the caller sends the fixed
+//! wording or the homeowner's own words.
+//! Requirements: AI-004, AI-005, AI-006, AI-008, AI-010, AI-015, AI-019, AI-021, AI-022, AI-023,
+//! AI-025, AI-028, AI-029, CARD-010.
 
 use std::time::Duration;
 
@@ -275,10 +270,12 @@ pub(crate) fn checked(kind: &WriteKind<'_>, text: &str, sources: &WriteSources<'
     }
 }
 
-/// Writes one text for the app (AI-008, AI-010, AI-019, AI-021, AI-028, AI-029): the AI-008
-/// switch, no call for an unverified web chat, then the AI-028 budgets of `call.kind`'s step
-/// (which replaces `scope.step`) and the AI-021 cap; the provider is awaited with no connection
-/// held, the call recorded with its scope on a new one, and the reply checked.
+/// Not connected yet: nothing calls this (see `docs/status.md`). Has the AI write one text.
+///
+/// It first checks the AI switch, refuses an unverified web chat, and reserves the budget of
+/// `call.kind`'s step (which replaces `scope.step`) and the daily cap. No database connection is
+/// held while it waits for the provider. Then it records the call and checks the reply
+/// (AI-008, AI-010, AI-019, AI-021, AI-028, AI-029).
 ///
 /// # Errors
 ///

@@ -1,10 +1,10 @@
-//! Shared pieces of every adapter: the derived idempotency key, the adapter
-//! error, the Twilio-shaped HTTP client that the texting, voice and Verify
-//! adapters share, the JSON or form client of the other vendors, and the guard
-//! for fetching a URL a person or vendor supplied (SEC-018, SEC-032, SEC-041).
+//! What every adapter shares: the idempotency key, the error type and the HTTP clients.
 //!
-//! There is one client per vendor and no fake code path: stand-in, sandbox and
-//! live differ only by the base URLs and credentials.
+//! It also holds the guard for fetching a link that a person or vendor supplied. There is one
+//! client per vendor and no fake code path: the stand-in, the sandbox and the live service differ
+//! only by base URL and credentials. Keep it that way, or the tests stop proving the code that goes
+//! live.
+//! Requirements: SEC-018, SEC-032, SEC-041.
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::Arc;
@@ -26,7 +26,7 @@ use crate::voice::TwilioVoice;
 /// The key every outside action carries (SEC-018): HMAC-SHA256 under the
 /// caller's `ID_SECRET` over the action name and the IDs the action is about,
 /// so a retry, or a replay after a restore, reproduces it, and it holds no
-/// personal data (`docs/brains/rust-production.md` R13). Built only by
+/// personal data. Built only by
 /// [`IdempotencyKey::derive`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IdempotencyKey(String);
@@ -58,7 +58,7 @@ impl IdempotencyKey {
 }
 
 /// Why an adapter call failed. No variant carries a URL, a phone number or a
-/// vendor message, only codes (R5, PRIV-016).
+/// vendor message, only codes (PRIV-016).
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum AdapterError {
     /// The request was never sent: the HTTP client could not be built or the
@@ -360,7 +360,7 @@ async fn exchange(
 }
 
 /// How a non-Twilio vendor client proves who it is; the secret never reaches
-/// `Debug` (R6).
+/// `Debug`.
 #[derive(Debug, Clone)]
 pub(crate) enum Auth {
     /// No credentials (public license lists).

@@ -1,6 +1,7 @@
-//! The contact-aware inbound read on a real database (TD-AI-19 privacy cases; AI-003, AI-020,
-//! PRIV-001 to PRIV-003, PRIV-007, PRIV-024, SEC-047; D-1752). Every name, phone and address is
-//! fictional; each test runs as the app role, so the grants of `0130` are what it relies on.
+//! Tests the scrub with known names on a real database, as the app's own database role.
+//! Every name, phone and address is fake.
+//! Test design: TD-AI-19.
+//! Requirements: AI-003, AI-020, PRIV-001, PRIV-002, PRIV-003, PRIV-007, PRIV-024, SEC-047.
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;

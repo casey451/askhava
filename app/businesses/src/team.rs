@@ -1,22 +1,15 @@
-//! Team members, their roles and the staff phones each linked (BIZ-023, CALL-012),
-//! and the notice-address lookup the enqueuing modules call before a business notice.
+//! Keeps a business's team, their roles, their phones and who gets each notice.
 //!
-//! Every change runs in one transaction with its audit row (JOB-005, R11): removing a member also
-//! unlinks every phone it linked, takes each out of `messaging`'s sender directory and enqueues one
-//! [`MEMBER_REMOVED_KIND`] event that `portals` handles by ending the member's sessions. A phone
-//! added or changed reaches the directory through [`SenderLink`], which the composition implements
-//! with `messaging::api::sender_add` and the vault, since `businesses` may not name `privacy`
-//! (`kit/layers.json`); a removal calls `messaging::api::sender_remove` itself. A phone a
-//! member other than the owner links or changes is then held out of the directory
-//! (`messaging::api::sender_hold`) until the owner approves it in `phone_approval` (BIZ-033).
-//! No number or email is stored or logged here, only opaque IDs and a number's last 4
-//! digits (PRIV-001, PRIV-028).
+//! Only the owner changes members; only the owner or a "Confirm and billing" member links or
+//! changes a phone, and only the owner the main one. Each lookup uses the business and the ID
+//! together, so one business never reaches another's rows. Removing a member unlinks their phones
+//! and ends their sessions.
+//! A phone someone other than the owner links stays out of the sender directory until the owner
+//! approves it. Only IDs and a number's last 4 digits are stored here.
+//! Not connected yet: no page calls [`add_member`], so a team can't grow beyond its owner (see
+//! `docs/status.md`).
 //!
-//! Every change but [`add_owner`] names who acts, an [`Acting`] member of the business: only the
-//! owner adds, changes or removes members (BIZ-023), only the owner or a "Confirm and billing"
-//! member links, changes or unlinks a phone, and only the owner the main phone (CALL-012). Every
-//! lookup is by business and ID together, so one business never reaches another's rows. The audit
-//! row's actor is the business: `ops`' `Actor` has no member variant yet.
+//! Requirements: BIZ-023, BIZ-033, CALL-012, JOB-005, PRIV-001, PRIV-028.
 
 use std::future::Future;
 
@@ -32,6 +25,8 @@ use sqlx::{Connection, PgConnection};
 
 /// The `core.task` kind enqueued once per removed member; `portals` ends that member's sessions
 /// (TD-BIZ-06). Payload: `{"business": <id>, "member": <id>}`.
+///
+/// `portals` handles it by ending every session the person had.
 pub const MEMBER_REMOVED_KIND: &str = "businesses.member_removed";
 const MEMBER: &str = "businesses.team_member";
 pub(crate) const PHONE: &str = "businesses.staff_phone";
@@ -39,6 +34,11 @@ pub(crate) const PHONE: &str = "businesses.staff_phone";
 /// Who makes a team or phone change: a current member of `business`, as the caller's signed-in
 /// session names them (BIZ-023, CALL-012). A member of another business is refused as
 /// [`TeamError::NotAllowed`].
+///
+/// The audit row names the business as the actor, not the
+/// member, because the audit log has no kind for a member yet.
+/// The caller must take it from the signed-in session, never
+/// from a form.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Acting {
     /// The business account the change is made on.
@@ -47,7 +47,7 @@ pub struct Acting {
     pub member: Uuid,
 }
 
-/// Why a team or phone call failed. No variant carries a value (rust brain R5, R6).
+/// Why a team or phone call failed. No variant carries a value, so none can reach a log.
 #[derive(Debug, Clone, Copy, thiserror::Error, PartialEq, Eq)]
 pub enum TeamError {
     /// A database call failed.
@@ -395,9 +395,9 @@ pub async fn add_owner(
     Ok(id)
 }
 
-/// Adds a member of `by.business` signing in with email `mailbox`, holding `roles`; only the
-/// owner may (BIZ-023). Audited. Refused when `mailbox` is the verified backup of a current
-/// member of the business (BIZ-043), checked under [`lock_mailbox`].
+/// Not connected yet: no page adds a member (see `docs/status.md`). Adds one who signs in with
+/// `mailbox` and holds `roles`; only the owner may (BIZ-023). Refused when `mailbox` is a current
+/// member's verified backup (BIZ-043), checked under [`lock_mailbox`].
 ///
 /// # Errors
 ///
@@ -678,9 +678,9 @@ async fn set_number(
     .map(|_| ())
 }
 
-/// Unlinks phone `line` of `by.business` and takes it out of the sender directory at once; only
-/// the owner or a "Confirm and billing" member may,
-/// only the owner for the main phone (CALL-012).
+/// Not connected yet: no page unlinks one phone (see `docs/status.md`). Unlinks phone `line` of
+/// `by.business` and takes it out of the sender directory at once; only the owner or a "Confirm and
+/// billing" member may, only the owner for the main phone (CALL-012).
 ///
 /// # Errors
 ///
@@ -750,8 +750,8 @@ pub async fn members(
 }
 
 /// The opaque email IDs a notice of `purpose` goes to: the owner plus every current member whose
-/// roles fit it, the owner first. `quotes`, `picks` and `businesses` call it before
-/// enqueuing a notice; T149 adds backup addresses and T196 verification.
+/// roles fit it, the owner first. `quotes`, `picks` and `businesses` call it before they queue a
+/// notice. This is the plain list: `backup_address::notice_addresses` adds the verified backups.
 ///
 /// # Errors
 ///

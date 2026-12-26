@@ -1,19 +1,13 @@
-//! Calls (`laftly-calls`, layer 5): masked numbers and masked calls (docs/architecture.md
-//! section 3).
+//! Masked numbers and masked calls (`laftly-calls`, layer 5).
 //!
-//! T076 built the masked-number pool: each connected job gets a number from the fixed pool in
-//! settings, never bought by the app, one no other active job of the same homeowner or business is
-//! using when one is free, otherwise a shared one with PIN routing and one open number-pool alert
-//! to the owner (CALL-001, CALL-002, CALL-017); and the suppression-list check before any automated
-//! call (CON-035, CALL-014). Calls are built on standard programmable voice only, never Twilio
-//! Proxy (CALL-021). Calls are never recorded, and each finished call is logged with who
-//! called, who answered and its length; a person answering is talking, a machine never is
-//! (CALL-006 to CALL-008). Lines close on cancel, no-show, complaint or after 30 days, the
-//! staff-phone approval gate, the LINK request and the Laftly number's greeting (CALL-009 to
-//! CALL-012, CALL-018, CALL-020). Relay-friendly PIN prompts, the homeowner's code call, the
-//! safety voice call behind its switch and the owner's bridge to a homeowner (CALL-013 to CALL-016,
-//! CALL-019, CALL-022, CALL-023, OPS-028). The who's-calling text after a release (TXT-027,
-//! QH-004, `whos_calling`). Other crates reach it only through [`api`].
+//! After a pick is paid, both sides talk through a number from a fixed pool, so neither sees the
+//! other's. The app never buys a number. When no free number is left, two jobs share one and a PIN
+//! tells them apart. Calls are never recorded; each finished call is logged with who called, who
+//! answered and how long it took. Lines close on a cancel, a no-show, a complaint or after 30 days.
+//! The safety call and the calls to the owner are here too. Other crates use only [`api`].
+//! Requirements: CALL-001, CALL-002, CALL-006, CALL-007, CALL-008, CALL-009, CALL-010, CALL-011,
+//! CALL-012, CALL-013, CALL-014, CALL-015, CALL-016, CALL-017, CALL-018, CALL-019, CALL-020,
+//! CALL-021, CALL-022, CALL-023, CON-035, OPS-028, QH-004, TXT-027.
 
 pub mod api;
 mod call_back;

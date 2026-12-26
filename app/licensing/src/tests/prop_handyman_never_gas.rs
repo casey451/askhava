@@ -1,12 +1,11 @@
-//! Property tests of the handyman block and limit (TD-LIC-09, TD-LIC-08; AI-012, LIC-019,
-//! LIC-021, LIC-022; rust-production R17).
+//! Tests over random jobs that a handyman never gets gas, alarm, sprinkler or permit work.
 //!
-//! For any job, any business and any AI reading: a request whose text holds a gas keyword, a
-//! smoke-alarm, fire-sprinkler or permit phrase (D-2637), in any of D-7416's wordings and with a
-//! dash for any space, or whose candidates include a gas,
-//! smoke-alarm, sprinkler or permit-type job type, never gets a handyman card. A handyman
-//! construction quote is accepted exactly when certified and under $1,000 at its top, judged on
-//! its own price alone (LIC-023, D-2407). Every text is fake.
+//! It holds for any business, any AI reading and any wording. A construction quote is accepted
+//! exactly when the business is certified and the top price is under $1,000, judged on its own.
+//! Texts are fake.
+//!
+//! Test design: TD-LIC-09, TD-LIC-08.
+//! Requirements: AI-012, LIC-019, LIC-021, LIC-022, LIC-023.
 
 use proptest::prelude::*;
 

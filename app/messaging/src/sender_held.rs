@@ -1,13 +1,10 @@
-//! The hold on a phone waiting for the owner's approval (BIZ-033, CALL-012).
+//! Keeps a staff phone out of the sender directory until the owner approves it.
 //!
-//! A phone a member other than the owner links or changes is filed in the sender directory as
-//! usual, then [`sender_hold`] moves its digests into `messaging.sender_held`, so neither
-//! `sender_business` nor `sender_line` finds it. The owner's approval calls [`sender_release`],
-//! which moves them back; a decline, unlink, number change or member removal calls
-//! [`sender_drop_held`]. Each move runs in a savepoint of the caller's transaction: a digest another
-//! phone holds rolls back only the savepoint and is [`OutboxError::SenderTaken`], so nothing moves
-//! and the caller's transaction stays usable. Only keyed digests move, never a number, and no
-//! digest is logged (PRIV-002).
+//! When someone other than the owner links a phone, [`sender_hold`] moves its digests aside, so a
+//! text from it is not taken as the business's. Approval moves them back ([`sender_release`]); a
+//! refusal or removal deletes them ([`sender_drop_held`]). If another phone already holds a digest,
+//! nothing moves and the caller's transaction stays usable. Only digests move, never a number.
+//! Requirements: BIZ-033, CALL-012, PRIV-002.
 
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};

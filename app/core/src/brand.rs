@@ -1,12 +1,12 @@
-//! The brand as data (WORD-001, WORD-008, WORD-021, TXT-006, FEE-049).
+//! The brand name, phone, email and web address as data, so no other code spells them out.
 //!
-//! The brand may change before launch, so no customer-visible code names it: everything reads
-//! [`brand()`]. The one source is `app/core/data/brand.json`, compiled in with `include_str!` and
-//! read by Python through `scripts/brand.py` with the same fields, tokens and checks.
-//! [`Brand::embedded`] parses and checks that file; each binary checks and installs it at start-up
-//! ([`install`], through `laftly_server::start_up`), and a test may install a fake one parsed
-//! with [`Brand::parse`]. [`Brand::fill`] replaces the brand tokens in a text template.
-//! `tests/docs/test_brand_literals.py` fails on a new brand literal under `app/`.
+//! The brand may change before launch, so everything a customer sees reads [`brand()`]. The one
+//! source is `app/core/data/brand.json`, compiled in here and read by Python through
+//! `scripts/brand.py`. Each program checks and installs it at start ([`install`]). [`Brand::fill`]
+//! puts it into a text. `tests/docs/test_brand_literals.py` fails on a new brand name written out
+//! under `app/`.
+//!
+//! Requirements: FEE-049, TXT-006, WORD-001, WORD-008, WORD-021.
 
 use std::sync::OnceLock;
 

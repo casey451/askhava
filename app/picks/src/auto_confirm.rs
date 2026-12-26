@@ -1,21 +1,15 @@
-//! The PICK-048 auto-confirm of a pick whose quote's box was ticked (PICK-048, PICK-056,
-//! FEE-014, FEE-016).
+//! Not connected yet: charges a business that agreed in advance to pay when it is picked.
 //!
-//! [`auto_confirm_plan`] is the pure rule: only a pick proven by the homeowner's Verify code on
-//! the quote page or by her signed-in portal session ([`PickProof`]) may auto-confirm, never a
-//! text pick; only while Stripe's written answer is filed and the box is ticked; and the tick is
-//! void when its author is no longer the owner or a current "Confirm and billing" member, the saved
-//! card changed, or the fee or the authorization version differs from the one shown at the tick.
-//! [`auto_confirm`] reads those facts (the tick and the written answer through `quotes::api`, the
-//! saved card and the fee fixed at the pick through `payments::api`, the members through
-//! `businesses::api`) and either makes the one off-session charge through
-//! `payments::api::charge_off_session`, or voids the tick and queues the
-//! [`AUTO_CONFIRM_VOID_KIND`] event the business's notice is built from. Anything but a
-//! charge leaves the pick waiting for the normal Confirm step and window (PICK-019) with the pick
-//! notice `place` already queued, and so does a pick no fee is due for: a free first win or repeat
-//! work (FEE-010, FEE-013) is never charged here, its tick is kept, and the business's own Confirm
-//! records it at $0; a success is released, as for a press, only from Stripe's
-//! verified event (PICK-022).
+//! Nothing calls [`auto_confirm`] today, so every pick waits for the business to press Confirm (see
+//! `docs/status.md`). [`auto_confirm_plan`] is the pure rule. It needs a pick proven by a Verify
+//! code or a portal session ([`PickProof`]), never a text pick, and Stripe's written answer on
+//! file. The tick is void when its author lost the right to confirm, or when the saved card, the
+//! fee or the authorization text changed since.
+//! [`auto_confirm`] makes the one off-session charge or voids the tick and queues
+//! [`AUTO_CONFIRM_VOID_KIND`]. Any other result leaves the pick to the normal Confirm step, as does
+//! a pick with no fee due. A success releases nothing here: only Stripe's verified event does.
+//!
+//! Requirements: FEE-010, FEE-013, FEE-014, FEE-016, PICK-019, PICK-022, PICK-048, PICK-056.
 
 use jiff::Timestamp;
 use laftly_businesses::api::members;
@@ -161,6 +155,12 @@ pub enum AutoPlan {
 
 /// PICK-048, PICK-056, FEE-014: the pure auto-confirm rule, in this order: the
 /// proof, the filed answer, the tick, a fee to charge, then each void condition.
+///
+/// A text pick never qualifies, because a text proves less than a code or a signed-in session. The
+/// tick is void once the person who made it is no longer the owner or a "Confirm and billing"
+/// member, once the saved card changed, or once the fee or the authorization text differs from what
+/// they saw. A pick with no fee due is skipped and its tick kept: the business's own Confirm
+/// records it at $0.
 #[must_use]
 pub const fn auto_confirm_plan(f: AutoFacts) -> AutoPlan {
     if matches!(f.proof, PickProof::Text) {
@@ -269,13 +269,13 @@ async fn facts(
     Ok((facts, fee))
 }
 
-/// PICK-048, PICK-056, FEE-014, FEE-016: runs the auto-confirm for `pick` right
-/// after the pick that `proof` proved committed: the one off-session charge when
-/// [`auto_confirm_plan`] says so, the void and its notice when the tick is void, else nothing.
-/// `emergency` is the job's emergency flag (PICK-044). A text pick never charges: a pick stored
-/// with channel `text` is read as [`PickProof::Text`] whatever `proof` says. Only a tick placed at
-/// or before the pick's `picked_at` counts (a tick after the pick never fires for it). A pick whose
-/// fee `waiver` says would be waived is [`Skip::NoFeeDue`]: nothing charged, the tick kept.
+/// Not connected yet (see `docs/status.md`). Runs the auto-confirm for `pick` right after the pick
+/// that `proof` proved committed: the one off-session charge when [`auto_confirm_plan`] says so,
+/// the void and its notice when the tick is void, else nothing. `emergency` is the job's emergency
+/// flag (PICK-044). A text pick never charges: a pick stored with channel `text` is read as
+/// [`PickProof::Text`] whatever `proof` says. Only a tick placed at or before the pick's
+/// `picked_at` counts. A pick whose fee `waiver` says would be waived is [`Skip::NoFeeDue`]:
+/// nothing charged, the tick kept (PICK-048, PICK-056, FEE-014, FEE-016).
 ///
 /// # Errors
 /// [`PicksError::Database`], [`PicksError::Quotes`] or [`PicksError::Outbox`]; a failed charge

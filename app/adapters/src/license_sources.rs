@@ -1,10 +1,10 @@
-//! The license-source adapter: the agencies' daily lists and the one live
-//! lookup behind one trait (SEC-032).
+//! Reads the agencies' daily license lists and does the one live license lookup.
 //!
-//! Every call only reads, so they take no idempotency key (`fetch_`, `lookup_`
-//! prefixes); the throttle on live lookups is `licensing`'s. The base
-//! URL is a setting: `file://` reads the fixture lists from a directory (the
-//! Phase 1 stand-in), `http(s)` reads the public lists (verification only).
+//! Every call only reads, so none takes an idempotency key. `licensing` limits how often the live
+//! lookup runs. The base URL is a setting: `file://` reads test lists from a folder, `http(s)`
+//! reads the public ones.
+//!
+//! Requirements: SEC-032.
 
 use std::future::Future;
 use std::path::PathBuf;

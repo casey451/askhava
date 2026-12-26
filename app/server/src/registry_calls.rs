@@ -1,4 +1,4 @@
-//! The worker's call handlers: the safety call, the owner's calls, "who's calling" and unreachable steps.
+//! The worker's call handlers: the safety call, the owner's calls, "who's calling" and missed calls.
 //!
 //! Requirements: CALL-019, CALL-022, OPS-028, OPS-035, QH-004, TXT-027, TXT-030.
 
@@ -14,10 +14,10 @@ use sqlx::types::Uuid;
 
 use super::startup_parts::vault_from;
 
-/// TXT-030, TXT-039: `picks.unreachable_step` through
-/// `picks::api::run_unreachable_step_consented` with [`job_language`], so the missed-call text and
-/// its email copy go in her request's language, and (CON-005) [`job_sms`], so a
-/// request without its own `sms` consent record gets no missed-call text.
+/// `picks.unreachable_step` through `picks::api::run_unreachable_step_consented` with
+/// [`job_language`], so the missed-call text and its email copy go in her request's language, and
+/// (CON-005) [`job_sms`], so a request without its own `sms` consent record gets no missed-call
+/// text (TXT-030, TXT-039).
 pub(super) fn register_unreachable_step(
     registry: &mut Registry,
     parts: Arc<laftly_picks::api::StepParts<laftly_adapters::api::StripePayments>>,
@@ -135,8 +135,8 @@ const OWNER_CALL_FAILED: laftly_core::api::HandlerError =
 /// OPS-035: the High alert about a critical alert whose automated call never got through.
 const OWNER_ALERT_FAILED: &str = "calls.owner_alert_failed";
 
-/// OPS-028, OPS-035: registers `calls.owner_alert_call` (T204 queues it per
-/// critical alert) and `calls.owner_bridge` (the owner portal's press) beside the safety call. In
+/// Registers `calls.owner_alert_call`, queued for each critical alert, and `calls.owner_bridge`,
+/// queued by a press in the owner portal (OPS-028, OPS-035). In
 /// test and live the dialer must be complete. In dev and CI both handlers register
 /// but a run without a known alternate, owner phone or callback origin dials nothing.
 pub(super) fn register_owner_calls(
@@ -256,10 +256,10 @@ async fn alert_never_called(pool: &PgPool, alert: Uuid) {
 }
 
 /// `calls.owner_bridge` (OPS-028): one press of "Call from the" brand "number":
-/// rings the owner and bridges him to the alert's homeowner with the INT-004 words read first. A
-/// rerun never dials after an unknown outcome, since it would ring them both again: that is logged
-/// and the task is done, since the owner pressed it himself, knows whether his phone rang and can
-/// press again. No owner phone, vault or known contact: fails, no dial.
+/// rings the owner and bridges them to the alert's homeowner, with the INT-004 words read first. A
+/// rerun never dials after an unknown outcome, since it would ring them both again. That is logged
+/// and the task is done: the owner pressed the button, knows whether the phone rang and can press
+/// again. No owner phone, vault or known contact: fails, no dial.
 async fn run_owner_bridge(
     pool: PgPool,
     parts: Arc<OwnerCallParts>,
@@ -321,9 +321,9 @@ fn job_language(
     Box::pin(async move { laftly_intake::api::job_language(db, job).await.ok() })
 }
 
-/// CON-005, CON-021: the `calls::api::JobSms` the call texts read her
-/// consent through: `intake::api::job_sms_consented` (the request's own `sms` record); `None` on
-/// a failed read, which fails the task (fail closed).
+/// The `calls::api::JobSms` the call texts read her consent through:
+/// `intake::api::job_sms_consented` (the request's own `sms` record); `None` on a failed read,
+/// which fails the task (fail closed) (CON-005, CON-021).
 fn job_sms(
     db: &mut sqlx::PgConnection,
     job: Uuid,
@@ -331,11 +331,11 @@ fn job_sms(
     Box::pin(async move { laftly_intake::api::job_sms_consented(db, job).await.ok() })
 }
 
-/// TXT-027, QH-004: with both vault keys, `calls.whos_calling`
-/// (`calls::api::run_whos_calling_consented`, T590: in her request's language through
-/// [`job_language`]; only for a request with its own `sms` record through [`job_sms`])
-/// with the `ID_SECRET` as outbox key and the vault for her send window; without them (dev and
-/// CI) nothing is registered and the tasks wait, as `vault_from` allows.
+/// With both vault keys, `calls.whos_calling` (`calls::api::run_whos_calling_consented`: in the
+/// request's language through [`job_language`]; only for a request with its own `sms` record
+/// through [`job_sms`]) with the `ID_SECRET` as outbox key and the vault for her send window;
+/// without them (dev and CI) nothing is registered and the tasks wait, as `vault_from` allows
+/// (TXT-027, QH-004).
 pub(super) fn register_whos_calling(
     registry: &mut Registry,
     settings: &Settings,
@@ -362,10 +362,10 @@ pub(super) fn register_whos_calling(
     Ok(())
 }
 
-/// CALL-019, CALL-022: registers `calls.safety_call` inside the Twilio
-/// settings branch, over the same settings as `picks.line_retry`, with [`SafetyParts`] built once;
-/// the switch is not captured (`calls::api::safety_switch` is read on each run).
-/// CON-035: beside it `calls.safety_key_retry` over the same parts' vault and clock.
+/// Registers `calls.safety_call` inside the Twilio settings branch, over the same settings as
+/// `picks.line_retry`, with [`SafetyParts`] built once; the switch is not captured
+/// (`calls::api::safety_switch` is read on each run). CON-035: beside it `calls.safety_key_retry`
+/// over the same parts' vault and clock (CALL-019, CALL-022).
 pub(super) fn register_safety_call(
     registry: &mut Registry,
     settings: &Settings,
@@ -399,8 +399,8 @@ pub(super) fn register_safety_call(
     Ok(())
 }
 
-/// OPS-028, OPS-035: name only the setting that prevents both calls.
-/// Settings already validates phone and callback formats when present.
+/// Name only the setting that prevents both calls. Settings already validates phone and callback
+/// formats when present (OPS-028, OPS-035).
 fn require_owner_dialer(settings: &Settings, alternate: bool) -> io::Result<()> {
     if settings.owner_phone().is_none() {
         return Err(io::Error::other("missing setting LAFTLY_OWNER_PHONE"));

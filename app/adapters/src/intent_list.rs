@@ -1,10 +1,9 @@
-//! A Stripe customer's PaymentIntents, read back
-//! to find one a pick already owns (FEE-047).
+//! Lists a Stripe customer's payments, to find one that a pick already owns.
 //!
-//! [`StripePayments::list_customer_intents`] pages `GET /v1/payment_intents?customer=`. It is the
-//! list, never `GET /v1/payment_intents/search`: Stripe says not to search right after a write,
-//! because a new intent shows there only a minute or more later, and an intent missed here would
-//! be made twice. Only IDs, the status, the amount and the pick are kept.
+//! It reads the list and never Stripe's search, which shows a new payment only after a minute or
+//! more. A payment missed here would be created twice. Only the IDs, status, amount and pick are
+//! kept.
+//! Requirements: FEE-047.
 
 use crate::base::{AdapterError, is_vendor_id};
 use crate::payments::{CHARGE_PAGE_MAX, StripePayments};

@@ -1,13 +1,12 @@
-//! The owner help page and its screened reply box (OPS-036, TD-OPS-23, SEC-005).
-//! `GET` [`OWNER_HELP_ROUTE`] lists the open help requests with their reply-by times
-//! and, for `?request=<id>`, that request's kept messages; `POST` [`OWNER_HELP_REPLY_ROUTE`]
-//! sends the owner's typed reply and `POST` [`OWNER_HELP_CLOSE_ROUTE`] closes or reopens the
-//! request (IDs in the form body, never the path). Every route reads `owner_principal` first.
-//! A reply goes only by text, only to a homeowner asker `intake::api::may_text` allows; every
-//! other asker is refused with "by email for now" and nothing is stored or queued (email
-//! replies are T740's). The typed text must pass `quotes::api::final_gate` unchanged once
-//! links on the brand's own domain are set aside. The form's one-time `press` ID is the
-//! reply's `body_ref`, so a double submit sends once.
+//! The owner's help page: open requests, their messages, and a reply box.
+//!
+//! A reply goes only by text, and only to a homeowner who may be texted. Anyone else is refused and
+//! nothing is stored, because replies by email are not built yet (see `docs/status.md`).
+//! Never break: the typed text must pass the same contact-detail check as a quote note, and the
+//! form's one-time `press` ID makes a double submit send once.
+//! IDs travel in the form body, never in the path. Every route checks the owner's session first. A
+//! closed request can be opened again, and nothing here deletes one. Test cases: TD-OPS-23.
+//! Requirements: OPS-036, SEC-005.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -62,7 +61,8 @@ pub enum ReplyRefusal {
     TooLong,
     /// The CARD-008 gate would change it: a phone, email, address or outside link.
     Screened,
-    /// A business, a help email, or a homeowner who cannot be texted: email is T740's.
+    /// A business, a help email, or a homeowner who can't be texted. Replies go by text only for
+    /// now: sending them by email is not built (see `docs/status.md`).
     EmailOnly,
     /// The server runs without the texting part (no `ID_SECRET`).
     NoTexting,
@@ -322,7 +322,7 @@ struct HelpQuery {
     request: String,
 }
 
-/// The posted IDs and text; a missing field is empty (D-3890: no path parameter).
+/// The posted IDs and text; a missing field is empty. The path carries no ID.
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct HelpForm {

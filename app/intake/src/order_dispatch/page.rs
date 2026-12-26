@@ -1,4 +1,4 @@
-//! The walker's page path: her first description, each later step and an open question shown again.
+//! The walker's page path: the first description, each later step, an open question again.
 //!
 //! Requirements: INT-021, INT-032, INT-043, INT-049.
 

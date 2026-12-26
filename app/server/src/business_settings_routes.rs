@@ -1,21 +1,9 @@
-//! The served service-area settings, "This inbox is shared" switch and homeowner-calls contact
-//! card (BIZ-010, BIZ-058, SEC-027, BIZ-046, SEC-019, A11Y-030).
+//! Serves the service-area settings, the shared-inbox switch and the homeowner-calls contact card.
 //!
-//! [`routes`] serves `GET` and `POST` [`SERVICE_AREA_SETTINGS_ROUTE`] over `portals`'
-//! `service_area_settings_page` and `change_service_area`, `POST` [`SHARED_INBOX_ROUTE`] over
-//! `set_inbox_shared` and `GET` [`CONTACT_CARD_ROUTE`] over `contact_card`; `build_router` always
-//! merges it. Every route reads `business_principal` first (no business person: `signed_out`), is
-//! `no-store`, and each `POST` passes `refuse_cross_site` and the CSRF form check and parses its
-//! form once (an unknown, repeated or bad field is a 422 that changes nothing, SEC-010).
-//!
-//! The settings page shows the stored base ZIP and radius to the owner or a "Confirm and billing"
-//! member; anyone else gets the one not-found page and an `authz_denied` event (SEC-019,
-//! SEC-048). A refused change re-renders with its problems and the typed values (422, A11Y-030);
-//! a saved one renders with its status line. The switch acts on the signed-in member's own inbox:
-//! with no step-up in the last 5 minutes it is a 303 to the step-up page returning to the portal
-//! home, else (or when turning it on without a texting phone, which changes nothing) a 303 to the
-//! home. Whether the member has a texting phone comes from `sign_in_lines` alone; no phone value
-//! leaves the vault. The card holds only the current masked pool numbers, never a homeowner's.
+//! "This inbox is shared" makes later confirmations ask for a code, so changing it needs a code
+//! from the last 5 minutes. The switch acts on the signed-in person's own inbox only. The contact
+//! card holds only Laftly's current masked numbers, never a homeowner's.
+//! Requirements: A11Y-030, BIZ-010, BIZ-046, BIZ-058, SEC-010, SEC-019, SEC-027, SEC-048.
 
 use std::net::IpAddr;
 use std::sync::Arc;
@@ -63,7 +51,7 @@ impl FromRef<Settings> for WebSecurity {
 #[derive(Clone, Copy)]
 struct ClientIp(IpAddr);
 
-/// BIZ-010, SEC-027, BIZ-046: the three paths over `pool`, the card listing the masked `numbers`.
+/// The three paths over `pool`, the card listing the masked `numbers` (BIZ-010, SEC-027, BIZ-046).
 pub fn routes(pool: PgPool, numbers: &[PoolNumber]) -> Router {
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
     let security = WebSecurity::new(pool.clone(), Arc::clone(&clock));
@@ -97,14 +85,14 @@ async fn note_client(mut request: Request, next: Next) -> Response {
     next.run(request).await
 }
 
-/// A failed read, change or render: a bare 500, logged once here without values (R5).
+/// A failed read, change or render: a bare 500, logged once here without values.
 fn failed(what: &'static str) -> Response {
     tracing::warn!(what, "business settings route failed");
     StatusCode::INTERNAL_SERVER_ERROR.into_response()
 }
 
-/// SEC-019, SEC-048: the portal's one not-found answer, recorded as an `authz_denied` event for
-/// `who` under the per-client cap; a failure to record is logged once and never changes it.
+/// The portal's one not-found answer, recorded as an `authz_denied` event for `who` under the
+/// per-client cap; a failure to record is logged once and never changes it (SEC-019, SEC-048).
 async fn denied(
     state: &Settings,
     (ip, route): (IpAddr, &str),

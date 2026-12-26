@@ -1,10 +1,10 @@
-//! Derived IDs, link tokens and webhook event keys (TD-CARD-06, TD-PICK-12, TD-SEC-16, TD-SEC-18;
-//! CARD-017, PICK-028, SEC-017, SEC-037, SEC-039).
+//! Tests derived IDs, link tokens and webhook event keys.
 //!
-//! Example cases: IDs are stable, differ by kind, job, business and secret; a token changes with
-//! its salt; a secret, salt or token of the wrong shape is refused; nothing secret reaches
-//! `Debug`; event keys keep Twilio pairs apart. The database cases (re-issue, revoke, 404,
-//! exactly-once) are in `tests/integration/tests/webhook_dedupe.rs`. All values are fake.
+//! IDs are stable and differ by kind, job, business and secret; a token changes with its salt; a
+//! malformed secret, salt or token is refused; nothing secret reaches `Debug`. The database cases
+//! are in `tests/integration/tests/webhook_dedupe.rs`. All values are fake.
+//! Test design: TD-CARD-06, TD-PICK-12, TD-SEC-16, TD-SEC-18.
+//! Requirements: CARD-017, PICK-028, SEC-017, SEC-037, SEC-039.
 
 use secrecy::SecretString;
 use sqlx::types::Uuid;

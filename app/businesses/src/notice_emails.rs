@@ -1,27 +1,15 @@
-//! The business account event emails (SEC-024,
-//! BIZ-033, BIZ-040, BIZ-042, BIZ-007, BIZ-050).
+//! Sends a business its account emails, such as a changed address or a linked phone.
 //!
-//! [`run_notice_email`] handles every kind in [`NOTICE_KINDS`]: it reads only the payload fields
-//! that kind needs (any other field is ignored), picks the people
-//! its spec line names, renders that kind's words in the person's language (BIZ-018) and queues
-//! one email per recipient through `messaging`'s account email outbox (the SEC-028 footer and the
-//! one sender), keyed by the template, the mailbox, the business and the task, so a retried or
-//! repeated task stores and sends each email once. Recipients: `backup_changed`, `sample_card` and
-//! `sample_pick` go to the payload's `to` mailboxes;
-//! `notice_address_changed` to the `old` address (SEC-024); `notice_address_returned` to the
-//! owner's main and backup addresses that may still get notices, never the returned one (BIZ-040);
-//! `phone_linked`, `after_hours_off`, `license_change` and `license_unknown` (LIC-008,
-//! stored under `license_change`'s template) to the owner's account address
-//! while it may get notices, else the owner's other addresses that may (`phone_linked` only while
-//! its member is on the team and the phone still waits with that number, JOB-006);
-//! `emergency_test` to a member's
-//! main address only while it may get notices, with no fallback (BIZ-040, BIZ-055).
-//! With no address left nothing is sent. The rows are stored in one transaction rolled back when
-//! none is new, so a repeat keeps no second Approve link. Every recipient's address, and
-//! `notice_address_returned`'s gone address, is read through [`NoticeParts::address`] on the bare
-//! connection before that transaction opens (a vault read refuses inside one).
-//! [`NoticeParts`] supplies contact reads, language, links and old-mailbox retention.
-//! Only the composition may call `privacy` and `portals`. No contacts or links are logged.
+//! [`run_notice_email`] handles every kind in [`NOTICE_KINDS`]. It picks who gets it, writes it in
+//! that person's language and stores one email each, so a retried task sends nothing twice. A
+//! changed address goes to the old one. News of a bounced address goes to the owner's other
+//! addresses, but nothing reports a bounce yet (see `docs/status.md`). If nobody can get it,
+//! nothing is sent.
+//! Each address is read before the transaction opens, because the vault refuses a read inside one.
+//! [`NoticeParts`] supplies addresses, languages and links from `server`; no address or link is
+//! logged.
+//! Requirements: BIZ-007, BIZ-018, BIZ-033, BIZ-040, BIZ-042, BIZ-050, BIZ-055, JOB-006, LIC-008,
+//! SEC-024, SEC-028.
 
 use std::future::Future;
 use std::sync::Arc;

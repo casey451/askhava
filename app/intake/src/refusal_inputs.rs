@@ -1,10 +1,9 @@
-//! The pure reading of a homeowner's kept words that feeds
-//! `routing::route`'s refusals. LIC-017: whether a moving request names a move that does not stay
-//! in Arizona, from folded phrase lists (as `routing`'s property-management list is),
-//! English and Spanish; a match is handed to `route` as `move_states` with one side not Arizona,
-//! so `routing::move_refused` decides. LIC-018's property-management reading stays in `routing`
-//! (`asks_property_management`); `order_dispatch` passes both inputs at the trade step (INT-016,
-//! INT-017) and again before a card is shown or sent.
+//! Reads whether a moving job leaves Arizona, from the homeowner's own words.
+//!
+//! Only moves inside Arizona may be passed on. This file looks for fixed phrases in English and
+//! Spanish; `routing` makes the decision. It runs at the trade step, and again before a card is
+//! shown or sent.
+//! Requirements: INT-016, INT-017, LIC-017, LIC-018.
 
 use crate::rules::fold;
 

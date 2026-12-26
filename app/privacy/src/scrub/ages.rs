@@ -57,7 +57,8 @@ pub(super) fn house_edge(tokens: &[Token], guard: &[bool], j: usize) -> bool {
 /// [`AGE_LEADS`] word, the words after it ([`form_anchor`]), then a [`child_age`] number, an
 /// age number word, a digit ordinal or a [`SCHOOL_WORDS`] word, and its [`TAIL_WORDS`]; or a
 /// leadless child age with a full age unit right after it ("12 years old"). The street, house,
-/// code, digit-run and spelled-email passes never take a guarded token, so the age reaches T898.
+/// code, digit-run and spelled-email passes never take a guarded token, so the age reaches
+/// `intake`'s check for a child.
 /// A number whose digits only reach a phone with the digits after it yields ([`yields`]).
 pub(super) fn age_guard(tokens: &[Token]) -> Vec<bool> {
     let mut guard = vec![false; tokens.len()];
@@ -206,7 +207,7 @@ fn child_age(word: &str) -> bool {
         && (rest.is_empty() || decimal || joined)
 }
 
-/// Whether the folded `word` starts a T898 or T912 lead (INT-038).
+/// Whether the folded `word` can start a phrase that states an age, as "I'm 12" does (INT-038).
 pub(super) fn age_lead(word: &str) -> bool {
     AGE_LEADS.contains(&word)
 }

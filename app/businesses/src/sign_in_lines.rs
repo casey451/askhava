@@ -1,15 +1,11 @@
-//! Where one team member's sign-in code may go, as opaque IDs (SEC-004).
+//! Says where a team member's sign-in code may go.
 //!
-//! `portals`' `CodeAddress::code_to` gets only a team-member row ID; the composition needs that
-//! member's business, sign-in mailbox and own texting lines to open the right number or address
-//! under `privacy`'s `BusinessPurpose::SignInCode`. [`sign_in_lines`] answers with IDs only, never
-//! an address or a number (PRIV-016): a removed member has none, and a line is listed only when
-//! that member linked it, it is not the business's main phone (a shared line, never "that
-//! person's own phone") and a text box is ticked for its current number by a current member (as
-//! `consent::may_text` reads it, CON-019), so a code never goes to another person's phone or to a
-//! number nobody ticked: after `team::set_number` raises the line's `number_version` the line is
-//! left out, and the code goes to the sign-in address, until the new number's box is ticked.
-//! The owner's approval of the line is not asked for here.
+//! [`sign_in_lines`] gives IDs only; `server` looks up the number or address. A phone is listed
+//! only when that member linked it, it is not the shared main phone, and a text box is ticked for
+//! its present number. So a code never goes to someone else's phone, or to a number nobody agreed
+//! to: after a number change it goes to the email. The owner's approval of the phone is not asked
+//! for here.
+//! Requirements: CON-019, PRIV-016, SEC-004.
 
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

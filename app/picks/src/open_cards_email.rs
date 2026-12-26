@@ -1,14 +1,14 @@
-//! The daily open-cards email's words and the monthly missed-cards line (CARD-022, BIZ-044,
-//! BIZ-038).
+//! Writes the daily open-cards email and the monthly missed-cards line.
 //!
-//! `messaging` sits below `quotes` and `picks`, so the words are built here. [`chosen_minutes`]
-//! reads a person's chosen times through `businesses::api` for `messaging::api::digest_goes`;
-//! the caller passes only active team members who get job cards (BIZ-037). [`open_cards_email`]
-//! lists the unquoted cards with at least `min_left` of their window left (trade, town, end time,
-//! Quote link) and, for a person who gets picks, each pick waiting for Confirm, first, with its
-//! end and Confirm link; with a pick waiting the subject names it. [`missed_cards_line`] is
-//! BIZ-044's account email. No homeowner detail, no marketing; wording from the brand file,
-//! English and Spanish.
+//! [`open_cards_email`] lists the job cards still open and, for a person who gets picks,
+//! each pick waiting for Confirm, first. [`chosen_minutes`] reads that person's chosen
+//! times. The caller passes only active members who get job cards.
+//!
+//! The words are built here because `messaging` sits below `quotes` and `picks`. They
+//! come from the brand file, in English and Spanish, with no homeowner detail and no
+//! marketing.
+//!
+//! Requirements: BIZ-037, BIZ-038, BIZ-044, CARD-022.
 
 use jiff::{SignedDuration, Timestamp, Zoned};
 use laftly_businesses::api::{OpenCardsTime, open_cards_times};

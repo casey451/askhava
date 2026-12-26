@@ -1,5 +1,5 @@
-//! The template registry (TD-TXT-01; TXT-001 to TXT-004, TXT-039, TXT-044, BIZ-018, WORD-008).
-//! Fake data only.
+//! Checks the text templates: both languages, the opening name, the length and the drafts.
+//! Requirements: BIZ-018, TXT-001 to TXT-004, TXT-039, TXT-044, WORD-008, TD-TXT-01.
 
 use laftly_core::api::brand;
 

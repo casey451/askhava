@@ -1,14 +1,14 @@
-//! The texting switches as the layers above `messaging`'s callers read them (TXT-035,
-//! BIZ-036, WEB-017, WEB-024, CON-005).
+//! Tells other crates whether texting is really on, for businesses and for homeowners.
 //!
-//! `site` may not call `messaging` (`kit/layers.json`), so its pages ask here. Both answers fail
-//! closed. Business texting counts as on only while the stored switch (`messaging.mode_state`,
-//! `messaging::api::load_lines`) is on and the business line's own sending number
-//! (`LAFTLY_BUSINESS_NUMBER`) is configured. The home page's texting number
-//! ([`homeowner_texting_number`]) is answered only from the Gate C launch instant
-//! (`LAFTLY_LAUNCH_DATE`) on, while the homeowner line has an open sender (switch on, number
-//! configured, not paused). The switch off, no number, no date or a failed read is off (the
-//! caller logs the read error), so a page never offers a channel nothing can send on.
+//! `site` can't call `messaging`, so its pages ask here. Business texting is on only
+//! when the stored switch is on and a number is set. [`homeowner_texting_number`] also
+//! needs the launch date to have come, and the homeowner line to be neither off nor
+//! paused.
+//!
+//! A missing number, a missing date or a failed read counts as off, so a page never
+//! offers a channel that can't send.
+//!
+//! Requirements: BIZ-036, CON-005, TXT-035, WEB-017, WEB-024.
 
 use jiff::Timestamp;
 use laftly_messaging::api::{ModeStateError, SendingNumber, load_lines};

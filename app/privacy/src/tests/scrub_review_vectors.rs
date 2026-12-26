@@ -1,10 +1,9 @@
-//! The CR-SCRUB review vectors (TD-AI-34; AI-002, INT-038; D-6166, D-6174, D-6176): the age
-//! guard never lets a phone or address through, and keeps the own-age forms it used to lose.
+//! Tests that keeping a stated age never lets a phone or an address through.
 //!
-//! Every case runs through `privacy::api::scrub` twice, with `CommonWords::default()` and with a
-//! replaced list, and its whole normalized output is compared exactly. `REGRESSIONS` each failed
-//! on main 313cff1e in at least one run; `CONTROLS` pass on main and after. All names, streets,
-//! codes and phones are fake (555-01xx).
+//! Every case runs with two word lists, and the whole output is compared exactly. `REGRESSIONS`
+//! once failed and `CONTROLS` always passed. All names, streets, codes and phones are fake.
+//! Test design: TD-AI-34.
+//! Requirements: AI-002, INT-038.
 
 use std::time::{Duration, Instant};
 

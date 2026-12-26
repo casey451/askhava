@@ -1,5 +1,6 @@
-//! No tools, nothing executed, no quote summaries, and the AI-021 output screen (TD-AI-02,
-//! TD-AI-06, TD-AI-10; AI-006, AI-010, AI-021, CARD-010).
+//! Tests that the AI gets no tools, runs nothing, and that its text is screened.
+//! Test design: TD-AI-02, TD-AI-06, TD-AI-10.
+//! Requirements: AI-006, AI-010, AI-021, CARD-010.
 
 use laftly_catalog::api::{RESTRICTED_WORDS, restricted_match};
 use laftly_core::api::brand;

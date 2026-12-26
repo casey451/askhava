@@ -1,4 +1,4 @@
-//! The crate's unit and property tests, one file per task (docs/architecture.md section 2).
+//! The crate's unit and property tests, one file per subject.
 
 mod csp_marker;
 mod data_download_mask;

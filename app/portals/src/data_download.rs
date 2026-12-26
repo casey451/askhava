@@ -1,28 +1,13 @@
-//! "Download my data" and the code-checked delete or copy request of the homeowner portal
-//! (PRIV-031).
+//! A homeowner's own data: the download, and the delete or copy request behind a code.
 //!
-//! [`download_file`] builds the file a signed-in homeowner downloads: her own requests, quotes,
-//! messages and consent records still held, as JSON, keeping only the items whose contact is hers
-//! and masking any phone number, email address or web address in the quotes and messages, so no
-//! business contact detail leaves in it. A delete or copy request is held until the Verify code
-//! sent to the number on file is typed back: [`open_request`] stores the request (an `ops` audit
-//! row whose ID is the request's and whose time is its received time) and texts a code;
-//! [`confirm_request`] acts only on a stored, unanswered request of hers younger than
-//! [`ANSWER_WITHIN`] and a correct code, so a code alone (the sign-in one included) acts on
-//! nothing; each code is bound to its own request by a local challenge with a try cap
-//! (`crate::code_challenge`, SEC-055), [`resend_request_code`] texts it again, and all
-//! three take the pool and hold no connection across Verify. A delete ([`delete_her_data`]) clears only her own jobs' photos
-//! (`intake::api::jobs_of_contact`) and the job text and cards stored under every request of hers
-//! (`quotes::api::forget_requests`, PRIV-008, PRIV-011) and blanks those jobs' feedback
-//! words (`jobs::api::purge_feedback`, JOB-017), in one transaction with its
-//! confirmed audit row (R11). The masking also catches a bare domain and a phone number split
-//! across lines. Each request is due [`ANSWER_WITHIN`] (30 days)
-//! after its stored received time ([`DataRequest::due_at`]). The number on file comes only from a
-//! realm-checked vault read ([`OnFile`], SEC-046). For a number on the suppression list the
-//! portal request is stored with no code ([`open_link_request`]) and confirmed by an email link
-//! (`crate::data_request_link`); both paths act through [`act_once`], so a
-//! code and a link together act once. Requests by email or the help form are T200's.
-//! The routes wait on homeowner sign-in being served.
+//! [`download_file`] writes the requests, quotes, messages and consent records still held as JSON.
+//! Phone numbers, emails and web addresses are masked, so no business's contact details leave in
+//! it.
+//! Never break: a request acts only when it is stored, unanswered, less than 30 days old and
+//! confirmed by its own code or emailed link; a code and a link together act once ([`act_once`]).
+//! Requests by email or the help form are answered with a link to the portal. A delete leaves some
+//! records until the timed clean-up (see `docs/status.md`).
+//! Requirements: PRIV-008, PRIV-011, PRIV-031, SEC-046, SEC-055, JOB-017.
 
 use std::collections::HashMap;
 use std::fmt;
@@ -53,13 +38,13 @@ use sqlx::{PgConnection, PgPool};
 use crate::code_challenge::{Purpose, open_challenge, reserve_try, use_challenge};
 use crate::homeowner_portal::OnFile;
 
-/// The download's path in the homeowner portal (not served yet).
+/// The download's path in the homeowner portal.
 pub const DOWNLOAD_ROUTE: &str = "/h/my-data";
 
-/// The path that opens a delete or copy request (not served yet).
+/// The path that opens a delete or copy request.
 pub const DATA_REQUEST_ROUTE: &str = "/h/my-data/request";
 
-/// The path of a request's code step (not served yet).
+/// The path of a request's code step.
 pub const DATA_CODE_ROUTE: &str = "/h/my-data/code";
 
 /// How long Laftly has to answer a delete or copy request (PRIV-031).
@@ -763,11 +748,12 @@ fn flush_run(out: &mut String, run: &mut String) {
     run.clear();
 }
 
-/// PRIV-031, CON-022: the items T820 added to her file: each of her jobs' scrubbed
+/// The rest of the homeowner's file: each job's scrubbed
 /// description ([`Section::Jobs`]), its intake answers ([`Section::Answers`], never a contact
 /// answer) and its feedback ([`Section::Feedback`]), then her opt-out, START and HELP records
 /// ([`Section::Consent`]). Each job's items carry the opening time of the request it opened with,
-/// else the job's status time. On the caller's connection; the error names the failed read.
+/// else the job's status time. On the caller's connection; the error names the failed read
+/// (PRIV-031, CON-022).
 ///
 /// # Errors
 /// The name of the read that failed.

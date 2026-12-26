@@ -1,18 +1,11 @@
-//! The plain-word auto-answers to a homeowner's
-//! next message after HELP (CON-034, CON-018).
+//! Answers a homeowner's common questions after they text HELP.
 //!
-//! [`help_question`] reads a message by plain word match, never by AI, against the fixed list of
-//! common questions: where the quotes are, how to close a request, whether it costs anything and
-//! whether this is a person. Only a short message ([`MAX_WORDS`]) that names exactly one question
-//! matches, so "my quote page says expired but the plumber said he quoted" is a help request, not
-//! the quotes answer. The close and cost answers are the registry's `close_howto` and
-//! `cost_answer`; the quotes and person answers are built here ([`quotes_answer`],
-//! [`person_answer`]), English and Spanish, each opening `<short name>:` and ending with the
-//! "reply with what's wrong" line, and are queued as [`QUOTES_ANSWER`] and [`PERSON_ANSWER`]
-//! (IDs outside the registry, as `pick_lapsed` is). [`answered_within`] reads `messaging.outbox`
-//! for any of the four answers sent to her in the last 24 hours, so her next message opens a
-//! help request instead (`intake`'s `reply_in` calls all of these). [`AUTO_ANSWERED_ACTION`] is
-//! the audit action of the digest line each answer writes.
+//! [`help_question`] matches plain words against a fixed list: where the quotes are, how to close a
+//! request, what it costs, and whether this is a person. It never uses AI. Only a short message
+//! ([`MAX_WORDS`]) that asks exactly one of them matches; anything else becomes a help request.
+//! [`answered_within`] says whether an answer went in the last 24 hours. If one did, the next
+//! message opens a help request instead.
+//! Requirements: CON-018, CON-034.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx as _;

@@ -1,26 +1,10 @@
-//! The hourly dead-letter check (OPS-004, JOB-006, IC-27).
+//! Alerts the owner, once an hour, about background tasks that failed for good.
 //!
-//! `core` fails a task whose kind has no registered handler with `NO_HANDLER` and dead-letters it
-//! after its attempts; `core` may not call `ops`, so it raises nothing. This worker task does,
-//! once an hour: in the test and live environments it reads each kind with such a dead letter
-//! (`core::api::dead_without_handler`) and raises one High [`ALERT`] per kind unless that kind's
-//! alert is still open (`ops::api::raise_alert_once`: the check and the raise under one advisory
-//! lock, so two checks at once raise one alert). In dev and ci it raises nothing, so a
-//! local queue of stand-in tasks never alerts.
-//!
-//! Both alert paths use a code name as the subject kind and log label. For malformed names
-//! they use `core.invalid_task_kind`. The ID still derives from the original task kind
-//! ([`kind_id`]), so distinct kinds remain distinct. Only the label and count go on the
-//! no-handler alert's error log line. Each run first queues the next hour's run under the hour's
-//! dedupe key, so a restart, a repeat or the worker's start-up seed ([`seed`]) never doubles it.
-//!
-//! Every other dead letter alerts too (a job timer, text or check-in that ran out of
-//! attempts): each run takes up to [`BATCH`] pending groups by kind and UTC day of
-//! death (`core::api::take_dead_day`, which leaves `NO_HANDLER` ones to the alert above) and
-//! raises one High [`DEAD_ALERT`] per kind and day, subject the kind with [`day_id`]. The once is a
-//! [`DEAD_ALERTED`] audit row on the same subject (`ops::api::audit_once`, in the alert's
-//! transaction), so a resolved alert is not raised again for that day; the count goes on the error
-//! log line, never a payload.
+//! `core` gives up on a task after its attempts but may not call `ops`, so it raises nothing
+//! itself. A task kind with no handler gets one alert while that is open; every other failure gets
+//! one per kind and day. Each run queues the next first, so a restart never doubles or ends the
+//! chain. An alert names the kind and a count, never a payload. In dev and CI nothing is raised.
+//! Requirements: JOB-006, OPS-004.
 
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -100,8 +84,8 @@ pub async fn ensure_schedule(db: &mut PgConnection, now: Timestamp) -> Result<()
     enqueue_if_idle(db, &task).await
 }
 
-/// OPS-004, JOB-006: queues the next hour's run, then, in test and live, raises one High
-/// [`ALERT`] per kind with a `NO_HANDLER` dead letter whose alert is not open.
+/// Queues the next hour's run, then, in test and live, raises one High [`ALERT`] per kind with a
+/// `NO_HANDLER` dead letter whose alert is not open (OPS-004, JOB-006).
 ///
 /// # Errors
 /// A fixed sentence when the queue or the alert table cannot be reached.

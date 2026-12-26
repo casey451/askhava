@@ -1,19 +1,11 @@
-//! The Payment pending wait's end, handed to
-//! `picks` (JOB-006, JOB-014, FEE-020, FEE-038).
+//! Hands the end of the payment wait to `picks`, which knows whether the pick is on hold.
 //!
-//! The wait itself (1 business hour, 60 clock minutes on an emergency job, `rules::timeout`) does
-//! not change, but `jobs`' timer no longer moves the job: `payments` holds the pick while a card
-//! fix, a Stripe-down release, an attempt in flight or a charge pause lasts, and only `picks`
-//! may ask it (`jobs` may not call `picks` or `payments`). So a live Payment pending timer
-//! queues one [`PAYMENT_RETURNED_KIND`] task `{job, version, timer}` on the timer's connection, and `server` runs
-//! `picks::api::run_payment_returned` on it, which restarts the wait while the pick is held and
-//! otherwise ends the pick and returns the job to Quotes ready. The dedupe key names the job, its
-//! version and its timer version, so each live timer queues one task and a restarted wait's next
-//! timer queues its own.
-//!
-//! [`entered_payment_pending_since`] reads `jobs.status_history`: whether a job
-//! entered Payment pending at or after an instant. `picks`' lapse uses it so a pick whose
-//! business pressed Confirm is never recorded `expired` (OPS-034); T670 uses it too.
+//! A pick may be on hold for a card fix, a Stripe outage or a pause on charges, and `jobs` may not
+//! ask. So the timer queues one [`PAYMENT_RETURNED_KIND`] task, and `picks` either restarts the
+//! wait or ends the pick. The key names the job, its version and its timer, so each timer queues
+//! one. [`entered_payment_pending_since`] says whether a job reached the payment step after a
+//! moment, so a pick whose business did press Confirm is never recorded as expired.
+//! Requirements: FEE-020, FEE-038, JOB-006, JOB-014, OPS-034.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -80,7 +72,7 @@ pub(crate) fn payment_returned_key(job: Uuid, version: i32, timer: i32) -> Strin
 
 /// JOB-006, JOB-014: lock the job after the waiting pick, then compare both
 /// counters. Keep the transaction open until the pick ends or the wait restarts.
-/// A job-only payload from before L-1431 must own this exact wait's dedupe key.
+/// An older payload names only the job; it counts only when its dedupe key is this exact wait's.
 ///
 /// # Errors
 /// [`JobsError::NotFound`] or [`JobsError::Database`] on a missing job or failed read.

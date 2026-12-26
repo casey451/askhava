@@ -1,9 +1,9 @@
-//! The audited plaintext reads of a contact: the grant, the audit rows and the hourly read-rate check.
+//! Opens a contact's fields: checks the grant, writes the audit rows and watches the hourly rate.
 //!
-//! [`read_audited`] writes one `ops.audit_log` row per field in the read's own transaction; an
-//! unregistered reader is refused and raises an alert.
-//! An in-crate comparison or scrub that hands on no plaintext is not a read;
-//! `tests/security/tests/vault_unaudited_opens.rs` lists the four that exist.
+//! [`read_audited`] writes one audit row per field in the read's own transaction; an unregistered
+//! reader is refused and raises an alert. A comparison or scrub inside this crate that hands on no
+//! plaintext is not a read; `tests/security/tests/vault_unaudited_opens.rs` lists the four that
+//! exist.
 //! Requirements: PRIV-003, PRIV-004, SEC-047.
 
 use std::sync::LazyLock;

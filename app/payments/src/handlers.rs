@@ -1,28 +1,28 @@
-//! What each charge answer starts, the payment timers and the `payments` events (FEE-016,
-//! FEE-018, FEE-019, FEE-020, FEE-037, FEE-038, FEE-041).
+//! Acts on each charge answer, and runs the payment timers and checks that follow.
 //!
-//! [`record`] stores an attempt's answer with its audit row and, in that transaction: a decline
-//! or bank approval opens the card-fix window (1 business hour, 60 clock minutes on an emergency
-//! job, PICK-044) and queues [`CARD_FIX_KIND`], which `picks::money_notices` turns into the
-//! business's notice (FEE-020); a success with the intent's `ch_` charge ID books the
-//! pick's FEE-042 evidence record, its `charge` ledger entry and its receipt ([`book_success`]),
-//! a success without one is recorded as undecided, as an unreadable answer is
-//! ([`answered`]), and on a pick `payments` already ended, queues its one
-//! late-success refund and alert through `late_success` (FEE-021), under the pick's
-//! `pick_intent` share lock so a concurrent [`end_pick`] is seen, and [`end_pick`] queues it for a
-//! success committed before it; no answer from Stripe
-//! starts the 4-hour release (FEE-018); an undecided attempt queues [`CHECK_KIND`] for 30 minutes
-//! later (FEE-019). A timer is a
-//! `payments.pay_timer` row plus a [`TIMER_KIND`] task at its due time; [`run_pay_timer`] asks
-//! Stripe once more: the 4-hour release ends the pick only while Stripe still cannot be reached,
-//! the card-fix window only on Stripe's word that the card still needs fixing, a paid pick stays,
-//! and anything Stripe has not settled asks again in 5 minutes; an ended pick raises
-//! [`PICK_ENDED_KIND`] for `picks` to offer the next quote. Every attempt has a check queued at
-//! its start, and a check that finds it still undecided queues the next (FEE-019). [`sync_pause`]
-//! stops every running timer while safe mode or the charging switch pauses charges and resumes
-//! each with the time it had left (FEE-038); [`run_pause_watch`] runs it every minute while a
-//! timer is open. `payments` calls neither `messaging` nor `picks`: every event is a `core.task`
-//! of IDs and times.
+//! [`record`] stores the answer. A decline opens the time to fix the card; no answer from Stripe
+//! starts the 4-hour release; a success is booked, or refunded once if the pick had already ended.
+//! [`run_pay_timer`] asks Stripe once more before it ends anything: a paid pick stays, and an
+//! unsettled one is asked about again in 5 minutes. Every attempt also has a check queued, which
+//! repeats while Stripe has not decided. [`sync_pause`] stops the timers while charging is paused,
+//! and gives each its remaining time afterwards.
+//! `payments` calls neither `messaging` nor `picks`: each event is a task that holds IDs and times.
+//!
+//! Requirements: FEE-016, FEE-018, FEE-019, FEE-020, FEE-021, FEE-037, FEE-038, FEE-041, FEE-042,
+//! PICK-044.
+
+// How the timers work. Each is a row in `payments.pay_timer` and a task at its due time. The
+// card-fix window is 1 business hour, or 60 clock minutes on an emergency job. The 4-hour release
+// ends a pick only if Stripe still can't be reached, and the card-fix window only if Stripe says
+// the card still needs fixing.
+//
+// A success with no charge ID is treated as undecided, as an answer we can't read is.
+//
+// A success on a pick that already ended queues one refund. Both sides take a lock on the pick's
+// intent, so whichever comes second sees the first.
+//
+// `run_pause_watch` runs every minute while a timer is open. A pick that ends raises
+// `PICK_ENDED_KIND`, and `picks` offers the homeowner's next choice.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
@@ -744,8 +744,8 @@ pub async fn card_fix_window(
     })
 }
 
-/// D-4292 lock order: record already owns this attempt. Hold the intent against new
-/// presses, then check a fresh snapshot before changing any status or evidence.
+/// Lock order: `record` already holds this attempt. Lock the intent against new presses next, then
+/// read again before any status or evidence changes.
 async fn still_latest(tx: &mut PgConnection, pick: Uuid, try_no: i32) -> Result<bool, ChargeError> {
     hold_pick(tx, pick).await?;
     Ok(latest(tx, pick)

@@ -1,13 +1,13 @@
-//! One AI call from request to record (AI-001, AI-006, AI-021, AI-023, AI-024, AI-025).
+//! Makes one AI call, from building the request to recording how it ended.
 //!
-//! [`call`] builds the request (the versioned instruction, the first 1,600 scrubbed characters in
-//! `<homeowner_message>`, the schema in `output_config`, the model setting, no tools: AI-006,
-//! AI-015, AI-022, AI-024, AI-025, AI-028), sends it with the AI-023 timeout and retries, uses
-//! the reply only on an `end_turn` stop with one schema-valid text block (AI-005); [`record`]
-//! stores the model ID, instruction version and request ID (AI-024), a key or spend alert once a
-//! day (AI-023) and the text-free reading (AI-013). Every other ending is [`AiOff::CallEnded`].
-//! The app's entry is `budget::read_scoped` (AI-028, AI-029); [`read_intake`] on a held
-//! connection is for tests, admitted under the daily cap only (AI-021).
+//! [`call`] sends the versioned instruction and the first 1,600 scrubbed characters, with no tools,
+//! and uses the answer only when it ended normally and fits the schema. [`record`] stores the
+//! outcome and IDs, never text, and raises one alert a day for a bad key or a spent budget.
+//! The app enters through `budget::read_scoped`. [`read_intake`] is for tests: it knows only the
+//! daily cap.
+//!
+//! Requirements: AI-001, AI-005, AI-006, AI-013, AI-015, AI-021, AI-022, AI-023, AI-024, AI-025,
+//! AI-028, AI-029.
 
 use std::collections::BTreeSet;
 use std::sync::{Mutex, PoisonError};

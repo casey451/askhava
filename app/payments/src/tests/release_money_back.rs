@@ -1,13 +1,10 @@
-//! FEE-026, PICK-022, SEC-030 (D-4419): a refund or a dispute sets no `ended_at` and Stripe still
-//! reports the intent `succeeded`, so every way a paid pick is cleared reads them before it
-//! clears. A pick whose stored success was refunded (here by Casey's press) or disputed before
-//! Stripe's resend of its success is never cleared by `paid_release` (L-0752), and the same holds
-//! for `held_release` and the re-clear's `Releasable::from_stored_success` (the class guard: one
-//! table over the three makers);
-//! none queues a late-success refund, since the money is already back or held by the bank.
+//! Checks that a pick whose money went back is never released.
 //!
-//! Stripe is a fake whose intent has succeeded for the pick; the webhook is signed with a fake
-//! secret. All IDs are fake.
+//! A refund or a dispute doesn't end the pick, and Stripe still calls the payment succeeded, so all
+//! three ways to clear a paid pick must read them first. None queues another refund: the money is
+//! already back, or held by the bank.
+//! Stripe is a fake, and the webhook is signed with a fake secret. All IDs are fake.
+//! Requirements: FEE-026, PICK-022, SEC-030.
 
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::Timestamp;

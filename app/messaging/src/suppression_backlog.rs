@@ -1,9 +1,9 @@
-//! How many opt-out listings the suppression re-keying batch still has to move (PRIV-024,
-//! CON-035).
+//! Counts the opt-outs still filed only under an old index key.
 //!
-//! `server rotate-keys` caps its [`crate::api::rekey_suppression_batch`] loop by this count and,
-//! once the batch returns 0, reports what is left as skipped: listings whose phone no contact
-//! holds, which the batch only logs as a warning. Only a count is read, never a digest.
+//! `server rotate-keys` uses the count to limit its [`crate::api::rekey_suppression_batch`] loop,
+//! and to report what was skipped: opt-outs whose phone no contact holds. It returns a count, never
+//! a digest.
+//! Requirements: CON-035, PRIV-024.
 
 use laftly_privacy::api::Vault;
 use sqlx::PgConnection;

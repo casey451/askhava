@@ -1,4 +1,4 @@
-//! In-crate tests for `laftly-catalog`.
+//! Unit tests for `laftly-catalog`.
 
 mod loader;
 mod markets;

@@ -1,16 +1,11 @@
-//! Help requests: one row per request, its message references and the HELP keyword times
-//! (OPS-036, CON-034, PRIV-030).
+//! Stores help requests, their messages and the times someone sent HELP.
 //!
-//! This module is the only writer of `ops.help_request`, `ops.help_message` and
-//! `ops.help_keyword` (`migrations/0194_help_requests.sql`) and their reader, beside
-//! `help_request_keys.rs`, which reads one homeowner's request IDs for "Delete my data". A message on an open request of the
-//! same asker within [`HelpLimits::join_within`] of its opening joins it with no new notification;
-//! any other opens a new request, notified at once unless [`HelpLimits::daily`] requests were
-//! already notified that Arizona day. Each request also gets one OPS-032 push item of
-//! [`HELP_PUSH_ITEM`], listed from its due time less 24 hours, or at once when the daily limit
-//! held its notification back, so it reaches the next 9 a.m. or 3 p.m. push. A message is kept as
-//! its `privacy.message_body` inbox ID (`body_ref`), never its words (PRIV-001). The caller keeps
-//! the words and sends the notification (`intake`, `messaging`): `ops` sends nothing.
+//! This is the only file that writes those tables. A message soon after an open request joins it
+//! with no new alert; any other opens a new one and tells the owner at once, up to
+//! [`HelpLimits::daily`] a day. Past that it waits for the next daytime push. A message is kept as
+//! an ID in `privacy`, never as words, and `ops` sends nothing: the caller does.
+//!
+//! Requirements: CON-034, OPS-032, OPS-036, PRIV-001, PRIV-030.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
@@ -25,7 +20,12 @@ pub const HELP_PUSH_ITEM: &str = "ops.help_request";
 /// CON-034: a HELP keyword counts for the next message within this long.
 pub const HELP_ANSWERED_WITHIN: SignedDuration = SignedDuration::from_hours(24);
 
-/// OPS-036's two limits (settings): the join window and the notifications a day.
+/// The two limits on help requests, both settings (OPS-036).
+///
+/// They keep one worried person from filling the owner's phone: several messages in a row become
+/// one request, and after a number of requests in a day the rest wait for the 9 a.m. or 3 p.m.
+/// push instead of buzzing at once.
+/// No request is ever dropped.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HelpLimits {
     /// A message within this long of an open request's opening joins it (1 hour).

@@ -1,6 +1,8 @@
-//! The pick review step and the pick result as rendered (TD-PICK-08, TD-PICK-28, TD-PICK-30,
-//! TD-PICK-24, TD-PICK-45, TD-A11Y-02; PICK-016, PICK-017, PICK-045, PICK-054, A11Y-014, A11Y-031). Fake
-//! request numbers and a fake 64-hex token only.
+//! Checks the review step and the result page of a pick, as rendered.
+//!
+//! Fake request numbers and a fake link token only. Test cases: TD-PICK-08, TD-PICK-28, TD-PICK-30,
+//! TD-PICK-24, TD-A11Y-02.
+//! Requirements: PICK-016, PICK-017, PICK-045, PICK-054, A11Y-014, A11Y-031.
 
 use askama::Template;
 

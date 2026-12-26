@@ -1,4 +1,4 @@
-//! Step 5: her town, the trade, and the coverage line for each of her jobs.
+//! Step 5: the town, the trade, and the coverage line for each job of the request.
 //!
 //! Requirements: CARD-001, INT-007, INT-009, INT-013, INT-014, INT-016, INT-017, INT-022, INT-029,
 //! INT-032, INT-049, LIC-017, LIC-018, LIC-043, LIC-046, PRIV-008.

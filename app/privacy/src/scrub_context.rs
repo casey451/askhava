@@ -1,15 +1,11 @@
-//! The contact-aware inbound read: a homeowner's text scrubbed with her vault name and every name
-//! she stated in an earlier text (AI-003, AI-020, PRIV-001 to PRIV-003).
+//! Scrubs a homeowner's text using the names already known for them.
 //!
-//! [`read_inbound_for`] opens her vault name under the existing `(Messaging, Inbound)` grant
-//! (audited and counted for SEC-047 once per text) and her sealed stated names
-//! (`privacy.stated_name`), scrubs with both, and seals any name the text newly states for the
-//! next one. It returns only the flags and the `ScrubbedText`: no plaintext leaves `privacy`, so,
-//! unlike the plaintext reads, it may run inside the caller's transaction, and its audit rows
-//! commit or roll back with it (D-1752 narrows D-752). The scrubber keeps its memory private, so
-//! the stored names reach it as further words of `Known::vault_name` (every word of which it
-//! removes), and a newly stated name is found by asking the scrubber, word by word, whether only
-//! this text's memory removes it.
+//! [`read_inbound_for`] opens the name in the vault and the names they stated before, scrubs with
+//! both, and seals any new name for next time. It hands on only the findings and the scrubbed text.
+//! No plaintext leaves, so unlike other reads it may run inside the caller's transaction. A new
+//! name is found by asking the scrubber, word by word, whether only this text made it cut the word.
+//!
+//! Requirements: AI-003, AI-020, PRIV-001, PRIV-002, PRIV-003, SEC-047.
 
 use std::collections::{BTreeSet, HashSet};
 
@@ -27,11 +23,15 @@ fn db_err(_: sqlx::Error) -> VaultError {
     VaultError::Database
 }
 
-/// Reads homeowner `contact`'s inbound text `raw` (AI-003, AI-020, PRIV-003, PRIV-026):
-/// the flags from the raw text, and the text scrubbed with her vault name and her stated names;
-/// a name this text newly states is sealed into `privacy.stated_name`. The vault read is audited
-/// as `vault_read.messaging.inbound` and counted once for SEC-047; on a connection inside a
-/// transaction those rows, new names and her cued address (PICK-029) commit or roll back.
+/// Reads one incoming text from the homeowner `contact` and scrubs it.
+///
+/// The findings (an emergency word, STOP, HELP) come from the raw text. The scrub also uses the
+/// name in the vault and the names stated in earlier texts, and a name this text states for the
+/// first time is sealed into `privacy.stated_name`. The vault read is audited as
+/// `vault_read.messaging.inbound` and counted once for the hourly check. On a connection inside a
+/// transaction, all of that and an email address the person gave commit or roll back together, so
+/// a message that has to be handled again leaves nothing half done
+/// (AI-003, AI-020, PICK-029, PRIV-003, PRIV-026, SEC-047).
 ///
 /// # Errors
 ///

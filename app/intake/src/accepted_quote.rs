@@ -1,14 +1,8 @@
-//! The `picks.accepted_quote` handler: the homeowner's copy of the quote she accepted, by email
-//! after the Confirm (PICK-042, PICK-054).
+//! Emails the homeowner a copy of the quote they accepted, once the business confirms.
 //!
-//! `picks::api::settle` queues the task (pick, job and business IDs only) in the transaction that
-//! moves the pick to `paid` or `free`. [`run_accepted_quote`] checks the pick is still the job's
-//! `paid` or `free` one (`picks::api::accepted_pick`), finds her contact and language
-//! (`job_homeowner`), the accepted quote's words (`quotes::api::accepted_quote`) and the request
-//! number, and hands them to `messaging::api::queue_accepted_quote`, which stores the email only
-//! when an email is on file. A pick that moved on, a job no open request opened, a quote that no
-//! longer reads, or no email on file sends nothing and the task ends done; a second run stores
-//! nothing new (JOB-006). Without a sender (no footer postal setting yet) it sends nothing.
+//! The email goes only while the pick is still the job's paid or free one, and only if an email is
+//! on file. Anything else ends the task and sends nothing, and a second run stores nothing new.
+//! Requirements: JOB-006, PICK-042, PICK-054.
 
 use std::sync::Arc;
 

@@ -1,19 +1,10 @@
-//! The served notice and backup address changes (SEC-038, SEC-014, SEC-019, SEC-042, SEC-048,
-//! BIZ-040, BIZ-043).
+//! Serves the page where a business person changes their notice or backup email address.
 //!
-//! [`routes`] serves `GET` [`ADDRESS_CHANGE_ROUTE`] (the page) and `POST`
-//! [`ADDRESS_REQUEST_ROUTE`], [`ADDRESS_CONFIRM_ROUTE`] and [`BACKUP_REMOVE_ROUTE`] over
-//! `portals`' `request_address_change`, `confirm_address_change` and `remove_backup_address`.
-//! Every route is `no-store` and passes `refuse_cross_site`; every `POST` passes the CSRF form
-//! check before the session is read, then parses its form once (an unknown or repeated field, a
-//! posted mailbox ID among them, is a 422 that changes nothing, SEC-010). A code send passes
-//! `CODE_SENDS_PER_IP` and [`ADDRESS_SENDS_PER_MEMBER`], a code try `CODE_TRIES_PER_IP` and
-//! [`ADDRESS_TRIES_PER_MEMBER`], before anything is minted or checked (SEC-014). A change with
-//! no step-up in the last 5 minutes is a 303 to the step-up page; a member the person may not
-//! change gets the one not-found page and an `authz_denied` event (SEC-019, SEC-048). The code
-//! goes to the typed address only, through `MailboxCodeSender`; without [`AddressParts`] (dev and
-//! CI with no vault) the page is served and a change answers 500, and without the email provider
-//! nothing is emailed. The code and the address are never logged.
+//! A new address can take over a business's notices, so a change needs a sign-in code from the last
+//! 5 minutes and a second code sent to the typed address only. Send and try limits are counted
+//! before anything is stored or checked. A member the person may not change gets the plain
+//! not-found page. Never log the code or the address.
+//! Requirements: BIZ-040, BIZ-043, SEC-010, SEC-014, SEC-019, SEC-038, SEC-042, SEC-048.
 
 use std::collections::BTreeMap;
 use std::future::Future;
@@ -51,7 +42,7 @@ use sqlx::{PgConnection, PgPool};
 
 /// SEC-014: address code sends per member per Arizona day, counted after `CODE_SENDS_PER_IP`.
 pub const ADDRESS_SENDS_PER_MEMBER: Limit = Limit::daily("server.address_codes_per_member", 5);
-/// SEC-014, SEC-020: address code tries per member per hour, counted after `CODE_TRIES_PER_IP`.
+/// Address code tries per member per hour, counted after `CODE_TRIES_PER_IP` (SEC-014, SEC-020).
 pub const ADDRESS_TRIES_PER_MEMBER: Limit = Limit::hourly("server.address_tries_per_member", 10);
 
 /// A boxed code email's answer: whether it went.
@@ -109,8 +100,8 @@ impl AddressParts {
     }
 }
 
-/// BIZ-040, SEC-025: the parts from settings: the vault, the ID secret and the shared email
-/// provider's code mailer; `None` with no vault (dev and CI).
+/// The parts from settings: the vault, the ID secret and the shared email provider's code mailer;
+/// `None` with no vault (dev and CI) (BIZ-040, SEC-025).
 ///
 /// # Errors
 /// A bad setting, or a vault without `LAFTLY_ID_SECRET`; never a value.
@@ -182,7 +173,7 @@ async fn note_client(mut request: Request, next: Next) -> Response {
     next.run(request).await
 }
 
-/// A failed read, change or send: a bare 500, logged once here without values (R5).
+/// A failed read, change or send: a bare 500, logged once here without values.
 fn failed(what: &'static str) -> Response {
     tracing::warn!(what, "address change failed");
     StatusCode::INTERNAL_SERVER_ERROR.into_response()
@@ -292,7 +283,7 @@ impl Fields for RemoveFields {
 }
 
 /// A posted form: the CSRF token and the named values; an unknown or repeated name fails the
-/// parse, a 422 that does nothing (SEC-010). No `Debug`: it holds an address and a code (R6).
+/// parse, a 422 that does nothing (SEC-010). No `Debug`: it holds an address and a code.
 #[derive(serde::Deserialize)]
 #[serde(try_from = "Vec<(String, String)>", bound = "F: Fields")]
 struct Posted<F> {
@@ -332,14 +323,14 @@ impl<F> CsrfField for Posted<F> {
 }
 
 impl<F> Posted<F> {
-    /// The member, the kind and the typed address, trimmed (R1).
+    /// The member, the kind and the typed address, trimmed.
     fn change(&self) -> Option<(Uuid, AddressKind, &str)> {
         let member = Uuid::try_parse(self.values.get("member")?).ok()?;
         let kind = AddressKind::parse(self.values.get("kind")?)?;
         Some((member, kind, self.values.get("address")?.trim()))
     }
 
-    /// The member alone (R1).
+    /// The member alone.
     fn member(&self) -> Option<Uuid> {
         Uuid::try_parse(self.values.get("member")?).ok()
     }

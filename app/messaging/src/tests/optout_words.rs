@@ -1,11 +1,8 @@
-//! The opt-out detector and word lists (TD-CON-04, TD-CON-20 word-list case; CON-008, CON-010,
-//! CON-011, CON-013, CON-030, D-493).
+//! Checks which words and phrases opt a number out, in English and Spanish.
 //!
-//! Every sole opt-out word in any case and spacing opts out; the listed revocation phrases do, in
-//! English and Spanish and with any punctuation; a word used in another sense does not. The app's
-//! own opt-out and re-subscribe lists equal the provider's Advanced Opt-Out settings in
-//! `stand_ins/provider_optout.json` (T167's), which has no YES; and the confirmation template is
-//! the bare CON-009 text in both languages.
+//! Every opt-out word works in any case and spacing, and a word used in another sense does not
+//! count. The app's lists must equal the provider's settings in `stand_ins/provider_optout.json`.
+//! Requirements: CON-008, CON-009, CON-010, CON-011, CON-013, CON-030, TD-CON-04, TD-CON-20.
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::brand;

@@ -1,39 +1,10 @@
-//! The `intake.picture_text` task: a homeowner's picture text taken off the texting provider
-//! outside the webhook's transaction
-//! (INT-044, PRIV-014, PRIV-025, SEC-041).
+//! Fetches the pictures of a homeowner's text from the texting provider, after the webhook.
 //!
-//! The inbound route commits her text and, in the same transaction, queues one task per
-//! homeowner text with media ([`queue_picture_text`]): its payload holds the inbox row's ID, the
-//! Twilio message SID and up to [`MAX_PICTURES`] media SIDs only (no URL, phone, words or image),
-//! and marks the text a picture text of her request (`photos::note_picture_text`). The handler
-//! ([`run_picture_text_at`]) is generic over a [`PictureSource`], which names only `privacy::api`
-//! types; the server's implementation rebuilds each Twilio media URL from its configured account
-//! SID and the `{message SID}/{media SID}` tail this file passes ([`media_tail`]), and calls
-//! `privacy::api::prepare_picture_text`, `store_prepared_picture` and `delete_picture_text`
-//! (SEC-041, provider deletion only after the final transaction commits). The tests use media and storage
-//! stand-ins.
-//!
-//! A request with no job yet (her first text named no trade) holds the picture: nothing is kept or
-//! deleted. Each poll queues one successor after [`HOLD_EVERY`], keyed by inbox and parent task
-//! ID so replay preserves its deadline. Once the request closes, or [`HOLD_FOR`] after the picture
-//! text, it keeps nothing and deletes the media at the provider ([`PictureSource::discard`]). With
-//! a job, each media is taken once: a `photo_media` row per media SID records its outcome, so a
-//! rerun fetches nothing twice. A store error or a failed fetch retries the task (nothing is
-//! deleted at the provider on a store error); on the last attempt it counts as left off and the
-//! media is deleted at the provider, nothing being kept. The exact request is revalidated under
-//! the homeowner/request locks after each fetch and before attaching, then again before
-//! `photos::picture_step` drives step 9 on every outcome.
-//!
-//! Every provider delete goes through [`PictureSource::discard`]:
-//! when it answers false (after a `MediaState::DeletePending` answer, after the last failed store
-//! or on the [`Hold`] discard path) one [`PICTURE_DELETE_KIND`] task is queued, deduped on the
-//! media SID, whose handler ([`run_picture_delete`]) errors until the delete goes, so `core`'s
-//! queue retries it with backoff and dead-letters it after its last attempt (the alert).
-//! When discarding a whole text or its stale remainder, try every outstanding
-//! attachment before reporting the first failed retry write.
-//!
-//! No pooled connection is held across a provider fetch, delete or discard: each database step
-//! takes a connection from the pool and gives it back first.
+//! A fetch is slow, so the webhook only queues a task with IDs. The request is checked again after
+//! each fetch, because it may have closed meanwhile. A picture with no job yet waits, and one that
+//! can't be kept is deleted at the provider, retried until that works. Never hold a database
+//! connection across a fetch or a delete.
+//! Requirements: INT-044, PRIV-014, PRIV-025, SEC-041.
 
 use std::future::Future;
 use std::sync::Arc;
@@ -212,8 +183,13 @@ async fn hold(db: &mut PgConnection, inbox: Uuid, now: Timestamp) -> Result<Hold
     })
 }
 
-/// INT-044, PRIV-014, PRIV-025, SEC-041: the `intake.picture_text` handler at
-/// `now`, as the module comment says.
+/// The `intake.picture_text` handler at `now` (INT-044, PRIV-014, PRIV-025, SEC-041).
+///
+/// With no job yet it keeps nothing and runs again [`HOLD_EVERY`], until the request closes or
+/// [`HOLD_FOR`] has passed; then the media is deleted at the provider. With a job, each picture is
+/// taken once: a `photo_media` row records what became of it, so a rerun fetches nothing twice.
+/// A store error retries and deletes nothing. After the last attempt the picture is left off the
+/// card and deleted at the provider. The provider's copy goes only once our own is committed.
 ///
 /// # Errors
 ///

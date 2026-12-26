@@ -1,6 +1,7 @@
-//! TD-TXT-25 (TXT-040, WORD-024): the homeowner update texts after intake keep short sentences,
-//! carry her page link and list no quote details outside the LIST reply. Fake request numbers and
-//! links only. TXT-041's Spanish line (the entry's other case) is T162's.
+//! Tests that texts to homeowners keep short sentences and carry the link to their page.
+//! Fake request numbers and links only.
+//! Test design: TD-TXT-25.
+//! Requirements: TXT-040, TXT-041, WORD-024.
 
 use laftly_core::api::brand;
 use laftly_messaging::api::{Audience, Language, Registry};

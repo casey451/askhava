@@ -1,53 +1,15 @@
-//! The release: the homeowner's first name, job address and shared email, for the signed-in
-//! business portal, only for a `ReleaseProof`, once (PICK-022 to PICK-024, PRIV-005, PRIV-020,
-//! BIZ-014).
-//!
-//! `payments` alone turns a verified succeeded charge or a recorded $0 fee decision into a
-//! `privacy::api::ReleaseProof` (SEC-030); [`release`] takes it by value and gives it to
-//! `privacy::api::read_for_release` with [`RELEASE_FIELDS`], plus the email only when she chose
-//! email contact at the pick ([`EMAIL_CHOSEN_FIELDS`], PICK-018); neither includes the phone
-//! (PICK-023); [`ReleaseView`] has no phone field. The pure [`plan_release`] decides: a pick
-//! already released gives nothing again, and an ended pick or one whose status is not paid (for a
-//! paid proof) or free (for a $0 proof) gives nothing, as a backstop to the proof. A
-//! regular job claims its one `picks.release` row before the vault is opened, so a racing second
-//! proof opens nothing. On an emergency job the vault must be read to learn whether the street
-//! address is in; with none, nothing is released: the first such acceptance is stored in
-//! `picks.address_wait` and one [`ADDRESS_NEEDED_KIND`] event asks `intake` to ask the homeowner
-//! again at once, once per pick (INT-029, TD-INT-34). The claim stores the release row and, in the
-//! same transaction, one [`BUSINESS_NOTICE_KIND`] task to the business's pick-and-release
-//! recipients (`businesses::api::notice_addresses`, opaque address IDs) with the job number only
-//! ([`release_notice`]), or one High [`RELEASE_NO_RECIPIENT_ALERT`] when the business has none; no
-//! homeowner detail and no call window goes in any notice. The [`ReleaseView`] goes back to the
-//! caller once and is stored nowhere. The claim binds the release row to the proof's
-//! contact ID and her email choice (`contact_id`, `mail_chosen`, both paths), so the business
-//! portal's later read, `released_view`, reopens that contact and those fields.
-//!
-//! Once shown, [`release`] asks `calls::api::assign_number` for the job's masked line, the
-//! homeowner side being the proof's contact (CALL-001, PICK-022). An emergency job with no
-//! address is never shown, so no line opens before the address is in (TD-CALL-12); a
-//! released-before pick opens nothing again; a line that fails to open never hides the view and
-//! raises one High [`RELEASE_LINE_FAILED_ALERT`] instead, with one [`LINE_RETRY_KIND`] task that
-//! `settle::retry_line` runs; a failed release queues that task only once its
-//! claim stands.
-//!
-//! TXT-027: after the line is asked for, outside the claim's transaction,
-//! a shown release, or a failed one whose claim committed, queues the pick's one
-//! who's-calling task (`calls::api::queue_whos_calling`, `follow_up`); `calls` sends the text once the line is open, at once on an
-//! emergency job, else in her window (QH-004).
-//!
-//! JOB-015: the claim's transaction also queues the day-3 and day-14 check-ins of
-//! a Connected job, from the release and the picked quote's earliest visit
-//! ([`check_ins_at_release`]), and restarts the Connected wait from the later of the two
-//! (JOB-003).
-//!
-//! The claim's transaction also queues the unreachable-homeowner steps 24, 48, 72
-//! and 96 hours after it (`unreachable_steps::schedule_steps`), each once per pick.
-//!
-//! PICK-022, PRIV-005, FEE-052: the claim's transaction first locks the pick's row
-//! and re-checks it ([`claim_still_open`]): an ended pick, one out of the proof's status or one
-//! with a `picks.fraud_hold` row (written by `unreachable_refund::fraud_warning` before its refund)
-//! is `MovedOn`, before any vault read on a regular job; on an emergency job the refused claim
-//! follows the read but shows and releases nothing.
+//! Shows a homeowner's first name, job address and shared email to the business, once.
+//! [`release`] takes a `ReleaseProof`, which only `payments` can make, from a verified charge or a
+//! $0 decision. The pick's row is locked and checked again ([`claim_still_open`]) in the
+//! transaction that writes the one `picks.release` row, so a second proof opens nothing.
+//! [`plan_release`] is the pure rule.
+//! An emergency job with no street address releases nothing: it is stored in `picks.address_wait`
+//! and the homeowner is asked again. The same transaction queues the business's notice, the
+//! check-ins and the unreachable steps. The masked line opens afterwards, and a line that fails
+//! never hides the details.
+//! Never add the phone: [`ReleaseView`] has no field for it, and the view is stored nowhere.
+//! Requirements: BIZ-014, CALL-001, FEE-052, INT-029, JOB-003, JOB-015, PICK-018, PICK-022,
+//! PICK-023, PICK-024, PRIV-005, PRIV-020, QH-004, SEC-030, TXT-027, TD-CALL-12, TD-INT-34.
 
 use jiff::Timestamp;
 use laftly_adapters::api::MaskedPool;
@@ -79,12 +41,20 @@ pub const RELEASE_TEMPLATE: &str = "release_notice";
 /// The release text for a business that chose text (PICK-024, TXT-036).
 pub const RELEASE_TEXT_TEMPLATE: &str = "release_text";
 /// The event asking `intake` to ask the homeowner for her address again (INT-029).
+///
+/// It is queued once per pick, for the first proof that arrives
+/// before the address does. That proof is used up. When the address
+/// comes in, `server` clears the pick again through `payments`.
 pub const ADDRESS_NEEDED_KIND: &str = "picks.address_needed";
 /// The High alert raised when a released pick's business has no pick-and-release recipient
 /// (PICK-024).
 pub const RELEASE_NO_RECIPIENT_ALERT: &str = "picks.release_no_recipient";
 /// The High alert raised when a shown release's masked line fails to open; the view still goes
 /// back, and one `picks.line_retry` task opens the line later (CALL-001).
+///
+/// The details are already on the screen by then, so the business
+/// can still see the address. A [`LINE_RETRY_KIND`] task asks for
+/// the line again, and `settle::retry_line` runs it.
 pub const RELEASE_LINE_FAILED_ALERT: &str = "picks.release_line_failed";
 
 /// The High alert raised when a claimed release's who's-calling task could not be queued, about
@@ -96,6 +66,31 @@ pub const RELEASE_FIELDS: [Field; 2] = [Field::Name, Field::Address];
 pub const EMAIL_CHOSEN_FIELDS: [Field; 3] = [Field::Name, Field::Address, Field::Email];
 
 /// What [`plan_release`] reads: the pick's record and, once read, whether the address is in.
+///
+/// How a release runs, in order. A regular job claims its
+/// `picks.release` row before the vault is opened, so a second
+/// proof racing the first opens nothing. An emergency job must read
+/// the vault first, to learn whether the street address is there.
+///
+/// The claim's transaction locks the pick's row and checks it
+/// again. An ended pick, one in the wrong status, or one held for a
+/// fraud warning releases nothing. The same transaction then queues
+/// everything that follows a release, so none of it can be lost:
+/// - one notice to the people who get picks, with the job number
+///   only, or a High alert if the business has nobody to tell;
+/// - the day-3 and day-14 check-ins, timed from the release and the
+///   quote's earliest visit;
+/// - the steps 24, 48, 72 and 96 hours later, for a homeowner who
+///   can't be reached.
+///
+/// After the commit the masked line is opened for the homeowner the
+/// proof names, and the "who's calling" text is queued. An
+/// emergency job with no address is never shown, so no line opens
+/// for it.
+///
+/// The row keeps the contact ID and whether the homeowner chose
+/// email. The business's later views open that same contact, never
+/// one looked up again.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ReleaseFacts {
     /// The pick already has its `picks.release` row.
@@ -126,6 +121,11 @@ pub enum ReleaseStep {
 }
 
 /// The pure release rule (PICK-022, INT-029); see the module docs.
+///
+/// A pick already released gives nothing again. A pick that ended,
+/// or whose status doesn't match its proof (paid for a charge, free
+/// for a $0 decision), gives nothing either: that is a second check
+/// behind the proof itself.
 #[must_use]
 pub const fn plan_release(facts: ReleaseFacts) -> ReleaseStep {
     if facts.released {
@@ -404,7 +404,7 @@ pub async fn is_released(conn: &mut PgConnection, pick: Uuid) -> Result<bool, sq
     .await
 }
 
-/// The T069 release: the checks, the claim, the vault read and the view (see the module docs).
+/// The release itself: the checks, the claim, the vault read and the view (see the module docs).
 async fn show(
     pool: &PgPool,
     vault: &Vault,
@@ -595,13 +595,13 @@ pub async fn claim_still_open(
     .map_err(|_| PicksError::Database)
 }
 
-/// Stores the one release row, bound to the proof's contact and her email choice, and
-/// queues the notice in one transaction, with the check-ins of a Connected job
-/// ([`check_ins_at_release`]), or one High [`RELEASE_NO_RECIPIENT_ALERT`] when the
-/// business has no recipient; `Already` when another call released first (PICK-022, PICK-024,
-/// R11). It first takes the pick's row lock through [`claim_still_open`] and answers
-/// `MovedOn`, writing nothing, for a pick ended, no longer in the proof's status or held by a
-/// fraud warning (FEE-052).
+/// Stores the one release row, bound to the proof's contact and the homeowner's email choice,
+/// and queues the notice in one transaction, with the check-ins of a Connected job
+/// ([`check_ins_at_release`]), or one High [`RELEASE_NO_RECIPIENT_ALERT`] when the business has
+/// no recipient; `Already` when another call released first (PICK-022, PICK-024). It first
+/// takes the pick's row lock through [`claim_still_open`] and answers `MovedOn`, writing
+/// nothing, for a pick ended, no longer in the proof's status or held by a fraud warning
+/// (FEE-052).
 async fn record(
     conn: &mut PgConnection,
     (pick, target): (Uuid, &ReleaseTarget),

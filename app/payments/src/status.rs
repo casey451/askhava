@@ -1,8 +1,8 @@
-//! The charge attempt statuses (SEC-031, FEE-016, FEE-019, FEE-020, FEE-037).
-//!
-//! Every `match` on an [`AttemptStatus`] lives here and names every variant
-//! (`docs/architecture.md` section 4 rule 5). The stored codes are the
-//! `payments.charge_attempt.status` check of `migrations/0096_payments_charge.sql`.
+//! Defines the statuses of charges and refunds, and every decision that depends on one.
+//! Every `match` on an [`AttemptStatus`] lives here and names every variant (`docs/architecture.md`
+//! section 4), so a new status can't be missed. The stored codes are the check on
+//! `payments.charge_attempt.status`.
+//! Requirements: FEE-016, FEE-019, FEE-020, FEE-037, SEC-031.
 #![deny(
     clippy::wildcard_enum_match_arm,
     clippy::match_wildcard_for_single_variants
@@ -245,9 +245,9 @@ impl RefundStatus {
         }
     }
 
-    /// The status of a stored T066 code or `canceled`; `None` for any other text. `pending` is
-    /// read only by [`Self::from_stored`]: `prop_one_refund` test, which T258 does not own,
-    /// still pins `pending` as an unknown code here.
+    /// The status of a stored code or `canceled`; `None` for any other text. `pending` is unknown
+    /// here on purpose, and the `prop_one_refund` test keeps it so: only [`Self::from_stored`]
+    /// reads it.
     #[must_use]
     pub fn from_code(code: &str) -> Option<Self> {
         [

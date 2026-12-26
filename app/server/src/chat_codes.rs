@@ -1,25 +1,11 @@
-//! The web chat's code step and its request
-//! checks (CON-025, SEC-042, SEC-048).
+//! Connects the web chat to the texted code, the vault and the request checks.
 //!
-//! [`ChatCodes`] answers the Verify SID through `CodeStep::send_sid`, which `send_code`
-//! keeps on the session's challenge (SEC-055).
-//!
-//! [`ChatCodes`] implements `intake::api::CodeStep` over `adapters`' Twilio Verify client,
-//! [`ChatParts`] implements `site::api::ChatKeys` with `send_code` and `check_code` over the
-//! vault and [`ChatCodes`], and after the code scrubs the chat's words with her vault
-//! name and stated names (`privacy::api::read_inbound_for`, D-2088's error rules) and hands her
-//! raw words and the vault to `intake::api::chat_raw_message` (INT-027, AI-003);
-//! [`chat_keys`] builds it from the settings for `main` to hand to `RouterParts::with_chat_codes` (none in dev and `Ci`, so no code goes), and [`scrubbed`] is
-//! the chat's scrubber (`privacy::api::scrub`, which `site` may not call). [`guard`] puts the
-//! request checks on `site`'s chat router, since `site` may not call `portals`: every
-//! response `no-store`; a cross-site `POST` is refused by `portals::api::refuse_cross_site`; a
-//! same-site `POST` whose `csrf` field is not the cookie's token is a 403 and one `csrf_rejected`
-//! security event. Only a `POST` is checked, so other methods reach the router as they are. Every
-//! request gets a pre-session cookie (`ensure_pre_session`) and the page its token as
-//! `site::api::ChatCsrf`; a passing `POST` gets the client IP `security_event_client` reads as
-//! `site::api::ChatClientIp` for intake's new-request limit (SEC-014, SEC-040). The typed number is never logged, stored here or put in an error.
-//! [`home_guard`] gives the three home paths the same cookie and token for the home request box,
-//! which posts to `/request`, and marks them `no-store`.
+//! `site` serves the chat and may call neither `portals` nor the vault, so the server supplies
+//! them. [`ChatCodes`] sends and checks the code through Twilio Verify, [`ChatParts`] hands over a
+//! visitor's words once the code is right, and [`guard`] refuses a post from another site or
+//! without the page's token. The words are scrubbed of contact details before anything else reads
+//! them. Never log or keep the typed number here.
+//! Requirements: AI-003, CON-025, INT-027, SEC-014, SEC-040, SEC-042, SEC-048, SEC-055.
 
 use std::io;
 use std::net::{IpAddr, Ipv4Addr};
@@ -74,7 +60,7 @@ use sqlx::{Connection, PgPool};
 const FORM_LIMIT: usize = 64 * 1024;
 
 /// The code step over Twilio Verify; the idempotency key is derived from the
-/// session's key with `LAFTLY_ID_SECRET` (SEC-018). No `Debug` (R6).
+/// session's key with `LAFTLY_ID_SECRET` (SEC-018). No `Debug`.
 pub struct ChatCodes {
     verify: TwilioVerify,
     secret: SecretString,
@@ -84,7 +70,8 @@ pub struct ChatCodes {
 /// CON-025: the configured public number and Gate C launch date, not a cached switch value.
 type Texting = (Option<SendingNumber>, Option<Timestamp>);
 
-/// CON-005, CON-025: use T725's one public-number predicate; read errors refuse the turn.
+/// The texting number to show, by the same rule as the home page; a read error refuses the turn
+/// (CON-005, CON-025).
 async fn live_number(
     db: &mut PgConnection,
     texting: &Texting,
@@ -132,7 +119,7 @@ impl CodeStep for ChatCodes {
 }
 
 /// The chat's code step: the calls over the vault and [`ChatCodes`], with
-/// `LAFTLY_ID_SECRET`. No `Debug` (R6).
+/// `LAFTLY_ID_SECRET`. No `Debug`.
 pub struct ChatParts {
     code: Option<ChatCodes>,
     vault: Option<Vault>,
@@ -142,7 +129,7 @@ pub struct ChatParts {
     /// The clock the chat stamps its turns on; system time unless [`Self::with_clock`].
     clock: Arc<dyn Clock>,
     /// The process's one AI client ([`Self::with_ai`]); `None` runs every page
-    /// turn on the AI-off path as before.
+    /// turn without AI.
     ai: Option<SharedAi>,
     /// AI-008: the environment the AI switch is read in ([`Self::with_environment`]).
     environment: Environment,
@@ -160,9 +147,9 @@ impl ChatParts {
         Self { clock, ..self }
     }
 
-    /// AI-021, AI-029: these parts with the web process's one AI client, built
-    /// once at start-up (`crate::ai_client::ai_from_settings`) and shared by reference; the
-    /// verified page turn then hands its reading step off to it.
+    /// These parts with the web process's one AI client, built once at start-up
+    /// (`crate::ai_client::ai_from_settings`) and shared by reference; the verified page turn then
+    /// hands its reading step off to it (AI-021, AI-029).
     #[must_use]
     pub fn with_ai(self, ai: SharedAi) -> Self {
         Self {
@@ -301,8 +288,8 @@ impl ChatKeys for ChatParts {
         .await
     }
 
-    /// AI-003, AI-020, INT-027: as the text route reads, her answer to the open
-    /// name-and-address question that reads as an address is only `[removed]` from here on.
+    /// As the text route reads, her answer to the open name-and-address question that reads as an
+    /// address is only `[removed]` from here on (AI-003, AI-020, INT-027).
     async fn read(
         &self,
         db: &mut PgConnection,
@@ -315,13 +302,13 @@ impl ChatKeys for ChatParts {
         read_bound(db, self.vault()?, contact, raw).await
     }
 
-    /// INT-041, CON-025: authorize before the vault scrub, then render inside the request lock.
-    /// AI-029, AI-021, AI-028, AI-008, INT-021: with the process's AI
-    /// client the step that reads the request is handed off: this phase commits and releases its
-    /// connection, the reading is awaited with none held, then [`Self::applied_page`] re-locks the
-    /// page and applies it, and the page shows both phases' replies. A retried `POST` whose
-    /// hand-off waits re-renders the committed page with no call, apply or step; once that hand-off
-    /// is overdue (this process stopped between the phases) it shows the step, AI off.
+    /// Authorize before the vault scrub, then render inside the request lock. AI-029, AI-021,
+    /// AI-028, AI-008, INT-021: with the process's AI client the step that reads the request is
+    /// handed off: this phase commits and releases its connection, the reading is awaited with none
+    /// held, then [`Self::applied_page`] re-locks the page and applies it, and the page shows both
+    /// phases' replies. A retried `POST` whose hand-off waits re-renders the committed page with no
+    /// call, apply or step; once that hand-off is overdue (this process stopped between the phases)
+    /// it shows the step, AI off (INT-041, CON-025).
     async fn rendered_turn(
         &self,
         pool: &PgPool,
@@ -394,9 +381,9 @@ impl ChatKeys for ChatParts {
 }
 
 impl ChatParts {
-    /// AI-004, AI-021, AI-028, AI-029, AI-023: the page reading of `hand`, awaited
-    /// with no connection held (`read_page` takes its own short ones); `None`, the fixed bank
-    /// question (INT-021), when it comes back stale, refused or failed.
+    /// The page reading of `hand`, awaited with no connection held (`read_page` takes its own short
+    /// ones); `None`, the fixed bank question (INT-021), when it comes back stale, refused or
+    /// failed (AI-004, AI-021, AI-028, AI-029, AI-023).
     async fn reading(
         &self,
         pool: &PgPool,
@@ -412,11 +399,10 @@ impl ChatParts {
             })
     }
 
-    /// INT-005, INT-038, CON-009, AI-029: the second phase on a new connection:
-    /// `lock_chat_page` re-checks the age stop, the session and the texting handoff, then
-    /// `apply_page` claims the marker once and re-checks the 911 hold and the opt-out.
-    /// `None` when nothing new shows; committed before the page renders, so a failed render
-    /// keeps the turn for the next load.
+    /// The second phase on a new connection: `lock_chat_page` re-checks the age stop, the session
+    /// and the texting handoff, then `apply_page` claims the marker once and re-checks the 911 hold
+    /// and the opt-out. `None` when nothing new shows; committed before the page renders, so a
+    /// failed render keeps the turn for the next load (INT-005, INT-038, CON-009, AI-029).
     async fn applied_page(
         &self,
         pool: &PgPool,
@@ -537,10 +523,10 @@ pub fn photo_fixture_parts(
     chat_photo_fixture(pool, intake, scrubbed, keys)
 }
 
-/// SEC-042, PRIV-025, D-5989 #6: the photo-aware guard used by production and fixtures: a `POST` to
-/// `site::api::REQUEST_PHOTOS` is read as multipart under its own cap
-/// (`MAX_PHOTO_BYTES + FORM_LIMIT`) and its CSRF field checked; every other chat `POST` keeps
-/// `FORM_LIMIT` and its URL-encoded token, all inside the cross-site refusal.
+/// The chat's request guard, for production and fixtures. Only a `POST` to
+/// `site::api::REQUEST_PHOTOS` is read as multipart, under its own cap
+/// (`MAX_PHOTO_BYTES + FORM_LIMIT`); every other chat `POST` keeps `FORM_LIMIT` and its URL-encoded
+/// token. Both have their CSRF field checked, inside the cross-site refusal (SEC-042, PRIV-025).
 pub fn photo_guard(chat: Router, pool: PgPool) -> Router {
     let security = WebSecurity::new(pool.clone(), Arc::new(SystemClock));
     chat.layer(from_fn_with_state(pool, check_token))
@@ -548,9 +534,9 @@ pub fn photo_guard(chat: Router, pool: PgPool) -> Router {
         .layer(from_fn_with_state(security, refuse_cross_site))
 }
 
-/// INT-027, AI-003, AI-020: scrub the bound contact, sealing stated names in its vault memory;
-/// her answer to the open name-and-address question is only `[removed]` from here on unless it
-/// states an age under 18, which the INT-038 stop then reads (`hides_as_address`).
+/// Scrub the bound contact, sealing stated names in its vault memory; her answer to the open
+/// name-and-address question is only `[removed]` from here on unless it states an age under 18,
+/// which the INT-038 stop then reads (`hides_as_address`) (INT-027, AI-003, AI-020).
 async fn read_bound(
     db: &mut PgConnection,
     vault: &Vault,
@@ -564,10 +550,10 @@ async fn read_bound(
     Ok(read)
 }
 
-/// AI-003, AI-020, PRIV-026: `raw` read for vault `contact` as the SMS path's
-/// `read` does, in its own transaction: her vault name and stated names removed, a newly stated
-/// name sealed. A vault database or audit error is [`ChatError::Vault`] (nothing kept); any
-/// other vault error falls back to the empty-context scrub, whose turn stops before intake.
+/// `raw` read for vault `contact` as the SMS path's `read` does, in its own transaction: her vault
+/// name and stated names removed, a newly stated name sealed. A vault database or audit error is
+/// [`ChatError::Vault`] (nothing kept); any other vault error falls back to the empty-context
+/// scrub, whose turn stops before intake (AI-003, AI-020, PRIV-026).
 async fn read_for(
     db: &mut PgConnection,
     vault: &Vault,
@@ -625,9 +611,9 @@ async fn list_names(
     Ok(names.map_err(|_| IntakeError::Database)?)
 }
 
-/// AI-002, PRIV-001: `raw` with names, numbers, emails, links and street numbers removed (no
-/// vault name: the chat before its code, or with no keys; after it [`ChatParts`] reads with her
-/// vault name).
+/// `raw` with names, numbers, emails, links and street numbers removed (no vault name: the chat
+/// before its code, or with no keys; after it [`ChatParts`] reads with her vault name) (AI-002,
+/// PRIV-001).
 #[must_use]
 pub fn scrubbed(raw: &str) -> String {
     let common = CommonWords::default();
@@ -713,20 +699,20 @@ fn chat_photo_store(
 /// The storage base URL key, as [`crate::homeowner_portal::photo_parts`] names it.
 const STORAGE_BASE_URL: &str = "LAFTLY_STORAGE_BASE_URL";
 
-/// SEC-042, SEC-048, SEC-034: `chat` behind the token check, `no-store` and the
-/// cross-site refusal (outermost), recording refusals over `pool`. The mounted photo
-/// route uses the bounded multipart branch of [`photo_guard`].
+/// `chat` behind the token check, `no-store` and the cross-site refusal (outermost), recording
+/// refusals over `pool`. The mounted photo route uses the bounded multipart branch of
+/// [`photo_guard`] (SEC-042, SEC-048, SEC-034).
 pub fn guard(chat: Router, pool: PgPool) -> Router {
     photo_guard(chat, pool)
 }
 
-/// SEC-042, SEC-048: a `POST` whose `csrf` field is not the cookie's token is a 403 with one
-/// `csrf_rejected` event; every request passes on with a pre-session cookie and its token, and a
-/// passing `POST` with its client IP as `site::api::ChatClientIp` (SEC-014, SEC-040),
-/// unless that IP is unspecified (no peer and no edge header), so such posts share no bucket.
-/// Not only a token peek: on the mounted `/request/photos` it reads the whole multipart body
-/// (up to `PHOTO_FORM_LIMIT`, about 15 MiB) and hands it to [`check_photo_token`], whose
-/// [`photo_fields`] closed list the TD-SEC-05 scan does not see.
+/// A `POST` whose `csrf` field is not the cookie's token is a 403 with one `csrf_rejected` event;
+/// every request passes on with a pre-session cookie and its token, and a passing `POST` with its
+/// client IP as `site::api::ChatClientIp` (SEC-014, SEC-040), unless that IP is unspecified (no
+/// peer and no edge header), so such posts share no bucket. Not only a token peek: on the mounted
+/// `/request/photos` it reads the whole multipart body (up to `PHOTO_FORM_LIMIT`, about 15 MiB) and
+/// hands it to [`check_photo_token`], whose [`photo_fields`] closed list the TD-SEC-05 scan does
+/// not see (SEC-042, SEC-048).
 async fn check_token(State(pool): State<PgPool>, request: Request, next: Next) -> Response {
     let jar = CookieJar::from_headers(request.headers());
     let mut request = request;
@@ -754,7 +740,7 @@ async fn check_token(State(pool): State<PgPool>, request: Request, next: Next) -
     with_token(jar, request, next).await
 }
 
-/// SEC-042, PRIV-025: route-specific cap; ordinary chat POSTs still use FORM_LIMIT.
+/// Route-specific cap; ordinary chat POSTs still use FORM_LIMIT (SEC-042, PRIV-025).
 const PHOTO_FORM_LIMIT: usize = MAX_PHOTO_BYTES + FORM_LIMIT;
 
 /// Why a photo post's body was not read to its end (SEC-010).
@@ -835,7 +821,7 @@ async fn photo_fields(
     Ok(file)
 }
 
-/// INT-044, SEC-019: exactly one upload or explicit photo press, with all binding fields present.
+/// Exactly one upload or explicit photo press, with all binding fields present (INT-044, SEC-019).
 fn photo_form(
     mut fields: std::collections::BTreeMap<String, String>,
     file: Option<Vec<u8>>,
@@ -879,10 +865,10 @@ async fn with_token(jar: CookieJar, mut request: Request, next: Next) -> Respons
     (jar, next.run(request).await).into_response()
 }
 
-/// SEC-042, WEB-009, WEB-012: `pages` with [`guard`]'s pre-session cookie and token
-/// on a `GET` of the three home paths (`/`, `/categories`, `/events`), whose request box posts to
-/// `/request`; each such answer is `no-store`, since it holds a per-visitor token. Every other
-/// path and method passes as it is.
+/// `pages` with [`guard`]'s pre-session cookie and token on a `GET` of the three home paths (`/`,
+/// `/categories`, `/events`), whose request box posts to `/request`; each such answer is
+/// `no-store`, since it holds a per-visitor token. Every other path and method passes as it is
+/// (SEC-042, WEB-009, WEB-012).
 pub fn home_guard(pages: Router) -> Router {
     pages.layer(from_fn(home_token))
 }

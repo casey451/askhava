@@ -1,11 +1,10 @@
-//! The sender-directory steps of a "LINK <PIN>" reply (CALL-011, CALL-012).
+//! Handles the two directory steps of a business's "LINK <PIN>" text.
 //!
-//! [`sender_line`] answers which linked phone wrote, its business and its line ID (the
-//! `businesses.staff_phone` ID), so `calls::api::link_reply` can check the reply came from the
-//! business's main phone. [`sender_put_pending`] files a blocked phone's already-keyed `sender-dir`
-//! digests (the pending link's, never a number) under a new staff phone line, in a savepoint of
-//! the caller's transaction: a digest another phone holds rolls back only the savepoint and is
-//! [`OutboxError::SenderTaken`], so the caller's transaction stays usable (PRIV-002).
+//! [`sender_line`] says which linked phone wrote, so `calls` can check that it was the business's
+//! main phone. [`sender_put_pending`] then files the new phone's digests under its own line. If
+//! another phone holds one, nothing is filed ([`OutboxError::SenderTaken`]) and the caller's
+//! transaction stays usable.
+//! Requirements: CALL-011, CALL-012, PRIV-002.
 
 use laftly_privacy::api::{IndexPurpose, Vault, normalize_phone};
 use sqlx::types::Uuid;

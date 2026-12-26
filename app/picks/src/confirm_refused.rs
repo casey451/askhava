@@ -1,15 +1,15 @@
-//! The refused-at-Confirm ending and the public
-//! Confirm deadline (PICK-020, PICK-046, PICK-047).
+//! Ends a pick whose Confirm was refused, and reads the public Confirm deadline.
 //!
-//! The Confirm press (`payments`) re-checks the stored license and account results
-//! (`confirm::check_at_confirm`, PICK-020) against the pick's stored window end, which
-//! [`confirm_deadline`] reads for it. When that check refuses, [`refuse_confirm`] runs the whole
-//! ending in the press's transaction: the pick ends and moves to her backup
-//! (`confirm::refused_at_confirm`), the job returns from Awaiting confirm to Quotes ready when no
-//! pick then waits, and only after that last move her PICK-047 or PICK-046 text event is queued
-//! at the job's new version, as `handlers::lapse_at` and `cant_take::end_waiting` do.
-//! The press (`portals::confirm_moves`) first closes the PaymentIntent unless a charge may still
-//! succeed; the ending closes one left open.
+//! The Confirm press checks the stored license and account results against the window's end, which
+//! [`confirm_deadline`] reads. When they refuse, [`refuse_confirm`] does the whole ending in the
+//! press's transaction: the pick ends and moves to the homeowner's backup, or the job returns to
+//! Quotes ready.
+//!
+//! Queue the homeowner's text only after the last job move, because it is tied to the job's
+//! version. The press (`portals::confirm_moves`) first closes the PaymentIntent, unless a charge
+//! may still succeed; the ending closes one left open.
+//!
+//! Requirements: PICK-020, PICK-046, PICK-047.
 
 use jiff::Timestamp;
 use laftly_core::api::Guarded;

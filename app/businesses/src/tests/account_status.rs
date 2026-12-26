@@ -1,9 +1,9 @@
-//! Account statuses, ticks, towns and the job-type checklist (TD-BIZ-02: BIZ-004, BIZ-005,
-//! BIZ-006, BIZ-008, BIZ-009; the after-hours tick's column and `night_count`, BIZ-007, D-491).
+//! Checks account statuses, ticks, towns and the job-type checklist.
 //!
-//! The pure cases walk every status against every event; the database cases run on a fresh
-//! database with fake IDs only. The pause rules, own quiet times and the weekly-limit case of
-//! TD-BIZ-02 are T182's; the after-hours conditions are TD-BIZ-24's (T150).
+//! The pure cases walk every status against every event. The database cases run on a fresh database
+//! with fake IDs only.
+//!
+//! Requirements: BIZ-004, BIZ-005, BIZ-006, BIZ-007, BIZ-008, BIZ-009, TD-BIZ-02, TD-BIZ-24.
 
 use std::collections::BTreeSet;
 

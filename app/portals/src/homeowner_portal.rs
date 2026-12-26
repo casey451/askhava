@@ -1,23 +1,11 @@
-//! The homeowner portal: sign-in by phone and texted code, her own record, the texts-off switch
-//! and the forms of "Download my data" (SEC-008, PRIV-012, PRIV-021, PRIV-031, SEC-046, CON-035,
-//! A11Y-032).
+//! The homeowner portal: sign-in by a texted code, their own record, and "stop texting me".
 //!
-//! [`send_sign_in_code`] texts a Verify code only to a number on file and answers the same either
-//! way (a failed vault read is logged and is an error, never "not on file"); the code page carries
-//! the typed number back to [`HOMEOWNER_CODE_ROUTE`], where [`finish_sign_in`] starts the 30-day
-//! homeowner session only after Verify says the code is right (a wrong code is an `auth_failed`
-//! event). Both keep the code bound to sign-in by her contact's local challenge
-//! (`crate::code_challenge`, SEC-055): a check with no live challenge or no try left never
-//! reaches Verify, and both take the pool and hold no connection across Verify. Her record is read only through [`OnFile::read`],
-//! which takes her session's `HomeownerSessionProof` and opens her own contact alone (SEC-046).
-//! [`turn_texts_off`] puts her number on the one suppression list at once, logged with channel
-//! `portal` and the time, and [`TEXTS_OFF_LINE`] confirms it on screen, never by text (CON-035).
-//! [`homeowner_page`] renders every screen of `templates/homeowner_home.html`, which asks for no
-//! SSN, driver's license or tax ID image and has no file field (PRIV-012). [`HomeFacts::read`]
-//! reads the home's facts through her own proof alone, with `texts_on` from `messaging`'s
-//! suppression reader. `server::homeowner_portal` serves the sign-in, home and texts-off
-//! routes; the data routes wait on T561; address and language changes wait on a vault update
-//! and a stored language.
+//! Never break: the sign-in form answers the same whether or not the number is on file. A record is
+//! read only through [`OnFile::read`], which needs that person's own session proof and opens that
+//! one contact. No connection is held while a code is sent or checked.
+//! The page asks for no tax ID, driver's license or ID photo. Changing an address or language here
+//! is not built yet. `server::homeowner_portal` serves it.
+//! Requirements: SEC-008, SEC-046, SEC-055, PRIV-012, PRIV-021, PRIV-031, CON-035, A11Y-032.
 
 use std::fmt;
 

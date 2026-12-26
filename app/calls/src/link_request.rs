@@ -1,17 +1,10 @@
-//! The pending link a blocked call leaves once
-//! it connected a line (CALL-011, CALL-003).
+//! Remembers for 24 hours the unlinked phone that got through with a PIN.
 //!
-//! A "blocked" call is one from an unlinked phone, made to enter the PIN. Its business is
-//! known only once the PIN connects a line, so [`link_after_dial`] runs only after the voice route
-//! answered a turn with the dial: for a [`Party::Unlinked`] caller whose CallSid has a stored call
-//! start (`models::call_start`, written by the dial), it calls [`request_link`] for that line and,
-//! in the same transaction, when the notice was queued now, stores one pending link in
-//! `calls.link_request`: the line, its business, the request time and an expiry 24 hours later,
-//! with the caller's keyed `sender-dir` digests in `calls.link_request_digest` (as
-//! `messaging.sender_directory` stores a linked phone). Never the number, its last 4 digits or the
-//! PIN (PRIV-002). A homeowner, a linked business phone, a call that connected no line and a
-//! repeat on the same line (`request_link`'s once-per-line rule) store nothing.
-//! `link_reply` reads the pending link while `expires_at` is still in the future.
+//! A blocked call is one from an unlinked phone, and its business is known only once the PIN
+//! connects a line. So [`link_after_dial`] runs after the voice route has answered with the dial.
+//! It sends the LINK notice once per line and stores the phone as keyed digests, never the number,
+//! its last 4 digits or the PIN. `link_reply` reads the entry until it expires.
+//! Requirements: CALL-003, CALL-011, PRIV-002.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;

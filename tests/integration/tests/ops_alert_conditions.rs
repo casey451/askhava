@@ -72,7 +72,7 @@ fn td_ops_01_delivery_rate_lines() {
 }
 
 /// TD-OPS-06 (OPS-023, D-163): a delivery alert stays open at 96% of 200, is acknowledged
-/// automatically at 97% (logged and listed for Casey), and a later drop alerts again.
+/// automatically at 97% (logged and listed for the owner), and a later drop alerts again.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_06_recovery_to_97_acknowledges(pool: PgPool) {
     let DeliveryOutcome::Raised(alert) = report(&pool, counts(6, 6), 0).await else {

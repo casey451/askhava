@@ -1,8 +1,8 @@
-//! Row types and queries of the `businesses` schema (migration `0055_businesses_records.sql`).
+//! Defines the `businesses` rows and their queries.
 //!
-//! Every row holds IDs, codes, ticks and times only, never a name, phone, email or address
-//! (PRIV-001). Each function takes the caller's connection, so `service` can group them in one
-//! transaction with the audit row (JOB-005).
+//! Rows hold IDs, codes, ticks and times, never a homeowner's details. Each function takes the
+//! caller's connection, so a change and its audit row share one transaction.
+//! Requirements: JOB-005, PRIV-001.
 
 use std::collections::HashMap;
 
@@ -14,7 +14,7 @@ use sqlx::types::Uuid;
 use crate::rules::{Checks, JobTypeChoice};
 use crate::status::{AccountStatus, PauseReason};
 
-/// Why a businesses call failed. No variant carries a value (rust brain R5, R6).
+/// Why a businesses call failed. No variant carries a value, so none can reach a log.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum BusinessesError {
     /// A database call failed.

@@ -1,28 +1,13 @@
-//! The daily job timer backstop (JOB-003, JOB-006, OPS-004, PRIV-007).
+//! Checks once a day that every open job still has a working timer.
 //!
-//! A job timer (`jobs.timeout`) that fails on every attempt is dead-lettered by `core`, and its
-//! dedupe key (`jobs.timeout.<job>.<version>.<timer>`) stays on the dead row, so it can never be
-//! queued again: the job would wait in its status for good and, never reaching a final status,
-//! never be swept for its purge stages (PRIV-007). Once a day [`BACKSTOP_KIND`] looks at every
-//! non-final job's current timer (the key of its version and timer version) and:
-//! - dead and revived fewer than [`MOST_REVIVALS`] times: revives it in place
-//!   (`core::api::revive_dead`, one statement on that row, due now) with one
-//!   [`TIMER_REVIVED`] audit row of IDs, in one transaction;
-//! - missing (a waiting status with no timer row): queues it again, with the same audit row;
-//! - dead after [`MOST_REVIVALS`] revivals (it died 3 times): raises one High
-//!   [`TIMER_DEAD_ALERT`] about the job, unless one is open, and leaves it for the owner;
-//! - waiting, running or done: nothing, except on a Payment pending job (below).
+//! A timer that failed on every try can't be queued again under its key, so without this the job
+//! would wait for ever and its data would never be deleted. For each open job, a dead timer is
+//! revived up to [`MOST_REVIVALS`] times, a missing one is queued again, and one that keeps dying
+//! raises a High alert. On a Payment pending job the task its timer queued (`payment_wait`) is
+//! checked the same way. At most [`BATCH`] are repaired per run. A revived timer checks the job
+//! first, so it is safe.
 //!
-//! A Payment pending job's wait ends in a [`crate::payment_wait::PAYMENT_RETURNED_KIND`] task its timer queued
-//! (`payment_wait`, JOB-014). When the job's own timer is alive (waiting, running or done)
-//! the backstop also looks at that task's key (job, version, timer version, `payment_wait.rs`'s
-//! format): dead, it is revived under the same [`MOST_REVIVALS`] cap, audit row and alert, so the
-//! job leaves Payment pending and reaches its PRIV-007 purge; missing (the normal state before the
-//! timer fires) or alive, nothing (D-5081 F32).
-//!
-//! A final job is never looked at, so its old timers stay dead. At most [`BATCH`] timers are
-//! revived or re-queued per run; the rest wait for the next day. A revived timer re-checks the job
-//! when it runs (`run_timer`), so a timer revived after the job moved on does nothing.
+//! Requirements: JOB-003, JOB-006, JOB-014, OPS-004, PRIV-007.
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{HandlerError, NewTask, Revival, TaskError, enqueue, revive_dead};

@@ -1,33 +1,13 @@
-//! Secure email action links for every former text keyword (BIZ-038, SEC-025, SEC-026,
-//! BIZ-028, BIZ-032, BIZ-033, CALL-011, A11Y-023).
+//! The single-use links in business emails: making them, opening them and using them.
 //!
-//! An action link is single-purpose, signed, bound to one person and one object, used once and
-//! expiring (SEC-025). Its token is 256 OS-random bits; only the SHA256 of
-//! `action:<kind>:<object>:<token>` is stored, in `portals.login_link` beside sign-in links,
-//! so a token for one kind or object never opens another, a token is never a sign-in link, and
-//! removing a member voids their action links with their sign-in links (`run_member_removed`,
-//! SEC-024). The row's `created_at` is set [`LINK_LIFE`] back so action links never count toward
-//! the sign-in link limit (as D-1776's markers). Opening a link (`GET`) only reads
-//! ([`open_action_link`]); only the page's button (`POST`) uses it ([`use_action_link`]), which
-//! re-reads the member's roles in the caller's transaction. Quote and Hold act through the link
-//! alone, Confirm through the link and a Verify code, every other action through a signed-in
-//! session ([`UseBy`]). The token never reaches a log: the minted link is a [`SecretString`].
-//! SEC-027: [`fresh_code_needed`] says when a Confirm press needs a fresh code (no
-//! session, or "This inbox is shared" on); Quote and Hold never do.
-//! [`ActionGrant::issued_at`] gives the minting time back (`created_at` plus
-//! [`LINK_LIFE`]), so the Approve route can refuse a link older than the phone's number.
-//! SEC-004, SEC-027: [`confirm_link_code_page`] is the Confirm link's code
-//! step (`confirm_link_code.html`), and [`confirm_link_session`] signs the link's own person in on
-//! that device once their code was right, in the transaction that uses the link.
-//! SEC-004, PICK-033: [`mint_text_confirm_link`] makes the Confirm link sent by
-//! text, stored under `action-text:confirm:<object>:<token>` (a prefix no path can produce), so
-//! its grant is [`ActionGrant::text_started`] and [`confirm_link_session`] gives it
-//! [`TEXT_CONFIRM_SESSION_LIFE`]. Every reader first refuses a token that is not 64 lower-case
-//! hex characters, before anything is read or hashed.
-//! SEC-026: [`used_action_link`] names a used link's person, business and object
-//! within its window while its member still has the role and its business has not left,
-//! reading only; [`action_done_page`] is
-//! the "already used" page (`action_done.html`) a repeated press of most kinds shows.
+//! They replace the text keywords ("CONFIRM 1042"), so a business can act from its inbox.
+//! Never break: a `GET` changes nothing, a token never reaches a log or the database, and a token
+//! that is not 64 lower-case hex characters is refused before anything is read.
+//! The row's `created_at` is set [`LINK_LIFE`] back so action links never count toward the sign-in
+//! link limit; [`ActionGrant::issued_at`] adds it back. Not every kind is in an email yet: see
+//! `docs/status.md`.
+//! Requirements: BIZ-028, BIZ-032, BIZ-033, BIZ-038, SEC-004, SEC-024, SEC-025, SEC-026, SEC-027,
+//! CALL-011, A11Y-023, PICK-033.
 
 use askama::Template;
 use axum_extra::extract::cookie::CookieJar;
@@ -53,12 +33,27 @@ use crate::session::{PortalsError, Realm, current_session, start_session};
 /// minutes, not [`BUSINESS_SESSION_LIFE`].
 pub const TEXT_CONFIRM_SESSION_LIFE: SignedDuration = SignedDuration::from_mins(30);
 
-/// The route every action link opens; `GET` shows the page, `POST` acts (not served yet).
+/// The route every action link opens; `GET` shows the page, `POST` acts.
 pub const ACTION_ROUTE: &str = "/b/a/{kind}/{object}/{token}";
 
 /// BIZ-038: the line every email with action links carries.
 pub const OPEN_IN_BROWSER_LINE: &str =
     "If a link asks you to sign in, open it in your phone's browser (tap ⋯, then Open in browser).";
+
+// --- How an action link works -------------------------------------------------------------------
+// A link is for one kind of action, one person and one object, works once and expires. Its token is
+// 256 random bits and is never stored: the row keeps only the SHA256 of
+// `action:<kind>:<object>:<token>`, so a token made for one kind or object opens nothing else and
+// is never a sign-in link. The rows sit in `portals.login_link` beside the sign-in links, so
+// removing a member voids both.
+//
+// Opening a link (`GET`) only reads, because mail scanners open links. The page's button (`POST`)
+// uses it and reads the member's roles again in the caller's transaction. Quote and Hold act
+// through the link alone, Confirm through the link and a code, and everything else through a
+// signed-in session ([`UseBy`]).
+//
+// A repeated press of a used link shows the "already used" page while the member still has the
+// role.
 
 /// One business action a text keyword or reply could do (BIZ-038).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -174,6 +169,11 @@ impl ActionKind {
         }
     }
 }
+
+// --- Making and reading a link ------------------------------------------------------------------
+// The caller gives the target and the time the link ends. Reading one answers an [`ActionGrant`]:
+// whose link it is, for which business and object, and when it was made. A grant is only read, so
+// holding one means nothing has happened yet.
 
 /// The one person and one object a link is for (SEC-025).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -316,10 +316,10 @@ pub async fn mint_action_link(
     mint(db, target, hold, span, Sent::Email).await
 }
 
-/// SEC-004, PICK-033: makes the Confirm link sent by text for `target`, working until
-/// `ends`, at the same `https://<domain>/b/a/confirm/<object>/<token>` as an emailed one, with
-/// [`mint_action_link`]'s member, role and time checks, stored under the text binding so its
-/// grant is [`ActionGrant::text_started`].
+/// Not connected yet: no text carries a Confirm link, so nothing calls this (see `docs/status.md`).
+/// Makes the Confirm link for `target` that a text would carry, working until `ends`. It is stored
+/// under a prefix no path can produce, so its grant is [`ActionGrant::text_started`] and it starts
+/// a shorter session, [`TEXT_CONFIRM_SESSION_LIFE`] (SEC-004, PICK-033).
 ///
 /// # Errors
 ///
@@ -714,9 +714,10 @@ const CHARGE_WORDS: [&str; 7] = [
 /// so token inspection stays bounded.
 pub const MAX_EMAIL_REPLY_BYTES: usize = 64 * 1024;
 
-/// BIZ-032, BIZ-038: how the email reply `body` is handled. No word in it, "CONFIRM 1042" or
-/// "HOLD" included, ever performs an action. Bodies past [`MAX_EMAIL_REPLY_BYTES`] get no flags;
-/// the scan keeps no lowercase copy or token list.
+/// Not connected yet: no route receives email, so nothing calls this (see `docs/status.md`). Says
+/// whether an email reply `body` asks for help or about a charge. No word in it, "CONFIRM 1042" or
+/// "HOLD" included, ever acts. A body over [`MAX_EMAIL_REPLY_BYTES`] sets no flag (BIZ-032,
+/// BIZ-038).
 #[must_use]
 pub fn email_reply(body: &str) -> EmailReply {
     if body.len() > MAX_EMAIL_REPLY_BYTES {

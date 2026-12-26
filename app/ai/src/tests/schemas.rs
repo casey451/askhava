@@ -1,5 +1,6 @@
-//! The schema triangle, the reading checks and the tag escaping (TD-AI-02, TD-AI-13, TD-AI-15,
-//! TD-AI-28; AI-001, AI-005, AI-010, AI-015, AI-022, AI-024, AI-025).
+//! Tests that the schema file, the request and the Rust type agree, and that tags are escaped.
+//! Test design: TD-AI-02, TD-AI-13, TD-AI-15, TD-AI-28.
+//! Requirements: AI-001, AI-005, AI-010, AI-015, AI-022, AI-024, AI-025.
 
 use std::sync::{Arc, Mutex};
 

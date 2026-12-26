@@ -1,19 +1,10 @@
-//! The daily database-volume check (OPS-052).
+//! Checks once a day how full the database disk is.
 //!
-//! [`check_volume`] reads `pg_database_size(current_database())` and compares it with the
-//! volume's size in bytes (the setting `LAFTLY_DB_VOLUME_BYTES`, passed in by `server`'s
-//! `watch_checks`, which owns the schedule). The boundary is the pure [`volume_level`]: below 70%
-//! nothing, from 70% a Low alert ([`VOLUME_LOW_ALERT`], stored `normal`, shown in the owner portal
-//! and the digest), from 85% a High alert (`alerts`' `VOLUME_HIGH_ALERT`, listed in the next
-//! OPS-032 daytime push through `DAYTIME_KINDS` and kept out of safe mode). Each level raises only
-//! its own kind, through `raise_kind_once`, so a level that lasts leaves one open alert. Neither
-//! starts safe mode: safe mode reads only pushed High alerts and skips `ops.volume_high`.
-//!
-//! Each run also resolves, as the system actor, the open volume alerts whose
-//! level no longer holds ([`resolve_kind`]: below 70% both, below 85% the High one), so the next
-//! breach raises a fresh alert. A resolution is written as `alerts`' private `acknowledge_one`
-//! does: `resolved_at`, a `system` `ops.alert_ack` row and an `ops.alert_acknowledged` audit row,
-//! in one transaction under `raise_kind_once`'s per-kind lock.
+//! Below 70% nothing happens. From 70% there is a low alert in the portal and the digest, and from
+//! 85% a High alert in the daytime push. Neither starts safe mode. Each level keeps one open alert,
+//! and the next run closes it when the level no longer holds. The disk's size is the setting
+//! `LAFTLY_DB_VOLUME_BYTES`; `server` owns the schedule.
+//! Requirements: OPS-032, OPS-052.
 
 use sqlx::{Connection, PgConnection};
 

@@ -1,21 +1,15 @@
-//! Business record changes, each in one transaction with its audit row (BIZ-004 to BIZ-009,
-//! JOB-005, R11).
+//! Changes a business's record, each change in one transaction with its audit row.
 //!
-//! A status moves only by [`crate::status::next`] and only if still in the status it was read in
-//! (JOB-004). Audit rows hold IDs, status codes and field names only, never a value (PRIV-028).
-//! Turning on after-hours requires current emergency cover under the business lock (BIZ-007).
-//! T182 added the self-pause and self-resume
-//! and the business's own quiet times (BIZ-010).
-//! T105 reports coverage to `ops` (OPS-006): a status move into or out of active, and a
-//! towns or job-type edit on an active business, count the active businesses of each town and
-//! trade it touched (before and after an edit) under `ops`' one coverage lock, taken before the
-//! count, so two changes at once never report a stale count and two reports in one transaction
-//! cannot deadlock on key order ([`report_coverage`]). A license change that drops job types
-//! through `capability.rs` reports through [`report_edit`] too.
-//! CARD-018: a move into a status that `receives_cards` from one that does
-//! not, and, on a business that receives cards, a towns or job-type edit that adds one or a tick
-//! turned on (overflow, after hours), queue one [`BECAME_ELIGIBLE_KIND`] task in the same
-//! transaction ([`queue_eligible`]); `quotes` sends the late cards.
+//! [`crate::status::next`] is the only way a status moves, and only from the status that was read.
+//! After-hours work can be turned on only while someone covers it.
+//! A change that affects coverage recounts the active businesses in each town and trade it touched,
+//! under one lock taken before the count, so two changes at once can't report a stale number
+//! ([`report_coverage`]). A business that starts to receive cards, or widens what it takes, queues
+//! one [`BECAME_ELIGIBLE_KIND`] task, and `quotes` sends it the cards it missed.
+//! Audit rows hold IDs, codes and field names, never a value.
+//!
+//! Requirements: BIZ-004 to BIZ-007, BIZ-008, BIZ-009, BIZ-010, CARD-018, JOB-004, JOB-005,
+//! OPS-006, PRIV-028.
 
 use std::collections::BTreeSet;
 
@@ -37,6 +31,9 @@ const SUBJECT: &str = "businesses.business";
 
 /// The `core.task` kind queued when a business may newly get job cards (CARD-018): its
 /// payload is `{"business": <id>}` only, never a homeowner detail; `quotes` handles it.
+///
+/// It is queued when a status starts to allow job cards, and when a business that already gets them
+/// adds a town, a job type, overflow or after-hours work. The task and the change commit together.
 pub const BECAME_ELIGIBLE_KIND: &str = "businesses.became_eligible";
 
 /// CARD-018: queues one [`BECAME_ELIGIBLE_KIND`] task for business `id` in the
@@ -132,6 +129,9 @@ pub async fn create(
 /// Applies `event` to the business's status by the BIZ-009 rules (BIZ-003, BIZ-016), recording a
 /// pause's reason, and returns the new status. A pause on a paused business is refused here;
 /// a rule's pause goes through [`pause_for_rule`].
+///
+/// The coverage lock is taken before the count, and one lock covers every town and trade, so two
+/// reports in one transaction can't block each other.
 ///
 /// # Errors
 ///
@@ -372,9 +372,10 @@ pub async fn resume_self(
     Ok(to)
 }
 
-/// Sets or, with `None`, clears the business's own quiet times; [`OwnHours`] already holds them
-/// inside the app-wide window, and the table's check refuses anything wider (BIZ-010). A
-/// removed business's times are never changed (removed is final, BIZ-009).
+/// Not connected yet: no page sets them (see `docs/status.md`). Sets or, with `None`, clears the
+/// business's own quiet times; [`OwnHours`] already holds them inside the app-wide window, and the
+/// table's check refuses anything wider (BIZ-010). A removed business's times are never changed
+/// (removed is final, BIZ-009).
 ///
 /// # Errors
 ///
@@ -404,8 +405,8 @@ pub async fn set_own_hours(
     db(tx.commit().await)
 }
 
-/// The business's own quiet times, `None` when it set none, for the notice senders to pass to
-/// [`crate::rules::may_notify`] (BIZ-010).
+/// Not connected yet: no sender reads them (see `docs/status.md`). The business's own quiet times,
+/// or `None`, for the notice senders to pass to [`crate::rules::may_notify`] (BIZ-010).
 ///
 /// # Errors
 ///

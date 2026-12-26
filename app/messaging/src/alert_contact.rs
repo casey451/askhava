@@ -1,19 +1,18 @@
-//! The vault contact behind a critical safety
-//! alert's inbound text (OPS-028, OPS-035).
+//! Finds the homeowner behind a critical safety alert, by contact ID only.
 //!
-//! A critical safety alert's subject is a `messaging.inbox` message, and `messaging.inbox` has no
-//! contact column; `messaging.inbox_contact` row records which contact sent it.
-//! [`alert_contact`] reads that contact ID for one inbox ID, never a phone or any other detail. Its
-//! only callers are `server`'s two owner-call handlers (the OPS-035 automated call and the OPS-028
-//! bridge press), which keep the ID inside the handler and `calls`: no page, payload or log holds it.
+//! The alert names an inbound text, and `messaging.inbox_contact` records who sent it. Only
+//! `server`'s two owner-call handlers may call [`alert_contact`], and they keep the ID to
+//! themselves: no page, payload or log may hold it. It never returns a phone.
+//! Requirements: OPS-028, OPS-035.
 
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
 use crate::models::OutboxError;
 
-/// OPS-028, OPS-035: the vault contact ID that sent the inbound text `inbox`, or `None`
-/// when no `messaging.inbox_contact` row records one (a text from before T321, or not a text).
+/// The vault contact ID that sent the inbound text `inbox`, or `None` when no
+/// `messaging.inbox_contact` row records one, as for an alert that is not about a text (OPS-028,
+/// OPS-035).
 ///
 /// # Errors
 ///

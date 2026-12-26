@@ -1,21 +1,11 @@
-//! The owner's "Re-send the release": one more release notice for a release that already stands
-//! (PICK-022, PICK-023, PICK-024, SEC-006,
-//! PRIV-005; TD-PICK-41, TD-PICK-74).
+//! Sends the business its release notice again when the owner asks.
 //!
-//! [`resend_release`] never makes a release. It reads the job's newest `picks.release` row (by
-//! `released_at`; only that row is ever re-sent), so a pick with no release, whether paid or not,
-//! in safe mode or paused by the homeowner's CANCEL, gets [`Resent::NotReleased`] and nothing is
-//! queued. The row is read joined to its `picks.pick` row, locked as the release claim and the
-//! fraud end lock it, and re-sent only while that pick's status still shows its release
-//! ([`release_shown_codes`]: paid or free): a released pick later marked no-show, refunded as
-//! fraud or failed in payment also gets [`Resent::NotReleased`], with nothing queued or audited.
-//! `release::release`, which makes a release from a proof and answers `Already` for a
-//! released pick, is never called here. For a standing release it queues, in one transaction, one
-//! [`BUSINESS_NOTICE_KIND`] task with [`release_notice`]'s payload (IDs and the job number only,
-//! never a homeowner detail, PICK-023, PICK-024) to the business's pick-and-release addresses,
-//! deduplicated per press ([`resend_key`]), and one [`RELEASE_RESEND_ACTION`] audit row of IDs
-//! only. A repeated submit of the same press queues nothing more and writes no second row. No
-//! release row, charge or fee decision is written.
+//! [`resend_release`] never makes a release. It takes the job's newest `picks.release` row, locks
+//! its pick, and sends again only while the pick is still paid or free ([`release_shown_codes`]);
+//! otherwise it answers [`Resent::NotReleased`] and writes nothing.
+//! One press queues one notice and one audit row ([`resend_key`]), so a repeated submit adds
+//! nothing. The payload holds IDs and the job number, never a homeowner detail.
+//! Requirements: PICK-022, PICK-023, PICK-024, PRIV-005, SEC-006, TD-PICK-41, TD-PICK-74.
 
 use jiff::Timestamp;
 use laftly_businesses::api::{NoticePurpose, notice_addresses};

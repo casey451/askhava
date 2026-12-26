@@ -1,106 +1,15 @@
-//! The public face of `laftly-payments`: everything other crates may call.
-//!
-//! [`ledger_append`] is the only way to write a `payments.ledger_entry` row, from a checked
-//! [`LedgerEntry`] of one of the FEE-028 [`EntryKind`]s (FEE-028, FEE-032).
-//!
-//! [`fee_for`] turns a chosen one-time quote ([`FeeQuote`], [`FeeJob`]) into its
-//! introduction fee by job size, [`Fee`], at one of the three [`Tier`]s or $0 for a fee-free job
-//! type (FEE-001 to FEE-004, FEE-008, FEE-043, FEE-045).
-//!
-//! [`period_fee_for`] adds the quote's [`Period`]: the 4-month rule and the
-//! [`RecurringCap`] (REC-002 to REC-006, REC-010, FEE-039). There is no early-joiner
-//! price lock: no fee function takes a join date.
-//!
-//! [`ensure_customer`] makes a business's Stripe customer with no card (FEE-036);
-//! [`save_card`] stores a [`SavedCard`] (cards only, FEE-014) with the FEE-015 authorization;
-//! [`SetupIntentRequest`] is the off-session SetupIntent of a $0 Confirm page (FEE-048). Nothing
-//! here takes a homeowner (FEE-009).
-//!
-//! [`fee_at_pick`] fixes the fee at the pick from the chosen quote alone (FEE-005);
-//! `record_fee_at_confirm` writes it to the ledger at Confirm, never adjusted afterwards, and is
-//! test-only; the production writers are `book_success` and `waive_at_confirm` (FEE-006, JOB-016);
-//! [`switch_fee_mode`] logs the owner's [`FeeMode`] switch, and
-//! [`may_confirm`] holds each business to the new [`FeeTerms`] authorization (FEE-007).
-//! [`fee_terms_in_force`] reads the stored terms; [`fix_fee_at_pick`] stores the
-//! fee in the pick's transaction and [`pick_fee`] reads it, the only amount a press may charge.
-//!
-//! [`record_entity_keys`] stores a business's [`EntityKey`]s at sign-up (FEE-011);
-//! [`waive_at_confirm`] decides, before any charge, whether a pick is a repeat customer (FEE-013)
-//! or the business's free first win inside the [`in_free_win_window`] (FEE-010, FEE-012), and
-//! writes its $0 entry; [`Waiver::NotWaived`] means the caller charges.
-
-//!
-//! [`open_intent`] makes the pick's one PaymentIntent (FEE-047); [`confirm_and_pay`] is the
-//! only charge, one [`Press`] at a time, each with its own key (FEE-016, FEE-017, FEE-037,
-//! FEE-041), answering a [`ChargeOutcome`]; [`run_charge_check`], [`run_pay_timer`] and
-//! [`sync_pause`] are the FEE-019 check, the FEE-018 and FEE-020 timers and the FEE-038 pause;
-//! [`run_pause_watch`] keeps the timers in line with the pause, and [`card_fix_window`] tells
-//! `picks` whether a card-fix notice is still due (FEE-020).
-//!
-//! [`paid_release`] clears a pick only from a [`VerifiedStripeEvent`] whose re-fetched
-//! intent matches the [`StripeAccount`], fee and pick, and [`no_fee_release`] only from a recorded
-//! $0 decision; [`Minter`] holds the release mint `server` hands over and turns only a
-//! [`Releasable`] into a `ReleaseProof` (PICK-022, SEC-030, SEC-039, SEC-049); [`IntentText`] is the
-//! description and statement descriptor of a pick's PaymentIntent (FEE-049).
-//!
-//! [`stripe_webhook_routes`] is the Stripe webhook route ([`STRIPE_WEBHOOK_PATH`]): source
-//! rule, signature, then [`paid_release`] and the [`ReleaseSink`] that mints (SEC-039, SEC-049).
-//! It also dispatches refund, dispute and early-fraud-warning events once each by event ID
-//! ([`DISPUTE_CLOSED_ACTION`], [`FRAUD_WARNING_KIND`]; SEC-017, FEE-026, FEE-027, FEE-052).
-//!
-//! [`decide_unreachable`] and [`decide_cancel`] decide each automatic refund from the call
-//! log ([`CallRecord`]s) as a [`RefundDecision`], once per pick under [`refund_label`]; [`no_show`]
-//! says whether a no-show is recorded, never refunded (FEE-022 to FEE-026, FEE-035, CALL-007).
-//!
-//! [`request_refund`] refunds a pick once, [`run_refund_retry`] retries a failed one hourly
-//! and a disputed charge is blocked (FEE-026); [`early_fraud_warning`] refunds an unreleased warned
-//! charge (FEE-052); [`record_dispute`] alerts the owner and records a dispute once with the $15
-//! fee, [`run_dispute_submit`] sends the [`EvidencePack`] 2 days before the due date when T191
-//! called [`mark_auto_submit`] (FEE-027, FEE-042, FEE-050, PRIV-027).
-//!
-//! [`late_success`] queues the refund of a payment that succeeded after its job moved on and
-//! alerts the owner, once per pick; [`run_late_refund`] sends it through [`request_refund`] (FEE-021).
-//!
-//! [`RefundStripe`] reads each refund as Stripe reports it ([`Refund`],
-//! [`RefundState`]); only `succeeded` is refunded, a `pending` one is asked about again by
-//! [`run_refund_check`] ([`REFUND_CHECK_KIND`]), and [`refund_succeeded`], [`refund_failed`] and
-//! [`refund_canceled`] move it on, a failure after success appending one `refund-reversal`.
-//! A succeeded refund is booked at what Stripe reports ([`RefundAmount`]), alerted
-//! [`REFUND_MISMATCH_ALERT`] or [`REFUND_UNCONFIRMED_ALERT`]; [`refund_in_full`] says whether
-//! `picks` may announce it as refunded in full.
-//!
-//! [`refund_state`] reads where a pick's refund stands as a
-//! [`PickRefundState`] (`NoRefund`, `InFlight`, `Succeeded`, `Failed`, `Blocked`); `picks` closes a
-//! job or tells a business its fee is refunded only on `Succeeded` (FEE-022, FEE-026, FEE-052).
-//!
-//! [`reconcile`] (the [`RECONCILE_KIND`] task, [`run_reconcile`]) reads Stripe's charges
-//! through [`ReconcileStripe`] and auto-matches or auto-refunds each unknown one by
-//! [`plan_charge`], records processing fees and checks the ledger against Stripe to the cent
-//! ([`ReconcileReport`]); [`money_view`] and [`business_statement`] read only the ledger (FEE-029,
-//! FEE-030, FEE-032, FEE-051).
-//!
-//! Each charge a run cannot settle is kept in `payments.reconcile_open` ([`OpenWhy`])
-//! and retried every night until it settles; one open [`OPEN_ALERT_AFTER`] raises one
-//! [`OPEN_CHARGE_ALERT`].
-//!
-//! Each run reads every charge back to the last finished run's start less
-//! [`CATCH_UP_MARGIN`] (`payments.reconcile_checkpoint`), raises [`RECONCILE_GAP_ALERT`] after a
-//! gap over [`GAP_ALERT_AFTER`], and reads [`ChargePage`]s of at most [`PAGE_SIZE`] through
-//! `ReconcileStripe::list_charges_page`.
-//!
-//! [`queue_receipt`] raises a charge's [`RECEIPT_KIND`] event (IDs only) and [`receipt_for`]
-//! reads its [`ChargeReceipt`] for the "Why was I charged?" page (FEE-031, FEE-053);
-//! [`tier_edge_flag`] applies the [`TierEdgeRule`] to a business's latest fee bases (FEE-033).
-//!
-//! [`charge_off_session`] is the one off-session charge, the PICK-048 auto-confirm charge,
-//! through an [`OffSessionStripe`], only when the caller found Stripe's written answer filed and
-//! only with the [`saved_card_of`] the business (PICK-048, PICK-056, FEE-014).
-//!
-//! [`remove_saved_cards`] marks a leaving business's saved cards removed (BIZ-051).
-//!
-//! [`record_three_ds`] stores once, through a [`ThreeDsStripe`], whether a charged
-//! pick's payment was 3-D Secure authenticated; [`three_ds_authenticated`] is `true` only for a
-//! stored `true` (FEE-050, FEE-027).
+//! Lists everything other crates may call in `laftly-payments`.
+//! In order of use: the fee and its terms; Stripe customers and saved cards; the Confirm-and-pay
+//! charge; the free first win and other $0 decisions; the release proof; refunds and disputes; the
+//! nightly reconcile; the owner's money view and receipts. Each name is explained where it is
+//! defined. `record_fee_at_confirm` is here for tests only: a new caller would book a second fee
+//! entry. Nothing here takes a homeowner.
+//! Requirements: BIZ-051, CALL-007, FEE-001 to FEE-004, FEE-005, FEE-006, FEE-007, FEE-008,
+//! FEE-009, FEE-010, FEE-011, FEE-012, FEE-013, FEE-014, FEE-015, FEE-016, FEE-017, FEE-018,
+//! FEE-019, FEE-020, FEE-021, FEE-022 to FEE-026, FEE-027, FEE-028, FEE-029, FEE-030, FEE-031,
+//! FEE-032, FEE-033, FEE-035, FEE-036, FEE-037, FEE-038, FEE-039, FEE-041, FEE-042, FEE-043,
+//! FEE-045, FEE-047, FEE-048, FEE-049, FEE-050, FEE-051, FEE-052, FEE-053, JOB-016, PICK-022,
+//! PICK-048, PICK-056, PRIV-027, REC-002 to REC-006, REC-010, SEC-017, SEC-030, SEC-039, SEC-049.
 
 pub use crate::card_list::{CardOnFile, saved_cards};
 pub use crate::charge::{

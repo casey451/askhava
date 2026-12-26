@@ -1,13 +1,10 @@
-//! A quote's PICK-040 quote facts, stored with the quote and read back for its card and for the
-//! quote form's "Same as last time" pre-fill (PICK-040, PICK-051).
+//! Stores the facts a business gives with a quote, and reads them back.
 //!
-//! [`submit_quote_with_facts`] runs `intake::submit_quote` inside its own transaction (whose
-//! `begin` becomes a savepoint) and, only when the quote is `Saved`, writes the five answers to
-//! `quotes.quote_facts` (migration 0168) with the job's type code read through `jobs::api`, so a
-//! quote and its facts commit together and a refused quote stores neither. An edit replaces the
-//! answers (PICK-051). The earliest visit stays on `quotes.quote`: [`stored_facts`] and
-//! [`last_facts`] read it from there, and the visit inside the `facts` argument is never stored.
-//! The answers are the business's own statements; nothing here sets or checks them (PICK-040).
+//! A quote and its facts commit together, and a refused quote stores neither. The earliest visit
+//! stays with the quote. [`last_facts`] fills the form with "Same as last time". These are the
+//! business's own statements; nothing here checks them.
+//!
+//! Requirements: PICK-040, PICK-051.
 
 use std::collections::HashMap;
 
@@ -75,8 +72,8 @@ pub async fn submit_quote_with_facts(
 /// PICK-040: the quote facts of `business`'s quote on `job`: its stored answers with the quote's
 /// earliest visit, or none when the quote has no facts row or no earliest visit (a card is then
 /// not built). No page calls it: it stays for the tests that ask about one quote in many
-/// places, through the statement the quote cards run. Withdrawn or unconfirmed quotes are read too; the card read decides what
-/// is shown.
+/// places, through the statement the quote cards run. Withdrawn or unconfirmed quotes are read too;
+/// the card read decides what is shown.
 ///
 /// # Errors
 ///

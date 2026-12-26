@@ -1,9 +1,10 @@
-//! What the Confirm page says about the fee besides its amount: the package the homeowner chose
-//! and how the fee was set (PICK-021, PICK-034, PICK-053).
+//! What the Confirm page says about the fee besides its amount.
 //!
-//! The served page takes both from `picks::api::fee_shown`, which works them out from the picked
-//! quote. A reason it doesn't know is left out, so the page never tells a business something
+//! That is the package the homeowner chose and how the fee was set. The served page takes both from
+//! `picks::api::fee_shown`, which works them out from the picked quote.
+//! Never break: a reason it doesn't know is left out, so the page never tells a business something
 //! false about the fee it is about to pay.
+//! Requirements: PICK-021, PICK-034, PICK-053.
 
 use laftly_messaging::api::Language;
 use laftly_payments::api::{Fee, Tier};

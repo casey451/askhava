@@ -1,9 +1,9 @@
 //! The number words a phone number can be spelled in, English and Spanish, for every text screen.
-//! Requirements: BIZ-022, CARD-008, PICK-007.
 //!
-//! `ai`'s output checks and `businesses`' About us screen each kept a list of single digits, so
-//! "fifty-five, fifty-five, twelve" or "cincuenta y cinco, doce" passed. Words are
-//! given folded ([`crate::text_fold::fold`]): no accents, lower case.
+//! They include tens and teens: with single digits alone, "fifty-five, fifty-five, twelve" or
+//! "cincuenta y cinco, doce" would pass a screen. Words are given folded
+//! ([`crate::text_fold::fold`]): no accents, lower case.
+//! Requirements: BIZ-022, CARD-008, PICK-007.
 
 /// Words for one digit.
 const UNITS: &[&str] = &[

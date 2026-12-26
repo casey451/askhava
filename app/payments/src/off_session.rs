@@ -1,20 +1,11 @@
-//! The one off-session charge: the PICK-048 auto-confirm charge (PICK-048, PICK-056,
-//! FEE-014, FEE-016, FEE-041).
+//! Not connected yet: charges a saved card without a press, for a business that agreed in advance.
 //!
-//! [`charge_off_session`] is the only code that charges a card without its business's press, and
-//! `picks::auto_confirm` its only caller. In order: the caller must have found Stripe's written
-//! answer filed and allowing it (`answer_filed`, read through `quotes::api`, which `payments` may
-//! not call), else nothing is charged; the card the
-//! box was ticked with must still be the business's saved card ([`saved_card_of`]), else nothing
-//! is charged; then one attempt goes through [`confirm_and_pay`] itself, so it passes every check
-//! a press passes (the fee fixed at the pick, the FEE-017 state, the charging pause, an earlier
-//! undecided try, and the hard monthly limit reserved in `begin_attempt`'s transaction),
-//! with the pick's ID as its one press ID: the attempt key is `pick-<id>-try<n>` like every
-//! attempt, and a second call answers from the first attempt and never sends again (FEE-016).
-//! Only the confirm call differs: [`OffSessionStripe::confirm_off_session`] instead of the
-//! on-session confirm. A decline or a card that needs the bank's approval (Stripe's
-//! `authentication_required`) stops the card-fix window that answer opened, so the pick falls back
-//! to the normal Confirm step and window (PICK-019) with nothing charged.
+//! Only `picks::auto_confirm` calls [`charge_off_session`], and nothing calls that (see
+//! `docs/status.md`). It charges nothing unless Stripe's written answer is on file and the card is
+//! still the one the business agreed with. Then it goes through [`confirm_and_pay`], so it passes
+//! every check a press passes. The pick's ID is its press ID, so a second call never charges again.
+//! A decline, or a card whose bank must approve, leaves the pick to the normal Confirm step.
+//! Requirements: FEE-014, FEE-016, FEE-017, FEE-041, PICK-019, PICK-048, PICK-056.
 
 use std::future::Future;
 
@@ -32,8 +23,8 @@ use crate::charge::{IntentStripe, confirm_and_pay};
 use crate::models::{BusinessId, ChargeError, ChargeOutcome, PickNow, Press};
 
 /// The off-session confirm a PICK-048 charge needs beyond [`IntentStripe`]: Stripe's confirm with
-/// `off_session=true` (the merchant-initiated charge of a card saved with `usage=off_session`).
-/// The HTTP body is T132's adapter call; tests use a fake.
+/// `off_session=true` (the merchant-initiated charge of a card saved with `usage=off_session`). The
+/// adapter writes the HTTP body; tests use a fake.
 pub trait OffSessionStripe: IntentStripe {
     /// Confirms `intent` off-session with the saved `payment_method` under one attempt's key.
     fn confirm_off_session(

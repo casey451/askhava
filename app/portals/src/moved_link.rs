@@ -1,12 +1,10 @@
-//! Sends her own browser on from a quote-page link that her address correction replaced.
-//! Requirements: SEC-037, SEC-042, TXT-018.
+//! Sends a homeowner's own browser on after an address correction replaced their page's link.
 //!
-//! Correcting an address her links went to replaces them (`intake::api::replace_quote_links`), and
-//! the page she is on has the dead one in its URL. [`follow_moved`] wraps the quote page's and the
-//! pick flow's routes: when one answers 404, it asks `jobs::api::quote_token::moved_to` whether the
-//! live link was made for this browser and, if so, answers a redirect to it. So the correction
-//! itself, a second press, the back button and another open tab all land on her page, while the
-//! stranger's browser keeps the bare 404. The token is never logged.
+//! Correcting an address their links went to replaces every link, and the page they are on then has
+//! the dead one. When the quote page or the pick flow answers 404, [`follow_moved`] asks whether
+//! the new link was made for this browser and, if so, redirects to it.
+//! Never break: any other browser keeps the bare 404, and the token is never logged.
+//! Requirements: SEC-037, SEC-042, TXT-018.
 
 use std::sync::Arc;
 

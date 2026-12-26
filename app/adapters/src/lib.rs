@@ -1,11 +1,10 @@
-//! Vendor adapters (`laftly-adapters`, layer 1; SEC-018, SEC-032, CALL-017).
+//! Everything that talks to an outside vendor (`laftly-adapters`, layer 1).
 //!
-//! One trait per vendor, each implemented by one HTTP client whose base URL
-//! comes from settings, so the stand-in server, the vendor's sandbox and the
-//! live API differ only by configuration (`docs/architecture.md` section 7).
-//! Every trait method that acts outside takes an [`api::IdempotencyKey`];
-//! a URL a person or vendor supplied is fetched only through
-//! [`api::fetch_untrusted`] (SEC-041). Other crates reach the public items only through [`api`].
+//! One trait per vendor, each with one HTTP client whose base URL comes from settings, so the
+//! stand-in, the sandbox and the live service run the same code (`docs/architecture.md` section 7).
+//! Every call that acts outside takes an [`api::IdempotencyKey`]. A link that a person or vendor
+//! supplied is fetched only through [`api::fetch_untrusted`]. Other crates use only [`api`].
+//! Requirements: CALL-017, SEC-018, SEC-032, SEC-041.
 
 mod ai;
 pub mod api;

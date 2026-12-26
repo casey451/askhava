@@ -1,5 +1,6 @@
-//! The status of a form page shown again after a refused send.
+//! The status a form page is shown again with after a refused send.
 //!
+//! A refused form is not a success, so it never answers 200.
 //! Requirements: A11Y-018.
 
 use axum::http::StatusCode;

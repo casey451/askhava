@@ -1,23 +1,10 @@
-//! The served business step-up code page
-//! (SEC-004, SEC-014, SEC-020, SEC-038, SEC-042).
+//! Serves the page that asks a signed-in business person for a fresh code, and the team page.
 //!
-//! [`routes`] serves `GET` [`BUSINESS_STEP_UP_ROUTE`] (the page, changing nothing), `POST`
-//! [`BUSINESS_STEP_UP_SEND_ROUTE`] (send a code) and `POST` [`BUSINESS_STEP_UP_CHECK_ROUTE`]
-//! (check it) over `portals`' `send_step_up_code` and `check_step_up_code`, which keep the step-up
-//! record's rules. Every route reads `business_principal` first (no business person:
-//! `signed_out`), every answer is `no-store`, both `POST`s pass `refuse_cross_site` and the CSRF
-//! form check, and each form's `return` is kept only as a same-site path (`ReturnPath`).
-//! SEC-014: a send first passes `admit_code_send` for the client IP and the member, a check
-//! `admit_code_try` for the client IP and the business; a refusal sends and checks nothing.
-//! `build_router` always merges the routes; the Verify part comes from
-//! `RouterParts::with_step_up`, which `main` sets from [`step_up_codes`]; without it a send
-//! mints and sends nothing and the page says codes can't be sent (below 500).
-//! [`MemberStepUpAddress`] sends the code to the member's own first texting line, else the
-//! member's own sign-in address, opened under `BusinessPurpose::SignInCode`.
-//! It also serves `GET` [`TEAM_ROUTE`] (BIZ-023, FEE-041, SEC-019): the
-//! team page for the owner or a "Confirm and billing" member (`may_see_team`), anyone else the
-//! one not-found answer; each member's sign-in address is read with the portal's vault under
-//! `BusinessPurpose::AccountEmail`, as the notice settings page reads them; no vault: none shown.
+//! Sensitive changes need a code from the last 5 minutes. It goes to the person's own texting
+//! phone, else to their own sign-in address, never to a teammate. After it, the person returns only
+//! to a path on this site. Limits are counted before a code is sent or checked. The owner, or a
+//! member with "Confirm and billing", sees the team page; anyone else gets the not-found page.
+//! Requirements: BIZ-023, FEE-041, SEC-004, SEC-014, SEC-019, SEC-020, SEC-038, SEC-042.
 
 use std::io;
 use std::net::IpAddr;
@@ -130,7 +117,7 @@ async fn note_client(mut request: Request, next: Next) -> Response {
     next.run(request).await
 }
 
-/// A failed read or render: a bare 500, logged once here without values (R5).
+/// A failed read or render: a bare 500, logged once here without values.
 fn failed(what: &'static str) -> Response {
     tracing::warn!(what, "business step-up page failed");
     StatusCode::INTERNAL_SERVER_ERROR.into_response()

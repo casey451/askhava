@@ -1,18 +1,13 @@
-//! The one throttled live lookup and what happens when a lookup or a list fails (LIC-007, LIC-008,
-//! LIC-009, LIC-039).
+//! Looks a license up live, and says what happens when a lookup or a daily list fails.
 //!
-//! [`lookup_at_pick`] makes exactly one live lookup of a business's ROC license, never retried. The
-//! answer is read by the ROC list reader: a page that does not read (site down, CAPTCHA,
-//! changed layout, a row for another number, no good row) is [`LookupOutcome::Unknown`] and records
-//! nothing, so a misread never changes a verified status (LIC-008); a read answer is recorded as a
-//! daily check dated the Arizona day. [`lookup_while_list_fails`] runs that lookup once for each
-//! active business, one at a time and at least `lookup_spacing` apart (the throttle), while a list
-//! fails to load (LIC-039), and holds a database connection only to record an answer. The clocks are pure: [`unknown_standing`] (kept, warned at 24
-//! hours, paused at 72), [`end_date_pauses`] (paused from 00:00 Arizona time on a license-end or
-//! bond-cancellation date) and [`list_failure_alerts`] (a listed alert at 12 hours, an OPS-032 push
-//! item at 24, both `normal` so neither can start OPS-001 safe mode). The caller
-//! (`businesses` and the worker) holds when the failure started and fills [`FailureLimits`] from its
-//! settings.
+//! [`lookup_at_pick`] asks once and never retries. A page that can't be read is
+//! [`LookupOutcome::Unknown`] and stores nothing, so a misread never changes a business's standing.
+//! [`lookup_while_list_fails`] looks businesses up one at a time, with a pause between.
+//! [`unknown_standing`] keeps a business for a while, then warns, then pauses it;
+//! [`list_failure_alerts`] tells the owner after 12 and 24 hours, and neither alert starts safe
+//! mode. Not connected yet: the lookup at a pick (see `docs/status.md`).
+//!
+//! Requirements: LIC-007, LIC-008, LIC-009, LIC-039, OPS-001, OPS-032.
 
 use jiff::civil::Date;
 use jiff::tz::{TimeZone, offset};
@@ -27,13 +22,18 @@ use crate::service::record_lookup;
 
 /// The alert kind for a license list failing to load for 12 hours, listed for the owner's next
 /// window (LIC-039).
+///
+/// It is raised as `normal`, like the one below, so a failing public website can never pause the
+/// charges of every business.
 pub const LIST_FAILING_ALERT: &str = "licensing.list_failing";
 
 /// The alert kind for a license list still failing 24 hours after it started: an item of the
 /// OPS-032 daytime push, never a High alert (LIC-039).
 pub const LIST_STILL_FAILING_ALERT: &str = "licensing.list_still_failing";
 
-/// The LIC-008 and LIC-039 clocks; each is a setting the caller passes in.
+/// How long to wait before each step when a lookup or a list keeps failing.
+/// Each is a setting, and the caller also holds the time the failure started
+/// (LIC-008, LIC-039).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FailureLimits {
     /// An unknown status is warned after this long (24 hours, LIC-008).
@@ -214,8 +214,9 @@ fn read_answer(number: &str, answer: &[u8]) -> LookupOutcome {
     }
 }
 
-/// Makes exactly one live lookup of `license_number` for `business_id` at a pick, never retried,
-/// and records a read answer as a check dated the Arizona day of `now` (LIC-007, LIC-008).
+/// Not connected yet: no pick asks for this (see `docs/status.md`). Makes exactly one live lookup
+/// of `license_number` for `business_id`, never retried, and records an answer that could be read
+/// as a check dated the Arizona day of `now` (LIC-007, LIC-008).
 ///
 /// # Errors
 ///

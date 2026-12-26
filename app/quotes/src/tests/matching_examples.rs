@@ -1,9 +1,10 @@
-//! TD-LIC-02 (CARD-001, LIC-035): the matching worked examples M01 to M16 of
-//! `docs/catalog/matching_examples.yaml`, written before this code (D-110), as parametrized cases
-//! through `rules::card_for`, and CARD-003's no cap through `send_cards` on a fresh database.
+//! Tests matching with the written examples in `docs/catalog/matching_examples.yaml`.
 //!
-//! ROC cover comes from the shipped license map, never from the oracle's `map_covers`, so a map
-//! or matching mistake fails here. All IDs are generated; no homeowner data.
+//! License cover comes from the shipped license map, never from the examples, so a mistake in the
+//! map or the matching fails here. A second part shows on a real database that there is no cap. All
+//! IDs are generated.
+//! Test design: TD-LIC-02.
+//! Requirements: CARD-001, CARD-003, LIC-035.
 
 use std::collections::BTreeSet;
 use std::sync::LazyLock;

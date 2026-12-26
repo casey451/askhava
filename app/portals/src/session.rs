@@ -1,19 +1,11 @@
-//! Portal sessions, their `__Host-` cookies and the CSRF tokens bound to them (SEC-009, SEC-042,
-//! SEC-046).
+//! Sign-in sessions, their cookies, and the token that protects every form.
 //!
-//! A session cookie is `__Host-laftly-session`: `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`
-//! and no `Domain`, holding 256 random bits; only the token's SHA256 is stored, in
-//! `portals.session`. [`start_session`] is the only way in: it deletes the session the browser
-//! held before and drops the pre-session cookie, so no cookie issued before a login survives it.
-//! A form without a session (web chat, the quote page, link pages) is bound to its own
-//! `__Host-laftly-pre` cookie instead. A CSRF token is the SHA256 of a label and the cookie's
-//! token, so it needs no key, no table and no lookup, and only a page that could read the
-//! `HttpOnly` cookie could make one. A [`Session`] turns into a realm proof for vault reads only
-//! in its own realm (SEC-046).
-//!
-//! Expired rows are not kept: the daily [`SWEEP_KIND`] task ([`run_session_sweep_at`]) deletes
-//! sessions that expired more than a day earlier, [`SWEEP_BATCH`] rows per statement, and queues
-//! the next day's run first (SEC-004).
+//! The cookie holds 256 random bits and the database only their SHA256. A form is tied to the
+//! cookie of the browser it was shown to, with or without a session.
+//! Never break: a sign-in deletes the session the browser had before, so no cookie from before a
+//! sign-in survives it; and a session opens vault records only in its own realm (homeowner,
+//! business or owner). A daily task deletes expired rows.
+//! Requirements: SEC-004, SEC-009, SEC-042, SEC-046.
 
 use axum_extra::extract::cookie::{Cookie, CookieJar};
 use jiff::{SignedDuration, Timestamp};

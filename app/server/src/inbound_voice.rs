@@ -1,38 +1,12 @@
-//! Twilio's inbound voice webhook for the masked pool numbers (CALL-002 to CALL-005, CALL-025,
-//! SEC-016, SEC-017, FEE-022).
+//! Answers calls to the masked numbers and connects each to the right person.
 //!
-//! [`routes`] adds one POST route, [`VOICE_PATH`], the voice URL of every pool number. A delivery
-//! is taken only when its `X-Twilio-Signature` passed `adapters::api::verify_webhook` over
-//! `LAFTLY_PUBLIC_BASE_URL` plus the path and query; any other gets 403 and one log line. The
-//! query says which turn of the call it is: none (the call just came in), `try=N` (the digits of
-//! the call's Nth PIN try) or `confirm=N` (the key pressed after the read-back given at try N);
-//! Twilio signs the query, so a caller cannot change it. Each turn runs `calls::api::voice_turn`
-//! or `voice_confirm`, which find the party, the open lines with their stored PINs, the stored
-//! counts and the attestation, count a wrong try once per (CallSid, try) and store the call's
-//! start once per CallSid when they answer with the dial. The reply is `calls::api` TwiML: the
-//! PIN prompt, the read-back (A attestation only), the dial or a hang-up. It answers only the
-//! calling leg. No line ID, phone or PIN is logged or put in a URL (PRIV-016): the confirm URL
-//! carries only the try number, and `voice_confirm` connects only the line stored with that try
-//! when it was read back, while still open and still the caller's business's (CALL-005).
-//! CALL-011: after a turn answered with the dial, `calls::api::link_after_dial`
-//! queues the LINK notice and stores one pending link when the caller was an unlinked phone; its
-//! failure is one warn line naming the error variant only and never changes the dial.
-//! CALL-008: each turn runs `voice_turn_reporting` or `voice_confirm_reporting`, so
-//! a dial asks for the dialed leg's status callbacks at `LAFTLY_PUBLIC_BASE_URL` plus
-//! `calls::api::DIALED_STATUS_PATH`, which `call_status` serves.
-//! CALL-020: a verified call whose `To` is the Laftly main number,
-//! read from an optional [`MainNumber`] extension `build_router` layers on this route, gets
-//! `calls::api::greeting_twiml` (English then Spanish, the 911 line, a hang-up): no `Record`,
-//! `Dial` or voicemail verb, nothing stored, no forward. Without the layer every number outside
-//! the pool hangs up, as before.
-//! Each turn holds its pooled connection in a `TurnConn` guard; only a
-//! turn that returned its reply hands the connection back to the pool, and a dropped turn future
-//! (request timeout, Twilio hang-up) or an error closes it, so the parent CallSid's session lock
-//! `calls` takes never stays on a pooled connection.
-//! CALL-002: the homeowner's own call to her line rings the business. `calls` answers
-//! `CallBack` with the line and business; [`call_business`] tries that business's approved phones,
-//! the main one first, opens one number under `BusinessPurpose::CallBack` and dials it. With no
-//! phone to ring she hears one line in English and Spanish and one warn line is logged.
+//! A business hears a PIN prompt when its call needs one, and a homeowner's call rings the business
+//! on their job. A call to the main number gets a short greeting with the 911 line. Every turn is a
+//! new signed request from Twilio, and each wrong PIN counts once. A turn that is dropped closes
+//! its database connection, so a lock on the call never stays in the pool. Nothing is recorded, and
+//! no number or PIN is logged or put in a URL.
+//! Requirements: CALL-002 to CALL-005, CALL-008, CALL-011, CALL-020, CALL-025, FEE-022, PRIV-016,
+//! SEC-016, SEC-017.
 
 use std::ops::{Deref, DerefMut};
 use std::sync::Arc;

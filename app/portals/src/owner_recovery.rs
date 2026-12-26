@@ -1,15 +1,11 @@
-//! Adding a sign-in method after a recovery-code sign-in (SEC-005, SEC-006, SEC-007, SEC-043),
-//! for an owner who lost every method.
+//! For an owner who lost every sign-in method: adding one new method with a paper code.
 //!
-//! Such a session's factor stays stale, so every `OwnerAction` stays refused. It may do
-//! one thing: within [`RECOVERY_WINDOW`] of the sign-in, register one new method by also spending
-//! a second paper code. That method starts to work only after [`RECOVERY_ADD_WAIT`], and until then
-//! it counts for nothing, so whoever holds the password and two stolen codes still waits a day
-//! while the owner's page, home and a High alert show it, and any session with a fresh factor can
-//! remove it. A second try replaces the waiting method and spends more codes.
-//!
-//! New paper codes come only from the `server new-recovery-codes` command ([`owner_by_password`],
-//! [`replace_recovery_codes`]), never from a route.
+//! A sign-in with a paper code can do one thing: within [`RECOVERY_WINDOW`], register one method by
+//! spending a second paper code. It starts to work only after [`RECOVERY_ADD_WAIT`].
+//! Never break: until then it counts for nothing and the owner is alerted, so someone with the
+//! password and two stolen codes still waits a day and can be stopped. New paper codes come only
+//! from the `server new-recovery-codes` command.
+//! Requirements: SEC-005, SEC-006, SEC-007, SEC-043.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;

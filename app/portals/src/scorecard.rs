@@ -1,24 +1,11 @@
-//! The owner's pilot scorecard page and its weekly minutes form (OPS-039, CALL-024, OPS-046,
-//! OPS-047).
+//! The owner's pilot scorecard, and the form for the weekly minutes spent.
 //!
-//! [`owner_scorecard_page`] computes no input itself: every count comes from another crate's
-//! scorecard reader (`quotes`, `picks`, `payments`, `jobs`, `intake`, `calls`, `businesses`,
-//! `ops`), and this module only combines them (shares, per-introduction ratios, per-week averages,
-//! the ladder) and colors them with the judge (`scorecard_lines`). No `payments` or `picks`
-//! table stores a trade, so each trade's job IDs come from `quotes::api::jobs_by_trade` and go to
-//! every per-job reader; the total is all those jobs. Two windows: the Arizona week holding `now`
-//! (from Monday 00:00) and the pilot to date (from [`ScorecardInputs::pilot_start`]); the ladder
-//! counts the Arizona month. Requests and sign-ups by source, intake completion, minutes per paid
-//! introduction and the BIZ-054 leaving and pause answers are total only (their readers take no
-//! job IDs). The panels (`scorecard_panels`) add OPS-046's email panel and OPS-047's figures
-//! for the pushed trades. Refunds and bank disputes are rates over the window's own charges, never
-//! over 100%, and a window with none shows its plain counts. A color is also written as a word, never shown by color alone. The page
-//! decides nothing: a GET reads only, and no color raises an alert, a task or a change.
-//! The one write is [`owner_record_minutes`], the weekly minutes form, through
-//! `ops::api::record_minutes`. `portals` cannot read `Settings`, so the serving route
-//! passes [`ScorecardInputs`]. Counts, code names and record IDs only. Before
-//! [`ScorecardInputs::pilot_start`] the page is pre-launch: it skips the reversed pilot window
-//! and every color.
+//! Every count comes from another crate's reader. This file combines them into shares, averages and
+//! the ladder, for this week and for the pilot so far.
+//! Never break: the page decides nothing. No color raises an alert or changes anything, and each
+//! color is also a word. A window with no charges shows plain counts instead of a rate. Before the
+//! pilot starts there are no colors at all.
+//! Requirements: OPS-039, OPS-046, OPS-047, CALL-024, BIZ-054.
 
 use askama::Template;
 use jiff::{SignedDuration, Timestamp};
@@ -45,7 +32,7 @@ use crate::owner_portal::OwnerToolError;
 use crate::scorecard_lines::{Color, LadderRung, Measure as M, ScorecardLines, color, ladder_rung};
 use crate::scorecard_panels::{EmailPanel, TradeFigures, email_panel, trade_figures};
 
-/// OPS-039: the scorecard page's fixed path (served by T305).
+/// The scorecard page's path (OPS-039).
 pub const OWNER_SCORECARD_ROUTE: &str = "/owner/scorecard";
 /// OPS-039: where the weekly minutes form posts.
 pub const OWNER_SCORECARD_MINUTES_ROUTE: &str = "/owner/scorecard/minutes";

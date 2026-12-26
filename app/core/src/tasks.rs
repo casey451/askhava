@@ -1,25 +1,14 @@
-//! The database task queue: every timer and event a worker runs (JOB-006).
+//! The task queue in the database: every timer and event the worker runs.
 //!
-//! A task is a `core.task` row: a kind, an IDs-only payload, when it is due and a unique dedupe
-//! key. A module enqueues it with [`enqueue`] in the same transaction as the state change that
-//! needs it (rust brain R11), so a timer survives a restart. A worker [`claim`]s due tasks with
-//! `FOR UPDATE SKIP LOCKED`, which raises `attempts` and sets a lease; the claim commits at once
-//! and the handler runs outside it (R12). [`finish`], [`fail`] and [`renew`] are fenced by the
-//! lease owner and the claim's attempt number, so a worker whose lease expired and was reclaimed
-//! changes nothing. A failed task backs off ([`backoff`]) and is dead-lettered after
-//! `max_attempts`; a handler that answers [`Ran::WaitUntil`] (what it needs is held until then, such
-//! as an email the provider holds to its daily reset) is put back to run at that instant with its
-//! attempt given back ([`wait`]), so a known wait never uses up its attempts; a lease that expires on the last attempt is dead-lettered by [`reap_expired`],
-//! which the claim loop runs on every poll that claimed fewer tasks than it asked for and at least
-//! once a [`REAP_EVERY`] on the injected clock whatever was claimed, a full worker included
-//! (D-5081 F35), so a busy queue never hides such a task.
-//! Every "now" comes from the injected clock and each lease end is computed here in Rust.
-//! [`Registry`] maps a kind to its handler; `app/server/src/registry.rs` builds it in
-//! `register_handlers()`; [`Worker::run`] is the claim loop, which `app/server/src/bin/worker.rs`
-//! starts with that registry and the shutdown signal. Every handler
-//! first re-checks the current status and does nothing if the job has moved on (JOB-006), so a
-//! second run is harmless. [`Worker::run_watched`] stamps a [`ClaimTick`] on each pass of the
-//! loop, which `server`'s liveness watch reads to tell a hung loop (OPS-049).
+//! A module queues a task in the same transaction as the change that needs it, so a timer survives
+//! a restart. A worker claims due tasks with a lease; if the lease runs out and another worker
+//! takes the task, the first one can change nothing. A failed task waits longer each time and stops
+//! for good after its last try. [`Ran::WaitUntil`] puts a task back without using up a try. A task
+//! may run twice, so every handler first checks that the job is still where it was.
+//! [`reap_expired`] runs at least every [`REAP_EVERY`], even when the worker is busy. The handlers
+//! are registered in `app/server/src/registry.rs`.
+//!
+//! Requirements: JOB-006, OPS-049.
 
 use std::collections::HashMap;
 use std::fmt;
@@ -206,7 +195,7 @@ pub fn backoff(attempts: i32) -> SignedDuration {
     (BACKOFF_FIRST * (1 << (attempts.clamp(1, 8) - 1))).min(BACKOFF_MAX)
 }
 
-/// Inserts a task over `db`, the caller's transaction (`&mut tx`, R11) or a pooled connection
+/// Inserts a task over `db`, the caller's transaction (`&mut tx`) or a pooled connection
 /// (JOB-006). Returns its ID,
 /// or `None` when a task with the same dedupe key exists, so a timer is never set twice.
 ///
@@ -413,7 +402,7 @@ pub async fn wait(
 }
 
 /// Gives back every lease `owner` holds, and the attempt each claim took, so a worker stopping on
-/// SIGTERM leaves its unfinished tasks due at once for the next worker (R14). Returns the count.
+/// SIGTERM leaves its unfinished tasks due at once for the next worker. Returns the count.
 ///
 /// # Errors
 ///
@@ -644,7 +633,7 @@ pub const WORKER_CONCURRENCY: usize = 4;
 /// The shortest and longest wait between claims while the queue is empty.
 const POLL_MIN: Duration = Duration::from_millis(200);
 const POLL_MAX: Duration = Duration::from_secs(5);
-/// The longest the claim loop goes without reaping, busy or not (OPS-004, D-5081 F35).
+/// The longest the claim loop goes without reaping, busy or not (OPS-004).
 pub const REAP_EVERY: SignedDuration = SignedDuration::from_mins(1);
 
 /// One worker process: its pool, the handlers from `register_handlers()`, the clock and its lease
@@ -670,7 +659,7 @@ impl fmt::Debug for Worker {
 }
 
 impl Worker {
-    /// The claim loop (JOB-006, rust brain R12, R14): claims due tasks with `SKIP LOCKED` up to
+    /// The claim loop (JOB-006): claims due tasks with `SKIP LOCKED` up to
     /// [`WORKER_CONCURRENCY`], runs each through [`Registry::run`], polls with a backoff while the
     /// queue is empty and reaps expired last attempts. When `shutdown` finishes it stops claiming,
     /// waits up to `drain` for running handlers, aborts the rest and gives back its leases with
@@ -746,7 +735,7 @@ impl Worker {
     /// Claims up to `free` due tasks (none when `free` is 0) and spawns a run for each; reaps
     /// leases that expired on a last attempt when it claimed fewer than `free` or [`REAP_EVERY`]
     /// has passed since `last_reap` (OPS-004). Returns how many runs started. A
-    /// database error is logged once with a fixed sentence (rust brain R5) and counts as an empty
+    /// database error is logged once with a fixed sentence and counts as an empty
     /// queue.
     async fn spawn_due(
         &self,

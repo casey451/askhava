@@ -1,15 +1,11 @@
-//! The retention purge's `core.task` handlers (PRIV-007 to PRIV-009).
+//! Runs the timed clean-up of a closed job's data, one step at a time.
 //!
-//! `jobs` queues one task per [`PurgeStage`] at the job's close date plus the stage's age, with the
-//! payload `{"job", "stage"}`; the composition (`app/server/src/registry_purges.rs`) runs `businesses`' and
-//! `payments`' hold steps and then [`run_purge_due`]. Photos go at once. The contact stage first
-//! waits an hour ([`RECHECK_KIND`]) so the complaint hold events just queued are applied, then,
-//! while a hold is open, checks again daily; once free it queues [`PURGE_KIND`], which `intake`
-//! answers by clearing the contact (`purge_contact`). A re-check on which the composition's
-//! complaint step queued new hold events waits another hour ([`run_purge_due_after`]), so a
-//! complaint filed after the first hour is applied before the decision. The text stage queues
-//! [`PURGE_KIND`] too.
-//! [`run_complaint_hold`] applies `businesses`' hold and release events.
+//! Photos go at once. Contact details first wait an hour, so a complaint that was just filed can
+//! place its hold, and then wait for as long as any hold is open. `intake` then clears the contact,
+//! because only it knows whose job it was. Job text goes the same way at its own time.
+//! [`run_purge_due_after`] waits another hour when a new hold is on its way.
+//!
+//! Requirements: PRIV-007, PRIV-008, PRIV-009.
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{Claimed, HandlerError, NewTask, enqueue};

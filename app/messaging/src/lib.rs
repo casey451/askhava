@@ -1,21 +1,15 @@
-//! Messaging (`laftly-messaging`, layer 3): the text templates, quiet hours and the outbox, so far
-//! (TXT-001 to TXT-013, TXT-039, BIZ-018, WORD-008, QH-001 to QH-009, TXT-025).
+//! Holds every text and email the product sends, and the rules on when one may go.
 //!
-//! `messaging` builds every text from a fixed English or Spanish template chosen by ID and language.
-//! Other crates reach it only through [`api`]. Quiet hours (`rules`) decide when a text or business email may go.
-//! Every text goes through the outbox (`service`, `models`) under a derived idempotency key, never
-//! to a past customer who has not written first (TXT-009, TXT-011); the sender directory maps
-//! business phones to their business. Twilio's inbound and status webhooks are recorded
-//! once per message ID (`handlers`, TXT-012) and every text's delivery status is kept (TXT-013).
-//! Opt-outs (`optout`, CON-008 to CON-017, CON-030, CON-035): the rules' detector, the one
-//! suppression list every revocation channel feeds, and the checked send every text goes through.
-//! The HELP, INFO and AYUDA reply (`keywords`, CON-018) is queued for any number, listed or not.
-//! Failed texts are retried and then emailed, shown in the portal or turned into a call-back
-//! (`retries`, TXT-014, TXT-015); every email goes once through the email outbox inside the
-//! SEC-028 layout, and bulk email waits above the daily limit's share (`email`, OPS-038). Every charge's receipt email (`receipt_email`, FEE-031) goes through
-//! that same outbox. Every business notice goes by the business's chosen channels
-//! (`business_notices`, BIZ-019, TXT-035 to TXT-037, QH-005). The outbox is the message log, and a
-//! daily task cuts any body still kept 30 days on (`retention`, TXT-019, TXT-020).
+//! A text starts from a fixed template (`templates`), is stored once in the outbox (`service`) and
+//! goes out through `outbox_sender`, which checks quiet hours (`rules`) and the suppression list
+//! (`optout`) again at that moment. Failed texts are retried, then emailed (`retries`). Every email
+//! goes through `email`.
+//! Never send to a number on the suppression list, and never call a provider from another crate.
+//! Other crates call [`api`] only. `MAP.md` says what each file holds, and `docs/architecture.md`
+//! section 3 which layer this is.
+//! Requirements: BIZ-018, BIZ-019, CON-008 to CON-017, CON-018, CON-030, CON-035, FEE-031, OPS-038,
+//! QH-001 to QH-005, QH-006 to QH-009, SEC-028, TXT-001 to TXT-009, TXT-010, TXT-011, TXT-012,
+//! TXT-013, TXT-014, TXT-015, TXT-019, TXT-020, TXT-025, TXT-035 to TXT-037, TXT-039, WORD-008.
 
 mod accepted_quote_email;
 mod alert_contact;

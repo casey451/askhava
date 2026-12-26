@@ -1,14 +1,11 @@
-//! The owner's step-up page and the owner
-//! door's own paths (SEC-043, SEC-048).
+//! The page where the owner gives a fresh second factor, and the two sign-out buttons.
 //!
-//! [`owner_step_up_page`] renders `templates/owner_step_up.html` for the signed-in owner: a form
-//! that takes a fresh 6-digit code from the authenticator app or a passkey's answer (the step-up `OwnerAction`s need one
-//! within the last 5 minutes, SEC-043), then the "Sign out" and "Sign out everywhere" buttons. The
-//! page never links to the owner sign-in page, not even after a wrong code: the door probe reads a
-//! 4xx that links there as the owner door's refusal (`app/server/tests/door_matrix.rs`).
-//! [`owner_signed_out`] is that refusal: the one answer every owner route gives to no session, a
-//! business or homeowner session, or an ended owner session. `server::owner_signin` serves the
-//! routes [`OWNER_STEP_UP_ROUTE`], [`OWNER_SIGN_OUT_ROUTE`] and [`OWNER_SIGN_OUT_ALL_ROUTE`].
+//! [`owner_signed_out`] is also the one answer every owner route gives to anyone who is not a
+//! signed-in owner.
+//! Never break: this page never links to the owner's sign-in page, not even after a wrong code. The
+//! access test (`app/server/tests/door_matrix.rs`) reads such a link on a refusal as "signed out".
+//! `server::owner_signin` serves the routes.
+//! Requirements: SEC-043, SEC-048.
 
 use askama::Template;
 use axum::http::StatusCode;

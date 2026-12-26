@@ -1,13 +1,12 @@
-//! The guarded fetch of untrusted URLs, the AI stand-in-only client, and the
-//! other vendor clients against `stand_ins/server.py` (SEC-041, AI-009,
-//! SEC-018; TD-SEC-20, TD-AI-01).
+//! Tests the guarded fetch of strangers' links and the clients of the smaller vendors.
 //!
-//! A local server on 127.0.0.1 plays the remote host under the test-only
-//! loopback allowance; private, link-local and metadata addresses stay refused
-//! under it. The suppression removal runs against a one-request recording
-//! server, because the stand-in has no suppression route until T133 (D-492);
-//! the proxy case re-runs this test binary with proxy variables set (no
-//! `set_var`, R16). All data is fake.
+//! A local server plays the remote host under an allowance only tests have. Private, link-local and
+//! metadata addresses stay refused under it. The proxy case runs this test program again with proxy
+//! variables set. The stand-in has no suppression route, so that call meets a one-request server.
+//! All data is fake.
+//!
+//! Test design: TD-SEC-20, TD-AI-01.
+//! Requirements: AI-009, SEC-018, SEC-041.
 
 use std::io::{BufRead, BufReader, Write};
 use std::net::{IpAddr, TcpListener, TcpStream};

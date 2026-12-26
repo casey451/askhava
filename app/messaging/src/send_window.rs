@@ -1,13 +1,13 @@
-//! When a non-urgent text to a homeowner may go, judged where her number may be read (QH-001,
-//! QH-003, QH-006, CON-013, CON-035).
+//! Tells other crates when a homeowner may be texted, without giving them the number.
 //!
-//! A module above `messaging` that queues a homeowner text holds only her vault contact ID: the
-//! vault grants the phone to `messaging` and `calls`, never to `intake` (PRIV-004). So
-//! [`send_window`] reads the phone here under `messaging`'s send grant, checks the one suppression
-//! list (an opted-out number gets no text, CON-013, CON-028), and answers with [`window`], the
-//! pure part: send now when it is 8:00 a.m. to before 8:00 p.m. in both Arizona and every zone of
-//! the area code, else the next instant both are open, by `rules::decide` (QH-001, QH-006). A
-//! number outside the area-code table is never texted (QH-003). The phone never leaves this file.
+//! A crate above `messaging` holds only a contact ID. [`send_window`] reads the phone here, checks
+//! the suppression list and answers: send now, wait until a time, or never. [`window`] is the pure
+//! part, and uses the same rules as the sender. A number outside the area-code table is never
+//! texted.
+//! The phone never leaves this file, and it is read under this crate's own grant from the vault.
+//! `intake` has no such grant on purpose.
+//!
+//! Requirements: CON-013, CON-028, CON-035, PRIV-004, QH-001, QH-003, QH-006.
 
 use jiff::Timestamp;
 use laftly_privacy::api::{

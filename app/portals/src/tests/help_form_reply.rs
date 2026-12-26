@@ -1,7 +1,8 @@
-//! T748: the site help form's answers promise no reply (OPS-036, WORD-029, D-4748). The form
-//! keeps no sender address until a later task adds a required email field, so no screen that
-//! says the owner has the message may say a reply will come; the 911 sentence stays. PRIV-031's
-//! account-ask line is the one exception (D-4772).
+//! Checks that the public help form never promises a reply.
+//!
+//! The form keeps no sender address, so no answer may say that a reply will come. The line about
+//! 911 stays, and the answer about "Delete my data" is the one exception.
+//! Requirements: OPS-036, WORD-029, PRIV-031.
 
 use laftly_core::api::brand;
 

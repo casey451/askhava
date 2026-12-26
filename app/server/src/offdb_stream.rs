@@ -1,17 +1,11 @@
-//! The off-database stream writer: audit rows, web request lines and AI readings to object storage
-//! as they happen, the audit stream as a hash chain checked nightly (OPS-010, OPS-011, PRIV-029).
+//! Copies audit rows, request lines and AI readings out of the database as they happen.
 //!
-//! `ops` only enqueues an `ops.offdb_stream` task in the writing transaction
-//! (`ops::api::stream_event`); this `server` handler copies it to the storage adapter, since `ops`
-//! may call nothing. Audit row `n` becomes `audit/<n>.json` holding the row's JSON
-//! line, the ID of the row before it and the sha256 of that row's line, so editing, removing or
-//! inserting an object breaks a link that [`verify_audit_chain`] finds, as does a deleted row's
-//! object; the nightly `ops.offdb_verify` task queues the next night's run first,
-//! then runs it, purges request lines older than 30 days on the local stand-in (the bucket lifecycle
-//! rule in Phase 2) and raises a High alert on a break last, once while one is open. Only a not-found answer or a mismatch is a break;
-//! any other storage error fails the run, which retries, and raises nothing (F33). Request lines go to `request/<date>/<task id>.json`, through
-//! [`RequestLog`]'s background writer so no response waits on the database; AI readings go to
-//! `ai_reading/<id>.json`.
+//! Someone who can change the database could change its audit log, so the copy forms a chain: each
+//! audit object holds the hash of the one before. The nightly check finds an edited, removed or
+//! inserted link and raises a High alert. Only a missing object or a mismatch counts as a break; a
+//! storage error is retried. Request lines go through a background writer, so no visitor waits for
+//! them. The copy goes to a local folder until real storage is built (see `docs/status.md`).
+//! Requirements: OPS-010, OPS-011, PRIV-029.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -74,7 +68,8 @@ pub struct OffDbStream<S> {
 }
 
 impl OffDbStream<LocalStorage> {
-    /// Reads `LAFTLY_STORAGE_BASE_URL` (a `file://` stand-in directory in Phase 1) and
+    /// Reads `LAFTLY_STORAGE_BASE_URL` (a `file://` folder; real object storage is not built yet, see
+    /// `docs/status.md`) and
     /// `LAFTLY_ID_SECRET` from the pairs `Settings::from_pairs` took (SEC-002, SEC-032).
     ///
     /// # Errors
@@ -191,9 +186,9 @@ impl<S: StorageAdapter + StorageList + Send + Sync> OffDbStream<S> {
     }
 }
 
-/// PRIV-029: only a confirmed break raises an alert. Keep D-737's
-/// cleanup-before-alert order but defer any purge failure until the alert has
-/// been attempted. Both failures leave the nightly task eligible for retry.
+/// Ends a nightly check: clean-up first, then the alert, so the alert is the last write. A failed
+/// clean-up is reported only after the alert was tried, so it can't hide a break. Only a confirmed
+/// break raises an alert; either failure makes the task run again (PRIV-029).
 pub(crate) async fn finish_verify(
     conn: &mut PgConnection,
     root: Option<&Path>,
@@ -281,8 +276,9 @@ async fn stored_ids<S: StorageList>(storage: &S) -> Result<BTreeSet<i64>, ChainE
 /// unchecked row and everywhere past the highest row, since no audit row is ever deleted: an object
 /// there is a deleted row's copy, a break. The names are listed once, first, so a
 /// gap costs no read however wide it is, and a checked row's object that the listing
-/// lacks makes the listing itself untrusted. Returns how many rows passed. The Phase 2 run reads and
-/// lists with its own read key, never the app's write-only token.
+/// lacks makes the listing itself untrusted. Returns how many rows passed. With real storage
+/// (not built yet, see `docs/status.md`) the check must read with its own key, so that the app's key
+/// can stay write-only.
 ///
 /// # Errors
 ///
@@ -492,7 +488,7 @@ async fn write_lines(
 
 /// Middleware: hands one request-log line per request, with its request ID, route template and
 /// status and never the path or a header value, to [`RequestLog`] without waiting (OPS-011,
-/// PRIV-016, rust brain R15). A full channel drops and counts the line; the response goes
+/// PRIV-016). A full channel drops and counts the line; the response goes
 /// out either way.
 pub async fn log_request(State(log): State<RequestLog>, request: Request, next: Next) -> Response {
     let request_id = request

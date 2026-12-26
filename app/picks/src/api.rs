@@ -1,83 +1,15 @@
-//! The public face of `laftly-picks`: everything other crates may call.
+//! Lists everything other crates may call in `laftly-picks`.
 //!
-//! [`send_code`] and [`check_code`] are the page pick's Verify code (PICK-013, PICK-014,
-//! PICK-055); [`text_pick`] handles a "<number> YES" text inside `intake`'s transaction (PICK-015,
-//! PICK-016, PICK-031, PICK-032, PICK-036); [`withdraw_paused`] withdraws a paused job's waiting
-//! pick (CON-029); [`terms_line_sent`] and [`record_terms_line`] read and write the PICK-016 Terms
-//! line record, keyed by [`template_version`]; [`terms_line`] is the assent line a text pick accepts.
-//!
-//! [`run_card_fix_notice`] turns `payments`' card-fix event into the business's notice
-//! (FEE-020); [`run_receipt_notice`] turns its receipt event into the receipt email
-//! request (FEE-031).
-//!
-//! [`run_pick_notice`] queues the pick notice (PICK-037); [`notice_sent`] starts the Confirm
-//! window from the notice's real send and [`run_confirm_ends`] ends it (PICK-019);
-//! [`check_at_pick`] and [`check_at_confirm`] are the license and account re-checks (PICK-020);
-//! [`fee_line`] the recurring fee line (PICK-034); [`read_business_word`] and [`business_reply`]
-//! the answer to a business's YES or CONFIRM text (PICK-033, PICK-035).
-//!
-//! [`hold`] and [`hold_allowed`] (PICK-043), [`away_until`], [`away_for`] and
-//! [`window_start`] (BIZ-034), [`emergency_plan`] and [`emergency_fix_by`] (PICK-044), and
-//! [`read_time_word`] for HOLD, ESPERA, AWAY and AUSENTE texts, with [`WindowRules`] lengths.
-//!
-//! [`reminders`] and [`emergency_reminders`] time the Confirm reminders, sent once through
-//! [`claim_reminder`] with [`reminder_lines`]; [`bounce_grace`] and [`extend_once`] extend a window
-//! once (PICK-019, PICK-037, PICK-043); [`lapse_plan`] and [`lapse_text`] are the PICK-046 text;
-//! [`owner_told`] and [`member_confirmed_line`] the BIZ-033 email; [`window_open`] the Confirm edge.
-//! [`emergency_pick_plan`] sends an emergency pick at night only to people with "Emergency
-//! emails at any hour" on, under [`emergency_pick_subject`] (PICK-044, BIZ-037, CARD-021).
-//!
-//! [`release`] shows a proven pick's details in the portal once and queues the
-//! [`release_notice`] (PICK-022 to PICK-024, PRIV-005, BIZ-014); [`plan_release`] is its pure rule
-//! (INT-029).
-//!
-//! [`released_view`] shows a released pick's details again to its signed-in business owner
-//! or "Confirm and billing" member, read from the vault at each view and stored nowhere; [`may_view`]
-//! is its pure rule (PICK-024, PRIV-005).
-//!
-//! [`page_pick`] stores the quote page's pick on the text pick's core (PICK-012, PICK-032,
-//! PICK-045); [`send_page_code`] and [`check_page_code`] send and check its Verify code to the
-//! homeowner's vaulted phone, which they read themselves (PICK-013, PRIV-003).
-//!
-//! [`lost_notices`] queues the loss notice to every other quoter once the pick is paid or
-//! free, worded by [`compare`] and [`loss_template`] (PICK-026, PICK-038); [`no_longer_active`]
-//! and [`refused_after_confirm`] send "This job is no longer active." once; [`live_pick_reply`]
-//! answers a business asking about its live pick (PICK-027).
-//!
-//! [`code_route`] and [`send_email_code`]/[`check_email_code`] send and check the pick code
-//! by email to a [`ConversationEmail`] when texting is off (PICK-029); [`opted_out_yes`] takes an
-//! opted-out homeowner's "<number> YES" with no text back (PICK-030).
-//!
-//! [`choose_backup`] stores the backup asked for on the pick review step, [`bind_backup`]
-//! binds it to the pick after her code passed and [`backup_changed`] says a change needs one;
-//! [`backup_choice`]
-//! moves an ended pick to it at once ([`Backup`], [`backup_target`]), and [`lapse`] and
-//! [`refused_at_confirm`] call it on a lapse and a refused Confirm; [`backup_text`] is her text
-//! (PICK-020, PICK-046, PICK-047).
-//!
-//! [`decide_at_96_hours`] refunds through `payments` and closes the job (FEE-022, JOB-027);
-//! [`missed_call_text`] and [`queue_reminders`] send TXT-030 and TXT-026; [`no_call_at_72_hours`]
-//! returns a call-contact job (JOB-013); [`dispute_auto_submit`] (FEE-050) and [`fraud_warning`]
-//! (FEE-052).
-//! [`run_unreachable_step`] runs those steps from the queue ([`UNREACHABLE_STEP_KIND`],
-//! [`schedule_steps`] at the release, [`step_task`] for T271) and [`run_fraud_warning`]
-//! runs `payments`' `picks.fraud_warning` task.
-//!
-//! [`auto_confirm`] makes the PICK-048 off-session charge for a pick proven by a Verify code
-//! or a portal session ([`PickProof`]) of a ticked quote, by the pure [`auto_confirm_plan`], or
-//! voids the tick with its [`AUTO_CONFIRM_VOID_KIND`] event (PICK-048, PICK-056).
-//!
-//! [`record_contact_choice`] stores the PICK-018 choice with the page pick and
-//! [`contact_choice`] answers the release ([`ContactChoice`]).
-//! [`tick_share`], [`share_ticked`] and [`bind_share`] log the PICK-049 share box;
-//! [`cant_take_job`] and [`cant_take`] end a pick at once with no fee, [`cant_take_link`] is its
-//! page (PICK-050).
-//!
-//! [`run_pick_withdrawn`] tells the business its waiting pick was withdrawn, once per pick,
-//! with [`WITHDRAWN_TEMPLATE`] (PICK-032, CON-029).
-//!
-//! [`waiting_picks_of`] and [`end_for_leaving`] end a leaving business's waiting picks with
-//! no fee and move each to the homeowner's backup (BIZ-051, PICK-047).
+//! The names follow a pick's life: the code and the pick; the Confirm window; the lapse and the
+//! backup choice; the settle to paid or free; the release; then the follow-up. Each is explained
+//! where it is defined. Items marked "Not connected yet" there have no caller in the running
+//! product (see `docs/status.md`).
+//! Requirements: BIZ-014, BIZ-033, BIZ-034, BIZ-037, BIZ-051, CARD-021, CON-029, FEE-020, FEE-022,
+//! FEE-031, FEE-050, FEE-052, INT-029, JOB-013, JOB-027, PICK-012, PICK-013, PICK-014, PICK-015,
+//! PICK-016, PICK-018, PICK-019, PICK-020, PICK-022 to PICK-024, PICK-026, PICK-027, PICK-029,
+//! PICK-030, PICK-031, PICK-032, PICK-033, PICK-034, PICK-035, PICK-036, PICK-037, PICK-038,
+//! PICK-043, PICK-044, PICK-045, PICK-046, PICK-047, PICK-048, PICK-049, PICK-050, PICK-055,
+//! PICK-056, PRIV-003, PRIV-005, TXT-026, TXT-030.
 
 pub use crate::address_wait_check::awaiting_address;
 pub use crate::aftermath::{

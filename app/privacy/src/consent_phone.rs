@@ -1,16 +1,11 @@
-//! The consent sweep's vault phone
-//! clear (CON-022, CON-035, PRIV-024).
+//! Clears a phone number from the vault once the records that needed it are gone.
 //!
-//! CON-022 keeps a number's consent records and message logs 5 years after its last message; once
-//! they are gone, a number not on the suppression list has nothing left its locked vault phone
-//! proves, so the daily `intake.consent_sweep` clears it here, as the last write of that
-//! number's transaction. A listed number keeps its phone: PRIV-024's index-key rotation rebuilds the
-//! suppression digest from it. The sweep reads the contact's homeowner-phone digests with
-//! `phone_digests` (no plaintext read) before its transaction; [`clear_consent_phone`] takes the
-//! contact row with `FOR UPDATE NOWAIT`, so the sweep never waits on a row while an opt-out waits on
-//! the sweep's lock, and clears the phone only while the contact's digests are still exactly the ones
-//! the sweep checked the suppression list by (a phone changed meanwhile is kept). The phone and its
-//! homeowner-phone index rows go together, with one `ops` audit row naming the field only.
+//! Consent records are kept 5 years after the last message. After that, a number that is not on the
+//! opt-out list has no reason to stay. A listed number keeps its phone, because the list is rebuilt
+//! from it when the index key changes. [`clear_consent_phone`] never waits for a locked row, and
+//! clears the phone only if it is still the one that was checked. It writes one audit row that
+//! names the field, never the number.
+//! Requirements: CON-022, CON-035, PRIV-024.
 
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use sqlx::PgConnection;

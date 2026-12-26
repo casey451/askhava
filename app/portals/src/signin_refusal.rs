@@ -1,5 +1,6 @@
-//! The `auth_failed` event of a refused business sign-in link, and why the link was refused.
+//! Records a refused business sign-in link as a security event, with the reason.
 //!
+//! The person sees one answer for every reason. The log says which it was.
 //! Requirements: SEC-004, SEC-048.
 
 use jiff::Timestamp;

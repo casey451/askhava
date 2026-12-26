@@ -1,30 +1,30 @@
-//! The pick code and the "<number> YES" text pick (PICK-013 to PICK-016, PICK-031, PICK-032,
-//! PICK-036, PICK-055, CON-029; rust brain R11, R13).
+//! Takes a homeowner's pick, on the quote page or by text, and fixes the fee.
 //!
-//! [`send_code`] and [`check_code`] are the page pick's 6-digit Verify code: the caps and the clock
-//! are checked and the send or try recorded in a short transaction, and Verify is called after it
-//! commits, never inside it. The caller passes the destination number it read for the homeowner's
-//! own session; only her vault contact ID is stored. [`text_pick`] runs inside `intake`'s
-//! transaction under the homeowner lock: it plans with [`plan_text_pick`] and then picks, replaces
-//! the waiting pick, sends the Terms line first, asks which request, or gives the status reply.
-//! [`withdraw_paused`] is `intake`'s call on a CANCEL pause (CON-029). The page
-//! pick, [`page_pick`], shares the text pick's end-move-insert core ([`place`]), and
-//! [`send_page_code`] and [`check_page_code`] read the homeowner's phone themselves through
-//! `privacy::api::read_for_pick_code`, so `portals` never sees the number. Events for the business
-//! (the pick notice, the withdrawal notice) are `core.task` rows with IDs only; their emails are
-//! other tasks'. Each new pick stores, in its own transaction, the
-//! introduction fee by job size fixed from its chosen quote (`payments::api::fix_fee_at_pick`).
-//! The fee's job facts come from the job's latest stored codes
-//! (`jobs::api::job_facts`) resolved by `payments::api::resolve_fee_facts`; unsettled facts refuse
-//! a non-emergency pick and price an emergency one on the default one-time facts with one High
-//! [`FEE_FACTS_ALERT`] naming the pick only. A tiers quote is
-//! priced on the package the homeowner chose ([`page_pick_tier`], stored on `picks.pick`); a text
-//! pick of one stores nothing and replies with her quote-page link ([`PACKAGE_TEMPLATE`]); a
-//! per-visit price is priced on its stored visit schedule; this supersedes the NOTES.md T287 line's
-//! "a tiered quote, a per-visit period" have no fee.
-//! Never break (PICK-053): a tier pick stores the package and its fee, a stale package
-//! (another name or price in that place) stores nothing, and the text reply keys its link token
-//! `IdSecret` v1; guarded by `tests/integration/tests/tier_and_visit_pick.rs`.
+//! [`text_pick`] runs inside `intake`'s transaction. [`page_pick`] shares its core, [`place`],
+//! which ends any waiting pick, moves the job and stores the new pick with its fee. Verify is
+//! called after the transaction commits, never inside one. [`send_page_code`] reads the phone
+//! itself, so `portals` never sees it.
+//! The fee comes from the chosen quote and the job's latest facts. Unsettled facts refuse a normal
+//! pick; an emergency pick is priced on default facts with one High alert ([`FEE_FACTS_ALERT`]).
+//! Never break: a package pick stores the package and its fee, a package that has since changed
+//! stores nothing, and a text can't pick a package.
+//! `tests/integration/tests/tier_and_visit_pick.rs` guards this.
+//! Requirements: CON-029, PICK-013 to PICK-016, PICK-031, PICK-032, PICK-036, PICK-053, PICK-055.
+
+// How a pick is stored. The Verify caps and clock are checked, and the send or try recorded, in a
+// short transaction of their own. The pick itself is one transaction: end the waiting pick, move
+// the job, read the chosen quote again under the job's lock, and store the pick with its fee.
+// A quote with packages is priced on the one the homeowner chose. A text can't name a package, so
+// it gets a link to the quote page instead (`PACKAGE_TEMPLATE`). A price per visit is priced on
+// its stored schedule.
+// The business's notices are queued as tasks that hold IDs only, and other files send them.
+// The text pick. `plan_text_pick` decides what a "<number> YES" does: send the Terms line first,
+// ask which request is meant, replace a waiting pick, store the pick, or answer with the status.
+// When a homeowner texts CANCEL, `intake` calls `withdraw_paused`, which withdraws the waiting
+// pick.
+// The page's code. The phone is read from the vault here, by the server's own lookup, and only the
+// contact's ID is stored with the code. Verify is an outside call, so it always waits until the
+// short transaction has committed. A refused send never reaches it.
 
 use std::sync::OnceLock;
 
@@ -261,8 +261,8 @@ pub fn template_version(template: &str, language: Language, body: &str) -> Strin
 /// and whether it can be picked now; `None` for a number no quote holds.
 type Numbering = Vec<Option<(Uuid, bool)>>;
 
-/// The quote page's numbering until T441: its place in `quotes::api::page_quotes`' arrival order
-/// (PICK-008).
+/// The quote page's numbering: a quote's place in `quotes::api::page_quotes`' arrival order
+/// (PICK-008). It can change, unlike the texts' numbering below.
 async fn page_numbering(tx: &mut PgConnection, job: Uuid) -> Result<Numbering, PicksError> {
     let quotes = page_quotes(tx, job).await.map_err(|_| PicksError::Quotes)?;
     Ok(quotes
@@ -319,7 +319,7 @@ pub(crate) async fn view(
 
 /// One job as the plan sees it in `numbering`: stage, number, quotes, waiting pick and Terms line.
 /// The waiting pick's number is its business's number in `numbering`, never the stored
-/// `quote_number` (a page place until T441).
+/// `quote_number` (which is a place on the page and can change).
 async fn view_in(
     tx: &mut PgConnection,
     (job, paused): (Uuid, bool),
@@ -348,8 +348,8 @@ async fn view_in(
     })
 }
 
-/// PICK-015, D-2206 (fourth audit F23): the view of `job` among `views`; `None` when it is not
-/// there, never another job's view (and an empty list gives `None`, no panic). TD-PICK-53.
+/// The view of `job` among `views`; `None` when it is not there, never another job's view
+/// (PICK-015, TD-PICK-53).
 pub(crate) fn find(views: &[JobView], job: Uuid) -> Option<&JobView> {
     views.iter().find(|v| v.job == job)
 }
@@ -584,17 +584,17 @@ async fn moved_pick(
     new_pick(tx, (job.job, quote, inbox), (actor, at)).await
 }
 
-/// Stores the pick with the fee fixed from its chosen quote (FEE-005) and, on a tiers
-/// quote, its chosen package (PICK-053), its audit row and the pick-notice event. A quote
-/// whose fee can't be fixed (a tiers quote with no or a stale package, a per-visit price with no
-/// schedule), or a non-emergency job whose facts are unsettled, is
-/// [`PicksError::Quotes`] and nothing is stored; the caller rolls its transaction back. An
-/// emergency pick on default facts raises one [`FEE_FACTS_ALERT`]. PICK-008, PRIV-005:
-/// under the job's row lock ([`moved_pick`] takes it) it re-reads the quote after the move, so a
-/// withdrawal committed after the caller's check is seen; a quote now withdrawn or unavailable
-/// stores nothing and is `None`. The pick is bound to `business`, never to a list place:
-/// it stores the page place that business holds now as `quote_number` (T441 moves it),
-/// and a business no longer on the page stores nothing.
+/// Stores the pick with the fee fixed from its chosen quote (FEE-005) and, on a tiers quote,
+/// its chosen package (PICK-053), its audit row and the pick-notice event. A quote whose fee
+/// can't be fixed (a tiers quote with no or a stale package, a per-visit price with no
+/// schedule), or a non-emergency job whose facts are unsettled, is [`PicksError::Quotes`] and
+/// nothing is stored; the caller rolls its transaction back. An emergency pick on default
+/// facts raises one [`FEE_FACTS_ALERT`]. PICK-008, PRIV-005: under the job's row lock
+/// ([`moved_pick`] takes it) it re-reads the quote after the move, so a withdrawal committed
+/// after the caller's check is seen; a quote now withdrawn or unavailable stores nothing and
+/// is `None`. The pick is bound to `business`, never to a list place: it stores the page place
+/// that business holds now as `quote_number`, and a business no longer on the page stores
+/// nothing.
 async fn new_pick(
     tx: &mut PgConnection,
     (job, (business, tier), inbox): (Uuid, (Uuid, Option<&ChosenTier>), Option<Uuid>),
@@ -877,12 +877,12 @@ async fn bound_place(
     Ok(placed.map_or(PagePick::Taken, PagePick::Picked))
 }
 
-/// PICK-008, PICK-016, PRIV-005, TERMS-016: the business-bound pick of shown
-/// number `quote` on `job`, `business` the business that number was shown for (from the LIST or
-/// lapse text, or a form carrying it): [`PagePick::Taken`] when that number no longer maps
-/// to that business or can't be picked now, so nothing is stored, notified or charged for another
-/// business; otherwise as [`page_pick`] (channel `page`, the stored number the business's page
-/// place until T441).
+/// PICK-008, PICK-016, PRIV-005, TERMS-016: the business-bound pick of shown number `quote` on
+/// `job`, `business` the business that number was shown for (from the LIST or lapse text, or a
+/// form carrying it): [`PagePick::Taken`] when that number no longer maps to that business or
+/// can't be picked now, so nothing is stored, notified or charged for another business;
+/// otherwise as [`page_pick`] (channel `page`, the stored number the business's place on the
+/// page now).
 ///
 /// # Errors
 ///
@@ -1124,7 +1124,8 @@ async fn pick_audit(
         .map_err(|_| PicksError::Audit)
 }
 
-/// Whether a text ending with the Terms line was sent for `job` (PICK-016; PICK-030 reads it).
+/// Used only by tests. Whether a text ending with the Terms line was sent for `job` (PICK-016,
+/// PICK-030).
 ///
 /// # Errors
 ///

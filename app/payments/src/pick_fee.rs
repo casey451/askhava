@@ -1,19 +1,15 @@
-//! The fee terms in force and the introduction fee by job size fixed at each pick (FEE-005,
-//! FEE-007, FEE-016, FEE-047).
+//! Fixes the introduction fee at the pick, and reads the fee terms in force.
 //!
-//! [`fee_terms_in_force`] reads the one `payments.fee_terms` row (the fee mode and the
-//! authorization version a business must have accepted); only `service::switch_fee_mode` writes
-//! it. [`fix_fee_at_pick`] stores the [`PickedFee`] of a pick once, in the pick's own transaction
-//! (`picks` calls it through `api`), under a share lock of the terms row, so a fee-mode switch
-//! never commits between the terms the fee was computed under and the stored row. [`pick_fee`]
-//! reads it back: `open_intent` and `confirm_and_pay` charge only that amount, `may_confirm` holds
-//! its mode against the terms in force, and `book_success` and `waive_at_confirm` write the ledger
-//! entry (`record_fee_at_confirm` is test-only). The
-//! table is insert-only for the app role, so nothing changes a fee after the pick.
+//! [`fix_fee_at_pick`] stores the fee once, in the pick's own transaction, under a share lock on
+//! the terms, so the owner can't switch the fee mode in between. [`pick_fee`] reads it back: a
+//! charge, a $0 decision and the ledger all use that amount. The app's database role can only add
+//! rows here, so nothing changes a fee after the pick.
 //!
-//! [`required_version`] lifts the stored version to at least [`AUTHORIZATION_VERSION`], so a
-//! fee-mode switch always lands above every version a card save stored; [`authorized`] is the pure
-//! Confirm gate: the version the terms need and the current wording, checked by its text.
+//! [`required_version`] keeps the stored version at or above [`AUTHORIZATION_VERSION`].
+//! [`authorized`] is the pure gate at Confirm: the business must have accepted the current wording
+//! and version.
+//!
+//! Requirements: FEE-005, FEE-007, FEE-016, FEE-047.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -88,6 +84,10 @@ fn mode_of(code: &str) -> Result<FeeMode, PickFeeError> {
 /// FEE-007: the fee terms in force, from the one `payments.fee_terms` row,
 /// its version lifted by [`required_version`]; `picks`, the Confirm page and the owner switch read
 /// the terms only here.
+///
+/// There is one row, and only `service::switch_fee_mode` writes it. Because the version is never
+/// below the one in the code, a switch always asks every business to accept again, whatever version
+/// it accepted when it saved its card.
 ///
 /// # Errors
 ///

@@ -1,10 +1,8 @@
-//! The crowded-trade flag's quote inputs (OPS-027), read-only.
+//! Counts a trade's quotes per job in a month, for the owner's "too crowded" flag.
 //!
-//! The caller passes one trade's job IDs (`jobs_carded_in` in `scorecard_inputs.rs`, keyed on the
-//! first sent card's `quotes.shown_card.category`) and a calendar month as `[from, to)`; the
-//! month's jobs are those whose first card was sent in it. Each counts its confirmed quotes
-//! received before `to` (an unconfirmed quote is never shown, so it is not a quote she got), and a
-//! carded job with none counts 0. Counts only; no contact field (PRIV-028).
+//! Only confirmed quotes count, because a homeowner never sees the others. A job with none counts
+//! as 0. Counts only.
+//! Requirements: OPS-027, PRIV-028.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -19,7 +17,7 @@ use crate::models::QuotesError;
 pub struct MonthQuotes {
     /// The jobs first carded in the month.
     pub jobs: i64,
-    /// The median confirmed quotes per job, in tenths (D-331's rule: the mean of the two middle
+    /// The median confirmed quotes per job, in tenths (the mean of the two middle
     /// values for an even count, rounded down).
     pub median_tenths: u32,
     /// The confirmed quotes on those jobs, for the quotes per win.

@@ -1,37 +1,9 @@
-//! The sender of the quote-count update text: the `quotes.count_update` handler (TXT-017, QH-007,
-//! TXT-042, TXT-025, QH-001, QH-004,
-//! CON-021, CON-028, SEC-037).
+//! Sends the "you have more quotes" update when a business's new quote is shown.
 //!
-//! `quotes` queues one `quotes::api::COUNT_UPDATE_KIND` event (the job ID only) for each quote
-//! newly shown on a Quotes ready job. [`quote_update_step`] finds the job's open request, her
-//! vault contact and language (`job_texts::job_homeowner`), asks `job_texts::way` how the update
-//! goes (D-5640: her update channel `Email`, or `Both` with a failed text gate, is
-//! her update email alone through `messaging::api::queue_update_email`, now and with no text
-//! row; else it skips a job whose request has no `sms` consent record of its own (CON-021) and a number
-//! `messaging::api::send_window` calls opted out (CON-028) or not textable), then, in one transaction, takes her request's lock and the job's row lock (`jobs::api::lock_for_quote_change`), so two
-//! events for one job never run side by side, and skips a job no longer Quotes ready: closed,
-//! cancelled or picked (QH-007; no update follows a pick, TXT-042).
-//!
-//! Under the lock it reads the previous quote update (`messaging::api::last_quote_text`, text or
-//! update email, sent or still queued, never a failed, dropped or bounced one) and the count it
-//! went by, read from that row's subject IDs (every confirmed quote then, withdrawn ones too; a
-//! `first_quote` is 1); a row with none falls back to
-//! the latest `intake.intake_answer` row of her request with question ID `quote_told.<job simple>`
-//! (codes only, one row per job and count, written only when the update was newly stored). A
-//! `First` whose `update.first_quote` email bounced or was dropped sends the first-quote text now
-//! through `job_texts`' gates (held in quiet hours) instead of [`first_held`]. `quotes::api::notice_for` then
-//! answers: `Held { until }` queues the same event again at `until`, keyed on the job and that
-//! instant (`core.task.dedupe_key` is unique for all time, so `quotes`' own key is never reused);
-//! `Update` renders `quotes::api::update_text` with the shown count and her `/q/` link (a token issued in
-//! the transaction, SEC-037) and queues one outbox row keyed on template, contact, job and the
-//! confirmed count (as the second subject ID, `Uuid::from_u128`); `Nothing` and `First` send nothing (the
-//! first-quote text is `jobs.homeowner_text`'s). The count is read at send time, so several events
-//! released at one instant send one text with the latest count and the rest find nothing new.
-//!
-//! An `Update` in quiet hours is queued again for the window's opening, so
-//! events held overnight become one task sending one text with the latest count (TXT-025);
-//! an emergency job's goes at any hour (QH-004, [`update`]); a `First` with more than one shown
-//! quote, the first-quote text still held, is retried once ([`first_held`]).
+//! The count is read when the text goes, under the request's and the job's locks, so several quotes
+//! held overnight become one text with the latest count. Nothing goes once the job is picked or
+//! closed. The homeowner may have chosen email updates; then one email goes and no text.
+//! Requirements: CON-021, CON-028, QH-001, QH-004, QH-007, SEC-037, TXT-017, TXT-025, TXT-042.
 
 use std::sync::Arc;
 
@@ -80,7 +52,8 @@ pub enum QuoteUpdateStep {
 }
 
 /// The `quotes.count_update` handler `server` registers: [`quote_update_step`] on the task's job
-/// at `now`, the worker clock's time, a payload's `"retry": true` marking D-4419's one retry.
+/// at `now`, the worker clock's time. `"retry": true` in the payload marks the one retry of an
+/// update that waited for the first-quote text.
 ///
 /// # Errors
 ///
@@ -103,10 +76,19 @@ pub async fn run_quote_update_at(
         .map_err(|_| HandlerError(FAILED))
 }
 
-/// TXT-017, TXT-025, QH-001, QH-004, QH-007, TXT-042, CON-021, CON-028: one count-update event for
-/// `job` at `now` (`retry` marks D-4419's one retry of a `First`), the checks and the answer in the
-/// module's order. Call it outside a transaction (the vault read). Only a queued text or a held
-/// event commits; anything else rolls its transaction back.
+/// Handles one count-update event for `job` at `now`, and says what it did. `retry` marks the one
+/// retry of an update that waited for the first-quote text.
+///
+/// 1. `job_texts::way` says how it goes: by text, by email alone, or not at all.
+/// 2. Under the request's lock and then the job's, a job that is no longer Quotes ready is skipped.
+/// 3. The count last told comes from the previous update's row, a queued one included, never a
+///    failed or bounced one. With no such row, the latest `quote_told` answer says it.
+/// 4. `quotes::api::notice_for` compares it with the count now. In quiet hours the same event is
+///    queued again for the opening, so a night's quotes become one text. An emergency job's
+///    update goes at any hour. The first quote has its own text, which `job_texts` sends.
+///
+/// Call it outside a transaction, since it reads the vault. Only a queued text or a held event
+/// commits (TXT-017, TXT-025, TXT-042, QH-001, QH-004, QH-007, CON-021, CON-028).
 ///
 /// # Errors
 ///
@@ -127,7 +109,8 @@ pub async fn quote_update_step(
         Err(skip) => return Ok(QuoteUpdateStep::Skipped(skip)),
     };
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
-    // The told count's row needs her request after the job: take it first (D-7605's lock order).
+    // The told count is stored on the request, so its row is locked before the job's. Every writer
+    // takes the homeowner's side first; the other way round two of them could deadlock.
     if !models::lock_homeowner_request(&mut tx, her.conversation).await? {
         return Ok(QuoteUpdateStep::Skipped(JobTextSkip::NoRequest));
     }
@@ -300,7 +283,7 @@ async fn first_held(
     .await
 }
 
-/// TXT-017, TXT-025: queues the same event again for `until` (`retry` marks D-4419's one retry),
+/// TXT-017, TXT-025: queues the same event again for `until` (`retry` marks the one retry),
 /// keyed on the job and that instant (`core.task.dedupe_key` is unique for all time), so every
 /// event held to one instant becomes one task.
 async fn hold(

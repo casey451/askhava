@@ -1,17 +1,12 @@
-//! Photos into storage from a picture text or the upload page, and the concept image (INT-044,
-//! INT-046, SEC-041, PRIV-014, PRIV-025).
+//! Takes a homeowner's photo from an upload or a picture text, checks it and stores it.
 //!
-//! [`prepare_upload`] and [`take_upload`] share the same checks: [`clean`] checks the format and size,
-//! strips metadata and re-encodes on Laftly's own server (no outside AI); a file that will not
-//! decode, or whose shorter side is under the setting (default [`DEFAULT_MIN_SHORT_SIDE`]), is
-//! [`Taken::ReAsk`]; a HEIC file is [`Taken::Heic`] (the PRIV-025 reply); only then is it sealed
-//! and stored. [`take_picture_text`] first fetches the media through a [`PictureTextMedia`] whose
-//! fetch is [`fetch_twilio_media`] (SEC-041: Twilio's hosts only, re-checked redirects, public
-//! addresses, size cap, timeout), then takes it like an upload and deletes it at the texting
-//! provider. [`make_concept`] asks a [`ConceptImageAdapter`] for one concept image from the written
-//! [`ProjectFile`] only (its type holds scrubbed words, never a photo), while the "Concept images"
-//! switch is on, for the first image and at most [`CONCEPT_CHANGES`] change rounds; the image is
-//! cleaned and stored like a photo and carries [`CONCEPT_LABEL`].
+//! Every photo passes [`clean`] on this server, with no outside AI: format, size, and a fresh copy
+//! with no hidden data. A file that won't decode or is too small gets one re-ask, and a HEIC file
+//! its own reply. A picture text is fetched only from Twilio's own addresses. Not connected yet:
+//! [`make_concept`], which asks an AI for an example picture from the written project file. It
+//! never gets a photo.
+//!
+//! Requirements: INT-044, INT-046, PRIV-014, PRIV-025, SEC-041.
 
 use std::future::Future;
 use std::io::Cursor;
@@ -97,6 +92,11 @@ impl MediaState {
 }
 
 /// A picture text's media at the texting provider (INT-044, SEC-041, SEC-018).
+///
+/// It is a trait so that tests can play the provider. `server` gives the real one, which fetches
+/// from Twilio through [`fetch_twilio_media`] and deletes the media there once the photo is stored
+/// or refused, so no copy of a homeowner's picture stays with the provider. A delete that fails is
+/// tried again later.
 pub trait PictureTextMedia {
     /// The media bytes at `url`; the live and stand-in fetch is [`fetch_twilio_media`].
     fn fetch_media(&self, url: &str) -> impl Future<Output = Result<Vec<u8>, FetchError>> + Send;
@@ -269,8 +269,8 @@ pub async fn delete_picture_text<M: PictureTextMedia>(
     }
 }
 
-/// INT-044, SEC-041: fetches a picture text's media at `url`, takes it as [`take_upload`]
-/// does, then deletes it at the provider, so no copy stays there once it is stored or refused. A
+/// Fetches a picture text's media at `url`, takes it as [`take_upload`] does, then deletes it at
+/// the provider, so no copy stays there once it is stored or refused (INT-044, SEC-041). A
 /// refused fetch keeps nothing and deletes nothing ([`MediaState::NothingToDelete`]); a fetch
 /// that reached or tried the Twilio host and failed, or a failed delete, is
 /// [`MediaState::DeletePending`] for the caller's retry.
@@ -355,9 +355,12 @@ pub enum Concept {
     Failed,
 }
 
-/// INT-046: make a concept from the written project only. `current` reads
-/// (change round, switch on) before generation and again just before storage. Zero
-/// is the first image. A disabled or superseded round never stores its result.
+/// Not connected yet: nothing calls this. Has an AI draw an example picture from the written
+/// project file alone (INT-046).
+///
+/// `current` reads (change round, switch on) before the picture is made and again just before it is
+/// stored; round zero is the first picture. If the switch went off or a newer round started in the
+/// meantime, the result is not stored.
 ///
 /// # Errors
 ///

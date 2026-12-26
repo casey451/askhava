@@ -372,7 +372,7 @@ pub(super) fn register_notice_senders(
 /// accepted-quote email ([`register_accepted_quote`]). Every mailer is built from
 /// [`email_provider::email_provider`] (one client, one shared daily limit) and reads addresses
 /// through [`account_directory::VaultAccountDirectory`]; with no provider or vault (dev and CI
-/// without the Resend key) each is `None` as before: those tasks fail with `NO_ACCOUNT_SENDER`
+/// without the Resend key) each is `None`: those tasks fail with `NO_ACCOUNT_SENDER`
 /// and are tried again, so a welcome is never marked sent without its email. The
 /// coverage notice also needs [`OWNER_INBOX_EMAIL`], whose absence is an error naming the key in
 /// test and live.
@@ -420,8 +420,8 @@ pub(super) fn register_business_handlers(
     register_accepted_quote(registry, settings, provider.as_ref(), pairs)
 }
 
-/// BIZ-029, BIZ-028: `businesses`' complaint reply-box close and Busy end, each on the
-/// worker clock.
+/// `businesses`' complaint reply-box close and Busy end, each on the worker clock (BIZ-029,
+/// BIZ-028).
 fn register_business_clocked(registry: &mut Registry, clock: &Arc<dyn Clock>) {
     let at = Arc::clone(clock);
     registry.register(
@@ -439,8 +439,8 @@ const APPROVE_LINK_LIFE: jiff::SignedDuration = jiff::SignedDuration::from_hours
 
 /// The business event emails' parts: each address through
 /// [`account_directory::VaultAccountDirectory`]; a team member is named by their sign-in
-/// address, as on the phones page; no language choice is readable yet, so
-/// English is used; the Approve link is
+/// address, as on the phones page. These emails are in English
+/// only. The Approve link is
 /// `portals::api::mint_action_link`'s and the re-test link is the Emergency emails page.
 struct PortalNoticeParts(account_directory::VaultAccountDirectory);
 

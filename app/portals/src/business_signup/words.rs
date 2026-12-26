@@ -1,6 +1,7 @@
-//! Sign-up words added after `business_signup.rs` reached
-//! its size limit, each beside its Spanish draft (WEB-019).
-//! Requirements: A11Y-030, BIZ-049, CALL-012, LIC-006.
+//! Sign-up messages kept apart from `business_signup.rs`, each beside its Spanish draft.
+//!
+//! They live here only because that file is at its size limit.
+//! Requirements: WEB-019, A11Y-030, BIZ-049, CALL-012, LIC-006.
 
 /// LIC-006, A11Y-030: the error beside the ROC number a chosen trade needs.
 pub const ROC_MISSING: &str = "Enter your ROC license number.";
@@ -14,8 +15,8 @@ pub const PHONE_ON_SIGN_UP: &str =
 pub(super) const NOT_COVERED: &str = "Nothing was saved. Your license does not cover some of these \
 job types. Check the list and save again.";
 
-/// WEB-019: these words' Spanish drafts, read by `es_words`. The capability step has no
-/// Spanish page yet; its draft waits here for one.
+/// WEB-019: these words' Spanish drafts, read by `es_words`. The capability step has
+/// no Spanish page yet, so its line is not shown in Spanish.
 pub(super) const ES_LATER: [(&str, &str); 3] = [
     (ROC_MISSING, "Escriba su número de licencia del ROC."),
     (

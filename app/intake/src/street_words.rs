@@ -1,5 +1,6 @@
-//! The Spanish articles inside English street names, read by
-//! `rules::reads_spanish`.
+//! Drops the Spanish articles in street names, so an address doesn't read as Spanish.
+//!
+//! "El Dorado Ave" or "Del Sol Dr" in an English message says nothing about its language.
 
 use crate::emergency::STREET_SUFFIXES;
 

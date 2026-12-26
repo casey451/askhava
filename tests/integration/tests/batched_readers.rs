@@ -8,8 +8,8 @@
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use laftly_businesses::api::{
-    BusinessesError, ComplaintError, NewComplaint, business, businesses, casey_views,
-    create as create_business, record_complaint,
+    BusinessesError, ComplaintError, NewComplaint, business, businesses, create as create_business,
+    owner_views, record_complaint,
 };
 use laftly_catalog::api::{category, category_names, load_embedded};
 use laftly_intake::api::latest_golden_result;
@@ -85,7 +85,7 @@ async fn businesses_and_complaints_match_the_one_id_readers(pool: PgPool) {
         firms.push(firm);
     }
     let read = businesses(&mut db, &firms).await.expect("firms");
-    let views = casey_views(&mut db, &complaints).await.expect("views");
+    let views = owner_views(&mut db, &complaints).await.expect("views");
     assert_eq!((read.len(), views.len()), (3, 3));
     for (firm, complaint) in firms.iter().zip(&complaints) {
         assert_eq!(business(&mut db, *firm).await.as_ref(), Ok(&read[firm]));
@@ -95,10 +95,10 @@ async fn businesses_and_complaints_match_the_one_id_readers(pool: PgPool) {
     complaints.push(NOBODY);
     let unknown = businesses(&mut db, &firms).await;
     assert_eq!(unknown, Err(BusinessesError::UnknownBusiness));
-    let unknown = casey_views(&mut db, &complaints).await;
+    let unknown = owner_views(&mut db, &complaints).await;
     assert_eq!(unknown, Err(ComplaintError::Unknown));
     assert!(businesses(&mut db, &[]).await.expect("none").is_empty());
-    assert!(casey_views(&mut db, &[]).await.expect("none").is_empty());
+    assert!(owner_views(&mut db, &[]).await.expect("none").is_empty());
 }
 
 /// JOB-016, D-7421: each question gets its own answer, in order: the newest settled pick by its

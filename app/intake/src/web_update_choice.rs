@@ -1,4 +1,7 @@
-//! INT-050, TXT-018, CON-025: once-per-request web update selection; no carrier sends.
+//! Asks a web homeowner, once per request, how to send quote updates.
+//!
+//! Everything here answers on the page. No text goes out.
+//! Requirements: CON-025, INT-050, TXT-018.
 use crate::handlers::{PageReply, page_reply};
 use crate::models::IntakeError;
 use crate::replies::RawReply;

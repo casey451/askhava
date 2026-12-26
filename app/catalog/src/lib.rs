@@ -1,8 +1,8 @@
-//! Catalog (`laftly-catalog`, layer 2): categories, job types, license rules, fee rules and the
-//! category switches (LIC-001 to LIC-005, AI-017), and the carrier-restricted word list (CARD-010).
+//! What the service offers (`laftly-catalog`, layer 2): trades, license rules, fee rules and switches.
 //!
-//! `catalog` loads the reviewed file `docs/catalog/categories.yaml` into its own `catalog` schema and
-//! answers which categories are on. Other crates reach it only through [`api`].
+//! It loads the reviewed file `docs/catalog/categories.yaml` into its own tables and answers which
+//! categories are on. Other crates use only [`api`].
+//! Requirements: AI-017, CARD-010, LIC-001, LIC-002, LIC-003, LIC-004, LIC-005.
 
 pub mod api;
 mod category_list;

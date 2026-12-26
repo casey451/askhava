@@ -1,22 +1,11 @@
-//! The first reply to a request, the 911-list screen on every message, its consent record and the
-//! terms acceptance at a pick (CON-001, CON-005, CON-007, CON-021, CON-026, CON-027, CON-031,
-//! INT-002 to INT-005, INT-025, INT-026, INT-037, TERMS-001, TERMS-016, TERMS-033; rust brain R11).
+//! The first reply to a request, the 911 screen, consent records and the pick's terms record.
 //!
-//! [`receive_text`] runs after `messaging` has handled dedupe, opt-outs and HELP
-//! (`docs/architecture.md` section 8). The 911-list stem match ([`crate::emergency::check`]) runs
-//! first on every message and alone decides the INT-004 text; the AI's reading never does
-//! (INT-026). For a contact with no open request it opens one and queues, in one transaction with
-//! its consent record, emergency event and audit rows, the 911 text on a match and then the
-//! consent text, each under a key derived from the request (TXT-011). A reply in an open request
-//! gets the 911 text on a match, the INT-037 question on a beeping alarm, or ends the SAFE hold
-//! (INT-005, INT-025); nothing waits for a consent reply (CON-004). The urgency, choice and
-//! release steps follow: [`ask_how_soon`], [`answer_how_soon`] (with the INT-033 night count),
-//! [`answer_choice`] and [`release_emergency`], which enqueues the event `quotes` turns into cards.
-//! A would-be first message the D-132 phrase list reads as business intent gets only
-//! `business_signup_reply` and opens nothing (INT-020, [`business_reply`]).
-//! [`on_opt_out`] runs after `messaging` has listed an opted-out number: it changes no job status
-//! (CON-012, JOB-020), marks the live jobs paused by the homeowner on a sole-word CANCEL or
-//! CANCELAR (CON-029) and enqueues [`OPTED_OUT_LIVE_KIND`] for the CON-028 notice.
+//! Every inbound text is screened against the 911 list first, and that match alone decides the 911
+//! text. A new request, its consent text, consent record and audit rows are one transaction.
+//! The consent text goes once per request and needs no reply. An opt-out changes no job's status.
+//! Requirements: CON-001, CON-004, CON-005, CON-007, CON-012, CON-021, CON-026, CON-027, CON-028,
+//! CON-029, CON-031, INT-002 to INT-005, INT-004, INT-020, INT-025, INT-026, INT-033, INT-037,
+//! JOB-020, TERMS-001, TERMS-016, TERMS-033, TXT-011.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -154,7 +143,7 @@ pub async fn on_text(
 /// session, through `handlers::page_reply` (no outbox or email row, TXT-034).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Out {
-    /// Queued in the outbox, as before.
+    /// Queued in the outbox.
     Text,
     /// Shown on the page of this web chat session.
     Page(Uuid),
@@ -167,8 +156,8 @@ enum Said {
 }
 
 /// One message being handled, with what the 911-list screen found, where its replies go and the
-/// guard kind of its INT-004 text (D-6101: `CarrierSafety` only from [`first_text_in`] and
-/// [`open_request`], `Request` otherwise).
+/// guard kind of its INT-004 text: `CarrierSafety` only from [`first_text_in`] and
+/// [`open_request`], which run before there is a consent record, and `Request` otherwise.
 struct Step<'s, 'm> {
     secret: &'s SecretString,
     msg: &'s TextIn<'m>,
@@ -248,8 +237,8 @@ async fn consent_sent(db: &mut PgConnection, open: Option<Uuid>) -> Result<bool,
     }
 }
 
-/// Her first carrier text into an open request with no `sms` record, a web-opened one (CON-001,
-/// CON-005, INT-004, Fable's b): the conversation row is locked (`SELECT ... FOR UPDATE`)
+/// The homeowner's first text into a request opened on the web, which has no `sms` record yet
+/// (CON-001, CON-005, INT-004). The conversation row is locked (`SELECT ... FOR UPDATE`)
 /// and the record checked again, so of two racing first texts only one queues the consent text
 /// (under this text's ID, after the INT-004 text on a 911-list match) and gets the `sms` record
 /// [`receive_answer`] appends; then the text goes on as a reply. The loser is a plain reply.
@@ -301,6 +290,8 @@ fn handled(conversation: Option<Uuid>, texts: Vec<Queued>, then: Then, s: Screen
     }
 }
 
+/// For tests: a live text comes in through `replies::receive_raw_reply`, which calls
+/// [`receive_answer`].
 /// Handles one inbound homeowner text: [`on_text`] and, when this text opened the request, its
 /// consent record (this text's ID and time, channel `sms`, the consent-text version), in one
 /// transaction (CON-005). A reply in an open request, an opt-out and a HELP keyword record
@@ -476,7 +467,7 @@ fn check_template(found: Check) -> &'static str {
 
 /// CON-001, QH-004: the consent text that opens a request is a direct reply to her
 /// own first text, so it goes at any hour for 15 minutes from `inbound_at`, right after a night
-/// 911 text instead of the next morning; every other text of the plan is stored as before.
+/// 911 text instead of the next morning; every other text of the plan waits for 8 a.m.
 fn consent_exemption(template: &str, inbound_at: Timestamp) -> Option<Exemption> {
     is_consent(template).then_some(Exemption::DirectReply { inbound_at })
 }
@@ -933,8 +924,8 @@ async fn paused_line(tx: &mut PgConnection) -> Result<Option<Line>, IntakeError>
 }
 
 /// Whether web request `conversation` has a SAFE hold whose INT-004 warning was shown on the page
-/// and still waits for SAFE (`warned_by` 'page'): T858 then leads every page
-/// reply with the INT-004 words.
+/// and still waits for SAFE (`warned_by` 'page'). Every page reply then starts with the
+/// INT-004 words.
 ///
 /// # Errors
 ///
@@ -1355,7 +1346,7 @@ async fn mark_jobs(
 
 /// Enqueues one [`EMERGENCY_RELEASED_KIND`] event (INT-029): for job `job` under a key per
 /// job, so each emergency job of a request (a SPLIT's two) is released once; with no job (the
-/// request has no stored emergency card yet) the request-wide event and key used before T747.
+/// request has no stored emergency card yet) one event for the whole request.
 /// `true` when queued by this call.
 async fn enqueue_release(
     tx: &mut PgConnection,
@@ -1464,6 +1455,7 @@ pub(crate) async fn request_language(
     Ok(language_from_code(&row.language))
 }
 
+/// Not connected yet: nothing calls this, so a reply that asks "who is this?" gets no answer to it.
 /// The CON-027 line ("Laftly is a local service. Our texts are automated. ...") that goes before
 /// the next intake question when a reply asks who this is, in the request's language.
 ///
@@ -1479,7 +1471,7 @@ pub fn disclosure(
         .map_err(|_| IntakeError::Template)
 }
 
-/// The stored conversation row (for later intake tasks and tests).
+/// The stored conversation row.
 ///
 /// # Errors
 ///
@@ -1542,7 +1534,7 @@ pub async fn card_allowed(db: &mut PgConnection, conversation: Uuid) -> Result<b
 }
 
 /// Whether vault contact `contact` may be texted as a homeowner: only someone who wrote first and
-/// so has an `sms` consent record (a `web_chat` record never counts, D-5848 R1-01); a tenant or
+/// so has an `sms` consent record (a `web_chat` record never counts); a tenant or
 /// on-site contact never has one (CON-021). Only for a caller with no request in hand, the
 /// owner's help reply; request texts use [`may_text_request`]. It covers
 /// homeowner request texts only and ignores opt-outs: required HELP and opt-out confirmations
@@ -1961,8 +1953,8 @@ async fn still_current(db: &mut PgConnection, msg: &MessageCall<'_>) -> Result<b
 /// no AI call before the consent text and the area check; the call is scoped
 /// to the request, its job, her vault contact (which a verified web chat shares with her texts)
 /// and the message's reading budget; no connection is held while the AI answers; the reading is
-/// returned only if its step is still current on a new connection, otherwise discarded. Wiring
-/// it into the text and web-chat paths is T299's (IC-23).
+/// returned only if its step is still current on a new connection, otherwise discarded.
+/// `ai_turn` calls it for both the texts and the web chat.
 ///
 /// # Errors
 ///

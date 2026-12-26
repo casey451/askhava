@@ -1,28 +1,10 @@
-//! The `worker` process: starts the claim loop over `core.task` (`docs/architecture.md` sections 2
-//! and 5; JOB-006, SEC-029).
+//! The `worker` process: runs the background tasks in `core.task`.
 //!
-//! Same TLS provider, settings checks and JSON log as the web process (SEC-002, PRIV-016) and one
-//! Tokio runtime. It builds a `laftly_core::api::Worker` from the registry `register_handlers()`
-//! returns and runs it until SIGINT or SIGTERM, on `TestControl`'s clock (the system clock in the
-//! release build, the advanced test clock in a `test-control` build, SEC-035); the loop itself (claims with `FOR UPDATE SKIP
-//! LOCKED`, the drain, `release_leases`) lives in `app/core/src/tasks.rs`, so the integration
-//! tests drive the same code (rust brain R14). It also builds the off-database stream writer from
-//! `LAFTLY_STORAGE_BASE_URL` and `LAFTLY_ID_SECRET` and queues the nightly chain check (OPS-011,
-//! PRIV-029), the daily retention purge sweep (PRIV-007) and the daily message body
-//! cut (TXT-020). At start-up it runs the intake golden set once for the compiled-in catalog
-//! version (OPS-040). With `VAULT_KEY` and `VAULT_INDEX_KEY` set (required in the test and
-//! live projects) it registers `intake`'s homeowner job-text sender. With the Twilio
-//! settings (required in the test and live projects) it registers `picks`' masked-line retry,
-//! `picks.line_retry`, over the masked pool (CALL-001), and `messaging`'s day-31
-//! body delete at Twilio (PRIV-027), and with the vault keys too `messaging`'s outbox
-//! sender, `messaging.send_due`, whose first run `schedule_start` queues. It registers `privacy`'s sealed photo object
-//! delete and queues its daily orphan sweep over the same store (PRIV-009), and
-//! `messaging`'s paused-emergency follow-up with no email keys, so each homeowner goes on the
-//! owner's call list until a footer postal setting exists (TXT-023). All of these
-//! registrations live in `laftly_server::worker_registry`, which the task-kind registry test
-//! builds too (TD-OPS-36), with the hourly no-handler check (OPS-004), whose first
-//! run `schedule_start` queues. It exits non-zero once its database round trip or claim-loop
-//! tick has failed for `LAFTLY_LIVENESS_LIMIT_SECS` (`liveness`, OPS-049).
+//! It shares its start-up checks with the web process, and its loop is in `app/core/src/tasks.rs`,
+//! so the integration tests drive the same code. Don't register a task handler here:
+//! `laftly_server::worker_registry` holds them all, and the registry test reads that.
+//! Requirements: CALL-001, JOB-006, OPS-004, OPS-011, OPS-040, OPS-049, PRIV-007, PRIV-009,
+//! PRIV-016, PRIV-027, PRIV-029, SEC-002, SEC-029, SEC-035, TXT-020, TXT-023, TD-OPS-36.
 
 use std::io;
 use std::sync::Arc;
@@ -37,6 +19,24 @@ const DRAIN: Duration = Duration::from_secs(20);
 /// Hard deadline for cleanup after a liveness failure: the drain plus one database acquire timeout.
 const CLEANUP: Duration = Duration::from_secs(25);
 
+/// Starts the worker and runs it until SIGINT or SIGTERM.
+///
+/// - Settings are checked before any task is claimed. In dev and CI a missing vendor setting leaves
+///   that vendor's handlers out or idle; in test and live it stops the start.
+/// - [`schedule_start`] queues the first run of every repeating task. Each run queues its own next
+///   one, and the watchers in the `select!` below queue the most important chains again if one ever
+///   goes missing, so a failed start-up step or a dead task can't silence them.
+/// - At start it scores the intake golden set, a fixed list of sample requests, once for each
+///   version of the built-in trade catalog; the monthly report shows the result (OPS-040).
+/// - Sending starts only when its provider is set up: `sms` and `email` below say whether the text
+///   and email queues are drained and watched. The alert checks run without either, so an owner
+///   without an email provider still gets alerts on file.
+/// - On a stop signal the worker claims nothing more, gives running handlers [`DRAIN`] to finish,
+///   and gives back its leases, so a deploy never strands a task.
+/// - It exits with an error once its database round trip or its task loop has failed for
+///   `LAFTLY_LIVENESS_LIMIT_SECS`, so the host restarts it (`liveness`, OPS-049).
+/// - Its clock is the system clock. A `test-control` build uses the test clock, which tests can
+///   move forward (SEC-035).
 #[tokio::main]
 async fn main() -> io::Result<()> {
     laftly_server::install_crypto_provider()?;

@@ -1,13 +1,13 @@
-//! The `picks` rows and their queries, all in the `picks` schema (PICK-013, PICK-016, PICK-031,
-//! PICK-032, PICK-055, CON-029).
+//! Defines the `picks` rows and most of their queries, all in the `picks` schema.
 //!
-//! `picks.pick` holds each pick (job, business, quote number, channel, the inbound text of a text
-//! pick, status); `picks.code_attempt` one row per Verify code sent, by job and vault contact ID,
-//! never the number (PRIV-002); `picks.verify_cap_day` the days the global cap was hit (one High
-//! alert each); `picks.terms_line` each queued text that ends with the Terms line (PICK-016).
-//! T063 adds locking a waiting pick and expiring it at the Confirm window's end (PICK-019).
-//! T069 adds `picks.release` and `picks.address_wait` (PICK-022, INT-029). T253 binds each release
-//! to its contact ID and email choice and reads that binding back for the released view.
+//! `picks.pick` holds each pick; `picks.code_attempt` one row per Verify code sent,
+//! by vault contact ID and never by number; `picks.terms_line` each text that
+//! carried the Terms line; `picks.release` each release with the contact and email
+//! choice it was made for; `picks.address_wait` the releases waiting for an
+//! emergency address.
+//!
+//! Requirements: CON-029, INT-029, PICK-013, PICK-016, PICK-019, PICK-022, PICK-031,
+//! PICK-032, PICK-055, PRIV-002.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

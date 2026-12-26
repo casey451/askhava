@@ -1,14 +1,10 @@
-//! The production worker's `payments` jobs (FEE-019, FEE-020, FEE-021, FEE-026, FEE-027,
-//! FEE-029).
+//! Registers the worker's payment tasks that talk to Stripe.
 //!
-//! [`register`] adds the seven `payments` kinds that need Stripe ([`KINDS`]) to the worker
-//! registry, each through its existing `run_*` function in `payments`, over the one
-//! `StripePayments` client `worker_registry` builds from the Stripe webhook's settings:
-//! the charge check, the payment timer, the refund retry and check, the late-success refund, the
-//! dispute evidence submit and the nightly reconcile. They are registered on every path; with no
-//! Stripe settings (dev and CI only; test and live refuse to start without them) a run does nothing
-//! and ends done. [`schedule_reconcile`] seeds the nightly reconcile at start under the dedupe key
-//! the run itself queues its next night with, so two starts queue one run.
+//! They are the charge check, the payment timer, the refund retry and check, the late-payment
+//! refund, the dispute evidence and the nightly reconcile. All share one Stripe client. With no
+//! Stripe settings, which only dev and CI allow, a run does nothing. The first reconcile is queued
+//! under the same key as the run's own next one, so two starts never queue two.
+//! Requirements: FEE-019, FEE-020, FEE-021, FEE-026, FEE-027, FEE-029.
 
 use std::sync::Arc;
 

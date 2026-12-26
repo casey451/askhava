@@ -1,11 +1,10 @@
-//! The sign-up form posted again by the browser that made the sign-up.
-//! Requirements: BIZ-001, BIZ-016, BIZ-026, BIZ-058,
-//! SEC-019.
+//! Handles the sign-up form posted again by the browser that made the sign-up.
 //!
-//! `Form::minted` mints the typed address's mailbox in the sign-up's transaction, unless the form
-//! is the sign-up this browser's binding cookie names: then nothing new is stored and
-//! `Form::resumed` shows that sign-up's stored step. `Form::own_record` is the one read of a
-//! sign-up's public record, binding first an ROC number typed before any list was imported.
+//! Going back and pressing the button twice must not make a second business. When the browser's
+//! cookie names a sign-up for the same address, nothing new is stored and the page shows the step
+//! it had reached. `Form::own_record` is the one read of a sign-up's public license record. It
+//! first ties in a license number typed before any license list was loaded.
+//! Requirements: BIZ-001, BIZ-016, BIZ-026, BIZ-058, SEC-019.
 
 use axum::response::Response;
 use jiff::Timestamp;
@@ -118,9 +117,9 @@ impl Form {
         self.new_only(tx, (business, again), (csrf, now)).await
     }
 
-    /// BIZ-016, LIC-007, LIC-008, SEC-019: the public record of the cookie's own sign-up
-    /// `business`, once the ROC number its form typed before any list was imported is bound.
-    /// No connection is held during the outside lookup.
+    /// The public record of the cookie's own sign-up `business`, once the ROC number its form typed
+    /// before any list was imported is bound. No connection is held during the outside lookup
+    /// (BIZ-016, LIC-007, LIC-008, SEC-019).
     pub(super) async fn own_record(&self, business: Uuid) -> Result<SignupRecord, BusinessesError> {
         let db = self.pool.acquire().await;
         let mut db = db.map_err(|_| BusinessesError::Database)?;
@@ -148,11 +147,10 @@ impl Form {
         Err(Box::new(self.resumed(business, csrf, now).await))
     }
 
-    /// BIZ-016, BIZ-026, BIZ-058: the screen of the open sign-up `business`'s stored step,
-    /// sending nothing. Before any code it is the contact screen as the first post showed it, its
-    /// match read from the stored license check and never from a new one. One in review is only
-    /// read: the step still open, which the owner's approval needs, or the review screen
-    /// when none is.
+    /// The screen of the open sign-up `business`'s stored step, sending nothing. Before any code it
+    /// is the contact screen as the first post showed it, its match read from the stored license
+    /// check and never from a new one. One in review is only read: the step still open, which the
+    /// owner's approval needs, or the review screen when none is (BIZ-016, BIZ-026, BIZ-058).
     async fn resumed(&self, business: Uuid, csrf: Asked<'_>, now: Timestamp) -> Response {
         let Ok(mut db) = self.pool.acquire().await else {
             return failure("database");

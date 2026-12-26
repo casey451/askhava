@@ -1,23 +1,15 @@
-//! The business's Confirm window, the license re-checks at the pick and at Confirm, the recurring
-//! fee line and the reply to a business's YES or CONFIRM text (PICK-019, PICK-020, PICK-033 to
-//! PICK-035, PICK-037).
-//!
-//! The window is [`ConfirmSettings::window_minutes`] business minutes (4 business hours by
-//! default, a setting) from the pick notice's send, so a notice held by the email limit counts
-//! from its real send ([`crate::handlers::notice_sent`]). The license is checked once live at the
-//! pick ([`check_at_pick`]) and from the stored results at Confirm ([`check_at_confirm`]).
-//!
-//! T190 added the rules that move the window (PICK-043, PICK-044, BIZ-034): [`hold`] adds 2
-//! business hours once on a non-emergency pick, [`away_until`] and [`away_for`] bound "Away
-//! until" to 4 business hours ahead and [`window_start`] starts a delayed clock when it ends, and
-//! [`emergency_plan`] and [`emergency_fix_by`] time an emergency job's 60 clock minutes.
-//!
-//! T197 added the bounce grace (PICK-019): [`bounce_grace`] adds 1 business hour, once, to
-//! a non-emergency pick whose notice emails all bounced or failed ([`EmailOutcome`]); a delivery
-//! to a spam folder counts as sent. The reminders live in `confirm_reminders`.
-//!
-//! T157 added [`refused_at_confirm`]: a Confirm refused by the re-check ends the pick and moves
-//! it at once to the homeowner's backup (PICK-020, PICK-047).
+//! Holds the rules of the business's Confirm window, and the checks made at the pick and at Confirm.
+//! The window is 4 business hours by default ([`ConfirmSettings::window_minutes`]), counted from
+//! the pick notice's real send, so a notice held by the email limit costs the business no time.
+//! [`hold`] adds 2 business hours once, [`window_start`] starts the clock when an Away time ends,
+//! and [`emergency_plan`] gives an emergency pick 60 clock minutes.
+//! [`check_at_confirm`] refuses on the stored license and account results; [`refused_at_confirm`]
+//! then ends the pick and moves it to the homeowner's backup.
+//! Not connected yet (see `docs/status.md`): [`check_at_pick`], the live license lookup; the
+//! reading of a business's text reply; and [`bounce_grace`], the extra hour when every notice email
+//! bounced.
+//! Requirements: BIZ-034, PICK-019, PICK-020, PICK-033 to PICK-035, PICK-037, PICK-043, PICK-044,
+//! PICK-047.
 
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
@@ -134,8 +126,9 @@ pub const fn license_at_pick(lookup: LookupOutcome, fresh_daily_active: bool) ->
     }
 }
 
-/// PICK-020, LIC-007, LIC-008: makes the pick's one live lookup of ROC license `number`
-/// (recorded by `licensing` when it reads) and answers [`license_at_pick`].
+/// Not connected yet: licenses are checked against the daily list only (see `docs/status.md`).
+/// Makes the pick's one live lookup of ROC license `number` (recorded by `licensing` when it reads)
+/// and answers [`license_at_pick`] (PICK-020, LIC-007, LIC-008).
 ///
 /// # Errors
 ///
@@ -318,9 +311,9 @@ pub enum BusinessWord {
     Confirm,
 }
 
-/// PICK-033: reads "YES 1042", "SÍ 1042", "CONFIRM 1042" or "CONFIRMAR 1042" (any case),
-/// or the word alone, with any trailing periods or exclamation marks ("YES 1042."); anything else
-/// is none.
+/// Not connected yet: a business can't confirm by text (see `docs/status.md`). Reads (PICK-033)
+/// "YES 1042", "SÍ 1042", "CONFIRM 1042" or "CONFIRMAR 1042" (any case), or the word alone, with
+/// any trailing periods or exclamation marks ("YES 1042."); anything else is none.
 #[must_use]
 pub fn read_business_word(words: &str) -> Option<(BusinessWord, Option<u32>)> {
     let mut parts = words
@@ -402,9 +395,10 @@ pub enum TimeWord {
     Away(u32),
 }
 
-/// PICK-043, BIZ-034: reads "HOLD 1042", "ESPERA 1042", "AWAY 3" or "AUSENTE 3"
-/// (any case, trailing periods or exclamation marks dropped); the number is required. These are
-/// never opt-out words; anything else is none.
+/// Not connected yet: a business can't hold or go away by text (see `docs/status.md`). Reads
+/// (PICK-043, BIZ-034) "HOLD 1042", "ESPERA 1042", "AWAY 3" or "AUSENTE 3" (any case, trailing
+/// periods or exclamation marks dropped); the number is required. These are never opt-out words;
+/// anything else is none.
 #[must_use]
 pub fn read_time_word(words: &str) -> Option<TimeWord> {
     let mut parts = words
@@ -621,8 +615,9 @@ pub fn emergency_plan(picked: Timestamp, after_hours: bool, rules: WindowRules) 
     }
 }
 
-/// PICK-044, JOB-014, FEE-020: the end of an emergency job's card-fix window for a card declined
-/// at `declined`: [`WindowRules::emergency_minutes`] clock minutes at any hour.
+/// Used only by tests: `payments` times the real window. The end of an emergency job's card-fix
+/// window (PICK-044, JOB-014, FEE-020) for a card declined at `declined`:
+/// [`WindowRules::emergency_minutes`] clock minutes at any hour.
 #[must_use]
 pub fn emergency_fix_by(declined: Timestamp, rules: WindowRules) -> Timestamp {
     clock_minutes(declined, rules.emergency_minutes)
@@ -648,11 +643,12 @@ pub enum EmailOutcome {
     Failed,
 }
 
-/// PICK-019: the window's new end when the pick notice of a window ending at `due`
-/// had `outcomes`, one per email and address: [`WindowRules::bounce_grace_minutes`] business
-/// minutes more when every one bounced or failed, the job is not an emergency, the grace was not
-/// `granted` before and `now` is still before `due` (as [`hold`]); none otherwise (a spam
-/// delivery or a wait counts as sent). The homeowner gets no text about it (PICK-045).
+/// Not connected yet: bounces aren't received, so no window gets this (see `docs/status.md`). The
+/// window's new end (PICK-019) when the pick notice of a window ending at `due` had `outcomes`, one
+/// per email and address: [`WindowRules::bounce_grace_minutes`] business minutes more when every
+/// one bounced or failed, the job is not an emergency, the grace was not `granted` before and `now`
+/// is still before `due` (as [`hold`]); none otherwise (a spam delivery or a wait counts as sent).
+/// The homeowner gets no text about it (PICK-045).
 #[must_use]
 pub fn bounce_grace(
     outcomes: &[EmailOutcome],

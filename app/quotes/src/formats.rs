@@ -1,13 +1,9 @@
-//! One quote format per category or job type, and the quote form's price fields (PICK-053,
-//! REC-010).
+//! Says which price form a job type uses, and reads the price typed into it.
 //!
-//! [`format_for`] reads a job type's format from the stored catalog (`job_type_formats`, else the
-//! category's `quote_format`), so every quote for a job type uses the same one. [`parse_price`]
-//! turns the form's [`PriceFields`] for that format into a [`Price`]: a range job's form has no
-//! visit-fee field, and a per-visit recurring price needs its [`VisitSchedule`] (one of the five
-//! frequencies `payments::rules::Period` converts) or "Other: enter the monthly amount", which
-//! makes it a monthly price. [`visit_schedule_of`] reads the stored schedule (migration 0157);
-//! `edit_withdraw::save_quote` stores it with the quote. No fee code here.
+//! Every quote for a job type uses the same form, from the catalog. A repeating price needs one of
+//! five schedules, or a monthly amount typed by the business. There is no fee code here.
+//!
+//! Requirements: PICK-053, REC-010.
 
 use laftly_catalog::api::Category;
 use sqlx::PgConnection;
@@ -95,7 +91,7 @@ pub const OTHER_SCHEDULE: &str = "other";
 pub const PACKAGE_NAME_LIMIT: usize = 100;
 
 /// The price fields as the quote form posts them; empty when left blank. `Debug` leaves out
-/// the tier names, which the business typed (rust brain R6).
+/// the tier names, which the business typed.
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct PriceFields {
     /// A firm price, a recurring price or a visit fee.

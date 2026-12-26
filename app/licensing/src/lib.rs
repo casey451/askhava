@@ -1,38 +1,14 @@
-//! Licensing (`laftly-licensing`, layer 3): which business may receive a card on its licenses, for
-//! agency-licensed, no-license and boundary job types (LIC-011 to LIC-016, LIC-028 to LIC-031,
-//! LIC-047).
+//! Which business may receive a card on its licenses (`laftly-licensing`, layer 3).
 //!
-//! T035 added the handyman limits (AI-012, LIC-019 to LIC-025, LIC-036) in `handyman`.
-//!
-//! T036 added the daily ROC and city list imports, the daily license check and the sign-up
-//! read-back (CARD-015, LIC-006, LIC-007, LIC-010, LIC-027) in `imports` and `service`.
-//!
-//! T180 added the live lookup at the pick and the lookup and list failure clocks (LIC-008,
-//! LIC-009, LIC-039) in `handlers`.
-//!
-//! T037 added the quote-card license lines (LIC-026, LIC-032, LIC-034, LIC-037, LIC-038, WORD-016)
-//! in `lines`.
-//!
-//! T153 added the license class map, the commercial-only sign-up stop, the R-61 and R-62 project
-//! limits and the `launch_open` openings (LIC-035, LIC-043 to LIC-046) in `class_map`.
-//!
-//! T374 added the sign-up writers for agency licenses and the pest attestation and the one read
-//! of a business's holder (LIC-006, LIC-011, LIC-012, LIC-015, LIC-016, LIC-047, LIC-048) in
-//! `holder`.
-//!
-//! T389 added the wrong-license report that pauses a pest business and the replacement number
-//! that clears it (LIC-047) in `pest_report`.
-//!
-//! T385 added the sign-up read of a business's own record, its name check and the numbers it is
-//! read under (BIZ-002, BIZ-016, LIC-008, LIC-010, LIC-011, LIC-048) in `own_record`.
-//!
-//! T372 added the class changes between recorded ROC lists that `businesses`' daily re-apply
-//! reads (BIZ-050, LIC-043) in `class_changes`.
-//!
-//! T371 added the worker's daily ROC and city list run, with the failing-list alerts and the
-//! throttled lookups (LIC-006 to LIC-008, LIC-010, LIC-039, CARD-015) in `daily_lists`.
-//!
-//! Other crates reach it only through [`api`].
+//! Three kinds of rule meet here: state contractor licenses, other agencies' licenses, and work
+//! that needs none. The licenses come from public lists fetched every day. Start with `rules` for
+//! the decision, `class_map` for what each license covers, `handyman` for the handyman limits and
+//! `daily_lists` for the daily run. Other crates use only [`api`].
+//! Requirements: AI-012, BIZ-002, BIZ-016, BIZ-050, CARD-015, LIC-006, LIC-007, LIC-008, LIC-009,
+//! LIC-010, LIC-011, LIC-012, LIC-013, LIC-014, LIC-015, LIC-016, LIC-019, LIC-020, LIC-021,
+//! LIC-022, LIC-023, LIC-024, LIC-025, LIC-026, LIC-027, LIC-028, LIC-029, LIC-030, LIC-031,
+//! LIC-032, LIC-034, LIC-035, LIC-036, LIC-037, LIC-038, LIC-039, LIC-043, LIC-044, LIC-045,
+//! LIC-046, LIC-047, LIC-048, WORD-016.
 
 pub mod api;
 mod card_facts;

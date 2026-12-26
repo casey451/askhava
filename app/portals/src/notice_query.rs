@@ -1,5 +1,7 @@
-//! The query of the business sign-in routes, read leniently.
+//! Reads the query of the sign-in pages without refusing a malformed one.
 //!
+//! A mail app may change a link. A field that can't be read counts as missing, and the person gets
+//! plain sign-in instead of an error.
 //! Requirements: PICK-024, SEC-004, SEC-010.
 
 /// The sign-in routes' query: a notice link's `p`, `j`, `e` and `t`, or the next `job` an emailed

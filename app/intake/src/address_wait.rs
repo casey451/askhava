@@ -1,18 +1,10 @@
-//! The emergency address asked again, and the event
-//! once it arrives (INT-027, INT-029, PICK-022).
+//! Asks again for the street address an emergency job is waiting for.
 //!
-//! On an emergency job a release that comes before the street address stores one
-//! `picks.address_wait` row and queues one `picks.address_needed` event. [`run_address_needed`]
-//! (registered by `server`'s `register_handlers`) asks the homeowner the name-and-address question
-//! again at once through [`ask_name_address`], once per pick: it first stores one
-//! `address_wait` answer row naming the pick on the request that opened the job, and a pick
-//! already marked asks nothing. When `take_name_address` has written her answer onto her own
-//! contact, it calls [`address_arrived`], which queues one [`ADDRESS_IN_KIND`] event per marked
-//! pick of the request (deduped per pick, so a second address message queues nothing new); an
-//! answer stored before the mark is seen by [`ask_again`] itself, under the same homeowner lock,
-//! which queues the event and asks nothing;
-//! `server`'s handler re-clears, settles and releases. No address, name or phone is stored or
-//! queued here: the answer rows hold the pick ID only.
+//! A business may confirm an emergency before the homeowner sent an address. This asks once per
+//! pick, and queues an event when the address arrives, so the server can release the job. It does
+//! so too when the address came first.
+//! No address, name or phone is stored or queued here, only the pick's ID.
+//! Requirements: INT-027, INT-029, PICK-022.
 
 use jiff::Timestamp;
 use laftly_core::api::{Claimed, Clock, HandlerError, NewTask, SystemClock, enqueue};
@@ -32,6 +24,14 @@ use crate::service::TextIn;
 /// waited for the address (INT-029); payload `{"pick": …}`, the pick ID only.
 pub const ADDRESS_IN_KIND: &str = "intake.address_in";
 /// The stored question naming a pick whose release waits for the address (INT-029).
+///
+/// [`ask_again`] writes it on the request that opened the job, and a pick already marked is not
+/// asked about again. When the address comes, [`address_arrived`] queues one [`ADDRESS_IN_KIND`]
+/// event per marked pick, so a second address message queues nothing new. An address stored
+/// before the mark is seen by [`ask_again`] itself, under the same homeowner lock, so it can't be
+/// missed between the two. `server` then releases the job. The row holds the pick's ID only, no
+/// address, name or phone, because `server` finds the rest from it
+/// (PICK-022).
 const WAIT_MARK: &str = "address_wait";
 const BAD_PAYLOAD: &str = "bad picks.address_needed payload";
 const FAILED: &str = "the address question could not be asked again";

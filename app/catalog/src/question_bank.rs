@@ -1,14 +1,11 @@
-//! Reads and checks `docs/catalog/question_bank.yaml`, each category's versioned intake question set
-//! (LIC-040, TD-LIC-24).
+//! Reads `docs/catalog/question_bank.yaml`, the questions asked for each trade, and checks it.
 //!
-//! The file is compiled in. Parsing is pure and refuses the same malformed sets that
-//! `scripts/check_catalog.py` rejects: a set outside 3 to 8 questions, a question missing either
-//! language, unequal English and Spanish option lists, a free-text card field, a size band without one
-//! `band_floor` per option, a repeated question id, a condition on a question that does not come
-//! earlier or names an answer number beyond the options (plus the extra "Not sure" answer), more than 3
-//! photo asks, photos without a `kb_trade`, and a set whose id covers a warranty or guarantee
-//! (LIC-042). The `kb_trade` file and photo-id checks stay in the script, which can read the trade files.
-//! The compiled-in catalog and bank are parsed once and shared by every reader.
+//! It refuses what `scripts/check_catalog.py` refuses: a set outside 3 to 8 questions, a missing
+//! language, option lists of different lengths, a condition on a later question, more than 3
+//! photos, or anything that covers a warranty. Only the script checks the photo IDs against the
+//! trade files. The file is compiled in, parsed once and shared by every reader.
+//! Test design: TD-LIC-24.
+//! Requirements: LIC-040, LIC-042.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;

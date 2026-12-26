@@ -1,10 +1,10 @@
-//! The free first win's join facts from the sign-up row (FEE-010).
+//! Says when a business joined and in which trades, for the free first win.
 //!
-//! [`join_facts`] reads `businesses.signup` only: the business joins on the date its sign-up form
-//! was submitted, never its activation, and its trades are the category codes it chose at
-//! sign-up (FEE-010's "a category they signed up for"); a category added later through the job-type
-//! checklist does not count. The caller pairs these with `catalog::api::trades_opened`
-//! and the launch-date setting to build `payments::api::JoinDates`. Read-only.
+//! [`join_facts`] uses the day the sign-up form was sent, never the
+//! activation, and the trades chosen then. A trade added later doesn't count.
+//! Read-only.
+//!
+//! Requirements: FEE-010.
 
 use jiff::Timestamp;
 use sqlx::PgConnection;

@@ -1,8 +1,8 @@
 //! Where steps 9 and 10 of a request stand, read from its marker rows.
-//! Requirements: INT-044, INT-045.
 //!
 //! Each step writes one marker ([`mark_stage`]) and [`stage`] reads them. The first job keeps the
 //! plain marker names; later jobs carry their ID in the name ([`stage_prefix`]).
+//! Requirements: INT-044, INT-045.
 
 use jiff::Timestamp;
 use sqlx::PgConnection;

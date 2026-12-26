@@ -1,15 +1,10 @@
-//! Saving, editing and withdrawing a business's quote before any pick (PICK-051, PICK-052,
-//! REC-010).
+//! Saves, edits and withdraws a business's quote while the homeowner can still choose.
 //!
-//! [`save_quote`] (a first quote or an edit through `intake::submit_quote` and
-//! `models::upsert_quote`, which sets `edited_at`) and [`withdraw_quote`] (a guarded
-//! `UPDATE ... WHERE withdrawn_at IS NULL` setting `withdrawn_at`; the row is never deleted) each
-//! take the job lock through `jobs::api::lock_for_quote_change`. Saves lock the business first.
-//! A pick's status move updates that job row, so neither commits
-//! after the move: both re-read the status and `models::edit_facts` under the lock and refuse
-//! once the job has left `JobStatus::takes_quote_edits` or any quote on it is unavailable. An
-//! edit keeps the quote's first `received_at`, so its place in arrival order. Showing an edit or
-//! a withdrawal to the homeowner is T384's.
+//! Each takes the job's lock, reads its status again and refuses once a pick has started, so an
+//! edit and a pick can't both win. An edit keeps the quote's place in the list, and a withdrawn
+//! quote is marked, never deleted.
+//!
+//! Requirements: PICK-051, PICK-052, REC-010.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

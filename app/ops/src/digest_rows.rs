@@ -1,9 +1,9 @@
-//! The weekly digest's `ops` readers and writers (OPS-030):
-//! alerts of given kinds raised or resolved in a window with their self-acknowledged flag, the
-//! active-business count per trade `businesses` last reported, the system actor's status-change
-//! audit rows of one subject kind, and the `ops.owner_digest` row (its sent, opened and reminder
-//! times) with its three one-statement writers. Every result is IDs, code names, counts and times,
-//! never a contact detail or free text (PRIV-006, PRIV-028). Every window is `[from, to)`.
+//! Reads and writes what the owner's weekly digest needs from `ops`.
+//!
+//! The week's alerts, active businesses per trade, automatic status changes, and the digest's own
+//! row: when it was sent, opened and reminded. IDs, codes, counts and times only. A period includes
+//! its start and not its end.
+//! Requirements: OPS-030, PRIV-006, PRIV-028.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -192,7 +192,7 @@ pub struct DigestRow {
     pub id: Uuid,
     /// When the digest was sent.
     pub sent_at: Timestamp,
-    /// When the owner first opened it, if he has.
+    /// When the owner first opened it, if they have.
     pub opened_at: Option<Timestamp>,
     /// When its one reminder went, if it has.
     pub reminded_at: Option<Timestamp>,
