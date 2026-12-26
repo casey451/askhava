@@ -13,3 +13,12 @@ sources
 twin
 stand_ins
 runner
+# Papers from the build. No crate reads or embeds them, and leaving them out means a change
+# to one does not make the image build again.
+kit
+docs/archive
+docs/audit
+docs/handoff
+docs/reviews
+docs/decisions.md
+docs/for-casey-review.md

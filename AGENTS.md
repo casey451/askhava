@@ -23,7 +23,8 @@ Laftly is a home-services quote service for Lake Havasu City: a homeowner asks f
 | `docs/voice.md`, `docs/copy/` | How customer words must sound, and the page and mail copy. |
 | `docs/brand/` | The slogan, how to write new copy (`BRAND.md`), the approved website copy waiting to go on the site (`WEBSITE_COPY.md`), and the logo files (`logo/`). |
 | `docs/design/`, `docs/brains/`, `docs/legal/`, `docs/compliance/` | The look of the pages, expertise notes, legal pages, compliance mapping. |
-| `docs/runbook.md`, `docs/owner-guide.md` | Running the live service: what goes wrong and what Casey checks. |
+| `docs/deploy.md` | Putting it on a server: settings, first deploy, upgrade, roll back, backups. Never tried on a real host. |
+| `docs/runbook.md`, `docs/owner-guide.md` | Running the live service: what goes wrong and what the owner checks. |
 | `docs/audit/` | Build reviews from before and during the build: the pre-build audit and sweep, the process review, the Rust trials, and the performance baseline and review. The reviews are history; `perf-baseline*.json` are live (`perf/bench.py`, `tests/perf/`). |
 | `docs/audits/` | Phase 1 audits and the stage-5 twin chaos run; T171's cold-start drill goes here too. History, not kept current. |
 | `tests/` | Every test outside the crates. `tests/README.md` says which test goes where and how to run it. |

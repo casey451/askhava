@@ -17,10 +17,11 @@ Laftly passes a homeowner's repair request to local businesses in Lake Havasu Ci
 | How is personal data protected? | [The threat model](threat-model.md) and [the contact vault](architecture/08-contact-vault.md). They describe the design; some controls in them are not built yet. A short overview is not done yet |
 | Has an outsider tested its security? | Not done yet |
 | How well is it tested? | [Test evidence](test-evidence.md): results, coverage, weak spots and what the tests don't prove. [tests/README.md](../tests/README.md) says where each kind of test is |
-| How do I deploy it? | Not done yet: no guide, and it has never run on a server |
-| How do I restore it? | [Runbook section 8](runbook.md). Proven by an automated test only; no rehearsal on a real host yet |
+| How do I deploy it? | [Deploy guide](deploy.md): written, never tried on a host. A live start is blocked until file storage is built |
+| How do I restore it? | [Runbook section 8](runbook.md). Proven by an automated test, and its command run once by hand on one computer. No rehearsal on a real host yet |
 | How is it run day to day? | [Owner guide](owner-guide.md) and [runbook](runbook.md), both written for a live service that does not exist yet |
-| Have a lawyer and a Spanish speaker checked the words? | Not done yet. The [legal drafts](legal/README.md) say so on their first line |
+| What would I watch, and what happens if the owner is ill? | [Deploy guide section 7](deploy.md) and [runbook section 12](runbook.md). No outside monitor and no second person yet |
+| Have a lawyer and a Spanish speaker checked the words? | Not done yet. The [legal drafts](legal/README.md) say so on their first line, and the [account checklist](account-checklist.md) lists what each must read |
 | What license covers this code? | Not done yet: the owner hasn't chosen one |
 
 ## Third-party software and licenses
@@ -54,14 +55,14 @@ There is no checked monthly total. The owner's target is about $150 a month in f
 
 ## Handing over ownership
 
-A plan for this is not done yet. These would have to move, be recreated or be replaced. Every line is "not done yet":
+A full plan for this is not done yet. The [owner guide](owner-guide.md) has a "Taking over" section for the login and settings, written and never tried. These would have to move, be recreated or be replaced. Every line is "not done yet":
 
 - The code, its history and a written statement of who owns it. The company named on the pages, Laftly LLC, is not formed yet.
 - The name: no trademark search is on record.
 - The domain laftly.com and its DNS.
 - The GitHub repository, which sits in a personal account and still has the old name `askhava`, with its access tokens. Revoke the old ones.
 - Accounts at each service above. None is recorded as set up yet, so a buyer may simply open their own.
-- Every key and password: make new ones rather than passing the old ones on. The [runbook](runbook.md) lists the keys in section 9.
+- Every key and password: make new ones rather than passing the old ones on. The [runbook](runbook.md) lists every key in section 9, which service holds it and how to make a new one.
 - The owner login. The app allows one owner, so the new one replaces the password, sign-in methods and paper codes.
 
 ## What changes in the product at a sale
