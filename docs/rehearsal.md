@@ -1,4 +1,4 @@
-# K9 rehearsal: proof that the runner works
+# Historical, October 2026: K9 rehearsal, the proof that the build runner works. It is not a deploy or restore rehearsal; see [status.md](status.md)
 
 Written October 27, 2026, from the runner's evidence. The brief says K8 builds the runner and K9 proves it with three practice tasks (one passes, one fails on purpose, one is triggered twice) and a simulated usage-limit rejection (`BUILD_BRIEF.md:291`). The Kit Plan's done line: all three end correctly, the failing one is blocked and nothing merges (`sources/02_build_plan/Kit_Plan_Before_Coding.md:38`).
 

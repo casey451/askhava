@@ -1,4 +1,4 @@
-# Ask Hava master plan: where we are and what happens before the build
+# Historical, October 2026: the plan written before any code existed (Ask Hava is the old name). For where the product stands now, read [status.md](status.md)
 
 **For:** Casey · **Date:** October 28, 2026 · **Status:** the plan is finished and READY (D-495, October 29, 2026); the build starts on Casey's `approved to build` reply at Gate P. The hand-run test is no longer a gate: Casey chose to build first and find the customers with the built product. Nothing is built and nothing is live.
 

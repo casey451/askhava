@@ -16,7 +16,7 @@ The whole codebase is maintained by AI. There is no human programmer to ask. Eve
 | **Audit** | a task of type `audit` | its prompt | its report file |
 | **Plan-change** | Casey, in chat, naming the change | this manual, `docs/governance.md` section 1 | the blueprint, with `kit/plan.lock` rewritten and a `D-###` entry |
 | **Direct change** | anyone who asks for a change in chat, with no `T###` task and no plan change named | `CONTRIBUTING.md` | whatever the change needs, through a pull request; if it needs a locked file, a protected path or a rule in `docs/spec/`, it is a plan change (section 7), which only Casey can ask for: otherwise stop and report |
-| **Cold start** (after "Finished") | Casey, with a change request | `docs/README.md`, then this manual | whatever the change needs, through a pull request that passes every check |
+| **Cold start** (after "Finished") | Casey, with a change request | `docs/README.md` (not written yet; use `AGENTS.md`), then this manual | whatever the change needs, through a pull request that passes every check |
 
 If nobody asked you for a change and you are not sure which you are, you are a plan-change session with no plan change authorised: read, report, change nothing.
 

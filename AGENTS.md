@@ -2,7 +2,7 @@
 
 Laftly is a home-services quote service for Lake Havasu City: a homeowner asks for quotes by text or web chat, eligible local businesses answer, and the business the homeowner picks pays an introduction fee when it confirms. The code is Rust (Axum, Askama, SQLx, PostgreSQL 16). Internal names say `laftly` too (D-7603).
 
-**Were you asked for a change directly, with no `T###` task?** Follow `CONTRIBUTING.md`: it is the whole path, and it says what you can skip. Resuming the paused build? Read `docs/CONTINUE-HERE.md` first. Rules for every session are in `CLAUDE.md`. This file only says where things are. If the two disagree, `CLAUDE.md` wins.
+**Were you asked for a change directly, with no `T###` task?** Follow `CONTRIBUTING.md`: it is the whole path, and it says what you can skip. New to the project? Read `docs/status.md` (what works, what is not built, known problems) and `docs/buyers-guide.md` (one page of links). Resuming the paused build? Read `docs/CONTINUE-HERE.md` first. Rules for every session are in `CLAUDE.md`. This file only says where things are. If the two disagree, `CLAUDE.md` wins.
 
 ## Folder map
 
@@ -12,8 +12,9 @@ Laftly is a home-services quote service for Lake Havasu City: a homeowner asks f
 | `app/<crate>/CLAUDE.md` | The crate's short guide: purpose, never-break list. |
 | `app/<crate>/NOTES.md` | One fact per line, tagged by requirement ID. Grep it; never read it whole. |
 | `app/<crate>/MAP.md` | One line per source file: what it does. |
-| `app/server/` | The composition root: the web process (binary `server`, `src/main.rs`), the `worker` binary (`src/bin/worker.rs`) and the twin's `rules_bridge` (`src/bin/rules_bridge.rs`). Every HTTP route is wired here. |
+| `app/server/` | The web layer: it serves the pages the other modules build and wires every module together. Holds the web process (binary `server`, `src/main.rs`), the `worker` binary (`src/bin/worker.rs`) and the twin's `rules_bridge` (`src/bin/rules_bridge.rs`). Every HTTP route is wired here. |
 | `migrations/` | PostgreSQL migrations, numbered. Each starts with a comment saying what and why. |
+| `docs/status.md`, `docs/buyers-guide.md` | Where the product stands, kept current; and the short guide for someone who may buy it. |
 | `docs/spec/` | The requirements, one ID per line (`FEE-001` and so on). This is what to build. `docs/spec/index.md` explains the prefixes. |
 | `docs/catalog/` | Data the app loads: categories, job types, license map, markets, question bank. |
 | `docs/architecture.md`, `docs/architecture/` | Module boundaries, tables, layers, job states, routes. The folder holds the per-module parts. |
@@ -27,7 +28,7 @@ Laftly is a home-services quote service for Lake Havasu City: a homeowner asks f
 | `docs/audits/` | Phase 1 audits and the stage-5 twin chaos run; T171's cold-start drill goes here too. History, not kept current. |
 | `tests/` | Every test outside the crates. `tests/README.md` says which test goes where and how to run it. |
 | `stand_ins/` | One Python server that fakes every vendor (Twilio, Stripe, Resend, Lob, Anthropic) at the vendor's URL shapes, for local runs and tests. |
-| `twin/` | A Python simulation of the whole business built from the spec. It checks the promised rules across scenarios through the real Rust rules (`rules_bridge`). It is a test model, not the app. Protected: only harness tasks change it. |
+| `twin/` | A Python simulation of the whole business built from the spec. It gets five rules from the app itself, through `rules_bridge`: the fee, quiet hours, job state changes, the job card and job types. Every other rule in it is a separate Python copy, so a green `Twin` says little about the app's own picks, refunds, consent or safety replies. It is a test model, not the app. Protected: only harness tasks change it. |
 | `schemas/` | JSON schemas for the AI intake reading and writing calls. |
 | `perf/` | Route benchmarks over seeded fake data. |
 | `scripts/` | The checks that smoke and `Ci` run, plus plan tools. |
@@ -35,7 +36,7 @@ Laftly is a home-services quote service for Lake Havasu City: a homeowner asks f
 | `sources/` | The original source documents, read-only. They hold superseded values (old fees, old name). Start from `docs/spec/`, which cites these by line; `CLAUDE.md` gives the order of authority. |
 | `.sqlx/` | Generated offline query data (`cargo sqlx prepare`). Never edit by hand. |
 
-**Build machinery, not the app:** `runner/` (the build runner), `kit/` (the task plan `tasks.json`, generated `prompts/`, `plan.lock`), `.github/workflows/`, `.claude/`, `BUILD_BRIEF.md`, `CC_START.md`, `PHONE_SETUP.md`, `docs/handoff/`, `docs/reviews/`, `docs/audit/`, `docs/audits/`, `docs/for-casey-review.md`, the `tests/test_*.py` files, and the `claude/kit-state` branch.
+**Build machinery, not the app:** `runner/` (the build runner), `kit/` (the task plan `tasks.json`, generated `prompts/`, `plan.lock`), `.github/workflows/`, `.claude/`, `BUILD_BRIEF.md`, `CC_START.md`, `PHONE_SETUP.md`, `docs/CONTINUE-HERE.md`, `docs/PREBUILD.md`, `docs/build-readiness.md`, `docs/rehearsal.md`, `docs/pilot/`, `docs/handoff/`, `docs/reviews/`, `docs/audit/`, `docs/audits/`, `docs/for-casey-review.md`, the `tests/test_*.py` files, and the `claude/kit-state` branch.
 
 ## Before you edit
 

@@ -1,4 +1,4 @@
-# Hand-run test: prove it by hand before the build (D-455, D-468)
+# Historical, October 2026: the hand-run test, once planned before the build (D-455, D-468). No longer a condition for building (D-495). For where the product stands now, read [status.md](../status.md)
 
 **For:** Casey. **When:** now, before you reply `approved to build` at Gate P. **How long:** 6 weeks (8 if the paid weeks start late). **Cost:** about $300 to $450 before week 4: the Lake Havasu City business license ($196 new, $140 a year to renew), the LLC filing ($50, or $85 expedited) and a Maricopa or Pima County statutory agent (about $50 to $150 a year), plus a mailbox if the agent's address can't go in email footers; then Stripe's card fees on real introduction fees (section 9). **Your time:** about 6 to 8 hours a week at first, which should fall as setup and recruiting settle.
 

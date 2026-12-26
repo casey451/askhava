@@ -1,0 +1,78 @@
+# Buyer's guide
+
+December 25, 2026. For someone deciding whether to take over Laftly, and the engineers advising them. Each question has one place to look, or says "not done yet". Nothing here is legal or tax advice.
+
+## What it is, and what it isn't
+
+Laftly passes a homeowner's repair request to local businesses in Lake Havasu City, Arizona, and charges the chosen business a fixed fee. What exists is the software, its tests and its written rules. There are no customers, no income, no running service, no vendor accounts and no company yet. The product is unfinished: [status.md](status.md) says exactly what works and what doesn't.
+
+## Where to look
+
+| Question | Answer |
+|---|---|
+| What works, what is missing, what could go wrong? | [status.md](status.md) |
+| How is it built? | [Four pictures](architecture/pictures.md), then [the full design](architecture.md) |
+| What must it do? | [The requirements](spec/index.md), one numbered line each |
+| Can I run it? | [README](../README.md), "See it running" |
+| How is personal data protected? | [The threat model](threat-model.md) and [the contact vault](architecture/08-contact-vault.md). They describe the design; some controls in them are not built yet. A short overview is not done yet |
+| Has an outsider tested its security? | Not done yet |
+| How well is it tested? | [tests/README.md](../tests/README.md) says what each test folder proves. A page of results and coverage is not done yet |
+| How do I deploy it? | Not done yet: no guide, and it has never run on a server |
+| How do I restore it? | [Runbook section 8](runbook.md). Proven by an automated test only; no rehearsal on a real host yet |
+| How is it run day to day? | [Owner guide](owner-guide.md) and [runbook](runbook.md), both written for a live service that does not exist yet |
+| Have a lawyer and a Spanish speaker checked the words? | Not done yet. The [legal drafts](legal/README.md) say so on their first line |
+| What license covers this code? | Not done yet: the owner hasn't chosen one |
+
+## Third-party software and licenses
+
+- **Rust libraries:** 532 packages in `Cargo.lock`, each under a permissive license or MPL-2.0. The allowed list is in [`deny.toml`](../deny.toml), and the checks fail on anything else. Five MPL-2.0 packages (the `webauthn-rs` family) handle passkeys.
+- **JavaScript packages:** used only to build and test. None are in the production image. They are MIT, Apache-2.0, BSD, ISC, BlueOak and MPL-2.0.
+- **Fonts:** Gelasio and DM Sans, under the SIL Open Font License. The license texts are in `docs/design/fonts/`.
+- **Photos:** the two home page photos were made by AI as placeholders and must be replaced before launch.
+- **A notices file** listing every license text: not done yet.
+
+## Outside services and running costs
+
+None of these has been used for real. Every price is on record in this repository, was written down in October or November 2026, and has not been checked with the vendor since.
+
+| Service | Used for | State of the code | Price on record |
+|---|---|---|---|
+| Railway, or Render | Hosting and database | `Dockerfile` only | About $20 to $35 a month, test and live together |
+| Backblaze B2 | Backups, photos, audit copy | Not built | Not recorded |
+| Twilio | Texts, masked calls, sign-in codes | Built, tested with a fake | $0.0083 a text plus about $0.004 carrier fee; $1.15 a month per number; calls $0.0085 in and $0.014 out a minute; $0.05 a code; texting registration $19.50 once and $1.50 a month |
+| SendGrid | Codes by email, through Twilio | Set up at Twilio, no code here | Not recorded |
+| Stripe | The introduction fee | Built, tested with a fake | 2.9% + 30¢ a charge, $15 a dispute |
+| Resend | Outgoing email. Incoming is not built | Built, tested with a fake | Free to 3,000 emails a month (100 a day), then $20 a month |
+| Anthropic (Claude) | Reads job text with contact details removed | Built, tested with a fake | $0.10 in and $0.50 out per million tokens (Haiku 5.5) |
+| Lob | Mailed identity letters | Built, not connected | About $1.06 a letter |
+| Sentry, UptimeRobot | Error reports, outside uptime check | Sentry built; UptimeRobot needs no code | Free plans assumed |
+| State and city license lists | Checking licenses | Built, tested with files | Public data |
+| Cloudflare, domain registrar, company mail | laftly.com | None | Not recorded |
+| GitHub | Code and checks | In use | Free while the repository is public |
+
+There is no checked monthly total. The owner's target is about $150 a month in fixed costs, not counting the AI used to build it.
+
+## Handing over ownership
+
+A plan for this is not done yet. These would have to move, be recreated or be replaced. Every line is "not done yet":
+
+- The code, its history and a written statement of who owns it. The company named on the pages, Laftly LLC, is not formed yet.
+- The name: no trademark search is on record.
+- The domain laftly.com and its DNS.
+- The GitHub repository, which sits in a personal account and still has the old name `askhava`, with its access tokens. Revoke the old ones.
+- Accounts at each service above. None is recorded as set up yet, so a buyer may simply open their own.
+- Every key and password: make new ones rather than passing the old ones on. The [runbook](runbook.md) lists the keys in section 9.
+- The owner login. The app allows one owner, so the new one replaces the password, sign-in methods and paper codes.
+
+## What changes in the product at a sale
+
+- The home and business pages (English and Spanish) and the business terms describe the current owner personally and name Laftly LLC. A new owner must rewrite them. The rules are WEB-021 and WEB-022 in `docs/spec/website.md`, and tests hold the wording in place.
+- Alerts, the safety call and owner email go to addresses and numbers kept in settings.
+
+## How it was built
+
+- **AI sessions wrote nearly all the code and tests**, from a written specification, starting in October 2026. The owner set the rules and made the business decisions. The commit history shows no outside contributor. GitHub shows most commits under the owner's name, whoever or whatever wrote them.
+- **Which tools had access:** Anthropic's Claude Code, on cloud machines and GitHub Actions, could read and change the repository. Other AI services did research, reviewed designs and read the code for bugs. The project's rules gave no tool a live vendor key, a hosting key or a real person's data, and everything here is fake data.
+- **How a change got in:** a numbered task, a separate AI review, and automated checks before each merge. No review by a human engineer is on record.
+- **Checks run only on branches named `claude/**`** (and Dependabot's). A branch with any other name gets no checks, so it can't be merged. [CONTRIBUTING.md](../CONTRIBUTING.md) has the steps.
+- **Where the build history lives:** `kit/` and `runner/` (task plan and build runner), `sources/` (original documents), `docs/decisions.md` (every decision, to search and not to read), `docs/handoff/`, `docs/reviews/`, `docs/audit/` and the branch `claude/kit-state`. You don't need any of it to understand or run the product.

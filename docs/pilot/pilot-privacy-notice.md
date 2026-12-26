@@ -1,4 +1,4 @@
-# Ask Hava Pilot Privacy Notice, version <date>
+# Historical, October 2026, old name, do not send: Ask Hava Pilot Privacy Notice, version <date>. For where the product stands now, read [status.md](../status.md)
 
 *For homeowners during the hand-run test (D-470). Link it from the top of the request form. It describes only what the test actually does; the full privacy policy (`docs/legal/privacy-policy.md`) replaces it when the real service launches. Replace `<date>`, `<postal address>` and `<help email>` before publishing.*
 
