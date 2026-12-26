@@ -40,7 +40,7 @@ const PRE: &str = "__Host-laftly-pre";
 const APPROVED: &str = r#"{"sid":"VE00000000000000000000000000000692","valid":true}"#;
 const ID_SECRET: &str = "test-only-id-secret-not-a-real-key-0692";
 const ROC_NUMBER: &str = "ROC900692";
-const OURS: &str = "<li class=\"said-ours\">";
+const OURS: &str = " class=\"said-ours\">";
 /// INT-050: the card's wait, in seconds.
 const CARD_WAIT: i64 = 30 * 60;
 

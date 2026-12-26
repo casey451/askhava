@@ -263,7 +263,7 @@ fn chat_settings(intake: IntakeSettings) -> ChatSettings {
 
 /// The lines the page shows as ours, unescaped, each with its one "Laftly:" as a text has it.
 fn ours(page: &str) -> Vec<String> {
-    page.split("<li class=\"said-ours\">")
+    page.split(" class=\"said-ours\">")
         .skip(1)
         .filter_map(|li| li.split("</li>").next())
         .map(|li| {
