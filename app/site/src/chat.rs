@@ -268,6 +268,7 @@ struct Said {
     ours: bool,
     text: String,
     leading_warning: bool,
+    warning: bool,
 }
 
 impl Said {
@@ -370,6 +371,7 @@ impl Turn {
                 ours: true,
                 text: reply.body.replace(['\r', '\n'], " "),
                 leading_warning: index == 0 && is_safety_template(reply.template),
+                warning: is_safety_template(reply.template),
             });
         }
         self.photo = page.photo.clone().map(|form| PhotoView {
@@ -393,7 +395,15 @@ impl Turn {
             .iter()
             .rev()
             .find(|s| !s.leading_warning)
-            .is_some_and(|s| s.ours)
+            .is_some_and(|s| s.ours && !s.warning)
+    }
+
+    /// A warning can also be the only answer before verification. Preserve its position.
+    fn reply(&mut self, template: &str, text: &str) {
+        self.add(true, text);
+        if let Some(last) = self.said.last_mut() {
+            last.warning = is_safety_template(template);
+        }
     }
 
     fn add(&mut self, ours: bool, text: &str) {
@@ -401,6 +411,7 @@ impl Turn {
             ours,
             text: text.replace(['\r', '\n'], " "),
             leading_warning: false,
+            warning: false,
         });
     }
 }
@@ -631,6 +642,7 @@ fn said_line(line: &str) -> Option<Said> {
         ours,
         text,
         leading_warning: false,
+        warning: false,
     })
 }
 
@@ -1187,13 +1199,14 @@ impl<C: ChatKeys> Chat<C> {
         };
         // A11Y-030: only an answered message joins the chat; a failed one is in the box.
         turn.add(false, &words);
-        let bodies = match answer {
-            ChatAnswer::Shown(_, text) => vec![text],
+        match answer {
+            ChatAnswer::Shown(template, text) => turn.reply(template, &text),
             ChatAnswer::AskNumber => return Ok((Ask::Number, None)),
-            ChatAnswer::Page(replies) => replies.into_iter().map(|r| r.body).collect(),
-        };
-        for body in bodies {
-            turn.add(true, &body);
+            ChatAnswer::Page(replies) => {
+                for reply in replies {
+                    turn.reply(reply.template, &reply.body);
+                }
+            }
         }
         Ok((Ask::Message, None))
     }
@@ -1770,6 +1783,9 @@ mod tests {
                 .expect("first")
                 .contains("What job do you need done?")
         );
+        page.turn
+            .reply(laftly_intake::api::rules::SAFETY_TEMPLATE, "Call 911.");
+        assert!(!page.turn.answering());
         page.turn.add(true, "Where is the leak?");
         let html = page.render().expect("question");
         assert!(html.contains(">Your answer</label>"));
