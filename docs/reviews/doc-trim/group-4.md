@@ -1,4 +1,4 @@
-# Documentation trim list, group 4: Crate notes, large crates (intake, portals, payments, server, picks) (from [the list](../doc-trim-fix-list-2026-12-16.md))
+# Documentation trim list, group 4: Crate notes, large crates (intake, portals, payments, server, picks) (from [the list](../../archive/reviews/doc-trim-fix-list-2026-12-16.md))
 
 ## 4. Crate notes, large crates (intake, portals, payments, server, picks)
 

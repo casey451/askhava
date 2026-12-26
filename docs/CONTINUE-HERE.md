@@ -30,7 +30,7 @@ The owner paused the build so that reported bugs could be checked and fixed firs
 
 ## 3a. Rules left over from the fix phase
 
-**The clean-up of December 23 is finished.** The rename is done (D-7603), and no more long files are split before the build resumes (D-7627): a task that owns a file at its ceiling also owns the folder beside it. The portals and site files wait for the site redesign. Moving history out of `main` must leave every file that a queued task reads where it is. How it went is in `docs/reviews/cold-start-drill-2026-12-23.md` and D-7616 to D-7631.
+**The clean-up of December 23 is finished.** The rename is done (D-7603), and no more long files are split before the build resumes (D-7627): a task that owns a file at its ceiling also owns the folder beside it. The portals and site files wait for the site redesign. Moving history out of `main` must leave every file that a queued task reads where it is. On December 26 the papers that nothing names moved to `docs/archive/` (`docs/handoff/INDEX.md` lists the hand-offs). How it went is in `docs/archive/reviews/cold-start-drill-2026-12-23.md` and D-7616 to D-7631.
 
 **Two rules for every change (D-7613).** No code file may pass 800 lines, and the files listed in `CEILINGS` in `scripts/check_file_size.py` may not pass the length given there: put new code in a new module. A new migration takes the next free number below 0281, because queued tasks hold 0281 to 0292.
 

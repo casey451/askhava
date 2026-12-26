@@ -76,7 +76,7 @@ Task statuses are from live `kit/state.json` (`2026-11-11T01:18:35Z`).
 | TECH-12 Retention and erasure across vendors | NEW_TECHNICAL_WORK | T092, T274, T276 DONE (purge, photo delete, Twilio body redaction); T120 local sentinel J1 to J4 (QUEUED) | T315, T321 (QUEUED) | **N-02** (proposed): synthetic-marker trace across sandbox vendors on the test project |
 | TECH-13 AI data and prompt injection | ALREADY_QUEUED | T025 DONE zero-retention switch; `tests/security/tests/scrubbed_text_compile_fail.rs`; AI-008 | T298, T299, T137, T236 (QUEUED); T297 AI faults (QUEUED) | Casey records the provider's current terms under AI-008 (owner action) |
 | TECH-14 Release and rollback control | ALREADY_QUEUED | OPS-022: live deploys only when Casey presses Deploy (`docs/spec/ops-recovery.md:26`) | T135, T141, T145 (QUEUED) | Amendment **A-02**: a release record template in the T141 handover pack |
-| TECH-15 External security testing | OWNER_ACTION_OR_EXTERNAL | Nov 9 source-assisted assessment (`docs/reviews/2026-11-10-pentest-dispositions.md:3`, not a runtime test); T138 ZAP baseline (QUEUED) | — | Casey engages a third party before launch; AI audits are not a substitute |
+| TECH-15 External security testing | OWNER_ACTION_OR_EXTERNAL | Nov 9 source-assisted assessment (`docs/archive/reviews/2026-11-10-pentest-dispositions.md:3`, not a runtime test); T138 ZAP baseline (QUEUED) | — | Casey engages a third party before launch; AI audits are not a substitute |
 | TECH-16 Supply chain provenance | NEW_TECHNICAL_WORK | Pinned actions in `ci.yml`, gitleaks SHA check, cargo-audit, cargo-deny, npm audit, Dependabot (`.github/dependabot.yml`) | T345, T121 (QUEUED) | **N-03** (proposed): release inventory (SBOM) and artifact digest record |
 | TECH-17 Access and secret review cadence | OWNER_ACTION_OR_EXTERNAL | PRIV-024 rotation triggers (T117) | T117 (QUEUED) | Casey runs the review on the cadence in `security-objectives.md` |
 | TECH-18 Security exceptions | OWNER_ACTION_OR_EXTERNAL | `docs/threat-model.md` section 6 (R1 to R20, from line 183), e.g. R2 business known-device sign-in, R18 email-only business confirm | — | Casey signs each with an expiry or review trigger (`audit-and-review.md`) |
@@ -109,7 +109,7 @@ All eight are **OWNER_ACTION_OR_EXTERNAL**; each is one line in `owner-actions.m
 | F-03 Restore unproven | ALREADY_QUEUED | T109, T206, T139; Gate C already depends on them; A-01 adds the RTO/RPO comparison |
 | F-04 Privacy evidence across vendors | EXISTING_BUT_NOT_PROVEN | Code controls verified (baseline); N-02 proposed for the vendor boundary |
 | F-05 Incident plan needs operator and drill | OWNER_ACTION_OR_EXTERNAL | OPS-ISMS-03, 04, 06 |
-| F-06 Known business-rule defects | ALREADY_QUEUED | `docs/reviews/2026-11-10-sixth-audit-dispositions.md`, `docs/reviews/2026-11-10-seventh-audit-dispositions.md`; owners in TECH-08 |
+| F-06 Known business-rule defects | ALREADY_QUEUED | `docs/archive/reviews/2026-11-10-sixth-audit-dispositions.md`, `docs/archive/reviews/2026-11-10-seventh-audit-dispositions.md`; owners in TECH-08 |
 
 ## E. Proposed new technical work (not created; a plan-change session decides)
 

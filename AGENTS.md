@@ -36,7 +36,7 @@ Laftly is a home-services quote service for Lake Havasu City: a homeowner asks f
 | `sources/` | The original source documents, read-only. They hold superseded values (old fees, old name). Start from `docs/spec/`, which cites these by line; `CLAUDE.md` gives the order of authority. |
 | `.sqlx/` | Generated offline query data (`cargo sqlx prepare`). Never edit by hand. |
 
-**Build machinery, not the app:** `runner/` (the build runner), `kit/` (the task plan `tasks.json`, generated `prompts/`, `plan.lock`), `.github/workflows/`, `.claude/`, `BUILD_BRIEF.md`, `CC_START.md`, `PHONE_SETUP.md`, `docs/CONTINUE-HERE.md`, `docs/PREBUILD.md`, `docs/build-readiness.md`, `docs/rehearsal.md`, `docs/pilot/`, `docs/handoff/`, `docs/reviews/`, `docs/audit/`, `docs/audits/`, `docs/for-casey-review.md`, the `tests/test_*.py` files, and the `claude/kit-state` branch.
+**Build machinery, not the app:** `runner/` (the build runner), `kit/` (the task plan `tasks.json`, generated `prompts/`, `plan.lock`), `.github/workflows/`, `.claude/`, `BUILD_BRIEF.md`, `docs/CONTINUE-HERE.md`, `docs/PREBUILD.md`, `docs/build-readiness.md`, `docs/pilot/`, `docs/handoff/`, `docs/reviews/`, `docs/audit/`, `docs/audits/`, `docs/for-casey-review.md`, `docs/archive/` (old papers nobody needs), the `tests/test_*.py` files, and the `claude/kit-state` branch.
 
 ## Before you edit
 
@@ -51,7 +51,7 @@ Laftly is a home-services quote service for Lake Havasu City: a homeowner asks f
 3. The crate's `MAP.md` names the file; its `CLAUDE.md` says what must not break.
 4. `grep -n '(change)' app/<crate>/NOTES.md` lists the crate's step-by-step recipes, such as changing a fee tier (`payments`), adding a category (`catalog`), editing a text (`messaging`; some questions, such as the ZIP one, are in `intake`) or adding a setting or migration (`core`).
 
-Search `app/`, `docs/spec/` and `tests/` first. `docs/handoff/` and `kit/prompts/` are session history and generated prompts: they repeat rules, sometimes with old values. The root `.ignore` hides the generated prompts from `rg`; add `--no-ignore` to search them.
+Search `app/`, `docs/spec/` and `tests/` first. `docs/handoff/` and `kit/prompts/` are session history and generated prompts: they repeat rules, sometimes with old values. The root `.ignore` hides the generated prompts and `docs/archive/` from `rg`; add `--no-ignore` to search them.
 
 ## Patterns worth knowing
 
