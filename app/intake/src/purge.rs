@@ -132,9 +132,9 @@ async fn standing(
 /// A hold that is still on its way counts as a hold. Call this before the locks are taken: a task
 /// is marked done only after its hold has committed, so one read as finished here has a hold that
 /// the locked read then sees. While one is unfinished nothing is cleared, and the purge queues
-/// itself again [`WAIT_AGAIN`] later. A failed purge task raises an alert after its last attempt. A
-/// failed complaint hold raises none, so a purge it keeps back repeats, and keeps the contact
-/// details, until someone clears it.
+/// itself again [`WAIT_AGAIN`] later. A failed purge task or complaint hold raises one alert after
+/// its last attempt; until someone clears it, a purge it keeps back repeats and keeps the contact
+/// details.
 async fn hold_on_its_way(
     db: &mut PgConnection,
     jobs: &[Uuid],

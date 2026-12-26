@@ -392,7 +392,7 @@ impl SafetySender {
     }
 
     /// TXT-023: a sender with no email keys, which puts every homeowner on the owner's call
-    /// list; the worker registers this while no footer postal setting exists.
+    /// list. The worker always registers this one: [`SafetySender::new`] is not connected yet.
     #[must_use]
     pub fn call_list_only() -> Self {
         Self { email: None }

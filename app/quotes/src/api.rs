@@ -276,9 +276,10 @@ pub async fn quoted_prices(
         .collect())
 }
 
-/// Not connected yet: no form asks for this. Stores the optional "minutes this quote took" on
-/// `business`'s quote for `job`, for the pilot scorecard only, never on a quote card. `false` when
-/// there is no such quote. Call it in the submitting transaction (PICK-040, OPS-047).
+/// Not connected yet: the quote form asks for this number and checks it, but nothing saves it.
+/// Stores the optional "minutes this quote took" on `business`'s quote for `job`, for the pilot
+/// scorecard only, never on a quote card. `false` when there is no such quote. Call it in the
+/// submitting transaction (PICK-040, OPS-047).
 ///
 /// # Errors
 ///
