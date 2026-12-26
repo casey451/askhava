@@ -89,6 +89,7 @@ The words below are on draft pages. Each must be made true, or changed, before a
 
 - **Refund on cancel.** The business terms promise an automatic refund when the homeowner cancels before talking to the business. The rule is written but not connected (T680). The owner can refund by hand.
 - **"Delete my data."** It removes contact details, photos, job text and feedback. It leaves the homeowner's answers and property records until the normal timed clean-up (T945 to T948).
+- **Acceptance by text.** After a homeowner picks a quote, the page says "We'll text you when they accept" even when the homeowner gets updates only by email (PICK-045).
 - **Live license check at each pick.** Licenses are checked against a list loaded daily, not live at the pick (T943).
 
 ## Known bugs

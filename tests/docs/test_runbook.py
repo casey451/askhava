@@ -145,6 +145,12 @@ def test_d_4932_restore_is_the_operators_off_the_host() -> None:
     assert "`LAFTLY_MIGRATION_DATABASE_URL`" in section("8. Restore")
 
 
+def test_restore_diagnostics_distinguish_the_worker_from_manual_replay() -> None:
+    restore = section("8. Restore")
+    assert not has_all(restore, ["missing restore setting", "`LAFTLY_RESTORE_ADMIN_URL`", "monthly restore test",
+                                 "manual replay below uses `LAFTLY_MIGRATION_DATABASE_URL`"])
+
+
 def test_d_3889_inbound_mail_retention_is_recorded() -> None:
     assert not has_all(section("11. Inbound mail"), ["deletes each", "7 days or less", "D-4914"])
 

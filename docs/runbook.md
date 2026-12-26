@@ -144,6 +144,13 @@ from, and the live worker refuses to start. The steps below are for when
 that is built. Steps 4 to 7 were run once by hand on one computer, December
 26, 2026, with fake vendors and no customers in the data.
 
+**A missing restore setting at worker startup.** In test and live, check
+that `LAFTLY_RESTORE_ADMIN_URL` is set on the worker. It points to the
+temporary database service for the monthly restore test. A blank value
+counts as missing. Startup names the missing setting. In development
+and CI, the worker starts and reports the failure when the test runs.
+The manual replay below uses `LAFTLY_MIGRATION_DATABASE_URL` instead.
+
 The restore is the operator's, off the app host (D-4932). The host can write
 an export but never read it back (PRIV-029) and never holds the private
 export key (PRIV-024).
