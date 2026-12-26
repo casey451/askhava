@@ -1,11 +1,13 @@
-//! D-4052 (FEE-006): the old Confirm fee writer `record_fee_at_confirm` is test-only.
+//! Checks that two functions meant only for tests are never called by the product.
 //!
-//! Its ledger key (`CONFIRM_FEE_ACTION`, job and business) differs from the success path's
-//! `charge_key(pick)`, so a production caller would book a second entry for one charge; the
-//! production writers are `book_success` and `waive_at_confirm`. This scans every Rust file under
-//! `app/` (comments and string literals removed, `src/tests/` and `#[cfg(test)]` items skipped)
-//! and fails when one names it anywhere but its definition in `app/payments/src/service.rs` and
-//! the `pub use` in `app/payments/src/api.rs`. The rule is proved on planted sources.
+//! `record_fee_at_confirm` books a fee under a key of its own, so a product call would book a second
+//! entry for one charge; the product uses `book_success` and `waive_at_confirm`. The plain `send` of
+//! `messaging` is the other; the product sends through `send_checked` and its kin in
+//! `app/messaging/src/optout.rs`.
+//! The scan reads every Rust file under `app/`, without comments, strings and test code. `send` is
+//! a common word, so it looks for that one by its path, its import and calls inside its own file.
+//! Both rules are proved on planted sources.
+//! Requirements: CON-013, FEE-006.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -14,6 +16,11 @@ use std::path::{Path, PathBuf};
 const WRITER: &str = "record_fee_at_confirm";
 const DEFINED_IN: &str = "app/payments/src/service.rs";
 const EXPORTED_IN: &str = "app/payments/src/api.rs";
+
+/// The sender only tests may call.
+const SENDER: &str = "send";
+const SENDER_IN: &str = "app/messaging/src/service.rs";
+const SENDER_EXPORT: &str = "app/messaging/src/api.rs";
 
 /// `src` with `//` and `/* */` comments dropped and string and `'"'` literal bodies blanked.
 fn code_only(src: &str) -> String {
@@ -114,17 +121,64 @@ fn allowed(rel: &str, code: &str, at: usize) -> bool {
     }
 }
 
+/// Where `code` names `word` as a whole word.
+fn mentions<'a>(code: &'a str, word: &'a str) -> impl Iterator<Item = usize> + 'a {
+    let ident = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    code.match_indices(word)
+        .map(|(at, _)| at)
+        .filter(move |&at| {
+            let before = code[..at].chars().next_back().is_some_and(ident);
+            let after = code[at + word.len()..].chars().next().is_some_and(ident);
+            !before && !after
+        })
+}
+
 /// The findings for the file at `rel` with source `src`.
 fn check_file(rel: &str, src: &str) -> Vec<String> {
     let code = without_test_items(&code_only(src));
-    let ident = |c: char| c.is_ascii_alphanumeric() || c == '_';
-    code.match_indices(WRITER)
-        .filter(|&(at, _)| {
-            let before = code[..at].chars().next_back().is_some_and(ident);
-            let after = code[at + WRITER.len()..].chars().next().is_some_and(ident);
-            !before && !after && !allowed(rel, &code, at)
-        })
+    mentions(&code, WRITER)
+        .filter(|&at| !allowed(rel, &code, at))
         .map(|_| format!("{rel}: `{WRITER}` named outside tests"))
+        .collect()
+}
+
+/// Whether the `send` at `at` is `messaging`'s: named by its path, imported, or called in its file.
+fn is_sender(rel: &str, code: &str, at: usize) -> bool {
+    let inside = rel.starts_with("app/messaging/src/");
+    let before = code[..at].trim_end();
+    let statement = before.rfind(';').map_or(before, |s| &before[s + 1..]);
+    let import = statement
+        .rfind("use ")
+        .map(|u| &statement[u + "use ".len()..])
+        .filter(|path| !path.contains(['(', ')', '}', '=']));
+    if rel == SENDER_EXPORT
+        && statement
+            .trim_start()
+            .starts_with("pub use crate::service::")
+    {
+        return false;
+    }
+    let imported = import.is_some_and(|p| {
+        p.starts_with("laftly_messaging::")
+            || inside
+                && ["crate::service", "super::service", "service::"]
+                    .iter()
+                    .any(|m| p.starts_with(m))
+    });
+    let named =
+        before.ends_with("laftly_messaging::api::") || inside && before.ends_with("service::");
+    let own = rel == SENDER_IN && !before.ends_with('.') && !before.ends_with("pub async fn");
+    imported || named || own
+}
+
+/// The findings for `messaging`'s plain `send` in the file at `rel` with source `src`.
+fn check_sender(rel: &str, src: &str) -> Vec<String> {
+    let code = without_test_items(&code_only(src));
+    mentions(&code, SENDER)
+        .filter(|&at| is_sender(rel, &code, at))
+        .map(|_| {
+            format!("{rel}: `messaging`'s `{SENDER}` used outside tests; only tests may call it")
+        })
         .collect()
 }
 
@@ -139,12 +193,15 @@ fn rs_files(dir: &Path, found: &mut Vec<PathBuf>) {
     }
 }
 
-/// D-4052: no non-test source under `app/` names the test-only fee writer.
-#[test]
-fn no_production_code_calls_the_test_only_fee_writer() {
+/// What `check` finds in the non-test sources under `app/`; `must_see` proves the scan got there.
+fn findings(check: fn(&str, &str) -> Vec<String>, must_see: &str) -> Vec<String> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut files = Vec::new();
     rs_files(&root.join("app"), &mut files);
+    assert!(
+        files.iter().any(|p| p.ends_with(must_see)),
+        "the scan reached {must_see}"
+    );
     let mut findings = Vec::new();
     for path in &files {
         let rel = path
@@ -155,13 +212,93 @@ fn no_production_code_calls_the_test_only_fee_writer() {
             continue;
         }
         let src = fs::read_to_string(path).expect("readable source");
-        findings.extend(check_file(&rel, &src));
+        findings.extend(check(&rel, &src));
     }
-    assert!(
-        files.iter().any(|p| p.ends_with(DEFINED_IN)),
-        "the scan reached payments"
-    );
-    assert_eq!(findings, Vec::<String>::new());
+    findings
+}
+
+/// D-4052: no non-test source under `app/` names the test-only fee writer.
+#[test]
+fn no_production_code_calls_the_test_only_fee_writer() {
+    assert_eq!(findings(check_file, DEFINED_IN), Vec::<String>::new());
+}
+
+/// CON-013: no non-test source under `app/` uses `messaging`'s plain `send`.
+#[test]
+fn no_production_code_calls_the_test_only_send() {
+    assert_eq!(findings(check_sender, SENDER_IN), Vec::<String>::new());
+}
+
+/// The scan for `send`: its path, its import and a call in its own file are flagged; its
+/// definition, its re-export, other functions called `send` and test items are not.
+#[test]
+fn the_scan_tells_this_send_from_the_others() {
+    let cases: [(&str, &str, usize); 13] = [
+        (
+            "app/picks/src/a.rs",
+            "async fn f() { laftly_messaging::api::send(d, k, i, t).await; }",
+            1,
+        ),
+        (
+            "app/picks/src/a.rs",
+            "use laftly_messaging::api::{\n decide, send, window,\n};",
+            1,
+        ),
+        (
+            "app/picks/src/a.rs",
+            "fn g() {}\nuse laftly_messaging::api::send;",
+            1,
+        ),
+        (
+            "app/messaging/src/retry.rs",
+            "async fn f() { crate::service::send(d, k, i, t).await; }",
+            1,
+        ),
+        (
+            "app/messaging/src/retry.rs",
+            "use crate::service::{enqueue, send};",
+            1,
+        ),
+        (SENDER_IN, "async fn again() { send(d, k, i, t).await; }", 1),
+        (
+            SENDER_EXPORT,
+            "use crate::service::{enqueue, send};\nfn f() { service::send(); }",
+            2,
+        ),
+        (
+            SENDER_IN,
+            "pub async fn send(\n d: u8) { http.send(d); send_at(d); }",
+            0,
+        ),
+        (
+            SENDER_EXPORT,
+            "pub use crate::service::{\n may_text, send, sender_add,\n};",
+            0,
+        ),
+        (
+            "app/picks/src/a.rs",
+            "use laftly_messaging::api::{send_window};\nfn f() { tx.send(1); }",
+            0,
+        ),
+        (
+            "app/ai/src/a.rs",
+            "use crate::service;\nfn f() { service::send(t); }",
+            0,
+        ),
+        (
+            "app/picks/src/a.rs",
+            "/// `laftly_messaging::api::send`\nfn f() {}",
+            0,
+        ),
+        (
+            "app/picks/src/a.rs",
+            "#[cfg(test)]\nmod t { use laftly_messaging::api::send; }",
+            0,
+        ),
+    ];
+    for (rel, src, expected) in cases {
+        assert_eq!(check_sender(rel, src).len(), expected, "{rel}: {src}");
+    }
 }
 
 /// The scan itself: a planted call is flagged; the definition, the re-export, doc lines, strings

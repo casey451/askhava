@@ -6,6 +6,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
@@ -87,7 +89,7 @@ def test_unknown_requirement_id_fails(tmp_path: Path) -> None:
 
 def test_test_design_and_decision_ids_are_not_requirements(tmp_path: Path) -> None:
     root = fake_repo(tmp_path)
-    (root / "app/payments/src/lib.rs").write_text("//! TD-FEE-01 and D-473 (FEE-001).\n", encoding="utf-8")
+    plant(root, "src/tests/fees.rs", "//! TD-FEE-01 and D-473 (FEE-001).\n")
     assert ccd.run(root) == []
 
 
@@ -136,3 +138,61 @@ def test_root_claude_md_line_limit(tmp_path: Path) -> None:
     assert cd.check_root_claude_md(tmp_path) == []
     (tmp_path / "CLAUDE.md").write_text("x\n" * 201, encoding="utf-8")
     assert cd.check_root_claude_md(tmp_path) == ["CLAUDE.md: 201 lines, limit 200"]
+
+
+def plant(root: Path, name: str, text: str) -> Path:
+    path = root / "app/payments" / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize(
+    ("name", "text", "said"),
+    [
+        ("src/a.rs", "//! Books the fee.\n// See D-1234.\n", "src/a.rs:2: a build code (D-1234)"),
+        ("src/a.rs", "//! Books the fee (L-2629).\n", "src/a.rs:1: a build code (L-2629)"),
+        ("src/a.rs", "//! Books the fee.\nfn x() {} // until T132 lands\n", "src/a.rs:2: a build code (T132)"),
+        ("src/a.rs", "//! Books the fee.\n/* one\n   T1004's */\n", "src/a.rs:3: a build code (T1004)"),
+        ("src/a.rs", '//! Links.\nconst U: &str = r#"//"#; // D-0042\n', "src/a.rs:2: a build code (D-0042)"),
+        ("src/a.rs", "//! Books the fee, as Hermes asked.\n", "an AI tool or model name (Hermes)"),
+        ("src/a.rs", "//! Books the fee.\n/// ChatGPT wrote this list.\n", "an AI tool or model name (ChatGPT)"),
+        ("src/a.rs", "//! Books the fee with Claude.\n", "the AI provider's name (Claude)"),
+        ("src/a.rs", "//! Rings " + "Ca" + "sey's phone.\n", "src/a.rs:1: the owner's name"),
+        ("templates/a.html", "<p>Pay</p>\n{# T224: the fee #}\n", "templates/a.html:2: a build code (T224)"),
+        ("static/a.ts", "// D-1479: posts the form\n", "static/a.ts:1: a build code (D-1479)"),
+        ("static/a.css", "/* T101 */\n", "static/a.css:1: a build code (T101)"),
+    ],
+)
+def test_a_comment_with_a_build_code_or_a_name_fails(tmp_path: Path, name: str, text: str, said: str) -> None:
+    root = fake_repo(tmp_path)
+    plant(root, name, text)
+    problems = ccd.run(root)
+    assert len(problems) == 1 and said in problems[0]
+
+
+def test_clean_comments_code_and_test_files_pass(tmp_path: Path) -> None:
+    root = fake_repo(tmp_path)
+    clean = """//! Works out the fee from the size of the job.
+//!
+//! An R-61 class, a C-39 class, 0900T1130 and TD-FEE-01 are not build codes.
+//! Requirements: FEE-001, FEE-039.
+const LINK: &str = "https://example.com/D-1234"; // a web address is not a comment
+const RAW: &str = r#"// T132 "quoted" "#;
+const QUOTE: char = '"'; // the owner sees this
+fn life<'a>(x: &'a str) -> &'a str { x }
+"""
+    plant(root, "src/fee.rs", clean)
+    plant(root, "src/tests/fee.rs", "//! Proves D-1234 and L-2629 (T132).\n")
+    plant(root, "templates/a.html", "{# The fee, before anyone agrees to it. #}\n<p>Llama al 555-0100</p>\n")
+    assert ccd.run(root) == []
+
+
+def test_the_ai_provider_is_named_only_where_the_product_uses_it(tmp_path: Path) -> None:
+    root = fake_repo(tmp_path)
+    called = root / "app/ai/src/lib.rs"
+    called.parent.mkdir(parents=True)
+    called.write_text("//! Calls the Claude Messages API.\n", encoding="utf-8")
+    assert ccd.check_comments(root) == []
+    called.write_text("//! Written with Claude Code.\n", encoding="utf-8")
+    assert ["an AI tool or model name" in p for p in ccd.check_comments(root)] == [True]
