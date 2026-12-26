@@ -134,6 +134,8 @@ Every item is done and ticked before any live key is entered:
 Rehearsed once before Gate C, date written here:
 
 - Loss of every owner factor: the paper recovery codes and the recovery email account.
+- Forgotten owner password: `server reset-owner-password`, with an authenticator code or one
+  unused paper recovery code.
 - Loss of host access: the host's account recovery, then a restore from the export.
 - Loss of `VAULT_KEY`: the paper escrow is the only recovery copy.
 

@@ -96,6 +96,7 @@ use crate::owner_factors::{
 };
 use crate::owner_password::OWNER_PASSWORD_CHANGED;
 use crate::owner_recovery::{OWNER_CODES_REPLACED, method_waiting};
+use crate::owner_reset::OWNER_PASSWORD_RESET;
 use crate::owner_step_up_page::OWNER_STEP_UP_ROUTE;
 
 /// The owner home page (`GET`).
@@ -575,6 +576,11 @@ fn alert_name(kind: String) -> String {
         OWNER_FACTOR_ADDED => "A sign-in method was added to your account".to_owned(),
         OWNER_PASSWORD_CHANGED => {
             "Your owner password was changed. If that was not you, sign in and change it now"
+                .to_owned()
+        }
+        OWNER_PASSWORD_RESET => {
+            "Your owner password was reset on the server. If that was not you, reset it again and \
+             make new recovery codes"
                 .to_owned()
         }
         OWNER_CODES_REPLACED => {

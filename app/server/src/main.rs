@@ -17,11 +17,14 @@
 //! one owner once, as the migration role, from the token in `LAFTLY_OWNER_BOOTSTRAP_TOKEN` and
 //! a password read from standard input, and prints the first authenticator's secret and the
 //! recovery codes once to the operator's own terminal (SEC-044, SEC-007, D-1918).
-//! `server new-recovery-codes` replaces the paper codes there too (D-7686). `server replay`
+//! `server new-recovery-codes` replaces the paper codes there too (D-7686), and
+//! `server reset-owner-password` a forgotten password (D-7687). `server replay`
 //! restores an operator's decrypted export into the fresh database and replays from the vendors'
 //! records (`laftly_server::replay_drill`; OPS-013, OPS-018, OPS-019, T206). `server rotate-keys`
 //! runs the vault key rotation batches to 0 and `server retire-index-version <version>` retires an
 //! index key version (`laftly_server::rotate_keys`; PRIV-024, T830).
+
+mod reset_owner_password;
 
 use std::future::IntoFuture;
 use std::io;
@@ -95,6 +98,7 @@ async fn run_command(
     let pairs = pairs.to_vec();
     Some(match std::env::args().nth(1).as_deref() {
         Some("new-recovery-codes") => new_recovery_codes(settings).await,
+        Some("reset-owner-password") => reset_owner_password::run(settings, pairs).await,
         Some("replay") => {
             let args: Vec<String> = std::env::args().skip(2).collect();
             laftly_server::replay_drill(settings, pairs, &args).await
@@ -111,12 +115,18 @@ fn check_command(args: &[String]) -> io::Result<()> {
     let words: Vec<&str> = args.iter().map(String::as_str).collect();
     match words[..] {
         []
-        | ["migrate" | "bootstrap-owner" | "new-recovery-codes" | "rotate-keys"]
+        | [
+            "migrate"
+            | "bootstrap-owner"
+            | "new-recovery-codes"
+            | "reset-owner-password"
+            | "rotate-keys",
+        ]
         | ["retire-index-version", _]
         | ["replay", ..] => Ok(()),
         _ => Err(io::Error::other(
-            "usage: server [migrate | bootstrap-owner | new-recovery-codes | replay <options> | \
-             rotate-keys | retire-index-version <version>]",
+            "usage: server [migrate | bootstrap-owner | new-recovery-codes | \
+             reset-owner-password | replay <options> | rotate-keys | retire-index-version <version>]",
         )),
     }
 }
@@ -382,7 +392,10 @@ async fn create_owner(
 async fn new_recovery_codes(settings: &laftly_core::api::Settings) -> io::Result<()> {
     let warning = b"This makes 10 new recovery codes. Your old codes stop working.\n";
     io::Write::write_all(&mut io::stderr(), warning)?;
-    let password = read_line("stopped; no recovery code was changed")?;
+    let password = read_line(OWNER_PASSWORD, "stopped; no recovery code was changed")?;
+    if password.is_empty() {
+        return Err(io::Error::other("input ended early; nothing was changed"));
+    }
     let stopped = laftly_server::shutdown_signal()?;
     tokio::select! {
         biased;
@@ -432,6 +445,10 @@ async fn replace_codes(settings: &laftly_core::api::Settings, password: &str) ->
     Ok(())
 }
 
+/// The line of a command that found a method added with recovery codes still waiting (D-7680).
+const WAITING: &str = "A sign-in method added with recovery codes is still waiting. \
+                       If that wasn't you, remove it.\n";
+
 /// Writes the new recovery codes, and what to know with them, to standard output and flushes it.
 fn show_codes(new: &laftly_portals::api::NewRecoveryCodes) -> io::Result<()> {
     use secrecy::ExposeSecret;
@@ -447,10 +464,7 @@ fn show_codes(new: &laftly_portals::api::NewRecoveryCodes) -> io::Result<()> {
         out.push_str("They will not work until you add a second sign-in method.\n");
     }
     if new.method_waiting {
-        out.push_str(
-            "A sign-in method added with recovery codes is still waiting. \
-             If that wasn't you, remove it.\n",
-        );
+        out.push_str(WAITING);
     }
     io::Write::write_all(&mut io::stdout(), out.as_bytes())?;
     io::Write::flush(&mut io::stdout())
@@ -486,22 +500,25 @@ fn output_is_discarded() -> io::Result<bool> {
     Ok((out.dev(), out.ino()) == (null.dev(), null.ino()))
 }
 
+/// The prompt for the owner password in use, or for the first one.
+const OWNER_PASSWORD: &str = "Owner password (not shown): ";
+
 /// The owner password for `bootstrap-owner`, read by [`read_line`].
 fn read_password() -> io::Result<String> {
-    read_line("stopped; no owner was created")
+    read_line(OWNER_PASSWORD, "stopped; no owner was created")
 }
 
-/// Reads one line of standard input. On a terminal the typing is not echoed: `stty -echo` before
+/// Reads one line of standard input after `prompt`. On a terminal the typing is not echoed: `stty -echo` before
 /// the read and `stty echo` after, with std alone (no new crate, D-1918); a pipe is read as is. Ctrl-C
 /// and SIGTERM end the wait instead of the process, so the echo comes back then too (L-1495), and the
 /// error is `stopped_words`.
-fn read_line(stopped_words: &'static str) -> io::Result<String> {
+fn read_line(prompt: &str, stopped_words: &'static str) -> io::Result<String> {
     use std::io::IsTerminal;
     if !io::stdin().is_terminal() {
         return one_line();
     }
     let stopped = laftly_server::shutdown_signal()?;
-    io::Write::write_all(&mut io::stderr(), b"Owner password (not shown): ")?;
+    io::Write::write_all(&mut io::stderr(), prompt.as_bytes())?;
     // Ctrl-C reaches `stty` too and can fail it after it did its work, so echo is always put back.
     let hidden = set_echo(false);
     let read = hidden.and_then(|()| typed_line(stopped, stopped_words));
@@ -713,6 +730,7 @@ mod command_tests {
             &["migrate"],
             &["bootstrap-owner"],
             &["new-recovery-codes"],
+            &["reset-owner-password"],
             &["rotate-keys"],
             &["retire-index-version", "1"],
             &["replay", "--any", "thing"],
@@ -726,6 +744,7 @@ mod command_tests {
             &["migrate", "--dry-run"],
             &["bootstrap-owner", "now"],
             &["new-recovery-codes", "now"],
+            &["reset-owner-password", "now"],
             &["rotate-keys", "1"],
             &["retire-index-version"],
         ] {

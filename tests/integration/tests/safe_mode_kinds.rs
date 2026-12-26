@@ -23,13 +23,14 @@ const VAULT_SPIKE: &str = "privacy.vault_read_spike";
 const VAULT_UNREGISTERED: &str = "privacy.vault_read_unregistered";
 
 /// The kinds OPS-001 leaves out, each raised High by its own module (D-4310).
-const NEVER: [&str; 6] = [
+const NEVER: [&str; 7] = [
     VAULT_SPIKE,
     VAULT_UNREGISTERED,
     FAILED_TEXT_CALL_BACK_ALERT,
     DELIVERY_ALERT,
     EMAIL_LIMIT_ALERT,
     "portals.owner_factor_added_by_recovery",
+    "portals.owner_password_reset",
 ];
 
 /// `iso` plus `secs` seconds.

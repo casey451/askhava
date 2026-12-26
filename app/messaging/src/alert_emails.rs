@@ -21,8 +21,9 @@ use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::EmailAdapter;
 use laftly_core::api::{Clock, HandlerError, NewTask, Ran, Registry, TaskError, enqueue};
 use laftly_ops::api::{
-    DaytimePush, EMAIL_LIMIT_ALERT, HEALTH_ALERT, OWNER_RECOVERY_ALERT, PushAlert, Severity,
-    alerts_to_push, daytime_push_due, raise_alert_once_a_day, record_daytime_push, record_push,
+    DaytimePush, EMAIL_LIMIT_ALERT, HEALTH_ALERT, OWNER_RECOVERY_ALERT, OWNER_RESET_ALERT,
+    PushAlert, Severity, alerts_to_push, daytime_push_due, raise_alert_once_a_day,
+    record_daytime_push, record_push,
 };
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::json;
@@ -215,6 +216,15 @@ pub fn alert_lines(alert: &PushAlert, percent: Option<i64>) -> (String, Vec<Stri
         lines.push("It starts to work 24 hours after it was added.".to_owned());
         lines.push(
             "If this wasn't you, open Sign-in methods in the owner portal and remove it."
+                .to_owned(),
+        );
+    }
+    if alert.kind == OWNER_RESET_ALERT {
+        lines.push("Your owner password was reset on the server.".to_owned());
+        lines.push("If this wasn't you, someone else can reach your server.".to_owned());
+        lines.push(
+            "Secure your hosting account first. Then reset the password again and make new \
+             recovery codes."
                 .to_owned(),
         );
     }
