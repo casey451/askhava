@@ -17,7 +17,7 @@ Laftly is a home-services quote service for Lake Havasu City: a homeowner asks f
 | `docs/status.md`, `docs/buyers-guide.md` | Where the product stands, kept current; and the short guide for someone who may buy it. |
 | `docs/spec/` | The requirements, one ID per line (`FEE-001` and so on). This is what to build. `docs/spec/index.md` explains the prefixes. |
 | `docs/catalog/` | Data the app loads: categories, job types, license map, markets, question bank. |
-| `docs/architecture.md`, `docs/architecture/` | Module boundaries, tables, layers, job states, routes. The folder holds the per-module parts. |
+| `docs/architecture.md`, `docs/architecture/` | The design: modules, layers, job states, routes. In the folder: `pictures.md` (start here), `03-tables.md` (every table), and one page per later section and per module. |
 | `docs/decisions-current.md` | Decisions in force through D-4081, one line each. Read this first. For later decisions and full entries, grep `docs/decisions.md` (6.7 MB) by `D-####` (grep the highest D-number to see where the log ends); never read it whole. |
 | `docs/test-design.md` | What each test layer proves, by `TD-` ID. Grep it. |
 | `docs/voice.md`, `docs/copy/` | How customer words must sound, and the page and mail copy. |

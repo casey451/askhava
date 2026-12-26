@@ -11,7 +11,7 @@ Laftly passes a homeowner's repair request to local businesses in Lake Havasu Ci
 | Question | Answer |
 |---|---|
 | What works, what is missing, what could go wrong? | [status.md](status.md) |
-| How is it built? | [Four pictures](architecture/pictures.md), then [the full design](architecture.md) |
+| How is it built? | [Four pictures](architecture/pictures.md), then [the full design](architecture.md) and [every database table](architecture/03-tables.md) |
 | What must it do? | [The requirements](spec/index.md), one numbered line each |
 | Can I run it? | [README](../README.md), "See it running" |
 | How is personal data protected? | [The threat model](threat-model.md) and [the contact vault](architecture/08-contact-vault.md). They describe the design; some controls in them are not built yet. A short overview is not done yet |
