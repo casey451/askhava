@@ -137,6 +137,30 @@ pub struct GetHelpInput {
     pub message: String,
 }
 
+impl GetHelpInput {
+    /// The form's first values from a link another page gave (BIZ-032, BIZ-047): a topic the form
+    /// lists and a job number in digits. Anything else is left empty, never shown back.
+    #[must_use]
+    pub fn asked(topic: &str, job: &str) -> Self {
+        let topic = Topic::parse(topic).map_or("", Topic::code);
+        let job = job
+            .parse::<u32>()
+            .map_or_else(|_| String::new(), |n| n.to_string());
+        Self {
+            topic: topic.to_owned(),
+            job,
+            message: String::new(),
+        }
+    }
+}
+
+/// The address of the Get help form with `topic`, and `job`'s number if any, filled in (BIZ-047).
+#[must_use]
+pub fn get_help_about(topic: Topic, job: Option<i64>) -> String {
+    let job = job.map_or_else(String::new, |n| format!("&job={n}"));
+    format!("{GET_HELP_ROUTE}?topic={}{job}", topic.code())
+}
+
 /// A checked Get help message (R1, R2): a topic, an optional job number and 1 to
 /// [`GET_HELP_MESSAGE_MAX`] characters of message.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -272,6 +296,8 @@ impl GetHelpView<'_> {
 pub enum GetHelpScreen<'a> {
     /// The empty form.
     Ask,
+    /// The form with what a link from another page filled in ([`GetHelpInput::asked`]).
+    AskAbout(&'a GetHelpInput),
     /// The form again with the values kept and its problems (A11Y-030).
     Problems(&'a GetHelpInput, &'a [Problem]),
     /// The answer after a send (BIZ-047).
@@ -287,6 +313,7 @@ pub fn get_help_page(csrf: &str, screen: GetHelpScreen<'_>) -> Result<String, as
     let empty = GetHelpInput::default();
     let (kept, problems, answer) = match screen {
         GetHelpScreen::Ask => (&empty, &[][..], None),
+        GetHelpScreen::AskAbout(kept) => (kept, &[][..], None),
         GetHelpScreen::Problems(kept, problems) => (kept, problems, None),
         GetHelpScreen::Sent(lines) => (&empty, &[][..], lines.split_last()),
     };

@@ -62,7 +62,7 @@ pub use crate::business_left::{
 };
 pub use crate::business_portal::{
     BILLING_ROUTE, BUSINESS_HOME_ROUTE, BillingChangeError, COMPLAINT_REPLY_ROUTE,
-    COMPLAINTS_ROUTE, CONTACT_CARD_ROUTE, HomeExtras, InboxSwitch, LinksChangeError,
+    COMPLAINTS_ROUTE, CONTACT_CARD_ROUTE, HomeExtras, InboxSwitch, JobNumbers, LinksChangeError,
     OPEN_CARDS_ROUTE, PaymentMethod, REVIEW_LINKS_ROUTE, RefusedReply, SHARED_INBOX_ROUTE,
     STATEMENT_ROUTE, SensitiveChange, SharedInboxError, StepUpError, YourNumbers, billing_page,
     business_home_page, business_home_page_with, change_fee_limit, change_saved_card,
@@ -153,8 +153,8 @@ pub use crate::health_page::{
 pub use crate::help::{
     GET_HELP_ANSWER_TEMPLATE, GET_HELP_MESSAGE_MAX, GET_HELP_ROUTE, GetHelpForm, GetHelpInput,
     GetHelpScreen, GetHelpSent, HELP_FORM_ALL, HELP_FORM_PER_IP, HELP_FORM_ROUTE, HelpError,
-    HelpFormScreen, Problem, Topic, admit_help_form, get_help_answer, get_help_page,
-    help_form_client, help_form_page, send_get_help, send_help_form,
+    HelpFormScreen, Problem, Topic, admit_help_form, get_help_about, get_help_answer,
+    get_help_page, help_form_client, help_form_page, send_get_help, send_help_form,
 };
 pub use crate::homeowner_portal::{
     HOMEOWNER_CODE_ROUTE, HOMEOWNER_HOME_ROUTE, HOMEOWNER_SESSION_LIFE, HOMEOWNER_SIGNIN_ROUTE,

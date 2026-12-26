@@ -32,17 +32,22 @@ use laftly_catalog::api::load_embedded;
 use laftly_core::api::{Claimed, Guarded, MIGRATOR, Settings, SystemClock, WorkerId, claim};
 use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
 use laftly_intake::api::{Answer, TextIn, receive_text, record_answer};
-use laftly_jobs::api::{JobStatus, create as create_job, move_to, record_job_facts};
+use laftly_jobs::api::{JobStatus, create as create_job, job_number, move_to, record_job_facts};
 use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use laftly_ops::api::{Actor as AuditActor, EXPORT_PAGE_MAX, STREAM_KIND, export_audit};
+use laftly_messaging::api::MailboxKind;
+use laftly_ops::api::{
+    Actor as AuditActor, EXPORT_PAGE_MAX, STREAM_KIND, export_audit, open_help_requests,
+};
 use laftly_payments::api::{
-    EntryKind, LedgerEntry, NewEntry, business_statement, ledger_append, no_fee_release,
+    BusinessId, EntryKind, LedgerEntry, NewEntry, business_statement, ledger_append,
+    no_fee_release, set_fee_limit,
 };
 use laftly_picks::api::{PagePick, Released, Settled, page_pick, release, settle};
 use laftly_portals::api::{
-    CookieJar, PortalsError, Realm, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn, SignInAddress,
-    SignInMail, TIP_LINE, billing_page, csrf_token, ensure_pre_session, signin_post,
-    signin_request, start_session, statement_csv,
+    CookieJar, JobNumbers, OwnerAuth, PortalsError, Realm, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE,
+    SecondFactor, SignIn, SignInAddress, SignInMail, TIP_LINE, billing_page, bootstrap_owner,
+    csrf_token, ensure_pre_session, owner_sign_in, signin_post, signin_request, start_session,
+    statement_csv,
 };
 use laftly_privacy::api::{NewContact, store_contact};
 use laftly_privacy::api::{Vault, mailbox_for};
@@ -60,9 +65,12 @@ use axum::http::{HeaderMap, Method, Request, header};
 use axum::routing::post;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
+use laftly_server::help_forms::HelpMail;
 use laftly_server::{Hooks, RouterParts, build_router};
 use secrecy::{ExposeSecret, SecretString};
+use sha1::Sha1;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
@@ -225,6 +233,30 @@ async fn owner_portal(pool: &PgPool) -> CookieJar {
     start_session(&mut db, CookieJar::new(), login, life, Timestamp::now())
         .await
         .expect("session")
+}
+
+/// The owner signed in with a password and a code from an authenticator app, as the owner's pages
+/// ask (SEC-005).
+async fn owner_with_a_code(pool: &PgPool) -> CookieJar {
+    const PASSWORD: &str = "fake owner password 4417";
+    let token = "fake-bootstrap-token-0123456789abcdef";
+    let (mut db, now) = (pool.acquire().await.expect("db"), Timestamp::now());
+    let made = bootstrap_owner(&mut db, (Some(token), &vault()), PASSWORD, now).await;
+    let base32 = made.expect("bootstrap").totp_secret;
+    let secret = totp_rs::Secret::try_from_base32(base32.expose_secret()).expect("base32");
+    let step = u64::try_from(now.as_second() / 30).expect("step");
+    let mut mac = <Hmac<Sha1> as KeyInit>::new_from_slice(secret.as_bytes()).expect("key");
+    mac.update(&step.to_be_bytes());
+    let hash = mac.finalize().into_bytes();
+    let offset = usize::from(hash[19] & 0x0f);
+    let word = u32::from_be_bytes(hash[offset..offset + 4].try_into().expect("four bytes"));
+    let code = format!("{:06}", (word & 0x7fff_ffff) % 1_000_000);
+    let auth = OwnerAuth::new(HOST, "https://laftly.test")
+        .expect("party")
+        .with_vault(Some(Arc::new(vault())));
+    let factor = (PASSWORD, SecondFactor::Totp(&code));
+    let jar = owner_sign_in(&mut db, CookieJar::new(), factor, &auth, now).await;
+    jar.expect("owner signed in")
 }
 
 /// A person of a business: their acting IDs and signed-in cookies.
@@ -469,7 +501,16 @@ async fn released_job(pool: &PgPool, business: Uuid) -> (Uuid, Uuid) {
 /// The assembled router, with the vault the portal's vault pages read.
 fn app(pool: &PgPool) -> Router {
     let hooks: Hooks = (None, None, None, None);
-    let parts = RouterParts::from(hooks).with_vault(Some(vault()));
+    let mail = HelpMail::new(
+        SecretString::from("fake-help-key-for-tests".to_owned()),
+        (
+            "PO Box 1234, Faketown, AZ 00000".to_owned(),
+            MailboxKind::PoBox,
+        ),
+    );
+    let parts = RouterParts::from(hooks)
+        .with_vault(Some(vault()))
+        .with_help_mail(Some(mail));
     build_router(pool.clone(), Router::new(), parts)
 }
 
@@ -964,7 +1005,11 @@ async fn td_biz_42_billing_and_csv_match_the_ledger(pool: PgPool) {
     let app = app(&pool);
     let page = get(&app, "/b/billing", &x.jar).await;
     assert!(page.status == 200 && page.no_store, "{}", page.status);
-    let drawn = billing_page(&ledger, &[], None).expect("billing page");
+    let mut db = pool.acquire().await.expect("db");
+    let number = job_number(&mut db, job).await.expect("number");
+    drop(db);
+    let numbers = JobNumbers::from([(job, number)]);
+    let drawn = billing_page(&ledger, &[], None, &numbers).expect("billing page");
     assert_eq!(page.text, drawn, "the page is the ledger's statement");
     assert!(
         page.text
@@ -978,6 +1023,72 @@ async fn td_biz_42_billing_and_csv_match_the_ledger(pool: PgPool) {
         "the CSV is the ledger's rows"
     );
     assert_eq!(csv.text.lines().count(), 3, "a header and two rows");
+}
+
+/// BIZ-015, FEE-041: the billing page shows the monthly limit the business set, and says that none
+/// is set only when that is so.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn billing_shows_the_monthly_limit_that_was_set(pool: PgPool) {
+    clear_of_the_hour().await;
+    let x = owner(&pool, "owner@x.example").await;
+    let app = app(&pool);
+    let none = get(&app, "/b/billing", &x.jar).await;
+    assert!(none.text.contains("You haven't set a monthly limit."));
+    let mut db = pool.acquire().await.expect("db");
+    let set = set_fee_limit(&mut db, BusinessId(x.by.business), Some(50_000)).await;
+    set.expect("limit");
+    let page = get(&app, "/b/billing", &x.jar).await;
+    assert_eq!(page.status, 200);
+    assert!(page.text.contains("Your monthly limit is $500.00."));
+    assert!(!page.text.contains("haven't set a monthly limit"));
+}
+
+/// BIZ-032, BIZ-047, OPS-036: "Ask about a charge" on the billing page opens the Get help form with
+/// the topic filled in, and on a charge's row with its job number too. What the business types
+/// there reaches the owner's help page.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn a_question_about_a_charge_reaches_the_owner_in_the_business_own_words(pool: PgPool) {
+    clear_of_the_hour().await;
+    let x = owner(&pool, "owner@x.example").await;
+    let (_, job) = released_job(&pool, x.by.business).await;
+    charge_for(&pool, x.by.business, job).await;
+    let mut db = pool.acquire().await.expect("db");
+    let number = job_number(&mut db, job).await.expect("number");
+    let app = app(&pool);
+    let page = get(&app, "/b/billing", &x.jar).await;
+    let any = "<a href=\"/b/help?topic=charge\">Ask about a charge</a>";
+    assert!(page.text.contains(any), "{}", page.text);
+    let link = format!("/b/help?topic=charge&#38;job={number}");
+    let row = format!("<a href=\"{link}\">Ask about job {number}</a>");
+    assert_eq!(page.text.matches(&row).count(), 1, "{}", page.text);
+    let form = get(&app, &link.replace("&#38;", "&"), &x.jar).await;
+    assert!(form.status == 200 && form.no_store, "{}", form.status);
+    assert!(form.text.contains("value=\"charge\" checked"));
+    let filled = format!("name=\"job\" inputmode=\"numeric\" maxlength=\"12\" value=\"{number}\"");
+    assert!(form.text.contains(&filled), "{}", form.text);
+    let said = format!("&topic=charge&job={number}&message=The+visit+never+happened.");
+    let sent = request(&Method::POST, "/b/help", &x.jar, (Site::Own, &said));
+    assert_eq!(answer(&app, sent).await.status, 200);
+    let open = open_help_requests(&mut db).await.expect("requests");
+    assert_eq!(open.len(), 1, "one help request");
+    let owner = owner_with_a_code(&pool).await;
+    let shown = get(&app, &format!("/owner/help?request={}", open[0].0), &owner).await;
+    let words = format!("A charge. The visit never happened. Job {number}.");
+    assert!(shown.text.contains(&words), "{}", shown.text);
+}
+
+/// BIZ-047, SEC-010: the Get help form takes only a topic it lists and a job number in digits from
+/// its address, shows nothing else back, and refuses any other field.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn the_get_help_address_fills_in_nothing_but_a_topic_and_a_number(pool: PgPool) {
+    let x = owner(&pool, "owner@x.example").await;
+    let app = app(&pool);
+    let odd = get(&app, "/b/help?topic=%3Cb%3E&job=10a", &x.jar).await;
+    assert_eq!(odd.status, 200);
+    assert!(!odd.text.contains(" checked") && !odd.text.contains("10a"));
+    assert!(!odd.text.contains("&#60;b"), "{}", odd.text);
+    let extra = get(&app, "/b/help?message=hello", &x.jar).await;
+    assert_eq!(extra.status, 400);
 }
 
 /// TD-BIZ-42 (BIZ-036, TXT-035): the owner changes the notice channel on `/b/notices`: email is

@@ -91,7 +91,6 @@ The words below are on draft pages. Each must be made true, or changed, before a
 - **"Delete my data."** It removes contact details, photos, job text and feedback. It leaves the homeowner's answers and property records until the normal timed clean-up (T945 to T948).
 - **Live license check at each pick.** Licenses are checked against a list loaded daily, not live at the pick (T943).
 - **Away notice.** The home and business pages say they show when the owner is away. There is no such notice, and no task for it.
-- **"Ask about a charge."** The business terms and eight refund texts point to it on the billing page. That page has no such form. The "Get help" form on every business page does work.
 - **Accessibility statement.** It says pages working with screen readers is checked automatically. No test uses a screen reader.
 
 ## Known bugs
@@ -106,7 +105,7 @@ The words below are on draft pages. Each must be made true, or changed, before a
 - The job card a homeowner approves, and the one emailed to businesses, leaves out the answers to the trade questions. A business sees them once it opens the job or quote page.
 - A homeowner who describes the same problem in new words more than two hours later can end up with two open jobs for it. One written rule asks for the second job (INT-010) and another allows one job per trade (INT-009).
 - Septic pumping, alarm systems and home inspection show as open, and businesses can sign up for them. No such license can be checked yet, so no business gets those jobs and the homeowner is told the trade isn't covered.
-- The billing page always says "You haven't set a monthly limit", even when one is set. The limit itself is enforced.
+- The answer to a question about a charge does not repeat that charge's job number, amount and "Why was I charged?" link, as BIZ-032 asks. It points to the receipt email, which has the link.
 - The quote form asks how many minutes the quote took, then throws the answer away.
 - After a restore, new jobs can get numbers that were already texted for jobs lost with the old database.
 - After a restore, a waiting text that fits more than one text already sent is listed for the owner but not held, so the homeowner can get it twice (T949).

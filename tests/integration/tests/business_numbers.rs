@@ -16,7 +16,7 @@ use laftly_integration::set_app_role;
 use laftly_jobs::api::{Finished, finished_counts, left_connected};
 use laftly_payments::api::{business_statement, saved_cards};
 use laftly_picks::api::{connections, pick_numbers};
-use laftly_portals::api::{PaymentMethod, billing_page};
+use laftly_portals::api::{JobNumbers, PaymentMethod, billing_page};
 use laftly_quotes::api::{median_tenths, quote_numbers};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -467,7 +467,7 @@ async fn saved_cards_show_brand_and_last_four_only(pool: PgPool) {
     let statement = business_statement(&pool, a, november())
         .await
         .expect("statement");
-    let html = billing_page(&statement, &methods, None).expect("page");
+    let html = billing_page(&statement, &methods, None, &JobNumbers::new()).expect("page");
     assert!(html.contains("4242"));
     assert!(!html.contains("4444") && !html.contains("0005") && !html.contains("pm_"));
 }

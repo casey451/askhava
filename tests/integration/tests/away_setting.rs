@@ -29,9 +29,9 @@ use laftly_messaging::api::{
 use laftly_ops::api::set_away_until;
 use laftly_payments::api::{DISPUTE_FEE_CENTS, EntryKind, MoneyView, Statement, StatementLine};
 use laftly_portals::api::{
-    BUSINESS_SESSION_LIFE, BusinessPrincipal, CookieJar, HomeExtras, InboxSwitch, LinksChangeError,
-    Realm, YourNumbers, billing_page, business_home_page_with, business_principal, save_home_links,
-    start_session, statement_csv,
+    BUSINESS_SESSION_LIFE, BusinessPrincipal, CookieJar, HomeExtras, InboxSwitch, JobNumbers,
+    LinksChangeError, Realm, YourNumbers, billing_page, business_home_page_with,
+    business_principal, save_home_links, start_session, statement_csv,
 };
 use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
@@ -370,7 +370,7 @@ fn d_3844_a_won_dispute_reads_as_won_on_the_page_and_in_the_csv() {
             ("Bank dispute closed: fee owed again", "199.00"),
         ]
     );
-    let page = billing_page(&disputed(true), &[], None).expect("page");
+    let page = billing_page(&disputed(true), &[], None, &JobNumbers::new()).expect("page");
     for (what, _) in &shown {
         assert!(page.contains(what), "{what}");
     }

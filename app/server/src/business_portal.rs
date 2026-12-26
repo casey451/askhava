@@ -32,24 +32,25 @@ use laftly_businesses::api::{
 };
 use laftly_catalog::api::{Catalog, parse as parse_catalog};
 use laftly_core::api::{Clock, Settings, SystemClock, arizona_time};
-use laftly_jobs::api::{finished_counts, job_number, left_connected};
+use laftly_jobs::api::{JobsError, finished_counts, job_number, job_numbers, left_connected};
 use laftly_licensing::api::{CityRecord, ClassMap};
 use laftly_messaging::api::{NoticeEntry, SendingNumber, load_lines, still_away};
 use laftly_ops::api::{Actor, away_until};
 use laftly_payments::api::{
-    Statement, StoredPickFee, business_statement, pick_fee, receipt_for, saved_cards,
+    BusinessId, Statement, StoredPickFee, business_statement, fee_limit, pick_fee, receipt_for,
+    saved_cards,
 };
 use laftly_picks::api::{FeeSetBy, connections, fee_shown, pick_numbers};
 use laftly_portals::api::{
     ACTION_ROUTE, ActionKind, AfterHoursBox, BILLING_ROUTE, BUSINESS_HOME_ROUTE, Basis,
     BusinessPrincipal, COMPLAINT_REPLY_ROUTE, COMPLAINTS_ROUTE, ChannelChangeError, ChannelFacts,
     CookieJar, CsrfField, CsrfForm, EMERGENCY_SWITCH_ROUTE, HomeExtras, InboxSwitch,
-    JOB_RELEASE_ROUTE, JOB_TYPES_ROUTE, JobFacts, JobTypesOutcome, JobTypesPage, LinksChangeError,
-    NOT_A_FIT_ROUTE, NOTICE_SETTINGS_ROUTE, Need, NotAFitChoice, NotAFitOutcome, NotAFitState,
-    NoticeAddress, OPEN_CARDS_ROUTE, PaymentMethod, REVIEW_LINKS_ROUTE, Refusal, RefusedReply,
-    SESSION_COOKIE, STATEMENT_ROUTE, SecurityEventKind, SwitchStep, WHY_CHARGED_ROUTE, WebSecurity,
-    WhyCharged, YourNumbers, answer_not_a_fit, billing_page, business_home_page_with,
-    business_principal, change_channel, complaints_page, csrf_token,
+    JOB_RELEASE_ROUTE, JOB_TYPES_ROUTE, JobFacts, JobNumbers, JobTypesOutcome, JobTypesPage,
+    LinksChangeError, NOT_A_FIT_ROUTE, NOTICE_SETTINGS_ROUTE, Need, NotAFitChoice, NotAFitOutcome,
+    NotAFitState, NoticeAddress, OPEN_CARDS_ROUTE, PaymentMethod, REVIEW_LINKS_ROUTE, Refusal,
+    RefusedReply, SESSION_COOKIE, STATEMENT_ROUTE, SecurityEventKind, SwitchStep,
+    WHY_CHARGED_ROUTE, WebSecurity, WhyCharged, YourNumbers, answer_not_a_fit, billing_page,
+    business_home_page_with, business_principal, change_channel, complaints_page, csrf_token,
     emergency_switch_page_with_box, inbox_shared, job_release_page, job_types_page, no_store,
     not_a_fit_action, not_a_fit_page, notice_log_entries, notice_log_view, notice_settings_page,
     parse_reason, post_step, posted_choice, record_refusal, refuse_cross_site, reply_to_complaint,
@@ -596,9 +597,20 @@ async fn card_methods(portal: &Portal, business: Uuid) -> Option<Vec<PaymentMeth
     Some(methods.collect())
 }
 
-/// `GET` [`BILLING_ROUTE`] (BIZ-015, FEE-014): this month's charges, refunds and credits from the
-/// ledger and the saved cards' brand and last four, with no fee limit until an `api` reads
-/// it.
+/// The numbers of the statement's jobs, for the "Ask about" links (BIZ-032). Empty when one of
+/// them has no number: the page then keeps its general link, rather than failing.
+async fn charged_jobs(db: &mut PgConnection, statement: &Statement) -> Option<JobNumbers> {
+    let jobs: BTreeSet<Uuid> = statement.lines.iter().filter_map(|l| l.job).collect();
+    let jobs: Vec<Uuid> = jobs.into_iter().collect();
+    match job_numbers(db, &jobs).await {
+        Ok(numbers) => Some(numbers),
+        Err(JobsError::NotFound) => Some(JobNumbers::new()),
+        Err(_) => None,
+    }
+}
+
+/// `GET` [`BILLING_ROUTE`]: this month's charges, refunds and credits from the ledger, the saved
+/// cards' brand and last four, and the monthly limit the business set (BIZ-015, FEE-014, FEE-041).
 async fn billing(
     State(portal): State<Portal>,
     Extension(site): Extension<Site>,
@@ -611,7 +623,16 @@ async fn billing(
     let Some(cards) = card_methods(&portal, business).await else {
         return failed("saved cards");
     };
-    match billing_page(&statement, &cards, None) {
+    let Ok(mut db) = portal.pool.acquire().await else {
+        return failed("connection");
+    };
+    let Ok(limit) = fee_limit(&mut db, BusinessId(business)).await else {
+        return failed("monthly limit");
+    };
+    let Some(numbers) = charged_jobs(&mut db, &statement).await else {
+        return failed("job numbers");
+    };
+    match billing_page(&statement, &cards, limit, &numbers) {
         Ok(html) => Html(html).into_response(),
         Err(_) => failed("billing page"),
     }
