@@ -1,6 +1,6 @@
 # Deploy and restore
 
-**These steps have never been run on a real host, and a live start is blocked until real file storage is built (T134).** On December 26, 2026 the start-up settings, the database steps, the first owner login and the restore command below were run by hand on one computer, with fake accounts. Nobody has recorded building the production image. Section 10 lists what has been proven: nothing on a host yet.
+**These steps have never been run on a real host, and a live start is blocked until real file storage is built (T134).** On December 26, 2026 the start-up settings, the database steps, the first owner login and the restore command below were run by hand on one computer, with fake accounts. The same day the image's two build stages ran on one computer, and its programs were started there with the test settings below: `migrate`, `web` with `/healthz`, and `worker`. The last stage, which adds system packages, could not be tried there. The `image` job on GitHub builds it. Section 10 lists what has been proven: nothing on a host yet.
 
 For the person who puts Laftly on a server. Day-to-day work is in the [owner guide](owner-guide.md), trouble is in the [runbook](runbook.md), and opening the accounts is in the [account checklist](account-checklist.md).
 

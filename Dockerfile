@@ -21,7 +21,9 @@ RUN npm run build \
        done \
     && test -n "$(ls -A /out/static)"
 
-FROM rust:1.100.1-slim-trixie@sha256:bdf548b9314415469f081d13981d641e7720fb716ca288af2006993cdf8fd819 AS chef
+# The full image, not the slim one: the passkey library (`webauthn-rs`) needs OpenSSL's headers and
+# `pkg-config` to compile. Its Debian release is the runtime image's, so the OpenSSL versions agree.
+FROM rust:1.100.1-trixie@sha256:d8efef4176c256ac3b3a94cb964ce570e37906df5a818b4e8a0993a886b5932f AS chef
 # rustup would otherwise fetch clippy and rustfmt for rust-toolchain.toml.
 ENV RUSTUP_TOOLCHAIN=1.100.1
 RUN cargo install cargo-chef --locked --version 0.1.78

@@ -1,6 +1,6 @@
 # Buyer's guide
 
-December 25, 2026. For someone deciding whether to take over Laftly, and the engineers advising them. Each question has one place to look, or says "not done yet". Nothing here is legal or tax advice.
+December 26, 2026. For someone deciding whether to take over Laftly, and the engineers advising them. Each question has one place to look, or says "not done yet". Nothing here is legal or tax advice.
 
 ## What it is, and what it isn't
 
@@ -29,9 +29,9 @@ Laftly passes a homeowner's repair request to local businesses in Lake Havasu Ci
 
 - **Rust libraries:** 532 packages in `Cargo.lock`, each under a permissive license or MPL-2.0. The allowed list is in [`deny.toml`](../deny.toml), and the checks fail on anything else. Five MPL-2.0 packages (the `webauthn-rs` family) handle passkeys.
 - **JavaScript packages:** used only to build and test. None are in the production image. They are MIT, Apache-2.0, BSD, ISC, BlueOak and MPL-2.0.
-- **Fonts:** Gelasio and DM Sans, under the SIL Open Font License. The license texts are in `docs/design/fonts/`.
+- **Fonts:** Gelasio and DM Sans, under the SIL Open Font License. The license texts are beside the served files, in `app/site/static/fonts/`.
 - **Photos:** the two home page photos were made by AI as placeholders and must be replaced before launch.
-- **A notices file** listing every license text: not done yet.
+- **License texts:** [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) lists the 336 Rust packages compiled into the programs, with each license text the author published. 14 have none in their package. The page is made by a script, and the checks fail when it is out of date.
 
 ## Outside services and running costs
 

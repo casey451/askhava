@@ -154,6 +154,7 @@ extras() {
     else
       echo "skipped: cargo-audit or cargo-deny not on PATH (Ci runs them)"
     fi
+    run_check "third-party notices" python3 scripts/third_party_notices.py --check
   fi
   coverage
   ally_hint

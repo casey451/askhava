@@ -24,7 +24,7 @@ const REVALIDATE: &str = "no-cache";
 
 // --- Where the files come from ------------------------------------------------------------------
 // Fonts: Gelasio and DM Sans under the SIL Open Font License, copied unchanged from
-// `docs/design/fonts/`, where the license texts are. A test compares the bytes. The three
+// `docs/design/fonts/`, with their license texts beside them. A test compares the bytes. The three
 // single-weight DM Sans files are listed but unused by the stylesheet; the design-token test asks
 // for each of them.
 //

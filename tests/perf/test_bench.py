@@ -3,6 +3,8 @@ records; no app, no database. Non-fake values are assembled at run time, never s
 
 from __future__ import annotations
 
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -79,3 +81,12 @@ def test_td_ops_42_a_fake_record_is_written(tmp_path: Path) -> None:
     out = tmp_path / "run.json"
     bench.write_record(out, {"from": "+16025550142", "mail": "owner@example.com", "at": "1 Test Way"})
     assert out.exists()
+
+
+def test_a_system_module_named_perf_does_not_replace_this_folder(tmp_path: Path) -> None:
+    """Ubuntu ships the Linux profiler's Python module as `perf`; on GitHub it was started in place of this one."""
+    (tmp_path / "perf").mkdir()
+    (tmp_path / "perf/__init__.py").write_text("raise RuntimeError('the system module')\n", encoding="utf-8")
+    done = subprocess.run([sys.executable, "-m", "perf.bench", "--help"], cwd=Path(__file__).resolve().parents[2],
+                          env={**os.environ, "PYTHONPATH": str(tmp_path)}, capture_output=True, text=True, check=False)
+    assert done.returncode == 0 and "--quick" in done.stdout, done.stderr
