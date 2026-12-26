@@ -1,6 +1,6 @@
 # Laftly build status
 
-Updated 2026-12-26T02:45:36Z by runner 66f4be7c058a (manual).
+Updated 2026-12-26T02:50:47Z by runner c62c3c20ba17 (manual).
 
 **Idle since 15:54Z; 901 of 1011 done; week 77% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
@@ -8,13 +8,11 @@ Updated 2026-12-26T02:45:36Z by runner 66f4be7c058a (manual).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 15:54Z (no task in progress)
 - **Week:** 77% used, 40.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 23:20Z, 3 h 24 min before this update
+- **Last run:** 02:45Z, 5 min before this update
 - **Keeper:** last ran 14:50Z, next wake 15:10Z
-- **WARNING:** no runner cycle logged for over 90 minutes before this update
 
 ## Needs attention
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
-- BLOCKED T1020: plan gap reported: PLAN GAP: tests/test_runner_hermes_intake.py:175 owned by T1019/T1021, not T1020, asserts hermes_switch(kit/runner.json) is False. T1020 Goal item (4) sets kit/runner.json hermes_intake to true and requires existing runner tests to pass unchanged; both cannot hold. Reviewer confirmed (kit/prompts/T1020.md:9, kit/runner.json:161, tests/test_runner_hermes_intake.py:174-175; D-7458 says that test stays unowned and unchanged). Smallest fix: give T1020 ownership of tests/test_runner_hermes_intake.py only to change line 175 to is True and rename the test. Worker also noted: cycle.Config cannot gain ; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T1020 --plan-fix D-### --reason "..."` (D-2859)
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main

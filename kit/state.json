@@ -171932,7 +171932,7 @@
     "T1019",
     "T1021"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 2,
    "slug": "hermes-intake-cycle",
    "type": "harness",
@@ -171946,8 +171946,8 @@
     7456,
     7457
    ],
-   "reason": "plan gap reported: PLAN GAP: tests/test_runner_hermes_intake.py:175 owned by T1019/T1021, not T1020, asserts hermes_switch(kit/runner.json) is False. T1020 Goal item (4) sets kit/runner.json hermes_intake to true and requires existing runner tests to pass unchanged; both cannot hold. Reviewer confirmed (kit/prompts/T1020.md:9, kit/runner.json:161, tests/test_runner_hermes_intake.py:174-175; D-7458 says that test stays unowned and unchanged). Smallest fix: give T1020 ownership of tests/test_runner_hermes_intake.py only to change line 175 to is True and rename the test. Worker also noted: cycle.Config cannot gain ; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T1020 --plan-fix D-### --reason \"...\"` (D-2859)",
-   "last_failure": "PLAN GAP: tests/test_runner_hermes_intake.py:175 owned by T1019/T1021, not T1020, asserts hermes_switch(kit/runner.json) is False. T1020 Goal item (4) sets kit/runner.json hermes_intake to true and requires existing runner tests to pass unchanged; both cannot hold. Reviewer confirmed (kit/prompts/T1020.md:9, kit/runner.json:161, tests/test_runner_hermes_intake.py:174-175; D-7458 says that test stays unowned and unchanged). Smallest fix: give T1020 ownership of tests/test_runner_hermes_intake.py only to change line 175 to is True and rename the test. Worker also noted: cycle.Config cannot gain hermes_intake/hermes_git fields (with_hermes in runner/__main__.py passes them as extra keywords; use getattr in cycle.py); HermesGit has no way to read the batch row or patch text for handoff_prompt; kit/state_schema.json may need to admit new entry fields (T1020 does not own it).",
+   "reason": null,
+   "last_failure": "PLAN GAP: tests/test_runner_hermes_intake.py:175 owned by T1019/T1021, not T1020, asserts hermes_switch(kit/runner.json) is False. T1020 Goal item (4) sets kit/runner.json hermes_intake to true and requires existing runner tests to pass unchanged; both cannot hold. Reviewer confirmed (kit/prompts/T1020.md:9, kit/runner.json:161, tests/test_runner_hermes_intake.py:174-175; D-7458 says that test stays unowned and unchanged). Smallest fix: give T1020 ownership of tests/test_runner_hermes_intake.py only to change line 175 to is True and rename the test. Worker also noted: cycle.Config cannot gain hermes_intake/hermes_git fields (with_hermes in runner/__main__.py passes them as extra keywords; use getattr in cycle.py); HermesGit has no way to read the batch row or patch text for handoff_prompt; kit/state_schema.json may need to admit new entry fields (T1020 does not own it).\nre-queued after plan fix D-7471: D-7471 (#2354): T1020 leaves the switch false, so the existing test stands; T1025 switches it on",
    "history": [
     {
      "attempt": 1,
@@ -172009,6 +172009,19 @@
      "plan_head": "52ce8a3616910f585a05da16897ea08bf3b5bb99",
      "plan_then": "32cebffef04338696099a2701d8ffce2e7ad151f3b57f73c8fbb19fc3b5d48d7",
      "plan_now": "e66249aa14c7837b5f2a246bc1c2257e0899a80aa8b181dd38656943bc3065bb"
+    },
+    {
+     "at": "2026-12-26T02:47:55Z",
+     "reason": "D-7471 (#2354): T1020 leaves the switch false, so the existing test stands; T1025 switches it on",
+     "by": "manual-74d8dcff745c",
+     "was": "plan gap reported: PLAN GAP: tests/test_runner_hermes_intake.py:175 owned by T1019/T1021, not T1020, asserts hermes_switch(kit/runner.json) is False. T1020 Goal item (4) sets kit/runner.json hermes_intake to true and requires existing runner tests to pass unchanged; both cannot hold. Reviewer confirmed (kit/prompts/T1020.md:9, kit/runner.json:161, tests/test_runner_hermes_intake.py:174-175; D-7458 says that test stays unowned and unchanged). Smallest fix: give T1020 ownership of tests/test_runner_hermes_intake.py only to change line 175 to is True and rename the test. Worker also noted: cycle.Config cannot gain ; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T1020 --plan-fix D-### --reason \"...\"` (D-2859)",
+     "attempts": 2,
+     "plan_fix": "D-7471",
+     "plan_since": "2026-12-20T11:10:01Z",
+     "plan_base": "ea9c6fc45a5d39260678102b5e280183082092ec",
+     "plan_head": "66f4be7c058a70b40c56eae396acb3f45cec027f",
+     "plan_then": "e66249aa14c7837b5f2a246bc1c2257e0899a80aa8b181dd38656943bc3065bb",
+     "plan_now": "b707f58b4111b8c7147e1e9d12c57850906b7bb84df56db9ffecde54a817edfb"
     }
    ]
   },
@@ -183827,7 +183840,7 @@
    }
   }
  },
- "updated_at": "2026-12-26T02:45:36Z",
+ "updated_at": "2026-12-26T02:50:47Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -183925,7 +183938,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "66f4be7c058a70b40c56eae396acb3f45cec027f",
+ "runner_sha": "c62c3c20ba17db43e0c4871d32685e2f1a400a33",
  "starter": "manual",
  "smoke_runs": [
   {
