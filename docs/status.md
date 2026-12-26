@@ -46,6 +46,8 @@ Nothing in the running product calls these. The last column is the queued build 
 - **Real license lists (T134).** The state and city lists are read from test files.
 - **A portal page for changing the towns a business serves (T735)**, and "Where did you hear about us" at sign-up (T569).
 - **Spanish beyond the first pages.** The information pages, business sign-up and texts have Spanish. The request, quote and portal pages are English, apart from a few lines.
+- **A Spanish business portal.** A business can sign up in Spanish, then gets an English portal. Open question: nothing written asks for one, and no task is planned.
+- **Reporting a wrong pest control license.** A homeowner's report should pause that business's pest jobs. The pause is written (`app/licensing/src/pest_report.rs`), but no page or text leads to it. Open question: no task is planned, and pest control is marked open at launch in `docs/catalog/categories.yaml`.
 - **AI quote summaries.** `quote_summary` always returns nothing. No task is planned.
 - **A deploy guide, a settings list and a hosted test site (T135).** Nobody has recorded building the production image.
 
@@ -65,15 +67,23 @@ The words below are on draft pages. Each must be made true, or changed, before a
 - "Read the business terms" on the sign-up and "Why was I charged" pages leads to a missing page (`/terms/business`). The terms are at `/terms#business-terms`.
 - The web chat prints "Laftly: Laftly:" before each reply, and its answer box keeps the label of the first question.
 - On a job's page in the business portal, "Send a quote" and "Change your quote" lead back to the same page. The quote form opens only from the link in the job card email.
+- The business's page for a paid job always says "No calls yet", even after calls. The call records themselves are kept.
+- On an emergency job, the texts about the homeowner's pick wait until 8 a.m. if they are written at night. They should go at once (T402).
+- A homeowner who used only the web chat gets no message saying which business will call and from what number. That message has no email version.
+- If the first job in a request is one Laftly can't take, the whole request closes, and the homeowner hears nothing about the other jobs in it.
+- "Never mind", sent before a request has any job, gets no answer to it.
+- A business that signs up with a texting phone another business already uses sees a general error page, not the reason.
+- Turning Spanish texts off does not stop two of the texts on a request already open in Spanish: the count of businesses it went to, and a refusal at the job card step.
 - `make check` fails 12 tests on an untouched copy, because its local database role needs superuser rights that GitHub's has. It is not a product fault.
-- Two lists make the product look worse than it is: `tests/task_kinds_deferred.json` and several rows of `docs/risk-register.md` name payment work that has since been built.
 
 ## Known risks
 
 - **Tested only with fakes.** Twilio, Stripe, Resend, Lob, Claude, the license lists and file storage have never been called for real. The fakes in `stand_ins/` were written by the same AI that wrote the product.
 - **Vendors may say no.** Twilio has not approved the texting campaign, and Stripe has not confirmed the fee model.
-- **Rare payment cases.** Queued and not fixed: a refund retried after Stripe has forgotten it (T380), a card inquiry counted as a chargeback (T381), a late payment on a refunded pick (T795), and a partial refund made in Stripe's own dashboard (T796).
-- **One person.** The app allows one owner, and nobody covers for them.
+- **Rare payment cases.** Queued and not fixed: a refund retried after Stripe has forgotten it (T380), a card inquiry counted as a chargeback (T381), a late payment on a refunded pick (T795), a partial refund made in Stripe's own dashboard (T796), a card dispute that arrives with no reply-by date and so does not block a refund (T785), and an unpaid payment left open at Stripe after its pick ended (T953).
+- **Missed emergencies.** After a homeowner is asked for a name and address, a reply such as "Joe 400 smoke everywhere" can be read as a street address, so no 911 text goes out. It looks the same as a real address on Smoke Tree.
+- **Phone numbers kept too long.** A number proven with a code in the web chat, with no request after it, has no delete date yet.
+- **One person.** The app allows one owner, and nobody covers for them. An owner whose only sign-in method is a passkey can't reset a forgotten password, so they need an authenticator app too.
 - **Checks on `main`.** Each change is tested on its branch before merging. The nightly full run on `main` has been off since December 19.
 - **Security.** A few security follow-ups are tracked privately with the owner. No outside person has tested its security.
 
@@ -98,9 +108,25 @@ The words below are on draft pages. Each must be made true, or changed, before a
 Read from `STATUS.md` and `kit/state.json` on the branch `claude/kit-state`, December 25, 2026. The build is paused, and only the owner restarts it.
 
 - **118 of the 1,019 tasks in `kit/tasks.json` are not done.** 51 of them build or connect parts of the product. The rest are tests and tools, documents, clean-up and approvals.
-- **481 of 737 requirements (65%) are fully verified**, 251 partly and 5 not started. "Verified" means every task and test for that requirement is finished. Privacy (11 of 32), fees (21 of 52) and security (24 of 55) are furthest behind.
+- **By the build's own count, 481 of 737 written requirements are complete on paper**: every task that names them is finished and their planned tests pass. 251 are partly done and 5 not started. Privacy (11 of 32), fees (21 of 52) and security (24 of 55) are furthest behind. Read 481 as an upper bound. The count does not check that running code uses the feature, and the table below lists 11 counted requirements that running code does not fully meet. Nothing has been tested against a real outside service. The count can't move at present, because the nightly run it depends on has been off since December 19.
 - **17 build tasks are marked as blockers for going live** ("Gate C blocker" in their text), T943 and T946 among them.
 - **Then, in order:** open test accounts (the owner's step, T127), connect each real vendor in test mode (T129 to T134), run the test site and rehearse a restore on it (T135 to T139), simulated bad days (T234 to T243), final review (T140 to T142), the owner's walk-through (T144), going live (T145) and the first real charge (T146).
 - **Outside the code:** form the company, get the legal and Spanish reviews, buy licensed photos to replace the AI-made ones, and choose a host.
 
 The cost of finishing is not recorded anywhere here.
+
+These 11 requirements count as complete, but part of each is missing from the running product. No unfinished task names any of them yet. There may be more: nobody has checked the rest this way.
+
+| Requirement | What is missing |
+|---|---|
+| INT-023 | A call-back alert for a homeowner who can't be texted at all and left no email, for example after opting out (`queue_call_back`). A text that fails three times with no email on file does raise one. |
+| OPS-026 | A way for the owner to set the "away until" date (`set_away_until`). The HELP reply and the business portal would show it. |
+| OPS-032 | The line in the owner's daily push that says Twilio restored a suspended number. Nothing raises that alert. |
+| FEE-033 | The owner's flag for a business whose prices often sit just under a fee step (`tier_edge_flag`). |
+| BIZ-026 | The "We see your updated record" message. The sign-up does restart when the license record changes. |
+| BIZ-031 | The one email saying requests in a trade have started (`claim_launch_notice`). The sign-up page promises it. |
+| BIZ-042 | The "Send a sample pick" step and its question "Did your phone alert you?", and noticing an emailed OK (`sample_pick_on_open`, `record_ok_reply`). |
+| BIZ-044 | A switch in the portal to turn the monthly missed-jobs email off (`set_missed_cards_email`). |
+| BIZ-048 | Sending the advertising email to businesses that asked, and the link that stops it (`recruiting_email`, `stop_recruiting`). |
+| CALL-012 | A way for a business to unlink one phone (`unlink_phone`). Removing a team member does unlink theirs. |
+| WEB-021 | The notice on the business page when the owner is away. The page says it shows one. |

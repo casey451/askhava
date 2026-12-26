@@ -457,10 +457,10 @@ async function carrierSinceSwitch(j: J4): Promise<void> {
   }
 }
 /**
- * Every worker-registered `core.task` kind whose handler can queue a homeowner text, directly or one or two tasks on (D-6830):
- * `tests/task_kinds_deferred.json` still lists `quotes.count_update`, `payments.pick_ended`, `payments.pay_timer`,
- * `picks.address_needed`, `picks.fraud_warning`, `intake.cards_approved` and `intake.emergency_released`, but the worker
- * registers them (stale entries), so they are here; the daily `jobs.timer_backstop`, which re-queues itself, is not.
+ * Every worker-registered `core.task` kind whose handler can queue a homeowner text, directly or one or two tasks on (D-6830),
+ * among them `quotes.count_update`, `payments.pick_ended`, `payments.pay_timer`, `picks.address_needed`,
+ * `picks.fraud_warning`, `intake.cards_approved` and `intake.emergency_released`. The daily `jobs.timer_backstop`,
+ * which re-queues itself, is left out.
  */
 const HOMEOWNER_TEXT_TASKS = ["jobs.homeowner_text", "quotes.count_update", "jobs.timeout", "jobs.check_in", "quotes.windows_end",
   "payments.pick_ended", "payments.pay_timer", "picks.confirm_ends", "picks.payment_returned", "intake.no_reply", "intake.request_no_reply",
