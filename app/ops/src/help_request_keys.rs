@@ -1,11 +1,9 @@
-//! The help requests one homeowner asked, by ID, for "Delete my data" (PRIV-011, PRIV-006,
-//! PRIV-030).
+//! Lists the help requests one homeowner asked, for "Delete my data".
 //!
-//! A help request with no job keeps its words in `privacy.message_body` under the request's own ID
-//! (`open_help` in `intake`), so `privacy`'s `delete_my_data` reads her request IDs here to delete
-//! those words too. This is the second reader of `ops.help_request`
-//! (`migrations/0194_help_requests.sql`) beside `help_requests.rs`, the one writer; it reads IDs
-//! only and writes nothing.
+//! A request with no job keeps its words in `privacy` under the request's own ID, so the delete
+//! needs these IDs to find them. It reads IDs only and writes nothing; `help_requests.rs` is the
+//! one writer.
+//! Requirements: PRIV-006, PRIV-011, PRIV-030.
 
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

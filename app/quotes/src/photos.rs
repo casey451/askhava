@@ -1,15 +1,11 @@
-//! Card photos: the screened copy a job card may carry, and the steps it must pass first
-//! (AI-016, CARD-013, CARD-014, INT-044).
+//! Not connected yet: the AI's look at a photo before it goes on a job card.
 //!
-//! A [`CardPhoto`] is made only by [`card_photo`], from a [`CleanPhoto`] (which only
-//! `privacy::api::clean` makes: the on-server format and size checks, metadata stripped,
-//! re-encoded; PRIV-013, PRIV-014, PRIV-025), and only after the homeowner confirmed it shows no
-//! person and no house number and did not remove it ([`HomeownerAnswer`]). Before the
-//! zero-retention agreement and the AI-018 photo sentence ([`PhotoAiGate`]) no photo reaches a
-//! [`PhotoScreener`]; after them each photo goes through both [`ScreenCheck`]s, whose different
-//! instructions ask for faces, plates and readable text, and any flag, refusal or failed call
-//! keeps it off the card. The note shown for a [`LeftOff`] reason is the caller's
-//! wording; this file holds none. The card email's link-only rule (PRIV-027) is T147's.
+//! It would run only after the homeowner confirmed the photo and a zero-retention agreement is in
+//! force ([`PhotoAiGate`]). Two checks look for faces, plates and readable text, and any doubt
+//! keeps the photo off the card. Today a photo is on a card when the homeowner confirmed it, and
+//! nothing here is called.
+//! Requirements: AI-016, AI-018, CARD-013, CARD-014, INT-044, PRIV-013, PRIV-014, PRIV-025,
+//! PRIV-027.
 
 use std::future::Future;
 
@@ -164,10 +160,11 @@ pub enum CardPhotoOutcome {
     LeftOff(LeftOff),
 }
 
-/// Decides whether `photo` goes on the card (AI-016, CARD-013, CARD-014, INT-044): her removal or
-/// missing confirmation keeps it off with no AI call; before `gate` allows AI, the on-server
-/// checks `photo` already passed are enough; after it, both [`ScreenCheck`]s run and any flag,
-/// refusal or failure keeps it off.
+/// Not connected yet: nothing calls this. Decides whether `photo` goes on the card.
+///
+/// Without the homeowner's confirmation it stays off, with no AI call. Before `gate` allows the AI,
+/// the checks on this server are enough. After that, both [`ScreenCheck`]s run, and any flag,
+/// refusal or failure keeps it off (AI-016, CARD-013, CARD-014, INT-044).
 pub async fn card_photo<S: PhotoScreener>(
     photo: CleanPhoto,
     answer: HomeownerAnswer,

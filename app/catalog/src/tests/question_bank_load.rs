@@ -1,5 +1,7 @@
-//! The question bank loads and refuses malformed sets; no warranty is ever covered (TD-LIC-24,
-//! TD-LIC-16; LIC-040, LIC-041, LIC-042). Fake data only. Compiled-in reads share one parse (L-1721).
+//! Tests that the question bank loads, refuses a malformed set and never covers a warranty.
+//! Fake data only.
+//! Test design: TD-LIC-24, TD-LIC-16.
+//! Requirements: LIC-040, LIC-041, LIC-042.
 
 use std::sync::atomic::Ordering;
 use std::thread;

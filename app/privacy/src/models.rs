@@ -1,10 +1,10 @@
-//! The vault's vocabulary: contact fields, readers, purposes and the read grants (PRIV-001, PRIV-004, SEC-047).
+//! The names of the vault's fields, readers and purposes, and the list of allowed reads.
 //!
-//! A plaintext read names its reader and purpose; the pair must be one of [`GRANTS`], the readers
-//! of `docs/architecture.md` section 8, and every field it asks for must be one that grant
-//! allows. Anything else is an unregistered purpose: the read is refused and a High alert raised at
-//! once (SEC-047). Each grant's `action` is the code name its audit rows and read counts carry, so
-//! the reader and purpose of every read can be found in `ops.audit_log` (PRIV-003, PRIV-028).
+//! Every read names who reads and why, and that pair must be one of [`GRANTS`], with the fields it
+//! may open. Anything else is refused and raises a High alert at once. Each grant's name is on its
+//! audit rows, so every read can be found later.
+//!
+//! Requirements: PRIV-001, PRIV-003, PRIV-004, PRIV-028, SEC-047.
 
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
@@ -97,7 +97,7 @@ pub enum Reader {
     PortalsHomeowner,
     /// `portals`, owner realm, through an `OwnerSessionProof` only (SEC-046).
     PortalsOwner,
-    /// `privacy` itself (key rotation now; scrubbing and purges in later tasks).
+    /// `privacy` itself, for moving rows to a new key.
     Privacy,
 }
 
@@ -407,8 +407,8 @@ impl IndexPurpose {
 /// and dashes fold; format characters such as a zero-width space dropped; Arabic-Indic and
 /// Devanagari digits mapped to ASCII), in a run of digits joined only by whitespace (any Unicode space,
 /// no-break too), dashes (the Unicode hyphens, figure, en and em dashes, horizontal bar and minus
-/// sign too, as D-6166
-/// scrubs them), dots, brackets, slashes, underscores or `+` (letters and commas end a run, so
+/// sign too, as the scrubber
+/// reads them), dots, brackets, slashes, underscores or `+` (letters and commas end a run, so
 /// `928,555,0142` is not flagged), any single group of 7 or more digits, a
 /// 3-digit group followed by a 4-digit group (`ddd-dddd`, `ddd dddd`), or 10 or more digits in
 /// the run once a trailing ZIP+4 (a 5-digit then a 4-digit group) is set aside. So a house number

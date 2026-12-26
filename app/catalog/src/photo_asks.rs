@@ -1,9 +1,8 @@
-//! The English wording of each question set's photo asks, read from the set's `kb_trade` file
-//! (INT-044).
+//! The English wording of the photos each set of questions asks for.
 //!
-//! The question bank lists photo ids per set (`photos`); the English `ask` of each id lives in that
-//! trade file's `photos_to_request`. Both files are compiled in and parsed once. Spanish wording is
-//! not here (TXT-039).
+//! The question bank lists photo IDs per set; the wording is in that trade's own file under
+//! `docs/catalog/trade_kb/trades`. Both are compiled in. Spanish wording is not here.
+//! Requirements: INT-044, TXT-039.
 
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
@@ -84,7 +83,7 @@ fn trade_text(kb_trade: &str) -> Option<&'static str> {
     })
 }
 
-/// The trade files added by D-7587, split off to keep each function short.
+/// The rest of the trade files, split off to keep each function short.
 fn later_trade_text(kb_trade: &str) -> Option<&'static str> {
     Some(match kb_trade {
         "car_detailing" => include_str!("../../../docs/catalog/trade_kb/trades/car_detailing.yaml"),

@@ -1,4 +1,4 @@
-//! Safety dial evidence and audit recovery without another call.
+//! Records that a safety call was dialed, and repairs a missing audit row without calling again.
 //! Requirements: CALL-019, CALL-022.
 
 use jiff::{SignedDuration, Timestamp};
@@ -141,8 +141,8 @@ async fn flush(db: &mut PgConnection, alert: Uuid) -> Result<(), CallsError> {
     tx.commit().await.map_err(|_| CallsError::Database)
 }
 
-/// CALL-022, L-2432. Hourly in test and live, recover committed observations even
-/// after the calling window closes. Escalate missing evidence once for human review.
+/// Runs every hour: writes the audit row of a dial that was recorded without one, even after the
+/// calling window closed. Raises missing evidence once, for a person to review (CALL-022).
 ///
 /// # Errors
 /// Database or audit failure. Other selected rows are still processed.

@@ -1,11 +1,9 @@
-//! A job's catalog category code and remaining candidate job type codes, as append-only narrowing
-//! rows in `jobs.job_facts` (INT-018, FEE-005, FEE-045).
+//! Stores a job's trade and the job types it may be.
 //!
-//! The first row is written at card send; a later row may only narrow (the same category, a strict
-//! subset of the latest set). The latest row is what the pick reads to fix the introduction fee by
-//! job size. Codes only: every fact derived from them is resolved from the catalog then.
-//! [`categories_of`] reads many jobs' latest categories in one statement for the home page's trade
-//! count (WEB-028).
+//! The first row is written when the cards go out; a later one may only narrow the list. The newest
+//! row decides the introduction fee at the pick. Only codes are stored; their meaning comes from
+//! the catalog.
+//! Requirements: FEE-005, FEE-045, INT-018, WEB-028.
 
 use std::collections::BTreeSet;
 

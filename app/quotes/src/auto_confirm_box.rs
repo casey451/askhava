@@ -1,17 +1,13 @@
-//! The "Auto-confirm and pay if picked" tick stored with a quote (PICK-048, PICK-056,
-//! FEE-014, FEE-042, SEC-038).
+//! Stores the "Auto-confirm and pay if picked" tick on a quote.
 //!
-//! [`tick_auto_confirm`] stores one tick of a quote's box in `quotes.auto_confirm`: the member who
-//! ticked it, the fee shown, the authorization version ([`AUTO_CONFIRM_VERSION`], the wording of
-//! [`auto_confirm_authorization`]) and the saved card it was ticked with; [`untick_auto_confirm`]
-//! ends it (the business's own untick, or `picks`' void when the member, the card, the fee or the
-//! version no longer match); [`auto_confirm_of`] is the live tick `picks` reads at the pick, only
-//! one placed at or before the pick's own time;
-//! [`stripe_answer_filed`] reads the owner's filed Stripe answer;
-//! [`file_stripe_answer`] files one and [`latest_stripe_answer`] shows the newest. This
-//! module never decides whether the box shows (the answer filed, a saved card and the member's
-//! role are the portals route's), never checks the fresh Verify code (the route's
-//! `require_step_up` first) and never charges anything.
+//! A tick keeps who made it, the fee shown, the version of the wording and the saved card, because
+//! all of them must still be true when the homeowner picks. [`untick_auto_confirm`] ends it, by the
+//! business or by `picks` when one of them changed. It also stores the written answer from Stripe
+//! that the owner must file before the box may show. The page's route decides who may tick and asks
+//! for a fresh code first. Nothing here charges anyone. Paying by such a tick is not connected yet
+//! (see `docs/status.md`).
+//!
+//! Requirements: FEE-014, FEE-042, PICK-048, PICK-056, SEC-038.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -73,7 +69,7 @@ impl Untick {
     }
 }
 
-/// Why a tick could not be stored or read. No variant carries a database message (R5).
+/// Why a tick could not be stored or read. No variant carries a database message.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum AutoConfirmError {
     /// The business has no live quote on that job (none, withdrawn or no longer available).
@@ -299,7 +295,7 @@ pub async fn latest_stripe_answer(
 
 /// PICK-048: take the lock in a separate statement so the next read sees
 /// the preceding commit. The owner's audit transaction retains it through commit.
-/// Amend D-4584 only for ties at database precision and backward clock steps.
+/// It moves the time on only for two filings in the same instant or a clock that stepped back.
 async fn filing_time(tx: &mut PgConnection, now: Timestamp) -> Result<Timestamp, AutoConfirmError> {
     db(sqlx::query!(
         "SELECT pg_advisory_xact_lock(hashtextextended('quotes.stripe_written_answer', 2921))"

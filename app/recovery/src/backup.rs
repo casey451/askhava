@@ -1,23 +1,13 @@
-//! The nightly encrypted export and the PostgreSQL tool path helper (OPS-013, OPS-051, PRIV-018,
-//! PRIV-024, PRIV-029).
+//! Makes the nightly encrypted backup of the database.
 //!
-//! [`EXPORT_KIND`] runs nightly at 10:00 UTC (3 a.m. in Arizona): it queues the next night's run
-//! first, then runs `pg_dump -Fc` as the read-only `laftly_backup` role (its password passed in
-//! `PGPASSWORD`, never on the command line), streams the dump through `age` to the offline X25519
-//! recipient (the host holds no private half), and stores it under [`EXPORT_PREFIX`] through the
-//! storage adapter (Backblaze B2's write-only, prefix-scoped key with versioning and object lock in
-//! Phase 2; a local folder now). Each run, stored or failed, is one `recovery.backup_check` row and
-//! one `ops` audit entry in one transaction. Missing export settings fail the run closed in dev and
-//! CI; in test and live [`register_export`] refuses to start. [`pg_tool`] finds `pg_dump`,
-//! `pg_restore`, `psql`, `initdb` or `pg_ctl` by name on `PATH`, PostgreSQL 16 only (T648
-//! reuse it). The worker drops a handler unrecorded at its 2-minute lease, so each export has its
-//! own [`EXPORT_DEADLINE`] under it: past that the export is dropped, its `pg_dump` killed and
-//! reaped (the [`Dump`] guard), and the run recorded as a `timeout` failure. `pg_dump` starts with
-//! a cleared environment (only `PATH` and `PGPASSWORD`), so no host secret reaches it. A run that
-//! ends not `ok` (failed or `timeout`) also raises one High [`EXPORT_FAILED_ALERT`] through
-//! `ops::api::raise_alert`, in the row's transaction, unless an earlier failed export started the
-//! same Arizona day (by the injected clock); it names no path, key or size and is not a safe-mode
-//! kind.
+//! Each night it queues the next run, then dumps the database as a read-only role, encrypts the
+//! stream to a key whose private half is never on this machine, and stores it. So this machine can
+//! write a backup but never read one. Today the store is a local folder (see `docs/status.md`).
+//! Every run is recorded, stored or failed. A failure raises one High alert a day, which never
+//! starts safe mode. [`EXPORT_DEADLINE`] stops a run that hangs before the worker would drop it
+//! unrecorded. `pg_dump` starts with a cleared environment, so no secret of the host reaches it.
+//!
+//! Requirements: OPS-013, OPS-051, PRIV-018, PRIV-024, PRIV-029.
 
 use std::ffi::{OsStr, OsString};
 use std::io::Read;

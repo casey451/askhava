@@ -1,10 +1,9 @@
-//! The `ai` crate's types, settings and `ai.call_stat` queries (AI-001, AI-010, AI-015, AI-023, AI-024).
+//! The types, settings, instructions and call records of the AI crate.
 //!
-//! The model ID, the call timeout and the daily call cap are settings (AI-023, AI-024, AI-021);
-//! each instruction is a versioned constant in code (AI-015); the transport is a trait so the
-//! adapter client and the in-crate tests' scripted fault modes share one retry path.
-//! Every AI call writes one `ai.call_stat` row with the model ID, the instruction version and the
-//! provider's request ID beside its outcome, never any text (AI-024, PRIV-016).
+//! The model, the time limit and the daily cap are settings. Each instruction is a constant with a
+//! version number. The transport is a trait, so the real client and the tests share one retry path.
+//! Every call writes one `ai.call_stat` row with its outcome and IDs, never any text.
+//! Requirements: AI-001, AI-010, AI-015, AI-021, AI-023, AI-024, PRIV-016.
 
 use std::future::Future;
 use std::time::Duration;
@@ -27,7 +26,7 @@ pub const MODEL_KEY: &str = "LAFTLY_AI_MODEL";
 pub const TIMEOUT_KEY: &str = "LAFTLY_AI_TIMEOUT_SECONDS";
 /// The global daily AI-call cap setting (AI-021).
 pub const DAILY_CAP_KEY: &str = "LAFTLY_AI_DAILY_CAP";
-/// The model at launch (AI-024): Haiku 5.5.
+/// The model at launch; a setting can change it (AI-024).
 pub const DEFAULT_MODEL: &str = "claude-haiku-5-5";
 const DEFAULT_TIMEOUT_SECONDS: u64 = 3;
 const DEFAULT_DAILY_CAP: i64 = 2000;

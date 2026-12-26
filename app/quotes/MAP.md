@@ -1,44 +1,44 @@
 # `laftly-quotes` file map
 
-Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
+One line per source file: the first sentence of its header. If a file is missing here, `src/` is the truth.
 
 - `src/api.rs`: The public face of `laftly-quotes`: everything other crates may call.
-- `src/auto_confirm_box.rs`: The "Auto-confirm and pay if picked" tick stored with a quote.
-- `src/business_left.rs`: A business leaving withdraws its open quotes.
-- `src/business_numbers.rs`: One business's card and quote counts for the portal's "Your numbers" panel.
-- `src/capability_match.rs`: The capability skips of CARD-001 left to T155.
-- `src/card_notices.rs`: The job card as a business notice, and the card's sent count.
-- `src/card_pool.rs`: The card pool: everything matching needs to send one job's cards, read at send time.
-- `src/carded_job.rs`: The business job page's lookups.
-- `src/cards.rs`: The anonymous job card: what a business sees of a job.
-- `src/count_update.rs`: The quote-count update trigger.
-- `src/edit_withdraw.rs`: Saving, editing and withdrawing a business's quote before any pick.
-- `src/emergency_card_notice.rs`: The EMERGENCY job card notice and who gets it when.
-- `src/flag_inputs.rs`: The crowded-trade flag's quote inputs, read-only.
-- `src/formats.rs`: One quote format per category or job type, and the quote form's price fields.
-- `src/gate.rs`: The final plain-code gate every job card passes last.
-- `src/handlers.rs`: The every-window-ended check.
-- `src/health_figures.rs`: The quotes figures of the owner health page.
-- `src/home_numbers.rs`: The home page's three numbers.
-- `src/intake.rs`: Taking in a business's quote.
-- `src/intake_report.rs`: The quotes half of the monthly intake accuracy report.
-- `src/job_page.rs`: The business job page's data.
-- `src/job_text.rs`: The job's stored words and cards: the scrubbed description and the card shown, approved and sent, kept per job for 3 years after close.
-- `src/late_cards.rs`: Late job cards for a business that became eligible.
-- `src/lib.rs`: Quotes (`laftly-quotes`, layer 5): who receives each job card, the cards and the quotes (`docs/architecture.md` section 3).
-- `src/models.rs`: The records matching reads and returns, and the `quotes.job_card` query.
-- `src/month_cards.rs`: Last month's job cards per business for the monthly missed-cards email.
-- `src/notes.rs`: A quote's notes box: up to 300 characters about the job only.
-- `src/notify.rs`: The homeowner texts about quotes: the first-quote text, the quote-count updates and their 3-hour gap, the LIST text and the cards-out text.
-- `src/open_cards.rs`: The cards a business still has open, for the open-cards email.
-- `src/photos.rs`: Card photos: the screened copy a job card may carry, and the steps it must pass first.
-- `src/quote_card.rs`: The quote card a homeowner reads, and the business sees exactly as she does.
-- `src/quote_facts.rs`: A quote's PICK-040 quote facts, stored with the quote and read back for its card and for the quote form's "Same as last time" pre-fill.
-- `src/quote_rules.rs`: The rules a quote is checked against, read from the stored job, catalog and card.
-- `src/rules.rs`: Who receives a job card.
-- `src/scorecard_inputs.rs`: The pilot scorecard's quote inputs and PICK-052's returned-note record, read-only apart from [`record_note_returned`].
-- `src/service.rs`: Choosing and recording a job's card recipients.
-- `src/split_domain.rs`: Whether a piece of a quote's text completes a domain split by white space.
-- `src/update_texts.rs`: The TXT-040 check on the homeowner's update texts after intake.
-- `src/withdrawn_quotes.rs`: The withdrawn quotes still held on a homeowner's jobs, for her "Download my data" file.
-- `src/tests/`: in-crate tests (14 files).
+- `src/auto_confirm_box.rs`: Stores the "Auto-confirm and pay if picked" tick on a quote.
+- `src/business_left.rs`: Withdraws the open quotes of a business that is leaving.
+- `src/business_numbers.rs`: Counts one business's cards and quotes this month, for "Your numbers" in the portal.
+- `src/capability_match.rs`: Skips a business whose own answers say the job is not for it. No database.
+- `src/card_notices.rs`: Queues the message that tells a business about a new job card, and counts how many got it.
+- `src/card_pool.rs`: Reads everything needed to choose who gets a job's card, at the moment it is sent.
+- `src/carded_job.rs`: Finds the job behind a number in a business's portal, only if the business got its card.
+- `src/cards.rs`: Builds the anonymous job card: all that a business sees of a job before it is picked.
+- `src/count_update.rs`: Queues the "you have more quotes" update when another quote appears.
+- `src/edit_withdraw.rs`: Saves, edits and withdraws a business's quote while the homeowner can still choose.
+- `src/emergency_card_notice.rs`: Queues the message about an emergency job, and decides who gets it at night.
+- `src/flag_inputs.rs`: Counts a trade's quotes per job in a month, for the owner's "too crowded" flag.
+- `src/formats.rs`: Says which price form a job type uses, and reads the price typed into it.
+- `src/gate.rs`: The last check on a card's text: cuts anything that looks like a way to reach someone.
+- `src/handlers.rs`: Checks, when a job's last card runs out, whether every business had its time to quote.
+- `src/health_figures.rs`: Counts the month's job cards and those that got no quote, for the owner's health page.
+- `src/home_numbers.rs`: Works out the three numbers on the home page from real records, never from typed figures.
+- `src/intake.rs`: Takes in a business's quote: checks it, stores it and moves the job on.
+- `src/intake_report.rs`: Lists the cards with no quote and the quotes that needed more facts, for the monthly report.
+- `src/job_page.rs`: Gathers what a business sees on the page of one job.
+- `src/job_text.rs`: Keeps a job's words and its card for 3 years after it closes, then deletes them.
+- `src/late_cards.rs`: Sends the cards of open jobs to a business that has just become able to take them.
+- `src/lib.rs`: Who gets each job card, the cards themselves, and the quotes (`laftly-quotes`, layer 5).
+- `src/models.rs`: The records and queries behind cards and quotes.
+- `src/month_cards.rs`: Counts last month's cards per business, for the monthly email about missed ones.
+- `src/notes.rs`: Checks the notes a business writes on a quote: about the job only, up to 300 characters.
+- `src/notify.rs`: Writes the homeowner's texts about quotes, and decides when an update is due.
+- `src/open_cards.rs`: Lists the cards a business can still quote, for the reminder email that `picks` sends.
+- `src/photos.rs`: Not connected yet: the AI's look at a photo before it goes on a job card.
+- `src/quote_card.rs`: Builds the quote card: the same lines for the homeowner and for the business that wrote it.
+- `src/quote_facts.rs`: Stores the facts a business gives with a quote, and reads them back.
+- `src/quote_rules.rs`: Reads the rules one quote must meet from the stored job, catalog and card.
+- `src/rules.rs`: Decides who receives a job card. No database.
+- `src/scorecard_inputs.rs`: Counts quotes for the owner's pilot scorecard, and records a note that was sent back.
+- `src/service.rs`: Records which businesses received a job's card.
+- `src/split_domain.rs`: Tells whether two pieces of text split by a space are really one web address.
+- `src/update_texts.rs`: Checks the texts homeowners get about their quotes: short sentences and a link, no prices.
+- `src/withdrawn_quotes.rs`: Reads the words of withdrawn quotes, for the homeowner's "Download my data" file.
+- `src/tests/`: unit tests (13 files).

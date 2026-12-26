@@ -1,12 +1,11 @@
-//! Validated settings, parsed once at startup from `LAFTLY_*` pairs (SEC-001, SEC-002, SEC-003, SEC-036).
+//! Reads and checks every setting once, when a program starts.
 //!
-//! The binaries pass `std::env::vars()` and tests pass a map, so no test ever
-//! calls `std::env::set_var`. The parser refuses an unknown
-//! `LAFTLY_*` key and ignores every other variable; no error ever echoes a
-//! value, only the key name. Secrets are `SecretString`, whose `Debug` prints a
-//! marker (SEC-001). The environment is `LAFTLY_APP_ENV`, which the spec calls
-//! `APP_ENV`. Each later task adds its own keys to [`keys::KEYS`] and a typed
+//! A program passes its environment and a test passes a map, so no test changes the real
+//! environment. An unknown `LAFTLY_*` name is refused, and no error ever shows a value. Secrets are
+//! kept in a type that prints a marker. A new setting needs its name in [`keys::KEYS`] and a typed
 //! field below.
+//!
+//! Requirements: SEC-001, SEC-002, SEC-003, SEC-036.
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -527,7 +526,7 @@ impl Settings {
         self.owner_reports.1
     }
 
-    /// OPS-039's go and stop lines and D-458's ladder as `(key, value)` pairs, every
+    /// OPS-039's go and stop lines and paid-introduction steps as `(key, value)` pairs, every
     /// `LAFTLY_SCORECARD_*` key once, its `docs/PREBUILD.md` default when unset.
     pub fn scorecard_lines(&self) -> impl Iterator<Item = (&'static str, u32)> + '_ {
         SCORECARD_DEFAULTS

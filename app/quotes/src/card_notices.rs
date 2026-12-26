@@ -1,16 +1,13 @@
-//! The job card as a business notice, and the card's sent count (CARD-019, CARD-020, BIZ-019,
-//! BIZ-036, BIZ-037, PRIV-027, TXT-036).
+//! Queues the message that tells a business about a new job card, and counts how many got it.
 //!
-//! [`queue_card_notice`] runs for each business a card goes to: it checks
-//! `businesses::api::may_get_cards` (no card before the welcome email, CON-020), resolves the owner
-//! and every "Cards and quotes" member with their channels through
-//! `businesses::api::notice_recipients`, and queues one `messaging.business_notice` task with
-//! their opaque IDs, the card text (no homeowner detail, CARD-005), the WORD-002 business
-//! statement and the signed-in job page's link; never an image or a photo link (PRIV-027).
-//! `messaging` sends it by email, and by text only to phones that may get one at send time.
-//! The "Quote by" time is set when the notice is sent ([`QUOTE_HOURS`] on), never when queued.
-//! [`sent_count`] is CARD-019's N: the card holders whose card notice the email or texting
-//! provider accepted and that did not all hard-bounce (`messaging::api::card_notices_accepted`).
+//! It goes to the owner and every member who handles cards, by email, and by text only to phones
+//! that may get one. It holds the card's text and a link to the signed-in page, never a photo or a
+//! photo link. No card goes before the welcome email. The "Quote by" time is set when the message
+//! is sent, not when it is queued. [`sent_count`] counts the businesses whose message was accepted
+//! and did not bounce.
+//!
+//! Requirements: BIZ-019, BIZ-036, BIZ-037, CARD-005, CARD-019, CARD-020, CON-020, PRIV-027,
+//! TXT-036, WORD-002.
 
 use jiff::Timestamp;
 use laftly_businesses::api::{NoticePurpose, business_statement, may_get_cards, notice_recipients};

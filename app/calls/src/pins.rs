@@ -1,38 +1,14 @@
-//! A random stored PIN per line and the stored PIN-try counts behind the inbound voice webhook
-//! (CALL-002, CALL-003, CALL-004,
-//! CALL-005, CALL-025, SEC-017, FEE-022).
+//! Gives each masked line a random PIN, and answers one turn of an incoming call.
 //!
-//! [`allocate_pin`] draws a line's four digits from the OS random source inside `assign_number`'s
-//! transaction, under the pool lock, and retries a PIN already used by an open line of the same
-//! pool number at most [`PIN_DRAWS`] times; the partial unique index on (number, PIN) of open
-//! lines backs it. The line ID never gives the PIN: [`stored_pin`] reads the stored column.
+//! A PIN comes from the system's random source and is stored; it can never be worked out from the
+//! line's ID. Wrong tries are counted per caller, number and day under a lock, so calls made at the
+//! same moment can't share out extra guesses. A repeated Twilio request gets the same answer and
+//! counts nothing. The line named in a read-back is stored with that try, and only that line can be
+//! connected. A call belongs for good to the first line it dials. That is checked before any phone
+//! number is read, so a replayed request can't reach another person.
 //!
-//! [`voice_turn`] answers one turn of an incoming call. Wrong tries are counted in `calls.pin_try`
-//! per calling number (an HMAC-SHA256 digest under `ID_SECRET` with the label [`PIN_TRY_LABEL`],
-//! never the number, PRIV-002, PRIV-024), pool number and Arizona day. A try is compared, counted
-//! and, at the limit, alerted in one transaction under an advisory lock on those three, so calls
-//! at once never compare more than 6 wrong PINs a day. Each try of a call is recorded by
-//! (CallSid, try number) with the count it was judged on, so a repeated Twilio callback answers
-//! the same step and counts nothing (SEC-017). On a connect the homeowner's phone is read for the
-//! bridge and the call's start is stored once per parent CallSid in `calls.call_start`.
-//! [`voice_turn_reporting`] and [`voice_confirm_reporting`] name the dialed leg's
-//! status-callback URL in the dial; [`dialed_line`] finds the line of a dialed leg whose start was
-//! lost.
-//!
-//! The line a read-back names is bound to its try: `calls.pin_call.readback_line` is written by
-//! the insert that records the try, Twilio's resend of that turn reads the stored line back, never
-//! a newly chosen one, and [`voice_confirm`] connects only that line, only while it is still open on
-//! the call's pool number and still the caller's business's (CALL-005, CALL-002).
-//!
-//! A parent CallSid binds to the first line it dials, for good.
-//! Every bridge and read-back takes the session-level advisory lock of the parent CallSid
-//! (`models::lock_parent`, a bounded try-lock that hangs up when held, released on every returned
-//! path; a dropped turn's connection is closed by the voice route)
-//! and checks `calls.call_start` before any contact read: a call started on another line hangs
-//! up with nothing read, and a replayed first turn re-bridges only its own line while that line
-//! is open. A signed Try (`try_no >= 1`) is PIN-required: no single-own-line shortcut, missing
-//! digits are a counted wrong try (deduped by (CallSid, try) like entered ones) and never read
-//! back; `call_start` stays the real dial record.
+//! Requirements: CALL-002, CALL-003, CALL-004, CALL-005, CALL-025, FEE-022, PRIV-002, PRIV-024,
+//! SEC-017.
 
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::Timestamp;
@@ -111,7 +87,7 @@ pub(crate) async fn allocate_pin(
     Ok(draw_pin(&used, os_number))
 }
 
-/// The stored PIN of line `line`, open or closed; `None` for a line assigned before T262
+/// The stored PIN of line `line`, open or closed; `None` for a line that was given none
 /// (CALL-003, CALL-011). Never derived from the ID.
 ///
 /// # Errors
@@ -176,7 +152,7 @@ pub async fn pin_tries_today(
 }
 
 /// The stored start of the call with parent CallSid `parent`: its line and when the webhook
-/// answered with the dial (FEE-022); T271 and T282 read it.
+/// answered with the dial (FEE-022).
 ///
 /// # Errors
 ///

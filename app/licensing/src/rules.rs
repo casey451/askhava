@@ -1,12 +1,13 @@
-//! Who may receive a card on licenses alone: agency-licensed categories go only to their licensees,
-//! no-license categories only to businesses on the city list, and the boundary job types split
-//! between no-license, handyman and licensed work (LIC-011 to LIC-016, LIC-028 to LIC-031, LIC-047).
+//! Decides who may receive a card on licenses alone.
 //!
-//! Pure functions, no database. Towns and ticked job types (CARD-001) are decided elsewhere. A
-//! `HandymanCard` carries the under-$1,000, no-permit condition that `handyman::check_quote`
-//! enforces on each quote by its own price when it comes in (LIC-019 to LIC-025);
-//! [`eligibility_for_request`] withholds it from gas, smoke-alarm, sprinkler, permit-type and garage
-//! door requests whatever the AI says (AI-012, LIC-005, LIC-021, LIC-022).
+//! Work that an agency licenses goes only to its license holders, work that needs no license only
+//! to businesses on the city list, and the job types in between are split. There is no database
+//! here. A handyman's card carries the condition that `handyman::check_quote` enforces on each
+//! quote. [`eligibility_for_request`] keeps dangerous requests from a handyman whatever the AI
+//! read.
+//! Requirements: AI-012, CARD-001, LIC-005, LIC-011, LIC-012, LIC-013, LIC-014, LIC-015, LIC-016,
+//! LIC-019, LIC-020, LIC-021, LIC-022, LIC-023, LIC-024, LIC-025, LIC-028, LIC-029, LIC-030,
+//! LIC-031, LIC-047.
 
 use unicode_normalization::UnicodeNormalization;
 

@@ -1,4 +1,4 @@
-//! In-crate tests for `laftly-jobs`.
+//! Unit tests for `laftly-jobs`.
 
 mod business_clock;
 mod numbers_reads;

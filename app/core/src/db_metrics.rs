@@ -1,21 +1,11 @@
-//! Database measurements, numbers only: statements run and pool-acquire waits.
+//! Counts database statements and measures waits for a connection, in numbers only.
 //!
-//! sqlx 0.9 reports each executed statement as an event on the target `sqlx::query` (statement
-//! logging is on by default at DEBUG; `db::app_pool` sets it explicitly) and each pool acquire on
-//! `sqlx::pool::acquire` with the field `acquired_after_secs` (turned on by
-//! `acquire_time_level`). An acquire slower than `acquire_slow_threshold` emits only sqlx's
-//! "exceeded slow threshold" event, so both acquire events count. [`MetricsLayer`] reads the
-//! event's target and that one float, and nothing else: never the SQL text in `db.statement` or
-//! `summary`, a bind value or the database URL (SEC-001, PRIV-016). The JSON log never sees a
-//! `sqlx::query` event (`logging::subscriber` gives it its own per-layer filter, which drops the
-//! target at every level, since a slow statement arrives at WARN with the full SQL text).
-//!
-//! The counters only grow. A reader (the test-control route `GET /__test/perf/db`, the route
-//! benchmark, the war games) takes two [`DbSnapshot`]s and subtracts: the statement difference
-//! with one request in flight is that request's queries, and the bucket differences give a
-//! nearest-rank p95 of the acquire wait. The maximum is since the process started. sqlx emits no
-//! event for an acquire that times out, so timeouts are not counted here; the benchmark's error
-//! rate covers them. Nothing here changes how a request behaves.
+//! [`MetricsLayer`] listens to sqlx's own log events and reads the event's name and one number. It
+//! never reads the SQL text, a value or the database address; keep it that way. The counters only
+//! grow. A reader takes two [`DbSnapshot`]s and subtracts, which gives the queries of one request
+//! and the spread of waits. A wait that times out is not counted, because sqlx reports none.
+//! Nothing here changes how a request behaves.
+//! Requirements: PRIV-016, SEC-001.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
@@ -228,7 +218,7 @@ mod tests {
 
     use super::DbMetrics;
 
-    /// L-2629. A snapshot must never see just part of a one-millisecond acquire.
+    /// A snapshot must never see just part of a one-millisecond acquire.
     #[test]
     fn concurrent_acquire_snapshots_keep_counts_and_waits_together() {
         let metrics = DbMetrics::new();

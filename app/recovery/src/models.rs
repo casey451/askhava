@@ -1,10 +1,9 @@
-//! The nightly export's settings and `recovery`'s
-//! error (OPS-013, OPS-051, PRIV-024, SEC-052).
+//! The backup's settings and this crate's errors.
 //!
-//! [`ExportSettings`] holds the offline recipient's public key and the `laftly_backup` role's URL,
-//! both parsed once from `Settings`. The recipient is X25519 only: an `ssh-` recipient or any
-//! passphrase form is refused at load, and no identity, passphrase or private key is ever a
-//! setting, so the host can encrypt an export but never decrypt one (PRIV-024, TD-PRIV-09).
+//! The settings hold a public key and a read-only database address. A private key or a passphrase
+//! is refused, so this machine can encrypt a backup but never open one.
+//! Test design: TD-PRIV-09.
+//! Requirements: OPS-013, OPS-051, PRIV-024, SEC-052.
 
 use std::str::FromStr;
 

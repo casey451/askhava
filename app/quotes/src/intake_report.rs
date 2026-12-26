@@ -1,14 +1,8 @@
-//! The quotes half of the monthly intake accuracy report (OPS-040).
+//! Lists the cards with no quote and the quotes that needed more facts, for the monthly report.
 //!
-//! [`intake_report_ids`] gives, for a window `[from, to)` (the page passes an Arizona month), the
-//! job of each job card sent in it whose own 24-hour window ([`QUOTE_WINDOW`]) is over by `now`
-//! (a card sent near the end of the window still counts there once its 24 hours are over) with no
-//! quote of its business on the job that is not withdrawn (a withdrawn quote
-//! counts as none), and each quote received in it, not withdrawn, that said the business
-//! needed more information: `confirm_on_site` ticked or the `diagnostic_visit` format. That is
-//! derived from the two stored fields only; the notes are never read or parsed. IDs only,
-//! never a business's or homeowner's name, contact or words (PRIV-005); `portals` groups them by
-//! the job's category and question set through `jobs::api::report_facts` and `catalog::api`.
+//! The report shows how well the questions worked. "Needed more facts" comes from two stored
+//! fields; the notes are never read. IDs only.
+//! Requirements: OPS-040, PRIV-005.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

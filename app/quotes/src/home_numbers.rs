@@ -1,13 +1,9 @@
-//! The home page's three numbers (WEB-028).
+//! Works out the three numbers on the home page from real records, never from typed figures.
 //!
-//! [`home_numbers`] reads the append-only card and quote records, `quotes.job_card` (`sent_at`)
-//! and `quotes.quote` (`received_at`, confirmed quotes only), never a typed figure: the number of
-//! jobs with at least one card sent (one job is one request), the median time from a job's first
-//! card to its first quote, the average number of quotes per such job, the date range of those
-//! cards and the number of trades they cover (every job's trade read at once through
-//! `jobs::api::categories_of`, so it makes 2 statements however many jobs exist). Below
-//! the caller's threshold (`LAFTLY_HOME_NUMBERS_MIN_JOBS`, default 50) it answers `None` after
-//! 1 statement and reads no trade. Counts and times only; no business or homeowner detail.
+//! How many jobs went out, the usual time to a first quote and the average number of quotes. Below
+//! the setting `LAFTLY_HOME_NUMBERS_MIN_JOBS` it answers nothing, so the page shows none.
+//!
+//! Requirements: WEB-028.
 
 use jiff::{SignedDuration, Timestamp};
 use sqlx::PgConnection;

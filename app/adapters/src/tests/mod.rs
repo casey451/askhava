@@ -1,4 +1,4 @@
-//! The crate's unit tests, one file per task (D-481).
+//! The crate's unit tests, one file per topic.
 
 mod adapter_config;
 mod ai_endpoint;

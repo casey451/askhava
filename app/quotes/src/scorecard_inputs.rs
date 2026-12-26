@@ -1,14 +1,10 @@
-//! The pilot scorecard's quote inputs and PICK-052's returned-note record (OPS-039, OPS-047,
-//! PICK-040, PICK-052),
-//! read-only apart from [`record_note_returned`].
+//! Counts quotes for the owner's pilot scorecard, and records a note that was sent back.
 //!
-//! The trade of a job is the `category` of its first sent card (`quotes.shown_card`), and
-//! [`jobs_by_trade`] lists every job carded before `to` per trade, so the `payments` and `picks`
-//! readers, windowed on their own event times, see a pick or charge in the window on a job carded
-//! earlier. A request is one carded job; request-level inputs ([`request_quotes`],
-//! [`requests_with_quotes`]) are windowed on the job's first card `sent_at` (at or after `from`,
-//! before `to`), take [`jobs_carded_in`]'s list and count only quotes received before `to`. Business-level inputs are windowed on
-//! the quote's `received_at`. Counts and durations only; an empty window gives `None`.
+//! A request is one job whose cards went out, and its trade is the first card's. Figures about
+//! requests go by the day of the first card; figures about businesses go by the day of the quote.
+//! Only [`record_note_returned`] writes. Counts and times only.
+//!
+//! Requirements: OPS-039, OPS-047, PICK-040, PICK-052.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;

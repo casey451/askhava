@@ -1,15 +1,10 @@
-//! A homeowner's wrong-license report pauses a pest business's pest jobs until it sends a license
-//! number the homeowner or the owner can find on the Department's search (LIC-047).
+//! Not connected yet: pauses a business's pest jobs when a homeowner reports its license as wrong.
 //!
-//! [`report_pest_license_wrong`] sets `paused_at` on the business's `pest_management` row in
-//! `licensing.business_license`, writes one `licensing.pest_license_paused` audit row (field
-//! `paused_at`) and raises one `licensing.pest_license_reported` owner-inbox alert whose subject is
-//! the business ID, so the owner can check; [`replace_pest_number`] stores the found number under
-//! [`PestAttestation::new`]'s rule, clears `paused_at` and writes one
-//! `licensing.pest_number_replaced` audit row (field `license_number`). Each runs in one
-//! transaction (JOB-005, R11); no audit row, alert or error carries the number or a homeowner
-//! detail (PRIV-028). `holder_for` reads a paused row as `reported_wrong`, so the rules give
-//! `NoCard(PestPaused)` for every pest job type until the replacement.
+//! No page or text leads here (see `docs/status.md`). [`report_pest_license_wrong`] pauses the
+//! business and alerts the owner, and [`replace_pest_number`] stores a number that was found on the
+//! state's search and ends the pause. Each is one transaction with one audit row, which never holds
+//! the number or a homeowner's detail. While paused, the rules give the business no pest card.
+//! Requirements: JOB-005, LIC-047, PRIV-028.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -45,9 +40,9 @@ pub enum PestReplacement {
     NoPestLicense,
 }
 
-/// LIC-047: a homeowner reported `business`'s pest license wrong; pauses its pest jobs from
-/// `at` with one audit row and one owner-inbox alert, in one transaction. The actor is
-/// `Actor::System`: no homeowner detail is recorded.
+/// Pauses `business`'s pest jobs from `at` after a homeowner reported its license as wrong, with
+/// one audit row and one alert for the owner, in one transaction. The actor is `Actor::System`: no
+/// homeowner detail is recorded (LIC-047).
 ///
 /// # Errors
 ///

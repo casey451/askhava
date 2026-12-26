@@ -1,6 +1,7 @@
-//! Garage door work never reaches a handyman at any price (LIC-005, D-7629; TD-LIC-01, TD-LIC-09):
-//! the homeowner's words in English and Spanish, the candidate job types, and the paint, seal,
-//! trim and nearby work a handyman may still do. Every text is fake.
+//! Tests that garage door work never reaches a handyman, at any price.
+//! It covers both languages, and the nearby work a handyman may still do. Every text is fake.
+//! Test design: TD-LIC-01, TD-LIC-09.
+//! Requirements: LIC-005.
 
 use crate::api::{
     CityListStanding, Eligibility, Holder, Job, JobRequest, LicenseKind, NeverHandyman,

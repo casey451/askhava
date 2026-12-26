@@ -1,19 +1,13 @@
-//! The TXT-040 check on the homeowner's update texts after intake: short sentences, the link to
-//! her private quote page (PICK-010), and no quote details outside the LIST reply (TXT-031) and
-//! the lapsed-pick text (PICK-046) (WORD-024).
+//! Checks the texts homeowners get about their quotes: short sentences and a link, no prices.
 //!
-//! [`UPDATE_TEXTS`] names every homeowner update template after intake that tells her about her
-//! quotes, with its [`Shape`], and the other texts after intake whose wording other requirements
-//! fix ([`Shape::Capped`], the 20-word limit only). Every other homeowner template is named in
-//! [`NOT_UPDATE_TEXTS`], so a new one is listed in one or the other before the tests pass. A
-//! sentence no requirement fixes has at most [`SHORT`] words; every sentence, fixed or not, at most
-//! [`LIMIT`]. A sentence ends at ".", "?" or "!" before a space or
-//! the end, or at a line break; the "Laftly:" opening (WORD-008) is not counted and a `{name}`
-//! placeholder or a link is one word. [`check`] judges one text and [`scan`] every listed template
-//! in both languages; `src/tests/update_texts.rs` runs both (TD-TXT-25).
+//! [`UPDATE_TEXTS`] lists the texts that are checked and [`NOT_UPDATE_TEXTS`] all the others, so a
+//! new one must go on one list before the tests pass. A sentence we are free to word has at most
+//! [`SHORT`] words, and any sentence at most [`LIMIT`]. A link or a `{name}` counts as one word.
+//! Prices may appear only in the LIST reply and the text about a pick that ran out. That last text
+//! is not a template, so this check does not see it.
 //!
-//! The lapsed-pick text (PICK-046) has no template yet; its owner adds it here as a
-//! [`Shape::List`] entry, since it lists the other quotes.
+//! Test design: TD-TXT-25.
+//! Requirements: PICK-010, PICK-046, TXT-031, TXT-040, WORD-008, WORD-024.
 
 use laftly_core::api::brand;
 use laftly_messaging::api::{Language, Registry};

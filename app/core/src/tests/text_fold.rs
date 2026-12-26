@@ -1,5 +1,4 @@
 //! Tests for the one text normalization every screen reads through.
-//! Decisions: D-7425.
 //!
 //! Every decimal digit, dash and invisible mark is covered, the steps are stable, and every hostile
 //! spelling [`disguises`] makes folds back to the plain text, so a screen that reads through

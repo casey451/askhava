@@ -1,13 +1,9 @@
-//! INT-029's emergency choice on a job already open (PICK-044, PICK-043).
+//! Marks an open job as an emergency when the homeowner chooses that later.
 //!
-//! A job is created with `emergency` from the first text's 911-list match; the homeowner may choose
-//! "emergency" later, at INT-006's urgent choice. [`mark_emergency`] then sets the flag false to
-//! true, never back, so every reader (PICK-044's 60-minute Confirm and card-fix windows, the
-//! facts rule of T340, the HOLD refusal of PICK-043, the release order and the quiet-hours
-//! exemptions) sees the chosen emergency. Like a guarded update it bumps `version` and
-//! `timer_version`, so a pending timer counted on the ordinary clock goes stale, and it queues the
-//! current status's timer again under the new fence, in the caller's transaction; the daily timer
-//! backstop finds that timer by the same key.
+//! [`mark_emergency`] only ever sets the mark. The job's timer was counted on the ordinary clock,
+//! so this also makes that timer stale and queues it again on the emergency clock, in the caller's
+//! transaction. The daily timer check then finds the new one by the same key.
+//! Requirements: INT-006, INT-029, PICK-043, PICK-044.
 
 use jiff::Timestamp;
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};

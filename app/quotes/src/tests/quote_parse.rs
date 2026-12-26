@@ -1,7 +1,7 @@
-//! TD-PICK-01 (pure window), TD-PICK-02 (the fields a checked quote keeps) and the quote-form
-//! cases of TD-FEE-27 (PICK-001, PICK-002, PICK-053, FEE-043, FEE-044, LIC-019). Fees are
-//! `payments`' (D-491): here only the format, the range an hourly quote stands for and what the
-//! form refuses. All amounts and words are made up.
+//! Tests the reading of a quote form and the 24 hours a business has to quote.
+//! Fees are tested in `payments`. All amounts and words are made up.
+//! Test design: TD-PICK-01, TD-PICK-02, TD-FEE-27.
+//! Requirements: FEE-043, FEE-044, LIC-019, PICK-001, PICK-002, PICK-053.
 
 use jiff::Timestamp;
 use laftly_licensing::api::{LicenseKind, QuoteRefusal};

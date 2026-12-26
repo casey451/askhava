@@ -1,9 +1,9 @@
-//! The records `licensing`'s rules read and return: the category's license kind, the other state
-//! agencies, the pest attestation, the city-list standing, the business's licenses and the outcome
-//! (LIC-011 to LIC-016, LIC-028 to LIC-031, LIC-047).
+//! The types the licensing rules read and return.
 //!
-//! Nothing here holds a homeowner's detail. A city-list record holds a business's own names, so it
-//! has no `Debug` and never reaches a log (PRIV-016).
+//! Nothing here holds a homeowner's detail. A city list record holds a business's own names, so it
+//! has no `Debug` and never reaches a log.
+//! Requirements: LIC-011, LIC-012, LIC-013, LIC-014, LIC-015, LIC-016, LIC-028, LIC-029, LIC-030,
+//! LIC-031, LIC-047, PRIV-016.
 
 use std::collections::BTreeSet;
 

@@ -1,11 +1,11 @@
-//! AI (`laftly-ai`, layer 3): the intake reading through the AI adapter, strict schemas, no tools,
-//! versioned instructions, the AI-021 output screen, the AI-019 output checks and writer fallbacks
-//! and the AI-008 zero-retention gate (AI-001, AI-005, AI-006, AI-008, AI-010, AI-013 to AI-015,
-//! AI-019, AI-021 to AI-025).
+//! Everything that uses the AI (`laftly-ai`, layer 3).
 //!
-//! `ai` accepts only `ScrubbedText` (AI-004), sends it through `adapters`' AI client to the Claude
-//! Messages API only (AI-001), and keeps only schema-checked fields (AI-005). Other crates reach it
-//! only through [`api`]; nothing it returns is executed (AI-006).
+//! It reads a homeowner's request, checks AI-written text, and decides whether the AI may run at
+//! all. It accepts only `ScrubbedText`, sends it to the Claude Messages API and nowhere else,
+//! offers the model no tools, and keeps only the fields its schemas name. Nothing the AI returns is
+//! ever run as an instruction. Other crates use only [`api`].
+//! Requirements: AI-001, AI-004, AI-005, AI-006, AI-008, AI-010, AI-013, AI-014, AI-015, AI-019,
+//! AI-021, AI-022, AI-023, AI-024, AI-025.
 
 pub mod api;
 mod budget;

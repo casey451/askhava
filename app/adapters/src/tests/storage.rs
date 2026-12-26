@@ -1,6 +1,6 @@
-//! T275's cases: write-once storage under competing writers (TD-SEC-39), and
-//! object delete and list with the Twilio body delete (TD-PRIV-19; SEC-018,
-//! PRIV-009, PRIV-027, TXT-020, D-1841). Fake data only.
+//! Tests write-once storage under racing writers, delete and list, and the text body delete.
+//! Test design: TD-SEC-39, TD-PRIV-19.
+//! Requirements: PRIV-009, PRIV-027, SEC-018, TXT-020.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};

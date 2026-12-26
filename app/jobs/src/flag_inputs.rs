@@ -1,12 +1,9 @@
-//! The owner flag inputs from `jobs` (OPS-031).
+//! Records check-in answers, and counts the unhappy ones for the owner's warning flags.
 //!
-//! [`record_check_in_answer`] writes one `ops` audit row per applied check-in answer (action
-//! [`CHECK_IN_ANSWER`], subject the job, field code `<day3|day14>_<answer>`, a code name only,
-//! PRIV-028) in the caller's transaction. [`connected_by_window`] reads, for given job IDs and a
-//! month, the jobs that became Connected in it and those of them whose connection drew a day-3 NO
-//! or OTHER: a row counts for a connection only when written at or after that move into Connected
-//! and before the job's next one, in any month. Counts and IDs only; the 30% and the two
-//! months are T524's settings.
+//! [`record_check_in_answer`] writes one audit row per answer, as a code name only.
+//! [`connected_by_window`] gives a month's connected jobs and those whose homeowner then said NO or
+//! OTHER. An answer counts for a connection only when it came after it and before the next one.
+//! Requirements: OPS-031, PRIV-028.
 
 use std::collections::{HashMap, HashSet};
 

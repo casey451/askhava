@@ -1,8 +1,8 @@
-//! A phone number spelled in words, or typed and spelled together, never leaves in an AI text.
-//! Requirements: AI-019, CARD-008. Decisions: D-988, D-7653. Hermes: L-2582, L-2592.
+//! Tests that a phone number spelled in words never leaves in an AI text.
 //!
-//! Each text is checked against itself as her words, so only the CARD-008 contact check can refuse
-//! it. Fake numbers only.
+//! Each text is checked against itself as the homeowner's words, so only the contact check can
+//! refuse it. Fake numbers only.
+//! Requirements: AI-019, CARD-008.
 
 use crate::output_checks::{Against, CheckHit, check_output};
 use crate::schemas::TextKind;

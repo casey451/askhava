@@ -1,5 +1,4 @@
 //! Cuts names: the ones a text states or signs, the vault's, and those stated earlier.
-//!
 //! No word of [`NEVER_A_NAME`] is ever cut, so an opt-out after a name is still heard.
 //! Requirements: AI-002, AI-003, AI-020, CON-010.
 
@@ -126,7 +125,7 @@ pub(super) fn never_a_name(key: &str) -> bool {
     parts.peek().is_some() && parts.all(|part| NEVER_A_NAME.contains(&part))
 }
 
-/// Whether the second word after a trigger, word `j`, stays (INT-038, D-6102 AR-01): one
+/// Whether the second word after a trigger, word `j`, stays (INT-038): one
 /// on [`AGE_WORDS`] always; one on [`READ_WORDS`] when the first word was kept, or else only
 /// before a digit, a number word, an [`AGE_WORDS`] word or an age unit ("I'm Ana Miles and"
 /// still loses "Miles", "This is Zelda I'm 12" keeps "I'm").
@@ -148,14 +147,14 @@ fn second_kept(tokens: &[Token], j: usize, first_cut: bool) -> bool {
 /// The one-letter words the INT-038 stop reads besides those on [`AGE_WORDS`] and [`READ_WORDS`]:
 /// "m" of a split "I'm" (`intake` `age.rs`, `age_school.rs`) and the digit ordinal ending "o"
 /// (TD-INT-61's grammar table, TD-INT-66). Never removed as a vault or remembered name (AI-003),
-/// while any other one-letter name word is (CR-VAULT V08).
+/// while any other one-letter name word is.
 const READ_LETTERS: &[&str] = &["m o"];
 
 /// Every word of the vault name, common words too ("Joy Early"), and of each remembered name, as
-/// its [`name_parts`], but never a [`NEVER_A_NAME`] word, so a name stored before D-2621 that is
+/// its [`name_parts`], but never a [`NEVER_A_NAME`] word, so an old stored name that is
 /// one is ignored (AI-003, AI-020, CON-010), nor a [`read_word`], so a child's stated age reaches
 /// the INT-038 stop (AI-003; accepted residual: such a name word stays). Any other
-/// one-letter word is removed ("Q's garage", CR-VAULT V08). A word goes when any of its
+/// one-letter word is removed ("Q's garage"). A word goes when any of its
 /// own parts is a name part ("Ana/Bob", "the Ortiz family" for "Ortiz-Rosa", "Jose" for "José",
 /// "Steve" after "Steve's"), unless the whole word is a read word ("pick-up").
 pub(super) fn mark_known(

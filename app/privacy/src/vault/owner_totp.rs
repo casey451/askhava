@@ -1,10 +1,8 @@
-//! The owner's authenticator (TOTP) secret, sealed for `portals` under `VAULT_KEY` (SEC-005,
-//! PRIV-002, PRIV-024).
+//! Seals the secret behind the owner's authenticator app, for `portals`.
 //!
-//! `portals.owner_factor.totp_secret` holds what [`Vault::seal_owner_totp`] returns. The associated
-//! data names that column, the owner and the factor row, so no contact field opens through these
-//! two calls, and a sealed secret copied to another factor or owner opens nowhere. It is no
-//! person's contact detail, so it is not a counted vault read (PRIV-003).
+//! It is sealed for one owner and one sign-in factor, so a copy moved to another row opens nowhere.
+//! It is nobody's contact detail, so it is not counted as a vault read.
+//! Requirements: PRIV-002, PRIV-003, PRIV-024, SEC-005.
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;

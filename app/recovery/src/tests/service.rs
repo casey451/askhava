@@ -1,8 +1,7 @@
-//! TD-OPS-04 (OPS-013, OPS-018, OPS-019; D-3889, D-4932): the drill's replay-and-record step
-//! against a fake Stripe list and an empty outbox, and its restore step's refusals. Stripe
-//! unreachable is waited for over whole replays and never guessed; what the replay lists raises
-//! one High alert; every drill that restored is one `recovery.restore_drill` row. The restore of
-//! a real export is `tests/recovery/tests/local_drill.rs`. Fake data only.
+//! Tests the restore drill: what it refuses, how it waits, and what it records.
+//! The restore of a real export is in `tests/recovery/tests/local_drill.rs`. Fake data only.
+//! Test design: TD-OPS-04.
+//! Requirements: OPS-013, OPS-018, OPS-019.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};

@@ -1,26 +1,28 @@
 # `laftly-core` file map
 
-Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
+One line per source file: the first sentence of its header. If a file is missing here, `src/` is the truth.
 
 - `src/api.rs`: The public face of `laftly-core`: everything other crates may call.
-- `src/brand.rs`: The brand as data.
-- `src/clock.rs`: The injectable clock, Arizona time and the business clock.
-- `src/db.rs`: The database: the pool, the embedded migrations and the guarded-update outcome.
-- `src/db_metrics.rs`: Database measurements, numbers only: statements run and pool-acquire waits.
-- `src/homeowner_terms.rs`: The published homeowner Terms, compiled in once: a page or text pick accepts them, stored with their version and SHA256.
-- `src/ids.rs`: Derived IDs and link tokens.
-- `src/lib.rs`: The shared kernel.
-- `src/logging.rs`: Logging that cannot show personal data.
-- `src/money.rs`: Parse typed dollar amounts for quote prices and job limits.
-- `src/queue_health.rs`: The worker's health as the task queue shows it, for `/healthz`.
-- `src/rate_limit.rs`: Rate-limit counters and the client IP they are keyed on.
-- `src/settings.rs`: Validated settings, parsed once at startup from `LAFTLY_*` pairs.
+- `src/brand.rs`: The brand name, phone, email and web address as data, so no other code spells them out.
+- `src/clock.rs`: The clock, Arizona time and the business day.
+- `src/db.rs`: Connects to the database, runs the migrations and reads the result of a guarded update.
+- `src/db_metrics.rs`: Counts database statements and measures waits for a connection, in numbers only.
+- `src/homeowner_terms.rs`: The published homeowner Terms, compiled in once with their version and fingerprint.
+- `src/ids.rs`: Makes IDs and link tokens that can't be guessed but can be made again.
+- `src/lib.rs`: What every other crate needs and none of them owns (`laftly-core`, layer 0).
+- `src/logging.rs`: Logging that can't show personal data.
+- `src/money.rs`: Reads a dollar amount that a person typed, for quote prices and job limits.
+- `src/queue_health.rs`: Says whether the background worker is doing its work, for the `/healthz` page.
+- `src/rate_limit.rs`: Counts requests against a limit, and works out which address a request came from.
+- `src/settings.rs`: Reads and checks every setting once, when a program starts.
 - `src/settings/keys.rs`: The name of every `LAFTLY_*` setting, and the defaults of most optional ones.
-- `src/settings/parse.rs`: Reads and checks each value; an error names the key and never echoes the value.
-- `src/task_queries.rs`: Checks unfinished tasks by key prefix and verifies an exact key for a task ID.
-- `src/tasks.rs`: The database task queue: every timer and event a worker runs.
-- `src/test_control.rs`: The test-control router: clock advance and delivered-message reads, for e2e runs only.
+- `src/settings/parse.rs`: Reads and checks each setting's value; an error names the setting and never shows the value.
+- `src/spoken_numbers.rs`: The number words a phone number can be spelled in, English and Spanish, for every text screen.
+- `src/task_queries.rs`: Questions other modules ask the task queue before they decide something. Read only.
+- `src/tasks.rs`: The task queue in the database: every timer and event the worker runs.
+- `src/test_control.rs`: Lets browser tests move the clock and read the messages that were delivered.
 - `src/text_fold.rs`: One normalization for every text screen, so a screen reads what a reader sees.
-- `src/webhooks.rs`: The one webhook dedupe helper every module uses.
-- `src/tests/`: in-crate tests (9 files).
+- `src/web_host.rs`: Reads the host of a web address exactly as the HTTP client will.
+- `src/webhooks.rs`: Makes sure a vendor's repeated webhook changes nothing the second time.
+- `src/tests/`: unit tests (9 files).
 - `data/`: 1 file.

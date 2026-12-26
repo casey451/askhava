@@ -1,17 +1,13 @@
-//! The texting adapter: Twilio Messaging behind one trait (SEC-018, SEC-032).
+//! The texting adapter: sends one finished text through Twilio.
 //!
-//! Sends one rendered text; consent, quiet hours, the suppression list and the
-//! template choice are `messaging`'s work before it calls here. The derived key
-//! rides in `X-Laftly-Message-Key`, a stand-in-only marker Twilio ignores
-//! (OPS-017; recovery matches Twilio's list by `To`, `From` and `DateSent`).
-//! With a status URL set ([`TwilioSms::with_status_callback`]) every
-//! create carries `StatusCallback`, the only way Twilio posts a message's
-//! delivery status (TXT-013, TXT-014, CARD-019, SEC-016). [`SmsBodyDelete`] redacts a text's body at Twilio for
-//! the day-31 purge (PRIV-027, TXT-020). [`SmsBodyRead`] reads an
-//! inbound text's body back from Twilio's copy for the bounded retry of a text
-//! a module error stopped, which never stores it (TXT-012, TXT-020).
-//! [`SmsMediaDelete`] deletes a picture text's media at Twilio once its photo is stored
-//! (INT-044).
+//! Consent, quiet hours, the opt-out list and the wording are `messaging`'s work before it calls
+//! here. Every text carries a `StatusCallback` address when one is set, because Twilio reports
+//! delivery no other way. The derived key travels in a header that only the stand-in reads. It can
+//! also blank an old text's body at Twilio, read an incoming body back for a retry, and delete a
+//! picture once the photo is stored.
+//!
+//! Requirements: CARD-019, INT-044, OPS-017, PRIV-027, SEC-016, SEC-018, SEC-032, TXT-012, TXT-013,
+//! TXT-014, TXT-020.
 
 use std::future::Future;
 use std::time::Duration;

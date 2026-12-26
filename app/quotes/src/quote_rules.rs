@@ -1,13 +1,9 @@
-//! The rules a quote is checked against, read from the stored job, catalog and card (PICK-053,
-//! LIC-019, LIC-025).
+//! Reads the rules one quote must meet from the stored job, catalog and card.
 //!
-//! [`quote_rules`] builds the [`QuoteRules`] that `intake::parse_quote` takes, so the served quote
-//! form checks a quote against its job: the job type and category come from the job's latest
-//! `jobs::api::job_facts` row (as `quote_facts` reads the job type), the format, construction flag
-//! and license rule from `catalog::api::category`, the handyman flag from the business's own
-//! `quotes.job_card` row (the card it was sent) and the certification tick from the caller. It
-//! never guesses: a job with no facts, a category or job type not in the catalog, or a business
-//! that was sent no card reads none.
+//! The price form, whether it is construction, and whether the business got its card as a handyman.
+//! It never guesses: with no stored facts, an unknown category or no card, there are no rules to
+//! give.
+//! Requirements: LIC-019, LIC-025, PICK-053.
 
 use laftly_catalog::api::category;
 use laftly_jobs::api::job_facts;

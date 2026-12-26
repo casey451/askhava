@@ -1,16 +1,12 @@
-//! The homeowner texts about quotes: the first-quote text, the quote-count updates and their
-//! 3-hour gap, the LIST text and the cards-out text (TXT-016, TXT-017, TXT-031 to TXT-033,
-//! WORD-011, PICK-002, PICK-003).
+//! Writes the homeowner's texts about quotes, and decides when an update is due.
 //!
-//! This module only builds words and decides when a quote text is due; it sends nothing and holds
-//! no homeowner detail. `intake` finds the homeowner, her language and phone zones, fills the
-//! private quote-page link (never kept here, SEC-037), applies quiet hours and queues the outbox
-//! row. Every fixed sentence is a `messaging` template (`first_quote`, `quote_update`, `quote_list`,
-//! `quote_list_which`, `request_out` and its `request_out_*` additions), in English and Spanish.
+//! The first quote, more quotes, the LIST reply and "your request is out". It sends nothing and
+//! holds no homeowner detail: `intake` finds the person, adds the private link and sends in texting
+//! hours. A price is printed exactly as the business gave it, never converted or rounded. The first
+//! text names no price. The fixed sentences are `messaging`'s templates, in both languages.
 //!
-//! A quote's amount and period are printed exactly as the business stored them: this module has no
-//! conversion, rounding or suggestion (WORD-011). The first-quote text carries no amount at
-//! all; the amounts are in the LIST text and on the quote card.
+//! Requirements: PICK-002, PICK-003, SEC-037, TXT-016, TXT-017, TXT-031, TXT-032, TXT-033,
+//! WORD-011.
 
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};

@@ -1,34 +1,14 @@
-//! The card pool: everything matching needs to send one job's cards, read at send time
-//! (CARD-001, CARD-002, CARD-004,
-//! CARD-016, BIZ-049, CON-020, LIC-043).
+//! Reads everything needed to choose who gets a job's card, at the moment it is sent.
 //!
-//! [`card_pool`] builds the [`CardJob`] (the job's own town only; the stored candidates,
-//! each with its category's license rule from the stored catalog; the scrubbed description) and
-//! the business pool for it: the businesses serving the town (`businesses::api::businesses_in_towns`)
-//! whose status `receives_cards` and for which `may_get_cards` holds now, each with its towns,
-//! ticked job types, overflow switch and licensing holder (`businesses::api::holding`, with a
-//! no-license business's stored names as `Known.city_names`, so a city-list match can stand;
-//! never an owner name), filtered through [`capable_pool`] by the job's band floor and recurring
-//! flag; and the owner pauses (`ops::api::is_paused`: the "all" switch and the category's trade
-//! switch). It never names another module's table.
+//! [`card_pool`] gathers the job's town and possible job types, the businesses that serve the town
+//! or whose radius reaches the job, their licenses and ticks, and the owner's pauses. A business
+//! keeps its state license classes only while its latest daily check is Active; [`card_pool_at`],
+//! which the card sender uses, also wants that check to be recent. [`pair_coverage`] counts who
+//! could take a request, and [`pair_pool_at`] sends to those same ones. A job with no known ZIP
+//! center is matched by town only.
 //!
-//! CARD-024: with the job's ZIP, [`card_pool`] also fills the [`Reach`]:
-//! the job's centroid (`catalog::api::zip_location`) and, for every other business with a service
-//! area, whatever town it serves, its base ZIP centroid and radius, all read in one statement
-//! (`businesses::api::service_areas`); a business whose radius reaches the job
-//! joins the pool by the same reads and skips, so a send scans `businesses.service_area` once,
-//! whatever the number of businesses with one. A job with no
-//! ZIP or no centroid, or a business with no service area or a base with no centroid, is towns only.
-//!
-//! CARD-015, LIC-008: a business keeps its ROC classes only while its
-//! latest daily check overall is Active (`licensing::api::latest_check_allows_card`).
-//! [`card_pool_at`], the card senders' entry, also needs that check under LIC-008's 72 hours old
-//! at the caller's `now`; plain [`card_pool`] (coverage counts and display names) has no clock
-//! and does not test the age. Neither reads the wall clock or the database's.
-//!
-//! [`pair_coverage`] counts a request's coverage from its stored (trade,
-//! job type) pairs, each candidate under its own trade's license rule, as INT-017 tells it, and
-//! [`pair_pool_at`] sends to the same pairs; each pair's trade pause applies (CARD-016).
+//! Requirements: BIZ-049, CARD-001, CARD-002, CARD-004, CARD-015, CARD-016, CARD-024, CON-020,
+//! INT-017, LIC-008, LIC-043.
 
 use std::collections::BTreeSet;
 
@@ -56,6 +36,9 @@ use crate::rules::coverage_in_reach;
 use crate::service::MIN_ACTIVE_BUSINESSES;
 
 /// What one job's card send needs (CARD-001, CARD-016, CARD-020).
+///
+/// Everything is read when the card is sent, never earlier, so a business that paused, lost its
+/// license or changed its towns since the request began is treated as it stands now.
 #[derive(Debug, Clone)]
 pub struct CardPool {
     /// The shipped license map matching reads (LIC-043).
@@ -80,9 +63,20 @@ fn biz<T>(result: Result<T, BusinessesError>) -> Result<T, QuotesError> {
     result.map_err(|_| QuotesError::Business)
 }
 
-/// CARD-001, CARD-002, CARD-016, CARD-024, BIZ-049: the pool for a job in `town` at `zip`
-/// (none: towns only) with the stored card's `facts`, scrubbed `text` and the homeowner's band
-/// floor (`None` when unanswered).
+/// Gathers the businesses that may get a job's card (CARD-001, CARD-002, CARD-016, CARD-024,
+/// BIZ-049).
+///
+/// - `town` is the job's own town. With `zip`, a business in another town joins too when its
+///   radius reaches the center of that ZIP; without it, or when a center is not known, only towns
+///   count.
+/// - `facts` holds the stored category and its possible job types, and `text` the scrubbed words.
+/// - `band_floor_cents` is the low end of the size or budget the homeowner chose, or `None`. A
+///   business whose largest job is below it is left out.
+///
+/// A business is in the pool only when its status lets it receive cards and its welcome email has
+/// gone. The licenses, ticks and pauses come along, for `rules` to judge. This function does not
+/// ask how old a license check is, so it suits counts and names; to send a card, use
+/// [`card_pool_at`].
 ///
 /// # Errors
 /// [`QuotesError::Database`] when the catalog, the town or a pause cannot be read (an unknown
@@ -208,6 +202,12 @@ pub async fn pair_coverage(
 }
 
 /// What [`pool_for`] reads: every business the job reaches, unless it is told otherwise.
+///
+/// It is one struct so that the five functions above differ only in what they put here, and a rule
+/// about who is in the pool is written once.
+///
+/// Neither this file nor `rules` looks at the clock: the time comes from the caller, so a test can
+/// send a card at any moment it likes.
 struct Read<'a> {
     /// How new a business's latest Active daily check must be for it to keep its ROC classes.
     fresh: Freshness,

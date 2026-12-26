@@ -1,8 +1,10 @@
-//! The business clock and the emergency clock of every waiting status, and the pure rules of
-//! JOB-015 and JOB-025 (TD-JOB-03: JOB-007, JOB-010 to JOB-015, JOB-025, JOB-026, TXT-042).
+//! Tests how long each status waits, on the business day and on the emergency clock.
 //!
-//! Times are written in UTC; Arizona is UTC-7 all year (JOB-007, D-004). The database cases,
-//! the texts and the timers firing are in `tests/integration/tests/job_timers.rs`.
+//! Times are written in UTC; Arizona is UTC-7 all year. The database cases are in
+//! `tests/integration/tests/job_timers.rs`.
+//! Test design: TD-JOB-03.
+//! Requirements: JOB-007, JOB-010, JOB-011, JOB-012, JOB-013, JOB-014, JOB-015, JOB-025, JOB-026,
+//! TXT-042.
 
 use jiff::Timestamp;
 

@@ -1,10 +1,11 @@
-//! The release mint can be taken once per process (TD-SEC-11; SEC-030, D-488).
+//! Tests that the maker of release proofs can be taken once per process.
 //!
-//! `server` takes [`release_mint`] once and hands it to `payments`; a second call panics, so no
-//! second minter of `ReleaseProof`s can exist. This is the only test in this crate that calls
-//! `release_mint()` (D-751): another caller in the same test process would take the mint first.
-//! The compile-fail cases that no other crate can forge a proof are in
-//! `tests/security/ui/forge_release_proof_*.rs`.
+//! `server` takes [`release_mint`] once and hands it to `payments`; a second call panics. This is
+//! the only test in this crate that may call it, because another caller in the same process would
+//! take it first. `tests/security/ui/forge_release_proof_*.rs` show that no other crate can forge a
+//! proof.
+//! Test design: TD-SEC-11.
+//! Requirements: SEC-030.
 
 use sqlx::types::Uuid;
 

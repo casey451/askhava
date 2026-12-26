@@ -1,7 +1,7 @@
-//! The newest audit row of one action (OPS-013, OPS-008): how a
-//! module that may not call `recovery` (`portals`, the weekly digest) reads the last backup or
-//! test-restore result from the audit entry `recovery` writes with each `recovery.backup_check`
-//! row. Record IDs, code names and a time only (PRIV-028).
+//! Reads the newest audit row of one kind.
+//! The portal and the weekly digest use it for the last backup result, since they may not ask
+//! `recovery`.
+//! Requirements: OPS-008, OPS-013, PRIV-028.
 
 use sqlx::PgConnection;
 

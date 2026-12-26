@@ -1,8 +1,8 @@
-//! A gate or door code joined to its cue by a mark, or a cue joined to the word before it, is cut
-//! as the spaced form is (AI-002, D-2622; Hermes L-0895, D-7651).
+//! Tests that a gate or door code is cut even when a mark joins it to the words around it.
 //!
-//! Each shape loses its digits, in English and Spanish, and at least as many honest home-repair
-//! lines with the same words and marks keep every word. All codes are fake.
+//! At least as many honest home-repair lines with the same words and marks keep every word. All
+//! codes are fake.
+//! Requirements: AI-002.
 
 use std::time::{Duration, Instant};
 

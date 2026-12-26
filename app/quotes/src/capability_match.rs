@@ -1,13 +1,9 @@
-//! The capability skips of CARD-001 left to T155 (BIZ-049, CARD-001). Pure
-//! functions, no database.
+//! Skips a business whose own answers say the job is not for it. No database.
 //!
-//! A business is skipped when its largest-job answer is below a size or budget band the homeowner
-//! gave (the band's floor is above the limit, so the band lies entirely above it), or when it
-//! answered no to recurring work and a candidate job type is recurring. A business that has not
-//! answered (no `businesses.capability` row) is skipped by neither. [`capable_pool`] drops the
-//! skipped businesses before `rules::match_job` runs, so the skips hold for checklist and
-//! overflow cards alike; the caller reads the answers with `businesses::api::capabilities` and the
-//! recurring flag with `businesses::api::is_recurring`.
+//! It is skipped when the job is bigger than the largest it takes, or when the work repeats and it
+//! does not do repeating work. A business that never answered is not skipped. This runs before
+//! matching, so it holds for every kind of card.
+//! Requirements: BIZ-049, CARD-001.
 
 use std::collections::BTreeMap;
 

@@ -1,5 +1,7 @@
-//! The AI-019 output checks and their fallbacks, over generated stand-in outputs (TD-AI-08,
-//! TD-AI-10; AI-019, AI-021, CARD-008, CARD-010, WORD-003, WORD-022, D-492, D-493). Fake data only.
+//! Tests the checks on AI-written text, and their fallbacks, over generated outputs.
+//! Fake data only.
+//! Test design: TD-AI-08, TD-AI-10.
+//! Requirements: AI-019, AI-021, CARD-008, CARD-010, WORD-003, WORD-022.
 
 use laftly_catalog::api::RESTRICTED_WORDS;
 use proptest::prelude::*;

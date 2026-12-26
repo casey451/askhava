@@ -1,13 +1,9 @@
-//! The business job page's lookups
-//! (CARD-023, CARD-019, PICK-051, SEC-019).
+//! Finds the job behind a number in a business's portal, only if the business got its card.
 //!
-//! [`carded_job`] turns the number in `/b/jobs/{j}` into the job only when its card went to the
-//! signed-in business: `jobs::api::job_by_number` first (`jobs` owns `jobs.job_number` and may not
-//! call `quotes`), then `page_counts`' card test on `quotes.job_card`, so an unknown number and
-//! another business's job are the same `None` before anything else is read. [`carded_job_id`] is
-//! the same card test for a job ID (the sign-up done screen links each open job by its UUID).
-//! [`quote_standing`] says where the business's own quote on the job stands, for the page's
-//! PICK-051 controls; `server` adds a job's accepted pick, which `quotes` cannot read.
+//! An unknown number and another business's job give the same `None`, so the page never tells them
+//! apart. [`quote_standing`] says where the business's own quote stands; `server` adds the pick,
+//! which this crate can't read.
+//! Requirements: CARD-019, CARD-023, PICK-051, SEC-019.
 
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

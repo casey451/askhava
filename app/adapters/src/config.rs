@@ -1,13 +1,12 @@
-//! Adapter mode and Twilio settings, parsed once at startup (SEC-002, SEC-032, CALL-017).
+//! Reads the Twilio settings and the adapter mode once, when a program starts.
 //!
-//! `LAFTLY_ADAPTER_MODE_TWILIO` picks `stand_in`, `sandbox` or `live`; `live`
-//! is accepted only with `APP_ENV=live`, and neither `stand_in` nor `sandbox`
-//! (test credentials) is accepted there (SEC-002).
-//! The mode only picks the default base URLs; a base URL setting overrides
-//! them and passes `check_base_url`, so a stand-in URL stops a live startup
-//! (TD-SEC-13). The masked-number pool is a fixed list from settings whose
-//! length must equal the pool size, 10 unless set (CALL-017): the app
-//! never buys a number. Errors name the key, never the value (SEC-001).
+//! `LAFTLY_ADAPTER_MODE_TWILIO` is `stand_in`, `sandbox` or `live`. `live` is accepted only with
+//! `APP_ENV=live`, and nothing else is accepted there. A stand-in address stops a live start. The
+//! masked phone numbers are a fixed list whose length must equal the pool size (10 unless set): the
+//! app never buys a number. An error names the setting, never its value.
+//!
+//! Test design: TD-SEC-13.
+//! Requirements: CALL-017, SEC-001, SEC-002, SEC-032.
 
 use std::collections::HashMap;
 
@@ -140,7 +139,7 @@ impl TwilioConfig {
         })
     }
 
-    /// The validated environment the mode was checked against (SEC-002; T915 stand-in media gate).
+    /// The validated environment the mode was checked against (SEC-002).
     #[must_use]
     pub fn environment(&self) -> Environment {
         self.environment

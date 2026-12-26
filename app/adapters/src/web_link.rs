@@ -1,6 +1,6 @@
-//! A link as a browser and the guarded fetch read it (BIZ-052): parsed by
-//! the HTTP client's WHATWG parser, so dot segments, `%2e` and backslashes are resolved and the
-//! host is folded before any check looks at it.
+//! Reads a web link the same way a browser and the guarded fetch do.
+//! It resolves dots, `%2e` and backslashes and folds the host before any check looks at the link.
+//! Requirements: BIZ-052.
 
 /// A parsed link: its normal form, host and the path, query and fragment after the host.
 #[derive(Debug, Clone, PartialEq, Eq)]

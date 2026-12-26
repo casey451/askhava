@@ -1,12 +1,10 @@
-//! Property tests of the licensing rules (TD-LIC-06, TD-LIC-12, TD-LIC-17; LIC-011 to LIC-016,
-//! LIC-028 to LIC-031, LIC-047; rust-production R17).
+//! Tests the licensing rules over random businesses and jobs.
 //!
-//! For any business and any job: a handyman card needs a listed job type of a handyman-allowed
-//! category, a handyman on the city list; a no-license card needs the city list; an agency
-//! category reaches only its licensees; pest work opens only through an unpaused attestation with
-//! the needed record category; a business with no license and no list match gets nothing. The
-//! city-list match ignores case and punctuation but never matches a different name, and the
-//! inspection fee is waived only for home inspections. Every name and number is fake.
+//! No card goes without the license or list entry it needs. The city list match ignores case and
+//! punctuation but never matches a different name. Every name and number is fake.
+//! Test design: TD-LIC-06, TD-LIC-12, TD-LIC-17.
+//! Requirements: LIC-011, LIC-012, LIC-013, LIC-014, LIC-015, LIC-016, LIC-028, LIC-029, LIC-030,
+//! LIC-031, LIC-047.
 
 use std::collections::BTreeSet;
 

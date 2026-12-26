@@ -1,12 +1,10 @@
-//! The WEB-007 site status banner: hidden by default, turned on automatically by an emergency
-//! message while homeowner texting is off or suspended, and cleared only by the owner (TXT-024,
-//! WEB-007).
+//! The site's status banner: hidden by default, and cleared only by the owner.
 //!
-//! `ops.status_banner` is append-only history (migration `0170_ops_status_banner.sql`): each change
-//! inserts a row naming who or what made it, and the banner's state is the latest row. A change
-//! takes a transaction-scoped advisory lock first, so two concurrent changes queue and a repeat
-//! writes nothing. The base layout reads [`banner_shown`] through `ops::api`; the owner portal
-//! calls [`clear_banner`] (and [`show_banner`] for the owner's own switch).
+//! It turns itself on when an emergency message arrives while texting to homeowners is off or
+//! suspended. Each change is a new row and the newest one counts. A lock makes two changes at once
+//! queue, and a repeat writes nothing.
+//!
+//! Requirements: TXT-024, WEB-007.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -20,7 +18,7 @@ use crate::models::{OpsError, is_code_name};
 pub enum BannerBy {
     /// Turned on by the system for the record `(kind, id)`, such as a `messaging.inbox` message.
     System(&'static str, Uuid),
-    /// The owner, by his owner record ID.
+    /// The owner, by their owner record ID.
     Owner(Uuid),
 }
 

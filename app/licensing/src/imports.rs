@@ -1,13 +1,11 @@
-//! Reading the daily ROC and city license lists (CARD-015, LIC-006, LIC-007, LIC-010).
+//! Reads the text of the daily state and city license lists into rows. No database.
 //!
-//! Pure: text in, rows out; `service` stores them. A list is comma-separated with a fixed header
-//! line (fields may be double-quoted); a wrong header rejects the whole list, so a changed file
-//! layout never changes a status (LIC-008), while a malformed row is skipped and counted. A list with
-//! no usable row, or with more malformed rows than good ones, is refused whole (a truncated download
-//! must never become the latest list); `service` also refuses a list under half the size of the
-//! previous one (`shrank_too_far`). ROC license numbers are normalised (upper case, no spaces)
-//! here and at every lookup. Only the columns verification needs are read; any other column (an
-//! address or a phone) is dropped here and never stored (LIC-010).
+//! A wrong header line refuses the whole list, so a changed layout never changes a business's
+//! standing. A bad row is skipped and counted. A list with no good row, or more bad than good, is
+//! refused, because a cut-off download must never become the latest list. Only the columns a check
+//! needs are read; addresses and phones are dropped here and never stored.
+//!
+//! Requirements: CARD-015, LIC-006, LIC-007, LIC-008, LIC-010.
 
 use jiff::civil::Date;
 use thiserror::Error;

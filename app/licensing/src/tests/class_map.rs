@@ -1,5 +1,6 @@
-//! The license class map against its golden rows, the matching oracle and small test maps
-//! (TD-LIC-19, TD-LIC-21; LIC-035, LIC-043, LIC-046, CARD-001, D-392, D-459).
+//! Tests the license class map against known rows, worked examples and small maps.
+//! Test design: TD-LIC-19, TD-LIC-21.
+//! Requirements: CARD-001, LIC-035, LIC-043, LIC-046.
 
 use serde::Deserialize;
 

@@ -1,15 +1,15 @@
-//! Inbound webhook signature checks (SEC-016, SEC-017, SEC-039, SEC-049, SEC-051).
+//! Checks the signature of every incoming webhook before any other code sees it.
 //!
-//! Every Twilio, Stripe, Resend (Svix) and Lob delivery passes [`verify_webhook`] on its raw body
-//! before any module sees it; only it builds a [`VerifiedWebhook`], so a module that takes one
-//! cannot be handed an unchecked body. Each MAC is compared in constant time
-//! (`Mac::verify_slice`); Stripe, Svix and Lob timestamps must lie within
-//! [`WEBHOOK_TOLERANCE_SECS`] of now, either way. A refused delivery goes to [`refuse`], which
-//! writes the one log line (vendor and reason codes, no values) and gives [`REJECTED_STATUS`], the
-//! 403 the route answers. Stripe source addresses are checked against the committed copy of
-//! Stripe's `ips_webhooks.json` compiled in from `data/stripe_webhook_ips.json`, never fetched.
-//! Dedupe is the module's: it records [`VerifiedWebhook::event_key`] (or, for Twilio, its own
-//! pair) through `laftly_core::api::Dedupe` in its `webhook_event` table (SEC-017).
+//! Twilio, Stripe, Resend and Lob deliveries pass [`verify_webhook`] on the raw body, before the
+//! body is parsed. Only it can build a [`VerifiedWebhook`], so a module that takes one can't be
+//! handed an unchecked body.
+//!
+//! Signatures are compared in constant time, and a dated one must be within
+//! [`WEBHOOK_TOLERANCE_SECS`] of now. Stripe's source addresses are checked against the copy in
+//! `data/stripe_webhook_ips.json`, which is never fetched. [`refuse`] logs reason codes only.
+//! Each module drops its own repeated deliveries, using [`VerifiedWebhook::event_key`].
+//!
+//! Requirements: SEC-016, SEC-017, SEC-039, SEC-049, SEC-051.
 
 use std::net::IpAddr;
 use std::sync::LazyLock;

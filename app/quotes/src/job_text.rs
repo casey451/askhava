@@ -1,29 +1,11 @@
-//! The job's stored words and cards: the scrubbed description and the card shown, approved and
-//! sent, kept per job for 3 years after close (PRIV-008, PRIV-011, PRIV-006, CARD-007,
-//! CARD-023, INT-041).
+//! Keeps a job's words and its card for 3 years after it closes, then deletes them.
 //!
-//! [`keep_description`] stores one inbound text's scrubbed words for a job in
-//! `quotes.job_description`; it takes only `privacy`'s [`ScrubbedText`], so raw words cannot be
-//! stored; [`description`] reads them back in time order. [`keep_card`] stores a
-//! card in `quotes.shown_card` only under its own digest ([`card_digest`], the value
-//! `intake::api::card_digest` gives and approval stores); [`stored_card`], [`unsent_cards`] and
-//! [`sent_card`] give a card only while its stored text still has that digest, so the card sent is
-//! the card approved (CARD-007); [`mark_card_sent`] stamps the one card sent per job. The PRIV-008
-//! text stage ([`run_text_purge`]) and "Delete my data" ([`forget_requests`]) delete the rows.
+//! It stores only text that `privacy` has scrubbed. A card is stored with a digest of its words and
+//! read back only while they still match, so the card sent is the card the homeowner approved.
+//! Every type returned here hides its words from `Debug`; nothing logs them or sends them to an AI.
 //!
-//! Only the card sender, the intake order that builds and shows the card and the
-//! quote form with the job page's data read the words and card text. Every returned type's
-//! `Debug` hides them; nothing here logs them or sends them to an AI call.
-//!
-//! `keep_description` refuses plain text at compile time (TD-PRIV-27):
-//!
-//! ```compile_fail
-//! # async fn f(db: &mut sqlx::PgConnection) {
-//! let id = sqlx::types::Uuid::nil();
-//! let at = jiff::Timestamp::UNIX_EPOCH;
-//! let _ = laftly_quotes::api::keep_description(db, (id, id), id, "raw words", at).await;
-//! # }
-//! ```
+//! Test design: TD-PRIV-27.
+//! Requirements: CARD-007, CARD-023, INT-041, PRIV-006, PRIV-008, PRIV-011.
 
 use std::collections::HashMap;
 
@@ -80,9 +62,19 @@ impl std::fmt::Debug for JobDescription {
     }
 }
 
-/// PRIV-008: stores `words` of inbound `message` for `job` of `request`; `true` when
-/// stored, `false` for a repeat of the same message and job or for no words at all, as a picture
-/// sent alone has. Takes only a [`ScrubbedText`].
+/// Stores the scrubbed `words` of one incoming `message` for `job` of `request` (PRIV-008).
+///
+/// Answers `true` when stored, and `false` for a repeat of the same message and job or for no
+/// words at all, as a picture sent alone has. It takes only a [`ScrubbedText`], so raw words do
+/// not even compile:
+///
+/// ```compile_fail
+/// # async fn f(db: &mut sqlx::PgConnection) {
+/// let id = sqlx::types::Uuid::nil();
+/// let at = jiff::Timestamp::UNIX_EPOCH;
+/// let _ = laftly_quotes::api::keep_description(db, (id, id), id, "raw words", at).await;
+/// # }
+/// ```
 ///
 /// # Errors
 /// [`QuotesError::Database`].

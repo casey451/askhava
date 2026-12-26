@@ -1,10 +1,9 @@
-//! The host of a special-scheme URL (`http`, `https`) as the WHATWG URL standard reads it, the
-//! reading of the HTTP client's own parser (SEC-032): tabs and newlines
-//! removed, any run of `/` or `\` after `://` skipped, the authority ending at `/`, `\`, `?` or
-//! `#`, user info dropped, the port cut at the first `:` outside brackets, the host
-//! percent-decoded and folded (NFKC, lower case, the full stops of other scripts read as `.`),
-//! and a host ending in a number read as an IPv4 address in decimal, octal (`0` lead) or hex
-//! (`0x` lead) parts, one to four of them. `tests::url_host` holds the reading to the client's.
+//! Reads the host of a web address exactly as the HTTP client will.
+//!
+//! It follows the WHATWG URL standard: odd slashes, user names, ports, percent codes, other scripts
+//! and numeric addresses in octal or hex all end up as one plain host. A check that read them
+//! differently could be fooled. `tests::url_host` holds this reading to the client's own.
+//! Requirements: SEC-032.
 
 use std::net::{Ipv4Addr, Ipv6Addr};
 

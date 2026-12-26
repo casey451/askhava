@@ -1,10 +1,10 @@
-//! The injectable clock, Arizona time and the business clock (JOB-007).
+//! The clock, Arizona time and the business day.
 //!
-//! Instants are stored as UTC `timestamptz`; all zone logic lives here
-//! (postgres-operations P7). Arizona keeps no daylight saving, so Arizona time
-//! is a fixed UTC-7 offset, which the clock tests compare with the
-//! `America/Phoenix` zone. Code that reads "now" takes a `&dyn Clock`, so
-//! tests and the test-control router move time with [`ManualClock`].
+//! Times are stored in UTC, and all time zone logic lives here. Arizona keeps no daylight saving
+//! time, so it is a fixed UTC-7. Code that needs "now" takes a `&dyn Clock`, never the system time,
+//! so tests can move time with [`ManualClock`].
+//!
+//! Requirements: JOB-007.
 
 use std::sync::{Mutex, PoisonError};
 

@@ -1,31 +1,13 @@
-//! The homeowner's voice code call, the safety voice call and the owner's bridge to a homeowner
-//! (CALL-014, CALL-015, CALL-019, CALL-022,
-//! OPS-028).
+//! Builds and places the safety call, and the owner's bridge to a homeowner.
 //!
-//! [`may_code_call`] lets the code call go only on the homeowner's own tap and never to a business
-//! (CALL-014, BIZ-046); [`code_call_twiml`] opens "This is Laftly LLC", speaks slowly, says the
-//! code twice, reads the main number as the callback (never the number placing the call) and offers
-//! "press 1 to hear it again" (CALL-015). The opted-out case is `service::automated_call_gate`'s.
+//! The safety call stays off unless a [`SafetySwitch`] was turned on with an attorney's
+//! [`Approval`]. [`place_safety_call`] then calls within 30 minutes of the message, after the
+//! opt-out check, and only the person who wrote. "Press 9" opts them out. A person answering
+//! acknowledges the owner's alert. The web addresses Twilio calls back hold record IDs, never a
+//! number, and each result counts once. Not connected yet: the homeowner's code call here
+//! ([`code_call_twiml`]); nothing calls it.
 //!
-//! The safety voice call is off unless a [`SafetySwitch`] was turned on with a recorded attorney
-//! [`Approval`] and every CALL-022 [`Conditions`] item met; at launch it is off. Intake
-//! queues a `core.task` [`SAFETY_CALL_KIND`] event (it may not call `calls`) that
-//! [`place_safety_call`] handles: within 30 minutes of the message, from a pool number other than
-//! the main number, after the suppression-list check, to that contact only, with the
-//! [`safety_script`]; each placed call is audited with its message, script version and time.
-//! [`safety_call_key`] lists the number on "press 9"; [`safety_call_answered`] acknowledges the
-//! owner's critical alert through `ops` when a person answered (OPS-028). [`ring_owner`] and
-//! [`owner_bridge_twiml`] ring the owner's phone and bridge him to the homeowner, a Laftly pool
-//! number shown (not the main number), never his own (OPS-028); the owner-portal button is
-//! T108's.
-//!
-//! Each call goes with an `adapters` [`CallPlan`]: the safety
-//! call runs [`safety_twiml`] inline (its `Gather` posting to [`SAFETY_KEY_PATH`] on the public
-//! base) with Twilio's answering-machine detection, the owner bridge runs [`owner_bridge_twiml`];
-//! both post their progress to [`SAFETY_STATUS_PATH`]. The query of both safety URLs is
-//! [`SafetyCall::query`] (record IDs and the arrival second, never a number), the bridge's
-//! `bridge=<alert>`. [`safety_call_status`] decides a safety call once, by the detection result or
-//! a final no-answer ([`safety_answer`]), and [`safety_key_once`] takes its key press once.
+//! Requirements: BIZ-046, CALL-014, CALL-015, CALL-019, CALL-022, OPS-028.
 
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
@@ -96,7 +78,8 @@ pub enum VoiceError {
     Script,
 }
 
-/// CALL-014, BIZ-046: a code call goes only when she tapped for it, and only to a homeowner.
+/// Not connected yet: nothing calls this. A code call goes only when the person tapped for it, and
+/// only to a homeowner (CALL-014, BIZ-046).
 #[must_use]
 pub fn may_code_call(tapped: bool, to: Party) -> bool {
     tapped && matches!(to, Party::Homeowner(_))
@@ -133,11 +116,11 @@ fn callback(main: &str, from: &PoolNumber) -> Option<String> {
     })
 }
 
-/// CALL-014, CALL-015: the code call's TwiML: "This is Laftly LLC", the code said slowly
-/// twice, the main number as the callback, then "Press 1 to hear it again" (`again` is the app's
-/// own path that replays it); the words and `again` are XML-escaped. `None` when the
-/// code is not 4 to 8 digits, `main` is not E.164 or is `from`. It holds the code: send it only as
-/// the webhook's reply, never log it.
+/// Not connected yet: nothing calls this. The script of a call that says the homeowner's code:
+/// "This is Laftly LLC", the code said slowly twice, the main number to call back, then "Press 1
+/// to hear it again" (`again` is the app's own path that replays it). `None` when the code is not
+/// 4 to 8 digits, or `main` is not E.164 or is `from`. It holds the code: send it only as the
+/// webhook's reply, and never log it (CALL-014, CALL-015).
 #[must_use]
 pub fn code_call_twiml(
     from: &PoolNumber,
@@ -714,9 +697,10 @@ pub async fn ring_owner<V: VoiceAdapter>(
     Ok(state.sid)
 }
 
-/// OPS-028, CALL-006: the owner's leg's TwiML: reads `safety_words` (the INT-004 text, no job
-/// detail) to him, then dials the homeowner with the pool number `from` shown (not the main
-/// number), never his own, never recorded and with nothing played to her. `None` when her number is not E.164.
+/// The script the owner hears: it reads `safety_words` (the safety text, no job detail), then
+/// dials the homeowner showing the pool number `from`, never the main number or the owner's own.
+/// Nothing is recorded, or played to the homeowner. `None` when their number is not E.164
+/// (OPS-028, CALL-006, INT-004).
 #[must_use]
 pub fn owner_bridge_twiml(
     from: &PoolNumber,

@@ -1,10 +1,10 @@
-//! A Connected job's follow-ups: the day-3 and day-14 check-ins, the
-//! homeowner's answers (JOB-015, JOB-028), the PROBLEM listing for the owner and the TXT-029 reply
-//! (JOB-016) and the one private feedback request after Done (JOB-017).
+//! Follows up a connected job: check-ins on day 3 and day 14, and one request for feedback.
 //!
-//! Each check-in task and its text carry the job's version at the connection, so a check-in of an
-//! earlier connection, or of a job that moved on, does nothing. A PROBLEM raises one
-//! `ops.alert` naming the inbound row, never its words; nothing here touches a fee.
+//! A check-in carries the job's version, so one from an earlier connection does nothing. The answer
+//! PROBLEM raises one alert that names the message but never repeats its words. Nothing here
+//! touches a fee.
+//!
+//! Requirements: JOB-015, JOB-016, JOB-017, JOB-028, TXT-029.
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{Claimed, Guarded, HandlerError, NewTask, enqueue};

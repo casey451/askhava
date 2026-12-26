@@ -1,9 +1,9 @@
-//! The AI text screen reads an AI text as a reader sees it.
-//! Requirements: AI-019, AI-021, CARD-010. Decisions: D-7425. Hermes: L-2599, L-2601.
+//! Tests that the AI text screen reads a text the way a person sees it.
 //!
 //! An invisible mark inside a listed word leaves the word whole, a link with an internationalized
-//! or punycode ending is a link, and the class guard feeds the checks every hostile spelling of a
-//! refused text. Fake text only.
+//! or punycode ending is a link, and one test feeds the checks every hostile spelling of a refused
+//! text. Fake text only.
+//! Requirements: AI-019, AI-021, CARD-010.
 
 use laftly_catalog::api::RESTRICTED_WORDS;
 use laftly_core::api::text_disguises;

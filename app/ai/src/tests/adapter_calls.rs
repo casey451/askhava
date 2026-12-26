@@ -1,10 +1,9 @@
-//! Fault modes, call records, the daily cap and the web-chat rule (TD-AI-10, TD-AI-13, TD-AI-14;
-//! AI-001, AI-021, AI-023, AI-024).
+//! Tests failed AI calls, their records, the daily cap and the web chat rule.
 //!
-//! [`Scripted`] plays the stand-in's fault modes (`stand_ins/ai.py` `FAULTS`, the `refusal` and
-//! `max_tokens` stops) one attempt at a time under Tokio's paused clock, since the adapter's
-//! client cannot pick a stand-in fault header (D-810); the last test reaches the real stand-in
-//! over HTTP through `adapters`' client.
+//! [`Scripted`] plays the stand-in's failures one try at a time under a paused clock, because the
+//! real client can't ask the stand-in for a failure. The last test calls the stand-in over HTTP.
+//! Test design: TD-AI-10, TD-AI-13, TD-AI-14.
+//! Requirements: AI-001, AI-021, AI-023, AI-024.
 
 use std::collections::VecDeque;
 use std::net::{TcpListener, TcpStream};

@@ -1,11 +1,11 @@
-//! The `calls` rows and their queries, all in the `calls` schema (CALL-001, CALL-017).
+//! The `calls` tables and the queries on them.
 //!
-//! `calls.number_pool` holds one row per connected job's masked line (job, homeowner, business,
-//! the pool number, whether it is shared, when given and closed); `calls.pool_alert` each
-//! number-pool alert raised and the assignment that raised it (append-only).
-//! CALL-003, CALL-025, SEC-017: each line's stored `pin`, the per-day
-//! `calls.pin_try` count (a digest of the calling number, never the number), the per-call
-//! `calls.pin_call` record and `calls.call_start`.
+//! `calls.number_pool` has one row per masked line: its job, both sides, the pool number and its
+//! random PIN. Other tables hold wrong tries, call starts and alerts about a full pool.
+//!
+//! A calling number is stored only as a digest, never as the number.
+//!
+//! Requirements: CALL-001, CALL-003, CALL-017, CALL-025, SEC-017.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

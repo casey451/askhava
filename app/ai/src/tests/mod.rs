@@ -1,4 +1,4 @@
-//! In-crate tests for `laftly-ai`.
+//! The unit tests of `laftly-ai`.
 
 mod adapter_calls;
 mod adds_fact_openers;

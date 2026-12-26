@@ -1,5 +1,6 @@
-//! The quote-card license lines (TD-LIC-11, TD-LIC-14, TD-LIC-25; LIC-026, LIC-032, LIC-034,
-//! LIC-037, LIC-038, WORD-016). Every business, number and date is fake.
+//! Tests the license lines on a quote card. Every business, number and date is fake.
+//! Test design: TD-LIC-11, TD-LIC-14, TD-LIC-25.
+//! Requirements: LIC-026, LIC-032, LIC-034, LIC-037, LIC-038, WORD-016.
 
 use jiff::civil::date;
 

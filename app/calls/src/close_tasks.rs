@@ -1,14 +1,11 @@
-//! The queued closes of masked call lines (CALL-009, CALL-010, JOB-005).
+//! Runs the queued closes of masked call lines.
 //!
-//! [`run_close_line`] handles `jobs`' `calls.close_line` task, which a cancel, a check-in PROBLEM
-//! or a check-in NO queues with the move (`jobs` and `intake` may not call `calls`): it reads the
-//! payload `{"job", "number", "reason", "queued_at"}` and closes only an eligible open line
-//! with its audit row and, for a cancel, queues the business's `line_closed_cancelled` notice with
-//! no strike. A job with no open line (never had one, or the no-show path or a repeat closed it)
-//! closes nothing, so the task is safe to run twice. [`run_close_expired_at`] is the daily sweep
-//! ([`CLOSE_EXPIRED_KIND`]) that closes every line 30 days old ([`close_expired`]); each run first
-//! queues the next one a day later, keyed by its run day, so a run that fails for good never ends
-//! the chain and a restart's seed never doubles it (as `jobs`' purge sweep).
+//! [`run_close_line`] closes a job's line after a cancel or an unhappy check-in. `jobs` queues it,
+//! because `jobs` may not call this crate. A job with no open line closes nothing, so running it
+//! twice is safe. A cancel also queues a notice to the business, with no strike against it.
+//! [`run_close_expired_at`] closes every 30-day-old line once a day. It queues the next day's run
+//! first, so one failed run never ends the chain.
+//! Requirements: CALL-009, CALL-010, JOB-005.
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue};

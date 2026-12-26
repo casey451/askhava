@@ -1,14 +1,8 @@
-//! The cards a business still has open, for the
-//! open-cards email (CARD-022, BIZ-038, PICK-001).
+//! Lists the cards a business can still quote, for the reminder email that `picks` sends.
 //!
-//! `picks` composes and queues that email but may not read `quotes.*`, so it asks here.
-//! [`open_cards`] lists, for one business, each card it holds and has not quoted (no unwithdrawn
-//! quote of its own) whose own quote window ([`QUOTE_WINDOW`] from the card's send, unchanged) is
-//! still open, on a job that still takes quotes (`JobStatus::takes_quotes`): the job, the trade
-//! by its catalog name (the sent card's category code read through `catalog::api::category`, as
-//! the job-card email names it), the sent card's town, and the window's end. [`card_businesses`] names the
-//! businesses holding any card whose window is open, the run's worklist. Nothing here reads or
-//! returns a homeowner detail, and nothing is changed.
+//! A card counts while its 24 hours run, the business has no quote on it and the job still takes
+//! quotes. [`card_businesses`] names the businesses with such a card. No homeowner detail is read.
+//! Requirements: BIZ-038, CARD-022, PICK-001.
 
 use std::collections::BTreeMap;
 

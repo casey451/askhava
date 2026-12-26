@@ -1,7 +1,7 @@
-//! The `jobs` rows and their queries, all in the `jobs` schema (JOB-001, JOB-002, JOB-005).
+//! The `jobs` tables and the queries on them.
 //!
-//! A status is read and written only as [`JobStatus::code`]; a stored code that names no status is
-//! a database fault, never guessed at.
+//! A stored status code that names no known status is a fault, never guessed at.
+//! Requirements: JOB-001, JOB-002, JOB-005.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

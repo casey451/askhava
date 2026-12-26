@@ -1,5 +1,4 @@
 //! Cuts street numbers with their street names, and a house number with no street word.
-//!
 //! Requirements: AI-002, AI-020.
 
 use super::ages::{house_edge, joins, stops};

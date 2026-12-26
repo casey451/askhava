@@ -1,7 +1,7 @@
-//! A business notice address that could read as two recipients is refused (TD-SEC-77, SEC-025, D-4327, D-4822).
-//!
-//! `bare_address` is the gate every sign-in address passes before it is sealed and later sent as
-//! the email provider's `to`; fake addresses only.
+//! Tests that a business email address that could read as two recipients is refused.
+//! Every sign-in address passes `bare_address` before it is stored. Fake addresses only.
+//! Test design: TD-SEC-77.
+//! Requirements: SEC-025.
 
 use crate::business_contacts::{BusinessContactError, MAX_ADDRESS_LEN, bare_address};
 

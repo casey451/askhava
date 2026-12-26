@@ -1,4 +1,6 @@
-//! TD-AI-22: the homeowner reply budget includes attempts and backoff (AI-023).
+//! Tests that the time allowed for a reply covers every try and the waits between them.
+//! Test design: TD-AI-22.
+//! Requirements: AI-023.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;

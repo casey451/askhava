@@ -1,6 +1,6 @@
-//! SEC-032, D-690 (Hermes L-2649): a live base URL is judged by the host the HTTP client's own
-//! WHATWG parser reads, so no spelling of a local address (numeric, octal, hex, short, percent
-//! or fullwidth) gets past [`check_base_url`]. Fake hosts only.
+//! Tests that no spelling of a local address gets past the check on a live base URL.
+//! Numeric, octal, hex, short, percent and fullwidth forms are all tried. Fake hosts only.
+//! Requirements: SEC-032.
 
 use std::net::{Ipv4Addr, Ipv6Addr};
 

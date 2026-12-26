@@ -1,12 +1,10 @@
-//! A business leaving withdraws its open quotes (BIZ-051, PICK-051).
+//! Withdraws the open quotes of a business that is leaving.
 //!
-//! [`withdraw_for_leaving`] takes, job by job, the job's row lock (`jobs::api::lock_for_quote_change`,
-//! the lock every quote change takes) and stamps `withdrawn_at` on the business's unwithdrawn quote
-//! whatever the job's status, so the quote page and the LIST text show "Withdrawn by the business"
-//! in its place and no pick path can take it, even on a job past Confirm that comes back to Quotes
-//! ready when another business's charge fails. Unlike the business's own
-//! [`crate::edit_withdraw::withdraw_quote`], a pick on the job does not stop it: the caller ends the
-//! business's waiting picks first. No row is deleted; ledger and fee rows are not touched.
+//! Each job is locked first, as for every quote change. The quote is marked withdrawn whatever the
+//! job's status, so no one can pick it even if the job comes back for a second pick. Unlike the
+//! business's own withdrawal, a waiting pick does not stop it: the caller ends those first. No row
+//! is deleted.
+//! Requirements: BIZ-051, PICK-051.
 
 use std::collections::BTreeSet;
 

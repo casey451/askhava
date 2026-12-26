@@ -1,11 +1,9 @@
-//! Property tests of the job state machine (TD-JOB-01: JOB-001, JOB-002, JOB-003, JOB-005, JOB-006).
+//! Tests the job statuses with random runs of events against a hand-copied list of arrows.
 //!
-//! Random runs of quotes, picks, confirms, declines, calls, replies, cancels, closes and clock
-//! advances against an oracle copied by hand from the diagram in `docs/architecture.md` section 6:
-//! one status at a time, only the oracle's arrows, and every waiting status times out along an
-//! arrow. The same random event runs also drive `move_to` against the database, which must write
-//! exactly one history row and one audit row per applied change. The timer firing cases with a
-//! database are in `transitions.rs`; the per-status timer values are TD-JOB-03's (D-492).
+//! A job has one status at a time, moves only along an arrow, and every wait ends. The same runs
+//! also drive the database, which must write exactly one history row and one audit row per move.
+//! Test design: TD-JOB-01, TD-JOB-03.
+//! Requirements: JOB-001, JOB-002, JOB-003, JOB-005, JOB-006.
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::Guarded;

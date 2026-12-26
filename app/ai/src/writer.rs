@@ -1,13 +1,10 @@
-//! The AI-019 writer's last step: an AI-written question, job card or project file is used only
-//! when it passes every code check, else the fixed template or her own scrubbed words go instead
-//! (AI-019, AI-021).
+//! Uses an AI-written text only when it passes every check, and fixed wording otherwise.
 //!
-//! The caller makes the AI call (no call for an unverified web chat or past the daily cap,
-//! AI-021) and hands the reply's text here with what she gave and the business names to keep
-//! out. A question falls back to the bank's fixed wording; a card or project file to her
-//! scrubbed words, which are never AI output. The result is what the homeowner is shown; an
-//! AI-written card still needs her approval or her having seen it before it goes out (INT-041,
-//! the caller's step). Nothing here sends anything (AI-006).
+//! The caller makes the AI call and passes its text here, with what the homeowner said and the
+//! business names to keep out. A question falls back to the question bank's wording; a card or
+//! project file falls back to the homeowner's own scrubbed words. A card still needs the
+//! homeowner's approval, which is the caller's step. Nothing here sends anything.
+//! Requirements: AI-006, AI-019, AI-021, INT-041.
 
 use laftly_privacy::api::ScrubbedText;
 

@@ -1,6 +1,6 @@
-//! The published homeowner Terms, compiled in once (TERMS-016, PICK-016): a page or text
-//! pick accepts them, stored with their version and SHA256; `server` and `intake` both read them
-//! here, so there is one `include_str!` and one parse of the "Version <v>" line.
+//! The published homeowner Terms, compiled in once with their version and fingerprint.
+//! A pick accepts them, by page or by text, and `server` and `intake` read the same copy here.
+//! Requirements: PICK-016, TERMS-016.
 
 /// The exact text of `docs/legal/homeowner-terms.md`.
 const HOMEOWNER_TERMS: &str = include_str!("../../../docs/legal/homeowner-terms.md");

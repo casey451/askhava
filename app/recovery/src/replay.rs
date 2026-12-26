@@ -1,23 +1,12 @@
-//! The replay after a restore: texts and charges rebuilt from the vendors' records, with the IDs
-//! derived from what each identifies, so nothing replayed sends or charges twice (OPS-015,
-//! OPS-016, OPS-017).
+//! Rebuilds what a restored backup missed, from Twilio's and Stripe's own records.
 //!
-//! Charges: every succeeded charge Stripe lists from [`CHARGE_MARGIN`] before `charges_since`
-//! goes to `payments::api::rebuild_charge`, which books a lost one once under the pick's derived
-//! charge key and never calls Stripe; an unmatched or refunded one is recorded as a
-//! [`ReplayItem`] for the owner. This module moves no money (FEE-032): an unmatched charge's refund
-//! is the nightly reconcile's own refund of a charge `payments` has no record of.
-//!
-//! Texts: `messaging::api::replay_window` gives the span of the outbox rows not yet sent; the
-//! account's sent log, whatever number sent, is listed from the span's start through the run time
-//! ([`SmsSentLog::list_sent`], never by a stored key) and handed to
-//! `messaging::api::replay_match`, which answers row IDs only. With no sending number set nothing is
-//! listed and every row is ambiguous. A matched row is marked sent with
-//! the listed SID (`mark_replayed_sent`), never resent; an ambiguous one is recorded for the owner,
-//! but nothing holds it: a `queued` one goes out once the pause on texting ends, until T949 adds
-//! the hold; an unmatched one is left to the ordinary sender. No number is logged or stored here. A
-//! vendor that cannot be reached is waited for and retried ([`Retry`]); reads only, so a retry
-//! repeats nothing outside. The run and its items are written in one transaction at the end.
+//! Every charge Stripe lists is booked once under the key derived from its pick. A charge that fits
+//! no pick is listed for the owner. This file moves no money. Every text Twilio lists is matched to
+//! an unsent row by its contents, never by a key. A match is marked as sent and never sent again. A
+//! row that fits several is listed for the owner, but nothing holds it yet, so it can go out once
+//! texting starts again. A vendor that can't be reached is waited for, never guessed. All of it
+//! only reads, so it can repeat.
+//! Requirements: FEE-032, OPS-015, OPS-016, OPS-017.
 
 use std::future::Future;
 use std::time::Duration;

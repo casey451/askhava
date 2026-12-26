@@ -1,6 +1,8 @@
-//! The markets file and the ZCTA centroid table (TD-INT-37; INT-048, INT-022, D-1518). The
-//! Phoenix metro market is a fixture here only, never in the reviewed file. The Arizona bounds
-//! below are the test's check of TD-INT-37's "coordinates inside Arizona". Fake data only.
+//! Tests the markets file and the table of ZIP centers.
+//!
+//! The Phoenix metro market is a fixture here only, never in the reviewed file. Fake data only.
+//! Test design: TD-INT-37.
+//! Requirements: INT-022, INT-048.
 
 use crate::markets::{
     Centroid, MarketRefused, centroids, embedded, miles_between, parse_centroids, parse_markets,

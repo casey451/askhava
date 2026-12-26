@@ -1,27 +1,28 @@
 # `laftly-calls` file map
 
-Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
+One line per source file: the first sentence of its header. If a file is missing here, `src/` is the truth.
 
 - `src/api.rs`: The public face of `laftly-calls`: everything other crates may call.
-- `src/call_back.rs`: A homeowner's call back over her masked line.
-- `src/close_tasks.rs`: The queued closes of masked call lines.
-- `src/count_purge.rs`: The daily delete of old PIN-try and refused-LINK counts.
-- `src/handlers.rs`: The masked call's TwiML and its finished-call log.
-- `src/lib.rs`: Calls (`laftly-calls`, layer 5): masked numbers and masked calls (docs/architecture.md section 3).
-- `src/lifecycle.rs`: When a masked line closes, who may use a staff phone on it, the LINK request after a blocked call and the service number's greeting.
-- `src/link_reply.rs`: The business's "LINK <PIN>" reply that links a blocked phone.
-- `src/link_request.rs`: The pending link a blocked call leaves once it connected a line.
-- `src/models.rs`: The `calls` rows and their queries, all in the `calls` schema.
-- `src/owner_calls.rs`: Calls to Casey's own phone about a critical safety alert.
-- `src/pick_line.rs`: The read of one pick's own masked line.
-- `src/pins.rs`: A random stored PIN per line and the stored PIN-try counts behind the inbound voice webhook.
-- `src/routing.rs`: PIN routing on a masked line and the paid-business read-back.
-- `src/rules.rs`: The pure call-log rules: who called, who answered, whether that is talking and whether it is a business call attempt.
-- `src/safety_key_retry.rs`: The safety call's key press, kept when the database fails.
-- `src/safety_switch.rs`: The stored owner-portal "safety voice call" switch and Casey's recorded TCPA attorney approval.
-- `src/scorecard_inputs.rs`: The pilot scorecard's masked-call input.
-- `src/service.rs`: Giving a connected job its masked number, and the list check before an automated call.
-- `src/voice.rs`: The homeowner's voice code call, the safety voice call and Casey's bridge to a homeowner.
-- `src/voice/placement.rs`: Safety dial evidence and audit recovery without another call.
-- `src/whos_calling.rs`: The who's-calling text.
-- `src/tests/`: in-crate tests (3 files).
+- `src/call_back.rs`: Lets a homeowner call the business back on the masked number it called from.
+- `src/close_tasks.rs`: Runs the queued closes of masked call lines.
+- `src/contact_records.rs`: Says whether `calls` still holds a contact, asked before that contact is deleted.
+- `src/count_purge.rs`: Deletes old counts of wrong PINs and refused LINK replies, once a day.
+- `src/handlers.rs`: Builds the script that bridges a masked call, and logs the call when it ends.
+- `src/lib.rs`: Masked numbers and masked calls (`laftly-calls`, layer 5).
+- `src/lifecycle.rs`: Decides when a masked line closes and which staff phones may use it.
+- `src/link_reply.rs`: Links a blocked staff phone, by a "LINK 1234" text or by the link in an email.
+- `src/link_request.rs`: Remembers for 24 hours the unlinked phone that got through with a PIN.
+- `src/models.rs`: The `calls` tables and the queries on them.
+- `src/owner_calls.rs`: Calls the owner's own phone about a critical safety alert.
+- `src/pick_line.rs`: Says whether one pick already has its own masked line.
+- `src/pins.rs`: Gives each masked line a random PIN, and answers one turn of an incoming call.
+- `src/routing.rs`: Decides who an incoming call to a masked number reaches.
+- `src/rules.rs`: The rules that say what a logged call means, with no database.
+- `src/safety_key_retry.rs`: Keeps the key pressed on a safety call when the database fails.
+- `src/safety_switch.rs`: Stores the owner's switch for the safety voice call and the lawyer's approval behind it.
+- `src/scorecard_inputs.rs`: Counts the masked calls that ended in a period, and those a person answered.
+- `src/service.rs`: Gives a connected job its masked number, and checks the opt-out list before an automated call.
+- `src/voice.rs`: Builds and places the safety call, and the owner's bridge to a homeowner.
+- `src/voice/placement.rs`: Records that a safety call was dialed, and repairs a missing audit row without calling again.
+- `src/whos_calling.rs`: Texts the homeowner which business will call, and from what number.
+- `src/tests/`: unit tests (2 files).

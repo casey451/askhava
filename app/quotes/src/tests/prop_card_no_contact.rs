@@ -1,8 +1,8 @@
-//! TD-CARD-01, TD-CARD-08, TD-CARD-11, TD-INT-13, TD-INT-33 card cases (CARD-005 to CARD-009,
-//! PRIV-006; rust brain R17): generated descriptions carrying fake names after "ask for", phone
-//! numbers in any spacing, spelled digits, emails and street numbers come out with none of them,
-//! the card holds only the town and the kind of place, and the CARD-009 line replaces a
-//! description left with fewer than 5 words. Every name, number and street here is made up.
+//! Tests over random descriptions that no name, phone, email or street number reaches a card.
+//!
+//! A description left with too few words is replaced by the fixed line. Everything here is made up.
+//! Test design: TD-CARD-01, TD-CARD-08, TD-CARD-11, TD-INT-13, TD-INT-33.
+//! Requirements: CARD-005, CARD-006, CARD-007, CARD-008, CARD-009, PRIV-006.
 
 use proptest::prelude::*;
 

@@ -1,8 +1,8 @@
-//! The daily delete of old PIN-try and refused-LINK counts.
-//! Requirements: PRIV-010, CALL-025.
+//! Deletes old counts of wrong PINs and refused LINK replies, once a day.
 //!
-//! `calls.pin_try` and `calls.link_reply_refusal` are read for the current Arizona day only, and
-//! `calls.pin_call` only while its call is on. Each row stays 7 days, then goes.
+//! Both counts are read for the current Arizona day only, and `calls.pin_call` only while its call
+//! is on. Each row stays 7 days, then goes.
+//! Requirements: CALL-025, PRIV-010.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

@@ -1,22 +1,12 @@
-//! The business job page's data: one page per job, opened from a card's Quote link (BIZ-038),
-//! holding the approved card, every intake answer, the details the homeowner adds later
-//! (JOB-010) and the number of businesses sent and quotes so far (CARD-019, CARD-023).
+//! Gathers what a business sees on the page of one job.
 //!
-//! This module supplies the data only; the portals route renders it (the business actions
-//! page). The card's screened photos and any concept image travel inside the approved
-//! [`JobCard`]; [`JobPage::with_design`] adds the design category's project file (gated)
-//! and may name which card image is the concept image, so the page shows the photos, the project
-//! file and the concept image with its INT-046 label apart (INT-045, INT-046). Fail-safe:
-//! [`job_page`] itself names the concept image when the card carries `build_card`'s
-//! "Example picture:" line (the concept ID is the card's last image), so a caller that never
-//! calls `with_design` still gets the concept image labeled, never as her photo.
+//! The approved card, every answer, what the homeowner added later, and how many businesses and
+//! quotes there are. The card has no place for a contact detail, and every answer passes the same
+//! final check as the card, so a phone typed into an answer is cut before a business sees it. A
+//! picture made by AI is always named as one, never shown as the homeowner's photo.
 //!
-//! No homeowner contact detail is on the page: the card has no slot for one (CARD-005, PRIV-006),
-//! and every answer and later detail passes the same final gate as the card (CARD-008, CARD-010),
-//! so a phone or address she typed is cut before a business sees it. Her contact reaches only the
-//! business she picks, through `picks` and `portals` after the PICK-022 share, never this page.
-//! [`job_trade`] gives the trade a card holder's "Not a fit for us" answer is counted under
-//! (PICK-057); the answer itself is stored by `ops` and changes nothing here.
+//! Requirements: BIZ-038, CARD-005, CARD-008, CARD-010, CARD-019, CARD-023, INT-045, INT-046,
+//! JOB-010, PICK-022, PICK-057, PRIV-006.
 
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -27,9 +17,10 @@ use crate::cards::JobCard;
 use crate::gate::final_gate;
 use crate::models::{self, QuotesError};
 
-/// What the caller brings to a job page: the card she approved (INT-041), every intake answer as
-/// (question, answer) wording and her later details (JOB-010), all already scrubbed. Its `Debug`
-/// hides the answers and details, so a log never holds her words (R6).
+/// What the caller brings to a job page, all of it already scrubbed.
+///
+/// Its `Debug` hides the answers and details, so a log never holds the homeowner's words
+/// (INT-041, JOB-010).
 #[derive(Clone)]
 pub struct PageParts {
     /// The card she approved, as businesses received it (INT-041).
@@ -52,8 +43,17 @@ impl std::fmt::Debug for PageParts {
     }
 }
 
-/// One business job page (CARD-023). Its fields are private and [`job_page`] is the only way to
-/// make one, so every answer and later detail has passed the final gate (CARD-008).
+/// One business's page of a job (CARD-023).
+///
+/// Its fields are private and [`job_page`] is the only way to make one, so every answer and later
+/// detail has passed the final gate (CARD-008).
+///
+/// The homeowner's contact is never here. It reaches only the business that was picked, and only
+/// after payment, through `picks` and `portals` (PICK-022).
+///
+/// The photos, the project file and the AI's example picture are kept apart. [`job_page`] itself
+/// finds the example picture when the card says it has one, so a caller that forgets
+/// [`JobPage::with_design`] still can't show it as the homeowner's own photo (INT-045, INT-046).
 #[derive(Clone, PartialEq, Eq)]
 pub struct JobPage {
     card: JobCard,
